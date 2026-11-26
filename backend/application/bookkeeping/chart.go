@@ -29,10 +29,11 @@ type GetChartUseCase struct {
 	db       *gorm.DB
 	setups   ledger.SetupRepository
 	settings settingsDomain.Repository
+	profiles settingsDomain.CompanyProfileRepository
 }
 
-func NewGetChartUseCase(db *gorm.DB, setups ledger.SetupRepository, settings settingsDomain.Repository) *GetChartUseCase {
-	return &GetChartUseCase{db: db, setups: setups, settings: settings}
+func NewGetChartUseCase(db *gorm.DB, setups ledger.SetupRepository, settings settingsDomain.Repository, profiles settingsDomain.CompanyProfileRepository) *GetChartUseCase {
+	return &GetChartUseCase{db: db, setups: setups, settings: settings, profiles: profiles}
 }
 
 func (uc *GetChartUseCase) Execute(ctx context.Context) (Chart, error) {
@@ -46,7 +47,11 @@ func (uc *GetChartUseCase) Execute(ctx context.Context) (Chart, error) {
 		if err != nil {
 			return err
 		}
-		out = Chart{Setup: setup, Schemes: chartscheme.ForCountry(shop.DefaultTaxCountry)}
+		country, err := shopCountry(ctx, shop, uc.profiles)
+		if err != nil {
+			return err
+		}
+		out = Chart{Setup: setup, Schemes: chartscheme.ForCountry(country)}
 		return nil
 	})
 	if err != nil {

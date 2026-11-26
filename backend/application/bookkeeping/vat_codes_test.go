@@ -43,6 +43,15 @@ type stubSettings struct{ s settingsDomain.TenantSettings }
 func (s *stubSettings) Get(context.Context) (*settingsDomain.TenantSettings, error)  { return &s.s, nil }
 func (s *stubSettings) Upsert(context.Context, *settingsDomain.TenantSettings) error { return nil }
 
+type stubProfiles struct{ country string }
+
+func (s stubProfiles) Get(context.Context) (*settingsDomain.CompanyProfile, error) {
+	return &settingsDomain.CompanyProfile{Address: settingsDomain.CompanyAddress{Country: s.country}}, nil
+}
+func (stubProfiles) Upsert(context.Context, *settingsDomain.CompanyProfile) error { return nil }
+
+func noProfile() stubProfiles { return stubProfiles{} }
+
 func dutchShop() *stubSettings {
 	return &stubSettings{s: settingsDomain.TenantSettings{DefaultTaxCountry: "NL", Language: locale.Dutch}}
 }
@@ -72,7 +81,7 @@ func newMockGormDB(t *testing.T) *gorm.DB {
 func TestVATCodeStarter_seedsTheShopsCountryInItsLanguage(t *testing.T) {
 	repo := &stubVATRepo{}
 	outbox := &eventrecordtest.Outbox{}
-	starter := appbookkeeping.NewVATCodeStarter(repo, dutchShop(), outbox)
+	starter := appbookkeeping.NewVATCodeStarter(repo, dutchShop(), noProfile(), outbox)
 
 	require.NoError(t, starter.Start(txCtx(t)))
 
@@ -89,7 +98,7 @@ func TestVATCodeStarter_keepsCodesAShopAlreadyHas(t *testing.T) {
 	repo := &stubVATRepo{codes: []vat.Code{{Name: "21% VAT"}}}
 	outbox := &eventrecordtest.Outbox{}
 
-	require.NoError(t, appbookkeeping.NewVATCodeStarter(repo, dutchShop(), outbox).Start(txCtx(t)))
+	require.NoError(t, appbookkeeping.NewVATCodeStarter(repo, dutchShop(), noProfile(), outbox).Start(txCtx(t)))
 
 	assert.Empty(t, repo.created)
 	assert.Empty(t, outbox.Events)
@@ -100,14 +109,23 @@ func TestVATCodeStarter_aCountryWithoutCodesStartsEmpty(t *testing.T) {
 	outbox := &eventrecordtest.Outbox{}
 	shop := &stubSettings{s: settingsDomain.TenantSettings{DefaultTaxCountry: "DE", Language: locale.English}}
 
-	require.NoError(t, appbookkeeping.NewVATCodeStarter(repo, shop, outbox).Start(txCtx(t)))
+	require.NoError(t, appbookkeeping.NewVATCodeStarter(repo, shop, noProfile(), outbox).Start(txCtx(t)))
 
 	assert.Empty(t, repo.created)
 	assert.Empty(t, outbox.Events)
 }
 
+func TestVATCodeStarter_withoutATaxCountryUsesTheCompanyAddress(t *testing.T) {
+	repo := &stubVATRepo{}
+	shop := &stubSettings{s: settingsDomain.TenantSettings{Language: locale.English}}
+
+	require.NoError(t, appbookkeeping.NewVATCodeStarter(repo, shop, stubProfiles{country: "NL"}, &eventrecordtest.Outbox{}).Start(txCtx(t)))
+
+	assert.Equal(t, "21% VAT", repo.created[0].Name)
+}
+
 func TestVATCodeStarter_repoError(t *testing.T) {
-	err := appbookkeeping.NewVATCodeStarter(&stubVATRepo{err: errBoom}, dutchShop(), &eventrecordtest.Outbox{}).Start(txCtx(t))
+	err := appbookkeeping.NewVATCodeStarter(&stubVATRepo{err: errBoom}, dutchShop(), noProfile(), &eventrecordtest.Outbox{}).Start(txCtx(t))
 
 	assert.ErrorIs(t, err, errBoom)
 }

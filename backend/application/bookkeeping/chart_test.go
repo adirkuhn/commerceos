@@ -42,7 +42,7 @@ func shopCtx() context.Context {
 }
 
 func TestGetChart_OffersTheShopsCountrySchemes(t *testing.T) {
-	uc := appbookkeeping.NewGetChartUseCase(newMockGormDB(t), &stubSetups{}, dutchShop())
+	uc := appbookkeeping.NewGetChartUseCase(newMockGormDB(t), &stubSetups{}, dutchShop(), noProfile())
 
 	got, err := uc.Execute(shopCtx())
 
@@ -54,10 +54,18 @@ func TestGetChart_OffersTheShopsCountrySchemes(t *testing.T) {
 
 func TestGetChart_SaysHowItWasSetUp(t *testing.T) {
 	setup := &ledger.Setup{Scheme: chartscheme.DutchRGS, SetUpAt: time.Now()}
-	got, err := appbookkeeping.NewGetChartUseCase(newMockGormDB(t), &stubSetups{setup: setup}, dutchShop()).Execute(shopCtx())
+	got, err := appbookkeeping.NewGetChartUseCase(newMockGormDB(t), &stubSetups{setup: setup}, dutchShop(), noProfile()).Execute(shopCtx())
 
 	require.NoError(t, err)
 	assert.Equal(t, setup, got.Setup)
+}
+
+func TestGetChart_WithoutATaxCountryUsesTheCompanyAddress(t *testing.T) {
+	shop := &stubSettings{}
+	got, err := appbookkeeping.NewGetChartUseCase(newMockGormDB(t), &stubSetups{}, shop, stubProfiles{country: "NL"}).Execute(shopCtx())
+
+	require.NoError(t, err)
+	require.Len(t, got.Schemes, 1)
 }
 
 func TestSetUpChart_CreatesThePlannedAccountsAndRecordsIt(t *testing.T) {

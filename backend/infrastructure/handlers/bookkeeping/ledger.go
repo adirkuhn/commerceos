@@ -44,7 +44,7 @@ func RegisterLedger(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer) {
 	setups := repositories.NewLedgerSetupRepo(db)
 	settings := repositories.NewTenantSettingsRepo(db)
 	genledger.RegisterHandlers(rg, NewLedgerHandler(
-		appbookkeeping.NewGetChartUseCase(db, setups, settings),
+		appbookkeeping.NewGetChartUseCase(db, setups, settings, repositories.NewCompanyProfileRepo(db)),
 		appbookkeeping.NewSetUpChartUseCase(db, accounts, setups, settings, outbox),
 		appbookkeeping.NewListLedgerAccountsUseCase(db, accounts),
 	))

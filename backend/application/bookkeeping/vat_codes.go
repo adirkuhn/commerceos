@@ -20,11 +20,12 @@ import (
 type VATCodeStarter struct {
 	repo     vat.Repository
 	settings settingsDomain.Repository
+	profiles settingsDomain.CompanyProfileRepository
 	outbox   eventrecord.Enqueuer
 }
 
-func NewVATCodeStarter(repo vat.Repository, settings settingsDomain.Repository, outbox eventrecord.Enqueuer) *VATCodeStarter {
-	return &VATCodeStarter{repo: repo, settings: settings, outbox: outbox}
+func NewVATCodeStarter(repo vat.Repository, settings settingsDomain.Repository, profiles settingsDomain.CompanyProfileRepository, outbox eventrecord.Enqueuer) *VATCodeStarter {
+	return &VATCodeStarter{repo: repo, settings: settings, profiles: profiles, outbox: outbox}
 }
 
 // Start runs inside the module switch's transaction.
@@ -40,7 +41,11 @@ func (s *VATCodeStarter) Start(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("vatCodeStarter: %w", err)
 	}
-	codes := vat.SeedFor(shop.DefaultTaxCountry, string(shop.Language))
+	country, err := shopCountry(ctx, shop, s.profiles)
+	if err != nil {
+		return fmt.Errorf("vatCodeStarter: %w", err)
+	}
+	codes := vat.SeedFor(country, string(shop.Language))
 	if len(codes) == 0 {
 		return nil
 	}
@@ -52,7 +57,7 @@ func (s *VATCodeStarter) Start(ctx context.Context) error {
 		return fmt.Errorf("vatCodeStarter: %w", err)
 	}
 	return eventrecord.Record(ctx, s.outbox, events.VATCodesSeeded, tenantID,
-		eventrecord.Data{"country": shop.DefaultTaxCountry, "count": len(codes)})
+		eventrecord.Data{"country": country, "count": len(codes)})
 }
 
 // ListVATCodesUseCase lists the shop's VAT codes in their order.
@@ -76,4 +81,17 @@ func (uc *ListVATCodesUseCase) Execute(ctx context.Context) ([]vat.Code, error) 
 		return nil, fmt.Errorf("listVATCodes: %w", err)
 	}
 	return out, nil
+}
+
+// shopCountry is the country a shop's VAT and bookkeeping follow: its
+// default tax country, else the country of its company address.
+func shopCountry(ctx context.Context, shop *settingsDomain.TenantSettings, profiles settingsDomain.CompanyProfileRepository) (string, error) {
+	if shop.DefaultTaxCountry != "" {
+		return shop.DefaultTaxCountry, nil
+	}
+	p, err := profiles.Get(ctx)
+	if err != nil {
+		return "", err
+	}
+	return p.Address.Country, nil
 }

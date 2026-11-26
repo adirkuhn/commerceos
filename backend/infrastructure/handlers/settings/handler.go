@@ -101,7 +101,7 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox appsettings.EventEnqueuer) {
 		NewModulesHandler(
 			appsettings.NewListModulesUseCase(db, moduleRepo),
 			appsettings.NewUpdateModuleUseCase(db, moduleRepo, outbox).
-				WithStarter(settingsDomain.ModuleInvoices, appbookkeeping.NewVATCodeStarter(repositories.NewVATCodeRepo(db), repo, outbox)),
+				WithStarter(settingsDomain.ModuleInvoices, appbookkeeping.NewVATCodeStarter(repositories.NewVATCodeRepo(db), repo, companyRepo, outbox)),
 		),
 	)
 	gensettings.RegisterHandlers(rg, h)
