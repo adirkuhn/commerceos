@@ -1,0 +1,249 @@
+// Package invoices holds sales invoices: a draft that can be edited freely,
+// issued once (numbered, dated, billing details frozen), after which it is
+// fixed. Totals are worked out from the lines, never stored.
+package invoices
+
+import (
+	"context"
+	"fmt"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/adirkuhn/commerceos/domain/errs"
+)
+
+var (
+	ErrNotFound               = errs.New("INVOICE_NOT_FOUND", "invoice not found")
+	ErrNotDraft               = errs.New("INVOICE_NOT_DRAFT", "only a draft invoice can be changed")
+	ErrNoLines                = errs.New("INVOICE_NO_LINES", "an invoice needs at least one line")
+	ErrLineVATMissing         = errs.New("INVOICE_LINE_VAT_MISSING", "every line needs a VAT code")
+	ErrLineDescriptionMissing = errs.New("INVOICE_LINE_DESCRIPTION_MISSING", "every line needs a description")
+	ErrLineQuantityZero       = errs.New("INVOICE_LINE_QUANTITY_ZERO", "a line's quantity cannot be zero")
+	ErrBillToMissing          = errs.New("INVOICE_BILL_TO_MISSING", "an invoice needs someone to bill")
+	ErrInvalidPaymentTerm     = errs.New("INVOICE_INVALID_PAYMENT_TERM", "the payment term is 0 to 365 days")
+	ErrInvalidCurrency        = errs.New("INVOICE_INVALID_CURRENCY", "currency is a 3-letter code")
+	ErrTooManyLines           = errs.New("INVOICE_TOO_MANY_LINES", "an invoice has at most 500 lines")
+	ErrOrderAlreadyInvoiced   = errs.New("INVOICE_ORDER_ALREADY_INVOICED", "this order already has an invoice")
+)
+
+// MaxLines bounds an invoice's lines.
+const MaxLines = 500
+
+// MaxPaymentTermDays bounds the payment term.
+const MaxPaymentTermDays = 365
+
+// Status is where an invoice is in its life.
+type Status string
+
+const (
+	Draft  Status = "draft"
+	Issued Status = "issued"
+)
+
+// BillTo is who the invoice is addressed to. While a draft it follows the
+// customer; issuing freezes it, as the invoice must keep saying what it
+// said when it was sent.
+type BillTo struct {
+	Name      string
+	Attention string
+	Address1  string
+	Address2  string
+	Postcode  string
+	City      string
+	Country   string
+	Email     string
+	VATNumber string
+}
+
+// Line is one line of an invoice.
+type Line struct {
+	ID       string
+	Position int
+	// Description is what was sold, as printed.
+	Description string
+	// QuantityMilli is the quantity in thousandths (1500 is 1.5); negative
+	// for something given back.
+	QuantityMilli int64
+	// UnitPriceMinor is the price of one unit in minor units, including
+	// VAT when the invoice's prices do.
+	UnitPriceMinor int64
+	VATCodeID      *string
+	// VATRateBasisPoints is the VAT code's rate when the line was saved.
+	VATRateBasisPoints int
+	ProductID          *string
+	SKUID              *string
+	LedgerAccountID    *string
+}
+
+// Amount is quantity x unit price, rounded half away from zero.
+func (l Line) Amount() int64 { return roundDiv(l.QuantityMilli*l.UnitPriceMinor, 1000) }
+
+// Invoice is a sales invoice.
+type Invoice struct {
+	ID       string
+	TenantID string
+	// Number is empty until issued.
+	Number       string
+	Status       Status
+	CustomerID   *string
+	SalesOrderID *string
+	BillTo       BillTo
+	// Reference is the customer's own reference, such as a PO number.
+	Reference        string
+	Currency         string
+	PricesIncludeTax bool
+	// Language of the printed invoice: en, nl or pt-BR.
+	Language string
+	// IssueDate may be chosen on a draft; issuing sets it to the day when
+	// empty. DueDate is set when issued.
+	IssueDate       *time.Time
+	DueDate         *time.Time
+	PaymentTermDays int
+	// Notes are printed under the lines.
+	Notes     string
+	Lines     []Line
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+var currencyPattern = regexp.MustCompile(`^[A-Z]{3}$`)
+
+// ValidateDraft checks what a draft must satisfy to be saved. A draft may
+// be incomplete; Issue checks the rest.
+func (i Invoice) ValidateDraft() error {
+	if i.PaymentTermDays < 0 || i.PaymentTermDays > MaxPaymentTermDays {
+		return ErrInvalidPaymentTerm
+	}
+	if !currencyPattern.MatchString(i.Currency) {
+		return ErrInvalidCurrency
+	}
+	if len(i.Lines) > MaxLines {
+		return ErrTooManyLines
+	}
+	for _, l := range i.Lines {
+		if l.QuantityMilli == 0 {
+			return ErrLineQuantityZero
+		}
+	}
+	return nil
+}
+
+// Issue numbers and dates a complete draft: today unless a date was
+// chosen, due after the payment term.
+func (i *Invoice) Issue(number string, today time.Time) error {
+	if i.Status != Draft {
+		return ErrNotDraft
+	}
+	if err := i.ValidateDraft(); err != nil {
+		return err
+	}
+	if strings.TrimSpace(i.BillTo.Name) == "" {
+		return ErrBillToMissing
+	}
+	if len(i.Lines) == 0 {
+		return ErrNoLines
+	}
+	for _, l := range i.Lines {
+		if strings.TrimSpace(l.Description) == "" {
+			return ErrLineDescriptionMissing
+		}
+		if l.VATCodeID == nil {
+			return ErrLineVATMissing
+		}
+	}
+	issued := dateOf(today)
+	if i.IssueDate != nil {
+		issued = dateOf(*i.IssueDate)
+	}
+	due := issued.AddDate(0, 0, i.PaymentTermDays)
+	i.Number, i.Status, i.IssueDate, i.DueDate = number, Issued, &issued, &due
+	return nil
+}
+
+// Overdue reports an issued invoice past its due date.
+func (i Invoice) Overdue(today time.Time) bool {
+	return i.Status == Issued && i.DueDate != nil && dateOf(today).After(*i.DueDate)
+}
+
+// FormatNumber is the invoice number of the seq-th invoice of year.
+func FormatNumber(year, seq int) string { return fmt.Sprintf("%d-%04d", year, seq) }
+
+// RateTotal is the invoice's net and VAT at one rate.
+type RateTotal struct {
+	RateBasisPoints int
+	Net             int64
+	VAT             int64
+}
+
+// Totals are the invoice's amounts in minor units.
+type Totals struct {
+	Net    int64
+	VAT    int64
+	Gross  int64
+	ByRate []RateTotal
+}
+
+// Totals adds the lines up per VAT rate, in the order rates first appear,
+// and rounds the VAT once per rate.
+func (i Invoice) Totals() Totals {
+	var order []int
+	sums := map[int]int64{}
+	for _, l := range i.Lines {
+		if _, ok := sums[l.VATRateBasisPoints]; !ok {
+			order = append(order, l.VATRateBasisPoints)
+		}
+		sums[l.VATRateBasisPoints] += l.Amount()
+	}
+	var t Totals
+	for _, rate := range order {
+		sum := sums[rate]
+		rt := RateTotal{RateBasisPoints: rate}
+		if i.PricesIncludeTax {
+			rt.VAT = roundDiv(sum*int64(rate), int64(10000+rate))
+			rt.Net = sum - rt.VAT
+		} else {
+			rt.Net = sum
+			rt.VAT = roundDiv(sum*int64(rate), 10000)
+		}
+		t.ByRate = append(t.ByRate, rt)
+		t.Net += rt.Net
+		t.VAT += rt.VAT
+	}
+	t.Gross = t.Net + t.VAT
+	return t
+}
+
+// roundDiv divides, rounding half away from zero.
+func roundDiv(n, d int64) int64 {
+	if (n < 0) != (d < 0) {
+		return -((-n + d/2) / d)
+	}
+	return (n + d/2) / d
+}
+
+func dateOf(t time.Time) time.Time {
+	y, m, d := t.Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+}
+
+// Filter narrows a list of invoices.
+type Filter struct {
+	Status     Status
+	CustomerID string
+	// Query matches the number, the billed name or the reference.
+	Query string
+}
+
+// Repository stores invoices, scoped to the tenant in ctx by RLS.
+type Repository interface {
+	Create(ctx context.Context, inv *Invoice) error
+	Get(ctx context.Context, id string) (*Invoice, error)
+	// Update replaces the invoice's fields and lines.
+	Update(ctx context.Context, inv *Invoice) error
+	Delete(ctx context.Context, id string) error
+	List(ctx context.Context, f Filter) ([]Invoice, error)
+	FindBySalesOrder(ctx context.Context, salesOrderID string) (*Invoice, error)
+	// NextNumber takes the next number of year's series.
+	NextNumber(ctx context.Context, year int) (int, error)
+}
