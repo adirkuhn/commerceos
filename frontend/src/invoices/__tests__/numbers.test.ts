@@ -60,3 +60,12 @@ describe('lineAmount and totals', () => {
     expect(t.gross_minor).toBe(1210)
   })
 })
+
+describe('credit notes', () => {
+  it('never gives a negative zero, which would show as -€0.00', () => {
+    const t = totals([{ quantity_milli: -2000, unit_price_minor: 1250, vat_rate_basis_points: 0 }], false)
+    expect(Object.is(t.vat_minor, -0)).toBe(false)
+    expect(Object.is(t.by_rate[0].vat_minor, -0)).toBe(false)
+    expect(t.gross_minor).toBe(-2500)
+  })
+})

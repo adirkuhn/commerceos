@@ -39,6 +39,9 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
   const currency = invoice?.currency || settings?.default_currency || 'EUR'
+  // A credit note is addressed as the invoice it credits; only its lines
+  // and details change.
+  const isCreditNote = !!invoice?.credits_invoice_id
 
   useEffect(() => {
     let live = true
@@ -84,7 +87,9 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
   const onSave = () => run('save', async () => { if (await save()) setSaved(true) }, t('editor.saveFailed'))
 
   const onIssue = async () => {
-    const ok = await confirm({ title: t('editor.issueTitle'), message: t('editor.issueMessage'), confirmLabel: t('editor.issueConfirm') })
+    const ok = await confirm(isCreditNote
+      ? { title: t('editor.issueCreditTitle'), message: t('editor.issueCreditMessage'), confirmLabel: t('editor.issueCreditNote') }
+      : { title: t('editor.issueTitle'), message: t('editor.issueMessage'), confirmLabel: t('editor.issueConfirm') })
     if (!ok) return
     await run('issue', async () => {
       const inv = await save()
@@ -107,7 +112,9 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
           <button onClick={onClose} className="flex items-center gap-1 text-2xs font-medium text-ink-4 hover:text-ink-2 mb-1">
             <ArrowLeft size={11} /> {t('editor.back')}
           </button>
-          <h1 className="text-xl font-semibold text-ink leading-tight">{invoice ? t('editor.draftTitle') : t('editor.newTitle')}</h1>
+          <h1 className="text-xl font-semibold text-ink leading-tight">
+            {isCreditNote ? t('editor.creditNoteTitle') : invoice ? t('editor.draftTitle') : t('editor.newTitle')}
+          </h1>
         </div>
         <div className="flex items-center gap-2">
           <span role="status" className="text-xs text-ink-3">{saved && t('editor.saved')}</span>
@@ -123,7 +130,7 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
           </button>
           <button type="button" onClick={onIssue} disabled={busy !== null}
             className="px-4 py-2 rounded-lg bg-accent-solid text-white text-xs font-semibold hover:bg-accent-solid-hover disabled:opacity-50">
-            {busy === 'issue' ? t('editor.issuing') : t('editor.issue')}
+            {busy === 'issue' ? t('editor.issuing') : isCreditNote ? t('editor.issueCreditNote') : t('editor.issue')}
           </button>
         </div>
       </div>
@@ -131,8 +138,20 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
       <div className="flex-1 overflow-y-auto">
         <div className="max-w-4xl mx-auto p-6 space-y-6">
           {error && <p role="alert" className="text-sm text-danger bg-danger/10 rounded-lg px-3 py-2">{error}</p>}
+          {isCreditNote && (
+            <div className="rounded-lg bg-accent/10 px-3 py-2 text-sm text-ink-2">
+              <p className="font-medium text-ink">{t('editor.credits', { number: invoice?.credits_invoice_number })}</p>
+              <p className="text-xs text-ink-3">{t('editor.creditsHelp')}</p>
+            </div>
+          )}
 
           <div className="grid gap-6 lg:grid-cols-2">
+            {isCreditNote ? (
+              <Section title={t('editor.billTo')}>
+                <p className="text-sm text-ink">{draft.billTo.name}</p>
+                {(draft.billTo.postcode || draft.billTo.city) && <p className="text-sm text-ink-3">{[draft.billTo.postcode, draft.billTo.city].filter(Boolean).join(' ')}</p>}
+              </Section>
+            ) : (
             <Section title={t('editor.customer')}>
               <CustomerPicker token={token} value={draft.customer} onChange={c => set('customer', c)} />
               {!draft.customer && (
@@ -150,6 +169,7 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
                 </div>
               )}
             </Section>
+            )}
 
             <Section title={t('editor.details')}>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -158,11 +178,13 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
                   <input id="invoice-date" type="date" value={draft.issueDate} onChange={e => set('issueDate', e.target.value)} className={input} aria-describedby="invoice-date-help" />
                   <p id="invoice-date-help" className="mt-1 text-2xs text-ink-4">{t('editor.issueDateHelp')}</p>
                 </div>
-                <div>
-                  <label htmlFor="invoice-term" className={label}>{t('editor.paymentTerm')}</label>
-                  <input id="invoice-term" inputMode="numeric" value={draft.paymentTerm} onChange={e => set('paymentTerm', e.target.value)}
-                    aria-invalid={errors.paymentTerm || undefined} className={clsx(input, errors.paymentTerm && 'border-danger')} />
-                </div>
+                {!isCreditNote && (
+                  <div>
+                    <label htmlFor="invoice-term" className={label}>{t('editor.paymentTerm')}</label>
+                    <input id="invoice-term" inputMode="numeric" value={draft.paymentTerm} onChange={e => set('paymentTerm', e.target.value)}
+                      aria-invalid={errors.paymentTerm || undefined} className={clsx(input, errors.paymentTerm && 'border-danger')} />
+                  </div>
+                )}
                 <Field id="invoice-reference" text={t('editor.reference')} value={draft.reference} onChange={v => set('reference', v)} />
                 <div>
                   <label htmlFor="invoice-language" className={label}>{t('editor.language')}</label>

@@ -38,13 +38,44 @@ export interface Totals {
   by_rate: RateTotal[]
 }
 
+// How far an issued invoice is paid; credit notes and drafts have none.
+export type PaymentState = 'open' | 'overdue' | 'paid' | 'refund_due'
+
+export interface Payment {
+  id: string
+  paid_on: string
+  // Negative when paid back.
+  amount_minor: number
+  note: string
+  created_at: string
+}
+
+export interface CreditNoteRef { id: string; number: string; issue_date: string; gross_minor: number }
+
+export interface Settlement {
+  // Issued credit notes, zero or below.
+  credited_minor: number
+  // Received less paid back.
+  paid_minor: number
+  // Still owed; below zero when owed back.
+  balance_minor: number
+  state: PaymentState
+}
+
 export interface Invoice {
   id: string
   // Empty while a draft.
   number: string
   status: InvoiceStatus
-  // Issued and past its due date.
+  // Issued, past its due date and not fully paid.
   overdue: boolean
+  // Set on a credit note: the invoice it credits.
+  credits_invoice_id: string | null
+  credits_invoice_number: string
+  payments: Payment[]
+  // Issued credit notes for this invoice.
+  credit_notes: CreditNoteRef[]
+  settlement: Settlement | null
   customer_id: string | null
   sales_order_id: string | null
   bill_to: BillTo
@@ -86,4 +117,6 @@ export interface DraftInput {
   lines?: LineInput[]
 }
 
-export type InvoiceListFilter = { status?: InvoiceStatus; q?: string; customer_id?: string; sales_order_id?: string }
+export interface PaymentInput { paid_on: string; amount_minor: number; note?: string }
+
+export type InvoiceListFilter = { status?: InvoiceStatus; state?: PaymentState; q?: string; customer_id?: string; sales_order_id?: string }

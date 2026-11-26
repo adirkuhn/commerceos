@@ -1,21 +1,48 @@
+import { useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { apiErrorText } from '../api/apiErrorText'
 import { Money } from '../format/amountVisibility'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { formatRate } from '../bookkeeping/format'
+import { creditInvoice } from './api'
 import { formatQuantity } from './numbers'
+import { InvoicePayments } from './InvoicePayments'
 import { InvoiceTotals } from './InvoiceTotals'
 import { StatusBadge } from './StatusBadge'
 import type { Invoice } from './types'
 
 const DAY = 24 * 60 * 60 * 1000
 
-// An issued invoice: fixed, shown as it was sent.
-export function InvoiceView({ invoice, onClose }: { invoice: Invoice; onClose: () => void }) {
+// An issued invoice or credit note: fixed, shown as it was sent, with its
+// payments; an invoice can be credited while something is left to credit.
+export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
+  token: string
+  invoice: Invoice
+  onChange: (inv: Invoice) => void
+  onOpen: (id: string) => void
+  onClose: () => void
+}) {
   const { t, i18n } = useTranslation('invoices')
   const { formatDate } = useDateFormat()
+  const [crediting, setCrediting] = useState(false)
+  const [error, setError] = useState('')
   const b = invoice.bill_to
+  const isCreditNote = invoice.credits_invoice_id !== null
+  const creditable = !isCreditNote && invoice.totals.gross_minor + (invoice.settlement?.credited_minor ?? 0) > 0
+
+  const onCredit = async () => {
+    setCrediting(true)
+    setError('')
+    try {
+      onOpen((await creditInvoice(token, invoice.id)).id)
+    } catch (e) {
+      setError(apiErrorText(e) ?? t('view.creditFailed'))
+    } finally {
+      setCrediting(false)
+    }
+  }
   const overdueDays = invoice.overdue && invoice.due_date
     ? Math.floor((Date.now() - new Date(`${invoice.due_date}T00:00:00Z`).getTime()) / DAY)
     : 0
@@ -28,13 +55,21 @@ export function InvoiceView({ invoice, onClose }: { invoice: Invoice; onClose: (
             <ArrowLeft size={11} /> {t('editor.back')}
           </button>
           <h1 className="text-xl font-semibold text-ink leading-tight flex items-center gap-2">
-            {t('view.number', { number: invoice.number })} <StatusBadge invoice={invoice} />
+            {isCreditNote ? t('view.creditNoteNumber', { number: invoice.number }) : t('view.number', { number: invoice.number })}
+            <StatusBadge invoice={invoice} />
           </h1>
           {overdueDays > 0 && <p className="text-xs text-danger mt-1">{t('view.overdueBy', { count: overdueDays })}</p>}
         </div>
+        {creditable && (
+          <button type="button" onClick={onCredit} disabled={crediting}
+            className="px-4 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover disabled:opacity-50">
+            {crediting ? t('view.crediting') : t('view.creditInvoice')}
+          </button>
+        )}
       </div>
       <div className="flex-1 overflow-y-auto">
         <div className="max-w-3xl mx-auto p-6 space-y-6">
+          {error && <p role="alert" className="text-sm text-danger bg-danger/10 rounded-lg px-3 py-2">{error}</p>}
           <div className="grid gap-6 sm:grid-cols-2">
             <address className="not-italic text-sm text-ink-2 leading-relaxed">
               <span className="block text-2xs font-medium caps-label text-ink-4 mb-1">{t('editor.billTo')}</span>
@@ -49,8 +84,11 @@ export function InvoiceView({ invoice, onClose }: { invoice: Invoice; onClose: (
             <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm self-start">
               <dt className="text-ink-4">{t('view.issued')}</dt>
               <dd className="text-ink">{invoice.issue_date && formatDate(invoice.issue_date)}</dd>
-              <dt className="text-ink-4">{t('view.due')}</dt>
-              <dd className={invoice.overdue ? 'text-danger' : 'text-ink'}>{invoice.due_date && formatDate(invoice.due_date)}</dd>
+              {isCreditNote
+                ? <><dt className="text-ink-4">{t('view.credits')}</dt>
+                    <dd><Link to={`/invoices/${encodeURIComponent(invoice.credits_invoice_id ?? '')}`} className="font-mono text-accent hover:underline">{invoice.credits_invoice_number}</Link></dd></>
+                : <><dt className="text-ink-4">{t('view.due')}</dt>
+                    <dd className={invoice.overdue ? 'text-danger' : 'text-ink'}>{invoice.due_date && formatDate(invoice.due_date)}</dd></>}
               {invoice.reference && <><dt className="text-ink-4">{t('view.reference')}</dt><dd className="text-ink">{invoice.reference}</dd></>}
               {invoice.sales_order_id && (
                 <><dt className="text-ink-4">{t('view.order')}</dt>
@@ -84,6 +122,7 @@ export function InvoiceView({ invoice, onClose }: { invoice: Invoice; onClose: (
 
           <InvoiceTotals totals={invoice.totals} currency={invoice.currency} />
           {invoice.notes && <p className="text-sm text-ink-2 whitespace-pre-line border-t border-line pt-4">{invoice.notes}</p>}
+          {invoice.settlement && <InvoicePayments token={token} invoice={invoice} settlement={invoice.settlement} onChange={onChange} />}
         </div>
       </div>
     </div>

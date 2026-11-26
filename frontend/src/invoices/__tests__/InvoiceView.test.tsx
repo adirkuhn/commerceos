@@ -1,20 +1,133 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { acceptConfirm } from '../../test/confirm'
 import { renderAt } from '../../test/renderAt'
-import { issued } from './fixtures'
+import { creditNote, issued } from './fixtures'
+
+vi.mock('../api', () => ({ recordPayment: vi.fn(), deletePayment: vi.fn(), creditInvoice: vi.fn() }))
+import * as api from '../api'
 import { InvoiceView } from '../InvoiceView'
+import type { Invoice } from '../types'
+
+const props = () => ({ token: 't', onChange: vi.fn(), onOpen: vi.fn(), onClose: vi.fn() })
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-26T10:00:00Z'))
+})
+
+function paidPart(): Invoice {
+  return {
+    ...issued(),
+    payments: [{ id: 'pay-1', paid_on: '2026-11-20', amount_minor: 1000, note: 'transfer', created_at: '2026-11-20T10:00:00Z' }],
+    settlement: { credited_minor: 0, paid_minor: 1000, balance_minor: 1725, state: 'overdue' },
+    overdue: true,
+  }
+}
 
 describe('InvoiceView', () => {
-  it('shows an issued invoice as sent, without editing', () => {
-    renderAt(<InvoiceView invoice={{ ...issued(), overdue: true, sales_order_id: 'order-1', reference: 'CO-1042' }} onClose={vi.fn()} />, '/invoices/inv-1')
+  it('shows an issued invoice as sent, without editing its lines', () => {
+    renderAt(<InvoiceView {...props()} invoice={{ ...issued(), overdue: true, sales_order_id: 'order-1', reference: 'CO-1042' }} />, '/invoices/inv-1')
 
     expect(screen.getByRole('heading', { name: /Invoice 2026-0001/ })).toBeInTheDocument()
-    expect(screen.getByText('Overdue')).toBeInTheDocument()
     expect(screen.getByText('Jan Voorbeeld')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'CO-1042' })).toHaveAttribute('href', '/sales-orders/order-1')
-    expect(screen.getByText('€27.25')).toBeInTheDocument()
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Issue|Save/ })).not.toBeInTheDocument()
+  })
+
+  it('shows what is paid and what is left', () => {
+    renderAt(<InvoiceView {...props()} invoice={paidPart()} />, '/invoices/inv-1')
+
+    const payments = screen.getByRole('region', { name: 'Payments' })
+    expect(within(payments).getByText('transfer')).toBeInTheDocument()
+    const summary = within(payments).getByText('Still to pay').closest('dl')!
+    expect(within(summary).getByText('€17.25')).toBeInTheDocument()
+    expect(within(summary).getByText('€10.00')).toBeInTheDocument()
+    expect(screen.getAllByText('Overdue').length).toBeGreaterThan(0)
+  })
+
+  it('records a payment, offering what is left on today', async () => {
+    const after = { ...paidPart(), settlement: { credited_minor: 0, paid_minor: 2725, balance_minor: 0, state: 'paid' as const } }
+    vi.mocked(api.recordPayment).mockResolvedValue(after)
+    const p = props()
+    renderAt(<InvoiceView {...p} invoice={paidPart()} />, '/invoices/inv-1')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Record payment' }))
+    expect(screen.getByLabelText('Amount')).toHaveValue('17.25')
+    expect(screen.getByLabelText('Paid on')).toHaveValue('2026-11-26')
+    await userEvent.type(screen.getByLabelText('Note'), 'second part')
+    await userEvent.click(screen.getByRole('button', { name: 'Save payment' }))
+
+    await waitFor(() => expect(api.recordPayment).toHaveBeenCalledWith('t', 'inv-1', { paid_on: '2026-11-26', amount_minor: 1725, note: 'second part' }))
+    expect(p.onChange).toHaveBeenCalledWith(after)
+  })
+
+  it('refuses an amount that is not a number', async () => {
+    renderAt(<InvoiceView {...props()} invoice={paidPart()} />, '/invoices/inv-1')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Record payment' }))
+    await userEvent.clear(screen.getByLabelText('Amount'))
+    await userEvent.type(screen.getByLabelText('Amount'), 'abc')
+    await userEvent.click(screen.getByRole('button', { name: 'Save payment' }))
+
+    expect(screen.getByLabelText('Amount')).toHaveAttribute('aria-invalid', 'true')
+    expect(api.recordPayment).not.toHaveBeenCalled()
+  })
+
+  it('removes a payment after asking', async () => {
+    vi.mocked(api.deletePayment).mockResolvedValue(issued())
+    const p = props()
+    renderAt(<InvoiceView {...p} invoice={paidPart()} />, '/invoices/inv-1')
+
+    await userEvent.click(screen.getByRole('button', { name: /Remove payment/ }))
+    await acceptConfirm()
+
+    await waitFor(() => expect(api.deletePayment).toHaveBeenCalledWith('t', 'inv-1', 'pay-1'))
+    expect(p.onChange).toHaveBeenCalled()
+  })
+
+  it('drafts a credit note and opens it', async () => {
+    vi.mocked(api.creditInvoice).mockResolvedValue({ ...creditNote(), id: 'cn-9', status: 'draft', number: '' })
+    const p = props()
+    renderAt(<InvoiceView {...p} invoice={issued()} />, '/invoices/inv-1')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Credit invoice' }))
+
+    await waitFor(() => expect(api.creditInvoice).toHaveBeenCalledWith('t', 'inv-1'))
+    expect(p.onOpen).toHaveBeenCalledWith('cn-9')
+  })
+
+  it('lists the credit notes and offers no new one when fully credited', () => {
+    const inv: Invoice = {
+      ...issued(),
+      credit_notes: [{ id: 'cn-1', number: '2026-0002', issue_date: '2026-11-20', gross_minor: -2725 }],
+      settlement: { credited_minor: -2725, paid_minor: 0, balance_minor: 0, state: 'paid' },
+    }
+    renderAt(<InvoiceView {...props()} invoice={inv} />, '/invoices/inv-1')
+
+    expect(screen.getByRole('link', { name: /2026-0002/ })).toHaveAttribute('href', '/invoices/cn-1')
+    expect(screen.queryByRole('button', { name: 'Credit invoice' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Record payment' })).not.toBeInTheDocument()
+  })
+
+  it('offers a refund when more was paid than is owed', async () => {
+    const inv: Invoice = { ...issued(), settlement: { credited_minor: -2725, paid_minor: 2725, balance_minor: -2725, state: 'refund_due' } }
+    renderAt(<InvoiceView {...props()} invoice={inv} />, '/invoices/inv-1')
+
+    expect(screen.getByText('To pay back')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Record refund' }))
+    expect(screen.getByLabelText('Amount')).toHaveValue('-27.25')
+  })
+
+  it('shows a credit note with the invoice it credits and no payments', () => {
+    renderAt(<InvoiceView {...props()} invoice={creditNote()} />, '/invoices/cn-1')
+
+    expect(screen.getByRole('heading', { name: /Credit note 2026-0002/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '2026-0001' })).toHaveAttribute('href', '/invoices/inv-1')
+    expect(screen.queryByRole('region', { name: 'Payments' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Credit invoice' })).not.toBeInTheDocument()
   })
 })

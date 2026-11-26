@@ -12,8 +12,9 @@
       "label": "Mostrar",
       "all": "Todas",
       "draft": "Rascunhos",
-      "issued": "Emitidas",
-      "overdue": "Vencidas"
+      "open": "Em aberto",
+      "overdue": "Vencidas",
+      "paid": "Pagas"
     },
     "col": {
       "number": "Número",
@@ -21,14 +22,20 @@
       "issued": "Data da fatura",
       "due": "Vencimento",
       "amount": "Valor",
-      "status": "Situação"
+      "status": "Situação",
+      "balance": "A pagar"
     },
     "draftNumber": "Rascunho"
   },
   "status": {
     "draft": "Rascunho",
     "issued": "Emitida",
-    "overdue": "Vencida"
+    "open": "Em aberto",
+    "overdue": "Vencida",
+    "paid": "Paga",
+    "refund_due": "A reembolsar",
+    "creditNote": "Nota de crédito",
+    "creditNoteDraft": "Rascunho de nota de crédito"
   },
   "editor": {
     "newTitle": "Nova fatura",
@@ -83,7 +90,13 @@
     "noLines": "Ainda não há linhas.",
     "badNumber": "Não é um número",
     "notes": "Observações na fatura",
-    "fromOrder": "Feita a partir do pedido {{number}}"
+    "fromOrder": "Feita a partir do pedido {{number}}",
+    "creditNoteTitle": "Rascunho de nota de crédito",
+    "credits": "Credita a fatura {{number}}",
+    "creditsHelp": "Diminua as quantidades ou remova linhas para creditar só parte da fatura.",
+    "issueCreditNote": "Emitir nota de crédito",
+    "issueCreditTitle": "Emitir esta nota de crédito?",
+    "issueCreditMessage": "Ela recebe o próximo número da série de faturas e não pode mais ser alterada. O valor creditado sai da fatura."
   },
   "totals": {
     "net": "Subtotal",
@@ -97,7 +110,12 @@
     "reference": "Sua referência",
     "order": "Pedido",
     "overdueBy_one": "Vencida há {{count}} dia",
-    "overdueBy_other": "Vencida há {{count}} dias"
+    "overdueBy_other": "Vencida há {{count}} dias",
+    "creditNoteNumber": "Nota de crédito {{number}}",
+    "credits": "Credita a fatura",
+    "creditInvoice": "Creditar fatura",
+    "crediting": "Criando…",
+    "creditFailed": "Não foi possível criar a nota de crédito"
   },
   "order": {
     "create": "Criar fatura",
@@ -105,5 +123,31 @@
     "open": "Fatura {{number}}",
     "openDraft": "Rascunho de fatura",
     "failed": "Não foi possível criar a fatura"
+  },
+  "payments": {
+    "title": "Pagamentos",
+    "total": "Total da fatura",
+    "credited": "Creditado",
+    "paid": "Pago",
+    "balance": "Falta pagar",
+    "refund": "A devolver",
+    "settled": "Quitada",
+    "none": "Nenhum pagamento ainda.",
+    "record": "Registrar pagamento",
+    "recordRefund": "Registrar reembolso",
+    "paidOn": "Pago em",
+    "amount": "Valor",
+    "amountHelp": "Negativo para dinheiro devolvido.",
+    "note": "Observação",
+    "save": "Salvar pagamento",
+    "saving": "Salvando…",
+    "cancel": "Cancelar",
+    "failed": "Não foi possível salvar o pagamento",
+    "remove": "Remover pagamento de {{date}}",
+    "removeTitle": "Remover este pagamento?",
+    "removeMessage": "Só para um pagamento registrado por engano; esse valor volta a ficar em aberto.",
+    "removeConfirm": "Remover pagamento",
+    "removeFailed": "Não foi possível remover o pagamento",
+    "creditNotes": "Notas de crédito"
   }
 }

@@ -1,0 +1,181 @@
+import { useState, type FormEvent } from 'react'
+import clsx from 'clsx'
+import { Trash2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { apiErrorText } from '../api/apiErrorText'
+import { useConfirm } from '../components/common/useConfirm'
+import { Money } from '../format/amountVisibility'
+import { useDateFormat } from '../format/DateFormatProvider'
+import { deletePayment, recordPayment } from './api'
+import { parseMinor } from './numbers'
+import type { Invoice, Settlement } from './types'
+
+const label = 'block text-2xs font-medium text-ink-4 caps-label mb-1.5'
+const input = 'w-full px-3 py-2 text-sm rounded-lg bg-raised border border-line text-ink-2 outline-none focus:ring-1 focus:ring-focus'
+
+// The local calendar day, as a date field holds it.
+export function today(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+// What an issued invoice came to, what was credited and paid, and what is
+// left; payments are recorded and removed here.
+export function InvoicePayments({ token, invoice, settlement, onChange }: {
+  token: string
+  invoice: Invoice
+  settlement: Settlement
+  onChange: (inv: Invoice) => void
+}) {
+  const { t } = useTranslation('invoices')
+  const { formatDate } = useDateFormat()
+  const { confirm, confirmDialog } = useConfirm()
+  const [adding, setAdding] = useState(false)
+  const [error, setError] = useState('')
+  const { balance_minor: balance } = settlement
+  const money = (minor: number) => <Money minor={minor} currency={invoice.currency} />
+
+  const onRemove = async (paymentId: string) => {
+    const ok = await confirm({ title: t('payments.removeTitle'), message: t('payments.removeMessage'), confirmLabel: t('payments.removeConfirm'), destructive: true })
+    if (!ok) return
+    setError('')
+    try {
+      onChange(await deletePayment(token, invoice.id, paymentId))
+    } catch (e) {
+      setError(apiErrorText(e) ?? t('payments.removeFailed'))
+    }
+  }
+
+  return (
+    <section aria-label={t('payments.title')} className="rounded-xl border border-line p-4 space-y-4">
+      {confirmDialog}
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-xs font-semibold text-ink">{t('payments.title')}</h2>
+        {balance !== 0 && !adding && (
+          <button type="button" onClick={() => setAdding(true)}
+            className="px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs font-semibold hover:bg-accent-solid-hover">
+            {balance > 0 ? t('payments.record') : t('payments.recordRefund')}
+          </button>
+        )}
+      </div>
+
+      <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm max-w-xs">
+        <dt className="text-ink-4">{t('payments.total')}</dt>
+        <dd className="text-right tabular-nums text-ink-2">{money(invoice.totals.gross_minor)}</dd>
+        {settlement.credited_minor !== 0 && (
+          <><dt className="text-ink-4">{t('payments.credited')}</dt><dd className="text-right tabular-nums text-ink-2">{money(settlement.credited_minor)}</dd></>
+        )}
+        <dt className="text-ink-4">{t('payments.paid')}</dt>
+        <dd className="text-right tabular-nums text-ink-2">{money(settlement.paid_minor)}</dd>
+        <dt className="font-medium text-ink border-t border-line pt-1">
+          {balance > 0 ? t('payments.balance') : balance < 0 ? t('payments.refund') : t('payments.settled')}
+        </dt>
+        <dd className={clsx('text-right tabular-nums font-semibold border-t border-line pt-1', settlement.state === 'overdue' ? 'text-danger' : 'text-ink')}>
+          {money(Math.abs(balance))}
+        </dd>
+      </dl>
+
+      {error && <p role="alert" className="text-xs text-danger">{error}</p>}
+      {adding && (
+        <PaymentForm token={token} invoice={invoice} balance={balance}
+          onSaved={inv => { setAdding(false); onChange(inv) }} onCancel={() => setAdding(false)} />
+      )}
+
+      {invoice.payments.length === 0
+        ? <p className="text-xs text-ink-4">{t('payments.none')}</p>
+        : (
+          <ul className="divide-y divide-line/60 text-sm">
+            {invoice.payments.map(p => (
+              <li key={p.id} className="flex items-center gap-3 py-2">
+                <span className="text-ink-3 w-24 shrink-0">{formatDate(p.paid_on)}</span>
+                <span className="flex-1 min-w-0 truncate text-ink-2">{p.note}</span>
+                <span className="tabular-nums text-ink">{money(p.amount_minor)}</span>
+                <button type="button" onClick={() => onRemove(p.id)} aria-label={t('payments.remove', { date: formatDate(p.paid_on) })}
+                  className="p-1 rounded text-ink-4 hover:text-danger hover:bg-danger/10">
+                  <Trash2 size={13} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+      {invoice.credit_notes.length > 0 && (
+        <div>
+          <h3 className="text-2xs font-medium caps-label text-ink-4 mb-1">{t('payments.creditNotes')}</h3>
+          <ul className="text-sm space-y-1">
+            {invoice.credit_notes.map(n => (
+              <li key={n.id} className="flex items-center gap-3">
+                <Link to={`/invoices/${encodeURIComponent(n.id)}`} className="font-mono text-accent hover:underline">{n.number}</Link>
+                <span className="text-ink-3">{formatDate(n.issue_date)}</span>
+                <span className="ml-auto tabular-nums text-ink-2">{money(n.gross_minor)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function PaymentForm({ token, invoice, balance, onSaved, onCancel }: {
+  token: string
+  invoice: Invoice
+  balance: number
+  onSaved: (inv: Invoice) => void
+  onCancel: () => void
+}) {
+  const { t } = useTranslation('invoices')
+  const [paidOn, setPaidOn] = useState(today)
+  const [amount, setAmount] = useState(() => (balance / 100).toFixed(2))
+  const [note, setNote] = useState('')
+  const [invalid, setInvalid] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    const minor = parseMinor(amount)
+    if (minor === null || minor === 0) {
+      setInvalid(true)
+      return
+    }
+    setInvalid(false)
+    setBusy(true)
+    setError('')
+    try {
+      onSaved(await recordPayment(token, invoice.id, { paid_on: paidOn, amount_minor: minor, note: note.trim() }))
+    } catch (err) {
+      setError(apiErrorText(err) ?? t('payments.failed'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="grid gap-3 sm:grid-cols-3 rounded-lg bg-sunken p-3">
+      <div>
+        <label htmlFor="payment-date" className={label}>{t('payments.paidOn')}</label>
+        <input id="payment-date" type="date" required max={today()} value={paidOn} onChange={e => setPaidOn(e.target.value)} className={input} />
+      </div>
+      <div>
+        <label htmlFor="payment-amount" className={label}>{t('payments.amount')}</label>
+        <input id="payment-amount" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)}
+          aria-invalid={invalid || undefined} aria-describedby="payment-amount-help" className={clsx(input, invalid && 'border-danger')} />
+        <p id="payment-amount-help" className="mt-1 text-2xs text-ink-4">{t('payments.amountHelp')}</p>
+      </div>
+      <div>
+        <label htmlFor="payment-note" className={label}>{t('payments.note')}</label>
+        <input id="payment-note" maxLength={500} value={note} onChange={e => setNote(e.target.value)} className={input} />
+      </div>
+      {error && <p role="alert" className="sm:col-span-3 text-xs text-danger">{error}</p>}
+      <div className="sm:col-span-3 flex justify-end gap-2">
+        <button type="button" onClick={onCancel} className="px-3 py-1.5 rounded-lg text-xs font-semibold text-ink-3 hover:bg-hover">{t('payments.cancel')}</button>
+        <button type="submit" disabled={busy}
+          className="px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs font-semibold hover:bg-accent-solid-hover disabled:opacity-50">
+          {busy ? t('payments.saving') : t('payments.save')}
+        </button>
+      </div>
+    </form>
+  )
+}

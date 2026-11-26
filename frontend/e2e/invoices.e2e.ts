@@ -80,6 +80,81 @@ test.describe('sales invoices', () => {
     await expect(page.getByRole('button', { name: 'Save draft' })).toHaveCount(0)
   })
 
+  test('payments and a credit note on an issued invoice', async ({ page, request }) => {
+    // The shop's API refuses payments on a draft: only issued invoices take them.
+    const draft = await api<Inv>(request, mintToken(), '/invoices', { method: 'POST', body: { bill_to: { name: 'Jan Voorbeeld (e2e)', attention: '', address_1: '', address_2: '', postcode: '', city: '', country: '', email: '', vat_number: '' } } })
+    made.push(draft.id)
+    const refused = await request.post(`${API_BASE_URL}/invoices/${draft.id}/payments`, {
+      headers: { Authorization: `Bearer ${mintToken()}` }, data: { paid_on: '2026-01-01', amount_minor: 100 },
+    })
+    expect(refused.status()).toBe(409)
+    expect(await refused.text()).toContain('INVOICE_NOT_ISSUED')
+
+    // The rest is answered by a stand-in: an issued invoice is permanent.
+    const line = { id: 'l1', description: 'Coffee beans', quantity_milli: 2000, unit_price_minor: 1250, vat_code_id: null, vat_rate_basis_points: 2100, product_id: null, sku_id: null, amount_minor: 2500 }
+    const issued = {
+      ...draft, id: 'e2e-issued', status: 'issued', number: '2099-0001', issue_date: '2099-01-01', due_date: '2099-01-15', overdue: false,
+      lines: [line], totals: { net_minor: 2500, vat_minor: 525, gross_minor: 3025, by_rate: [{ rate_basis_points: 2100, net_minor: 2500, vat_minor: 525 }] },
+      payments: [], credit_notes: [], credits_invoice_id: null, credits_invoice_number: '',
+      settlement: { credited_minor: 0, paid_minor: 0, balance_minor: 3025, state: 'open' },
+    }
+    const paid = {
+      ...issued,
+      payments: [{ id: 'pay-1', paid_on: '2099-01-05', amount_minor: 1000, note: 'first part', created_at: '2099-01-05T10:00:00Z' }],
+      settlement: { credited_minor: 0, paid_minor: 1000, balance_minor: 2025, state: 'open' },
+    }
+    const note = {
+      ...issued, id: 'e2e-credit', status: 'draft', number: '', issue_date: null, due_date: null, payment_term_days: 0, settlement: null,
+      credits_invoice_id: 'e2e-issued', credits_invoice_number: '2099-0001',
+      lines: [{ ...line, quantity_milli: -2000, amount_minor: -2500 }],
+      totals: { net_minor: -2500, vat_minor: -525, gross_minor: -3025, by_rate: [{ rate_basis_points: 2100, net_minor: -2500, vat_minor: -525 }] },
+    }
+    let paymentSent: unknown = null
+    const reply = (data: unknown, status = 200) => ({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ data }) })
+    await page.route(url => url.origin === API_ORIGIN && /\/invoices\/e2e-/.test(url.pathname), async route => {
+      const req = route.request()
+      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } })
+      const path = new URL(req.url()).pathname
+      if (path.endsWith('/e2e-issued') && req.method() === 'GET') return route.fulfill(reply(issued))
+      if (path.endsWith('/e2e-issued/payments')) { paymentSent = req.postDataJSON(); return route.fulfill(reply(paid, 201)) }
+      if (path.endsWith('/e2e-issued/credit-note')) return route.fulfill(reply(note, 201))
+      if (path.endsWith('/e2e-credit') && req.method() === 'GET') return route.fulfill(reply(note))
+      return route.continue()
+    })
+
+    await page.goto('/invoices/e2e-issued')
+    const payments = page.getByRole('region', { name: 'Payments' })
+    await expect(payments).toContainText('Still to pay')
+    await expect(payments).toContainText('30.25')
+    await payments.getByRole('button', { name: 'Record payment' }).click()
+    await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('30.25')
+    await page.getByLabel('Amount', { exact: true }).fill('10')
+    await page.getByLabel('Note', { exact: true }).fill('first part')
+    await page.screenshot({ path: 'e2e-screenshots/invoice-payment-form.png', fullPage: true })
+    await page.getByRole('button', { name: 'Save payment' }).click()
+
+    await expect(payments).toContainText('first part')
+    await expect(payments).toContainText('20.25')
+    expect(paymentSent).toMatchObject({ amount_minor: 1000, note: 'first part' })
+    await page.screenshot({ path: 'e2e-screenshots/invoice-part-paid.png', fullPage: true })
+
+    await page.getByRole('button', { name: 'Credit invoice' }).click()
+    await expect(page).toHaveURL(/\/invoices\/e2e-credit$/)
+    await expect(page.getByRole('heading', { name: 'Draft credit note' })).toBeVisible()
+    await expect(page.getByText('Credits invoice 2099-0001')).toBeVisible()
+    await expect(page.getByLabel('Quantity 1')).toHaveValue('-2')
+    await expect(page.getByRole('button', { name: 'Issue credit note' })).toBeVisible()
+    await page.screenshot({ path: 'e2e-screenshots/invoice-credit-note-draft.png', fullPage: true })
+  })
+
+  test('the list narrows issued invoices by how far they are paid', async ({ page }) => {
+    await page.goto('/invoices')
+    const responses = page.waitForResponse(r => r.url().includes('/invoices?') && r.url().includes('state=paid'))
+    await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Paid' }).click()
+    expect((await responses).status()).toBe(200)
+    await expect(page).toHaveURL(/show=paid/)
+  })
+
   test('a sales order becomes a draft invoice, once', async ({ page, request }) => {
     const token = mintToken()
     type Listed = { id: string; number: string }

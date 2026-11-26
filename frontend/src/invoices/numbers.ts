@@ -30,7 +30,8 @@ export function formatQuantity(milli: number, language: string): string {
 
 // Half away from zero, as the backend rounds.
 function roundDiv(n: number, d: number): number {
-  return Math.sign(n) * Math.round(Math.abs(n) / d)
+  // "|| 0" turns -0 into 0, which would print as -€0.00.
+  return Math.sign(n) * Math.round(Math.abs(n) / d) || 0
 }
 
 export function lineAmount(quantityMilli: number, unitPriceMinor: number): number {

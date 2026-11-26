@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { acceptConfirm } from '../../test/confirm'
-import { invoice, issued } from './fixtures'
+import { creditNote, invoice, issued } from './fixtures'
 
 vi.mock('../api', () => ({ createInvoice: vi.fn(), updateInvoice: vi.fn(), deleteInvoice: vi.fn(), issueInvoice: vi.fn() }))
 vi.mock('../../bookkeeping/api', () => ({
@@ -113,5 +113,24 @@ describe('InvoiceEditor', () => {
 
     await waitFor(() => expect(p.onDeleted).toHaveBeenCalled())
     expect(api.deleteInvoice).toHaveBeenCalledWith('t', 'inv-1')
+  })
+
+  it('edits a credit note draft: addressed as the credited invoice, issued as a credit note', async () => {
+    const draft = { ...creditNote(), status: 'draft' as const, number: '', customer_id: 'cust-1' }
+    vi.mocked(api.updateInvoice).mockResolvedValue(draft)
+    vi.mocked(api.issueInvoice).mockResolvedValue(creditNote())
+    render(<InvoiceEditor {...props()} invoice={draft} />)
+
+    expect(screen.getByRole('heading', { name: 'Draft credit note' })).toBeInTheDocument()
+    expect(screen.getByText(/Credits invoice 2026-0001/)).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Customer' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Bill to' })).getByText('Jan Voorbeeld')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Payment term (days)')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Quantity 1')).toHaveValue('-2')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Issue credit note' }))
+    await acceptConfirm()
+
+    await waitFor(() => expect(api.issueInvoice).toHaveBeenCalledWith('t', 'cn-1'))
   })
 })

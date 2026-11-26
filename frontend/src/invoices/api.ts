@@ -1,6 +1,6 @@
 import { codedRequest } from '../settings/codedRequest'
 import { appEnv } from '../config/appEnv'
-import type { DraftInput, Invoice, InvoiceListFilter } from './types'
+import type { DraftInput, Invoice, InvoiceListFilter, PaymentInput } from './types'
 
 const base = () => `${appEnv().VITE_API_BASE_URL}/invoices`
 
@@ -34,4 +34,18 @@ export function issueInvoice(token: string, id: string): Promise<Invoice> {
 // Makes a draft from a sales order; 409 INVOICE_ORDER_ALREADY_INVOICED.
 export function invoiceSalesOrder(token: string, salesOrderId: string): Promise<Invoice> {
   return codedRequest<Invoice>('POST', `${base()}/from-order`, token, { sales_order_id: salesOrderId })
+}
+
+// Records money received (negative: paid back); returns the invoice.
+export function recordPayment(token: string, id: string, input: PaymentInput): Promise<Invoice> {
+  return codedRequest<Invoice>('POST', `${base()}/${encodeURIComponent(id)}/payments`, token, input)
+}
+
+export function deletePayment(token: string, id: string, paymentId: string): Promise<Invoice> {
+  return codedRequest<Invoice>('DELETE', `${base()}/${encodeURIComponent(id)}/payments/${encodeURIComponent(paymentId)}`, token)
+}
+
+// Drafts a credit note for an issued invoice, its lines negated.
+export function creditInvoice(token: string, id: string): Promise<Invoice> {
+  return codedRequest<Invoice>('POST', `${base()}/${encodeURIComponent(id)}/credit-note`, token)
 }

@@ -13,14 +13,14 @@ beforeEach(() => vi.clearAllMocks())
 
 describe('InvoiceList', () => {
   it('lists drafts and issued invoices with amount and status', async () => {
-    vi.mocked(api.listInvoices).mockResolvedValue([invoice(), { ...issued(), id: 'inv-2', overdue: true }])
+    vi.mocked(api.listInvoices).mockResolvedValue([invoice(), { ...issued(), id: 'inv-2', overdue: true, settlement: { credited_minor: 0, paid_minor: 0, balance_minor: 2725, state: 'overdue' } }])
     const onOpen = vi.fn()
 
     renderAt(<InvoiceList token="t" onOpen={onOpen} onNew={vi.fn()} />, '/invoices')
 
     const draftRow = (await screen.findByRole('button', { name: 'Draft' })).closest('tr')!
     expect(within(draftRow).getByText('Jan Voorbeeld')).toBeInTheDocument()
-    expect(within(draftRow).getByText('€27.25')).toBeInTheDocument()
+    expect(within(draftRow).getAllByText('€27.25')).toHaveLength(1)
     const overdueRow = screen.getByRole('button', { name: '2026-0001' }).closest('tr')!
     expect(within(overdueRow).getByText('Overdue')).toBeInTheDocument()
 
@@ -28,15 +28,28 @@ describe('InvoiceList', () => {
     expect(onOpen).toHaveBeenCalledWith('inv-2')
   })
 
-  it('filters by status; overdue shows only issued invoices past due', async () => {
-    vi.mocked(api.listInvoices).mockResolvedValue([issued(), { ...issued(), id: 'inv-3', number: '2026-0002', overdue: true }])
+  it('filters drafts by status and issued invoices by payment state', async () => {
+    vi.mocked(api.listInvoices).mockResolvedValue([])
+    renderAt(<InvoiceList token="t" onOpen={vi.fn()} onNew={vi.fn()} />, '/invoices')
+    const group = await screen.findByRole('group', { name: 'Show' })
+
+    await userEvent.click(within(group).getByRole('button', { name: 'Drafts' }))
+    await waitFor(() => expect(api.listInvoices).toHaveBeenLastCalledWith('t', { status: 'draft', q: undefined }))
+    await userEvent.click(within(group).getByRole('button', { name: 'Overdue' }))
+    await waitFor(() => expect(api.listInvoices).toHaveBeenLastCalledWith('t', { state: 'overdue', q: undefined }))
+    await userEvent.click(within(group).getByRole('button', { name: 'Paid' }))
+    await waitFor(() => expect(api.listInvoices).toHaveBeenLastCalledWith('t', { state: 'paid', q: undefined }))
+    await userEvent.click(within(group).getByRole('button', { name: 'Open' }))
+    await waitFor(() => expect(api.listInvoices).toHaveBeenLastCalledWith('t', { state: 'open', q: undefined }))
+  })
+
+  it('shows what is left to pay', async () => {
+    vi.mocked(api.listInvoices).mockResolvedValue([{ ...issued(), settlement: { credited_minor: 0, paid_minor: 1000, balance_minor: 1725, state: 'open' } }])
     renderAt(<InvoiceList token="t" onOpen={vi.fn()} onNew={vi.fn()} />, '/invoices')
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Overdue' }))
-
-    await waitFor(() => expect(api.listInvoices).toHaveBeenLastCalledWith('t', { status: 'issued', q: undefined }))
-    await waitFor(() => expect(screen.queryByRole('button', { name: '2026-0001' })).not.toBeInTheDocument())
-    expect(screen.getByRole('button', { name: '2026-0002' })).toBeInTheDocument()
+    const row = (await screen.findByRole('button', { name: '2026-0001' })).closest('tr')!
+    expect(within(row).getByText('€17.25')).toBeInTheDocument()
+    expect(within(row).getByText('Open')).toBeInTheDocument()
   })
 
   it('searches after a pause', async () => {

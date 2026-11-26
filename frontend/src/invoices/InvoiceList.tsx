@@ -9,14 +9,15 @@ import { useQueryString } from '../routing/useQueryState'
 import { SearchField } from '../pricelist/SearchField'
 import { listInvoices } from './api'
 import { StatusBadge } from './StatusBadge'
-import type { Invoice, InvoiceStatus } from './types'
+import type { Invoice, InvoiceListFilter } from './types'
 
-const FILTERS = ['all', 'draft', 'issued', 'overdue'] as const
+const FILTERS = ['all', 'draft', 'open', 'overdue', 'paid'] as const
 type ListFilter = typeof FILTERS[number]
 const TH = 'px-3 py-2.5 font-medium text-ink-4 caps-label'
 
-// Sales invoices (/invoices): newest first, filtered by status (?show=)
-// and searched by number, customer or reference (?q=).
+// Sales invoices (/invoices): newest first, filtered (?show=) to drafts or
+// to issued invoices by how far they are paid, and searched by number,
+// customer or reference (?q=).
 export function InvoiceList({ token, onOpen, onNew }: { token: string; onOpen: (id: string) => void; onNew: () => void }) {
   const { t } = useTranslation(['invoices', 'common'])
   const { formatDate } = useDateFormat()
@@ -35,9 +36,9 @@ export function InvoiceList({ token, onOpen, onNew }: { token: string; onOpen: (
 
   useEffect(() => {
     let live = true
-    const status: InvoiceStatus | undefined = filter === 'all' ? undefined : filter === 'overdue' ? 'issued' : filter
-    listInvoices(token, { status, q: query ?? undefined })
-      .then(list => { if (live) { setInvoices(filter === 'overdue' ? list.filter(i => i.overdue) : list); setError('') } })
+    const narrow: InvoiceListFilter = filter === 'all' ? { status: undefined } : filter === 'draft' ? { status: 'draft' } : { state: filter }
+    listInvoices(token, { ...narrow, q: query ?? undefined })
+      .then(list => { if (live) { setInvoices(list); setError('') } })
       .catch(e => { if (live) setError(apiErrorText(e) ?? t('list.loadFailed')) })
     return () => { live = false }
   }, [token, filter, query, t])
@@ -74,15 +75,16 @@ export function InvoiceList({ token, onOpen, onNew }: { token: string; onOpen: (
               <th className={`${TH} text-left hidden sm:table-cell`}>{t('list.col.issued')}</th>
               <th className={`${TH} text-left hidden sm:table-cell`}>{t('list.col.due')}</th>
               <th className={`${TH} text-right`}>{t('list.col.amount')}</th>
+              <th className={`${TH} text-right hidden sm:table-cell`}>{t('list.col.balance')}</th>
               <th className={`${TH} text-left`}>{t('list.col.status')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line/60">
             {invoices === null && !error && (
-              <tr><td colSpan={6} className="px-4 py-6 text-center text-ink-4">{t('common:status.loading')}</td></tr>
+              <tr><td colSpan={7} className="px-4 py-6 text-center text-ink-4">{t('common:status.loading')}</td></tr>
             )}
             {invoices?.length === 0 && (
-              <tr><td colSpan={6} className="px-4 py-6 text-center text-ink-4">{filtered ? t('list.emptyFiltered') : t('list.empty')}</td></tr>
+              <tr><td colSpan={7} className="px-4 py-6 text-center text-ink-4">{filtered ? t('list.emptyFiltered') : t('list.empty')}</td></tr>
             )}
             {invoices?.map(inv => (
               <tr key={inv.id} onClick={() => onOpen(inv.id)} className="cursor-pointer hover:bg-hover/60">
@@ -96,6 +98,9 @@ export function InvoiceList({ token, onOpen, onNew }: { token: string; onOpen: (
                 <td className="px-3 py-2 text-ink-3 hidden sm:table-cell">{inv.issue_date ? formatDate(inv.issue_date) : '—'}</td>
                 <td className={clsx('px-3 py-2 hidden sm:table-cell', inv.overdue ? 'text-danger' : 'text-ink-3')}>{inv.due_date ? formatDate(inv.due_date) : '—'}</td>
                 <td className="px-3 py-2 text-right tabular-nums font-medium text-ink"><Money minor={inv.totals.gross_minor} currency={inv.currency} /></td>
+                <td className="px-3 py-2 text-right tabular-nums text-ink-2 hidden sm:table-cell">
+                  {inv.settlement && inv.settlement.balance_minor !== 0 ? <Money minor={inv.settlement.balance_minor} currency={inv.currency} /> : '—'}
+                </td>
                 <td className="px-3 py-2"><StatusBadge invoice={inv} /></td>
               </tr>
             ))}

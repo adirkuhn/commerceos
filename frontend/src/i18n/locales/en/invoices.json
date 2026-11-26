@@ -12,8 +12,9 @@
       "label": "Show",
       "all": "All",
       "draft": "Drafts",
-      "issued": "Issued",
-      "overdue": "Overdue"
+      "open": "Open",
+      "overdue": "Overdue",
+      "paid": "Paid"
     },
     "col": {
       "number": "Number",
@@ -21,14 +22,20 @@
       "issued": "Invoice date",
       "due": "Due",
       "amount": "Amount",
-      "status": "Status"
+      "status": "Status",
+      "balance": "To pay"
     },
     "draftNumber": "Draft"
   },
   "status": {
     "draft": "Draft",
     "issued": "Issued",
-    "overdue": "Overdue"
+    "open": "Open",
+    "overdue": "Overdue",
+    "paid": "Paid",
+    "refund_due": "Refund due",
+    "creditNote": "Credit note",
+    "creditNoteDraft": "Draft credit note"
   },
   "editor": {
     "newTitle": "New invoice",
@@ -83,7 +90,13 @@
     "noLines": "No lines yet.",
     "badNumber": "Not a number",
     "notes": "Notes on the invoice",
-    "fromOrder": "Made from order {{number}}"
+    "fromOrder": "Made from order {{number}}",
+    "creditNoteTitle": "Draft credit note",
+    "credits": "Credits invoice {{number}}",
+    "creditsHelp": "Lower the quantities or remove lines to credit only part of the invoice.",
+    "issueCreditNote": "Issue credit note",
+    "issueCreditTitle": "Issue this credit note?",
+    "issueCreditMessage": "It gets the next number in the invoice series and can’t be changed afterwards. What it credits comes off the invoice."
   },
   "totals": {
     "net": "Subtotal",
@@ -97,7 +110,12 @@
     "reference": "Your reference",
     "order": "Order",
     "overdueBy_one": "Overdue by {{count}} day",
-    "overdueBy_other": "Overdue by {{count}} days"
+    "overdueBy_other": "Overdue by {{count}} days",
+    "creditNoteNumber": "Credit note {{number}}",
+    "credits": "Credits invoice",
+    "creditInvoice": "Credit invoice",
+    "crediting": "Drafting…",
+    "creditFailed": "Could not draft the credit note"
   },
   "order": {
     "create": "Create invoice",
@@ -105,5 +123,31 @@
     "open": "Invoice {{number}}",
     "openDraft": "Draft invoice",
     "failed": "Could not create the invoice"
+  },
+  "payments": {
+    "title": "Payments",
+    "total": "Invoice total",
+    "credited": "Credited",
+    "paid": "Paid",
+    "balance": "Still to pay",
+    "refund": "To pay back",
+    "settled": "Settled",
+    "none": "No payments yet.",
+    "record": "Record payment",
+    "recordRefund": "Record refund",
+    "paidOn": "Paid on",
+    "amount": "Amount",
+    "amountHelp": "Negative for money paid back.",
+    "note": "Note",
+    "save": "Save payment",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "failed": "Could not save the payment",
+    "remove": "Remove payment of {{date}}",
+    "removeTitle": "Remove this payment?",
+    "removeMessage": "Only for a payment recorded by mistake; the invoice is open again for that amount.",
+    "removeConfirm": "Remove payment",
+    "removeFailed": "Could not remove the payment",
+    "creditNotes": "Credit notes"
   }
 }

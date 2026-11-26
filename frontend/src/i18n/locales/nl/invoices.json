@@ -12,8 +12,9 @@
       "label": "Toon",
       "all": "Alle",
       "draft": "Concepten",
-      "issued": "Uitgegeven",
-      "overdue": "Te laat"
+      "open": "Open",
+      "overdue": "Te laat",
+      "paid": "Betaald"
     },
     "col": {
       "number": "Nummer",
@@ -21,14 +22,20 @@
       "issued": "Factuurdatum",
       "due": "Vervaldatum",
       "amount": "Bedrag",
-      "status": "Status"
+      "status": "Status",
+      "balance": "Te betalen"
     },
     "draftNumber": "Concept"
   },
   "status": {
     "draft": "Concept",
-    "issued": "Uitgegeven",
-    "overdue": "Te laat"
+    "issued": "Verstuurd",
+    "open": "Open",
+    "overdue": "Te laat",
+    "paid": "Betaald",
+    "refund_due": "Terug te betalen",
+    "creditNote": "Creditnota",
+    "creditNoteDraft": "Concept-creditnota"
   },
   "editor": {
     "newTitle": "Nieuwe factuur",
@@ -83,7 +90,13 @@
     "noLines": "Nog geen regels.",
     "badNumber": "Geen getal",
     "notes": "Opmerkingen op de factuur",
-    "fromOrder": "Gemaakt van order {{number}}"
+    "fromOrder": "Gemaakt van order {{number}}",
+    "creditNoteTitle": "Concept-creditnota",
+    "credits": "Crediteert factuur {{number}}",
+    "creditsHelp": "Verlaag aantallen of haal regels weg om maar een deel van de factuur te crediteren.",
+    "issueCreditNote": "Creditnota versturen",
+    "issueCreditTitle": "Deze creditnota versturen?",
+    "issueCreditMessage": "Hij krijgt het volgende nummer uit de factuurreeks en kan daarna niet meer veranderen. Wat hij crediteert gaat van de factuur af."
   },
   "totals": {
     "net": "Subtotaal",
@@ -97,7 +110,12 @@
     "reference": "Uw referentie",
     "order": "Order",
     "overdueBy_one": "{{count}} dag te laat",
-    "overdueBy_other": "{{count}} dagen te laat"
+    "overdueBy_other": "{{count}} dagen te laat",
+    "creditNoteNumber": "Creditnota {{number}}",
+    "credits": "Crediteert factuur",
+    "creditInvoice": "Factuur crediteren",
+    "crediting": "Bezig…",
+    "creditFailed": "Kon de creditnota niet aanmaken"
   },
   "order": {
     "create": "Factuur maken",
@@ -105,5 +123,31 @@
     "open": "Factuur {{number}}",
     "openDraft": "Conceptfactuur",
     "failed": "Kon de factuur niet maken"
+  },
+  "payments": {
+    "title": "Betalingen",
+    "total": "Factuurbedrag",
+    "credited": "Gecrediteerd",
+    "paid": "Betaald",
+    "balance": "Nog te betalen",
+    "refund": "Terug te betalen",
+    "settled": "Afgehandeld",
+    "none": "Nog geen betalingen.",
+    "record": "Betaling boeken",
+    "recordRefund": "Terugbetaling boeken",
+    "paidOn": "Betaald op",
+    "amount": "Bedrag",
+    "amountHelp": "Negatief voor geld dat is terugbetaald.",
+    "note": "Notitie",
+    "save": "Betaling opslaan",
+    "saving": "Opslaan…",
+    "cancel": "Annuleren",
+    "failed": "Kon de betaling niet opslaan",
+    "remove": "Betaling van {{date}} verwijderen",
+    "removeTitle": "Deze betaling verwijderen?",
+    "removeMessage": "Alleen voor een betaling die per vergissing is geboekt; dat bedrag staat dan weer open.",
+    "removeConfirm": "Betaling verwijderen",
+    "removeFailed": "Kon de betaling niet verwijderen",
+    "creditNotes": "Creditnota’s"
   }
 }

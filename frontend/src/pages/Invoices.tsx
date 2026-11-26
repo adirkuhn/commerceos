@@ -27,16 +27,17 @@ export default function Invoices() {
         ? <InvoiceList token={token ?? ''} onOpen={id => open(`/invoices/${encodeURIComponent(id)}`)} onNew={() => { setCreatedId(null); openNew() }} />
         : <InvoiceRoute key={key} token={token ?? ''} id={editingId === NEW_RECORD ? null : editingId}
             onSaved={inv => { if (editingId === NEW_RECORD) { setCreatedId(inv.id); showSaved(inv.id) } }}
-            onIssued={inv => openEdit(inv.id)} onClose={close} />}
+            onIssued={inv => openEdit(inv.id)} onOpen={id => open(`/invoices/${encodeURIComponent(id)}`)} onClose={close} />}
     </div>
   )
 }
 
-function InvoiceRoute({ token, id, onSaved, onIssued, onClose }: {
+function InvoiceRoute({ token, id, onSaved, onIssued, onOpen, onClose }: {
   token: string
   id: string | null
   onSaved: (inv: Invoice) => void
   onIssued: (inv: Invoice) => void
+  onOpen: (id: string) => void
   onClose: () => void
 }) {
   const { t } = useTranslation('invoices')
@@ -55,7 +56,7 @@ function InvoiceRoute({ token, id, onSaved, onIssued, onClose }: {
 
   if (error) return <p role="alert" className="p-6 text-sm text-danger">{error}</p>
   if (id !== null && invoice === null) return <p className="p-6 text-sm text-ink-4">{t('list.title')}…</p>
-  if (invoice?.status === 'issued') return <InvoiceView invoice={invoice} onClose={onClose} />
+  if (invoice?.status === 'issued') return <InvoiceView token={token} invoice={invoice} onChange={setInvoice} onOpen={onOpen} onClose={onClose} />
   return (
     <InvoiceEditor token={token} invoice={invoice}
       onSaved={inv => { setInvoice(inv); onSaved(inv) }}
