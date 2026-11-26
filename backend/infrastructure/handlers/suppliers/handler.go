@@ -101,6 +101,7 @@ func (h *Handler) CreateSupplier(c *gin.Context) {
 	supplier, err := h.createSupplier.Execute(c.Request.Context(), appsuppliers.CreateSupplierInput{
 		Name: req.Name, Email: strPtrOr(req.Email), Phone: strPtrOr(req.Phone), Country: strPtrOr(req.Country),
 		LeadTimeDays: leadTimeDays, Status: suppliersDomain.SupplierStatus(req.Status), Notes: strPtrOr(req.Notes),
+		Details: valueOr(toDomainDetails(req.Details)),
 	})
 	if err := mapError(c, err); err != nil {
 		return
@@ -123,6 +124,7 @@ func (h *Handler) UpdateSupplier(c *gin.Context, id gensuppliers.Id) {
 	supplier, err := h.updateSupplier.Execute(c.Request.Context(), appsuppliers.UpdateSupplierInput{
 		ID: id, Name: req.Name, Email: strPtrOr(req.Email), Phone: strPtrOr(req.Phone), Country: strPtrOr(req.Country),
 		LeadTimeDays: leadTimeDays, Status: suppliersDomain.SupplierStatus(req.Status), Notes: strPtrOr(req.Notes),
+		Details: toDomainDetails(req.Details),
 	})
 	if err := mapError(c, err); err != nil {
 		return
@@ -165,8 +167,30 @@ func toGenSupplier(s suppliersDomain.Supplier) gensuppliers.Supplier {
 	return gensuppliers.Supplier{
 		Id: s.ID, TenantId: s.TenantID, Name: s.Name, Email: s.Email, Phone: s.Phone, Country: s.Country,
 		LeadTimeDays: leadTimeDays, Status: gensuppliers.SupplierStatus(s.Status), Notes: s.Notes,
+		Details: gensuppliers.SupplierDetails{
+			Address1: s.Details.Address1, Address2: s.Details.Address2, Postcode: s.Details.Postcode, City: s.Details.City,
+			VatNumber: s.Details.VATNumber, KvkNumber: s.Details.KVKNumber, Iban: s.Details.IBAN, Bic: s.Details.BIC,
+		},
 		CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt,
 	}
+}
+
+func toDomainDetails(d *gensuppliers.SupplierDetails) *suppliersDomain.Details {
+	if d == nil {
+		return nil
+	}
+	return &suppliersDomain.Details{
+		Address1: d.Address1, Address2: d.Address2, Postcode: d.Postcode, City: d.City,
+		VATNumber: d.VatNumber, KVKNumber: d.KvkNumber, IBAN: d.Iban, BIC: d.Bic,
+	}
+}
+
+func valueOr[T any](p *T) T {
+	var zero T
+	if p == nil {
+		return zero
+	}
+	return *p
 }
 
 func mapError(c *gin.Context, err error) error {
@@ -176,6 +200,8 @@ func mapError(c *gin.Context, err error) error {
 	switch {
 	case errors.Is(err, suppliersDomain.ErrSupplierNotFound):
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
+	case errors.Is(err, suppliersDomain.ErrInvalidIBAN), errors.Is(err, suppliersDomain.ErrInvalidBIC):
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	default:
 		log.Printf("suppliers: unhandled error: %v", err)
 		middleware.Fail(c, http.StatusInternalServerError, "INTERNAL", "internal server error")

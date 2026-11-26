@@ -25,6 +25,14 @@ type supplierModel struct {
 	LeadTimeDays *int
 	Status       string `gorm:"not null;default:'active'"`
 	Notes        string `gorm:"not null;default:''"`
+	Address1     string `gorm:"column:address_1"`
+	Address2     string `gorm:"column:address_2"`
+	Postcode     string
+	City         string
+	VATNumber    string `gorm:"column:vat_number"`
+	KVKNumber    string `gorm:"column:kvk_number"`
+	IBAN         string `gorm:"column:iban"`
+	BIC          string `gorm:"column:bic"`
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 }
@@ -53,6 +61,8 @@ func (r *SupplierRepo) Create(ctx context.Context, s *suppliersDomain.Supplier) 
 	m := supplierModel{
 		TenantID: s.TenantID, Name: s.Name, Email: s.Email, Phone: s.Phone, Country: s.Country,
 		LeadTimeDays: s.LeadTimeDays, Status: string(s.Status), Notes: s.Notes,
+		Address1: s.Details.Address1, Address2: s.Details.Address2, Postcode: s.Details.Postcode, City: s.Details.City,
+		VATNumber: s.Details.VATNumber, KVKNumber: s.Details.KVKNumber, IBAN: s.Details.IBAN, BIC: s.Details.BIC,
 		CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt,
 	}
 	if err := tx.Create(&m).Error; err != nil {
@@ -161,6 +171,14 @@ func (r *SupplierRepo) Update(ctx context.Context, s *suppliersDomain.Supplier) 
 			"lead_time_days": s.LeadTimeDays,
 			"status":         string(s.Status),
 			"notes":          s.Notes,
+			"address_1":      s.Details.Address1,
+			"address_2":      s.Details.Address2,
+			"postcode":       s.Details.Postcode,
+			"city":           s.Details.City,
+			"vat_number":     s.Details.VATNumber,
+			"kvk_number":     s.Details.KVKNumber,
+			"iban":           s.Details.IBAN,
+			"bic":            s.Details.BIC,
 			"updated_at":     s.UpdatedAt,
 		}).Error; err != nil {
 		return fmt.Errorf("supplierRepo.Update: %w", err)
@@ -183,6 +201,10 @@ func toSupplierDomain(m supplierModel) *suppliersDomain.Supplier {
 	return &suppliersDomain.Supplier{
 		ID: m.ID, TenantID: m.TenantID, Name: m.Name, Email: m.Email, Phone: m.Phone, Country: m.Country,
 		LeadTimeDays: m.LeadTimeDays, Status: suppliersDomain.SupplierStatus(m.Status), Notes: m.Notes,
+		Details: suppliersDomain.Details{
+			Address1: m.Address1, Address2: m.Address2, Postcode: m.Postcode, City: m.City,
+			VATNumber: m.VATNumber, KVKNumber: m.KVKNumber, IBAN: m.IBAN, BIC: m.BIC,
+		},
 		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
 	}
 }

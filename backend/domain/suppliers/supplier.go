@@ -20,6 +20,7 @@ type Supplier struct {
 	LeadTimeDays *int
 	Status       SupplierStatus
 	Notes        string
+	Details      Details
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 }

@@ -501,5 +501,7 @@
   "CUSTOMER_INVALID_IBAN": "Este IBAN não é válido.",
   "CUSTOMER_INVALID_REMINDER_EMAIL": "Informe um e-mail para lembretes, como pagamento@example.com.",
   "CUSTOMER_INVALID_PAYMENT_TERM": "O prazo de pagamento é de 0 a 365 dias.",
-  "CUSTOMER_INVALID_DOCUMENT_LANGUAGE": "Escolha inglês, holandês ou português para os documentos."
+  "CUSTOMER_INVALID_DOCUMENT_LANGUAGE": "Escolha inglês, holandês ou português para os documentos.",
+  "SUPPLIER_INVALID_IBAN": "Este IBAN não é válido.",
+  "SUPPLIER_INVALID_BIC": "Um BIC tem 8 ou 11 letras e números, como ABNANL2A."
 }

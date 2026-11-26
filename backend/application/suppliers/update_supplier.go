@@ -21,6 +21,9 @@ type UpdateSupplierInput struct {
 	LeadTimeDays *int
 	Status       suppliersDomain.SupplierStatus
 	Notes        string
+	// Details: nil keeps them; sent, they are normalized and replace them
+	// whole.
+	Details *suppliersDomain.Details
 }
 
 type UpdateSupplierUseCase struct {
@@ -48,19 +51,38 @@ func (uc *UpdateSupplierUseCase) Execute(ctx context.Context, in UpdateSupplierI
 		existing.LeadTimeDays = in.LeadTimeDays
 		existing.Status = in.Status
 		existing.Notes = in.Notes
+		if in.Details != nil {
+			existing.Details = in.Details.Normalized()
+			if err := existing.Details.Validate(); err != nil {
+				return err
+			}
+		}
 		existing.UpdatedAt = time.Now()
 		if err := uc.supplierRepo.Update(ctx, existing); err != nil {
 			return err
 		}
 		supplier = *existing
-		return eventrecord.Record(ctx, uc.outbox, events.SupplierUpdated, supplier.ID, eventrecord.NewChanges().
+		b, a := before.Details, supplier.Details
+		opts := []eventrecord.Option{eventrecord.NewChanges().
 			Set("name", before.Name, supplier.Name).
 			Set("email", before.Email, supplier.Email).
 			Set("phone", before.Phone, supplier.Phone).
 			Set("country", before.Country, supplier.Country).
 			Set("lead_time_days", before.LeadTimeDays, supplier.LeadTimeDays).
 			Set("status", string(before.Status), string(supplier.Status)).
-			Set("notes", before.Notes, supplier.Notes))
+			Set("notes", before.Notes, supplier.Notes).
+			Set("address_1", b.Address1, a.Address1).
+			Set("address_2", b.Address2, a.Address2).
+			Set("postcode", b.Postcode, a.Postcode).
+			Set("city", b.City, a.City).
+			Set("vat_number", b.VATNumber, a.VATNumber).
+			Set("kvk_number", b.KVKNumber, a.KVKNumber).
+			Set("bic", b.BIC, a.BIC)}
+		// A sole trader's IBAN is personal: named, never valued.
+		if b.IBAN != a.IBAN {
+			opts = append(opts, eventrecord.Data{"changed_fields": []string{"iban"}})
+		}
+		return eventrecord.Record(ctx, uc.outbox, events.SupplierUpdated, supplier.ID, opts...)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("updateSupplier: %w", err)

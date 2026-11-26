@@ -20,6 +20,8 @@ type CreateSupplierInput struct {
 	LeadTimeDays *int
 	Status       suppliersDomain.SupplierStatus
 	Notes        string
+	// Details are normalized before they are checked and saved.
+	Details suppliersDomain.Details
 }
 
 type CreateSupplierUseCase struct {
@@ -33,13 +35,17 @@ func NewCreateSupplierUseCase(db *gorm.DB, supplierRepo suppliersDomain.Supplier
 }
 
 func (uc *CreateSupplierUseCase) Execute(ctx context.Context, in CreateSupplierInput) (*suppliersDomain.Supplier, error) {
+	details := in.Details.Normalized()
+	if err := details.Validate(); err != nil {
+		return nil, fmt.Errorf("createSupplier: %w", err)
+	}
 	var supplier suppliersDomain.Supplier
 	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
 		now := time.Now()
 		supplier = suppliersDomain.Supplier{
 			TenantID: tenant.IDFromContext(ctx),
 			Name:     in.Name, Email: in.Email, Phone: in.Phone, Country: in.Country,
-			LeadTimeDays: in.LeadTimeDays, Status: in.Status, Notes: in.Notes,
+			LeadTimeDays: in.LeadTimeDays, Status: in.Status, Notes: in.Notes, Details: details,
 			CreatedAt: now, UpdatedAt: now,
 		}
 		if err := uc.supplierRepo.Create(ctx, &supplier); err != nil {
