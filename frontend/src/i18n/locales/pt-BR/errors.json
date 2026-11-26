@@ -509,5 +509,18 @@
   "CHART_ALREADY_SET_UP": "Seu plano de contas já está configurado.",
   "VAT_CODE_NAME_REQUIRED": "Dê um nome ao código de IVA.",
   "VAT_CODE_INVALID_KIND": "Um código de IVA é para vendas, compras ou lançamentos manuais.",
-  "VAT_CODE_INVALID_RATE": "A alíquota de IVA vai de 0 a 100%."
+  "VAT_CODE_INVALID_RATE": "A alíquota de IVA vai de 0 a 100%.",
+  "INVOICE_NOT_FOUND": "Esta fatura não existe (mais).",
+  "INVOICE_NOT_DRAFT": "Esta fatura foi emitida e não pode mais ser alterada.",
+  "INVOICE_NO_LINES": "Adicione pelo menos uma linha antes de emitir.",
+  "INVOICE_LINE_VAT_MISSING": "Escolha um código de IVA em cada linha antes de emitir.",
+  "INVOICE_LINE_DESCRIPTION_MISSING": "Descreva cada linha antes de emitir.",
+  "INVOICE_LINE_QUANTITY_ZERO": "A quantidade de uma linha não pode ser 0.",
+  "INVOICE_BILL_TO_MISSING": "Diga para quem é a fatura antes de emitir.",
+  "INVOICE_INVALID_PAYMENT_TERM": "O prazo de pagamento é de 0 a 365 dias.",
+  "INVOICE_INVALID_CURRENCY": "A moeda é um código de 3 letras, como EUR.",
+  "INVOICE_TOO_MANY_LINES": "Uma fatura tem no máximo 500 linhas.",
+  "INVOICE_ORDER_ALREADY_INVOICED": "Este pedido já tem uma fatura.",
+  "INVOICE_UNKNOWN_VAT_CODE": "Escolha um dos seus códigos de IVA de venda.",
+  "INVOICE_INVALID_LANGUAGE": "Escolha inglês, holandês ou português para a fatura."
 }

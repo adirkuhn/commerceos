@@ -509,5 +509,18 @@
   "CHART_ALREADY_SET_UP": "Je rekeningschema is al ingericht.",
   "VAT_CODE_NAME_REQUIRED": "Geef de btw-code een naam.",
   "VAT_CODE_INVALID_KIND": "Een btw-code is voor verkoop, inkoop of memoriaalboekingen.",
-  "VAT_CODE_INVALID_RATE": "Het btw-tarief is 0 tot 100%."
+  "VAT_CODE_INVALID_RATE": "Het btw-tarief is 0 tot 100%.",
+  "INVOICE_NOT_FOUND": "Deze factuur bestaat niet (meer).",
+  "INVOICE_NOT_DRAFT": "Deze factuur is uitgegeven en kan niet meer veranderen.",
+  "INVOICE_NO_LINES": "Voeg minstens één regel toe voordat je uitgeeft.",
+  "INVOICE_LINE_VAT_MISSING": "Kies op elke regel een btw-code voordat je uitgeeft.",
+  "INVOICE_LINE_DESCRIPTION_MISSING": "Geef elke regel een omschrijving voordat je uitgeeft.",
+  "INVOICE_LINE_QUANTITY_ZERO": "Het aantal op een regel kan niet 0 zijn.",
+  "INVOICE_BILL_TO_MISSING": "Geef aan voor wie de factuur is voordat je uitgeeft.",
+  "INVOICE_INVALID_PAYMENT_TERM": "De betaaltermijn is 0 tot 365 dagen.",
+  "INVOICE_INVALID_CURRENCY": "De valuta is een code van 3 letters, zoals EUR.",
+  "INVOICE_TOO_MANY_LINES": "Een factuur heeft hooguit 500 regels.",
+  "INVOICE_ORDER_ALREADY_INVOICED": "Deze order heeft al een factuur.",
+  "INVOICE_UNKNOWN_VAT_CODE": "Kies een van je btw-codes voor verkoop.",
+  "INVOICE_INVALID_LANGUAGE": "Kies Engels, Nederlands of Portugees voor de factuur."
 }

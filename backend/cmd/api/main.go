@@ -24,6 +24,7 @@ import (
 	genia "github.com/adirkuhn/commerceos/api/iam"
 	genintegrations "github.com/adirkuhn/commerceos/api/integrations"
 	geninventory "github.com/adirkuhn/commerceos/api/inventory"
+	geninvoices "github.com/adirkuhn/commerceos/api/invoices"
 	genledger "github.com/adirkuhn/commerceos/api/ledger"
 	genmessagecenter "github.com/adirkuhn/commerceos/api/messagecenter"
 	genmoneybird "github.com/adirkuhn/commerceos/api/moneybird"
@@ -70,6 +71,7 @@ import (
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/iam"
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/integrations"
 	inventoryhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/inventory"
+	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
 	messagecenterhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/messagecenter"
 	moneybirdhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/moneybird"
 	newsletterhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/newsletter"
@@ -509,6 +511,18 @@ func main() {
 	}))
 	bookkeepingGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleInvoices))
 	bookkeepinghandler.Register(bookkeepingGroup, db)
+
+	// Sales invoices come with Invoices.
+	invoicesSpec, err := geninvoices.GetSpec()
+	if err != nil {
+		log.Fatalf("invoices: load openapi spec: %v", err)
+	}
+	invoicesGroup := v1.Group("")
+	invoicesGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(invoicesSpec, &ginmiddleware.Options{
+		SilenceServersWarning: true,
+	}))
+	invoicesGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleInvoices))
+	invoicehandler.Register(invoicesGroup, db, outboxRepo)
 
 	// The chart of accounts comes with Financial.
 	ledgerSpec, err := genledger.GetSpec()

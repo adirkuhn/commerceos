@@ -509,5 +509,18 @@
   "CHART_ALREADY_SET_UP": "Your chart of accounts is already set up.",
   "VAT_CODE_NAME_REQUIRED": "Give the VAT code a name.",
   "VAT_CODE_INVALID_KIND": "A VAT code is for sales, purchases or journal entries.",
-  "VAT_CODE_INVALID_RATE": "The VAT rate is 0 to 100%."
+  "VAT_CODE_INVALID_RATE": "The VAT rate is 0 to 100%.",
+  "INVOICE_NOT_FOUND": "This invoice doesn’t exist (any more).",
+  "INVOICE_NOT_DRAFT": "This invoice is issued and can no longer be changed.",
+  "INVOICE_NO_LINES": "Add at least one line before issuing.",
+  "INVOICE_LINE_VAT_MISSING": "Pick a VAT code on every line before issuing.",
+  "INVOICE_LINE_DESCRIPTION_MISSING": "Describe every line before issuing.",
+  "INVOICE_LINE_QUANTITY_ZERO": "A line’s quantity can’t be 0.",
+  "INVOICE_BILL_TO_MISSING": "Say who the invoice is for before issuing.",
+  "INVOICE_INVALID_PAYMENT_TERM": "The payment term is 0 to 365 days.",
+  "INVOICE_INVALID_CURRENCY": "The currency is a 3-letter code, like EUR.",
+  "INVOICE_TOO_MANY_LINES": "An invoice has at most 500 lines.",
+  "INVOICE_ORDER_ALREADY_INVOICED": "This order already has an invoice.",
+  "INVOICE_UNKNOWN_VAT_CODE": "Pick one of your sales VAT codes.",
+  "INVOICE_INVALID_LANGUAGE": "Pick English, Dutch or Portuguese for the invoice."
 }

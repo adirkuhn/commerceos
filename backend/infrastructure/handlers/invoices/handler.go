@@ -1,0 +1,247 @@
+// Package invoices serves the sales invoices API (api/invoices).
+package invoices
+
+import (
+	"context"
+	"errors"
+	"log"
+	"net/http"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	openapi_types "github.com/oapi-codegen/runtime/types"
+	"gorm.io/gorm"
+
+	geninvoices "github.com/adirkuhn/commerceos/api/invoices"
+	"github.com/adirkuhn/commerceos/application/eventrecord"
+	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
+	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
+	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/domain/oms"
+	"github.com/adirkuhn/commerceos/infrastructure/middleware"
+	"github.com/adirkuhn/commerceos/infrastructure/repositories"
+)
+
+type service interface {
+	CreateDraft(ctx context.Context, in appinvoices.DraftInput) (*invoices.Invoice, error)
+	UpdateDraft(ctx context.Context, id string, in appinvoices.DraftInput) (*invoices.Invoice, error)
+	Issue(ctx context.Context, id string) (*invoices.Invoice, error)
+	DeleteDraft(ctx context.Context, id string) error
+	Get(ctx context.Context, id string) (*invoices.Invoice, error)
+	List(ctx context.Context, f invoices.Filter) ([]invoices.Invoice, error)
+	FindBySalesOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error)
+	FromOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error)
+}
+
+type Handler struct {
+	svc service
+	now func() time.Time
+}
+
+func NewHandler(svc service) *Handler { return &Handler{svc: svc, now: time.Now} }
+
+// WithClock sets what "today" is for overdue, for tests.
+func (h *Handler) WithClock(now func() time.Time) *Handler {
+	h.now = now
+	return h
+}
+
+// orderLines reads an order and its lines from their two repositories.
+type orderLines struct {
+	*repositories.SalesOrderRepo
+	lines *repositories.SalesOrderLineItemRepo
+}
+
+func (o orderLines) ListBySalesOrder(ctx context.Context, id string) ([]oms.SalesOrderLineItem, error) {
+	return o.lines.ListBySalesOrder(ctx, id)
+}
+
+// Register mounts the invoice routes on rg.
+func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer) {
+	svc := appinvoices.NewService(db, repositories.NewInvoiceRepo(db), repositories.NewCustomerRepo(db),
+		orderLines{repositories.NewSalesOrderRepo(db), repositories.NewSalesOrderLineItemRepo(db)},
+		repositories.NewVATCodeRepo(db), repositories.NewTenantSettingsRepo(db), outbox)
+	geninvoices.RegisterHandlers(rg, NewHandler(svc))
+}
+
+func (h *Handler) ListInvoices(c *gin.Context, p geninvoices.ListInvoicesParams) {
+	ctx := c.Request.Context()
+	if p.SalesOrderId != nil {
+		inv, err := h.svc.FindBySalesOrder(ctx, *p.SalesOrderId)
+		switch {
+		case errors.Is(err, invoices.ErrNotFound):
+			h.list(c, nil)
+		case err != nil:
+			fail(c, err)
+		default:
+			h.list(c, []invoices.Invoice{*inv})
+		}
+		return
+	}
+	f := invoices.Filter{Query: deref(p.Q), CustomerID: deref(p.CustomerId)}
+	if p.Status != nil {
+		f.Status = invoices.Status(*p.Status)
+	}
+	list, err := h.svc.List(ctx, f)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	h.list(c, list)
+}
+
+func (h *Handler) list(c *gin.Context, list []invoices.Invoice) {
+	out := make([]geninvoices.Invoice, 0, len(list))
+	for _, inv := range list {
+		out = append(out, h.toGen(inv))
+	}
+	c.JSON(http.StatusOK, geninvoices.InvoiceListResponse{Data: &out})
+}
+
+func (h *Handler) CreateInvoice(c *gin.Context) {
+	var req geninvoices.DraftInput
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	inv, err := h.svc.CreateDraft(c.Request.Context(), toDraftInput(req))
+	h.respond(c, http.StatusCreated, inv, err)
+}
+
+func (h *Handler) InvoiceSalesOrder(c *gin.Context) {
+	var req geninvoices.InvoiceSalesOrderJSONRequestBody
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	inv, err := h.svc.FromOrder(c.Request.Context(), req.SalesOrderId)
+	h.respond(c, http.StatusCreated, inv, err)
+}
+
+func (h *Handler) GetInvoice(c *gin.Context, id string) {
+	inv, err := h.svc.Get(c.Request.Context(), id)
+	h.respond(c, http.StatusOK, inv, err)
+}
+
+func (h *Handler) UpdateInvoice(c *gin.Context, id string) {
+	var req geninvoices.DraftInput
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	inv, err := h.svc.UpdateDraft(c.Request.Context(), id, toDraftInput(req))
+	h.respond(c, http.StatusOK, inv, err)
+}
+
+func (h *Handler) DeleteInvoice(c *gin.Context, id string) {
+	if err := h.svc.DeleteDraft(c.Request.Context(), id); err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": nil, "error": nil})
+}
+
+func (h *Handler) IssueInvoice(c *gin.Context, id string) {
+	inv, err := h.svc.Issue(c.Request.Context(), id)
+	h.respond(c, http.StatusOK, inv, err)
+}
+
+func (h *Handler) respond(c *gin.Context, status int, inv *invoices.Invoice, err error) {
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	out := h.toGen(*inv)
+	c.JSON(status, geninvoices.InvoiceResponse{Data: &out})
+}
+
+func toDraftInput(r geninvoices.DraftInput) appinvoices.DraftInput {
+	in := appinvoices.DraftInput{
+		CustomerID: r.CustomerId, Reference: deref(r.Reference), Currency: deref(r.Currency), Notes: deref(r.Notes),
+		PricesIncludeTax: r.PricesIncludeTax != nil && *r.PricesIncludeTax, PaymentTermDays: r.PaymentTermDays,
+	}
+	if r.Language != nil {
+		in.Language = string(*r.Language)
+	}
+	if r.IssueDate != nil {
+		d := r.IssueDate.Time
+		in.IssueDate = &d
+	}
+	if b := r.BillTo; b != nil {
+		in.BillTo = &invoices.BillTo{
+			Name: b.Name, Attention: b.Attention, Address1: b.Address1, Address2: b.Address2, Postcode: b.Postcode,
+			City: b.City, Country: b.Country, Email: b.Email, VATNumber: b.VatNumber,
+		}
+	}
+	if r.Lines != nil {
+		for _, l := range *r.Lines {
+			in.Lines = append(in.Lines, appinvoices.LineInput{
+				Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor,
+				VATCodeID: l.VatCodeId, ProductID: l.ProductId, SKUID: l.SkuId,
+			})
+		}
+	}
+	return in
+}
+
+func (h *Handler) toGen(inv invoices.Invoice) geninvoices.Invoice {
+	b := inv.BillTo
+	lines := make([]geninvoices.Line, 0, len(inv.Lines))
+	for _, l := range inv.Lines {
+		lines = append(lines, geninvoices.Line{
+			Id: l.ID, Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor,
+			VatCodeId: l.VATCodeID, VatRateBasisPoints: l.VATRateBasisPoints, ProductId: l.ProductID, SkuId: l.SKUID,
+			AmountMinor: l.Amount(),
+		})
+	}
+	t := inv.Totals()
+	byRate := make([]geninvoices.RateTotal, 0, len(t.ByRate))
+	for _, r := range t.ByRate {
+		byRate = append(byRate, geninvoices.RateTotal{RateBasisPoints: r.RateBasisPoints, NetMinor: r.Net, VatMinor: r.VAT})
+	}
+	return geninvoices.Invoice{
+		Id: inv.ID, Number: inv.Number, Status: geninvoices.InvoiceStatus(inv.Status), Overdue: inv.Overdue(h.now()),
+		CustomerId: inv.CustomerID, SalesOrderId: inv.SalesOrderID,
+		BillTo: geninvoices.BillTo{
+			Name: b.Name, Attention: b.Attention, Address1: b.Address1, Address2: b.Address2, Postcode: b.Postcode,
+			City: b.City, Country: b.Country, Email: b.Email, VatNumber: b.VATNumber,
+		},
+		Reference: inv.Reference, Currency: inv.Currency, PricesIncludeTax: inv.PricesIncludeTax,
+		Language: geninvoices.InvoiceLanguage(inv.Language), IssueDate: date(inv.IssueDate), DueDate: date(inv.DueDate),
+		PaymentTermDays: inv.PaymentTermDays, Notes: inv.Notes, Lines: lines,
+		Totals:    geninvoices.Totals{NetMinor: t.Net, VatMinor: t.VAT, GrossMinor: t.Gross, ByRate: byRate},
+		CreatedAt: inv.CreatedAt, UpdatedAt: inv.UpdatedAt,
+	}
+}
+
+func date(t *time.Time) *openapi_types.Date {
+	if t == nil {
+		return nil
+	}
+	return &openapi_types.Date{Time: *t}
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+func fail(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, invoices.ErrNotFound), errors.Is(err, oms.ErrSalesOrderNotFound), errors.Is(err, customersDomain.ErrCustomerNotFound):
+		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
+	case errors.Is(err, invoices.ErrNotDraft), errors.Is(err, invoices.ErrOrderAlreadyInvoiced):
+		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
+	case errors.Is(err, invoices.ErrNoLines), errors.Is(err, invoices.ErrLineVATMissing),
+		errors.Is(err, invoices.ErrLineDescriptionMissing), errors.Is(err, invoices.ErrLineQuantityZero),
+		errors.Is(err, invoices.ErrBillToMissing), errors.Is(err, invoices.ErrInvalidPaymentTerm),
+		errors.Is(err, invoices.ErrInvalidCurrency), errors.Is(err, invoices.ErrTooManyLines),
+		errors.Is(err, invoices.ErrUnknownVATCode), errors.Is(err, invoices.ErrInvalidLanguage):
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+	default:
+		log.Printf("invoices: %v", err)
+		middleware.Fail(c, http.StatusInternalServerError, "INTERNAL", "internal server error")
+	}
+}

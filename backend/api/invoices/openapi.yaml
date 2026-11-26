@@ -1,0 +1,278 @@
+openapi: 3.0.3
+info:
+  title: CommerceOS Sales Invoices API
+  version: "1.0"
+  description: >
+    Admin-only (JWT). Sales invoices: a draft is edited freely, issued once
+    (numbered per year as 2026-0001, dated, due after its payment term,
+    billing details frozen), then fixed. Needs the Invoices module, else
+    404 MODULE_OFF. Amounts are minor units; quantities are thousandths
+    (1500 is 1.5).
+servers:
+  - url: /api/v1
+
+paths:
+  /invoices:
+    get:
+      operationId: listInvoices
+      summary: The shop's invoices, newest first (at most 500)
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/InvoiceStatus' } }
+        - { name: q, in: query, description: Matches the number, the billed name or the reference., schema: { type: string } }
+        - { name: customer_id, in: query, schema: { type: string } }
+        - { name: sales_order_id, in: query, description: The order's invoice, if any (zero or one result)., schema: { type: string } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceListResponse' }
+    post:
+      operationId: createInvoice
+      summary: Start a draft invoice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DraftInput' }
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/from-order:
+    post:
+      operationId: invoiceSalesOrder
+      summary: Make a draft invoice from a sales order (once per order)
+      description: >
+        Takes the order's customer (or its billing address), a line per
+        order line excluding VAT at the nearest sales VAT code, and lines
+        for shipping and the fee. 409 INVOICE_ORDER_ALREADY_INVOICED when
+        the order has an invoice.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sales_order_id]
+              properties:
+                sales_order_id: { type: string }
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getInvoice
+      summary: One invoice with its lines and totals
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: updateInvoice
+      summary: Save a draft as a whole (fields and lines)
+      description: 409 INVOICE_NOT_DRAFT once issued.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DraftInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteInvoice
+      summary: Delete a draft
+      description: 409 INVOICE_NOT_DRAFT once issued.
+      responses:
+        '200': { description: ok }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/issue:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: issueInvoice
+      summary: Issue a complete draft
+      description: >
+        422 INVOICE_NO_LINES, INVOICE_BILL_TO_MISSING,
+        INVOICE_LINE_VAT_MISSING or INVOICE_LINE_DESCRIPTION_MISSING when
+        the draft is incomplete; 409 INVOICE_NOT_DRAFT once issued.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+components:
+  responses:
+    Error:
+      description: error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    InvoiceStatus:
+      type: string
+      enum: [draft, issued]
+
+    InvoiceLanguage:
+      type: string
+      enum: [en, nl, pt-BR]
+
+    BillTo:
+      type: object
+      required: [name, attention, address_1, address_2, postcode, city, country, email, vat_number]
+      properties:
+        name: { type: string, maxLength: 200 }
+        attention: { type: string, maxLength: 200 }
+        address_1: { type: string, maxLength: 200 }
+        address_2: { type: string, maxLength: 200 }
+        postcode: { type: string, maxLength: 20 }
+        city: { type: string, maxLength: 100 }
+        country: { type: string, maxLength: 2 }
+        email: { type: string, maxLength: 254 }
+        vat_number: { type: string, maxLength: 30 }
+
+    LineInput:
+      type: object
+      required: [description, quantity_milli, unit_price_minor]
+      properties:
+        description: { type: string, maxLength: 1000 }
+        quantity_milli: { type: integer, format: int64, description: 'Thousandths: 1500 is 1.5. Not zero; negative for something given back.' }
+        unit_price_minor: { type: integer, format: int64, description: Including VAT when the invoice's prices do. }
+        vat_code_id: { type: string, nullable: true, description: 'One of the shop''s sales VAT codes; needed to issue.' }
+        product_id: { type: string, nullable: true }
+        sku_id: { type: string, nullable: true }
+
+    DraftInput:
+      type: object
+      description: >
+        A draft as a whole. Left-out fields take the customer's defaults
+        (billing details, payment term, language), then the shop's (term 14
+        days, shop language and currency). bill_to, when sent, is used as is.
+      properties:
+        customer_id: { type: string, nullable: true }
+        bill_to: { $ref: '#/components/schemas/BillTo' }
+        reference: { type: string, maxLength: 200 }
+        currency: { type: string, minLength: 3, maxLength: 3 }
+        prices_include_tax: { type: boolean }
+        language: { $ref: '#/components/schemas/InvoiceLanguage' }
+        issue_date: { type: string, format: date, nullable: true, description: Empty issues on the day. }
+        payment_term_days: { type: integer, minimum: 0, maximum: 365, nullable: true }
+        notes: { type: string, maxLength: 5000 }
+        lines:
+          type: array
+          maxItems: 500
+          items: { $ref: '#/components/schemas/LineInput' }
+
+    Line:
+      type: object
+      required: [id, description, quantity_milli, unit_price_minor, vat_code_id, vat_rate_basis_points, product_id, sku_id, amount_minor]
+      properties:
+        id: { type: string }
+        description: { type: string }
+        quantity_milli: { type: integer, format: int64 }
+        unit_price_minor: { type: integer, format: int64 }
+        vat_code_id: { type: string, nullable: true }
+        vat_rate_basis_points: { type: integer, description: The VAT code's rate as kept on the invoice. }
+        product_id: { type: string, nullable: true }
+        sku_id: { type: string, nullable: true }
+        amount_minor: { type: integer, format: int64, description: Quantity x unit price, rounded. }
+
+    RateTotal:
+      type: object
+      required: [rate_basis_points, net_minor, vat_minor]
+      properties:
+        rate_basis_points: { type: integer }
+        net_minor: { type: integer, format: int64 }
+        vat_minor: { type: integer, format: int64 }
+
+    Totals:
+      type: object
+      required: [net_minor, vat_minor, gross_minor, by_rate]
+      properties:
+        net_minor: { type: integer, format: int64 }
+        vat_minor: { type: integer, format: int64 }
+        gross_minor: { type: integer, format: int64 }
+        by_rate:
+          type: array
+          items: { $ref: '#/components/schemas/RateTotal' }
+
+    Invoice:
+      type: object
+      required: [id, number, status, overdue, customer_id, sales_order_id, bill_to, reference, currency, prices_include_tax, language, issue_date, due_date, payment_term_days, notes, lines, totals, created_at, updated_at]
+      properties:
+        id: { type: string }
+        number: { type: string, description: Empty while a draft. }
+        status: { $ref: '#/components/schemas/InvoiceStatus' }
+        overdue: { type: boolean, description: Issued and past its due date. }
+        customer_id: { type: string, nullable: true }
+        sales_order_id: { type: string, nullable: true }
+        bill_to: { $ref: '#/components/schemas/BillTo' }
+        reference: { type: string }
+        currency: { type: string }
+        prices_include_tax: { type: boolean }
+        language: { $ref: '#/components/schemas/InvoiceLanguage' }
+        issue_date: { type: string, format: date, nullable: true }
+        due_date: { type: string, format: date, nullable: true }
+        payment_term_days: { type: integer }
+        notes: { type: string }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/Line' }
+        totals: { $ref: '#/components/schemas/Totals' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    InvoiceResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/Invoice' }
+        error: { nullable: true }
+
+    InvoiceListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Invoice' }
+        error: { nullable: true }
+
+    ErrorResponse:
+      type: object
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
