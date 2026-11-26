@@ -19,7 +19,7 @@ func line(desc string, qtyMilli, price int64, rate int) invoices.Line {
 }
 
 func draft(lines ...invoices.Line) invoices.Invoice {
-	return invoices.Invoice{Status: invoices.Draft, Currency: "EUR", BillTo: invoices.BillTo{Name: "Jan Voorbeeld"}, PaymentTermDays: 14, Lines: lines}
+	return invoices.Invoice{Status: invoices.Draft, Currency: "EUR", Language: "en", BillTo: invoices.BillTo{Name: "Jan Voorbeeld"}, PaymentTermDays: 14, Lines: lines}
 }
 
 func TestLine_Amount(t *testing.T) {
@@ -113,6 +113,10 @@ func TestValidateDraft(t *testing.T) {
 	bad = draft()
 	bad.Currency = "euro"
 	assert.ErrorIs(t, bad.ValidateDraft(), invoices.ErrInvalidCurrency)
+
+	bad = draft()
+	bad.Language = "fr"
+	assert.ErrorIs(t, bad.ValidateDraft(), invoices.ErrInvalidLanguage)
 
 	bad = draft(line("a", 0, 100, 0))
 	assert.ErrorIs(t, bad.ValidateDraft(), invoices.ErrLineQuantityZero)

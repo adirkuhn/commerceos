@@ -16,7 +16,7 @@ the same transaction as the change, published to NATS JetStream by the relay
   `created`, `updated`, `deleted`, `status_changed`, `item_scanned` -- not `create`, `update_status`.
 - All lowercase, exactly three dot-separated parts. Enforced by `domain/events/naming_test.go`.
 
-Domains: `apikeys`, `assistant`, `bookkeeping`, `channels`, `collections`, `coupons`, `customers`, `deadletters`, `fx`, `iam`, `integrations`, `inventory`, `messagecenter`, `newsletter`, `notifications`, `oms`, `payments`, `pms`, `procurement`, `promotions`, `quotes`, `reviews`, `scheduler`, `settings`, `shipping`, `storefront`, `suppliers`, `tax`, `theme`, `webhook_forwarding`, `whatsapp`.
+Domains: `apikeys`, `assistant`, `bookkeeping`, `channels`, `collections`, `coupons`, `customers`, `deadletters`, `fx`, `iam`, `integrations`, `inventory`, `invoices`, `messagecenter`, `newsletter`, `notifications`, `oms`, `payments`, `pms`, `procurement`, `promotions`, `quotes`, `reviews`, `scheduler`, `settings`, `shipping`, `storefront`, `suppliers`, `tax`, `theme`, `webhook_forwarding`, `whatsapp`.
 
 ## Standard action event
 
@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-263 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+267 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -210,6 +210,15 @@ Payload (`events.EntityAction`):
 | `inventory.warehouse.created` | action | A warehouse was created. data: name, country, active. | envelope |
 | `inventory.warehouse.deleted` | action | A warehouse was deleted. data: name. | envelope |
 | `inventory.warehouse.updated` | action | A warehouse changed (changes: name, address1, address2, city, province, zip, country, phone, active). | envelope |
+
+### invoices
+
+| Subject | Kind | Description | Payload |
+|---|---|---|---|
+| `invoices.invoice.created` | action | A draft sales invoice was made. data: sales_order_id (empty when not from an order), customer_id, line_count. | envelope |
+| `invoices.invoice.deleted` | action | A draft sales invoice was deleted. | envelope |
+| `invoices.invoice.issued` | action | A draft was issued: numbered, dated and fixed. data: number, gross_minor_units, currency. | envelope |
+| `invoices.invoice.updated` | action | A draft sales invoice was saved (changes: customer_id, reference, currency, prices_include_tax, language, payment_term_days, line_count). | envelope |
 
 ### messagecenter
 

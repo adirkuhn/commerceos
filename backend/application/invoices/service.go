@@ -1,0 +1,531 @@
+// Package invoices holds the use cases of sales invoices: drafts made from
+// scratch or from a sales order, edited, issued once, and deleted while
+// still drafts.
+package invoices
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"strings"
+	"time"
+
+	"gorm.io/gorm"
+
+	"github.com/adirkuhn/commerceos/application/eventrecord"
+	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
+	"github.com/adirkuhn/commerceos/domain/events"
+	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/domain/oms"
+	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
+	"github.com/adirkuhn/commerceos/domain/vat"
+	"github.com/adirkuhn/commerceos/internal/tenant"
+)
+
+// DefaultPaymentTermDays is the term of an invoice whose customer has none.
+const DefaultPaymentTermDays = 14
+
+type customerFinder interface {
+	FindByID(ctx context.Context, id string) (*customersDomain.Customer, error)
+}
+
+// orderSource reads a sales order and its lines.
+type orderSource interface {
+	FindByID(ctx context.Context, id string) (*oms.SalesOrder, error)
+	ListBySalesOrder(ctx context.Context, salesOrderID string) ([]oms.SalesOrderLineItem, error)
+}
+
+// Service runs the invoice use cases, each in its own tenant transaction.
+type Service struct {
+	db        *gorm.DB
+	repo      invoices.Repository
+	customers customerFinder
+	orders    orderSource
+	vat       vat.Repository
+	shop      settingsDomain.Repository
+	outbox    eventrecord.Enqueuer
+	now       func() time.Time
+}
+
+func NewService(db *gorm.DB, repo invoices.Repository, customers customerFinder, orders orderSource, vatCodes vat.Repository, shop settingsDomain.Repository, outbox eventrecord.Enqueuer) *Service {
+	return &Service{db: db, repo: repo, customers: customers, orders: orders, vat: vatCodes, shop: shop, outbox: outbox, now: time.Now}
+}
+
+// WithClock sets what "today" is, for tests.
+func (s *Service) WithClock(now func() time.Time) *Service {
+	s.now = now
+	return s
+}
+
+// LineInput is a line as typed.
+type LineInput struct {
+	Description    string
+	QuantityMilli  int64
+	UnitPriceMinor int64
+	VATCodeID      *string
+	ProductID      *string
+	SKUID          *string
+}
+
+// DraftInput is a draft as typed. Empty fields take the customer's
+// defaults, then the shop's.
+type DraftInput struct {
+	CustomerID *string
+	// BillTo, when sent, is used as is; otherwise it follows the customer.
+	BillTo           *invoices.BillTo
+	Reference        string
+	Currency         string
+	PricesIncludeTax bool
+	Language         string
+	IssueDate        *time.Time
+	PaymentTermDays  *int
+	Notes            string
+	Lines            []LineInput
+}
+
+func (s *Service) CreateDraft(ctx context.Context, in DraftInput) (*invoices.Invoice, error) {
+	var out invoices.Invoice
+	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
+		inv := invoices.Invoice{TenantID: tenant.IDFromContext(ctx), Status: invoices.Draft, CreatedAt: s.now().UTC()}
+		if err := s.fill(ctx, &inv, in); err != nil {
+			return err
+		}
+		if err := s.repo.Create(ctx, &inv); err != nil {
+			return err
+		}
+		out = inv
+		return s.recordCreated(ctx, inv)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("createInvoice: %w", err)
+	}
+	return &out, nil
+}
+
+func (s *Service) UpdateDraft(ctx context.Context, id string, in DraftInput) (*invoices.Invoice, error) {
+	var out invoices.Invoice
+	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
+		inv, err := s.repo.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if inv.Status != invoices.Draft {
+			return invoices.ErrNotDraft
+		}
+		before := *inv
+		if err := s.fill(ctx, inv, in); err != nil {
+			return err
+		}
+		if err := s.repo.Update(ctx, inv); err != nil {
+			return err
+		}
+		out = *inv
+		return eventrecord.Record(ctx, s.outbox, events.InvoiceUpdated, inv.ID, eventrecord.NewChanges().
+			Set("customer_id", before.CustomerID, inv.CustomerID).
+			Set("reference", before.Reference, inv.Reference).
+			Set("currency", before.Currency, inv.Currency).
+			Set("prices_include_tax", before.PricesIncludeTax, inv.PricesIncludeTax).
+			Set("language", before.Language, inv.Language).
+			Set("payment_term_days", before.PaymentTermDays, inv.PaymentTermDays).
+			Set("line_count", len(before.Lines), len(inv.Lines)))
+	})
+	if err != nil {
+		return nil, fmt.Errorf("updateInvoice: %w", err)
+	}
+	return &out, nil
+}
+
+// Issue numbers, dates and fixes a complete draft. The number is taken
+// only once the draft is known to be complete, so the series has no gaps.
+func (s *Service) Issue(ctx context.Context, id string) (*invoices.Invoice, error) {
+	var out invoices.Invoice
+	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
+		inv, err := s.repo.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		today := s.now().UTC()
+		probe := *inv
+		if err := probe.Issue("probe", today); err != nil {
+			return err
+		}
+		n, err := s.repo.NextNumber(ctx, probe.IssueDate.Year())
+		if err != nil {
+			return err
+		}
+		if err := inv.Issue(invoices.FormatNumber(probe.IssueDate.Year(), n), today); err != nil {
+			return err
+		}
+		inv.UpdatedAt = today
+		if err := s.repo.Update(ctx, inv); err != nil {
+			return err
+		}
+		out = *inv
+		return eventrecord.Record(ctx, s.outbox, events.InvoiceIssued, inv.ID,
+			eventrecord.Data{"number": inv.Number, "gross_minor_units": inv.Totals().Gross, "currency": inv.Currency})
+	})
+	if err != nil {
+		return nil, fmt.Errorf("issueInvoice: %w", err)
+	}
+	return &out, nil
+}
+
+func (s *Service) DeleteDraft(ctx context.Context, id string) error {
+	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
+		inv, err := s.repo.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if inv.Status != invoices.Draft {
+			return invoices.ErrNotDraft
+		}
+		if err := s.repo.Delete(ctx, id); err != nil {
+			return err
+		}
+		return eventrecord.Record(ctx, s.outbox, events.InvoiceDeleted, id)
+	})
+	if err != nil {
+		return fmt.Errorf("deleteInvoice: %w", err)
+	}
+	return nil
+}
+
+func (s *Service) Get(ctx context.Context, id string) (*invoices.Invoice, error) {
+	var out *invoices.Invoice
+	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
+		var err error
+		out, err = s.repo.Get(ctx, id)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("getInvoice: %w", err)
+	}
+	return out, nil
+}
+
+func (s *Service) List(ctx context.Context, f invoices.Filter) ([]invoices.Invoice, error) {
+	var out []invoices.Invoice
+	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
+		var err error
+		out, err = s.repo.List(ctx, f)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("listInvoices: %w", err)
+	}
+	return out, nil
+}
+
+// FindBySalesOrder returns the order's invoice, or ErrNotFound.
+func (s *Service) FindBySalesOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error) {
+	var out *invoices.Invoice
+	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
+		var err error
+		out, err = s.repo.FindBySalesOrder(ctx, salesOrderID)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("findOrderInvoice: %w", err)
+	}
+	return out, nil
+}
+
+// fill applies a draft input over inv: customer defaults, then the shop's.
+func (s *Service) fill(ctx context.Context, inv *invoices.Invoice, in DraftInput) error {
+	shop, err := s.shop.Get(ctx)
+	if err != nil {
+		return err
+	}
+	var customer *customersDomain.Customer
+	if in.CustomerID != nil {
+		if customer, err = s.customers.FindByID(ctx, *in.CustomerID); err != nil {
+			return err
+		}
+	}
+	inv.CustomerID = in.CustomerID
+	switch {
+	case in.BillTo != nil:
+		inv.BillTo = trimBillTo(*in.BillTo)
+	case customer != nil:
+		inv.BillTo = billToOf(*customer)
+	}
+	inv.Reference = strings.TrimSpace(in.Reference)
+	inv.Notes = strings.TrimSpace(in.Notes)
+	inv.PricesIncludeTax = in.PricesIncludeTax
+	inv.IssueDate = in.IssueDate
+	inv.Currency = firstOf(strings.ToUpper(strings.TrimSpace(in.Currency)), shop.DefaultCurrency, "EUR")
+	inv.Language = in.Language
+	if inv.Language == "" && customer != nil {
+		inv.Language = customer.Invoicing.Language
+	}
+	if inv.Language == "" {
+		inv.Language = shopLanguage(string(shop.Language))
+	}
+	switch {
+	case in.PaymentTermDays != nil:
+		inv.PaymentTermDays = *in.PaymentTermDays
+	case customer != nil && customer.Invoicing.PaymentTermDays != nil:
+		inv.PaymentTermDays = *customer.Invoicing.PaymentTermDays
+	default:
+		inv.PaymentTermDays = DefaultPaymentTermDays
+	}
+	if inv.Lines, err = s.lines(ctx, in.Lines); err != nil {
+		return err
+	}
+	inv.UpdatedAt = s.now().UTC()
+	return inv.ValidateDraft()
+}
+
+// lines resolves each line's VAT code to one of the shop's sales codes and
+// keeps its rate.
+func (s *Service) lines(ctx context.Context, in []LineInput) ([]invoices.Line, error) {
+	if len(in) == 0 {
+		return []invoices.Line{}, nil
+	}
+	codes, err := s.salesCodes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]invoices.Line, len(in))
+	for i, l := range in {
+		line := invoices.Line{
+			Description: strings.TrimSpace(l.Description), QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor,
+			ProductID: l.ProductID, SKUID: l.SKUID,
+		}
+		if l.VATCodeID != nil {
+			code, ok := codes[*l.VATCodeID]
+			if !ok {
+				return nil, invoices.ErrUnknownVATCode
+			}
+			id := code.ID
+			line.VATCodeID, line.VATRateBasisPoints = &id, code.RateBasisPoints
+		}
+		out[i] = line
+	}
+	return out, nil
+}
+
+func (s *Service) salesCodes(ctx context.Context) (map[string]vat.Code, error) {
+	all, err := s.vat.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]vat.Code{}
+	for _, c := range all {
+		if c.Kind == vat.Sales && c.Active {
+			out[c.ID] = c
+		}
+	}
+	return out, nil
+}
+
+// FromOrder makes a draft from a sales order: its customer, a line per
+// order line (excluding VAT, at the nearest sales VAT code), and shipping
+// and fee lines. An order is invoiced once.
+func (s *Service) FromOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error) {
+	var out invoices.Invoice
+	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
+		if _, err := s.repo.FindBySalesOrder(ctx, salesOrderID); err == nil {
+			return invoices.ErrOrderAlreadyInvoiced
+		} else if !errors.Is(err, invoices.ErrNotFound) {
+			return err
+		}
+		order, err := s.orders.FindByID(ctx, salesOrderID)
+		if err != nil {
+			return err
+		}
+		items, err := s.orders.ListBySalesOrder(ctx, salesOrderID)
+		if err != nil {
+			return err
+		}
+		codes, err := s.salesCodes(ctx)
+		if err != nil {
+			return err
+		}
+		in := DraftInput{CustomerID: order.CustomerID, Reference: order.Number, Currency: order.CurrencyCode}
+		if order.CustomerID == nil {
+			in.BillTo = billToOfOrder(*order)
+		}
+		var lineTax int64
+		var labelled []labelledLine
+		for _, li := range items {
+			in.Lines = append(in.Lines, orderLine(li, codes))
+			lineTax += li.TotalTaxMinorUnits
+		}
+		extra := order.ShippingTotalMinorUnits + order.FeeTotalMinorUnits
+		rest := order.TaxTotalMinorUnits - lineTax
+		for _, x := range []struct {
+			label  extraLabel
+			own    string
+			amount int64
+		}{{shippingLabel, "", order.ShippingTotalMinorUnits}, {feeLabel, order.FeeLabel, order.FeeTotalMinorUnits}} {
+			if x.amount == 0 {
+				continue
+			}
+			if x.own == "" {
+				labelled = append(labelled, labelledLine{index: len(in.Lines), label: x.label})
+			}
+			in.Lines = append(in.Lines, LineInput{
+				Description: x.own, QuantityMilli: 1000, UnitPriceMinor: x.amount,
+				VATCodeID: nearestCode(codes, rateOf(rest, extra)),
+			})
+		}
+		inv := invoices.Invoice{TenantID: tenant.IDFromContext(ctx), Status: invoices.Draft, SalesOrderID: &order.ID, CreatedAt: s.now().UTC()}
+		if err := s.fill(ctx, &inv, in); err != nil {
+			return err
+		}
+		for _, l := range labelled {
+			inv.Lines[l.index].Description = l.label.in(inv.Language)
+		}
+		if err := s.repo.Create(ctx, &inv); err != nil {
+			return err
+		}
+		out = inv
+		return s.recordCreated(ctx, inv)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("invoiceOrder: %w", err)
+	}
+	return &out, nil
+}
+
+// extraLabel words an order's shipping or fee line in the invoice's
+// language; the draft can be reworded before it is issued.
+type extraLabel struct{ en, nl, pt string }
+
+func (l extraLabel) in(language string) string {
+	switch language {
+	case "nl":
+		return l.nl
+	case "pt-BR":
+		return l.pt
+	}
+	return l.en
+}
+
+var (
+	shippingLabel = extraLabel{"Shipping", "Verzending", "Frete"}
+	feeLabel      = extraLabel{"Fee", "Toeslag", "Taxa"}
+)
+
+type labelledLine struct {
+	index int
+	label extraLabel
+}
+
+func orderLine(li oms.SalesOrderLineItem, codes map[string]vat.Code) LineInput {
+	net := li.TotalExclTax()
+	l := LineInput{Description: li.Name, SKUID: li.SKUID, VATCodeID: nearestCode(codes, rateOf(li.TotalTaxMinorUnits, net))}
+	if li.WeightGrams != nil {
+		l.Description = fmt.Sprintf("%s (%.3f kg)", li.Name, float64(*li.WeightGrams)/1000)
+	}
+	switch {
+	case li.Quantity > 0 && net%li.Quantity == 0 && li.WeightGrams == nil:
+		l.QuantityMilli, l.UnitPriceMinor = li.Quantity*1000, net/li.Quantity
+	default:
+		// The total does not split into equal unit prices: one line for
+		// the lot keeps the order's amount exact.
+		if li.Quantity > 1 {
+			l.Description = fmt.Sprintf("%d × %s", li.Quantity, l.Description)
+		}
+		l.QuantityMilli, l.UnitPriceMinor = 1000, net
+	}
+	return l
+}
+
+// rateOf is tax over net in basis points; 0 when there is no net.
+func rateOf(tax, net int64) int {
+	if net == 0 {
+		return 0
+	}
+	return int(math.Round(float64(tax) * 10000 / float64(net)))
+}
+
+// nearestCode picks the sales code whose rate is closest, preferring the
+// shop's seeded codes in their order; nil when the shop has none.
+func nearestCode(codes map[string]vat.Code, rate int) *string {
+	var best *vat.Code
+	for _, c := range codes {
+		c := c
+		if best == nil || better(c, *best, rate) {
+			best = &c
+		}
+	}
+	if best == nil {
+		return nil
+	}
+	id := best.ID
+	return &id
+}
+
+func better(a, b vat.Code, rate int) bool {
+	da, db := abs(a.RateBasisPoints-rate), abs(b.RateBasisPoints-rate)
+	if da != db {
+		return da < db
+	}
+	return a.Position < b.Position
+}
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
+}
+
+func billToOf(c customersDomain.Customer) invoices.BillTo {
+	b := c.Billing
+	email := firstOf(b.Email, c.Email)
+	return invoices.BillTo{
+		Name: c.DisplayName(), Attention: c.Invoicing.Attention, Address1: b.Address1, Address2: b.Address2,
+		Postcode: b.Postcode, City: b.City, Country: b.Country, Email: email, VATNumber: c.VATNumber,
+	}
+}
+
+func billToOfOrder(o oms.SalesOrder) *invoices.BillTo {
+	b := o.Billing
+	name := firstOf(strings.TrimSpace(b.Company), strings.TrimSpace(b.FirstName+" "+b.LastName))
+	return &invoices.BillTo{
+		Name: name, Address1: b.Address1, Address2: b.Address2, Postcode: b.Postcode, City: b.City,
+		Country: b.Country, Email: b.Email,
+	}
+}
+
+func trimBillTo(b invoices.BillTo) invoices.BillTo {
+	t := strings.TrimSpace
+	return invoices.BillTo{
+		Name: t(b.Name), Attention: t(b.Attention), Address1: t(b.Address1), Address2: t(b.Address2), Postcode: t(b.Postcode),
+		City: t(b.City), Country: strings.ToUpper(t(b.Country)), Email: t(b.Email), VATNumber: t(b.VATNumber),
+	}
+}
+
+func shopLanguage(l string) string {
+	for _, x := range invoices.Languages {
+		if x == l {
+			return l
+		}
+	}
+	return "en"
+}
+
+func firstOf(values ...string) string {
+	for _, v := range values {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+func (s *Service) recordCreated(ctx context.Context, inv invoices.Invoice) error {
+	orderID, customerID := "", ""
+	if inv.SalesOrderID != nil {
+		orderID = *inv.SalesOrderID
+	}
+	if inv.CustomerID != nil {
+		customerID = *inv.CustomerID
+	}
+	return eventrecord.Record(ctx, s.outbox, events.InvoiceCreated, inv.ID,
+		eventrecord.Data{"sales_order_id": orderID, "customer_id": customerID, "line_count": len(inv.Lines)})
+}

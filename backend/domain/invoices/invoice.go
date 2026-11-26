@@ -25,7 +25,21 @@ var (
 	ErrInvalidCurrency        = errs.New("INVOICE_INVALID_CURRENCY", "currency is a 3-letter code")
 	ErrTooManyLines           = errs.New("INVOICE_TOO_MANY_LINES", "an invoice has at most 500 lines")
 	ErrOrderAlreadyInvoiced   = errs.New("INVOICE_ORDER_ALREADY_INVOICED", "this order already has an invoice")
+	ErrUnknownVATCode         = errs.New("INVOICE_UNKNOWN_VAT_CODE", "pick one of the shop's sales VAT codes")
+	ErrInvalidLanguage        = errs.New("INVOICE_INVALID_LANGUAGE", "an invoice is written in en, nl or pt-BR")
 )
+
+// Languages are the languages an invoice can be written in.
+var Languages = []string{"en", "nl", "pt-BR"}
+
+func validLanguage(l string) bool {
+	for _, x := range Languages {
+		if x == l {
+			return true
+		}
+	}
+	return false
+}
 
 // MaxLines bounds an invoice's lines.
 const MaxLines = 500
@@ -117,6 +131,9 @@ func (i Invoice) ValidateDraft() error {
 	}
 	if !currencyPattern.MatchString(i.Currency) {
 		return ErrInvalidCurrency
+	}
+	if !validLanguage(i.Language) {
+		return ErrInvalidLanguage
 	}
 	if len(i.Lines) > MaxLines {
 		return ErrTooManyLines
