@@ -16,10 +16,13 @@ vi.mock('../../modules/ModulesProvider', () => ({ useModules: () => ({ ...mods, 
 import { ModulesSection } from '../ModulesSection'
 
 const LIST: ModuleState[] = [
-  { id: 'sales', enabled: true, mandatory: true, requires: [] },
-  { id: 'warehouse', enabled: true, mandatory: false, requires: [] },
-  { id: 'buying', enabled: true, mandatory: false, requires: ['warehouse'] },
-  { id: 'assistant', enabled: false, mandatory: false, requires: [] },
+  { id: 'contacts', enabled: true, requires: [], needed_by: ['sales', 'buying'] },
+  { id: 'sales', enabled: true, requires: ['contacts'], needed_by: ['warehouse'] },
+  { id: 'warehouse', enabled: true, requires: ['sales'], needed_by: ['buying'] },
+  { id: 'buying', enabled: true, requires: ['warehouse', 'contacts'], needed_by: [] },
+  { id: 'invoices', enabled: false, requires: ['contacts'], needed_by: ['financial'] },
+  { id: 'financial', enabled: false, requires: ['invoices'], needed_by: [] },
+  { id: 'assistant', enabled: false, requires: [], needed_by: [] },
 ]
 
 beforeEach(() => {
@@ -30,14 +33,41 @@ beforeEach(() => {
 })
 
 describe('ModulesSection', () => {
-  it('lists every module with its state; the core is always on', () => {
+  it('lists every module as a switch, with what it needs and what needs it', () => {
     render(<ModulesSection />)
 
-    expect(screen.getByText('Always on')).toBeInTheDocument()
-    expect(screen.queryByRole('switch', { name: 'Sales' })).not.toBeInTheDocument()
-    expect(screen.getByRole('switch', { name: 'Warehouse' })).toBeChecked()
+    expect(screen.queryByText('Always on')).not.toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Contacts' })).toBeChecked()
+    expect(screen.getByRole('switch', { name: 'Sales' })).toBeChecked()
     expect(screen.getByRole('switch', { name: 'AI assistant' })).not.toBeChecked()
-    expect(screen.getByText('Needs: Warehouse')).toBeInTheDocument()
+    expect(screen.getByText('Needs: Warehouse, Contacts')).toBeInTheDocument()
+    expect(screen.getByText('Needed by: Sales, Buying')).toBeInTheDocument()
+  })
+
+  it('says what to turn off first, without asking the server', async () => {
+    render(<ModulesSection />)
+
+    await userEvent.click(screen.getByRole('switch', { name: 'Contacts' }))
+
+    expect(mods.setEnabled).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent('Turn off Sales and Buying first.')
+  })
+
+  it('says what to turn on first', async () => {
+    render(<ModulesSection />)
+
+    await userEvent.click(screen.getByRole('switch', { name: 'Financial' }))
+
+    expect(mods.setEnabled).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent('Turn on Invoices first.')
+  })
+
+  it('turns off a module nothing that is on needs', async () => {
+    render(<ModulesSection />)
+
+    await userEvent.click(screen.getByRole('switch', { name: 'Buying' }))
+
+    expect(mods.setEnabled).toHaveBeenCalledWith('buying', false)
   })
 
   it('turns a module on', async () => {
@@ -52,7 +82,7 @@ describe('ModulesSection', () => {
     mods.setEnabled.mockRejectedValue(CodedApiError.fromEnvelope({ code: 'MODULE_IN_USE', message: 'x' }, 422))
     render(<ModulesSection />)
 
-    await userEvent.click(screen.getByRole('switch', { name: 'Warehouse' }))
+    await userEvent.click(screen.getByRole('switch', { name: 'Buying' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Another module that is on builds on this one')
   })

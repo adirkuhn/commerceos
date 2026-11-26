@@ -91,8 +91,8 @@ paths:
       summary: List the shop's modules and which are on
       description: >
         Every module in menu order with whether it is on for this shop.
-        Mandatory modules are always on; a module whose requirements are
-        off counts as off. Readable by every role, since the menu, search
+        Every module is optional; a module whose requirements are off
+        counts as off. Readable by every role, since the menu, search
         and shortcuts follow it.
       responses:
         '200':
@@ -137,7 +137,8 @@ paths:
         '422':
           description: >
             The change does not hold together. error.code is one of
-            MODULE_MANDATORY, MODULE_REQUIREMENT_OFF, MODULE_IN_USE.
+            MODULE_REQUIREMENT_OFF (turn on what it needs first) or
+            MODULE_IN_USE (turn off what needs it first).
           content:
             application/json:
               schema:
@@ -575,14 +576,17 @@ components:
 
     Module:
       type: object
-      required: [id, enabled, mandatory, requires]
+      required: [id, enabled, requires, needed_by]
       properties:
         id: { type: string, enum: [contacts, sales, catalog, invoices, channels, warehouse, buying, financial, marketing, reports, assistant] }
         enabled: { type: boolean }
-        mandatory: { type: boolean, description: Always on; cannot be turned off. }
         requires:
           type: array
           description: Modules this one builds on; it is off while any of them is.
+          items: { type: string }
+        needed_by:
+          type: array
+          description: Modules that build on this one; turn them off before this one.
           items: { type: string }
     ModuleInput:
       type: object

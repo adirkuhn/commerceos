@@ -9,8 +9,10 @@ export type ModuleId =
 export interface ModuleState {
   id: ModuleId
   enabled: boolean
-  mandatory: boolean
+  // Modules this one builds on; it is off while any of them is.
   requires: ModuleId[]
+  // Modules that build on this one; turn them off first.
+  needed_by: ModuleId[]
 }
 
 // The state of a shop that never chose, used until the real list loads:
@@ -52,13 +54,9 @@ export function moduleOfPage(nav: NavItem): ModuleId | undefined {
   return PAGE_MODULE[nav]
 }
 
-// The modules that are always on (backend: Mandatory).
-const CORE: ReadonlySet<ModuleId> = new Set<ModuleId>(['contacts', 'sales', 'catalog'])
-
-// Whether the page belongs to a module a shop can turn off.
-export function moduleIsOptional(nav: NavItem): boolean {
-  const id = moduleOfPage(nav)
-  return id !== undefined && !CORE.has(id)
+// Whether the page belongs to a module (every module can be turned off).
+export function belongsToModule(nav: NavItem): boolean {
+  return moduleOfPage(nav) !== undefined
 }
 
 export type IsModuleOn = (id: ModuleId) => boolean

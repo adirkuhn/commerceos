@@ -15,7 +15,7 @@ test.describe('modules', () => {
     await expect(marketing).toBeVisible()
     if (!(await marketing.isChecked())) await marketing.click()
     await expect(marketing).toBeChecked()
-    await expect(page.getByText('Always on').first()).toBeVisible()
+    await expect(page.getByText('Needed by: Sales channels, Warehouse, Marketing, Reports')).toBeVisible()
 
     await marketing.click()
     await expect(marketing).not.toBeChecked()
@@ -38,12 +38,17 @@ test.describe('modules', () => {
     await expect(nav.getByRole('button', { name: 'Marketing' })).toBeVisible()
   })
 
-  test('refuses to turn off the core or a module another one needs', async ({ request }) => {
+  test('refuses to turn off a module another one that is on needs', async ({ page, request }) => {
     const token = mintToken()
     const core = await request.fetch(`${API_BASE_URL}/settings/modules/sales`, {
       method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, data: { enabled: false }, ignoreHTTPSErrors: true,
     })
     expect(core.status()).toBe(422)
-    expect((await core.json()).error.code).toBe('MODULE_MANDATORY')
+    expect((await core.json()).error.code).toBe('MODULE_IN_USE')
+
+    await page.goto('/settings/modules')
+    await page.getByRole('switch', { name: 'Contacts' }).click()
+    await expect(page.getByRole('alert')).toContainText('first.')
+    await expect(page.getByRole('switch', { name: 'Contacts' })).toBeChecked()
   })
 })

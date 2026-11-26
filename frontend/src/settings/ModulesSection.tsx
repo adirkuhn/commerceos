@@ -9,20 +9,33 @@ import type { ModuleId, ModuleState } from '../modules/modules'
 // Same roles as the backend's RequireRoleForWrites on the settings routes.
 const EDITOR_ROLES = ['customer_owner', 'customer_admin', 'super_admin']
 
-// Settings > Modules: which parts of CommerceOS the shop uses. The core is
-// always on; turning a module off takes its pages out of the menu, search
-// and shortcuts, and its API answers as if it were not there. Data stays.
+// Settings > Modules: which parts of CommerceOS the shop uses. Every module
+// can be turned off; each says what it needs and what needs it. Turning a
+// module off takes its pages out of the menu, search and shortcuts, and its
+// API answers as if it were not there. Data stays.
 export function ModulesSection() {
   const { t } = useTranslation(['settings', 'common'])
   const { user } = useAuth()
   const { modules, setEnabled } = useModules()
+  const isOn = (id: ModuleId) => modules?.some(x => x.id === id && x.enabled) ?? false
+  // "Sales", "Sales and Buying", "Sales, Buying and Reports".
+  const list = (names: string[]) => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} ${t('modules.and')} ${names[names.length - 1]}`
   const canEdit = EDITOR_ROLES.includes(user?.role ?? '')
   const [busy, setBusy] = useState<ModuleId | null>(null)
   const [error, setError] = useState('')
 
   async function toggle(m: ModuleState) {
-    setBusy(m.id)
     setError('')
+    // Say what has to change first, rather than letting the server refuse.
+    const blockers = m.enabled
+      ? m.needed_by.filter(id => isOn(id))
+      : m.requires.filter(id => !isOn(id))
+    if (blockers.length > 0) {
+      const modules = list(blockers.map(name))
+      setError(m.enabled ? t('modules.turnOffFirst', { modules }) : t('modules.turnOnFirst', { modules }))
+      return
+    }
+    setBusy(m.id)
     try {
       await setEnabled(m.id, !m.enabled)
     } catch (e) {
@@ -57,11 +70,11 @@ export function ModulesSection() {
                   {m.requires.length > 0 && (
                     <p className="text-2xs text-ink-4 mt-1">{t('modules.requires', { modules: m.requires.map(name).join(', ') })}</p>
                   )}
+                  {m.needed_by.length > 0 && (
+                    <p className="text-2xs text-ink-4 mt-0.5">{t('modules.neededBy', { modules: m.needed_by.map(name).join(', ') })}</p>
+                  )}
                 </div>
-                {m.mandatory ? (
-                  <span className="text-2xs font-medium text-ink-3 px-2 py-0.5 rounded-sm bg-sunken">{t('modules.alwaysOn')}</span>
-                ) : (
-                  <button
+                <button
                     type="button"
                     role="switch"
                     aria-checked={m.enabled}
@@ -77,8 +90,7 @@ export function ModulesSection() {
                       'absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform',
                       m.enabled ? 'translate-x-4' : 'translate-x-0',
                     )} />
-                  </button>
-                )}
+                </button>
               </li>
             )
           })}

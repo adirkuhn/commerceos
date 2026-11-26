@@ -433,7 +433,6 @@
     "intro": "Kies welke onderdelen van CommerceOS je winkel gebruikt. Een module die uit staat verdwijnt uit het menu, zoeken en sneltoetsen; de gegevens blijven bewaard en komen terug als je hem weer aanzet.",
     "readOnly": "Alleen eigenaren en beheerders kunnen modules wijzigen.",
     "saveFailed": "De module kon niet worden gewijzigd. Probeer het opnieuw.",
-    "alwaysOn": "Altijd aan",
     "requires": "Nodig: {{modules}}",
     "name": {
       "contacts": "Contacten",
@@ -460,7 +459,11 @@
       "assistant": "Laat de AI-assistent dingen opzoeken of wijzigingen voorbereiden. Vereist een AI-koppeling.",
       "invoices": "Verkoopfacturen, periodieke facturen en facturen uit andere systemen.",
       "financial": "Inkomende facturen en bonnen, btw-aangifte, bank, boekhouding en activa. Werkt alleen met Facturen."
-    }
+    },
+    "neededBy": "Nodig voor: {{modules}}",
+    "turnOffFirst": "Zet eerst {{modules}} uit.",
+    "turnOnFirst": "Zet eerst {{modules}} aan.",
+    "and": "en"
   },
   "vatCodes": {
     "title": "Btw-codes",

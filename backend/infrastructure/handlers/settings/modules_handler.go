@@ -58,11 +58,10 @@ func (h *ModulesHandler) UpdateModule(c *gin.Context, module string) {
 func writeModules(c *gin.Context, list []settingsDomain.ModuleState) {
 	out := make([]gensettings.Module, 0, len(list))
 	for _, m := range list {
-		requires := make([]string, 0, len(m.Requires))
-		for _, r := range m.Requires {
-			requires = append(requires, string(r))
-		}
-		out = append(out, gensettings.Module{Id: gensettings.ModuleId(m.ID), Enabled: m.Enabled, Mandatory: m.Mandatory, Requires: requires})
+		out = append(out, gensettings.Module{
+			Id: gensettings.ModuleId(m.ID), Enabled: m.Enabled,
+			Requires: moduleIDs(m.Requires), NeededBy: moduleIDs(settingsDomain.NeededBy(m.ID)),
+		})
 	}
 	c.JSON(http.StatusOK, gensettings.ModuleListResponse{Data: &out})
 }
@@ -71,12 +70,20 @@ func failModules(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, settingsDomain.ErrUnknownModule):
 		middleware.FailErr(c, http.StatusNotFound, "MODULE_UNKNOWN", err)
-	case errors.Is(err, settingsDomain.ErrModuleMandatory),
-		errors.Is(err, settingsDomain.ErrModuleRequirementOff),
+	case errors.Is(err, settingsDomain.ErrModuleRequirementOff),
 		errors.Is(err, settingsDomain.ErrModuleInUse):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	default:
 		log.Printf("settings: modules: %v", err)
 		middleware.Fail(c, http.StatusInternalServerError, "INTERNAL", "internal server error")
 	}
+}
+
+// moduleIDs is never nil, so the JSON is always a list.
+func moduleIDs(ids []settingsDomain.Module) []string {
+	out := make([]string, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, string(id))
+	}
+	return out
 }

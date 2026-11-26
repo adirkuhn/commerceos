@@ -238,6 +238,7 @@ func main() {
 	// call would be affected), which is fragile and non-obvious to a future
 	// reader reordering these calls.
 	pmsGroup := v1.Group("")
+	pmsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleCatalog))
 	pmsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(pmsSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
@@ -276,6 +277,7 @@ func main() {
 		log.Fatalf("collections: load openapi spec: %v", err)
 	}
 	collectionsGroup := v1.Group("")
+	collectionsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleCatalog))
 	collectionsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(collectionsSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
 	collectionshandler.Register(collectionsGroup, collectionshandler.NewHandler(collectionshandler.NewUseCases(db)))
 
@@ -549,6 +551,7 @@ func main() {
 	// Own sub-group so the suppliers-only spec validator never applies to
 	// the other modules' routes — same reasoning as pmsGroup above.
 	suppliersGroup := v1.Group("")
+	suppliersGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleContacts))
 	suppliersGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(suppliersSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
@@ -561,6 +564,7 @@ func main() {
 	// Own sub-group so the customers-only spec validator never applies to
 	// the other modules' routes — same reasoning as pmsGroup above.
 	customersGroup := v1.Group("")
+	customersGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleContacts))
 	customersGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(customersSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
@@ -605,6 +609,7 @@ func main() {
 	// (list/get sales orders) -- the write side is api/pos, not here, see
 	// api/oms/generate.go's doc comment.
 	omsGroup := v1.Group("")
+	omsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleSales))
 	omsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(omsSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
@@ -724,6 +729,7 @@ func main() {
 	// other modules' routes. No RequireRole: every authenticated role may
 	// work quotes for now (owner's call, 2026-10-23).
 	quotesGroup := v1.Group("")
+	quotesGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleSales))
 	quotesGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(quotesSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
