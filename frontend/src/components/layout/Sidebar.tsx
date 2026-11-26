@@ -11,6 +11,7 @@ import { appEnv } from '../../config/appEnv'
 import { HOME_LINK, navGroupsForRole, roleLabel, sidebarActiveId, type NavGroup, type NavLink } from './navConfig'
 import { useLook } from '../../theme/useLook'
 import { useModules } from '../../modules/ModulesProvider'
+import { useShortcutsOn } from '../../shortcuts/useShortcutsOn'
 import { LOOKS, type Look } from '../../theme/lookPreference'
 
 // The rail: the look's rail colour in both appearances (navy for Ticket
@@ -167,6 +168,7 @@ const LOOK_LABEL_KEYS: Record<Look, 'ui.lookWallet' | 'ui.lookGraphite'> = {
 function AccountMenu({ role }: { role?: string }) {
   const { logout } = useAuth()
   const { personal, setLook } = useLook()
+  const [shortcutsOn, setShortcutsOn] = useShortcutsOn()
   const { t } = useTranslation('layout')
   const [open, setOpen] = useState(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -211,6 +213,16 @@ function AccountMenu({ role }: { role?: string }) {
                 {option ? t(LOOK_LABEL_KEYS[option]) : t('ui.lookShopDefault')}
               </button>
             ))}
+            <div className="border-t border-line my-1" />
+            <button
+              role="menuitemcheckbox"
+              aria-checked={shortcutsOn}
+              onClick={() => { setShortcutsOn(!shortcutsOn); setOpen(false) }}
+              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-left text-xs text-ink-2 hover:bg-hover"
+            >
+              <Check size={14} aria-hidden className={shortcutsOn ? 'text-accent' : 'invisible'} />
+              {t('ui.keyboardShortcuts')}
+            </button>
             <div className="border-t border-line my-1" />
             <button
               role="menuitem"

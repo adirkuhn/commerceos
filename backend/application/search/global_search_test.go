@@ -38,7 +38,7 @@ func TestGlobalSearch_aggregatesAllFourModules(t *testing.T) {
 
 	uc := appsearch.NewGlobalSearchUseCase(newMockGormDB(t), productRepo, supplierRepo, customerRepo, salesOrderRepo)
 
-	result, err := uc.Execute(context.Background(), "acai")
+	result, err := uc.Execute(context.Background(), "acai", 0)
 
 	require.NoError(t, err)
 	require.NotNil(t, gotProductSearch)
@@ -79,7 +79,7 @@ func TestGlobalSearch_emptyQuery_isNoOp(t *testing.T) {
 	// empty query must short-circuit before ever opening a transaction.
 	uc := appsearch.NewGlobalSearchUseCase(nil, productRepo, supplierRepo, customerRepo, salesOrderRepo)
 
-	result, err := uc.Execute(context.Background(), "   ")
+	result, err := uc.Execute(context.Background(), "   ", 0)
 
 	require.NoError(t, err)
 	assert.False(t, calledAny, "an empty/whitespace-only query must not touch any repo")
@@ -99,8 +99,37 @@ func TestGlobalSearch_oneModuleFails_wholeSearchFails(t *testing.T) {
 
 	uc := appsearch.NewGlobalSearchUseCase(newMockGormDB(t), productRepo, supplierRepo, customerRepo, salesOrderRepo)
 
-	_, err := uc.Execute(context.Background(), "acai")
+	_, err := uc.Execute(context.Background(), "acai", 0)
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "db exploded")
+}
+
+func TestGlobalSearch_limitPerKind(t *testing.T) {
+	cases := []struct{ requested, want int }{{0, 5}, {-1, 5}, {3, 3}, {50, 50}, {500, 50}}
+	for _, tc := range cases {
+		var gotProduct, gotSupplier, gotCustomer, gotOrder int
+		productRepo := &stubProductRepo{listFn: func(_ context.Context, f pmsDomain.ProductFilter) ([]pmsDomain.Product, int64, error) {
+			gotProduct = f.Limit
+			return nil, 0, nil
+		}}
+		supplierRepo := &stubSupplierRepo{searchFn: func(_ context.Context, _ string, n int) ([]suppliersDomain.Supplier, error) {
+			gotSupplier = n
+			return nil, nil
+		}}
+		customerRepo := &stubCustomerRepo{searchFn: func(_ context.Context, _ string, n int) ([]customersDomain.Customer, error) {
+			gotCustomer = n
+			return nil, nil
+		}}
+		salesOrderRepo := &stubSalesOrderRepo{searchFn: func(_ context.Context, _ string, n int) ([]omsDomain.SalesOrder, error) {
+			gotOrder = n
+			return nil, nil
+		}}
+		uc := appsearch.NewGlobalSearchUseCase(newMockGormDB(t), productRepo, supplierRepo, customerRepo, salesOrderRepo)
+
+		_, err := uc.Execute(context.Background(), "acai", tc.requested)
+
+		require.NoError(t, err)
+		assert.Equal(t, []int{tc.want, tc.want, tc.want, tc.want}, []int{gotProduct, gotSupplier, gotCustomer, gotOrder}, "requested %d", tc.requested)
+	}
 }

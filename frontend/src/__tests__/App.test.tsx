@@ -128,14 +128,14 @@ describe('AppShell routing', () => {
 })
 
 describe('AppShell keyboard shortcuts', () => {
-  it('jumps to a page with g then its letter', async () => {
+  it('jumps to a page with Shift and its letter', async () => {
     render(
       <MemoryRouter initialEntries={['/']}>
         <AppShell />
       </MemoryRouter>,
     )
 
-    await userEvent.keyboard('go')
+    await userEvent.keyboard('{Shift>}O{/Shift}')
 
     expect(await screen.findByText('SALES_ORDERS_PAGE')).toBeInTheDocument()
   })

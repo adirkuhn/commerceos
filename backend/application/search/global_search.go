@@ -13,10 +13,26 @@ import (
 	"gorm.io/gorm"
 )
 
-// perModuleLimit bounds how many results each entity type contributes --
-// this is a Cmd+K quick-jump, not a full search results page, so a handful
-// of best matches per module is all the UI needs to show.
-const perModuleLimit = 5
+// DefaultLimit is how many results each entity type contributes when the
+// caller does not ask: the search box shows a few best matches per kind.
+// The all-results page asks for more, up to MaxLimit.
+const (
+	DefaultLimit = 5
+	MaxLimit     = 50
+)
+
+// limitOf turns a requested per-kind limit into one in 1..MaxLimit; zero
+// or less means DefaultLimit.
+func limitOf(requested int) int {
+	switch {
+	case requested <= 0:
+		return DefaultLimit
+	case requested > MaxLimit:
+		return MaxLimit
+	default:
+		return requested
+	}
+}
 
 // GlobalSearchResult is Cmd+K's read-model -- every entity type's own
 // domain struct returned as-is (no DTO flattening here; the API handler
@@ -61,8 +77,11 @@ func NewGlobalSearchUseCase(
 	}
 }
 
-func (uc *GlobalSearchUseCase) Execute(ctx context.Context, query string) (*GlobalSearchResult, error) {
+// Execute searches every kind; limit is how many of each to return (see
+// limitOf).
+func (uc *GlobalSearchUseCase) Execute(ctx context.Context, query string, limit int) (*GlobalSearchResult, error) {
 	query = strings.TrimSpace(query)
+	perModuleLimit := limitOf(limit)
 	if query == "" {
 		return &GlobalSearchResult{}, nil
 	}

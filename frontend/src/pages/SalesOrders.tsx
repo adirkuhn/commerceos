@@ -108,7 +108,7 @@ export default function SalesOrders() {
   // reflects the URL on every render even when navigating here doesn't
   // remount the page. This used to be `useState(() => searchParams.get('id'))`,
   // a lazy initializer that only ran on mount: global search's
-  // CommandPalette navigating straight to this order while already on this
+  // the search box navigating straight to this order while already on this
   // page changed the URL but never re-ran the initializer, so the click
   // silently did nothing. See routes.ts's idFromPath doc comment.
   const location = useLocation()

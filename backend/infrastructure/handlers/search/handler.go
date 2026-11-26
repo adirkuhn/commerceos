@@ -15,7 +15,7 @@ import (
 )
 
 type globalSearchUC interface {
-	Execute(ctx context.Context, query string) (*appsearch.GlobalSearchResult, error)
+	Execute(ctx context.Context, query string, limit int) (*appsearch.GlobalSearchResult, error)
 }
 
 type Handler struct {
@@ -41,7 +41,11 @@ func Register(rg gin.IRouter, db *gorm.DB) {
 }
 
 func (h *Handler) GlobalSearch(c *gin.Context, params gensearch.GlobalSearchParams) {
-	result, err := h.globalSearch.Execute(c.Request.Context(), params.Q)
+	limit := 0
+	if params.Limit != nil {
+		limit = *params.Limit
+	}
+	result, err := h.globalSearch.Execute(c.Request.Context(), params.Q, limit)
 	if err != nil {
 		log.Printf("search: unhandled error: %v", err)
 		middleware.Fail(c, http.StatusInternalServerError, "INTERNAL", "internal server error")

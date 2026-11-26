@@ -22,7 +22,7 @@ type stubSearch struct {
 	got string
 }
 
-func (s *stubSearch) Execute(_ context.Context, q string) (*appsearch.GlobalSearchResult, error) {
+func (s *stubSearch) Execute(_ context.Context, q string, _ int) (*appsearch.GlobalSearchResult, error) {
 	s.got = q
 	return s.out, s.err
 }

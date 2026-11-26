@@ -113,6 +113,24 @@
     "lookWallet": "Ticket Wallet",
     "lookGraphite": "Graphite",
     "menu": "Menu",
-    "lookShopDefault": "Padrão da loja"
+    "lookShopDefault": "Padrão da loja",
+    "keyboardShortcuts": "Atalhos de teclado (Shift + letra)",
+    "searchPlaceholder": "Buscar pedidos, clientes, produtos…",
+    "searchPlaces": "Ir para",
+    "searchPages": "Páginas",
+    "searchShowAll": "Todos os resultados para “{{query}}”",
+    "searchKeysMove": "mover",
+    "searchKeysOpen": "abrir",
+    "searchKeysClose": "fechar",
+    "searchOpen": "Buscar",
+    "searchClose": "Fechar busca",
+    "searchNothing": "Nada encontrado para “{{query}}”.",
+    "searchFilter": "Mostrar",
+    "searchAllKinds": "Tudo",
+    "searchTypeMore": "Digite pelo menos duas letras para buscar.",
+    "searching": "Buscando…",
+    "searchTitle": "Busca",
+    "keyEnter": "Enter",
+    "keyEsc": "Esc"
   }
 }

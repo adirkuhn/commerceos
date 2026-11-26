@@ -130,6 +130,7 @@ const SETTINGS_LINK: NavLink = { id: 'settings', get label() { return i18next.t(
 const UNLISTED_TITLES: Partial<Record<NavItem, () => string>> = {
   orders: () => i18next.t('layout:nav.orders'),
   shipping: () => i18next.t('layout:nav.shipping'),
+  search: () => i18next.t('layout:ui.searchTitle'),
 }
 
 // A copy of the group with other items; the label stays a getter so it
@@ -174,21 +175,6 @@ export function navTitle(nav: NavItem): string {
     if (found) return g.qualifyTitles ? i18next.t('layout:ui.qualifiedTitle', { group: g.label, page: found.label }) : found.label
   }
   return UNLISTED_TITLES[nav]?.() ?? nav
-}
-
-// "g then <letter>" jumps (see shortcuts/useGoToShortcuts). Kept to the
-// few pages used all day -- custom shortcuts should be rare.
-export const GO_TO_SHORTCUTS: Readonly<Record<string, NavItem>> = {
-  d: 'dashboard',
-  o: 'sales-orders',
-  c: 'customers',
-  p: 'products',
-  i: 'inventory',
-}
-
-export function shortcutFor(nav: NavItem): string | undefined {
-  const letter = Object.keys(GO_TO_SHORTCUTS).find(k => GO_TO_SHORTCUTS[k] === nav)
-  return letter ? `G ${letter.toUpperCase()}` : undefined
 }
 
 export function roleLabel(role: string | undefined): string {

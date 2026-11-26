@@ -33,6 +33,7 @@ import Shipping from './pages/Shipping'
 import Settings from './pages/Settings'
 import ScheduledJobs from './pages/ScheduledJobs'
 import DeadLetters from './pages/DeadLetters'
+import Search from './pages/Search'
 import OverviewPage from './pages/reports/OverviewPage'
 import ProductPerformancePage from './pages/reports/ProductPerformancePage'
 import ProductPerformanceMatrixPage from './pages/reports/ProductPerformanceMatrixPage'
@@ -115,6 +116,7 @@ export const PAGE_ROUTES: PageRoute[] = [
   { nav: 'settings', path: '/settings', Component: Settings },
   { nav: 'scheduled-jobs', path: '/scheduled-jobs', Component: ScheduledJobs },
   { nav: 'dead-letters', path: '/dead-letters', Component: DeadLetters },
+  { nav: 'search', path: '/search', Component: Search },
 ]
 
 const NAV_TO_PATH = Object.fromEntries(

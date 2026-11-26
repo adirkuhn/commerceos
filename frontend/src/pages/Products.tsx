@@ -48,7 +48,7 @@ export default function Products() {
   //
   // Read from the URL on every render (useRoutedEditor uses useLocation,
   // not useParams) so this reflects navigation that doesn't remount the
-  // page -- e.g. global search's CommandPalette navigating straight to
+  // page -- e.g. the search box navigating straight to
   // "/products/<id>" while Products is already mounted.
   const [urlSearch, setUrlSearch] = useQueryString('q', { resets: ['page'] })
   const search = urlSearch ?? ''

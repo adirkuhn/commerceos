@@ -26,6 +26,14 @@ paths:
           required: true
           schema: { type: string }
           description: Empty/whitespace-only returns every section empty, not an error.
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 50 }
+          description: >
+            How many results of each kind to return; 5 when absent. The
+            search box shows a few per kind, the all-results page asks for
+            more.
       responses:
         '200':
           description: ok

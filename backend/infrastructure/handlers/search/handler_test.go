@@ -23,12 +23,13 @@ func init() { gin.SetMode(gin.TestMode) }
 
 type stubGlobalSearch struct {
 	gotQuery string
+	gotLimit int
 	out      *appsearch.GlobalSearchResult
 	err      error
 }
 
-func (s *stubGlobalSearch) Execute(_ context.Context, query string) (*appsearch.GlobalSearchResult, error) {
-	s.gotQuery = query
+func (s *stubGlobalSearch) Execute(_ context.Context, query string, limit int) (*appsearch.GlobalSearchResult, error) {
+	s.gotQuery, s.gotLimit = query, limit
 	if s.err != nil {
 		return nil, s.err
 	}
@@ -101,4 +102,20 @@ func TestGlobalSearchHandler_namesACompanyCustomerByItsCompany(t *testing.T) {
 	assert.Contains(t, body, `"display_name":"Sabor B.V."`)
 	assert.Contains(t, body, `"customer_type":"company"`)
 	assert.Contains(t, body, `"client_number":"3286"`)
+}
+
+func TestGlobalSearchHandler_passesLimit(t *testing.T) {
+	stub := &stubGlobalSearch{}
+	w := doRequest(newTestRouter(searchhandler.NewHandler(stub)), http.MethodGet, "/api/v1/search?q=acai&limit=25")
+
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, 25, stub.gotLimit)
+}
+
+func TestGlobalSearchHandler_noLimitMeansDefault(t *testing.T) {
+	stub := &stubGlobalSearch{}
+	w := doRequest(newTestRouter(searchhandler.NewHandler(stub)), http.MethodGet, "/api/v1/search?q=acai")
+
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, 0, stub.gotLimit)
 }

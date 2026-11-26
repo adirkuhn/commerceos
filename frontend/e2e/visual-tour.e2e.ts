@@ -64,13 +64,13 @@ for (const look of ['wallet', 'graphite'] as const) for (const appearance of ['l
       })
     }
 
-    test('command palette', async ({ page }) => {
+    test('search box', async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 })
       await page.goto('/')
       await page.keyboard.press('ControlOrMeta+k')
-      await page.getByRole('combobox', { name: 'Search' }).fill('pro')
+      await page.getByRole('combobox', { name: 'Search everything...' }).fill('pro')
       await page.waitForLoadState('networkidle')
-      await page.screenshot({ path: `e2e-screenshots/${look}-${appearance}-palette.png` })
+      await page.screenshot({ path: `e2e-screenshots/${look}-${appearance}-search.png` })
     })
   })
 }

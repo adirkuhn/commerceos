@@ -11,7 +11,7 @@ import (
 )
 
 type globalSearcher interface {
-	Execute(ctx context.Context, query string) (*appsearch.GlobalSearchResult, error)
+	Execute(ctx context.Context, query string, limit int) (*appsearch.GlobalSearchResult, error)
 }
 
 // SearchTool finds products, customers, suppliers and orders by name,
@@ -82,7 +82,7 @@ func (t *SearchTool) Call(ctx context.Context, raw json.RawMessage) (string, err
 	if err := required("query", args.Query); err != nil {
 		return "", err
 	}
-	res, err := t.search.Execute(ctx, args.Query)
+	res, err := t.search.Execute(ctx, args.Query, 0)
 	if err != nil {
 		return "", err
 	}

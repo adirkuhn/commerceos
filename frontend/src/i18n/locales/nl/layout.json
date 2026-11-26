@@ -112,6 +112,24 @@
     "lookWallet": "Ticket Wallet",
     "lookGraphite": "Graphite",
     "menu": "Menu",
-    "lookShopDefault": "Standaard van de winkel"
+    "lookShopDefault": "Standaard van de winkel",
+    "keyboardShortcuts": "Sneltoetsen (Shift + letter)",
+    "searchPlaceholder": "Zoek orders, klanten, producten…",
+    "searchPlaces": "Ga naar",
+    "searchPages": "Pagina’s",
+    "searchShowAll": "Alle resultaten voor “{{query}}”",
+    "searchKeysMove": "kiezen",
+    "searchKeysOpen": "openen",
+    "searchKeysClose": "sluiten",
+    "searchOpen": "Zoeken",
+    "searchClose": "Zoeken sluiten",
+    "searchNothing": "Niets gevonden voor “{{query}}”.",
+    "searchFilter": "Toon",
+    "searchAllKinds": "Alles",
+    "searchTypeMore": "Typ minstens twee letters om te zoeken.",
+    "searching": "Zoeken…",
+    "searchTitle": "Zoeken",
+    "keyEnter": "Enter",
+    "keyEsc": "Esc"
   }
 }

@@ -18,11 +18,10 @@ import type { NavItem } from './types'
 import { CompanyLanguage } from './i18n/CompanyLanguage'
 import Sidebar from './components/layout/Sidebar'
 import Topbar from './components/layout/Topbar'
-import CommandPalette from './components/layout/CommandPalette'
 import { PAGE_ROUTES, SUB_PAGE_ROUTES } from './routes'
 import { useApp } from './context/AppContext'
-import { GO_TO_SHORTCUTS } from './components/layout/navConfig'
-import { useGoToShortcuts } from './shortcuts/useGoToShortcuts'
+import { usePageShortcuts } from './shortcuts/usePageShortcuts'
+import { useShortcutsOn } from './shortcuts/useShortcutsOn'
 import { appEnv } from './config/appEnv'
 
 const CALLBACK_PATH = (appEnv().VITE_LM2_CALLBACK_PATH as string) ?? '/auth/callback'
@@ -41,9 +40,11 @@ function NotFoundPage() {
   )
 }
 
-function GoToShortcuts() {
+function PageShortcuts() {
   const { setActiveNav } = useApp()
-  useGoToShortcuts(GO_TO_SHORTCUTS, setActiveNav)
+  const { isOn } = useModules()
+  const [enabled] = useShortcutsOn()
+  usePageShortcuts({ enabled, isOn, onGo: setActiveNav })
   return null
 }
 
@@ -70,8 +71,7 @@ function AppContent() {
           </Routes>
         </main>
       </div>
-      <CommandPalette />
-      <GoToShortcuts />
+      <PageShortcuts />
     </div>
   )
 }

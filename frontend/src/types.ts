@@ -45,6 +45,7 @@ export type NavItem =
   | 'settings'
   | 'scheduled-jobs'
   | 'dead-letters'
+  | 'search'
 
 export interface Product {
   id: string
