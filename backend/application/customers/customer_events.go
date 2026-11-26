@@ -21,7 +21,9 @@ func recordCustomerUpdated(ctx context.Context, outbox eventrecord.Enqueuer, bef
 		Set("company_name", before.CompanyName, after.CompanyName).
 		Set("client_number", before.ClientNumber, after.ClientNumber).
 		Set("kvk_number", before.KVKNumber, after.KVKNumber).
-		Set("vat_number", before.VATNumber, after.VATNumber)
+		Set("vat_number", before.VATNumber, after.VATNumber).
+		Set("payment_term_days", before.Invoicing.PaymentTermDays, after.Invoicing.PaymentTermDays).
+		Set("document_language", before.Invoicing.Language, after.Invoicing.Language)
 	opts := []eventrecord.Option{changes}
 	if personal := changedPersonalFields(before, after); len(personal) > 0 {
 		opts = append(opts, eventrecord.Data{"changed_fields": personal})
@@ -40,7 +42,10 @@ func changedPersonalFields(before, after customersDomain.Customer) []string {
 		{"customer_note", before.CustomerNote, after.CustomerNote},
 		{"email", before.Email, after.Email},
 		{"first_name", before.FirstName, after.FirstName},
+		{"iban", before.Invoicing.IBAN, after.Invoicing.IBAN},
+		{"invoice_attention", before.Invoicing.Attention, after.Invoicing.Attention},
 		{"last_name", before.LastName, after.LastName},
+		{"reminder_email", before.Invoicing.ReminderEmail, after.Invoicing.ReminderEmail},
 		{"shipping", before.Shipping, after.Shipping},
 		{"username", before.Username, after.Username},
 	}

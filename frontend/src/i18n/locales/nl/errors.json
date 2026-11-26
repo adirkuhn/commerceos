@@ -497,5 +497,9 @@
   "CUSTOMER_SHIPPING_ADDRESS_NOT_FOUND": "Verzendadres niet gevonden.",
   "CUSTOMER_SHIPPING_ADDRESS_LINE_REQUIRED": "Een verzendadres heeft een adresregel nodig.",
   "CUSTOMER_SHIPPING_ADDRESS_LABEL_TOO_LONG": "Het label mag maximaal 60 tekens zijn.",
-  "CUSTOMER_SHIPPING_ADDRESS_LIMIT": "Een klant kan maximaal 20 verzendadressen hebben."
+  "CUSTOMER_SHIPPING_ADDRESS_LIMIT": "Een klant kan maximaal 20 verzendadressen hebben.",
+  "CUSTOMER_INVALID_IBAN": "Dit IBAN is niet geldig.",
+  "CUSTOMER_INVALID_REMINDER_EMAIL": "Vul één e-mailadres voor herinneringen in, zoals betaling@example.com.",
+  "CUSTOMER_INVALID_PAYMENT_TERM": "De betaaltermijn is 0 tot 365 dagen.",
+  "CUSTOMER_INVALID_DOCUMENT_LANGUAGE": "Kies Engels, Nederlands of Portugees voor documenten."
 }

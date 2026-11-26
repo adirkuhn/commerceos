@@ -339,7 +339,7 @@ components:
 
     Customer:
       type: object
-      required: [id, tenant_id, customer_type, display_name, company_name, client_number, kvk_number, vat_number, email, first_name, last_name, is_paying_customer, ship_to_billing, date_created, date_modified]
+      required: [id, tenant_id, customer_type, display_name, company_name, client_number, kvk_number, vat_number, email, first_name, last_name, is_paying_customer, ship_to_billing, invoicing, date_created, date_modified]
       properties:
         id: { type: string }
         tenant_id: { type: string }
@@ -371,6 +371,7 @@ components:
             cancelled nor fully refunded.
         avatar_url: { type: string }
         customer_note: { type: string, description: Freeform staff note, editable from the customer detail page. }
+        invoicing: { $ref: '#/components/schemas/CustomerInvoicing' }
         date_created: { type: string, format: date-time }
         date_modified: { type: string, format: date-time }
 
@@ -409,6 +410,7 @@ components:
         ship_to_billing: { type: boolean, description: 'Ship to the billing address. Left out: unchanged (create: false).' }
         avatar_url: { type: string }
         customer_note: { type: string }
+        invoicing: { $ref: '#/components/schemas/CustomerInvoicing' }
 
     UpdateCustomerRequest:
       type: object
@@ -438,6 +440,27 @@ components:
         ship_to_billing: { type: boolean, description: 'Ship to the billing address. Left out: unchanged (create: false).' }
         avatar_url: { type: string }
         customer_note: { type: string }
+        invoicing:
+          allOf: [{ $ref: '#/components/schemas/CustomerInvoicing' }]
+          description: Replaces how the customer is invoiced as a whole; left out, it stays as it is.
+
+    CustomerInvoicing:
+      type: object
+      description: >-
+        How the customer is invoiced. Invoices go to billing.email. Empty
+        fields use the shop's defaults. 422 CUSTOMER_INVALID_IBAN,
+        CUSTOMER_INVALID_REMINDER_EMAIL, CUSTOMER_INVALID_PAYMENT_TERM or
+        CUSTOMER_INVALID_DOCUMENT_LANGUAGE when a field is wrong.
+      required: [attention, reminder_email, iban, payment_term_days, language]
+      properties:
+        attention: { type: string, maxLength: 200, description: '"Attention of" line on invoices.' }
+        reminder_email: { type: string, maxLength: 254, description: Payment reminders go here instead of billing.email. Empty uses billing.email. }
+        iban: { type: string, maxLength: 42, description: 'The customer''s bank account, to recognise their payments. Normalized ("nl91 abna..." -> "NL91ABNA...").' }
+        payment_term_days: { type: integer, minimum: 0, maximum: 365, nullable: true, description: Days to pay. null uses the shop's default. }
+        language:
+          type: string
+          enum: ['', en, nl, pt-BR]
+          description: Language of invoices and quotes sent to the customer. Empty uses the shop's language.
 
     ContactPerson:
       type: object

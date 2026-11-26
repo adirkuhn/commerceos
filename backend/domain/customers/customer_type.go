@@ -36,5 +36,5 @@ func (c Customer) Validate() error {
 	if !c.Identifiable() {
 		return ErrCustomerUnidentified
 	}
-	return nil
+	return c.Invoicing.Validate()
 }

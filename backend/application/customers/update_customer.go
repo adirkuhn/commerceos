@@ -36,6 +36,9 @@ type UpdateCustomerInput struct {
 	ShipToBilling *bool
 	AvatarURL     string
 	CustomerNote  string
+	// Invoicing: nil keeps the current value; sent, it is normalized and
+	// replaces it whole.
+	Invoicing *customersDomain.Invoicing
 }
 
 type UpdateCustomerUseCase struct {
@@ -69,6 +72,9 @@ func (uc *UpdateCustomerUseCase) Execute(ctx context.Context, in UpdateCustomerI
 		}
 		existing.AvatarURL = in.AvatarURL
 		existing.CustomerNote = in.CustomerNote
+		if in.Invoicing != nil {
+			existing.Invoicing = in.Invoicing.Normalized()
+		}
 		applyCompanyFields(existing, in)
 		existing.DateModified = time.Now()
 		if err := existing.Validate(); err != nil {

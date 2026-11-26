@@ -127,6 +127,7 @@ func (h *Handler) CreateCustomer(c *gin.Context) {
 		ContactPersons: toContactPersonInputs(req.ContactPersons), Email: strPtrOr(req.Email), FirstName: strPtrOr(req.FirstName), LastName: strPtrOr(req.LastName),
 		Username: strPtrOr(req.Username), Role: strPtrOr(req.Role), Billing: toDomainAddress(req.Billing), Shipping: toDomainAddress(req.Shipping),
 		ShipToBilling: boolPtrOr(req.ShipToBilling), AvatarURL: strPtrOr(req.AvatarUrl), CustomerNote: strPtrOr(req.CustomerNote),
+		Invoicing: valueOr(toDomainInvoicing(req.Invoicing)),
 	})
 	if err := mapError(c, err); err != nil {
 		return
@@ -151,6 +152,7 @@ func (h *Handler) UpdateCustomer(c *gin.Context, id gencustomers.Id) {
 		KVKNumber: req.KvkNumber, VATNumber: req.VatNumber, Email: strPtrOr(req.Email), FirstName: strPtrOr(req.FirstName), LastName: strPtrOr(req.LastName),
 		Username: strPtrOr(req.Username), Role: strPtrOr(req.Role), Billing: toDomainAddress(req.Billing), Shipping: toDomainAddressPtr(req.Shipping),
 		ShipToBilling: req.ShipToBilling, AvatarURL: strPtrOr(req.AvatarUrl), CustomerNote: strPtrOr(req.CustomerNote),
+		Invoicing: toDomainInvoicing(req.Invoicing),
 	})
 	if err := mapError(c, err); err != nil {
 		return
@@ -247,7 +249,25 @@ func toGenCustomer(cust customersDomain.Customer) gencustomers.Customer {
 		Email: cust.Email, FirstName: cust.FirstName, LastName: cust.LastName,
 		Username: &cust.Username, Role: &cust.Role, Billing: &billing, Shipping: &shipping,
 		ShipToBilling: cust.ShipToBilling, IsPayingCustomer: cust.IsPayingCustomer, AvatarUrl: &cust.AvatarURL, CustomerNote: &cust.CustomerNote,
+		Invoicing:   toGenInvoicing(cust.Invoicing),
 		DateCreated: cust.DateCreated, DateModified: cust.DateModified,
+	}
+}
+
+func toDomainInvoicing(in *gencustomers.CustomerInvoicing) *customersDomain.Invoicing {
+	if in == nil {
+		return nil
+	}
+	return &customersDomain.Invoicing{
+		Attention: in.Attention, ReminderEmail: in.ReminderEmail, IBAN: in.Iban,
+		PaymentTermDays: in.PaymentTermDays, Language: string(in.Language),
+	}
+}
+
+func toGenInvoicing(i customersDomain.Invoicing) gencustomers.CustomerInvoicing {
+	return gencustomers.CustomerInvoicing{
+		Attention: i.Attention, ReminderEmail: i.ReminderEmail, Iban: i.IBAN,
+		PaymentTermDays: i.PaymentTermDays, Language: gencustomers.CustomerInvoicingLanguage(i.Language),
 	}
 }
 
@@ -262,7 +282,9 @@ func mapError(c *gin.Context, err error) error {
 	case errors.Is(err, customersDomain.ErrCustomerUnidentified), errors.Is(err, customersDomain.ErrCompanyNameRequired),
 		errors.Is(err, customersDomain.ErrInvalidCustomerType), errors.Is(err, customersDomain.ErrContactPersonNameRequired),
 		errors.Is(err, customersDomain.ErrShippingAddressLineRequired), errors.Is(err, customersDomain.ErrShippingLabelTooLong),
-		errors.Is(err, customersDomain.ErrTooManyShippingAddresses):
+		errors.Is(err, customersDomain.ErrTooManyShippingAddresses),
+		errors.Is(err, customersDomain.ErrInvalidIBAN), errors.Is(err, customersDomain.ErrInvalidReminderEmail),
+		errors.Is(err, customersDomain.ErrInvalidPaymentTerm), errors.Is(err, customersDomain.ErrInvalidDocumentLanguage):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	case errors.Is(err, customersDomain.ErrDuplicateWooCustomerID), errors.Is(err, customersDomain.ErrDuplicateClientNumber):
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
