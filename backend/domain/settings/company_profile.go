@@ -2,12 +2,14 @@ package settings
 
 import (
 	"context"
-	"github.com/adirkuhn/commerceos/domain/errs"
 	"math/big"
 	"net/mail"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/adirkuhn/commerceos/domain/errs"
 )
 
 var (
@@ -16,6 +18,8 @@ var (
 	ErrInvalidVATNumber    = errs.New("COMPANY_INVALID_VAT_NUMBER", "VAT number must be a 2-letter country prefix followed by 2-13 letters or digits")
 	ErrInvalidIBAN         = errs.New("COMPANY_INVALID_IBAN", "IBAN is not valid")
 	ErrInvalidCountryCode  = errs.New("COMPANY_INVALID_COUNTRY", "country must be a 2-letter ISO 3166 code")
+	ErrInvalidBIC          = errs.New("COMPANY_INVALID_BIC", "BIC must be 8 or 11 letters and digits")
+	ErrInvalidWebsite      = errs.New("COMPANY_INVALID_WEBSITE", "website must be a web address")
 )
 
 // CompanyAddress is the seller's registered address, as printed on invoices.
@@ -41,7 +45,17 @@ type CompanyProfile struct {
 	Phone             string
 	Address           CompanyAddress
 	IBAN              string
-	UpdatedAt         time.Time
+	// BankAccountName is the holder name of the IBAN, when it differs
+	// from the legal name.
+	BankAccountName string
+	BIC             string
+	Website         string
+	// LegalForm is how the business is registered (B.V., eenmanszaak, ...).
+	LegalForm string
+	// SmallBusinessScheme: registered for the Dutch small business scheme
+	// (KOR), so invoices carry no VAT.
+	SmallBusinessScheme bool
+	UpdatedAt           time.Time
 }
 
 // CompanyProfileInput is what a caller may set; NewCompanyProfile
@@ -55,6 +69,16 @@ type CompanyProfileInput struct {
 	Phone             string
 	Address           CompanyAddress
 	IBAN              string
+	// BankAccountName is the holder name of the IBAN, when it differs
+	// from the legal name.
+	BankAccountName string
+	BIC             string
+	Website         string
+	// LegalForm is how the business is registered (B.V., eenmanszaak, ...).
+	LegalForm string
+	// SmallBusinessScheme: registered for the Dutch small business scheme
+	// (KOR), so invoices carry no VAT.
+	SmallBusinessScheme bool
 }
 
 type CompanyProfileRepository interface {
@@ -68,6 +92,7 @@ var (
 	vatPattern     = regexp.MustCompile(`^[A-Z]{2}[A-Z0-9]{2,13}$`)
 	ibanPattern    = regexp.MustCompile(`^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$`)
 	countryPattern = regexp.MustCompile(`^[A-Z]{2}$`)
+	bicPattern     = regexp.MustCompile(`^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$`)
 	// VAT and IBAN are commonly written with spaces, dots or dashes.
 	separators = strings.NewReplacer(" ", "", ".", "", "-", "")
 )
@@ -88,8 +113,13 @@ func NewCompanyProfile(tenantID string, in CompanyProfileInput, now time.Time) (
 			City:        strings.TrimSpace(in.Address.City),
 			Country:     strings.ToUpper(strings.TrimSpace(in.Address.Country)),
 		},
-		IBAN:      strings.ToUpper(separators.Replace(in.IBAN)),
-		UpdatedAt: now,
+		IBAN:                strings.ToUpper(separators.Replace(in.IBAN)),
+		BankAccountName:     strings.TrimSpace(in.BankAccountName),
+		BIC:                 strings.ToUpper(separators.Replace(in.BIC)),
+		Website:             withScheme(strings.TrimSpace(in.Website)),
+		LegalForm:           strings.TrimSpace(in.LegalForm),
+		SmallBusinessScheme: in.SmallBusinessScheme,
+		UpdatedAt:           now,
 	}
 	if err := p.validate(); err != nil {
 		return nil, err
@@ -113,7 +143,28 @@ func (p *CompanyProfile) validate() error {
 	if p.Address.Country != "" && !countryPattern.MatchString(p.Address.Country) {
 		return ErrInvalidCountryCode
 	}
+	if p.BIC != "" && !bicPattern.MatchString(p.BIC) {
+		return ErrInvalidBIC
+	}
+	if p.Website != "" && !isWebAddress(p.Website) {
+		return ErrInvalidWebsite
+	}
 	return nil
+}
+
+// withScheme puts https:// in front of an address typed without one
+// ("example.com").
+func withScheme(s string) string {
+	if s == "" || strings.Contains(s, "://") {
+		return s
+	}
+	return "https://" + s
+}
+
+func isWebAddress(s string) bool {
+	u, err := url.Parse(s)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") &&
+		strings.Contains(u.Host, ".") && !strings.ContainsAny(s, " \t")
 }
 
 // isPlainEmail accepts a bare address only ("a@b.c"), not "Name <a@b.c>".

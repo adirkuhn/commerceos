@@ -6,8 +6,8 @@ const TOKEN = 'test-token'
 const BASE = 'https://api.commerceos.dev.localhost/api/v1/settings/company-profile'
 
 const input: CompanyProfileInput = {
-  legal_name: 'Cantinho B.V.', trading_name: '', vat_number: 'NL123456789B01', chamber_of_commerce: '',
-  email: '', phone: '', iban: '',
+  legal_name: 'Example Shop B.V.', trading_name: '', vat_number: 'NL123456789B01', chamber_of_commerce: '',
+  email: '', phone: '', iban: '', bank_account_name: '', bic: '', website: '', legal_form: '', small_business_scheme: false,
   address: { street: '', house_number: '', postal_code: '', city: '', country: 'NL' },
 }
 const profile: CompanyProfile = { ...input, updated_at: '2026-09-24T10:00:00Z' }

@@ -12,6 +12,7 @@ import { apiErrorText } from '../../api/apiErrorText'
 const EMPTY: CompanyProfileInput = {
   legal_name: '', trading_name: '', vat_number: '', chamber_of_commerce: '', email: '', phone: '', iban: '',
   address: { street: '', house_number: '', postal_code: '', city: '', country: '' },
+  bank_account_name: '', bic: '', website: '', legal_form: '', small_business_scheme: false,
 }
 
 // Settings roles that may change tenant-wide settings (matches the
@@ -23,6 +24,8 @@ function toInput(p: CompanyProfileInput): CompanyProfileInput {
     legal_name: p.legal_name, trading_name: p.trading_name, vat_number: p.vat_number,
     chamber_of_commerce: p.chamber_of_commerce, email: p.email, phone: p.phone, iban: p.iban,
     address: { ...p.address },
+    bank_account_name: p.bank_account_name ?? '', bic: p.bic ?? '', website: p.website ?? '',
+    legal_form: p.legal_form ?? '', small_business_scheme: p.small_business_scheme ?? false,
   }
 }
 
@@ -142,11 +145,27 @@ export function CompanyProfileSection() {
         {field('trading_name', t('company.tradingName'), draft.trading_name, v => set('trading_name', v))}
         {field('vat_number', t('company.vatNumber'), draft.vat_number, v => set('vat_number', v), { placeholder: 'NL123456789B01' })}
         {field('chamber_of_commerce', t('company.chamberOfCommerce'), draft.chamber_of_commerce, v => set('chamber_of_commerce', v))}
+        {field('legal_form', t('company.legalForm'), draft.legal_form, v => set('legal_form', v), { placeholder: t('company.legalFormPlaceholder') })}
+        <label className="sm:col-span-2 flex items-start gap-2 text-sm text-ink">
+          <input
+            type="checkbox"
+            checked={draft.small_business_scheme}
+            onChange={e => set('small_business_scheme', e.target.checked)}
+            disabled={!canEdit}
+            aria-describedby="company-kor-help"
+            className="mt-0.5 h-4 w-4 rounded border-line accent-accent-solid"
+          />
+          <span>
+            {t('company.smallBusinessScheme')}
+            <span id="company-kor-help" className="block text-xs text-ink-4">{t('company.smallBusinessSchemeHelp')}</span>
+          </span>
+        </label>
       </Group>
 
       <Group title={t('company.contact')}>
         {field('email', t('common:fields.email'), draft.email, v => set('email', v), { type: 'email', autoComplete: 'email' })}
         {field('phone', t('company.phone'), draft.phone, v => set('phone', v), { type: 'tel', autoComplete: 'tel' })}
+        {field('website', t('company.website'), draft.website, v => set('website', v), { type: 'url', autoComplete: 'url', placeholder: 'example.com' })}
       </Group>
 
       <Group title={t('company.address')}>
@@ -176,6 +195,8 @@ export function CompanyProfileSection() {
 
       <Group title={t('company.payment')}>
         {field('iban', 'IBAN', draft.iban, v => set('iban', v), { placeholder: 'NL91 ABNA 0417 1643 00' })}
+        {field('bic', 'BIC', draft.bic, v => set('bic', v), { placeholder: 'ABNANL2A' })}
+        {field('bank_account_name', t('company.bankAccountName'), draft.bank_account_name, v => set('bank_account_name', v), { className: 'sm:col-span-2' })}
       </Group>
 
       {canEdit && (

@@ -63,12 +63,15 @@
   },
   "company": {
     "address": "Endereço registrado",
+    "bankAccountName": "Nome do titular da conta",
     "business": "Empresa",
     "chamberOfCommerce": "Número de registro comercial",
     "city": "Cidade",
     "contact": "Contato",
     "country": "País",
     "houseNumber": "Número",
+    "legalForm": "Forma jurídica",
+    "legalFormPlaceholder": "B.V., empresário individual…",
     "legalName": "Razão social",
     "loadFailed": "Não foi possível carregar o perfil da empresa",
     "loading": "Carregando perfil da empresa…",
@@ -78,10 +81,13 @@
     "postalCode": "CEP / código postal",
     "readOnly": "Somente proprietários e administradores podem alterar estes dados.",
     "saveFailed": "Não foi possível salvar o perfil da empresa",
+    "smallBusinessScheme": "Regime de pequenas empresas (KOR)",
+    "smallBusinessSchemeHelp": "Enquanto você estiver no regime holandês de pequenas empresas, suas faturas não cobram IVA.",
     "street": "Rua",
     "subtitle": "Os dados da sua empresa, impressos como vendedor nas faturas.",
     "tradingName": "Nome fantasia",
-    "vatNumber": "Número de IVA (VAT)"
+    "vatNumber": "Número de IVA (VAT)",
+    "website": "Site"
   },
   "expiryAlert": {
     "title": "Estoque perto do vencimento",

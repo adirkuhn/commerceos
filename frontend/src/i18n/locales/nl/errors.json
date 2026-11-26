@@ -84,6 +84,8 @@
   "COMPANY_INVALID_COUNTRY": "Kies een land (code van 2 letters).",
   "COMPANY_INVALID_EMAIL": "Het e-mailadres van het bedrijf is niet geldig.",
   "COMPANY_INVALID_IBAN": "Dit IBAN is niet geldig.",
+  "COMPANY_INVALID_BIC": "Een BIC heeft 8 of 11 letters en cijfers, zoals ABNANL2A.",
+  "COMPANY_INVALID_WEBSITE": "Vul een webadres in, zoals example.com.",
   "COMPANY_INVALID_VAT_NUMBER": "Een btw-nummer is een landcode van 2 letters gevolgd door 2–13 letters of cijfers.",
   "COMPANY_LEGAL_NAME_REQUIRED": "Vul de statutaire naam van het bedrijf in.",
   "CONFLICT": "Dit botst met de huidige gegevens. Herlaad en probeer het opnieuw.",

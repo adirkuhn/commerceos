@@ -63,12 +63,15 @@
   },
   "company": {
     "address": "Vestigingsadres",
+    "bankAccountName": "Naam rekeninghouder",
     "business": "Bedrijf",
     "chamberOfCommerce": "KvK-nummer",
     "city": "Plaats",
     "contact": "Contact",
     "country": "Land",
     "houseNumber": "Huisnummer",
+    "legalForm": "Rechtsvorm",
+    "legalFormPlaceholder": "B.V., eenmanszaak…",
     "legalName": "Statutaire naam",
     "loadFailed": "Het bedrijfsprofiel kon niet worden geladen",
     "loading": "Bedrijfsprofiel laden…",
@@ -78,10 +81,13 @@
     "postalCode": "Postcode",
     "readOnly": "Alleen eigenaren en beheerders kunnen deze gegevens wijzigen.",
     "saveFailed": "Het bedrijfsprofiel kon niet worden opgeslagen",
+    "smallBusinessScheme": "Kleineondernemersregeling (KOR)",
+    "smallBusinessSchemeHelp": "Zolang je meedoet aan de KOR, rekenen je facturen geen btw.",
     "street": "Straat",
     "subtitle": "Je bedrijfsgegevens, vermeld als verkoper op facturen.",
     "tradingName": "Handelsnaam",
-    "vatNumber": "Btw-nummer"
+    "vatNumber": "Btw-nummer",
+    "website": "Website"
   },
   "expiryAlert": {
     "title": "Voorraad bijna over datum",

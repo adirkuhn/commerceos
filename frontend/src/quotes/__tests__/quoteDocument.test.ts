@@ -4,8 +4,8 @@ import { quoteDocumentHtml, type QuoteDocument } from '../quoteDocument'
 import type { CompanyProfile } from '../../settings/company/types'
 
 const seller: CompanyProfile = {
-  legal_name: 'Cantinho Brasileiro B.V.', trading_name: 'Cantinho', vat_number: 'NL001', chamber_of_commerce: '1234',
-  email: 'shop@cantinho.nl', phone: '', iban: '', updated_at: '',
+  legal_name: 'Example Shop B.V.', trading_name: 'Example Shop', vat_number: 'NL001', chamber_of_commerce: '1234',
+  email: 'shop@example.com', phone: '', iban: '', bank_account_name: '', bic: '', website: '', legal_form: '', small_business_scheme: false, updated_at: '',
   address: { street: 'Kerkstraat', house_number: '1', postal_code: '1011 AA', city: 'Amsterdam', country: 'NL' },
 }
 
@@ -35,7 +35,7 @@ describe('quoteDocumentHtml', () => {
     const d = text(quoteDocumentHtml(doc(), 'en'))
     expect(d.title).toBe('Quote Q-0007 — Restaurant Sabor')
     const seller = d.querySelector('[data-part="seller"]')!.textContent!
-    expect(seller).toContain('Cantinho Brasileiro B.V.')
+    expect(seller).toContain('Example Shop B.V.')
     expect(seller).toContain('Kerkstraat 1')
     expect(seller).toContain('1011 AA Amsterdam')
     expect(seller).toContain('VAT: NL001')

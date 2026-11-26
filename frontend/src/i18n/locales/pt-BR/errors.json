@@ -84,6 +84,8 @@
   "COMPANY_INVALID_COUNTRY": "Escolha um país (código de 2 letras).",
   "COMPANY_INVALID_EMAIL": "O e-mail da empresa não é um endereço válido.",
   "COMPANY_INVALID_IBAN": "Este IBAN não é válido.",
+  "COMPANY_INVALID_BIC": "Um BIC tem 8 ou 11 letras e números, como ABNANL2A.",
+  "COMPANY_INVALID_WEBSITE": "Informe um endereço web, como example.com.",
   "COMPANY_INVALID_VAT_NUMBER": "O número de IVA é um prefixo de país de 2 letras seguido de 2 a 13 letras ou dígitos.",
   "COMPANY_LEGAL_NAME_REQUIRED": "Informe a razão social da empresa.",
   "CONFLICT": "Isto conflita com os dados atuais. Recarregue e tente de novo.",

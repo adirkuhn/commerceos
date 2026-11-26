@@ -63,12 +63,15 @@
   },
   "company": {
     "address": "Registered address",
+    "bankAccountName": "Account holder name",
     "business": "Business",
     "chamberOfCommerce": "Chamber of Commerce number",
     "city": "City",
     "contact": "Contact",
     "country": "Country",
     "houseNumber": "House number",
+    "legalForm": "Legal form",
+    "legalFormPlaceholder": "B.V., sole trader…",
     "legalName": "Legal name",
     "loadFailed": "Could not load the company profile",
     "loading": "Loading company profile…",
@@ -78,10 +81,13 @@
     "postalCode": "Postal code",
     "readOnly": "Only owners and admins can change these details.",
     "saveFailed": "Could not save the company profile",
+    "smallBusinessScheme": "Small business scheme (KOR)",
+    "smallBusinessSchemeHelp": "Your invoices carry no VAT while you are registered for the Dutch small business scheme.",
     "street": "Street",
     "subtitle": "Your business details, printed as the seller on invoices.",
     "tradingName": "Trading name",
-    "vatNumber": "VAT number"
+    "vatNumber": "VAT number",
+    "website": "Website"
   },
   "expiryAlert": {
     "title": "Stock close to expiry",

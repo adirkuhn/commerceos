@@ -84,6 +84,8 @@
   "COMPANY_INVALID_COUNTRY": "Choose a country (2-letter code).",
   "COMPANY_INVALID_EMAIL": "The company email isn’t a valid address.",
   "COMPANY_INVALID_IBAN": "This IBAN isn’t valid.",
+  "COMPANY_INVALID_BIC": "A BIC has 8 or 11 letters and digits, like ABNANL2A.",
+  "COMPANY_INVALID_WEBSITE": "Enter a web address, like example.com.",
   "COMPANY_INVALID_VAT_NUMBER": "A VAT number is a 2-letter country prefix followed by 2–13 letters or digits.",
   "COMPANY_LEGAL_NAME_REQUIRED": "Enter the company’s legal name.",
   "CONFLICT": "This conflicts with the current data. Reload and try again.",

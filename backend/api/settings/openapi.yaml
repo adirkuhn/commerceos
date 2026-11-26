@@ -497,11 +497,30 @@ components:
           type: string
           maxLength: 42
           description: Bank account for payment on invoices; checked with the ISO 13616 mod-97 checksum. May be empty.
+        bank_account_name:
+          type: string
+          maxLength: 200
+          description: Holder name of the IBAN when it differs from the legal name. Empty when the same.
+        bic:
+          type: string
+          maxLength: 11
+          description: Bank identifier, 8 or 11 letters and digits (e.g. ABNANL2A). May be empty.
+        website:
+          type: string
+          maxLength: 300
+          description: http(s) address; "example.com" is saved as "https://example.com". May be empty.
+        legal_form:
+          type: string
+          maxLength: 60
+          description: How the business is registered, e.g. B.V. or eenmanszaak. Free text.
+        small_business_scheme:
+          type: boolean
+          description: Registered for the Dutch small business scheme (KOR); invoices then carry no VAT. Defaults to false.
     CompanyProfile:
       allOf:
         - $ref: '#/components/schemas/CompanyProfileInput'
         - type: object
-          required: [updated_at]
+          required: [updated_at, bank_account_name, bic, website, legal_form, small_business_scheme]
           properties:
             updated_at: { type: string, format: date-time }
     CompanyProfileResponse:

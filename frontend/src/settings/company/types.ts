@@ -16,10 +16,16 @@ export interface CompanyProfileInput {
   phone: string
   address: CompanyAddress
   iban: string
+  bank_account_name: string
+  bic: string
+  website: string
+  legal_form: string
+  // Dutch small business scheme (KOR): invoices carry no VAT.
+  small_business_scheme: boolean
 }
 
 export interface CompanyProfile extends CompanyProfileInput {
   updated_at: string
 }
 
-export type CompanyProfileField = 'legal_name' | 'email' | 'vat_number' | 'iban' | 'address.country'
+export type CompanyProfileField = 'legal_name' | 'email' | 'vat_number' | 'iban' | 'address.country' | 'bic' | 'website'

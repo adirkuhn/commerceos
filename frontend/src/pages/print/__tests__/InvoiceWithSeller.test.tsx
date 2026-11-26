@@ -25,11 +25,11 @@ describe('InvoiceWithSeller', () => {
     expect(window.print).not.toHaveBeenCalled()
 
     resolve({
-      legal_name: 'Cantinho B.V.', trading_name: '', vat_number: '', chamber_of_commerce: '', email: '', phone: '', iban: '',
+      legal_name: 'Example Shop B.V.', trading_name: '', vat_number: '', chamber_of_commerce: '', email: '', phone: '', iban: '', bank_account_name: '', bic: '', website: '', legal_form: '', small_business_scheme: false,
       address: { street: '', house_number: '', postal_code: '', city: '', country: '' }, updated_at: '',
     })
 
-    expect(await screen.findByRole('region', { name: 'Seller' })).toHaveTextContent('Cantinho B.V.')
+    expect(await screen.findByRole('region', { name: 'Seller' })).toHaveTextContent('Example Shop B.V.')
     await waitFor(() => expect(window.print).toHaveBeenCalledTimes(1))
   })
 })
