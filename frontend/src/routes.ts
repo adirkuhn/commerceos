@@ -6,6 +6,7 @@ import Assistant from './pages/Assistant'
 import Products from './pages/Products'
 import PriceList from './pages/PriceList'
 import Quotes from './pages/Quotes'
+import Invoices from './pages/Invoices'
 import Promotions from './pages/Promotions'
 import Coupons from './pages/Coupons'
 import Collections from './pages/Collections'
@@ -74,6 +75,7 @@ export const PAGE_ROUTES: PageRoute[] = [
   { nav: 'assistant', path: '/assistant', Component: Assistant },
   { nav: 'sales-orders', path: '/sales-orders', Component: SalesOrders },
   { nav: 'quotes', path: '/quotes', Component: Quotes },
+  { nav: 'invoices', path: '/invoices', Component: Invoices },
   { nav: 'stock-issues', path: '/stock-issues', Component: StockIssues },
   { nav: 'unmatched-skus', path: '/unmatched-skus', Component: UnmatchedSkus },
   { nav: 'customers', path: '/customers', Component: Customers },

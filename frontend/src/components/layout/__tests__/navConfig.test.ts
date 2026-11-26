@@ -85,7 +85,14 @@ describe('navGroupsForRole', () => {
     const order = navGroupsForRole('customer_owner', allOn).map(g => g.id)
     expect(order).toEqual(['assistant', 'contacts', 'sales', 'warehouse', 'catalog', 'buying', 'marketing', 'insight', 'setup'])
     const sales = navGroupsForRole('customer_owner', allOn).find(g => g.id === 'sales')
-    expect(sales?.items.map(i => i.id)).toEqual(['quotes', 'sales-orders', 'sales-channels'])
+    expect(sales?.items.map(i => i.id)).toEqual(['quotes', 'sales-orders', 'invoices', 'sales-channels'])
+  })
+
+  it('shows Invoices only with the Invoices module', () => {
+    const items = (isOn: (id: string) => boolean) =>
+      navGroupsForRole('customer_owner', isOn as never).find(g => g.id === 'sales')?.items.map(i => i.id)
+    expect(items(id => id !== 'invoices')).not.toContain('invoices')
+    expect(items(() => true)).toContain('invoices')
   })
 
   it('leaves out the pages of modules that are off, and groups left empty', () => {

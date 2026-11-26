@@ -1,0 +1,111 @@
+// @vitest-environment jsdom
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { acceptConfirm } from '../../test/confirm'
+import { invoice, issued } from './fixtures'
+
+vi.mock('../api', () => ({ createInvoice: vi.fn(), updateInvoice: vi.fn(), deleteInvoice: vi.fn(), issueInvoice: vi.fn() }))
+vi.mock('../../bookkeeping/api', () => ({
+  listVatCodes: vi.fn().mockResolvedValue([
+    { id: 'v21', key: 'sales_high', name: '21% VAT', kind: 'sales', rate_basis_points: 2100, boxes: ['1a'], active: true, position: 0 },
+    { id: 'v9', key: 'sales_low', name: '9% VAT', kind: 'sales', rate_basis_points: 900, boxes: ['1b'], active: true, position: 1 },
+    { id: 'p21', key: 'purchase_high', name: '21% VAT', kind: 'purchase', rate_basis_points: 2100, boxes: ['5b'], active: true, position: 7 },
+  ]),
+}))
+vi.mock('../../settings/hooks/useTenantSettings', () => ({ useTenantSettings: () => ({ settings: { default_currency: 'EUR' } }) }))
+vi.mock('../../search/api', () => ({ globalSearch: vi.fn() }))
+
+import * as api from '../api'
+import { InvoiceEditor } from '../InvoiceEditor'
+
+const props = () => ({ token: 't', onSaved: vi.fn(), onIssued: vi.fn(), onDeleted: vi.fn(), onClose: vi.fn() })
+
+beforeEach(() => vi.clearAllMocks())
+
+describe('InvoiceEditor', () => {
+  it('works out line amounts and totals as you type, offering only sales VAT codes', async () => {
+    render(<InvoiceEditor {...props()} invoice={null} />)
+    const vat = await screen.findByLabelText('VAT 1')
+    await waitFor(() => expect(within(vat).getAllByRole('option')).toHaveLength(3))
+
+    await userEvent.type(screen.getByLabelText('Description 1'), 'Grinder')
+    await userEvent.clear(screen.getByLabelText('Quantity 1'))
+    await userEvent.type(screen.getByLabelText('Quantity 1'), '1,5')
+    await userEvent.type(screen.getByLabelText('Unit price 1'), '10')
+    await userEvent.selectOptions(vat, 'v21')
+
+    const totals = screen.getByText('Total').closest('dl')!
+    expect(within(totals).getByText('€15.00')).toBeInTheDocument()
+    expect(within(totals).getByText('€3.15')).toBeInTheDocument()
+    expect(within(totals).getByText('€18.15')).toBeInTheDocument()
+  })
+
+  it('creates a draft for someone without a customer', async () => {
+    const p = props()
+    vi.mocked(api.createInvoice).mockResolvedValue(invoice())
+    render(<InvoiceEditor {...p} invoice={null} />)
+
+    await userEvent.type(screen.getByLabelText('Name'), 'Jan Voorbeeld')
+    await userEvent.type(screen.getByLabelText('Description 1'), 'Coffee beans')
+    await userEvent.type(screen.getByLabelText('Unit price 1'), '12,50')
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+
+    await waitFor(() => expect(api.createInvoice).toHaveBeenCalled())
+    const input = vi.mocked(api.createInvoice).mock.calls[0][1]
+    expect(input).toMatchObject({
+      customer_id: null, bill_to: expect.objectContaining({ name: 'Jan Voorbeeld' }), payment_term_days: null, issue_date: null,
+      lines: [{ description: 'Coffee beans', quantity_milli: 1000, unit_price_minor: 1250, vat_code_id: null }],
+    })
+    expect(p.onSaved).toHaveBeenCalled()
+    expect(await screen.findByRole('status')).toHaveTextContent('Draft saved')
+  })
+
+  it('keeps a draft with a bad number on screen and marks the field', async () => {
+    render(<InvoiceEditor {...props()} invoice={invoice()} />)
+
+    await userEvent.clear(screen.getByLabelText('Quantity 1'))
+    await userEvent.type(screen.getByLabelText('Quantity 1'), 'abc')
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+
+    expect(screen.getByLabelText('Quantity 1')).toHaveAttribute('aria-invalid', 'true')
+    expect(api.updateInvoice).not.toHaveBeenCalled()
+  })
+
+  it('issues: saves first, then issues after asking', async () => {
+    const p = props()
+    vi.mocked(api.updateInvoice).mockResolvedValue(invoice())
+    vi.mocked(api.issueInvoice).mockResolvedValue(issued())
+    render(<InvoiceEditor {...p} invoice={invoice()} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Issue invoice' }))
+    await acceptConfirm()
+
+    await waitFor(() => expect(api.issueInvoice).toHaveBeenCalledWith('t', 'inv-1'))
+    expect(vi.mocked(api.updateInvoice).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(api.issueInvoice).mock.invocationCallOrder[0])
+    expect(p.onIssued).toHaveBeenCalledWith(issued())
+  })
+
+  it('shows why a draft cannot be issued', async () => {
+    vi.mocked(api.updateInvoice).mockResolvedValue(invoice())
+    vi.mocked(api.issueInvoice).mockRejectedValue(Object.assign(new Error('x'), { code: 'INVOICE_LINE_VAT_MISSING' }))
+    render(<InvoiceEditor {...props()} invoice={invoice()} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Issue invoice' }))
+    await acceptConfirm()
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+  })
+
+  it('deletes a draft after asking', async () => {
+    const p = props()
+    vi.mocked(api.deleteInvoice).mockResolvedValue()
+    render(<InvoiceEditor {...p} invoice={invoice()} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete draft' }))
+    await acceptConfirm()
+
+    await waitFor(() => expect(p.onDeleted).toHaveBeenCalled())
+    expect(api.deleteInvoice).toHaveBeenCalledWith('t', 'inv-1')
+  })
+})

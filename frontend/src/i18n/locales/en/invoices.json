@@ -1,0 +1,109 @@
+{
+  "list": {
+    "title": "Sales invoices",
+    "search": "Search number, customer or reference",
+    "new": "New invoice",
+    "empty": "No invoices yet.",
+    "emptyFiltered": "No invoices match.",
+    "loadFailed": "Could not load the invoices",
+    "count_one": "{{count}} invoice",
+    "count_other": "{{count}} invoices",
+    "filter": {
+      "label": "Show",
+      "all": "All",
+      "draft": "Drafts",
+      "issued": "Issued",
+      "overdue": "Overdue"
+    },
+    "col": {
+      "number": "Number",
+      "customer": "Customer",
+      "issued": "Invoice date",
+      "due": "Due",
+      "amount": "Amount",
+      "status": "Status"
+    },
+    "draftNumber": "Draft"
+  },
+  "status": {
+    "draft": "Draft",
+    "issued": "Issued",
+    "overdue": "Overdue"
+  },
+  "editor": {
+    "newTitle": "New invoice",
+    "draftTitle": "Draft invoice",
+    "back": "Invoices",
+    "loadFailed": "Could not load the invoice",
+    "saveFailed": "Could not save the invoice",
+    "issueFailed": "Could not issue the invoice",
+    "deleteFailed": "Could not delete the draft",
+    "save": "Save draft",
+    "saving": "Saving…",
+    "saved": "Draft saved",
+    "issue": "Issue invoice",
+    "issuing": "Issuing…",
+    "delete": "Delete draft",
+    "deleteTitle": "Delete this draft?",
+    "deleteMessage": "The draft and its lines are removed. Issued invoices can never be deleted.",
+    "deleteConfirm": "Delete draft",
+    "issueTitle": "Issue this invoice?",
+    "issueMessage": "It gets the next number and today’s date (or the date you chose), and can’t be changed afterwards.",
+    "issueConfirm": "Issue invoice",
+    "customer": "Customer",
+    "billTo": "Bill to",
+    "billToName": "Name",
+    "billToNameHelp": "Without a customer, say who the invoice is for.",
+    "address1": "Address",
+    "postcode": "Postcode",
+    "city": "City",
+    "country": "Country",
+    "email": "Email",
+    "details": "Details",
+    "issueDate": "Invoice date",
+    "issueDateHelp": "Empty: the day you issue it.",
+    "paymentTerm": "Payment term (days)",
+    "reference": "Customer reference",
+    "language": "Language",
+    "pricesIncludeTax": "Prices include VAT",
+    "languages": {
+      "en": "English",
+      "nl": "Dutch",
+      "pt-BR": "Portuguese"
+    },
+    "lines": "Lines",
+    "description": "Description",
+    "quantity": "Quantity",
+    "unitPrice": "Unit price",
+    "vat": "VAT",
+    "amount": "Amount",
+    "addLine": "Add line",
+    "removeLine": "Remove line {{n}}",
+    "noVat": "Pick VAT",
+    "noLines": "No lines yet.",
+    "badNumber": "Not a number",
+    "notes": "Notes on the invoice",
+    "fromOrder": "Made from order {{number}}"
+  },
+  "totals": {
+    "net": "Subtotal",
+    "vat": "VAT {{rate}}",
+    "gross": "Total"
+  },
+  "view": {
+    "number": "Invoice {{number}}",
+    "issued": "Invoice date",
+    "due": "Due date",
+    "reference": "Your reference",
+    "order": "Order",
+    "overdueBy_one": "Overdue by {{count}} day",
+    "overdueBy_other": "Overdue by {{count}} days"
+  },
+  "order": {
+    "create": "Create invoice",
+    "creating": "Creating…",
+    "open": "Invoice {{number}}",
+    "openDraft": "Draft invoice",
+    "failed": "Could not create the invoice"
+  }
+}

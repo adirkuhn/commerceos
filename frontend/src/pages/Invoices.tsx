@@ -1,0 +1,60 @@
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useAuth } from '../auth/AuthContext'
+import { apiErrorText } from '../api/apiErrorText'
+import { NEW_RECORD, useRoutedEditor } from '../routing/useRoutedEditor'
+import { useStackNavigation } from '../routing/useStackNavigation'
+import { getInvoice } from '../invoices/api'
+import { InvoiceEditor } from '../invoices/InvoiceEditor'
+import { InvoiceList } from '../invoices/InvoiceList'
+import { InvoiceView } from '../invoices/InvoiceView'
+import type { Invoice } from '../invoices/types'
+
+// Sales invoices: the list at /invoices, a new draft at /invoices/new, an
+// invoice at /invoices/<id> -- editable while a draft, fixed once issued.
+export default function Invoices() {
+  const { token } = useAuth()
+  const { editingId, openNew, openEdit, close, showSaved } = useRoutedEditor('/invoices')
+  const { open } = useStackNavigation()
+
+  return (
+    <div className="flex flex-col h-full">
+      {editingId === null
+        ? <InvoiceList token={token ?? ''} onOpen={id => open(`/invoices/${encodeURIComponent(id)}`)} onNew={openNew} />
+        : <InvoiceRoute key={editingId} token={token ?? ''} id={editingId === NEW_RECORD ? null : editingId}
+            onSaved={inv => { if (editingId === NEW_RECORD) showSaved(inv.id) }}
+            onIssued={inv => openEdit(inv.id)} onClose={close} />}
+    </div>
+  )
+}
+
+function InvoiceRoute({ token, id, onSaved, onIssued, onClose }: {
+  token: string
+  id: string | null
+  onSaved: (inv: Invoice) => void
+  onIssued: (inv: Invoice) => void
+  onClose: () => void
+}) {
+  const { t } = useTranslation('invoices')
+  const [invoice, setInvoice] = useState<Invoice | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (id === null) return
+    let live = true
+    getInvoice(token, id)
+      .then(inv => { if (live) setInvoice(inv) })
+      .catch(e => { if (live) setError(apiErrorText(e) ?? t('editor.loadFailed')) })
+    return () => { live = false }
+  }, [token, id, t])
+
+  if (error) return <p role="alert" className="p-6 text-sm text-danger">{error}</p>
+  if (id !== null && invoice === null) return <p className="p-6 text-sm text-ink-4">{t('list.title')}…</p>
+  if (invoice?.status === 'issued') return <InvoiceView invoice={invoice} onClose={onClose} />
+  return (
+    <InvoiceEditor token={token} invoice={invoice}
+      onSaved={inv => { setInvoice(inv); onSaved(inv) }}
+      onIssued={inv => { setInvoice(inv); onIssued(inv) }}
+      onDeleted={onClose} onClose={onClose} />
+  )
+}

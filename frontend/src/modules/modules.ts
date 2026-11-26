@@ -24,6 +24,7 @@ const PAGE_MODULE: Partial<Record<NavItem, ModuleId>> = {
   suppliers: 'contacts',
   quotes: 'sales',
   'sales-orders': 'sales',
+  invoices: 'invoices',
   orders: 'sales',
   products: 'catalog',
   'price-list': 'catalog',

@@ -1,0 +1,109 @@
+{
+  "list": {
+    "title": "Verkoopfacturen",
+    "search": "Zoek op nummer, klant of referentie",
+    "new": "Nieuwe factuur",
+    "empty": "Nog geen facturen.",
+    "emptyFiltered": "Geen facturen gevonden.",
+    "loadFailed": "Kon de facturen niet laden",
+    "count_one": "{{count}} factuur",
+    "count_other": "{{count}} facturen",
+    "filter": {
+      "label": "Toon",
+      "all": "Alle",
+      "draft": "Concepten",
+      "issued": "Uitgegeven",
+      "overdue": "Te laat"
+    },
+    "col": {
+      "number": "Nummer",
+      "customer": "Klant",
+      "issued": "Factuurdatum",
+      "due": "Vervaldatum",
+      "amount": "Bedrag",
+      "status": "Status"
+    },
+    "draftNumber": "Concept"
+  },
+  "status": {
+    "draft": "Concept",
+    "issued": "Uitgegeven",
+    "overdue": "Te laat"
+  },
+  "editor": {
+    "newTitle": "Nieuwe factuur",
+    "draftTitle": "Conceptfactuur",
+    "back": "Facturen",
+    "loadFailed": "Kon de factuur niet laden",
+    "saveFailed": "Kon de factuur niet opslaan",
+    "issueFailed": "Kon de factuur niet uitgeven",
+    "deleteFailed": "Kon het concept niet verwijderen",
+    "save": "Concept opslaan",
+    "saving": "Opslaan…",
+    "saved": "Concept opgeslagen",
+    "issue": "Factuur uitgeven",
+    "issuing": "Uitgeven…",
+    "delete": "Concept verwijderen",
+    "deleteTitle": "Dit concept verwijderen?",
+    "deleteMessage": "Het concept en de regels verdwijnen. Uitgegeven facturen kunnen nooit weg.",
+    "deleteConfirm": "Concept verwijderen",
+    "issueTitle": "Deze factuur uitgeven?",
+    "issueMessage": "Ze krijgt het volgende nummer en de datum van vandaag (of de gekozen datum), en kan daarna niet meer veranderen.",
+    "issueConfirm": "Factuur uitgeven",
+    "customer": "Klant",
+    "billTo": "Factuur aan",
+    "billToName": "Naam",
+    "billToNameHelp": "Zonder klant: geef aan voor wie de factuur is.",
+    "address1": "Adres",
+    "postcode": "Postcode",
+    "city": "Plaats",
+    "country": "Land",
+    "email": "E-mail",
+    "details": "Gegevens",
+    "issueDate": "Factuurdatum",
+    "issueDateHelp": "Leeg: de dag waarop je uitgeeft.",
+    "paymentTerm": "Betaaltermijn (dagen)",
+    "reference": "Referentie van de klant",
+    "language": "Taal",
+    "pricesIncludeTax": "Prijzen inclusief btw",
+    "languages": {
+      "en": "Engels",
+      "nl": "Nederlands",
+      "pt-BR": "Portugees"
+    },
+    "lines": "Regels",
+    "description": "Omschrijving",
+    "quantity": "Aantal",
+    "unitPrice": "Prijs per stuk",
+    "vat": "Btw",
+    "amount": "Bedrag",
+    "addLine": "Regel toevoegen",
+    "removeLine": "Regel {{n}} verwijderen",
+    "noVat": "Kies btw",
+    "noLines": "Nog geen regels.",
+    "badNumber": "Geen getal",
+    "notes": "Opmerkingen op de factuur",
+    "fromOrder": "Gemaakt van order {{number}}"
+  },
+  "totals": {
+    "net": "Subtotaal",
+    "vat": "Btw {{rate}}",
+    "gross": "Totaal"
+  },
+  "view": {
+    "number": "Factuur {{number}}",
+    "issued": "Factuurdatum",
+    "due": "Vervaldatum",
+    "reference": "Uw referentie",
+    "order": "Order",
+    "overdueBy_one": "{{count}} dag te laat",
+    "overdueBy_other": "{{count}} dagen te laat"
+  },
+  "order": {
+    "create": "Factuur maken",
+    "creating": "Bezig…",
+    "open": "Factuur {{number}}",
+    "openDraft": "Conceptfactuur",
+    "failed": "Kon de factuur niet maken"
+  }
+}

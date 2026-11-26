@@ -3,7 +3,7 @@ import i18next from 'i18next'
 import {
   LayoutDashboard, Package, Settings, Plug, Radio, Warehouse, History, Boxes, Truck, ShoppingBag,
   ShoppingCart, Users, AlertTriangle, PackageSearch, Clock, ScanBarcode, Tag, BarChart3, Ticket, Star,
-  Webhook, MessageSquare, PackageCheck, UserCog, Layers, Mail, CalendarClock, Calculator, FileText, Inbox, Bot,
+  Webhook, MessageSquare, PackageCheck, UserCog, Layers, Mail, CalendarClock, Calculator, FileText, Inbox, Bot, Receipt,
 } from 'lucide-react'
 import { canUseAssistant } from '../../assistant/format'
 import type { NavItem } from '../../types'
@@ -49,6 +49,7 @@ function group(id: string, label: () => string, items: NavLink[], extra: Partial
 const L = {
   salesOrders: link('sales-orders', () => i18next.t('layout:nav.salesOrders'), ShoppingCart),
   quotes: link('quotes', () => i18next.t('layout:nav.quotes'), FileText),
+  invoices: link('invoices', () => i18next.t('layout:nav.invoices'), Receipt),
   customers: link('customers', () => i18next.t('layout:nav.customers'), Users),
   salesChannels: link('sales-channels', () => i18next.t('layout:nav.salesChannels'), Radio),
   picking: link('picking', () => i18next.t('layout:nav.picking'), ScanBarcode),
@@ -99,7 +100,7 @@ const REPORTS_LINK: NavLink = { id: 'reports-overview', get label() { return i18
 // buying, marketing, reports.
 const WORK_GROUPS: NavGroup[] = [
   group('contacts', () => i18next.t('layout:group.contacts'), [L.customers, L.suppliers]),
-  group('sales', () => i18next.t('layout:group.sales'), [L.quotes, L.salesOrders, L.salesChannels]),
+  group('sales', () => i18next.t('layout:group.sales'), [L.quotes, L.salesOrders, L.invoices, L.salesChannels]),
   group('warehouse', () => i18next.t('layout:group.warehouse'), [L.picking, L.packing, L.stockIssues, L.inventory, L.warehouses]),
   group('catalog', () => i18next.t('layout:group.catalog'), [L.products, L.priceList, L.collections, L.unmatchedSkus]),
   group('buying', () => i18next.t('layout:group.buying'), [L.procurement, L.purchasePlanner]),

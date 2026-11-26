@@ -1,0 +1,95 @@
+import type { PickedCustomer } from '../customers/CustomerPicker'
+import { formatQuantity, parseMinor, parseQuantity } from './numbers'
+import type { BillTo, DraftInput, Invoice, InvoiceLanguage } from './types'
+
+// What the editor holds: numbers as typed, so "1," can be on its way to
+// "1,5" without the field fighting back.
+export interface DraftLine {
+  key: string
+  description: string
+  quantity: string
+  unitPrice: string
+  vatCodeId: string | null
+  productId: string | null
+  skuId: string | null
+}
+
+export interface DraftState {
+  customer: PickedCustomer | null
+  billTo: BillTo
+  issueDate: string
+  paymentTerm: string
+  reference: string
+  language: InvoiceLanguage | ''
+  pricesIncludeTax: boolean
+  notes: string
+  lines: DraftLine[]
+}
+
+export const EMPTY_BILL_TO: BillTo = { name: '', attention: '', address_1: '', address_2: '', postcode: '', city: '', country: '', email: '', vat_number: '' }
+
+let next = 0
+export function newLine(): DraftLine {
+  next += 1
+  return { key: `new-${next}`, description: '', quantity: '1', unitPrice: '', vatCodeId: null, productId: null, skuId: null }
+}
+
+function amountText(minor: number): string {
+  return (minor / 100).toFixed(2)
+}
+
+export function draftFrom(inv: Invoice | null, language: string): DraftState {
+  if (!inv) {
+    return { customer: null, billTo: EMPTY_BILL_TO, issueDate: '', paymentTerm: '', reference: '', language: '', pricesIncludeTax: false, notes: '', lines: [newLine()] }
+  }
+  return {
+    customer: inv.customer_id ? { id: inv.customer_id, name: inv.bill_to.name, email: inv.bill_to.email } : null,
+    billTo: inv.bill_to,
+    issueDate: inv.issue_date ?? '',
+    paymentTerm: String(inv.payment_term_days),
+    reference: inv.reference,
+    language: inv.language,
+    pricesIncludeTax: inv.prices_include_tax,
+    notes: inv.notes,
+    lines: inv.lines.map(l => ({
+      key: l.id, description: l.description, quantity: formatQuantity(l.quantity_milli, language),
+      unitPrice: amountText(l.unit_price_minor), vatCodeId: l.vat_code_id, productId: l.product_id, skuId: l.sku_id,
+    })),
+  }
+}
+
+export type LineField = 'quantity' | 'unitPrice'
+export type DraftErrors = { paymentTerm?: true; lines: Record<string, LineField[]> }
+
+// The draft as the API takes it, or the fields that are not numbers. Blank
+// lines (no words, no price) are left out.
+export function toInput(d: DraftState): { input: DraftInput | null; errors: DraftErrors } {
+  const errors: DraftErrors = { lines: {} }
+  const lines = d.lines.filter(l => l.description.trim() || l.unitPrice.trim()).map(l => {
+    const quantity = parseQuantity(l.quantity)
+    const price = l.unitPrice.trim() === '' ? 0 : parseMinor(l.unitPrice)
+    const bad: LineField[] = []
+    if (quantity === null || quantity === 0) bad.push('quantity')
+    if (price === null) bad.push('unitPrice')
+    if (bad.length) errors.lines[l.key] = bad
+    return { description: l.description.trim(), quantity_milli: quantity ?? 0, unit_price_minor: price ?? 0, vat_code_id: l.vatCodeId, product_id: l.productId, sku_id: l.skuId }
+  })
+  let term: number | null = null
+  if (d.paymentTerm.trim() !== '') {
+    term = Number(d.paymentTerm)
+    if (!Number.isInteger(term) || term < 0 || term > 365) errors.paymentTerm = true
+  }
+  if (errors.paymentTerm || Object.keys(errors.lines).length) return { input: null, errors }
+  const input: DraftInput = {
+    customer_id: d.customer?.id ?? null,
+    reference: d.reference.trim(),
+    prices_include_tax: d.pricesIncludeTax,
+    issue_date: d.issueDate || null,
+    payment_term_days: term,
+    notes: d.notes,
+    lines,
+  }
+  if (!d.customer) input.bill_to = d.billTo
+  if (d.language) input.language = d.language
+  return { input, errors }
+}

@@ -1,0 +1,107 @@
+import { useEffect, useState } from 'react'
+import clsx from 'clsx'
+import { Plus } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { apiErrorText } from '../api/apiErrorText'
+import { Money } from '../format/amountVisibility'
+import { useDateFormat } from '../format/DateFormatProvider'
+import { useQueryString } from '../routing/useQueryState'
+import { SearchField } from '../pricelist/SearchField'
+import { listInvoices } from './api'
+import { StatusBadge } from './StatusBadge'
+import type { Invoice, InvoiceStatus } from './types'
+
+const FILTERS = ['all', 'draft', 'issued', 'overdue'] as const
+type ListFilter = typeof FILTERS[number]
+const TH = 'px-3 py-2.5 font-medium text-ink-4 caps-label'
+
+// Sales invoices (/invoices): newest first, filtered by status (?show=)
+// and searched by number, customer or reference (?q=).
+export function InvoiceList({ token, onOpen, onNew }: { token: string; onOpen: (id: string) => void; onNew: () => void }) {
+  const { t } = useTranslation(['invoices', 'common'])
+  const { formatDate } = useDateFormat()
+  const [show, setShow] = useQueryString('show')
+  const filter: ListFilter = (FILTERS as readonly string[]).includes(show ?? '') ? show as ListFilter : 'all'
+  const [query, setQuery] = useQueryString('q')
+  const [input, setInput] = useState(query ?? '')
+  const [invoices, setInvoices] = useState<Invoice[] | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (input === (query ?? '')) return
+    const timeout = setTimeout(() => setQuery(input), 300)
+    return () => clearTimeout(timeout)
+  }, [input, query, setQuery])
+
+  useEffect(() => {
+    let live = true
+    const status: InvoiceStatus | undefined = filter === 'all' ? undefined : filter === 'overdue' ? 'issued' : filter
+    listInvoices(token, { status, q: query ?? undefined })
+      .then(list => { if (live) { setInvoices(filter === 'overdue' ? list.filter(i => i.overdue) : list); setError('') } })
+      .catch(e => { if (live) setError(apiErrorText(e) ?? t('list.loadFailed')) })
+    return () => { live = false }
+  }, [token, filter, query, t])
+
+  const filtered = filter !== 'all' || !!query
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-3 px-5 py-3 border-b border-line bg-sunken shrink-0">
+        <div role="group" aria-label={t('list.filter.label')} className="flex rounded-lg border border-line bg-raised p-0.5">
+          {FILTERS.map(f => (
+            <button key={f} type="button" aria-pressed={filter === f} onClick={() => setShow(f === 'all' ? null : f)}
+              className={clsx('px-2.5 py-1 text-xs rounded-md', filter === f ? 'bg-accent/10 text-accent font-medium' : 'text-ink-3 hover:text-ink')}>
+              {t(`list.filter.${f}`)}
+            </button>
+          ))}
+        </div>
+        <div className="flex-1 min-w-48 max-w-sm">
+          <SearchField label={t('list.search')} value={input} onChange={setInput} />
+        </div>
+        {invoices && <span className="text-xs text-ink-4">{t('list.count', { count: invoices.length })}</span>}
+        {error && <span role="alert" className="text-xs text-danger">{error}</span>}
+        <button onClick={onNew}
+          className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs font-medium hover:bg-accent-solid-hover">
+          <Plus size={13} /> {t('list.new')}
+        </button>
+      </div>
+      <div className="flex-1 overflow-auto">
+        <table className="w-full text-xs">
+          <thead className="sticky top-0 z-10 bg-sunken border-b border-line">
+            <tr>
+              <th className={`${TH} text-left`}>{t('list.col.number')}</th>
+              <th className={`${TH} text-left`}>{t('list.col.customer')}</th>
+              <th className={`${TH} text-left hidden sm:table-cell`}>{t('list.col.issued')}</th>
+              <th className={`${TH} text-left hidden sm:table-cell`}>{t('list.col.due')}</th>
+              <th className={`${TH} text-right`}>{t('list.col.amount')}</th>
+              <th className={`${TH} text-left`}>{t('list.col.status')}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line/60">
+            {invoices === null && !error && (
+              <tr><td colSpan={6} className="px-4 py-6 text-center text-ink-4">{t('common:status.loading')}</td></tr>
+            )}
+            {invoices?.length === 0 && (
+              <tr><td colSpan={6} className="px-4 py-6 text-center text-ink-4">{filtered ? t('list.emptyFiltered') : t('list.empty')}</td></tr>
+            )}
+            {invoices?.map(inv => (
+              <tr key={inv.id} onClick={() => onOpen(inv.id)} className="cursor-pointer hover:bg-hover/60">
+                <td className="px-3 py-2">
+                  <button type="button" onClick={e => { e.stopPropagation(); onOpen(inv.id) }}
+                    className={clsx('hover:underline text-left', inv.number ? 'font-mono text-ink' : 'italic text-ink-4')}>
+                    {inv.number || t('list.draftNumber')}
+                  </button>
+                </td>
+                <td className="px-3 py-2 text-ink-2">{inv.bill_to.name || '—'}</td>
+                <td className="px-3 py-2 text-ink-3 hidden sm:table-cell">{inv.issue_date ? formatDate(inv.issue_date) : '—'}</td>
+                <td className={clsx('px-3 py-2 hidden sm:table-cell', inv.overdue ? 'text-danger' : 'text-ink-3')}>{inv.due_date ? formatDate(inv.due_date) : '—'}</td>
+                <td className="px-3 py-2 text-right tabular-nums font-medium text-ink"><Money minor={inv.totals.gross_minor} currency={inv.currency} /></td>
+                <td className="px-3 py-2"><StatusBadge invoice={inv} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  )
+}

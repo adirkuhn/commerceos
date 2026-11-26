@@ -1,0 +1,109 @@
+{
+  "list": {
+    "title": "Faturas de venda",
+    "search": "Buscar número, cliente ou referência",
+    "new": "Nova fatura",
+    "empty": "Ainda não há faturas.",
+    "emptyFiltered": "Nenhuma fatura encontrada.",
+    "loadFailed": "Não foi possível carregar as faturas",
+    "count_one": "{{count}} fatura",
+    "count_other": "{{count}} faturas",
+    "filter": {
+      "label": "Mostrar",
+      "all": "Todas",
+      "draft": "Rascunhos",
+      "issued": "Emitidas",
+      "overdue": "Vencidas"
+    },
+    "col": {
+      "number": "Número",
+      "customer": "Cliente",
+      "issued": "Data da fatura",
+      "due": "Vencimento",
+      "amount": "Valor",
+      "status": "Situação"
+    },
+    "draftNumber": "Rascunho"
+  },
+  "status": {
+    "draft": "Rascunho",
+    "issued": "Emitida",
+    "overdue": "Vencida"
+  },
+  "editor": {
+    "newTitle": "Nova fatura",
+    "draftTitle": "Rascunho de fatura",
+    "back": "Faturas",
+    "loadFailed": "Não foi possível carregar a fatura",
+    "saveFailed": "Não foi possível salvar a fatura",
+    "issueFailed": "Não foi possível emitir a fatura",
+    "deleteFailed": "Não foi possível excluir o rascunho",
+    "save": "Salvar rascunho",
+    "saving": "Salvando…",
+    "saved": "Rascunho salvo",
+    "issue": "Emitir fatura",
+    "issuing": "Emitindo…",
+    "delete": "Excluir rascunho",
+    "deleteTitle": "Excluir este rascunho?",
+    "deleteMessage": "O rascunho e suas linhas são removidos. Faturas emitidas nunca podem ser excluídas.",
+    "deleteConfirm": "Excluir rascunho",
+    "issueTitle": "Emitir esta fatura?",
+    "issueMessage": "Ela recebe o próximo número e a data de hoje (ou a data escolhida) e não pode mais ser alterada.",
+    "issueConfirm": "Emitir fatura",
+    "customer": "Cliente",
+    "billTo": "Faturar para",
+    "billToName": "Nome",
+    "billToNameHelp": "Sem cliente, diga para quem é a fatura.",
+    "address1": "Endereço",
+    "postcode": "CEP",
+    "city": "Cidade",
+    "country": "País",
+    "email": "E-mail",
+    "details": "Detalhes",
+    "issueDate": "Data da fatura",
+    "issueDateHelp": "Vazio: o dia em que você emitir.",
+    "paymentTerm": "Prazo de pagamento (dias)",
+    "reference": "Referência do cliente",
+    "language": "Idioma",
+    "pricesIncludeTax": "Preços com IVA",
+    "languages": {
+      "en": "Inglês",
+      "nl": "Holandês",
+      "pt-BR": "Português"
+    },
+    "lines": "Linhas",
+    "description": "Descrição",
+    "quantity": "Quantidade",
+    "unitPrice": "Preço unitário",
+    "vat": "IVA",
+    "amount": "Valor",
+    "addLine": "Adicionar linha",
+    "removeLine": "Remover linha {{n}}",
+    "noVat": "Escolha o IVA",
+    "noLines": "Ainda não há linhas.",
+    "badNumber": "Não é um número",
+    "notes": "Observações na fatura",
+    "fromOrder": "Feita a partir do pedido {{number}}"
+  },
+  "totals": {
+    "net": "Subtotal",
+    "vat": "IVA {{rate}}",
+    "gross": "Total"
+  },
+  "view": {
+    "number": "Fatura {{number}}",
+    "issued": "Data da fatura",
+    "due": "Vencimento",
+    "reference": "Sua referência",
+    "order": "Pedido",
+    "overdueBy_one": "Vencida há {{count}} dia",
+    "overdueBy_other": "Vencida há {{count}} dias"
+  },
+  "order": {
+    "create": "Criar fatura",
+    "creating": "Criando…",
+    "open": "Fatura {{number}}",
+    "openDraft": "Rascunho de fatura",
+    "failed": "Não foi possível criar a fatura"
+  }
+}

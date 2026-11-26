@@ -68,7 +68,8 @@
     "warehouses": "Warehouses",
     "webhooks": "Webhooks",
     "today": "Today",
-    "deadLetters": "Dead letters"
+    "deadLetters": "Dead letters",
+    "invoices": "Invoices"
   },
   "role": {
     "customer_admin": "Admin",

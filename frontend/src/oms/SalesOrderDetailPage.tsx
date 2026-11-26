@@ -35,6 +35,7 @@ import { SalesOrderPaymentsCard } from './SalesOrderPaymentsCard'
 import { ShipmentTrackingSection } from './ShipmentTrackingSection'
 import { BolConfirmationCard } from './BolConfirmationCard'
 import { MoneybirdDocumentCard } from '../moneybird/MoneybirdDocumentCard'
+import { OrderInvoiceButton } from '../invoices/OrderInvoiceButton'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { Money } from '../format/amountVisibility'
 import { apiErrorText } from '../api/apiErrorText'
@@ -257,6 +258,7 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
             >
               <Printer size={13} /> {t('detail.invoice')}
             </button>
+            <OrderInvoiceButton salesOrderId={detail.sales_order.id} />
             {shippingConnection && !createdShipmentId && (
               <button
                 onClick={handleCreateLabelClick}

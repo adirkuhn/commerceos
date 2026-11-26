@@ -68,7 +68,8 @@
     "warehouses": "Magazijnen",
     "webhooks": "Webhooks",
     "today": "Vandaag",
-    "deadLetters": "Dead letters"
+    "deadLetters": "Dead letters",
+    "invoices": "Facturen"
   },
   "role": {
     "customer_admin": "Beheerder",

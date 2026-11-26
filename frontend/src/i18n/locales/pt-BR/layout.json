@@ -68,7 +68,8 @@
     "warehouses": "Depósitos",
     "webhooks": "Webhooks",
     "today": "Hoje",
-    "deadLetters": "Dead letters"
+    "deadLetters": "Dead letters",
+    "invoices": "Faturas"
   },
   "role": {
     "customer_admin": "Administrador",
