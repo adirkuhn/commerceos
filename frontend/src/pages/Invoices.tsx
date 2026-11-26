@@ -16,13 +16,17 @@ export default function Invoices() {
   const { token } = useAuth()
   const { editingId, openNew, openEdit, close, showSaved } = useRoutedEditor('/invoices')
   const { open } = useStackNavigation()
+  // A new draft's first save moves the URL to its id; the editor stays as
+  // it is (same key) rather than loading the draft again.
+  const [createdId, setCreatedId] = useState<string | null>(null)
+  const key = editingId !== null && editingId === createdId ? NEW_RECORD : editingId
 
   return (
     <div className="flex flex-col h-full">
       {editingId === null
-        ? <InvoiceList token={token ?? ''} onOpen={id => open(`/invoices/${encodeURIComponent(id)}`)} onNew={openNew} />
-        : <InvoiceRoute key={editingId} token={token ?? ''} id={editingId === NEW_RECORD ? null : editingId}
-            onSaved={inv => { if (editingId === NEW_RECORD) showSaved(inv.id) }}
+        ? <InvoiceList token={token ?? ''} onOpen={id => open(`/invoices/${encodeURIComponent(id)}`)} onNew={() => { setCreatedId(null); openNew() }} />
+        : <InvoiceRoute key={key} token={token ?? ''} id={editingId === NEW_RECORD ? null : editingId}
+            onSaved={inv => { if (editingId === NEW_RECORD) { setCreatedId(inv.id); showSaved(inv.id) } }}
             onIssued={inv => openEdit(inv.id)} onClose={close} />}
     </div>
   )
@@ -40,12 +44,13 @@ function InvoiceRoute({ token, id, onSaved, onIssued, onClose }: {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (id === null) return
+    if (id === null || invoice?.id === id) return
     let live = true
     getInvoice(token, id)
       .then(inv => { if (live) setInvoice(inv) })
       .catch(e => { if (live) setError(apiErrorText(e) ?? t('editor.loadFailed')) })
     return () => { live = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- an invoice already shown is not loaded again
   }, [token, id, t])
 
   if (error) return <p role="alert" className="p-6 text-sm text-danger">{error}</p>

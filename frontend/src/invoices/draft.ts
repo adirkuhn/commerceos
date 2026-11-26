@@ -51,7 +51,8 @@ export function draftFrom(inv: Invoice | null, language: string): DraftState {
     language: inv.language,
     pricesIncludeTax: inv.prices_include_tax,
     notes: inv.notes,
-    lines: inv.lines.map(l => ({
+    // A draft without lines still offers one to type in.
+    lines: inv.lines.length === 0 ? [newLine()] : inv.lines.map(l => ({
       key: l.id, description: l.description, quantity: formatQuantity(l.quantity_milli, language),
       unitPrice: amountText(l.unit_price_minor), vatCodeId: l.vat_code_id, productId: l.product_id, skuId: l.sku_id,
     })),

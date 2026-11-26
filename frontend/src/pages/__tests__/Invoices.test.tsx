@@ -1,0 +1,41 @@
+// @vitest-environment jsdom
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { renderAt } from '../../test/renderAt'
+import { invoice, issued } from '../../invoices/__tests__/fixtures'
+
+vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 't' }) }))
+vi.mock('../../invoices/api', () => ({
+  listInvoices: vi.fn().mockResolvedValue([]), getInvoice: vi.fn(), createInvoice: vi.fn(), updateInvoice: vi.fn(),
+  deleteInvoice: vi.fn(), issueInvoice: vi.fn(),
+}))
+vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn().mockResolvedValue([]) }))
+vi.mock('../../settings/hooks/useTenantSettings', () => ({ useTenantSettings: () => ({ settings: null }) }))
+
+import * as api from '../../invoices/api'
+import Invoices from '../Invoices'
+
+beforeEach(() => vi.clearAllMocks())
+
+describe('Invoices page', () => {
+  it('a new draft keeps its editor and "saved" note after the first save', async () => {
+    vi.mocked(api.createInvoice).mockResolvedValue({ ...invoice(), id: 'inv-7' })
+    const { router } = renderAt(<Invoices />, '/invoices', '/invoices/new')
+
+    await userEvent.type(await screen.findByLabelText('Name'), 'Jan Voorbeeld')
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/invoices/inv-7'))
+    expect(screen.getByRole('status')).toHaveTextContent('Draft saved')
+    expect(api.getInvoice).not.toHaveBeenCalled()
+  })
+
+  it('opens an issued invoice fixed, a draft in the editor', async () => {
+    vi.mocked(api.getInvoice).mockResolvedValue(issued())
+    renderAt(<Invoices />, '/invoices', '/invoices/inv-1')
+
+    expect(await screen.findByRole('heading', { name: /Invoice 2026-0001/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save draft' })).not.toBeInTheDocument()
+  })
+})

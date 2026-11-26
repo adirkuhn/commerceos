@@ -61,6 +61,12 @@ describe('InvoiceEditor', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Draft saved')
   })
 
+  it('offers a line to type in on a draft without lines', () => {
+    render(<InvoiceEditor {...props()} invoice={invoice({ lines: [] })} />)
+
+    expect(screen.getByLabelText('Description 1')).toHaveValue('')
+  })
+
   it('keeps a draft with a bad number on screen and marks the field', async () => {
     render(<InvoiceEditor {...props()} invoice={invoice()} />)
 
