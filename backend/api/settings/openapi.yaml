@@ -85,6 +85,63 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /settings/modules:
+    get:
+      operationId: listModules
+      summary: List the shop's modules and which are on
+      description: >
+        Every module in menu order with whether it is on for this shop.
+        Mandatory modules are always on; a module whose requirements are
+        off counts as off. Readable by every role, since the menu, search
+        and shortcuts follow it.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModuleListResponse'
+  /settings/modules/{module}:
+    put:
+      operationId: updateModule
+      summary: Turn a module on or off
+      description: >
+        Requires the customer_owner, customer_admin or super_admin role.
+        Returns the whole list, since one change can affect others.
+      parameters:
+        - name: module
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModuleInput'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModuleListResponse'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          description: Unknown module (MODULE_UNKNOWN).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: >
+            The change does not hold together. error.code is one of
+            MODULE_MANDATORY, MODULE_REQUIREMENT_OFF, MODULE_IN_USE.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /settings/appearance:
     get:
       operationId: getAppearance
@@ -495,6 +552,30 @@ components:
       type: object
       properties:
         data: { $ref: '#/components/schemas/Appearance' }
+        error: { nullable: true }
+
+    Module:
+      type: object
+      required: [id, enabled, mandatory, requires]
+      properties:
+        id: { type: string, enum: [contacts, sales, catalog, channels, warehouse, buying, marketing, reports, assistant] }
+        enabled: { type: boolean }
+        mandatory: { type: boolean, description: Always on; cannot be turned off. }
+        requires:
+          type: array
+          description: Modules this one builds on; it is off while any of them is.
+          items: { type: string }
+    ModuleInput:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    ModuleListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Module' }
         error: { nullable: true }
 
     NotificationCategory:

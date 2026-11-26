@@ -51,8 +51,10 @@ import (
 	gentheme "github.com/adirkuhn/commerceos/api/theme"
 	genweightportions "github.com/adirkuhn/commerceos/api/weightportions"
 	genwhatsapp "github.com/adirkuhn/commerceos/api/whatsapp"
+	appsettings "github.com/adirkuhn/commerceos/application/settings"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
+	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
 	assistanthandler "github.com/adirkuhn/commerceos/infrastructure/handlers/assistant"
 	bolconfirmationshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/bolconfirmations"
 	collectionshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/collections"
@@ -171,6 +173,8 @@ func main() {
 	r.Use(middleware.ErrorHandler())
 
 	v1 := r.Group("/api/v1")
+	// Routes of a module the shop turned off answer 404 (RequireModule).
+	moduleGate := appsettings.NewModuleGate(db, repositories.NewModuleRepo(db))
 	v1.Use(middleware.JWT([]byte(cfg.JWTSecret)))
 
 	iamSpec, err := genia.GetSpec()
@@ -289,6 +293,7 @@ func main() {
 	// Own sub-group so the promotions-only spec validator never applies to
 	// the other modules' routes — same reasoning as pmsGroup above.
 	promotionsGroup := v1.Group("")
+	promotionsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleMarketing))
 	promotionsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(promotionsSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
@@ -301,6 +306,7 @@ func main() {
 	// Own sub-group so the coupons-only spec validator never applies to
 	// the other modules' routes — same reasoning as pmsGroup above.
 	couponsGroup := v1.Group("")
+	couponsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleMarketing))
 	couponsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(couponsSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
@@ -325,6 +331,7 @@ func main() {
 	// Own sub-group so the reviews-only spec validator never applies to
 	// the other modules' routes — same reasoning as pmsGroup above.
 	reviewsGroup := v1.Group("")
+	reviewsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleMarketing))
 	reviewsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(reviewsSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
@@ -442,6 +449,7 @@ func main() {
 	// Own sub-group so the reports-only spec validator never applies to
 	// the other modules' routes — same reasoning as pmsGroup above.
 	reportsGroup := v1.Group("")
+	reportsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleReports))
 	reportsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(reportsSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
@@ -487,7 +495,9 @@ func main() {
 	// Admin AI assistant: admin roles and the assistant-only spec validator
 	// are applied inside Register. The API only queues and reads requests;
 	// the scheduler process runs the model on them.
-	if err := assistanthandler.Register(v1, db, outboxRepo); err != nil {
+	assistantGroup := v1.Group("")
+	assistantGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleAssistant))
+	if err := assistanthandler.Register(assistantGroup, db, outboxRepo); err != nil {
 		log.Fatalf("assistant: %v", err)
 	}
 
@@ -566,6 +576,7 @@ func main() {
 	// Own sub-group so the procurement-only spec validator never applies to
 	// the other modules' routes — same reasoning as pmsGroup above.
 	procurementGroup := v1.Group("")
+	procurementGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleBuying))
 	procurementGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(procurementSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
@@ -578,6 +589,7 @@ func main() {
 	// Own sub-group so the purchaseplanning-only spec validator never
 	// applies to the other modules' routes — same reasoning as pmsGroup above.
 	purchaseplanningGroup := v1.Group("")
+	purchaseplanningGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleBuying))
 	// Every role may see the plan; only owners/admins turn it into POs.
 	purchaseplanningGroup.Use(middleware.RequireRoleForWrites(middleware.RoleCustomerOwner, middleware.RoleCustomerAdmin, middleware.RoleSuperAdmin))
 	purchaseplanningGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(purchaseplanningSpec, &ginmiddleware.Options{
@@ -643,6 +655,7 @@ func main() {
 		log.Fatalf("newsletter: load openapi spec: %v", err)
 	}
 	newsletterGroup := v1.Group("")
+	newsletterGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleMarketing))
 	newsletterGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(newsletterSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
 	newsletterhandler.Register(newsletterGroup, newsletterhandler.NewHandler(newsletterhandler.NewUseCases(
 		newsletterhandler.NewDeps(db, cfg.IntegrationsEncryptionSecret, emailClient, cfg.StorefrontPublicURL))))
@@ -656,6 +669,7 @@ func main() {
 	// RequireRole, like procurement: any authenticated role works purchase
 	// orders.
 	supplierissuesGroup := v1.Group("")
+	supplierissuesGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleBuying))
 	supplierissuesGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(supplierissuesSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
