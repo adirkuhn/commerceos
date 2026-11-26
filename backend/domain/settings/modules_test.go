@@ -83,6 +83,26 @@ func TestModuleSet_Change(t *testing.T) {
 	}
 }
 
+func TestNewModuleSet_FinancialModulesStartOff(t *testing.T) {
+	// Shops that never chose keep the CommerceOS they know.
+	set := settings.NewModuleSet(nil)
+
+	assert.False(t, set.Enabled(settings.ModuleInvoices))
+	assert.False(t, set.Enabled(settings.ModuleFinancial))
+}
+
+func TestModuleSet_FinancialBuildsOnInvoices(t *testing.T) {
+	assert.Equal(t, []settings.Module{settings.ModuleInvoices}, settings.ModuleInfo(settings.ModuleFinancial).Requires)
+
+	set := settings.NewModuleSet(nil)
+	assert.ErrorIs(t, set.Change(settings.ModuleFinancial, true), settings.ErrModuleRequirementOff)
+
+	require.NoError(t, set.Change(settings.ModuleInvoices, true))
+	require.NoError(t, set.Change(settings.ModuleFinancial, true))
+	assert.True(t, set.Enabled(settings.ModuleFinancial))
+	assert.ErrorIs(t, set.Change(settings.ModuleInvoices, false), settings.ErrModuleInUse)
+}
+
 func TestModuleSet_List_InCatalogOrder(t *testing.T) {
 	list := settings.NewModuleSet(nil).List()
 

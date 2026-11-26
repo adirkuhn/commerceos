@@ -25,6 +25,12 @@ describe('isOnFor', () => {
     expect(isOn('assistant')).toBe(false)
   })
 
+  it('keeps invoices and financial off until a shop turns them on', () => {
+    const isOn = isOnFor(null)
+    expect(isOn('invoices')).toBe(false)
+    expect(isOn('financial')).toBe(false)
+  })
+
   it('follows the loaded list', () => {
     const isOn = isOnFor([state('marketing', false), state('assistant', true)])
     expect(isOn('marketing')).toBe(false)

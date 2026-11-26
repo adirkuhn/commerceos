@@ -434,7 +434,9 @@
       "buying": "Inkoop",
       "marketing": "Marketing",
       "reports": "Rapporten",
-      "assistant": "AI-assistent"
+      "assistant": "AI-assistent",
+      "invoices": "Facturen",
+      "financial": "Financieel"
     },
     "text": {
       "contacts": "Klanten en leveranciers.",
@@ -445,7 +447,9 @@
       "buying": "Inkooporders, ontvangst en de inkoopplanner.",
       "marketing": "Acties, kortingscodes, reviews, berichten en de nieuwsbrief.",
       "reports": "Rapporten over verkoop, producten, klanten en voorraad.",
-      "assistant": "Laat de AI-assistent dingen opzoeken of wijzigingen voorbereiden. Vereist een AI-koppeling."
+      "assistant": "Laat de AI-assistent dingen opzoeken of wijzigingen voorbereiden. Vereist een AI-koppeling.",
+      "invoices": "Verkoopfacturen, periodieke facturen en facturen uit andere systemen.",
+      "financial": "Inkomende facturen en bonnen, btw-aangifte, bank, boekhouding en activa. Werkt alleen met Facturen."
     }
   }
 }

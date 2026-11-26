@@ -21,6 +21,8 @@ const (
 	ModuleMarketing Module = "marketing"
 	ModuleReports   Module = "reports"
 	ModuleAssistant Module = "assistant"
+	ModuleInvoices  Module = "invoices"
+	ModuleFinancial Module = "financial"
 )
 
 var (
@@ -40,14 +42,17 @@ type ModuleDefinition struct {
 	Requires []Module
 }
 
-// The modules in menu order. AI is off until a shop turns it on.
+// The modules in menu order. AI, invoices and financial are off until a
+// shop turns them on.
 var catalog = []ModuleDefinition{
 	{ID: ModuleContacts, Mandatory: true, DefaultOn: true},
 	{ID: ModuleSales, Mandatory: true, DefaultOn: true},
 	{ID: ModuleCatalog, Mandatory: true, DefaultOn: true},
+	{ID: ModuleInvoices},
 	{ID: ModuleChannels, DefaultOn: true},
 	{ID: ModuleWarehouse, DefaultOn: true},
 	{ID: ModuleBuying, DefaultOn: true, Requires: []Module{ModuleWarehouse}},
+	{ID: ModuleFinancial, Requires: []Module{ModuleInvoices}},
 	{ID: ModuleMarketing, DefaultOn: true},
 	{ID: ModuleReports, DefaultOn: true},
 	{ID: ModuleAssistant},

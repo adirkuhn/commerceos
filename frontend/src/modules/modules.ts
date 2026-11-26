@@ -4,7 +4,7 @@ import type { NavItem } from '../types'
 // Mirrors backend domain/settings.Modules: the core is always on.
 export type ModuleId =
   | 'contacts' | 'sales' | 'catalog' | 'channels' | 'warehouse'
-  | 'buying' | 'marketing' | 'reports' | 'assistant'
+  | 'buying' | 'marketing' | 'reports' | 'assistant' | 'invoices' | 'financial'
 
 export interface ModuleState {
   id: ModuleId
@@ -14,8 +14,8 @@ export interface ModuleState {
 }
 
 // The state of a shop that never chose, used until the real list loads:
-// everything on except the AI assistant.
-export const DEFAULT_OFF: ReadonlySet<ModuleId> = new Set<ModuleId>(['assistant'])
+// everything on except the AI assistant, invoices and financial.
+export const DEFAULT_OFF: ReadonlySet<ModuleId> = new Set<ModuleId>(['assistant', 'invoices', 'financial'])
 
 // The module each page belongs to; pages not listed are always there
 // (Today, settings, integrations, admin pages).

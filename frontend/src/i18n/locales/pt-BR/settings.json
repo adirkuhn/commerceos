@@ -436,7 +436,9 @@
       "buying": "Compras",
       "marketing": "Marketing",
       "reports": "Relatórios",
-      "assistant": "Assistente de IA"
+      "assistant": "Assistente de IA",
+      "invoices": "Faturas",
+      "financial": "Financeiro"
     },
     "text": {
       "contacts": "Clientes e fornecedores.",
@@ -447,7 +449,9 @@
       "buying": "Pedidos de compra, recebimento e o planejador de compras.",
       "marketing": "Promoções, cupons, avaliações, mensagens e a newsletter.",
       "reports": "Relatórios de vendas, produtos, clientes e estoque.",
-      "assistant": "Peça ao assistente de IA para consultar dados ou preparar alterações. Precisa de uma conexão de IA."
+      "assistant": "Peça ao assistente de IA para consultar dados ou preparar alterações. Precisa de uma conexão de IA.",
+      "invoices": "Faturas de venda, faturas recorrentes e faturas de outros sistemas.",
+      "financial": "Faturas e recibos recebidos, declaração de IVA, banco, contabilidade e ativos. Precisa de Faturas."
     }
   }
 }

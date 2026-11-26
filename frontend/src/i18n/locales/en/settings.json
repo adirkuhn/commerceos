@@ -434,7 +434,9 @@
       "buying": "Buying",
       "marketing": "Marketing",
       "reports": "Reports",
-      "assistant": "AI assistant"
+      "assistant": "AI assistant",
+      "invoices": "Invoices",
+      "financial": "Financial"
     },
     "text": {
       "contacts": "Customers and suppliers.",
@@ -445,7 +447,9 @@
       "buying": "Purchase orders, receiving and the purchase planner.",
       "marketing": "Promotions, coupons, reviews, messages and the newsletter.",
       "reports": "Sales, product, customer and stock reports.",
-      "assistant": "Ask the AI assistant to look things up or prepare changes. Needs an AI connection."
+      "assistant": "Ask the AI assistant to look things up or prepare changes. Needs an AI connection.",
+      "invoices": "Sales invoices, recurring invoices and invoices from other systems.",
+      "financial": "Incoming invoices and receipts, VAT returns, bank, bookkeeping and assets. Needs Invoices."
     }
   }
 }

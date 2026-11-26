@@ -558,7 +558,7 @@ components:
       type: object
       required: [id, enabled, mandatory, requires]
       properties:
-        id: { type: string, enum: [contacts, sales, catalog, channels, warehouse, buying, marketing, reports, assistant] }
+        id: { type: string, enum: [contacts, sales, catalog, invoices, channels, warehouse, buying, financial, marketing, reports, assistant] }
         enabled: { type: boolean }
         mandatory: { type: boolean, description: Always on; cannot be turned off. }
         requires:
