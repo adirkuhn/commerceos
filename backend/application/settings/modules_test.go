@@ -134,3 +134,49 @@ func TestModuleGate_repoError(t *testing.T) {
 	_, err := gate.Enabled(companyCtx(), settingsDomain.ModuleReports)
 	assert.ErrorIs(t, err, errBoom)
 }
+
+type stubStarter struct {
+	calls int
+	err   error
+}
+
+func (s *stubStarter) Start(context.Context) error {
+	s.calls++
+	return s.err
+}
+
+func TestUpdateModule_startsAModuleWhenItIsTurnedOn(t *testing.T) {
+	starter := &stubStarter{}
+	uc := appsettings.NewUpdateModuleUseCase(newMockGormDB(t), &stubModuleRepo{}, &eventrecordtest.Outbox{}).
+		WithStarter(settingsDomain.ModuleInvoices, starter)
+
+	_, err := uc.Execute(companyCtx(), "invoices", true)
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, starter.calls)
+}
+
+func TestUpdateModule_doesNotStartAModuleThatWasOnOrIsTurnedOff(t *testing.T) {
+	starter := &stubStarter{}
+	repo := &stubModuleRepo{saved: map[settingsDomain.Module]bool{settingsDomain.ModuleInvoices: true}}
+	update := func() *appsettings.UpdateModuleUseCase {
+		return appsettings.NewUpdateModuleUseCase(newMockGormDB(t), repo, &eventrecordtest.Outbox{}).
+			WithStarter(settingsDomain.ModuleInvoices, starter)
+	}
+
+	_, err := update().Execute(companyCtx(), "invoices", true)
+	require.NoError(t, err)
+	_, err = update().Execute(companyCtx(), "invoices", false)
+	require.NoError(t, err)
+
+	assert.Zero(t, starter.calls)
+}
+
+func TestUpdateModule_failsWhenTheModuleCannotStart(t *testing.T) {
+	uc := appsettings.NewUpdateModuleUseCase(newMockGormDB(t), &stubModuleRepo{}, &eventrecordtest.Outbox{}).
+		WithStarter(settingsDomain.ModuleInvoices, &stubStarter{err: errBoom})
+
+	_, err := uc.Execute(companyCtx(), "invoices", true)
+
+	assert.ErrorIs(t, err, errBoom)
+}

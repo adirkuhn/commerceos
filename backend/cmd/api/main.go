@@ -14,6 +14,7 @@ import (
 	"github.com/minio/minio-go/v7/pkg/credentials"
 
 	genbolconfirmations "github.com/adirkuhn/commerceos/api/bolconfirmations"
+	genbookkeeping "github.com/adirkuhn/commerceos/api/bookkeeping"
 	gencollections "github.com/adirkuhn/commerceos/api/collections"
 	gencoupons "github.com/adirkuhn/commerceos/api/coupons"
 	gencustomers "github.com/adirkuhn/commerceos/api/customers"
@@ -57,6 +58,7 @@ import (
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
 	assistanthandler "github.com/adirkuhn/commerceos/infrastructure/handlers/assistant"
 	bolconfirmationshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/bolconfirmations"
+	bookkeepinghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/bookkeeping"
 	collectionshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/collections"
 	couponshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/coupons"
 	customershandler "github.com/adirkuhn/commerceos/infrastructure/handlers/customers"
@@ -495,6 +497,18 @@ func main() {
 	// Admin AI assistant: admin roles and the assistant-only spec validator
 	// are applied inside Register. The API only queues and reads requests;
 	// the scheduler process runs the model on them.
+	// Bookkeeping: VAT codes come with Invoices.
+	bookkeepingSpec, err := genbookkeeping.GetSpec()
+	if err != nil {
+		log.Fatalf("bookkeeping: load openapi spec: %v", err)
+	}
+	bookkeepingGroup := v1.Group("")
+	bookkeepingGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(bookkeepingSpec, &ginmiddleware.Options{
+		SilenceServersWarning: true,
+	}))
+	bookkeepingGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleInvoices))
+	bookkeepinghandler.Register(bookkeepingGroup, db)
+
 	assistantGroup := v1.Group("")
 	assistantGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleAssistant))
 	if err := assistanthandler.Register(assistantGroup, db, outboxRepo); err != nil {

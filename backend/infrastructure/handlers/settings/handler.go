@@ -11,6 +11,7 @@ import (
 
 	gensettings "github.com/adirkuhn/commerceos/api/settings"
 	appapikeys "github.com/adirkuhn/commerceos/application/apikeys"
+	appbookkeeping "github.com/adirkuhn/commerceos/application/bookkeeping"
 	appnotifications "github.com/adirkuhn/commerceos/application/notifications"
 	appsettings "github.com/adirkuhn/commerceos/application/settings"
 	apikeysDomain "github.com/adirkuhn/commerceos/domain/apikeys"
@@ -99,7 +100,8 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox appsettings.EventEnqueuer) {
 		),
 		NewModulesHandler(
 			appsettings.NewListModulesUseCase(db, moduleRepo),
-			appsettings.NewUpdateModuleUseCase(db, moduleRepo, outbox),
+			appsettings.NewUpdateModuleUseCase(db, moduleRepo, outbox).
+				WithStarter(settingsDomain.ModuleInvoices, appbookkeeping.NewVATCodeStarter(repositories.NewVATCodeRepo(db), repo, outbox)),
 		),
 	)
 	gensettings.RegisterHandlers(rg, h)

@@ -38,9 +38,26 @@ func (uc *ListModulesUseCase) Execute(ctx context.Context) ([]settingsDomain.Mod
 // UpdateModuleUseCase turns a module on or off and records
 // settings.module.updated in the same transaction.
 type UpdateModuleUseCase struct {
-	db     *gorm.DB
-	repo   settingsDomain.ModuleRepository
-	outbox eventrecord.Enqueuer
+	db       *gorm.DB
+	repo     settingsDomain.ModuleRepository
+	outbox   eventrecord.Enqueuer
+	starters map[settingsDomain.Module]ModuleStarter
+}
+
+// ModuleStarter prepares what a module needs the first time a shop turns
+// it on, such as its country's VAT codes. It runs in the same transaction
+// as the switch, so a failure leaves the module off.
+type ModuleStarter interface {
+	Start(ctx context.Context) error
+}
+
+// WithStarter runs s whenever module goes from off to on.
+func (uc *UpdateModuleUseCase) WithStarter(module settingsDomain.Module, s ModuleStarter) *UpdateModuleUseCase {
+	if uc.starters == nil {
+		uc.starters = map[settingsDomain.Module]ModuleStarter{}
+	}
+	uc.starters[module] = s
+	return uc
 }
 
 func NewUpdateModuleUseCase(db *gorm.DB, repo settingsDomain.ModuleRepository, outbox eventrecord.Enqueuer) *UpdateModuleUseCase {
@@ -68,6 +85,11 @@ func (uc *UpdateModuleUseCase) Execute(ctx context.Context, module string, enabl
 		}
 		if err := uc.repo.SetChoice(ctx, id, enabled, time.Now().UTC()); err != nil {
 			return err
+		}
+		if s, ok := uc.starters[id]; ok && !before && set.Enabled(id) {
+			if err := s.Start(ctx); err != nil {
+				return err
+			}
 		}
 		return eventrecord.Record(ctx, uc.outbox, events.ModuleUpdated, tenant.IDFromContext(ctx),
 			eventrecord.NewChanges().Set(string(id), before, set.Enabled(id)))

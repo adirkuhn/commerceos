@@ -1,0 +1,74 @@
+openapi: 3.0.3
+info:
+  title: CommerceOS Bookkeeping API
+  version: "1.0"
+  description: >
+    Admin-only (JWT). A shop's VAT codes (needs the Invoices module, else
+    404 MODULE_OFF) and its chart of accounts.
+servers:
+  - url: /api/v1
+
+paths:
+  /vat-codes:
+    get:
+      operationId: listVatCodes
+      summary: The shop's VAT codes, in their order
+      description: >
+        Seeded with the shop's country's codes (default tax country) the
+        first time Invoices is turned on, named in the shop's language.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VatCodeListResponse'
+
+components:
+  responses:
+    Error:
+      description: error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    VatCodeKind:
+      type: string
+      enum: [sales, purchase, journal]
+      description: The documents the code is for.
+
+    VatCode:
+      type: object
+      required: [id, key, name, kind, rate_basis_points, boxes, active, position]
+      properties:
+        id: { type: string }
+        key: { type: string, description: 'Names a seeded code (e.g. sales_high); empty for one the shop added.' }
+        name: { type: string }
+        kind: { $ref: '#/components/schemas/VatCodeKind' }
+        rate_basis_points: { type: integer, description: 2100 is 21%. }
+        boxes:
+          type: array
+          items: { type: string }
+          description: Boxes of the VAT return the code reports to, e.g. ["1a"].
+        active: { type: boolean }
+        position: { type: integer }
+
+    VatCodeListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/VatCode' }
+        error: { nullable: true }
+
+    ErrorResponse:
+      type: object
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
