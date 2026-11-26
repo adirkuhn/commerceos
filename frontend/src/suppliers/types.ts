@@ -10,8 +10,23 @@ export interface Supplier {
   lead_time_days?: number | null
   status: SupplierStatus
   notes: string
+  // Optional: older fixtures omit it.
+  details?: SupplierDetails
   created_at: string
   updated_at: string
+}
+
+// What incoming invoices and payments need from a supplier (backend:
+// domain/suppliers.Details). The country is Supplier.country.
+export interface SupplierDetails {
+  address_1: string
+  address_2: string
+  postcode: string
+  city: string
+  vat_number: string
+  kvk_number: string
+  iban: string
+  bic: string
 }
 
 export interface SupplierInput {
@@ -22,6 +37,8 @@ export interface SupplierInput {
   lead_time_days?: number | null
   status: SupplierStatus
   notes?: string
+  // Update: left out keeps them; sent, they replace them whole.
+  details?: SupplierDetails
 }
 
 export interface APIError {

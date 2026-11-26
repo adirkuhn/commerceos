@@ -7,6 +7,8 @@ import Pagination from '../components/common/Pagination'
 import { LIST_TOOLBAR, LIST_TOOLBAR_ACTION, LIST_TOOLBAR_INLINE, LIST_TOOLBAR_LEAD, LIST_TOOLBAR_ROW } from '../components/common/listToolbar'
 import { useSuppliers } from '../suppliers/hooks/useSuppliers'
 import type { Supplier, SupplierInput, SupplierStatus } from '../suppliers/types'
+import { SupplierDetailsFields } from '../suppliers/details/SupplierDetailsFields'
+import { detailsOf } from '../suppliers/details/details'
 import { useQueryPage, useQueryString } from '../routing/useQueryState'
 import { useRoutedEditor, NEW_RECORD } from '../routing/useRoutedEditor'
 import { RecordLoading, RecordNotFound } from '../components/common/RecordStatus'
@@ -192,6 +194,7 @@ function SupplierEditPage({ supplier, onCreate, onUpdate, onClose }: SupplierEdi
   const [leadTimeDays, setLeadTimeDays] = useState(supplier?.lead_time_days != null ? String(supplier.lead_time_days) : '')
   const [status, setStatus] = useState<SupplierStatus>(supplier?.status ?? 'active')
   const [notes, setNotes] = useState(supplier?.notes ?? '')
+  const [details, setDetails] = useState(() => detailsOf(supplier))
   const [saving, setSaving] = useState(false)
   const { t } = useTranslation(['suppliers', 'common'])
   const [formError, setFormError] = useState('')
@@ -210,6 +213,7 @@ function SupplierEditPage({ supplier, onCreate, onUpdate, onClose }: SupplierEdi
     setLeadTimeDays(supplier.lead_time_days != null ? String(supplier.lead_time_days) : '')
     setStatus(supplier.status ?? 'active')
     setNotes(supplier.notes ?? '')
+    setDetails(detailsOf(supplier))
     setHydrated(true)
   }
 
@@ -221,7 +225,7 @@ function SupplierEditPage({ supplier, onCreate, onUpdate, onClose }: SupplierEdi
       const input: SupplierInput = {
         name, email, phone, country,
         lead_time_days: leadTimeDays.trim() === '' ? null : parseInt(leadTimeDays, 10),
-        status, notes,
+        status, notes, details,
       }
       if (supplier) {
         await onUpdate(supplier.id, input)
@@ -339,6 +343,7 @@ function SupplierEditPage({ supplier, onCreate, onUpdate, onClose }: SupplierEdi
                 <p className="text-xs text-danger bg-red-50 dark:bg-red-500/10 rounded-lg px-2 py-1.5">{formError}</p>
               )}
             </div>
+            <SupplierDetailsFields value={details} onChange={setDetails} />
           </form>
         </div>
       </div>

@@ -37,5 +37,15 @@
     "inactive": "Inactive"
   },
   "subject": "Supplier",
-  "unknownError": "Unknown error"
+  "unknownError": "Unknown error",
+  "details": {
+    "address": "Address",
+    "address1": "Address line 1",
+    "address2": "Address line 2",
+    "postcode": "Postcode",
+    "city": "City",
+    "taxAndBank": "Tax and bank",
+    "vatNumber": "VAT number",
+    "kvkNumber": "KVK number"
+  }
 }

@@ -36,6 +36,7 @@ function supplier(overrides: Partial<Supplier> = {}): Supplier {
     id: 'supplier-1', tenant_id: 'tenant-1', name: 'Acme Foods',
     email: '', phone: '', country: '', lead_time_days: null, status: 'active', notes: '',
     created_at: '', updated_at: '',
+    details: { address_1: '', address_2: '', postcode: '', city: '', vat_number: '', kvk_number: '', iban: '', bic: '' },
     ...overrides,
   }
 }
@@ -180,7 +181,25 @@ describe('Supplier edit page', () => {
     await waitFor(() => expect(suppliersApi.createSupplier).toHaveBeenCalledWith('test-token', {
       name: 'Beta Supply', email: 'hi@beta.example', phone: '+1 555-0100', country: 'US',
       lead_time_days: 14, status: 'inactive', notes: 'net-30',
+      details: { address_1: '', address_2: '', postcode: '', city: '', vat_number: '', kvk_number: '', iban: '', bic: '' },
     }))
+  })
+
+  it('prefills and saves the address, tax ids and bank account', async () => {
+    vi.mocked(suppliersApi.listSuppliers).mockResolvedValue([supplier({
+      details: { address_1: 'Hoofdstraat 1', address_2: '', postcode: '1234 AB', city: 'Utrecht', vat_number: '', kvk_number: '12345678', iban: '', bic: '' },
+    })])
+    vi.mocked(suppliersApi.updateSupplier).mockResolvedValue(supplier())
+
+    render(<MemoryRouter><Suppliers /></MemoryRouter>)
+    await userEvent.click(await screen.findByText('Acme Foods'))
+    expect(await screen.findByLabelText('City')).toHaveValue('Utrecht')
+    await userEvent.type(screen.getByLabelText('IBAN'), 'NL91ABNA0417164300')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(suppliersApi.updateSupplier).toHaveBeenCalledWith('test-token', 'supplier-1', expect.objectContaining({
+      details: { address_1: 'Hoofdstraat 1', address_2: '', postcode: '1234 AB', city: 'Utrecht', vat_number: '', kvk_number: '12345678', iban: 'NL91ABNA0417164300', bic: '' },
+    })))
   })
 
   it('shows an error if creating fails and stays on the form', async () => {
