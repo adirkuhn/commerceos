@@ -29,6 +29,9 @@ type stubService struct {
 	gotInput appinvoices.DraftInput
 	gotID    string
 	filter   invoices.Filter
+	state    invoices.PaymentState
+	payment  appinvoices.PaymentInput
+	gotSubID string
 	calls    []string
 }
 
@@ -61,8 +64,20 @@ func (s *stubService) Get(_ context.Context, id string) (*invoices.Invoice, erro
 	s.gotID = id
 	return s.result("get")
 }
-func (s *stubService) List(_ context.Context, f invoices.Filter) ([]invoices.Invoice, error) {
-	s.filter = f
+func (s *stubService) RecordPayment(_ context.Context, id string, in appinvoices.PaymentInput) (*invoices.Invoice, error) {
+	s.gotID, s.payment = id, in
+	return s.result("recordPayment")
+}
+func (s *stubService) DeletePayment(_ context.Context, id, paymentID string) (*invoices.Invoice, error) {
+	s.gotID, s.gotSubID = id, paymentID
+	return s.result("deletePayment")
+}
+func (s *stubService) CreateCreditNote(_ context.Context, id string) (*invoices.Invoice, error) {
+	s.gotID = id
+	return s.result("creditNote")
+}
+func (s *stubService) List(_ context.Context, f invoices.Filter, state invoices.PaymentState) ([]invoices.Invoice, error) {
+	s.filter, s.state = f, state
 	if s.err != nil {
 		return nil, s.err
 	}
@@ -158,6 +173,62 @@ func TestListInvoices_Filters(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.Equal(t, invoices.Filter{Status: invoices.Issued, Query: "jan", CustomerID: "cust-1"}, s.filter)
+	assert.Equal(t, invoices.StateNone, s.state)
+
+	w = serve(s, http.MethodGet, "/api/v1/invoices?state=overdue", nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, invoices.StateOverdue, s.state)
+}
+
+func TestGetInvoice_ShowsSettlementPaymentsAndCreditNotes(t *testing.T) {
+	inv := issued()
+	inv.Payments = []invoices.Payment{{ID: "pay-1", PaidOn: time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC), AmountMinor: 1000, Note: "transfer"}}
+	inv.CreditNotes = []invoices.CreditNoteRef{{ID: "cn-1", Number: "2026-0002", IssueDate: time.Date(2026, 11, 21, 0, 0, 0, 0, time.UTC), GrossMinor: -725}}
+
+	got := decode(t, serve(&stubService{inv: inv}, http.MethodGet, "/api/v1/invoices/inv-1", nil))
+
+	require.NotNil(t, got.Settlement)
+	assert.Equal(t, geninvoices.Settlement{CreditedMinor: -725, PaidMinor: 1000, BalanceMinor: 1000, State: geninvoices.Overdue}, *got.Settlement)
+	require.Len(t, got.Payments, 1)
+	assert.Equal(t, "2026-11-20", got.Payments[0].PaidOn.String())
+	assert.Equal(t, "transfer", got.Payments[0].Note)
+	require.Len(t, got.CreditNotes, 1)
+	assert.Equal(t, "2026-0002", got.CreditNotes[0].Number)
+	assert.Nil(t, got.CreditsInvoiceId)
+}
+
+func TestGetInvoice_DraftsAndCreditNotesHaveNoSettlement(t *testing.T) {
+	credited := "inv-1"
+	note := issued()
+	note.CreditsInvoiceID, note.CreditsNumber = &credited, "2026-0001"
+
+	w := serve(&stubService{inv: note}, http.MethodGet, "/api/v1/invoices/cn-1", nil)
+
+	got := decode(t, w)
+	assert.Nil(t, got.Settlement)
+	assert.Equal(t, "inv-1", *got.CreditsInvoiceId)
+	assert.Equal(t, "2026-0001", got.CreditsInvoiceNumber)
+	assert.False(t, got.Overdue)
+	assert.Contains(t, w.Body.String(), `"payments":[]`)
+	assert.Contains(t, w.Body.String(), `"credit_notes":[]`)
+}
+
+func TestRecordPayment(t *testing.T) {
+	s := &stubService{inv: issued()}
+
+	w := serve(s, http.MethodPost, "/api/v1/invoices/inv-1/payments", map[string]any{"paid_on": "2026-11-25", "amount_minor": -500, "note": "refund"})
+
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	assert.Equal(t, "inv-1", s.gotID)
+	assert.Equal(t, appinvoices.PaymentInput{PaidOn: time.Date(2026, 11, 25, 0, 0, 0, 0, time.UTC), AmountMinor: -500, Note: "refund"}, s.payment)
+}
+
+func TestDeletePaymentAndCreditNote_RouteToTheService(t *testing.T) {
+	s := &stubService{inv: issued()}
+	assert.Equal(t, http.StatusOK, serve(s, http.MethodDelete, "/api/v1/invoices/inv-1/payments/pay-1", nil).Code)
+	assert.Equal(t, "pay-1", s.gotSubID)
+	assert.Equal(t, http.StatusCreated, serve(s, http.MethodPost, "/api/v1/invoices/inv-1/credit-note", nil).Code)
+	assert.Equal(t, []string{"deletePayment", "creditNote"}, s.calls)
 }
 
 func TestListInvoices_ByOrderIsZeroOrOne(t *testing.T) {
@@ -190,6 +261,15 @@ func TestErrors_MapToStatusAndCode(t *testing.T) {
 		invoices.ErrNoLines:              http.StatusUnprocessableEntity,
 		invoices.ErrUnknownVATCode:       http.StatusUnprocessableEntity,
 		invoices.ErrBillToMissing:        http.StatusUnprocessableEntity,
+		invoices.ErrPaymentNotFound:      http.StatusNotFound,
+		invoices.ErrNotIssued:            http.StatusConflict,
+		invoices.ErrPaymentOnCreditNote:  http.StatusConflict,
+		invoices.ErrCreditOfCreditNote:   http.StatusConflict,
+		invoices.ErrNothingToCredit:      http.StatusConflict,
+		invoices.ErrPaymentZero:          http.StatusUnprocessableEntity,
+		invoices.ErrPaymentInFuture:      http.StatusUnprocessableEntity,
+		invoices.ErrCreditNotNegative:    http.StatusUnprocessableEntity,
+		invoices.ErrCreditExceedsInvoice: http.StatusUnprocessableEntity,
 	}
 	for domainErr, status := range cases {
 		t.Run(domainErr.Error(), func(t *testing.T) {

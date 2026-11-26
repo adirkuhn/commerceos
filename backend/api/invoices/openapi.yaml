@@ -18,6 +18,10 @@ paths:
       summary: The shop's invoices, newest first (at most 500)
       parameters:
         - { name: status, in: query, schema: { $ref: '#/components/schemas/InvoiceStatus' } }
+        - name: state
+          in: query
+          description: Issued invoices (not credit notes) in this payment state today.
+          schema: { $ref: '#/components/schemas/PaymentState' }
         - { name: q, in: query, description: Matches the number, the billed name or the reference., schema: { type: string } }
         - { name: customer_id, in: query, schema: { type: string } }
         - { name: sales_order_id, in: query, description: The order's invoice, if any (zero or one result)., schema: { type: string } }
@@ -131,6 +135,68 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /invoices/{id}/payments:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: recordInvoicePayment
+      summary: Record a payment received (or, negative, paid back)
+      description: >
+        409 INVOICE_NOT_ISSUED on a draft, INVOICE_PAYMENT_ON_CREDIT_NOTE on a
+        credit note (refunds go on the credited invoice); 422
+        INVOICE_PAYMENT_ZERO or INVOICE_PAYMENT_IN_FUTURE.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentInput' }
+      responses:
+        '201':
+          description: the invoice with the payment
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/payments/{payment_id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: payment_id, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: deleteInvoicePayment
+      summary: Remove a payment recorded by mistake
+      responses:
+        '200':
+          description: the invoice without the payment
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/credit-note:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: creditInvoice
+      summary: Draft a credit note for an issued invoice
+      description: >
+        The draft has the invoice's customer, billing details and lines
+        negated; edit it down to credit part. Issuing takes the next number
+        of the same series. 409 INVOICE_NOT_ISSUED,
+        INVOICE_CREDIT_OF_CREDIT_NOTE or INVOICE_NOTHING_TO_CREDIT. Issuing
+        the credit note gives 422 INVOICE_CREDIT_NOT_NEGATIVE or
+        INVOICE_CREDIT_EXCEEDS_INVOICE.
+      responses:
+        '201':
+          description: the credit note draft
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
 components:
   responses:
     Error:
@@ -143,6 +209,47 @@ components:
     InvoiceStatus:
       type: string
       enum: [draft, issued]
+
+    PaymentState:
+      type: string
+      enum: [open, overdue, paid, refund_due]
+
+    PaymentInput:
+      type: object
+      required: [paid_on, amount_minor]
+      properties:
+        paid_on: { type: string, format: date, description: Not after today. }
+        amount_minor: { type: integer, format: int64, description: Not zero; negative when paid back. }
+        note: { type: string, maxLength: 500 }
+
+    Payment:
+      type: object
+      required: [id, paid_on, amount_minor, note, created_at]
+      properties:
+        id: { type: string }
+        paid_on: { type: string, format: date }
+        amount_minor: { type: integer, format: int64 }
+        note: { type: string }
+        created_at: { type: string, format: date-time }
+
+    CreditNoteRef:
+      type: object
+      required: [id, number, issue_date, gross_minor]
+      properties:
+        id: { type: string }
+        number: { type: string }
+        issue_date: { type: string, format: date }
+        gross_minor: { type: integer, format: int64, description: Below zero. }
+
+    Settlement:
+      type: object
+      description: What is left to pay. Null for drafts and credit notes.
+      required: [credited_minor, paid_minor, balance_minor, state]
+      properties:
+        credited_minor: { type: integer, format: int64, description: Issued credit notes (zero or below). }
+        paid_minor: { type: integer, format: int64, description: Received less paid back. }
+        balance_minor: { type: integer, format: int64, description: Still owed; below zero when owed back. }
+        state: { $ref: '#/components/schemas/PaymentState' }
 
     InvoiceLanguage:
       type: string
@@ -229,12 +336,24 @@ components:
 
     Invoice:
       type: object
-      required: [id, number, status, overdue, customer_id, sales_order_id, bill_to, reference, currency, prices_include_tax, language, issue_date, due_date, payment_term_days, notes, lines, totals, created_at, updated_at]
+      required: [id, number, status, overdue, credits_invoice_id, credits_invoice_number, payments, credit_notes, settlement, customer_id, sales_order_id, bill_to, reference, currency, prices_include_tax, language, issue_date, due_date, payment_term_days, notes, lines, totals, created_at, updated_at]
       properties:
         id: { type: string }
         number: { type: string, description: Empty while a draft. }
         status: { $ref: '#/components/schemas/InvoiceStatus' }
-        overdue: { type: boolean, description: Issued and past its due date. }
+        overdue: { type: boolean, description: Issued, past its due date and not fully paid. }
+        credits_invoice_id: { type: string, nullable: true, description: Set on a credit note. }
+        credits_invoice_number: { type: string, description: The credited invoice's number; empty unless a credit note. }
+        payments:
+          type: array
+          items: { $ref: '#/components/schemas/Payment' }
+        credit_notes:
+          type: array
+          description: Issued credit notes for this invoice.
+          items: { $ref: '#/components/schemas/CreditNoteRef' }
+        settlement:
+          allOf: [{ $ref: '#/components/schemas/Settlement' }]
+          nullable: true
         customer_id: { type: string, nullable: true }
         sales_order_id: { type: string, nullable: true }
         bill_to: { $ref: '#/components/schemas/BillTo' }

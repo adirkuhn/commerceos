@@ -115,10 +115,18 @@ type Invoice struct {
 	DueDate         *time.Time
 	PaymentTermDays int
 	// Notes are printed under the lines.
-	Notes     string
-	Lines     []Line
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	Notes string
+	Lines []Line
+	// CreditsInvoiceID makes this a credit note for that invoice, whose
+	// number is CreditsNumber (read only).
+	CreditsInvoiceID *string
+	CreditsNumber    string
+	// Payments and CreditNotes (issued only) are read with the invoice;
+	// they are saved on their own.
+	Payments    []Payment
+	CreditNotes []CreditNoteRef
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 var currencyPattern = regexp.MustCompile(`^[A-Z]{3}$`)
@@ -176,11 +184,6 @@ func (i *Invoice) Issue(number string, today time.Time) error {
 	due := issued.AddDate(0, 0, i.PaymentTermDays)
 	i.Number, i.Status, i.IssueDate, i.DueDate = number, Issued, &issued, &due
 	return nil
-}
-
-// Overdue reports an issued invoice past its due date.
-func (i Invoice) Overdue(today time.Time) bool {
-	return i.Status == Issued && i.DueDate != nil && dateOf(today).After(*i.DueDate)
 }
 
 // FormatNumber is the invoice number of the seq-th invoice of year.
@@ -250,6 +253,10 @@ type Filter struct {
 	CustomerID string
 	// Query matches the number, the billed name or the reference.
 	Query string
+	// WithoutCreditNotes leaves credit notes out.
+	WithoutCreditNotes bool
+	// Unlimited lists every match instead of the newest 500.
+	Unlimited bool
 }
 
 // Repository stores invoices, scoped to the tenant in ctx by RLS.
@@ -263,4 +270,6 @@ type Repository interface {
 	FindBySalesOrder(ctx context.Context, salesOrderID string) (*Invoice, error)
 	// NextNumber takes the next number of year's series.
 	NextNumber(ctx context.Context, year int) (int, error)
+	AddPayment(ctx context.Context, p *Payment) error
+	DeletePayment(ctx context.Context, invoiceID, paymentID string) error
 }

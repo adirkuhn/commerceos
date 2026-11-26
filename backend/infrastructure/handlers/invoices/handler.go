@@ -28,7 +28,10 @@ type service interface {
 	Issue(ctx context.Context, id string) (*invoices.Invoice, error)
 	DeleteDraft(ctx context.Context, id string) error
 	Get(ctx context.Context, id string) (*invoices.Invoice, error)
-	List(ctx context.Context, f invoices.Filter) ([]invoices.Invoice, error)
+	List(ctx context.Context, f invoices.Filter, state invoices.PaymentState) ([]invoices.Invoice, error)
+	RecordPayment(ctx context.Context, invoiceID string, in appinvoices.PaymentInput) (*invoices.Invoice, error)
+	DeletePayment(ctx context.Context, invoiceID, paymentID string) (*invoices.Invoice, error)
+	CreateCreditNote(ctx context.Context, invoiceID string) (*invoices.Invoice, error)
 	FindBySalesOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error)
 	FromOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error)
 }
@@ -82,7 +85,11 @@ func (h *Handler) ListInvoices(c *gin.Context, p geninvoices.ListInvoicesParams)
 	if p.Status != nil {
 		f.Status = invoices.Status(*p.Status)
 	}
-	list, err := h.svc.List(ctx, f)
+	state := invoices.StateNone
+	if p.State != nil {
+		state = invoices.PaymentState(*p.State)
+	}
+	list, err := h.svc.List(ctx, f, state)
 	if err != nil {
 		fail(c, err)
 		return
@@ -146,6 +153,28 @@ func (h *Handler) IssueInvoice(c *gin.Context, id string) {
 	h.respond(c, http.StatusOK, inv, err)
 }
 
+func (h *Handler) RecordInvoicePayment(c *gin.Context, id string) {
+	var req geninvoices.PaymentInput
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	inv, err := h.svc.RecordPayment(c.Request.Context(), id, appinvoices.PaymentInput{
+		PaidOn: req.PaidOn.Time, AmountMinor: req.AmountMinor, Note: deref(req.Note),
+	})
+	h.respond(c, http.StatusCreated, inv, err)
+}
+
+func (h *Handler) DeleteInvoicePayment(c *gin.Context, id string, paymentID string) {
+	inv, err := h.svc.DeletePayment(c.Request.Context(), id, paymentID)
+	h.respond(c, http.StatusOK, inv, err)
+}
+
+func (h *Handler) CreditInvoice(c *gin.Context, id string) {
+	inv, err := h.svc.CreateCreditNote(c.Request.Context(), id)
+	h.respond(c, http.StatusCreated, inv, err)
+}
+
 func (h *Handler) respond(c *gin.Context, status int, inv *invoices.Invoice, err error) {
 	if err != nil {
 		fail(c, err)
@@ -199,8 +228,27 @@ func (h *Handler) toGen(inv invoices.Invoice) geninvoices.Invoice {
 	for _, r := range t.ByRate {
 		byRate = append(byRate, geninvoices.RateTotal{RateBasisPoints: r.RateBasisPoints, NetMinor: r.Net, VatMinor: r.VAT})
 	}
+	today := h.now()
+	payments := make([]geninvoices.Payment, 0, len(inv.Payments))
+	for _, p := range inv.Payments {
+		payments = append(payments, geninvoices.Payment{
+			Id: p.ID, PaidOn: openapi_types.Date{Time: p.PaidOn}, AmountMinor: p.AmountMinor, Note: p.Note, CreatedAt: p.CreatedAt,
+		})
+	}
+	notes := make([]geninvoices.CreditNoteRef, 0, len(inv.CreditNotes))
+	for _, n := range inv.CreditNotes {
+		notes = append(notes, geninvoices.CreditNoteRef{Id: n.ID, Number: n.Number, IssueDate: openapi_types.Date{Time: n.IssueDate}, GrossMinor: n.GrossMinor})
+	}
+	var settlement *geninvoices.Settlement
+	if st := inv.Settlement(today); st.State != invoices.StateNone {
+		settlement = &geninvoices.Settlement{
+			CreditedMinor: st.Credited, PaidMinor: st.Paid, BalanceMinor: st.Balance, State: geninvoices.PaymentState(st.State),
+		}
+	}
 	return geninvoices.Invoice{
-		Id: inv.ID, Number: inv.Number, Status: geninvoices.InvoiceStatus(inv.Status), Overdue: inv.Overdue(h.now()),
+		Id: inv.ID, Number: inv.Number, Status: geninvoices.InvoiceStatus(inv.Status), Overdue: inv.Overdue(today),
+		CreditsInvoiceId: inv.CreditsInvoiceID, CreditsInvoiceNumber: inv.CreditsNumber,
+		Payments: payments, CreditNotes: notes, Settlement: settlement,
 		CustomerId: inv.CustomerID, SalesOrderId: inv.SalesOrderID,
 		BillTo: geninvoices.BillTo{
 			Name: b.Name, Attention: b.Attention, Address1: b.Address1, Address2: b.Address2, Postcode: b.Postcode,
@@ -230,15 +278,20 @@ func deref(s *string) string {
 
 func fail(c *gin.Context, err error) {
 	switch {
-	case errors.Is(err, invoices.ErrNotFound), errors.Is(err, oms.ErrSalesOrderNotFound), errors.Is(err, customersDomain.ErrCustomerNotFound):
+	case errors.Is(err, invoices.ErrNotFound), errors.Is(err, oms.ErrSalesOrderNotFound), errors.Is(err, customersDomain.ErrCustomerNotFound),
+		errors.Is(err, invoices.ErrPaymentNotFound):
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
-	case errors.Is(err, invoices.ErrNotDraft), errors.Is(err, invoices.ErrOrderAlreadyInvoiced):
+	case errors.Is(err, invoices.ErrNotDraft), errors.Is(err, invoices.ErrOrderAlreadyInvoiced),
+		errors.Is(err, invoices.ErrNotIssued), errors.Is(err, invoices.ErrPaymentOnCreditNote),
+		errors.Is(err, invoices.ErrCreditOfCreditNote), errors.Is(err, invoices.ErrNothingToCredit):
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
 	case errors.Is(err, invoices.ErrNoLines), errors.Is(err, invoices.ErrLineVATMissing),
 		errors.Is(err, invoices.ErrLineDescriptionMissing), errors.Is(err, invoices.ErrLineQuantityZero),
 		errors.Is(err, invoices.ErrBillToMissing), errors.Is(err, invoices.ErrInvalidPaymentTerm),
 		errors.Is(err, invoices.ErrInvalidCurrency), errors.Is(err, invoices.ErrTooManyLines),
-		errors.Is(err, invoices.ErrUnknownVATCode), errors.Is(err, invoices.ErrInvalidLanguage):
+		errors.Is(err, invoices.ErrUnknownVATCode), errors.Is(err, invoices.ErrInvalidLanguage),
+		errors.Is(err, invoices.ErrPaymentZero), errors.Is(err, invoices.ErrPaymentInFuture),
+		errors.Is(err, invoices.ErrCreditNotNegative), errors.Is(err, invoices.ErrCreditExceedsInvoice):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	default:
 		log.Printf("invoices: %v", err)

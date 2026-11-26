@@ -136,3 +136,63 @@ func TestInvoiceRepo_TenantsCannotSeeEachOther(t *testing.T) {
 		return nil
 	}))
 }
+
+func TestInvoiceRepo_PaymentsAndCreditNotes(t *testing.T) {
+	gdb := newIntegrationDB(t)
+	repo := repositories.NewInvoiceRepo(gdb)
+	tenantID, ctx := newTestTenant()
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		vatID := seedVATCode(t, ctx, *repositories.NewVATCodeRepo(gdb), tenantID)
+		inv := &invoices.Invoice{
+			TenantID: tenantID, Status: invoices.Draft, Currency: "EUR", Language: "en", PaymentTermDays: 14,
+			BillTo:    invoices.BillTo{Name: "Jan Voorbeeld"},
+			Lines:     []invoices.Line{{Description: "Consulting", QuantityMilli: 1000, UnitPriceMinor: 10000, VATCodeID: &vatID, VATRateBasisPoints: 2100}},
+			CreatedAt: day, UpdatedAt: day,
+		}
+		require.NoError(t, repo.Create(ctx, inv))
+		require.NoError(t, inv.Issue("2026-0001", day))
+		require.NoError(t, repo.Update(ctx, inv))
+
+		p, err := inv.NewPayment(day, 5000, "transfer", day)
+		require.NoError(t, err)
+		require.NoError(t, repo.AddPayment(ctx, &p))
+		require.NotEmpty(t, p.ID)
+
+		note, err := inv.CreditNote()
+		require.NoError(t, err)
+		note.CreatedAt, note.UpdatedAt = day, day
+		require.NoError(t, repo.Create(ctx, &note))
+
+		got, err := repo.Get(ctx, inv.ID)
+		require.NoError(t, err)
+		require.Len(t, got.Payments, 1)
+		assert.Equal(t, invoices.Payment{ID: p.ID, InvoiceID: inv.ID, PaidOn: day, AmountMinor: 5000, Note: "transfer", CreatedAt: got.Payments[0].CreatedAt}, got.Payments[0])
+		assert.Empty(t, got.CreditNotes, "a draft credit note credits nothing yet")
+
+		require.NoError(t, note.Issue("2026-0002", day))
+		require.NoError(t, repo.Update(ctx, &note))
+
+		got, err = repo.Get(ctx, inv.ID)
+		require.NoError(t, err)
+		assert.Equal(t, []invoices.CreditNoteRef{{ID: note.ID, Number: "2026-0002", IssueDate: day, GrossMinor: -12100}}, got.CreditNotes)
+		assert.Equal(t, invoices.Settlement{Gross: 12100, Credited: -12100, Paid: 5000, Balance: -5000, State: invoices.StateRefundDue}, got.Settlement(day))
+
+		gotNote, err := repo.Get(ctx, note.ID)
+		require.NoError(t, err)
+		assert.Equal(t, inv.ID, *gotNote.CreditsInvoiceID)
+		assert.Equal(t, "2026-0001", gotNote.CreditsNumber)
+
+		listed, err := repo.List(ctx, invoices.Filter{WithoutCreditNotes: true, Unlimited: true})
+		require.NoError(t, err)
+		require.Len(t, listed, 1)
+		assert.Len(t, listed[0].Payments, 1)
+		assert.Len(t, listed[0].CreditNotes, 1)
+
+		require.NoError(t, repo.DeletePayment(ctx, inv.ID, p.ID))
+		assert.ErrorIs(t, repo.DeletePayment(ctx, inv.ID, p.ID), invoices.ErrPaymentNotFound)
+		assert.ErrorIs(t, repo.DeletePayment(ctx, note.ID, p.ID), invoices.ErrPaymentNotFound)
+		return nil
+	}))
+}

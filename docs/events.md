@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-267 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+269 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -215,10 +215,12 @@ Payload (`events.EntityAction`):
 
 | Subject | Kind | Description | Payload |
 |---|---|---|---|
-| `invoices.invoice.created` | action | A draft sales invoice was made. data: sales_order_id (empty when not from an order), customer_id, line_count. | envelope |
+| `invoices.invoice.created` | action | A draft sales invoice or credit note was made. data: sales_order_id (empty when not from an order), customer_id, credits_invoice_id (empty unless a credit note), line_count. | envelope |
 | `invoices.invoice.deleted` | action | A draft sales invoice was deleted. | envelope |
 | `invoices.invoice.issued` | action | A draft was issued: numbered, dated and fixed. data: number, gross_minor_units, currency. | envelope |
 | `invoices.invoice.updated` | action | A draft sales invoice was saved (changes: customer_id, reference, currency, prices_include_tax, language, payment_term_days, line_count). | envelope |
+| `invoices.payment.deleted` | action | A payment recorded by mistake was removed; entity_id is the payment. data: invoice_id, amount_minor_units, balance_minor_units (left to pay after it). | envelope |
+| `invoices.payment.recorded` | action | A payment (negative for a refund) was recorded on an issued invoice; entity_id is the payment. data: invoice_id, amount_minor_units, currency, paid_on, balance_minor_units (left to pay after it). | envelope |
 
 ### messagecenter
 

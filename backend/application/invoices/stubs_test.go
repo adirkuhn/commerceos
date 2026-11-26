@@ -2,6 +2,8 @@ package invoices_test
 
 import (
 	"context"
+	"fmt"
+	"sort"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -38,13 +40,48 @@ func newMockGormDB(t *testing.T) *gorm.DB {
 }
 
 type memInvoices struct {
-	byID    map[string]invoices.Invoice
-	counter map[int]int
-	err     error
+	byID     map[string]invoices.Invoice
+	payments map[string][]invoices.Payment
+	counter  map[int]int
+	err      error
+	// lastFilter is what List was last asked for.
+	lastFilter invoices.Filter
 }
 
 func newMemInvoices() *memInvoices {
-	return &memInvoices{byID: map[string]invoices.Invoice{}, counter: map[int]int{}}
+	return &memInvoices{byID: map[string]invoices.Invoice{}, payments: map[string][]invoices.Payment{}, counter: map[int]int{}}
+}
+
+// read attaches what a real read joins in: payments, issued credit notes
+// and the credited invoice's number.
+func (m *memInvoices) read(inv invoices.Invoice) invoices.Invoice {
+	inv.Payments = append([]invoices.Payment(nil), m.payments[inv.ID]...)
+	inv.CreditNotes = nil
+	for _, x := range m.byID {
+		if x.CreditsInvoiceID != nil && *x.CreditsInvoiceID == inv.ID && x.Status == invoices.Issued {
+			inv.CreditNotes = append(inv.CreditNotes, invoices.CreditNoteRef{ID: x.ID, Number: x.Number, IssueDate: *x.IssueDate, GrossMinor: x.Totals().Gross})
+		}
+	}
+	if inv.CreditsInvoiceID != nil {
+		inv.CreditsNumber = m.byID[*inv.CreditsInvoiceID].Number
+	}
+	return inv
+}
+
+func (m *memInvoices) AddPayment(_ context.Context, p *invoices.Payment) error {
+	p.ID = fmt.Sprintf("pay-%d", len(m.payments[p.InvoiceID])+1)
+	m.payments[p.InvoiceID] = append(m.payments[p.InvoiceID], *p)
+	return nil
+}
+
+func (m *memInvoices) DeletePayment(_ context.Context, invoiceID, paymentID string) error {
+	for i, p := range m.payments[invoiceID] {
+		if p.ID == paymentID {
+			m.payments[invoiceID] = append(m.payments[invoiceID][:i], m.payments[invoiceID][i+1:]...)
+			return nil
+		}
+	}
+	return invoices.ErrPaymentNotFound
 }
 
 func (m *memInvoices) Create(_ context.Context, inv *invoices.Invoice) error {
@@ -67,6 +104,7 @@ func (m *memInvoices) Get(_ context.Context, id string) (*invoices.Invoice, erro
 	if !ok {
 		return nil, invoices.ErrNotFound
 	}
+	inv = m.read(inv)
 	return &inv, nil
 }
 func (m *memInvoices) Update(_ context.Context, inv *invoices.Invoice) error {
@@ -80,11 +118,16 @@ func (m *memInvoices) Delete(_ context.Context, id string) error {
 	delete(m.byID, id)
 	return nil
 }
-func (m *memInvoices) List(context.Context, invoices.Filter) ([]invoices.Invoice, error) {
+func (m *memInvoices) List(_ context.Context, f invoices.Filter) ([]invoices.Invoice, error) {
+	m.lastFilter = f
 	out := []invoices.Invoice{}
 	for _, v := range m.byID {
-		out = append(out, v)
+		if (f.Status != "" && v.Status != f.Status) || (f.WithoutCreditNotes && v.IsCreditNote()) {
+			continue
+		}
+		out = append(out, m.read(v))
 	}
+	sort.Slice(out, func(a, b int) bool { return out[a].ID < out[b].ID })
 	return out, nil
 }
 func (m *memInvoices) FindBySalesOrder(_ context.Context, id string) (*invoices.Invoice, error) {

@@ -59,6 +59,30 @@ func (e InvoiceStatus) Valid() bool {
 	}
 }
 
+// Defines values for PaymentState.
+const (
+	Open      PaymentState = "open"
+	Overdue   PaymentState = "overdue"
+	Paid      PaymentState = "paid"
+	RefundDue PaymentState = "refund_due"
+)
+
+// Valid indicates whether the value is a known member of the PaymentState enum.
+func (e PaymentState) Valid() bool {
+	switch e {
+	case Open:
+		return true
+	case Overdue:
+		return true
+	case Paid:
+		return true
+	case RefundDue:
+		return true
+	default:
+		return false
+	}
+}
+
 // BillTo defines model for BillTo.
 type BillTo struct {
 	Address1  string `json:"address_1"`
@@ -70,6 +94,15 @@ type BillTo struct {
 	Name      string `json:"name"`
 	Postcode  string `json:"postcode"`
 	VatNumber string `json:"vat_number"`
+}
+
+// CreditNoteRef defines model for CreditNoteRef.
+type CreditNoteRef struct {
+	// GrossMinor Below zero.
+	GrossMinor int64              `json:"gross_minor"`
+	Id         string             `json:"id"`
+	IssueDate  openapi_types.Date `json:"issue_date"`
+	Number     string             `json:"number"`
 }
 
 // DraftInput A draft as a whole. Left-out fields take the customer's defaults (billing details, payment term, language), then the shop's (term 14 days, shop language and currency). bill_to, when sent, is used as is.
@@ -99,26 +132,37 @@ type ErrorResponse struct {
 
 // Invoice defines model for Invoice.
 type Invoice struct {
-	BillTo     BillTo              `json:"bill_to"`
-	CreatedAt  time.Time           `json:"created_at"`
-	Currency   string              `json:"currency"`
-	CustomerId *string             `json:"customer_id"`
-	DueDate    *openapi_types.Date `json:"due_date"`
-	Id         string              `json:"id"`
-	IssueDate  *openapi_types.Date `json:"issue_date"`
-	Language   InvoiceLanguage     `json:"language"`
-	Lines      []Line              `json:"lines"`
-	Notes      string              `json:"notes"`
+	BillTo    BillTo    `json:"bill_to"`
+	CreatedAt time.Time `json:"created_at"`
+
+	// CreditNotes Issued credit notes for this invoice.
+	CreditNotes []CreditNoteRef `json:"credit_notes"`
+
+	// CreditsInvoiceId Set on a credit note.
+	CreditsInvoiceId *string `json:"credits_invoice_id"`
+
+	// CreditsInvoiceNumber The credited invoice's number; empty unless a credit note.
+	CreditsInvoiceNumber string              `json:"credits_invoice_number"`
+	Currency             string              `json:"currency"`
+	CustomerId           *string             `json:"customer_id"`
+	DueDate              *openapi_types.Date `json:"due_date"`
+	Id                   string              `json:"id"`
+	IssueDate            *openapi_types.Date `json:"issue_date"`
+	Language             InvoiceLanguage     `json:"language"`
+	Lines                []Line              `json:"lines"`
+	Notes                string              `json:"notes"`
 
 	// Number Empty while a draft.
 	Number string `json:"number"`
 
-	// Overdue Issued and past its due date.
+	// Overdue Issued
 	Overdue          bool          `json:"overdue"`
 	PaymentTermDays  int           `json:"payment_term_days"`
+	Payments         []Payment     `json:"payments"`
 	PricesIncludeTax bool          `json:"prices_include_tax"`
 	Reference        string        `json:"reference"`
 	SalesOrderId     *string       `json:"sales_order_id"`
+	Settlement       *Settlement   `json:"settlement"`
 	Status           InvoiceStatus `json:"status"`
 	Totals           Totals        `json:"totals"`
 	UpdatedAt        time.Time     `json:"updated_at"`
@@ -174,11 +218,46 @@ type LineInput struct {
 	VatCodeId *string `json:"vat_code_id,omitempty"`
 }
 
+// Payment defines model for Payment.
+type Payment struct {
+	AmountMinor int64              `json:"amount_minor"`
+	CreatedAt   time.Time          `json:"created_at"`
+	Id          string             `json:"id"`
+	Note        string             `json:"note"`
+	PaidOn      openapi_types.Date `json:"paid_on"`
+}
+
+// PaymentInput defines model for PaymentInput.
+type PaymentInput struct {
+	// AmountMinor Not zero; negative when paid back.
+	AmountMinor int64   `json:"amount_minor"`
+	Note        *string `json:"note,omitempty"`
+
+	// PaidOn Not after today.
+	PaidOn openapi_types.Date `json:"paid_on"`
+}
+
+// PaymentState defines model for PaymentState.
+type PaymentState string
+
 // RateTotal defines model for RateTotal.
 type RateTotal struct {
 	NetMinor        int64 `json:"net_minor"`
 	RateBasisPoints int   `json:"rate_basis_points"`
 	VatMinor        int64 `json:"vat_minor"`
+}
+
+// Settlement What is left to pay. Null for drafts and credit notes.
+type Settlement struct {
+	// BalanceMinor Still owed; below zero when owed back.
+	BalanceMinor int64 `json:"balance_minor"`
+
+	// CreditedMinor Issued credit notes (zero or below).
+	CreditedMinor int64 `json:"credited_minor"`
+
+	// PaidMinor Received less paid back.
+	PaidMinor int64        `json:"paid_minor"`
+	State     PaymentState `json:"state"`
 }
 
 // Totals defines model for Totals.
@@ -195,6 +274,9 @@ type Error = ErrorResponse
 // ListInvoicesParams defines parameters for ListInvoices.
 type ListInvoicesParams struct {
 	Status *InvoiceStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// State Issued invoices (not credit notes) in this payment state today.
+	State *PaymentState `form:"state,omitempty" json:"state,omitempty"`
 
 	// Q Matches the number
 	Q          *string `form:"q,omitempty" json:"q,omitempty"`
@@ -218,6 +300,9 @@ type InvoiceSalesOrderJSONRequestBody InvoiceSalesOrderJSONBody
 // UpdateInvoiceJSONRequestBody defines body for UpdateInvoice for application/json ContentType.
 type UpdateInvoiceJSONRequestBody = DraftInput
 
+// RecordInvoicePaymentJSONRequestBody defines body for RecordInvoicePayment for application/json ContentType.
+type RecordInvoicePaymentJSONRequestBody = PaymentInput
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// ListInvoices The shop's invoices, newest first (at most 500)
@@ -238,9 +323,18 @@ type ServerInterface interface {
 	// UpdateInvoice Save a draft as a whole (fields and lines)
 	// (PUT /invoices/{id})
 	UpdateInvoice(c *gin.Context, id string)
+	// CreditInvoice Draft a credit note for an issued invoice
+	// (POST /invoices/{id}/credit-note)
+	CreditInvoice(c *gin.Context, id string)
 	// IssueInvoice Issue a complete draft
 	// (POST /invoices/{id}/issue)
 	IssueInvoice(c *gin.Context, id string)
+	// RecordInvoicePayment Record a payment received (or, negative, paid back)
+	// (POST /invoices/{id}/payments)
+	RecordInvoicePayment(c *gin.Context, id string)
+	// DeleteInvoicePayment Remove a payment recorded by mistake
+	// (DELETE /invoices/{id}/payments/{payment_id})
+	DeleteInvoicePayment(c *gin.Context, id string, paymentId string)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -266,6 +360,14 @@ func (siw *ServerInterfaceWrapper) ListInvoices(c *gin.Context) {
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", c.Request.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter status: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", c.Request.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter state: %w", err), http.StatusBadRequest)
 		return
 	}
 
@@ -404,6 +506,31 @@ func (siw *ServerInterfaceWrapper) UpdateInvoice(c *gin.Context) {
 	siw.Handler.UpdateInvoice(c, id)
 }
 
+// CreditInvoice operation middleware
+func (siw *ServerInterfaceWrapper) CreditInvoice(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CreditInvoice(c, id)
+}
+
 // IssueInvoice operation middleware
 func (siw *ServerInterfaceWrapper) IssueInvoice(c *gin.Context) {
 
@@ -427,6 +554,65 @@ func (siw *ServerInterfaceWrapper) IssueInvoice(c *gin.Context) {
 	}
 
 	siw.Handler.IssueInvoice(c, id)
+}
+
+// RecordInvoicePayment operation middleware
+func (siw *ServerInterfaceWrapper) RecordInvoicePayment(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.RecordInvoicePayment(c, id)
+}
+
+// DeleteInvoicePayment operation middleware
+func (siw *ServerInterfaceWrapper) DeleteInvoicePayment(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "payment_id" -------------
+	var paymentId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "payment_id", c.Param("payment_id"), &paymentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter payment_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeleteInvoicePayment(c, id, paymentId)
 }
 
 // GinServerOptions provides options for the Gin server.
@@ -463,6 +649,9 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/invoices/:id", wrapper.GetInvoice)
 	router.PUT(options.BaseURL+"/invoices/:id", wrapper.UpdateInvoice)
 	router.POST(options.BaseURL+"/invoices/:id/issue", wrapper.IssueInvoice)
+	router.POST(options.BaseURL+"/invoices/:id/payments", wrapper.RecordInvoicePayment)
+	router.DELETE(options.BaseURL+"/invoices/:id/payments/:payment_id", wrapper.DeleteInvoicePayment)
+	router.POST(options.BaseURL+"/invoices/:id/credit-note", wrapper.CreditInvoice)
 }
 
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
@@ -470,42 +659,56 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"vmz+EwAA//8=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

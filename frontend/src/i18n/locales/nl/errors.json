@@ -521,5 +521,14 @@
   "INVOICE_TOO_MANY_LINES": "Een factuur heeft hooguit 500 regels.",
   "INVOICE_ORDER_ALREADY_INVOICED": "Deze order heeft al een factuur.",
   "INVOICE_UNKNOWN_VAT_CODE": "Kies een van je btw-codes voor verkoop.",
-  "INVOICE_INVALID_LANGUAGE": "Kies Engels, Nederlands of Portugees voor de factuur."
+  "INVOICE_INVALID_LANGUAGE": "Kies Engels, Nederlands of Portugees voor de factuur.",
+  "INVOICE_NOT_ISSUED": "Dit kan alleen bij een verstuurde factuur.",
+  "INVOICE_PAYMENT_ZERO": "Een betaling kan niet nul zijn.",
+  "INVOICE_PAYMENT_IN_FUTURE": "Een betaling kan niet in de toekomst liggen.",
+  "INVOICE_PAYMENT_ON_CREDIT_NOTE": "Boek een terugbetaling op de factuur waar de creditnota bij hoort.",
+  "INVOICE_PAYMENT_NOT_FOUND": "Deze betaling bestaat niet meer.",
+  "INVOICE_CREDIT_OF_CREDIT_NOTE": "Een creditnota kan niet worden gecrediteerd.",
+  "INVOICE_NOTHING_TO_CREDIT": "Deze factuur is al helemaal gecrediteerd.",
+  "INVOICE_CREDIT_NOT_NEGATIVE": "Een creditnota moet onder nul uitkomen.",
+  "INVOICE_CREDIT_EXCEEDS_INVOICE": "Deze creditnota crediteert meer dan er nog op de factuur staat."
 }

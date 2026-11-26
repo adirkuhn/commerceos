@@ -521,5 +521,14 @@
   "INVOICE_TOO_MANY_LINES": "An invoice has at most 500 lines.",
   "INVOICE_ORDER_ALREADY_INVOICED": "This order already has an invoice.",
   "INVOICE_UNKNOWN_VAT_CODE": "Pick one of your sales VAT codes.",
-  "INVOICE_INVALID_LANGUAGE": "Pick English, Dutch or Portuguese for the invoice."
+  "INVOICE_INVALID_LANGUAGE": "Pick English, Dutch or Portuguese for the invoice.",
+  "INVOICE_NOT_ISSUED": "Only an issued invoice can take this.",
+  "INVOICE_PAYMENT_ZERO": "A payment cannot be zero.",
+  "INVOICE_PAYMENT_IN_FUTURE": "A payment cannot be dated in the future.",
+  "INVOICE_PAYMENT_ON_CREDIT_NOTE": "Record a refund on the invoice the credit note is for.",
+  "INVOICE_PAYMENT_NOT_FOUND": "This payment no longer exists.",
+  "INVOICE_CREDIT_OF_CREDIT_NOTE": "A credit note cannot be credited.",
+  "INVOICE_NOTHING_TO_CREDIT": "This invoice is already fully credited.",
+  "INVOICE_CREDIT_NOT_NEGATIVE": "A credit note must come to less than zero.",
+  "INVOICE_CREDIT_EXCEEDS_INVOICE": "This credit note credits more than is left on the invoice."
 }

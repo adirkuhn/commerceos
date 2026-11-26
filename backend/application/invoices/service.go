@@ -117,6 +117,10 @@ func (s *Service) UpdateDraft(ctx context.Context, id string, in DraftInput) (*i
 		if err := s.fill(ctx, inv, in); err != nil {
 			return err
 		}
+		if inv.IsCreditNote() {
+			// A credit note is addressed as the invoice it credits.
+			inv.CustomerID, inv.BillTo, inv.Currency = before.CustomerID, before.BillTo, before.Currency
+		}
 		if err := s.repo.Update(ctx, inv); err != nil {
 			return err
 		}
@@ -149,6 +153,15 @@ func (s *Service) Issue(ctx context.Context, id string) (*invoices.Invoice, erro
 		probe := *inv
 		if err := probe.Issue("probe", today); err != nil {
 			return err
+		}
+		if inv.IsCreditNote() {
+			original, err := s.repo.Get(ctx, *inv.CreditsInvoiceID)
+			if err != nil {
+				return err
+			}
+			if err := invoices.CheckCredit(*original, *inv); err != nil {
+				return err
+			}
 		}
 		n, err := s.repo.NextNumber(ctx, probe.IssueDate.Year())
 		if err != nil {
@@ -204,12 +217,32 @@ func (s *Service) Get(ctx context.Context, id string) (*invoices.Invoice, error)
 	return out, nil
 }
 
-func (s *Service) List(ctx context.Context, f invoices.Filter) ([]invoices.Invoice, error) {
+// maxListed bounds a list narrowed by payment state.
+const maxListed = 500
+
+// List lists the shop's invoices; a payment state other than StateNone
+// keeps the issued invoices (not credit notes) in that state today.
+func (s *Service) List(ctx context.Context, f invoices.Filter, state invoices.PaymentState) ([]invoices.Invoice, error) {
 	var out []invoices.Invoice
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
-		var err error
-		out, err = s.repo.List(ctx, f)
-		return err
+		if state == invoices.StateNone {
+			var err error
+			out, err = s.repo.List(ctx, f)
+			return err
+		}
+		f.Status, f.WithoutCreditNotes, f.Unlimited = invoices.Issued, true, true
+		all, err := s.repo.List(ctx, f)
+		if err != nil {
+			return err
+		}
+		today := s.now().UTC()
+		out = []invoices.Invoice{}
+		for _, inv := range all {
+			if inv.Settlement(today).State == state && len(out) < maxListed {
+				out = append(out, inv)
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, fmt.Errorf("listInvoices: %w", err)
@@ -519,13 +552,15 @@ func firstOf(values ...string) string {
 }
 
 func (s *Service) recordCreated(ctx context.Context, inv invoices.Invoice) error {
-	orderID, customerID := "", ""
-	if inv.SalesOrderID != nil {
-		orderID = *inv.SalesOrderID
+	return eventrecord.Record(ctx, s.outbox, events.InvoiceCreated, inv.ID, eventrecord.Data{
+		"sales_order_id": deref(inv.SalesOrderID), "customer_id": deref(inv.CustomerID),
+		"credits_invoice_id": deref(inv.CreditsInvoiceID), "line_count": len(inv.Lines),
+	})
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
 	}
-	if inv.CustomerID != nil {
-		customerID = *inv.CustomerID
-	}
-	return eventrecord.Record(ctx, s.outbox, events.InvoiceCreated, inv.ID,
-		eventrecord.Data{"sales_order_id": orderID, "customer_id": customerID, "line_count": len(inv.Lines)})
+	return *s
 }

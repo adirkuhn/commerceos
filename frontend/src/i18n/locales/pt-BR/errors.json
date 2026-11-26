@@ -521,5 +521,14 @@
   "INVOICE_TOO_MANY_LINES": "Uma fatura tem no máximo 500 linhas.",
   "INVOICE_ORDER_ALREADY_INVOICED": "Este pedido já tem uma fatura.",
   "INVOICE_UNKNOWN_VAT_CODE": "Escolha um dos seus códigos de IVA de venda.",
-  "INVOICE_INVALID_LANGUAGE": "Escolha inglês, holandês ou português para a fatura."
+  "INVOICE_INVALID_LANGUAGE": "Escolha inglês, holandês ou português para a fatura.",
+  "INVOICE_NOT_ISSUED": "Isso só é possível numa fatura emitida.",
+  "INVOICE_PAYMENT_ZERO": "Um pagamento não pode ser zero.",
+  "INVOICE_PAYMENT_IN_FUTURE": "Um pagamento não pode ter data no futuro.",
+  "INVOICE_PAYMENT_ON_CREDIT_NOTE": "Registre o reembolso na fatura a que a nota de crédito se refere.",
+  "INVOICE_PAYMENT_NOT_FOUND": "Este pagamento não existe mais.",
+  "INVOICE_CREDIT_OF_CREDIT_NOTE": "Uma nota de crédito não pode ser creditada.",
+  "INVOICE_NOTHING_TO_CREDIT": "Esta fatura já foi totalmente creditada.",
+  "INVOICE_CREDIT_NOT_NEGATIVE": "Uma nota de crédito precisa ficar abaixo de zero.",
+  "INVOICE_CREDIT_EXCEEDS_INVOICE": "Esta nota de crédito credita mais do que resta na fatura."
 }

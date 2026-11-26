@@ -38,11 +38,24 @@ type invoiceModel struct {
 	DueDate          *time.Time `gorm:"type:date"`
 	PaymentTermDays  int
 	Notes            string
+	CreditsInvoiceID *string `gorm:"type:uuid"`
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
 }
 
 func (invoiceModel) TableName() string { return "invoices" }
+
+type invoicePaymentModel struct {
+	ID          string    `gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
+	TenantID    string    `gorm:"type:uuid"`
+	InvoiceID   string    `gorm:"type:uuid"`
+	PaidOn      time.Time `gorm:"type:date"`
+	AmountMinor int64
+	Note        string
+	CreatedAt   time.Time
+}
+
+func (invoicePaymentModel) TableName() string { return "invoice_payments" }
 
 type invoiceLineModel struct {
 	ID                 string `gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
@@ -177,12 +190,19 @@ func (r *InvoiceRepo) List(ctx context.Context, f invoices.Filter) ([]invoices.I
 	if f.CustomerID != "" {
 		q = q.Where("customer_id = ?", f.CustomerID)
 	}
+	if f.WithoutCreditNotes {
+		q = q.Where("credits_invoice_id IS NULL")
+	}
 	if s := strings.TrimSpace(f.Query); s != "" {
 		like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(s) + "%"
 		q = q.Where("number ILIKE ? OR bill_to_name ILIKE ? OR reference ILIKE ?", like, like, like)
 	}
+	q = q.Order("created_at DESC")
+	if !f.Unlimited {
+		q = q.Limit(500)
+	}
 	var rows []invoiceModel
-	if err := q.Order("created_at DESC").Limit(500).Find(&rows).Error; err != nil {
+	if err := q.Find(&rows).Error; err != nil {
 		return nil, fmt.Errorf("invoiceRepo.List: %w", err)
 	}
 	return r.withLines(tx, rows)
@@ -218,14 +238,141 @@ func (r *InvoiceRepo) NextNumber(ctx context.Context, year int) (int, error) {
 	return next, nil
 }
 
+func (r *InvoiceRepo) AddPayment(ctx context.Context, p *invoices.Payment) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	m := invoicePaymentModel{
+		TenantID: tenant.IDFromContext(ctx), InvoiceID: p.InvoiceID, PaidOn: p.PaidOn, AmountMinor: p.AmountMinor,
+		Note: p.Note, CreatedAt: p.CreatedAt,
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = time.Now().UTC()
+	}
+	if err := tx.Create(&m).Error; err != nil {
+		return fmt.Errorf("invoiceRepo.AddPayment: %w", err)
+	}
+	p.ID, p.CreatedAt = m.ID, m.CreatedAt
+	return nil
+}
+
+func (r *InvoiceRepo) DeletePayment(ctx context.Context, invoiceID, paymentID string) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	res := tx.Where("id = ? AND invoice_id = ?", paymentID, invoiceID).Delete(&invoicePaymentModel{})
+	if res.Error != nil {
+		return fmt.Errorf("invoiceRepo.DeletePayment: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return invoices.ErrPaymentNotFound
+	}
+	return nil
+}
+
+// withLines reads the invoices' lines, payments, issued credit notes and,
+// for credit notes, the number of the invoice they credit.
 func (r *InvoiceRepo) withLines(tx *gorm.DB, rows []invoiceModel) ([]invoices.Invoice, error) {
 	if len(rows) == 0 {
 		return []invoices.Invoice{}, nil
 	}
 	ids := make([]string, len(rows))
+	var credited []string
 	for i, m := range rows {
 		ids[i] = m.ID
+		if m.CreditsInvoiceID != nil {
+			credited = append(credited, *m.CreditsInvoiceID)
+		}
 	}
+	byInvoice, err := r.linesOf(tx, ids)
+	if err != nil {
+		return nil, err
+	}
+	payments, err := r.paymentsOf(tx, ids)
+	if err != nil {
+		return nil, err
+	}
+	notes, err := r.creditNotesOf(tx, ids)
+	if err != nil {
+		return nil, err
+	}
+	numbers, err := r.numbersOf(tx, credited)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]invoices.Invoice, len(rows))
+	for i, m := range rows {
+		inv := invoiceFromModel(m, byInvoice[m.ID])
+		inv.Payments, inv.CreditNotes = payments[m.ID], notes[m.ID]
+		if m.CreditsInvoiceID != nil {
+			inv.CreditsNumber = numbers[*m.CreditsInvoiceID]
+		}
+		out[i] = inv
+	}
+	return out, nil
+}
+
+func (r *InvoiceRepo) paymentsOf(tx *gorm.DB, ids []string) (map[string][]invoices.Payment, error) {
+	var rows []invoicePaymentModel
+	if err := tx.Where("invoice_id IN ?", ids).Order("paid_on, created_at").Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("invoiceRepo payments: %w", err)
+	}
+	out := map[string][]invoices.Payment{}
+	for _, p := range rows {
+		out[p.InvoiceID] = append(out[p.InvoiceID], invoices.Payment{
+			ID: p.ID, InvoiceID: p.InvoiceID, PaidOn: *utcDate(&p.PaidOn), AmountMinor: p.AmountMinor, Note: p.Note, CreatedAt: p.CreatedAt,
+		})
+	}
+	return out, nil
+}
+
+// creditNotesOf reads the issued credit notes of the invoices, with their
+// totals worked out from their lines.
+func (r *InvoiceRepo) creditNotesOf(tx *gorm.DB, ids []string) (map[string][]invoices.CreditNoteRef, error) {
+	var rows []invoiceModel
+	if err := tx.Where("credits_invoice_id IN ? AND status = ?", ids, string(invoices.Issued)).
+		Order("issue_date, number").Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("invoiceRepo credit notes: %w", err)
+	}
+	if len(rows) == 0 {
+		return map[string][]invoices.CreditNoteRef{}, nil
+	}
+	noteIDs := make([]string, len(rows))
+	for i, m := range rows {
+		noteIDs[i] = m.ID
+	}
+	lines, err := r.linesOf(tx, noteIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]invoices.CreditNoteRef{}
+	for _, m := range rows {
+		note := invoiceFromModel(m, lines[m.ID])
+		out[*m.CreditsInvoiceID] = append(out[*m.CreditsInvoiceID], invoices.CreditNoteRef{
+			ID: m.ID, Number: m.Number, IssueDate: *note.IssueDate, GrossMinor: note.Totals().Gross,
+		})
+	}
+	return out, nil
+}
+
+func (r *InvoiceRepo) numbersOf(tx *gorm.DB, ids []string) (map[string]string, error) {
+	out := map[string]string{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	var rows []invoiceModel
+	if err := tx.Select("id", "number").Where("id IN ?", ids).Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("invoiceRepo credited numbers: %w", err)
+	}
+	for _, m := range rows {
+		out[m.ID] = m.Number
+	}
+	return out, nil
+}
+
+func (r *InvoiceRepo) linesOf(tx *gorm.DB, ids []string) (map[string][]invoices.Line, error) {
 	var lines []invoiceLineModel
 	if err := tx.Where("invoice_id IN ?", ids).Order("invoice_id, position").Find(&lines).Error; err != nil {
 		return nil, fmt.Errorf("invoiceRepo lines: %w", err)
@@ -238,11 +385,7 @@ func (r *InvoiceRepo) withLines(tx *gorm.DB, rows []invoiceModel) ([]invoices.In
 			ProductID: l.ProductID, SKUID: l.SKUID, LedgerAccountID: l.LedgerAccountID,
 		})
 	}
-	out := make([]invoices.Invoice, len(rows))
-	for i, m := range rows {
-		out[i] = invoiceFromModel(m, byInvoice[m.ID])
-	}
-	return out, nil
+	return byInvoice, nil
 }
 
 func invoiceToModel(inv *invoices.Invoice) invoiceModel {
@@ -254,7 +397,7 @@ func invoiceToModel(inv *invoices.Invoice) invoiceModel {
 		BillToPostcode: b.Postcode, BillToCity: b.City, BillToCountry: b.Country, BillToEmail: b.Email, BillToVATNumber: b.VATNumber,
 		Reference: inv.Reference, Currency: inv.Currency, PricesIncludeTax: inv.PricesIncludeTax, Language: inv.Language,
 		IssueDate: inv.IssueDate, DueDate: inv.DueDate, PaymentTermDays: inv.PaymentTermDays, Notes: inv.Notes,
-		CreatedAt: inv.CreatedAt, UpdatedAt: inv.UpdatedAt,
+		CreditsInvoiceID: inv.CreditsInvoiceID, CreatedAt: inv.CreatedAt, UpdatedAt: inv.UpdatedAt,
 	}
 }
 
@@ -271,7 +414,7 @@ func invoiceFromModel(m invoiceModel, lines []invoices.Line) invoices.Invoice {
 		},
 		Reference: m.Reference, Currency: m.Currency, PricesIncludeTax: m.PricesIncludeTax, Language: m.Language,
 		IssueDate: utcDate(m.IssueDate), DueDate: utcDate(m.DueDate), PaymentTermDays: m.PaymentTermDays, Notes: m.Notes,
-		Lines: lines, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
+		Lines: lines, CreditsInvoiceID: m.CreditsInvoiceID, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
 	}
 }
 
