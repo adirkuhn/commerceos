@@ -18,11 +18,58 @@ func TestParseModule(t *testing.T) {
 	assert.ErrorIs(t, err, settings.ErrUnknownModule)
 }
 
-func TestModuleCatalog_CoreIsMandatory(t *testing.T) {
-	for _, id := range []settings.Module{settings.ModuleContacts, settings.ModuleSales, settings.ModuleCatalog} {
-		assert.True(t, settings.ModuleInfo(id).Mandatory, id)
+func TestModuleCatalog_EveryModuleIsOptional(t *testing.T) {
+	for _, d := range settings.Modules() {
+		set := settings.NewModuleSet(nil)
+		require.NoError(t, turnOffDependants(set, d.ID), d.ID)
+		assert.NoError(t, set.Change(d.ID, false), d.ID)
+		assert.False(t, set.Enabled(d.ID), d.ID)
 	}
-	assert.False(t, settings.ModuleInfo(settings.ModuleMarketing).Mandatory)
+}
+
+// turnOffDependants turns off everything that builds on id, deepest first.
+func turnOffDependants(set settings.ModuleSet, id settings.Module) error {
+	for _, other := range settings.NeededBy(id) {
+		if err := turnOffDependants(set, other); err != nil {
+			return err
+		}
+		if err := set.Change(other, false); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func TestModuleCatalog_Requirements(t *testing.T) {
+	cases := map[settings.Module][]settings.Module{
+		settings.ModuleContacts:  nil,
+		settings.ModuleCatalog:   nil,
+		settings.ModuleSales:     {settings.ModuleContacts, settings.ModuleCatalog},
+		settings.ModuleInvoices:  {settings.ModuleContacts},
+		settings.ModuleChannels:  {settings.ModuleSales},
+		settings.ModuleWarehouse: {settings.ModuleSales},
+		settings.ModuleBuying:    {settings.ModuleWarehouse, settings.ModuleContacts},
+		settings.ModuleFinancial: {settings.ModuleInvoices},
+		settings.ModuleMarketing: {settings.ModuleSales},
+		settings.ModuleReports:   {settings.ModuleSales},
+		settings.ModuleAssistant: nil,
+	}
+	for id, want := range cases {
+		assert.Equal(t, want, settings.ModuleInfo(id).Requires, id)
+	}
+}
+
+func TestNeededBy(t *testing.T) {
+	assert.Equal(t, []settings.Module{settings.ModuleChannels, settings.ModuleWarehouse, settings.ModuleMarketing, settings.ModuleReports}, settings.NeededBy(settings.ModuleSales))
+	assert.Equal(t, []settings.Module{settings.ModuleSales, settings.ModuleInvoices, settings.ModuleBuying}, settings.NeededBy(settings.ModuleContacts))
+	assert.Empty(t, settings.NeededBy(settings.ModuleAssistant))
+}
+
+func TestModuleSet_TurningOffWhatOthersNeedIsRefused(t *testing.T) {
+	set := settings.NewModuleSet(nil)
+
+	assert.ErrorIs(t, set.Change(settings.ModuleContacts, false), settings.ErrModuleInUse)
+	assert.ErrorIs(t, set.Change(settings.ModuleSales, false), settings.ErrModuleInUse)
 }
 
 func TestNewModuleSet_DefaultsWhenNothingSaved(t *testing.T) {
@@ -39,12 +86,6 @@ func TestNewModuleSet_SavedChoicesWin(t *testing.T) {
 
 	assert.False(t, set.Enabled(settings.ModuleMarketing))
 	assert.True(t, set.Enabled(settings.ModuleAssistant))
-}
-
-func TestNewModuleSet_MandatoryAlwaysOn(t *testing.T) {
-	set := settings.NewModuleSet(map[settings.Module]bool{settings.ModuleSales: false})
-
-	assert.True(t, set.Enabled(settings.ModuleSales))
 }
 
 func TestNewModuleSet_NeedsItsRequirements(t *testing.T) {
@@ -64,8 +105,8 @@ func TestModuleSet_Change(t *testing.T) {
 	}{
 		{"turn off optional", nil, settings.ModuleMarketing, false, nil},
 		{"turn on optional", nil, settings.ModuleAssistant, true, nil},
-		{"mandatory cannot be turned off", nil, settings.ModuleCatalog, false, settings.ErrModuleMandatory},
-		{"mandatory may be turned on", nil, settings.ModuleCatalog, true, nil},
+		{"turning on what is on", nil, settings.ModuleCatalog, true, nil},
+		{"assistant has no needs", nil, settings.ModuleAssistant, false, nil},
 		{"requirement off", map[settings.Module]bool{settings.ModuleWarehouse: false}, settings.ModuleBuying, true, settings.ErrModuleRequirementOff},
 		{"still needed by another", nil, settings.ModuleWarehouse, false, settings.ErrModuleInUse},
 		{"not needed once dependant is off", map[settings.Module]bool{settings.ModuleBuying: false}, settings.ModuleWarehouse, false, nil},
@@ -110,7 +151,7 @@ func TestModuleSet_List_InCatalogOrder(t *testing.T) {
 	assert.Equal(t, settings.ModuleContacts, list[0].ID)
 	for _, s := range list {
 		if s.ID == settings.ModuleBuying {
-			assert.Equal(t, []settings.Module{settings.ModuleWarehouse}, s.Requires)
+			assert.Equal(t, []settings.Module{settings.ModuleWarehouse, settings.ModuleContacts}, s.Requires)
 		}
 	}
 }

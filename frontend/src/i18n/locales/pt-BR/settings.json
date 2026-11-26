@@ -435,7 +435,6 @@
     "intro": "Escolha quais partes do CommerceOS sua loja usa. Um módulo desativado sai do menu, da busca e dos atalhos; os dados ficam guardados e voltam quando você o ativar de novo.",
     "readOnly": "Só proprietários e administradores podem alterar módulos.",
     "saveFailed": "Não foi possível alterar o módulo. Tente de novo.",
-    "alwaysOn": "Sempre ativo",
     "requires": "Precisa de: {{modules}}",
     "name": {
       "contacts": "Contatos",
@@ -462,7 +461,11 @@
       "assistant": "Peça ao assistente de IA para consultar dados ou preparar alterações. Precisa de uma conexão de IA.",
       "invoices": "Faturas de venda, faturas recorrentes e faturas de outros sistemas.",
       "financial": "Faturas e recibos recebidos, declaração de IVA, banco, contabilidade e ativos. Precisa de Faturas."
-    }
+    },
+    "neededBy": "Necessário para: {{modules}}",
+    "turnOffFirst": "Desative {{modules}} primeiro.",
+    "turnOnFirst": "Ative {{modules}} primeiro.",
+    "and": "e"
   },
   "vatCodes": {
     "title": "Códigos de IVA",

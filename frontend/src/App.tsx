@@ -12,7 +12,7 @@ import { DateFormatProvider } from './format/DateFormatProvider'
 import { AmountVisibilityProvider } from './format/amountVisibility'
 import { AppearanceProvider } from './theme/AppearanceProvider'
 import { ModulesProvider, useModules } from './modules/ModulesProvider'
-import { moduleIsOptional, pageAllowed } from './modules/modules'
+import { belongsToModule, pageAllowed } from './modules/modules'
 import type { ComponentType } from 'react'
 import type { NavItem } from './types'
 import { CompanyLanguage } from './i18n/CompanyLanguage'
@@ -54,7 +54,7 @@ function AppContent() {
   // answers 404) only to vanish.
   const { isOn, ready } = useModules()
   const page = (nav: NavItem, Component: ComponentType) => {
-    if (!ready && moduleIsOptional(nav)) return null
+    if (!ready && belongsToModule(nav)) return null
     return pageAllowed(nav, isOn) ? <Component /> : <NotFoundPage />
   }
   return (

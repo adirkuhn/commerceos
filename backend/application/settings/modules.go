@@ -80,9 +80,6 @@ func (uc *UpdateModuleUseCase) Execute(ctx context.Context, module string, enabl
 			return err
 		}
 		out = set.List()
-		if settingsDomain.ModuleInfo(id).Mandatory {
-			return nil // always on; nothing to store
-		}
 		if err := uc.repo.SetChoice(ctx, id, enabled, time.Now().UTC()); err != nil {
 			return err
 		}

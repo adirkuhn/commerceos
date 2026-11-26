@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { isOnFor, moduleIsOptional, moduleOfPage, pageAllowed, type ModuleState } from '../modules'
+import { belongsToModule, isOnFor, moduleOfPage, pageAllowed, type ModuleState } from '../modules'
 
-const state = (id: ModuleState['id'], enabled: boolean): ModuleState => ({ id, enabled, mandatory: false, requires: [] })
+const state = (id: ModuleState['id'], enabled: boolean): ModuleState => ({ id, enabled, requires: [], needed_by: [] })
 
 describe('moduleOfPage', () => {
   it('maps pages to their module', () => {
@@ -47,11 +47,12 @@ describe('pageAllowed', () => {
   })
 })
 
-describe('moduleIsOptional', () => {
+describe('belongsToModule', () => {
   it('is true for pages of modules a shop can turn off', () => {
-    expect(moduleIsOptional('promotions')).toBe(true)
-    expect(moduleIsOptional('reports-overview')).toBe(true)
-    expect(moduleIsOptional('sales-orders')).toBe(false)
-    expect(moduleIsOptional('settings')).toBe(false)
+    expect(belongsToModule('promotions')).toBe(true)
+    expect(belongsToModule('reports-overview')).toBe(true)
+    expect(belongsToModule('sales-orders')).toBe(true)
+    expect(belongsToModule('customers')).toBe(true)
+    expect(belongsToModule('settings')).toBe(false)
   })
 })

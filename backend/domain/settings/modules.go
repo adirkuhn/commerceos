@@ -7,8 +7,8 @@ import (
 	"github.com/adirkuhn/commerceos/domain/errs"
 )
 
-// Module is a part of CommerceOS a shop can turn on or off. The core
-// (contacts, sales, catalog) is always on.
+// Module is a part of CommerceOS a shop can turn on or off. Every module
+// is optional; some build on others (Requires).
 type Module string
 
 const (
@@ -27,34 +27,33 @@ const (
 
 var (
 	ErrUnknownModule        = errs.New("MODULE_UNKNOWN", "unknown module")
-	ErrModuleMandatory      = errs.New("MODULE_MANDATORY", "this module is always on")
 	ErrModuleRequirementOff = errs.New("MODULE_REQUIREMENT_OFF", "turn on the modules this one builds on first")
 	ErrModuleInUse          = errs.New("MODULE_IN_USE", "another module that is on builds on this one")
 )
 
 // ModuleDefinition is what CommerceOS knows about a module.
 type ModuleDefinition struct {
-	ID        Module
-	Mandatory bool
+	ID Module
 	// DefaultOn is the state of a shop that never chose.
 	DefaultOn bool
 	// Requires are the modules this one builds on.
 	Requires []Module
 }
 
-// The modules in menu order. AI, invoices and financial are off until a
-// shop turns them on.
+// The modules in menu order, with what each builds on. AI, invoices and
+// financial are off until a shop turns them on; the rest start on, as
+// every shop had them before modules could be turned off.
 var catalog = []ModuleDefinition{
-	{ID: ModuleContacts, Mandatory: true, DefaultOn: true},
-	{ID: ModuleSales, Mandatory: true, DefaultOn: true},
-	{ID: ModuleCatalog, Mandatory: true, DefaultOn: true},
-	{ID: ModuleInvoices},
-	{ID: ModuleChannels, DefaultOn: true},
-	{ID: ModuleWarehouse, DefaultOn: true},
-	{ID: ModuleBuying, DefaultOn: true, Requires: []Module{ModuleWarehouse}},
+	{ID: ModuleContacts, DefaultOn: true},
+	{ID: ModuleCatalog, DefaultOn: true},
+	{ID: ModuleSales, DefaultOn: true, Requires: []Module{ModuleContacts, ModuleCatalog}},
+	{ID: ModuleInvoices, Requires: []Module{ModuleContacts}},
+	{ID: ModuleChannels, DefaultOn: true, Requires: []Module{ModuleSales}},
+	{ID: ModuleWarehouse, DefaultOn: true, Requires: []Module{ModuleSales}},
+	{ID: ModuleBuying, DefaultOn: true, Requires: []Module{ModuleWarehouse, ModuleContacts}},
 	{ID: ModuleFinancial, Requires: []Module{ModuleInvoices}},
-	{ID: ModuleMarketing, DefaultOn: true},
-	{ID: ModuleReports, DefaultOn: true},
+	{ID: ModuleMarketing, DefaultOn: true, Requires: []Module{ModuleSales}},
+	{ID: ModuleReports, DefaultOn: true, Requires: []Module{ModuleSales}},
 	{ID: ModuleAssistant},
 }
 
@@ -100,15 +99,12 @@ func NewModuleSet(saved map[Module]bool) ModuleSet {
 	return ModuleSet{chosen: chosen}
 }
 
-// Enabled says whether the module is on: mandatory ones always are, others
-// when chosen (or on by default) and everything they build on is on too.
+// Enabled says whether the module is on: chosen (or on by default) and
+// everything it builds on is on too.
 func (s ModuleSet) Enabled(id Module) bool {
 	d := ModuleInfo(id)
 	if d.ID == "" {
 		return false
-	}
-	if d.Mandatory {
-		return true
 	}
 	on, ok := s.chosen[id]
 	if !ok {
@@ -132,12 +128,6 @@ func (s *ModuleSet) Change(id Module, enabled bool) error {
 	if d.ID == "" {
 		return ErrUnknownModule
 	}
-	if d.Mandatory {
-		if !enabled {
-			return ErrModuleMandatory
-		}
-		return nil
-	}
 	if enabled {
 		for _, r := range d.Requires {
 			if !s.Enabled(r) {
@@ -160,6 +150,17 @@ func (s ModuleSet) List() []ModuleState {
 	out := make([]ModuleState, 0, len(catalog))
 	for _, d := range catalog {
 		out = append(out, ModuleState{ModuleDefinition: d, Enabled: s.Enabled(d.ID)})
+	}
+	return out
+}
+
+// NeededBy lists the modules that build on id, in menu order.
+func NeededBy(id Module) []Module {
+	var out []Module
+	for _, d := range catalog {
+		if requires(d, id) {
+			out = append(out, d.ID)
+		}
 	}
 	return out
 }

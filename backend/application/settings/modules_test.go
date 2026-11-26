@@ -81,16 +81,19 @@ func TestUpdateModule_turnsOffAndRecordsEvent(t *testing.T) {
 	assert.Equal(t, map[string][2]any{"marketing": {true, false}}, e.Changes())
 }
 
-func TestUpdateModule_mandatoryOnIsANoOp(t *testing.T) {
-	repo := &stubModuleRepo{}
+func TestUpdateModule_theFormerCoreCanBeTurnedOff(t *testing.T) {
+	repo := &stubModuleRepo{saved: map[settingsDomain.Module]bool{
+		settingsDomain.ModuleSales: false, settingsDomain.ModuleInvoices: false, settingsDomain.ModuleBuying: false,
+	}}
 	outbox := &eventrecordtest.Outbox{}
 	uc := appsettings.NewUpdateModuleUseCase(newMockGormDB(t), repo, outbox)
 
-	_, err := uc.Execute(companyCtx(), "sales", true)
+	list, err := uc.Execute(companyCtx(), "contacts", false)
 
 	require.NoError(t, err)
-	assert.Empty(t, repo.setCall)
-	assert.Empty(t, outbox.Subjects())
+	assert.False(t, stateOf(list, settingsDomain.ModuleContacts))
+	assert.Equal(t, []settingsDomain.Module{settingsDomain.ModuleContacts}, repo.setCall)
+	assert.Len(t, outbox.Subjects(), 1)
 }
 
 func TestUpdateModule_errors(t *testing.T) {
@@ -102,7 +105,7 @@ func TestUpdateModule_errors(t *testing.T) {
 		want    error
 	}{
 		{"unknown", &stubModuleRepo{}, "nope", true, settingsDomain.ErrUnknownModule},
-		{"mandatory off", &stubModuleRepo{}, "catalog", false, settingsDomain.ErrModuleMandatory},
+		{"needed by sales", &stubModuleRepo{}, "catalog", false, settingsDomain.ErrModuleInUse},
 		{"in use", &stubModuleRepo{}, "warehouse", false, settingsDomain.ErrModuleInUse},
 		{"read fails", &stubModuleRepo{getErr: errBoom}, "marketing", false, errBoom},
 		{"write fails", &stubModuleRepo{setErr: errBoom}, "marketing", false, errBoom},

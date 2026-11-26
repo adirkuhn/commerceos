@@ -12,8 +12,8 @@ export function listModules(token: string): Promise<ModuleState[]> {
 }
 
 // PUT /settings/modules/{id} (owner/admin): returns the whole list, since
-// one change can affect others. A 422 carries MODULE_MANDATORY,
-// MODULE_REQUIREMENT_OFF or MODULE_IN_USE.
+// one change can affect others. A 422 carries MODULE_REQUIREMENT_OFF
+// or MODULE_IN_USE.
 export function updateModule(token: string, id: ModuleId, enabled: boolean): Promise<ModuleState[]> {
   return codedRequest<ModuleState[]>('PUT', url(`/${id}`), token, { enabled })
 }

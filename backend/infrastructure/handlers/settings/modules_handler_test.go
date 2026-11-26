@@ -48,10 +48,10 @@ func (s *stubUpdateModule) Execute(_ context.Context, module string, enabled boo
 
 type moduleEnvelope struct {
 	Data []struct {
-		ID        string   `json:"id"`
-		Enabled   bool     `json:"enabled"`
-		Mandatory bool     `json:"mandatory"`
-		Requires  []string `json:"requires"`
+		ID       string   `json:"id"`
+		Enabled  bool     `json:"enabled"`
+		Requires []string `json:"requires"`
+		NeededBy []string `json:"needed_by"`
 	} `json:"data"`
 	Error *struct {
 		Code string `json:"code"`
@@ -74,11 +74,12 @@ func TestListModulesHandler(t *testing.T) {
 	body := decodeModules(t, w.Body.Bytes())
 	require.Len(t, body.Data, len(settingsDomain.Modules()))
 	assert.Equal(t, "contacts", body.Data[0].ID)
-	assert.True(t, body.Data[0].Mandatory)
-	assert.NotNil(t, body.Data[0].Requires, "requires is always a list")
+	assert.Equal(t, []string{}, body.Data[0].Requires, "requires is always a list")
+	assert.Equal(t, []string{"sales", "invoices", "buying"}, body.Data[0].NeededBy)
 	for _, m := range body.Data {
 		if m.ID == "buying" {
-			assert.Equal(t, []string{"warehouse"}, m.Requires)
+			assert.Equal(t, []string{"warehouse", "contacts"}, m.Requires)
+			assert.Equal(t, []string{}, m.NeededBy)
 		}
 	}
 }
@@ -116,7 +117,7 @@ func TestUpdateModuleHandler_errors(t *testing.T) {
 		code   string
 	}{
 		{"/api/v1/settings/modules/nope", map[string]any{"enabled": true}, http.StatusNotFound, "MODULE_UNKNOWN"},
-		{"/api/v1/settings/modules/sales", map[string]any{"enabled": false}, http.StatusUnprocessableEntity, "MODULE_MANDATORY"},
+		{"/api/v1/settings/modules/sales", map[string]any{"enabled": false}, http.StatusUnprocessableEntity, "MODULE_IN_USE"},
 		{"/api/v1/settings/modules/warehouse", map[string]any{"enabled": false}, http.StatusUnprocessableEntity, "MODULE_IN_USE"},
 		{"/api/v1/settings/modules/marketing", "not json", http.StatusBadRequest, "INVALID_REQUEST"},
 	}

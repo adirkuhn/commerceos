@@ -433,7 +433,6 @@
     "intro": "Choose which parts of CommerceOS your shop uses. A module that is off leaves the menu, search and shortcuts; its data is kept and comes back when you turn it on again.",
     "readOnly": "Only owners and admins can change modules.",
     "saveFailed": "Could not change the module. Try again.",
-    "alwaysOn": "Always on",
     "requires": "Needs: {{modules}}",
     "name": {
       "contacts": "Contacts",
@@ -460,7 +459,11 @@
       "assistant": "Ask the AI assistant to look things up or prepare changes. Needs an AI connection.",
       "invoices": "Sales invoices, recurring invoices and invoices from other systems.",
       "financial": "Incoming invoices and receipts, VAT returns, bank, bookkeeping and assets. Needs Invoices."
-    }
+    },
+    "neededBy": "Needed by: {{modules}}",
+    "turnOffFirst": "Turn off {{modules}} first.",
+    "turnOnFirst": "Turn on {{modules}} first.",
+    "and": "and"
   },
   "vatCodes": {
     "title": "VAT codes",

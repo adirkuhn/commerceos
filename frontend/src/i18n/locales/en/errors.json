@@ -141,7 +141,6 @@
   "LINE_ITEM_ALREADY_LINKED": "This line item is already linked to a SKU.",
   "LINE_ITEM_NAME_REQUIRED": "Give the item a name.",
   "MODULE_IN_USE": "Another module that is on builds on this one. Turn that one off first.",
-  "MODULE_MANDATORY": "This module is always on.",
   "MODULE_OFF": "This part of CommerceOS is turned off for your shop.",
   "MODULE_REQUIREMENT_OFF": "Turn on the modules this one builds on first.",
   "MODULE_UNKNOWN": "Unknown module.",

@@ -56,14 +56,14 @@ vi.mock('../pages/SalesOrders', () => ({
 // a given URL (MemoryRouter's initialEntries) simulates a hard refresh on
 // that page -- the app must show that page, not fall back to Dashboard.
 describe('AppShell routing', () => {
-  it('shows the page matching the current URL on load (refresh-equivalent), not always Dashboard', () => {
+  it('shows the page matching the current URL on load (refresh-equivalent), not always Dashboard', async () => {
     render(
       <MemoryRouter initialEntries={['/sales-orders']}>
         <AppShell />
       </MemoryRouter>,
     )
 
-    expect(screen.getByText('SALES_ORDERS_PAGE')).toBeInTheDocument()
+    expect(await screen.findByText('SALES_ORDERS_PAGE')).toBeInTheDocument()
     expect(screen.queryByText('TODAY_PAGE')).not.toBeInTheDocument()
   })
 
@@ -102,8 +102,8 @@ describe('AppShell routing', () => {
 
   it('shows not-found for a page of a module the shop turned off', async () => {
     vi.mocked(listModules).mockResolvedValueOnce([
-      { id: 'sales', enabled: true, mandatory: true, requires: [] },
-      { id: 'reports', enabled: false, mandatory: false, requires: [] },
+      { id: 'sales', enabled: true, requires: [], needed_by: [] },
+      { id: 'reports', enabled: false, requires: [], needed_by: [] },
     ])
     render(
       <MemoryRouter initialEntries={['/sales-orders']}>
@@ -116,7 +116,7 @@ describe('AppShell routing', () => {
   })
 
   it('shows not-found on a report page when Reports is off', async () => {
-    vi.mocked(listModules).mockResolvedValueOnce([{ id: 'reports', enabled: false, mandatory: false, requires: [] }])
+    vi.mocked(listModules).mockResolvedValueOnce([{ id: 'reports', enabled: false, requires: [], needed_by: [] }])
     render(
       <MemoryRouter initialEntries={['/reports/customer-rfm']}>
         <AppShell />

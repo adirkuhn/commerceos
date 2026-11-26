@@ -9,8 +9,8 @@ vi.mock('../api', () => api)
 import { ModulesProvider, useModules } from '../ModulesProvider'
 
 const list = (marketing: boolean): ModuleState[] => [
-  { id: 'sales', enabled: true, mandatory: true, requires: [] },
-  { id: 'marketing', enabled: marketing, mandatory: false, requires: [] },
+  { id: 'sales', enabled: true, requires: [], needed_by: [] },
+  { id: 'marketing', enabled: marketing, requires: [], needed_by: [] },
 ]
 
 let ctx: ReturnType<typeof useModules>
