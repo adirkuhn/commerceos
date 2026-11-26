@@ -270,7 +270,11 @@
     "appearance": "Uiterlijk",
     "appearanceText": "Lettertype, kleuren en ruimte van de beheeromgeving",
     "modules": "Modules",
-    "modulesText": "Onderdelen van CommerceOS aan- of uitzetten"
+    "modulesText": "Onderdelen van CommerceOS aan- of uitzetten",
+    "vatCodes": "Btw-codes",
+    "vatCodesText": "Tarieven en rubrieken van de aangifte",
+    "chart": "Rekeningschema",
+    "chartText": "Grootboekrekeningen voor je boekhouding"
   },
   "security": {
     "open": "lm2 openen",
@@ -456,6 +460,68 @@
       "assistant": "Laat de AI-assistent dingen opzoeken of wijzigingen voorbereiden. Vereist een AI-koppeling.",
       "invoices": "Verkoopfacturen, periodieke facturen en facturen uit andere systemen.",
       "financial": "Inkomende facturen en bonnen, btw-aangifte, bank, boekhouding en activa. Werkt alleen met Facturen."
+    }
+  },
+  "vatCodes": {
+    "title": "Btw-codes",
+    "intro": "De btw-tarieven waaruit factuurregels kiezen, en de rubrieken van de btw-aangifte waar elk tarief in telt. Je kreeg de codes van je land toen je Facturen aanzette.",
+    "loading": "Btw-codes laden…",
+    "loadFailed": "Kon de btw-codes niet laden",
+    "none": "Nog geen btw-codes. Codes worden toegevoegd voor winkels in Nederland; zelf codes toevoegen komt later.",
+    "name": "Naam",
+    "rate": "Tarief",
+    "boxes": "Rubrieken",
+    "kind": {
+      "sales": "Verkoop",
+      "purchase": "Inkoop",
+      "journal": "Memoriaal"
+    }
+  },
+  "chart": {
+    "title": "Rekeningschema",
+    "intro": "Richt de grootboekrekeningen in waarop je boekhouding boekt. Begin met het standaardschema van je land en vink de delen aan die je nodig hebt, of begin leeg.",
+    "introSetUp": "De grootboekrekeningen waarop je boekhouding boekt.",
+    "loading": "Rekeningschema laden…",
+    "loadFailed": "Kon het rekeningschema niet laden",
+    "readOnly": "Alleen eigenaren en beheerders kunnen het rekeningschema inrichten.",
+    "startFrom": "Begin met",
+    "schemeHelp": "Het Nederlandse standaardschema, gebruikt door accountants en de Belastingdienst.",
+    "empty": "Leeg beginnen",
+    "emptyHelp": "Alleen de rekeningen die de boekhouding nodig heeft: bank, kas, debiteuren, crediteuren, btw, omzet en resultaat.",
+    "sectionsIntro": "Vink de delen van het schema aan die je nodig hebt. De rekeningen die de boekhouding nodig heeft komen er altijd bij.",
+    "accounts_one": "{{count}} rekening",
+    "accounts_other": "{{count}} rekeningen",
+    "setUp": "Rekeningschema inrichten",
+    "settingUp": "Bezig met inrichten…",
+    "setUpFailed": "Kon het rekeningschema niet inrichten",
+    "once": "Dit doe je één keer.",
+    "code": "Nummer",
+    "name": "Naam",
+    "usedFor": "Gebruikt voor",
+    "type": {
+      "fixed_assets": "Vaste activa",
+      "current_assets": "Vlottende activa",
+      "liquid_assets": "Liquide middelen",
+      "equity": "Eigen vermogen",
+      "provisions": "Voorzieningen",
+      "long_term_liabilities": "Langlopende schulden",
+      "current_liabilities": "Kortlopende schulden",
+      "revenue": "Omzet",
+      "cost_of_sales": "Kostprijs van de omzet",
+      "expenses": "Kosten",
+      "financial": "Financiële baten en lasten",
+      "taxes": "Belastingen"
+    },
+    "role": {
+      "debtors": "Openstaand bij klanten",
+      "creditors": "Openstaand bij leveranciers",
+      "vat_payable": "Te betalen btw",
+      "input_vat": "Terug te vragen btw",
+      "bank": "Bankrekening",
+      "cash": "Kas",
+      "sales": "Omzet",
+      "result": "Resultaat boekjaar",
+      "suspense": "Nog uit te zoeken"
     }
   }
 }

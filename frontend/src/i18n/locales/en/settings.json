@@ -270,7 +270,11 @@
     "appearance": "Appearance",
     "appearanceText": "Font, colours and spacing of the admin",
     "modules": "Modules",
-    "modulesText": "Turn parts of CommerceOS on or off"
+    "modulesText": "Turn parts of CommerceOS on or off",
+    "vatCodes": "VAT codes",
+    "vatCodesText": "Rates and VAT return boxes",
+    "chart": "Chart of accounts",
+    "chartText": "Ledger accounts for your bookkeeping"
   },
   "security": {
     "open": "Open lm2",
@@ -456,6 +460,68 @@
       "assistant": "Ask the AI assistant to look things up or prepare changes. Needs an AI connection.",
       "invoices": "Sales invoices, recurring invoices and invoices from other systems.",
       "financial": "Incoming invoices and receipts, VAT returns, bank, bookkeeping and assets. Needs Invoices."
+    }
+  },
+  "vatCodes": {
+    "title": "VAT codes",
+    "intro": "The VAT rates invoice lines pick from, and the boxes of the VAT return each one reports to. You got your country’s codes when you turned on Invoices.",
+    "loading": "Loading VAT codes…",
+    "loadFailed": "Could not load the VAT codes",
+    "none": "No VAT codes yet. Codes are added for shops in the Netherlands; adding your own comes later.",
+    "name": "Name",
+    "rate": "Rate",
+    "boxes": "Return boxes",
+    "kind": {
+      "sales": "Sales",
+      "purchase": "Purchases",
+      "journal": "Journal entries"
+    }
+  },
+  "chart": {
+    "title": "Chart of accounts",
+    "intro": "Set up the ledger accounts your bookkeeping posts to. Start from your country’s standard chart and tick the parts you need, or start empty.",
+    "introSetUp": "The ledger accounts your bookkeeping posts to.",
+    "loading": "Loading the chart of accounts…",
+    "loadFailed": "Could not load the chart of accounts",
+    "readOnly": "Only owners and admins can set up the chart of accounts.",
+    "startFrom": "Start from",
+    "schemeHelp": "The Dutch standard chart, used by accountants and the tax office.",
+    "empty": "Start empty",
+    "emptyHelp": "Only the accounts the books need: bank, cash, debtors, creditors, VAT, sales and result.",
+    "sectionsIntro": "Tick the parts of the chart you need. The accounts the books need are always added.",
+    "accounts_one": "{{count}} account",
+    "accounts_other": "{{count}} accounts",
+    "setUp": "Set up chart of accounts",
+    "settingUp": "Setting up…",
+    "setUpFailed": "Could not set up the chart of accounts",
+    "once": "You set it up once.",
+    "code": "Number",
+    "name": "Name",
+    "usedFor": "Used for",
+    "type": {
+      "fixed_assets": "Fixed assets",
+      "current_assets": "Current assets",
+      "liquid_assets": "Liquid assets",
+      "equity": "Equity",
+      "provisions": "Provisions",
+      "long_term_liabilities": "Long-term liabilities",
+      "current_liabilities": "Current liabilities",
+      "revenue": "Revenue",
+      "cost_of_sales": "Cost of sales",
+      "expenses": "Expenses",
+      "financial": "Financial income and expenses",
+      "taxes": "Taxes"
+    },
+    "role": {
+      "debtors": "Customer balances",
+      "creditors": "Supplier balances",
+      "vat_payable": "VAT to pay",
+      "input_vat": "VAT to claim back",
+      "bank": "Bank account",
+      "cash": "Cash",
+      "sales": "Sales",
+      "result": "Result for the year",
+      "suspense": "To sort out"
     }
   }
 }

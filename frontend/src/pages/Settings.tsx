@@ -1,5 +1,5 @@
 
-import { Blocks, Building2, Palette, Package, Truck, Globe, Zap, Shield, Bell, Plug, Percent, TrendingUp, PackageCheck } from 'lucide-react'
+import { BookOpen, Blocks, Building2, Palette, Receipt, Package, Truck, Globe, Zap, Shield, Bell, Plug, Percent, TrendingUp, PackageCheck } from 'lucide-react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -24,6 +24,10 @@ import { TaxSettingsSection } from '../settings/TaxSettingsSection'
 import { AppearanceSection } from '../settings/appearance/AppearanceSection'
 import { ModulesSection } from '../settings/ModulesSection'
 import { ShippingSettingsSection } from '../settings/ShippingSettingsSection'
+import { VatCodesSection } from '../bookkeeping/VatCodesSection'
+import { ChartSection } from '../bookkeeping/ChartSection'
+import { useModules } from '../modules/ModulesProvider'
+import type { ModuleId } from '../modules/modules'
 
 interface SettingSection {
   id: string
@@ -32,7 +36,10 @@ interface SettingSection {
   description: string
 }
 
-const SECTION_IDS = ['company', 'modules', 'appearance', 'integrations', 'inventory', 'fulfillment', 'shipping', 'localization', 'tax', 'pricing', 'automation', 'security', 'notifications'] as const
+const SECTION_IDS = ['company', 'modules', 'appearance', 'integrations', 'inventory', 'fulfillment', 'shipping', 'localization', 'tax', 'vat-codes', 'chart', 'pricing', 'automation', 'security', 'notifications'] as const
+
+// Sections that belong to a module show only while it is on.
+const SECTION_MODULE: Partial<Record<string, ModuleId>> = { 'vat-codes': 'invoices', chart: 'financial' }
 
 function sections(t: TFunction<['settings', 'common']>): SettingSection[] {
   return [
@@ -45,6 +52,8 @@ function sections(t: TFunction<['settings', 'common']>): SettingSection[] {
     { id: 'shipping', label: t('sections.shipping'), icon: Truck, description: t('sections.shippingText') },
     { id: 'localization', label: t('sections.localization'), icon: Globe, description: t('sections.localizationText') },
     { id: 'tax', label: t('sections.tax'), icon: Percent, description: t('sections.taxText') },
+    { id: 'vat-codes', label: t('sections.vatCodes'), icon: Receipt, description: t('sections.vatCodesText') },
+    { id: 'chart', label: t('sections.chart'), icon: BookOpen, description: t('sections.chartText') },
     { id: 'pricing', label: t('sections.pricing'), icon: TrendingUp, description: t('sections.pricingText') },
     { id: 'automation', label: t('sections.automation'), icon: Zap, description: t('sections.automationText') },
     { id: 'security', label: t('sections.security'), icon: Shield, description: t('sections.securityText') },
@@ -69,8 +78,10 @@ export default function Settings() {
   const navigate = useNavigate()
   const { t } = useTranslation(['settings', 'common'])
   const { open, exitTo } = useStackNavigation()
+  const { isOn } = useModules()
+  const shown = (id: string) => { const m = SECTION_MODULE[id]; return !m || isOn(m) }
   const [sectionSegment, connectionId] = subPathSegments(location.pathname, SETTINGS_PATH)
-  const activeSection: SectionId = (SECTION_IDS as readonly string[]).includes(sectionSegment) ? sectionSegment as SectionId : DEFAULT_SECTION
+  const activeSection: SectionId = (SECTION_IDS as readonly string[]).includes(sectionSegment) && shown(sectionSegment) ? sectionSegment as SectionId : DEFAULT_SECTION
   const setActiveSection = (id: SectionId) => {
     if (id !== activeSection) navigate(sectionPath(id))
   }
@@ -92,7 +103,7 @@ export default function Settings() {
           <p className="text-xs font-semibold text-ink">{t('title')}</p>
         </div>
         <nav className="flex-1 py-2 px-2">
-          {sections(t).map(s => {
+          {sections(t).filter(s => shown(s.id)).map(s => {
             const Icon = s.icon
             const active = activeSection === s.id
             return (
@@ -120,6 +131,10 @@ export default function Settings() {
         {activeSection === 'company' && <CompanyProfileSection />}
 
         {activeSection === 'modules' && <ModulesSection />}
+
+        {activeSection === 'vat-codes' && <VatCodesSection />}
+
+        {activeSection === 'chart' && <ChartSection />}
 
         {activeSection === 'appearance' && <AppearanceSection />}
 
