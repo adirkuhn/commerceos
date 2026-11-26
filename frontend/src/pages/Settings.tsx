@@ -1,5 +1,5 @@
 
-import { Building2, Palette, Package, Truck, Globe, Zap, Shield, Bell, Plug, Percent, TrendingUp, PackageCheck } from 'lucide-react'
+import { Blocks, Building2, Palette, Package, Truck, Globe, Zap, Shield, Bell, Plug, Percent, TrendingUp, PackageCheck } from 'lucide-react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -22,6 +22,7 @@ import { PricingMarginSection } from '../settings/PricingMarginSection'
 import { LocalizationSettingsSection } from '../settings/LocalizationSettingsSection'
 import { TaxSettingsSection } from '../settings/TaxSettingsSection'
 import { AppearanceSection } from '../settings/appearance/AppearanceSection'
+import { ModulesSection } from '../settings/ModulesSection'
 import { ShippingSettingsSection } from '../settings/ShippingSettingsSection'
 
 interface SettingSection {
@@ -31,11 +32,12 @@ interface SettingSection {
   description: string
 }
 
-const SECTION_IDS = ['company', 'appearance', 'integrations', 'inventory', 'fulfillment', 'shipping', 'localization', 'tax', 'pricing', 'automation', 'security', 'notifications'] as const
+const SECTION_IDS = ['company', 'modules', 'appearance', 'integrations', 'inventory', 'fulfillment', 'shipping', 'localization', 'tax', 'pricing', 'automation', 'security', 'notifications'] as const
 
 function sections(t: TFunction<['settings', 'common']>): SettingSection[] {
   return [
     { id: 'company', label: t('sections.company'), icon: Building2, description: t('sections.companyText') },
+    { id: 'modules', label: t('sections.modules'), icon: Blocks, description: t('sections.modulesText') },
     { id: 'appearance', label: t('sections.appearance'), icon: Palette, description: t('sections.appearanceText') },
     { id: 'integrations', label: t('sections.integrations'), icon: Plug, description: t('sections.integrationsText') },
     { id: 'inventory', label: t('sections.inventory'), icon: Package, description: t('sections.inventoryText') },
@@ -116,6 +118,8 @@ export default function Settings() {
       {/* Content */}
       <div className="flex-1 overflow-auto p-6">
         {activeSection === 'company' && <CompanyProfileSection />}
+
+        {activeSection === 'modules' && <ModulesSection />}
 
         {activeSection === 'appearance' && <AppearanceSection />}
 

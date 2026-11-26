@@ -264,7 +264,9 @@
     "tax": "Impostos",
     "taxText": "Classes e alíquotas de imposto",
     "appearance": "Aparência",
-    "appearanceText": "Fonte, cores e espaçamento do painel"
+    "appearanceText": "Fonte, cores e espaçamento do painel",
+    "modules": "Módulos",
+    "modulesText": "Ativar ou desativar partes do CommerceOS"
   },
   "security": {
     "open": "Abrir lm2",
@@ -417,5 +419,35 @@
     },
     "retryFailed": "Falha ao reprocessar o evento",
     "discardFailed": "Falha ao descartar o evento"
+  },
+  "modules": {
+    "title": "Módulos",
+    "intro": "Escolha quais partes do CommerceOS sua loja usa. Um módulo desativado sai do menu, da busca e dos atalhos; os dados ficam guardados e voltam quando você o ativar de novo.",
+    "readOnly": "Só proprietários e administradores podem alterar módulos.",
+    "saveFailed": "Não foi possível alterar o módulo. Tente de novo.",
+    "alwaysOn": "Sempre ativo",
+    "requires": "Precisa de: {{modules}}",
+    "name": {
+      "contacts": "Contatos",
+      "sales": "Vendas",
+      "catalog": "Catálogo",
+      "channels": "Canais de venda",
+      "warehouse": "Estoque",
+      "buying": "Compras",
+      "marketing": "Marketing",
+      "reports": "Relatórios",
+      "assistant": "Assistente de IA"
+    },
+    "text": {
+      "contacts": "Clientes e fornecedores.",
+      "sales": "Orçamentos e pedidos de venda.",
+      "catalog": "Produtos, tabela de preços e coleções.",
+      "channels": "Vendas pelo WooCommerce, Bol e outros canais, com o log de sincronização.",
+      "warehouse": "Separação, embalagem, estoque e depósitos.",
+      "buying": "Pedidos de compra, recebimento e o planejador de compras.",
+      "marketing": "Promoções, cupons, avaliações, mensagens e a newsletter.",
+      "reports": "Relatórios de vendas, produtos, clientes e estoque.",
+      "assistant": "Peça ao assistente de IA para consultar dados ou preparar alterações. Precisa de uma conexão de IA."
+    }
   }
 }

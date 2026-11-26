@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { canUseAssistant } from '../../assistant/format'
 import type { NavItem } from '../../types'
+import { isOnFor, pageAllowed, type IsModuleOn } from '../../modules/modules'
 
 export interface NavLink {
   id: NavItem
@@ -94,11 +95,14 @@ const R = {
 // set up once sit in a collapsed Setup group at the bottom.
 const REPORTS_LINK: NavLink = { id: 'reports-overview', get label() { return i18next.t('layout:group.reports') }, icon: BarChart3 }
 
+// Menu order (merge plan 2026-11): contacts, sales, warehouse, catalog,
+// buying, marketing, reports.
 const WORK_GROUPS: NavGroup[] = [
-  group('orders', () => i18next.t('layout:group.orders'), [L.salesOrders, L.quotes, L.customers]),
+  group('contacts', () => i18next.t('layout:group.contacts'), [L.customers, L.suppliers]),
+  group('sales', () => i18next.t('layout:group.sales'), [L.quotes, L.salesOrders, L.salesChannels]),
   group('warehouse', () => i18next.t('layout:group.warehouse'), [L.picking, L.packing, L.stockIssues, L.inventory, L.warehouses]),
   group('catalog', () => i18next.t('layout:group.catalog'), [L.products, L.priceList, L.collections, L.unmatchedSkus]),
-  group('buying', () => i18next.t('layout:group.buying'), [L.suppliers, L.procurement, L.purchasePlanner]),
+  group('buying', () => i18next.t('layout:group.buying'), [L.procurement, L.purchasePlanner]),
   group('marketing', () => i18next.t('layout:group.marketing'), [L.promotions, L.coupons, L.reviews, L.messageCenter, L.newsletter]),
   group('insight', () => i18next.t('layout:group.insight'), [REPORTS_LINK], { flat: true }),
 ]
@@ -128,15 +132,25 @@ const UNLISTED_TITLES: Partial<Record<NavItem, () => string>> = {
   shipping: () => i18next.t('layout:nav.shipping'),
 }
 
-export function navGroupsForRole(role?: string): NavGroup[] {
+// A copy of the group with other items; the label stays a getter so it
+// follows a language switch.
+function withItems(g: NavGroup, items: NavLink[]): NavGroup {
+  return Object.defineProperties({ ...g, items }, { label: { get: () => g.label, enumerable: true } })
+}
+
+// The menu for a role and the shop's modules: pages of a module that is
+// off are left out, and so are groups left empty.
+export function navGroupsForRole(role?: string, isOn: IsModuleOn = isOnFor(null)): NavGroup[] {
   const admin: NavLink[] = [
     ...(role === 'customer_owner' || role === 'super_admin' ? [USERS_LINK] : []),
     ...(role === 'super_admin' ? [SCHEDULED_JOBS_LINK, DEAD_LETTERS_LINK] : []),
     SETTINGS_LINK,
   ]
   const assistant = canUseAssistant(role) ? [group('assistant', () => i18next.t('layout:nav.assistant'), [ASSISTANT_LINK], { flat: true })] : []
-  const setup = group('setup', () => i18next.t('layout:group.setup'), [L.salesChannels, L.integrations, L.webhooks, L.syncLog, ...admin], { collapsedByDefault: true, pinned: true })
+  const setup = group('setup', () => i18next.t('layout:group.setup'), [L.integrations, L.webhooks, L.syncLog, ...admin], { collapsedByDefault: true, pinned: true })
   return [...assistant, ...WORK_GROUPS, setup]
+    .map(g => withItems(g, g.items.filter(i => pageAllowed(i.id, isOn))))
+    .filter(g => g.items.length > 0)
 }
 
 // The sidebar link to highlight for the current page -- every report page
@@ -149,7 +163,8 @@ export function sidebarActiveId(nav: NavItem): NavItem {
 // sidebar label.
 const TITLE_GROUPS: NavGroup[] = [
   group('reports', () => i18next.t('layout:group.reports'), REPORT_SECTIONS.flatMap(s => s.items), { qualifyTitles: true }),
-  ...navGroupsForRole('super_admin').filter(g => g.id !== 'insight'),
+  // Titles cover every page, whatever the shop's modules.
+  ...navGroupsForRole('super_admin', () => true).filter(g => g.id !== 'insight'),
 ]
 
 export function navTitle(nav: NavItem): string {

@@ -262,7 +262,9 @@
     "tax": "Tax",
     "taxText": "Tax classes and rates",
     "appearance": "Appearance",
-    "appearanceText": "Font, colours and spacing of the admin"
+    "appearanceText": "Font, colours and spacing of the admin",
+    "modules": "Modules",
+    "modulesText": "Turn parts of CommerceOS on or off"
   },
   "security": {
     "open": "Open lm2",
@@ -415,5 +417,35 @@
     },
     "retryFailed": "Failed to retry the event",
     "discardFailed": "Failed to discard the event"
+  },
+  "modules": {
+    "title": "Modules",
+    "intro": "Choose which parts of CommerceOS your shop uses. A module that is off leaves the menu, search and shortcuts; its data is kept and comes back when you turn it on again.",
+    "readOnly": "Only owners and admins can change modules.",
+    "saveFailed": "Could not change the module. Try again.",
+    "alwaysOn": "Always on",
+    "requires": "Needs: {{modules}}",
+    "name": {
+      "contacts": "Contacts",
+      "sales": "Sales",
+      "catalog": "Catalog",
+      "channels": "Sales channels",
+      "warehouse": "Warehouse",
+      "buying": "Buying",
+      "marketing": "Marketing",
+      "reports": "Reports",
+      "assistant": "AI assistant"
+    },
+    "text": {
+      "contacts": "Customers and suppliers.",
+      "sales": "Quotes and sales orders.",
+      "catalog": "Products, price list and collections.",
+      "channels": "Selling through WooCommerce, Bol and other channels, with the sync log.",
+      "warehouse": "Picking, packing, stock and warehouses.",
+      "buying": "Purchase orders, receiving and the purchase planner.",
+      "marketing": "Promotions, coupons, reviews, messages and the newsletter.",
+      "reports": "Sales, product, customer and stock reports.",
+      "assistant": "Ask the AI assistant to look things up or prepare changes. Needs an AI connection."
+    }
   }
 }

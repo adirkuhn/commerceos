@@ -11,6 +11,10 @@ import { AppProvider } from './context/AppContext'
 import { DateFormatProvider } from './format/DateFormatProvider'
 import { AmountVisibilityProvider } from './format/amountVisibility'
 import { AppearanceProvider } from './theme/AppearanceProvider'
+import { ModulesProvider, useModules } from './modules/ModulesProvider'
+import { moduleIsOptional, pageAllowed } from './modules/modules'
+import type { ComponentType } from 'react'
+import type { NavItem } from './types'
 import { CompanyLanguage } from './i18n/CompanyLanguage'
 import Sidebar from './components/layout/Sidebar'
 import Topbar from './components/layout/Topbar'
@@ -44,6 +48,14 @@ function GoToShortcuts() {
 }
 
 function AppContent() {
+  // A page of a module the shop turned off is not there. Pages of optional
+  // modules wait for the list, so they never load (and call an API that
+  // answers 404) only to vanish.
+  const { isOn, ready } = useModules()
+  const page = (nav: NavItem, Component: ComponentType) => {
+    if (!ready && moduleIsOptional(nav)) return null
+    return pageAllowed(nav, isOn) ? <Component /> : <NotFoundPage />
+  }
   return (
     <div className="flex h-screen bg-canvas overflow-hidden">
       <Sidebar />
@@ -51,11 +63,8 @@ function AppContent() {
         <Topbar />
         <main className="flex-1 overflow-y-auto bg-canvas">
           <Routes>
-            {PAGE_ROUTES.map(({ path, Component }) => (
-              <Route key={path} path={path} element={<Component />} />
-            ))}
-            {SUB_PAGE_ROUTES.map(({ path, Component }) => (
-              <Route key={path} path={path} element={<Component />} />
+            {[...PAGE_ROUTES, ...SUB_PAGE_ROUTES].map(({ nav, path, Component }) => (
+              <Route key={path} path={path} element={page(nav, Component)} />
             ))}
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
@@ -101,7 +110,9 @@ export function AppShell() {
       <DateFormatProvider token={token ?? ''}>
         <AppearanceProvider token={token ?? ''}>
           <AmountVisibilityProvider>
-            <AppContent />
+            <ModulesProvider token={token ?? ''}>
+              <AppContent />
+            </ModulesProvider>
           </AmountVisibilityProvider>
         </AppearanceProvider>
       </DateFormatProvider>

@@ -262,7 +262,9 @@
     "tax": "Belasting",
     "taxText": "Btw-klassen en -tarieven",
     "appearance": "Uiterlijk",
-    "appearanceText": "Lettertype, kleuren en ruimte van de beheeromgeving"
+    "appearanceText": "Lettertype, kleuren en ruimte van de beheeromgeving",
+    "modules": "Modules",
+    "modulesText": "Onderdelen van CommerceOS aan- of uitzetten"
   },
   "security": {
     "open": "lm2 openen",
@@ -415,5 +417,35 @@
     },
     "retryFailed": "Event opnieuw verwerken mislukt",
     "discardFailed": "Event verwijderen mislukt"
+  },
+  "modules": {
+    "title": "Modules",
+    "intro": "Kies welke onderdelen van CommerceOS je winkel gebruikt. Een module die uit staat verdwijnt uit het menu, zoeken en sneltoetsen; de gegevens blijven bewaard en komen terug als je hem weer aanzet.",
+    "readOnly": "Alleen eigenaren en beheerders kunnen modules wijzigen.",
+    "saveFailed": "De module kon niet worden gewijzigd. Probeer het opnieuw.",
+    "alwaysOn": "Altijd aan",
+    "requires": "Nodig: {{modules}}",
+    "name": {
+      "contacts": "Contacten",
+      "sales": "Verkoop",
+      "catalog": "Catalogus",
+      "channels": "Verkoopkanalen",
+      "warehouse": "Magazijn",
+      "buying": "Inkoop",
+      "marketing": "Marketing",
+      "reports": "Rapporten",
+      "assistant": "AI-assistent"
+    },
+    "text": {
+      "contacts": "Klanten en leveranciers.",
+      "sales": "Offertes en verkooporders.",
+      "catalog": "Producten, prijslijst en collecties.",
+      "channels": "Verkopen via WooCommerce, Bol en andere kanalen, met het synclogboek.",
+      "warehouse": "Picken, inpakken, voorraad en magazijnen.",
+      "buying": "Inkooporders, ontvangst en de inkoopplanner.",
+      "marketing": "Acties, kortingscodes, reviews, berichten en de nieuwsbrief.",
+      "reports": "Rapporten over verkoop, producten, klanten en voorraad.",
+      "assistant": "Laat de AI-assistent dingen opzoeken of wijzigingen voorbereiden. Vereist een AI-koppeling."
+    }
   }
 }

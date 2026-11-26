@@ -1,0 +1,49 @@
+import { test, expect, api, mintToken, API_BASE_URL } from './fixtures'
+
+// Settings > Modules: turning Marketing off takes its pages out of the
+// menu, its page URLs show not-found and its API answers 404; turning it
+// back on brings everything back. Restores the module whatever happens.
+test.describe('modules', () => {
+  test.afterEach(async ({ request }) => {
+    await api(request, mintToken(), '/settings/modules/marketing', { method: 'PUT', body: { enabled: true } })
+  })
+
+  test('turns Marketing off and on again', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/settings/modules')
+    const marketing = page.getByRole('switch', { name: 'Marketing' })
+    await expect(marketing).toBeVisible()
+    if (!(await marketing.isChecked())) await marketing.click()
+    await expect(marketing).toBeChecked()
+    await expect(page.getByText('Always on').first()).toBeVisible()
+
+    await marketing.click()
+    await expect(marketing).not.toBeChecked()
+    const nav = page.getByRole('navigation', { name: 'Main' })
+    await expect(nav.getByRole('button', { name: 'Marketing' })).toHaveCount(0)
+    await page.screenshot({ path: 'e2e-screenshots/modules-marketing-off.png' })
+
+    const res = await request.fetch(`${API_BASE_URL}/promotions`, {
+      headers: { Authorization: `Bearer ${mintToken()}` }, ignoreHTTPSErrors: true,
+    })
+    expect(res.status()).toBe(404)
+    expect((await res.json()).error.code).toBe('MODULE_OFF')
+
+    await page.goto('/promotions')
+    await expect(page.getByText(/page not found/i)).toBeVisible()
+
+    await page.goto('/settings/modules')
+    await page.getByRole('switch', { name: 'Marketing' }).click()
+    await expect(page.getByRole('switch', { name: 'Marketing' })).toBeChecked()
+    await expect(nav.getByRole('button', { name: 'Marketing' })).toBeVisible()
+  })
+
+  test('refuses to turn off the core or a module another one needs', async ({ request }) => {
+    const token = mintToken()
+    const core = await request.fetch(`${API_BASE_URL}/settings/modules/sales`, {
+      method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, data: { enabled: false }, ignoreHTTPSErrors: true,
+    })
+    expect(core.status()).toBe(422)
+    expect((await core.json()).error.code).toBe('MODULE_MANDATORY')
+  })
+})

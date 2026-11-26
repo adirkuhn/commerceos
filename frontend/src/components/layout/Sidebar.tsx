@@ -10,6 +10,7 @@ import type { NavItem } from '../../types'
 import { appEnv } from '../../config/appEnv'
 import { HOME_LINK, navGroupsForRole, roleLabel, sidebarActiveId, type NavGroup, type NavLink } from './navConfig'
 import { useLook } from '../../theme/useLook'
+import { useModules } from '../../modules/ModulesProvider'
 import { LOOKS, type Look } from '../../theme/lookPreference'
 
 // The rail: the look's rail colour in both appearances (navy for Ticket
@@ -32,7 +33,8 @@ export default function Sidebar() {
   // not the current page's item count, now that products are paginated.
   const { total } = useProducts(token ?? '', { page: 1, perPage: 1 })
 
-  const groups = navGroupsForRole(user?.role)
+  const { isOn } = useModules()
+  const groups = navGroupsForRole(user?.role, isOn)
   const activeId = sidebarActiveId(activeNav)
   const [open, setOpen] = useState(() => initiallyOpen(groups, activeId))
 

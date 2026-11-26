@@ -17,7 +17,9 @@
     "reportsSales": "Verkoop",
     "reportsProducts": "Producten",
     "reportsCustomers": "Klanten",
-    "reportsStock": "Voorraad"
+    "reportsStock": "Voorraad",
+    "contacts": "Contacten",
+    "sales": "Verkoop"
   },
   "nav": {
     "assistant": "Assistent",

@@ -17,7 +17,9 @@
     "reportsSales": "Sales",
     "reportsProducts": "Products",
     "reportsCustomers": "Customers",
-    "reportsStock": "Stock"
+    "reportsStock": "Stock",
+    "contacts": "Contacts",
+    "sales": "Sales"
   },
   "nav": {
     "assistant": "Assistant",

@@ -17,7 +17,9 @@
     "reportsSales": "Vendas",
     "reportsProducts": "Produtos",
     "reportsCustomers": "Clientes",
-    "reportsStock": "Estoque"
+    "reportsStock": "Estoque",
+    "contacts": "Contatos",
+    "sales": "Vendas"
   },
   "nav": {
     "assistant": "Assistente",

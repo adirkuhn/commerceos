@@ -1,3 +1,4 @@
+import { useModules } from '../../modules/ModulesProvider'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Image as ImageIcon, Tag } from 'lucide-react'
@@ -43,6 +44,8 @@ export function CloseToExpiryPanel({ token, state, onDiscard }: {
   const { t } = useTranslation(['inventory', 'common'])
   const { formatDate } = useDateFormat()
   const [saleFor, setSaleFor] = useState<CloseToExpiryBatch | null>(null)
+  // Clearance sales are promotions: only with the Marketing module on.
+  const marketing = useModules().isOn('marketing')
   const [started, setStarted] = useState<ClearanceCreated | null>(null)
   const { data, loading, error, actionError, seen } = state
 
@@ -105,7 +108,7 @@ export function CloseToExpiryPanel({ token, state, onDiscard }: {
           {data.items.map(b => (
             <BatchRow key={b.batch_id} batch={b} data={data} seen={seen} acting={state.actingId === b.batch_id}
               onMark={() => state.acknowledge(b)} onUndo={() => state.undo(b)}
-              onSale={() => { setStarted(null); setSaleFor(b) }} onDiscard={() => onDiscard(b)} />
+              onSale={marketing ? () => { setStarted(null); setSaleFor(b) } : undefined} onDiscard={() => onDiscard(b)} />
           ))}
         </ul>
       )}
@@ -134,7 +137,8 @@ function BatchRow({ batch: b, data, seen, acting, onMark, onUndo, onSale, onDisc
   acting: boolean
   onMark: () => void
   onUndo: () => void
-  onSale: () => void
+  // Absent when promotions are off: no sale controls.
+  onSale?: () => void
   onDiscard: () => void
 }) {
   const { t } = useTranslation('inventory')
@@ -186,7 +190,7 @@ function BatchRow({ batch: b, data, seen, acting, onMark, onUndo, onSale, onDisc
             {t('closeToExpiry.markSeen')}
           </button>
         )}
-        {b.clearance_promotion ? (
+        {onSale && (b.clearance_promotion ? (
           <Link to={`/promotions/${encodeURIComponent(b.clearance_promotion.id)}`}
             aria-label={t('closeToExpiry.onSale', { name: b.clearance_promotion.name })}
             title={t('closeToExpiry.onSale', { name: b.clearance_promotion.name })}
@@ -198,7 +202,7 @@ function BatchRow({ batch: b, data, seen, acting, onMark, onUndo, onSale, onDisc
             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-accent text-accent hover:bg-accent/10">
             <Tag size={12} aria-hidden /> {t('closeToExpiry.putOnSale')}
           </button>
-        )}
+        ))}
         <button type="button" onClick={onDiscard}
           className="px-2 py-1.5 rounded-lg text-xs font-medium text-danger hover:bg-danger/10">
           {t('expiry.discard')}
