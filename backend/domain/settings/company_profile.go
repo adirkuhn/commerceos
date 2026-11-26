@@ -2,13 +2,13 @@ package settings
 
 import (
 	"context"
-	"math/big"
 	"net/mail"
 	"net/url"
 	"regexp"
 	"strings"
 	"time"
 
+	"github.com/adirkuhn/commerceos/domain/bank"
 	"github.com/adirkuhn/commerceos/domain/errs"
 )
 
@@ -90,10 +90,8 @@ type CompanyProfileRepository interface {
 
 var (
 	vatPattern     = regexp.MustCompile(`^[A-Z]{2}[A-Z0-9]{2,13}$`)
-	ibanPattern    = regexp.MustCompile(`^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$`)
 	countryPattern = regexp.MustCompile(`^[A-Z]{2}$`)
-	bicPattern     = regexp.MustCompile(`^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$`)
-	// VAT and IBAN are commonly written with spaces, dots or dashes.
+	// VAT numbers are commonly written with spaces, dots or dashes.
 	separators = strings.NewReplacer(" ", "", ".", "", "-", "")
 )
 
@@ -113,9 +111,9 @@ func NewCompanyProfile(tenantID string, in CompanyProfileInput, now time.Time) (
 			City:        strings.TrimSpace(in.Address.City),
 			Country:     strings.ToUpper(strings.TrimSpace(in.Address.Country)),
 		},
-		IBAN:                strings.ToUpper(separators.Replace(in.IBAN)),
+		IBAN:                bank.NormalizeIBAN(in.IBAN),
 		BankAccountName:     strings.TrimSpace(in.BankAccountName),
-		BIC:                 strings.ToUpper(separators.Replace(in.BIC)),
+		BIC:                 bank.NormalizeBIC(in.BIC),
 		Website:             withScheme(strings.TrimSpace(in.Website)),
 		LegalForm:           strings.TrimSpace(in.LegalForm),
 		SmallBusinessScheme: in.SmallBusinessScheme,
@@ -137,13 +135,13 @@ func (p *CompanyProfile) validate() error {
 	if p.VATNumber != "" && !vatPattern.MatchString(p.VATNumber) {
 		return ErrInvalidVATNumber
 	}
-	if p.IBAN != "" && !isValidIBAN(p.IBAN) {
+	if p.IBAN != "" && !bank.ValidIBAN(p.IBAN) {
 		return ErrInvalidIBAN
 	}
 	if p.Address.Country != "" && !countryPattern.MatchString(p.Address.Country) {
 		return ErrInvalidCountryCode
 	}
-	if p.BIC != "" && !bicPattern.MatchString(p.BIC) {
+	if p.BIC != "" && !bank.ValidBIC(p.BIC) {
 		return ErrInvalidBIC
 	}
 	if p.Website != "" && !isWebAddress(p.Website) {
@@ -171,22 +169,4 @@ func isWebAddress(s string) bool {
 func isPlainEmail(s string) bool {
 	addr, err := mail.ParseAddress(s)
 	return err == nil && addr.Address == s && strings.Contains(s[strings.LastIndex(s, "@"):], ".")
-}
-
-// isValidIBAN checks the shape and the ISO 13616 mod-97 checksum.
-func isValidIBAN(iban string) bool {
-	if !ibanPattern.MatchString(iban) {
-		return false
-	}
-	rearranged := iban[4:] + iban[:4]
-	var digits strings.Builder
-	for _, r := range rearranged {
-		if r >= 'A' && r <= 'Z' {
-			digits.WriteString(big.NewInt(int64(r - 'A' + 10)).String())
-		} else {
-			digits.WriteRune(r)
-		}
-	}
-	n, ok := new(big.Int).SetString(digits.String(), 10)
-	return ok && new(big.Int).Mod(n, big.NewInt(97)).Int64() == 1
 }
