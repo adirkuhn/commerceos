@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-262 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+263 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -77,6 +77,7 @@ Payload (`events.EntityAction`):
 
 | Subject | Kind | Description | Payload |
 |---|---|---|---|
+| `bookkeeping.chart.set_up` | action | A shop set up its chart of accounts; entity_id is the tenant (data: scheme, empty for none; sections chosen; accounts created). | envelope |
 | `bookkeeping.vat_codes.seeded` | action | A shop got its country's VAT codes when Invoices was turned on; entity_id is the tenant (data: country, count). | envelope |
 
 ### channels

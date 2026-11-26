@@ -24,6 +24,7 @@ import (
 	genia "github.com/adirkuhn/commerceos/api/iam"
 	genintegrations "github.com/adirkuhn/commerceos/api/integrations"
 	geninventory "github.com/adirkuhn/commerceos/api/inventory"
+	genledger "github.com/adirkuhn/commerceos/api/ledger"
 	genmessagecenter "github.com/adirkuhn/commerceos/api/messagecenter"
 	genmoneybird "github.com/adirkuhn/commerceos/api/moneybird"
 	gennewsletter "github.com/adirkuhn/commerceos/api/newsletter"
@@ -508,6 +509,18 @@ func main() {
 	}))
 	bookkeepingGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleInvoices))
 	bookkeepinghandler.Register(bookkeepingGroup, db)
+
+	// The chart of accounts comes with Financial.
+	ledgerSpec, err := genledger.GetSpec()
+	if err != nil {
+		log.Fatalf("ledger: load openapi spec: %v", err)
+	}
+	ledgerGroup := v1.Group("")
+	ledgerGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(ledgerSpec, &ginmiddleware.Options{
+		SilenceServersWarning: true,
+	}))
+	ledgerGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
+	bookkeepinghandler.RegisterLedger(ledgerGroup, db, outboxRepo)
 
 	assistantGroup := v1.Group("")
 	assistantGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleAssistant))

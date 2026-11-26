@@ -1,0 +1,99 @@
+// Package ledger holds a shop's chart of accounts: the ledger accounts its
+// bookkeeping posts to, started from a standard scheme or empty.
+package ledger
+
+import (
+	"context"
+	"time"
+
+	"github.com/adirkuhn/commerceos/domain/errs"
+)
+
+var (
+	ErrUnknownScheme  = errs.New("CHART_UNKNOWN_SCHEME", "unknown chart of accounts")
+	ErrUnknownSection = errs.New("CHART_UNKNOWN_SECTION", "unknown section of the chart of accounts")
+	ErrAlreadySetUp   = errs.New("CHART_ALREADY_SET_UP", "the chart of accounts is already set up")
+)
+
+// Type groups accounts on the balance sheet and the profit and loss
+// statement.
+type Type string
+
+const (
+	FixedAssets         Type = "fixed_assets"
+	CurrentAssets       Type = "current_assets"
+	LiquidAssets        Type = "liquid_assets"
+	Equity              Type = "equity"
+	Provisions          Type = "provisions"
+	LongTermLiabilities Type = "long_term_liabilities"
+	CurrentLiabilities  Type = "current_liabilities"
+	Revenue             Type = "revenue"
+	CostOfSales         Type = "cost_of_sales"
+	Expenses            Type = "expenses"
+	FinancialIncome     Type = "financial"
+	Taxes               Type = "taxes"
+)
+
+var types = []Type{FixedAssets, CurrentAssets, LiquidAssets, Equity, Provisions, LongTermLiabilities,
+	CurrentLiabilities, Revenue, CostOfSales, Expenses, FinancialIncome, Taxes}
+
+func (t Type) Valid() bool {
+	for _, x := range types {
+		if x == t {
+			return true
+		}
+	}
+	return false
+}
+
+// Role marks an account the books rely on, such as debtors. Every chart
+// has one account per role.
+type Role string
+
+const (
+	RoleDebtors    Role = "debtors"
+	RoleCreditors  Role = "creditors"
+	RoleVATPayable Role = "vat_payable"
+	RoleInputVAT   Role = "input_vat"
+	RoleBank       Role = "bank"
+	RoleCash       Role = "cash"
+	RoleSales      Role = "sales"
+	RoleResult     Role = "result"
+	RoleSuspense   Role = "suspense"
+)
+
+// Account is one ledger account of a shop.
+type Account struct {
+	ID       string
+	TenantID string
+	// Code is the account number shown on reports.
+	Code string
+	Name string
+	Type Type
+	// Taxonomy is the account's code in the chart scheme, if any.
+	Taxonomy string
+	// Role is set on the accounts the books rely on.
+	Role     Role
+	Position int
+}
+
+// Setup records how a shop's chart was started.
+type Setup struct {
+	TenantID string
+	// Scheme is the chart scheme id, or "" for an empty chart.
+	Scheme  string
+	SetUpAt time.Time
+}
+
+// Repository stores a shop's accounts, scoped to the tenant in ctx by RLS.
+type Repository interface {
+	List(ctx context.Context) ([]Account, error)
+	CreateAll(ctx context.Context, accounts []Account) error
+}
+
+// SetupRepository stores how a shop's chart was started.
+type SetupRepository interface {
+	// Get returns nil when the chart is not set up yet.
+	Get(ctx context.Context) (*Setup, error)
+	Save(ctx context.Context, s Setup) error
+}

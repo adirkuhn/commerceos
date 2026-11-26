@@ -1,0 +1,173 @@
+openapi: 3.0.3
+info:
+  title: CommerceOS Chart of Accounts API
+  version: "1.0"
+  description: >
+    Admin-only (JWT). A shop's chart of accounts, set up once from a
+    standard chart (such as the Dutch RGS) or empty. Needs the Financial
+    module, else 404 MODULE_OFF.
+servers:
+  - url: /api/v1
+
+paths:
+  /chart:
+    get:
+      operationId: getChart
+      summary: Whether the chart is set up, and the standard charts to start from
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChartResponse'
+    post:
+      operationId: setUpChart
+      summary: Set up the chart of accounts, once
+      description: >
+        Creates one account per role (debtors, creditors, VAT to pay, input
+        VAT, bank, cash, sales, result for the year, to sort out) plus the
+        standard accounts of each chosen section. scheme "" is an empty
+        chart with only the role accounts, named in the shop's language.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetUpChartRequest'
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerAccountListResponse'
+        '409':
+          description: CHART_ALREADY_SET_UP
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: CHART_UNKNOWN_SCHEME or CHART_UNKNOWN_SECTION
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /ledger-accounts:
+    get:
+      operationId: listLedgerAccounts
+      summary: The shop's ledger accounts, in order
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerAccountListResponse'
+
+components:
+  schemas:
+    ChartSection:
+      type: object
+      required: [code, name, accounts, suggested]
+      properties:
+        code: { type: string, description: 'The section''s code in the scheme, e.g. WBedKan.' }
+        name: { type: string }
+        accounts: { type: integer, description: Standard accounts the section adds. }
+        suggested: { type: boolean, description: Ticked by default. }
+
+    ChartHeading:
+      type: object
+      required: [code, name, sections]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        sections:
+          type: array
+          items: { $ref: '#/components/schemas/ChartSection' }
+
+    ChartScheme:
+      type: object
+      required: [id, name, version, source, headings]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        version: { type: string }
+        source: { type: string, description: Where the scheme is published. }
+        headings:
+          type: array
+          items: { $ref: '#/components/schemas/ChartHeading' }
+
+    ChartSetup:
+      type: object
+      required: [scheme, set_up_at]
+      properties:
+        scheme: { type: string, description: The scheme id, empty for an empty chart. }
+        set_up_at: { type: string, format: date-time }
+
+    Chart:
+      type: object
+      required: [setup, schemes]
+      properties:
+        setup:
+          allOf: [{ $ref: '#/components/schemas/ChartSetup' }]
+          nullable: true
+          description: null until the chart is set up.
+        schemes:
+          type: array
+          items: { $ref: '#/components/schemas/ChartScheme' }
+          description: The standard charts for the shop's country.
+
+    ChartResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/Chart' }
+        error: { nullable: true }
+
+    SetUpChartRequest:
+      type: object
+      required: [scheme, sections]
+      properties:
+        scheme: { type: string, description: 'A scheme id, or "" for an empty chart.' }
+        sections:
+          type: array
+          items: { type: string }
+          description: Section codes of the scheme; must be empty for an empty chart.
+
+    LedgerAccountType:
+      type: string
+      enum: [fixed_assets, current_assets, liquid_assets, equity, provisions, long_term_liabilities, current_liabilities, revenue, cost_of_sales, expenses, financial, taxes]
+
+    LedgerAccount:
+      type: object
+      required: [id, code, name, type, taxonomy, role]
+      properties:
+        id: { type: string }
+        code: { type: string, description: The account number. }
+        name: { type: string }
+        type: { $ref: '#/components/schemas/LedgerAccountType' }
+        taxonomy: { type: string, description: The account's code in the scheme; empty without one. }
+        role:
+          type: string
+          enum: ['', debtors, creditors, vat_payable, input_vat, bank, cash, sales, result, suspense]
+          description: Set on the accounts the books rely on.
+
+    LedgerAccountListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/LedgerAccount' }
+        error: { nullable: true }
+
+    ErrorResponse:
+      type: object
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }

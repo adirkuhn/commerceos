@@ -503,5 +503,11 @@
   "CUSTOMER_INVALID_PAYMENT_TERM": "The payment term is 0 to 365 days.",
   "CUSTOMER_INVALID_DOCUMENT_LANGUAGE": "Pick English, Dutch or Portuguese for documents.",
   "SUPPLIER_INVALID_IBAN": "This IBAN isn’t valid.",
-  "SUPPLIER_INVALID_BIC": "A BIC has 8 or 11 letters and digits, like ABNANL2A."
+  "SUPPLIER_INVALID_BIC": "A BIC has 8 or 11 letters and digits, like ABNANL2A.",
+  "CHART_UNKNOWN_SCHEME": "Pick one of the charts on offer, or start empty.",
+  "CHART_UNKNOWN_SECTION": "One of the picked sections isn’t part of this chart.",
+  "CHART_ALREADY_SET_UP": "Your chart of accounts is already set up.",
+  "VAT_CODE_NAME_REQUIRED": "Give the VAT code a name.",
+  "VAT_CODE_INVALID_KIND": "A VAT code is for sales, purchases or journal entries.",
+  "VAT_CODE_INVALID_RATE": "The VAT rate is 0 to 100%."
 }

@@ -503,5 +503,11 @@
   "CUSTOMER_INVALID_PAYMENT_TERM": "O prazo de pagamento é de 0 a 365 dias.",
   "CUSTOMER_INVALID_DOCUMENT_LANGUAGE": "Escolha inglês, holandês ou português para os documentos.",
   "SUPPLIER_INVALID_IBAN": "Este IBAN não é válido.",
-  "SUPPLIER_INVALID_BIC": "Um BIC tem 8 ou 11 letras e números, como ABNANL2A."
+  "SUPPLIER_INVALID_BIC": "Um BIC tem 8 ou 11 letras e números, como ABNANL2A.",
+  "CHART_UNKNOWN_SCHEME": "Escolha um dos planos oferecidos ou comece vazio.",
+  "CHART_UNKNOWN_SECTION": "Uma das seções escolhidas não faz parte deste plano.",
+  "CHART_ALREADY_SET_UP": "Seu plano de contas já está configurado.",
+  "VAT_CODE_NAME_REQUIRED": "Dê um nome ao código de IVA.",
+  "VAT_CODE_INVALID_KIND": "Um código de IVA é para vendas, compras ou lançamentos manuais.",
+  "VAT_CODE_INVALID_RATE": "A alíquota de IVA vai de 0 a 100%."
 }
