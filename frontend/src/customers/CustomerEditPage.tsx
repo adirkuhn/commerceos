@@ -6,6 +6,8 @@ import type { Customer, CustomerInput, Address } from './types'
 import { apiErrorText } from '../api/apiErrorText'
 import { CustomerIdentityFields } from './identity/CustomerIdentityFields'
 import { CustomerShippingAddresses } from './shippingAddresses/CustomerShippingAddresses'
+import { CustomerInvoicingFields } from './invoicing/CustomerInvoicingFields'
+import { invoicingOf } from './invoicing/invoicing'
 import { customerName, emptyIdentity, identityComplete, identityFromCustomer, identityToInput, type IdentityDraft } from './identity/customerIdentity'
 
 // ── Customer Edit Page ───────────────────────────────────────────────────────
@@ -27,6 +29,7 @@ export function CustomerEditPage({ customer, onCreate, onUpdate, onClose }: Cust
   const [billing, setBilling] = useState<Address>({ ...emptyAddress(), ...customer?.billing })
   const [shipping, setShipping] = useState<Address>({ ...emptyAddress(), ...customer?.shipping })
   const [shipToBilling, setShipToBilling] = useState(customer?.ship_to_billing ?? false)
+  const [invoicing, setInvoicing] = useState(() => invoicingOf(customer))
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState('')
 
@@ -41,6 +44,7 @@ export function CustomerEditPage({ customer, onCreate, onUpdate, onClose }: Cust
     setBilling({ ...emptyAddress(), ...customer.billing })
     setShipping({ ...emptyAddress(), ...customer.shipping })
     setShipToBilling(customer.ship_to_billing ?? false)
+    setInvoicing(invoicingOf(customer))
     setHydrated(true)
   }
 
@@ -56,7 +60,7 @@ export function CustomerEditPage({ customer, onCreate, onUpdate, onClose }: Cust
       // their own); only a new one sends its first address.
       const input: CustomerInput = {
         ...identityToInput(identity, { withContactPerson: !customer }),
-        billing: { ...billing, ...billingCompany }, ship_to_billing: shipToBilling,
+        billing: { ...billing, ...billingCompany }, ship_to_billing: shipToBilling, invoicing,
         ...(!customer && !shipToBilling ? { shipping } : {}),
       }
       if (customer) {
@@ -126,6 +130,7 @@ export function CustomerEditPage({ customer, onCreate, onUpdate, onClose }: Cust
               {shipToBilling && <p className="text-2xs text-ink-4">{t('edit.shipsToBilling')}</p>}
               {!shipToBilling && !customer && <AddressFields kind="shipping" prefix="shipping" value={shipping} onChange={setShipping} bare />}
             </div>
+            <CustomerInvoicingFields value={invoicing} onChange={setInvoicing} />
           </form>
           {customer && !shipToBilling && <CustomerShippingAddresses customerId={customer.id} />}
         </div>

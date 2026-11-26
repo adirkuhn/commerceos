@@ -55,7 +55,23 @@
       "title": "Afleveradres"
     },
     "sameAsBilling": "Zelfde als factuuradres",
-    "shipsToBilling": "Goederen gaan naar het factuuradres."
+    "shipsToBilling": "Goederen gaan naar het factuuradres.",
+    "invoicing": {
+      "title": "Facturatie",
+      "attention": "Ter attentie van",
+      "reminderEmail": "E-mail voor herinneringen",
+      "sameAsBillingEmail": "Zelfde als het factuur-e-mailadres",
+      "iban": "IBAN van de klant",
+      "paymentTerm": "Betaaltermijn (dagen)",
+      "shopDefault": "Standaard van de winkel",
+      "language": "Taal van documenten",
+      "languages": {
+        "shopLanguage": "Taal van de winkel",
+        "english": "Engels",
+        "dutch": "Nederlands",
+        "portuguese": "Portugees"
+      }
+    }
   },
   "errors": {
     "unknown": "Onbekende fout"

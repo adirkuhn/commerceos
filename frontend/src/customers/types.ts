@@ -47,8 +47,26 @@ export interface Customer {
   is_paying_customer: boolean
   avatar_url?: string
   customer_note?: string
+  // Optional: older fixtures omit it.
+  invoicing?: CustomerInvoicing
   date_created: string
   date_modified: string
+}
+
+export type DocumentLanguage = '' | 'en' | 'nl' | 'pt-BR'
+
+// How a customer is invoiced. Invoices go to billing.email; empty fields
+// use the shop's defaults (backend: domain/customers.Invoicing).
+export interface CustomerInvoicing {
+  attention: string
+  // Empty: reminders go to billing.email.
+  reminder_email: string
+  // The customer's own account, to recognise their payments.
+  iban: string
+  // null: the shop's payment term.
+  payment_term_days: number | null
+  // '': the shop's language.
+  language: DocumentLanguage
 }
 
 export interface CustomerInput {
@@ -76,6 +94,8 @@ export interface CustomerInput {
   ship_to_billing?: boolean
   avatar_url?: string
   customer_note?: string
+  // Update: left out keeps it; sent, it replaces it whole.
+  invoicing?: CustomerInvoicing
 }
 
 // One of a customer's shipping addresses; exactly one is the default.

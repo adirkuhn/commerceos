@@ -126,4 +126,31 @@ describe('CustomerEditPage', () => {
     await waitFor(() => expect(onUpdate).toHaveBeenCalled())
     expect(onUpdate.mock.calls[0][1]).toMatchObject({ ship_to_billing: false })
   })
+
+  it('saves how a customer is invoiced', async () => {
+    const onUpdate = vi.fn().mockResolvedValue(company)
+    const invoiced: Customer = { ...company, invoicing: { attention: '', reminder_email: '', iban: '', payment_term_days: 30, language: 'nl' } }
+    render(<CustomerEditPage customer={invoiced} onCreate={vi.fn()} onUpdate={onUpdate} onClose={vi.fn()} />)
+
+    expect(screen.getByLabelText('Payment term (days)')).toHaveValue(30)
+    fireEvent.change(screen.getByLabelText('Customer IBAN'), { target: { value: 'NL91ABNA0417164300' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(onUpdate).toHaveBeenCalled())
+    expect(onUpdate.mock.calls[0][1]).toMatchObject({
+      invoicing: { attention: '', reminder_email: '', iban: 'NL91ABNA0417164300', payment_term_days: 30, language: 'nl' },
+    })
+  })
+
+  it('creates a customer with how it is invoiced', async () => {
+    const onCreate = vi.fn().mockResolvedValue(company)
+    render(<CustomerEditPage customer={null} onCreate={onCreate} onUpdate={vi.fn()} onClose={vi.fn()} />)
+
+    fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Ana' } })
+    fireEvent.change(screen.getByLabelText('Payment term (days)'), { target: { value: '14' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create customer' }))
+
+    await waitFor(() => expect(onCreate).toHaveBeenCalled())
+    expect(onCreate.mock.calls[0][0]).toMatchObject({ invoicing: { payment_term_days: 14, language: '' } })
+  })
 })
