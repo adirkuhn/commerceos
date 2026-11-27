@@ -5,7 +5,7 @@ import { CURRENCIES } from './productFormat'
 import { inputClass, labelClass } from './formStyles'
 import type { FlatSkuForm, SetFlatSkuField } from './flatSkuForm'
 import type { TaxPreview } from './skuTax'
-import type { TaxClass } from '../tax/types'
+import type { VatCode } from '../bookkeeping/types'
 import type { SKUStatus } from './types'
 
 interface FlatSkuPricingCardProps {
@@ -13,13 +13,13 @@ interface FlatSkuPricingCardProps {
   setField: SetFlatSkuField
   // Set once the SKU exists -- alternate barcodes hang off a real SKU id.
   currentSkuId: string | null
-  taxClasses: TaxClass[]
-  defaultTaxClass: TaxClass | null
+  vatCodes: VatCode[]
+  defaultVatCode: VatCode | null
   taxPreview: TaxPreview | null
 }
 
 // "Pricing & SKU" card of the flat single-SKU form.
-export function FlatSkuPricingCard({ form, setField, currentSkuId, taxClasses, defaultTaxClass, taxPreview }: FlatSkuPricingCardProps) {
+export function FlatSkuPricingCard({ form, setField, currentSkuId, vatCodes, defaultVatCode, taxPreview }: FlatSkuPricingCardProps) {
   const { scaleCode, currency } = form
   const { t } = useTranslation('pms')
   return (
@@ -57,7 +57,7 @@ export function FlatSkuPricingCard({ form, setField, currentSkuId, taxClasses, d
           />
           {taxPreview && (
             <p className="mt-1 text-2xs text-ink-4">
-              {t('sku.taxPreview', { currency, excl: taxPreview.exclusive.toFixed(2), incl: taxPreview.inclusive.toFixed(2), rate: taxPreview.ratePercent, country: taxPreview.country })}
+              {t('sku.taxPreview', { currency, excl: taxPreview.exclusive.toFixed(2), incl: taxPreview.inclusive.toFixed(2), rate: taxPreview.ratePercent, name: taxPreview.name })}
             </p>
           )}
         </div>
@@ -84,15 +84,15 @@ export function FlatSkuPricingCard({ form, setField, currentSkuId, taxClasses, d
           </select>
         </div>
         <div>
-          <label htmlFor="product-tax-class" className={labelClass}>{t('sku.taxClass')}</label>
+          <label htmlFor="product-vat-code" className={labelClass}>{t('sku.vatCode')}</label>
           <select
-            id="product-tax-class"
-            value={form.taxClassId ?? ''}
-            onChange={e => setField('taxClassId', e.target.value || null)}
+            id="product-vat-code"
+            value={form.vatCodeId ?? ''}
+            onChange={e => setField('vatCodeId', e.target.value || null)}
             className={inputClass}
           >
-            <option value="">{defaultTaxClass ? t('sku.tenantDefaultNamed', { name: defaultTaxClass.name }) : t('sku.tenantDefault')}</option>
-            {taxClasses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+            <option value="">{defaultVatCode ? t('sku.tenantDefaultNamed', { name: defaultVatCode.name }) : t('sku.tenantDefault')}</option>
+            {vatCodes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </div>
         <div>

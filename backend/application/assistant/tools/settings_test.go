@@ -10,7 +10,7 @@ import (
 
 	"github.com/adirkuhn/commerceos/application/assistant/tools"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
-	taxDomain "github.com/adirkuhn/commerceos/domain/tax"
+	"github.com/adirkuhn/commerceos/domain/vat"
 )
 
 type stubTenantSettings struct {
@@ -31,19 +31,12 @@ func (s stubCompany) Execute(context.Context) (*settingsDomain.CompanyProfile, e
 	return s.out, s.err
 }
 
-type stubTaxClasses struct {
-	out []taxDomain.TaxClass
+type stubVATCodes struct {
+	out []vat.Code
 	err error
 }
 
-func (s stubTaxClasses) Execute(context.Context) ([]taxDomain.TaxClass, error) { return s.out, s.err }
-
-type stubTaxRates struct {
-	out []taxDomain.TaxRate
-	err error
-}
-
-func (s stubTaxRates) Execute(context.Context) ([]taxDomain.TaxRate, error) { return s.out, s.err }
+func (s stubVATCodes) Execute(context.Context) ([]vat.Code, error) { return s.out, s.err }
 
 func TestGetTenantSettingsTool(t *testing.T) {
 	tool := tools.NewGetTenantSettingsTool(stubTenantSettings{out: &settingsDomain.TenantSettings{
@@ -82,27 +75,21 @@ func TestGetCompanyProfileTool_notSetUpYet(t *testing.T) {
 }
 
 func TestListTaxSettingsTool(t *testing.T) {
-	tool := tools.NewListTaxRatesTool(
-		stubTaxClasses{out: []taxDomain.TaxClass{{ID: "tc-std", Name: "Standard", IsDefault: true}, {ID: "tc-low", Name: "Reduced"}}},
-		stubTaxRates{out: []taxDomain.TaxRate{{TaxClassID: "tc-std", Country: "NL", RateBasisPoints: 2100}, {TaxClassID: "tc-low", Country: "NL", RateBasisPoints: 900}}},
-	)
+	tool := tools.NewListTaxRatesTool(stubVATCodes{out: []vat.Code{
+		{ID: "high", Name: "21% VAT", Kind: vat.Sales, RateBasisPoints: 2100, Active: true, IsDefault: true},
+		{ID: "low", Name: "9% VAT", Kind: vat.Sales, RateBasisPoints: 900, Active: true},
+		{ID: "in", Name: "Input VAT", Kind: vat.Purchase, RateBasisPoints: 2100, Active: true},
+		{ID: "old", Name: "Old", Kind: vat.Sales, RateBasisPoints: 600},
+	}})
 	assertStrictDefinition(t, tool, "list_tax_rates")
 
-	got := call(t, tool, `{"country":"nl"}`)
+	got := call(t, tool, `{}`)
 
-	classes := got["tax_classes"].([]any)
-	require.Len(t, classes, 2)
-	std := classes[0].(map[string]any)
-	assert.Equal(t, "Standard", std["name"])
-	assert.Equal(t, true, std["is_default"])
-	rates := std["rates"].([]any)
-	assert.Equal(t, map[string]any{"country": "NL", "rate_percent": 21.0}, rates[0])
-
-	got = call(t, tool, `{"country":"BE"}`)
-	assert.Empty(t, got["tax_classes"].([]any)[0].(map[string]any)["rates"])
+	codes := got["vat_codes"].([]any)
+	require.Len(t, codes, 2, "active sales codes only")
+	assert.Equal(t, map[string]any{"id": "high", "name": "21% VAT", "rate_percent": 21.0, "is_default": true}, codes[0])
 }
 
 func TestListTaxSettingsTool_errors(t *testing.T) {
-	assert.ErrorContains(t, callErr(t, tools.NewListTaxRatesTool(stubTaxClasses{err: errors.New("db down")}, stubTaxRates{}), `{}`), "db down")
-	assert.ErrorContains(t, callErr(t, tools.NewListTaxRatesTool(stubTaxClasses{}, stubTaxRates{err: errors.New("rates down")}), `{}`), "rates down")
+	assert.ErrorContains(t, callErr(t, tools.NewListTaxRatesTool(stubVATCodes{err: errors.New("db down")}), `{}`), "db down")
 }

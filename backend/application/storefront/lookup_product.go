@@ -35,7 +35,7 @@ type catalogEntry struct {
 	PriceMinorUnits     int64
 	SalePriceMinorUnits *int64
 	CurrencyCode        string
-	TaxClassID          *string
+	VATCodeID           *string
 }
 
 // StockLevelGetter is *application/inventory.GetSKUStockLevelUseCase
@@ -115,7 +115,7 @@ func lookupCatalogEntry(
 	}
 	return &catalogEntry{
 		SKUID: sku.ID, ProductName: product.Name, PriceMinorUnits: price,
-		SalePriceMinorUnits: salePrice, CurrencyCode: resolved.CurrencyCode, TaxClassID: sku.TaxClassID,
+		SalePriceMinorUnits: salePrice, CurrencyCode: resolved.CurrencyCode, VATCodeID: sku.VATCodeID,
 	}, nil
 }
 

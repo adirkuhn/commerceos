@@ -355,7 +355,7 @@ func Register(
 	pushProductToBolUC := appchannels.NewPushProductToBolUseCase(
 		db, connRepo, bolinfra.NewClientFactory(), encryptionSecret, productRepo, variantRepo, skuRepo, listingRepo, bolOverrideRepo, bolContentRepo, syncLogRepo, stockLevelUC,
 		appnotifications.NewDeliverNotificationUseCase(db, notificationRepo, repositories.NewNotificationPreferencesRepo(db), outboxRepo), repositories.NewOutboxRepository(db),
-		apptax.NewTaxRateResolver(repositories.NewTaxClassRepo(db), repositories.NewTaxRateRepo(db)),
+		apptax.NewTaxRateResolver(repositories.NewVATCodeRepo(db)),
 	)
 	syncStockToChannelsUC := appchannels.NewSyncStockToChannelsUseCase(
 		db, skuRepo, variantRepo, listingRepo, syncLogRepo, connRepo, wooFactory, stockLevelUC, encryptionSecret, pushProductToBolUC, repositories.NewOutboxRepository(db),
@@ -448,7 +448,7 @@ func Register(
 		appintegrations.NewSetWhatsAppAIParsingUseCase(db, connRepo, aiConnRepo, outboxRepo),
 		appintegrations.NewUpdateWhatsAppCredentialsUseCase(db, connRepo, encryptionSecret, outboxRepo),
 		appchannels.NewPreviewBolPricingUseCase(db, connRepo, bolinfra.NewClientFactory(), encryptionSecret, skuRepo, bolOverrideRepo,
-			apptax.NewTaxRateResolver(repositories.NewTaxClassRepo(db), repositories.NewTaxRateRepo(db))),
+			apptax.NewTaxRateResolver(repositories.NewVATCodeRepo(db))),
 	)
 	RegisterRoutes(rg, h)
 	RegisterPublicRoutes(root, h)

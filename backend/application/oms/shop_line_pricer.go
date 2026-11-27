@@ -13,7 +13,7 @@ type shopPricingSettings interface {
 }
 
 type shopTaxRates interface {
-	RateBasisPoints(ctx context.Context, taxClassID *string, country string) (int64, error)
+	RateBasisPoints(ctx context.Context, vatCodeID *string) (int64, error)
 }
 
 // ShopLinePricer prices a line at the shop's own price the way the shop
@@ -30,12 +30,12 @@ func NewShopLinePricer(settings shopPricingSettings, rates shopTaxRates) *ShopLi
 }
 
 // PriceLine returns the line's amounts and whether its total includes the VAT.
-func (p *ShopLinePricer) PriceLine(ctx context.Context, taxClassID *string, quantity, unitPriceMinorUnits int64) (omsDomain.LineAmounts, bool, error) {
+func (p *ShopLinePricer) PriceLine(ctx context.Context, vatCodeID *string, quantity, unitPriceMinorUnits int64) (omsDomain.LineAmounts, bool, error) {
 	s, err := p.settings.Get(ctx)
 	if err != nil {
 		return omsDomain.LineAmounts{}, false, fmt.Errorf("shopLinePricer: %w", err)
 	}
-	rate, err := p.rates.RateBasisPoints(ctx, taxClassID, s.DefaultTaxCountry)
+	rate, err := p.rates.RateBasisPoints(ctx, vatCodeID)
 	if err != nil {
 		return omsDomain.LineAmounts{}, false, fmt.Errorf("shopLinePricer: %w", err)
 	}

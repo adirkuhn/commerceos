@@ -227,13 +227,13 @@ function Pager({ data, onPage }: { data: CloseToExpiryList; onPage: (page: numbe
   )
 }
 
-// The sale dialog with the SKU's VAT resolved (its tax class, else the
-// shop's default, in the shop's tax country) -- loaded only once the dialog
+// The sale dialog with the SKU's VAT resolved (its VAT code, else the
+// shop's default) -- loaded only once the dialog
 // opens, not for every list render.
 function SaleDialog({ token, batch, onClose, onCreated }: {
   token: string; batch: CloseToExpiryBatch; onClose: () => void; onCreated: (created: ClearanceCreated) => void
 }) {
   const { tenantSettings, rateFor } = useSkuTaxContext()
-  const vat = { rateBasisPoints: rateFor(batch.tax_class_id)?.rate_basis_points ?? null, pricesIncludeTax: tenantSettings?.prices_include_tax ?? true }
+  const vat = { rateBasisPoints: rateFor(batch.vat_code_id)?.rate_basis_points ?? null, pricesIncludeTax: tenantSettings?.prices_include_tax ?? true }
   return <ClearancePromotionDialog token={token} batch={batch} vat={vat} onClose={onClose} onCreated={onCreated} />
 }

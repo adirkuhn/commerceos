@@ -38,10 +38,20 @@ func (s *stubVATRepo) CreateAll(_ context.Context, codes []vat.Code) error {
 	return nil
 }
 
-type stubSettings struct{ s settingsDomain.TenantSettings }
+type stubSettings struct {
+	s     settingsDomain.TenantSettings
+	saved *settingsDomain.TenantSettings
+}
 
-func (s *stubSettings) Get(context.Context) (*settingsDomain.TenantSettings, error)  { return &s.s, nil }
-func (s *stubSettings) Upsert(context.Context, *settingsDomain.TenantSettings) error { return nil }
+func (s *stubSettings) Get(context.Context) (*settingsDomain.TenantSettings, error) {
+	c := s.s
+	return &c, nil
+}
+func (s *stubSettings) Upsert(_ context.Context, x *settingsDomain.TenantSettings) error {
+	c := *x
+	s.saved, s.s = &c, c
+	return nil
+}
 
 type stubProfiles struct{ country string }
 

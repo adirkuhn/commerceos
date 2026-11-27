@@ -8,7 +8,7 @@ import type { UseMoneybirdSetup } from '../hooks/useMoneybirdSetup'
 import { CodedApiError } from '../../api/codedApiError'
 
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 't' }) }))
-vi.mock('../../tax/hooks/useTaxRates', () => ({ useTaxRates: () => ({ rates: [{ rate_basis_points: 2100 }, { rate_basis_points: 900 }, { rate_basis_points: 900 }] }) }))
+vi.mock('../../bookkeeping/useSalesVatCodes', () => ({ useSalesVatCodes: () => ({ codes: [{ rate_basis_points: 2100 }, { rate_basis_points: 900 }, { rate_basis_points: 900 }] }) }))
 vi.mock('../hooks/useMoneybirdSetup', () => ({ useMoneybirdSetup: vi.fn() }))
 import { useMoneybirdSetup } from '../hooks/useMoneybirdSetup'
 

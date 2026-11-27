@@ -6,6 +6,7 @@ import (
 	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	appchannels "github.com/adirkuhn/commerceos/application/channels"
@@ -14,6 +15,7 @@ import (
 	invDomain "github.com/adirkuhn/commerceos/domain/inventory"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	taxDomain "github.com/adirkuhn/commerceos/domain/tax"
+	"github.com/adirkuhn/commerceos/domain/vat"
 	"github.com/adirkuhn/commerceos/internal/crypto"
 )
 
@@ -32,8 +34,7 @@ type harness struct {
 	stock        *stubStockRecorder
 	media        *stubMediaUploader
 	mediaRepo    *stubMediaRepo
-	taxClassRepo *stubChannelsTaxClassRepo
-	taxRateRepo  *stubChannelsTaxRateRepo
+	vatCodes     *stubChannelsVATCodes
 	taxLinkRepo  *stubChannelsExternalTaxClassLinkRepo
 }
 
@@ -74,8 +75,7 @@ func newHarness(products []integrationsDomain.WooProduct) *harness {
 		stock:        &stubStockRecorder{},
 		media:        &stubMediaUploader{},
 		mediaRepo:    &stubMediaRepo{},
-		taxClassRepo: &stubChannelsTaxClassRepo{},
-		taxRateRepo:  &stubChannelsTaxRateRepo{},
+		vatCodes:     &stubChannelsVATCodes{codes: []vat.Code{{ID: "sales-high", Kind: vat.Sales, RateBasisPoints: 2100, Active: true, IsDefault: true}}},
 		taxLinkRepo:  &stubChannelsExternalTaxClassLinkRepo{},
 	}
 }
@@ -87,7 +87,7 @@ func (h *harness) newImportUseCase(t *testing.T, n int) *appchannels.ImportWooPr
 	return appchannels.NewImportWooProductsUseCase(
 		newMockGormDB(t, n), h.connRepo, h.wooFactory, testEncryptionSecret,
 		h.categoryRepo, h.productRepo, h.variantRepo, h.skuRepo, h.listingRepo, h.syncLogRepo, h.stock, h.media,
-		h.taxClassRepo, h.taxRateRepo, h.taxLinkRepo, &eventrecordtest.Outbox{},
+		h.vatCodes, h.taxLinkRepo, &eventrecordtest.Outbox{},
 	)
 }
 
@@ -494,13 +494,13 @@ func TestImportWooProducts_marksSKUVirtualWhenWooProductIsVirtual(t *testing.T) 
 
 // ── Tax class reconciliation ─────────────────────────────────────────────────
 
-func TestImportWooProducts_setsTaxClassFromWooTaxClassSlugCreatingItOnFirstSight(t *testing.T) {
+func TestImportWooProducts_linksAWooTaxClassToTheSalesCodeAtItsRate(t *testing.T) {
 	product := simpleWooProduct()
-	product.TaxClass = "reduced-rate"
+	product.TaxClass = "standard-rate"
 	product.TaxStatus = "taxable"
 	h := newHarness([]integrationsDomain.WooProduct{product})
 	h.wooClient.taxRates = []integrationsDomain.WooTaxRate{
-		{ID: "1", Country: "NL", Rate: "21.0000", Class: "reduced-rate"},
+		{ID: "1", Country: "NL", Rate: "21.0000", Class: "standard-rate"},
 	}
 
 	uc := h.newImportUseCase(t, 5)
@@ -510,14 +510,32 @@ func TestImportWooProducts_setsTaxClassFromWooTaxClassSlugCreatingItOnFirstSight
 	})
 
 	require.NoError(t, err)
-	require.Len(t, h.taxClassRepo.created, 1)
-	require.Equal(t, "Reduced Rate", h.taxClassRepo.created[0].Name)
-	require.Len(t, h.taxRateRepo.upserted, 1)
-	require.Equal(t, "NL", h.taxRateRepo.upserted[0].Country)
-	require.Equal(t, int32(2100), h.taxRateRepo.upserted[0].RateBasisPoints)
+	require.Empty(t, h.vatCodes.created, "the shop already has a 21% sales code")
+	require.Equal(t, "sales-high", h.taxLinkRepo.links["woocommerce|standard-rate"].VATCodeID)
 	require.Len(t, h.skuRepo.created, 1)
-	require.NotNil(t, h.skuRepo.created[0].TaxClassID)
-	require.Equal(t, h.taxClassRepo.created[0].ID, *h.skuRepo.created[0].TaxClassID)
+	require.Equal(t, "sales-high", *h.skuRepo.created[0].VATCodeID)
+}
+
+func TestImportWooProducts_addsASalesCodeForAWooRateTheShopLacks(t *testing.T) {
+	product := simpleWooProduct()
+	product.TaxClass = "reduced-rate"
+	h := newHarness([]integrationsDomain.WooProduct{product})
+	h.wooClient.taxRates = []integrationsDomain.WooTaxRate{
+		{ID: "1", Country: "NL", Rate: "9.0000", Class: "reduced-rate"},
+	}
+
+	uc := h.newImportUseCase(t, 5)
+
+	_, err := uc.Execute(context.Background(), appchannels.ImportWooProductsInput{
+		ConnectionID: "conn-1", DefaultWarehouseID: "wh-1", DefaultCurrency: "EUR",
+	})
+
+	require.NoError(t, err)
+	require.Len(t, h.vatCodes.created, 1)
+	assert.Equal(t, "Reduced Rate", h.vatCodes.created[0].Name)
+	assert.Equal(t, 900, h.vatCodes.created[0].RateBasisPoints)
+	assert.Equal(t, vat.Sales, h.vatCodes.created[0].Kind)
+	require.Equal(t, h.vatCodes.created[0].ID, *h.skuRepo.created[0].VATCodeID)
 }
 
 func TestImportWooProducts_reusesAnExistingExternalTaxClassLinkInsteadOfCreatingANewClass(t *testing.T) {
@@ -528,7 +546,7 @@ func TestImportWooProducts_reusesAnExistingExternalTaxClassLinkInsteadOfCreating
 		{ID: "1", Country: "NL", Rate: "21.0000", Class: "reduced-rate"},
 	}
 	h.taxLinkRepo.links = map[string]taxDomain.ExternalTaxClassLink{
-		"woocommerce|reduced-rate": {ID: "link-1", Provider: "woocommerce", ExternalSlug: "reduced-rate", TaxClassID: "existing-class-1"},
+		"woocommerce|reduced-rate": {ID: "link-1", Provider: "woocommerce", ExternalSlug: "reduced-rate", VATCodeID: "existing-class-1"},
 	}
 
 	uc := h.newImportUseCase(t, 5)
@@ -538,10 +556,10 @@ func TestImportWooProducts_reusesAnExistingExternalTaxClassLinkInsteadOfCreating
 	})
 
 	require.NoError(t, err)
-	require.Empty(t, h.taxClassRepo.created, "must not create a duplicate class when a link already exists")
+	require.Empty(t, h.vatCodes.created, "must not add a code when a link already exists")
 	require.Len(t, h.skuRepo.created, 1)
-	require.NotNil(t, h.skuRepo.created[0].TaxClassID)
-	require.Equal(t, "existing-class-1", *h.skuRepo.created[0].TaxClassID)
+	require.NotNil(t, h.skuRepo.created[0].VATCodeID)
+	require.Equal(t, "existing-class-1", *h.skuRepo.created[0].VATCodeID)
 }
 
 func TestImportWooProducts_storesWooTaxClassAndStatusOnSKUEvenWithNoRatesConfigured(t *testing.T) {
@@ -550,7 +568,7 @@ func TestImportWooProducts_storesWooTaxClassAndStatusOnSKUEvenWithNoRatesConfigu
 	product.TaxStatus = "taxable"
 	h := newHarness([]integrationsDomain.WooProduct{product})
 	// No tax rates fetched from Woo at all -- reconciliation short-circuits,
-	// TaxClassID stays nil (falls back to the tenant default), but the raw
+	// VATCodeID stays nil (falls back to the tenant default), but the raw
 	// Woo values are still recorded for traceability.
 	uc := h.newImportUseCase(t, 4)
 
@@ -560,7 +578,7 @@ func TestImportWooProducts_storesWooTaxClassAndStatusOnSKUEvenWithNoRatesConfigu
 
 	require.NoError(t, err)
 	require.Len(t, h.skuRepo.created, 1)
-	require.Nil(t, h.skuRepo.created[0].TaxClassID)
+	require.Nil(t, h.skuRepo.created[0].VATCodeID)
 	require.NotNil(t, h.skuRepo.created[0].WooTaxClassSlug)
 	require.Equal(t, "reduced-rate", *h.skuRepo.created[0].WooTaxClassSlug)
 	require.NotNil(t, h.skuRepo.created[0].WooTaxStatus)
@@ -584,8 +602,8 @@ func TestImportWooProducts_skipsStateSpecificAndCountrylessTaxRates(t *testing.T
 	})
 
 	require.NoError(t, err)
-	require.Len(t, h.taxRateRepo.upserted, 1)
-	require.Equal(t, "NL", h.taxRateRepo.upserted[0].Country)
+	require.Empty(t, h.vatCodes.created, "only the NL 21% row counts, and the shop has that code")
+	require.Equal(t, "sales-high", *h.skuRepo.created[0].VATCodeID)
 }
 
 // ── Category hierarchy ───────────────────────────────────────────────────────

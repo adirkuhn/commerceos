@@ -133,7 +133,7 @@ func TestListCloseToExpiry_IncludesCostTaxClassAndWeightPool(t *testing.T) {
 	cost, taxClass := int64(210), "tc-food"
 	list := &stubList{out: &appinventory.ListCloseToExpiryResult{Today: date("2026-10-12"),
 		Items: []invDomain.CloseToExpiryBatch{
-			{BatchID: "b-1", ExpiryDate: date("2026-10-30"), UnitCostMinorUnits: &cost, UnitCostSource: invDomain.UnitCostSourceBatch, TaxClassID: &taxClass},
+			{BatchID: "b-1", ExpiryDate: date("2026-10-30"), UnitCostMinorUnits: &cost, UnitCostSource: invDomain.UnitCostSourceBatch, VATCodeID: &taxClass},
 			{BatchID: "b-2", ExpiryDate: date("2026-10-30"), WeightPool: true},
 		}}}
 	r := newRouter(t, list, &stubAck{}, &stubAck{})
@@ -148,8 +148,8 @@ func TestListCloseToExpiry_IncludesCostTaxClassAndWeightPool(t *testing.T) {
 	assert.Equal(t, 210, *withCost.UnitCostMinorUnits)
 	require.NotNil(t, withCost.UnitCostSource)
 	assert.Equal(t, genstockexpiry.Batch, *withCost.UnitCostSource)
-	require.NotNil(t, withCost.TaxClassId)
-	assert.Equal(t, "tc-food", *withCost.TaxClassId)
+	require.NotNil(t, withCost.VatCodeId)
+	assert.Equal(t, "tc-food", *withCost.VatCodeId)
 	assert.False(t, withCost.WeightPool)
 	assert.Nil(t, pool.UnitCostMinorUnits)
 	assert.Nil(t, pool.UnitCostSource, "no cost known: no source")

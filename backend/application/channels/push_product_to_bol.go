@@ -173,7 +173,7 @@ func (uc *PushProductToBolUseCase) Execute(ctx context.Context, in PushProductTo
 		}
 
 		for _, pu := range pushes {
-			vat, err := uc.vatRates.RateBasisPoints(ctx, pu.SKU.TaxClassID, bolVATCountry)
+			vat, err := uc.vatRates.RateBasisPoints(ctx, pu.SKU.VATCodeID)
 			if err != nil {
 				return err
 			}

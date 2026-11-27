@@ -125,7 +125,7 @@ func (uc *UpdateCartItemsUseCase) Execute(ctx context.Context, token string, lin
 		items[i] = storefrontDomain.CartItem{
 			SKUID: r.entry.SKUID, SKUCode: r.line.SKUCode, ProductName: r.entry.ProductName,
 			Quantity: r.line.Quantity, PriceMinorUnits: r.entry.EffectivePriceMinorUnits(),
-			CurrencyCode: r.entry.CurrencyCode, TaxClassID: r.entry.TaxClassID,
+			CurrencyCode: r.entry.CurrencyCode, VATCodeID: r.entry.VATCodeID,
 		}
 	}
 

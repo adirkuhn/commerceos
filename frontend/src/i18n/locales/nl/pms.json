@@ -410,10 +410,10 @@
     "skuCode": "SKU-code",
     "skuCodePlaceholder": "bijv. SHIRT-ZWT-M",
     "skuStatus": "SKU-status",
-    "taxClass": "Btw-klasse",
-    "taxPreview": "Excl. btw: {{currency}} {{excl}} · Incl. btw: {{currency}} {{incl}} ({{rate}}% {{country}})",
-    "tenantDefault": "Standaard van het bedrijf",
-    "tenantDefaultNamed": "Standaard van het bedrijf ({{name}})"
+    "taxPreview": "Excl. btw: {{currency}} {{excl}} · Incl. btw: {{currency}} {{incl}} ({{name}})",
+    "tenantDefault": "Standaard van de winkel",
+    "tenantDefaultNamed": "Standaard van de winkel ({{name}})",
+    "vatCode": "Btw"
   },
   "skuStatus": {
     "active": "actief",

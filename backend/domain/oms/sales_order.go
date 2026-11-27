@@ -297,14 +297,14 @@ type SalesOrderLineItem struct {
 	SubtotalTaxMinorUnits int64
 	TotalMinorUnits       int64 // post-discount, Woo's line_items.total
 	TotalTaxMinorUnits    int64
-	// TaxClassID snapshots the SKU's tax classification at sale time (same
+	// VATCodeID snapshots the SKU's tax classification at sale time (same
 	// snapshot reasoning as Name/SKUCode) -- SubtotalTaxMinorUnits/
 	// TotalTaxMinorUnits are the tax amount as computed by whoever sent the
 	// order (POS, Woo, or the amount typed into a manual order); this is
 	// what that amount was classified under, for audit purposes. Nil when
 	// the SKU had no tax class set, or for line items created before this
 	// field existed.
-	TaxClassID *string
+	VATCodeID *string
 	// TotalIncludesTax says whether TotalMinorUnits already contains
 	// TotalTaxMinorUnits (lines priced with a tax-inclusive shop price:
 	// manual, quote, POS, Bol, WhatsApp, extras added while working the

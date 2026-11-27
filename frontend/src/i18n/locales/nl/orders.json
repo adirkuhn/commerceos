@@ -322,16 +322,12 @@
     "phone": "Telefoon",
     "needItems": "Voeg minstens één product toe.",
     "needWarehouse": "Kies een magazijn.",
-    "taxGap": {
-      "country": "Er is geen standaard belastingland ingesteld, dus deze order krijgt geen btw.",
-      "defaultClass": "Geen belastingklasse is als standaard gemarkeerd, dus producten op de bedrijfsstandaard en verzending krijgen geen btw.",
-      "rate": "De standaard belastingklasse heeft geen tarief voor {{country}}, dus producten daarop en verzending krijgen geen btw.",
-      "fix": "Stel het in bij Instellingen → Belasting"
-    },
     "billTo": "Factuur aan",
     "sheet": "Verkooporder",
     "inStock_one": "{{count}} op voorraad",
-    "inStock_other": "{{count}} op voorraad"
+    "inStock_other": "{{count}} op voorraad",
+    "noVat": "Er is nog geen btw ingesteld, dus deze order krijgt geen btw.",
+    "noVatFix": "Importeer de btw van je land via Instellingen → Btw"
   },
   "lineChanges": {
     "replacedBy": "Vervangen door {{product}} × {{quantity}}",

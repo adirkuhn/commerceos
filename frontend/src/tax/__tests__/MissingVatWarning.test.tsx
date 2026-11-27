@@ -5,10 +5,10 @@ import { describe, it, expect } from 'vitest'
 import { MissingVatWarning } from '../MissingVatWarning'
 
 describe('MissingVatWarning', () => {
-  it('names the products without a VAT rate and links to Settings -> Tax', () => {
+  it('names the products without VAT and links to Settings -> VAT', () => {
     render(<MemoryRouter><MissingVatWarning products={['Flocão de milho', 'Feijão preto']} /></MemoryRouter>)
-    expect(screen.getByRole('status')).toHaveTextContent('No VAT rate for Flocão de milho, Feijão preto')
-    expect(screen.getByRole('link', { name: 'Set it in Settings → Tax' })).toHaveAttribute('href', '/settings/tax')
+    expect(screen.getByRole('status')).toHaveTextContent('No VAT for Flocão de milho, Feijão preto')
+    expect(screen.getByRole('link', { name: 'Set your VAT in Settings → VAT' })).toHaveAttribute('href', '/settings/vat-codes')
   })
 
   it('shows nothing when every product has a rate', () => {

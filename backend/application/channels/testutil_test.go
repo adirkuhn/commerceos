@@ -31,6 +31,7 @@ import (
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	shippingDomain "github.com/adirkuhn/commerceos/domain/shipping"
 	taxDomain "github.com/adirkuhn/commerceos/domain/tax"
+	"github.com/adirkuhn/commerceos/domain/vat"
 )
 
 func strPtr(s string) *string { return &s }
@@ -1481,60 +1482,25 @@ func (s *stubUpdateSalesOrderUC) Execute(_ context.Context, id string, in appoms
 	return &omsDomain.SalesOrder{ID: id}, nil
 }
 
-// ── tax stubs (ImportWooProductsUseCase's class/rate/link reconciliation) ──
+// ── tax stubs (ImportWooProductsUseCase's VAT code/link reconciliation) ──
 
-type stubChannelsTaxClassRepo struct {
-	created   []taxDomain.TaxClass
-	createErr error
+// stubChannelsVATCodes holds the shop's VAT codes; created are the ones
+// the import added.
+type stubChannelsVATCodes struct {
+	codes   []vat.Code
+	created []vat.Code
 }
 
-func (s *stubChannelsTaxClassRepo) Create(_ context.Context, c *taxDomain.TaxClass) error {
-	if s.createErr != nil {
-		return s.createErr
+func (s *stubChannelsVATCodes) List(_ context.Context) ([]vat.Code, error) {
+	return append(append([]vat.Code(nil), s.codes...), s.created...), nil
+}
+func (s *stubChannelsVATCodes) CreateAll(_ context.Context, codes []vat.Code) error {
+	for i := range codes {
+		codes[i].ID = fmt.Sprintf("code-%d", len(s.created)+1)
+		s.created = append(s.created, codes[i])
 	}
-	if c.ID == "" {
-		c.ID = fmt.Sprintf("class-%d", len(s.created)+1)
-	}
-	s.created = append(s.created, *c)
 	return nil
 }
-func (s *stubChannelsTaxClassRepo) FindByID(_ context.Context, id string) (*taxDomain.TaxClass, error) {
-	for _, c := range s.created {
-		if c.ID == id {
-			cc := c
-			return &cc, nil
-		}
-	}
-	return nil, taxDomain.ErrTaxClassNotFound
-}
-func (s *stubChannelsTaxClassRepo) List(_ context.Context) ([]taxDomain.TaxClass, error) {
-	return s.created, nil
-}
-func (s *stubChannelsTaxClassRepo) Update(_ context.Context, _ *taxDomain.TaxClass) error { return nil }
-func (s *stubChannelsTaxClassRepo) Delete(_ context.Context, _ string) error              { return nil }
-
-type stubChannelsTaxRateRepo struct {
-	upserted  []taxDomain.TaxRate
-	upsertErr error
-}
-
-func (s *stubChannelsTaxRateRepo) Upsert(_ context.Context, r *taxDomain.TaxRate) error {
-	if s.upsertErr != nil {
-		return s.upsertErr
-	}
-	if r.ID == "" {
-		r.ID = fmt.Sprintf("rate-%d", len(s.upserted)+1)
-	}
-	s.upserted = append(s.upserted, *r)
-	return nil
-}
-func (s *stubChannelsTaxRateRepo) FindByID(_ context.Context, _ string) (*taxDomain.TaxRate, error) {
-	return nil, taxDomain.ErrTaxRateNotFound
-}
-func (s *stubChannelsTaxRateRepo) List(_ context.Context) ([]taxDomain.TaxRate, error) {
-	return s.upserted, nil
-}
-func (s *stubChannelsTaxRateRepo) Delete(_ context.Context, _ string) error { return nil }
 
 type stubChannelsExternalTaxClassLinkRepo struct {
 	links     map[string]taxDomain.ExternalTaxClassLink // key: provider+"|"+externalSlug

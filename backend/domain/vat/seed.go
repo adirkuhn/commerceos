@@ -1,5 +1,7 @@
 package vat
 
+import "sort"
+
 // text is a seeded name in the languages CommerceOS speaks.
 type text struct{ en, nl, pt string }
 
@@ -53,8 +55,18 @@ func SeedFor(country, language string) []Code {
 	for i, s := range src {
 		out = append(out, Code{
 			Key: s.key, Name: s.name.in(language), Kind: s.kind, RateBasisPoints: s.rate,
-			Boxes: append([]string(nil), s.boxes...), Active: true, Position: i,
+			Boxes: append([]string(nil), s.boxes...), Active: true, Position: i, IsDefault: s.key == "sales_high",
 		})
 	}
+	return out
+}
+
+// Countries are the countries whose codes a shop can import, sorted.
+func Countries() []string {
+	out := make([]string, 0, len(seeds))
+	for c := range seeds {
+		out = append(out, c)
+	}
+	sort.Strings(out)
 	return out
 }

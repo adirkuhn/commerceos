@@ -322,16 +322,12 @@
     "phone": "Phone",
     "needItems": "Add at least one product.",
     "needWarehouse": "Choose a warehouse.",
-    "taxGap": {
-      "country": "No default tax country is set, so this order gets no VAT.",
-      "defaultClass": "No tax class is marked as default, so products on the company default and shipping get no VAT.",
-      "rate": "The default tax class has no rate for {{country}}, so products on it and shipping get no VAT.",
-      "fix": "Set it up in Settings → Tax"
-    },
     "billTo": "Bill to",
     "sheet": "Sales order",
     "inStock_one": "{{count}} in stock",
-    "inStock_other": "{{count}} in stock"
+    "inStock_other": "{{count}} in stock",
+    "noVat": "No VAT is set up yet, so this order gets no VAT.",
+    "noVatFix": "Import your country’s VAT in Settings → VAT"
   },
   "lineChanges": {
     "replacedBy": "Replaced by {{product}} × {{quantity}}",

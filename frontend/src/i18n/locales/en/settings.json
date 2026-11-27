@@ -265,14 +265,12 @@
     "securityText": "SSO, 2FA, IP restrictions",
     "shipping": "Shipping",
     "shippingText": "Default shipping provider, sender and return addresses",
-    "tax": "Tax",
-    "taxText": "Tax classes and rates",
     "appearance": "Appearance",
     "appearanceText": "Font, colours and spacing of the admin",
     "modules": "Modules",
     "modulesText": "Turn parts of CommerceOS on or off",
-    "vatCodes": "VAT codes",
-    "vatCodesText": "Rates and VAT return boxes",
+    "vatCodes": "VAT",
+    "vatCodesText": "Your country, VAT codes and return boxes",
     "chart": "Chart of accounts",
     "chartText": "Ledger accounts for your bookkeeping"
   },
@@ -288,37 +286,6 @@
     "save": "Save inventory rules",
     "saveFailed": "Failed to save inventory rules",
     "title": "Sync & expiry rules"
-  },
-  "tax": {
-    "addClass": "Add tax class",
-    "addClassShort": "Add class",
-    "addRate": "Add rate",
-    "cannotUndo": "This cannot be undone.",
-    "classes": "Tax classes",
-    "country": "Country",
-    "default": "Default",
-    "defaultClass": "Default tax class",
-    "defaultCountry": "Default tax country",
-    "deleteClass": "Delete tax class",
-    "deleteClassFailed": "Failed to delete tax class",
-    "deleteClassTitle": "Delete tax class \"{{name}}\"?",
-    "deleteRateFailed": "Failed to delete tax rate",
-    "editClass": "Edit tax class",
-    "pricesIncludeTax": "Prices include tax",
-    "ratePercent": "Rate %",
-    "removeRate": "Remove rate",
-    "saveClassFailed": "Failed to save tax class",
-    "saveDefaults": "Save tax defaults",
-    "saveDefaultsFailed": "Failed to save tax defaults",
-    "saveRateFailed": "Failed to save tax rate",
-    "storeDefaults": "Store defaults",
-    "subtitle": "Tax classes and their per-country rates",
-    "makeDefault": "Make default",
-    "noDefaultClass": "No default VAT class. Products without their own VAT class get no VAT rate, so their orders and quotes are at 0%. Choose one with Make default.",
-    "defaultHasNoRate": "The default VAT class {{name}} has no rate for {{country}}. Products without their own VAT class get no VAT rate. Add a {{country}} rate to it.",
-    "noTaxCountry": "No tax country is set, so products get no VAT rate. Set it under Store defaults.",
-    "missingVat": "No VAT rate for {{products}}: these lines are at 0%.",
-    "missingVatFix": "Set it in Settings → Tax"
   },
   "title": "Settings",
   "unknownError": "Unknown error",
@@ -466,11 +433,11 @@
     "and": "and"
   },
   "vatCodes": {
-    "title": "VAT codes",
-    "intro": "The VAT rates invoice lines pick from, and the boxes of the VAT return each one reports to. You got your country’s codes when you turned on Invoices.",
+    "title": "VAT",
+    "intro": "Pick your country and import its VAT. Products, orders, quotes and invoices are taxed at these codes; each one reports to boxes of the VAT return.",
     "loading": "Loading VAT codes…",
     "loadFailed": "Could not load the VAT codes",
-    "none": "No VAT codes yet. Codes are added for shops in the Netherlands; adding your own comes later.",
+    "none": "No VAT set up yet: pick your country and import it.",
     "name": "Name",
     "rate": "Rate",
     "boxes": "Return boxes",
@@ -478,7 +445,17 @@
       "sales": "Sales",
       "purchase": "Purchases",
       "journal": "Journal entries"
-    }
+    },
+    "country": "Country",
+    "import": "Import VAT",
+    "update": "Update VAT",
+    "importing": "Importing…",
+    "importHelp": "Adds the country’s VAT codes you don’t have yet and makes it your shop’s tax country. Your own codes stay.",
+    "importFailed": "Could not import the VAT",
+    "default": "Default",
+    "pricesIncludeTax": "Product prices include VAT",
+    "pricesIncludeTaxHelp": "How you type product prices; each quote, order and invoice can still choose for itself.",
+    "pricesFailed": "Could not save the setting"
   },
   "chart": {
     "title": "Chart of accounts",
@@ -526,5 +503,9 @@
       "result": "Result for the year",
       "suspense": "To sort out"
     }
+  },
+  "tax": {
+    "missingVat": "No VAT for {{products}}: these lines are at 0%.",
+    "missingVatFix": "Set your VAT in Settings → VAT"
   }
 }

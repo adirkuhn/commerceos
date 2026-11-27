@@ -103,7 +103,7 @@ func (uc *PreviewBolPricingUseCase) Execute(ctx context.Context, in PreviewBolPr
 		if override, err = uc.overrideRepo.FindByProductAndConnection(ctx, in.ProductID, in.ConnectionID); err != nil {
 			return err
 		}
-		vat, err = uc.vatRates.RateBasisPoints(ctx, sku.TaxClassID, bolVATCountry)
+		vat, err = uc.vatRates.RateBasisPoints(ctx, sku.VATCodeID)
 		return err
 	})
 	if err != nil {

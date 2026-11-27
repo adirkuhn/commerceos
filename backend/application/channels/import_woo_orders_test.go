@@ -83,8 +83,8 @@ func ptrWooOrder(wo integrationsDomain.WooOrder) *integrationsDomain.WooOrder { 
 
 func TestImportWooOrders_createsANewOrderAndDecrementsStock(t *testing.T) {
 	h := newOrdersHarness(map[int][]integrationsDomain.WooOrder{1: {simpleWooOrder()}})
-	taxClassID := "tax-class-standard"
-	h.skuRepo.byCode["WID-A"] = pmsDomain.SKU{ID: "sku-1", SKUCode: "WID-A", TaxClassID: &taxClassID}
+	vatCodeID := "tax-class-standard"
+	h.skuRepo.byCode["WID-A"] = pmsDomain.SKU{ID: "sku-1", SKUCode: "WID-A", VATCodeID: &vatCodeID}
 	uc := h.newImportUseCase(t, 4)
 
 	result, err := uc.Execute(context.Background(), appchannels.ImportWooOrdersInput{
@@ -108,8 +108,8 @@ func TestImportWooOrders_createsANewOrderAndDecrementsStock(t *testing.T) {
 	require.NotNil(t, h.lineItemRepo.created[0].SKUID)
 	assert.Equal(t, "sku-1", *h.lineItemRepo.created[0].SKUID)
 	assert.Equal(t, int64(1000), h.lineItemRepo.created[0].PriceMinorUnits)
-	require.NotNil(t, h.lineItemRepo.created[0].TaxClassID)
-	assert.Equal(t, "tax-class-standard", *h.lineItemRepo.created[0].TaxClassID)
+	require.NotNil(t, h.lineItemRepo.created[0].VATCodeID)
+	assert.Equal(t, "tax-class-standard", *h.lineItemRepo.created[0].VATCodeID)
 	require.Len(t, h.stock.calls, 1)
 	assert.Equal(t, int64(2), h.stock.calls[0].Quantity)
 	require.Len(t, h.linkRepo.created, 1)
@@ -453,7 +453,7 @@ func TestImportWooOrders_importsAnUnmatchedLineItemUnlinkedInsteadOfDroppingIt(t
 	assert.Equal(t, int64(2), created.Quantity)
 	assert.Equal(t, int64(1000), created.PriceMinorUnits)
 	assert.Equal(t, omsDomain.StockStatusPending, created.StockStatus, "processing is stock-reducing -- a decrement is owed once this line is linked")
-	assert.Nil(t, created.TaxClassID, "no SKU to source a tax class from")
+	assert.Nil(t, created.VATCodeID, "no SKU to source a tax class from")
 	assert.Empty(t, h.stock.calls, "no SKU means nothing to decrement")
 	assert.Empty(t, result.Errors, "unlinked SKU is not a run failure -- it's surfaced via needs_sku_review, not result.Errors")
 	require.NotEmpty(t, h.salesOrderRepo.updateCalls, "order must be flagged for the Unmatched SKUs review page")
@@ -468,8 +468,8 @@ func TestImportWooOrders_blankWooSKU_fallsBackToMatchingByLineItemName(t *testin
 	order := simpleWooOrder()
 	order.LineItems[0].SKU = ""
 	h := newOrdersHarness(map[int][]integrationsDomain.WooOrder{1: {order}})
-	taxClassID := "tax-class-standard"
-	h.skuRepo.byProductName = map[string]pmsDomain.SKU{"Widget A": {ID: "sku-1", SKUCode: "WID-A", TaxClassID: &taxClassID}}
+	vatCodeID := "tax-class-standard"
+	h.skuRepo.byProductName = map[string]pmsDomain.SKU{"Widget A": {ID: "sku-1", SKUCode: "WID-A", VATCodeID: &vatCodeID}}
 	uc := h.newImportUseCase(t, 4)
 
 	result, err := uc.Execute(context.Background(), appchannels.ImportWooOrdersInput{
@@ -541,9 +541,9 @@ func TestImportWooOrders_skipsNonPositiveQuantityLineItemsButStillCreatesTheOrde
 		ProductID: 13, SKU: "WID-B", Name: "Widget B (refund adjustment)", Quantity: -1, Price: "10", Subtotal: "-10.00", Total: "-10.00",
 	})
 	h := newOrdersHarness(map[int][]integrationsDomain.WooOrder{1: {order}})
-	taxClassID := "tax-class-standard"
-	h.skuRepo.byCode["WID-A"] = pmsDomain.SKU{ID: "sku-1", SKUCode: "WID-A", TaxClassID: &taxClassID}
-	h.skuRepo.byCode["WID-B"] = pmsDomain.SKU{ID: "sku-2", SKUCode: "WID-B", TaxClassID: &taxClassID}
+	vatCodeID := "tax-class-standard"
+	h.skuRepo.byCode["WID-A"] = pmsDomain.SKU{ID: "sku-1", SKUCode: "WID-A", VATCodeID: &vatCodeID}
+	h.skuRepo.byCode["WID-B"] = pmsDomain.SKU{ID: "sku-2", SKUCode: "WID-B", VATCodeID: &vatCodeID}
 	uc := h.newImportUseCase(t, 4)
 
 	result, err := uc.Execute(context.Background(), appchannels.ImportWooOrdersInput{

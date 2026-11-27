@@ -6,7 +6,7 @@ import type { SKU, UpdateSKUPayload } from '../../types'
 
 const sku: SKU = {
   id: 'sku-1', tenant_id: 't1', variant_id: 'var-1', sku_code: 'A-1', barcode: '123', price_minor_units: 1999,
-  currency_code: 'EUR', is_virtual: false, tracks_expiry: true, tax_class_id: 'tc', status: 'active', created_at: '', updated_at: '',
+  currency_code: 'EUR', is_virtual: false, tracks_expiry: true, vat_code_id: 'tc', status: 'active', created_at: '', updated_at: '',
 }
 
 describe('useSkuBarcodeEdit', () => {
@@ -23,7 +23,7 @@ describe('useSkuBarcodeEdit', () => {
     act(() => result.current.setValue('999'))
     await act(() => result.current.save())
     expect(updateSKU).toHaveBeenCalledWith('sku-1', expect.objectContaining({ barcode: '999', sku_code: 'A-1', tracks_expiry: true }))
-    expect(updateSKU.mock.calls[0][1]).not.toHaveProperty('tax_class_id')
+    expect(updateSKU.mock.calls[0][1]).not.toHaveProperty('vat_code_id')
   })
 
   it('clearing the barcode sends undefined; a failure is reported', async () => {

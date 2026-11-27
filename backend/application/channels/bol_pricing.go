@@ -9,14 +9,11 @@ import (
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 )
 
-// bolVATCountry: Bol offers are priced with Dutch VAT.
-const bolVATCountry = "NL"
-
 // vatRateResolver is the one method Bol pricing needs from
 // application/tax.TaxRateResolver (ISP). Called inside the caller's
 // tenant.WithTenant.
 type vatRateResolver interface {
-	RateBasisPoints(ctx context.Context, taxClassID *string, country string) (int64, error)
+	RateBasisPoints(ctx context.Context, vatCodeID *string) (int64, error)
 }
 
 // bolPricingConfig is the merchant's Bol price settings for one product --

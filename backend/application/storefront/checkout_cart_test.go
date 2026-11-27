@@ -2,6 +2,7 @@ package storefront_test
 
 import (
 	"context"
+	"github.com/adirkuhn/commerceos/domain/vat"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -19,7 +20,6 @@ import (
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	shippingDomain "github.com/adirkuhn/commerceos/domain/shipping"
 	storefrontDomain "github.com/adirkuhn/commerceos/domain/storefront"
-	taxDomain "github.com/adirkuhn/commerceos/domain/tax"
 )
 
 // fakeSalesOrderCreator captures the CreateSalesOrderInput it was called
@@ -140,9 +140,9 @@ func checkoutChannelRepo() *fakeChannelRepo {
 	}}
 }
 
-func newCheckoutUseCase(t *testing.T, n int, cartRepo *fakeCartRepo, customerRepo *fakeCustomerRepo, createCustomer *fakeCustomerCreator, createOrder *fakeSalesOrderCreator, taxClassRepo *fakeTaxClassRepo, taxRateRepo *fakeTaxRateRepo, outboxRepo *fakeOutboxRepo, paymentGen *fakePaymentLinkGenerator) *appstorefront.CheckoutCartUseCase {
+func newCheckoutUseCase(t *testing.T, n int, cartRepo *fakeCartRepo, customerRepo *fakeCustomerRepo, createCustomer *fakeCustomerCreator, createOrder *fakeSalesOrderCreator, vatCodes *fakeVATCodes, outboxRepo *fakeOutboxRepo, paymentGen *fakePaymentLinkGenerator) *appstorefront.CheckoutCartUseCase {
 	return appstorefront.NewCheckoutCartUseCase(
-		newMockGormDB(t, n), cartRepo, checkoutChannelRepo(), customerRepo, createCustomer, createOrder, taxClassRepo, taxRateRepo, outboxRepo, paymentGen,
+		newMockGormDB(t, n), cartRepo, checkoutChannelRepo(), customerRepo, createCustomer, createOrder, vatCodes, outboxRepo, paymentGen,
 		nil, nil, nil, nil,
 		&fakeCouponCurrencyAmountRepo{}, &fakeExchangeRateRepo{}, nil,
 	)
@@ -166,7 +166,7 @@ func TestCheckoutCart_placesAPendingOrderForAnExistingCustomer(t *testing.T) {
 	customerRepo := &fakeCustomerRepo{byEmail: map[string]customersDomain.Customer{"shopper@example.com": {ID: "existing-customer-1"}}}
 	createOrder := &fakeSalesOrderCreator{}
 	outboxRepo := &fakeOutboxRepo{}
-	uc := newCheckoutUseCase(t, checkoutTxnCount, cartRepo, customerRepo, &fakeCustomerCreator{}, createOrder, &fakeTaxClassRepo{}, &fakeTaxRateRepo{}, outboxRepo, nil)
+	uc := newCheckoutUseCase(t, checkoutTxnCount, cartRepo, customerRepo, &fakeCustomerCreator{}, createOrder, &fakeVATCodes{}, outboxRepo, nil)
 
 	result, err := uc.Execute(context.Background(), "token-1", validCheckoutInput())
 
@@ -187,7 +187,7 @@ func TestCheckoutCart_placesAPendingOrderForAnExistingCustomer(t *testing.T) {
 
 func TestCheckoutCart_EstimateTotal(t *testing.T) {
 	cartRepo := &fakeCartRepo{byToken: map[string]storefrontDomain.Cart{"token-1": openCartWithOneItem()}}
-	uc := newCheckoutUseCase(t, checkoutTxnCount, cartRepo, &fakeCustomerRepo{}, &fakeCustomerCreator{}, &fakeSalesOrderCreator{}, &fakeTaxClassRepo{}, &fakeTaxRateRepo{}, &fakeOutboxRepo{}, nil)
+	uc := newCheckoutUseCase(t, checkoutTxnCount, cartRepo, &fakeCustomerRepo{}, &fakeCustomerCreator{}, &fakeSalesOrderCreator{}, &fakeVATCodes{}, &fakeOutboxRepo{}, nil)
 
 	estimate, err := uc.EstimateTotal(context.Background(), "token-1", validCheckoutInput().Shipping, "")
 
@@ -203,7 +203,7 @@ func TestCheckoutCart_EstimateTotal(t *testing.T) {
 }
 
 func TestCheckoutCart_EstimateTotal_propagatesCartNotFound(t *testing.T) {
-	uc := newCheckoutUseCase(t, checkoutTxnCount, &fakeCartRepo{}, &fakeCustomerRepo{}, &fakeCustomerCreator{}, &fakeSalesOrderCreator{}, &fakeTaxClassRepo{}, &fakeTaxRateRepo{}, &fakeOutboxRepo{}, nil)
+	uc := newCheckoutUseCase(t, checkoutTxnCount, &fakeCartRepo{}, &fakeCustomerRepo{}, &fakeCustomerCreator{}, &fakeSalesOrderCreator{}, &fakeVATCodes{}, &fakeOutboxRepo{}, nil)
 
 	_, err := uc.EstimateTotal(context.Background(), "missing-token", validCheckoutInput().Shipping, "")
 
@@ -213,7 +213,7 @@ func TestCheckoutCart_EstimateTotal_propagatesCartNotFound(t *testing.T) {
 func TestCheckoutCart_createsAGuestCustomerWhenEmailIsNew(t *testing.T) {
 	cartRepo := &fakeCartRepo{byToken: map[string]storefrontDomain.Cart{"token-1": openCartWithOneItem()}}
 	createOrder := &fakeSalesOrderCreator{}
-	uc := newCheckoutUseCase(t, checkoutTxnCount, cartRepo, &fakeCustomerRepo{}, &fakeCustomerCreator{}, createOrder, &fakeTaxClassRepo{}, &fakeTaxRateRepo{}, &fakeOutboxRepo{}, nil)
+	uc := newCheckoutUseCase(t, checkoutTxnCount, cartRepo, &fakeCustomerRepo{}, &fakeCustomerCreator{}, createOrder, &fakeVATCodes{}, &fakeOutboxRepo{}, nil)
 
 	_, err := uc.Execute(context.Background(), "token-1", validCheckoutInput())
 
@@ -225,9 +225,8 @@ func TestCheckoutCart_appliesTaxRateForShippingCountryOnTopOfExclusivePrice(t *t
 	cartRepo := &fakeCartRepo{byToken: map[string]storefrontDomain.Cart{"token-1": openCartWithOneItem()}}
 	customerRepo := &fakeCustomerRepo{byEmail: map[string]customersDomain.Customer{"shopper@example.com": {ID: "existing-customer-1"}}}
 	createOrder := &fakeSalesOrderCreator{}
-	taxClassRepo := &fakeTaxClassRepo{out: []taxDomain.TaxClass{{ID: "standard", IsDefault: true}}}
-	taxRateRepo := &fakeTaxRateRepo{out: []taxDomain.TaxRate{{TaxClassID: "standard", Country: "NL", RateBasisPoints: 2100}}}
-	uc := newCheckoutUseCase(t, checkoutTxnCount, cartRepo, customerRepo, &fakeCustomerCreator{}, createOrder, taxClassRepo, taxRateRepo, &fakeOutboxRepo{}, nil)
+	vatCodes := &fakeVATCodes{out: []vat.Code{{ID: "standard", Kind: vat.Sales, RateBasisPoints: 2100, IsDefault: true}}}
+	uc := newCheckoutUseCase(t, checkoutTxnCount, cartRepo, customerRepo, &fakeCustomerCreator{}, createOrder, vatCodes, &fakeOutboxRepo{}, nil)
 
 	result, err := uc.Execute(context.Background(), "token-1", validCheckoutInput())
 
@@ -242,7 +241,7 @@ func TestCheckoutCart_generatesAPaymentLinkWhenChannelHasOneConfigured(t *testin
 	cartRepo := &fakeCartRepo{byToken: map[string]storefrontDomain.Cart{"token-1": openCartWithOneItem()}}
 	customerRepo := &fakeCustomerRepo{byEmail: map[string]customersDomain.Customer{"shopper@example.com": {ID: "existing-customer-1"}}}
 	paymentGen := &fakePaymentLinkGenerator{link: &integrationsDomain.PaymentLink{URL: "https://pay.example/abc"}, ok: true}
-	uc := newCheckoutUseCase(t, checkoutTxnCount, cartRepo, customerRepo, &fakeCustomerCreator{}, &fakeSalesOrderCreator{}, &fakeTaxClassRepo{}, &fakeTaxRateRepo{}, &fakeOutboxRepo{}, paymentGen)
+	uc := newCheckoutUseCase(t, checkoutTxnCount, cartRepo, customerRepo, &fakeCustomerCreator{}, &fakeSalesOrderCreator{}, &fakeVATCodes{}, &fakeOutboxRepo{}, paymentGen)
 
 	result, err := uc.Execute(context.Background(), "token-1", validCheckoutInput())
 
@@ -255,7 +254,7 @@ func TestCheckoutCart_neverFailsWhenPaymentLinkGenerationErrors(t *testing.T) {
 	cartRepo := &fakeCartRepo{byToken: map[string]storefrontDomain.Cart{"token-1": openCartWithOneItem()}}
 	customerRepo := &fakeCustomerRepo{byEmail: map[string]customersDomain.Customer{"shopper@example.com": {ID: "existing-customer-1"}}}
 	paymentGen := &fakePaymentLinkGenerator{err: context.DeadlineExceeded}
-	uc := newCheckoutUseCase(t, checkoutTxnCount, cartRepo, customerRepo, &fakeCustomerCreator{}, &fakeSalesOrderCreator{}, &fakeTaxClassRepo{}, &fakeTaxRateRepo{}, &fakeOutboxRepo{}, paymentGen)
+	uc := newCheckoutUseCase(t, checkoutTxnCount, cartRepo, customerRepo, &fakeCustomerCreator{}, &fakeSalesOrderCreator{}, &fakeVATCodes{}, &fakeOutboxRepo{}, paymentGen)
 
 	result, err := uc.Execute(context.Background(), "token-1", validCheckoutInput())
 
@@ -265,7 +264,7 @@ func TestCheckoutCart_neverFailsWhenPaymentLinkGenerationErrors(t *testing.T) {
 
 func TestCheckoutCart_rejectsEmptyCart(t *testing.T) {
 	cartRepo := &fakeCartRepo{byToken: map[string]storefrontDomain.Cart{"token-1": {ID: "cart-1", SalesChannelID: "channel-1"}}}
-	uc := newCheckoutUseCase(t, 1, cartRepo, &fakeCustomerRepo{}, &fakeCustomerCreator{}, &fakeSalesOrderCreator{}, &fakeTaxClassRepo{}, &fakeTaxRateRepo{}, &fakeOutboxRepo{}, nil)
+	uc := newCheckoutUseCase(t, 1, cartRepo, &fakeCustomerRepo{}, &fakeCustomerCreator{}, &fakeSalesOrderCreator{}, &fakeVATCodes{}, &fakeOutboxRepo{}, nil)
 
 	_, err := uc.Execute(context.Background(), "token-1", validCheckoutInput())
 
@@ -276,7 +275,7 @@ func TestCheckoutCart_rejectsAlreadyCheckedOutCart(t *testing.T) {
 	cart := openCartWithOneItem()
 	cart.CheckedOutAt = timePtr()
 	cartRepo := &fakeCartRepo{byToken: map[string]storefrontDomain.Cart{"token-1": cart}}
-	uc := newCheckoutUseCase(t, 1, cartRepo, &fakeCustomerRepo{}, &fakeCustomerCreator{}, &fakeSalesOrderCreator{}, &fakeTaxClassRepo{}, &fakeTaxRateRepo{}, &fakeOutboxRepo{}, nil)
+	uc := newCheckoutUseCase(t, 1, cartRepo, &fakeCustomerRepo{}, &fakeCustomerCreator{}, &fakeSalesOrderCreator{}, &fakeVATCodes{}, &fakeOutboxRepo{}, nil)
 
 	_, err := uc.Execute(context.Background(), "token-1", validCheckoutInput())
 
@@ -284,7 +283,7 @@ func TestCheckoutCart_rejectsAlreadyCheckedOutCart(t *testing.T) {
 }
 
 func TestCheckoutCart_rejectsUnknownCart(t *testing.T) {
-	uc := newCheckoutUseCase(t, 1, &fakeCartRepo{}, &fakeCustomerRepo{}, &fakeCustomerCreator{}, &fakeSalesOrderCreator{}, &fakeTaxClassRepo{}, &fakeTaxRateRepo{}, &fakeOutboxRepo{}, nil)
+	uc := newCheckoutUseCase(t, 1, &fakeCartRepo{}, &fakeCustomerRepo{}, &fakeCustomerCreator{}, &fakeSalesOrderCreator{}, &fakeVATCodes{}, &fakeOutboxRepo{}, nil)
 
 	_, err := uc.Execute(context.Background(), "unknown-token", validCheckoutInput())
 
@@ -301,7 +300,7 @@ func TestCheckoutCart_rejectsWhenChannelHasNoDefaultWarehouseConfigured(t *testi
 	channelRepo := &fakeChannelRepo{byID: map[string]channelsDomain.SalesChannel{"channel-1": internalChannel("channel-1")}}
 	uc := appstorefront.NewCheckoutCartUseCase(
 		newMockGormDB(t, 2), cartRepo, channelRepo, &fakeCustomerRepo{}, &fakeCustomerCreator{}, &fakeSalesOrderCreator{},
-		&fakeTaxClassRepo{}, &fakeTaxRateRepo{}, &fakeOutboxRepo{}, nil, nil, nil, nil, nil,
+		&fakeVATCodes{}, &fakeOutboxRepo{}, nil, nil, nil, nil, nil,
 		&fakeCouponCurrencyAmountRepo{}, &fakeExchangeRateRepo{}, nil,
 	)
 
@@ -336,7 +335,7 @@ func TestCheckoutCart_addsShippingCostFromTheCheapestMyParcelOption(t *testing.T
 	}}
 	uc := appstorefront.NewCheckoutCartUseCase(
 		newMockGormDB(t, shippingCheckoutTxnCount), cartRepo, checkoutChannelRepo(), customerRepo, &fakeCustomerCreator{}, createOrder,
-		&fakeTaxClassRepo{}, &fakeTaxRateRepo{}, &fakeOutboxRepo{}, nil, connRepo, settingsRepo, estimator, nil,
+		&fakeVATCodes{}, &fakeOutboxRepo{}, nil, connRepo, settingsRepo, estimator, nil,
 		&fakeCouponCurrencyAmountRepo{}, &fakeExchangeRateRepo{}, nil,
 	)
 
@@ -367,7 +366,7 @@ func TestCheckoutCart_usesTheShopperChosenShippingOptionOverTheCheapest(t *testi
 	}}
 	uc := appstorefront.NewCheckoutCartUseCase(
 		newMockGormDB(t, shippingCheckoutTxnCount), cartRepo, checkoutChannelRepo(), customerRepo, &fakeCustomerCreator{}, createOrder,
-		&fakeTaxClassRepo{}, &fakeTaxRateRepo{}, &fakeOutboxRepo{}, nil, connRepo, &fakeShippingSettingsRepo{}, estimator, nil,
+		&fakeVATCodes{}, &fakeOutboxRepo{}, nil, connRepo, &fakeShippingSettingsRepo{}, estimator, nil,
 		&fakeCouponCurrencyAmountRepo{}, &fakeExchangeRateRepo{}, nil,
 	)
 
@@ -389,7 +388,7 @@ func TestCheckoutCart_fallsBackToCheapestWhenChosenShippingOptionNoLongerExists(
 	estimator := &fakeDeliveryPriceEstimator{out: []shippingDomain.DeliveryPriceOption{{PriceComment: "Standard", AmountMinorUnits: 495, Currency: "EUR"}}}
 	uc := appstorefront.NewCheckoutCartUseCase(
 		newMockGormDB(t, shippingCheckoutTxnCount), cartRepo, checkoutChannelRepo(), customerRepo, &fakeCustomerCreator{}, createOrder,
-		&fakeTaxClassRepo{}, &fakeTaxRateRepo{}, &fakeOutboxRepo{}, nil, connRepo, &fakeShippingSettingsRepo{}, estimator, nil,
+		&fakeVATCodes{}, &fakeOutboxRepo{}, nil, connRepo, &fakeShippingSettingsRepo{}, estimator, nil,
 		&fakeCouponCurrencyAmountRepo{}, &fakeExchangeRateRepo{}, nil,
 	)
 
@@ -412,7 +411,7 @@ func TestCheckoutCart_skipsShippingEstimateWhenNoHouseNumberCanBeParsed(t *testi
 	estimator := &fakeDeliveryPriceEstimator{out: []shippingDomain.DeliveryPriceOption{{PriceComment: "Standard", AmountMinorUnits: 495, Currency: "EUR"}}}
 	uc := appstorefront.NewCheckoutCartUseCase(
 		newMockGormDB(t, checkoutTxnCount), cartRepo, checkoutChannelRepo(), customerRepo, &fakeCustomerCreator{}, createOrder,
-		&fakeTaxClassRepo{}, &fakeTaxRateRepo{}, &fakeOutboxRepo{}, nil, connRepo, settingsRepo, estimator, nil,
+		&fakeVATCodes{}, &fakeOutboxRepo{}, nil, connRepo, settingsRepo, estimator, nil,
 		&fakeCouponCurrencyAmountRepo{}, &fakeExchangeRateRepo{}, nil,
 	)
 
@@ -432,7 +431,7 @@ func TestCheckoutCart_skipsShippingEstimateForAnUnsupportedCountry(t *testing.T)
 	estimator := &fakeDeliveryPriceEstimator{err: shippingDomain.ErrDeliveryEstimateUnsupportedCountry}
 	uc := appstorefront.NewCheckoutCartUseCase(
 		newMockGormDB(t, checkoutTxnCount), cartRepo, checkoutChannelRepo(), customerRepo, &fakeCustomerCreator{}, createOrder,
-		&fakeTaxClassRepo{}, &fakeTaxRateRepo{}, &fakeOutboxRepo{}, nil, connRepo, &fakeShippingSettingsRepo{}, estimator, nil,
+		&fakeVATCodes{}, &fakeOutboxRepo{}, nil, connRepo, &fakeShippingSettingsRepo{}, estimator, nil,
 		&fakeCouponCurrencyAmountRepo{}, &fakeExchangeRateRepo{}, nil,
 	)
 
@@ -450,7 +449,7 @@ func TestCheckoutCart_skipsShippingEstimateWhenNoMyParcelConnectionExists(t *tes
 	estimator := &fakeDeliveryPriceEstimator{out: []shippingDomain.DeliveryPriceOption{{PriceComment: "Standard", AmountMinorUnits: 495, Currency: "EUR"}}}
 	uc := appstorefront.NewCheckoutCartUseCase(
 		newMockGormDB(t, shippingCheckoutTxnCount), cartRepo, checkoutChannelRepo(), customerRepo, &fakeCustomerCreator{}, createOrder,
-		&fakeTaxClassRepo{}, &fakeTaxRateRepo{}, &fakeOutboxRepo{}, nil, &fakeConnectionRepo{}, &fakeShippingSettingsRepo{}, estimator, nil,
+		&fakeVATCodes{}, &fakeOutboxRepo{}, nil, &fakeConnectionRepo{}, &fakeShippingSettingsRepo{}, estimator, nil,
 		&fakeCouponCurrencyAmountRepo{}, &fakeExchangeRateRepo{}, nil,
 	)
 
@@ -473,7 +472,7 @@ func TestCheckoutCart_appliesCouponDiscountToTotal(t *testing.T) {
 	couponRepo := &fakeCouponRepoForCheckout{byCode: map[string]couponsDomain.Coupon{"SUMMER10": redeemableCoupon()}}
 	uc := appstorefront.NewCheckoutCartUseCase(
 		newMockGormDB(t, couponCheckoutTxnCountWithIncrement), cartRepo, checkoutChannelRepo(), customerRepo, &fakeCustomerCreator{}, createOrder,
-		&fakeTaxClassRepo{}, &fakeTaxRateRepo{}, &fakeOutboxRepo{}, nil, nil, nil, nil, couponRepo,
+		&fakeVATCodes{}, &fakeOutboxRepo{}, nil, nil, nil, nil, couponRepo,
 		&fakeCouponCurrencyAmountRepo{}, &fakeExchangeRateRepo{}, nil,
 	)
 
@@ -502,7 +501,7 @@ func TestCheckoutCart_convertsFixedCouponIntoTheChannelsCurrency(t *testing.T) {
 	fxRepo := &fakeExchangeRateRepo{byCurrency: map[string]fxDomain.ExchangeRate{"USD": {CurrencyCode: "USD", RateBasisPoints: 10876}}}
 	uc := appstorefront.NewCheckoutCartUseCase(
 		newMockGormDB(t, couponCheckoutTxnCountWithIncrement), cartRepo, checkoutChannelRepo(), customerRepo, &fakeCustomerCreator{}, createOrder,
-		&fakeTaxClassRepo{}, &fakeTaxRateRepo{}, &fakeOutboxRepo{}, nil, nil, nil, nil, couponRepo,
+		&fakeVATCodes{}, &fakeOutboxRepo{}, nil, nil, nil, nil, couponRepo,
 		&fakeCouponCurrencyAmountRepo{}, fxRepo, nil,
 	)
 
@@ -524,7 +523,7 @@ func TestCheckoutCart_failsWhenAttachedCouponIsNoLongerRedeemable(t *testing.T) 
 	couponRepo := &fakeCouponRepoForCheckout{byCode: map[string]couponsDomain.Coupon{"SUMMER10": inactive}}
 	uc := appstorefront.NewCheckoutCartUseCase(
 		newMockGormDB(t, couponCheckoutTxnCount), cartRepo, checkoutChannelRepo(), customerRepo, &fakeCustomerCreator{}, &fakeSalesOrderCreator{},
-		&fakeTaxClassRepo{}, &fakeTaxRateRepo{}, &fakeOutboxRepo{}, nil, nil, nil, nil, couponRepo,
+		&fakeVATCodes{}, &fakeOutboxRepo{}, nil, nil, nil, nil, couponRepo,
 		&fakeCouponCurrencyAmountRepo{}, &fakeExchangeRateRepo{}, nil,
 	)
 
@@ -542,7 +541,7 @@ func TestCheckoutCart_failsWhenCartNoLongerMeetsCouponMinimum(t *testing.T) {
 	couponRepo := &fakeCouponRepoForCheckout{byCode: map[string]couponsDomain.Coupon{"SUMMER10": tooHigh}}
 	uc := appstorefront.NewCheckoutCartUseCase(
 		newMockGormDB(t, couponCheckoutTxnCount), cartRepo, checkoutChannelRepo(), customerRepo, &fakeCustomerCreator{}, &fakeSalesOrderCreator{},
-		&fakeTaxClassRepo{}, &fakeTaxRateRepo{}, &fakeOutboxRepo{}, nil, nil, nil, nil, couponRepo,
+		&fakeVATCodes{}, &fakeOutboxRepo{}, nil, nil, nil, nil, couponRepo,
 		&fakeCouponCurrencyAmountRepo{}, &fakeExchangeRateRepo{}, nil,
 	)
 
@@ -555,7 +554,7 @@ func TestCheckoutCart_noCouponAttachedSkipsCouponResolutionEntirely(t *testing.T
 	cartRepo := &fakeCartRepo{byToken: map[string]storefrontDomain.Cart{"token-1": openCartWithOneItem()}}
 	customerRepo := &fakeCustomerRepo{byEmail: map[string]customersDomain.Customer{"shopper@example.com": {ID: "existing-customer-1"}}}
 	createOrder := &fakeSalesOrderCreator{}
-	uc := newCheckoutUseCase(t, checkoutTxnCount, cartRepo, customerRepo, &fakeCustomerCreator{}, createOrder, &fakeTaxClassRepo{}, &fakeTaxRateRepo{}, &fakeOutboxRepo{}, nil)
+	uc := newCheckoutUseCase(t, checkoutTxnCount, cartRepo, customerRepo, &fakeCustomerCreator{}, createOrder, &fakeVATCodes{}, &fakeOutboxRepo{}, nil)
 
 	_, err := uc.Execute(context.Background(), "token-1", validCheckoutInput())
 
@@ -574,7 +573,7 @@ func TestCheckoutCart_paymentLinkDescriptionIsInTheStoreLanguage(t *testing.T) {
 		createOrder := &fakeSalesOrderCreator{}
 		uc := appstorefront.NewCheckoutCartUseCase(
 			newMockGormDB(t, checkoutTxnCount), cartRepo, &fakeChannelRepo{byID: map[string]channelsDomain.SalesChannel{"channel-1": channel}},
-			customerRepo, &fakeCustomerCreator{}, createOrder, &fakeTaxClassRepo{}, &fakeTaxRateRepo{}, &fakeOutboxRepo{}, paymentGen,
+			customerRepo, &fakeCustomerCreator{}, createOrder, &fakeVATCodes{}, &fakeOutboxRepo{}, paymentGen,
 			nil, nil, nil, nil, &fakeCouponCurrencyAmountRepo{}, &fakeExchangeRateRepo{}, nil,
 		)
 

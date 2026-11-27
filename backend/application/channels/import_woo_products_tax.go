@@ -5,125 +5,133 @@ import (
 	"errors"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/domain/events"
-	"strings"
 	"time"
 
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	taxDomain "github.com/adirkuhn/commerceos/domain/tax"
+	"github.com/adirkuhn/commerceos/domain/vat"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
 // reconcileWooTaxClasses maps each distinct Woo tax_class slug found in the
-// store's rate table onto one of this tenant's domain/tax.TaxClass rows --
-// reusing the link recorded by an earlier run (or set by staff in Settings
-// > Tax) when one exists, auto-creating both the TaxClass and its link the
-// first time a new slug is seen. Country-level rates (state == "") for
-// that class are upserted from Woo's own numbers. Returns early without
-// touching the DB at all when the store reports no tax rates -- keeps a
-// tenant that hasn't configured Woo tax from paying for an empty
-// transaction on every import run.
+// store's rate table onto one of the shop's sales VAT codes -- reusing the
+// link recorded by an earlier run (or set by staff in Settings >
+// Bookkeeping) when one exists. A new slug links to the active sales code
+// with one of its rates (country-level rows only), and a code is added
+// for it only when the shop has none at that rate. Returns early without
+// touching the DB when the store reports no tax rates.
 func (uc *ImportWooProductsUseCase) reconcileWooTaxClasses(ctx context.Context, wooRates []integrationsDomain.WooTaxRate) (map[string]string, error) {
-	ratesByClass := make(map[string][]integrationsDomain.WooTaxRate)
+	ratesByClass := make(map[string][]int)
 	for _, r := range wooRates {
-		ratesByClass[r.Class] = append(ratesByClass[r.Class], r)
+		if _, seen := ratesByClass[r.Class]; !seen {
+			ratesByClass[r.Class] = nil
+		}
+		// Country-level only: a state or catch-all row says nothing about
+		// the shop's own rate.
+		if r.State != "" || r.Country == "" {
+			continue
+		}
+		if bp, err := ParseWooPriceToMinorUnits(r.Rate); err == nil {
+			ratesByClass[r.Class] = append(ratesByClass[r.Class], int(bp))
+		}
 	}
 	if len(ratesByClass) == 0 {
 		return map[string]string{}, nil
 	}
 
-	slugToClassID := make(map[string]string, len(ratesByClass))
+	slugToCodeID := make(map[string]string, len(ratesByClass))
 	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
 		for slug, rates := range ratesByClass {
-			taxClassID, err := uc.resolveOrCreateTaxClassForWooSlug(ctx, slug)
+			id, err := uc.resolveOrLinkVATCodeForWooSlug(ctx, slug, rates)
 			if err != nil {
 				return err
 			}
-			slugToClassID[slug] = taxClassID
-
-			for _, r := range rates {
-				// Country-level only -- see domain/tax.TaxRate's scope
-				// (no state/postcode granularity). A row with no country
-				// at all ("applies everywhere") has nothing meaningful to
-				// key our tenant-wide-per-country table on, so it's
-				// skipped rather than guessed at.
-				if r.State != "" || r.Country == "" {
-					continue
-				}
-				bp, err := ParseWooPriceToMinorUnits(r.Rate)
-				if err != nil {
-					continue // an unparseable single rate row shouldn't abort the whole reconciliation
-				}
-				now := time.Now()
-				rate := taxDomain.TaxRate{
-					TenantID: tenant.IDFromContext(ctx), TaxClassID: taxClassID,
-					Country: strings.ToUpper(r.Country), RateBasisPoints: int32(bp),
-					CreatedAt: now, UpdatedAt: now,
-				}
-				if err := uc.taxRateRepo.Upsert(ctx, &rate); err != nil {
-					return err
-				}
-				if err := eventrecord.Record(ctx, uc.outbox, events.ChannelTaxRateImported, rate.ID, eventrecord.Data{
-					"provider": string(integrationsDomain.ProviderWooCommerce), "tax_class_id": rate.TaxClassID,
-					"country": rate.Country, "rate_basis_points": rate.RateBasisPoints,
-				}); err != nil {
-					return err
-				}
+			if id != "" {
+				slugToCodeID[slug] = id
 			}
 		}
 		return nil
 	})
-	return slugToClassID, err
+	return slugToCodeID, err
 }
 
-// resolveOrCreateTaxClassForWooSlug looks up an existing link for this Woo
-// tax_class slug; if none exists yet, creates a new TaxClass (named from
-// the slug -- see HumanizeWooTaxClassSlug) and records the link so this
-// and future runs, and Settings > Tax's external-links list, agree on it.
-func (uc *ImportWooProductsUseCase) resolveOrCreateTaxClassForWooSlug(ctx context.Context, slug string) (string, error) {
+// resolveOrLinkVATCodeForWooSlug returns the code linked to this Woo
+// tax_class slug, linking one the first time: the active sales code at
+// one of the slug's rates, else a new code at its first rate. "" when the
+// slug has no rate to go by.
+func (uc *ImportWooProductsUseCase) resolveOrLinkVATCodeForWooSlug(ctx context.Context, slug string, rates []int) (string, error) {
 	link, err := uc.taxLinkRepo.FindByProviderAndSlug(ctx, string(integrationsDomain.ProviderWooCommerce), slug)
 	if err == nil {
-		return link.TaxClassID, nil
+		return link.VATCodeID, nil
 	}
 	if !errors.Is(err, taxDomain.ErrExternalTaxClassLinkNotFound) {
 		return "", err
 	}
-
-	now := time.Now()
-	class := taxDomain.TaxClass{
-		TenantID: tenant.IDFromContext(ctx), Name: HumanizeWooTaxClassSlug(slug), CreatedAt: now, UpdatedAt: now,
+	if len(rates) == 0 {
+		return "", nil
 	}
-	if err := uc.taxClassRepo.Create(ctx, &class); err != nil {
+	codes, err := uc.vatCodes.List(ctx)
+	if err != nil {
 		return "", err
 	}
+	codeID := matchingSalesCode(codes, rates)
+	if codeID == "" {
+		code := vat.Code{
+			TenantID: tenant.IDFromContext(ctx), Name: HumanizeWooTaxClassSlug(slug), Kind: vat.Sales,
+			RateBasisPoints: rates[0], Boxes: []string{}, Active: true, Position: 100 + len(codes),
+		}
+		created := []vat.Code{code}
+		if err := uc.vatCodes.CreateAll(ctx, created); err != nil {
+			return "", err
+		}
+		codeID = created[0].ID
+	}
+	now := time.Now()
 	newLink := taxDomain.ExternalTaxClassLink{
 		TenantID: tenant.IDFromContext(ctx), Provider: string(integrationsDomain.ProviderWooCommerce),
-		ExternalSlug: slug, TaxClassID: class.ID, CreatedAt: now, UpdatedAt: now,
+		ExternalSlug: slug, VATCodeID: codeID, CreatedAt: now, UpdatedAt: now,
 	}
 	if err := uc.taxLinkRepo.Upsert(ctx, &newLink); err != nil {
 		return "", err
 	}
-	if err := eventrecord.Record(ctx, uc.outbox, events.ChannelTaxClassImported, class.ID, eventrecord.Data{
-		"provider": newLink.Provider, "external_slug": slug, "name": class.Name,
+	if err := eventrecord.Record(ctx, uc.outbox, events.ChannelTaxClassImported, newLink.ID, eventrecord.Data{
+		"provider": newLink.Provider, "external_slug": slug, "vat_code_id": codeID,
 	}); err != nil {
 		return "", err
 	}
-	return class.ID, nil
+	return codeID, nil
 }
 
-// resolveProductTaxClassID resolves one product/variation's Woo tax_class
-// slug to a TaxClassID -- first from this run's reconciled map (the common
+// matchingSalesCode is the active sales code at one of rates, in the
+// shop's order; "" when none.
+func matchingSalesCode(codes []vat.Code, rates []int) string {
+	for _, c := range codes {
+		if c.Kind != vat.Sales || !c.Active {
+			continue
+		}
+		for _, r := range rates {
+			if c.RateBasisPoints == r {
+				return c.ID
+			}
+		}
+	}
+	return ""
+}
+
+// resolveProductVATCodeID resolves one product/variation's Woo tax_class
+// slug to a VATCodeID -- first from this run's reconciled map (the common
 // case), falling back to a direct link lookup for a slug the store's rate
 // table didn't mention at all (a class with zero configured rates). Never
 // errors: an unresolvable slug just means the SKU falls back to the
-// tenant's default class, same as before this feature existed.
-func (uc *ImportWooProductsUseCase) resolveProductTaxClassID(ctx context.Context, slugToClassID map[string]string, slug string) *string {
-	if id, ok := slugToClassID[slug]; ok {
+// shop's default sales code.
+func (uc *ImportWooProductsUseCase) resolveProductVATCodeID(ctx context.Context, slugToCodeID map[string]string, slug string) *string {
+	if id, ok := slugToCodeID[slug]; ok {
 		return &id
 	}
 	link, err := uc.taxLinkRepo.FindByProviderAndSlug(ctx, string(integrationsDomain.ProviderWooCommerce), slug)
 	if err != nil {
 		return nil
 	}
-	id := link.TaxClassID
+	id := link.VATCodeID
 	return &id
 }

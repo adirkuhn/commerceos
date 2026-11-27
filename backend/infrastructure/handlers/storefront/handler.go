@@ -225,8 +225,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret, publicBaseURL, stor
 	overrideRepo := repositories.NewSalesChannelProductOverrideRepo(db)
 	cartRepo := repositories.NewStorefrontCartRepo(db)
 	customerRepo := repositories.NewCustomerRepo(db)
-	taxClassRepo := repositories.NewTaxClassRepo(db)
-	taxRateRepo := repositories.NewTaxRateRepo(db)
+	vatCodes := repositories.NewVATCodeRepo(db)
 	outboxRepo := repositories.NewOutboxRepository(db)
 	// Shopper emails go into the tenant's sent-email history.
 	sentEmails := appmc.NewRecordSentEmailUseCase(db, repositories.NewSentEmailRepo(db), outboxRepo)
@@ -261,7 +260,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret, publicBaseURL, stor
 	getCartRecommendations := appreports.NewGetCartRecommendationsUseCase(db, salesRepo, settingsRepo, skuRepo, skuRepo, variantRepo, productRepo)
 	verifyCardPayment := appstorefront.NewVerifyCardPaymentUseCase(db, channelRepo, connRepo, stripe.NewClientFactory(), encryptionSecret)
 	checkoutCart := appstorefront.NewCheckoutCartUseCase(
-		db, cartRepo, channelRepo, customerRepo, createCustomer, createSalesOrder, taxClassRepo, taxRateRepo, outboxRepo, generatePaymentLink,
+		db, cartRepo, channelRepo, customerRepo, createCustomer, createSalesOrder, vatCodes, outboxRepo, generatePaymentLink,
 		connRepo, shippingSettingsRepo, estimateShipping, couponRepo, couponCurrencyRepo, fxRepo, verifyCardPayment,
 	)
 	createPaymentIntent := appstorefront.NewCreatePaymentIntentUseCase(db, channelRepo, connRepo, stripe.NewClientFactory(), encryptionSecret, checkoutCart)

@@ -3,8 +3,8 @@ info:
   title: CommerceOS Bookkeeping API
   version: "1.0"
   description: >
-    Admin-only (JWT). A shop's VAT codes (needs the Invoices module, else
-    404 MODULE_OFF) and its chart of accounts.
+    Admin-only (JWT). A shop's tax setup: the countries it can import, and
+    its VAT codes -- what products, orders and documents are taxed at.
 servers:
   - url: /api/v1
 
@@ -14,8 +14,9 @@ paths:
       operationId: listVatCodes
       summary: The shop's VAT codes, in their order
       description: >
-        Seeded with the shop's country's codes (default tax country) the
-        first time Invoices is turned on, named in the shop's language.
+        Imported per country (POST /vat-codes/import), named in the shop's
+        language; one sales code is the default a product without its own
+        is sold at.
       responses:
         '200':
           description: ok
@@ -23,6 +24,45 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/VatCodeListResponse'
+
+  /vat-codes/import:
+    post:
+      operationId: importVatCodes
+      summary: Set the shop's tax up for a country
+      description: >
+        Adds the country's VAT codes the shop does not have yet (its own
+        codes stay; importing again is harmless) and makes the country the
+        shop's tax country. 422 VAT_CODE_UNSUPPORTED_COUNTRY for a country
+        not in GET /tax-countries.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [country]
+              properties:
+                country: { type: string, minLength: 2, maxLength: 2 }
+      responses:
+        '200':
+          description: the shop's VAT codes after the import
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VatCodeListResponse'
+        '422': { $ref: '#/components/responses/Error' }
+
+  /tax-countries:
+    get:
+      operationId: listTaxCountries
+      summary: The countries a shop can import its tax setup for
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaxCountryListResponse'
 
 components:
   responses:
@@ -41,7 +81,7 @@ components:
 
     VatCode:
       type: object
-      required: [id, key, name, kind, rate_basis_points, boxes, active, position]
+      required: [id, key, name, kind, rate_basis_points, boxes, active, position, is_default]
       properties:
         id: { type: string }
         key: { type: string, description: 'Names a seeded code (e.g. sales_high); empty for one the shop added.' }
@@ -54,6 +94,26 @@ components:
           description: Boxes of the VAT return the code reports to, e.g. ["1a"].
         active: { type: boolean }
         position: { type: integer }
+        is_default: { type: boolean, description: 'The sales code a product without its own is sold at.' }
+
+    TaxCountry:
+      type: object
+      required: [country, vat_codes, chart_schemes]
+      properties:
+        country: { type: string, description: ISO 3166-1 alpha-2. }
+        vat_codes: { type: boolean }
+        chart_schemes:
+          type: array
+          items: { type: string }
+          description: Charts of accounts the shop can start from (see the ledger API).
+
+    TaxCountryListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/TaxCountry' }
+        error: { nullable: true }
 
     VatCodeListResponse:
       type: object

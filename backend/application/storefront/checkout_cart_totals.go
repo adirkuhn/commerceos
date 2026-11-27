@@ -3,14 +3,13 @@ package storefront
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
 	appcoupons "github.com/adirkuhn/commerceos/application/coupons"
 	appoms "github.com/adirkuhn/commerceos/application/oms"
 	couponsDomain "github.com/adirkuhn/commerceos/domain/coupons"
 	storefrontDomain "github.com/adirkuhn/commerceos/domain/storefront"
-	taxDomain "github.com/adirkuhn/commerceos/domain/tax"
+	"github.com/adirkuhn/commerceos/domain/vat"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
@@ -32,7 +31,7 @@ type checkoutTotals struct {
 }
 
 func (uc *CheckoutCartUseCase) computeTotals(ctx context.Context, cart *storefrontDomain.Cart, shipping CheckoutAddressInput, wantShippingTitle string) (*checkoutTotals, error) {
-	classes, rates, err := uc.loadTaxConfig(ctx)
+	codes, err := uc.loadVATCodes(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("load tax config: %w", err)
 	}
@@ -42,7 +41,7 @@ func (uc *CheckoutCartUseCase) computeTotals(ctx context.Context, cart *storefro
 	currency := ""
 	for i, item := range cart.Items {
 		lineSubtotal := item.Quantity * item.PriceMinorUnits
-		lineTax := computeLineTax(lineSubtotal, item.TaxClassID, shipping.Country, classes, rates)
+		lineTax := computeLineTax(lineSubtotal, item.VATCodeID, codes)
 		lineItems[i] = appoms.CreateSalesOrderLineItemInput{
 			SKUID: item.SKUID, Name: item.ProductName, SKUCode: item.SKUCode, Quantity: item.Quantity,
 			PriceMinorUnits: item.PriceMinorUnits, SubtotalMinorUnits: lineSubtotal, SubtotalTaxMinorUnits: lineTax,
@@ -121,43 +120,21 @@ func (uc *CheckoutCartUseCase) resolveCouponDiscount(ctx context.Context, coupon
 	return effective.DiscountForSubtotal(subtotal), coupon.ID, nil
 }
 
-func (uc *CheckoutCartUseCase) loadTaxConfig(ctx context.Context) ([]taxDomain.TaxClass, []taxDomain.TaxRate, error) {
-	var classes []taxDomain.TaxClass
-	var rates []taxDomain.TaxRate
+func (uc *CheckoutCartUseCase) loadVATCodes(ctx context.Context) ([]vat.Code, error) {
+	var codes []vat.Code
 	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
 		var err error
-		if classes, err = uc.taxClassRepo.List(ctx); err != nil {
-			return err
-		}
-		rates, err = uc.taxRateRepo.List(ctx)
+		codes, err = uc.vatCodes.List(ctx)
 		return err
 	})
-	return classes, rates, err
+	return codes, err
 }
 
-// computeLineTax resolves the effective tax class (the line's own, else
-// the tenant's default) and country rate, applying it to lineSubtotal --
-// 0 when no matching rate is configured, same "unset means unset, never an
-// error" convention as settings.TenantSettings' zero-value fields.
-func computeLineTax(lineSubtotal int64, taxClassID *string, country string, classes []taxDomain.TaxClass, rates []taxDomain.TaxRate) int64 {
-	classID := ""
-	if taxClassID != nil {
-		classID = *taxClassID
-	} else {
-		for _, c := range classes {
-			if c.IsDefault {
-				classID = c.ID
-				break
-			}
-		}
-	}
-	if classID == "" {
-		return 0
-	}
-	for _, r := range rates {
-		if r.TaxClassID == classID && strings.EqualFold(r.Country, country) {
-			return lineSubtotal * int64(r.RateBasisPoints) / 10000
-		}
-	}
-	return 0
+// computeLineTax applies the line's VAT code (else the shop's default
+// sales code) to lineSubtotal -- 0 when neither is found, same "unset
+// means unset, never an error" convention as settings.TenantSettings'
+// zero-value fields.
+func computeLineTax(lineSubtotal int64, vatCodeID *string, codes []vat.Code) int64 {
+	rate, _ := vat.RateOf(codes, vatCodeID)
+	return lineSubtotal * int64(rate) / 10000
 }

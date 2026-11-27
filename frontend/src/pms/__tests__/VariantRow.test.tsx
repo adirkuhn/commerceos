@@ -41,10 +41,7 @@ vi.mock('../../inventory/api', () => ({
 
 vi.mock('../../settings/api', () => ({ getTenantSettings: vi.fn() }))
 
-vi.mock('../../tax/api', () => ({
-  listTaxClasses: vi.fn(() => Promise.resolve([])),
-  listTaxRates: vi.fn(() => Promise.resolve([])),
-}))
+vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn(() => Promise.resolve([])) }))
 
 import * as pmsApi from '../api'
 import * as settingsApi from '../../settings/api'
@@ -206,7 +203,7 @@ describe('adding a SKU', () => {
       unit_type: 'unit', portioned_from_sku_id: null, scale_code: null, pricing_mode: 'fixed', price_per_kilo_minor_units: null,
       status: 'active',
     }))
-    expect(vi.mocked(detail.addSKU).mock.calls[0][1]).not.toHaveProperty('tax_class_id')
+    expect(vi.mocked(detail.addSKU).mock.calls[0][1]).not.toHaveProperty('vat_code_id')
     await waitFor(() => expect(screen.queryByPlaceholderText('SKU code')).not.toBeInTheDocument())
 
     const reopened = await openAddForm()
@@ -300,7 +297,7 @@ describe('editing the variant', () => {
     await userEvent.click(within(panel).getByRole('checkbox'))
     await userEvent.click(within(panel).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(detail.updateSKU).toHaveBeenCalledWith('sku-1', expect.objectContaining({ is_virtual: true, weight_grams: undefined })))
-    expect(vi.mocked(detail.updateSKU).mock.calls[0][1]).not.toHaveProperty('tax_class_id')
+    expect(vi.mocked(detail.updateSKU).mock.calls[0][1]).not.toHaveProperty('vat_code_id')
   })
 
   it('Save is disabled with an empty name', async () => {

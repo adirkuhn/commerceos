@@ -4,7 +4,7 @@ import { Trash2 } from 'lucide-react'
 import clsx from 'clsx'
 import * as api from './api'
 import type { WooTaxClass } from './types'
-import { useTaxClasses } from '../tax/hooks/useTaxClasses'
+import { useSalesVatCodes } from '../bookkeeping/useSalesVatCodes'
 import { useExternalTaxClassLinks } from '../tax/hooks/useExternalTaxClassLinks'
 import type { ExternalTaxClassLink } from '../tax/types'
 import { apiErrorText } from '../api/apiErrorText'
@@ -12,7 +12,7 @@ import { apiErrorText } from '../api/apiErrorText'
 const WOO_PROVIDER = 'woocommerce'
 
 export function WooTaxesTab({ token, connectionId }: { token: string; connectionId: string }) {
-  const { classes } = useTaxClasses(token)
+  const { codes: classes } = useSalesVatCodes(token)
   const { t } = useTranslation(['integrations', 'common'])
   const { links, error: linksError, upsert: upsertLink, remove: removeLink } = useExternalTaxClassLinks(token)
   const wooLinks = links.filter(l => l.provider === WOO_PROVIDER)
@@ -39,10 +39,10 @@ export function WooTaxesTab({ token, connectionId }: { token: string; connection
     return () => { cancelled = true }
   }, [token, connectionId, t])
 
-  async function handleRepoint(link: ExternalTaxClassLink, taxClassId: string) {
+  async function handleRepoint(link: ExternalTaxClassLink, vatCodeId: string) {
     setRowError('')
     try {
-      await upsertLink({ provider: link.provider, external_slug: link.external_slug, tax_class_id: taxClassId })
+      await upsertLink({ provider: link.provider, external_slug: link.external_slug, vat_code_id: vatCodeId })
     } catch (err) {
       setRowError(apiErrorText(err) ?? t('wooTaxes.updateFailed'))
     }
@@ -52,7 +52,7 @@ export function WooTaxesTab({ token, connectionId }: { token: string; connection
     e.preventDefault()
     setRowError('')
     try {
-      await upsertLink({ provider: WOO_PROVIDER, external_slug: newSlug, tax_class_id: newClassId })
+      await upsertLink({ provider: WOO_PROVIDER, external_slug: newSlug, vat_code_id: newClassId })
       setNewSlug('')
       setNewClassId('')
     } catch (err) {
@@ -92,7 +92,7 @@ export function WooTaxesTab({ token, connectionId }: { token: string; connection
                   <span className="flex-1 truncate">{link.external_slug || t('wooTaxes.standard')}</span>
                   <select
                     aria-label={t('wooTaxes.linkedClass')}
-                    value={link.tax_class_id}
+                    value={link.vat_code_id}
                     onChange={e => handleRepoint(link, e.target.value)}
                     className={clsx(inputClass, 'w-40')}
                   >

@@ -55,9 +55,9 @@ func TestCreateSalesOrder_completedOrderDecrementsStockPerLine(t *testing.T) {
 func TestCreateSalesOrder_snapshotsTheSKUsTaxClassOntoTheLineItem(t *testing.T) {
 	db := newMockGormDBN(t, 1)
 	lineItemRepo := &stubSalesOrderLineItemRepo{}
-	taxClassID := "tax-class-standard"
+	vatCodeID := "tax-class-standard"
 	skuRepo := &stubSKURepo{byID: map[string]*pmsDomain.SKU{
-		"sku-1": {ID: "sku-1", SKUCode: "WID-A", TaxClassID: &taxClassID},
+		"sku-1": {ID: "sku-1", SKUCode: "WID-A", VATCodeID: &vatCodeID},
 	}}
 	uc := appoms.NewCreateSalesOrderUseCase(db, &stubSalesOrderRepo{}, &stubOrigins{}, lineItemRepo, &stubSalesOrderLineItemStockMovementRepo{}, skuRepo, &stubRecordMovement{}, &eventrecordtest.Outbox{})
 
@@ -69,8 +69,8 @@ func TestCreateSalesOrder_snapshotsTheSKUsTaxClassOntoTheLineItem(t *testing.T) 
 
 	require.NoError(t, err)
 	require.Len(t, lineItemRepo.created, 1)
-	require.NotNil(t, lineItemRepo.created[0].TaxClassID)
-	assert.Equal(t, "tax-class-standard", *lineItemRepo.created[0].TaxClassID)
+	require.NotNil(t, lineItemRepo.created[0].VATCodeID)
+	assert.Equal(t, "tax-class-standard", *lineItemRepo.created[0].VATCodeID)
 }
 
 func TestCreateSalesOrder_missingSKUDoesNotBlockOrderCreation(t *testing.T) {
@@ -87,7 +87,7 @@ func TestCreateSalesOrder_missingSKUDoesNotBlockOrderCreation(t *testing.T) {
 
 	require.NoError(t, err, "unlike POS/Woo, manual order creation has never validated SKUID -- a lookup failure must not become a new way to fail")
 	require.Len(t, lineItemRepo.created, 1)
-	assert.Nil(t, lineItemRepo.created[0].TaxClassID)
+	assert.Nil(t, lineItemRepo.created[0].VATCodeID)
 }
 
 func TestCreateSalesOrder_pendingOrderDoesNotDecrementStock(t *testing.T) {

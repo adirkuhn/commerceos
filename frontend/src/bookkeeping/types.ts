@@ -14,6 +14,15 @@ export interface VatCode {
   boxes: string[]
   active: boolean
   position: number
+  // The sales code a product without its own is sold at.
+  is_default: boolean
+}
+
+export interface TaxCountry {
+  country: string
+  vat_codes: boolean
+  // Charts of accounts the shop can start from.
+  chart_schemes: string[]
 }
 
 export interface ChartSectionOption {

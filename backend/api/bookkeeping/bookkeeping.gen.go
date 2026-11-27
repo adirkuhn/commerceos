@@ -37,6 +37,31 @@ func (e VatCodeKind) Valid() bool {
 	}
 }
 
+// ErrorResponse defines model for ErrorResponse.
+type ErrorResponse struct {
+	Data  interface{} `json:"data,omitempty"`
+	Error *struct {
+		Code    *string `json:"code,omitempty"`
+		Message *string `json:"message,omitempty"`
+	} `json:"error,omitempty"`
+}
+
+// TaxCountry defines model for TaxCountry.
+type TaxCountry struct {
+	// ChartSchemes Charts of accounts the shop can start from (see the ledger API).
+	ChartSchemes []string `json:"chart_schemes"`
+
+	// Country ISO 3166-1 alpha-2.
+	Country  string `json:"country"`
+	VatCodes bool   `json:"vat_codes"`
+}
+
+// TaxCountryListResponse defines model for TaxCountryListResponse.
+type TaxCountryListResponse struct {
+	Data  *[]TaxCountry `json:"data,omitempty"`
+	Error interface{}   `json:"error,omitempty"`
+}
+
 // VatCode defines model for VatCode.
 type VatCode struct {
 	Active bool `json:"active"`
@@ -44,6 +69,9 @@ type VatCode struct {
 	// Boxes Boxes of the VAT return the code reports to, e.g. ["1a"].
 	Boxes []string `json:"boxes"`
 	Id    string   `json:"id"`
+
+	// IsDefault The sales code a product without its own is sold at.
+	IsDefault bool `json:"is_default"`
 
 	// Key Names a seeded code (e.g. sales_high); empty for one the shop added.
 	Key string `json:"key"`
@@ -66,11 +94,28 @@ type VatCodeListResponse struct {
 	Error interface{} `json:"error,omitempty"`
 }
 
+// Error defines model for Error.
+type Error = ErrorResponse
+
+// ImportVatCodesJSONBody defines parameters for ImportVatCodes.
+type ImportVatCodesJSONBody struct {
+	Country string `json:"country"`
+}
+
+// ImportVatCodesJSONRequestBody defines body for ImportVatCodes for application/json ContentType.
+type ImportVatCodesJSONRequestBody ImportVatCodesJSONBody
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListTaxCountries The countries a shop can import its tax setup for
+	// (GET /tax-countries)
+	ListTaxCountries(c *gin.Context)
 	// ListVatCodes The shop's VAT codes, in their order
 	// (GET /vat-codes)
 	ListVatCodes(c *gin.Context)
+	// ImportVatCodes Set the shop's tax up for a country
+	// (POST /vat-codes/import)
+	ImportVatCodes(c *gin.Context)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -81,6 +126,19 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(c *gin.Context)
+
+// ListTaxCountries operation middleware
+func (siw *ServerInterfaceWrapper) ListTaxCountries(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListTaxCountries(c)
+}
 
 // ListVatCodes operation middleware
 func (siw *ServerInterfaceWrapper) ListVatCodes(c *gin.Context) {
@@ -93,6 +151,19 @@ func (siw *ServerInterfaceWrapper) ListVatCodes(c *gin.Context) {
 	}
 
 	siw.Handler.ListVatCodes(c)
+}
+
+// ImportVatCodes operation middleware
+func (siw *ServerInterfaceWrapper) ImportVatCodes(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ImportVatCodes(c)
 }
 
 // GinServerOptions provides options for the Gin server.
@@ -123,6 +194,8 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	}
 
 	router.GET(options.BaseURL+"/vat-codes", wrapper.ListVatCodes)
+	router.POST(options.BaseURL+"/vat-codes/import", wrapper.ImportVatCodes)
+	router.GET(options.BaseURL+"/tax-countries", wrapper.ListTaxCountries)
 }
 
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
@@ -130,18 +203,26 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"X6//DgAA//8=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

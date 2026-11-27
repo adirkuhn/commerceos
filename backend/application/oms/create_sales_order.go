@@ -215,12 +215,12 @@ func (uc *CreateSalesOrderUseCase) Execute(ctx context.Context, in CreateSalesOr
 // class snapshotted. Best-effort only: unlike the POS/Woo paths, this has
 // never validated SKUID against the skus table (the FK constraint is the
 // only thing that ever has) -- a lookup failure here must not turn into a
-// new way for an order write to fail. TaxClassID just stays nil (see its
+// new way for an order write to fail. VATCodeID just stays nil (see its
 // doc comment).
 func newOrderLineItem(ctx context.Context, skuRepo skuLookupRepo, orderID string, li CreateSalesOrderLineItemInput, now time.Time) omsDomain.SalesOrderLineItem {
-	var taxClassID *string
+	var vatCodeID *string
 	if sku, err := skuRepo.FindByID(ctx, li.SKUID); err == nil {
-		taxClassID = sku.TaxClassID
+		vatCodeID = sku.VATCodeID
 	}
 	skuID := li.SKUID
 	return omsDomain.SalesOrderLineItem{
@@ -228,6 +228,6 @@ func newOrderLineItem(ctx context.Context, skuRepo skuLookupRepo, orderID string
 		Name: li.Name, SKUCode: li.SKUCode, Quantity: li.Quantity,
 		PriceMinorUnits: li.PriceMinorUnits, SubtotalMinorUnits: li.SubtotalMinorUnits,
 		SubtotalTaxMinorUnits: li.SubtotalTaxMinorUnits, TotalMinorUnits: li.TotalMinorUnits,
-		TotalTaxMinorUnits: li.TotalTaxMinorUnits, TotalIncludesTax: li.TotalIncludesTax, TaxClassID: taxClassID, CreatedAt: now,
+		TotalTaxMinorUnits: li.TotalTaxMinorUnits, TotalIncludesTax: li.TotalIncludesTax, VATCodeID: vatCodeID, CreatedAt: now,
 	}
 }

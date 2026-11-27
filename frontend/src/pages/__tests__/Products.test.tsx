@@ -84,21 +84,17 @@ vi.mock('../../settings/api', () => ({
   updateTenantSettings: vi.fn(),
 }))
 
-vi.mock('../../tax/api', () => ({
-  listTaxClasses: vi.fn(),
-  createTaxClass: vi.fn(),
-  updateTaxClass: vi.fn(),
-  deleteTaxClass: vi.fn(),
-  listTaxRates: vi.fn(),
-  upsertTaxRate: vi.fn(),
-  deleteTaxRate: vi.fn(),
-}))
+vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn() }))
 
 import * as pmsApi from '../../pms/api'
 import * as inventoryApi from '../../inventory/api'
 import * as integrationsApi from '../../integrations/api'
 import * as tenantSettingsApi from '../../settings/api'
-import * as taxApi from '../../tax/api'
+import * as bookkeepingApi from '../../bookkeeping/api'
+import type { VatCode } from '../../bookkeeping/types'
+
+const vatCode = (id: string, name: string, rate_basis_points: number, is_default = false): VatCode =>
+  ({ id, key: '', name, kind: 'sales', rate_basis_points, boxes: [], active: true, position: 0, is_default })
 import { acceptConfirm } from '../../test/confirm'
 import { CodedApiError } from '../../api/codedApiError'
 
@@ -168,8 +164,7 @@ beforeEach(() => {
     tenant_id: 't1', default_currency: 'USD', timezone: '', date_format: '', language: '',
     prices_include_tax: true, default_tax_country: '', inventory_sync_rules_enabled: false, batch_expiry_threshold_days: 0, default_target_markup_basis_points: 0, updated_at: '',
   })
-  vi.mocked(taxApi.listTaxClasses).mockResolvedValue([])
-  vi.mocked(taxApi.listTaxRates).mockResolvedValue([])
+  vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([])
 })
 
 function NavReselectButton() {
@@ -1844,33 +1839,27 @@ describe('SKU weight/dimensions and virtual flag', () => {
   })
 })
 
-describe('Tax class picker + price preview', () => {
-  it('shows a Tax class select populated with the tenant tax classes', async () => {
-    vi.mocked(taxApi.listTaxClasses).mockResolvedValue([
-      { id: 'class-1', name: 'Standard', is_default: true, created_at: '', updated_at: '' },
-      { id: 'class-2', name: 'Reduced rate', is_default: false, created_at: '', updated_at: '' },
-    ])
+describe('VAT code picker + price preview', () => {
+  it('shows a VAT select with the shop\'s sales VAT codes', async () => {
+    vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([vatCode('class-1', '21% btw', 2100, true), vatCode('class-2', '9% btw', 900)])
 
     render(<MemoryRouter><AppProvider><Products /></AppProvider></MemoryRouter>)
     await userEvent.click(await screen.findByText('New product'))
 
-    const select = await screen.findByLabelText('Tax class')
-    expect(within(select as HTMLElement).getByText('Standard')).toBeInTheDocument()
-    expect(within(select as HTMLElement).getByText('Reduced rate')).toBeInTheDocument()
+    const select = await screen.findByLabelText('VAT')
+    expect(within(select as HTMLElement).getByText('Shop default (21% btw)')).toBeInTheDocument()
+    expect(within(select as HTMLElement).getByText('9% btw')).toBeInTheDocument()
   })
 
-  it('creating a SKU with a tax class selected sends tax_class_id', async () => {
-    vi.mocked(taxApi.listTaxClasses).mockResolvedValue([
-      { id: 'class-1', name: 'Standard', is_default: true, created_at: '', updated_at: '' },
-      { id: 'class-2', name: 'Reduced rate', is_default: false, created_at: '', updated_at: '' },
-    ])
+  it('creating a SKU with a VAT code selected sends vat_code_id', async () => {
+    vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([vatCode('class-1', '21% btw', 2100, true), vatCode('class-2', '9% btw', 900)])
     const created = product({ id: 'new-prod' })
     vi.mocked(pmsApi.createProduct).mockResolvedValue(created)
     vi.mocked(pmsApi.createVariant).mockResolvedValue({ ...baseVariant, id: 'new-var', product_id: 'new-prod' })
-    vi.mocked(pmsApi.createSKU).mockResolvedValue({ ...baseSku, id: 'new-sku', variant_id: 'new-var', tax_class_id: 'class-2' })
+    vi.mocked(pmsApi.createSKU).mockResolvedValue({ ...baseSku, id: 'new-sku', variant_id: 'new-var', vat_code_id: 'class-2' })
     vi.mocked(pmsApi.getProduct).mockResolvedValue({
       product: created,
-      variants: [{ ...baseVariant, id: 'new-var', product_id: 'new-prod', skus: [{ ...baseSku, id: 'new-sku', variant_id: 'new-var', tax_class_id: 'class-2' }] }],
+      variants: [{ ...baseVariant, id: 'new-var', product_id: 'new-prod', skus: [{ ...baseSku, id: 'new-sku', variant_id: 'new-var', vat_code_id: 'class-2' }] }],
     })
 
     render(<MemoryRouter><AppProvider><Products /></AppProvider></MemoryRouter>)
@@ -1879,52 +1868,44 @@ describe('Tax class picker + price preview', () => {
     await userEvent.type(await screen.findByLabelText('Name'), 'New Shirt')
     await userEvent.type(screen.getByPlaceholderText('e.g. SHIRT-BLK-M'), 'NEWSHIRT-1')
     await userEvent.type(screen.getByPlaceholderText('0.00'), '29.99')
-    await userEvent.selectOptions(await screen.findByLabelText('Tax class'), 'class-2')
+    await userEvent.selectOptions(await screen.findByLabelText('VAT'), 'class-2')
 
     await userEvent.click(screen.getByRole('button', { name: 'Create product' }))
 
     await waitFor(() => expect(pmsApi.createSKU).toHaveBeenCalled())
     expect(pmsApi.createSKU).toHaveBeenCalledWith('test-token', 'new-var', expect.objectContaining({
-      tax_class_id: 'class-2',
+      vat_code_id: 'class-2',
     }))
   })
 
-  it('editing an existing SKU prefills its tax class', async () => {
-    vi.mocked(taxApi.listTaxClasses).mockResolvedValue([
-      { id: 'class-1', name: 'Standard', is_default: true, created_at: '', updated_at: '' },
-      { id: 'class-2', name: 'Reduced rate', is_default: false, created_at: '', updated_at: '' },
-    ])
+  it('editing an existing SKU prefills its VAT code', async () => {
+    vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([vatCode('class-1', '21% btw', 2100, true), vatCode('class-2', '9% btw', 900)])
     vi.mocked(pmsApi.getProduct).mockResolvedValue({
       product: product(),
-      variants: [{ ...baseVariant, skus: [{ ...baseSku, tax_class_id: 'class-2' }] }],
+      variants: [{ ...baseVariant, skus: [{ ...baseSku, vat_code_id: 'class-2' }] }],
     })
 
     render(<MemoryRouter><AppProvider><Products /></AppProvider></MemoryRouter>)
     await userEvent.click(await screen.findByText('T-Shirt'))
 
-    await waitFor(() => expect(screen.getByLabelText('Tax class')).toHaveValue('class-2'))
+    await waitFor(() => expect(screen.getByLabelText('VAT')).toHaveValue('class-2'))
   })
 
-  it('shows an incl./excl. tax price preview when a rate exists for the default tax country', async () => {
+  it('shows an incl./excl. VAT price preview at the default code', async () => {
     vi.mocked(tenantSettingsApi.getTenantSettings).mockResolvedValue({
       tenant_id: 't1', default_currency: 'USD', timezone: '', date_format: '', language: '',
       prices_include_tax: true, default_tax_country: 'NL', inventory_sync_rules_enabled: false, batch_expiry_threshold_days: 0, default_target_markup_basis_points: 0, updated_at: '',
     })
-    vi.mocked(taxApi.listTaxClasses).mockResolvedValue([
-      { id: 'class-1', name: 'Standard', is_default: true, created_at: '', updated_at: '' },
-    ])
-    vi.mocked(taxApi.listTaxRates).mockResolvedValue([
-      { id: 'rate-1', tax_class_id: 'class-1', country: 'NL', rate_basis_points: 2100, created_at: '', updated_at: '' },
-    ])
+    vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([vatCode('class-1', '21% btw', 2100, true)])
 
     render(<MemoryRouter><AppProvider><Products /></AppProvider></MemoryRouter>)
     await userEvent.click(await screen.findByText('New product'))
-    await screen.findByLabelText('Tax class')
+    await screen.findByLabelText('VAT')
 
     await userEvent.type(screen.getByPlaceholderText('0.00'), '121.00')
 
-    expect(await screen.findByText(/Excl\. tax: USD 100\.00/)).toBeInTheDocument()
-    expect(screen.getByText(/Incl\. tax: USD 121\.00/)).toBeInTheDocument()
+    expect(await screen.findByText(/Excl\. VAT: USD 100\.00/)).toBeInTheDocument()
+    expect(screen.getByText(/Incl\. VAT: USD 121\.00/)).toBeInTheDocument()
   })
 })
 
@@ -2301,12 +2282,7 @@ describe('Margin insight shows both markup and profit, with and without BTW', ()
       tenant_id: 't1', default_currency: 'USD', timezone: '', date_format: '', language: '',
       prices_include_tax: true, default_tax_country: 'NL', inventory_sync_rules_enabled: false, batch_expiry_threshold_days: 0, default_target_markup_basis_points: 0, updated_at: '',
     })
-    vi.mocked(taxApi.listTaxClasses).mockResolvedValue([
-      { id: 'class-1', name: 'Standard', is_default: true, created_at: '', updated_at: '' },
-    ])
-    vi.mocked(taxApi.listTaxRates).mockResolvedValue([
-      { id: 'rate-1', tax_class_id: 'class-1', country: 'NL', rate_basis_points: 2500, created_at: '', updated_at: '' },
-    ])
+    vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([vatCode('class-1', '25% btw', 2500, true)])
 
     render(<MemoryRouter><AppProvider><Products /></AppProvider></MemoryRouter>)
     await userEvent.click(await screen.findByTitle('Edit'))

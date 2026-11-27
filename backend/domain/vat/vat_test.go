@@ -72,3 +72,32 @@ func TestCode_Validate(t *testing.T) {
 		})
 	}
 }
+
+func TestRateOf_OwnCodeElseTheDefault(t *testing.T) {
+	codes := []vat.Code{
+		{ID: "high", Kind: vat.Sales, RateBasisPoints: 2100, IsDefault: true},
+		{ID: "low", Kind: vat.Sales, RateBasisPoints: 900},
+	}
+	low, missing := "low", "gone"
+
+	rate, ok := vat.RateOf(codes, &low)
+	assert.True(t, ok)
+	assert.Equal(t, 900, rate)
+	rate, ok = vat.RateOf(codes, nil)
+	assert.True(t, ok)
+	assert.Equal(t, 2100, rate)
+	_, ok = vat.RateOf(codes, &missing)
+	assert.False(t, ok)
+	_, ok = vat.RateOf(codes[1:], nil)
+	assert.False(t, ok, "no default code")
+}
+
+func TestSeedFor_TheStandardSalesRateIsTheDefault(t *testing.T) {
+	var defaults []string
+	for _, c := range vat.SeedFor("NL", "en") {
+		if c.IsDefault {
+			defaults = append(defaults, c.Key)
+		}
+	}
+	assert.Equal(t, []string{"sales_high"}, defaults)
+}

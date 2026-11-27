@@ -1,7 +1,7 @@
 import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
-import { useTaxRates } from '../tax/hooks/useTaxRates'
+import { useSalesVatCodes } from '../bookkeeping/useSalesVatCodes'
 import { useMoneybirdSetup } from './hooks/useMoneybirdSetup'
 import { AdministrationSection } from './settings/AdministrationSection'
 import { VatRatesSection } from './settings/VatRatesSection'
@@ -15,8 +15,8 @@ export function MoneybirdSettingsPage({ onClose }: { onClose: () => void }) {
   const { token } = useAuth()
   const { t } = useTranslation(['integrations', 'common'])
   const mb = useMoneybirdSetup(token ?? '')
-  const { rates } = useTaxRates(token ?? '')
-  const shopRates = [...new Set(rates.map(r => r.rate_basis_points))]
+  const { codes } = useSalesVatCodes(token ?? '')
+  const shopRates = [...new Set(codes.map(c => c.rate_basis_points))]
   const setup = mb.setup
   // Sections remount after an administration switch, so they start from the new administration's settings.
   const key = setup ? `${setup.settings.administration_id}` : ''

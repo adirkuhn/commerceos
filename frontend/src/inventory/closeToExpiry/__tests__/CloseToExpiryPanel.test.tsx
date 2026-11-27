@@ -8,14 +8,10 @@ import type { CloseToExpiryBatch, CloseToExpiryList, CloseToExpiryWindow } from 
 
 vi.mock('../../../promotions/api')
 vi.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ token: 'tok' }) }))
-vi.mock('../../../tax/api', () => ({
-  listTaxClasses: vi.fn(async () => [
-    { id: 'tc-std', name: 'Standard', is_default: true, created_at: '', updated_at: '' },
-    { id: 'tc-food', name: 'Food', is_default: false, created_at: '', updated_at: '' },
-  ]),
-  listTaxRates: vi.fn(async () => [
-    { id: 'r1', tax_class_id: 'tc-std', country: 'NL', rate_basis_points: 2100, created_at: '', updated_at: '' },
-    { id: 'r2', tax_class_id: 'tc-food', country: 'NL', rate_basis_points: 900, created_at: '', updated_at: '' },
+vi.mock('../../../bookkeeping/api', () => ({
+  listVatCodes: vi.fn(async () => [
+    { id: 'tc-std', key: 'sales_high', name: '21% btw', kind: 'sales', rate_basis_points: 2100, boxes: [], active: true, position: 0, is_default: true },
+    { id: 'tc-food', key: 'sales_low', name: '9% btw', kind: 'sales', rate_basis_points: 900, boxes: [], active: true, position: 1, is_default: false },
   ]),
 }))
 vi.mock('../../../settings/api', () => ({
@@ -129,7 +125,7 @@ describe('CloseToExpiryPanel', () => {
 describe('CloseToExpiryPanel -- put on sale profit', () => {
   // The SKU's own tax class (9% food) decides the excl. VAT numbers.
   it('opens the sale dialog with the SKU\'s VAT rate for the profit preview', async () => {
-    const costed: CloseToExpiryBatch = { ...batch, price_minor_units: 450, unit_cost_minor_units: 210, unit_cost_source: 'batch', tax_class_id: 'tc-food' }
+    const costed: CloseToExpiryBatch = { ...batch, price_minor_units: 450, unit_cost_minor_units: 210, unit_cost_source: 'batch', vat_code_id: 'tc-food' }
     renderPanel(state({}, { items: [costed] }))
 
     fireEvent.click(screen.getByRole('button', { name: /put on sale/i }))

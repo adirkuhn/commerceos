@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderAt } from '../../test/renderAt'
 
@@ -13,6 +12,7 @@ vi.mock('../../settings/company/api', async importOriginal => ({
 }))
 vi.mock('../../bookkeeping/api', () => ({
   listVatCodes: vi.fn().mockResolvedValue([]),
+  listTaxCountries: vi.fn().mockResolvedValue([]),
   getChart: vi.fn().mockResolvedValue({ setup: null, schemes: [] }),
   setUpChart: vi.fn(),
   listLedgerAccounts: vi.fn(),
@@ -29,22 +29,11 @@ beforeEach(() => {
 })
 
 describe('Settings bookkeeping sections', () => {
-  it('are not there while their modules are off', async () => {
-    renderAt(<Settings />, '/settings/vat-codes')
+  it('VAT is always there; the chart of accounts waits for Financial', async () => {
+    renderAt(<Settings />, '/settings/chart')
 
     expect(await screen.findByRole('button', { name: 'Company' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'VAT codes' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Chart of accounts' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'VAT codes' })).not.toBeInTheDocument()
-  })
-
-  it('VAT codes come with Invoices', async () => {
-    on.modules = new Set(['invoices'])
-    renderAt(<Settings />, '/settings')
-
-    await userEvent.click(await screen.findByRole('button', { name: 'VAT codes' }))
-
-    expect(await screen.findByRole('heading', { name: 'VAT codes' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'VAT' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Chart of accounts' })).not.toBeInTheDocument()
   })
 

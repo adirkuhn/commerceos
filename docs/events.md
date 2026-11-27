@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-269 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+263 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -114,8 +114,7 @@ Payload (`events.EntityAction`):
 | `channels.sync_schedule.failure_alerted` | action | An automatic sync kept failing for an hour and staff were alerted. data: connection_id, entity_type, direction, failing_since, error. | envelope |
 | `channels.sync_schedule.recovered` | action | An automatic sync that staff were alerted about succeeded again. data: connection_id, entity_type, direction, failing_since. | envelope |
 | `channels.sync_schedule.saved` | action | An automatic sync schedule for a connection was created or changed. data: connection_id, entity_type, direction, enabled, interval_minutes, default_warehouse_id, default_currency. | envelope |
-| `channels.tax_class.imported` | action | A tax class was created for an external shop's tax class. data: provider, external_slug, name. | envelope |
-| `channels.tax_rate.imported` | action | A tax rate was created or updated from an external shop's tax rates. data: provider, tax_class_id, country, rate_basis_points. | envelope |
+| `channels.tax_class.imported` | action | An external shop's tax class was linked to the sales VAT code at its rate (one is added when the shop has none); entity_id is the link. data: provider, external_slug, vat_code_id. | envelope |
 
 ### collections
 
@@ -449,13 +448,8 @@ Payload (`events.EntityAction`):
 
 | Subject | Kind | Description | Payload |
 |---|---|---|---|
-| `tax.external_tax_class_link.deleted` | action | A channel tax class link was removed. data: provider, external_slug, tax_class_id. | envelope |
-| `tax.external_tax_class_link.set` | action | A sales channel's tax class (e.g. a WooCommerce slug) was linked to a tax class. data: provider, external_slug, tax_class_id. | envelope |
-| `tax.tax_class.created` | action | A tax class was created. data: name, is_default. | envelope |
-| `tax.tax_class.deleted` | action | A tax class was deleted. data: name. | envelope |
-| `tax.tax_class.updated` | action | A tax class changed (changes: name, is_default). data.reason default_moved when it lost is_default because another class became the default. | envelope |
-| `tax.tax_rate.deleted` | action | A tax rate was removed. data: tax_class_id, country. | envelope |
-| `tax.tax_rate.set` | action | A tax class's rate for a country was set. data: tax_class_id, country, rate_basis_points. | envelope |
+| `tax.external_tax_class_link.deleted` | action | A channel tax class link was removed. data: provider, external_slug, vat_code_id. | envelope |
+| `tax.external_tax_class_link.set` | action | A sales channel's tax class (e.g. a WooCommerce slug) was linked to a sales VAT code. data: provider, external_slug, vat_code_id. | envelope |
 
 ### webhook_forwarding
 

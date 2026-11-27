@@ -511,7 +511,6 @@ func main() {
 	bookkeepingGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(bookkeepingSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
-	bookkeepingGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleInvoices))
 	bookkeepinghandler.Register(bookkeepingGroup, db)
 
 	// Sales invoices come with Invoices.

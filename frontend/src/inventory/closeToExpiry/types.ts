@@ -43,7 +43,7 @@ export interface CloseToExpiryBatch {
   unit_cost_minor_units?: number | null
   unit_cost_source?: UnitCostSource | null
   // The SKU's tax class; null = the shop's default class.
-  tax_class_id?: string | null
+  vat_code_id?: string | null
   // A kilo SKU: stock in grams, never sold itself (its packages are).
   weight_pool?: boolean
 }

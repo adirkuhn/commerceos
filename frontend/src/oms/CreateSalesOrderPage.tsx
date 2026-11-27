@@ -7,17 +7,14 @@ import { useAuth } from '../auth/AuthContext'
 import { apiErrorText } from '../api/apiErrorText'
 import type { ContactPerson, Customer } from '../customers/types'
 import { useWarehouses } from '../inventory/hooks/useWarehouses'
-import { resolveSkuTaxRate } from '../pms/skuTax'
 import { useTenantSettings } from '../settings/hooks/useTenantSettings'
-import { useTaxClasses } from '../tax/hooks/useTaxClasses'
-import { useTaxRates } from '../tax/hooks/useTaxRates'
+import { useSalesVatCodes } from '../bookkeeping/useSalesVatCodes'
 import { AddressFields } from './create/AddressFields'
 import { OrderCustomerCard } from './create/OrderCustomerCard'
 import { OrderSheetLines } from './create/OrderSheetLines'
 import { OrderSheetTotals } from './create/OrderSheetTotals'
 import { DocumentLayout, MetaRow, RailSection, Sheet, SheetHead, paperInput } from '../documents/DocumentSheet'
 import { ShippingAddressPicker } from './create/ShippingAddressPicker'
-import { taxSetupGap } from '../tax/taxSetupGap'
 import { MissingVatWarning } from '../tax/MissingVatWarning'
 import { toEditInput } from './create/editDraft'
 import { useEditDraft } from './hooks/useEditDraft'
@@ -57,9 +54,8 @@ export function CreateSalesOrderPage({ onCreate, onClose, edit }: {
   const { token } = useAuth()
   const { t } = useTranslation(['orders', 'common'])
   const { warehouses } = useWarehouses(token ?? '')
-  const { classes, loading: classesLoading } = useTaxClasses(token ?? '')
-  const { rates, loading: ratesLoading } = useTaxRates(token ?? '')
-  const { settings, loading: settingsLoading } = useTenantSettings(token ?? '')
+  const { defaultCode, loading: codesLoading } = useSalesVatCodes(token ?? '')
+  const { settings } = useTenantSettings(token ?? '')
   const [draft, setDraft] = useState<OrderDraft>(emptyDraft)
   const [customer, setCustomer] = useState<Customer | null>(null)
   const [saving, setSaving] = useState(false)
@@ -78,8 +74,10 @@ export function CreateSalesOrderPage({ onCreate, onClose, edit }: {
 
   const currency = settings?.default_currency || 'EUR'
   const inclusive = pricesIncludeTax(settings)
-  const defaultRate = resolveSkuTaxRate(rates, classes, null, settings?.default_tax_country)?.rate_basis_points ?? 0
-  const taxGap = classesLoading || ratesLoading || settingsLoading ? null : taxSetupGap(classes, rates, settings?.default_tax_country)
+  const defaultRate = defaultCode?.rate_basis_points ?? 0
+  // Without a default sales VAT code, products without their own and
+  // shipping get no VAT: the shop has not imported its country's VAT yet.
+  const noVat = !codesLoading && !defaultCode
   const totals = useMemo(() => draftTotals({
     lines: draft.lines, shipping: draft.shipping_cost, fee: draft.fee, defaultRateBasisPoints: defaultRate, pricesIncludeTax: inclusive,
   }), [draft.lines, draft.shipping_cost, draft.fee, defaultRate, inclusive])
@@ -161,13 +159,13 @@ export function CreateSalesOrderPage({ onCreate, onClose, edit }: {
           <DocumentLayout
             notices={<>
               {formError && <p role="alert" className="text-xs text-danger bg-danger/10 rounded-lg px-3 py-2">{formError}</p>}
-              {taxGap && (
+              {noVat && (
                 <p role="status" className="text-xs text-ink-2 bg-warning/10 rounded-lg px-3 py-2">
-                  {t(`form.taxGap.${taxGap}`, { country: settings?.default_tax_country })}{' '}
-                  <Link to="/settings/tax" className="underline">{t('form.taxGap.fix')}</Link>
+                  {t('form.noVat')}{' '}
+                  <Link to="/settings/vat-codes" className="underline">{t('form.noVatFix')}</Link>
                 </p>
               )}
-              {!taxGap && <MissingVatWarning products={draft.lines.filter(l => l.vatMissing).map(l => l.label)} />}
+              {!noVat && <MissingVatWarning products={draft.lines.filter(l => l.vatMissing).map(l => l.label)} />}
             </>}
             sheet={
               <Sheet label={t('form.sheet')}>

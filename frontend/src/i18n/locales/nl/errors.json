@@ -351,14 +351,7 @@
   "SYNC_LOG_NOT_FOUND": "Synchronisatielogregel niet gevonden.",
   "SYNC_SCHEDULE_NOT_FOUND": "Synchronisatieschema niet gevonden.",
   "SYNC_STOCK_IMPORT_NEEDS_WAREHOUSE": "Stel een standaardmagazijn in voordat je orderimports inplant.",
-  "TAX_CLASS_DEFAULT_UNDELETABLE": "De standaard btw-klasse kan niet worden verwijderd.",
-  "TAX_CLASS_IN_USE": "Deze btw-klasse wordt door een of meer SKU’s gebruikt.",
-  "TAX_CLASS_NAME_REQUIRED": "Geef de btw-klasse een naam.",
-  "TAX_CLASS_NOT_FOUND": "Btw-klasse niet gevonden.",
   "TAX_PROVIDER_REQUIRED": "Kies een provider.",
-  "TAX_RATE_INVALID_COUNTRY": "Kies een land (code van 2 letters).",
-  "TAX_RATE_NEGATIVE": "Een btw-tarief kan niet negatief zijn.",
-  "TAX_RATE_NOT_FOUND": "Btw-tarief niet gevonden.",
   "THEMED_STOREFRONT_NOT_ENABLED": "Dit verkoopkanaal heeft geen winkel met thema.",
   "THEMED_STOREFRONT_REQUIRES_INTERNAL": "Alleen interne verkoopkanalen kunnen een winkel met thema hebben.",
   "THEME_ASSET_ALT_TOO_LONG": "De afbeeldingsbeschrijving mag maximaal 250 tekens zijn.",
@@ -530,5 +523,7 @@
   "INVOICE_CREDIT_OF_CREDIT_NOTE": "Een creditnota kan niet worden gecrediteerd.",
   "INVOICE_NOTHING_TO_CREDIT": "Deze factuur is al helemaal gecrediteerd.",
   "INVOICE_CREDIT_NOT_NEGATIVE": "Een creditnota moet onder nul uitkomen.",
-  "INVOICE_CREDIT_EXCEEDS_INVOICE": "Deze creditnota crediteert meer dan er nog op de factuur staat."
+  "INVOICE_CREDIT_EXCEEDS_INVOICE": "Deze creditnota crediteert meer dan er nog op de factuur staat.",
+  "TAX_UNKNOWN_VAT_CODE": "Kies een van je btw-codes voor verkoop.",
+  "VAT_CODE_UNSUPPORTED_COUNTRY": "Btw-codes voor dit land zijn er nog niet."
 }

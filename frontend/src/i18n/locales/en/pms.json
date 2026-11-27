@@ -410,10 +410,10 @@
     "skuCode": "SKU code",
     "skuCodePlaceholder": "e.g. SHIRT-BLK-M",
     "skuStatus": "SKU status",
-    "taxClass": "Tax class",
-    "taxPreview": "Excl. tax: {{currency}} {{excl}} · Incl. tax: {{currency}} {{incl}} ({{rate}}% {{country}})",
-    "tenantDefault": "Tenant default",
-    "tenantDefaultNamed": "Tenant default ({{name}})"
+    "taxPreview": "Excl. VAT: {{currency}} {{excl}} · Incl. VAT: {{currency}} {{incl}} ({{name}})",
+    "tenantDefault": "Shop default",
+    "tenantDefaultNamed": "Shop default ({{name}})",
+    "vatCode": "VAT"
   },
   "skuStatus": {
     "active": "active",

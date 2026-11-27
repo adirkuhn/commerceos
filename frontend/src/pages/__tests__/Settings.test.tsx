@@ -75,14 +75,8 @@ vi.mock('../../settings/api', () => ({
   revokeApiKey: vi.fn(),
 }))
 
+vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn(), listTaxCountries: vi.fn(), importVatCodes: vi.fn() }))
 vi.mock('../../tax/api', () => ({
-  listTaxClasses: vi.fn(),
-  createTaxClass: vi.fn(),
-  updateTaxClass: vi.fn(),
-  deleteTaxClass: vi.fn(),
-  listTaxRates: vi.fn(),
-  upsertTaxRate: vi.fn(),
-  deleteTaxRate: vi.fn(),
   listExternalTaxClassLinks: vi.fn(),
   upsertExternalTaxClassLink: vi.fn(),
   deleteExternalTaxClassLink: vi.fn(),
@@ -92,9 +86,9 @@ import * as integrationsApi from '../../integrations/api'
 import * as inventoryApi from '../../inventory/api'
 import * as tenantSettingsApi from '../../settings/api'
 import * as taxApi from '../../tax/api'
+import * as bookkeepingApi from '../../bookkeeping/api'
 import * as pmsApi from '../../pms/api'
 import { subscribeProductsChanged } from '../../pms/productsBus'
-import { acceptConfirm } from '../../test/confirm'
 
 function wooConnection(overrides: Partial<Connection> = {}): Connection {
   return { id: 'conn-1', provider: 'woocommerce', store_url: 'https://mystore.com', status: 'connected', created_at: '', ...overrides }
@@ -113,8 +107,8 @@ beforeEach(() => {
     inventory_sync_rules_enabled: false, batch_expiry_threshold_days: 0, default_target_markup_basis_points: 0, updated_at: '',
   })
   vi.mocked(tenantSettingsApi.listApiKeys).mockResolvedValue([])
-  vi.mocked(taxApi.listTaxClasses).mockResolvedValue([])
-  vi.mocked(taxApi.listTaxRates).mockResolvedValue([])
+  vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([])
+  vi.mocked(bookkeepingApi.listTaxCountries).mockResolvedValue([])
   vi.mocked(taxApi.listExternalTaxClassLinks).mockResolvedValue([])
   vi.mocked(integrationsApi.listWooCategories).mockResolvedValue([])
   vi.mocked(integrationsApi.listExternalCategoryLinks).mockResolvedValue([])
@@ -125,8 +119,8 @@ async function openLocalizationSection() {
   await userEvent.click(await screen.findByText('Localization'))
 }
 
-async function openTaxSection() {
-  await userEvent.click(await screen.findByText('Tax'))
+async function openVatSection() {
+  await userEvent.click(await screen.findByText('VAT'))
 }
 
 async function openPricingSection() {
@@ -299,12 +293,12 @@ describe('Settings > Integrations > API keys', () => {
 })
 
 describe('Settings > Integrations > WooCommerce > Taxes tab', () => {
-  function taxClass(overrides: Partial<import('../../tax/types').TaxClass> = {}): import('../../tax/types').TaxClass {
-    return { id: 'class-1', name: 'Standard', is_default: true, created_at: '', updated_at: '', ...overrides }
+  function taxClass(overrides: Partial<import('../../bookkeeping/types').VatCode> = {}): import('../../bookkeeping/types').VatCode {
+    return { id: 'class-1', key: '', name: '21% btw', kind: 'sales', rate_basis_points: 2100, boxes: [], active: true, position: 0, is_default: true, ...overrides }
   }
 
   function externalLink(overrides: Partial<import('../../tax/types').ExternalTaxClassLink> = {}): import('../../tax/types').ExternalTaxClassLink {
-    return { id: 'link-1', provider: 'woocommerce', external_slug: 'reduced-rate', tax_class_id: 'class-1', created_at: '', updated_at: '', ...overrides }
+    return { id: 'link-1', provider: 'woocommerce', external_slug: 'reduced-rate', vat_code_id: 'class-1', created_at: '', updated_at: '', ...overrides }
   }
 
   async function openWooTaxesTab() {
@@ -315,18 +309,18 @@ describe('Settings > Integrations > WooCommerce > Taxes tab', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Taxes' }))
   }
 
-  it('lists WooCommerce tax links with slug and the linked class name', async () => {
-    vi.mocked(taxApi.listTaxClasses).mockResolvedValue([taxClass()])
+  it('lists WooCommerce tax links with slug and the linked VAT code', async () => {
+    vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([taxClass()])
     vi.mocked(taxApi.listExternalTaxClassLinks).mockResolvedValue([externalLink()])
 
     await openWooTaxesTab()
 
     expect(await screen.findByText('reduced-rate')).toBeInTheDocument()
-    expect(screen.getByLabelText('Linked tax class')).toHaveValue('class-1')
+    expect(screen.getByLabelText('Linked VAT code')).toHaveValue('class-1')
   })
 
   it('does not show links from other providers', async () => {
-    vi.mocked(taxApi.listTaxClasses).mockResolvedValue([taxClass()])
+    vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([taxClass()])
     vi.mocked(taxApi.listExternalTaxClassLinks).mockResolvedValue([externalLink({ id: 'link-2', provider: 'shopify', external_slug: 'shopify-standard' })])
 
     await openWooTaxesTab()
@@ -336,22 +330,22 @@ describe('Settings > Integrations > WooCommerce > Taxes tab', () => {
   })
 
   it("repointing a link's class calls upsertExternalTaxClassLink", async () => {
-    vi.mocked(taxApi.listTaxClasses).mockResolvedValue([taxClass(), taxClass({ id: 'class-2', name: 'Zero Rate', is_default: false })])
+    vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([taxClass(), taxClass({ id: 'class-2', name: '0% btw', rate_basis_points: 0, is_default: false })])
     vi.mocked(taxApi.listExternalTaxClassLinks).mockResolvedValue([externalLink()])
-    vi.mocked(taxApi.upsertExternalTaxClassLink).mockResolvedValue(externalLink({ tax_class_id: 'class-2' }))
+    vi.mocked(taxApi.upsertExternalTaxClassLink).mockResolvedValue(externalLink({ vat_code_id: 'class-2' }))
 
     await openWooTaxesTab()
     await screen.findByText('reduced-rate')
 
-    await userEvent.selectOptions(screen.getByLabelText('Linked tax class'), 'class-2')
+    await userEvent.selectOptions(screen.getByLabelText('Linked VAT code'), 'class-2')
 
     await waitFor(() => expect(taxApi.upsertExternalTaxClassLink).toHaveBeenCalledWith('test-token', {
-      provider: 'woocommerce', external_slug: 'reduced-rate', tax_class_id: 'class-2',
+      provider: 'woocommerce', external_slug: 'reduced-rate', vat_code_id: 'class-2',
     }))
   })
 
   it('populates the Woo tax class select from listWooTaxes', async () => {
-    vi.mocked(taxApi.listTaxClasses).mockResolvedValue([taxClass()])
+    vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([taxClass()])
     vi.mocked(integrationsApi.listWooTaxes).mockResolvedValue([
       { slug: '', label: 'Standard' },
       { slug: 'zero-rate', label: 'Zero Rate' },
@@ -366,7 +360,7 @@ describe('Settings > Integrations > WooCommerce > Taxes tab', () => {
   })
 
   it('adding a link calls upsertExternalTaxClassLink with provider woocommerce', async () => {
-    vi.mocked(taxApi.listTaxClasses).mockResolvedValue([taxClass()])
+    vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([taxClass()])
     vi.mocked(integrationsApi.listWooTaxes).mockResolvedValue([{ slug: 'zero-rate', label: 'Zero Rate' }])
     vi.mocked(taxApi.upsertExternalTaxClassLink).mockResolvedValue(externalLink({ id: 'link-2', external_slug: 'zero-rate' }))
 
@@ -375,16 +369,16 @@ describe('Settings > Integrations > WooCommerce > Taxes tab', () => {
     await waitFor(() => expect(select).not.toBeDisabled())
 
     await userEvent.selectOptions(select, 'zero-rate')
-    await userEvent.selectOptions(screen.getByLabelText('Tax class'), 'class-1')
+    await userEvent.selectOptions(screen.getByLabelText('VAT code'), 'class-1')
     await userEvent.click(screen.getByRole('button', { name: 'Add link' }))
 
     await waitFor(() => expect(taxApi.upsertExternalTaxClassLink).toHaveBeenCalledWith('test-token', {
-      provider: 'woocommerce', external_slug: 'zero-rate', tax_class_id: 'class-1',
+      provider: 'woocommerce', external_slug: 'zero-rate', vat_code_id: 'class-1',
     }))
   })
 
   it('removing a link calls deleteExternalTaxClassLink', async () => {
-    vi.mocked(taxApi.listTaxClasses).mockResolvedValue([taxClass()])
+    vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([taxClass()])
     vi.mocked(taxApi.listExternalTaxClassLinks).mockResolvedValue([externalLink()])
 
     await openWooTaxesTab()
@@ -1031,163 +1025,7 @@ describe('Settings > Inventory Rules > Sync & expiry rules', () => {
   })
 })
 
-describe('Settings > Tax', () => {
-  function taxClass(overrides: Partial<import('../../tax/types').TaxClass> = {}): import('../../tax/types').TaxClass {
-    return { id: 'class-1', name: 'Standard', is_default: true, created_at: '', updated_at: '', ...overrides }
-  }
-  function taxRate(overrides: Partial<import('../../tax/types').TaxRate> = {}): import('../../tax/types').TaxRate {
-    return { id: 'rate-1', tax_class_id: 'class-1', country: 'NL', rate_basis_points: 2100, created_at: '', updated_at: '', ...overrides }
-  }
-
-  it('shows store tax defaults prefilled from tenant settings', async () => {
-    vi.mocked(tenantSettingsApi.getTenantSettings).mockResolvedValue({
-      tenant_id: 'tenant-1', default_currency: 'EUR', timezone: '', date_format: '', language: '',
-      prices_include_tax: true, default_tax_country: 'NL',
-      inventory_sync_rules_enabled: false, batch_expiry_threshold_days: 0, default_target_markup_basis_points: 0, updated_at: '',
-    })
-
-    renderAt(<Settings />, '/settings')
-    await openTaxSection()
-
-    await waitFor(() => expect(screen.getByRole('switch', { name: 'Prices include tax' })).toBeChecked())
-    expect(screen.getByLabelText('Default tax country')).toHaveValue('NL')
-  })
-
-  it('saving store tax defaults sends only the tax fields', async () => {
-    vi.mocked(tenantSettingsApi.getTenantSettings).mockResolvedValue({
-      tenant_id: 'tenant-1', default_currency: 'EUR', timezone: 'Europe/Amsterdam', date_format: 'DD/MM/YYYY', language: 'nl',
-      prices_include_tax: false, default_tax_country: '',
-      inventory_sync_rules_enabled: false, batch_expiry_threshold_days: 0, default_target_markup_basis_points: 0, updated_at: '',
-    })
-    vi.mocked(tenantSettingsApi.updateTenantSettings).mockResolvedValue({
-      tenant_id: 'tenant-1', default_currency: 'EUR', timezone: 'Europe/Amsterdam', date_format: 'DD/MM/YYYY', language: 'nl',
-      prices_include_tax: true, default_tax_country: 'US',
-      inventory_sync_rules_enabled: false, batch_expiry_threshold_days: 0, default_target_markup_basis_points: 0, updated_at: '',
-    })
-
-    renderAt(<Settings />, '/settings')
-    await openTaxSection()
-    await waitFor(() => expect(tenantSettingsApi.getTenantSettings).toHaveBeenCalled())
-
-    await userEvent.click(screen.getByRole('switch', { name: 'Prices include tax' }))
-    await userEvent.clear(await screen.findByLabelText('Default tax country'))
-    await userEvent.type(screen.getByLabelText('Default tax country'), 'us')
-    await userEvent.click(screen.getByRole('button', { name: 'Save tax defaults' }))
-
-    await waitFor(() => expect(tenantSettingsApi.updateTenantSettings).toHaveBeenCalledWith('test-token', {
-      prices_include_tax: true, default_tax_country: 'US',
-    }))
-  })
-
-  it('lists tax classes with a default badge', async () => {
-    vi.mocked(taxApi.listTaxClasses).mockResolvedValue([taxClass()])
-
-    renderAt(<Settings />, '/settings')
-    await openTaxSection()
-
-    expect((await screen.findAllByText('Standard')).length).toBeGreaterThan(0)
-    expect(screen.getByText('Default')).toBeInTheDocument()
-  })
-
-  it('Add tax class creates it via the API and shows it in the list', async () => {
-    vi.mocked(taxApi.createTaxClass).mockResolvedValue(taxClass({ id: 'class-2', name: 'Reduced rate', is_default: false }))
-
-    renderAt(<Settings />, '/settings')
-    await openTaxSection()
-    await screen.findByText('Tax classes')
-
-    await userEvent.click(screen.getByRole('button', { name: 'Add tax class' }))
-    await userEvent.type(await screen.findByLabelText('Name'), 'Reduced rate')
-    await userEvent.click(screen.getByRole('button', { name: 'Add class' }))
-
-    await waitFor(() => expect(taxApi.createTaxClass).toHaveBeenCalledWith('test-token', { name: 'Reduced rate', is_default: false }))
-    expect((await screen.findAllByText('Reduced rate')).length).toBeGreaterThan(0)
-  })
-
-  it('Edit tax class prefills the form and saves changes', async () => {
-    vi.mocked(taxApi.listTaxClasses).mockResolvedValue([taxClass()])
-    vi.mocked(taxApi.updateTaxClass).mockResolvedValue(taxClass({ name: 'Standard rate' }))
-
-    renderAt(<Settings />, '/settings')
-    await openTaxSection()
-    await screen.findAllByText('Standard')
-
-    await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
-    expect(await screen.findByLabelText('Name')).toHaveValue('Standard')
-
-    await userEvent.clear(screen.getByLabelText('Name'))
-    await userEvent.type(screen.getByLabelText('Name'), 'Standard rate')
-    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
-
-    await waitFor(() => expect(taxApi.updateTaxClass).toHaveBeenCalledWith('test-token', 'class-1', { name: 'Standard rate', is_default: true }))
-  })
-
-  it('Delete tax class calls the API after confirming', async () => {
-    vi.mocked(taxApi.listTaxClasses).mockResolvedValue([taxClass({ is_default: false })])
-
-    renderAt(<Settings />, '/settings')
-    await openTaxSection()
-    await screen.findAllByText('Standard')
-
-    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
-
-    await acceptConfirm()
-    await waitFor(() => expect(taxApi.deleteTaxClass).toHaveBeenCalledWith('test-token', 'class-1'))
-  })
-
-  it('lists tax rates under their class with the computed percent', async () => {
-    vi.mocked(taxApi.listTaxClasses).mockResolvedValue([taxClass()])
-    vi.mocked(taxApi.listTaxRates).mockResolvedValue([taxRate()])
-
-    renderAt(<Settings />, '/settings')
-    await openTaxSection()
-
-    expect(await screen.findByText('NL')).toBeInTheDocument()
-    expect(screen.getByText('21.00%')).toBeInTheDocument()
-  })
-
-  it('Add tax rate converts the entered percent to basis points', async () => {
-    vi.mocked(taxApi.listTaxClasses).mockResolvedValue([taxClass()])
-    vi.mocked(taxApi.upsertTaxRate).mockResolvedValue(taxRate({ id: 'rate-2', country: 'US', rate_basis_points: 850 }))
-
-    renderAt(<Settings />, '/settings')
-    await openTaxSection()
-    await screen.findAllByText('Standard')
-
-    await userEvent.type(screen.getByLabelText('Country'), 'us')
-    await userEvent.type(screen.getByLabelText('Rate %'), '8.5')
-    await userEvent.click(screen.getByRole('button', { name: 'Add rate' }))
-
-    await waitFor(() => expect(taxApi.upsertTaxRate).toHaveBeenCalledWith('test-token', {
-      tax_class_id: 'class-1', country: 'US', rate_basis_points: 850,
-    }))
-  })
-
-  it('Delete tax rate calls the API', async () => {
-    vi.mocked(taxApi.listTaxClasses).mockResolvedValue([taxClass()])
-    vi.mocked(taxApi.listTaxRates).mockResolvedValue([taxRate()])
-
-    renderAt(<Settings />, '/settings')
-    await openTaxSection()
-    await screen.findByText('NL')
-
-    await userEvent.click(screen.getByRole('button', { name: 'Remove rate' }))
-
-    await waitFor(() => expect(taxApi.deleteTaxRate).toHaveBeenCalledWith('test-token', 'rate-1'))
-  })
-})
-
 describe('Settings > Pricing', () => {
-  it('has its own nav item, separate from Tax', async () => {
-    renderAt(<Settings />, '/settings')
-    await openPricingSection()
-
-    expect(await screen.findByLabelText('Default target markup (%)')).toBeInTheDocument()
-
-    await openTaxSection()
-    expect(screen.queryByLabelText('Default target markup (%)')).not.toBeInTheDocument()
-  })
-
   it('shows the default target markup prefilled from tenant settings', async () => {
     vi.mocked(tenantSettingsApi.getTenantSettings).mockResolvedValue({
       tenant_id: 'tenant-1', default_currency: 'EUR', timezone: '', date_format: '', language: '',
@@ -1264,33 +1102,30 @@ describe('Settings > Pricing', () => {
     expect(screen.queryByText('Configuration coming soon')).not.toBeInTheDocument()
   })
 
-  it('does not show the "Configuration coming soon" placeholder on the Tax tab', async () => {
+  it('the VAT section is there without the Invoices module, and holds the prices-include-VAT switch', async () => {
     renderAt(<Settings />, '/settings')
-    await openTaxSection()
+    await openVatSection()
 
-    expect(screen.queryByText('Configuration coming soon')).not.toBeInTheDocument()
+    expect(await screen.findByLabelText('Country')).toBeInTheDocument()
+    expect(await screen.findByRole('checkbox', { name: /Product prices include VAT/ })).toBeInTheDocument()
   })
 })
 
 describe('Settings URLs (refresh + Back)', () => {
-  function taxClass(overrides: Partial<import('../../tax/types').TaxClass> = {}): import('../../tax/types').TaxClass {
-    return { id: 'class-1', name: 'Standard', is_default: true, created_at: '', updated_at: '', ...overrides }
-  }
-
   it('each section has its own URL, and Back returns to the previous one', async () => {
     const { router } = renderAt(<Settings />, '/settings')
-    await userEvent.click(await screen.findByText('Tax'))
-    expect(router.state.location.pathname).toBe('/settings/tax')
-    expect(await screen.findByText('Tax classes')).toBeInTheDocument()
+    await userEvent.click(await screen.findByText('VAT'))
+    expect(router.state.location.pathname).toBe('/settings/vat-codes')
+    expect(await screen.findByLabelText('Country')).toBeInTheDocument()
 
     await act(() => router.navigate(-1))
     expect(router.state.location.pathname).toBe('/settings')
   })
 
   it('/settings/:section opens that section on load', async () => {
-    renderAt(<Settings />, '/settings', '/settings/tax')
-    expect(await screen.findByText('Tax classes')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Tax' })).toHaveAttribute('aria-current', 'page')
+    renderAt(<Settings />, '/settings', '/settings/vat-codes')
+    expect(await screen.findByLabelText('Country')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'VAT' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('no section shows a "coming soon" placeholder', async () => {
@@ -1333,20 +1168,4 @@ describe('Settings URLs (refresh + Back)', () => {
     expect(await screen.findByText('Connection not found')).toBeInTheDocument()
   })
 
-  it('tax class editor URLs: /settings/tax/classes/new and /:id', async () => {
-    vi.mocked(taxApi.listTaxClasses).mockResolvedValue([taxClass()])
-    const { router, unmount } = renderAt(<Settings />, '/settings', '/settings/tax')
-    await screen.findAllByText('Standard')
-    await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
-    expect(router.state.location.pathname).toBe('/settings/tax/classes/class-1')
-    unmount()
-
-    renderAt(<Settings />, '/settings', '/settings/tax/classes/class-1')
-    await waitFor(() => expect(screen.getByLabelText('Name')).toHaveValue('Standard'))
-  })
-
-  it('/settings/tax/classes/new opens the add form on load', async () => {
-    renderAt(<Settings />, '/settings', '/settings/tax/classes/new')
-    expect(await screen.findByRole('button', { name: 'Add class' })).toBeInTheDocument()
-  })
 })

@@ -21,7 +21,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/outbox"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	storefrontDomain "github.com/adirkuhn/commerceos/domain/storefront"
-	taxDomain "github.com/adirkuhn/commerceos/domain/tax"
+	"github.com/adirkuhn/commerceos/domain/vat"
 )
 
 // ── fx / multi-currency ──────────────────────────────────────────────────
@@ -445,19 +445,12 @@ func (f *fakeCustomerRepo) FindByID(_ context.Context, id string) (*customersDom
 
 // ── tax ──────────────────────────────────────────────────────────────────
 
-type fakeTaxClassRepo struct {
-	taxDomain.TaxClassRepository
-	out []taxDomain.TaxClass
+type fakeVATCodes struct {
+	vat.Repository
+	out []vat.Code
 }
 
-func (f *fakeTaxClassRepo) List(_ context.Context) ([]taxDomain.TaxClass, error) { return f.out, nil }
-
-type fakeTaxRateRepo struct {
-	taxDomain.TaxRateRepository
-	out []taxDomain.TaxRate
-}
-
-func (f *fakeTaxRateRepo) List(_ context.Context) ([]taxDomain.TaxRate, error) { return f.out, nil }
+func (f *fakeVATCodes) List(_ context.Context) ([]vat.Code, error) { return f.out, nil }
 
 // ── outbox ───────────────────────────────────────────────────────────────
 

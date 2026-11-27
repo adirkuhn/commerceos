@@ -260,7 +260,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string) {
 	variantRepo := repositories.NewVariantRepo(db)
 	productRepo := repositories.NewProductRepo(db)
 	addLineItem := appoms.NewAddSalesOrderLineItemUseCase(db, salesOrderRepo, lineItemRepo, skuRepo,
-		appoms.NewShopLinePricer(repositories.NewTenantSettingsRepo(db), apptax.NewTaxRateResolver(repositories.NewTaxClassRepo(db), repositories.NewTaxRateRepo(db))), outboxRepo)
+		appoms.NewShopLinePricer(repositories.NewTenantSettingsRepo(db), apptax.NewTaxRateResolver(repositories.NewVATCodeRepo(db))), outboxRepo)
 	updateSalesOrder := NewUpdateSalesOrderUseCase(db)
 
 	packingSessionRepo := repositories.NewPackingSessionRepo(db)

@@ -164,13 +164,12 @@ func main() {
 		db, connRepo, wooFactory, cfg.IntegrationsEncryptionSecret,
 		productRepo, variantRepo, skuRepo, listingRepo, syncLogRepo, stockLevelUC, mediaRepo, resolveCategoryLinkUC, repositories.NewOutboxRepository(db),
 	)
-	taxClassRepo := repositories.NewTaxClassRepo(db)
-	taxRateRepo := repositories.NewTaxRateRepo(db)
+	vatCodes := repositories.NewVATCodeRepo(db)
 	taxLinkRepo := repositories.NewExternalTaxClassLinkRepo(db)
 	importUC := channelsapp.NewImportWooProductsUseCase(
 		db, connRepo, wooFactory, cfg.IntegrationsEncryptionSecret,
 		categoryRepo, productRepo, variantRepo, skuRepo, listingRepo, syncLogRepo, stockRecorderUC, uploadMediaUC,
-		taxClassRepo, taxRateRepo, taxLinkRepo, repositories.NewOutboxRepository(db),
+		vatCodes, taxLinkRepo, repositories.NewOutboxRepository(db),
 	)
 	// Notifications honour each tenant's delivery preferences (bell and/or
 	// email); the email half is sent by NotificationEmailConsumer below.
@@ -206,7 +205,7 @@ func main() {
 	bolContentRepo := repositories.NewBolProductContentRepo(db)
 	pushBolUC := channelsapp.NewPushProductToBolUseCase(
 		db, connRepo, bolinfra.NewClientFactory(), cfg.IntegrationsEncryptionSecret, productRepo, variantRepo, skuRepo, listingRepo, bolOverrideRepo, bolContentRepo, syncLogRepo, stockLevelUC, notifyUC, repositories.NewOutboxRepository(db),
-		taxapp.NewTaxRateResolver(taxClassRepo, taxRateRepo),
+		taxapp.NewTaxRateResolver(vatCodes),
 	)
 	// syncStockUC is built here (moved up from its stockChangedConsumer
 	// wiring further below) so syncProductUC can use it as its stock

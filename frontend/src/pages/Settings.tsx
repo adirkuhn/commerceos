@@ -1,5 +1,5 @@
 
-import { BookOpen, Blocks, Building2, Palette, Receipt, Package, Truck, Globe, Zap, Shield, Bell, Plug, Percent, TrendingUp, PackageCheck } from 'lucide-react'
+import { BookOpen, Blocks, Building2, Palette, Receipt, Package, Truck, Globe, Zap, Shield, Bell, Plug, TrendingUp, PackageCheck } from 'lucide-react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -20,7 +20,6 @@ import { ExpiryAlertSection } from '../settings/ExpiryAlertSection'
 import { LowStockThresholdSection } from '../settings/LowStockThresholdSection'
 import { PricingMarginSection } from '../settings/PricingMarginSection'
 import { LocalizationSettingsSection } from '../settings/LocalizationSettingsSection'
-import { TaxSettingsSection } from '../settings/TaxSettingsSection'
 import { AppearanceSection } from '../settings/appearance/AppearanceSection'
 import { ModulesSection } from '../settings/ModulesSection'
 import { ShippingSettingsSection } from '../settings/ShippingSettingsSection'
@@ -36,10 +35,10 @@ interface SettingSection {
   description: string
 }
 
-const SECTION_IDS = ['company', 'modules', 'appearance', 'integrations', 'inventory', 'fulfillment', 'shipping', 'localization', 'tax', 'vat-codes', 'chart', 'pricing', 'automation', 'security', 'notifications'] as const
+const SECTION_IDS = ['company', 'modules', 'appearance', 'integrations', 'inventory', 'fulfillment', 'shipping', 'localization', 'vat-codes', 'chart', 'pricing', 'automation', 'security', 'notifications'] as const
 
 // Sections that belong to a module show only while it is on.
-const SECTION_MODULE: Partial<Record<string, ModuleId>> = { 'vat-codes': 'invoices', chart: 'financial' }
+const SECTION_MODULE: Partial<Record<string, ModuleId>> = { chart: 'financial' }
 
 function sections(t: TFunction<['settings', 'common']>): SettingSection[] {
   return [
@@ -51,7 +50,6 @@ function sections(t: TFunction<['settings', 'common']>): SettingSection[] {
     { id: 'fulfillment', label: t('sections.fulfillment'), icon: PackageCheck, description: t('sections.fulfillmentText') },
     { id: 'shipping', label: t('sections.shipping'), icon: Truck, description: t('sections.shippingText') },
     { id: 'localization', label: t('sections.localization'), icon: Globe, description: t('sections.localizationText') },
-    { id: 'tax', label: t('sections.tax'), icon: Percent, description: t('sections.taxText') },
     { id: 'vat-codes', label: t('sections.vatCodes'), icon: Receipt, description: t('sections.vatCodesText') },
     { id: 'chart', label: t('sections.chart'), icon: BookOpen, description: t('sections.chartText') },
     { id: 'pricing', label: t('sections.pricing'), icon: TrendingUp, description: t('sections.pricingText') },
@@ -199,11 +197,6 @@ export default function Settings() {
 
         {activeSection === 'fulfillment' && <PickingModeSection />}
         {activeSection === 'localization' && <LocalizationSettingsSection />}
-        {activeSection === 'tax' && (
-          <div className="max-w-2xl space-y-6">
-            <TaxSettingsSection />
-          </div>
-        )}
 
         {activeSection === 'pricing' && (
           <div className="max-w-2xl space-y-6">

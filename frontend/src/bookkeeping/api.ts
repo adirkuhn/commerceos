@@ -1,12 +1,24 @@
 import { codedRequest } from '../settings/codedRequest'
 import { appEnv } from '../config/appEnv'
-import type { Chart, LedgerAccount, VatCode } from './types'
+import type { Chart, LedgerAccount, TaxCountry, VatCode } from './types'
 
 const base = () => appEnv().VITE_API_BASE_URL
 
-// GET /vat-codes (needs Invoices): the shop's VAT codes in order.
+// GET /vat-codes: the shop's VAT codes in order.
 export function listVatCodes(token: string): Promise<VatCode[]> {
   return codedRequest<VatCode[]>('GET', `${base()}/vat-codes`, token)
+}
+
+// GET /tax-countries: the countries a shop can set its tax up for.
+export function listTaxCountries(token: string): Promise<TaxCountry[]> {
+  return codedRequest<TaxCountry[]>('GET', `${base()}/tax-countries`, token)
+}
+
+// POST /vat-codes/import: adds the country's VAT codes the shop lacks and
+// makes it the shop's tax country; returns all codes. 422
+// VAT_CODE_UNSUPPORTED_COUNTRY.
+export function importVatCodes(token: string, country: string): Promise<VatCode[]> {
+  return codedRequest<VatCode[]>('POST', `${base()}/vat-codes/import`, token, { country })
 }
 
 // GET /chart (needs Financial): set up or not, and what to start from.

@@ -71,14 +71,8 @@ vi.mock('../../shipping/postnl/PostNLSettingsPage', () => ({
   ),
 }))
 
+vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn().mockResolvedValue([]) }))
 vi.mock('../../tax/api', () => ({
-  listTaxClasses: vi.fn(),
-  createTaxClass: vi.fn(),
-  updateTaxClass: vi.fn(),
-  deleteTaxClass: vi.fn(),
-  listTaxRates: vi.fn(),
-  upsertTaxRate: vi.fn(),
-  deleteTaxRate: vi.fn(),
   listExternalTaxClassLinks: vi.fn(),
   upsertExternalTaxClassLink: vi.fn(),
   deleteExternalTaxClassLink: vi.fn(),
@@ -128,7 +122,6 @@ beforeEach(() => {
   vi.mocked(integrationsApi.listSyncSchedules).mockResolvedValue([])
   vi.mocked(integrationsApi.listAIConnections).mockResolvedValue([])
   vi.mocked(integrationsApi.listWooTaxes).mockResolvedValue([])
-  vi.mocked(taxApi.listTaxClasses).mockResolvedValue([])
   vi.mocked(taxApi.listExternalTaxClassLinks).mockResolvedValue([])
 })
 

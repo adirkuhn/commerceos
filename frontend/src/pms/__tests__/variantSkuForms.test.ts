@@ -5,7 +5,7 @@ import type { SKU, VariantWithSKUs } from '../types'
 const sku: SKU = {
   id: 'sku-1', tenant_id: 't1', variant_id: 'var-1', sku_code: 'A-1', barcode: '123', price_minor_units: 1999,
   sale_price_minor_units: 1500, currency_code: 'EUR', weight_grams: 300, is_virtual: false, tracks_expiry: true,
-  unit_type: 'kilo', scale_code: '2900633', pricing_mode: 'per_weight', price_per_kilo_minor_units: 2999, tax_class_id: 'tc',
+  unit_type: 'kilo', scale_code: '2900633', pricing_mode: 'per_weight', price_per_kilo_minor_units: 2999, vat_code_id: 'tc',
   status: 'inactive', created_at: '', updated_at: '',
 }
 const variant: VariantWithSKUs = { id: 'var-1', tenant_id: 't1', product_id: 'p', name: 'Large', position: 0, created_at: '', updated_at: '', skus: [sku] }
@@ -18,7 +18,7 @@ describe('variantSkuAddPayload', () => {
       currency_code: 'EUR', is_virtual: false, weight_grams: 5, length_mm: undefined, width_mm: undefined, height_mm: undefined,
       unit_type: 'box', portioned_from_sku_id: null, scale_code: null, pricing_mode: 'fixed', price_per_kilo_minor_units: null, status: 'active',
     })
-    expect(p).not.toHaveProperty('tax_class_id')
+    expect(p).not.toHaveProperty('vat_code_id')
   })
 
   it('sends the kilo price only for per-weight pricing', () => {
@@ -47,6 +47,6 @@ describe('variant edit form', () => {
       sku_code: 'A-2', price_minor_units: 2500, sale_price_minor_units: 1500, is_virtual: true, weight_grams: undefined, status: 'inactive',
       barcode: '123', tracks_expiry: true, unit_type: 'kilo', scale_code: '2900633', pricing_mode: 'per_weight', price_per_kilo_minor_units: 2999,
     })
-    expect(p).not.toHaveProperty('tax_class_id')
+    expect(p).not.toHaveProperty('vat_code_id')
   })
 })

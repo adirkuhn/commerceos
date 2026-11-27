@@ -24,7 +24,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/outbox"
 	shippingDomain "github.com/adirkuhn/commerceos/domain/shipping"
 	storefrontDomain "github.com/adirkuhn/commerceos/domain/storefront"
-	taxDomain "github.com/adirkuhn/commerceos/domain/tax"
+	"github.com/adirkuhn/commerceos/domain/vat"
 	"github.com/adirkuhn/commerceos/internal/idgen"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
@@ -132,8 +132,7 @@ type CheckoutCartUseCase struct {
 	customerRepo        customersDomain.CustomerRepository
 	createCustomer      customerCreator
 	createSalesOrder    salesOrderCreator
-	taxClassRepo        taxDomain.TaxClassRepository
-	taxRateRepo         taxDomain.TaxRateRepository
+	vatCodes            vat.Repository
 	outboxRepo          outbox.Repository
 	generatePaymentLink paymentLinkGenerator
 	shippingResolver    *shippingOptionsResolver
@@ -150,8 +149,7 @@ func NewCheckoutCartUseCase(
 	customerRepo customersDomain.CustomerRepository,
 	createCustomer customerCreator,
 	createSalesOrder salesOrderCreator,
-	taxClassRepo taxDomain.TaxClassRepository,
-	taxRateRepo taxDomain.TaxRateRepository,
+	vatCodes vat.Repository,
 	outboxRepo outbox.Repository,
 	generatePaymentLink paymentLinkGenerator,
 	connRepo integrationsDomain.ConnectionRepository,
@@ -164,7 +162,7 @@ func NewCheckoutCartUseCase(
 ) *CheckoutCartUseCase {
 	return &CheckoutCartUseCase{
 		db: db, cartRepo: cartRepo, channelRepo: channelRepo, customerRepo: customerRepo, createCustomer: createCustomer,
-		createSalesOrder: createSalesOrder, taxClassRepo: taxClassRepo, taxRateRepo: taxRateRepo,
+		createSalesOrder: createSalesOrder, vatCodes: vatCodes,
 		outboxRepo: outboxRepo, generatePaymentLink: generatePaymentLink,
 		shippingResolver:   &shippingOptionsResolver{db: db, connRepo: connRepo, shippingSettingsRepo: shippingSettingsRepo, estimateUC: estimateShippingUC},
 		couponRepo:         couponRepo,

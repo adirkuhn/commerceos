@@ -62,21 +62,17 @@ vi.mock('../../shipping/api', () => ({
 
 vi.mock('../../pricelist/api', () => ({ listPriceList: vi.fn(async () => ({ rows: [], total: 0, pricesIncludeTax: true })), setAutomaticCostPrice: vi.fn() }))
 vi.mock('../../customers/api', () => ({ createCustomer: vi.fn(), getCustomer: vi.fn(), listContactPersons: vi.fn().mockResolvedValue([]) }))
-vi.mock('../../tax/api', () => ({
-  listTaxClasses: vi.fn(),
-  createTaxClass: vi.fn(),
-  updateTaxClass: vi.fn(),
-  deleteTaxClass: vi.fn(),
-  listTaxRates: vi.fn(),
-  upsertTaxRate: vi.fn(),
-  deleteTaxRate: vi.fn(),
-}))
+vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn() }))
 
 import * as omsApi from '../../oms/api'
 import * as inventoryApi from '../../inventory/api'
 import * as pmsApi from '../../pms/api'
 import * as tenantSettingsApi from '../../settings/api'
-import * as taxApi from '../../tax/api'
+import * as bookkeepingApi from '../../bookkeeping/api'
+import type { VatCode } from '../../bookkeeping/types'
+
+const salesCode = (rate_basis_points: number, is_default: boolean): VatCode =>
+  ({ id: 'code-1', key: '', name: `${rate_basis_points / 100}% btw`, kind: 'sales', rate_basis_points, boxes: [], active: true, position: 0, is_default })
 import * as priceListApi from '../../pricelist/api'
 import * as customersApi from '../../customers/api'
 import * as integrationsApi from '../../integrations/api'
@@ -125,8 +121,7 @@ beforeEach(() => {
     tenant_id: 'tenant-1', default_currency: 'USD', timezone: '', date_format: '', language: '',
     prices_include_tax: true, default_tax_country: '', inventory_sync_rules_enabled: false, batch_expiry_threshold_days: 0, default_target_markup_basis_points: 0, updated_at: '',
   })
-  vi.mocked(taxApi.listTaxClasses).mockResolvedValue([])
-  vi.mocked(taxApi.listTaxRates).mockResolvedValue([])
+  vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([])
   vi.mocked(omsApi.bulkUpdateSalesOrders).mockResolvedValue({ updated: [], failed: [] })
   vi.mocked(omsApi.listSalesOrderActivities).mockResolvedValue({ activities: [] })
   vi.mocked(integrationsApi.listConnections).mockResolvedValue([])
@@ -1320,8 +1315,7 @@ describe('Create sales order', () => {
       tenant_id: 'tenant-1', default_currency: 'EUR', timezone: '', date_format: '', language: '',
       prices_include_tax: true, default_tax_country: 'NL', inventory_sync_rules_enabled: false, batch_expiry_threshold_days: 0, default_target_markup_basis_points: 0, updated_at: '',
     } as never)
-    vi.mocked(taxApi.listTaxClasses).mockResolvedValue([{ id: 'class-1', name: 'Standard', is_default: true, created_at: '', updated_at: '' }])
-    vi.mocked(taxApi.listTaxRates).mockResolvedValue([{ id: 'rate-1', tax_class_id: 'class-1', country: 'NL', rate_basis_points: 2100, created_at: '', updated_at: '' }])
+    vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([salesCode(2100, true)])
     vi.mocked(priceListApi.listPriceList).mockResolvedValue({ pricesIncludeTax: true, total: 1, rows: [{
       product_id: 'product-1', product_name: 'Widget', variant_name: '', sku_id: 'sku-1', sku_code: 'WID-001', unit_type: 'unit',
       currency_code: 'EUR', price_minor_units: 1210, sale_price_minor_units: 1089, cost_price_minor_units: 500,
@@ -1391,33 +1385,31 @@ describe('Create sales order', () => {
     expect(screen.getByLabelText('Company', { selector: '#billing-company' })).toHaveValue('Padaria Lima')
   })
 
-  it('warns when no tax class is the default, so the order would get no VAT', async () => {
+  it('warns when no VAT is set up, so the order would get no VAT', async () => {
     vi.mocked(tenantSettingsApi.getTenantSettings).mockResolvedValue({
       tenant_id: 'tenant-1', default_currency: 'EUR', timezone: '', date_format: '', language: '',
       prices_include_tax: true, default_tax_country: 'NL', inventory_sync_rules_enabled: false, batch_expiry_threshold_days: 0, default_target_markup_basis_points: 0, updated_at: '',
     } as never)
-    vi.mocked(taxApi.listTaxClasses).mockResolvedValue([{ id: 'class-1', name: 'Standard', is_default: false, created_at: '', updated_at: '' }])
-    vi.mocked(taxApi.listTaxRates).mockResolvedValue([{ id: 'rate-1', tax_class_id: 'class-1', country: 'NL', rate_basis_points: 900, created_at: '', updated_at: '' }])
+    vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([salesCode(900, false)])
     render(<MemoryRouter><SalesOrders /></MemoryRouter>)
     await userEvent.click(await screen.findByRole('button', { name: 'New sales order' }))
 
-    expect(await screen.findByText(/No tax class is marked as default/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Set it up in Settings → Tax' })).toHaveAttribute('href', '/settings/tax')
+    expect(await screen.findByText(/No VAT is set up yet/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Import your country’s VAT/ })).toHaveAttribute('href', '/settings/vat-codes')
   })
 
-  it('shows no VAT warning when the default class has a rate', async () => {
+  it('shows no VAT warning when the shop has a default VAT code', async () => {
     vi.mocked(tenantSettingsApi.getTenantSettings).mockResolvedValue({
       tenant_id: 'tenant-1', default_currency: 'EUR', timezone: '', date_format: '', language: '',
       prices_include_tax: true, default_tax_country: 'NL', inventory_sync_rules_enabled: false, batch_expiry_threshold_days: 0, default_target_markup_basis_points: 0, updated_at: '',
     } as never)
-    vi.mocked(taxApi.listTaxClasses).mockResolvedValue([{ id: 'class-1', name: 'Standard', is_default: true, created_at: '', updated_at: '' }])
-    vi.mocked(taxApi.listTaxRates).mockResolvedValue([{ id: 'rate-1', tax_class_id: 'class-1', country: 'NL', rate_basis_points: 900, created_at: '', updated_at: '' }])
+    vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([salesCode(900, true)])
     render(<MemoryRouter><SalesOrders /></MemoryRouter>)
     await userEvent.click(await screen.findByRole('button', { name: 'New sales order' }))
     await screen.findByRole('button', { name: 'Create sales order' })
 
-    await waitFor(() => expect(taxApi.listTaxRates).toHaveBeenCalled())
-    expect(screen.queryByRole('link', { name: 'Set it up in Settings → Tax' })).not.toBeInTheDocument()
+    await waitFor(() => expect(bookkeepingApi.listVatCodes).toHaveBeenCalled())
+    expect(screen.queryByRole('link', { name: /Import your country’s VAT/ })).not.toBeInTheDocument()
   })
 
   it('opens the new customer as a private customer', async () => {

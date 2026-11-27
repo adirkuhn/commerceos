@@ -1,19 +1,15 @@
 import { useAuth } from '../../auth/AuthContext'
-import { useTaxClasses } from '../../tax/hooks/useTaxClasses'
-import { useTaxRates } from '../../tax/hooks/useTaxRates'
+import { useSalesVatCodes } from '../../bookkeeping/useSalesVatCodes'
 import { useTenantSettings } from '../../settings/hooks/useTenantSettings'
-import { resolveSkuTaxRate } from '../skuTax'
+import { resolveSkuVatCode } from '../skuTax'
 
-// Everything a SKU editor needs to show tax: the tenant's tax classes (for
-// a picker), its settings (default currency/country, prices_include_tax),
-// and a lookup from a SKU's tax class to the rate that applies.
+// Everything a SKU editor needs to show tax: the shop's sales VAT codes
+// (for a picker), the default one, its settings (currency,
+// prices_include_tax), and the code a SKU is sold at.
 export function useSkuTaxContext() {
   const { token } = useAuth()
-  const { classes: taxClasses } = useTaxClasses(token ?? '')
-  const { rates: taxRates } = useTaxRates(token ?? '')
+  const { codes: vatCodes, defaultCode: defaultVatCode } = useSalesVatCodes(token ?? '')
   const { settings: tenantSettings } = useTenantSettings(token ?? '')
-  const defaultTaxClass = taxClasses.find(c => c.is_default) ?? null
-  const rateFor = (taxClassId: string | null | undefined) =>
-    resolveSkuTaxRate(taxRates, taxClasses, taxClassId, tenantSettings?.default_tax_country)
-  return { taxClasses, defaultTaxClass, tenantSettings, rateFor }
+  const rateFor = (vatCodeId: string | null | undefined) => resolveSkuVatCode(vatCodes, vatCodeId)
+  return { vatCodes, defaultVatCode, tenantSettings, rateFor }
 }

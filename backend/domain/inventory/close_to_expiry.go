@@ -36,9 +36,9 @@ type CloseToExpiryBatch struct {
 	// per gram for a WeightPool SKU.
 	UnitCostMinorUnits *int64
 	UnitCostSource     UnitCostSource
-	// TaxClassID is the SKU's own tax class (nil = the tenant's default),
+	// VATCodeID is the SKU's own tax class (nil = the tenant's default),
 	// for showing profit excluding and including VAT.
-	TaxClassID *string
+	VATCodeID *string
 	// WeightPool is true for a kilo SKU: stock in grams, never sold itself
 	// (its portioned packages are) -- so it can't be put on sale.
 	WeightPool bool

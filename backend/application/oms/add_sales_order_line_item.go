@@ -50,7 +50,7 @@ type AddSalesOrderLineItemUseCase struct {
 }
 
 type addedLinePricer interface {
-	PriceLine(ctx context.Context, taxClassID *string, quantity, unitPriceMinorUnits int64) (omsDomain.LineAmounts, bool, error)
+	PriceLine(ctx context.Context, vatCodeID *string, quantity, unitPriceMinorUnits int64) (omsDomain.LineAmounts, bool, error)
 }
 
 func NewAddSalesOrderLineItemUseCase(db *gorm.DB, salesOrderRepo omsDomain.SalesOrderRepository, lineItemRepo omsDomain.SalesOrderLineItemRepository, skuRepo skuLookupRepo, pricer addedLinePricer, outbox eventrecord.Enqueuer) *AddSalesOrderLineItemUseCase {
@@ -76,7 +76,7 @@ func (uc *AddSalesOrderLineItemUseCase) Execute(ctx context.Context, in AddSales
 			return err
 		}
 
-		amounts, includesTax, err := uc.pricer.PriceLine(ctx, sku.TaxClassID, in.Quantity, in.PriceMinorUnits)
+		amounts, includesTax, err := uc.pricer.PriceLine(ctx, sku.VATCodeID, in.Quantity, in.PriceMinorUnits)
 		if err != nil {
 			return err
 		}
@@ -90,7 +90,7 @@ func (uc *AddSalesOrderLineItemUseCase) Execute(ctx context.Context, in AddSales
 			// its doc comment for why the two aren't one transaction.
 			PriceMinorUnits: in.PriceMinorUnits, SubtotalMinorUnits: amounts.Subtotal, SubtotalTaxMinorUnits: amounts.SubtotalTax,
 			TotalMinorUnits: amounts.Total, TotalTaxMinorUnits: amounts.TotalTax, TotalIncludesTax: includesTax,
-			TaxClassID: sku.TaxClassID, CreatedAt: time.Now(),
+			VATCodeID: sku.VATCodeID, CreatedAt: time.Now(),
 		}
 		if err := uc.lineItemRepo.Create(ctx, &lineItem); err != nil {
 			return err

@@ -351,14 +351,7 @@
   "SYNC_LOG_NOT_FOUND": "Sync log entry not found.",
   "SYNC_SCHEDULE_NOT_FOUND": "Sync schedule not found.",
   "SYNC_STOCK_IMPORT_NEEDS_WAREHOUSE": "Set a default warehouse before scheduling order imports.",
-  "TAX_CLASS_DEFAULT_UNDELETABLE": "The default tax class can’t be deleted.",
-  "TAX_CLASS_IN_USE": "This tax class is used by one or more SKUs.",
-  "TAX_CLASS_NAME_REQUIRED": "Give the tax class a name.",
-  "TAX_CLASS_NOT_FOUND": "Tax class not found.",
   "TAX_PROVIDER_REQUIRED": "Choose a provider.",
-  "TAX_RATE_INVALID_COUNTRY": "Choose a country (2-letter code).",
-  "TAX_RATE_NEGATIVE": "A tax rate can’t be negative.",
-  "TAX_RATE_NOT_FOUND": "Tax rate not found.",
   "THEMED_STOREFRONT_NOT_ENABLED": "This sales channel doesn’t host a themed storefront.",
   "THEMED_STOREFRONT_REQUIRES_INTERNAL": "Only internal sales channels can host a themed storefront.",
   "THEME_ASSET_ALT_TOO_LONG": "The image description can be at most 250 characters.",
@@ -530,5 +523,7 @@
   "INVOICE_CREDIT_OF_CREDIT_NOTE": "A credit note cannot be credited.",
   "INVOICE_NOTHING_TO_CREDIT": "This invoice is already fully credited.",
   "INVOICE_CREDIT_NOT_NEGATIVE": "A credit note must come to less than zero.",
-  "INVOICE_CREDIT_EXCEEDS_INVOICE": "This credit note credits more than is left on the invoice."
+  "INVOICE_CREDIT_EXCEEDS_INVOICE": "This credit note credits more than is left on the invoice.",
+  "TAX_UNKNOWN_VAT_CODE": "Pick one of your sales VAT codes.",
+  "VAT_CODE_UNSUPPORTED_COUNTRY": "VAT codes for this country are not available yet."
 }

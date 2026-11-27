@@ -88,10 +88,10 @@ func (uc *ImportWooOrdersUseCase) createOne(ctx context.Context, in ImportWooOrd
 				return err
 			}
 			var skuID *string
-			var taxClassID *string
+			var vatCodeID *string
 			if sku != nil {
 				skuID = &sku.ID
-				taxClassID = sku.TaxClassID
+				vatCodeID = sku.VATCodeID
 			} else {
 				unlinkedLines++
 			}
@@ -116,7 +116,7 @@ func (uc *ImportWooOrdersUseCase) createOne(ctx context.Context, in ImportWooOrd
 				TenantID: tenant.IDFromContext(ctx), SalesOrderID: order.ID, SKUID: skuID,
 				Name: li.Name, SKUCode: li.SKU, Quantity: li.Quantity, StockStatus: stockStatus,
 				PriceMinorUnits: price, SubtotalMinorUnits: subtotal, SubtotalTaxMinorUnits: subtotalTax,
-				TotalMinorUnits: total, TotalTaxMinorUnits: totalTax, TaxClassID: taxClassID, CreatedAt: now,
+				TotalMinorUnits: total, TotalTaxMinorUnits: totalTax, VATCodeID: vatCodeID, CreatedAt: now,
 				SoldExpiryDate: wooLineItemSoldExpiryDate(li.MetaData),
 			}
 			if err := uc.lineItemRepo.Create(ctx, &lineItem); err != nil {

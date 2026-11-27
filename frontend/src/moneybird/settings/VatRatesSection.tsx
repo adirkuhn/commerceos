@@ -9,7 +9,7 @@ const percent = (basisPoints: number) => (basisPoints / 100).toString()
 
 interface Props {
   setup: MoneybirdSetup
-  // The shop's own VAT rates (Settings -> Tax), offered for mapping.
+  // The shop's own sales VAT rates (Settings -> VAT), offered for mapping.
   shopRates: number[]
   onSave: SaveSettings
 }

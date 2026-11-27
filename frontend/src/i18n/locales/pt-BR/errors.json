@@ -351,14 +351,7 @@
   "SYNC_LOG_NOT_FOUND": "Registro de sincronização não encontrado.",
   "SYNC_SCHEDULE_NOT_FOUND": "Agendamento de sincronização não encontrado.",
   "SYNC_STOCK_IMPORT_NEEDS_WAREHOUSE": "Defina um armazém padrão antes de agendar importações de pedidos.",
-  "TAX_CLASS_DEFAULT_UNDELETABLE": "A classe de imposto padrão não pode ser excluída.",
-  "TAX_CLASS_IN_USE": "Esta classe de imposto é usada por um ou mais SKUs.",
-  "TAX_CLASS_NAME_REQUIRED": "Dê um nome à classe de imposto.",
-  "TAX_CLASS_NOT_FOUND": "Classe de imposto não encontrada.",
   "TAX_PROVIDER_REQUIRED": "Escolha um provedor.",
-  "TAX_RATE_INVALID_COUNTRY": "Escolha um país (código de 2 letras).",
-  "TAX_RATE_NEGATIVE": "A alíquota não pode ser negativa.",
-  "TAX_RATE_NOT_FOUND": "Alíquota não encontrada.",
   "THEMED_STOREFRONT_NOT_ENABLED": "Este canal de vendas não hospeda uma loja com tema.",
   "THEMED_STOREFRONT_REQUIRES_INTERNAL": "Só canais de vendas internos podem hospedar uma loja com tema.",
   "THEME_ASSET_ALT_TOO_LONG": "A descrição da imagem pode ter no máximo 250 caracteres.",
@@ -530,5 +523,7 @@
   "INVOICE_CREDIT_OF_CREDIT_NOTE": "Uma nota de crédito não pode ser creditada.",
   "INVOICE_NOTHING_TO_CREDIT": "Esta fatura já foi totalmente creditada.",
   "INVOICE_CREDIT_NOT_NEGATIVE": "Uma nota de crédito precisa ficar abaixo de zero.",
-  "INVOICE_CREDIT_EXCEEDS_INVOICE": "Esta nota de crédito credita mais do que resta na fatura."
+  "INVOICE_CREDIT_EXCEEDS_INVOICE": "Esta nota de crédito credita mais do que resta na fatura.",
+  "TAX_UNKNOWN_VAT_CODE": "Escolha um dos seus códigos de IVA de venda.",
+  "VAT_CODE_UNSUPPORTED_COUNTRY": "Os códigos de IVA deste país ainda não estão disponíveis."
 }

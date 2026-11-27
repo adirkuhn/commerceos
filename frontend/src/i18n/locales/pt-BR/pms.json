@@ -412,10 +412,10 @@
     "skuCode": "Código SKU",
     "skuCodePlaceholder": "ex.: CAMISA-PRT-M",
     "skuStatus": "Status do SKU",
-    "taxClass": "Classe fiscal",
-    "taxPreview": "Sem imposto: {{currency}} {{excl}} · Com imposto: {{currency}} {{incl}} ({{rate}}% {{country}})",
-    "tenantDefault": "Padrão da empresa",
-    "tenantDefaultNamed": "Padrão da empresa ({{name}})"
+    "taxPreview": "Sem IVA: {{currency}} {{excl}} · Com IVA: {{currency}} {{incl}} ({{name}})",
+    "tenantDefault": "Padrão da loja",
+    "tenantDefaultNamed": "Padrão da loja ({{name}})",
+    "vatCode": "IVA"
   },
   "skuStatus": {
     "active": "ativo",

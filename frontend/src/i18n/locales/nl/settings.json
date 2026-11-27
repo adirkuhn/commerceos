@@ -265,14 +265,12 @@
     "securityText": "SSO, 2FA, IP-beperkingen",
     "shipping": "Verzending",
     "shippingText": "Standaard verzendprovider, afzender- en retouradres",
-    "tax": "Belasting",
-    "taxText": "Btw-klassen en -tarieven",
     "appearance": "Uiterlijk",
     "appearanceText": "Lettertype, kleuren en ruimte van de beheeromgeving",
     "modules": "Modules",
     "modulesText": "Onderdelen van CommerceOS aan- of uitzetten",
-    "vatCodes": "Btw-codes",
-    "vatCodesText": "Tarieven en rubrieken van de aangifte",
+    "vatCodes": "Btw",
+    "vatCodesText": "Je land, btw-codes en aangiftevakken",
     "chart": "Rekeningschema",
     "chartText": "Grootboekrekeningen voor je boekhouding"
   },
@@ -288,37 +286,6 @@
     "save": "Voorraadregels opslaan",
     "saveFailed": "Voorraadregels opslaan mislukt",
     "title": "Synchronisatie- en houdbaarheidsregels"
-  },
-  "tax": {
-    "addClass": "Btw-klasse toevoegen",
-    "addClassShort": "Klasse toevoegen",
-    "addRate": "Tarief toevoegen",
-    "cannotUndo": "Dit kan niet ongedaan worden gemaakt.",
-    "classes": "Btw-klassen",
-    "country": "Land",
-    "default": "Standaard",
-    "defaultClass": "Standaard btw-klasse",
-    "defaultCountry": "Standaard btw-land",
-    "deleteClass": "Btw-klasse verwijderen",
-    "deleteClassFailed": "Btw-klasse verwijderen mislukt",
-    "deleteClassTitle": "Btw-klasse \"{{name}}\" verwijderen?",
-    "deleteRateFailed": "Btw-tarief verwijderen mislukt",
-    "editClass": "Btw-klasse bewerken",
-    "pricesIncludeTax": "Prijzen zijn inclusief btw",
-    "ratePercent": "Tarief %",
-    "removeRate": "Tarief verwijderen",
-    "saveClassFailed": "Btw-klasse opslaan mislukt",
-    "saveDefaults": "Btw-standaarden opslaan",
-    "saveDefaultsFailed": "Btw-standaarden opslaan mislukt",
-    "saveRateFailed": "Btw-tarief opslaan mislukt",
-    "storeDefaults": "Standaardinstellingen",
-    "subtitle": "Btw-klassen en hun tarieven per land",
-    "makeDefault": "Standaard maken",
-    "noDefaultClass": "Geen standaard btw-klasse. Producten zonder eigen btw-klasse krijgen geen btw-tarief, dus hun bestellingen en offertes zijn 0%. Kies er een met Standaard maken.",
-    "defaultHasNoRate": "De standaard btw-klasse {{name}} heeft geen tarief voor {{country}}. Producten zonder eigen btw-klasse krijgen geen btw-tarief. Voeg er een {{country}}-tarief aan toe.",
-    "noTaxCountry": "Er is geen belastingland ingesteld, dus producten krijgen geen btw-tarief. Stel het in bij Winkelstandaarden.",
-    "missingVat": "Geen btw-tarief voor {{products}}: deze regels staan op 0%.",
-    "missingVatFix": "Stel het in bij Instellingen → Belasting"
   },
   "title": "Instellingen",
   "unknownError": "Onbekende fout",
@@ -466,11 +433,11 @@
     "and": "en"
   },
   "vatCodes": {
-    "title": "Btw-codes",
-    "intro": "De btw-tarieven waaruit factuurregels kiezen, en de rubrieken van de btw-aangifte waar elk tarief in telt. Je kreeg de codes van je land toen je Facturen aanzette.",
+    "title": "Btw",
+    "intro": "Kies je land en importeer de btw. Producten, orders, offertes en facturen krijgen btw volgens deze codes; elke code telt mee in vakken van de btw-aangifte.",
     "loading": "Btw-codes laden…",
     "loadFailed": "Kon de btw-codes niet laden",
-    "none": "Nog geen btw-codes. Codes worden toegevoegd voor winkels in Nederland; zelf codes toevoegen komt later.",
+    "none": "Nog geen btw ingesteld: kies je land en importeer het.",
     "name": "Naam",
     "rate": "Tarief",
     "boxes": "Rubrieken",
@@ -478,7 +445,17 @@
       "sales": "Verkoop",
       "purchase": "Inkoop",
       "journal": "Memoriaal"
-    }
+    },
+    "country": "Land",
+    "import": "Btw importeren",
+    "update": "Btw bijwerken",
+    "importing": "Bezig met importeren…",
+    "importHelp": "Voegt de btw-codes van het land toe die je nog niet hebt en maakt het het btw-land van je winkel. Je eigen codes blijven.",
+    "importFailed": "Kon de btw niet importeren",
+    "default": "Standaard",
+    "pricesIncludeTax": "Productprijzen zijn inclusief btw",
+    "pricesIncludeTaxHelp": "Hoe je productprijzen invoert; elke offerte, order en factuur kan dat zelf nog kiezen.",
+    "pricesFailed": "Kon de instelling niet opslaan"
   },
   "chart": {
     "title": "Rekeningschema",
@@ -526,5 +503,9 @@
       "result": "Resultaat boekjaar",
       "suspense": "Nog uit te zoeken"
     }
+  },
+  "tax": {
+    "missingVat": "Geen btw voor {{products}}: deze regels staan op 0%.",
+    "missingVatFix": "Stel je btw in via Instellingen → Btw"
   }
 }

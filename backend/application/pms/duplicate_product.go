@@ -140,7 +140,7 @@ func (uc *DuplicateProductUseCase) Execute(ctx context.Context, sourceProductID 
 					UnitsPerCase:       s.UnitsPerCase,
 					UnitType:           s.UnitType,
 					PortionedFromSKUID: s.PortionedFromSKUID,
-					TaxClassID:         s.TaxClassID,
+					VATCodeID:         s.VATCodeID,
 					// WooTaxClassSlug/WooTaxStatus deliberately left nil --
 					// provenance of a Woo import, not this fresh duplicate.
 					Status:    s.Status,

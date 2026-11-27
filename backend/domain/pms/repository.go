@@ -147,7 +147,7 @@ type SKURepository interface {
 	// ExistsWithTaxClass reports whether any SKU explicitly references the
 	// given tax class -- used to guard tax.TaxClass deletion (see
 	// application/tax.DeleteTaxClassUseCase) without loading every SKU.
-	ExistsWithTaxClass(ctx context.Context, taxClassID string) (bool, error)
+	ExistsWithTaxClass(ctx context.Context, vatCodeID string) (bool, error)
 	// ListActive returns every active SKU for the current tenant -- the
 	// daily cost-price cron's (RecalculateCostPricesUseCase) iteration
 	// source. Inactive SKUs are skipped: nothing meaningful to recompute

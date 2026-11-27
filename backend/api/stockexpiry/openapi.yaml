@@ -130,7 +130,7 @@ components:
     CloseToExpiryBatch:
       type: object
       required: [batch_id, lot_number, expiry_date, days_left, quantity, warehouse_id, warehouse_name, sku_id, sku_code,
-        product_id, product_name, image_url, price_minor_units, currency_code, unit_cost_minor_units, unit_cost_source, tax_class_id, weight_pool]
+        product_id, product_name, image_url, price_minor_units, currency_code, unit_cost_minor_units, unit_cost_source, vat_code_id, weight_pool]
       properties:
         batch_id: { type: string }
         lot_number: { type: string }
@@ -167,7 +167,7 @@ components:
           enum: [batch, sku]
           nullable: true
           description: Which cost unit_cost_minor_units is; null with no cost.
-        tax_class_id:
+        vat_code_id:
           type: string
           nullable: true
           description: The SKU's tax class; null = the tenant's default class. For profit excluding/including VAT.

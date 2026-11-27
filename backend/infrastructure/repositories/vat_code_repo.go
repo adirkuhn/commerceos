@@ -22,6 +22,7 @@ type vatCodeModel struct {
 	Boxes           jsonbValue[[]string] `gorm:"type:jsonb;not null"`
 	Active          bool
 	Position        int
+	IsDefault       bool
 	CreatedAt       time.Time
 }
 
@@ -53,7 +54,7 @@ func (r *VATCodeRepo) List(ctx context.Context) ([]vat.Code, error) {
 	for _, m := range rows {
 		out = append(out, vat.Code{
 			ID: m.ID, TenantID: m.TenantID, Key: m.Key, Name: m.Name, Kind: vat.Kind(m.Kind),
-			RateBasisPoints: m.RateBasisPoints, Boxes: m.Boxes.V, Active: m.Active, Position: m.Position,
+			RateBasisPoints: m.RateBasisPoints, Boxes: m.Boxes.V, Active: m.Active, Position: m.Position, IsDefault: m.IsDefault,
 		})
 	}
 	return out, nil
@@ -76,7 +77,7 @@ func (r *VATCodeRepo) CreateAll(ctx context.Context, codes []vat.Code) error {
 		}
 		rows[i] = vatCodeModel{
 			TenantID: c.TenantID, Key: c.Key, Name: c.Name, Kind: string(c.Kind), RateBasisPoints: c.RateBasisPoints,
-			Boxes: jsonbValue[[]string]{V: boxes}, Active: c.Active, Position: c.Position, CreatedAt: time.Now().UTC(),
+			Boxes: jsonbValue[[]string]{V: boxes}, Active: c.Active, Position: c.Position, IsDefault: c.IsDefault, CreatedAt: time.Now().UTC(),
 		}
 	}
 	if err := tx.Create(&rows).Error; err != nil {

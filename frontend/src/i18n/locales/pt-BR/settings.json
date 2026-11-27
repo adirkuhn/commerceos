@@ -267,14 +267,12 @@
     "securityText": "SSO, 2FA, restrições de IP",
     "shipping": "Envio",
     "shippingText": "Provedor de envio padrão, endereços de remetente e de devolução",
-    "tax": "Impostos",
-    "taxText": "Classes e alíquotas de imposto",
     "appearance": "Aparência",
     "appearanceText": "Fonte, cores e espaçamento do painel",
     "modules": "Módulos",
     "modulesText": "Ativar ou desativar partes do CommerceOS",
-    "vatCodes": "Códigos de IVA",
-    "vatCodesText": "Alíquotas e campos da declaração",
+    "vatCodes": "IVA",
+    "vatCodesText": "Seu país, códigos de IVA e campos da declaração",
     "chart": "Plano de contas",
     "chartText": "Contas contábeis da sua contabilidade"
   },
@@ -290,37 +288,6 @@
     "save": "Salvar regras de estoque",
     "saveFailed": "Não foi possível salvar as regras de estoque",
     "title": "Regras de sincronização e validade"
-  },
-  "tax": {
-    "addClass": "Adicionar classe de imposto",
-    "addClassShort": "Adicionar classe",
-    "addRate": "Adicionar alíquota",
-    "cannotUndo": "Isso não pode ser desfeito.",
-    "classes": "Classes de imposto",
-    "country": "País",
-    "default": "Padrão",
-    "defaultClass": "Classe de imposto padrão",
-    "defaultCountry": "País fiscal padrão",
-    "deleteClass": "Excluir classe de imposto",
-    "deleteClassFailed": "Não foi possível excluir a classe de imposto",
-    "deleteClassTitle": "Excluir a classe de imposto \"{{name}}\"?",
-    "deleteRateFailed": "Não foi possível excluir a alíquota",
-    "editClass": "Editar classe de imposto",
-    "pricesIncludeTax": "Preços incluem impostos",
-    "ratePercent": "Alíquota %",
-    "removeRate": "Remover alíquota",
-    "saveClassFailed": "Não foi possível salvar a classe de imposto",
-    "saveDefaults": "Salvar padrões de impostos",
-    "saveDefaultsFailed": "Não foi possível salvar os padrões de impostos",
-    "saveRateFailed": "Não foi possível salvar a alíquota",
-    "storeDefaults": "Padrões da loja",
-    "subtitle": "Classes de imposto e suas alíquotas por país",
-    "makeDefault": "Tornar padrão",
-    "noDefaultClass": "Não há classe de IVA padrão. Produtos sem classe de IVA própria ficam sem alíquota, então os pedidos e orçamentos deles ficam com 0%. Escolha uma em Tornar padrão.",
-    "defaultHasNoRate": "A classe de IVA padrão {{name}} não tem alíquota para {{country}}. Produtos sem classe de IVA própria ficam sem alíquota. Adicione uma alíquota de {{country}} a ela.",
-    "noTaxCountry": "Nenhum país fiscal definido, então os produtos ficam sem alíquota de IVA. Defina em Padrões da loja.",
-    "missingVat": "Sem alíquota de IVA para {{products}}: estas linhas estão com 0%.",
-    "missingVatFix": "Defina em Configurações → Impostos"
   },
   "title": "Configurações",
   "unknownError": "Erro desconhecido",
@@ -468,11 +435,11 @@
     "and": "e"
   },
   "vatCodes": {
-    "title": "Códigos de IVA",
-    "intro": "As alíquotas de IVA que as linhas das faturas usam e os campos da declaração de IVA em que cada uma entra. Você recebeu os códigos do seu país ao ativar Faturas.",
+    "title": "IVA",
+    "intro": "Escolha seu país e importe o IVA. Produtos, pedidos, orçamentos e faturas usam estes códigos; cada um entra em campos da declaração de IVA.",
     "loading": "Carregando códigos de IVA…",
     "loadFailed": "Não foi possível carregar os códigos de IVA",
-    "none": "Ainda não há códigos de IVA. Eles são adicionados para lojas na Holanda; criar os seus vem depois.",
+    "none": "Ainda não há IVA configurado: escolha seu país e importe.",
     "name": "Nome",
     "rate": "Alíquota",
     "boxes": "Campos da declaração",
@@ -480,7 +447,17 @@
       "sales": "Vendas",
       "purchase": "Compras",
       "journal": "Lançamentos manuais"
-    }
+    },
+    "country": "País",
+    "import": "Importar IVA",
+    "update": "Atualizar IVA",
+    "importing": "Importando…",
+    "importHelp": "Adiciona os códigos de IVA do país que você ainda não tem e o torna o país fiscal da loja. Seus próprios códigos ficam.",
+    "importFailed": "Não foi possível importar o IVA",
+    "default": "Padrão",
+    "pricesIncludeTax": "Preços dos produtos incluem IVA",
+    "pricesIncludeTaxHelp": "Como você digita os preços dos produtos; cada orçamento, pedido e fatura ainda pode escolher.",
+    "pricesFailed": "Não foi possível salvar a configuração"
   },
   "chart": {
     "title": "Plano de contas",
@@ -528,5 +505,9 @@
       "result": "Resultado do exercício",
       "suspense": "A classificar"
     }
+  },
+  "tax": {
+    "missingVat": "Sem IVA para {{products}}: estas linhas ficam em 0%.",
+    "missingVatFix": "Configure o IVA em Configurações → IVA"
   }
 }

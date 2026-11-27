@@ -264,7 +264,7 @@ func (uc *ImportBolOrdersUseCase) createOne(ctx context.Context, in ImportBolOrd
 				continue
 			}
 			var skuID *string
-			var taxClassID *string
+			var vatCodeID *string
 			if li.EAN != "" {
 				sku, err := uc.findSKUByEAN(ctx, li.EAN)
 				if err != nil && !errors.Is(err, pmsDomain.ErrSKUNotFound) {
@@ -272,7 +272,7 @@ func (uc *ImportBolOrdersUseCase) createOne(ctx context.Context, in ImportBolOrd
 				}
 				if err == nil {
 					skuID = &sku.ID
-					taxClassID = sku.TaxClassID
+					vatCodeID = sku.VATCodeID
 				} else {
 					unlinkedLines++
 				}
@@ -290,7 +290,7 @@ func (uc *ImportBolOrdersUseCase) createOne(ctx context.Context, in ImportBolOrd
 				TenantID: tenant.IDFromContext(ctx), SalesOrderID: order.ID, SKUID: skuID,
 				Name: li.Title, Barcode: li.EAN, Quantity: quantity, StockStatus: stockStatus,
 				PriceMinorUnits: li.UnitPriceMinorUnits, SubtotalMinorUnits: lineTotal,
-				TotalMinorUnits: lineTotal, TotalIncludesTax: true, TaxClassID: taxClassID, CreatedAt: now,
+				TotalMinorUnits: lineTotal, TotalIncludesTax: true, VATCodeID: vatCodeID, CreatedAt: now,
 			}
 			if err := uc.lineItemRepo.Create(ctx, &lineItem); err != nil {
 				return err

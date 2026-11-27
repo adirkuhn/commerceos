@@ -13,6 +13,8 @@ var (
 	ErrNameRequired = errs.New("VAT_CODE_NAME_REQUIRED", "a VAT code needs a name")
 	ErrInvalidKind  = errs.New("VAT_CODE_INVALID_KIND", "a VAT code is for sales, purchases or journal entries")
 	ErrInvalidRate  = errs.New("VAT_CODE_INVALID_RATE", "a VAT rate is 0 to 100%")
+	// ErrUnsupportedCountry: no VAT codes are known for the country yet.
+	ErrUnsupportedCountry = errs.New("VAT_CODE_UNSUPPORTED_COUNTRY", "VAT codes for this country are not available yet")
 )
 
 // Kind is the documents a code is for.
@@ -40,6 +42,9 @@ type Code struct {
 	Boxes    []string
 	Active   bool
 	Position int
+	// IsDefault marks the sales code a product without its own is sold at;
+	// one per shop.
+	IsDefault bool
 }
 
 // Validate checks what every code must satisfy.
@@ -60,4 +65,16 @@ func (c Code) Validate() error {
 type Repository interface {
 	List(ctx context.Context) ([]Code, error)
 	CreateAll(ctx context.Context, codes []Code) error
+}
+
+// RateOf is the rate a product line is sold at: its own code, or the
+// shop's default sales code when it has none. ok is false when neither is
+// found.
+func RateOf(codes []Code, id *string) (rate int, ok bool) {
+	for _, c := range codes {
+		if (id != nil && c.ID == *id) || (id == nil && c.IsDefault) {
+			return c.RateBasisPoints, true
+		}
+	}
+	return 0, false
 }

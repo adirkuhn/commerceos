@@ -1,20 +1,26 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
 import { apiErrorText } from '../api/apiErrorText'
-import { listVatCodes } from './api'
+import { useTenantSettings } from '../settings/hooks/useTenantSettings'
+import { importVatCodes, listTaxCountries, listVatCodes } from './api'
 import { formatRate } from './format'
-import type { VatCode, VatCodeKind } from './types'
+import type { TaxCountry, VatCode, VatCodeKind } from './types'
 
 const KINDS: VatCodeKind[] = ['sales', 'purchase', 'journal']
 
-// Settings > VAT codes (Invoices on): the rates document lines pick, by
-// the documents they are for, with the boxes of the VAT return they
-// report to. Seeded for the shop's country when Invoices was turned on.
+// Settings > VAT: the one place a shop's tax is set up. Pick the country
+// and import its VAT codes (again later to bring them up to date); then
+// the codes products, orders and documents are taxed at, by the documents
+// they are for, with the boxes of the VAT return they report to.
 export function VatCodesSection() {
   const { t, i18n } = useTranslation('settings')
   const { token } = useAuth()
+  const { settings, save } = useTenantSettings(token ?? '')
   const [codes, setCodes] = useState<VatCode[] | null>(null)
+  const [countries, setCountries] = useState<TaxCountry[]>([])
+  const [country, setCountry] = useState('')
+  const [importing, setImporting] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -22,8 +28,43 @@ export function VatCodesSection() {
     listVatCodes(token ?? '')
       .then(c => { if (live) setCodes(c) })
       .catch(e => { if (live) setError(apiErrorText(e) ?? t('vatCodes.loadFailed')) })
+    listTaxCountries(token ?? '').then(c => { if (live) setCountries(c) }).catch(() => {})
     return () => { live = false }
   }, [token, t])
+
+  useEffect(() => {
+    if (settings?.default_tax_country) setCountry(settings.default_tax_country)
+  }, [settings?.default_tax_country])
+
+  const [savingPrices, setSavingPrices] = useState(false)
+  const onPricesIncludeTax = async (on: boolean) => {
+    setSavingPrices(true)
+    setError('')
+    try {
+      await save({ prices_include_tax: on })
+    } catch (err) {
+      setError(apiErrorText(err) ?? t('vatCodes.pricesFailed'))
+    } finally {
+      setSavingPrices(false)
+    }
+  }
+
+  const countryName = (code: string) => new Intl.DisplayNames([i18n.language], { type: 'region' }).of(code) ?? code
+  const hasCodes = (codes?.length ?? 0) > 0
+
+  const onImport = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!country) return
+    setImporting(true)
+    setError('')
+    try {
+      setCodes(await importVatCodes(token ?? '', country))
+    } catch (err) {
+      setError(apiErrorText(err) ?? t('vatCodes.importFailed'))
+    } finally {
+      setImporting(false)
+    }
+  }
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -31,9 +72,38 @@ export function VatCodesSection() {
         <h2 className="text-lg font-semibold text-ink">{t('vatCodes.title')}</h2>
         <p className="mt-1 text-sm text-ink-3">{t('vatCodes.intro')}</p>
       </div>
+
+      <form onSubmit={onImport} className="rounded-xl border border-line bg-surface p-4 space-y-3">
+        {codes !== null && !hasCodes && <p className="text-sm text-ink-2">{t('vatCodes.none')}</p>}
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-48">
+            <label htmlFor="tax-country" className="block text-2xs font-medium text-ink-4 caps-label mb-1.5">{t('vatCodes.country')}</label>
+            <select id="tax-country" value={country} onChange={e => setCountry(e.target.value)}
+              className="w-full px-3 py-2 text-sm rounded-lg bg-raised border border-line text-ink-2 outline-none focus:ring-1 focus:ring-focus">
+              <option value="">—</option>
+              {countries.map(c => <option key={c.country} value={c.country}>{countryName(c.country)}</option>)}
+            </select>
+          </div>
+          <button type="submit" disabled={!country || importing}
+            className="px-4 py-2 rounded-lg bg-accent-solid text-white text-xs font-semibold hover:bg-accent-solid-hover disabled:opacity-50">
+            {importing ? t('vatCodes.importing') : hasCodes ? t('vatCodes.update') : t('vatCodes.import')}
+          </button>
+        </div>
+        <p className="text-2xs text-ink-4">{t('vatCodes.importHelp')}</p>
+        {settings && (
+          <label className="flex items-start gap-2 pt-2 border-t border-line text-sm text-ink-2">
+            <input type="checkbox" className="mt-0.5" checked={settings.prices_include_tax} disabled={savingPrices}
+              onChange={e => void onPricesIncludeTax(e.target.checked)} />
+            <span>
+              {t('vatCodes.pricesIncludeTax')}
+              <span className="block text-2xs text-ink-4">{t('vatCodes.pricesIncludeTaxHelp')}</span>
+            </span>
+          </label>
+        )}
+      </form>
+
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       {codes === null && !error && <p className="text-sm text-ink-4">{t('vatCodes.loading')}</p>}
-      {codes?.length === 0 && <p className="text-sm text-ink-3">{t('vatCodes.none')}</p>}
       {codes && KINDS.map(kind => {
         const rows = codes.filter(c => c.kind === kind)
         if (rows.length === 0) return null
@@ -51,7 +121,10 @@ export function VatCodesSection() {
             <tbody className="divide-y divide-line">
               {rows.map(c => (
                 <tr key={c.id} className={c.active ? undefined : 'text-ink-4'}>
-                  <td className="px-4 py-2.5 text-ink">{c.name}</td>
+                  <td className="px-4 py-2.5 text-ink">
+                    {c.name}
+                    {c.is_default && <span className="ml-2 rounded-full bg-accent/10 px-2 py-0.5 text-2xs font-medium text-accent">{t('vatCodes.default')}</span>}
+                  </td>
                   <td className="px-4 py-2.5 text-right tabular-nums text-ink-2">{formatRate(c.rate_basis_points, i18n.language)}</td>
                   <td className="px-4 py-2.5 text-ink-3">{c.boxes.length > 0 ? c.boxes.join(', ') : '—'}</td>
                 </tr>

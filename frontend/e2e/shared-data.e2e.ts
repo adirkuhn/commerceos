@@ -1,8 +1,8 @@
 import { test, expect, api, mintToken } from './fixtures'
 
 // Stage 2 of the merge: the data invoices and bookkeeping need from the
-// company, customers and suppliers, plus VAT codes and the chart of
-// accounts behind the Invoices and Financial modules. Each test puts back
+// company, customers and suppliers, plus the VAT (set up per country) and
+// the chart of accounts behind the Financial module. Each test puts back
 // what it changed (the chart itself is never set up here: that happens
 // once per shop).
 
@@ -94,23 +94,25 @@ test.describe('VAT codes and chart of accounts', () => {
     await api(request, token, '/settings/modules/invoices', { method: 'PUT', body: { enabled: before.invoices } })
   })
 
-  test('Invoices brings VAT codes; Financial brings the chart of accounts', async ({ page, request }) => {
+  test('VAT is set up by country; Financial brings the chart of accounts', async ({ page, request }) => {
     const token = mintToken()
     await api(request, token, '/settings/modules/financial', { method: 'PUT', body: { enabled: false } })
     await api(request, token, '/settings/modules/invoices', { method: 'PUT', body: { enabled: false } })
 
-    await page.goto('/settings/modules')
-    await page.getByRole('switch', { name: 'Invoices' }).click()
-    await expect(page.getByRole('switch', { name: 'Invoices' })).toBeChecked()
-
-    await page.getByRole('button', { name: 'VAT codes' }).click()
+    // VAT needs no module: pick the country and import (again is harmless).
+    await page.goto('/settings/vat-codes')
+    await page.getByLabel('Country').selectOption('NL')
+    await page.getByRole('button', { name: /^(Import|Update) VAT$/ }).click()
     const sales = page.getByRole('table', { name: 'Sales' })
     await expect(sales.getByRole('row').filter({ hasText: '1a' })).toHaveCount(1)
+    await expect(sales.getByText('Default')).toHaveCount(1)
     await expect(page.getByRole('table', { name: 'Purchases' })).toBeVisible()
     await page.screenshot({ path: 'e2e-screenshots/vat-codes.png', fullPage: true })
     await expect(page.getByRole('button', { name: 'Chart of accounts' })).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Modules' }).click()
+    await page.getByRole('switch', { name: 'Invoices' }).click()
+    await expect(page.getByRole('switch', { name: 'Invoices' })).toBeChecked()
     await page.getByRole('switch', { name: 'Financial' }).click()
     await expect(page.getByRole('switch', { name: 'Financial' })).toBeChecked()
     await page.getByRole('button', { name: 'Chart of accounts' }).click()
