@@ -332,7 +332,8 @@
     "noVat": "Ainda não há IVA configurado, então este pedido fica sem IVA.",
     "noVatFix": "Importe o IVA do seu país em Configurações → IVA",
     "customerReference": "Sua referência",
-    "customerReferencePlaceholder": "Nº do pedido, projeto…"
+    "customerReferencePlaceholder": "Nº do pedido, projeto…",
+    "freeLineIncomplete": "Cada linha livre precisa de descrição e IVA."
   },
   "lineChanges": {
     "replacedBy": "Substituído por {{product}} × {{quantity}}",

@@ -57,7 +57,7 @@ export function CreateSalesOrderPage({ onCreate, onClose, edit }: {
   const { token } = useAuth()
   const { t } = useTranslation(['orders', 'common', 'documents'])
   const { warehouses } = useWarehouses(token ?? '')
-  const { defaultCode, loading: codesLoading } = useSalesVatCodes(token ?? '')
+  const { codes: vatCodes, defaultCode, loading: codesLoading } = useSalesVatCodes(token ?? '')
   const { settings } = useTenantSettings(token ?? '')
   const [draft, setDraft] = useState<OrderDraft>(emptyDraft)
   const [customer, setCustomer] = useState<Customer | null>(null)
@@ -117,6 +117,7 @@ export function CreateSalesOrderPage({ onCreate, onClose, edit }: {
     e.preventDefault()
     if (!draft.warehouseId) return setFormError(t('form.needWarehouse'))
     if (draft.lines.length === 0) return setFormError(t('form.needItems'))
+    if (draft.lines.some(l => l.free && (!l.label.trim() || !l.vatCodeId))) return setFormError(t('form.freeLineIncomplete'))
     setSaving(true)
     setFormError('')
     const ctx = { currency, defaultRateBasisPoints: defaultRate, pricesIncludeTax: inclusive }
@@ -203,7 +204,8 @@ export function CreateSalesOrderPage({ onCreate, onClose, edit }: {
                     </MetaRow>
                   </>}
                 />
-                <OrderSheetLines token={token ?? ''} lines={draft.lines} lineTotals={totals.lineTotals} currency={currency} onChange={l => set('lines', l)} priceOf={priceOf} />
+                <OrderSheetLines token={token ?? ''} lines={draft.lines} lineTotals={totals.lineTotals} currency={currency} onChange={l => set('lines', l)} priceOf={priceOf}
+                  vatCodes={vatCodes} defaultCode={defaultCode} />
                 <OrderSheetTotals totals={totals} currency={currency} pricesIncludeTax={inclusive} onPricesIncludeTax={on => set('pricesIncludeTax', on)}
                   shipping={draft.shipping_cost} feeLabel={draft.feeLabel} fee={draft.fee}
                   onShipping={v => set('shipping_cost', v)} onFeeLabel={v => set('feeLabel', v)} onFee={v => set('fee', v)} />

@@ -329,7 +329,8 @@
     "noVat": "Er is nog geen btw ingesteld, dus deze order krijgt geen btw.",
     "noVatFix": "Importeer de btw van je land via Instellingen → Btw",
     "customerReference": "Uw kenmerk",
-    "customerReferencePlaceholder": "Ordernummer, project…"
+    "customerReferencePlaceholder": "Ordernummer, project…",
+    "freeLineIncomplete": "Elke vrije regel heeft een omschrijving en btw nodig."
   },
   "lineChanges": {
     "replacedBy": "Vervangen door {{product}} × {{quantity}}",

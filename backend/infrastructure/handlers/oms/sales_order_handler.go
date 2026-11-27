@@ -343,7 +343,7 @@ func toGenSalesOrderLineItem(li omsDomain.SalesOrderLineItem) genoms.SalesOrderL
 	}
 	exclTax, inclTax := li.TotalExclTax(), li.TotalInclTax()
 	return genoms.SalesOrderLineItem{
-		Id: li.ID, SkuId: li.SKUID, FreeLine: &li.FreeLine, Name: &li.Name, SkuCode: &li.SKUCode, Barcode: &li.Barcode, Quantity: li.Quantity,
+		Id: li.ID, SkuId: li.SKUID, FreeLine: &li.FreeLine, VatCodeId: li.VATCodeID, Name: &li.Name, SkuCode: &li.SKUCode, Barcode: &li.Barcode, Quantity: li.Quantity,
 		StockStatus:     &stockStatus,
 		PriceMinorUnits: &li.PriceMinorUnits, SubtotalMinorUnits: &li.SubtotalMinorUnits,
 		SubtotalTaxMinorUnits: &li.SubtotalTaxMinorUnits, TotalMinorUnits: &li.TotalMinorUnits,

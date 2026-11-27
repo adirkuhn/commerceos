@@ -2,6 +2,7 @@ import { encodeQuoteLines } from './quoteLines'
 import { applyDiscount, listPrice } from '../pricelist/pricing'
 import type { PriceListRow } from '../pricelist/types'
 import type { QuoteInput, QuoteLine, SavedQuote } from './types'
+import type { FreeLineValue } from '../documents/FreeLineRow'
 
 // Moving between a saved quote (API) and the quote editor (URL).
 
@@ -9,7 +10,7 @@ import type { QuoteInput, QuoteLine, SavedQuote } from './types'
 export function savedQuoteParams(q: SavedQuote): Record<string, string> {
   const params: Record<string, string> = {}
   if (q.discount_basis_points) params.discount = String(q.discount_basis_points / 100)
-  const lines = encodeQuoteLines(q.lines.map(l => ({
+  const lines = encodeQuoteLines(q.lines.filter(l => l.sku_id).map(l => ({
     productId: l.product_id, skuId: l.sku_id, quantity: l.quantity, unitPrice: l.unit_price_minor_units,
   })))
   if (lines) params.lines = lines
@@ -20,6 +21,24 @@ export function savedQuoteParams(q: SavedQuote): Record<string, string> {
 export function savedQuotePath(q: SavedQuote): string {
   const qs = new URLSearchParams(savedQuoteParams(q)).toString()
   return `/quotes/${encodeURIComponent(q.id)}${qs ? `?${qs}` : ''}`
+}
+
+/** A free line as the editor holds it. */
+export interface EditorFreeLine extends FreeLineValue {
+  key: string
+}
+
+let freeKey = 0
+export function newFreeLine(vatCodeId: string | null): EditorFreeLine {
+  freeKey += 1
+  return { key: `free-${freeKey}`, description: '', quantity: 1, unitPrice: 0, vatCodeId }
+}
+
+/** A saved quote's free lines, for the editor. */
+export function freeLinesOf(q: SavedQuote): EditorFreeLine[] {
+  return q.lines.filter(l => !l.sku_id).map(l => ({
+    ...newFreeLine(l.vat_code_id ?? null), description: l.description ?? '', quantity: l.quantity, unitPrice: l.unit_price_minor_units,
+  }))
 }
 
 /** What the quote says besides its lines, as the editor holds it. */
@@ -51,17 +70,20 @@ export function quotedListPrice(row: PriceListRow, discountPercent: number, shop
 export function buildQuoteInput(
   details: QuoteDetails, discountPercent: number, lines: QuoteLine[],
   rowBySku: ReadonlyMap<string, PriceListRow>, shopPricesIncludeTax: boolean, fallbackCurrency?: string,
+  freeLines: EditorFreeLine[] = [],
 ): QuoteInput {
   const out = lines.flatMap(l => {
     const row = rowBySku.get(l.skuId)
     const price = l.unitPrice ?? (row ? quotedListPrice(row, discountPercent, shopPricesIncludeTax, details.pricesIncludeTax) : undefined)
     return price === undefined ? [] : [{ product_id: l.productId, sku_id: l.skuId, quantity: l.quantity, unit_price_minor_units: price }]
   })
-  const currency = lines.map(l => rowBySku.get(l.skuId)?.currency_code).find(Boolean) ?? (out.length ? fallbackCurrency : undefined)
+  const free = freeLines.map(l => ({ description: l.description.trim(), vat_code_id: l.vatCodeId, quantity: l.quantity, unit_price_minor_units: l.unitPrice }))
+  const all = [...out, ...free]
+  const currency = lines.map(l => rowBySku.get(l.skuId)?.currency_code).find(Boolean) ?? (all.length ? fallbackCurrency : undefined)
   return {
     reference_text: details.referenceText.trim(), customer_id: details.customerId, quote_date: details.quoteDate,
     valid_until: details.validUntil || null, prices_include_tax: details.pricesIncludeTax,
-    discount_basis_points: Math.round(discountPercent * 100), currency_code: currency || undefined, lines: out,
+    discount_basis_points: Math.round(discountPercent * 100), currency_code: currency || undefined, lines: all,
   }
 }
 
@@ -69,13 +91,15 @@ export function savedQuoteInput(q: SavedQuote): QuoteInput {
   return {
     reference_text: q.reference_text, customer_id: q.customer?.id ?? null, quote_date: q.quote_date, valid_until: q.valid_until,
     prices_include_tax: q.prices_include_tax, discount_basis_points: q.discount_basis_points, currency_code: q.currency_code || undefined,
-    lines: q.lines.map(({ line_total_minor_units: _total, ...l }) => l),
+    lines: q.lines.map(l => l.sku_id
+      ? { product_id: l.product_id, sku_id: l.sku_id, quantity: l.quantity, unit_price_minor_units: l.unit_price_minor_units }
+      : { description: l.description ?? '', vat_code_id: l.vat_code_id ?? null, quantity: l.quantity, unit_price_minor_units: l.unit_price_minor_units }),
   }
 }
 
 /** Unsaved changes check; currency follows the lines, so it's left out. */
 export function isSameQuote(a: QuoteInput, b: QuoteInput): boolean {
   const key = (q: QuoteInput) => JSON.stringify([q.reference_text, q.customer_id ?? null, q.quote_date, q.valid_until, q.prices_include_tax, q.discount_basis_points,
-    q.lines.map(l => [l.product_id, l.sku_id, l.quantity, l.unit_price_minor_units])])
+    q.lines.map(l => [l.product_id ?? '', l.sku_id ?? '', l.description ?? '', l.vat_code_id ?? null, l.quantity, l.unit_price_minor_units])])
   return key(a) === key(b)
 }

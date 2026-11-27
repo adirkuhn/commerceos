@@ -329,7 +329,8 @@
     "noVat": "No VAT is set up yet, so this order gets no VAT.",
     "noVatFix": "Import your country’s VAT in Settings → VAT",
     "customerReference": "Your reference",
-    "customerReferencePlaceholder": "PO number, project…"
+    "customerReferencePlaceholder": "PO number, project…",
+    "freeLineIncomplete": "Every free line needs a description and its VAT."
   },
   "lineChanges": {
     "replacedBy": "Replaced by {{product}} × {{quantity}}",

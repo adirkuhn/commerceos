@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildQuoteInput, convertPrice, isSameQuote, savedQuoteInput, savedQuoteParams, savedQuotePath, type QuoteDetails } from '../savedQuote'
+import { buildQuoteInput, convertPrice, freeLinesOf, isSameQuote, savedQuoteInput, savedQuoteParams, savedQuotePath, type QuoteDetails } from '../savedQuote'
 import type { PriceListRow } from '../../pricelist/types'
 import type { SavedQuote } from '../types'
 
@@ -101,5 +101,31 @@ describe('savedQuotePath', () => {
   it('opens the quote at /quotes/<id> with its lines and discount', () => {
     expect(decodeURIComponent(savedQuotePath(saved))).toBe('/quotes/q-1?discount=12.5&lines=p-a.a.10.875,p-b.b.0.1200')
     expect(savedQuotePath({ ...saved, discount_basis_points: 0, lines: [] })).toBe('/quotes/q-1')
+  })
+})
+
+describe('free lines', () => {
+  const withFree: SavedQuote = {
+    ...saved,
+    lines: [...saved.lines, { product_id: '', sku_id: '', description: 'Installation', vat_code_id: 'vat-21', quantity: 1, unit_price_minor_units: 5000, line_total_minor_units: 5000 }],
+  }
+
+  it('stay out of the URL and come back as the editor\'s free lines', () => {
+    expect(savedQuoteParams(withFree).lines).toBe('p-a.a.10.875,p-b.b.0.1200')
+    expect(freeLinesOf(withFree)).toEqual([{ key: expect.any(String), description: 'Installation', quantity: 1, unitPrice: 5000, vatCodeId: 'vat-21' }])
+  })
+
+  it('are saved after the product lines, with their description and VAT code', () => {
+    const input = buildQuoteInput(details(), 0, [], new Map(), true, 'EUR',
+      [{ key: 'f1', description: ' Installation ', quantity: 1, unitPrice: 5000, vatCodeId: 'vat-21' }])
+    expect(input.lines).toEqual([{ description: 'Installation', vat_code_id: 'vat-21', quantity: 1, unit_price_minor_units: 5000 }])
+    expect(input.currency_code).toBe('EUR')
+  })
+
+  it('a changed free line is an unsaved change', () => {
+    const asSaved = savedQuoteInput(withFree)
+    expect(isSameQuote(asSaved, savedQuoteInput(withFree))).toBe(true)
+    const changed = { ...asSaved, lines: asSaved.lines.map(l => l.description ? { ...l, description: 'Travel' } : l) }
+    expect(isSameQuote(changed, asSaved)).toBe(false)
   })
 })

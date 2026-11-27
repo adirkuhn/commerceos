@@ -92,6 +92,10 @@ export interface SalesOrderLineItem {
   // price/tax below are still populated from whatever the source
   // provided, so the line reads correctly even unlinked.
   sku_id?: string | null
+  // A free line: billed only, never stocked, picked or matched to a SKU.
+  free_line?: boolean
+  // The VAT code the line was taxed under.
+  vat_code_id?: string | null
   name: string
   sku_code: string
   barcode: string
@@ -140,7 +144,10 @@ export interface SalesOrderDetail {
 }
 
 export interface CreateSalesOrderLineItemInput {
-  sku_id: string
+  // Required unless free_line.
+  sku_id?: string
+  free_line?: boolean
+  vat_code_id?: string | null
   name?: string
   sku_code?: string
   quantity: number

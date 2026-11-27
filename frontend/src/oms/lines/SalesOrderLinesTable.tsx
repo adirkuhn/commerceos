@@ -14,7 +14,7 @@ interface SalesOrderLinesTableProps {
 // The order's lines with their money without VAT, the VAT and with VAT --
 // whichever way each line was stored -- and what picking/packing changed.
 export function SalesOrderLinesTable({ lines, changesByLine, currency }: SalesOrderLinesTableProps) {
-  const { t } = useTranslation(['orders', 'common'])
+  const { t } = useTranslation(['orders', 'common', 'documents'])
   const th = 'text-right py-1.5 font-medium text-ink-4 pl-2'
   return (
     <div className="overflow-x-auto">
@@ -38,7 +38,9 @@ export function SalesOrderLinesTable({ lines, changesByLine, currency }: SalesOr
                   {li.sku_code && <p className="text-2xs text-ink-4">{li.sku_code}</p>}
                   {li.barcode && <p className="text-2xs text-ink-4">{li.barcode}</p>}
                   <SoldExpiryNote date={li.sold_expiry_date} />
-                  {!li.sku_id && <p className="text-2xs text-warning">{t('detail.notLinked')}</p>}
+                  {li.free_line
+                    ? <p className="text-2xs text-ink-4">{t('documents:freeLine.notStocked')}</p>
+                    : !li.sku_id && <p className="text-2xs text-warning">{t('detail.notLinked')}</p>}
                   <LineChangeNotes changes={changesByLine.get(li.id) ?? []} currency={currency} />
                 </td>
                 <td className="py-1.5 pl-2 text-right text-ink-2 align-top">

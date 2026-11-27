@@ -16,5 +16,16 @@
     "vat": "VAT {{rate}}",
     "total": "Total",
     "pricesIncludeVat": "Prices include VAT"
+  },
+  "freeLine": {
+    "add": "Add free line",
+    "description": "Free line {{n}}",
+    "descriptionPlaceholder": "What it is, e.g. Installation",
+    "vat": "VAT of free line {{n}}",
+    "pickVat": "Pick VAT",
+    "quantity": "Quantity of free line {{n}}",
+    "price": "Price of free line {{n}}",
+    "remove": "Remove free line {{n}}",
+    "notStocked": "Not stocked or picked"
   }
 }

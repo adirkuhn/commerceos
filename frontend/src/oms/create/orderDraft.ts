@@ -18,6 +18,10 @@ export interface DraftLine {
   // The product has no VAT rate configured -- worth a warning, not 0% silently.
   vatMissing: boolean
   available: number
+  // A free line has no product: label is what is billed, at vatCodeId; it
+  // is never stocked or picked.
+  free?: boolean
+  vatCodeId?: string | null
 }
 
 export interface OrderDraft {
@@ -77,6 +81,15 @@ export function addLine(lines: DraftLine[], row: PriceListRow, unitPrice?: numbe
   }]
 }
 
+/** Adds an empty free line at the shop's default VAT code. */
+export function addFreeLine(lines: DraftLine[], defaultCode: { id: string; rate_basis_points: number } | null): DraftLine[] {
+  return [...lines, {
+    key: nextKey(), skuId: '', label: '', skuCode: '', quantity: 1, unitPrice: 0,
+    taxRateBasisPoints: defaultCode?.rate_basis_points ?? 0, vatMissing: false, available: Number.POSITIVE_INFINITY,
+    free: true, vatCodeId: defaultCode?.id ?? null,
+  }]
+}
+
 export interface RateSplit { rate_basis_points: number; net_minor: number; vat_minor: number }
 
 export interface DraftTotals {
@@ -119,6 +132,13 @@ export function toCreateInput(d: OrderDraft, ctx: { currency: string; defaultRat
     shipping_total_minor_units: d.shipping_cost, total_minor_units: totals.total, tax_total_minor_units: totals.tax,
     line_items: d.lines.map(l => {
       const { total, tax } = priceLine(l.quantity, l.unitPrice, l.taxRateBasisPoints, ctx.pricesIncludeTax)
+      if (l.free) {
+        return {
+          free_line: true, vat_code_id: l.vatCodeId ?? null, name: l.label.trim(), quantity: l.quantity, price_minor_units: l.unitPrice,
+          subtotal_minor_units: total, subtotal_tax_minor_units: tax, total_minor_units: total, total_tax_minor_units: tax,
+          total_includes_tax: ctx.pricesIncludeTax,
+        }
+      }
       return {
         sku_id: l.skuId, name: l.label, sku_code: l.skuCode, quantity: l.quantity, price_minor_units: l.unitPrice,
         subtotal_minor_units: total, subtotal_tax_minor_units: tax, total_minor_units: total, total_tax_minor_units: tax,

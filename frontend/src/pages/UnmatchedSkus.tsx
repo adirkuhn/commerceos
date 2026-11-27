@@ -103,7 +103,7 @@ function UnmatchedLineItems({ salesOrderId, onLinked }: { salesOrderId: string; 
     }
   }
 
-  const unmatched = detail?.line_items.filter(li => !li.sku_id) ?? []
+  const unmatched = detail?.line_items.filter(li => !li.sku_id && !li.free_line) ?? []
 
   return (
     <div className="px-5 pb-3 pl-9">

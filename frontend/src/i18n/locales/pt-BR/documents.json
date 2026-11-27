@@ -16,5 +16,16 @@
     "vat": "IVA {{rate}}",
     "total": "Total",
     "pricesIncludeVat": "Preços com IVA"
+  },
+  "freeLine": {
+    "add": "Adicionar linha livre",
+    "description": "Linha livre {{n}}",
+    "descriptionPlaceholder": "O que é, ex.: Instalação",
+    "vat": "IVA da linha livre {{n}}",
+    "pickVat": "Escolha o IVA",
+    "quantity": "Quantidade da linha livre {{n}}",
+    "price": "Preço da linha livre {{n}}",
+    "remove": "Remover linha livre {{n}}",
+    "notStocked": "Sem estoque, não separado"
   }
 }

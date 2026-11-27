@@ -34,9 +34,13 @@ export interface SavedQuoteSummary {
   updated_at: string
 }
 
+// A product line, or a free line: no product ('' ids), its own
+// description and VAT code.
 export interface SavedQuoteLine {
   product_id: string
   sku_id: string
+  description?: string
+  vat_code_id?: string | null
   quantity: number
   unit_price_minor_units: number
   line_total_minor_units: number
@@ -55,7 +59,16 @@ export interface QuoteInput {
   customer_id?: string | null
   discount_basis_points: number
   currency_code?: string
-  lines: Omit<SavedQuoteLine, 'line_total_minor_units'>[]
+  lines: QuoteInputLine[]
+}
+
+export interface QuoteInputLine {
+  product_id?: string
+  sku_id?: string
+  description?: string
+  vat_code_id?: string | null
+  quantity: number
+  unit_price_minor_units: number
 }
 
 export interface SavedQuotePage {

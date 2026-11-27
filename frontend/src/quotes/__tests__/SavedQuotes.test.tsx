@@ -7,6 +7,10 @@ import type { QuoteInput, SavedQuote } from '../types'
 
 // Moneybird has its own tests (src/moneybird); a shop without it shows no card.
 vi.mock('../../moneybird/MoneybirdDocumentCard', () => ({ MoneybirdDocumentCard: () => null }))
+vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn(async () => [
+  { id: 'vat-21', key: 'sales_high', name: '21% VAT', kind: 'sales', rate_basis_points: 2100, boxes: ['1a'], active: true, position: 0, is_default: true },
+]) }))
+vi.mock('../../settings/api', () => ({ getTenantSettings: vi.fn(async () => ({ tenant_id: 't', default_currency: 'EUR', prices_include_tax: true })) }))
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 'tok' }) }))
 vi.mock('../../settings/company/api', () => ({ getCompanyProfile: vi.fn(async () => ({ legal_name: 'Example Shop B.V.', address: {} })) }))
 vi.mock('../../customers/api', () => ({
@@ -39,7 +43,7 @@ const feijao: PriceListRow = {
 let store: Record<string, SavedQuote>
 let nextNumber: number
 function toSaved(id: string, number: number, input: QuoteInput): SavedQuote {
-  const lines = input.lines.map(l => ({ ...l, line_total_minor_units: l.quantity * l.unit_price_minor_units }))
+  const lines = input.lines.map(l => ({ product_id: '', sku_id: '', ...l, line_total_minor_units: l.quantity * l.unit_price_minor_units }))
   return {
     id, number, reference: `Q-${String(number).padStart(4, '0')}`, reference_text: input.reference_text,
     quote_date: input.quote_date ?? '2026-10-23', valid_until: input.valid_until, prices_include_tax: input.prices_include_tax,
@@ -109,6 +113,24 @@ describe('saving a quote', () => {
     expect(search).toContain(`lines=${P1}.s-fei.10.800`)
     await waitFor(() => expect(screen.queryByTestId('quote-unsaved')).not.toBeInTheDocument())
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  })
+
+  it('saves a free line typed on the sheet, after the product lines', async () => {
+    renderPage(`/quotes/new?lines=${P1}.s-fei.1`)
+    await screen.findByTestId('quote-line-s-fei')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add free line' }))
+    fireEvent.change(screen.getByLabelText('Free line 1'), { target: { value: 'Installation' } })
+    const price = screen.getByLabelText('Price of free line 1')
+    fireEvent.change(price, { target: { value: '50' } })
+    fireEvent.blur(price)
+    await waitFor(() => expect(screen.getByLabelText('VAT of free line 1')).toHaveValue('vat-21'))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(quotesApi.createQuote).toHaveBeenCalled())
+    const lines = vi.mocked(quotesApi.createQuote).mock.calls[0][1].lines
+    expect(lines).toHaveLength(2)
+    expect(lines[1]).toEqual({ description: 'Installation', vat_code_id: 'vat-21', quantity: 1, unit_price_minor_units: 5000 })
   })
 
   it('saves the quote for a picked customer and shows it in the list', async () => {

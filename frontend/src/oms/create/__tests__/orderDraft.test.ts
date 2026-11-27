@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { addLine, draftTotals, pricesIncludeTax, priceLine, toCreateInput, type DraftLine, type OrderDraft } from '../orderDraft'
+import { addFreeLine, addLine, draftTotals, pricesIncludeTax, priceLine, toCreateInput, type DraftLine, type OrderDraft } from '../orderDraft'
 import type { PriceListRow } from '../../../pricelist/types'
 
 const row = (over: Partial<PriceListRow> = {}): PriceListRow => ({
@@ -118,5 +118,27 @@ describe('toCreateInput', () => {
     expect(input.number).toBeUndefined()
     expect(input.customer_id).toBeUndefined()
     expect(input.shipping).toEqual({ city: 'Delft' })
+  })
+})
+
+describe('free lines', () => {
+  it('starts at the default VAT code, billed under what is typed, never stocked', () => {
+    const lines = addFreeLine([], { id: 'vat-21', rate_basis_points: 2100 })
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatchObject({ free: true, skuId: '', label: '', quantity: 1, unitPrice: 0, vatCodeId: 'vat-21', taxRateBasisPoints: 2100 })
+    expect(lines[0].quantity > lines[0].available).toBe(false)
+  })
+
+  it('goes out as a free line with its VAT code and no SKU', () => {
+    const free = { ...addFreeLine([], { id: 'vat-21', rate_basis_points: 2100 })[0], label: ' Installation ', unitPrice: 6050 }
+    const input = toCreateInput({
+      warehouseId: 'wh-1', status: 'processing', occurredAt: '2026-10-24T10:00', number: '', note: '', customerId: null,
+      billing: {}, shipping: {}, shippingSameAsBilling: true, lines: [line(), free], shipping_cost: 0, feeLabel: '', fee: 0, customerReference: '',
+    }, { currency: 'EUR', defaultRateBasisPoints: 2100, pricesIncludeTax: true })
+    expect(input.line_items[1]).toEqual({
+      free_line: true, vat_code_id: 'vat-21', name: 'Installation', quantity: 1, price_minor_units: 6050,
+      subtotal_minor_units: 6050, subtotal_tax_minor_units: 1050, total_minor_units: 6050, total_tax_minor_units: 1050, total_includes_tax: true,
+    })
+    expect(input.line_items[0].sku_id).toBe('s-1')
   })
 })

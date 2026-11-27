@@ -1,11 +1,13 @@
 import clsx from 'clsx'
-import { Trash2 } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { LinesHeader, lineGrid } from '../../documents/DocumentSheet'
 import { Money } from '../../format/amountVisibility'
 import { ProductPriceSearch } from '../../pricelist/ProductPriceSearch'
 import { MoneyField } from './MoneyField'
-import { addLine, type DraftLine } from './orderDraft'
+import { addFreeLine, addLine, type DraftLine } from './orderDraft'
+import { FreeLineRow } from '../../documents/FreeLineRow'
+import type { VatCode } from '../../bookkeeping/types'
 import type { PriceListRow } from '../../pricelist/types'
 
 const INPUT = 'px-2 py-1 text-xs text-right tabular-nums rounded-md bg-raised border text-ink outline-none focus:ring-1 focus:ring-focus'
@@ -13,8 +15,11 @@ const INPUT = 'px-2 py-1 text-xs text-right tabular-nums rounded-md bg-raised bo
 // The order's lines on its sheet: product (with its stock in grey, which
 // only the shop sees), quantity, unit price and amount; products are added
 // from the search under the last line.
-export function OrderSheetLines({ token, lines, lineTotals, currency, onChange, priceOf }: {
+export function OrderSheetLines({ token, lines, lineTotals, currency, onChange, priceOf, vatCodes = [], defaultCode = null }: {
   token: string
+  // The shop's sales VAT codes, for free lines.
+  vatCodes?: VatCode[]
+  defaultCode?: VatCode | null
   lines: DraftLine[]
   lineTotals: number[]
   currency: string
@@ -22,7 +27,7 @@ export function OrderSheetLines({ token, lines, lineTotals, currency, onChange, 
   // A product's price in the order's VAT mode.
   priceOf?: (row: PriceListRow) => number
 }) {
-  const { t } = useTranslation(['orders', 'common'])
+  const { t } = useTranslation(['orders', 'common', 'documents'])
   const edit = (key: string, patch: Partial<DraftLine>) => onChange(lines.map(l => (l.key === key ? { ...l, ...patch } : l)))
 
   return (
@@ -30,6 +35,20 @@ export function OrderSheetLines({ token, lines, lineTotals, currency, onChange, 
       <LinesHeader product={t('common:fields.product')} quantity={t('form.qty')} unitPrice={t('form.unitPrice')} amount={t('form.lineTotal')} />
       {lines.length === 0 && <p className="py-6 text-center text-xs text-ink-4">{t('form.noItems')}</p>}
       {lines.map((l, i) => {
+        if (l.free) {
+          return (
+            <FreeLineRow key={l.key} n={lines.slice(0, i + 1).filter(x => x.free).length} currency={currency} amount={lineTotals[i] ?? 0}
+              line={{ description: l.label, quantity: l.quantity, unitPrice: l.unitPrice, vatCodeId: l.vatCodeId ?? null }}
+              codes={vatCodes} hint={t('documents:freeLine.notStocked')}
+              onChange={p => edit(l.key, {
+                ...(p.description !== undefined && { label: p.description }),
+                ...(p.quantity !== undefined && { quantity: p.quantity }),
+                ...(p.unitPrice !== undefined && { unitPrice: p.unitPrice }),
+                ...(p.vatCodeId !== undefined && { vatCodeId: p.vatCodeId, taxRateBasisPoints: vatCodes.find(c => c.id === p.vatCodeId)?.rate_basis_points ?? 0 }),
+              })}
+              onRemove={() => onChange(lines.filter(x => x.key !== l.key))} />
+          )
+        }
         const over = l.quantity > l.available
         return (
           <div key={l.key} data-testid={`order-line-${l.skuId}`} className={clsx(lineGrid, 'py-3 border-b border-line/60')}>
@@ -60,8 +79,14 @@ export function OrderSheetLines({ token, lines, lineTotals, currency, onChange, 
           </div>
         )
       })}
-      <div className="pt-3">
-        <ProductPriceSearch token={token} onAdd={row => onChange(addLine(lines, row, priceOf?.(row)))} />
+      <div className="pt-3 flex flex-wrap items-center gap-3">
+        <div className="flex-1 min-w-56">
+          <ProductPriceSearch token={token} onAdd={row => onChange(addLine(lines, row, priceOf?.(row)))} />
+        </div>
+        <button type="button" onClick={() => onChange(addFreeLine(lines, defaultCode))}
+          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-accent hover:bg-accent/10">
+          <Plus size={13} /> {t('documents:freeLine.add')}
+        </button>
       </div>
     </div>
   )

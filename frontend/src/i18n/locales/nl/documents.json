@@ -16,5 +16,16 @@
     "vat": "Btw {{rate}}",
     "total": "Totaal",
     "pricesIncludeVat": "Prijzen inclusief btw"
+  },
+  "freeLine": {
+    "add": "Vrije regel toevoegen",
+    "description": "Vrije regel {{n}}",
+    "descriptionPlaceholder": "Wat het is, bijv. Installatie",
+    "vat": "Btw van vrije regel {{n}}",
+    "pickVat": "Kies btw",
+    "quantity": "Aantal van vrije regel {{n}}",
+    "price": "Prijs van vrije regel {{n}}",
+    "remove": "Vrije regel {{n}} verwijderen",
+    "notStocked": "Geen voorraad, niet gepickt"
   }
 }

@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Download, FileText, ShoppingCart, Trash2 } from 'lucide-react'
+import { Download, FileText, Plus, ShoppingCart, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import i18next from 'i18next'
 import { apiErrorText } from '../api/apiErrorText'
@@ -27,7 +27,10 @@ import { MissingVatWarning } from '../tax/MissingVatWarning'
 import { ProductPriceSearch } from '../pricelist/ProductPriceSearch'
 import { createQuote, updateQuote } from './quotesApi'
 import { DocumentLayout, LinesHeader, MetaRow, RailSection, Sheet, SheetCaption, SheetHead, lineGrid, paperInput } from '../documents/DocumentSheet'
-import { buildQuoteInput, isSameQuote, quotedListPrice, savedQuoteInput, savedQuotePath, type QuoteDetails } from './savedQuote'
+import { buildQuoteInput, freeLinesOf, isSameQuote, newFreeLine, quotedListPrice, savedQuoteInput, savedQuotePath, type EditorFreeLine, type QuoteDetails } from './savedQuote'
+import { FreeLineRow } from '../documents/FreeLineRow'
+import { useSalesVatCodes } from '../bookkeeping/useSalesVatCodes'
+import { useTenantSettings } from '../settings/hooks/useTenantSettings'
 import { AddressBlock, SenderBlock, SummaryBlock } from '../documents/DocumentBlocks'
 import { billingLines, useCustomerBilling } from '../documents/useCustomerBilling'
 import { totals as vatTotals } from '../invoices/numbers'
@@ -53,7 +56,7 @@ import type { PriceListRow } from '../pricelist/types'
 // /quotes/<id> a saved one at the prices it was saved with; lines and the
 // discount live in the URL (?lines=, ?discount=).
 export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteId: string | null; onClose: () => void }) {
-  const { t } = useTranslation(['quotes', 'priceList', 'common'])
+  const { t } = useTranslation(['quotes', 'priceList', 'common', 'documents'])
   const navigate = useNavigate()
   const [discountRaw, setDiscount] = useQueryString('discount')
   const discount = parseDiscount(discountRaw)
@@ -77,7 +80,11 @@ export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteI
     setQuoteDate(saved.data.quote_date)
     setValidUntil(saved.data.valid_until ?? '')
     setInclChoice(saved.data.prices_include_tax)
+    setFreeLines(freeLinesOf(saved.data))
   }, [saved.data])
+  const [freeLines, setFreeLines] = useState<EditorFreeLine[]>([])
+  const { codes: vatCodes, defaultCode } = useSalesVatCodes(token)
+  const { settings } = useTenantSettings(token)
   const incl = inclChoice ?? pricesIncludeTax
   const billing = useCustomerBilling(token, customer?.id ?? null)
   // A bare /quotes/<id> link (the order page's "From quote") carries no
@@ -97,10 +104,10 @@ export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteI
   const orders = useQuoteOrders(token, quoteId)
   const [saveError, setSaveError] = useState('')
   const details: QuoteDetails = { referenceText, customerId: customer?.id ?? null, quoteDate, validUntil, pricesIncludeTax: incl }
-  const input = buildQuoteInput(details, discount, quote.lines, rowBySku, pricesIncludeTax, saved.data?.currency_code)
+  const input = buildQuoteInput(details, discount, quote.lines, rowBySku, pricesIncludeTax, saved.data?.currency_code || settings?.default_currency || 'EUR', freeLines)
   const dirty = quoteId
     ? saved.data !== null && !isSameQuote(input, savedQuoteInput(saved.data))
-    : quote.lines.length > 0 || referenceText.trim() !== '' || customer !== null
+    : quote.lines.length > 0 || freeLines.length > 0 || referenceText.trim() !== '' || customer !== null
 
   async function persist(asNew: boolean) {
     setSaving(true)
@@ -123,6 +130,7 @@ export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteI
     setQuoteDate(todayISO())
     setValidUntil(addDays(todayISO(), DEFAULT_VALID_DAYS))
     setInclChoice(null)
+    setFreeLines([])
     setSaveError('')
   }
 
@@ -131,12 +139,17 @@ export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteI
     return row ? [{ skuId: line.skuId, row, quantity: line.quantity, unitPrice: line.unitPrice ?? quotedListPrice(row, discount, pricesIncludeTax, incl) }] : []
   })
   const totals = quoteTotals(priced, incl)
-  const summary = vatTotals(priced.map(l => ({ quantity_milli: l.quantity * 1000, unit_price_minor: l.unitPrice, vat_rate_basis_points: l.row.tax_rate_basis_points })), incl)
-  const currency = priced[0]?.row.currency_code ?? ''
+  const rateOf = (id: string | null) => vatCodes.find(c => c.id === id)?.rate_basis_points ?? 0
+  const summary = vatTotals([
+    ...priced.map(l => ({ quantity_milli: l.quantity * 1000, unit_price_minor: l.unitPrice, vat_rate_basis_points: l.row.tax_rate_basis_points })),
+    ...freeLines.map(l => ({ quantity_milli: l.quantity * 1000, unit_price_minor: l.unitPrice, vat_rate_basis_points: rateOf(l.vatCodeId) })),
+  ], incl)
+  const currency = priced[0]?.row.currency_code || saved.data?.currency_code || settings?.default_currency || 'EUR'
+  const setFree = (key: string, patch: Partial<EditorFreeLine>) => setFreeLines(ls => ls.map(l => (l.key === key ? { ...l, ...patch } : l)))
 
-  const exportLines: ExportLine[] = priced.map(l => ({
+  const exportLines: ExportLine[] = [...priced.map(l => ({
     sku: l.row.sku_code, product: productName(l.row), quantity: l.quantity, unitPriceMinor: l.unitPrice,
-  }))
+  })), ...freeLines.map(l => ({ sku: '', product: l.description.trim(), quantity: l.quantity, unitPriceMinor: l.unitPrice }))]
 
   function exportCsv() {
     const csv = quoteCsv(exportLines, {
@@ -236,10 +249,21 @@ export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteI
                       onRemove={() => quote.remove(line.skuId)} />
                   )
                 })}
-                <div className="pt-3">
-                  <ProductPriceSearch token={token} discount={discount}
-                    isAdded={skuId => quote.lines.some(l => l.skuId === skuId)}
-                    onAdd={(row: PriceListRow) => quote.add(row.product_id, row.sku_id)} />
+                {freeLines.map((l, i) => (
+                  <FreeLineRow key={l.key} n={i + 1} line={l} codes={vatCodes} currency={currency}
+                    amount={Math.round(l.quantity * l.unitPrice)}
+                    onChange={p => setFree(l.key, p)} onRemove={() => setFreeLines(ls => ls.filter(x => x.key !== l.key))} />
+                ))}
+                <div className="pt-3 flex flex-wrap items-center gap-3">
+                  <div className="flex-1 min-w-56">
+                    <ProductPriceSearch token={token} discount={discount}
+                      isAdded={skuId => quote.lines.some(l => l.skuId === skuId)}
+                      onAdd={(row: PriceListRow) => quote.add(row.product_id, row.sku_id)} />
+                  </div>
+                  <button type="button" onClick={() => setFreeLines(ls => [...ls, newFreeLine(defaultCode?.id ?? null)])}
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-accent hover:bg-accent/10">
+                    <Plus size={13} /> {t('documents:freeLine.add')}
+                  </button>
                 </div>
               </div>
               <SummaryBlock currency={currency} net={summary.net_minor} byRate={summary.by_rate} gross={summary.gross_minor}
@@ -263,15 +287,15 @@ export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteI
               <p className="text-2xs text-ink-4">{t('priceList:profitNote')}{!totals.profitComplete && ` * ${t('quote.profitPartial')}`}</p>
             </RailSection>
             <RailSection title={t('sheet.share')}>
-              <button onClick={downloadPdf} disabled={priced.length === 0} className={action}>
+              <button onClick={downloadPdf} disabled={exportLines.length === 0} className={action}>
                 <FileText size={13} /> {t('print.button')}
               </button>
-              <button onClick={exportCsv} disabled={priced.length === 0} className={action}>
+              <button onClick={exportCsv} disabled={exportLines.length === 0} className={action}>
                 <Download size={13} /> {t('quote.export')}
               </button>
             </RailSection>
             <RailSection title={t('sheet.order')}>
-              <button onClick={() => setConverting(true)} disabled={!quoteId || dirty || priced.length === 0}
+              <button onClick={() => setConverting(true)} disabled={!quoteId || dirty || exportLines.length === 0}
                 title={!quoteId || dirty ? t('convert.saveFirst') : undefined}
                 className="flex items-center justify-center gap-1.5 w-full px-3 py-2 rounded-lg bg-accent-solid text-white text-xs font-semibold hover:bg-accent-solid-hover disabled:opacity-40">
                 <ShoppingCart size={13} /> {t('convert.button')}

@@ -41,7 +41,13 @@ const sameAddress = (a?: Address, b?: Address) => JSON.stringify(a ?? {}) === JS
 export function draftFromOrder(detail: SalesOrderDetail, rows: Map<string, PriceListRow>): OrderDraft {
   const o = detail.sales_order
   const held = HOLDS_STOCK.includes(o.status)
-  const lines: DraftLine[] = detail.line_items.filter(li => li.sku_id).map(li => {
+  const lines: DraftLine[] = detail.line_items.filter(li => li.sku_id || li.free_line).map(li => {
+    if (li.free_line) {
+      return {
+        key: `line-${li.id}`, skuId: '', label: li.name, skuCode: '', quantity: li.quantity, unitPrice: li.price_minor_units,
+        taxRateBasisPoints: soldRate(li), vatMissing: false, available: Number.POSITIVE_INFINITY, free: true, vatCodeId: li.vat_code_id ?? null,
+      }
+    }
     const row = rows.get(li.sku_id!)
     return {
       key: `line-${li.id}`, skuId: li.sku_id!, label: li.name, skuCode: li.sku_code, quantity: li.quantity, unitPrice: li.price_minor_units,

@@ -1356,6 +1356,46 @@ describe('Create sales order', () => {
     })))
   })
 
+  it('adds a free line: billed under its description at its VAT, sent without a product', async () => {
+    vi.mocked(tenantSettingsApi.getTenantSettings).mockResolvedValue({
+      tenant_id: 'tenant-1', default_currency: 'EUR', timezone: '', date_format: '', language: '',
+      prices_include_tax: true, default_tax_country: 'NL', inventory_sync_rules_enabled: false, batch_expiry_threshold_days: 0, default_target_markup_basis_points: 0, updated_at: '',
+    } as never)
+    vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([salesCode(2100, true)])
+    vi.mocked(omsApi.createSalesOrder).mockResolvedValue(detail())
+    render(<MemoryRouter><SalesOrders /></MemoryRouter>)
+    await userEvent.click(await screen.findByRole('button', { name: 'New sales order' }))
+    await userEvent.selectOptions(screen.getByLabelText('Warehouse'), 'wh-1')
+    await waitFor(() => expect(bookkeepingApi.listVatCodes).toHaveBeenCalled())
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add free line' }))
+    await userEvent.type(screen.getByLabelText('Free line 1'), 'Installation')
+    const price = screen.getByLabelText('Price of free line 1')
+    await userEvent.clear(price)
+    await userEvent.type(price, '60,50{enter}')
+    expect(screen.getByText('Not stocked or picked')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('order-total')).toHaveTextContent('€60.50'))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Create sales order' }))
+    await waitFor(() => expect(omsApi.createSalesOrder).toHaveBeenCalledWith('test-token', expect.objectContaining({
+      line_items: [expect.objectContaining({ free_line: true, vat_code_id: 'code-1', name: 'Installation', quantity: 1, price_minor_units: 6050, total_tax_minor_units: 1050 })],
+    })))
+  })
+
+  it('a free line needs its description', async () => {
+    vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([salesCode(2100, true)])
+    render(<MemoryRouter><SalesOrders /></MemoryRouter>)
+    await userEvent.click(await screen.findByRole('button', { name: 'New sales order' }))
+    await userEvent.selectOptions(screen.getByLabelText('Warehouse'), 'wh-1')
+    await waitFor(() => expect(bookkeepingApi.listVatCodes).toHaveBeenCalled())
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add free line' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Create sales order' }))
+
+    expect(await screen.findByText('Every free line needs a description and its VAT.')).toBeInTheDocument()
+    expect(omsApi.createSalesOrder).not.toHaveBeenCalled()
+  })
+
   it('needs at least one product', async () => {
     render(<MemoryRouter><SalesOrders /></MemoryRouter>)
     await userEvent.click(await screen.findByRole('button', { name: 'New sales order' }))

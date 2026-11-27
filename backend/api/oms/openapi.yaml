@@ -1213,6 +1213,7 @@ components:
         # unlinked.
         sku_id: { type: string, nullable: true }
         free_line: { type: boolean, description: Billed only; never stocked, picked or matched to a SKU. }
+        vat_code_id: { type: string, nullable: true, description: The VAT code the line was taxed under (a free line's own; a product's at the time of sale). }
         name: { type: string }
         sku_code: { type: string }
         barcode: { type: string }
