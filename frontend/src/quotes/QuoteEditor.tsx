@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Download, FileText, ShoppingCart, Trash2 } from 'lucide-react'
+import { Download, FileText, ShoppingCart, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import i18next from 'i18next'
 import { apiErrorText } from '../api/apiErrorText'
@@ -26,13 +26,14 @@ import { MoneybirdDocumentCard } from '../moneybird/MoneybirdDocumentCard'
 import { MissingVatWarning } from '../tax/MissingVatWarning'
 import { ProductPriceSearch } from '../pricelist/ProductPriceSearch'
 import { createQuote, updateQuote } from './quotesApi'
+import { DocumentLayout, LinesHeader, MetaRow, RailSection, Sheet, SheetCaption, SheetHead, SheetTotals, TotalRow, lineGrid, paperInput } from '../documents/DocumentSheet'
 import { buildQuoteInput, isSameQuote, savedQuoteInput, savedQuotePath } from './savedQuote'
 import type { PriceListRow } from '../pricelist/types'
 
-const TH = 'px-3 py-2.5 font-medium text-ink-4 caps-label'
-
-// A B2B quote: lines at the discounted price (each one can be typed over),
-// totals and profit, CSV/PDF export. /quotes/new is an unsaved quote,
+// A B2B quote, edited on its sheet as the customer will see it: lines at
+// the discounted price (each one can be typed over) and the total; the
+// rail holds what the customer does not see -- discount, margin, export
+// and the sales order. /quotes/new is an unsaved quote,
 // /quotes/<id> a saved one at the prices it was saved with; lines and the
 // discount live in the URL (?lines=, ?discount=).
 export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteId: string | null; onClose: () => void }) {
@@ -128,6 +129,9 @@ export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteI
     }
   }
 
+  const savedHere = saved.data && saved.data.id === quoteId ? saved.data : null
+  const action = 'flex items-center justify-center gap-1.5 w-full px-3 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover disabled:opacity-40'
+
   return (
     <>
       {converting && quoteId && (
@@ -137,124 +141,125 @@ export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteI
           onCreated={r => navigate(r.needs_stock_review ? '/stock-issues' : `/sales-orders/${r.sales_order_id}`)} />
       )}
       <QuoteSaveBar
-        reference={saved.data && saved.data.id === quoteId ? saved.data.reference : null}
-        name={name} onName={setName} dirty={dirty} saving={saving}
-        customer={<CustomerPicker token={token} value={customer} onChange={setCustomer} />}
+        reference={savedHere?.reference ?? null}
+        name={name} dirty={dirty} saving={saving}
         error={saveError || (quoteId && saved.error) || ''}
-        onSave={() => persist(false)} onSaveAsNew={() => persist(true)} onNew={startNew}
+        onSave={() => persist(false)} onSaveAsNew={() => persist(true)} onNew={startNew} onClose={onClose}
       />
-      {(orders.data?.length ?? 0) > 0 && (
-        <p data-testid="quote-orders" className="px-5 py-1.5 border-b border-line bg-surface text-2xs text-ink-3">
-          {t('convert.orders')}{' '}
-          {orders.data!.map((o, i) => (
-            <span key={o.id}>{i > 0 && ', '}<Link to={`/sales-orders/${o.id}`} className="text-accent hover:underline">{orderLabel(o)}</Link></span>
-          ))}
-        </p>
-      )}
-      {quoteId && (
-        <div className="px-5 py-2 border-b border-line">
-          <MoneybirdDocumentCard sourceType="quote" sourceId={quoteId} blockedReason={dirty ? t('convert.saveFirst') : undefined} />
-        </div>
-      )}
-      <div className="flex flex-wrap items-start gap-3 px-5 py-3 border-b border-line bg-sunken shrink-0">
-        <button onClick={onClose} className="flex items-center gap-1 py-1.5 text-xs text-ink-3 hover:text-ink">
-          <ArrowLeft size={13} /> {t('list.back')}
-        </button>
-        <div className="flex-1 min-w-[260px]">
-          <ProductPriceSearch token={token} discount={discount}
-            isAdded={skuId => quote.lines.some(l => l.skuId === skuId)}
-            onAdd={(row: PriceListRow) => quote.add(row.product_id, row.sku_id)} />
-        </div>
-        <div className="flex items-center gap-2">
-          <DiscountField value={discountRaw ?? ''} onChange={setDiscount} />
-          <button onClick={quote.clear} disabled={quote.lines.length === 0}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line text-xs text-ink-2 hover:bg-hover disabled:opacity-40">
-            <Trash2 size={13} /> {t('quote.clear')}
-          </button>
-          <button onClick={exportCsv} disabled={priced.length === 0}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs font-medium hover:bg-accent-solid-hover disabled:opacity-40">
-            <Download size={13} /> {t('quote.export')}
-          </button>
-          <button onClick={downloadPdf} disabled={priced.length === 0}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs font-medium hover:bg-accent-solid-hover disabled:opacity-40">
-            <FileText size={13} /> {t('print.button')}
-          </button>
-          <button onClick={() => setConverting(true)} disabled={!quoteId || dirty || priced.length === 0}
-            title={!quoteId || dirty ? t('convert.saveFirst') : undefined}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs font-medium hover:bg-accent-solid-hover disabled:opacity-40">
-            <ShoppingCart size={13} /> {t('convert.button')}
-          </button>
-        </div>
-      </div>
-      <div className="flex-1 overflow-auto">
-        <div className="px-5 pt-2 empty:hidden">
-          <MissingVatWarning products={quote.lines.flatMap(l => {
-            const row = rowBySku.get(l.skuId)
-            return row && row.tax_rate_configured === false ? [productName(row)] : []
-          })} />
-        </div>
-        {(error || pdfError) && <p role="alert" className="px-5 py-2 text-xs text-danger">{pdfError || error}</p>}
-        <table className="w-full text-xs">
-          <thead className="sticky top-0 z-10 bg-sunken border-b border-line">
-            <tr>
-              <th className={clsx(TH, 'text-left')}>{t('priceList:col.product')}</th>
-              <th className={clsx(TH, 'text-left')}>{t('priceList:col.expiry')}</th>
-              <th className={clsx(TH, 'text-right')}>{t('priceList:col.available')}</th>
-              <th className={clsx(TH, 'text-right')}>{t('priceList:col.cost')}</th>
-              <th className={clsx(TH, 'text-right')}>{t('priceList:col.unitPrice')}</th>
-              <th className={clsx(TH, 'text-right')}>{t('priceList:col.quantity')}</th>
-              <th className={clsx(TH, 'text-right')}>{t('priceList:col.lineTotal')}</th>
-              <th className={clsx(TH, 'text-right')}>{t('priceList:col.profit')}</th>
-              <th className={clsx(TH, 'text-right')}>{t('priceList:col.lineProfit')}</th>
-              <th className="w-8" />
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line/60">
-            {quote.lines.length === 0 && (
-              <tr><td colSpan={10} className="px-4 py-6 text-center text-ink-4">{t('quote.empty')}</td></tr>
-            )}
-            {quote.lines.map(line => {
-              const row = rowBySku.get(line.skuId)
-              if (!row) {
-                return (
-                  <tr key={line.skuId}>
-                    <td colSpan={9} className="px-3 py-2 text-ink-4">{loading || !data ? t('quote.loadingLine') : t('quote.missingLine')}</td>
-                    <td className="px-2 py-2">
-                      <button onClick={() => quote.remove(line.skuId)} aria-label={t('quote.remove', { name: line.skuId })}
-                        className="text-ink-4 hover:text-danger"><Trash2 size={12} /></button>
-                    </td>
-                  </tr>
-                )
-              }
-              return (
-                <QuoteLineRow key={line.skuId} token={token} line={line} onCostSaved={refresh} row={row} pricesIncludeTax={pricesIncludeTax}
-                  discountedPrice={applyDiscount(listPrice(row), discount)}
-                  onQuantity={q => quote.setQuantity(line.skuId, q)}
-                  onUnitPrice={p => quote.setUnitPrice(line.skuId, p)}
-                  onRemove={() => quote.remove(line.skuId)} />
-              )
-            })}
-          </tbody>
-          {priced.length > 0 && (
-            <tfoot className="border-t-2 border-line bg-sunken">
-              <tr>
-                <td colSpan={6} className="px-3 py-2.5 text-right font-medium text-ink-3">{t('quote.total')}</td>
-                <td data-testid="quote-total" className="px-3 py-2.5 text-right tabular-nums font-semibold text-ink"><Money minor={totals.total} currency={currency} /></td>
-                <td className="px-3 py-2.5 text-right font-medium text-ink-3">{t('quote.totalProfit')}</td>
-                <td data-testid="quote-profit" className="px-3 py-2.5 text-right tabular-nums font-semibold text-ink"
-                  title={totals.profitComplete ? undefined : t('quote.profitPartial')}>
+      <div className="flex-1 overflow-y-auto">
+        <DocumentLayout
+          notices={<>
+            <MissingVatWarning products={quote.lines.flatMap(l => {
+              const row = rowBySku.get(l.skuId)
+              return row && row.tax_rate_configured === false ? [productName(row)] : []
+            })} />
+            {(error || pdfError) && <p role="alert" className="text-xs text-danger">{pdfError || error}</p>}
+          </>}
+          sheet={
+            <Sheet label={t('sheet.label')}>
+              <SheetHead
+                recipient={<>
+                  <SheetCaption>{t('sheet.quoteFor')}</SheetCaption>
+                  <CustomerPicker token={token} value={customer} onChange={setCustomer} />
+                </>}
+                meta={<>
+                  <MetaRow label={t('sheet.number')}>
+                    <span className="inline-block py-1 font-mono text-ink">{savedHere?.reference ?? <span className="font-sans text-ink-4">{t('sheet.setWhenSaved')}</span>}</span>
+                  </MetaRow>
+                  <MetaRow label={t('sheet.date')}>
+                    <span className="inline-block py-1 text-ink">{formatDate(savedHere?.created_at ?? new Date().toISOString())}</span>
+                  </MetaRow>
+                </>}
+              />
+              <input
+                value={name}
+                onChange={e => setName(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter' && name.trim() !== '') void persist(false) }}
+                placeholder={t('quote.namePlaceholder')}
+                aria-label={t('quote.name')}
+                maxLength={200}
+                className={clsx(paperInput, 'text-lg font-semibold')}
+              />
+              <div>
+                <LinesHeader product={t('priceList:col.product')} quantity={t('priceList:col.quantity')}
+                  unitPrice={t('priceList:col.unitPrice')} amount={t('priceList:col.lineTotal')} />
+                {quote.lines.length === 0 && <p className="py-6 text-center text-xs text-ink-4">{t('quote.empty')}</p>}
+                {quote.lines.map(line => {
+                  const row = rowBySku.get(line.skuId)
+                  if (!row) {
+                    return (
+                      <div key={line.skuId} className={clsx(lineGrid, 'py-3 border-b border-line/60')}>
+                        <p className="col-span-1 sm:col-span-4 text-xs text-ink-4">{loading || !data ? t('quote.loadingLine') : t('quote.missingLine')}</p>
+                        <div className="text-right">
+                          <button onClick={() => quote.remove(line.skuId)} aria-label={t('quote.remove', { name: line.skuId })}
+                            className="text-ink-4 hover:text-danger"><Trash2 size={12} /></button>
+                        </div>
+                      </div>
+                    )
+                  }
+                  return (
+                    <QuoteLineRow key={line.skuId} token={token} line={line} onCostSaved={refresh} row={row} pricesIncludeTax={pricesIncludeTax}
+                      discountedPrice={applyDiscount(listPrice(row), discount)}
+                      onQuantity={q => quote.setQuantity(line.skuId, q)}
+                      onUnitPrice={p => quote.setUnitPrice(line.skuId, p)}
+                      onRemove={() => quote.remove(line.skuId)} />
+                  )
+                })}
+                <div className="pt-3">
+                  <ProductPriceSearch token={token} discount={discount}
+                    isAdded={skuId => quote.lines.some(l => l.skuId === skuId)}
+                    onAdd={(row: PriceListRow) => quote.add(row.product_id, row.sku_id)} />
+                </div>
+              </div>
+              <SheetTotals>
+                <TotalRow label={t('quote.total')} grand testId="quote-total"><Money minor={totals.total} currency={currency} /></TotalRow>
+                <dd className="col-span-2 text-right text-2xs text-ink-4">{pricesIncludeTax ? t('sheet.pricesInclude') : t('sheet.pricesExclude')}</dd>
+              </SheetTotals>
+            </Sheet>
+          }
+          rail={<>
+            <RailSection title={t('sheet.pricing')}>
+              <DiscountField value={discountRaw ?? ''} onChange={setDiscount} />
+              <button onClick={quote.clear} disabled={quote.lines.length === 0} className={action}>
+                <Trash2 size={13} /> {t('quote.clear')}
+              </button>
+            </RailSection>
+            <RailSection title={t('sheet.marginTitle')}>
+              <p className="flex items-baseline justify-between text-sm">
+                <span className="text-ink-3">{t('quote.totalProfit')}</span>
+                <span data-testid="quote-profit" className="tabular-nums font-semibold text-ink" title={totals.profitComplete ? undefined : t('quote.profitPartial')}>
                   <Money minor={totals.profit} currency={currency} />{!totals.profitComplete && ' *'}
-                </td>
-                <td />
-              </tr>
-              <tr>
-                <td colSpan={10} className="px-3 pb-2 text-right text-2xs text-ink-4">
-                  {t('priceList:profitNote')}{!totals.profitComplete && ` * ${t('quote.profitPartial')}`}
-                </td>
-              </tr>
-            </tfoot>
-          )}
-        </table>
+                </span>
+              </p>
+              <p className="text-2xs text-ink-4">{t('priceList:profitNote')}{!totals.profitComplete && ` * ${t('quote.profitPartial')}`}</p>
+            </RailSection>
+            <RailSection title={t('sheet.share')}>
+              <button onClick={downloadPdf} disabled={priced.length === 0} className={action}>
+                <FileText size={13} /> {t('print.button')}
+              </button>
+              <button onClick={exportCsv} disabled={priced.length === 0} className={action}>
+                <Download size={13} /> {t('quote.export')}
+              </button>
+            </RailSection>
+            <RailSection title={t('sheet.order')}>
+              <button onClick={() => setConverting(true)} disabled={!quoteId || dirty || priced.length === 0}
+                title={!quoteId || dirty ? t('convert.saveFirst') : undefined}
+                className="flex items-center justify-center gap-1.5 w-full px-3 py-2 rounded-lg bg-accent-solid text-white text-xs font-semibold hover:bg-accent-solid-hover disabled:opacity-40">
+                <ShoppingCart size={13} /> {t('convert.button')}
+              </button>
+              {(!quoteId || dirty) && <p className="text-2xs text-ink-4">{t('convert.saveFirst')}</p>}
+              {(orders.data?.length ?? 0) > 0 && (
+                <p data-testid="quote-orders" className="text-2xs text-ink-3">
+                  {t('convert.orders')}{' '}
+                  {orders.data!.map((o, i) => (
+                    <span key={o.id}>{i > 0 && ', '}<Link to={`/sales-orders/${o.id}`} className="text-accent hover:underline">{orderLabel(o)}</Link></span>
+                  ))}
+                </p>
+              )}
+            </RailSection>
+            {quoteId && <MoneybirdDocumentCard sourceType="quote" sourceId={quoteId} blockedReason={dirty ? t('convert.saveFirst') : undefined} />}
+          </>}
+        />
       </div>
     </>
   )

@@ -288,7 +288,7 @@
     "unitPrice": "Stukprijs",
     "lineTotal": "Totaal",
     "remove": "{{name}} verwijderen",
-    "noItems": "Zoek hierboven om producten toe te voegen.",
+    "noItems": "Voeg producten toe met het zoekveld hieronder.",
     "overStock": "Slechts {{available}} op voorraad",
     "order": "Order",
     "warehouse": "Magazijn",
@@ -327,7 +327,11 @@
       "defaultClass": "Geen belastingklasse is als standaard gemarkeerd, dus producten op de bedrijfsstandaard en verzending krijgen geen btw.",
       "rate": "De standaard belastingklasse heeft geen tarief voor {{country}}, dus producten daarop en verzending krijgen geen btw.",
       "fix": "Stel het in bij Instellingen → Belasting"
-    }
+    },
+    "billTo": "Factuur aan",
+    "sheet": "Verkooporder",
+    "inStock_one": "{{count}} op voorraad",
+    "inStock_other": "{{count}} op voorraad"
   },
   "lineChanges": {
     "replacedBy": "Vervangen door {{product}} × {{quantity}}",

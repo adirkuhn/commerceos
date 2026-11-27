@@ -11,7 +11,8 @@ import { customerName } from '../../customers/identity/customerIdentity'
 
 const displayName = (c: Customer) => customerName(c) || c.billing?.phone || c.id
 
-// Picks an existing customer or creates one; the page copies its addresses.
+// Who the order is for, at the head of its sheet: picks an existing
+// customer or creates one; the page copies its addresses.
 // For a company it also picks who the order is for (onContactPerson): its
 // first contact person, or the one chosen.
 export function OrderCustomerCard({ token, customer, onChange, onContactPerson, current }: {
@@ -68,9 +69,9 @@ export function OrderCustomerCard({ token, customer, onChange, onContactPerson, 
   }
 
   return (
-    <section className="rounded-xl border border-line bg-surface p-4 space-y-3">
+    <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <h3 className="text-xs font-semibold text-ink">{t('form.customer')}</h3>
+        <p className="text-2xs font-medium caps-label text-ink-4">{t('form.billTo')}</p>
         {!customer && (
           <button type="button" onClick={() => setCreating(true)} className="flex items-center gap-1 text-2xs font-medium text-accent hover:underline">
             <UserPlus size={12} /> {t('form.newCustomer')}
@@ -110,6 +111,6 @@ export function OrderCustomerCard({ token, customer, onChange, onContactPerson, 
       )}
       {error && <p role="alert" className="text-2xs text-danger">{error}</p>}
       {creating && <NewCustomerDialog token={token} onClose={() => setCreating(false)} onCreated={c => { setCreating(false); onChange(c) }} />}
-    </section>
+    </div>
   )
 }

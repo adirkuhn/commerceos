@@ -85,5 +85,24 @@
     "backToFix": "Voltar e corrigir o orçamento",
     "createAnyway": "Criar mesmo assim",
     "orders": "Pedidos deste orçamento:"
+  },
+  "sheet": {
+    "label": "Orçamento",
+    "newTitle": "Novo orçamento",
+    "quoteFor": "Orçamento para",
+    "number": "Número",
+    "setWhenSaved": "Definido ao salvar",
+    "date": "Data",
+    "expires": "validade {{date}}",
+    "available": "{{quantity}} em estoque",
+    "cost": "custo",
+    "margin": "margem",
+    "marginLine": "linha",
+    "pricesInclude": "Preços com IVA",
+    "pricesExclude": "Preços sem IVA",
+    "pricing": "Preços",
+    "marginTitle": "Margem",
+    "share": "Enviar ou exportar",
+    "order": "Pedido de venda"
   }
 }

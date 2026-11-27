@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter, useNavigate } from 'react-router-dom'
@@ -1290,6 +1290,21 @@ describe('Create sales order', () => {
 
     expect(screen.getByText('New sales order', { selector: 'h1' })).toBeInTheDocument()
     expect(await screen.findByText('Main Warehouse')).toBeInTheDocument()
+  })
+
+  it('draws the new order as a sheet: billed-to, number, date, lines and totals; warehouse and shipping beside it', async () => {
+    render(<MemoryRouter><SalesOrders /></MemoryRouter>)
+    await userEvent.click(await screen.findByRole('button', { name: 'New sales order' }))
+
+    const sheet = screen.getByRole('article', { name: 'Sales order' })
+    expect(within(sheet).getByText('Bill to')).toBeInTheDocument()
+    expect(within(sheet).getByLabelText('First name')).toBeInTheDocument()
+    expect(within(sheet).getByLabelText('Order number')).toBeInTheDocument()
+    expect(within(sheet).getByTestId('order-total')).toBeInTheDocument()
+    expect(within(sheet).getByRole('textbox', { name: /search products/i })).toBeInTheDocument()
+    const rail = screen.getByRole('complementary')
+    expect(within(rail).getByLabelText('Warehouse')).toBeInTheDocument()
+    expect(within(rail).getByRole('checkbox', { name: 'Same as billing' })).toBeChecked()
   })
 
   it('Discard returns to the list without creating', async () => {

@@ -50,5 +50,7 @@ test('sales orders: new order with a new customer, shipping and a fee', async ({
   await expect(page.getByTestId('order-total')).toContainText('35.00')
 
   await page.getByRole('button', { name: 'Create sales order' }).click()
+  // The new order is on the list; its page keeps the fee's label.
+  await page.getByRole('row').filter({ hasText: `E2E Bruno ${stamp}` }).click()
   await expect(page.getByText('Pallet')).toBeVisible()
 })

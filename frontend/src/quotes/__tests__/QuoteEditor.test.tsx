@@ -5,7 +5,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import type { PriceListQuery, PriceListRow } from '../../pricelist/types'
 
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 'tok' }) }))
-vi.mock('../../settings/company/api', () => ({ getCompanyProfile: vi.fn(async () => ({ legal_name: 'Cantinho B.V.', address: {} })) }))
+vi.mock('../../settings/company/api', () => ({ getCompanyProfile: vi.fn(async () => ({ legal_name: 'Example Shop B.V.', address: {} })) }))
 vi.mock('../../inventory/api', () => ({ listWarehouses: vi.fn(async () => [{ id: 'wh-1', name: 'Amsterdam' }]) }))
 vi.mock('../../oms/api', () => ({ listSalesOrders: vi.fn(async () => ({ salesOrders: [], total: 0 })) }))
 vi.mock('../../pricelist/api', () => ({ listPriceList: vi.fn(), setAutomaticCostPrice: vi.fn() }))
@@ -59,6 +59,21 @@ function renderPage(url: string) {
 }
 
 describe('quote editor', () => {
+  it('draws the quote as a sheet: who it is for, its name, lines and total; margin and actions beside it', async () => {
+    renderPage(`/quotes/new?lines=${P1}.s-fei.2`)
+
+    const sheet = screen.getByRole('article', { name: 'Quote' })
+    expect(within(sheet).getByText('Quote for')).toBeInTheDocument()
+    expect(within(sheet).getByText('Set when saved')).toBeInTheDocument()
+    expect(within(sheet).getByRole('textbox', { name: 'Quote name' })).toBeInTheDocument()
+    await within(sheet).findByTestId('quote-line-s-fei')
+    expect(within(sheet).getByTestId('quote-total')).toHaveTextContent('€19.36')
+    const rail = screen.getByRole('complementary')
+    expect(within(rail).getByTestId('quote-profit')).toBeInTheDocument()
+    expect(within(rail).getByRole('button', { name: 'Download PDF' })).toBeInTheDocument()
+    expect(within(sheet).queryByTestId('quote-profit')).not.toBeInTheDocument()
+  })
+
   it('adds a searched product at the discounted price and totals the quote', async () => {
     renderPage('/quotes/new?discount=10')
 
@@ -68,7 +83,7 @@ describe('quote editor', () => {
     const line = await screen.findByTestId('quote-line-s-fei')
     // 10% off the 9.68 sale price.
     expect(within(line).getByRole('textbox', { name: 'Unit price FEI-1' })).toHaveValue('8.71')
-    expect(within(line).getAllByRole('cell')[1]).toHaveTextContent('2026')
+    expect(within(line).getByText(/^expires/)).toHaveTextContent('2026')
 
     fireEvent.change(within(line).getByRole('spinbutton', { name: 'Qty FEI-1' }), { target: { value: '100' } })
 
@@ -87,7 +102,7 @@ describe('quote editor', () => {
     expect(within(line).getByRole('button', { name: 'Back to the discounted price' })).toBeInTheDocument()
 
     const farofaLine = screen.getByTestId('quote-line-s-far')
-    expect(within(farofaLine).getAllByRole('cell')[2]).toHaveAttribute('title', 'Only 5 available')
+    expect(within(farofaLine).getByText('5 in stock')).toHaveAttribute('title', 'Only 5 available')
     // 10 x 7.00 + 8 x 6.05; profit only from the line with a cost.
     expect(screen.getByTestId('quote-total')).toHaveTextContent('€118.40')
     expect(screen.getByTestId('quote-profit')).toHaveTextContent('*')

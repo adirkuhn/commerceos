@@ -291,7 +291,7 @@
     "unitPrice": "Preço unitário",
     "lineTotal": "Total",
     "remove": "Remover {{name}}",
-    "noItems": "Busque acima para adicionar produtos.",
+    "noItems": "Adicione produtos pela busca abaixo.",
     "overStock": "Apenas {{available}} em estoque",
     "order": "Pedido",
     "warehouse": "Depósito",
@@ -330,7 +330,11 @@
       "defaultClass": "Nenhuma classe de imposto está marcada como padrão, então produtos no padrão da empresa e o frete ficam sem IVA.",
       "rate": "A classe de imposto padrão não tem alíquota para {{country}}, então produtos nela e o frete ficam sem IVA.",
       "fix": "Configure em Configurações → Impostos"
-    }
+    },
+    "billTo": "Cobrar de",
+    "sheet": "Pedido de venda",
+    "inStock_one": "{{count}} em estoque",
+    "inStock_other": "{{count}} em estoque"
   },
   "lineChanges": {
     "replacedBy": "Substituído por {{product}} × {{quantity}}",

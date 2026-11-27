@@ -85,5 +85,24 @@
     "backToFix": "Terug om de offerte aan te passen",
     "createAnyway": "Toch maken",
     "orders": "Orders van deze offerte:"
+  },
+  "sheet": {
+    "label": "Offerte",
+    "newTitle": "Nieuwe offerte",
+    "quoteFor": "Offerte voor",
+    "number": "Nummer",
+    "setWhenSaved": "Volgt bij opslaan",
+    "date": "Datum",
+    "expires": "houdbaar tot {{date}}",
+    "available": "{{quantity}} op voorraad",
+    "cost": "kostprijs",
+    "margin": "marge",
+    "marginLine": "regel",
+    "pricesInclude": "Prijzen inclusief btw",
+    "pricesExclude": "Prijzen exclusief btw",
+    "pricing": "Prijzen",
+    "marginTitle": "Marge",
+    "share": "Versturen of exporteren",
+    "order": "Verkooporder"
   }
 }

@@ -288,7 +288,7 @@
     "unitPrice": "Unit price",
     "lineTotal": "Total",
     "remove": "Remove {{name}}",
-    "noItems": "Search above to add products.",
+    "noItems": "Add products with the search below.",
     "overStock": "Only {{available}} in stock",
     "order": "Order",
     "warehouse": "Warehouse",
@@ -327,7 +327,11 @@
       "defaultClass": "No tax class is marked as default, so products on the company default and shipping get no VAT.",
       "rate": "The default tax class has no rate for {{country}}, so products on it and shipping get no VAT.",
       "fix": "Set it up in Settings → Tax"
-    }
+    },
+    "billTo": "Bill to",
+    "sheet": "Sales order",
+    "inStock_one": "{{count}} in stock",
+    "inStock_other": "{{count}} in stock"
   },
   "lineChanges": {
     "replacedBy": "Replaced by {{product}} × {{quantity}}",

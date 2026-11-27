@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import clsx from 'clsx'
 import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -12,8 +13,9 @@ import { useTaxClasses } from '../tax/hooks/useTaxClasses'
 import { useTaxRates } from '../tax/hooks/useTaxRates'
 import { AddressFields } from './create/AddressFields'
 import { OrderCustomerCard } from './create/OrderCustomerCard'
-import { OrderItemsCard } from './create/OrderItemsCard'
-import { OrderSummaryCard } from './create/OrderSummaryCard'
+import { OrderSheetLines } from './create/OrderSheetLines'
+import { OrderSheetTotals } from './create/OrderSheetTotals'
+import { DocumentLayout, MetaRow, RailSection, Sheet, SheetHead, paperInput } from '../documents/DocumentSheet'
 import { ShippingAddressPicker } from './create/ShippingAddressPicker'
 import { taxSetupGap } from '../tax/taxSetupGap'
 import { MissingVatWarning } from '../tax/MissingVatWarning'
@@ -37,8 +39,11 @@ const emptyDraft = (): OrderDraft => ({
 
 const hasAny = (a?: Address) => !!a && Object.values(a).some(v => typeof v === 'string' && v.trim() !== '')
 
-// New sales order: customer (pick or create), items at their current
-// (sale) price, shipping and an extra fee, order details and addresses.
+// New sales order, edited on its sheet as the customer will see it: who
+// it is billed to (picked, created or typed), its number and date, items
+// at their current (sale) price, shipping, an extra fee and the totals.
+// The rail holds what is not printed: warehouse, status, note and where
+// the goods go.
 // The currency is the shop's; totals use the shop's VAT setting.
 //
 // With edit, the same form opens on an existing manual order (see
@@ -152,78 +157,77 @@ export function CreateSalesOrderPage({ onCreate, onClose, edit }: {
         </p>
       ) : (
       <div className="flex-1 overflow-y-auto">
-        <form id="create-sales-order-form" onSubmit={submit} className="max-w-6xl mx-auto p-6 grid gap-5 lg:grid-cols-3 items-start">
-          <div className="lg:col-span-2 space-y-5">
-            {formError && <p role="alert" className="text-xs text-danger bg-danger/10 rounded-lg px-3 py-2">{formError}</p>}
-            {taxGap && (
-              <p role="status" className="text-xs text-ink-2 bg-warning/10 rounded-lg px-3 py-2">
-                {t(`form.taxGap.${taxGap}`, { country: settings?.default_tax_country })}{' '}
-                <Link to="/settings/tax" className="underline">{t('form.taxGap.fix')}</Link>
-              </p>
-            )}
-            {!taxGap && <MissingVatWarning products={draft.lines.filter(l => l.vatMissing).map(l => l.label)} />}
-            <OrderCustomerCard token={token ?? ''} customer={customer} onChange={chooseCustomer} onContactPerson={chooseContactPerson}
-              current={edit ? edit.order.sales_order.billing : undefined} />
-            <OrderItemsCard token={token ?? ''} lines={draft.lines} lineTotals={totals.lineTotals} currency={currency} onChange={l => set('lines', l)} />
-            <section className="rounded-xl border border-line bg-surface p-4 space-y-4">
-              <h3 className="text-xs font-semibold text-ink">{t('form.addresses')}</h3>
-              <div className="grid gap-5 md:grid-cols-2">
-                <div className="space-y-2">
-                  <h4 className="text-2xs font-semibold caps-label text-ink-4">{t('form.billing')}</h4>
-                  <AddressFields prefix="billing" value={draft.billing} onChange={a => set('billing', a)} />
-                </div>
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-2xs font-semibold caps-label text-ink-4">{t('form.shippingAddress')}</h4>
-                    <label className="flex items-center gap-1.5 text-2xs text-ink-3">
-                      <input type="checkbox" checked={draft.shippingSameAsBilling} onChange={e => set('shippingSameAsBilling', e.target.checked)} />
-                      {t('form.sameAsBilling')}
-                    </label>
-                  </div>
-                  <ShippingAddressPicker token={token ?? ''} customerId={customer?.id ?? null}
-                    value={draft.shippingSameAsBilling ? draft.billing : draft.shipping}
-                    onPick={a => setDraft(d => ({ ...d, shipping: a, shippingSameAsBilling: false }))} />
-                  {!draft.shippingSameAsBilling && <AddressFields prefix="shipping" value={draft.shipping} onChange={a => set('shipping', a)} />}
-                </div>
-              </div>
-            </section>
-          </div>
-
-          <div className="space-y-5 lg:sticky lg:top-0">
-            <section className="rounded-xl border border-line bg-surface p-4 space-y-3">
-              <h3 className="text-xs font-semibold text-ink">{t('form.order')}</h3>
-              <div>
-                <label htmlFor="so-warehouse" className={label}>{t('form.warehouse')}</label>
-                <select id="so-warehouse" value={draft.warehouseId} onChange={e => set('warehouseId', e.target.value)} className={input}>
-                  <option value="">{t('create.select')}</option>
-                  {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
-                </select>
-              </div>
-              {!edit && (
+        <form id="create-sales-order-form" onSubmit={submit}>
+          <DocumentLayout
+            notices={<>
+              {formError && <p role="alert" className="text-xs text-danger bg-danger/10 rounded-lg px-3 py-2">{formError}</p>}
+              {taxGap && (
+                <p role="status" className="text-xs text-ink-2 bg-warning/10 rounded-lg px-3 py-2">
+                  {t(`form.taxGap.${taxGap}`, { country: settings?.default_tax_country })}{' '}
+                  <Link to="/settings/tax" className="underline">{t('form.taxGap.fix')}</Link>
+                </p>
+              )}
+              {!taxGap && <MissingVatWarning products={draft.lines.filter(l => l.vatMissing).map(l => l.label)} />}
+            </>}
+            sheet={
+              <Sheet label={t('form.sheet')}>
+                <SheetHead
+                  recipient={<div className="space-y-2">
+                    <OrderCustomerCard token={token ?? ''} customer={customer} onChange={chooseCustomer} onContactPerson={chooseContactPerson}
+                      current={edit ? edit.order.sales_order.billing : undefined} />
+                    <AddressFields paper prefix="billing" value={draft.billing} onChange={a => set('billing', a)} />
+                  </div>}
+                  meta={<>
+                    <MetaRow label={t('form.number')} htmlFor="so-number">
+                      <input id="so-number" value={draft.number} onChange={e => set('number', e.target.value)} placeholder={t('form.numberPlaceholder')} maxLength={64}
+                        className={clsx(paperInput, 'text-right font-mono')} />
+                    </MetaRow>
+                    <MetaRow label={t('form.date')} htmlFor="so-date">
+                      <input id="so-date" type="datetime-local" value={draft.occurredAt} onChange={e => set('occurredAt', e.target.value)}
+                        className={clsx(paperInput, 'text-right')} />
+                    </MetaRow>
+                  </>}
+                />
+                <OrderSheetLines token={token ?? ''} lines={draft.lines} lineTotals={totals.lineTotals} currency={currency} onChange={l => set('lines', l)} />
+                <OrderSheetTotals totals={totals} currency={currency} pricesIncludeTax={inclusive}
+                  shipping={draft.shipping_cost} feeLabel={draft.feeLabel} fee={draft.fee}
+                  onShipping={v => set('shipping_cost', v)} onFeeLabel={v => set('feeLabel', v)} onFee={v => set('fee', v)} />
+              </Sheet>
+            }
+            rail={<>
+              <RailSection title={t('form.order')}>
                 <div>
-                  <label htmlFor="so-status" className={label}>{t('form.status')}</label>
-                  <select id="so-status" value={draft.status} onChange={e => set('status', e.target.value as OrderDraft['status'])} className={input}>
-                    {STATUS_OPTIONS.map(s => <option key={s} value={s}>{salesOrderStatusLabel(s)}</option>)}
+                  <label htmlFor="so-warehouse" className={label}>{t('form.warehouse')}</label>
+                  <select id="so-warehouse" value={draft.warehouseId} onChange={e => set('warehouseId', e.target.value)} className={input}>
+                    <option value="">{t('create.select')}</option>
+                    {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
                   </select>
                 </div>
-              )}
-              <div>
-                <label htmlFor="so-date" className={label}>{t('form.date')}</label>
-                <input id="so-date" type="datetime-local" value={draft.occurredAt} onChange={e => set('occurredAt', e.target.value)} className={input} />
-              </div>
-              <div>
-                <label htmlFor="so-number" className={label}>{t('form.number')}</label>
-                <input id="so-number" value={draft.number} onChange={e => set('number', e.target.value)} placeholder={t('form.numberPlaceholder')} maxLength={64} className={input} />
-              </div>
-              <div>
-                <label htmlFor="so-note" className={label}>{t('form.note')}</label>
-                <textarea id="so-note" rows={2} value={draft.note} onChange={e => set('note', e.target.value)} className={input} />
-              </div>
-            </section>
-            <OrderSummaryCard totals={totals} currency={currency} pricesIncludeTax={inclusive}
-              shipping={draft.shipping_cost} feeLabel={draft.feeLabel} fee={draft.fee}
-              onShipping={v => set('shipping_cost', v)} onFeeLabel={v => set('feeLabel', v)} onFee={v => set('fee', v)} />
-          </div>
+                {!edit && (
+                  <div>
+                    <label htmlFor="so-status" className={label}>{t('form.status')}</label>
+                    <select id="so-status" value={draft.status} onChange={e => set('status', e.target.value as OrderDraft['status'])} className={input}>
+                      {STATUS_OPTIONS.map(s => <option key={s} value={s}>{salesOrderStatusLabel(s)}</option>)}
+                    </select>
+                  </div>
+                )}
+                <div>
+                  <label htmlFor="so-note" className={label}>{t('form.note')}</label>
+                  <textarea id="so-note" rows={2} value={draft.note} onChange={e => set('note', e.target.value)} className={input} />
+                </div>
+              </RailSection>
+              <RailSection title={t('form.shippingAddress')}>
+                <label className="flex items-center gap-1.5 text-xs text-ink-2">
+                  <input type="checkbox" checked={draft.shippingSameAsBilling} onChange={e => set('shippingSameAsBilling', e.target.checked)} />
+                  {t('form.sameAsBilling')}
+                </label>
+                <ShippingAddressPicker token={token ?? ''} customerId={customer?.id ?? null}
+                  value={draft.shippingSameAsBilling ? draft.billing : draft.shipping}
+                  onPick={a => setDraft(d => ({ ...d, shipping: a, shippingSameAsBilling: false }))} />
+                {!draft.shippingSameAsBilling && <AddressFields prefix="shipping" value={draft.shipping} onChange={a => set('shipping', a)} />}
+              </RailSection>
+            </>}
+          />
         </form>
       </div>
       )}

@@ -85,5 +85,24 @@
     "backToFix": "Back to fix the quote",
     "createAnyway": "Create anyway",
     "orders": "Orders from this quote:"
+  },
+  "sheet": {
+    "label": "Quote",
+    "newTitle": "New quote",
+    "quoteFor": "Quote for",
+    "number": "Number",
+    "setWhenSaved": "Set when saved",
+    "date": "Date",
+    "expires": "expires {{date}}",
+    "available": "{{quantity}} in stock",
+    "cost": "cost",
+    "margin": "margin",
+    "marginLine": "line",
+    "pricesInclude": "Prices include VAT",
+    "pricesExclude": "Prices exclude VAT",
+    "pricing": "Pricing",
+    "marginTitle": "Margin",
+    "share": "Send or export",
+    "order": "Sales order"
   }
 }

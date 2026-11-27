@@ -46,7 +46,7 @@ test('price list: discounted prices and a B2B quote exported as CSV', async ({ p
     await expect(line.getByRole('textbox', { name: `Unit price ${code}` })).toHaveValue('7.00')
     await line.getByRole('spinbutton', { name: `Qty ${code}` }).fill('30')
     await expect(page.getByTestId('quote-total')).toContainText('€210.00')
-    await expect(line.getByRole('cell').nth(2)).toHaveAttribute('title', 'Only 25 available')
+    await expect(line.getByText('25 in stock')).toHaveAttribute('title', 'Only 25 available')
 
     // Below cost: always flagged, whatever the shop's markup target.
     const price = line.getByRole('textbox', { name: `Unit price ${code}` })
