@@ -64,16 +64,24 @@ describe('InvoiceEditor', () => {
     await userEvent.type(screen.getByLabelText('Name'), 'Jan Voorbeeld')
     await userEvent.type(screen.getByLabelText('Description 1'), 'Coffee beans')
     await userEvent.type(screen.getByLabelText('Unit price 1'), '12,50')
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }))
 
-    await waitFor(() => expect(api.createInvoice).toHaveBeenCalled())
+    await waitFor(() => expect(api.createInvoice).toHaveBeenCalled(), { timeout: 3000 })
+    expect(api.createInvoice).toHaveBeenCalledTimes(1)
     const input = vi.mocked(api.createInvoice).mock.calls[0][1]
     expect(input).toMatchObject({
       customer_id: null, bill_to: expect.objectContaining({ name: 'Jan Voorbeeld' }), payment_term_days: null, issue_date: null,
       lines: [{ description: 'Coffee beans', quantity_milli: 1000, unit_price_minor: 1250, vat_code_id: null }],
     })
     expect(p.onSaved).toHaveBeenCalled()
-    expect(await screen.findByRole('status')).toHaveTextContent('Draft saved')
+    await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Draft saved'))
+  })
+
+  it('opening a draft saves nothing', async () => {
+    render(<InvoiceEditor {...props()} invoice={invoice()} />)
+
+    await new Promise(r => setTimeout(r, 1200))
+
+    expect(api.updateInvoice).not.toHaveBeenCalled()
   })
 
   it('offers a line to type in on a draft without lines', () => {
@@ -87,9 +95,10 @@ describe('InvoiceEditor', () => {
 
     await userEvent.clear(screen.getByLabelText('Quantity 1'))
     await userEvent.type(screen.getByLabelText('Quantity 1'), 'abc')
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }))
 
     expect(screen.getByLabelText('Quantity 1')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByTestId('save-status')).toHaveTextContent('A number is not right yet')
+    await new Promise(r => setTimeout(r, 1200))
     expect(api.updateInvoice).not.toHaveBeenCalled()
   })
 
@@ -98,6 +107,7 @@ describe('InvoiceEditor', () => {
     vi.mocked(api.updateInvoice).mockResolvedValue(invoice())
     vi.mocked(api.issueInvoice).mockResolvedValue(issued())
     render(<InvoiceEditor {...p} invoice={invoice()} />)
+    await userEvent.type(screen.getByLabelText('Customer reference'), 'PO-1')
 
     await userEvent.click(screen.getByRole('button', { name: 'Issue invoice' }))
     await acceptConfirm()

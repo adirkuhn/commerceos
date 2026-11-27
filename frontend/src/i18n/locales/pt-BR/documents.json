@@ -27,5 +27,17 @@
     "price": "Preço da linha livre {{n}}",
     "remove": "Remover linha livre {{n}}",
     "notStocked": "Sem estoque, não separado"
-  }
+  },
+  "autosave": {
+    "pending": "Alterações ainda não salvas",
+    "saving": "Salvando…",
+    "saved": "Rascunho salvo",
+    "savedFinal": "Salvo",
+    "error": "Não salvo: {{reason}}",
+    "failed": "o servidor não respondeu",
+    "retry": "Tentar de novo",
+    "waiting": "Ainda não salvo: {{reason}}",
+    "freeLineIncomplete": "uma linha livre precisa de descrição e de código de IVA"
+  },
+  "draft": "Rascunho"
 }

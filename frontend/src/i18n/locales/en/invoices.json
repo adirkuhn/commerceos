@@ -42,12 +42,8 @@
     "draftTitle": "Draft invoice",
     "back": "Invoices",
     "loadFailed": "Could not load the invoice",
-    "saveFailed": "Could not save the invoice",
     "issueFailed": "Could not issue the invoice",
     "deleteFailed": "Could not delete the draft",
-    "save": "Save draft",
-    "saving": "Saving…",
-    "saved": "Draft saved",
     "issue": "Issue invoice",
     "issuing": "Issuing…",
     "delete": "Delete draft",
@@ -99,7 +95,8 @@
     "issueCreditMessage": "It gets the next number in the invoice series and can’t be changed afterwards. What it credits comes off the invoice.",
     "sheet": "Invoice",
     "number": "Number",
-    "setWhenIssued": "Set when issued"
+    "setWhenIssued": "Set when issued",
+    "fixNumbers": "A number is not right yet: fix the marked field."
   },
   "totals": {
     "net": "Subtotal",

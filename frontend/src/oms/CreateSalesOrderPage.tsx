@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -24,6 +24,11 @@ import { useEditDraft } from './hooks/useEditDraft'
 import { draftTotals, pricesIncludeTax, toCreateInput, type OrderDraft } from './create/orderDraft'
 import { STATUS_OPTIONS } from './salesOrderDisplay'
 import { salesOrderStatusLabel } from './statusLabel'
+import { useConfirm } from '../components/common/useConfirm'
+import { SaveStatus } from '../documents/SaveStatus'
+import { toDraftContent } from './drafts/orderDraftContent'
+import { useOpenOrderDraft } from './drafts/useOpenOrderDraft'
+import { useOrderDraftAutosave } from './drafts/useOrderDraftAutosave'
 import type { Address, CreateSalesOrderInput, EditSalesOrderInput, SalesOrderDetail } from './types'
 
 const nowLocal = () => {
@@ -46,13 +51,20 @@ const hasAny = (a?: Address) => !!a && Object.values(a).some(v => typeof v === '
 // the goods go.
 // The currency is the shop's; totals use the shop's VAT setting.
 //
+// A new order is saved as a draft order while it is typed (no number, no
+// stock, not picked) and becomes an order only when confirmed; draftId
+// opens a saved draft again.
+//
 // With edit, the same form opens on an existing manual order (see
 // canEditOrder) and saves it in place; its status is changed on the
 // order page, not here.
-export function CreateSalesOrderPage({ onCreate, onClose, edit }: {
+export function CreateSalesOrderPage({ onCreate, onClose, edit, draftId = null, onDraftCreated }: {
   onCreate?: (input: CreateSalesOrderInput) => Promise<SalesOrderDetail>
   onClose: () => void
   edit?: { order: SalesOrderDetail; onSave: (input: EditSalesOrderInput) => Promise<SalesOrderDetail> }
+  draftId?: string | null
+  // The first save of a new order's draft.
+  onDraftCreated?: (id: string) => void
 }) {
   const { token } = useAuth()
   const { t } = useTranslation(['orders', 'common', 'documents'])
@@ -64,12 +76,17 @@ export function CreateSalesOrderPage({ onCreate, onClose, edit }: {
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState('')
   const set = <K extends keyof OrderDraft>(key: K, value: OrderDraft[K]) => setDraft(d => ({ ...d, [key]: value }))
+  const { confirm, confirmDialog } = useConfirm()
   const editing = useEditDraft(token ?? '', edit?.order)
   useEffect(() => {
     if (!editing.draft) return
     setDraft(editing.draft)
     setCustomer(editing.customer)
   }, [editing.draft]) // eslint-disable-line react-hooks/exhaustive-deps
+  const opened = useOpenOrderDraft(token ?? '', edit ? null : draftId)
+  // The draft as opened, so opening it is not a change.
+  const [baseline, setBaseline] = useState<string | null>(null)
+  const restored = useRef(false)
 
   useEffect(() => {
     if (warehouses.length === 1 && !draft.warehouseId) set('warehouseId', warehouses[0].id)
@@ -85,6 +102,23 @@ export function CreateSalesOrderPage({ onCreate, onClose, edit }: {
   // Without a default sales VAT code, products without their own and
   // shipping get no VAT: the shop has not imported its country's VAT yet.
   const noVat = !codesLoading && !defaultCode
+  useEffect(() => {
+    if (!opened.draft || restored.current) return
+    restored.current = true
+    setDraft(opened.draft)
+    setCustomer(opened.customer)
+    setBaseline(JSON.stringify(toDraftContent(opened.draft, { currency, defaultRateBasisPoints: defaultRate, pricesIncludeTax: opened.draft.pricesIncludeTax ?? shopInclusive })))
+  }, [opened.draft]) // eslint-disable-line react-hooks/exhaustive-deps
+  const ctx = { currency, defaultRateBasisPoints: defaultRate, pricesIncludeTax: inclusive }
+  // Worth keeping as a draft once something is typed; an opened draft
+  // waits until it is loaded.
+  const typed = draft.lines.length > 0 || draft.customerId !== null || hasAny(draft.billing) || draft.note.trim() !== ''
+    || draft.customerReference.trim() !== '' || draft.number.trim() !== ''
+  const autosave = useOrderDraftAutosave({
+    token: token ?? '', draftId, onCreated: onDraftCreated, baseline,
+    content: !edit && typed && (!draftId || restored.current) ? toDraftContent(draft, ctx) : null,
+  })
+
   const totals = useMemo(() => draftTotals({
     lines: draft.lines, shipping: draft.shipping_cost, fee: draft.fee, defaultRateBasisPoints: defaultRate, pricesIncludeTax: inclusive,
   }), [draft.lines, draft.shipping_cost, draft.fee, defaultRate, inclusive])
@@ -120,10 +154,16 @@ export function CreateSalesOrderPage({ onCreate, onClose, edit }: {
     if (draft.lines.some(l => l.free && (!l.label.trim() || !l.vatCodeId))) return setFormError(t('form.freeLineIncomplete'))
     setSaving(true)
     setFormError('')
-    const ctx = { currency, defaultRateBasisPoints: defaultRate, pricesIncludeTax: inclusive }
     try {
       if (edit) await edit.onSave(toEditInput(draft, ctx))
-      else await onCreate?.(toCreateInput(draft, ctx))
+      else {
+        // Confirming the draft removes it with the order's creation.
+        // A failed last save still confirms the draft as it was saved.
+        const id = await autosave.settle().catch(() => autosave.currentId())
+        const input = toCreateInput(draft, ctx)
+        if (id) input.draft_id = id
+        await onCreate?.(input)
+      }
       onClose()
     } catch (err) {
       setFormError(apiErrorText(err) ?? t(edit ? 'edit.failed' : 'create.failed'))
@@ -132,23 +172,45 @@ export function CreateSalesOrderPage({ onCreate, onClose, edit }: {
     }
   }
 
+  async function discard() {
+    if (edit) return onClose()
+    if (!autosave.currentId()) {
+      await autosave.discard()
+      return onClose()
+    }
+    const ok = await confirm({ title: t('draft.discardTitle'), message: t('draft.discardMessage'), confirmLabel: t('draft.discardConfirm'), destructive: true })
+    if (!ok) return
+    try {
+      await autosave.discard()
+      onClose()
+    } catch (err) {
+      setFormError(apiErrorText(err) ?? t('draft.discardFailed'))
+    }
+  }
+
   const label = 'block text-2xs font-medium text-ink-4 mb-1'
   const input = 'w-full px-3 py-1.5 text-xs rounded-lg bg-raised border border-line text-ink outline-none focus:ring-1 focus:ring-focus'
 
   return (
     <div className="flex flex-col h-full">
-      <div className="flex items-center justify-between px-6 py-4 border-b border-line bg-sunken shrink-0">
+      {confirmDialog}
+      <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-line bg-sunken shrink-0">
         <div>
           <button type="button" onClick={onClose} className="flex items-center gap-1 text-2xs font-medium text-ink-4 hover:text-ink-2 mb-1">
             <ArrowLeft size={11} /> {t('detail.back')}
           </button>
-          <h1 className="text-xl font-semibold text-ink leading-tight">
+          <h1 className="text-xl font-semibold text-ink leading-tight flex flex-wrap items-center gap-2">
             {edit ? t('edit.title', { number: edit.order.sales_order.number || edit.order.sales_order.external_order_id }) : t('create.title')}
+            {!edit && (draftId || autosave.status !== 'idle') && (
+              <span className="px-1.5 py-0.5 rounded bg-fill text-2xs font-semibold text-ink-3">{t('documents:draft')}</span>
+            )}
+            {!edit && <SaveStatus status={autosave.status} error={autosave.error} onRetry={() => { autosave.flush().catch(() => {}) }} />}
           </h1>
+          {!edit && <p className="text-2xs text-ink-4">{t('draft.inert')}</p>}
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover">
-            {t('create.discard')}
+          <button type="button" onClick={() => { discard() }} className="px-4 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover">
+            {edit ? t('create.discard') : t('draft.discard')}
           </button>
           <button type="submit" form="create-sales-order-form" disabled={saving || (!!edit && !editing.draft)}
             className="px-4 py-2 rounded-lg bg-accent-solid text-white text-xs font-semibold hover:bg-accent-solid-hover disabled:opacity-50">
@@ -160,6 +222,10 @@ export function CreateSalesOrderPage({ onCreate, onClose, edit }: {
       {edit && !editing.draft ? (
         <p role={editing.error ? 'alert' : 'status'} className={editing.error ? 'm-6 text-xs text-danger' : 'm-6 text-xs text-ink-4'}>
           {editing.error ? (apiErrorText(editing.error) ?? t('edit.loadFailed')) : t('edit.loading')}
+        </p>
+      ) : !edit && draftId && !restored.current ? (
+        <p role={opened.error ? 'alert' : 'status'} className={opened.error ? 'm-6 text-xs text-danger' : 'm-6 text-xs text-ink-4'}>
+          {opened.error ? (apiErrorText(opened.error) ?? t('draft.loadFailed')) : t('edit.loading')}
         </p>
       ) : (
       <div className="flex-1 overflow-y-auto">

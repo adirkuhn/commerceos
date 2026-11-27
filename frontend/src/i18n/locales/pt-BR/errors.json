@@ -529,5 +529,11 @@
   "QUOTE_FREE_LINE_DESCRIPTION": "Uma linha livre precisa de descrição.",
   "QUOTE_FREE_LINE_VAT": "Escolha o IVA de cada linha livre.",
   "SALES_ORDER_FREE_LINE_NAME": "Uma linha livre precisa de descrição.",
-  "SALES_ORDER_LINE_NEEDS_SKU": "Cada linha precisa de um produto, ou deve ser uma linha livre."
+  "SALES_ORDER_LINE_NEEDS_SKU": "Cada linha precisa de um produto, ou deve ser uma linha livre.",
+  "QUOTE_ALREADY_FINAL": "Este orçamento já é definitivo.",
+  "QUOTE_EMPTY": "Adicione uma linha antes de tornar o orçamento definitivo.",
+  "QUOTE_IS_DRAFT": "Torne o orçamento definitivo primeiro.",
+  "SALES_ORDER_DRAFT_NOT_FOUND": "Este rascunho de pedido não existe mais. Talvez já tenha virado um pedido.",
+  "SALES_ORDER_DRAFT_CONTENT": "Não foi possível ler o rascunho do pedido.",
+  "SALES_ORDER_DRAFT_TOO_LARGE": "O rascunho do pedido é grande demais para salvar."
 }

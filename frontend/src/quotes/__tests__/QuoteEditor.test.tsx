@@ -15,6 +15,12 @@ vi.mock('../../inventory/api', () => ({ listWarehouses: vi.fn(async () => [{ id:
 vi.mock('../../oms/api', () => ({ listSalesOrders: vi.fn(async () => ({ salesOrders: [], total: 0 })) }))
 vi.mock('../../pricelist/api', () => ({ listPriceList: vi.fn(), setAutomaticCostPrice: vi.fn() }))
 vi.mock('../../newsletter/download', () => ({ downloadBlob: vi.fn() }))
+// The editor saves itself as a draft; these tests are about the sheet.
+vi.mock('../quotesApi', async importOriginal => ({
+  ...await importOriginal<object>(),
+  createQuote: vi.fn(async (_t: string, input: Record<string, unknown>) => ({ ...input, id: 'q-new', number: null, reference: null, customer: null, lines: [], line_count: 0, total_minor_units: 0, created_at: '', updated_at: '' })),
+  updateQuote: vi.fn(async (_t: string, id: string, input: Record<string, unknown>) => ({ ...input, id, number: null, reference: null, customer: null, lines: [], line_count: 0, total_minor_units: 0, created_at: '', updated_at: '' })),
+}))
 import * as api from '../../pricelist/api'
 import { downloadBlob } from '../../newsletter/download'
 import Quotes from '../../pages/Quotes'
@@ -69,7 +75,7 @@ describe('quote editor', () => {
 
     const sheet = screen.getByRole('article', { name: 'Quote' })
     expect(within(sheet).getByText('Quote for')).toBeInTheDocument()
-    expect(within(sheet).getByText('Set when saved')).toBeInTheDocument()
+    expect(within(sheet).getByText('Given when made final')).toBeInTheDocument()
     expect(await within(sheet).findByText('Example Shop B.V.')).toBeInTheDocument()
     expect(within(sheet).getByRole('textbox', { name: 'Reference' })).toBeInTheDocument()
     expect(within(sheet).getByLabelText('Valid until')).toBeInTheDocument()

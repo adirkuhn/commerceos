@@ -16,13 +16,12 @@
     "name": "Quote name",
     "namePlaceholder": "Quote name, e.g. the customer",
     "nameNeeded": "Give the quote a name to save it",
-    "save": "Save",
-    "saving": "Saving…",
-    "saveAsNew": "Save as new",
+    "saveAsNew": "Copy as new draft",
     "newQuote": "New quote",
-    "unsaved": "Unsaved changes",
     "saveFailed": "The quote couldn't be saved.",
-    "currentPrice": "Now"
+    "currentPrice": "Now",
+    "finalise": "Make final",
+    "finalising": "Making final…"
   },
   "list": {
     "search": "Search quotes by name or number",
@@ -63,7 +62,7 @@
   "convert": {
     "title": "Create sales order",
     "button": "Create sales order",
-    "saveFirst": "Save the quote first",
+    "saveFirst": "Wait until the quote is saved",
     "warehouse": "Warehouse",
     "number": "Order number (optional)",
     "numberPlaceholder": "e.g. B2B-2026-014",
@@ -84,14 +83,16 @@
     "shortHint": "Create anyway and the order goes to Stock issues for the missing items.",
     "backToFix": "Back to fix the quote",
     "createAnyway": "Create anyway",
-    "orders": "Orders from this quote:"
+    "orders": "Orders from this quote:",
+    "makesFinal": "Making an order makes the quote final first.",
+    "finalFirst": "Make the quote final first"
   },
   "sheet": {
     "label": "Quote",
     "newTitle": "New quote",
     "quoteFor": "Quote for",
     "number": "Number",
-    "setWhenSaved": "Set when saved",
+    "setWhenSaved": "Given when made final",
     "date": "Date",
     "expires": "expires {{date}}",
     "available": "{{quantity}} in stock",
@@ -106,6 +107,7 @@
     "order": "Sales order",
     "validUntil": "Valid until",
     "reference": "Reference",
-    "referencePlaceholder": "What it is for"
+    "referencePlaceholder": "What it is for",
+    "draftTitle": "Draft quote"
   }
 }

@@ -63,8 +63,29 @@ vi.mock('../../shipping/api', () => ({
 vi.mock('../../pricelist/api', () => ({ listPriceList: vi.fn(async () => ({ rows: [], total: 0, pricesIncludeTax: true })), setAutomaticCostPrice: vi.fn() }))
 vi.mock('../../customers/api', () => ({ createCustomer: vi.fn(), getCustomer: vi.fn(), listContactPersons: vi.fn().mockResolvedValue([]) }))
 vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn() }))
+// Draft orders, kept in memory.
+const draftStore = vi.hoisted(() => ({ drafts: {} as Record<string, { id: string; content: Record<string, unknown> }>, next: 1 }))
+vi.mock('../../oms/drafts/draftsApi', () => ({
+  listOrderDrafts: vi.fn(async () => Object.values(draftStore.drafts).map(d => ({
+    id: d.id, customer_name: ((d.content.billing as { company?: string } | undefined)?.company) ?? '', currency_code: (d.content.currency_code as string) ?? '',
+    total_minor_units: (d.content.total_minor_units as number) ?? 0, line_count: ((d.content.line_items as unknown[]) ?? []).length,
+    created_at: '2026-11-27T09:00:00Z', updated_at: '2026-11-27T09:00:00Z',
+  }))),
+  getOrderDraft: vi.fn(async (_t: string, id: string) => ({ ...draftStore.drafts[id], customer_name: '', currency_code: '', total_minor_units: 0, line_count: 0, created_at: '', updated_at: '' })),
+  createOrderDraft: vi.fn(async (_t: string, content: Record<string, unknown>) => {
+    const d = { id: `draft-${draftStore.next++}`, content }
+    draftStore.drafts[d.id] = d
+    return d
+  }),
+  updateOrderDraft: vi.fn(async (_t: string, id: string, content: Record<string, unknown>) => {
+    draftStore.drafts[id] = { id, content }
+    return draftStore.drafts[id]
+  }),
+  deleteOrderDraft: vi.fn(async (_t: string, id: string) => { delete draftStore.drafts[id] }),
+}))
 
 import * as omsApi from '../../oms/api'
+import * as draftsApi from '../../oms/drafts/draftsApi'
 import * as inventoryApi from '../../inventory/api'
 import * as pmsApi from '../../pms/api'
 import * as tenantSettingsApi from '../../settings/api'
@@ -113,6 +134,8 @@ function detail(overrides: Partial<SalesOrderDetail> = {}): SalesOrderDetail {
 }
 
 beforeEach(() => {
+  draftStore.drafts = {}
+  draftStore.next = 1
   vi.clearAllMocks()
   vi.mocked(omsApi.listSalesOrders).mockResolvedValue({ salesOrders: [], total: 0 })
   vi.mocked(inventoryApi.listWarehouses).mockResolvedValue([warehouse()])
@@ -1302,12 +1325,61 @@ describe('Create sales order', () => {
     expect(within(rail).getByRole('checkbox', { name: 'Same as billing' })).toBeChecked()
   })
 
-  it('Discard returns to the list without creating', async () => {
+  it('Discard draft on an untouched form returns to the list, saving nothing', async () => {
     render(<MemoryRouter><SalesOrders /></MemoryRouter>)
     await userEvent.click(await screen.findByRole('button', { name: 'New sales order' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Discard' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Discard draft' }))
 
     expect(omsApi.createSalesOrder).not.toHaveBeenCalled()
+    expect(await screen.findByRole('button', { name: 'New sales order' })).toBeInTheDocument()
+    expect(draftsApi.createOrderDraft).not.toHaveBeenCalled()
+  })
+
+  it('saves the order as a draft while it is typed; the list shows it as a draft; it opens again', async () => {
+    render(<MemoryRouter><SalesOrders /></MemoryRouter>)
+    await userEvent.click(await screen.findByRole('button', { name: 'New sales order' }))
+    expect(screen.getByText(/A draft has no number and takes no stock/)).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Company', { selector: '#billing-company' }), 'Example Shop B.V.')
+
+    await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Draft saved'), { timeout: 3000 })
+    expect(draftsApi.createOrderDraft).toHaveBeenCalledTimes(1)
+    expect(draftStore.drafts['draft-1'].content).toMatchObject({ billing: { company: 'Example Shop B.V.' } })
+    expect(omsApi.createSalesOrder).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sales Order' }))
+    const row = await screen.findByTestId('order-draft-draft-1')
+    expect(row).toHaveTextContent('Example Shop B.V.')
+    expect(row).toHaveTextContent('Draft')
+
+    await userEvent.click(within(row).getByRole('button', { name: 'Open draft' }))
+    await waitFor(() => expect(screen.getByLabelText('Company', { selector: '#billing-company' })).toHaveValue('Example Shop B.V.'))
+  })
+
+  it('creating the order confirms its draft', async () => {
+    vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([salesCode(2100, true)])
+    vi.mocked(omsApi.createSalesOrder).mockResolvedValue(detail())
+    render(<MemoryRouter><SalesOrders /></MemoryRouter>)
+    await userEvent.click(await screen.findByRole('button', { name: 'New sales order' }))
+    await userEvent.selectOptions(screen.getByLabelText('Warehouse'), 'wh-1')
+    await userEvent.click(screen.getByRole('button', { name: 'Add free line' }))
+    await userEvent.type(screen.getByLabelText('Free line 1'), 'Installation')
+    await waitFor(() => expect(draftsApi.createOrderDraft).toHaveBeenCalled(), { timeout: 3000 })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Create sales order' }))
+
+    await waitFor(() => expect(omsApi.createSalesOrder).toHaveBeenCalledWith('test-token', expect.objectContaining({ draft_id: 'draft-1' })))
+  })
+
+  it('Discard draft throws a saved draft away after asking', async () => {
+    render(<MemoryRouter><SalesOrders /></MemoryRouter>)
+    await userEvent.click(await screen.findByRole('button', { name: 'New sales order' }))
+    await userEvent.type(screen.getByLabelText('Company', { selector: '#billing-company' }), 'Example Shop B.V.')
+    await waitFor(() => expect(draftsApi.createOrderDraft).toHaveBeenCalled(), { timeout: 3000 })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Discard draft' }))
+    await acceptConfirm()
+
+    await waitFor(() => expect(draftsApi.deleteOrderDraft).toHaveBeenCalledWith('test-token', 'draft-1'))
     expect(await screen.findByRole('button', { name: 'New sales order' })).toBeInTheDocument()
   })
   it('adds products at their price, with shipping and a fee, as a processing order in the shop currency', async () => {

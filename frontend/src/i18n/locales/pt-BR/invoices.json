@@ -42,12 +42,8 @@
     "draftTitle": "Rascunho de fatura",
     "back": "Faturas",
     "loadFailed": "Não foi possível carregar a fatura",
-    "saveFailed": "Não foi possível salvar a fatura",
     "issueFailed": "Não foi possível emitir a fatura",
     "deleteFailed": "Não foi possível excluir o rascunho",
-    "save": "Salvar rascunho",
-    "saving": "Salvando…",
-    "saved": "Rascunho salvo",
     "issue": "Emitir fatura",
     "issuing": "Emitindo…",
     "delete": "Excluir rascunho",
@@ -99,7 +95,8 @@
     "issueCreditMessage": "Ela recebe o próximo número da série de faturas e não pode mais ser alterada. O valor creditado sai da fatura.",
     "sheet": "Fatura",
     "number": "Número",
-    "setWhenIssued": "Definido ao emitir"
+    "setWhenIssued": "Definido ao emitir",
+    "fixNumbers": "Um número ainda não está certo: corrija o campo marcado."
   },
   "totals": {
     "net": "Subtotal",

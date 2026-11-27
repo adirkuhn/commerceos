@@ -365,5 +365,19 @@
     "voidHint": "This order is cancelled, failed or refunded.",
     "legUpNext": "{{leg}} up next",
     "summary": "Order journey: {{state}}"
+  },
+  "draft": {
+    "discard": "Discard draft",
+    "discardTitle": "Throw this draft away?",
+    "discardMessage": "The draft order is deleted. Nothing else changes.",
+    "discardConfirm": "Discard draft",
+    "discardFailed": "The draft could not be deleted.",
+    "loadFailed": "The draft order could not be opened.",
+    "inert": "Saved as a draft while you type. A draft has no number and takes no stock until you create the order.",
+    "listTitle": "Drafts",
+    "noCustomer": "No customer yet",
+    "lines_one": "{{count}} line",
+    "lines_other": "{{count}} lines",
+    "open": "Open draft"
   }
 }

@@ -42,12 +42,8 @@
     "draftTitle": "Conceptfactuur",
     "back": "Facturen",
     "loadFailed": "Kon de factuur niet laden",
-    "saveFailed": "Kon de factuur niet opslaan",
     "issueFailed": "Kon de factuur niet uitgeven",
     "deleteFailed": "Kon het concept niet verwijderen",
-    "save": "Concept opslaan",
-    "saving": "Opslaan…",
-    "saved": "Concept opgeslagen",
     "issue": "Factuur uitgeven",
     "issuing": "Uitgeven…",
     "delete": "Concept verwijderen",
@@ -99,7 +95,8 @@
     "issueCreditMessage": "Hij krijgt het volgende nummer uit de factuurreeks en kan daarna niet meer veranderen. Wat hij crediteert gaat van de factuur af.",
     "sheet": "Factuur",
     "number": "Nummer",
-    "setWhenIssued": "Volgt bij versturen"
+    "setWhenIssued": "Volgt bij versturen",
+    "fixNumbers": "Een getal klopt nog niet: verbeter het gemarkeerde veld."
   },
   "totals": {
     "net": "Subtotaal",

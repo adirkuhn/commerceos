@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Download, FileText, Plus, ShoppingCart, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -25,9 +25,11 @@ import { QuoteSaveBar } from './QuoteSaveBar'
 import { MoneybirdDocumentCard } from '../moneybird/MoneybirdDocumentCard'
 import { MissingVatWarning } from '../tax/MissingVatWarning'
 import { ProductPriceSearch } from '../pricelist/ProductPriceSearch'
-import { createQuote, updateQuote } from './quotesApi'
+import { createQuote, finaliseQuote, updateQuote } from './quotesApi'
+import { useAutosave } from '../documents/useAutosave'
+import { SaveStatus } from '../documents/SaveStatus'
 import { DocumentLayout, LinesHeader, MetaRow, RailSection, Sheet, SheetCaption, SheetHead, lineGrid, paperInput } from '../documents/DocumentSheet'
-import { buildQuoteInput, freeLinesOf, isSameQuote, newFreeLine, quotedListPrice, savedQuoteInput, savedQuotePath, type EditorFreeLine, type QuoteDetails } from './savedQuote'
+import { buildQuoteInput, freeLinesOf, isSameQuote, newFreeLine, notSavableYet, quotedListPrice, savedQuoteInput, savedQuotePath, type EditorFreeLine, type QuoteDetails } from './savedQuote'
 import { FreeLineRow } from '../documents/FreeLineRow'
 import { useSalesVatCodes } from '../bookkeeping/useSalesVatCodes'
 import { useTenantSettings } from '../settings/hooks/useTenantSettings'
@@ -48,14 +50,23 @@ function addDays(iso: string, days: number): string {
   return d.toISOString().slice(0, 10)
 }
 import type { PriceListRow } from '../pricelist/types'
+import type { SavedQuote } from './types'
 
 // A B2B quote, edited on its sheet as the customer will see it: lines at
 // the discounted price (each one can be typed over) and the total; the
 // rail holds what the customer does not see -- discount, margin, export
-// and the sales order. /quotes/new is an unsaved quote,
-// /quotes/<id> a saved one at the prices it was saved with; lines and the
-// discount live in the URL (?lines=, ?discount=).
-export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteId: string | null; onClose: () => void }) {
+// and the sales order. /quotes/new is a new quote, /quotes/<id> a saved
+// one at the prices it was saved with; lines and the discount live in the
+// URL (?lines=, ?discount=). Every change is saved as it is made: a new
+// quote is a draft (no number) until it is made final.
+export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
+  token: string
+  quoteId: string | null
+  onClose: () => void
+  // The first save of a new quote: it now has an id (the page keeps this
+  // editor rather than loading the quote again).
+  onCreated?: (id: string) => void
+}) {
   const { t } = useTranslation(['quotes', 'priceList', 'common', 'documents'])
   const navigate = useNavigate()
   const [discountRaw, setDiscount] = useQueryString('discount')
@@ -66,7 +77,14 @@ export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteI
   const rowBySku = useMemo(() => new Map((data?.rows ?? []).map(r => [r.sku_id, r])), [data])
   const pricesIncludeTax = data?.pricesIncludeTax ?? true
 
-  const saved = useSavedQuote(token, quoteId)
+  const saved = useSavedQuote(token, openedId)
+  // The quote as last saved here, or as loaded. The ref is read by saves,
+  // which can run before the next render.
+  const [doc, setDocState] = useState<SavedQuote | null>(null)
+  const docRef = useRef<SavedQuote | null>(null)
+  const setDoc = (q: SavedQuote | null) => { docRef.current = q; setDocState(q) }
+  useEffect(() => { if (saved.data) setDoc(saved.data) }, [saved.data])
+  const quoteId = doc?.id ?? openedId
   const [referenceText, setReferenceText] = useState('')
   const [customer, setCustomer] = useState<PickedCustomer | null>(null)
   const [quoteDate, setQuoteDate] = useState(todayISO)
@@ -96,7 +114,7 @@ export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteI
       navigate(savedQuotePath(saved.data), { replace: true })
     }
   }, [saved.data]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [saving, setSaving] = useState(false)
+  const [finalising, setFinalising] = useState(false)
   const [pdfError, setPdfError] = useState('')
   const { formatDate } = useDateFormat()
   const [converting, setConverting] = useState(false)
@@ -104,26 +122,75 @@ export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteI
   const orders = useQuoteOrders(token, quoteId)
   const [saveError, setSaveError] = useState('')
   const details: QuoteDetails = { referenceText, customerId: customer?.id ?? null, quoteDate, validUntil, pricesIncludeTax: incl }
-  const input = buildQuoteInput(details, discount, quote.lines, rowBySku, pricesIncludeTax, saved.data?.currency_code || settings?.default_currency || 'EUR', freeLines)
-  const dirty = quoteId
-    ? saved.data !== null && !isSameQuote(input, savedQuoteInput(saved.data))
-    : quote.lines.length > 0 || freeLines.length > 0 || referenceText.trim() !== '' || customer !== null
+  const input = buildQuoteInput(details, discount, quote.lines, rowBySku, pricesIncludeTax, doc?.currency_code || settings?.default_currency || 'EUR', freeLines)
+  const dirty = doc
+    ? !isSameQuote(input, savedQuoteInput(doc))
+    : !openedId && (quote.lines.length > 0 || freeLines.length > 0 || referenceText.trim() !== '' || customer !== null)
+  const blocked = notSavableYet(quote.lines, rowBySku, freeLines) ?? (loading ? 'pricesLoading' : null)
+  const autosave = useAutosave({
+    value: dirty && blocked === null ? input : null,
+    baseline: null,
+    save: async (inp) => {
+      const current = docRef.current
+      const q = current ? await updateQuote(token, current.id, inp) : await createQuote(token, inp)
+      setDoc(q)
+      if (!current) {
+        onCreated?.(q.id)
+        navigate(savedQuotePath(q), { replace: true })
+      }
+    },
+  })
+  const isDraft = !doc || doc.number === null
 
-  async function persist(asNew: boolean) {
-    setSaving(true)
+  // Saves a copy of the quote as it stands, as a new draft.
+  async function saveAsNew() {
     setSaveError('')
     try {
-      const q = quoteId && !asNew ? await updateQuote(token, quoteId, input) : await createQuote(token, input)
+      const q = await createQuote(token, input)
+      onCreated?.(q.id)
+      setDoc(q)
       navigate(savedQuotePath(q), { replace: true })
-      if (q.id === quoteId) saved.refresh()
     } catch (e) {
       setSaveError(apiErrorText(e) ?? t('quote.saveFailed'))
-    } finally {
-      setSaving(false)
     }
   }
 
-  function startNew() {
+  // Saves what is left, then gives the draft its number.
+  async function finalise(): Promise<SavedQuote | null> {
+    setFinalising(true)
+    setSaveError('')
+    try {
+      await autosave.flush()
+      const id = docRef.current?.id
+      if (!id) return null
+      const q = await finaliseQuote(token, id)
+      setDoc(q)
+      return q
+    } catch (e) {
+      setSaveError(apiErrorText(e) ?? t('quote.saveFailed'))
+      return null
+    } finally {
+      setFinalising(false)
+    }
+  }
+
+  // An order is made from a final quote: a draft is made final first.
+  async function convert() {
+    if (isDraft) {
+      if (!(await finalise())) return
+    } else {
+      try {
+        await autosave.flush()
+      } catch {
+        return
+      }
+    }
+    setConverting(true)
+  }
+
+  async function startNew() {
+    // What is still waiting belongs to the quote being left.
+    await autosave.flush().catch(() => {})
     navigate('/quotes/new')
     setReferenceText('')
     setCustomer(null)
@@ -132,6 +199,7 @@ export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteI
     setInclChoice(null)
     setFreeLines([])
     setSaveError('')
+    setDoc(null)
   }
 
   const priced: (PricedLine & { skuId: string })[] = quote.lines.flatMap(line => {
@@ -144,7 +212,7 @@ export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteI
     ...priced.map(l => ({ quantity_milli: l.quantity * 1000, unit_price_minor: l.unitPrice, vat_rate_basis_points: l.row.tax_rate_basis_points })),
     ...freeLines.map(l => ({ quantity_milli: l.quantity * 1000, unit_price_minor: l.unitPrice, vat_rate_basis_points: rateOf(l.vatCodeId) })),
   ], incl)
-  const currency = priced[0]?.row.currency_code || saved.data?.currency_code || settings?.default_currency || 'EUR'
+  const currency = priced[0]?.row.currency_code || doc?.currency_code || settings?.default_currency || 'EUR'
   const setFree = (key: string, patch: Partial<EditorFreeLine>) => setFreeLines(ls => ls.map(l => (l.key === key ? { ...l, ...patch } : l)))
 
   const exportLines: ExportLine[] = [...priced.map(l => ({
@@ -164,7 +232,7 @@ export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteI
     setPdfError('')
     try {
       await openQuoteDocument(token, {
-        reference: saved.data && saved.data.id === quoteId ? saved.data.reference : null,
+        reference: doc?.reference ?? null,
         name: referenceText, customerName: customer?.name ?? null, date: formatDate(new Date().toISOString()), currency, lines: exportLines,
       })
     } catch (e) {
@@ -172,22 +240,23 @@ export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteI
     }
   }
 
-  const savedHere = saved.data && saved.data.id === quoteId ? saved.data : null
+  const waiting = blocked === 'freeLineIncomplete' && dirty ? t('documents:autosave.freeLineIncomplete') : undefined
   const action = 'flex items-center justify-center gap-1.5 w-full px-3 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover disabled:opacity-40'
 
   return (
     <>
       {converting && quoteId && (
-        <ConvertQuoteDialog token={token} quoteId={quoteId} customerId={saved.data?.customer?.id ?? null} warehouses={warehouses} existingOrders={orders.data ?? []}
+        <ConvertQuoteDialog token={token} quoteId={quoteId} customerId={doc?.customer?.id ?? null} warehouses={warehouses} existingOrders={orders.data ?? []}
           productName={skuId => { const row = rowBySku.get(skuId); return row ? productName(row) : skuId }}
           onClose={() => setConverting(false)}
           onCreated={r => navigate(r.needs_stock_review ? '/stock-issues' : `/sales-orders/${r.sales_order_id}`)} />
       )}
       <QuoteSaveBar
-        reference={savedHere?.reference ?? null}
-        dirty={dirty} saving={saving}
-        error={saveError || (quoteId && saved.error) || ''}
-        onSave={() => persist(false)} onSaveAsNew={() => persist(true)} onNew={startNew} onClose={onClose}
+        reference={doc?.reference ?? null} saved={doc !== null} finalising={finalising}
+        canFinalise={exportLines.length > 0 && blocked === null}
+        status={<SaveStatus status={autosave.status} error={autosave.error} waiting={waiting} final={!isDraft} onRetry={() => { autosave.flush().catch(() => {}) }} />}
+        error={saveError || (openedId && saved.error) || ''}
+        onFinalise={() => { finalise() }} onSaveAsNew={saveAsNew} onNew={() => { startNew() }} onClose={onClose}
       />
       <div className="flex-1 overflow-y-auto">
         <DocumentLayout
@@ -210,7 +279,7 @@ export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteI
                 </section>}
                 meta={<>
                   <MetaRow label={t('sheet.number')}>
-                    <span className="inline-block py-1 font-mono text-ink">{savedHere?.reference ?? <span className="font-sans text-ink-4">{t('sheet.setWhenSaved')}</span>}</span>
+                    <span className="inline-block py-1 font-mono text-ink">{doc?.reference ?? <span className="font-sans text-ink-4">{t('sheet.setWhenSaved')}</span>}</span>
                   </MetaRow>
                   <MetaRow label={t('sheet.date')} htmlFor="quote-date">
                     <input id="quote-date" type="date" required value={quoteDate} onChange={e => setQuoteDate(e.target.value)} className={clsx(paperInput, 'text-right')} />
@@ -295,12 +364,11 @@ export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteI
               </button>
             </RailSection>
             <RailSection title={t('sheet.order')}>
-              <button onClick={() => setConverting(true)} disabled={!quoteId || dirty || exportLines.length === 0}
-                title={!quoteId || dirty ? t('convert.saveFirst') : undefined}
+              <button onClick={() => { convert() }} disabled={exportLines.length === 0 || blocked !== null || finalising}
                 className="flex items-center justify-center gap-1.5 w-full px-3 py-2 rounded-lg bg-accent-solid text-white text-xs font-semibold hover:bg-accent-solid-hover disabled:opacity-40">
                 <ShoppingCart size={13} /> {t('convert.button')}
               </button>
-              {(!quoteId || dirty) && <p className="text-2xs text-ink-4">{t('convert.saveFirst')}</p>}
+              {isDraft && exportLines.length > 0 && <p className="text-2xs text-ink-4">{t('convert.makesFinal')}</p>}
               {(orders.data?.length ?? 0) > 0 && (
                 <p data-testid="quote-orders" className="text-2xs text-ink-3">
                   {t('convert.orders')}{' '}
@@ -310,7 +378,7 @@ export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteI
                 </p>
               )}
             </RailSection>
-            {quoteId && <MoneybirdDocumentCard sourceType="quote" sourceId={quoteId} blockedReason={dirty ? t('convert.saveFirst') : undefined} />}
+            {quoteId && <MoneybirdDocumentCard sourceType="quote" sourceId={quoteId} blockedReason={isDraft ? t('convert.finalFirst') : dirty ? t('convert.saveFirst') : undefined} />}
           </>}
         />
       </div>

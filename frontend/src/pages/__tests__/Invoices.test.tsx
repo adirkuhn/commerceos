@@ -25,11 +25,13 @@ describe('Invoices page', () => {
     vi.mocked(api.createInvoice).mockResolvedValue({ ...invoice(), id: 'inv-7' })
     const { router } = renderAt(<Invoices />, '/invoices', '/invoices/new')
 
-    await userEvent.type(await screen.findByLabelText('Name'), 'Jan Voorbeeld')
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+    const name = await screen.findByLabelText('Name')
+    await userEvent.type(name, 'Jan Voorbeeld')
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/invoices/inv-7'))
-    expect(screen.getByRole('status')).toHaveTextContent('Draft saved')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/invoices/inv-7'), { timeout: 3000 })
+    await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Draft saved'))
+    expect(screen.getByLabelText('Name')).toBe(name)
+    expect(api.createInvoice).toHaveBeenCalledTimes(1)
     expect(api.getInvoice).not.toHaveBeenCalled()
   })
 
@@ -38,6 +40,6 @@ describe('Invoices page', () => {
     renderAt(<Invoices />, '/invoices', '/invoices/inv-1')
 
     expect(await screen.findByRole('heading', { name: /Invoice 2026-0001/ })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Save draft' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('save-status')).not.toBeInTheDocument()
   })
 })

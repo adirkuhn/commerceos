@@ -19,7 +19,7 @@ const TH = 'px-3 py-2.5 font-medium text-ink-4 caps-label'
 // Saved quotes (/quotes): open one in the editor, start a new one, or
 // delete one. ?q= search, ?page= page.
 export function SavedQuotesList({ token, onOpen, onNew }: { token: string; onOpen: (path: string) => void; onNew: () => void }) {
-  const { t } = useTranslation(['quotes', 'common'])
+  const { t } = useTranslation(['quotes', 'common', 'documents'])
   const { formatDateTime } = useDateFormat()
   const { confirm, confirmDialog } = useConfirm()
   const [urlSearch, setUrlSearch] = useQueryString('q', { resets: ['page'] })
@@ -38,6 +38,9 @@ export function SavedQuotesList({ token, onOpen, onNew }: { token: string; onOpe
   const [actionError, setActionError] = useState('')
   const quotes = data?.quotes ?? []
 
+  // A draft has no number yet: it goes by what it is about.
+  const label = (q: SavedQuoteSummary) => q.reference ?? `${t('documents:draft')} ${q.reference_text || q.customer?.name || ''}`.trim()
+
   async function open(id: string) {
     setBusyId(id)
     setActionError('')
@@ -53,7 +56,7 @@ export function SavedQuotesList({ token, onOpen, onNew }: { token: string; onOpe
 
   async function remove(q: SavedQuoteSummary) {
     const ok = await confirm({
-      title: t('list.deleteTitle', { reference: q.reference, name: q.reference_text || q.customer?.name || '' }),
+      title: t('list.deleteTitle', { reference: label(q), name: q.reference_text || q.customer?.name || '' }),
       message: t('list.deleteMessage'), confirmLabel: t('list.deleteConfirm'), destructive: true,
     })
     if (!ok) return
@@ -105,8 +108,10 @@ export function SavedQuotesList({ token, onOpen, onNew }: { token: string; onOpe
               <tr><td colSpan={8} className="px-4 py-6 text-center text-ink-4">{t('list.empty')}</td></tr>
             )}
             {quotes.map(q => (
-              <tr key={q.id} data-testid={`saved-quote-${q.reference}`} className="hover:bg-hover/60">
-                <td className="px-3 py-2 font-mono text-ink-2">{q.reference}</td>
+              <tr key={q.id} data-testid={`saved-quote-${q.reference ?? q.id}`} className="hover:bg-hover/60">
+                <td className="px-3 py-2 font-mono text-ink-2">
+                  {q.reference ?? <span className="inline-block px-1.5 py-0.5 rounded bg-fill font-sans text-2xs font-semibold text-ink-3">{t('documents:draft')}</span>}
+                </td>
                 <td className="px-3 py-2">
                   <button onClick={() => open(q.id)} disabled={busyId !== null} className="font-medium text-ink hover:underline text-left">
                     {q.reference_text || '—'}
@@ -121,13 +126,13 @@ export function SavedQuotesList({ token, onOpen, onNew }: { token: string; onOpe
                 <td className="px-3 py-2 text-ink-3 whitespace-nowrap">{formatDateTime(q.updated_at)}</td>
                 <td className="px-2 py-2">
                   <div className="flex items-center justify-end gap-1">
-                    <button onClick={() => open(q.id)} disabled={busyId !== null} aria-label={t('list.open', { reference: q.reference })}
-                      title={t('list.open', { reference: q.reference })}
+                    <button onClick={() => open(q.id)} disabled={busyId !== null} aria-label={t('list.open', { reference: label(q) })}
+                      title={t('list.open', { reference: label(q) })}
                       className="w-6 h-6 flex items-center justify-center rounded hover:bg-hover text-ink-3 disabled:opacity-40">
                       <FolderOpen size={12} />
                     </button>
-                    <button onClick={() => remove(q)} disabled={busyId !== null} aria-label={t('list.delete', { reference: q.reference })}
-                      title={t('list.delete', { reference: q.reference })}
+                    <button onClick={() => remove(q)} disabled={busyId !== null} aria-label={t('list.delete', { reference: label(q) })}
+                      title={t('list.delete', { reference: label(q) })}
                       className="w-6 h-6 flex items-center justify-center rounded hover:bg-hover text-ink-3 hover:text-danger disabled:opacity-40">
                       <Trash2 size={12} />
                     </button>

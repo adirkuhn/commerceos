@@ -162,6 +162,9 @@ export interface CreateSalesOrderLineItemInput {
 }
 
 export interface CreateSalesOrderInput {
+  // Confirms this draft order (/sales-order-drafts): it is removed with
+  // the order's creation.
+  draft_id?: string
   number?: string
   order_key?: string
   status?: SalesOrderStatus

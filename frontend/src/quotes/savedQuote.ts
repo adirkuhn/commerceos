@@ -103,3 +103,14 @@ export function isSameQuote(a: QuoteInput, b: QuoteInput): boolean {
     q.lines.map(l => [l.product_id ?? '', l.sku_id ?? '', l.description ?? '', l.vat_code_id ?? null, l.quantity, l.unit_price_minor_units])])
   return key(a) === key(b)
 }
+
+/**
+ * Why the editor cannot be saved as it stands, or null: a product whose
+ * price has not loaded yet (saving would drop the line), or a free line
+ * still missing its description or VAT code.
+ */
+export function notSavableYet(lines: QuoteLine[], rowBySku: ReadonlyMap<string, PriceListRow>, freeLines: EditorFreeLine[]): 'pricesLoading' | 'freeLineIncomplete' | null {
+  if (lines.some(l => l.unitPrice === undefined && !rowBySku.has(l.skuId))) return 'pricesLoading'
+  if (freeLines.some(l => !l.description.trim() || !l.vatCodeId)) return 'freeLineIncomplete'
+  return null
+}

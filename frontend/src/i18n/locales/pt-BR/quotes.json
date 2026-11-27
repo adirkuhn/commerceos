@@ -16,13 +16,12 @@
     "name": "Nome do orçamento",
     "namePlaceholder": "Nome do orçamento, ex.: o cliente",
     "nameNeeded": "Dê um nome ao orçamento para salvar",
-    "save": "Salvar",
-    "saving": "Salvando…",
-    "saveAsNew": "Salvar como novo",
+    "saveAsNew": "Copiar como novo rascunho",
     "newQuote": "Novo orçamento",
-    "unsaved": "Alterações não salvas",
     "saveFailed": "Não foi possível salvar o orçamento.",
-    "currentPrice": "Agora"
+    "currentPrice": "Agora",
+    "finalise": "Tornar definitivo",
+    "finalising": "Tornando definitivo…"
   },
   "list": {
     "search": "Buscar orçamentos por nome ou número",
@@ -63,7 +62,7 @@
   "convert": {
     "title": "Criar pedido de venda",
     "button": "Criar pedido de venda",
-    "saveFirst": "Salve o orçamento primeiro",
+    "saveFirst": "Aguarde o orçamento ser salvo",
     "warehouse": "Depósito",
     "number": "Número do pedido (opcional)",
     "numberPlaceholder": "ex.: B2B-2026-014",
@@ -84,14 +83,16 @@
     "shortHint": "Criando mesmo assim, o pedido vai para Problemas de estoque pelos itens que faltam.",
     "backToFix": "Voltar e corrigir o orçamento",
     "createAnyway": "Criar mesmo assim",
-    "orders": "Pedidos deste orçamento:"
+    "orders": "Pedidos deste orçamento:",
+    "makesFinal": "Criar um pedido torna o orçamento definitivo antes.",
+    "finalFirst": "Torne o orçamento definitivo primeiro"
   },
   "sheet": {
     "label": "Orçamento",
     "newTitle": "Novo orçamento",
     "quoteFor": "Orçamento para",
     "number": "Número",
-    "setWhenSaved": "Definido ao salvar",
+    "setWhenSaved": "Definido ao tornar definitivo",
     "date": "Data",
     "expires": "validade {{date}}",
     "available": "{{quantity}} em estoque",
@@ -106,6 +107,7 @@
     "order": "Pedido de venda",
     "validUntil": "Válido até",
     "reference": "Referência",
-    "referencePlaceholder": "Do que se trata"
+    "referencePlaceholder": "Do que se trata",
+    "draftTitle": "Rascunho de orçamento"
   }
 }

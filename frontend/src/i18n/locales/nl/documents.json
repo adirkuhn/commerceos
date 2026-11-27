@@ -27,5 +27,17 @@
     "price": "Prijs van vrije regel {{n}}",
     "remove": "Vrije regel {{n}} verwijderen",
     "notStocked": "Geen voorraad, niet gepickt"
-  }
+  },
+  "autosave": {
+    "pending": "Wijzigingen nog niet opgeslagen",
+    "saving": "Opslaan…",
+    "saved": "Concept opgeslagen",
+    "savedFinal": "Opgeslagen",
+    "error": "Niet opgeslagen: {{reason}}",
+    "failed": "de server gaf geen antwoord",
+    "retry": "Opnieuw proberen",
+    "waiting": "Nog niet opgeslagen: {{reason}}",
+    "freeLineIncomplete": "een vrije regel heeft een omschrijving en een btw-code nodig"
+  },
+  "draft": "Concept"
 }

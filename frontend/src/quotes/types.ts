@@ -18,8 +18,9 @@ export interface QuoteCustomer {
 
 export interface SavedQuoteSummary {
   id: string
-  number: number
-  reference: string
+  // null while the quote is a draft: it takes its number when made final.
+  number: number | null
+  reference: string | null
   // What the quote is about, in the shop's words; may be empty.
   reference_text: string
   quote_date: string

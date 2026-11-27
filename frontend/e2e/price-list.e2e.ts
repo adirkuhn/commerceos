@@ -96,7 +96,10 @@ test('price list: set cost, save a quote, reopen and delete it', async ({ page, 
     await page.goto(`/quotes/new?discount=10&lines=${product.id}.${sku.id}.20`)
     const quoteName = `E2E customer ${stamp}`
     await page.getByRole('textbox', { name: 'Reference' }).fill(quoteName)
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    // Saved as a draft by itself; making it final gives it its number.
+    await expect(page.getByTestId('save-status')).toHaveText('Draft saved')
+    await page.getByRole('button', { name: 'Make final' }).click()
+    await expect(page.getByTestId('quote-reference')).toBeVisible()
     const reference = await page.getByTestId('quote-reference').textContent()
     expect(reference).toMatch(/^Q-\d{4,}$/)
     await expect(page.getByTestId('quote-total')).toContainText('€180.00')
@@ -139,7 +142,7 @@ test('quotes: convert to a sales order, short stock goes to Stock issues', async
 
   await page.goto(`/quotes/new?lines=${product.id}.${sku.id}.8`)
   await page.getByRole('textbox', { name: 'Reference' }).fill(`E2E convert ${stamp}`)
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('button', { name: 'Make final' }).click()
   await expect(page.getByTestId('quote-reference')).toBeVisible()
   const quoteUrl = page.url()
 

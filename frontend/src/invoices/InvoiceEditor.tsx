@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -15,14 +15,16 @@ import { AddressBlock, SenderBlock, SummaryBlock } from '../documents/DocumentBl
 import { billingLines, useCustomerBilling } from '../documents/useCustomerBilling'
 import { DocumentLayout, MetaRow, Sheet, SheetCaption, SheetHead, paperInput } from '../documents/DocumentSheet'
 import { parseMinor, parseQuantity, totals } from './numbers'
+import { useAutosave } from '../documents/useAutosave'
+import { SaveStatus } from '../documents/SaveStatus'
 import type { BillTo, Invoice, InvoiceLanguage } from './types'
 
 const LANGUAGES: InvoiceLanguage[] = ['en', 'nl', 'pt-BR']
 
 // A draft invoice, edited on its sheet as it will be sent: who it is for,
 // its dates, term, reference and language, the lines and totals (and
-// whether prices include VAT), and the notes. Saved as a whole; issuing saves
-// first, then numbers and fixes it.
+// whether prices include VAT), and the notes. Every change is saved as it
+// is made; issuing saves what is left, then numbers and fixes it.
 export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, onClose }: {
   token: string
   invoice: Invoice | null
@@ -35,11 +37,11 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
   const { confirm, confirmDialog } = useConfirm()
   const { settings } = useTenantSettings(token)
   const [draft, setDraft] = useState<DraftState>(() => draftFrom(invoice, i18n.language))
-  const [errors, setErrors] = useState<DraftErrors>({ lines: {} })
+  // The draft as loaded: opening it is not a change.
+  const [baseline] = useState(() => JSON.stringify(toInput(draftFrom(invoice, i18n.language)).input))
   const [vatCodes, setVatCodes] = useState<VatCode[]>([])
-  const [busy, setBusy] = useState<'save' | 'issue' | 'delete' | null>(null)
+  const [busy, setBusy] = useState<'issue' | 'delete' | null>(null)
   const [error, setError] = useState('')
-  const [saved, setSaved] = useState(false)
   const currency = invoice?.currency || settings?.default_currency || 'EUR'
   // A credit note is addressed as the invoice it credits; only its lines
   // and details change.
@@ -59,23 +61,26 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
     return q === null || p === null ? [] : [{ quantity_milli: q, unit_price_minor: p, vat_rate_basis_points: rates.get(l.vatCodeId ?? '') ?? 0 }]
   }), draft.pricesIncludeTax), [draft.lines, draft.pricesIncludeTax, rates])
 
-  const set = <K extends keyof DraftState>(key: K, value: DraftState[K]) => {
-    setDraft(d => ({ ...d, [key]: value }))
-    setSaved(false)
-  }
+  const set = <K extends keyof DraftState>(key: K, value: DraftState[K]) => setDraft(d => ({ ...d, [key]: value }))
   const setBillTo = (key: keyof BillTo, value: string) => set('billTo', { ...draft.billTo, [key]: value })
 
-  async function save(): Promise<Invoice | null> {
-    const { input, errors: found } = toInput(draft)
-    setErrors(found)
-    if (!input) return null
-    const inv = invoice ? await updateInvoice(token, invoice.id, input) : await createInvoice(token, input)
-    setDraft(draftFrom(inv, i18n.language))
-    onSaved(inv)
-    return inv
-  }
+  // A number still being typed ("abc") is marked and waits; the rest saves.
+  const { input, errors } = useMemo<{ input: ReturnType<typeof toInput>['input']; errors: DraftErrors }>(() => toInput(draft), [draft])
+  // The invoice as last saved; a save can run before the next render.
+  const saved = useRef<Invoice | null>(invoice)
+  const autosave = useAutosave({
+    value: input,
+    baseline,
+    save: async inp => {
+      const current = saved.current
+      const inv = current ? await updateInvoice(token, current.id, inp) : await createInvoice(token, inp)
+      saved.current = inv
+      onSaved(inv)
+    },
+  })
+  const waiting = input === null ? t('editor.fixNumbers') : undefined
 
-  async function run(kind: 'save' | 'issue' | 'delete', action: () => Promise<void>, failed: string) {
+  async function run(kind: 'issue' | 'delete', action: () => Promise<void>, failed: string) {
     setBusy(kind)
     setError('')
     try {
@@ -87,24 +92,27 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
     }
   }
 
-  const onSave = () => run('save', async () => { if (await save()) setSaved(true) }, t('editor.saveFailed'))
-
   const onIssue = async () => {
     const ok = await confirm(isCreditNote
       ? { title: t('editor.issueCreditTitle'), message: t('editor.issueCreditMessage'), confirmLabel: t('editor.issueCreditNote') }
       : { title: t('editor.issueTitle'), message: t('editor.issueMessage'), confirmLabel: t('editor.issueConfirm') })
     if (!ok) return
     await run('issue', async () => {
-      const inv = await save()
-      if (inv) onIssued(await issueInvoice(token, inv.id))
+      if (input === null) throw new Error(t('editor.fixNumbers'))
+      await autosave.flush()
+      // A new invoice with nothing typed is saved as it is.
+      const inv = saved.current ?? await createInvoice(token, input)
+      saved.current = inv
+      onIssued(await issueInvoice(token, inv.id))
     }, t('editor.issueFailed'))
   }
 
   const onDelete = async () => {
-    if (!invoice) return onClose()
+    const current = saved.current
+    if (!current) return onClose()
     const ok = await confirm({ title: t('editor.deleteTitle'), message: t('editor.deleteMessage'), confirmLabel: t('editor.deleteConfirm'), destructive: true })
     if (!ok) return
-    await run('delete', async () => { await deleteInvoice(token, invoice.id); onDeleted() }, t('editor.deleteFailed'))
+    await run('delete', async () => { await deleteInvoice(token, current.id); onDeleted() }, t('editor.deleteFailed'))
   }
 
   return (
@@ -120,17 +128,13 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
           </h1>
         </div>
         <div className="flex items-center gap-2">
-          <span role="status" className="text-xs text-ink-3">{saved && t('editor.saved')}</span>
-          {invoice && (
+          <SaveStatus status={autosave.status} error={autosave.error} waiting={waiting} onRetry={() => { autosave.flush().catch(() => {}) }} />
+          {(invoice || autosave.status === 'saved') && (
             <button type="button" onClick={onDelete} disabled={busy !== null}
               className="px-3 py-2 rounded-lg text-xs font-semibold text-danger hover:bg-danger/10 disabled:opacity-50">
               {t('editor.delete')}
             </button>
           )}
-          <button type="button" onClick={onSave} disabled={busy !== null}
-            className="px-4 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover disabled:opacity-50">
-            {busy === 'save' ? t('editor.saving') : t('editor.save')}
-          </button>
           <button type="button" onClick={onIssue} disabled={busy !== null}
             className="px-4 py-2 rounded-lg bg-accent-solid text-white text-xs font-semibold hover:bg-accent-solid-hover disabled:opacity-50">
             {busy === 'issue' ? t('editor.issuing') : isCreditNote ? t('editor.issueCreditNote') : t('editor.issue')}

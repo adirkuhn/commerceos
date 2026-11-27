@@ -21,6 +21,7 @@ import { MiniLegs } from '../oms/FulfilmentLegs'
 import { Money } from '../format/amountVisibility'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { apiErrorText } from '../api/apiErrorText'
+import { DraftOrderRows } from '../oms/drafts/DraftOrderRows'
 
 const PAGE_SIZE = 20
 
@@ -114,6 +115,10 @@ export default function SalesOrders() {
   const location = useLocation()
   const navigate = useNavigate()
   const selectedId = idFromPath(location.pathname, '/sales-orders')
+  // A new order's first save moves the URL to its draft; the form stays
+  // as it is (same key) rather than loading the draft again.
+  const [createdDraft, setCreatedDraft] = useState<string | null>(null)
+  useEffect(() => { if (selectedId === null) setCreatedDraft(null) }, [selectedId])
 
   const buildListParams = useCallback(() => {
     const params = new URLSearchParams()
@@ -139,6 +144,7 @@ export default function SalesOrders() {
   // before opening the record -- captured here from current state rather
   // than relying on it having survived the route change.
   function closeDetail() {
+    setCreatedDraft(null)
     const qs = buildListParams().toString()
     navigate(`/sales-orders${qs ? `?${qs}` : ''}`)
   }
@@ -243,12 +249,17 @@ export default function SalesOrders() {
   }
 
   const [recordId, view] = subPathSegments(location.pathname, '/sales-orders')
+  if (recordId === 'drafts' && view) {
+    return <CreateSalesOrderPage key={view === createdDraft ? 'new' : view} draftId={view === createdDraft ? null : view}
+      onDraftCreated={setCreatedDraft} onCreate={create} onClose={closeDetail} />
+  }
   if (recordId && view === 'edit') {
     return <EditSalesOrderPage salesOrderId={recordId} onClose={() => navigate(`/sales-orders/${encodeURIComponent(recordId)}`)} />
   }
   if (selectedId === 'new') {
     return (
-      <CreateSalesOrderPage
+      <CreateSalesOrderPage key="new"
+        onDraftCreated={id => { setCreatedDraft(id); navigate(`/sales-orders/drafts/${encodeURIComponent(id)}`, { replace: true }) }}
         onCreate={create}
         onClose={closeDetail}
       />
@@ -385,6 +396,9 @@ export default function SalesOrders() {
           <tbody className="divide-y divide-line/60">
             {loading && (
               <tr><td colSpan={7} className="px-4 py-6 text-center text-ink-4">{t('common:status.loading')}</td></tr>
+            )}
+            {page === 1 && !hasActiveFilters && (
+              <DraftOrderRows token={token ?? ''} columns={7} onOpen={id => navigate(`/sales-orders/drafts/${encodeURIComponent(id)}`)} />
             )}
             {!loading && salesOrders.length === 0 && (
               <tr><td colSpan={7} className="px-4 py-6 text-center text-ink-4">{t('list.empty')}</td></tr>

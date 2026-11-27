@@ -43,6 +43,11 @@ export async function updateQuote(token: string, id: string, input: QuoteInput):
   return (await call<SavedQuote>(token, `/quotes/${id}`, { method: 'PUT', body: JSON.stringify(input) })).data as SavedQuote
 }
 
+/** Makes a draft final: it takes the shop's next quote number. */
+export async function finaliseQuote(token: string, id: string): Promise<SavedQuote> {
+  return (await call<SavedQuote>(token, `/quotes/${id}/finalise`, { method: 'POST' })).data as SavedQuote
+}
+
 export async function deleteQuote(token: string, id: string): Promise<void> {
   await call<null>(token, `/quotes/${id}`, { method: 'DELETE' })
 }

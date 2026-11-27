@@ -365,5 +365,19 @@
     "voidHint": "Deze order is geannuleerd, mislukt of terugbetaald.",
     "legUpNext": "{{leg}} is volgende",
     "summary": "Orderverloop: {{state}}"
+  },
+  "draft": {
+    "discard": "Concept weggooien",
+    "discardTitle": "Dit concept weggooien?",
+    "discardMessage": "De conceptorder wordt verwijderd. Verder verandert er niets.",
+    "discardConfirm": "Concept weggooien",
+    "discardFailed": "Het concept kon niet worden verwijderd.",
+    "loadFailed": "De conceptorder kon niet worden geopend.",
+    "inert": "Wordt als concept opgeslagen terwijl je typt. Een concept heeft geen nummer en neemt geen voorraad tot je de order aanmaakt.",
+    "listTitle": "Concepten",
+    "noCustomer": "Nog geen klant",
+    "lines_one": "{{count}} regel",
+    "lines_other": "{{count}} regels",
+    "open": "Concept openen"
   }
 }

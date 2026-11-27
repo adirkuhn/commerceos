@@ -27,5 +27,17 @@
     "price": "Price of free line {{n}}",
     "remove": "Remove free line {{n}}",
     "notStocked": "Not stocked or picked"
-  }
+  },
+  "autosave": {
+    "pending": "Changes not saved yet",
+    "saving": "Saving…",
+    "saved": "Draft saved",
+    "savedFinal": "Saved",
+    "error": "Not saved: {{reason}}",
+    "failed": "the server did not answer",
+    "retry": "Try again",
+    "waiting": "Not saved yet: {{reason}}",
+    "freeLineIncomplete": "a free line needs a description and a VAT code"
+  },
+  "draft": "Draft"
 }

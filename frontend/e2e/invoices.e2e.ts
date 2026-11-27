@@ -45,8 +45,8 @@ test.describe('sales invoices', () => {
     const totals = page.locator('dl').filter({ hasText: 'Total' })
     await expect(totals).toContainText('18.15')
 
-    await page.getByRole('button', { name: 'Save draft' }).click()
-    await expect(page.getByRole('status')).toHaveText('Draft saved')
+    // Saved as a draft by itself while typing.
+    await expect(page.getByTestId('save-status')).toHaveText('Draft saved')
     await expect(page).toHaveURL(/\/invoices\/[0-9a-f-]{36}$/)
     const id = page.url().split('/').pop()!
     made.push(id)
@@ -70,6 +70,9 @@ test.describe('sales invoices', () => {
     await sheet.getByLabel('Unit price 1').fill('10')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     await page.screenshot({ path: 'e2e-screenshots/invoice-sheet-phone.png', fullPage: true })
+    // The typing saved a draft: clean it up.
+    await expect(page).toHaveURL(/\/invoices\/[0-9a-f-]{36}$/)
+    made.push(page.url().split('/').pop()!)
   })
 
   test('issuing asks first, then shows the invoice fixed', async ({ page, request }) => {
@@ -88,7 +91,7 @@ test.describe('sales invoices', () => {
     await page.getByRole('alertdialog').getByRole('button', { name: 'Issue invoice' }).click()
 
     await expect(page.getByRole('heading', { name: /Invoice 2099-0001/ })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Save draft' })).toHaveCount(0)
+    await expect(page.getByTestId('save-status')).toHaveCount(0)
   })
 
   test('payments and a credit note on an issued invoice', async ({ page, request }) => {

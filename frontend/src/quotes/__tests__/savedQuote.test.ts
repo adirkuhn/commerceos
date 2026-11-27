@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildQuoteInput, convertPrice, freeLinesOf, isSameQuote, savedQuoteInput, savedQuoteParams, savedQuotePath, type QuoteDetails } from '../savedQuote'
+import { buildQuoteInput, convertPrice, freeLinesOf, isSameQuote, notSavableYet, savedQuoteInput, savedQuoteParams, savedQuotePath, type QuoteDetails } from '../savedQuote'
 import type { PriceListRow } from '../../pricelist/types'
 import type { SavedQuote } from '../types'
 
@@ -127,5 +127,24 @@ describe('free lines', () => {
     expect(isSameQuote(asSaved, savedQuoteInput(withFree))).toBe(true)
     const changed = { ...asSaved, lines: asSaved.lines.map(l => l.description ? { ...l, description: 'Travel' } : l) }
     expect(isSameQuote(changed, asSaved)).toBe(false)
+  })
+})
+
+describe('notSavableYet', () => {
+  const rows = new Map([['s-1', row('s-1', 1000)]])
+  const free = (patch: Partial<{ description: string; vatCodeId: string | null }>) => ({ key: 'f', description: 'Installation', quantity: 1, unitPrice: 100, vatCodeId: 'v-1', ...patch })
+
+  it('is null when every line can be saved', () => {
+    expect(notSavableYet([{ productId: 'p-1', skuId: 's-1', quantity: 1 }], rows, [free({})])).toBeNull()
+  })
+
+  it('waits for a product price that is not loaded yet', () => {
+    expect(notSavableYet([{ productId: 'p-2', skuId: 's-2', quantity: 1 }], rows, [])).toBe('pricesLoading')
+    expect(notSavableYet([{ productId: 'p-2', skuId: 's-2', quantity: 1, unitPrice: 500 }], rows, []), 'a typed price is known').toBeNull()
+  })
+
+  it('waits for a free line to have a description and a VAT code', () => {
+    expect(notSavableYet([], rows, [free({ description: '  ' })])).toBe('freeLineIncomplete')
+    expect(notSavableYet([], rows, [free({ vatCodeId: null })])).toBe('freeLineIncomplete')
   })
 })
