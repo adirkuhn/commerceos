@@ -112,7 +112,7 @@ func (h *Handler) CreateSalesOrder(c *gin.Context) {
 		ShippingMethod:     strOrEmpty(req.ShippingMethod), ShippingMethodTitle: strOrEmpty(req.ShippingMethodTitle),
 		TransactionID: strOrEmpty(req.TransactionId),
 		DatePaid:      req.DatePaid, DateCompleted: req.DateCompleted,
-		OccurredAt: req.OccurredAt, LineItems: lineItems,
+		OccurredAt: req.OccurredAt, LineItems: lineItems, DraftID: uuidString(req.DraftId),
 	})
 	if err := mapError(c, err); err != nil {
 		return
@@ -407,4 +407,12 @@ func (h *Handler) ListSalesOrderLineChanges(c *gin.Context, id genoms.Id) {
 		}
 	}
 	c.JSON(http.StatusOK, genoms.SalesOrderLineChangeListResponse{Data: &genoms.SalesOrderLineChangeList{Changes: out}})
+}
+
+func uuidString(id *openapi_types.UUID) *string {
+	if id == nil {
+		return nil
+	}
+	s := id.String()
+	return &s
 }

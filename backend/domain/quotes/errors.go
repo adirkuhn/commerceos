@@ -14,5 +14,8 @@ var (
 	ErrDuplicateLine            = errs.New("QUOTE_DUPLICATE_LINE", "a product can be on a quote only once")
 	ErrTooManyLines             = errs.New("QUOTE_TOO_MANY_LINES", "a quote can have at most 500 lines")
 	ErrLineUnavailable          = errs.New("QUOTE_LINE_UNAVAILABLE", "a product on the quote is no longer active")
+	ErrAlreadyFinal             = errs.New("QUOTE_ALREADY_FINAL", "the quote is already final")
+	ErrEmptyQuote               = errs.New("QUOTE_EMPTY", "a quote needs at least one line to be made final")
+	ErrQuoteIsDraft             = errs.New("QUOTE_IS_DRAFT", "make the quote final first")
 	ErrNothingToOrder           = errs.New("QUOTE_NOTHING_TO_ORDER", "the quote has no line with a quantity to order")
 )

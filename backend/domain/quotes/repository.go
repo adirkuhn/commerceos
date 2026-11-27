@@ -24,17 +24,24 @@ type Summary struct {
 type ListFilter struct {
 	// Search matches the reference text, the customer or the number (Q-0007 or just 7).
 	Search string
+	// Drafts nil lists every quote; true only drafts, false only final ones.
+	Drafts *bool
 	Limit  int
 	Offset int
 }
 
-// Repository stores quotes. Create assigns ID and the next Number for the
-// tenant; numbers are never reused, even after a delete.
+// IsDraft reports a quote not yet made final (see Quote.IsDraft).
+func (s Summary) IsDraft() bool { return s.Number == 0 }
+
+// Repository stores quotes. Create assigns ID; a quote is stored as a
+// draft until Update saves it with a number from NextNumber. Numbers are
+// never reused, even after a delete.
 type Repository interface {
 	Create(ctx context.Context, q *Quote) error
+	NextNumber(ctx context.Context, tenantID string) (int64, error)
 	FindByID(ctx context.Context, id string) (*Quote, error)
 	List(ctx context.Context, filter ListFilter) ([]Summary, int64, error)
-	// Update saves name, customer, discount, currency, lines and UpdatedAt.
+	// Update saves number, reference, dates, customer, discount, currency, lines and UpdatedAt.
 	Update(ctx context.Context, q *Quote) error
 	Delete(ctx context.Context, id string) error
 }

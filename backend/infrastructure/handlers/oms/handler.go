@@ -141,6 +141,7 @@ type Handler struct {
 	listPickingQueue    listPackingQueueUC
 
 	origins salesOrderOriginLister
+	drafts  orderDraftsUC
 }
 
 func NewHandler(
@@ -235,7 +236,7 @@ func NewCreateSalesOrderUseCase(db *gorm.DB, outboxRepo outbox.Repository) *appo
 	return appoms.NewCreateSalesOrderUseCase(db, repositories.NewSalesOrderRepo(db), appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), repositories.NewSalesOrderLineItemRepo(db),
 		repositories.NewSalesOrderLineItemStockMovementRepo(db), repositories.NewSKURepo(db),
 		appinventory.NewAllocateSaleStockUseCase(db, repositories.NewStockMovementRepo(db), repositories.NewBatchRepo(db), outboxRepo), outboxRepo).
-		WithNumbers(repositories.NewSalesOrderNumberRepo(db))
+		WithNumbers(repositories.NewSalesOrderNumberRepo(db)).WithDrafts(repositories.NewOrderDraftRepo(db))
 }
 
 func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string) {
@@ -324,6 +325,6 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string) {
 		appoms.NewListSalesOrderLineChangesUseCase(db, appoms.LineChangeSources{Packing: packScanRepo, Picking: pickScanRepo},
 			lineItemRepo, skuRepo, variantRepo, productRepo),
 	).WithOrigins(appintegrations.NewListSalesOrderOriginsUseCase(db, repositories.NewSalesOrderOriginRepo(db))).WithEditSalesOrder(appoms.NewEditSalesOrderUseCase(db, salesOrderRepo, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), lineItemRepo, linkRepo, skuRepo, allocateStock, recordMovement,
-		pickingSessionRepo, packingSessionRepo, outboxRepo))
+		pickingSessionRepo, packingSessionRepo, outboxRepo)).WithDrafts(appoms.NewOrderDraftsUseCase(db, repositories.NewOrderDraftRepo(db)))
 	genoms.RegisterHandlers(rg, h)
 }

@@ -32,21 +32,21 @@ func saved() *quotes.Quote {
 		CreatedBy: "user-0", CreatedAt: created, UpdatedAt: created}
 }
 
-func TestCreateQuote_storesNumberedQuoteAndRecordsEvent(t *testing.T) {
+func TestCreateQuote_storesADraftAndRecordsEvent(t *testing.T) {
 	repo, outbox := newStubRepo(), &eventrecordtest.Outbox{}
 
 	q, err := appquotes.NewCreateQuoteUseCase(newMockGormDB(t), repo, newStubCustomers(), outbox).Execute(ctxFor(), input())
 
 	require.NoError(t, err)
 	assert.Equal(t, "q-new", q.ID)
-	assert.Equal(t, int64(12), q.Number)
+	assert.True(t, q.IsDraft(), "a new quote takes its number when made final")
 	assert.Equal(t, "t-1", q.TenantID)
 	assert.Equal(t, "user-1", q.CreatedBy)
 	require.Len(t, repo.created, 1)
 	event, err := outbox.Only()
 	require.NoError(t, err)
 	assert.Equal(t, "quotes.quote.created", event.Subject)
-	assert.Equal(t, map[string]any{"number": float64(12), "reference_text": "Restaurant Sabor", "line_count": float64(1), "total_minor_units": float64(87100), "currency_code": "EUR", "customer_id": nil}, event.Data())
+	assert.Equal(t, map[string]any{"reference_text": "Restaurant Sabor", "line_count": float64(1), "total_minor_units": float64(87100), "currency_code": "EUR", "customer_id": nil}, event.Data())
 }
 
 func TestCreateQuote_invalidInputStoresNothing(t *testing.T) {
@@ -203,4 +203,50 @@ func TestUpdateQuote_changingTheCustomerIsRecorded(t *testing.T) {
 	event, err := outbox.Only()
 	require.NoError(t, err)
 	assert.Equal(t, map[string][2]any{"customer_id": {nil, "c-1"}}, event.Changes())
+}
+
+func TestFinaliseQuote_numbersTheDraftAndRecordsEvent(t *testing.T) {
+	draft := saved()
+	draft.Number = 0
+	repo, outbox := newStubRepo(draft), &eventrecordtest.Outbox{}
+
+	q, err := appquotes.NewFinaliseQuoteUseCase(newMockGormDB(t), repo, outbox).Execute(ctxFor(), "q-1")
+
+	require.NoError(t, err)
+	assert.Equal(t, int64(41), q.Number)
+	assert.Equal(t, []string{"t-1"}, repo.numbered)
+	require.Len(t, repo.updated, 1)
+	assert.Equal(t, int64(41), repo.updated[0].Number)
+	event, err := outbox.Only()
+	require.NoError(t, err)
+	assert.Equal(t, "quotes.quote.finalised", event.Subject)
+	assert.Equal(t, map[string]any{"number": float64(41), "reference": "Q-0041", "total_minor_units": float64(9000), "currency_code": "EUR"}, event.Data())
+}
+
+func TestFinaliseQuote_refused(t *testing.T) {
+	empty := saved()
+	empty.ID, empty.Number, empty.Lines = "q-2", 0, nil
+	repo, outbox := newStubRepo(saved(), empty), &eventrecordtest.Outbox{}
+	uc := appquotes.NewFinaliseQuoteUseCase(newMockGormDBN(t, 3), repo, outbox)
+
+	_, err := uc.Execute(ctxFor(), "q-1")
+	assert.ErrorIs(t, err, quotes.ErrAlreadyFinal)
+	_, err = uc.Execute(ctxFor(), "q-2")
+	assert.ErrorIs(t, err, quotes.ErrEmptyQuote)
+	_, err = uc.Execute(ctxFor(), "missing")
+	assert.ErrorIs(t, err, quotes.ErrQuoteNotFound)
+
+	assert.Empty(t, repo.numbered, "no number is used up")
+	assert.Empty(t, repo.updated)
+	assert.Empty(t, outbox.Events)
+}
+
+func TestListQuotes_draftsFilter(t *testing.T) {
+	repo := newStubRepo()
+	drafts := true
+
+	_, err := appquotes.NewListQuotesUseCase(newMockGormDB(t), repo).Execute(ctxFor(), appquotes.ListQuotesInput{Drafts: &drafts})
+
+	require.NoError(t, err)
+	assert.Equal(t, &drafts, repo.gotFilter.Drafts)
 }

@@ -66,7 +66,9 @@ func (t *GetQuoteTool) id(ctx context.Context, ref string) (string, error) {
 		if q.Number == number {
 			return q.ID, nil
 		}
-		near = append(near, quotes.Reference(q.Number))
+		if !q.IsDraft() {
+			near = append(near, quotes.Reference(q.Number))
+		}
 	}
 	if len(near) == 0 {
 		return "", fmt.Errorf("no quote %s", quotes.Reference(number))
@@ -111,6 +113,7 @@ func (t *GetQuoteTool) Call(ctx context.Context, raw json.RawMessage) (string, e
 		AdminPath           string             `json:"admin_path"`
 		Number              int64              `json:"number"`
 		Reference           string             `json:"reference"`
+		Draft               bool               `json:"draft,omitempty"`
 		Name                string             `json:"name"`
 		Customer            *quoteCustomerView `json:"customer,omitempty"`
 		CurrencyCode        string             `json:"currency_code"`
@@ -120,7 +123,7 @@ func (t *GetQuoteTool) Call(ctx context.Context, raw json.RawMessage) (string, e
 		CreatedAt           string             `json:"created_at"`
 		UpdatedAt           string             `json:"updated_at"`
 	}{
-		ID: q.ID, AdminPath: adminPath(quotePage, q.ID), Number: q.Number, Reference: quotes.Reference(q.Number), Name: q.ReferenceText, CurrencyCode: q.CurrencyCode, DiscountBasisPoints: q.DiscountBasisPoints,
+		ID: q.ID, AdminPath: adminPath(quotePage, q.ID), Number: q.Number, Reference: shownReference(q.Number), Draft: q.IsDraft(), Name: q.ReferenceText, CurrencyCode: q.CurrencyCode, DiscountBasisPoints: q.DiscountBasisPoints,
 		Lines: make([]quoteLineView, 0, len(q.Lines)), TotalMinorUnits: q.Total(),
 		CreatedAt: formatTime(q.CreatedAt), UpdatedAt: formatTime(q.UpdatedAt),
 	}
@@ -150,6 +153,7 @@ type quoteHit struct {
 	ID              string `json:"id"`
 	AdminPath       string `json:"admin_path"`
 	Number          int64  `json:"number"`
+	Draft           bool   `json:"draft,omitempty"`
 	Name            string `json:"name"`
 	CustomerName    string `json:"customer_name,omitempty"`
 	LineCount       int    `json:"line_count"`
@@ -175,7 +179,7 @@ func (t *ListQuotesTool) Call(ctx context.Context, raw json.RawMessage) (string,
 		Quotes []quoteHit `json:"quotes"`
 	}{Total: res.Total, Quotes: make([]quoteHit, 0, len(res.Quotes))}
 	for _, q := range res.Quotes {
-		hit := quoteHit{ID: q.ID, AdminPath: adminPath(quotePage, q.ID), Number: q.Number, Name: q.ReferenceText, LineCount: q.LineCount, TotalMinorUnits: q.TotalMinorUnits,
+		hit := quoteHit{ID: q.ID, AdminPath: adminPath(quotePage, q.ID), Number: q.Number, Draft: q.IsDraft(), Name: q.ReferenceText, LineCount: q.LineCount, TotalMinorUnits: q.TotalMinorUnits,
 			CurrencyCode: q.CurrencyCode, UpdatedAt: formatTime(q.UpdatedAt)}
 		if q.Customer != nil {
 			hit.CustomerName = q.Customer.Name
@@ -183,4 +187,12 @@ func (t *ListQuotesTool) Call(ctx context.Context, raw json.RawMessage) (string,
 		out.Quotes = append(out.Quotes, hit)
 	}
 	return toJSON(out)
+}
+
+// shownReference is "" for a draft, which has no number yet.
+func shownReference(n int64) string {
+	if n == 0 {
+		return ""
+	}
+	return quotes.Reference(n)
 }

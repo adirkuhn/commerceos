@@ -50,6 +50,9 @@ type CreateSalesOrderInput struct {
 	CustomerID  *string
 	// QuoteID links the order to the quote it was created from.
 	QuoteID *string
+	// DraftID confirms a draft order (OrderDraft): it is removed in the
+	// order's own transaction, so a draft becomes one order at most.
+	DraftID *string
 	// SalesChannelID is set only by application/storefront's checkout
 	// (SalesOrderSourceInternal) -- see SalesOrder.SalesChannelID's doc
 	// comment. Nil for every other caller of this use case.
@@ -110,6 +113,13 @@ type CreateSalesOrderUseCase struct {
 	skuRepo        skuLookupRepo
 	recordMovement recordSaleMovementUC
 	numbers        omsDomain.OrderNumbers
+	drafts         omsDomain.OrderDraftRepository
+}
+
+// WithDrafts lets an order confirm a draft (CreateSalesOrderInput.DraftID).
+func (uc *CreateSalesOrderUseCase) WithDrafts(drafts omsDomain.OrderDraftRepository) *CreateSalesOrderUseCase {
+	uc.drafts = drafts
+	return uc
 }
 
 // WithNumbers gives an order sent without a number the tenant's next one
@@ -142,7 +152,15 @@ func (uc *CreateSalesOrderUseCase) Execute(ctx context.Context, in CreateSalesOr
 
 	var order *omsDomain.SalesOrder
 	var createdLineItems []omsDomain.SalesOrderLineItem
+	if in.DraftID != nil && uc.drafts == nil {
+		return nil, fmt.Errorf("createSalesOrder: %w", omsDomain.ErrDraftNotFound)
+	}
 	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
+		if in.DraftID != nil {
+			if err := uc.drafts.Delete(ctx, *in.DraftID); err != nil {
+				return err
+			}
+		}
 		now := time.Now()
 		number := in.Number
 		if number == "" && uc.numbers != nil {

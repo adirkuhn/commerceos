@@ -70,7 +70,7 @@ type ConvertQuoteResult struct {
 	NeedsStockReview bool
 }
 
-// ConvertQuoteToSalesOrderUseCase turns a saved quote into a processing
+// ConvertQuoteToSalesOrderUseCase turns a final quote into a processing
 // sales order at the quoted prices, taking the stock from one warehouse.
 // Short lines don't stop it -- the order lands in Stock issues. A quote can
 // be converted again (each time a new order). Each step runs in its own
@@ -113,6 +113,9 @@ func (uc *ConvertQuoteToSalesOrderUseCase) buildOrder(ctx context.Context, in Co
 	q, err := loadQuote(ctx, uc.db, uc.deps.Quotes, in.QuoteID)
 	if err != nil {
 		return appoms.CreateSalesOrderInput{}, nil, err
+	}
+	if q.IsDraft() {
+		return appoms.CreateSalesOrderInput{}, nil, quotes.ErrQuoteIsDraft
 	}
 	var ordered []quotes.Line
 	var productIDs []string

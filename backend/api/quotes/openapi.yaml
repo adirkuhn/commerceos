@@ -5,8 +5,9 @@ info:
   description: >-
     Saved B2B quotes built on the price list screen. A quote stores each
     line's price as offered -- reopening it shows what was quoted, not
-    today's price. Every shop numbers its quotes Q-0001, Q-0002, ...;
-    numbers are never reused. Money is in minor units (cents).
+    today's price. A quote is saved as a draft while it is written and
+    takes its number when made final: every shop numbers its quotes
+    Q-0001, Q-0002, ...; numbers are never reused. Money is in minor units (cents).
 servers:
   - url: /api/v1
 
@@ -26,6 +27,10 @@ paths:
           in: query
           description: Matches the reference text, the customer, or the number (Q-0007 or 7).
           schema: { type: string, maxLength: 200 }
+        - name: drafts
+          in: query
+          description: true lists only drafts, false only final quotes; omitted lists both.
+          schema: { type: boolean }
       responses:
         '200':
           description: ok
@@ -36,7 +41,7 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
     post:
       operationId: createQuote
-      summary: Save a new quote
+      summary: Save a new quote, as a draft
       requestBody:
         required: true
         content:
@@ -98,6 +103,22 @@ paths:
           description: deleted
         '404': { $ref: '#/components/responses/Error' }
 
+  /quotes/{id}/finalise:
+    post:
+      operationId: finaliseQuote
+      summary: Make a draft quote final -- it takes the shop's next number
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteResponse'
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /quotes/{id}/stock-check:
     get:
       operationId: checkQuoteStock
@@ -128,11 +149,12 @@ paths:
       summary: Create a processing sales order from the quote
       description: >-
         Lines with a quantity become order lines at the quote's stored
-        prices (VAT split per the shop's setting); the stock is taken from
+        prices (VAT split per the quote's VAT mode); the stock is taken from
         the warehouse. Short lines don't stop it: the order is flagged for
         Stock issues (needs_stock_review). Without a customer the order's
         note names the quote. A quote can be converted more than once --
-        each call creates a new order. 422 QUOTE_LINE_UNAVAILABLE when a
+        each call creates a new order. A draft must be made final first
+        (422 QUOTE_IS_DRAFT). 422 QUOTE_LINE_UNAVAILABLE when a
         product is no longer active, QUOTE_NOTHING_TO_ORDER when no line has
         a quantity.
       parameters:
@@ -240,8 +262,8 @@ components:
       required: [id, number, reference, reference_text, quote_date, valid_until, customer, currency_code, discount_basis_points, line_count, total_minor_units, created_at, updated_at]
       properties:
         id: { type: string }
-        number: { type: integer, format: int64 }
-        reference: { type: string, description: 'Shown number, e.g. Q-0007.' }
+        number: { type: integer, format: int64, nullable: true, description: Null while the quote is a draft. }
+        reference: { type: string, nullable: true, description: 'Shown number, e.g. Q-0007; null for a draft.' }
         reference_text: { type: string }
         quote_date: { type: string, format: date }
         valid_until: { type: string, format: date, nullable: true }

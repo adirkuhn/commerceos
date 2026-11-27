@@ -63,6 +63,7 @@ type UseCases struct {
 	Delete     deleteUC
 	CheckStock checkStockUC
 	Convert    convertUC
+	Finalise   getUC
 }
 
 type Handler struct{ uc UseCases }
@@ -85,7 +86,8 @@ func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository) {
 		Update: appquotes.NewUpdateQuoteUseCase(db, repo, customers, outboxRepo),
 		Get:    appquotes.NewGetQuoteUseCase(db, repo),
 		List:   appquotes.NewListQuotesUseCase(db, repo),
-		Delete: appquotes.NewDeleteQuoteUseCase(db, repo, outboxRepo),
+		Delete:   appquotes.NewDeleteQuoteUseCase(db, repo, outboxRepo),
+		Finalise: appquotes.NewFinaliseQuoteUseCase(db, repo, outboxRepo),
 		CheckStock: appquotes.NewCheckQuoteStockUseCase(db, repo,
 			appinventory.NewAllocateSaleStockUseCase(db, repositories.NewStockMovementRepo(db), repositories.NewBatchRepo(db), outboxRepo)),
 		Convert: appquotes.NewConvertQuoteToSalesOrderUseCase(db, appquotes.ConvertQuoteDeps{
@@ -107,6 +109,7 @@ func (h *Handler) ListQuotes(c *gin.Context, params genquotes.ListQuotesParams) 
 	if params.Search != nil {
 		in.Search = *params.Search
 	}
+	in.Drafts = params.Drafts
 	result, err := h.uc.List.Execute(c.Request.Context(), in)
 	if err := mapError(c, err); err != nil {
 		return
@@ -131,6 +134,15 @@ func (h *Handler) CreateQuote(c *gin.Context) {
 	}
 	data := toGenQuote(q)
 	c.JSON(http.StatusCreated, genquotes.QuoteResponse{Data: &data})
+}
+
+func (h *Handler) FinaliseQuote(c *gin.Context, id genquotes.Id) {
+	q, err := h.uc.Finalise.Execute(c.Request.Context(), id.String())
+	if err := mapError(c, err); err != nil {
+		return
+	}
+	data := toGenQuote(q)
+	c.JSON(http.StatusOK, genquotes.QuoteResponse{Data: &data})
 }
 
 func (h *Handler) GetQuote(c *gin.Context, id genquotes.Id) {
@@ -252,7 +264,7 @@ func bindInput(c *gin.Context) (quotes.Input, bool) {
 
 func toGenSummary(s quotes.Summary) genquotes.QuoteSummary {
 	return genquotes.QuoteSummary{
-		Id: s.ID, Number: s.Number, Reference: quotes.Reference(s.Number), ReferenceText: s.ReferenceText,
+		Id: s.ID, Number: genNumber(s.Number), Reference: genReference(s.Number), ReferenceText: s.ReferenceText,
 		QuoteDate: openapi_types.Date{Time: s.QuoteDate}, ValidUntil: genDate(s.ValidUntil), Customer: toGenCustomer(s.Customer),
 		CurrencyCode:        s.CurrencyCode,
 		DiscountBasisPoints: s.DiscountBasisPoints, LineCount: s.LineCount, TotalMinorUnits: s.TotalMinorUnits,
@@ -269,13 +281,29 @@ func toGenQuote(q *quotes.Quote) genquotes.Quote {
 		}
 	}
 	return genquotes.Quote{
-		Id: q.ID, Number: q.Number, Reference: quotes.Reference(q.Number), ReferenceText: q.ReferenceText,
+		Id: q.ID, Number: genNumber(q.Number), Reference: genReference(q.Number), ReferenceText: q.ReferenceText,
 		QuoteDate: openapi_types.Date{Time: q.QuoteDate}, ValidUntil: genDate(q.ValidUntil), PricesIncludeTax: q.PricesIncludeTax,
 		Customer:            toGenCustomer(q.Customer),
 		CurrencyCode:        q.CurrencyCode,
 		DiscountBasisPoints: q.DiscountBasisPoints, LineCount: len(q.Lines), TotalMinorUnits: q.Total(),
 		CreatedAt: q.CreatedAt, UpdatedAt: q.UpdatedAt, Lines: lines,
 	}
+}
+
+// genNumber and genReference are null for a draft.
+func genNumber(n int64) *int64 {
+	if n == 0 {
+		return nil
+	}
+	return &n
+}
+
+func genReference(n int64) *string {
+	if n == 0 {
+		return nil
+	}
+	r := quotes.Reference(n)
+	return &r
 }
 
 func genDate(t *time.Time) *openapi_types.Date {
@@ -305,7 +333,8 @@ func mapError(c *gin.Context, err error) error {
 		errors.Is(err, quotes.ErrFreeLineNeedsDescription), errors.Is(err, quotes.ErrFreeLineNeedsVAT),
 		errors.Is(err, quotes.ErrInvalidDiscount), errors.Is(err, quotes.ErrInvalidCurrency),
 		errors.Is(err, quotes.ErrInvalidLine), errors.Is(err, quotes.ErrDuplicateLine), errors.Is(err, quotes.ErrTooManyLines),
-		errors.Is(err, quotes.ErrLineUnavailable), errors.Is(err, quotes.ErrNothingToOrder), errors.Is(err, omsDomain.ErrEmptyLineItems):
+		errors.Is(err, quotes.ErrLineUnavailable), errors.Is(err, quotes.ErrNothingToOrder),
+		errors.Is(err, quotes.ErrAlreadyFinal), errors.Is(err, quotes.ErrEmptyQuote), errors.Is(err, quotes.ErrQuoteIsDraft), errors.Is(err, omsDomain.ErrEmptyLineItems):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	default:
 		log.Printf("quotes: unhandled error: %v", err)

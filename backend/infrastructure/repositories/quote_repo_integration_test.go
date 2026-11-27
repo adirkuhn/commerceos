@@ -25,6 +25,21 @@ func newQuote(t *testing.T, tenantID, name string, lines ...quotes.Line) *quotes
 	return q
 }
 
+// storeFinal stores q and saves it under the shop's next number, as
+// FinaliseQuoteUseCase does (the domain's checks are not the repo's).
+func storeFinal(t *testing.T, ctx context.Context, repo *repositories.QuoteRepo, q *quotes.Quote) error {
+	t.Helper()
+	if err := repo.Create(ctx, q); err != nil {
+		return err
+	}
+	n, err := repo.NextNumber(ctx, q.TenantID)
+	if err != nil {
+		return err
+	}
+	q.Number = n
+	return repo.Update(ctx, q)
+}
+
 func quoteLine(qty, price int64) quotes.Line {
 	return quotes.Line{ProductID: idgen.NewV4(), SKUID: idgen.NewV4(), Quantity: qty, UnitPriceMinorUnits: price}
 }
@@ -42,10 +57,10 @@ func TestQuoteRepo_Integration_CRUDNumberingAndIsolation(t *testing.T) {
 	second := newQuote(t, tenantA, "Mercado Central")
 	other := newQuote(t, tenantB, "Other shop")
 	inA(func(ctx context.Context) error {
-		require.NoError(t, repo.Create(ctx, first))
-		return repo.Create(ctx, second)
+		require.NoError(t, storeFinal(t, ctx, repo, first))
+		return storeFinal(t, ctx, repo, second)
 	})
-	require.NoError(t, tenant.WithTenant(ctxB, db, func(ctx context.Context) error { return repo.Create(ctx, other) }))
+	require.NoError(t, tenant.WithTenant(ctxB, db, func(ctx context.Context) error { return storeFinal(t, ctx, repo, other) }))
 	assert.Equal(t, int64(1), first.Number)
 	assert.Equal(t, int64(2), second.Number)
 	assert.Equal(t, int64(1), other.Number, "numbering is per shop")
@@ -117,9 +132,39 @@ func TestQuoteRepo_Integration_CRUDNumberingAndIsolation(t *testing.T) {
 		_, err := repo.FindByID(ctx, second.ID)
 		assert.ErrorIs(t, err, quotes.ErrQuoteNotFound)
 		assert.ErrorIs(t, repo.Delete(ctx, second.ID), quotes.ErrQuoteNotFound)
-		return repo.Create(ctx, third)
+		return storeFinal(t, ctx, repo, third)
 	})
 	assert.Equal(t, int64(3), third.Number)
+}
+
+func TestQuoteRepo_Integration_aDraftHasNoNumberUntilFinal(t *testing.T) {
+	_, dsn := newIntegrationDBAndDSN(t)
+	db := newAppRoleDB(t, dsn)
+	repo := repositories.NewQuoteRepo(db)
+	tenantID, ctx := newTestTenant()
+	draft := newQuote(t, tenantID, "Draft", quoteLine(1, 100))
+	final := newQuote(t, tenantID, "Final", quoteLine(1, 100))
+
+	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		require.NoError(t, repo.Create(ctx, draft))
+		require.NoError(t, storeFinal(t, ctx, repo, final))
+		got, err := repo.FindByID(ctx, draft.ID)
+		require.NoError(t, err)
+		assert.True(t, got.IsDraft())
+
+		yes, no := true, false
+		drafts, n, err := repo.List(ctx, quotes.ListFilter{Drafts: &yes, Limit: 50})
+		require.NoError(t, err)
+		assert.Equal(t, int64(1), n)
+		require.Len(t, drafts, 1)
+		assert.Equal(t, draft.ID, drafts[0].ID)
+		assert.Zero(t, drafts[0].Number)
+		finals, _, err := repo.List(ctx, quotes.ListFilter{Drafts: &no, Limit: 50})
+		require.NoError(t, err)
+		require.Len(t, finals, 1)
+		assert.Equal(t, int64(1), finals[0].Number)
+		return nil
+	}))
 }
 
 func TestQuoteRepo_Integration_UpdateMissingIsNotFound(t *testing.T) {

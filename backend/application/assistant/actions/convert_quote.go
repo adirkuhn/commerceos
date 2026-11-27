@@ -134,6 +134,9 @@ func (a *ConvertQuoteAction) Prepare(ctx context.Context, args json.RawMessage) 
 	if err != nil {
 		return nil, nil, fmt.Errorf("quote %s: %w -- find it with list_quotes", in.QuoteID, err)
 	}
+	if q.IsDraft() {
+		return nil, nil, fmt.Errorf("quote %s: %w -- the shop makes it final on the quote screen", in.QuoteID, quotes.ErrQuoteIsDraft)
+	}
 	if len(q.Lines) == 0 {
 		return nil, nil, fmt.Errorf("quote %s: %w", quotes.Reference(q.Number), ErrEmptyQuote)
 	}

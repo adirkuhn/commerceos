@@ -15,8 +15,9 @@ import (
 	"github.com/adirkuhn/commerceos/internal/txctx"
 )
 
-// QuoteRepo stores quotes.Quote in quotes + quote_lines, numbering them
-// per tenant through quote_number_counters.
+// QuoteRepo stores quotes.Quote in quotes + quote_lines; NextNumber hands
+// out numbers per tenant through quote_number_counters. A draft's number
+// is NULL.
 type QuoteRepo struct{ db *gorm.DB }
 
 func NewQuoteRepo(db *gorm.DB) *QuoteRepo { return &QuoteRepo{db: db} }
@@ -26,7 +27,7 @@ var _ quotes.Repository = (*QuoteRepo)(nil)
 type quoteModel struct {
 	ID                  string     `gorm:"column:id;primaryKey;type:uuid;default:gen_random_uuid()"`
 	TenantID            string     `gorm:"column:tenant_id"`
-	Number              int64      `gorm:"column:number"`
+	Number              *int64     `gorm:"column:number"`
 	ReferenceText       string     `gorm:"column:reference_text"`
 	QuoteDate           time.Time  `gorm:"column:quote_date;type:date"`
 	ValidUntil          *time.Time `gorm:"column:valid_until;type:date"`
@@ -68,20 +69,27 @@ func (r *QuoteRepo) Create(ctx context.Context, q *quotes.Quote) error {
 	if err != nil {
 		return err
 	}
-	// The counter row's lock serializes concurrent creates per tenant.
-	var number int64
-	if err := tx.Raw(`INSERT INTO quote_number_counters (tenant_id, last_number) VALUES (?, 1)
-		ON CONFLICT (tenant_id) DO UPDATE SET last_number = quote_number_counters.last_number + 1
-		RETURNING last_number`, q.TenantID).Scan(&number).Error; err != nil {
-		return fmt.Errorf("quoteRepo.Create: number: %w", err)
-	}
 	m := toQuoteModel(q)
-	m.Number = number
 	if err := tx.Create(&m).Error; err != nil {
 		return fmt.Errorf("quoteRepo.Create: %w", err)
 	}
-	q.ID, q.Number = m.ID, number
+	q.ID = m.ID
 	return r.insertLines(tx, q)
+}
+
+func (r *QuoteRepo) NextNumber(ctx context.Context, tenantID string) (int64, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return 0, err
+	}
+	// The counter row's lock serializes concurrent numbering per tenant.
+	var number int64
+	if err := tx.Raw(`INSERT INTO quote_number_counters (tenant_id, last_number) VALUES (?, 1)
+		ON CONFLICT (tenant_id) DO UPDATE SET last_number = quote_number_counters.last_number + 1
+		RETURNING last_number`, tenantID).Scan(&number).Error; err != nil {
+		return 0, fmt.Errorf("quoteRepo.NextNumber: %w", err)
+	}
+	return number, nil
 }
 
 func (r *QuoteRepo) FindByID(ctx context.Context, id string) (*quotes.Quote, error) {
@@ -133,7 +141,7 @@ func (c customerNameRow) displayName() string {
 
 type quoteSummaryRow struct {
 	ID                  string     `gorm:"column:id"`
-	Number              int64      `gorm:"column:number"`
+	Number              *int64     `gorm:"column:number"`
 	ReferenceText       string     `gorm:"column:reference_text"`
 	QuoteDate           time.Time  `gorm:"column:quote_date"`
 	ValidUntil          *time.Time `gorm:"column:valid_until"`
@@ -156,6 +164,13 @@ func (r *QuoteRepo) List(ctx context.Context, filter quotes.ListFilter) ([]quote
 		return nil, 0, err
 	}
 	base := tx.Model(&quoteModel{})
+	if filter.Drafts != nil {
+		if *filter.Drafts {
+			base = base.Where("quotes.number IS NULL")
+		} else {
+			base = base.Where("quotes.number IS NOT NULL")
+		}
+	}
 	if filter.Search != "" {
 		like := "%" + escapeLike(filter.Search) + "%"
 		where := `quotes.reference_text ILIKE ? OR quotes.customer_id IN (SELECT id FROM customers WHERE
@@ -177,12 +192,12 @@ func (r *QuoteRepo) List(ctx context.Context, filter quotes.ListFilter) ([]quote
 			quotes.created_at, quotes.updated_at,
 			COALESCE(MAX(customers.first_name), '') AS first_name, COALESCE(MAX(customers.last_name), '') AS last_name,
 			COALESCE(MAX(customers.billing_company), '') AS billing_company, COALESCE(MAX(customers.email), '') AS email,
-			COUNT(quote_lines.sku_id) AS line_count,
+			COUNT(quote_lines.position) AS line_count,
 			COALESCE(SUM(quote_lines.quantity * quote_lines.unit_price_minor_units), 0) AS total_minor_units`).
 		Joins("LEFT JOIN quote_lines ON quote_lines.quote_id = quotes.id").
 		Joins("LEFT JOIN customers ON customers.id = quotes.customer_id").
 		Group("quotes.id").
-		Order("quotes.updated_at DESC, quotes.number DESC").
+		Order("quotes.updated_at DESC, quotes.number DESC NULLS FIRST").
 		Limit(filter.Limit).Offset(filter.Offset).
 		Scan(&rows).Error; err != nil {
 		return nil, 0, fmt.Errorf("quoteRepo.List: %w", err)
@@ -190,7 +205,7 @@ func (r *QuoteRepo) List(ctx context.Context, filter quotes.ListFilter) ([]quote
 	out := make([]quotes.Summary, len(rows))
 	for i, row := range rows {
 		out[i] = quotes.Summary{
-			ID: row.ID, Number: row.Number, ReferenceText: row.ReferenceText, QuoteDate: *utcDate(&row.QuoteDate), ValidUntil: utcDate(row.ValidUntil), CurrencyCode: row.CurrencyCode,
+			ID: row.ID, Number: zeroIfNil(row.Number), ReferenceText: row.ReferenceText, QuoteDate: *utcDate(&row.QuoteDate), ValidUntil: utcDate(row.ValidUntil), CurrencyCode: row.CurrencyCode,
 			Customer:            summaryCustomer(row),
 			DiscountBasisPoints: row.DiscountBasisPoints, LineCount: row.LineCount, TotalMinorUnits: row.TotalMinorUnits,
 			CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
@@ -220,7 +235,7 @@ func (r *QuoteRepo) Update(ctx context.Context, q *quotes.Quote) error {
 		return err
 	}
 	res := tx.Model(&quoteModel{}).Where("id = ?", q.ID).Updates(map[string]any{
-		"reference_text": q.ReferenceText, "quote_date": q.QuoteDate, "valid_until": q.ValidUntil, "prices_include_tax": q.PricesIncludeTax,
+		"number": numberOrNil(q.Number), "reference_text": q.ReferenceText, "quote_date": q.QuoteDate, "valid_until": q.ValidUntil, "prices_include_tax": q.PricesIncludeTax,
 		"customer_id": q.CustomerID(), "discount_basis_points": q.DiscountBasisPoints,
 		"currency_code": q.CurrencyCode, "updated_at": q.UpdatedAt,
 	})
@@ -270,7 +285,7 @@ func (r *QuoteRepo) insertLines(tx *gorm.DB, q *quotes.Quote) error {
 
 func toQuoteModel(q *quotes.Quote) quoteModel {
 	return quoteModel{
-		ID: q.ID, TenantID: q.TenantID, Number: q.Number, ReferenceText: q.ReferenceText, CustomerID: q.CustomerID(),
+		ID: q.ID, TenantID: q.TenantID, Number: numberOrNil(q.Number), ReferenceText: q.ReferenceText, CustomerID: q.CustomerID(),
 		QuoteDate: q.QuoteDate, ValidUntil: q.ValidUntil, PricesIncludeTax: q.PricesIncludeTax,
 		DiscountBasisPoints: q.DiscountBasisPoints, CurrencyCode: q.CurrencyCode, CreatedBy: q.CreatedBy,
 		CreatedAt: q.CreatedAt, UpdatedAt: q.UpdatedAt,
@@ -284,7 +299,7 @@ func toQuoteDomain(m quoteModel) *quotes.Quote {
 	}
 	return &quotes.Quote{
 		Customer: customer,
-		ID:       m.ID, TenantID: m.TenantID, Number: m.Number, ReferenceText: m.ReferenceText, DiscountBasisPoints: m.DiscountBasisPoints,
+		ID:       m.ID, TenantID: m.TenantID, Number: zeroIfNil(m.Number), ReferenceText: m.ReferenceText, DiscountBasisPoints: m.DiscountBasisPoints,
 		QuoteDate: *utcDate(&m.QuoteDate), ValidUntil: utcDate(m.ValidUntil), PricesIncludeTax: m.PricesIncludeTax,
 		CurrencyCode: m.CurrencyCode, CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
 	}
@@ -302,4 +317,19 @@ func emptyIfNil(s *string) string {
 		return ""
 	}
 	return *s
+}
+
+// numberOrNil stores a draft's 0 as NULL.
+func numberOrNil(n int64) *int64 {
+	if n == 0 {
+		return nil
+	}
+	return &n
+}
+
+func zeroIfNil(n *int64) int64 {
+	if n == nil {
+		return 0
+	}
+	return *n
 }

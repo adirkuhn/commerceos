@@ -280,3 +280,15 @@ func TestConvertQuote_orderErrorIsWrapped(t *testing.T) {
 	assert.ErrorContains(t, err, "convertQuoteToSalesOrder")
 	assert.Empty(t, outbox.Events)
 }
+
+func TestConvertQuote_aDraftIsMadeFinalFirst(t *testing.T) {
+	q := quoteForOrder()
+	q.Number = 0
+	deps, orders, _ := convertDeps(t, q)
+
+	_, err := appquotes.NewConvertQuoteToSalesOrderUseCase(newMockGormDB(t), deps).
+		Execute(ctxFor(), appquotes.ConvertQuoteInput{QuoteID: "q-1", WarehouseID: "wh-1"})
+
+	assert.ErrorIs(t, err, quotes.ErrQuoteIsDraft)
+	assert.Empty(t, orders.in.LineItems, "no order is created")
+}

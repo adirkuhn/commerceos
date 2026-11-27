@@ -130,6 +130,87 @@ paths:
         '422':
           $ref: '#/components/responses/Error'
 
+  /sales-order-drafts:
+    get:
+      operationId: listSalesOrderDrafts
+      summary: >
+        Sales orders being written by hand, most recently changed first
+        (at most 100). A draft is not an order: no number, no stock, not
+        picked, not sent to a channel, not in reports.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrderDraftListResponse'
+    post:
+      operationId: createSalesOrderDraft
+      summary: Save a new draft order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalesOrderDraftInput'
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrderDraftResponse'
+        '422':
+          $ref: '#/components/responses/Error'
+
+  /sales-order-drafts/{id}:
+    get:
+      operationId: getSalesOrderDraft
+      summary: One draft order with its content
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrderDraftResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: updateSalesOrderDraft
+      summary: Save over a draft order's content
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalesOrderDraftInput'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrderDraftResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteSalesOrderDraft
+      summary: Throw a draft order away
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '204':
+          description: deleted
+        '404':
+          $ref: '#/components/responses/Error'
+
   /sales-orders/bulk-status:
     post:
       operationId: bulkUpdateSalesOrderStatus
@@ -1592,6 +1673,13 @@ components:
       type: object
       required: [warehouse_id, currency_code, occurred_at, line_items]
       properties:
+        draft_id:
+          type: string
+          format: uuid
+          description: >
+            Confirms this draft order: the draft is removed with the order's
+            creation, so a draft becomes one order at most (404
+            SALES_ORDER_DRAFT_NOT_FOUND once it is gone).
         number:
           type: string
           description: Left empty, the order gets the tenant's next number (CO-1001, CO-1002, ...).
@@ -1711,6 +1799,53 @@ components:
       type: object
       properties:
         data: { $ref: '#/components/schemas/ForceAcceptStockResult' }
+        error: { nullable: true }
+
+    SalesOrderDraftInput:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: object
+          additionalProperties: true
+          description: >
+            The order form as it stands, in the shape of
+            CreateSalesOrderRequest; it may be incomplete. At most 256 KiB.
+
+    SalesOrderDraftSummary:
+      type: object
+      required: [id, customer_name, currency_code, total_minor_units, line_count, created_at, updated_at]
+      properties:
+        id: { type: string }
+        customer_name: { type: string, description: 'Billing company, else name, else email; empty when none is typed yet.' }
+        currency_code: { type: string }
+        total_minor_units: { type: integer, format: int64 }
+        line_count: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    SalesOrderDraft:
+      allOf:
+        - $ref: '#/components/schemas/SalesOrderDraftSummary'
+        - type: object
+          required: [content]
+          properties:
+            content:
+              type: object
+              additionalProperties: true
+
+    SalesOrderDraftResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/SalesOrderDraft' }
+        error: { nullable: true }
+
+    SalesOrderDraftListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/SalesOrderDraftSummary' }
         error: { nullable: true }
 
     ErrorResponse:

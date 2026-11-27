@@ -49,8 +49,8 @@ type Quote struct {
 	TenantID string
 	// Customer is nil for a quote without one.
 	Customer *CustomerRef
-	// Number is the shop's running quote number (see Reference), assigned
-	// when the quote is first stored; 0 before that.
+	// Number is the shop's running quote number (see Reference), given
+	// when the quote is made final; 0 while it is a draft.
 	Number int64
 	// ReferenceText is what the quote is about, in the shop's words
 	// ("Catering 12 June"); optional.
@@ -173,6 +173,30 @@ func reviseCustomer(current *CustomerRef, id *string) *CustomerRef {
 		return current
 	}
 	return &CustomerRef{ID: *id}
+}
+
+// IsDraft reports a quote still being written: it has no number yet,
+// and is saved as it is edited.
+func (q Quote) IsDraft() bool { return q.Number == 0 }
+
+// CanFinalise checks the draft can be made final: it has a line.
+func (q Quote) CanFinalise() error {
+	switch {
+	case !q.IsDraft():
+		return ErrAlreadyFinal
+	case len(q.Lines) == 0:
+		return ErrEmptyQuote
+	}
+	return nil
+}
+
+// Finalise makes the draft final under its number.
+func (q *Quote) Finalise(number int64, now time.Time) error {
+	if err := q.CanFinalise(); err != nil {
+		return err
+	}
+	q.Number, q.UpdatedAt = number, now
+	return nil
 }
 
 // CustomerID is the quote's customer id, nil when it has none.

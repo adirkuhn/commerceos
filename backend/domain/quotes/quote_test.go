@@ -195,3 +195,33 @@ func TestNewQuote_freeLineRules(t *testing.T) {
 		})
 	}
 }
+
+func TestQuote_newIsADraftWithoutNumber(t *testing.T) {
+	q, err := quotes.NewQuote("t-1", validInput(), "user-1", now)
+
+	require.NoError(t, err)
+	assert.True(t, q.IsDraft())
+	assert.Zero(t, q.Number)
+}
+
+func TestQuote_Finalise(t *testing.T) {
+	q, err := quotes.NewQuote("t-1", validInput(), "user-1", now)
+	require.NoError(t, err)
+
+	require.NoError(t, q.Finalise(7, now.Add(time.Hour)))
+
+	assert.False(t, q.IsDraft())
+	assert.Equal(t, int64(7), q.Number)
+	assert.Equal(t, now.Add(time.Hour), q.UpdatedAt)
+	assert.ErrorIs(t, q.Finalise(8, now), quotes.ErrAlreadyFinal)
+	assert.Equal(t, int64(7), q.Number, "a final quote keeps its number")
+}
+
+func TestQuote_FinaliseNeedsALine(t *testing.T) {
+	q, err := quotes.NewQuote("t-1", quotes.Input{}, "user-1", now)
+	require.NoError(t, err)
+
+	assert.ErrorIs(t, q.CanFinalise(), quotes.ErrEmptyQuote)
+	assert.ErrorIs(t, q.Finalise(1, now), quotes.ErrEmptyQuote)
+	assert.True(t, q.IsDraft())
+}

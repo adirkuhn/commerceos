@@ -19,6 +19,8 @@ type ListQuotesInput struct {
 	Page    int
 	PerPage int
 	Search  string
+	// Drafts nil lists every quote; true only drafts, false only final ones.
+	Drafts *bool
 }
 
 type ListQuotesResult struct {
@@ -43,7 +45,7 @@ func (uc *ListQuotesUseCase) Execute(ctx context.Context, in ListQuotesInput) (*
 		perPage = defaultPerPage
 	}
 	perPage = min(perPage, maxPerPage)
-	filter := quotes.ListFilter{Search: strings.TrimSpace(in.Search), Limit: perPage, Offset: (page - 1) * perPage}
+	filter := quotes.ListFilter{Search: strings.TrimSpace(in.Search), Drafts: in.Drafts, Limit: perPage, Offset: (page - 1) * perPage}
 
 	var result ListQuotesResult
 	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {

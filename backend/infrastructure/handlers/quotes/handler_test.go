@@ -83,7 +83,12 @@ type (
 	getStub     struct{ *stubs }
 	listStub    struct{ *stubs }
 	deleteStub  struct{ *stubs }
+	finalStub   struct{ *stubs }
 )
+
+func (s finalStub) Execute(ctx context.Context, id string) (*quotes.Quote, error) {
+	return s.Get(ctx, id)
+}
 
 func (s createStub) Execute(ctx context.Context, in quotes.Input) (*quotes.Quote, error) {
 	return s.Create(ctx, in)
@@ -117,7 +122,7 @@ func newRouter(t *testing.T, s *stubs) *gin.Engine {
 	g.Use(ginmiddleware.OapiRequestValidatorWithOptions(spec, &ginmiddleware.Options{SilenceServersWarning: true}))
 	genquotes.RegisterHandlers(g, handler.NewHandler(handler.UseCases{
 		Create: createStub{s}, Update: updateStub{s}, Get: getStub{s}, List: listStub{s}, Delete: deleteStub{s},
-		CheckStock: stockStub{s}, Convert: convertStub{s},
+		CheckStock: stockStub{s}, Convert: convertStub{s}, Finalise: finalStub{s},
 	}))
 	return r
 }
@@ -380,4 +385,50 @@ func TestCreateQuote_aFreeLine(t *testing.T) {
 	assert.True(t, l.IsFree())
 	assert.Equal(t, "Installation", l.Description)
 	assert.Equal(t, vatID, *l.VATCodeID)
+}
+
+func TestGetQuote_aDraftHasNoNumber(t *testing.T) {
+	q := sample()
+	q.Number = 0
+	s := &stubs{out: q}
+
+	w := do(t, newRouter(t, s), http.MethodGet, "/api/v1/quotes/"+quoteID, "", true)
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"number":null`)
+	assert.Contains(t, w.Body.String(), `"reference":null`)
+}
+
+func TestListQuotes_onlyDrafts(t *testing.T) {
+	s := &stubs{listOut: &appquotes.ListQuotesResult{}}
+
+	w := do(t, newRouter(t, s), http.MethodGet, "/api/v1/quotes?drafts=true", "", true)
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.NotNil(t, s.gotList.Drafts)
+	assert.True(t, *s.gotList.Drafts)
+}
+
+func TestFinaliseQuote(t *testing.T) {
+	s := &stubs{out: sample()}
+
+	w := do(t, newRouter(t, s), http.MethodPost, "/api/v1/quotes/"+quoteID+"/finalise", "", true)
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, quoteID, s.gotID)
+	assert.JSONEq(t, `{"data":`+sampleJSON+`}`, w.Body.String())
+}
+
+func TestFinaliseQuote_refusedIs422(t *testing.T) {
+	for _, err := range []error{quotes.ErrAlreadyFinal, quotes.ErrEmptyQuote} {
+		w := do(t, newRouter(t, &stubs{err: err}), http.MethodPost, "/api/v1/quotes/"+quoteID+"/finalise", "", true)
+		assert.Equal(t, http.StatusUnprocessableEntity, w.Code, err.Error())
+	}
+}
+
+func TestConvertQuote_aDraftIs422(t *testing.T) {
+	w := do(t, newRouter(t, &stubs{err: quotes.ErrQuoteIsDraft}), http.MethodPost, "/api/v1/quotes/"+quoteID+"/sales-orders",
+		`{"warehouse_id":"`+prodID+`"}`, true)
+
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
 }
