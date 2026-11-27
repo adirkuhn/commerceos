@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import clsx from 'clsx'
 import { ArrowLeft } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -10,10 +11,14 @@ import { creditInvoice } from './api'
 import { formatQuantity } from './numbers'
 import { InvoicePayments } from './InvoicePayments'
 import { InvoiceTotals } from './InvoiceTotals'
+import { DocumentLayout, MetaRow, Sheet, SheetCaption, SheetHead } from '../documents/DocumentSheet'
 import { StatusBadge } from './StatusBadge'
 import type { Invoice } from './types'
 
 const DAY = 24 * 60 * 60 * 1000
+// Description, quantity, unit price, VAT, amount; on a phone the
+// description takes its own row.
+const viewGrid = 'grid grid-cols-4 sm:grid-cols-[minmax(0,1fr)_5rem_7rem_4rem_7rem] gap-x-3 gap-y-0.5 items-baseline'
 
 // An issued invoice or credit note: fixed, shown as it was sent, with its
 // payments; an invoice can be credited while something is left to credit.
@@ -68,62 +73,65 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
         )}
       </div>
       <div className="flex-1 overflow-y-auto">
-        <div className="max-w-3xl mx-auto p-6 space-y-6">
-          {error && <p role="alert" className="text-sm text-danger bg-danger/10 rounded-lg px-3 py-2">{error}</p>}
-          <div className="grid gap-6 sm:grid-cols-2">
-            <address className="not-italic text-sm text-ink-2 leading-relaxed">
-              <span className="block text-2xs font-medium caps-label text-ink-4 mb-1">{t('editor.billTo')}</span>
-              <span className="block font-medium text-ink">{b.name}</span>
-              {b.attention && <span className="block">{b.attention}</span>}
-              {b.address_1 && <span className="block">{b.address_1}</span>}
-              {b.address_2 && <span className="block">{b.address_2}</span>}
-              {(b.postcode || b.city) && <span className="block">{[b.postcode, b.city].filter(Boolean).join(' ')}</span>}
-              {b.country && <span className="block">{b.country}</span>}
-              {b.vat_number && <span className="block text-ink-3">{b.vat_number}</span>}
-            </address>
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm self-start">
-              <dt className="text-ink-4">{t('view.issued')}</dt>
-              <dd className="text-ink">{invoice.issue_date && formatDate(invoice.issue_date)}</dd>
-              {isCreditNote
-                ? <><dt className="text-ink-4">{t('view.credits')}</dt>
-                    <dd><Link to={`/invoices/${encodeURIComponent(invoice.credits_invoice_id ?? '')}`} className="font-mono text-accent hover:underline">{invoice.credits_invoice_number}</Link></dd></>
-                : <><dt className="text-ink-4">{t('view.due')}</dt>
-                    <dd className={invoice.overdue ? 'text-danger' : 'text-ink'}>{invoice.due_date && formatDate(invoice.due_date)}</dd></>}
-              {invoice.reference && <><dt className="text-ink-4">{t('view.reference')}</dt><dd className="text-ink">{invoice.reference}</dd></>}
-              {invoice.sales_order_id && (
-                <><dt className="text-ink-4">{t('view.order')}</dt>
-                  <dd><Link to={`/sales-orders/${invoice.sales_order_id}`} className="text-accent hover:underline">{invoice.reference || t('view.order')}</Link></dd></>
-              )}
-            </dl>
-          </div>
-
-          <table className="w-full text-sm">
-            <thead className="text-2xs text-ink-4 caps-label border-b border-line">
-              <tr>
-                <th className="text-left font-medium py-2">{t('editor.description')}</th>
-                <th className="text-right font-medium py-2 w-20">{t('editor.quantity')}</th>
-                <th className="text-right font-medium py-2 w-28">{t('editor.unitPrice')}</th>
-                <th className="text-right font-medium py-2 w-16">{t('editor.vat')}</th>
-                <th className="text-right font-medium py-2 w-28">{t('editor.amount')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line/60">
-              {invoice.lines.map(l => (
-                <tr key={l.id}>
-                  <td className="py-2 text-ink whitespace-pre-line">{l.description}</td>
-                  <td className="py-2 text-right tabular-nums text-ink-2">{formatQuantity(l.quantity_milli, i18n.language)}</td>
-                  <td className="py-2 text-right tabular-nums text-ink-2"><Money minor={l.unit_price_minor} currency={invoice.currency} /></td>
-                  <td className="py-2 text-right tabular-nums text-ink-3">{formatRate(l.vat_rate_basis_points, i18n.language)}</td>
-                  <td className="py-2 text-right tabular-nums text-ink"><Money minor={l.amount_minor} currency={invoice.currency} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          <InvoiceTotals totals={invoice.totals} currency={invoice.currency} />
-          {invoice.notes && <p className="text-sm text-ink-2 whitespace-pre-line border-t border-line pt-4">{invoice.notes}</p>}
-          {invoice.settlement && <InvoicePayments token={token} invoice={invoice} settlement={invoice.settlement} onChange={onChange} />}
-        </div>
+        <DocumentLayout
+          notices={error && <p role="alert" className="text-sm text-danger bg-danger/10 rounded-lg px-3 py-2">{error}</p>}
+          sheet={
+            <Sheet label={isCreditNote ? t('status.creditNote') : t('editor.sheet')}>
+              <SheetHead
+                recipient={
+                  <address className="not-italic text-sm text-ink-2 leading-relaxed">
+                    <SheetCaption>{t('editor.billTo')}</SheetCaption>
+                    <span className="block font-medium text-ink">{b.name}</span>
+                    {b.attention && <span className="block">{b.attention}</span>}
+                    {b.address_1 && <span className="block">{b.address_1}</span>}
+                    {b.address_2 && <span className="block">{b.address_2}</span>}
+                    {(b.postcode || b.city) && <span className="block">{[b.postcode, b.city].filter(Boolean).join(' ')}</span>}
+                    {b.country && <span className="block">{b.country}</span>}
+                    {b.vat_number && <span className="block text-ink-3">{b.vat_number}</span>}
+                  </address>
+                }
+                meta={<>
+                  <MetaRow label={t('editor.number')}><span className="inline-block py-1 font-mono text-ink">{invoice.number}</span></MetaRow>
+                  <MetaRow label={t('view.issued')}><span className="inline-block py-1 text-ink">{invoice.issue_date && formatDate(invoice.issue_date)}</span></MetaRow>
+                  {isCreditNote
+                    ? <MetaRow label={t('view.credits')}>
+                        <Link to={`/invoices/${encodeURIComponent(invoice.credits_invoice_id ?? '')}`} className="inline-block py-1 font-mono text-accent hover:underline">{invoice.credits_invoice_number}</Link>
+                      </MetaRow>
+                    : <MetaRow label={t('view.due')}>
+                        <span className={clsx('inline-block py-1', invoice.overdue ? 'text-danger' : 'text-ink')}>{invoice.due_date && formatDate(invoice.due_date)}</span>
+                      </MetaRow>}
+                  {invoice.reference && <MetaRow label={t('view.reference')}><span className="inline-block py-1 text-ink">{invoice.reference}</span></MetaRow>}
+                  {invoice.sales_order_id && (
+                    <MetaRow label={t('view.order')}>
+                      <Link to={`/sales-orders/${invoice.sales_order_id}`} className="inline-block py-1 text-accent hover:underline">{invoice.reference || t('view.order')}</Link>
+                    </MetaRow>
+                  )}
+                </>}
+              />
+              <div>
+                <div aria-hidden className={clsx(viewGrid, 'hidden sm:grid pb-2 border-b border-line text-2xs font-medium caps-label text-ink-4')}>
+                  <span>{t('editor.description')}</span>
+                  <span className="text-right">{t('editor.quantity')}</span>
+                  <span className="text-right">{t('editor.unitPrice')}</span>
+                  <span className="text-right">{t('editor.vat')}</span>
+                  <span className="text-right">{t('editor.amount')}</span>
+                </div>
+                {invoice.lines.map(l => (
+                  <div key={l.id} className={clsx(viewGrid, 'py-2 border-b border-line/60 text-sm')}>
+                    <p className="col-span-4 sm:col-span-1 text-ink whitespace-pre-line">{l.description}</p>
+                    <p className="text-right tabular-nums text-ink-2">{formatQuantity(l.quantity_milli, i18n.language)} ×</p>
+                    <p className="text-right tabular-nums text-ink-2"><Money minor={l.unit_price_minor} currency={invoice.currency} /></p>
+                    <p className="text-right tabular-nums text-ink-3">{formatRate(l.vat_rate_basis_points, i18n.language)}</p>
+                    <p className="text-right tabular-nums text-ink"><Money minor={l.amount_minor} currency={invoice.currency} /></p>
+                  </div>
+                ))}
+              </div>
+              <InvoiceTotals totals={invoice.totals} currency={invoice.currency} />
+              {invoice.notes && <p className="text-sm text-ink-2 whitespace-pre-line border-t border-line pt-4">{invoice.notes}</p>}
+            </Sheet>
+          }
+          rail={invoice.settlement && <InvoicePayments token={token} invoice={invoice} settlement={invoice.settlement} onChange={onChange} />}
+        />
       </div>
     </div>
   )

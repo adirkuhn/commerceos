@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import clsx from 'clsx'
 import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -12,15 +12,16 @@ import { createInvoice, deleteInvoice, issueInvoice, updateInvoice } from './api
 import { draftFrom, toInput, type DraftErrors, type DraftState } from './draft'
 import { InvoiceLinesEditor } from './InvoiceLinesEditor'
 import { InvoiceTotals } from './InvoiceTotals'
+import { DocumentLayout, MetaRow, Sheet, SheetCaption, SheetHead, paperInput } from '../documents/DocumentSheet'
 import { parseMinor, parseQuantity, totals } from './numbers'
 import type { BillTo, Invoice, InvoiceLanguage } from './types'
 
 const LANGUAGES: InvoiceLanguage[] = ['en', 'nl', 'pt-BR']
-const label = 'block text-2xs font-medium text-ink-4 caps-label mb-1.5'
-const input = 'w-full px-3 py-2 text-sm rounded-lg bg-raised border border-line text-ink-2 outline-none focus:ring-1 focus:ring-focus'
 
-// A draft invoice: who it is for, its details and lines, saved as a whole.
-// Issuing saves first, then numbers and fixes it.
+// A draft invoice, edited on its sheet as it will be sent: who it is for,
+// its dates, term, reference and language, the lines and totals (and
+// whether prices include VAT), and the notes. Saved as a whole; issuing saves
+// first, then numbers and fixes it.
 export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, onClose }: {
   token: string
   invoice: Invoice | null
@@ -136,100 +137,106 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
       </div>
 
       <div className="flex-1 overflow-y-auto">
-        <div className="max-w-4xl mx-auto p-6 space-y-6">
-          {error && <p role="alert" className="text-sm text-danger bg-danger/10 rounded-lg px-3 py-2">{error}</p>}
-          {isCreditNote && (
-            <div className="rounded-lg bg-accent/10 px-3 py-2 text-sm text-ink-2">
-              <p className="font-medium text-ink">{t('editor.credits', { number: invoice?.credits_invoice_number })}</p>
-              <p className="text-xs text-ink-3">{t('editor.creditsHelp')}</p>
-            </div>
-          )}
-
-          <div className="grid gap-6 lg:grid-cols-2">
-            {isCreditNote ? (
-              <Section title={t('editor.billTo')}>
-                <p className="text-sm text-ink">{draft.billTo.name}</p>
-                {(draft.billTo.postcode || draft.billTo.city) && <p className="text-sm text-ink-3">{[draft.billTo.postcode, draft.billTo.city].filter(Boolean).join(' ')}</p>}
-              </Section>
-            ) : (
-            <Section title={t('editor.customer')}>
-              <CustomerPicker token={token} value={draft.customer} onChange={c => set('customer', c)} />
-              {!draft.customer && (
-                <div className="grid gap-3 sm:grid-cols-2 pt-2">
-                  <div className="sm:col-span-2">
-                    <label htmlFor="bill-to-name" className={label}>{t('editor.billToName')}</label>
-                    <input id="bill-to-name" value={draft.billTo.name} onChange={e => setBillTo('name', e.target.value)} className={input} aria-describedby="bill-to-name-help" />
-                    <p id="bill-to-name-help" className="mt-1 text-2xs text-ink-4">{t('editor.billToNameHelp')}</p>
-                  </div>
-                  <Field id="bill-to-address" text={t('editor.address1')} value={draft.billTo.address_1} onChange={v => setBillTo('address_1', v)} span />
-                  <Field id="bill-to-postcode" text={t('editor.postcode')} value={draft.billTo.postcode} onChange={v => setBillTo('postcode', v)} />
-                  <Field id="bill-to-city" text={t('editor.city')} value={draft.billTo.city} onChange={v => setBillTo('city', v)} />
-                  <Field id="bill-to-country" text={t('editor.country')} value={draft.billTo.country} onChange={v => setBillTo('country', v)} />
-                  <Field id="bill-to-email" text={t('editor.email')} value={draft.billTo.email} onChange={v => setBillTo('email', v)} />
-                </div>
-              )}
-            </Section>
+        <DocumentLayout
+          notices={<>
+            {error && <p role="alert" className="text-sm text-danger bg-danger/10 rounded-lg px-3 py-2">{error}</p>}
+            {isCreditNote && (
+              <div className="rounded-lg bg-accent/10 px-3 py-2 text-sm text-ink-2">
+                <p className="font-medium text-ink">{t('editor.credits', { number: invoice?.credits_invoice_number })}</p>
+                <p className="text-xs text-ink-3">{t('editor.creditsHelp')}</p>
+              </div>
             )}
-
-            <Section title={t('editor.details')}>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="invoice-date" className={label}>{t('editor.issueDate')}</label>
-                  <input id="invoice-date" type="date" value={draft.issueDate} onChange={e => set('issueDate', e.target.value)} className={input} aria-describedby="invoice-date-help" />
-                  <p id="invoice-date-help" className="mt-1 text-2xs text-ink-4">{t('editor.issueDateHelp')}</p>
-                </div>
-                {!isCreditNote && (
-                  <div>
-                    <label htmlFor="invoice-term" className={label}>{t('editor.paymentTerm')}</label>
-                    <input id="invoice-term" inputMode="numeric" value={draft.paymentTerm} onChange={e => set('paymentTerm', e.target.value)}
-                      aria-invalid={errors.paymentTerm || undefined} className={clsx(input, errors.paymentTerm && 'border-danger')} />
-                  </div>
+          </>}
+          sheet={
+            <Sheet label={isCreditNote ? t('status.creditNote') : t('editor.sheet')}>
+              <SheetHead
+                recipient={isCreditNote ? (
+                  <section aria-label={t('editor.billTo')}>
+                    <SheetCaption>{t('editor.billTo')}</SheetCaption>
+                    <p className="text-sm font-medium text-ink">{draft.billTo.name}</p>
+                    {draft.billTo.address_1 && <p className="text-sm text-ink-2">{draft.billTo.address_1}</p>}
+                    {(draft.billTo.postcode || draft.billTo.city) && <p className="text-sm text-ink-2">{[draft.billTo.postcode, draft.billTo.city].filter(Boolean).join(' ')}</p>}
+                  </section>
+                ) : (
+                  <section aria-label={t('editor.customer')} className="space-y-2">
+                    <SheetCaption>{t('editor.billTo')}</SheetCaption>
+                    <CustomerPicker token={token} value={draft.customer} onChange={c => set('customer', c)} />
+                    {draft.customer ? (
+                      <div className="text-sm text-ink-2">
+                        {draft.billTo.attention && <p>{draft.billTo.attention}</p>}
+                        {draft.billTo.address_1 && <p>{draft.billTo.address_1}</p>}
+                        {(draft.billTo.postcode || draft.billTo.city) && <p>{[draft.billTo.postcode, draft.billTo.city].filter(Boolean).join(' ')}</p>}
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-x-2 text-sm">
+                        <div className="col-span-2">
+                          <label htmlFor="bill-to-name" className="sr-only">{t('editor.billToName')}</label>
+                          <input id="bill-to-name" value={draft.billTo.name} onChange={e => setBillTo('name', e.target.value)} placeholder={t('editor.billToName')}
+                            aria-describedby="bill-to-name-help" className={clsx(paperInput, 'font-medium')} />
+                          <p id="bill-to-name-help" className="text-2xs text-ink-4">{t('editor.billToNameHelp')}</p>
+                        </div>
+                        <PaperField id="bill-to-address" text={t('editor.address1')} value={draft.billTo.address_1} onChange={v => setBillTo('address_1', v)} span />
+                        <PaperField id="bill-to-postcode" text={t('editor.postcode')} value={draft.billTo.postcode} onChange={v => setBillTo('postcode', v)} />
+                        <PaperField id="bill-to-city" text={t('editor.city')} value={draft.billTo.city} onChange={v => setBillTo('city', v)} />
+                        <PaperField id="bill-to-country" text={t('editor.country')} value={draft.billTo.country} onChange={v => setBillTo('country', v)} />
+                        <PaperField id="bill-to-email" text={t('editor.email')} value={draft.billTo.email} onChange={v => setBillTo('email', v)} />
+                      </div>
+                    )}
+                  </section>
                 )}
-                <Field id="invoice-reference" text={t('editor.reference')} value={draft.reference} onChange={v => set('reference', v)} />
-                <div>
-                  <label htmlFor="invoice-language" className={label}>{t('editor.language')}</label>
-                  <select id="invoice-language" value={draft.language} onChange={e => set('language', e.target.value as InvoiceLanguage | '')} className={input}>
-                    {!invoice && <option value="">—</option>}
-                    {LANGUAGES.map(l => <option key={l} value={l}>{t(`editor.languages.${l}`)}</option>)}
-                  </select>
-                </div>
-                <label className="sm:col-span-2 flex items-center gap-2 text-sm text-ink-2">
+                meta={<>
+                  <MetaRow label={t('editor.number')}>
+                    <span className="inline-block py-1 text-ink-4">{t('editor.setWhenIssued')}</span>
+                  </MetaRow>
+                  <MetaRow label={t('editor.issueDate')} htmlFor="invoice-date">
+                    <input id="invoice-date" type="date" value={draft.issueDate} onChange={e => set('issueDate', e.target.value)}
+                      aria-describedby="invoice-date-help" className={clsx(paperInput, 'text-right')} />
+                    <p id="invoice-date-help" className="text-2xs text-ink-4">{t('editor.issueDateHelp')}</p>
+                  </MetaRow>
+                  {!isCreditNote && (
+                    <MetaRow label={t('editor.paymentTerm')} htmlFor="invoice-term">
+                      <input id="invoice-term" inputMode="numeric" value={draft.paymentTerm} onChange={e => set('paymentTerm', e.target.value)}
+                        aria-invalid={errors.paymentTerm || undefined} className={clsx(paperInput, 'text-right', errors.paymentTerm && 'border-danger')} />
+                    </MetaRow>
+                  )}
+                  <MetaRow label={t('editor.reference')} htmlFor="invoice-reference">
+                    <input id="invoice-reference" value={draft.reference} onChange={e => set('reference', e.target.value)} className={clsx(paperInput, 'text-right')} />
+                  </MetaRow>
+                  <MetaRow label={t('editor.language')} htmlFor="invoice-language">
+                    <select id="invoice-language" value={draft.language} onChange={e => set('language', e.target.value as InvoiceLanguage | '')}
+                      className={clsx(paperInput, 'text-right')}>
+                      {!invoice && <option value="">—</option>}
+                      {LANGUAGES.map(l => <option key={l} value={l}>{t(`editor.languages.${l}`)}</option>)}
+                    </select>
+                  </MetaRow>
+                </>}
+              />
+              <InvoiceLinesEditor lines={draft.lines} onChange={l => set('lines', l)} vatCodes={vatCodes} currency={currency} errors={errors.lines} />
+              <div className="space-y-2">
+                <InvoiceTotals totals={live} currency={currency} />
+                <label className="flex items-center justify-end gap-2 text-xs text-ink-3">
                   <input type="checkbox" checked={draft.pricesIncludeTax} onChange={e => set('pricesIncludeTax', e.target.checked)} />
                   {t('editor.pricesIncludeTax')}
                 </label>
               </div>
-            </Section>
-          </div>
-
-          <Section title={t('editor.lines')}>
-            <InvoiceLinesEditor lines={draft.lines} onChange={l => set('lines', l)} vatCodes={vatCodes} currency={currency} errors={errors.lines} />
-            <InvoiceTotals totals={live} currency={currency} />
-          </Section>
-
-          <div>
-            <label htmlFor="invoice-notes" className={label}>{t('editor.notes')}</label>
-            <textarea id="invoice-notes" rows={3} value={draft.notes} onChange={e => set('notes', e.target.value)} className={input} />
-          </div>
-        </div>
+              <div>
+                <label htmlFor="invoice-notes" className="sr-only">{t('editor.notes')}</label>
+                <textarea id="invoice-notes" rows={3} value={draft.notes} onChange={e => set('notes', e.target.value)} placeholder={t('editor.notes')}
+                  className={clsx(paperInput, 'text-sm resize-y')} />
+              </div>
+            </Sheet>
+          }
+        />
       </div>
     </div>
   )
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function PaperField({ id, text, value, onChange, span }: { id: string; text: string; value: string; onChange: (v: string) => void; span?: boolean }) {
   return (
-    <section aria-label={title} className="rounded-xl border border-line p-4 space-y-3">
-      <h2 className="text-xs font-semibold text-ink">{title}</h2>
-      {children}
-    </section>
-  )
-}
-
-function Field({ id, text, value, onChange, span }: { id: string; text: string; value: string; onChange: (v: string) => void; span?: boolean }) {
-  return (
-    <div className={span ? 'sm:col-span-2' : undefined}>
-      <label htmlFor={id} className={label}>{text}</label>
-      <input id={id} value={value} onChange={e => onChange(e.target.value)} className={input} />
+    <div className={span ? 'col-span-2' : undefined}>
+      <label htmlFor={id} className="sr-only">{text}</label>
+      <input id={id} value={value} onChange={e => onChange(e.target.value)} placeholder={text} className={paperInput} />
     </div>
   )
 }

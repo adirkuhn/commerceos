@@ -96,7 +96,10 @@
     "creditsHelp": "Diminua as quantidades ou remova linhas para creditar só parte da fatura.",
     "issueCreditNote": "Emitir nota de crédito",
     "issueCreditTitle": "Emitir esta nota de crédito?",
-    "issueCreditMessage": "Ela recebe o próximo número da série de faturas e não pode mais ser alterada. O valor creditado sai da fatura."
+    "issueCreditMessage": "Ela recebe o próximo número da série de faturas e não pode mais ser alterada. O valor creditado sai da fatura.",
+    "sheet": "Fatura",
+    "number": "Número",
+    "setWhenIssued": "Definido ao emitir"
   },
   "totals": {
     "net": "Subtotal",

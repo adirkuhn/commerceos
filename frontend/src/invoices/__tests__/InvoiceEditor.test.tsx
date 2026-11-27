@@ -24,6 +24,19 @@ const props = () => ({ token: 't', onSaved: vi.fn(), onIssued: vi.fn(), onDelete
 beforeEach(() => vi.clearAllMocks())
 
 describe('InvoiceEditor', () => {
+  it('draws the draft as a sheet: bill-to, number, dates, language, lines, totals and notes', async () => {
+    render(<InvoiceEditor {...props()} invoice={invoice()} />)
+
+    const sheet = screen.getByRole('article', { name: 'Invoice' })
+    expect(within(sheet).getByText('Set when issued')).toBeInTheDocument()
+    expect(within(sheet).getByLabelText('Invoice date')).toBeInTheDocument()
+    expect(within(sheet).getByLabelText('Description 1')).toHaveValue('Coffee beans')
+    expect(within(sheet).getByText('Total')).toBeInTheDocument()
+    expect(within(sheet).getByLabelText('Notes on the invoice')).toBeInTheDocument()
+    expect(within(sheet).getByLabelText('Language')).toBeInTheDocument()
+    expect(within(sheet).getByRole('checkbox', { name: 'Prices include VAT' })).toBeInTheDocument()
+  })
+
   it('works out line amounts and totals as you type, offering only sales VAT codes', async () => {
     render(<InvoiceEditor {...props()} invoice={null} />)
     const vat = await screen.findByLabelText('VAT 1')

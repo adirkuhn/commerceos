@@ -29,6 +29,15 @@ function paidPart(): Invoice {
 }
 
 describe('InvoiceView', () => {
+  it('shows the invoice on its sheet and its payments beside it', () => {
+    renderAt(<InvoiceView {...props()} invoice={paidPart()} />, '/invoices/inv-1')
+
+    const sheet = screen.getByRole('article', { name: 'Invoice' })
+    expect(within(sheet).getByText('2026-0001')).toBeInTheDocument()
+    expect(within(sheet).getByText('Coffee beans')).toBeInTheDocument()
+    expect(within(screen.getByRole('complementary')).getByRole('region', { name: 'Payments' })).toBeInTheDocument()
+  })
+
   it('shows an issued invoice as sent, without editing its lines', () => {
     renderAt(<InvoiceView {...props()} invoice={{ ...issued(), overdue: true, sales_order_id: 'order-1', reference: 'CO-1042' }} />, '/invoices/inv-1')
 

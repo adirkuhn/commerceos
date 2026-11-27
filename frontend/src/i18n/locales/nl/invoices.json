@@ -96,7 +96,10 @@
     "creditsHelp": "Verlaag aantallen of haal regels weg om maar een deel van de factuur te crediteren.",
     "issueCreditNote": "Creditnota versturen",
     "issueCreditTitle": "Deze creditnota versturen?",
-    "issueCreditMessage": "Hij krijgt het volgende nummer uit de factuurreeks en kan daarna niet meer veranderen. Wat hij crediteert gaat van de factuur af."
+    "issueCreditMessage": "Hij krijgt het volgende nummer uit de factuurreeks en kan daarna niet meer veranderen. Wat hij crediteert gaat van de factuur af.",
+    "sheet": "Factuur",
+    "number": "Nummer",
+    "setWhenIssued": "Volgt bij versturen"
   },
   "totals": {
     "net": "Subtotaal",

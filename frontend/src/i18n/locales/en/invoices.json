@@ -96,7 +96,10 @@
     "creditsHelp": "Lower the quantities or remove lines to credit only part of the invoice.",
     "issueCreditNote": "Issue credit note",
     "issueCreditTitle": "Issue this credit note?",
-    "issueCreditMessage": "It gets the next number in the invoice series and can’t be changed afterwards. What it credits comes off the invoice."
+    "issueCreditMessage": "It gets the next number in the invoice series and can’t be changed afterwards. What it credits comes off the invoice.",
+    "sheet": "Invoice",
+    "number": "Number",
+    "setWhenIssued": "Set when issued"
   },
   "totals": {
     "net": "Subtotal",

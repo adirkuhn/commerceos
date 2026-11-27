@@ -61,6 +61,17 @@ test.describe('sales invoices', () => {
     await page.screenshot({ path: 'e2e-screenshots/invoice-list.png' })
   })
 
+  test('a new invoice is a sheet that fits a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/invoices/new')
+    const sheet = page.getByRole('article', { name: 'Invoice' })
+    await expect(sheet.getByText('Set when issued')).toBeVisible()
+    await sheet.getByLabel('Description 1').fill('Coffee beans')
+    await sheet.getByLabel('Unit price 1').fill('10')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await page.screenshot({ path: 'e2e-screenshots/invoice-sheet-phone.png', fullPage: true })
+  })
+
   test('issuing asks first, then shows the invoice fixed', async ({ page, request }) => {
     const draft = await api<Inv>(request, mintToken(), '/invoices', { method: 'POST', body: { bill_to: { name: 'Jan Voorbeeld (e2e)', attention: '', address_1: '', address_2: '', postcode: '', city: '', country: '', email: '', vat_number: '' } } })
     made.push(draft.id)

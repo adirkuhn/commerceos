@@ -5,14 +5,15 @@ import type { ReactNode } from 'react'
 // customer gets it, edited in place -- and beside it the rail with what is
 // not printed (stock, margins, warehouse...). On a phone the rail follows
 // the sheet.
-export function DocumentLayout({ notices, sheet, rail }: { notices?: ReactNode; sheet: ReactNode; rail: ReactNode }) {
+// Without a rail the sheet takes the width.
+export function DocumentLayout({ notices, sheet, rail }: { notices?: ReactNode; sheet: ReactNode; rail?: ReactNode }) {
   return (
-    <div className="mx-auto max-w-6xl p-4 sm:p-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] items-start">
+    <div className={clsx('mx-auto p-4 sm:p-6 grid gap-5 items-start', rail ? 'max-w-6xl lg:grid-cols-[minmax(0,1fr)_18rem]' : 'max-w-4xl')}>
       <div className="space-y-3 min-w-0">
         {notices}
         {sheet}
       </div>
-      <aside className="space-y-4 lg:sticky lg:top-0">{rail}</aside>
+      {rail && <aside className="space-y-4 lg:sticky lg:top-0">{rail}</aside>}
     </div>
   )
 }
