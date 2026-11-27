@@ -9,7 +9,9 @@ import (
 type Summary struct {
 	ID                  string
 	Number              int64
-	Name                string
+	ReferenceText       string
+	QuoteDate           time.Time
+	ValidUntil          *time.Time
 	Customer            *CustomerRef
 	CurrencyCode        string
 	DiscountBasisPoints int
@@ -20,7 +22,7 @@ type Summary struct {
 }
 
 type ListFilter struct {
-	// Search matches the name or the reference (Q-0007 or just 7).
+	// Search matches the reference text, the customer or the number (Q-0007 or just 7).
 	Search string
 	Limit  int
 	Offset int

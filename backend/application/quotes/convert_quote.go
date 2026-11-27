@@ -3,6 +3,7 @@ package quotes
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
@@ -150,8 +151,9 @@ func (uc *ConvertQuoteToSalesOrderUseCase) buildOrder(ctx context.Context, in Co
 		if in.ShippingAddressID != "" {
 			return appoms.CreateSalesOrderInput{}, nil, customersDomain.ErrShippingAddressNotFound
 		}
-		// No customer to name the order: the quote's name says who it's for.
-		order.CustomerNote = fmt.Sprintf("Quote %s — %s", reference, q.Name)
+		// No customer to name the order: the quote's reference text says
+		// who it's for.
+		order.CustomerNote = strings.TrimSuffix(fmt.Sprintf("Quote %s — %s", reference, q.ReferenceText), " — ")
 		return order, q, nil
 	}
 	customer, err := uc.deps.Customers.Execute(ctx, q.Customer.ID)

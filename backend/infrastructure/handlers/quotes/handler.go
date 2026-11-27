@@ -4,6 +4,7 @@ package quotes
 import (
 	"context"
 	"errors"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 	"log"
 	"net/http"
 	"time"
@@ -208,7 +209,18 @@ func bindInput(c *gin.Context) (quotes.Input, bool) {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 		return quotes.Input{}, false
 	}
-	in := quotes.Input{Name: req.Name, DiscountBasisPoints: req.DiscountBasisPoints, Lines: make([]quotes.Line, len(req.Lines))}
+	in := quotes.Input{DiscountBasisPoints: req.DiscountBasisPoints, PricesIncludeTax: req.PricesIncludeTax, Lines: make([]quotes.Line, len(req.Lines))}
+	if req.ReferenceText != nil {
+		in.ReferenceText = *req.ReferenceText
+	}
+	if req.QuoteDate != nil {
+		d := req.QuoteDate.Time
+		in.QuoteDate = &d
+	}
+	if req.ValidUntil != nil {
+		d := req.ValidUntil.Time
+		in.ValidUntil = &d
+	}
 	if req.CurrencyCode != nil {
 		in.CurrencyCode = *req.CurrencyCode
 	}
@@ -224,7 +236,8 @@ func bindInput(c *gin.Context) (quotes.Input, bool) {
 
 func toGenSummary(s quotes.Summary) genquotes.QuoteSummary {
 	return genquotes.QuoteSummary{
-		Id: s.ID, Number: s.Number, Reference: quotes.Reference(s.Number), Name: s.Name, Customer: toGenCustomer(s.Customer),
+		Id: s.ID, Number: s.Number, Reference: quotes.Reference(s.Number), ReferenceText: s.ReferenceText,
+		QuoteDate: openapi_types.Date{Time: s.QuoteDate}, ValidUntil: genDate(s.ValidUntil), Customer: toGenCustomer(s.Customer),
 		CurrencyCode:        s.CurrencyCode,
 		DiscountBasisPoints: s.DiscountBasisPoints, LineCount: s.LineCount, TotalMinorUnits: s.TotalMinorUnits,
 		CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt,
@@ -240,11 +253,20 @@ func toGenQuote(q *quotes.Quote) genquotes.Quote {
 		}
 	}
 	return genquotes.Quote{
-		Id: q.ID, Number: q.Number, Reference: quotes.Reference(q.Number), Name: q.Name, Customer: toGenCustomer(q.Customer),
+		Id: q.ID, Number: q.Number, Reference: quotes.Reference(q.Number), ReferenceText: q.ReferenceText,
+		QuoteDate: openapi_types.Date{Time: q.QuoteDate}, ValidUntil: genDate(q.ValidUntil), PricesIncludeTax: q.PricesIncludeTax,
+		Customer:            toGenCustomer(q.Customer),
 		CurrencyCode:        q.CurrencyCode,
 		DiscountBasisPoints: q.DiscountBasisPoints, LineCount: len(q.Lines), TotalMinorUnits: q.Total(),
 		CreatedAt: q.CreatedAt, UpdatedAt: q.UpdatedAt, Lines: lines,
 	}
+}
+
+func genDate(t *time.Time) *openapi_types.Date {
+	if t == nil {
+		return nil
+	}
+	return &openapi_types.Date{Time: *t}
 }
 
 func toGenCustomer(c *quotes.CustomerRef) *genquotes.QuoteCustomer {
@@ -263,7 +285,7 @@ func mapError(c *gin.Context, err error) error {
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
 	case errors.Is(err, customersDomain.ErrCustomerNotFound):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
-	case errors.Is(err, quotes.ErrNameRequired), errors.Is(err, quotes.ErrNameTooLong),
+	case errors.Is(err, quotes.ErrReferenceTooLong), errors.Is(err, quotes.ErrExpiresBeforeDate),
 		errors.Is(err, quotes.ErrInvalidDiscount), errors.Is(err, quotes.ErrInvalidCurrency),
 		errors.Is(err, quotes.ErrInvalidLine), errors.Is(err, quotes.ErrDuplicateLine), errors.Is(err, quotes.ErrTooManyLines),
 		errors.Is(err, quotes.ErrLineUnavailable), errors.Is(err, quotes.ErrNothingToOrder), errors.Is(err, omsDomain.ErrEmptyLineItems):

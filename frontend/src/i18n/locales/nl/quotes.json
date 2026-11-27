@@ -1,6 +1,6 @@
 {
   "quote": {
-    "empty": "Zoek hierboven en voeg producten toe om een offerte te maken.",
+    "empty": "Voeg producten toe met het zoekveld hieronder.",
     "loadingLine": "Laden…",
     "missingLine": "Geen actief product meer",
     "remove": "{{name}} verwijderen",
@@ -28,7 +28,7 @@
     "search": "Zoek offertes op naam of nummer",
     "empty": "Nog geen opgeslagen offertes.",
     "colReference": "Nummer",
-    "colName": "Naam",
+    "colName": "Kenmerk",
     "colCustomer": "Klant",
     "colLines": "Regels",
     "colDiscount": "Korting",
@@ -103,6 +103,9 @@
     "pricing": "Prijzen",
     "marginTitle": "Marge",
     "share": "Versturen of exporteren",
-    "order": "Verkooporder"
+    "order": "Verkooporder",
+    "validUntil": "Vervaldatum",
+    "reference": "Kenmerk",
+    "referencePlaceholder": "Waar het om gaat"
   }
 }

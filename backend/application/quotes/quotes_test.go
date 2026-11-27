@@ -21,13 +21,13 @@ func ctxFor() context.Context {
 }
 
 func input() quotes.Input {
-	return quotes.Input{Name: "Restaurant Sabor", DiscountBasisPoints: 3000, CurrencyCode: "EUR",
+	return quotes.Input{ReferenceText: "Restaurant Sabor", DiscountBasisPoints: 3000, CurrencyCode: "EUR",
 		Lines: []quotes.Line{{ProductID: "p-1", SKUID: "s-1", Quantity: 100, UnitPriceMinorUnits: 871}}}
 }
 
 func saved() *quotes.Quote {
 	created := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
-	return &quotes.Quote{ID: "q-1", TenantID: "t-1", Number: 3, Name: "Old name", DiscountBasisPoints: 1000, CurrencyCode: "EUR",
+	return &quotes.Quote{ID: "q-1", TenantID: "t-1", Number: 3, ReferenceText: "Old name", QuoteDate: time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC), DiscountBasisPoints: 1000, CurrencyCode: "EUR",
 		Lines:     []quotes.Line{{ProductID: "p-1", SKUID: "s-1", Quantity: 10, UnitPriceMinorUnits: 900}},
 		CreatedBy: "user-0", CreatedAt: created, UpdatedAt: created}
 }
@@ -46,17 +46,17 @@ func TestCreateQuote_storesNumberedQuoteAndRecordsEvent(t *testing.T) {
 	event, err := outbox.Only()
 	require.NoError(t, err)
 	assert.Equal(t, "quotes.quote.created", event.Subject)
-	assert.Equal(t, map[string]any{"number": float64(12), "name": "Restaurant Sabor", "line_count": float64(1), "total_minor_units": float64(87100), "currency_code": "EUR", "customer_id": nil}, event.Data())
+	assert.Equal(t, map[string]any{"number": float64(12), "reference_text": "Restaurant Sabor", "line_count": float64(1), "total_minor_units": float64(87100), "currency_code": "EUR", "customer_id": nil}, event.Data())
 }
 
 func TestCreateQuote_invalidInputStoresNothing(t *testing.T) {
 	repo, outbox := newStubRepo(), &eventrecordtest.Outbox{}
 	in := input()
-	in.Name = ""
+	in.DiscountBasisPoints = -1
 
 	_, err := appquotes.NewCreateQuoteUseCase(nil, repo, newStubCustomers(), outbox).Execute(ctxFor(), in)
 
-	assert.ErrorIs(t, err, quotes.ErrNameRequired)
+	assert.ErrorIs(t, err, quotes.ErrInvalidDiscount)
 	assert.Empty(t, repo.created)
 	assert.Empty(t, outbox.Events)
 }
@@ -77,14 +77,14 @@ func TestUpdateQuote_savesOverAndRecordsChanges(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, int64(3), q.Number)
-	assert.Equal(t, "Restaurant Sabor", q.Name)
+	assert.Equal(t, "Restaurant Sabor", q.ReferenceText)
 	assert.Equal(t, "user-0", q.CreatedBy, "the author stays")
 	require.Len(t, repo.updated, 1)
 	event, err := outbox.Only()
 	require.NoError(t, err)
 	assert.Equal(t, "quotes.quote.updated", event.Subject)
 	assert.Equal(t, map[string][2]any{
-		"name":                  {"Old name", "Restaurant Sabor"},
+		"reference_text":        {"Old name", "Restaurant Sabor"},
 		"discount_basis_points": {float64(1000), float64(3000)},
 		"total_minor_units":     {float64(9000), float64(87100)},
 	}, event.Changes())
@@ -117,7 +117,7 @@ func TestDeleteQuote_deletesAndRecordsEvent(t *testing.T) {
 	event, err := outbox.Only()
 	require.NoError(t, err)
 	assert.Equal(t, "quotes.quote.deleted", event.Subject)
-	assert.Equal(t, map[string]any{"number": float64(3), "name": "Old name"}, event.Data())
+	assert.Equal(t, map[string]any{"number": float64(3), "reference_text": "Old name"}, event.Data())
 }
 
 func TestDeleteQuote_notFound(t *testing.T) {
@@ -130,7 +130,7 @@ func TestGetQuote(t *testing.T) {
 	q, err := appquotes.NewGetQuoteUseCase(newMockGormDB(t), newStubRepo(saved())).Execute(ctxFor(), "q-1")
 
 	require.NoError(t, err)
-	assert.Equal(t, "Old name", q.Name)
+	assert.Equal(t, "Old name", q.ReferenceText)
 }
 
 func TestGetQuote_notFound(t *testing.T) {
@@ -193,7 +193,7 @@ func TestUpdateQuote_changingTheCustomerIsRecorded(t *testing.T) {
 	in := input()
 	id := "c-1"
 	in.CustomerID = &id
-	in.Name, in.DiscountBasisPoints = "Old name", 1000
+	in.ReferenceText, in.DiscountBasisPoints = "Old name", 1000
 	in.Lines = []quotes.Line{{ProductID: "p-1", SKUID: "s-1", Quantity: 10, UnitPriceMinorUnits: 900}}
 
 	q, err := appquotes.NewUpdateQuoteUseCase(newMockGormDB(t), repo, newStubCustomers(), outbox).Execute(ctxFor(), "q-1", in)

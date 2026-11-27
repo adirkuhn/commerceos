@@ -56,7 +56,9 @@ export function draftFromOrder(detail: SalesOrderDetail, rows: Map<string, Price
     warehouseId: o.warehouse_id ?? '', status: o.status, occurredAt: toLocalInput(o.occurred_at), number: o.number ?? '',
     note: o.customer_note ?? '', customerId: o.customer_id ?? null, billing, shipping: same ? {} : (o.shipping ?? {}),
     shippingSameAsBilling: same, lines, shipping_cost: o.shipping_total_minor_units ?? 0,
-    feeLabel: o.fee_label ?? '', fee: o.fee_total_minor_units ?? 0,
+    feeLabel: o.fee_label ?? '', fee: o.fee_total_minor_units ?? 0, customerReference: o.customer_reference ?? '',
+    // The lines say how the order was priced.
+    pricesIncludeTax: detail.line_items[0]?.total_includes_tax,
   }
 }
 

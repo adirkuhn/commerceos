@@ -6,6 +6,7 @@ import type { PriceListQuery, PriceListRow } from '../../pricelist/types'
 
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 'tok' }) }))
 vi.mock('../../settings/company/api', () => ({ getCompanyProfile: vi.fn(async () => ({ legal_name: 'Example Shop B.V.', address: {} })) }))
+vi.mock('../../customers/api', () => ({ getCustomer: vi.fn(async () => ({ id: 'c-1', billing: {} })), listShippingAddresses: vi.fn(async () => []) }))
 vi.mock('../../inventory/api', () => ({ listWarehouses: vi.fn(async () => [{ id: 'wh-1', name: 'Amsterdam' }]) }))
 vi.mock('../../oms/api', () => ({ listSalesOrders: vi.fn(async () => ({ salesOrders: [], total: 0 })) }))
 vi.mock('../../pricelist/api', () => ({ listPriceList: vi.fn(), setAutomaticCostPrice: vi.fn() }))
@@ -59,13 +60,16 @@ function renderPage(url: string) {
 }
 
 describe('quote editor', () => {
-  it('draws the quote as a sheet: who it is for, its name, lines and total; margin and actions beside it', async () => {
+  it('draws the quote as a sheet: sender, who it is for, its details, lines and summary; margin and actions beside it', async () => {
     renderPage(`/quotes/new?lines=${P1}.s-fei.2`)
 
     const sheet = screen.getByRole('article', { name: 'Quote' })
     expect(within(sheet).getByText('Quote for')).toBeInTheDocument()
     expect(within(sheet).getByText('Set when saved')).toBeInTheDocument()
-    expect(within(sheet).getByRole('textbox', { name: 'Quote name' })).toBeInTheDocument()
+    expect(await within(sheet).findByText('Example Shop B.V.')).toBeInTheDocument()
+    expect(within(sheet).getByRole('textbox', { name: 'Reference' })).toBeInTheDocument()
+    expect(within(sheet).getByLabelText('Valid until')).toBeInTheDocument()
+    expect(within(sheet).getByRole('checkbox', { name: 'Prices include VAT' })).toBeChecked()
     await within(sheet).findByTestId('quote-line-s-fei')
     expect(within(sheet).getByTestId('quote-total')).toHaveTextContent('€19.36')
     const rail = screen.getByRole('complementary')

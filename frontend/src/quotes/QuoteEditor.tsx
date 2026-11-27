@@ -16,7 +16,7 @@ import { useQuoteOrders } from './hooks/useQuoteOrders'
 import { usePriceList } from '../pricelist/hooks/usePriceList'
 import { useQuoteLines } from './hooks/useQuoteLines'
 import { useSavedQuote } from './hooks/useSavedQuotes'
-import { applyDiscount, listPrice, parseDiscount, quoteTotals, type PricedLine } from '../pricelist/pricing'
+import { parseDiscount, quoteTotals, type PricedLine } from '../pricelist/pricing'
 import { productName, quoteCsv, type ExportLine } from './quoteCsv'
 import { QuoteLineRow } from './QuoteLineRow'
 import { openQuoteDocument } from './openQuoteDocument'
@@ -26,8 +26,24 @@ import { MoneybirdDocumentCard } from '../moneybird/MoneybirdDocumentCard'
 import { MissingVatWarning } from '../tax/MissingVatWarning'
 import { ProductPriceSearch } from '../pricelist/ProductPriceSearch'
 import { createQuote, updateQuote } from './quotesApi'
-import { DocumentLayout, LinesHeader, MetaRow, RailSection, Sheet, SheetCaption, SheetHead, SheetTotals, TotalRow, lineGrid, paperInput } from '../documents/DocumentSheet'
-import { buildQuoteInput, isSameQuote, savedQuoteInput, savedQuotePath } from './savedQuote'
+import { DocumentLayout, LinesHeader, MetaRow, RailSection, Sheet, SheetCaption, SheetHead, lineGrid, paperInput } from '../documents/DocumentSheet'
+import { buildQuoteInput, isSameQuote, quotedListPrice, savedQuoteInput, savedQuotePath, type QuoteDetails } from './savedQuote'
+import { AddressBlock, SenderBlock, SummaryBlock } from '../documents/DocumentBlocks'
+import { billingLines, useCustomerBilling } from '../documents/useCustomerBilling'
+import { totals as vatTotals } from '../invoices/numbers'
+
+const DEFAULT_VALID_DAYS = 14
+
+function todayISO(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+function addDays(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + days)
+  return d.toISOString().slice(0, 10)
+}
 import type { PriceListRow } from '../pricelist/types'
 
 // A B2B quote, edited on its sheet as the customer will see it: lines at
@@ -48,13 +64,22 @@ export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteI
   const pricesIncludeTax = data?.pricesIncludeTax ?? true
 
   const saved = useSavedQuote(token, quoteId)
-  const [name, setName] = useState('')
+  const [referenceText, setReferenceText] = useState('')
   const [customer, setCustomer] = useState<PickedCustomer | null>(null)
+  const [quoteDate, setQuoteDate] = useState(todayISO)
+  const [validUntil, setValidUntil] = useState(() => addDays(todayISO(), DEFAULT_VALID_DAYS))
+  // The quote's VAT mode; until chosen or loaded, the shop's.
+  const [inclChoice, setInclChoice] = useState<boolean | null>(null)
   useEffect(() => {
     if (!saved.data) return
-    setName(saved.data.name)
+    setReferenceText(saved.data.reference_text)
     setCustomer(saved.data.customer)
+    setQuoteDate(saved.data.quote_date)
+    setValidUntil(saved.data.valid_until ?? '')
+    setInclChoice(saved.data.prices_include_tax)
   }, [saved.data])
+  const incl = inclChoice ?? pricesIncludeTax
+  const billing = useCustomerBilling(token, customer?.id ?? null)
   // A bare /quotes/<id> link (the order page's "From quote") carries no
   // lines: open the quote as saved.
   const [searchParams] = useSearchParams()
@@ -71,10 +96,11 @@ export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteI
   const { warehouses } = useWarehouses(token)
   const orders = useQuoteOrders(token, quoteId)
   const [saveError, setSaveError] = useState('')
-  const input = buildQuoteInput(name, customer?.id ?? null, discount, quote.lines, rowBySku, saved.data?.currency_code)
+  const details: QuoteDetails = { referenceText, customerId: customer?.id ?? null, quoteDate, validUntil, pricesIncludeTax: incl }
+  const input = buildQuoteInput(details, discount, quote.lines, rowBySku, pricesIncludeTax, saved.data?.currency_code)
   const dirty = quoteId
     ? saved.data !== null && !isSameQuote(input, savedQuoteInput(saved.data))
-    : quote.lines.length > 0 || name.trim() !== '' || customer !== null
+    : quote.lines.length > 0 || referenceText.trim() !== '' || customer !== null
 
   async function persist(asNew: boolean) {
     setSaving(true)
@@ -92,16 +118,20 @@ export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteI
 
   function startNew() {
     navigate('/quotes/new')
-    setName('')
+    setReferenceText('')
     setCustomer(null)
+    setQuoteDate(todayISO())
+    setValidUntil(addDays(todayISO(), DEFAULT_VALID_DAYS))
+    setInclChoice(null)
     setSaveError('')
   }
 
   const priced: (PricedLine & { skuId: string })[] = quote.lines.flatMap(line => {
     const row = rowBySku.get(line.skuId)
-    return row ? [{ skuId: line.skuId, row, quantity: line.quantity, unitPrice: line.unitPrice ?? applyDiscount(listPrice(row), discount) }] : []
+    return row ? [{ skuId: line.skuId, row, quantity: line.quantity, unitPrice: line.unitPrice ?? quotedListPrice(row, discount, pricesIncludeTax, incl) }] : []
   })
-  const totals = quoteTotals(priced, pricesIncludeTax)
+  const totals = quoteTotals(priced, incl)
+  const summary = vatTotals(priced.map(l => ({ quantity_milli: l.quantity * 1000, unit_price_minor: l.unitPrice, vat_rate_basis_points: l.row.tax_rate_basis_points })), incl)
   const currency = priced[0]?.row.currency_code ?? ''
 
   const exportLines: ExportLine[] = priced.map(l => ({
@@ -122,7 +152,7 @@ export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteI
     try {
       await openQuoteDocument(token, {
         reference: saved.data && saved.data.id === quoteId ? saved.data.reference : null,
-        name, customerName: customer?.name ?? null, date: formatDate(new Date().toISOString()), currency, lines: exportLines,
+        name: referenceText, customerName: customer?.name ?? null, date: formatDate(new Date().toISOString()), currency, lines: exportLines,
       })
     } catch (e) {
       setPdfError(apiErrorText(e) ?? t('quote.saveFailed'))
@@ -142,7 +172,7 @@ export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteI
       )}
       <QuoteSaveBar
         reference={savedHere?.reference ?? null}
-        name={name} dirty={dirty} saving={saving}
+        dirty={dirty} saving={saving}
         error={saveError || (quoteId && saved.error) || ''}
         onSave={() => persist(false)} onSaveAsNew={() => persist(true)} onNew={startNew} onClose={onClose}
       />
@@ -157,28 +187,29 @@ export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteI
           </>}
           sheet={
             <Sheet label={t('sheet.label')}>
+              <SenderBlock token={token} />
               <SheetHead
-                recipient={<>
+                recipient={<section aria-label={t('sheet.quoteFor')}>
                   <SheetCaption>{t('sheet.quoteFor')}</SheetCaption>
-                  <CustomerPicker token={token} value={customer} onChange={setCustomer} />
-                </>}
+                  {customer
+                    ? <AddressBlock name={customer.name} lines={billingLines(billing)} onChange={() => setCustomer(null)} />
+                    : <CustomerPicker token={token} value={null} onChange={setCustomer} />}
+                </section>}
                 meta={<>
                   <MetaRow label={t('sheet.number')}>
                     <span className="inline-block py-1 font-mono text-ink">{savedHere?.reference ?? <span className="font-sans text-ink-4">{t('sheet.setWhenSaved')}</span>}</span>
                   </MetaRow>
-                  <MetaRow label={t('sheet.date')}>
-                    <span className="inline-block py-1 text-ink">{formatDate(savedHere?.created_at ?? new Date().toISOString())}</span>
+                  <MetaRow label={t('sheet.date')} htmlFor="quote-date">
+                    <input id="quote-date" type="date" required value={quoteDate} onChange={e => setQuoteDate(e.target.value)} className={clsx(paperInput, 'text-right')} />
+                  </MetaRow>
+                  <MetaRow label={t('sheet.validUntil')} htmlFor="quote-valid-until">
+                    <input id="quote-valid-until" type="date" min={quoteDate} value={validUntil} onChange={e => setValidUntil(e.target.value)} className={clsx(paperInput, 'text-right')} />
+                  </MetaRow>
+                  <MetaRow label={t('sheet.reference')} htmlFor="quote-reference">
+                    <input id="quote-reference" value={referenceText} maxLength={200} onChange={e => setReferenceText(e.target.value)}
+                      placeholder={t('sheet.referencePlaceholder')} className={clsx(paperInput, 'text-right')} />
                   </MetaRow>
                 </>}
-              />
-              <input
-                value={name}
-                onChange={e => setName(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter' && name.trim() !== '') void persist(false) }}
-                placeholder={t('quote.namePlaceholder')}
-                aria-label={t('quote.name')}
-                maxLength={200}
-                className={clsx(paperInput, 'text-lg font-semibold')}
               />
               <div>
                 <LinesHeader product={t('priceList:col.product')} quantity={t('priceList:col.quantity')}
@@ -198,8 +229,8 @@ export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteI
                     )
                   }
                   return (
-                    <QuoteLineRow key={line.skuId} token={token} line={line} onCostSaved={refresh} row={row} pricesIncludeTax={pricesIncludeTax}
-                      discountedPrice={applyDiscount(listPrice(row), discount)}
+                    <QuoteLineRow key={line.skuId} token={token} line={line} onCostSaved={refresh} row={row} pricesIncludeTax={incl}
+                      discountedPrice={quotedListPrice(row, discount, pricesIncludeTax, incl)}
                       onQuantity={q => quote.setQuantity(line.skuId, q)}
                       onUnitPrice={p => quote.setUnitPrice(line.skuId, p)}
                       onRemove={() => quote.remove(line.skuId)} />
@@ -211,10 +242,8 @@ export function QuoteEditor({ token, quoteId, onClose }: { token: string; quoteI
                     onAdd={(row: PriceListRow) => quote.add(row.product_id, row.sku_id)} />
                 </div>
               </div>
-              <SheetTotals>
-                <TotalRow label={t('quote.total')} grand testId="quote-total"><Money minor={totals.total} currency={currency} /></TotalRow>
-                <dd className="col-span-2 text-right text-2xs text-ink-4">{pricesIncludeTax ? t('sheet.pricesInclude') : t('sheet.pricesExclude')}</dd>
-              </SheetTotals>
+              <SummaryBlock currency={currency} net={summary.net_minor} byRate={summary.by_rate} gross={summary.gross_minor}
+                inclusive={incl} onInclusive={setInclChoice} testIds={{ total: 'quote-total' }} />
             </Sheet>
           }
           rail={<>

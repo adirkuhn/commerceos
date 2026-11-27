@@ -3,6 +3,7 @@ package oms
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
@@ -16,14 +17,15 @@ import (
 // order: everything it shows, lines included. An empty Number keeps the
 // order's own.
 type EditSalesOrderInput struct {
-	ID           string
-	Number       string
-	WarehouseID  string
-	CustomerID   *string
-	Billing      omsDomain.Address
-	Shipping     omsDomain.Address
-	CustomerNote string
-	OccurredAt   time.Time
+	ID                string
+	Number            string
+	WarehouseID       string
+	CustomerID        *string
+	Billing           omsDomain.Address
+	Shipping          omsDomain.Address
+	CustomerNote      string
+	CustomerReference string
+	OccurredAt        time.Time
 
 	ShippingTotalMinorUnits int64
 	FeeLabel                string
@@ -151,6 +153,7 @@ func (uc *EditSalesOrderUseCase) replace(ctx context.Context, before omsDomain.S
 		after.Number = in.Number
 	}
 	after.WarehouseID, after.CustomerID, after.Billing, after.Shipping, after.CustomerNote = in.WarehouseID, in.CustomerID, in.Billing, in.Shipping, in.CustomerNote
+	after.CustomerReference = strings.TrimSpace(in.CustomerReference)
 	after.ShippingTotalMinorUnits, after.FeeLabel, after.FeeTotalMinorUnits = in.ShippingTotalMinorUnits, in.FeeLabel, in.FeeTotalMinorUnits
 	after.TaxTotalMinorUnits, after.TotalMinorUnits = in.TaxTotalMinorUnits, in.TotalMinorUnits
 	if !in.OccurredAt.IsZero() {
@@ -159,7 +162,7 @@ func (uc *EditSalesOrderUseCase) replace(ctx context.Context, before omsDomain.S
 	after.UpdatedAt = time.Now()
 
 	fields := map[string]any{
-		"warehouse_id": after.WarehouseID, "customer_id": after.CustomerID, "customer_note": after.CustomerNote, "occurred_at": after.OccurredAt,
+		"warehouse_id": after.WarehouseID, "customer_id": after.CustomerID, "customer_note": after.CustomerNote, "customer_reference": after.CustomerReference, "occurred_at": after.OccurredAt,
 		"shipping_total_minor_units": after.ShippingTotalMinorUnits, "fee_label": after.FeeLabel, "fee_total_minor_units": after.FeeTotalMinorUnits,
 		"tax_total_minor_units": after.TaxTotalMinorUnits, "total_minor_units": after.TotalMinorUnits, "updated_at": after.UpdatedAt,
 	}

@@ -363,9 +363,9 @@ Payload (`events.EntityAction`):
 | Subject | Kind | Description | Payload |
 |---|---|---|---|
 | `quotes.quote.converted` | action | A sales order was created from a quote (it can happen more than once). data: sales_order_id, number, needs_stock_review. | envelope |
-| `quotes.quote.created` | action | A B2B quote was saved for the first time. data: number, name, line_count, total_minor_units, currency_code, customer_id. | envelope |
-| `quotes.quote.deleted` | action | A saved B2B quote was deleted. data: number, name. | envelope |
-| `quotes.quote.updated` | action | A saved B2B quote was saved over (changes: name, customer_id, discount_basis_points, currency_code, line_count, total_minor_units). | envelope |
+| `quotes.quote.created` | action | A B2B quote was saved for the first time. data: number, reference_text, line_count, total_minor_units, currency_code, customer_id. | envelope |
+| `quotes.quote.deleted` | action | A saved B2B quote was deleted. data: number, reference_text. | envelope |
+| `quotes.quote.updated` | action | A saved B2B quote was saved over (changes: reference_text, quote_date, valid_until, prices_include_tax, customer_id, discount_basis_points, currency_code, line_count, total_minor_units). | envelope |
 
 ### reviews
 

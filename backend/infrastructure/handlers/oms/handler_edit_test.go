@@ -46,8 +46,8 @@ func newEditRouter(edit *stubEditSalesOrder) *gin.Engine {
 
 func editBody() map[string]any {
 	return map[string]any{
-		"warehouse_id": "wh-1", "occurred_at": "2026-10-26T10:00:00Z", "customer_note": "Back door",
-		"billing":                    map[string]any{"company": "Claus Hoofddorp B.V."},
+		"warehouse_id": "wh-1", "occurred_at": "2026-10-26T10:00:00Z", "customer_note": "Back door", "customer_reference": " PO-7 ",
+		"billing":                    map[string]any{"company": "Example Shop B.V."},
 		"shipping_total_minor_units": 799, "tax_total_minor_units": 489, "total_minor_units": 5882,
 		"line_items": []map[string]any{{"sku_id": "sku-1", "name": "Chá Mate", "quantity": 17, "price_minor_units": 299,
 			"total_minor_units": 5083, "total_tax_minor_units": 420, "total_includes_tax": true}},
@@ -62,7 +62,8 @@ func TestEditSalesOrder_replacesTheOrder(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.Equal(t, "so-1", edit.gotInput.ID)
 	assert.Equal(t, "Back door", edit.gotInput.CustomerNote)
-	assert.Equal(t, "Claus Hoofddorp B.V.", edit.gotInput.Billing.Company)
+	assert.Equal(t, " PO-7 ", edit.gotInput.CustomerReference, "trimmed by the use case")
+	assert.Equal(t, "Example Shop B.V.", edit.gotInput.Billing.Company)
 	assert.Equal(t, int64(489), edit.gotInput.TaxTotalMinorUnits)
 	require.Len(t, edit.gotInput.LineItems, 1)
 	assert.Equal(t, int64(420), edit.gotInput.LineItems[0].TotalTaxMinorUnits)

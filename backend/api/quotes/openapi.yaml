@@ -24,7 +24,7 @@ paths:
           schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
         - name: search
           in: query
-          description: Matches the name, or the number (Q-0007 or 7).
+          description: Matches the reference text, the customer, or the number (Q-0007 or 7).
           schema: { type: string, maxLength: 200 }
       responses:
         '200':
@@ -69,7 +69,7 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
     put:
       operationId: updateQuote
-      summary: Save over a quote -- name, discount and every line are replaced
+      summary: Save over a quote -- its details, discount and every line are replaced
       parameters:
         - $ref: '#/components/parameters/id'
       requestBody:
@@ -187,9 +187,12 @@ components:
 
     QuoteInput:
       type: object
-      required: [name, discount_basis_points, lines]
+      required: [discount_basis_points, lines, prices_include_tax]
       properties:
-        name: { type: string, minLength: 1, maxLength: 200 }
+        reference_text: { type: string, maxLength: 200, description: What the quote is about, in the shop's words; optional. }
+        quote_date: { type: string, format: date, description: Omitted keeps the quote's date (today for a new one). }
+        valid_until: { type: string, format: date, nullable: true, description: The last day the offer stands; not before the quote date. }
+        prices_include_tax: { type: boolean, description: The lines' prices include VAT. }
         customer_id:
           type: string
           format: uuid
@@ -229,12 +232,14 @@ components:
 
     QuoteSummary:
       type: object
-      required: [id, number, reference, name, customer, currency_code, discount_basis_points, line_count, total_minor_units, created_at, updated_at]
+      required: [id, number, reference, reference_text, quote_date, valid_until, customer, currency_code, discount_basis_points, line_count, total_minor_units, created_at, updated_at]
       properties:
         id: { type: string }
         number: { type: integer, format: int64 }
         reference: { type: string, description: 'Shown number, e.g. Q-0007.' }
-        name: { type: string }
+        reference_text: { type: string }
+        quote_date: { type: string, format: date }
+        valid_until: { type: string, format: date, nullable: true }
         customer:
           allOf: [{ $ref: '#/components/schemas/QuoteCustomer' }]
           nullable: true
@@ -249,8 +254,9 @@ components:
       allOf:
         - $ref: '#/components/schemas/QuoteSummary'
         - type: object
-          required: [lines]
+          required: [lines, prices_include_tax]
           properties:
+            prices_include_tax: { type: boolean }
             lines:
               type: array
               items: { $ref: '#/components/schemas/QuoteLine' }

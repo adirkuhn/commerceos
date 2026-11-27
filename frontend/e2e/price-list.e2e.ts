@@ -95,7 +95,7 @@ test('price list: set cost, save a quote, reopen and delete it', async ({ page, 
 
     await page.goto(`/quotes/new?discount=10&lines=${product.id}.${sku.id}.20`)
     const quoteName = `E2E customer ${stamp}`
-    await page.getByRole('textbox', { name: 'Quote name' }).fill(quoteName)
+    await page.getByRole('textbox', { name: 'Reference' }).fill(quoteName)
     await page.getByRole('button', { name: 'Save', exact: true }).click()
     const reference = await page.getByTestId('quote-reference').textContent()
     expect(reference).toMatch(/^Q-\d{4,}$/)
@@ -106,7 +106,8 @@ test('price list: set cost, save a quote, reopen and delete it', async ({ page, 
     const saved = page.getByTestId(`saved-quote-${reference}`)
     await expect(saved).toContainText('€180.00')
     await saved.getByRole('button', { name: `Open ${reference}` }).click()
-    await expect(page.getByTestId(`quote-line-${sku.id}`).getByRole('textbox', { name: `Unit price ${code}` })).toHaveValue('9.00')
+    // Reopening loads the quote, then its prices: give it time.
+    await expect(page.getByTestId(`quote-line-${sku.id}`).getByRole('textbox', { name: `Unit price ${code}` })).toHaveValue('9.00', { timeout: 15000 })
 
     await page.getByRole('button', { name: 'All quotes' }).click()
     await page.getByRole('textbox', { name: /search quotes/i }).fill(quoteName)
@@ -137,7 +138,7 @@ test('quotes: convert to a sales order, short stock goes to Stock issues', async
   })
 
   await page.goto(`/quotes/new?lines=${product.id}.${sku.id}.8`)
-  await page.getByRole('textbox', { name: 'Quote name' }).fill(`E2E convert ${stamp}`)
+  await page.getByRole('textbox', { name: 'Reference' }).fill(`E2E convert ${stamp}`)
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByTestId('quote-reference')).toBeVisible()
   const quoteUrl = page.url()

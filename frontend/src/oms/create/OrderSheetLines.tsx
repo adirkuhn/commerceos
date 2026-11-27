@@ -6,18 +6,21 @@ import { Money } from '../../format/amountVisibility'
 import { ProductPriceSearch } from '../../pricelist/ProductPriceSearch'
 import { MoneyField } from './MoneyField'
 import { addLine, type DraftLine } from './orderDraft'
+import type { PriceListRow } from '../../pricelist/types'
 
 const INPUT = 'px-2 py-1 text-xs text-right tabular-nums rounded-md bg-raised border text-ink outline-none focus:ring-1 focus:ring-focus'
 
 // The order's lines on its sheet: product (with its stock in grey, which
 // only the shop sees), quantity, unit price and amount; products are added
 // from the search under the last line.
-export function OrderSheetLines({ token, lines, lineTotals, currency, onChange }: {
+export function OrderSheetLines({ token, lines, lineTotals, currency, onChange, priceOf }: {
   token: string
   lines: DraftLine[]
   lineTotals: number[]
   currency: string
   onChange: (lines: DraftLine[]) => void
+  // A product's price in the order's VAT mode.
+  priceOf?: (row: PriceListRow) => number
 }) {
   const { t } = useTranslation(['orders', 'common'])
   const edit = (key: string, patch: Partial<DraftLine>) => onChange(lines.map(l => (l.key === key ? { ...l, ...patch } : l)))
@@ -58,7 +61,7 @@ export function OrderSheetLines({ token, lines, lineTotals, currency, onChange }
         )
       })}
       <div className="pt-3">
-        <ProductPriceSearch token={token} onAdd={row => onChange(addLine(lines, row))} />
+        <ProductPriceSearch token={token} onAdd={row => onChange(addLine(lines, row, priceOf?.(row)))} />
       </div>
     </div>
   )

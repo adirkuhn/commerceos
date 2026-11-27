@@ -30,7 +30,7 @@ func (uc *DeleteQuoteUseCase) Execute(ctx context.Context, id string) error {
 		if err := uc.repo.Delete(ctx, id); err != nil {
 			return err
 		}
-		return eventrecord.Record(ctx, uc.outbox, events.QuoteDeleted, id, eventrecord.Data{"number": q.Number, "name": q.Name})
+		return eventrecord.Record(ctx, uc.outbox, events.QuoteDeleted, id, eventrecord.Data{"number": q.Number, "reference_text": q.ReferenceText})
 	})
 	if err != nil {
 		return fmt.Errorf("deleteQuote: %w", err)

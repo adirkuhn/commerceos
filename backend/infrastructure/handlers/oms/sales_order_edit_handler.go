@@ -30,6 +30,7 @@ func (h *Handler) EditSalesOrder(c *gin.Context, id genoms.Id) {
 	result, err := h.editSalesOrder.Execute(c.Request.Context(), appoms.EditSalesOrderInput{
 		ID: id, Number: strOrEmpty(req.Number), WarehouseID: req.WarehouseId, CustomerID: req.CustomerId,
 		Billing: fromGenAddress(req.Billing), Shipping: fromGenAddress(req.Shipping), CustomerNote: strOrEmpty(req.CustomerNote),
+		CustomerReference:       strOrEmpty(req.CustomerReference),
 		ShippingTotalMinorUnits: int64OrZero(req.ShippingTotalMinorUnits), FeeLabel: strOrEmpty(req.FeeLabel),
 		FeeTotalMinorUnits: int64OrZero(req.FeeTotalMinorUnits), TaxTotalMinorUnits: int64OrZero(req.TaxTotalMinorUnits),
 		TotalMinorUnits: int64OrZero(req.TotalMinorUnits), OccurredAt: req.OccurredAt, LineItems: fromGenCreateLineItems(req.LineItems),

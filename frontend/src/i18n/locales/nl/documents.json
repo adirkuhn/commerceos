@@ -1,0 +1,20 @@
+{
+  "sender": {
+    "kvk": "KvK",
+    "vat": "Btw",
+    "iban": "IBAN",
+    "missing": "Hier komen je bedrijfsgegevens.",
+    "add": "Vul ze in bij Instellingen → Bedrijf"
+  },
+  "contact": {
+    "change": "Wijzigen",
+    "editAddress": "Adres voor dit document aanpassen",
+    "doneEditing": "Klaar"
+  },
+  "summary": {
+    "subtotal": "Subtotaal",
+    "vat": "Btw {{rate}}",
+    "total": "Totaal",
+    "pricesIncludeVat": "Prijzen inclusief btw"
+  }
+}

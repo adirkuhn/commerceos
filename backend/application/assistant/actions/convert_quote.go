@@ -155,7 +155,7 @@ func (a *ConvertQuoteAction) Prepare(ctx context.Context, args json.RawMessage) 
 	}
 
 	preview := convertPreview{
-		QuoteID: q.ID, QuoteRef: quotes.Reference(q.Number), Name: q.Name, LineCount: len(q.Lines),
+		QuoteID: q.ID, QuoteRef: quotes.Reference(q.Number), Name: q.ReferenceText, LineCount: len(q.Lines),
 		TotalMinorUnits: q.Total(), CurrencyCode: q.CurrencyCode, WarehouseID: warehouseID,
 		Warehouses: make([]warehousePreview, len(warehouses)), Shortfall: []shortfallPreview{},
 	}

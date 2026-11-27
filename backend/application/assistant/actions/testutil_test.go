@@ -61,7 +61,7 @@ func (s *stubCreateQuote) Execute(_ context.Context, in quotes.Input) (*quotes.Q
 	if s.err != nil {
 		return nil, s.err
 	}
-	return &quotes.Quote{ID: "q-1", Number: 12, Name: in.Name}, nil
+	return &quotes.Quote{ID: "q-1", Number: 12, ReferenceText: in.ReferenceText}, nil
 }
 
 type stubGetQuote struct {

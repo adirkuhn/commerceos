@@ -53,7 +53,7 @@ export function SavedQuotesList({ token, onOpen, onNew }: { token: string; onOpe
 
   async function remove(q: SavedQuoteSummary) {
     const ok = await confirm({
-      title: t('list.deleteTitle', { reference: q.reference, name: q.name }),
+      title: t('list.deleteTitle', { reference: q.reference, name: q.reference_text || q.customer?.name || '' }),
       message: t('list.deleteMessage'), confirmLabel: t('list.deleteConfirm'), destructive: true,
     })
     if (!ok) return
@@ -109,7 +109,7 @@ export function SavedQuotesList({ token, onOpen, onNew }: { token: string; onOpe
                 <td className="px-3 py-2 font-mono text-ink-2">{q.reference}</td>
                 <td className="px-3 py-2">
                   <button onClick={() => open(q.id)} disabled={busyId !== null} className="font-medium text-ink hover:underline text-left">
-                    {q.name}
+                    {q.reference_text || '—'}
                   </button>
                 </td>
                 <td className="px-3 py-2 text-ink-2">{q.customer?.name ?? '—'}</td>

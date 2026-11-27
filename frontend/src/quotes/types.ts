@@ -20,7 +20,11 @@ export interface SavedQuoteSummary {
   id: string
   number: number
   reference: string
-  name: string
+  // What the quote is about, in the shop's words; may be empty.
+  reference_text: string
+  quote_date: string
+  // The last day the offer stands.
+  valid_until: string | null
   customer: QuoteCustomer | null
   currency_code: string
   discount_basis_points: number
@@ -39,11 +43,15 @@ export interface SavedQuoteLine {
 }
 
 export interface SavedQuote extends SavedQuoteSummary {
+  prices_include_tax: boolean
   lines: SavedQuoteLine[]
 }
 
 export interface QuoteInput {
-  name: string
+  reference_text: string
+  quote_date?: string
+  valid_until: string | null
+  prices_include_tax: boolean
   customer_id?: string | null
   discount_basis_points: number
   currency_code?: string

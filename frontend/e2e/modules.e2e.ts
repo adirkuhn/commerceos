@@ -4,7 +4,14 @@ import { test, expect, api, mintToken, API_BASE_URL } from './fixtures'
 // menu, its page URLs show not-found and its API answers 404; turning it
 // back on brings everything back. Restores the module whatever happens.
 test.describe('modules', () => {
+  // Both tests switch modules of the one shop: never at the same time.
+  test.describe.configure({ mode: 'serial' })
+  test.beforeEach(async ({ request }) => {
+    await api(request, mintToken(), '/settings/modules/sales', { method: 'PUT', body: { enabled: true } })
+    await api(request, mintToken(), '/settings/modules/marketing', { method: 'PUT', body: { enabled: true } })
+  })
   test.afterEach(async ({ request }) => {
+    await api(request, mintToken(), '/settings/modules/sales', { method: 'PUT', body: { enabled: true } })
     await api(request, mintToken(), '/settings/modules/marketing', { method: 'PUT', body: { enabled: true } })
   })
 

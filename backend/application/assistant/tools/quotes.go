@@ -120,7 +120,7 @@ func (t *GetQuoteTool) Call(ctx context.Context, raw json.RawMessage) (string, e
 		CreatedAt           string             `json:"created_at"`
 		UpdatedAt           string             `json:"updated_at"`
 	}{
-		ID: q.ID, AdminPath: adminPath(quotePage, q.ID), Number: q.Number, Reference: quotes.Reference(q.Number), Name: q.Name, CurrencyCode: q.CurrencyCode, DiscountBasisPoints: q.DiscountBasisPoints,
+		ID: q.ID, AdminPath: adminPath(quotePage, q.ID), Number: q.Number, Reference: quotes.Reference(q.Number), Name: q.ReferenceText, CurrencyCode: q.CurrencyCode, DiscountBasisPoints: q.DiscountBasisPoints,
 		Lines: make([]quoteLineView, 0, len(q.Lines)), TotalMinorUnits: q.Total(),
 		CreatedAt: formatTime(q.CreatedAt), UpdatedAt: formatTime(q.UpdatedAt),
 	}
@@ -175,7 +175,7 @@ func (t *ListQuotesTool) Call(ctx context.Context, raw json.RawMessage) (string,
 		Quotes []quoteHit `json:"quotes"`
 	}{Total: res.Total, Quotes: make([]quoteHit, 0, len(res.Quotes))}
 	for _, q := range res.Quotes {
-		hit := quoteHit{ID: q.ID, AdminPath: adminPath(quotePage, q.ID), Number: q.Number, Name: q.Name, LineCount: q.LineCount, TotalMinorUnits: q.TotalMinorUnits,
+		hit := quoteHit{ID: q.ID, AdminPath: adminPath(quotePage, q.ID), Number: q.Number, Name: q.ReferenceText, LineCount: q.LineCount, TotalMinorUnits: q.TotalMinorUnits,
 			CurrencyCode: q.CurrencyCode, UpdatedAt: formatTime(q.UpdatedAt)}
 		if q.Customer != nil {
 			hit.CustomerName = q.Customer.Name

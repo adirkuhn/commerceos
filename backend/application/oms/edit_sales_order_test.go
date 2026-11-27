@@ -42,9 +42,9 @@ func (f *editFixture) run(t *testing.T, transactions int, in appoms.EditSalesOrd
 func editInput(lines ...appoms.CreateSalesOrderLineItemInput) appoms.EditSalesOrderInput {
 	return appoms.EditSalesOrderInput{
 		ID: "so-1", WarehouseID: "wh-1", OccurredAt: time.Now(),
-		Billing:                 omsDomain.Address{Company: "Claus Hoofddorp B.V.", City: "Hoofddorp"},
-		Shipping:                omsDomain.Address{Company: "Claus Hoofddorp B.V.", City: "Hoofddorp"},
-		ShippingTotalMinorUnits: 799, TaxTotalMinorUnits: 489, TotalMinorUnits: 5882, CustomerNote: "Back door",
+		Billing:                 omsDomain.Address{Company: "Example Shop B.V.", City: "Utrecht"},
+		Shipping:                omsDomain.Address{Company: "Example Shop B.V.", City: "Utrecht"},
+		ShippingTotalMinorUnits: 799, TaxTotalMinorUnits: 489, TotalMinorUnits: 5882, CustomerNote: "Back door", CustomerReference: " PO-7 ",
 		LineItems: lines,
 	}
 }
@@ -66,7 +66,8 @@ func TestEditSalesOrder_replacesLinesAndTotalsOfAPendingOrder(t *testing.T) {
 	assert.Equal(t, int64(489), f.orders.gotUpdateFields["tax_total_minor_units"])
 	assert.Equal(t, int64(5882), f.orders.gotUpdateFields["total_minor_units"])
 	assert.Equal(t, "Back door", f.orders.gotUpdateFields["customer_note"])
-	assert.Equal(t, "Claus Hoofddorp B.V.", f.orders.gotUpdateFields["billing_company"])
+	assert.Equal(t, "PO-7", f.orders.gotUpdateFields["customer_reference"], "trimmed")
+	assert.Equal(t, "Example Shop B.V.", f.orders.gotUpdateFields["billing_company"])
 	assert.NotContains(t, f.orders.gotUpdateFields, "number", "an empty number keeps the order's own")
 	assert.Equal(t, "CO-1001", res.SalesOrder.Number)
 	assert.Equal(t, int64(5882), res.SalesOrder.TotalMinorUnits)

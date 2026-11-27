@@ -87,6 +87,7 @@ type quotePayload struct {
 	Name                string             `json:"name"`
 	DiscountBasisPoints int                `json:"discount_basis_points"`
 	CurrencyCode        string             `json:"currency_code"`
+	PricesIncludeTax    bool               `json:"prices_include_tax"`
 	Lines               []quotePayloadLine `json:"lines"`
 }
 
@@ -144,7 +145,7 @@ func (a *CreateQuoteAction) Prepare(ctx context.Context, args json.RawMessage) (
 		rows[r.SKUID] = r
 	}
 
-	payload := quotePayload{Name: in.Name, DiscountBasisPoints: bp}
+	payload := quotePayload{Name: in.Name, DiscountBasisPoints: bp, PricesIncludeTax: priced.PricesIncludeTax}
 	preview := quotePreview{Name: in.Name, DiscountBasisPoints: bp, PricesIncludeTax: priced.PricesIncludeTax}
 	for i, l := range in.Lines {
 		row, ok := rows[l.SKUID]
@@ -238,7 +239,7 @@ func productIDs(lines []quoteLineArgs) []string {
 }
 
 func (p quotePayload) input() quotes.Input {
-	in := quotes.Input{CustomerID: p.CustomerID, Name: p.Name, DiscountBasisPoints: p.DiscountBasisPoints, CurrencyCode: p.CurrencyCode}
+	in := quotes.Input{CustomerID: p.CustomerID, ReferenceText: p.Name, DiscountBasisPoints: p.DiscountBasisPoints, CurrencyCode: p.CurrencyCode, PricesIncludeTax: p.PricesIncludeTax}
 	for _, l := range p.Lines {
 		in.Lines = append(in.Lines, quotes.Line{ProductID: l.ProductID, SKUID: l.SKUID, Quantity: l.Quantity, UnitPriceMinorUnits: l.UnitPriceMinorUnits})
 	}

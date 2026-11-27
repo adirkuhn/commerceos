@@ -1,6 +1,6 @@
 {
   "quote": {
-    "empty": "Busque acima e adicione produtos para montar um orçamento.",
+    "empty": "Adicione produtos pela busca abaixo.",
     "loadingLine": "Carregando…",
     "missingLine": "Não é mais um produto ativo",
     "remove": "Remover {{name}}",
@@ -28,7 +28,7 @@
     "search": "Buscar orçamentos por nome ou número",
     "empty": "Nenhum orçamento salvo ainda.",
     "colReference": "Número",
-    "colName": "Nome",
+    "colName": "Referência",
     "colCustomer": "Cliente",
     "colLines": "Linhas",
     "colDiscount": "Desconto",
@@ -103,6 +103,9 @@
     "pricing": "Preços",
     "marginTitle": "Margem",
     "share": "Enviar ou exportar",
-    "order": "Pedido de venda"
+    "order": "Pedido de venda",
+    "validUntil": "Válido até",
+    "reference": "Referência",
+    "referencePlaceholder": "Do que se trata"
   }
 }

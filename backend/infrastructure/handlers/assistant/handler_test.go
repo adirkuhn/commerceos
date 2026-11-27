@@ -445,7 +445,7 @@ func TestConfirm_errors(t *testing.T) {
 	}{
 		{assistant.ErrProposalNotPending, http.StatusConflict, "ASSISTANT_PROPOSAL_NOT_PENDING"},
 		{assistant.ErrProposalNotFound, http.StatusNotFound, "ASSISTANT_PROPOSAL_NOT_FOUND"},
-		{fmt.Errorf("confirm: %w", quotes.ErrNameRequired), http.StatusUnprocessableEntity, "QUOTE_NAME_REQUIRED"},
+		{fmt.Errorf("confirm: %w", quotes.ErrReferenceTooLong), http.StatusUnprocessableEntity, "QUOTE_REFERENCE_TOO_LONG"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.want, func(t *testing.T) {

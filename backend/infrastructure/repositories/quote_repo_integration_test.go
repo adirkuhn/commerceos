@@ -19,7 +19,7 @@ import (
 
 func newQuote(t *testing.T, tenantID, name string, lines ...quotes.Line) *quotes.Quote {
 	t.Helper()
-	q, err := quotes.NewQuote(tenantID, quotes.Input{Name: name, DiscountBasisPoints: 3000, CurrencyCode: "EUR", Lines: lines},
+	q, err := quotes.NewQuote(tenantID, quotes.Input{ReferenceText: name, DiscountBasisPoints: 3000, CurrencyCode: "EUR", Lines: lines},
 		"user-1", time.Now().UTC().Truncate(time.Microsecond))
 	require.NoError(t, err)
 	return q
@@ -55,7 +55,7 @@ func TestQuoteRepo_Integration_CRUDNumberingAndIsolation(t *testing.T) {
 		got, err := repo.FindByID(ctx, first.ID)
 		require.NoError(t, err)
 		assert.Equal(t, first.Lines, got.Lines)
-		assert.Equal(t, "Restaurant Sabor", got.Name)
+		assert.Equal(t, "Restaurant Sabor", got.ReferenceText)
 		assert.Equal(t, 3000, got.DiscountBasisPoints)
 		assert.True(t, first.CreatedAt.Equal(got.CreatedAt))
 		return nil
@@ -64,12 +64,12 @@ func TestQuoteRepo_Integration_CRUDNumberingAndIsolation(t *testing.T) {
 	// Saving over replaces the lines.
 	replacement := quoteLine(2, 500)
 	inA(func(ctx context.Context) error {
-		require.NoError(t, first.Revise(quotes.Input{Name: "Sabor (revised)", CurrencyCode: "EUR", Lines: []quotes.Line{replacement}}, time.Now().UTC()))
+		require.NoError(t, first.Revise(quotes.Input{ReferenceText: "Sabor (revised)", CurrencyCode: "EUR", Lines: []quotes.Line{replacement}}, time.Now().UTC()))
 		require.NoError(t, repo.Update(ctx, first))
 		got, err := repo.FindByID(ctx, first.ID)
 		require.NoError(t, err)
 		assert.Equal(t, []quotes.Line{replacement}, got.Lines)
-		assert.Equal(t, "Sabor (revised)", got.Name)
+		assert.Equal(t, "Sabor (revised)", got.ReferenceText)
 		return nil
 	})
 
@@ -147,7 +147,7 @@ func TestQuoteRepo_Integration_Customer(t *testing.T) {
 		c := &customersDomain.Customer{TenantID: tenantID, FirstName: "Ana", LastName: "Souza", Email: "ana@sabor.nl"}
 		require.NoError(t, customerRepo.Create(ctx, c))
 		id := c.ID
-		require.NoError(t, q.Revise(quotes.Input{Name: "For Ana", CustomerID: &id, CurrencyCode: "EUR", Lines: q.Lines}, time.Now().UTC()))
+		require.NoError(t, q.Revise(quotes.Input{ReferenceText: "For Ana", CustomerID: &id, CurrencyCode: "EUR", Lines: q.Lines}, time.Now().UTC()))
 		require.NoError(t, repo.Create(ctx, q))
 
 		got, err := repo.FindByID(ctx, q.ID)

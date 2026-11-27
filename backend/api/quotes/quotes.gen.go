@@ -55,19 +55,22 @@ type Quote struct {
 	CreatedAt time.Time `json:"created_at"`
 
 	// CurrencyCode Empty for a quote without lines.
-	CurrencyCode        string         `json:"currency_code"`
-	Customer            *QuoteCustomer `json:"customer"`
-	DiscountBasisPoints int            `json:"discount_basis_points"`
-	Id                  string         `json:"id"`
-	LineCount           int            `json:"line_count"`
-	Lines               []QuoteLine    `json:"lines"`
-	Name                string         `json:"name"`
-	Number              int64          `json:"number"`
+	CurrencyCode        string             `json:"currency_code"`
+	Customer            *QuoteCustomer     `json:"customer"`
+	DiscountBasisPoints int                `json:"discount_basis_points"`
+	Id                  string             `json:"id"`
+	LineCount           int                `json:"line_count"`
+	Lines               []QuoteLine        `json:"lines"`
+	Number              int64              `json:"number"`
+	PricesIncludeTax    bool               `json:"prices_include_tax"`
+	QuoteDate           openapi_types.Date `json:"quote_date"`
 
 	// Reference Shown number, e.g. Q-0007.
-	Reference       string    `json:"reference"`
-	TotalMinorUnits int64     `json:"total_minor_units"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	Reference       string              `json:"reference"`
+	ReferenceText   string              `json:"reference_text"`
+	TotalMinorUnits int64               `json:"total_minor_units"`
+	UpdatedAt       time.Time           `json:"updated_at"`
+	ValidUntil      *openapi_types.Date `json:"valid_until"`
 }
 
 // QuoteCustomer defines model for QuoteCustomer.
@@ -90,7 +93,18 @@ type QuoteInput struct {
 	// DiscountBasisPoints The discount the quote was built with (3000 = 30%).
 	DiscountBasisPoints int              `json:"discount_basis_points"`
 	Lines               []QuoteLineInput `json:"lines"`
-	Name                string           `json:"name"`
+
+	// PricesIncludeTax The lines' prices include VAT.
+	PricesIncludeTax bool `json:"prices_include_tax"`
+
+	// QuoteDate Omitted keeps the quote's date (today for a new one).
+	QuoteDate *openapi_types.Date `json:"quote_date,omitempty"`
+
+	// ReferenceText What the quote is about
+	ReferenceText *string `json:"reference_text,omitempty"`
+
+	// ValidUntil The last day the offer stands; not before the quote date.
+	ValidUntil *openapi_types.Date `json:"valid_until,omitempty"`
 }
 
 // QuoteLine defines model for QuoteLine.
@@ -151,18 +165,20 @@ type QuoteSummary struct {
 	CreatedAt time.Time `json:"created_at"`
 
 	// CurrencyCode Empty for a quote without lines.
-	CurrencyCode        string         `json:"currency_code"`
-	Customer            *QuoteCustomer `json:"customer"`
-	DiscountBasisPoints int            `json:"discount_basis_points"`
-	Id                  string         `json:"id"`
-	LineCount           int            `json:"line_count"`
-	Name                string         `json:"name"`
-	Number              int64          `json:"number"`
+	CurrencyCode        string             `json:"currency_code"`
+	Customer            *QuoteCustomer     `json:"customer"`
+	DiscountBasisPoints int                `json:"discount_basis_points"`
+	Id                  string             `json:"id"`
+	LineCount           int                `json:"line_count"`
+	Number              int64              `json:"number"`
+	QuoteDate           openapi_types.Date `json:"quote_date"`
 
 	// Reference Shown number, e.g. Q-0007.
-	Reference       string    `json:"reference"`
-	TotalMinorUnits int64     `json:"total_minor_units"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	Reference       string              `json:"reference"`
+	ReferenceText   string              `json:"reference_text"`
+	TotalMinorUnits int64               `json:"total_minor_units"`
+	UpdatedAt       time.Time           `json:"updated_at"`
+	ValidUntil      *openapi_types.Date `json:"valid_until"`
 }
 
 // Id defines model for id.
@@ -176,7 +192,7 @@ type ListQuotesParams struct {
 	Page    *int `form:"page,omitempty" json:"page,omitempty"`
 	PerPage *int `form:"per_page,omitempty" json:"per_page,omitempty"`
 
-	// Search Matches the name, or the number (Q-0007 or 7).
+	// Search Matches the reference text, the customer, or the number (Q-0007 or 7).
 	Search *string `form:"search,omitempty" json:"search,omitempty"`
 }
 
@@ -208,7 +224,7 @@ type ServerInterface interface {
 	// GetQuote One saved quote with its lines
 	// (GET /quotes/{id})
 	GetQuote(c *gin.Context, id Id)
-	// UpdateQuote Save over a quote -- name, discount and every line are replaced
+	// UpdateQuote Save over a quote -- its details, discount and every line are replaced
 	// (PUT /quotes/{id})
 	UpdateQuote(c *gin.Context, id Id)
 	// ConvertQuoteToSalesOrder Create a processing sales order from the quote
@@ -461,45 +477,47 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"/vr+fwEAAP//",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

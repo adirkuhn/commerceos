@@ -149,6 +149,9 @@ type SalesOrder struct {
 	Billing      Address
 	Shipping     Address
 	CustomerNote string
+	// CustomerReference is the customer's own reference for the order,
+	// such as their PO number.
+	CustomerReference string
 
 	CurrencyCode            string
 	DiscountTotalMinorUnits int64

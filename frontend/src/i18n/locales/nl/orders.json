@@ -327,7 +327,9 @@
     "inStock_one": "{{count}} op voorraad",
     "inStock_other": "{{count}} op voorraad",
     "noVat": "Er is nog geen btw ingesteld, dus deze order krijgt geen btw.",
-    "noVatFix": "Importeer de btw van je land via Instellingen → Btw"
+    "noVatFix": "Importeer de btw van je land via Instellingen → Btw",
+    "customerReference": "Uw kenmerk",
+    "customerReferencePlaceholder": "Ordernummer, project…"
   },
   "lineChanges": {
     "replacedBy": "Vervangen door {{product}} × {{quantity}}",

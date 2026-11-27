@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { UserPlus, UserRound, X } from 'lucide-react'
+import { UserPlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../../api/apiErrorText'
 import { getCustomer } from '../../customers/api'
@@ -8,6 +8,20 @@ import type { ContactPerson, Customer } from '../../customers/types'
 import { useContactPersons } from '../../customers/hooks/useContactPersons'
 import { NewCustomerDialog } from './NewCustomerDialog'
 import { customerName } from '../../customers/identity/customerIdentity'
+import { AddressBlock } from '../../documents/DocumentBlocks'
+import type { Address } from '../types'
+
+// The name an order is billed to: the company, else the person.
+function billingName(b: Address): string {
+  return b.company || [b.first_name, b.last_name].filter(Boolean).join(' ')
+}
+
+// The address under that name: the person (for a company), the street, the
+// town, the country and the email.
+function addressLines(b: Address): string[] {
+  const person = b.company ? [b.first_name, b.last_name].filter(Boolean).join(' ') : ''
+  return [person, b.address_1 ?? '', b.address_2 ?? '', [b.postcode, b.city].filter(Boolean).join(' '), b.country ?? '', b.email ?? '']
+}
 
 const displayName = (c: Customer) => customerName(c) || c.billing?.phone || c.id
 
@@ -15,16 +29,20 @@ const displayName = (c: Customer) => customerName(c) || c.billing?.phone || c.id
 // customer or creates one; the page copies its addresses.
 // For a company it also picks who the order is for (onContactPerson): its
 // first contact person, or the one chosen.
-export function OrderCustomerCard({ token, customer, onChange, onContactPerson, current }: {
+export function OrderCustomerCard({ token, customer, billing = {}, onEditAddress, onChange, onContactPerson, current }: {
   token: string
   customer: Customer | null
+  // The order's billing address, shown as the customer's address block.
+  billing?: Address
+  // Opens the address fields to change it for this order only.
+  onEditAddress?: () => void
   onChange: (c: Customer | null) => void
   onContactPerson?: (p: ContactPerson | null) => void
   // The billing name of an order being edited: its customer's contact
   // persons load with that one selected, and nothing is filled in.
   current?: { first_name?: string; last_name?: string }
 }) {
-  const { t } = useTranslation(['orders', 'customers'])
+  const { t } = useTranslation(['orders', 'customers', 'documents'])
   const [creating, setCreating] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -79,16 +97,11 @@ export function OrderCustomerCard({ token, customer, onChange, onContactPerson, 
         )}
       </div>
       {customer ? (
-        <div className="flex items-start gap-3 p-3 rounded-lg bg-sunken">
-          <UserRound size={16} className="text-ink-4 mt-0.5" />
-          <div className="flex-1 min-w-0 text-xs">
-            <p className="font-medium text-ink">{displayName(customer)}</p>
-            {customer.email && <p className="text-ink-3">{customer.email}</p>}
-            {customer.billing?.city && <p className="text-ink-4">{[customer.billing.address_1, customer.billing.postcode, customer.billing.city].filter(Boolean).join(', ')}</p>}
-          </div>
-          <button type="button" onClick={() => onChange(null)} aria-label={t('form.removeCustomer')} title={t('form.removeCustomer')}
-            className="w-6 h-6 flex items-center justify-center rounded hover:bg-hover text-ink-4"><X size={12} /></button>
-        </div>
+        <AddressBlock name={billingName(billing) || displayName(customer)} lines={addressLines(billing)} onChange={() => onChange(null)}>
+          {onEditAddress && (
+            <button type="button" onClick={onEditAddress} className="text-accent hover:underline">{t('documents:contact.editAddress')}</button>
+          )}
+        </AddressBlock>
       ) : null}
       {customer && company && contacts.persons.length > 0 && (
         <label className="block text-2xs font-medium text-ink-4 caps-label">

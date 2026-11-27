@@ -24,16 +24,19 @@ func NewQuoteRepo(db *gorm.DB) *QuoteRepo { return &QuoteRepo{db: db} }
 var _ quotes.Repository = (*QuoteRepo)(nil)
 
 type quoteModel struct {
-	ID                  string    `gorm:"column:id;primaryKey;type:uuid;default:gen_random_uuid()"`
-	TenantID            string    `gorm:"column:tenant_id"`
-	Number              int64     `gorm:"column:number"`
-	Name                string    `gorm:"column:name"`
-	CustomerID          *string   `gorm:"column:customer_id"`
-	DiscountBasisPoints int       `gorm:"column:discount_basis_points"`
-	CurrencyCode        string    `gorm:"column:currency_code"`
-	CreatedBy           string    `gorm:"column:created_by"`
-	CreatedAt           time.Time `gorm:"column:created_at;autoCreateTime:false"`
-	UpdatedAt           time.Time `gorm:"column:updated_at;autoUpdateTime:false"`
+	ID                  string     `gorm:"column:id;primaryKey;type:uuid;default:gen_random_uuid()"`
+	TenantID            string     `gorm:"column:tenant_id"`
+	Number              int64      `gorm:"column:number"`
+	ReferenceText       string     `gorm:"column:reference_text"`
+	QuoteDate           time.Time  `gorm:"column:quote_date;type:date"`
+	ValidUntil          *time.Time `gorm:"column:valid_until;type:date"`
+	PricesIncludeTax    bool       `gorm:"column:prices_include_tax"`
+	CustomerID          *string    `gorm:"column:customer_id"`
+	DiscountBasisPoints int        `gorm:"column:discount_basis_points"`
+	CurrencyCode        string     `gorm:"column:currency_code"`
+	CreatedBy           string     `gorm:"column:created_by"`
+	CreatedAt           time.Time  `gorm:"column:created_at;autoCreateTime:false"`
+	UpdatedAt           time.Time  `gorm:"column:updated_at;autoUpdateTime:false"`
 }
 
 func (quoteModel) TableName() string { return "quotes" }
@@ -126,20 +129,22 @@ func (c customerNameRow) displayName() string {
 }
 
 type quoteSummaryRow struct {
-	ID                  string    `gorm:"column:id"`
-	Number              int64     `gorm:"column:number"`
-	Name                string    `gorm:"column:name"`
-	CustomerID          *string   `gorm:"column:customer_id"`
-	FirstName           string    `gorm:"column:first_name"`
-	LastName            string    `gorm:"column:last_name"`
-	BillingCompany      string    `gorm:"column:billing_company"`
-	Email               string    `gorm:"column:email"`
-	DiscountBasisPoints int       `gorm:"column:discount_basis_points"`
-	CurrencyCode        string    `gorm:"column:currency_code"`
-	CreatedAt           time.Time `gorm:"column:created_at"`
-	UpdatedAt           time.Time `gorm:"column:updated_at"`
-	LineCount           int       `gorm:"column:line_count"`
-	TotalMinorUnits     int64     `gorm:"column:total_minor_units"`
+	ID                  string     `gorm:"column:id"`
+	Number              int64      `gorm:"column:number"`
+	ReferenceText       string     `gorm:"column:reference_text"`
+	QuoteDate           time.Time  `gorm:"column:quote_date"`
+	ValidUntil          *time.Time `gorm:"column:valid_until"`
+	CustomerID          *string    `gorm:"column:customer_id"`
+	FirstName           string     `gorm:"column:first_name"`
+	LastName            string     `gorm:"column:last_name"`
+	BillingCompany      string     `gorm:"column:billing_company"`
+	Email               string     `gorm:"column:email"`
+	DiscountBasisPoints int        `gorm:"column:discount_basis_points"`
+	CurrencyCode        string     `gorm:"column:currency_code"`
+	CreatedAt           time.Time  `gorm:"column:created_at"`
+	UpdatedAt           time.Time  `gorm:"column:updated_at"`
+	LineCount           int        `gorm:"column:line_count"`
+	TotalMinorUnits     int64      `gorm:"column:total_minor_units"`
 }
 
 func (r *QuoteRepo) List(ctx context.Context, filter quotes.ListFilter) ([]quotes.Summary, int64, error) {
@@ -150,7 +155,7 @@ func (r *QuoteRepo) List(ctx context.Context, filter quotes.ListFilter) ([]quote
 	base := tx.Model(&quoteModel{})
 	if filter.Search != "" {
 		like := "%" + escapeLike(filter.Search) + "%"
-		where := `quotes.name ILIKE ? OR quotes.customer_id IN (SELECT id FROM customers WHERE
+		where := `quotes.reference_text ILIKE ? OR quotes.customer_id IN (SELECT id FROM customers WHERE
 			first_name || ' ' || last_name ILIKE ? OR billing_company ILIKE ? OR email ILIKE ?)`
 		args := []any{like, like, like, like}
 		if n, ok := searchedNumber(filter.Search); ok {
@@ -165,7 +170,7 @@ func (r *QuoteRepo) List(ctx context.Context, filter quotes.ListFilter) ([]quote
 	}
 	var rows []quoteSummaryRow
 	if err := base.Session(&gorm.Session{}).
-		Select(`quotes.id, quotes.number, quotes.name, quotes.customer_id, quotes.discount_basis_points, quotes.currency_code,
+		Select(`quotes.id, quotes.number, quotes.reference_text, quotes.quote_date, quotes.valid_until, quotes.customer_id, quotes.discount_basis_points, quotes.currency_code,
 			quotes.created_at, quotes.updated_at,
 			COALESCE(MAX(customers.first_name), '') AS first_name, COALESCE(MAX(customers.last_name), '') AS last_name,
 			COALESCE(MAX(customers.billing_company), '') AS billing_company, COALESCE(MAX(customers.email), '') AS email,
@@ -182,7 +187,7 @@ func (r *QuoteRepo) List(ctx context.Context, filter quotes.ListFilter) ([]quote
 	out := make([]quotes.Summary, len(rows))
 	for i, row := range rows {
 		out[i] = quotes.Summary{
-			ID: row.ID, Number: row.Number, Name: row.Name, CurrencyCode: row.CurrencyCode,
+			ID: row.ID, Number: row.Number, ReferenceText: row.ReferenceText, QuoteDate: *utcDate(&row.QuoteDate), ValidUntil: utcDate(row.ValidUntil), CurrencyCode: row.CurrencyCode,
 			Customer:            summaryCustomer(row),
 			DiscountBasisPoints: row.DiscountBasisPoints, LineCount: row.LineCount, TotalMinorUnits: row.TotalMinorUnits,
 			CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
@@ -212,7 +217,8 @@ func (r *QuoteRepo) Update(ctx context.Context, q *quotes.Quote) error {
 		return err
 	}
 	res := tx.Model(&quoteModel{}).Where("id = ?", q.ID).Updates(map[string]any{
-		"name": q.Name, "customer_id": q.CustomerID(), "discount_basis_points": q.DiscountBasisPoints,
+		"reference_text": q.ReferenceText, "quote_date": q.QuoteDate, "valid_until": q.ValidUntil, "prices_include_tax": q.PricesIncludeTax,
+		"customer_id": q.CustomerID(), "discount_basis_points": q.DiscountBasisPoints,
 		"currency_code": q.CurrencyCode, "updated_at": q.UpdatedAt,
 	})
 	if res.Error != nil {
@@ -261,7 +267,8 @@ func (r *QuoteRepo) insertLines(tx *gorm.DB, q *quotes.Quote) error {
 
 func toQuoteModel(q *quotes.Quote) quoteModel {
 	return quoteModel{
-		ID: q.ID, TenantID: q.TenantID, Number: q.Number, Name: q.Name, CustomerID: q.CustomerID(),
+		ID: q.ID, TenantID: q.TenantID, Number: q.Number, ReferenceText: q.ReferenceText, CustomerID: q.CustomerID(),
+		QuoteDate: q.QuoteDate, ValidUntil: q.ValidUntil, PricesIncludeTax: q.PricesIncludeTax,
 		DiscountBasisPoints: q.DiscountBasisPoints, CurrencyCode: q.CurrencyCode, CreatedBy: q.CreatedBy,
 		CreatedAt: q.CreatedAt, UpdatedAt: q.UpdatedAt,
 	}
@@ -274,7 +281,8 @@ func toQuoteDomain(m quoteModel) *quotes.Quote {
 	}
 	return &quotes.Quote{
 		Customer: customer,
-		ID:       m.ID, TenantID: m.TenantID, Number: m.Number, Name: m.Name, DiscountBasisPoints: m.DiscountBasisPoints,
+		ID:       m.ID, TenantID: m.TenantID, Number: m.Number, ReferenceText: m.ReferenceText, DiscountBasisPoints: m.DiscountBasisPoints,
+		QuoteDate: *utcDate(&m.QuoteDate), ValidUntil: utcDate(m.ValidUntil), PricesIncludeTax: m.PricesIncludeTax,
 		CurrencyCode: m.CurrencyCode, CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
 	}
 }

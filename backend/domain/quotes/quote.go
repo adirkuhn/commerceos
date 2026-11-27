@@ -1,4 +1,4 @@
-// Package quotes is a saved B2B price quote: named lines of SKUs with the
+// Package quotes is a saved B2B price quote: dated lines of SKUs with the
 // price agreed for each, kept as-is once saved -- reopening a quote shows
 // what was offered, not today's price.
 package quotes
@@ -12,9 +12,9 @@ import (
 )
 
 const (
-	MaxLines      = 500
-	maxNameLength = 200
-	fullDiscount  = 10000
+	MaxLines           = 500
+	maxReferenceLength = 200
+	fullDiscount       = 10000
 )
 
 var currencyCode = regexp.MustCompile(`^[A-Z]{3}$`)
@@ -39,12 +39,20 @@ type CustomerRef struct {
 type Quote struct {
 	ID       string
 	TenantID string
-	// Customer is nil for a quote that only has a name.
+	// Customer is nil for a quote without one.
 	Customer *CustomerRef
 	// Number is the shop's running quote number (see Reference), assigned
 	// when the quote is first stored; 0 before that.
 	Number int64
-	Name   string
+	// ReferenceText is what the quote is about, in the shop's words
+	// ("Catering 12 June"); optional.
+	ReferenceText string
+	// QuoteDate is the quote's date; ValidUntil, when set, is the last day
+	// the offer stands.
+	QuoteDate  time.Time
+	ValidUntil *time.Time
+	// PricesIncludeTax says the lines' prices include VAT.
+	PricesIncludeTax bool
 	// DiscountBasisPoints is the discount the quote was built with (3000 =
 	// 30%), so reopening it shows the same starting point.
 	DiscountBasisPoints int
@@ -60,8 +68,12 @@ type Quote struct {
 // over an existing quote take.
 type Input struct {
 	// CustomerID nil or "" means no customer.
-	CustomerID          *string
-	Name                string
+	CustomerID    *string
+	ReferenceText string
+	// QuoteDate nil keeps the quote's date (today for a new one).
+	QuoteDate           *time.Time
+	ValidUntil          *time.Time
+	PricesIncludeTax    bool
 	DiscountBasisPoints int
 	CurrencyCode        string
 	Lines               []Line
@@ -78,11 +90,25 @@ func NewQuote(tenantID string, in Input, createdBy string, now time.Time) (*Quot
 // Revise replaces the quote's content; on an invalid input the quote is
 // left as it was.
 func (q *Quote) Revise(in Input, now time.Time) error {
-	name := strings.TrimSpace(in.Name)
-	if err := validate(name, in); err != nil {
+	ref := strings.TrimSpace(in.ReferenceText)
+	date := q.QuoteDate
+	if in.QuoteDate != nil {
+		date = dateOf(*in.QuoteDate)
+	} else if date.IsZero() {
+		date = dateOf(now)
+	}
+	var until *time.Time
+	if in.ValidUntil != nil {
+		u := dateOf(*in.ValidUntil)
+		until = &u
+	}
+	if err := validate(ref, in); err != nil {
 		return err
 	}
-	q.Name = name
+	if until != nil && until.Before(date) {
+		return ErrExpiresBeforeDate
+	}
+	q.ReferenceText, q.QuoteDate, q.ValidUntil, q.PricesIncludeTax = ref, date, until, in.PricesIncludeTax
 	q.Customer = reviseCustomer(q.Customer, in.CustomerID)
 	q.DiscountBasisPoints = in.DiscountBasisPoints
 	q.CurrencyCode = in.CurrencyCode
@@ -91,12 +117,10 @@ func (q *Quote) Revise(in Input, now time.Time) error {
 	return nil
 }
 
-func validate(name string, in Input) error {
+func validate(ref string, in Input) error {
 	switch {
-	case name == "":
-		return ErrNameRequired
-	case utf8.RuneCountInString(name) > maxNameLength:
-		return ErrNameTooLong
+	case utf8.RuneCountInString(ref) > maxReferenceLength:
+		return ErrReferenceTooLong
 	case in.DiscountBasisPoints < 0 || in.DiscountBasisPoints > fullDiscount:
 		return ErrInvalidDiscount
 	case (in.CurrencyCode != "" || len(in.Lines) > 0) && !currencyCode.MatchString(in.CurrencyCode):
@@ -148,4 +172,9 @@ func (q Quote) Total() int64 {
 // Reference is how a quote number is shown: Q-0007.
 func Reference(number int64) string {
 	return fmt.Sprintf("Q-%04d", number)
+}
+
+func dateOf(t time.Time) time.Time {
+	y, m, d := t.Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }

@@ -11,7 +11,8 @@ import { useTenantSettings } from '../settings/hooks/useTenantSettings'
 import { createInvoice, deleteInvoice, issueInvoice, updateInvoice } from './api'
 import { draftFrom, toInput, type DraftErrors, type DraftState } from './draft'
 import { InvoiceLinesEditor } from './InvoiceLinesEditor'
-import { InvoiceTotals } from './InvoiceTotals'
+import { AddressBlock, SenderBlock, SummaryBlock } from '../documents/DocumentBlocks'
+import { billingLines, useCustomerBilling } from '../documents/useCustomerBilling'
 import { DocumentLayout, MetaRow, Sheet, SheetCaption, SheetHead, paperInput } from '../documents/DocumentSheet'
 import { parseMinor, parseQuantity, totals } from './numbers'
 import type { BillTo, Invoice, InvoiceLanguage } from './types'
@@ -43,6 +44,7 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
   // A credit note is addressed as the invoice it credits; only its lines
   // and details change.
   const isCreditNote = !!invoice?.credits_invoice_id
+  const customerFull = useCustomerBilling(token, draft.customer?.id ?? null)
 
   useEffect(() => {
     let live = true
@@ -149,6 +151,7 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
           </>}
           sheet={
             <Sheet label={isCreditNote ? t('status.creditNote') : t('editor.sheet')}>
+              <SenderBlock token={token} />
               <SheetHead
                 recipient={isCreditNote ? (
                   <section aria-label={t('editor.billTo')}>
@@ -160,14 +163,15 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
                 ) : (
                   <section aria-label={t('editor.customer')} className="space-y-2">
                     <SheetCaption>{t('editor.billTo')}</SheetCaption>
-                    <CustomerPicker token={token} value={draft.customer} onChange={c => set('customer', c)} />
                     {draft.customer ? (
-                      <div className="text-sm text-ink-2">
-                        {draft.billTo.attention && <p>{draft.billTo.attention}</p>}
-                        {draft.billTo.address_1 && <p>{draft.billTo.address_1}</p>}
-                        {(draft.billTo.postcode || draft.billTo.city) && <p>{[draft.billTo.postcode, draft.billTo.city].filter(Boolean).join(' ')}</p>}
-                      </div>
+                      <AddressBlock name={draft.customer.name}
+                        lines={draft.billTo.name === draft.customer.name
+                          ? [draft.billTo.attention, draft.billTo.address_1, draft.billTo.address_2, [draft.billTo.postcode, draft.billTo.city].filter(Boolean).join(' '), draft.billTo.country]
+                          : billingLines(customerFull)}
+                        onChange={() => set('customer', null)} />
                     ) : (
+                      <>
+                      <CustomerPicker token={token} value={null} onChange={c => set('customer', c)} />
                       <div className="grid grid-cols-2 gap-x-2 text-sm">
                         <div className="col-span-2">
                           <label htmlFor="bill-to-name" className="sr-only">{t('editor.billToName')}</label>
@@ -181,6 +185,7 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
                         <PaperField id="bill-to-country" text={t('editor.country')} value={draft.billTo.country} onChange={v => setBillTo('country', v)} />
                         <PaperField id="bill-to-email" text={t('editor.email')} value={draft.billTo.email} onChange={v => setBillTo('email', v)} />
                       </div>
+                      </>
                     )}
                   </section>
                 )}
@@ -212,13 +217,8 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
                 </>}
               />
               <InvoiceLinesEditor lines={draft.lines} onChange={l => set('lines', l)} vatCodes={vatCodes} currency={currency} errors={errors.lines} />
-              <div className="space-y-2">
-                <InvoiceTotals totals={live} currency={currency} />
-                <label className="flex items-center justify-end gap-2 text-xs text-ink-3">
-                  <input type="checkbox" checked={draft.pricesIncludeTax} onChange={e => set('pricesIncludeTax', e.target.checked)} />
-                  {t('editor.pricesIncludeTax')}
-                </label>
-              </div>
+              <SummaryBlock currency={currency} net={live.net_minor} byRate={live.by_rate} gross={live.gross_minor}
+                inclusive={draft.pricesIncludeTax} onInclusive={on => set('pricesIncludeTax', on)} />
               <div>
                 <label htmlFor="invoice-notes" className="sr-only">{t('editor.notes')}</label>
                 <textarea id="invoice-notes" rows={3} value={draft.notes} onChange={e => set('notes', e.target.value)} placeholder={t('editor.notes')}

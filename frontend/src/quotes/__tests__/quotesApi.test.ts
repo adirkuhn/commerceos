@@ -10,10 +10,10 @@ function mockFetch(body: unknown, status = 200) {
 }
 
 const quote: SavedQuote = {
-  id: 'q-1', number: 7, reference: 'Q-0007', name: 'Sabor', customer: null, currency_code: 'EUR', discount_basis_points: 3000,
+  id: 'q-1', number: 7, reference: 'Q-0007', reference_text: 'Sabor', quote_date: '2026-11-01', valid_until: null, prices_include_tax: true, customer: null, currency_code: 'EUR', discount_basis_points: 3000,
   line_count: 0, total_minor_units: 0, created_at: '', updated_at: '', lines: [],
 }
-const input: QuoteInput = { name: 'Sabor', discount_basis_points: 3000, currency_code: 'EUR', lines: [] }
+const input: QuoteInput = { reference_text: 'Sabor', valid_until: null, prices_include_tax: true, discount_basis_points: 3000, currency_code: 'EUR', lines: [] }
 
 describe('quotes API', () => {
   it('lists with paging and search', async () => {

@@ -84,7 +84,7 @@ test.describe('Moneybird card on a sales order', () => {
     await page.route(order('/line-changes'), route => route.fulfill(json({ changes: [] })))
     await page.route(order('/bol-shipment-confirmations'), route => route.fulfill(json([])))
     await page.route(url => url.origin === API_ORIGIN && url.pathname.includes(`/shipping/sales-orders/${ORDER_ID}`), route => route.fulfill(json([])))
-    await page.route(isApi('/inventory/warehouses'), route => route.fulfill(json([{ id: 'wh-e2e', name: 'Hoofddorp', created_at: '', updated_at: '' }])))
+    await page.route(isApi('/inventory/warehouses'), route => route.fulfill(json([{ id: 'wh-e2e', name: 'Utrecht', created_at: '', updated_at: '' }])))
     await page.route(isApi(`/integrations/moneybird/sales-orders/${ORDER_ID}`), route =>
       route.fulfill(json({ document: null, administration_id: 'adm-1', auto_sync: false })))
     await page.addInitScript(() => localStorage.setItem('commerceos.amounts', 'visible'))

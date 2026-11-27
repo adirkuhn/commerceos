@@ -103,7 +103,8 @@ func (h *Handler) CreateSalesOrder(c *gin.Context) {
 		Number: strOrEmpty(req.Number), OrderKey: strOrEmpty(req.OrderKey), Status: status,
 		WarehouseID: req.WarehouseId, CustomerID: req.CustomerId,
 		Billing: fromGenAddress(req.Billing), Shipping: fromGenAddress(req.Shipping), CustomerNote: strOrEmpty(req.CustomerNote),
-		CurrencyCode: req.CurrencyCode, DiscountTotalMinorUnits: int64OrZero(req.DiscountTotalMinorUnits),
+		CustomerReference: strOrEmpty(req.CustomerReference),
+		CurrencyCode:      req.CurrencyCode, DiscountTotalMinorUnits: int64OrZero(req.DiscountTotalMinorUnits),
 		ShippingTotalMinorUnits: int64OrZero(req.ShippingTotalMinorUnits), TaxTotalMinorUnits: int64OrZero(req.TaxTotalMinorUnits),
 		FeeLabel: strOrEmpty(req.FeeLabel), FeeTotalMinorUnits: int64OrZero(req.FeeTotalMinorUnits),
 		TotalMinorUnits: int64OrZero(req.TotalMinorUnits), PaymentMethod: strOrEmpty(req.PaymentMethod),
@@ -319,7 +320,7 @@ func toGenSalesOrder(o omsDomain.SalesOrder, origin integrationsDomain.SalesOrde
 	return genoms.SalesOrder{
 		Id: o.ID, Source: genoms.SalesOrderSource(origin.Origin), ExternalOrderId: origin.ExternalOrderID, Number: &o.Number, OrderKey: &origin.ExternalKey,
 		Status: genoms.SalesOrderStatus(o.Status), WarehouseId: o.WarehouseID, CustomerId: o.CustomerID, QuoteId: o.QuoteID,
-		Billing: &billing, Shipping: &shipping, CustomerNote: &o.CustomerNote, CurrencyCode: o.CurrencyCode,
+		Billing: &billing, Shipping: &shipping, CustomerNote: &o.CustomerNote, CustomerReference: &o.CustomerReference, CurrencyCode: o.CurrencyCode,
 		DiscountTotalMinorUnits: &o.DiscountTotalMinorUnits, ShippingTotalMinorUnits: &o.ShippingTotalMinorUnits,
 		FeeLabel: &o.FeeLabel, FeeTotalMinorUnits: &o.FeeTotalMinorUnits,
 		TaxTotalMinorUnits: &o.TaxTotalMinorUnits, TotalMinorUnits: o.TotalMinorUnits,

@@ -327,7 +327,9 @@
     "inStock_one": "{{count}} in stock",
     "inStock_other": "{{count}} in stock",
     "noVat": "No VAT is set up yet, so this order gets no VAT.",
-    "noVatFix": "Import your country’s VAT in Settings → VAT"
+    "noVatFix": "Import your country’s VAT in Settings → VAT",
+    "customerReference": "Your reference",
+    "customerReferencePlaceholder": "PO number, project…"
   },
   "lineChanges": {
     "replacedBy": "Replaced by {{product}} × {{quantity}}",

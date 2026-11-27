@@ -197,7 +197,7 @@ func quoteParty(q *quotes.Quote, customer *customersDomain.Customer) party {
 		fallback = mb.Contact{CompanyName: q.Customer.Name, Email: q.Customer.Email}
 		p.CustomerID = q.Customer.ID
 	} else {
-		fallback = mb.Contact{CompanyName: q.Name}
+		fallback = mb.Contact{CompanyName: q.ReferenceText}
 	}
 	p.Contact = contactFromCustomer(customer, fallback)
 	return p

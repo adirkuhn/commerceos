@@ -70,6 +70,12 @@ describe('draftTotals', () => {
     // 2100 + 90 + shipping 695 incl. 21% (121) + fee 2500 incl. 21% (434)
     expect(t.tax).toBe(2100 + 90 + 121 + 434)
     expect(t.total).toBe(12100 + 1090 + 695 + 2500)
+    // VAT per rate for the summary: shipping and fee at the default rate.
+    expect(t.byRate).toEqual([
+      { rate_basis_points: 2100, net_minor: 12100 - 2100 + 695 - 121 + 2500 - 434, vat_minor: 2100 + 121 + 434 },
+      { rate_basis_points: 900, net_minor: 1090 - 90, vat_minor: 90 },
+    ])
+    expect(t.net).toBe(t.total - t.tax)
   })
 
   it('exclusive prices: VAT comes on top of everything', () => {
@@ -77,6 +83,8 @@ describe('draftTotals', () => {
     expect(t.subtotal).toBe(10000)
     expect(t.tax).toBe(2100 + 105)
     expect(t.total).toBe(10000 + 500 + 2205)
+    expect(t.byRate).toEqual([{ rate_basis_points: 2100, net_minor: 10500, vat_minor: 2205 }])
+    expect(t.net).toBe(10500)
   })
 })
 
@@ -85,11 +93,11 @@ describe('toCreateInput', () => {
     const draft: OrderDraft = {
       warehouseId: 'wh-1', status: 'processing', occurredAt: '2026-10-24T10:00', number: ' B2B-1 ', note: 'Back door',
       customerId: 'c-1', billing: { first_name: 'Ana', city: 'Utrecht' }, shipping: {}, shippingSameAsBilling: true,
-      lines: [line()], shipping_cost: 695, feeLabel: 'Pallet', fee: 2500,
+      lines: [line()], shipping_cost: 695, feeLabel: 'Pallet', fee: 2500, customerReference: ' PO-7 ',
     }
     const input = toCreateInput(draft, { currency: 'EUR', defaultRateBasisPoints: 2100, pricesIncludeTax: true })
     expect(input).toMatchObject({
-      warehouse_id: 'wh-1', status: 'processing', number: 'B2B-1', customer_note: 'Back door', customer_id: 'c-1', currency_code: 'EUR',
+      warehouse_id: 'wh-1', status: 'processing', number: 'B2B-1', customer_note: 'Back door', customer_reference: 'PO-7', customer_id: 'c-1', currency_code: 'EUR',
       billing: { first_name: 'Ana', city: 'Utrecht' }, shipping: { first_name: 'Ana', city: 'Utrecht' },
       shipping_total_minor_units: 695, fee_label: 'Pallet', fee_total_minor_units: 2500,
       total_minor_units: 12100 + 695 + 2500, tax_total_minor_units: 2100 + 121 + 434,
@@ -103,7 +111,7 @@ describe('toCreateInput', () => {
   it('leaves out an empty fee and number', () => {
     const input = toCreateInput({
       warehouseId: 'wh-1', status: 'processing', occurredAt: '2026-10-24T10:00', number: '', note: '', customerId: null,
-      billing: {}, shipping: { city: 'Delft' }, shippingSameAsBilling: false, lines: [line()], shipping_cost: 0, feeLabel: 'x', fee: 0,
+      billing: {}, shipping: { city: 'Delft' }, shippingSameAsBilling: false, lines: [line()], shipping_cost: 0, feeLabel: 'x', fee: 0, customerReference: '',
     }, { currency: 'EUR', defaultRateBasisPoints: 2100, pricesIncludeTax: true })
     expect(input.fee_label).toBeUndefined()
     expect(input.fee_total_minor_units).toBeUndefined()

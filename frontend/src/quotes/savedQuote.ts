@@ -22,37 +22,60 @@ export function savedQuotePath(q: SavedQuote): string {
   return `/quotes/${encodeURIComponent(q.id)}${qs ? `?${qs}` : ''}`
 }
 
+/** What the quote says besides its lines, as the editor holds it. */
+export interface QuoteDetails {
+  referenceText: string
+  customerId: string | null
+  // yyyy-mm-dd; validUntil '' for none.
+  quoteDate: string
+  validUntil: string
+  pricesIncludeTax: boolean
+}
+
+/** A price moved between incl. and excl. VAT at rate (basis points). */
+export function convertPrice(minor: number, rateBasisPoints: number, fromIncl: boolean, toIncl: boolean): number {
+  if (fromIncl === toIncl) return minor
+  return fromIncl ? Math.round(minor * 10000 / (10000 + rateBasisPoints)) : Math.round(minor * (10000 + rateBasisPoints) / 10000)
+}
+
+/** The discounted (sale) price of a row, in the quote's VAT mode. */
+export function quotedListPrice(row: PriceListRow, discountPercent: number, shopIncl: boolean, quoteIncl: boolean): number {
+  return convertPrice(applyDiscount(listPrice(row), discountPercent), row.tax_rate_basis_points, shopIncl, quoteIncl)
+}
+
 /**
  * What saving the editor sends: every line at the price it shows -- typed,
- * else the discounted (sale) price. A line whose product is no longer
- * listed is kept only if its price is known.
+ * else the discounted (sale) price in the quote's VAT mode. A line whose
+ * product is no longer listed is kept only if its price is known.
  */
 export function buildQuoteInput(
-  name: string, customerId: string | null, discountPercent: number, lines: QuoteLine[],
-  rowBySku: ReadonlyMap<string, PriceListRow>, fallbackCurrency?: string,
+  details: QuoteDetails, discountPercent: number, lines: QuoteLine[],
+  rowBySku: ReadonlyMap<string, PriceListRow>, shopPricesIncludeTax: boolean, fallbackCurrency?: string,
 ): QuoteInput {
   const out = lines.flatMap(l => {
     const row = rowBySku.get(l.skuId)
-    const price = l.unitPrice ?? (row ? applyDiscount(listPrice(row), discountPercent) : undefined)
+    const price = l.unitPrice ?? (row ? quotedListPrice(row, discountPercent, shopPricesIncludeTax, details.pricesIncludeTax) : undefined)
     return price === undefined ? [] : [{ product_id: l.productId, sku_id: l.skuId, quantity: l.quantity, unit_price_minor_units: price }]
   })
   const currency = lines.map(l => rowBySku.get(l.skuId)?.currency_code).find(Boolean) ?? (out.length ? fallbackCurrency : undefined)
   return {
-    name: name.trim(), customer_id: customerId, discount_basis_points: Math.round(discountPercent * 100),
-    currency_code: currency || undefined, lines: out,
+    reference_text: details.referenceText.trim(), customer_id: details.customerId, quote_date: details.quoteDate,
+    valid_until: details.validUntil || null, prices_include_tax: details.pricesIncludeTax,
+    discount_basis_points: Math.round(discountPercent * 100), currency_code: currency || undefined, lines: out,
   }
 }
 
 export function savedQuoteInput(q: SavedQuote): QuoteInput {
   return {
-    name: q.name, customer_id: q.customer?.id ?? null, discount_basis_points: q.discount_basis_points, currency_code: q.currency_code || undefined,
+    reference_text: q.reference_text, customer_id: q.customer?.id ?? null, quote_date: q.quote_date, valid_until: q.valid_until,
+    prices_include_tax: q.prices_include_tax, discount_basis_points: q.discount_basis_points, currency_code: q.currency_code || undefined,
     lines: q.lines.map(({ line_total_minor_units: _total, ...l }) => l),
   }
 }
 
 /** Unsaved changes check; currency follows the lines, so it's left out. */
 export function isSameQuote(a: QuoteInput, b: QuoteInput): boolean {
-  const key = (q: QuoteInput) => JSON.stringify([q.name, q.customer_id ?? null, q.discount_basis_points,
+  const key = (q: QuoteInput) => JSON.stringify([q.reference_text, q.customer_id ?? null, q.quote_date, q.valid_until, q.prices_include_tax, q.discount_basis_points,
     q.lines.map(l => [l.product_id, l.sku_id, l.quantity, l.unit_price_minor_units])])
   return key(a) === key(b)
 }

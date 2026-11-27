@@ -39,7 +39,7 @@ func (f *fakeCatalog) Execute(_ context.Context, in apppms.ListPriceListInput) (
 
 func quoteFixture() (*fakeQuotes, *fakeCatalog) {
 	q := quotes.Quote{
-		ID: "q-1", Number: 7, Name: "Mercado Lusitano", CurrencyCode: "EUR",
+		ID: "q-1", Number: 7, ReferenceText: "Mercado Lusitano", CurrencyCode: "EUR",
 		Customer:  &quotes.CustomerRef{ID: "cust-1", Name: "Mercado Lusitano B.V."},
 		CreatedAt: time.Date(2026, 10, 27, 10, 0, 0, 0, time.UTC),
 		Lines: []quotes.Line{

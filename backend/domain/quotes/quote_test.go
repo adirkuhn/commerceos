@@ -18,7 +18,7 @@ func line(sku string, qty, price int64) quotes.Line {
 }
 
 func validInput() quotes.Input {
-	return quotes.Input{Name: "  Restaurant Sabor  ", DiscountBasisPoints: 3000, CurrencyCode: "EUR",
+	return quotes.Input{ReferenceText: "  Restaurant Sabor  ", DiscountBasisPoints: 3000, CurrencyCode: "EUR",
 		Lines: []quotes.Line{line("s-1", 100, 871), line("s-2", 5, 1250)}}
 }
 
@@ -26,7 +26,9 @@ func TestNewQuote(t *testing.T) {
 	q, err := quotes.NewQuote("t-1", validInput(), "user-1", now)
 
 	require.NoError(t, err)
-	assert.Equal(t, "Restaurant Sabor", q.Name, "name is trimmed")
+	assert.Equal(t, "Restaurant Sabor", q.ReferenceText, "trimmed")
+	assert.Equal(t, time.Date(2026, 10, 23, 0, 0, 0, 0, time.UTC), q.QuoteDate, "dated today unless chosen")
+	assert.Nil(t, q.ValidUntil)
 	assert.Equal(t, "t-1", q.TenantID)
 	assert.Equal(t, "user-1", q.CreatedBy)
 	assert.Equal(t, now, q.CreatedAt)
@@ -39,8 +41,11 @@ func TestNewQuote_validation(t *testing.T) {
 		edit func(*quotes.Input)
 		want error
 	}{
-		"blank name":         {func(in *quotes.Input) { in.Name = "  " }, quotes.ErrNameRequired},
-		"long name":          {func(in *quotes.Input) { in.Name = strings.Repeat("x", 201) }, quotes.ErrNameTooLong},
+		"long reference": {func(in *quotes.Input) { in.ReferenceText = strings.Repeat("x", 201) }, quotes.ErrReferenceTooLong},
+		"expires before date": {func(in *quotes.Input) {
+			d, e := now.AddDate(0, 0, 5), now.AddDate(0, 0, 4)
+			in.QuoteDate, in.ValidUntil = &d, &e
+		}, quotes.ErrExpiresBeforeDate},
 		"negative discount":  {func(in *quotes.Input) { in.DiscountBasisPoints = -1 }, quotes.ErrInvalidDiscount},
 		"discount over 100%": {func(in *quotes.Input) { in.DiscountBasisPoints = 10001 }, quotes.ErrInvalidDiscount},
 		"bad currency":       {func(in *quotes.Input) { in.CurrencyCode = "eu" }, quotes.ErrInvalidCurrency},
@@ -67,8 +72,33 @@ func TestNewQuote_validation(t *testing.T) {
 }
 
 func TestNewQuote_emptyQuoteWithoutCurrencyIsFine(t *testing.T) {
-	_, err := quotes.NewQuote("t-1", quotes.Input{Name: "Draft"}, "", now)
-	assert.NoError(t, err)
+	_, err := quotes.NewQuote("t-1", quotes.Input{}, "", now)
+	assert.NoError(t, err, "no reference, no lines: a quote just started")
+}
+
+func TestNewQuote_datesAndVATMode(t *testing.T) {
+	in := validInput()
+	date, until := time.Date(2026, 10, 20, 15, 0, 0, 0, time.UTC), time.Date(2026, 11, 3, 9, 0, 0, 0, time.UTC)
+	in.QuoteDate, in.ValidUntil, in.PricesIncludeTax = &date, &until, true
+
+	q, err := quotes.NewQuote("t-1", in, "", now)
+
+	require.NoError(t, err)
+	assert.Equal(t, time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC), q.QuoteDate)
+	assert.Equal(t, time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC), *q.ValidUntil)
+	assert.True(t, q.PricesIncludeTax)
+}
+
+func TestQuoteRevise_keepsTheDateWhenNoneIsSent(t *testing.T) {
+	in := validInput()
+	date := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
+	in.QuoteDate = &date
+	q, err := quotes.NewQuote("t-1", in, "", now)
+	require.NoError(t, err)
+
+	require.NoError(t, q.Revise(validInput(), now.AddDate(0, 0, 3)))
+
+	assert.Equal(t, date, q.QuoteDate)
 }
 
 func TestQuoteRevise_replacesContentKeepsIdentity(t *testing.T) {
@@ -77,14 +107,14 @@ func TestQuoteRevise_replacesContentKeepsIdentity(t *testing.T) {
 	q.ID, q.Number = "q-1", 7
 	later := now.Add(time.Hour)
 
-	err = q.Revise(quotes.Input{Name: "Renamed", DiscountBasisPoints: 0, CurrencyCode: "EUR", Lines: []quotes.Line{line("s-3", 2, 500)}}, later)
+	err = q.Revise(quotes.Input{ReferenceText: "Renamed", DiscountBasisPoints: 0, CurrencyCode: "EUR", Lines: []quotes.Line{line("s-3", 2, 500)}}, later)
 
 	require.NoError(t, err)
 	assert.Equal(t, "q-1", q.ID)
 	assert.Equal(t, int64(7), q.Number)
 	assert.Equal(t, now, q.CreatedAt)
 	assert.Equal(t, later, q.UpdatedAt)
-	assert.Equal(t, "Renamed", q.Name)
+	assert.Equal(t, "Renamed", q.ReferenceText)
 	assert.Equal(t, int64(1000), q.Total())
 }
 
@@ -92,10 +122,10 @@ func TestQuoteRevise_invalidLeavesQuoteUntouched(t *testing.T) {
 	q, err := quotes.NewQuote("t-1", validInput(), "user-1", now)
 	require.NoError(t, err)
 
-	err = q.Revise(quotes.Input{Name: ""}, now.Add(time.Hour))
+	err = q.Revise(quotes.Input{DiscountBasisPoints: -1}, now.Add(time.Hour))
 
-	assert.ErrorIs(t, err, quotes.ErrNameRequired)
-	assert.Equal(t, "Restaurant Sabor", q.Name)
+	assert.ErrorIs(t, err, quotes.ErrInvalidDiscount)
+	assert.Equal(t, "Restaurant Sabor", q.ReferenceText)
 	assert.Len(t, q.Lines, 2)
 }
 

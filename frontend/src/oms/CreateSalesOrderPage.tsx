@@ -14,6 +14,9 @@ import { OrderCustomerCard } from './create/OrderCustomerCard'
 import { OrderSheetLines } from './create/OrderSheetLines'
 import { OrderSheetTotals } from './create/OrderSheetTotals'
 import { DocumentLayout, MetaRow, RailSection, Sheet, SheetHead, paperInput } from '../documents/DocumentSheet'
+import { SenderBlock } from '../documents/DocumentBlocks'
+import { convertPrice } from '../quotes/savedQuote'
+import type { PriceListRow } from '../pricelist/types'
 import { ShippingAddressPicker } from './create/ShippingAddressPicker'
 import { MissingVatWarning } from '../tax/MissingVatWarning'
 import { toEditInput } from './create/editDraft'
@@ -31,7 +34,7 @@ const nowLocal = () => {
 
 const emptyDraft = (): OrderDraft => ({
   warehouseId: '', status: 'processing', occurredAt: nowLocal(), number: '', note: '', customerId: null,
-  billing: {}, shipping: {}, shippingSameAsBilling: true, lines: [], shipping_cost: 0, feeLabel: '', fee: 0,
+  billing: {}, shipping: {}, shippingSameAsBilling: true, lines: [], shipping_cost: 0, feeLabel: '', fee: 0, customerReference: '',
 })
 
 const hasAny = (a?: Address) => !!a && Object.values(a).some(v => typeof v === 'string' && v.trim() !== '')
@@ -52,7 +55,7 @@ export function CreateSalesOrderPage({ onCreate, onClose, edit }: {
   edit?: { order: SalesOrderDetail; onSave: (input: EditSalesOrderInput) => Promise<SalesOrderDetail> }
 }) {
   const { token } = useAuth()
-  const { t } = useTranslation(['orders', 'common'])
+  const { t } = useTranslation(['orders', 'common', 'documents'])
   const { warehouses } = useWarehouses(token ?? '')
   const { defaultCode, loading: codesLoading } = useSalesVatCodes(token ?? '')
   const { settings } = useTenantSettings(token ?? '')
@@ -73,7 +76,11 @@ export function CreateSalesOrderPage({ onCreate, onClose, edit }: {
   }, [warehouses]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const currency = settings?.default_currency || 'EUR'
-  const inclusive = pricesIncludeTax(settings)
+  const shopInclusive = pricesIncludeTax(settings)
+  const inclusive = draft.pricesIncludeTax ?? shopInclusive
+  // A product's list price (in the shop's VAT mode) in the order's.
+  const priceOf = (row: PriceListRow) => convertPrice(row.sale_price_minor_units ?? row.price_minor_units, row.tax_rate_basis_points, shopInclusive, inclusive)
+  const [editingAddress, setEditingAddress] = useState(false)
   const defaultRate = defaultCode?.rate_basis_points ?? 0
   // Without a default sales VAT code, products without their own and
   // shipping get no VAT: the shop has not imported its country's VAT yet.
@@ -169,11 +176,17 @@ export function CreateSalesOrderPage({ onCreate, onClose, edit }: {
             </>}
             sheet={
               <Sheet label={t('form.sheet')}>
+                <SenderBlock token={token ?? ''} />
                 <SheetHead
                   recipient={<div className="space-y-2">
-                    <OrderCustomerCard token={token ?? ''} customer={customer} onChange={chooseCustomer} onContactPerson={chooseContactPerson}
+                    <OrderCustomerCard token={token ?? ''} customer={customer} billing={draft.billing}
+                      onEditAddress={editingAddress ? undefined : () => setEditingAddress(true)}
+                      onChange={c => { setEditingAddress(false); chooseCustomer(c) }} onContactPerson={chooseContactPerson}
                       current={edit ? edit.order.sales_order.billing : undefined} />
-                    <AddressFields paper prefix="billing" value={draft.billing} onChange={a => set('billing', a)} />
+                    {(!customer || editingAddress) && <AddressFields paper prefix="billing" value={draft.billing} onChange={a => set('billing', a)} />}
+                    {customer && editingAddress && (
+                      <button type="button" onClick={() => setEditingAddress(false)} className="text-2xs text-accent hover:underline">{t('documents:contact.doneEditing')}</button>
+                    )}
                   </div>}
                   meta={<>
                     <MetaRow label={t('form.number')} htmlFor="so-number">
@@ -184,10 +197,14 @@ export function CreateSalesOrderPage({ onCreate, onClose, edit }: {
                       <input id="so-date" type="datetime-local" value={draft.occurredAt} onChange={e => set('occurredAt', e.target.value)}
                         className={clsx(paperInput, 'text-right')} />
                     </MetaRow>
+                    <MetaRow label={t('form.customerReference')} htmlFor="so-reference">
+                      <input id="so-reference" value={draft.customerReference} maxLength={200} onChange={e => set('customerReference', e.target.value)}
+                        placeholder={t('form.customerReferencePlaceholder')} className={clsx(paperInput, 'text-right')} />
+                    </MetaRow>
                   </>}
                 />
-                <OrderSheetLines token={token ?? ''} lines={draft.lines} lineTotals={totals.lineTotals} currency={currency} onChange={l => set('lines', l)} />
-                <OrderSheetTotals totals={totals} currency={currency} pricesIncludeTax={inclusive}
+                <OrderSheetLines token={token ?? ''} lines={draft.lines} lineTotals={totals.lineTotals} currency={currency} onChange={l => set('lines', l)} priceOf={priceOf} />
+                <OrderSheetTotals totals={totals} currency={currency} pricesIncludeTax={inclusive} onPricesIncludeTax={on => set('pricesIncludeTax', on)}
                   shipping={draft.shipping_cost} feeLabel={draft.feeLabel} fee={draft.fee}
                   onShipping={v => set('shipping_cost', v)} onFeeLabel={v => set('feeLabel', v)} onFee={v => set('fee', v)} />
               </Sheet>

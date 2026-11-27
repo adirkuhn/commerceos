@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildQuoteInput, isSameQuote, savedQuoteInput, savedQuoteParams, savedQuotePath } from '../savedQuote'
+import { buildQuoteInput, convertPrice, isSameQuote, savedQuoteInput, savedQuoteParams, savedQuotePath, type QuoteDetails } from '../savedQuote'
 import type { PriceListRow } from '../../pricelist/types'
 import type { SavedQuote } from '../types'
 
@@ -10,7 +10,7 @@ const row = (sku: string, price: number, sale: number | null = null): PriceListR
 })
 
 const saved: SavedQuote = {
-  id: 'q-1', number: 7, reference: 'Q-0007', name: 'Sabor', customer: { id: 'c-1', name: 'Ana', email: '' }, currency_code: 'EUR', discount_basis_points: 1250,
+  id: 'q-1', number: 7, reference: 'Q-0007', reference_text: 'Sabor', quote_date: '2026-11-01', valid_until: '2026-11-15', prices_include_tax: true, customer: { id: 'c-1', name: 'Ana', email: '' }, currency_code: 'EUR', discount_basis_points: 1250,
   line_count: 2, total_minor_units: 0, created_at: '', updated_at: '',
   lines: [
     { product_id: 'p-a', sku_id: 'a', quantity: 10, unit_price_minor_units: 875, line_total_minor_units: 8750 },
@@ -28,16 +28,29 @@ describe('savedQuoteParams', () => {
   })
 })
 
+const details = (over: Partial<QuoteDetails> = {}): QuoteDetails => ({
+  referenceText: '  Sabor ', customerId: 'c-1', quoteDate: '2026-11-01', validUntil: '2026-11-15', pricesIncludeTax: true, ...over,
+})
+
+describe('convertPrice', () => {
+  it('moves a price between incl. and excl. VAT at its rate', () => {
+    expect(convertPrice(1210, 2100, true, false)).toBe(1000)
+    expect(convertPrice(1000, 2100, false, true)).toBe(1210)
+    expect(convertPrice(1000, 900, true, true)).toBe(1000)
+  })
+})
+
 describe('buildQuoteInput', () => {
   it('stores each line at its shown price: typed, else the discounted (sale) price', () => {
     const rows = new Map([['a', row('a', 1000)], ['b', row('b', 2000, 1600)]])
-    const input = buildQuoteInput('  Sabor ', 'c-1', 25, [
+    const input = buildQuoteInput(details(), 25, [
       { productId: 'p-a', skuId: 'a', quantity: 3, unitPrice: 999 },
       { productId: 'p-b', skuId: 'b', quantity: 2 },
-    ], rows)
+    ], rows, true)
 
     expect(input).toEqual({
-      name: 'Sabor', customer_id: 'c-1', discount_basis_points: 2500, currency_code: 'EUR',
+      reference_text: 'Sabor', customer_id: 'c-1', quote_date: '2026-11-01', valid_until: '2026-11-15', prices_include_tax: true,
+      discount_basis_points: 2500, currency_code: 'EUR',
       lines: [
         { product_id: 'p-a', sku_id: 'a', quantity: 3, unit_price_minor_units: 999 },
         { product_id: 'p-b', sku_id: 'b', quantity: 2, unit_price_minor_units: 1200 },
@@ -45,27 +58,39 @@ describe('buildQuoteInput', () => {
     })
   })
 
+  it('turns a list price into the quote\'s VAT mode; a typed price stays as typed', () => {
+    const rows = new Map([['b', row('b', 1090)]])
+    const input = buildQuoteInput(details({ pricesIncludeTax: false, validUntil: '' }), 0, [
+      { productId: 'p-b', skuId: 'b', quantity: 1 },
+    ], rows, true)
+
+    expect(input.lines[0].unit_price_minor_units).toBe(1000)
+    expect(input.valid_until).toBeNull()
+  })
+
   it('keeps a line whose product is gone only when its price is known', () => {
-    const input = buildQuoteInput('x', null, 0, [
+    const input = buildQuoteInput(details(), 0, [
       { productId: 'p-gone', skuId: 'gone', quantity: 1, unitPrice: 500 },
       { productId: 'p-unknown', skuId: 'unknown', quantity: 1 },
-    ], new Map(), 'EUR')
+    ], new Map(), true, 'EUR')
 
     expect(input.lines.map(l => l.sku_id)).toEqual(['gone'])
     expect(input.currency_code).toBe('EUR')
   })
 
   it('an empty quote has no currency', () => {
-    expect(buildQuoteInput('x', null, 0, [], new Map()).currency_code).toBeUndefined()
+    expect(buildQuoteInput(details(), 0, [], new Map(), true).currency_code).toBeUndefined()
   })
 })
 
 describe('isSameQuote', () => {
-  it('is the saved quote until name, discount, a quantity or a price changes', () => {
+  it('is the saved quote until a detail, the discount, a quantity or a price changes', () => {
     const asSaved = savedQuoteInput(saved)
     expect(isSameQuote(asSaved, savedQuoteInput(saved))).toBe(true)
     expect(isSameQuote({ ...asSaved, currency_code: undefined }, asSaved)).toBe(true)
-    expect(isSameQuote({ ...asSaved, name: 'Other' }, asSaved)).toBe(false)
+    expect(isSameQuote({ ...asSaved, reference_text: 'Other' }, asSaved)).toBe(false)
+    expect(isSameQuote({ ...asSaved, valid_until: null }, asSaved)).toBe(false)
+    expect(isSameQuote({ ...asSaved, prices_include_tax: false }, asSaved)).toBe(false)
     expect(isSameQuote({ ...asSaved, customer_id: null }, asSaved)).toBe(false)
     expect(isSameQuote({ ...asSaved, discount_basis_points: 0 }, asSaved)).toBe(false)
     expect(isSameQuote({ ...asSaved, lines: [{ ...asSaved.lines[0], quantity: 11 }, asSaved.lines[1]] }, asSaved)).toBe(false)

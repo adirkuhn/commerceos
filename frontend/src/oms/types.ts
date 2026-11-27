@@ -40,6 +40,7 @@ export interface SalesOrder {
   billing?: Address
   shipping?: Address
   customer_note?: string
+  customer_reference?: string
   currency_code: string
   discount_total_minor_units: number
   shipping_total_minor_units: number
@@ -162,6 +163,7 @@ export interface CreateSalesOrderInput {
   billing?: Address
   shipping?: Address
   customer_note?: string
+  customer_reference?: string
   currency_code: string
   discount_total_minor_units?: number
   shipping_total_minor_units?: number
@@ -197,6 +199,7 @@ export interface UpdateSalesOrderInput {
   billing?: Address
   shipping?: Address
   customer_note?: string
+  customer_reference?: string
   payment_method?: string
   payment_method_title?: string
   shipping_method?: string

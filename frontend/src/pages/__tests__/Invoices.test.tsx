@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderAt } from '../../test/renderAt'
 import { invoice, issued } from '../../invoices/__tests__/fixtures'
 
+vi.mock('../../settings/company/api', () => ({ getCompanyProfile: vi.fn(async () => ({ legal_name: 'Example Shop B.V.', trading_name: '', address: { street: 'Hoofdstraat', house_number: '1', postal_code: '1234 AB', city: 'Utrecht', country: 'NL' }, chamber_of_commerce: '12345678', vat_number: 'NL123456782B01', iban: 'NL91ABNA0417164300' })) }))
+vi.mock('../../customers/api', async importOriginal => ({ ...await importOriginal<object>(), getCustomer: vi.fn(async () => ({ id: 'cust-1', billing: {} })) }))
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 't' }) }))
 vi.mock('../../invoices/api', () => ({
   listInvoices: vi.fn().mockResolvedValue([]), getInvoice: vi.fn(), createInvoice: vi.fn(), updateInvoice: vi.fn(),

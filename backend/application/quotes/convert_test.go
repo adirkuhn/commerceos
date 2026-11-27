@@ -52,7 +52,7 @@ func (s *stubCreateOrder) Execute(_ context.Context, in appoms.CreateSalesOrderI
 }
 
 func quoteForOrder() *quotes.Quote {
-	return &quotes.Quote{ID: "q-1", TenantID: "t-1", Number: 7, Name: "Restaurant Sabor", CurrencyCode: "EUR",
+	return &quotes.Quote{ID: "q-1", TenantID: "t-1", Number: 7, ReferenceText: "Restaurant Sabor", CurrencyCode: "EUR",
 		Lines: []quotes.Line{
 			{ProductID: "p-1", SKUID: "s-1", Quantity: 10, UnitPriceMinorUnits: 1210},
 			{ProductID: "p-2", SKUID: "s-2", Quantity: 0, UnitPriceMinorUnits: 500},

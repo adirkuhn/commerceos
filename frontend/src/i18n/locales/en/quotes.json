@@ -1,6 +1,6 @@
 {
   "quote": {
-    "empty": "Search above and add products to build a quote.",
+    "empty": "Add products with the search below.",
     "loadingLine": "Loading…",
     "missingLine": "No longer an active product",
     "remove": "Remove {{name}}",
@@ -28,7 +28,7 @@
     "search": "Search quotes by name or number",
     "empty": "No saved quotes yet.",
     "colReference": "Number",
-    "colName": "Name",
+    "colName": "Reference",
     "colCustomer": "Customer",
     "colLines": "Lines",
     "colDiscount": "Discount",
@@ -103,6 +103,9 @@
     "pricing": "Pricing",
     "marginTitle": "Margin",
     "share": "Send or export",
-    "order": "Sales order"
+    "order": "Sales order",
+    "validUntil": "Valid until",
+    "reference": "Reference",
+    "referencePlaceholder": "What it is for"
   }
 }

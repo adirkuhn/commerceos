@@ -35,6 +35,10 @@ export interface OrderDraft {
   shipping_cost: number
   feeLabel: string
   fee: number
+  // The customer's own reference, such as their PO number.
+  customerReference: string
+  // The order's VAT mode; undefined follows the shop's.
+  pricesIncludeTax?: boolean
 }
 
 /** A never-saved shop reads as all zero values, but its default is tax-inclusive prices. */
@@ -56,24 +60,33 @@ export function priceLine(quantity: number, unitPrice: number, rateBasisPoints: 
 let keySeq = 0
 const nextKey = () => `line-${++keySeq}`
 
-/** Adds a product at its sale price while one runs; the same product again raises its quantity. */
-export function addLine(lines: DraftLine[], row: PriceListRow): DraftLine[] {
+/**
+ * Adds a product at its sale price while one runs (or at unitPrice, the
+ * same price in the order's VAT mode); the same product again raises its
+ * quantity.
+ */
+export function addLine(lines: DraftLine[], row: PriceListRow, unitPrice?: number): DraftLine[] {
   if (lines.some(l => l.skuId === row.sku_id)) {
     return lines.map(l => (l.skuId === row.sku_id ? { ...l, quantity: l.quantity + 1 } : l))
   }
   const label = row.variant_name && row.variant_name !== row.product_name ? `${row.product_name} — ${row.variant_name}` : row.product_name
   return [...lines, {
     key: nextKey(), skuId: row.sku_id, label, skuCode: row.sku_code, quantity: 1,
-    unitPrice: row.sale_price_minor_units ?? row.price_minor_units, taxRateBasisPoints: row.tax_rate_basis_points,
+    unitPrice: unitPrice ?? row.sale_price_minor_units ?? row.price_minor_units, taxRateBasisPoints: row.tax_rate_basis_points,
     vatMissing: row.tax_rate_configured === false, available: row.available_quantity,
   }]
 }
+
+export interface RateSplit { rate_basis_points: number; net_minor: number; vat_minor: number }
 
 export interface DraftTotals {
   lineTotals: number[]
   subtotal: number
   tax: number
   total: number
+  // Excluding VAT, and VAT per rate (in the order rates first appear).
+  net: number
+  byRate: RateSplit[]
 }
 
 /** Shipping and the fee are taxed at the shop's default rate. */
@@ -83,14 +96,25 @@ export function draftTotals(d: { lines: DraftLine[]; shipping: number; fee: numb
   const subtotal = lines.reduce((s, l) => s + l.total, 0)
   const tax = [...lines, ...extras].reduce((s, l) => s + l.tax, 0)
   const gross = subtotal + d.shipping + d.fee
-  return { lineTotals: lines.map(l => l.total), subtotal, tax, total: d.pricesIncludeTax ? gross : gross + tax }
+  const total = d.pricesIncludeTax ? gross : gross + tax
+  const rates = [...d.lines.map(l => l.taxRateBasisPoints), d.defaultRateBasisPoints, d.defaultRateBasisPoints]
+  const byRate: RateSplit[] = []
+  ;[...lines, ...extras].forEach((l, i) => {
+    if (l.total === 0) return
+    const rate = rates[i]
+    let r = byRate.find(x => x.rate_basis_points === rate)
+    if (!r) byRate.push(r = { rate_basis_points: rate, net_minor: 0, vat_minor: 0 })
+    r.net_minor += d.pricesIncludeTax ? l.total - l.tax : l.total
+    r.vat_minor += l.tax
+  })
+  return { lineTotals: lines.map(l => l.total), subtotal, tax, total, net: total - tax, byRate }
 }
 
 export function toCreateInput(d: OrderDraft, ctx: { currency: string; defaultRateBasisPoints: number; pricesIncludeTax: boolean }): CreateSalesOrderInput {
   const totals = draftTotals({ lines: d.lines, shipping: d.shipping_cost, fee: d.fee, ...ctx })
   const input: CreateSalesOrderInput = {
     warehouse_id: d.warehouseId, status: d.status, currency_code: ctx.currency,
-    occurred_at: new Date(d.occurredAt).toISOString(), customer_note: d.note,
+    occurred_at: new Date(d.occurredAt).toISOString(), customer_note: d.note, customer_reference: d.customerReference.trim(),
     billing: d.billing, shipping: d.shippingSameAsBilling ? d.billing : d.shipping,
     shipping_total_minor_units: d.shipping_cost, total_minor_units: totals.total, tax_total_minor_units: totals.tax,
     line_items: d.lines.map(l => {

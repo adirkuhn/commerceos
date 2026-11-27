@@ -3,6 +3,7 @@ package oms
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
@@ -48,10 +49,11 @@ type CreateSalesOrderInput struct {
 	// SalesChannelID is set only by application/storefront's checkout
 	// (SalesOrderSourceInternal) -- see SalesOrder.SalesChannelID's doc
 	// comment. Nil for every other caller of this use case.
-	SalesChannelID *string
-	Billing        omsDomain.Address
-	Shipping       omsDomain.Address
-	CustomerNote   string
+	SalesChannelID    *string
+	Billing           omsDomain.Address
+	Shipping          omsDomain.Address
+	CustomerNote      string
+	CustomerReference string
 
 	CurrencyCode            string
 	DiscountTotalMinorUnits int64
@@ -145,7 +147,7 @@ func (uc *CreateSalesOrderUseCase) Execute(ctx context.Context, in CreateSalesOr
 		newOrder := omsDomain.SalesOrder{
 			TenantID: tenant.IDFromContext(ctx), Number: number, Status: status,
 			WarehouseID: in.WarehouseID, CustomerID: in.CustomerID, QuoteID: in.QuoteID, SalesChannelID: in.SalesChannelID, Billing: in.Billing, Shipping: in.Shipping,
-			CustomerNote: in.CustomerNote, CurrencyCode: in.CurrencyCode,
+			CustomerNote: in.CustomerNote, CustomerReference: strings.TrimSpace(in.CustomerReference), CurrencyCode: in.CurrencyCode,
 			DiscountTotalMinorUnits: in.DiscountTotalMinorUnits, ShippingTotalMinorUnits: in.ShippingTotalMinorUnits,
 			FeeLabel: in.FeeLabel, FeeTotalMinorUnits: in.FeeTotalMinorUnits,
 			TaxTotalMinorUnits: in.TaxTotalMinorUnits, TotalMinorUnits: in.TotalMinorUnits,

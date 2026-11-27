@@ -1343,8 +1343,10 @@ describe('Create sales order', () => {
 
     // 2 x 10.89 (sale price) + 6.95 + 25.00, VAT inside
     await waitFor(() => expect(screen.getByTestId('order-total')).toHaveTextContent('€53.73'))
-    expect(screen.getByTestId('order-subtotal')).toHaveTextContent('€21.78')
-    expect(screen.getByText('VAT (included)')).toBeInTheDocument()
+    // Subtotal is excluding VAT; the 21% VAT inside lines, shipping and fee: 3.78 + 1.21 + 4.34.
+    expect(screen.getByTestId('order-subtotal')).toHaveTextContent('€44.40')
+    expect(screen.getByTestId('order-tax')).toHaveTextContent('€9.33')
+    expect(screen.getByText('VAT 21%')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Create sales order' }))
     await waitFor(() => expect(omsApi.createSalesOrder).toHaveBeenCalledWith('test-token', expect.objectContaining({
@@ -1381,6 +1383,9 @@ describe('Create sales order', () => {
 
     expect(await screen.findByText('Padaria Lima', { selector: 'p, span' })).toBeInTheDocument()
     expect(vi.mocked(customersApi.createCustomer).mock.calls[0][1]).toMatchObject({ customer_type: 'company', company_name: 'Padaria Lima', email: '' })
+    // The customer shows as an address block; its fields open to change it for this order.
+    expect(screen.getByText('Delft')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Edit address for this document' }))
     expect(screen.getByLabelText('City', { selector: '#billing-city' })).toHaveValue('Delft')
     expect(screen.getByLabelText('Company', { selector: '#billing-company' })).toHaveValue('Padaria Lima')
   })
@@ -1442,25 +1447,25 @@ describe('Create sales order', () => {
   it('addresses a company order to its contact person', async () => {
     vi.mocked(customersApi.createCustomer).mockResolvedValue({
       id: 'c-9', tenant_id: 'tenant-1', email: '', first_name: '', last_name: '', is_paying_customer: false, date_created: '', date_modified: '',
-      customer_type: 'company', company_name: 'Claus B.V.', display_name: 'Claus B.V.',
-      billing: { company: 'Claus B.V.', city: 'Hoofddorp', country: 'NL' },
+      customer_type: 'company', company_name: 'Example Shop B.V.', display_name: 'Example Shop B.V.',
+      billing: { company: 'Example Shop B.V.', city: 'Utrecht', country: 'NL' },
     })
     vi.mocked(customersApi.listContactPersons).mockResolvedValue([
-      { id: 'cp-1', customer_id: 'c-9', first_name: 'Kylian', last_name: 'Klockenbrink', role: '', email: 'kylian@claus.nl', phone: '', created_at: '' },
+      { id: 'cp-1', customer_id: 'c-9', first_name: 'Jan', last_name: 'Voorbeeld', role: '', email: 'jan@example.com', phone: '', created_at: '' },
       { id: 'cp-2', customer_id: 'c-9', first_name: 'Sara', last_name: 'Dijk', role: 'Accounts', email: '', phone: '', created_at: '' },
     ])
     render(<MemoryRouter><SalesOrders /></MemoryRouter>)
     await userEvent.click(await screen.findByRole('button', { name: 'New sales order' }))
     await userEvent.click(screen.getByRole('button', { name: 'New customer' }))
     await userEvent.click(screen.getByRole('radio', { name: 'Company' }))
-    await userEvent.type(screen.getByLabelText('Company name', { selector: '#new-customer-company_name' }), 'Claus B.V.')
+    await userEvent.type(screen.getByLabelText('Company name', { selector: '#new-customer-company_name' }), 'Example Shop B.V.')
     await userEvent.click(screen.getByRole('button', { name: 'Create customer' }))
 
-    await waitFor(() => expect(screen.getByLabelText('First name', { selector: '#billing-first_name' })).toHaveValue('Kylian'))
-    expect(screen.getByLabelText('Last name', { selector: '#billing-last_name' })).toHaveValue('Klockenbrink')
+    // The address block names the person under the company.
+    expect(await screen.findByText('Jan Voorbeeld', { selector: 'address span' })).toBeInTheDocument()
 
     await userEvent.selectOptions(screen.getByLabelText('Contact person'), 'cp-2')
-    expect(screen.getByLabelText('First name', { selector: '#billing-first_name' })).toHaveValue('Sara')
+    expect(screen.getByText('Sara Dijk', { selector: 'address span' })).toBeInTheDocument()
   })
 
 })

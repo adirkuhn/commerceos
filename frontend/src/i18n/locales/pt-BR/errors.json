@@ -442,8 +442,6 @@
   "NOT_POSTNL_CONNECTION": "Esta não é uma conexão PostNL.",
   "SHIPPING_ADDRESS_INVALID": "Um endereço de envio precisa de nome da empresa, rua, número, código postal, cidade e um código de país de 2 letras.",
   "QUOTE_NOT_FOUND": "Este orçamento não existe (mais).",
-  "QUOTE_NAME_REQUIRED": "Dê um nome ao orçamento.",
-  "QUOTE_NAME_TOO_LONG": "O nome do orçamento pode ter no máximo 200 caracteres.",
   "QUOTE_INVALID_DISCOUNT": "O desconto deve estar entre 0% e 100%.",
   "QUOTE_INVALID_CURRENCY": "A moeda do orçamento deve ser um código de três letras, como EUR.",
   "QUOTE_INVALID_LINE": "Cada linha do orçamento precisa de um produto, uma quantidade e um preço de pelo menos zero.",
@@ -525,5 +523,7 @@
   "INVOICE_CREDIT_NOT_NEGATIVE": "Uma nota de crédito precisa ficar abaixo de zero.",
   "INVOICE_CREDIT_EXCEEDS_INVOICE": "Esta nota de crédito credita mais do que resta na fatura.",
   "TAX_UNKNOWN_VAT_CODE": "Escolha um dos seus códigos de IVA de venda.",
-  "VAT_CODE_UNSUPPORTED_COUNTRY": "Os códigos de IVA deste país ainda não estão disponíveis."
+  "VAT_CODE_UNSUPPORTED_COUNTRY": "Os códigos de IVA deste país ainda não estão disponíveis.",
+  "QUOTE_REFERENCE_TOO_LONG": "A referência do orçamento pode ter no máximo 200 caracteres.",
+  "QUOTE_EXPIRES_BEFORE_DATE": "A validade não pode ser antes da data do orçamento."
 }

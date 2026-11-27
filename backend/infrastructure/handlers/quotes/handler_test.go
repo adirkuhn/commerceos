@@ -33,7 +33,8 @@ const (
 var stamp = time.Date(2026, 10, 23, 10, 0, 0, 0, time.UTC)
 
 func sample() *quotes.Quote {
-	return &quotes.Quote{ID: quoteID, Number: 7, Name: "Restaurant Sabor", DiscountBasisPoints: 3000, CurrencyCode: "EUR",
+	return &quotes.Quote{ID: quoteID, Number: 7, ReferenceText: "Restaurant Sabor", QuoteDate: time.Date(2026, 10, 23, 0, 0, 0, 0, time.UTC),
+		PricesIncludeTax: true, DiscountBasisPoints: 3000, CurrencyCode: "EUR",
 		Lines:     []quotes.Line{{ProductID: prodID, SKUID: skuID, Quantity: 100, UnitPriceMinorUnits: 871}},
 		CreatedAt: stamp, UpdatedAt: stamp}
 }
@@ -139,10 +140,10 @@ func do(t *testing.T, r *gin.Engine, method, path, body string, withToken bool) 
 	return w
 }
 
-const validBody = `{"name":"Restaurant Sabor","discount_basis_points":3000,"currency_code":"EUR",
+const validBody = `{"reference_text":"Restaurant Sabor","quote_date":"2026-10-20","valid_until":"2026-11-03","prices_include_tax":true,"discount_basis_points":3000,"currency_code":"EUR",
 	"lines":[{"product_id":"` + prodID + `","sku_id":"` + skuID + `","quantity":100,"unit_price_minor_units":871}]}`
 
-const sampleJSON = `{"id":"` + quoteID + `","number":7,"reference":"Q-0007","name":"Restaurant Sabor","customer":null,"currency_code":"EUR",
+const sampleJSON = `{"id":"` + quoteID + `","number":7,"reference":"Q-0007","reference_text":"Restaurant Sabor","quote_date":"2026-10-23","valid_until":null,"prices_include_tax":true,"customer":null,"currency_code":"EUR",
 	"discount_basis_points":3000,"line_count":1,"total_minor_units":87100,
 	"created_at":"2026-10-23T10:00:00Z","updated_at":"2026-10-23T10:00:00Z",
 	"lines":[{"product_id":"` + prodID + `","sku_id":"` + skuID + `","quantity":100,"unit_price_minor_units":871,"line_total_minor_units":87100}]}`
@@ -154,7 +155,9 @@ func TestCreateQuote(t *testing.T) {
 
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 	assert.JSONEq(t, `{"data":`+sampleJSON+`}`, w.Body.String())
-	assert.Equal(t, quotes.Input{Name: "Restaurant Sabor", DiscountBasisPoints: 3000, CurrencyCode: "EUR",
+	date, until := time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC), time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)
+	assert.Equal(t, quotes.Input{ReferenceText: "Restaurant Sabor", QuoteDate: &date, ValidUntil: &until, PricesIncludeTax: true,
+		DiscountBasisPoints: 3000, CurrencyCode: "EUR",
 		Lines: []quotes.Line{{ProductID: prodID, SKUID: skuID, Quantity: 100, UnitPriceMinorUnits: 871}}}, s.gotInput)
 }
 
@@ -166,9 +169,9 @@ func TestCreateQuote_unauthenticated(t *testing.T) {
 func TestCreateQuote_contractRejectsBadBodies(t *testing.T) {
 	for name, body := range map[string]string{
 		"no name":            `{"discount_basis_points":0,"lines":[]}`,
-		"discount over 100%": `{"name":"x","discount_basis_points":10001,"lines":[]}`,
-		"negative qty":       `{"name":"x","discount_basis_points":0,"currency_code":"EUR","lines":[{"product_id":"` + prodID + `","sku_id":"` + skuID + `","quantity":-1,"unit_price_minor_units":1}]}`,
-		"lowercase currency": `{"name":"x","discount_basis_points":0,"currency_code":"eur","lines":[]}`,
+		"discount over 100%": `{"prices_include_tax":true,"discount_basis_points":10001,"lines":[]}`,
+		"negative qty":       `{"prices_include_tax":true,"discount_basis_points":0,"currency_code":"EUR","lines":[{"product_id":"` + prodID + `","sku_id":"` + skuID + `","quantity":-1,"unit_price_minor_units":1}]}`,
+		"lowercase currency": `{"prices_include_tax":true,"discount_basis_points":0,"currency_code":"eur","lines":[]}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := do(t, newRouter(t, &stubs{}), http.MethodPost, "/api/v1/quotes", body, true)
@@ -179,13 +182,13 @@ func TestCreateQuote_contractRejectsBadBodies(t *testing.T) {
 
 // The validator doesn't check format: uuid; binding the body does.
 func TestCreateQuote_skuMustBeUUID(t *testing.T) {
-	body := `{"name":"x","discount_basis_points":0,"currency_code":"EUR","lines":[{"product_id":"` + prodID + `","sku_id":"nope","quantity":1,"unit_price_minor_units":1}]}`
+	body := `{"prices_include_tax":true,"discount_basis_points":0,"currency_code":"EUR","lines":[{"product_id":"` + prodID + `","sku_id":"nope","quantity":1,"unit_price_minor_units":1}]}`
 	s := &stubs{}
 
 	w := do(t, newRouter(t, s), http.MethodPost, "/api/v1/quotes", body, true)
 
 	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
-	assert.Empty(t, s.gotInput.Name, "the use case is never called")
+	assert.Empty(t, s.gotInput.ReferenceText, "the use case is never called")
 }
 
 func TestCreateQuote_domainValidationIs422WithCode(t *testing.T) {
@@ -226,7 +229,7 @@ func TestUpdateQuote(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Equal(t, quoteID, s.gotID)
-	assert.Equal(t, "Restaurant Sabor", s.gotInput.Name)
+	assert.Equal(t, "Restaurant Sabor", s.gotInput.ReferenceText)
 }
 
 func TestUpdateQuote_notFound(t *testing.T) {
@@ -250,7 +253,8 @@ func TestDeleteQuote_notFound(t *testing.T) {
 
 func TestListQuotes(t *testing.T) {
 	s := &stubs{listOut: &appquotes.ListQuotesResult{Total: 61, Quotes: []quotes.Summary{{
-		ID: quoteID, Number: 7, Name: "Restaurant Sabor", CurrencyCode: "EUR", DiscountBasisPoints: 3000,
+		ID: quoteID, Number: 7, ReferenceText: "Restaurant Sabor", QuoteDate: time.Date(2026, 10, 23, 0, 0, 0, 0, time.UTC),
+		CurrencyCode: "EUR", DiscountBasisPoints: 3000,
 		Customer:  &quotes.CustomerRef{ID: "c-1", Name: "Ana Souza", Email: "ana@sabor.nl"},
 		LineCount: 1, TotalMinorUnits: 87100, CreatedAt: stamp, UpdatedAt: stamp,
 	}}}}
@@ -259,7 +263,7 @@ func TestListQuotes(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Equal(t, appquotes.ListQuotesInput{Page: 2, PerPage: 25, Search: "sabor"}, s.gotList)
-	assert.JSONEq(t, `{"data":[{"id":"`+quoteID+`","number":7,"reference":"Q-0007","name":"Restaurant Sabor",
+	assert.JSONEq(t, `{"data":[{"id":"`+quoteID+`","number":7,"reference":"Q-0007","reference_text":"Restaurant Sabor","quote_date":"2026-10-23","valid_until":null,
 		"customer":{"id":"c-1","name":"Ana Souza","email":"ana@sabor.nl"},"currency_code":"EUR",
 		"discount_basis_points":3000,"line_count":1,"total_minor_units":87100,
 		"created_at":"2026-10-23T10:00:00Z","updated_at":"2026-10-23T10:00:00Z"}],"meta":{"total":61}}`, w.Body.String())
@@ -282,7 +286,7 @@ func TestListQuotes_perPageCappedByContract(t *testing.T) {
 func TestCreateQuote_forACustomer(t *testing.T) {
 	const customerID = "9d1e2f3a-4b5c-4d6e-8f7a-1b2c3d4e5f60"
 	s := &stubs{out: sample()}
-	body := `{"name":"x","customer_id":"` + customerID + `","discount_basis_points":0,"lines":[]}`
+	body := `{"prices_include_tax":true,"customer_id":"` + customerID + `","discount_basis_points":0,"lines":[]}`
 
 	w := do(t, newRouter(t, s), http.MethodPost, "/api/v1/quotes", body, true)
 

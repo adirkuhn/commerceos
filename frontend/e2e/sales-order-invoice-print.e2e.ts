@@ -45,7 +45,7 @@ test.beforeEach(async ({ page }) => {
   await page.route(order('/line-changes'), route => route.fulfill(json({ changes: [] })))
   await page.route(order('/bol-shipment-confirmations'), route => route.fulfill(json([])))
   await page.route(url => url.origin === API_ORIGIN && url.pathname.includes(`/shipping/sales-orders/${ORDER_ID}`), route => route.fulfill(json([])))
-  await page.route(url => url.origin === API_ORIGIN && url.pathname.endsWith('/inventory/warehouses'), route => route.fulfill(json([{ id: 'wh-e2e', name: 'Hoofddorp', created_at: '', updated_at: '' }])))
+  await page.route(url => url.origin === API_ORIGIN && url.pathname.endsWith('/inventory/warehouses'), route => route.fulfill(json([{ id: 'wh-e2e', name: 'Utrecht', created_at: '', updated_at: '' }])))
   await page.route(url => url.origin === API_ORIGIN && url.pathname.endsWith('/settings/company-profile'), route => route.fulfill(json(SELLER)))
   // The print dialog itself can't be driven; page.pdf() renders the same print output.
   await page.addInitScript(() => { window.print = () => {}; localStorage.setItem('commerceos.amounts', 'visible') })

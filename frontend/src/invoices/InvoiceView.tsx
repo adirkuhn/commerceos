@@ -12,6 +12,7 @@ import { formatQuantity } from './numbers'
 import { InvoicePayments } from './InvoicePayments'
 import { InvoiceTotals } from './InvoiceTotals'
 import { DocumentLayout, MetaRow, Sheet, SheetCaption, SheetHead } from '../documents/DocumentSheet'
+import { SenderBlock } from '../documents/DocumentBlocks'
 import { StatusBadge } from './StatusBadge'
 import type { Invoice } from './types'
 
@@ -77,6 +78,7 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
           notices={error && <p role="alert" className="text-sm text-danger bg-danger/10 rounded-lg px-3 py-2">{error}</p>}
           sheet={
             <Sheet label={isCreditNote ? t('status.creditNote') : t('editor.sheet')}>
+              <SenderBlock token={token} />
               <SheetHead
                 recipient={
                   <address className="not-italic text-sm text-ink-2 leading-relaxed">

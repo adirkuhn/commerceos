@@ -442,8 +442,6 @@
   "NOT_POSTNL_CONNECTION": "Dit is geen PostNL-koppeling.",
   "SHIPPING_ADDRESS_INVALID": "Een verzendadres heeft een bedrijfsnaam, straat, huisnummer, postcode, plaats en een landcode van 2 letters nodig.",
   "QUOTE_NOT_FOUND": "Deze offerte bestaat niet (meer).",
-  "QUOTE_NAME_REQUIRED": "Geef de offerte een naam.",
-  "QUOTE_NAME_TOO_LONG": "Een offertenaam mag maximaal 200 tekens zijn.",
   "QUOTE_INVALID_DISCOUNT": "De korting moet tussen 0% en 100% liggen.",
   "QUOTE_INVALID_CURRENCY": "De valuta van de offerte moet een code van drie letters zijn, zoals EUR.",
   "QUOTE_INVALID_LINE": "Elke offerteregel heeft een product, een aantal en een prijs van minstens nul nodig.",
@@ -525,5 +523,7 @@
   "INVOICE_CREDIT_NOT_NEGATIVE": "Een creditnota moet onder nul uitkomen.",
   "INVOICE_CREDIT_EXCEEDS_INVOICE": "Deze creditnota crediteert meer dan er nog op de factuur staat.",
   "TAX_UNKNOWN_VAT_CODE": "Kies een van je btw-codes voor verkoop.",
-  "VAT_CODE_UNSUPPORTED_COUNTRY": "Btw-codes voor dit land zijn er nog niet."
+  "VAT_CODE_UNSUPPORTED_COUNTRY": "Btw-codes voor dit land zijn er nog niet.",
+  "QUOTE_REFERENCE_TOO_LONG": "Het kenmerk van een offerte mag hooguit 200 tekens zijn.",
+  "QUOTE_EXPIRES_BEFORE_DATE": "De vervaldatum kan niet voor de offertedatum liggen."
 }

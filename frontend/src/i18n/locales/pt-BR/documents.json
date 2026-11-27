@@ -1,0 +1,20 @@
+{
+  "sender": {
+    "kvk": "CoC",
+    "vat": "IVA",
+    "iban": "IBAN",
+    "missing": "Os dados da sua empresa aparecem aqui.",
+    "add": "Preencha em Configurações → Empresa"
+  },
+  "contact": {
+    "change": "Trocar",
+    "editAddress": "Editar endereço neste documento",
+    "doneEditing": "Pronto"
+  },
+  "summary": {
+    "subtotal": "Subtotal",
+    "vat": "IVA {{rate}}",
+    "total": "Total",
+    "pricesIncludeVat": "Preços com IVA"
+  }
+}

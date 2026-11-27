@@ -77,7 +77,7 @@ func TestCreateQuoteAction_preparePricesLikeTheQuoteEditor(t *testing.T) {
 
 	// 899 * 0.875 = 786.625 -> 787 (rounded like the editor); the stated
 	// price wins over the sale price.
-	assert.JSONEq(t, `{"customer_id":"c-1","name":"Ana Bakery","discount_basis_points":1250,"currency_code":"EUR",
+	assert.JSONEq(t, `{"customer_id":"c-1","name":"Ana Bakery","discount_basis_points":1250,"currency_code":"EUR","prices_include_tax":true,
 		"lines":[{"product_id":"p-1","sku_id":"s-1","quantity":10,"unit_price_minor_units":787},
 		         {"product_id":"p-2","sku_id":"s-2","quantity":3,"unit_price_minor_units":550}]}`, string(payload))
 
@@ -99,7 +99,7 @@ func TestCreateQuoteAction_prepareUsesSalePriceWithoutCustomer(t *testing.T) {
 	payload, preview, err := f.action.Prepare(userCtx(), json.RawMessage(`{"name":"Walk-in","lines":[{"product_id":"p-2","sku_id":"s-2","quantity":2}]}`))
 
 	require.NoError(t, err)
-	assert.JSONEq(t, `{"customer_id":null,"name":"Walk-in","discount_basis_points":0,"currency_code":"EUR",
+	assert.JSONEq(t, `{"customer_id":null,"name":"Walk-in","discount_basis_points":0,"currency_code":"EUR","prices_include_tax":true,
 		"lines":[{"product_id":"p-2","sku_id":"s-2","quantity":2,"unit_price_minor_units":599}]}`, string(payload))
 	assert.Nil(t, decodeJSON(t, preview)["customer"])
 }
