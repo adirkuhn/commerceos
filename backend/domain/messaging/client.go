@@ -21,16 +21,24 @@ const (
 	ChannelWhatsApp Channel = "whatsapp"
 )
 
-// Message is a single outbound message. Subject/HTMLBody are email-only;
-// Body is the plain-text payload SMS/WhatsApp implementations send.
-// Deliberately plain (no templates, no attachments) -- every current
-// caller only ever sends a short message.
+// Message is a single outbound message. Subject/HTMLBody/Attachments are
+// email-only; Body is the plain-text payload SMS/WhatsApp implementations
+// send. No templates: callers render their own text.
 type Message struct {
 	Channel  Channel
 	To       string
 	Subject  string
 	HTMLBody string
 	Body     string
+	// Attachments go with an email, such as an invoice's PDF.
+	Attachments []Attachment
+}
+
+// Attachment is a file sent with an email.
+type Attachment struct {
+	Filename    string
+	ContentType string
+	Data        []byte
 }
 
 // Client sends one Message. Implementations must fail loudly on a

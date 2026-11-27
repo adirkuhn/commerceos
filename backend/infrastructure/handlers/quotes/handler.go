@@ -16,11 +16,14 @@ import (
 	genquotes "github.com/adirkuhn/commerceos/api/quotes"
 	appcustomers "github.com/adirkuhn/commerceos/application/customers"
 	appinventory "github.com/adirkuhn/commerceos/application/inventory"
+	appdocuments "github.com/adirkuhn/commerceos/application/documents"
 	appquotes "github.com/adirkuhn/commerceos/application/quotes"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/outbox"
+	"github.com/adirkuhn/commerceos/domain/layouts"
 	"github.com/adirkuhn/commerceos/domain/quotes"
+	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
 	omshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/oms"
 	pmshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/pms"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
@@ -64,6 +67,13 @@ type UseCases struct {
 	CheckStock checkStockUC
 	Convert    convertUC
 	Finalise   getUC
+	// Documents prints and sends quotes (application/documents).
+	Documents documentsUC
+}
+
+type documentsUC interface {
+	QuotePDF(ctx context.Context, id string) (*appdocuments.File, error)
+	SendQuote(ctx context.Context, id string, in appdocuments.SendInput) error
 }
 
 type Handler struct{ uc UseCases }
@@ -74,7 +84,7 @@ var _ genquotes.ServerInterface = (*Handler)(nil)
 
 // Register wires the use cases on the real adapters. No RequireRole: every
 // authenticated role may work quotes (owner's call, 2026-10-23).
-func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository) {
+func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository, docs documentsUC) {
 	repo := repositories.NewQuoteRepo(db)
 	customerRepo := repositories.NewCustomerRepo(db)
 	customers := appcustomers.NewGetCustomerUseCase(db, customerRepo)
@@ -87,7 +97,8 @@ func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository) {
 		Get:    appquotes.NewGetQuoteUseCase(db, repo),
 		List:   appquotes.NewListQuotesUseCase(db, repo),
 		Delete:   appquotes.NewDeleteQuoteUseCase(db, repo, outboxRepo),
-		Finalise: appquotes.NewFinaliseQuoteUseCase(db, repo, outboxRepo),
+		Finalise:  appquotes.NewFinaliseQuoteUseCase(db, repo, outboxRepo),
+		Documents: docs,
 		CheckStock: appquotes.NewCheckQuoteStockUseCase(db, repo,
 			appinventory.NewAllocateSaleStockUseCase(db, repositories.NewStockMovementRepo(db), repositories.NewBatchRepo(db), outboxRepo)),
 		Convert: appquotes.NewConvertQuoteToSalesOrderUseCase(db, appquotes.ConvertQuoteDeps{
@@ -143,6 +154,34 @@ func (h *Handler) FinaliseQuote(c *gin.Context, id genquotes.Id) {
 	}
 	data := toGenQuote(q)
 	c.JSON(http.StatusOK, genquotes.QuoteResponse{Data: &data})
+}
+
+func (h *Handler) GetQuotePdf(c *gin.Context, id genquotes.Id) {
+	f, err := h.uc.Documents.QuotePDF(c.Request.Context(), id.String())
+	if err := mapError(c, err); err != nil {
+		return
+	}
+	dochttp.WritePDF(c, f)
+}
+
+func (h *Handler) SendQuote(c *gin.Context, id genquotes.Id) {
+	var req genquotes.SendInput
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	message := ""
+	if req.Message != nil {
+		message = *req.Message
+	}
+	err := h.uc.Documents.SendQuote(c.Request.Context(), id.String(), appdocuments.SendInput{To: req.To, Subject: req.Subject, Message: message})
+	if err != nil {
+		if !dochttp.SendError(c, err) {
+			_ = mapError(c, err)
+		}
+		return
+	}
+	c.Status(http.StatusNoContent)
 }
 
 func (h *Handler) GetQuote(c *gin.Context, id genquotes.Id) {
@@ -238,6 +277,10 @@ func bindInput(c *gin.Context) (quotes.Input, bool) {
 	if req.CurrencyCode != nil {
 		in.CurrencyCode = *req.CurrencyCode
 	}
+	if req.LayoutId != nil {
+		id := req.LayoutId.String()
+		in.LayoutID = &id
+	}
 	if req.CustomerId != nil {
 		id := req.CustomerId.String()
 		in.CustomerID = &id
@@ -286,7 +329,7 @@ func toGenQuote(q *quotes.Quote) genquotes.Quote {
 		Customer:            toGenCustomer(q.Customer),
 		CurrencyCode:        q.CurrencyCode,
 		DiscountBasisPoints: q.DiscountBasisPoints, LineCount: len(q.Lines), TotalMinorUnits: q.Total(),
-		CreatedAt: q.CreatedAt, UpdatedAt: q.UpdatedAt, Lines: lines,
+		CreatedAt: q.CreatedAt, UpdatedAt: q.UpdatedAt, Lines: lines, LayoutId: q.LayoutID,
 	}
 }
 
@@ -334,7 +377,8 @@ func mapError(c *gin.Context, err error) error {
 		errors.Is(err, quotes.ErrInvalidDiscount), errors.Is(err, quotes.ErrInvalidCurrency),
 		errors.Is(err, quotes.ErrInvalidLine), errors.Is(err, quotes.ErrDuplicateLine), errors.Is(err, quotes.ErrTooManyLines),
 		errors.Is(err, quotes.ErrLineUnavailable), errors.Is(err, quotes.ErrNothingToOrder),
-		errors.Is(err, quotes.ErrAlreadyFinal), errors.Is(err, quotes.ErrEmptyQuote), errors.Is(err, quotes.ErrQuoteIsDraft), errors.Is(err, omsDomain.ErrEmptyLineItems):
+		errors.Is(err, quotes.ErrAlreadyFinal), errors.Is(err, quotes.ErrEmptyQuote), errors.Is(err, quotes.ErrQuoteIsDraft),
+		errors.Is(err, layouts.ErrNotFound), errors.Is(err, omsDomain.ErrEmptyLineItems):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	default:
 		log.Printf("quotes: unhandled error: %v", err)

@@ -535,5 +535,21 @@
   "QUOTE_IS_DRAFT": "Make the quote final first.",
   "SALES_ORDER_DRAFT_NOT_FOUND": "This draft order no longer exists. It may have been turned into an order already.",
   "SALES_ORDER_DRAFT_CONTENT": "The draft order could not be read.",
-  "SALES_ORDER_DRAFT_TOO_LARGE": "The draft order is too large to save."
+  "SALES_ORDER_DRAFT_TOO_LARGE": "The draft order is too large to save.",
+  "DOCUMENT_INVALID_RECIPIENT": "Send it to one valid email address.",
+  "DOCUMENT_SUBJECT_REQUIRED": "The email needs a subject.",
+  "DOCUMENT_MESSAGE_TOO_LONG": "The message can be at most 10,000 characters.",
+  "DOCUMENT_NO_EMAIL": "Connect an email account in Settings → Integrations first.",
+  "DOCUMENT_SEND_FAILED": "The mail server did not accept the email. Check the email connection and try again.",
+  "LAYOUT_NOT_FOUND": "This layout no longer exists.",
+  "LAYOUT_NAME_REQUIRED": "Give the layout a name.",
+  "LAYOUT_NAME_TOO_LONG": "A layout's name can be at most 80 characters.",
+  "LAYOUT_INVALID_STYLE": "Choose one of the styles.",
+  "LAYOUT_INVALID_COLOR": "Pick a colour like #1a2b3c.",
+  "LAYOUT_INVALID_FONT": "Choose one of the fonts.",
+  "LAYOUT_INVALID_SIDE": "Choose left or right.",
+  "LAYOUT_FOOTER_TOO_LONG": "The footer can be at most 500 characters.",
+  "LAYOUT_INVALID_LOGO": "A logo is a PNG or JPEG image.",
+  "LAYOUT_LOGO_TOO_LARGE": "The logo can be at most 512 KB.",
+  "LAYOUT_DEFAULT_IN_USE": "Make another layout the default before deleting this one."
 }

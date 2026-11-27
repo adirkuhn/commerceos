@@ -15,8 +15,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genquotes "github.com/adirkuhn/commerceos/api/quotes"
+	appdocuments "github.com/adirkuhn/commerceos/application/documents"
 	appquotes "github.com/adirkuhn/commerceos/application/quotes"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
+	"github.com/adirkuhn/commerceos/domain/layouts"
 	"github.com/adirkuhn/commerceos/domain/quotes"
 	handler "github.com/adirkuhn/commerceos/infrastructure/handlers/quotes"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
@@ -51,6 +53,7 @@ type stubs struct {
 	listOut      *appquotes.ListQuotesResult
 	err          error
 	deleteCall   bool
+	gotSend      appdocuments.SendInput
 }
 
 func (s *stubs) Create(_ context.Context, in quotes.Input) (*quotes.Quote, error) {
@@ -85,6 +88,21 @@ type (
 	deleteStub  struct{ *stubs }
 	finalStub   struct{ *stubs }
 )
+
+type docStub struct{ *stubs }
+
+func (s docStub) QuotePDF(_ context.Context, id string) (*appdocuments.File, error) {
+	s.gotID = id
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &appdocuments.File{Name: "offerte-Q-0007.pdf", Data: []byte("%PDF-q")}, nil
+}
+
+func (s docStub) SendQuote(_ context.Context, id string, in appdocuments.SendInput) error {
+	s.gotID, s.gotSend = id, in
+	return s.err
+}
 
 func (s finalStub) Execute(ctx context.Context, id string) (*quotes.Quote, error) {
 	return s.Get(ctx, id)
@@ -122,7 +140,7 @@ func newRouter(t *testing.T, s *stubs) *gin.Engine {
 	g.Use(ginmiddleware.OapiRequestValidatorWithOptions(spec, &ginmiddleware.Options{SilenceServersWarning: true}))
 	genquotes.RegisterHandlers(g, handler.NewHandler(handler.UseCases{
 		Create: createStub{s}, Update: updateStub{s}, Get: getStub{s}, List: listStub{s}, Delete: deleteStub{s},
-		CheckStock: stockStub{s}, Convert: convertStub{s}, Finalise: finalStub{s},
+		CheckStock: stockStub{s}, Convert: convertStub{s}, Finalise: finalStub{s}, Documents: docStub{s},
 	}))
 	return r
 }
@@ -148,7 +166,7 @@ func do(t *testing.T, r *gin.Engine, method, path, body string, withToken bool) 
 const validBody = `{"reference_text":"Restaurant Sabor","quote_date":"2026-10-20","valid_until":"2026-11-03","prices_include_tax":true,"discount_basis_points":3000,"currency_code":"EUR",
 	"lines":[{"product_id":"` + prodID + `","sku_id":"` + skuID + `","quantity":100,"unit_price_minor_units":871}]}`
 
-const sampleJSON = `{"id":"` + quoteID + `","number":7,"reference":"Q-0007","reference_text":"Restaurant Sabor","quote_date":"2026-10-23","valid_until":null,"prices_include_tax":true,"customer":null,"currency_code":"EUR",
+const sampleJSON = `{"id":"` + quoteID + `","number":7,"reference":"Q-0007","reference_text":"Restaurant Sabor","quote_date":"2026-10-23","valid_until":null,"prices_include_tax":true,"layout_id":null,"customer":null,"currency_code":"EUR",
 	"discount_basis_points":3000,"line_count":1,"total_minor_units":87100,
 	"created_at":"2026-10-23T10:00:00Z","updated_at":"2026-10-23T10:00:00Z",
 	"lines":[{"product_id":"` + prodID + `","sku_id":"` + skuID + `","description":"","vat_code_id":null,"quantity":100,"unit_price_minor_units":871,"line_total_minor_units":87100}]}`
@@ -429,6 +447,38 @@ func TestFinaliseQuote_refusedIs422(t *testing.T) {
 func TestConvertQuote_aDraftIs422(t *testing.T) {
 	w := do(t, newRouter(t, &stubs{err: quotes.ErrQuoteIsDraft}), http.MethodPost, "/api/v1/quotes/"+quoteID+"/sales-orders",
 		`{"warehouse_id":"`+prodID+`"}`, true)
+
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+}
+
+func TestGetQuotePdf(t *testing.T) {
+	s := &stubs{}
+
+	w := do(t, newRouter(t, s), http.MethodGet, "/api/v1/quotes/"+quoteID+"/pdf", "", true)
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, quoteID, s.gotID)
+	assert.Equal(t, "application/pdf", w.Header().Get("Content-Type"))
+	assert.Equal(t, "%PDF-q", w.Body.String())
+}
+
+func TestSendQuote(t *testing.T) {
+	s := &stubs{}
+
+	w := do(t, newRouter(t, s), http.MethodPost, "/api/v1/quotes/"+quoteID+"/send", `{"to":"jan@example.com","subject":"Offerte Q-0007"}`, true)
+
+	require.Equal(t, http.StatusNoContent, w.Code, w.Body.String())
+	assert.Equal(t, appdocuments.SendInput{To: "jan@example.com", Subject: "Offerte Q-0007"}, s.gotSend)
+}
+
+func TestSendQuote_aDraftIs422(t *testing.T) {
+	w := do(t, newRouter(t, &stubs{err: quotes.ErrQuoteIsDraft}), http.MethodPost, "/api/v1/quotes/"+quoteID+"/send", `{"to":"jan@example.com","subject":"x"}`, true)
+
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+}
+
+func TestUpdateQuote_anotherShopsLayoutIs422(t *testing.T) {
+	w := do(t, newRouter(t, &stubs{err: layouts.ErrNotFound}), http.MethodPut, "/api/v1/quotes/"+quoteID, validBody, true)
 
 	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
 }

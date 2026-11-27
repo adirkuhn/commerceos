@@ -535,5 +535,21 @@
   "QUOTE_IS_DRAFT": "Torne o orçamento definitivo primeiro.",
   "SALES_ORDER_DRAFT_NOT_FOUND": "Este rascunho de pedido não existe mais. Talvez já tenha virado um pedido.",
   "SALES_ORDER_DRAFT_CONTENT": "Não foi possível ler o rascunho do pedido.",
-  "SALES_ORDER_DRAFT_TOO_LARGE": "O rascunho do pedido é grande demais para salvar."
+  "SALES_ORDER_DRAFT_TOO_LARGE": "O rascunho do pedido é grande demais para salvar.",
+  "DOCUMENT_INVALID_RECIPIENT": "Envie para um único endereço de e-mail válido.",
+  "DOCUMENT_SUBJECT_REQUIRED": "O e-mail precisa de um assunto.",
+  "DOCUMENT_MESSAGE_TOO_LONG": "A mensagem pode ter no máximo 10.000 caracteres.",
+  "DOCUMENT_NO_EMAIL": "Conecte primeiro uma conta de e-mail em Configurações → Integrações.",
+  "DOCUMENT_SEND_FAILED": "O servidor de e-mail não aceitou a mensagem. Verifique a conexão de e-mail e tente de novo.",
+  "LAYOUT_NOT_FOUND": "Este layout não existe mais.",
+  "LAYOUT_NAME_REQUIRED": "Dê um nome ao layout.",
+  "LAYOUT_NAME_TOO_LONG": "O nome de um layout pode ter no máximo 80 caracteres.",
+  "LAYOUT_INVALID_STYLE": "Escolha um dos estilos.",
+  "LAYOUT_INVALID_COLOR": "Escolha uma cor como #1a2b3c.",
+  "LAYOUT_INVALID_FONT": "Escolha uma das fontes.",
+  "LAYOUT_INVALID_SIDE": "Escolha esquerda ou direita.",
+  "LAYOUT_FOOTER_TOO_LONG": "O rodapé pode ter no máximo 500 caracteres.",
+  "LAYOUT_INVALID_LOGO": "Um logo é uma imagem PNG ou JPEG.",
+  "LAYOUT_LOGO_TOO_LARGE": "O logo pode ter no máximo 512 KB.",
+  "LAYOUT_DEFAULT_IN_USE": "Torne outro layout o padrão antes de apagar este."
 }

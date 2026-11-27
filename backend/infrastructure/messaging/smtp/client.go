@@ -9,10 +9,11 @@ package smtp
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"net"
 	"net/smtp"
-	"strings"
 
 	"github.com/adirkuhn/commerceos/domain/messaging"
 )
@@ -54,21 +55,9 @@ func (c *Client) Send(_ context.Context, msg messaging.Message) error {
 		auth = smtp.PlainAuth("", c.cfg.Username, c.cfg.Password, c.cfg.Host)
 	}
 
-	headers := map[string]string{
-		"From":         c.cfg.From,
-		"To":           msg.To,
-		"Subject":      msg.Subject,
-		"MIME-Version": "1.0",
-		"Content-Type": "text/html; charset=UTF-8",
-	}
-	var b strings.Builder
-	for k, v := range headers {
-		fmt.Fprintf(&b, "%s: %s\r\n", k, v)
-	}
-	b.WriteString("\r\n")
-	b.WriteString(msg.HTMLBody)
+	body := buildMessage(c.cfg.From, msg, "commerceos-"+randomBoundary())
 
-	if err := smtp.SendMail(addr, auth, c.cfg.From, []string{msg.To}, []byte(b.String())); err != nil {
+	if err := smtp.SendMail(addr, auth, c.cfg.From, []string{msg.To}, body); err != nil {
 		return fmt.Errorf("smtp.Client.Send: %w", err)
 	}
 	return nil
@@ -83,4 +72,10 @@ func NewClientFactory() ClientFactory { return ClientFactory{} }
 
 func (ClientFactory) NewClient(host, port, username, password, from string) messaging.Client {
 	return NewClient(Config{Host: host, Port: port, Username: username, Password: password, From: from})
+}
+
+func randomBoundary() string {
+	b := make([]byte, 12)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
 }

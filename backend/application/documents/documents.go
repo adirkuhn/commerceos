@@ -1,0 +1,357 @@
+// Package documents prints and sends a shop's sales documents: an
+// invoice, credit note or quote as a PDF in its layout, emailed with the
+// PDF attached, and a layout's preview.
+package documents
+
+import (
+	"context"
+	"fmt"
+	"html"
+	"net/mail"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"gorm.io/gorm"
+
+	"github.com/adirkuhn/commerceos/application/eventrecord"
+	apppms "github.com/adirkuhn/commerceos/application/pms"
+	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
+	"github.com/adirkuhn/commerceos/domain/documents"
+	"github.com/adirkuhn/commerceos/domain/errs"
+	"github.com/adirkuhn/commerceos/domain/events"
+	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/domain/layouts"
+	"github.com/adirkuhn/commerceos/domain/messaging"
+	"github.com/adirkuhn/commerceos/domain/quotes"
+	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
+	"github.com/adirkuhn/commerceos/domain/vat"
+	"github.com/adirkuhn/commerceos/internal/tenant"
+)
+
+var (
+	ErrInvalidRecipient = errs.New("DOCUMENT_INVALID_RECIPIENT", "send it to one valid email address")
+	ErrSubjectRequired  = errs.New("DOCUMENT_SUBJECT_REQUIRED", "an email needs a subject")
+	ErrMessageTooLong   = errs.New("DOCUMENT_MESSAGE_TOO_LONG", "the message can be at most 10000 characters")
+	// ErrNoEmail: the shop has no email connection and the platform sends
+	// no email either.
+	ErrNoEmail = errs.New("DOCUMENT_NO_EMAIL", "connect an email account first")
+)
+
+const maxMessage = 10000
+
+// Renderer draws a document in a layout (infrastructure/pdf/docpdf).
+type Renderer interface {
+	Render(d documents.Document, l layouts.Layout) ([]byte, error)
+	Filename(d documents.Document) string
+}
+
+// Each reader runs in a transaction of its own (another module's use case).
+type (
+	invoiceReader interface {
+		Get(ctx context.Context, id string) (*invoices.Invoice, error)
+	}
+	quoteReader interface {
+		Execute(ctx context.Context, id string) (*quotes.Quote, error)
+	}
+	catalogReader interface {
+		Execute(ctx context.Context, in apppms.ListPriceListInput) (*apppms.ListPriceListResult, error)
+	}
+	vatCodeLister interface {
+		Execute(ctx context.Context) ([]vat.Code, error)
+	}
+	customerReader interface {
+		Execute(ctx context.Context, id string) (*customersDomain.Customer, error)
+	}
+	companyReader interface {
+		Execute(ctx context.Context) (*settingsDomain.CompanyProfile, error)
+	}
+	shopReader interface {
+		Execute(ctx context.Context) (*settingsDomain.TenantSettings, error)
+	}
+	layoutLister interface {
+		List(ctx context.Context) ([]layouts.Layout, error)
+	}
+)
+
+type Deps struct {
+	DB        *gorm.DB
+	Invoices  invoiceReader
+	Quotes    quoteReader
+	Catalog   catalogReader
+	VATCodes  vatCodeLister
+	Customers customerReader
+	Company   companyReader
+	Shop      shopReader
+	Layouts   layoutLister
+	Renderer  Renderer
+	// Mailer sends as the shop (its own email connection, else the
+	// platform's).
+	Mailer messaging.Client
+	Outbox eventrecord.Enqueuer
+}
+
+type Service struct{ d Deps }
+
+func NewService(d Deps) *Service { return &Service{d: d} }
+
+// File is a rendered document.
+type File struct {
+	Name string
+	Data []byte
+}
+
+// SendInput is the email a document goes out with; Message is plain text.
+type SendInput struct {
+	To      string
+	Subject string
+	Message string
+}
+
+func (s *Service) InvoicePDF(ctx context.Context, id string) (*File, error) {
+	d, layoutID, err := s.invoiceDocument(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("invoicePDF: %w", err)
+	}
+	return s.render(ctx, d, layoutID)
+}
+
+func (s *Service) QuotePDF(ctx context.Context, id string) (*File, error) {
+	d, layoutID, err := s.quoteDocument(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("quotePDF: %w", err)
+	}
+	return s.render(ctx, d, layoutID)
+}
+
+// SendInvoice emails an issued invoice or credit note with its PDF.
+func (s *Service) SendInvoice(ctx context.Context, id string, in SendInput) error {
+	msg, err := checkSend(in)
+	if err != nil {
+		return fmt.Errorf("sendInvoice: %w", err)
+	}
+	d, layoutID, err := s.invoiceDocument(ctx, id)
+	if err != nil {
+		return fmt.Errorf("sendInvoice: %w", err)
+	}
+	if d.Draft {
+		return fmt.Errorf("sendInvoice: %w", invoices.ErrNotIssued)
+	}
+	if err := s.send(ctx, d, layoutID, msg); err != nil {
+		return fmt.Errorf("sendInvoice: %w", err)
+	}
+	return s.record(ctx, events.InvoiceSent, id, d.Number)
+}
+
+// SendQuote emails a final quote with its PDF.
+func (s *Service) SendQuote(ctx context.Context, id string, in SendInput) error {
+	msg, err := checkSend(in)
+	if err != nil {
+		return fmt.Errorf("sendQuote: %w", err)
+	}
+	d, layoutID, err := s.quoteDocument(ctx, id)
+	if err != nil {
+		return fmt.Errorf("sendQuote: %w", err)
+	}
+	if d.Draft {
+		return fmt.Errorf("sendQuote: %w", quotes.ErrQuoteIsDraft)
+	}
+	if err := s.send(ctx, d, layoutID, msg); err != nil {
+		return fmt.Errorf("sendQuote: %w", err)
+	}
+	return s.record(ctx, events.QuoteSent, id, d.Number)
+}
+
+// Preview draws a sample invoice from the shop in a layout being edited.
+func (s *Service) Preview(ctx context.Context, in layouts.Input) (*File, error) {
+	l, err := layouts.New(tenant.IDFromContext(ctx), in, time.Now())
+	if err != nil {
+		return nil, fmt.Errorf("previewLayout: %w", err)
+	}
+	company, err := s.d.Company.Execute(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("previewLayout: %w", err)
+	}
+	shop, err := s.d.Shop.Execute(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("previewLayout: %w", err)
+	}
+	d := sample(documents.SenderFrom(*company), string(shop.Language), shop.DefaultCurrency)
+	data, err := s.d.Renderer.Render(d, *l)
+	if err != nil {
+		return nil, fmt.Errorf("previewLayout: %w", err)
+	}
+	return &File{Name: s.d.Renderer.Filename(d), Data: data}, nil
+}
+
+func (s *Service) invoiceDocument(ctx context.Context, id string) (documents.Document, *string, error) {
+	inv, err := s.d.Invoices.Get(ctx, id)
+	if err != nil {
+		return documents.Document{}, nil, err
+	}
+	sender, err := s.sender(ctx)
+	if err != nil {
+		return documents.Document{}, nil, err
+	}
+	return documents.FromInvoice(*inv, sender), inv.LayoutID, nil
+}
+
+func (s *Service) quoteDocument(ctx context.Context, id string) (documents.Document, *string, error) {
+	q, err := s.d.Quotes.Execute(ctx, id)
+	if err != nil {
+		return documents.Document{}, nil, err
+	}
+	sender, err := s.sender(ctx)
+	if err != nil {
+		return documents.Document{}, nil, err
+	}
+	lines, err := s.quoteLines(ctx, q)
+	if err != nil {
+		return documents.Document{}, nil, err
+	}
+	shop, err := s.d.Shop.Execute(ctx)
+	if err != nil {
+		return documents.Document{}, nil, err
+	}
+	lang := string(shop.Language)
+	var to documents.Party
+	if q.Customer != nil {
+		c, err := s.d.Customers.Execute(ctx, q.Customer.ID)
+		if err != nil {
+			return documents.Document{}, nil, err
+		}
+		to = recipient(*c)
+		if c.Invoicing.Language != "" {
+			lang = c.Invoicing.Language
+		}
+	}
+	return documents.FromQuote(*q, lines, to, lang, sender), q.LayoutID, nil
+}
+
+// quoteLines names each product line from the catalog, at the VAT rate its
+// product has; a free line keeps its own description and VAT code.
+func (s *Service) quoteLines(ctx context.Context, q *quotes.Quote) ([]documents.Line, error) {
+	var productIDs []string
+	for _, l := range q.Lines {
+		if !l.IsFree() {
+			productIDs = append(productIDs, l.ProductID)
+		}
+	}
+	rows := map[string]apppms.PriceListRow{}
+	if len(productIDs) > 0 {
+		res, err := s.d.Catalog.Execute(ctx, apppms.ListPriceListInput{ProductIDs: productIDs, PerPage: quotes.MaxLines})
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range res.Rows {
+			rows[r.SKUID] = r
+		}
+	}
+	codes, err := s.d.VATCodes.Execute(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]documents.Line, 0, len(q.Lines))
+	for _, l := range q.Lines {
+		line := documents.Line{QuantityMilli: l.Quantity * 1000, UnitPriceMinor: l.UnitPriceMinorUnits}
+		if l.IsFree() {
+			rate, _ := vat.RateOf(codes, l.VATCodeID)
+			line.Description, line.VATRateBasisPoints = l.Description, rate
+		} else if row, ok := rows[l.SKUID]; ok {
+			line.Description, line.VATRateBasisPoints = productName(row), int(row.TaxRateBasisPoints)
+		} else {
+			line.Description = l.SKUID
+		}
+		out = append(out, line)
+	}
+	return out, nil
+}
+
+func productName(r apppms.PriceListRow) string {
+	if r.VariantName != "" && r.VariantName != r.ProductName {
+		return r.ProductName + " — " + r.VariantName
+	}
+	return r.ProductName
+}
+
+func recipient(c customersDomain.Customer) documents.Party {
+	b := c.Billing
+	person := strings.TrimSpace(b.FirstName + " " + b.LastName)
+	name, lines := c.DisplayName(), []string{}
+	if b.Company != "" {
+		name = b.Company
+		if c.Invoicing.Attention != "" {
+			person = c.Invoicing.Attention
+		}
+		if person != "" {
+			lines = append(lines, person)
+		}
+	}
+	for _, v := range []string{b.Address1, b.Address2, strings.TrimSpace(b.Postcode + " " + b.City), b.Country} {
+		if v = strings.TrimSpace(v); v != "" {
+			lines = append(lines, v)
+		}
+	}
+	return documents.Party{Name: name, Lines: lines}
+}
+
+func (s *Service) sender(ctx context.Context) (documents.Sender, error) {
+	p, err := s.d.Company.Execute(ctx)
+	if err != nil {
+		return documents.Sender{}, err
+	}
+	return documents.SenderFrom(*p), nil
+}
+
+func (s *Service) render(ctx context.Context, d documents.Document, layoutID *string) (*File, error) {
+	all, err := s.d.Layouts.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	data, err := s.d.Renderer.Render(d, layouts.Resolve(all, layoutID))
+	if err != nil {
+		return nil, err
+	}
+	return &File{Name: s.d.Renderer.Filename(d), Data: data}, nil
+}
+
+func (s *Service) send(ctx context.Context, d documents.Document, layoutID *string, msg messaging.Message) error {
+	f, err := s.render(ctx, d, layoutID)
+	if err != nil {
+		return err
+	}
+	msg.Attachments = []messaging.Attachment{{Filename: f.Name, ContentType: "application/pdf", Data: f.Data}}
+	return s.d.Mailer.Send(ctx, msg)
+}
+
+func (s *Service) record(ctx context.Context, action events.ActionType, id, number string) error {
+	err := tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
+		return eventrecord.Record(ctx, s.d.Outbox, action, id, eventrecord.Data{"number": number})
+	})
+	if err != nil {
+		return fmt.Errorf("sent, not recorded: %w", err)
+	}
+	return nil
+}
+
+// checkSend checks the email and turns the plain-text message into the
+// HTML body: escaped, paragraphs kept.
+func checkSend(in SendInput) (messaging.Message, error) {
+	to := strings.TrimSpace(in.To)
+	addr, err := mail.ParseAddress(to)
+	switch {
+	case err != nil || addr.Address != to:
+		return messaging.Message{}, ErrInvalidRecipient
+	case strings.TrimSpace(in.Subject) == "":
+		return messaging.Message{}, ErrSubjectRequired
+	case utf8.RuneCountInString(in.Message) > maxMessage:
+		return messaging.Message{}, ErrMessageTooLong
+	}
+	var body strings.Builder
+	for _, para := range strings.Split(strings.ReplaceAll(strings.TrimSpace(in.Message), "\r\n", "\n"), "\n\n") {
+		if para = strings.TrimSpace(para); para != "" {
+			body.WriteString("<p>" + strings.ReplaceAll(html.EscapeString(para), "\n", "<br>") + "</p>")
+		}
+	}
+	return messaging.Message{Channel: messaging.ChannelEmail, To: to, Subject: strings.TrimSpace(in.Subject), HTMLBody: body.String()}, nil
+}

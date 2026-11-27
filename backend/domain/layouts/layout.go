@@ -1,0 +1,186 @@
+// Package layouts is how a shop's documents (invoices, credit notes,
+// quotes) look on paper: a style, an accent colour, a font, where the logo
+// and the customer's address go, and a footer. A shop keeps a few and
+// marks one as its default; each document may pick its own.
+package layouts
+
+import (
+	"context"
+	"regexp"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/adirkuhn/commerceos/domain/errs"
+)
+
+const (
+	MaxLogoBytes    = 512 << 10
+	maxNameLength   = 80
+	maxFooterLength = 500
+)
+
+var (
+	ErrNotFound      = errs.New("LAYOUT_NOT_FOUND", "layout not found")
+	ErrNameRequired  = errs.New("LAYOUT_NAME_REQUIRED", "a layout needs a name")
+	ErrNameTooLong   = errs.New("LAYOUT_NAME_TOO_LONG", "a layout's name can be at most 80 characters")
+	ErrInvalidStyle  = errs.New("LAYOUT_INVALID_STYLE", "unknown layout style")
+	ErrInvalidColor  = errs.New("LAYOUT_INVALID_COLOR", "the accent colour must look like #1a2b3c")
+	ErrInvalidFont   = errs.New("LAYOUT_INVALID_FONT", "unknown font")
+	ErrInvalidSide   = errs.New("LAYOUT_INVALID_SIDE", "a side is left or right")
+	ErrFooterTooLong = errs.New("LAYOUT_FOOTER_TOO_LONG", "the footer can be at most 500 characters")
+	ErrInvalidLogo   = errs.New("LAYOUT_INVALID_LOGO", "a logo is a PNG or JPEG image")
+	ErrLogoTooLarge  = errs.New("LAYOUT_LOGO_TOO_LARGE", "a logo can be at most 512 KB")
+	ErrLastLayout    = errs.New("LAYOUT_DEFAULT_IN_USE", "the default layout cannot be deleted; make another one the default first")
+)
+
+// Style is the page's arrangement.
+type Style string
+
+const (
+	// StyleClassic: the sender's name large at the top, thin rules.
+	StyleClassic Style = "classic"
+	// StyleModern: a band in the accent colour across the top.
+	StyleModern Style = "modern"
+	// StyleCompact: small type and tight lines, for long documents.
+	StyleCompact Style = "compact"
+)
+
+type Font string
+
+const (
+	FontSans  Font = "sans"
+	FontSerif Font = "serif"
+)
+
+type Side string
+
+const (
+	Left  Side = "left"
+	Right Side = "right"
+)
+
+// Logo is a PNG or JPEG shown at the top of the page.
+type Logo struct {
+	ContentType string
+	Data        []byte
+}
+
+type Layout struct {
+	ID          string
+	TenantID    string
+	Name        string
+	Style       Style
+	AccentColor string
+	Font        Font
+	LogoSide    Side
+	// AddressSide is where the customer's address goes: left fits a
+	// window envelope in the Netherlands.
+	AddressSide Side
+	Footer      string
+	Logo        *Logo
+	IsDefault   bool
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+// Input is a layout's editable content.
+type Input struct {
+	Name        string
+	Style       Style
+	AccentColor string
+	Font        Font
+	LogoSide    Side
+	AddressSide Side
+	Footer      string
+	// Logo nil means none.
+	Logo *Logo
+}
+
+var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
+func New(tenantID string, in Input, now time.Time) (*Layout, error) {
+	l := &Layout{TenantID: tenantID, CreatedAt: now}
+	if err := l.Revise(in, now); err != nil {
+		return nil, err
+	}
+	return l, nil
+}
+
+// Revise replaces the layout's content; refused content changes nothing.
+func (l *Layout) Revise(in Input, now time.Time) error {
+	name, footer := strings.TrimSpace(in.Name), strings.TrimSpace(in.Footer)
+	switch {
+	case name == "":
+		return ErrNameRequired
+	case utf8.RuneCountInString(name) > maxNameLength:
+		return ErrNameTooLong
+	case in.Style != StyleClassic && in.Style != StyleModern && in.Style != StyleCompact:
+		return ErrInvalidStyle
+	case !hexColor.MatchString(in.AccentColor):
+		return ErrInvalidColor
+	case in.Font != FontSans && in.Font != FontSerif:
+		return ErrInvalidFont
+	case !validSide(in.LogoSide) || !validSide(in.AddressSide):
+		return ErrInvalidSide
+	case utf8.RuneCountInString(footer) > maxFooterLength:
+		return ErrFooterTooLong
+	}
+	if in.Logo != nil {
+		if (in.Logo.ContentType != "image/png" && in.Logo.ContentType != "image/jpeg") || len(in.Logo.Data) == 0 {
+			return ErrInvalidLogo
+		}
+		if len(in.Logo.Data) > MaxLogoBytes {
+			return ErrLogoTooLarge
+		}
+	}
+	l.Name, l.Style, l.AccentColor, l.Font = name, in.Style, strings.ToLower(in.AccentColor), in.Font
+	l.LogoSide, l.AddressSide, l.Footer, l.Logo = in.LogoSide, in.AddressSide, footer, in.Logo
+	l.UpdatedAt = now
+	return nil
+}
+
+func validSide(s Side) bool { return s == Left || s == Right }
+
+// Presets are the layouts a shop starts from, one per style. The first is
+// what documents use while a shop has none of its own.
+func Presets() []Input {
+	return []Input{
+		{Name: "Classic", Style: StyleClassic, AccentColor: "#1f2937", Font: FontSerif, LogoSide: Right, AddressSide: Left},
+		{Name: "Modern", Style: StyleModern, AccentColor: "#0f766e", Font: FontSans, LogoSide: Left, AddressSide: Left},
+		{Name: "Compact", Style: StyleCompact, AccentColor: "#4b5563", Font: FontSans, LogoSide: Right, AddressSide: Left},
+	}
+}
+
+// Resolve is the layout a document is printed with: its own when it
+// still exists, else the shop's default, else the first preset.
+func Resolve(all []Layout, chosen *string) Layout {
+	if chosen != nil {
+		for _, l := range all {
+			if l.ID == *chosen {
+				return l
+			}
+		}
+	}
+	for _, l := range all {
+		if l.IsDefault {
+			return l
+		}
+	}
+	if len(all) > 0 {
+		return all[0]
+	}
+	p := Presets()[0]
+	return Layout{Name: p.Name, Style: p.Style, AccentColor: p.AccentColor, Font: p.Font, LogoSide: p.LogoSide, AddressSide: p.AddressSide}
+}
+
+// Repository stores a shop's layouts; Create assigns ID. List is by name.
+// SetDefault marks one layout the default and clears the mark elsewhere.
+type Repository interface {
+	List(ctx context.Context) ([]Layout, error)
+	Get(ctx context.Context, id string) (*Layout, error)
+	Create(ctx context.Context, l *Layout) error
+	Update(ctx context.Context, l *Layout) error
+	Delete(ctx context.Context, id string) error
+	SetDefault(ctx context.Context, id string) error
+}

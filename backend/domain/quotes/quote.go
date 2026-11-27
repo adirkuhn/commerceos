@@ -67,9 +67,11 @@ type Quote struct {
 	// CurrencyCode is "" only for a quote without lines.
 	CurrencyCode string
 	Lines        []Line
-	CreatedBy    string
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// LayoutID is the layout it prints in; nil is the shop's default.
+	LayoutID  *string
+	CreatedBy string
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 // Input is a quote's editable content -- what both creating and saving
@@ -85,6 +87,7 @@ type Input struct {
 	DiscountBasisPoints int
 	CurrencyCode        string
 	Lines               []Line
+	LayoutID            *string
 }
 
 func NewQuote(tenantID string, in Input, createdBy string, now time.Time) (*Quote, error) {
@@ -120,6 +123,7 @@ func (q *Quote) Revise(in Input, now time.Time) error {
 	q.Customer = reviseCustomer(q.Customer, in.CustomerID)
 	q.DiscountBasisPoints = in.DiscountBasisPoints
 	q.CurrencyCode = in.CurrencyCode
+	q.LayoutID = nonEmptyID(in.LayoutID)
 	q.Lines = make([]Line, len(in.Lines))
 	for i, l := range in.Lines {
 		l.Description = strings.TrimSpace(l.Description)
@@ -225,4 +229,12 @@ func Reference(number int64) string {
 func dateOf(t time.Time) time.Time {
 	y, m, d := t.Date()
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+}
+
+func nonEmptyID(id *string) *string {
+	if id == nil || *id == "" {
+		return nil
+	}
+	v := *id
+	return &v
 }

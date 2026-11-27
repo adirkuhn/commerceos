@@ -135,6 +135,44 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /invoices/{id}/pdf:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getInvoicePdf
+      summary: The invoice or credit note as a PDF, in its layout and language
+      description: A draft prints with its draft mark and no number.
+      responses:
+        '200':
+          description: The PDF; Content-Disposition names the file.
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/send:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: sendInvoice
+      summary: Email an issued invoice or credit note with its PDF attached
+      description: >
+        Sent as the shop: through its own email connection, else the
+        platform's. 409 INVOICE_NOT_ISSUED for a draft; 422
+        DOCUMENT_INVALID_RECIPIENT or DOCUMENT_SUBJECT_REQUIRED; 502 when
+        the mail server refuses it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SendInput' }
+      responses:
+        '204': { description: sent }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
+
   /invoices/{id}/payments:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -296,6 +334,7 @@ components:
         issue_date: { type: string, format: date, nullable: true, description: Empty issues on the day. }
         payment_term_days: { type: integer, minimum: 0, maximum: 365, nullable: true }
         notes: { type: string, maxLength: 5000 }
+        layout_id: { type: string, format: uuid, nullable: true, description: The layout it prints in; null for the shop's default. }
         lines:
           type: array
           maxItems: 500
@@ -336,7 +375,7 @@ components:
 
     Invoice:
       type: object
-      required: [id, number, status, overdue, credits_invoice_id, credits_invoice_number, payments, credit_notes, settlement, customer_id, sales_order_id, bill_to, reference, currency, prices_include_tax, language, issue_date, due_date, payment_term_days, notes, lines, totals, created_at, updated_at]
+      required: [id, number, status, overdue, credits_invoice_id, credits_invoice_number, payments, credit_notes, settlement, customer_id, sales_order_id, bill_to, reference, currency, prices_include_tax, language, issue_date, due_date, payment_term_days, notes, layout_id, lines, totals, created_at, updated_at]
       properties:
         id: { type: string }
         number: { type: string, description: Empty while a draft. }
@@ -365,6 +404,7 @@ components:
         due_date: { type: string, format: date, nullable: true }
         payment_term_days: { type: integer }
         notes: { type: string }
+        layout_id: { type: string, nullable: true }
         lines:
           type: array
           items: { $ref: '#/components/schemas/Line' }
@@ -385,6 +425,14 @@ components:
           type: array
           items: { $ref: '#/components/schemas/Invoice' }
         error: { nullable: true }
+
+    SendInput:
+      type: object
+      required: [to, subject]
+      properties:
+        to: { type: string, maxLength: 320, description: One email address. }
+        subject: { type: string, maxLength: 200 }
+        message: { type: string, maxLength: 10000, description: Plain text; blank lines start a new paragraph. }
 
     ErrorResponse:
       type: object

@@ -14,10 +14,13 @@ import (
 
 	geninvoices "github.com/adirkuhn/commerceos/api/invoices"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
+	appdocuments "github.com/adirkuhn/commerceos/application/documents"
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/domain/layouts"
 	"github.com/adirkuhn/commerceos/domain/oms"
+	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 )
@@ -36,12 +39,19 @@ type service interface {
 	FromOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error)
 }
 
-type Handler struct {
-	svc service
-	now func() time.Time
+// documentsUC prints and sends invoices (application/documents).
+type documentsUC interface {
+	InvoicePDF(ctx context.Context, id string) (*appdocuments.File, error)
+	SendInvoice(ctx context.Context, id string, in appdocuments.SendInput) error
 }
 
-func NewHandler(svc service) *Handler { return &Handler{svc: svc, now: time.Now} }
+type Handler struct {
+	svc  service
+	docs documentsUC
+	now  func() time.Time
+}
+
+func NewHandler(svc service, docs documentsUC) *Handler { return &Handler{svc: svc, docs: docs, now: time.Now} }
 
 // WithClock sets what "today" is for overdue, for tests.
 func (h *Handler) WithClock(now func() time.Time) *Handler {
@@ -60,11 +70,11 @@ func (o orderLines) ListBySalesOrder(ctx context.Context, id string) ([]oms.Sale
 }
 
 // Register mounts the invoice routes on rg.
-func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer) {
+func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, docs documentsUC) {
 	svc := appinvoices.NewService(db, repositories.NewInvoiceRepo(db), repositories.NewCustomerRepo(db),
 		orderLines{repositories.NewSalesOrderRepo(db), repositories.NewSalesOrderLineItemRepo(db)},
 		repositories.NewVATCodeRepo(db), repositories.NewTenantSettingsRepo(db), outbox)
-	geninvoices.RegisterHandlers(rg, NewHandler(svc))
+	geninvoices.RegisterHandlers(rg, NewHandler(svc, docs))
 }
 
 func (h *Handler) ListInvoices(c *gin.Context, p geninvoices.ListInvoicesParams) {
@@ -189,6 +199,10 @@ func toDraftInput(r geninvoices.DraftInput) appinvoices.DraftInput {
 		CustomerID: r.CustomerId, Reference: deref(r.Reference), Currency: deref(r.Currency), Notes: deref(r.Notes),
 		PricesIncludeTax: r.PricesIncludeTax != nil && *r.PricesIncludeTax, PaymentTermDays: r.PaymentTermDays,
 	}
+	if r.LayoutId != nil {
+		id := r.LayoutId.String()
+		in.LayoutID = &id
+	}
 	if r.Language != nil {
 		in.Language = string(*r.Language)
 	}
@@ -256,7 +270,7 @@ func (h *Handler) toGen(inv invoices.Invoice) geninvoices.Invoice {
 		},
 		Reference: inv.Reference, Currency: inv.Currency, PricesIncludeTax: inv.PricesIncludeTax,
 		Language: geninvoices.InvoiceLanguage(inv.Language), IssueDate: date(inv.IssueDate), DueDate: date(inv.DueDate),
-		PaymentTermDays: inv.PaymentTermDays, Notes: inv.Notes, Lines: lines,
+		PaymentTermDays: inv.PaymentTermDays, Notes: inv.Notes, LayoutId: inv.LayoutID, Lines: lines,
 		Totals:    geninvoices.Totals{NetMinor: t.Net, VatMinor: t.VAT, GrossMinor: t.Gross, ByRate: byRate},
 		CreatedAt: inv.CreatedAt, UpdatedAt: inv.UpdatedAt,
 	}
@@ -276,6 +290,31 @@ func deref(s *string) string {
 	return *s
 }
 
+func (h *Handler) GetInvoicePdf(c *gin.Context, id string) {
+	f, err := h.docs.InvoicePDF(c.Request.Context(), id)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	dochttp.WritePDF(c, f)
+}
+
+func (h *Handler) SendInvoice(c *gin.Context, id string) {
+	var req geninvoices.SendInput
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	err := h.docs.SendInvoice(c.Request.Context(), id, appdocuments.SendInput{To: req.To, Subject: req.Subject, Message: deref(req.Message)})
+	if err != nil {
+		if !dochttp.SendError(c, err) {
+			fail(c, err)
+		}
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
 func fail(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, invoices.ErrNotFound), errors.Is(err, oms.ErrSalesOrderNotFound), errors.Is(err, customersDomain.ErrCustomerNotFound),
@@ -290,7 +329,7 @@ func fail(c *gin.Context, err error) {
 		errors.Is(err, invoices.ErrBillToMissing), errors.Is(err, invoices.ErrInvalidPaymentTerm),
 		errors.Is(err, invoices.ErrInvalidCurrency), errors.Is(err, invoices.ErrTooManyLines),
 		errors.Is(err, invoices.ErrUnknownVATCode), errors.Is(err, invoices.ErrInvalidLanguage),
-		errors.Is(err, invoices.ErrPaymentZero), errors.Is(err, invoices.ErrPaymentInFuture),
+		errors.Is(err, invoices.ErrPaymentZero), errors.Is(err, invoices.ErrPaymentInFuture), errors.Is(err, layouts.ErrNotFound),
 		errors.Is(err, invoices.ErrCreditNotNegative), errors.Is(err, invoices.ErrCreditExceedsInvoice):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	default:

@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-264 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+270 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -217,7 +217,8 @@ Payload (`events.EntityAction`):
 | `invoices.invoice.created` | action | A draft sales invoice or credit note was made. data: sales_order_id (empty when not from an order), customer_id, credits_invoice_id (empty unless a credit note), line_count. | envelope |
 | `invoices.invoice.deleted` | action | A draft sales invoice was deleted. | envelope |
 | `invoices.invoice.issued` | action | A draft was issued: numbered, dated and fixed. data: number, gross_minor_units, currency. | envelope |
-| `invoices.invoice.updated` | action | A draft sales invoice was saved (changes: customer_id, reference, currency, prices_include_tax, language, payment_term_days, line_count). | envelope |
+| `invoices.invoice.sent` | action | An issued invoice or credit note was emailed with its PDF (to whom is not recorded). data: number. | envelope |
+| `invoices.invoice.updated` | action | A draft sales invoice was saved (changes: customer_id, reference, currency, prices_include_tax, language, layout_id, payment_term_days, line_count). | envelope |
 | `invoices.payment.deleted` | action | A payment recorded by mistake was removed; entity_id is the payment. data: invoice_id, amount_minor_units, balance_minor_units (left to pay after it). | envelope |
 | `invoices.payment.recorded` | action | A payment (negative for a refund) was recorded on an issued invoice; entity_id is the payment. data: invoice_id, amount_minor_units, currency, paid_on, balance_minor_units (left to pay after it). | envelope |
 
@@ -366,7 +367,8 @@ Payload (`events.EntityAction`):
 | `quotes.quote.created` | action | A B2B quote was saved for the first time, as a draft without a number. data: reference_text, line_count, total_minor_units, currency_code, customer_id. | envelope |
 | `quotes.quote.deleted` | action | A saved B2B quote was deleted. data: number, reference_text. | envelope |
 | `quotes.quote.finalised` | action | A draft B2B quote was made final and took its number. data: number, reference, total_minor_units, currency_code. | envelope |
-| `quotes.quote.updated` | action | A saved B2B quote was saved over (changes: reference_text, quote_date, valid_until, prices_include_tax, customer_id, discount_basis_points, currency_code, line_count, total_minor_units). | envelope |
+| `quotes.quote.sent` | action | A final B2B quote was emailed with its PDF (to whom is not recorded). data: number. | envelope |
+| `quotes.quote.updated` | action | A saved B2B quote was saved over (changes: reference_text, quote_date, valid_until, prices_include_tax, customer_id, discount_basis_points, currency_code, layout_id, line_count, total_minor_units). | envelope |
 
 ### reviews
 
@@ -388,6 +390,10 @@ Payload (`events.EntityAction`):
 |---|---|---|---|
 | `settings.appearance.updated` | action | The shop's admin appearance changed; entity_id is the tenant (changes: default_look, corners, text_size, density -- the first save diffs against the defaults). | envelope |
 | `settings.company_profile.updated` | typed | CompanyProfileUpdated is raised when a tenant saves its company profile (legal name, VAT, address... -- the invoice seller block). | `CompanyProfileUpdated`: event_id, occurred_at, tenant_id |
+| `settings.document_layout.created` | action | A document layout was added. data: name, style, is_default. | envelope |
+| `settings.document_layout.deleted` | action | A document layout was deleted; its documents print in the default. data: name. | envelope |
+| `settings.document_layout.made_default` | action | A document layout became the shop's default. data: name. | envelope |
+| `settings.document_layout.updated` | action | A document layout was changed (changes: name, style, accent_color, font, logo_side, address_side, footer, has_logo). | envelope |
 | `settings.module.updated` | action | A module was turned on or off; entity_id is the tenant (changes: the module id, enabled before and after). | envelope |
 | `settings.tenant_settings.updated` | action | The tenant's settings changed; entity_id is the tenant (changes: default_currency, timezone, date_format, language, prices_include_tax, default_tax_country, inventory_sync_rules_enabled, batch_expiry_threshold_days, default_target_markup_basis_points, bundle_confidence_threshold, recommendations_min_support, recommendations_lookback_days, picking_mode, expiry_alert_enabled, expiry_alert_windows, low_stock_threshold). | envelope |
 

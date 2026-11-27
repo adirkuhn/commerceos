@@ -136,7 +136,7 @@ func (i Invoice) CreditNote() (Invoice, error) {
 	return Invoice{
 		TenantID: i.TenantID, Status: Draft, CustomerID: copyID(i.CustomerID), CreditsInvoiceID: &id, CreditsNumber: i.Number,
 		BillTo: i.BillTo, Reference: i.Reference, Currency: i.Currency, PricesIncludeTax: i.PricesIncludeTax,
-		Language: i.Language, Lines: lines,
+		Language: i.Language, LayoutID: copyID(i.LayoutID), Lines: lines,
 	}, nil
 }
 

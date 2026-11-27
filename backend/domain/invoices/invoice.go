@@ -116,7 +116,9 @@ type Invoice struct {
 	PaymentTermDays int
 	// Notes are printed under the lines.
 	Notes string
-	Lines []Line
+	// LayoutID is the layout it prints in; nil is the shop's default.
+	LayoutID *string
+	Lines    []Line
 	// CreditsInvoiceID makes this a credit note for that invoice, whose
 	// number is CreditsNumber (read only).
 	CreditsInvoiceID *string

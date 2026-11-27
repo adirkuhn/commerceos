@@ -81,7 +81,9 @@ type DraftInput struct {
 	IssueDate        *time.Time
 	PaymentTermDays  *int
 	Notes            string
-	Lines            []LineInput
+	// LayoutID nil prints in the shop's default layout.
+	LayoutID *string
+	Lines    []LineInput
 }
 
 func (s *Service) CreateDraft(ctx context.Context, in DraftInput) (*invoices.Invoice, error) {
@@ -131,6 +133,7 @@ func (s *Service) UpdateDraft(ctx context.Context, id string, in DraftInput) (*i
 			Set("currency", before.Currency, inv.Currency).
 			Set("prices_include_tax", before.PricesIncludeTax, inv.PricesIncludeTax).
 			Set("language", before.Language, inv.Language).
+			Set("layout_id", before.LayoutID, inv.LayoutID).
 			Set("payment_term_days", before.PaymentTermDays, inv.PaymentTermDays).
 			Set("line_count", len(before.Lines), len(inv.Lines)))
 	})
@@ -285,6 +288,7 @@ func (s *Service) fill(ctx context.Context, inv *invoices.Invoice, in DraftInput
 	}
 	inv.Reference = strings.TrimSpace(in.Reference)
 	inv.Notes = strings.TrimSpace(in.Notes)
+	inv.LayoutID = in.LayoutID
 	inv.PricesIncludeTax = in.PricesIncludeTax
 	inv.IssueDate = in.IssueDate
 	inv.Currency = firstOf(strings.ToUpper(strings.TrimSpace(in.Currency)), shop.DefaultCurrency, "EUR")

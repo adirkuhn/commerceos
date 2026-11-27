@@ -15,9 +15,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	geninvoices "github.com/adirkuhn/commerceos/api/invoices"
+	appdocuments "github.com/adirkuhn/commerceos/application/documents"
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
 )
 
@@ -104,9 +106,30 @@ func issued() invoices.Invoice {
 	}
 }
 
+// stubDocs prints "%PDF-x" and records what it was asked to send.
+type stubDocs struct {
+	sentID string
+	sent   appdocuments.SendInput
+	err    error
+}
+
+func (d *stubDocs) InvoicePDF(_ context.Context, id string) (*appdocuments.File, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &appdocuments.File{Name: "factuur-" + id + ".pdf", Data: []byte("%PDF-x")}, nil
+}
+
+func (d *stubDocs) SendInvoice(_ context.Context, id string, in appdocuments.SendInput) error {
+	d.sentID, d.sent = id, in
+	return d.err
+}
+
+var docs = &stubDocs{}
+
 func serve(s *stubService, method, path string, body any) *httptest.ResponseRecorder {
 	r := gin.New()
-	geninvoices.RegisterHandlers(r.Group("/api/v1"), invoicehandler.NewHandler(s).WithClock(func() time.Time {
+	geninvoices.RegisterHandlers(r.Group("/api/v1"), invoicehandler.NewHandler(s, docs).WithClock(func() time.Time {
 		return time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
 	}))
 	var buf bytes.Buffer
@@ -284,4 +307,44 @@ func TestErrors_MapToStatusAndCode(t *testing.T) {
 	w := serve(&stubService{err: fmt.Errorf("boom: secret dsn")}, http.MethodGet, "/api/v1/invoices/inv-1", nil)
 	assert.Equal(t, http.StatusInternalServerError, w.Code)
 	assert.NotContains(t, w.Body.String(), "secret")
+}
+
+func TestGetInvoicePdf(t *testing.T) {
+	*docs = stubDocs{}
+	w := serve(&stubService{}, http.MethodGet, "/api/v1/invoices/inv-1/pdf", nil)
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "application/pdf", w.Header().Get("Content-Type"))
+	assert.Equal(t, `inline; filename=factuur-inv-1.pdf`, w.Header().Get("Content-Disposition"))
+	assert.Equal(t, "%PDF-x", w.Body.String())
+}
+
+func TestSendInvoice(t *testing.T) {
+	*docs = stubDocs{}
+	w := serve(&stubService{}, http.MethodPost, "/api/v1/invoices/inv-1/send", map[string]string{"to": "jan@example.com", "subject": "Factuur", "message": "Hallo"})
+
+	require.Equal(t, http.StatusNoContent, w.Code, w.Body.String())
+	assert.Equal(t, "inv-1", docs.sentID)
+	assert.Equal(t, appdocuments.SendInput{To: "jan@example.com", Subject: "Factuur", Message: "Hallo"}, docs.sent)
+}
+
+func TestSendInvoice_refused(t *testing.T) {
+	cases := map[string]struct {
+		err  error
+		want int
+	}{
+		"draft":        {invoices.ErrNotIssued, http.StatusConflict},
+		"bad address":  {appdocuments.ErrInvalidRecipient, http.StatusUnprocessableEntity},
+		"no email":     {appdocuments.ErrNoEmail, http.StatusUnprocessableEntity},
+		"mail refused": {fmt.Errorf("%w: 550", dochttp.ErrMailFailed), http.StatusBadGateway},
+		"gone":         {invoices.ErrNotFound, http.StatusNotFound},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			*docs = stubDocs{err: tc.err}
+			w := serve(&stubService{}, http.MethodPost, "/api/v1/invoices/inv-1/send", map[string]string{"to": "jan@example.com", "subject": "x"})
+			assert.Equal(t, tc.want, w.Code)
+		})
+	}
+	*docs = stubDocs{}
 }

@@ -535,5 +535,21 @@
   "QUOTE_IS_DRAFT": "Maak de offerte eerst definitief.",
   "SALES_ORDER_DRAFT_NOT_FOUND": "Deze conceptorder bestaat niet meer. Misschien is er al een order van gemaakt.",
   "SALES_ORDER_DRAFT_CONTENT": "De conceptorder kon niet worden gelezen.",
-  "SALES_ORDER_DRAFT_TOO_LARGE": "De conceptorder is te groot om op te slaan."
+  "SALES_ORDER_DRAFT_TOO_LARGE": "De conceptorder is te groot om op te slaan.",
+  "DOCUMENT_INVALID_RECIPIENT": "Stuur het naar één geldig e-mailadres.",
+  "DOCUMENT_SUBJECT_REQUIRED": "De e-mail heeft een onderwerp nodig.",
+  "DOCUMENT_MESSAGE_TOO_LONG": "Het bericht mag maximaal 10.000 tekens zijn.",
+  "DOCUMENT_NO_EMAIL": "Koppel eerst een e-mailaccount bij Instellingen → Koppelingen.",
+  "DOCUMENT_SEND_FAILED": "De mailserver heeft de e-mail niet aangenomen. Controleer de e-mailkoppeling en probeer het opnieuw.",
+  "LAYOUT_NOT_FOUND": "Deze opmaak bestaat niet meer.",
+  "LAYOUT_NAME_REQUIRED": "Geef de opmaak een naam.",
+  "LAYOUT_NAME_TOO_LONG": "De naam van een opmaak mag maximaal 80 tekens zijn.",
+  "LAYOUT_INVALID_STYLE": "Kies een van de stijlen.",
+  "LAYOUT_INVALID_COLOR": "Kies een kleur zoals #1a2b3c.",
+  "LAYOUT_INVALID_FONT": "Kies een van de lettertypes.",
+  "LAYOUT_INVALID_SIDE": "Kies links of rechts.",
+  "LAYOUT_FOOTER_TOO_LONG": "De voettekst mag maximaal 500 tekens zijn.",
+  "LAYOUT_INVALID_LOGO": "Een logo is een PNG- of JPEG-afbeelding.",
+  "LAYOUT_LOGO_TOO_LARGE": "Het logo mag maximaal 512 KB zijn.",
+  "LAYOUT_DEFAULT_IN_USE": "Maak eerst een andere opmaak de standaard voordat je deze verwijdert."
 }

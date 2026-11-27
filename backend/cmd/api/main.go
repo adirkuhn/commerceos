@@ -25,6 +25,7 @@ import (
 	genintegrations "github.com/adirkuhn/commerceos/api/integrations"
 	geninventory "github.com/adirkuhn/commerceos/api/inventory"
 	geninvoices "github.com/adirkuhn/commerceos/api/invoices"
+	genlayouts "github.com/adirkuhn/commerceos/api/layouts"
 	genledger "github.com/adirkuhn/commerceos/api/ledger"
 	genmessagecenter "github.com/adirkuhn/commerceos/api/messagecenter"
 	genmoneybird "github.com/adirkuhn/commerceos/api/moneybird"
@@ -71,7 +72,9 @@ import (
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/iam"
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/integrations"
 	inventoryhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/inventory"
+	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
+	layoutshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/layouts"
 	messagecenterhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/messagecenter"
 	moneybirdhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/moneybird"
 	newsletterhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/newsletter"
@@ -523,7 +526,24 @@ func main() {
 		SilenceServersWarning: true,
 	}))
 	invoicesGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleInvoices))
-	invoicehandler.Register(invoicesGroup, db, outboxRepo)
+	// Invoices and quotes print as PDFs and go out by email as the shop.
+	var documentsPlatformEmail messaging.Client = dochttp.NoEmail{}
+	if cfg.SMTPHost != "" {
+		documentsPlatformEmail = smtp.NewClient(smtp.Config{
+			Host: cfg.SMTPHost, Port: cfg.SMTPPort, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, From: cfg.SMTPFrom,
+		})
+	}
+	documentsService := dochttp.NewService(db, outboxRepo, dochttp.NewMailer(db, cfg.IntegrationsEncryptionSecret, documentsPlatformEmail))
+	invoicehandler.Register(invoicesGroup, db, outboxRepo, documentsService)
+
+	// Document layouts: how invoices and quotes look; a setting, not gated.
+	layoutsSpec, err := genlayouts.GetSpec()
+	if err != nil {
+		log.Fatalf("layouts: load openapi spec: %v", err)
+	}
+	layoutsGroup := v1.Group("")
+	layoutsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(layoutsSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
+	layoutshandler.Register(layoutsGroup, db, outboxRepo, documentsService)
 
 	// The chart of accounts comes with Financial.
 	ledgerSpec, err := genledger.GetSpec()
@@ -732,7 +752,7 @@ func main() {
 	quotesGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(quotesSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
-	quoteshandler.Register(quotesGroup, db, outboxRepo)
+	quoteshandler.Register(quotesGroup, db, outboxRepo, documentsService)
 
 	themeSpec, err := gentheme.GetSpec()
 	if err != nil {
