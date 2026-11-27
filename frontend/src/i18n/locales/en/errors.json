@@ -525,5 +525,9 @@
   "TAX_UNKNOWN_VAT_CODE": "Pick one of your sales VAT codes.",
   "VAT_CODE_UNSUPPORTED_COUNTRY": "VAT codes for this country are not available yet.",
   "QUOTE_REFERENCE_TOO_LONG": "A quote’s reference can be at most 200 characters.",
-  "QUOTE_EXPIRES_BEFORE_DATE": "The expiry date can’t be before the quote date."
+  "QUOTE_EXPIRES_BEFORE_DATE": "The expiry date can’t be before the quote date.",
+  "QUOTE_FREE_LINE_DESCRIPTION": "A free line needs a description.",
+  "QUOTE_FREE_LINE_VAT": "Pick the VAT for each free line.",
+  "SALES_ORDER_FREE_LINE_NAME": "A free line needs a description.",
+  "SALES_ORDER_LINE_NEEDS_SKU": "Each line needs a product, or must be a free line."
 }

@@ -52,7 +52,7 @@ func TestNewQuote_validation(t *testing.T) {
 		"lines, no currency": {func(in *quotes.Input) { in.CurrencyCode = "" }, quotes.ErrInvalidCurrency},
 		"negative quantity":  {func(in *quotes.Input) { in.Lines[0].Quantity = -1 }, quotes.ErrInvalidLine},
 		"negative price":     {func(in *quotes.Input) { in.Lines[0].UnitPriceMinorUnits = -1 }, quotes.ErrInvalidLine},
-		"line without sku":   {func(in *quotes.Input) { in.Lines[0].SKUID = "" }, quotes.ErrInvalidLine},
+		"line without sku":   {func(in *quotes.Input) { in.Lines[0].SKUID = "" }, quotes.ErrFreeLineNeedsDescription},
 		"same sku twice":     {func(in *quotes.Input) { in.Lines[1].SKUID = in.Lines[0].SKUID }, quotes.ErrDuplicateLine},
 		"too many lines": {func(in *quotes.Input) {
 			in.Lines = make([]quotes.Line, quotes.MaxLines+1)
@@ -156,4 +156,42 @@ func TestQuoteCustomer(t *testing.T) {
 	in.CustomerID = nil
 	require.NoError(t, q.Revise(in, now))
 	assert.Nil(t, q.Customer)
+}
+
+func freeLine(desc string, qty, price int64) quotes.Line {
+	vat := "vat-21"
+	return quotes.Line{Description: desc, Quantity: qty, UnitPriceMinorUnits: price, VATCodeID: &vat}
+}
+
+func TestNewQuote_freeLines(t *testing.T) {
+	in := validInput()
+	in.Lines = append(in.Lines, freeLine("  Installation  ", 1, 5000), freeLine("Travel", 2, 2500))
+
+	q, err := quotes.NewQuote("t-1", in, "", now)
+
+	require.NoError(t, err)
+	require.Len(t, q.Lines, 4)
+	assert.True(t, q.Lines[2].IsFree())
+	assert.False(t, q.Lines[0].IsFree())
+	assert.Equal(t, "Installation", q.Lines[2].Description, "trimmed")
+	assert.Equal(t, int64(100*871+5*1250+5000+5000), q.Total())
+}
+
+func TestNewQuote_freeLineRules(t *testing.T) {
+	cases := map[string]struct {
+		line quotes.Line
+		want error
+	}{
+		"no description": {freeLine(" ", 1, 100), quotes.ErrFreeLineNeedsDescription},
+		"no VAT":         {quotes.Line{Description: "Travel", Quantity: 1, UnitPriceMinorUnits: 100}, quotes.ErrFreeLineNeedsVAT},
+		"negative price": {freeLine("Travel", 1, -1), quotes.ErrInvalidLine},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			in := validInput()
+			in.Lines = append(in.Lines, c.line)
+			_, err := quotes.NewQuote("t-1", in, "", now)
+			assert.ErrorIs(t, err, c.want)
+		})
+	}
 }

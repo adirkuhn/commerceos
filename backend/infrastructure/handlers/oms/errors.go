@@ -23,7 +23,8 @@ func mapError(c *gin.Context, err error) error {
 		errors.Is(err, omsDomain.ErrPickScanNotFound), errors.Is(err, omsDomain.ErrPackingSessionNotFound),
 		errors.Is(err, omsDomain.ErrPackScanNotFound):
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
-	case errors.Is(err, omsDomain.ErrEmptyLineItems), errors.Is(err, invDomain.ErrInsufficientStock),
+	case errors.Is(err, omsDomain.ErrEmptyLineItems), errors.Is(err, omsDomain.ErrFreeLineNeedsName), errors.Is(err, omsDomain.ErrLineNeedsSKU),
+		errors.Is(err, invDomain.ErrInsufficientStock),
 		errors.Is(err, invDomain.ErrInvalidQuantity), errors.Is(err, omsDomain.ErrLineItemNotOnOrder),
 		errors.Is(err, omsDomain.ErrOrderNotStockReducing),
 		errors.Is(err, omsDomain.ErrPickingSessionNotActive), errors.Is(err, omsDomain.ErrOrderAlreadyFulfilled),

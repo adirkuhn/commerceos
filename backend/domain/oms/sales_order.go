@@ -308,6 +308,10 @@ type SalesOrderLineItem struct {
 	// the SKU had no tax class set, or for line items created before this
 	// field existed.
 	VATCodeID *string
+	// FreeLine is a line typed on a manual order with no product, such as
+	// "Installation": billed only, never stocked, picked or matched to a
+	// SKU (SKUID stays nil). VATCodeID says what it is taxed at.
+	FreeLine bool
 	// TotalIncludesTax says whether TotalMinorUnits already contains
 	// TotalTaxMinorUnits (lines priced with a tax-inclusive shop price:
 	// manual, quote, POS, Bol, WhatsApp, extras added while working the
@@ -362,3 +366,14 @@ type SalesOrderLineItem struct {
 
 // DisplayNumber is the human-facing order reference.
 func (o SalesOrder) DisplayNumber() string { return o.Number }
+
+// StockedLines leaves out free lines: what picking and packing handle.
+func StockedLines(lines []SalesOrderLineItem) []SalesOrderLineItem {
+	out := make([]SalesOrderLineItem, 0, len(lines))
+	for _, l := range lines {
+		if !l.FreeLine {
+			out = append(out, l)
+		}
+	}
+	return out
+}

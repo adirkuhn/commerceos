@@ -525,5 +525,9 @@
   "TAX_UNKNOWN_VAT_CODE": "Escolha um dos seus códigos de IVA de venda.",
   "VAT_CODE_UNSUPPORTED_COUNTRY": "Os códigos de IVA deste país ainda não estão disponíveis.",
   "QUOTE_REFERENCE_TOO_LONG": "A referência do orçamento pode ter no máximo 200 caracteres.",
-  "QUOTE_EXPIRES_BEFORE_DATE": "A validade não pode ser antes da data do orçamento."
+  "QUOTE_EXPIRES_BEFORE_DATE": "A validade não pode ser antes da data do orçamento.",
+  "QUOTE_FREE_LINE_DESCRIPTION": "Uma linha livre precisa de descrição.",
+  "QUOTE_FREE_LINE_VAT": "Escolha o IVA de cada linha livre.",
+  "SALES_ORDER_FREE_LINE_NAME": "Uma linha livre precisa de descrição.",
+  "SALES_ORDER_LINE_NEEDS_SKU": "Cada linha precisa de um produto, ou deve ser uma linha livre."
 }

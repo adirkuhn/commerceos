@@ -146,7 +146,7 @@ const validBody = `{"reference_text":"Restaurant Sabor","quote_date":"2026-10-20
 const sampleJSON = `{"id":"` + quoteID + `","number":7,"reference":"Q-0007","reference_text":"Restaurant Sabor","quote_date":"2026-10-23","valid_until":null,"prices_include_tax":true,"customer":null,"currency_code":"EUR",
 	"discount_basis_points":3000,"line_count":1,"total_minor_units":87100,
 	"created_at":"2026-10-23T10:00:00Z","updated_at":"2026-10-23T10:00:00Z",
-	"lines":[{"product_id":"` + prodID + `","sku_id":"` + skuID + `","quantity":100,"unit_price_minor_units":871,"line_total_minor_units":87100}]}`
+	"lines":[{"product_id":"` + prodID + `","sku_id":"` + skuID + `","description":"","vat_code_id":null,"quantity":100,"unit_price_minor_units":871,"line_total_minor_units":87100}]}`
 
 func TestCreateQuote(t *testing.T) {
 	s := &stubs{out: sample()}
@@ -364,4 +364,20 @@ func TestConvertQuote_domainErrors(t *testing.T) {
 		w := do(t, newRouter(t, &stubs{err: err}), http.MethodPost, "/api/v1/quotes/"+quoteID+"/sales-orders", `{"warehouse_id":"`+warehouseID+`"}`, true)
 		assert.Equal(t, status, w.Code, err.Error())
 	}
+}
+
+func TestCreateQuote_aFreeLine(t *testing.T) {
+	s := &stubs{out: sample()}
+	vatID := "7c1d2c3b-4a59-4f6e-8d7c-6b5a49382716"
+	body := `{"prices_include_tax":true,"discount_basis_points":0,"currency_code":"EUR",
+		"lines":[{"description":"Installation","vat_code_id":"` + vatID + `","quantity":1,"unit_price_minor_units":5000}]}`
+
+	w := do(t, newRouter(t, s), http.MethodPost, "/api/v1/quotes", body, true)
+
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	require.Len(t, s.gotInput.Lines, 1)
+	l := s.gotInput.Lines[0]
+	assert.True(t, l.IsFree())
+	assert.Equal(t, "Installation", l.Description)
+	assert.Equal(t, vatID, *l.VATCodeID)
 }

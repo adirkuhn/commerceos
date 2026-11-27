@@ -4,6 +4,7 @@ package quotes
 import (
 	"context"
 	"errors"
+	appbookkeeping "github.com/adirkuhn/commerceos/application/bookkeeping"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 	"log"
 	"net/http"
@@ -90,6 +91,7 @@ func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository) {
 		Convert: appquotes.NewConvertQuoteToSalesOrderUseCase(db, appquotes.ConvertQuoteDeps{
 			Quotes: repo, Catalog: pmshandler.NewListPriceListUseCase(db), Customers: customers, ShippingAddresses: shippingAddresses,
 			Orders: omshandler.NewCreateSalesOrderUseCase(db, outboxRepo), Outbox: outboxRepo, Now: time.Now,
+			VATCodes: appbookkeeping.NewListVATCodesUseCase(db, repositories.NewVATCodeRepo(db)),
 		}),
 	}))
 }
@@ -229,7 +231,21 @@ func bindInput(c *gin.Context) (quotes.Input, bool) {
 		in.CustomerID = &id
 	}
 	for i, l := range req.Lines {
-		in.Lines[i] = quotes.Line{ProductID: l.ProductId.String(), SKUID: l.SkuId.String(), Quantity: l.Quantity, UnitPriceMinorUnits: l.UnitPriceMinorUnits}
+		line := quotes.Line{Quantity: l.Quantity, UnitPriceMinorUnits: l.UnitPriceMinorUnits}
+		if l.ProductId != nil {
+			line.ProductID = l.ProductId.String()
+		}
+		if l.SkuId != nil {
+			line.SKUID = l.SkuId.String()
+		}
+		if l.Description != nil {
+			line.Description = *l.Description
+		}
+		if l.VatCodeId != nil {
+			id := l.VatCodeId.String()
+			line.VATCodeID = &id
+		}
+		in.Lines[i] = line
 	}
 	return in, true
 }
@@ -248,7 +264,7 @@ func toGenQuote(q *quotes.Quote) genquotes.Quote {
 	lines := make([]genquotes.QuoteLine, len(q.Lines))
 	for i, l := range q.Lines {
 		lines[i] = genquotes.QuoteLine{
-			ProductId: l.ProductID, SkuId: l.SKUID, Quantity: l.Quantity,
+			ProductId: l.ProductID, SkuId: l.SKUID, Description: l.Description, VatCodeId: l.VATCodeID, Quantity: l.Quantity,
 			UnitPriceMinorUnits: l.UnitPriceMinorUnits, LineTotalMinorUnits: l.Quantity * l.UnitPriceMinorUnits,
 		}
 	}
@@ -286,6 +302,7 @@ func mapError(c *gin.Context, err error) error {
 	case errors.Is(err, customersDomain.ErrCustomerNotFound):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	case errors.Is(err, quotes.ErrReferenceTooLong), errors.Is(err, quotes.ErrExpiresBeforeDate),
+		errors.Is(err, quotes.ErrFreeLineNeedsDescription), errors.Is(err, quotes.ErrFreeLineNeedsVAT),
 		errors.Is(err, quotes.ErrInvalidDiscount), errors.Is(err, quotes.ErrInvalidCurrency),
 		errors.Is(err, quotes.ErrInvalidLine), errors.Is(err, quotes.ErrDuplicateLine), errors.Is(err, quotes.ErrTooManyLines),
 		errors.Is(err, quotes.ErrLineUnavailable), errors.Is(err, quotes.ErrNothingToOrder), errors.Is(err, omsDomain.ErrEmptyLineItems):

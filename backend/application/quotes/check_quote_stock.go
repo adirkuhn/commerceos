@@ -56,8 +56,8 @@ func (uc *CheckQuoteStockUseCase) Execute(ctx context.Context, quoteID, warehous
 	}
 	check := &StockCheck{}
 	for _, l := range q.Lines {
-		if l.Quantity <= 0 {
-			continue
+		if l.Quantity <= 0 || l.IsFree() {
+			continue // a free line takes no stock
 		}
 		short, err := uc.stock.CheckAvailability(ctx, l.SKUID, warehouseID, l.Quantity)
 		if err != nil {

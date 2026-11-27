@@ -166,3 +166,33 @@ func TestQuoteRepo_Integration_Customer(t *testing.T) {
 		return nil
 	}))
 }
+
+func TestQuoteRepo_Integration_aFreeLineRoundTrips(t *testing.T) {
+	db := newIntegrationDB(t)
+	tenantID, ctx := newTestTenant()
+	repo := repositories.NewQuoteRepo(db)
+	vatID := salesCode(t, db, ctx, "21% VAT", 2100)
+
+	var id string
+	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		q := newQuote(t, tenantID, "Catering", quoteLine(2, 500),
+			quotes.Line{Description: "Installation", Quantity: 1, UnitPriceMinorUnits: 5000, VATCodeID: &vatID})
+		if err := repo.Create(ctx, q); err != nil {
+			return err
+		}
+		id = q.ID
+		return nil
+	}))
+
+	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		got, err := repo.FindByID(ctx, id)
+		require.NoError(t, err)
+		require.Len(t, got.Lines, 2)
+		free := got.Lines[1]
+		assert.True(t, free.IsFree())
+		assert.Equal(t, "Installation", free.Description)
+		assert.Equal(t, vatID, *free.VATCodeID)
+		assert.Equal(t, int64(1000+5000), got.Total())
+		return nil
+	}))
+}

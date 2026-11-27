@@ -42,13 +42,15 @@ type quoteModel struct {
 func (quoteModel) TableName() string { return "quotes" }
 
 type quoteLineModel struct {
-	QuoteID             string `gorm:"column:quote_id;primaryKey"`
-	TenantID            string `gorm:"column:tenant_id"`
-	Position            int    `gorm:"column:position"`
-	ProductID           string `gorm:"column:product_id"`
-	SKUID               string `gorm:"column:sku_id;primaryKey"`
-	Quantity            int64  `gorm:"column:quantity"`
-	UnitPriceMinorUnits int64  `gorm:"column:unit_price_minor_units"`
+	QuoteID             string  `gorm:"column:quote_id;primaryKey"`
+	TenantID            string  `gorm:"column:tenant_id"`
+	Position            int     `gorm:"column:position;primaryKey"`
+	ProductID           *string `gorm:"column:product_id"`
+	SKUID               *string `gorm:"column:sku_id"`
+	Quantity            int64   `gorm:"column:quantity"`
+	UnitPriceMinorUnits int64   `gorm:"column:unit_price_minor_units"`
+	Description         string  `gorm:"column:description"`
+	VATCodeID           *string `gorm:"column:vat_code_id"`
 }
 
 func (quoteLineModel) TableName() string { return "quote_lines" }
@@ -109,7 +111,8 @@ func (r *QuoteRepo) FindByID(ctx context.Context, id string) (*quotes.Quote, err
 	}
 	q.Lines = make([]quotes.Line, len(lines))
 	for i, l := range lines {
-		q.Lines[i] = quotes.Line{ProductID: l.ProductID, SKUID: l.SKUID, Quantity: l.Quantity, UnitPriceMinorUnits: l.UnitPriceMinorUnits}
+		q.Lines[i] = quotes.Line{ProductID: emptyIfNil(l.ProductID), SKUID: emptyIfNil(l.SKUID), Quantity: l.Quantity, UnitPriceMinorUnits: l.UnitPriceMinorUnits,
+			Description: l.Description, VATCodeID: l.VATCodeID}
 	}
 	return q, nil
 }
@@ -255,8 +258,8 @@ func (r *QuoteRepo) insertLines(tx *gorm.DB, q *quotes.Quote) error {
 	lines := make([]quoteLineModel, len(q.Lines))
 	for i, l := range q.Lines {
 		lines[i] = quoteLineModel{
-			QuoteID: q.ID, TenantID: q.TenantID, Position: i, ProductID: l.ProductID, SKUID: l.SKUID,
-			Quantity: l.Quantity, UnitPriceMinorUnits: l.UnitPriceMinorUnits,
+			QuoteID: q.ID, TenantID: q.TenantID, Position: i, ProductID: nonEmpty(l.ProductID), SKUID: nonEmpty(l.SKUID),
+			Quantity: l.Quantity, UnitPriceMinorUnits: l.UnitPriceMinorUnits, Description: l.Description, VATCodeID: l.VATCodeID,
 		}
 	}
 	if err := tx.Create(&lines).Error; err != nil {
@@ -285,4 +288,18 @@ func toQuoteDomain(m quoteModel) *quotes.Quote {
 		QuoteDate: *utcDate(&m.QuoteDate), ValidUntil: utcDate(m.ValidUntil), PricesIncludeTax: m.PricesIncludeTax,
 		CurrencyCode: m.CurrencyCode, CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
 	}
+}
+
+func nonEmpty(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func emptyIfNil(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }

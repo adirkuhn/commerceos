@@ -1,6 +1,7 @@
 package assistanttools
 
 import (
+	appbookkeeping "github.com/adirkuhn/commerceos/application/bookkeeping"
 	"time"
 
 	"gorm.io/gorm"
@@ -36,6 +37,7 @@ func ProposalActions(db *gorm.DB, outboxRepo outbox.Repository) []appassistant.P
 			appquotes.NewConvertQuoteToSalesOrderUseCase(db, appquotes.ConvertQuoteDeps{
 				Quotes: quoteRepo, Catalog: priceList, Customers: customers,
 				Orders: omshandler.NewCreateSalesOrderUseCase(db, outboxRepo), Outbox: outboxRepo, Now: time.Now,
+				VATCodes: appbookkeeping.NewListVATCodesUseCase(db, repositories.NewVATCodeRepo(db)),
 			}),
 		),
 	}

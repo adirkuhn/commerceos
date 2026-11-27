@@ -19,14 +19,22 @@ const (
 
 var currencyCode = regexp.MustCompile(`^[A-Z]{3}$`)
 
-// Line is one SKU on a quote. UnitPriceMinorUnits is the price offered,
-// stored -- not recomputed from the catalog.
+// Line is one SKU on a quote, or a free line (no SKU) such as
+// "Installation" with its own description and VAT code.
+// UnitPriceMinorUnits is the price offered, stored -- not recomputed from
+// the catalog.
 type Line struct {
 	ProductID           string
 	SKUID               string
 	Quantity            int64
 	UnitPriceMinorUnits int64
+	// Description and VATCodeID are a free line's; empty for a SKU line.
+	Description string
+	VATCodeID   *string
 }
+
+// IsFree reports a line with no product.
+func (l Line) IsFree() bool { return l.SKUID == "" }
 
 // CustomerRef is the customer a quote is for. Only ID is stored; Name and
 // Email are filled in when the quote is read, for display.
@@ -112,7 +120,11 @@ func (q *Quote) Revise(in Input, now time.Time) error {
 	q.Customer = reviseCustomer(q.Customer, in.CustomerID)
 	q.DiscountBasisPoints = in.DiscountBasisPoints
 	q.CurrencyCode = in.CurrencyCode
-	q.Lines = append([]Line(nil), in.Lines...)
+	q.Lines = make([]Line, len(in.Lines))
+	for i, l := range in.Lines {
+		l.Description = strings.TrimSpace(l.Description)
+		q.Lines[i] = l
+	}
 	q.UpdatedAt = now
 	return nil
 }
@@ -130,7 +142,19 @@ func validate(ref string, in Input) error {
 	}
 	seen := make(map[string]bool, len(in.Lines))
 	for _, l := range in.Lines {
-		if l.SKUID == "" || l.ProductID == "" || l.Quantity < 0 || l.UnitPriceMinorUnits < 0 {
+		if l.Quantity < 0 || l.UnitPriceMinorUnits < 0 {
+			return ErrInvalidLine
+		}
+		if l.IsFree() {
+			switch {
+			case strings.TrimSpace(l.Description) == "":
+				return ErrFreeLineNeedsDescription
+			case l.VATCodeID == nil || *l.VATCodeID == "":
+				return ErrFreeLineNeedsVAT
+			}
+			continue
+		}
+		if l.ProductID == "" {
 			return ErrInvalidLine
 		}
 		if seen[l.SKUID] {

@@ -62,7 +62,7 @@ func (uc *LinkLineItemSKUUseCase) Execute(ctx context.Context, in LinkLineItemSK
 		}
 		stillUnlinked := false
 		for _, item := range lineItems {
-			if item.SKUID == nil {
+			if item.SKUID == nil && !item.FreeLine {
 				stillUnlinked = true
 				break
 			}

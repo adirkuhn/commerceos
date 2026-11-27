@@ -58,7 +58,7 @@ func (uc *GetPackingSessionUseCase) Execute(ctx context.Context, id string) (*Pa
 		if err := attachProductIDsForPicking(ctx, uc.skuRepo, uc.variantRepo, lineItems); err != nil {
 			return err
 		}
-		detail.LineItems = lineItems
+		detail.LineItems = omsDomain.StockedLines(lineItems)
 
 		scans, err := uc.scanRepo.ListBySession(ctx, id)
 		if err != nil {

@@ -27,6 +27,10 @@ type CreateSalesOrderLineItemInput struct {
 	// TotalIncludesTax: TotalMinorUnits already holds TotalTaxMinorUnits
 	// (see SalesOrderLineItem.TotalIncludesTax).
 	TotalIncludesTax bool
+	// FreeLine is a line with no product, billed under Name and taxed at
+	// VATCodeID (see SalesOrderLineItem.FreeLine); SKUID stays empty.
+	FreeLine  bool
+	VATCodeID *string
 }
 
 // CreateSalesOrderInput is what staff fill in from the admin UI for a
@@ -122,6 +126,9 @@ func NewCreateSalesOrderUseCase(db *gorm.DB, salesOrderRepo omsDomain.SalesOrder
 func (uc *CreateSalesOrderUseCase) Execute(ctx context.Context, in CreateSalesOrderInput) (*CreateSalesOrderResult, error) {
 	if len(in.LineItems) == 0 {
 		return nil, fmt.Errorf("createSalesOrder: %w", omsDomain.ErrEmptyLineItems)
+	}
+	if err := validateLineInputs(in.LineItems); err != nil {
+		return nil, fmt.Errorf("createSalesOrder: %w", err)
 	}
 	status := in.Status
 	if status == "" {
@@ -220,6 +227,15 @@ func (uc *CreateSalesOrderUseCase) Execute(ctx context.Context, in CreateSalesOr
 // new way for an order write to fail. VATCodeID just stays nil (see its
 // doc comment).
 func newOrderLineItem(ctx context.Context, skuRepo skuLookupRepo, orderID string, li CreateSalesOrderLineItemInput, now time.Time) omsDomain.SalesOrderLineItem {
+	if li.FreeLine {
+		return omsDomain.SalesOrderLineItem{
+			TenantID: tenant.IDFromContext(ctx), SalesOrderID: orderID, Name: strings.TrimSpace(li.Name), Quantity: li.Quantity,
+			PriceMinorUnits: li.PriceMinorUnits, SubtotalMinorUnits: li.SubtotalMinorUnits,
+			SubtotalTaxMinorUnits: li.SubtotalTaxMinorUnits, TotalMinorUnits: li.TotalMinorUnits,
+			TotalTaxMinorUnits: li.TotalTaxMinorUnits, TotalIncludesTax: li.TotalIncludesTax, VATCodeID: li.VATCodeID,
+			FreeLine: true, CreatedAt: now,
+		}
+	}
 	var vatCodeID *string
 	if sku, err := skuRepo.FindByID(ctx, li.SKUID); err == nil {
 		vatCodeID = sku.VATCodeID
@@ -232,4 +248,18 @@ func newOrderLineItem(ctx context.Context, skuRepo skuLookupRepo, orderID string
 		SubtotalTaxMinorUnits: li.SubtotalTaxMinorUnits, TotalMinorUnits: li.TotalMinorUnits,
 		TotalTaxMinorUnits: li.TotalTaxMinorUnits, TotalIncludesTax: li.TotalIncludesTax, VATCodeID: vatCodeID, CreatedAt: now,
 	}
+}
+
+// validateLineInputs: a product line names its SKU; a free line has a
+// description to bill under.
+func validateLineInputs(lines []CreateSalesOrderLineItemInput) error {
+	for _, li := range lines {
+		switch {
+		case li.FreeLine && strings.TrimSpace(li.Name) == "":
+			return omsDomain.ErrFreeLineNeedsName
+		case !li.FreeLine && li.SKUID == "":
+			return omsDomain.ErrLineNeedsSKU
+		}
+	}
+	return nil
 }

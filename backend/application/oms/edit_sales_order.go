@@ -76,6 +76,9 @@ func (uc *EditSalesOrderUseCase) Execute(ctx context.Context, in EditSalesOrderI
 	if len(in.LineItems) == 0 {
 		return nil, fmt.Errorf("editSalesOrder: %w", omsDomain.ErrEmptyLineItems)
 	}
+	if err := validateLineInputs(in.LineItems); err != nil {
+		return nil, fmt.Errorf("editSalesOrder: %w", err)
+	}
 	order, oldLines, err := uc.load(ctx, in.ID)
 	if err != nil {
 		return nil, fmt.Errorf("editSalesOrder: %w", err)

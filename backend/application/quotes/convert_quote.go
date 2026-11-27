@@ -3,6 +3,7 @@ package quotes
 import (
 	"context"
 	"fmt"
+	"github.com/adirkuhn/commerceos/domain/vat"
 	"strings"
 	"time"
 
@@ -34,6 +35,11 @@ type shippingBookReader interface {
 	Execute(ctx context.Context, customerID string) (customersDomain.ShippingBook, error)
 }
 
+// vatCodeLister reads the shop's VAT codes in a transaction of its own.
+type vatCodeLister interface {
+	Execute(ctx context.Context) ([]vat.Code, error)
+}
+
 type ConvertQuoteDeps struct {
 	Quotes    quotes.Repository
 	Catalog   quoteCatalog
@@ -42,8 +48,10 @@ type ConvertQuoteDeps struct {
 	// a chosen one (ConvertQuoteInput.ShippingAddressID).
 	ShippingAddresses shippingBookReader
 	Orders            orderCreator
-	Outbox            eventrecord.Enqueuer
-	Now               func() time.Time
+	// VATCodes prices a free line at its VAT code.
+	VATCodes vatCodeLister
+	Outbox   eventrecord.Enqueuer
+	Now      func() time.Time
 }
 
 type ConvertQuoteInput struct {
@@ -111,7 +119,9 @@ func (uc *ConvertQuoteToSalesOrderUseCase) buildOrder(ctx context.Context, in Co
 	for _, l := range q.Lines {
 		if l.Quantity > 0 {
 			ordered = append(ordered, l)
-			productIDs = append(productIDs, l.ProductID)
+			if !l.IsFree() {
+				productIDs = append(productIDs, l.ProductID)
+			}
 		}
 	}
 	if len(ordered) == 0 {
@@ -130,21 +140,37 @@ func (uc *ConvertQuoteToSalesOrderUseCase) buildOrder(ctx context.Context, in Co
 		WarehouseID: in.WarehouseID, Number: in.Number, QuoteID: &q.ID, CurrencyCode: q.CurrencyCode,
 		Status: omsDomain.SalesOrderStatusProcessing, Source: omsDomain.SalesOrderSourceManual, OccurredAt: uc.deps.Now(),
 	}
+	codes, err := uc.deps.VATCodes.Execute(ctx)
+	if err != nil {
+		return appoms.CreateSalesOrderInput{}, nil, err
+	}
+	incl := q.PricesIncludeTax
 	amounts := make([]omsDomain.LineAmounts, 0, len(ordered))
 	for _, l := range ordered {
+		if l.IsFree() {
+			rate, _ := vat.RateOf(codes, l.VATCodeID)
+			a := omsDomain.PriceLine(l.Quantity, l.UnitPriceMinorUnits, int64(rate), incl)
+			amounts = append(amounts, a)
+			order.LineItems = append(order.LineItems, appoms.CreateSalesOrderLineItemInput{
+				FreeLine: true, VATCodeID: l.VATCodeID, Name: l.Description, Quantity: l.Quantity, PriceMinorUnits: l.UnitPriceMinorUnits,
+				SubtotalMinorUnits: a.Subtotal, SubtotalTaxMinorUnits: a.SubtotalTax, TotalMinorUnits: a.Total, TotalTaxMinorUnits: a.TotalTax,
+				TotalIncludesTax: incl,
+			})
+			continue
+		}
 		row, ok := rowBySKU[l.SKUID]
 		if !ok {
 			return appoms.CreateSalesOrderInput{}, nil, quotes.ErrLineUnavailable
 		}
-		a := omsDomain.PriceLine(l.Quantity, l.UnitPriceMinorUnits, row.TaxRateBasisPoints, catalog.PricesIncludeTax)
+		a := omsDomain.PriceLine(l.Quantity, l.UnitPriceMinorUnits, row.TaxRateBasisPoints, incl)
 		amounts = append(amounts, a)
 		order.LineItems = append(order.LineItems, appoms.CreateSalesOrderLineItemInput{
 			SKUID: l.SKUID, Name: lineName(row), SKUCode: row.SKUCode, Quantity: l.Quantity, PriceMinorUnits: l.UnitPriceMinorUnits,
 			SubtotalMinorUnits: a.Subtotal, SubtotalTaxMinorUnits: a.SubtotalTax, TotalMinorUnits: a.Total, TotalTaxMinorUnits: a.TotalTax,
-			TotalIncludesTax: catalog.PricesIncludeTax,
+			TotalIncludesTax: incl,
 		})
 	}
-	order.TotalMinorUnits, order.TaxTotalMinorUnits = omsDomain.OrderTotals(amounts, catalog.PricesIncludeTax)
+	order.TotalMinorUnits, order.TaxTotalMinorUnits = omsDomain.OrderTotals(amounts, incl)
 
 	reference := quotes.Reference(q.Number)
 	if q.Customer == nil {

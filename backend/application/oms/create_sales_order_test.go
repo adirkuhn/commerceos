@@ -256,7 +256,7 @@ func TestCreateSalesOrder_recordsTheOrdersOriginWithIt(t *testing.T) {
 
 		res, err := uc.Execute(context.Background(), appoms.CreateSalesOrderInput{
 			Source: tc.source, WarehouseID: "warehouse-1", CurrencyCode: "EUR", OccurredAt: time.Now(),
-			LineItems: []appoms.CreateSalesOrderLineItemInput{{Name: "Widget", Quantity: 1, PriceMinorUnits: 500, TotalMinorUnits: 500}},
+			LineItems: []appoms.CreateSalesOrderLineItemInput{{SKUID: "sku-1", Name: "Widget", Quantity: 1, PriceMinorUnits: 500, TotalMinorUnits: 500}},
 		})
 
 		require.NoError(t, err)
@@ -276,8 +276,48 @@ func TestCreateSalesOrder_anOriginThatCannotBeRecordedFailsTheOrder(t *testing.T
 
 	_, err := uc.Execute(context.Background(), appoms.CreateSalesOrderInput{
 		WarehouseID: "warehouse-1", CurrencyCode: "EUR", OccurredAt: time.Now(),
-		LineItems: []appoms.CreateSalesOrderLineItemInput{{Name: "Widget", Quantity: 1, PriceMinorUnits: 500, TotalMinorUnits: 500}},
+		LineItems: []appoms.CreateSalesOrderLineItemInput{{SKUID: "sku-1", Name: "Widget", Quantity: 1, PriceMinorUnits: 500, TotalMinorUnits: 500}},
 	})
 
 	require.ErrorIs(t, err, boom)
+}
+
+// A free line ("Installation") is billed only: no product, no stock taken,
+// and the order does not go to Stock issues for it.
+func TestCreateSalesOrder_freeLineIsBilledButNeverStocked(t *testing.T) {
+	db := newMockGormDBN(t, 3)
+	lineItemRepo := &stubSalesOrderLineItemRepo{}
+	recordMovement := &stubRecordMovement{}
+	uc := appoms.NewCreateSalesOrderUseCase(db, &stubSalesOrderRepo{}, &stubOrigins{}, lineItemRepo, &stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, recordMovement, &eventrecordtest.Outbox{})
+	vat := "vat-21"
+
+	order, err := uc.Execute(context.Background(), appoms.CreateSalesOrderInput{
+		WarehouseID: "warehouse-1", CurrencyCode: "EUR", OccurredAt: time.Now(), Status: omsDomain.SalesOrderStatusProcessing, TotalMinorUnits: 7500,
+		LineItems: []appoms.CreateSalesOrderLineItemInput{
+			{SKUID: "sku-1", Name: "Widget A", Quantity: 1, PriceMinorUnits: 2500, TotalMinorUnits: 2500},
+			{FreeLine: true, Name: "  Installation ", Quantity: 1, PriceMinorUnits: 5000, TotalMinorUnits: 5000, TotalTaxMinorUnits: 868, VATCodeID: &vat},
+		},
+	})
+
+	require.NoError(t, err)
+	require.Len(t, lineItemRepo.created, 2)
+	free := lineItemRepo.created[1]
+	assert.True(t, free.FreeLine)
+	assert.Nil(t, free.SKUID)
+	assert.Equal(t, "Installation", free.Name)
+	assert.Equal(t, "vat-21", *free.VATCodeID)
+	require.Len(t, recordMovement.calls, 1, "only the product line takes stock")
+	assert.False(t, order.SalesOrder.NeedsStockReview)
+}
+
+func TestCreateSalesOrder_lineRules(t *testing.T) {
+	uc := appoms.NewCreateSalesOrderUseCase(newMockGormDB(t), &stubSalesOrderRepo{}, &stubOrigins{}, &stubSalesOrderLineItemRepo{}, &stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, &eventrecordtest.Outbox{})
+
+	_, err := uc.Execute(context.Background(), appoms.CreateSalesOrderInput{WarehouseID: "warehouse-1",
+		LineItems: []appoms.CreateSalesOrderLineItemInput{{FreeLine: true, Name: " ", Quantity: 1}}})
+	assert.ErrorIs(t, err, omsDomain.ErrFreeLineNeedsName)
+
+	_, err = uc.Execute(context.Background(), appoms.CreateSalesOrderInput{WarehouseID: "warehouse-1",
+		LineItems: []appoms.CreateSalesOrderLineItemInput{{Name: "Widget", Quantity: 1}}})
+	assert.ErrorIs(t, err, omsDomain.ErrLineNeedsSKU)
 }
