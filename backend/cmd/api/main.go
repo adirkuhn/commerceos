@@ -632,7 +632,7 @@ func main() {
 	omsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(omsSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
-	omshandler.Register(omsGroup, db, cfg.IntegrationsEncryptionSecret)
+	omshandler.Register(omsGroup, db, cfg.IntegrationsEncryptionSecret, documentsService)
 
 	procurementSpec, err := genprocurement.GetSpec()
 	if err != nil {

@@ -256,7 +256,11 @@ func (p *page) lines() {
 	}
 	p.text("", p.size)
 	for _, l := range p.d.Lines {
-		desc := pdf.SplitText(p.tr(l.Description), colW[0]-2)
+		description := l.Description
+		if l.Shipping {
+			description = p.lb.shipping
+		}
+		desc := pdf.SplitText(p.tr(description), colW[0]-2)
 		if len(desc) == 0 {
 			desc = []string{""}
 		}

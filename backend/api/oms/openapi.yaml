@@ -211,6 +211,45 @@ paths:
         '404':
           $ref: '#/components/responses/Error'
 
+  /sales-orders/{id}/pdf:
+    get:
+      operationId: getSalesOrderPdf
+      summary: The order confirmation as a PDF, in the shop's default layout and the customer's language
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: The PDF; Content-Disposition names the file.
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '404':
+          $ref: '#/components/responses/Error'
+
+  /sales-orders/{id}/send:
+    post:
+      operationId: sendSalesOrder
+      summary: Email the order confirmation with its PDF attached
+      description: >
+        Sent as the shop. 422 DOCUMENT_INVALID_RECIPIENT,
+        DOCUMENT_SUBJECT_REQUIRED or DOCUMENT_NO_EMAIL; 502 when the mail
+        server refuses it.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SendInput' }
+      responses:
+        '204': { description: sent }
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '502':
+          $ref: '#/components/responses/Error'
+
   /sales-orders/bulk-status:
     post:
       operationId: bulkUpdateSalesOrderStatus
@@ -1800,6 +1839,14 @@ components:
       properties:
         data: { $ref: '#/components/schemas/ForceAcceptStockResult' }
         error: { nullable: true }
+
+    SendInput:
+      type: object
+      required: [to, subject]
+      properties:
+        to: { type: string, maxLength: 320, description: One email address. }
+        subject: { type: string, maxLength: 200 }
+        message: { type: string, maxLength: 10000, description: Plain text; blank lines start a new paragraph. }
 
     SalesOrderDraftInput:
       type: object

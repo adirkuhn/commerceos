@@ -19,6 +19,7 @@ import (
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	applayouts "github.com/adirkuhn/commerceos/application/layouts"
+	appoms "github.com/adirkuhn/commerceos/application/oms"
 	appquotes "github.com/adirkuhn/commerceos/application/quotes"
 	appsettings "github.com/adirkuhn/commerceos/application/settings"
 	"github.com/adirkuhn/commerceos/domain/messaging"
@@ -37,7 +38,9 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer, mailer messaging.Clien
 		DB: db,
 		Invoices: appinvoices.NewService(db, repositories.NewInvoiceRepo(db), repositories.NewCustomerRepo(db), nil,
 			repositories.NewVATCodeRepo(db), repositories.NewTenantSettingsRepo(db), outbox),
-		Quotes:    appquotes.NewGetQuoteUseCase(db, repositories.NewQuoteRepo(db)),
+		Quotes: appquotes.NewGetQuoteUseCase(db, repositories.NewQuoteRepo(db)),
+		Orders: appoms.NewGetSalesOrderUseCase(db, repositories.NewSalesOrderRepo(db), repositories.NewSalesOrderLineItemRepo(db),
+			repositories.NewSalesOrderPaymentRepo(db)),
 		Catalog:   pmshandler.NewListPriceListUseCase(db),
 		VATCodes:  appbookkeeping.NewListVATCodesUseCase(db, repositories.NewVATCodeRepo(db)),
 		Customers: appcustomers.NewGetCustomerUseCase(db, repositories.NewCustomerRepo(db)),

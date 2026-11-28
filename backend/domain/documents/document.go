@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/quotes"
 	"github.com/adirkuhn/commerceos/domain/settings"
 )
@@ -18,6 +19,8 @@ const (
 	KindInvoice    Kind = "invoice"
 	KindCreditNote Kind = "credit_note"
 	KindQuote      Kind = "quote"
+	// KindOrder is an order confirmation.
+	KindOrder Kind = "order"
 )
 
 // Languages a document can be printed in; anything else reads as English.
@@ -47,6 +50,9 @@ type Sender struct {
 }
 
 type Line struct {
+	// Description is "" on the shipping line (Shipping), named in the
+	// document's language when printed.
+	Shipping           bool
 	Description        string
 	QuantityMilli      int64
 	UnitPriceMinor     int64
@@ -139,6 +145,99 @@ func FromQuote(q quotes.Quote, lines []Line, to Party, lang string, sender Sende
 	}
 	d.total()
 	return d
+}
+
+// FromOrder is a sales order as its confirmation. The order's own totals
+// stand (they are what was agreed); each line's VAT rate is read back from
+// its totals and set to the nearest of rates (the shop's VAT rates), and
+// shipping and the fee take what VAT is left over.
+func FromOrder(o oms.SalesOrder, items []oms.SalesOrderLineItem, rates []int, lang string, sender Sender) Document {
+	day := time.Date(o.OccurredAt.Year(), o.OccurredAt.Month(), o.OccurredAt.Day(), 0, 0, 0, 0, time.UTC)
+	b := o.Billing
+	person := strings.TrimSpace(b.FirstName + " " + b.LastName)
+	to := Party{Name: person}
+	var lines []string
+	if b.Company != "" {
+		to.Name, lines = b.Company, nonEmpty(person)
+	}
+	to.Lines = append(lines, nonEmpty(b.Address1, b.Address2, strings.TrimSpace(b.Postcode+" "+b.City), b.Country)...)
+	d := Document{
+		Kind: KindOrder, Language: language(lang), Number: o.Number, Date: &day, Reference: o.CustomerReference,
+		Sender: sender, Recipient: to, Currency: o.CurrencyCode,
+		Gross: o.TotalMinorUnits, VAT: o.TaxTotalMinorUnits, Net: o.TotalMinorUnits - o.TaxTotalMinorUnits,
+	}
+	incl := len(items) == 0 || items[0].TotalIncludesTax
+	d.PricesIncludeTax = incl
+	byRate := map[int]*RateTotal{}
+	var order []int
+	add := func(rate int, net, vat int64) {
+		if net == 0 && vat == 0 {
+			return
+		}
+		r, ok := byRate[rate]
+		if !ok {
+			r = &RateTotal{RateBasisPoints: rate}
+			byRate[rate] = r
+			order = append(order, rate)
+		}
+		r.Net += net
+		r.VAT += vat
+	}
+	netOf := func(amount, vat int64) int64 {
+		if incl {
+			return amount - vat
+		}
+		return amount
+	}
+	var itemVAT int64
+	for _, li := range items {
+		net := netOf(li.TotalMinorUnits, li.TotalTaxMinorUnits)
+		rate := nearestRate(net, li.TotalTaxMinorUnits, rates)
+		itemVAT += li.TotalTaxMinorUnits
+		add(rate, net, li.TotalTaxMinorUnits)
+		d.Lines = append(d.Lines, Line{Description: li.Name, QuantityMilli: li.Quantity * 1000, UnitPriceMinor: li.PriceMinorUnits,
+			VATRateBasisPoints: rate, AmountMinor: li.TotalMinorUnits})
+	}
+	extras := o.ShippingTotalMinorUnits + o.FeeTotalMinorUnits
+	leftVAT := o.TaxTotalMinorUnits - itemVAT
+	extraRate := nearestRate(netOf(extras, leftVAT), leftVAT, rates)
+	if o.ShippingTotalMinorUnits != 0 {
+		d.Lines = append(d.Lines, Line{Shipping: true, QuantityMilli: 1000, UnitPriceMinor: o.ShippingTotalMinorUnits,
+			VATRateBasisPoints: extraRate, AmountMinor: o.ShippingTotalMinorUnits})
+	}
+	if o.FeeTotalMinorUnits != 0 {
+		d.Lines = append(d.Lines, Line{Description: o.FeeLabel, QuantityMilli: 1000, UnitPriceMinor: o.FeeTotalMinorUnits,
+			VATRateBasisPoints: extraRate, AmountMinor: o.FeeTotalMinorUnits})
+	}
+	add(extraRate, netOf(extras, leftVAT), leftVAT)
+	for _, rate := range order {
+		d.ByRate = append(d.ByRate, *byRate[rate])
+	}
+	return d
+}
+
+// nearestRate is the rate vat on net works out to, set to the nearest of
+// rates when one is within a percentage point (rounding to the cent
+// moves it a little).
+func nearestRate(net, vat int64, rates []int) int {
+	if net <= 0 || vat <= 0 {
+		return 0
+	}
+	exact := int((vat*10000 + net/2) / net)
+	best, gap := exact, 101
+	for _, r := range rates {
+		if g := abs(r - exact); g < gap {
+			best, gap = r, g
+		}
+	}
+	return best
+}
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
 }
 
 // total works the totals out as an invoice does, so a printed quote adds

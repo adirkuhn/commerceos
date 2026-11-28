@@ -132,3 +132,18 @@ func TestRender_withALogo(t *testing.T) {
 		require.NoError(t, os.WriteFile(os.Getenv("DOCPDF_SAMPLE"), pdf, 0o644))
 	}
 }
+
+func TestRender_orderConfirmationWithShipping(t *testing.T) {
+	d := invoice("nl")
+	d.Kind, d.Payable, d.DueDate, d.Number = documents.KindOrder, false, nil, "CO-1001"
+	d.Lines = append(d.Lines, documents.Line{Shipping: true, QuantityMilli: 1000, UnitPriceMinor: 495, VATRateBasisPoints: 2100, AmountMinor: 495})
+
+	pdf, err := docpdf.Render(d, layout(layouts.StyleClassic), docpdf.Uncompressed())
+	require.NoError(t, err)
+	got := text(t, pdf)
+
+	assert.Contains(t, got, "Orderbevestiging")
+	assert.Contains(t, got, "Verzending")
+	assert.NotContains(t, got, "Vervaldatum")
+	assert.NotContains(t, got, "Graag", "an order confirmation asks for no payment")
+}

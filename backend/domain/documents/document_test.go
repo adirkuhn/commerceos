@@ -9,6 +9,7 @@ import (
 
 	"github.com/adirkuhn/commerceos/domain/documents"
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/quotes"
 	"github.com/adirkuhn/commerceos/domain/settings"
 )
@@ -99,4 +100,43 @@ func TestFromQuote(t *testing.T) {
 
 	q.Number = 0
 	assert.True(t, documents.FromQuote(q, lines, to, "nl", documents.SenderFrom(profile())).Draft)
+}
+
+func TestFromOrder(t *testing.T) {
+	at := time.Date(2026, 11, 27, 14, 30, 0, 0, time.UTC)
+	o := oms.SalesOrder{Number: "CO-1001", OccurredAt: at, CurrencyCode: "EUR", CustomerReference: "PO-9",
+		Billing:                 oms.Address{Company: "Beispiel GmbH", FirstName: "Jan", LastName: "Voorbeeld", Address1: "Marktplatz 2", Postcode: "10115", City: "Berlin", Country: "DE"},
+		ShippingTotalMinorUnits: 605, FeeLabel: "Pallet", FeeTotalMinorUnits: 121,
+		TotalMinorUnits: 2420 + 1090 + 605 + 121, TaxTotalMinorUnits: 420 + 90 + 105 + 21}
+	items := []oms.SalesOrderLineItem{
+		{Name: "Coffee beans", Quantity: 2, PriceMinorUnits: 1210, TotalMinorUnits: 2420, TotalTaxMinorUnits: 420, TotalIncludesTax: true},
+		{Name: "Feijão", Quantity: 1, PriceMinorUnits: 1090, TotalMinorUnits: 1090, TotalTaxMinorUnits: 90, TotalIncludesTax: true},
+	}
+
+	d := documents.FromOrder(o, items, []int{2100, 900, 0}, "nl", documents.SenderFrom(profile()))
+
+	assert.Equal(t, documents.KindOrder, d.Kind)
+	assert.Equal(t, "CO-1001", d.Number)
+	assert.Equal(t, time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC), *d.Date)
+	assert.Equal(t, "PO-9", d.Reference)
+	assert.Equal(t, documents.Party{Name: "Beispiel GmbH", Lines: []string{"Jan Voorbeeld", "Marktplatz 2", "10115 Berlin", "DE"}}, d.Recipient)
+	assert.True(t, d.PricesIncludeTax)
+	require.Len(t, d.Lines, 4)
+	assert.Equal(t, documents.Line{Description: "Coffee beans", QuantityMilli: 2000, UnitPriceMinor: 1210, VATRateBasisPoints: 2100, AmountMinor: 2420}, d.Lines[0])
+	assert.Equal(t, 900, d.Lines[1].VATRateBasisPoints)
+	assert.Equal(t, documents.Line{Shipping: true, QuantityMilli: 1000, UnitPriceMinor: 605, VATRateBasisPoints: 2100, AmountMinor: 605}, d.Lines[2])
+	assert.Equal(t, "Pallet", d.Lines[3].Description)
+	assert.Equal(t, int64(4236), d.Gross, "the order's own total")
+	assert.Equal(t, int64(636), d.VAT)
+	assert.Equal(t, int64(3600), d.Net)
+	assert.Equal(t, []documents.RateTotal{{RateBasisPoints: 2100, Net: 2600, VAT: 546}, {RateBasisPoints: 900, Net: 1000, VAT: 90}}, d.ByRate)
+	assert.False(t, d.Payable)
+}
+
+func TestFromOrder_withoutCompany(t *testing.T) {
+	o := oms.SalesOrder{Number: "CO-2", Billing: oms.Address{FirstName: "Jan", LastName: "Voorbeeld", City: "Utrecht"}}
+
+	d := documents.FromOrder(o, nil, nil, "en", documents.SenderFrom(profile()))
+
+	assert.Equal(t, documents.Party{Name: "Jan Voorbeeld", Lines: []string{"Utrecht"}}, d.Recipient)
 }

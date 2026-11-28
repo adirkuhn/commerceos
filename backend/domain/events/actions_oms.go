@@ -51,3 +51,7 @@ var (
 
 var SalesOrderLineItemSubstituted = defineAction("oms.sales_order_line_item.substituted",
 	"A different product was given for an order line while picking or packing (its stock movements raise inventory events). data: sales_order_id, substitute_sku_id, quantity, original_qty_covered, return_to_stock, source (picking or packing).")
+
+// Order documents (backend/application/documents).
+var SalesOrderSent = defineAction("oms.sales_order.sent",
+	"An order confirmation was emailed with its PDF (to whom is not recorded). data: number.")

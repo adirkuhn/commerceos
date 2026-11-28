@@ -10,6 +10,7 @@ import (
 
 // labels are the printed words, per document language (not the screen's).
 type labels struct {
+	order, shipping                                                  string
 	invoice, creditNote, quote, draft                                string
 	number, date, dueDate, validUntil, reference, credits, vatNumber string
 	description, quantity, unitPrice, vat, amount                    string
@@ -19,7 +20,7 @@ type labels struct {
 
 var byLanguage = map[string]labels{
 	"en": {
-		invoice: "Invoice", creditNote: "Credit note", quote: "Quote", draft: "DRAFT",
+		invoice: "Invoice", creditNote: "Credit note", quote: "Quote", order: "Order confirmation", shipping: "Shipping", draft: "DRAFT",
 		number: "Number", date: "Date", dueDate: "Due date", validUntil: "Valid until", reference: "Your reference", credits: "Credits invoice", vatNumber: "VAT no.",
 		description: "Description", quantity: "Qty", unitPrice: "Price", vat: "VAT", amount: "Amount",
 		subtotal: "Subtotal", vatOn: "VAT %s on %s", total: "Total", pricesInclVAT: "Prices include VAT.",
@@ -28,7 +29,7 @@ var byLanguage = map[string]labels{
 		coc: "CoC", iban: "IBAN", bic: "BIC", page: "Page %d of %s", quoteValid: "This quote is valid until %s.", file: "invoice",
 	},
 	"nl": {
-		invoice: "Factuur", creditNote: "Creditfactuur", quote: "Offerte", draft: "CONCEPT",
+		invoice: "Factuur", creditNote: "Creditfactuur", quote: "Offerte", order: "Orderbevestiging", shipping: "Verzending", draft: "CONCEPT",
 		number: "Nummer", date: "Datum", dueDate: "Vervaldatum", validUntil: "Geldig tot", reference: "Uw referentie", credits: "Crediteert factuur", vatNumber: "Btw-nr.",
 		description: "Omschrijving", quantity: "Aantal", unitPrice: "Prijs", vat: "Btw", amount: "Bedrag",
 		subtotal: "Subtotaal", vatOn: "Btw %s over %s", total: "Totaal", pricesInclVAT: "Prijzen zijn inclusief btw.",
@@ -37,7 +38,7 @@ var byLanguage = map[string]labels{
 		coc: "KvK", iban: "IBAN", bic: "BIC", page: "Pagina %d van %s", quoteValid: "Deze offerte is geldig tot %s.", file: "factuur",
 	},
 	"pt-BR": {
-		invoice: "Fatura", creditNote: "Nota de crédito", quote: "Orçamento", draft: "RASCUNHO",
+		invoice: "Fatura", creditNote: "Nota de crédito", quote: "Orçamento", order: "Confirmação de pedido", shipping: "Frete", draft: "RASCUNHO",
 		number: "Número", date: "Data", dueDate: "Vencimento", validUntil: "Válido até", reference: "Sua referência", credits: "Credita a fatura", vatNumber: "Nº IVA",
 		description: "Descrição", quantity: "Qtd", unitPrice: "Preço", vat: "IVA", amount: "Valor",
 		subtotal: "Subtotal", vatOn: "IVA %s sobre %s", total: "Total", pricesInclVAT: "Os preços incluem IVA.",
@@ -60,6 +61,8 @@ func (l labels) title(k documents.Kind) string {
 		return l.creditNote
 	case documents.KindQuote:
 		return l.quote
+	case documents.KindOrder:
+		return l.order
 	}
 	return l.invoice
 }
@@ -68,7 +71,7 @@ func (l labels) title(k documents.Kind) string {
 func Filename(d documents.Document) string {
 	l := labelsFor(d.Language)
 	name := strings.ToLower(strings.ReplaceAll(l.title(d.Kind), " ", "-"))
-	name = strings.NewReplacer("ç", "c", "é", "e").Replace(name)
+	name = strings.NewReplacer("ç", "c", "é", "e", "ã", "a").Replace(name)
 	number := d.Number
 	if number == "" {
 		number = strings.ToLower(l.draft)

@@ -15,6 +15,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
+	appoms "github.com/adirkuhn/commerceos/application/oms"
 	apppms "github.com/adirkuhn/commerceos/application/pms"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/documents"
@@ -51,6 +52,9 @@ type (
 	invoiceReader interface {
 		Get(ctx context.Context, id string) (*invoices.Invoice, error)
 	}
+	orderReader interface {
+		Execute(ctx context.Context, id string) (*appoms.GetSalesOrderResult, error)
+	}
 	quoteReader interface {
 		Execute(ctx context.Context, id string) (*quotes.Quote, error)
 	}
@@ -78,6 +82,7 @@ type Deps struct {
 	DB        *gorm.DB
 	Invoices  invoiceReader
 	Quotes    quoteReader
+	Orders    orderReader
 	Catalog   catalogReader
 	VATCodes  vatCodeLister
 	Customers customerReader
@@ -122,6 +127,62 @@ func (s *Service) QuotePDF(ctx context.Context, id string) (*File, error) {
 		return nil, fmt.Errorf("quotePDF: %w", err)
 	}
 	return s.render(ctx, d, layoutID)
+}
+
+// OrderPDF is the sales order's confirmation, in the shop's default
+// layout and the customer's language (else the shop's).
+func (s *Service) OrderPDF(ctx context.Context, id string) (*File, error) {
+	d, err := s.orderDocument(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("orderPDF: %w", err)
+	}
+	return s.render(ctx, d, nil)
+}
+
+// SendOrder emails the order confirmation with its PDF.
+func (s *Service) SendOrder(ctx context.Context, id string, in SendInput) error {
+	msg, err := checkSend(in)
+	if err != nil {
+		return fmt.Errorf("sendOrder: %w", err)
+	}
+	d, err := s.orderDocument(ctx, id)
+	if err != nil {
+		return fmt.Errorf("sendOrder: %w", err)
+	}
+	if err := s.send(ctx, d, nil, msg); err != nil {
+		return fmt.Errorf("sendOrder: %w", err)
+	}
+	return s.record(ctx, events.SalesOrderSent, id, d.Number)
+}
+
+func (s *Service) orderDocument(ctx context.Context, id string) (documents.Document, error) {
+	res, err := s.d.Orders.Execute(ctx, id)
+	if err != nil {
+		return documents.Document{}, err
+	}
+	sender, err := s.sender(ctx)
+	if err != nil {
+		return documents.Document{}, err
+	}
+	shop, err := s.d.Shop.Execute(ctx)
+	if err != nil {
+		return documents.Document{}, err
+	}
+	lang := string(shop.Language)
+	if res.SalesOrder.CustomerID != nil {
+		if c, err := s.d.Customers.Execute(ctx, *res.SalesOrder.CustomerID); err == nil && c.Invoicing.Language != "" {
+			lang = c.Invoicing.Language
+		}
+	}
+	codes, err := s.d.VATCodes.Execute(ctx)
+	if err != nil {
+		return documents.Document{}, err
+	}
+	var rates []int
+	for _, c := range codes {
+		rates = append(rates, c.RateBasisPoints)
+	}
+	return documents.FromOrder(res.SalesOrder, res.LineItems, rates, lang, sender), nil
 }
 
 // SendInvoice emails an issued invoice or credit note with its PDF.

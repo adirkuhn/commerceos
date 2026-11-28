@@ -14,6 +14,7 @@ import (
 
 	appdocuments "github.com/adirkuhn/commerceos/application/documents"
 	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
+	appoms "github.com/adirkuhn/commerceos/application/oms"
 	apppms "github.com/adirkuhn/commerceos/application/pms"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/documents"
@@ -21,6 +22,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/layouts"
 	"github.com/adirkuhn/commerceos/domain/locale"
 	"github.com/adirkuhn/commerceos/domain/messaging"
+	"github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/quotes"
 	"github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/domain/vat"
@@ -56,6 +58,15 @@ func (s stubQuotes) Execute(_ context.Context, id string) (*quotes.Quote, error)
 		return q, nil
 	}
 	return nil, quotes.ErrQuoteNotFound
+}
+
+type stubOrders map[string]*appoms.GetSalesOrderResult
+
+func (s stubOrders) Execute(_ context.Context, id string) (*appoms.GetSalesOrderResult, error) {
+	if o, ok := s[id]; ok {
+		return o, nil
+	}
+	return nil, oms.ErrSalesOrderNotFound
 }
 
 type stubCatalog []apppms.PriceListRow
@@ -136,8 +147,11 @@ func setup(t *testing.T) fixture {
 			}},
 			"q-draft": {ID: "q-draft", QuoteDate: day},
 		},
+		Orders: stubOrders{"so-1": {SalesOrder: oms.SalesOrder{ID: "so-1", Number: "CO-1001", CustomerID: ptr("c-1"), OccurredAt: day, CurrencyCode: "EUR",
+			TotalMinorUnits: 1210, TaxTotalMinorUnits: 210},
+			LineItems: []oms.SalesOrderLineItem{{Name: "Coffee beans", Quantity: 1, PriceMinorUnits: 1210, TotalMinorUnits: 1210, TotalTaxMinorUnits: 210, TotalIncludesTax: true}}}},
 		Catalog:  stubCatalog{{ProductID: "p-1", SKUID: "s-1", ProductName: "Feijão", VariantName: "1 kg", TaxRateBasisPoints: 900}},
-		VATCodes: stubCodes{{ID: "v9", RateBasisPoints: 900}},
+		VATCodes: stubCodes{{ID: "v9", RateBasisPoints: 900}, {ID: "v21", RateBasisPoints: 2100}},
 		Customers: stubCustomers{"c-1": {ID: "c-1", FirstName: "Jan", LastName: "Voorbeeld",
 			Billing:   customersDomain.Address{Company: "Beispiel GmbH", FirstName: "Jan", LastName: "Voorbeeld", Address1: "Marktplatz 2", Postcode: "10115", City: "Berlin"},
 			Invoicing: customersDomain.Invoicing{Language: "pt-BR"}}},
@@ -254,4 +268,30 @@ func TestPreview_aSampleInvoiceInTheShopsLanguage(t *testing.T) {
 
 	_, err = f.svc.Preview(context.Background(), layouts.Input{Name: "x"})
 	assert.ErrorIs(t, err, layouts.ErrInvalidStyle)
+}
+
+func TestOrderPDF_theConfirmationInTheCustomersLanguage(t *testing.T) {
+	f := setup(t)
+
+	file, err := f.svc.OrderPDF(context.Background(), "so-1")
+
+	require.NoError(t, err)
+	assert.Equal(t, "order-CO-1001.pdf", file.Name)
+	assert.Equal(t, documents.KindOrder, f.r.doc.Kind)
+	assert.Equal(t, "pt-BR", f.r.doc.Language)
+	assert.Equal(t, 2100, f.r.doc.Lines[0].VATRateBasisPoints)
+	assert.Equal(t, "l-classic", f.r.layout.ID, "the shop's default layout")
+}
+
+func TestSendOrder(t *testing.T) {
+	f := setup(t)
+
+	require.NoError(t, f.svc.SendOrder(context.Background(), "so-1", appdocuments.SendInput{To: "jan@example.com", Subject: "Orderbevestiging CO-1001"}))
+
+	require.Len(t, f.mail.sent, 1)
+	assert.Equal(t, "order-CO-1001.pdf", f.mail.sent[0].Attachments[0].Filename)
+	e, err := f.outbox.Only()
+	require.NoError(t, err)
+	assert.Equal(t, "oms.sales_order.sent", e.Subject)
+	assert.ErrorIs(t, f.svc.SendOrder(context.Background(), "nope", appdocuments.SendInput{To: "jan@example.com", Subject: "x"}), oms.ErrSalesOrderNotFound)
 }

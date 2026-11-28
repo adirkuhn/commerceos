@@ -27,5 +27,7 @@ func TestQuantityAndRate(t *testing.T) {
 func TestFilename(t *testing.T) {
 	assert.Equal(t, "factuur-2026-0001.pdf", Filename(documents.Document{Kind: documents.KindInvoice, Language: "nl", Number: "2026-0001"}))
 	assert.Equal(t, "credit-note-2026-0002.pdf", Filename(documents.Document{Kind: documents.KindCreditNote, Language: "en", Number: "2026-0002"}))
+	assert.Equal(t, "orderbevestiging-CO-1001.pdf", Filename(documents.Document{Kind: documents.KindOrder, Language: "nl", Number: "CO-1001"}))
+	assert.Equal(t, "confirmacao-de-pedido-CO-1.pdf", Filename(documents.Document{Kind: documents.KindOrder, Language: "pt-BR", Number: "CO-1"}))
 	assert.Equal(t, "orcamento-rascunho.pdf", Filename(documents.Document{Kind: documents.KindQuote, Language: "pt-BR"}))
 }

@@ -142,6 +142,8 @@ type Handler struct {
 
 	origins salesOrderOriginLister
 	drafts  orderDraftsUC
+	// documents prints and sends order confirmations.
+	documents orderDocumentsUC
 }
 
 func NewHandler(
@@ -239,7 +241,7 @@ func NewCreateSalesOrderUseCase(db *gorm.DB, outboxRepo outbox.Repository) *appo
 		WithNumbers(repositories.NewSalesOrderNumberRepo(db)).WithDrafts(repositories.NewOrderDraftRepo(db))
 }
 
-func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string) {
+func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents orderDocumentsUC) {
 	salesOrderRepo := repositories.NewSalesOrderRepo(db)
 	lineItemRepo := repositories.NewSalesOrderLineItemRepo(db)
 	linkRepo := repositories.NewSalesOrderLineItemStockMovementRepo(db)
@@ -325,6 +327,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string) {
 		appoms.NewListSalesOrderLineChangesUseCase(db, appoms.LineChangeSources{Packing: packScanRepo, Picking: pickScanRepo},
 			lineItemRepo, skuRepo, variantRepo, productRepo),
 	).WithOrigins(appintegrations.NewListSalesOrderOriginsUseCase(db, repositories.NewSalesOrderOriginRepo(db))).WithEditSalesOrder(appoms.NewEditSalesOrderUseCase(db, salesOrderRepo, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), lineItemRepo, linkRepo, skuRepo, allocateStock, recordMovement,
-		pickingSessionRepo, packingSessionRepo, outboxRepo)).WithDrafts(appoms.NewOrderDraftsUseCase(db, repositories.NewOrderDraftRepo(db)))
+		pickingSessionRepo, packingSessionRepo, outboxRepo)).WithDrafts(appoms.NewOrderDraftsUseCase(db, repositories.NewOrderDraftRepo(db))).
+		WithDocuments(documents)
 	genoms.RegisterHandlers(rg, h)
 }
