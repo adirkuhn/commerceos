@@ -118,7 +118,7 @@
     "creditFailed": "Could not draft the credit note"
   },
   "order": {
-    "create": "Create invoice",
+    "create": "Convert to invoice",
     "creating": "Creating…",
     "open": "Invoice {{number}}",
     "openDraft": "Draft invoice",

@@ -23,6 +23,8 @@ vi.mock('../../oms/api', () => ({
   updateSalesOrder: vi.fn(),
   deleteSalesOrder: vi.fn(),
   bulkUpdateSalesOrders: vi.fn(),
+  salesOrderPdf: vi.fn(),
+  sendSalesOrder: vi.fn(),
 }))
 
 vi.mock('../../inventory/api', () => ({
@@ -1138,20 +1140,31 @@ describe('Sales order detail page', () => {
     expect(screen.getByText('Blue Widget')).toBeInTheDocument()
   })
 
-  it('Invoice opens the printable view and triggers the browser print dialog', async () => {
+  it('opens the order confirmation as a PDF and sends it by email', async () => {
     vi.mocked(omsApi.listSalesOrders).mockResolvedValue({ salesOrders: [salesOrder()], total: 1 })
     vi.mocked(omsApi.getSalesOrder).mockResolvedValue(detail())
-    const printSpy = vi.fn()
-    vi.stubGlobal('print', printSpy)
+    vi.mocked(omsApi.salesOrderPdf).mockResolvedValue(new Blob(['%PDF']))
+    vi.mocked(omsApi.sendSalesOrder).mockResolvedValue()
+    const tab = { location: { href: '' }, close: vi.fn() }
+    const open = vi.spyOn(window, 'open').mockReturnValue(tab as never)
+    URL.createObjectURL = vi.fn(() => 'blob:order')
 
     render(<MemoryRouter><SalesOrders /></MemoryRouter>)
     await userEvent.click(await screen.findByText('#1001'))
     await screen.findByText('Blue Widget')
+    expect(screen.queryByTitle('Print invoice')).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByTitle('Print invoice'))
+    await userEvent.click(screen.getByRole('button', { name: 'PDF' }))
+    await waitFor(() => expect(tab.location.href).toBe('blob:order'))
 
-    expect(await screen.findByText('Invoice')).toBeInTheDocument()
-    expect(printSpy).toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Send by email' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Send by email' })
+    const to = within(dialog).getByLabelText('To')
+    await userEvent.clear(to)
+    await userEvent.type(to, 'jan@example.com')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(omsApi.sendSalesOrder).toHaveBeenCalledWith('test-token', 'so-1', expect.objectContaining({ to: 'jan@example.com' })))
+    open.mockRestore()
   })
 
   it('flags a line item with no sku_id as not linked to a product yet', async () => {

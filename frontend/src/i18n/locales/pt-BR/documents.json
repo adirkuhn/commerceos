@@ -43,7 +43,8 @@
   "pdf": {
     "open": "PDF",
     "view": "Ver PDF",
-    "failed": "Não foi possível gerar o PDF."
+    "failed": "Não foi possível gerar o PDF.",
+    "orderTitle": "A confirmação do pedido em PDF"
   },
   "send": {
     "button": "Enviar por e-mail",
@@ -67,7 +68,9 @@
     "creditNoteSubject": "Nota de crédito {{number}} de {{shop}}",
     "creditNoteBody": "Segue em anexo a nota de crédito {{number}} de {{total}}.",
     "quoteSubject": "Orçamento {{number}} de {{shop}}",
-    "quoteBody": "Segue em anexo nosso orçamento {{number}} de {{total}}. Fale conosco se tiver alguma dúvida."
+    "quoteBody": "Segue em anexo nosso orçamento {{number}} de {{total}}. Fale conosco se tiver alguma dúvida.",
+    "orderSubject": "Confirmação do pedido {{number}} de {{shop}}",
+    "orderBody": "Obrigado pelo seu pedido. Segue em anexo a confirmação do pedido {{number}} de {{total}}."
   },
   "layoutSection": "Layout"
 }

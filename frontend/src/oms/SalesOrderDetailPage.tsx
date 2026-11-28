@@ -15,7 +15,6 @@ import { SalesOrderLinesTable } from './lines/SalesOrderLinesTable'
 import { useBolShipmentConfirmations } from './hooks/useBolShipmentConfirmations'
 import type { SalesOrderStatus } from './types'
 import { PickingListPrintView } from '../pages/print/PickingListPrintView'
-import { InvoiceWithSeller } from '../pages/print/InvoiceWithSeller'
 import * as shippingApi from '../shipping/api'
 import { AddressConfirmModal } from '../shipping/AddressConfirmModal'
 import { LabelPreviewModal } from '../shipping/LabelPreviewModal'
@@ -36,6 +35,7 @@ import { ShipmentTrackingSection } from './ShipmentTrackingSection'
 import { BolConfirmationCard } from './BolConfirmationCard'
 import { MoneybirdDocumentCard } from '../moneybird/MoneybirdDocumentCard'
 import { OrderInvoiceButton } from '../invoices/OrderInvoiceButton'
+import { OrderDocumentButtons } from './OrderDocumentButtons'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { Money } from '../format/amountVisibility'
 import { apiErrorText } from '../api/apiErrorText'
@@ -86,7 +86,7 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
   // Full-screen overlay in place of the normal detail chrome, same pattern
   // as this page's own list<->detail<->create switch -- this app has no
   // router, so a one-off view is just a conditional render, not a route.
-  const [printMode, setPrintMode] = useState<'picking-list' | 'invoice' | null>(null)
+  const [printMode, setPrintMode] = useState<'picking-list' | null>(null)
 
   // "Create label" -- a second, independent entry point for creating a
   // shipment, alongside the one on the Packing page. Unlike Packing's
@@ -178,11 +178,7 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
   }
 
   if (printMode && detail) {
-    return printMode === 'picking-list' ? (
-      <PickingListPrintView order={detail.sales_order} lineItems={detail.line_items} onClose={() => setPrintMode(null)} />
-    ) : (
-      <InvoiceWithSeller order={detail.sales_order} lineItems={detail.line_items} onClose={() => setPrintMode(null)} />
-    )
+    return <PickingListPrintView order={detail.sales_order} lineItems={detail.line_items} onClose={() => setPrintMode(null)} />
   }
 
   async function handleStatusChange(status: SalesOrderStatus) {
@@ -251,13 +247,7 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
             >
               <Printer size={13} /> {t('detail.pickingList')}
             </button>
-            <button
-              onClick={() => setPrintMode('invoice')}
-              title={t('detail.printInvoice')}
-              className="flex items-center gap-1.5 h-8 px-3 whitespace-nowrap rounded-md border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover hover:text-ink transition-colors"
-            >
-              <Printer size={13} /> {t('detail.invoice')}
-            </button>
+            <OrderDocumentButtons token={token ?? ''} order={detail.sales_order} />
             <OrderInvoiceButton salesOrderId={detail.sales_order.id} />
             {shippingConnection && !createdShipmentId && (
               <button

@@ -1,6 +1,6 @@
 import i18next from 'i18next'
 
-export type MailKind = 'invoice' | 'creditNote' | 'quote'
+export type MailKind = 'invoice' | 'creditNote' | 'quote' | 'order'
 
 /**
  * The email a document goes out with by default, in the document's own

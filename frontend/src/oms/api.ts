@@ -1,6 +1,7 @@
 import type { SalesOrder, SalesOrderDetail, SalesOrderStatus, SalesOrderSource, CreateSalesOrderInput, EditSalesOrderInput, UpdateSalesOrderInput, APIResponse, SalesOrderSortField, SortDirection, LinkLineItemSKUInput, RetryStockDecrementResult, ForceAcceptStockResult, SalesOrderActivity, SalesOrderLineChange, PickList, OrderQueue } from './types'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
+import { fetchPdf } from '../documents/pdf'
 
 function base(): string {
   return `${appEnv().VITE_API_BASE_URL}/sales-orders`
@@ -198,4 +199,14 @@ export function linkLineItemSku(token: string, salesOrderId: string, lineItemId:
   return request<SalesOrder>(`${base()}/${salesOrderId}/line-items/${lineItemId}/link-sku`, token, {
     method: 'POST', body: JSON.stringify(input),
   })
+}
+
+/** The order confirmation as a PDF, in the customer's language. */
+export function salesOrderPdf(token: string, id: string): Promise<Blob> {
+  return fetchPdf(token, `${base()}/${encodeURIComponent(id)}/pdf`)
+}
+
+/** Emails the order confirmation with its PDF attached. */
+export async function sendSalesOrder(token: string, id: string, input: { to: string; subject: string; message: string }): Promise<void> {
+  await request<null>(`${base()}/${encodeURIComponent(id)}/send`, token, { method: 'POST', body: JSON.stringify(input) })
 }

@@ -118,7 +118,7 @@
     "creditFailed": "Não foi possível criar a nota de crédito"
   },
   "order": {
-    "create": "Criar fatura",
+    "create": "Converter em fatura",
     "creating": "Criando…",
     "open": "Fatura {{number}}",
     "openDraft": "Rascunho de fatura",

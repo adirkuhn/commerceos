@@ -43,7 +43,8 @@
   "pdf": {
     "open": "PDF",
     "view": "View PDF",
-    "failed": "The PDF could not be made."
+    "failed": "The PDF could not be made.",
+    "orderTitle": "The order confirmation as a PDF"
   },
   "send": {
     "button": "Send by email",
@@ -67,7 +68,9 @@
     "creditNoteSubject": "Credit note {{number}} from {{shop}}",
     "creditNoteBody": "Please find attached credit note {{number}} for {{total}}.",
     "quoteSubject": "Quote {{number}} from {{shop}}",
-    "quoteBody": "Please find attached our quote {{number}} for {{total}}. Let us know if you have any questions."
+    "quoteBody": "Please find attached our quote {{number}} for {{total}}. Let us know if you have any questions.",
+    "orderSubject": "Order confirmation {{number}} from {{shop}}",
+    "orderBody": "Thank you for your order. Please find attached the confirmation of order {{number}} for {{total}}."
   },
   "layoutSection": "Layout"
 }

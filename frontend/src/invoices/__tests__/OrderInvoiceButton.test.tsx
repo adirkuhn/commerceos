@@ -24,7 +24,7 @@ describe('OrderInvoiceButton', () => {
     vi.mocked(api.invoiceSalesOrder).mockResolvedValue({ ...invoice(), id: 'inv-9' })
     const { router } = renderAt(<OrderInvoiceButton salesOrderId="order-1" />, '/sales-orders/order-1')
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Create invoice' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Convert to invoice' }))
 
     expect(api.invoiceSalesOrder).toHaveBeenCalledWith('t', 'order-1')
     await waitFor(() => expect(router.state.location.pathname).toBe('/invoices/inv-9'))

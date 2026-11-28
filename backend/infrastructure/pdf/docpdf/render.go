@@ -260,7 +260,7 @@ func (p *page) lines() {
 		if l.Shipping {
 			description = p.lb.shipping
 		}
-		desc := pdf.SplitText(p.tr(description), colW[0]-2)
+		desc := p.wrap(description, colW[0]-2)
 		if len(desc) == 0 {
 			desc = []string{""}
 		}
@@ -390,6 +390,31 @@ func (p *page) footer() {
 	add("", s.Website)
 	pdf.MultiCell(inner, 3.6, p.tr(strings.Join(parts, "  ·  ")), "", "C", false)
 	pdf.CellFormat(inner, 3.6, p.tr(fmt.Sprintf(p.lb.page, pdf.PageNo(), "{nb}")), "", 0, "R", false, 0, "")
+}
+
+// wrap breaks text into lines no wider than width in the current font,
+// at spaces (a word wider than the line gets a line of its own). It
+// measures the text as written to the page (Windows-1252), which fpdf's
+// own SplitText cannot take: it reads its input as UTF-8.
+func (p *page) wrap(text string, width float64) []string {
+	var lines []string
+	for _, para := range strings.Split(text, "\n") {
+		line := ""
+		for _, word := range strings.Fields(para) {
+			candidate := word
+			if line != "" {
+				candidate = line + " " + word
+			}
+			if line != "" && p.pdf.GetStringWidth(p.tr(candidate)) > width {
+				lines = append(lines, p.tr(line))
+				line = word
+				continue
+			}
+			line = candidate
+		}
+		lines = append(lines, p.tr(line))
+	}
+	return lines
 }
 
 func hexRGB(s string) [3]int {

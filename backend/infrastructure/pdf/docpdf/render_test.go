@@ -147,3 +147,16 @@ func TestRender_orderConfirmationWithShipping(t *testing.T) {
 	assert.NotContains(t, got, "Vervaldatum")
 	assert.NotContains(t, got, "Graag", "an order confirmation asks for no payment")
 }
+
+func TestRender_accentedLongDescriptionsWrap(t *testing.T) {
+	d := invoice("pt-BR")
+	d.Lines = []documents.Line{{Description: "Feijão preto — 1 kg, colheita nova, embalagem econômica para restaurantes e lanchonetes da região",
+		QuantityMilli: 1000, UnitPriceMinor: 100, VATRateBasisPoints: 900, AmountMinor: 100}}
+
+	pdf, err := docpdf.Render(d, layout(layouts.StyleClassic), docpdf.Uncompressed())
+	require.NoError(t, err)
+	got := text(t, pdf)
+
+	assert.Contains(t, got, "Feij\xe3o preto \x97 1 kg")
+	assert.Contains(t, got, "lanchonetes", "the rest wraps onto the next line")
+}

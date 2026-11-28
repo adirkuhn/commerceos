@@ -43,7 +43,8 @@
   "pdf": {
     "open": "PDF",
     "view": "PDF bekijken",
-    "failed": "De pdf kon niet worden gemaakt."
+    "failed": "De pdf kon niet worden gemaakt.",
+    "orderTitle": "De orderbevestiging als pdf"
   },
   "send": {
     "button": "Versturen per e-mail",
@@ -67,7 +68,9 @@
     "creditNoteSubject": "Creditfactuur {{number}} van {{shop}}",
     "creditNoteBody": "In de bijlage vind je creditfactuur {{number}} van {{total}}.",
     "quoteSubject": "Offerte {{number}} van {{shop}}",
-    "quoteBody": "In de bijlage vind je onze offerte {{number}} van {{total}}. Laat het ons weten als je vragen hebt."
+    "quoteBody": "In de bijlage vind je onze offerte {{number}} van {{total}}. Laat het ons weten als je vragen hebt.",
+    "orderSubject": "Orderbevestiging {{number}} van {{shop}}",
+    "orderBody": "Bedankt voor je bestelling. In de bijlage vind je de bevestiging van order {{number}} van {{total}}."
   },
   "layoutSection": "Opmaak"
 }

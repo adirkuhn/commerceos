@@ -118,7 +118,7 @@
     "creditFailed": "Kon de creditnota niet aanmaken"
   },
   "order": {
-    "create": "Factuur maken",
+    "create": "Omzetten naar factuur",
     "creating": "Bezig…",
     "open": "Factuur {{number}}",
     "openDraft": "Conceptfactuur",

@@ -63,4 +63,19 @@ test.describe('document layouts and PDFs', () => {
       if (!wasOn) await api(request, token, '/settings/modules/invoices', { method: 'PUT', body: { enabled: false } })
     }
   })
+
+  test('a sales order prints as an order confirmation PDF', async ({ page, request, token }) => {
+    const { data } = await (await request.get(`${API_BASE_URL}/sales-orders?per_page=1`, { headers: { Authorization: `Bearer ${token}` } })).json()
+    test.skip(!data?.sales_orders?.length, 'the shop has no orders')
+    const order = data.sales_orders[0]
+    const res = await request.get(`${API_BASE_URL}/sales-orders/${order.id}/pdf`, { headers: { Authorization: `Bearer ${token}` } })
+    expect(res.status()).toBe(200)
+    expect(res.headers()['content-type']).toBe('application/pdf')
+    expect((await res.body()).subarray(0, 5).toString()).toBe('%PDF-')
+
+    await page.goto(`/sales-orders/${order.id}`)
+    await expect(page.getByRole('button', { name: 'PDF' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Send by email' })).toBeVisible()
+    await page.screenshot({ path: 'e2e-screenshots/order-actions.png' })
+  })
 })
