@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { subPathSegments } from '../routes'
+import { InvoiceTabs } from '../invoices/InvoiceTabs'
+import { RecurringRoute } from '../invoices/recurring/RecurringRoute'
 import { useAuth } from '../auth/AuthContext'
 import { apiErrorText } from '../api/apiErrorText'
 import { NEW_RECORD, useRoutedEditor } from '../routing/useRoutedEditor'
@@ -20,9 +24,19 @@ export default function Invoices() {
   // it is (same key) rather than loading the draft again.
   const [createdId, setCreatedId] = useState<string | null>(null)
   const key = editingId !== null && editingId === createdId ? NEW_RECORD : editingId
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [section, recurringId] = subPathSegments(location.pathname, '/invoices')
+
+  if (section === 'recurring') {
+    return <RecurringRoute token={token ?? ''} id={recurringId ?? null}
+      onOpen={id => navigate(`/invoices/recurring/${encodeURIComponent(id)}`)} onList={() => navigate('/invoices/recurring')}
+      onOpenInvoice={id => open(`/invoices/${encodeURIComponent(id)}`)} />
+  }
 
   return (
     <div className="flex flex-col h-full">
+      {editingId === null && <InvoiceTabs current="invoices" />}
       {editingId === null
         ? <InvoiceList token={token ?? ''} onOpen={id => open(`/invoices/${encodeURIComponent(id)}`)} onNew={() => { setCreatedId(null); openNew() }} />
         : <InvoiceRoute key={key} token={token ?? ''} id={editingId === NEW_RECORD ? null : editingId}

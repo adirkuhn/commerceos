@@ -197,4 +197,14 @@ test.describe('sales invoices', () => {
     })
     expect(again.status()).toBe(409)
   })
+
+  test('recurring invoices sit beside the invoices', async ({ page }) => {
+    await page.goto('/invoices')
+    await page.getByRole('link', { name: 'Recurring' }).click()
+    await expect(page).toHaveURL(/\/invoices\/recurring$/)
+    await expect(page.getByRole('button', { name: 'New recurring invoice' })).toBeVisible()
+    await page.getByRole('button', { name: 'New recurring invoice' }).click()
+    await expect(page.getByLabel('First invoice on')).toBeVisible()
+    await page.screenshot({ path: 'e2e-screenshots/recurring-invoice.png', fullPage: true })
+  })
 })

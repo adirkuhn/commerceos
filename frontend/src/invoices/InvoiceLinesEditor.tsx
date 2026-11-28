@@ -38,7 +38,7 @@ export function InvoiceLinesEditor({ lines, onChange, vatCodes, currency, errors
         const n = i + 1
         const bad = errors[l.key] ?? []
         const qty = parseQuantity(l.quantity)
-        const price = parseMinor(l.unitPrice)
+        const price = l.unitPrice.trim() === '' ? 0 : parseMinor(l.unitPrice)
         return (
           <div key={l.key} data-testid={`invoice-line-${n}`} className={clsx(invoiceLineGrid, 'py-1.5 border-b border-line/60')}>
             <div className="col-span-4 sm:col-span-1">

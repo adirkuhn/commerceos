@@ -91,6 +91,11 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
             <StatusBadge invoice={invoice} />
           </h1>
           {overdueDays > 0 && <p className="text-xs text-danger mt-1">{t('view.overdueBy', { count: overdueDays })}</p>}
+          {invoice.recurring_invoice_id && (
+            <Link to={`/invoices/recurring/${encodeURIComponent(invoice.recurring_invoice_id)}`} className="text-xs text-accent hover:underline">
+              {t('recurring.madeBy')}
+            </Link>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {sentTo && <span role="status" className="text-xs text-ink-3">{t('documents:send.sent', { to: sentTo })}</span>}

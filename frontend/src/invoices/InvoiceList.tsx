@@ -93,6 +93,7 @@ export function InvoiceList({ token, onOpen, onNew }: { token: string; onOpen: (
                     className={clsx('hover:underline text-left', inv.number ? 'font-mono text-ink' : 'italic text-ink-4')}>
                     {inv.number || t('list.draftNumber')}
                   </button>
+                  {inv.recurring_invoice_id && <span className="ml-1.5 px-1 py-0.5 rounded bg-accent/10 text-2xs font-semibold text-accent">{t('recurring.badge')}</span>}
                 </td>
                 <td className="px-3 py-2 text-ink-2">{inv.bill_to.name || '—'}</td>
                 <td className="px-3 py-2 text-ink-3 hidden sm:table-cell">{inv.issue_date ? formatDate(inv.issue_date) : '—'}</td>

@@ -161,3 +161,11 @@ describe('InvoiceEditor', () => {
     await waitFor(() => expect(api.issueInvoice).toHaveBeenCalledWith('t', 'cn-1'))
   })
 })
+
+describe('an empty price', () => {
+  it('reads as nothing yet, not as a wrong number', async () => {
+    render(<MemoryRouter><InvoiceEditor {...props()} invoice={null} /></MemoryRouter>)
+
+    expect(within(screen.getByTestId('invoice-line-1')).queryByText('Not a number')).not.toBeInTheDocument()
+  })
+})

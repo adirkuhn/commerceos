@@ -89,6 +89,8 @@ export interface Invoice {
   notes: string
   // The layout it prints in; null for the shop's default.
   layout_id: string | null
+  // The recurring invoice that made it, if one did.
+  recurring_invoice_id?: string | null
   lines: InvoiceLine[]
   totals: Totals
   created_at: string
@@ -122,4 +124,4 @@ export interface DraftInput {
 
 export interface PaymentInput { paid_on: string; amount_minor: number; note?: string }
 
-export type InvoiceListFilter = { status?: InvoiceStatus; state?: PaymentState; q?: string; customer_id?: string; sales_order_id?: string }
+export type InvoiceListFilter = { status?: InvoiceStatus; state?: PaymentState; q?: string; customer_id?: string; sales_order_id?: string; recurring_invoice_id?: string }
