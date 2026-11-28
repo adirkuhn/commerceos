@@ -187,6 +187,30 @@ func (s *Service) Issue(ctx context.Context, id string) (*invoices.Invoice, erro
 	return &out, nil
 }
 
+// SetLayout picks the layout an invoice prints in, also once issued: it
+// changes only its look. nil is the shop's default.
+func (s *Service) SetLayout(ctx context.Context, id string, layoutID *string) (*invoices.Invoice, error) {
+	var out invoices.Invoice
+	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
+		inv, err := s.repo.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		before := inv.LayoutID
+		inv.LayoutID = layoutID
+		inv.UpdatedAt = s.now().UTC()
+		if err := s.repo.Update(ctx, inv); err != nil {
+			return err
+		}
+		out = *inv
+		return eventrecord.Record(ctx, s.outbox, events.InvoiceLayoutChanged, inv.ID, eventrecord.NewChanges().Set("layout_id", before, layoutID))
+	})
+	if err != nil {
+		return nil, fmt.Errorf("setInvoiceLayout: %w", err)
+	}
+	return &out, nil
+}
+
 func (s *Service) DeleteDraft(ctx context.Context, id string) error {
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
 		inv, err := s.repo.Get(ctx, id)

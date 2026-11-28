@@ -53,6 +53,8 @@ type CreateSalesOrderInput struct {
 	// DraftID confirms a draft order (OrderDraft): it is removed in the
 	// order's own transaction, so a draft becomes one order at most.
 	DraftID *string
+	// LayoutID is the layout its confirmation prints in; nil the default.
+	LayoutID *string
 	// SalesChannelID is set only by application/storefront's checkout
 	// (SalesOrderSourceInternal) -- see SalesOrder.SalesChannelID's doc
 	// comment. Nil for every other caller of this use case.
@@ -172,7 +174,7 @@ func (uc *CreateSalesOrderUseCase) Execute(ctx context.Context, in CreateSalesOr
 		newOrder := omsDomain.SalesOrder{
 			TenantID: tenant.IDFromContext(ctx), Number: number, Status: status,
 			WarehouseID: in.WarehouseID, CustomerID: in.CustomerID, QuoteID: in.QuoteID, SalesChannelID: in.SalesChannelID, Billing: in.Billing, Shipping: in.Shipping,
-			CustomerNote: in.CustomerNote, CustomerReference: strings.TrimSpace(in.CustomerReference), CurrencyCode: in.CurrencyCode,
+			CustomerNote: in.CustomerNote, CustomerReference: strings.TrimSpace(in.CustomerReference), LayoutID: in.LayoutID, CurrencyCode: in.CurrencyCode,
 			DiscountTotalMinorUnits: in.DiscountTotalMinorUnits, ShippingTotalMinorUnits: in.ShippingTotalMinorUnits,
 			FeeLabel: in.FeeLabel, FeeTotalMinorUnits: in.FeeTotalMinorUnits,
 			TaxTotalMinorUnits: in.TaxTotalMinorUnits, TotalMinorUnits: in.TotalMinorUnits,

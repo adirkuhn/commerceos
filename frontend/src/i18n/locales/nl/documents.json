@@ -72,5 +72,6 @@
     "orderSubject": "Orderbevestiging {{number}} van {{shop}}",
     "orderBody": "Bedankt voor je bestelling. In de bijlage vind je de bevestiging van order {{number}} van {{total}}."
   },
-  "layoutSection": "Opmaak"
+  "layoutSection": "Opmaak",
+  "layoutFailed": "De opmaak kon niet worden gewijzigd."
 }

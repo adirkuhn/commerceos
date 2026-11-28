@@ -200,3 +200,22 @@ func lastEvent(t *testing.T, d deps) eventrecordtest.Event {
 	require.NotEmpty(t, d.outbox.Events)
 	return d.outbox.Events[len(d.outbox.Events)-1]
 }
+
+func TestSetLayout_alsoOnAnIssuedInvoice(t *testing.T) {
+	d := newDeps()
+	inv := issuedInvoice(t, d)
+	layout := "l-2"
+
+	got, err := d.service(t).SetLayout(shopCtx(), inv.ID, &layout)
+
+	require.NoError(t, err)
+	assert.Equal(t, &layout, got.LayoutID)
+	assert.Equal(t, inv.Number, got.Number, "nothing else changes")
+	assert.Equal(t, inv.Totals(), got.Totals())
+	e := lastEvent(t, d)
+	assert.Equal(t, "invoices.invoice.layout_changed", e.Subject)
+	assert.Equal(t, map[string][2]any{"layout_id": {nil, "l-2"}}, e.Changes())
+
+	_, err = d.service(t).SetLayout(shopCtx(), "nope", nil)
+	assert.ErrorIs(t, err, invoices.ErrNotFound)
+}

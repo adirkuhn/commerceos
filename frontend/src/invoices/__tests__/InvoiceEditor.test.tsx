@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { acceptConfirm } from '../../test/confirm'
 import { creditNote, invoice, issued } from './fixtures'
@@ -28,7 +29,7 @@ beforeEach(() => vi.clearAllMocks())
 
 describe('InvoiceEditor', () => {
   it('draws the draft as a sheet: bill-to, number, dates, language, lines, totals and notes', async () => {
-    render(<InvoiceEditor {...props()} invoice={invoice()} />)
+    render(<MemoryRouter><InvoiceEditor {...props()} invoice={invoice()} /></MemoryRouter>)
 
     const sheet = screen.getByRole('article', { name: 'Invoice' })
     expect(within(sheet).getByText('Set when issued')).toBeInTheDocument()
@@ -41,7 +42,7 @@ describe('InvoiceEditor', () => {
   })
 
   it('works out line amounts and totals as you type, offering only sales VAT codes', async () => {
-    render(<InvoiceEditor {...props()} invoice={null} />)
+    render(<MemoryRouter><InvoiceEditor {...props()} invoice={null} /></MemoryRouter>)
     const vat = await screen.findByLabelText('VAT 1')
     await waitFor(() => expect(within(vat).getAllByRole('option')).toHaveLength(3))
 
@@ -60,7 +61,7 @@ describe('InvoiceEditor', () => {
   it('creates a draft for someone without a customer', async () => {
     const p = props()
     vi.mocked(api.createInvoice).mockResolvedValue(invoice())
-    render(<InvoiceEditor {...p} invoice={null} />)
+    render(<MemoryRouter><InvoiceEditor {...p} invoice={null} /></MemoryRouter>)
 
     await userEvent.type(screen.getByLabelText('Name'), 'Jan Voorbeeld')
     await userEvent.type(screen.getByLabelText('Description 1'), 'Coffee beans')
@@ -78,7 +79,7 @@ describe('InvoiceEditor', () => {
   })
 
   it('opening a draft saves nothing', async () => {
-    render(<InvoiceEditor {...props()} invoice={invoice()} />)
+    render(<MemoryRouter><InvoiceEditor {...props()} invoice={invoice()} /></MemoryRouter>)
 
     await new Promise(r => setTimeout(r, 1200))
 
@@ -86,13 +87,13 @@ describe('InvoiceEditor', () => {
   })
 
   it('offers a line to type in on a draft without lines', () => {
-    render(<InvoiceEditor {...props()} invoice={invoice({ lines: [] })} />)
+    render(<MemoryRouter><InvoiceEditor {...props()} invoice={invoice({ lines: [] })} /></MemoryRouter>)
 
     expect(screen.getByLabelText('Description 1')).toHaveValue('')
   })
 
   it('keeps a draft with a bad number on screen and marks the field', async () => {
-    render(<InvoiceEditor {...props()} invoice={invoice()} />)
+    render(<MemoryRouter><InvoiceEditor {...props()} invoice={invoice()} /></MemoryRouter>)
 
     await userEvent.clear(screen.getByLabelText('Quantity 1'))
     await userEvent.type(screen.getByLabelText('Quantity 1'), 'abc')
@@ -107,7 +108,7 @@ describe('InvoiceEditor', () => {
     const p = props()
     vi.mocked(api.updateInvoice).mockResolvedValue(invoice())
     vi.mocked(api.issueInvoice).mockResolvedValue(issued())
-    render(<InvoiceEditor {...p} invoice={invoice()} />)
+    render(<MemoryRouter><InvoiceEditor {...p} invoice={invoice()} /></MemoryRouter>)
     await userEvent.type(screen.getByLabelText('Customer reference'), 'PO-1')
 
     await userEvent.click(screen.getByRole('button', { name: 'Issue invoice' }))
@@ -121,7 +122,7 @@ describe('InvoiceEditor', () => {
   it('shows why a draft cannot be issued', async () => {
     vi.mocked(api.updateInvoice).mockResolvedValue(invoice())
     vi.mocked(api.issueInvoice).mockRejectedValue(Object.assign(new Error('x'), { code: 'INVOICE_LINE_VAT_MISSING' }))
-    render(<InvoiceEditor {...props()} invoice={invoice()} />)
+    render(<MemoryRouter><InvoiceEditor {...props()} invoice={invoice()} /></MemoryRouter>)
 
     await userEvent.click(screen.getByRole('button', { name: 'Issue invoice' }))
     await acceptConfirm()
@@ -132,7 +133,7 @@ describe('InvoiceEditor', () => {
   it('deletes a draft after asking', async () => {
     const p = props()
     vi.mocked(api.deleteInvoice).mockResolvedValue()
-    render(<InvoiceEditor {...p} invoice={invoice()} />)
+    render(<MemoryRouter><InvoiceEditor {...p} invoice={invoice()} /></MemoryRouter>)
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete draft' }))
     await acceptConfirm()
@@ -145,7 +146,7 @@ describe('InvoiceEditor', () => {
     const draft = { ...creditNote(), status: 'draft' as const, number: '', customer_id: 'cust-1' }
     vi.mocked(api.updateInvoice).mockResolvedValue(draft)
     vi.mocked(api.issueInvoice).mockResolvedValue(creditNote())
-    render(<InvoiceEditor {...props()} invoice={draft} />)
+    render(<MemoryRouter><InvoiceEditor {...props()} invoice={draft} /></MemoryRouter>)
 
     expect(screen.getByRole('heading', { name: 'Draft credit note' })).toBeInTheDocument()
     expect(screen.getByText(/Credits invoice 2026-0001/)).toBeInTheDocument()

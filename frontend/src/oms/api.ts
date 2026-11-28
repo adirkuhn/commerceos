@@ -210,3 +210,8 @@ export function salesOrderPdf(token: string, id: string): Promise<Blob> {
 export async function sendSalesOrder(token: string, id: string, input: { to: string; subject: string; message: string }): Promise<void> {
   await request<null>(`${base()}/${encodeURIComponent(id)}/send`, token, { method: 'POST', body: JSON.stringify(input) })
 }
+
+/** Picks the layout the order confirmation prints in; null is the shop's default. */
+export async function setSalesOrderLayout(token: string, id: string, layoutId: string | null): Promise<void> {
+  await request<null>(`${base()}/${encodeURIComponent(id)}/layout`, token, { method: 'PUT', body: JSON.stringify({ layout_id: layoutId }) })
+}

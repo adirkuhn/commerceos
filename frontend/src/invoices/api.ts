@@ -60,3 +60,8 @@ export function invoicePdf(token: string, id: string): Promise<Blob> {
 export function sendInvoice(token: string, id: string, input: { to: string; subject: string; message: string }): Promise<void> {
   return codedRequest<void>('POST', `${base()}/${encodeURIComponent(id)}/send`, token, input)
 }
+
+/** Picks the layout an invoice prints in, also once issued; null is the shop's default. */
+export function setInvoiceLayout(token: string, id: string, layoutId: string | null): Promise<Invoice> {
+  return codedRequest<Invoice>('PUT', `${base()}/${encodeURIComponent(id)}/layout`, token, { layout_id: layoutId })
+}

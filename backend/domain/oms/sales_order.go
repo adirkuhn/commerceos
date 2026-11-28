@@ -152,6 +152,9 @@ type SalesOrder struct {
 	// CustomerReference is the customer's own reference for the order,
 	// such as their PO number.
 	CustomerReference string
+	// LayoutID is the layout its confirmation prints in; nil is the
+	// shop's default.
+	LayoutID *string
 
 	CurrencyCode            string
 	DiscountTotalMinorUnits int64

@@ -144,6 +144,7 @@ type Handler struct {
 	drafts  orderDraftsUC
 	// documents prints and sends order confirmations.
 	documents orderDocumentsUC
+	layout    orderLayoutUC
 }
 
 func NewHandler(
@@ -328,6 +329,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 			lineItemRepo, skuRepo, variantRepo, productRepo),
 	).WithOrigins(appintegrations.NewListSalesOrderOriginsUseCase(db, repositories.NewSalesOrderOriginRepo(db))).WithEditSalesOrder(appoms.NewEditSalesOrderUseCase(db, salesOrderRepo, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), lineItemRepo, linkRepo, skuRepo, allocateStock, recordMovement,
 		pickingSessionRepo, packingSessionRepo, outboxRepo)).WithDrafts(appoms.NewOrderDraftsUseCase(db, repositories.NewOrderDraftRepo(db))).
-		WithDocuments(documents)
+		WithDocuments(documents).
+		WithLayout(appoms.NewSetOrderLayoutUseCase(db, salesOrderRepo, outboxRepo))
 	genoms.RegisterHandlers(rg, h)
 }

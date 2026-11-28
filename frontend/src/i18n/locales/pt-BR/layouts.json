@@ -58,5 +58,7 @@
   "previewLoading": "Desenhando a prévia…",
   "previewFailed": "Não foi possível desenhar a prévia.",
   "picker": "Layout",
-  "shopDefault": "Padrão da loja"
+  "editLayouts": "Editar layouts",
+  "makeLayout": "Criar layout",
+  "shopDefaultNamed": "Padrão ({{name}})"
 }

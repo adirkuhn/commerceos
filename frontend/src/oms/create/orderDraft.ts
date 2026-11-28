@@ -43,6 +43,8 @@ export interface OrderDraft {
   customerReference: string
   // The order's VAT mode; undefined follows the shop's.
   pricesIncludeTax?: boolean
+  // The layout its confirmation prints in; null/undefined the default.
+  layoutId?: string | null
 }
 
 /** A never-saved shop reads as all zero values, but its default is tax-inclusive prices. */
@@ -148,6 +150,7 @@ export function toCreateInput(d: OrderDraft, ctx: { currency: string; defaultRat
   }
   if (d.number.trim()) input.number = d.number.trim()
   if (d.customerId) input.customer_id = d.customerId
+  if (d.layoutId) input.layout_id = d.layoutId
   if (d.fee > 0) {
     input.fee_label = d.feeLabel.trim()
     input.fee_total_minor_units = d.fee

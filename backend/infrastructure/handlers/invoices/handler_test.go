@@ -19,6 +19,7 @@ import (
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/domain/layouts"
 	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
 )
@@ -33,8 +34,14 @@ type stubService struct {
 	filter   invoices.Filter
 	state    invoices.PaymentState
 	payment  appinvoices.PaymentInput
-	gotSubID string
-	calls    []string
+	gotSubID  string
+	gotLayout *string
+	calls     []string
+}
+
+func (s *stubService) SetLayout(_ context.Context, id string, layoutID *string) (*invoices.Invoice, error) {
+	s.gotID, s.gotLayout = id, layoutID
+	return s.result("layout")
 }
 
 func (s *stubService) result(call string) (*invoices.Invoice, error) {
@@ -347,4 +354,22 @@ func TestSendInvoice_refused(t *testing.T) {
 		})
 	}
 	*docs = stubDocs{}
+}
+
+func TestSetInvoiceLayout(t *testing.T) {
+	s := &stubService{inv: issued()}
+
+	w := serve(s, http.MethodPut, "/api/v1/invoices/inv-1/layout", map[string]any{"layout_id": "7b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e"})
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.NotNil(t, s.gotLayout)
+	assert.Equal(t, "7b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e", *s.gotLayout)
+
+	w = serve(s, http.MethodPut, "/api/v1/invoices/inv-1/layout", map[string]any{"layout_id": nil})
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Nil(t, s.gotLayout, "back to the shop's default")
+
+	s.err = layouts.ErrNotFound
+	w = serve(s, http.MethodPut, "/api/v1/invoices/inv-1/layout", map[string]any{"layout_id": nil})
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
 }

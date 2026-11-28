@@ -37,6 +37,7 @@ type service interface {
 	CreateCreditNote(ctx context.Context, invoiceID string) (*invoices.Invoice, error)
 	FindBySalesOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error)
 	FromOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error)
+	SetLayout(ctx context.Context, id string, layoutID *string) (*invoices.Invoice, error)
 }
 
 // documentsUC prints and sends invoices (application/documents).
@@ -297,6 +298,21 @@ func (h *Handler) GetInvoicePdf(c *gin.Context, id string) {
 		return
 	}
 	dochttp.WritePDF(c, f)
+}
+
+func (h *Handler) SetInvoiceLayout(c *gin.Context, id string) {
+	var req geninvoices.SetInvoiceLayoutJSONRequestBody
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	var layoutID *string
+	if req.LayoutId != nil {
+		v := req.LayoutId.String()
+		layoutID = &v
+	}
+	inv, err := h.svc.SetLayout(c.Request.Context(), id, layoutID)
+	h.respond(c, http.StatusOK, inv, err)
 }
 
 func (h *Handler) SendInvoice(c *gin.Context, id string) {

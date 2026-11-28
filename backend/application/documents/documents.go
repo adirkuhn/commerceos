@@ -129,14 +129,13 @@ func (s *Service) QuotePDF(ctx context.Context, id string) (*File, error) {
 	return s.render(ctx, d, layoutID)
 }
 
-// OrderPDF is the sales order's confirmation, in the shop's default
-// layout and the customer's language (else the shop's).
+// OrderPDF is the sales order's confirmation, in its layout and the customer's language (else the shop's).
 func (s *Service) OrderPDF(ctx context.Context, id string) (*File, error) {
-	d, err := s.orderDocument(ctx, id)
+	d, layoutID, err := s.orderDocument(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("orderPDF: %w", err)
 	}
-	return s.render(ctx, d, nil)
+	return s.render(ctx, d, layoutID)
 }
 
 // SendOrder emails the order confirmation with its PDF.
@@ -145,28 +144,28 @@ func (s *Service) SendOrder(ctx context.Context, id string, in SendInput) error 
 	if err != nil {
 		return fmt.Errorf("sendOrder: %w", err)
 	}
-	d, err := s.orderDocument(ctx, id)
+	d, layoutID, err := s.orderDocument(ctx, id)
 	if err != nil {
 		return fmt.Errorf("sendOrder: %w", err)
 	}
-	if err := s.send(ctx, d, nil, msg); err != nil {
+	if err := s.send(ctx, d, layoutID, msg); err != nil {
 		return fmt.Errorf("sendOrder: %w", err)
 	}
 	return s.record(ctx, events.SalesOrderSent, id, d.Number)
 }
 
-func (s *Service) orderDocument(ctx context.Context, id string) (documents.Document, error) {
+func (s *Service) orderDocument(ctx context.Context, id string) (documents.Document, *string, error) {
 	res, err := s.d.Orders.Execute(ctx, id)
 	if err != nil {
-		return documents.Document{}, err
+		return documents.Document{}, nil, err
 	}
 	sender, err := s.sender(ctx)
 	if err != nil {
-		return documents.Document{}, err
+		return documents.Document{}, nil, err
 	}
 	shop, err := s.d.Shop.Execute(ctx)
 	if err != nil {
-		return documents.Document{}, err
+		return documents.Document{}, nil, err
 	}
 	lang := string(shop.Language)
 	if res.SalesOrder.CustomerID != nil {
@@ -176,13 +175,13 @@ func (s *Service) orderDocument(ctx context.Context, id string) (documents.Docum
 	}
 	codes, err := s.d.VATCodes.Execute(ctx)
 	if err != nil {
-		return documents.Document{}, err
+		return documents.Document{}, nil, err
 	}
 	var rates []int
 	for _, c := range codes {
 		rates = append(rates, c.RateBasisPoints)
 	}
-	return documents.FromOrder(res.SalesOrder, res.LineItems, rates, lang, sender), nil
+	return documents.FromOrder(res.SalesOrder, res.LineItems, rates, lang, sender), res.SalesOrder.LayoutID, nil
 }
 
 // SendInvoice emails an issued invoice or credit note with its PDF.

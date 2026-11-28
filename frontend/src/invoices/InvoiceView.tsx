@@ -7,7 +7,8 @@ import { apiErrorText } from '../api/apiErrorText'
 import { Money } from '../format/amountVisibility'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { formatRate } from '../bookkeeping/format'
-import { creditInvoice, invoicePdf, sendInvoice } from './api'
+import { creditInvoice, invoicePdf, sendInvoice, setInvoiceLayout } from './api'
+import { LayoutPicker } from '../layouts/LayoutPicker'
 import { openPdf } from '../documents/pdf'
 import { SendDocumentDialog } from '../documents/SendDocumentDialog'
 import { defaultMail, documentDate, documentMoney } from '../documents/mailText'
@@ -15,7 +16,7 @@ import { useCompanyName } from '../documents/useCompanyName'
 import { formatQuantity } from './numbers'
 import { InvoicePayments } from './InvoicePayments'
 import { InvoiceTotals } from './InvoiceTotals'
-import { DocumentLayout, MetaRow, Sheet, SheetCaption, SheetHead } from '../documents/DocumentSheet'
+import { DocumentLayout, MetaRow, RailSection, Sheet, SheetCaption, SheetHead } from '../documents/DocumentSheet'
 import { SenderBlock } from '../documents/DocumentBlocks'
 import { StatusBadge } from './StatusBadge'
 import type { Invoice } from './types'
@@ -168,7 +169,20 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
               {invoice.notes && <p className="text-sm text-ink-2 whitespace-pre-line border-t border-line pt-4">{invoice.notes}</p>}
             </Sheet>
           }
-          rail={invoice.settlement && <InvoicePayments token={token} invoice={invoice} settlement={invoice.settlement} onChange={onChange} />}
+          rail={<>
+            <RailSection title={t('documents:layoutSection')}>
+              <LayoutPicker token={token} value={invoice.layout_id} id="invoice-layout"
+                onChange={async id => {
+                  setError('')
+                  try {
+                    onChange(await setInvoiceLayout(token, invoice.id, id))
+                  } catch (e) {
+                    setError(apiErrorText(e) ?? t('documents:layoutFailed'))
+                  }
+                }} />
+            </RailSection>
+            {invoice.settlement && <InvoicePayments token={token} invoice={invoice} settlement={invoice.settlement} onChange={onChange} />}
+          </>}
         />
       </div>
     </div>

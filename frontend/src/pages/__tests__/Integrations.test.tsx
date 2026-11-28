@@ -78,6 +78,7 @@ vi.mock('../../tax/api', () => ({
   deleteExternalTaxClassLink: vi.fn(),
 }))
 
+vi.mock('../../layouts/api', () => ({ listLayouts: vi.fn(async () => []) }))
 import * as integrationsApi from '../../integrations/api'
 import * as shippingApi from '../../shipping/api'
 import * as inventoryApi from '../../inventory/api'

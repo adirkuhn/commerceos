@@ -18,3 +18,8 @@ var (
 	InvoiceSent = defineAction("invoices.invoice.sent",
 		"An issued invoice or credit note was emailed with its PDF (to whom is not recorded). data: number.")
 )
+
+// InvoiceLayoutChanged: the layout an invoice prints in, which may change
+// after it is issued (it changes nothing but its look).
+var InvoiceLayoutChanged = defineAction("invoices.invoice.layout_changed",
+	"The layout an invoice or credit note prints in was changed (changes: layout_id).")

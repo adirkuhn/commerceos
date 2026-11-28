@@ -58,5 +58,7 @@
   "previewLoading": "Drawing the preview…",
   "previewFailed": "The preview could not be drawn.",
   "picker": "Layout",
-  "shopDefault": "Shop default"
+  "editLayouts": "Edit layouts",
+  "makeLayout": "Make a layout",
+  "shopDefaultNamed": "Default ({{name}})"
 }

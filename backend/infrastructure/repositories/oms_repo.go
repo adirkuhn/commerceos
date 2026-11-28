@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	"github.com/adirkuhn/commerceos/domain/layouts"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/internal/txctx"
 )
@@ -34,7 +36,7 @@ func (r *SalesOrderRepo) Create(ctx context.Context, o *omsDomain.SalesOrder) er
 	}
 	m := salesOrderModelFromDomain(o)
 	if err := tx.Create(&m).Error; err != nil {
-		return fmt.Errorf("salesOrderRepo.Create: %w", err)
+		return salesOrderLayoutError("Create", err)
 	}
 	o.ID = m.ID
 	return nil
@@ -312,7 +314,7 @@ func (r *SalesOrderRepo) Update(ctx context.Context, id string, fields map[strin
 	}
 	res := tx.Model(&salesOrderModel{}).Where("id = ?", id).Updates(fields)
 	if res.Error != nil {
-		return fmt.Errorf("salesOrderRepo.Update: %w", res.Error)
+		return salesOrderLayoutError("Update", res.Error)
 	}
 	if res.RowsAffected == 0 {
 		return omsDomain.ErrSalesOrderNotFound
@@ -333,4 +335,13 @@ func (r *SalesOrderRepo) Delete(ctx context.Context, id string) error {
 		return omsDomain.ErrSalesOrderNotFound
 	}
 	return nil
+}
+
+// salesOrderLayoutError reads a layout of another shop, or a deleted one,
+// as not found.
+func salesOrderLayoutError(op string, err error) error {
+	if strings.Contains(err.Error(), "sales_orders_layout_fkey") {
+		return layouts.ErrNotFound
+	}
+	return fmt.Errorf("salesOrderRepo.%s: %w", op, err)
 }

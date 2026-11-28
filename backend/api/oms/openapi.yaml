@@ -226,6 +226,29 @@ paths:
         '404':
           $ref: '#/components/responses/Error'
 
+  /sales-orders/{id}/layout:
+    put:
+      operationId: setSalesOrderLayout
+      summary: Pick the layout the order confirmation prints in, at any status
+      description: 422 LAYOUT_NOT_FOUND for a layout the shop does not have.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [layout_id]
+              properties:
+                layout_id: { type: string, format: uuid, nullable: true, description: null for the shop's default. }
+      responses:
+        '204': { description: set }
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+
   /sales-orders/{id}/send:
     post:
       operationId: sendSalesOrder
@@ -1246,6 +1269,7 @@ components:
         shipping: { $ref: '#/components/schemas/Address' }
         customer_note: { type: string }
         customer_reference: { type: string, maxLength: 200, description: "The customer's own reference, such as their PO number." }
+        layout_id: { type: string, nullable: true, description: The layout its confirmation prints in; null for the shop's default. }
         currency_code: { type: string }
         discount_total_minor_units: { type: integer, format: int64 }
         shipping_total_minor_units: { type: integer, format: int64 }
@@ -1712,6 +1736,7 @@ components:
       type: object
       required: [warehouse_id, currency_code, occurred_at, line_items]
       properties:
+        layout_id: { type: string, format: uuid, nullable: true, description: The layout its confirmation prints in; null for the shop's default. }
         draft_id:
           type: string
           format: uuid

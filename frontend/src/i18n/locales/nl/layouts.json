@@ -58,5 +58,7 @@
   "previewLoading": "Voorbeeld maken…",
   "previewFailed": "Het voorbeeld kon niet worden gemaakt.",
   "picker": "Opmaak",
-  "shopDefault": "Standaard van de winkel"
+  "editLayouts": "Opmaak bewerken",
+  "makeLayout": "Opmaak maken",
+  "shopDefaultNamed": "Standaard ({{name}})"
 }

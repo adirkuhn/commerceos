@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react'
+import { Pencil } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { listLayouts } from './api'
 import type { Layout } from './types'
 
 // The layout a document prints in: one of the shop's, or (empty) the
-// shop's default. Shows nothing while the shop has fewer than two -- there
-// is nothing to choose.
-export function LayoutPicker({ token, value, onChange, id = 'document-layout' }: {
+// shop's default -- with the way to the layout editor beside it.
+export function LayoutPicker({ token, value, onChange, id = 'document-layout', disabled }: {
   token: string
   value: string | null
   onChange: (id: string | null) => void
   id?: string
+  disabled?: boolean
 }) {
   const { t } = useTranslation('layouts')
   const [layouts, setLayouts] = useState<Layout[]>([])
@@ -20,14 +22,19 @@ export function LayoutPicker({ token, value, onChange, id = 'document-layout' }:
     return () => { live = false }
   }, [token])
 
-  if (layouts.length < 2 && !value) return null
+  const fallback = layouts.find(l => l.is_default)?.name ?? t('styles.classic')
   return (
     <div>
-      <label htmlFor={id} className="block text-2xs font-medium text-ink-4 mb-1">{t('picker')}</label>
-      <select id={id} value={value ?? ''} onChange={e => onChange(e.target.value || null)}
-        className="w-full px-3 py-1.5 text-xs rounded-lg bg-raised border border-line text-ink outline-none focus:ring-1 focus:ring-focus">
-        <option value="">{t('shopDefault')}</option>
-        {layouts.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+      <div className="flex items-center justify-between mb-1">
+        <label htmlFor={id} className="text-2xs font-medium text-ink-4">{t('picker')}</label>
+        <Link to="/settings/layouts" className="flex items-center gap-1 text-2xs text-accent hover:underline">
+          <Pencil size={10} /> {layouts.length ? t('editLayouts') : t('makeLayout')}
+        </Link>
+      </div>
+      <select id={id} value={value ?? ''} disabled={disabled} onChange={e => onChange(e.target.value || null)}
+        className="w-full px-3 py-1.5 text-xs rounded-lg bg-raised border border-line text-ink outline-none focus:ring-1 focus:ring-focus disabled:opacity-50">
+        <option value="">{t('shopDefaultNamed', { name: fallback })}</option>
+        {layouts.filter(l => !l.is_default || l.id === value).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
       </select>
     </div>
   )

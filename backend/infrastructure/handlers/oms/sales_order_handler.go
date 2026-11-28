@@ -112,7 +112,7 @@ func (h *Handler) CreateSalesOrder(c *gin.Context) {
 		ShippingMethod:     strOrEmpty(req.ShippingMethod), ShippingMethodTitle: strOrEmpty(req.ShippingMethodTitle),
 		TransactionID: strOrEmpty(req.TransactionId),
 		DatePaid:      req.DatePaid, DateCompleted: req.DateCompleted,
-		OccurredAt: req.OccurredAt, LineItems: lineItems, DraftID: uuidString(req.DraftId),
+		OccurredAt: req.OccurredAt, LineItems: lineItems, DraftID: uuidString(req.DraftId), LayoutID: uuidString(req.LayoutId),
 	})
 	if err := mapError(c, err); err != nil {
 		return
@@ -321,7 +321,7 @@ func toGenSalesOrder(o omsDomain.SalesOrder, origin integrationsDomain.SalesOrde
 	return genoms.SalesOrder{
 		Id: o.ID, Source: genoms.SalesOrderSource(origin.Origin), ExternalOrderId: origin.ExternalOrderID, Number: &o.Number, OrderKey: &origin.ExternalKey,
 		Status: genoms.SalesOrderStatus(o.Status), WarehouseId: o.WarehouseID, CustomerId: o.CustomerID, QuoteId: o.QuoteID,
-		Billing: &billing, Shipping: &shipping, CustomerNote: &o.CustomerNote, CustomerReference: &o.CustomerReference, CurrencyCode: o.CurrencyCode,
+		Billing: &billing, Shipping: &shipping, CustomerNote: &o.CustomerNote, CustomerReference: &o.CustomerReference, LayoutId: o.LayoutID, CurrencyCode: o.CurrencyCode,
 		DiscountTotalMinorUnits: &o.DiscountTotalMinorUnits, ShippingTotalMinorUnits: &o.ShippingTotalMinorUnits,
 		FeeLabel: &o.FeeLabel, FeeTotalMinorUnits: &o.FeeTotalMinorUnits,
 		TaxTotalMinorUnits: &o.TaxTotalMinorUnits, TotalMinorUnits: o.TotalMinorUnits,

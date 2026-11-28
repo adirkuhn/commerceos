@@ -19,6 +19,29 @@ type orderDocumentsUC interface {
 	SendOrder(ctx context.Context, id string, in appdocuments.SendInput) error
 }
 
+// orderLayoutUC is appoms.SetOrderLayoutUseCase.
+type orderLayoutUC interface {
+	Execute(ctx context.Context, id string, layoutID *string) error
+}
+
+// WithLayout wires PUT /sales-orders/{id}/layout.
+func (h *Handler) WithLayout(uc orderLayoutUC) *Handler {
+	h.layout = uc
+	return h
+}
+
+func (h *Handler) SetSalesOrderLayout(c *gin.Context, id genoms.Id) {
+	var req genoms.SetSalesOrderLayoutJSONRequestBody
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	if err := mapError(c, h.layout.Execute(c.Request.Context(), id, uuidString(req.LayoutId))); err != nil {
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
 // WithDocuments wires /sales-orders/{id}/pdf and /send.
 func (h *Handler) WithDocuments(uc orderDocumentsUC) *Handler {
 	h.documents = uc

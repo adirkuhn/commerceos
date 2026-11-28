@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-271 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+273 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -217,6 +217,7 @@ Payload (`events.EntityAction`):
 | `invoices.invoice.created` | action | A draft sales invoice or credit note was made. data: sales_order_id (empty when not from an order), customer_id, credits_invoice_id (empty unless a credit note), line_count. | envelope |
 | `invoices.invoice.deleted` | action | A draft sales invoice was deleted. | envelope |
 | `invoices.invoice.issued` | action | A draft was issued: numbered, dated and fixed. data: number, gross_minor_units, currency. | envelope |
+| `invoices.invoice.layout_changed` | action | The layout an invoice or credit note prints in was changed (changes: layout_id). | envelope |
 | `invoices.invoice.sent` | action | An issued invoice or credit note was emailed with its PDF (to whom is not recorded). data: number. | envelope |
 | `invoices.invoice.updated` | action | A draft sales invoice was saved (changes: customer_id, reference, currency, prices_include_tax, language, layout_id, payment_term_days, line_count). | envelope |
 | `invoices.payment.deleted` | action | A payment recorded by mistake was removed; entity_id is the payment. data: invoice_id, amount_minor_units, balance_minor_units (left to pay after it). | envelope |
@@ -274,6 +275,7 @@ Payload (`events.EntityAction`):
 | `oms.sales_order.created` | action | A sales order was created. data: source (manual, pos, ...), status, number, currency_code, total_minor_units, customer_id, sales_channel_id, warehouse_id, line_count. | envelope |
 | `oms.sales_order.deleted` | action | A sales order was deleted with its lines (sold stock is put back; inventory raises its own events). data: source, number, status, stock_restored. | envelope |
 | `oms.sales_order.edited` | action | Staff edited a manual sales order: its lines were replaced and its addresses, note and totals set (changes: number, warehouse_id, customer_id, shipping_total_minor_units, fee_total_minor_units, tax_total_minor_units, total_minor_units). Sold stock is put back and taken again; inventory raises its own events. data: line_count. | envelope |
+| `oms.sales_order.layout_changed` | action | The layout a sales order's confirmation prints in was changed (changes: layout_id). | envelope |
 | `oms.sales_order.sent` | action | An order confirmation was emailed with its PDF (to whom is not recorded). data: number. | envelope |
 | `oms.sales_order.status_changed` | typed | SalesOrderStatusChanged is raised whenever a SalesOrder's Status field actually transitions (never on creation, never a no-op write of the same value already there) -- see application/oms.UpdateSalesOrderUseCase, which is the one place Status ever changes, whatever the caller (a manual edit, a bulk update, or ImportWooOrdersUseCase routing a Woo order's own status change back through here). | `SalesOrderStatusChanged`: event_id, occurred_at, tenant_id, sales_order_id |
 | `oms.sales_order.updated` | action | A sales order's flags or totals changed (changes: fulfilled, packed, needs_sku_review, needs_stock_review, total_minor_units). data.reason says why: picking_completed, packing_completed, marked_picked, line_item_added, line_items_linked, stock_shortfall, stock_restored, stock_review_repair. | envelope |

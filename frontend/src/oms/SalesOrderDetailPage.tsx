@@ -36,6 +36,7 @@ import { BolConfirmationCard } from './BolConfirmationCard'
 import { MoneybirdDocumentCard } from '../moneybird/MoneybirdDocumentCard'
 import { OrderInvoiceButton } from '../invoices/OrderInvoiceButton'
 import { OrderDocumentButtons } from './OrderDocumentButtons'
+import { OrderLayoutCard } from './OrderLayoutCard'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { Money } from '../format/amountVisibility'
 import { apiErrorText } from '../api/apiErrorText'
@@ -371,6 +372,7 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
 
               {/* Aside column */}
               <div className="space-y-5 min-w-0">
+                <OrderLayoutCard token={token ?? ''} order={detail.sales_order} />
                 <div className="rounded-lg border border-line bg-raised shadow-panel p-4 space-y-2 text-xs">
                   <div className="flex items-center justify-between">
                     <h3 className="caps-label-widest text-2xs font-bold text-ink">{t('detail.notes')}</h3>
