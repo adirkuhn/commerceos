@@ -23,6 +23,7 @@ export interface DraftState {
   language: InvoiceLanguage | ''
   pricesIncludeTax: boolean
   notes: string
+  layoutId: string | null
   lines: DraftLine[]
 }
 
@@ -40,7 +41,7 @@ function amountText(minor: number): string {
 
 export function draftFrom(inv: Invoice | null, language: string): DraftState {
   if (!inv) {
-    return { customer: null, billTo: EMPTY_BILL_TO, issueDate: '', paymentTerm: '', reference: '', language: '', pricesIncludeTax: false, notes: '', lines: [newLine()] }
+    return { customer: null, billTo: EMPTY_BILL_TO, issueDate: '', paymentTerm: '', reference: '', language: '', pricesIncludeTax: false, notes: '', layoutId: null, lines: [newLine()] }
   }
   return {
     customer: inv.customer_id ? { id: inv.customer_id, name: inv.bill_to.name, email: inv.bill_to.email } : null,
@@ -51,6 +52,7 @@ export function draftFrom(inv: Invoice | null, language: string): DraftState {
     language: inv.language,
     pricesIncludeTax: inv.prices_include_tax,
     notes: inv.notes,
+    layoutId: inv.layout_id ?? null,
     // A draft without lines still offers one to type in.
     lines: inv.lines.length === 0 ? [newLine()] : inv.lines.map(l => ({
       key: l.id, description: l.description, quantity: formatQuantity(l.quantity_milli, language),
@@ -88,6 +90,7 @@ export function toInput(d: DraftState): { input: DraftInput | null; errors: Draf
     issue_date: d.issueDate || null,
     payment_term_days: term,
     notes: d.notes,
+    layout_id: d.layoutId,
     lines,
   }
   if (!d.customer) input.bill_to = d.billTo

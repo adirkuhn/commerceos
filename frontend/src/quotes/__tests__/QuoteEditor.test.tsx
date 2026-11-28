@@ -4,6 +4,7 @@ import { render, screen, fireEvent, within, waitFor } from '@testing-library/rea
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import type { PriceListQuery, PriceListRow } from '../../pricelist/types'
 
+vi.mock('../../moneybird/MoneybirdDocumentCard', () => ({ MoneybirdDocumentCard: () => null }))
 vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn(async () => [
   { id: 'vat-21', key: 'sales_high', name: '21% VAT', kind: 'sales', rate_basis_points: 2100, boxes: ['1a'], active: true, position: 0, is_default: true },
 ]) }))
@@ -16,13 +17,18 @@ vi.mock('../../oms/api', () => ({ listSalesOrders: vi.fn(async () => ({ salesOrd
 vi.mock('../../pricelist/api', () => ({ listPriceList: vi.fn(), setAutomaticCostPrice: vi.fn() }))
 vi.mock('../../newsletter/download', () => ({ downloadBlob: vi.fn() }))
 // The editor saves itself as a draft; these tests are about the sheet.
+const saved = (id: string, input: { lines: object[] }) => ({ ...input, id, number: null, reference: null, customer: null,
+  lines: input.lines.map(l => ({ product_id: '', sku_id: '', ...l, line_total_minor_units: 0 })), line_count: input.lines.length, total_minor_units: 0, created_at: '', updated_at: '' })
 vi.mock('../quotesApi', async importOriginal => ({
   ...await importOriginal<object>(),
-  createQuote: vi.fn(async (_t: string, input: Record<string, unknown>) => ({ ...input, id: 'q-new', number: null, reference: null, customer: null, lines: [], line_count: 0, total_minor_units: 0, created_at: '', updated_at: '' })),
-  updateQuote: vi.fn(async (_t: string, id: string, input: Record<string, unknown>) => ({ ...input, id, number: null, reference: null, customer: null, lines: [], line_count: 0, total_minor_units: 0, created_at: '', updated_at: '' })),
+  quotePdf: vi.fn(),
+  createQuote: vi.fn(async (_t: string, input: { lines: object[] }) => saved('q-new', input)),
+  updateQuote: vi.fn(async (_t: string, id: string, input: { lines: object[] }) => saved(id, input)),
 }))
+vi.mock('../../layouts/api', () => ({ listLayouts: vi.fn(async () => []) }))
 import * as api from '../../pricelist/api'
 import { downloadBlob } from '../../newsletter/download'
+import * as quotesApi from '../quotesApi'
 import Quotes from '../../pages/Quotes'
 
 const P1 = '0b0e7e8e-0000-4000-8000-000000000001'
@@ -84,7 +90,8 @@ describe('quote editor', () => {
     expect(within(sheet).getByTestId('quote-total')).toHaveTextContent('€19.36')
     const rail = screen.getByRole('complementary')
     expect(within(rail).getByTestId('quote-profit')).toBeInTheDocument()
-    expect(within(rail).getByRole('button', { name: 'Download PDF' })).toBeInTheDocument()
+    expect(within(rail).getByRole('button', { name: 'PDF' })).toBeInTheDocument()
+    expect(within(rail).getByRole('button', { name: 'Send by email' })).toBeInTheDocument()
     expect(within(sheet).queryByTestId('quote-profit')).not.toBeInTheDocument()
   })
 
@@ -134,17 +141,20 @@ describe('quote editor', () => {
     await waitFor(() => expect(location).not.toContain('.1150'))
   })
 
-  it('opens the quote document in a new tab, keeping the editor', async () => {
-    const written: string[] = []
-    const tab = { document: { open: vi.fn(), write: (h: string) => written.push(h), close: vi.fn() }, close: vi.fn() }
+  it('opens the quote PDF in a new tab, saving it first, keeping the editor', async () => {
+    const tab = { location: { href: '' }, close: vi.fn() }
     const open = vi.spyOn(window, 'open').mockReturnValue(tab as never)
+    URL.createObjectURL = vi.fn(() => 'blob:quote')
+    vi.mocked(quotesApi.quotePdf).mockResolvedValue(new Blob(['%PDF']))
     renderPage(`/quotes/new?lines=${P1}.s-fei.3.999`)
     await screen.findByTestId('quote-line-s-fei')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Download PDF' }))
+    fireEvent.click(screen.getByRole('button', { name: 'PDF' }))
 
     expect(open).toHaveBeenCalledWith('', '_blank')
-    await waitFor(() => expect(written[written.length - 1]).toContain('€29.97'))
+    await waitFor(() => expect(tab.location.href).toBe('blob:quote'))
+    expect(quotesApi.createQuote).toHaveBeenCalled()
+    expect(quotesApi.quotePdf).toHaveBeenCalledWith('tok', 'q-new')
     expect(screen.getByTestId('quote-line-s-fei')).toBeInTheDocument()
     open.mockRestore()
   })

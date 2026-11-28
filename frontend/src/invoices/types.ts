@@ -87,6 +87,8 @@ export interface Invoice {
   due_date: string | null
   payment_term_days: number
   notes: string
+  // The layout it prints in; null for the shop's default.
+  layout_id: string | null
   lines: InvoiceLine[]
   totals: Totals
   created_at: string
@@ -114,6 +116,7 @@ export interface DraftInput {
   issue_date?: string | null
   payment_term_days?: number | null
   notes?: string
+  layout_id?: string | null
   lines?: LineInput[]
 }
 

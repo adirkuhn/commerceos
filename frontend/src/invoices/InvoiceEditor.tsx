@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, FileText } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { useConfirm } from '../components/common/useConfirm'
@@ -8,12 +8,14 @@ import { CustomerPicker } from '../customers/CustomerPicker'
 import { listVatCodes } from '../bookkeeping/api'
 import type { VatCode } from '../bookkeeping/types'
 import { useTenantSettings } from '../settings/hooks/useTenantSettings'
-import { createInvoice, deleteInvoice, issueInvoice, updateInvoice } from './api'
+import { createInvoice, deleteInvoice, invoicePdf, issueInvoice, updateInvoice } from './api'
+import { openPdf } from '../documents/pdf'
+import { LayoutPicker } from '../layouts/LayoutPicker'
 import { draftFrom, toInput, type DraftErrors, type DraftState } from './draft'
 import { InvoiceLinesEditor } from './InvoiceLinesEditor'
 import { AddressBlock, SenderBlock, SummaryBlock } from '../documents/DocumentBlocks'
 import { billingLines, useCustomerBilling } from '../documents/useCustomerBilling'
-import { DocumentLayout, MetaRow, Sheet, SheetCaption, SheetHead, paperInput } from '../documents/DocumentSheet'
+import { DocumentLayout, MetaRow, RailSection, Sheet, SheetCaption, SheetHead, paperInput } from '../documents/DocumentSheet'
 import { parseMinor, parseQuantity, totals } from './numbers'
 import { useAutosave } from '../documents/useAutosave'
 import { SaveStatus } from '../documents/SaveStatus'
@@ -33,14 +35,14 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
   onDeleted: () => void
   onClose: () => void
 }) {
-  const { t, i18n } = useTranslation(['invoices', 'common'])
+  const { t, i18n } = useTranslation(['invoices', 'common', 'documents'])
   const { confirm, confirmDialog } = useConfirm()
   const { settings } = useTenantSettings(token)
   const [draft, setDraft] = useState<DraftState>(() => draftFrom(invoice, i18n.language))
   // The draft as loaded: opening it is not a change.
   const [baseline] = useState(() => JSON.stringify(toInput(draftFrom(invoice, i18n.language)).input))
   const [vatCodes, setVatCodes] = useState<VatCode[]>([])
-  const [busy, setBusy] = useState<'issue' | 'delete' | null>(null)
+  const [busy, setBusy] = useState<'issue' | 'delete' | 'pdf' | null>(null)
   const [error, setError] = useState('')
   const currency = invoice?.currency || settings?.default_currency || 'EUR'
   // A credit note is addressed as the invoice it credits; only its lines
@@ -80,7 +82,7 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
   })
   const waiting = input === null ? t('editor.fixNumbers') : undefined
 
-  async function run(kind: 'issue' | 'delete', action: () => Promise<void>, failed: string) {
+  async function run(kind: 'issue' | 'delete' | 'pdf', action: () => Promise<void>, failed: string) {
     setBusy(kind)
     setError('')
     try {
@@ -106,6 +108,14 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
       onIssued(await issueInvoice(token, inv.id))
     }, t('editor.issueFailed'))
   }
+
+  // The draft as it will print, saved first.
+  const onPdf = () => run('pdf', () => openPdf(async () => {
+    await autosave.flush()
+    const current = saved.current
+    if (!current) throw new Error(t('editor.fixNumbers'))
+    return invoicePdf(token, current.id)
+  }), t('documents:pdf.failed'))
 
   const onDelete = async () => {
     const current = saved.current
@@ -230,6 +240,15 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
               </div>
             </Sheet>
           }
+          rail={<>
+            <RailSection title={t('documents:layoutSection')}>
+              <LayoutPicker token={token} value={draft.layoutId} onChange={id => set('layoutId', id)} />
+              <button type="button" onClick={onPdf} disabled={busy !== null || !saved.current}
+                className="flex items-center justify-center gap-1.5 w-full px-3 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover disabled:opacity-40">
+                <FileText size={13} /> {t('documents:pdf.view')}
+              </button>
+            </RailSection>
+          </>}
         />
       </div>
     </div>

@@ -15,6 +15,7 @@ import type ns_integrations from './locales/en/integrations.json'
 import type ns_inventory from './locales/en/inventory.json'
 import type ns_invoices from './locales/en/invoices.json'
 import type ns_layout from './locales/en/layout.json'
+import type ns_layouts from './locales/en/layouts.json'
 import type ns_messages from './locales/en/messages.json'
 import type ns_newsletter from './locales/en/newsletter.json'
 import type ns_notifications from './locales/en/notifications.json'
@@ -58,6 +59,7 @@ declare module 'i18next' {
       inventory: typeof ns_inventory
       invoices: typeof ns_invoices
       layout: typeof ns_layout
+      layouts: typeof ns_layouts
       messages: typeof ns_messages
       newsletter: typeof ns_newsletter
       notifications: typeof ns_notifications

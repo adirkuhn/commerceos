@@ -39,5 +39,35 @@
     "waiting": "Nog niet opgeslagen: {{reason}}",
     "freeLineIncomplete": "een vrije regel heeft een omschrijving en een btw-code nodig"
   },
-  "draft": "Concept"
+  "draft": "Concept",
+  "pdf": {
+    "open": "PDF",
+    "view": "PDF bekijken",
+    "failed": "De pdf kon niet worden gemaakt."
+  },
+  "send": {
+    "button": "Versturen per e-mail",
+    "title": "Versturen per e-mail",
+    "to": "Aan",
+    "subject": "Onderwerp",
+    "message": "Bericht",
+    "attached": "De pdf gaat mee als bijlage.",
+    "send": "Versturen",
+    "sending": "Versturen…",
+    "sent": "Verstuurd naar {{to}}",
+    "failed": "De e-mail kon niet worden verstuurd."
+  },
+  "mail": {
+    "greeting": "Hallo,",
+    "greetingNamed": "Beste {{name}},",
+    "closing": "Met vriendelijke groet,\n{{shop}}",
+    "invoiceSubject": "Factuur {{number}} van {{shop}}",
+    "invoiceBody": "In de bijlage vind je factuur {{number}} van {{total}}.",
+    "invoiceDue": "In de bijlage vind je factuur {{number}} van {{total}}. Graag ontvangen we de betaling voor {{due}}.",
+    "creditNoteSubject": "Creditfactuur {{number}} van {{shop}}",
+    "creditNoteBody": "In de bijlage vind je creditfactuur {{number}} van {{total}}.",
+    "quoteSubject": "Offerte {{number}} van {{shop}}",
+    "quoteBody": "In de bijlage vind je onze offerte {{number}} van {{total}}. Laat het ons weten als je vragen hebt."
+  },
+  "layoutSection": "Opmaak"
 }

@@ -1,6 +1,7 @@
 import { CodedApiError } from '../api/codedApiError'
 import type { ConvertQuoteResult, QuoteInput, QuoteStockCheck, SavedQuote, SavedQuotePage, SavedQuoteSummary } from './types'
 import { appEnv } from '../config/appEnv'
+import { fetchPdf } from '../documents/pdf'
 
 interface Envelope<T> {
   data: T | null
@@ -60,4 +61,14 @@ export async function checkQuoteStock(token: string, id: string, warehouseId: st
 /** A processing sales order from the quote; short lines send it to Stock issues. */
 export async function convertQuote(token: string, id: string, input: { warehouse_id: string; number?: string; shipping_address_id?: string }): Promise<ConvertQuoteResult> {
   return (await call<ConvertQuoteResult>(token, `/quotes/${id}/sales-orders`, { method: 'POST', body: JSON.stringify(input) })).data as ConvertQuoteResult
+}
+
+/** The quote as a PDF, in its layout and the customer's language. */
+export function quotePdf(token: string, id: string): Promise<Blob> {
+  return fetchPdf(token, `${appEnv().VITE_API_BASE_URL}/quotes/${id}/pdf`)
+}
+
+/** Emails a final quote with its PDF attached. */
+export async function sendQuote(token: string, id: string, input: { to: string; subject: string; message: string }): Promise<void> {
+  await call<null>(token, `/quotes/${id}/send`, { method: 'POST', body: JSON.stringify(input) })
 }

@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Download, FileText, Plus, ShoppingCart, Trash2 } from 'lucide-react'
+import { Download, FileText, Plus, Send, ShoppingCart, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import i18next from 'i18next'
 import { apiErrorText } from '../api/apiErrorText'
@@ -19,13 +19,16 @@ import { useSavedQuote } from './hooks/useSavedQuotes'
 import { parseDiscount, quoteTotals, type PricedLine } from '../pricelist/pricing'
 import { productName, quoteCsv, type ExportLine } from './quoteCsv'
 import { QuoteLineRow } from './QuoteLineRow'
-import { openQuoteDocument } from './openQuoteDocument'
-import { useDateFormat } from '../format/DateFormatProvider'
 import { QuoteSaveBar } from './QuoteSaveBar'
 import { MoneybirdDocumentCard } from '../moneybird/MoneybirdDocumentCard'
 import { MissingVatWarning } from '../tax/MissingVatWarning'
 import { ProductPriceSearch } from '../pricelist/ProductPriceSearch'
-import { createQuote, finaliseQuote, updateQuote } from './quotesApi'
+import { createQuote, finaliseQuote, quotePdf, sendQuote, updateQuote } from './quotesApi'
+import { openPdf } from '../documents/pdf'
+import { SendDocumentDialog } from '../documents/SendDocumentDialog'
+import { defaultMail, documentMoney } from '../documents/mailText'
+import { useCompanyName } from '../documents/useCompanyName'
+import { LayoutPicker } from '../layouts/LayoutPicker'
 import { useAutosave } from '../documents/useAutosave'
 import { SaveStatus } from '../documents/SaveStatus'
 import { DocumentLayout, LinesHeader, MetaRow, RailSection, Sheet, SheetCaption, SheetHead, lineGrid, paperInput } from '../documents/DocumentSheet'
@@ -91,6 +94,7 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
   const [validUntil, setValidUntil] = useState(() => addDays(todayISO(), DEFAULT_VALID_DAYS))
   // The quote's VAT mode; until chosen or loaded, the shop's.
   const [inclChoice, setInclChoice] = useState<boolean | null>(null)
+  const [layoutId, setLayoutId] = useState<string | null>(null)
   useEffect(() => {
     if (!saved.data) return
     setReferenceText(saved.data.reference_text)
@@ -98,6 +102,7 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
     setQuoteDate(saved.data.quote_date)
     setValidUntil(saved.data.valid_until ?? '')
     setInclChoice(saved.data.prices_include_tax)
+    setLayoutId(saved.data.layout_id ?? null)
     setFreeLines(freeLinesOf(saved.data))
   }, [saved.data])
   const [freeLines, setFreeLines] = useState<EditorFreeLine[]>([])
@@ -115,13 +120,18 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
     }
   }, [saved.data]) // eslint-disable-line react-hooks/exhaustive-deps
   const [finalising, setFinalising] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [sentTo, setSentTo] = useState('')
+  const shop = useCompanyName(token)
+  // The language the quote prints in: the shop's (the server uses the
+  // customer's own when they have one).
+  const docLanguage = ['en', 'nl', 'pt-BR'].includes(settings?.language ?? '') ? settings!.language : 'en'
   const [pdfError, setPdfError] = useState('')
-  const { formatDate } = useDateFormat()
   const [converting, setConverting] = useState(false)
   const { warehouses } = useWarehouses(token)
   const orders = useQuoteOrders(token, quoteId)
   const [saveError, setSaveError] = useState('')
-  const details: QuoteDetails = { referenceText, customerId: customer?.id ?? null, quoteDate, validUntil, pricesIncludeTax: incl }
+  const details: QuoteDetails = { referenceText, customerId: customer?.id ?? null, quoteDate, validUntil, pricesIncludeTax: incl, layoutId }
   const input = buildQuoteInput(details, discount, quote.lines, rowBySku, pricesIncludeTax, doc?.currency_code || settings?.default_currency || 'EUR', freeLines)
   const dirty = doc
     ? !isSameQuote(input, savedQuoteInput(doc))
@@ -197,6 +207,7 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
     setQuoteDate(todayISO())
     setValidUntil(addDays(todayISO(), DEFAULT_VALID_DAYS))
     setInclChoice(null)
+    setLayoutId(null)
     setFreeLines([])
     setSaveError('')
     setDoc(null)
@@ -228,23 +239,52 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
     downloadBlob(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }), t('quote.fileName', { date }))
   }
 
+  // The quote as it prints, saved first (a new one is saved as a draft).
   async function downloadPdf() {
     setPdfError('')
     try {
-      await openQuoteDocument(token, {
-        reference: doc?.reference ?? null,
-        name: referenceText, customerName: customer?.name ?? null, date: formatDate(new Date().toISOString()), currency, lines: exportLines,
+      // The tab opens on the click (a pop-up blocker allows that), then
+      // shows the PDF once the quote is saved and drawn.
+      await openPdf(async () => {
+        await autosave.flush()
+        const id = docRef.current?.id
+        if (!id) throw new Error(t('documents:pdf.failed'))
+        return quotePdf(token, id)
       })
     } catch (e) {
-      setPdfError(apiErrorText(e) ?? t('quote.saveFailed'))
+      setPdfError(apiErrorText(e) ?? t('documents:pdf.failed'))
     }
   }
+
+  // Sending makes a draft final first: a customer gets a numbered quote.
+  async function startSend() {
+    setPdfError('')
+    if (isDraft) {
+      if (!(await finalise())) return
+    } else {
+      try {
+        await autosave.flush()
+      } catch {
+        return
+      }
+    }
+    setSending(true)
+  }
+
 
   const waiting = blocked === 'freeLineIncomplete' && dirty ? t('documents:autosave.freeLineIncomplete') : undefined
   const action = 'flex items-center justify-center gap-1.5 w-full px-3 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover disabled:opacity-40'
 
   return (
     <>
+      {sending && doc && (
+        <SendDocumentDialog
+          initial={{ to: billing?.email || customer?.email || '', ...defaultMail('quote', docLanguage, {
+            number: doc.reference ?? '', shop, name: customer?.name ?? '', total: documentMoney(summary.gross_minor, currency, docLanguage),
+          }) }}
+          onSend={v => sendQuote(token, doc.id, v)}
+          onClose={() => setSending(false)} onSent={() => { setSentTo(billing?.email || customer?.email || ''); setSending(false) }} />
+      )}
       {converting && quoteId && (
         <ConvertQuoteDialog token={token} quoteId={quoteId} customerId={doc?.customer?.id ?? null} warehouses={warehouses} existingOrders={orders.data ?? []}
           productName={skuId => { const row = rowBySku.get(skuId); return row ? productName(row) : skuId }}
@@ -340,6 +380,9 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
             </Sheet>
           }
           rail={<>
+            <RailSection title={t('documents:layoutSection')}>
+              <LayoutPicker token={token} value={layoutId} onChange={setLayoutId} id="quote-layout" />
+            </RailSection>
             <RailSection title={t('sheet.pricing')}>
               <DiscountField value={discountRaw ?? ''} onChange={setDiscount} />
               <button onClick={quote.clear} disabled={quote.lines.length === 0} className={action}>
@@ -356,9 +399,13 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
               <p className="text-2xs text-ink-4">{t('priceList:profitNote')}{!totals.profitComplete && ` * ${t('quote.profitPartial')}`}</p>
             </RailSection>
             <RailSection title={t('sheet.share')}>
-              <button onClick={downloadPdf} disabled={exportLines.length === 0} className={action}>
-                <FileText size={13} /> {t('print.button')}
+              <button onClick={downloadPdf} disabled={exportLines.length === 0 || blocked !== null} className={action}>
+                <FileText size={13} /> {t('documents:pdf.open')}
               </button>
+              <button onClick={() => { startSend() }} disabled={exportLines.length === 0 || blocked !== null || finalising} className={action}>
+                <Send size={13} /> {t('documents:send.button')}
+              </button>
+              {sentTo && <p role="status" className="text-2xs text-ink-3">{t('documents:send.sent', { to: sentTo })}</p>}
               <button onClick={exportCsv} disabled={exportLines.length === 0} className={action}>
                 <Download size={13} /> {t('quote.export')}
               </button>

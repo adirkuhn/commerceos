@@ -8,8 +8,9 @@ import { creditNote, issued } from './fixtures'
 
 vi.mock('../../settings/company/api', () => ({ getCompanyProfile: vi.fn(async () => ({ legal_name: 'Example Shop B.V.', trading_name: '', address: { street: 'Hoofdstraat', house_number: '1', postal_code: '1234 AB', city: 'Utrecht', country: 'NL' }, chamber_of_commerce: '12345678', vat_number: 'NL123456782B01', iban: 'NL91ABNA0417164300' })) }))
 vi.mock('../../customers/api', async importOriginal => ({ ...await importOriginal<object>(), getCustomer: vi.fn(async () => ({ id: 'cust-1', billing: {} })) }))
-vi.mock('../api', () => ({ recordPayment: vi.fn(), deletePayment: vi.fn(), creditInvoice: vi.fn() }))
+vi.mock('../api', () => ({ recordPayment: vi.fn(), deletePayment: vi.fn(), creditInvoice: vi.fn(), invoicePdf: vi.fn(), sendInvoice: vi.fn() }))
 import * as api from '../api'
+import { CodedApiError } from '../../api/codedApiError'
 import { InvoiceView } from '../InvoiceView'
 import type { Invoice } from '../types'
 
@@ -140,5 +141,39 @@ describe('InvoiceView', () => {
     expect(screen.getByRole('link', { name: '2026-0001' })).toHaveAttribute('href', '/invoices/inv-1')
     expect(screen.queryByRole('region', { name: 'Payments' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Credit invoice' })).not.toBeInTheDocument()
+  })
+})
+
+describe('InvoiceView documents', () => {
+  it('sends the invoice by email, the text in the invoice language', async () => {
+    vi.mocked(api.sendInvoice).mockResolvedValue()
+    const inv = { ...issued(), language: 'nl' as const, bill_to: { ...issued().bill_to, name: 'Jan Voorbeeld', email: 'jan@example.com' } }
+    renderAt(<InvoiceView {...props()} invoice={inv} />, '/invoices/:id', `/invoices/${inv.id}`)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send by email' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Send by email' })
+    expect(within(dialog).getByLabelText('To')).toHaveValue('jan@example.com')
+    await waitFor(() => expect(within(dialog).getByLabelText('Subject')).toHaveValue(`Factuur ${inv.number} van Example Shop B.V.`))
+    const message = (within(dialog).getByLabelText('Message') as HTMLTextAreaElement).value
+    expect(message).toContain('Beste Jan Voorbeeld,')
+    expect(message).toContain('In de bijlage vind je factuur')
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send' }))
+
+    await waitFor(() => expect(api.sendInvoice).toHaveBeenCalledWith('t', inv.id, expect.objectContaining({ to: 'jan@example.com' })))
+    expect(await screen.findByText('Sent to jan@example.com')).toBeInTheDocument()
+  })
+
+  it('shows why the email could not go', async () => {
+    vi.mocked(api.sendInvoice).mockRejectedValue(new CodedApiError('DOCUMENT_NO_EMAIL', 'x'))
+    renderAt(<InvoiceView {...props()} invoice={issued()} />, '/invoices/:id', '/invoices/inv-1')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send by email' }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.clear(within(dialog).getByLabelText('To'))
+    await userEvent.type(within(dialog).getByLabelText('To'), 'jan@example.com')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Connect an email account in Settings → Integrations first.')
   })
 })

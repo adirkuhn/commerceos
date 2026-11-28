@@ -39,5 +39,35 @@
     "waiting": "Ainda não salvo: {{reason}}",
     "freeLineIncomplete": "uma linha livre precisa de descrição e de código de IVA"
   },
-  "draft": "Rascunho"
+  "draft": "Rascunho",
+  "pdf": {
+    "open": "PDF",
+    "view": "Ver PDF",
+    "failed": "Não foi possível gerar o PDF."
+  },
+  "send": {
+    "button": "Enviar por e-mail",
+    "title": "Enviar por e-mail",
+    "to": "Para",
+    "subject": "Assunto",
+    "message": "Mensagem",
+    "attached": "O PDF vai junto como anexo.",
+    "send": "Enviar",
+    "sending": "Enviando…",
+    "sent": "Enviado para {{to}}",
+    "failed": "Não foi possível enviar o e-mail."
+  },
+  "mail": {
+    "greeting": "Olá,",
+    "greetingNamed": "Prezado(a) {{name}},",
+    "closing": "Atenciosamente,\n{{shop}}",
+    "invoiceSubject": "Fatura {{number}} de {{shop}}",
+    "invoiceBody": "Segue em anexo a fatura {{number}} de {{total}}.",
+    "invoiceDue": "Segue em anexo a fatura {{number}} de {{total}}. Agradecemos o pagamento até {{due}}.",
+    "creditNoteSubject": "Nota de crédito {{number}} de {{shop}}",
+    "creditNoteBody": "Segue em anexo a nota de crédito {{number}} de {{total}}.",
+    "quoteSubject": "Orçamento {{number}} de {{shop}}",
+    "quoteBody": "Segue em anexo nosso orçamento {{number}} de {{total}}. Fale conosco se tiver alguma dúvida."
+  },
+  "layoutSection": "Layout"
 }

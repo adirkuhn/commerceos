@@ -39,5 +39,35 @@
     "waiting": "Not saved yet: {{reason}}",
     "freeLineIncomplete": "a free line needs a description and a VAT code"
   },
-  "draft": "Draft"
+  "draft": "Draft",
+  "pdf": {
+    "open": "PDF",
+    "view": "View PDF",
+    "failed": "The PDF could not be made."
+  },
+  "send": {
+    "button": "Send by email",
+    "title": "Send by email",
+    "to": "To",
+    "subject": "Subject",
+    "message": "Message",
+    "attached": "The PDF goes with it as an attachment.",
+    "send": "Send",
+    "sending": "Sending…",
+    "sent": "Sent to {{to}}",
+    "failed": "The email could not be sent."
+  },
+  "mail": {
+    "greeting": "Hello,",
+    "greetingNamed": "Dear {{name}},",
+    "closing": "Kind regards,\n{{shop}}",
+    "invoiceSubject": "Invoice {{number}} from {{shop}}",
+    "invoiceBody": "Please find attached invoice {{number}} for {{total}}.",
+    "invoiceDue": "Please find attached invoice {{number}} for {{total}}. We'd appreciate payment by {{due}}.",
+    "creditNoteSubject": "Credit note {{number}} from {{shop}}",
+    "creditNoteBody": "Please find attached credit note {{number}} for {{total}}.",
+    "quoteSubject": "Quote {{number}} from {{shop}}",
+    "quoteBody": "Please find attached our quote {{number}} for {{total}}. Let us know if you have any questions."
+  },
+  "layoutSection": "Layout"
 }

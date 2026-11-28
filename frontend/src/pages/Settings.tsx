@@ -1,5 +1,5 @@
 
-import { BookOpen, Blocks, Building2, Palette, Receipt, Package, Truck, Globe, Zap, Shield, Bell, Plug, TrendingUp, PackageCheck } from 'lucide-react'
+import { BookOpen, Blocks, Building2, FileText, Palette, Receipt, Package, Truck, Globe, Zap, Shield, Bell, Plug, TrendingUp, PackageCheck } from 'lucide-react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -25,6 +25,7 @@ import { ModulesSection } from '../settings/ModulesSection'
 import { ShippingSettingsSection } from '../settings/ShippingSettingsSection'
 import { VatCodesSection } from '../bookkeeping/VatCodesSection'
 import { ChartSection } from '../bookkeeping/ChartSection'
+import { DocumentLayoutsSection } from '../layouts/DocumentLayoutsSection'
 import { useModules } from '../modules/ModulesProvider'
 import type { ModuleId } from '../modules/modules'
 
@@ -35,7 +36,7 @@ interface SettingSection {
   description: string
 }
 
-const SECTION_IDS = ['company', 'modules', 'appearance', 'integrations', 'inventory', 'fulfillment', 'shipping', 'localization', 'vat-codes', 'chart', 'pricing', 'automation', 'security', 'notifications'] as const
+const SECTION_IDS = ['company', 'modules', 'appearance', 'integrations', 'inventory', 'fulfillment', 'shipping', 'localization', 'vat-codes', 'layouts', 'chart', 'pricing', 'automation', 'security', 'notifications'] as const
 
 // Sections that belong to a module show only while it is on.
 const SECTION_MODULE: Partial<Record<string, ModuleId>> = { chart: 'financial' }
@@ -51,6 +52,7 @@ function sections(t: TFunction<['settings', 'common']>): SettingSection[] {
     { id: 'shipping', label: t('sections.shipping'), icon: Truck, description: t('sections.shippingText') },
     { id: 'localization', label: t('sections.localization'), icon: Globe, description: t('sections.localizationText') },
     { id: 'vat-codes', label: t('sections.vatCodes'), icon: Receipt, description: t('sections.vatCodesText') },
+    { id: 'layouts', label: t('sections.layouts'), icon: FileText, description: t('sections.layoutsText') },
     { id: 'chart', label: t('sections.chart'), icon: BookOpen, description: t('sections.chartText') },
     { id: 'pricing', label: t('sections.pricing'), icon: TrendingUp, description: t('sections.pricingText') },
     { id: 'automation', label: t('sections.automation'), icon: Zap, description: t('sections.automationText') },
@@ -131,6 +133,8 @@ export default function Settings() {
         {activeSection === 'modules' && <ModulesSection />}
 
         {activeSection === 'vat-codes' && <VatCodesSection />}
+
+        {activeSection === 'layouts' && <DocumentLayoutsSection />}
 
         {activeSection === 'chart' && <ChartSection />}
 

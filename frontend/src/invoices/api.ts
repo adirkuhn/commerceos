@@ -1,4 +1,5 @@
 import { codedRequest } from '../settings/codedRequest'
+import { fetchPdf } from '../documents/pdf'
 import { appEnv } from '../config/appEnv'
 import type { DraftInput, Invoice, InvoiceListFilter, PaymentInput } from './types'
 
@@ -48,4 +49,14 @@ export function deletePayment(token: string, id: string, paymentId: string): Pro
 // Drafts a credit note for an issued invoice, its lines negated.
 export function creditInvoice(token: string, id: string): Promise<Invoice> {
   return codedRequest<Invoice>('POST', `${base()}/${encodeURIComponent(id)}/credit-note`, token)
+}
+
+/** The invoice or credit note as a PDF, in its layout and language. */
+export function invoicePdf(token: string, id: string): Promise<Blob> {
+  return fetchPdf(token, `${base()}/${encodeURIComponent(id)}/pdf`)
+}
+
+/** Emails an issued invoice or credit note with its PDF attached. */
+export function sendInvoice(token: string, id: string, input: { to: string; subject: string; message: string }): Promise<void> {
+  return codedRequest<void>('POST', `${base()}/${encodeURIComponent(id)}/send`, token, input)
 }

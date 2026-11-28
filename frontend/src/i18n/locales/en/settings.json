@@ -272,7 +272,9 @@
     "vatCodes": "VAT",
     "vatCodesText": "Your country, VAT codes and return boxes",
     "chart": "Chart of accounts",
-    "chartText": "Ledger accounts for your bookkeeping"
+    "chartText": "Ledger accounts for your bookkeeping",
+    "layouts": "Document layouts",
+    "layoutsText": "How invoices and quotes look"
   },
   "security": {
     "open": "Open lm2",

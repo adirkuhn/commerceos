@@ -17,6 +17,8 @@ export async function codedRequest<T>(method: 'GET' | 'PUT' | 'POST' | 'DELETE',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   })
+  // 204 No Content (a delete, a send) has no envelope to read.
+  if (res.status === 204) return null as T
   const envelope: Envelope<T> = await res.json()
   if (!res.ok || envelope.error) {
     throw CodedApiError.fromEnvelope(envelope.error, res.status)

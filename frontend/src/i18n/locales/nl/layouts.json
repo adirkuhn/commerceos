@@ -1,0 +1,62 @@
+{
+  "title": "Documentopmaak",
+  "intro": "Hoe je facturen, creditfacturen en offertes eruitzien. De standaard wordt gebruikt tenzij een document een andere kiest.",
+  "none": "Nog geen opmaak: documenten gebruiken de klassieke stijl tot je er een toevoegt.",
+  "default": "Standaard",
+  "makeDefault": "Maak standaard",
+  "edit": "{{name}} bewerken",
+  "delete": "Opmaak verwijderen",
+  "deleteNamed": "{{name}} verwijderen",
+  "deleteTitle": "{{name}} verwijderen?",
+  "deleteMessage": "Documenten die deze gebruiken gaan over op de standaardopmaak.",
+  "deleteFailed": "De opmaak kon niet worden verwijderd.",
+  "loadFailed": "De opmaak kon niet worden geladen.",
+  "saveFailed": "De opmaak kon niet worden opgeslagen.",
+  "startFrom": "Nieuwe opmaak",
+  "newTitle": "Nieuwe opmaak",
+  "back": "Documentopmaak",
+  "save": "Opmaak opslaan",
+  "saving": "Opslaan…",
+  "name": "Naam",
+  "style": "Stijl",
+  "styles": {
+    "classic": "Klassiek",
+    "classicText": "Je naam groot bovenaan, dunne lijnen.",
+    "modern": "Modern",
+    "modernText": "Een balk in je kleur over de bovenkant.",
+    "compact": "Compact",
+    "compactText": "Kleine letters en weinig witruimte, voor lange documenten."
+  },
+  "accent": "Kleur",
+  "font": "Lettertype",
+  "fonts": {
+    "sans": "Schreefloos",
+    "serif": "Met schreef"
+  },
+  "logo": "Logo",
+  "logoAlt": "Logo",
+  "noLogo": "Geen logo",
+  "addLogo": "Logo toevoegen",
+  "replaceLogo": "Vervangen",
+  "removeLogo": "Logo verwijderen",
+  "logoFile": "Logobestand",
+  "logoProblem": {
+    "type": "Kies een PNG- of JPEG-afbeelding.",
+    "size": "Het logo mag maximaal 512 KB zijn."
+  },
+  "logoSide": "Plaats van het logo",
+  "addressSide": "Adres van de klant",
+  "addressSideHelp": "Links valt het adres in het venster van een vensterenvelop.",
+  "side": {
+    "left": "Links",
+    "right": "Rechts"
+  },
+  "footer": "Voettekst",
+  "footerPlaceholder": "Bijv. je leveringsvoorwaarden",
+  "footerHelp": "Je bedrijfsgegevens staan eronder op elke pagina.",
+  "preview": "Voorbeeld",
+  "previewLoading": "Voorbeeld maken…",
+  "previewFailed": "Het voorbeeld kon niet worden gemaakt.",
+  "picker": "Opmaak",
+  "shopDefault": "Standaard van de winkel"
+}

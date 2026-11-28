@@ -1,13 +1,17 @@
 import { useState } from 'react'
 import clsx from 'clsx'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, FileText, Send } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { Money } from '../format/amountVisibility'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { formatRate } from '../bookkeeping/format'
-import { creditInvoice } from './api'
+import { creditInvoice, invoicePdf, sendInvoice } from './api'
+import { openPdf } from '../documents/pdf'
+import { SendDocumentDialog } from '../documents/SendDocumentDialog'
+import { defaultMail, documentDate, documentMoney } from '../documents/mailText'
+import { useCompanyName } from '../documents/useCompanyName'
 import { formatQuantity } from './numbers'
 import { InvoicePayments } from './InvoicePayments'
 import { InvoiceTotals } from './InvoiceTotals'
@@ -30,9 +34,12 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
   onOpen: (id: string) => void
   onClose: () => void
 }) {
-  const { t, i18n } = useTranslation('invoices')
+  const { t, i18n } = useTranslation(['invoices', 'documents'])
   const { formatDate } = useDateFormat()
   const [crediting, setCrediting] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [sentTo, setSentTo] = useState('')
+  const shop = useCompanyName(token)
   const [error, setError] = useState('')
   const b = invoice.bill_to
   const isCreditNote = invoice.credits_invoice_id !== null
@@ -49,13 +56,31 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
       setCrediting(false)
     }
   }
+  const onPdf = async () => {
+    setError('')
+    try {
+      await openPdf(() => invoicePdf(token, invoice.id))
+    } catch (e) {
+      setError(apiErrorText(e) ?? t('documents:pdf.failed'))
+    }
+  }
+  const mail = () => defaultMail(isCreditNote ? 'creditNote' : 'invoice', invoice.language, {
+    number: invoice.number, shop, name: b.attention || b.name, total: documentMoney(invoice.totals.gross_minor, invoice.currency, invoice.language),
+    due: invoice.due_date && !isCreditNote ? documentDate(invoice.due_date) : undefined,
+  })
+
   const overdueDays = invoice.overdue && invoice.due_date
     ? Math.floor((Date.now() - new Date(`${invoice.due_date}T00:00:00Z`).getTime()) / DAY)
     : 0
 
   return (
     <div className="flex flex-col h-full">
-      <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-line bg-sunken shrink-0">
+      {sending && (
+        <SendDocumentDialog initial={{ to: b.email, ...mail() }}
+          onSend={v => sendInvoice(token, invoice.id, v)}
+          onClose={() => setSending(false)} onSent={() => { setSentTo(b.email); setSending(false) }} />
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-line bg-sunken shrink-0">
         <div>
           <button onClick={onClose} className="flex items-center gap-1 text-2xs font-medium text-ink-4 hover:text-ink-2 mb-1">
             <ArrowLeft size={11} /> {t('editor.back')}
@@ -66,12 +91,23 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
           </h1>
           {overdueDays > 0 && <p className="text-xs text-danger mt-1">{t('view.overdueBy', { count: overdueDays })}</p>}
         </div>
-        {creditable && (
-          <button type="button" onClick={onCredit} disabled={crediting}
-            className="px-4 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover disabled:opacity-50">
-            {crediting ? t('view.crediting') : t('view.creditInvoice')}
+        <div className="flex flex-wrap items-center gap-2">
+          {sentTo && <span role="status" className="text-xs text-ink-3">{t('documents:send.sent', { to: sentTo })}</span>}
+          <button type="button" onClick={onPdf}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover">
+            <FileText size={13} /> {t('documents:pdf.open')}
           </button>
-        )}
+          <button type="button" onClick={() => setSending(true)}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover">
+            <Send size={13} /> {t('documents:send.button')}
+          </button>
+          {creditable && (
+            <button type="button" onClick={onCredit} disabled={crediting}
+              className="px-4 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover disabled:opacity-50">
+              {crediting ? t('view.crediting') : t('view.creditInvoice')}
+            </button>
+          )}
+        </div>
       </div>
       <div className="flex-1 overflow-y-auto">
         <DocumentLayout

@@ -27,6 +27,7 @@ vi.mock('../quotesApi', () => ({
 vi.mock('../../search/api', () => ({ globalSearch: vi.fn(async () => ({
   products: [], suppliers: [], sales_orders: [], customers: [{ id: 'c-1', first_name: 'Ana', last_name: 'Souza', email: 'ana@sabor.nl' }],
 })) }))
+vi.mock('../../layouts/api', () => ({ listLayouts: vi.fn(async () => []) }))
 import * as api from '../../pricelist/api'
 import * as quotesApi from '../quotesApi'
 import * as omsApi from '../../oms/api'
@@ -45,7 +46,7 @@ let nextNumber: number
 function toSaved(id: string, number: number | null, input: QuoteInput): SavedQuote {
   const lines = input.lines.map(l => ({ product_id: '', sku_id: '', ...l, line_total_minor_units: l.quantity * l.unit_price_minor_units }))
   return {
-    id, number, reference: number === null ? null : `Q-${String(number).padStart(4, '0')}`, reference_text: input.reference_text,
+    id, number, reference: number === null ? null : `Q-${String(number).padStart(4, '0')}`, reference_text: input.reference_text, layout_id: input.layout_id ?? null,
     quote_date: input.quote_date ?? '2026-10-23', valid_until: input.valid_until, prices_include_tax: input.prices_include_tax,
     customer: input.customer_id ? { id: input.customer_id, name: 'Ana Souza', email: '' } : null, currency_code: input.currency_code ?? '',
     discount_basis_points: input.discount_basis_points, line_count: lines.length,
@@ -111,7 +112,7 @@ describe('saving a quote', () => {
     expect(quotesApi.createQuote).toHaveBeenCalledTimes(1)
     expect(quotesApi.createQuote).toHaveBeenCalledWith('tok', {
       reference_text: 'Restaurant Sabor', customer_id: null, quote_date: '2026-11-02', valid_until: '2026-11-30', prices_include_tax: false,
-      discount_basis_points: 2000, currency_code: 'EUR',
+      discount_basis_points: 2000, currency_code: 'EUR', layout_id: null,
       lines: [{ product_id: P1, sku_id: 's-fei', quantity: 10, unit_price_minor_units: 800 }],
     })
     await waitFor(() => expect(search).toMatch(/^\/quotes\/q-1\?/))

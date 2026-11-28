@@ -272,7 +272,9 @@
     "vatCodes": "Btw",
     "vatCodesText": "Je land, btw-codes en aangiftevakken",
     "chart": "Rekeningschema",
-    "chartText": "Grootboekrekeningen voor je boekhouding"
+    "chartText": "Grootboekrekeningen voor je boekhouding",
+    "layouts": "Documentopmaak",
+    "layoutsText": "Hoe facturen en offertes eruitzien"
   },
   "security": {
     "open": "lm2 openen",

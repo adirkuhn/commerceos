@@ -1,0 +1,62 @@
+{
+  "title": "Document layouts",
+  "intro": "How your invoices, credit notes and quotes look. The default is used unless a document picks another.",
+  "none": "No layouts yet: documents use the Classic look until you add one.",
+  "default": "Default",
+  "makeDefault": "Make default",
+  "edit": "Edit {{name}}",
+  "delete": "Delete layout",
+  "deleteNamed": "Delete {{name}}",
+  "deleteTitle": "Delete {{name}}?",
+  "deleteMessage": "Documents that use it switch to the default layout.",
+  "deleteFailed": "The layout could not be deleted.",
+  "loadFailed": "The layouts could not be loaded.",
+  "saveFailed": "The layout could not be saved.",
+  "startFrom": "New layout",
+  "newTitle": "New layout",
+  "back": "Document layouts",
+  "save": "Save layout",
+  "saving": "Saving…",
+  "name": "Name",
+  "style": "Style",
+  "styles": {
+    "classic": "Classic",
+    "classicText": "Your name large at the top, thin lines.",
+    "modern": "Modern",
+    "modernText": "A band in your colour across the top.",
+    "compact": "Compact",
+    "compactText": "Small type and tight lines, for long documents."
+  },
+  "accent": "Colour",
+  "font": "Font",
+  "fonts": {
+    "sans": "Sans serif",
+    "serif": "Serif"
+  },
+  "logo": "Logo",
+  "logoAlt": "Logo",
+  "noLogo": "No logo",
+  "addLogo": "Add logo",
+  "replaceLogo": "Replace",
+  "removeLogo": "Remove logo",
+  "logoFile": "Logo file",
+  "logoProblem": {
+    "type": "Choose a PNG or JPEG image.",
+    "size": "The logo can be at most 512 KB."
+  },
+  "logoSide": "Logo position",
+  "addressSide": "Customer address",
+  "addressSideHelp": "On the left, the address shows through a window envelope.",
+  "side": {
+    "left": "Left",
+    "right": "Right"
+  },
+  "footer": "Footer text",
+  "footerPlaceholder": "E.g. your delivery terms",
+  "footerHelp": "Your company details are printed under it on every page.",
+  "preview": "Preview",
+  "previewLoading": "Drawing the preview…",
+  "previewFailed": "The preview could not be drawn.",
+  "picker": "Layout",
+  "shopDefault": "Shop default"
+}

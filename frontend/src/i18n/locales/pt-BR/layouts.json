@@ -1,0 +1,62 @@
+{
+  "title": "Layouts de documentos",
+  "intro": "Como ficam suas faturas, notas de crédito e orçamentos. O padrão é usado, a menos que um documento escolha outro.",
+  "none": "Nenhum layout ainda: os documentos usam o estilo Clássico até você adicionar um.",
+  "default": "Padrão",
+  "makeDefault": "Tornar padrão",
+  "edit": "Editar {{name}}",
+  "delete": "Apagar layout",
+  "deleteNamed": "Apagar {{name}}",
+  "deleteTitle": "Apagar {{name}}?",
+  "deleteMessage": "Os documentos que o usam passam para o layout padrão.",
+  "deleteFailed": "Não foi possível apagar o layout.",
+  "loadFailed": "Não foi possível carregar os layouts.",
+  "saveFailed": "Não foi possível salvar o layout.",
+  "startFrom": "Novo layout",
+  "newTitle": "Novo layout",
+  "back": "Layouts de documentos",
+  "save": "Salvar layout",
+  "saving": "Salvando…",
+  "name": "Nome",
+  "style": "Estilo",
+  "styles": {
+    "classic": "Clássico",
+    "classicText": "Seu nome grande no topo, linhas finas.",
+    "modern": "Moderno",
+    "modernText": "Uma faixa na sua cor no topo.",
+    "compact": "Compacto",
+    "compactText": "Letras pequenas e linhas juntas, para documentos longos."
+  },
+  "accent": "Cor",
+  "font": "Fonte",
+  "fonts": {
+    "sans": "Sem serifa",
+    "serif": "Com serifa"
+  },
+  "logo": "Logo",
+  "logoAlt": "Logo",
+  "noLogo": "Sem logo",
+  "addLogo": "Adicionar logo",
+  "replaceLogo": "Trocar",
+  "removeLogo": "Remover logo",
+  "logoFile": "Arquivo do logo",
+  "logoProblem": {
+    "type": "Escolha uma imagem PNG ou JPEG.",
+    "size": "O logo pode ter no máximo 512 KB."
+  },
+  "logoSide": "Posição do logo",
+  "addressSide": "Endereço do cliente",
+  "addressSideHelp": "À esquerda, o endereço aparece na janela de um envelope com janela.",
+  "side": {
+    "left": "Esquerda",
+    "right": "Direita"
+  },
+  "footer": "Texto do rodapé",
+  "footerPlaceholder": "Ex.: suas condições de entrega",
+  "footerHelp": "Os dados da sua empresa aparecem abaixo dele em toda página.",
+  "preview": "Prévia",
+  "previewLoading": "Desenhando a prévia…",
+  "previewFailed": "Não foi possível desenhar a prévia.",
+  "picker": "Layout",
+  "shopDefault": "Padrão da loja"
+}
