@@ -78,7 +78,9 @@ type Document struct {
 	CreditsNumber string
 	Sender        Sender
 	Recipient     Party
-	Currency      string
+	// RecipientEmail is where the document is sent by default.
+	RecipientEmail string
+	Currency       string
 	// PricesIncludeTax: line prices include VAT.
 	PricesIncludeTax bool
 	Lines            []Line
@@ -113,7 +115,7 @@ func FromInvoice(inv invoices.Invoice, sender Sender) Document {
 		Kind: KindInvoice, Language: language(inv.Language), Number: inv.Number, Draft: inv.Status != invoices.Issued,
 		Date: inv.IssueDate, DueDate: inv.DueDate, Reference: inv.Reference, Sender: sender,
 		Recipient: Party{Name: b.Name, VATNumber: b.VATNumber, Lines: nonEmpty(b.Attention, b.Address1, b.Address2, strings.TrimSpace(b.Postcode+" "+b.City), b.Country)},
-		Currency:  inv.Currency, PricesIncludeTax: inv.PricesIncludeTax, Notes: inv.Notes,
+		Currency:  inv.Currency, PricesIncludeTax: inv.PricesIncludeTax, Notes: inv.Notes, RecipientEmail: b.Email,
 	}
 	if inv.IsCreditNote() {
 		d.Kind, d.CreditsNumber = KindCreditNote, inv.CreditsNumber

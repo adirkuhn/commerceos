@@ -23,3 +23,14 @@ var (
 // after it is issued (it changes nothing but its look).
 var InvoiceLayoutChanged = defineAction("invoices.invoice.layout_changed",
 	"The layout an invoice or credit note prints in was changed (changes: layout_id).")
+
+// Recurring invoices (application/invoices/recurring.go). Who is billed is
+// personal data and never part of these events.
+var (
+	RecurringInvoiceCreated = defineAction("invoices.recurring_invoice.created",
+		"A recurring invoice was set up. data: customer_id, every, unit, start_date, auto_send.")
+	RecurringInvoiceUpdated = defineAction("invoices.recurring_invoice.updated",
+		"A recurring invoice was changed, paused or resumed (changes: customer_id, every, unit, next_date, auto_send, line_count, active).")
+	RecurringInvoiceDeleted = defineAction("invoices.recurring_invoice.deleted",
+		"A recurring invoice was stopped for good; the invoices it made stay.")
+)

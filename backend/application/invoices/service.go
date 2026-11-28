@@ -46,6 +46,7 @@ type Service struct {
 	shop      settingsDomain.Repository
 	outbox    eventrecord.Enqueuer
 	now       func() time.Time
+	recurring invoices.RecurringRepository
 }
 
 func NewService(db *gorm.DB, repo invoices.Repository, customers customerFinder, orders orderSource, vatCodes vat.Repository, shop settingsDomain.Repository, outbox eventrecord.Enqueuer) *Service {

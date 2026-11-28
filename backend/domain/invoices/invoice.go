@@ -118,6 +118,8 @@ type Invoice struct {
 	Notes string
 	// LayoutID is the layout it prints in; nil is the shop's default.
 	LayoutID *string
+	// RecurringID is the recurring invoice that made it, if one did.
+	RecurringID *string
 	Lines    []Line
 	// CreditsInvoiceID makes this a credit note for that invoice, whose
 	// number is CreditsNumber (read only).
@@ -253,6 +255,8 @@ func dateOf(t time.Time) time.Time {
 type Filter struct {
 	Status     Status
 	CustomerID string
+	// RecurringID narrows to the invoices one recurring invoice made.
+	RecurringID string
 	// Query matches the number, the billed name or the reference.
 	Query string
 	// WithoutCreditNotes leaves credit notes out.

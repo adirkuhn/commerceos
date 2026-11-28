@@ -135,6 +135,14 @@ func (d *stubDocs) SendInvoice(_ context.Context, id string, in appdocuments.Sen
 var docs = &stubDocs{}
 
 func serve(s *stubService, method, path string, body any) *httptest.ResponseRecorder {
+	return serveWith(s, method, path, body)
+}
+
+// serveWith serves any service the handler takes, e.g. with recurring
+// invoices.
+func serveWith(s interface {
+	invoicehandler.Service
+}, method, path string, body any) *httptest.ResponseRecorder {
 	r := gin.New()
 	geninvoices.RegisterHandlers(r.Group("/api/v1"), invoicehandler.NewHandler(s, docs).WithClock(func() time.Time {
 		return time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)

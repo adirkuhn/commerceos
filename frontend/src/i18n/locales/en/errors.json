@@ -551,5 +551,13 @@
   "LAYOUT_FOOTER_TOO_LONG": "The footer can be at most 500 characters.",
   "LAYOUT_INVALID_LOGO": "A logo is a PNG or JPEG image.",
   "LAYOUT_LOGO_TOO_LARGE": "The logo can be at most 512 KB.",
-  "LAYOUT_DEFAULT_IN_USE": "Make another layout the default before deleting this one."
+  "LAYOUT_DEFAULT_IN_USE": "Make another layout the default before deleting this one.",
+  "RECURRING_INVOICE_NOT_FOUND": "This recurring invoice no longer exists.",
+  "RECURRING_INVOICE_CUSTOMER_REQUIRED": "Choose the customer it is for.",
+  "RECURRING_INVOICE_NO_LINES": "Add at least one line.",
+  "RECURRING_INVOICE_LINE_INCOMPLETE": "Every line needs a description, a quantity and a VAT code.",
+  "RECURRING_INVOICE_FREQUENCY": "Repeat every 1 to 52 weeks, months, quarters or years.",
+  "RECURRING_INVOICE_START_TOMORROW": "A recurring invoice starts tomorrow at the earliest.",
+  "RECURRING_INVOICE_ENDS_BEFORE_START": "The end date cannot be before the start date.",
+  "RECURRING_INVOICE_SEND_NEEDS_EMAIL": "To send the invoices by themselves, give the customer an email address first."
 }

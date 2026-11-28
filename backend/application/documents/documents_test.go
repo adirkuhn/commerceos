@@ -137,7 +137,7 @@ func setup(t *testing.T) fixture {
 	f.svc = appdocuments.NewService(appdocuments.Deps{
 		DB: mockDB(t),
 		Invoices: stubInvoices{
-			"inv-1":   {ID: "inv-1", Number: "2026-0001", Status: invoices.Issued, Language: "nl", IssueDate: &day, LayoutID: &modern},
+			"inv-1":   {ID: "inv-1", Number: "2026-0001", Status: invoices.Issued, Language: "nl", IssueDate: &day, LayoutID: &modern, Currency: "EUR", BillTo: invoices.BillTo{Name: "Jan Voorbeeld", Email: "billing@example.com"}},
 			"inv-dft": {ID: "inv-dft", Status: invoices.Draft},
 		},
 		Quotes: stubQuotes{

@@ -39,6 +39,8 @@ import (
 	"github.com/adirkuhn/commerceos/infrastructure/costhistory"
 	"github.com/adirkuhn/commerceos/infrastructure/dlq"
 	"github.com/adirkuhn/commerceos/infrastructure/evolutionapi"
+	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
+	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
 	moneybirdhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/moneybird"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/noop"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/smtp"
@@ -398,6 +400,15 @@ func main() {
 	if err != nil {
 		log.Fatalf("scheduler: jetstream: %v", err)
 	}
+	// Recurring invoices: made on their date, sent when set to; as the shop.
+	var documentsEmail messaging.Client = dochttp.NoEmail{}
+	if cfg.SMTPHost != "" {
+		documentsEmail = smtp.NewClient(smtp.Config{Host: cfg.SMTPHost, Port: cfg.SMTPPort, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, From: cfg.SMTPFrom})
+	}
+	jobRunners[schedulerDomain.JobRecurringInvoices] = schedulerapp.NewRunRecurringInvoicesUseCase(
+		invoicehandler.NewService(db, outboxRepo),
+		dochttp.NewService(db, outboxRepo, dochttp.NewMailer(db, cfg.IntegrationsEncryptionSecret, documentsEmail)))
+
 	jobRunners[schedulerDomain.JobCheckDeadLetters] = deadlettersapp.NewCheckDeadLettersUseCase(dlq.NewStore(jsDLQ), notifyUC, time.Now)
 
 	// Bol orders: once the carrier has the parcel, tell Bol (transporter +

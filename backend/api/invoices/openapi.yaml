@@ -24,6 +24,7 @@ paths:
           schema: { $ref: '#/components/schemas/PaymentState' }
         - { name: q, in: query, description: Matches the number, the billed name or the reference., schema: { type: string } }
         - { name: customer_id, in: query, schema: { type: string } }
+        - { name: recurring_invoice_id, in: query, description: The invoices a recurring invoice made., schema: { type: string } }
         - { name: sales_order_id, in: query, description: The order's invoice, if any (zero or one result)., schema: { type: string } }
       responses:
         '200':
@@ -134,6 +135,97 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+
+  /recurring-invoices:
+    get:
+      operationId: listRecurringInvoices
+      summary: The shop's recurring invoices, newest first
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecurringInvoiceListResponse' }
+    post:
+      operationId: createRecurringInvoice
+      summary: Set up a recurring invoice
+      description: >
+        It makes real, issued invoices on its dates -- never drafts -- and,
+        with auto_send, emails them. 422 RECURRING_INVOICE_START_TOMORROW
+        for a start date before tomorrow, RECURRING_INVOICE_SEND_NEEDS_EMAIL
+        for auto_send to a customer without an email address.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecurringInvoiceInput' }
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecurringInvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /recurring-invoices/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getRecurringInvoice
+      summary: One recurring invoice
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecurringInvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: updateRecurringInvoice
+      summary: Change a recurring invoice; a new start date starts the schedule again from it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecurringInvoiceInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecurringInvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteRecurringInvoice
+      summary: Stop a recurring invoice for good; the invoices it made stay
+      responses:
+        '204': { description: deleted }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /recurring-invoices/{id}/active:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: setRecurringInvoiceActive
+      summary: Pause (false) or resume (true); resuming skips what fell due while paused
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [active]
+              properties:
+                active: { type: boolean }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecurringInvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
 
   /invoices/{id}/pdf:
     parameters:
@@ -399,7 +491,7 @@ components:
 
     Invoice:
       type: object
-      required: [id, number, status, overdue, credits_invoice_id, credits_invoice_number, payments, credit_notes, settlement, customer_id, sales_order_id, bill_to, reference, currency, prices_include_tax, language, issue_date, due_date, payment_term_days, notes, layout_id, lines, totals, created_at, updated_at]
+      required: [id, number, status, overdue, credits_invoice_id, credits_invoice_number, payments, credit_notes, settlement, customer_id, sales_order_id, bill_to, reference, currency, prices_include_tax, language, issue_date, due_date, payment_term_days, notes, layout_id, recurring_invoice_id, lines, totals, created_at, updated_at]
       properties:
         id: { type: string }
         number: { type: string, description: Empty while a draft. }
@@ -429,6 +521,7 @@ components:
         payment_term_days: { type: integer }
         notes: { type: string }
         layout_id: { type: string, nullable: true }
+        recurring_invoice_id: { type: string, nullable: true, description: The recurring invoice that made it. }
         lines:
           type: array
           items: { $ref: '#/components/schemas/Line' }
@@ -448,6 +541,81 @@ components:
         data:
           type: array
           items: { $ref: '#/components/schemas/Invoice' }
+        error: { nullable: true }
+
+    RecurringLine:
+      type: object
+      required: [description, quantity_milli, unit_price_minor, vat_code_id]
+      properties:
+        description: { type: string, maxLength: 2000 }
+        quantity_milli: { type: integer, format: int64 }
+        unit_price_minor: { type: integer, format: int64 }
+        vat_code_id: { type: string }
+
+    RecurringInvoiceInput:
+      type: object
+      required: [customer_id, every, unit, start_date, lines]
+      properties:
+        customer_id: { type: string }
+        reference: { type: string, maxLength: 200 }
+        currency: { type: string, minLength: 3, maxLength: 3, description: Omitted is the shop's. }
+        prices_include_tax: { type: boolean }
+        language: { type: string, enum: ['', en, nl, pt-BR], description: Empty follows the customer, then the shop. }
+        payment_term_days: { type: integer, minimum: 0, maximum: 365, nullable: true }
+        notes: { type: string, maxLength: 5000 }
+        layout_id: { type: string, format: uuid, nullable: true }
+        every: { type: integer, minimum: 1, maximum: 52 }
+        unit: { type: string, enum: [week, month, quarter, year] }
+        start_date: { type: string, format: date, description: Tomorrow at the earliest. }
+        end_date: { type: string, format: date, nullable: true }
+        auto_send: { type: boolean, description: Email each invoice to the customer when it is made. }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items: { $ref: '#/components/schemas/RecurringLine' }
+
+    RecurringInvoice:
+      type: object
+      required: [id, customer_id, customer_name, reference, currency, prices_include_tax, language, payment_term_days, notes, layout_id,
+        every, unit, start_date, next_date, end_date, auto_send, active, ended, lines, created_at, updated_at]
+      properties:
+        id: { type: string }
+        customer_id: { type: string }
+        customer_name: { type: string }
+        reference: { type: string }
+        currency: { type: string }
+        prices_include_tax: { type: boolean }
+        language: { type: string }
+        payment_term_days: { type: integer, nullable: true }
+        notes: { type: string }
+        layout_id: { type: string, nullable: true }
+        every: { type: integer }
+        unit: { type: string, enum: [week, month, quarter, year] }
+        start_date: { type: string, format: date }
+        next_date: { type: string, format: date, description: When the next invoice is made. }
+        end_date: { type: string, format: date, nullable: true }
+        auto_send: { type: boolean }
+        active: { type: boolean, description: false while paused. }
+        ended: { type: boolean, description: Past its end date; it makes no more. }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/RecurringLine' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    RecurringInvoiceResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/RecurringInvoice' }
+        error: { nullable: true }
+
+    RecurringInvoiceListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/RecurringInvoice' }
         error: { nullable: true }
 
     SendInput:

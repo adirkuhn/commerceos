@@ -41,6 +41,7 @@ type invoiceModel struct {
 	Notes            string
 	CreditsInvoiceID *string `gorm:"type:uuid"`
 	LayoutID         *string `gorm:"type:uuid"`
+	RecurringID      *string `gorm:"column:recurring_invoice_id;type:uuid"`
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
 }
@@ -188,6 +189,9 @@ func (r *InvoiceRepo) List(ctx context.Context, f invoices.Filter) ([]invoices.I
 	q := tx.Model(&invoiceModel{})
 	if f.Status != "" {
 		q = q.Where("status = ?", string(f.Status))
+	}
+	if f.RecurringID != "" {
+		q = q.Where("recurring_invoice_id = ?", f.RecurringID)
 	}
 	if f.CustomerID != "" {
 		q = q.Where("customer_id = ?", f.CustomerID)
@@ -399,7 +403,7 @@ func invoiceToModel(inv *invoices.Invoice) invoiceModel {
 		BillToPostcode: b.Postcode, BillToCity: b.City, BillToCountry: b.Country, BillToEmail: b.Email, BillToVATNumber: b.VATNumber,
 		Reference: inv.Reference, Currency: inv.Currency, PricesIncludeTax: inv.PricesIncludeTax, Language: inv.Language,
 		IssueDate: inv.IssueDate, DueDate: inv.DueDate, PaymentTermDays: inv.PaymentTermDays, Notes: inv.Notes,
-		CreditsInvoiceID: inv.CreditsInvoiceID, LayoutID: inv.LayoutID, CreatedAt: inv.CreatedAt, UpdatedAt: inv.UpdatedAt,
+		CreditsInvoiceID: inv.CreditsInvoiceID, LayoutID: inv.LayoutID, RecurringID: inv.RecurringID, CreatedAt: inv.CreatedAt, UpdatedAt: inv.UpdatedAt,
 	}
 }
 
@@ -416,7 +420,7 @@ func invoiceFromModel(m invoiceModel, lines []invoices.Line) invoices.Invoice {
 		},
 		Reference: m.Reference, Currency: m.Currency, PricesIncludeTax: m.PricesIncludeTax, Language: m.Language,
 		IssueDate: utcDate(m.IssueDate), DueDate: utcDate(m.DueDate), PaymentTermDays: m.PaymentTermDays, Notes: m.Notes,
-		Lines: lines, CreditsInvoiceID: m.CreditsInvoiceID, LayoutID: m.LayoutID, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
+		Lines: lines, CreditsInvoiceID: m.CreditsInvoiceID, LayoutID: m.LayoutID, RecurringID: m.RecurringID, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
 	}
 }
 

@@ -25,6 +25,9 @@ import (
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 )
 
+// Service is what the handler runs (appinvoices.Service).
+type Service = service
+
 type service interface {
 	CreateDraft(ctx context.Context, in appinvoices.DraftInput) (*invoices.Invoice, error)
 	UpdateDraft(ctx context.Context, id string, in appinvoices.DraftInput) (*invoices.Invoice, error)
@@ -70,12 +73,18 @@ func (o orderLines) ListBySalesOrder(ctx context.Context, id string) ([]oms.Sale
 	return o.lines.ListBySalesOrder(ctx, id)
 }
 
+// NewService is the production invoice service, recurring invoices
+// included (also the scheduler's).
+func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appinvoices.Service {
+	return appinvoices.NewService(db, repositories.NewInvoiceRepo(db), repositories.NewCustomerRepo(db),
+		orderLines{repositories.NewSalesOrderRepo(db), repositories.NewSalesOrderLineItemRepo(db)},
+		repositories.NewVATCodeRepo(db), repositories.NewTenantSettingsRepo(db), outbox).
+		WithRecurring(repositories.NewRecurringInvoiceRepo(db))
+}
+
 // Register mounts the invoice routes on rg.
 func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, docs documentsUC) {
-	svc := appinvoices.NewService(db, repositories.NewInvoiceRepo(db), repositories.NewCustomerRepo(db),
-		orderLines{repositories.NewSalesOrderRepo(db), repositories.NewSalesOrderLineItemRepo(db)},
-		repositories.NewVATCodeRepo(db), repositories.NewTenantSettingsRepo(db), outbox)
-	geninvoices.RegisterHandlers(rg, NewHandler(svc, docs))
+	geninvoices.RegisterHandlers(rg, NewHandler(NewService(db, outbox), docs))
 }
 
 func (h *Handler) ListInvoices(c *gin.Context, p geninvoices.ListInvoicesParams) {
@@ -92,7 +101,7 @@ func (h *Handler) ListInvoices(c *gin.Context, p geninvoices.ListInvoicesParams)
 		}
 		return
 	}
-	f := invoices.Filter{Query: deref(p.Q), CustomerID: deref(p.CustomerId)}
+	f := invoices.Filter{Query: deref(p.Q), CustomerID: deref(p.CustomerId), RecurringID: deref(p.RecurringInvoiceId)}
 	if p.Status != nil {
 		f.Status = invoices.Status(*p.Status)
 	}
@@ -271,7 +280,7 @@ func (h *Handler) toGen(inv invoices.Invoice) geninvoices.Invoice {
 		},
 		Reference: inv.Reference, Currency: inv.Currency, PricesIncludeTax: inv.PricesIncludeTax,
 		Language: geninvoices.InvoiceLanguage(inv.Language), IssueDate: date(inv.IssueDate), DueDate: date(inv.DueDate),
-		PaymentTermDays: inv.PaymentTermDays, Notes: inv.Notes, LayoutId: inv.LayoutID, Lines: lines,
+		PaymentTermDays: inv.PaymentTermDays, Notes: inv.Notes, LayoutId: inv.LayoutID, RecurringInvoiceId: inv.RecurringID, Lines: lines,
 		Totals:    geninvoices.Totals{NetMinor: t.Net, VatMinor: t.VAT, GrossMinor: t.Gross, ByRate: byRate},
 		CreatedAt: inv.CreatedAt, UpdatedAt: inv.UpdatedAt,
 	}
@@ -333,6 +342,12 @@ func (h *Handler) SendInvoice(c *gin.Context, id string) {
 
 func fail(c *gin.Context, err error) {
 	switch {
+	case errors.Is(err, invoices.ErrRecurringNotFound):
+		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
+	case errors.Is(err, invoices.ErrRecurringNeedsCustomer), errors.Is(err, invoices.ErrRecurringNoLines), errors.Is(err, invoices.ErrRecurringLine),
+		errors.Is(err, invoices.ErrRecurringFrequency), errors.Is(err, invoices.ErrRecurringStartsToday), errors.Is(err, invoices.ErrRecurringEndsBefore),
+		errors.Is(err, invoices.ErrAutoSendNeedsEmail):
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	case errors.Is(err, invoices.ErrNotFound), errors.Is(err, oms.ErrSalesOrderNotFound), errors.Is(err, customersDomain.ErrCustomerNotFound),
 		errors.Is(err, invoices.ErrPaymentNotFound):
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)

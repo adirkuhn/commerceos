@@ -22,19 +22,19 @@ import (
 
 // Defines values for InvoiceLanguage.
 const (
-	En   InvoiceLanguage = "en"
-	Nl   InvoiceLanguage = "nl"
-	PtBR InvoiceLanguage = "pt-BR"
+	InvoiceLanguageEn   InvoiceLanguage = "en"
+	InvoiceLanguageNl   InvoiceLanguage = "nl"
+	InvoiceLanguagePtBR InvoiceLanguage = "pt-BR"
 )
 
 // Valid indicates whether the value is a known member of the InvoiceLanguage enum.
 func (e InvoiceLanguage) Valid() bool {
 	switch e {
-	case En:
+	case InvoiceLanguageEn:
 		return true
-	case Nl:
+	case InvoiceLanguageNl:
 		return true
-	case PtBR:
+	case InvoiceLanguagePtBR:
 		return true
 	default:
 		return false
@@ -77,6 +77,78 @@ func (e PaymentState) Valid() bool {
 	case Paid:
 		return true
 	case RefundDue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecurringInvoiceUnit.
+const (
+	RecurringInvoiceUnitMonth   RecurringInvoiceUnit = "month"
+	RecurringInvoiceUnitQuarter RecurringInvoiceUnit = "quarter"
+	RecurringInvoiceUnitWeek    RecurringInvoiceUnit = "week"
+	RecurringInvoiceUnitYear    RecurringInvoiceUnit = "year"
+)
+
+// Valid indicates whether the value is a known member of the RecurringInvoiceUnit enum.
+func (e RecurringInvoiceUnit) Valid() bool {
+	switch e {
+	case RecurringInvoiceUnitMonth:
+		return true
+	case RecurringInvoiceUnitQuarter:
+		return true
+	case RecurringInvoiceUnitWeek:
+		return true
+	case RecurringInvoiceUnitYear:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecurringInvoiceInputLanguage.
+const (
+	RecurringInvoiceInputLanguageEmpty RecurringInvoiceInputLanguage = ""
+	RecurringInvoiceInputLanguageEn    RecurringInvoiceInputLanguage = "en"
+	RecurringInvoiceInputLanguageNl    RecurringInvoiceInputLanguage = "nl"
+	RecurringInvoiceInputLanguagePtBR  RecurringInvoiceInputLanguage = "pt-BR"
+)
+
+// Valid indicates whether the value is a known member of the RecurringInvoiceInputLanguage enum.
+func (e RecurringInvoiceInputLanguage) Valid() bool {
+	switch e {
+	case RecurringInvoiceInputLanguageEmpty:
+		return true
+	case RecurringInvoiceInputLanguageEn:
+		return true
+	case RecurringInvoiceInputLanguageNl:
+		return true
+	case RecurringInvoiceInputLanguagePtBR:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecurringInvoiceInputUnit.
+const (
+	RecurringInvoiceInputUnitMonth   RecurringInvoiceInputUnit = "month"
+	RecurringInvoiceInputUnitQuarter RecurringInvoiceInputUnit = "quarter"
+	RecurringInvoiceInputUnitWeek    RecurringInvoiceInputUnit = "week"
+	RecurringInvoiceInputUnitYear    RecurringInvoiceInputUnit = "year"
+)
+
+// Valid indicates whether the value is a known member of the RecurringInvoiceInputUnit enum.
+func (e RecurringInvoiceInputUnit) Valid() bool {
+	switch e {
+	case RecurringInvoiceInputUnitMonth:
+		return true
+	case RecurringInvoiceInputUnitQuarter:
+		return true
+	case RecurringInvoiceInputUnitWeek:
+		return true
+	case RecurringInvoiceInputUnitYear:
 		return true
 	default:
 		return false
@@ -160,16 +232,19 @@ type Invoice struct {
 	Number string `json:"number"`
 
 	// Overdue Issued
-	Overdue          bool          `json:"overdue"`
-	PaymentTermDays  int           `json:"payment_term_days"`
-	Payments         []Payment     `json:"payments"`
-	PricesIncludeTax bool          `json:"prices_include_tax"`
-	Reference        string        `json:"reference"`
-	SalesOrderId     *string       `json:"sales_order_id"`
-	Settlement       *Settlement   `json:"settlement"`
-	Status           InvoiceStatus `json:"status"`
-	Totals           Totals        `json:"totals"`
-	UpdatedAt        time.Time     `json:"updated_at"`
+	Overdue          bool      `json:"overdue"`
+	PaymentTermDays  int       `json:"payment_term_days"`
+	Payments         []Payment `json:"payments"`
+	PricesIncludeTax bool      `json:"prices_include_tax"`
+
+	// RecurringInvoiceId The recurring invoice that made it.
+	RecurringInvoiceId *string       `json:"recurring_invoice_id"`
+	Reference          string        `json:"reference"`
+	SalesOrderId       *string       `json:"sales_order_id"`
+	Settlement         *Settlement   `json:"settlement"`
+	Status             InvoiceStatus `json:"status"`
+	Totals             Totals        `json:"totals"`
+	UpdatedAt          time.Time     `json:"updated_at"`
 }
 
 // InvoiceLanguage defines model for InvoiceLanguage.
@@ -251,6 +326,90 @@ type RateTotal struct {
 	VatMinor        int64 `json:"vat_minor"`
 }
 
+// RecurringInvoice defines model for RecurringInvoice.
+type RecurringInvoice struct {
+	// Active false while paused.
+	Active       bool                `json:"active"`
+	AutoSend     bool                `json:"auto_send"`
+	CreatedAt    time.Time           `json:"created_at"`
+	Currency     string              `json:"currency"`
+	CustomerId   string              `json:"customer_id"`
+	CustomerName string              `json:"customer_name"`
+	EndDate      *openapi_types.Date `json:"end_date"`
+
+	// Ended Past its end date; it makes no more.
+	Ended    bool            `json:"ended"`
+	Every    int             `json:"every"`
+	Id       string          `json:"id"`
+	Language string          `json:"language"`
+	LayoutId *string         `json:"layout_id"`
+	Lines    []RecurringLine `json:"lines"`
+
+	// NextDate When the next invoice is made.
+	NextDate         openapi_types.Date   `json:"next_date"`
+	Notes            string               `json:"notes"`
+	PaymentTermDays  *int                 `json:"payment_term_days"`
+	PricesIncludeTax bool                 `json:"prices_include_tax"`
+	Reference        string               `json:"reference"`
+	StartDate        openapi_types.Date   `json:"start_date"`
+	Unit             RecurringInvoiceUnit `json:"unit"`
+	UpdatedAt        time.Time            `json:"updated_at"`
+}
+
+// RecurringInvoiceUnit defines model for RecurringInvoice.Unit.
+type RecurringInvoiceUnit string
+
+// RecurringInvoiceInput defines model for RecurringInvoiceInput.
+type RecurringInvoiceInput struct {
+	// AutoSend Email each invoice to the customer when it is made.
+	AutoSend *bool `json:"auto_send,omitempty"`
+
+	// Currency Omitted is the shop's.
+	Currency   *string             `json:"currency,omitempty"`
+	CustomerId string              `json:"customer_id"`
+	EndDate    *openapi_types.Date `json:"end_date,omitempty"`
+	Every      int                 `json:"every"`
+
+	// Language Empty follows the customer
+	Language         *RecurringInvoiceInputLanguage `json:"language,omitempty"`
+	LayoutId         *openapi_types.UUID            `json:"layout_id,omitempty"`
+	Lines            []RecurringLine                `json:"lines"`
+	Notes            *string                        `json:"notes,omitempty"`
+	PaymentTermDays  *int                           `json:"payment_term_days,omitempty"`
+	PricesIncludeTax *bool                          `json:"prices_include_tax,omitempty"`
+	Reference        *string                        `json:"reference,omitempty"`
+
+	// StartDate Tomorrow at the earliest.
+	StartDate openapi_types.Date        `json:"start_date"`
+	Unit      RecurringInvoiceInputUnit `json:"unit"`
+}
+
+// RecurringInvoiceInputLanguage Empty follows the customer
+type RecurringInvoiceInputLanguage string
+
+// RecurringInvoiceInputUnit defines model for RecurringInvoiceInput.Unit.
+type RecurringInvoiceInputUnit string
+
+// RecurringInvoiceListResponse defines model for RecurringInvoiceListResponse.
+type RecurringInvoiceListResponse struct {
+	Data  *[]RecurringInvoice `json:"data,omitempty"`
+	Error interface{}         `json:"error,omitempty"`
+}
+
+// RecurringInvoiceResponse defines model for RecurringInvoiceResponse.
+type RecurringInvoiceResponse struct {
+	Data  *RecurringInvoice `json:"data,omitempty"`
+	Error interface{}       `json:"error,omitempty"`
+}
+
+// RecurringLine defines model for RecurringLine.
+type RecurringLine struct {
+	Description    string `json:"description"`
+	QuantityMilli  int64  `json:"quantity_milli"`
+	UnitPriceMinor int64  `json:"unit_price_minor"`
+	VatCodeId      string `json:"vat_code_id"`
+}
+
 // SendInput defines model for SendInput.
 type SendInput struct {
 	// Message Plain text; blank lines start a new paragraph.
@@ -296,6 +455,9 @@ type ListInvoicesParams struct {
 	Q          *string `form:"q,omitempty" json:"q,omitempty"`
 	CustomerId *string `form:"customer_id,omitempty" json:"customer_id,omitempty"`
 
+	// RecurringInvoiceId The invoices a recurring invoice made.
+	RecurringInvoiceId *string `form:"recurring_invoice_id,omitempty" json:"recurring_invoice_id,omitempty"`
+
 	// SalesOrderId The order's invoice
 	SalesOrderId *string `form:"sales_order_id,omitempty" json:"sales_order_id,omitempty"`
 }
@@ -309,6 +471,11 @@ type InvoiceSalesOrderJSONBody struct {
 type SetInvoiceLayoutJSONBody struct {
 	// LayoutId null for the shop's default.
 	LayoutId *openapi_types.UUID `json:"layout_id"`
+}
+
+// SetRecurringInvoiceActiveJSONBody defines parameters for SetRecurringInvoiceActive.
+type SetRecurringInvoiceActiveJSONBody struct {
+	Active bool `json:"active"`
 }
 
 // CreateInvoiceJSONRequestBody defines body for CreateInvoice for application/json ContentType.
@@ -328,6 +495,15 @@ type RecordInvoicePaymentJSONRequestBody = PaymentInput
 
 // SendInvoiceJSONRequestBody defines body for SendInvoice for application/json ContentType.
 type SendInvoiceJSONRequestBody = SendInput
+
+// CreateRecurringInvoiceJSONRequestBody defines body for CreateRecurringInvoice for application/json ContentType.
+type CreateRecurringInvoiceJSONRequestBody = RecurringInvoiceInput
+
+// UpdateRecurringInvoiceJSONRequestBody defines body for UpdateRecurringInvoice for application/json ContentType.
+type UpdateRecurringInvoiceJSONRequestBody = RecurringInvoiceInput
+
+// SetRecurringInvoiceActiveJSONRequestBody defines body for SetRecurringInvoiceActive for application/json ContentType.
+type SetRecurringInvoiceActiveJSONRequestBody SetRecurringInvoiceActiveJSONBody
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -370,6 +546,24 @@ type ServerInterface interface {
 	// SendInvoice Email an issued invoice or credit note with its PDF attached
 	// (POST /invoices/{id}/send)
 	SendInvoice(c *gin.Context, id string)
+	// ListRecurringInvoices The shop's recurring invoices, newest first
+	// (GET /recurring-invoices)
+	ListRecurringInvoices(c *gin.Context)
+	// CreateRecurringInvoice Set up a recurring invoice
+	// (POST /recurring-invoices)
+	CreateRecurringInvoice(c *gin.Context)
+	// DeleteRecurringInvoice Stop a recurring invoice for good; the invoices it made stay
+	// (DELETE /recurring-invoices/{id})
+	DeleteRecurringInvoice(c *gin.Context, id string)
+	// GetRecurringInvoice One recurring invoice
+	// (GET /recurring-invoices/{id})
+	GetRecurringInvoice(c *gin.Context, id string)
+	// UpdateRecurringInvoice Change a recurring invoice; a new start date starts the schedule again from it
+	// (PUT /recurring-invoices/{id})
+	UpdateRecurringInvoice(c *gin.Context, id string)
+	// SetRecurringInvoiceActive Pause (false) or resume (true); resuming skips what fell due while paused
+	// (PUT /recurring-invoices/{id}/active)
+	SetRecurringInvoiceActive(c *gin.Context, id string)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -419,6 +613,14 @@ func (siw *ServerInterfaceWrapper) ListInvoices(c *gin.Context) {
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "customer_id", c.Request.URL.Query(), &params.CustomerId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter customer_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "recurring_invoice_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "recurring_invoice_id", c.Request.URL.Query(), &params.RecurringInvoiceId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter recurring_invoice_id: %w", err), http.StatusBadRequest)
 		return
 	}
 
@@ -725,6 +927,132 @@ func (siw *ServerInterfaceWrapper) SendInvoice(c *gin.Context) {
 	siw.Handler.SendInvoice(c, id)
 }
 
+// ListRecurringInvoices operation middleware
+func (siw *ServerInterfaceWrapper) ListRecurringInvoices(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListRecurringInvoices(c)
+}
+
+// CreateRecurringInvoice operation middleware
+func (siw *ServerInterfaceWrapper) CreateRecurringInvoice(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CreateRecurringInvoice(c)
+}
+
+// DeleteRecurringInvoice operation middleware
+func (siw *ServerInterfaceWrapper) DeleteRecurringInvoice(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeleteRecurringInvoice(c, id)
+}
+
+// GetRecurringInvoice operation middleware
+func (siw *ServerInterfaceWrapper) GetRecurringInvoice(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetRecurringInvoice(c, id)
+}
+
+// UpdateRecurringInvoice operation middleware
+func (siw *ServerInterfaceWrapper) UpdateRecurringInvoice(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.UpdateRecurringInvoice(c, id)
+}
+
+// SetRecurringInvoiceActive operation middleware
+func (siw *ServerInterfaceWrapper) SetRecurringInvoiceActive(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SetRecurringInvoiceActive(c, id)
+}
+
 // GinServerOptions provides options for the Gin server.
 type GinServerOptions struct {
 	BaseURL      string
@@ -759,6 +1087,12 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/invoices/:id", wrapper.GetInvoice)
 	router.PUT(options.BaseURL+"/invoices/:id", wrapper.UpdateInvoice)
 	router.POST(options.BaseURL+"/invoices/:id/issue", wrapper.IssueInvoice)
+	router.GET(options.BaseURL+"/recurring-invoices", wrapper.ListRecurringInvoices)
+	router.POST(options.BaseURL+"/recurring-invoices", wrapper.CreateRecurringInvoice)
+	router.DELETE(options.BaseURL+"/recurring-invoices/:id", wrapper.DeleteRecurringInvoice)
+	router.GET(options.BaseURL+"/recurring-invoices/:id", wrapper.GetRecurringInvoice)
+	router.PUT(options.BaseURL+"/recurring-invoices/:id", wrapper.UpdateRecurringInvoice)
+	router.PUT(options.BaseURL+"/recurring-invoices/:id/active", wrapper.SetRecurringInvoiceActive)
 	router.GET(options.BaseURL+"/invoices/:id/pdf", wrapper.GetInvoicePdf)
 	router.PUT(options.BaseURL+"/invoices/:id/layout", wrapper.SetInvoiceLayout)
 	router.POST(options.BaseURL+"/invoices/:id/send", wrapper.SendInvoice)
@@ -772,63 +1106,77 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"DklCD++PvMevj/8KAAD//w==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

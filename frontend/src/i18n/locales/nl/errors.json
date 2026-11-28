@@ -551,5 +551,13 @@
   "LAYOUT_FOOTER_TOO_LONG": "De voettekst mag maximaal 500 tekens zijn.",
   "LAYOUT_INVALID_LOGO": "Een logo is een PNG- of JPEG-afbeelding.",
   "LAYOUT_LOGO_TOO_LARGE": "Het logo mag maximaal 512 KB zijn.",
-  "LAYOUT_DEFAULT_IN_USE": "Maak eerst een andere opmaak de standaard voordat je deze verwijdert."
+  "LAYOUT_DEFAULT_IN_USE": "Maak eerst een andere opmaak de standaard voordat je deze verwijdert.",
+  "RECURRING_INVOICE_NOT_FOUND": "Deze periodieke factuur bestaat niet meer.",
+  "RECURRING_INVOICE_CUSTOMER_REQUIRED": "Kies voor welke klant het is.",
+  "RECURRING_INVOICE_NO_LINES": "Voeg minstens één regel toe.",
+  "RECURRING_INVOICE_LINE_INCOMPLETE": "Elke regel heeft een omschrijving, een aantal en een btw-code nodig.",
+  "RECURRING_INVOICE_FREQUENCY": "Herhaal elke 1 tot 52 weken, maanden, kwartalen of jaren.",
+  "RECURRING_INVOICE_START_TOMORROW": "Een periodieke factuur begint op zijn vroegst morgen.",
+  "RECURRING_INVOICE_ENDS_BEFORE_START": "De einddatum kan niet voor de begindatum liggen.",
+  "RECURRING_INVOICE_SEND_NEEDS_EMAIL": "Geef de klant eerst een e-mailadres om de facturen vanzelf te versturen."
 }

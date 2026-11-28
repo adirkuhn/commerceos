@@ -37,6 +37,9 @@ const (
 	// JobCheckDeadLetters alerts each tenant that has events a consumer
 	// gave up on (see application/deadletters.CheckDeadLettersUseCase).
 	JobCheckDeadLetters = "check_dead_letters"
+	// JobRecurringInvoices makes what every shop's recurring invoices owe
+	// today (see application/scheduler.RunRecurringInvoicesUseCase).
+	JobRecurringInvoices = "recurring_invoices"
 )
 
 // JobKeys lists every known job -- cmd/scheduler must have a runner for
@@ -45,7 +48,7 @@ func JobKeys() []string {
 	return []string{
 		JobExpiredSalePrices, JobExpiredBatches, JobCostPriceRecalculation, JobResyncAllProductsToChannels,
 		JobPromotionActivation, JobReconcileFulfilledOrders, JobCheckBolShipmentConfirmations,
-		JobStockExpiryReport, JobRepushWooOrderStatuses, JobCheckDeadLetters,
+		JobStockExpiryReport, JobRepushWooOrderStatuses, JobCheckDeadLetters, JobRecurringInvoices,
 	}
 }
 

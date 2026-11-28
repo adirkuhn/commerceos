@@ -551,5 +551,13 @@
   "LAYOUT_FOOTER_TOO_LONG": "O rodapé pode ter no máximo 500 caracteres.",
   "LAYOUT_INVALID_LOGO": "Um logo é uma imagem PNG ou JPEG.",
   "LAYOUT_LOGO_TOO_LARGE": "O logo pode ter no máximo 512 KB.",
-  "LAYOUT_DEFAULT_IN_USE": "Torne outro layout o padrão antes de apagar este."
+  "LAYOUT_DEFAULT_IN_USE": "Torne outro layout o padrão antes de apagar este.",
+  "RECURRING_INVOICE_NOT_FOUND": "Esta fatura recorrente não existe mais.",
+  "RECURRING_INVOICE_CUSTOMER_REQUIRED": "Escolha o cliente.",
+  "RECURRING_INVOICE_NO_LINES": "Adicione pelo menos uma linha.",
+  "RECURRING_INVOICE_LINE_INCOMPLETE": "Cada linha precisa de descrição, quantidade e código de IVA.",
+  "RECURRING_INVOICE_FREQUENCY": "Repita a cada 1 a 52 semanas, meses, trimestres ou anos.",
+  "RECURRING_INVOICE_START_TOMORROW": "Uma fatura recorrente começa amanhã, no mínimo.",
+  "RECURRING_INVOICE_ENDS_BEFORE_START": "A data final não pode ser antes da inicial.",
+  "RECURRING_INVOICE_SEND_NEEDS_EMAIL": "Para enviar as faturas sozinhas, dê primeiro um e-mail ao cliente."
 }
