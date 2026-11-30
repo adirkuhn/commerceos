@@ -18,4 +18,25 @@ describe('DocumentSheet', () => {
     expect(within(sheet).getByTestId('total')).toHaveTextContent('€10.00')
     expect(within(screen.getByRole('complementary')).getByRole('region', { name: 'Margin' })).toHaveTextContent('€2.00')
   })
+
+  it('heads the sheet like the printed page: sender, address, title, then the facts in a row', () => {
+    render(
+      <Sheet label="Invoice">
+        <SheetHead sender={<p>Example Shop B.V.</p>} recipient={<p>Jan Voorbeeld</p>} title="Invoice 2026-0001"
+          meta={<><MetaRow label="Invoice date">27-11-2026</MetaRow><MetaRow label="Due date">11-12-2026</MetaRow></>} />
+      </Sheet>,
+    )
+
+    const sheet = screen.getByRole('article', { name: 'Invoice' })
+    expect(within(sheet).getByRole('heading', { name: 'Invoice 2026-0001' })).toBeInTheDocument()
+    expect(within(sheet).getByText('Example Shop B.V.')).toBeInTheDocument()
+    expect(within(sheet).getAllByRole('term').map(el => el.textContent)).toEqual(['Invoice date', 'Due date'])
+    expect(within(sheet).getAllByRole('definition').map(el => el.textContent)).toEqual(['27-11-2026', '11-12-2026'])
+  })
+
+  it('puts the total on a tinted band', () => {
+    render(<SheetTotals><TotalRow label="Total" grand testId="total">€10.00</TotalRow></SheetTotals>)
+
+    expect(screen.getByTestId('total').closest('[data-band]')).not.toBeNull()
+  })
 })

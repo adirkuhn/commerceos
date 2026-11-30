@@ -40,7 +40,7 @@ describe('Invoices page', () => {
     vi.mocked(api.getInvoice).mockResolvedValue(issued())
     renderAt(<Invoices />, '/invoices', '/invoices/inv-1')
 
-    expect(await screen.findByRole('heading', { name: /Invoice 2026-0001/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: /Invoice 2026-0001/ })).toBeInTheDocument()
     expect(screen.queryByTestId('save-status')).not.toBeInTheDocument()
   })
 })

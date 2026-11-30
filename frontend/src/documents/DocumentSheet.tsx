@@ -27,22 +27,30 @@ export function Sheet({ label, children }: { label: string; children: ReactNode 
   )
 }
 
-// The sheet's head: who it is for (left) and its number and dates (right).
-export function SheetHead({ recipient, meta }: { recipient: ReactNode; meta: ReactNode }) {
+// The sheet's head, laid out like the printed page: the shop's details in
+// a column at the top right, the customer's address lower on the left
+// (where a window envelope shows it), the title, then the document's facts
+// in a row under a heavy rule, each label above its value.
+export function SheetHead({ sender, recipient, title, meta }: { sender?: ReactNode; recipient: ReactNode; title?: ReactNode; meta: ReactNode }) {
   return (
-    <div className="grid gap-6 sm:grid-cols-[minmax(0,1fr)_14rem]">
-      <div className="min-w-0">{recipient}</div>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs self-start">{meta}</dl>
+    <div className="space-y-6">
+      <div className="grid gap-6 sm:grid-cols-[minmax(0,1fr)_15rem]">
+        {sender && <div className="min-w-0 sm:order-2">{sender}</div>}
+        <div className={clsx('min-w-0 sm:order-1', sender && 'sm:pt-16')}>{recipient}</div>
+      </div>
+      {title && <h2 className="text-2xl font-bold tracking-tight text-ink">{title}</h2>}
+      <dl className="grid grid-cols-2 sm:grid-cols-4 gap-y-2 border-t-2 border-ink border-b border-b-line py-2">{meta}</dl>
     </div>
   )
 }
 
+// One fact under the title: its label above, its value (or field) below.
 export function MetaRow({ label, htmlFor, children }: { label: string; htmlFor?: string; children: ReactNode }) {
   return (
-    <>
-      <dt className="text-ink-4 py-1">{htmlFor ? <label htmlFor={htmlFor}>{label}</label> : label}</dt>
-      <dd className="min-w-0 text-right">{children}</dd>
-    </>
+    <div className="min-w-0 px-3 sm:border-l sm:border-line sm:[&:nth-child(4n+1)]:border-l-0 sm:[&:nth-child(4n+1)]:pl-0 [&:nth-child(2n+1)]:pl-0 sm:[&:nth-child(2n+1)]:pl-3">
+      <dt className="text-2xs text-ink-4">{htmlFor ? <label htmlFor={htmlFor}>{label}</label> : label}</dt>
+      <dd className="min-w-0 text-sm">{children}</dd>
+    </div>
   )
 }
 
@@ -60,7 +68,7 @@ export const lineGrid = 'grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minma
 
 export function LinesHeader({ product, quantity, unitPrice, amount }: { product: string; quantity: string; unitPrice: string; amount: string }) {
   return (
-    <div aria-hidden className={clsx(lineGrid, 'hidden sm:grid pb-2 border-b border-line text-2xs font-medium caps-label text-ink-4')}>
+    <div aria-hidden className={clsx(lineGrid, 'hidden sm:grid pb-2 border-b-2 border-ink text-2xs font-semibold text-ink')}>
       <span>{product}</span>
       <span className="text-right">{quantity}</span>
       <span className="text-right">{unitPrice}</span>
@@ -76,10 +84,19 @@ export function SheetTotals({ children }: { children: ReactNode }) {
 }
 
 export function TotalRow({ label, children, grand, testId }: { label: ReactNode; children: ReactNode; grand?: boolean; testId?: string }) {
+  if (grand) {
+    // The total stands on a band tinted with the accent, as on paper.
+    return (
+      <div data-band className="col-span-2 grid grid-cols-subgrid items-center mt-1 rounded-sm bg-accent/10 px-3 py-2 -mx-3 font-semibold text-ink">
+        <dt>{label}</dt>
+        <dd data-testid={testId} className="text-right tabular-nums">{children}</dd>
+      </div>
+    )
+  }
   return (
     <>
-      <dt className={clsx(grand ? 'pt-2 border-t border-line font-semibold text-ink' : 'text-ink-3')}>{label}</dt>
-      <dd data-testid={testId} className={clsx('text-right tabular-nums', grand ? 'pt-2 border-t border-line font-semibold text-ink' : 'text-ink-2')}>{children}</dd>
+      <dt className="text-ink-3">{label}</dt>
+      <dd data-testid={testId} className="text-right tabular-nums text-ink-2">{children}</dd>
     </>
   )
 }

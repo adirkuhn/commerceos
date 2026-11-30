@@ -120,8 +120,9 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
           notices={error && <p role="alert" className="text-sm text-danger bg-danger/10 rounded-lg px-3 py-2">{error}</p>}
           sheet={
             <Sheet label={isCreditNote ? t('status.creditNote') : t('editor.sheet')}>
-              <SenderBlock token={token} />
               <SheetHead
+                sender={<SenderBlock token={token} />}
+                title={`${isCreditNote ? t('documents:kind.creditNote') : t('documents:kind.invoice')} ${invoice.number}`}
                 recipient={
                   <address className="not-italic text-sm text-ink-2 leading-relaxed">
                     <SheetCaption>{t('editor.billTo')}</SheetCaption>
@@ -135,7 +136,6 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
                   </address>
                 }
                 meta={<>
-                  <MetaRow label={t('editor.number')}><span className="inline-block py-1 font-mono text-ink">{invoice.number}</span></MetaRow>
                   <MetaRow label={t('view.issued')}><span className="inline-block py-1 text-ink">{invoice.issue_date && formatDate(invoice.issue_date)}</span></MetaRow>
                   {isCreditNote
                     ? <MetaRow label={t('view.credits')}>
@@ -153,7 +153,7 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
                 </>}
               />
               <div>
-                <div aria-hidden className={clsx(viewGrid, 'hidden sm:grid pb-2 border-b border-line text-2xs font-medium caps-label text-ink-4')}>
+                <div aria-hidden className={clsx(viewGrid, 'hidden sm:grid pb-2 border-b-2 border-ink text-2xs font-semibold text-ink')}>
                   <span>{t('editor.description')}</span>
                   <span className="text-right">{t('editor.quantity')}</span>
                   <span className="text-right">{t('editor.unitPrice')}</span>

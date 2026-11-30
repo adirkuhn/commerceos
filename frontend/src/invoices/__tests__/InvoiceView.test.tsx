@@ -37,7 +37,7 @@ describe('InvoiceView', () => {
     renderAt(<InvoiceView {...props()} invoice={paidPart()} />, '/invoices/inv-1')
 
     const sheet = screen.getByRole('article', { name: 'Invoice' })
-    expect(within(sheet).getByText('2026-0001')).toBeInTheDocument()
+    expect(within(sheet).getByRole('heading', { name: 'Invoice 2026-0001' })).toBeInTheDocument()
     expect(within(sheet).getByText('Coffee beans')).toBeInTheDocument()
     expect(within(screen.getByRole('complementary')).getByRole('region', { name: 'Payments' })).toBeInTheDocument()
   })
@@ -45,7 +45,7 @@ describe('InvoiceView', () => {
   it('shows an issued invoice as sent, without editing its lines', () => {
     renderAt(<InvoiceView {...props()} invoice={{ ...issued(), overdue: true, sales_order_id: 'order-1', reference: 'CO-1042' }} />, '/invoices/inv-1')
 
-    expect(screen.getByRole('heading', { name: /Invoice 2026-0001/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: /Invoice 2026-0001/ })).toBeInTheDocument()
     expect(screen.getByText('Jan Voorbeeld')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'CO-1042' })).toHaveAttribute('href', '/sales-orders/order-1')
     expect(screen.queryByRole('button', { name: /Issue|Save/ })).not.toBeInTheDocument()
@@ -138,7 +138,7 @@ describe('InvoiceView', () => {
   it('shows a credit note with the invoice it credits and no payments', () => {
     renderAt(<InvoiceView {...props()} invoice={creditNote()} />, '/invoices/cn-1')
 
-    expect(screen.getByRole('heading', { name: /Credit note 2026-0002/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: /Credit note 2026-0002/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '2026-0001' })).toHaveAttribute('href', '/invoices/inv-1')
     expect(screen.queryByRole('region', { name: 'Payments' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Credit invoice' })).not.toBeInTheDocument()

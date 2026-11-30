@@ -25,7 +25,7 @@ export function InvoiceLinesEditor({ lines, onChange, vatCodes, currency, errors
 
   return (
     <div>
-      <div aria-hidden className={clsx(invoiceLineGrid, 'hidden sm:grid pb-2 border-b border-line text-2xs font-medium caps-label text-ink-4')}>
+      <div aria-hidden className={clsx(invoiceLineGrid, 'hidden sm:grid pb-2 border-b-2 border-ink text-2xs font-semibold text-ink')}>
         <span>{t('editor.description')}</span>
         <span className="text-right">{t('editor.quantity')}</span>
         <span className="text-right">{t('editor.unitPrice')}</span>

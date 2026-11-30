@@ -244,8 +244,9 @@ export function CreateSalesOrderPage({ onCreate, onClose, edit, draftId = null, 
             </>}
             sheet={
               <Sheet label={t('form.sheet')}>
-                <SenderBlock token={token ?? ''} />
                 <SheetHead
+                  sender={<SenderBlock token={token ?? ''} />}
+                  title={t('documents:kind.order')}
                   recipient={<div className="space-y-2">
                     <OrderCustomerCard token={token ?? ''} customer={customer} billing={draft.billing}
                       onEditAddress={editingAddress ? undefined : () => setEditingAddress(true)}
@@ -259,15 +260,15 @@ export function CreateSalesOrderPage({ onCreate, onClose, edit, draftId = null, 
                   meta={<>
                     <MetaRow label={t('form.number')} htmlFor="so-number">
                       <input id="so-number" value={draft.number} onChange={e => set('number', e.target.value)} placeholder={t('form.numberPlaceholder')} maxLength={64}
-                        className={clsx(paperInput, 'text-right font-mono')} />
+                        className={clsx(paperInput, 'font-mono')} />
                     </MetaRow>
                     <MetaRow label={t('form.date')} htmlFor="so-date">
                       <input id="so-date" type="datetime-local" value={draft.occurredAt} onChange={e => set('occurredAt', e.target.value)}
-                        className={clsx(paperInput, 'text-right')} />
+                        className={paperInput} />
                     </MetaRow>
                     <MetaRow label={t('form.customerReference')} htmlFor="so-reference">
                       <input id="so-reference" value={draft.customerReference} maxLength={200} onChange={e => set('customerReference', e.target.value)}
-                        placeholder={t('form.customerReferencePlaceholder')} className={clsx(paperInput, 'text-right')} />
+                        placeholder={t('form.customerReferencePlaceholder')} className={paperInput} />
                     </MetaRow>
                   </>}
                 />

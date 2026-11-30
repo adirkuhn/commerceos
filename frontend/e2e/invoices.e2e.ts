@@ -90,7 +90,7 @@ test.describe('sales invoices', () => {
     await page.getByRole('button', { name: 'Issue invoice' }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Issue invoice' }).click()
 
-    await expect(page.getByRole('heading', { name: /Invoice 2099-0001/ })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: /Invoice 2099-0001/ })).toBeVisible()
     await expect(page.getByTestId('save-status')).toHaveCount(0)
   })
 

@@ -15,7 +15,7 @@ export function SenderBlock({ token }: { token: string }) {
   const name = profile?.trading_name || profile?.legal_name
   if (!profile || !name) {
     return (
-      <p className="text-right text-xs text-ink-4">
+      <p className="text-xs text-ink-4">
         {t('sender.missing')}{' '}
         <Link to="/settings/company" className="text-accent hover:underline">{t('sender.add')}</Link>
       </p>
@@ -25,12 +25,19 @@ export function SenderBlock({ token }: { token: string }) {
   const ids: [string, string][] = [
     [t('sender.kvk'), profile.chamber_of_commerce], [t('sender.vat'), profile.vat_number], [t('sender.iban'), profile.iban],
   ]
+  const contact = [profile.email, profile.phone, profile.website].filter(Boolean)
   return (
-    <address aria-label={name} className="not-italic text-right text-xs leading-relaxed text-ink-3">
-      <span className="block text-sm font-semibold text-ink">{name}</span>
-      {(a.street || a.house_number) && <span className="block">{[a.street, a.house_number].filter(Boolean).join(' ')}</span>}
-      {(a.postal_code || a.city) && <span className="block">{[a.postal_code, a.city].filter(Boolean).join(' ')}</span>}
-      {ids.filter(([, v]) => v).map(([k, v]) => <span key={k} className="block">{k} {v}</span>)}
+    <address aria-label={name} className="not-italic text-xs leading-relaxed text-ink-3 space-y-1.5">
+      <span className="block">
+        <span className="block text-sm font-semibold text-ink">{name}</span>
+        {profile.legal_name && profile.legal_name !== name && <span className="block text-ink-2">{profile.legal_name}</span>}
+      </span>
+      {(a.street || a.house_number || a.postal_code || a.city) && <span className="block">
+        {(a.street || a.house_number) && <span className="block">{[a.street, a.house_number].filter(Boolean).join(' ')}</span>}
+        {(a.postal_code || a.city) && <span className="block">{[a.postal_code, a.city].filter(Boolean).join(' ')}</span>}
+      </span>}
+      {contact.length > 0 && <span className="block">{contact.map(c => <span key={c} className="block">{c}</span>)}</span>}
+      {ids.some(([, v]) => v) && <span className="block">{ids.filter(([, v]) => v).map(([k, v]) => <span key={k} className="block">{k} {v}</span>)}</span>}
     </address>
   )
 }

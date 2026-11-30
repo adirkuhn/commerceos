@@ -165,8 +165,9 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
           </>}
           sheet={
             <Sheet label={isCreditNote ? t('status.creditNote') : t('editor.sheet')}>
-              <SenderBlock token={token} />
               <SheetHead
+                sender={<SenderBlock token={token} />}
+                title={isCreditNote ? t('documents:kind.creditNote') : t('documents:kind.invoice')}
                 recipient={isCreditNote ? (
                   <section aria-label={t('editor.billTo')}>
                     <SheetCaption>{t('editor.billTo')}</SheetCaption>
@@ -209,21 +210,21 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
                   </MetaRow>
                   <MetaRow label={t('editor.issueDate')} htmlFor="invoice-date">
                     <input id="invoice-date" type="date" value={draft.issueDate} onChange={e => set('issueDate', e.target.value)}
-                      aria-describedby="invoice-date-help" className={clsx(paperInput, 'text-right')} />
+                      aria-describedby="invoice-date-help" className={paperInput} />
                     <p id="invoice-date-help" className="text-2xs text-ink-4">{t('editor.issueDateHelp')}</p>
                   </MetaRow>
                   {!isCreditNote && (
                     <MetaRow label={t('editor.paymentTerm')} htmlFor="invoice-term">
                       <input id="invoice-term" inputMode="numeric" value={draft.paymentTerm} onChange={e => set('paymentTerm', e.target.value)}
-                        aria-invalid={errors.paymentTerm || undefined} className={clsx(paperInput, 'text-right', errors.paymentTerm && 'border-danger')} />
+                        aria-invalid={errors.paymentTerm || undefined} className={clsx(paperInput, errors.paymentTerm && 'border-danger')} />
                     </MetaRow>
                   )}
                   <MetaRow label={t('editor.reference')} htmlFor="invoice-reference">
-                    <input id="invoice-reference" value={draft.reference} onChange={e => set('reference', e.target.value)} className={clsx(paperInput, 'text-right')} />
+                    <input id="invoice-reference" value={draft.reference} onChange={e => set('reference', e.target.value)} className={paperInput} />
                   </MetaRow>
                   <MetaRow label={t('editor.language')} htmlFor="invoice-language">
                     <select id="invoice-language" value={draft.language} onChange={e => set('language', e.target.value as InvoiceLanguage | '')}
-                      className={clsx(paperInput, 'text-right')}>
+                      className={paperInput}>
                       {!invoice && <option value="">—</option>}
                       {LANGUAGES.map(l => <option key={l} value={l}>{t(`editor.languages.${l}`)}</option>)}
                     </select>

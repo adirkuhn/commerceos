@@ -73,5 +73,11 @@
     "orderBody": "Bedankt voor je bestelling. In de bijlage vind je de bevestiging van order {{number}} van {{total}}."
   },
   "layoutSection": "Opmaak",
-  "layoutFailed": "De opmaak kon niet worden gewijzigd."
+  "layoutFailed": "De opmaak kon niet worden gewijzigd.",
+  "kind": {
+    "quote": "Offerte",
+    "order": "Orderbevestiging",
+    "invoice": "Factuur",
+    "creditNote": "Creditfactuur"
+  }
 }

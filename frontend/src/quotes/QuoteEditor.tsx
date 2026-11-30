@@ -309,8 +309,9 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
           </>}
           sheet={
             <Sheet label={t('sheet.label')}>
-              <SenderBlock token={token} />
               <SheetHead
+                sender={<SenderBlock token={token} />}
+                title={[t('documents:kind.quote'), doc?.reference].filter(Boolean).join(' ')}
                 recipient={<section aria-label={t('sheet.quoteFor')}>
                   <SheetCaption>{t('sheet.quoteFor')}</SheetCaption>
                   {customer
@@ -318,18 +319,18 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
                     : <CustomerPicker token={token} value={null} onChange={setCustomer} />}
                 </section>}
                 meta={<>
-                  <MetaRow label={t('sheet.number')}>
-                    <span className="inline-block py-1 font-mono text-ink">{doc?.reference ?? <span className="font-sans text-ink-4">{t('sheet.setWhenSaved')}</span>}</span>
-                  </MetaRow>
+                  {!doc?.reference && <MetaRow label={t('sheet.number')}>
+                    <span className="inline-block py-1 text-ink-4">{t('sheet.setWhenSaved')}</span>
+                  </MetaRow>}
                   <MetaRow label={t('sheet.date')} htmlFor="quote-date">
-                    <input id="quote-date" type="date" required value={quoteDate} onChange={e => setQuoteDate(e.target.value)} className={clsx(paperInput, 'text-right')} />
+                    <input id="quote-date" type="date" required value={quoteDate} onChange={e => setQuoteDate(e.target.value)} className={paperInput} />
                   </MetaRow>
                   <MetaRow label={t('sheet.validUntil')} htmlFor="quote-valid-until">
-                    <input id="quote-valid-until" type="date" min={quoteDate} value={validUntil} onChange={e => setValidUntil(e.target.value)} className={clsx(paperInput, 'text-right')} />
+                    <input id="quote-valid-until" type="date" min={quoteDate} value={validUntil} onChange={e => setValidUntil(e.target.value)} className={paperInput} />
                   </MetaRow>
                   <MetaRow label={t('sheet.reference')} htmlFor="quote-reference">
                     <input id="quote-reference" value={referenceText} maxLength={200} onChange={e => setReferenceText(e.target.value)}
-                      placeholder={t('sheet.referencePlaceholder')} className={clsx(paperInput, 'text-right')} />
+                      placeholder={t('sheet.referencePlaceholder')} className={paperInput} />
                   </MetaRow>
                 </>}
               />
