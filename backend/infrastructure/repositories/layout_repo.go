@@ -2,8 +2,10 @@ package repositories
 
 import (
 	"context"
+	"database/sql/driver"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -31,6 +33,11 @@ type layoutModel struct {
 	Footer      string    `gorm:"column:footer"`
 	LogoType    *string   `gorm:"column:logo_type"`
 	LogoData    []byte    `gorm:"column:logo_data"`
+	LogoSize    string    `gorm:"column:logo_size"`
+	TextSize    string    `gorm:"column:text_size"`
+	HiddenDet   wordArray `gorm:"column:hidden_details;type:text[]"`
+	HiddenFacts wordArray `gorm:"column:hidden_facts;type:text[]"`
+	HidePayment bool      `gorm:"column:hide_payment_text"`
 	IsDefault   bool      `gorm:"column:is_default"`
 	CreatedAt   time.Time `gorm:"column:created_at;autoCreateTime:false"`
 	UpdatedAt   time.Time `gorm:"column:updated_at;autoUpdateTime:false"`
@@ -98,7 +105,7 @@ func (r *LayoutRepo) Update(ctx context.Context, l *layouts.Layout) error {
 	}
 	m := fromLayout(l)
 	res := tx.Model(&layoutModel{}).Where("id = ?", l.ID).Select("name", "style", "accent_color", "font", "logo_side", "address_side", "footer",
-		"logo_type", "logo_data", "updated_at").Updates(&m)
+		"logo_type", "logo_data", "logo_size", "text_size", "hidden_details", "hidden_facts", "hide_payment_text", "updated_at").Updates(&m)
 	if res.Error != nil {
 		return fmt.Errorf("layoutRepo.Update: %w", res.Error)
 	}
@@ -144,7 +151,14 @@ func (r *LayoutRepo) SetDefault(ctx context.Context, id string) error {
 func toLayout(m layoutModel) layouts.Layout {
 	l := layouts.Layout{ID: m.ID, TenantID: m.TenantID, Name: m.Name, Style: layouts.Style(m.Style), AccentColor: m.AccentColor,
 		Font: layouts.Font(m.Font), LogoSide: layouts.Side(m.LogoSide), AddressSide: layouts.Side(m.AddressSide), Footer: m.Footer,
+		LogoSize: layouts.LogoSize(m.LogoSize), TextSize: layouts.TextSize(m.TextSize), HidePaymentText: m.HidePayment,
 		IsDefault: m.IsDefault, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt}
+	for _, d := range m.HiddenDet {
+		l.HiddenDetails = append(l.HiddenDetails, layouts.SenderDetail(d))
+	}
+	for _, f := range m.HiddenFacts {
+		l.HiddenFacts = append(l.HiddenFacts, layouts.Fact(f))
+	}
 	if m.LogoType != nil {
 		l.Logo = &layouts.Logo{ContentType: *m.LogoType, Data: m.LogoData}
 	}
@@ -154,10 +168,53 @@ func toLayout(m layoutModel) layouts.Layout {
 func fromLayout(l *layouts.Layout) layoutModel {
 	m := layoutModel{ID: l.ID, TenantID: l.TenantID, Name: l.Name, Style: string(l.Style), AccentColor: l.AccentColor, Font: string(l.Font),
 		LogoSide: string(l.LogoSide), AddressSide: string(l.AddressSide), Footer: l.Footer, IsDefault: l.IsDefault,
-		CreatedAt: l.CreatedAt, UpdatedAt: l.UpdatedAt}
+		LogoSize: string(l.LogoSize), TextSize: string(l.TextSize), HidePayment: l.HidePaymentText,
+		HiddenDet: wordArray{}, HiddenFacts: wordArray{}, CreatedAt: l.CreatedAt, UpdatedAt: l.UpdatedAt}
+	if m.LogoSize == "" {
+		m.LogoSize = string(layouts.LogoMedium)
+	}
+	if m.TextSize == "" {
+		m.TextSize = string(layouts.TextNormal)
+	}
+	for _, d := range l.HiddenDetails {
+		m.HiddenDet = append(m.HiddenDet, string(d))
+	}
+	for _, f := range l.HiddenFacts {
+		m.HiddenFacts = append(m.HiddenFacts, string(f))
+	}
 	if l.Logo != nil {
 		t := l.Logo.ContentType
 		m.LogoType, m.LogoData = &t, l.Logo.Data
 	}
 	return m
+}
+
+// wordArray is a Postgres text[] of plain words (no quotes, commas or
+// spaces), as the layout's hidden details and facts are.
+type wordArray []string
+
+func (a wordArray) Value() (driver.Value, error) { return "{" + strings.Join(a, ",") + "}", nil }
+
+func (a *wordArray) Scan(src any) error {
+	var s string
+	switch v := src.(type) {
+	case string:
+		s = v
+	case []byte:
+		s = string(v)
+	case nil:
+		*a = nil
+		return nil
+	default:
+		return fmt.Errorf("wordArray: cannot scan %T", src)
+	}
+	s = strings.TrimSuffix(strings.TrimPrefix(s, "{"), "}")
+	*a = wordArray{}
+	if s == "" {
+		return nil
+	}
+	for _, w := range strings.Split(s, ",") {
+		*a = append(*a, strings.Trim(w, `"`))
+	}
+	return nil
 }

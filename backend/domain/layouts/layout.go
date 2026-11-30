@@ -58,6 +58,8 @@ type Side string
 const (
 	Left  Side = "left"
 	Right Side = "right"
+	// Center is for the logo only.
+	Center Side = "center"
 )
 
 // Logo is a PNG or JPEG shown at the top of the page.
@@ -79,9 +81,18 @@ type Layout struct {
 	AddressSide Side
 	Footer      string
 	Logo        *Logo
-	IsDefault   bool
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	LogoSize    LogoSize
+	TextSize    TextSize
+	// HiddenDetails are the shop's details left off the page;
+	// HiddenFacts the facts left out of the row under the title. Empty
+	// prints them all.
+	HiddenDetails []SenderDetail
+	HiddenFacts   []Fact
+	// HidePaymentText leaves out how to pay at the end of an invoice.
+	HidePaymentText bool
+	IsDefault       bool
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
 }
 
 // Input is a layout's editable content.
@@ -95,6 +106,12 @@ type Input struct {
 	Footer      string
 	// Logo nil means none.
 	Logo *Logo
+	// LogoSize and TextSize empty take medium and normal.
+	LogoSize        LogoSize
+	TextSize        TextSize
+	HiddenDetails   []SenderDetail
+	HiddenFacts     []Fact
+	HidePaymentText bool
 }
 
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
@@ -121,7 +138,7 @@ func (l *Layout) Revise(in Input, now time.Time) error {
 		return ErrInvalidColor
 	case in.Font != FontSans && in.Font != FontSerif:
 		return ErrInvalidFont
-	case !validSide(in.LogoSide) || !validSide(in.AddressSide):
+	case !validSide(in.LogoSide) && in.LogoSide != Center, !validSide(in.AddressSide):
 		return ErrInvalidSide
 	case utf8.RuneCountInString(footer) > maxFooterLength:
 		return ErrFooterTooLong
@@ -134,7 +151,12 @@ func (l *Layout) Revise(in Input, now time.Time) error {
 			return ErrLogoTooLarge
 		}
 	}
+	logoSize, textSize, details, facts, err := options(in)
+	if err != nil {
+		return err
+	}
 	l.Name, l.Style, l.AccentColor, l.Font = name, in.Style, strings.ToLower(in.AccentColor), in.Font
+	l.LogoSize, l.TextSize, l.HiddenDetails, l.HiddenFacts, l.HidePaymentText = logoSize, textSize, details, facts, in.HidePaymentText
 	l.LogoSide, l.AddressSide, l.Footer, l.Logo = in.LogoSide, in.AddressSide, footer, in.Logo
 	l.UpdatedAt = now
 	return nil
@@ -171,7 +193,8 @@ func Resolve(all []Layout, chosen *string) Layout {
 		return all[0]
 	}
 	p := Presets()[0]
-	return Layout{Name: p.Name, Style: p.Style, AccentColor: p.AccentColor, Font: p.Font, LogoSide: p.LogoSide, AddressSide: p.AddressSide}
+	return Layout{Name: p.Name, Style: p.Style, AccentColor: p.AccentColor, Font: p.Font, LogoSide: p.LogoSide, AddressSide: p.AddressSide,
+		LogoSize: LogoMedium, TextSize: TextNormal}
 }
 
 // Repository stores a shop's layouts; Create assigns ID. List is by name.

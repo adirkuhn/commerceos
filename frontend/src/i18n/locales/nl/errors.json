@@ -569,5 +569,9 @@
   "INVOICE_EXTERNAL_NOT_HERE": "Een externe factuur wordt hier niet afgedrukt, verstuurd of gecrediteerd.",
   "INVOICE_EXTERNAL_FILE_TYPE": "Het origineel moet een PDF-, PNG- of JPEG-bestand zijn.",
   "INVOICE_EXTERNAL_FILE_TOO_LARGE": "Het origineel mag hoogstens 10 MB zijn.",
-  "INVOICE_EXTERNAL_NO_FILE": "Bij deze factuur zit geen origineel."
+  "INVOICE_EXTERNAL_NO_FILE": "Bij deze factuur zit geen origineel.",
+  "LAYOUT_INVALID_LOGO_SIZE": "Kies een klein, middelgroot of groot logo.",
+  "LAYOUT_INVALID_TEXT_SIZE": "Kies kleine, normale of grote tekst.",
+  "LAYOUT_INVALID_DETAIL": "Een van de bedrijfsgegevens is onbekend.",
+  "LAYOUT_INVALID_FACT": "Een van de documentgegevens is onbekend."
 }

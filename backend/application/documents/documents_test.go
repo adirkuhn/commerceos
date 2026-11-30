@@ -112,6 +112,10 @@ func (r *renderer) Render(d documents.Document, l layouts.Layout) ([]byte, error
 	return []byte("%PDF-test"), nil
 }
 func (r *renderer) Filename(d documents.Document) string { return string(d.Kind) + "-" + d.Number + ".pdf" }
+func (r *renderer) RenderPNG(d documents.Document, l layouts.Layout) ([]byte, error) {
+	r.doc, r.layout = d, l
+	return []byte("\x89PNG-test"), nil
+}
 
 type mailer struct {
 	sent []messaging.Message
@@ -305,4 +309,21 @@ func TestExternalInvoices_areNotPrintedOrSentHere(t *testing.T) {
 	err = f.svc.SendInvoice(context.Background(), "ext-1", appdocuments.SendInput{To: "jan@example.com", Subject: "x"})
 	assert.ErrorIs(t, err, invoices.ErrExternalNotHere)
 	assert.ErrorIs(t, f.svc.SendInvoiceByItself(context.Background(), "ext-1"), invoices.ErrExternalNotHere)
+}
+
+func TestPreviewImage_theSampleAsAPicture(t *testing.T) {
+	f := setup(t)
+	in := layouts.Presets()[1]
+	in.HidePaymentText = true
+
+	file, err := f.svc.PreviewImage(context.Background(), in)
+
+	require.NoError(t, err)
+	assert.Equal(t, []byte("\x89PNG-test"), file.Data)
+	assert.Equal(t, "preview.png", file.Name)
+	assert.True(t, f.r.layout.HidePaymentText)
+	assert.Equal(t, "Voorbeeldproduct", f.r.doc.Lines[0].Description)
+
+	_, err = f.svc.PreviewImage(context.Background(), layouts.Input{Name: "x"})
+	assert.ErrorIs(t, err, layouts.ErrInvalidStyle)
 }

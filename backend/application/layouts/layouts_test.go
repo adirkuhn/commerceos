@@ -130,6 +130,24 @@ func TestUpdate_recordsWhatChanged(t *testing.T) {
 	assert.Equal(t, map[string][2]any{"accent_color": {"#1f2937", "#aa0000"}}, outbox.Events[1].Changes())
 }
 
+func TestUpdate_recordsPrintOptions(t *testing.T) {
+	repo, outbox := newRepo(), &eventrecordtest.Outbox{}
+	svc := applayouts.NewService(mockDB(t, 2), repo, outbox)
+	l, err := svc.Create(ctx(), layouts.Presets()[0])
+	require.NoError(t, err)
+	in := layouts.Presets()[0]
+	in.LogoSize, in.TextSize, in.HidePaymentText = layouts.LogoSmall, layouts.TextLarge, true
+	in.HiddenDetails, in.HiddenFacts = []layouts.SenderDetail{layouts.DetailPhone, layouts.DetailEmail}, []layouts.Fact{layouts.FactReference}
+
+	_, err = svc.Update(ctx(), l.ID, in)
+
+	require.NoError(t, err)
+	assert.Equal(t, map[string][2]any{
+		"logo_size": {"medium", "small"}, "text_size": {"normal", "large"}, "hide_payment_text": {false, true},
+		"hidden_details": {"", "email,phone"}, "hidden_facts": {"", "reference"},
+	}, outbox.Events[1].Changes())
+}
+
 func TestDelete_theDefaultStaysWhileOthersAreLeft(t *testing.T) {
 	repo, outbox := newRepo(), &eventrecordtest.Outbox{}
 	svc := applayouts.NewService(mockDB(t, 6), repo, outbox)

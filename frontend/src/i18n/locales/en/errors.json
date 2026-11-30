@@ -569,5 +569,9 @@
   "INVOICE_EXTERNAL_NOT_HERE": "An external invoice is not printed, sent or credited here.",
   "INVOICE_EXTERNAL_FILE_TYPE": "The original must be a PDF, PNG or JPEG file.",
   "INVOICE_EXTERNAL_FILE_TOO_LARGE": "The original can be at most 10 MB.",
-  "INVOICE_EXTERNAL_NO_FILE": "No original is attached to this invoice."
+  "INVOICE_EXTERNAL_NO_FILE": "No original is attached to this invoice.",
+  "LAYOUT_INVALID_LOGO_SIZE": "Pick a small, medium or large logo.",
+  "LAYOUT_INVALID_TEXT_SIZE": "Pick small, normal or large text.",
+  "LAYOUT_INVALID_DETAIL": "One of the company details is not known.",
+  "LAYOUT_INVALID_FACT": "One of the document facts is not known."
 }

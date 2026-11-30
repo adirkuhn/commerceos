@@ -569,5 +569,9 @@
   "INVOICE_EXTERNAL_NOT_HERE": "Uma fatura externa não é impressa, enviada nem creditada aqui.",
   "INVOICE_EXTERNAL_FILE_TYPE": "O original deve ser um arquivo PDF, PNG ou JPEG.",
   "INVOICE_EXTERNAL_FILE_TOO_LARGE": "O original pode ter no máximo 10 MB.",
-  "INVOICE_EXTERNAL_NO_FILE": "Esta fatura não tem original anexado."
+  "INVOICE_EXTERNAL_NO_FILE": "Esta fatura não tem original anexado.",
+  "LAYOUT_INVALID_LOGO_SIZE": "Escolha um logotipo pequeno, médio ou grande.",
+  "LAYOUT_INVALID_TEXT_SIZE": "Escolha texto pequeno, normal ou grande.",
+  "LAYOUT_INVALID_DETAIL": "Um dos dados da empresa é desconhecido.",
+  "LAYOUT_INVALID_FACT": "Um dos dados do documento é desconhecido."
 }

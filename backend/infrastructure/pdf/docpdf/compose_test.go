@@ -249,7 +249,90 @@ func TestCompose_logoOnItsSide(t *testing.T) {
 	}
 	require.Equal(t, imageItem, logo.kind)
 	assert.InDelta(t, pageW-margin, logo.x+logo.w, 0.01)
-	assert.LessOrEqual(t, logo.w, logoMaxW)
-	assert.LessOrEqual(t, logo.h, logoMaxH)
+	maxW, maxH := logoBox(layouts.LogoMedium)
+	assert.LessOrEqual(t, logo.w, maxW)
+	assert.LessOrEqual(t, logo.h, maxH)
 	assert.Greater(t, find(t, page[0], "Example Shop B.V.").y, logo.y+logo.h, "the sender block goes under a logo on its side")
+}
+
+func logoOf(t *testing.T, l layouts.Layout) item {
+	t.Helper()
+	l.Logo = &layouts.Logo{ContentType: "image/png", Data: []byte("png")}
+	pages, err := composeWith(sample("en"), l, func(*layouts.Logo) (float64, float64, bool) { return 300, 100, true })
+	require.NoError(t, err)
+	for _, it := range pages[0] {
+		if it.kind == imageItem {
+			return it
+		}
+	}
+	require.Fail(t, "no logo")
+	return item{}
+}
+
+func TestCompose_logoSize(t *testing.T) {
+	l := style(layouts.StyleClassic)
+	l.LogoSize = layouts.LogoSmall
+	small := logoOf(t, l)
+	l.LogoSize = layouts.LogoLarge
+	large := logoOf(t, l)
+
+	assert.Less(t, small.w, large.w)
+	maxW, maxH := logoBox(layouts.LogoLarge)
+	assert.LessOrEqual(t, large.w, maxW)
+	assert.LessOrEqual(t, large.h, maxH)
+}
+
+func TestCompose_logoCentred(t *testing.T) {
+	l := style(layouts.StyleClassic)
+	l.LogoSide, l.LogoSize = layouts.Center, layouts.LogoLarge
+
+	logo := logoOf(t, l)
+
+	assert.InDelta(t, pageW/2, logo.x+logo.w/2, 0.01)
+}
+
+func TestCompose_textSize(t *testing.T) {
+	l := style(layouts.StyleClassic)
+	l.TextSize = layouts.TextSmall
+	small := find(t, composed(t, sample("en"), l)[0], "Coffee beans").size
+	l.TextSize = layouts.TextLarge
+	large := find(t, composed(t, sample("en"), l)[0], "Coffee beans").size
+	l.TextSize = ""
+	normal := find(t, composed(t, sample("en"), l)[0], "Coffee beans").size
+
+	assert.Less(t, small, normal)
+	assert.Less(t, normal, large)
+}
+
+func TestCompose_hiddenSenderDetails(t *testing.T) {
+	l := style(layouts.StyleClassic)
+	l.HiddenDetails = []layouts.SenderDetail{layouts.DetailCoC, layouts.DetailEmail}
+
+	got := texts(composed(t, sample("nl"), l))
+
+	assert.NotContains(t, got, "KvK 12345678")
+	assert.NotContains(t, got, "shop@example.com")
+	assert.Contains(t, got, "IBAN NL91ABNA0417164300")
+	assert.Contains(t, got, "Btw-nr. NL123456782B01")
+}
+
+func TestCompose_hiddenFacts(t *testing.T) {
+	l := style(layouts.StyleClassic)
+	l.HiddenFacts = []layouts.Fact{layouts.FactReference, layouts.FactDueDate}
+
+	got := texts(composed(t, sample("nl"), l))
+
+	assert.Contains(t, got, "Factuurdatum", "the date always shows")
+	assert.NotContains(t, got, "Uw referentie")
+	assert.NotContains(t, got, "Vervaldatum")
+}
+
+func TestCompose_hiddenPaymentText(t *testing.T) {
+	l := style(layouts.StyleClassic)
+	l.HidePaymentText = true
+
+	got := strings.Join(strings.Fields(texts(composed(t, sample("nl"), l))), " ")
+
+	assert.NotContains(t, got, "Graag")
+	assert.Contains(t, got, "Bedankt voor je bestelling", "the notes stay")
 }

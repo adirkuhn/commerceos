@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -62,6 +63,13 @@ func (s *stub) Preview(_ context.Context, in layouts.Input) (*appdocuments.File,
 	}
 	return &appdocuments.File{Name: "factuur-2026-0001.pdf", Data: []byte("%PDF-p")}, nil
 }
+func (s *stub) PreviewImage(_ context.Context, in layouts.Input) (*appdocuments.File, error) {
+	s.gotInput = in
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &appdocuments.File{Name: "preview.png", Data: []byte("\x89PNG-p")}, nil
+}
 
 func serve(t *testing.T, s *stub, method, path, body string) *httptest.ResponseRecorder {
 	t.Helper()
@@ -83,7 +91,8 @@ const input = `{"name":"Shop","style":"modern","accent_color":"#0F766E","font":"
 
 func sample() *layouts.Layout {
 	return &layouts.Layout{ID: layoutID, Name: "Shop", Style: layouts.StyleModern, AccentColor: "#0f766e", Font: layouts.FontSans,
-		LogoSide: layouts.Left, AddressSide: layouts.Left, Footer: "Thanks", IsDefault: true, CreatedAt: stamp, UpdatedAt: stamp}
+		LogoSide: layouts.Left, AddressSide: layouts.Left, Footer: "Thanks", LogoSize: layouts.LogoMedium, TextSize: layouts.TextNormal,
+		IsDefault: true, CreatedAt: stamp, UpdatedAt: stamp}
 }
 
 func TestCreateLayout(t *testing.T) {
@@ -95,7 +104,8 @@ func TestCreateLayout(t *testing.T) {
 	assert.Equal(t, layouts.Input{Name: "Shop", Style: layouts.StyleModern, AccentColor: "#0F766E", Font: layouts.FontSans, LogoSide: layouts.Left,
 		AddressSide: layouts.Left, Footer: "Thanks", Logo: &layouts.Logo{ContentType: "image/png", Data: []byte{0x89, 'P', 'N', 'G'}}}, s.gotInput)
 	assert.JSONEq(t, `{"data":{"id":"`+layoutID+`","name":"Shop","style":"modern","accent_color":"#0f766e","font":"sans","logo_side":"left","address_side":"left",
-		"footer":"Thanks","logo":null,"is_default":true,"created_at":"2026-11-27T09:00:00Z","updated_at":"2026-11-27T09:00:00Z"}}`, w.Body.String())
+		"footer":"Thanks","logo":null,"is_default":true,"logo_size":"medium","text_size":"normal","hidden_details":[],"hidden_facts":[],"hide_payment_text":false,
+		"created_at":"2026-11-27T09:00:00Z","updated_at":"2026-11-27T09:00:00Z"}}`, w.Body.String())
 }
 
 func TestCreateLayout_contractRefusesUnknownStyle(t *testing.T) {
@@ -152,4 +162,44 @@ func TestMakeDefaultAndDelete(t *testing.T) {
 
 	w = serve(t, s, http.MethodDelete, "/api/v1/document-layouts/"+layoutID, "")
 	assert.Equal(t, http.StatusNoContent, w.Code)
+}
+
+func TestPreviewLayout_asAnImage(t *testing.T) {
+	s := &stub{}
+
+	w := serve(t, s, http.MethodPost, "/api/v1/document-layouts/preview?format=png", input)
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "image/png", w.Header().Get("Content-Type"))
+	assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
+	assert.Equal(t, "\x89PNG-p", w.Body.String())
+}
+
+func TestCreateLayout_printOptions(t *testing.T) {
+	s := &stub{out: func() *layouts.Layout {
+		l := sample()
+		l.LogoSide, l.LogoSize, l.TextSize = layouts.Center, layouts.LogoLarge, layouts.TextSmall
+		l.HiddenDetails, l.HiddenFacts, l.HidePaymentText = []layouts.SenderDetail{layouts.DetailPhone}, []layouts.Fact{layouts.FactReference}, true
+		return l
+	}()}
+	body := `{"name":"Shop","style":"modern","accent_color":"#0F766E","font":"sans","logo_side":"center","address_side":"left",
+		"logo_size":"large","text_size":"small","hidden_details":["phone"],"hidden_facts":["reference"],"hide_payment_text":true}`
+
+	w := serve(t, s, http.MethodPost, "/api/v1/document-layouts", body)
+
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	assert.Equal(t, layouts.Center, s.gotInput.LogoSide)
+	assert.Equal(t, layouts.LogoLarge, s.gotInput.LogoSize)
+	assert.Equal(t, layouts.TextSmall, s.gotInput.TextSize)
+	assert.Equal(t, []layouts.SenderDetail{layouts.DetailPhone}, s.gotInput.HiddenDetails)
+	assert.Equal(t, []layouts.Fact{layouts.FactReference}, s.gotInput.HiddenFacts)
+	assert.True(t, s.gotInput.HidePaymentText)
+	var got genlayouts.LayoutResponse
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &got))
+	assert.Equal(t, genlayouts.LogoSide("center"), got.Data.LogoSide)
+	assert.Equal(t, []genlayouts.SenderDetail{"phone"}, got.Data.HiddenDetails)
+	assert.True(t, got.Data.HidePaymentText)
+
+	w = serve(t, &stub{}, http.MethodPost, "/api/v1/document-layouts", strings.Replace(body, `"center","address_side":"left"`, `"left","address_side":"center"`, 1))
+	assert.Equal(t, http.StatusBadRequest, w.Code, "an address is not centred")
 }

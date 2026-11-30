@@ -4,6 +4,7 @@ package layouts
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -102,7 +103,12 @@ func (s *Service) Update(ctx context.Context, id string, in layouts.Input) (*lay
 			Set("logo_side", string(before.LogoSide), string(l.LogoSide)).
 			Set("address_side", string(before.AddressSide), string(l.AddressSide)).
 			Set("footer", before.Footer, l.Footer).
-			Set("has_logo", before.Logo != nil, l.Logo != nil))
+			Set("has_logo", before.Logo != nil, l.Logo != nil).
+			Set("logo_size", string(before.LogoSize), string(l.LogoSize)).
+			Set("text_size", string(before.TextSize), string(l.TextSize)).
+			Set("hidden_details", joined(before.HiddenDetails), joined(l.HiddenDetails)).
+			Set("hidden_facts", joined(before.HiddenFacts), joined(l.HiddenFacts)).
+			Set("hide_payment_text", before.HidePaymentText, l.HidePaymentText))
 	})
 	if err != nil {
 		return nil, fmt.Errorf("updateLayout: %w", err)
@@ -156,4 +162,13 @@ func (s *Service) MakeDefault(ctx context.Context, id string) (*layouts.Layout, 
 		return nil, fmt.Errorf("makeDefaultLayout: %w", err)
 	}
 	return l, nil
+}
+
+// joined writes a set of options as one comma-separated value.
+func joined[T ~string](list []T) string {
+	out := make([]string, len(list))
+	for i, v := range list {
+		out[i] = string(v)
+	}
+	return strings.Join(out, ",")
 }

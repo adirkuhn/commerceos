@@ -26,6 +26,7 @@ require (
 	github.com/testcontainers/testcontainers-go v0.43.0
 	github.com/testcontainers/testcontainers-go/modules/postgres v0.43.0
 	github.com/xuri/excelize/v2 v2.11.0
+	golang.org/x/image v0.38.0
 	google.golang.org/genai v1.67.0
 	gorm.io/driver/postgres v1.5.9
 	gorm.io/gorm v1.25.10

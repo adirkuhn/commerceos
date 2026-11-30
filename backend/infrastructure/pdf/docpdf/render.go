@@ -124,3 +124,6 @@ type Renderer struct{}
 
 func (Renderer) Render(d documents.Document, l layouts.Layout) ([]byte, error) { return Render(d, l) }
 func (Renderer) Filename(d documents.Document) string                          { return Filename(d) }
+func (Renderer) RenderPNG(d documents.Document, l layouts.Layout) ([]byte, error) {
+	return RenderPNG(d, l)
+}

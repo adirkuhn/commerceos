@@ -53,6 +53,11 @@ paths:
     post:
       operationId: previewLayout
       summary: A sample invoice from the shop in the layout as it is being edited
+      parameters:
+        - name: format
+          in: query
+          description: pdf (the default) or png -- the first page as an image, which every browser shows.
+          schema: { type: string, enum: [pdf, png] }
       requestBody:
         required: true
         content:
@@ -63,6 +68,8 @@ paths:
           description: The PDF.
           content:
             application/pdf:
+              schema: { type: string, format: binary }
+            image/png:
               schema: { type: string, format: binary }
         '422': { $ref: '#/components/responses/Error' }
 
@@ -137,13 +144,28 @@ components:
     LayoutStyle:
       type: string
       enum: [classic, modern, compact]
-      description: classic -- the shop's name large, thin rules; modern -- a band in the accent colour; compact -- small type, tight lines.
+      description: classic -- dark headings and rules, the accent tints the total; modern -- title, headings and rules in the accent, a strip across the top; compact -- smaller type, tighter lines.
     LayoutFont:
       type: string
       enum: [sans, serif]
     LayoutSide:
       type: string
       enum: [left, right]
+    LogoSide:
+      type: string
+      enum: [left, center, right]
+    LogoSize:
+      type: string
+      enum: [small, medium, large]
+    TextSize:
+      type: string
+      enum: [small, normal, large]
+    SenderDetail:
+      type: string
+      enum: [email, phone, website, coc, vat, iban, bic]
+    DocumentFact:
+      type: string
+      enum: [due_date, valid_until, credits, reference]
 
     Logo:
       type: object
@@ -160,18 +182,29 @@ components:
         style: { $ref: '#/components/schemas/LayoutStyle' }
         accent_color: { type: string, pattern: '^#[0-9a-fA-F]{6}$' }
         font: { $ref: '#/components/schemas/LayoutFont' }
-        logo_side: { $ref: '#/components/schemas/LayoutSide' }
+        logo_side: { $ref: '#/components/schemas/LogoSide' }
         address_side: { $ref: '#/components/schemas/LayoutSide', description: Left fits a window envelope. }
         footer: { type: string, maxLength: 500 }
         logo:
           allOf: [{ $ref: '#/components/schemas/Logo' }]
           nullable: true
+        logo_size: { $ref: '#/components/schemas/LogoSize' }
+        text_size: { $ref: '#/components/schemas/TextSize' }
+        hidden_details:
+          type: array
+          description: The shop's details left off the page; empty prints them all.
+          items: { $ref: '#/components/schemas/SenderDetail' }
+        hidden_facts:
+          type: array
+          description: The facts left out of the row under the title; the document's date always shows.
+          items: { $ref: '#/components/schemas/DocumentFact' }
+        hide_payment_text: { type: boolean, description: Leave out how to pay at the end of an invoice. }
 
     Layout:
       allOf:
         - $ref: '#/components/schemas/LayoutInput'
         - type: object
-          required: [id, is_default, logo, footer, created_at, updated_at]
+          required: [id, is_default, logo, footer, logo_size, text_size, hidden_details, hidden_facts, hide_payment_text, created_at, updated_at]
           properties:
             id: { type: string }
             is_default: { type: boolean }

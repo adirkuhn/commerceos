@@ -45,6 +45,9 @@ const maxMessage = 10000
 type Renderer interface {
 	Render(d documents.Document, l layouts.Layout) ([]byte, error)
 	Filename(d documents.Document) string
+	// RenderPNG draws the first page as an image (the layout editor's
+	// preview).
+	RenderPNG(d documents.Document, l layouts.Layout) ([]byte, error)
 }
 
 // Each reader runs in a transaction of its own (another module's use case).
@@ -224,24 +227,47 @@ func (s *Service) SendQuote(ctx context.Context, id string, in SendInput) error 
 
 // Preview draws a sample invoice from the shop in a layout being edited.
 func (s *Service) Preview(ctx context.Context, in layouts.Input) (*File, error) {
-	l, err := layouts.New(tenant.IDFromContext(ctx), in, time.Now())
+	d, l, err := s.previewSample(ctx, in)
 	if err != nil {
 		return nil, fmt.Errorf("previewLayout: %w", err)
 	}
-	company, err := s.d.Company.Execute(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("previewLayout: %w", err)
-	}
-	shop, err := s.d.Shop.Execute(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("previewLayout: %w", err)
-	}
-	d := sample(documents.SenderFrom(*company), string(shop.Language), shop.DefaultCurrency)
 	data, err := s.d.Renderer.Render(d, *l)
 	if err != nil {
 		return nil, fmt.Errorf("previewLayout: %w", err)
 	}
 	return &File{Name: s.d.Renderer.Filename(d), Data: data}, nil
+}
+
+// PreviewImage is Preview's first page as a PNG, which every browser
+// shows (a PDF in a frame is not shown everywhere).
+func (s *Service) PreviewImage(ctx context.Context, in layouts.Input) (*File, error) {
+	d, l, err := s.previewSample(ctx, in)
+	if err != nil {
+		return nil, fmt.Errorf("previewLayoutImage: %w", err)
+	}
+	data, err := s.d.Renderer.RenderPNG(d, *l)
+	if err != nil {
+		return nil, fmt.Errorf("previewLayoutImage: %w", err)
+	}
+	return &File{Name: "preview.png", Data: data}, nil
+}
+
+// previewSample is the layout being edited and a sample invoice from the
+// shop in it.
+func (s *Service) previewSample(ctx context.Context, in layouts.Input) (documents.Document, *layouts.Layout, error) {
+	l, err := layouts.New(tenant.IDFromContext(ctx), in, time.Now())
+	if err != nil {
+		return documents.Document{}, nil, err
+	}
+	company, err := s.d.Company.Execute(ctx)
+	if err != nil {
+		return documents.Document{}, nil, err
+	}
+	shop, err := s.d.Shop.Execute(ctx)
+	if err != nil {
+		return documents.Document{}, nil, err
+	}
+	return sample(documents.SenderFrom(*company), string(shop.Language), shop.DefaultCurrency), l, nil
 }
 
 func (s *Service) invoiceDocument(ctx context.Context, id string) (documents.Document, *string, error) {

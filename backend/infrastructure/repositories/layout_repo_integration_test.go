@@ -110,3 +110,50 @@ func TestLayoutRepo_Integration_aDocumentsLayout(t *testing.T) {
 		return nil
 	}))
 }
+
+func TestLayoutRepo_Integration_printOptions(t *testing.T) {
+	_, dsn := newIntegrationDBAndDSN(t)
+	db := newAppRoleDB(t, dsn)
+	repo := repositories.NewLayoutRepo(db)
+	tenantID, ctx := newTestTenant()
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	in := layouts.Presets()[1]
+	in.LogoSide, in.LogoSize, in.TextSize = layouts.Center, layouts.LogoLarge, layouts.TextSmall
+	in.HiddenDetails = []layouts.SenderDetail{layouts.DetailWebsite, layouts.DetailPhone}
+	in.HiddenFacts = []layouts.Fact{layouts.FactReference}
+	in.HidePaymentText = true
+	l, err := layouts.New(tenantID, in, now)
+	require.NoError(t, err)
+	plain, err := layouts.New(tenantID, layouts.Presets()[0], now)
+	require.NoError(t, err)
+
+	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		require.NoError(t, repo.Create(ctx, l))
+		require.NoError(t, repo.Create(ctx, plain))
+
+		got, err := repo.Get(ctx, l.ID)
+		require.NoError(t, err)
+		assert.Equal(t, layouts.Center, got.LogoSide)
+		assert.Equal(t, layouts.LogoLarge, got.LogoSize)
+		assert.Equal(t, layouts.TextSmall, got.TextSize)
+		assert.Equal(t, []layouts.SenderDetail{layouts.DetailPhone, layouts.DetailWebsite}, got.HiddenDetails)
+		assert.Equal(t, []layouts.Fact{layouts.FactReference}, got.HiddenFacts)
+		assert.True(t, got.HidePaymentText)
+
+		in.HiddenDetails, in.HiddenFacts, in.HidePaymentText, in.LogoSize = nil, nil, false, layouts.LogoSmall
+		require.NoError(t, got.Revise(in, now))
+		require.NoError(t, repo.Update(ctx, got))
+		again, err := repo.Get(ctx, l.ID)
+		require.NoError(t, err)
+		assert.Empty(t, again.HiddenDetails)
+		assert.Empty(t, again.HiddenFacts)
+		assert.False(t, again.HidePaymentText)
+		assert.Equal(t, layouts.LogoSmall, again.LogoSize)
+
+		other, err := repo.Get(ctx, plain.ID)
+		require.NoError(t, err)
+		assert.Equal(t, layouts.LogoMedium, other.LogoSize)
+		assert.True(t, other.ShowsDetail(layouts.DetailIBAN))
+		return nil
+	}))
+}

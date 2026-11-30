@@ -31,6 +31,7 @@ type service interface {
 
 type previewer interface {
 	Preview(ctx context.Context, in layouts.Input) (*appdocuments.File, error)
+	PreviewImage(ctx context.Context, in layouts.Input) (*appdocuments.File, error)
 }
 
 type Handler struct {
@@ -66,7 +67,7 @@ func (h *Handler) ListLayoutPresets(c *gin.Context) {
 	for i, p := range presets {
 		footer := p.Footer
 		data[i] = genlayouts.LayoutInput{Name: p.Name, Style: genlayouts.LayoutStyle(p.Style), AccentColor: p.AccentColor, Font: genlayouts.LayoutFont(p.Font),
-			LogoSide: genlayouts.LayoutSide(p.LogoSide), AddressSide: genlayouts.LayoutSide(p.AddressSide), Footer: &footer}
+			LogoSide: genlayouts.LogoSide(p.LogoSide), AddressSide: genlayouts.LayoutSide(p.AddressSide), Footer: &footer}
 	}
 	c.JSON(http.StatusOK, genlayouts.LayoutPresetsResponse{Data: &data})
 }
@@ -85,9 +86,19 @@ func (h *Handler) CreateLayout(c *gin.Context) {
 	c.JSON(http.StatusCreated, genlayouts.LayoutResponse{Data: &data})
 }
 
-func (h *Handler) PreviewLayout(c *gin.Context) {
+func (h *Handler) PreviewLayout(c *gin.Context, params genlayouts.PreviewLayoutParams) {
 	in, ok := bind(c)
 	if !ok {
+		return
+	}
+	if params.Format != nil && *params.Format == genlayouts.Png {
+		f, err := h.preview.PreviewImage(c.Request.Context(), in)
+		if err != nil {
+			fail(c, err)
+			return
+		}
+		c.Header("Cache-Control", "no-store")
+		c.Data(http.StatusOK, "image/png", f.Data)
 		return
 	}
 	f, err := h.preview.Preview(c.Request.Context(), in)
@@ -148,13 +159,38 @@ func bind(c *gin.Context) (layouts.Input, bool) {
 	if req.Logo != nil {
 		in.Logo = &layouts.Logo{ContentType: string(req.Logo.ContentType), Data: req.Logo.Data}
 	}
+	if req.LogoSize != nil {
+		in.LogoSize = layouts.LogoSize(*req.LogoSize)
+	}
+	if req.TextSize != nil {
+		in.TextSize = layouts.TextSize(*req.TextSize)
+	}
+	if req.HiddenDetails != nil {
+		for _, d := range *req.HiddenDetails {
+			in.HiddenDetails = append(in.HiddenDetails, layouts.SenderDetail(d))
+		}
+	}
+	if req.HiddenFacts != nil {
+		for _, f := range *req.HiddenFacts {
+			in.HiddenFacts = append(in.HiddenFacts, layouts.Fact(f))
+		}
+	}
+	in.HidePaymentText = req.HidePaymentText != nil && *req.HidePaymentText
 	return in, true
 }
 
 func toGen(l layouts.Layout) genlayouts.Layout {
 	out := genlayouts.Layout{Id: l.ID, Name: l.Name, Style: genlayouts.LayoutStyle(l.Style), AccentColor: l.AccentColor, Font: genlayouts.LayoutFont(l.Font),
-		LogoSide: genlayouts.LayoutSide(l.LogoSide), AddressSide: genlayouts.LayoutSide(l.AddressSide), Footer: l.Footer,
+		LogoSide: genlayouts.LogoSide(l.LogoSide), AddressSide: genlayouts.LayoutSide(l.AddressSide), Footer: l.Footer,
+		LogoSize: genlayouts.LogoSize(l.LogoSize), TextSize: genlayouts.TextSize(l.TextSize), HidePaymentText: l.HidePaymentText,
+		HiddenDetails: []genlayouts.SenderDetail{}, HiddenFacts: []genlayouts.DocumentFact{},
 		IsDefault: l.IsDefault, CreatedAt: l.CreatedAt, UpdatedAt: l.UpdatedAt}
+	for _, d := range l.HiddenDetails {
+		out.HiddenDetails = append(out.HiddenDetails, genlayouts.SenderDetail(d))
+	}
+	for _, f := range l.HiddenFacts {
+		out.HiddenFacts = append(out.HiddenFacts, genlayouts.DocumentFact(f))
+	}
 	if l.Logo != nil {
 		out.Logo = &genlayouts.Logo{ContentType: genlayouts.LogoContentType(l.Logo.ContentType), Data: l.Logo.Data}
 	}
@@ -169,7 +205,9 @@ func fail(c *gin.Context, err error) {
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
 	case errors.Is(err, layouts.ErrNameRequired), errors.Is(err, layouts.ErrNameTooLong), errors.Is(err, layouts.ErrInvalidStyle),
 		errors.Is(err, layouts.ErrInvalidColor), errors.Is(err, layouts.ErrInvalidFont), errors.Is(err, layouts.ErrInvalidSide),
-		errors.Is(err, layouts.ErrFooterTooLong), errors.Is(err, layouts.ErrInvalidLogo), errors.Is(err, layouts.ErrLogoTooLarge):
+		errors.Is(err, layouts.ErrFooterTooLong), errors.Is(err, layouts.ErrInvalidLogo), errors.Is(err, layouts.ErrLogoTooLarge),
+		errors.Is(err, layouts.ErrInvalidLogoSize), errors.Is(err, layouts.ErrInvalidTextSize), errors.Is(err, layouts.ErrInvalidDetail),
+		errors.Is(err, layouts.ErrInvalidFact):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	default:
 		log.Printf("layouts: %v", err)

@@ -20,6 +20,30 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for DocumentFact.
+const (
+	Credits    DocumentFact = "credits"
+	DueDate    DocumentFact = "due_date"
+	Reference  DocumentFact = "reference"
+	ValidUntil DocumentFact = "valid_until"
+)
+
+// Valid indicates whether the value is a known member of the DocumentFact enum.
+func (e DocumentFact) Valid() bool {
+	switch e {
+	case Credits:
+		return true
+	case DueDate:
+		return true
+	case Reference:
+		return true
+	case ValidUntil:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LayoutFont.
 const (
 	Sans  LayoutFont = "sans"
@@ -40,16 +64,16 @@ func (e LayoutFont) Valid() bool {
 
 // Defines values for LayoutSide.
 const (
-	Left  LayoutSide = "left"
-	Right LayoutSide = "right"
+	LayoutSideLeft  LayoutSide = "left"
+	LayoutSideRight LayoutSide = "right"
 )
 
 // Valid indicates whether the value is a known member of the LayoutSide enum.
 func (e LayoutSide) Valid() bool {
 	switch e {
-	case Left:
+	case LayoutSideLeft:
 		return true
-	case Right:
+	case LayoutSideRight:
 		return true
 	default:
 		return false
@@ -95,6 +119,123 @@ func (e LogoContentType) Valid() bool {
 	}
 }
 
+// Defines values for LogoSide.
+const (
+	LogoSideCenter LogoSide = "center"
+	LogoSideLeft   LogoSide = "left"
+	LogoSideRight  LogoSide = "right"
+)
+
+// Valid indicates whether the value is a known member of the LogoSide enum.
+func (e LogoSide) Valid() bool {
+	switch e {
+	case LogoSideCenter:
+		return true
+	case LogoSideLeft:
+		return true
+	case LogoSideRight:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LogoSize.
+const (
+	LogoSizeLarge  LogoSize = "large"
+	LogoSizeMedium LogoSize = "medium"
+	LogoSizeSmall  LogoSize = "small"
+)
+
+// Valid indicates whether the value is a known member of the LogoSize enum.
+func (e LogoSize) Valid() bool {
+	switch e {
+	case LogoSizeLarge:
+		return true
+	case LogoSizeMedium:
+		return true
+	case LogoSizeSmall:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SenderDetail.
+const (
+	Bic     SenderDetail = "bic"
+	Coc     SenderDetail = "coc"
+	Email   SenderDetail = "email"
+	Iban    SenderDetail = "iban"
+	Phone   SenderDetail = "phone"
+	Vat     SenderDetail = "vat"
+	Website SenderDetail = "website"
+)
+
+// Valid indicates whether the value is a known member of the SenderDetail enum.
+func (e SenderDetail) Valid() bool {
+	switch e {
+	case Bic:
+		return true
+	case Coc:
+		return true
+	case Email:
+		return true
+	case Iban:
+		return true
+	case Phone:
+		return true
+	case Vat:
+		return true
+	case Website:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TextSize.
+const (
+	TextSizeLarge  TextSize = "large"
+	TextSizeNormal TextSize = "normal"
+	TextSizeSmall  TextSize = "small"
+)
+
+// Valid indicates whether the value is a known member of the TextSize enum.
+func (e TextSize) Valid() bool {
+	switch e {
+	case TextSizeLarge:
+		return true
+	case TextSizeNormal:
+		return true
+	case TextSizeSmall:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PreviewLayoutParamsFormat.
+const (
+	Pdf PreviewLayoutParamsFormat = "pdf"
+	Png PreviewLayoutParamsFormat = "png"
+)
+
+// Valid indicates whether the value is a known member of the PreviewLayoutParamsFormat enum.
+func (e PreviewLayoutParamsFormat) Valid() bool {
+	switch e {
+	case Pdf:
+		return true
+	case Png:
+		return true
+	default:
+		return false
+	}
+}
+
+// DocumentFact defines model for DocumentFact.
+type DocumentFact string
+
 // ErrorResponse defines model for ErrorResponse.
 type ErrorResponse struct {
 	Data  interface{} `json:"data,omitempty"`
@@ -111,14 +252,25 @@ type Layout struct {
 	CreatedAt   time.Time  `json:"created_at"`
 	Font        LayoutFont `json:"font"`
 	Footer      string     `json:"footer"`
-	Id          string     `json:"id"`
-	IsDefault   bool       `json:"is_default"`
-	Logo        *Logo      `json:"logo"`
-	LogoSide    LayoutSide `json:"logo_side"`
-	Name        string     `json:"name"`
 
-	// Style classic -- the shop's name large, thin rules; modern -- a band in the accent colour; compact -- small type, tight lines.
+	// HiddenDetails The shop's details left off the page; empty prints them all.
+	HiddenDetails []SenderDetail `json:"hidden_details"`
+
+	// HiddenFacts The facts left out of the row under the title; the document's date always shows.
+	HiddenFacts []DocumentFact `json:"hidden_facts"`
+
+	// HidePaymentText Leave out how to pay at the end of an invoice.
+	HidePaymentText bool     `json:"hide_payment_text"`
+	Id              string   `json:"id"`
+	IsDefault       bool     `json:"is_default"`
+	Logo            *Logo    `json:"logo"`
+	LogoSide        LogoSide `json:"logo_side"`
+	LogoSize        LogoSize `json:"logo_size"`
+	Name            string   `json:"name"`
+
+	// Style classic -- dark headings and rules, the accent tints the total; modern -- title, headings and rules in the accent, a strip across the top; compact -- smaller type, tighter lines.
 	Style     LayoutStyle `json:"style"`
+	TextSize  TextSize    `json:"text_size"`
 	UpdatedAt time.Time   `json:"updated_at"`
 }
 
@@ -131,12 +283,23 @@ type LayoutInput struct {
 	AddressSide LayoutSide `json:"address_side"`
 	Font        LayoutFont `json:"font"`
 	Footer      *string    `json:"footer,omitempty"`
-	Logo        *Logo      `json:"logo,omitempty"`
-	LogoSide    LayoutSide `json:"logo_side"`
-	Name        string     `json:"name"`
 
-	// Style classic -- the shop's name large, thin rules; modern -- a band in the accent colour; compact -- small type, tight lines.
-	Style LayoutStyle `json:"style"`
+	// HiddenDetails The shop's details left off the page; empty prints them all.
+	HiddenDetails *[]SenderDetail `json:"hidden_details,omitempty"`
+
+	// HiddenFacts The facts left out of the row under the title; the document's date always shows.
+	HiddenFacts *[]DocumentFact `json:"hidden_facts,omitempty"`
+
+	// HidePaymentText Leave out how to pay at the end of an invoice.
+	HidePaymentText *bool     `json:"hide_payment_text,omitempty"`
+	Logo            *Logo     `json:"logo,omitempty"`
+	LogoSide        LogoSide  `json:"logo_side"`
+	LogoSize        *LogoSize `json:"logo_size,omitempty"`
+	Name            string    `json:"name"`
+
+	// Style classic -- dark headings and rules, the accent tints the total; modern -- title, headings and rules in the accent, a strip across the top; compact -- smaller type, tighter lines.
+	Style    LayoutStyle `json:"style"`
+	TextSize *TextSize   `json:"text_size,omitempty"`
 }
 
 // LayoutListResponse defines model for LayoutListResponse.
@@ -160,7 +323,7 @@ type LayoutResponse struct {
 // LayoutSide defines model for LayoutSide.
 type LayoutSide string
 
-// LayoutStyle classic -- the shop's name large, thin rules; modern -- a band in the accent colour; compact -- small type, tight lines.
+// LayoutStyle classic -- dark headings and rules, the accent tints the total; modern -- title, headings and rules in the accent, a strip across the top; compact -- smaller type, tighter lines.
 type LayoutStyle string
 
 // Logo defines model for Logo.
@@ -174,11 +337,32 @@ type Logo struct {
 // LogoContentType defines model for Logo.ContentType.
 type LogoContentType string
 
+// LogoSide defines model for LogoSide.
+type LogoSide string
+
+// LogoSize defines model for LogoSize.
+type LogoSize string
+
+// SenderDetail defines model for SenderDetail.
+type SenderDetail string
+
+// TextSize defines model for TextSize.
+type TextSize string
+
 // Id defines model for id.
 type Id = openapi_types.UUID
 
 // Error defines model for Error.
 type Error = ErrorResponse
+
+// PreviewLayoutParams defines parameters for PreviewLayout.
+type PreviewLayoutParams struct {
+	// Format pdf (the default) or png -- the first page as an image, which every browser shows.
+	Format *PreviewLayoutParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+}
+
+// PreviewLayoutParamsFormat defines parameters for PreviewLayout.
+type PreviewLayoutParamsFormat string
 
 // CreateLayoutJSONRequestBody defines body for CreateLayout for application/json ContentType.
 type CreateLayoutJSONRequestBody = LayoutInput
@@ -202,7 +386,7 @@ type ServerInterface interface {
 	ListLayoutPresets(c *gin.Context)
 	// PreviewLayout A sample invoice from the shop in the layout as it is being edited
 	// (POST /document-layouts/preview)
-	PreviewLayout(c *gin.Context)
+	PreviewLayout(c *gin.Context, params PreviewLayoutParams)
 	// DeleteLayout Delete a layout; its documents print in the default
 	// (DELETE /document-layouts/{id})
 	DeleteLayout(c *gin.Context, id Id)
@@ -268,6 +452,20 @@ func (siw *ServerInterfaceWrapper) ListLayoutPresets(c *gin.Context) {
 // PreviewLayout operation middleware
 func (siw *ServerInterfaceWrapper) PreviewLayout(c *gin.Context) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PreviewLayoutParams
+
+	// ------------- Optional query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "format", c.Request.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter format: %w", err), http.StatusBadRequest)
+		return
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -275,7 +473,7 @@ func (siw *ServerInterfaceWrapper) PreviewLayout(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.PreviewLayout(c)
+	siw.Handler.PreviewLayout(c, params)
 }
 
 // DeleteLayout operation middleware
@@ -420,30 +618,37 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"3Fhbb9u4Ev4rA7ZAX+hL0rQ4VZ7SpjknONlNsEmwWBRZg5bGNhuJVEnKWSPQf18MKcmSrSRum72+BIpE",
-	"zuWbb74hfc9ineVaoXKWRfcsF0Zk6ND4/2Ti/yoWsVy4BeNMiQxZRB84M/ilkAYTFjlTIGc2XmAmaMdM",
-	"m0w4FrGi8CvdKqdd1hmp5qwsS9psc60sej8fjdGGHmKtHCpHjyLPUxkLJ7UafbZa0bu1h5cGZyxiL0br",
-	"8Efhqx15az9V9oO3BG1sZE7GWMTQu6P31ZYmhmYXQWF0jsbJEGIinHesijQV0xRD0iWvjG2tj3XirWyk",
-	"zlmG1op537eyAUpPP2Ps+t5wdiZWuggIpen5jEWfHkcjrD9VeUHbt8I0KBwmE+E6dUuEw4GTGW4Xj1es",
-	"2H5tJwnORJG61uep1ikKRd+LPPlKV2WbY58C6VpeOEv1XDPOZlo7NIy3s+n4u9nC8aZB8kQHvqEqMvJi",
-	"hbKMM4tGzlob13m2Ad0qu4hjVG4S67QihXAODZHu1xefxoN3YjA7Gpzc3L8tX/ZBK5LEoLUTKwN7ni7s",
-	"Ja0sCYOQxtM7fMJlg1p0zzLx2xmquVuw6M143BOWx3l3xtHq8oZv9wrZ+Ybcguh04vxPX5jWrdJdTful",
-	"mwzzjmo7vFvMCuJ2Ehv1unmwW8+kdU9Li3SY2d3CZ2tlEMaIFWsL0QbsD4vIhUGLzj5rZLXQPEN4T8e1",
-	"G1Bf7/myomitCSnOqPJGzhfuEU24rPnXHTdxKqyVMQwG4BYIdqHzVxaIa5AKM0cObiEVmCJFewiZTtAo",
-	"WixgKlQCUvltgYxAZCzMIVDGIna0zmYiTYFi4uAoREilQjtkvEmgCoFxFsyTVgYD/elU/b450vxwnoTl",
-	"a3RkJuY4ytWc5Nk/f85x3mu4LlwXoPfC4tuDQxAOMm0dvNnbh/+/B61ihARpkiZD33/VyJiu3NPTohNt",
-	"5Xm7Q2mXVDO9HdT/9B2IulhSLbWM0XKIDSbSgdIOLVB5vhT+MdX6FrSCXORoItpJZOAgVLdyHASQkHC4",
-	"W6BBX1pSFG+L/okL63SG5pWFSl1grrn/TDtJs4dwtUCYSWMdpJ55VaSQiVu0IC1IZ6Gak4cgINFxkVEQ",
-	"mVhBLuNbEEq7BZn6WbqFt6BWlTHeLLeQG6lcTcHgMfeqQQVx0hHf2QedZWhiPL+E49pR6AgLRxenjLMl",
-	"Ghtg3RuOiQg6RyVyySL2ejgevmbcHzA9zUa190EIx7+co59uREd/JDxNWMRIVis/bONEuT8eP9t5skfD",
-	"ew6V+jacKIssE2bFIna17vUqEe5RrMoS0CQscm17kvvgzzKVigVqo3XvdbJ65sQqxe72TzWwNzDde2bX",
-	"j+FZneUIoIP9/YfsNQGGU/9GCY4SapqA/mFbfAOTpxjrDDvN4g1sMXAUOL8LE6uZ+sfzcXN470rJKqVa",
-	"MawTxlmYGZ1x0AohRxO062EolhLv/HjoJe5FWPD3Yu5j6OfJrOt5PWikIuB6L7BdqAnZi+OT4ffRFazI",
-	"8hTrceOr0tC2VuFa8Ym3JPVTlGoONJWoW3prdi+TMky4FF3PCeVg/A7Ojn45v76aHH88Obo+u5qc/ji5",
-	"vvwIM206onW3kCmCHx1rJhkEOiHRSOhS4dj7azGhU5OD7UBCgKHpw/edUKTV774N8xBiSyW8GPTPv0Yj",
-	"eL8K/BfdQ7mO/0TlpLb/Ovw6iJwrbA4Cd9ItPCL+BkizqvX70APXwPWSkUz8PbC6KXfBuvbX83+OSvz1",
-	"VfoOZbkUSwS9RNMQ/RGlGLV+xvm2evfOhR/ELR4Hy/+CLqFs6N5m28eKWiUbiEv/Q9Kyhq8wKYvYSORy",
-	"tNxj5U35ewAAAP//",
+	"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",
+	"AP//",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

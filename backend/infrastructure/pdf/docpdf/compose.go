@@ -28,8 +28,6 @@ const (
 	rightWindowX = pageW - margin - windowW
 	senderW      = 62.0
 	senderRightX = pageW - margin - senderW
-	logoMaxW     = 50.0
-	logoMaxH     = 20.0
 	titleMinTop  = 98.0
 	bodyBottom   = 272.0
 	footerRule   = 280.0
@@ -69,6 +67,17 @@ type item struct {
 	lineW float64
 }
 
+// logoBox is the most room a logo of the size takes, in millimetres.
+func logoBox(size layouts.LogoSize) (w, h float64) {
+	switch size {
+	case layouts.LogoSmall:
+		return 35, 12
+	case layouts.LogoLarge:
+		return 70, 30
+	}
+	return 50, 20
+}
+
 // logoSize reports a logo's size in pixels, or false when it cannot be
 // read (it is then left out).
 type logoSize func(*layouts.Logo) (w, h float64, ok bool)
@@ -104,6 +113,12 @@ func build(d documents.Document, l layouts.Layout, logo logoSize) ([][]item, *fp
 	}
 	if l.Style == layouts.StyleCompact {
 		c.size -= 1
+	}
+	switch l.TextSize {
+	case layouts.TextSmall:
+		c.size -= 1
+	case layouts.TextLarge:
+		c.size += 1
 	}
 	c.strong = inkColor
 	if l.Style == layouts.StyleModern {
@@ -213,21 +228,25 @@ func (c *composer) head() {
 	if c.l.AddressSide == layouts.Right {
 		addressX, senderX = rightWindowX, margin
 	}
-	logoBottom, logoX := 0.0, -1.0
+	logoBottom, logoX, logoW := 0.0, -1.0, 0.0
 	if c.l.Logo != nil {
 		if pw, ph, ok := c.logo(c.l.Logo); ok {
-			scale := min(logoMaxW/pw, logoMaxH/ph)
+			maxW, maxH := logoBox(c.l.LogoSize)
+			scale := min(maxW/pw, maxH/ph)
 			w, h := pw*scale, ph*scale
 			x := margin
-			if c.l.LogoSide == layouts.Right {
+			switch c.l.LogoSide {
+			case layouts.Right:
 				x = pageW - margin - w
+			case layouts.Center:
+				x = (pageW - w) / 2
 			}
 			c.add(item{kind: imageItem, x: x, y: top, w: w, h: h})
-			logoBottom, logoX = top+h, x
+			logoBottom, logoX, logoW = top+h, x, w
 		}
 	}
 
-	senderEnd := c.sender(senderX, logoBottom, logoX)
+	senderEnd := c.sender(senderX, logoBottom, logoX, logoW)
 	addressEnd := c.recipient(addressX)
 
 	c.y = max(senderEnd+8, addressEnd+12, titleMinTop)
@@ -252,9 +271,9 @@ func (c *composer) head() {
 
 // sender writes the shop's details in their column, under a logo on the
 // same side; it returns where they end.
-func (c *composer) sender(x, logoBottom, logoX float64) float64 {
+func (c *composer) sender(x, logoBottom, logoX, logoW float64) float64 {
 	y := top
-	if logoBottom > 0 && logoX >= x-0.01 && logoX < x+senderW {
+	if logoBottom > 0 && logoX < x+senderW && logoX+logoW > x {
 		y = logoBottom + 4
 	}
 	s := c.d.Sender
@@ -278,14 +297,15 @@ func (c *composer) sender(x, logoBottom, logoX float64) float64 {
 		}
 	}
 	group(s.Lines...)
-	group(s.Email, s.Phone, s.Website)
-	labelled := func(label, v string) string {
-		if strings.TrimSpace(v) == "" {
+	shown := func(d layouts.SenderDetail, label, v string) string {
+		if strings.TrimSpace(v) == "" || !c.l.ShowsDetail(d) {
 			return ""
 		}
-		return label + " " + v
+		return strings.TrimSpace(label + " " + v)
 	}
-	group(labelled(c.lb.coc, s.ChamberOfCommerce), labelled(c.lb.vatNumber, s.VATNumber), labelled(c.lb.iban, s.IBAN), labelled(c.lb.bic, s.BIC))
+	group(shown(layouts.DetailEmail, "", s.Email), shown(layouts.DetailPhone, "", s.Phone), shown(layouts.DetailWebsite, "", s.Website))
+	group(shown(layouts.DetailCoC, c.lb.coc, s.ChamberOfCommerce), shown(layouts.DetailVAT, c.lb.vatNumber, s.VATNumber),
+		shown(layouts.DetailIBAN, c.lb.iban, s.IBAN), shown(layouts.DetailBIC, c.lb.bic, s.BIC))
 	return y
 }
 
@@ -311,18 +331,18 @@ func (c *composer) recipient(x float64) float64 {
 func (c *composer) facts() {
 	type fact struct{ label, value string }
 	var facts []fact
-	add := func(label, value string) {
-		if value != "" {
+	add := func(f layouts.Fact, label, value string) {
+		if value != "" && (f == "" || c.l.ShowsFact(f)) {
 			facts = append(facts, fact{label, value})
 		}
 	}
-	add(c.lb.dateOf(c.d.Kind), date(c.d.Date))
+	add("", c.lb.dateOf(c.d.Kind), date(c.d.Date))
 	if c.d.Payable {
-		add(c.lb.dueDate, date(c.d.DueDate))
+		add(layouts.FactDueDate, c.lb.dueDate, date(c.d.DueDate))
 	}
-	add(c.lb.validUntil, date(c.d.ValidUntil))
-	add(c.lb.credits, c.d.CreditsNumber)
-	add(c.lb.reference, c.d.Reference)
+	add(layouts.FactValidUntil, c.lb.validUntil, date(c.d.ValidUntil))
+	add(layouts.FactCredits, c.lb.credits, c.d.CreditsNumber)
+	add(layouts.FactReference, c.lb.reference, c.d.Reference)
 	if len(facts) == 0 {
 		return
 	}
@@ -439,7 +459,7 @@ func (c *composer) closing() {
 		paras = append(paras, c.d.Notes)
 	}
 	s := c.d.Sender
-	if c.d.Payable && !c.d.Draft && s.IBAN != "" {
+	if c.d.Payable && !c.d.Draft && s.IBAN != "" && c.l.ShowsPaymentText() {
 		to := s.IBAN
 		if holder := firstNonEmpty(s.BankAccountName, s.LegalName); holder != "" {
 			to += " (" + holder + ")"
