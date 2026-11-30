@@ -124,6 +124,8 @@ func (i Invoice) CreditNote() (Invoice, error) {
 		return Invoice{}, ErrNotIssued
 	case i.IsCreditNote():
 		return Invoice{}, ErrCreditOfCreditNote
+	case i.External:
+		return Invoice{}, ErrExternalNotHere
 	case i.creditable() <= 0:
 		return Invoice{}, ErrNothingToCredit
 	}

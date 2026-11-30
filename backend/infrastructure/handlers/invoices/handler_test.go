@@ -37,6 +37,10 @@ type stubService struct {
 	gotSubID  string
 	gotLayout *string
 	calls     []string
+	ext       appinvoices.ExternalInput
+	upload    *appinvoices.Upload
+	dropFile  bool
+	original  *appinvoices.Original
 }
 
 func (s *stubService) SetLayout(_ context.Context, id string, layoutID *string) (*invoices.Invoice, error) {

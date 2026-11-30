@@ -249,6 +249,10 @@ func (s *Service) invoiceDocument(ctx context.Context, id string) (documents.Doc
 	if err != nil {
 		return documents.Document{}, nil, err
 	}
+	if inv.External {
+		// Its own paper is the original, made elsewhere.
+		return documents.Document{}, nil, invoices.ErrExternalNotHere
+	}
 	sender, err := s.sender(ctx)
 	if err != nil {
 		return documents.Document{}, nil, err

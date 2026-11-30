@@ -120,6 +120,10 @@ type Invoice struct {
 	LayoutID *string
 	// RecurringID is the recurring invoice that made it, if one did.
 	RecurringID *string
+	// External: made outside the shop and recorded here (RecordExternal);
+	// File is its original, if one was attached.
+	External bool
+	File     *ExternalFile
 	Lines    []Line
 	// CreditsInvoiceID makes this a credit note for that invoice, whose
 	// number is CreditsNumber (read only).
@@ -161,6 +165,20 @@ func (i Invoice) ValidateDraft() error {
 // Issue numbers and dates a complete draft: today unless a date was
 // chosen, due after the payment term.
 func (i *Invoice) Issue(number string, today time.Time) error {
+	if err := i.complete(); err != nil {
+		return err
+	}
+	issued := dateOf(today)
+	if i.IssueDate != nil {
+		issued = dateOf(*i.IssueDate)
+	}
+	due := issued.AddDate(0, 0, i.PaymentTermDays)
+	i.Number, i.Status, i.IssueDate, i.DueDate = number, Issued, &issued, &due
+	return nil
+}
+
+// complete checks a draft has all an issued invoice needs.
+func (i Invoice) complete() error {
 	if i.Status != Draft {
 		return ErrNotDraft
 	}
@@ -181,12 +199,6 @@ func (i *Invoice) Issue(number string, today time.Time) error {
 			return ErrLineVATMissing
 		}
 	}
-	issued := dateOf(today)
-	if i.IssueDate != nil {
-		issued = dateOf(*i.IssueDate)
-	}
-	due := issued.AddDate(0, 0, i.PaymentTermDays)
-	i.Number, i.Status, i.IssueDate, i.DueDate = number, Issued, &issued, &due
 	return nil
 }
 
@@ -259,6 +271,9 @@ type Filter struct {
 	RecurringID string
 	// Query matches the number, the billed name or the reference.
 	Query string
+	// External narrows to external invoices (true) or the shop's own
+	// (false); nil lists both.
+	External *bool
 	// WithoutCreditNotes leaves credit notes out.
 	WithoutCreditNotes bool
 	// Unlimited lists every match instead of the newest 500.

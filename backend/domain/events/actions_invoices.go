@@ -34,3 +34,15 @@ var (
 	RecurringInvoiceDeleted = defineAction("invoices.recurring_invoice.deleted",
 		"A recurring invoice was stopped for good; the invoices it made stay.")
 )
+
+// External invoices (application/invoices/external.go): made outside the
+// shop and recorded here. Who is billed is personal data and never part of
+// these events; nor is the original's name.
+var (
+	InvoiceExternalRecorded = defineAction("invoices.external_invoice.recorded",
+		"An invoice made elsewhere was recorded (issued at once). data: number, gross_minor_units, currency, has_file.")
+	InvoiceExternalUpdated = defineAction("invoices.external_invoice.updated",
+		"An external invoice was changed before any payment (changes: number, issue_date, due_date, currency, line_count, has_file).")
+	InvoiceExternalDeleted = defineAction("invoices.external_invoice.deleted",
+		"An external invoice was deleted before any payment, with its original.")
+)

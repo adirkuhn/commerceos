@@ -534,7 +534,7 @@ func main() {
 		})
 	}
 	documentsService := dochttp.NewService(db, outboxRepo, dochttp.NewMailer(db, cfg.IntegrationsEncryptionSecret, documentsPlatformEmail))
-	invoicehandler.Register(invoicesGroup, db, outboxRepo, documentsService)
+	invoicehandler.Register(invoicesGroup, db, outboxRepo, documentsService, fileStorage)
 
 	// Document layouts: how invoices and quotes look; a setting, not gated.
 	layoutsSpec, err := genlayouts.GetSpec()

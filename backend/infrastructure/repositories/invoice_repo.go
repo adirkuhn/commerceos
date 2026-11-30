@@ -42,6 +42,9 @@ type invoiceModel struct {
 	CreditsInvoiceID *string `gorm:"type:uuid"`
 	LayoutID         *string `gorm:"type:uuid"`
 	RecurringID      *string `gorm:"column:recurring_invoice_id;type:uuid"`
+	External         bool
+	FileURL          *string
+	FileName         *string
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
 }
@@ -195,6 +198,9 @@ func (r *InvoiceRepo) List(ctx context.Context, f invoices.Filter) ([]invoices.I
 	}
 	if f.CustomerID != "" {
 		q = q.Where("customer_id = ?", f.CustomerID)
+	}
+	if f.External != nil {
+		q = q.Where("external = ?", *f.External)
 	}
 	if f.WithoutCreditNotes {
 		q = q.Where("credits_invoice_id IS NULL")
@@ -396,7 +402,12 @@ func (r *InvoiceRepo) linesOf(tx *gorm.DB, ids []string) (map[string][]invoices.
 
 func invoiceToModel(inv *invoices.Invoice) invoiceModel {
 	b := inv.BillTo
+	var fileURL, fileName *string
+	if inv.File != nil {
+		fileURL, fileName = &inv.File.URL, &inv.File.Name
+	}
 	return invoiceModel{
+		External: inv.External, FileURL: fileURL, FileName: fileName,
 		ID: inv.ID, TenantID: inv.TenantID, Number: inv.Number, Status: string(inv.Status),
 		CustomerID: inv.CustomerID, SalesOrderID: inv.SalesOrderID,
 		BillToName: b.Name, BillToAttention: b.Attention, BillToAddress1: b.Address1, BillToAddress2: b.Address2,
@@ -411,7 +422,15 @@ func invoiceFromModel(m invoiceModel, lines []invoices.Line) invoices.Invoice {
 	if lines == nil {
 		lines = []invoices.Line{}
 	}
+	var file *invoices.ExternalFile
+	if m.FileURL != nil {
+		file = &invoices.ExternalFile{URL: *m.FileURL}
+		if m.FileName != nil {
+			file.Name = *m.FileName
+		}
+	}
 	return invoices.Invoice{
+		External: m.External, File: file,
 		ID: m.ID, TenantID: m.TenantID, Number: m.Number, Status: invoices.Status(m.Status),
 		CustomerID: m.CustomerID, SalesOrderID: m.SalesOrderID,
 		BillTo: invoices.BillTo{
@@ -436,6 +455,9 @@ func utcDate(t *time.Time) *time.Time {
 func invoiceConstraintError(op string, err error) error {
 	if strings.Contains(err.Error(), "invoices_tenant_sales_order_idx") {
 		return invoices.ErrOrderAlreadyInvoiced
+	}
+	if strings.Contains(err.Error(), "invoices_tenant_external_number_idx") {
+		return invoices.ErrExternalNumberTaken
 	}
 	if strings.Contains(err.Error(), "invoices_layout_fkey") {
 		return layouts.ErrNotFound

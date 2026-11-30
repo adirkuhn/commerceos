@@ -559,5 +559,15 @@
   "RECURRING_INVOICE_FREQUENCY": "Repeat every 1 to 52 weeks, months, quarters or years.",
   "RECURRING_INVOICE_START_TOMORROW": "A recurring invoice starts tomorrow at the earliest.",
   "RECURRING_INVOICE_ENDS_BEFORE_START": "The end date cannot be before the start date.",
-  "RECURRING_INVOICE_SEND_NEEDS_EMAIL": "To send the invoices by themselves, give the customer an email address first."
+  "RECURRING_INVOICE_SEND_NEEDS_EMAIL": "To send the invoices by themselves, give the customer an email address first.",
+  "INVOICE_EXTERNAL_NUMBER_MISSING": "Fill in the number the invoice was given.",
+  "INVOICE_EXTERNAL_NUMBER_TOO_LONG": "The number can be at most 50 characters.",
+  "INVOICE_EXTERNAL_NUMBER_TAKEN": "Another external invoice already has this number.",
+  "INVOICE_EXTERNAL_DUE_BEFORE_DATE": "The due date cannot be before the invoice date.",
+  "INVOICE_EXTERNAL_HAS_PAYMENTS": "This invoice has payments, so it can no longer be changed or deleted. Delete its payments first.",
+  "INVOICE_NOT_EXTERNAL": "This invoice was made here, not recorded from elsewhere.",
+  "INVOICE_EXTERNAL_NOT_HERE": "An external invoice is not printed, sent or credited here.",
+  "INVOICE_EXTERNAL_FILE_TYPE": "The original must be a PDF, PNG or JPEG file.",
+  "INVOICE_EXTERNAL_FILE_TOO_LARGE": "The original can be at most 10 MB.",
+  "INVOICE_EXTERNAL_NO_FILE": "No original is attached to this invoice."
 }

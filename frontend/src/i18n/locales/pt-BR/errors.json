@@ -559,5 +559,15 @@
   "RECURRING_INVOICE_FREQUENCY": "Repita a cada 1 a 52 semanas, meses, trimestres ou anos.",
   "RECURRING_INVOICE_START_TOMORROW": "Uma fatura recorrente começa amanhã, no mínimo.",
   "RECURRING_INVOICE_ENDS_BEFORE_START": "A data final não pode ser antes da inicial.",
-  "RECURRING_INVOICE_SEND_NEEDS_EMAIL": "Para enviar as faturas sozinhas, dê primeiro um e-mail ao cliente."
+  "RECURRING_INVOICE_SEND_NEEDS_EMAIL": "Para enviar as faturas sozinhas, dê primeiro um e-mail ao cliente.",
+  "INVOICE_EXTERNAL_NUMBER_MISSING": "Informe o número que a fatura recebeu.",
+  "INVOICE_EXTERNAL_NUMBER_TOO_LONG": "O número pode ter no máximo 50 caracteres.",
+  "INVOICE_EXTERNAL_NUMBER_TAKEN": "Outra fatura externa já tem este número.",
+  "INVOICE_EXTERNAL_DUE_BEFORE_DATE": "O vencimento não pode ser antes da data da fatura.",
+  "INVOICE_EXTERNAL_HAS_PAYMENTS": "Esta fatura tem pagamentos e não pode mais ser alterada ou excluída. Exclua os pagamentos primeiro.",
+  "INVOICE_NOT_EXTERNAL": "Esta fatura foi feita aqui, não registrada de fora.",
+  "INVOICE_EXTERNAL_NOT_HERE": "Uma fatura externa não é impressa, enviada nem creditada aqui.",
+  "INVOICE_EXTERNAL_FILE_TYPE": "O original deve ser um arquivo PDF, PNG ou JPEG.",
+  "INVOICE_EXTERNAL_FILE_TOO_LARGE": "O original pode ter no máximo 10 MB.",
+  "INVOICE_EXTERNAL_NO_FILE": "Esta fatura não tem original anexado."
 }

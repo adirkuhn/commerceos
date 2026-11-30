@@ -20,6 +20,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/layouts"
 	"github.com/adirkuhn/commerceos/domain/oms"
+	"github.com/adirkuhn/commerceos/domain/pms"
 	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
@@ -41,6 +42,10 @@ type service interface {
 	FindBySalesOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error)
 	FromOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error)
 	SetLayout(ctx context.Context, id string, layoutID *string) (*invoices.Invoice, error)
+	RecordExternal(ctx context.Context, in appinvoices.ExternalInput, file *appinvoices.Upload) (*invoices.Invoice, error)
+	UpdateExternal(ctx context.Context, id string, in appinvoices.ExternalInput, file *appinvoices.Upload, dropFile bool) (*invoices.Invoice, error)
+	DeleteExternal(ctx context.Context, id string) error
+	ExternalOriginal(ctx context.Context, id string) (*appinvoices.Original, error)
 }
 
 // documentsUC prints and sends invoices (application/documents).
@@ -82,9 +87,10 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appinvoices.Service {
 		WithRecurring(repositories.NewRecurringInvoiceRepo(db))
 }
 
-// Register mounts the invoice routes on rg.
-func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, docs documentsUC) {
-	geninvoices.RegisterHandlers(rg, NewHandler(NewService(db, outbox), docs))
+// Register mounts the invoice routes on rg; files keeps external
+// invoices' originals.
+func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, docs documentsUC, files pms.FileStorage) {
+	geninvoices.RegisterHandlers(rg, NewHandler(NewService(db, outbox).WithFiles(files), docs))
 }
 
 func (h *Handler) ListInvoices(c *gin.Context, p geninvoices.ListInvoicesParams) {
@@ -101,7 +107,7 @@ func (h *Handler) ListInvoices(c *gin.Context, p geninvoices.ListInvoicesParams)
 		}
 		return
 	}
-	f := invoices.Filter{Query: deref(p.Q), CustomerID: deref(p.CustomerId), RecurringID: deref(p.RecurringInvoiceId)}
+	f := invoices.Filter{Query: deref(p.Q), CustomerID: deref(p.CustomerId), RecurringID: deref(p.RecurringInvoiceId), External: p.External}
 	if p.Status != nil {
 		f.Status = invoices.Status(*p.Status)
 	}
@@ -271,6 +277,7 @@ func (h *Handler) toGen(inv invoices.Invoice) geninvoices.Invoice {
 	}
 	return geninvoices.Invoice{
 		Id: inv.ID, Number: inv.Number, Status: geninvoices.InvoiceStatus(inv.Status), Overdue: inv.Overdue(today),
+		External: inv.External, FileName: fileName(inv.File),
 		CreditsInvoiceId: inv.CreditsInvoiceID, CreditsInvoiceNumber: inv.CreditsNumber,
 		Payments: payments, CreditNotes: notes, Settlement: settlement,
 		CustomerId: inv.CustomerID, SalesOrderId: inv.SalesOrderID,
@@ -284,6 +291,14 @@ func (h *Handler) toGen(inv invoices.Invoice) geninvoices.Invoice {
 		Totals:    geninvoices.Totals{NetMinor: t.Net, VatMinor: t.VAT, GrossMinor: t.Gross, ByRate: byRate},
 		CreatedAt: inv.CreatedAt, UpdatedAt: inv.UpdatedAt,
 	}
+}
+
+func fileName(f *invoices.ExternalFile) *string {
+	if f == nil {
+		return nil
+	}
+	name := f.Name
+	return &name
 }
 
 func date(t *time.Time) *openapi_types.Date {
@@ -348,12 +363,16 @@ func fail(c *gin.Context, err error) {
 		errors.Is(err, invoices.ErrRecurringFrequency), errors.Is(err, invoices.ErrRecurringStartsToday), errors.Is(err, invoices.ErrRecurringEndsBefore),
 		errors.Is(err, invoices.ErrAutoSendNeedsEmail):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+	case errors.Is(err, invoices.ErrExternalFileTooLarge):
+		middleware.FailErr(c, http.StatusRequestEntityTooLarge, "VALIDATION_ERROR", err)
 	case errors.Is(err, invoices.ErrNotFound), errors.Is(err, oms.ErrSalesOrderNotFound), errors.Is(err, customersDomain.ErrCustomerNotFound),
-		errors.Is(err, invoices.ErrPaymentNotFound):
+		errors.Is(err, invoices.ErrPaymentNotFound), errors.Is(err, invoices.ErrExternalNoFile):
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
 	case errors.Is(err, invoices.ErrNotDraft), errors.Is(err, invoices.ErrOrderAlreadyInvoiced),
 		errors.Is(err, invoices.ErrNotIssued), errors.Is(err, invoices.ErrPaymentOnCreditNote),
-		errors.Is(err, invoices.ErrCreditOfCreditNote), errors.Is(err, invoices.ErrNothingToCredit):
+		errors.Is(err, invoices.ErrCreditOfCreditNote), errors.Is(err, invoices.ErrNothingToCredit),
+		errors.Is(err, invoices.ErrExternalNumberTaken), errors.Is(err, invoices.ErrExternalPaid),
+		errors.Is(err, invoices.ErrNotExternal), errors.Is(err, invoices.ErrExternalNotHere):
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
 	case errors.Is(err, invoices.ErrNoLines), errors.Is(err, invoices.ErrLineVATMissing),
 		errors.Is(err, invoices.ErrLineDescriptionMissing), errors.Is(err, invoices.ErrLineQuantityZero),
@@ -361,7 +380,9 @@ func fail(c *gin.Context, err error) {
 		errors.Is(err, invoices.ErrInvalidCurrency), errors.Is(err, invoices.ErrTooManyLines),
 		errors.Is(err, invoices.ErrUnknownVATCode), errors.Is(err, invoices.ErrInvalidLanguage),
 		errors.Is(err, invoices.ErrPaymentZero), errors.Is(err, invoices.ErrPaymentInFuture), errors.Is(err, layouts.ErrNotFound),
-		errors.Is(err, invoices.ErrCreditNotNegative), errors.Is(err, invoices.ErrCreditExceedsInvoice):
+		errors.Is(err, invoices.ErrCreditNotNegative), errors.Is(err, invoices.ErrCreditExceedsInvoice),
+		errors.Is(err, invoices.ErrExternalNumberMissing), errors.Is(err, invoices.ErrExternalNumberTooLong),
+		errors.Is(err, invoices.ErrExternalDueBeforeDate), errors.Is(err, invoices.ErrExternalFileType):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	default:
 		log.Printf("invoices: %v", err)

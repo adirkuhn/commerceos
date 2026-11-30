@@ -196,3 +196,73 @@ func TestInvoiceRepo_PaymentsAndCreditNotes(t *testing.T) {
 		return nil
 	}))
 }
+
+func TestInvoiceRepo_ExternalInvoices(t *testing.T) {
+	gdb := newIntegrationDB(t)
+	repo := repositories.NewInvoiceRepo(gdb)
+	tenantID, ctx := newTestTenant()
+	day := time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)
+
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		vatID := seedVATCode(t, ctx, *repositories.NewVATCodeRepo(gdb), tenantID)
+		make := func(number string, external bool) *invoices.Invoice {
+			inv := &invoices.Invoice{
+				TenantID: tenantID, Status: invoices.Draft, Currency: "EUR", Language: "nl", PaymentTermDays: 14,
+				BillTo:    invoices.BillTo{Name: "Jan Voorbeeld"},
+				Lines:     []invoices.Line{{Description: "Catering", QuantityMilli: 1000, UnitPriceMinor: 10000, VATCodeID: &vatID, VATRateBasisPoints: 2100}},
+				CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+			}
+			if external {
+				require.NoError(t, inv.RecordExternal(number, day, nil))
+			} else {
+				require.NoError(t, inv.Issue(number, day))
+			}
+			return inv
+		}
+
+		own := make("2026-0001", false)
+		require.NoError(t, repo.Create(ctx, own))
+		ext := make("2026-0001", true)
+		ext.File = &invoices.ExternalFile{URL: "local://t/original.pdf", Name: "original.pdf"}
+		require.NoError(t, repo.Create(ctx, ext), "an external number may match one of the shop's own")
+
+		got, err := repo.Get(ctx, ext.ID)
+		require.NoError(t, err)
+		assert.True(t, got.External)
+		assert.Equal(t, &invoices.ExternalFile{URL: "local://t/original.pdf", Name: "original.pdf"}, got.File)
+		assert.Equal(t, day.AddDate(0, 0, 14), *got.DueDate)
+
+		ownAgain, err := repo.Get(ctx, own.ID)
+		require.NoError(t, err)
+		assert.False(t, ownAgain.External)
+		assert.Nil(t, ownAgain.File)
+
+		yes, no := true, false
+		list, err := repo.List(ctx, invoices.Filter{External: &yes})
+		require.NoError(t, err)
+		require.Len(t, list, 1)
+		assert.Equal(t, ext.ID, list[0].ID)
+		list, err = repo.List(ctx, invoices.Filter{External: &no})
+		require.NoError(t, err)
+		require.Len(t, list, 1)
+		assert.Equal(t, own.ID, list[0].ID)
+
+		got.File = nil
+		require.NoError(t, repo.Update(ctx, got))
+		got, err = repo.Get(ctx, ext.ID)
+		require.NoError(t, err)
+		assert.Nil(t, got.File)
+
+		return nil
+	}))
+
+	err := tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		vatID := seedVATCode(t, ctx, *repositories.NewVATCodeRepo(gdb), tenantID)
+		again := &invoices.Invoice{TenantID: tenantID, Status: invoices.Draft, Currency: "EUR", Language: "nl", PaymentTermDays: 14,
+			BillTo: invoices.BillTo{Name: "Jan Voorbeeld"},
+			Lines:  []invoices.Line{{Description: "Catering", QuantityMilli: 1000, UnitPriceMinor: 100, VATCodeID: &vatID, VATRateBasisPoints: 2100}}}
+		require.NoError(t, again.RecordExternal("2026-0001", day, nil))
+		return repo.Create(ctx, again)
+	})
+	assert.ErrorIs(t, err, invoices.ErrExternalNumberTaken)
+}

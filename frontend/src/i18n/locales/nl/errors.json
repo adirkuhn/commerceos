@@ -559,5 +559,15 @@
   "RECURRING_INVOICE_FREQUENCY": "Herhaal elke 1 tot 52 weken, maanden, kwartalen of jaren.",
   "RECURRING_INVOICE_START_TOMORROW": "Een periodieke factuur begint op zijn vroegst morgen.",
   "RECURRING_INVOICE_ENDS_BEFORE_START": "De einddatum kan niet voor de begindatum liggen.",
-  "RECURRING_INVOICE_SEND_NEEDS_EMAIL": "Geef de klant eerst een e-mailadres om de facturen vanzelf te versturen."
+  "RECURRING_INVOICE_SEND_NEEDS_EMAIL": "Geef de klant eerst een e-mailadres om de facturen vanzelf te versturen.",
+  "INVOICE_EXTERNAL_NUMBER_MISSING": "Vul het nummer van de factuur in.",
+  "INVOICE_EXTERNAL_NUMBER_TOO_LONG": "Het nummer mag hoogstens 50 tekens zijn.",
+  "INVOICE_EXTERNAL_NUMBER_TAKEN": "Een andere externe factuur heeft dit nummer al.",
+  "INVOICE_EXTERNAL_DUE_BEFORE_DATE": "De vervaldatum kan niet voor de factuurdatum liggen.",
+  "INVOICE_EXTERNAL_HAS_PAYMENTS": "Deze factuur heeft betalingen en kan niet meer worden gewijzigd of verwijderd. Verwijder eerst de betalingen.",
+  "INVOICE_NOT_EXTERNAL": "Deze factuur is hier gemaakt, niet van elders vastgelegd.",
+  "INVOICE_EXTERNAL_NOT_HERE": "Een externe factuur wordt hier niet afgedrukt, verstuurd of gecrediteerd.",
+  "INVOICE_EXTERNAL_FILE_TYPE": "Het origineel moet een PDF-, PNG- of JPEG-bestand zijn.",
+  "INVOICE_EXTERNAL_FILE_TOO_LARGE": "Het origineel mag hoogstens 10 MB zijn.",
+  "INVOICE_EXTERNAL_NO_FILE": "Bij deze factuur zit geen origineel."
 }

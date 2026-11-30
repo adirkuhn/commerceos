@@ -138,6 +138,7 @@ func setup(t *testing.T) fixture {
 		DB: mockDB(t),
 		Invoices: stubInvoices{
 			"inv-1":   {ID: "inv-1", Number: "2026-0001", Status: invoices.Issued, Language: "nl", IssueDate: &day, LayoutID: &modern, Currency: "EUR", BillTo: invoices.BillTo{Name: "Jan Voorbeeld", Email: "billing@example.com"}},
+			"ext-1":   {ID: "ext-1", External: true, Number: "2026-0001", Status: invoices.Issued, Language: "nl", IssueDate: &day, LayoutID: &modern, Currency: "EUR", BillTo: invoices.BillTo{Name: "Jan Voorbeeld", Email: "billing@example.com"}},
 			"inv-dft": {ID: "inv-dft", Status: invoices.Draft},
 		},
 		Quotes: stubQuotes{
@@ -294,4 +295,14 @@ func TestSendOrder(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "oms.sales_order.sent", e.Subject)
 	assert.ErrorIs(t, f.svc.SendOrder(context.Background(), "nope", appdocuments.SendInput{To: "jan@example.com", Subject: "x"}), oms.ErrSalesOrderNotFound)
+}
+
+func TestExternalInvoices_areNotPrintedOrSentHere(t *testing.T) {
+	f := setup(t)
+
+	_, err := f.svc.InvoicePDF(context.Background(), "ext-1")
+	assert.ErrorIs(t, err, invoices.ErrExternalNotHere)
+	err = f.svc.SendInvoice(context.Background(), "ext-1", appdocuments.SendInput{To: "jan@example.com", Subject: "x"})
+	assert.ErrorIs(t, err, invoices.ErrExternalNotHere)
+	assert.ErrorIs(t, f.svc.SendInvoiceByItself(context.Background(), "ext-1"), invoices.ErrExternalNotHere)
 }

@@ -5,4 +5,4 @@ generate:
   models: true
   embedded-spec: true
 output-options:
-  skip-prune: false
+  skip-prune: true

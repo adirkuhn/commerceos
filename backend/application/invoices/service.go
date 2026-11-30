@@ -18,6 +18,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/oms"
+	"github.com/adirkuhn/commerceos/domain/pms"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/domain/vat"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -47,6 +48,7 @@ type Service struct {
 	outbox    eventrecord.Enqueuer
 	now       func() time.Time
 	recurring invoices.RecurringRepository
+	files     pms.FileStorage
 }
 
 func NewService(db *gorm.DB, repo invoices.Repository, customers customerFinder, orders orderSource, vatCodes vat.Repository, shop settingsDomain.Repository, outbox eventrecord.Enqueuer) *Service {
@@ -196,6 +198,9 @@ func (s *Service) SetLayout(ctx context.Context, id string, layoutID *string) (*
 		inv, err := s.repo.Get(ctx, id)
 		if err != nil {
 			return err
+		}
+		if inv.External {
+			return invoices.ErrExternalNotHere
 		}
 		before := inv.LayoutID
 		inv.LayoutID = layoutID

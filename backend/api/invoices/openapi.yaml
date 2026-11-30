@@ -26,6 +26,7 @@ paths:
         - { name: customer_id, in: query, schema: { type: string } }
         - { name: recurring_invoice_id, in: query, description: The invoices a recurring invoice made., schema: { type: string } }
         - { name: sales_order_id, in: query, description: The order's invoice, if any (zero or one result)., schema: { type: string } }
+        - { name: external, in: query, description: Only invoices recorded from elsewhere (true) or only the shop's own (false)., schema: { type: boolean } }
       responses:
         '200':
           description: ok
@@ -226,6 +227,78 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/RecurringInvoiceResponse' }
         '404': { $ref: '#/components/responses/Error' }
+
+  /invoices/external:
+    post:
+      operationId: recordExternalInvoice
+      summary: Record an invoice made elsewhere
+      description: >
+        An invoice made outside the shop (old software, a marketplace, on
+        paper), recorded so it is paid and chased like the shop's own. It is
+        issued at once with the number it was given; it is not printed, sent
+        or credited here. The original (PDF, PNG or JPEG, at most 10 MB) is
+        optional.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/ExternalInvoiceForm' }
+      responses:
+        '201':
+          description: recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/external:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: updateExternalInvoice
+      summary: Change an external invoice, until a payment is recorded
+      description: A new file replaces the original; drop_file removes it.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/ExternalInvoiceForm' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteExternalInvoice
+      summary: Delete an external invoice and its original, until a payment is recorded
+      responses:
+        '204': { description: deleted }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/original:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getExternalInvoiceOriginal
+      summary: An external invoice's original file
+      responses:
+        '200':
+          description: The file as uploaded; Content-Disposition names it.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 
   /invoices/{id}/pdf:
     parameters:
@@ -456,6 +529,39 @@ components:
           maxItems: 500
           items: { $ref: '#/components/schemas/LineInput' }
 
+    ExternalInvoiceInput:
+      type: object
+      required: [number, date]
+      description: >
+        An invoice made elsewhere. Who is billed, the lines and the other
+        fields work as on a draft (DraftInput); its number and dates are the
+        ones it was given. Without a due date it is due after the customer's
+        (or the shop's) payment term.
+      properties:
+        number: { type: string, minLength: 1, maxLength: 50, description: Unique among the shop's external invoices. }
+        date: { type: string, format: date }
+        due_date: { type: string, format: date, nullable: true }
+        customer_id: { type: string, nullable: true }
+        bill_to: { $ref: '#/components/schemas/BillTo' }
+        reference: { type: string, maxLength: 200 }
+        currency: { type: string, minLength: 3, maxLength: 3 }
+        prices_include_tax: { type: boolean }
+        language: { $ref: '#/components/schemas/InvoiceLanguage' }
+        notes: { type: string, maxLength: 5000 }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items: { $ref: '#/components/schemas/LineInput' }
+
+    ExternalInvoiceForm:
+      type: object
+      required: [invoice]
+      properties:
+        invoice: { type: string, description: The ExternalInvoiceInput as JSON. }
+        file: { type: string, format: binary, description: The original (PDF, PNG or JPEG, at most 10 MB). }
+        drop_file: { type: boolean, description: On a change, remove the original. }
+
     Line:
       type: object
       required: [id, description, quantity_milli, unit_price_minor, vat_code_id, vat_rate_basis_points, product_id, sku_id, amount_minor]
@@ -491,11 +597,13 @@ components:
 
     Invoice:
       type: object
-      required: [id, number, status, overdue, credits_invoice_id, credits_invoice_number, payments, credit_notes, settlement, customer_id, sales_order_id, bill_to, reference, currency, prices_include_tax, language, issue_date, due_date, payment_term_days, notes, layout_id, recurring_invoice_id, lines, totals, created_at, updated_at]
+      required: [id, number, status, external, file_name, overdue, credits_invoice_id, credits_invoice_number, payments, credit_notes, settlement, customer_id, sales_order_id, bill_to, reference, currency, prices_include_tax, language, issue_date, due_date, payment_term_days, notes, layout_id, recurring_invoice_id, lines, totals, created_at, updated_at]
       properties:
         id: { type: string }
         number: { type: string, description: Empty while a draft. }
         status: { $ref: '#/components/schemas/InvoiceStatus' }
+        external: { type: boolean, description: Made elsewhere and recorded here; not printed, sent or credited here. }
+        file_name: { type: string, nullable: true, description: The name of an external invoice's original, if one is attached. }
         overdue: { type: boolean, description: Issued, past its due date and not fully paid. }
         credits_invoice_id: { type: string, nullable: true, description: Set on a credit note. }
         credits_invoice_number: { type: string, description: The credited invoice's number; empty unless a credit note. }
