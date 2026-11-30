@@ -8,7 +8,7 @@ import type { Layout, LayoutInput } from '../types'
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 'tok' }) }))
 vi.mock('../api', () => ({
   listLayouts: vi.fn(), listPresets: vi.fn(), createLayout: vi.fn(), updateLayout: vi.fn(), deleteLayout: vi.fn(),
-  makeDefaultLayout: vi.fn(), previewLayout: vi.fn(),
+  makeDefaultLayout: vi.fn(), previewLayout: vi.fn(), previewLayoutImage: vi.fn(),
 }))
 import * as api from '../api'
 import { CodedApiError } from '../../api/codedApiError'
@@ -25,7 +25,7 @@ beforeEach(() => {
   URL.revokeObjectURL = vi.fn()
   vi.mocked(api.listPresets).mockResolvedValue([preset('classic', 'Classic'), preset('modern', 'Modern'), preset('compact', 'Compact')])
   vi.mocked(api.listLayouts).mockResolvedValue([layout('l-1', 'Shop', true), layout('l-2', 'Plain', false)])
-  vi.mocked(api.previewLayout).mockResolvedValue(new Blob(['%PDF']))
+  vi.mocked(api.previewLayoutImage).mockResolvedValue(new Blob(['png']))
 })
 
 describe('DocumentLayoutsSection', () => {
@@ -44,11 +44,12 @@ describe('DocumentLayoutsSection', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Modern/ }))
     const name = screen.getByLabelText('Name')
     expect(name).toHaveValue('Modern')
-    await waitFor(() => expect(api.previewLayout).toHaveBeenCalledWith('tok', expect.objectContaining({ style: 'modern' })), { timeout: 2000 })
-    expect(await screen.findByTitle('Preview')).toHaveAttribute('src', 'blob:preview')
+    await waitFor(() => expect(api.previewLayoutImage).toHaveBeenCalledWith('tok', expect.objectContaining({ style: 'modern' })), { timeout: 2000 })
+    expect(await screen.findByRole('img', { name: 'Preview' })).toHaveAttribute('src', 'blob:preview')
 
     await userEvent.clear(name)
     await userEvent.type(name, 'Bright')
+    await userEvent.click(screen.getByText('Customer address', { selector: 'summary *' }))
     await userEvent.click(within(screen.getByRole('group', { name: 'Customer address' })).getByRole('radio', { name: 'Right' }))
     await userEvent.click(screen.getByRole('button', { name: 'Save layout' }))
 

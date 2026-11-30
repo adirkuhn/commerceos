@@ -6,12 +6,12 @@ import { apiErrorText } from '../api/apiErrorText'
 import { useConfirm } from '../components/common/useConfirm'
 import { createLayout, deleteLayout, listLayouts, listPresets, makeDefaultLayout, updateLayout } from './api'
 import { LayoutEditor } from './LayoutEditor'
-import type { Layout, LayoutInput } from './types'
+import { withOptions, type Layout, type LayoutInput } from './types'
 
 type Editing = { kind: 'new'; from: LayoutInput } | { kind: 'edit'; layout: Layout }
 
-const toInput = ({ name, style, accent_color, font, logo_side, address_side, footer, logo }: Layout | LayoutInput): LayoutInput =>
-  ({ name, style, accent_color, font, logo_side, address_side, footer: footer ?? '', logo: logo ?? null })
+const toInput = ({ name, style, accent_color, font, logo_side, address_side, footer, logo, logo_size, text_size, hidden_details, hidden_facts, hide_payment_text }: Layout | LayoutInput): LayoutInput =>
+  withOptions({ name, style, accent_color, font, logo_side, address_side, footer: footer ?? '', logo: logo ?? null, logo_size, text_size, hidden_details, hidden_facts, hide_payment_text })
 
 // Settings > Document layouts: how invoices and quotes look. The shop's
 // layouts (the default marked), new ones started from a preset, each

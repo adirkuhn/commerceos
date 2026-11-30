@@ -49,16 +49,54 @@
   "addressSideHelp": "À esquerda, o endereço aparece na janela de um envelope com janela.",
   "side": {
     "left": "Esquerda",
-    "right": "Direita"
+    "right": "Direita",
+    "center": "Centro"
   },
   "footer": "Texto do rodapé",
   "footerPlaceholder": "Ex.: suas condições de entrega",
-  "footerHelp": "Os dados da sua empresa aparecem abaixo dele em toda página.",
+  "footerHelp": "Aparece no rodapé de cada página, ao lado do número da página.",
   "preview": "Prévia",
   "previewLoading": "Desenhando a prévia…",
   "previewFailed": "Não foi possível desenhar a prévia.",
   "picker": "Layout",
   "editLayouts": "Editar layouts",
   "makeLayout": "Criar layout",
-  "shopDefaultNamed": "Padrão ({{name}})"
+  "shopDefaultNamed": "Padrão ({{name}})",
+  "sections": {
+    "look": "Aparência",
+    "logo": "Logotipo",
+    "details": "Seus dados",
+    "address": "Endereço do cliente",
+    "facts": "Linha de dados",
+    "footer": "Rodapé e pagamento"
+  },
+  "textSize": "Tamanho do texto",
+  "logoSize": "Tamanho do logotipo",
+  "sizes": {
+    "small": "Pequeno",
+    "medium": "Médio",
+    "normal": "Normal",
+    "large": "Grande"
+  },
+  "detailsHelp": "Os dados marcados aparecem sob o seu nome. Preencha-os em Configurações → Empresa.",
+  "details": {
+    "email": "E-mail",
+    "phone": "Telefone",
+    "website": "Site",
+    "coc": "Número na Câmara de Comércio",
+    "vat": "Número de IVA",
+    "iban": "IBAN",
+    "bic": "BIC"
+  },
+  "factsHelp": "A linha sob o título. A data do documento sempre aparece.",
+  "facts": {
+    "due_date": "Vencimento",
+    "valid_until": "Válido até",
+    "credits": "Fatura creditada",
+    "reference": "Sua referência"
+  },
+  "paymentText": "Terminar as faturas com como pagar",
+  "paymentTextHelp": "O valor, o vencimento e o seu IBAN, sob as observações.",
+  "openPdf": "Abrir como PDF",
+  "previewSample": "Uma fatura de exemplo neste layout"
 }

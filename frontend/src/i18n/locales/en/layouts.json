@@ -49,16 +49,54 @@
   "addressSideHelp": "On the left, the address shows through a window envelope.",
   "side": {
     "left": "Left",
-    "right": "Right"
+    "right": "Right",
+    "center": "Centre"
   },
   "footer": "Footer text",
   "footerPlaceholder": "E.g. your delivery terms",
-  "footerHelp": "Your company details are printed under it on every page.",
+  "footerHelp": "Printed at the bottom of every page, beside the page number.",
   "preview": "Preview",
   "previewLoading": "Drawing the preview…",
   "previewFailed": "The preview could not be drawn.",
   "picker": "Layout",
   "editLayouts": "Edit layouts",
   "makeLayout": "Make a layout",
-  "shopDefaultNamed": "Default ({{name}})"
+  "shopDefaultNamed": "Default ({{name}})",
+  "sections": {
+    "look": "Look",
+    "logo": "Logo",
+    "details": "Your details",
+    "address": "Customer address",
+    "facts": "Facts row",
+    "footer": "Footer and payment"
+  },
+  "textSize": "Text size",
+  "logoSize": "Logo size",
+  "sizes": {
+    "small": "Small",
+    "medium": "Medium",
+    "normal": "Normal",
+    "large": "Large"
+  },
+  "detailsHelp": "Ticked details print under your name. Fill them in at Settings → Company.",
+  "details": {
+    "email": "Email",
+    "phone": "Phone",
+    "website": "Website",
+    "coc": "CoC number",
+    "vat": "VAT number",
+    "iban": "IBAN",
+    "bic": "BIC"
+  },
+  "factsHelp": "The row under the title. The document's date always shows.",
+  "facts": {
+    "due_date": "Due date",
+    "valid_until": "Valid until",
+    "credits": "Credited invoice",
+    "reference": "Your reference"
+  },
+  "paymentText": "End invoices with how to pay",
+  "paymentTextHelp": "The amount, due date and your IBAN, under the notes.",
+  "openPdf": "Open as PDF",
+  "previewSample": "A sample invoice in this layout"
 }

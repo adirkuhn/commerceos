@@ -49,16 +49,54 @@
   "addressSideHelp": "Links valt het adres in het venster van een vensterenvelop.",
   "side": {
     "left": "Links",
-    "right": "Rechts"
+    "right": "Rechts",
+    "center": "Midden"
   },
   "footer": "Voettekst",
   "footerPlaceholder": "Bijv. je leveringsvoorwaarden",
-  "footerHelp": "Je bedrijfsgegevens staan eronder op elke pagina.",
+  "footerHelp": "Staat onderaan elke pagina, naast het paginanummer.",
   "preview": "Voorbeeld",
   "previewLoading": "Voorbeeld maken…",
   "previewFailed": "Het voorbeeld kon niet worden gemaakt.",
   "picker": "Opmaak",
   "editLayouts": "Opmaak bewerken",
   "makeLayout": "Opmaak maken",
-  "shopDefaultNamed": "Standaard ({{name}})"
+  "shopDefaultNamed": "Standaard ({{name}})",
+  "sections": {
+    "look": "Uiterlijk",
+    "logo": "Logo",
+    "details": "Je gegevens",
+    "address": "Adres klant",
+    "facts": "Gegevensregel",
+    "footer": "Voettekst en betaling"
+  },
+  "textSize": "Tekstgrootte",
+  "logoSize": "Grootte logo",
+  "sizes": {
+    "small": "Klein",
+    "medium": "Middel",
+    "normal": "Normaal",
+    "large": "Groot"
+  },
+  "detailsHelp": "Aangevinkte gegevens staan onder je naam. Vul ze in bij Instellingen → Bedrijf.",
+  "details": {
+    "email": "E-mail",
+    "phone": "Telefoon",
+    "website": "Website",
+    "coc": "KvK-nummer",
+    "vat": "Btw-nummer",
+    "iban": "IBAN",
+    "bic": "BIC"
+  },
+  "factsHelp": "De regel onder de titel. De datum van het document staat er altijd.",
+  "facts": {
+    "due_date": "Vervaldatum",
+    "valid_until": "Geldig tot",
+    "credits": "Gecrediteerde factuur",
+    "reference": "Uw referentie"
+  },
+  "paymentText": "Facturen eindigen met hoe te betalen",
+  "paymentTextHelp": "Het bedrag, de vervaldatum en je IBAN, onder de notities.",
+  "openPdf": "Openen als PDF",
+  "previewSample": "Een voorbeeldfactuur in deze opmaak"
 }

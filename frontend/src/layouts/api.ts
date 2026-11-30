@@ -14,3 +14,6 @@ export const makeDefaultLayout = (token: string, id: string) => codedRequest<Lay
 
 /** A sample invoice from the shop in the layout as it is being edited. */
 export const previewLayout = (token: string, input: LayoutInput) => fetchPdf(token, `${base()}/preview`, input)
+
+/** The sample's first page as a PNG, which every browser shows. */
+export const previewLayoutImage = (token: string, input: LayoutInput) => fetchPdf(token, `${base()}/preview?format=png`, input)

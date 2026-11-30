@@ -3,6 +3,14 @@
 export type LayoutStyle = 'classic' | 'modern' | 'compact'
 export type LayoutFont = 'sans' | 'serif'
 export type LayoutSide = 'left' | 'right'
+export type LogoSide = 'left' | 'center' | 'right'
+export type LogoSize = 'small' | 'medium' | 'large'
+export type TextSize = 'small' | 'normal' | 'large'
+export type SenderDetail = 'email' | 'phone' | 'website' | 'coc' | 'vat' | 'iban' | 'bic'
+export type DocumentFact = 'due_date' | 'valid_until' | 'credits' | 'reference'
+
+export const SENDER_DETAILS: SenderDetail[] = ['email', 'phone', 'website', 'coc', 'vat', 'iban', 'bic']
+export const DOCUMENT_FACTS: DocumentFact[] = ['due_date', 'valid_until', 'credits', 'reference']
 
 export interface LayoutLogo {
   content_type: 'image/png' | 'image/jpeg'
@@ -15,10 +23,17 @@ export interface LayoutInput {
   style: LayoutStyle
   accent_color: string
   font: LayoutFont
-  logo_side: LayoutSide
+  logo_side: LogoSide
   address_side: LayoutSide
   footer: string
   logo: LayoutLogo | null
+  logo_size?: LogoSize
+  text_size?: TextSize
+  // Left off the page; empty prints them all.
+  hidden_details?: SenderDetail[]
+  // Left out of the row under the title; the date always shows.
+  hidden_facts?: DocumentFact[]
+  hide_payment_text?: boolean
 }
 
 export interface Layout extends LayoutInput {
@@ -26,4 +41,16 @@ export interface Layout extends LayoutInput {
   is_default: boolean
   created_at: string
   updated_at: string
+}
+
+/** The layout with every print option set: what is not said prints as before. */
+export function withOptions(input: LayoutInput): Required<LayoutInput> {
+  return {
+    ...input,
+    logo_size: input.logo_size ?? 'medium',
+    text_size: input.text_size ?? 'normal',
+    hidden_details: input.hidden_details ?? [],
+    hidden_facts: input.hidden_facts ?? [],
+    hide_payment_text: input.hide_payment_text ?? false,
+  }
 }
