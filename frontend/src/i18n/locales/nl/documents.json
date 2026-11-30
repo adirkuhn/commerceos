@@ -15,7 +15,8 @@
     "subtotal": "Subtotaal",
     "vat": "Btw {{rate}}",
     "total": "Totaal",
-    "pricesIncludeVat": "Prijzen inclusief btw"
+    "pricesIncludeVat": "Prijzen inclusief btw",
+    "vatColumn": "Btw"
   },
   "freeLine": {
     "add": "Vrije regel toevoegen",

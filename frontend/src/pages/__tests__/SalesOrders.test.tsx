@@ -691,7 +691,8 @@ describe('Sales order detail page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save note' }))
 
     await waitFor(() => expect(omsApi.updateSalesOrder).toHaveBeenCalledWith('test-token', 'so-1', { customer_note: 'Call before delivery' }))
-    expect(await screen.findByText('Call before delivery')).toBeInTheDocument()
+    // On the sheet and in the notes card beside it.
+    await waitFor(() => expect(screen.getAllByText('Call before delivery')).toHaveLength(2))
   })
 
   it('Cancel discards the note draft without saving', async () => {
@@ -700,7 +701,7 @@ describe('Sales order detail page', () => {
 
     render(<MemoryRouter><SalesOrders /></MemoryRouter>)
     await userEvent.click(await screen.findByText('#1001'))
-    await screen.findByText('Original note')
+    await screen.findAllByText('Original note')
 
     await userEvent.click(screen.getByRole('button', { name: 'Edit notes' }))
     await userEvent.clear(screen.getByLabelText('Notes'))
@@ -708,7 +709,7 @@ describe('Sales order detail page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
     expect(omsApi.updateSalesOrder).not.toHaveBeenCalled()
-    expect(screen.getByText('Original note')).toBeInTheDocument()
+    expect(screen.getAllByText('Original note')).toHaveLength(2)
   })
 
   // Reported bug: clicking a sales-order result in global search did

@@ -15,7 +15,8 @@
     "subtotal": "Subtotal",
     "vat": "IVA {{rate}}",
     "total": "Total",
-    "pricesIncludeVat": "Preços com IVA"
+    "pricesIncludeVat": "Preços com IVA",
+    "vatColumn": "IVA"
   },
   "freeLine": {
     "add": "Adicionar linha livre",

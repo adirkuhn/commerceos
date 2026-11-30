@@ -336,14 +336,14 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
               />
               <div>
                 <LinesHeader product={t('priceList:col.product')} quantity={t('priceList:col.quantity')}
-                  unitPrice={t('priceList:col.unitPrice')} amount={t('priceList:col.lineTotal')} />
+                  unitPrice={t('priceList:col.unitPrice')} vat={t('documents:summary.vatColumn')} amount={t('priceList:col.lineTotal')} />
                 {quote.lines.length === 0 && <p className="py-6 text-center text-xs text-ink-4">{t('quote.empty')}</p>}
                 {quote.lines.map(line => {
                   const row = rowBySku.get(line.skuId)
                   if (!row) {
                     return (
                       <div key={line.skuId} className={clsx(lineGrid, 'py-3 border-b border-line/60')}>
-                        <p className="col-span-1 sm:col-span-4 text-xs text-ink-4">{loading || !data ? t('quote.loadingLine') : t('quote.missingLine')}</p>
+                        <p className="col-span-3 sm:col-span-5 text-xs text-ink-4">{loading || !data ? t('quote.loadingLine') : t('quote.missingLine')}</p>
                         <div className="text-right">
                           <button onClick={() => quote.remove(line.skuId)} aria-label={t('quote.remove', { name: line.skuId })}
                             className="text-ink-4 hover:text-danger"><Trash2 size={12} /></button>

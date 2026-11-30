@@ -15,7 +15,8 @@
     "subtotal": "Subtotal",
     "vat": "VAT {{rate}}",
     "total": "Total",
-    "pricesIncludeVat": "Prices include VAT"
+    "pricesIncludeVat": "Prices include VAT",
+    "vatColumn": "VAT"
   },
   "freeLine": {
     "add": "Add free line",

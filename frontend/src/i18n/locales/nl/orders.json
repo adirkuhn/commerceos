@@ -153,7 +153,16 @@
     "customerChangeFailed": "De klant kon niet worden gewijzigd.",
     "fromQuote": "Van offerte",
     "editCustomer": "Klant wijzigen",
-    "edit": "Bewerken"
+    "edit": "Bewerken",
+    "description": "Omschrijving",
+    "unitPrice": "Prijs per stuk",
+    "amount": "Bedrag",
+    "billTo": "Factuuradres",
+    "shipTo": "Afleveradres",
+    "orderDate": "Orderdatum",
+    "yourReference": "Uw referentie",
+    "channel": "Kanaal",
+    "paymentFact": "Betaling"
   },
   "errors": {
     "loadOrders": "Orders laden mislukt",

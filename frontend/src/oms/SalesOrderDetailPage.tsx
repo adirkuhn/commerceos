@@ -11,7 +11,7 @@ import { useSalesOrderActivities } from './hooks/useSalesOrderActivities'
 import { useSalesOrderLineChanges } from './hooks/useSalesOrderLineChanges'
 import { groupLineChanges } from './lineChanges/lineChanges'
 import { NotAddedExtras } from './lineChanges/LineChangeNotes'
-import { SalesOrderLinesTable } from './lines/SalesOrderLinesTable'
+import { OrderSheet } from './OrderSheet'
 import { useBolShipmentConfirmations } from './hooks/useBolShipmentConfirmations'
 import type { SalesOrderStatus } from './types'
 import { PickingListPrintView } from '../pages/print/PickingListPrintView'
@@ -26,7 +26,7 @@ import { LabelConnectionPicker } from '../shipping/ShippingProviderPicker'
 import { providerLabel } from '../webhooks/providerLabel'
 import type { RecipientAddress, Shipment } from '../shipping/types'
 import { useConfirm } from '../components/common/useConfirm'
-import { STATUS_OPTIONS, addressesEqual } from './salesOrderDisplay'
+import { STATUS_OPTIONS } from './salesOrderDisplay'
 import { salesOrderStatusLabel } from './statusLabel'
 import { canEditOrder } from './create/editDraft'
 import { OrderPaymentCard } from './OrderPaymentCard'
@@ -38,7 +38,6 @@ import { OrderInvoiceButton } from '../invoices/OrderInvoiceButton'
 import { OrderDocumentButtons } from './OrderDocumentButtons'
 import { OrderLayoutCard } from './OrderLayoutCard'
 import { useDateFormat } from '../format/DateFormatProvider'
-import { Money } from '../format/amountVisibility'
 import { apiErrorText } from '../api/apiErrorText'
 import { channelLabel } from '../dashboard/widgets'
 import { FulfilmentLegs } from './FulfilmentLegs'
@@ -304,44 +303,13 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
           {detail && <FulfilmentLegs order={detail.sales_order} />}
 
           {detail && (
-            <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-5 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-5 items-start">
               {/* Main column */}
               <div className="space-y-5 min-w-0">
-                <div className="rounded-lg border border-line bg-raised shadow-panel p-4 space-y-3">
-                  <h3 className="caps-label-widest text-2xs font-bold text-ink">{t('detail.lineItems')}</h3>
-                  <SalesOrderLinesTable lines={detail.line_items} changesByLine={changesByLine.byLine} currency={detail.sales_order.currency_code} />
+                <OrderSheet token={token ?? ''} order={detail.sales_order} lines={detail.line_items} changesByLine={changesByLine.byLine}>
                   <NotAddedExtras changes={changesByLine.notAdded} />
                   {lineChangesError && <p className="text-2xs text-danger">{lineChangesError}</p>}
-
-                  <div className="pt-2 border-t border-line space-y-1 text-xs">
-                    <div className="flex justify-between text-ink-3">
-                      <span>{t('detail.discount')}</span>
-                      <span><Money minor={detail.sales_order.discount_total_minor_units} currency={detail.sales_order.currency_code} /></span>
-                    </div>
-                    <div className="flex justify-between text-ink-3">
-                      <span>{t('detail.shipping')}</span>
-                      <span><Money minor={detail.sales_order.shipping_total_minor_units} currency={detail.sales_order.currency_code} /></span>
-                    </div>
-                    {(detail.sales_order.fee_total_minor_units ?? 0) > 0 && (
-                      <div className="flex justify-between text-ink-3">
-                        <span>{detail.sales_order.fee_label || t('form.feeLabel')}</span>
-                        <span><Money minor={detail.sales_order.fee_total_minor_units ?? 0} currency={detail.sales_order.currency_code} /></span>
-                      </div>
-                    )}
-                    <div className="flex justify-between text-ink-3">
-                      <span>{t('detail.tax')}</span>
-                      <span><Money minor={detail.sales_order.tax_total_minor_units} currency={detail.sales_order.currency_code} /></span>
-                    </div>
-                    <div className="flex justify-between items-baseline font-bold text-ink pt-2 mt-1 border-t border-line text-sm">
-                      <span>{t('common:fields.total')}</span>
-                      <span className="text-figure text-base tabular-nums"><Money minor={detail.sales_order.total_minor_units} currency={detail.sales_order.currency_code} /></span>
-                    </div>
-                  </div>
-                </div>
-
-                <OrderPaymentCard order={detail.sales_order} />
-
-                <SalesOrderPaymentsCard payments={detail.payments ?? []} currency={detail.sales_order.currency_code} />
+                </OrderSheet>
 
                 <MoneybirdDocumentCard sourceType="sales_order" sourceId={salesOrderId}
                   orderPaid={detail.sales_order.payment_status === 'paid'} orderPaymentMethod={detail.sales_order.payment_method ?? ''} />
@@ -370,8 +338,10 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
                 )}
               </div>
 
-              {/* Aside column */}
-              <div className="space-y-5 min-w-0">
+              {/* Aside column: what the shop sees but the customer does not */}
+              <div className="space-y-5 min-w-0 lg:sticky lg:top-0">
+                <OrderPaymentCard order={detail.sales_order} />
+                <SalesOrderPaymentsCard payments={detail.payments ?? []} currency={detail.sales_order.currency_code} />
                 <OrderLayoutCard token={token ?? ''} order={detail.sales_order} />
                 <div className="rounded-lg border border-line bg-raised shadow-panel p-4 space-y-2 text-xs">
                   <div className="flex items-center justify-between">
@@ -439,19 +409,6 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
                     </div>
                   )}
 
-                  <div>
-                    <h4 className="text-2xs font-semibold caps-label text-ink-4 mb-1">{t('detail.shippingAddress')}</h4>
-                    <AddressLines address={detail.sales_order.shipping} />
-                  </div>
-
-                  <div>
-                    <h4 className="text-2xs font-semibold caps-label text-ink-4 mb-1">{t('detail.billingAddress')}</h4>
-                    {addressesEqual(detail.sales_order.billing, detail.sales_order.shipping) ? (
-                      <p className="text-ink-4">{t('detail.sameAsShipping')}</p>
-                    ) : (
-                      <AddressLines address={detail.sales_order.billing} />
-                    )}
-                  </div>
                 </div>
               </div>
             </div>
@@ -512,30 +469,5 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
       )}
       {confirmDialog}
     </div>
-  )
-}
-
-function AddressLines({ address }: { address?: { first_name?: string; last_name?: string; company?: string; address_1?: string; address_2?: string; city?: string; state?: string; postcode?: string; country?: string; email?: string; phone?: string } }) {
-  if (!address) return <p className="text-xs text-ink-4">—</p>
-  const name = [address.first_name, address.last_name].filter(Boolean).join(' ')
-  const lines = [
-    name,
-    address.company,
-    address.address_1,
-    address.address_2,
-    [address.city, address.state, address.postcode].filter(Boolean).join(', '),
-    address.country,
-    address.email,
-    address.phone,
-  ].filter(Boolean)
-
-  if (lines.length === 0) return <p className="text-xs text-ink-4">—</p>
-
-  return (
-    <>
-      {lines.map((line, i) => (
-        <p key={i} className="text-xs text-ink-2">{line}</p>
-      ))}
-    </>
   )
 }

@@ -95,6 +95,15 @@ describe('quote editor', () => {
     expect(within(sheet).queryByTestId('quote-profit')).not.toBeInTheDocument()
   })
 
+  it('shows each line like an invoice line: the VAT rate in its own column beside the price', async () => {
+    renderPage(`/quotes/new?lines=${P1}.s-fei.2`)
+
+    const line = await screen.findByTestId('quote-line-s-fei')
+    expect(within(line).getByTestId('quote-line-vat-s-fei')).toHaveTextContent('21%')
+    const header = screen.getByTestId('lines-header')
+    expect(within(header).getByText('VAT')).toBeInTheDocument()
+  })
+
   it('adds a searched product at the discounted price and totals the quote', async () => {
     renderPage('/quotes/new?discount=10')
 

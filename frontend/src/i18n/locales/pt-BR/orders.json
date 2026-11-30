@@ -153,7 +153,16 @@
     "customerChangeFailed": "Não foi possível trocar o cliente.",
     "fromQuote": "Do orçamento",
     "editCustomer": "Editar cliente",
-    "edit": "Editar"
+    "edit": "Editar",
+    "description": "Descrição",
+    "unitPrice": "Preço unitário",
+    "amount": "Valor",
+    "billTo": "Faturar para",
+    "shipTo": "Entregar em",
+    "orderDate": "Data do pedido",
+    "yourReference": "Sua referência",
+    "channel": "Canal",
+    "paymentFact": "Pagamento"
   },
   "errors": {
     "loadOrders": "Não foi possível carregar os pedidos",

@@ -62,16 +62,24 @@ export function SheetCaption({ children }: { children: ReactNode }) {
 // A field written on the paper: no box until hovered or focused.
 export const paperInput = 'w-full bg-transparent rounded px-1.5 py-1 -mx-1.5 text-ink placeholder-ink-4 border border-transparent hover:border-line focus:border-line focus:bg-raised outline-none focus:ring-1 focus:ring-focus'
 
-// The lines of the sheet: a header row on wide screens; each line stacks
-// on a phone. Columns: what, quantity, unit price, amount, remove.
-export const lineGrid = 'grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_5.5rem_7.5rem_7rem_2rem] gap-x-3 gap-y-1 items-start'
+// The lines of the sheet, laid out as an invoice's: what, quantity, unit
+// price, VAT, amount and remove. On a phone a line stacks: what; quantity,
+// price, amount; then VAT.
+export const lineGrid = 'grid grid-cols-[5rem_minmax(0,1fr)_minmax(0,1fr)_2rem] sm:grid-cols-[minmax(0,1fr)_5rem_7rem_9rem_7rem_2rem] gap-x-2 gap-y-1 items-start'
 
-export function LinesHeader({ product, quantity, unitPrice, amount }: { product: string; quantity: string; unitPrice: string; amount: string }) {
+// A number or choice typed on a line: no box until hovered or focused.
+export const paperCell = 'w-full px-2 py-1.5 text-sm rounded-md bg-transparent border border-transparent hover:border-line focus:border-line focus:bg-raised outline-none focus:ring-1 focus:ring-focus'
+
+// Where a line's VAT goes: its own column, under the line on a phone.
+export const vatCell = 'col-span-4 order-last sm:col-span-1 sm:order-none'
+
+export function LinesHeader({ product, quantity, unitPrice, vat, amount }: { product: string; quantity: string; unitPrice: string; vat: string; amount: string }) {
   return (
-    <div aria-hidden className={clsx(lineGrid, 'hidden sm:grid pb-2 border-b-2 border-ink text-2xs font-semibold text-ink')}>
+    <div aria-hidden data-testid="lines-header" className={clsx(lineGrid, 'hidden sm:grid pb-2 border-b-2 border-ink text-2xs font-semibold text-ink')}>
       <span>{product}</span>
       <span className="text-right">{quantity}</span>
       <span className="text-right">{unitPrice}</span>
+      <span>{vat}</span>
       <span className="text-right">{amount}</span>
       <span />
     </div>
