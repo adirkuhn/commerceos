@@ -21,9 +21,9 @@
   "style": "Estilo",
   "styles": {
     "classic": "Clássico",
-    "classicText": "Seu nome grande no topo, linhas finas.",
+    "classicText": "Títulos e linhas escuros; sua cor destaca o total.",
     "modern": "Moderno",
-    "modernText": "Uma faixa na sua cor no topo.",
+    "modernText": "Título, cabeçalhos e linhas na sua cor, com uma faixa no topo.",
     "compact": "Compacto",
     "compactText": "Letras pequenas e linhas juntas, para documentos longos."
   },

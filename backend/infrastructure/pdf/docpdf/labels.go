@@ -16,6 +16,7 @@ type labels struct {
 	description, quantity, unitPrice, vat, amount                    string
 	subtotal, vatOn, total, pricesInclVAT, kor                       string
 	payBefore, payNoDate, coc, iban, bic, page, quoteValid, file     string
+	invoiceDate, quoteDate, orderDate                                string
 }
 
 var byLanguage = map[string]labels{
@@ -26,7 +27,8 @@ var byLanguage = map[string]labels{
 		subtotal: "Subtotal", vatOn: "VAT %s on %s", total: "Total", pricesInclVAT: "Prices include VAT.",
 		kor:       "No VAT charged: small business scheme (KOR).",
 		payBefore: "Please pay %s by %s to %s, mentioning %s.", payNoDate: "Please pay %s to %s, mentioning %s.",
-		coc: "CoC", iban: "IBAN", bic: "BIC", page: "Page %d of %s", quoteValid: "This quote is valid until %s.", file: "invoice",
+		coc: "CoC", iban: "IBAN", bic: "BIC", page: "Page %d of %d", quoteValid: "This quote is valid until %s.", file: "invoice",
+		invoiceDate: "Invoice date", quoteDate: "Quote date", orderDate: "Order date",
 	},
 	"nl": {
 		invoice: "Factuur", creditNote: "Creditfactuur", quote: "Offerte", order: "Orderbevestiging", shipping: "Verzending", draft: "CONCEPT",
@@ -35,7 +37,8 @@ var byLanguage = map[string]labels{
 		subtotal: "Subtotaal", vatOn: "Btw %s over %s", total: "Totaal", pricesInclVAT: "Prijzen zijn inclusief btw.",
 		kor:       "Geen btw berekend: kleineondernemersregeling (KOR).",
 		payBefore: "Graag %s betalen voor %s op %s, onder vermelding van %s.", payNoDate: "Graag %s betalen op %s, onder vermelding van %s.",
-		coc: "KvK", iban: "IBAN", bic: "BIC", page: "Pagina %d van %s", quoteValid: "Deze offerte is geldig tot %s.", file: "factuur",
+		coc: "KvK", iban: "IBAN", bic: "BIC", page: "Pagina %d van %d", quoteValid: "Deze offerte is geldig tot %s.", file: "factuur",
+		invoiceDate: "Factuurdatum", quoteDate: "Offertedatum", orderDate: "Orderdatum",
 	},
 	"pt-BR": {
 		invoice: "Fatura", creditNote: "Nota de crédito", quote: "Orçamento", order: "Confirmação de pedido", shipping: "Frete", draft: "RASCUNHO",
@@ -44,7 +47,8 @@ var byLanguage = map[string]labels{
 		subtotal: "Subtotal", vatOn: "IVA %s sobre %s", total: "Total", pricesInclVAT: "Os preços incluem IVA.",
 		kor:       "Sem IVA: regime de pequenas empresas (KOR).",
 		payBefore: "Por favor, pague %s até %s para %s, mencionando %s.", payNoDate: "Por favor, pague %s para %s, mencionando %s.",
-		coc: "CCI", iban: "IBAN", bic: "BIC", page: "Página %d de %s", quoteValid: "Este orçamento é válido até %s.", file: "fatura",
+		coc: "CCI", iban: "IBAN", bic: "BIC", page: "Página %d de %d", quoteValid: "Este orçamento é válido até %s.", file: "fatura",
+		invoiceDate: "Data da fatura", quoteDate: "Data do orçamento", orderDate: "Data do pedido",
 	},
 }
 
@@ -65,6 +69,19 @@ func (l labels) title(k documents.Kind) string {
 		return l.order
 	}
 	return l.invoice
+}
+
+// dateOf names the document's date in its facts row.
+func (l labels) dateOf(k documents.Kind) string {
+	switch k {
+	case documents.KindInvoice:
+		return l.invoiceDate
+	case documents.KindQuote:
+		return l.quoteDate
+	case documents.KindOrder:
+		return l.orderDate
+	}
+	return l.date
 }
 
 // Filename is what the PDF is saved as: "factuur-2026-0001.pdf".

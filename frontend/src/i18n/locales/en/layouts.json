@@ -21,9 +21,9 @@
   "style": "Style",
   "styles": {
     "classic": "Classic",
-    "classicText": "Your name large at the top, thin lines.",
+    "classicText": "Dark headings and rules; your colour tints the total.",
     "modern": "Modern",
-    "modernText": "A band in your colour across the top.",
+    "modernText": "Title, headings and rules in your colour, with a strip across the top.",
     "compact": "Compact",
     "compactText": "Small type and tight lines, for long documents."
   },

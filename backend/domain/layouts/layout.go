@@ -38,11 +38,11 @@ var (
 type Style string
 
 const (
-	// StyleClassic: the sender's name large at the top, thin rules.
+	// StyleClassic: dark headings and rules; the accent tints the total.
 	StyleClassic Style = "classic"
-	// StyleModern: a band in the accent colour across the top.
+	// StyleModern: a strip, the title, headings and rules in the accent colour.
 	StyleModern Style = "modern"
-	// StyleCompact: small type and tight lines, for long documents.
+	// StyleCompact: smaller type and tighter lines, for long documents.
 	StyleCompact Style = "compact"
 )
 

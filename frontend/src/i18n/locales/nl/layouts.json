@@ -21,9 +21,9 @@
   "style": "Stijl",
   "styles": {
     "classic": "Klassiek",
-    "classicText": "Je naam groot bovenaan, dunne lijnen.",
+    "classicText": "Donkere koppen en lijnen; je kleur kleurt het totaal.",
     "modern": "Modern",
-    "modernText": "Een balk in je kleur over de bovenkant.",
+    "modernText": "Titel, koppen en lijnen in je kleur, met een strook bovenaan.",
     "compact": "Compact",
     "compactText": "Kleine letters en weinig witruimte, voor lange documenten."
   },
