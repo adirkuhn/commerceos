@@ -67,6 +67,10 @@ export interface Invoice {
   // Empty while a draft.
   number: string
   status: InvoiceStatus
+  // Made elsewhere and recorded here: not printed, sent or credited here.
+  external: boolean
+  // The name of an external invoice's original, if one is attached.
+  file_name: string | null
   // Issued, past its due date and not fully paid.
   overdue: boolean
   // Set on a credit note: the invoice it credits.
@@ -124,4 +128,20 @@ export interface DraftInput {
 
 export interface PaymentInput { paid_on: string; amount_minor: number; note?: string }
 
-export type InvoiceListFilter = { status?: InvoiceStatus; state?: PaymentState; q?: string; customer_id?: string; sales_order_id?: string; recurring_invoice_id?: string }
+export type InvoiceListFilter = { status?: InvoiceStatus; state?: PaymentState; q?: string; customer_id?: string; sales_order_id?: string; recurring_invoice_id?: string; external?: 'true' | 'false' }
+
+// An invoice made elsewhere, as the API takes it: who was billed and the
+// lines as on a draft, with the number and dates it was given.
+export interface ExternalInput {
+  number: string
+  date: string
+  due_date: string | null
+  customer_id?: string | null
+  bill_to?: BillTo
+  reference?: string
+  currency?: string
+  prices_include_tax?: boolean
+  language?: InvoiceLanguage
+  notes?: string
+  lines: LineInput[]
+}

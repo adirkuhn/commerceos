@@ -14,7 +14,8 @@
       "draft": "Drafts",
       "open": "Open",
       "overdue": "Overdue",
-      "paid": "Paid"
+      "paid": "Paid",
+      "external": "External"
     },
     "col": {
       "number": "Number",
@@ -217,5 +218,42 @@
       "start": "The first invoice is made tomorrow at the earliest."
     },
     "madeBy": "Made by a recurring invoice"
+  },
+  "external": {
+    "badge": "External",
+    "record": "Record external invoice",
+    "newTitle": "Record an external invoice",
+    "editTitle": "External invoice {{number}}",
+    "intro": "An invoice you made elsewhere (other software, a marketplace, on paper). It is recorded as issued, with its own number, so its payments and overdue days are followed here. It is not printed, sent or credited here.",
+    "number": "Its number",
+    "numberPlaceholder": "As on the invoice",
+    "date": "Invoice date",
+    "due": "Due date",
+    "duePlaceholder": "Empty: after the payment term",
+    "reference": "Customer reference",
+    "billToName": "Billed to",
+    "save": "Save",
+    "saving": "Saving…",
+    "saveFailed": "Could not save the invoice",
+    "fixNumbers": "Some numbers are not numbers yet.",
+    "needNumber": "Fill in its number.",
+    "needDate": "Fill in its invoice date.",
+    "original": "Original",
+    "originalHelp": "The invoice as it was sent: PDF, PNG or JPEG, at most 10 MB.",
+    "pick": "Choose a file",
+    "replace": "Replace",
+    "remove": "Remove",
+    "open": "Open original",
+    "openFailed": "Could not open the original",
+    "edit": "Edit",
+    "delete": "Delete",
+    "deleteTitle": "Delete this external invoice?",
+    "deleteMessage": "Its original is deleted too. This cannot be undone.",
+    "deleteConfirm": "Delete",
+    "deleteFailed": "Could not delete the invoice",
+    "lockedByPayments": "It has payments, so it can no longer be changed. Delete its payments first.",
+    "title": "External invoice",
+    "tooLarge": "The original can be at most 10 MB.",
+    "wrongType": "The original must be a PDF, PNG or JPEG file."
   }
 }

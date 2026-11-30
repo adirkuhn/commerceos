@@ -10,12 +10,15 @@ import { NEW_RECORD, useRoutedEditor } from '../routing/useRoutedEditor'
 import { useStackNavigation } from '../routing/useStackNavigation'
 import { getInvoice } from '../invoices/api'
 import { InvoiceEditor } from '../invoices/InvoiceEditor'
+import { ExternalInvoiceEditor } from '../invoices/ExternalInvoiceEditor'
 import { InvoiceList } from '../invoices/InvoiceList'
 import { InvoiceView } from '../invoices/InvoiceView'
 import type { Invoice } from '../invoices/types'
 
 // Sales invoices: the list at /invoices, a new draft at /invoices/new, an
 // invoice at /invoices/<id> -- editable while a draft, fixed once issued.
+// An invoice made elsewhere is recorded at /invoices/external/new and
+// changed at /invoices/external/<id>.
 export default function Invoices() {
   const { token } = useAuth()
   const { editingId, openNew, openEdit, close, showSaved } = useRoutedEditor('/invoices')
@@ -28,6 +31,13 @@ export default function Invoices() {
   const navigate = useNavigate()
   const [section, recurringId] = subPathSegments(location.pathname, '/invoices')
 
+  if (section === 'external') {
+    return <ExternalRoute token={token ?? ''} id={recurringId && recurringId !== 'new' ? recurringId : null}
+      onSaved={inv => navigate(`/invoices/${encodeURIComponent(inv.id)}`, { replace: true })}
+      onDeleted={() => navigate('/invoices', { replace: true })}
+      onClose={() => navigate(recurringId && recurringId !== 'new' ? `/invoices/${encodeURIComponent(recurringId)}` : '/invoices')} />
+  }
+
   if (section === 'recurring') {
     return <RecurringRoute token={token ?? ''} id={recurringId ?? null}
       onOpen={id => navigate(`/invoices/recurring/${encodeURIComponent(id)}`)} onList={() => navigate('/invoices/recurring')}
@@ -38,7 +48,8 @@ export default function Invoices() {
     <div className="flex flex-col h-full">
       {editingId === null && <InvoiceTabs current="invoices" />}
       {editingId === null
-        ? <InvoiceList token={token ?? ''} onOpen={id => open(`/invoices/${encodeURIComponent(id)}`)} onNew={() => { setCreatedId(null); openNew() }} />
+        ? <InvoiceList token={token ?? ''} onOpen={id => open(`/invoices/${encodeURIComponent(id)}`)} onNew={() => { setCreatedId(null); openNew() }}
+            onRecordExternal={() => navigate('/invoices/external/new')} />
         : <InvoiceRoute key={key} token={token ?? ''} id={editingId === NEW_RECORD ? null : editingId}
             onSaved={inv => { if (editingId === NEW_RECORD) { setCreatedId(inv.id); showSaved(inv.id) } }}
             onIssued={inv => openEdit(inv.id)} onOpen={id => open(`/invoices/${encodeURIComponent(id)}`)} onClose={close} />}
@@ -77,4 +88,29 @@ function InvoiceRoute({ token, id, onSaved, onIssued, onOpen, onClose }: {
       onIssued={inv => { setInvoice(inv); onIssued(inv) }}
       onDeleted={onClose} onClose={onClose} />
   )
+}
+
+function ExternalRoute({ token, id, onSaved, onDeleted, onClose }: {
+  token: string
+  id: string | null
+  onSaved: (inv: Invoice) => void
+  onDeleted: () => void
+  onClose: () => void
+}) {
+  const { t } = useTranslation('invoices')
+  const [invoice, setInvoice] = useState<Invoice | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (id === null) return
+    let live = true
+    getInvoice(token, id)
+      .then(inv => { if (live) setInvoice(inv) })
+      .catch(e => { if (live) setError(apiErrorText(e) ?? t('editor.loadFailed')) })
+    return () => { live = false }
+  }, [token, id, t])
+
+  if (error) return <p role="alert" className="p-6 text-sm text-danger">{error}</p>
+  if (id !== null && invoice === null) return <p className="p-6 text-sm text-ink-4">{t('list.title')}…</p>
+  return <ExternalInvoiceEditor token={token} invoice={invoice} onSaved={onSaved} onDeleted={onDeleted} onClose={onClose} />
 }

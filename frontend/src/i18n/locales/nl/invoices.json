@@ -14,7 +14,8 @@
       "draft": "Concepten",
       "open": "Open",
       "overdue": "Te laat",
-      "paid": "Betaald"
+      "paid": "Betaald",
+      "external": "Extern"
     },
     "col": {
       "number": "Nummer",
@@ -217,5 +218,42 @@
       "start": "De eerste factuur wordt op zijn vroegst morgen gemaakt."
     },
     "madeBy": "Gemaakt door een periodieke factuur"
+  },
+  "external": {
+    "badge": "Extern",
+    "record": "Externe factuur vastleggen",
+    "newTitle": "Externe factuur vastleggen",
+    "editTitle": "Externe factuur {{number}}",
+    "intro": "Een factuur die je elders hebt gemaakt (ander pakket, een marktplaats, op papier). Hij wordt als verstuurd vastgelegd, met zijn eigen nummer, zodat betalingen en vervaldagen hier worden gevolgd. Hij wordt hier niet afgedrukt, verstuurd of gecrediteerd.",
+    "number": "Nummer",
+    "numberPlaceholder": "Zoals op de factuur",
+    "date": "Factuurdatum",
+    "due": "Vervaldatum",
+    "duePlaceholder": "Leeg: na de betaaltermijn",
+    "reference": "Referentie klant",
+    "billToName": "Gefactureerd aan",
+    "save": "Opslaan",
+    "saving": "Opslaan…",
+    "saveFailed": "Kon de factuur niet opslaan",
+    "fixNumbers": "Sommige getallen zijn nog geen getallen.",
+    "needNumber": "Vul het nummer in.",
+    "needDate": "Vul de factuurdatum in.",
+    "original": "Origineel",
+    "originalHelp": "De factuur zoals hij is verstuurd: PDF, PNG of JPEG, hoogstens 10 MB.",
+    "pick": "Kies een bestand",
+    "replace": "Vervangen",
+    "remove": "Verwijderen",
+    "open": "Origineel openen",
+    "openFailed": "Kon het origineel niet openen",
+    "edit": "Wijzigen",
+    "delete": "Verwijderen",
+    "deleteTitle": "Deze externe factuur verwijderen?",
+    "deleteMessage": "Het origineel wordt ook verwijderd. Dit kan niet ongedaan worden gemaakt.",
+    "deleteConfirm": "Verwijderen",
+    "deleteFailed": "Kon de factuur niet verwijderen",
+    "lockedByPayments": "Er zijn betalingen, dus hij kan niet meer worden gewijzigd. Verwijder eerst de betalingen.",
+    "title": "Externe factuur",
+    "tooLarge": "Het origineel mag hoogstens 10 MB zijn.",
+    "wrongType": "Het origineel moet een PDF-, PNG- of JPEG-bestand zijn."
   }
 }

@@ -14,7 +14,8 @@
       "draft": "Rascunhos",
       "open": "Em aberto",
       "overdue": "Vencidas",
-      "paid": "Pagas"
+      "paid": "Pagas",
+      "external": "Externas"
     },
     "col": {
       "number": "Número",
@@ -217,5 +218,42 @@
       "start": "A primeira fatura é gerada amanhã, no mínimo."
     },
     "madeBy": "Gerada por uma fatura recorrente"
+  },
+  "external": {
+    "badge": "Externa",
+    "record": "Registrar fatura externa",
+    "newTitle": "Registrar uma fatura externa",
+    "editTitle": "Fatura externa {{number}}",
+    "intro": "Uma fatura que você fez em outro lugar (outro sistema, um marketplace, em papel). Ela é registrada como emitida, com o próprio número, para acompanhar aqui os pagamentos e atrasos. Ela não é impressa, enviada nem creditada aqui.",
+    "number": "Número",
+    "numberPlaceholder": "Como na fatura",
+    "date": "Data da fatura",
+    "due": "Vencimento",
+    "duePlaceholder": "Vazio: após o prazo de pagamento",
+    "reference": "Referência do cliente",
+    "billToName": "Faturado para",
+    "save": "Salvar",
+    "saving": "Salvando…",
+    "saveFailed": "Não foi possível salvar a fatura",
+    "fixNumbers": "Alguns números ainda não são números.",
+    "needNumber": "Informe o número.",
+    "needDate": "Informe a data da fatura.",
+    "original": "Original",
+    "originalHelp": "A fatura como foi enviada: PDF, PNG ou JPEG, no máximo 10 MB.",
+    "pick": "Escolher arquivo",
+    "replace": "Substituir",
+    "remove": "Remover",
+    "open": "Abrir original",
+    "openFailed": "Não foi possível abrir o original",
+    "edit": "Editar",
+    "delete": "Excluir",
+    "deleteTitle": "Excluir esta fatura externa?",
+    "deleteMessage": "O original também é excluído. Isso não pode ser desfeito.",
+    "deleteConfirm": "Excluir",
+    "deleteFailed": "Não foi possível excluir a fatura",
+    "lockedByPayments": "Ela tem pagamentos e não pode mais ser alterada. Exclua os pagamentos primeiro.",
+    "title": "Fatura externa",
+    "tooLarge": "O original pode ter no máximo 10 MB.",
+    "wrongType": "O original deve ser um arquivo PDF, PNG ou JPEG."
   }
 }

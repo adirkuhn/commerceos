@@ -23,6 +23,10 @@ test.describe('sales invoices', () => {
     for (const inv of leftovers.filter(i => i.bill_to.name.endsWith('(e2e)'))) {
       await api(request, token, `/invoices/${inv.id}`, { method: 'DELETE' })
     }
+    const externals = await api<(Inv & { bill_to: { name: string } })[]>(request, token, '/invoices?external=true&q=(e2e)', { method: 'GET' })
+    for (const inv of externals.filter(i => i.bill_to.name.endsWith('(e2e)'))) {
+      await api(request, token, `/invoices/${inv.id}/external`, { method: 'DELETE' })
+    }
   })
 
   test.afterEach(async ({ request }) => {
@@ -30,6 +34,7 @@ test.describe('sales invoices', () => {
     for (const id of made.splice(0)) {
       const inv = await api<Inv>(request, token, `/invoices/${id}`, { method: 'GET' }).catch(() => null)
       if (inv?.status === 'draft') await api(request, token, `/invoices/${id}`, { method: 'DELETE' })
+      else if ((inv as { external?: boolean } | null)?.external) await api(request, token, `/invoices/${id}/external`, { method: 'DELETE' })
     }
     if (!invoicesWasOn) await api(request, token, '/settings/modules/invoices', { method: 'PUT', body: { enabled: false } })
   })
@@ -206,5 +211,35 @@ test.describe('sales invoices', () => {
     await page.getByRole('button', { name: 'New recurring invoice' }).click()
     await expect(page.getByLabel('First invoice on')).toBeVisible()
     await page.screenshot({ path: 'e2e-screenshots/recurring-invoice.png', fullPage: true })
+  })
+
+  test('an invoice made elsewhere is recorded with its original, then opened', async ({ page }) => {
+    const number = `E2E-EXT-${Date.now()}`
+    await page.goto('/invoices')
+    await page.getByRole('button', { name: 'Record external invoice' }).click()
+    await expect(page).toHaveURL(/\/invoices\/external\/new$/)
+    await page.getByLabel('Billed to').fill('Jan Voorbeeld (e2e)')
+    await page.getByLabel('Its number').fill(number)
+    await page.getByLabel('Invoice date').fill('2026-10-01')
+    await page.getByLabel('Description 1').fill('Catering')
+    await page.getByLabel('Unit price 1').fill('100')
+    const vat = page.getByLabel('VAT 1')
+    await expect(vat.locator('option').nth(1)).toBeAttached()
+    await vat.selectOption({ index: 1 })
+    await page.getByLabel('Choose a file').setInputFiles({ name: 'original.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%e2e\n') })
+    await page.screenshot({ path: 'e2e-screenshots/external-invoice-new.png', fullPage: true })
+    await page.getByRole('button', { name: 'Save' }).click()
+
+    await expect(page).toHaveURL(/\/invoices\/[0-9a-f-]{36}$/)
+    made.push(page.url().split('/').pop()!)
+    await expect(page.getByRole('heading', { level: 1, name: new RegExp(`External invoice ${number}`) })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Open original' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Edit' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'PDF' })).toHaveCount(0)
+    await page.screenshot({ path: 'e2e-screenshots/external-invoice.png', fullPage: true })
+
+    await page.goto('/invoices?show=external')
+    const row = page.getByRole('row').filter({ hasText: number })
+    await expect(row).toContainText('External')
   })
 })

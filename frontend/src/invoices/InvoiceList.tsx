@@ -11,14 +11,14 @@ import { listInvoices } from './api'
 import { StatusBadge } from './StatusBadge'
 import type { Invoice, InvoiceListFilter } from './types'
 
-const FILTERS = ['all', 'draft', 'open', 'overdue', 'paid'] as const
+const FILTERS = ['all', 'draft', 'open', 'overdue', 'paid', 'external'] as const
 type ListFilter = typeof FILTERS[number]
 const TH = 'px-3 py-2.5 font-medium text-ink-4 caps-label'
 
 // Sales invoices (/invoices): newest first, filtered (?show=) to drafts or
 // to issued invoices by how far they are paid, and searched by number,
 // customer or reference (?q=).
-export function InvoiceList({ token, onOpen, onNew }: { token: string; onOpen: (id: string) => void; onNew: () => void }) {
+export function InvoiceList({ token, onOpen, onNew, onRecordExternal }: { token: string; onOpen: (id: string) => void; onNew: () => void; onRecordExternal: () => void }) {
   const { t } = useTranslation(['invoices', 'common'])
   const { formatDate } = useDateFormat()
   const [show, setShow] = useQueryString('show')
@@ -36,7 +36,7 @@ export function InvoiceList({ token, onOpen, onNew }: { token: string; onOpen: (
 
   useEffect(() => {
     let live = true
-    const narrow: InvoiceListFilter = filter === 'all' ? { status: undefined } : filter === 'draft' ? { status: 'draft' } : { state: filter }
+    const narrow: InvoiceListFilter = filter === 'all' ? { status: undefined } : filter === 'draft' ? { status: 'draft' } : filter === 'external' ? { external: 'true' } : { state: filter }
     listInvoices(token, { ...narrow, q: query ?? undefined })
       .then(list => { if (live) { setInvoices(list); setError('') } })
       .catch(e => { if (live) setError(apiErrorText(e) ?? t('list.loadFailed')) })
@@ -61,8 +61,12 @@ export function InvoiceList({ token, onOpen, onNew }: { token: string; onOpen: (
         </div>
         {invoices && <span className="text-xs text-ink-4">{t('list.count', { count: invoices.length })}</span>}
         {error && <span role="alert" className="text-xs text-danger">{error}</span>}
+        <button onClick={onRecordExternal}
+          className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line bg-raised text-xs font-medium text-ink-2 hover:bg-hover">
+          {t('external.record')}
+        </button>
         <button onClick={onNew}
-          className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs font-medium hover:bg-accent-solid-hover">
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs font-medium hover:bg-accent-solid-hover">
           <Plus size={13} /> {t('list.new')}
         </button>
       </div>
@@ -93,6 +97,7 @@ export function InvoiceList({ token, onOpen, onNew }: { token: string; onOpen: (
                     className={clsx('hover:underline text-left', inv.number ? 'font-mono text-ink' : 'italic text-ink-4')}>
                     {inv.number || t('list.draftNumber')}
                   </button>
+                  {inv.external && <span className="ml-1.5 px-1 py-0.5 rounded bg-sunken border border-line text-2xs font-semibold text-ink-3">{t('external.badge')}</span>}
                   {inv.recurring_invoice_id && <span className="ml-1.5 px-1 py-0.5 rounded bg-accent/10 text-2xs font-semibold text-accent">{t('recurring.badge')}</span>}
                 </td>
                 <td className="px-3 py-2 text-ink-2">{inv.bill_to.name || '—'}</td>

@@ -1,7 +1,8 @@
 import { codedRequest } from '../settings/codedRequest'
 import { fetchPdf } from '../documents/pdf'
 import { appEnv } from '../config/appEnv'
-import type { DraftInput, Invoice, InvoiceListFilter, PaymentInput } from './types'
+import { CodedApiError } from '../api/codedApiError'
+import type { DraftInput, ExternalInput, Invoice, InvoiceListFilter, PaymentInput } from './types'
 
 const base = () => `${appEnv().VITE_API_BASE_URL}/invoices`
 
@@ -64,4 +65,36 @@ export function sendInvoice(token: string, id: string, input: { to: string; subj
 /** Picks the layout an invoice prints in, also once issued; null is the shop's default. */
 export function setInvoiceLayout(token: string, id: string, layoutId: string | null): Promise<Invoice> {
   return codedRequest<Invoice>('PUT', `${base()}/${encodeURIComponent(id)}/layout`, token, { layout_id: layoutId })
+}
+
+// An external invoice goes up as a form: its fields as JSON and the
+// original, if one is picked.
+async function externalRequest(method: 'POST' | 'PUT', url: string, token: string, input: ExternalInput, file: File | null, dropFile: boolean): Promise<Invoice> {
+  const form = new FormData()
+  form.set('invoice', JSON.stringify(input))
+  if (file) form.set('file', file)
+  if (dropFile) form.set('drop_file', 'true')
+  const res = await fetch(url, { method, headers: { Authorization: `Bearer ${token}` }, body: form })
+  const envelope = await res.json().catch(() => null)
+  if (!res.ok || envelope?.error) throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)
+  return envelope.data as Invoice
+}
+
+/** Records an invoice made elsewhere, issued at once with its own number. */
+export function recordExternalInvoice(token: string, input: ExternalInput, file: File | null): Promise<Invoice> {
+  return externalRequest('POST', `${base()}/external`, token, input, file, false)
+}
+
+/** Changes an external invoice until a payment is recorded; a file replaces the original. */
+export function updateExternalInvoice(token: string, id: string, input: ExternalInput, file: File | null, dropFile: boolean): Promise<Invoice> {
+  return externalRequest('PUT', `${base()}/${encodeURIComponent(id)}/external`, token, input, file, dropFile)
+}
+
+export function deleteExternalInvoice(token: string, id: string): Promise<void> {
+  return codedRequest<void>('DELETE', `${base()}/${encodeURIComponent(id)}/external`, token)
+}
+
+/** An external invoice's original, as uploaded. */
+export function externalOriginal(token: string, id: string): Promise<Blob> {
+  return fetchPdf(token, `${base()}/${encodeURIComponent(id)}/original`)
 }

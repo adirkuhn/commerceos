@@ -8,7 +8,7 @@ import { creditNote, issued } from './fixtures'
 
 vi.mock('../../settings/company/api', () => ({ getCompanyProfile: vi.fn(async () => ({ legal_name: 'Example Shop B.V.', trading_name: '', address: { street: 'Hoofdstraat', house_number: '1', postal_code: '1234 AB', city: 'Utrecht', country: 'NL' }, chamber_of_commerce: '12345678', vat_number: 'NL123456782B01', iban: 'NL91ABNA0417164300' })) }))
 vi.mock('../../customers/api', async importOriginal => ({ ...await importOriginal<object>(), getCustomer: vi.fn(async () => ({ id: 'cust-1', billing: {} })) }))
-vi.mock('../api', () => ({ recordPayment: vi.fn(), deletePayment: vi.fn(), creditInvoice: vi.fn(), invoicePdf: vi.fn(), sendInvoice: vi.fn() }))
+vi.mock('../api', () => ({ recordPayment: vi.fn(), deletePayment: vi.fn(), creditInvoice: vi.fn(), invoicePdf: vi.fn(), sendInvoice: vi.fn(), externalOriginal: vi.fn() }))
 vi.mock('../../layouts/api', () => ({ listLayouts: vi.fn(async () => []) }))
 import * as api from '../api'
 import { CodedApiError } from '../../api/codedApiError'
@@ -176,5 +176,35 @@ describe('InvoiceView documents', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Send' }))
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Connect an email account in Settings → Integrations first.')
+  })
+
+  it('shows an external invoice with its original, without printing, sending, crediting or a layout', async () => {
+    vi.mocked(api.externalOriginal).mockResolvedValue(new Blob(['%PDF-1.4'], { type: 'application/pdf' }))
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign })
+    URL.createObjectURL = vi.fn(() => 'blob:original')
+    renderAt(<InvoiceView {...props()} invoice={{ ...issued(), external: true, number: 'OLD-17', file_name: 'factuur.pdf' }} />, '/invoices/inv-1')
+
+    expect(screen.getByRole('heading', { level: 1, name: /External invoice OLD-17/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'PDF' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Send by email' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Credit invoice' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Layout' })).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Payments' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/invoices/external/inv-1')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Open original' }))
+    await waitFor(() => expect(api.externalOriginal).toHaveBeenCalledWith('t', 'inv-1'))
+    open.mockRestore()
+    vi.unstubAllGlobals()
+  })
+
+  it('locks an external invoice once it has payments', () => {
+    renderAt(<InvoiceView {...props()} invoice={{ ...paidPart(), external: true, number: 'OLD-17' }} />, '/invoices/inv-1')
+
+    expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Open original' })).not.toBeInTheDocument()
+    expect(screen.getByText(/It has payments, so it can no longer be changed/)).toBeInTheDocument()
   })
 })

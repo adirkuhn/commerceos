@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import clsx from 'clsx'
-import { ArrowLeft, FileText, Send } from 'lucide-react'
+import { ArrowLeft, FileText, Paperclip, Pencil, Send } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { Money } from '../format/amountVisibility'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { formatRate } from '../bookkeeping/format'
-import { creditInvoice, invoicePdf, sendInvoice, setInvoiceLayout } from './api'
+import { creditInvoice, externalOriginal, invoicePdf, sendInvoice, setInvoiceLayout } from './api'
 import { LayoutPicker } from '../layouts/LayoutPicker'
 import { openPdf } from '../documents/pdf'
 import { SendDocumentDialog } from '../documents/SendDocumentDialog'
@@ -44,7 +44,10 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
   const [error, setError] = useState('')
   const b = invoice.bill_to
   const isCreditNote = invoice.credits_invoice_id !== null
-  const creditable = !isCreditNote && invoice.totals.gross_minor + (invoice.settlement?.credited_minor ?? 0) > 0
+  // Made elsewhere: its own paper is the original; only payments happen here.
+  const external = invoice.external
+  const editable = external && invoice.payments.length === 0
+  const creditable = !external && !isCreditNote && invoice.totals.gross_minor + (invoice.settlement?.credited_minor ?? 0) > 0
 
   const onCredit = async () => {
     setCrediting(true)
@@ -63,6 +66,14 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
       await openPdf(() => invoicePdf(token, invoice.id))
     } catch (e) {
       setError(apiErrorText(e) ?? t('documents:pdf.failed'))
+    }
+  }
+  const onOriginal = async () => {
+    setError('')
+    try {
+      await openPdf(() => externalOriginal(token, invoice.id))
+    } catch (e) {
+      setError(apiErrorText(e) ?? t('external.openFailed'))
     }
   }
   const mail = () => defaultMail(isCreditNote ? 'creditNote' : 'invoice', invoice.language, {
@@ -87,7 +98,8 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
             <ArrowLeft size={11} /> {t('editor.back')}
           </button>
           <h1 className="text-xl font-semibold text-ink leading-tight flex items-center gap-2">
-            {isCreditNote ? t('view.creditNoteNumber', { number: invoice.number }) : t('view.number', { number: invoice.number })}
+            {external ? t('external.editTitle', { number: invoice.number })
+              : isCreditNote ? t('view.creditNoteNumber', { number: invoice.number }) : t('view.number', { number: invoice.number })}
             <StatusBadge invoice={invoice} />
           </h1>
           {overdueDays > 0 && <p className="text-xs text-danger mt-1">{t('view.overdueBy', { count: overdueDays })}</p>}
@@ -99,6 +111,19 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {sentTo && <span role="status" className="text-xs text-ink-3">{t('documents:send.sent', { to: sentTo })}</span>}
+          {external && invoice.file_name && (
+            <button type="button" onClick={onOriginal}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover">
+              <Paperclip size={13} /> {t('external.open')}
+            </button>
+          )}
+          {editable && (
+            <Link to={`/invoices/external/${encodeURIComponent(invoice.id)}`}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover">
+              <Pencil size={13} /> {t('external.edit')}
+            </Link>
+          )}
+          {!external && <>
           <button type="button" onClick={onPdf}
             className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover">
             <FileText size={13} /> {t('documents:pdf.open')}
@@ -107,6 +132,7 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
             className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover">
             <Send size={13} /> {t('documents:send.button')}
           </button>
+          </>}
           {creditable && (
             <button type="button" onClick={onCredit} disabled={crediting}
               className="px-4 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover disabled:opacity-50">
@@ -117,12 +143,16 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
       </div>
       <div className="flex-1 overflow-y-auto">
         <DocumentLayout
-          notices={error && <p role="alert" className="text-sm text-danger bg-danger/10 rounded-lg px-3 py-2">{error}</p>}
+          notices={<>
+            {error && <p role="alert" className="text-sm text-danger bg-danger/10 rounded-lg px-3 py-2">{error}</p>}
+            {external && !editable && <p className="rounded-lg bg-sunken px-3 py-2 text-xs text-ink-3">{t('external.lockedByPayments')}</p>}
+          </>}
           sheet={
             <Sheet label={isCreditNote ? t('status.creditNote') : t('editor.sheet')}>
               <SheetHead
-                sender={<SenderBlock token={token} />}
-                title={`${isCreditNote ? t('documents:kind.creditNote') : t('documents:kind.invoice')} ${invoice.number}`}
+                title={external ? t('external.editTitle', { number: invoice.number })
+                  : `${isCreditNote ? t('documents:kind.creditNote') : t('documents:kind.invoice')} ${invoice.number}`}
+                sender={external ? undefined : <SenderBlock token={token} />}
                 recipient={
                   <address className="not-italic text-sm text-ink-2 leading-relaxed">
                     <SheetCaption>{t('editor.billTo')}</SheetCaption>
@@ -175,7 +205,7 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
             </Sheet>
           }
           rail={<>
-            <RailSection title={t('documents:layoutSection')}>
+            {!external && <RailSection title={t('documents:layoutSection')}>
               <LayoutPicker token={token} value={invoice.layout_id} id="invoice-layout"
                 onChange={async id => {
                   setError('')
@@ -185,7 +215,7 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
                     setError(apiErrorText(e) ?? t('documents:layoutFailed'))
                   }
                 }} />
-            </RailSection>
+            </RailSection>}
             {invoice.settlement && <InvoicePayments token={token} invoice={invoice} settlement={invoice.settlement} onChange={onChange} />}
           </>}
         />
