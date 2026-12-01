@@ -583,5 +583,9 @@
   "WORKFLOW_DEFAULT_NOT_DELETED": "The default workflow cannot be deleted. Make another one the default first.",
   "CUSTOMER_UNKNOWN_WORKFLOW": "That invoice workflow does not exist.",
   "INVOICE_NUMBER_TAKEN": "Another invoice already has the number this one would get. Give its workflow a number format of its own.",
-  "WORKFLOW_INVALID_NUMBER_FORMAT": "A number format has {number} (or {number:4} for four digits) once, at most one {year}, and otherwise only letters, digits and - / . _ (at most 40 characters)."
+  "WORKFLOW_INVALID_NUMBER_FORMAT": "A number format has {number} (or {number:4} for four digits) once, at most one {year}, and otherwise only letters, digits and - / . _ (at most 40 characters).",
+  "INVOICE_NOT_OVERDUE": "Only an invoice past its due date with money still owed gets a payment reminder.",
+  "INVOICE_NO_REMINDER_EMAIL": "There is no email address to send the reminder to. Add a reminder or billing email to the customer.",
+  "WORKFLOW_INVALID_REMINDERS": "Reminders start 1 to 365 days after the due date, come 1 to 365 days apart, and number 1 to 10.",
+  "WORKFLOW_SUBJECT_TOO_LONG": "A reminder's subject is one line of at most 200 characters."
 }

@@ -115,4 +115,11 @@ func withPaymentText(d *documents.Document, inv invoices.Invoice, w workflows.Wo
 	d.PaymentText = documents.FillPaymentText(values, w.PaymentText(d.Language))
 }
 
-func (s *Service) today() time.Time { return time.Now().UTC().Truncate(24 * time.Hour) }
+func (s *Service) now() time.Time {
+	if s.d.Now != nil {
+		return s.d.Now().UTC()
+	}
+	return time.Now().UTC()
+}
+
+func (s *Service) today() time.Time { return s.now().Truncate(24 * time.Hour) }

@@ -19,6 +19,24 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for SampleTextInputKind.
+const (
+	Payment  SampleTextInputKind = "payment"
+	Reminder SampleTextInputKind = "reminder"
+)
+
+// Valid indicates whether the value is a known member of the SampleTextInputKind enum.
+func (e SampleTextInputKind) Valid() bool {
+	switch e {
+	case Payment:
+		return true
+	case Reminder:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WorkflowLanguage.
 const (
 	En   WorkflowLanguage = "en"
@@ -64,11 +82,31 @@ type PaymentTexts struct {
 	PtBR *string `json:"pt-BR,omitempty"`
 }
 
+// ReminderTexts A reminder's subject (one line, at most 200 characters) or text by document language; a language left out sends the standard one. They name the payment text's values and {reminder_count} (1 for the first reminder) and {days_overdue}.
+type ReminderTexts struct {
+	En   *string `json:"en,omitempty"`
+	Nl   *string `json:"nl,omitempty"`
+	PtBR *string `json:"pt-BR,omitempty"`
+}
+
+// Reminders Whether the workflow emails payment reminders for its late invoices by itself, and when: the first first_after_days after the due date, then every repeat_days, max in all. Reminders can be sent by hand either way.
+type Reminders struct {
+	FirstAfterDays int  `json:"first_after_days"`
+	Max            int  `json:"max"`
+	On             bool `json:"on"`
+	RepeatDays     int  `json:"repeat_days"`
+}
+
 // SampleTextInput defines model for SampleTextInput.
 type SampleTextInput struct {
-	Language WorkflowLanguage `json:"language"`
-	Text     string           `json:"text"`
+	// Kind payment (the default) fills a payment text; reminder also fills {reminder_count} (as the first) and {days_overdue} (a week).
+	Kind     *SampleTextInputKind `json:"kind,omitempty"`
+	Language WorkflowLanguage     `json:"language"`
+	Text     string               `json:"text"`
 }
+
+// SampleTextInputKind payment (the default) fills a payment text; reminder also fills {reminder_count} (as the first) and {days_overdue} (a week).
+type SampleTextInputKind string
 
 // SampleTextResponse defines model for SampleTextResponse.
 type SampleTextResponse struct {
@@ -90,9 +128,24 @@ type Workflow struct {
 	// PaymentTexts The payment text by document language. A language left out prints the standard text (standard_payment_texts). Texts name values in braces: {amount}, {unpaid}, {due_date}, {invoice_date}, {invoice_number}, {payment_reference}, {iban}, {account_holder}, {company}, {customer}.
 	PaymentTexts PaymentTexts `json:"payment_texts"`
 
+	// ReminderSubjects A reminder's subject (one line, at most 200 characters) or text by document language; a language left out sends the standard one. They name the payment text's values and {reminder_count} (1 for the first reminder) and {days_overdue}.
+	ReminderSubjects ReminderTexts `json:"reminder_subjects"`
+
+	// ReminderTexts A reminder's subject (one line, at most 200 characters) or text by document language; a language left out sends the standard one. They name the payment text's values and {reminder_count} (1 for the first reminder) and {days_overdue}.
+	ReminderTexts ReminderTexts `json:"reminder_texts"`
+
+	// Reminders Whether the workflow emails payment reminders for its late invoices by itself, and when: the first first_after_days after the due date, then every repeat_days, max in all. Reminders can be sent by hand either way.
+	Reminders Reminders `json:"reminders"`
+
 	// StandardPaymentTexts What a language without a text of its own prints.
 	StandardPaymentTexts PaymentTexts `json:"standard_payment_texts"`
-	UpdatedAt            time.Time    `json:"updated_at"`
+
+	// StandardReminderSubjects What a language without a reminder subject of its own sends.
+	StandardReminderSubjects ReminderTexts `json:"standard_reminder_subjects"`
+
+	// StandardReminderTexts What a language without a reminder text of its own sends.
+	StandardReminderTexts ReminderTexts `json:"standard_reminder_texts"`
+	UpdatedAt             time.Time     `json:"updated_at"`
 }
 
 // WorkflowInput defines model for WorkflowInput.
@@ -105,6 +158,15 @@ type WorkflowInput struct {
 
 	// PaymentTexts The payment text by document language. A language left out prints the standard text (standard_payment_texts). Texts name values in braces: {amount}, {unpaid}, {due_date}, {invoice_date}, {invoice_number}, {payment_reference}, {iban}, {account_holder}, {company}, {customer}.
 	PaymentTexts PaymentTexts `json:"payment_texts"`
+
+	// ReminderSubjects A reminder's subject (one line, at most 200 characters) or text by document language; a language left out sends the standard one. They name the payment text's values and {reminder_count} (1 for the first reminder) and {days_overdue}.
+	ReminderSubjects *ReminderTexts `json:"reminder_subjects,omitempty"`
+
+	// ReminderTexts A reminder's subject (one line, at most 200 characters) or text by document language; a language left out sends the standard one. They name the payment text's values and {reminder_count} (1 for the first reminder) and {days_overdue}.
+	ReminderTexts *ReminderTexts `json:"reminder_texts,omitempty"`
+
+	// Reminders Left out: the standard schedule, switched off.
+	Reminders *Reminders `json:"reminders,omitempty"`
 }
 
 // WorkflowLanguage defines model for WorkflowLanguage.
@@ -387,32 +449,39 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"3Fndb9s4Ev9XBrwDmgCK7bS5w537lO0u7gr02kXbwz4UhcGII4sbidSSVBwj8P9+GFKfFp3Yt+lid18S",
+	"iRoOh/Pxmw8/sFSXlVaonGXLB1Zxw0t0aPybFP6vYktWcZezhCleIlvSh4QZ/KWWBgVbOlNjwmyaY8lp",
+	"h9tWRGWdkWrNdrsdEdtKK4ue7w/GaEMPqVYOlaNHXlWFTLmTWs1/tlrRWs/xrwYztmR/mffizsNXO/fc",
+	"Pjb8w2kCbWpkRczYkqE/jtabLZ0M3S66utEVGieDiII7f7Cqi4LfFBguuUsaZhP6VAuMXD1hJVrL17Fv",
+	"u6Rd0Tc/Y+piKwl7j/fufV3e4BHCjleV3xU/uLfdl5bua+Tw7rJ7aogJ+iPflqjcZ7wPrjS2weccoQoU",
+	"4PDewc0WhE5rv1Bwta75Gmdw3T1DgZkDXTuojFTOgssRrONKcCMCi7P2ddVwXtGyPZ+BFwLIWeGOFzVa",
+	"kApuDE/RLuGBl7pWbpfAQ60qLgU9iRpXgjukZ6nutEyn70FRtNKeZzBDgyoNZDdc0X+epsR/letCBHJy",
+	"Wq62/rG2TpdodjOW7NkLvc+X/P4dqrXL2fJysVgkU49SxXF0lbv47uMxpDFrfsRSKoHmgDmvwTQELyzY",
+	"2m+DM60QCqkwAe6g1NbBy8UC0pwbnhKmnIM2h63/GnjE+haV2DO+VjiDzzlug4Xdnmu9sK3RuRLw0Aq6",
+	"8lbZwdklZCRGjpBJY113k/NAL/jWrvQdGlHjH8VKEQv9lKPLMdxzo81tVugNYMllYTtttTe3XiPSWSi4",
+	"Q2j83ZKVpLNYZIlXzSZHtRwozv9d8cyhWZHWwD96AlEjUPgk9KYA79BswWCF3HnSBEp+T0HJi2IG3TUg",
+	"5QpukIzufSSnY1H6i2z4dmqNfREaRcqyLtny1d//lrBSqvB22elPKodrNB6d+f1oy+XiqR0hMzXrN1oX",
+	"yBXziNpd7jQh9tBYK5ZMrzXmH+SOAfYnXlYFUtC+VVXtpknhVioxdZbWIc687TDjdeHOIZNFYYGPgut1",
+	"5zTAC6sbmmmQcds7Siyw4IzDBvH2nGyKinTzpRXD3zbwG1yyD5kWJJ4qDH5q3P5dS08hhPfuyGgbWsVv",
+	"G5z8uO5PzdStUEfI8GuzdKuTSAVjkDsUK+5FybQp6YkkxgsnS2QRS4QCcbpsV40TxWMlVJGRjSHDrtrD",
+	"IxR9pjdlF2zTKB0VBE/5yahy2fXOt2oS25MMxslyyOGo8w9uP3qn3xWvhnxtXRQfMrb8cooaviaThMLd",
+	"MENvpMspQfOQ0XXmE4jeqKZgm41kiur0OLn21HOCYB1UtRXKQEhfVxyQ8UTFPYOA+yrspasrcWJY7sGG",
+	"79V8xMWiZz/m9kPnoFsNvTQWMpMgeNQZDlthhCbJEKVGuvn6CNYdSIUtCg1SwT+ildw+KI2t+2+98Wbr",
+	"qiZuEMIeFEso0FHpm4CQayKjVHgBc5jBCkKS3NKOBB62yM2uq03pLeTNpu2AM23al+XVLoGKC4ECnIZM",
+	"16bhfw5apTiDH3iaQxAZpB34lZFoX1MJ7d2wPdU6bki4NZdttUYfZvCurcO1ASwrt102Wy56UWahIGmV",
+	"eBUtc2O4faBIWiR/bkQ/DVViiNJaZTlujGirqAtMwG6koxfQWTabdvyH0WCs5sei6t2gCmsLOKTiVRWs",
+	"bWti1Vu3X9ojCiXpsLTHFnqsr3i4MXz7/xZHT4t1rDTHn05LUmU6DjAcbK6rDmNmcK3al767s9iMSfqC",
+	"3ZTJpD8O+RkF1KGM7zkR3Ayp+/7QN2TU/4H0eFL43o6wgnAmMsj5oAaCyaaBz3X1wrb9BbX77TQkGUqh",
+	"jc+MaW3IZbrlkm8h0wXx40pTSziD66AWRwk25xYU4doa96dFvYacNigIdwkQG0EGHS0lVLphIW3gURK2",
+	"OenIcOyNLks0KX74BG8boVpbW7j+8S1L2B0aG6x2OVv4drFCxSvJluzVbDF75SPM5d6X5s3NLlrx/Ooa",
+	"fY4hp/PD0LeC4l1a1x3F9qapLxeLZ5ulRoMzMlLVt2GeWpclN9tmvtfYt7sOdfAeagi+tY3c643P5l3A",
+	"BJRC677TYvvsdwplwG4Mhs1Ud0+hl89++GPKbGoaUtPV4p+HOHYihoG3p3758mjqkbWuhQDeGcp/nHrj",
+	"XOG9u+inyFHPfI/3nWeGMbV38f5XhC/NDwi/1Gi2/S8IXbl5+FeEx0sKSorfLAwiQ/cDQfArjEAhE7Q7",
+	"RL+2cqTg4W0Ft9F1IQjYQGYgra193Scow8VNZ/0swuevaOCFWUVruM9huvEtgm9/IHVU+C2+wfEnodl1",
+	"SJSZLAoUlOZ8rcyh5AIv6qpPVdkgsSVUilcG7yRSR3DINA9S7EKSL9Dh1DTf+/URJo6UczWtEAKrBkCu",
+	"TgGQE+BmpKAg5ABDQDfTZq5gMER8DRvKzSFvkyrbZzukIlGi6PIvdIcVsfhNQboJ9hPUO1LYsB4K7cwI",
+	"ImMMe5K5FL4JaNrYsY7+65vg318O/b2b5zdLtm9yrtZ4RL4lZJgPBqfP5yOf0H0f+P5Jwuk//HaEPtP2",
+	"Ihxq0dy1+qtNwZZszis5v7tku6+7/wUAAP//",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

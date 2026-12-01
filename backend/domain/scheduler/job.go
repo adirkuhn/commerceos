@@ -40,6 +40,9 @@ const (
 	// JobRecurringInvoices makes what every shop's recurring invoices owe
 	// today (see application/scheduler.RunRecurringInvoicesUseCase).
 	JobRecurringInvoices = "recurring_invoices"
+	// JobInvoiceReminders sends the payment reminders every shop's late
+	// invoices are due today (see application/scheduler.RunInvoiceRemindersUseCase).
+	JobInvoiceReminders = "invoice_reminders"
 )
 
 // JobKeys lists every known job -- cmd/scheduler must have a runner for
@@ -48,7 +51,7 @@ func JobKeys() []string {
 	return []string{
 		JobExpiredSalePrices, JobExpiredBatches, JobCostPriceRecalculation, JobResyncAllProductsToChannels,
 		JobPromotionActivation, JobReconcileFulfilledOrders, JobCheckBolShipmentConfirmations,
-		JobStockExpiryReport, JobRepushWooOrderStatuses, JobCheckDeadLetters, JobRecurringInvoices,
+		JobStockExpiryReport, JobRepushWooOrderStatuses, JobCheckDeadLetters, JobRecurringInvoices, JobInvoiceReminders,
 	}
 }
 

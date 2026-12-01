@@ -3,8 +3,9 @@ info:
   title: CommerceOS Invoice Workflows API
   version: "1.0"
   description: >-
-    How a shop invoices. An invoice workflow sets the payment term and the
-    payment text printed under an invoice, in each document language. One
+    How a shop invoices. An invoice workflow sets the payment term, the
+    payment text printed under an invoice and the payment reminders sent
+    when it is late, in each document language. One
     workflow is the shop's default; a customer, an invoice or a recurring
     invoice may follow another. A shop that has none gets the standard
     workflow stored as its default the first time it lists them.
@@ -155,6 +156,30 @@ components:
         en: { type: string, maxLength: 1000 }
         nl: { type: string, maxLength: 1000 }
         pt-BR: { type: string, maxLength: 1000 }
+    ReminderTexts:
+      type: object
+      description: >-
+        A reminder's subject (one line, at most 200 characters) or text by
+        document language; a language left out sends the standard one.
+        They name the payment text's values and {reminder_count} (1 for the
+        first reminder) and {days_overdue}.
+      properties:
+        en: { type: string, maxLength: 1000 }
+        nl: { type: string, maxLength: 1000 }
+        pt-BR: { type: string, maxLength: 1000 }
+    Reminders:
+      type: object
+      description: >-
+        Whether the workflow emails payment reminders for its late invoices
+        by itself, and when: the first first_after_days after the due date,
+        then every repeat_days, max in all. Reminders can be sent by hand
+        either way.
+      required: [on, first_after_days, repeat_days, max]
+      properties:
+        on: { type: boolean }
+        first_after_days: { type: integer, minimum: 1, maximum: 365 }
+        repeat_days: { type: integer, minimum: 1, maximum: 365 }
+        max: { type: integer, minimum: 1, maximum: 10 }
     WorkflowInput:
       type: object
       required: [name, payment_term_days, payment_texts]
@@ -171,9 +196,15 @@ components:
             with {year} starts again every year. Left out or empty:
             {year}-{number:4}.
         payment_texts: { $ref: '#/components/schemas/PaymentTexts' }
+        reminders:
+          description: "Left out: the standard schedule, switched off."
+          allOf: [{ $ref: '#/components/schemas/Reminders' }]
+        reminder_subjects: { $ref: '#/components/schemas/ReminderTexts' }
+        reminder_texts: { $ref: '#/components/schemas/ReminderTexts' }
     Workflow:
       type: object
-      required: [id, name, payment_term_days, number_format, payment_texts, standard_payment_texts, is_default, created_at, updated_at]
+      required: [id, name, payment_term_days, number_format, payment_texts, standard_payment_texts, reminders, reminder_subjects, reminder_texts,
+        standard_reminder_subjects, standard_reminder_texts, is_default, created_at, updated_at]
       properties:
         id: { type: string }
         name: { type: string }
@@ -183,6 +214,15 @@ components:
         standard_payment_texts:
           description: What a language without a text of its own prints.
           allOf: [{ $ref: '#/components/schemas/PaymentTexts' }]
+        reminders: { $ref: '#/components/schemas/Reminders' }
+        reminder_subjects: { $ref: '#/components/schemas/ReminderTexts' }
+        reminder_texts: { $ref: '#/components/schemas/ReminderTexts' }
+        standard_reminder_subjects:
+          description: What a language without a reminder subject of its own sends.
+          allOf: [{ $ref: '#/components/schemas/ReminderTexts' }]
+        standard_reminder_texts:
+          description: What a language without a reminder text of its own sends.
+          allOf: [{ $ref: '#/components/schemas/ReminderTexts' }]
         is_default: { type: boolean }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
@@ -204,6 +244,12 @@ components:
       properties:
         text: { type: string, maxLength: 1000 }
         language: { $ref: '#/components/schemas/WorkflowLanguage' }
+        kind:
+          type: string
+          enum: [payment, reminder]
+          description: >-
+            payment (the default) fills a payment text; reminder also fills
+            {reminder_count} (as the first) and {days_overdue} (a week).
     NextNumberResponse:
       type: object
       properties:

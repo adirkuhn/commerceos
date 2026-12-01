@@ -12,6 +12,24 @@ export const PLACEHOLDERS = [
 ] as const
 export type Placeholder = typeof PLACEHOLDERS[number]
 
+/** The values a reminder's subject and text can name: a payment text's and which reminder, how late. */
+export const REMINDER_PLACEHOLDERS = [...PLACEHOLDERS, 'reminder_count', 'days_overdue'] as const
+export type ReminderPlaceholder = typeof REMINDER_PLACEHOLDERS[number]
+
+/** Whether a workflow emails reminders for late invoices by itself, and when. */
+export interface Reminders {
+  on: boolean
+  /** Days after the due date for the first. */
+  first_after_days: number
+  /** Days between later ones. */
+  repeat_days: number
+  /** How many in all. */
+  max: number
+}
+
+/** Off; when switched on, a week after the due date, then every two weeks, three in all. */
+export const STANDARD_REMINDERS: Reminders = { on: false, first_after_days: 7, repeat_days: 14, max: 3 }
+
 export interface Workflow {
   id: string
   name: string
@@ -21,6 +39,12 @@ export interface Workflow {
   /** The workflow's own texts; a language left out prints the standard one. */
   payment_texts: PaymentTexts
   standard_payment_texts: PaymentTexts
+  reminders: Reminders
+  /** Its reminder's subject and text by language; a language left out sends the standard one. */
+  reminder_subjects: PaymentTexts
+  reminder_texts: PaymentTexts
+  standard_reminder_subjects: PaymentTexts
+  standard_reminder_texts: PaymentTexts
   is_default: boolean
   created_at: string
   updated_at: string
@@ -31,6 +55,9 @@ export interface WorkflowInput {
   payment_term_days: number
   number_format: string
   payment_texts: PaymentTexts
+  reminders?: Reminders
+  reminder_subjects?: PaymentTexts
+  reminder_texts?: PaymentTexts
 }
 
 /** Numbers invoices 2026-0001, 2026-0002, … starting again each year. */
@@ -54,12 +81,17 @@ export function ownTexts(texts: PaymentTexts, standard: PaymentTexts): PaymentTe
   return out
 }
 
-/** Names in braces that are no placeholder, each once. */
-export function unknownPlaceholders(text: string): string[] {
+/** Names in braces that are no placeholder (of a payment text, unless known says otherwise), each once. */
+export function unknownPlaceholders(text: string, known: readonly string[] = PLACEHOLDERS): string[] {
   const out: string[] = []
   for (const m of text.matchAll(/\{([a-z_]+)\}/g)) {
     const name = m[1]
-    if (!(PLACEHOLDERS as readonly string[]).includes(name) && !out.includes(name)) out.push(name)
+    if (!known.includes(name) && !out.includes(name)) out.push(name)
   }
   return out
+}
+
+/** Texts in every language: own, else the standard one. */
+export function textsOrStandard(own: PaymentTexts | undefined, standard: PaymentTexts): PaymentTexts {
+  return Object.fromEntries(WORKFLOW_LANGUAGES.map(l => [l, own?.[l] || standard[l] || '']))
 }

@@ -26,7 +26,9 @@
       "status": "Situação",
       "balance": "A pagar"
     },
-    "draftNumber": "Rascunho"
+    "draftNumber": "Rascunho",
+    "remindersSent_one": "{{count}} lembrete de pagamento enviado",
+    "remindersSent_other": "{{count}} lembretes de pagamento enviados"
   },
   "status": {
     "draft": "Rascunho",
@@ -255,5 +257,14 @@
     "title": "Fatura externa",
     "tooLarge": "O original pode ter no máximo 10 MB.",
     "wrongType": "O original deve ser um arquivo PDF, PNG ou JPEG."
+  },
+  "reminders": {
+    "title": "Lembretes de pagamento",
+    "send": "Enviar lembrete",
+    "sending": "Enviando…",
+    "sendFailed": "Não foi possível enviar o lembrete",
+    "none": "Nenhum lembrete enviado ainda.",
+    "sent": "Lembrete {{number}} enviado em {{date}}",
+    "byHand": "(manual)"
   }
 }

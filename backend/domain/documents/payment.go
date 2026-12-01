@@ -1,6 +1,7 @@
 package documents
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/adirkuhn/commerceos/domain/invoices"
@@ -37,6 +38,15 @@ func PaymentValues(d Document) map[workflows.Placeholder]string {
 // FillPaymentText is text with the document's values in its placeholders.
 func FillPaymentText(d Document, text string) string {
 	return workflows.Fill(text, PaymentValues(d))
+}
+
+// FillReminder is a reminder's subject or text with the document's values
+// in its placeholders: the n-th reminder, daysOverdue days late.
+func FillReminder(d Document, text string, n, daysOverdue int) string {
+	values := PaymentValues(d)
+	values[workflows.PReminderCount] = strconv.Itoa(n)
+	values[workflows.PDaysOverdue] = strconv.Itoa(daysOverdue)
+	return workflows.Fill(text, values)
 }
 
 func orNotYet(v string) string {

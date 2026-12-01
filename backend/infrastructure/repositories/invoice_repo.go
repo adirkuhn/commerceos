@@ -327,14 +327,35 @@ func (r *InvoiceRepo) withLines(tx *gorm.DB, rows []invoiceModel) ([]invoices.In
 	if err != nil {
 		return nil, err
 	}
+	reminders, err := r.remindersOf(tx, ids)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]invoices.Invoice, len(rows))
 	for i, m := range rows {
 		inv := invoiceFromModel(m, byInvoice[m.ID])
-		inv.Payments, inv.CreditNotes = payments[m.ID], notes[m.ID]
+		inv.Payments, inv.CreditNotes, inv.RemindersSent = payments[m.ID], notes[m.ID], reminders[m.ID]
 		if m.CreditsInvoiceID != nil {
 			inv.CreditsNumber = numbers[*m.CreditsInvoiceID]
 		}
 		out[i] = inv
+	}
+	return out, nil
+}
+
+// remindersOf counts the payment reminders sent for each invoice.
+func (r *InvoiceRepo) remindersOf(tx *gorm.DB, ids []string) (map[string]int, error) {
+	var rows []struct {
+		InvoiceID string
+		Sent      int
+	}
+	if err := tx.Table("invoice_reminders").Select("invoice_id, count(*) AS sent").Where("invoice_id IN ?", ids).
+		Group("invoice_id").Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("invoiceRepo reminders: %w", err)
+	}
+	out := make(map[string]int, len(rows))
+	for _, row := range rows {
+		out[row.InvoiceID] = row.Sent
 	}
 	return out, nil
 }

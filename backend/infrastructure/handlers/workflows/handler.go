@@ -13,6 +13,7 @@ import (
 	genworkflows "github.com/adirkuhn/commerceos/api/workflows"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	appworkflows "github.com/adirkuhn/commerceos/application/workflows"
+	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/workflows"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
@@ -31,6 +32,7 @@ type service interface {
 // sampler fills a text in with a made-up invoice (application/documents).
 type sampler interface {
 	SamplePaymentText(ctx context.Context, text, lang string) (string, error)
+	SampleReminderText(ctx context.Context, text, lang string) (string, error)
 }
 
 type Handler struct {
@@ -103,7 +105,11 @@ func (h *Handler) SampleWorkflowText(c *gin.Context) {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 		return
 	}
-	text, err := h.sample.SamplePaymentText(c.Request.Context(), req.Text, string(req.Language))
+	fill := h.sample.SamplePaymentText
+	if req.Kind != nil && *req.Kind == genworkflows.Reminder {
+		fill = h.sample.SampleReminderText
+	}
+	text, err := fill(c.Request.Context(), req.Text, string(req.Language))
 	if err != nil {
 		fail(c, err)
 		return
@@ -143,16 +149,27 @@ func bind(c *gin.Context) (workflows.Input, bool) {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 		return workflows.Input{}, false
 	}
-	in := workflows.Input{Name: req.Name, PaymentTermDays: req.PaymentTermDays, PaymentTexts: fromTexts(req.PaymentTexts)}
+	t := req.PaymentTexts
+	in := workflows.Input{Name: req.Name, PaymentTermDays: req.PaymentTermDays, PaymentTexts: fromTexts(t.En, t.Nl, t.PtBR)}
 	if req.NumberFormat != nil {
 		in.NumberFormat = *req.NumberFormat
+	}
+	if r := req.Reminders; r != nil {
+		in.Reminders = &workflows.Reminders{On: r.On, ReminderSchedule: invoices.ReminderSchedule{FirstAfterDays: r.FirstAfterDays, RepeatDays: r.RepeatDays, Max: r.Max}}
+	}
+	if s := req.ReminderSubjects; s != nil {
+		in.ReminderSubjects = fromTexts(s.En, s.Nl, s.PtBR)
+	}
+	if s := req.ReminderTexts; s != nil {
+		in.ReminderBodies = fromTexts(s.En, s.Nl, s.PtBR)
 	}
 	return in, true
 }
 
-func fromTexts(t genworkflows.PaymentTexts) map[string]string {
+// fromTexts is texts by language from the ones sent.
+func fromTexts(en, nl, ptBR *string) map[string]string {
 	out := map[string]string{}
-	for lang, text := range map[string]*string{"en": t.En, "nl": t.Nl, "pt-BR": t.PtBR} {
+	for lang, text := range map[string]*string{"en": en, "nl": nl, "pt-BR": ptBR} {
 		if text != nil {
 			out[lang] = *text
 		}
@@ -160,25 +177,47 @@ func fromTexts(t genworkflows.PaymentTexts) map[string]string {
 	return out
 }
 
-func toTexts(texts map[string]string) genworkflows.PaymentTexts {
-	var out genworkflows.PaymentTexts
+// byLanguage is texts as the languages' fields: en, nl and pt-BR.
+func byLanguage(texts map[string]string) (en, nl, ptBR *string) {
 	ptr := func(lang string) *string {
 		if t, ok := texts[lang]; ok {
 			return &t
 		}
 		return nil
 	}
-	out.En, out.Nl, out.PtBR = ptr("en"), ptr("nl"), ptr("pt-BR")
+	return ptr("en"), ptr("nl"), ptr("pt-BR")
+}
+
+func toTexts(texts map[string]string) genworkflows.PaymentTexts {
+	var out genworkflows.PaymentTexts
+	out.En, out.Nl, out.PtBR = byLanguage(texts)
+	return out
+}
+
+func toReminderTexts(texts map[string]string) genworkflows.ReminderTexts {
+	var out genworkflows.ReminderTexts
+	out.En, out.Nl, out.PtBR = byLanguage(texts)
+	return out
+}
+
+// standardTexts is the standard text of each language.
+func standardTexts(text func(lang string) string) map[string]string {
+	out := map[string]string{}
+	for _, lang := range workflows.Languages {
+		out[lang] = text(lang)
+	}
 	return out
 }
 
 func toGen(w workflows.Workflow) genworkflows.Workflow {
-	standard := map[string]string{}
-	for _, lang := range workflows.Languages {
-		standard[lang] = workflows.StandardPaymentText(lang)
-	}
+	r := w.Reminders
 	return genworkflows.Workflow{Id: w.ID, Name: w.Name, PaymentTermDays: w.PaymentTermDays, NumberFormat: string(w.NumberFormat), PaymentTexts: toTexts(w.PaymentTexts),
-		StandardPaymentTexts: toTexts(standard), IsDefault: w.IsDefault, CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt}
+		StandardPaymentTexts: toTexts(standardTexts(workflows.StandardPaymentText)),
+		Reminders:            genworkflows.Reminders{On: r.On, FirstAfterDays: r.FirstAfterDays, RepeatDays: r.RepeatDays, Max: r.Max},
+		ReminderSubjects:     toReminderTexts(w.ReminderSubjects), ReminderTexts: toReminderTexts(w.ReminderBodies),
+		StandardReminderSubjects: toReminderTexts(standardTexts(workflows.StandardReminderSubject)),
+		StandardReminderTexts:    toReminderTexts(standardTexts(workflows.StandardReminderBody)),
+		IsDefault:                w.IsDefault, CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt}
 }
 
 func fail(c *gin.Context, err error) {
@@ -189,7 +228,7 @@ func fail(c *gin.Context, err error) {
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
 	case errors.Is(err, workflows.ErrNameRequired), errors.Is(err, workflows.ErrNameTooLong), errors.Is(err, workflows.ErrInvalidPaymentTerm),
 		errors.Is(err, workflows.ErrInvalidLanguage), errors.Is(err, workflows.ErrTextTooLong), errors.Is(err, workflows.ErrUnknownPlaceholder),
-		errors.Is(err, workflows.ErrInvalidNumberFormat):
+		errors.Is(err, workflows.ErrInvalidNumberFormat), errors.Is(err, workflows.ErrInvalidReminders), errors.Is(err, workflows.ErrSubjectTooLong):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	default:
 		log.Printf("workflows: %v", err)

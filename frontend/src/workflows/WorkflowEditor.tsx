@@ -5,9 +5,10 @@ import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { createWorkflow, nextWorkflowNumber, sampleWorkflowText, updateWorkflow } from './api'
 import {
-  NUMBER_TOKENS, PLACEHOLDERS, STANDARD_NUMBER_FORMAT, WORKFLOW_LANGUAGES, ownTexts, paymentText, unknownPlaceholders,
-  type PaymentTexts, type Workflow, type WorkflowLanguage,
+  NUMBER_TOKENS, PLACEHOLDERS, STANDARD_NUMBER_FORMAT, STANDARD_REMINDERS, WORKFLOW_LANGUAGES, ownTexts, paymentText, textsOrStandard,
+  unknownPlaceholders, type PaymentTexts, type Workflow, type WorkflowLanguage,
 } from './types'
+import { WorkflowReminders, reminderNumberBad, type ReminderDraft } from './WorkflowReminders'
 
 const field = 'w-full px-3 py-1.5 text-xs rounded-lg bg-raised border border-line text-ink outline-none focus:ring-1 focus:ring-focus'
 const label = 'block text-2xs font-medium text-ink-4 mb-1'
@@ -16,11 +17,12 @@ const label = 'block text-2xs font-medium text-ink-4 mb-1'
 // invoices are numbered (with the next number it would give), and the
 // payment text under its invoices in each document language, with values
 // to put in the text and the text as an invoice of the shop's would show
-// it.
-export function WorkflowEditor({ token, workflow, standardTexts, onSaved, onBack }: {
+// it; and its payment reminders.
+export function WorkflowEditor({ token, workflow, standardTexts, standardReminders = { subjects: {}, texts: {} }, onSaved, onBack }: {
   token: string
   workflow: Workflow | null
   standardTexts: PaymentTexts
+  standardReminders?: { subjects: PaymentTexts; texts: PaymentTexts }
   onSaved: (w: Workflow) => void
   onBack: () => void
 }) {
@@ -31,6 +33,11 @@ export function WorkflowEditor({ token, workflow, standardTexts, onSaved, onBack
   const [next, setNext] = useState<{ number: string } | { problem: string } | null>(null)
   const [texts, setTexts] = useState<PaymentTexts>(() => Object.fromEntries(WORKFLOW_LANGUAGES.map(l =>
     [l, workflow ? paymentText(workflow, l) : standardTexts[l] ?? ''])))
+  const [reminders, setReminders] = useState<ReminderDraft>(() => ({
+    reminders: workflow?.reminders ?? STANDARD_REMINDERS,
+    subjects: textsOrStandard(workflow?.reminder_subjects, standardReminders.subjects),
+    texts: textsOrStandard(workflow?.reminder_texts, standardReminders.texts),
+  }))
   const [lang, setLang] = useState<WorkflowLanguage>('en')
   const [sample, setSample] = useState('')
   const [saving, setSaving] = useState(false)
@@ -41,6 +48,8 @@ export function WorkflowEditor({ token, workflow, standardTexts, onSaved, onBack
   const unknown = unknownPlaceholders(text)
   const termNumber = Number(term)
   const termBad = term.trim() === '' || !Number.isInteger(termNumber) || termNumber < 0 || termNumber > 365
+  const r = reminders.reminders
+  const remindersBad = reminderNumberBad(r.first_after_days, 365) || reminderNumberBad(r.repeat_days, 365) || reminderNumberBad(r.max, 10)
 
   useEffect(() => {
     let live = true
@@ -89,12 +98,15 @@ export function WorkflowEditor({ token, workflow, standardTexts, onSaved, onBack
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (termBad) return
+    if (termBad || remindersBad) return
     setSaving(true)
     setError('')
     const input = {
       name: name.trim(), payment_term_days: termNumber, number_format: format.trim() || STANDARD_NUMBER_FORMAT,
       payment_texts: ownTexts(texts, standardTexts),
+      reminders: reminders.reminders,
+      reminder_subjects: ownTexts(reminders.subjects, standardReminders.subjects),
+      reminder_texts: ownTexts(reminders.texts, standardReminders.texts),
     }
     try {
       onSaved(workflow ? await updateWorkflow(token, workflow.id, input) : await createWorkflow(token, input))
@@ -198,6 +210,8 @@ export function WorkflowEditor({ token, workflow, standardTexts, onSaved, onBack
           <p data-testid="workflow-sample" className="text-xs text-ink-2 whitespace-pre-line">{sample}</p>
         </div>
       </section>
+
+      <WorkflowReminders token={token} value={reminders} standard={standardReminders} onChange={setReminders} />
     </form>
   )
 }

@@ -54,12 +54,27 @@
     "iban": "Seu IBAN",
     "account_holder": "Titular da conta",
     "company": "Nome da sua empresa",
-    "customer": "Nome do cliente"
+    "customer": "Nome do cliente",
+    "reminder_count": "Qual lembrete (1, 2, …)",
+    "days_overdue": "Dias de atraso"
   },
   "picker": {
     "label": "Fluxo",
     "followDefault": "Padrão ({{name}})",
     "editIn": "Editar no fluxo {{name}}",
     "help": "Define o prazo e o texto de pagamento."
+  },
+  "reminders": {
+    "title": "Lembretes de pagamento",
+    "on": "Enviar sozinho lembretes de pagamento para faturas atrasadas",
+    "help": "Todo dia, uma fatura vencida e ainda não paga recebe o próximo lembrete quando for a hora, por e-mail com o PDF da fatura para o endereço de lembrete do cliente (senão o de cobrança). Você sempre pode enviar um manualmente pela fatura.",
+    "first_after_days": "Primeiro lembrete, dias após o vencimento",
+    "repeat_days": "Dias entre lembretes",
+    "max": "Lembretes no total",
+    "email": "E-mail de lembrete",
+    "subject": "Assunto",
+    "text": "Texto",
+    "sample": "Como uma fatura atrasada o receberia",
+    "insert": "Inserir no e-mail"
   }
 }

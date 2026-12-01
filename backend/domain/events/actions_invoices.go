@@ -17,6 +17,8 @@ var (
 		"A payment recorded by mistake was removed; entity_id is the payment. data: invoice_id, amount_minor_units, balance_minor_units (left to pay after it).")
 	InvoiceSent = defineAction("invoices.invoice.sent",
 		"An issued invoice or credit note was emailed with its PDF (to whom is not recorded). data: number.")
+	InvoiceReminderSent = defineAction("invoices.reminder.sent",
+		"A payment reminder for an overdue invoice was emailed with its PDF (to whom is not recorded). data: invoice_number, reminder (1 for the first), manual (sent by hand, not by its workflow's schedule).")
 )
 
 // Recurring invoices (application/invoices/recurring.go). Who is billed is

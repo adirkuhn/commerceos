@@ -26,7 +26,9 @@
       "status": "Status",
       "balance": "To pay"
     },
-    "draftNumber": "Draft"
+    "draftNumber": "Draft",
+    "remindersSent_one": "{{count}} payment reminder sent",
+    "remindersSent_other": "{{count}} payment reminders sent"
   },
   "status": {
     "draft": "Draft",
@@ -255,5 +257,14 @@
     "title": "External invoice",
     "tooLarge": "The original can be at most 10 MB.",
     "wrongType": "The original must be a PDF, PNG or JPEG file."
+  },
+  "reminders": {
+    "title": "Payment reminders",
+    "send": "Send reminder",
+    "sending": "Sending…",
+    "sendFailed": "Could not send the reminder",
+    "none": "No reminders sent yet.",
+    "sent": "Reminder {{number}} sent on {{date}}",
+    "byHand": "(by hand)"
   }
 }

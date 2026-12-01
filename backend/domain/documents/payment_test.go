@@ -34,3 +34,15 @@ func TestPaymentValues_draftShowsWhatItHasNot(t *testing.T) {
 
 	assert.Equal(t, "Pay €30.25 by —, mentioning — (—).", got)
 }
+
+func TestFillReminder(t *testing.T) {
+	d := payable()
+	d.Language, d.Unpaid = "en", 3025
+
+	got := documents.FillReminder(d, "Reminder {reminder_count}: {unpaid} is {days_overdue} days late ({payment_reference}).", 2, 9)
+
+	assert.Equal(t, "Reminder 2: €30.25 is 9 days late (RF31 2026 0001).", got)
+	for _, p := range workflows.ReminderPlaceholders {
+		assert.NotContains(t, documents.FillReminder(d, "{"+string(p)+"}", 1, 1), "{", p)
+	}
+}

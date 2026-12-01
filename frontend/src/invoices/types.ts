@@ -62,6 +62,16 @@ export interface Settlement {
   state: PaymentState
 }
 
+// A payment reminder sent for an overdue invoice.
+export interface Reminder {
+  id: string
+  // 1 for the first.
+  number: number
+  sent_at: string
+  // Sent by hand, not by the workflow's schedule.
+  manual: boolean
+}
+
 export interface Invoice {
   id: string
   // Empty while a draft.
@@ -73,6 +83,8 @@ export interface Invoice {
   file_name: string | null
   // Issued, past its due date and not fully paid.
   overdue: boolean
+  // How many payment reminders were sent for it.
+  reminders_sent?: number
   // Set on a credit note: the invoice it credits.
   credits_invoice_id: string | null
   credits_invoice_number: string

@@ -54,12 +54,27 @@
     "iban": "Your IBAN",
     "account_holder": "Account holder",
     "company": "Your company name",
-    "customer": "Customer name"
+    "customer": "Customer name",
+    "reminder_count": "Which reminder (1, 2, …)",
+    "days_overdue": "Days overdue"
   },
   "picker": {
     "label": "Workflow",
     "followDefault": "Default ({{name}})",
     "editIn": "Edit in workflow {{name}}",
     "help": "Sets the payment term and the payment text."
+  },
+  "reminders": {
+    "title": "Payment reminders",
+    "on": "Send payment reminders for late invoices by themselves",
+    "help": "Every day, an invoice past its due date with money still owed gets the next reminder when it is due, emailed with the invoice's PDF to the customer's reminder address (else its billing address). You can always send one by hand from the invoice.",
+    "first_after_days": "First reminder, days after the due date",
+    "repeat_days": "Days between reminders",
+    "max": "Reminders in all",
+    "email": "Reminder email",
+    "subject": "Subject",
+    "text": "Text",
+    "sample": "As a late invoice would get it",
+    "insert": "Insert in the email"
   }
 }

@@ -8,7 +8,7 @@ import { creditNote, issued } from './fixtures'
 
 vi.mock('../../settings/company/api', () => ({ getCompanyProfile: vi.fn(async () => ({ legal_name: 'Example Shop B.V.', trading_name: '', address: { street: 'Hoofdstraat', house_number: '1', postal_code: '1234 AB', city: 'Utrecht', country: 'NL' }, chamber_of_commerce: '12345678', vat_number: 'NL123456782B01', iban: 'NL91ABNA0417164300' })) }))
 vi.mock('../../customers/api', async importOriginal => ({ ...await importOriginal<object>(), getCustomer: vi.fn(async () => ({ id: 'cust-1', billing: {} })) }))
-vi.mock('../api', () => ({ recordPayment: vi.fn(), deletePayment: vi.fn(), creditInvoice: vi.fn(), invoicePdf: vi.fn(), sendInvoice: vi.fn(), externalOriginal: vi.fn(), invoicePayment: vi.fn(async () => ({ text: 'Please pay €30.25 by 11-12-2026, mentioning RF31 2026 0001.', reference: 'RF3120260001', workflow_id: 'wf-1', workflow_name: 'Standard' })) }))
+vi.mock('../api', () => ({ listInvoiceReminders: vi.fn(async () => []), sendInvoiceReminder: vi.fn(), recordPayment: vi.fn(), deletePayment: vi.fn(), creditInvoice: vi.fn(), invoicePdf: vi.fn(), sendInvoice: vi.fn(), externalOriginal: vi.fn(), invoicePayment: vi.fn(async () => ({ text: 'Please pay €30.25 by 11-12-2026, mentioning RF31 2026 0001.', reference: 'RF3120260001', workflow_id: 'wf-1', workflow_name: 'Standard' })) }))
 import * as api from '../api'
 import { CodedApiError } from '../../api/codedApiError'
 import { InvoiceView } from '../InvoiceView'
@@ -30,6 +30,39 @@ function paidPart(): Invoice {
     overdue: true,
   }
 }
+
+describe('InvoiceView reminders', () => {
+  beforeEach(() => { vi.mocked(api.listInvoiceReminders).mockResolvedValue([]) })
+
+  it('sends a payment reminder by hand while overdue, and lists those sent', async () => {
+    vi.mocked(api.listInvoiceReminders).mockResolvedValue([{ id: 'rem-1', number: 1, sent_at: '2026-11-20T06:00:00Z', manual: false }])
+    vi.mocked(api.sendInvoiceReminder).mockResolvedValue({ id: 'rem-2', number: 2, sent_at: '2026-11-26T10:00:00Z', manual: true })
+    renderAt(<InvoiceView {...props()} invoice={paidPart()} />, '/invoices/inv-1')
+
+    const card = await screen.findByRole('region', { name: 'Payment reminders' })
+    expect(card).toHaveTextContent('Reminder 1 sent on 20/11/2026')
+    await userEvent.click(within(card).getByRole('button', { name: 'Send reminder' }))
+
+    expect(api.sendInvoiceReminder).toHaveBeenCalledWith('t', 'inv-1')
+    expect(await within(card).findByText(/Reminder 2 sent on 26\/11\/2026/)).toHaveTextContent('(by hand)')
+  })
+
+  it('says why a reminder could not go', async () => {
+    vi.mocked(api.sendInvoiceReminder).mockRejectedValue(new CodedApiError('INVOICE_NO_REMINDER_EMAIL', 'no address'))
+    renderAt(<InvoiceView {...props()} invoice={paidPart()} />, '/invoices/inv-1')
+
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Payment reminders' })).getByRole('button', { name: 'Send reminder' }))
+
+    expect(await screen.findByText(/There is no email address to send the reminder to/)).toBeInTheDocument()
+  })
+
+  it('offers no reminder for an invoice that is not late and has none', async () => {
+    renderAt(<InvoiceView {...props()} invoice={issued()} />, '/invoices/inv-1')
+
+    await waitFor(() => expect(api.listInvoiceReminders).toHaveBeenCalled())
+    expect(screen.queryByRole('region', { name: 'Payment reminders' })).not.toBeInTheDocument()
+  })
+})
 
 describe('InvoiceView', () => {
   it('shows the invoice on its sheet and its payments beside it', () => {

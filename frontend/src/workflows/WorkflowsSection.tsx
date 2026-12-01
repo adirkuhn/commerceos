@@ -49,6 +49,7 @@ export function WorkflowsSection({ workflowId }: { workflowId?: string }) {
     if (workflowId !== 'new' && !editing) return <p role="alert" className="text-xs text-danger">{t('notFound')}</p>
     return (
       <WorkflowEditor token={token ?? ''} workflow={editing ?? null} standardTexts={standard.standard_payment_texts}
+        standardReminders={{ subjects: standard.standard_reminder_subjects ?? {}, texts: standard.standard_reminder_texts ?? {} }}
         onSaved={() => { load(); navigate(WORKFLOWS_PATH) }} onBack={() => navigate(WORKFLOWS_PATH)} />
     )
   }

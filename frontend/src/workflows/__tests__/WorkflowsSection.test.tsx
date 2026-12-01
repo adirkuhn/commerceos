@@ -15,8 +15,13 @@ import { CodedApiError } from '../../api/codedApiError'
 import { WorkflowsSection } from '../WorkflowsSection'
 
 const standardTexts = { en: 'Please pay {amount} by {due_date}.', nl: 'Graag {amount} betalen voor {due_date}.', 'pt-BR': 'Pague {amount}.' }
+const standardSubjects = { en: 'Reminder {invoice_number}', nl: 'Herinnering {invoice_number}', 'pt-BR': 'Lembrete {invoice_number}' }
+const standardReminderTexts = { en: 'Still {unpaid}.', nl: 'Nog {unpaid}.', 'pt-BR': 'Ainda {unpaid}.' }
 const workflow = (id: string, name: string, over: Partial<Workflow> = {}): Workflow => ({
-  id, name, payment_term_days: 14, number_format: '{year}-{number:4}', payment_texts: {}, standard_payment_texts: standardTexts, is_default: false, created_at: '', updated_at: '', ...over,
+  id, name, payment_term_days: 14, number_format: '{year}-{number:4}', payment_texts: {}, standard_payment_texts: standardTexts,
+  reminders: { on: false, first_after_days: 7, repeat_days: 14, max: 3 }, reminder_subjects: {}, reminder_texts: {},
+  standard_reminder_subjects: standardSubjects, standard_reminder_texts: standardReminderTexts,
+  is_default: false, created_at: '', updated_at: '', ...over,
 })
 
 function Section() {
@@ -85,7 +90,7 @@ describe('WorkflowsSection', () => {
     await userEvent.type(await screen.findByLabelText('Name'), 'Wholesale')
     await userEvent.clear(screen.getByLabelText('Payment term (days)'))
     await userEvent.type(screen.getByLabelText('Payment term (days)'), '45')
-    await userEvent.click(screen.getByRole('tab', { name: 'Dutch' }))
+    await userEvent.click(within(screen.getByRole('region', { name: 'Payment text' })).getByRole('tab', { name: 'Dutch' }))
     const text = screen.getByLabelText('Payment text in Dutch')
     expect(text).toHaveValue(standardTexts.nl)
     await userEvent.clear(text)
@@ -97,6 +102,7 @@ describe('WorkflowsSection', () => {
 
     await waitFor(() => expect(api.createWorkflow).toHaveBeenCalledWith('tok', {
       name: 'Wholesale', payment_term_days: 45, number_format: '{year}-{number:4}', payment_texts: { nl: 'Betaal binnen 45 dagen, kenmerk {payment_reference}' },
+      reminders: { on: false, first_after_days: 7, repeat_days: 14, max: 3 }, reminder_subjects: {}, reminder_texts: {},
     }))
     expect(await screen.findByRole('heading', { name: 'Workflows' })).toBeInTheDocument()
   })
@@ -121,6 +127,45 @@ describe('WorkflowsSection', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(api.updateWorkflow).toHaveBeenCalledWith('tok', 'wf-2', expect.objectContaining({ number_format: 'T{year}/{number:4}' })))
+  })
+
+  it('sends reminders by itself on a schedule, with an email of its own in one language', async () => {
+    vi.mocked(api.updateWorkflow).mockResolvedValue(workflow('wf-2', 'Trade'))
+    renderAt('/settings/workflows/wf-2')
+
+    await userEvent.click(await screen.findByLabelText('Send payment reminders for late invoices by themselves'))
+    const first = screen.getByLabelText('First reminder, days after the due date')
+    await userEvent.clear(first)
+    await userEvent.type(first, '3')
+    const reminders = within(screen.getByRole('region', { name: 'Payment reminders' }))
+    await userEvent.click(reminders.getByRole('tab', { name: 'Dutch' }))
+    const subject = screen.getByLabelText('Subject')
+    expect(subject).toHaveValue(standardSubjects.nl)
+    const body = screen.getByLabelText('Text')
+    await userEvent.clear(body)
+    await userEvent.type(body, 'Al ')
+    await userEvent.selectOptions(screen.getByLabelText('Insert in the email'), 'days_overdue')
+    expect(body).toHaveValue('Al {days_overdue}')
+    await waitFor(() => expect(screen.getByTestId('workflow-reminder-sample')).toHaveTextContent('filled: Al {days_overdue}'))
+    expect(api.sampleWorkflowText).toHaveBeenCalledWith('tok', 'Al {days_overdue}', 'nl', 'reminder')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(api.updateWorkflow).toHaveBeenCalledWith('tok', 'wf-2', expect.objectContaining({
+      reminders: { on: true, first_after_days: 3, repeat_days: 14, max: 3 }, reminder_subjects: {}, reminder_texts: { nl: 'Al {days_overdue}' },
+    })))
+  })
+
+  it('does not save a reminder schedule out of bounds', async () => {
+    renderAt('/settings/workflows/wf-2')
+
+    const max = await screen.findByLabelText('Reminders in all')
+    await userEvent.clear(max)
+    await userEvent.type(max, '11')
+    expect(max).toHaveAttribute('aria-invalid', 'true')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(api.updateWorkflow).not.toHaveBeenCalled()
   })
 
   it('warns about a name in braces that is no value, and shows what the server refuses', async () => {

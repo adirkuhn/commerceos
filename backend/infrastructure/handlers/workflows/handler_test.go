@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genworkflows "github.com/adirkuhn/commerceos/api/workflows"
+	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/workflows"
 	handler "github.com/adirkuhn/commerceos/infrastructure/handlers/workflows"
 )
@@ -66,6 +67,11 @@ func (s *stub) SamplePaymentText(_ context.Context, text, lang string) (string, 
 	return "filled: " + text, s.err
 }
 
+func (s *stub) SampleReminderText(_ context.Context, text, lang string) (string, error) {
+	s.gotText = [2]string{text, lang}
+	return "reminder: " + text, s.err
+}
+
 func serve(t *testing.T, s *stub, method, path, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	spec, err := genworkflows.GetSpec()
@@ -83,6 +89,8 @@ func serve(t *testing.T, s *stub, method, path, body string) *httptest.ResponseR
 
 func trade() *workflows.Workflow {
 	return &workflows.Workflow{ID: "wf-1", Name: "Trade", PaymentTermDays: 30, NumberFormat: "T{number}", PaymentTexts: map[string]string{"nl": "Betaal {amount}."},
+		Reminders:        workflows.Reminders{On: true, ReminderSchedule: invoices.ReminderSchedule{FirstAfterDays: 5, RepeatDays: 10, Max: 2}},
+		ReminderSubjects: map[string]string{"nl": "Herinnering {invoice_number}"}, ReminderBodies: map[string]string{"en": "Still {unpaid}."},
 		CreatedAt: stamp, UpdatedAt: stamp}
 }
 
@@ -93,10 +101,31 @@ func TestCreateWorkflow(t *testing.T) {
 
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 	assert.Equal(t, workflows.Input{Name: "Trade", PaymentTermDays: 30, NumberFormat: "T{number}", PaymentTexts: map[string]string{"nl": "Betaal {amount}."}}, s.gotInput)
+	std := func(text func(string) string) string {
+		return fmt.Sprintf(`{"en":%q,"nl":%q,"pt-BR":%q}`, text("en"), text("nl"), text("pt-BR"))
+	}
 	assert.JSONEq(t, fmt.Sprintf(`{"data":{"id":"wf-1","name":"Trade","payment_term_days":30,"number_format":"T{number}","payment_texts":{"nl":"Betaal {amount}."},
-		"standard_payment_texts":{"en":%q,"nl":%q,"pt-BR":%q},"is_default":false,
+		"standard_payment_texts":%s,"reminders":{"on":true,"first_after_days":5,"repeat_days":10,"max":2},
+		"reminder_subjects":{"nl":"Herinnering {invoice_number}"},"reminder_texts":{"en":"Still {unpaid}."},
+		"standard_reminder_subjects":%s,"standard_reminder_texts":%s,"is_default":false,
 		"created_at":"2026-12-01T09:00:00Z","updated_at":"2026-12-01T09:00:00Z"}}`,
-		workflows.StandardPaymentText("en"), workflows.StandardPaymentText("nl"), workflows.StandardPaymentText("pt-BR")), w.Body.String())
+		std(workflows.StandardPaymentText), std(workflows.StandardReminderSubject), std(workflows.StandardReminderBody)), w.Body.String())
+}
+
+func TestCreateWorkflow_withReminders(t *testing.T) {
+	s := &stub{out: trade()}
+
+	w := serve(t, s, http.MethodPost, "/api/v1/invoice-workflows", `{"name":"Trade","payment_term_days":30,"payment_texts":{},
+		"reminders":{"on":true,"first_after_days":5,"repeat_days":10,"max":2},
+		"reminder_subjects":{"nl":"Herinnering {invoice_number}"},"reminder_texts":{"en":"Still {unpaid}."}}`)
+
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	assert.Equal(t, &workflows.Reminders{On: true, ReminderSchedule: invoices.ReminderSchedule{FirstAfterDays: 5, RepeatDays: 10, Max: 2}}, s.gotInput.Reminders)
+	assert.Equal(t, map[string]string{"nl": "Herinnering {invoice_number}"}, s.gotInput.ReminderSubjects)
+	assert.Equal(t, map[string]string{"en": "Still {unpaid}."}, s.gotInput.ReminderBodies)
+	assert.Equal(t, http.StatusBadRequest, serve(t, s, http.MethodPost, "/api/v1/invoice-workflows",
+		`{"name":"T","payment_term_days":1,"payment_texts":{},"reminders":{"on":true,"first_after_days":5,"repeat_days":10,"max":11}}`).Code,
+		"the contract refuses more than ten")
 }
 
 func TestWorkflowRoutes(t *testing.T) {
@@ -118,6 +147,10 @@ func TestSampleWorkflowText(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.Equal(t, [2]string{"Pay {amount}", "nl"}, s.gotText)
 	assert.JSONEq(t, `{"data":{"text":"filled: Pay {amount}"}}`, w.Body.String())
+
+	w = serve(t, s, http.MethodPost, "/api/v1/invoice-workflows/sample", `{"text":"{reminder_count}","language":"en","kind":"reminder"}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.JSONEq(t, `{"data":{"text":"reminder: {reminder_count}"}}`, w.Body.String())
 }
 
 func TestNextWorkflowNumber(t *testing.T) {
@@ -142,6 +175,8 @@ func TestWorkflowErrors(t *testing.T) {
 		"name taken":  {workflows.ErrNameTaken, http.StatusConflict},
 		"the default": {workflows.ErrDefaultNotDeleted, http.StatusConflict},
 		"bad text":    {fmt.Errorf("x: %w: {amont}", workflows.ErrUnknownPlaceholder), http.StatusUnprocessableEntity},
+		"reminders":   {workflows.ErrInvalidReminders, http.StatusUnprocessableEntity},
+		"subject":     {workflows.ErrSubjectTooLong, http.StatusUnprocessableEntity},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

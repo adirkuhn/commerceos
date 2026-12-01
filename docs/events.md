@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-280 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+281 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -227,6 +227,7 @@ Payload (`events.EntityAction`):
 | `invoices.recurring_invoice.created` | action | A recurring invoice was set up. data: customer_id, every, unit, start_date, auto_send. | envelope |
 | `invoices.recurring_invoice.deleted` | action | A recurring invoice was stopped for good; the invoices it made stay. | envelope |
 | `invoices.recurring_invoice.updated` | action | A recurring invoice was changed, paused or resumed (changes: customer_id, every, unit, next_date, auto_send, line_count, active). | envelope |
+| `invoices.reminder.sent` | action | A payment reminder for an overdue invoice was emailed with its PDF (to whom is not recorded). data: invoice_number, reminder (1 for the first), manual (sent by hand, not by its workflow's schedule). | envelope |
 
 ### messagecenter
 
@@ -400,10 +401,10 @@ Payload (`events.EntityAction`):
 | `settings.document_layout.created` | action | A type of document was given its own layout. data: kind (quote, order or invoice), style. | envelope |
 | `settings.document_layout.deleted` | action | A type of document's layout was reset; it prints in the standard layout again. data: kind. | envelope |
 | `settings.document_layout.updated` | action | A document layout was changed (changes: style, accent_color, font, logo_side, address_side, footer, has_logo, logo_size, text_size, hidden_details, hidden_facts, hide_payment_text, show_payment_qr). | envelope |
-| `settings.invoice_workflow.created` | action | An invoice workflow was added. data: name, payment_term_days, number_format, is_default. | envelope |
+| `settings.invoice_workflow.created` | action | An invoice workflow was added. data: name, payment_term_days, number_format, is_default, reminders_on. | envelope |
 | `settings.invoice_workflow.default_changed` | action | Another invoice workflow became the shop's default. data: previous_id. | envelope |
 | `settings.invoice_workflow.deleted` | action | An invoice workflow was deleted; what followed it follows the default workflow. data: name. | envelope |
-| `settings.invoice_workflow.updated` | action | An invoice workflow was changed (changes: name, payment_term_days, number_format, payment_text_languages). | envelope |
+| `settings.invoice_workflow.updated` | action | An invoice workflow was changed (changes: name, payment_term_days, number_format, payment_text_languages, reminders_on, reminder_first_days, reminder_repeat_days, reminder_max, reminder_subject_languages, reminder_text_languages). | envelope |
 | `settings.module.updated` | action | A module was turned on or off; entity_id is the tenant (changes: the module id, enabled before and after). | envelope |
 | `settings.tenant_settings.updated` | action | The tenant's settings changed; entity_id is the tenant (changes: default_currency, timezone, date_format, language, prices_include_tax, default_tax_country, inventory_sync_rules_enabled, batch_expiry_threshold_days, default_target_markup_basis_points, bundle_confidence_threshold, recommendations_min_support, recommendations_lookback_days, picking_mode, expiry_alert_enabled, expiry_alert_windows, low_stock_threshold). | envelope |
 

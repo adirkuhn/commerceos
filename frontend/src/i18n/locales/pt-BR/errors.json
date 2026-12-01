@@ -583,5 +583,9 @@
   "WORKFLOW_DEFAULT_NOT_DELETED": "O fluxo padrão não pode ser excluído. Torne outro o padrão primeiro.",
   "CUSTOMER_UNKNOWN_WORKFLOW": "Esse fluxo de faturas não existe.",
   "INVOICE_NUMBER_TAKEN": "Outra fatura já tem o número que esta receberia. Dê ao fluxo um formato de número próprio.",
-  "WORKFLOW_INVALID_NUMBER_FORMAT": "Um formato de número tem {number} (ou {number:4} para quatro dígitos) uma vez, no máximo um {year} e, fora isso, só letras, dígitos e - / . _ (no máximo 40 caracteres)."
+  "WORKFLOW_INVALID_NUMBER_FORMAT": "Um formato de número tem {number} (ou {number:4} para quatro dígitos) uma vez, no máximo um {year} e, fora isso, só letras, dígitos e - / . _ (no máximo 40 caracteres).",
+  "INVOICE_NOT_OVERDUE": "Só uma fatura vencida e ainda não paga recebe um lembrete de pagamento.",
+  "INVOICE_NO_REMINDER_EMAIL": "Não há endereço de e-mail para enviar o lembrete. Adicione ao cliente um e-mail de lembrete ou de cobrança.",
+  "WORKFLOW_INVALID_REMINDERS": "Os lembretes começam de 1 a 365 dias após o vencimento, vêm com 1 a 365 dias de intervalo e são de 1 a 10.",
+  "WORKFLOW_SUBJECT_TOO_LONG": "O assunto de um lembrete é uma linha de no máximo 200 caracteres."
 }

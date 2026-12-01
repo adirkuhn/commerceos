@@ -30,16 +30,24 @@ const (
 	PCompany Placeholder = "company"
 	// PCustomer is who the invoice is for.
 	PCustomer Placeholder = "customer"
+	// PReminderCount is which reminder it is: 1 for the first.
+	PReminderCount Placeholder = "reminder_count"
+	// PDaysOverdue is how many days past its due date the invoice is.
+	PDaysOverdue Placeholder = "days_overdue"
 )
 
 // Placeholders are all the values a text can name, in the order offered.
 var Placeholders = []Placeholder{PAmount, PUnpaid, PDueDate, PInvoiceDate, PInvoiceNumber, PPaymentReference,
 	PIBAN, PAccountHolder, PCompany, PCustomer}
 
+// ReminderPlaceholders are the values a reminder's subject and text can
+// name: a payment text's and which reminder it is, how late.
+var ReminderPlaceholders = append(append([]Placeholder{}, Placeholders...), PReminderCount, PDaysOverdue)
+
 var placeholderPattern = regexp.MustCompile(`\{([a-z_]+)\}`)
 
-func known(name string) bool {
-	for _, p := range Placeholders {
+func known(name string, in []Placeholder) bool {
+	for _, p := range in {
 		if string(p) == name {
 			return true
 		}
@@ -47,13 +55,19 @@ func known(name string) bool {
 	return false
 }
 
-// Unknown is the names in braces in text that are no placeholder, each
-// once, in order.
-func Unknown(text string) []string {
+// Unknown is the names in braces in a payment text that are no
+// placeholder of it, each once, in order.
+func Unknown(text string) []string { return unknownIn(text, Placeholders) }
+
+// UnknownReminder is the names in braces in a reminder's subject or text
+// that are no placeholder of it, each once, in order.
+func UnknownReminder(text string) []string { return unknownIn(text, ReminderPlaceholders) }
+
+func unknownIn(text string, in []Placeholder) []string {
 	var out []string
 	seen := map[string]bool{}
 	for _, m := range placeholderPattern.FindAllStringSubmatch(text, -1) {
-		if name := m[1]; !known(name) && !seen[name] {
+		if name := m[1]; !known(name, in) && !seen[name] {
 			seen[name] = true
 			out = append(out, name)
 		}

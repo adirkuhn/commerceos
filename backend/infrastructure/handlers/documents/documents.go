@@ -35,11 +35,14 @@ import (
 // NewService is the production documents service. mailer sends as the
 // shop (infrastructure/messaging/tenantmail).
 func NewService(db *gorm.DB, outbox eventrecord.Enqueuer, mailer messaging.Client) *appdocuments.Service {
+	invoices := appinvoices.NewService(db, repositories.NewInvoiceRepo(db), repositories.NewCustomerRepo(db), nil,
+		repositories.NewVATCodeRepo(db), repositories.NewTenantSettingsRepo(db), outbox).
+		WithReminders(repositories.NewInvoiceReminderRepo(db))
 	return appdocuments.NewService(appdocuments.Deps{
-		DB: db,
-		Invoices: appinvoices.NewService(db, repositories.NewInvoiceRepo(db), repositories.NewCustomerRepo(db), nil,
-			repositories.NewVATCodeRepo(db), repositories.NewTenantSettingsRepo(db), outbox),
-		Quotes: appquotes.NewGetQuoteUseCase(db, repositories.NewQuoteRepo(db)),
+		DB:        db,
+		Invoices:  invoices,
+		Reminders: invoices,
+		Quotes:    appquotes.NewGetQuoteUseCase(db, repositories.NewQuoteRepo(db)),
 		Orders: appoms.NewGetSalesOrderUseCase(db, repositories.NewSalesOrderRepo(db), repositories.NewSalesOrderLineItemRepo(db),
 			repositories.NewSalesOrderPaymentRepo(db)),
 		Catalog:   pmshandler.NewListPriceListUseCase(db),

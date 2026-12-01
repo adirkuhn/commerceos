@@ -83,6 +83,11 @@ type (
 	workflowLister interface {
 		Stored(ctx context.Context) ([]workflows.Workflow, error)
 	}
+	// reminderBook keeps the payment reminders sent (application/invoices).
+	reminderBook interface {
+		Reminders(ctx context.Context, invoiceID string) ([]invoices.Reminder, error)
+		RecordReminder(ctx context.Context, r *invoices.Reminder) error
+	}
 )
 
 type Deps struct {
@@ -99,11 +104,15 @@ type Deps struct {
 	// Workflows give invoices their payment text; nil prints the
 	// standard workflow's.
 	Workflows workflowLister
+	// Reminders keeps the payment reminders sent.
+	Reminders reminderBook
 	Renderer  Renderer
 	// Mailer sends as the shop (its own email connection, else the
 	// platform's).
 	Mailer messaging.Client
 	Outbox eventrecord.Enqueuer
+	// Now is the time; nil is the clock's.
+	Now func() time.Time
 }
 
 type Service struct{ d Deps }

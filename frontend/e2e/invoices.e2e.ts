@@ -166,6 +166,44 @@ test.describe('sales invoices', () => {
     await page.screenshot({ path: 'e2e-screenshots/invoice-credit-note-draft.png', fullPage: true })
   })
 
+  test('a payment reminder sent by hand for an overdue invoice', async ({ page, request }) => {
+    // The shop's API reminds only overdue invoices; a draft is refused and nothing is emailed.
+    const draft = await api<Inv>(request, mintToken(), '/invoices', { method: 'POST', body: { bill_to: { name: 'Jan Voorbeeld (e2e)', attention: '', address_1: '', address_2: '', postcode: '', city: '', country: '', email: '', vat_number: '' } } })
+    made.push(draft.id)
+    const refused = await request.post(`${API_BASE_URL}/invoices/${draft.id}/reminders`, { headers: { Authorization: `Bearer ${mintToken()}` } })
+    expect(refused.status()).toBe(409)
+    expect(await refused.text()).toContain('INVOICE_NOT_OVERDUE')
+
+    // Sending is answered by a stand-in: no email goes to anyone.
+    const line = { id: 'l1', description: 'Coffee beans', quantity_milli: 2000, unit_price_minor: 1250, vat_code_id: null, vat_rate_basis_points: 2100, product_id: null, sku_id: null, amount_minor: 2500 }
+    const late = {
+      ...draft, id: 'e2e-late', status: 'issued', number: '2099-0002', issue_date: '2020-01-01', due_date: '2020-01-15', overdue: true, reminders_sent: 1,
+      lines: [line], totals: { net_minor: 2500, vat_minor: 525, gross_minor: 3025, by_rate: [{ rate_basis_points: 2100, net_minor: 2500, vat_minor: 525 }] },
+      payments: [], credit_notes: [], credits_invoice_id: null, credits_invoice_number: '',
+      settlement: { credited_minor: 0, paid_minor: 0, balance_minor: 3025, state: 'overdue' },
+    }
+    let sent = 0
+    const reply = (data: unknown, status = 200) => ({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ data }) })
+    await page.route(url => url.origin === API_ORIGIN && /\/invoices\/e2e-late/.test(url.pathname), async route => {
+      const req = route.request()
+      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } })
+      const path = new URL(req.url()).pathname
+      if (path.endsWith('/e2e-late') && req.method() === 'GET') return route.fulfill(reply(late))
+      if (path.endsWith('/e2e-late/reminders') && req.method() === 'GET') return route.fulfill(reply([{ id: 'rem-1', number: 1, sent_at: '2020-01-22T06:00:00Z', manual: false }]))
+      if (path.endsWith('/e2e-late/reminders') && req.method() === 'POST') { sent++; return route.fulfill(reply({ id: 'rem-2', number: 2, sent_at: new Date().toISOString(), manual: true }, 201)) }
+      return route.continue()
+    })
+
+    await page.goto('/invoices/e2e-late')
+    const reminders = page.getByRole('region', { name: 'Payment reminders' })
+    await expect(reminders).toContainText('Reminder 1 sent on')
+    await reminders.getByRole('button', { name: 'Send reminder' }).click()
+    await expect(reminders).toContainText('Reminder 2 sent on')
+    await expect(reminders).toContainText('(by hand)')
+    expect(sent).toBe(1)
+    await page.screenshot({ path: 'e2e-screenshots/invoice-reminders.png', fullPage: true })
+  })
+
   test('the list narrows issued invoices by how far they are paid', async ({ page }) => {
     await page.goto('/invoices')
     const responses = page.waitForResponse(r => r.url().includes('/invoices?') && r.url().includes('state=paid'))

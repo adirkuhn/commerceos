@@ -158,7 +158,13 @@ func (s *Service) Update(ctx context.Context, id string, in workflows.Input) (*w
 			Set("name", before.Name, w.Name).
 			Set("payment_term_days", before.PaymentTermDays, w.PaymentTermDays).
 			Set("number_format", string(before.NumberFormat), string(w.NumberFormat)).
-			Set("payment_text_languages", languages(before.PaymentTexts), languages(w.PaymentTexts)))
+			Set("payment_text_languages", languages(before.PaymentTexts), languages(w.PaymentTexts)).
+			Set("reminders_on", before.Reminders.On, w.Reminders.On).
+			Set("reminder_first_days", before.Reminders.FirstAfterDays, w.Reminders.FirstAfterDays).
+			Set("reminder_repeat_days", before.Reminders.RepeatDays, w.Reminders.RepeatDays).
+			Set("reminder_max", before.Reminders.Max, w.Reminders.Max).
+			Set("reminder_subject_languages", languages(before.ReminderSubjects), languages(w.ReminderSubjects)).
+			Set("reminder_text_languages", languages(before.ReminderBodies), languages(w.ReminderBodies)))
 	})
 	if err != nil {
 		return nil, fmt.Errorf("updateWorkflow: %w", err)
@@ -240,7 +246,8 @@ func (s *Service) create(ctx context.Context, w *workflows.Workflow) error {
 		return err
 	}
 	return eventrecord.Record(ctx, s.outbox, events.WorkflowCreated, w.ID,
-		eventrecord.Data{"name": w.Name, "payment_term_days": w.PaymentTermDays, "number_format": string(w.NumberFormat), "is_default": w.IsDefault})
+		eventrecord.Data{"name": w.Name, "payment_term_days": w.PaymentTermDays, "number_format": string(w.NumberFormat), "is_default": w.IsDefault,
+			"reminders_on": w.Reminders.On})
 }
 
 // taken reports another workflow than id named name, regardless of case.

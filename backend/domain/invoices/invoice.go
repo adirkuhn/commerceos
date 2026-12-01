@@ -139,8 +139,10 @@ type Invoice struct {
 	// they are saved on their own.
 	Payments    []Payment
 	CreditNotes []CreditNoteRef
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	// RemindersSent is how many payment reminders went out (read only).
+	RemindersSent int
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 var currencyPattern = regexp.MustCompile(`^[A-Z]{3}$`)

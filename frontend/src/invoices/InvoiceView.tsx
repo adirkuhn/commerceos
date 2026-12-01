@@ -19,6 +19,7 @@ import { DocumentLayout, MetaRow, Sheet, SheetCaption, SheetHead } from '../docu
 import { SenderBlock } from '../documents/DocumentBlocks'
 import { StatusBadge } from './StatusBadge'
 import { PaymentText } from './PaymentText'
+import { InvoiceReminders } from './InvoiceReminders'
 import type { Invoice } from './types'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -207,6 +208,7 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
           }
           rail={<>
             {invoice.settlement && <InvoicePayments token={token} invoice={invoice} settlement={invoice.settlement} onChange={onChange} />}
+            {!external && !isCreditNote && <InvoiceReminders token={token} invoice={invoice} />}
           </>}
         />
       </div>

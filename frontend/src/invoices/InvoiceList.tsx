@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import clsx from 'clsx'
-import { Plus } from 'lucide-react'
+import { BellRing, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { Money } from '../format/amountVisibility'
@@ -107,7 +107,15 @@ export function InvoiceList({ token, onOpen, onNew, onRecordExternal }: { token:
                 <td className="px-3 py-2 text-right tabular-nums text-ink-2 hidden sm:table-cell">
                   {inv.settlement && inv.settlement.balance_minor !== 0 ? <Money minor={inv.settlement.balance_minor} currency={inv.currency} /> : '—'}
                 </td>
-                <td className="px-3 py-2"><StatusBadge invoice={inv} /></td>
+                <td className="px-3 py-2 whitespace-nowrap">
+                  <StatusBadge invoice={inv} />
+                  {(inv.reminders_sent ?? 0) > 0 && (
+                    <span title={t('list.remindersSent', { count: inv.reminders_sent })} aria-label={t('list.remindersSent', { count: inv.reminders_sent })}
+                      className="ml-1.5 inline-flex items-center gap-0.5 text-2xs font-medium text-ink-3">
+                      <BellRing size={11} aria-hidden /> {inv.reminders_sent}
+                    </span>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>

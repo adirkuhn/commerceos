@@ -26,7 +26,9 @@
       "status": "Status",
       "balance": "Te betalen"
     },
-    "draftNumber": "Concept"
+    "draftNumber": "Concept",
+    "remindersSent_one": "{{count}} betalingsherinnering verstuurd",
+    "remindersSent_other": "{{count}} betalingsherinneringen verstuurd"
   },
   "status": {
     "draft": "Concept",
@@ -255,5 +257,14 @@
     "title": "Externe factuur",
     "tooLarge": "Het origineel mag hoogstens 10 MB zijn.",
     "wrongType": "Het origineel moet een PDF-, PNG- of JPEG-bestand zijn."
+  },
+  "reminders": {
+    "title": "Betalingsherinneringen",
+    "send": "Herinnering sturen",
+    "sending": "Versturen…",
+    "sendFailed": "Kon de herinnering niet versturen",
+    "none": "Nog geen herinneringen verstuurd.",
+    "sent": "Herinnering {{number}} verstuurd op {{date}}",
+    "byHand": "(handmatig)"
   }
 }

@@ -18,6 +18,6 @@ export const setDefaultWorkflow = (token: string, id: string) =>
 export const nextWorkflowNumber = (token: string, format: string) =>
   codedRequest<{ number: string }>('GET', `${base()}/next-number?format=${encodeURIComponent(format)}`, token).then(r => r.number)
 
-/** text filled in with a made-up invoice of the shop's. */
-export const sampleWorkflowText = (token: string, text: string, language: WorkflowLanguage) =>
-  codedRequest<{ text: string }>('POST', `${base()}/sample`, token, { text, language }).then(r => r.text)
+/** text filled in with a made-up invoice of the shop's; a reminder's also says which and how late. */
+export const sampleWorkflowText = (token: string, text: string, language: WorkflowLanguage, kind: 'payment' | 'reminder' = 'payment') =>
+  codedRequest<{ text: string }>('POST', `${base()}/sample`, token, kind === 'payment' ? { text, language } : { text, language, kind }).then(r => r.text)

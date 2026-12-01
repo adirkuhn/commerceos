@@ -28,6 +28,15 @@ describe('InvoiceList', () => {
     expect(onOpen).toHaveBeenCalledWith('inv-2')
   })
 
+  it('shows how many payment reminders an invoice got', async () => {
+    vi.mocked(api.listInvoices).mockResolvedValue([{ ...issued(), overdue: true, reminders_sent: 2 }])
+
+    renderAt(<InvoiceList token="t" onOpen={vi.fn()} onNew={vi.fn()} onRecordExternal={vi.fn()} />, '/invoices')
+
+    const row = (await screen.findByRole('button', { name: '2026-0001' })).closest('tr')!
+    expect(within(row).getByLabelText('2 payment reminders sent')).toHaveTextContent('2')
+  })
+
   it('filters drafts by status and issued invoices by payment state', async () => {
     vi.mocked(api.listInvoices).mockResolvedValue([])
     renderAt(<InvoiceList token="t" onOpen={vi.fn()} onNew={vi.fn()} onRecordExternal={vi.fn()} />, '/invoices')

@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/workflows"
 	"github.com/adirkuhn/commerceos/internal/txctx"
 )
@@ -22,8 +23,19 @@ func NewWorkflowRepo(db *gorm.DB) *WorkflowRepo { return &WorkflowRepo{db: db} }
 
 var _ workflows.Repository = (*WorkflowRepo)(nil)
 
-// paymentTextKind is the kind of a workflow's payment texts.
-const paymentTextKind = "payment"
+// The kinds of a workflow's texts.
+const (
+	paymentTextKind     = "payment"
+	reminderSubjectKind = "reminder_subject"
+	reminderBodyKind    = "reminder_body"
+)
+
+// textsByKind are a workflow's texts by kind, each by language.
+func textsByKind(w *workflows.Workflow) map[string]map[string]string {
+	return map[string]map[string]string{
+		paymentTextKind: w.PaymentTexts, reminderSubjectKind: w.ReminderSubjects, reminderBodyKind: w.ReminderBodies,
+	}
+}
 
 type workflowModel struct {
 	ID              string    `gorm:"column:id;primaryKey;type:uuid;default:gen_random_uuid()"`
@@ -31,6 +43,10 @@ type workflowModel struct {
 	Name            string    `gorm:"column:name"`
 	PaymentTermDays int       `gorm:"column:payment_term_days"`
 	NumberFormat    string    `gorm:"column:number_format"`
+	RemindersOn     bool      `gorm:"column:reminders_on"`
+	FirstAfterDays  int       `gorm:"column:reminder_first_days"`
+	RepeatDays      int       `gorm:"column:reminder_repeat_days"`
+	MaxReminders    int       `gorm:"column:reminder_max"`
 	IsDefault       bool      `gorm:"column:is_default"`
 	CreatedAt       time.Time `gorm:"column:created_at;autoCreateTime:false"`
 	UpdatedAt       time.Time `gorm:"column:updated_at;autoUpdateTime:false"`
@@ -66,7 +82,7 @@ func (r *WorkflowRepo) List(ctx context.Context) ([]workflows.Workflow, error) {
 		return nil, fmt.Errorf("workflowRepo.List: %w", err)
 	}
 	var texts []workflowTextModel
-	if err := tx.Where("kind = ?", paymentTextKind).Find(&texts).Error; err != nil {
+	if err := tx.Find(&texts).Error; err != nil {
 		return nil, fmt.Errorf("workflowRepo.List texts: %w", err)
 	}
 	out := make([]workflows.Workflow, len(rows))
@@ -89,7 +105,7 @@ func (r *WorkflowRepo) Get(ctx context.Context, id string) (*workflows.Workflow,
 		return nil, fmt.Errorf("workflowRepo.Get: %w", err)
 	}
 	var texts []workflowTextModel
-	if err := tx.Where("workflow_id = ? AND kind = ?", id, paymentTextKind).Find(&texts).Error; err != nil {
+	if err := tx.Where("workflow_id = ?", id).Find(&texts).Error; err != nil {
 		return nil, fmt.Errorf("workflowRepo.Get texts: %w", err)
 	}
 	w := toWorkflow(m, texts)
@@ -102,6 +118,7 @@ func (r *WorkflowRepo) Create(ctx context.Context, w *workflows.Workflow) error 
 		return err
 	}
 	m := workflowModel{TenantID: w.TenantID, Name: w.Name, PaymentTermDays: w.PaymentTermDays, NumberFormat: string(w.NumberFormat), IsDefault: w.IsDefault,
+		RemindersOn: w.Reminders.On, FirstAfterDays: w.Reminders.FirstAfterDays, RepeatDays: w.Reminders.RepeatDays, MaxReminders: w.Reminders.Max,
 		CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt}
 	if err := tx.Create(&m).Error; err != nil {
 		return workflowWriteErr("Create", err)
@@ -116,7 +133,9 @@ func (r *WorkflowRepo) Update(ctx context.Context, w *workflows.Workflow) error 
 		return err
 	}
 	res := tx.Model(&workflowModel{}).Where("id = ?", w.ID).
-		Updates(map[string]any{"name": w.Name, "payment_term_days": w.PaymentTermDays, "number_format": string(w.NumberFormat), "updated_at": w.UpdatedAt})
+		Updates(map[string]any{"name": w.Name, "payment_term_days": w.PaymentTermDays, "number_format": string(w.NumberFormat),
+			"reminders_on": w.Reminders.On, "reminder_first_days": w.Reminders.FirstAfterDays, "reminder_repeat_days": w.Reminders.RepeatDays,
+			"reminder_max": w.Reminders.Max, "updated_at": w.UpdatedAt})
 	if res.Error != nil {
 		return workflowWriteErr("Update", res.Error)
 	}
@@ -126,13 +145,21 @@ func (r *WorkflowRepo) Update(ctx context.Context, w *workflows.Workflow) error 
 	return r.saveTexts(tx, w)
 }
 
-// saveTexts makes the stored payment texts w's: languages left out lose
-// theirs.
+// saveTexts makes the stored texts w's: languages left out lose theirs.
 func (r *WorkflowRepo) saveTexts(tx *gorm.DB, w *workflows.Workflow) error {
+	for kind, texts := range textsByKind(w) {
+		if err := r.saveKind(tx, w, kind, texts); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *WorkflowRepo) saveKind(tx *gorm.DB, w *workflows.Workflow, kind string, texts map[string]string) error {
 	keep := []string{}
-	for lang, body := range w.PaymentTexts {
+	for lang, body := range texts {
 		keep = append(keep, lang)
-		m := workflowTextModel{TenantID: w.TenantID, WorkflowID: w.ID, Language: lang, Kind: paymentTextKind, Body: body}
+		m := workflowTextModel{TenantID: w.TenantID, WorkflowID: w.ID, Language: lang, Kind: kind, Body: body}
 		if err := tx.Clauses(clause.OnConflict{
 			Columns:   []clause.Column{{Name: "workflow_id"}, {Name: "language"}, {Name: "kind"}},
 			DoUpdates: clause.AssignmentColumns([]string{"body"}),
@@ -140,7 +167,7 @@ func (r *WorkflowRepo) saveTexts(tx *gorm.DB, w *workflows.Workflow) error {
 			return fmt.Errorf("workflowRepo.saveTexts: %w", err)
 		}
 	}
-	q := tx.Where("workflow_id = ? AND kind = ?", w.ID, paymentTextKind)
+	q := tx.Where("workflow_id = ? AND kind = ?", w.ID, kind)
 	if len(keep) > 0 {
 		q = q.Where("language NOT IN ?", keep)
 	}
@@ -185,10 +212,13 @@ func (r *WorkflowRepo) SetDefault(ctx context.Context, id string) error {
 
 func toWorkflow(m workflowModel, texts []workflowTextModel) workflows.Workflow {
 	w := workflows.Workflow{ID: m.ID, TenantID: m.TenantID, Name: m.Name, PaymentTermDays: m.PaymentTermDays, NumberFormat: workflows.NumberFormat(m.NumberFormat),
-		IsDefault: m.IsDefault, PaymentTexts: map[string]string{}, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt}
+		Reminders: workflows.Reminders{On: m.RemindersOn, ReminderSchedule: invoices.ReminderSchedule{FirstAfterDays: m.FirstAfterDays, RepeatDays: m.RepeatDays, Max: m.MaxReminders}},
+		IsDefault: m.IsDefault, PaymentTexts: map[string]string{}, ReminderSubjects: map[string]string{}, ReminderBodies: map[string]string{},
+		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt}
+	byKind := textsByKind(&w)
 	for _, t := range texts {
-		if t.WorkflowID == m.ID {
-			w.PaymentTexts[t.Language] = t.Body
+		if into, ok := byKind[t.Kind]; ok && t.WorkflowID == m.ID {
+			into[t.Language] = t.Body
 		}
 	}
 	return w

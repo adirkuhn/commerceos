@@ -1,6 +1,6 @@
 // Package workflows is how a shop invoices: an invoice workflow sets the
-// payment term and the payment text printed under an invoice, in each
-// document language. A shop has one default workflow; a customer or an
+// payment term, the payment text printed under an invoice and the payment
+// reminders sent when it is late, in each document language. A shop has one default workflow; a customer or an
 // invoice may follow another. Without any of its own, a shop invoices by
 // the standard workflow (Standard).
 package workflows
@@ -13,11 +13,17 @@ import (
 	"unicode/utf8"
 
 	"github.com/adirkuhn/commerceos/domain/errs"
+	"github.com/adirkuhn/commerceos/domain/invoices"
 )
 
 const (
-	maxName = 80
-	maxText = 1000
+	maxName    = 80
+	maxText    = 1000
+	maxSubject = 200
+	// MaxReminderDays bounds when reminders start and how far apart.
+	MaxReminderDays = 365
+	// MaxReminders bounds how many reminders a workflow sends by itself.
+	MaxReminders = 10
 	// MaxPaymentTermDays bounds a workflow's payment term.
 	MaxPaymentTermDays = 365
 	// StandardPaymentTermDays is the standard workflow's term.
@@ -33,6 +39,8 @@ var (
 	ErrInvalidLanguage    = errs.New("WORKFLOW_INVALID_LANGUAGE", "a text is in en, nl or pt-BR")
 	ErrTextTooLong        = errs.New("WORKFLOW_TEXT_TOO_LONG", "a text can be at most 1000 characters")
 	ErrUnknownPlaceholder = errs.NewWithCause("WORKFLOW_UNKNOWN_PLACEHOLDER", "the text names a value that does not exist")
+	ErrInvalidReminders   = errs.New("WORKFLOW_INVALID_REMINDERS", "reminders start 1 to 365 days after the due date, come 1 to 365 days apart, and number 1 to 10")
+	ErrSubjectTooLong     = errs.New("WORKFLOW_SUBJECT_TOO_LONG", "a reminder's subject is one line of at most 200 characters")
 	ErrDefaultNotDeleted  = errs.New("WORKFLOW_DEFAULT_NOT_DELETED", "the default workflow cannot be deleted; make another one the default first")
 )
 
@@ -56,6 +64,62 @@ func StandardPaymentText(lang string) string {
 	return standardPaymentTexts["en"]
 }
 
+// standardReminderSubjects and standardReminderBodies are the reminder
+// a workflow sends when it has none of its own in a language.
+var (
+	standardReminderSubjects = map[string]string{
+		"en":    "Reminder: invoice {invoice_number} is still open",
+		"nl":    "Herinnering: factuur {invoice_number} staat nog open",
+		"pt-BR": "Lembrete: a fatura {invoice_number} ainda está em aberto",
+	}
+	standardReminderBodies = map[string]string{
+		"en": "Hello,\n\nInvoice {invoice_number} of {invoice_date} was due on {due_date}, and {unpaid} of it is still open. " +
+			"Could you pay it to {iban} ({account_holder}), mentioning {payment_reference}? If you have paid in the meantime, please ignore this message.\n\n" +
+			"Kind regards,\n{company}",
+		"nl": "Hallo,\n\nFactuur {invoice_number} van {invoice_date} had op {due_date} betaald moeten zijn, en er staat nog {unpaid} open. " +
+			"Wil je dit overmaken naar {iban} ({account_holder}) onder vermelding van {payment_reference}? Heb je inmiddels betaald, dan kun je dit bericht negeren.\n\n" +
+			"Met vriendelijke groet,\n{company}",
+		"pt-BR": "Olá,\n\nA fatura {invoice_number} de {invoice_date} venceu em {due_date}, e ainda há {unpaid} em aberto. " +
+			"Poderia pagar para {iban} ({account_holder}), mencionando {payment_reference}? Se já pagou, por favor desconsidere esta mensagem.\n\n" +
+			"Atenciosamente,\n{company}",
+	}
+)
+
+// StandardReminderSubject is the subject of a reminder in lang from a
+// workflow with none of its own; English for an unknown language.
+func StandardReminderSubject(lang string) string { return inLanguage(standardReminderSubjects, lang) }
+
+// StandardReminderBody is the text of a reminder in lang from a workflow
+// with none of its own; English for an unknown language.
+func StandardReminderBody(lang string) string { return inLanguage(standardReminderBodies, lang) }
+
+func inLanguage(texts map[string]string, lang string) string {
+	if t, ok := texts[lang]; ok {
+		return t
+	}
+	return texts["en"]
+}
+
+// Reminders is whether a workflow reminds late invoices by itself (On),
+// and when. Reminders can be sent by hand either way.
+type Reminders struct {
+	On bool
+	invoices.ReminderSchedule
+}
+
+// StandardReminders is the schedule of a workflow that names none:
+// switched off; when on, a week after the due date, then every two weeks,
+// three in all.
+var StandardReminders = Reminders{ReminderSchedule: invoices.ReminderSchedule{FirstAfterDays: 7, RepeatDays: 14, Max: 3}}
+
+func (r Reminders) check() error {
+	in := func(v, lo, hi int) bool { return v >= lo && v <= hi }
+	if !in(r.FirstAfterDays, 1, MaxReminderDays) || !in(r.RepeatDays, 1, MaxReminderDays) || !in(r.Max, 1, MaxReminders) {
+		return ErrInvalidReminders
+	}
+	return nil
+}
+
 type Workflow struct {
 	ID       string
 	TenantID string
@@ -68,6 +132,12 @@ type Workflow struct {
 	// PaymentTexts is the text under an invoice asking to pay, by
 	// language; a language left out prints the standard text.
 	PaymentTexts map[string]string
+	// Reminders is when its late invoices are reminded.
+	Reminders Reminders
+	// ReminderSubjects and ReminderBodies are its reminder's email, by
+	// language; a language left out sends the standard one.
+	ReminderSubjects map[string]string
+	ReminderBodies   map[string]string
 	// IsDefault: invoices follow it unless their customer or they
 	// themselves name another.
 	IsDefault bool
@@ -82,12 +152,17 @@ type Input struct {
 	// NumberFormat "" is StandardNumberFormat.
 	NumberFormat string
 	PaymentTexts map[string]string
+	// Reminders nil is StandardReminders.
+	Reminders        *Reminders
+	ReminderSubjects map[string]string
+	ReminderBodies   map[string]string
 }
 
 // Standard is the workflow of a shop that has none of its own: not
 // stored, so it has no ID.
 func Standard(tenantID string) Workflow {
-	return Workflow{TenantID: tenantID, Name: "Standard", PaymentTermDays: StandardPaymentTermDays, NumberFormat: StandardNumberFormat, IsDefault: true, PaymentTexts: map[string]string{}}
+	return Workflow{TenantID: tenantID, Name: "Standard", PaymentTermDays: StandardPaymentTermDays, NumberFormat: StandardNumberFormat, IsDefault: true,
+		PaymentTexts: map[string]string{}, Reminders: StandardReminders, ReminderSubjects: map[string]string{}, ReminderBodies: map[string]string{}}
 }
 
 // New is a workflow as typed, checked.
@@ -117,25 +192,57 @@ func (w *Workflow) Revise(in Input, now time.Time) error {
 	if err := format.Check(); err != nil {
 		return err
 	}
-	texts := map[string]string{}
-	for lang, text := range in.PaymentTexts {
+	reminders := StandardReminders
+	if in.Reminders != nil {
+		reminders = *in.Reminders
+	}
+	if err := reminders.check(); err != nil {
+		return err
+	}
+	texts, err := cleanTexts(in.PaymentTexts, maxText, ErrTextTooLong, Unknown)
+	if err != nil {
+		return err
+	}
+	subjects, err := cleanTexts(in.ReminderSubjects, maxSubject, ErrSubjectTooLong, UnknownReminder)
+	if err != nil {
+		return err
+	}
+	for _, s := range subjects {
+		if strings.ContainsAny(s, "\r\n") {
+			return ErrSubjectTooLong
+		}
+	}
+	bodies, err := cleanTexts(in.ReminderBodies, maxText, ErrTextTooLong, UnknownReminder)
+	if err != nil {
+		return err
+	}
+	w.Name, w.PaymentTermDays, w.NumberFormat, w.PaymentTexts, w.UpdatedAt = name, in.PaymentTermDays, format, texts, now
+	w.Reminders, w.ReminderSubjects, w.ReminderBodies = reminders, subjects, bodies
+	return nil
+}
+
+// cleanTexts is texts by language trimmed, empty ones left out, each
+// checked for its length (at most max, else tooLong) and its names in
+// braces (unknown lists those that are no placeholder).
+func cleanTexts(texts map[string]string, max int, tooLong error, unknown func(string) []string) (map[string]string, error) {
+	out := map[string]string{}
+	for lang, text := range texts {
 		if !isLanguage(lang) {
-			return ErrInvalidLanguage
+			return nil, ErrInvalidLanguage
 		}
 		text = strings.TrimSpace(text)
 		if text == "" {
 			continue
 		}
-		if utf8.RuneCountInString(text) > maxText {
-			return ErrTextTooLong
+		if utf8.RuneCountInString(text) > max {
+			return nil, tooLong
 		}
-		if unknown := Unknown(text); len(unknown) > 0 {
-			return fmt.Errorf("%w: {%s}", ErrUnknownPlaceholder, strings.Join(unknown, "}, {"))
+		if names := unknown(text); len(names) > 0 {
+			return nil, fmt.Errorf("%w: {%s}", ErrUnknownPlaceholder, strings.Join(names, "}, {"))
 		}
-		texts[lang] = text
+		out[lang] = text
 	}
-	w.Name, w.PaymentTermDays, w.NumberFormat, w.PaymentTexts, w.UpdatedAt = name, in.PaymentTermDays, format, texts, now
-	return nil
+	return out, nil
 }
 
 // PaymentText is the payment text in lang: its own, else the standard one.
@@ -144,6 +251,24 @@ func (w Workflow) PaymentText(lang string) string {
 		return t
 	}
 	return StandardPaymentText(lang)
+}
+
+// ReminderSubject is the subject of its reminder in lang: its own, else
+// the standard one.
+func (w Workflow) ReminderSubject(lang string) string {
+	if t := w.ReminderSubjects[lang]; t != "" {
+		return t
+	}
+	return StandardReminderSubject(lang)
+}
+
+// ReminderBody is the text of its reminder in lang: its own, else the
+// standard one.
+func (w Workflow) ReminderBody(lang string) string {
+	if t := w.ReminderBodies[lang]; t != "" {
+		return t
+	}
+	return StandardReminderBody(lang)
 }
 
 func isLanguage(lang string) bool {

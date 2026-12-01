@@ -2,7 +2,7 @@ import { codedRequest } from '../settings/codedRequest'
 import { fetchPdf } from '../documents/pdf'
 import { appEnv } from '../config/appEnv'
 import { CodedApiError } from '../api/codedApiError'
-import type { DraftInput, ExternalInput, Invoice, InvoiceListFilter, InvoicePayment, PaymentInput } from './types'
+import type { DraftInput, ExternalInput, Invoice, InvoiceListFilter, InvoicePayment, PaymentInput, Reminder } from './types'
 
 const base = () => `${appEnv().VITE_API_BASE_URL}/invoices`
 
@@ -93,6 +93,16 @@ export function deleteExternalInvoice(token: string, id: string): Promise<void> 
 /** An external invoice's original, as uploaded. */
 export function externalOriginal(token: string, id: string): Promise<Blob> {
   return fetchPdf(token, `${base()}/${encodeURIComponent(id)}/original`)
+}
+
+/** The payment reminders sent for the invoice, oldest first. */
+export function listInvoiceReminders(token: string, id: string): Promise<Reminder[]> {
+  return codedRequest<Reminder[] | null>('GET', `${base()}/${encodeURIComponent(id)}/reminders`, token).then(l => l ?? [])
+}
+
+/** Emails a payment reminder for an overdue invoice now, with its PDF. */
+export function sendInvoiceReminder(token: string, id: string): Promise<Reminder> {
+  return codedRequest<Reminder>('POST', `${base()}/${encodeURIComponent(id)}/reminders`, token)
 }
 
 /** The payment text under the invoice, as on its PDF. */

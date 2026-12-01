@@ -15,6 +15,7 @@ import (
 
 	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	appworkflows "github.com/adirkuhn/commerceos/application/workflows"
+	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/workflows"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
@@ -117,7 +118,8 @@ func TestCreate_nextToTheStandard(t *testing.T) {
 	assert.False(t, w.IsDefault)
 	assert.Len(t, repo.byID, 2, "the standard one was stored first")
 	e := outbox.Events[1]
-	assert.Equal(t, map[string]any{"name": "Wholesale", "payment_term_days": float64(30), "number_format": "{year}-{number:4}", "is_default": false}, e.Data())
+	assert.Equal(t, map[string]any{"name": "Wholesale", "payment_term_days": float64(30), "number_format": "{year}-{number:4}", "is_default": false,
+		"reminders_on": false}, e.Data())
 }
 
 func TestUpdate(t *testing.T) {
@@ -186,4 +188,22 @@ func TestNextNumber(t *testing.T) {
 
 	_, err = svc.NextNumber(ctx(), "{year}")
 	assert.ErrorIs(t, err, workflows.ErrInvalidNumberFormat)
+}
+
+func TestUpdate_reminders(t *testing.T) {
+	repo, outbox := newRepo(), &eventrecordtest.Outbox{}
+	svc := appworkflows.NewService(mockDB(t, 2), repo, outbox)
+	w, err := svc.Create(ctx(), workflows.Input{Name: "Wholesale", PaymentTermDays: 30})
+	require.NoError(t, err)
+
+	on := workflows.Reminders{On: true, ReminderSchedule: invoices.ReminderSchedule{FirstAfterDays: 3, RepeatDays: 7, Max: 4}}
+	got, err := svc.Update(ctx(), w.ID, workflows.Input{Name: "Wholesale", PaymentTermDays: 30, Reminders: &on,
+		ReminderSubjects: map[string]string{"nl": "Herinnering"}, ReminderBodies: map[string]string{"en": "Late by {days_overdue} days."}})
+
+	require.NoError(t, err)
+	assert.Equal(t, on, got.Reminders)
+	assert.Equal(t, map[string][2]any{"reminders_on": {false, true}, "reminder_first_days": {float64(7), float64(3)},
+		"reminder_repeat_days": {float64(14), float64(7)}, "reminder_max": {float64(3), float64(4)},
+		"reminder_subject_languages": {"", "nl"}, "reminder_text_languages": {"", "en"}}, outbox.Events[2].Changes(),
+		"which languages have their own text, not the texts")
 }

@@ -59,6 +59,7 @@ type Service struct {
 	files     pms.FileStorage
 	workflows workflowLister
 	texts     paymentTexter
+	reminders invoices.ReminderRepository
 }
 
 func NewService(db *gorm.DB, repo invoices.Repository, customers customerFinder, orders orderSource, vatCodes vat.Repository, shop settingsDomain.Repository, outbox eventrecord.Enqueuer) *Service {

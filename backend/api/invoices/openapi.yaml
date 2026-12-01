@@ -358,6 +358,41 @@ paths:
         '422': { $ref: '#/components/responses/Error' }
         '502': { $ref: '#/components/responses/Error' }
 
+  /invoices/{id}/reminders:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: listInvoiceReminders
+      summary: The payment reminders sent for the invoice, oldest first
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReminderListResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: sendInvoiceReminder
+      summary: Email a payment reminder for an overdue invoice now, with its PDF
+      description: >
+        Sent by hand, whether or not its workflow reminds by itself: the
+        workflow's reminder text in the invoice's language, to the
+        customer's reminder address, else the invoice's billing address.
+        409 INVOICE_NOT_OVERDUE unless past its due date with money owed,
+        409 INVOICE_EXTERNAL_NOT_HERE for an external invoice; 422
+        INVOICE_NO_REMINDER_EMAIL when there is no address, DOCUMENT_NO_EMAIL
+        without an email connection; 502 when the mail server refuses it.
+      responses:
+        '201':
+          description: sent
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReminderResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
+
   /invoices/{id}/payments:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -596,7 +631,7 @@ components:
 
     Invoice:
       type: object
-      required: [id, number, status, external, file_name, overdue, credits_invoice_id, credits_invoice_number, payments, credit_notes, settlement, customer_id, sales_order_id, bill_to, reference, currency, prices_include_tax, language, issue_date, due_date, payment_term_days, workflow_id, payment_reference, notes, recurring_invoice_id, lines, totals, created_at, updated_at]
+      required: [id, number, status, external, file_name, overdue, reminders_sent, credits_invoice_id, credits_invoice_number, payments, credit_notes, settlement, customer_id, sales_order_id, bill_to, reference, currency, prices_include_tax, language, issue_date, due_date, payment_term_days, workflow_id, payment_reference, notes, recurring_invoice_id, lines, totals, created_at, updated_at]
       properties:
         id: { type: string }
         number: { type: string, description: Empty while a draft. }
@@ -604,6 +639,7 @@ components:
         external: { type: boolean, description: Made elsewhere and recorded here; not printed, sent or credited here. }
         file_name: { type: string, nullable: true, description: The name of an external invoice's original, if one is attached. }
         overdue: { type: boolean, description: Issued, past its due date and not fully paid. }
+        reminders_sent: { type: integer, description: How many payment reminders were sent for it. }
         credits_invoice_id: { type: string, nullable: true, description: Set on a credit note. }
         credits_invoice_number: { type: string, description: The credited invoice's number; empty unless a credit note. }
         payments:
@@ -741,6 +777,27 @@ components:
       type: object
       properties:
         data: { $ref: '#/components/schemas/InvoicePayment' }
+        error: { nullable: true }
+
+    Reminder:
+      type: object
+      required: [id, number, sent_at, manual]
+      properties:
+        id: { type: string }
+        number: { type: integer, description: 1 for the first reminder. }
+        sent_at: { type: string, format: date-time }
+        manual: { type: boolean, description: Sent by hand, not by the workflow's schedule. }
+    ReminderResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/Reminder' }
+        error: { nullable: true }
+    ReminderListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Reminder' }
         error: { nullable: true }
 
     SendInput:

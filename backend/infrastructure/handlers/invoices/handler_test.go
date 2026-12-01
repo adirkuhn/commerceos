@@ -98,6 +98,13 @@ func (s *stubService) FromOrder(_ context.Context, id string) (*invoices.Invoice
 	s.gotID = id
 	return s.result("fromOrder")
 }
+func (s *stubService) Reminders(_ context.Context, id string) ([]invoices.Reminder, error) {
+	s.gotID = id
+	if s.err != nil {
+		return nil, s.err
+	}
+	return []invoices.Reminder{{ID: "rem-1", InvoiceID: id, Number: 1, SentAt: time.Date(2026, 11, 22, 6, 0, 0, 0, time.UTC)}}, nil
+}
 
 func vatID() *string { v := "vat-21"; return &v }
 
@@ -129,6 +136,14 @@ func (d *stubDocs) InvoicePDF(_ context.Context, id string) (*appdocuments.File,
 func (d *stubDocs) SendInvoice(_ context.Context, id string, in appdocuments.SendInput) error {
 	d.sentID, d.sent = id, in
 	return d.err
+}
+
+func (d *stubDocs) SendReminder(_ context.Context, id string) (*invoices.Reminder, error) {
+	d.sentID = id
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &invoices.Reminder{ID: "rem-2", InvoiceID: id, Number: 2, SentAt: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC), Manual: true}, nil
 }
 
 func (d *stubDocs) InvoicePayment(_ context.Context, id string) (*appdocuments.Payment, error) {

@@ -54,12 +54,27 @@
     "iban": "Je IBAN",
     "account_holder": "Rekeninghouder",
     "company": "Je bedrijfsnaam",
-    "customer": "Naam klant"
+    "customer": "Naam klant",
+    "reminder_count": "Welke herinnering (1, 2, …)",
+    "days_overdue": "Dagen te laat"
   },
   "picker": {
     "label": "Workflow",
     "followDefault": "Standaard ({{name}})",
     "editIn": "Bewerken in workflow {{name}}",
     "help": "Bepaalt de betaaltermijn en de betaaltekst."
+  },
+  "reminders": {
+    "title": "Betalingsherinneringen",
+    "on": "Stuur vanzelf betalingsherinneringen voor te late facturen",
+    "help": "Elke dag krijgt een factuur die over de vervaldatum is en nog niet betaald is de volgende herinnering als die aan de beurt is, gemaild met de pdf van de factuur naar het herinneringsadres van de klant (anders het factuuradres). Vanaf de factuur kun je er altijd zelf een sturen.",
+    "first_after_days": "Eerste herinnering, dagen na de vervaldatum",
+    "repeat_days": "Dagen tussen herinneringen",
+    "max": "Aantal herinneringen",
+    "email": "Herinneringsmail",
+    "subject": "Onderwerp",
+    "text": "Tekst",
+    "sample": "Zoals een te late factuur hem krijgt",
+    "insert": "Invoegen in de mail"
   }
 }
