@@ -62,14 +62,15 @@ type customerModel struct {
 	// IsPayingCustomer is read-only, worked out by every read from the
 	// customer's orders (see withPaying); the old is_paying_customer
 	// column is no longer read or written.
-	IsPayingCustomer bool   `gorm:"column:has_paid_order;->"`
-	AvatarURL        string `gorm:"column:avatar_url"`
-	CustomerNote     string `gorm:"column:customer_note"`
-	InvoiceAttention string `gorm:"column:invoice_attention"`
-	ReminderEmail    string `gorm:"column:reminder_email"`
-	IBAN             string `gorm:"column:iban"`
-	PaymentTermDays  *int   `gorm:"column:payment_term_days"`
-	DocumentLanguage string `gorm:"column:document_language"`
+	IsPayingCustomer bool    `gorm:"column:has_paid_order;->"`
+	AvatarURL        string  `gorm:"column:avatar_url"`
+	CustomerNote     string  `gorm:"column:customer_note"`
+	InvoiceAttention string  `gorm:"column:invoice_attention"`
+	ReminderEmail    string  `gorm:"column:reminder_email"`
+	IBAN             string  `gorm:"column:iban"`
+	PaymentTermDays  *int    `gorm:"column:payment_term_days"`
+	DocumentLanguage string  `gorm:"column:document_language"`
+	WorkflowID       *string `gorm:"column:workflow_id;type:uuid"`
 
 	DateCreated  time.Time
 	DateModified time.Time
@@ -93,7 +94,7 @@ func customerModelFromDomain(c *customersDomain.Customer) customerModel {
 		ShippingPostcode: sPostcode, ShippingCountry: sCountry, ShippingPhone: sPhone, ShipToBilling: c.ShipToBilling,
 		AvatarURL: c.AvatarURL, CustomerNote: c.CustomerNote,
 		InvoiceAttention: c.Invoicing.Attention, ReminderEmail: c.Invoicing.ReminderEmail, IBAN: c.Invoicing.IBAN,
-		PaymentTermDays: c.Invoicing.PaymentTermDays, DocumentLanguage: c.Invoicing.Language,
+		PaymentTermDays: c.Invoicing.PaymentTermDays, DocumentLanguage: c.Invoicing.Language, WorkflowID: c.Invoicing.WorkflowID,
 		DateCreated: c.DateCreated, DateModified: c.DateModified,
 	}
 }
@@ -122,7 +123,7 @@ func toCustomerDomain(m customerModel) *customersDomain.Customer {
 		IsPayingCustomer: m.IsPayingCustomer, AvatarURL: m.AvatarURL, CustomerNote: m.CustomerNote,
 		Invoicing: customersDomain.Invoicing{
 			Attention: m.InvoiceAttention, ReminderEmail: m.ReminderEmail, IBAN: m.IBAN,
-			PaymentTermDays: m.PaymentTermDays, Language: m.DocumentLanguage,
+			PaymentTermDays: m.PaymentTermDays, Language: m.DocumentLanguage, WorkflowID: m.WorkflowID,
 		},
 		DateCreated: m.DateCreated, DateModified: m.DateModified,
 	}
@@ -233,6 +234,8 @@ func customerConstraintError(err error) error {
 		return customersDomain.ErrDuplicateWooCustomerID
 	case "customers_tenant_client_number_idx":
 		return customersDomain.ErrDuplicateClientNumber
+	case "customers_workflow_fkey":
+		return customersDomain.ErrUnknownWorkflow
 	}
 	return nil
 }
@@ -385,7 +388,7 @@ func (r *CustomerRepo) Update(ctx context.Context, c *customersDomain.Customer) 
 		"shipping_phone": m.ShippingPhone, "ship_to_billing": m.ShipToBilling,
 		"avatar_url": m.AvatarURL, "customer_note": m.CustomerNote, "date_modified": m.DateModified,
 		"invoice_attention": m.InvoiceAttention, "reminder_email": m.ReminderEmail, "iban": m.IBAN,
-		"payment_term_days": m.PaymentTermDays, "document_language": m.DocumentLanguage,
+		"payment_term_days": m.PaymentTermDays, "document_language": m.DocumentLanguage, "workflow_id": m.WorkflowID,
 	}
 	if err := tx.Model(&customerModel{}).Where("id = ?", c.ID).Updates(values).Error; err != nil {
 		if mapped := customerConstraintError(err); mapped != nil {

@@ -66,6 +66,10 @@ func TestFromInvoice(t *testing.T) {
 	assert.Len(t, d.ByRate, 2)
 	assert.Equal(t, "Thank you", d.Notes)
 	assert.True(t, d.Payable, "an invoice asks to be paid")
+	assert.Equal(t, int64(3570), d.Unpaid)
+
+	inv.Payments = []invoices.Payment{{AmountMinor: 1000}}
+	assert.Equal(t, int64(2570), documents.FromInvoice(inv, documents.SenderFrom(profile())).Unpaid, "less what was paid")
 }
 
 func TestFromInvoice_creditNoteAndDraft(t *testing.T) {
@@ -79,6 +83,7 @@ func TestFromInvoice_creditNoteAndDraft(t *testing.T) {
 
 	draft := documents.FromInvoice(invoices.Invoice{Status: invoices.Draft}, documents.SenderFrom(profile()))
 	assert.True(t, draft.Draft)
+	assert.Empty(t, draft.PaymentReference)
 	assert.Equal(t, "en", draft.Language, "no language reads as English")
 }
 

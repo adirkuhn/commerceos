@@ -21,14 +21,17 @@ import (
 	"github.com/adirkuhn/commerceos/domain/pms"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/domain/vat"
+	"github.com/adirkuhn/commerceos/domain/workflows"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
-// DefaultPaymentTermDays is the term of an invoice whose customer has none.
-const DefaultPaymentTermDays = 14
-
 type customerFinder interface {
 	FindByID(ctx context.Context, id string) (*customersDomain.Customer, error)
+}
+
+// workflowLister reads the shop's workflows in the use case's transaction.
+type workflowLister interface {
+	List(ctx context.Context) ([]workflows.Workflow, error)
 }
 
 // orderSource reads a sales order and its lines.
@@ -49,10 +52,18 @@ type Service struct {
 	now       func() time.Time
 	recurring invoices.RecurringRepository
 	files     pms.FileStorage
+	workflows workflowLister
 }
 
 func NewService(db *gorm.DB, repo invoices.Repository, customers customerFinder, orders orderSource, vatCodes vat.Repository, shop settingsDomain.Repository, outbox eventrecord.Enqueuer) *Service {
 	return &Service{db: db, repo: repo, customers: customers, orders: orders, vat: vatCodes, shop: shop, outbox: outbox, now: time.Now}
+}
+
+// WithWorkflows reads the shop's workflows, for an invoice's payment term.
+// Without them every invoice follows the standard workflow.
+func (s *Service) WithWorkflows(w workflowLister) *Service {
+	s.workflows = w
+	return s
 }
 
 // WithClock sets what "today" is, for tests.
@@ -83,8 +94,10 @@ type DraftInput struct {
 	Language         string
 	IssueDate        *time.Time
 	PaymentTermDays  *int
-	Notes            string
-	Lines            []LineInput
+	// WorkflowID nil takes the customer's, then the shop's default.
+	WorkflowID *string
+	Notes      string
+	Lines      []LineInput
 }
 
 func (s *Service) CreateDraft(ctx context.Context, in DraftInput) (*invoices.Invoice, error) {
@@ -135,6 +148,7 @@ func (s *Service) UpdateDraft(ctx context.Context, id string, in DraftInput) (*i
 			Set("prices_include_tax", before.PricesIncludeTax, inv.PricesIncludeTax).
 			Set("language", before.Language, inv.Language).
 			Set("payment_term_days", before.PaymentTermDays, inv.PaymentTermDays).
+			Set("workflow_id", before.WorkflowID, inv.WorkflowID).
 			Set("line_count", len(before.Lines), len(inv.Lines)))
 	})
 	if err != nil {
@@ -298,19 +312,45 @@ func (s *Service) fill(ctx context.Context, inv *invoices.Invoice, in DraftInput
 	if inv.Language == "" {
 		inv.Language = shopLanguage(string(shop.Language))
 	}
+	inv.WorkflowID = in.WorkflowID
+	if inv.WorkflowID == nil && customer != nil {
+		inv.WorkflowID = customer.Invoicing.WorkflowID
+	}
+	workflow, err := s.workflow(ctx, inv.WorkflowID)
+	if err != nil {
+		return err
+	}
 	switch {
 	case in.PaymentTermDays != nil:
 		inv.PaymentTermDays = *in.PaymentTermDays
 	case customer != nil && customer.Invoicing.PaymentTermDays != nil:
 		inv.PaymentTermDays = *customer.Invoicing.PaymentTermDays
 	default:
-		inv.PaymentTermDays = DefaultPaymentTermDays
+		inv.PaymentTermDays = workflow.PaymentTermDays
 	}
 	if inv.Lines, err = s.lines(ctx, in.Lines); err != nil {
 		return err
 	}
 	inv.UpdatedAt = s.now().UTC()
 	return inv.ValidateDraft()
+}
+
+// workflow is the workflow an invoice following id goes by: that one (it
+// must be the shop's), else the shop's default.
+func (s *Service) workflow(ctx context.Context, id *string) (workflows.Workflow, error) {
+	tenantID := tenant.IDFromContext(ctx)
+	if s.workflows == nil {
+		return workflows.Standard(tenantID), nil
+	}
+	all, err := s.workflows.List(ctx)
+	if err != nil {
+		return workflows.Workflow{}, err
+	}
+	w := workflows.For(all, tenantID, id)
+	if id != nil && w.ID != *id {
+		return workflows.Workflow{}, workflows.ErrNotFound
+	}
+	return w, nil
 }
 
 // lines resolves each line's VAT code to one of the shop's sales codes and

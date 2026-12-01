@@ -67,6 +67,8 @@ export interface CustomerInvoicing {
   payment_term_days: number | null
   // '': the shop's language.
   language: DocumentLanguage
+  // The invoice workflow their invoices follow; null: the shop's default.
+  workflow_id?: string | null
 }
 
 export interface CustomerInput {

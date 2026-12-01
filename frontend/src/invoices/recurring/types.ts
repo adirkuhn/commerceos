@@ -15,6 +15,7 @@ export interface RecurringInput {
   prices_include_tax?: boolean
   language?: '' | 'en' | 'nl' | 'pt-BR'
   payment_term_days?: number | null
+  workflow_id?: string | null
   notes?: string
   every: number
   unit: RecurringUnit

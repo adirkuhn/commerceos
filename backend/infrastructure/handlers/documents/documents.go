@@ -22,6 +22,7 @@ import (
 	appoms "github.com/adirkuhn/commerceos/application/oms"
 	appquotes "github.com/adirkuhn/commerceos/application/quotes"
 	appsettings "github.com/adirkuhn/commerceos/application/settings"
+	appworkflows "github.com/adirkuhn/commerceos/application/workflows"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	pmshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/pms"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/smtp"
@@ -47,6 +48,7 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer, mailer messaging.Clien
 		Company:   appsettings.NewGetCompanyProfileUseCase(db, repositories.NewCompanyProfileRepo(db)),
 		Shop:      appsettings.NewGetTenantSettingsUseCase(db, repositories.NewTenantSettingsRepo(db)),
 		Layouts:   applayouts.NewService(db, repositories.NewLayoutRepo(db), outbox),
+		Workflows: appworkflows.NewService(db, repositories.NewWorkflowRepo(db), outbox),
 		Renderer:  docpdf.Renderer{},
 		Mailer:    mailer,
 		Outbox:    outbox,

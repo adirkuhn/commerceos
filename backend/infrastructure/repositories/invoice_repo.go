@@ -40,6 +40,7 @@ type invoiceModel struct {
 	Notes            string
 	CreditsInvoiceID *string `gorm:"type:uuid"`
 	RecurringID      *string `gorm:"column:recurring_invoice_id;type:uuid"`
+	WorkflowID       *string `gorm:"column:workflow_id;type:uuid"`
 	External         bool
 	FileURL          *string
 	FileName         *string
@@ -412,7 +413,7 @@ func invoiceToModel(inv *invoices.Invoice) invoiceModel {
 		BillToPostcode: b.Postcode, BillToCity: b.City, BillToCountry: b.Country, BillToEmail: b.Email, BillToVATNumber: b.VATNumber,
 		Reference: inv.Reference, Currency: inv.Currency, PricesIncludeTax: inv.PricesIncludeTax, Language: inv.Language,
 		IssueDate: inv.IssueDate, DueDate: inv.DueDate, PaymentTermDays: inv.PaymentTermDays, Notes: inv.Notes,
-		CreditsInvoiceID: inv.CreditsInvoiceID, RecurringID: inv.RecurringID, CreatedAt: inv.CreatedAt, UpdatedAt: inv.UpdatedAt,
+		CreditsInvoiceID: inv.CreditsInvoiceID, RecurringID: inv.RecurringID, WorkflowID: inv.WorkflowID, CreatedAt: inv.CreatedAt, UpdatedAt: inv.UpdatedAt,
 	}
 }
 
@@ -437,7 +438,7 @@ func invoiceFromModel(m invoiceModel, lines []invoices.Line) invoices.Invoice {
 		},
 		Reference: m.Reference, Currency: m.Currency, PricesIncludeTax: m.PricesIncludeTax, Language: m.Language,
 		IssueDate: utcDate(m.IssueDate), DueDate: utcDate(m.DueDate), PaymentTermDays: m.PaymentTermDays, Notes: m.Notes,
-		Lines: lines, CreditsInvoiceID: m.CreditsInvoiceID, RecurringID: m.RecurringID, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
+		Lines: lines, CreditsInvoiceID: m.CreditsInvoiceID, RecurringID: m.RecurringID, WorkflowID: m.WorkflowID, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
 	}
 }
 

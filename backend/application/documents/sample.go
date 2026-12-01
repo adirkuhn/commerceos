@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/adirkuhn/commerceos/domain/documents"
+	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/layouts"
 )
 
@@ -38,6 +39,8 @@ func sample(k layouts.Kind, sender documents.Sender, lang, currency string) docu
 	d.Net, d.VAT = 2995, 629
 	d.Gross = d.Net + d.VAT
 	d.ByRate = []documents.RateTotal{{RateBasisPoints: 2100, Net: d.Net, VAT: d.VAT}}
+	d.Unpaid = d.Gross
+	d.PaymentReference, _ = invoices.RFReference(d.Number)
 	switch k {
 	case layouts.KindQuote:
 		d.Kind, d.ValidUntil, d.DueDate, d.Payable = documents.KindQuote, &due, nil, false

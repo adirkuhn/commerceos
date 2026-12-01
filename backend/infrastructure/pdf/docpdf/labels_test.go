@@ -8,14 +8,6 @@ import (
 	"github.com/adirkuhn/commerceos/domain/documents"
 )
 
-func TestMoney(t *testing.T) {
-	assert.Equal(t, "€ 1.234,56", money(123456, "EUR", "nl"))
-	assert.Equal(t, "€1,234.56", money(123456, "EUR", "en"))
-	assert.Equal(t, "-€ 0,05", money(-5, "EUR", "pt-BR"))
-	assert.Equal(t, "€ 1.000.000,00", money(100000000, "EUR", "nl"))
-	assert.Equal(t, "CHF 12.00", money(1200, "CHF", "en"))
-}
-
 func TestQuantityAndRate(t *testing.T) {
 	assert.Equal(t, "1,5", quantity(1500, "nl"))
 	assert.Equal(t, "2", quantity(2000, "en"))

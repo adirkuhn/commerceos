@@ -450,13 +450,15 @@ components:
         How the customer is invoiced. Invoices go to billing.email. Empty
         fields use the shop's defaults. 422 CUSTOMER_INVALID_IBAN,
         CUSTOMER_INVALID_REMINDER_EMAIL, CUSTOMER_INVALID_PAYMENT_TERM or
-        CUSTOMER_INVALID_DOCUMENT_LANGUAGE when a field is wrong.
+        CUSTOMER_INVALID_DOCUMENT_LANGUAGE when a field is wrong;
+        CUSTOMER_UNKNOWN_WORKFLOW for a workflow that is not the shop's.
       required: [attention, reminder_email, iban, payment_term_days, language]
       properties:
         attention: { type: string, maxLength: 200, description: '"Attention of" line on invoices.' }
         reminder_email: { type: string, maxLength: 254, description: Payment reminders go here instead of billing.email. Empty uses billing.email. }
         iban: { type: string, maxLength: 42, description: 'The customer''s bank account, to recognise their payments. Normalized ("nl91 abna..." -> "NL91ABNA...").' }
-        payment_term_days: { type: integer, minimum: 0, maximum: 365, nullable: true, description: Days to pay. null uses the shop's default. }
+        payment_term_days: { type: integer, minimum: 0, maximum: 365, nullable: true, description: Days to pay. null uses the invoice workflow's term. }
+        workflow_id: { type: string, nullable: true, description: The invoice workflow the customer's invoices follow. null (or left out) is the shop's default. }
         language:
           type: string
           enum: ['', en, nl, pt-BR]

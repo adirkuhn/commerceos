@@ -276,7 +276,9 @@
     "chart": "Plano de contas",
     "chartText": "Contas contábeis da sua contabilidade",
     "layouts": "Layouts de documentos",
-    "layoutsText": "Como ficam faturas e orçamentos"
+    "layoutsText": "Como ficam faturas e orçamentos",
+    "workflows": "Fluxos",
+    "workflowsText": "Prazos e textos de pagamento"
   },
   "security": {
     "open": "Abrir lm2",

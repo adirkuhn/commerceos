@@ -274,7 +274,9 @@
     "chart": "Chart of accounts",
     "chartText": "Ledger accounts for your bookkeeping",
     "layouts": "Document layouts",
-    "layoutsText": "How invoices and quotes look"
+    "layoutsText": "How invoices and quotes look",
+    "workflows": "Workflows",
+    "workflowsText": "Payment terms and payment texts"
   },
   "security": {
     "open": "Open lm2",

@@ -2,7 +2,7 @@ import { codedRequest } from '../settings/codedRequest'
 import { fetchPdf } from '../documents/pdf'
 import { appEnv } from '../config/appEnv'
 import { CodedApiError } from '../api/codedApiError'
-import type { DraftInput, ExternalInput, Invoice, InvoiceListFilter, PaymentInput } from './types'
+import type { DraftInput, ExternalInput, Invoice, InvoiceListFilter, InvoicePayment, PaymentInput } from './types'
 
 const base = () => `${appEnv().VITE_API_BASE_URL}/invoices`
 
@@ -93,4 +93,9 @@ export function deleteExternalInvoice(token: string, id: string): Promise<void> 
 /** An external invoice's original, as uploaded. */
 export function externalOriginal(token: string, id: string): Promise<Blob> {
   return fetchPdf(token, `${base()}/${encodeURIComponent(id)}/original`)
+}
+
+/** The payment text under the invoice, as on its PDF. */
+export function invoicePayment(token: string, id: string): Promise<InvoicePayment> {
+  return codedRequest<InvoicePayment>('GET', `${base()}/${encodeURIComponent(id)}/payment`, token)
 }

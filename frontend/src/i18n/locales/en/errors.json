@@ -571,5 +571,15 @@
   "LAYOUT_INVALID_TEXT_SIZE": "Pick small, normal or large text.",
   "LAYOUT_INVALID_DETAIL": "One of the company details is not known.",
   "LAYOUT_INVALID_FACT": "One of the document facts is not known.",
-  "LAYOUT_INVALID_KIND": "A layout is for quotes, orders or invoices."
+  "LAYOUT_INVALID_KIND": "A layout is for quotes, orders or invoices.",
+  "WORKFLOW_NOT_FOUND": "That workflow no longer exists.",
+  "WORKFLOW_NAME_REQUIRED": "Give the workflow a name.",
+  "WORKFLOW_NAME_TOO_LONG": "A workflow's name can be at most 80 characters.",
+  "WORKFLOW_NAME_TAKEN": "Another workflow already has this name.",
+  "WORKFLOW_INVALID_PAYMENT_TERM": "The payment term is 0 to 365 days.",
+  "WORKFLOW_INVALID_LANGUAGE": "A text is in English, Dutch or Portuguese.",
+  "WORKFLOW_TEXT_TOO_LONG": "A text can be at most 1000 characters.",
+  "WORKFLOW_UNKNOWN_PLACEHOLDER": "The text names a value that does not exist",
+  "WORKFLOW_DEFAULT_NOT_DELETED": "The default workflow cannot be deleted. Make another one the default first.",
+  "CUSTOMER_UNKNOWN_WORKFLOW": "That invoice workflow does not exist."
 }

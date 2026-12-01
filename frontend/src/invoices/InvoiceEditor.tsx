@@ -18,6 +18,8 @@ import { DocumentLayout, MetaRow, RailSection, Sheet, SheetCaption, SheetHead, p
 import { parseMinor, parseQuantity, totals } from './numbers'
 import { useAutosave } from '../documents/useAutosave'
 import { SaveStatus } from '../documents/SaveStatus'
+import { WorkflowSelect } from '../workflows/WorkflowSelect'
+import { PaymentText } from './PaymentText'
 import type { BillTo, Invoice, InvoiceLanguage } from './types'
 
 const LANGUAGES: InvoiceLanguage[] = ['en', 'nl', 'pt-BR']
@@ -34,7 +36,7 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
   onDeleted: () => void
   onClose: () => void
 }) {
-  const { t, i18n } = useTranslation(['invoices', 'common', 'documents'])
+  const { t, i18n } = useTranslation(['invoices', 'common', 'documents', 'workflows'])
   const { confirm, confirmDialog } = useConfirm()
   const { settings } = useTenantSettings(token)
   const [draft, setDraft] = useState<DraftState>(() => draftFrom(invoice, i18n.language))
@@ -69,6 +71,10 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
   const { input, errors } = useMemo<{ input: ReturnType<typeof toInput>['input']; errors: DraftErrors }>(() => toInput(draft), [draft])
   // The invoice as last saved; a save can run before the next render.
   const saved = useRef<Invoice | null>(invoice)
+  // When it was last saved: its payment text is read again then.
+  const [savedAt, setSavedAt] = useState(invoice?.updated_at ?? '')
+  // The term it was saved with; an empty field shows the one it follows.
+  const [savedTerm, setSavedTerm] = useState(invoice ? String(invoice.payment_term_days) : '')
   const autosave = useAutosave({
     value: input,
     baseline,
@@ -76,6 +82,8 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
       const current = saved.current
       const inv = current ? await updateInvoice(token, current.id, inp) : await createInvoice(token, inp)
       saved.current = inv
+      setSavedAt(inv.updated_at)
+      setSavedTerm(String(inv.payment_term_days))
       onSaved(inv)
     },
   })
@@ -214,7 +222,7 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
                   </MetaRow>
                   {!isCreditNote && (
                     <MetaRow label={t('editor.paymentTerm')} htmlFor="invoice-term">
-                      <input id="invoice-term" inputMode="numeric" value={draft.paymentTerm} onChange={e => set('paymentTerm', e.target.value)}
+                      <input id="invoice-term" inputMode="numeric" value={draft.paymentTerm} onChange={e => set('paymentTerm', e.target.value)} placeholder={savedTerm}
                         aria-invalid={errors.paymentTerm || undefined} className={clsx(paperInput, errors.paymentTerm && 'border-danger')} />
                     </MetaRow>
                   )}
@@ -238,9 +246,20 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
                 <textarea id="invoice-notes" rows={3} value={draft.notes} onChange={e => set('notes', e.target.value)} placeholder={t('editor.notes')}
                   className={clsx(paperInput, 'text-sm resize-y')} />
               </div>
+              {!isCreditNote && <PaymentText token={token} invoiceId={saved.current?.id} version={savedAt} />}
             </Sheet>
           }
           rail={<>
+            {!isCreditNote && (
+              <RailSection title={t('workflows:picker.label')}>
+                <label htmlFor="invoice-workflow" className="sr-only">{t('workflows:picker.label')}</label>
+                {/* A new workflow brings its own payment term. */}
+                <WorkflowSelect token={token} id="invoice-workflow" value={draft.workflowId} describedBy="invoice-workflow-help"
+                  onChange={id => setDraft(d => ({ ...d, workflowId: id, paymentTerm: '' }))}
+                  className="w-full px-3 py-1.5 text-xs rounded-lg bg-raised border border-line text-ink outline-none focus:ring-1 focus:ring-focus" />
+                <p id="invoice-workflow-help" className="mt-1 text-2xs text-ink-4">{t('workflows:picker.help')}</p>
+              </RailSection>
+            )}
             <RailSection title={t('documents:pdf.open')}>
               <button type="button" onClick={onPdf} disabled={busy !== null || !saved.current}
                 className="flex items-center justify-center gap-1.5 w-full px-3 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover disabled:opacity-40">

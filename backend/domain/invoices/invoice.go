@@ -118,6 +118,9 @@ type Invoice struct {
 	Notes string
 	// RecurringID is the recurring invoice that made it, if one did.
 	RecurringID *string
+	// WorkflowID is the workflow it follows (its payment text); nil is
+	// the shop's default.
+	WorkflowID *string
 	// External: made outside the shop and recorded here (RecordExternal);
 	// File is its original, if one was attached.
 	External bool

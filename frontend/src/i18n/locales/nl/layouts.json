@@ -80,7 +80,7 @@
     "reference": "Uw referentie"
   },
   "paymentText": "Facturen eindigen met hoe te betalen",
-  "paymentTextHelp": "Het bedrag, de vervaldatum en je IBAN, onder de notities.",
+  "paymentTextHelp": "De betaaltekst van de workflow, onder de notities. Schrijf hem bij Instellingen > Workflows.",
   "openPdf": "Openen als PDF",
   "paymentQr": "Betaal-QR-code",
   "paymentQrHelp": "Klanten scannen hem met hun bankapp om te betalen: op facturen in euro, als je IBAN bij Bedrijf is ingevuld.",

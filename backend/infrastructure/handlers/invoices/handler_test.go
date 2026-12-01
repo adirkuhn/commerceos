@@ -19,6 +19,7 @@ import (
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/domain/workflows"
 	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
 )
@@ -112,9 +113,10 @@ func issued() invoices.Invoice {
 
 // stubDocs prints "%PDF-x" and records what it was asked to send.
 type stubDocs struct {
-	sentID string
-	sent   appdocuments.SendInput
-	err    error
+	sentID   string
+	sent     appdocuments.SendInput
+	err      error
+	workflow workflows.Workflow
 }
 
 func (d *stubDocs) InvoicePDF(_ context.Context, id string) (*appdocuments.File, error) {
@@ -127,6 +129,13 @@ func (d *stubDocs) InvoicePDF(_ context.Context, id string) (*appdocuments.File,
 func (d *stubDocs) SendInvoice(_ context.Context, id string, in appdocuments.SendInput) error {
 	d.sentID, d.sent = id, in
 	return d.err
+}
+
+func (d *stubDocs) InvoicePayment(_ context.Context, id string) (*appdocuments.Payment, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &appdocuments.Payment{Text: "Pay " + id + ".", Reference: "RF3120260001", Workflow: d.workflow}, nil
 }
 
 var docs = &stubDocs{}
@@ -329,6 +338,22 @@ func TestGetInvoicePdf(t *testing.T) {
 	assert.Equal(t, "application/pdf", w.Header().Get("Content-Type"))
 	assert.Equal(t, `inline; filename=factuur-inv-1.pdf`, w.Header().Get("Content-Disposition"))
 	assert.Equal(t, "%PDF-x", w.Body.String())
+}
+
+func TestGetInvoicePayment(t *testing.T) {
+	*docs = stubDocs{workflow: workflows.Workflow{ID: "wf-1", Name: "Trade"}}
+	w := serve(&stubService{}, http.MethodGet, "/api/v1/invoices/inv-1/payment", nil)
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.JSONEq(t, `{"data":{"text":"Pay inv-1.","reference":"RF3120260001","workflow_id":"wf-1","workflow_name":"Trade"}}`, w.Body.String())
+
+	*docs = stubDocs{workflow: workflows.Standard("t-1")}
+	w = serve(&stubService{}, http.MethodGet, "/api/v1/invoices/inv-1/payment", nil)
+	assert.Contains(t, w.Body.String(), `"workflow_id":null`, "the standard workflow, not stored")
+
+	*docs = stubDocs{err: invoices.ErrExternalNotHere}
+	assert.Equal(t, http.StatusConflict, serve(&stubService{}, http.MethodGet, "/api/v1/invoices/inv-1/payment", nil).Code)
+	*docs = stubDocs{}
 }
 
 func TestSendInvoice(t *testing.T) {

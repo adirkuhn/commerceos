@@ -11,13 +11,14 @@ import (
 
 	"github.com/adirkuhn/commerceos/domain/documents"
 	"github.com/adirkuhn/commerceos/domain/layouts"
+	"github.com/adirkuhn/commerceos/domain/workflows"
 )
 
 var day = time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC)
 
 func sample(lang string) documents.Document {
 	due := day.AddDate(0, 0, 14)
-	return documents.Document{
+	d := documents.Document{
 		Kind: documents.KindInvoice, Language: lang, Number: "2026-0001", PaymentReference: "RF3120260001", Date: &day, DueDate: &due, Reference: "PO-7", Payable: true,
 		Sender: documents.Sender{Party: documents.Party{Name: "Example Shop", Lines: []string{"Hoofdstraat 1", "1234 AB Utrecht"}, VATNumber: "NL123456782B01"},
 			LegalName: "Example Shop B.V.", ChamberOfCommerce: "12345678", IBAN: "NL91ABNA0417164300", Email: "shop@example.com"},
@@ -27,6 +28,8 @@ func sample(lang string) documents.Document {
 		Net:       2500, VAT: 525, Gross: 3025, ByRate: []documents.RateTotal{{RateBasisPoints: 2100, Net: 2500, VAT: 525}},
 		Notes: "Bedankt voor je bestelling",
 	}
+	d.PaymentText = documents.FillPaymentText(d, workflows.StandardPaymentText(lang))
+	return d
 }
 
 func style(s layouts.Style) layouts.Layout {
@@ -359,6 +362,20 @@ func TestCompose_paymentQRBesideHowToPay(t *testing.T) {
 			assert.LessOrEqual(t, it.x+it.w, qr.x, "text beside the code stays clear of it: %q", it.text)
 		}
 	}
+}
+
+func TestCompose_paymentTextAsWritten(t *testing.T) {
+	d := sample("en")
+	d.Draft, d.PaymentText = true, "Pay within two weeks.\nThank you!"
+
+	got := texts(composed(t, d, style(layouts.StyleClassic)))
+
+	assert.Contains(t, got, "Pay within two weeks.", "a draft shows it too")
+	assert.Contains(t, got, "Thank you!")
+	assert.NotContains(t, got, "Please pay")
+
+	d.PaymentText = ""
+	assert.NotContains(t, texts(composed(t, d, style(layouts.StyleClassic))), "Pay within", "no text, nothing asked")
 }
 
 func TestCompose_noPaymentQRUnlessAsked(t *testing.T) {

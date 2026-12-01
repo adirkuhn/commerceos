@@ -13,6 +13,7 @@ var (
 	ErrInvalidReminderEmail    = errs.New("CUSTOMER_INVALID_REMINDER_EMAIL", "reminder email is not a valid address")
 	ErrInvalidPaymentTerm      = errs.New("CUSTOMER_INVALID_PAYMENT_TERM", "payment term is 0 to 365 days")
 	ErrInvalidDocumentLanguage = errs.New("CUSTOMER_INVALID_DOCUMENT_LANGUAGE", "document language is en, nl or pt-BR")
+	ErrUnknownWorkflow         = errs.New("CUSTOMER_UNKNOWN_WORKFLOW", "the invoice workflow does not exist")
 )
 
 // MaxPaymentTermDays bounds a customer's payment term.
@@ -35,6 +36,9 @@ type Invoicing struct {
 	PaymentTermDays *int
 	// Language of documents sent to the customer; "" uses the shop's.
 	Language string
+	// WorkflowID is the invoice workflow the customer's invoices follow;
+	// nil is the shop's default.
+	WorkflowID *string
 }
 
 // Normalized trims the fields and normalizes the IBAN.

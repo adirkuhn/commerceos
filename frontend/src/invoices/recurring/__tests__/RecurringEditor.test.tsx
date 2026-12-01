@@ -15,12 +15,13 @@ vi.mock('../../../search/api', () => ({ globalSearch: vi.fn(async () => ({
 })) }))
 vi.mock('../../api', () => ({ listInvoices: vi.fn(async () => [{ id: 'inv-9', number: '2026-0009', issue_date: '2026-12-01', currency: 'EUR', totals: { gross_minor: 3025 } }]) }))
 vi.mock('../api', () => ({ createRecurring: vi.fn(), updateRecurring: vi.fn(), deleteRecurring: vi.fn(), setRecurringActive: vi.fn() }))
+vi.mock('../../../workflows/api', () => ({ listWorkflows: vi.fn(async () => []) }))
 import * as api from '../api'
 import { RecurringEditor } from '../RecurringEditor'
 
 const saved: RecurringInvoice = {
   id: 'rec-1', customer_id: 'c-1', customer_name: 'Jan Voorbeeld', reference: '', currency: 'EUR', prices_include_tax: false, language: '',
-  payment_term_days: null, notes: '', every: 1, unit: 'month', start_date: '2026-12-01', next_date: '2027-01-01', end_date: null,
+  payment_term_days: null, workflow_id: null, notes: '', every: 1, unit: 'month', start_date: '2026-12-01', next_date: '2027-01-01', end_date: null,
   auto_send: false, active: true, ended: false, created_at: '', updated_at: '',
   lines: [{ description: 'Hosting', quantity_milli: 1000, unit_price_minor: 2500, vat_code_id: 'v21' }],
 }

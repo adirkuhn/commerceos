@@ -134,10 +134,11 @@ type fixture struct {
 	outbox *eventrecordtest.Outbox
 }
 
-func setup(t *testing.T) fixture {
+// setup is the service on sample data; change adjusts its dependencies.
+func setup(t *testing.T, change ...func(*appdocuments.Deps)) fixture {
 	day := time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC)
 	f := fixture{r: &renderer{}, mail: &mailer{}, outbox: &eventrecordtest.Outbox{}}
-	f.svc = appdocuments.NewService(appdocuments.Deps{
+	deps := appdocuments.Deps{
 		DB: mockDB(t),
 		Invoices: stubInvoices{
 			"inv-1":   {ID: "inv-1", Number: "2026-0001", Status: invoices.Issued, Language: "nl", IssueDate: &day, Currency: "EUR", BillTo: invoices.BillTo{Name: "Jan Voorbeeld", Email: "billing@example.com"}},
@@ -162,7 +163,11 @@ func setup(t *testing.T) fixture {
 		Company: stubCompany{}, Shop: stubShop{},
 		Layouts:  stubLayouts{{ID: "l-order", Kind: layouts.KindOrder}, {ID: "l-invoice", Kind: layouts.KindInvoice}},
 		Renderer: f.r, Mailer: f.mail, Outbox: f.outbox,
-	})
+	}
+	for _, c := range change {
+		c(&deps)
+	}
+	f.svc = appdocuments.NewService(deps)
 	return f
 }
 

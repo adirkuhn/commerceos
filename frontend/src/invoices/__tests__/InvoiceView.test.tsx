@@ -8,7 +8,7 @@ import { creditNote, issued } from './fixtures'
 
 vi.mock('../../settings/company/api', () => ({ getCompanyProfile: vi.fn(async () => ({ legal_name: 'Example Shop B.V.', trading_name: '', address: { street: 'Hoofdstraat', house_number: '1', postal_code: '1234 AB', city: 'Utrecht', country: 'NL' }, chamber_of_commerce: '12345678', vat_number: 'NL123456782B01', iban: 'NL91ABNA0417164300' })) }))
 vi.mock('../../customers/api', async importOriginal => ({ ...await importOriginal<object>(), getCustomer: vi.fn(async () => ({ id: 'cust-1', billing: {} })) }))
-vi.mock('../api', () => ({ recordPayment: vi.fn(), deletePayment: vi.fn(), creditInvoice: vi.fn(), invoicePdf: vi.fn(), sendInvoice: vi.fn(), externalOriginal: vi.fn() }))
+vi.mock('../api', () => ({ recordPayment: vi.fn(), deletePayment: vi.fn(), creditInvoice: vi.fn(), invoicePdf: vi.fn(), sendInvoice: vi.fn(), externalOriginal: vi.fn(), invoicePayment: vi.fn(async () => ({ text: 'Please pay €30.25 by 11-12-2026, mentioning RF31 2026 0001.', reference: 'RF3120260001', workflow_id: 'wf-1', workflow_name: 'Standard' })) }))
 import * as api from '../api'
 import { CodedApiError } from '../../api/codedApiError'
 import { InvoiceView } from '../InvoiceView'
@@ -39,6 +39,15 @@ describe('InvoiceView', () => {
     expect(within(sheet).getByRole('heading', { name: 'Invoice 2026-0001' })).toBeInTheDocument()
     expect(within(sheet).getByText('Coffee beans')).toBeInTheDocument()
     expect(within(screen.getByRole('complementary')).getByRole('region', { name: 'Payments' })).toBeInTheDocument()
+  })
+
+  it('ends the sheet with its payment text, as the PDF prints it', async () => {
+    renderAt(<InvoiceView {...props()} invoice={issued()} />, '/invoices/inv-1')
+
+    const sheet = screen.getByRole('article', { name: 'Invoice' })
+    expect(await within(sheet).findByTestId('payment-text')).toHaveTextContent('mentioning RF31 2026 0001.')
+    expect(within(sheet).getByRole('link', { name: 'Edit in workflow Standard' })).toHaveAttribute('href', '/settings/workflows/wf-1')
+    expect(api.invoicePayment).toHaveBeenCalledWith('t', issued().id)
   })
 
   it('shows an issued invoice as sent, without editing its lines', () => {

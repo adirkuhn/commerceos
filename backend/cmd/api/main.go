@@ -26,6 +26,7 @@ import (
 	geninventory "github.com/adirkuhn/commerceos/api/inventory"
 	geninvoices "github.com/adirkuhn/commerceos/api/invoices"
 	genlayouts "github.com/adirkuhn/commerceos/api/layouts"
+	genworkflows "github.com/adirkuhn/commerceos/api/workflows"
 	genledger "github.com/adirkuhn/commerceos/api/ledger"
 	genmessagecenter "github.com/adirkuhn/commerceos/api/messagecenter"
 	genmoneybird "github.com/adirkuhn/commerceos/api/moneybird"
@@ -75,6 +76,7 @@ import (
 	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
 	layoutshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/layouts"
+	workflowshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/workflows"
 	messagecenterhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/messagecenter"
 	moneybirdhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/moneybird"
 	newsletterhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/newsletter"
@@ -544,6 +546,16 @@ func main() {
 	layoutsGroup := v1.Group("")
 	layoutsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(layoutsSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
 	layoutshandler.Register(layoutsGroup, db, outboxRepo, documentsService)
+
+	// Invoice workflows: payment terms and texts, with Invoices.
+	workflowsSpec, err := genworkflows.GetSpec()
+	if err != nil {
+		log.Fatalf("workflows: load openapi spec: %v", err)
+	}
+	workflowsGroup := v1.Group("")
+	workflowsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(workflowsSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
+	workflowsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleInvoices))
+	workflowshandler.Register(workflowsGroup, db, outboxRepo, documentsService)
 
 	// The chart of accounts comes with Financial.
 	ledgerSpec, err := genledger.GetSpec()

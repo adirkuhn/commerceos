@@ -1,0 +1,198 @@
+openapi: 3.0.3
+info:
+  title: CommerceOS Invoice Workflows API
+  version: "1.0"
+  description: >-
+    How a shop invoices. An invoice workflow sets the payment term and the
+    payment text printed under an invoice, in each document language. One
+    workflow is the shop's default; a customer, an invoice or a recurring
+    invoice may follow another. A shop that has none gets the standard
+    workflow stored as its default the first time it lists them.
+servers:
+  - url: /api/v1
+
+paths:
+  /invoice-workflows:
+    get:
+      operationId: listWorkflows
+      summary: The shop's workflows by name
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkflowListResponse' }
+    post:
+      operationId: createWorkflow
+      summary: Add a workflow
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WorkflowInput' }
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkflowResponse' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoice-workflows/sample:
+    post:
+      operationId: sampleWorkflowText
+      summary: A text filled in with a made-up invoice of the shop's, to preview it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SampleTextInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SampleTextResponse' }
+
+  /invoice-workflows/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      operationId: getWorkflow
+      summary: One workflow
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkflowResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: updateWorkflow
+      summary: Change a workflow
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WorkflowInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkflowResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteWorkflow
+      summary: Delete a workflow other than the default; what followed it follows the default
+      responses:
+        '204': { description: deleted }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /invoice-workflows/{id}/default:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    put:
+      operationId: setDefaultWorkflow
+      summary: Make a workflow the shop's default
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkflowResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+components:
+  parameters:
+    id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+
+  responses:
+    Error:
+      description: error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    WorkflowLanguage:
+      type: string
+      enum: [en, nl, pt-BR]
+    PaymentTexts:
+      type: object
+      description: >-
+        The payment text by document language. A language left out prints
+        the standard text (standard_payment_texts). Texts name values in
+        braces: {amount}, {unpaid}, {due_date}, {invoice_date},
+        {invoice_number}, {payment_reference}, {iban}, {account_holder},
+        {company}, {customer}.
+      properties:
+        en: { type: string, maxLength: 1000 }
+        nl: { type: string, maxLength: 1000 }
+        pt-BR: { type: string, maxLength: 1000 }
+    WorkflowInput:
+      type: object
+      required: [name, payment_term_days, payment_texts]
+      properties:
+        name: { type: string, maxLength: 80 }
+        payment_term_days: { type: integer, minimum: 0, maximum: 365 }
+        payment_texts: { $ref: '#/components/schemas/PaymentTexts' }
+    Workflow:
+      type: object
+      required: [id, name, payment_term_days, payment_texts, standard_payment_texts, is_default, created_at, updated_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        payment_term_days: { type: integer }
+        payment_texts: { $ref: '#/components/schemas/PaymentTexts' }
+        standard_payment_texts:
+          description: What a language without a text of its own prints.
+          allOf: [{ $ref: '#/components/schemas/PaymentTexts' }]
+        is_default: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    WorkflowResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/Workflow' }
+        error: { nullable: true }
+    WorkflowListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Workflow' }
+        error: { nullable: true }
+    SampleTextInput:
+      type: object
+      required: [text, language]
+      properties:
+        text: { type: string, maxLength: 1000 }
+        language: { $ref: '#/components/schemas/WorkflowLanguage' }
+    SampleTextResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          required: [text]
+          properties:
+            text: { type: string }
+        error: { nullable: true }
+
+    ErrorResponse:
+      type: object
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }

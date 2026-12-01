@@ -12,6 +12,7 @@ import (
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/oms"
+	"github.com/adirkuhn/commerceos/domain/workflows"
 )
 
 func str(s string) *string { return &s }
@@ -76,7 +77,7 @@ func TestCreateDraft_WithoutACustomerUsesTheShopDefaults(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "Walk-in", inv.BillTo.Name)
-	assert.Equal(t, appinvoices.DefaultPaymentTermDays, inv.PaymentTermDays)
+	assert.Equal(t, workflows.StandardPaymentTermDays, inv.PaymentTermDays, "the standard workflow's")
 	assert.Equal(t, "nl", inv.Language, "the shop's language")
 	assert.Empty(t, inv.Lines, "a draft may start empty")
 }

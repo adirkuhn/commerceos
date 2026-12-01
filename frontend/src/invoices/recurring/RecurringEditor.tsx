@@ -11,6 +11,7 @@ import { listVatCodes } from '../../bookkeeping/api'
 import type { VatCode } from '../../bookkeeping/types'
 import { AddressBlock, SummaryBlock } from '../../documents/DocumentBlocks'
 import { DocumentLayout, RailSection, Sheet, SheetCaption } from '../../documents/DocumentSheet'
+import { WorkflowSelect } from '../../workflows/WorkflowSelect'
 import { useDateFormat } from '../../format/DateFormatProvider'
 import { Money } from '../../format/amountVisibility'
 import { useTenantSettings } from '../../settings/hooks/useTenantSettings'
@@ -37,7 +38,7 @@ export function RecurringEditor({ token, recurring, onSaved, onDeleted, onClose,
   onClose: () => void
   onOpenInvoice: (id: string) => void
 }) {
-  const { t, i18n } = useTranslation(['invoices', 'common', 'documents'])
+  const { t, i18n } = useTranslation(['invoices', 'common', 'documents', 'workflows'])
   const { formatDate } = useDateFormat()
   const { confirm, confirmDialog } = useConfirm()
   const { settings } = useTenantSettings(token)
@@ -193,6 +194,13 @@ export function RecurringEditor({ token, recurring, onSaved, onDeleted, onClose,
               {recurring && !recurring.ended && (
                 <p data-testid="recurring-next" className="text-xs text-ink-2">{t('recurring.next', { date: formatDate(recurring.next_date) })}</p>
               )}
+            </RailSection>
+            <RailSection title={t('workflows:picker.label')}>
+              <label htmlFor="recurring-workflow" className="sr-only">{t('workflows:picker.label')}</label>
+              <WorkflowSelect token={token} id="recurring-workflow" value={form.workflowId} onChange={id => set('workflowId', id)}
+                describedBy="recurring-workflow-help"
+                className="w-full px-3 py-1.5 text-xs rounded-lg bg-raised border border-line text-ink outline-none focus:ring-1 focus:ring-focus" />
+              <p id="recurring-workflow-help" className="mt-1 text-2xs text-ink-4">{t('workflows:picker.help')}</p>
             </RailSection>
             <RailSection title={t('recurring.sending')}>
               <label className="flex items-start gap-2 text-xs text-ink-2">

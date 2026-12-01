@@ -39,6 +39,7 @@ import type ns_themes from './locales/en/themes.json'
 import type ns_ui from './locales/en/ui.json'
 import type ns_warehouses from './locales/en/warehouses.json'
 import type ns_webhooks from './locales/en/webhooks.json'
+import type ns_workflows from './locales/en/workflows.json'
 
 declare module 'i18next' {
   interface CustomTypeOptions {
@@ -83,6 +84,7 @@ declare module 'i18next' {
       ui: typeof ns_ui
       warehouses: typeof ns_warehouses
       webhooks: typeof ns_webhooks
+      workflows: typeof ns_workflows
     }
   }
 }

@@ -571,5 +571,15 @@
   "LAYOUT_INVALID_TEXT_SIZE": "Kies kleine, normale of grote tekst.",
   "LAYOUT_INVALID_DETAIL": "Een van de bedrijfsgegevens is onbekend.",
   "LAYOUT_INVALID_FACT": "Een van de documentgegevens is onbekend.",
-  "LAYOUT_INVALID_KIND": "Een opmaak is voor offertes, orders of facturen."
+  "LAYOUT_INVALID_KIND": "Een opmaak is voor offertes, orders of facturen.",
+  "WORKFLOW_NOT_FOUND": "Die workflow bestaat niet meer.",
+  "WORKFLOW_NAME_REQUIRED": "Geef de workflow een naam.",
+  "WORKFLOW_NAME_TOO_LONG": "De naam van een workflow is maximaal 80 tekens.",
+  "WORKFLOW_NAME_TAKEN": "Een andere workflow heeft al deze naam.",
+  "WORKFLOW_INVALID_PAYMENT_TERM": "De betaaltermijn is 0 tot 365 dagen.",
+  "WORKFLOW_INVALID_LANGUAGE": "Een tekst is in het Engels, Nederlands of Portugees.",
+  "WORKFLOW_TEXT_TOO_LONG": "Een tekst is maximaal 1000 tekens.",
+  "WORKFLOW_UNKNOWN_PLACEHOLDER": "De tekst noemt een waarde die niet bestaat",
+  "WORKFLOW_DEFAULT_NOT_DELETED": "De standaardworkflow kan niet weg. Maak eerst een andere de standaard.",
+  "CUSTOMER_UNKNOWN_WORKFLOW": "Die factuurworkflow bestaat niet."
 }

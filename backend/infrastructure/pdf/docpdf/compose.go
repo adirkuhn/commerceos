@@ -12,7 +12,6 @@ import (
 	"github.com/go-pdf/fpdf"
 
 	"github.com/adirkuhn/commerceos/domain/documents"
-	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/layouts"
 )
 
@@ -340,11 +339,11 @@ func (c *composer) facts() {
 			facts = append(facts, fact{label, value})
 		}
 	}
-	add("", c.lb.dateOf(c.d.Kind), date(c.d.Date))
+	add("", c.lb.dateOf(c.d.Kind), documents.Date(c.d.Date))
 	if c.d.Payable {
-		add(layouts.FactDueDate, c.lb.dueDate, date(c.d.DueDate))
+		add(layouts.FactDueDate, c.lb.dueDate, documents.Date(c.d.DueDate))
 	}
-	add(layouts.FactValidUntil, c.lb.validUntil, date(c.d.ValidUntil))
+	add(layouts.FactValidUntil, c.lb.validUntil, documents.Date(c.d.ValidUntil))
 	add(layouts.FactCredits, c.lb.credits, c.d.CreditsNumber)
 	add(layouts.FactReference, c.lb.reference, c.d.Reference)
 	if len(facts) == 0 {
@@ -415,8 +414,8 @@ func (c *composer) table() {
 			c.text(margin, y+float64(i)*lh, colW[0]-3, line, false, c.size, inkColor, "")
 		}
 		x := margin + colW[0]
-		cells := []string{quantity(l.QuantityMilli, c.d.Language), money(l.UnitPriceMinor, c.d.Currency, c.d.Language),
-			rate(l.VATRateBasisPoints, c.d.Language), money(l.AmountMinor, c.d.Currency, c.d.Language)}
+		cells := []string{quantity(l.QuantityMilli, c.d.Language), documents.Money(l.UnitPriceMinor, c.d.Currency, c.d.Language),
+			rate(l.VATRateBasisPoints, c.d.Language), documents.Money(l.AmountMinor, c.d.Currency, c.d.Language)}
 		for i, cell := range cells {
 			c.text(x, y, colW[i+1], cell, false, c.size, inkColor, "R")
 			x += colW[i+1]
@@ -439,7 +438,7 @@ func (c *composer) totals() {
 	lh := lineH(c.size)
 	big := c.size + 1.5
 	c.room(float64(len(c.d.ByRate)+1)*lh + lineH(big) + 6)
-	m := func(v int64) string { return money(v, c.d.Currency, c.d.Language) }
+	m := func(v int64) string { return documents.Money(v, c.d.Currency, c.d.Language) }
 	row := func(label, value string) {
 		c.text(x+3, c.y, labelW-3, label, false, c.size, mutedColor, "")
 		c.y = c.text(x+labelW, c.y, valueW-3, value, false, c.size, inkColor, "R")
@@ -456,36 +455,19 @@ func (c *composer) totals() {
 	c.y += bandH + 8
 }
 
-// paymentReference is what to mention when paying, an RF reference in
-// groups of four.
-func paymentReference(d documents.Document) string {
-	if invoices.ValidRF(d.PaymentReference) {
-		return invoices.GroupRF(d.PaymentReference)
-	}
-	return firstNonEmpty(d.PaymentReference, d.Number)
-}
-
-// closing: notes, how to pay, the quote's validity and VAT remarks.
+// closing: notes, how to pay (the workflow's payment text), the quote's
+// validity and VAT remarks.
 func (c *composer) closing() {
 	var paras []string
 	if c.d.Notes != "" {
 		paras = append(paras, c.d.Notes)
 	}
 	s := c.d.Sender
-	if c.d.Payable && !c.d.Draft && s.IBAN != "" && c.l.ShowsPaymentText() {
-		to := s.IBAN
-		if holder := firstNonEmpty(s.BankAccountName, s.LegalName); holder != "" {
-			to += " (" + holder + ")"
-		}
-		total, ref := money(c.d.Gross, c.d.Currency, c.d.Language), paymentReference(c.d)
-		if c.d.DueDate != nil {
-			paras = append(paras, fmt.Sprintf(c.lb.payBefore, total, date(c.d.DueDate), to, ref))
-		} else {
-			paras = append(paras, fmt.Sprintf(c.lb.payNoDate, total, to, ref))
-		}
+	if c.d.Payable && c.d.PaymentText != "" && c.l.ShowsPaymentText() {
+		paras = append(paras, c.d.PaymentText)
 	}
 	if c.d.Kind == documents.KindQuote && c.d.ValidUntil != nil {
-		paras = append(paras, fmt.Sprintf(c.lb.quoteValid, date(c.d.ValidUntil)))
+		paras = append(paras, fmt.Sprintf(c.lb.quoteValid, documents.Date(c.d.ValidUntil)))
 	}
 	if c.d.PricesIncludeTax {
 		paras = append(paras, c.lb.pricesInclVAT)

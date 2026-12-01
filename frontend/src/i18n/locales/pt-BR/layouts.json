@@ -80,7 +80,7 @@
     "reference": "Sua referência"
   },
   "paymentText": "Terminar as faturas com como pagar",
-  "paymentTextHelp": "O valor, o vencimento e o seu IBAN, sob as observações.",
+  "paymentTextHelp": "O texto de pagamento do fluxo, sob as observações. Escreva-o em Configurações > Fluxos.",
   "openPdf": "Abrir como PDF",
   "paymentQr": "QR code de pagamento",
   "paymentQrHelp": "Os clientes leem com o app do banco para pagar: em faturas em euro, com seu IBAN preenchido em Empresa.",

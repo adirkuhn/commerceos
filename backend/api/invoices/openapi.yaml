@@ -315,6 +315,26 @@ paths:
               schema: { type: string, format: binary }
         '404': { $ref: '#/components/responses/Error' }
 
+  /invoices/{id}/payment:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getInvoicePayment
+      summary: How the invoice asks to be paid, as printed under it
+      description: >-
+        Its workflow's payment text in the invoice's language, filled in.
+        A draft shows the due date it would get if issued on its date (or
+        today) and no reference yet; a credit note asks for nothing (empty
+        text). Not for external invoices.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoicePaymentResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /invoices/{id}/send:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -498,6 +518,10 @@ components:
         language: { $ref: '#/components/schemas/InvoiceLanguage' }
         issue_date: { type: string, format: date, nullable: true, description: Empty issues on the day. }
         payment_term_days: { type: integer, minimum: 0, maximum: 365, nullable: true }
+        workflow_id:
+          type: string
+          nullable: true
+          description: The invoice workflow it follows; null takes the customer's, then the shop's default.
         notes: { type: string, maxLength: 5000 }
         lines:
           type: array
@@ -572,7 +596,7 @@ components:
 
     Invoice:
       type: object
-      required: [id, number, status, external, file_name, overdue, credits_invoice_id, credits_invoice_number, payments, credit_notes, settlement, customer_id, sales_order_id, bill_to, reference, currency, prices_include_tax, language, issue_date, due_date, payment_term_days, notes, recurring_invoice_id, lines, totals, created_at, updated_at]
+      required: [id, number, status, external, file_name, overdue, credits_invoice_id, credits_invoice_number, payments, credit_notes, settlement, customer_id, sales_order_id, bill_to, reference, currency, prices_include_tax, language, issue_date, due_date, payment_term_days, workflow_id, payment_reference, notes, recurring_invoice_id, lines, totals, created_at, updated_at]
       properties:
         id: { type: string }
         number: { type: string, description: Empty while a draft. }
@@ -602,6 +626,8 @@ components:
         issue_date: { type: string, format: date, nullable: true }
         due_date: { type: string, format: date, nullable: true }
         payment_term_days: { type: integer }
+        workflow_id: { type: string, nullable: true, description: "The invoice workflow it follows; null is the shop's default." }
+        payment_reference: { type: string, description: "What to mention when paying: an RF reference (ISO 11649) made from the number, else the number; empty for a draft." }
         notes: { type: string }
         recurring_invoice_id: { type: string, nullable: true, description: The recurring invoice that made it. }
         lines:
@@ -644,6 +670,7 @@ components:
         prices_include_tax: { type: boolean }
         language: { type: string, enum: ['', en, nl, pt-BR], description: Empty follows the customer, then the shop. }
         payment_term_days: { type: integer, minimum: 0, maximum: 365, nullable: true }
+        workflow_id: { type: string, nullable: true }
         notes: { type: string, maxLength: 5000 }
         every: { type: integer, minimum: 1, maximum: 52 }
         unit: { type: string, enum: [week, month, quarter, year] }
@@ -658,7 +685,7 @@ components:
 
     RecurringInvoice:
       type: object
-      required: [id, customer_id, customer_name, reference, currency, prices_include_tax, language, payment_term_days, notes,
+      required: [id, customer_id, customer_name, reference, currency, prices_include_tax, language, payment_term_days, workflow_id, notes,
         every, unit, start_date, next_date, end_date, auto_send, active, ended, lines, created_at, updated_at]
       properties:
         id: { type: string }
@@ -669,6 +696,7 @@ components:
         prices_include_tax: { type: boolean }
         language: { type: string }
         payment_term_days: { type: integer, nullable: true }
+        workflow_id: { type: string, nullable: true }
         notes: { type: string }
         every: { type: integer }
         unit: { type: string, enum: [week, month, quarter, year] }
@@ -696,6 +724,23 @@ components:
         data:
           type: array
           items: { $ref: '#/components/schemas/RecurringInvoice' }
+        error: { nullable: true }
+
+    InvoicePayment:
+      type: object
+      required: [text, reference, workflow_id, workflow_name]
+      properties:
+        text: { type: string }
+        reference: { type: string }
+        workflow_id:
+          type: string
+          nullable: true
+          description: null while the shop follows the standard workflow without having stored it.
+        workflow_name: { type: string }
+    InvoicePaymentResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/InvoicePayment' }
         error: { nullable: true }
 
     SendInput:

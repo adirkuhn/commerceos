@@ -1,0 +1,111 @@
+// @vitest-environment jsdom
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { acceptConfirm } from '../../test/confirm'
+import type { Workflow } from '../types'
+
+vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 'tok' }) }))
+vi.mock('../api', () => ({
+  listWorkflows: vi.fn(), createWorkflow: vi.fn(), updateWorkflow: vi.fn(), deleteWorkflow: vi.fn(), setDefaultWorkflow: vi.fn(), sampleWorkflowText: vi.fn(),
+}))
+import * as api from '../api'
+import { CodedApiError } from '../../api/codedApiError'
+import { WorkflowsSection } from '../WorkflowsSection'
+
+const standardTexts = { en: 'Please pay {amount} by {due_date}.', nl: 'Graag {amount} betalen voor {due_date}.', 'pt-BR': 'Pague {amount}.' }
+const workflow = (id: string, name: string, over: Partial<Workflow> = {}): Workflow => ({
+  id, name, payment_term_days: 14, payment_texts: {}, standard_payment_texts: standardTexts, is_default: false, created_at: '', updated_at: '', ...over,
+})
+
+function Section() {
+  const { id } = useParams()
+  return <WorkflowsSection workflowId={id} />
+}
+
+function renderAt(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/settings/workflows" element={<Section />} />
+        <Route path="/settings/workflows/:id" element={<Section />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(api.listWorkflows).mockResolvedValue([workflow('wf-1', 'Standard', { is_default: true }), workflow('wf-2', 'Trade', { payment_term_days: 30 })])
+  vi.mocked(api.sampleWorkflowText).mockImplementation(async (_token, text) => `filled: ${text}`)
+})
+
+describe('WorkflowsSection', () => {
+  it('lists the workflows with their terms; the default cannot be deleted', async () => {
+    renderAt('/settings/workflows')
+
+    const standard = await screen.findByTestId('workflow-wf-1')
+    expect(standard).toHaveTextContent('Standard')
+    expect(standard).toHaveTextContent('Default')
+    expect(standard).toHaveTextContent('14 days to pay')
+    expect(within(standard).queryByRole('button', { name: 'Delete Standard' })).not.toBeInTheDocument()
+    expect(screen.getByTestId('workflow-wf-2')).toHaveTextContent('30 days to pay')
+  })
+
+  it('makes another workflow the default', async () => {
+    vi.mocked(api.setDefaultWorkflow).mockResolvedValue(workflow('wf-2', 'Trade', { is_default: true }))
+    renderAt('/settings/workflows')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Make Trade the default' }))
+
+    expect(api.setDefaultWorkflow).toHaveBeenCalledWith('tok', 'wf-2')
+    await waitFor(() => expect(api.listWorkflows).toHaveBeenCalledTimes(2))
+  })
+
+  it('deletes a workflow after asking', async () => {
+    vi.mocked(api.deleteWorkflow).mockResolvedValue(null)
+    renderAt('/settings/workflows')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete Trade' }))
+    await acceptConfirm()
+
+    expect(api.deleteWorkflow).toHaveBeenCalledWith('tok', 'wf-2')
+  })
+
+  it('makes a workflow: name, term and a text of its own in one language, the others standard', async () => {
+    vi.mocked(api.createWorkflow).mockResolvedValue(workflow('wf-3', 'Wholesale'))
+    renderAt('/settings/workflows/new')
+
+    await userEvent.type(await screen.findByLabelText('Name'), 'Wholesale')
+    await userEvent.clear(screen.getByLabelText('Payment term (days)'))
+    await userEvent.type(screen.getByLabelText('Payment term (days)'), '45')
+    await userEvent.click(screen.getByRole('tab', { name: 'Dutch' }))
+    const text = screen.getByLabelText('Payment text in Dutch')
+    expect(text).toHaveValue(standardTexts.nl)
+    await userEvent.clear(text)
+    await userEvent.type(text, 'Betaal binnen 45 dagen, kenmerk ')
+    await userEvent.selectOptions(screen.getByLabelText('Insert'), 'payment_reference')
+    expect(text).toHaveValue('Betaal binnen 45 dagen, kenmerk {payment_reference}')
+    await waitFor(() => expect(screen.getByTestId('workflow-sample')).toHaveTextContent('filled: Betaal binnen 45 dagen, kenmerk {payment_reference}'))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(api.createWorkflow).toHaveBeenCalledWith('tok', {
+      name: 'Wholesale', payment_term_days: 45, payment_texts: { nl: 'Betaal binnen 45 dagen, kenmerk {payment_reference}' },
+    }))
+    expect(await screen.findByRole('heading', { name: 'Workflows' })).toBeInTheDocument()
+  })
+
+  it('warns about a name in braces that is no value, and shows what the server refuses', async () => {
+    vi.mocked(api.updateWorkflow).mockRejectedValue(new CodedApiError('WORKFLOW_NAME_TAKEN', 'taken'))
+    renderAt('/settings/workflows/wf-2')
+
+    const text = await screen.findByLabelText('Payment text in English')
+    await userEvent.clear(text)
+    await userEvent.type(text, 'Pay {{amont}')
+    expect(screen.getByRole('alert')).toHaveTextContent('Not a value that can be filled in: {amont}')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Another workflow already has this name.')).toBeInTheDocument()
+  })
+})

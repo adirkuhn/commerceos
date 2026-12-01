@@ -94,7 +94,7 @@ func bindRecurring(c *gin.Context) (invoices.RecurringInput, bool) {
 		return invoices.RecurringInput{}, false
 	}
 	in := invoices.RecurringInput{CustomerID: req.CustomerId, Reference: deref(req.Reference), Currency: deref(req.Currency),
-		PricesIncludeTax: req.PricesIncludeTax != nil && *req.PricesIncludeTax, PaymentTermDays: req.PaymentTermDays, Notes: deref(req.Notes),
+		PricesIncludeTax: req.PricesIncludeTax != nil && *req.PricesIncludeTax, PaymentTermDays: req.PaymentTermDays, WorkflowID: req.WorkflowId, Notes: deref(req.Notes),
 		Every: req.Every, Unit: invoices.Unit(req.Unit), StartDate: req.StartDate.Time, AutoSend: req.AutoSend != nil && *req.AutoSend}
 	if req.Language != nil {
 		in.Language = string(*req.Language)
@@ -116,7 +116,7 @@ func toGenRecurring(r invoices.Recurring) geninvoices.RecurringInvoice {
 		lines[i] = geninvoices.RecurringLine{Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor, VatCodeId: deref(l.VATCodeID)}
 	}
 	out := geninvoices.RecurringInvoice{Id: r.ID, CustomerId: r.CustomerID, CustomerName: r.CustomerName, Reference: r.Reference, Currency: r.Currency,
-		PricesIncludeTax: r.PricesIncludeTax, Language: r.Language, PaymentTermDays: r.PaymentTermDays, Notes: r.Notes,
+		PricesIncludeTax: r.PricesIncludeTax, Language: r.Language, PaymentTermDays: r.PaymentTermDays, WorkflowId: r.WorkflowID, Notes: r.Notes,
 		Every: r.Every, Unit: geninvoices.RecurringInvoiceUnit(r.Unit), StartDate: openapi_types.Date{Time: r.StartDate},
 		NextDate: openapi_types.Date{Time: r.NextDate}, AutoSend: r.AutoSend, Active: r.Active, Ended: r.Ended(), Lines: lines,
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}

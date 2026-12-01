@@ -80,7 +80,7 @@
     "reference": "Your reference"
   },
   "paymentText": "End invoices with how to pay",
-  "paymentTextHelp": "The amount, due date and your IBAN, under the notes.",
+  "paymentTextHelp": "The workflow's payment text, under the notes. Write it in Settings > Workflows.",
   "openPdf": "Open as PDF",
   "paymentQr": "Payment QR code",
   "paymentQrHelp": "Customers scan it with their banking app to pay: on invoices in euro, with your IBAN filled in under Company.",

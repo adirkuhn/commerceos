@@ -20,6 +20,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/pms"
+	"github.com/adirkuhn/commerceos/domain/workflows"
 	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
@@ -50,6 +51,7 @@ type service interface {
 type documentsUC interface {
 	InvoicePDF(ctx context.Context, id string) (*appdocuments.File, error)
 	SendInvoice(ctx context.Context, id string, in appdocuments.SendInput) error
+	InvoicePayment(ctx context.Context, id string) (*appdocuments.Payment, error)
 }
 
 type Handler struct {
@@ -82,7 +84,8 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appinvoices.Service {
 	return appinvoices.NewService(db, repositories.NewInvoiceRepo(db), repositories.NewCustomerRepo(db),
 		orderLines{repositories.NewSalesOrderRepo(db), repositories.NewSalesOrderLineItemRepo(db)},
 		repositories.NewVATCodeRepo(db), repositories.NewTenantSettingsRepo(db), outbox).
-		WithRecurring(repositories.NewRecurringInvoiceRepo(db))
+		WithRecurring(repositories.NewRecurringInvoiceRepo(db)).
+		WithWorkflows(repositories.NewWorkflowRepo(db))
 }
 
 // Register mounts the invoice routes on rg; files keeps external
@@ -211,7 +214,7 @@ func (h *Handler) respond(c *gin.Context, status int, inv *invoices.Invoice, err
 func toDraftInput(r geninvoices.DraftInput) appinvoices.DraftInput {
 	in := appinvoices.DraftInput{
 		CustomerID: r.CustomerId, Reference: deref(r.Reference), Currency: deref(r.Currency), Notes: deref(r.Notes),
-		PricesIncludeTax: r.PricesIncludeTax != nil && *r.PricesIncludeTax, PaymentTermDays: r.PaymentTermDays,
+		PricesIncludeTax: r.PricesIncludeTax != nil && *r.PricesIncludeTax, PaymentTermDays: r.PaymentTermDays, WorkflowID: r.WorkflowId,
 	}
 	if r.Language != nil {
 		in.Language = string(*r.Language)
@@ -281,7 +284,7 @@ func (h *Handler) toGen(inv invoices.Invoice) geninvoices.Invoice {
 		},
 		Reference: inv.Reference, Currency: inv.Currency, PricesIncludeTax: inv.PricesIncludeTax,
 		Language: geninvoices.InvoiceLanguage(inv.Language), IssueDate: date(inv.IssueDate), DueDate: date(inv.DueDate),
-		PaymentTermDays: inv.PaymentTermDays, Notes: inv.Notes, RecurringInvoiceId: inv.RecurringID, Lines: lines,
+		PaymentTermDays: inv.PaymentTermDays, WorkflowId: inv.WorkflowID, PaymentReference: inv.PaymentReference(), Notes: inv.Notes, RecurringInvoiceId: inv.RecurringID, Lines: lines,
 		Totals:    geninvoices.Totals{NetMinor: t.Net, VatMinor: t.VAT, GrossMinor: t.Gross, ByRate: byRate},
 		CreatedAt: inv.CreatedAt, UpdatedAt: inv.UpdatedAt,
 	}
@@ -316,6 +319,19 @@ func (h *Handler) GetInvoicePdf(c *gin.Context, id string) {
 		return
 	}
 	dochttp.WritePDF(c, f)
+}
+
+func (h *Handler) GetInvoicePayment(c *gin.Context, id string) {
+	p, err := h.docs.InvoicePayment(c.Request.Context(), id)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	data := geninvoices.InvoicePayment{Text: p.Text, Reference: p.Reference, WorkflowName: p.Workflow.Name}
+	if p.Workflow.ID != "" {
+		data.WorkflowId = &p.Workflow.ID
+	}
+	c.JSON(http.StatusOK, geninvoices.InvoicePaymentResponse{Data: &data})
 }
 
 func (h *Handler) SendInvoice(c *gin.Context, id string) {
@@ -361,7 +377,8 @@ func fail(c *gin.Context, err error) {
 		errors.Is(err, invoices.ErrPaymentZero), errors.Is(err, invoices.ErrPaymentInFuture),
 		errors.Is(err, invoices.ErrCreditNotNegative), errors.Is(err, invoices.ErrCreditExceedsInvoice),
 		errors.Is(err, invoices.ErrExternalNumberMissing), errors.Is(err, invoices.ErrExternalNumberTooLong),
-		errors.Is(err, invoices.ErrExternalDueBeforeDate), errors.Is(err, invoices.ErrExternalFileType):
+		errors.Is(err, invoices.ErrExternalDueBeforeDate), errors.Is(err, invoices.ErrExternalFileType),
+		errors.Is(err, workflows.ErrNotFound):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	default:
 		log.Printf("invoices: %v", err)

@@ -34,6 +34,9 @@ func (s *Service) CreateRecurring(ctx context.Context, in invoices.RecurringInpu
 		if err != nil {
 			return err
 		}
+		if _, err := s.workflow(ctx, in.WorkflowID); err != nil {
+			return err
+		}
 		if in.Currency == "" {
 			shop, err := s.shop.Get(ctx)
 			if err != nil {
@@ -70,6 +73,9 @@ func (s *Service) UpdateRecurring(ctx context.Context, id string, in invoices.Re
 		if err != nil {
 			return err
 		}
+		if _, err := s.workflow(ctx, in.WorkflowID); err != nil {
+			return err
+		}
 		if in.Currency == "" {
 			in.Currency = r.Currency
 		}
@@ -87,6 +93,7 @@ func (s *Service) UpdateRecurring(ctx context.Context, id string, in invoices.Re
 			Set("unit", string(before.Unit), string(r.Unit)).
 			Set("next_date", before.NextDate.Format("2006-01-02"), r.NextDate.Format("2006-01-02")).
 			Set("auto_send", before.AutoSend, r.AutoSend).
+			Set("workflow_id", before.WorkflowID, r.WorkflowID).
 			Set("line_count", len(before.Lines), len(r.Lines)))
 	})
 	if err != nil {
@@ -200,7 +207,7 @@ func (s *Service) MakeRecurring(ctx context.Context, id string) ([]invoices.Invo
 			customerID := rec.CustomerID
 			inv := invoices.Invoice{TenantID: rec.TenantID, Status: invoices.Draft, CreatedAt: today, RecurringID: &rec.ID}
 			in := DraftInput{CustomerID: &customerID, Reference: rec.Reference, Currency: rec.Currency, PricesIncludeTax: rec.PricesIncludeTax,
-				Language: rec.Language, IssueDate: &date, PaymentTermDays: rec.PaymentTermDays, Notes: rec.Notes}
+				Language: rec.Language, IssueDate: &date, PaymentTermDays: rec.PaymentTermDays, WorkflowID: rec.WorkflowID, Notes: rec.Notes}
 			for _, l := range rec.Lines {
 				in.Lines = append(in.Lines, LineInput{Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor, VATCodeID: l.VATCodeID})
 			}

@@ -274,7 +274,9 @@
     "chart": "Rekeningschema",
     "chartText": "Grootboekrekeningen voor je boekhouding",
     "layouts": "Documentopmaak",
-    "layoutsText": "Hoe facturen en offertes eruitzien"
+    "layoutsText": "Hoe facturen en offertes eruitzien",
+    "workflows": "Workflows",
+    "workflowsText": "Betaaltermijnen en betaalteksten"
   },
   "security": {
     "open": "lm2 openen",

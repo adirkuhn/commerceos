@@ -90,6 +90,10 @@ export interface Invoice {
   issue_date: string | null
   due_date: string | null
   payment_term_days: number
+  // The invoice workflow it follows; null is the shop's default.
+  workflow_id?: string | null
+  // What to mention when paying (an RF reference); "" for a draft.
+  payment_reference?: string
   notes: string
   // The recurring invoice that made it, if one did.
   recurring_invoice_id?: string | null
@@ -119,8 +123,19 @@ export interface DraftInput {
   language?: InvoiceLanguage
   issue_date?: string | null
   payment_term_days?: number | null
+  // null takes the customer's workflow, then the shop's default.
+  workflow_id?: string | null
   notes?: string
   lines?: LineInput[]
+}
+
+// How an invoice asks to be paid, as printed under it.
+export interface InvoicePayment {
+  text: string
+  reference: string
+  // null while the shop follows the standard workflow without having stored it.
+  workflow_id: string | null
+  workflow_name: string
 }
 
 export interface PaymentInput { paid_on: string; amount_minor: number; note?: string }

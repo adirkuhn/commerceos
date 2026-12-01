@@ -27,6 +27,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/quotes"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/domain/vat"
+	"github.com/adirkuhn/commerceos/domain/workflows"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
@@ -79,6 +80,9 @@ type (
 	layoutLister interface {
 		List(ctx context.Context) ([]layouts.Layout, error)
 	}
+	workflowLister interface {
+		Stored(ctx context.Context) ([]workflows.Workflow, error)
+	}
 )
 
 type Deps struct {
@@ -92,6 +96,9 @@ type Deps struct {
 	Company   companyReader
 	Shop      shopReader
 	Layouts   layoutLister
+	// Workflows give invoices their payment text; nil prints the
+	// standard workflow's.
+	Workflows workflowLister
 	Renderer  Renderer
 	// Mailer sends as the shop (its own email connection, else the
 	// platform's).
@@ -268,7 +275,15 @@ func (s *Service) previewSample(ctx context.Context, k layouts.Kind, in layouts.
 	if err != nil {
 		return documents.Document{}, nil, err
 	}
-	return sample(k, documents.SenderFrom(*company), string(shop.Language), shop.DefaultCurrency), l, nil
+	d := sample(k, documents.SenderFrom(*company), string(shop.Language), shop.DefaultCurrency)
+	if d.Payable {
+		w, err := s.workflow(ctx, nil)
+		if err != nil {
+			return documents.Document{}, nil, err
+		}
+		d.PaymentText = documents.FillPaymentText(d, w.PaymentText(d.Language))
+	}
+	return d, l, nil
 }
 
 func (s *Service) invoiceDocument(ctx context.Context, id string) (documents.Document, error) {
@@ -284,7 +299,13 @@ func (s *Service) invoiceDocument(ctx context.Context, id string) (documents.Doc
 	if err != nil {
 		return documents.Document{}, err
 	}
-	return documents.FromInvoice(*inv, sender), nil
+	w, err := s.workflow(ctx, inv.WorkflowID)
+	if err != nil {
+		return documents.Document{}, err
+	}
+	d := documents.FromInvoice(*inv, sender)
+	withPaymentText(&d, *inv, w, s.today())
+	return d, nil
 }
 
 func (s *Service) quoteDocument(ctx context.Context, id string) (documents.Document, error) {

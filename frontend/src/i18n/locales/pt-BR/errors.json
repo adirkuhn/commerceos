@@ -571,5 +571,15 @@
   "LAYOUT_INVALID_TEXT_SIZE": "Escolha texto pequeno, normal ou grande.",
   "LAYOUT_INVALID_DETAIL": "Um dos dados da empresa é desconhecido.",
   "LAYOUT_INVALID_FACT": "Um dos dados do documento é desconhecido.",
-  "LAYOUT_INVALID_KIND": "Um layout é para orçamentos, pedidos ou faturas."
+  "LAYOUT_INVALID_KIND": "Um layout é para orçamentos, pedidos ou faturas.",
+  "WORKFLOW_NOT_FOUND": "Esse fluxo não existe mais.",
+  "WORKFLOW_NAME_REQUIRED": "Dê um nome ao fluxo.",
+  "WORKFLOW_NAME_TOO_LONG": "O nome de um fluxo pode ter no máximo 80 caracteres.",
+  "WORKFLOW_NAME_TAKEN": "Outro fluxo já tem esse nome.",
+  "WORKFLOW_INVALID_PAYMENT_TERM": "O prazo de pagamento é de 0 a 365 dias.",
+  "WORKFLOW_INVALID_LANGUAGE": "Um texto é em inglês, holandês ou português.",
+  "WORKFLOW_TEXT_TOO_LONG": "Um texto pode ter no máximo 1000 caracteres.",
+  "WORKFLOW_UNKNOWN_PLACEHOLDER": "O texto cita um valor que não existe",
+  "WORKFLOW_DEFAULT_NOT_DELETED": "O fluxo padrão não pode ser excluído. Torne outro o padrão primeiro.",
+  "CUSTOMER_UNKNOWN_WORKFLOW": "Esse fluxo de faturas não existe."
 }

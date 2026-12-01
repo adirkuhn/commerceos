@@ -18,6 +18,7 @@ import { InvoiceTotals } from './InvoiceTotals'
 import { DocumentLayout, MetaRow, Sheet, SheetCaption, SheetHead } from '../documents/DocumentSheet'
 import { SenderBlock } from '../documents/DocumentBlocks'
 import { StatusBadge } from './StatusBadge'
+import { PaymentText } from './PaymentText'
 import type { Invoice } from './types'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -201,6 +202,7 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
               </div>
               <InvoiceTotals totals={invoice.totals} currency={invoice.currency} />
               {invoice.notes && <p className="text-sm text-ink-2 whitespace-pre-line border-t border-line pt-4">{invoice.notes}</p>}
+              {!external && !isCreditNote && <PaymentText token={token} invoiceId={invoice.id} version={invoice.updated_at} />}
             </Sheet>
           }
           rail={<>

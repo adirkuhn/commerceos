@@ -1,4 +1,7 @@
 import { useTranslation } from 'react-i18next'
+import { useAuth } from '../../auth/AuthContext'
+import { useModules } from '../../modules/ModulesProvider'
+import { WorkflowSelect } from '../../workflows/WorkflowSelect'
 import type { CustomerInvoicing, DocumentLanguage } from '../types'
 
 const LANGUAGES: { value: DocumentLanguage; key: 'shopLanguage' | 'english' | 'dutch' | 'portuguese' }[] = [
@@ -11,11 +14,24 @@ const LANGUAGES: { value: DocumentLanguage; key: 'shopLanguage' | 'english' | 'd
 const labelClass = 'block text-2xs font-medium text-ink-4 caps-label mb-1.5'
 const inputClass = 'w-full px-3 py-2 text-xs rounded-lg bg-raised border border-line text-ink-2 placeholder-ink-4 outline-none focus:ring-1 focus:ring-focus transition-shadow'
 
+// The invoice workflow the customer's invoices follow (Invoices only).
+function WorkflowField({ value, onChange }: { value: string | null; onChange: (id: string | null) => void }) {
+  const { t } = useTranslation('workflows')
+  const { token } = useAuth()
+  return (
+    <div>
+      <label htmlFor="invoicing-workflow" className={labelClass}>{t('picker.label')}</label>
+      <WorkflowSelect token={token ?? ''} id="invoicing-workflow" value={value} onChange={onChange} className={inputClass} />
+    </div>
+  )
+}
+
 // How a customer is invoiced: who it is for, where reminders go, their
 // bank account, payment term and document language. Empty fields use the
 // shop's defaults, which the placeholders say.
 export function CustomerInvoicingFields({ value, onChange }: { value: CustomerInvoicing; onChange: (v: CustomerInvoicing) => void }) {
   const { t } = useTranslation('customers')
+  const { isOn } = useModules()
   const set = <K extends keyof CustomerInvoicing>(key: K, v: CustomerInvoicing[K]) => onChange({ ...value, [key]: v })
 
   return (
@@ -57,6 +73,7 @@ export function CustomerInvoicingFields({ value, onChange }: { value: CustomerIn
             {LANGUAGES.map(l => <option key={l.key} value={l.value}>{t(`edit.invoicing.languages.${l.key}`)}</option>)}
           </select>
         </div>
+        {isOn('invoices') && <WorkflowField value={value.workflow_id ?? null} onChange={v => set('workflow_id', v)} />}
       </div>
     </fieldset>
   )

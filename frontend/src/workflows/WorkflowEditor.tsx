@@ -1,0 +1,146 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import clsx from 'clsx'
+import { ArrowLeft } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { apiErrorText } from '../api/apiErrorText'
+import { createWorkflow, sampleWorkflowText, updateWorkflow } from './api'
+import {
+  PLACEHOLDERS, WORKFLOW_LANGUAGES, ownTexts, paymentText, unknownPlaceholders,
+  type PaymentTexts, type Workflow, type WorkflowLanguage,
+} from './types'
+
+const field = 'w-full px-3 py-1.5 text-xs rounded-lg bg-raised border border-line text-ink outline-none focus:ring-1 focus:ring-focus'
+const label = 'block text-2xs font-medium text-ink-4 mb-1'
+
+// A workflow being made or changed: its name, payment term and the payment
+// text under its invoices in each document language, with values to put
+// in the text and the text as an invoice of the shop's would show it.
+export function WorkflowEditor({ token, workflow, standardTexts, onSaved, onBack }: {
+  token: string
+  workflow: Workflow | null
+  standardTexts: PaymentTexts
+  onSaved: (w: Workflow) => void
+  onBack: () => void
+}) {
+  const { t } = useTranslation('workflows')
+  const [name, setName] = useState(workflow?.name ?? '')
+  const [term, setTerm] = useState(String(workflow?.payment_term_days ?? 14))
+  const [texts, setTexts] = useState<PaymentTexts>(() => Object.fromEntries(WORKFLOW_LANGUAGES.map(l =>
+    [l, workflow ? paymentText(workflow, l) : standardTexts[l] ?? ''])))
+  const [lang, setLang] = useState<WorkflowLanguage>('en')
+  const [sample, setSample] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const area = useRef<HTMLTextAreaElement>(null)
+  const text = texts[lang] ?? ''
+  const unknown = unknownPlaceholders(text)
+  const termNumber = Number(term)
+  const termBad = term.trim() === '' || !Number.isInteger(termNumber) || termNumber < 0 || termNumber > 365
+
+  useEffect(() => {
+    let live = true
+    const timer = setTimeout(() => {
+      sampleWorkflowText(token, text, lang).then(s => { if (live) setSample(s) }).catch(() => { if (live) setSample('') })
+    }, 300)
+    return () => { live = false; clearTimeout(timer) }
+  }, [token, text, lang])
+
+  const setText = (value: string) => setTexts(ts => ({ ...ts, [lang]: value }))
+
+  // Puts {name} where the cursor is.
+  function insert(name: string) {
+    const el = area.current
+    const tag = `{${name}}`
+    const start = el?.selectionStart ?? text.length
+    const end = el?.selectionEnd ?? text.length
+    setText(text.slice(0, start) + tag + text.slice(end))
+    requestAnimationFrame(() => {
+      el?.focus()
+      el?.setSelectionRange(start + tag.length, start + tag.length)
+    })
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (termBad) return
+    setSaving(true)
+    setError('')
+    const input = { name: name.trim(), payment_term_days: termNumber, payment_texts: ownTexts(texts, standardTexts) }
+    try {
+      onSaved(workflow ? await updateWorkflow(token, workflow.id, input) : await createWorkflow(token, input))
+    } catch (err) {
+      setError(apiErrorText(err) ?? t('saveFailed'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="max-w-3xl space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <button type="button" onClick={onBack} className="flex items-center gap-1 text-2xs font-medium text-ink-4 hover:text-ink-2 mb-1">
+            <ArrowLeft size={11} /> {t('back')}
+          </button>
+          <h2 className="text-base font-semibold text-ink">{workflow ? workflow.name : t('newTitle')}</h2>
+        </div>
+        <button type="submit" disabled={saving}
+          className="px-4 py-2 rounded-lg bg-accent-solid text-white text-xs font-semibold hover:bg-accent-solid-hover disabled:opacity-50">
+          {saving ? t('saving') : t('save')}
+        </button>
+      </div>
+      {error && <p role="alert" className="text-xs text-danger">{error}</p>}
+
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
+        <div>
+          <label htmlFor="workflow-name" className={label}>{t('name')}</label>
+          <input id="workflow-name" required maxLength={80} value={name} onChange={e => setName(e.target.value)} className={field} />
+        </div>
+        <div>
+          <label htmlFor="workflow-term" className={label}>{t('paymentTerm')}</label>
+          <input id="workflow-term" inputMode="numeric" value={term} onChange={e => setTerm(e.target.value)}
+            aria-invalid={termBad || undefined} aria-describedby="workflow-term-help" className={clsx(field, termBad && 'border-danger')} />
+          <p id="workflow-term-help" className="mt-1 text-2xs text-ink-4">{t('paymentTermHelp')}</p>
+        </div>
+      </div>
+
+      <section aria-labelledby="workflow-text-title" className="space-y-2 rounded-xl border border-line bg-surface p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 id="workflow-text-title" className="text-xs font-semibold text-ink">{t('paymentText')}</h3>
+          <div role="tablist" aria-label={t('language')} className="inline-flex rounded-lg border border-line bg-raised p-0.5">
+            {WORKFLOW_LANGUAGES.map(l => (
+              <button key={l} type="button" role="tab" aria-selected={lang === l} onClick={() => setLang(l)}
+                className={clsx('px-2.5 py-1 text-xs rounded-md', lang === l ? 'bg-accent/10 text-accent font-medium' : 'text-ink-3')}>
+                {t(`languages.${l}`)}
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className="text-2xs text-ink-4">{t('paymentTextHelp')}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor="workflow-insert" className="text-2xs font-medium text-ink-4">{t('insert')}</label>
+          <select id="workflow-insert" value="" onChange={e => { if (e.target.value) insert(e.target.value) }}
+            className="px-3 py-1.5 text-xs rounded-lg bg-raised border border-line text-ink outline-none focus:ring-1 focus:ring-focus">
+            <option value="">{t('insertPick')}</option>
+            {PLACEHOLDERS.map(p => <option key={p} value={p}>{t(`placeholders.${p}`)}</option>)}
+          </select>
+          <button type="button" onClick={() => setText(standardTexts[lang] ?? '')} className="ml-auto text-2xs font-medium text-accent hover:underline">
+            {t('useStandard')}
+          </button>
+        </div>
+        <label htmlFor="workflow-text" className="sr-only">{t('paymentTextIn', { language: t(`languages.${lang}`) })}</label>
+        <textarea id="workflow-text" ref={area} rows={4} maxLength={1000} value={text} onChange={e => setText(e.target.value)}
+          aria-invalid={unknown.length > 0 || undefined} aria-describedby="workflow-text-problem" className={clsx(field, 'resize-y')} />
+        {unknown.length > 0 && (
+          <p id="workflow-text-problem" role="alert" className="text-2xs text-danger">
+            {t('unknown', { names: unknown.map(n => `{${n}}`).join(', ') })}
+          </p>
+        )}
+        <div className="rounded-lg bg-sunken px-3 py-2">
+          <p className="text-2xs font-medium text-ink-4 mb-1">{t('sample')}</p>
+          <p data-testid="workflow-sample" className="text-xs text-ink-2 whitespace-pre-line">{sample}</p>
+        </div>
+      </section>
+    </form>
+  )
+}

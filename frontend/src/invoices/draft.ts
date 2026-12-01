@@ -19,6 +19,8 @@ export interface DraftState {
   billTo: BillTo
   issueDate: string
   paymentTerm: string
+  // The workflow it follows; null takes the customer's, then the default.
+  workflowId: string | null
   reference: string
   language: InvoiceLanguage | ''
   pricesIncludeTax: boolean
@@ -40,13 +42,14 @@ function amountText(minor: number): string {
 
 export function draftFrom(inv: Invoice | null, language: string): DraftState {
   if (!inv) {
-    return { customer: null, billTo: EMPTY_BILL_TO, issueDate: '', paymentTerm: '', reference: '', language: '', pricesIncludeTax: false, notes: '', lines: [newLine()] }
+    return { customer: null, billTo: EMPTY_BILL_TO, issueDate: '', paymentTerm: '', workflowId: null, reference: '', language: '', pricesIncludeTax: false, notes: '', lines: [newLine()] }
   }
   return {
     customer: inv.customer_id ? { id: inv.customer_id, name: inv.bill_to.name, email: inv.bill_to.email } : null,
     billTo: inv.bill_to,
     issueDate: inv.issue_date ?? '',
     paymentTerm: String(inv.payment_term_days),
+    workflowId: inv.workflow_id ?? null,
     reference: inv.reference,
     language: inv.language,
     pricesIncludeTax: inv.prices_include_tax,
@@ -87,6 +90,7 @@ export function toInput(d: DraftState): { input: DraftInput | null; errors: Draf
     prices_include_tax: d.pricesIncludeTax,
     issue_date: d.issueDate || null,
     payment_term_days: term,
+    workflow_id: d.workflowId,
     notes: d.notes,
     lines,
   }

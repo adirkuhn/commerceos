@@ -1,0 +1,19 @@
+import { appEnv } from '../config/appEnv'
+import { codedRequest } from '../settings/codedRequest'
+import type { Workflow, WorkflowInput, WorkflowLanguage } from './types'
+
+const base = () => `${appEnv().VITE_API_BASE_URL}/invoice-workflows`
+
+/** The shop's workflows by name; the standard one is stored on first use. */
+export const listWorkflows = (token: string) => codedRequest<Workflow[] | null>('GET', base(), token).then(l => l ?? [])
+export const getWorkflow = (token: string, id: string) => codedRequest<Workflow>('GET', `${base()}/${encodeURIComponent(id)}`, token)
+export const createWorkflow = (token: string, input: WorkflowInput) => codedRequest<Workflow>('POST', base(), token, input)
+export const updateWorkflow = (token: string, id: string, input: WorkflowInput) =>
+  codedRequest<Workflow>('PUT', `${base()}/${encodeURIComponent(id)}`, token, input)
+export const deleteWorkflow = (token: string, id: string) => codedRequest<null>('DELETE', `${base()}/${encodeURIComponent(id)}`, token)
+export const setDefaultWorkflow = (token: string, id: string) =>
+  codedRequest<Workflow>('PUT', `${base()}/${encodeURIComponent(id)}/default`, token)
+
+/** text filled in with a made-up invoice of the shop's. */
+export const sampleWorkflowText = (token: string, text: string, language: WorkflowLanguage) =>
+  codedRequest<{ text: string }>('POST', `${base()}/sample`, token, { text, language }).then(r => r.text)

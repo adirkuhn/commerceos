@@ -1,0 +1,140 @@
+package workflows_test
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	ginmiddleware "github.com/oapi-codegen/gin-middleware"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	genworkflows "github.com/adirkuhn/commerceos/api/workflows"
+	"github.com/adirkuhn/commerceos/domain/workflows"
+	handler "github.com/adirkuhn/commerceos/infrastructure/handlers/workflows"
+)
+
+func init() { gin.SetMode(gin.TestMode) }
+
+var stamp = time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+
+type stub struct {
+	gotID    string
+	gotInput workflows.Input
+	gotText  [2]string
+	out      *workflows.Workflow
+	err      error
+}
+
+func (s *stub) List(context.Context) ([]workflows.Workflow, error) {
+	if s.out == nil {
+		return nil, s.err
+	}
+	return []workflows.Workflow{*s.out}, s.err
+}
+func (s *stub) Get(_ context.Context, id string) (*workflows.Workflow, error) {
+	s.gotID = id
+	return s.out, s.err
+}
+func (s *stub) Create(_ context.Context, in workflows.Input) (*workflows.Workflow, error) {
+	s.gotInput = in
+	return s.out, s.err
+}
+func (s *stub) Update(_ context.Context, id string, in workflows.Input) (*workflows.Workflow, error) {
+	s.gotID, s.gotInput = id, in
+	return s.out, s.err
+}
+func (s *stub) Delete(_ context.Context, id string) error {
+	s.gotID = id
+	return s.err
+}
+func (s *stub) SetDefault(_ context.Context, id string) (*workflows.Workflow, error) {
+	s.gotID = id
+	return s.out, s.err
+}
+func (s *stub) SamplePaymentText(_ context.Context, text, lang string) (string, error) {
+	s.gotText = [2]string{text, lang}
+	return "filled: " + text, s.err
+}
+
+func serve(t *testing.T, s *stub, method, path, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	spec, err := genworkflows.GetSpec()
+	require.NoError(t, err)
+	r := gin.New()
+	g := r.Group("/api/v1")
+	g.Use(ginmiddleware.OapiRequestValidatorWithOptions(spec, &ginmiddleware.Options{SilenceServersWarning: true}))
+	genworkflows.RegisterHandlers(g, handler.NewHandler(s, s))
+	req := httptest.NewRequest(method, path, bytes.NewBufferString(body))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	return w
+}
+
+func trade() *workflows.Workflow {
+	return &workflows.Workflow{ID: "wf-1", Name: "Trade", PaymentTermDays: 30, PaymentTexts: map[string]string{"nl": "Betaal {amount}."},
+		CreatedAt: stamp, UpdatedAt: stamp}
+}
+
+func TestCreateWorkflow(t *testing.T) {
+	s := &stub{out: trade()}
+
+	w := serve(t, s, http.MethodPost, "/api/v1/invoice-workflows", `{"name":"Trade","payment_term_days":30,"payment_texts":{"nl":"Betaal {amount}."}}`)
+
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	assert.Equal(t, workflows.Input{Name: "Trade", PaymentTermDays: 30, PaymentTexts: map[string]string{"nl": "Betaal {amount}."}}, s.gotInput)
+	assert.JSONEq(t, fmt.Sprintf(`{"data":{"id":"wf-1","name":"Trade","payment_term_days":30,"payment_texts":{"nl":"Betaal {amount}."},
+		"standard_payment_texts":{"en":%q,"nl":%q,"pt-BR":%q},"is_default":false,
+		"created_at":"2026-12-01T09:00:00Z","updated_at":"2026-12-01T09:00:00Z"}}`,
+		workflows.StandardPaymentText("en"), workflows.StandardPaymentText("nl"), workflows.StandardPaymentText("pt-BR")), w.Body.String())
+}
+
+func TestWorkflowRoutes(t *testing.T) {
+	s := &stub{out: trade()}
+
+	assert.Equal(t, http.StatusOK, serve(t, s, http.MethodGet, "/api/v1/invoice-workflows", "").Code)
+	assert.Equal(t, http.StatusOK, serve(t, s, http.MethodGet, "/api/v1/invoice-workflows/wf-1", "").Code)
+	assert.Equal(t, http.StatusOK, serve(t, s, http.MethodPut, "/api/v1/invoice-workflows/wf-1", `{"name":"T","payment_term_days":1,"payment_texts":{}}`).Code)
+	assert.Equal(t, http.StatusOK, serve(t, s, http.MethodPut, "/api/v1/invoice-workflows/wf-1/default", "").Code)
+	assert.Equal(t, "wf-1", s.gotID)
+	assert.Equal(t, http.StatusNoContent, serve(t, s, http.MethodDelete, "/api/v1/invoice-workflows/wf-1", "").Code)
+}
+
+func TestSampleWorkflowText(t *testing.T) {
+	s := &stub{}
+
+	w := serve(t, s, http.MethodPost, "/api/v1/invoice-workflows/sample", `{"text":"Pay {amount}","language":"nl"}`)
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, [2]string{"Pay {amount}", "nl"}, s.gotText)
+	assert.JSONEq(t, `{"data":{"text":"filled: Pay {amount}"}}`, w.Body.String())
+}
+
+func TestWorkflowErrors(t *testing.T) {
+	cases := map[string]struct {
+		err  error
+		want int
+	}{
+		"gone":        {workflows.ErrNotFound, http.StatusNotFound},
+		"name taken":  {workflows.ErrNameTaken, http.StatusConflict},
+		"the default": {workflows.ErrDefaultNotDeleted, http.StatusConflict},
+		"bad text":    {fmt.Errorf("x: %w: {amont}", workflows.ErrUnknownPlaceholder), http.StatusUnprocessableEntity},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			w := serve(t, &stub{err: tc.err}, http.MethodDelete, "/api/v1/invoice-workflows/wf-1", "")
+			assert.Equal(t, tc.want, w.Code)
+		})
+	}
+	w := serve(t, &stub{err: fmt.Errorf("x: %w: {amont}", workflows.ErrUnknownPlaceholder)}, http.MethodPost, "/api/v1/invoice-workflows",
+		`{"name":"T","payment_term_days":1,"payment_texts":{"en":"{amont}"}}`)
+	assert.JSONEq(t, `{"data":null,"error":{"code":"WORKFLOW_UNKNOWN_PLACEHOLDER","message":"the text names a value that does not exist","detail":"{amont}"}}`, w.Body.String())
+	assert.Equal(t, http.StatusBadRequest, serve(t, &stub{}, http.MethodPost, "/api/v1/invoice-workflows", `{"name":"T","payment_term_days":400,"payment_texts":{}}`).Code,
+		"the contract refuses a term past a year")
+}

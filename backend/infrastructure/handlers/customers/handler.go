@@ -260,14 +260,14 @@ func toDomainInvoicing(in *gencustomers.CustomerInvoicing) *customersDomain.Invo
 	}
 	return &customersDomain.Invoicing{
 		Attention: in.Attention, ReminderEmail: in.ReminderEmail, IBAN: in.Iban,
-		PaymentTermDays: in.PaymentTermDays, Language: string(in.Language),
+		PaymentTermDays: in.PaymentTermDays, Language: string(in.Language), WorkflowID: in.WorkflowId,
 	}
 }
 
 func toGenInvoicing(i customersDomain.Invoicing) gencustomers.CustomerInvoicing {
 	return gencustomers.CustomerInvoicing{
 		Attention: i.Attention, ReminderEmail: i.ReminderEmail, Iban: i.IBAN,
-		PaymentTermDays: i.PaymentTermDays, Language: gencustomers.CustomerInvoicingLanguage(i.Language),
+		PaymentTermDays: i.PaymentTermDays, Language: gencustomers.CustomerInvoicingLanguage(i.Language), WorkflowId: i.WorkflowID,
 	}
 }
 
@@ -284,7 +284,8 @@ func mapError(c *gin.Context, err error) error {
 		errors.Is(err, customersDomain.ErrShippingAddressLineRequired), errors.Is(err, customersDomain.ErrShippingLabelTooLong),
 		errors.Is(err, customersDomain.ErrTooManyShippingAddresses),
 		errors.Is(err, customersDomain.ErrInvalidIBAN), errors.Is(err, customersDomain.ErrInvalidReminderEmail),
-		errors.Is(err, customersDomain.ErrInvalidPaymentTerm), errors.Is(err, customersDomain.ErrInvalidDocumentLanguage):
+		errors.Is(err, customersDomain.ErrInvalidPaymentTerm), errors.Is(err, customersDomain.ErrInvalidDocumentLanguage),
+		errors.Is(err, customersDomain.ErrUnknownWorkflow):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	case errors.Is(err, customersDomain.ErrDuplicateWooCustomerID), errors.Is(err, customersDomain.ErrDuplicateClientNumber):
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
