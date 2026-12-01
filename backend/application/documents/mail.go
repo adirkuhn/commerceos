@@ -35,7 +35,7 @@ func defaultInvoiceMail(d documents.Document, total string) (string, string) {
 // SendInvoiceByItself emails an issued invoice to its billing address
 // with the default text -- a recurring invoice set to send by itself.
 func (s *Service) SendInvoiceByItself(ctx context.Context, id string) error {
-	d, layoutID, err := s.invoiceDocument(ctx, id)
+	d, err := s.invoiceDocument(ctx, id)
 	if err != nil {
 		return fmt.Errorf("sendInvoiceByItself: %w", err)
 	}
@@ -47,7 +47,7 @@ func (s *Service) SendInvoiceByItself(ctx context.Context, id string) error {
 	if err != nil {
 		return fmt.Errorf("sendInvoiceByItself: %w", err)
 	}
-	if err := s.send(ctx, d, layoutID, msg); err != nil {
+	if err := s.send(ctx, d, msg); err != nil {
 		return fmt.Errorf("sendInvoiceByItself: %w", err)
 	}
 	return s.record(ctx, events.InvoiceSent, id, d.Number)

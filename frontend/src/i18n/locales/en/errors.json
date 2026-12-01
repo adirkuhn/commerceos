@@ -542,8 +542,6 @@
   "DOCUMENT_NO_EMAIL": "Connect an email account in Settings → Integrations first.",
   "DOCUMENT_SEND_FAILED": "The mail server did not accept the email. Check the email connection and try again.",
   "LAYOUT_NOT_FOUND": "This layout no longer exists.",
-  "LAYOUT_NAME_REQUIRED": "Give the layout a name.",
-  "LAYOUT_NAME_TOO_LONG": "A layout's name can be at most 80 characters.",
   "LAYOUT_INVALID_STYLE": "Choose one of the styles.",
   "LAYOUT_INVALID_COLOR": "Pick a colour like #1a2b3c.",
   "LAYOUT_INVALID_FONT": "Choose one of the fonts.",
@@ -551,7 +549,6 @@
   "LAYOUT_FOOTER_TOO_LONG": "The footer can be at most 500 characters.",
   "LAYOUT_INVALID_LOGO": "A logo is a PNG or JPEG image.",
   "LAYOUT_LOGO_TOO_LARGE": "The logo can be at most 512 KB.",
-  "LAYOUT_DEFAULT_IN_USE": "This layout is a default for some documents. Make another layout their default first.",
   "RECURRING_INVOICE_NOT_FOUND": "This recurring invoice no longer exists.",
   "RECURRING_INVOICE_CUSTOMER_REQUIRED": "Choose the customer it is for.",
   "RECURRING_INVOICE_NO_LINES": "Add at least one line.",
@@ -574,5 +571,5 @@
   "LAYOUT_INVALID_TEXT_SIZE": "Pick small, normal or large text.",
   "LAYOUT_INVALID_DETAIL": "One of the company details is not known.",
   "LAYOUT_INVALID_FACT": "One of the document facts is not known.",
-  "LAYOUT_INVALID_KIND": "A layout is the default for quotes, orders or invoices."
+  "LAYOUT_INVALID_KIND": "A layout is for quotes, orders or invoices."
 }

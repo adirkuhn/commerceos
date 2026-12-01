@@ -84,9 +84,7 @@ type DraftInput struct {
 	IssueDate        *time.Time
 	PaymentTermDays  *int
 	Notes            string
-	// LayoutID nil prints in the shop's default layout.
-	LayoutID *string
-	Lines    []LineInput
+	Lines            []LineInput
 }
 
 func (s *Service) CreateDraft(ctx context.Context, in DraftInput) (*invoices.Invoice, error) {
@@ -136,7 +134,6 @@ func (s *Service) UpdateDraft(ctx context.Context, id string, in DraftInput) (*i
 			Set("currency", before.Currency, inv.Currency).
 			Set("prices_include_tax", before.PricesIncludeTax, inv.PricesIncludeTax).
 			Set("language", before.Language, inv.Language).
-			Set("layout_id", before.LayoutID, inv.LayoutID).
 			Set("payment_term_days", before.PaymentTermDays, inv.PaymentTermDays).
 			Set("line_count", len(before.Lines), len(inv.Lines)))
 	})
@@ -186,33 +183,6 @@ func (s *Service) Issue(ctx context.Context, id string) (*invoices.Invoice, erro
 	})
 	if err != nil {
 		return nil, fmt.Errorf("issueInvoice: %w", err)
-	}
-	return &out, nil
-}
-
-// SetLayout picks the layout an invoice prints in, also once issued: it
-// changes only its look. nil is the shop's default.
-func (s *Service) SetLayout(ctx context.Context, id string, layoutID *string) (*invoices.Invoice, error) {
-	var out invoices.Invoice
-	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
-		inv, err := s.repo.Get(ctx, id)
-		if err != nil {
-			return err
-		}
-		if inv.External {
-			return invoices.ErrExternalNotHere
-		}
-		before := inv.LayoutID
-		inv.LayoutID = layoutID
-		inv.UpdatedAt = s.now().UTC()
-		if err := s.repo.Update(ctx, inv); err != nil {
-			return err
-		}
-		out = *inv
-		return eventrecord.Record(ctx, s.outbox, events.InvoiceLayoutChanged, inv.ID, eventrecord.NewChanges().Set("layout_id", before, layoutID))
-	})
-	if err != nil {
-		return nil, fmt.Errorf("setInvoiceLayout: %w", err)
 	}
 	return &out, nil
 }
@@ -318,7 +288,6 @@ func (s *Service) fill(ctx context.Context, inv *invoices.Invoice, in DraftInput
 	}
 	inv.Reference = strings.TrimSpace(in.Reference)
 	inv.Notes = strings.TrimSpace(in.Notes)
-	inv.LayoutID = in.LayoutID
 	inv.PricesIncludeTax = in.PricesIncludeTax
 	inv.IssueDate = in.IssueDate
 	inv.Currency = firstOf(strings.ToUpper(strings.TrimSpace(in.Currency)), shop.DefaultCurrency, "EUR")

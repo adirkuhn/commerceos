@@ -10,7 +10,6 @@ import type { VatCode } from '../bookkeeping/types'
 import { useTenantSettings } from '../settings/hooks/useTenantSettings'
 import { createInvoice, deleteInvoice, invoicePdf, issueInvoice, updateInvoice } from './api'
 import { openPdf } from '../documents/pdf'
-import { LayoutPicker } from '../layouts/LayoutPicker'
 import { draftFrom, toInput, type DraftErrors, type DraftState } from './draft'
 import { InvoiceLinesEditor } from './InvoiceLinesEditor'
 import { AddressBlock, SenderBlock, SummaryBlock } from '../documents/DocumentBlocks'
@@ -242,8 +241,7 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
             </Sheet>
           }
           rail={<>
-            <RailSection title={t('documents:layoutSection')}>
-              <LayoutPicker token={token} kind="invoice" value={draft.layoutId} onChange={id => set('layoutId', id)} />
+            <RailSection title={t('documents:pdf.open')}>
               <button type="button" onClick={onPdf} disabled={busy !== null || !saved.current}
                 className="flex items-center justify-center gap-1.5 w-full px-3 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover disabled:opacity-40">
                 <FileText size={13} /> {t('documents:pdf.view')}

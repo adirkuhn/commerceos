@@ -116,8 +116,6 @@ type Invoice struct {
 	PaymentTermDays int
 	// Notes are printed under the lines.
 	Notes string
-	// LayoutID is the layout it prints in; nil is the shop's default.
-	LayoutID *string
 	// RecurringID is the recurring invoice that made it, if one did.
 	RecurringID *string
 	// External: made outside the shop and recorded here (RecordExternal);

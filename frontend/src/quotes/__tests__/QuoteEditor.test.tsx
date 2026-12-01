@@ -25,7 +25,6 @@ vi.mock('../quotesApi', async importOriginal => ({
   createQuote: vi.fn(async (_t: string, input: { lines: object[] }) => saved('q-new', input)),
   updateQuote: vi.fn(async (_t: string, id: string, input: { lines: object[] }) => saved(id, input)),
 }))
-vi.mock('../../layouts/api', () => ({ listLayouts: vi.fn(async () => []) }))
 import * as api from '../../pricelist/api'
 import { downloadBlob } from '../../newsletter/download'
 import * as quotesApi from '../quotesApi'

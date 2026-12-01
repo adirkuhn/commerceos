@@ -1,23 +1,11 @@
 {
   "title": "Layouts de documentos",
-  "intro": "Como ficam seus orçamentos, confirmações de pedido, faturas e notas de crédito. Escolha um layout padrão para cada tipo; um documento ainda pode escolher outro.",
-  "none": "Nenhum layout ainda: os documentos usam o estilo Clássico até você adicionar um.",
-  "default": "Padrão",
-  "makeDefault": "Tornar padrão",
-  "edit": "Editar {{name}}",
-  "delete": "Apagar layout",
-  "deleteNamed": "Apagar {{name}}",
-  "deleteTitle": "Apagar {{name}}?",
-  "deleteMessage": "Os documentos que o usam passam para o layout padrão.",
-  "deleteFailed": "Não foi possível apagar o layout.",
+  "intro": "Como ficam seus orçamentos, confirmações de pedido e faturas. Cada tipo tem seu próprio layout; notas de crédito saem como faturas. Um tipo que você não personalizou usa o layout padrão.",
   "loadFailed": "Não foi possível carregar os layouts.",
   "saveFailed": "Não foi possível salvar o layout.",
-  "startFrom": "Novo layout",
-  "newTitle": "Novo layout",
   "back": "Layouts de documentos",
   "save": "Salvar layout",
   "saving": "Salvando…",
-  "name": "Nome",
   "style": "Estilo",
   "styles": {
     "classic": "Clássico",
@@ -58,10 +46,6 @@
   "preview": "Prévia",
   "previewLoading": "Desenhando a prévia…",
   "previewFailed": "Não foi possível desenhar a prévia.",
-  "picker": "Layout",
-  "editLayouts": "Editar layouts",
-  "makeLayout": "Criar layout",
-  "shopDefaultNamed": "Padrão ({{name}})",
   "sections": {
     "look": "Aparência",
     "logo": "Logotipo",
@@ -98,13 +82,25 @@
   "paymentText": "Terminar as faturas com como pagar",
   "paymentTextHelp": "O valor, o vencimento e o seu IBAN, sob as observações.",
   "openPdf": "Abrir como PDF",
-  "previewSample": "Uma fatura de exemplo neste layout",
-  "defaultFor": "Padrão para",
-  "kinds": {
-    "quote": "Orçamentos",
-    "order": "Pedidos",
-    "invoice": "Faturas"
-  },
   "paymentQr": "QR code de pagamento",
-  "paymentQrHelp": "Os clientes leem com o app do banco para pagar: em faturas em euro, com seu IBAN preenchido em Empresa."
+  "paymentQrHelp": "Os clientes leem com o app do banco para pagar: em faturas em euro, com seu IBAN preenchido em Empresa.",
+  "titles": {
+    "quote": "Layout de orçamentos",
+    "order": "Layout de pedidos de venda",
+    "invoice": "Layout de faturas de venda"
+  },
+  "own": "Seu próprio layout",
+  "standard": "Layout padrão",
+  "customise": "Personalizar",
+  "editNamed": "Editar {{name}}",
+  "reset": "Voltar ao padrão",
+  "resetNamed": "Voltar {{name}} ao padrão",
+  "resetTitle": "Voltar {{name}} ao padrão?",
+  "resetMessage": "Os documentos voltam a usar o layout padrão.",
+  "resetFailed": "Não foi possível voltar o layout ao padrão.",
+  "samples": {
+    "quote": "Um orçamento de exemplo neste layout",
+    "order": "Uma confirmação de pedido de exemplo neste layout",
+    "invoice": "Uma fatura de exemplo neste layout"
+  }
 }

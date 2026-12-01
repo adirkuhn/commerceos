@@ -22,16 +22,13 @@ import (
 
 type service interface {
 	List(ctx context.Context) ([]layouts.Layout, error)
-	Get(ctx context.Context, id string) (*layouts.Layout, error)
-	Create(ctx context.Context, in layouts.Input) (*layouts.Layout, error)
-	Update(ctx context.Context, id string, in layouts.Input) (*layouts.Layout, error)
-	Delete(ctx context.Context, id string) error
-	SetDefaults(ctx context.Context, id string, kinds []layouts.Kind) (*layouts.Layout, error)
+	Save(ctx context.Context, k layouts.Kind, in layouts.Input) (*layouts.Layout, error)
+	Reset(ctx context.Context, k layouts.Kind) error
 }
 
 type previewer interface {
-	Preview(ctx context.Context, in layouts.Input) (*appdocuments.File, error)
-	PreviewImage(ctx context.Context, in layouts.Input) (*appdocuments.File, error)
+	Preview(ctx context.Context, k layouts.Kind, in layouts.Input) (*appdocuments.File, error)
+	PreviewImage(ctx context.Context, k layouts.Kind, in layouts.Input) (*appdocuments.File, error)
 }
 
 type Handler struct {
@@ -66,24 +63,10 @@ func (h *Handler) ListLayoutPresets(c *gin.Context) {
 	data := make([]genlayouts.LayoutInput, len(presets))
 	for i, p := range presets {
 		footer := p.Footer
-		data[i] = genlayouts.LayoutInput{Name: p.Name, Style: genlayouts.LayoutStyle(p.Style), AccentColor: p.AccentColor, Font: genlayouts.LayoutFont(p.Font),
+		data[i] = genlayouts.LayoutInput{Style: genlayouts.LayoutStyle(p.Style), AccentColor: p.AccentColor, Font: genlayouts.LayoutFont(p.Font),
 			LogoSide: genlayouts.LogoSide(p.LogoSide), AddressSide: genlayouts.LayoutSide(p.AddressSide), Footer: &footer}
 	}
 	c.JSON(http.StatusOK, genlayouts.LayoutPresetsResponse{Data: &data})
-}
-
-func (h *Handler) CreateLayout(c *gin.Context) {
-	in, ok := bind(c)
-	if !ok {
-		return
-	}
-	l, err := h.svc.Create(c.Request.Context(), in)
-	if err != nil {
-		fail(c, err)
-		return
-	}
-	data := toGen(*l)
-	c.JSON(http.StatusCreated, genlayouts.LayoutResponse{Data: &data})
 }
 
 func (h *Handler) PreviewLayout(c *gin.Context, params genlayouts.PreviewLayoutParams) {
@@ -91,8 +74,12 @@ func (h *Handler) PreviewLayout(c *gin.Context, params genlayouts.PreviewLayoutP
 	if !ok {
 		return
 	}
+	kind := layouts.KindInvoice
+	if params.Kind != nil {
+		kind = layouts.Kind(*params.Kind)
+	}
 	if params.Format != nil && *params.Format == genlayouts.Png {
-		f, err := h.preview.PreviewImage(c.Request.Context(), in)
+		f, err := h.preview.PreviewImage(c.Request.Context(), kind, in)
 		if err != nil {
 			fail(c, err)
 			return
@@ -101,7 +88,7 @@ func (h *Handler) PreviewLayout(c *gin.Context, params genlayouts.PreviewLayoutP
 		c.Data(http.StatusOK, "image/png", f.Data)
 		return
 	}
-	f, err := h.preview.Preview(c.Request.Context(), in)
+	f, err := h.preview.Preview(c.Request.Context(), kind, in)
 	if err != nil {
 		fail(c, err)
 		return
@@ -109,43 +96,12 @@ func (h *Handler) PreviewLayout(c *gin.Context, params genlayouts.PreviewLayoutP
 	dochttp.WritePDF(c, f)
 }
 
-func (h *Handler) GetLayout(c *gin.Context, id genlayouts.Id) {
-	l, err := h.svc.Get(c.Request.Context(), id.String())
-	h.write(c, l, err)
-}
-
-func (h *Handler) UpdateLayout(c *gin.Context, id genlayouts.Id) {
+func (h *Handler) SaveLayout(c *gin.Context, kind genlayouts.Kind) {
 	in, ok := bind(c)
 	if !ok {
 		return
 	}
-	l, err := h.svc.Update(c.Request.Context(), id.String(), in)
-	h.write(c, l, err)
-}
-
-func (h *Handler) DeleteLayout(c *gin.Context, id genlayouts.Id) {
-	if err := h.svc.Delete(c.Request.Context(), id.String()); err != nil {
-		fail(c, err)
-		return
-	}
-	c.Status(http.StatusNoContent)
-}
-
-func (h *Handler) SetLayoutDefaults(c *gin.Context, id genlayouts.Id) {
-	var req genlayouts.SetLayoutDefaultsJSONRequestBody
-	if err := c.ShouldBindJSON(&req); err != nil {
-		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
-		return
-	}
-	kinds := make([]layouts.Kind, len(req.Kinds))
-	for i, k := range req.Kinds {
-		kinds[i] = layouts.Kind(k)
-	}
-	l, err := h.svc.SetDefaults(c.Request.Context(), id.String(), kinds)
-	h.write(c, l, err)
-}
-
-func (h *Handler) write(c *gin.Context, l *layouts.Layout, err error) {
+	l, err := h.svc.Save(c.Request.Context(), layouts.Kind(kind), in)
 	if err != nil {
 		fail(c, err)
 		return
@@ -154,13 +110,21 @@ func (h *Handler) write(c *gin.Context, l *layouts.Layout, err error) {
 	c.JSON(http.StatusOK, genlayouts.LayoutResponse{Data: &data})
 }
 
+func (h *Handler) ResetLayout(c *gin.Context, kind genlayouts.Kind) {
+	if err := h.svc.Reset(c.Request.Context(), layouts.Kind(kind)); err != nil {
+		fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
 func bind(c *gin.Context) (layouts.Input, bool) {
 	var req genlayouts.LayoutInput
 	if err := c.ShouldBindJSON(&req); err != nil {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 		return layouts.Input{}, false
 	}
-	in := layouts.Input{Name: req.Name, Style: layouts.Style(req.Style), AccentColor: req.AccentColor, Font: layouts.Font(req.Font),
+	in := layouts.Input{Style: layouts.Style(req.Style), AccentColor: req.AccentColor, Font: layouts.Font(req.Font),
 		LogoSide: layouts.Side(req.LogoSide), AddressSide: layouts.Side(req.AddressSide)}
 	if req.Footer != nil {
 		in.Footer = *req.Footer
@@ -190,11 +154,11 @@ func bind(c *gin.Context) (layouts.Input, bool) {
 }
 
 func toGen(l layouts.Layout) genlayouts.Layout {
-	out := genlayouts.Layout{Id: l.ID, Name: l.Name, Style: genlayouts.LayoutStyle(l.Style), AccentColor: l.AccentColor, Font: genlayouts.LayoutFont(l.Font),
+	out := genlayouts.Layout{Id: l.ID, Kind: genlayouts.LayoutKind(l.Kind), Style: genlayouts.LayoutStyle(l.Style), AccentColor: l.AccentColor, Font: genlayouts.LayoutFont(l.Font),
 		LogoSide: genlayouts.LogoSide(l.LogoSide), AddressSide: genlayouts.LayoutSide(l.AddressSide), Footer: l.Footer,
 		LogoSize: genlayouts.LogoSize(l.LogoSize), TextSize: genlayouts.TextSize(l.TextSize), HidePaymentText: l.HidePaymentText, ShowPaymentQr: l.ShowPaymentQR,
 		HiddenDetails: []genlayouts.SenderDetail{}, HiddenFacts: []genlayouts.DocumentFact{},
-		DefaultFor: defaultFor(l.Defaults), CreatedAt: l.CreatedAt, UpdatedAt: l.UpdatedAt}
+		CreatedAt: l.CreatedAt, UpdatedAt: l.UpdatedAt}
 	for _, d := range l.HiddenDetails {
 		out.HiddenDetails = append(out.HiddenDetails, genlayouts.SenderDetail(d))
 	}
@@ -211,9 +175,7 @@ func fail(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, layouts.ErrNotFound):
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
-	case errors.Is(err, layouts.ErrLastLayout):
-		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
-	case errors.Is(err, layouts.ErrNameRequired), errors.Is(err, layouts.ErrNameTooLong), errors.Is(err, layouts.ErrInvalidStyle), errors.Is(err, layouts.ErrInvalidKind),
+	case errors.Is(err, layouts.ErrInvalidStyle), errors.Is(err, layouts.ErrInvalidKind),
 		errors.Is(err, layouts.ErrInvalidColor), errors.Is(err, layouts.ErrInvalidFont), errors.Is(err, layouts.ErrInvalidSide),
 		errors.Is(err, layouts.ErrFooterTooLong), errors.Is(err, layouts.ErrInvalidLogo), errors.Is(err, layouts.ErrLogoTooLarge),
 		errors.Is(err, layouts.ErrInvalidLogoSize), errors.Is(err, layouts.ErrInvalidTextSize), errors.Is(err, layouts.ErrInvalidDetail),
@@ -223,12 +185,4 @@ func fail(c *gin.Context, err error) {
 		log.Printf("layouts: %v", err)
 		middleware.Fail(c, http.StatusInternalServerError, "INTERNAL", "internal server error")
 	}
-}
-
-func defaultFor(kinds []layouts.Kind) []genlayouts.LayoutKind {
-	out := make([]genlayouts.LayoutKind, len(kinds))
-	for i, k := range kinds {
-		out[i] = genlayouts.LayoutKind(k)
-	}
-	return out
 }

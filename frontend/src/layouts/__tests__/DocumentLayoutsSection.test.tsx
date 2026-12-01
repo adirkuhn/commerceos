@@ -7,78 +7,77 @@ import type { Layout, LayoutInput, LayoutKind } from '../types'
 
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 'tok' }) }))
 vi.mock('../api', () => ({
-  listLayouts: vi.fn(), listPresets: vi.fn(), createLayout: vi.fn(), updateLayout: vi.fn(), deleteLayout: vi.fn(),
-  setLayoutDefaults: vi.fn(), previewLayout: vi.fn(), previewLayoutImage: vi.fn(),
+  listLayouts: vi.fn(), listPresets: vi.fn(), saveLayout: vi.fn(), resetLayout: vi.fn(), previewLayout: vi.fn(), previewLayoutImage: vi.fn(),
 }))
 import * as api from '../api'
 import { CodedApiError } from '../../api/codedApiError'
 import { DocumentLayoutsSection } from '../DocumentLayoutsSection'
 
-const preset = (style: LayoutInput['style'], name: string): LayoutInput =>
-  ({ name, style, accent_color: '#0f766e', font: 'sans', logo_side: 'left', address_side: 'left', footer: '', logo: null })
-const layout = (id: string, name: string, defaultFor: LayoutKind[]): Layout =>
-  ({ ...preset('classic', name), id, default_for: defaultFor, created_at: '', updated_at: '' })
+const preset = (style: LayoutInput['style'], accent = '#1f2937'): LayoutInput =>
+  ({ style, accent_color: accent, font: 'serif', logo_side: 'right', address_side: 'left', footer: '', logo: null })
+const layout = (kind: LayoutKind, style: LayoutInput['style']): Layout =>
+  ({ ...preset(style, '#0f766e'), font: 'sans', id: `l-${kind}`, kind, created_at: '', updated_at: '' })
 
 beforeEach(() => {
   vi.clearAllMocks()
   URL.createObjectURL = vi.fn(() => 'blob:preview')
   URL.revokeObjectURL = vi.fn()
-  vi.mocked(api.listPresets).mockResolvedValue([preset('classic', 'Classic'), preset('modern', 'Modern'), preset('compact', 'Compact')])
-  vi.mocked(api.listLayouts).mockResolvedValue([layout('l-1', 'Shop', ['quote', 'invoice']), layout('l-2', 'Plain', ['order'])])
+  vi.mocked(api.listPresets).mockResolvedValue([preset('classic'), preset('modern'), preset('compact')])
+  vi.mocked(api.listLayouts).mockResolvedValue([layout('invoice', 'modern')])
   vi.mocked(api.previewLayoutImage).mockResolvedValue(new Blob(['png']))
 })
 
 describe('DocumentLayoutsSection', () => {
-  it('lists the layouts with the types each is the default for', async () => {
+  it('shows one entry per type of document, each its own layout or the standard one', async () => {
     render(<DocumentLayoutsSection />)
 
-    const shop = within(await screen.findByTestId('layout-l-1')).getByRole('group', { name: 'Default for' })
-    expect(within(shop).getByRole('button', { name: 'Quotes' })).toHaveAttribute('aria-pressed', 'true')
-    expect(within(shop).getByRole('button', { name: 'Orders' })).toHaveAttribute('aria-pressed', 'false')
-    expect(within(shop).getByRole('button', { name: 'Invoices' })).toHaveAttribute('aria-pressed', 'true')
-    const plain = within(screen.getByTestId('layout-l-2')).getByRole('group', { name: 'Default for' })
-    expect(within(plain).getByRole('button', { name: 'Orders' })).toHaveAttribute('aria-pressed', 'true')
+    const quote = await screen.findByTestId('layout-quote')
+    expect(quote).toHaveTextContent('Quote layout')
+    expect(quote).toHaveTextContent('Standard layout · Classic · Serif')
+    expect(screen.getByTestId('layout-order')).toHaveTextContent('Sales order layout')
+    const invoice = screen.getByTestId('layout-invoice')
+    expect(invoice).toHaveTextContent('Sales invoice layout')
+    expect(invoice).toHaveTextContent('Your own layout · Modern · Sans serif')
+    expect(within(quote).queryByRole('button', { name: /Reset/ })).not.toBeInTheDocument()
+    expect(within(invoice).getByRole('button', { name: 'Reset Sales invoice layout to standard' })).toBeInTheDocument()
   })
 
-  it('starts a new layout from a preset, previews it as it changes, and saves it', async () => {
-    vi.mocked(api.createLayout).mockResolvedValue(layout('l-3', 'Bright', []))
+  it('customises a standard type from the standard layout, previewing a sample of that type, and saves it', async () => {
+    vi.mocked(api.saveLayout).mockResolvedValue(layout('order', 'classic'))
     render(<DocumentLayoutsSection />)
 
-    await userEvent.click(await screen.findByRole('button', { name: /Modern/ }))
-    const name = screen.getByLabelText('Name')
-    expect(name).toHaveValue('Modern')
-    await waitFor(() => expect(api.previewLayoutImage).toHaveBeenCalledWith('tok', expect.objectContaining({ style: 'modern' })), { timeout: 2000 })
-    expect(await screen.findByRole('img', { name: 'Preview' })).toHaveAttribute('src', 'blob:preview')
+    await userEvent.click(within(await screen.findByTestId('layout-order')).getByRole('button', { name: 'Edit Sales order layout' }))
+    expect(screen.getByRole('heading', { name: 'Sales order layout' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /Classic/ })).toBeChecked()
+    await waitFor(() => expect(api.previewLayoutImage).toHaveBeenCalledWith('tok', 'order', expect.objectContaining({ style: 'classic' })), { timeout: 2000 })
 
-    await userEvent.clear(name)
-    await userEvent.type(name, 'Bright')
     await userEvent.click(screen.getByText('Customer address', { selector: 'summary *' }))
     await userEvent.click(within(screen.getByRole('group', { name: 'Customer address' })).getByRole('radio', { name: 'Right' }))
     await userEvent.click(screen.getByRole('button', { name: 'Save layout' }))
 
-    await waitFor(() => expect(api.createLayout).toHaveBeenCalledWith('tok', expect.objectContaining({ name: 'Bright', style: 'modern', address_side: 'right' })))
+    await waitFor(() => expect(api.saveLayout).toHaveBeenCalledWith('tok', 'order', expect.objectContaining({ style: 'classic', address_side: 'right' })))
     expect(await screen.findByRole('heading', { name: 'Document layouts' })).toBeInTheDocument()
+    expect(api.listLayouts).toHaveBeenCalledTimes(2)
   })
 
-  it('makes a layout the default for one more type, or one less', async () => {
-    vi.mocked(api.setLayoutDefaults).mockResolvedValue(layout('l-2', 'Plain', ['quote', 'order']))
+  it('edits a type\'s own layout from what it is', async () => {
     render(<DocumentLayoutsSection />)
 
-    const plain = within(await screen.findByTestId('layout-l-2')).getByRole('group', { name: 'Default for' })
-    await userEvent.click(within(plain).getByRole('button', { name: 'Quotes' }))
-    expect(api.setLayoutDefaults).toHaveBeenCalledWith('tok', 'l-2', ['quote', 'order'])
+    await userEvent.click(within(await screen.findByTestId('layout-invoice')).getByRole('button', { name: 'Edit Sales invoice layout' }))
 
-    await userEvent.click(within(plain).getByRole('button', { name: 'Orders' }))
-    expect(api.setLayoutDefaults).toHaveBeenLastCalledWith('tok', 'l-2', [])
+    expect(screen.getByRole('radio', { name: /Modern/ })).toBeChecked()
   })
 
-  it('deletes after asking, and shows why the default cannot go', async () => {
-    vi.mocked(api.deleteLayout).mockRejectedValue(new CodedApiError('LAYOUT_DEFAULT_IN_USE', 'x'))
+  it('resets a type to the standard layout after asking, and says when it fails', async () => {
+    vi.mocked(api.resetLayout).mockResolvedValueOnce(null).mockRejectedValueOnce(new CodedApiError('NOT_FOUND', 'x'))
     render(<DocumentLayoutsSection />)
 
-    await userEvent.click(within(await screen.findByTestId('layout-l-1')).getByRole('button', { name: 'Delete Shop' }))
+    await userEvent.click(within(await screen.findByTestId('layout-invoice')).getByRole('button', { name: 'Reset Sales invoice layout to standard' }))
     await acceptConfirm()
+    await waitFor(() => expect(api.resetLayout).toHaveBeenCalledWith('tok', 'invoice'))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('This layout is a default for some documents. Make another layout their default first.')
+    await userEvent.click(within(screen.getByTestId('layout-invoice')).getByRole('button', { name: 'Reset Sales invoice layout to standard' }))
+    await acceptConfirm()
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
   })
 })

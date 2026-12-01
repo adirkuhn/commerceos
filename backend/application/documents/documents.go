@@ -117,28 +117,28 @@ type SendInput struct {
 }
 
 func (s *Service) InvoicePDF(ctx context.Context, id string) (*File, error) {
-	d, layoutID, err := s.invoiceDocument(ctx, id)
+	d, err := s.invoiceDocument(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("invoicePDF: %w", err)
 	}
-	return s.render(ctx, d, layoutID)
+	return s.render(ctx, d)
 }
 
 func (s *Service) QuotePDF(ctx context.Context, id string) (*File, error) {
-	d, layoutID, err := s.quoteDocument(ctx, id)
+	d, err := s.quoteDocument(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("quotePDF: %w", err)
 	}
-	return s.render(ctx, d, layoutID)
+	return s.render(ctx, d)
 }
 
 // OrderPDF is the sales order's confirmation, in its layout and the customer's language (else the shop's).
 func (s *Service) OrderPDF(ctx context.Context, id string) (*File, error) {
-	d, layoutID, err := s.orderDocument(ctx, id)
+	d, err := s.orderDocument(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("orderPDF: %w", err)
 	}
-	return s.render(ctx, d, layoutID)
+	return s.render(ctx, d)
 }
 
 // SendOrder emails the order confirmation with its PDF.
@@ -147,28 +147,28 @@ func (s *Service) SendOrder(ctx context.Context, id string, in SendInput) error 
 	if err != nil {
 		return fmt.Errorf("sendOrder: %w", err)
 	}
-	d, layoutID, err := s.orderDocument(ctx, id)
+	d, err := s.orderDocument(ctx, id)
 	if err != nil {
 		return fmt.Errorf("sendOrder: %w", err)
 	}
-	if err := s.send(ctx, d, layoutID, msg); err != nil {
+	if err := s.send(ctx, d, msg); err != nil {
 		return fmt.Errorf("sendOrder: %w", err)
 	}
 	return s.record(ctx, events.SalesOrderSent, id, d.Number)
 }
 
-func (s *Service) orderDocument(ctx context.Context, id string) (documents.Document, *string, error) {
+func (s *Service) orderDocument(ctx context.Context, id string) (documents.Document, error) {
 	res, err := s.d.Orders.Execute(ctx, id)
 	if err != nil {
-		return documents.Document{}, nil, err
+		return documents.Document{}, err
 	}
 	sender, err := s.sender(ctx)
 	if err != nil {
-		return documents.Document{}, nil, err
+		return documents.Document{}, err
 	}
 	shop, err := s.d.Shop.Execute(ctx)
 	if err != nil {
-		return documents.Document{}, nil, err
+		return documents.Document{}, err
 	}
 	lang := string(shop.Language)
 	if res.SalesOrder.CustomerID != nil {
@@ -178,13 +178,13 @@ func (s *Service) orderDocument(ctx context.Context, id string) (documents.Docum
 	}
 	codes, err := s.d.VATCodes.Execute(ctx)
 	if err != nil {
-		return documents.Document{}, nil, err
+		return documents.Document{}, err
 	}
 	var rates []int
 	for _, c := range codes {
 		rates = append(rates, c.RateBasisPoints)
 	}
-	return documents.FromOrder(res.SalesOrder, res.LineItems, rates, lang, sender), res.SalesOrder.LayoutID, nil
+	return documents.FromOrder(res.SalesOrder, res.LineItems, rates, lang, sender), nil
 }
 
 // SendInvoice emails an issued invoice or credit note with its PDF.
@@ -193,14 +193,14 @@ func (s *Service) SendInvoice(ctx context.Context, id string, in SendInput) erro
 	if err != nil {
 		return fmt.Errorf("sendInvoice: %w", err)
 	}
-	d, layoutID, err := s.invoiceDocument(ctx, id)
+	d, err := s.invoiceDocument(ctx, id)
 	if err != nil {
 		return fmt.Errorf("sendInvoice: %w", err)
 	}
 	if d.Draft {
 		return fmt.Errorf("sendInvoice: %w", invoices.ErrNotIssued)
 	}
-	if err := s.send(ctx, d, layoutID, msg); err != nil {
+	if err := s.send(ctx, d, msg); err != nil {
 		return fmt.Errorf("sendInvoice: %w", err)
 	}
 	return s.record(ctx, events.InvoiceSent, id, d.Number)
@@ -212,22 +212,23 @@ func (s *Service) SendQuote(ctx context.Context, id string, in SendInput) error 
 	if err != nil {
 		return fmt.Errorf("sendQuote: %w", err)
 	}
-	d, layoutID, err := s.quoteDocument(ctx, id)
+	d, err := s.quoteDocument(ctx, id)
 	if err != nil {
 		return fmt.Errorf("sendQuote: %w", err)
 	}
 	if d.Draft {
 		return fmt.Errorf("sendQuote: %w", quotes.ErrQuoteIsDraft)
 	}
-	if err := s.send(ctx, d, layoutID, msg); err != nil {
+	if err := s.send(ctx, d, msg); err != nil {
 		return fmt.Errorf("sendQuote: %w", err)
 	}
 	return s.record(ctx, events.QuoteSent, id, d.Number)
 }
 
-// Preview draws a sample invoice from the shop in a layout being edited.
-func (s *Service) Preview(ctx context.Context, in layouts.Input) (*File, error) {
-	d, l, err := s.previewSample(ctx, in)
+// Preview draws a sample document of kind k from the shop in a layout
+// being edited.
+func (s *Service) Preview(ctx context.Context, k layouts.Kind, in layouts.Input) (*File, error) {
+	d, l, err := s.previewSample(ctx, k, in)
 	if err != nil {
 		return nil, fmt.Errorf("previewLayout: %w", err)
 	}
@@ -240,8 +241,8 @@ func (s *Service) Preview(ctx context.Context, in layouts.Input) (*File, error) 
 
 // PreviewImage is Preview's first page as a PNG, which every browser
 // shows (a PDF in a frame is not shown everywhere).
-func (s *Service) PreviewImage(ctx context.Context, in layouts.Input) (*File, error) {
-	d, l, err := s.previewSample(ctx, in)
+func (s *Service) PreviewImage(ctx context.Context, k layouts.Kind, in layouts.Input) (*File, error) {
+	d, l, err := s.previewSample(ctx, k, in)
 	if err != nil {
 		return nil, fmt.Errorf("previewLayoutImage: %w", err)
 	}
@@ -252,10 +253,10 @@ func (s *Service) PreviewImage(ctx context.Context, in layouts.Input) (*File, er
 	return &File{Name: "preview.png", Data: data}, nil
 }
 
-// previewSample is the layout being edited and a sample invoice from the
-// shop in it.
-func (s *Service) previewSample(ctx context.Context, in layouts.Input) (documents.Document, *layouts.Layout, error) {
-	l, err := layouts.New(tenant.IDFromContext(ctx), in, time.Now())
+// previewSample is the layout being edited and a sample document of its
+// kind from the shop in it.
+func (s *Service) previewSample(ctx context.Context, k layouts.Kind, in layouts.Input) (documents.Document, *layouts.Layout, error) {
+	l, err := layouts.New(tenant.IDFromContext(ctx), k, in, time.Now())
 	if err != nil {
 		return documents.Document{}, nil, err
 	}
@@ -267,55 +268,55 @@ func (s *Service) previewSample(ctx context.Context, in layouts.Input) (document
 	if err != nil {
 		return documents.Document{}, nil, err
 	}
-	return sample(documents.SenderFrom(*company), string(shop.Language), shop.DefaultCurrency), l, nil
+	return sample(k, documents.SenderFrom(*company), string(shop.Language), shop.DefaultCurrency), l, nil
 }
 
-func (s *Service) invoiceDocument(ctx context.Context, id string) (documents.Document, *string, error) {
+func (s *Service) invoiceDocument(ctx context.Context, id string) (documents.Document, error) {
 	inv, err := s.d.Invoices.Get(ctx, id)
 	if err != nil {
-		return documents.Document{}, nil, err
+		return documents.Document{}, err
 	}
 	if inv.External {
 		// Its own paper is the original, made elsewhere.
-		return documents.Document{}, nil, invoices.ErrExternalNotHere
+		return documents.Document{}, invoices.ErrExternalNotHere
 	}
 	sender, err := s.sender(ctx)
 	if err != nil {
-		return documents.Document{}, nil, err
+		return documents.Document{}, err
 	}
-	return documents.FromInvoice(*inv, sender), inv.LayoutID, nil
+	return documents.FromInvoice(*inv, sender), nil
 }
 
-func (s *Service) quoteDocument(ctx context.Context, id string) (documents.Document, *string, error) {
+func (s *Service) quoteDocument(ctx context.Context, id string) (documents.Document, error) {
 	q, err := s.d.Quotes.Execute(ctx, id)
 	if err != nil {
-		return documents.Document{}, nil, err
+		return documents.Document{}, err
 	}
 	sender, err := s.sender(ctx)
 	if err != nil {
-		return documents.Document{}, nil, err
+		return documents.Document{}, err
 	}
 	lines, err := s.quoteLines(ctx, q)
 	if err != nil {
-		return documents.Document{}, nil, err
+		return documents.Document{}, err
 	}
 	shop, err := s.d.Shop.Execute(ctx)
 	if err != nil {
-		return documents.Document{}, nil, err
+		return documents.Document{}, err
 	}
 	lang := string(shop.Language)
 	var to documents.Party
 	if q.Customer != nil {
 		c, err := s.d.Customers.Execute(ctx, q.Customer.ID)
 		if err != nil {
-			return documents.Document{}, nil, err
+			return documents.Document{}, err
 		}
 		to = recipient(*c)
 		if c.Invoicing.Language != "" {
 			lang = c.Invoicing.Language
 		}
 	}
-	return documents.FromQuote(*q, lines, to, lang, sender), q.LayoutID, nil
+	return documents.FromQuote(*q, lines, to, lang, sender), nil
 }
 
 // quoteLines names each product line from the catalog, at the VAT rate its
@@ -393,8 +394,8 @@ func (s *Service) sender(ctx context.Context) (documents.Sender, error) {
 	return documents.SenderFrom(*p), nil
 }
 
-// layoutKind is the type whose default layout a document prints in; a
-// credit note prints as an invoice.
+// layoutKind is the type whose layout a document prints in; a credit note
+// prints as an invoice.
 func layoutKind(k documents.Kind) layouts.Kind {
 	switch k {
 	case documents.KindQuote:
@@ -405,20 +406,20 @@ func layoutKind(k documents.Kind) layouts.Kind {
 	return layouts.KindInvoice
 }
 
-func (s *Service) render(ctx context.Context, d documents.Document, layoutID *string) (*File, error) {
+func (s *Service) render(ctx context.Context, d documents.Document) (*File, error) {
 	all, err := s.d.Layouts.List(ctx)
 	if err != nil {
 		return nil, err
 	}
-	data, err := s.d.Renderer.Render(d, layouts.Resolve(all, layoutID, layoutKind(d.Kind)))
+	data, err := s.d.Renderer.Render(d, layouts.For(all, layoutKind(d.Kind)))
 	if err != nil {
 		return nil, err
 	}
 	return &File{Name: s.d.Renderer.Filename(d), Data: data}, nil
 }
 
-func (s *Service) send(ctx context.Context, d documents.Document, layoutID *string, msg messaging.Message) error {
-	f, err := s.render(ctx, d, layoutID)
+func (s *Service) send(ctx context.Context, d documents.Document, msg messaging.Message) error {
+	f, err := s.render(ctx, d)
 	if err != nil {
 		return err
 	}

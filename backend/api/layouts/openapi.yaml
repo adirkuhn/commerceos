@@ -3,11 +3,11 @@ info:
   title: CommerceOS Document Layouts API
   version: "1.0"
   description: >-
-    How a shop's invoices, credit notes and quotes look on paper: a style,
-    an accent colour, a font, where the logo and the customer's address go,
-    and a footer. The first layout a shop makes is its default; a document
-    may pick another. Without any layout, documents print in the first
-    preset.
+    How a shop's documents look on paper: a style, an accent colour, a font,
+    where the logo and the customer's address go, and a footer. A shop lays
+    out each type of document -- quotes, sales orders, invoices (credit
+    notes print as invoices) -- at most once; a type it has not laid out
+    prints in the standard layout, the first preset.
 servers:
   - url: /api/v1
 
@@ -15,28 +15,13 @@ paths:
   /document-layouts:
     get:
       operationId: listLayouts
-      summary: The shop's layouts, by name, each with the types it is the default for
+      summary: The shop's own layouts, one per type it has laid out, in the order quote, order, invoice
       responses:
         '200':
           description: ok
           content:
             application/json:
               schema: { $ref: '#/components/schemas/LayoutListResponse' }
-    post:
-      operationId: createLayout
-      summary: Add a layout; the shop's first becomes the default for every type
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/LayoutInput' }
-      responses:
-        '201':
-          description: created
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/LayoutResponse' }
-        '422': { $ref: '#/components/responses/Error' }
 
   /document-layouts/presets:
     get:
@@ -52,8 +37,12 @@ paths:
   /document-layouts/preview:
     post:
       operationId: previewLayout
-      summary: A sample invoice from the shop in the layout as it is being edited
+      summary: A sample document from the shop in the layout as it is being edited
       parameters:
+        - name: kind
+          in: query
+          description: The type of document to draw a sample of; an invoice when left out.
+          schema: { $ref: '#/components/schemas/LayoutKind' }
         - name: format
           in: query
           description: pdf (the default) or png -- the first page as an image, which every browser shows.
@@ -73,22 +62,12 @@ paths:
               schema: { type: string, format: binary }
         '422': { $ref: '#/components/responses/Error' }
 
-  /document-layouts/{id}:
+  /document-layouts/{kind}:
     parameters:
-      - $ref: '#/components/parameters/id'
-    get:
-      operationId: getLayout
-      summary: One layout, with its logo
-      responses:
-        '200':
-          description: ok
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/LayoutResponse' }
-        '404': { $ref: '#/components/responses/Error' }
+      - $ref: '#/components/parameters/kind'
     put:
-      operationId: updateLayout
-      summary: Save over a layout
+      operationId: saveLayout
+      summary: Lay out a type of document, or save over its layout
       requestBody:
         required: true
         content:
@@ -100,54 +79,21 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/LayoutResponse' }
-        '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
     delete:
-      operationId: deleteLayout
-      summary: Delete a layout; its documents print in their type's default
-      description: 409 LAYOUT_DEFAULT_IN_USE for a layout that is the default for any type while other layouts are left.
+      operationId: resetLayout
+      summary: Drop a type's layout; its documents print in the standard layout again
       responses:
-        '204': { description: deleted }
+        '204': { description: reset }
         '404': { $ref: '#/components/responses/Error' }
-        '409': { $ref: '#/components/responses/Error' }
-
-  /document-layouts/{id}/defaults:
-    parameters:
-      - $ref: '#/components/parameters/id'
-    put:
-      operationId: setLayoutDefaults
-      summary: The document types this layout is the default for
-      description: >
-        The given types move to this layout from any other; types it was the
-        default for but are not given are left without a default (they print
-        in the shop's first layout). Credit notes follow invoices.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [kinds]
-              properties:
-                kinds:
-                  type: array
-                  items: { $ref: '#/components/schemas/LayoutKind' }
-      responses:
-        '200':
-          description: ok
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/LayoutResponse' }
-        '404': { $ref: '#/components/responses/Error' }
-        '422': { $ref: '#/components/responses/Error' }
 
 components:
   parameters:
-    id:
-      name: id
+    kind:
+      name: kind
       in: path
       required: true
-      schema: { type: string, format: uuid }
+      schema: { $ref: '#/components/schemas/LayoutKind' }
 
   responses:
     Error:
@@ -192,9 +138,8 @@ components:
 
     LayoutInput:
       type: object
-      required: [name, style, accent_color, font, logo_side, address_side]
+      required: [style, accent_color, font, logo_side, address_side]
       properties:
-        name: { type: string, maxLength: 80 }
         style: { $ref: '#/components/schemas/LayoutStyle' }
         accent_color: { type: string, pattern: '^#[0-9a-fA-F]{6}$' }
         font: { $ref: '#/components/schemas/LayoutFont' }
@@ -226,13 +171,10 @@ components:
       allOf:
         - $ref: '#/components/schemas/LayoutInput'
         - type: object
-          required: [id, default_for, logo, footer, logo_size, text_size, hidden_details, hidden_facts, hide_payment_text, show_payment_qr, created_at, updated_at]
+          required: [id, kind, logo, footer, logo_size, text_size, hidden_details, hidden_facts, hide_payment_text, show_payment_qr, created_at, updated_at]
           properties:
             id: { type: string }
-            default_for:
-              type: array
-              description: The document types it is the default for.
-              items: { $ref: '#/components/schemas/LayoutKind' }
+            kind: { $ref: '#/components/schemas/LayoutKind' }
             created_at: { type: string, format: date-time }
             updated_at: { type: string, format: date-time }
 

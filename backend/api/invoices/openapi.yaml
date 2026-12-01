@@ -305,7 +305,7 @@ paths:
       - { name: id, in: path, required: true, schema: { type: string } }
     get:
       operationId: getInvoicePdf
-      summary: The invoice or credit note as a PDF, in its layout and language
+      summary: The invoice or credit note as a PDF, in the invoices' layout and its language
       description: A draft prints with its draft mark and no number.
       responses:
         '200':
@@ -314,30 +314,6 @@ paths:
             application/pdf:
               schema: { type: string, format: binary }
         '404': { $ref: '#/components/responses/Error' }
-
-  /invoices/{id}/layout:
-    parameters:
-      - { name: id, in: path, required: true, schema: { type: string } }
-    put:
-      operationId: setInvoiceLayout
-      summary: Pick the layout an invoice prints in, also once issued (it changes only its look)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [layout_id]
-              properties:
-                layout_id: { type: string, format: uuid, nullable: true, description: null for the shop's default. }
-      responses:
-        '200':
-          description: ok
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/InvoiceResponse' }
-        '404': { $ref: '#/components/responses/Error' }
-        '422': { $ref: '#/components/responses/Error' }
 
   /invoices/{id}/send:
     parameters:
@@ -523,7 +499,6 @@ components:
         issue_date: { type: string, format: date, nullable: true, description: Empty issues on the day. }
         payment_term_days: { type: integer, minimum: 0, maximum: 365, nullable: true }
         notes: { type: string, maxLength: 5000 }
-        layout_id: { type: string, format: uuid, nullable: true, description: The layout it prints in; null for the shop's default. }
         lines:
           type: array
           maxItems: 500
@@ -597,7 +572,7 @@ components:
 
     Invoice:
       type: object
-      required: [id, number, status, external, file_name, overdue, credits_invoice_id, credits_invoice_number, payments, credit_notes, settlement, customer_id, sales_order_id, bill_to, reference, currency, prices_include_tax, language, issue_date, due_date, payment_term_days, notes, layout_id, recurring_invoice_id, lines, totals, created_at, updated_at]
+      required: [id, number, status, external, file_name, overdue, credits_invoice_id, credits_invoice_number, payments, credit_notes, settlement, customer_id, sales_order_id, bill_to, reference, currency, prices_include_tax, language, issue_date, due_date, payment_term_days, notes, recurring_invoice_id, lines, totals, created_at, updated_at]
       properties:
         id: { type: string }
         number: { type: string, description: Empty while a draft. }
@@ -628,7 +603,6 @@ components:
         due_date: { type: string, format: date, nullable: true }
         payment_term_days: { type: integer }
         notes: { type: string }
-        layout_id: { type: string, nullable: true }
         recurring_invoice_id: { type: string, nullable: true, description: The recurring invoice that made it. }
         lines:
           type: array
@@ -671,7 +645,6 @@ components:
         language: { type: string, enum: ['', en, nl, pt-BR], description: Empty follows the customer, then the shop. }
         payment_term_days: { type: integer, minimum: 0, maximum: 365, nullable: true }
         notes: { type: string, maxLength: 5000 }
-        layout_id: { type: string, format: uuid, nullable: true }
         every: { type: integer, minimum: 1, maximum: 52 }
         unit: { type: string, enum: [week, month, quarter, year] }
         start_date: { type: string, format: date, description: Tomorrow at the earliest. }
@@ -685,7 +658,7 @@ components:
 
     RecurringInvoice:
       type: object
-      required: [id, customer_id, customer_name, reference, currency, prices_include_tax, language, payment_term_days, notes, layout_id,
+      required: [id, customer_id, customer_name, reference, currency, prices_include_tax, language, payment_term_days, notes,
         every, unit, start_date, next_date, end_date, auto_send, active, ended, lines, created_at, updated_at]
       properties:
         id: { type: string }
@@ -697,7 +670,6 @@ components:
         language: { type: string }
         payment_term_days: { type: integer, nullable: true }
         notes: { type: string }
-        layout_id: { type: string, nullable: true }
         every: { type: integer }
         unit: { type: string, enum: [week, month, quarter, year] }
         start_date: { type: string, format: date }

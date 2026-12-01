@@ -16,7 +16,6 @@ export interface RecurringInput {
   language?: '' | 'en' | 'nl' | 'pt-BR'
   payment_term_days?: number | null
   notes?: string
-  layout_id?: string | null
   every: number
   unit: RecurringUnit
   start_date: string

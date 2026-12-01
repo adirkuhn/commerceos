@@ -28,7 +28,6 @@ import { openPdf } from '../documents/pdf'
 import { SendDocumentDialog } from '../documents/SendDocumentDialog'
 import { defaultMail, documentMoney } from '../documents/mailText'
 import { useCompanyName } from '../documents/useCompanyName'
-import { LayoutPicker } from '../layouts/LayoutPicker'
 import { useAutosave } from '../documents/useAutosave'
 import { SaveStatus } from '../documents/SaveStatus'
 import { DocumentLayout, LinesHeader, MetaRow, RailSection, Sheet, SheetCaption, SheetHead, lineGrid, paperInput } from '../documents/DocumentSheet'
@@ -94,7 +93,6 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
   const [validUntil, setValidUntil] = useState(() => addDays(todayISO(), DEFAULT_VALID_DAYS))
   // The quote's VAT mode; until chosen or loaded, the shop's.
   const [inclChoice, setInclChoice] = useState<boolean | null>(null)
-  const [layoutId, setLayoutId] = useState<string | null>(null)
   useEffect(() => {
     if (!saved.data) return
     setReferenceText(saved.data.reference_text)
@@ -102,7 +100,6 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
     setQuoteDate(saved.data.quote_date)
     setValidUntil(saved.data.valid_until ?? '')
     setInclChoice(saved.data.prices_include_tax)
-    setLayoutId(saved.data.layout_id ?? null)
     setFreeLines(freeLinesOf(saved.data))
   }, [saved.data])
   const [freeLines, setFreeLines] = useState<EditorFreeLine[]>([])
@@ -131,7 +128,7 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
   const { warehouses } = useWarehouses(token)
   const orders = useQuoteOrders(token, quoteId)
   const [saveError, setSaveError] = useState('')
-  const details: QuoteDetails = { referenceText, customerId: customer?.id ?? null, quoteDate, validUntil, pricesIncludeTax: incl, layoutId }
+  const details: QuoteDetails = { referenceText, customerId: customer?.id ?? null, quoteDate, validUntil, pricesIncludeTax: incl }
   const input = buildQuoteInput(details, discount, quote.lines, rowBySku, pricesIncludeTax, doc?.currency_code || settings?.default_currency || 'EUR', freeLines)
   const dirty = doc
     ? !isSameQuote(input, savedQuoteInput(doc))
@@ -207,7 +204,6 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
     setQuoteDate(todayISO())
     setValidUntil(addDays(todayISO(), DEFAULT_VALID_DAYS))
     setInclChoice(null)
-    setLayoutId(null)
     setFreeLines([])
     setSaveError('')
     setDoc(null)
@@ -381,9 +377,6 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
             </Sheet>
           }
           rail={<>
-            <RailSection title={t('documents:layoutSection')}>
-              <LayoutPicker token={token} kind="quote" value={layoutId} onChange={setLayoutId} id="quote-layout" />
-            </RailSection>
             <RailSection title={t('sheet.pricing')}>
               <DiscountField value={discountRaw ?? ''} onChange={setDiscount} />
               <button onClick={quote.clear} disabled={quote.lines.length === 0} className={action}>

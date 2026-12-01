@@ -26,7 +26,6 @@ import { STATUS_OPTIONS } from './salesOrderDisplay'
 import { salesOrderStatusLabel } from './statusLabel'
 import { useConfirm } from '../components/common/useConfirm'
 import { SaveStatus } from '../documents/SaveStatus'
-import { LayoutPicker } from '../layouts/LayoutPicker'
 import { toDraftContent } from './drafts/orderDraftContent'
 import { useOpenOrderDraft } from './drafts/useOpenOrderDraft'
 import { useOrderDraftAutosave } from './drafts/useOrderDraftAutosave'
@@ -301,11 +300,6 @@ export function CreateSalesOrderPage({ onCreate, onClose, edit, draftId = null, 
                   <textarea id="so-note" rows={2} value={draft.note} onChange={e => set('note', e.target.value)} className={input} />
                 </div>
               </RailSection>
-              {!edit && (
-                <RailSection title={t('documents:layoutSection')}>
-                  <LayoutPicker token={token ?? ''} kind="order" value={draft.layoutId ?? null} onChange={id => set('layoutId', id)} id="so-layout" />
-                </RailSection>
-              )}
               <RailSection title={t('form.shippingAddress')}>
                 <label className="flex items-center gap-1.5 text-xs text-ink-2">
                   <input type="checkbox" checked={draft.shippingSameAsBilling} onChange={e => set('shippingSameAsBilling', e.target.checked)} />

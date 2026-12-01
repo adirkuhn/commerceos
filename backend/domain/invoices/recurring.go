@@ -43,8 +43,8 @@ type RecurringLine struct {
 // and, with AutoSend, emailed to the customer. NextDate is the date of
 // the next one; a paused one (Active false) makes none.
 type Recurring struct {
-	ID               string
-	TenantID         string
+	ID         string
+	TenantID   string
 	CustomerID string
 	// CustomerName is filled in when read, for display.
 	CustomerName     string
@@ -55,7 +55,6 @@ type Recurring struct {
 	// PaymentTermDays nil takes the customer's, then the shop's.
 	PaymentTermDays *int
 	Notes           string
-	LayoutID        *string
 	Lines           []RecurringLine
 	Every           int
 	Unit            Unit
@@ -77,7 +76,6 @@ type RecurringInput struct {
 	Language         string
 	PaymentTermDays  *int
 	Notes            string
-	LayoutID         *string
 	Lines            []RecurringLine
 	Every            int
 	Unit             Unit
@@ -129,7 +127,7 @@ func (r *Recurring) Revise(in RecurringInput, customerEmail string, now time.Tim
 		lines[i] = l
 	}
 	r.CustomerID, r.Reference, r.Currency, r.PricesIncludeTax = in.CustomerID, strings.TrimSpace(in.Reference), in.Currency, in.PricesIncludeTax
-	r.Language, r.PaymentTermDays, r.Notes, r.LayoutID = in.Language, in.PaymentTermDays, strings.TrimSpace(in.Notes), in.LayoutID
+	r.Language, r.PaymentTermDays, r.Notes = in.Language, in.PaymentTermDays, strings.TrimSpace(in.Notes)
 	r.Lines, r.Every, r.Unit, r.AutoSend = lines, in.Every, in.Unit, in.AutoSend
 	if in.EndDate != nil {
 		end := dateOf(*in.EndDate)

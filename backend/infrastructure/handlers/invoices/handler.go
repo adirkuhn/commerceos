@@ -18,7 +18,6 @@ import (
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/invoices"
-	"github.com/adirkuhn/commerceos/domain/layouts"
 	"github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/pms"
 	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
@@ -41,7 +40,6 @@ type service interface {
 	CreateCreditNote(ctx context.Context, invoiceID string) (*invoices.Invoice, error)
 	FindBySalesOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error)
 	FromOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error)
-	SetLayout(ctx context.Context, id string, layoutID *string) (*invoices.Invoice, error)
 	RecordExternal(ctx context.Context, in appinvoices.ExternalInput, file *appinvoices.Upload) (*invoices.Invoice, error)
 	UpdateExternal(ctx context.Context, id string, in appinvoices.ExternalInput, file *appinvoices.Upload, dropFile bool) (*invoices.Invoice, error)
 	DeleteExternal(ctx context.Context, id string) error
@@ -215,10 +213,6 @@ func toDraftInput(r geninvoices.DraftInput) appinvoices.DraftInput {
 		CustomerID: r.CustomerId, Reference: deref(r.Reference), Currency: deref(r.Currency), Notes: deref(r.Notes),
 		PricesIncludeTax: r.PricesIncludeTax != nil && *r.PricesIncludeTax, PaymentTermDays: r.PaymentTermDays,
 	}
-	if r.LayoutId != nil {
-		id := r.LayoutId.String()
-		in.LayoutID = &id
-	}
 	if r.Language != nil {
 		in.Language = string(*r.Language)
 	}
@@ -287,7 +281,7 @@ func (h *Handler) toGen(inv invoices.Invoice) geninvoices.Invoice {
 		},
 		Reference: inv.Reference, Currency: inv.Currency, PricesIncludeTax: inv.PricesIncludeTax,
 		Language: geninvoices.InvoiceLanguage(inv.Language), IssueDate: date(inv.IssueDate), DueDate: date(inv.DueDate),
-		PaymentTermDays: inv.PaymentTermDays, Notes: inv.Notes, LayoutId: inv.LayoutID, RecurringInvoiceId: inv.RecurringID, Lines: lines,
+		PaymentTermDays: inv.PaymentTermDays, Notes: inv.Notes, RecurringInvoiceId: inv.RecurringID, Lines: lines,
 		Totals:    geninvoices.Totals{NetMinor: t.Net, VatMinor: t.VAT, GrossMinor: t.Gross, ByRate: byRate},
 		CreatedAt: inv.CreatedAt, UpdatedAt: inv.UpdatedAt,
 	}
@@ -322,21 +316,6 @@ func (h *Handler) GetInvoicePdf(c *gin.Context, id string) {
 		return
 	}
 	dochttp.WritePDF(c, f)
-}
-
-func (h *Handler) SetInvoiceLayout(c *gin.Context, id string) {
-	var req geninvoices.SetInvoiceLayoutJSONRequestBody
-	if err := c.ShouldBindJSON(&req); err != nil {
-		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
-		return
-	}
-	var layoutID *string
-	if req.LayoutId != nil {
-		v := req.LayoutId.String()
-		layoutID = &v
-	}
-	inv, err := h.svc.SetLayout(c.Request.Context(), id, layoutID)
-	h.respond(c, http.StatusOK, inv, err)
 }
 
 func (h *Handler) SendInvoice(c *gin.Context, id string) {
@@ -379,7 +358,7 @@ func fail(c *gin.Context, err error) {
 		errors.Is(err, invoices.ErrBillToMissing), errors.Is(err, invoices.ErrInvalidPaymentTerm),
 		errors.Is(err, invoices.ErrInvalidCurrency), errors.Is(err, invoices.ErrTooManyLines),
 		errors.Is(err, invoices.ErrUnknownVATCode), errors.Is(err, invoices.ErrInvalidLanguage),
-		errors.Is(err, invoices.ErrPaymentZero), errors.Is(err, invoices.ErrPaymentInFuture), errors.Is(err, layouts.ErrNotFound),
+		errors.Is(err, invoices.ErrPaymentZero), errors.Is(err, invoices.ErrPaymentInFuture),
 		errors.Is(err, invoices.ErrCreditNotNegative), errors.Is(err, invoices.ErrCreditExceedsInvoice),
 		errors.Is(err, invoices.ErrExternalNumberMissing), errors.Is(err, invoices.ErrExternalNumberTooLong),
 		errors.Is(err, invoices.ErrExternalDueBeforeDate), errors.Is(err, invoices.ErrExternalFileType):

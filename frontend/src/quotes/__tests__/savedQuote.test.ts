@@ -10,7 +10,7 @@ const row = (sku: string, price: number, sale: number | null = null): PriceListR
 })
 
 const saved: SavedQuote = {
-  id: 'q-1', number: 7, reference: 'Q-0007', reference_text: 'Sabor', quote_date: '2026-11-01', valid_until: '2026-11-15', prices_include_tax: true, layout_id: null, customer: { id: 'c-1', name: 'Ana', email: '' }, currency_code: 'EUR', discount_basis_points: 1250,
+  id: 'q-1', number: 7, reference: 'Q-0007', reference_text: 'Sabor', quote_date: '2026-11-01', valid_until: '2026-11-15', prices_include_tax: true, customer: { id: 'c-1', name: 'Ana', email: '' }, currency_code: 'EUR', discount_basis_points: 1250,
   line_count: 2, total_minor_units: 0, created_at: '', updated_at: '',
   lines: [
     { product_id: 'p-a', sku_id: 'a', quantity: 10, unit_price_minor_units: 875, line_total_minor_units: 8750 },
@@ -50,7 +50,7 @@ describe('buildQuoteInput', () => {
 
     expect(input).toEqual({
       reference_text: 'Sabor', customer_id: 'c-1', quote_date: '2026-11-01', valid_until: '2026-11-15', prices_include_tax: true,
-      discount_basis_points: 2500, currency_code: 'EUR', layout_id: null,
+      discount_basis_points: 2500, currency_code: 'EUR',
       lines: [
         { product_id: 'p-a', sku_id: 'a', quantity: 3, unit_price_minor_units: 999 },
         { product_id: 'p-b', sku_id: 'b', quantity: 2, unit_price_minor_units: 1200 },

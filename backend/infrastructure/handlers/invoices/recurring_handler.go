@@ -99,10 +99,6 @@ func bindRecurring(c *gin.Context) (invoices.RecurringInput, bool) {
 	if req.Language != nil {
 		in.Language = string(*req.Language)
 	}
-	if req.LayoutId != nil {
-		id := req.LayoutId.String()
-		in.LayoutID = &id
-	}
 	if req.EndDate != nil {
 		end := req.EndDate.Time
 		in.EndDate = &end
@@ -120,7 +116,7 @@ func toGenRecurring(r invoices.Recurring) geninvoices.RecurringInvoice {
 		lines[i] = geninvoices.RecurringLine{Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor, VatCodeId: deref(l.VATCodeID)}
 	}
 	out := geninvoices.RecurringInvoice{Id: r.ID, CustomerId: r.CustomerID, CustomerName: r.CustomerName, Reference: r.Reference, Currency: r.Currency,
-		PricesIncludeTax: r.PricesIncludeTax, Language: r.Language, PaymentTermDays: r.PaymentTermDays, Notes: r.Notes, LayoutId: r.LayoutID,
+		PricesIncludeTax: r.PricesIncludeTax, Language: r.Language, PaymentTermDays: r.PaymentTermDays, Notes: r.Notes,
 		Every: r.Every, Unit: geninvoices.RecurringInvoiceUnit(r.Unit), StartDate: openapi_types.Date{Time: r.StartDate},
 		NextDate: openapi_types.Date{Time: r.NextDate}, AutoSend: r.AutoSend, Active: r.Active, Ended: r.Ended(), Lines: lines,
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}

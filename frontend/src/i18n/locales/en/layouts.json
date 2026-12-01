@@ -1,23 +1,11 @@
 {
   "title": "Document layouts",
-  "intro": "How your quotes, order confirmations, invoices and credit notes look. Pick a default layout for each type; a document can still pick another.",
-  "none": "No layouts yet: documents use the Classic look until you add one.",
-  "default": "Default",
-  "makeDefault": "Make default",
-  "edit": "Edit {{name}}",
-  "delete": "Delete layout",
-  "deleteNamed": "Delete {{name}}",
-  "deleteTitle": "Delete {{name}}?",
-  "deleteMessage": "Documents that use it switch to the default layout.",
-  "deleteFailed": "The layout could not be deleted.",
+  "intro": "How your quotes, order confirmations and invoices look. Each type has its own layout; credit notes print like invoices. A type you have not customised prints in the standard layout.",
   "loadFailed": "The layouts could not be loaded.",
   "saveFailed": "The layout could not be saved.",
-  "startFrom": "New layout",
-  "newTitle": "New layout",
   "back": "Document layouts",
   "save": "Save layout",
   "saving": "Saving…",
-  "name": "Name",
   "style": "Style",
   "styles": {
     "classic": "Classic",
@@ -58,10 +46,6 @@
   "preview": "Preview",
   "previewLoading": "Drawing the preview…",
   "previewFailed": "The preview could not be drawn.",
-  "picker": "Layout",
-  "editLayouts": "Edit layouts",
-  "makeLayout": "Make a layout",
-  "shopDefaultNamed": "Default ({{name}})",
   "sections": {
     "look": "Look",
     "logo": "Logo",
@@ -98,13 +82,25 @@
   "paymentText": "End invoices with how to pay",
   "paymentTextHelp": "The amount, due date and your IBAN, under the notes.",
   "openPdf": "Open as PDF",
-  "previewSample": "A sample invoice in this layout",
-  "defaultFor": "Default for",
-  "kinds": {
-    "quote": "Quotes",
-    "order": "Orders",
-    "invoice": "Invoices"
-  },
   "paymentQr": "Payment QR code",
-  "paymentQrHelp": "Customers scan it with their banking app to pay: on invoices in euro, with your IBAN filled in under Company."
+  "paymentQrHelp": "Customers scan it with their banking app to pay: on invoices in euro, with your IBAN filled in under Company.",
+  "titles": {
+    "quote": "Quote layout",
+    "order": "Sales order layout",
+    "invoice": "Sales invoice layout"
+  },
+  "own": "Your own layout",
+  "standard": "Standard layout",
+  "customise": "Customise",
+  "editNamed": "Edit {{name}}",
+  "reset": "Reset to standard",
+  "resetNamed": "Reset {{name}} to standard",
+  "resetTitle": "Reset {{name}}?",
+  "resetMessage": "Its documents print in the standard layout again.",
+  "resetFailed": "The layout could not be reset.",
+  "samples": {
+    "quote": "A sample quote in this layout",
+    "order": "A sample order confirmation in this layout",
+    "invoice": "A sample invoice in this layout"
+  }
 }

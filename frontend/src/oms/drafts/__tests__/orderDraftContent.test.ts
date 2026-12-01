@@ -74,12 +74,3 @@ describe('draftFromContent', () => {
     expect(back.shipping).toEqual({ city: 'Delft' })
   })
 })
-
-describe('a chosen layout', () => {
-  it('goes with the order and comes back with the draft', () => {
-    const c = toDraftContent(draft({ layoutId: 'l-2' }), ctx)
-    expect(c.layout_id).toBe('l-2')
-    expect(draftFromContent(c, new Map()).layoutId).toBe('l-2')
-    expect(toDraftContent(draft({ layoutId: null }), ctx).layout_id).toBeUndefined()
-  })
-})

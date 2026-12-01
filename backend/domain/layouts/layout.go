@@ -1,7 +1,8 @@
-// Package layouts is how a shop's documents (invoices, credit notes,
-// quotes) look on paper: a style, an accent colour, a font, where the logo
-// and the customer's address go, and a footer. A shop keeps a few and
-// marks one as its default; each document may pick its own.
+// Package layouts is how a shop's documents look on paper: a style, an
+// accent colour, a font, where the logo and the customer's address go, and
+// a footer. A shop has at most one layout per type of document (quotes,
+// sales orders, invoices); a type without one prints in the standard
+// layout.
 package layouts
 
 import (
@@ -16,14 +17,11 @@ import (
 
 const (
 	MaxLogoBytes    = 512 << 10
-	maxNameLength   = 80
 	maxFooterLength = 500
 )
 
 var (
 	ErrNotFound      = errs.New("LAYOUT_NOT_FOUND", "layout not found")
-	ErrNameRequired  = errs.New("LAYOUT_NAME_REQUIRED", "a layout needs a name")
-	ErrNameTooLong   = errs.New("LAYOUT_NAME_TOO_LONG", "a layout's name can be at most 80 characters")
 	ErrInvalidStyle  = errs.New("LAYOUT_INVALID_STYLE", "unknown layout style")
 	ErrInvalidColor  = errs.New("LAYOUT_INVALID_COLOR", "the accent colour must look like #1a2b3c")
 	ErrInvalidFont   = errs.New("LAYOUT_INVALID_FONT", "unknown font")
@@ -31,8 +29,7 @@ var (
 	ErrFooterTooLong = errs.New("LAYOUT_FOOTER_TOO_LONG", "the footer can be at most 500 characters")
 	ErrInvalidLogo   = errs.New("LAYOUT_INVALID_LOGO", "a logo is a PNG or JPEG image")
 	ErrLogoTooLarge  = errs.New("LAYOUT_LOGO_TOO_LARGE", "a logo can be at most 512 KB")
-	ErrLastLayout    = errs.New("LAYOUT_DEFAULT_IN_USE", "a default layout cannot be deleted; make another one the default for its documents first")
-	ErrInvalidKind   = errs.New("LAYOUT_INVALID_KIND", "a layout is the default for quotes, orders or invoices")
+	ErrInvalidKind   = errs.New("LAYOUT_INVALID_KIND", "a layout is for quotes, orders or invoices")
 )
 
 // Style is the page's arrangement.
@@ -70,9 +67,10 @@ type Logo struct {
 }
 
 type Layout struct {
-	ID          string
-	TenantID    string
-	Name        string
+	ID       string
+	TenantID string
+	// Kind is the type of document it is for.
+	Kind        Kind
 	Style       Style
 	AccentColor string
 	Font        Font
@@ -94,15 +92,12 @@ type Layout struct {
 	// ShowPaymentQR prints a SEPA payment QR code on invoices that can be
 	// paid by bank transfer.
 	ShowPaymentQR bool
-	// Defaults are the document types this layout is the default for.
-	Defaults  []Kind
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 // Input is a layout's editable content.
 type Input struct {
-	Name        string
 	Style       Style
 	AccentColor string
 	Font        Font
@@ -122,8 +117,12 @@ type Input struct {
 
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
-func New(tenantID string, in Input, now time.Time) (*Layout, error) {
-	l := &Layout{TenantID: tenantID, CreatedAt: now}
+// New is the layout for documents of kind k.
+func New(tenantID string, k Kind, in Input, now time.Time) (*Layout, error) {
+	if err := k.Check(); err != nil {
+		return nil, err
+	}
+	l := &Layout{TenantID: tenantID, Kind: k, CreatedAt: now}
 	if err := l.Revise(in, now); err != nil {
 		return nil, err
 	}
@@ -132,12 +131,8 @@ func New(tenantID string, in Input, now time.Time) (*Layout, error) {
 
 // Revise replaces the layout's content; refused content changes nothing.
 func (l *Layout) Revise(in Input, now time.Time) error {
-	name, footer := strings.TrimSpace(in.Name), strings.TrimSpace(in.Footer)
+	footer := strings.TrimSpace(in.Footer)
 	switch {
-	case name == "":
-		return ErrNameRequired
-	case utf8.RuneCountInString(name) > maxNameLength:
-		return ErrNameTooLong
 	case in.Style != StyleClassic && in.Style != StyleModern && in.Style != StyleCompact:
 		return ErrInvalidStyle
 	case !hexColor.MatchString(in.AccentColor):
@@ -161,7 +156,7 @@ func (l *Layout) Revise(in Input, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	l.Name, l.Style, l.AccentColor, l.Font = name, in.Style, strings.ToLower(in.AccentColor), in.Font
+	l.Style, l.AccentColor, l.Font = in.Style, strings.ToLower(in.AccentColor), in.Font
 	l.LogoSize, l.TextSize, l.HiddenDetails, l.HiddenFacts, l.HidePaymentText = logoSize, textSize, details, facts, in.HidePaymentText
 	l.ShowPaymentQR = in.ShowPaymentQR
 	l.LogoSide, l.AddressSide, l.Footer, l.Logo = in.LogoSide, in.AddressSide, footer, in.Logo
@@ -171,18 +166,18 @@ func (l *Layout) Revise(in Input, now time.Time) error {
 
 func validSide(s Side) bool { return s == Left || s == Right }
 
-// Presets are the layouts a shop starts from, one per style. The first is
-// what documents use while a shop has none of its own.
+// Presets are the styles a shop starts a layout from, one per style. The
+// first is the standard layout.
 func Presets() []Input {
 	return []Input{
-		{Name: "Classic", Style: StyleClassic, AccentColor: "#1f2937", Font: FontSerif, LogoSide: Right, AddressSide: Left},
-		{Name: "Modern", Style: StyleModern, AccentColor: "#0f766e", Font: FontSans, LogoSide: Left, AddressSide: Left},
-		{Name: "Compact", Style: StyleCompact, AccentColor: "#4b5563", Font: FontSans, LogoSide: Right, AddressSide: Left},
+		{Style: StyleClassic, AccentColor: "#1f2937", Font: FontSerif, LogoSide: Right, AddressSide: Left},
+		{Style: StyleModern, AccentColor: "#0f766e", Font: FontSans, LogoSide: Left, AddressSide: Left},
+		{Style: StyleCompact, AccentColor: "#4b5563", Font: FontSans, LogoSide: Right, AddressSide: Left},
 	}
 }
 
-// Kind is a type of document a layout can be the default for. A credit
-// note prints as an invoice.
+// Kind is a type of document a layout is for. A credit note prints as an
+// invoice.
 type Kind string
 
 const (
@@ -194,68 +189,40 @@ const (
 // Kinds are every kind, in the order they are shown.
 var Kinds = []Kind{KindQuote, KindOrder, KindInvoice}
 
-// IsDefaultFor reports whether the layout is the default for k.
-func (l Layout) IsDefaultFor(k Kind) bool {
-	for _, d := range l.Defaults {
-		if d == k {
-			return true
-		}
+// Check refuses a kind that is not a quote, order or invoice.
+func (k Kind) Check() error {
+	switch k {
+	case KindQuote, KindOrder, KindInvoice:
+		return nil
 	}
-	return false
+	return ErrInvalidKind
 }
 
-// CheckKinds checks a set of kinds and returns it without repeats, in the
-// order of Kinds.
-func CheckKinds(in []Kind) ([]Kind, error) {
-	seen := map[Kind]bool{}
-	for _, k := range in {
-		if k != KindQuote && k != KindOrder && k != KindInvoice {
-			return nil, ErrInvalidKind
-		}
-		seen[k] = true
-	}
-	out := []Kind{}
-	for _, k := range Kinds {
-		if seen[k] {
-			out = append(out, k)
-		}
-	}
-	return out, nil
-}
-
-// Resolve is the layout a document of kind k is printed with: its own
-// when it still exists, else the default for its kind, else the shop's
-// first layout, else the first preset.
-func Resolve(all []Layout, chosen *string, k Kind) Layout {
-	if chosen != nil {
-		for _, l := range all {
-			if l.ID == *chosen {
-				return l
-			}
-		}
-	}
-	for _, l := range all {
-		if l.IsDefaultFor(k) {
-			return l
-		}
-	}
-	if len(all) > 0 {
-		return all[0]
-	}
+// Standard is the layout of a type the shop has not laid out: the first
+// preset.
+func Standard(k Kind) Layout {
 	p := Presets()[0]
-	return Layout{Name: p.Name, Style: p.Style, AccentColor: p.AccentColor, Font: p.Font, LogoSide: p.LogoSide, AddressSide: p.AddressSide,
+	return Layout{Kind: k, Style: p.Style, AccentColor: p.AccentColor, Font: p.Font, LogoSide: p.LogoSide, AddressSide: p.AddressSide,
 		LogoSize: LogoMedium, TextSize: TextNormal}
 }
 
-// Repository stores a shop's layouts; Create assigns ID. List is by name.
-// SetDefaults makes a layout the default for exactly kinds: those kinds
-// move to it from any other layout, and kinds it held but is not given
-// are left without a default.
+// For is the layout documents of kind k print in: the shop's own for that
+// kind, else the standard one.
+func For(all []Layout, k Kind) Layout {
+	for _, l := range all {
+		if l.Kind == k {
+			return l
+		}
+	}
+	return Standard(k)
+}
+
+// Repository stores a shop's layouts, at most one per kind. List is in the
+// order of Kinds; Create assigns ID.
 type Repository interface {
 	List(ctx context.Context) ([]Layout, error)
-	Get(ctx context.Context, id string) (*Layout, error)
+	ByKind(ctx context.Context, k Kind) (*Layout, error)
 	Create(ctx context.Context, l *Layout) error
 	Update(ctx context.Context, l *Layout) error
-	Delete(ctx context.Context, id string) error
-	SetDefaults(ctx context.Context, id string, kinds []Kind) error
+	Delete(ctx context.Context, k Kind) error
 }

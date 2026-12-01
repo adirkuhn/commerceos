@@ -56,7 +56,6 @@ describe('ExternalInvoiceEditor', () => {
       lines: [{ description: 'Catering', quantity_milli: 1000, unit_price_minor: 10000, vat_code_id: 'v21', product_id: null, sku_id: null }],
     })
     expect(input).not.toHaveProperty('issue_date')
-    expect(input).not.toHaveProperty('layout_id')
     expect(sent).toBe(file)
   })
 

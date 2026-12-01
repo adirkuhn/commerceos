@@ -122,7 +122,7 @@ paths:
   /quotes/{id}/pdf:
     get:
       operationId: getQuotePdf
-      summary: The quote as a PDF, in its layout and the customer's language
+      summary: The quote as a PDF, in the quotes' layout and the customer's language
       parameters:
         - $ref: '#/components/parameters/id'
       responses:
@@ -267,7 +267,6 @@ components:
           type: string
           pattern: '^[A-Z]{3}$'
           description: Required once the quote has lines.
-        layout_id: { type: string, format: uuid, nullable: true, description: The layout it prints in; null for the shop's default. }
         lines:
           type: array
           maxItems: 500
@@ -325,10 +324,9 @@ components:
       allOf:
         - $ref: '#/components/schemas/QuoteSummary'
         - type: object
-          required: [lines, prices_include_tax, layout_id]
+          required: [lines, prices_include_tax]
           properties:
             prices_include_tax: { type: boolean }
-            layout_id: { type: string, nullable: true }
             lines:
               type: array
               items: { $ref: '#/components/schemas/QuoteLine' }

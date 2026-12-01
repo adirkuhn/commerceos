@@ -1,23 +1,11 @@
 {
   "title": "Documentopmaak",
-  "intro": "Hoe je offertes, orderbevestigingen, facturen en creditfacturen eruitzien. Kies per soort een standaardopmaak; een document kan nog een andere kiezen.",
-  "none": "Nog geen opmaak: documenten gebruiken de klassieke stijl tot je er een toevoegt.",
-  "default": "Standaard",
-  "makeDefault": "Maak standaard",
-  "edit": "{{name}} bewerken",
-  "delete": "Opmaak verwijderen",
-  "deleteNamed": "{{name}} verwijderen",
-  "deleteTitle": "{{name}} verwijderen?",
-  "deleteMessage": "Documenten die deze gebruiken gaan over op de standaardopmaak.",
-  "deleteFailed": "De opmaak kon niet worden verwijderd.",
+  "intro": "Hoe je offertes, orderbevestigingen en facturen eruitzien. Elke soort heeft een eigen opmaak; creditfacturen zien eruit als facturen. Een soort die je niet hebt aangepast gebruikt de standaardopmaak.",
   "loadFailed": "De opmaak kon niet worden geladen.",
   "saveFailed": "De opmaak kon niet worden opgeslagen.",
-  "startFrom": "Nieuwe opmaak",
-  "newTitle": "Nieuwe opmaak",
   "back": "Documentopmaak",
   "save": "Opmaak opslaan",
   "saving": "Opslaan…",
-  "name": "Naam",
   "style": "Stijl",
   "styles": {
     "classic": "Klassiek",
@@ -58,10 +46,6 @@
   "preview": "Voorbeeld",
   "previewLoading": "Voorbeeld maken…",
   "previewFailed": "Het voorbeeld kon niet worden gemaakt.",
-  "picker": "Opmaak",
-  "editLayouts": "Opmaak bewerken",
-  "makeLayout": "Opmaak maken",
-  "shopDefaultNamed": "Standaard ({{name}})",
   "sections": {
     "look": "Uiterlijk",
     "logo": "Logo",
@@ -98,13 +82,25 @@
   "paymentText": "Facturen eindigen met hoe te betalen",
   "paymentTextHelp": "Het bedrag, de vervaldatum en je IBAN, onder de notities.",
   "openPdf": "Openen als PDF",
-  "previewSample": "Een voorbeeldfactuur in deze opmaak",
-  "defaultFor": "Standaard voor",
-  "kinds": {
-    "quote": "Offertes",
-    "order": "Orders",
-    "invoice": "Facturen"
-  },
   "paymentQr": "Betaal-QR-code",
-  "paymentQrHelp": "Klanten scannen hem met hun bankapp om te betalen: op facturen in euro, als je IBAN bij Bedrijf is ingevuld."
+  "paymentQrHelp": "Klanten scannen hem met hun bankapp om te betalen: op facturen in euro, als je IBAN bij Bedrijf is ingevuld.",
+  "titles": {
+    "quote": "Opmaak offertes",
+    "order": "Opmaak verkooporders",
+    "invoice": "Opmaak verkoopfacturen"
+  },
+  "own": "Je eigen opmaak",
+  "standard": "Standaardopmaak",
+  "customise": "Aanpassen",
+  "editNamed": "{{name}} bewerken",
+  "reset": "Terug naar standaard",
+  "resetNamed": "{{name}} terugzetten naar standaard",
+  "resetTitle": "{{name}} terugzetten?",
+  "resetMessage": "De documenten gebruiken weer de standaardopmaak.",
+  "resetFailed": "De opmaak kon niet worden teruggezet.",
+  "samples": {
+    "quote": "Een voorbeeldofferte in deze opmaak",
+    "order": "Een voorbeeldorderbevestiging in deze opmaak",
+    "invoice": "Een voorbeeldfactuur in deze opmaak"
+  }
 }

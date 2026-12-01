@@ -49,8 +49,6 @@ export interface QuoteDetails {
   quoteDate: string
   validUntil: string
   pricesIncludeTax: boolean
-  // null prints in the shop's default layout.
-  layoutId?: string | null
 }
 
 /** A price moved between incl. and excl. VAT at rate (basis points). */
@@ -85,7 +83,7 @@ export function buildQuoteInput(
   return {
     reference_text: details.referenceText.trim(), customer_id: details.customerId, quote_date: details.quoteDate,
     valid_until: details.validUntil || null, prices_include_tax: details.pricesIncludeTax,
-    discount_basis_points: Math.round(discountPercent * 100), currency_code: currency || undefined, layout_id: details.layoutId ?? null, lines: all,
+    discount_basis_points: Math.round(discountPercent * 100), currency_code: currency || undefined, lines: all,
   }
 }
 
@@ -93,7 +91,6 @@ export function savedQuoteInput(q: SavedQuote): QuoteInput {
   return {
     reference_text: q.reference_text, customer_id: q.customer?.id ?? null, quote_date: q.quote_date, valid_until: q.valid_until,
     prices_include_tax: q.prices_include_tax, discount_basis_points: q.discount_basis_points, currency_code: q.currency_code || undefined,
-    layout_id: q.layout_id ?? null,
     lines: q.lines.map(l => l.sku_id
       ? { product_id: l.product_id, sku_id: l.sku_id, quantity: l.quantity, unit_price_minor_units: l.unit_price_minor_units }
       : { description: l.description ?? '', vat_code_id: l.vat_code_id ?? null, quantity: l.quantity, unit_price_minor_units: l.unit_price_minor_units }),
@@ -102,7 +99,7 @@ export function savedQuoteInput(q: SavedQuote): QuoteInput {
 
 /** Unsaved changes check; currency follows the lines, so it's left out. */
 export function isSameQuote(a: QuoteInput, b: QuoteInput): boolean {
-  const key = (q: QuoteInput) => JSON.stringify([q.reference_text, q.customer_id ?? null, q.quote_date, q.valid_until, q.prices_include_tax, q.discount_basis_points, q.layout_id ?? null,
+  const key = (q: QuoteInput) => JSON.stringify([q.reference_text, q.customer_id ?? null, q.quote_date, q.valid_until, q.prices_include_tax, q.discount_basis_points,
     q.lines.map(l => [l.product_id ?? '', l.sku_id ?? '', l.description ?? '', l.vat_code_id ?? null, l.quantity, l.unit_price_minor_units])])
   return key(a) === key(b)
 }

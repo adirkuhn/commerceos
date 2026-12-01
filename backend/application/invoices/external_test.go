@@ -202,15 +202,6 @@ func TestExternalOriginal(t *testing.T) {
 	assert.ErrorIs(t, err, invoices.ErrExternalNoFile)
 }
 
-func TestExternal_NoLayoutChange(t *testing.T) {
-	d, files := newDeps(), newMemFiles()
-	inv, err := d.external(t, files).RecordExternal(shopCtx(), externalInput(), nil)
-	require.NoError(t, err)
-
-	_, err = d.service(t).SetLayout(shopCtx(), inv.ID, str("layout-1"))
-	assert.ErrorIs(t, err, invoices.ErrExternalNotHere)
-}
-
 func pngBytes() []byte {
 	return []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89")
 }

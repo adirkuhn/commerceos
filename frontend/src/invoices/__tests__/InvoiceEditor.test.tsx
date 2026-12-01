@@ -19,7 +19,6 @@ vi.mock('../../bookkeeping/api', () => ({
 vi.mock('../../settings/hooks/useTenantSettings', () => ({ useTenantSettings: () => ({ settings: { default_currency: 'EUR' } }) }))
 vi.mock('../../search/api', () => ({ globalSearch: vi.fn() }))
 
-vi.mock('../../layouts/api', () => ({ listLayouts: vi.fn(async () => []) }))
 import * as api from '../api'
 import { InvoiceEditor } from '../InvoiceEditor'
 

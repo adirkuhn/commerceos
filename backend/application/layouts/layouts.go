@@ -3,6 +3,7 @@ package layouts
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -15,8 +16,7 @@ import (
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
-// Service keeps a shop's layouts. The first layout a shop makes is its
-// default; the default cannot be deleted while others are left.
+// Service keeps a shop's layouts, at most one per type of document.
 type Service struct {
 	db     *gorm.DB
 	repo   layouts.Repository
@@ -28,6 +28,8 @@ func NewService(db *gorm.DB, repo layouts.Repository, outbox eventrecord.Enqueue
 	return &Service{db: db, repo: repo, outbox: outbox, now: func() time.Time { return time.Now().UTC() }}
 }
 
+// List is the shop's own layouts, in the order of layouts.Kinds; a kind
+// left out prints in the standard layout.
 func (s *Service) List(ctx context.Context) ([]layouts.Layout, error) {
 	var out []layouts.Layout
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
@@ -41,53 +43,27 @@ func (s *Service) List(ctx context.Context) ([]layouts.Layout, error) {
 	return out, nil
 }
 
-func (s *Service) Get(ctx context.Context, id string) (*layouts.Layout, error) {
-	var out *layouts.Layout
-	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
-		var err error
-		out, err = s.repo.Get(ctx, id)
-		return err
-	})
+// Save lays out documents of kind k: it makes the kind's layout, or saves
+// over it.
+func (s *Service) Save(ctx context.Context, k layouts.Kind, in layouts.Input) (*layouts.Layout, error) {
+	fresh, err := layouts.New(tenant.IDFromContext(ctx), k, in, s.now())
 	if err != nil {
-		return nil, fmt.Errorf("getLayout: %w", err)
+		return nil, fmt.Errorf("saveLayout: %w", err)
 	}
-	return out, nil
-}
-
-func (s *Service) Create(ctx context.Context, in layouts.Input) (*layouts.Layout, error) {
-	l, err := layouts.New(tenant.IDFromContext(ctx), in, s.now())
-	if err != nil {
-		return nil, fmt.Errorf("createLayout: %w", err)
-	}
+	var l *layouts.Layout
 	err = tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
-		existing, err := s.repo.List(ctx)
-		if err != nil {
-			return err
-		}
-		if err := s.repo.Create(ctx, l); err != nil {
-			return err
-		}
-		if len(existing) == 0 {
-			if err := s.repo.SetDefaults(ctx, l.ID, layouts.Kinds); err != nil {
+		existing, err := s.repo.ByKind(ctx, k)
+		switch {
+		case errors.Is(err, layouts.ErrNotFound):
+			l = fresh
+			if err := s.repo.Create(ctx, l); err != nil {
 				return err
 			}
-			l.Defaults = append([]layouts.Kind(nil), layouts.Kinds...)
-		}
-		return eventrecord.Record(ctx, s.outbox, events.LayoutCreated, l.ID, eventrecord.Data{"name": l.Name, "style": string(l.Style), "default_for": joined(l.Defaults)})
-	})
-	if err != nil {
-		return nil, fmt.Errorf("createLayout: %w", err)
-	}
-	return l, nil
-}
-
-func (s *Service) Update(ctx context.Context, id string, in layouts.Input) (*layouts.Layout, error) {
-	var l *layouts.Layout
-	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
-		var err error
-		if l, err = s.repo.Get(ctx, id); err != nil {
+			return eventrecord.Record(ctx, s.outbox, events.LayoutCreated, l.ID, eventrecord.Data{"kind": string(k), "style": string(l.Style)})
+		case err != nil:
 			return err
 		}
+		l = existing
 		before := *l
 		if err := l.Revise(in, s.now()); err != nil {
 			return err
@@ -96,7 +72,6 @@ func (s *Service) Update(ctx context.Context, id string, in layouts.Input) (*lay
 			return err
 		}
 		return eventrecord.Record(ctx, s.outbox, events.LayoutUpdated, l.ID, eventrecord.NewChanges().
-			Set("name", before.Name, l.Name).
 			Set("style", string(before.Style), string(l.Style)).
 			Set("accent_color", before.AccentColor, l.AccentColor).
 			Set("font", string(before.Font), string(l.Font)).
@@ -112,64 +87,31 @@ func (s *Service) Update(ctx context.Context, id string, in layouts.Input) (*lay
 			Set("show_payment_qr", before.ShowPaymentQR, l.ShowPaymentQR))
 	})
 	if err != nil {
-		return nil, fmt.Errorf("updateLayout: %w", err)
+		return nil, fmt.Errorf("saveLayout: %w", err)
 	}
 	return l, nil
 }
 
-func (s *Service) Delete(ctx context.Context, id string) error {
+// Reset drops the shop's layout for kind k: its documents print in the
+// standard layout again.
+func (s *Service) Reset(ctx context.Context, k layouts.Kind) error {
+	if err := k.Check(); err != nil {
+		return fmt.Errorf("resetLayout: %w", err)
+	}
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
-		all, err := s.repo.List(ctx)
+		l, err := s.repo.ByKind(ctx, k)
 		if err != nil {
 			return err
 		}
-		var target *layouts.Layout
-		for i := range all {
-			if all[i].ID == id {
-				target = &all[i]
-			}
-		}
-		if target == nil {
-			return layouts.ErrNotFound
-		}
-		if len(target.Defaults) > 0 && len(all) > 1 {
-			return layouts.ErrLastLayout
-		}
-		if err := s.repo.Delete(ctx, id); err != nil {
+		if err := s.repo.Delete(ctx, k); err != nil {
 			return err
 		}
-		return eventrecord.Record(ctx, s.outbox, events.LayoutDeleted, id, eventrecord.Data{"name": target.Name})
+		return eventrecord.Record(ctx, s.outbox, events.LayoutDeleted, l.ID, eventrecord.Data{"kind": string(k)})
 	})
 	if err != nil {
-		return fmt.Errorf("deleteLayout: %w", err)
+		return fmt.Errorf("resetLayout: %w", err)
 	}
 	return nil
-}
-
-// SetDefaults makes the layout the default for exactly kinds (quote,
-// order, invoice); kinds it held but is not given are left without one.
-func (s *Service) SetDefaults(ctx context.Context, id string, kinds []layouts.Kind) (*layouts.Layout, error) {
-	kinds, err := layouts.CheckKinds(kinds)
-	if err != nil {
-		return nil, fmt.Errorf("setLayoutDefaults: %w", err)
-	}
-	var l *layouts.Layout
-	err = tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
-		var err error
-		if l, err = s.repo.Get(ctx, id); err != nil {
-			return err
-		}
-		before := joined(l.Defaults)
-		if err := s.repo.SetDefaults(ctx, id, kinds); err != nil {
-			return err
-		}
-		l.Defaults = kinds
-		return eventrecord.Record(ctx, s.outbox, events.LayoutDefaultsChanged, id, eventrecord.NewChanges().Set("default_for", before, joined(kinds)))
-	})
-	if err != nil {
-		return nil, fmt.Errorf("setLayoutDefaults: %w", err)
-	}
-	return l, nil
 }
 
 // joined writes a set of options as one comma-separated value.

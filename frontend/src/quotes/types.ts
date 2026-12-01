@@ -49,8 +49,6 @@ export interface SavedQuoteLine {
 
 export interface SavedQuote extends SavedQuoteSummary {
   prices_include_tax: boolean
-  // The layout it prints in; null for the shop's default.
-  layout_id: string | null
   lines: SavedQuoteLine[]
 }
 
@@ -62,7 +60,6 @@ export interface QuoteInput {
   customer_id?: string | null
   discount_basis_points: number
   currency_code?: string
-  layout_id?: string | null
   lines: QuoteInputLine[]
 }
 

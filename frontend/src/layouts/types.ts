@@ -19,7 +19,6 @@ export interface LayoutLogo {
 }
 
 export interface LayoutInput {
-  name: string
   style: LayoutStyle
   accent_color: string
   font: LayoutFont
@@ -38,10 +37,11 @@ export interface LayoutInput {
   show_payment_qr?: boolean
 }
 
+// A type of document's own layout; a type without one prints in the
+// standard layout.
 export interface Layout extends LayoutInput {
   id: string
-  // The document types it is the default for.
-  default_for: LayoutKind[]
+  kind: LayoutKind
   created_at: string
   updated_at: string
 }
@@ -59,7 +59,7 @@ export function withOptions(input: LayoutInput): Required<LayoutInput> {
   }
 }
 
-// A document type a layout can be the default for; credit notes print as invoices.
+// A type of document a layout is for; credit notes print as invoices.
 export type LayoutKind = 'quote' | 'order' | 'invoice'
 
 export const LAYOUT_KINDS: LayoutKind[] = ['quote', 'order', 'invoice']

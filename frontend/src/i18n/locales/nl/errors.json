@@ -542,8 +542,6 @@
   "DOCUMENT_NO_EMAIL": "Koppel eerst een e-mailaccount bij Instellingen → Koppelingen.",
   "DOCUMENT_SEND_FAILED": "De mailserver heeft de e-mail niet aangenomen. Controleer de e-mailkoppeling en probeer het opnieuw.",
   "LAYOUT_NOT_FOUND": "Deze opmaak bestaat niet meer.",
-  "LAYOUT_NAME_REQUIRED": "Geef de opmaak een naam.",
-  "LAYOUT_NAME_TOO_LONG": "De naam van een opmaak mag maximaal 80 tekens zijn.",
   "LAYOUT_INVALID_STYLE": "Kies een van de stijlen.",
   "LAYOUT_INVALID_COLOR": "Kies een kleur zoals #1a2b3c.",
   "LAYOUT_INVALID_FONT": "Kies een van de lettertypes.",
@@ -551,7 +549,6 @@
   "LAYOUT_FOOTER_TOO_LONG": "De voettekst mag maximaal 500 tekens zijn.",
   "LAYOUT_INVALID_LOGO": "Een logo is een PNG- of JPEG-afbeelding.",
   "LAYOUT_LOGO_TOO_LARGE": "Het logo mag maximaal 512 KB zijn.",
-  "LAYOUT_DEFAULT_IN_USE": "Deze opmaak is de standaard voor sommige documenten. Maak eerst een andere opmaak hun standaard.",
   "RECURRING_INVOICE_NOT_FOUND": "Deze periodieke factuur bestaat niet meer.",
   "RECURRING_INVOICE_CUSTOMER_REQUIRED": "Kies voor welke klant het is.",
   "RECURRING_INVOICE_NO_LINES": "Voeg minstens één regel toe.",
@@ -574,5 +571,5 @@
   "LAYOUT_INVALID_TEXT_SIZE": "Kies kleine, normale of grote tekst.",
   "LAYOUT_INVALID_DETAIL": "Een van de bedrijfsgegevens is onbekend.",
   "LAYOUT_INVALID_FACT": "Een van de documentgegevens is onbekend.",
-  "LAYOUT_INVALID_KIND": "Een opmaak is de standaard voor offertes, orders of facturen."
+  "LAYOUT_INVALID_KIND": "Een opmaak is voor offertes, orders of facturen."
 }

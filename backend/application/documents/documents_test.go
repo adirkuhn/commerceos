@@ -136,13 +136,12 @@ type fixture struct {
 
 func setup(t *testing.T) fixture {
 	day := time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC)
-	modern := "l-modern"
 	f := fixture{r: &renderer{}, mail: &mailer{}, outbox: &eventrecordtest.Outbox{}}
 	f.svc = appdocuments.NewService(appdocuments.Deps{
 		DB: mockDB(t),
 		Invoices: stubInvoices{
-			"inv-1":   {ID: "inv-1", Number: "2026-0001", Status: invoices.Issued, Language: "nl", IssueDate: &day, LayoutID: &modern, Currency: "EUR", BillTo: invoices.BillTo{Name: "Jan Voorbeeld", Email: "billing@example.com"}},
-			"ext-1":   {ID: "ext-1", External: true, Number: "2026-0001", Status: invoices.Issued, Language: "nl", IssueDate: &day, LayoutID: &modern, Currency: "EUR", BillTo: invoices.BillTo{Name: "Jan Voorbeeld", Email: "billing@example.com"}},
+			"inv-1":   {ID: "inv-1", Number: "2026-0001", Status: invoices.Issued, Language: "nl", IssueDate: &day, Currency: "EUR", BillTo: invoices.BillTo{Name: "Jan Voorbeeld", Email: "billing@example.com"}},
+			"ext-1":   {ID: "ext-1", External: true, Number: "2026-0001", Status: invoices.Issued, Language: "nl", IssueDate: &day, Currency: "EUR", BillTo: invoices.BillTo{Name: "Jan Voorbeeld", Email: "billing@example.com"}},
 			"inv-dft": {ID: "inv-dft", Status: invoices.Draft},
 		},
 		Quotes: stubQuotes{
@@ -161,7 +160,7 @@ func setup(t *testing.T) fixture {
 			Billing:   customersDomain.Address{Company: "Beispiel GmbH", FirstName: "Jan", LastName: "Voorbeeld", Address1: "Marktplatz 2", Postcode: "10115", City: "Berlin"},
 			Invoicing: customersDomain.Invoicing{Language: "pt-BR"}}},
 		Company: stubCompany{}, Shop: stubShop{},
-		Layouts:  stubLayouts{{ID: "l-classic", Name: "Classic", Defaults: []layouts.Kind{layouts.KindQuote, layouts.KindInvoice}}, {ID: modern, Name: "Modern", Defaults: []layouts.Kind{layouts.KindOrder}}},
+		Layouts:  stubLayouts{{ID: "l-order", Kind: layouts.KindOrder}, {ID: "l-invoice", Kind: layouts.KindInvoice}},
 		Renderer: f.r, Mailer: f.mail, Outbox: f.outbox,
 	})
 	return f
@@ -169,7 +168,7 @@ func setup(t *testing.T) fixture {
 
 func ptr(s string) *string { return &s }
 
-func TestInvoicePDF_inItsOwnLayout(t *testing.T) {
+func TestInvoicePDF_inTheInvoicesLayout(t *testing.T) {
 	f := setup(t)
 
 	file, err := f.svc.InvoicePDF(context.Background(), "inv-1")
@@ -177,7 +176,7 @@ func TestInvoicePDF_inItsOwnLayout(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "invoice-2026-0001.pdf", file.Name)
 	assert.Equal(t, []byte("%PDF-test"), file.Data)
-	assert.Equal(t, "l-modern", f.r.layout.ID)
+	assert.Equal(t, "l-invoice", f.r.layout.ID)
 	assert.Equal(t, "Example Shop B.V.", f.r.doc.Sender.Name)
 	assert.Equal(t, "nl", f.r.doc.Language)
 }
@@ -191,7 +190,8 @@ func TestQuotePDF_namesItsLinesAndAddressesTheCustomer(t *testing.T) {
 	d := f.r.doc
 	assert.Equal(t, "Q-0007", d.Number)
 	assert.Equal(t, "pt-BR", d.Language, "the customer's document language")
-	assert.Equal(t, "l-classic", f.r.layout.ID, "the shop's default")
+	assert.Empty(t, f.r.layout.ID, "quotes have no layout of their own: the standard one")
+	assert.Equal(t, layouts.Standard(layouts.KindQuote), f.r.layout)
 	assert.Equal(t, documents.Party{Name: "Beispiel GmbH", Lines: []string{"Jan Voorbeeld", "Marktplatz 2", "10115 Berlin"}}, d.Recipient)
 	require.Len(t, d.Lines, 2)
 	assert.Equal(t, documents.Line{Description: "Feijão — 1 kg", QuantityMilli: 2000, UnitPriceMinor: 1210, VATRateBasisPoints: 900, AmountMinor: 2420}, d.Lines[0])
@@ -263,16 +263,37 @@ func TestSend_aFailedEmailIsNotRecorded(t *testing.T) {
 func TestPreview_aSampleInvoiceInTheShopsLanguage(t *testing.T) {
 	f := setup(t)
 
-	file, err := f.svc.Preview(context.Background(), layouts.Presets()[1])
+	file, err := f.svc.Preview(context.Background(), layouts.KindInvoice, layouts.Presets()[1])
 
 	require.NoError(t, err)
 	assert.NotEmpty(t, file.Data)
+	assert.Equal(t, documents.KindInvoice, f.r.doc.Kind)
+	assert.True(t, f.r.doc.Payable)
 	assert.Equal(t, "nl", f.r.doc.Language)
 	assert.Equal(t, "Voorbeeldproduct", f.r.doc.Lines[0].Description)
 	assert.Equal(t, layouts.StyleModern, f.r.layout.Style)
 
-	_, err = f.svc.Preview(context.Background(), layouts.Input{Name: "x"})
+	_, err = f.svc.Preview(context.Background(), layouts.KindInvoice, layouts.Input{})
 	assert.ErrorIs(t, err, layouts.ErrInvalidStyle)
+	_, err = f.svc.Preview(context.Background(), "receipt", layouts.Presets()[0])
+	assert.ErrorIs(t, err, layouts.ErrInvalidKind)
+}
+
+func TestPreview_aSampleOfTheLayoutsKind(t *testing.T) {
+	f := setup(t)
+
+	_, err := f.svc.Preview(context.Background(), layouts.KindQuote, layouts.Presets()[0])
+	require.NoError(t, err)
+	assert.Equal(t, documents.KindQuote, f.r.doc.Kind)
+	assert.NotNil(t, f.r.doc.ValidUntil)
+	assert.Nil(t, f.r.doc.DueDate)
+	assert.False(t, f.r.doc.Payable)
+	assert.Equal(t, layouts.KindQuote, f.r.layout.Kind)
+
+	_, err = f.svc.Preview(context.Background(), layouts.KindOrder, layouts.Presets()[0])
+	require.NoError(t, err)
+	assert.Equal(t, documents.KindOrder, f.r.doc.Kind)
+	assert.False(t, f.r.doc.Payable)
 }
 
 func TestOrderPDF_theConfirmationInTheCustomersLanguage(t *testing.T) {
@@ -285,7 +306,7 @@ func TestOrderPDF_theConfirmationInTheCustomersLanguage(t *testing.T) {
 	assert.Equal(t, documents.KindOrder, f.r.doc.Kind)
 	assert.Equal(t, "pt-BR", f.r.doc.Language)
 	assert.Equal(t, 2100, f.r.doc.Lines[0].VATRateBasisPoints)
-	assert.Equal(t, "l-modern", f.r.layout.ID, "the default for orders, not the quotes' and invoices'")
+	assert.Equal(t, "l-order", f.r.layout.ID, "the orders' layout, not the invoices'")
 }
 
 func TestSendOrder(t *testing.T) {
@@ -316,7 +337,7 @@ func TestPreviewImage_theSampleAsAPicture(t *testing.T) {
 	in := layouts.Presets()[1]
 	in.HidePaymentText = true
 
-	file, err := f.svc.PreviewImage(context.Background(), in)
+	file, err := f.svc.PreviewImage(context.Background(), layouts.KindInvoice, in)
 
 	require.NoError(t, err)
 	assert.Equal(t, []byte("\x89PNG-test"), file.Data)
@@ -324,6 +345,6 @@ func TestPreviewImage_theSampleAsAPicture(t *testing.T) {
 	assert.True(t, f.r.layout.HidePaymentText)
 	assert.Equal(t, "Voorbeeldproduct", f.r.doc.Lines[0].Description)
 
-	_, err = f.svc.PreviewImage(context.Background(), layouts.Input{Name: "x"})
+	_, err = f.svc.PreviewImage(context.Background(), layouts.KindInvoice, layouts.Input{})
 	assert.ErrorIs(t, err, layouts.ErrInvalidStyle)
 }

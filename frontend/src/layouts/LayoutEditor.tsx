@@ -7,7 +7,7 @@ import { previewLayout, previewLayoutImage } from './api'
 import { logoSrc, readLogo } from './logo'
 import {
   DOCUMENT_FACTS, SENDER_DETAILS, withOptions,
-  type DocumentFact, type LayoutFont, type LayoutInput, type LayoutSide, type LayoutStyle, type LogoSide, type LogoSize, type SenderDetail, type TextSize,
+  type DocumentFact, type LayoutFont, type LayoutInput, type LayoutKind, type LayoutSide, type LayoutStyle, type LogoSide, type LogoSize, type SenderDetail, type TextSize,
 } from './types'
 
 const STYLES: LayoutStyle[] = ['classic', 'modern', 'compact']
@@ -16,11 +16,13 @@ const FONTS: LayoutFont[] = ['sans', 'serif']
 const field = 'w-full px-3 py-1.5 text-xs rounded-lg bg-raised border border-line text-ink outline-none focus:ring-1 focus:ring-focus'
 const label = 'block text-2xs font-medium text-ink-4 mb-1'
 
-// One layout being made or changed: its settings in sections that open and
-// close, beside a picture of a sample invoice from the shop -- drawn by the
-// server from the same page as the PDF, redrawn a moment after each change.
-export function LayoutEditor({ token, initial, title, saving, error, onSave, onBack }: {
+// A type of document's layout being changed: its settings in sections that
+// open and close, beside a picture of a sample document of that type from
+// the shop -- drawn by the server from the same page as the PDF, redrawn a
+// moment after each change.
+export function LayoutEditor({ token, kind, initial, title, saving, error, onSave, onBack }: {
   token: string
+  kind: LayoutKind
   initial: LayoutInput
   title: string
   saving: boolean
@@ -41,7 +43,7 @@ export function LayoutEditor({ token, initial, title, saving, error, onSave, onB
     let live = true
     const timer = setTimeout(() => {
       setDrawing(true)
-      previewLayoutImage(token, input).then(blob => {
+      previewLayoutImage(token, kind, input).then(blob => {
         if (!live) return
         if (lastUrl.current) URL.revokeObjectURL(lastUrl.current)
         lastUrl.current = URL.createObjectURL(blob)
@@ -51,7 +53,7 @@ export function LayoutEditor({ token, initial, title, saving, error, onSave, onB
         .finally(() => { if (live) setDrawing(false) })
     }, 400)
     return () => { live = false; clearTimeout(timer) }
-  }, [token, input, t])
+  }, [token, kind, input, t])
   useEffect(() => () => { if (lastUrl.current) URL.revokeObjectURL(lastUrl.current) }, [])
 
   async function pickLogo(file: File | undefined) {
@@ -68,7 +70,7 @@ export function LayoutEditor({ token, initial, title, saving, error, onSave, onB
 
   const openAsPdf = () => {
     setPreviewError('')
-    openPdf(() => previewLayout(token, input)).catch(e => setPreviewError(apiErrorText(e) ?? t('previewFailed')))
+    openPdf(() => previewLayout(token, kind, input)).catch(e => setPreviewError(apiErrorText(e) ?? t('previewFailed')))
   }
 
   // A set kept as what is left out: ticking a box prints it.
@@ -95,10 +97,6 @@ export function LayoutEditor({ token, initial, title, saving, error, onSave, onB
       <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_1fr] items-start">
         <form id="layout-form" onSubmit={submit} className="space-y-2 min-w-0">
           <Section title={t('sections.look')} open>
-            <div>
-              <label htmlFor="layout-name" className={label}>{t('name')}</label>
-              <input id="layout-name" required maxLength={80} value={input.name} onChange={e => set('name', e.target.value)} className={field} />
-            </div>
             <fieldset>
               <legend className={label}>{t('style')}</legend>
               <div className="grid gap-1.5">
@@ -208,7 +206,7 @@ export function LayoutEditor({ token, initial, title, saving, error, onSave, onB
 
         <section aria-label={t('preview')} className="lg:sticky lg:top-4 space-y-2 min-w-0">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-2xs text-ink-4" aria-live="polite">{drawing ? t('previewLoading') : t('previewSample')}</span>
+            <span className="text-2xs text-ink-4" aria-live="polite">{drawing ? t('previewLoading') : t(`samples.${kind}`)}</span>
             <button type="button" onClick={openAsPdf} className="flex items-center gap-1 text-2xs font-medium text-accent hover:underline">
               <FileText size={12} /> {t('openPdf')}
             </button>

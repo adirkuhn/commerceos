@@ -55,6 +55,6 @@ export function draftFromContent(c: Partial<CreateSalesOrderInput>, rows: Readon
     occurredAt: c.occurred_at ? toLocalInput(c.occurred_at) : nowLocal(), number: c.number ?? '', note: c.customer_note ?? '',
     customerId: c.customer_id ?? null, billing, shipping: same ? {} : (c.shipping ?? {}), shippingSameAsBilling: same, lines,
     shipping_cost: c.shipping_total_minor_units ?? 0, feeLabel: c.fee_label ?? '', fee: c.fee_total_minor_units ?? 0,
-    customerReference: c.customer_reference ?? '', pricesIncludeTax: c.line_items?.[0]?.total_includes_tax, layoutId: c.layout_id ?? null,
+    customerReference: c.customer_reference ?? '', pricesIncludeTax: c.line_items?.[0]?.total_includes_tax,
   }
 }

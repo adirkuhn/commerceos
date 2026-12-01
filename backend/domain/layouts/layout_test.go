@@ -14,15 +14,15 @@ import (
 var now = time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC)
 
 func input() layouts.Input {
-	return layouts.Input{Name: "  Shop  ", Style: layouts.StyleModern, AccentColor: "#0F766E", Font: layouts.FontSans,
+	return layouts.Input{Style: layouts.StyleModern, AccentColor: "#0F766E", Font: layouts.FontSans,
 		LogoSide: layouts.Right, AddressSide: layouts.Left, Footer: "  Thank you  "}
 }
 
 func TestNewLayout(t *testing.T) {
-	l, err := layouts.New("t-1", input(), now)
+	l, err := layouts.New("t-1", layouts.KindInvoice, input(), now)
 
 	require.NoError(t, err)
-	assert.Equal(t, "Shop", l.Name)
+	assert.Equal(t, layouts.KindInvoice, l.Kind)
 	assert.Equal(t, "Thank you", l.Footer)
 	assert.Equal(t, "#0f766e", l.AccentColor, "kept lower case")
 	assert.Equal(t, "t-1", l.TenantID)
@@ -34,8 +34,6 @@ func TestNewLayout_rules(t *testing.T) {
 		edit func(*layouts.Input)
 		want error
 	}{
-		"no name":      {func(in *layouts.Input) { in.Name = " " }, layouts.ErrNameRequired},
-		"long name":    {func(in *layouts.Input) { in.Name = strings.Repeat("x", 81) }, layouts.ErrNameTooLong},
 		"style":        {func(in *layouts.Input) { in.Style = "fancy" }, layouts.ErrInvalidStyle},
 		"colour":       {func(in *layouts.Input) { in.AccentColor = "teal" }, layouts.ErrInvalidColor},
 		"short colour": {func(in *layouts.Input) { in.AccentColor = "#0f7" }, layouts.ErrInvalidColor},
@@ -53,28 +51,28 @@ func TestNewLayout_rules(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			in := input()
 			tc.edit(&in)
-			_, err := layouts.New("t-1", in, now)
+			_, err := layouts.New("t-1", layouts.KindInvoice, in, now)
 			assert.ErrorIs(t, err, tc.want)
 		})
 	}
 }
 
 func TestLayout_Revise(t *testing.T) {
-	l, err := layouts.New("t-1", input(), now)
+	l, err := layouts.New("t-1", layouts.KindInvoice, input(), now)
 	require.NoError(t, err)
 	l.ID = "l-1"
 	in := input()
-	in.Name = "Renamed"
+	in.Style = layouts.StyleCompact
 
 	require.NoError(t, l.Revise(in, now.Add(time.Hour)))
-	assert.Equal(t, "Renamed", l.Name)
+	assert.Equal(t, layouts.StyleCompact, l.Style)
 	assert.Equal(t, "l-1", l.ID)
 	assert.Equal(t, now, l.CreatedAt)
 	assert.Equal(t, now.Add(time.Hour), l.UpdatedAt)
 
 	in.Style = "x"
 	assert.ErrorIs(t, l.Revise(in, now), layouts.ErrInvalidStyle)
-	assert.Equal(t, "Renamed", l.Name, "a refused revision changes nothing")
+	assert.Equal(t, layouts.StyleCompact, l.Style, "a refused revision changes nothing")
 }
 
 func TestPresets(t *testing.T) {
@@ -83,44 +81,34 @@ func TestPresets(t *testing.T) {
 	require.Len(t, ps, 3)
 	seen := map[layouts.Style]bool{}
 	for _, p := range ps {
-		_, err := layouts.New("t", p, now)
-		assert.NoError(t, err, p.Name)
+		_, err := layouts.New("t", layouts.KindQuote, p, now)
+		assert.NoError(t, err, p.Style)
 		seen[p.Style] = true
 	}
 	assert.Len(t, seen, 3, "one preset per style")
 }
 
-func TestResolve_PerKind(t *testing.T) {
-	a := layouts.Layout{ID: "a", Name: "A", Defaults: []layouts.Kind{layouts.KindInvoice}}
-	b := layouts.Layout{ID: "b", Name: "B", Defaults: []layouts.Kind{layouts.KindQuote, layouts.KindOrder}}
-	id := func(s string) *string { return &s }
-	all := []layouts.Layout{a, b}
-
-	assert.Equal(t, "a", layouts.Resolve(all, id("a"), layouts.KindQuote).ID, "the document's own")
-	assert.Equal(t, "b", layouts.Resolve(all, nil, layouts.KindQuote).ID, "else its type's default")
-	assert.Equal(t, "b", layouts.Resolve(all, nil, layouts.KindOrder).ID)
-	assert.Equal(t, "a", layouts.Resolve(all, nil, layouts.KindInvoice).ID)
-	assert.Equal(t, "b", layouts.Resolve(all, id("gone"), layouts.KindOrder).ID, "a deleted one falls back")
-	got := layouts.Resolve(nil, nil, layouts.KindInvoice)
-	assert.Empty(t, got.ID, "no layouts yet: the first preset")
-	assert.Equal(t, layouts.Presets()[0].Style, got.Style)
-	plain := layouts.Layout{ID: "c", Name: "C"}
-	assert.Equal(t, "c", layouts.Resolve([]layouts.Layout{plain}, nil, layouts.KindQuote).ID, "no default for the type: the first")
-}
-
-func TestLayout_IsDefaultFor(t *testing.T) {
-	l := layouts.Layout{Defaults: []layouts.Kind{layouts.KindQuote}}
-	assert.True(t, l.IsDefaultFor(layouts.KindQuote))
-	assert.False(t, l.IsDefaultFor(layouts.KindInvoice))
-}
-
-func TestCheckKinds(t *testing.T) {
-	got, err := layouts.CheckKinds([]layouts.Kind{"invoice", "quote", "invoice"})
-	assert.NoError(t, err)
-	assert.Equal(t, []layouts.Kind{layouts.KindQuote, layouts.KindInvoice}, got, "deduplicated, in a fixed order")
-	_, err = layouts.CheckKinds([]layouts.Kind{"credit_note"})
+func TestNewLayout_Kind(t *testing.T) {
+	_, err := layouts.New("t-1", "credit_note", input(), now)
 	assert.ErrorIs(t, err, layouts.ErrInvalidKind)
-	got, err = layouts.CheckKinds(nil)
-	assert.NoError(t, err)
-	assert.Empty(t, got)
+	for _, k := range layouts.Kinds {
+		l, err := layouts.New("t-1", k, input(), now)
+		require.NoError(t, err)
+		assert.Equal(t, k, l.Kind)
+	}
+}
+
+func TestFor_TheKindsOwnElseStandard(t *testing.T) {
+	quote := layouts.Layout{ID: "q", Kind: layouts.KindQuote, Style: layouts.StyleModern}
+	invoice := layouts.Layout{ID: "i", Kind: layouts.KindInvoice, Style: layouts.StyleCompact}
+	all := []layouts.Layout{quote, invoice}
+
+	assert.Equal(t, "q", layouts.For(all, layouts.KindQuote).ID)
+	assert.Equal(t, "i", layouts.For(all, layouts.KindInvoice).ID)
+	order := layouts.For(all, layouts.KindOrder)
+	assert.Empty(t, order.ID, "orders have none: the standard layout")
+	assert.Equal(t, layouts.KindOrder, order.Kind)
+	assert.Equal(t, layouts.Presets()[0].Style, order.Style)
+	assert.Equal(t, layouts.LogoMedium, order.LogoSize)
+	assert.Equal(t, layouts.Standard(layouts.KindOrder), layouts.For(nil, layouts.KindOrder))
 }

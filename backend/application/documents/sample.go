@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/adirkuhn/commerceos/domain/documents"
+	"github.com/adirkuhn/commerceos/domain/layouts"
 )
 
 // sampleWords are the preview's made-up lines, in the shop's language.
@@ -13,8 +14,9 @@ var sampleWords = map[string][3]string{
 	"pt-BR": {"Produto de exemplo", "Entrega", "Obrigado pelo seu pedido."},
 }
 
-// sample is a made-up invoice from the shop, to preview a layout with.
-func sample(sender documents.Sender, lang, currency string) documents.Document {
+// sample is a made-up document of kind k from the shop, to preview a
+// layout with.
+func sample(k layouts.Kind, sender documents.Sender, lang, currency string) documents.Document {
 	words, ok := sampleWords[lang]
 	if !ok {
 		lang, words = "en", sampleWords["en"]
@@ -36,5 +38,11 @@ func sample(sender documents.Sender, lang, currency string) documents.Document {
 	d.Net, d.VAT = 2995, 629
 	d.Gross = d.Net + d.VAT
 	d.ByRate = []documents.RateTotal{{RateBasisPoints: 2100, Net: d.Net, VAT: d.VAT}}
+	switch k {
+	case layouts.KindQuote:
+		d.Kind, d.ValidUntil, d.DueDate, d.Payable = documents.KindQuote, &due, nil, false
+	case layouts.KindOrder:
+		d.Kind, d.DueDate, d.Payable = documents.KindOrder, nil, false
+	}
 	return d
 }

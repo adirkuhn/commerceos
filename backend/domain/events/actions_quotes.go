@@ -7,7 +7,7 @@ var (
 	QuoteFinalised = defineAction("quotes.quote.finalised",
 		"A draft B2B quote was made final and took its number. data: number, reference, total_minor_units, currency_code.")
 	QuoteUpdated = defineAction("quotes.quote.updated",
-		"A saved B2B quote was saved over (changes: reference_text, quote_date, valid_until, prices_include_tax, customer_id, discount_basis_points, currency_code, layout_id, line_count, total_minor_units).")
+		"A saved B2B quote was saved over (changes: reference_text, quote_date, valid_until, prices_include_tax, customer_id, discount_basis_points, currency_code, line_count, total_minor_units).")
 	QuoteConverted = defineAction("quotes.quote.converted",
 		"A sales order was created from a quote (it can happen more than once). data: sales_order_id, number, needs_stock_review.")
 	QuoteDeleted = defineAction("quotes.quote.deleted",

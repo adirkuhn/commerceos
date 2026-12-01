@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-279 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+276 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -220,9 +220,8 @@ Payload (`events.EntityAction`):
 | `invoices.invoice.created` | action | A draft sales invoice or credit note was made. data: sales_order_id (empty when not from an order), customer_id, credits_invoice_id (empty unless a credit note), line_count. | envelope |
 | `invoices.invoice.deleted` | action | A draft sales invoice was deleted. | envelope |
 | `invoices.invoice.issued` | action | A draft was issued: numbered, dated and fixed. data: number, gross_minor_units, currency. | envelope |
-| `invoices.invoice.layout_changed` | action | The layout an invoice or credit note prints in was changed (changes: layout_id). | envelope |
 | `invoices.invoice.sent` | action | An issued invoice or credit note was emailed with its PDF (to whom is not recorded). data: number. | envelope |
-| `invoices.invoice.updated` | action | A draft sales invoice was saved (changes: customer_id, reference, currency, prices_include_tax, language, layout_id, payment_term_days, line_count). | envelope |
+| `invoices.invoice.updated` | action | A draft sales invoice was saved (changes: customer_id, reference, currency, prices_include_tax, language, payment_term_days, line_count). | envelope |
 | `invoices.payment.deleted` | action | A payment recorded by mistake was removed; entity_id is the payment. data: invoice_id, amount_minor_units, balance_minor_units (left to pay after it). | envelope |
 | `invoices.payment.recorded` | action | A payment (negative for a refund) was recorded on an issued invoice; entity_id is the payment. data: invoice_id, amount_minor_units, currency, paid_on, balance_minor_units (left to pay after it). | envelope |
 | `invoices.recurring_invoice.created` | action | A recurring invoice was set up. data: customer_id, every, unit, start_date, auto_send. | envelope |
@@ -281,7 +280,6 @@ Payload (`events.EntityAction`):
 | `oms.sales_order.created` | action | A sales order was created. data: source (manual, pos, ...), status, number, currency_code, total_minor_units, customer_id, sales_channel_id, warehouse_id, line_count. | envelope |
 | `oms.sales_order.deleted` | action | A sales order was deleted with its lines (sold stock is put back; inventory raises its own events). data: source, number, status, stock_restored. | envelope |
 | `oms.sales_order.edited` | action | Staff edited a manual sales order: its lines were replaced and its addresses, note and totals set (changes: number, warehouse_id, customer_id, shipping_total_minor_units, fee_total_minor_units, tax_total_minor_units, total_minor_units). Sold stock is put back and taken again; inventory raises its own events. data: line_count. | envelope |
-| `oms.sales_order.layout_changed` | action | The layout a sales order's confirmation prints in was changed (changes: layout_id). | envelope |
 | `oms.sales_order.sent` | action | An order confirmation was emailed with its PDF (to whom is not recorded). data: number. | envelope |
 | `oms.sales_order.status_changed` | typed | SalesOrderStatusChanged is raised whenever a SalesOrder's Status field actually transitions (never on creation, never a no-op write of the same value already there) -- see application/oms.UpdateSalesOrderUseCase, which is the one place Status ever changes, whatever the caller (a manual edit, a bulk update, or ImportWooOrdersUseCase routing a Woo order's own status change back through here). | `SalesOrderStatusChanged`: event_id, occurred_at, tenant_id, sales_order_id |
 | `oms.sales_order.updated` | action | A sales order's flags or totals changed (changes: fulfilled, packed, needs_sku_review, needs_stock_review, total_minor_units). data.reason says why: picking_completed, packing_completed, marked_picked, line_item_added, line_items_linked, stock_shortfall, stock_restored, stock_review_repair. | envelope |
@@ -377,7 +375,7 @@ Payload (`events.EntityAction`):
 | `quotes.quote.deleted` | action | A saved B2B quote was deleted. data: number, reference_text. | envelope |
 | `quotes.quote.finalised` | action | A draft B2B quote was made final and took its number. data: number, reference, total_minor_units, currency_code. | envelope |
 | `quotes.quote.sent` | action | A final B2B quote was emailed with its PDF (to whom is not recorded). data: number. | envelope |
-| `quotes.quote.updated` | action | A saved B2B quote was saved over (changes: reference_text, quote_date, valid_until, prices_include_tax, customer_id, discount_basis_points, currency_code, layout_id, line_count, total_minor_units). | envelope |
+| `quotes.quote.updated` | action | A saved B2B quote was saved over (changes: reference_text, quote_date, valid_until, prices_include_tax, customer_id, discount_basis_points, currency_code, line_count, total_minor_units). | envelope |
 
 ### reviews
 
@@ -399,10 +397,9 @@ Payload (`events.EntityAction`):
 |---|---|---|---|
 | `settings.appearance.updated` | action | The shop's admin appearance changed; entity_id is the tenant (changes: default_look, corners, text_size, density -- the first save diffs against the defaults). | envelope |
 | `settings.company_profile.updated` | typed | CompanyProfileUpdated is raised when a tenant saves its company profile (legal name, VAT, address... -- the invoice seller block). | `CompanyProfileUpdated`: event_id, occurred_at, tenant_id |
-| `settings.document_layout.created` | action | A document layout was added. data: name, style, default_for (the types it is the default for, comma-separated). | envelope |
-| `settings.document_layout.defaults_changed` | action | The document types a layout is the default for changed (changes: default_for). | envelope |
-| `settings.document_layout.deleted` | action | A document layout was deleted; its documents print in their type's default. data: name. | envelope |
-| `settings.document_layout.updated` | action | A document layout was changed (changes: name, style, accent_color, font, logo_side, address_side, footer, has_logo, logo_size, text_size, hidden_details, hidden_facts, hide_payment_text, show_payment_qr). | envelope |
+| `settings.document_layout.created` | action | A type of document was given its own layout. data: kind (quote, order or invoice), style. | envelope |
+| `settings.document_layout.deleted` | action | A type of document's layout was reset; it prints in the standard layout again. data: kind. | envelope |
+| `settings.document_layout.updated` | action | A document layout was changed (changes: style, accent_color, font, logo_side, address_side, footer, has_logo, logo_size, text_size, hidden_details, hidden_facts, hide_payment_text, show_payment_qr). | envelope |
 | `settings.module.updated` | action | A module was turned on or off; entity_id is the tenant (changes: the module id, enabled before and after). | envelope |
 | `settings.tenant_settings.updated` | action | The tenant's settings changed; entity_id is the tenant (changes: default_currency, timezone, date_format, language, prices_include_tax, default_tax_country, inventory_sync_rules_enabled, batch_expiry_threshold_days, default_target_markup_basis_points, bundle_confidence_threshold, recommendations_min_support, recommendations_lookback_days, picking_mode, expiry_alert_enabled, expiry_alert_windows, low_stock_threshold). | envelope |
 

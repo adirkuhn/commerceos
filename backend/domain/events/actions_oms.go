@@ -55,7 +55,3 @@ var SalesOrderLineItemSubstituted = defineAction("oms.sales_order_line_item.subs
 // Order documents (backend/application/documents).
 var SalesOrderSent = defineAction("oms.sales_order.sent",
 	"An order confirmation was emailed with its PDF (to whom is not recorded). data: number.")
-
-// SalesOrderLayoutChanged: the layout an order's confirmation prints in.
-var SalesOrderLayoutChanged = defineAction("oms.sales_order.layout_changed",
-	"The layout a sales order's confirmation prints in was changed (changes: layout_id).")

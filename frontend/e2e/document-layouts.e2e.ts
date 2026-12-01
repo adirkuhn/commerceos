@@ -1,31 +1,44 @@
 import { test, expect, api, mintToken, API_BASE_URL } from './fixtures'
 
-type Layout = { id: string; name: string; default_for: string[] }
+type Layout = Record<string, unknown> & { id: string; kind: 'quote' | 'order' | 'invoice'; style: string }
 
-// Document layouts (Settings) and the PDFs they make. A layout made here
-// is deleted again; so is the draft invoice.
+// Document layouts (Settings) and the PDFs they make. The quotes' layout
+// changed here is put back as it was: the shop's own, or the standard one.
 test.describe('document layouts and PDFs', () => {
   test.describe.configure({ mode: 'serial' })
 
-  // Layouts this test (or a failed earlier run) made: a default last, as a
-  // default goes only once it is the shop's only layout.
+  let quotesBefore: Layout | undefined
+  test.beforeEach(async ({ request }) => {
+    const all = await api<Layout[]>(request, mintToken(), '/document-layouts', { method: 'GET' })
+    quotesBefore = all.find(l => l.kind === 'quote')
+  })
   test.afterEach(async ({ request }) => {
     const token = mintToken()
-    const mine = (await api<Layout[]>(request, token, '/document-layouts', { method: 'GET' })).filter(l => l.name.startsWith('E2E layout '))
-    // A default cannot go while other layouts are left: clear theirs first.
-    for (const l of mine) await api(request, token, `/document-layouts/${l.id}/defaults`, { method: 'PUT', body: { kinds: [] } }).catch(() => undefined)
-    for (const l of mine) await api(request, token, `/document-layouts/${l.id}`, { method: 'DELETE' }).catch(() => undefined)
+    if (quotesBefore) {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { id, kind, created_at, updated_at, ...input } = quotesBefore
+      await api(request, token, '/document-layouts/quote', { method: 'PUT', body: input })
+    } else {
+      await api(request, token, '/document-layouts/quote', { method: 'DELETE' }).catch(() => undefined)
+    }
   })
 
-  test('a layout started from a preset, previewed as a picture, saved and deleted', async ({ page, request, token }) => {
-    const stamp = Date.now()
-    const name = `E2E layout ${stamp}`
+  test('each type has its own layout: quotes customised with a picture preview, then reset', async ({ page, request, token }) => {
+    if (quotesBefore) await api(request, token, '/document-layouts/quote', { method: 'DELETE' })
     await page.goto('/settings/layouts')
     await expect(page.getByRole('heading', { name: 'Document layouts' })).toBeVisible()
+    const quotes = page.getByTestId('layout-quote')
+    await expect(quotes).toContainText('Quote layout')
+    await expect(quotes).toContainText('Standard layout')
+    await expect(page.getByTestId('layout-order')).toContainText('Sales order layout')
+    await expect(page.getByTestId('layout-invoice')).toContainText('Sales invoice layout')
+    await page.screenshot({ path: 'e2e-screenshots/layout-types.png' })
 
-    await page.getByRole('button', { name: /^Modern/ }).click()
+    await quotes.getByRole('button', { name: 'Edit Quote layout' }).click()
+    await expect(page.getByRole('heading', { name: 'Quote layout' })).toBeVisible()
     await expect(page.getByRole('img', { name: 'Preview' })).toHaveAttribute('src', /^(blob|data):/, { timeout: 15000 })
-    await page.getByLabel('Name', { exact: true }).fill(name)
+    await expect(page.getByText('A sample quote in this layout')).toBeVisible()
+    await page.getByText('Modern', { exact: true }).click()
     await page.locator('summary', { hasText: 'Customer address' }).click()
     const side = page.getByRole('group', { name: 'Customer address' })
     await side.getByText('Right', { exact: true }).click()
@@ -33,36 +46,16 @@ test.describe('document layouts and PDFs', () => {
     await page.screenshot({ path: 'e2e-screenshots/layout-editor.png', fullPage: true })
     await page.getByRole('button', { name: 'Save layout' }).click()
 
-    const row = page.locator('li', { hasText: name })
-    await expect(row).toBeVisible()
-    const before = await api<Layout[]>(request, token, '/document-layouts', { method: 'GET' })
-    expect(before.find(l => l.name === name)).toBeTruthy()
+    await expect(quotes).toContainText('Your own layout · Modern')
+    const saved = await api<Layout[]>(request, token, '/document-layouts', { method: 'GET' })
+    expect(saved.find(l => l.kind === 'quote')).toMatchObject({ style: 'modern', address_side: 'right' })
 
-    // A second layout, made the default for quotes only; the shop's own
-    // defaults are put back afterwards.
-    const [preset] = await api<Record<string, unknown>[]>(request, token, '/document-layouts/presets', { method: 'GET' })
-    const other = `${name} quotes`
-    await api(request, token, '/document-layouts', { method: 'POST', body: { ...preset, name: other } })
-    await page.reload()
-    const otherRow = page.locator('li', { hasText: other })
-    const quotes = otherRow.getByRole('group', { name: 'Default for' }).getByRole('button', { name: 'Quotes' })
-    await quotes.click()
-    await expect(quotes).toHaveAttribute('aria-pressed', 'true')
+    // Resetting asks first; quotes print in the standard layout again.
+    await quotes.getByRole('button', { name: 'Reset Quote layout to standard' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Reset to standard' }).click()
+    await expect(quotes).toContainText('Standard layout')
     const after = await api<Layout[]>(request, token, '/document-layouts', { method: 'GET' })
-    expect(after.find(l => l.name === other)!.default_for).toEqual(['quote'])
-    expect(after.filter(l => l.default_for.includes('quote'))).toHaveLength(1)
-    await page.screenshot({ path: 'e2e-screenshots/layout-defaults.png' })
-    for (const l of before.filter(l => !l.name.startsWith('E2E layout '))) {
-      await api(request, token, `/document-layouts/${l.id}/defaults`, { method: 'PUT', body: { kinds: l.default_for } })
-    }
-
-    // Deleting asks first; a layout that is no type's default goes.
-    const otherId = after.find(l => l.name === other)!.id
-    await api(request, token, `/document-layouts/${otherId}/defaults`, { method: 'PUT', body: { kinds: [] } })
-    await page.reload()
-    await otherRow.getByRole('button', { name: `Delete ${other}` }).click()
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete layout' }).click()
-    await expect(otherRow).toHaveCount(0)
+    expect(after.find(l => l.kind === 'quote')).toBeUndefined()
   })
 
   test('an invoice prints as a PDF in its document language', async ({ request }) => {

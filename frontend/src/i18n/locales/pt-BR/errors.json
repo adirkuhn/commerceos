@@ -542,8 +542,6 @@
   "DOCUMENT_NO_EMAIL": "Conecte primeiro uma conta de e-mail em Configurações → Integrações.",
   "DOCUMENT_SEND_FAILED": "O servidor de e-mail não aceitou a mensagem. Verifique a conexão de e-mail e tente de novo.",
   "LAYOUT_NOT_FOUND": "Este layout não existe mais.",
-  "LAYOUT_NAME_REQUIRED": "Dê um nome ao layout.",
-  "LAYOUT_NAME_TOO_LONG": "O nome de um layout pode ter no máximo 80 caracteres.",
   "LAYOUT_INVALID_STYLE": "Escolha um dos estilos.",
   "LAYOUT_INVALID_COLOR": "Escolha uma cor como #1a2b3c.",
   "LAYOUT_INVALID_FONT": "Escolha uma das fontes.",
@@ -551,7 +549,6 @@
   "LAYOUT_FOOTER_TOO_LONG": "O rodapé pode ter no máximo 500 caracteres.",
   "LAYOUT_INVALID_LOGO": "Um logo é uma imagem PNG ou JPEG.",
   "LAYOUT_LOGO_TOO_LARGE": "O logo pode ter no máximo 512 KB.",
-  "LAYOUT_DEFAULT_IN_USE": "Este layout é o padrão de alguns documentos. Defina outro layout como padrão deles primeiro.",
   "RECURRING_INVOICE_NOT_FOUND": "Esta fatura recorrente não existe mais.",
   "RECURRING_INVOICE_CUSTOMER_REQUIRED": "Escolha o cliente.",
   "RECURRING_INVOICE_NO_LINES": "Adicione pelo menos uma linha.",
@@ -574,5 +571,5 @@
   "LAYOUT_INVALID_TEXT_SIZE": "Escolha texto pequeno, normal ou grande.",
   "LAYOUT_INVALID_DETAIL": "Um dos dados da empresa é desconhecido.",
   "LAYOUT_INVALID_FACT": "Um dos dados do documento é desconhecido.",
-  "LAYOUT_INVALID_KIND": "Um layout é o padrão para orçamentos, pedidos ou faturas."
+  "LAYOUT_INVALID_KIND": "Um layout é para orçamentos, pedidos ou faturas."
 }

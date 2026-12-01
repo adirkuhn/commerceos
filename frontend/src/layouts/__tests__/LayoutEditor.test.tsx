@@ -8,7 +8,7 @@ vi.mock('../api', () => ({ previewLayout: vi.fn(), previewLayoutImage: vi.fn() }
 import * as api from '../api'
 import { LayoutEditor } from '../LayoutEditor'
 
-const initial: LayoutInput = { name: 'Shop', style: 'classic', accent_color: '#0f766e', font: 'sans', logo_side: 'left', address_side: 'left', footer: '', logo: null }
+const initial: LayoutInput = { style: 'classic', accent_color: '#0f766e', font: 'sans', logo_side: 'left', address_side: 'left', footer: '', logo: null }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -18,7 +18,7 @@ beforeEach(() => {
 })
 
 function renderEditor(onSave = vi.fn()) {
-  render(<LayoutEditor token="tok" initial={initial} title="Shop" saving={false} error="" onSave={onSave} onBack={vi.fn()} />)
+  render(<LayoutEditor token="tok" kind="quote" initial={initial} title="Quote layout" saving={false} error="" onSave={onSave} onBack={vi.fn()} />)
   return onSave
 }
 
@@ -43,9 +43,11 @@ describe('LayoutEditor', () => {
     const img = await screen.findByRole('img', { name: 'Preview' })
     expect(img).toHaveAttribute('src', 'blob:preview')
     expect(api.previewLayoutImage).toHaveBeenCalledTimes(1)
+    expect(api.previewLayoutImage).toHaveBeenCalledWith('tok', 'quote', expect.anything())
+    expect(screen.getByText('A sample quote in this layout')).toBeInTheDocument()
 
     await userEvent.click(within(section('Text size')).getByRole('radio', { name: 'Large' }))
-    await waitFor(() => expect(api.previewLayoutImage).toHaveBeenLastCalledWith('tok', expect.objectContaining({ text_size: 'large' })), { timeout: 2000 })
+    await waitFor(() => expect(api.previewLayoutImage).toHaveBeenLastCalledWith('tok', 'quote', expect.objectContaining({ text_size: 'large' })), { timeout: 2000 })
   })
 
   it('saves every print option', async () => {
@@ -77,7 +79,7 @@ describe('LayoutEditor', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Open as PDF' }))
 
-    await waitFor(() => expect(api.previewLayout).toHaveBeenCalledWith('tok', expect.objectContaining({ name: 'Shop' })))
+    await waitFor(() => expect(api.previewLayout).toHaveBeenCalledWith('tok', 'quote', expect.objectContaining({ style: 'classic' })))
     open.mockRestore()
   })
 })

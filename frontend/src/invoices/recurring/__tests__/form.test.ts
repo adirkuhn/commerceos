@@ -34,7 +34,7 @@ describe('recurring invoice form', () => {
     f.autoSend = true
 
     expect(toRecurringInput(f, today).input).toEqual({
-      customer_id: 'c-1', reference: '', prices_include_tax: false, notes: '', layout_id: null, every: 3, unit: 'quarter',
+      customer_id: 'c-1', reference: '', prices_include_tax: false, notes: '', every: 3, unit: 'quarter',
       start_date: '2026-11-29', end_date: '2027-12-31', auto_send: true,
       lines: [{ description: 'Hosting', quantity_milli: 1500, unit_price_minor: 2500, vat_code_id: 'v21' }],
     })
