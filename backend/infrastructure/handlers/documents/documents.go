@@ -52,6 +52,7 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer, mailer messaging.Clien
 		Shop:      appsettings.NewGetTenantSettingsUseCase(db, repositories.NewTenantSettingsRepo(db)),
 		Layouts:   applayouts.NewService(db, repositories.NewLayoutRepo(db), outbox),
 		Workflows: appworkflows.NewService(db, repositories.NewWorkflowRepo(db), outbox),
+		Numbers:   repositories.NewInvoiceRepo(db),
 		Renderer:  docpdf.Renderer{},
 		Mailer:    mailer,
 		Outbox:    outbox,

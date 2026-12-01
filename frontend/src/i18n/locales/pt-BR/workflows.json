@@ -76,5 +76,6 @@
     "text": "Texto",
     "sample": "Como uma fatura atrasada o receberia",
     "insert": "Inserir no e-mail"
-  }
+  },
+  "provisional": "O número e a referência de pagamento ficam definitivos quando a fatura é emitida."
 }

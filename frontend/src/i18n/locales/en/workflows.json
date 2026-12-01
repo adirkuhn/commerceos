@@ -76,5 +76,6 @@
     "text": "Text",
     "sample": "As a late invoice would get it",
     "insert": "Insert in the email"
-  }
+  },
+  "provisional": "The number and payment reference are final when the invoice is issued."
 }

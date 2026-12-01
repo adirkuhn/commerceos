@@ -21,6 +21,7 @@ import (
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/outbox"
+	"github.com/adirkuhn/commerceos/domain/layouts"
 	"github.com/adirkuhn/commerceos/domain/quotes"
 	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
 	omshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/oms"
@@ -276,6 +277,10 @@ func bindInput(c *gin.Context) (quotes.Input, bool) {
 	if req.CurrencyCode != nil {
 		in.CurrencyCode = *req.CurrencyCode
 	}
+	if req.LayoutId != nil {
+		id := req.LayoutId.String()
+		in.LayoutID = &id
+	}
 	if req.CustomerId != nil {
 		id := req.CustomerId.String()
 		in.CustomerID = &id
@@ -324,7 +329,7 @@ func toGenQuote(q *quotes.Quote) genquotes.Quote {
 		Customer:            toGenCustomer(q.Customer),
 		CurrencyCode:        q.CurrencyCode,
 		DiscountBasisPoints: q.DiscountBasisPoints, LineCount: len(q.Lines), TotalMinorUnits: q.Total(),
-		CreatedAt: q.CreatedAt, UpdatedAt: q.UpdatedAt, Lines: lines,
+		CreatedAt: q.CreatedAt, UpdatedAt: q.UpdatedAt, Lines: lines, LayoutId: q.LayoutID,
 	}
 }
 
@@ -373,7 +378,7 @@ func mapError(c *gin.Context, err error) error {
 		errors.Is(err, quotes.ErrInvalidLine), errors.Is(err, quotes.ErrDuplicateLine), errors.Is(err, quotes.ErrTooManyLines),
 		errors.Is(err, quotes.ErrLineUnavailable), errors.Is(err, quotes.ErrNothingToOrder),
 		errors.Is(err, quotes.ErrAlreadyFinal), errors.Is(err, quotes.ErrEmptyQuote), errors.Is(err, quotes.ErrQuoteIsDraft),
-		errors.Is(err, omsDomain.ErrEmptyLineItems):
+		errors.Is(err, layouts.ErrNotFound), errors.Is(err, layouts.ErrWrongKind), errors.Is(err, omsDomain.ErrEmptyLineItems):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	default:
 		log.Printf("quotes: unhandled error: %v", err)

@@ -16,8 +16,11 @@ import (
 type Payment struct {
 	// Text is its workflow's payment text with the invoice's values.
 	Text string
-	// Reference is what to mention when paying; "" for a draft.
+	// Reference is what to mention when paying.
 	Reference string
+	// Provisional: a draft's number and reference, the ones its series
+	// gives next; final when it is issued.
+	Provisional bool
 	// Workflow is the workflow it follows; its ID is "" for the
 	// standard workflow of a shop that stored none.
 	Workflow workflows.Workflow
@@ -34,17 +37,38 @@ func (s *Service) InvoicePayment(ctx context.Context, id string) (*Payment, erro
 	if inv.External {
 		return nil, fmt.Errorf("invoicePayment: %w", invoices.ErrExternalNotHere)
 	}
+	p, err := s.payment(ctx, *inv)
+	if err != nil {
+		return nil, fmt.Errorf("invoicePayment: %w", err)
+	}
+	return p, nil
+}
+
+// DraftPayment is the payment text under an invoice being made, not saved
+// yet: the editor shows it from the first keystroke.
+func (s *Service) DraftPayment(ctx context.Context, inv invoices.Invoice) (*Payment, error) {
+	p, err := s.payment(ctx, inv)
+	if err != nil {
+		return nil, fmt.Errorf("draftPayment: %w", err)
+	}
+	return p, nil
+}
+
+func (s *Service) payment(ctx context.Context, inv invoices.Invoice) (*Payment, error) {
 	sender, err := s.sender(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("invoicePayment: %w", err)
+		return nil, err
 	}
-	d := documents.FromInvoice(*inv, sender)
+	d := documents.FromInvoice(inv, sender)
 	w, err := s.workflow(ctx, inv.WorkflowID)
 	if err != nil {
-		return nil, fmt.Errorf("invoicePayment: %w", err)
+		return nil, err
 	}
-	withPaymentText(&d, *inv, w, s.today())
-	return &Payment{Text: d.PaymentText, Reference: d.PaymentReference, Workflow: w}, nil
+	values, err := s.withPaymentText(ctx, &d, inv, w)
+	if err != nil {
+		return nil, err
+	}
+	return &Payment{Text: d.PaymentText, Reference: values.PaymentReference, Provisional: values.Number != d.Number, Workflow: w}, nil
 }
 
 // PaymentText is an issued invoice's payment text as printed, filled in
@@ -59,7 +83,9 @@ func (s *Service) PaymentText(ctx context.Context, inv invoices.Invoice) (string
 		return "", fmt.Errorf("paymentText: %w", err)
 	}
 	d := documents.FromInvoice(inv, sender)
-	withPaymentText(&d, inv, w, s.today())
+	if _, err := s.withPaymentText(ctx, &d, inv, w); err != nil {
+		return "", fmt.Errorf("paymentText: %w", err)
+	}
 	return d.PaymentText, nil
 }
 
@@ -93,26 +119,58 @@ func (s *Service) workflow(ctx context.Context, id *string) (workflows.Workflow,
 }
 
 // withPaymentText fills in d's payment text from w, or keeps the text
-// the invoice was issued with. A draft has no due date yet: it shows the
-// one it would get if issued today (or on its chosen date).
-func withPaymentText(d *documents.Document, inv invoices.Invoice, w workflows.Workflow, today time.Time) {
+// the invoice was issued with, and returns the values it was filled in
+// with. A draft has no due date or number yet: it shows the due date it
+// would get if issued today (or on its chosen date) and the number its
+// workflow's series gives next, with that number's payment reference.
+func (s *Service) withPaymentText(ctx context.Context, d *documents.Document, inv invoices.Invoice, w workflows.Workflow) (documents.Document, error) {
+	values := *d
 	if !d.Payable {
-		return
+		return values, nil
 	}
 	if inv.Status == invoices.Issued && inv.PaymentText != "" {
 		d.PaymentText = inv.PaymentText
-		return
+		return values, nil
 	}
-	values := *d
+	issued := s.today()
+	if inv.IssueDate != nil {
+		issued = *inv.IssueDate
+	}
 	if values.DueDate == nil {
-		issued := today
-		if inv.IssueDate != nil {
-			issued = *inv.IssueDate
-		}
 		due := issued.AddDate(0, 0, inv.PaymentTermDays)
 		values.DueDate = &due
 	}
+	if values.Number == "" {
+		n, err := s.expectedNumber(ctx, w, issued.Year())
+		if err != nil {
+			return values, err
+		}
+		values.Number = n
+		values.PaymentReference = invoices.Invoice{Number: n}.PaymentReference()
+	}
 	d.PaymentText = documents.FillPaymentText(values, w.PaymentText(d.Language))
+	return values, nil
+}
+
+// expectedNumber is the number an invoice following w and issued in year
+// would get now: the next of its series.
+func (s *Service) expectedNumber(ctx context.Context, w workflows.Workflow, year int) (string, error) {
+	f := w.NumberFormat
+	if f == "" {
+		f = workflows.StandardNumberFormat
+	}
+	n := 1
+	if s.d.Numbers != nil {
+		err := tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
+			var err error
+			n, err = s.d.Numbers.PeekNumber(ctx, string(f), f.SeriesYear(year))
+			return err
+		})
+		if err != nil {
+			return "", err
+		}
+	}
+	return f.Number(year, n), nil
 }
 
 func (s *Service) now() time.Time {

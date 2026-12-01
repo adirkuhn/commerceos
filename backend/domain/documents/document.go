@@ -68,6 +68,9 @@ type RateTotal struct {
 type Document struct {
 	Kind     Kind
 	Language string
+	// LayoutID is the layout picked for it; nil prints in its type's
+	// default.
+	LayoutID *string
 	// Number is "" for a draft (Draft true).
 	Number        string
 	Draft         bool
@@ -123,7 +126,7 @@ func FromInvoice(inv invoices.Invoice, sender Sender) Document {
 	b := inv.BillTo
 	d := Document{
 		Kind: KindInvoice, Language: language(inv.Language), Number: inv.Number, Draft: inv.Status != invoices.Issued,
-		Date: inv.IssueDate, DueDate: inv.DueDate, Reference: inv.Reference, Sender: sender,
+		Date: inv.IssueDate, DueDate: inv.DueDate, Reference: inv.Reference, Sender: sender, LayoutID: inv.LayoutID,
 		Recipient: Party{Name: b.Name, VATNumber: b.VATNumber, Lines: nonEmpty(b.Attention, b.Address1, b.Address2, strings.TrimSpace(b.Postcode+" "+b.City), b.Country)},
 		Currency:  inv.Currency, PricesIncludeTax: inv.PricesIncludeTax, Notes: inv.Notes, RecipientEmail: b.Email,
 	}
@@ -151,7 +154,7 @@ func FromQuote(q quotes.Quote, lines []Line, to Party, lang string, sender Sende
 	date := q.QuoteDate
 	d := Document{
 		Kind: KindQuote, Language: language(lang), Draft: q.IsDraft(), Date: &date, ValidUntil: q.ValidUntil, Reference: q.ReferenceText,
-		Sender: sender, Recipient: to, Currency: q.CurrencyCode, PricesIncludeTax: q.PricesIncludeTax,
+		Sender: sender, Recipient: to, Currency: q.CurrencyCode, PricesIncludeTax: q.PricesIncludeTax, LayoutID: q.LayoutID,
 	}
 	if !q.IsDraft() {
 		d.Number = quotes.Reference(q.Number)
@@ -179,7 +182,7 @@ func FromOrder(o oms.SalesOrder, items []oms.SalesOrderLineItem, rates []int, la
 	}
 	to.Lines = append(lines, nonEmpty(b.Address1, b.Address2, strings.TrimSpace(b.Postcode+" "+b.City), b.Country)...)
 	d := Document{
-		Kind: KindOrder, Language: language(lang), Number: o.Number, Date: &day, Reference: o.CustomerReference,
+		Kind: KindOrder, Language: language(lang), Number: o.Number, Date: &day, Reference: o.CustomerReference, LayoutID: o.LayoutID,
 		Sender: sender, Recipient: to, Currency: o.CurrencyCode,
 		Gross: o.TotalMinorUnits, VAT: o.TaxTotalMinorUnits, Net: o.TotalMinorUnits - o.TaxTotalMinorUnits,
 	}

@@ -1,6 +1,6 @@
 {
   "title": "Layouts de documentos",
-  "intro": "Como ficam seus orçamentos, confirmações de pedido e faturas. Cada tipo tem seu próprio layout; notas de crédito saem como faturas. Um tipo que você não personalizou usa o layout padrão.",
+  "intro": "Como seus orçamentos, confirmações de pedido e faturas ficam. Cada tipo tem seus próprios layouts, um deles o padrão; um orçamento, pedido ou fatura pode escolher outro layout do seu tipo. Notas de crédito saem como faturas. Um tipo sem layouts usa o layout padrão do sistema.",
   "loadFailed": "Não foi possível carregar os layouts.",
   "saveFailed": "Não foi possível salvar o layout.",
   "back": "Layouts de documentos",
@@ -84,23 +84,39 @@
   "openPdf": "Abrir como PDF",
   "paymentQr": "QR code de pagamento",
   "paymentQrHelp": "Os clientes leem com o app do banco para pagar: em faturas em euro, com seu IBAN preenchido em Empresa.",
-  "titles": {
-    "quote": "Layout de orçamentos",
-    "order": "Layout de pedidos de venda",
-    "invoice": "Layout de faturas de venda"
-  },
-  "own": "Seu próprio layout",
-  "standard": "Layout padrão",
-  "customise": "Personalizar",
+  "standard": "Layout padrão do sistema",
   "editNamed": "Editar {{name}}",
-  "reset": "Voltar ao padrão",
-  "resetNamed": "Voltar {{name}} ao padrão",
-  "resetTitle": "Voltar {{name}} ao padrão?",
-  "resetMessage": "Os documentos voltam a usar o layout padrão.",
-  "resetFailed": "Não foi possível voltar o layout ao padrão.",
   "samples": {
     "quote": "Um orçamento de exemplo neste layout",
     "order": "Uma confirmação de pedido de exemplo neste layout",
     "invoice": "Uma fatura de exemplo neste layout"
-  }
+  },
+  "kinds": {
+    "quote": "Orçamentos",
+    "order": "Pedidos de venda",
+    "invoice": "Faturas de venda"
+  },
+  "newTitles": {
+    "quote": "Novo layout de orçamento",
+    "order": "Novo layout de pedido de venda",
+    "invoice": "Novo layout de fatura de venda"
+  },
+  "none": "Ainda sem layouts: estes saem no layout padrão do sistema.",
+  "default": "Padrão",
+  "makeDefault": "Tornar padrão",
+  "makeDefaultNamed": "Tornar {{name}} o padrão",
+  "deleteNamed": "Excluir {{name}}",
+  "delete": "Excluir",
+  "deleteTitle": "Excluir {{name}}?",
+  "deleteMessage": "Documentos que o escolheram saem no layout padrão do seu tipo.",
+  "deleteFailed": "Não foi possível excluir o layout.",
+  "add": "Adicionar layout",
+  "addNamed": "Adicionar um layout para {{kind}}",
+  "startFrom": "Começar com {{style}}",
+  "copyOf": "Cópia de {{name}}",
+  "name": "Nome",
+  "picker": "Layout",
+  "editLayouts": "Editar layouts",
+  "makeLayout": "Adicionar layouts",
+  "defaultNamed": "Padrão ({{name}})"
 }

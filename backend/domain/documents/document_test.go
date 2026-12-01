@@ -147,3 +147,12 @@ func TestFromOrder_withoutCompany(t *testing.T) {
 
 	assert.Equal(t, documents.Party{Name: "Jan Voorbeeld", Lines: []string{"Utrecht"}}, d.Recipient)
 }
+
+func TestFrom_keepTheLayoutPicked(t *testing.T) {
+	picked := "layout-2"
+
+	assert.Equal(t, &picked, documents.FromInvoice(invoices.Invoice{LayoutID: &picked}, documents.Sender{}).LayoutID)
+	assert.Equal(t, &picked, documents.FromQuote(quotes.Quote{LayoutID: &picked}, nil, documents.Party{}, "en", documents.Sender{}).LayoutID)
+	assert.Equal(t, &picked, documents.FromOrder(oms.SalesOrder{LayoutID: &picked}, nil, nil, "en", documents.Sender{}).LayoutID)
+	assert.Nil(t, documents.FromInvoice(invoices.Invoice{}, documents.Sender{}).LayoutID, "none picked: the type's default")
+}

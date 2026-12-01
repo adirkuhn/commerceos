@@ -542,6 +542,8 @@
   "DOCUMENT_NO_EMAIL": "Koppel eerst een e-mailaccount bij Instellingen → Koppelingen.",
   "DOCUMENT_SEND_FAILED": "De mailserver heeft de e-mail niet aangenomen. Controleer de e-mailkoppeling en probeer het opnieuw.",
   "LAYOUT_NOT_FOUND": "Deze opmaak bestaat niet meer.",
+  "LAYOUT_NAME_REQUIRED": "Geef de opmaak een naam.",
+  "LAYOUT_NAME_TOO_LONG": "De naam van een opmaak mag maximaal 80 tekens zijn.",
   "LAYOUT_INVALID_STYLE": "Kies een van de stijlen.",
   "LAYOUT_INVALID_COLOR": "Kies een kleur zoals #1a2b3c.",
   "LAYOUT_INVALID_FONT": "Kies een van de lettertypes.",
@@ -549,6 +551,7 @@
   "LAYOUT_FOOTER_TOO_LONG": "De voettekst mag maximaal 500 tekens zijn.",
   "LAYOUT_INVALID_LOGO": "Een logo is een PNG- of JPEG-afbeelding.",
   "LAYOUT_LOGO_TOO_LARGE": "Het logo mag maximaal 512 KB zijn.",
+  "LAYOUT_DEFAULT_IN_USE": "Deze opmaak is de standaard voor zijn soort document. Maak eerst een andere opmaak van die soort de standaard.",
   "RECURRING_INVOICE_NOT_FOUND": "Deze periodieke factuur bestaat niet meer.",
   "RECURRING_INVOICE_CUSTOMER_REQUIRED": "Kies voor welke klant het is.",
   "RECURRING_INVOICE_NO_LINES": "Voeg minstens één regel toe.",
@@ -587,5 +590,7 @@
   "INVOICE_NOT_OVERDUE": "Alleen een factuur die over de vervaldatum is en nog niet betaald is, krijgt een betalingsherinnering.",
   "INVOICE_NO_REMINDER_EMAIL": "Er is geen e-mailadres om de herinnering naartoe te sturen. Voeg bij de klant een herinnerings- of factuuradres toe.",
   "WORKFLOW_INVALID_REMINDERS": "Herinneringen beginnen 1 tot 365 dagen na de vervaldatum, komen 1 tot 365 dagen na elkaar, en het zijn er 1 tot 10.",
-  "WORKFLOW_SUBJECT_TOO_LONG": "Het onderwerp van een herinnering is één regel van maximaal 200 tekens."
+  "WORKFLOW_SUBJECT_TOO_LONG": "Het onderwerp van een herinnering is één regel van maximaal 200 tekens.",
+  "LAYOUT_NAME_TAKEN": "Een andere opmaak voor deze soort document heeft al deze naam.",
+  "LAYOUT_WRONG_KIND": "Die opmaak is voor een ander soort document."
 }

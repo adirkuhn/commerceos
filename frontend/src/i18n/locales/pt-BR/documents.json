@@ -73,6 +73,8 @@
     "orderSubject": "Confirmação do pedido {{number}} de {{shop}}",
     "orderBody": "Obrigado pelo seu pedido. Segue em anexo a confirmação do pedido {{number}} de {{total}}."
   },
+  "layoutSection": "Layout",
+  "layoutFailed": "Não foi possível trocar o layout.",
   "kind": {
     "quote": "Orçamento",
     "order": "Confirmação de pedido",

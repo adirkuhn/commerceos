@@ -4,13 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"github.com/adirkuhn/commerceos/domain/layouts"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/internal/txctx"
 )
@@ -337,11 +335,10 @@ func (r *SalesOrderRepo) Delete(ctx context.Context, id string) error {
 	return nil
 }
 
-// salesOrderLayoutError reads a layout of another shop, or a deleted one,
-// as not found.
+// salesOrderLayoutError reads a refused layout pick.
 func salesOrderLayoutError(op string, err error) error {
-	if strings.Contains(err.Error(), "sales_orders_layout_fkey") {
-		return layouts.ErrNotFound
+	if e := layoutPickError("sales_orders", err); e != nil {
+		return e
 	}
 	return fmt.Errorf("salesOrderRepo.%s: %w", op, err)
 }

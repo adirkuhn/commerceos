@@ -40,6 +40,8 @@ export interface SalesOrder {
   billing?: Address
   shipping?: Address
   customer_note?: string
+  // The layout its confirmation prints in; null for the shop's default.
+  layout_id?: string | null
   customer_reference?: string
   currency_code: string
   discount_total_minor_units: number
@@ -165,6 +167,7 @@ export interface CreateSalesOrderInput {
   // Confirms this draft order (/sales-order-drafts): it is removed with
   // the order's creation.
   draft_id?: string
+  layout_id?: string | null
   number?: string
   order_key?: string
   status?: SalesOrderStatus

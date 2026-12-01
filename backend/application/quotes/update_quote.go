@@ -59,6 +59,7 @@ func (uc *UpdateQuoteUseCase) Execute(ctx context.Context, id string, in quotes.
 			Set("customer_id", before.CustomerID(), q.CustomerID()).
 			Set("discount_basis_points", before.DiscountBasisPoints, q.DiscountBasisPoints).
 			Set("currency_code", before.CurrencyCode, q.CurrencyCode).
+			Set("layout_id", before.LayoutID, q.LayoutID).
 			Set("line_count", len(before.Lines), len(q.Lines)).
 			Set("total_minor_units", before.Total(), q.Total()))
 	})

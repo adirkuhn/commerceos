@@ -1,7 +1,8 @@
 // Package layouts is how a shop's documents look on paper: a style, an
 // accent colour, a font, where the logo and the customer's address go, and
-// a footer. A shop has at most one layout per type of document (quotes,
-// sales orders, invoices); a type without one prints in the standard
+// a footer. A shop keeps named layouts per type of document (quotes,
+// sales orders, invoices), one of each type its default; a document prints
+// in the layout picked for it, else its type's default, else the standard
 // layout.
 package layouts
 
@@ -18,6 +19,7 @@ import (
 const (
 	MaxLogoBytes    = 512 << 10
 	maxFooterLength = 500
+	maxNameLength   = 80
 )
 
 var (
@@ -30,6 +32,11 @@ var (
 	ErrInvalidLogo   = errs.New("LAYOUT_INVALID_LOGO", "a logo is a PNG or JPEG image")
 	ErrLogoTooLarge  = errs.New("LAYOUT_LOGO_TOO_LARGE", "a logo can be at most 512 KB")
 	ErrInvalidKind   = errs.New("LAYOUT_INVALID_KIND", "a layout is for quotes, orders or invoices")
+	ErrNameRequired  = errs.New("LAYOUT_NAME_REQUIRED", "give the layout a name")
+	ErrNameTooLong   = errs.New("LAYOUT_NAME_TOO_LONG", "a layout's name can be at most 80 characters")
+	ErrNameTaken     = errs.New("LAYOUT_NAME_TAKEN", "another layout for this type already has this name")
+	ErrWrongKind     = errs.New("LAYOUT_WRONG_KIND", "this layout is for another type of document")
+	ErrDefaultInUse  = errs.New("LAYOUT_DEFAULT_IN_USE", "the default layout cannot be deleted while the type has others; make another one the default first")
 )
 
 // Style is the page's arrangement.
@@ -70,7 +77,10 @@ type Layout struct {
 	ID       string
 	TenantID string
 	// Kind is the type of document it is for.
-	Kind        Kind
+	Kind Kind
+	Name string
+	// IsDefault: documents of its kind that pick no layout print in it.
+	IsDefault   bool
 	Style       Style
 	AccentColor string
 	Font        Font
@@ -117,16 +127,32 @@ type Input struct {
 
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
-// New is the layout for documents of kind k.
-func New(tenantID string, k Kind, in Input, now time.Time) (*Layout, error) {
+// New is a layout named name for documents of kind k.
+func New(tenantID string, k Kind, name string, in Input, now time.Time) (*Layout, error) {
 	if err := k.Check(); err != nil {
 		return nil, err
 	}
 	l := &Layout{TenantID: tenantID, Kind: k, CreatedAt: now}
+	if err := l.Rename(name, now); err != nil {
+		return nil, err
+	}
 	if err := l.Revise(in, now); err != nil {
 		return nil, err
 	}
 	return l, nil
+}
+
+// Rename names the layout; a refused name changes nothing.
+func (l *Layout) Rename(name string, now time.Time) error {
+	name = strings.TrimSpace(name)
+	switch {
+	case name == "":
+		return ErrNameRequired
+	case utf8.RuneCountInString(name) > maxNameLength:
+		return ErrNameTooLong
+	}
+	l.Name, l.UpdatedAt = name, now
+	return nil
 }
 
 // Revise replaces the layout's content; refused content changes nothing.
@@ -206,23 +232,53 @@ func Standard(k Kind) Layout {
 		LogoSize: LogoMedium, TextSize: TextNormal}
 }
 
-// For is the layout documents of kind k print in: the shop's own for that
-// kind, else the standard one.
+// For is the layout documents of kind k that pick none print in: the
+// kind's default, else the standard one.
 func For(all []Layout, k Kind) Layout {
 	for _, l := range all {
-		if l.Kind == k {
+		if l.Kind == k && l.IsDefault {
 			return l
 		}
 	}
 	return Standard(k)
 }
 
-// Repository stores a shop's layouts, at most one per kind. List is in the
-// order of Kinds; Create assigns ID.
+// Choose is the layout a document of kind k prints in: the one it picked
+// (chosen) while that is still one of the kind's, else For.
+func Choose(all []Layout, chosen *string, k Kind) Layout {
+	if chosen != nil {
+		for _, l := range all {
+			if l.ID == *chosen && l.Kind == k {
+				return l
+			}
+		}
+	}
+	return For(all, k)
+}
+
+// CanDelete refuses to delete a kind's default while the kind has other
+// layouts: one of them is made the default first. The last layout of a
+// kind may go; its documents print in the standard layout again.
+func CanDelete(all []Layout, l Layout) error {
+	if !l.IsDefault {
+		return nil
+	}
+	for _, o := range all {
+		if o.Kind == l.Kind && o.ID != l.ID {
+			return ErrDefaultInUse
+		}
+	}
+	return nil
+}
+
+// Repository stores a shop's layouts. List is by kind (in the order of
+// Kinds), then name; Create assigns ID. MakeDefault makes the layout its
+// kind's only default.
 type Repository interface {
 	List(ctx context.Context) ([]Layout, error)
-	ByKind(ctx context.Context, k Kind) (*Layout, error)
+	Get(ctx context.Context, id string) (*Layout, error)
 	Create(ctx context.Context, l *Layout) error
 	Update(ctx context.Context, l *Layout) error
-	Delete(ctx context.Context, k Kind) error
+	Delete(ctx context.Context, id string) error
+	MakeDefault(ctx context.Context, id string) error
 }

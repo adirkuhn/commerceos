@@ -10,6 +10,7 @@ import type { VatCode } from '../bookkeeping/types'
 import { useTenantSettings } from '../settings/hooks/useTenantSettings'
 import { createInvoice, deleteInvoice, invoicePdf, issueInvoice, updateInvoice } from './api'
 import { openPdf } from '../documents/pdf'
+import { LayoutPicker } from '../layouts/LayoutPicker'
 import { draftFrom, toInput, type DraftErrors, type DraftState } from './draft'
 import { InvoiceLinesEditor } from './InvoiceLinesEditor'
 import { AddressBlock, SenderBlock, SummaryBlock } from '../documents/DocumentBlocks'
@@ -71,8 +72,6 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
   const { input, errors } = useMemo<{ input: ReturnType<typeof toInput>['input']; errors: DraftErrors }>(() => toInput(draft), [draft])
   // The invoice as last saved; a save can run before the next render.
   const saved = useRef<Invoice | null>(invoice)
-  // When it was last saved: its payment text is read again then.
-  const [savedAt, setSavedAt] = useState(invoice?.updated_at ?? '')
   // The term it was saved with; an empty field shows the one it follows.
   const [savedTerm, setSavedTerm] = useState(invoice ? String(invoice.payment_term_days) : '')
   const autosave = useAutosave({
@@ -82,7 +81,6 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
       const current = saved.current
       const inv = current ? await updateInvoice(token, current.id, inp) : await createInvoice(token, inp)
       saved.current = inv
-      setSavedAt(inv.updated_at)
       setSavedTerm(String(inv.payment_term_days))
       onSaved(inv)
     },
@@ -246,7 +244,7 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
                 <textarea id="invoice-notes" rows={3} value={draft.notes} onChange={e => set('notes', e.target.value)} placeholder={t('editor.notes')}
                   className={clsx(paperInput, 'text-sm resize-y')} />
               </div>
-              {!isCreditNote && <PaymentText token={token} invoiceId={saved.current?.id} version={savedAt} />}
+              {!isCreditNote && <PaymentText token={token} draft={input} />}
             </Sheet>
           }
           rail={<>
@@ -260,6 +258,9 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
                 <p id="invoice-workflow-help" className="mt-1 text-2xs text-ink-4">{t('workflows:picker.help')}</p>
               </RailSection>
             )}
+            <RailSection title={t('documents:layoutSection')}>
+              <LayoutPicker token={token} kind="invoice" value={draft.layoutId} onChange={id => set('layoutId', id)} />
+            </RailSection>
             <RailSection title={t('documents:pdf.open')}>
               <button type="button" onClick={onPdf} disabled={busy !== null || !saved.current}
                 className="flex items-center justify-center gap-1.5 w-full px-3 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover disabled:opacity-40">

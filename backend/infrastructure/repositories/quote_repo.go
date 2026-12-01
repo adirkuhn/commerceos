@@ -35,6 +35,7 @@ type quoteModel struct {
 	CustomerID          *string    `gorm:"column:customer_id"`
 	DiscountBasisPoints int        `gorm:"column:discount_basis_points"`
 	CurrencyCode        string     `gorm:"column:currency_code"`
+	LayoutID            *string    `gorm:"column:layout_id"`
 	CreatedBy           string     `gorm:"column:created_by"`
 	CreatedAt           time.Time  `gorm:"column:created_at;autoCreateTime:false"`
 	UpdatedAt           time.Time  `gorm:"column:updated_at;autoUpdateTime:false"`
@@ -237,7 +238,7 @@ func (r *QuoteRepo) Update(ctx context.Context, q *quotes.Quote) error {
 	res := tx.Model(&quoteModel{}).Where("id = ?", q.ID).Updates(map[string]any{
 		"number": numberOrNil(q.Number), "reference_text": q.ReferenceText, "quote_date": q.QuoteDate, "valid_until": q.ValidUntil, "prices_include_tax": q.PricesIncludeTax,
 		"customer_id": q.CustomerID(), "discount_basis_points": q.DiscountBasisPoints,
-		"currency_code": q.CurrencyCode, "updated_at": q.UpdatedAt,
+		"currency_code": q.CurrencyCode, "layout_id": q.LayoutID, "updated_at": q.UpdatedAt,
 	})
 	if res.Error != nil {
 		return quoteConstraintError("Update", res.Error)
@@ -287,7 +288,7 @@ func toQuoteModel(q *quotes.Quote) quoteModel {
 	return quoteModel{
 		ID: q.ID, TenantID: q.TenantID, Number: numberOrNil(q.Number), ReferenceText: q.ReferenceText, CustomerID: q.CustomerID(),
 		QuoteDate: q.QuoteDate, ValidUntil: q.ValidUntil, PricesIncludeTax: q.PricesIncludeTax,
-		DiscountBasisPoints: q.DiscountBasisPoints, CurrencyCode: q.CurrencyCode, CreatedBy: q.CreatedBy,
+		DiscountBasisPoints: q.DiscountBasisPoints, CurrencyCode: q.CurrencyCode, LayoutID: q.LayoutID, CreatedBy: q.CreatedBy,
 		CreatedAt: q.CreatedAt, UpdatedAt: q.UpdatedAt,
 	}
 }
@@ -301,7 +302,7 @@ func toQuoteDomain(m quoteModel) *quotes.Quote {
 		Customer: customer,
 		ID:       m.ID, TenantID: m.TenantID, Number: zeroIfNil(m.Number), ReferenceText: m.ReferenceText, DiscountBasisPoints: m.DiscountBasisPoints,
 		QuoteDate: *utcDate(&m.QuoteDate), ValidUntil: utcDate(m.ValidUntil), PricesIncludeTax: m.PricesIncludeTax,
-		CurrencyCode: m.CurrencyCode, CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
+		CurrencyCode: m.CurrencyCode, LayoutID: m.LayoutID, CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
 	}
 }
 
@@ -334,6 +335,10 @@ func zeroIfNil(n *int64) int64 {
 	return *n
 }
 
+// quoteConstraintError reads a refused layout pick.
 func quoteConstraintError(op string, err error) error {
+	if e := layoutPickError("quotes", err); e != nil {
+		return e
+	}
 	return fmt.Errorf("quoteRepo.%s: %w", op, err)
 }

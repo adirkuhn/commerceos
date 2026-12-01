@@ -1,6 +1,6 @@
 {
   "title": "Document layouts",
-  "intro": "How your quotes, order confirmations and invoices look. Each type has its own layout; credit notes print like invoices. A type you have not customised prints in the standard layout.",
+  "intro": "How your quotes, order confirmations and invoices look. Each type has its own layouts, one of them its default; a quote, order or invoice can pick another of its type's layouts. Credit notes print like invoices. A type without layouts prints in the standard layout.",
   "loadFailed": "The layouts could not be loaded.",
   "saveFailed": "The layout could not be saved.",
   "back": "Document layouts",
@@ -84,23 +84,39 @@
   "openPdf": "Open as PDF",
   "paymentQr": "Payment QR code",
   "paymentQrHelp": "Customers scan it with their banking app to pay: on invoices in euro, with your IBAN filled in under Company.",
-  "titles": {
-    "quote": "Quote layout",
-    "order": "Sales order layout",
-    "invoice": "Sales invoice layout"
-  },
-  "own": "Your own layout",
   "standard": "Standard layout",
-  "customise": "Customise",
   "editNamed": "Edit {{name}}",
-  "reset": "Reset to standard",
-  "resetNamed": "Reset {{name}} to standard",
-  "resetTitle": "Reset {{name}}?",
-  "resetMessage": "Its documents print in the standard layout again.",
-  "resetFailed": "The layout could not be reset.",
   "samples": {
     "quote": "A sample quote in this layout",
     "order": "A sample order confirmation in this layout",
     "invoice": "A sample invoice in this layout"
-  }
+  },
+  "kinds": {
+    "quote": "Quotes",
+    "order": "Sales orders",
+    "invoice": "Sales invoices"
+  },
+  "newTitles": {
+    "quote": "New quote layout",
+    "order": "New sales order layout",
+    "invoice": "New sales invoice layout"
+  },
+  "none": "No layouts yet: these print in the standard layout.",
+  "default": "Default",
+  "makeDefault": "Make default",
+  "makeDefaultNamed": "Make {{name}} the default",
+  "deleteNamed": "Delete {{name}}",
+  "delete": "Delete",
+  "deleteTitle": "Delete {{name}}?",
+  "deleteMessage": "Documents that picked it print in their type's default layout.",
+  "deleteFailed": "The layout could not be deleted.",
+  "add": "Add layout",
+  "addNamed": "Add a layout for {{kind}}",
+  "startFrom": "Start from {{style}}",
+  "copyOf": "Copy of {{name}}",
+  "name": "Name",
+  "picker": "Layout",
+  "editLayouts": "Edit layouts",
+  "makeLayout": "Add layouts",
+  "defaultNamed": "Default ({{name}})"
 }

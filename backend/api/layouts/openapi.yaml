@@ -4,10 +4,11 @@ info:
   version: "1.0"
   description: >-
     How a shop's documents look on paper: a style, an accent colour, a font,
-    where the logo and the customer's address go, and a footer. A shop lays
-    out each type of document -- quotes, sales orders, invoices (credit
-    notes print as invoices) -- at most once; a type it has not laid out
-    prints in the standard layout, the first preset.
+    where the logo and the customer's address go, and a footer. A shop keeps
+    named layouts per type of document -- quotes, sales orders, invoices
+    (credit notes print as invoices) -- one of each type its default. A
+    document prints in the layout picked for it, else its type's default;
+    a type without layouts prints in the standard layout, the first preset.
 servers:
   - url: /api/v1
 
@@ -15,13 +16,29 @@ paths:
   /document-layouts:
     get:
       operationId: listLayouts
-      summary: The shop's own layouts, one per type it has laid out, in the order quote, order, invoice
+      summary: The shop's layouts by type (quote, order, invoice), then name
       responses:
         '200':
           description: ok
           content:
             application/json:
               schema: { $ref: '#/components/schemas/LayoutListResponse' }
+    post:
+      operationId: createLayout
+      summary: Add a layout for a type of document; a type's first layout is its default
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LayoutCreate' }
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LayoutResponse' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 
   /document-layouts/presets:
     get:
@@ -62,38 +79,55 @@ paths:
               schema: { type: string, format: binary }
         '422': { $ref: '#/components/responses/Error' }
 
-  /document-layouts/{kind}:
+  /document-layouts/{id}:
     parameters:
-      - $ref: '#/components/parameters/kind'
+      - $ref: '#/components/parameters/id'
     put:
-      operationId: saveLayout
-      summary: Lay out a type of document, or save over its layout
+      operationId: updateLayout
+      summary: Rename a layout and replace its content
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/LayoutInput' }
+            schema: { $ref: '#/components/schemas/LayoutSave' }
       responses:
         '200':
           description: ok
           content:
             application/json:
               schema: { $ref: '#/components/schemas/LayoutResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
     delete:
-      operationId: resetLayout
-      summary: Drop a type's layout; its documents print in the standard layout again
+      operationId: deleteLayout
+      summary: >-
+        Delete a layout; documents that picked it print in their type's
+        default. A type's default can only go as its last layout (409
+        LAYOUT_DEFAULT_IN_USE otherwise); the type then prints in the
+        standard layout again.
       responses:
-        '204': { description: reset }
+        '204': { description: deleted }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /document-layouts/{id}/default:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      operationId: makeLayoutDefault
+      summary: Make a layout its type's default
+      responses:
+        '204': { description: done }
         '404': { $ref: '#/components/responses/Error' }
 
 components:
   parameters:
-    kind:
-      name: kind
+    id:
+      name: id
       in: path
       required: true
-      schema: { $ref: '#/components/schemas/LayoutKind' }
+      schema: { type: string }
 
   responses:
     Error:
@@ -162,6 +196,22 @@ components:
         hide_payment_text: { type: boolean, description: Leave out how to pay at the end of an invoice. }
         show_payment_qr: { type: boolean, description: Print a SEPA payment QR code on invoices in euro that can be paid to the shop's IBAN. }
 
+    LayoutSave:
+      allOf:
+        - $ref: '#/components/schemas/LayoutInput'
+        - type: object
+          required: [name]
+          properties:
+            name: { type: string, minLength: 1, maxLength: 80, description: Unique among the type's layouts. }
+
+    LayoutCreate:
+      allOf:
+        - $ref: '#/components/schemas/LayoutSave'
+        - type: object
+          required: [kind]
+          properties:
+            kind: { $ref: '#/components/schemas/LayoutKind' }
+
     LayoutKind:
       type: string
       enum: [quote, order, invoice]
@@ -171,10 +221,12 @@ components:
       allOf:
         - $ref: '#/components/schemas/LayoutInput'
         - type: object
-          required: [id, kind, logo, footer, logo_size, text_size, hidden_details, hidden_facts, hide_payment_text, show_payment_qr, created_at, updated_at]
+          required: [id, kind, name, is_default, logo, footer, logo_size, text_size, hidden_details, hidden_facts, hide_payment_text, show_payment_qr, created_at, updated_at]
           properties:
             id: { type: string }
             kind: { $ref: '#/components/schemas/LayoutKind' }
+            name: { type: string }
+            is_default: { type: boolean, description: Documents of its type that pick no layout print in it. }
             created_at: { type: string, format: date-time }
             updated_at: { type: string, format: date-time }
 

@@ -542,6 +542,8 @@
   "DOCUMENT_NO_EMAIL": "Conecte primeiro uma conta de e-mail em Configurações → Integrações.",
   "DOCUMENT_SEND_FAILED": "O servidor de e-mail não aceitou a mensagem. Verifique a conexão de e-mail e tente de novo.",
   "LAYOUT_NOT_FOUND": "Este layout não existe mais.",
+  "LAYOUT_NAME_REQUIRED": "Dê um nome ao layout.",
+  "LAYOUT_NAME_TOO_LONG": "O nome de um layout pode ter no máximo 80 caracteres.",
   "LAYOUT_INVALID_STYLE": "Escolha um dos estilos.",
   "LAYOUT_INVALID_COLOR": "Escolha uma cor como #1a2b3c.",
   "LAYOUT_INVALID_FONT": "Escolha uma das fontes.",
@@ -549,6 +551,7 @@
   "LAYOUT_FOOTER_TOO_LONG": "O rodapé pode ter no máximo 500 caracteres.",
   "LAYOUT_INVALID_LOGO": "Um logo é uma imagem PNG ou JPEG.",
   "LAYOUT_LOGO_TOO_LARGE": "O logo pode ter no máximo 512 KB.",
+  "LAYOUT_DEFAULT_IN_USE": "Este layout é o padrão do seu tipo de documento. Defina outro layout desse tipo como padrão primeiro.",
   "RECURRING_INVOICE_NOT_FOUND": "Esta fatura recorrente não existe mais.",
   "RECURRING_INVOICE_CUSTOMER_REQUIRED": "Escolha o cliente.",
   "RECURRING_INVOICE_NO_LINES": "Adicione pelo menos uma linha.",
@@ -587,5 +590,7 @@
   "INVOICE_NOT_OVERDUE": "Só uma fatura vencida e ainda não paga recebe um lembrete de pagamento.",
   "INVOICE_NO_REMINDER_EMAIL": "Não há endereço de e-mail para enviar o lembrete. Adicione ao cliente um e-mail de lembrete ou de cobrança.",
   "WORKFLOW_INVALID_REMINDERS": "Os lembretes começam de 1 a 365 dias após o vencimento, vêm com 1 a 365 dias de intervalo e são de 1 a 10.",
-  "WORKFLOW_SUBJECT_TOO_LONG": "O assunto de um lembrete é uma linha de no máximo 200 caracteres."
+  "WORKFLOW_SUBJECT_TOO_LONG": "O assunto de um lembrete é uma linha de no máximo 200 caracteres.",
+  "LAYOUT_NAME_TAKEN": "Outro layout para este tipo já tem este nome.",
+  "LAYOUT_WRONG_KIND": "Esse layout é para outro tipo de documento."
 }

@@ -31,6 +31,7 @@ type recurringModel struct {
 	PaymentTermDays  *int       `gorm:"column:payment_term_days"`
 	WorkflowID       *string    `gorm:"column:workflow_id;type:uuid"`
 	Notes            string     `gorm:"column:notes"`
+	LayoutID         *string    `gorm:"column:layout_id"`
 	Every            int        `gorm:"column:every"`
 	Unit             string     `gorm:"column:unit"`
 	StartDate        time.Time  `gorm:"column:start_date;type:date"`
@@ -208,7 +209,7 @@ func (r *RecurringInvoiceRepo) withLines(tx *gorm.DB, rows []recurringModel) ([]
 	}
 	for i, m := range rows {
 		out[i] = invoices.Recurring{ID: m.ID, TenantID: m.TenantID, CustomerID: m.CustomerID, CustomerName: names[m.CustomerID], Reference: m.Reference, Currency: m.Currency,
-			PricesIncludeTax: m.PricesIncludeTax, Language: m.Language, PaymentTermDays: m.PaymentTermDays, WorkflowID: m.WorkflowID, Notes: m.Notes,
+			PricesIncludeTax: m.PricesIncludeTax, Language: m.Language, PaymentTermDays: m.PaymentTermDays, WorkflowID: m.WorkflowID, Notes: m.Notes, LayoutID: m.LayoutID,
 			Lines: byID[m.ID], Every: m.Every, Unit: invoices.Unit(m.Unit), StartDate: *utcDate(&m.StartDate), NextDate: *utcDate(&m.NextDate),
 			EndDate: utcDate(m.EndDate), AutoSend: m.AutoSend, Active: m.Active, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt}
 	}
@@ -217,11 +218,15 @@ func (r *RecurringInvoiceRepo) withLines(tx *gorm.DB, rows []recurringModel) ([]
 
 func toRecurringModel(r *invoices.Recurring) recurringModel {
 	return recurringModel{ID: r.ID, TenantID: r.TenantID, CustomerID: r.CustomerID, Reference: r.Reference, Currency: r.Currency,
-		PricesIncludeTax: r.PricesIncludeTax, Language: r.Language, PaymentTermDays: r.PaymentTermDays, WorkflowID: r.WorkflowID, Notes: r.Notes,
+		PricesIncludeTax: r.PricesIncludeTax, Language: r.Language, PaymentTermDays: r.PaymentTermDays, WorkflowID: r.WorkflowID, Notes: r.Notes, LayoutID: r.LayoutID,
 		Every: r.Every, Unit: string(r.Unit), StartDate: r.StartDate, NextDate: r.NextDate, EndDate: r.EndDate, AutoSend: r.AutoSend,
 		Active: r.Active, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
+// recurringError reads a refused layout pick.
 func recurringError(op string, err error) error {
+	if e := layoutPickError("recurring_invoices", err); e != nil {
+		return e
+	}
 	return fmt.Errorf("recurringInvoiceRepo.%s: %w", op, err)
 }

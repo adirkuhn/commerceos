@@ -37,11 +37,14 @@ export interface LayoutInput {
   show_payment_qr?: boolean
 }
 
-// A type of document's own layout; a type without one prints in the
+// One of the shop's named layouts for a type of document. One of each
+// type's layouts is its default; a type without any prints in the
 // standard layout.
 export interface Layout extends LayoutInput {
   id: string
   kind: LayoutKind
+  name: string
+  is_default: boolean
   created_at: string
   updated_at: string
 }

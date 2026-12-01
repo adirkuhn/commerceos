@@ -185,11 +185,11 @@ func (s *Service) ExternalOriginal(ctx context.Context, id string) (*Original, e
 // fillExternal applies the input over inv and records it as external.
 func (s *Service) fillExternal(ctx context.Context, inv *invoices.Invoice, in ExternalInput) error {
 	draft := in.Draft
-	draft.IssueDate = nil
+	draft.IssueDate, draft.LayoutID = nil, nil
 	if err := s.fill(ctx, inv, draft); err != nil {
 		return err
 	}
-	inv.SalesOrderID, inv.RecurringID, inv.CreditsInvoiceID = nil, nil, nil
+	inv.LayoutID, inv.SalesOrderID, inv.RecurringID, inv.CreditsInvoiceID = nil, nil, nil, nil
 	return inv.RecordExternal(in.Number, in.Date, in.DueDate)
 }
 

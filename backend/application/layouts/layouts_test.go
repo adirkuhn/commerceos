@@ -2,6 +2,7 @@ package layouts_test
 
 import (
 	"context"
+	"sort"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -33,23 +34,22 @@ func mockDB(t *testing.T, n int) *gorm.DB {
 }
 
 type stubRepo struct {
-	byKind map[layouts.Kind]*layouts.Layout
-	next   int
+	byID map[string]*layouts.Layout
+	next int
 }
 
-func newRepo() *stubRepo { return &stubRepo{byKind: map[layouts.Kind]*layouts.Layout{}} }
+func newRepo() *stubRepo { return &stubRepo{byID: map[string]*layouts.Layout{}} }
 
 func (r *stubRepo) List(context.Context) ([]layouts.Layout, error) {
 	var out []layouts.Layout
-	for _, k := range layouts.Kinds {
-		if l, ok := r.byKind[k]; ok {
-			out = append(out, *l)
-		}
+	for _, l := range r.byID {
+		out = append(out, *l)
 	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out, nil
 }
-func (r *stubRepo) ByKind(_ context.Context, k layouts.Kind) (*layouts.Layout, error) {
-	l, ok := r.byKind[k]
+func (r *stubRepo) Get(_ context.Context, id string) (*layouts.Layout, error) {
+	l, ok := r.byID[id]
 	if !ok {
 		return nil, layouts.ErrNotFound
 	}
@@ -57,96 +57,132 @@ func (r *stubRepo) ByKind(_ context.Context, k layouts.Kind) (*layouts.Layout, e
 	return &cp, nil
 }
 func (r *stubRepo) Create(_ context.Context, l *layouts.Layout) error {
+	for _, o := range r.byID {
+		if o.Kind == l.Kind && o.Name == l.Name {
+			return layouts.ErrNameTaken
+		}
+	}
 	r.next++
 	l.ID = string(rune('a' + r.next - 1))
 	cp := *l
-	r.byKind[l.Kind] = &cp
+	r.byID[l.ID] = &cp
 	return nil
 }
 func (r *stubRepo) Update(_ context.Context, l *layouts.Layout) error {
 	cp := *l
-	r.byKind[l.Kind] = &cp
+	r.byID[l.ID] = &cp
 	return nil
 }
-func (r *stubRepo) Delete(_ context.Context, k layouts.Kind) error {
-	if _, ok := r.byKind[k]; !ok {
+func (r *stubRepo) Delete(_ context.Context, id string) error {
+	if _, ok := r.byID[id]; !ok {
 		return layouts.ErrNotFound
 	}
-	delete(r.byKind, k)
+	delete(r.byID, id)
+	return nil
+}
+func (r *stubRepo) MakeDefault(_ context.Context, id string) error {
+	l, ok := r.byID[id]
+	if !ok {
+		return layouts.ErrNotFound
+	}
+	for _, o := range r.byID {
+		if o.Kind == l.Kind {
+			o.IsDefault = o.ID == id
+		}
+	}
 	return nil
 }
 
 func ctx() context.Context { return tenant.WithTenantID(context.Background(), "t-1") }
 
-func TestSave_createsTheKindsLayoutOnce(t *testing.T) {
+func TestCreate_theFirstOfAKindIsItsDefault(t *testing.T) {
 	repo, outbox := newRepo(), &eventrecordtest.Outbox{}
-	svc := applayouts.NewService(mockDB(t, 4), repo, outbox)
+	svc := applayouts.NewService(mockDB(t, 3), repo, outbox)
 
-	quote, err := svc.Save(ctx(), layouts.KindQuote, layouts.Presets()[1])
+	first, err := svc.Create(ctx(), layouts.KindQuote, "Main", layouts.Presets()[1])
 	require.NoError(t, err)
-	assert.Equal(t, layouts.KindQuote, quote.Kind)
-	assert.Equal(t, layouts.StyleModern, quote.Style)
-	in := layouts.Presets()[1]
-	in.AccentColor = "#AA0000"
-	again, err := svc.Save(ctx(), layouts.KindQuote, in)
+	second, err := svc.Create(ctx(), layouts.KindQuote, "Short", layouts.Presets()[2])
 	require.NoError(t, err)
-	invoice, err := svc.Save(ctx(), layouts.KindInvoice, layouts.Presets()[0])
+	invoice, err := svc.Create(ctx(), layouts.KindInvoice, "Main", layouts.Presets()[0])
 	require.NoError(t, err)
 
-	assert.Equal(t, quote.ID, again.ID, "saved over, not added")
-	assert.Equal(t, quote.CreatedAt, again.CreatedAt)
-	assert.NotEqual(t, quote.ID, invoice.ID)
-	all, _ := svc.List(ctx())
-	assert.Len(t, all, 2)
+	assert.True(t, first.IsDefault)
+	assert.False(t, second.IsDefault, "a type keeps its default")
+	assert.True(t, invoice.IsDefault, "each type has its own default")
 	require.Len(t, outbox.Events, 3)
 	assert.Equal(t, "settings.document_layout.created", outbox.Events[0].Subject)
-	assert.Equal(t, map[string]any{"kind": "quote", "style": "modern"}, outbox.Events[0].Data())
-	assert.Equal(t, "settings.document_layout.updated", outbox.Events[1].Subject)
-	assert.Equal(t, map[string][2]any{"accent_color": {"#0f766e", "#aa0000"}}, outbox.Events[1].Changes())
+	assert.Equal(t, map[string]any{"kind": "quote", "name": "Main", "style": "modern", "is_default": true}, outbox.Events[0].Data())
 }
 
-func TestSave_refused(t *testing.T) {
+func TestCreate_refused(t *testing.T) {
 	repo := newRepo()
 	in := layouts.Presets()[0]
 	in.AccentColor = "red"
-	svc := applayouts.NewService(mockDB(t, 2), repo, &eventrecordtest.Outbox{})
+	svc := applayouts.NewService(mockDB(t, 3), repo, &eventrecordtest.Outbox{})
 
-	_, err := svc.Save(ctx(), layouts.KindInvoice, in)
+	_, err := svc.Create(ctx(), layouts.KindInvoice, "Main", in)
 	assert.ErrorIs(t, err, layouts.ErrInvalidColor)
-	_, err = svc.Save(ctx(), "credit_note", layouts.Presets()[0])
+	_, err = svc.Create(ctx(), "credit_note", "Main", layouts.Presets()[0])
 	assert.ErrorIs(t, err, layouts.ErrInvalidKind)
-	assert.Empty(t, repo.byKind)
+	_, err = svc.Create(ctx(), layouts.KindInvoice, " ", layouts.Presets()[0])
+	assert.ErrorIs(t, err, layouts.ErrNameRequired)
+	assert.Empty(t, repo.byID)
 }
 
-func TestSave_recordsPrintOptions(t *testing.T) {
+func TestUpdate_recordsChanges(t *testing.T) {
 	repo, outbox := newRepo(), &eventrecordtest.Outbox{}
 	svc := applayouts.NewService(mockDB(t, 2), repo, outbox)
-	_, err := svc.Save(ctx(), layouts.KindInvoice, layouts.Presets()[0])
+	l, err := svc.Create(ctx(), layouts.KindInvoice, "Main", layouts.Presets()[0])
 	require.NoError(t, err)
 	in := layouts.Presets()[0]
 	in.LogoSize, in.TextSize, in.HidePaymentText, in.ShowPaymentQR = layouts.LogoSmall, layouts.TextLarge, true, true
 	in.HiddenDetails, in.HiddenFacts = []layouts.SenderDetail{layouts.DetailPhone, layouts.DetailEmail}, []layouts.Fact{layouts.FactReference}
 
-	_, err = svc.Save(ctx(), layouts.KindInvoice, in)
+	got, err := svc.Update(ctx(), l.ID, "Plain", in)
 
 	require.NoError(t, err)
+	assert.Equal(t, "Plain", got.Name)
+	assert.Equal(t, l.CreatedAt, got.CreatedAt)
+	assert.True(t, got.IsDefault, "still the default")
 	assert.Equal(t, map[string][2]any{
-		"logo_size": {"medium", "small"}, "text_size": {"normal", "large"}, "hide_payment_text": {false, true}, "show_payment_qr": {false, true},
-		"hidden_details": {"", "email,phone"}, "hidden_facts": {"", "reference"},
+		"name": {"Main", "Plain"}, "logo_size": {"medium", "small"}, "text_size": {"normal", "large"}, "hide_payment_text": {false, true},
+		"show_payment_qr": {false, true}, "hidden_details": {"", "email,phone"}, "hidden_facts": {"", "reference"},
 	}, outbox.Events[1].Changes())
 }
 
-func TestReset_backToStandard(t *testing.T) {
+func TestUpdate_missing(t *testing.T) {
+	svc := applayouts.NewService(mockDB(t, 1), newRepo(), &eventrecordtest.Outbox{})
+	_, err := svc.Update(ctx(), "x", "Main", layouts.Presets()[0])
+	assert.ErrorIs(t, err, layouts.ErrNotFound)
+}
+
+func TestMakeDefault(t *testing.T) {
 	repo, outbox := newRepo(), &eventrecordtest.Outbox{}
 	svc := applayouts.NewService(mockDB(t, 3), repo, outbox)
-	_, err := svc.Save(ctx(), layouts.KindOrder, layouts.Presets()[2])
-	require.NoError(t, err)
+	first, _ := svc.Create(ctx(), layouts.KindOrder, "Main", layouts.Presets()[0])
+	second, _ := svc.Create(ctx(), layouts.KindOrder, "Short", layouts.Presets()[2])
 
-	require.NoError(t, svc.Reset(ctx(), layouts.KindOrder))
+	require.NoError(t, svc.MakeDefault(ctx(), second.ID))
 
-	assert.Empty(t, repo.byKind)
-	assert.Equal(t, "settings.document_layout.deleted", outbox.Events[1].Subject)
-	assert.Equal(t, map[string]any{"kind": "order"}, outbox.Events[1].Data())
-	assert.ErrorIs(t, svc.Reset(ctx(), layouts.KindOrder), layouts.ErrNotFound, "already standard")
-	assert.ErrorIs(t, svc.Reset(ctx(), "receipt"), layouts.ErrInvalidKind)
+	assert.False(t, repo.byID[first.ID].IsDefault)
+	assert.True(t, repo.byID[second.ID].IsDefault)
+	assert.Equal(t, "settings.document_layout.made_default", outbox.Events[2].Subject)
+	assert.Equal(t, map[string]any{"kind": "order"}, outbox.Events[2].Data())
+}
+
+func TestDelete(t *testing.T) {
+	repo, outbox := newRepo(), &eventrecordtest.Outbox{}
+	svc := applayouts.NewService(mockDB(t, 6), repo, outbox)
+	main, _ := svc.Create(ctx(), layouts.KindOrder, "Main", layouts.Presets()[0])
+	other, _ := svc.Create(ctx(), layouts.KindOrder, "Short", layouts.Presets()[2])
+
+	assert.ErrorIs(t, svc.Delete(ctx(), main.ID), layouts.ErrDefaultInUse, "the default goes last")
+	require.NoError(t, svc.Delete(ctx(), other.ID))
+	require.NoError(t, svc.Delete(ctx(), main.ID), "the last one may go: back to the standard layout")
+
+	assert.Empty(t, repo.byID)
+	last := outbox.Events[len(outbox.Events)-1]
+	assert.Equal(t, "settings.document_layout.deleted", last.Subject)
+	assert.Equal(t, map[string]any{"kind": "order", "name": "Main"}, last.Data())
+	assert.ErrorIs(t, svc.Delete(ctx(), main.ID), layouts.ErrNotFound)
 }

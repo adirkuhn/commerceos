@@ -57,16 +57,18 @@ type Recurring struct {
 	// WorkflowID nil takes the customer's, then the shop's default.
 	WorkflowID *string
 	Notes      string
-	Lines      []RecurringLine
-	Every      int
-	Unit       Unit
-	StartDate  time.Time
-	NextDate   time.Time
-	EndDate    *time.Time
-	AutoSend   bool
-	Active     bool
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	// LayoutID nil prints in the default invoice layout.
+	LayoutID  *string
+	Lines     []RecurringLine
+	Every     int
+	Unit      Unit
+	StartDate time.Time
+	NextDate  time.Time
+	EndDate   *time.Time
+	AutoSend  bool
+	Active    bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 // RecurringInput is a recurring invoice's editable content.
@@ -79,6 +81,7 @@ type RecurringInput struct {
 	PaymentTermDays  *int
 	WorkflowID       *string
 	Notes            string
+	LayoutID         *string
 	Lines            []RecurringLine
 	Every            int
 	Unit             Unit
@@ -130,7 +133,7 @@ func (r *Recurring) Revise(in RecurringInput, customerEmail string, now time.Tim
 		lines[i] = l
 	}
 	r.CustomerID, r.Reference, r.Currency, r.PricesIncludeTax = in.CustomerID, strings.TrimSpace(in.Reference), in.Currency, in.PricesIncludeTax
-	r.Language, r.PaymentTermDays, r.WorkflowID, r.Notes = in.Language, in.PaymentTermDays, in.WorkflowID, strings.TrimSpace(in.Notes)
+	r.Language, r.PaymentTermDays, r.WorkflowID, r.Notes, r.LayoutID = in.Language, in.PaymentTermDays, in.WorkflowID, strings.TrimSpace(in.Notes), in.LayoutID
 	r.Lines, r.Every, r.Unit, r.AutoSend = lines, in.Every, in.Unit, in.AutoSend
 	if in.EndDate != nil {
 		end := dateOf(*in.EndDate)

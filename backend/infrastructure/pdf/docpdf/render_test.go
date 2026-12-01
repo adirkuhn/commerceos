@@ -35,7 +35,7 @@ func invoice(lang string) documents.Document {
 }
 
 func layout(style layouts.Style) layouts.Layout {
-	return layouts.Layout{Style: style, AccentColor: "#0f766e", Font: layouts.FontSans, LogoSide: layouts.Right, AddressSide: layouts.Left, Footer: "Leveringsvoorwaarden op example.com"}
+	return layouts.Layout{Name: "x", Style: style, AccentColor: "#0f766e", Font: layouts.FontSans, LogoSide: layouts.Right, AddressSide: layouts.Left, Footer: "Leveringsvoorwaarden op example.com"}
 }
 
 func TestRender_everyStyleFontAndLanguage(t *testing.T) {

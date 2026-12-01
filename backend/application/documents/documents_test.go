@@ -161,7 +161,8 @@ func setup(t *testing.T, change ...func(*appdocuments.Deps)) fixture {
 			Billing:   customersDomain.Address{Company: "Beispiel GmbH", FirstName: "Jan", LastName: "Voorbeeld", Address1: "Marktplatz 2", Postcode: "10115", City: "Berlin"},
 			Invoicing: customersDomain.Invoicing{Language: "pt-BR"}}},
 		Company: stubCompany{}, Shop: stubShop{},
-		Layouts:  stubLayouts{{ID: "l-order", Kind: layouts.KindOrder}, {ID: "l-invoice", Kind: layouts.KindInvoice}},
+		Layouts: stubLayouts{{ID: "l-order", Kind: layouts.KindOrder, IsDefault: true}, {ID: "l-invoice", Kind: layouts.KindInvoice, IsDefault: true},
+			{ID: "l-invoice-2", Kind: layouts.KindInvoice}},
 		Renderer: f.r, Mailer: f.mail, Outbox: f.outbox,
 	}
 	for _, c := range change {
@@ -181,9 +182,22 @@ func TestInvoicePDF_inTheInvoicesLayout(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "invoice-2026-0001.pdf", file.Name)
 	assert.Equal(t, []byte("%PDF-test"), file.Data)
-	assert.Equal(t, "l-invoice", f.r.layout.ID)
+	assert.Equal(t, "l-invoice", f.r.layout.ID, "none picked: the invoices' default")
 	assert.Equal(t, "Example Shop B.V.", f.r.doc.Sender.Name)
 	assert.Equal(t, "nl", f.r.doc.Language)
+}
+
+func TestInvoicePDF_inTheLayoutPickedForIt(t *testing.T) {
+	f := setup(t, func(d *appdocuments.Deps) {
+		inv := *d.Invoices.(stubInvoices)["inv-1"]
+		inv.LayoutID = ptr("l-invoice-2")
+		d.Invoices.(stubInvoices)["inv-1"] = &inv
+	})
+
+	_, err := f.svc.InvoicePDF(context.Background(), "inv-1")
+
+	require.NoError(t, err)
+	assert.Equal(t, "l-invoice-2", f.r.layout.ID)
 }
 
 func TestQuotePDF_namesItsLinesAndAddressesTheCustomer(t *testing.T) {

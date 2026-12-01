@@ -71,6 +71,6 @@ export function draftFromOrder(detail: SalesOrderDetail, rows: Map<string, Price
 /** The draft as PUT /sales-orders/{id} takes it -- status and currency stay as they are. */
 export function toEditInput(d: OrderDraft, ctx: { currency: string; defaultRateBasisPoints: number; pricesIncludeTax: boolean }): EditSalesOrderInput {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { status, currency_code, ...rest } = toCreateInput(d, ctx)
+  const { status, currency_code, layout_id, ...rest } = toCreateInput(d, ctx)
   return { ...rest, fee_label: d.feeLabel.trim(), fee_total_minor_units: d.fee }
 }

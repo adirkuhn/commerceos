@@ -2,6 +2,7 @@ package documents_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -17,8 +18,17 @@ type stubWorkflows []workflows.Workflow
 
 func (s stubWorkflows) Stored(context.Context) ([]workflows.Workflow, error) { return s, nil }
 
+// stubNumbers: each series has given n numbers so far.
+type stubNumbers map[string]int
+
+func (s stubNumbers) PeekNumber(_ context.Context, format string, year int) (int, error) {
+	return s[fmt.Sprintf("%s/%d", format, year)] + 1, nil
+}
+
 func withWorkflows(t *testing.T, list stubWorkflows, invs stubInvoices) fixture {
-	return setup(t, func(d *appdocuments.Deps) { d.Workflows, d.Invoices = list, invs })
+	return setup(t, func(d *appdocuments.Deps) {
+		d.Workflows, d.Invoices, d.Numbers = list, invs, stubNumbers{"{year}-{number:4}/2026": 6, "T{number}/0": 41}
+	})
 }
 
 var trade = workflows.Workflow{ID: "wf-trade", Name: "Trade", PaymentTermDays: 30,
@@ -47,9 +57,10 @@ func TestInvoicePayment(t *testing.T) {
 
 	got, err := f.svc.InvoicePayment(context.Background(), "inv-d")
 	require.NoError(t, err)
-	assert.Equal(t, "Please pay €0.00 by 11-12-2026 to NL91ABNA0417164300 (Example Shop B.V.), mentioning —.", got.Text,
-		"a draft: the standard text, due as if issued on its date, no reference yet")
-	assert.Empty(t, got.Reference)
+	assert.Equal(t, "Please pay €0.00 by 11-12-2026 to NL91ABNA0417164300 (Example Shop B.V.), mentioning RF63 2026 0007.", got.Text,
+		"a draft: the standard text, due as if issued on its date, with the number its series gives next")
+	assert.Equal(t, "RF6320260007", got.Reference)
+	assert.True(t, got.Provisional, "final once issued")
 	assert.Equal(t, "Standard", got.Workflow.Name)
 	assert.Empty(t, got.Workflow.ID)
 
@@ -97,4 +108,52 @@ func TestPaymentText_fillsInTheIssuedInvoice(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "Betaal € 12,10 voor 27-12-2026 met kenmerk RF09 2026 0009.", got)
+}
+
+func TestInvoicePayment_issuedIsFinal(t *testing.T) {
+	day := time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC)
+	inv := &invoices.Invoice{ID: "inv-9", Number: "2026-0009", Status: invoices.Issued, Language: "nl", IssueDate: &day, DueDate: &day,
+		Currency: "EUR", WorkflowID: &trade.ID, BillTo: invoices.BillTo{Name: "Jan Voorbeeld"}}
+	f := withWorkflows(t, stubWorkflows{trade}, stubInvoices{"inv-9": inv})
+
+	got, err := f.svc.InvoicePayment(context.Background(), "inv-9")
+
+	require.NoError(t, err)
+	assert.Equal(t, "RF0920260009", got.Reference)
+	assert.False(t, got.Provisional)
+}
+
+func TestDraftPayment_aNewInvoiceNotSavedYet(t *testing.T) {
+	day := time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC)
+	plain := workflows.Workflow{ID: "wf-t", Name: "Trade", NumberFormat: "T{number}",
+		PaymentTexts: map[string]string{"en": "Pay {amount} by {due_date}, number {invoice_number}, reference {payment_reference}."}}
+	f := withWorkflows(t, stubWorkflows{plain}, stubInvoices{})
+	inv := invoices.Invoice{Status: invoices.Draft, Language: "en", IssueDate: &day, PaymentTermDays: 7, Currency: "EUR", WorkflowID: &plain.ID,
+		Lines: []invoices.Line{{Description: "Coffee", QuantityMilli: 2000, UnitPriceMinor: 500, VATRateBasisPoints: 2100}}}
+
+	got, err := f.svc.DraftPayment(context.Background(), inv)
+
+	require.NoError(t, err)
+	assert.Equal(t, "Pay €12.10 by 04-12-2026, number T42, reference RF13 T42.", got.Text)
+	assert.True(t, got.Provisional)
+	assert.Equal(t, "Trade", got.Workflow.Name)
+
+	note := inv
+	note.CreditsInvoiceID = &plain.ID
+	got, err = f.svc.DraftPayment(context.Background(), note)
+	require.NoError(t, err)
+	assert.Empty(t, got.Text, "a credit note asks for nothing")
+}
+
+func TestInvoicePDF_aDraftShowsTheExpectedReference(t *testing.T) {
+	day := time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC)
+	draft := &invoices.Invoice{ID: "inv-d", Status: invoices.Draft, Language: "nl", IssueDate: &day, PaymentTermDays: 30, Currency: "EUR",
+		WorkflowID: &trade.ID, BillTo: invoices.BillTo{Name: "Jan Voorbeeld"}}
+	f := withWorkflows(t, stubWorkflows{trade}, stubInvoices{"inv-d": draft})
+
+	_, err := f.svc.InvoicePDF(context.Background(), "inv-d")
+
+	require.NoError(t, err)
+	assert.Equal(t, "Betaal € 0,00 voor 27-12-2026 met kenmerk RF63 2026 0007.", f.r.doc.PaymentText)
+	assert.Empty(t, f.r.doc.Number, "the draft itself stays unnumbered")
 }

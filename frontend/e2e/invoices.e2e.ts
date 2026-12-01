@@ -66,6 +66,18 @@ test.describe('sales invoices', () => {
     await page.screenshot({ path: 'e2e-screenshots/invoice-list.png' })
   })
 
+  test('a new invoice shows its payment text with the reference it would be issued with, before anything is saved', async ({ page }) => {
+    await page.goto('/invoices/new')
+    const sheet = page.getByRole('article', { name: 'Invoice' })
+    const text = sheet.getByTestId('payment-text')
+    await expect(text).toBeVisible()
+    await expect(text).toContainText(/RF\d\d [0-9A-Z ]+/)
+    await expect(sheet.getByText('The number and payment reference are final when the invoice is issued.')).toBeVisible()
+    await expect(sheet.getByRole('link', { name: /Edit in workflow/ })).toBeVisible()
+    await page.screenshot({ path: 'e2e-screenshots/invoice-new-payment-text.png', fullPage: true })
+    await expect(page).toHaveURL(/\/invoices\/new$/)
+  })
+
   test('a new invoice is a sheet that fits a phone', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/invoices/new')

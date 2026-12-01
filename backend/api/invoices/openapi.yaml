@@ -50,6 +50,29 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /invoices/payment-preview:
+    post:
+      operationId: previewInvoicePayment
+      summary: The payment text an invoice being made would carry, before it is saved
+      description: >-
+        The draft as typed (as for createInvoice), not saved: its workflow's
+        payment text in its language, filled in with the due date and the
+        number its series gives next (provisional) and that number's
+        payment reference.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DraftInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoicePaymentResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /invoices/from-order:
     post:
       operationId: invoiceSalesOrder
@@ -305,7 +328,7 @@ paths:
       - { name: id, in: path, required: true, schema: { type: string } }
     get:
       operationId: getInvoicePdf
-      summary: The invoice or credit note as a PDF, in the invoices' layout and its language
+      summary: The invoice or credit note as a PDF, in its layout and language
       description: A draft prints with its draft mark and no number.
       responses:
         '200':
@@ -324,14 +347,39 @@ paths:
       description: >-
         Its workflow's payment text in the invoice's language, filled in.
         A draft shows the due date it would get if issued on its date (or
-        today) and no reference yet; a credit note asks for nothing (empty
-        text). Not for external invoices.
+        today) and the number and reference its series gives next
+        (provisional); a credit note asks for nothing (empty text). Not
+        for external invoices.
       responses:
         '200':
           description: ok
           content:
             application/json:
               schema: { $ref: '#/components/schemas/InvoicePaymentResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/layout:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: setInvoiceLayout
+      summary: Pick the layout an invoice prints in, also once issued (it changes only its look)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [layout_id]
+              properties:
+                layout_id: { type: string, format: uuid, nullable: true, description: null for the default invoice layout. }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
@@ -558,6 +606,7 @@ components:
           nullable: true
           description: The invoice workflow it follows; null takes the customer's, then the shop's default.
         notes: { type: string, maxLength: 5000 }
+        layout_id: { type: string, format: uuid, nullable: true, description: The layout it prints in; null for the shop's default. }
         lines:
           type: array
           maxItems: 500
@@ -631,7 +680,7 @@ components:
 
     Invoice:
       type: object
-      required: [id, number, status, external, file_name, overdue, reminders_sent, credits_invoice_id, credits_invoice_number, payments, credit_notes, settlement, customer_id, sales_order_id, bill_to, reference, currency, prices_include_tax, language, issue_date, due_date, payment_term_days, workflow_id, payment_reference, notes, recurring_invoice_id, lines, totals, created_at, updated_at]
+      required: [id, number, status, external, file_name, overdue, reminders_sent, credits_invoice_id, credits_invoice_number, payments, credit_notes, settlement, customer_id, sales_order_id, bill_to, reference, currency, prices_include_tax, language, issue_date, due_date, payment_term_days, workflow_id, payment_reference, notes, layout_id, recurring_invoice_id, lines, totals, created_at, updated_at]
       properties:
         id: { type: string }
         number: { type: string, description: Empty while a draft. }
@@ -665,6 +714,7 @@ components:
         workflow_id: { type: string, nullable: true, description: "The invoice workflow it follows; null is the shop's default." }
         payment_reference: { type: string, description: "What to mention when paying: an RF reference (ISO 11649) made from the number, else the number; empty for a draft." }
         notes: { type: string }
+        layout_id: { type: string, nullable: true }
         recurring_invoice_id: { type: string, nullable: true, description: The recurring invoice that made it. }
         lines:
           type: array
@@ -708,6 +758,7 @@ components:
         payment_term_days: { type: integer, minimum: 0, maximum: 365, nullable: true }
         workflow_id: { type: string, nullable: true }
         notes: { type: string, maxLength: 5000 }
+        layout_id: { type: string, format: uuid, nullable: true }
         every: { type: integer, minimum: 1, maximum: 52 }
         unit: { type: string, enum: [week, month, quarter, year] }
         start_date: { type: string, format: date, description: Tomorrow at the earliest. }
@@ -721,7 +772,7 @@ components:
 
     RecurringInvoice:
       type: object
-      required: [id, customer_id, customer_name, reference, currency, prices_include_tax, language, payment_term_days, workflow_id, notes,
+      required: [id, customer_id, customer_name, reference, currency, prices_include_tax, language, payment_term_days, workflow_id, notes, layout_id,
         every, unit, start_date, next_date, end_date, auto_send, active, ended, lines, created_at, updated_at]
       properties:
         id: { type: string }
@@ -734,6 +785,7 @@ components:
         payment_term_days: { type: integer, nullable: true }
         workflow_id: { type: string, nullable: true }
         notes: { type: string }
+        layout_id: { type: string, nullable: true }
         every: { type: integer }
         unit: { type: string, enum: [week, month, quarter, year] }
         start_date: { type: string, format: date }
@@ -764,10 +816,15 @@ components:
 
     InvoicePayment:
       type: object
-      required: [text, reference, workflow_id, workflow_name]
+      required: [text, reference, provisional, workflow_id, workflow_name]
       properties:
         text: { type: string }
-        reference: { type: string }
+        reference: { type: string, description: What to mention when paying (an RF reference when the number allows one). }
+        provisional:
+          type: boolean
+          description: >-
+            A draft's number and reference are the ones its workflow's
+            series gives next; they are final when it is issued.
         workflow_id:
           type: string
           nullable: true

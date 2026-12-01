@@ -17,6 +17,7 @@ vi.mock('../../workflows/api', () => ({ listWorkflows: vi.fn(async () => []) }))
 vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn().mockResolvedValue([]) }))
 vi.mock('../../settings/hooks/useTenantSettings', () => ({ useTenantSettings: () => ({ settings: null }) }))
 
+vi.mock('../../layouts/api', () => ({ listLayouts: vi.fn(async () => []) }))
 import * as api from '../../invoices/api'
 import Invoices from '../Invoices'
 

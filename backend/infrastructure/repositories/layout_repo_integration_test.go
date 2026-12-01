@@ -24,18 +24,23 @@ func TestLayoutRepo_Integration(t *testing.T) {
 	tenantB, ctxB := newTestTenant()
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	presets := layouts.Presets()
-	invoice, err := layouts.New(tenantA, layouts.KindInvoice, presets[0], now)
+	invoice, err := layouts.New(tenantA, layouts.KindInvoice, "Main", presets[0], now)
 	require.NoError(t, err)
+	invoice.IsDefault = true
 	withLogo := presets[1]
 	withLogo.Logo = &layouts.Logo{ContentType: "image/png", Data: []byte{0x89, 'P', 'N', 'G'}}
-	quote, err := layouts.New(tenantA, layouts.KindQuote, withLogo, now)
+	quote, err := layouts.New(tenantA, layouts.KindQuote, "Main", withLogo, now)
 	require.NoError(t, err)
-	other, err := layouts.New(tenantB, layouts.KindOrder, presets[2], now)
+	quote.IsDefault = true
+	plain, err := layouts.New(tenantA, layouts.KindInvoice, "Plain", presets[2], now)
+	require.NoError(t, err)
+	other, err := layouts.New(tenantB, layouts.KindOrder, "Main", presets[2], now)
 	require.NoError(t, err)
 	inA := func(fn func(ctx context.Context) error) { require.NoError(t, tenant.WithTenant(ctxA, db, fn)) }
 
 	inA(func(ctx context.Context) error {
 		require.NoError(t, repo.Create(ctx, invoice))
+		require.NoError(t, repo.Create(ctx, plain))
 		return repo.Create(ctx, quote)
 	})
 	require.NoError(t, tenant.WithTenant(ctxB, db, func(ctx context.Context) error { return repo.Create(ctx, other) }))
@@ -43,48 +48,61 @@ func TestLayoutRepo_Integration(t *testing.T) {
 	inA(func(ctx context.Context) error {
 		list, err := repo.List(ctx)
 		require.NoError(t, err)
-		require.Len(t, list, 2, "the other shop's layout is invisible")
-		assert.Equal(t, quote.ID, list[0].ID, "in the order of the kinds")
-		assert.Equal(t, layouts.KindInvoice, list[1].Kind)
+		require.Len(t, list, 3, "the other shop's layout is invisible")
+		assert.Equal(t, []string{quote.ID, invoice.ID, plain.ID}, []string{list[0].ID, list[1].ID, list[2].ID}, "by kind, then name")
+		assert.True(t, list[1].IsDefault)
+		assert.False(t, list[2].IsDefault)
 
-		got, err := repo.ByKind(ctx, layouts.KindQuote)
+		got, err := repo.Get(ctx, quote.ID)
 		require.NoError(t, err)
 		assert.Equal(t, withLogo.Logo, got.Logo)
 		assert.Equal(t, "#0f766e", got.AccentColor)
-		_, err = repo.ByKind(ctx, layouts.KindOrder)
-		assert.ErrorIs(t, err, layouts.ErrNotFound, "the other shop's orders layout is not this shop's")
+		assert.Equal(t, "Main", got.Name)
+		_, err = repo.Get(ctx, other.ID)
+		assert.ErrorIs(t, err, layouts.ErrNotFound, "the other shop's layout is not this shop's")
 
-		in := presets[2]
-		require.NoError(t, quote.Revise(in, now.Add(time.Minute)))
+		require.NoError(t, quote.Revise(presets[2], now.Add(time.Minute)))
+		require.NoError(t, quote.Rename("Short", now.Add(time.Minute)))
 		require.NoError(t, repo.Update(ctx, quote))
-		got, err = repo.ByKind(ctx, layouts.KindQuote)
+		got, err = repo.Get(ctx, quote.ID)
 		require.NoError(t, err)
 		assert.Nil(t, got.Logo)
 		assert.Equal(t, layouts.StyleCompact, got.Style)
-		assert.Equal(t, layouts.KindQuote, got.Kind)
+		assert.Equal(t, "Short", got.Name)
 
-		require.NoError(t, repo.Delete(ctx, layouts.KindQuote))
-		assert.ErrorIs(t, repo.Delete(ctx, layouts.KindQuote), layouts.ErrNotFound)
-		assert.ErrorIs(t, repo.Delete(ctx, layouts.KindOrder), layouts.ErrNotFound)
+		require.NoError(t, repo.MakeDefault(ctx, plain.ID))
+		list, err = repo.List(ctx)
+		require.NoError(t, err)
+		assert.False(t, list[1].IsDefault, "the invoices' old default is not any more")
+		assert.True(t, list[2].IsDefault)
+		assert.True(t, list[0].IsDefault, "another kind's default stays")
+		assert.ErrorIs(t, repo.MakeDefault(ctx, other.ID), layouts.ErrNotFound)
+
+		require.NoError(t, repo.Delete(ctx, quote.ID))
+		assert.ErrorIs(t, repo.Delete(ctx, quote.ID), layouts.ErrNotFound)
+		assert.ErrorIs(t, repo.Delete(ctx, other.ID), layouts.ErrNotFound)
 		return nil
 	})
 }
 
-// A shop has at most one layout per kind.
-func TestLayoutRepo_Integration_onePerKind(t *testing.T) {
+// Names are unique per kind, not across kinds.
+func TestLayoutRepo_Integration_namesPerKind(t *testing.T) {
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	repo := repositories.NewLayoutRepo(db)
 	tenantID, ctx := newTestTenant()
 	now := time.Now().UTC().Truncate(time.Microsecond)
-	first, err := layouts.New(tenantID, layouts.KindOrder, layouts.Presets()[0], now)
+	first, err := layouts.New(tenantID, layouts.KindOrder, "Main", layouts.Presets()[0], now)
 	require.NoError(t, err)
-	second, err := layouts.New(tenantID, layouts.KindOrder, layouts.Presets()[1], now)
+	same, err := layouts.New(tenantID, layouts.KindOrder, "MAIN", layouts.Presets()[1], now)
+	require.NoError(t, err)
+	quote, err := layouts.New(tenantID, layouts.KindQuote, "Main", layouts.Presets()[1], now)
 	require.NoError(t, err)
 
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error { return repo.Create(ctx, first) }))
-	err = tenant.WithTenant(ctx, db, func(ctx context.Context) error { return repo.Create(ctx, second) })
-	assert.Error(t, err)
+	err = tenant.WithTenant(ctx, db, func(ctx context.Context) error { return repo.Create(ctx, same) })
+	assert.ErrorIs(t, err, layouts.ErrNameTaken)
+	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error { return repo.Create(ctx, quote) }))
 }
 
 func TestLayoutRepo_Integration_printOptions(t *testing.T) {
@@ -99,16 +117,16 @@ func TestLayoutRepo_Integration_printOptions(t *testing.T) {
 	in.HiddenFacts = []layouts.Fact{layouts.FactReference}
 	in.HidePaymentText = true
 	in.ShowPaymentQR = true
-	l, err := layouts.New(tenantID, layouts.KindInvoice, in, now)
+	l, err := layouts.New(tenantID, layouts.KindInvoice, "Main", in, now)
 	require.NoError(t, err)
-	plain, err := layouts.New(tenantID, layouts.KindQuote, layouts.Presets()[0], now)
+	plain, err := layouts.New(tenantID, layouts.KindQuote, "Main", layouts.Presets()[0], now)
 	require.NoError(t, err)
 
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		require.NoError(t, repo.Create(ctx, l))
 		require.NoError(t, repo.Create(ctx, plain))
 
-		got, err := repo.ByKind(ctx, layouts.KindInvoice)
+		got, err := repo.Get(ctx, l.ID)
 		require.NoError(t, err)
 		assert.Equal(t, layouts.Center, got.LogoSide)
 		assert.Equal(t, layouts.LogoLarge, got.LogoSize)
@@ -121,14 +139,14 @@ func TestLayoutRepo_Integration_printOptions(t *testing.T) {
 		in.HiddenDetails, in.HiddenFacts, in.HidePaymentText, in.LogoSize = nil, nil, false, layouts.LogoSmall
 		require.NoError(t, got.Revise(in, now))
 		require.NoError(t, repo.Update(ctx, got))
-		again, err := repo.ByKind(ctx, layouts.KindInvoice)
+		again, err := repo.Get(ctx, l.ID)
 		require.NoError(t, err)
 		assert.Empty(t, again.HiddenDetails)
 		assert.Empty(t, again.HiddenFacts)
 		assert.False(t, again.HidePaymentText)
 		assert.Equal(t, layouts.LogoSmall, again.LogoSize)
 
-		other, err := repo.ByKind(ctx, layouts.KindQuote)
+		other, err := repo.Get(ctx, plain.ID)
 		require.NoError(t, err)
 		assert.Equal(t, layouts.LogoMedium, other.LogoSize)
 		assert.True(t, other.ShowsDetail(layouts.DetailIBAN))

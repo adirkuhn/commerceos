@@ -107,13 +107,16 @@ test.describe('invoice workflows', () => {
 
     const payment = sheet.getByTestId('payment-text')
     await expect(payment).toContainText('Please pay', { timeout: 10000 })
-    await expect(payment).toContainText('mentioning —')
+    await expect(payment).toContainText(/mentioning RF\d\d /, { timeout: 10000 })
     await page.getByRole('combobox', { name: 'Workflow' }).selectOption({ label: 'Trade (e2e)' })
     await expect(payment).toContainText('Trade terms: pay €10.00 by', { timeout: 10000 })
     await expect(sheet.getByRole('link', { name: 'Edit in workflow Trade (e2e)' })).toHaveAttribute('href', `/settings/workflows/${trade.id}`)
     await payment.scrollIntoViewIfNeeded()
     await page.screenshot({ path: 'e2e-screenshots/invoice-payment-text.png' })
 
+    // The text shows before the draft is saved; read it once it is.
+    await expect(page.getByTestId('save-status')).toHaveText('Draft saved', { timeout: 10000 })
+    await expect.poll(async () => (await api<{ workflow_id: string | null }>(request, token, `/invoices/${drafts[0]}`, { method: 'GET' })).workflow_id).toBe(trade.id)
     const draft = await api<Inv & { workflow_id: string; payment_term_days: number }>(request, token, `/invoices/${drafts[0]}`, { method: 'GET' })
     expect(draft).toMatchObject({ workflow_id: trade.id, payment_term_days: 30 })
   })

@@ -18,6 +18,7 @@ import (
 	appdocuments "github.com/adirkuhn/commerceos/application/documents"
 	appquotes "github.com/adirkuhn/commerceos/application/quotes"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
+	"github.com/adirkuhn/commerceos/domain/layouts"
 	"github.com/adirkuhn/commerceos/domain/quotes"
 	handler "github.com/adirkuhn/commerceos/infrastructure/handlers/quotes"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
@@ -165,7 +166,7 @@ func do(t *testing.T, r *gin.Engine, method, path, body string, withToken bool) 
 const validBody = `{"reference_text":"Restaurant Sabor","quote_date":"2026-10-20","valid_until":"2026-11-03","prices_include_tax":true,"discount_basis_points":3000,"currency_code":"EUR",
 	"lines":[{"product_id":"` + prodID + `","sku_id":"` + skuID + `","quantity":100,"unit_price_minor_units":871}]}`
 
-const sampleJSON = `{"id":"` + quoteID + `","number":7,"reference":"Q-0007","reference_text":"Restaurant Sabor","quote_date":"2026-10-23","valid_until":null,"prices_include_tax":true,"customer":null,"currency_code":"EUR",
+const sampleJSON = `{"id":"` + quoteID + `","number":7,"reference":"Q-0007","reference_text":"Restaurant Sabor","quote_date":"2026-10-23","valid_until":null,"prices_include_tax":true,"layout_id":null,"customer":null,"currency_code":"EUR",
 	"discount_basis_points":3000,"line_count":1,"total_minor_units":87100,
 	"created_at":"2026-10-23T10:00:00Z","updated_at":"2026-10-23T10:00:00Z",
 	"lines":[{"product_id":"` + prodID + `","sku_id":"` + skuID + `","description":"","vat_code_id":null,"quantity":100,"unit_price_minor_units":871,"line_total_minor_units":87100}]}`
@@ -476,3 +477,8 @@ func TestSendQuote_aDraftIs422(t *testing.T) {
 	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
 }
 
+func TestUpdateQuote_anotherShopsLayoutIs422(t *testing.T) {
+	w := do(t, newRouter(t, &stubs{err: layouts.ErrNotFound}), http.MethodPut, "/api/v1/quotes/"+quoteID, validBody, true)
+
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+}

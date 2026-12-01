@@ -19,6 +19,7 @@ import (
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/domain/layouts"
 	"github.com/adirkuhn/commerceos/domain/workflows"
 	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
@@ -27,19 +28,25 @@ import (
 func init() { gin.SetMode(gin.TestMode) }
 
 type stubService struct {
-	inv      invoices.Invoice
-	err      error
-	gotInput appinvoices.DraftInput
-	gotID    string
-	filter   invoices.Filter
-	state    invoices.PaymentState
-	payment  appinvoices.PaymentInput
-	gotSubID string
-	calls    []string
-	ext      appinvoices.ExternalInput
-	upload   *appinvoices.Upload
-	dropFile bool
-	original *appinvoices.Original
+	inv       invoices.Invoice
+	err       error
+	gotInput  appinvoices.DraftInput
+	gotID     string
+	filter    invoices.Filter
+	state     invoices.PaymentState
+	payment   appinvoices.PaymentInput
+	gotSubID  string
+	gotLayout *string
+	calls     []string
+	ext       appinvoices.ExternalInput
+	upload    *appinvoices.Upload
+	dropFile  bool
+	original  *appinvoices.Original
+}
+
+func (s *stubService) SetLayout(_ context.Context, id string, layoutID *string) (*invoices.Invoice, error) {
+	s.gotID, s.gotLayout = id, layoutID
+	return s.result("layout")
 }
 
 func (s *stubService) result(call string) (*invoices.Invoice, error) {
@@ -49,6 +56,14 @@ func (s *stubService) result(call string) (*invoices.Invoice, error) {
 	}
 	inv := s.inv
 	return &inv, nil
+}
+func (s *stubService) Preview(_ context.Context, in appinvoices.DraftInput) (*invoices.Invoice, error) {
+	s.gotInput = in
+	inv, err := s.result("preview")
+	if inv != nil {
+		inv.Language = in.Language
+	}
+	return inv, err
 }
 func (s *stubService) CreateDraft(_ context.Context, in appinvoices.DraftInput) (*invoices.Invoice, error) {
 	s.gotInput = in
@@ -151,6 +166,13 @@ func (d *stubDocs) InvoicePayment(_ context.Context, id string) (*appdocuments.P
 		return nil, d.err
 	}
 	return &appdocuments.Payment{Text: "Pay " + id + ".", Reference: "RF3120260001", Workflow: d.workflow}, nil
+}
+
+func (d *stubDocs) DraftPayment(_ context.Context, inv invoices.Invoice) (*appdocuments.Payment, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &appdocuments.Payment{Text: "Pay in " + inv.Language + ".", Reference: "RF6320260007", Provisional: true, Workflow: d.workflow}, nil
 }
 
 var docs = &stubDocs{}
@@ -360,7 +382,7 @@ func TestGetInvoicePayment(t *testing.T) {
 	w := serve(&stubService{}, http.MethodGet, "/api/v1/invoices/inv-1/payment", nil)
 
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.JSONEq(t, `{"data":{"text":"Pay inv-1.","reference":"RF3120260001","workflow_id":"wf-1","workflow_name":"Trade"}}`, w.Body.String())
+	assert.JSONEq(t, `{"data":{"text":"Pay inv-1.","reference":"RF3120260001","provisional":false,"workflow_id":"wf-1","workflow_name":"Trade"}}`, w.Body.String())
 
 	*docs = stubDocs{workflow: workflows.Standard("t-1")}
 	w = serve(&stubService{}, http.MethodGet, "/api/v1/invoices/inv-1/payment", nil)
@@ -368,6 +390,23 @@ func TestGetInvoicePayment(t *testing.T) {
 
 	*docs = stubDocs{err: invoices.ErrExternalNotHere}
 	assert.Equal(t, http.StatusConflict, serve(&stubService{}, http.MethodGet, "/api/v1/invoices/inv-1/payment", nil).Code)
+	*docs = stubDocs{}
+}
+
+func TestPreviewInvoicePayment(t *testing.T) {
+	*docs = stubDocs{workflow: workflows.Workflow{ID: "wf-1", Name: "Trade"}}
+	s := &stubService{}
+
+	w := serve(s, http.MethodPost, "/api/v1/invoices/payment-preview", map[string]any{"language": "nl", "workflow_id": "wf-1"})
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, []string{"preview"}, s.calls, "nothing saved")
+	require.NotNil(t, s.gotInput.WorkflowID)
+	assert.Equal(t, "wf-1", *s.gotInput.WorkflowID)
+	assert.JSONEq(t, `{"data":{"text":"Pay in nl.","reference":"RF6320260007","provisional":true,"workflow_id":"wf-1","workflow_name":"Trade"}}`, w.Body.String())
+
+	s = &stubService{err: invoices.ErrInvalidLanguage}
+	assert.Equal(t, http.StatusUnprocessableEntity, serve(s, http.MethodPost, "/api/v1/invoices/payment-preview", map[string]any{"language": "nl"}).Code)
 	*docs = stubDocs{}
 }
 
@@ -399,4 +438,27 @@ func TestSendInvoice_refused(t *testing.T) {
 		})
 	}
 	*docs = stubDocs{}
+}
+
+func TestSetInvoiceLayout(t *testing.T) {
+	s := &stubService{inv: issued()}
+
+	w := serve(s, http.MethodPut, "/api/v1/invoices/inv-1/layout", map[string]any{"layout_id": "7b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e"})
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.NotNil(t, s.gotLayout)
+	assert.Equal(t, "7b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e", *s.gotLayout)
+
+	w = serve(s, http.MethodPut, "/api/v1/invoices/inv-1/layout", map[string]any{"layout_id": nil})
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Nil(t, s.gotLayout, "back to the shop's default")
+
+	s.err = layouts.ErrNotFound
+	w = serve(s, http.MethodPut, "/api/v1/invoices/inv-1/layout", map[string]any{"layout_id": nil})
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+
+	s.err = layouts.ErrWrongKind
+	w = serve(s, http.MethodPut, "/api/v1/invoices/inv-1/layout", map[string]any{"layout_id": "7b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e"})
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code, "a quote's layout")
+	assert.Contains(t, w.Body.String(), "LAYOUT_WRONG_KIND")
 }

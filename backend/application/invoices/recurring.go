@@ -207,7 +207,7 @@ func (s *Service) MakeRecurring(ctx context.Context, id string) ([]invoices.Invo
 			customerID := rec.CustomerID
 			inv := invoices.Invoice{TenantID: rec.TenantID, Status: invoices.Draft, CreatedAt: today, RecurringID: &rec.ID}
 			in := DraftInput{CustomerID: &customerID, Reference: rec.Reference, Currency: rec.Currency, PricesIncludeTax: rec.PricesIncludeTax,
-				Language: rec.Language, IssueDate: &date, PaymentTermDays: rec.PaymentTermDays, WorkflowID: rec.WorkflowID, Notes: rec.Notes}
+				Language: rec.Language, IssueDate: &date, PaymentTermDays: rec.PaymentTermDays, WorkflowID: rec.WorkflowID, Notes: rec.Notes, LayoutID: rec.LayoutID}
 			for _, l := range rec.Lines {
 				in.Lines = append(in.Lines, LineInput{Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor, VATCodeID: l.VATCodeID})
 			}

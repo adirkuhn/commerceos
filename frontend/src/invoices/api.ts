@@ -62,6 +62,10 @@ export function sendInvoice(token: string, id: string, input: { to: string; subj
   return codedRequest<void>('POST', `${base()}/${encodeURIComponent(id)}/send`, token, input)
 }
 
+/** Picks the layout an invoice prints in, also once issued; null is the shop's default. */
+export function setInvoiceLayout(token: string, id: string, layoutId: string | null): Promise<Invoice> {
+  return codedRequest<Invoice>('PUT', `${base()}/${encodeURIComponent(id)}/layout`, token, { layout_id: layoutId })
+}
 
 // An external invoice goes up as a form: its fields as JSON and the
 // original, if one is picked.
@@ -103,6 +107,11 @@ export function listInvoiceReminders(token: string, id: string): Promise<Reminde
 /** Emails a payment reminder for an overdue invoice now, with its PDF. */
 export function sendInvoiceReminder(token: string, id: string): Promise<Reminder> {
   return codedRequest<Reminder>('POST', `${base()}/${encodeURIComponent(id)}/reminders`, token)
+}
+
+/** The payment text an invoice being made would carry, before it is saved. */
+export function previewInvoicePayment(token: string, input: DraftInput): Promise<InvoicePayment> {
+  return codedRequest<InvoicePayment>('POST', `${base()}/payment-preview`, token, input)
 }
 
 /** The payment text under the invoice, as on its PDF. */

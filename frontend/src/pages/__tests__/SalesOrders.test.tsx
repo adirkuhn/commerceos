@@ -25,6 +25,7 @@ vi.mock('../../oms/api', () => ({
   bulkUpdateSalesOrders: vi.fn(),
   salesOrderPdf: vi.fn(),
   sendSalesOrder: vi.fn(),
+  setSalesOrderLayout: vi.fn(),
 }))
 
 vi.mock('../../inventory/api', () => ({
@@ -86,8 +87,10 @@ vi.mock('../../oms/drafts/draftsApi', () => ({
   deleteOrderDraft: vi.fn(async (_t: string, id: string) => { delete draftStore.drafts[id] }),
 }))
 
+vi.mock('../../layouts/api', () => ({ listLayouts: vi.fn(async () => []) }))
 import * as omsApi from '../../oms/api'
 import * as draftsApi from '../../oms/drafts/draftsApi'
+import * as layoutsApi from '../../layouts/api'
 import * as inventoryApi from '../../inventory/api'
 import * as pmsApi from '../../pms/api'
 import * as tenantSettingsApi from '../../settings/api'
@@ -1139,6 +1142,27 @@ describe('Sales order detail page', () => {
 
     await userEvent.click(screen.getByTitle('Close'))
     expect(screen.getByText('Blue Widget')).toBeInTheDocument()
+  })
+
+  it('picks the layout the order confirmation prints in, with the way to the editor', async () => {
+    vi.mocked(omsApi.listSalesOrders).mockResolvedValue({ salesOrders: [salesOrder()], total: 1 })
+    vi.mocked(omsApi.getSalesOrder).mockResolvedValue(detail())
+    vi.mocked(omsApi.setSalesOrderLayout).mockResolvedValue()
+    vi.mocked(layoutsApi.listLayouts).mockResolvedValue([
+      { id: 'l-1', kind: 'order', name: 'Shop', is_default: true } as never, { id: 'l-2', kind: 'order', name: 'Bright', is_default: false } as never,
+      { id: 'l-3', kind: 'quote', name: 'Quotes', is_default: true } as never,
+    ])
+
+    render(<MemoryRouter><SalesOrders /></MemoryRouter>)
+    await userEvent.click(await screen.findByText('#1001'))
+    const picker = await screen.findByLabelText('Layout')
+    expect(within(picker).getByRole('option', { name: 'Default (Shop)' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Edit layouts' })).toHaveAttribute('href', '/settings/layouts')
+
+    await waitFor(() => expect(within(picker).getAllByRole('option')).toHaveLength(2))
+    await userEvent.selectOptions(picker, 'l-2')
+
+    await waitFor(() => expect(omsApi.setSalesOrderLayout).toHaveBeenCalledWith('test-token', 'so-1', 'l-2'))
   })
 
   it('opens the order confirmation as a PDF and sends it by email', async () => {

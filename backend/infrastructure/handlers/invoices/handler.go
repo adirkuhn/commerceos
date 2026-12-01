@@ -18,6 +18,7 @@ import (
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/domain/layouts"
 	"github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/pms"
 	"github.com/adirkuhn/commerceos/domain/workflows"
@@ -31,6 +32,7 @@ type Service = service
 
 type service interface {
 	CreateDraft(ctx context.Context, in appinvoices.DraftInput) (*invoices.Invoice, error)
+	Preview(ctx context.Context, in appinvoices.DraftInput) (*invoices.Invoice, error)
 	UpdateDraft(ctx context.Context, id string, in appinvoices.DraftInput) (*invoices.Invoice, error)
 	Issue(ctx context.Context, id string) (*invoices.Invoice, error)
 	DeleteDraft(ctx context.Context, id string) error
@@ -41,6 +43,7 @@ type service interface {
 	CreateCreditNote(ctx context.Context, invoiceID string) (*invoices.Invoice, error)
 	FindBySalesOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error)
 	FromOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error)
+	SetLayout(ctx context.Context, id string, layoutID *string) (*invoices.Invoice, error)
 	RecordExternal(ctx context.Context, in appinvoices.ExternalInput, file *appinvoices.Upload) (*invoices.Invoice, error)
 	UpdateExternal(ctx context.Context, id string, in appinvoices.ExternalInput, file *appinvoices.Upload, dropFile bool) (*invoices.Invoice, error)
 	DeleteExternal(ctx context.Context, id string) error
@@ -53,6 +56,7 @@ type documentsUC interface {
 	InvoicePDF(ctx context.Context, id string) (*appdocuments.File, error)
 	SendInvoice(ctx context.Context, id string, in appdocuments.SendInput) error
 	InvoicePayment(ctx context.Context, id string) (*appdocuments.Payment, error)
+	DraftPayment(ctx context.Context, inv invoices.Invoice) (*appdocuments.Payment, error)
 	SendReminder(ctx context.Context, id string) (*invoices.Reminder, error)
 }
 
@@ -221,6 +225,10 @@ func toDraftInput(r geninvoices.DraftInput) appinvoices.DraftInput {
 		CustomerID: r.CustomerId, Reference: deref(r.Reference), Currency: deref(r.Currency), Notes: deref(r.Notes),
 		PricesIncludeTax: r.PricesIncludeTax != nil && *r.PricesIncludeTax, PaymentTermDays: r.PaymentTermDays, WorkflowID: r.WorkflowId,
 	}
+	if r.LayoutId != nil {
+		id := r.LayoutId.String()
+		in.LayoutID = &id
+	}
 	if r.Language != nil {
 		in.Language = string(*r.Language)
 	}
@@ -289,7 +297,7 @@ func (h *Handler) toGen(inv invoices.Invoice) geninvoices.Invoice {
 		},
 		Reference: inv.Reference, Currency: inv.Currency, PricesIncludeTax: inv.PricesIncludeTax,
 		Language: geninvoices.InvoiceLanguage(inv.Language), IssueDate: date(inv.IssueDate), DueDate: date(inv.DueDate),
-		PaymentTermDays: inv.PaymentTermDays, WorkflowId: inv.WorkflowID, PaymentReference: inv.PaymentReference(), Notes: inv.Notes, RecurringInvoiceId: inv.RecurringID, Lines: lines,
+		PaymentTermDays: inv.PaymentTermDays, WorkflowId: inv.WorkflowID, PaymentReference: inv.PaymentReference(), Notes: inv.Notes, LayoutId: inv.LayoutID, RecurringInvoiceId: inv.RecurringID, Lines: lines,
 		Totals:    geninvoices.Totals{NetMinor: t.Net, VatMinor: t.VAT, GrossMinor: t.Gross, ByRate: byRate},
 		CreatedAt: inv.CreatedAt, UpdatedAt: inv.UpdatedAt,
 	}
@@ -332,11 +340,49 @@ func (h *Handler) GetInvoicePayment(c *gin.Context, id string) {
 		fail(c, err)
 		return
 	}
-	data := geninvoices.InvoicePayment{Text: p.Text, Reference: p.Reference, WorkflowName: p.Workflow.Name}
+	writePayment(c, p)
+}
+
+func (h *Handler) PreviewInvoicePayment(c *gin.Context) {
+	var req geninvoices.DraftInput
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	inv, err := h.svc.Preview(c.Request.Context(), toDraftInput(req))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	p, err := h.docs.DraftPayment(c.Request.Context(), *inv)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	writePayment(c, p)
+}
+
+func writePayment(c *gin.Context, p *appdocuments.Payment) {
+	data := geninvoices.InvoicePayment{Text: p.Text, Reference: p.Reference, Provisional: p.Provisional, WorkflowName: p.Workflow.Name}
 	if p.Workflow.ID != "" {
 		data.WorkflowId = &p.Workflow.ID
 	}
 	c.JSON(http.StatusOK, geninvoices.InvoicePaymentResponse{Data: &data})
+}
+
+func (h *Handler) SetInvoiceLayout(c *gin.Context, id string) {
+	var req geninvoices.SetInvoiceLayoutJSONRequestBody
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	var layoutID *string
+	if req.LayoutId != nil {
+		v := req.LayoutId.String()
+		layoutID = &v
+	}
+	inv, err := h.svc.SetLayout(c.Request.Context(), id, layoutID)
+	h.respond(c, http.StatusOK, inv, err)
 }
 
 func (h *Handler) SendInvoice(c *gin.Context, id string) {
@@ -408,7 +454,7 @@ func fail(c *gin.Context, err error) {
 		errors.Is(err, invoices.ErrBillToMissing), errors.Is(err, invoices.ErrInvalidPaymentTerm),
 		errors.Is(err, invoices.ErrInvalidCurrency), errors.Is(err, invoices.ErrTooManyLines),
 		errors.Is(err, invoices.ErrUnknownVATCode), errors.Is(err, invoices.ErrInvalidLanguage),
-		errors.Is(err, invoices.ErrPaymentZero), errors.Is(err, invoices.ErrPaymentInFuture),
+		errors.Is(err, invoices.ErrPaymentZero), errors.Is(err, invoices.ErrPaymentInFuture), errors.Is(err, layouts.ErrNotFound), errors.Is(err, layouts.ErrWrongKind),
 		errors.Is(err, invoices.ErrCreditNotNegative), errors.Is(err, invoices.ErrCreditExceedsInvoice),
 		errors.Is(err, invoices.ErrExternalNumberMissing), errors.Is(err, invoices.ErrExternalNumberTooLong),
 		errors.Is(err, invoices.ErrExternalDueBeforeDate), errors.Is(err, invoices.ErrExternalFileType), errors.Is(err, invoices.ErrNoReminderEmail),

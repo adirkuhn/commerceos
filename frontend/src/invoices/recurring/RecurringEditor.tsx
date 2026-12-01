@@ -14,6 +14,7 @@ import { DocumentLayout, RailSection, Sheet, SheetCaption } from '../../document
 import { WorkflowSelect } from '../../workflows/WorkflowSelect'
 import { useDateFormat } from '../../format/DateFormatProvider'
 import { Money } from '../../format/amountVisibility'
+import { LayoutPicker } from '../../layouts/LayoutPicker'
 import { useTenantSettings } from '../../settings/hooks/useTenantSettings'
 import { listInvoices } from '../api'
 import { InvoiceLinesEditor } from '../InvoiceLinesEditor'
@@ -213,6 +214,9 @@ export function RecurringEditor({ token, recurring, onSaved, onDeleted, onClose,
                   <Link to={`/customers/${encodeURIComponent(form.customer.id)}`} className="underline">{t('recurring.addEmail')}</Link>
                 </p>
               )}
+            </RailSection>
+            <RailSection title={t('documents:layoutSection')}>
+              <LayoutPicker token={token} kind="invoice" value={form.layoutId} onChange={id => set('layoutId', id)} id="recurring-layout" />
             </RailSection>
             {recurring && (
               <RailSection title={t('recurring.made')}>

@@ -10,7 +10,7 @@ import (
 )
 
 func TestNewLayout_printsEverythingByDefault(t *testing.T) {
-	l, err := layouts.New("t-1", layouts.KindInvoice, input(), now)
+	l, err := layouts.New("t-1", layouts.KindInvoice, "Main", input(), now)
 
 	require.NoError(t, err)
 	assert.Equal(t, layouts.LogoMedium, l.LogoSize)
@@ -31,7 +31,7 @@ func TestNewLayout_options(t *testing.T) {
 	in.HiddenFacts = []layouts.Fact{layouts.FactReference}
 	in.HidePaymentText = true
 
-	l, err := layouts.New("t-1", layouts.KindInvoice, in, now)
+	l, err := layouts.New("t-1", layouts.KindInvoice, "Main", in, now)
 
 	require.NoError(t, err)
 	assert.Equal(t, layouts.Center, l.LogoSide)
@@ -60,7 +60,7 @@ func TestNewLayout_optionRules(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			in := input()
 			tc.edit(&in)
-			_, err := layouts.New("t-1", layouts.KindInvoice, in, now)
+			_, err := layouts.New("t-1", layouts.KindInvoice, "Main", in, now)
 			assert.ErrorIs(t, err, tc.want)
 		})
 	}

@@ -1,6 +1,6 @@
 {
   "title": "Documentopmaak",
-  "intro": "Hoe je offertes, orderbevestigingen en facturen eruitzien. Elke soort heeft een eigen opmaak; creditfacturen zien eruit als facturen. Een soort die je niet hebt aangepast gebruikt de standaardopmaak.",
+  "intro": "Hoe je offertes, orderbevestigingen en facturen eruitzien. Elke soort heeft eigen opmaken, waarvan één de standaard; een offerte, order of factuur kan een andere opmaak van zijn soort kiezen. Creditnota's worden als facturen afgedrukt. Een soort zonder opmaken gebruikt de standaardopmaak.",
   "loadFailed": "De opmaak kon niet worden geladen.",
   "saveFailed": "De opmaak kon niet worden opgeslagen.",
   "back": "Documentopmaak",
@@ -84,23 +84,39 @@
   "openPdf": "Openen als PDF",
   "paymentQr": "Betaal-QR-code",
   "paymentQrHelp": "Klanten scannen hem met hun bankapp om te betalen: op facturen in euro, als je IBAN bij Bedrijf is ingevuld.",
-  "titles": {
-    "quote": "Opmaak offertes",
-    "order": "Opmaak verkooporders",
-    "invoice": "Opmaak verkoopfacturen"
-  },
-  "own": "Je eigen opmaak",
   "standard": "Standaardopmaak",
-  "customise": "Aanpassen",
   "editNamed": "{{name}} bewerken",
-  "reset": "Terug naar standaard",
-  "resetNamed": "{{name}} terugzetten naar standaard",
-  "resetTitle": "{{name}} terugzetten?",
-  "resetMessage": "De documenten gebruiken weer de standaardopmaak.",
-  "resetFailed": "De opmaak kon niet worden teruggezet.",
   "samples": {
     "quote": "Een voorbeeldofferte in deze opmaak",
     "order": "Een voorbeeldorderbevestiging in deze opmaak",
     "invoice": "Een voorbeeldfactuur in deze opmaak"
-  }
+  },
+  "kinds": {
+    "quote": "Offertes",
+    "order": "Verkooporders",
+    "invoice": "Verkoopfacturen"
+  },
+  "newTitles": {
+    "quote": "Nieuwe opmaak voor offertes",
+    "order": "Nieuwe opmaak voor verkooporders",
+    "invoice": "Nieuwe opmaak voor verkoopfacturen"
+  },
+  "none": "Nog geen opmaken: deze worden in de standaardopmaak afgedrukt.",
+  "default": "Standaard",
+  "makeDefault": "Maak standaard",
+  "makeDefaultNamed": "Maak {{name}} de standaard",
+  "deleteNamed": "{{name}} verwijderen",
+  "delete": "Verwijderen",
+  "deleteTitle": "{{name}} verwijderen?",
+  "deleteMessage": "Documenten die deze opmaak kozen, gebruiken de standaardopmaak van hun soort.",
+  "deleteFailed": "De opmaak kon niet worden verwijderd.",
+  "add": "Opmaak toevoegen",
+  "addNamed": "Een opmaak toevoegen voor {{kind}}",
+  "startFrom": "Beginnen met {{style}}",
+  "copyOf": "Kopie van {{name}}",
+  "name": "Naam",
+  "picker": "Opmaak",
+  "editLayouts": "Opmaken bewerken",
+  "makeLayout": "Opmaken toevoegen",
+  "defaultNamed": "Standaard ({{name}})"
 }

@@ -17,6 +17,7 @@ export interface RecurringInput {
   payment_term_days?: number | null
   workflow_id?: string | null
   notes?: string
+  layout_id?: string | null
   every: number
   unit: RecurringUnit
   start_date: string

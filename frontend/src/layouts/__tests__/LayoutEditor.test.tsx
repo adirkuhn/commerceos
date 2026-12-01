@@ -18,7 +18,7 @@ beforeEach(() => {
 })
 
 function renderEditor(onSave = vi.fn()) {
-  render(<LayoutEditor token="tok" kind="quote" initial={initial} title="Quote layout" saving={false} error="" onSave={onSave} onBack={vi.fn()} />)
+  render(<LayoutEditor token="tok" kind="quote" initial={initial} initialName="Main" title="Main" saving={false} error="" onSave={onSave} onBack={vi.fn()} />)
   return onSave
 }
 
@@ -66,10 +66,22 @@ describe('LayoutEditor', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Payment QR code' }))
     await userEvent.click(screen.getByRole('button', { name: 'Save layout' }))
 
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+    expect(onSave).toHaveBeenCalledWith('Main', expect.objectContaining({
       logo_side: 'center', logo_size: 'large', text_size: 'normal',
       hidden_details: ['phone', 'website'], hidden_facts: ['reference'], hide_payment_text: true, show_payment_qr: true,
     }))
+  })
+
+  it('names the layout', async () => {
+    const onSave = renderEditor()
+
+    const name = screen.getByLabelText('Name')
+    expect(name).toHaveValue('Main')
+    await userEvent.clear(name)
+    await userEvent.type(name, ' Pallets ')
+    await userEvent.click(screen.getByRole('button', { name: 'Save layout' }))
+
+    expect(onSave).toHaveBeenCalledWith('Pallets', expect.anything())
   })
 
   it('opens the preview as a PDF too', async () => {

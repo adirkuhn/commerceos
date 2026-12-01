@@ -283,11 +283,15 @@ type Layout struct {
 	HidePaymentText bool   `json:"hide_payment_text"`
 	Id              string `json:"id"`
 
+	// IsDefault Documents of its type that pick no layout print in it.
+	IsDefault bool `json:"is_default"`
+
 	// Kind A document type; credit notes print as invoices.
 	Kind     LayoutKind `json:"kind"`
 	Logo     *Logo      `json:"logo"`
 	LogoSide LogoSide   `json:"logo_side"`
 	LogoSize LogoSize   `json:"logo_size"`
+	Name     string     `json:"name"`
 
 	// ShowPaymentQr Print a SEPA payment QR code on invoices in euro that can be paid to the shop's IBAN.
 	ShowPaymentQr bool `json:"show_payment_qr"`
@@ -296,6 +300,39 @@ type Layout struct {
 	Style     LayoutStyle `json:"style"`
 	TextSize  TextSize    `json:"text_size"`
 	UpdatedAt time.Time   `json:"updated_at"`
+}
+
+// LayoutCreate defines model for LayoutCreate.
+type LayoutCreate struct {
+	AccentColor string     `json:"accent_color"`
+	AddressSide LayoutSide `json:"address_side"`
+	Font        LayoutFont `json:"font"`
+	Footer      *string    `json:"footer,omitempty"`
+
+	// HiddenDetails The shop's details left off the page; empty prints them all.
+	HiddenDetails *[]SenderDetail `json:"hidden_details,omitempty"`
+
+	// HiddenFacts The facts left out of the row under the title; the document's date always shows.
+	HiddenFacts *[]DocumentFact `json:"hidden_facts,omitempty"`
+
+	// HidePaymentText Leave out how to pay at the end of an invoice.
+	HidePaymentText *bool `json:"hide_payment_text,omitempty"`
+
+	// Kind A document type; credit notes print as invoices.
+	Kind     LayoutKind `json:"kind"`
+	Logo     *Logo      `json:"logo,omitempty"`
+	LogoSide LogoSide   `json:"logo_side"`
+	LogoSize *LogoSize  `json:"logo_size,omitempty"`
+
+	// Name Unique among the type's layouts.
+	Name string `json:"name"`
+
+	// ShowPaymentQr Print a SEPA payment QR code on invoices in euro that can be paid to the shop's IBAN.
+	ShowPaymentQr *bool `json:"show_payment_qr,omitempty"`
+
+	// Style classic -- dark headings and rules, the accent tints the total; modern -- title, headings and rules in the accent, a strip across the top; compact -- smaller type, tighter lines.
+	Style    LayoutStyle `json:"style"`
+	TextSize *TextSize   `json:"text_size,omitempty"`
 }
 
 // LayoutFont defines model for LayoutFont.
@@ -349,6 +386,36 @@ type LayoutResponse struct {
 	Error interface{} `json:"error,omitempty"`
 }
 
+// LayoutSave defines model for LayoutSave.
+type LayoutSave struct {
+	AccentColor string     `json:"accent_color"`
+	AddressSide LayoutSide `json:"address_side"`
+	Font        LayoutFont `json:"font"`
+	Footer      *string    `json:"footer,omitempty"`
+
+	// HiddenDetails The shop's details left off the page; empty prints them all.
+	HiddenDetails *[]SenderDetail `json:"hidden_details,omitempty"`
+
+	// HiddenFacts The facts left out of the row under the title; the document's date always shows.
+	HiddenFacts *[]DocumentFact `json:"hidden_facts,omitempty"`
+
+	// HidePaymentText Leave out how to pay at the end of an invoice.
+	HidePaymentText *bool     `json:"hide_payment_text,omitempty"`
+	Logo            *Logo     `json:"logo,omitempty"`
+	LogoSide        LogoSide  `json:"logo_side"`
+	LogoSize        *LogoSize `json:"logo_size,omitempty"`
+
+	// Name Unique among the type's layouts.
+	Name string `json:"name"`
+
+	// ShowPaymentQr Print a SEPA payment QR code on invoices in euro that can be paid to the shop's IBAN.
+	ShowPaymentQr *bool `json:"show_payment_qr,omitempty"`
+
+	// Style classic -- dark headings and rules, the accent tints the total; modern -- title, headings and rules in the accent, a strip across the top; compact -- smaller type, tighter lines.
+	Style    LayoutStyle `json:"style"`
+	TextSize *TextSize   `json:"text_size,omitempty"`
+}
+
 // LayoutSide defines model for LayoutSide.
 type LayoutSide string
 
@@ -378,8 +445,8 @@ type SenderDetail string
 // TextSize defines model for TextSize.
 type TextSize string
 
-// Kind A document type; credit notes print as invoices.
-type Kind = LayoutKind
+// Id defines model for id.
+type Id = string
 
 // Error defines model for Error.
 type Error = ErrorResponse
@@ -396,29 +463,38 @@ type PreviewLayoutParams struct {
 // PreviewLayoutParamsFormat defines parameters for PreviewLayout.
 type PreviewLayoutParamsFormat string
 
+// CreateLayoutJSONRequestBody defines body for CreateLayout for application/json ContentType.
+type CreateLayoutJSONRequestBody = LayoutCreate
+
 // PreviewLayoutJSONRequestBody defines body for PreviewLayout for application/json ContentType.
 type PreviewLayoutJSONRequestBody = LayoutInput
 
-// SaveLayoutJSONRequestBody defines body for SaveLayout for application/json ContentType.
-type SaveLayoutJSONRequestBody = LayoutInput
+// UpdateLayoutJSONRequestBody defines body for UpdateLayout for application/json ContentType.
+type UpdateLayoutJSONRequestBody = LayoutSave
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
-	// ListLayouts The shop's own layouts, one per type it has laid out, in the order quote, order, invoice
+	// ListLayouts The shop's layouts by type (quote, order, invoice), then name
 	// (GET /document-layouts)
 	ListLayouts(c *gin.Context)
+	// CreateLayout Add a layout for a type of document; a type's first layout is its default
+	// (POST /document-layouts)
+	CreateLayout(c *gin.Context)
 	// ListLayoutPresets The layouts a shop starts from, one per style
 	// (GET /document-layouts/presets)
 	ListLayoutPresets(c *gin.Context)
 	// PreviewLayout A sample document from the shop in the layout as it is being edited
 	// (POST /document-layouts/preview)
 	PreviewLayout(c *gin.Context, params PreviewLayoutParams)
-	// ResetLayout Drop a type's layout; its documents print in the standard layout again
-	// (DELETE /document-layouts/{kind})
-	ResetLayout(c *gin.Context, kind Kind)
-	// SaveLayout Lay out a type of document, or save over its layout
-	// (PUT /document-layouts/{kind})
-	SaveLayout(c *gin.Context, kind Kind)
+	// DeleteLayout Delete a layout; documents that picked it print in their type's default. A type's default can only go as its last layout (409 LAYOUT_DEFAULT_IN_USE otherwise); the type then prints in the standard layout again.
+	// (DELETE /document-layouts/{id})
+	DeleteLayout(c *gin.Context, id Id)
+	// UpdateLayout Rename a layout and replace its content
+	// (PUT /document-layouts/{id})
+	UpdateLayout(c *gin.Context, id Id)
+	// MakeLayoutDefault Make a layout its type's default
+	// (POST /document-layouts/{id}/default)
+	MakeLayoutDefault(c *gin.Context, id Id)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -441,6 +517,19 @@ func (siw *ServerInterfaceWrapper) ListLayouts(c *gin.Context) {
 	}
 
 	siw.Handler.ListLayouts(c)
+}
+
+// CreateLayout operation middleware
+func (siw *ServerInterfaceWrapper) CreateLayout(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CreateLayout(c)
 }
 
 // ListLayoutPresets operation middleware
@@ -491,18 +580,18 @@ func (siw *ServerInterfaceWrapper) PreviewLayout(c *gin.Context) {
 	siw.Handler.PreviewLayout(c, params)
 }
 
-// ResetLayout operation middleware
-func (siw *ServerInterfaceWrapper) ResetLayout(c *gin.Context) {
+// DeleteLayout operation middleware
+func (siw *ServerInterfaceWrapper) DeleteLayout(c *gin.Context) {
 
 	var err error
 	_ = err
 
-	// ------------- Path parameter "kind" -------------
-	var kind Kind
+	// ------------- Path parameter "id" -------------
+	var id Id
 
-	err = runtime.BindStyledParameterWithOptions("simple", "kind", c.Param("kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter kind: %w", err), http.StatusBadRequest)
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
 		return
 	}
 
@@ -513,21 +602,21 @@ func (siw *ServerInterfaceWrapper) ResetLayout(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.ResetLayout(c, kind)
+	siw.Handler.DeleteLayout(c, id)
 }
 
-// SaveLayout operation middleware
-func (siw *ServerInterfaceWrapper) SaveLayout(c *gin.Context) {
+// UpdateLayout operation middleware
+func (siw *ServerInterfaceWrapper) UpdateLayout(c *gin.Context) {
 
 	var err error
 	_ = err
 
-	// ------------- Path parameter "kind" -------------
-	var kind Kind
+	// ------------- Path parameter "id" -------------
+	var id Id
 
-	err = runtime.BindStyledParameterWithOptions("simple", "kind", c.Param("kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter kind: %w", err), http.StatusBadRequest)
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
 		return
 	}
 
@@ -538,7 +627,32 @@ func (siw *ServerInterfaceWrapper) SaveLayout(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.SaveLayout(c, kind)
+	siw.Handler.UpdateLayout(c, id)
+}
+
+// MakeLayoutDefault operation middleware
+func (siw *ServerInterfaceWrapper) MakeLayoutDefault(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.MakeLayoutDefault(c, id)
 }
 
 // GinServerOptions provides options for the Gin server.
@@ -569,10 +683,12 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	}
 
 	router.GET(options.BaseURL+"/document-layouts", wrapper.ListLayouts)
+	router.POST(options.BaseURL+"/document-layouts", wrapper.CreateLayout)
 	router.GET(options.BaseURL+"/document-layouts/presets", wrapper.ListLayoutPresets)
 	router.POST(options.BaseURL+"/document-layouts/preview", wrapper.PreviewLayout)
-	router.DELETE(options.BaseURL+"/document-layouts/:kind", wrapper.ResetLayout)
-	router.PUT(options.BaseURL+"/document-layouts/:kind", wrapper.SaveLayout)
+	router.DELETE(options.BaseURL+"/document-layouts/:id", wrapper.DeleteLayout)
+	router.PUT(options.BaseURL+"/document-layouts/:id", wrapper.UpdateLayout)
+	router.POST(options.BaseURL+"/document-layouts/:id/default", wrapper.MakeLayoutDefault)
 }
 
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
@@ -580,37 +696,42 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"vRTbu+1/AgAA//8=",
+	"vFlhb9s40v4rBHeBtoASu93s4q39Kd00eIPmtrmm+XAIcsZYHFtsJFIhqbjewP/9MCQlW5biONf0vgSW",
+	"RA5nhs8885B54KkuSq1QOctHD7wEAwU6NP5JCv9X8REvwWU84QoK5CP6kHCDd5U0KPjImQoTbtMMC6AZ",
+	"blnSKOuMVHO+Wq1osC21sujtfjRGG/qRauVQOfoJZZnLFJzUavDNakXv1hZ/NTjjI/7LYO3uIHy1A2/t",
+	"S7QfVhNoUyNLMsZHHP1y9D5OIYsnOq0KVO4UUr8+qqrgo2suKpwIcMgTfg+5FJNKOZnzhKcGhXTWBz5D",
+	"gypFfpNsx5rwtjuUU6NLNE6G2AU4H5Gq8hymOYbsrZLoZWd8qgX25DThBVoL875vq8YrPf2Gqet7k/Bz",
+	"WOoqpD7PP8/46Hp3msP4M1VWNL3jpkFwKCbgLc60KegXRYsHThaUzk4EAV7d13YicAZV7k21t7LeNcv0",
+	"jElnGc1mLgPHSpneMqVZ7v1kpZHKMamYdIfrxada5wiKlrmVSjwFrRDzJxq5qsHf43FVimcGv9osn+tQ",
+	"T96huEorCwnP9VzzhM+0dmji88TKv71l/O7q35kUAtVEoAOZ2/WLGaQuPuKkhCWlcEITecJtphfNuzsT",
+	"kF6H04rtpoOimwZHf/o5z0XTJdxjD5ieuzVb2fTTdzl7qlWr5i0oyo5FI2e9Nb2J/U6FQppS6lKdx/oF",
+	"59AQWv/9y/Xw4D0czI4PTm8e/lj92lcFIIRBaydWhkLfI2s0ckVwCGE8PcMHvGoANHrgBXw/RzV3GR/9",
+	"Phz2uLUFpU4lfs2Q2UyXryyLY1iOM8f0bMZchqyEOY4ZFqVbhlq09LpgkOdUj9JhYZ9y/hKVQHPizfM1",
+	"h4ExsNzwMaC710P/KTpWkXPeN6MXrCLT/slJl+PY/xSRXigocMggX8DSUpwLu7fXrc7S7/VWEXZcP0e4",
+	"R+9xphfMaVbCkoHzPqISFAcoJtW9lin205unjP3LkUavbpJuW4pUswc29VzXyFzz016T/vaTtomok5UL",
+	"T+nALj9eHLM4kP3zC6MWyXSTD0usj5XRoS+koNiU8CgFZdKtcXv24fiv/uRZt8z3LUY/dLXJw0/M+4rf",
+	"XYh5i7fCqkmbUGKZb27EFmfcPNrcP0UebafxuIG5755jFpQNU9qhjX0TbJNNylBNlHeV9spIG+H7UByz",
+	"gzPPpXVPi6G96ioKlp6KaqTTFnoflz0XBi06+6Ke1dLoBdx72q/9EvX8lX1HfiFNWOulNvyulLyrkEGh",
+	"1Tzw77LEVzbqNg+3jeb0f8OEF1LVj2+fUlJ+zV29/zJSWQ1p6g2k6eU8cztwfFkzQjuYNAdrZcoODpgA",
+	"c8syBCHV3DJQgpkqR5v4GENJM1f3Qea0g3zMCi3QKJruu1DSY4DYbG0iYcDIt5JBarStjZVjRtsDqSNb",
+	"toA8p+62LDFhjkJDw3Kp2tUcnaeEezdI+gUj/YmIHWX7fOKPcJMwfJ1XWcAcB6WaE034399KnPcarjHd",
+	"Tu0HsPjH0ZjaXqGtY7+/fcc+fWBapcgEEueLQ8+OUW1Pl+5pod3yNq7cy591M+sihXbBk98OyNRdbVNj",
+	"0p5QqlHIqiA+BzPvZ86W7NkwgQX4k2iZaUXeL3BqpQ861ak/r5J/cgq0k1OZ9hpvuk+Pb4pyme/wjdIp",
+	"1Ux3d+v/9YKQGQVhc0rLtb6l1lxCiWbksbskmIOqS4K6XGUI1tTnErbI0KBHNTU8Xwb0kFbW6QLNK8ti",
+	"82NznfjPNJNk7SE79g6wW8TSMmICUbMKK2M5kHRq2t/BAfMdzSbMApWa72s2WSuJ17t74xsyoZW3ipBm",
+	"YQk6l8azG/nULBdlcKzn+pwq01sUbKYNky5hmFtsDravGjtjBsH2QrqMpjVxtWxaB0qAqcMO3DOTxtLi",
+	"1PG83CGm4SP+py4KNCl+vmS1ZGXn0ezxxRkBCo0N2/v2cEjg0SUqKCUf8d8Oh4e/ERbBZZ4HBnWYB9E1",
+	"ejlHL26JL/zNzpkgcSuti+vwrYuhd8Phi10L9eiPnrshfRsuhqqiALNsn2vqHE+XIfevPViSgJIGJG98",
+	"lpXHG+Wo1LYn6HA+jp05cBJa90GL5QsHHA/iqzbzRTG/ley3L7z2rkTHSwXK0NHw/WP2GgfDrZ4f/e7d",
+	"3qNbO3ksiBtimVF9QYcB6rJ6ZWOVxNHSbhaxt9vB9yBU1D44j2rz56N9W9buC/ga6YHBiUaMs2xmdJF4",
+	"eiP2DKeTR1NxL3Hh1UEv/C/CgAb/m/fM130H9w5XO82EAd9koChz+jjeOART31DNQd+f1cnUXYVmub63",
+	"jldsz0lpfcO07WQpZuy1vzMIIHnDtGGlmnstt2ZdmCM1DHKURBD1N5lmDO/RLNnU6IWl1Db3Cz0+R4Gz",
+	"6XXdt0sxo1yqPllFh/mfxzJR8u9DMrswTgG0Vl6rOanAZ6Gr59bK8plTO7VAQLs4OT38MZqpAdlAleqm",
+	"uWfYavckHjy/TFGqOSNxgeKRqnqQYhWUVo7hbrVdVCf+/UZPaeX9qCvSgqHIwUfP4eBnMHYrOcHFhobH",
+	"G9KwubRHQSlp7utdhtJsyR+SUe03/lpHq3zJSCQGus5hzeCvj4bv2fnxvz5ffZ2cfDw9vjr/Ojn7a3J1",
+	"+ZFpl6FZSItvxs35M7TwnWKKwRyk8ljZYq++tKyHDKTwN2vx7ri9hVf+dv1/IAvCTfuP1utLiwJqRj8T",
+	"iz9Q1l+Q+HctIPx5HMsc0qDP6ww9XrqDjf9i/XeI6W2l/4DbCJiT5v9De5Q+HRmfmetWPmjZdTa6J5Sw",
+	"vRbNfR1kZXI+4gMo5eD+LV/drP4TAAD//w==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

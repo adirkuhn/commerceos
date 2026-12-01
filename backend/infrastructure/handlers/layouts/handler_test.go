@@ -29,19 +29,30 @@ var stamp = time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC)
 
 type stub struct {
 	gotKind  layouts.Kind
+	gotID    string
+	gotName  string
 	gotInput layouts.Input
+	called   string
 	out      *layouts.Layout
 	list     []layouts.Layout
 	err      error
 }
 
 func (s *stub) List(context.Context) ([]layouts.Layout, error) { return s.list, s.err }
-func (s *stub) Save(_ context.Context, k layouts.Kind, in layouts.Input) (*layouts.Layout, error) {
-	s.gotKind, s.gotInput = k, in
+func (s *stub) Create(_ context.Context, k layouts.Kind, name string, in layouts.Input) (*layouts.Layout, error) {
+	s.called, s.gotKind, s.gotName, s.gotInput = "create", k, name, in
 	return s.out, s.err
 }
-func (s *stub) Reset(_ context.Context, k layouts.Kind) error {
-	s.gotKind = k
+func (s *stub) Update(_ context.Context, id, name string, in layouts.Input) (*layouts.Layout, error) {
+	s.called, s.gotID, s.gotName, s.gotInput = "update", id, name, in
+	return s.out, s.err
+}
+func (s *stub) MakeDefault(_ context.Context, id string) error {
+	s.called, s.gotID = "default", id
+	return s.err
+}
+func (s *stub) Delete(_ context.Context, id string) error {
+	s.called, s.gotID = "delete", id
 	return s.err
 }
 func (s *stub) Preview(_ context.Context, k layouts.Kind, in layouts.Input) (*appdocuments.File, error) {
@@ -74,35 +85,74 @@ func serve(t *testing.T, s *stub, method, path, body string) *httptest.ResponseR
 	return w
 }
 
-const input = `{"style":"modern","accent_color":"#0F766E","font":"sans","logo_side":"left","address_side":"left","footer":"Thanks",
+const input = `{"name":"Main","style":"modern","accent_color":"#0F766E","font":"sans","logo_side":"left","address_side":"left","footer":"Thanks",
 	"logo":{"content_type":"image/png","data":"iVBORw=="}}`
 
 func sample() *layouts.Layout {
-	return &layouts.Layout{ID: layoutID, Kind: layouts.KindQuote, Style: layouts.StyleModern, AccentColor: "#0f766e", Font: layouts.FontSans,
+	return &layouts.Layout{ID: layoutID, Kind: layouts.KindQuote, Name: "Main", IsDefault: true, Style: layouts.StyleModern, AccentColor: "#0f766e", Font: layouts.FontSans,
 		LogoSide: layouts.Left, AddressSide: layouts.Left, Footer: "Thanks", LogoSize: layouts.LogoMedium, TextSize: layouts.TextNormal,
 		CreatedAt: stamp, UpdatedAt: stamp}
 }
 
-func TestSaveLayout(t *testing.T) {
+func TestCreateLayout(t *testing.T) {
 	s := &stub{out: sample()}
 
-	w := serve(t, s, http.MethodPut, "/api/v1/document-layouts/quote", input)
+	w := serve(t, s, http.MethodPost, "/api/v1/document-layouts", strings.Replace(input, `{"name"`, `{"kind":"quote","name"`, 1))
 
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	assert.Equal(t, "create", s.called)
 	assert.Equal(t, layouts.KindQuote, s.gotKind)
+	assert.Equal(t, "Main", s.gotName)
 	assert.Equal(t, layouts.Input{Style: layouts.StyleModern, AccentColor: "#0F766E", Font: layouts.FontSans, LogoSide: layouts.Left,
 		AddressSide: layouts.Left, Footer: "Thanks", Logo: &layouts.Logo{ContentType: "image/png", Data: []byte{0x89, 'P', 'N', 'G'}}}, s.gotInput)
-	assert.JSONEq(t, `{"data":{"id":"`+layoutID+`","kind":"quote","style":"modern","accent_color":"#0f766e","font":"sans","logo_side":"left","address_side":"left",
+	assert.JSONEq(t, `{"data":{"id":"`+layoutID+`","kind":"quote","name":"Main","is_default":true,"style":"modern","accent_color":"#0f766e","font":"sans","logo_side":"left","address_side":"left",
 		"footer":"Thanks","logo":null,"logo_size":"medium","text_size":"normal","hidden_details":[],"hidden_facts":[],"hide_payment_text":false,"show_payment_qr":false,
 		"created_at":"2026-11-27T09:00:00Z","updated_at":"2026-11-27T09:00:00Z"}}`, w.Body.String())
 }
 
-func TestSaveLayout_contractRefuses(t *testing.T) {
-	w := serve(t, &stub{}, http.MethodPut, "/api/v1/document-layouts/quote", `{"style":"fancy","accent_color":"#000000","font":"sans","logo_side":"left","address_side":"left"}`)
+func TestCreateLayout_contractRefuses(t *testing.T) {
+	w := serve(t, &stub{}, http.MethodPost, "/api/v1/document-layouts", `{"kind":"quote","name":"Main","style":"fancy","accent_color":"#000000","font":"sans","logo_side":"left","address_side":"left"}`)
 	assert.Equal(t, http.StatusBadRequest, w.Code, "unknown style")
 
-	w = serve(t, &stub{}, http.MethodPut, "/api/v1/document-layouts/credit_note", input)
+	w = serve(t, &stub{}, http.MethodPost, "/api/v1/document-layouts", strings.Replace(input, `{"name"`, `{"kind":"credit_note","name"`, 1))
 	assert.Equal(t, http.StatusBadRequest, w.Code, "unknown kind")
+
+	w = serve(t, &stub{}, http.MethodPost, "/api/v1/document-layouts", input)
+	assert.Equal(t, http.StatusBadRequest, w.Code, "no kind")
+
+	w = serve(t, &stub{}, http.MethodPut, "/api/v1/document-layouts/"+layoutID, strings.Replace(input, `"name":"Main",`, "", 1))
+	assert.Equal(t, http.StatusBadRequest, w.Code, "no name")
+}
+
+func TestUpdateLayout(t *testing.T) {
+	s := &stub{out: sample()}
+
+	w := serve(t, s, http.MethodPut, "/api/v1/document-layouts/"+layoutID, input)
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "update", s.called)
+	assert.Equal(t, layoutID, s.gotID)
+	assert.Equal(t, "Main", s.gotName)
+}
+
+func TestMakeLayoutDefault(t *testing.T) {
+	s := &stub{}
+
+	w := serve(t, s, http.MethodPost, "/api/v1/document-layouts/"+layoutID+"/default", "")
+
+	assert.Equal(t, http.StatusNoContent, w.Code, w.Body.String())
+	assert.Equal(t, "default", s.called)
+	assert.Equal(t, layoutID, s.gotID)
+}
+
+func TestDeleteLayout(t *testing.T) {
+	s := &stub{}
+
+	w := serve(t, s, http.MethodDelete, "/api/v1/document-layouts/"+layoutID, "")
+
+	assert.Equal(t, http.StatusNoContent, w.Code)
+	assert.Equal(t, "delete", s.called)
+	assert.Equal(t, layoutID, s.gotID)
 }
 
 func TestListLayouts(t *testing.T) {
@@ -143,8 +193,11 @@ func TestLayout_errors(t *testing.T) {
 		body         string
 		want         int
 	}{
-		"already standard": {layouts.ErrNotFound, http.MethodDelete, "/api/v1/document-layouts/order", "", http.StatusNotFound},
-		"logo too large":   {layouts.ErrLogoTooLarge, http.MethodPut, "/api/v1/document-layouts/order", input, http.StatusUnprocessableEntity},
+		"gone":           {layouts.ErrNotFound, http.MethodDelete, "/api/v1/document-layouts/" + layoutID, "", http.StatusNotFound},
+		"logo too large": {layouts.ErrLogoTooLarge, http.MethodPut, "/api/v1/document-layouts/" + layoutID, input, http.StatusUnprocessableEntity},
+		"name taken":     {layouts.ErrNameTaken, http.MethodPut, "/api/v1/document-layouts/" + layoutID, input, http.StatusConflict},
+		"default in use": {layouts.ErrDefaultInUse, http.MethodDelete, "/api/v1/document-layouts/" + layoutID, "", http.StatusConflict},
+		"no name":        {layouts.ErrNameRequired, http.MethodPut, "/api/v1/document-layouts/" + layoutID, input, http.StatusUnprocessableEntity},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -152,15 +205,6 @@ func TestLayout_errors(t *testing.T) {
 			assert.Equal(t, tc.want, w.Code, w.Body.String())
 		})
 	}
-}
-
-func TestResetLayout(t *testing.T) {
-	s := &stub{}
-
-	w := serve(t, s, http.MethodDelete, "/api/v1/document-layouts/invoice", "")
-
-	assert.Equal(t, http.StatusNoContent, w.Code)
-	assert.Equal(t, layouts.KindInvoice, s.gotKind)
 }
 
 func TestPreviewLayout_asAnImage(t *testing.T) {
@@ -175,7 +219,7 @@ func TestPreviewLayout_asAnImage(t *testing.T) {
 	assert.Equal(t, "\x89PNG-p", w.Body.String())
 }
 
-func TestSaveLayout_printOptions(t *testing.T) {
+func TestUpdateLayout_printOptions(t *testing.T) {
 	s := &stub{out: func() *layouts.Layout {
 		l := sample()
 		l.LogoSide, l.LogoSize, l.TextSize = layouts.Center, layouts.LogoLarge, layouts.TextSmall
@@ -183,10 +227,10 @@ func TestSaveLayout_printOptions(t *testing.T) {
 		l.ShowPaymentQR = true
 		return l
 	}()}
-	body := `{"style":"modern","accent_color":"#0F766E","font":"sans","logo_side":"center","address_side":"left",
+	body := `{"name":"Main","style":"modern","accent_color":"#0F766E","font":"sans","logo_side":"center","address_side":"left",
 		"logo_size":"large","text_size":"small","hidden_details":["phone"],"hidden_facts":["reference"],"hide_payment_text":true,"show_payment_qr":true}`
 
-	w := serve(t, s, http.MethodPut, "/api/v1/document-layouts/invoice", body)
+	w := serve(t, s, http.MethodPut, "/api/v1/document-layouts/"+layoutID, body)
 
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.Equal(t, layouts.Center, s.gotInput.LogoSide)
@@ -203,6 +247,6 @@ func TestSaveLayout_printOptions(t *testing.T) {
 	assert.True(t, got.Data.HidePaymentText)
 	assert.True(t, got.Data.ShowPaymentQr)
 
-	w = serve(t, &stub{}, http.MethodPut, "/api/v1/document-layouts/invoice", strings.Replace(body, `"center","address_side":"left"`, `"left","address_side":"center"`, 1))
+	w = serve(t, &stub{}, http.MethodPut, "/api/v1/document-layouts/"+layoutID, strings.Replace(body, `"center","address_side":"left"`, `"left","address_side":"center"`, 1))
 	assert.Equal(t, http.StatusBadRequest, w.Code, "an address is not centred")
 }

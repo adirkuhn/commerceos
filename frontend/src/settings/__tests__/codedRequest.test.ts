@@ -11,8 +11,8 @@ describe('codedRequest', () => {
   })
 
   it('keeps the error code of a refused request', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: null, error: { code: 'LAYOUT_NOT_FOUND', message: 'no' } }), { status: 409 })))
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: null, error: { code: 'LAYOUT_DEFAULT_IN_USE', message: 'no' } }), { status: 409 })))
 
-    await expect(codedRequest('DELETE', 'https://api.example.com/x', 'tok')).rejects.toMatchObject({ code: 'LAYOUT_NOT_FOUND' })
+    await expect(codedRequest('DELETE', 'https://api.example.com/x', 'tok')).rejects.toMatchObject({ code: 'LAYOUT_DEFAULT_IN_USE' })
   })
 })

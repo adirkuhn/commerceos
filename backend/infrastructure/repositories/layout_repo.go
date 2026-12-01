@@ -25,6 +25,8 @@ type layoutModel struct {
 	ID          string    `gorm:"column:id;primaryKey;type:uuid;default:gen_random_uuid()"`
 	TenantID    string    `gorm:"column:tenant_id"`
 	Kind        string    `gorm:"column:kind"`
+	Name        string    `gorm:"column:name"`
+	IsDefault   bool      `gorm:"column:is_default"`
 	Style       string    `gorm:"column:style"`
 	AccentColor string    `gorm:"column:accent_color"`
 	Font        string    `gorm:"column:font"`
@@ -59,7 +61,7 @@ func (r *LayoutRepo) List(ctx context.Context) ([]layouts.Layout, error) {
 		return nil, err
 	}
 	var rows []layoutModel
-	if err := tx.Order("array_position(ARRAY['quote', 'order', 'invoice'], kind)").Find(&rows).Error; err != nil {
+	if err := tx.Order("array_position(ARRAY['quote', 'order', 'invoice'], kind), lower(name)").Find(&rows).Error; err != nil {
 		return nil, fmt.Errorf("layoutRepo.List: %w", err)
 	}
 	out := make([]layouts.Layout, len(rows))
@@ -69,17 +71,17 @@ func (r *LayoutRepo) List(ctx context.Context) ([]layouts.Layout, error) {
 	return out, nil
 }
 
-func (r *LayoutRepo) ByKind(ctx context.Context, k layouts.Kind) (*layouts.Layout, error) {
+func (r *LayoutRepo) Get(ctx context.Context, id string) (*layouts.Layout, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var m layoutModel
-	if err := tx.Where("kind = ?", string(k)).First(&m).Error; err != nil {
+	if err := tx.Where("id = ?", id).First(&m).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, layouts.ErrNotFound
 		}
-		return nil, fmt.Errorf("layoutRepo.ByKind: %w", err)
+		return nil, fmt.Errorf("layoutRepo.Get: %w", err)
 	}
 	l := toLayout(m)
 	return &l, nil
@@ -92,7 +94,7 @@ func (r *LayoutRepo) Create(ctx context.Context, l *layouts.Layout) error {
 	}
 	m := fromLayout(l)
 	if err := tx.Create(&m).Error; err != nil {
-		return fmt.Errorf("layoutRepo.Create: %w", err)
+		return layoutConstraintError("Create", err)
 	}
 	l.ID = m.ID
 	return nil
@@ -104,10 +106,10 @@ func (r *LayoutRepo) Update(ctx context.Context, l *layouts.Layout) error {
 		return err
 	}
 	m := fromLayout(l)
-	res := tx.Model(&layoutModel{}).Where("id = ?", l.ID).Select("style", "accent_color", "font", "logo_side", "address_side", "footer",
+	res := tx.Model(&layoutModel{}).Where("id = ?", l.ID).Select("name", "style", "accent_color", "font", "logo_side", "address_side", "footer",
 		"logo_type", "logo_data", "logo_size", "text_size", "hidden_details", "hidden_facts", "hide_payment_text", "show_payment_qr", "updated_at").Updates(&m)
 	if res.Error != nil {
-		return fmt.Errorf("layoutRepo.Update: %w", res.Error)
+		return layoutConstraintError("Update", res.Error)
 	}
 	if res.RowsAffected == 0 {
 		return layouts.ErrNotFound
@@ -115,12 +117,12 @@ func (r *LayoutRepo) Update(ctx context.Context, l *layouts.Layout) error {
 	return nil
 }
 
-func (r *LayoutRepo) Delete(ctx context.Context, k layouts.Kind) error {
+func (r *LayoutRepo) Delete(ctx context.Context, id string) error {
 	tx, err := r.tx(ctx)
 	if err != nil {
 		return err
 	}
-	res := tx.Where("kind = ?", string(k)).Delete(&layoutModel{})
+	res := tx.Where("id = ?", id).Delete(&layoutModel{})
 	if res.Error != nil {
 		return fmt.Errorf("layoutRepo.Delete: %w", res.Error)
 	}
@@ -130,8 +132,52 @@ func (r *LayoutRepo) Delete(ctx context.Context, k layouts.Kind) error {
 	return nil
 }
 
+// MakeDefault makes the layout its kind's default and the kind's other
+// layouts not (in that order, for the one-default index).
+func (r *LayoutRepo) MakeDefault(ctx context.Context, id string) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	var m layoutModel
+	if err := tx.Where("id = ?", id).First(&m).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return layouts.ErrNotFound
+		}
+		return fmt.Errorf("layoutRepo.MakeDefault: %w", err)
+	}
+	if err := tx.Model(&layoutModel{}).Where("kind = ? AND id <> ? AND is_default", m.Kind, id).Update("is_default", false).Error; err != nil {
+		return fmt.Errorf("layoutRepo.MakeDefault: %w", err)
+	}
+	if err := tx.Model(&layoutModel{}).Where("id = ?", id).Update("is_default", true).Error; err != nil {
+		return fmt.Errorf("layoutRepo.MakeDefault: %w", err)
+	}
+	return nil
+}
+
+// layoutPickError reads a document's refused layout pick: a layout of
+// another type (migration 278's trigger) or of another shop, or a deleted
+// one (the composite foreign key, named <table>_layout_fkey). nil when err
+// is about something else.
+func layoutPickError(table string, err error) error {
+	switch {
+	case strings.Contains(err.Error(), "LAYOUT_WRONG_KIND"):
+		return layouts.ErrWrongKind
+	case strings.Contains(err.Error(), table+"_layout_fkey"):
+		return layouts.ErrNotFound
+	}
+	return nil
+}
+
+func layoutConstraintError(op string, err error) error {
+	if strings.Contains(err.Error(), "document_layouts_tenant_kind_name_idx") {
+		return layouts.ErrNameTaken
+	}
+	return fmt.Errorf("layoutRepo.%s: %w", op, err)
+}
+
 func toLayout(m layoutModel) layouts.Layout {
-	l := layouts.Layout{ID: m.ID, TenantID: m.TenantID, Kind: layouts.Kind(m.Kind), Style: layouts.Style(m.Style), AccentColor: m.AccentColor,
+	l := layouts.Layout{ID: m.ID, TenantID: m.TenantID, Kind: layouts.Kind(m.Kind), Name: m.Name, IsDefault: m.IsDefault, Style: layouts.Style(m.Style), AccentColor: m.AccentColor,
 		Font: layouts.Font(m.Font), LogoSide: layouts.Side(m.LogoSide), AddressSide: layouts.Side(m.AddressSide), Footer: m.Footer,
 		LogoSize: layouts.LogoSize(m.LogoSize), TextSize: layouts.TextSize(m.TextSize), HidePaymentText: m.HidePayment, ShowPaymentQR: m.PaymentQR,
 		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt}
@@ -148,7 +194,7 @@ func toLayout(m layoutModel) layouts.Layout {
 }
 
 func fromLayout(l *layouts.Layout) layoutModel {
-	m := layoutModel{ID: l.ID, TenantID: l.TenantID, Kind: string(l.Kind), Style: string(l.Style), AccentColor: l.AccentColor, Font: string(l.Font),
+	m := layoutModel{ID: l.ID, TenantID: l.TenantID, Kind: string(l.Kind), Name: l.Name, IsDefault: l.IsDefault, Style: string(l.Style), AccentColor: l.AccentColor, Font: string(l.Font),
 		LogoSide: string(l.LogoSide), AddressSide: string(l.AddressSide), Footer: l.Footer,
 		LogoSize: string(l.LogoSize), TextSize: string(l.TextSize), HidePayment: l.HidePaymentText, PaymentQR: l.ShowPaymentQR,
 		HiddenDet: wordArray{}, HiddenFacts: wordArray{}, CreatedAt: l.CreatedAt, UpdatedAt: l.UpdatedAt}

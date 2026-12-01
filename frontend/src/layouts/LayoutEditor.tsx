@@ -16,21 +16,24 @@ const FONTS: LayoutFont[] = ['sans', 'serif']
 const field = 'w-full px-3 py-1.5 text-xs rounded-lg bg-raised border border-line text-ink outline-none focus:ring-1 focus:ring-focus'
 const label = 'block text-2xs font-medium text-ink-4 mb-1'
 
-// A type of document's layout being changed: its settings in sections that
+// A layout of a type of document being made or changed: its name, its
+// settings in sections that
 // open and close, beside a picture of a sample document of that type from
 // the shop -- drawn by the server from the same page as the PDF, redrawn a
 // moment after each change.
-export function LayoutEditor({ token, kind, initial, title, saving, error, onSave, onBack }: {
+export function LayoutEditor({ token, kind, initial, initialName, title, saving, error, onSave, onBack }: {
   token: string
   kind: LayoutKind
   initial: LayoutInput
+  initialName: string
   title: string
   saving: boolean
   error: string
-  onSave: (input: LayoutInput) => void
+  onSave: (name: string, input: LayoutInput) => void
   onBack: () => void
 }) {
   const { t } = useTranslation('layouts')
+  const [name, setName] = useState(initialName)
   const [input, setInput] = useState(() => withOptions(initial))
   const set = <K extends keyof LayoutInput>(key: K, value: LayoutInput[K]) => setInput(i => ({ ...i, [key]: value }))
   const [logoProblem, setLogoProblem] = useState('')
@@ -65,7 +68,7 @@ export function LayoutEditor({ token, kind, initial, title, saving, error, onSav
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    onSave(input)
+    onSave(name.trim(), input)
   }
 
   const openAsPdf = () => {
@@ -96,6 +99,10 @@ export function LayoutEditor({ token, kind, initial, title, saving, error, onSav
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_1fr] items-start">
         <form id="layout-form" onSubmit={submit} className="space-y-2 min-w-0">
+          <div className="pb-2">
+            <label htmlFor="layout-name" className={label}>{t('name')}</label>
+            <input id="layout-name" required maxLength={80} value={name} onChange={e => setName(e.target.value)} className={field} />
+          </div>
           <Section title={t('sections.look')} open>
             <fieldset>
               <legend className={label}>{t('style')}</legend>

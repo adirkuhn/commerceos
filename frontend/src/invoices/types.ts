@@ -107,6 +107,8 @@ export interface Invoice {
   // What to mention when paying (an RF reference); "" for a draft.
   payment_reference?: string
   notes: string
+  // The layout it prints in; null for the shop's default.
+  layout_id: string | null
   // The recurring invoice that made it, if one did.
   recurring_invoice_id?: string | null
   lines: InvoiceLine[]
@@ -138,6 +140,7 @@ export interface DraftInput {
   // null takes the customer's workflow, then the shop's default.
   workflow_id?: string | null
   notes?: string
+  layout_id?: string | null
   lines?: LineInput[]
 }
 
@@ -145,6 +148,9 @@ export interface DraftInput {
 export interface InvoicePayment {
   text: string
   reference: string
+  // A draft's number and reference are the ones its series gives next,
+  // final when it is issued.
+  provisional: boolean
   // null while the shop follows the standard workflow without having stored it.
   workflow_id: string | null
   workflow_name: string

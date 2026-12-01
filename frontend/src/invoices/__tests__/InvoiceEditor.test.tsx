@@ -8,7 +8,7 @@ import { creditNote, invoice, issued } from './fixtures'
 
 vi.mock('../../settings/company/api', () => ({ getCompanyProfile: vi.fn(async () => ({ legal_name: 'Example Shop B.V.', trading_name: '', address: { street: 'Hoofdstraat', house_number: '1', postal_code: '1234 AB', city: 'Utrecht', country: 'NL' }, chamber_of_commerce: '12345678', vat_number: 'NL123456782B01', iban: 'NL91ABNA0417164300' })) }))
 vi.mock('../../customers/api', async importOriginal => ({ ...await importOriginal<object>(), getCustomer: vi.fn(async () => ({ id: 'cust-1', billing: {} })) }))
-vi.mock('../api', () => ({ createInvoice: vi.fn(), updateInvoice: vi.fn(), deleteInvoice: vi.fn(), issueInvoice: vi.fn(), invoicePayment: vi.fn(async () => ({ text: '', reference: '', workflow_id: null, workflow_name: 'Standard' })) }))
+vi.mock('../api', () => ({ createInvoice: vi.fn(), updateInvoice: vi.fn(), deleteInvoice: vi.fn(), issueInvoice: vi.fn(), previewInvoicePayment: vi.fn(async () => ({ text: '', reference: '', provisional: true, workflow_id: null, workflow_name: 'Standard' })) }))
 vi.mock('../../workflows/api', () => ({ listWorkflows: vi.fn(async () => [
   { id: 'wf-1', name: 'Standard', is_default: true, payment_term_days: 14, payment_texts: {}, standard_payment_texts: {}, created_at: '', updated_at: '' },
   { id: 'wf-2', name: 'Trade', is_default: false, payment_term_days: 60, payment_texts: {}, standard_payment_texts: {}, created_at: '', updated_at: '' },
@@ -23,6 +23,7 @@ vi.mock('../../bookkeeping/api', () => ({
 vi.mock('../../settings/hooks/useTenantSettings', () => ({ useTenantSettings: () => ({ settings: { default_currency: 'EUR' } }) }))
 vi.mock('../../search/api', () => ({ globalSearch: vi.fn() }))
 
+vi.mock('../../layouts/api', () => ({ listLayouts: vi.fn(async () => []) }))
 import * as api from '../api'
 import { InvoiceEditor } from '../InvoiceEditor'
 
@@ -44,13 +45,23 @@ describe('InvoiceEditor', () => {
     expect(within(sheet).getByRole('checkbox', { name: 'Prices include VAT' })).toBeInTheDocument()
   })
 
+  it('shows the payment text under a new invoice at once, with the reference it would be issued with', async () => {
+    vi.mocked(api.previewInvoicePayment).mockResolvedValue({ text: 'Please pay €0.00 by 15-12-2026, mentioning RF63 2026 0007.', reference: 'RF6320260007', provisional: true, workflow_id: null, workflow_name: 'Standard' })
+    render(<MemoryRouter><InvoiceEditor {...props()} invoice={null} /></MemoryRouter>)
+
+    const sheet = screen.getByRole('article', { name: 'Invoice' })
+    expect(await within(sheet).findByTestId('payment-text')).toHaveTextContent('mentioning RF63 2026 0007.')
+    expect(within(sheet).getByText('The number and payment reference are final when the invoice is issued.')).toBeInTheDocument()
+    expect(api.createInvoice).not.toHaveBeenCalled()
+  })
+
   it('shows the payment text under the draft and follows another workflow, taking its term', async () => {
-    vi.mocked(api.invoicePayment).mockResolvedValue({ text: 'Please pay €30.25 by 10-12-2026, mentioning —.', reference: '', workflow_id: 'wf-1', workflow_name: 'Standard' })
+    vi.mocked(api.previewInvoicePayment).mockResolvedValue({ text: 'Please pay €30.25 by 10-12-2026, mentioning RF63 2026 0007.', reference: 'RF6320260007', provisional: true, workflow_id: 'wf-1', workflow_name: 'Standard' })
     vi.mocked(api.updateInvoice).mockResolvedValue({ ...invoice(), workflow_id: 'wf-2', payment_term_days: 60, updated_at: 'later' })
     render(<MemoryRouter><InvoiceEditor {...props()} invoice={invoice()} /></MemoryRouter>)
 
     const sheet = screen.getByRole('article', { name: 'Invoice' })
-    expect(await within(sheet).findByTestId('payment-text')).toHaveTextContent('Please pay €30.25 by 10-12-2026, mentioning —.')
+    expect(await within(sheet).findByTestId('payment-text')).toHaveTextContent('Please pay €30.25 by 10-12-2026, mentioning RF63 2026 0007.')
     const picker = screen.getByRole('combobox', { name: 'Workflow' })
     await waitFor(() => expect(within(picker).getByRole('option', { name: 'Trade' })).toBeInTheDocument())
     expect(within(picker).getByRole('option', { name: 'Default (Standard)' })).toBeInTheDocument()
@@ -58,7 +69,7 @@ describe('InvoiceEditor', () => {
 
     await waitFor(() => expect(api.updateInvoice).toHaveBeenCalled(), { timeout: 3000 })
     expect(vi.mocked(api.updateInvoice).mock.calls[0][2]).toMatchObject({ workflow_id: 'wf-2', payment_term_days: null })
-    await waitFor(() => expect(api.invoicePayment).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(vi.mocked(api.previewInvoicePayment).mock.lastCall?.[1]).toMatchObject({ workflow_id: 'wf-2' }))
     const term = screen.getByLabelText('Payment term (days)')
     expect(term).toHaveValue('')
     expect(term).toHaveAttribute('placeholder', '60')

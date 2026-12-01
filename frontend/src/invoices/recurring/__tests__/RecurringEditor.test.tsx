@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RecurringInvoice } from '../types'
 
+vi.mock('../../../layouts/api', () => ({ listLayouts: vi.fn(async () => []) }))
 vi.mock('../../../settings/hooks/useTenantSettings', () => ({ useTenantSettings: () => ({ settings: { default_currency: 'EUR' } }) }))
 vi.mock('../../../bookkeeping/api', () => ({
   listVatCodes: vi.fn(async () => [{ id: 'v21', key: 'sales_high', name: '21% VAT', kind: 'sales', rate_basis_points: 2100, boxes: [], active: true, position: 0 }]),
@@ -21,7 +22,7 @@ import { RecurringEditor } from '../RecurringEditor'
 
 const saved: RecurringInvoice = {
   id: 'rec-1', customer_id: 'c-1', customer_name: 'Jan Voorbeeld', reference: '', currency: 'EUR', prices_include_tax: false, language: '',
-  payment_term_days: null, workflow_id: null, notes: '', every: 1, unit: 'month', start_date: '2026-12-01', next_date: '2027-01-01', end_date: null,
+  payment_term_days: null, workflow_id: null, notes: '', layout_id: null, every: 1, unit: 'month', start_date: '2026-12-01', next_date: '2027-01-01', end_date: null,
   auto_send: false, active: true, ended: false, created_at: '', updated_at: '',
   lines: [{ description: 'Hosting', quantity_milli: 1000, unit_price_minor: 2500, vat_code_id: 'v21' }],
 }

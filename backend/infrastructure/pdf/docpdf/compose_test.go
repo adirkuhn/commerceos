@@ -33,7 +33,7 @@ func sample(lang string) documents.Document {
 }
 
 func style(s layouts.Style) layouts.Layout {
-	return layouts.Layout{Style: s, AccentColor: "#0f766e", Font: layouts.FontSans, LogoSide: layouts.Left, AddressSide: layouts.Left, Footer: "Leveringsvoorwaarden op example.com"}
+	return layouts.Layout{Name: "x", Style: s, AccentColor: "#0f766e", Font: layouts.FontSans, LogoSide: layouts.Left, AddressSide: layouts.Left, Footer: "Leveringsvoorwaarden op example.com"}
 }
 
 func composed(t *testing.T, d documents.Document, l layouts.Layout) [][]item {

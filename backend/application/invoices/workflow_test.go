@@ -170,3 +170,19 @@ func TestMakeRecurring_NumberedInItsWorkflowsSeries(t *testing.T) {
 	assert.Equal(t, "T2026/001", made[0].Number)
 	assert.Equal(t, "Pay T2026/001", made[0].PaymentText)
 }
+
+func TestPreview_aDraftAsTypedNotSaved(t *testing.T) {
+	d := newDeps()
+	c := d.customers["cust-1"]
+	c.Invoicing.WorkflowID = str("wf-trade")
+	d.customers["cust-1"] = c
+
+	inv, err := d.withWorkflows(t).Preview(shopCtx(), appinvoices.DraftInput{CustomerID: str("cust-1"), Lines: []appinvoices.LineInput{coffee()}})
+
+	require.NoError(t, err)
+	assert.Equal(t, invoices.Draft, inv.Status)
+	assert.Equal(t, str("wf-trade"), inv.WorkflowID, "the customer's workflow, as a saved draft would")
+	assert.Len(t, inv.Lines, 1)
+	assert.Empty(t, d.repo.byID, "nothing saved")
+	assert.Empty(t, d.outbox.Events, "nothing recorded")
+}

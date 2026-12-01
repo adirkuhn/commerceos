@@ -1,5 +1,7 @@
 package documents
 
+//events:delegated application/invoices Service.RecordReminder records invoices.reminder.sent
+
 import (
 	"context"
 	"errors"
@@ -90,7 +92,9 @@ func (s *Service) remind(ctx context.Context, id string, manual bool) (*invoices
 		return nil, err
 	}
 	d := documents.FromInvoice(*inv, sender)
-	withPaymentText(&d, *inv, w, today)
+	if _, err := s.withPaymentText(ctx, &d, *inv, w); err != nil {
+		return nil, err
+	}
 	n, late := invoices.NextReminder(sent), inv.DaysOverdue(today)
 	msg, err := checkSend(SendInput{To: to,
 		Subject: documents.FillReminder(d, w.ReminderSubject(d.Language), n, late),

@@ -83,6 +83,11 @@ type (
 	workflowLister interface {
 		Stored(ctx context.Context) ([]workflows.Workflow, error)
 	}
+	// numberPeeker reads which number an invoice series gives next
+	// (the invoice repository; runs in the caller's transaction).
+	numberPeeker interface {
+		PeekNumber(ctx context.Context, format string, year int) (int, error)
+	}
 	// reminderBook keeps the payment reminders sent (application/invoices).
 	reminderBook interface {
 		Reminders(ctx context.Context, invoiceID string) ([]invoices.Reminder, error)
@@ -104,6 +109,9 @@ type Deps struct {
 	// Workflows give invoices their payment text; nil prints the
 	// standard workflow's.
 	Workflows workflowLister
+	// Numbers give a draft's payment text the number it would be issued
+	// with; nil reads every series as not started.
+	Numbers numberPeeker
 	// Reminders keeps the payment reminders sent.
 	Reminders reminderBook
 	Renderer  Renderer
@@ -272,7 +280,7 @@ func (s *Service) PreviewImage(ctx context.Context, k layouts.Kind, in layouts.I
 // previewSample is the layout being edited and a sample document of its
 // kind from the shop in it.
 func (s *Service) previewSample(ctx context.Context, k layouts.Kind, in layouts.Input) (documents.Document, *layouts.Layout, error) {
-	l, err := layouts.New(tenant.IDFromContext(ctx), k, in, time.Now())
+	l, err := layouts.New(tenant.IDFromContext(ctx), k, "Preview", in, time.Now())
 	if err != nil {
 		return documents.Document{}, nil, err
 	}
@@ -313,7 +321,9 @@ func (s *Service) invoiceDocument(ctx context.Context, id string) (documents.Doc
 		return documents.Document{}, err
 	}
 	d := documents.FromInvoice(*inv, sender)
-	withPaymentText(&d, *inv, w, s.today())
+	if _, err := s.withPaymentText(ctx, &d, *inv, w); err != nil {
+		return documents.Document{}, err
+	}
 	return d, nil
 }
 
@@ -441,7 +451,7 @@ func (s *Service) render(ctx context.Context, d documents.Document) (*File, erro
 	if err != nil {
 		return nil, err
 	}
-	data, err := s.d.Renderer.Render(d, layouts.For(all, layoutKind(d.Kind)))
+	data, err := s.d.Renderer.Render(d, layouts.Choose(all, d.LayoutID, layoutKind(d.Kind)))
 	if err != nil {
 		return nil, err
 	}

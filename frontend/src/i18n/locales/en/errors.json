@@ -542,6 +542,8 @@
   "DOCUMENT_NO_EMAIL": "Connect an email account in Settings → Integrations first.",
   "DOCUMENT_SEND_FAILED": "The mail server did not accept the email. Check the email connection and try again.",
   "LAYOUT_NOT_FOUND": "This layout no longer exists.",
+  "LAYOUT_NAME_REQUIRED": "Give the layout a name.",
+  "LAYOUT_NAME_TOO_LONG": "A layout's name can be at most 80 characters.",
   "LAYOUT_INVALID_STYLE": "Choose one of the styles.",
   "LAYOUT_INVALID_COLOR": "Pick a colour like #1a2b3c.",
   "LAYOUT_INVALID_FONT": "Choose one of the fonts.",
@@ -549,6 +551,7 @@
   "LAYOUT_FOOTER_TOO_LONG": "The footer can be at most 500 characters.",
   "LAYOUT_INVALID_LOGO": "A logo is a PNG or JPEG image.",
   "LAYOUT_LOGO_TOO_LARGE": "The logo can be at most 512 KB.",
+  "LAYOUT_DEFAULT_IN_USE": "This layout is the default for its type. Make another of its layouts the default first.",
   "RECURRING_INVOICE_NOT_FOUND": "This recurring invoice no longer exists.",
   "RECURRING_INVOICE_CUSTOMER_REQUIRED": "Choose the customer it is for.",
   "RECURRING_INVOICE_NO_LINES": "Add at least one line.",
@@ -587,5 +590,7 @@
   "INVOICE_NOT_OVERDUE": "Only an invoice past its due date with money still owed gets a payment reminder.",
   "INVOICE_NO_REMINDER_EMAIL": "There is no email address to send the reminder to. Add a reminder or billing email to the customer.",
   "WORKFLOW_INVALID_REMINDERS": "Reminders start 1 to 365 days after the due date, come 1 to 365 days apart, and number 1 to 10.",
-  "WORKFLOW_SUBJECT_TOO_LONG": "A reminder's subject is one line of at most 200 characters."
+  "WORKFLOW_SUBJECT_TOO_LONG": "A reminder's subject is one line of at most 200 characters.",
+  "LAYOUT_NAME_TAKEN": "Another layout for this type already has this name.",
+  "LAYOUT_WRONG_KIND": "That layout is for another type of document."
 }

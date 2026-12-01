@@ -73,6 +73,8 @@
     "orderSubject": "Order confirmation {{number}} from {{shop}}",
     "orderBody": "Thank you for your order. Please find attached the confirmation of order {{number}} for {{total}}."
   },
+  "layoutSection": "Layout",
+  "layoutFailed": "The layout could not be changed.",
   "kind": {
     "quote": "Quote",
     "order": "Order confirmation",
