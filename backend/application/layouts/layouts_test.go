@@ -67,7 +67,7 @@ func (r *stubRepo) Create(_ context.Context, l *layouts.Layout) error {
 }
 func (r *stubRepo) Update(_ context.Context, l *layouts.Layout) error {
 	cp := *l
-	cp.IsDefault = r.byID[l.ID].IsDefault
+	cp.Defaults = r.byID[l.ID].Defaults
 	r.byID[l.ID] = &cp
 	return nil
 }
@@ -78,9 +78,22 @@ func (r *stubRepo) Delete(_ context.Context, id string) error {
 	delete(r.byID, id)
 	return nil
 }
-func (r *stubRepo) SetDefault(_ context.Context, id string) error {
+func (r *stubRepo) SetDefaults(_ context.Context, id string, kinds []layouts.Kind) error {
+	if _, ok := r.byID[id]; !ok {
+		return layouts.ErrNotFound
+	}
 	for _, l := range r.byID {
-		l.IsDefault = l.ID == id
+		var keep []layouts.Kind
+		for _, k := range layouts.Kinds {
+			given := false
+			for _, g := range kinds {
+				given = given || g == k
+			}
+			if (l.ID == id && given) || (l.ID != id && !given && l.IsDefaultFor(k)) {
+				keep = append(keep, k)
+			}
+		}
+		l.Defaults = keep
 	}
 	return nil
 }
@@ -96,12 +109,12 @@ func TestCreate_theFirstLayoutIsTheDefault(t *testing.T) {
 	second, err := svc.Create(ctx(), layouts.Presets()[1])
 	require.NoError(t, err)
 
-	assert.True(t, first.IsDefault)
-	assert.False(t, second.IsDefault)
-	assert.True(t, repo.byID[first.ID].IsDefault)
+	assert.Equal(t, layouts.Kinds, first.Defaults, "the first is the default for every type")
+	assert.Empty(t, second.Defaults)
+	assert.Equal(t, layouts.Kinds, repo.byID[first.ID].Defaults)
 	require.Len(t, outbox.Events, 2)
 	assert.Equal(t, "settings.document_layout.created", outbox.Events[0].Subject)
-	assert.Equal(t, map[string]any{"name": "Classic", "style": "classic", "is_default": true}, outbox.Events[0].Data())
+	assert.Equal(t, map[string]any{"name": "Classic", "style": "classic", "default_for": "quote,order,invoice"}, outbox.Events[0].Data())
 }
 
 func TestCreate_invalidStoresNothing(t *testing.T) {
@@ -162,16 +175,22 @@ func TestDelete_theDefaultStaysWhileOthersAreLeft(t *testing.T) {
 	assert.ErrorIs(t, svc.Delete(ctx(), "zz"), layouts.ErrNotFound)
 }
 
-func TestMakeDefault(t *testing.T) {
+func TestSetDefaults_perType(t *testing.T) {
 	repo, outbox := newRepo(), &eventrecordtest.Outbox{}
-	svc := applayouts.NewService(mockDB(t, 3), repo, outbox)
+	svc := applayouts.NewService(mockDB(t, 4), repo, outbox)
 	first, _ := svc.Create(ctx(), layouts.Presets()[0])
 	second, _ := svc.Create(ctx(), layouts.Presets()[1])
 
-	got, err := svc.MakeDefault(ctx(), second.ID)
+	got, err := svc.SetDefaults(ctx(), second.ID, []layouts.Kind{layouts.KindInvoice, layouts.KindQuote})
 
 	require.NoError(t, err)
-	assert.True(t, got.IsDefault)
-	assert.False(t, repo.byID[first.ID].IsDefault)
-	assert.Equal(t, "settings.document_layout.made_default", outbox.Events[2].Subject)
+	assert.Equal(t, []layouts.Kind{layouts.KindQuote, layouts.KindInvoice}, got.Defaults)
+	assert.Equal(t, []layouts.Kind{layouts.KindOrder}, repo.byID[first.ID].Defaults, "the other types stay where they were")
+	assert.Equal(t, "settings.document_layout.defaults_changed", outbox.Events[2].Subject)
+	assert.Equal(t, map[string][2]any{"default_for": {"", "quote,invoice"}}, outbox.Events[2].Changes())
+
+	_, err = svc.SetDefaults(ctx(), second.ID, []layouts.Kind{"receipt"})
+	assert.ErrorIs(t, err, layouts.ErrInvalidKind)
+	_, err = svc.SetDefaults(ctx(), "zz", nil)
+	assert.ErrorIs(t, err, layouts.ErrNotFound)
 }

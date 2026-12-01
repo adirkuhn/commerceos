@@ -31,7 +31,7 @@ export function OrderLayoutCard({ token, order }: { token: string; order: SalesO
   return (
     <div className="rounded-lg border border-line bg-raised shadow-panel p-4 space-y-2 text-xs">
       <h3 className="caps-label-widest text-2xs font-bold text-ink">{t('layoutSection')}</h3>
-      <LayoutPicker token={token} value={value} onChange={change} disabled={saving} id="order-layout" />
+      <LayoutPicker token={token} kind="order" value={value} onChange={change} disabled={saving} id="order-layout" />
       {error && <p role="alert" className="text-danger">{error}</p>}
     </div>
   )

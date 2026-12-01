@@ -393,12 +393,24 @@ func (s *Service) sender(ctx context.Context) (documents.Sender, error) {
 	return documents.SenderFrom(*p), nil
 }
 
+// layoutKind is the type whose default layout a document prints in; a
+// credit note prints as an invoice.
+func layoutKind(k documents.Kind) layouts.Kind {
+	switch k {
+	case documents.KindQuote:
+		return layouts.KindQuote
+	case documents.KindOrder:
+		return layouts.KindOrder
+	}
+	return layouts.KindInvoice
+}
+
 func (s *Service) render(ctx context.Context, d documents.Document, layoutID *string) (*File, error) {
 	all, err := s.d.Layouts.List(ctx)
 	if err != nil {
 		return nil, err
 	}
-	data, err := s.d.Renderer.Render(d, layouts.Resolve(all, layoutID))
+	data, err := s.d.Renderer.Render(d, layouts.Resolve(all, layoutID, layoutKind(d.Kind)))
 	if err != nil {
 		return nil, err
 	}

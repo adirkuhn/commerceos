@@ -399,9 +399,9 @@ Payload (`events.EntityAction`):
 |---|---|---|---|
 | `settings.appearance.updated` | action | The shop's admin appearance changed; entity_id is the tenant (changes: default_look, corners, text_size, density -- the first save diffs against the defaults). | envelope |
 | `settings.company_profile.updated` | typed | CompanyProfileUpdated is raised when a tenant saves its company profile (legal name, VAT, address... -- the invoice seller block). | `CompanyProfileUpdated`: event_id, occurred_at, tenant_id |
-| `settings.document_layout.created` | action | A document layout was added. data: name, style, is_default. | envelope |
-| `settings.document_layout.deleted` | action | A document layout was deleted; its documents print in the default. data: name. | envelope |
-| `settings.document_layout.made_default` | action | A document layout became the shop's default. data: name. | envelope |
+| `settings.document_layout.created` | action | A document layout was added. data: name, style, default_for (the types it is the default for, comma-separated). | envelope |
+| `settings.document_layout.defaults_changed` | action | The document types a layout is the default for changed (changes: default_for). | envelope |
+| `settings.document_layout.deleted` | action | A document layout was deleted; its documents print in their type's default. data: name. | envelope |
 | `settings.document_layout.updated` | action | A document layout was changed (changes: name, style, accent_color, font, logo_side, address_side, footer, has_logo, logo_size, text_size, hidden_details, hidden_facts, hide_payment_text). | envelope |
 | `settings.module.updated` | action | A module was turned on or off; entity_id is the tenant (changes: the module id, enabled before and after). | envelope |
 | `settings.tenant_settings.updated` | action | The tenant's settings changed; entity_id is the tenant (changes: default_currency, timezone, date_format, language, prices_include_tax, default_tax_country, inventory_sync_rules_enabled, batch_expiry_threshold_days, default_target_markup_basis_points, bundle_confidence_threshold, recommendations_min_support, recommendations_lookback_days, picking_mode, expiry_alert_enabled, expiry_alert_windows, low_stock_threshold). | envelope |

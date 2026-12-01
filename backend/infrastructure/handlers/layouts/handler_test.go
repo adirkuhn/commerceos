@@ -33,6 +33,7 @@ type stub struct {
 	out      *layouts.Layout
 	list     []layouts.Layout
 	err      error
+	gotKinds []layouts.Kind
 }
 
 func (s *stub) List(context.Context) ([]layouts.Layout, error) { return s.list, s.err }
@@ -52,8 +53,8 @@ func (s *stub) Delete(_ context.Context, id string) error {
 	s.gotID = id
 	return s.err
 }
-func (s *stub) MakeDefault(_ context.Context, id string) (*layouts.Layout, error) {
-	s.gotID = id
+func (s *stub) SetDefaults(_ context.Context, id string, kinds []layouts.Kind) (*layouts.Layout, error) {
+	s.gotID, s.gotKinds = id, kinds
 	return s.out, s.err
 }
 func (s *stub) Preview(_ context.Context, in layouts.Input) (*appdocuments.File, error) {
@@ -92,7 +93,7 @@ const input = `{"name":"Shop","style":"modern","accent_color":"#0F766E","font":"
 func sample() *layouts.Layout {
 	return &layouts.Layout{ID: layoutID, Name: "Shop", Style: layouts.StyleModern, AccentColor: "#0f766e", Font: layouts.FontSans,
 		LogoSide: layouts.Left, AddressSide: layouts.Left, Footer: "Thanks", LogoSize: layouts.LogoMedium, TextSize: layouts.TextNormal,
-		IsDefault: true, CreatedAt: stamp, UpdatedAt: stamp}
+		Defaults: []layouts.Kind{layouts.KindQuote, layouts.KindInvoice}, CreatedAt: stamp, UpdatedAt: stamp}
 }
 
 func TestCreateLayout(t *testing.T) {
@@ -104,7 +105,7 @@ func TestCreateLayout(t *testing.T) {
 	assert.Equal(t, layouts.Input{Name: "Shop", Style: layouts.StyleModern, AccentColor: "#0F766E", Font: layouts.FontSans, LogoSide: layouts.Left,
 		AddressSide: layouts.Left, Footer: "Thanks", Logo: &layouts.Logo{ContentType: "image/png", Data: []byte{0x89, 'P', 'N', 'G'}}}, s.gotInput)
 	assert.JSONEq(t, `{"data":{"id":"`+layoutID+`","name":"Shop","style":"modern","accent_color":"#0f766e","font":"sans","logo_side":"left","address_side":"left",
-		"footer":"Thanks","logo":null,"is_default":true,"logo_size":"medium","text_size":"normal","hidden_details":[],"hidden_facts":[],"hide_payment_text":false,
+		"footer":"Thanks","logo":null,"default_for":["quote","invoice"],"logo_size":"medium","text_size":"normal","hidden_details":[],"hidden_facts":[],"hide_payment_text":false,
 		"created_at":"2026-11-27T09:00:00Z","updated_at":"2026-11-27T09:00:00Z"}}`, w.Body.String())
 }
 
@@ -153,12 +154,16 @@ func TestLayout_errors(t *testing.T) {
 	}
 }
 
-func TestMakeDefaultAndDelete(t *testing.T) {
+func TestSetDefaultsAndDelete(t *testing.T) {
 	s := &stub{out: sample()}
 
-	w := serve(t, s, http.MethodPost, "/api/v1/document-layouts/"+layoutID+"/default", "")
+	w := serve(t, s, http.MethodPut, "/api/v1/document-layouts/"+layoutID+"/defaults", `{"kinds":["order","quote"]}`)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.Equal(t, layoutID, s.gotID)
+	assert.Equal(t, []layouts.Kind{layouts.KindOrder, layouts.KindQuote}, s.gotKinds)
+
+	w = serve(t, &stub{err: layouts.ErrInvalidKind}, http.MethodPut, "/api/v1/document-layouts/"+layoutID+"/defaults", `{"kinds":["order"]}`)
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
 
 	w = serve(t, s, http.MethodDelete, "/api/v1/document-layouts/"+layoutID, "")
 	assert.Equal(t, http.StatusNoContent, w.Code)

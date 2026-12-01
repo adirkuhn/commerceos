@@ -161,7 +161,7 @@ func setup(t *testing.T) fixture {
 			Billing:   customersDomain.Address{Company: "Beispiel GmbH", FirstName: "Jan", LastName: "Voorbeeld", Address1: "Marktplatz 2", Postcode: "10115", City: "Berlin"},
 			Invoicing: customersDomain.Invoicing{Language: "pt-BR"}}},
 		Company: stubCompany{}, Shop: stubShop{},
-		Layouts:  stubLayouts{{ID: "l-classic", Name: "Classic", IsDefault: true}, {ID: modern, Name: "Modern"}},
+		Layouts:  stubLayouts{{ID: "l-classic", Name: "Classic", Defaults: []layouts.Kind{layouts.KindQuote, layouts.KindInvoice}}, {ID: modern, Name: "Modern", Defaults: []layouts.Kind{layouts.KindOrder}}},
 		Renderer: f.r, Mailer: f.mail, Outbox: f.outbox,
 	})
 	return f
@@ -285,7 +285,7 @@ func TestOrderPDF_theConfirmationInTheCustomersLanguage(t *testing.T) {
 	assert.Equal(t, documents.KindOrder, f.r.doc.Kind)
 	assert.Equal(t, "pt-BR", f.r.doc.Language)
 	assert.Equal(t, 2100, f.r.doc.Lines[0].VATRateBasisPoints)
-	assert.Equal(t, "l-classic", f.r.layout.ID, "the shop's default layout")
+	assert.Equal(t, "l-modern", f.r.layout.ID, "the default for orders, not the quotes' and invoices'")
 }
 
 func TestSendOrder(t *testing.T) {

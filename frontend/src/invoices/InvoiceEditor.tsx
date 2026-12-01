@@ -243,7 +243,7 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
           }
           rail={<>
             <RailSection title={t('documents:layoutSection')}>
-              <LayoutPicker token={token} value={draft.layoutId} onChange={id => set('layoutId', id)} />
+              <LayoutPicker token={token} kind="invoice" value={draft.layoutId} onChange={id => set('layoutId', id)} />
               <button type="button" onClick={onPdf} disabled={busy !== null || !saved.current}
                 className="flex items-center justify-center gap-1.5 w-full px-3 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover disabled:opacity-40">
                 <FileText size={13} /> {t('documents:pdf.view')}

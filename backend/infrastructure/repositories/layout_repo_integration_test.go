@@ -37,30 +37,36 @@ func TestLayoutRepo_Integration(t *testing.T) {
 	inA(func(ctx context.Context) error {
 		require.NoError(t, repo.Create(ctx, classic))
 		require.NoError(t, repo.Create(ctx, modern))
-		return repo.SetDefault(ctx, classic.ID)
+		return repo.SetDefaults(ctx, classic.ID, layouts.Kinds)
 	})
 	require.NoError(t, tenant.WithTenant(ctxB, db, func(ctx context.Context) error {
 		require.NoError(t, repo.Create(ctx, other))
-		return repo.SetDefault(ctx, other.ID)
+		return repo.SetDefaults(ctx, other.ID, layouts.Kinds)
 	}))
 
 	inA(func(ctx context.Context) error {
 		list, err := repo.List(ctx)
 		require.NoError(t, err)
 		require.Len(t, list, 2, "the other shop's layout is invisible")
-		assert.Equal(t, classic.ID, list[0].ID, "the default first")
-		assert.True(t, list[0].IsDefault)
+		assert.Equal(t, classic.ID, list[0].ID, "by name")
+		assert.Equal(t, layouts.Kinds, list[0].Defaults)
+		assert.Empty(t, list[1].Defaults)
 
 		got, err := repo.Get(ctx, modern.ID)
 		require.NoError(t, err)
 		assert.Equal(t, withLogo.Logo, got.Logo)
 		assert.Equal(t, "#0f766e", got.AccentColor)
 
-		require.NoError(t, repo.SetDefault(ctx, modern.ID))
+		require.NoError(t, repo.SetDefaults(ctx, modern.ID, []layouts.Kind{layouts.KindInvoice}))
 		list, err = repo.List(ctx)
 		require.NoError(t, err)
-		assert.Equal(t, modern.ID, list[0].ID)
-		assert.False(t, list[1].IsDefault, "one default per shop")
+		assert.Equal(t, []layouts.Kind{layouts.KindQuote, layouts.KindOrder}, list[0].Defaults, "invoices moved away")
+		assert.Equal(t, []layouts.Kind{layouts.KindInvoice}, list[1].Defaults)
+
+		require.NoError(t, repo.SetDefaults(ctx, classic.ID, []layouts.Kind{layouts.KindQuote}))
+		got, err = repo.Get(ctx, classic.ID)
+		require.NoError(t, err)
+		assert.Equal(t, []layouts.Kind{layouts.KindQuote}, got.Defaults, "orders are left without a default")
 
 		in := presets[1]
 		in.Name, in.Logo = "Modern without logo", nil
@@ -70,11 +76,11 @@ func TestLayoutRepo_Integration(t *testing.T) {
 		require.NoError(t, err)
 		assert.Nil(t, got.Logo)
 		assert.Equal(t, "Modern without logo", got.Name)
-		assert.True(t, got.IsDefault, "updating keeps the default mark")
+		assert.Equal(t, []layouts.Kind{layouts.KindInvoice}, got.Defaults, "updating keeps the defaults")
 
 		_, err = repo.Get(ctx, other.ID)
 		assert.ErrorIs(t, err, layouts.ErrNotFound)
-		assert.ErrorIs(t, repo.SetDefault(ctx, other.ID), layouts.ErrNotFound)
+		assert.ErrorIs(t, repo.SetDefaults(ctx, other.ID, layouts.Kinds), layouts.ErrNotFound)
 		require.NoError(t, repo.Delete(ctx, classic.ID))
 		assert.ErrorIs(t, repo.Delete(ctx, classic.ID), layouts.ErrNotFound)
 		return nil

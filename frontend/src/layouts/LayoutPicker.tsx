@@ -3,12 +3,13 @@ import { Pencil } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { listLayouts } from './api'
-import type { Layout } from './types'
+import type { Layout, LayoutKind } from './types'
 
 // The layout a document prints in: one of the shop's, or (empty) the
-// shop's default -- with the way to the layout editor beside it.
-export function LayoutPicker({ token, value, onChange, id = 'document-layout', disabled }: {
+// default for its type -- with the way to the layout editor beside it.
+export function LayoutPicker({ token, kind, value, onChange, id = 'document-layout', disabled }: {
   token: string
+  kind: LayoutKind
   value: string | null
   onChange: (id: string | null) => void
   id?: string
@@ -22,7 +23,8 @@ export function LayoutPicker({ token, value, onChange, id = 'document-layout', d
     return () => { live = false }
   }, [token])
 
-  const fallback = layouts.find(l => l.is_default)?.name ?? t('styles.classic')
+  const standard = layouts.find(l => l.default_for.includes(kind)) ?? layouts[0]
+  const fallback = standard?.name ?? t('styles.classic')
   return (
     <div>
       <div className="flex items-center justify-between mb-1">
@@ -34,7 +36,7 @@ export function LayoutPicker({ token, value, onChange, id = 'document-layout', d
       <select id={id} value={value ?? ''} disabled={disabled} onChange={e => onChange(e.target.value || null)}
         className="w-full px-3 py-1.5 text-xs rounded-lg bg-raised border border-line text-ink outline-none focus:ring-1 focus:ring-focus disabled:opacity-50">
         <option value="">{t('shopDefaultNamed', { name: fallback })}</option>
-        {layouts.filter(l => !l.is_default || l.id === value).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+        {layouts.filter(l => l.id !== standard?.id || l.id === value).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
       </select>
     </div>
   )

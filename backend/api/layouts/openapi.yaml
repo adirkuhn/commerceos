@@ -15,7 +15,7 @@ paths:
   /document-layouts:
     get:
       operationId: listLayouts
-      summary: The shop's layouts, the default first
+      summary: The shop's layouts, by name, each with the types it is the default for
       responses:
         '200':
           description: ok
@@ -24,7 +24,7 @@ paths:
               schema: { $ref: '#/components/schemas/LayoutListResponse' }
     post:
       operationId: createLayout
-      summary: Add a layout; the shop's first becomes its default
+      summary: Add a layout; the shop's first becomes the default for every type
       requestBody:
         required: true
         content:
@@ -104,19 +104,34 @@ paths:
         '422': { $ref: '#/components/responses/Error' }
     delete:
       operationId: deleteLayout
-      summary: Delete a layout; its documents print in the default
-      description: 409 LAYOUT_DEFAULT_IN_USE for the default while other layouts are left.
+      summary: Delete a layout; its documents print in their type's default
+      description: 409 LAYOUT_DEFAULT_IN_USE for a layout that is the default for any type while other layouts are left.
       responses:
         '204': { description: deleted }
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
 
-  /document-layouts/{id}/default:
+  /document-layouts/{id}/defaults:
     parameters:
       - $ref: '#/components/parameters/id'
-    post:
-      operationId: makeDefaultLayout
-      summary: Make this the shop's default layout
+    put:
+      operationId: setLayoutDefaults
+      summary: The document types this layout is the default for
+      description: >
+        The given types move to this layout from any other; types it was the
+        default for but are not given are left without a default (they print
+        in the shop's first layout). Credit notes follow invoices.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kinds]
+              properties:
+                kinds:
+                  type: array
+                  items: { $ref: '#/components/schemas/LayoutKind' }
       responses:
         '200':
           description: ok
@@ -124,6 +139,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/LayoutResponse' }
         '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 
 components:
   parameters:
@@ -200,14 +216,22 @@ components:
           items: { $ref: '#/components/schemas/DocumentFact' }
         hide_payment_text: { type: boolean, description: Leave out how to pay at the end of an invoice. }
 
+    LayoutKind:
+      type: string
+      enum: [quote, order, invoice]
+      description: A document type; credit notes print as invoices.
+
     Layout:
       allOf:
         - $ref: '#/components/schemas/LayoutInput'
         - type: object
-          required: [id, is_default, logo, footer, logo_size, text_size, hidden_details, hidden_facts, hide_payment_text, created_at, updated_at]
+          required: [id, default_for, logo, footer, logo_size, text_size, hidden_details, hidden_facts, hide_payment_text, created_at, updated_at]
           properties:
             id: { type: string }
-            is_default: { type: boolean }
+            default_for:
+              type: array
+              description: The document types it is the default for.
+              items: { $ref: '#/components/schemas/LayoutKind' }
             created_at: { type: string, format: date-time }
             updated_at: { type: string, format: date-time }
 

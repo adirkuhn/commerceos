@@ -68,12 +68,12 @@ func (s *Service) Create(ctx context.Context, in layouts.Input) (*layouts.Layout
 			return err
 		}
 		if len(existing) == 0 {
-			if err := s.repo.SetDefault(ctx, l.ID); err != nil {
+			if err := s.repo.SetDefaults(ctx, l.ID, layouts.Kinds); err != nil {
 				return err
 			}
-			l.IsDefault = true
+			l.Defaults = append([]layouts.Kind(nil), layouts.Kinds...)
 		}
-		return eventrecord.Record(ctx, s.outbox, events.LayoutCreated, l.ID, eventrecord.Data{"name": l.Name, "style": string(l.Style), "is_default": l.IsDefault})
+		return eventrecord.Record(ctx, s.outbox, events.LayoutCreated, l.ID, eventrecord.Data{"name": l.Name, "style": string(l.Style), "default_for": joined(l.Defaults)})
 	})
 	if err != nil {
 		return nil, fmt.Errorf("createLayout: %w", err)
@@ -131,7 +131,7 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 		if target == nil {
 			return layouts.ErrNotFound
 		}
-		if target.IsDefault && len(all) > 1 {
+		if len(target.Defaults) > 0 && len(all) > 1 {
 			return layouts.ErrLastLayout
 		}
 		if err := s.repo.Delete(ctx, id); err != nil {
@@ -145,21 +145,28 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 	return nil
 }
 
-func (s *Service) MakeDefault(ctx context.Context, id string) (*layouts.Layout, error) {
+// SetDefaults makes the layout the default for exactly kinds (quote,
+// order, invoice); kinds it held but is not given are left without one.
+func (s *Service) SetDefaults(ctx context.Context, id string, kinds []layouts.Kind) (*layouts.Layout, error) {
+	kinds, err := layouts.CheckKinds(kinds)
+	if err != nil {
+		return nil, fmt.Errorf("setLayoutDefaults: %w", err)
+	}
 	var l *layouts.Layout
-	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
+	err = tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
 		var err error
 		if l, err = s.repo.Get(ctx, id); err != nil {
 			return err
 		}
-		if err := s.repo.SetDefault(ctx, id); err != nil {
+		before := joined(l.Defaults)
+		if err := s.repo.SetDefaults(ctx, id, kinds); err != nil {
 			return err
 		}
-		l.IsDefault = true
-		return eventrecord.Record(ctx, s.outbox, events.LayoutMadeDefault, id, eventrecord.Data{"name": l.Name})
+		l.Defaults = kinds
+		return eventrecord.Record(ctx, s.outbox, events.LayoutDefaultsChanged, id, eventrecord.NewChanges().Set("default_for", before, joined(kinds)))
 	})
 	if err != nil {
-		return nil, fmt.Errorf("makeDefaultLayout: %w", err)
+		return nil, fmt.Errorf("setLayoutDefaults: %w", err)
 	}
 	return l, nil
 }

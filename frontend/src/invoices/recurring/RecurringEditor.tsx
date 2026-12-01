@@ -208,7 +208,7 @@ export function RecurringEditor({ token, recurring, onSaved, onDeleted, onClose,
               )}
             </RailSection>
             <RailSection title={t('documents:layoutSection')}>
-              <LayoutPicker token={token} value={form.layoutId} onChange={id => set('layoutId', id)} id="recurring-layout" />
+              <LayoutPicker token={token} kind="invoice" value={form.layoutId} onChange={id => set('layoutId', id)} id="recurring-layout" />
             </RailSection>
             {recurring && (
               <RailSection title={t('recurring.made')}>

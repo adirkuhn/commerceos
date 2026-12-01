@@ -1,20 +1,20 @@
 import { test, expect, api, mintToken, API_BASE_URL } from './fixtures'
 
-type Layout = { id: string; name: string; is_default: boolean }
+type Layout = { id: string; name: string; default_for: string[] }
 
 // Document layouts (Settings) and the PDFs they make. A layout made here
 // is deleted again; so is the draft invoice.
 test.describe('document layouts and PDFs', () => {
   test.describe.configure({ mode: 'serial' })
 
-  // Layouts this test (or a failed earlier run) made: the default last, as
-  // the default goes only once it is the shop's only layout.
+  // Layouts this test (or a failed earlier run) made: a default last, as a
+  // default goes only once it is the shop's only layout.
   test.afterEach(async ({ request }) => {
     const token = mintToken()
     const mine = (await api<Layout[]>(request, token, '/document-layouts', { method: 'GET' })).filter(l => l.name.startsWith('E2E layout '))
-    for (const l of [...mine.filter(x => !x.is_default), ...mine.filter(x => x.is_default)]) {
-      await api(request, token, `/document-layouts/${l.id}`, { method: 'DELETE' }).catch(() => undefined)
-    }
+    // A default cannot go while other layouts are left: clear theirs first.
+    for (const l of mine) await api(request, token, `/document-layouts/${l.id}/defaults`, { method: 'PUT', body: { kinds: [] } }).catch(() => undefined)
+    for (const l of mine) await api(request, token, `/document-layouts/${l.id}`, { method: 'DELETE' }).catch(() => undefined)
   })
 
   test('a layout started from a preset, previewed as a picture, saved and deleted', async ({ page, request, token }) => {
@@ -35,14 +35,34 @@ test.describe('document layouts and PDFs', () => {
 
     const row = page.locator('li', { hasText: name })
     await expect(row).toBeVisible()
-    const saved = (await api<Layout[]>(request, token, '/document-layouts', { method: 'GET' })).find(l => l.name === name)!
-    expect(saved).toBeTruthy()
-    const all = await api<Layout[]>(request, token, '/document-layouts', { method: 'GET' })
-    if (!saved.is_default || all.length === 1) {
-      await row.getByRole('button', { name: `Delete ${name}` }).click()
-      await page.getByRole('alertdialog').getByRole('button', { name: 'Delete layout' }).click()
-      await expect(row).toHaveCount(0)
+    const before = await api<Layout[]>(request, token, '/document-layouts', { method: 'GET' })
+    expect(before.find(l => l.name === name)).toBeTruthy()
+
+    // A second layout, made the default for quotes only; the shop's own
+    // defaults are put back afterwards.
+    const [preset] = await api<Record<string, unknown>[]>(request, token, '/document-layouts/presets', { method: 'GET' })
+    const other = `${name} quotes`
+    await api(request, token, '/document-layouts', { method: 'POST', body: { ...preset, name: other } })
+    await page.reload()
+    const otherRow = page.locator('li', { hasText: other })
+    const quotes = otherRow.getByRole('group', { name: 'Default for' }).getByRole('button', { name: 'Quotes' })
+    await quotes.click()
+    await expect(quotes).toHaveAttribute('aria-pressed', 'true')
+    const after = await api<Layout[]>(request, token, '/document-layouts', { method: 'GET' })
+    expect(after.find(l => l.name === other)!.default_for).toEqual(['quote'])
+    expect(after.filter(l => l.default_for.includes('quote'))).toHaveLength(1)
+    await page.screenshot({ path: 'e2e-screenshots/layout-defaults.png' })
+    for (const l of before.filter(l => !l.name.startsWith('E2E layout '))) {
+      await api(request, token, `/document-layouts/${l.id}/defaults`, { method: 'PUT', body: { kinds: l.default_for } })
     }
+
+    // Deleting asks first; a layout that is no type's default goes.
+    const otherId = after.find(l => l.name === other)!.id
+    await api(request, token, `/document-layouts/${otherId}/defaults`, { method: 'PUT', body: { kinds: [] } })
+    await page.reload()
+    await otherRow.getByRole('button', { name: `Delete ${other}` }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete layout' }).click()
+    await expect(otherRow).toHaveCount(0)
   })
 
   test('an invoice prints as a PDF in its document language', async ({ request }) => {

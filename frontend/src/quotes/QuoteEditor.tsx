@@ -382,7 +382,7 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
           }
           rail={<>
             <RailSection title={t('documents:layoutSection')}>
-              <LayoutPicker token={token} value={layoutId} onChange={setLayoutId} id="quote-layout" />
+              <LayoutPicker token={token} kind="quote" value={layoutId} onChange={setLayoutId} id="quote-layout" />
             </RailSection>
             <RailSection title={t('sheet.pricing')}>
               <DiscountField value={discountRaw ?? ''} onChange={setDiscount} />

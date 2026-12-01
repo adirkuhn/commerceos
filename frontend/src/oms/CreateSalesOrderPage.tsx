@@ -303,7 +303,7 @@ export function CreateSalesOrderPage({ onCreate, onClose, edit, draftId = null, 
               </RailSection>
               {!edit && (
                 <RailSection title={t('documents:layoutSection')}>
-                  <LayoutPicker token={token ?? ''} value={draft.layoutId ?? null} onChange={id => set('layoutId', id)} id="so-layout" />
+                  <LayoutPicker token={token ?? ''} kind="order" value={draft.layoutId ?? null} onChange={id => set('layoutId', id)} id="so-layout" />
                 </RailSection>
               )}
               <RailSection title={t('form.shippingAddress')}>

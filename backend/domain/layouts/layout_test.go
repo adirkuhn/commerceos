@@ -90,16 +90,37 @@ func TestPresets(t *testing.T) {
 	assert.Len(t, seen, 3, "one preset per style")
 }
 
-func TestResolve(t *testing.T) {
-	a := layouts.Layout{ID: "a", Name: "A"}
-	b := layouts.Layout{ID: "b", Name: "B", IsDefault: true}
+func TestResolve_PerKind(t *testing.T) {
+	a := layouts.Layout{ID: "a", Name: "A", Defaults: []layouts.Kind{layouts.KindInvoice}}
+	b := layouts.Layout{ID: "b", Name: "B", Defaults: []layouts.Kind{layouts.KindQuote, layouts.KindOrder}}
 	id := func(s string) *string { return &s }
+	all := []layouts.Layout{a, b}
 
-	assert.Equal(t, "a", layouts.Resolve([]layouts.Layout{a, b}, id("a")).ID, "the document's own")
-	assert.Equal(t, "b", layouts.Resolve([]layouts.Layout{a, b}, nil).ID, "else the shop's default")
-	assert.Equal(t, "b", layouts.Resolve([]layouts.Layout{a, b}, id("gone")).ID, "a deleted one falls back")
-	got := layouts.Resolve(nil, nil)
+	assert.Equal(t, "a", layouts.Resolve(all, id("a"), layouts.KindQuote).ID, "the document's own")
+	assert.Equal(t, "b", layouts.Resolve(all, nil, layouts.KindQuote).ID, "else its type's default")
+	assert.Equal(t, "b", layouts.Resolve(all, nil, layouts.KindOrder).ID)
+	assert.Equal(t, "a", layouts.Resolve(all, nil, layouts.KindInvoice).ID)
+	assert.Equal(t, "b", layouts.Resolve(all, id("gone"), layouts.KindOrder).ID, "a deleted one falls back")
+	got := layouts.Resolve(nil, nil, layouts.KindInvoice)
 	assert.Empty(t, got.ID, "no layouts yet: the first preset")
 	assert.Equal(t, layouts.Presets()[0].Style, got.Style)
-	assert.Equal(t, "a", layouts.Resolve([]layouts.Layout{a}, nil).ID, "no default marked: the first")
+	plain := layouts.Layout{ID: "c", Name: "C"}
+	assert.Equal(t, "c", layouts.Resolve([]layouts.Layout{plain}, nil, layouts.KindQuote).ID, "no default for the type: the first")
+}
+
+func TestLayout_IsDefaultFor(t *testing.T) {
+	l := layouts.Layout{Defaults: []layouts.Kind{layouts.KindQuote}}
+	assert.True(t, l.IsDefaultFor(layouts.KindQuote))
+	assert.False(t, l.IsDefaultFor(layouts.KindInvoice))
+}
+
+func TestCheckKinds(t *testing.T) {
+	got, err := layouts.CheckKinds([]layouts.Kind{"invoice", "quote", "invoice"})
+	assert.NoError(t, err)
+	assert.Equal(t, []layouts.Kind{layouts.KindQuote, layouts.KindInvoice}, got, "deduplicated, in a fixed order")
+	_, err = layouts.CheckKinds([]layouts.Kind{"credit_note"})
+	assert.ErrorIs(t, err, layouts.ErrInvalidKind)
+	got, err = layouts.CheckKinds(nil)
+	assert.NoError(t, err)
+	assert.Empty(t, got)
 }

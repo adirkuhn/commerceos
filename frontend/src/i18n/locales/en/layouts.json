@@ -1,6 +1,6 @@
 {
   "title": "Document layouts",
-  "intro": "How your invoices, credit notes and quotes look. The default is used unless a document picks another.",
+  "intro": "How your quotes, order confirmations, invoices and credit notes look. Pick a default layout for each type; a document can still pick another.",
   "none": "No layouts yet: documents use the Classic look until you add one.",
   "default": "Default",
   "makeDefault": "Make default",
@@ -98,5 +98,11 @@
   "paymentText": "End invoices with how to pay",
   "paymentTextHelp": "The amount, due date and your IBAN, under the notes.",
   "openPdf": "Open as PDF",
-  "previewSample": "A sample invoice in this layout"
+  "previewSample": "A sample invoice in this layout",
+  "defaultFor": "Default for",
+  "kinds": {
+    "quote": "Quotes",
+    "order": "Orders",
+    "invoice": "Invoices"
+  }
 }

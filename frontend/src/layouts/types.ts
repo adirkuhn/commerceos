@@ -38,7 +38,8 @@ export interface LayoutInput {
 
 export interface Layout extends LayoutInput {
   id: string
-  is_default: boolean
+  // The document types it is the default for.
+  default_for: LayoutKind[]
   created_at: string
   updated_at: string
 }
@@ -54,3 +55,8 @@ export function withOptions(input: LayoutInput): Required<LayoutInput> {
     hide_payment_text: input.hide_payment_text ?? false,
   }
 }
+
+// A document type a layout can be the default for; credit notes print as invoices.
+export type LayoutKind = 'quote' | 'order' | 'invoice'
+
+export const LAYOUT_KINDS: LayoutKind[] = ['quote', 'order', 'invoice']

@@ -1,6 +1,6 @@
 {
   "title": "Layouts de documentos",
-  "intro": "Como ficam suas faturas, notas de crédito e orçamentos. O padrão é usado, a menos que um documento escolha outro.",
+  "intro": "Como ficam seus orçamentos, confirmações de pedido, faturas e notas de crédito. Escolha um layout padrão para cada tipo; um documento ainda pode escolher outro.",
   "none": "Nenhum layout ainda: os documentos usam o estilo Clássico até você adicionar um.",
   "default": "Padrão",
   "makeDefault": "Tornar padrão",
@@ -98,5 +98,11 @@
   "paymentText": "Terminar as faturas com como pagar",
   "paymentTextHelp": "O valor, o vencimento e o seu IBAN, sob as observações.",
   "openPdf": "Abrir como PDF",
-  "previewSample": "Uma fatura de exemplo neste layout"
+  "previewSample": "Uma fatura de exemplo neste layout",
+  "defaultFor": "Padrão para",
+  "kinds": {
+    "quote": "Orçamentos",
+    "order": "Pedidos",
+    "invoice": "Faturas"
+  }
 }

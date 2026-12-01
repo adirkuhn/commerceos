@@ -551,7 +551,7 @@
   "LAYOUT_FOOTER_TOO_LONG": "De voettekst mag maximaal 500 tekens zijn.",
   "LAYOUT_INVALID_LOGO": "Een logo is een PNG- of JPEG-afbeelding.",
   "LAYOUT_LOGO_TOO_LARGE": "Het logo mag maximaal 512 KB zijn.",
-  "LAYOUT_DEFAULT_IN_USE": "Maak eerst een andere opmaak de standaard voordat je deze verwijdert.",
+  "LAYOUT_DEFAULT_IN_USE": "Deze opmaak is de standaard voor sommige documenten. Maak eerst een andere opmaak hun standaard.",
   "RECURRING_INVOICE_NOT_FOUND": "Deze periodieke factuur bestaat niet meer.",
   "RECURRING_INVOICE_CUSTOMER_REQUIRED": "Kies voor welke klant het is.",
   "RECURRING_INVOICE_NO_LINES": "Voeg minstens één regel toe.",
@@ -573,5 +573,6 @@
   "LAYOUT_INVALID_LOGO_SIZE": "Kies een klein, middelgroot of groot logo.",
   "LAYOUT_INVALID_TEXT_SIZE": "Kies kleine, normale of grote tekst.",
   "LAYOUT_INVALID_DETAIL": "Een van de bedrijfsgegevens is onbekend.",
-  "LAYOUT_INVALID_FACT": "Een van de documentgegevens is onbekend."
+  "LAYOUT_INVALID_FACT": "Een van de documentgegevens is onbekend.",
+  "LAYOUT_INVALID_KIND": "Een opmaak is de standaard voor offertes, orders of facturen."
 }

@@ -31,7 +31,8 @@ var (
 	ErrFooterTooLong = errs.New("LAYOUT_FOOTER_TOO_LONG", "the footer can be at most 500 characters")
 	ErrInvalidLogo   = errs.New("LAYOUT_INVALID_LOGO", "a logo is a PNG or JPEG image")
 	ErrLogoTooLarge  = errs.New("LAYOUT_LOGO_TOO_LARGE", "a logo can be at most 512 KB")
-	ErrLastLayout    = errs.New("LAYOUT_DEFAULT_IN_USE", "the default layout cannot be deleted; make another one the default first")
+	ErrLastLayout    = errs.New("LAYOUT_DEFAULT_IN_USE", "a default layout cannot be deleted; make another one the default for its documents first")
+	ErrInvalidKind   = errs.New("LAYOUT_INVALID_KIND", "a layout is the default for quotes, orders or invoices")
 )
 
 // Style is the page's arrangement.
@@ -90,9 +91,10 @@ type Layout struct {
 	HiddenFacts   []Fact
 	// HidePaymentText leaves out how to pay at the end of an invoice.
 	HidePaymentText bool
-	IsDefault       bool
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	// Defaults are the document types this layout is the default for.
+	Defaults  []Kind
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 // Input is a layout's editable content.
@@ -174,9 +176,52 @@ func Presets() []Input {
 	}
 }
 
-// Resolve is the layout a document is printed with: its own when it
-// still exists, else the shop's default, else the first preset.
-func Resolve(all []Layout, chosen *string) Layout {
+// Kind is a type of document a layout can be the default for. A credit
+// note prints as an invoice.
+type Kind string
+
+const (
+	KindQuote   Kind = "quote"
+	KindOrder   Kind = "order"
+	KindInvoice Kind = "invoice"
+)
+
+// Kinds are every kind, in the order they are shown.
+var Kinds = []Kind{KindQuote, KindOrder, KindInvoice}
+
+// IsDefaultFor reports whether the layout is the default for k.
+func (l Layout) IsDefaultFor(k Kind) bool {
+	for _, d := range l.Defaults {
+		if d == k {
+			return true
+		}
+	}
+	return false
+}
+
+// CheckKinds checks a set of kinds and returns it without repeats, in the
+// order of Kinds.
+func CheckKinds(in []Kind) ([]Kind, error) {
+	seen := map[Kind]bool{}
+	for _, k := range in {
+		if k != KindQuote && k != KindOrder && k != KindInvoice {
+			return nil, ErrInvalidKind
+		}
+		seen[k] = true
+	}
+	out := []Kind{}
+	for _, k := range Kinds {
+		if seen[k] {
+			out = append(out, k)
+		}
+	}
+	return out, nil
+}
+
+// Resolve is the layout a document of kind k is printed with: its own
+// when it still exists, else the default for its kind, else the shop's
+// first layout, else the first preset.
+func Resolve(all []Layout, chosen *string, k Kind) Layout {
 	if chosen != nil {
 		for _, l := range all {
 			if l.ID == *chosen {
@@ -185,7 +230,7 @@ func Resolve(all []Layout, chosen *string) Layout {
 		}
 	}
 	for _, l := range all {
-		if l.IsDefault {
+		if l.IsDefaultFor(k) {
 			return l
 		}
 	}
@@ -198,12 +243,14 @@ func Resolve(all []Layout, chosen *string) Layout {
 }
 
 // Repository stores a shop's layouts; Create assigns ID. List is by name.
-// SetDefault marks one layout the default and clears the mark elsewhere.
+// SetDefaults makes a layout the default for exactly kinds: those kinds
+// move to it from any other layout, and kinds it held but is not given
+// are left without a default.
 type Repository interface {
 	List(ctx context.Context) ([]Layout, error)
 	Get(ctx context.Context, id string) (*Layout, error)
 	Create(ctx context.Context, l *Layout) error
 	Update(ctx context.Context, l *Layout) error
 	Delete(ctx context.Context, id string) error
-	SetDefault(ctx context.Context, id string) error
+	SetDefaults(ctx context.Context, id string, kinds []Kind) error
 }

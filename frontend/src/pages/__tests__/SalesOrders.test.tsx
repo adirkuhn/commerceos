@@ -1149,7 +1149,7 @@ describe('Sales order detail page', () => {
     vi.mocked(omsApi.getSalesOrder).mockResolvedValue(detail())
     vi.mocked(omsApi.setSalesOrderLayout).mockResolvedValue()
     vi.mocked(layoutsApi.listLayouts).mockResolvedValue([
-      { id: 'l-1', name: 'Shop', is_default: true } as never, { id: 'l-2', name: 'Bright', is_default: false } as never,
+      { id: 'l-1', name: 'Shop', default_for: ['quote', 'order', 'invoice'] } as never, { id: 'l-2', name: 'Bright', default_for: [] } as never,
     ])
 
     render(<MemoryRouter><SalesOrders /></MemoryRouter>)

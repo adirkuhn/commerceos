@@ -206,7 +206,7 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
           }
           rail={<>
             {!external && <RailSection title={t('documents:layoutSection')}>
-              <LayoutPicker token={token} value={invoice.layout_id} id="invoice-layout"
+              <LayoutPicker token={token} kind="invoice" value={invoice.layout_id} id="invoice-layout"
                 onChange={async id => {
                   setError('')
                   try {

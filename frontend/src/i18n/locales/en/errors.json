@@ -551,7 +551,7 @@
   "LAYOUT_FOOTER_TOO_LONG": "The footer can be at most 500 characters.",
   "LAYOUT_INVALID_LOGO": "A logo is a PNG or JPEG image.",
   "LAYOUT_LOGO_TOO_LARGE": "The logo can be at most 512 KB.",
-  "LAYOUT_DEFAULT_IN_USE": "Make another layout the default before deleting this one.",
+  "LAYOUT_DEFAULT_IN_USE": "This layout is a default for some documents. Make another layout their default first.",
   "RECURRING_INVOICE_NOT_FOUND": "This recurring invoice no longer exists.",
   "RECURRING_INVOICE_CUSTOMER_REQUIRED": "Choose the customer it is for.",
   "RECURRING_INVOICE_NO_LINES": "Add at least one line.",
@@ -573,5 +573,6 @@
   "LAYOUT_INVALID_LOGO_SIZE": "Pick a small, medium or large logo.",
   "LAYOUT_INVALID_TEXT_SIZE": "Pick small, normal or large text.",
   "LAYOUT_INVALID_DETAIL": "One of the company details is not known.",
-  "LAYOUT_INVALID_FACT": "One of the document facts is not known."
+  "LAYOUT_INVALID_FACT": "One of the document facts is not known.",
+  "LAYOUT_INVALID_KIND": "A layout is the default for quotes, orders or invoices."
 }

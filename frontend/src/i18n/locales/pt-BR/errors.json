@@ -551,7 +551,7 @@
   "LAYOUT_FOOTER_TOO_LONG": "O rodapé pode ter no máximo 500 caracteres.",
   "LAYOUT_INVALID_LOGO": "Um logo é uma imagem PNG ou JPEG.",
   "LAYOUT_LOGO_TOO_LARGE": "O logo pode ter no máximo 512 KB.",
-  "LAYOUT_DEFAULT_IN_USE": "Torne outro layout o padrão antes de apagar este.",
+  "LAYOUT_DEFAULT_IN_USE": "Este layout é o padrão de alguns documentos. Defina outro layout como padrão deles primeiro.",
   "RECURRING_INVOICE_NOT_FOUND": "Esta fatura recorrente não existe mais.",
   "RECURRING_INVOICE_CUSTOMER_REQUIRED": "Escolha o cliente.",
   "RECURRING_INVOICE_NO_LINES": "Adicione pelo menos uma linha.",
@@ -573,5 +573,6 @@
   "LAYOUT_INVALID_LOGO_SIZE": "Escolha um logotipo pequeno, médio ou grande.",
   "LAYOUT_INVALID_TEXT_SIZE": "Escolha texto pequeno, normal ou grande.",
   "LAYOUT_INVALID_DETAIL": "Um dos dados da empresa é desconhecido.",
-  "LAYOUT_INVALID_FACT": "Um dos dados do documento é desconhecido."
+  "LAYOUT_INVALID_FACT": "Um dos dados do documento é desconhecido.",
+  "LAYOUT_INVALID_KIND": "Um layout é o padrão para orçamentos, pedidos ou faturas."
 }

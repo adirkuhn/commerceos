@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, Pencil, Plus, Star, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
 import { apiErrorText } from '../api/apiErrorText'
 import { useConfirm } from '../components/common/useConfirm'
-import { createLayout, deleteLayout, listLayouts, listPresets, makeDefaultLayout, updateLayout } from './api'
+import { createLayout, deleteLayout, listLayouts, listPresets, setLayoutDefaults, updateLayout } from './api'
 import { LayoutEditor } from './LayoutEditor'
-import { withOptions, type Layout, type LayoutInput } from './types'
+import { LAYOUT_KINDS, withOptions, type Layout, type LayoutInput, type LayoutKind } from './types'
 
 type Editing = { kind: 'new'; from: LayoutInput } | { kind: 'edit'; layout: Layout }
 
@@ -85,12 +85,21 @@ export function DocumentLayoutsSection() {
               <p className="text-sm font-medium text-ink truncate">{l.name}</p>
               <p className="text-2xs text-ink-4">{t(`styles.${l.style}`)} · {t(`fonts.${l.font}`)}</p>
             </div>
-            {l.is_default
-              ? <span className="flex items-center gap-1 px-2 py-0.5 rounded bg-accent/10 text-2xs font-semibold text-accent"><Check size={11} /> {t('default')}</span>
-              : <button type="button" onClick={() => run(() => makeDefaultLayout(token ?? '', l.id), t('saveFailed'))}
-                  className="flex items-center gap-1 px-2 py-1 rounded-lg text-2xs font-medium text-ink-3 hover:bg-hover">
-                  <Star size={11} /> {t('makeDefault')}
-                </button>}
+            <div role="group" aria-label={t('defaultFor')} className="flex items-center gap-1">
+              <span aria-hidden className="text-2xs text-ink-4 mr-1">{t('defaultFor')}</span>
+              {LAYOUT_KINDS.map(k => {
+                const on = l.default_for.includes(k)
+                const next: LayoutKind[] = on ? l.default_for.filter(x => x !== k) : LAYOUT_KINDS.filter(x => x === k || l.default_for.includes(x))
+                return (
+                  <button key={k} type="button" aria-pressed={on} onClick={() => run(() => setLayoutDefaults(token ?? '', l.id, next), t('saveFailed'))}
+                    className={on
+                      ? 'px-2 py-0.5 rounded-md text-2xs font-semibold bg-accent/10 text-accent'
+                      : 'px-2 py-0.5 rounded-md text-2xs font-medium text-ink-4 border border-line hover:bg-hover'}>
+                    {t(`kinds.${k}`)}
+                  </button>
+                )
+              })}
+            </div>
             <button type="button" onClick={() => setEditing({ kind: 'edit', layout: l })} aria-label={t('edit', { name: l.name })}
               className="p-1.5 rounded-lg text-ink-3 hover:bg-hover"><Pencil size={13} /></button>
             <button type="button" onClick={() => remove(l)} aria-label={t('deleteNamed', { name: l.name })}
