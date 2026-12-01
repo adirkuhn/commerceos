@@ -12,6 +12,7 @@ import (
 	"github.com/go-pdf/fpdf"
 
 	"github.com/adirkuhn/commerceos/domain/documents"
+	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/layouts"
 )
 
@@ -455,6 +456,15 @@ func (c *composer) totals() {
 	c.y += bandH + 8
 }
 
+// paymentReference is what to mention when paying, an RF reference in
+// groups of four.
+func paymentReference(d documents.Document) string {
+	if invoices.ValidRF(d.PaymentReference) {
+		return invoices.GroupRF(d.PaymentReference)
+	}
+	return firstNonEmpty(d.PaymentReference, d.Number)
+}
+
 // closing: notes, how to pay, the quote's validity and VAT remarks.
 func (c *composer) closing() {
 	var paras []string
@@ -467,11 +477,11 @@ func (c *composer) closing() {
 		if holder := firstNonEmpty(s.BankAccountName, s.LegalName); holder != "" {
 			to += " (" + holder + ")"
 		}
-		total := money(c.d.Gross, c.d.Currency, c.d.Language)
+		total, ref := money(c.d.Gross, c.d.Currency, c.d.Language), paymentReference(c.d)
 		if c.d.DueDate != nil {
-			paras = append(paras, fmt.Sprintf(c.lb.payBefore, total, date(c.d.DueDate), to, c.d.Number))
+			paras = append(paras, fmt.Sprintf(c.lb.payBefore, total, date(c.d.DueDate), to, ref))
 		} else {
-			paras = append(paras, fmt.Sprintf(c.lb.payNoDate, total, to, c.d.Number))
+			paras = append(paras, fmt.Sprintf(c.lb.payNoDate, total, to, ref))
 		}
 	}
 	if c.d.Kind == documents.KindQuote && c.d.ValidUntil != nil {

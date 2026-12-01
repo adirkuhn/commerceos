@@ -87,6 +87,10 @@ type Document struct {
 	Net, VAT, Gross  int64
 	ByRate           []RateTotal
 	Notes            string
+	// PaymentReference is what the customer mentions when paying: an RF
+	// reference (see invoices.RFReference) or the number. Set for issued
+	// invoices only.
+	PaymentReference string
 	// Payable: the document asks to be paid (an invoice, not a credit note
 	// or a quote), so the payment details are printed.
 	Payable bool
@@ -121,6 +125,7 @@ func FromInvoice(inv invoices.Invoice, sender Sender) Document {
 		d.Kind, d.CreditsNumber = KindCreditNote, inv.CreditsNumber
 	} else {
 		d.Payable = true
+		d.PaymentReference = inv.PaymentReference()
 	}
 	for _, l := range inv.Lines {
 		d.Lines = append(d.Lines, Line{Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor,

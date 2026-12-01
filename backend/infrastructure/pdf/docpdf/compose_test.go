@@ -18,7 +18,7 @@ var day = time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC)
 func sample(lang string) documents.Document {
 	due := day.AddDate(0, 0, 14)
 	return documents.Document{
-		Kind: documents.KindInvoice, Language: lang, Number: "2026-0001", Date: &day, DueDate: &due, Reference: "PO-7", Payable: true,
+		Kind: documents.KindInvoice, Language: lang, Number: "2026-0001", PaymentReference: "RF3120260001", Date: &day, DueDate: &due, Reference: "PO-7", Payable: true,
 		Sender: documents.Sender{Party: documents.Party{Name: "Example Shop", Lines: []string{"Hoofdstraat 1", "1234 AB Utrecht"}, VATNumber: "NL123456782B01"},
 			LegalName: "Example Shop B.V.", ChamberOfCommerce: "12345678", IBAN: "NL91ABNA0417164300", Email: "shop@example.com"},
 		Recipient: documents.Party{Name: "Beispiel GmbH", Lines: []string{"Jan Voorbeeld", "Marktplatz 2", "10115 Berlin"}},
@@ -151,7 +151,7 @@ func TestCompose_invoiceInDutch(t *testing.T) {
 
 	for _, want := range []string{"Factuur 2026-0001", "Example Shop B.V.", "Beispiel GmbH", "Jan Voorbeeld", "27-11-2026", "11-12-2026", "Vervaldatum",
 		"Omschrijving", "Coffee beans", "Btw 21% over € 25,00", "€ 30,25", "Bedankt voor je bestelling",
-		"Graag € 30,25 betalen voor 11-12-2026 op NL91ABNA0417164300 (Example Shop B.V.), onder vermelding",
+		"Graag € 30,25 betalen voor 11-12-2026 op NL91ABNA0417164300 (Example Shop B.V.), onder vermelding van RF31 2026 0001.",
 		"KvK 12345678", "Leveringsvoorwaarden op example.com", "Pagina 1 van 1"} {
 		assert.Contains(t, got, want)
 	}

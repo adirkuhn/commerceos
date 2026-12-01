@@ -51,6 +51,7 @@ func TestFromInvoice(t *testing.T) {
 	assert.Equal(t, documents.KindInvoice, d.Kind)
 	assert.Equal(t, "nl", d.Language)
 	assert.Equal(t, "2026-0001", d.Number)
+	assert.Equal(t, "RF3120260001", d.PaymentReference)
 	assert.Equal(t, &day, d.Date)
 	assert.Equal(t, &due, d.DueDate)
 	assert.Equal(t, "PO-7", d.Reference)
@@ -74,6 +75,7 @@ func TestFromInvoice_creditNoteAndDraft(t *testing.T) {
 	assert.Equal(t, documents.KindCreditNote, note.Kind)
 	assert.Equal(t, "2026-0001", note.CreditsNumber)
 	assert.False(t, note.Payable)
+	assert.Empty(t, note.PaymentReference, "a credit note is not paid")
 
 	draft := documents.FromInvoice(invoices.Invoice{Status: invoices.Draft}, documents.SenderFrom(profile()))
 	assert.True(t, draft.Draft)
