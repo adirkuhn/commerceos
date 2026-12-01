@@ -14,6 +14,10 @@ export const deleteWorkflow = (token: string, id: string) => codedRequest<null>(
 export const setDefaultWorkflow = (token: string, id: string) =>
   codedRequest<Workflow>('PUT', `${base()}/${encodeURIComponent(id)}/default`, token)
 
+/** The number an invoice numbered by format would get if issued today. */
+export const nextWorkflowNumber = (token: string, format: string) =>
+  codedRequest<{ number: string }>('GET', `${base()}/next-number?format=${encodeURIComponent(format)}`, token).then(r => r.number)
+
 /** text filled in with a made-up invoice of the shop's. */
 export const sampleWorkflowText = (token: string, text: string, language: WorkflowLanguage) =>
   codedRequest<{ text: string }>('POST', `${base()}/sample`, token, { text, language }).then(r => r.text)

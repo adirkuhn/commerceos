@@ -128,7 +128,7 @@ func TestNewPayment_Refused(t *testing.T) {
 func TestCreditNote_CopiesTheInvoiceNegated(t *testing.T) {
 	inv := issued()
 	inv.CustomerID, inv.Reference, inv.Language, inv.PricesIncludeTax = ptr("cust-1"), "PO-7", "nl", true
-	inv.BillTo.City = "Utrecht"
+	inv.BillTo.City, inv.WorkflowID = "Utrecht", ptr("wf-export")
 	inv.Lines[0].ID, inv.Lines[0].ProductID = "line-1", ptr("prod-1")
 
 	note, err := inv.CreditNote()
@@ -137,6 +137,7 @@ func TestCreditNote_CopiesTheInvoiceNegated(t *testing.T) {
 	assert.True(t, note.IsCreditNote())
 	assert.Equal(t, "inv-1", *note.CreditsInvoiceID)
 	assert.Equal(t, "2026-0001", note.CreditsNumber)
+	assert.Equal(t, "wf-export", *note.WorkflowID, "numbered in the invoice's series")
 	assert.Equal(t, invoices.Draft, note.Status)
 	assert.Empty(t, note.ID)
 	assert.Empty(t, note.Number)

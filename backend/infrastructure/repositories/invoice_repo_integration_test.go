@@ -4,6 +4,7 @@ package repositories_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -12,9 +13,12 @@ import (
 
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/vat"
+	"github.com/adirkuhn/commerceos/domain/workflows"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
+
+const standardSeries = workflows.StandardNumberFormat
 
 func seedVATCode(t *testing.T, ctx context.Context, db repositories.VATCodeRepo, tenantID string) string {
 	t.Helper()
@@ -51,9 +55,10 @@ func TestInvoiceRepo_DraftRoundTripsThenIssues(t *testing.T) {
 		assert.Equal(t, int64(2500+495), got.Totals().Net)
 
 		got.Lines = got.Lines[:1]
-		n, err := repo.NextNumber(ctx, 2026)
+		n, err := repo.NextNumber(ctx, standardSeries, 2026)
 		require.NoError(t, err)
-		require.NoError(t, got.Issue(invoices.FormatNumber(2026, n), time.Date(2026, 11, 26, 15, 0, 0, 0, time.UTC)))
+		require.NoError(t, got.Issue(fmt.Sprintf("2026-%04d", n), time.Date(2026, 11, 26, 15, 0, 0, 0, time.UTC)))
+		require.NoError(t, got.FixPaymentText("Please pay."))
 		require.NoError(t, repo.Update(ctx, got))
 
 		again, err := repo.Get(ctx, inv.ID)
@@ -62,6 +67,7 @@ func TestInvoiceRepo_DraftRoundTripsThenIssues(t *testing.T) {
 		assert.Equal(t, invoices.Issued, again.Status)
 		assert.Equal(t, time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC), *again.DueDate)
 		assert.Len(t, again.Lines, 1)
+		assert.Equal(t, "Please pay.", again.PaymentText, "kept as issued")
 		return nil
 	}))
 }
@@ -73,13 +79,27 @@ func TestInvoiceRepo_NumbersCountUpPerYear(t *testing.T) {
 
 	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
 		for _, want := range []int{1, 2, 3} {
-			n, err := repo.NextNumber(ctx, 2026)
+			n, err := repo.NextNumber(ctx, standardSeries, 2026)
 			require.NoError(t, err)
 			assert.Equal(t, want, n)
 		}
-		n, err := repo.NextNumber(ctx, 2027)
+		n, err := repo.NextNumber(ctx, standardSeries, 2027)
 		require.NoError(t, err)
 		assert.Equal(t, 1, n, "a new year starts again")
+
+		n, err = repo.NextNumber(ctx, "T{number}", 0)
+		require.NoError(t, err)
+		assert.Equal(t, 1, n, "each format is its own series")
+
+		peek, err := repo.PeekNumber(ctx, standardSeries, 2026)
+		require.NoError(t, err)
+		assert.Equal(t, 4, peek)
+		peek, err = repo.PeekNumber(ctx, "X{number}", 0)
+		require.NoError(t, err)
+		assert.Equal(t, 1, peek, "a series not started yet")
+		n, err = repo.NextNumber(ctx, standardSeries, 2026)
+		require.NoError(t, err)
+		assert.Equal(t, 4, n, "peeking takes nothing")
 		return nil
 	}))
 }
@@ -265,4 +285,26 @@ func TestInvoiceRepo_ExternalInvoices(t *testing.T) {
 		return repo.Create(ctx, again)
 	})
 	assert.ErrorIs(t, err, invoices.ErrExternalNumberTaken)
+}
+
+func TestInvoiceRepo_ANumberTwoSeriesGiveIsRefused(t *testing.T) {
+	gdb := newIntegrationDB(t)
+	repo := repositories.NewInvoiceRepo(gdb)
+	tenantID, ctx := newTestTenant()
+	issue := func(ctx context.Context, number string) error {
+		inv := &invoices.Invoice{TenantID: tenantID, Status: invoices.Draft, Currency: "EUR", Language: "en", BillTo: invoices.BillTo{Name: "Jan Voorbeeld"},
+			CreatedAt: time.Now(), UpdatedAt: time.Now()}
+		if err := repo.Create(ctx, inv); err != nil {
+			return err
+		}
+		inv.Number, inv.Status = number, invoices.Issued
+		day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+		inv.IssueDate, inv.DueDate = &day, &day
+		return repo.Update(ctx, inv)
+	}
+
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error { return issue(ctx, "A1") }))
+	err := tenant.WithTenant(ctx, gdb, func(ctx context.Context) error { return issue(ctx, "A1") })
+
+	assert.ErrorIs(t, err, invoices.ErrNumberTaken, "A{number} and A{number:1} both give A1")
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sort"
 	"testing"
+	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/assert"
@@ -116,7 +117,7 @@ func TestCreate_nextToTheStandard(t *testing.T) {
 	assert.False(t, w.IsDefault)
 	assert.Len(t, repo.byID, 2, "the standard one was stored first")
 	e := outbox.Events[1]
-	assert.Equal(t, map[string]any{"name": "Wholesale", "payment_term_days": float64(30), "is_default": false}, e.Data())
+	assert.Equal(t, map[string]any{"name": "Wholesale", "payment_term_days": float64(30), "number_format": "{year}-{number:4}", "is_default": false}, e.Data())
 }
 
 func TestUpdate(t *testing.T) {
@@ -125,7 +126,7 @@ func TestUpdate(t *testing.T) {
 	w, err := svc.Create(ctx(), workflows.Input{Name: "Wholesale", PaymentTermDays: 30})
 	require.NoError(t, err)
 
-	got, err := svc.Update(ctx(), w.ID, workflows.Input{Name: "Trade", PaymentTermDays: 45, PaymentTexts: map[string]string{"nl": "Betaal {amount}.", "en": "Pay."}})
+	got, err := svc.Update(ctx(), w.ID, workflows.Input{Name: "Trade", PaymentTermDays: 45, NumberFormat: "T{number}", PaymentTexts: map[string]string{"nl": "Betaal {amount}.", "en": "Pay."}})
 	require.NoError(t, err)
 	_, err = svc.Update(ctx(), w.ID, workflows.Input{Name: "standard"})
 	assert.ErrorIs(t, err, workflows.ErrNameTaken)
@@ -134,7 +135,7 @@ func TestUpdate(t *testing.T) {
 
 	assert.Equal(t, "Trade", got.Name)
 	assert.Equal(t, map[string][2]any{"name": {"Wholesale", "Trade"}, "payment_term_days": {float64(30), float64(45)},
-		"payment_text_languages": {"", "en,nl"}}, outbox.Events[2].Changes())
+		"number_format": {"{year}-{number:4}", "T{number}"}, "payment_text_languages": {"", "en,nl"}}, outbox.Events[2].Changes())
 }
 
 func TestDefaultAndDelete(t *testing.T) {
@@ -157,4 +158,32 @@ func TestDefaultAndDelete(t *testing.T) {
 	assert.Equal(t, []string{"settings.invoice_workflow.created", "settings.invoice_workflow.created",
 		"settings.invoice_workflow.default_changed", "settings.invoice_workflow.deleted"}, outbox.Subjects())
 	assert.Equal(t, map[string]any{"previous_id": standard.ID}, outbox.Events[2].Data())
+}
+
+// counters is the next number of each series.
+type counters map[string]int
+
+func (c counters) PeekNumber(_ context.Context, format string, year int) (int, error) {
+	return c[fmt.Sprintf("%s|%d", format, year)] + 1, nil
+}
+
+func TestNextNumber(t *testing.T) {
+	svc := appworkflows.NewService(mockDB(t, 3), newRepo(), &eventrecordtest.Outbox{}).
+		WithNumbers(counters{"{year}-{number:4}|2026": 41, "T{number}|0": 6}).
+		WithClock(func() time.Time { return time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC) })
+
+	got, err := svc.NextNumber(ctx(), " {year}-{number:4} ")
+	require.NoError(t, err)
+	assert.Equal(t, "2026-0042", got)
+
+	got, err = svc.NextNumber(ctx(), "T{number}")
+	require.NoError(t, err)
+	assert.Equal(t, "T7", got, "a series that runs on across years")
+
+	got, err = svc.NextNumber(ctx(), "N{year}{number:3}")
+	require.NoError(t, err)
+	assert.Equal(t, "N2026001", got, "a new series starts at one")
+
+	_, err = svc.NextNumber(ctx(), "{year}")
+	assert.ErrorIs(t, err, workflows.ErrInvalidNumberFormat)
 }

@@ -16,6 +16,8 @@ export interface Workflow {
   id: string
   name: string
   payment_term_days: number
+  /** How its invoices are numbered, e.g. {year}-{number:4}. */
+  number_format: string
   /** The workflow's own texts; a language left out prints the standard one. */
   payment_texts: PaymentTexts
   standard_payment_texts: PaymentTexts
@@ -27,8 +29,15 @@ export interface Workflow {
 export interface WorkflowInput {
   name: string
   payment_term_days: number
+  number_format: string
   payment_texts: PaymentTexts
 }
+
+/** Numbers invoices 2026-0001, 2026-0002, … starting again each year. */
+export const STANDARD_NUMBER_FORMAT = '{year}-{number:4}'
+
+/** The parts a number format can name, for the insert buttons. */
+export const NUMBER_TOKENS = ['{year}', '{number}', '{number:4}'] as const
 
 /** The text a workflow prints in lang: its own, else the standard one. */
 export function paymentText(w: Pick<Workflow, 'payment_texts' | 'standard_payment_texts'>, lang: WorkflowLanguage): string {

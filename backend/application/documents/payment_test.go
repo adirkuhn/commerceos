@@ -69,3 +69,32 @@ func TestSamplePaymentText(t *testing.T) {
 	require.NoError(t, err)
 	assert.Regexp(t, `^Pay €36\.24 to NL91ABNA0417164300, RF\d\d \d{4} 0001\. \{oops\}$`, got)
 }
+
+func TestInvoicePayment_anIssuedInvoiceKeepsItsText(t *testing.T) {
+	day := time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC)
+	inv := &invoices.Invoice{ID: "inv-9", Number: "2026-0009", Status: invoices.Issued, Language: "nl", IssueDate: &day, DueDate: &day,
+		Currency: "EUR", WorkflowID: &trade.ID, PaymentText: "Betaal zoals afgesproken.", BillTo: invoices.BillTo{Name: "Jan Voorbeeld"}}
+	f := withWorkflows(t, stubWorkflows{trade}, stubInvoices{"inv-9": inv})
+
+	got, err := f.svc.InvoicePayment(context.Background(), "inv-9")
+	require.NoError(t, err)
+	assert.Equal(t, "Betaal zoals afgesproken.", got.Text, "as issued, whatever the workflow says now")
+
+	_, err = f.svc.InvoicePDF(context.Background(), "inv-9")
+	require.NoError(t, err)
+	assert.Equal(t, "Betaal zoals afgesproken.", f.r.doc.PaymentText)
+}
+
+func TestPaymentText_fillsInTheIssuedInvoice(t *testing.T) {
+	day := time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC)
+	due := day.AddDate(0, 0, 30)
+	inv := invoices.Invoice{Number: "2026-0009", Status: invoices.Issued, Language: "nl", IssueDate: &day, DueDate: &due,
+		Currency: "EUR", WorkflowID: &trade.ID, BillTo: invoices.BillTo{Name: "Jan Voorbeeld"},
+		Lines: []invoices.Line{{Description: "Koffie", QuantityMilli: 1000, UnitPriceMinor: 1000, VATRateBasisPoints: 2100}}}
+	f := withWorkflows(t, stubWorkflows{trade}, stubInvoices{})
+
+	got, err := f.svc.PaymentText(context.Background(), inv)
+
+	require.NoError(t, err)
+	assert.Equal(t, "Betaal € 12,10 voor 27-12-2026 met kenmerk RF09 2026 0009.", got)
+}

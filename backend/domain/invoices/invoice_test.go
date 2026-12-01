@@ -128,10 +128,13 @@ func TestValidateDraft(t *testing.T) {
 	assert.ErrorIs(t, tooMany.ValidateDraft(), invoices.ErrTooManyLines)
 }
 
-func TestFormatNumber(t *testing.T) {
-	assert.Equal(t, "2026-0001", invoices.FormatNumber(2026, 1))
-	assert.Equal(t, "2026-0420", invoices.FormatNumber(2026, 420))
-	assert.Equal(t, "2026-12345", invoices.FormatNumber(2026, 12345), "grows past four digits")
+func TestFixPaymentText(t *testing.T) {
+	inv := issued()
+	require.NoError(t, inv.FixPaymentText(" Please pay. "))
+	assert.Equal(t, "Please pay.", inv.PaymentText)
+
+	d := draft(line("a", 1000, 100, 0))
+	assert.ErrorIs(t, d.FixPaymentText("Please pay."), invoices.ErrNotIssued)
 }
 
 func TestOverdue(t *testing.T) {

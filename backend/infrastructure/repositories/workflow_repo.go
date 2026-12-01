@@ -30,6 +30,7 @@ type workflowModel struct {
 	TenantID        string    `gorm:"column:tenant_id"`
 	Name            string    `gorm:"column:name"`
 	PaymentTermDays int       `gorm:"column:payment_term_days"`
+	NumberFormat    string    `gorm:"column:number_format"`
 	IsDefault       bool      `gorm:"column:is_default"`
 	CreatedAt       time.Time `gorm:"column:created_at;autoCreateTime:false"`
 	UpdatedAt       time.Time `gorm:"column:updated_at;autoUpdateTime:false"`
@@ -100,7 +101,7 @@ func (r *WorkflowRepo) Create(ctx context.Context, w *workflows.Workflow) error 
 	if err != nil {
 		return err
 	}
-	m := workflowModel{TenantID: w.TenantID, Name: w.Name, PaymentTermDays: w.PaymentTermDays, IsDefault: w.IsDefault,
+	m := workflowModel{TenantID: w.TenantID, Name: w.Name, PaymentTermDays: w.PaymentTermDays, NumberFormat: string(w.NumberFormat), IsDefault: w.IsDefault,
 		CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt}
 	if err := tx.Create(&m).Error; err != nil {
 		return workflowWriteErr("Create", err)
@@ -115,7 +116,7 @@ func (r *WorkflowRepo) Update(ctx context.Context, w *workflows.Workflow) error 
 		return err
 	}
 	res := tx.Model(&workflowModel{}).Where("id = ?", w.ID).
-		Updates(map[string]any{"name": w.Name, "payment_term_days": w.PaymentTermDays, "updated_at": w.UpdatedAt})
+		Updates(map[string]any{"name": w.Name, "payment_term_days": w.PaymentTermDays, "number_format": string(w.NumberFormat), "updated_at": w.UpdatedAt})
 	if res.Error != nil {
 		return workflowWriteErr("Update", res.Error)
 	}
@@ -183,8 +184,8 @@ func (r *WorkflowRepo) SetDefault(ctx context.Context, id string) error {
 }
 
 func toWorkflow(m workflowModel, texts []workflowTextModel) workflows.Workflow {
-	w := workflows.Workflow{ID: m.ID, TenantID: m.TenantID, Name: m.Name, PaymentTermDays: m.PaymentTermDays, IsDefault: m.IsDefault,
-		PaymentTexts: map[string]string{}, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt}
+	w := workflows.Workflow{ID: m.ID, TenantID: m.TenantID, Name: m.Name, PaymentTermDays: m.PaymentTermDays, NumberFormat: workflows.NumberFormat(m.NumberFormat),
+		IsDefault: m.IsDefault, PaymentTexts: map[string]string{}, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt}
 	for _, t := range texts {
 		if t.WorkflowID == m.ID {
 			w.PaymentTexts[t.Language] = t.Body

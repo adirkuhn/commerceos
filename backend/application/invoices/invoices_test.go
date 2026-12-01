@@ -177,7 +177,7 @@ func TestIssue_AnIncompleteDraftTakesNoNumber(t *testing.T) {
 	_, err = d.service(t).Issue(shopCtx(), inv.ID)
 
 	assert.ErrorIs(t, err, invoices.ErrNoLines)
-	assert.Zero(t, d.repo.counter[2026], "the number series has no gap")
+	assert.Zero(t, d.repo.counter[standard(2026)], "the number series has no gap")
 }
 
 func TestIssuedInvoicesCannotChangeOrGo(t *testing.T) {

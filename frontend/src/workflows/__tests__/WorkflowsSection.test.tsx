@@ -8,7 +8,7 @@ import type { Workflow } from '../types'
 
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 'tok' }) }))
 vi.mock('../api', () => ({
-  listWorkflows: vi.fn(), createWorkflow: vi.fn(), updateWorkflow: vi.fn(), deleteWorkflow: vi.fn(), setDefaultWorkflow: vi.fn(), sampleWorkflowText: vi.fn(),
+  listWorkflows: vi.fn(), createWorkflow: vi.fn(), updateWorkflow: vi.fn(), deleteWorkflow: vi.fn(), setDefaultWorkflow: vi.fn(), sampleWorkflowText: vi.fn(), nextWorkflowNumber: vi.fn(),
 }))
 import * as api from '../api'
 import { CodedApiError } from '../../api/codedApiError'
@@ -16,7 +16,7 @@ import { WorkflowsSection } from '../WorkflowsSection'
 
 const standardTexts = { en: 'Please pay {amount} by {due_date}.', nl: 'Graag {amount} betalen voor {due_date}.', 'pt-BR': 'Pague {amount}.' }
 const workflow = (id: string, name: string, over: Partial<Workflow> = {}): Workflow => ({
-  id, name, payment_term_days: 14, payment_texts: {}, standard_payment_texts: standardTexts, is_default: false, created_at: '', updated_at: '', ...over,
+  id, name, payment_term_days: 14, number_format: '{year}-{number:4}', payment_texts: {}, standard_payment_texts: standardTexts, is_default: false, created_at: '', updated_at: '', ...over,
 })
 
 function Section() {
@@ -39,6 +39,10 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(api.listWorkflows).mockResolvedValue([workflow('wf-1', 'Standard', { is_default: true }), workflow('wf-2', 'Trade', { payment_term_days: 30 })])
   vi.mocked(api.sampleWorkflowText).mockImplementation(async (_token, text) => `filled: ${text}`)
+  vi.mocked(api.nextWorkflowNumber).mockImplementation(async (_token, format) => {
+    if (!format.includes('{number')) throw new CodedApiError('WORKFLOW_INVALID_NUMBER_FORMAT', 'bad')
+    return `next: ${format}`
+  })
 })
 
 describe('WorkflowsSection', () => {
@@ -51,6 +55,7 @@ describe('WorkflowsSection', () => {
     expect(standard).toHaveTextContent('14 days to pay')
     expect(within(standard).queryByRole('button', { name: 'Delete Standard' })).not.toBeInTheDocument()
     expect(screen.getByTestId('workflow-wf-2')).toHaveTextContent('30 days to pay')
+    expect(standard).toHaveTextContent('Numbers {year}-{number:4}')
   })
 
   it('makes another workflow the default', async () => {
@@ -91,9 +96,31 @@ describe('WorkflowsSection', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(api.createWorkflow).toHaveBeenCalledWith('tok', {
-      name: 'Wholesale', payment_term_days: 45, payment_texts: { nl: 'Betaal binnen 45 dagen, kenmerk {payment_reference}' },
+      name: 'Wholesale', payment_term_days: 45, number_format: '{year}-{number:4}', payment_texts: { nl: 'Betaal binnen 45 dagen, kenmerk {payment_reference}' },
     }))
     expect(await screen.findByRole('heading', { name: 'Workflows' })).toBeInTheDocument()
+  })
+
+  it('numbers by a format of its own, showing the next number it would give', async () => {
+    vi.mocked(api.updateWorkflow).mockResolvedValue(workflow('wf-2', 'Trade'))
+    renderAt('/settings/workflows/wf-2')
+
+    const format = await screen.findByLabelText('Number format')
+    expect(format).toHaveValue('{year}-{number:4}')
+    await waitFor(() => expect(screen.getByTestId('workflow-next-number')).toHaveTextContent('next: {year}-{number:4}'))
+
+    await userEvent.clear(format)
+    await userEvent.type(format, 'T{{year}/')
+    await waitFor(() => expect(screen.getByTestId('workflow-next-number'))
+      .toHaveTextContent('A number format has {number} (or {number:4} for four digits) once'))
+    expect(format).toHaveAttribute('aria-invalid', 'true')
+
+    await userEvent.click(screen.getByRole('button', { name: '{number:4}' }))
+    expect(format).toHaveValue('T{year}/{number:4}')
+    await waitFor(() => expect(screen.getByTestId('workflow-next-number')).toHaveTextContent('next: T{year}/{number:4}'))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(api.updateWorkflow).toHaveBeenCalledWith('tok', 'wf-2', expect.objectContaining({ number_format: 'T{year}/{number:4}' })))
   })
 
   it('warns about a name in braces that is no value, and shows what the server refuses', async () => {

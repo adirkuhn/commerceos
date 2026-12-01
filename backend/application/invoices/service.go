@@ -34,6 +34,11 @@ type workflowLister interface {
 	List(ctx context.Context) ([]workflows.Workflow, error)
 }
 
+// paymentTexter fills in an issued invoice's payment text, as printed.
+type paymentTexter interface {
+	PaymentText(ctx context.Context, inv invoices.Invoice) (string, error)
+}
+
 // orderSource reads a sales order and its lines.
 type orderSource interface {
 	FindByID(ctx context.Context, id string) (*oms.SalesOrder, error)
@@ -53,6 +58,7 @@ type Service struct {
 	recurring invoices.RecurringRepository
 	files     pms.FileStorage
 	workflows workflowLister
+	texts     paymentTexter
 }
 
 func NewService(db *gorm.DB, repo invoices.Repository, customers customerFinder, orders orderSource, vatCodes vat.Repository, shop settingsDomain.Repository, outbox eventrecord.Enqueuer) *Service {
@@ -63,6 +69,14 @@ func NewService(db *gorm.DB, repo invoices.Repository, customers customerFinder,
 // Without them every invoice follows the standard workflow.
 func (s *Service) WithWorkflows(w workflowLister) *Service {
 	s.workflows = w
+	return s
+}
+
+// WithPaymentTexts fills in an invoice's payment text when it is issued,
+// to keep it as sent. Without it issued invoices keep none and show their
+// workflow's current text.
+func (s *Service) WithPaymentTexts(t paymentTexter) *Service {
+	s.texts = t
 	return s
 }
 
@@ -171,6 +185,7 @@ func (s *Service) Issue(ctx context.Context, id string) (*invoices.Invoice, erro
 		if err := probe.Issue("probe", today); err != nil {
 			return err
 		}
+		series := inv.WorkflowID
 		if inv.IsCreditNote() {
 			original, err := s.repo.Get(ctx, *inv.CreditsInvoiceID)
 			if err != nil {
@@ -179,15 +194,11 @@ func (s *Service) Issue(ctx context.Context, id string) (*invoices.Invoice, erro
 			if err := invoices.CheckCredit(*original, *inv); err != nil {
 				return err
 			}
+			series = original.WorkflowID
 		}
-		n, err := s.repo.NextNumber(ctx, probe.IssueDate.Year())
-		if err != nil {
+		if err := s.issue(ctx, inv, series, today); err != nil {
 			return err
 		}
-		if err := inv.Issue(invoices.FormatNumber(probe.IssueDate.Year(), n), today); err != nil {
-			return err
-		}
-		inv.UpdatedAt = today
 		if err := s.repo.Update(ctx, inv); err != nil {
 			return err
 		}
@@ -199,6 +210,38 @@ func (s *Service) Issue(ctx context.Context, id string) (*invoices.Invoice, erro
 		return nil, fmt.Errorf("issueInvoice: %w", err)
 	}
 	return &out, nil
+}
+
+// issue numbers a complete draft in the series of the workflow series
+// names (nil: the default's), and keeps its payment text as issued.
+func (s *Service) issue(ctx context.Context, inv *invoices.Invoice, series *string, today time.Time) error {
+	probe := *inv
+	if err := probe.Issue("probe", today); err != nil {
+		return err
+	}
+	w, err := s.workflow(ctx, series)
+	if err != nil {
+		return err
+	}
+	year := probe.IssueDate.Year()
+	n, err := s.repo.NextNumber(ctx, string(w.NumberFormat), w.NumberFormat.SeriesYear(year))
+	if err != nil {
+		return err
+	}
+	if err := inv.Issue(w.NumberFormat.Number(year, n), today); err != nil {
+		return err
+	}
+	if s.texts != nil && !inv.IsCreditNote() {
+		text, err := s.texts.PaymentText(ctx, *inv)
+		if err != nil {
+			return err
+		}
+		if err := inv.FixPaymentText(text); err != nil {
+			return err
+		}
+	}
+	inv.UpdatedAt = today
+	return nil
 }
 
 func (s *Service) DeleteDraft(ctx context.Context, id string) error {

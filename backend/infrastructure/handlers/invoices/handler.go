@@ -79,13 +79,15 @@ func (o orderLines) ListBySalesOrder(ctx context.Context, id string) ([]oms.Sale
 }
 
 // NewService is the production invoice service, recurring invoices
-// included (also the scheduler's).
+// included (also the scheduler's). Issued invoices keep their payment text
+// as printed (documents fills it in; it sends no mail for this).
 func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appinvoices.Service {
 	return appinvoices.NewService(db, repositories.NewInvoiceRepo(db), repositories.NewCustomerRepo(db),
 		orderLines{repositories.NewSalesOrderRepo(db), repositories.NewSalesOrderLineItemRepo(db)},
 		repositories.NewVATCodeRepo(db), repositories.NewTenantSettingsRepo(db), outbox).
 		WithRecurring(repositories.NewRecurringInvoiceRepo(db)).
-		WithWorkflows(repositories.NewWorkflowRepo(db))
+		WithWorkflows(repositories.NewWorkflowRepo(db)).
+		WithPaymentTexts(dochttp.NewService(db, outbox, nil))
 }
 
 // Register mounts the invoice routes on rg; files keeps external
@@ -366,7 +368,7 @@ func fail(c *gin.Context, err error) {
 	case errors.Is(err, invoices.ErrNotDraft), errors.Is(err, invoices.ErrOrderAlreadyInvoiced),
 		errors.Is(err, invoices.ErrNotIssued), errors.Is(err, invoices.ErrPaymentOnCreditNote),
 		errors.Is(err, invoices.ErrCreditOfCreditNote), errors.Is(err, invoices.ErrNothingToCredit),
-		errors.Is(err, invoices.ErrExternalNumberTaken), errors.Is(err, invoices.ErrExternalPaid),
+		errors.Is(err, invoices.ErrExternalNumberTaken), errors.Is(err, invoices.ErrExternalPaid), errors.Is(err, invoices.ErrNumberTaken),
 		errors.Is(err, invoices.ErrNotExternal), errors.Is(err, invoices.ErrExternalNotHere):
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
 	case errors.Is(err, invoices.ErrNoLines), errors.Is(err, invoices.ErrLineVATMissing),

@@ -141,8 +141,8 @@ func TestIssueCreditNote_MoreThanIsLeftTakesNoNumber(t *testing.T) {
 	_, err = d.service(t).Issue(shopCtx(), note.ID)
 
 	assert.ErrorIs(t, err, invoices.ErrCreditExceedsInvoice)
-	assert.Zero(t, d.repo.counter[2027])
-	assert.Equal(t, 1, d.repo.counter[2026], "only the invoice took a number")
+	assert.Zero(t, d.repo.counter[standard(2027)])
+	assert.Equal(t, 1, d.repo.counter[standard(2026)], "only the invoice took a number")
 }
 
 func TestUpdateCreditNote_KeepsTheCreditedCustomerAndCurrency(t *testing.T) {

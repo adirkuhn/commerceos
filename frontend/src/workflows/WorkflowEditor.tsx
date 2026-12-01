@@ -3,18 +3,20 @@ import clsx from 'clsx'
 import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
-import { createWorkflow, sampleWorkflowText, updateWorkflow } from './api'
+import { createWorkflow, nextWorkflowNumber, sampleWorkflowText, updateWorkflow } from './api'
 import {
-  PLACEHOLDERS, WORKFLOW_LANGUAGES, ownTexts, paymentText, unknownPlaceholders,
+  NUMBER_TOKENS, PLACEHOLDERS, STANDARD_NUMBER_FORMAT, WORKFLOW_LANGUAGES, ownTexts, paymentText, unknownPlaceholders,
   type PaymentTexts, type Workflow, type WorkflowLanguage,
 } from './types'
 
 const field = 'w-full px-3 py-1.5 text-xs rounded-lg bg-raised border border-line text-ink outline-none focus:ring-1 focus:ring-focus'
 const label = 'block text-2xs font-medium text-ink-4 mb-1'
 
-// A workflow being made or changed: its name, payment term and the payment
-// text under its invoices in each document language, with values to put
-// in the text and the text as an invoice of the shop's would show it.
+// A workflow being made or changed: its name, payment term, how its
+// invoices are numbered (with the next number it would give), and the
+// payment text under its invoices in each document language, with values
+// to put in the text and the text as an invoice of the shop's would show
+// it.
 export function WorkflowEditor({ token, workflow, standardTexts, onSaved, onBack }: {
   token: string
   workflow: Workflow | null
@@ -25,6 +27,8 @@ export function WorkflowEditor({ token, workflow, standardTexts, onSaved, onBack
   const { t } = useTranslation('workflows')
   const [name, setName] = useState(workflow?.name ?? '')
   const [term, setTerm] = useState(String(workflow?.payment_term_days ?? 14))
+  const [format, setFormat] = useState(workflow?.number_format ?? STANDARD_NUMBER_FORMAT)
+  const [next, setNext] = useState<{ number: string } | { problem: string } | null>(null)
   const [texts, setTexts] = useState<PaymentTexts>(() => Object.fromEntries(WORKFLOW_LANGUAGES.map(l =>
     [l, workflow ? paymentText(workflow, l) : standardTexts[l] ?? ''])))
   const [lang, setLang] = useState<WorkflowLanguage>('en')
@@ -32,6 +36,7 @@ export function WorkflowEditor({ token, workflow, standardTexts, onSaved, onBack
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const area = useRef<HTMLTextAreaElement>(null)
+  const formatField = useRef<HTMLInputElement>(null)
   const text = texts[lang] ?? ''
   const unknown = unknownPlaceholders(text)
   const termNumber = Number(term)
@@ -44,6 +49,28 @@ export function WorkflowEditor({ token, workflow, standardTexts, onSaved, onBack
     }, 300)
     return () => { live = false; clearTimeout(timer) }
   }, [token, text, lang])
+
+  useEffect(() => {
+    let live = true
+    const timer = setTimeout(() => {
+      nextWorkflowNumber(token, format.trim())
+        .then(number => { if (live) setNext({ number }) })
+        .catch(err => { if (live) setNext({ problem: apiErrorText(err) ?? t('numberFormatBad') }) })
+    }, 300)
+    return () => { live = false; clearTimeout(timer) }
+  }, [token, format, t])
+
+  // Puts a number part where the cursor is in the format.
+  function insertToken(tok: string) {
+    const el = formatField.current
+    const start = el?.selectionStart ?? format.length
+    const end = el?.selectionEnd ?? format.length
+    setFormat(format.slice(0, start) + tok + format.slice(end))
+    requestAnimationFrame(() => {
+      el?.focus()
+      el?.setSelectionRange(start + tok.length, start + tok.length)
+    })
+  }
 
   const setText = (value: string) => setTexts(ts => ({ ...ts, [lang]: value }))
 
@@ -65,7 +92,10 @@ export function WorkflowEditor({ token, workflow, standardTexts, onSaved, onBack
     if (termBad) return
     setSaving(true)
     setError('')
-    const input = { name: name.trim(), payment_term_days: termNumber, payment_texts: ownTexts(texts, standardTexts) }
+    const input = {
+      name: name.trim(), payment_term_days: termNumber, number_format: format.trim() || STANDARD_NUMBER_FORMAT,
+      payment_texts: ownTexts(texts, standardTexts),
+    }
     try {
       onSaved(workflow ? await updateWorkflow(token, workflow.id, input) : await createWorkflow(token, input))
     } catch (err) {
@@ -103,6 +133,33 @@ export function WorkflowEditor({ token, workflow, standardTexts, onSaved, onBack
           <p id="workflow-term-help" className="mt-1 text-2xs text-ink-4">{t('paymentTermHelp')}</p>
         </div>
       </div>
+
+      <section aria-labelledby="workflow-number-title" className="space-y-2 rounded-xl border border-line bg-surface p-4">
+        <h3 id="workflow-number-title" className="text-xs font-semibold text-ink">{t('numbering')}</h3>
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-start">
+          <div>
+            <label htmlFor="workflow-format" className={label}>{t('numberFormat')}</label>
+            <input id="workflow-format" ref={formatField} maxLength={40} value={format} onChange={e => setFormat(e.target.value)}
+              spellCheck={false} aria-invalid={(next !== null && 'problem' in next) || undefined} aria-describedby="workflow-format-help workflow-next"
+              className={clsx(field, 'font-mono', next !== null && 'problem' in next && 'border-danger')} />
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <span className="text-2xs text-ink-4">{t('insert')}</span>
+              {NUMBER_TOKENS.map(tok => (
+                <button key={tok} type="button" onClick={() => insertToken(tok)}
+                  className="px-1.5 py-0.5 rounded-md border border-line font-mono text-2xs text-ink-3 hover:bg-hover">{tok}</button>
+              ))}
+            </div>
+          </div>
+          <div className="rounded-lg bg-sunken px-3 py-2">
+            <p className="text-2xs font-medium text-ink-4 mb-1">{t('nextNumber')}</p>
+            <p id="workflow-next" data-testid="workflow-next-number" aria-live="polite"
+              className={clsx('text-xs', next !== null && 'problem' in next ? 'text-danger' : 'font-mono text-ink-2')}>
+              {next === null ? '' : 'number' in next ? next.number : next.problem}
+            </p>
+          </div>
+        </div>
+        <p id="workflow-format-help" className="text-2xs text-ink-4">{t('numberFormatHelp')}</p>
+      </section>
 
       <section aria-labelledby="workflow-text-title" className="space-y-2 rounded-xl border border-line bg-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">

@@ -135,6 +135,7 @@ func TestRecordExternalInvoice_BadRequests(t *testing.T) {
 func TestRecordExternalInvoice_Errors(t *testing.T) {
 	cases := map[error]int{
 		invoices.ErrExternalNumberTaken:   http.StatusConflict,
+		invoices.ErrNumberTaken:           http.StatusConflict,
 		invoices.ErrExternalPaid:          http.StatusConflict,
 		invoices.ErrExternalFileType:      http.StatusUnprocessableEntity,
 		invoices.ErrExternalFileTooLarge:  http.StatusRequestEntityTooLarge,

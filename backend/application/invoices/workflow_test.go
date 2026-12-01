@@ -17,8 +17,9 @@ type stubWorkflows []workflows.Workflow
 func (s stubWorkflows) List(context.Context) ([]workflows.Workflow, error) { return s, nil }
 
 var shopWorkflows = stubWorkflows{
-	{ID: "wf-standard", Name: "Standard", PaymentTermDays: 21, IsDefault: true},
-	{ID: "wf-trade", Name: "Trade", PaymentTermDays: 60},
+	{ID: "wf-standard", Name: "Standard", PaymentTermDays: 21, NumberFormat: workflows.StandardNumberFormat, IsDefault: true},
+	{ID: "wf-trade", Name: "Trade", PaymentTermDays: 60, NumberFormat: "T{year}/{number:3}"},
+	{ID: "wf-shop", Name: "Shop", PaymentTermDays: 0, NumberFormat: "S{number}"},
 }
 
 func (d deps) withWorkflows(t *testing.T) *appinvoices.Service {
@@ -83,4 +84,89 @@ func TestUpdateDraft_RecordsTheWorkflowChange(t *testing.T) {
 	last := d.outbox.Events[len(d.outbox.Events)-1]
 	assert.Equal(t, [2]any{nil, "wf-trade"}, last.Changes()["workflow_id"])
 	assert.Equal(t, [2]any{float64(21), float64(60)}, last.Changes()["payment_term_days"])
+}
+
+// fixedTexts fills a payment text in as "Pay <number>".
+type fixedTexts struct{ asked int }
+
+func (f *fixedTexts) PaymentText(_ context.Context, inv invoices.Invoice) (string, error) {
+	f.asked++
+	return "Pay " + inv.Number, nil
+}
+
+// manyWorkflows is a service with the shop's workflows for several use
+// cases in a row.
+func (d deps) manyWorkflows(t *testing.T) *appinvoices.Service {
+	return recurringService(t, d, &memRecurring{byID: map[string]invoices.Recurring{}}, today).WithWorkflows(shopWorkflows)
+}
+
+func issueIn(t *testing.T, svc *appinvoices.Service, workflowID *string) *invoices.Invoice {
+	t.Helper()
+	inv, err := svc.CreateDraft(shopCtx(), appinvoices.DraftInput{CustomerID: str("cust-1"), WorkflowID: workflowID, Lines: []appinvoices.LineInput{coffee()}})
+	require.NoError(t, err)
+	inv, err = svc.Issue(shopCtx(), inv.ID)
+	require.NoError(t, err)
+	return inv
+}
+
+func TestIssue_NumberedInItsWorkflowsSeries(t *testing.T) {
+	d := newDeps()
+	svc := d.manyWorkflows(t)
+
+	assert.Equal(t, "T2026/001", issueIn(t, svc, str("wf-trade")).Number)
+	assert.Equal(t, "2026-0001", issueIn(t, svc, nil).Number, "the default workflow's own series")
+	assert.Equal(t, "T2026/002", issueIn(t, svc, str("wf-trade")).Number)
+	assert.Equal(t, "S1", issueIn(t, svc, str("wf-shop")).Number)
+	assert.Equal(t, 1, d.repo.counter[series("S{number}", 0)], "a series without a year runs on across years")
+}
+
+func TestIssue_CreditNoteInTheOriginalsSeries(t *testing.T) {
+	d := newDeps()
+	svc := d.manyWorkflows(t)
+	inv := issueIn(t, svc, str("wf-trade"))
+	note, err := svc.CreateCreditNote(shopCtx(), inv.ID)
+	require.NoError(t, err)
+	stored := d.repo.byID[note.ID]
+	stored.WorkflowID = nil // even if the draft was moved to another workflow
+	d.repo.byID[note.ID] = stored
+
+	note, err = svc.Issue(shopCtx(), note.ID)
+
+	require.NoError(t, err)
+	assert.Equal(t, "T2026/002", note.Number)
+}
+
+func TestIssue_KeepsThePaymentTextAsIssued(t *testing.T) {
+	d := newDeps()
+	texts := &fixedTexts{}
+	svc := d.manyWorkflows(t).WithPaymentTexts(texts)
+
+	inv := issueIn(t, svc, str("wf-trade"))
+
+	assert.Equal(t, "Pay T2026/001", inv.PaymentText, "filled in with the number it got")
+	assert.Equal(t, "Pay T2026/001", d.repo.byID[inv.ID].PaymentText, "stored with it")
+
+	note, err := svc.CreateCreditNote(shopCtx(), inv.ID)
+	require.NoError(t, err)
+	note, err = svc.Issue(shopCtx(), note.ID)
+	require.NoError(t, err)
+	assert.Empty(t, note.PaymentText, "a credit note asks for no payment")
+	assert.Equal(t, 1, texts.asked)
+}
+
+func TestMakeRecurring_NumberedInItsWorkflowsSeries(t *testing.T) {
+	d, rec := newDeps(), &memRecurring{byID: map[string]invoices.Recurring{}}
+	texts := &fixedTexts{}
+	in := monthly()
+	in.WorkflowID = str("wf-trade")
+	r, err := recurringService(t, d, rec, today).WithWorkflows(shopWorkflows).CreateRecurring(shopCtx(), in)
+	require.NoError(t, err)
+
+	made, _, err := recurringService(t, d, rec, today.AddDate(0, 0, 2)).WithWorkflows(shopWorkflows).WithPaymentTexts(texts).
+		MakeRecurring(shopCtx(), r.ID)
+
+	require.NoError(t, err)
+	require.Len(t, made, 1)
+	assert.Equal(t, "T2026/001", made[0].Number)
+	assert.Equal(t, "Pay T2026/001", made[0].PaymentText)
 }

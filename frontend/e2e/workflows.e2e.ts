@@ -42,6 +42,14 @@ test.describe('invoice workflows', () => {
     await expect(page).toHaveURL(/\/settings\/workflows\/new$/)
     await page.getByLabel('Name').fill('Trade (e2e)')
     await page.getByLabel('Payment term (days)').fill('30')
+    const year = new Date().getFullYear()
+    await expect(page.getByTestId('workflow-next-number')).toHaveText(new RegExp(`^${year}-\\d{4,}$`))
+    const format = page.getByLabel('Number format')
+    await format.fill('TR{year}-')
+    await expect(page.getByTestId('workflow-next-number')).toContainText('A number format has {number}')
+    await page.getByRole('button', { name: '{number:4}' }).click()
+    await expect(format).toHaveValue('TR{year}-{number:4}')
+    await expect(page.getByTestId('workflow-next-number')).toHaveText(`TR${year}-0001`)
     await page.getByRole('tab', { name: 'Dutch' }).click()
     const text = page.getByLabel('Payment text in Dutch')
     await text.fill('Betaal {amount} binnen 30 dagen met kenmerk ')
@@ -53,9 +61,10 @@ test.describe('invoice workflows', () => {
 
     const row = page.getByTestId(/^workflow-/).filter({ hasText: 'Trade (e2e)' })
     await expect(row).toContainText('30 days to pay')
+    await expect(row).toContainText('Numbers TR{year}-{number:4}')
     const saved = (await api<(Workflow & { payment_term_days: number; payment_texts: Record<string, string> })[]>(request, token, '/invoice-workflows', { method: 'GET' }))
       .find(w => w.name === 'Trade (e2e)')
-    expect(saved).toMatchObject({ payment_term_days: 30, payment_texts: { nl: 'Betaal {amount} binnen 30 dagen met kenmerk {payment_reference}' } })
+    expect(saved).toMatchObject({ payment_term_days: 30, number_format: 'TR{year}-{number:4}', payment_texts: { nl: 'Betaal {amount} binnen 30 dagen met kenmerk {payment_reference}' } })
   })
 
   test('a draft invoice shows its payment text, and follows another workflow', async ({ page, request, token }) => {

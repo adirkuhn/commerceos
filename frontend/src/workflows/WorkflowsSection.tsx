@@ -76,7 +76,9 @@ export function WorkflowsSection({ workflowId }: { workflowId?: string }) {
                   {w.name}
                   {w.is_default && <span className="px-1.5 py-0.5 rounded-md bg-accent/10 text-accent text-2xs font-semibold">{t('default')}</span>}
                 </p>
-                <p className="text-2xs text-ink-4">{t('term', { count: w.payment_term_days })}</p>
+                <p className="text-2xs text-ink-4">
+                  {t('term', { count: w.payment_term_days })} · <span className="font-mono">{t('numbered', { format: w.number_format, interpolation: { escapeValue: false } })}</span>
+                </p>
               </div>
               {!w.is_default && (
                 <button type="button" onClick={() => run(() => setDefaultWorkflow(token ?? '', w.id), t('saveFailed'))}

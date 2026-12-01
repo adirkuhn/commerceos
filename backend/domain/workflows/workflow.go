@@ -63,6 +63,8 @@ type Workflow struct {
 	// PaymentTermDays is how long its invoices give to pay, unless the
 	// customer has a term of their own.
 	PaymentTermDays int
+	// NumberFormat is how its invoices are numbered.
+	NumberFormat NumberFormat
 	// PaymentTexts is the text under an invoice asking to pay, by
 	// language; a language left out prints the standard text.
 	PaymentTexts map[string]string
@@ -77,13 +79,15 @@ type Workflow struct {
 type Input struct {
 	Name            string
 	PaymentTermDays int
-	PaymentTexts    map[string]string
+	// NumberFormat "" is StandardNumberFormat.
+	NumberFormat string
+	PaymentTexts map[string]string
 }
 
 // Standard is the workflow of a shop that has none of its own: not
 // stored, so it has no ID.
 func Standard(tenantID string) Workflow {
-	return Workflow{TenantID: tenantID, Name: "Standard", PaymentTermDays: StandardPaymentTermDays, IsDefault: true, PaymentTexts: map[string]string{}}
+	return Workflow{TenantID: tenantID, Name: "Standard", PaymentTermDays: StandardPaymentTermDays, NumberFormat: StandardNumberFormat, IsDefault: true, PaymentTexts: map[string]string{}}
 }
 
 // New is a workflow as typed, checked.
@@ -106,6 +110,13 @@ func (w *Workflow) Revise(in Input, now time.Time) error {
 	case in.PaymentTermDays < 0 || in.PaymentTermDays > MaxPaymentTermDays:
 		return ErrInvalidPaymentTerm
 	}
+	format := NumberFormat(strings.TrimSpace(in.NumberFormat))
+	if format == "" {
+		format = StandardNumberFormat
+	}
+	if err := format.Check(); err != nil {
+		return err
+	}
 	texts := map[string]string{}
 	for lang, text := range in.PaymentTexts {
 		if !isLanguage(lang) {
@@ -123,7 +134,7 @@ func (w *Workflow) Revise(in Input, now time.Time) error {
 		}
 		texts[lang] = text
 	}
-	w.Name, w.PaymentTermDays, w.PaymentTexts, w.UpdatedAt = name, in.PaymentTermDays, texts, now
+	w.Name, w.PaymentTermDays, w.NumberFormat, w.PaymentTexts, w.UpdatedAt = name, in.PaymentTermDays, format, texts, now
 	return nil
 }
 

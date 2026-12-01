@@ -49,6 +49,14 @@ type ErrorResponse struct {
 	} `json:"error,omitempty"`
 }
 
+// NextNumberResponse defines model for NextNumberResponse.
+type NextNumberResponse struct {
+	Data *struct {
+		Number string `json:"number"`
+	} `json:"data,omitempty"`
+	Error interface{} `json:"error,omitempty"`
+}
+
 // PaymentTexts The payment text by document language. A language left out prints the standard text (standard_payment_texts). Texts name values in braces: {amount}, {unpaid}, {due_date}, {invoice_date}, {invoice_number}, {payment_reference}, {iban}, {account_holder}, {company}, {customer}.
 type PaymentTexts struct {
 	En   *string `json:"en,omitempty"`
@@ -76,6 +84,7 @@ type Workflow struct {
 	Id              string    `json:"id"`
 	IsDefault       bool      `json:"is_default"`
 	Name            string    `json:"name"`
+	NumberFormat    string    `json:"number_format"`
 	PaymentTermDays int       `json:"payment_term_days"`
 
 	// PaymentTexts The payment text by document language. A language left out prints the standard text (standard_payment_texts). Texts name values in braces: {amount}, {unpaid}, {due_date}, {invoice_date}, {invoice_number}, {payment_reference}, {iban}, {account_holder}, {company}, {customer}.
@@ -88,8 +97,11 @@ type Workflow struct {
 
 // WorkflowInput defines model for WorkflowInput.
 type WorkflowInput struct {
-	Name            string `json:"name"`
-	PaymentTermDays int    `json:"payment_term_days"`
+	Name string `json:"name"`
+
+	// NumberFormat How its invoices are numbered: letters, digits and - / . _ as they are, {year} for the year and {number} (or {number:4}, padded to four digits) once. Each format is its own series; one with {year} starts again every year. Left out or empty: {year}-{number:4}.
+	NumberFormat    *string `json:"number_format,omitempty"`
+	PaymentTermDays int     `json:"payment_term_days"`
 
 	// PaymentTexts The payment text by document language. A language left out prints the standard text (standard_payment_texts). Texts name values in braces: {amount}, {unpaid}, {due_date}, {invoice_date}, {invoice_number}, {payment_reference}, {iban}, {account_holder}, {company}, {customer}.
 	PaymentTexts PaymentTexts `json:"payment_texts"`
@@ -116,6 +128,11 @@ type Id = string
 // Error defines model for Error.
 type Error = ErrorResponse
 
+// NextWorkflowNumberParams defines parameters for NextWorkflowNumber.
+type NextWorkflowNumberParams struct {
+	Format string `form:"format" json:"format"`
+}
+
 // CreateWorkflowJSONRequestBody defines body for CreateWorkflow for application/json ContentType.
 type CreateWorkflowJSONRequestBody = WorkflowInput
 
@@ -133,6 +150,9 @@ type ServerInterface interface {
 	// CreateWorkflow Add a workflow
 	// (POST /invoice-workflows)
 	CreateWorkflow(c *gin.Context)
+	// NextWorkflowNumber The number an invoice numbered by a format would get if issued today
+	// (GET /invoice-workflows/next-number)
+	NextWorkflowNumber(c *gin.Context, params NextWorkflowNumberParams)
 	// SampleWorkflowText A text filled in with a made-up invoice of the shop's, to preview it
 	// (POST /invoice-workflows/sample)
 	SampleWorkflowText(c *gin.Context)
@@ -183,6 +203,33 @@ func (siw *ServerInterfaceWrapper) CreateWorkflow(c *gin.Context) {
 	}
 
 	siw.Handler.CreateWorkflow(c)
+}
+
+// NextWorkflowNumber operation middleware
+func (siw *ServerInterfaceWrapper) NextWorkflowNumber(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params NextWorkflowNumberParams
+
+	// ------------- Required query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "format", c.Request.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter format: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.NextWorkflowNumber(c, params)
 }
 
 // SampleWorkflowText operation middleware
@@ -328,6 +375,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/invoice-workflows", wrapper.ListWorkflows)
 	router.POST(options.BaseURL+"/invoice-workflows", wrapper.CreateWorkflow)
 	router.POST(options.BaseURL+"/invoice-workflows/sample", wrapper.SampleWorkflowText)
+	router.GET(options.BaseURL+"/invoice-workflows/next-number", wrapper.NextWorkflowNumber)
 	router.DELETE(options.BaseURL+"/invoice-workflows/:id", wrapper.DeleteWorkflow)
 	router.GET(options.BaseURL+"/invoice-workflows/:id", wrapper.GetWorkflow)
 	router.PUT(options.BaseURL+"/invoice-workflows/:id", wrapper.UpdateWorkflow)
@@ -339,28 +387,32 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"3Fhtb9u2E/8qB/7/wDZAsZ22GzbtVdoOW4AOLdoOfVEExlk8WWxFUiOpOEbg7z6Q1INlK4k8pEWxNy11",
-	"Ot3z/fhzblmmZaUVKWdZessqNCjJkQlPgod/FUtZha5gCVMoiaX+RcIM/V0LQ5ylztSUMJsVJNF/4baV",
-	"17LOCLVmu93OK9tKK0vB7m/GaOMPmVaOlPNHrKpSZOiEVvNPVisv6y3+31DOUva/eR/uPL6182DtbWM/",
-	"euNkMyMqb4yljII7L28+6WLovvKpG12RcSKGyNEFx6ouS1yVFJPcJY2xI/1McxpJPWGSrMX12Ltd0kr0",
-	"6hNlbkySsDe4laTce7qJHRqm9r4gqKIGOLpxsNoC11kdBCWqdY1rmsFFd4aScge6dlAZoZwFVxBYh4qj",
-	"4dHE9+3jsrG89GL7wwxCEOBnAK6xrMmCULAymJFN4RalrpXbJXBbqwoF9yde05KjI38W6lqL7PhZ1XJF",
-	"xktaf4ZyMqSyqLZC5f/HLPP2l4UueVT3s4BqG461dVqS2c1YctAZCqMk8eYVqbUrWHq+WCyS40apcppe",
-	"5c6ev52iOtbNdyirknwdL1VVu+M5avv00NB/0OZzXurNq1bfe6MbNzGwfnc/xs+S3vPVvXE/vDJDaRvU",
-	"hBjGHHfrdrCIY8VtazKynYbQEV9iCCXXRvqTj5jOnJDERvocwe9YbJeccqzL/axWWpeEKoxRQMiRD/tl",
-	"MnLJcWv3tIRytCYzVGsW/r4pGICDx7fRzQ3wWpavc5Z+PMXe1SGQfijQAfZYshGu8FCCETh0DsJZ0BvV",
-	"gMvMx1RX/MTaH8xGuGxCWceKeFixO4swaF2yPxKDGK/uGaw7drZt+d7e/TyKHGMTIPFGyFqy9OlPPyZM",
-	"ChWf+u8fZzYOajq5nPeV49UeVpHyUX/0aBugtMXJq5E6dN8LOwFOhCNpp8Ih63EBjcHtv4WQh8OaGs10",
-	"714kVK6Pb/k/9AYQbKEraC5NO4ML1T7ApvEHlpobvecERgIqfiC8aa5/4lArTgawM5b4O50wK8Z4xGu1",
-	"50w05KHQ1XcWms36FRDayzjZMwvaAIKhrDZ+DDqxxC3kuvT2UGlXkPFsJaTqPNoUaEFpRbCmQ7LSZ+20",
-	"IQ5oA/w0gQTdXBjrwKMMCAelsNGG9CzBCeebwV5oKclk9PodXDZBtf2zcPHmkiXsmoyNnTifLXxTdUUK",
-	"K8FS9nS2mD0NW+OKMB/zJrOzNrwgXVPADT9IgeJecpYyP/+dK3bAkZ8sFo/GkEcXboQo68+RJddSotk2",
-	"9LLpb5eOp5gBPjwgaTuS14sArd0SROQh655rvn30nCIm74YA13D1g4KeP7rz+4rZXDC+TM8Wv9xlsQsx",
-	"/owJ2k+eTNYedOuCc8CuUeHl8TTObaByAdhGuxepXpvh+0gOv0QHD7nwpB4uvoD7k1biIsJnLsqSuMdK",
-	"T4IAQSKns7rq8S7fQ8cEnIbK0LWgDQh3V2tuBd9F9C/J0XFrXgb5YLEGxXl2fHVEU80UPjtlCk+Y2UGB",
-	"YpB7gwgB1j2cq1CS7qbYeICP4O9L2Z7tvpYPZRQ8fyd3dyEWX3XT/YycVt5BwfYv1cjy+r/B3MHXe5W5",
-	"4IGoN8R0WKO/Aq399oD4W2/PV0PsFwWqNU0AbY8M873fnY83I+/IvYx2/yPr9Cd+HqDPMUeNTi2Z67Z+",
-	"tSlZyuZYifn1Odtd7f4JAAD//w==",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

@@ -41,6 +41,7 @@ type invoiceModel struct {
 	CreditsInvoiceID *string `gorm:"type:uuid"`
 	RecurringID      *string `gorm:"column:recurring_invoice_id;type:uuid"`
 	WorkflowID       *string `gorm:"column:workflow_id;type:uuid"`
+	PaymentText      *string
 	External         bool
 	FileURL          *string
 	FileName         *string
@@ -234,19 +235,32 @@ func (r *InvoiceRepo) Delete(ctx context.Context, id string) error {
 	return nil
 }
 
-func (r *InvoiceRepo) NextNumber(ctx context.Context, year int) (int, error) {
+func (r *InvoiceRepo) NextNumber(ctx context.Context, format string, year int) (int, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {
 		return 0, err
 	}
 	var next int
-	err = tx.Raw(`INSERT INTO invoice_number_counters (tenant_id, year, last) VALUES (?, ?, 1)
-		ON CONFLICT (tenant_id, year) DO UPDATE SET last = invoice_number_counters.last + 1
-		RETURNING last`, tenant.IDFromContext(ctx), year).Scan(&next).Error
+	err = tx.Raw(`INSERT INTO invoice_number_counters (tenant_id, series, year, last) VALUES (?, ?, ?, 1)
+		ON CONFLICT (tenant_id, series, year) DO UPDATE SET last = invoice_number_counters.last + 1
+		RETURNING last`, tenant.IDFromContext(ctx), format, year).Scan(&next).Error
 	if err != nil {
 		return 0, fmt.Errorf("invoiceRepo.NextNumber: %w", err)
 	}
 	return next, nil
+}
+
+func (r *InvoiceRepo) PeekNumber(ctx context.Context, format string, year int) (int, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var last int
+	err = tx.Raw(`SELECT COALESCE(MAX(last), 0) FROM invoice_number_counters WHERE tenant_id = ? AND series = ? AND year = ?`, tenant.IDFromContext(ctx), format, year).Scan(&last).Error
+	if err != nil {
+		return 0, fmt.Errorf("invoiceRepo.PeekNumber: %w", err)
+	}
+	return last + 1, nil
 }
 
 func (r *InvoiceRepo) AddPayment(ctx context.Context, p *invoices.Payment) error {
@@ -405,8 +419,12 @@ func invoiceToModel(inv *invoices.Invoice) invoiceModel {
 	if inv.File != nil {
 		fileURL, fileName = &inv.File.URL, &inv.File.Name
 	}
+	var paymentText *string
+	if inv.PaymentText != "" {
+		paymentText = &inv.PaymentText
+	}
 	return invoiceModel{
-		External: inv.External, FileURL: fileURL, FileName: fileName,
+		External: inv.External, FileURL: fileURL, FileName: fileName, PaymentText: paymentText,
 		ID: inv.ID, TenantID: inv.TenantID, Number: inv.Number, Status: string(inv.Status),
 		CustomerID: inv.CustomerID, SalesOrderID: inv.SalesOrderID,
 		BillToName: b.Name, BillToAttention: b.Attention, BillToAddress1: b.Address1, BillToAddress2: b.Address2,
@@ -428,8 +446,12 @@ func invoiceFromModel(m invoiceModel, lines []invoices.Line) invoices.Invoice {
 			file.Name = *m.FileName
 		}
 	}
+	var paymentText string
+	if m.PaymentText != nil {
+		paymentText = *m.PaymentText
+	}
 	return invoices.Invoice{
-		External: m.External, File: file,
+		External: m.External, File: file, PaymentText: paymentText,
 		ID: m.ID, TenantID: m.TenantID, Number: m.Number, Status: invoices.Status(m.Status),
 		CustomerID: m.CustomerID, SalesOrderID: m.SalesOrderID,
 		BillTo: invoices.BillTo{
@@ -457,6 +479,9 @@ func invoiceConstraintError(op string, err error) error {
 	}
 	if strings.Contains(err.Error(), "invoices_tenant_external_number_idx") {
 		return invoices.ErrExternalNumberTaken
+	}
+	if strings.Contains(err.Error(), "invoices_tenant_number_idx") {
+		return invoices.ErrNumberTaken
 	}
 	return fmt.Errorf("invoiceRepo.%s: %w", op, err)
 }

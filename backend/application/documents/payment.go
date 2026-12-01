@@ -47,6 +47,22 @@ func (s *Service) InvoicePayment(ctx context.Context, id string) (*Payment, erro
 	return &Payment{Text: d.PaymentText, Reference: d.PaymentReference, Workflow: w}, nil
 }
 
+// PaymentText is an issued invoice's payment text as printed, filled in
+// from its workflow: what the invoice keeps when it is issued.
+func (s *Service) PaymentText(ctx context.Context, inv invoices.Invoice) (string, error) {
+	sender, err := s.sender(ctx)
+	if err != nil {
+		return "", fmt.Errorf("paymentText: %w", err)
+	}
+	w, err := s.workflow(ctx, inv.WorkflowID)
+	if err != nil {
+		return "", fmt.Errorf("paymentText: %w", err)
+	}
+	d := documents.FromInvoice(inv, sender)
+	withPaymentText(&d, inv, w, s.today())
+	return d.PaymentText, nil
+}
+
 // SamplePaymentText is text filled in with a made-up invoice of the
 // shop's, in lang: the workflow editor's preview.
 func (s *Service) SamplePaymentText(ctx context.Context, text, lang string) (string, error) {
@@ -76,11 +92,15 @@ func (s *Service) workflow(ctx context.Context, id *string) (workflows.Workflow,
 	return workflows.For(all, tenantID, id), nil
 }
 
-// withPaymentText fills in d's payment text from w. A draft has no due
-// date yet: it shows the one it would get if issued today (or on its
-// chosen date).
+// withPaymentText fills in d's payment text from w, or keeps the text
+// the invoice was issued with. A draft has no due date yet: it shows the
+// one it would get if issued today (or on its chosen date).
 func withPaymentText(d *documents.Document, inv invoices.Invoice, w workflows.Workflow, today time.Time) {
 	if !d.Payable {
+		return
+	}
+	if inv.Status == invoices.Issued && inv.PaymentText != "" {
+		d.PaymentText = inv.PaymentText
 		return
 	}
 	values := *d

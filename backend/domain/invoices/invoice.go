@@ -5,7 +5,6 @@ package invoices
 
 import (
 	"context"
-	"fmt"
 	"regexp"
 	"strings"
 	"time"
@@ -27,6 +26,7 @@ var (
 	ErrOrderAlreadyInvoiced   = errs.New("INVOICE_ORDER_ALREADY_INVOICED", "this order already has an invoice")
 	ErrUnknownVATCode         = errs.New("INVOICE_UNKNOWN_VAT_CODE", "pick one of the shop's sales VAT codes")
 	ErrInvalidLanguage        = errs.New("INVOICE_INVALID_LANGUAGE", "an invoice is written in en, nl or pt-BR")
+	ErrNumberTaken            = errs.New("INVOICE_NUMBER_TAKEN", "another invoice already has the number this one would get; give its workflow a number format of its own")
 )
 
 // Languages are the languages an invoice can be written in.
@@ -118,9 +118,14 @@ type Invoice struct {
 	Notes string
 	// RecurringID is the recurring invoice that made it, if one did.
 	RecurringID *string
-	// WorkflowID is the workflow it follows (its payment text); nil is
-	// the shop's default.
+	// WorkflowID is the workflow it follows (its number series and
+	// payment text); nil is the shop's default.
 	WorkflowID *string
+	// PaymentText is the payment text as issued (FixPaymentText), so a
+	// later change to the workflow leaves the invoice as sent. "" for a
+	// draft, a credit note, and invoices issued before it was kept: their
+	// text is filled in from the workflow when shown.
+	PaymentText string
 	// External: made outside the shop and recorded here (RecordExternal);
 	// File is its original, if one was attached.
 	External bool
@@ -203,8 +208,14 @@ func (i Invoice) complete() error {
 	return nil
 }
 
-// FormatNumber is the invoice number of the seq-th invoice of year.
-func FormatNumber(year, seq int) string { return fmt.Sprintf("%d-%04d", year, seq) }
+// FixPaymentText keeps the payment text as issued with the invoice.
+func (i *Invoice) FixPaymentText(text string) error {
+	if i.Status != Issued {
+		return ErrNotIssued
+	}
+	i.PaymentText = strings.TrimSpace(text)
+	return nil
+}
 
 // RateTotal is the invoice's net and VAT at one rate.
 type RateTotal struct {
@@ -290,8 +301,12 @@ type Repository interface {
 	Delete(ctx context.Context, id string) error
 	List(ctx context.Context, f Filter) ([]Invoice, error)
 	FindBySalesOrder(ctx context.Context, salesOrderID string) (*Invoice, error)
-	// NextNumber takes the next number of year's series.
-	NextNumber(ctx context.Context, year int) (int, error)
+	// NextNumber takes the next number of a series: the one numbered by
+	// format (workflows.NumberFormat), in year (0 for a series that runs
+	// on across years).
+	NextNumber(ctx context.Context, format string, year int) (int, error)
+	// PeekNumber is the number NextNumber would take, without taking it.
+	PeekNumber(ctx context.Context, format string, year int) (int, error)
 	AddPayment(ctx context.Context, p *Payment) error
 	DeletePayment(ctx context.Context, invoiceID, paymentID string) error
 }

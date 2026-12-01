@@ -581,5 +581,7 @@
   "WORKFLOW_TEXT_TOO_LONG": "Um texto pode ter no máximo 1000 caracteres.",
   "WORKFLOW_UNKNOWN_PLACEHOLDER": "O texto cita um valor que não existe",
   "WORKFLOW_DEFAULT_NOT_DELETED": "O fluxo padrão não pode ser excluído. Torne outro o padrão primeiro.",
-  "CUSTOMER_UNKNOWN_WORKFLOW": "Esse fluxo de faturas não existe."
+  "CUSTOMER_UNKNOWN_WORKFLOW": "Esse fluxo de faturas não existe.",
+  "INVOICE_NUMBER_TAKEN": "Outra fatura já tem o número que esta receberia. Dê ao fluxo um formato de número próprio.",
+  "WORKFLOW_INVALID_NUMBER_FORMAT": "Um formato de número tem {number} (ou {number:4} para quatro dígitos) uma vez, no máximo um {year} e, fora isso, só letras, dígitos e - / . _ (no máximo 40 caracteres)."
 }

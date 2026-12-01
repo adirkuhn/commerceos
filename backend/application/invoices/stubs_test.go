@@ -17,6 +17,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/oms"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/domain/vat"
+	"github.com/adirkuhn/commerceos/domain/workflows"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
@@ -42,14 +43,14 @@ func newMockGormDB(t *testing.T) *gorm.DB {
 type memInvoices struct {
 	byID     map[string]invoices.Invoice
 	payments map[string][]invoices.Payment
-	counter  map[int]int
+	counter  map[string]int
 	err      error
 	// lastFilter is what List was last asked for.
 	lastFilter invoices.Filter
 }
 
 func newMemInvoices() *memInvoices {
-	return &memInvoices{byID: map[string]invoices.Invoice{}, payments: map[string][]invoices.Payment{}, counter: map[int]int{}}
+	return &memInvoices{byID: map[string]invoices.Invoice{}, payments: map[string][]invoices.Payment{}, counter: map[string]int{}}
 }
 
 // read attaches what a real read joins in: payments, issued credit notes
@@ -138,10 +139,20 @@ func (m *memInvoices) FindBySalesOrder(_ context.Context, id string) (*invoices.
 	}
 	return nil, invoices.ErrNotFound
 }
-func (m *memInvoices) NextNumber(_ context.Context, year int) (int, error) {
-	m.counter[year]++
-	return m.counter[year], nil
+func (m *memInvoices) NextNumber(_ context.Context, format string, year int) (int, error) {
+	m.counter[series(format, year)]++
+	return m.counter[series(format, year)], nil
 }
+
+func (m *memInvoices) PeekNumber(_ context.Context, format string, year int) (int, error) {
+	return m.counter[series(format, year)] + 1, nil
+}
+
+// series names a number series in the counter.
+func series(format string, year int) string { return fmt.Sprintf("%s|%d", format, year) }
+
+// standard is year's series of the standard number format.
+func standard(year int) string { return series(workflows.StandardNumberFormat, year) }
 
 type stubCustomers map[string]customersDomain.Customer
 

@@ -57,6 +57,10 @@ func (s *stub) SetDefault(_ context.Context, id string) (*workflows.Workflow, er
 	s.gotID = id
 	return s.out, s.err
 }
+func (s *stub) NextNumber(_ context.Context, format string) (string, error) {
+	s.gotText = [2]string{format, ""}
+	return "next: " + format, s.err
+}
 func (s *stub) SamplePaymentText(_ context.Context, text, lang string) (string, error) {
 	s.gotText = [2]string{text, lang}
 	return "filled: " + text, s.err
@@ -78,18 +82,18 @@ func serve(t *testing.T, s *stub, method, path, body string) *httptest.ResponseR
 }
 
 func trade() *workflows.Workflow {
-	return &workflows.Workflow{ID: "wf-1", Name: "Trade", PaymentTermDays: 30, PaymentTexts: map[string]string{"nl": "Betaal {amount}."},
+	return &workflows.Workflow{ID: "wf-1", Name: "Trade", PaymentTermDays: 30, NumberFormat: "T{number}", PaymentTexts: map[string]string{"nl": "Betaal {amount}."},
 		CreatedAt: stamp, UpdatedAt: stamp}
 }
 
 func TestCreateWorkflow(t *testing.T) {
 	s := &stub{out: trade()}
 
-	w := serve(t, s, http.MethodPost, "/api/v1/invoice-workflows", `{"name":"Trade","payment_term_days":30,"payment_texts":{"nl":"Betaal {amount}."}}`)
+	w := serve(t, s, http.MethodPost, "/api/v1/invoice-workflows", `{"name":"Trade","payment_term_days":30,"number_format":"T{number}","payment_texts":{"nl":"Betaal {amount}."}}`)
 
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
-	assert.Equal(t, workflows.Input{Name: "Trade", PaymentTermDays: 30, PaymentTexts: map[string]string{"nl": "Betaal {amount}."}}, s.gotInput)
-	assert.JSONEq(t, fmt.Sprintf(`{"data":{"id":"wf-1","name":"Trade","payment_term_days":30,"payment_texts":{"nl":"Betaal {amount}."},
+	assert.Equal(t, workflows.Input{Name: "Trade", PaymentTermDays: 30, NumberFormat: "T{number}", PaymentTexts: map[string]string{"nl": "Betaal {amount}."}}, s.gotInput)
+	assert.JSONEq(t, fmt.Sprintf(`{"data":{"id":"wf-1","name":"Trade","payment_term_days":30,"number_format":"T{number}","payment_texts":{"nl":"Betaal {amount}."},
 		"standard_payment_texts":{"en":%q,"nl":%q,"pt-BR":%q},"is_default":false,
 		"created_at":"2026-12-01T09:00:00Z","updated_at":"2026-12-01T09:00:00Z"}}`,
 		workflows.StandardPaymentText("en"), workflows.StandardPaymentText("nl"), workflows.StandardPaymentText("pt-BR")), w.Body.String())
@@ -114,6 +118,19 @@ func TestSampleWorkflowText(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.Equal(t, [2]string{"Pay {amount}", "nl"}, s.gotText)
 	assert.JSONEq(t, `{"data":{"text":"filled: Pay {amount}"}}`, w.Body.String())
+}
+
+func TestNextWorkflowNumber(t *testing.T) {
+	s := &stub{}
+
+	w := serve(t, s, http.MethodGet, "/api/v1/invoice-workflows/next-number?format=T%7Bnumber%7D", "")
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "T{number}", s.gotText[0])
+	assert.JSONEq(t, `{"data":{"number":"next: T{number}"}}`, w.Body.String())
+
+	s.err = workflows.ErrInvalidNumberFormat
+	assert.Equal(t, http.StatusUnprocessableEntity, serve(t, s, http.MethodGet, "/api/v1/invoice-workflows/next-number?format=x", "").Code)
 }
 
 func TestWorkflowErrors(t *testing.T) {

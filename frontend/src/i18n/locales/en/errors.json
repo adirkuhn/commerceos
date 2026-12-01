@@ -581,5 +581,7 @@
   "WORKFLOW_TEXT_TOO_LONG": "A text can be at most 1000 characters.",
   "WORKFLOW_UNKNOWN_PLACEHOLDER": "The text names a value that does not exist",
   "WORKFLOW_DEFAULT_NOT_DELETED": "The default workflow cannot be deleted. Make another one the default first.",
-  "CUSTOMER_UNKNOWN_WORKFLOW": "That invoice workflow does not exist."
+  "CUSTOMER_UNKNOWN_WORKFLOW": "That invoice workflow does not exist.",
+  "INVOICE_NUMBER_TAKEN": "Another invoice already has the number this one would get. Give its workflow a number format of its own.",
+  "WORKFLOW_INVALID_NUMBER_FORMAT": "A number format has {number} (or {number:4} for four digits) once, at most one {year}, and otherwise only letters, digits and - / . _ (at most 40 characters)."
 }

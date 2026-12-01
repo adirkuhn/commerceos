@@ -581,5 +581,7 @@
   "WORKFLOW_TEXT_TOO_LONG": "Een tekst is maximaal 1000 tekens.",
   "WORKFLOW_UNKNOWN_PLACEHOLDER": "De tekst noemt een waarde die niet bestaat",
   "WORKFLOW_DEFAULT_NOT_DELETED": "De standaardworkflow kan niet weg. Maak eerst een andere de standaard.",
-  "CUSTOMER_UNKNOWN_WORKFLOW": "Die factuurworkflow bestaat niet."
+  "CUSTOMER_UNKNOWN_WORKFLOW": "Die factuurworkflow bestaat niet.",
+  "INVOICE_NUMBER_TAKEN": "Een andere factuur heeft het nummer dat deze zou krijgen al. Geef de workflow een eigen nummeropbouw.",
+  "WORKFLOW_INVALID_NUMBER_FORMAT": "Een nummeropbouw bevat één keer {number} (of {number:4} voor vier cijfers), hoogstens één {year}, en verder alleen letters, cijfers en - / . _ (maximaal 40 tekens)."
 }

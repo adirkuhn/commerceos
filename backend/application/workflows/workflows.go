@@ -16,18 +16,58 @@ import (
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
+// numberPeeker reads which number a series gives next.
+type numberPeeker interface {
+	PeekNumber(ctx context.Context, format string, year int) (int, error)
+}
+
 // Service keeps a shop's invoice workflows. A shop that has none gets the
 // standard workflow stored as its default the first time it lists or adds
 // them.
 type Service struct {
-	db     *gorm.DB
-	repo   workflows.Repository
-	outbox eventrecord.Enqueuer
-	now    func() time.Time
+	db      *gorm.DB
+	repo    workflows.Repository
+	outbox  eventrecord.Enqueuer
+	now     func() time.Time
+	numbers numberPeeker
 }
 
 func NewService(db *gorm.DB, repo workflows.Repository, outbox eventrecord.Enqueuer) *Service {
 	return &Service{db: db, repo: repo, outbox: outbox, now: func() time.Time { return time.Now().UTC() }}
+}
+
+// WithNumbers reads the number series, for NextNumber. Without them every
+// series reads as not started.
+func (s *Service) WithNumbers(n numberPeeker) *Service {
+	s.numbers = n
+	return s
+}
+
+// WithClock sets what "now" is, for tests.
+func (s *Service) WithClock(now func() time.Time) *Service {
+	s.now = now
+	return s
+}
+
+// NextNumber is the number an invoice numbered by format would get if it
+// were issued today: the workflow editor's preview.
+func (s *Service) NextNumber(ctx context.Context, format string) (string, error) {
+	f := workflows.NumberFormat(strings.TrimSpace(format))
+	if err := f.Check(); err != nil {
+		return "", fmt.Errorf("nextNumber: %w", err)
+	}
+	year, n := s.now().Year(), 1
+	if s.numbers != nil {
+		err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
+			var err error
+			n, err = s.numbers.PeekNumber(ctx, string(f), f.SeriesYear(year))
+			return err
+		})
+		if err != nil {
+			return "", fmt.Errorf("nextNumber: %w", err)
+		}
+	}
+	return f.Number(year, n), nil
 }
 
 // List is the shop's workflows by name, the standard one stored first if
@@ -117,6 +157,7 @@ func (s *Service) Update(ctx context.Context, id string, in workflows.Input) (*w
 		return eventrecord.Record(ctx, s.outbox, events.WorkflowUpdated, w.ID, eventrecord.NewChanges().
 			Set("name", before.Name, w.Name).
 			Set("payment_term_days", before.PaymentTermDays, w.PaymentTermDays).
+			Set("number_format", string(before.NumberFormat), string(w.NumberFormat)).
 			Set("payment_text_languages", languages(before.PaymentTexts), languages(w.PaymentTexts)))
 	})
 	if err != nil {
@@ -199,7 +240,7 @@ func (s *Service) create(ctx context.Context, w *workflows.Workflow) error {
 		return err
 	}
 	return eventrecord.Record(ctx, s.outbox, events.WorkflowCreated, w.ID,
-		eventrecord.Data{"name": w.Name, "payment_term_days": w.PaymentTermDays, "is_default": w.IsDefault})
+		eventrecord.Data{"name": w.Name, "payment_term_days": w.PaymentTermDays, "number_format": string(w.NumberFormat), "is_default": w.IsDefault})
 }
 
 // taken reports another workflow than id named name, regardless of case.

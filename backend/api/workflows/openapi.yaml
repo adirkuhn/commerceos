@@ -55,6 +55,23 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/SampleTextResponse' }
 
+  /invoice-workflows/next-number:
+    get:
+      operationId: nextWorkflowNumber
+      summary: The number an invoice numbered by a format would get if issued today
+      parameters:
+        - name: format
+          in: query
+          required: true
+          schema: { type: string, maxLength: 40 }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NextNumberResponse' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /invoice-workflows/{id}:
     parameters:
       - $ref: '#/components/parameters/id'
@@ -144,14 +161,24 @@ components:
       properties:
         name: { type: string, maxLength: 80 }
         payment_term_days: { type: integer, minimum: 0, maximum: 365 }
+        number_format:
+          type: string
+          maxLength: 40
+          description: >-
+            How its invoices are numbered: letters, digits and - / . _ as
+            they are, {year} for the year and {number} (or {number:4},
+            padded to four digits) once. Each format is its own series; one
+            with {year} starts again every year. Left out or empty:
+            {year}-{number:4}.
         payment_texts: { $ref: '#/components/schemas/PaymentTexts' }
     Workflow:
       type: object
-      required: [id, name, payment_term_days, payment_texts, standard_payment_texts, is_default, created_at, updated_at]
+      required: [id, name, payment_term_days, number_format, payment_texts, standard_payment_texts, is_default, created_at, updated_at]
       properties:
         id: { type: string }
         name: { type: string }
         payment_term_days: { type: integer }
+        number_format: { type: string }
         payment_texts: { $ref: '#/components/schemas/PaymentTexts' }
         standard_payment_texts:
           description: What a language without a text of its own prints.
@@ -177,6 +204,15 @@ components:
       properties:
         text: { type: string, maxLength: 1000 }
         language: { $ref: '#/components/schemas/WorkflowLanguage' }
+    NextNumberResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          required: [number]
+          properties:
+            number: { type: string }
+        error: { nullable: true }
     SampleTextResponse:
       type: object
       properties:
