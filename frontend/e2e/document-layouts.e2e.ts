@@ -17,16 +17,19 @@ test.describe('document layouts and PDFs', () => {
     }
   })
 
-  test('a layout started from a preset, previewed as a PDF, saved and deleted', async ({ page, request, token }) => {
+  test('a layout started from a preset, previewed as a picture, saved and deleted', async ({ page, request, token }) => {
     const stamp = Date.now()
     const name = `E2E layout ${stamp}`
     await page.goto('/settings/layouts')
     await expect(page.getByRole('heading', { name: 'Document layouts' })).toBeVisible()
 
     await page.getByRole('button', { name: /^Modern/ }).click()
-    await expect(page.getByTitle('Preview')).toHaveAttribute('src', /^blob:/, { timeout: 15000 })
+    await expect(page.getByRole('img', { name: 'Preview' })).toHaveAttribute('src', /^(blob|data):/, { timeout: 15000 })
     await page.getByLabel('Name', { exact: true }).fill(name)
-    await page.getByRole('group', { name: 'Customer address' }).getByRole('radio', { name: 'Right' }).check()
+    await page.locator('summary', { hasText: 'Customer address' }).click()
+    const side = page.getByRole('group', { name: 'Customer address' })
+    await side.getByText('Right', { exact: true }).click()
+    await expect(side.getByRole('radio', { name: 'Right' })).toBeChecked()
     await page.screenshot({ path: 'e2e-screenshots/layout-editor.png', fullPage: true })
     await page.getByRole('button', { name: 'Save layout' }).click()
 
