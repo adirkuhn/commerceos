@@ -98,6 +98,8 @@ export interface SalesOrderLineItem {
   free_line?: boolean
   // The VAT code the line was taxed under.
   vat_code_id?: string | null
+  // The line's category (a revenue account); null the sales account.
+  ledger_account_id?: string | null
   name: string
   sku_code: string
   barcode: string
@@ -150,6 +152,8 @@ export interface CreateSalesOrderLineItemInput {
   sku_id?: string
   free_line?: boolean
   vat_code_id?: string | null
+  // The line's category (a revenue account); left out: the sales account.
+  ledger_account_id?: string | null
   name?: string
   sku_code?: string
   quantity: number

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { pickFrom } from '../../test/searchSelect'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -31,9 +32,7 @@ async function fillIn() {
   await userEvent.type(screen.getByLabelText('Invoice date'), '2026-10-01')
   await userEvent.type(screen.getByLabelText('Description 1'), 'Catering')
   await userEvent.type(screen.getByLabelText('Unit price 1'), '100')
-  const vat = screen.getByLabelText('VAT 1')
-  await waitFor(() => expect(within(vat).getAllByRole('option').length).toBeGreaterThan(1))
-  await userEvent.selectOptions(vat, 'v21')
+  await pickFrom('VAT 1', '21% VAT')
 }
 
 describe('ExternalInvoiceEditor', () => {

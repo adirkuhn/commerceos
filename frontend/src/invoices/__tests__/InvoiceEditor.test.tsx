@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { pickFrom } from '../../test/searchSelect'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -77,14 +78,11 @@ describe('InvoiceEditor', () => {
 
   it('works out line amounts and totals as you type, offering only sales VAT codes', async () => {
     render(<MemoryRouter><InvoiceEditor {...props()} invoice={null} /></MemoryRouter>)
-    const vat = await screen.findByLabelText('VAT 1')
-    await waitFor(() => expect(within(vat).getAllByRole('option')).toHaveLength(3))
-
     await userEvent.type(screen.getByLabelText('Description 1'), 'Grinder')
     await userEvent.clear(screen.getByLabelText('Quantity 1'))
     await userEvent.type(screen.getByLabelText('Quantity 1'), '1,5')
     await userEvent.type(screen.getByLabelText('Unit price 1'), '10')
-    await userEvent.selectOptions(vat, 'v21')
+    await pickFrom('VAT 1', '21% VAT')
 
     const totals = screen.getByText('Total').closest('dl')!
     expect(within(totals).getByText('€15.00')).toBeInTheDocument()

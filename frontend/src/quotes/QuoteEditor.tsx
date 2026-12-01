@@ -35,6 +35,8 @@ import { DocumentLayout, LinesHeader, MetaRow, RailSection, Sheet, SheetCaption,
 import { buildQuoteInput, freeLinesOf, isSameQuote, newFreeLine, notSavableYet, quotedListPrice, savedQuoteInput, savedQuotePath, type EditorFreeLine, type QuoteDetails } from './savedQuote'
 import { FreeLineRow } from '../documents/FreeLineRow'
 import { useSalesVatCodes } from '../bookkeeping/useSalesVatCodes'
+import { lineVatRate } from '../documents/lines/LineVatPicker'
+import { useRevenueAccounts } from '../documents/lines/useRevenueAccounts'
 import { useTenantSettings } from '../settings/hooks/useTenantSettings'
 import { AddressBlock, SenderBlock, SummaryBlock } from '../documents/DocumentBlocks'
 import { billingLines, useCustomerBilling } from '../documents/useCustomerBilling'
@@ -107,6 +109,7 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
   }, [saved.data])
   const [freeLines, setFreeLines] = useState<EditorFreeLine[]>([])
   const { codes: vatCodes, defaultCode } = useSalesVatCodes(token)
+  const revenue = useRevenueAccounts(token)
   const { settings } = useTenantSettings(token)
   const incl = inclChoice ?? pricesIncludeTax
   const billing = useCustomerBilling(token, customer?.id ?? null)
@@ -213,14 +216,14 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
     setDoc(null)
   }
 
-  const priced: (PricedLine & { skuId: string })[] = quote.lines.flatMap(line => {
+  const priced: (PricedLine & { skuId: string; vatCodeId?: string })[] = quote.lines.flatMap(line => {
     const row = rowBySku.get(line.skuId)
-    return row ? [{ skuId: line.skuId, row, quantity: line.quantity, unitPrice: line.unitPrice ?? quotedListPrice(row, discount, pricesIncludeTax, incl) }] : []
+    return row ? [{ skuId: line.skuId, vatCodeId: line.vatCodeId, row, quantity: line.quantity, unitPrice: line.unitPrice ?? quotedListPrice(row, discount, pricesIncludeTax, incl) }] : []
   })
   const totals = quoteTotals(priced, incl)
   const rateOf = (id: string | null) => vatCodes.find(c => c.id === id)?.rate_basis_points ?? 0
   const summary = vatTotals([
-    ...priced.map(l => ({ quantity_milli: l.quantity * 1000, unit_price_minor: l.unitPrice, vat_rate_basis_points: l.row.tax_rate_basis_points })),
+    ...priced.map(l => ({ quantity_milli: l.quantity * 1000, unit_price_minor: l.unitPrice, vat_rate_basis_points: lineVatRate(vatCodes, l.vatCodeId, l.row.tax_rate_basis_points) })),
     ...freeLines.map(l => ({ quantity_milli: l.quantity * 1000, unit_price_minor: l.unitPrice, vat_rate_basis_points: rateOf(l.vatCodeId) })),
   ], incl)
   const currency = priced[0]?.row.currency_code || doc?.currency_code || settings?.default_currency || 'EUR'
@@ -356,11 +359,13 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
                       discountedPrice={quotedListPrice(row, discount, pricesIncludeTax, incl)}
                       onQuantity={q => quote.setQuantity(line.skuId, q)}
                       onUnitPrice={p => quote.setUnitPrice(line.skuId, p)}
+                      vatCodes={vatCodes} accounts={revenue.on ? revenue.accounts : []}
+                      onVatCode={id => quote.setVatCode(line.skuId, id)} onCategory={id => quote.setCategory(line.skuId, id)}
                       onRemove={() => quote.remove(line.skuId)} />
                   )
                 })}
                 {freeLines.map((l, i) => (
-                  <FreeLineRow key={l.key} n={i + 1} line={l} codes={vatCodes} currency={currency}
+                  <FreeLineRow key={l.key} n={i + 1} line={l} codes={vatCodes} accounts={revenue.on ? revenue.accounts : []} currency={currency}
                     amount={Math.round(l.quantity * l.unitPrice)}
                     onChange={p => setFree(l.key, p)} onRemove={() => setFreeLines(ls => ls.filter(x => x.key !== l.key))} />
                 ))}

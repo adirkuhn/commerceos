@@ -1,3 +1,4 @@
+import { useRevenueAccounts } from '../../documents/lines/useRevenueAccounts'
 import { useEffect, useMemo, useState } from 'react'
 import clsx from 'clsx'
 import { ArrowLeft, Pause, Play, Trash2 } from 'lucide-react'
@@ -45,6 +46,7 @@ export function RecurringEditor({ token, recurring, onSaved, onDeleted, onClose,
   const { settings } = useTenantSettings(token)
   const [form, setForm] = useState<RecurringForm>(() => formFrom(recurring, i18n.language))
   const [vatCodes, setVatCodes] = useState<VatCode[]>([])
+  const revenue = useRevenueAccounts(token)
   const [made, setMade] = useState<Invoice[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -160,7 +162,7 @@ export function RecurringEditor({ token, recurring, onSaved, onDeleted, onClose,
                 <label htmlFor="recurring-reference" className={label}>{t('editor.reference')}</label>
                 <input id="recurring-reference" value={form.reference} maxLength={200} onChange={e => set('reference', e.target.value)} className={field} />
               </div>
-              <InvoiceLinesEditor lines={form.lines} onChange={l => set('lines', l)} vatCodes={vatCodes} currency={currency}
+              <InvoiceLinesEditor lines={form.lines} onChange={l => set('lines', l)} vatCodes={vatCodes} accounts={revenue.on ? revenue.accounts : []} currency={currency}
                 errors={tried ? Object.fromEntries(badLines.map(k => [k, ['quantity' as const]])) : {}} />
               <SummaryBlock currency={currency} net={sum.net_minor} byRate={sum.by_rate} gross={sum.gross_minor}
                 inclusive={form.pricesIncludeTax} onInclusive={on => set('pricesIncludeTax', on)} />

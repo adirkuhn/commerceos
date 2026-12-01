@@ -139,7 +139,7 @@ func (r *InvoiceRepo) saveLines(tx *gorm.DB, inv *invoices.Invoice) error {
 		}
 	}
 	if err := tx.Create(&rows).Error; err != nil {
-		return fmt.Errorf("invoiceRepo lines: %w", err)
+		return fmt.Errorf("invoiceRepo lines: %w", lineCategoryError(err))
 	}
 	for i := range inv.Lines {
 		inv.Lines[i].ID, inv.Lines[i].Position = rows[i].ID, i

@@ -8,7 +8,9 @@ import { useDateFormat } from '../format/DateFormatProvider'
 import { unitEconomics } from '../pricelist/pricing'
 import { CostEditor } from '../pricelist/CostCell'
 import { lineGrid, paperCell, vatCell } from '../documents/DocumentSheet'
-import { formatRate } from '../bookkeeping/format'
+import type { LedgerAccount, VatCode } from '../bookkeeping/types'
+import { LineCategoryPicker } from '../documents/lines/LineCategoryPicker'
+import { LineVatPicker } from '../documents/lines/LineVatPicker'
 import { belowTargetText, formatQuantity } from '../pricelist/format'
 import type { PriceListRow } from '../pricelist/types'
 import type { QuoteLine } from './types'
@@ -25,6 +27,12 @@ export interface QuoteLineRowProps {
   onUnitPrice: (unitPrice: number | undefined) => void
   onRemove: () => void
   onCostSaved: () => void
+  // The shop's sales VAT codes, to tax the line at another rate than its
+  // product's; accounts (bookkeeping on) to pick its category.
+  vatCodes?: VatCode[]
+  accounts?: LedgerAccount[]
+  onVatCode?: (vatCodeId: string | null) => void
+  onCategory?: (ledgerAccountId: string | null) => void
 }
 
 // One line of the quote on its sheet, laid out as an invoice line: what the
@@ -32,8 +40,9 @@ export interface QuoteLineRowProps {
 // the product, what only the
 // shop sees -- expiry, stock, cost (settable here) and margin. A price
 // under the margin target tints the line.
-export function QuoteLineRow({ token, line, row, discountedPrice, pricesIncludeTax, onQuantity, onUnitPrice, onRemove, onCostSaved }: QuoteLineRowProps) {
-  const { t, i18n } = useTranslation(['quotes', 'priceList'])
+export function QuoteLineRow({ token, line, row, discountedPrice, pricesIncludeTax, onQuantity, onUnitPrice, onRemove, onCostSaved,
+  vatCodes = [], accounts = [], onVatCode = () => {}, onCategory = () => {} }: QuoteLineRowProps) {
+  const { t } = useTranslation(['quotes', 'priceList', 'documents'])
   const { formatDate } = useDateFormat()
   const currency = row.currency_code
   const unitPrice = line.unitPrice ?? discountedPrice
@@ -65,6 +74,10 @@ export function QuoteLineRow({ token, line, row, discountedPrice, pricesIncludeT
               : <span title={t('priceList:noCost')}>—</span>}
           </span>
         </p>
+        {accounts.length > 0 && (
+          <LineCategoryPicker accounts={accounts} value={line.ledgerAccountId ?? null}
+            label={t('documents:linePicker.categoryOfProduct', { name: row.sku_code })} onChange={onCategory} />
+        )}
       </div>
       <div>
         <input
@@ -82,9 +95,10 @@ export function QuoteLineRow({ token, line, row, discountedPrice, pricesIncludeT
           <p className="mt-0.5 text-2xs text-ink-4">{t('quote.currentPrice')} <Money minor={discountedPrice} currency={currency} /></p>
         )}
       </div>
-      <p data-testid={`quote-line-vat-${row.sku_id}`} className={clsx(vatCell, 'py-2 px-2 text-sm text-ink-3 tabular-nums')}>
-        {row.tax_rate_configured === false ? '—' : formatRate(row.tax_rate_basis_points, i18n.language)}
-      </p>
+      <div data-testid={`quote-line-vat-${row.sku_id}`} className={vatCell}>
+        <LineVatPicker codes={vatCodes} value={line.vatCodeId ?? null} productRate={row.tax_rate_basis_points}
+          label={t('documents:linePicker.vatOfProduct', { name: row.sku_code })} onChange={onVatCode} className={clsx(paperCell, 'text-ink-3')} />
+      </div>
       <p className="py-2 px-2 text-right tabular-nums text-sm text-ink"><Money minor={unitPrice * line.quantity} currency={currency} /></p>
       <div className="text-right">
         <button onClick={onRemove} aria-label={t('quote.remove', { name: row.sku_code })}

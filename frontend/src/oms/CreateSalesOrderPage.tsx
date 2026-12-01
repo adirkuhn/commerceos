@@ -9,6 +9,7 @@ import type { ContactPerson, Customer } from '../customers/types'
 import { useWarehouses } from '../inventory/hooks/useWarehouses'
 import { useTenantSettings } from '../settings/hooks/useTenantSettings'
 import { useSalesVatCodes } from '../bookkeeping/useSalesVatCodes'
+import { useRevenueAccounts } from '../documents/lines/useRevenueAccounts'
 import { AddressFields } from './create/AddressFields'
 import { OrderCustomerCard } from './create/OrderCustomerCard'
 import { OrderSheetLines } from './create/OrderSheetLines'
@@ -71,6 +72,7 @@ export function CreateSalesOrderPage({ onCreate, onClose, edit, draftId = null, 
   const { t } = useTranslation(['orders', 'common', 'documents'])
   const { warehouses } = useWarehouses(token ?? '')
   const { codes: vatCodes, defaultCode, loading: codesLoading } = useSalesVatCodes(token ?? '')
+  const revenue = useRevenueAccounts(token ?? '')
   const { settings } = useTenantSettings(token ?? '')
   const [draft, setDraft] = useState<OrderDraft>(emptyDraft)
   const [customer, setCustomer] = useState<Customer | null>(null)
@@ -108,9 +110,9 @@ export function CreateSalesOrderPage({ onCreate, onClose, edit, draftId = null, 
     restored.current = true
     setDraft(opened.draft)
     setCustomer(opened.customer)
-    setBaseline(JSON.stringify(toDraftContent(opened.draft, { currency, defaultRateBasisPoints: defaultRate, pricesIncludeTax: opened.draft.pricesIncludeTax ?? shopInclusive })))
+    setBaseline(JSON.stringify(toDraftContent(opened.draft, { currency, defaultRateBasisPoints: defaultRate, pricesIncludeTax: opened.draft.pricesIncludeTax ?? shopInclusive, codes: vatCodes })))
   }, [opened.draft]) // eslint-disable-line react-hooks/exhaustive-deps
-  const ctx = { currency, defaultRateBasisPoints: defaultRate, pricesIncludeTax: inclusive }
+  const ctx = { currency, defaultRateBasisPoints: defaultRate, pricesIncludeTax: inclusive, codes: vatCodes }
   // Worth keeping as a draft once something is typed; an opened draft
   // waits until it is loaded.
   const typed = draft.lines.length > 0 || draft.customerId !== null || hasAny(draft.billing) || draft.note.trim() !== ''
@@ -121,8 +123,8 @@ export function CreateSalesOrderPage({ onCreate, onClose, edit, draftId = null, 
   })
 
   const totals = useMemo(() => draftTotals({
-    lines: draft.lines, shipping: draft.shipping_cost, fee: draft.fee, defaultRateBasisPoints: defaultRate, pricesIncludeTax: inclusive,
-  }), [draft.lines, draft.shipping_cost, draft.fee, defaultRate, inclusive])
+    lines: draft.lines, shipping: draft.shipping_cost, fee: draft.fee, defaultRateBasisPoints: defaultRate, pricesIncludeTax: inclusive, codes: vatCodes,
+  }), [draft.lines, draft.shipping_cost, draft.fee, defaultRate, inclusive, vatCodes])
 
   function chooseCustomer(c: Customer | null) {
     setCustomer(c)
@@ -273,7 +275,7 @@ export function CreateSalesOrderPage({ onCreate, onClose, edit, draftId = null, 
                   </>}
                 />
                 <OrderSheetLines token={token ?? ''} lines={draft.lines} lineTotals={totals.lineTotals} currency={currency} onChange={l => set('lines', l)} priceOf={priceOf}
-                  vatCodes={vatCodes} defaultCode={defaultCode} />
+                  vatCodes={vatCodes} defaultCode={defaultCode} accounts={revenue.on ? revenue.accounts : []} />
                 <OrderSheetTotals totals={totals} currency={currency} pricesIncludeTax={inclusive} onPricesIncludeTax={on => set('pricesIncludeTax', on)}
                   shipping={draft.shipping_cost} feeLabel={draft.feeLabel} fee={draft.fee}
                   onShipping={v => set('shipping_cost', v)} onFeeLabel={v => set('feeLabel', v)} onFee={v => set('fee', v)} />

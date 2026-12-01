@@ -134,7 +134,7 @@ func fromGenCreateLineItems(in []genoms.CreateSalesOrderLineItem) []appoms.Creat
 	for i, li := range in {
 		out[i] = appoms.CreateSalesOrderLineItemInput{
 			SKUID: strOrEmpty(li.SkuId), Name: strOrEmpty(li.Name), SKUCode: strOrEmpty(li.SkuCode), Quantity: li.Quantity,
-			FreeLine: li.FreeLine != nil && *li.FreeLine, VATCodeID: li.VatCodeId,
+			FreeLine: li.FreeLine != nil && *li.FreeLine, VATCodeID: li.VatCodeId, LedgerAccountID: li.LedgerAccountId,
 			PriceMinorUnits: li.PriceMinorUnits, SubtotalMinorUnits: int64OrZero(li.SubtotalMinorUnits),
 			SubtotalTaxMinorUnits: int64OrZero(li.SubtotalTaxMinorUnits), TotalMinorUnits: int64OrZero(li.TotalMinorUnits),
 			TotalTaxMinorUnits: int64OrZero(li.TotalTaxMinorUnits), TotalIncludesTax: li.TotalIncludesTax != nil && *li.TotalIncludesTax,
@@ -343,7 +343,7 @@ func toGenSalesOrderLineItem(li omsDomain.SalesOrderLineItem) genoms.SalesOrderL
 	}
 	exclTax, inclTax := li.TotalExclTax(), li.TotalInclTax()
 	return genoms.SalesOrderLineItem{
-		Id: li.ID, SkuId: li.SKUID, FreeLine: &li.FreeLine, VatCodeId: li.VATCodeID, Name: &li.Name, SkuCode: &li.SKUCode, Barcode: &li.Barcode, Quantity: li.Quantity,
+		Id: li.ID, SkuId: li.SKUID, FreeLine: &li.FreeLine, VatCodeId: li.VATCodeID, LedgerAccountId: li.LedgerAccountID, Name: &li.Name, SkuCode: &li.SKUCode, Barcode: &li.Barcode, Quantity: li.Quantity,
 		StockStatus:     &stockStatus,
 		PriceMinorUnits: &li.PriceMinorUnits, SubtotalMinorUnits: &li.SubtotalMinorUnits,
 		SubtotalTaxMinorUnits: &li.SubtotalTaxMinorUnits, TotalMinorUnits: &li.TotalMinorUnits,

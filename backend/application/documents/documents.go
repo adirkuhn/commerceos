@@ -359,8 +359,9 @@ func (s *Service) quoteDocument(ctx context.Context, id string) (documents.Docum
 	return documents.FromQuote(*q, lines, to, lang, sender), nil
 }
 
-// quoteLines names each product line from the catalog, at the VAT rate its
-// product has; a free line keeps its own description and VAT code.
+// quoteLines names each product line from the catalog, at its own VAT
+// code's rate or else its product's; a free line keeps its own description
+// and VAT code.
 func (s *Service) quoteLines(ctx context.Context, q *quotes.Quote) ([]documents.Line, error) {
 	var productIDs []string
 	for _, l := range q.Lines {
@@ -386,10 +387,9 @@ func (s *Service) quoteLines(ctx context.Context, q *quotes.Quote) ([]documents.
 	for _, l := range q.Lines {
 		line := documents.Line{QuantityMilli: l.Quantity * 1000, UnitPriceMinor: l.UnitPriceMinorUnits}
 		if l.IsFree() {
-			rate, _ := vat.RateOf(codes, l.VATCodeID)
-			line.Description, line.VATRateBasisPoints = l.Description, rate
+			line.Description, line.VATRateBasisPoints = l.Description, l.VATRate(codes, 0)
 		} else if row, ok := rows[l.SKUID]; ok {
-			line.Description, line.VATRateBasisPoints = productName(row), int(row.TaxRateBasisPoints)
+			line.Description, line.VATRateBasisPoints = productName(row), l.VATRate(codes, int(row.TaxRateBasisPoints))
 		} else {
 			line.Description = l.SKUID
 		}

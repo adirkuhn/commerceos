@@ -292,3 +292,19 @@ func TestConvertQuote_aDraftIsMadeFinalFirst(t *testing.T) {
 	assert.ErrorIs(t, err, quotes.ErrQuoteIsDraft)
 	assert.Empty(t, orders.in.LineItems, "no order is created")
 }
+
+func TestConvertQuote_aProductLineKeepsItsOwnVATCodeAndCategory(t *testing.T) {
+	q := quoteForOrder()
+	low, account := "vat-9", "acc-food"
+	q.Lines[0].VATCodeID, q.Lines[0].LedgerAccountID = &low, &account
+	deps, orders, _ := convertDeps(t, q)
+	deps.VATCodes = stubVATCodes{{ID: "vat-21", Kind: vat.Sales, RateBasisPoints: 2100, IsDefault: true}, {ID: low, Kind: vat.Sales, RateBasisPoints: 900}}
+
+	_, err := appquotes.NewConvertQuoteToSalesOrderUseCase(newMockGormDBN(t, 2), deps).Execute(ctxFor(), appquotes.ConvertQuoteInput{QuoteID: "q-1", WarehouseID: "wh-1"})
+
+	require.NoError(t, err)
+	line := orders.in.LineItems[0]
+	assert.Equal(t, &low, line.VATCodeID)
+	assert.Equal(t, &account, line.LedgerAccountID)
+	assert.Equal(t, int64(999), line.TotalTaxMinorUnits, "9% inside 121.00 x 10, not the product's 21%")
+}

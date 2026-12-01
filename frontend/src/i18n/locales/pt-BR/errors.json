@@ -592,5 +592,6 @@
   "WORKFLOW_INVALID_REMINDERS": "Os lembretes começam de 1 a 365 dias após o vencimento, vêm com 1 a 365 dias de intervalo e são de 1 a 10.",
   "WORKFLOW_SUBJECT_TOO_LONG": "O assunto de um lembrete é uma linha de no máximo 200 caracteres.",
   "LAYOUT_NAME_TAKEN": "Outro layout para este tipo já tem este nome.",
-  "LAYOUT_WRONG_KIND": "Esse layout é para outro tipo de documento."
+  "LAYOUT_WRONG_KIND": "Esse layout é para outro tipo de documento.",
+  "LINE_CATEGORY_NOT_REVENUE": "A categoria de uma linha deve ser uma das suas contas de receita."
 }

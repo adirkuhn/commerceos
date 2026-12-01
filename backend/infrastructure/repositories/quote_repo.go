@@ -53,6 +53,7 @@ type quoteLineModel struct {
 	UnitPriceMinorUnits int64   `gorm:"column:unit_price_minor_units"`
 	Description         string  `gorm:"column:description"`
 	VATCodeID           *string `gorm:"column:vat_code_id"`
+	LedgerAccountID     *string `gorm:"column:ledger_account_id"`
 }
 
 func (quoteLineModel) TableName() string { return "quote_lines" }
@@ -121,7 +122,7 @@ func (r *QuoteRepo) FindByID(ctx context.Context, id string) (*quotes.Quote, err
 	q.Lines = make([]quotes.Line, len(lines))
 	for i, l := range lines {
 		q.Lines[i] = quotes.Line{ProductID: emptyIfNil(l.ProductID), SKUID: emptyIfNil(l.SKUID), Quantity: l.Quantity, UnitPriceMinorUnits: l.UnitPriceMinorUnits,
-			Description: l.Description, VATCodeID: l.VATCodeID}
+			Description: l.Description, VATCodeID: l.VATCodeID, LedgerAccountID: l.LedgerAccountID}
 	}
 	return q, nil
 }
@@ -276,10 +277,11 @@ func (r *QuoteRepo) insertLines(tx *gorm.DB, q *quotes.Quote) error {
 		lines[i] = quoteLineModel{
 			QuoteID: q.ID, TenantID: q.TenantID, Position: i, ProductID: nonEmpty(l.ProductID), SKUID: nonEmpty(l.SKUID),
 			Quantity: l.Quantity, UnitPriceMinorUnits: l.UnitPriceMinorUnits, Description: l.Description, VATCodeID: l.VATCodeID,
+			LedgerAccountID: l.LedgerAccountID,
 		}
 	}
 	if err := tx.Create(&lines).Error; err != nil {
-		return fmt.Errorf("quoteRepo: lines: %w", err)
+		return fmt.Errorf("quoteRepo: lines: %w", lineCategoryError(err))
 	}
 	return nil
 }

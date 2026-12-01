@@ -109,7 +109,8 @@ func bindRecurring(c *gin.Context) (invoices.RecurringInput, bool) {
 	}
 	for _, l := range req.Lines {
 		vatID := l.VatCodeId
-		in.Lines = append(in.Lines, invoices.RecurringLine{Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor, VATCodeID: &vatID})
+		in.Lines = append(in.Lines, invoices.RecurringLine{Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor, VATCodeID: &vatID,
+			LedgerAccountID: l.LedgerAccountId})
 	}
 	return in, true
 }
@@ -117,7 +118,8 @@ func bindRecurring(c *gin.Context) (invoices.RecurringInput, bool) {
 func toGenRecurring(r invoices.Recurring) geninvoices.RecurringInvoice {
 	lines := make([]geninvoices.RecurringLine, len(r.Lines))
 	for i, l := range r.Lines {
-		lines[i] = geninvoices.RecurringLine{Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor, VatCodeId: deref(l.VATCodeID)}
+		lines[i] = geninvoices.RecurringLine{Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor, VatCodeId: deref(l.VATCodeID),
+			LedgerAccountId: l.LedgerAccountID}
 	}
 	out := geninvoices.RecurringInvoice{Id: r.ID, CustomerId: r.CustomerID, CustomerName: r.CustomerName, Reference: r.Reference, Currency: r.Currency,
 		PricesIncludeTax: r.PricesIncludeTax, Language: r.Language, PaymentTermDays: r.PaymentTermDays, WorkflowId: r.WorkflowID, Notes: r.Notes, LayoutId: r.LayoutID,

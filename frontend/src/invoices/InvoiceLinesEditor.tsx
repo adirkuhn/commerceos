@@ -2,7 +2,9 @@ import clsx from 'clsx'
 import { Plus, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Money } from '../format/amountVisibility'
-import type { VatCode } from '../bookkeeping/types'
+import type { LedgerAccount, VatCode } from '../bookkeeping/types'
+import { LineCategoryPicker } from '../documents/lines/LineCategoryPicker'
+import { LineVatPicker } from '../documents/lines/LineVatPicker'
 import { lineAmount, parseMinor, parseQuantity } from './numbers'
 import { newLine, type DraftErrors, type DraftLine } from './draft'
 
@@ -13,14 +15,16 @@ const cell = 'w-full px-2 py-1.5 text-sm rounded-md bg-transparent border border
 // stacks: description; quantity, price and amount; then VAT.
 export const invoiceLineGrid = 'grid grid-cols-[5rem_minmax(0,1fr)_minmax(0,1fr)_2rem] sm:grid-cols-[minmax(0,1fr)_5rem_7rem_9rem_7rem_2rem] gap-x-2 gap-y-1 items-start'
 
-export function InvoiceLinesEditor({ lines, onChange, vatCodes, currency, errors }: {
+export function InvoiceLinesEditor({ lines, onChange, vatCodes, accounts = [], currency, errors }: {
   lines: DraftLine[]
   onChange: (lines: DraftLine[]) => void
   vatCodes: VatCode[]
+  // Revenue accounts to book a line to; none (bookkeeping off): no category.
+  accounts?: LedgerAccount[]
   currency: string
   errors: DraftErrors['lines']
 }) {
-  const { t } = useTranslation('invoices')
+  const { t } = useTranslation(['invoices', 'documents'])
   const set = (key: string, patch: Partial<DraftLine>) => onChange(lines.map(l => (l.key === key ? { ...l, ...patch } : l)))
 
   return (
@@ -44,6 +48,12 @@ export function InvoiceLinesEditor({ lines, onChange, vatCodes, currency, errors
             <div className="col-span-4 sm:col-span-1">
               <textarea rows={1} aria-label={`${t('editor.description')} ${n}`} value={l.description} placeholder={t('editor.description')}
                 onChange={e => set(l.key, { description: e.target.value })} className={clsx(cell, 'resize-y min-h-[2.1rem]')} />
+              {accounts.length > 0 && (
+                <div className="px-1">
+                  <LineCategoryPicker accounts={accounts} value={l.ledgerAccountId} label={t('documents:linePicker.categoryOf', { n })}
+                    onChange={id => set(l.key, { ledgerAccountId: id })} />
+                </div>
+              )}
             </div>
             <input inputMode="decimal" aria-label={`${t('editor.quantity')} ${n}`} value={l.quantity}
               aria-invalid={bad.includes('quantity') || undefined}
@@ -53,11 +63,10 @@ export function InvoiceLinesEditor({ lines, onChange, vatCodes, currency, errors
               aria-invalid={bad.includes('unitPrice') || undefined}
               onChange={e => set(l.key, { unitPrice: e.target.value })}
               className={clsx(cell, 'text-right tabular-nums', bad.includes('unitPrice') && 'border-danger')} />
-            <select aria-label={`${t('editor.vat')} ${n}`} value={l.vatCodeId ?? ''} onChange={e => set(l.key, { vatCodeId: e.target.value || null })}
-              className={clsx(cell, 'col-span-4 order-last sm:col-span-1 sm:order-none', !l.vatCodeId && 'text-ink-4')}>
-              <option value="">{t('editor.noVat')}</option>
-              {vatCodes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
+            <div className="col-span-4 order-last sm:col-span-1 sm:order-none">
+              <LineVatPicker codes={vatCodes} value={l.vatCodeId} label={`${t('editor.vat')} ${n}`}
+                onChange={id => set(l.key, { vatCodeId: id })} className={cell} />
+            </div>
             <p className="py-2 px-2 text-right tabular-nums text-sm text-ink">
               {qty !== null && price !== null ? <Money minor={lineAmount(qty, price)} currency={currency} /> : <span className="text-danger text-xs">{t('editor.badNumber')}</span>}
             </p>

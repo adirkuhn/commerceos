@@ -13,6 +13,9 @@ var (
 	ErrUnknownScheme  = errs.New("CHART_UNKNOWN_SCHEME", "unknown chart of accounts")
 	ErrUnknownSection = errs.New("CHART_UNKNOWN_SECTION", "unknown section of the chart of accounts")
 	ErrAlreadySetUp   = errs.New("CHART_ALREADY_SET_UP", "the chart of accounts is already set up")
+	// ErrNotRevenue: a line's category must be one of the shop's revenue
+	// accounts.
+	ErrNotRevenue = errs.New("LINE_CATEGORY_NOT_REVENUE", "a line's category is one of the shop's revenue accounts")
 )
 
 // Type groups accounts on the balance sheet and the profit and loss

@@ -592,5 +592,6 @@
   "WORKFLOW_INVALID_REMINDERS": "Reminders start 1 to 365 days after the due date, come 1 to 365 days apart, and number 1 to 10.",
   "WORKFLOW_SUBJECT_TOO_LONG": "A reminder's subject is one line of at most 200 characters.",
   "LAYOUT_NAME_TAKEN": "Another layout for this type already has this name.",
-  "LAYOUT_WRONG_KIND": "That layout is for another type of document."
+  "LAYOUT_WRONG_KIND": "That layout is for another type of document.",
+  "LINE_CATEGORY_NOT_REVENUE": "A line's category must be one of your revenue accounts."
 }

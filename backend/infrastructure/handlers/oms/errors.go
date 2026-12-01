@@ -9,6 +9,7 @@ import (
 
 	invDomain "github.com/adirkuhn/commerceos/domain/inventory"
 	"github.com/adirkuhn/commerceos/domain/layouts"
+	"github.com/adirkuhn/commerceos/domain/ledger"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
@@ -25,7 +26,7 @@ func mapError(c *gin.Context, err error) error {
 		errors.Is(err, omsDomain.ErrPackScanNotFound):
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
 	case errors.Is(err, layouts.ErrNotFound), errors.Is(err, layouts.ErrWrongKind), errors.Is(err, omsDomain.ErrEmptyLineItems), errors.Is(err, omsDomain.ErrDraftContent), errors.Is(err, omsDomain.ErrDraftTooLarge), errors.Is(err, omsDomain.ErrFreeLineNeedsName), errors.Is(err, omsDomain.ErrLineNeedsSKU),
-		errors.Is(err, invDomain.ErrInsufficientStock),
+		errors.Is(err, ledger.ErrNotRevenue), errors.Is(err, invDomain.ErrInsufficientStock),
 		errors.Is(err, invDomain.ErrInvalidQuantity), errors.Is(err, omsDomain.ErrLineItemNotOnOrder),
 		errors.Is(err, omsDomain.ErrOrderNotStockReducing),
 		errors.Is(err, omsDomain.ErrPickingSessionNotActive), errors.Is(err, omsDomain.ErrOrderAlreadyFulfilled),

@@ -27,7 +27,8 @@
     "quantity": "Quantidade da linha livre {{n}}",
     "price": "Preço da linha livre {{n}}",
     "remove": "Remover linha livre {{n}}",
-    "notStocked": "Sem estoque, não separado"
+    "notStocked": "Sem estoque, não separado",
+    "category": "Categoria da linha livre {{n}}"
   },
   "autosave": {
     "pending": "Alterações ainda não salvas",
@@ -80,5 +81,19 @@
     "order": "Confirmação de pedido",
     "invoice": "Fatura",
     "creditNote": "Nota de crédito"
+  },
+  "linePicker": {
+    "category": "Categoria",
+    "findCategory": "Buscar categoria",
+    "salesDefault": "{{name}} (padrão)",
+    "standard": "Padrão",
+    "findVat": "Buscar alíquota de IVA",
+    "pickVat": "Escolha o IVA",
+    "productVat": "{{rate}} (do produto)",
+    "noMatches": "Nada encontrado",
+    "vatOf": "IVA da linha {{n}}",
+    "categoryOf": "Categoria da linha {{n}}",
+    "vatOfProduct": "IVA de {{name}}",
+    "categoryOfProduct": "Categoria de {{name}}"
   }
 }

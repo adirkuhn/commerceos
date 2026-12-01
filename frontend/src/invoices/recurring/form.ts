@@ -40,7 +40,8 @@ export function formFrom(r: RecurringInvoice | null, language: string, today = n
     notes: r.notes, layoutId: r.layout_id, every: String(r.every), unit: r.unit, startDate: r.start_date, endDate: r.end_date ?? '',
     autoSend: r.auto_send, workflowId: r.workflow_id ?? null,
     lines: r.lines.map((l, i) => ({ key: `rec-${i}`, description: l.description, quantity: formatQuantity(l.quantity_milli, language),
-      unitPrice: (l.unit_price_minor / 100).toFixed(2), vatCodeId: l.vat_code_id, productId: null, skuId: null })),
+      unitPrice: (l.unit_price_minor / 100).toFixed(2), vatCodeId: l.vat_code_id, productId: null, skuId: null,
+      ledgerAccountId: l.ledger_account_id ?? null })),
   }
 }
 
@@ -64,7 +65,8 @@ export function toRecurringInput(f: RecurringForm, today = new Date()): { input:
       customer_id: f.customer!.id, reference: f.reference.trim(), prices_include_tax: f.pricesIncludeTax, notes: f.notes, layout_id: f.layoutId,
       every, unit: f.unit, start_date: f.startDate, end_date: f.endDate || null, auto_send: f.autoSend,
       workflow_id: f.workflowId,
-      lines: typed.map(l => ({ description: l.description.trim(), quantity_milli: parseQuantity(l.quantity)!, unit_price_minor: parseMinor(l.unitPrice || '0')!, vat_code_id: l.vatCodeId! })),
+      lines: typed.map(l => ({ description: l.description.trim(), quantity_milli: parseQuantity(l.quantity)!, unit_price_minor: parseMinor(l.unitPrice || '0')!, vat_code_id: l.vatCodeId!,
+        ledger_account_id: l.ledgerAccountId })),
     },
   }
 }

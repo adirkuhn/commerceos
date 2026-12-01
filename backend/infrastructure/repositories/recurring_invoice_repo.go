@@ -46,13 +46,14 @@ type recurringModel struct {
 func (recurringModel) TableName() string { return "recurring_invoices" }
 
 type recurringLineModel struct {
-	RecurringID    string  `gorm:"column:recurring_invoice_id;primaryKey"`
-	TenantID       string  `gorm:"column:tenant_id"`
-	Position       int     `gorm:"column:position;primaryKey"`
-	Description    string  `gorm:"column:description"`
-	QuantityMilli  int64   `gorm:"column:quantity_milli"`
-	UnitPriceMinor int64   `gorm:"column:unit_price_minor"`
-	VATCodeID      *string `gorm:"column:vat_code_id"`
+	RecurringID     string  `gorm:"column:recurring_invoice_id;primaryKey"`
+	TenantID        string  `gorm:"column:tenant_id"`
+	Position        int     `gorm:"column:position;primaryKey"`
+	Description     string  `gorm:"column:description"`
+	QuantityMilli   int64   `gorm:"column:quantity_milli"`
+	UnitPriceMinor  int64   `gorm:"column:unit_price_minor"`
+	VATCodeID       *string `gorm:"column:vat_code_id"`
+	LedgerAccountID *string `gorm:"column:ledger_account_id"`
 }
 
 func (recurringLineModel) TableName() string { return "recurring_invoice_lines" }
@@ -163,10 +164,10 @@ func (r *RecurringInvoiceRepo) insertLines(tx *gorm.DB, rec *invoices.Recurring)
 	lines := make([]recurringLineModel, len(rec.Lines))
 	for i, l := range rec.Lines {
 		lines[i] = recurringLineModel{RecurringID: rec.ID, TenantID: rec.TenantID, Position: i, Description: l.Description,
-			QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor, VATCodeID: l.VATCodeID}
+			QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor, VATCodeID: l.VATCodeID, LedgerAccountID: l.LedgerAccountID}
 	}
 	if err := tx.Create(&lines).Error; err != nil {
-		return fmt.Errorf("recurringInvoiceRepo: lines: %w", err)
+		return fmt.Errorf("recurringInvoiceRepo: lines: %w", lineCategoryError(err))
 	}
 	return nil
 }
@@ -205,7 +206,7 @@ func (r *RecurringInvoiceRepo) withLines(tx *gorm.DB, rows []recurringModel) ([]
 	byID := map[string][]invoices.RecurringLine{}
 	for _, l := range lines {
 		byID[l.RecurringID] = append(byID[l.RecurringID], invoices.RecurringLine{Description: l.Description, QuantityMilli: l.QuantityMilli,
-			UnitPriceMinor: l.UnitPriceMinor, VATCodeID: l.VATCodeID})
+			UnitPriceMinor: l.UnitPriceMinor, VATCodeID: l.VATCodeID, LedgerAccountID: l.LedgerAccountID})
 	}
 	for i, m := range rows {
 		out[i] = invoices.Recurring{ID: m.ID, TenantID: m.TenantID, CustomerID: m.CustomerID, CustomerName: names[m.CustomerID], Reference: m.Reference, Currency: m.Currency,

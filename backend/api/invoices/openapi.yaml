@@ -585,6 +585,7 @@ components:
         vat_code_id: { type: string, nullable: true, description: 'One of the shop''s sales VAT codes; needed to issue.' }
         product_id: { type: string, nullable: true }
         sku_id: { type: string, nullable: true }
+        ledger_account_id: { type: string, nullable: true, description: "The line's category: one of the shop's revenue accounts (null: the sales account). 422 LINE_CATEGORY_NOT_REVENUE otherwise." }
 
     DraftInput:
       type: object
@@ -647,7 +648,7 @@ components:
 
     Line:
       type: object
-      required: [id, description, quantity_milli, unit_price_minor, vat_code_id, vat_rate_basis_points, product_id, sku_id, amount_minor]
+      required: [id, description, quantity_milli, unit_price_minor, vat_code_id, vat_rate_basis_points, product_id, sku_id, ledger_account_id, amount_minor]
       properties:
         id: { type: string }
         description: { type: string }
@@ -657,6 +658,7 @@ components:
         vat_rate_basis_points: { type: integer, description: The VAT code's rate as kept on the invoice. }
         product_id: { type: string, nullable: true }
         sku_id: { type: string, nullable: true }
+        ledger_account_id: { type: string, nullable: true, description: "The line's category: one of the shop's revenue accounts (null: the sales account). 422 LINE_CATEGORY_NOT_REVENUE otherwise." }
         amount_minor: { type: integer, format: int64, description: Quantity x unit price, rounded. }
 
     RateTotal:
@@ -745,6 +747,7 @@ components:
         quantity_milli: { type: integer, format: int64 }
         unit_price_minor: { type: integer, format: int64 }
         vat_code_id: { type: string }
+        ledger_account_id: { type: string, nullable: true, description: "The line's category: one of the shop's revenue accounts (null: the sales account). 422 LINE_CATEGORY_NOT_REVENUE otherwise." }
 
     RecurringInvoiceInput:
       type: object

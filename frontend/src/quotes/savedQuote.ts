@@ -12,6 +12,7 @@ export function savedQuoteParams(q: SavedQuote): Record<string, string> {
   if (q.discount_basis_points) params.discount = String(q.discount_basis_points / 100)
   const lines = encodeQuoteLines(q.lines.filter(l => l.sku_id).map(l => ({
     productId: l.product_id, skuId: l.sku_id, quantity: l.quantity, unitPrice: l.unit_price_minor_units,
+    ...(l.vat_code_id && { vatCodeId: l.vat_code_id }), ...(l.ledger_account_id && { ledgerAccountId: l.ledger_account_id }),
   })))
   if (lines) params.lines = lines
   return params
@@ -31,13 +32,14 @@ export interface EditorFreeLine extends FreeLineValue {
 let freeKey = 0
 export function newFreeLine(vatCodeId: string | null): EditorFreeLine {
   freeKey += 1
-  return { key: `free-${freeKey}`, description: '', quantity: 1, unitPrice: 0, vatCodeId }
+  return { key: `free-${freeKey}`, description: '', quantity: 1, unitPrice: 0, vatCodeId, ledgerAccountId: null }
 }
 
 /** A saved quote's free lines, for the editor. */
 export function freeLinesOf(q: SavedQuote): EditorFreeLine[] {
   return q.lines.filter(l => !l.sku_id).map(l => ({
     ...newFreeLine(l.vat_code_id ?? null), description: l.description ?? '', quantity: l.quantity, unitPrice: l.unit_price_minor_units,
+    ledgerAccountId: l.ledger_account_id ?? null,
   }))
 }
 
@@ -77,9 +79,15 @@ export function buildQuoteInput(
   const out = lines.flatMap(l => {
     const row = rowBySku.get(l.skuId)
     const price = l.unitPrice ?? (row ? quotedListPrice(row, discountPercent, shopPricesIncludeTax, details.pricesIncludeTax) : undefined)
-    return price === undefined ? [] : [{ product_id: l.productId, sku_id: l.skuId, quantity: l.quantity, unit_price_minor_units: price }]
+    return price === undefined ? [] : [{
+      product_id: l.productId, sku_id: l.skuId, quantity: l.quantity, unit_price_minor_units: price,
+      ...(l.vatCodeId && { vat_code_id: l.vatCodeId }), ...(l.ledgerAccountId && { ledger_account_id: l.ledgerAccountId }),
+    }]
   })
-  const free = freeLines.map(l => ({ description: l.description.trim(), vat_code_id: l.vatCodeId, quantity: l.quantity, unit_price_minor_units: l.unitPrice }))
+  const free = freeLines.map(l => ({
+    description: l.description.trim(), vat_code_id: l.vatCodeId, quantity: l.quantity, unit_price_minor_units: l.unitPrice,
+    ...(l.ledgerAccountId && { ledger_account_id: l.ledgerAccountId }),
+  }))
   const all = [...out, ...free]
   const currency = lines.map(l => rowBySku.get(l.skuId)?.currency_code).find(Boolean) ?? (all.length ? fallbackCurrency : undefined)
   return {
@@ -95,15 +103,21 @@ export function savedQuoteInput(q: SavedQuote): QuoteInput {
     prices_include_tax: q.prices_include_tax, discount_basis_points: q.discount_basis_points, currency_code: q.currency_code || undefined,
     layout_id: q.layout_id ?? null,
     lines: q.lines.map(l => l.sku_id
-      ? { product_id: l.product_id, sku_id: l.sku_id, quantity: l.quantity, unit_price_minor_units: l.unit_price_minor_units }
-      : { description: l.description ?? '', vat_code_id: l.vat_code_id ?? null, quantity: l.quantity, unit_price_minor_units: l.unit_price_minor_units }),
+      ? {
+        product_id: l.product_id, sku_id: l.sku_id, quantity: l.quantity, unit_price_minor_units: l.unit_price_minor_units,
+        ...(l.vat_code_id && { vat_code_id: l.vat_code_id }), ...(l.ledger_account_id && { ledger_account_id: l.ledger_account_id }),
+      }
+      : {
+        description: l.description ?? '', vat_code_id: l.vat_code_id ?? null, quantity: l.quantity, unit_price_minor_units: l.unit_price_minor_units,
+        ...(l.ledger_account_id && { ledger_account_id: l.ledger_account_id }),
+      }),
   }
 }
 
 /** Unsaved changes check; currency follows the lines, so it's left out. */
 export function isSameQuote(a: QuoteInput, b: QuoteInput): boolean {
   const key = (q: QuoteInput) => JSON.stringify([q.reference_text, q.customer_id ?? null, q.quote_date, q.valid_until, q.prices_include_tax, q.discount_basis_points, q.layout_id ?? null,
-    q.lines.map(l => [l.product_id ?? '', l.sku_id ?? '', l.description ?? '', l.vat_code_id ?? null, l.quantity, l.unit_price_minor_units])])
+    q.lines.map(l => [l.product_id ?? '', l.sku_id ?? '', l.description ?? '', l.vat_code_id ?? null, l.ledger_account_id ?? null, l.quantity, l.unit_price_minor_units])])
   return key(a) === key(b)
 }
 

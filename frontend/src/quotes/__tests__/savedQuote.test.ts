@@ -112,12 +112,12 @@ describe('free lines', () => {
 
   it('stay out of the URL and come back as the editor\'s free lines', () => {
     expect(savedQuoteParams(withFree).lines).toBe('p-a.a.10.875,p-b.b.0.1200')
-    expect(freeLinesOf(withFree)).toEqual([{ key: expect.any(String), description: 'Installation', quantity: 1, unitPrice: 5000, vatCodeId: 'vat-21' }])
+    expect(freeLinesOf(withFree)).toEqual([{ key: expect.any(String), description: 'Installation', quantity: 1, unitPrice: 5000, vatCodeId: 'vat-21', ledgerAccountId: null }])
   })
 
   it('are saved after the product lines, with their description and VAT code', () => {
     const input = buildQuoteInput(details(), 0, [], new Map(), true, 'EUR',
-      [{ key: 'f1', description: ' Installation ', quantity: 1, unitPrice: 5000, vatCodeId: 'vat-21' }])
+      [{ key: 'f1', description: ' Installation ', quantity: 1, unitPrice: 5000, vatCodeId: 'vat-21', ledgerAccountId: null }])
     expect(input.lines).toEqual([{ description: 'Installation', vat_code_id: 'vat-21', quantity: 1, unit_price_minor_units: 5000 }])
     expect(input.currency_code).toBe('EUR')
   })
@@ -146,5 +146,31 @@ describe('notSavableYet', () => {
   it('waits for a free line to have a description and a VAT code', () => {
     expect(notSavableYet([], rows, [free({ description: '  ' })])).toBe('freeLineIncomplete')
     expect(notSavableYet([], rows, [free({ vatCodeId: null })])).toBe('freeLineIncomplete')
+  })
+})
+
+describe('a line\'s own VAT code and category', () => {
+  const withOwn: SavedQuote = {
+    ...saved,
+    lines: [
+      { product_id: 'p-a', sku_id: 'a', vat_code_id: 'v21', ledger_account_id: 'acc-1', quantity: 1, unit_price_minor_units: 875, line_total_minor_units: 875 },
+      { product_id: '', sku_id: '', description: 'Delivery', vat_code_id: 'v9', ledger_account_id: 'acc-2', quantity: 1, unit_price_minor_units: 500, line_total_minor_units: 500 },
+    ],
+  }
+
+  it('travel through the URL and the editor and are saved', () => {
+    expect(savedQuoteParams(withOwn).lines).toBe('p-a.a.1.875;v=v21;c=acc-1')
+    const free = freeLinesOf(withOwn)
+    expect(free[0].ledgerAccountId).toBe('acc-2')
+    const input = buildQuoteInput(details(), 0, [{ productId: 'p-a', skuId: 'a', quantity: 1, unitPrice: 875, vatCodeId: 'v21', ledgerAccountId: 'acc-1' }],
+      new Map([['a', row('a', 875)]]), true, 'EUR', free)
+    expect(input.lines[0]).toEqual({ product_id: 'p-a', sku_id: 'a', quantity: 1, unit_price_minor_units: 875, vat_code_id: 'v21', ledger_account_id: 'acc-1' })
+    expect(input.lines[1]).toMatchObject({ description: 'Delivery', vat_code_id: 'v9', ledger_account_id: 'acc-2' })
+  })
+
+  it('a changed category is an unsaved change', () => {
+    const changed = { ...withOwn, lines: [{ ...withOwn.lines[0], ledger_account_id: 'acc-3' }, withOwn.lines[1]] }
+    expect(isSameQuote(savedQuoteInput(withOwn), savedQuoteInput(withOwn))).toBe(true)
+    expect(isSameQuote(savedQuoteInput(withOwn), savedQuoteInput(changed))).toBe(false)
   })
 })

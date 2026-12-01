@@ -1357,7 +1357,8 @@ components:
         # unlinked.
         sku_id: { type: string, nullable: true }
         free_line: { type: boolean, description: Billed only; never stocked, picked or matched to a SKU. }
-        vat_code_id: { type: string, nullable: true, description: The VAT code the line was taxed under (a free line's own; a product's at the time of sale). }
+        vat_code_id: { type: string, nullable: true, description: "The VAT code the line was taxed under (a free line's own; the one chosen on the line, else the product's at the time of sale)." }
+        ledger_account_id: { type: string, nullable: true, description: "The line's category: the revenue account it is booked to; null the sales account." }
         name: { type: string }
         sku_code: { type: string }
         barcode: { type: string }
@@ -1716,7 +1717,8 @@ components:
           description: >-
             A line with no product (name is what is billed, such as
             "Installation"): never stocked, picked or matched to a SKU.
-        vat_code_id: { type: string, nullable: true, description: The sales VAT code of a free line. }
+        vat_code_id: { type: string, nullable: true, description: "The sales VAT code of a free line; on a product line, the code chosen over the product's (null: the product's). The amounts are priced at it." }
+        ledger_account_id: { type: string, nullable: true, description: "The line's category: one of the shop's revenue accounts; null the sales account. 422 LINE_CATEGORY_NOT_REVENUE otherwise." }
         name: { type: string }
         sku_code: { type: string }
         quantity: { type: integer, format: int64 }

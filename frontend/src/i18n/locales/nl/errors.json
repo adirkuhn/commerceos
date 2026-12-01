@@ -592,5 +592,6 @@
   "WORKFLOW_INVALID_REMINDERS": "Herinneringen beginnen 1 tot 365 dagen na de vervaldatum, komen 1 tot 365 dagen na elkaar, en het zijn er 1 tot 10.",
   "WORKFLOW_SUBJECT_TOO_LONG": "Het onderwerp van een herinnering is één regel van maximaal 200 tekens.",
   "LAYOUT_NAME_TAKEN": "Een andere opmaak voor deze soort document heeft al deze naam.",
-  "LAYOUT_WRONG_KIND": "Die opmaak is voor een ander soort document."
+  "LAYOUT_WRONG_KIND": "Die opmaak is voor een ander soort document.",
+  "LINE_CATEGORY_NOT_REVENUE": "De categorie van een regel moet een van je omzetrekeningen zijn."
 }

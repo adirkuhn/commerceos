@@ -274,3 +274,40 @@ func TestFromOrder_ShippingIsWordedInTheInvoiceLanguage(t *testing.T) {
 	assert.Equal(t, "Verzending", inv.Lines[2].Description)
 	assert.Equal(t, "Toeslag", inv.Lines[3].Description, "a fee without its own label")
 }
+
+func TestFromOrder_KeepsEachLinesVATCodeAndCategory(t *testing.T) {
+	d := orderDeps()
+	d.orders.order.ShippingTotalMinorUnits, d.orders.order.TaxTotalMinorUnits = 0, 0
+	d.orders.lines = []oms.SalesOrderLineItem{
+		{Name: "Consulting", Quantity: 1, TotalMinorUnits: 5000, VATCodeID: str("sales_reverse"), LedgerAccountID: str("acc-services")},
+	}
+
+	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
+
+	require.NoError(t, err)
+	require.Len(t, inv.Lines, 1)
+	assert.Equal(t, "sales_reverse", *inv.Lines[0].VATCodeID, "the order line's own code, not the nearest 0% one")
+	assert.Equal(t, "acc-services", *inv.Lines[0].LedgerAccountID)
+}
+
+func TestFromOrder_ALineTaxedAtAnotherRateThanItsCodeFallsBackToTheAmounts(t *testing.T) {
+	d := orderDeps()
+	d.orders.order.ShippingTotalMinorUnits, d.orders.order.TaxTotalMinorUnits = 0, 225
+	d.orders.lines = []oms.SalesOrderLineItem{{Name: "Coffee beans", Quantity: 2, TotalMinorUnits: 2500, TotalTaxMinorUnits: 225, VATCodeID: str("sales_high")}}
+
+	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
+
+	require.NoError(t, err)
+	assert.Equal(t, "sales_low", *inv.Lines[0].VATCodeID, "the amounts say 9%")
+}
+
+func TestCreateDraft_KeepsALinesCategory(t *testing.T) {
+	d := newDeps()
+	line := coffee()
+	line.LedgerAccountID = str("acc-food")
+
+	inv, err := d.service(t).CreateDraft(shopCtx(), appinvoices.DraftInput{CustomerID: str("cust-1"), Lines: []appinvoices.LineInput{line}})
+
+	require.NoError(t, err)
+	assert.Equal(t, "acc-food", *inv.Lines[0].LedgerAccountID)
+}

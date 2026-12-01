@@ -26,6 +26,8 @@ export interface InvoiceLine {
   vat_rate_basis_points: number
   product_id: string | null
   sku_id: string | null
+  // The revenue account it is booked to; null the sales account.
+  ledger_account_id: string | null
   amount_minor: number
 }
 
@@ -124,6 +126,7 @@ export interface LineInput {
   vat_code_id: string | null
   product_id?: string | null
   sku_id?: string | null
+  ledger_account_id?: string | null
 }
 
 // A draft as a whole; left-out fields take the customer's, then the

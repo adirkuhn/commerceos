@@ -29,8 +29,14 @@ type CreateSalesOrderLineItemInput struct {
 	TotalIncludesTax bool
 	// FreeLine is a line with no product, billed under Name and taxed at
 	// VATCodeID (see SalesOrderLineItem.FreeLine); SKUID stays empty.
-	FreeLine  bool
+	FreeLine bool
+	// VATCodeID is a free line's VAT code; on a product line it is the
+	// code chosen over the SKU's (nil: the SKU's). The amounts above are
+	// already priced at it.
 	VATCodeID *string
+	// LedgerAccountID is the line's category (a revenue account); nil
+	// books it to the sales account.
+	LedgerAccountID *string
 }
 
 // CreateSalesOrderInput is what staff fill in from the admin UI for a
@@ -241,7 +247,7 @@ func (uc *CreateSalesOrderUseCase) Execute(ctx context.Context, in CreateSalesOr
 }
 
 // newOrderLineItem is a line as the admin form sent it, with the SKU's tax
-// class snapshotted. Best-effort only: unlike the POS/Woo paths, this has
+// class snapshotted unless the line chose its own VAT code. Best-effort only: unlike the POS/Woo paths, this has
 // never validated SKUID against the skus table (the FK constraint is the
 // only thing that ever has) -- a lookup failure here must not turn into a
 // new way for an order write to fail. VATCodeID just stays nil (see its
@@ -253,12 +259,14 @@ func newOrderLineItem(ctx context.Context, skuRepo skuLookupRepo, orderID string
 			PriceMinorUnits: li.PriceMinorUnits, SubtotalMinorUnits: li.SubtotalMinorUnits,
 			SubtotalTaxMinorUnits: li.SubtotalTaxMinorUnits, TotalMinorUnits: li.TotalMinorUnits,
 			TotalTaxMinorUnits: li.TotalTaxMinorUnits, TotalIncludesTax: li.TotalIncludesTax, VATCodeID: li.VATCodeID,
-			FreeLine: true, CreatedAt: now,
+			LedgerAccountID: li.LedgerAccountID, FreeLine: true, CreatedAt: now,
 		}
 	}
-	var vatCodeID *string
-	if sku, err := skuRepo.FindByID(ctx, li.SKUID); err == nil {
-		vatCodeID = sku.VATCodeID
+	vatCodeID := li.VATCodeID
+	if vatCodeID == nil {
+		if sku, err := skuRepo.FindByID(ctx, li.SKUID); err == nil {
+			vatCodeID = sku.VATCodeID
+		}
 	}
 	skuID := li.SKUID
 	return omsDomain.SalesOrderLineItem{
@@ -266,7 +274,8 @@ func newOrderLineItem(ctx context.Context, skuRepo skuLookupRepo, orderID string
 		Name: li.Name, SKUCode: li.SKUCode, Quantity: li.Quantity,
 		PriceMinorUnits: li.PriceMinorUnits, SubtotalMinorUnits: li.SubtotalMinorUnits,
 		SubtotalTaxMinorUnits: li.SubtotalTaxMinorUnits, TotalMinorUnits: li.TotalMinorUnits,
-		TotalTaxMinorUnits: li.TotalTaxMinorUnits, TotalIncludesTax: li.TotalIncludesTax, VATCodeID: vatCodeID, CreatedAt: now,
+		TotalTaxMinorUnits: li.TotalTaxMinorUnits, TotalIncludesTax: li.TotalIncludesTax, VATCodeID: vatCodeID,
+		LedgerAccountID: li.LedgerAccountID, CreatedAt: now,
 	}
 }
 

@@ -22,6 +22,7 @@ import (
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/outbox"
 	"github.com/adirkuhn/commerceos/domain/layouts"
+	"github.com/adirkuhn/commerceos/domain/ledger"
 	"github.com/adirkuhn/commerceos/domain/quotes"
 	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
 	omshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/oms"
@@ -300,6 +301,10 @@ func bindInput(c *gin.Context) (quotes.Input, bool) {
 			id := l.VatCodeId.String()
 			line.VATCodeID = &id
 		}
+		if l.LedgerAccountId != nil {
+			id := l.LedgerAccountId.String()
+			line.LedgerAccountID = &id
+		}
 		in.Lines[i] = line
 	}
 	return in, true
@@ -319,7 +324,7 @@ func toGenQuote(q *quotes.Quote) genquotes.Quote {
 	lines := make([]genquotes.QuoteLine, len(q.Lines))
 	for i, l := range q.Lines {
 		lines[i] = genquotes.QuoteLine{
-			ProductId: l.ProductID, SkuId: l.SKUID, Description: l.Description, VatCodeId: l.VATCodeID, Quantity: l.Quantity,
+			ProductId: l.ProductID, SkuId: l.SKUID, Description: l.Description, VatCodeId: l.VATCodeID, LedgerAccountId: l.LedgerAccountID, Quantity: l.Quantity,
 			UnitPriceMinorUnits: l.UnitPriceMinorUnits, LineTotalMinorUnits: l.Quantity * l.UnitPriceMinorUnits,
 		}
 	}
@@ -378,7 +383,8 @@ func mapError(c *gin.Context, err error) error {
 		errors.Is(err, quotes.ErrInvalidLine), errors.Is(err, quotes.ErrDuplicateLine), errors.Is(err, quotes.ErrTooManyLines),
 		errors.Is(err, quotes.ErrLineUnavailable), errors.Is(err, quotes.ErrNothingToOrder),
 		errors.Is(err, quotes.ErrAlreadyFinal), errors.Is(err, quotes.ErrEmptyQuote), errors.Is(err, quotes.ErrQuoteIsDraft),
-		errors.Is(err, layouts.ErrNotFound), errors.Is(err, layouts.ErrWrongKind), errors.Is(err, omsDomain.ErrEmptyLineItems):
+		errors.Is(err, layouts.ErrNotFound), errors.Is(err, layouts.ErrWrongKind), errors.Is(err, omsDomain.ErrEmptyLineItems),
+		errors.Is(err, ledger.ErrNotRevenue):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	default:
 		log.Printf("quotes: unhandled error: %v", err)

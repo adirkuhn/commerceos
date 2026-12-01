@@ -151,11 +151,10 @@ func (uc *ConvertQuoteToSalesOrderUseCase) buildOrder(ctx context.Context, in Co
 	amounts := make([]omsDomain.LineAmounts, 0, len(ordered))
 	for _, l := range ordered {
 		if l.IsFree() {
-			rate, _ := vat.RateOf(codes, l.VATCodeID)
-			a := omsDomain.PriceLine(l.Quantity, l.UnitPriceMinorUnits, int64(rate), incl)
+			a := omsDomain.PriceLine(l.Quantity, l.UnitPriceMinorUnits, int64(l.VATRate(codes, 0)), incl)
 			amounts = append(amounts, a)
 			order.LineItems = append(order.LineItems, appoms.CreateSalesOrderLineItemInput{
-				FreeLine: true, VATCodeID: l.VATCodeID, Name: l.Description, Quantity: l.Quantity, PriceMinorUnits: l.UnitPriceMinorUnits,
+				FreeLine: true, VATCodeID: l.VATCodeID, LedgerAccountID: l.LedgerAccountID, Name: l.Description, Quantity: l.Quantity, PriceMinorUnits: l.UnitPriceMinorUnits,
 				SubtotalMinorUnits: a.Subtotal, SubtotalTaxMinorUnits: a.SubtotalTax, TotalMinorUnits: a.Total, TotalTaxMinorUnits: a.TotalTax,
 				TotalIncludesTax: incl,
 			})
@@ -165,10 +164,10 @@ func (uc *ConvertQuoteToSalesOrderUseCase) buildOrder(ctx context.Context, in Co
 		if !ok {
 			return appoms.CreateSalesOrderInput{}, nil, quotes.ErrLineUnavailable
 		}
-		a := omsDomain.PriceLine(l.Quantity, l.UnitPriceMinorUnits, row.TaxRateBasisPoints, incl)
+		a := omsDomain.PriceLine(l.Quantity, l.UnitPriceMinorUnits, int64(l.VATRate(codes, int(row.TaxRateBasisPoints))), incl)
 		amounts = append(amounts, a)
 		order.LineItems = append(order.LineItems, appoms.CreateSalesOrderLineItemInput{
-			SKUID: l.SKUID, Name: lineName(row), SKUCode: row.SKUCode, Quantity: l.Quantity, PriceMinorUnits: l.UnitPriceMinorUnits,
+			SKUID: l.SKUID, VATCodeID: l.VATCodeID, LedgerAccountID: l.LedgerAccountID, Name: lineName(row), SKUCode: row.SKUCode, Quantity: l.Quantity, PriceMinorUnits: l.UnitPriceMinorUnits,
 			SubtotalMinorUnits: a.Subtotal, SubtotalTaxMinorUnits: a.SubtotalTax, TotalMinorUnits: a.Total, TotalTaxMinorUnits: a.TotalTax,
 			TotalIncludesTax: incl,
 		})

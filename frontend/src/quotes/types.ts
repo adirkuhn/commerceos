@@ -7,6 +7,10 @@ export interface QuoteLine {
   skuId: string
   quantity: number
   unitPrice?: number
+  // Another VAT code than the product's; left out keeps the product's.
+  vatCodeId?: string
+  // The line's category (a revenue account); left out: the sales account.
+  ledgerAccountId?: string
 }
 
 // Mirrors backend/api/quotes/openapi.yaml.
@@ -42,6 +46,7 @@ export interface SavedQuoteLine {
   sku_id: string
   description?: string
   vat_code_id?: string | null
+  ledger_account_id?: string | null
   quantity: number
   unit_price_minor_units: number
   line_total_minor_units: number
@@ -71,6 +76,7 @@ export interface QuoteInputLine {
   sku_id?: string
   description?: string
   vat_code_id?: string | null
+  ledger_account_id?: string | null
   quantity: number
   unit_price_minor_units: number
 }

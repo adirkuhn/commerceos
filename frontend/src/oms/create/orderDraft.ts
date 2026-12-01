@@ -21,7 +21,13 @@ export interface DraftLine {
   // A free line has no product: label is what is billed, at vatCodeId; it
   // is never stocked or picked.
   free?: boolean
+  // A free line's VAT code; on a product line, a code picked over the
+  // product's (taxRateBasisPoints is then that code's rate).
   vatCodeId?: string | null
+  // A product line's own rate, to go back to when its code is cleared.
+  productRateBasisPoints?: number
+  // The line's category (a revenue account); null/undefined the sales account.
+  ledgerAccountId?: string | null
 }
 
 export interface OrderDraft {
@@ -79,6 +85,7 @@ export function addLine(lines: DraftLine[], row: PriceListRow, unitPrice?: numbe
   return [...lines, {
     key: nextKey(), skuId: row.sku_id, label, skuCode: row.sku_code, quantity: 1,
     unitPrice: unitPrice ?? row.sale_price_minor_units ?? row.price_minor_units, taxRateBasisPoints: row.tax_rate_basis_points,
+    productRateBasisPoints: row.tax_rate_basis_points,
     vatMissing: row.tax_rate_configured === false, available: row.available_quantity,
   }]
 }
@@ -104,15 +111,35 @@ export interface DraftTotals {
   byRate: RateSplit[]
 }
 
+/** The shop's sales VAT codes, as far as pricing a line needs them. */
+export type RateCode = { id: string; rate_basis_points: number }
+
+/**
+ * The rate a line is taxed at: its code's when the codes are known (a
+ * line read back from a saved order only has the rate its amounts imply),
+ * else the rate it carries.
+ */
+export function lineRate(l: DraftLine, codes: RateCode[] = []): number {
+  const code = l.vatCodeId ? codes.find(c => c.id === l.vatCodeId) : undefined
+  return code?.rate_basis_points ?? l.taxRateBasisPoints
+}
+
+export interface PricingContext {
+  currency: string
+  defaultRateBasisPoints: number
+  pricesIncludeTax: boolean
+  codes?: RateCode[]
+}
+
 /** Shipping and the fee are taxed at the shop's default rate. */
-export function draftTotals(d: { lines: DraftLine[]; shipping: number; fee: number; defaultRateBasisPoints: number; pricesIncludeTax: boolean }): DraftTotals {
-  const lines = d.lines.map(l => priceLine(l.quantity, l.unitPrice, l.taxRateBasisPoints, d.pricesIncludeTax))
+export function draftTotals(d: { lines: DraftLine[]; shipping: number; fee: number; defaultRateBasisPoints: number; pricesIncludeTax: boolean; codes?: RateCode[] }): DraftTotals {
+  const lines = d.lines.map(l => priceLine(l.quantity, l.unitPrice, lineRate(l, d.codes), d.pricesIncludeTax))
   const extras = [d.shipping, d.fee].map(a => priceLine(1, a, d.defaultRateBasisPoints, d.pricesIncludeTax))
   const subtotal = lines.reduce((s, l) => s + l.total, 0)
   const tax = [...lines, ...extras].reduce((s, l) => s + l.tax, 0)
   const gross = subtotal + d.shipping + d.fee
   const total = d.pricesIncludeTax ? gross : gross + tax
-  const rates = [...d.lines.map(l => l.taxRateBasisPoints), d.defaultRateBasisPoints, d.defaultRateBasisPoints]
+  const rates = [...d.lines.map(l => lineRate(l, d.codes)), d.defaultRateBasisPoints, d.defaultRateBasisPoints]
   const byRate: RateSplit[] = []
   ;[...lines, ...extras].forEach((l, i) => {
     if (l.total === 0) return
@@ -125,7 +152,7 @@ export function draftTotals(d: { lines: DraftLine[]; shipping: number; fee: numb
   return { lineTotals: lines.map(l => l.total), subtotal, tax, total, net: total - tax, byRate }
 }
 
-export function toCreateInput(d: OrderDraft, ctx: { currency: string; defaultRateBasisPoints: number; pricesIncludeTax: boolean }): CreateSalesOrderInput {
+export function toCreateInput(d: OrderDraft, ctx: PricingContext): CreateSalesOrderInput {
   const totals = draftTotals({ lines: d.lines, shipping: d.shipping_cost, fee: d.fee, ...ctx })
   const input: CreateSalesOrderInput = {
     warehouse_id: d.warehouseId, status: d.status, currency_code: ctx.currency,
@@ -133,18 +160,19 @@ export function toCreateInput(d: OrderDraft, ctx: { currency: string; defaultRat
     billing: d.billing, shipping: d.shippingSameAsBilling ? d.billing : d.shipping,
     shipping_total_minor_units: d.shipping_cost, total_minor_units: totals.total, tax_total_minor_units: totals.tax,
     line_items: d.lines.map(l => {
-      const { total, tax } = priceLine(l.quantity, l.unitPrice, l.taxRateBasisPoints, ctx.pricesIncludeTax)
+      const { total, tax } = priceLine(l.quantity, l.unitPrice, lineRate(l, ctx.codes), ctx.pricesIncludeTax)
       if (l.free) {
         return {
           free_line: true, vat_code_id: l.vatCodeId ?? null, name: l.label.trim(), quantity: l.quantity, price_minor_units: l.unitPrice,
           subtotal_minor_units: total, subtotal_tax_minor_units: tax, total_minor_units: total, total_tax_minor_units: tax,
-          total_includes_tax: ctx.pricesIncludeTax,
+          total_includes_tax: ctx.pricesIncludeTax, ...(l.ledgerAccountId && { ledger_account_id: l.ledgerAccountId }),
         }
       }
       return {
         sku_id: l.skuId, name: l.label, sku_code: l.skuCode, quantity: l.quantity, price_minor_units: l.unitPrice,
         subtotal_minor_units: total, subtotal_tax_minor_units: tax, total_minor_units: total, total_tax_minor_units: tax,
         total_includes_tax: ctx.pricesIncludeTax,
+        ...(l.vatCodeId && { vat_code_id: l.vatCodeId }), ...(l.ledgerAccountId && { ledger_account_id: l.ledgerAccountId }),
       }
     }),
   }

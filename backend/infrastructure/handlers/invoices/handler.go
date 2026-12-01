@@ -19,6 +19,7 @@ import (
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/layouts"
+	"github.com/adirkuhn/commerceos/domain/ledger"
 	"github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/pms"
 	"github.com/adirkuhn/commerceos/domain/workflows"
@@ -246,7 +247,7 @@ func toDraftInput(r geninvoices.DraftInput) appinvoices.DraftInput {
 		for _, l := range *r.Lines {
 			in.Lines = append(in.Lines, appinvoices.LineInput{
 				Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor,
-				VATCodeID: l.VatCodeId, ProductID: l.ProductId, SKUID: l.SkuId,
+				VATCodeID: l.VatCodeId, ProductID: l.ProductId, SKUID: l.SkuId, LedgerAccountID: l.LedgerAccountId,
 			})
 		}
 	}
@@ -260,7 +261,7 @@ func (h *Handler) toGen(inv invoices.Invoice) geninvoices.Invoice {
 		lines = append(lines, geninvoices.Line{
 			Id: l.ID, Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor,
 			VatCodeId: l.VATCodeID, VatRateBasisPoints: l.VATRateBasisPoints, ProductId: l.ProductID, SkuId: l.SKUID,
-			AmountMinor: l.Amount(),
+			LedgerAccountId: l.LedgerAccountID, AmountMinor: l.Amount(),
 		})
 	}
 	t := inv.Totals()
@@ -454,7 +455,7 @@ func fail(c *gin.Context, err error) {
 		errors.Is(err, invoices.ErrLineDescriptionMissing), errors.Is(err, invoices.ErrLineQuantityZero),
 		errors.Is(err, invoices.ErrBillToMissing), errors.Is(err, invoices.ErrInvalidPaymentTerm),
 		errors.Is(err, invoices.ErrInvalidCurrency), errors.Is(err, invoices.ErrTooManyLines),
-		errors.Is(err, invoices.ErrUnknownVATCode), errors.Is(err, invoices.ErrInvalidLanguage),
+		errors.Is(err, invoices.ErrUnknownVATCode), errors.Is(err, ledger.ErrNotRevenue), errors.Is(err, invoices.ErrInvalidLanguage),
 		errors.Is(err, invoices.ErrPaymentZero), errors.Is(err, invoices.ErrPaymentInFuture), errors.Is(err, layouts.ErrNotFound), errors.Is(err, layouts.ErrWrongKind),
 		errors.Is(err, invoices.ErrCreditNotNegative), errors.Is(err, invoices.ErrCreditExceedsInvoice),
 		errors.Is(err, invoices.ErrExternalNumberMissing), errors.Is(err, invoices.ErrExternalNumberTooLong),

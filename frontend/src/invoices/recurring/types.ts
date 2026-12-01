@@ -7,6 +7,7 @@ export interface RecurringLine {
   quantity_milli: number
   unit_price_minor: number
   vat_code_id: string
+  ledger_account_id?: string | null
 }
 
 export interface RecurringInput {

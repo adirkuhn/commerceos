@@ -35,6 +35,9 @@ type RecurringLine struct {
 	QuantityMilli  int64
 	UnitPriceMinor int64
 	VATCodeID      *string
+	// LedgerAccountID is the line's category (a revenue account); nil
+	// books it to the sales account.
+	LedgerAccountID *string
 }
 
 // Recurring makes the same invoice for a customer on a schedule: every
@@ -193,7 +196,8 @@ func addMonths(t time.Time, months int) time.Time {
 func (r Recurring) DraftLines() []Line {
 	out := make([]Line, len(r.Lines))
 	for i, l := range r.Lines {
-		out[i] = Line{Position: i, Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor, VATCodeID: l.VATCodeID}
+		out[i] = Line{Position: i, Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor, VATCodeID: l.VATCodeID,
+			LedgerAccountID: l.LedgerAccountID}
 	}
 	return out
 }

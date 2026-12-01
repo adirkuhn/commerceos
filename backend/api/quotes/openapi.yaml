@@ -237,7 +237,8 @@ components:
         product_id: { type: string, format: uuid }
         sku_id: { type: string, format: uuid }
         description: { type: string, maxLength: 1000, description: A free line's text, such as "Installation". }
-        vat_code_id: { type: string, format: uuid, description: A free line's sales VAT code. }
+        vat_code_id: { type: string, format: uuid, description: "A free line's sales VAT code; on a product line, another VAT code than the product's (left out: the product's)." }
+        ledger_account_id: { type: string, format: uuid, description: "The line's category: one of the shop's revenue accounts (left out: the sales account). 422 LINE_CATEGORY_NOT_REVENUE otherwise." }
         quantity: { type: integer, format: int64, minimum: 0 }
         unit_price_minor_units:
           type: integer
@@ -280,7 +281,8 @@ components:
         product_id: { type: string, description: Empty for a free line. }
         sku_id: { type: string, description: Empty for a free line. }
         description: { type: string, description: A free line's text; empty for a product line. }
-        vat_code_id: { type: string, nullable: true, description: A free line's VAT code. }
+        vat_code_id: { type: string, nullable: true, description: "A free line's VAT code, or a product line's own (null: the product's)." }
+        ledger_account_id: { type: string, nullable: true, description: "The line's category (revenue account); null: the sales account." }
         quantity: { type: integer, format: int64 }
         unit_price_minor_units: { type: integer, format: int64 }
         line_total_minor_units: { type: integer, format: int64 }

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { pickFrom } from '../../../test/searchSelect'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -40,15 +41,14 @@ describe('RecurringEditor', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Jan Voorbeeld/ }))
     await userEvent.type(screen.getByLabelText('Description 1'), 'Hosting')
     await userEvent.type(screen.getByLabelText('Unit price 1'), '25')
-    await waitFor(() => expect(within(screen.getByLabelText('VAT 1')).getAllByRole('option').length).toBeGreaterThan(1))
-    await userEvent.selectOptions(screen.getByLabelText('VAT 1'), 'v21')
+    await pickFrom('VAT 1', '21% VAT')
     await userEvent.clear(screen.getByLabelText('Every'))
     await userEvent.type(screen.getByLabelText('Every'), '3')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(api.createRecurring).toHaveBeenCalledWith('t', expect.objectContaining({
       customer_id: 'c-1', every: 3, unit: 'month', auto_send: false,
-      lines: [{ description: 'Hosting', quantity_milli: 1000, unit_price_minor: 2500, vat_code_id: 'v21' }],
+      lines: [{ description: 'Hosting', quantity_milli: 1000, unit_price_minor: 2500, vat_code_id: 'v21', ledger_account_id: null }],
     })))
     expect(p.onSaved).toHaveBeenCalledWith(saved)
   })

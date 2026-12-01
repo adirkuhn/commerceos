@@ -73,6 +73,31 @@ func TestCreateSalesOrder_snapshotsTheSKUsTaxClassOntoTheLineItem(t *testing.T) 
 	assert.Equal(t, "tax-class-standard", *lineItemRepo.created[0].VATCodeID)
 }
 
+func TestCreateSalesOrder_aProductLineKeepsTheVATCodeAndCategoryChosen(t *testing.T) {
+	db := newMockGormDBN(t, 1)
+	lineItemRepo := &stubSalesOrderLineItemRepo{}
+	standard, low, account := "vat-21", "vat-9", "acc-food"
+	skuRepo := &stubSKURepo{byID: map[string]*pmsDomain.SKU{
+		"sku-1": {ID: "sku-1", SKUCode: "WID-A", VATCodeID: &standard},
+	}}
+	uc := appoms.NewCreateSalesOrderUseCase(db, &stubSalesOrderRepo{}, &stubOrigins{}, lineItemRepo, &stubSalesOrderLineItemStockMovementRepo{}, skuRepo, &stubRecordMovement{}, &eventrecordtest.Outbox{})
+
+	_, err := uc.Execute(context.Background(), appoms.CreateSalesOrderInput{
+		WarehouseID: "warehouse-1", CurrencyCode: "EUR", OccurredAt: time.Now(),
+		Status: omsDomain.SalesOrderStatusPending,
+		LineItems: []appoms.CreateSalesOrderLineItemInput{
+			{SKUID: "sku-1", Quantity: 1, PriceMinorUnits: 500, VATCodeID: &low, LedgerAccountID: &account},
+			{FreeLine: true, Name: "Delivery", Quantity: 1, PriceMinorUnits: 500, VATCodeID: &standard, LedgerAccountID: &account},
+		},
+	})
+
+	require.NoError(t, err)
+	require.Len(t, lineItemRepo.created, 2)
+	assert.Equal(t, &low, lineItemRepo.created[0].VATCodeID, "the line's own VAT code over the SKU's")
+	assert.Equal(t, &account, lineItemRepo.created[0].LedgerAccountID)
+	assert.Equal(t, &account, lineItemRepo.created[1].LedgerAccountID)
+}
+
 func TestCreateSalesOrder_missingSKUDoesNotBlockOrderCreation(t *testing.T) {
 	db := newMockGormDBN(t, 1)
 	lineItemRepo := &stubSalesOrderLineItemRepo{}

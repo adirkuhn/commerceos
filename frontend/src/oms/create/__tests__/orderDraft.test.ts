@@ -142,3 +142,30 @@ describe('free lines', () => {
     expect(input.line_items[0].sku_id).toBe('s-1')
   })
 })
+
+describe('a line\'s own VAT code and category', () => {
+  const base = (lines: DraftLine[]): OrderDraft => ({
+    warehouseId: 'wh-1', status: 'processing', occurredAt: '2026-10-24T10:00', number: '', note: '', customerId: null,
+    billing: {}, shipping: {}, shippingSameAsBilling: true, lines, shipping_cost: 0, feeLabel: '', fee: 0, customerReference: '',
+  })
+
+  it('a product line keeps its product\'s rate until another code is picked', () => {
+    expect(addLine([], row())[0]).toMatchObject({ taxRateBasisPoints: 2100, productRateBasisPoints: 2100 })
+  })
+
+  it('goes out with the code picked and the category, priced at the code\'s rate', () => {
+    const input = toCreateInput(base([
+      line({ vatCodeId: 'vat-9', taxRateBasisPoints: 900, productRateBasisPoints: 2100, ledgerAccountId: 'acc-1' }),
+      { ...addFreeLine([], { id: 'vat-21', rate_basis_points: 2100 })[0], label: 'Delivery', unitPrice: 500, ledgerAccountId: 'acc-2' },
+    ]), { currency: 'EUR', defaultRateBasisPoints: 2100, pricesIncludeTax: true })
+
+    expect(input.line_items[0]).toMatchObject({ sku_id: 's-1', vat_code_id: 'vat-9', ledger_account_id: 'acc-1', total_tax_minor_units: 999 })
+    expect(input.line_items[1]).toMatchObject({ free_line: true, ledger_account_id: 'acc-2' })
+  })
+
+  it('a product line at its product\'s VAT sends no code', () => {
+    const input = toCreateInput(base([line()]), { currency: 'EUR', defaultRateBasisPoints: 2100, pricesIncludeTax: true })
+    expect(input.line_items[0].vat_code_id).toBeUndefined()
+    expect(input.line_items[0].ledger_account_id).toBeUndefined()
+  })
+})

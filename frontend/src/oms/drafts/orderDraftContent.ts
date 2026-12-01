@@ -1,6 +1,6 @@
 import type { PriceListRow } from '../../pricelist/types'
 import { toLocalInput } from '../create/editDraft'
-import { toCreateInput, type DraftLine, type OrderDraft } from '../create/orderDraft'
+import { toCreateInput, type DraftLine, type OrderDraft, type PricingContext } from '../create/orderDraft'
 import type { Address, CreateSalesOrderInput, CreateSalesOrderLineItemInput } from '../types'
 
 // The new-order form saved as a draft order and opened again. The content
@@ -8,7 +8,7 @@ import type { Address, CreateSalesOrderInput, CreateSalesOrderLineItemInput } fr
 // the list can show who it is for and what it comes to; opening it looks
 // each product up again for its current VAT rate and stock.
 
-type Ctx = { currency: string; defaultRateBasisPoints: number; pricesIncludeTax: boolean }
+type Ctx = PricingContext
 
 /** The form as a draft's content; a half-typed date is left out. */
 export function toDraftContent(d: OrderDraft, ctx: Ctx): Partial<CreateSalesOrderInput> {
@@ -38,13 +38,17 @@ export function draftFromContent(c: Partial<CreateSalesOrderInput>, rows: Readon
       return {
         key: `draft-${i}`, skuId: '', label: li.name ?? '', skuCode: '', quantity: li.quantity, unitPrice: li.price_minor_units,
         taxRateBasisPoints: pricedRate(li), vatMissing: false, available: Number.POSITIVE_INFINITY, free: true, vatCodeId: li.vat_code_id ?? null,
+        ledgerAccountId: li.ledger_account_id ?? null,
       }
     }
     const row = rows.get(li.sku_id)
+    const productRate = row ? row.tax_rate_basis_points : pricedRate(li)
     return {
       key: `draft-${i}`, skuId: li.sku_id, label: li.name ?? row?.product_name ?? '', skuCode: li.sku_code ?? row?.sku_code ?? '',
       quantity: li.quantity, unitPrice: li.price_minor_units,
-      taxRateBasisPoints: row ? row.tax_rate_basis_points : pricedRate(li),
+      // A code picked on the line was saved with it, priced at its rate.
+      taxRateBasisPoints: li.vat_code_id ? pricedRate(li) : productRate, productRateBasisPoints: productRate,
+      ...(li.vat_code_id && { vatCodeId: li.vat_code_id }), ledgerAccountId: li.ledger_account_id ?? null,
       vatMissing: row?.tax_rate_configured === false, available: row?.available_quantity ?? 0,
     }
   })

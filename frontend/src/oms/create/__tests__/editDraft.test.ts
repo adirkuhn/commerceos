@@ -78,3 +78,22 @@ describe('toEditInput', () => {
     expect(input.line_items[0]).toMatchObject({ sku_id: 'sku-1', quantity: 17, total_minor_units: 5083, total_tax_minor_units: 420 })
   })
 })
+
+describe('draftFromOrder, a line\'s own VAT code and category', () => {
+  it('keeps a code the line was sold at when it differs from the product\'s rate', () => {
+    const sold = line({ vat_code_id: 'vat-21', quantity: 1, price_minor_units: 1210, total_minor_units: 1210, total_tax_minor_units: 210, ledger_account_id: 'acc-1' })
+
+    const d = draftFromOrder(detail(order(), [sold]), new Map([['sku-1', row()]]))
+
+    expect(d.lines[0]).toMatchObject({ vatCodeId: 'vat-21', taxRateBasisPoints: 2100, productRateBasisPoints: 900, ledgerAccountId: 'acc-1' })
+  })
+
+  it('a line sold at its product\'s rate has no code of its own', () => {
+    const sold = line({ vat_code_id: 'vat-9', quantity: 1, price_minor_units: 1090, total_minor_units: 1090, total_tax_minor_units: 90 })
+
+    const d = draftFromOrder(detail(order(), [sold]), new Map([['sku-1', row()]]))
+
+    expect(d.lines[0].vatCodeId).toBeUndefined()
+    expect(d.lines[0].taxRateBasisPoints).toBe(900)
+  })
+})

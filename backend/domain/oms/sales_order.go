@@ -315,6 +315,9 @@ type SalesOrderLineItem struct {
 	// "Installation": billed only, never stocked, picked or matched to a
 	// SKU (SKUID stays nil). VATCodeID says what it is taxed at.
 	FreeLine bool
+	// LedgerAccountID is the line's category: the revenue account it is
+	// booked to. Nil books it to the shop's sales account.
+	LedgerAccountID *string
 	// TotalIncludesTax says whether TotalMinorUnits already contains
 	// TotalTaxMinorUnits (lines priced with a tax-inclusive shop price:
 	// manual, quote, POS, Bol, WhatsApp, extras added while working the

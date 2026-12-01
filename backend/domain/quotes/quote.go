@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/adirkuhn/commerceos/domain/vat"
 )
 
 const (
@@ -28,13 +30,32 @@ type Line struct {
 	SKUID               string
 	Quantity            int64
 	UnitPriceMinorUnits int64
-	// Description and VATCodeID are a free line's; empty for a SKU line.
+	// Description is a free line's; empty for a SKU line.
 	Description string
-	VATCodeID   *string
+	// VATCodeID is a free line's VAT code. On a product line it is
+	// another code than the product's, nil keeping the product's.
+	VATCodeID *string
+	// LedgerAccountID is the revenue account the line is booked to (its
+	// category); nil books it to the shop's sales account.
+	LedgerAccountID *string
 }
 
 // IsFree reports a line with no product.
 func (l Line) IsFree() bool { return l.SKUID == "" }
+
+// VATRate is the line's VAT rate in basis points: its own VAT code's, else
+// productRate (its product's rate; ignored for a free line, which always
+// has a code).
+func (l Line) VATRate(codes []vat.Code, productRate int) int {
+	if l.VATCodeID != nil {
+		for _, c := range codes {
+			if c.ID == *l.VATCodeID {
+				return c.RateBasisPoints
+			}
+		}
+	}
+	return productRate
+}
 
 // CustomerRef is the customer a quote is for. Only ID is stored; Name and
 // Email are filled in when the quote is read, for display.

@@ -95,6 +95,9 @@ type LineInput struct {
 	VATCodeID      *string
 	ProductID      *string
 	SKUID          *string
+	// LedgerAccountID is the line's category (a revenue account); nil
+	// books it to the sales account.
+	LedgerAccountID *string
 }
 
 // DraftInput is a draft as typed. Empty fields take the customer's
@@ -453,7 +456,7 @@ func (s *Service) lines(ctx context.Context, in []LineInput) ([]invoices.Line, e
 	for i, l := range in {
 		line := invoices.Line{
 			Description: strings.TrimSpace(l.Description), QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor,
-			ProductID: l.ProductID, SKUID: l.SKUID,
+			ProductID: l.ProductID, SKUID: l.SKUID, LedgerAccountID: l.LedgerAccountID,
 		}
 		if l.VATCodeID != nil {
 			code, ok := codes[*l.VATCodeID]
@@ -576,9 +579,23 @@ type labelledLine struct {
 	label extraLabel
 }
 
+// orderLineCode is the VAT code an order line is invoiced under: its own
+// when it was taxed at that code's rate, else the code nearest the rate
+// its amounts were taxed at.
+func orderLineCode(li oms.SalesOrderLineItem, codes map[string]vat.Code, rate int) *string {
+	if li.VATCodeID != nil {
+		if c, ok := codes[*li.VATCodeID]; ok && c.RateBasisPoints == rate {
+			id := c.ID
+			return &id
+		}
+	}
+	return nearestCode(codes, rate)
+}
+
 func orderLine(li oms.SalesOrderLineItem, codes map[string]vat.Code) LineInput {
 	net := li.TotalExclTax()
-	l := LineInput{Description: li.Name, SKUID: li.SKUID, VATCodeID: nearestCode(codes, rateOf(li.TotalTaxMinorUnits, net))}
+	l := LineInput{Description: li.Name, SKUID: li.SKUID, VATCodeID: orderLineCode(li, codes, rateOf(li.TotalTaxMinorUnits, net)),
+		LedgerAccountID: li.LedgerAccountID}
 	if li.WeightGrams != nil {
 		l.Description = fmt.Sprintf("%s (%.3f kg)", li.Name, float64(*li.WeightGrams)/1000)
 	}

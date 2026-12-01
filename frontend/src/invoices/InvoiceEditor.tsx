@@ -1,3 +1,4 @@
+import { useRevenueAccounts } from '../documents/lines/useRevenueAccounts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { ArrowLeft, FileText } from 'lucide-react'
@@ -44,6 +45,7 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
   // The draft as loaded: opening it is not a change.
   const [baseline] = useState(() => JSON.stringify(toInput(draftFrom(invoice, i18n.language)).input))
   const [vatCodes, setVatCodes] = useState<VatCode[]>([])
+  const revenue = useRevenueAccounts(token)
   const [busy, setBusy] = useState<'issue' | 'delete' | 'pdf' | null>(null)
   const [error, setError] = useState('')
   const currency = invoice?.currency || settings?.default_currency || 'EUR'
@@ -236,7 +238,7 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
                   </MetaRow>
                 </>}
               />
-              <InvoiceLinesEditor lines={draft.lines} onChange={l => set('lines', l)} vatCodes={vatCodes} currency={currency} errors={errors.lines} />
+              <InvoiceLinesEditor lines={draft.lines} onChange={l => set('lines', l)} vatCodes={vatCodes} accounts={revenue.on ? revenue.accounts : []} currency={currency} errors={errors.lines} />
               <SummaryBlock currency={currency} net={live.net_minor} byRate={live.by_rate} gross={live.gross_minor}
                 inclusive={draft.pricesIncludeTax} onInclusive={on => set('pricesIncludeTax', on)} />
               <div>

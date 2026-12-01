@@ -27,7 +27,8 @@
     "quantity": "Aantal van vrije regel {{n}}",
     "price": "Prijs van vrije regel {{n}}",
     "remove": "Vrije regel {{n}} verwijderen",
-    "notStocked": "Geen voorraad, niet gepickt"
+    "notStocked": "Geen voorraad, niet gepickt",
+    "category": "Categorie van vrije regel {{n}}"
   },
   "autosave": {
     "pending": "Wijzigingen nog niet opgeslagen",
@@ -80,5 +81,19 @@
     "order": "Orderbevestiging",
     "invoice": "Factuur",
     "creditNote": "Creditfactuur"
+  },
+  "linePicker": {
+    "category": "Categorie",
+    "findCategory": "Categorie zoeken",
+    "salesDefault": "{{name}} (standaard)",
+    "standard": "Standaard",
+    "findVat": "Btw-tarief zoeken",
+    "pickVat": "Kies btw",
+    "productVat": "{{rate}} (van het product)",
+    "noMatches": "Niets gevonden",
+    "vatOf": "Btw van regel {{n}}",
+    "categoryOf": "Categorie van regel {{n}}",
+    "vatOfProduct": "Btw van {{name}}",
+    "categoryOfProduct": "Categorie van {{name}}"
   }
 }

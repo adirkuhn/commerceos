@@ -83,3 +83,18 @@ describe('a chosen layout', () => {
     expect(toDraftContent(draft({ layoutId: null }), ctx).layout_id).toBeUndefined()
   })
 })
+
+describe('a line\'s own VAT code and category', () => {
+  it('come back with the draft', () => {
+    const d = draft()
+    d.lines[0] = { ...d.lines[0], vatCodeId: 'v9', taxRateBasisPoints: 900, productRateBasisPoints: 2100, ledgerAccountId: 'acc-1' }
+    d.lines[1] = { ...d.lines[1], ledgerAccountId: 'acc-2' }
+
+    const back = draftFromContent(toDraftContent(d, ctx), new Map([['s-1', row()]]))
+
+    expect(back.lines[0]).toMatchObject({ vatCodeId: 'v9', productRateBasisPoints: 2100, ledgerAccountId: 'acc-1' })
+    const codes = [{ id: 'v9', rate_basis_points: 900 }]
+    expect(toDraftContent(back, { ...ctx, codes }).line_items![0]).toEqual(toDraftContent(d, { ...ctx, codes }).line_items![0])
+    expect(back.lines[1]).toMatchObject({ ledgerAccountId: 'acc-2' })
+  })
+})

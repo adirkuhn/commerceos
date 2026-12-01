@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/adirkuhn/commerceos/domain/quotes"
+	"github.com/adirkuhn/commerceos/domain/vat"
 )
 
 var now = time.Date(2026, 10, 23, 10, 0, 0, 0, time.UTC)
@@ -224,4 +225,34 @@ func TestQuote_FinaliseNeedsALine(t *testing.T) {
 	assert.ErrorIs(t, q.CanFinalise(), quotes.ErrEmptyQuote)
 	assert.ErrorIs(t, q.Finalise(1, now), quotes.ErrEmptyQuote)
 	assert.True(t, q.IsDraft())
+}
+
+func TestLine_VATRate(t *testing.T) {
+	low, high := "vat-low", "vat-high"
+	codes := []vat.Code{{ID: low, RateBasisPoints: 900}, {ID: high, RateBasisPoints: 2100, IsDefault: true}}
+
+	product := quotes.Line{ProductID: "p", SKUID: "s"}
+	assert.Equal(t, 900, product.VATRate(codes, 900), "a product line keeps its product's rate")
+
+	product.VATCodeID = &high
+	assert.Equal(t, 2100, product.VATRate(codes, 900), "its own VAT code wins over the product's")
+
+	free := quotes.Line{Description: "Installation", VATCodeID: &low}
+	assert.Equal(t, 900, free.VATRate(codes, 0))
+
+	unknown := "gone"
+	product.VATCodeID = &unknown
+	assert.Equal(t, 900, product.VATRate(codes, 900), "an unknown code falls back to the product's rate")
+}
+
+func TestNewQuote_ProductLineKeepsItsOwnVATCodeAndCategory(t *testing.T) {
+	code, account := "vat-low", "acc-1"
+	in := validInput()
+	in.Lines[0].VATCodeID, in.Lines[0].LedgerAccountID = &code, &account
+
+	q, err := quotes.NewQuote("t-1", in, "user-1", now)
+
+	require.NoError(t, err)
+	assert.Equal(t, &code, q.Lines[0].VATCodeID)
+	assert.Equal(t, &account, q.Lines[0].LedgerAccountID)
 }

@@ -27,7 +27,8 @@
     "quantity": "Quantity of free line {{n}}",
     "price": "Price of free line {{n}}",
     "remove": "Remove free line {{n}}",
-    "notStocked": "Not stocked or picked"
+    "notStocked": "Not stocked or picked",
+    "category": "Category of free line {{n}}"
   },
   "autosave": {
     "pending": "Changes not saved yet",
@@ -80,5 +81,19 @@
     "order": "Order confirmation",
     "invoice": "Invoice",
     "creditNote": "Credit note"
+  },
+  "linePicker": {
+    "category": "Category",
+    "findCategory": "Find category",
+    "salesDefault": "{{name}} (standard)",
+    "standard": "Standard",
+    "findVat": "Find VAT rate",
+    "pickVat": "Pick VAT",
+    "productVat": "{{rate}} (product's)",
+    "noMatches": "Nothing found",
+    "vatOf": "VAT of line {{n}}",
+    "categoryOf": "Category of line {{n}}",
+    "vatOfProduct": "VAT of {{name}}",
+    "categoryOfProduct": "Category of {{name}}"
   }
 }

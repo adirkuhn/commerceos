@@ -12,6 +12,8 @@ export interface DraftLine {
   vatCodeId: string | null
   productId: string | null
   skuId: string | null
+  // The line's category (a revenue account); null the sales account.
+  ledgerAccountId: string | null
 }
 
 export interface DraftState {
@@ -34,7 +36,7 @@ export const EMPTY_BILL_TO: BillTo = { name: '', attention: '', address_1: '', a
 let next = 0
 export function newLine(): DraftLine {
   next += 1
-  return { key: `new-${next}`, description: '', quantity: '1', unitPrice: '', vatCodeId: null, productId: null, skuId: null }
+  return { key: `new-${next}`, description: '', quantity: '1', unitPrice: '', vatCodeId: null, productId: null, skuId: null, ledgerAccountId: null }
 }
 
 function amountText(minor: number): string {
@@ -60,6 +62,7 @@ export function draftFrom(inv: Invoice | null, language: string): DraftState {
     lines: inv.lines.length === 0 ? [newLine()] : inv.lines.map(l => ({
       key: l.id, description: l.description, quantity: formatQuantity(l.quantity_milli, language),
       unitPrice: amountText(l.unit_price_minor), vatCodeId: l.vat_code_id, productId: l.product_id, skuId: l.sku_id,
+      ledgerAccountId: l.ledger_account_id ?? null,
     })),
   }
 }
@@ -78,7 +81,8 @@ export function toInput(d: DraftState): { input: DraftInput | null; errors: Draf
     if (quantity === null || quantity === 0) bad.push('quantity')
     if (price === null) bad.push('unitPrice')
     if (bad.length) errors.lines[l.key] = bad
-    return { description: l.description.trim(), quantity_milli: quantity ?? 0, unit_price_minor: price ?? 0, vat_code_id: l.vatCodeId, product_id: l.productId, sku_id: l.skuId }
+    return { description: l.description.trim(), quantity_milli: quantity ?? 0, unit_price_minor: price ?? 0, vat_code_id: l.vatCodeId, product_id: l.productId, sku_id: l.skuId,
+      ledger_account_id: l.ledgerAccountId }
   })
   let term: number | null = null
   if (d.paymentTerm.trim() !== '') {
