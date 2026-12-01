@@ -816,7 +816,7 @@ components:
 
     InvoicePayment:
       type: object
-      required: [text, reference, provisional, workflow_id, workflow_name]
+      required: [text, reference, provisional, workflow_id, workflow_name, language, template, editable]
       properties:
         text: { type: string }
         reference: { type: string, description: What to mention when paying (an RF reference when the number allows one). }
@@ -830,6 +830,20 @@ components:
           nullable: true
           description: null while the shop follows the standard workflow without having stored it.
         workflow_name: { type: string }
+        language:
+          type: string
+          enum: [en, nl, pt-BR]
+          description: The document language the text is in.
+        template:
+          type: string
+          description: The workflow's text in that language as typed, values in braces.
+        editable:
+          type: boolean
+          description: >-
+            The invoice follows its workflow's text (a draft), so the text
+            can be changed in place (PUT
+            /invoice-workflows/{id}/payment-texts/{language}); an issued
+            invoice keeps its own.
     InvoicePaymentResponse:
       type: object
       properties:

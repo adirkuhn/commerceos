@@ -165,14 +165,15 @@ func (d *stubDocs) InvoicePayment(_ context.Context, id string) (*appdocuments.P
 	if d.err != nil {
 		return nil, d.err
 	}
-	return &appdocuments.Payment{Text: "Pay " + id + ".", Reference: "RF3120260001", Workflow: d.workflow}, nil
+	return &appdocuments.Payment{Text: "Pay " + id + ".", Reference: "RF3120260001", Workflow: d.workflow, Language: "en", Template: "Pay {invoice_number}.", Editable: true}, nil
 }
 
 func (d *stubDocs) DraftPayment(_ context.Context, inv invoices.Invoice) (*appdocuments.Payment, error) {
 	if d.err != nil {
 		return nil, d.err
 	}
-	return &appdocuments.Payment{Text: "Pay in " + inv.Language + ".", Reference: "RF6320260007", Provisional: true, Workflow: d.workflow}, nil
+	return &appdocuments.Payment{Text: "Pay in " + inv.Language + ".", Reference: "RF6320260007", Provisional: true, Workflow: d.workflow,
+		Language: inv.Language, Template: "Betaal {amount}.", Editable: true}, nil
 }
 
 var docs = &stubDocs{}
@@ -382,7 +383,8 @@ func TestGetInvoicePayment(t *testing.T) {
 	w := serve(&stubService{}, http.MethodGet, "/api/v1/invoices/inv-1/payment", nil)
 
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.JSONEq(t, `{"data":{"text":"Pay inv-1.","reference":"RF3120260001","provisional":false,"workflow_id":"wf-1","workflow_name":"Trade"}}`, w.Body.String())
+	assert.JSONEq(t, `{"data":{"text":"Pay inv-1.","reference":"RF3120260001","provisional":false,"workflow_id":"wf-1","workflow_name":"Trade",
+		"language":"en","template":"Pay {invoice_number}.","editable":true}}`, w.Body.String())
 
 	*docs = stubDocs{workflow: workflows.Standard("t-1")}
 	w = serve(&stubService{}, http.MethodGet, "/api/v1/invoices/inv-1/payment", nil)
@@ -403,7 +405,8 @@ func TestPreviewInvoicePayment(t *testing.T) {
 	assert.Equal(t, []string{"preview"}, s.calls, "nothing saved")
 	require.NotNil(t, s.gotInput.WorkflowID)
 	assert.Equal(t, "wf-1", *s.gotInput.WorkflowID)
-	assert.JSONEq(t, `{"data":{"text":"Pay in nl.","reference":"RF6320260007","provisional":true,"workflow_id":"wf-1","workflow_name":"Trade"}}`, w.Body.String())
+	assert.JSONEq(t, `{"data":{"text":"Pay in nl.","reference":"RF6320260007","provisional":true,"workflow_id":"wf-1","workflow_name":"Trade",
+		"language":"nl","template":"Betaal {amount}.","editable":true}}`, w.Body.String())
 
 	s = &stubService{err: invoices.ErrInvalidLanguage}
 	assert.Equal(t, http.StatusUnprocessableEntity, serve(s, http.MethodPost, "/api/v1/invoices/payment-preview", map[string]any{"language": "nl"}).Code)

@@ -245,6 +245,31 @@ func cleanTexts(texts map[string]string, max int, tooLong error, unknown func(st
 	return out, nil
 }
 
+// SetPaymentText replaces its payment text in lang alone, checked like
+// Revise does. An empty text, or the standard one, leaves the language to
+// follow the standard text.
+func (w *Workflow) SetPaymentText(lang, text string, now time.Time) error {
+	text = strings.TrimSpace(text)
+	if text == StandardPaymentText(lang) {
+		text = ""
+	}
+	cleaned, err := cleanTexts(map[string]string{lang: text}, maxText, ErrTextTooLong, Unknown)
+	if err != nil {
+		return err
+	}
+	texts := make(map[string]string, len(w.PaymentTexts)+1)
+	for l, t := range w.PaymentTexts {
+		if l != lang {
+			texts[l] = t
+		}
+	}
+	if t, ok := cleaned[lang]; ok {
+		texts[lang] = t
+	}
+	w.PaymentTexts, w.UpdatedAt = texts, now
+	return nil
+}
+
 // PaymentText is the payment text in lang: its own, else the standard one.
 func (w Workflow) PaymentText(lang string) string {
 	if t := w.PaymentTexts[lang]; t != "" {

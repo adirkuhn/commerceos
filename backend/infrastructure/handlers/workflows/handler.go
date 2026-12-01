@@ -26,6 +26,7 @@ type service interface {
 	Update(ctx context.Context, id string, in workflows.Input) (*workflows.Workflow, error)
 	Delete(ctx context.Context, id string) error
 	SetDefault(ctx context.Context, id string) (*workflows.Workflow, error)
+	SetPaymentText(ctx context.Context, id, lang, text string) (*workflows.Workflow, error)
 	NextNumber(ctx context.Context, format string) (string, error)
 }
 
@@ -96,6 +97,18 @@ func (h *Handler) DeleteWorkflow(c *gin.Context, id string) {
 
 func (h *Handler) SetDefaultWorkflow(c *gin.Context, id string) {
 	w, err := h.svc.SetDefault(c.Request.Context(), id)
+	h.answer(c, http.StatusOK, w, err)
+}
+
+// SetWorkflowPaymentText changes one language's payment text, as typed on
+// an invoice's sheet.
+func (h *Handler) SetWorkflowPaymentText(c *gin.Context, id string, language genworkflows.WorkflowLanguage) {
+	var req genworkflows.PaymentTextInput
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	w, err := h.svc.SetPaymentText(c.Request.Context(), id, string(language), req.Text)
 	h.answer(c, http.StatusOK, w, err)
 }
 

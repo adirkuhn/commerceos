@@ -172,6 +172,32 @@ func (s *Service) Update(ctx context.Context, id string, in workflows.Input) (*w
 	return w, nil
 }
 
+// SetPaymentText replaces the workflow's payment text in lang alone, as
+// typed on an invoice's sheet: every invoice following it prints the new
+// text from then on (issued ones keep theirs).
+func (s *Service) SetPaymentText(ctx context.Context, id, lang, text string) (*workflows.Workflow, error) {
+	var w *workflows.Workflow
+	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
+		var err error
+		if w, err = s.repo.Get(ctx, id); err != nil {
+			return err
+		}
+		before := languages(w.PaymentTexts)
+		if err := w.SetPaymentText(lang, text, s.now()); err != nil {
+			return err
+		}
+		if err := s.repo.Update(ctx, w); err != nil {
+			return err
+		}
+		return eventrecord.Record(ctx, s.outbox, events.WorkflowUpdated, w.ID, eventrecord.NewChanges().
+			Set("payment_text_languages", before, languages(w.PaymentTexts)))
+	})
+	if err != nil {
+		return nil, fmt.Errorf("setWorkflowPaymentText: %w", err)
+	}
+	return w, nil
+}
+
 // Delete drops a workflow other than the default; what followed it
 // follows the default.
 func (s *Service) Delete(ctx context.Context, id string) error {

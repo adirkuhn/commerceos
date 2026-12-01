@@ -14,6 +14,10 @@ export const deleteWorkflow = (token: string, id: string) => codedRequest<null>(
 export const setDefaultWorkflow = (token: string, id: string) =>
   codedRequest<Workflow>('PUT', `${base()}/${encodeURIComponent(id)}/default`, token)
 
+/** Changes the workflow's payment text in lang alone; an empty or standard text follows the standard one again. */
+export const setWorkflowPaymentText = (token: string, id: string, lang: WorkflowLanguage, text: string) =>
+  codedRequest<Workflow>('PUT', `${base()}/${encodeURIComponent(id)}/payment-texts/${encodeURIComponent(lang)}`, token, { text })
+
 /** The number an invoice numbered by format would get if issued today. */
 export const nextWorkflowNumber = (token: string, format: string) =>
   codedRequest<{ number: string }>('GET', `${base()}/next-number?format=${encodeURIComponent(format)}`, token).then(r => r.number)

@@ -63,6 +63,9 @@ func TestInvoicePayment(t *testing.T) {
 	assert.True(t, got.Provisional, "final once issued")
 	assert.Equal(t, "Standard", got.Workflow.Name)
 	assert.Empty(t, got.Workflow.ID)
+	assert.Equal(t, "en", got.Language)
+	assert.Equal(t, workflows.StandardPaymentText("en"), got.Template, "the text as typed, values in braces")
+	assert.True(t, got.Editable, "a draft's text can be changed in place")
 
 	got, err = f.svc.InvoicePayment(context.Background(), "inv-c")
 	require.NoError(t, err)
@@ -90,6 +93,7 @@ func TestInvoicePayment_anIssuedInvoiceKeepsItsText(t *testing.T) {
 	got, err := f.svc.InvoicePayment(context.Background(), "inv-9")
 	require.NoError(t, err)
 	assert.Equal(t, "Betaal zoals afgesproken.", got.Text, "as issued, whatever the workflow says now")
+	assert.False(t, got.Editable, "an issued invoice keeps its text")
 
 	_, err = f.svc.InvoicePDF(context.Background(), "inv-9")
 	require.NoError(t, err)
@@ -121,6 +125,7 @@ func TestInvoicePayment_issuedIsFinal(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "RF0920260009", got.Reference)
 	assert.False(t, got.Provisional)
+	assert.False(t, got.Editable)
 }
 
 func TestDraftPayment_aNewInvoiceNotSavedYet(t *testing.T) {
@@ -136,6 +141,8 @@ func TestDraftPayment_aNewInvoiceNotSavedYet(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "Pay €12.10 by 04-12-2026, number T42, reference RF13 T42.", got.Text)
 	assert.True(t, got.Provisional)
+	assert.True(t, got.Editable)
+	assert.Equal(t, "Pay {amount} by {due_date}, number {invoice_number}, reference {payment_reference}.", got.Template)
 	assert.Equal(t, "Trade", got.Workflow.Name)
 
 	note := inv

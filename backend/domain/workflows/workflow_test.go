@@ -77,3 +77,39 @@ func TestFor(t *testing.T) {
 }
 
 func repeat(s string, n int) string { return strings.Repeat(s, n) }
+
+func TestSetPaymentText(t *testing.T) {
+	w, err := workflows.New("t-1", workflows.Input{Name: "Wholesale", PaymentTexts: map[string]string{"en": "Pay {amount}."}}, now)
+	require.NoError(t, err)
+	later := now.Add(time.Hour)
+
+	require.NoError(t, w.SetPaymentText("nl", " Betaal {amount} vóór {due_date}. ", later))
+
+	assert.Equal(t, "Betaal {amount} vóór {due_date}.", w.PaymentText("nl"))
+	assert.Equal(t, "Pay {amount}.", w.PaymentText("en"), "other languages keep theirs")
+	assert.Equal(t, later, w.UpdatedAt)
+}
+
+func TestSetPaymentText_backToStandard(t *testing.T) {
+	w, err := workflows.New("t-1", workflows.Input{Name: "Wholesale", PaymentTexts: map[string]string{"en": "Pay {amount}.", "nl": "Betaal."}}, now)
+	require.NoError(t, err)
+
+	require.NoError(t, w.SetPaymentText("en", "  ", now))
+	require.NoError(t, w.SetPaymentText("nl", workflows.StandardPaymentText("nl"), now))
+
+	assert.Empty(t, w.PaymentTexts, "an empty or standard text follows the standard")
+	assert.Equal(t, workflows.StandardPaymentText("en"), w.PaymentText("en"))
+}
+
+func TestSetPaymentText_Refused(t *testing.T) {
+	w, err := workflows.New("t-1", workflows.Input{Name: "Wholesale"}, now)
+	require.NoError(t, err)
+
+	assert.ErrorIs(t, w.SetPaymentText("de", "x", now), workflows.ErrInvalidLanguage)
+	assert.ErrorIs(t, w.SetPaymentText("en", repeat("x", 1001), now), workflows.ErrTextTooLong)
+	err = w.SetPaymentText("en", "Pay {amont} by {due}", now)
+	assert.ErrorIs(t, err, workflows.ErrUnknownPlaceholder)
+	assert.Contains(t, err.Error(), "{amont}, {due}")
+	assert.ErrorIs(t, w.SetPaymentText("en", "Reminder {reminder_count}", now), workflows.ErrUnknownPlaceholder, "a reminder's values are not a payment text's")
+	assert.Empty(t, w.PaymentTexts)
+}

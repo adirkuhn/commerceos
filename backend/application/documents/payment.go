@@ -24,6 +24,14 @@ type Payment struct {
 	// Workflow is the workflow it follows; its ID is "" for the
 	// standard workflow of a shop that stored none.
 	Workflow workflows.Workflow
+	// Language is the document language the text is in.
+	Language string
+	// Template is the workflow's text in Language as typed, values in
+	// braces: what changing it in place starts from.
+	Template string
+	// Editable: the invoice follows its workflow's text (a draft), so the
+	// text can be changed in place; an issued one keeps its own.
+	Editable bool
 }
 
 // InvoicePayment is the payment text under an invoice, as on its PDF. An
@@ -68,7 +76,8 @@ func (s *Service) payment(ctx context.Context, inv invoices.Invoice) (*Payment, 
 	if err != nil {
 		return nil, err
 	}
-	return &Payment{Text: d.PaymentText, Reference: values.PaymentReference, Provisional: values.Number != d.Number, Workflow: w}, nil
+	return &Payment{Text: d.PaymentText, Reference: values.PaymentReference, Provisional: values.Number != d.Number, Workflow: w,
+		Language: d.Language, Template: w.PaymentText(d.Language), Editable: d.Payable && inv.Status != invoices.Issued}, nil
 }
 
 // PaymentText is an issued invoice's payment text as printed, filled in

@@ -207,3 +207,32 @@ func TestUpdate_reminders(t *testing.T) {
 		"reminder_subject_languages": {"", "nl"}, "reminder_text_languages": {"", "en"}}, outbox.Events[2].Changes(),
 		"which languages have their own text, not the texts")
 }
+
+func TestSetPaymentText(t *testing.T) {
+	repo, outbox := newRepo(), &eventrecordtest.Outbox{}
+	svc := appworkflows.NewService(mockDB(t, 4), repo, outbox)
+	w, err := svc.Create(ctx(), workflows.Input{Name: "Wholesale", PaymentTermDays: 30, PaymentTexts: map[string]string{"en": "Pay {amount}."}})
+	require.NoError(t, err)
+
+	got, err := svc.SetPaymentText(ctx(), w.ID, "nl", "Betaal {amount} vóór {due_date}.")
+	require.NoError(t, err)
+	_, err = svc.SetPaymentText(ctx(), w.ID, "nl", "Betaal {bedrag}")
+	assert.ErrorIs(t, err, workflows.ErrUnknownPlaceholder)
+
+	assert.Equal(t, "Betaal {amount} vóór {due_date}.", got.PaymentText("nl"))
+	stored, _ := repo.Get(ctx(), w.ID)
+	assert.Equal(t, map[string]string{"en": "Pay {amount}.", "nl": "Betaal {amount} vóór {due_date}."}, stored.PaymentTexts)
+	assert.Equal(t, "Wholesale", stored.Name, "the rest stays")
+	assert.Equal(t, 30, stored.PaymentTermDays)
+	last := outbox.Events[len(outbox.Events)-1]
+	assert.Equal(t, "settings.invoice_workflow.updated", last.Subject)
+	assert.Equal(t, map[string][2]any{"payment_text_languages": {"en", "en,nl"}}, last.Changes(), "which languages, not the wording")
+}
+
+func TestSetPaymentText_unknownWorkflow(t *testing.T) {
+	svc := appworkflows.NewService(mockDB(t, 1), newRepo(), &eventrecordtest.Outbox{})
+
+	_, err := svc.SetPaymentText(ctx(), "nope", "en", "Pay.")
+
+	assert.ErrorIs(t, err, workflows.ErrNotFound)
+}

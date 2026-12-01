@@ -125,6 +125,35 @@ paths:
               schema: { $ref: '#/components/schemas/WorkflowResponse' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /invoice-workflows/{id}/payment-texts/{language}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+      - name: language
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/WorkflowLanguage' }
+    put:
+      operationId: setWorkflowPaymentText
+      summary: Change a workflow's payment text in one language, as typed on an invoice's sheet
+      description: >-
+        Every invoice following the workflow prints the new text from then
+        on; issued invoices keep the text they were issued with. An empty
+        text, or the standard one, makes the language follow the standard
+        text again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentTextInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkflowResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
 components:
   parameters:
     id:
@@ -156,6 +185,11 @@ components:
         en: { type: string, maxLength: 1000 }
         nl: { type: string, maxLength: 1000 }
         pt-BR: { type: string, maxLength: 1000 }
+    PaymentTextInput:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string, maxLength: 1000 }
     ReminderTexts:
       type: object
       description: >-

@@ -75,6 +75,11 @@ type NextNumberResponse struct {
 	Error interface{} `json:"error,omitempty"`
 }
 
+// PaymentTextInput defines model for PaymentTextInput.
+type PaymentTextInput struct {
+	Text string `json:"text"`
+}
+
 // PaymentTexts The payment text by document language. A language left out prints the standard text (standard_payment_texts). Texts name values in braces: {amount}, {unpaid}, {due_date}, {invoice_date}, {invoice_number}, {payment_reference}, {iban}, {account_holder}, {company}, {customer}.
 type PaymentTexts struct {
 	En   *string `json:"en,omitempty"`
@@ -204,6 +209,9 @@ type SampleWorkflowTextJSONRequestBody = SampleTextInput
 // UpdateWorkflowJSONRequestBody defines body for UpdateWorkflow for application/json ContentType.
 type UpdateWorkflowJSONRequestBody = WorkflowInput
 
+// SetWorkflowPaymentTextJSONRequestBody defines body for SetWorkflowPaymentText for application/json ContentType.
+type SetWorkflowPaymentTextJSONRequestBody = PaymentTextInput
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// ListWorkflows The shop's workflows by name
@@ -230,6 +238,9 @@ type ServerInterface interface {
 	// SetDefaultWorkflow Make a workflow the shop's default
 	// (PUT /invoice-workflows/{id}/default)
 	SetDefaultWorkflow(c *gin.Context, id Id)
+	// SetWorkflowPaymentText Change a workflow's payment text in one language, as typed on an invoice's sheet
+	// (PUT /invoice-workflows/{id}/payment-texts/{language})
+	SetWorkflowPaymentText(c *gin.Context, id Id, language WorkflowLanguage)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -407,6 +418,40 @@ func (siw *ServerInterfaceWrapper) SetDefaultWorkflow(c *gin.Context) {
 	siw.Handler.SetDefaultWorkflow(c, id)
 }
 
+// SetWorkflowPaymentText operation middleware
+func (siw *ServerInterfaceWrapper) SetWorkflowPaymentText(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "language" -------------
+	var language WorkflowLanguage
+
+	err = runtime.BindStyledParameterWithOptions("simple", "language", c.Param("language"), &language, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter language: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SetWorkflowPaymentText(c, id, language)
+}
+
 // GinServerOptions provides options for the Gin server.
 type GinServerOptions struct {
 	BaseURL      string
@@ -442,6 +487,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/invoice-workflows/:id", wrapper.GetWorkflow)
 	router.PUT(options.BaseURL+"/invoice-workflows/:id", wrapper.UpdateWorkflow)
 	router.PUT(options.BaseURL+"/invoice-workflows/:id/default", wrapper.SetDefaultWorkflow)
+	router.PUT(options.BaseURL+"/invoice-workflows/:id/payment-texts/:language", wrapper.SetWorkflowPaymentText)
 }
 
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
@@ -449,39 +495,42 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"3Fndb9s4Ev9XBrwDmgCK7bS5w537lO0u7gr02kXbwz4UhcGII4sbidSSVBwj8P9+GFKfFp3Yt+lid18S",
-	"iRoOh/Pxmw8/sFSXlVaonGXLB1Zxw0t0aPybFP6vYktWcZezhCleIlvSh4QZ/KWWBgVbOlNjwmyaY8lp",
-	"h9tWRGWdkWrNdrsdEdtKK4ue7w/GaEMPqVYOlaNHXlWFTLmTWs1/tlrRWs/xrwYztmR/mffizsNXO/fc",
-	"Pjb8w2kCbWpkRczYkqE/jtabLZ0M3S66utEVGieDiII7f7Cqi4LfFBguuUsaZhP6VAuMXD1hJVrL17Fv",
-	"u6Rd0Tc/Y+piKwl7j/fufV3e4BHCjleV3xU/uLfdl5bua+Tw7rJ7aogJ+iPflqjcZ7wPrjS2weccoQoU",
-	"4PDewc0WhE5rv1Bwta75Gmdw3T1DgZkDXTuojFTOgssRrONKcCMCi7P2ddVwXtGyPZ+BFwLIWeGOFzVa",
-	"kApuDE/RLuGBl7pWbpfAQ60qLgU9iRpXgjukZ6nutEyn70FRtNKeZzBDgyoNZDdc0X+epsR/letCBHJy",
-	"Wq62/rG2TpdodjOW7NkLvc+X/P4dqrXL2fJysVgkU49SxXF0lbv47uMxpDFrfsRSKoHmgDmvwTQELyzY",
-	"2m+DM60QCqkwAe6g1NbBy8UC0pwbnhKmnIM2h63/GnjE+haV2DO+VjiDzzlug4Xdnmu9sK3RuRLw0Aq6",
-	"8lbZwdklZCRGjpBJY113k/NAL/jWrvQdGlHjH8VKEQv9lKPLMdxzo81tVugNYMllYTtttTe3XiPSWSi4",
-	"Q2j83ZKVpLNYZIlXzSZHtRwozv9d8cyhWZHWwD96AlEjUPgk9KYA79BswWCF3HnSBEp+T0HJi2IG3TUg",
-	"5QpukIzufSSnY1H6i2z4dmqNfREaRcqyLtny1d//lrBSqvB22elPKodrNB6d+f1oy+XiqR0hMzXrN1oX",
-	"yBXziNpd7jQh9tBYK5ZMrzXmH+SOAfYnXlYFUtC+VVXtpknhVioxdZbWIc687TDjdeHOIZNFYYGPgut1",
-	"5zTAC6sbmmmQcds7Siyw4IzDBvH2nGyKinTzpRXD3zbwG1yyD5kWJJ4qDH5q3P5dS08hhPfuyGgbWsVv",
-	"G5z8uO5PzdStUEfI8GuzdKuTSAVjkDsUK+5FybQp6YkkxgsnS2QRS4QCcbpsV40TxWMlVJGRjSHDrtrD",
-	"IxR9pjdlF2zTKB0VBE/5yahy2fXOt2oS25MMxslyyOGo8w9uP3qn3xWvhnxtXRQfMrb8cooaviaThMLd",
-	"MENvpMspQfOQ0XXmE4jeqKZgm41kiur0OLn21HOCYB1UtRXKQEhfVxyQ8UTFPYOA+yrspasrcWJY7sGG",
-	"79V8xMWiZz/m9kPnoFsNvTQWMpMgeNQZDlthhCbJEKVGuvn6CNYdSIUtCg1SwT+ildw+KI2t+2+98Wbr",
-	"qiZuEMIeFEso0FHpm4CQayKjVHgBc5jBCkKS3NKOBB62yM2uq03pLeTNpu2AM23al+XVLoGKC4ECnIZM",
-	"16bhfw5apTiDH3iaQxAZpB34lZFoX1MJ7d2wPdU6bki4NZdttUYfZvCurcO1ASwrt102Wy56UWahIGmV",
-	"eBUtc2O4faBIWiR/bkQ/DVViiNJaZTlujGirqAtMwG6koxfQWTabdvyH0WCs5sei6t2gCmsLOKTiVRWs",
-	"bWti1Vu3X9ojCiXpsLTHFnqsr3i4MXz7/xZHT4t1rDTHn05LUmU6DjAcbK6rDmNmcK3al767s9iMSfqC",
-	"3ZTJpD8O+RkF1KGM7zkR3Ayp+/7QN2TU/4H0eFL43o6wgnAmMsj5oAaCyaaBz3X1wrb9BbX77TQkGUqh",
-	"jc+MaW3IZbrlkm8h0wXx40pTSziD66AWRwk25xYU4doa96dFvYacNigIdwkQG0EGHS0lVLphIW3gURK2",
-	"OenIcOyNLks0KX74BG8boVpbW7j+8S1L2B0aG6x2OVv4drFCxSvJluzVbDF75SPM5d6X5s3NLlrx/Ooa",
-	"fY4hp/PD0LeC4l1a1x3F9qapLxeLZ5ulRoMzMlLVt2GeWpclN9tmvtfYt7sOdfAeagi+tY3c643P5l3A",
-	"BJRC677TYvvsdwplwG4Mhs1Ud0+hl89++GPKbGoaUtPV4p+HOHYihoG3p3758mjqkbWuhQDeGcp/nHrj",
-	"XOG9u+inyFHPfI/3nWeGMbV38f5XhC/NDwi/1Gi2/S8IXbl5+FeEx0sKSorfLAwiQ/cDQfArjEAhE7Q7",
-	"RL+2cqTg4W0Ft9F1IQjYQGYgra193Scow8VNZ/0swuevaOCFWUVruM9huvEtgm9/IHVU+C2+wfEnodl1",
-	"SJSZLAoUlOZ8rcyh5AIv6qpPVdkgsSVUilcG7yRSR3DINA9S7EKSL9Dh1DTf+/URJo6UczWtEAKrBkCu",
-	"TgGQE+BmpKAg5ABDQDfTZq5gMER8DRvKzSFvkyrbZzukIlGi6PIvdIcVsfhNQboJ9hPUO1LYsB4K7cwI",
-	"ImMMe5K5FL4JaNrYsY7+65vg318O/b2b5zdLtm9yrtZ4RL4lZJgPBqfP5yOf0H0f+P5Jwuk//HaEPtP2",
-	"Ihxq0dy1+qtNwZZszis5v7tku6+7/wUAAP//",
+	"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",
+	"KSvF9P4i2txs/hcAAP//",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

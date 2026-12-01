@@ -154,6 +154,12 @@ export interface InvoicePayment {
   // null while the shop follows the standard workflow without having stored it.
   workflow_id: string | null
   workflow_name: string
+  /** The document language the text is in. */
+  language: 'en' | 'nl' | 'pt-BR'
+  /** The workflow's text in that language as typed, values in braces. */
+  template: string
+  /** A draft follows its workflow's text, which can be changed in place; an issued invoice keeps its own. */
+  editable: boolean
 }
 
 export interface PaymentInput { paid_on: string; amount_minor: number; note?: string }

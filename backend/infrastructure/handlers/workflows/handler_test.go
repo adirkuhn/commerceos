@@ -58,6 +58,10 @@ func (s *stub) SetDefault(_ context.Context, id string) (*workflows.Workflow, er
 	s.gotID = id
 	return s.out, s.err
 }
+func (s *stub) SetPaymentText(_ context.Context, id, lang, text string) (*workflows.Workflow, error) {
+	s.gotID, s.gotText = id, [2]string{text, lang}
+	return s.out, s.err
+}
 func (s *stub) NextNumber(_ context.Context, format string) (string, error) {
 	s.gotText = [2]string{format, ""}
 	return "next: " + format, s.err
@@ -189,4 +193,28 @@ func TestWorkflowErrors(t *testing.T) {
 	assert.JSONEq(t, `{"data":null,"error":{"code":"WORKFLOW_UNKNOWN_PLACEHOLDER","message":"the text names a value that does not exist","detail":"{amont}"}}`, w.Body.String())
 	assert.Equal(t, http.StatusBadRequest, serve(t, &stub{}, http.MethodPost, "/api/v1/invoice-workflows", `{"name":"T","payment_term_days":400,"payment_texts":{}}`).Code,
 		"the contract refuses a term past a year")
+}
+
+func TestSetWorkflowPaymentText(t *testing.T) {
+	s := &stub{out: trade()}
+
+	w := serve(t, s, http.MethodPut, "/api/v1/invoice-workflows/wf-1/payment-texts/pt-BR", `{"text":"Pague {amount}."}`)
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "wf-1", s.gotID)
+	assert.Equal(t, [2]string{"Pague {amount}.", "pt-BR"}, s.gotText)
+	assert.Contains(t, w.Body.String(), `"name":"Trade"`)
+}
+
+func TestSetWorkflowPaymentText_Refused(t *testing.T) {
+	assert.Equal(t, http.StatusBadRequest, serve(t, &stub{out: trade()}, http.MethodPut, "/api/v1/invoice-workflows/wf-1/payment-texts/de", `{"text":"x"}`).Code,
+		"only the document languages")
+
+	s := &stub{err: fmt.Errorf("%w: {bedrag}", workflows.ErrUnknownPlaceholder)}
+	w := serve(t, s, http.MethodPut, "/api/v1/invoice-workflows/wf-1/payment-texts/nl", `{"text":"Betaal {bedrag}"}`)
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Contains(t, w.Body.String(), "WORKFLOW_UNKNOWN_PLACEHOLDER")
+	assert.Contains(t, w.Body.String(), "{bedrag}")
+
+	assert.Equal(t, http.StatusNotFound, serve(t, &stub{err: workflows.ErrNotFound}, http.MethodPut, "/api/v1/invoice-workflows/x/payment-texts/en", `{"text":"x"}`).Code)
 }

@@ -78,6 +78,32 @@ test.describe('sales invoices', () => {
     await expect(page).toHaveURL(/\/invoices\/new$/)
   })
 
+  test('the payment text is changed in place on a new invoice, for its workflow', async ({ page, request }) => {
+    const token = mintToken()
+    type Flow = { id: string; is_default: boolean; payment_texts: Record<string, string> }
+    const flows = await api<Flow[]>(request, token, '/invoice-workflows', { method: 'GET' })
+    const flow = flows.find(w => w.is_default)!
+    try {
+      await page.goto('/invoices/new')
+      const sheet = page.getByRole('article', { name: 'Invoice' })
+      await sheet.getByRole('button', { name: 'Change the payment text' }).click()
+      const area = sheet.getByRole('textbox', { name: /^Payment text in / })
+      await expect(area).toHaveValue(/\{payment_reference\}/)
+      await area.fill('Kindly pay {amount} by {due_date} quoting {payment_reference} (e2e).')
+      await sheet.getByRole('button', { name: 'Save' }).click()
+
+      const text = sheet.getByTestId('payment-text')
+      await expect(text).toContainText(/Kindly pay .+ by \d\d-\d\d-\d{4} quoting RF\d\d [0-9A-Z ]+ \(e2e\)\./)
+      await expect(sheet.getByRole('textbox', { name: /^Payment text in / })).toHaveCount(0)
+      await page.screenshot({ path: 'e2e-screenshots/invoice-payment-text-inline.png', fullPage: true })
+      await expect(page).toHaveURL(/\/invoices\/new$/)
+    } finally {
+      for (const lang of ['en', 'nl', 'pt-BR']) {
+        await api(request, token, `/invoice-workflows/${flow.id}/payment-texts/${lang}`, { method: 'PUT', body: { text: flow.payment_texts[lang] ?? '' } })
+      }
+    }
+  })
+
   test('a new invoice is a sheet that fits a phone', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/invoices/new')
