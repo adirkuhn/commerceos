@@ -336,3 +336,45 @@ func TestCompose_hiddenPaymentText(t *testing.T) {
 	assert.NotContains(t, got, "Graag")
 	assert.Contains(t, got, "Bedankt voor je bestelling", "the notes stay")
 }
+
+func TestCompose_paymentQRBesideHowToPay(t *testing.T) {
+	l := style(layouts.StyleClassic)
+	l.ShowPaymentQR = true
+	page := composed(t, sample("nl"), l)[0]
+
+	var qr item
+	for _, it := range page {
+		if it.kind == qrItem {
+			qr = it
+		}
+	}
+	require.Equal(t, qrItem, qr.kind)
+	want, _ := documents.EPCPayload(sample("nl"))
+	assert.Equal(t, want, qr.text)
+	assert.InDelta(t, pageW-margin, qr.x+qr.w, 0.01, "at the right margin")
+	assert.Equal(t, qr.w, qr.h)
+	find(t, page, "Scan om te betalen")
+	for _, it := range page {
+		if it.kind == textItem && it.y >= qr.y && it.y < qr.y+qr.h && it.x < qr.x {
+			assert.LessOrEqual(t, it.x+it.w, qr.x, "text beside the code stays clear of it: %q", it.text)
+		}
+	}
+}
+
+func TestCompose_noPaymentQRUnlessAsked(t *testing.T) {
+	off := composed(t, sample("nl"), style(layouts.StyleClassic))[0]
+	d := sample("nl")
+	d.Draft = true
+	l := style(layouts.StyleClassic)
+	l.ShowPaymentQR = true
+	draft := composed(t, d, l)[0]
+	q := sample("nl")
+	q.Kind, q.Payable = documents.KindQuote, false
+	quote := composed(t, q, l)[0]
+
+	for name, page := range map[string][]item{"switched off": off, "draft": draft, "quote": quote} {
+		for _, it := range page {
+			assert.NotEqual(t, qrItem, it.kind, name)
+		}
+	}
+}

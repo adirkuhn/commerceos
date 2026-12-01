@@ -195,6 +195,14 @@ export function LayoutEditor({ token, initial, title, saving, error, onSave, onB
               </label>
               <p id="layout-payment-help" className="ml-5 text-2xs text-ink-4">{t('paymentTextHelp')}</p>
             </div>
+            <div>
+              <label className="flex items-start gap-2 text-xs text-ink-2">
+                <input type="checkbox" checked={input.show_payment_qr} onChange={e => set('show_payment_qr', e.target.checked)}
+                  aria-describedby="layout-qr-help" className="mt-0.5" />
+                {t('paymentQr')}
+              </label>
+              <p id="layout-qr-help" className="ml-5 text-2xs text-ink-4">{t('paymentQrHelp')}</p>
+            </div>
           </Section>
         </form>
 

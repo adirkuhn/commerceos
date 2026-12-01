@@ -104,5 +104,7 @@
     "quote": "Offertes",
     "order": "Orders",
     "invoice": "Facturen"
-  }
+  },
+  "paymentQr": "Betaal-QR-code",
+  "paymentQrHelp": "Klanten scannen hem met hun bankapp om te betalen: op facturen in euro, als je IBAN bij Bedrijf is ingevuld."
 }

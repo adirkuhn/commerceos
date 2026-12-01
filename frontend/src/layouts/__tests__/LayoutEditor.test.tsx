@@ -61,11 +61,12 @@ describe('LayoutEditor', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Your reference' }))
     await userEvent.click(screen.getByText('Footer and payment', { selector: 'summary *, summary' }))
     await userEvent.click(screen.getByRole('checkbox', { name: 'End invoices with how to pay' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Payment QR code' }))
     await userEvent.click(screen.getByRole('button', { name: 'Save layout' }))
 
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
       logo_side: 'center', logo_size: 'large', text_size: 'normal',
-      hidden_details: ['phone', 'website'], hidden_facts: ['reference'], hide_payment_text: true,
+      hidden_details: ['phone', 'website'], hidden_facts: ['reference'], hide_payment_text: true, show_payment_qr: true,
     }))
   })
 

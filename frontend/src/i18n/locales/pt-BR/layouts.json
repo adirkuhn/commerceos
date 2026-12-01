@@ -104,5 +104,7 @@
     "quote": "Orçamentos",
     "order": "Pedidos",
     "invoice": "Faturas"
-  }
+  },
+  "paymentQr": "QR code de pagamento",
+  "paymentQrHelp": "Os clientes leem com o app do banco para pagar: em faturas em euro, com seu IBAN preenchido em Empresa."
 }

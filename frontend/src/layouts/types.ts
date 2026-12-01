@@ -34,6 +34,8 @@ export interface LayoutInput {
   // Left out of the row under the title; the date always shows.
   hidden_facts?: DocumentFact[]
   hide_payment_text?: boolean
+  // A SEPA payment QR code on invoices in euro that can be paid to the IBAN.
+  show_payment_qr?: boolean
 }
 
 export interface Layout extends LayoutInput {
@@ -53,6 +55,7 @@ export function withOptions(input: LayoutInput): Required<LayoutInput> {
     hidden_details: input.hidden_details ?? [],
     hidden_facts: input.hidden_facts ?? [],
     hide_payment_text: input.hide_payment_text ?? false,
+    show_payment_qr: input.show_payment_qr ?? false,
   }
 }
 

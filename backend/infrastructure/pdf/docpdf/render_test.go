@@ -99,3 +99,16 @@ func TestRender_manyPages(t *testing.T) {
 	require.NotNil(t, m)
 	assert.Greater(t, string(m[1]), "1", "the lines run over more than one page")
 }
+
+func TestRender_paymentQR(t *testing.T) {
+	l := layout(layouts.StyleClassic)
+	l.ShowPaymentQR = true
+
+	pdf, err := docpdf.Render(invoice("nl"), l, docpdf.Uncompressed())
+	require.NoError(t, err)
+	assert.Contains(t, string(pdf), "/Subtype /Image", "the code is drawn as an image")
+
+	png, err := docpdf.RenderPNG(invoice("nl"), l)
+	require.NoError(t, err)
+	assert.True(t, bytes.HasPrefix(png, []byte("\x89PNG")))
+}

@@ -108,7 +108,8 @@ func (s *Service) Update(ctx context.Context, id string, in layouts.Input) (*lay
 			Set("text_size", string(before.TextSize), string(l.TextSize)).
 			Set("hidden_details", joined(before.HiddenDetails), joined(l.HiddenDetails)).
 			Set("hidden_facts", joined(before.HiddenFacts), joined(l.HiddenFacts)).
-			Set("hide_payment_text", before.HidePaymentText, l.HidePaymentText))
+			Set("hide_payment_text", before.HidePaymentText, l.HidePaymentText).
+			Set("show_payment_qr", before.ShowPaymentQR, l.ShowPaymentQR))
 	})
 	if err != nil {
 		return nil, fmt.Errorf("updateLayout: %w", err)

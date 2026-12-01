@@ -6,6 +6,7 @@ import (
 	"image"
 	_ "image/jpeg" // logos may be JPEG
 	_ "image/png"  // or PNG
+	"math"
 	"strings"
 
 	"github.com/go-pdf/fpdf"
@@ -41,6 +42,8 @@ const (
 	ruleItem
 	fillItem
 	imageItem
+	// qrItem is a payment QR code; its text is what it encodes.
+	qrItem
 )
 
 type rgb [3]int
@@ -481,13 +484,54 @@ func (c *composer) closing() {
 		paras = append(paras, c.lb.kor)
 	}
 	lh := lineH(c.size)
+	// The payment code stands at the right; the text runs beside it.
+	qrBottom := 0.0
+	if payload, ok := documents.EPCPayload(c.d); ok && c.l.ShowPaymentQR {
+		small := c.size - 1.5
+		c.room(qrSize + lineH(small) + 2)
+		x := pageW - margin - qrSize
+		c.add(item{kind: qrItem, x: x, y: c.y, w: qrSize, h: qrSize, text: payload})
+		qrBottom = c.text(x-4, c.y+qrSize+0.5, qrSize+8, c.lb.scanToPay, false, small, mutedColor, "C")
+	}
 	for _, para := range paras {
-		for _, line := range c.wrap(para, inner, false, c.size) {
-			c.room(lh)
-			c.y = c.text(margin, c.y, inner, line, false, c.size, inkColor, "")
+		for _, line := range c.wrapBeside(para, qrBottom) {
+			if c.room(lh) {
+				qrBottom = 0
+			}
+			width := inner
+			if c.y < qrBottom {
+				width = inner - qrSize - 6
+			}
+			c.y = c.text(margin, c.y, width, line, false, c.size, inkColor, "")
 		}
 		c.y += 2
 	}
+	c.y = max(c.y, qrBottom+2)
+}
+
+// qrSize is the payment code's width and height, in millimetres.
+const qrSize = 26.0
+
+// wrapBeside wraps a paragraph narrower while its lines run beside the
+// payment code (above qrBottom), and full width below it.
+func (c *composer) wrapBeside(para string, qrBottom float64) []string {
+	lh := lineH(c.size)
+	y := c.y
+	var out []string
+	for _, piece := range strings.Split(para, "\n") {
+		lines := c.wrap(piece, inner, false, c.size)
+		if y < qrBottom {
+			narrow := c.wrap(piece, inner-qrSize-6, false, c.size)
+			beside := int(math.Ceil((qrBottom - y) / lh))
+			lines = narrow
+			if beside < len(narrow) {
+				lines = append(narrow[:beside:beside], c.wrap(strings.Join(narrow[beside:], " "), inner, false, c.size)...)
+			}
+		}
+		out = append(out, lines...)
+		y += float64(len(lines)) * lh
+	}
+	return out
 }
 
 // footer: the layout's own text and the page number, under a thin rule.

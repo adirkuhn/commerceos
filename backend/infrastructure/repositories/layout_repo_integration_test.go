@@ -128,6 +128,7 @@ func TestLayoutRepo_Integration_printOptions(t *testing.T) {
 	in.HiddenDetails = []layouts.SenderDetail{layouts.DetailWebsite, layouts.DetailPhone}
 	in.HiddenFacts = []layouts.Fact{layouts.FactReference}
 	in.HidePaymentText = true
+	in.ShowPaymentQR = true
 	l, err := layouts.New(tenantID, in, now)
 	require.NoError(t, err)
 	plain, err := layouts.New(tenantID, layouts.Presets()[0], now)
@@ -145,6 +146,7 @@ func TestLayoutRepo_Integration_printOptions(t *testing.T) {
 		assert.Equal(t, []layouts.SenderDetail{layouts.DetailPhone, layouts.DetailWebsite}, got.HiddenDetails)
 		assert.Equal(t, []layouts.Fact{layouts.FactReference}, got.HiddenFacts)
 		assert.True(t, got.HidePaymentText)
+		assert.True(t, got.ShowPaymentQR)
 
 		in.HiddenDetails, in.HiddenFacts, in.HidePaymentText, in.LogoSize = nil, nil, false, layouts.LogoSmall
 		require.NoError(t, got.Revise(in, now))

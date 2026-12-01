@@ -39,6 +39,7 @@ type layoutModel struct {
 	HiddenDet   wordArray `gorm:"column:hidden_details;type:text[]"`
 	HiddenFacts wordArray `gorm:"column:hidden_facts;type:text[]"`
 	HidePayment bool      `gorm:"column:hide_payment_text"`
+	PaymentQR   bool      `gorm:"column:show_payment_qr"`
 	CreatedAt   time.Time `gorm:"column:created_at;autoCreateTime:false"`
 	UpdatedAt   time.Time `gorm:"column:updated_at;autoUpdateTime:false"`
 }
@@ -115,7 +116,7 @@ func (r *LayoutRepo) Update(ctx context.Context, l *layouts.Layout) error {
 	}
 	m := fromLayout(l)
 	res := tx.Model(&layoutModel{}).Where("id = ?", l.ID).Select("name", "style", "accent_color", "font", "logo_side", "address_side", "footer",
-		"logo_type", "logo_data", "logo_size", "text_size", "hidden_details", "hidden_facts", "hide_payment_text", "updated_at").Updates(&m)
+		"logo_type", "logo_data", "logo_size", "text_size", "hidden_details", "hidden_facts", "hide_payment_text", "show_payment_qr", "updated_at").Updates(&m)
 	if res.Error != nil {
 		return fmt.Errorf("layoutRepo.Update: %w", res.Error)
 	}
@@ -211,7 +212,7 @@ func (r *LayoutRepo) defaults(tx *gorm.DB) (map[string][]layouts.Kind, error) {
 func toLayout(m layoutModel) layouts.Layout {
 	l := layouts.Layout{ID: m.ID, TenantID: m.TenantID, Name: m.Name, Style: layouts.Style(m.Style), AccentColor: m.AccentColor,
 		Font: layouts.Font(m.Font), LogoSide: layouts.Side(m.LogoSide), AddressSide: layouts.Side(m.AddressSide), Footer: m.Footer,
-		LogoSize: layouts.LogoSize(m.LogoSize), TextSize: layouts.TextSize(m.TextSize), HidePaymentText: m.HidePayment,
+		LogoSize: layouts.LogoSize(m.LogoSize), TextSize: layouts.TextSize(m.TextSize), HidePaymentText: m.HidePayment, ShowPaymentQR: m.PaymentQR,
 		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt}
 	for _, d := range m.HiddenDet {
 		l.HiddenDetails = append(l.HiddenDetails, layouts.SenderDetail(d))
@@ -228,7 +229,7 @@ func toLayout(m layoutModel) layouts.Layout {
 func fromLayout(l *layouts.Layout) layoutModel {
 	m := layoutModel{ID: l.ID, TenantID: l.TenantID, Name: l.Name, Style: string(l.Style), AccentColor: l.AccentColor, Font: string(l.Font),
 		LogoSide: string(l.LogoSide), AddressSide: string(l.AddressSide), Footer: l.Footer,
-		LogoSize: string(l.LogoSize), TextSize: string(l.TextSize), HidePayment: l.HidePaymentText,
+		LogoSize: string(l.LogoSize), TextSize: string(l.TextSize), HidePayment: l.HidePaymentText, PaymentQR: l.ShowPaymentQR,
 		HiddenDet: wordArray{}, HiddenFacts: wordArray{}, CreatedAt: l.CreatedAt, UpdatedAt: l.UpdatedAt}
 	if m.LogoSize == "" {
 		m.LogoSize = string(layouts.LogoMedium)

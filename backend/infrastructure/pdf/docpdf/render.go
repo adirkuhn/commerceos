@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/go-pdf/fpdf"
+	qrcode "github.com/skip2/go-qrcode"
 
 	"github.com/adirkuhn/commerceos/domain/documents"
 	"github.com/adirkuhn/commerceos/domain/layouts"
@@ -92,7 +93,23 @@ func paint(pdf *fpdf.Fpdf, it item, logo string) {
 		if logo != "" {
 			pdf.ImageOptions(logo, it.x, it.y, it.w, it.h, false, fpdf.ImageOptions{}, 0, "")
 		}
+	case qrItem:
+		paintQR(pdf, it)
 	}
+}
+
+// paintQR draws a payment code; one that cannot be made is left out.
+func paintQR(pdf *fpdf.Fpdf, it item) {
+	data, err := qrcode.Encode(it.text, qrcode.Medium, 512)
+	if err != nil {
+		return
+	}
+	opt := fpdf.ImageOptions{ImageType: "PNG"}
+	if info := pdf.RegisterImageOptionsReader("payment-qr", opt, bytes.NewReader(data)); info == nil || pdf.Err() {
+		pdf.ClearError()
+		return
+	}
+	pdf.ImageOptions("payment-qr", it.x, it.y, it.w, it.h, false, opt, 0, "")
 }
 
 func hexRGB(s string) rgb {

@@ -14,6 +14,8 @@ import (
 	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/math/fixed"
 
+	qrcode "github.com/skip2/go-qrcode"
+
 	"github.com/adirkuhn/commerceos/domain/documents"
 	"github.com/adirkuhn/commerceos/domain/layouts"
 )
@@ -157,6 +159,11 @@ func (p *painter) paint(it item, logo image.Image) error {
 	case imageItem:
 		if logo != nil {
 			draw.CatmullRom.Scale(p.img, image.Rect(px(it.x), px(it.y), px(it.x+it.w), px(it.y+it.h)), logo, logo.Bounds(), draw.Over, nil)
+		}
+	case qrItem:
+		if code, err := qrcode.New(it.text, qrcode.Medium); err == nil {
+			size := px(it.w)
+			draw.NearestNeighbor.Scale(p.img, image.Rect(px(it.x), px(it.y), px(it.x)+size, px(it.y)+size), code.Image(size), image.Rect(0, 0, size, size), draw.Over, nil)
 		}
 	}
 	return nil

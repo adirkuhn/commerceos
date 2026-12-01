@@ -215,6 +215,7 @@ components:
           description: The facts left out of the row under the title; the document's date always shows.
           items: { $ref: '#/components/schemas/DocumentFact' }
         hide_payment_text: { type: boolean, description: Leave out how to pay at the end of an invoice. }
+        show_payment_qr: { type: boolean, description: Print a SEPA payment QR code on invoices in euro that can be paid to the shop's IBAN. }
 
     LayoutKind:
       type: string
@@ -225,7 +226,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/LayoutInput'
         - type: object
-          required: [id, default_for, logo, footer, logo_size, text_size, hidden_details, hidden_facts, hide_payment_text, created_at, updated_at]
+          required: [id, default_for, logo, footer, logo_size, text_size, hidden_details, hidden_facts, hide_payment_text, show_payment_qr, created_at, updated_at]
           properties:
             id: { type: string }
             default_for:

@@ -185,13 +185,14 @@ func bind(c *gin.Context) (layouts.Input, bool) {
 		}
 	}
 	in.HidePaymentText = req.HidePaymentText != nil && *req.HidePaymentText
+	in.ShowPaymentQR = req.ShowPaymentQr != nil && *req.ShowPaymentQr
 	return in, true
 }
 
 func toGen(l layouts.Layout) genlayouts.Layout {
 	out := genlayouts.Layout{Id: l.ID, Name: l.Name, Style: genlayouts.LayoutStyle(l.Style), AccentColor: l.AccentColor, Font: genlayouts.LayoutFont(l.Font),
 		LogoSide: genlayouts.LogoSide(l.LogoSide), AddressSide: genlayouts.LayoutSide(l.AddressSide), Footer: l.Footer,
-		LogoSize: genlayouts.LogoSize(l.LogoSize), TextSize: genlayouts.TextSize(l.TextSize), HidePaymentText: l.HidePaymentText,
+		LogoSize: genlayouts.LogoSize(l.LogoSize), TextSize: genlayouts.TextSize(l.TextSize), HidePaymentText: l.HidePaymentText, ShowPaymentQr: l.ShowPaymentQR,
 		HiddenDetails: []genlayouts.SenderDetail{}, HiddenFacts: []genlayouts.DocumentFact{},
 		DefaultFor: defaultFor(l.Defaults), CreatedAt: l.CreatedAt, UpdatedAt: l.UpdatedAt}
 	for _, d := range l.HiddenDetails {

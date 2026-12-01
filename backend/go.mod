@@ -21,6 +21,7 @@ require (
 	github.com/ollama/ollama v0.32.6
 	github.com/openai/openai-go v1.12.0
 	github.com/pressly/goose/v3 v3.24.3
+	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
 	github.com/stretchr/testify v1.11.1
 	github.com/stripe/stripe-go/v82 v82.5.1
 	github.com/testcontainers/testcontainers-go v0.43.0

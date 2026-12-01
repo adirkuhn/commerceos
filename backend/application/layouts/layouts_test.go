@@ -149,14 +149,14 @@ func TestUpdate_recordsPrintOptions(t *testing.T) {
 	l, err := svc.Create(ctx(), layouts.Presets()[0])
 	require.NoError(t, err)
 	in := layouts.Presets()[0]
-	in.LogoSize, in.TextSize, in.HidePaymentText = layouts.LogoSmall, layouts.TextLarge, true
+	in.LogoSize, in.TextSize, in.HidePaymentText, in.ShowPaymentQR = layouts.LogoSmall, layouts.TextLarge, true, true
 	in.HiddenDetails, in.HiddenFacts = []layouts.SenderDetail{layouts.DetailPhone, layouts.DetailEmail}, []layouts.Fact{layouts.FactReference}
 
 	_, err = svc.Update(ctx(), l.ID, in)
 
 	require.NoError(t, err)
 	assert.Equal(t, map[string][2]any{
-		"logo_size": {"medium", "small"}, "text_size": {"normal", "large"}, "hide_payment_text": {false, true},
+		"logo_size": {"medium", "small"}, "text_size": {"normal", "large"}, "hide_payment_text": {false, true}, "show_payment_qr": {false, true},
 		"hidden_details": {"", "email,phone"}, "hidden_facts": {"", "reference"},
 	}, outbox.Events[1].Changes())
 }

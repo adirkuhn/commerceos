@@ -91,6 +91,9 @@ type Layout struct {
 	HiddenFacts   []Fact
 	// HidePaymentText leaves out how to pay at the end of an invoice.
 	HidePaymentText bool
+	// ShowPaymentQR prints a SEPA payment QR code on invoices that can be
+	// paid by bank transfer.
+	ShowPaymentQR bool
 	// Defaults are the document types this layout is the default for.
 	Defaults  []Kind
 	CreatedAt time.Time
@@ -114,6 +117,7 @@ type Input struct {
 	HiddenDetails   []SenderDetail
 	HiddenFacts     []Fact
 	HidePaymentText bool
+	ShowPaymentQR   bool
 }
 
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
@@ -159,6 +163,7 @@ func (l *Layout) Revise(in Input, now time.Time) error {
 	}
 	l.Name, l.Style, l.AccentColor, l.Font = name, in.Style, strings.ToLower(in.AccentColor), in.Font
 	l.LogoSize, l.TextSize, l.HiddenDetails, l.HiddenFacts, l.HidePaymentText = logoSize, textSize, details, facts, in.HidePaymentText
+	l.ShowPaymentQR = in.ShowPaymentQR
 	l.LogoSide, l.AddressSide, l.Footer, l.Logo = in.LogoSide, in.AddressSide, footer, in.Logo
 	l.UpdatedAt = now
 	return nil
