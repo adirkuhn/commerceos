@@ -7,6 +7,8 @@ backend/coverage.out
 
 # --- Node / Frontend ---
 frontend/node_modules/
+# also a symlink to it (a worktree sharing the main checkout's packages)
+frontend/node_modules
 frontend/dist/
 frontend/.env.local
 frontend/.env.*.local
