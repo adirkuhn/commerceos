@@ -121,6 +121,18 @@
       "colCustomerPays": "Cliente paga",
       "colTotalReceive": "Você recebe (total)",
       "colTotalProfit": "Lucro (total)"
+    },
+    "variants": {
+      "title": "Variantes no Bol",
+      "intro": "Cada variante vai para o Bol como oferta própria, com seu próprio EAN. Uma variante sem valores próprios segue as configurações do produto abaixo.",
+      "loadFailed": "Não foi possível carregar as variantes no Bol",
+      "offer": "Oferta {{id}}",
+      "notOnBol": "Ainda não está no Bol",
+      "ownValues": "Valores próprios",
+      "showOwn": "Valores próprios no Bol",
+      "hideOwn": "Ocultar valores próprios no Bol",
+      "ownHint": "Deixe um campo vazio para seguir o produto. O EAN aqui substitui o código de barras só no Bol.",
+      "price": "Preço no Bol"
     }
   },
   "bolField": {

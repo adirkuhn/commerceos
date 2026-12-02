@@ -12,6 +12,7 @@ import (
 	appchannels "github.com/adirkuhn/commerceos/application/channels"
 	appnotifications "github.com/adirkuhn/commerceos/application/notifications"
 	channelsDomain "github.com/adirkuhn/commerceos/domain/channels"
+	"github.com/adirkuhn/commerceos/domain/errs"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	notificationsDomain "github.com/adirkuhn/commerceos/domain/notifications"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
@@ -171,6 +172,38 @@ func (f *fakeBolOverrideRepo) Upsert(_ context.Context, o *channelsDomain.BolPro
 	return nil
 }
 
+// fakeBolVariantOverrideRepo holds variant overrides in memory.
+type fakeBolVariantOverrideRepo struct {
+	overrides []channelsDomain.BolVariantOverride
+	deleted   []string
+}
+
+func (f *fakeBolVariantOverrideRepo) ListByProductAndConnection(_ context.Context, _, _ string) ([]channelsDomain.BolVariantOverride, error) {
+	return f.overrides, nil
+}
+func (f *fakeBolVariantOverrideRepo) Save(_ context.Context, o *channelsDomain.BolVariantOverride) error {
+	o.ID = "variant-override-" + o.VariantID
+	for i := range f.overrides {
+		if f.overrides[i].VariantID == o.VariantID {
+			f.overrides[i] = *o
+			return nil
+		}
+	}
+	f.overrides = append(f.overrides, *o)
+	return nil
+}
+func (f *fakeBolVariantOverrideRepo) Delete(_ context.Context, variantID, _ string) error {
+	f.deleted = append(f.deleted, variantID)
+	kept := f.overrides[:0]
+	for _, o := range f.overrides {
+		if o.VariantID != variantID {
+			kept = append(kept, o)
+		}
+	}
+	f.overrides = kept
+	return nil
+}
+
 type fakeBolContentRepo struct {
 	content  *channelsDomain.BolProductContent
 	upserted []channelsDomain.BolProductContent
@@ -218,6 +251,7 @@ type pushHarness struct {
 	skuRepo      *stubChannelsSKURepo
 	listingRepo  *stubListingRepo
 	overrideRepo *fakeBolOverrideRepo
+	variantOvr   *fakeBolVariantOverrideRepo
 	contentRepo  *fakeBolContentRepo
 	syncLogRepo  *stubSyncLogRepo
 	stockLevel   *stubStockLevelGetter
@@ -244,6 +278,7 @@ func newBolPushHarness(product pmsDomain.Product, variants []pmsDomain.Variant, 
 		skuRepo:      &stubChannelsSKURepo{byVariant: skusByVariant},
 		listingRepo:  &stubListingRepo{listByProduct: map[string][]channelsDomain.ProductChannelListing{}},
 		overrideRepo: &fakeBolOverrideRepo{},
+		variantOvr:   &fakeBolVariantOverrideRepo{},
 		contentRepo:  &fakeBolContentRepo{},
 		syncLogRepo:  &stubSyncLogRepo{},
 		stockLevel:   &stubStockLevelGetter{},
@@ -255,7 +290,7 @@ func newBolUseCase(t *testing.T, h *pushHarness, client integrationsDomain.BolCl
 	t.Helper()
 	return appchannels.NewPushProductToBolUseCase(
 		newMockGormDB(t, mockTxCount), h.connRepo, &fakeBolClientFactory{client: client}, testEncryptionSecret,
-		h.productRepo, h.variantRepo, h.skuRepo, h.listingRepo, h.overrideRepo, h.contentRepo, h.syncLogRepo, h.stockLevel,
+		h.productRepo, h.variantRepo, h.skuRepo, h.listingRepo, h.overrideRepo, h.variantOvr, h.contentRepo, h.syncLogRepo, h.stockLevel,
 		&fakeNotifier{}, &eventrecordtest.Outbox{}, h.vatRates,
 	)
 }
@@ -264,7 +299,7 @@ func newBolUseCaseWithNotifier(t *testing.T, h *pushHarness, client integrations
 	t.Helper()
 	return appchannels.NewPushProductToBolUseCase(
 		newMockGormDB(t, mockTxCount), h.connRepo, &fakeBolClientFactory{client: client}, testEncryptionSecret,
-		h.productRepo, h.variantRepo, h.skuRepo, h.listingRepo, h.overrideRepo, h.contentRepo, h.syncLogRepo, h.stockLevel,
+		h.productRepo, h.variantRepo, h.skuRepo, h.listingRepo, h.overrideRepo, h.variantOvr, h.contentRepo, h.syncLogRepo, h.stockLevel,
 		notifier, &eventrecordtest.Outbox{}, h.vatRates,
 	)
 }
@@ -1026,4 +1061,99 @@ func TestPushProductToBol_commissionLookupFailure_failsThePush(t *testing.T) {
 	_, err := uc.Execute(context.Background(), appchannels.PushProductToBolInput{ProductID: "prod-1", ConnectionID: "conn-1"})
 
 	assert.ErrorIs(t, err, channelsDomain.ErrBolCommissionRequestFailed)
+}
+
+func twoBolVariants(barcode1, barcode2 string) (pmsDomain.Product, []pmsDomain.Variant, map[string][]pmsDomain.SKU) {
+	product := pmsDomain.Product{ID: "prod-1", Name: "Carne Seca", HasVariants: true, Status: pmsDomain.ProductStatusActive}
+	variants := []pmsDomain.Variant{{ID: "var-1", ProductID: "prod-1", Name: "250 g"}, {ID: "var-2", ProductID: "prod-1", Name: "500 g"}}
+	skus := map[string][]pmsDomain.SKU{
+		"var-1": {{ID: "sku-1", SKUCode: "CARNE-250", Barcode: barcode1, PriceMinorUnits: 1000}},
+		"var-2": {{ID: "sku-2", SKUCode: "CARNE-500", Barcode: barcode2, PriceMinorUnits: 2000}},
+	}
+	return product, variants, skus
+}
+
+func offerRecorder(seen *[]integrationsDomain.BolOfferInput) *fakeBolClient {
+	return &fakeBolClient{createOfferFn: func(_ context.Context, in integrationsDomain.BolOfferInput) (string, error) {
+		*seen = append(*seen, in)
+		return "offer-" + in.EAN, nil
+	}}
+}
+
+// The bug: a product-level EAN override sent every variant to Bol under
+// that one EAN, so Bol saw one product. With variants it is ignored; each
+// variant goes under its own override or barcode.
+func TestPushProductToBol_variantsNeverShareTheProductEANOverride(t *testing.T) {
+	product, variants, skus := twoBolVariants("1111111111116", "")
+	h := newBolPushHarness(product, variants, skus)
+	h.overrideRepo.override = &channelsDomain.BolProductOverride{EANOverride: strPtr("8712345678906"), ReferenceOverride: strPtr("REF")}
+	h.variantOvr.overrides = []channelsDomain.BolVariantOverride{
+		{VariantID: "var-2", EANOverride: strPtr("4006381333931"), NameOverride: strPtr("Carne Seca 500 g"), ReferenceOverride: strPtr("REF-500")},
+	}
+	var seen []integrationsDomain.BolOfferInput
+
+	uc := newBolUseCase(t, h, offerRecorder(&seen), 5)
+	result, err := uc.Execute(context.Background(), appchannels.PushProductToBolInput{ProductID: "prod-1", ConnectionID: "conn-1"})
+
+	require.NoError(t, err)
+	require.Len(t, result, 2)
+	byEAN := map[string]string{}
+	for _, o := range seen {
+		byEAN[o.EAN] = o.Reference
+	}
+	assert.Equal(t, map[string]string{"1111111111116": "REF", "4006381333931": "REF-500"}, byEAN,
+		"the barcode and the variant's own EAN; the reference follows the product unless the variant has its own")
+}
+
+// One variant that cannot go up no longer stops the others; the error
+// names the variant that failed.
+func TestPushProductToBol_oneFailingVariantDoesNotStopTheOthers(t *testing.T) {
+	product, variants, skus := twoBolVariants("", "2222222222222")
+	h := newBolPushHarness(product, variants, skus)
+	var seen []integrationsDomain.BolOfferInput
+
+	uc := newBolUseCase(t, h, offerRecorder(&seen), 6)
+	result, err := uc.Execute(context.Background(), appchannels.PushProductToBolInput{ProductID: "prod-1", ConnectionID: "conn-1"})
+
+	require.ErrorIs(t, err, channelsDomain.ErrBolVariantsFailed)
+	detail, _ := errs.DetailOf(err)
+	assert.Contains(t, detail, "CARNE-250")
+	assert.NotContains(t, detail, "CARNE-500")
+	require.Len(t, result, 1, "the variant with an EAN still went up")
+	require.Len(t, seen, 1)
+	assert.Equal(t, "2222222222222", seen[0].EAN)
+	require.NotEmpty(t, h.syncLogRepo.created)
+	assert.Equal(t, "CARNE-250", h.syncLogRepo.created[0].Fields["sku"], "Sync History says which variant failed")
+}
+
+// Two variants under one EAN would be one offer on Bol: the second is
+// refused, the first goes up.
+func TestPushProductToBol_refusesASecondVariantUnderTheSameEAN(t *testing.T) {
+	product, variants, skus := twoBolVariants("1111111111116", "2222222222222")
+	h := newBolPushHarness(product, variants, skus)
+	h.variantOvr.overrides = []channelsDomain.BolVariantOverride{{VariantID: "var-2", EANOverride: strPtr("1111111111116")}}
+	var seen []integrationsDomain.BolOfferInput
+
+	uc := newBolUseCase(t, h, offerRecorder(&seen), 6)
+	result, err := uc.Execute(context.Background(), appchannels.PushProductToBolInput{ProductID: "prod-1", ConnectionID: "conn-1"})
+
+	require.ErrorIs(t, err, channelsDomain.ErrBolVariantsFailed)
+	detail, _ := errs.DetailOf(err)
+	assert.Contains(t, detail, "CARNE-500")
+	require.Len(t, result, 1)
+	require.Len(t, seen, 1)
+}
+
+// A product without variants keeps returning its own error.
+func TestPushProductToBol_singleProductKeepsItsOwnError(t *testing.T) {
+	product := pmsDomain.Product{ID: "prod-1", Name: "Carne Seca", Status: pmsDomain.ProductStatusActive}
+	variants := []pmsDomain.Variant{{ID: "var-1", ProductID: "prod-1"}}
+	skus := map[string][]pmsDomain.SKU{"var-1": {{ID: "sku-1", SKUCode: "CARNE-250", PriceMinorUnits: 1000}}}
+	h := newBolPushHarness(product, variants, skus)
+
+	uc := newBolUseCase(t, h, &fakeBolClient{}, 3)
+	_, err := uc.Execute(context.Background(), appchannels.PushProductToBolInput{ProductID: "prod-1", ConnectionID: "conn-1"})
+
+	require.ErrorIs(t, err, channelsDomain.ErrBolMissingEAN)
+	assert.NotErrorIs(t, err, channelsDomain.ErrBolVariantsFailed)
 }

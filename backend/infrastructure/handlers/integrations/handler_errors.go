@@ -25,6 +25,7 @@ func mapError(c *gin.Context, err error) error {
 	case errors.Is(err, integrationsDomain.ErrConnectionNotFound),
 		errors.Is(err, pmsDomain.ErrProductNotFound),
 		errors.Is(err, pmsDomain.ErrSKUNotFound),
+		errors.Is(err, pmsDomain.ErrVariantNotFound),
 		errors.Is(err, pmsDomain.ErrCategoryNotFound),
 		errors.Is(err, channelsDomain.ErrListingNotFound),
 		errors.Is(err, channelsDomain.ErrSalesChannelNotFound),
@@ -85,6 +86,10 @@ func mapError(c *gin.Context, err error) error {
 		middleware.FailErr(c, http.StatusConflict, "IMPORT_ALREADY_RUNNING", err)
 	case errors.Is(err, channelsDomain.ErrBolMissingEAN),
 		errors.Is(err, channelsDomain.ErrBolInvalidEAN),
+		errors.Is(err, channelsDomain.ErrBolDuplicateEAN),
+		errors.Is(err, channelsDomain.ErrBolVariantsFailed),
+		errors.Is(err, channelsDomain.ErrBolReferenceTooLong),
+		errors.Is(err, channelsDomain.ErrBolInvalidCustomPrice),
 		errors.Is(err, channelsDomain.ErrBolInvalidBundleTiers),
 		errors.Is(err, channelsDomain.ErrBolBundlePriceStep),
 		errors.Is(err, channelsDomain.ErrBolPriceOutOfRange),

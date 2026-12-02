@@ -205,7 +205,7 @@ func main() {
 	bolOverrideRepo := repositories.NewBolProductOverrideRepo(db)
 	bolContentRepo := repositories.NewBolProductContentRepo(db)
 	pushBolUC := channelsapp.NewPushProductToBolUseCase(
-		db, connRepo, bolinfra.NewClientFactory(), cfg.IntegrationsEncryptionSecret, productRepo, variantRepo, skuRepo, listingRepo, bolOverrideRepo, bolContentRepo, syncLogRepo, stockLevelUC, notifyUC, repositories.NewOutboxRepository(db),
+		db, connRepo, bolinfra.NewClientFactory(), cfg.IntegrationsEncryptionSecret, productRepo, variantRepo, skuRepo, listingRepo, bolOverrideRepo, repositories.NewBolVariantOverrideRepo(db), bolContentRepo, syncLogRepo, stockLevelUC, notifyUC, repositories.NewOutboxRepository(db),
 		taxapp.NewTaxRateResolver(taxClassRepo, taxRateRepo),
 	)
 	// syncStockUC is built here (moved up from its stockChangedConsumer

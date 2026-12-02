@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
+	"strings"
 
 	"gorm.io/gorm"
 
 	channelsDomain "github.com/adirkuhn/commerceos/domain/channels"
+	"github.com/adirkuhn/commerceos/domain/errs"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	"github.com/adirkuhn/commerceos/internal/crypto"
@@ -32,21 +34,22 @@ type PushProductToBolInput struct {
 // first (see domain/integrations.BolClient.SubmitProductContent's doc
 // comment on the unverified parts of this) then retrying the offer create.
 type PushProductToBolUseCase struct {
-	db           *gorm.DB
-	connRepo     integrationsDomain.ConnectionRepository
-	bolFactory   integrationsDomain.BolClientFactory
-	encSecret    string
-	productRepo  pmsDomain.ProductRepository
-	variantRepo  pmsDomain.VariantRepository
-	skuRepo      pmsDomain.SKURepository
-	listingRepo  channelsDomain.ProductChannelListingRepository
-	overrideRepo channelsDomain.BolProductOverrideRepository
-	contentRepo  channelsDomain.BolProductContentRepository
-	syncLogRepo  channelsDomain.SyncLogRepository
-	stockLevel   stockLevelGetter
-	notifier     notifier
-	outbox       eventrecord.Enqueuer
-	vatRates     vatRateResolver
+	db                  *gorm.DB
+	connRepo            integrationsDomain.ConnectionRepository
+	bolFactory          integrationsDomain.BolClientFactory
+	encSecret           string
+	productRepo         pmsDomain.ProductRepository
+	variantRepo         pmsDomain.VariantRepository
+	skuRepo             pmsDomain.SKURepository
+	listingRepo         channelsDomain.ProductChannelListingRepository
+	overrideRepo        channelsDomain.BolProductOverrideRepository
+	variantOverrideRepo channelsDomain.BolVariantOverrideRepository
+	contentRepo         channelsDomain.BolProductContentRepository
+	syncLogRepo         channelsDomain.SyncLogRepository
+	stockLevel          stockLevelGetter
+	notifier            notifier
+	outbox              eventrecord.Enqueuer
+	vatRates            vatRateResolver
 }
 
 func NewPushProductToBolUseCase(
@@ -59,6 +62,7 @@ func NewPushProductToBolUseCase(
 	skuRepo pmsDomain.SKURepository,
 	listingRepo channelsDomain.ProductChannelListingRepository,
 	overrideRepo channelsDomain.BolProductOverrideRepository,
+	variantOverrideRepo channelsDomain.BolVariantOverrideRepository,
 	contentRepo channelsDomain.BolProductContentRepository,
 	syncLogRepo channelsDomain.SyncLogRepository,
 	stockLevel stockLevelGetter,
@@ -69,7 +73,7 @@ func NewPushProductToBolUseCase(
 	return &PushProductToBolUseCase{
 		db: db, connRepo: connRepo, bolFactory: bolFactory, encSecret: encryptionSecret,
 		productRepo: productRepo, variantRepo: variantRepo, skuRepo: skuRepo,
-		listingRepo: listingRepo, overrideRepo: overrideRepo, contentRepo: contentRepo,
+		listingRepo: listingRepo, overrideRepo: overrideRepo, variantOverrideRepo: variantOverrideRepo, contentRepo: contentRepo,
 		syncLogRepo: syncLogRepo, stockLevel: stockLevel, notifier: notifier,
 		outbox: outbox, vatRates: vatRates,
 	}
@@ -111,6 +115,7 @@ func (uc *PushProductToBolUseCase) Execute(ctx context.Context, in PushProductTo
 	var product pmsDomain.Product
 	var pushes []variantPush
 	var override *channelsDomain.BolProductOverride
+	variantOverrides := map[string]*channelsDomain.BolVariantOverride{}
 	var content *channelsDomain.BolProductContent
 	existingByVariant := map[string]channelsDomain.ProductChannelListing{}
 	vatBySKU := map[string]int64{}
@@ -167,6 +172,16 @@ func (uc *PushProductToBolUseCase) Execute(ctx context.Context, in PushProductTo
 			return err
 		}
 
+		if product.HasVariants {
+			vos, err := uc.variantOverrideRepo.ListByProductAndConnection(ctx, in.ProductID, in.ConnectionID)
+			if err != nil {
+				return err
+			}
+			for i := range vos {
+				variantOverrides[vos[i].VariantID] = &vos[i]
+			}
+		}
+
 		content, err = uc.contentRepo.FindByProductAndConnection(ctx, in.ProductID, in.ConnectionID)
 		if err != nil {
 			return err
@@ -212,7 +227,7 @@ func (uc *PushProductToBolUseCase) Execute(ctx context.Context, in PushProductTo
 	}
 	condition := string(channelsDomain.BolConditionNew)
 	fulfilment := string(channelsDomain.BolFulfilmentFBR)
-	gpcCode, reference := "", ""
+	gpcCode := ""
 	if override != nil {
 		if override.ConditionCategory != "" {
 			condition = string(override.ConditionCategory)
@@ -223,23 +238,61 @@ func (uc *PushProductToBolUseCase) Execute(ctx context.Context, in PushProductTo
 		if override.GPCCode != nil {
 			gpcCode = *override.GPCCode
 		}
-		if override.ReferenceOverride != nil {
-			reference = *override.ReferenceOverride
-		}
 	}
 
+	// Each variant goes up on its own: one that fails is recorded and the
+	// rest are still pushed. Two variants under one EAN would be one offer
+	// on Bol, so the later one is refused.
+	several := len(pushes) > 1
 	var result []channelsDomain.ProductChannelListing
+	var failed []string
+	var lastErr error
+	eanOwner := map[string]string{}
 	for _, pu := range pushes {
+		vo := channelsDomain.BolOverrideForVariant(override, variantOverrides[pu.Variant.ID], product.HasVariants)
+		reference := ""
+		if vo != nil && vo.ReferenceOverride != nil {
+			reference = *vo.ReferenceOverride
+		}
+		if ean, err := bolEAN(pu.SKU, vo); err == nil {
+			if owner, taken := eanOwner[ean]; taken && owner != pu.Variant.ID {
+				err := fmt.Errorf("pushProductToBol: %w", channelsDomain.ErrBolDuplicateEAN)
+				uc.recordVariantFailure(ctx, product, pu, existingByVariant[pu.Variant.ID], in.ConnectionID, err)
+				failed, lastErr = append(failed, pu.SKU.SKUCode+": "+channelsDomain.ErrBolDuplicateEAN.Error()), err
+				continue
+			}
+			eanOwner[ean] = pu.Variant.ID
+		}
 		priceIn := channelsDomain.BolPriceInputs{
 			RegularPriceMinorUnits: pu.SKU.PriceMinorUnits, ProductVATBasisPoints: vatBySKU[pu.SKU.ID],
 			ShippingMinorUnits: conn.BolShippingCostMinorUnits,
 		}
-		listing, err := uc.pushOne(ctx, client, product, pu, override, content, existingByVariant[pu.Variant.ID],
+		listing, err := uc.pushOne(ctx, client, product, pu, vo, content, existingByVariant[pu.Variant.ID],
 			in.ConnectionID, economicOperatorID, condition, fulfilment, deliveryCode, gpcCode, reference, priceIn)
 		if err != nil {
-			return nil, err
+			failed, lastErr = append(failed, pu.SKU.SKUCode+": "+bolErrorText(err)), err
+			continue
 		}
 		result = append(result, listing)
 	}
-	return result, nil
+	switch {
+	case lastErr == nil:
+		return result, nil
+	case !several:
+		return nil, lastErr
+	default:
+		return result, fmt.Errorf("%w: %s", channelsDomain.ErrBolVariantsFailed, strings.Join(failed, "; "))
+	}
+}
+
+// bolErrorText is an error's own sentence for the per-variant summary:
+// the coded error's message when there is one, else the error text.
+func bolErrorText(err error) string {
+	if _, msg, ok := errs.CodeOf(err); ok {
+		if detail, ok := errs.DetailOf(err); ok {
+			return msg + ": " + detail
+		}
+		return msg
+	}
+	return err.Error()
 }

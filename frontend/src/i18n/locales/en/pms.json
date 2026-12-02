@@ -121,6 +121,18 @@
       "colCustomerPays": "Customer pays",
       "colTotalReceive": "You receive (total)",
       "colTotalProfit": "Profit (total)"
+    },
+    "variants": {
+      "title": "Variants on Bol",
+      "intro": "Each variant goes to Bol as its own offer, under its own EAN. A variant without its own values follows the product's settings below.",
+      "loadFailed": "Could not load the variants on Bol",
+      "offer": "Offer {{id}}",
+      "notOnBol": "Not on Bol yet",
+      "ownValues": "Own values",
+      "showOwn": "Own Bol values",
+      "hideOwn": "Hide own Bol values",
+      "ownHint": "Leave a field empty to follow the product. The EAN here replaces the barcode for Bol only.",
+      "price": "Bol price"
     }
   },
   "bolField": {

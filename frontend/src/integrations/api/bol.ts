@@ -1,10 +1,37 @@
-import type { ProductChannelListing, BolProductOverride, BolProductContent, BolCommission, BolBundleTier, BolPricingDraft, BolPricingPreview } from '../types'
+import type { ProductChannelListing, BolProductOverride, BolVariantOverride, BolProductContent, BolCommission, BolBundleTier, BolPricingDraft, BolPricingPreview } from '../types'
 import { base, request } from './client'
 
 export function pushProductToBol(token: string, connectionId: string, productId: string): Promise<ProductChannelListing[]> {
   return request<ProductChannelListing[]>(
     `${base()}/connections/${connectionId}/push-product-bol`,
     { method: 'POST', body: JSON.stringify({ product_id: productId }) },
+    token,
+  )
+}
+
+// The product's variants that send their own values to Bol.
+export function listBolVariantOverrides(token: string, connectionId: string, productId: string): Promise<BolVariantOverride[]> {
+  return request<BolVariantOverride[]>(`${base()}/connections/${connectionId}/bol-overrides/${productId}/variants`, { method: 'GET' }, token)
+}
+
+export interface SaveBolVariantOverridePayload {
+  eanOverride: string | null
+  nameOverride: string | null
+  customPriceMinorUnits: number | null
+  referenceOverride: string | null
+}
+
+// Saves one variant's own Bol values; all blank removes them (null back).
+export function saveBolVariantOverride(token: string, connectionId: string, productId: string, variantId: string, p: SaveBolVariantOverridePayload): Promise<BolVariantOverride | null> {
+  return request<BolVariantOverride | null>(
+    `${base()}/connections/${connectionId}/bol-overrides/${productId}/variants/${variantId}`,
+    {
+      method: 'PUT',
+      body: JSON.stringify({
+        ean_override: p.eanOverride, name_override: p.nameOverride,
+        custom_price_minor_units: p.customPriceMinorUnits, reference_override: p.referenceOverride,
+      }),
+    },
     token,
   )
 }

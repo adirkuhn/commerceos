@@ -29,10 +29,7 @@ func (uc *PushProductToBolUseCase) pushOne(
 	// creating a listing) -- recordSyncLog treats an empty listing.ID as
 	// "no listing to link this entry to" rather than erroring.
 	fail := func(err error, fields map[string]string) (channelsDomain.ProductChannelListing, error) {
-		recordSyncLog(ctx, uc.db, uc.syncLogRepo, uc.outbox, channelsDomain.ProductChannelListing{
-			ID: existing.ID, ProductID: product.ID, ConnectionID: connectionID,
-			Provider: string(integrationsDomain.ProviderBol), ExternalID: existing.ExternalID,
-		}, channelsDomain.SyncFlowPush, channelsDomain.SyncLogStatusError, err.Error(), fields)
+		uc.recordFailure(ctx, product, pu, existing, connectionID, err, fields)
 		return channelsDomain.ProductChannelListing{}, err
 	}
 
@@ -268,6 +265,27 @@ func (uc *PushProductToBolUseCase) saveListing(ctx context.Context, l *channelsD
 		}
 		return recordListingUpdated(ctx, uc.outbox, *before, *l)
 	})
+}
+
+// recordVariantFailure records a variant that was not pushed at all.
+func (uc *PushProductToBolUseCase) recordVariantFailure(ctx context.Context, product pmsDomain.Product, pu variantPush,
+	existing channelsDomain.ProductChannelListing, connectionID string, err error) {
+	uc.recordFailure(ctx, product, pu, existing, connectionID, err, nil)
+}
+
+// recordFailure writes a failed push of one variant to Sync History. The
+// entry names the variant's SKU, so a product with several variants shows
+// which one failed even before it has a listing of its own.
+func (uc *PushProductToBolUseCase) recordFailure(ctx context.Context, product pmsDomain.Product, pu variantPush,
+	existing channelsDomain.ProductChannelListing, connectionID string, err error, fields map[string]string) {
+	withSKU := map[string]string{"sku": pu.SKU.SKUCode}
+	for k, v := range fields {
+		withSKU[k] = v
+	}
+	recordSyncLog(ctx, uc.db, uc.syncLogRepo, uc.outbox, channelsDomain.ProductChannelListing{
+		ID: existing.ID, ProductID: product.ID, ConnectionID: connectionID, VariantID: bolListingVariantID(product, pu.Variant.ID),
+		Provider: string(integrationsDomain.ProviderBol), ExternalID: existing.ExternalID,
+	}, channelsDomain.SyncFlowPush, channelsDomain.SyncLogStatusError, err.Error(), withSKU)
 }
 
 // bolListingVariantID mirrors ProductChannelListing.VariantID's convention:

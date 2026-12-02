@@ -121,6 +121,18 @@
       "colCustomerPays": "Klant betaalt",
       "colTotalReceive": "Je ontvangt (totaal)",
       "colTotalProfit": "Winst (totaal)"
+    },
+    "variants": {
+      "title": "Varianten op Bol",
+      "intro": "Elke variant gaat als eigen aanbieding naar Bol, onder een eigen EAN. Een variant zonder eigen waarden volgt de productinstellingen hieronder.",
+      "loadFailed": "De varianten op Bol konden niet worden geladen",
+      "offer": "Aanbieding {{id}}",
+      "notOnBol": "Nog niet op Bol",
+      "ownValues": "Eigen waarden",
+      "showOwn": "Eigen Bol-waarden",
+      "hideOwn": "Eigen Bol-waarden verbergen",
+      "ownHint": "Laat een veld leeg om het product te volgen. De EAN hier vervangt de barcode alleen voor Bol.",
+      "price": "Bol-prijs"
     }
   },
   "bolField": {

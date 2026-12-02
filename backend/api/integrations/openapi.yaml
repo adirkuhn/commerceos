@@ -1395,6 +1395,51 @@ paths:
         '422':
           $ref: '#/components/responses/Error'
 
+  /integrations/connections/{id}/bol-overrides/{productId}/variants:
+    get:
+      operationId: listBolVariantOverrides
+      summary: What each variant of this product sends to this Bol connection differently from the product
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/productId'
+      responses:
+        '200':
+          description: ok -- only variants with an override of their own are listed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BolVariantOverrideListResponse'
+
+  /integrations/connections/{id}/bol-overrides/{productId}/variants/{variantId}:
+    put:
+      operationId: saveBolVariantOverride
+      summary: Save one variant's own Bol EAN, title, price and reference; blank fields follow the product
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/productId'
+        - name: variantId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveBolVariantOverrideRequest'
+      responses:
+        '200':
+          description: ok -- data is null when every field was blank and the override was removed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BolVariantOverrideResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+
   /integrations/connections/{id}/bol-product-content/{productId}:
     get:
       operationId: getBolProductContent
@@ -2160,6 +2205,42 @@ components:
           $ref: '#/components/schemas/BolProductOverride'
           nullable: true
         error: { nullable: true }
+
+    BolVariantOverride:
+      type: object
+      required: [variant_id, connection_id]
+      properties:
+        variant_id: { type: string }
+        connection_id: { type: string }
+        ean_override: { type: string, nullable: true }
+        name_override: { type: string, nullable: true }
+        custom_price_minor_units: { type: integer, format: int64, nullable: true }
+        reference_override: { type: string, nullable: true }
+
+    BolVariantOverrideResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/BolVariantOverride'
+          nullable: true
+        error: { nullable: true }
+
+    BolVariantOverrideListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/BolVariantOverride'
+        error: { nullable: true }
+
+    SaveBolVariantOverrideRequest:
+      type: object
+      properties:
+        ean_override: { type: string, nullable: true }
+        name_override: { type: string, nullable: true }
+        custom_price_minor_units: { type: integer, format: int64, nullable: true }
+        reference_override: { type: string, nullable: true, maxLength: 100 }
 
     UpsertBolProductOverrideRequest:
       type: object

@@ -231,12 +231,14 @@ export function ProductEditPage({ productId, categories, onCreateCategory, onUpd
           <div className="max-w-5xl mx-auto p-6">
             <ProductBolTab
               productId={savedProductId} connection={connections.bol} sku={currentSku} productName={form.existing?.name}
+              hasVariants={form.variantsMode} variants={detail.detail?.variants ?? []}
               onSaveBarcode={async (skuId, newBarcode) => {
-                if (!currentSku) return
+                const target = (detail.detail?.variants ?? []).flatMap(v => v.skus ?? []).find(s => s.id === skuId) ?? currentSku
+                if (!target) return
                 await detail.updateSKU(skuId, {
-                  ...skuPassThroughPayload(currentSku),
+                  ...skuPassThroughPayload(target),
                   barcode: newBarcode || undefined,
-                  tax_class_id: currentSku.tax_class_id,
+                  tax_class_id: target.tax_class_id,
                 })
               }}
             />

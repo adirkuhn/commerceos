@@ -490,5 +490,9 @@
   "CUSTOMER_SHIPPING_ADDRESS_NOT_FOUND": "Verzendadres niet gevonden.",
   "CUSTOMER_SHIPPING_ADDRESS_LINE_REQUIRED": "Een verzendadres heeft een adresregel nodig.",
   "CUSTOMER_SHIPPING_ADDRESS_LABEL_TOO_LONG": "Het label mag maximaal 60 tekens zijn.",
-  "CUSTOMER_SHIPPING_ADDRESS_LIMIT": "Een klant kan maximaal 20 verzendadressen hebben."
+  "CUSTOMER_SHIPPING_ADDRESS_LIMIT": "Een klant kan maximaal 20 verzendadressen hebben.",
+  "BOL_DUPLICATE_EAN": "Een andere variant van dit product gaat al onder deze EAN naar Bol.",
+  "BOL_VARIANTS_FAILED": "Sommige varianten konden niet naar Bol; de andere wel.",
+  "BOL_REFERENCE_TOO_LONG": "De Bol-referentie mag hoogstens 100 tekens lang zijn.",
+  "BOL_INVALID_CUSTOM_PRICE": "De Bol-prijs moet meer dan nul zijn."
 }

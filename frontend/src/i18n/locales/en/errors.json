@@ -490,5 +490,9 @@
   "CUSTOMER_SHIPPING_ADDRESS_NOT_FOUND": "Shipping address not found.",
   "CUSTOMER_SHIPPING_ADDRESS_LINE_REQUIRED": "A shipping address needs an address line.",
   "CUSTOMER_SHIPPING_ADDRESS_LABEL_TOO_LONG": "The label can be at most 60 characters.",
-  "CUSTOMER_SHIPPING_ADDRESS_LIMIT": "A customer can have at most 20 shipping addresses."
+  "CUSTOMER_SHIPPING_ADDRESS_LIMIT": "A customer can have at most 20 shipping addresses.",
+  "BOL_DUPLICATE_EAN": "Another variant of this product already goes to Bol under this EAN.",
+  "BOL_VARIANTS_FAILED": "Some variants could not be pushed to Bol; the others were.",
+  "BOL_REFERENCE_TOO_LONG": "The Bol reference can be at most 100 characters.",
+  "BOL_INVALID_CUSTOM_PRICE": "The Bol price must be more than zero."
 }

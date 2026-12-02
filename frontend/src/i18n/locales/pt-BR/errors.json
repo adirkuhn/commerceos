@@ -490,5 +490,9 @@
   "CUSTOMER_SHIPPING_ADDRESS_NOT_FOUND": "Endereço de entrega não encontrado.",
   "CUSTOMER_SHIPPING_ADDRESS_LINE_REQUIRED": "O endereço de entrega precisa de uma linha de endereço.",
   "CUSTOMER_SHIPPING_ADDRESS_LABEL_TOO_LONG": "O rótulo pode ter no máximo 60 caracteres.",
-  "CUSTOMER_SHIPPING_ADDRESS_LIMIT": "Um cliente pode ter no máximo 20 endereços de entrega."
+  "CUSTOMER_SHIPPING_ADDRESS_LIMIT": "Um cliente pode ter no máximo 20 endereços de entrega.",
+  "BOL_DUPLICATE_EAN": "Outra variante deste produto já vai para o Bol com este EAN.",
+  "BOL_VARIANTS_FAILED": "Algumas variantes não puderam ir para o Bol; as outras foram.",
+  "BOL_REFERENCE_TOO_LONG": "A referência do Bol pode ter no máximo 100 caracteres.",
+  "BOL_INVALID_CUSTOM_PRICE": "O preço no Bol deve ser maior que zero."
 }
