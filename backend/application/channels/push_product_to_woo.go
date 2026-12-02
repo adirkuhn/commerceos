@@ -221,18 +221,18 @@ func (uc *PushProductToWooUseCase) Execute(ctx context.Context, in PushProductTo
 	if err != nil {
 		return nil, fmt.Errorf("pushProductToWoo: %w: %w", integrationsDomain.ErrWooRequestFailed, err)
 	}
-	images := wooImagesFromMedia(media, product.Name)
+	gallery := wooGallery{media: media, productName: product.Name}
 
 	if !product.HasVariants {
 		if l, ok := existingByVariant[pushes[0].Variant.ID]; ok {
 			return []channelsDomain.ProductChannelListing{l}, nil
 		}
-		return uc.pushSingleSKU(ctx, client, product, pushes[0], in, images)
+		return uc.pushSingleSKU(ctx, client, product, pushes[0], in, gallery)
 	}
 	if product.SyncVariantsAsWooVariations {
-		return uc.pushVariations(ctx, client, product, pushes, existingParent, existingByVariant, in, images)
+		return uc.pushVariations(ctx, client, product, pushes, existingParent, existingByVariant, in, gallery)
 	}
-	return uc.pushSeparateProducts(ctx, client, product, pushes, existingByVariant, in, images)
+	return uc.pushSeparateProducts(ctx, client, product, pushes, existingByVariant, in, gallery)
 }
 
 // rowVariantID is the VariantID a listing row for this variant should
@@ -247,8 +247,8 @@ func rowVariantID(product pmsDomain.Product, variantID string) *string {
 	return &id
 }
 
-func (uc *PushProductToWooUseCase) pushSingleSKU(ctx context.Context, client integrationsDomain.WooClient, product pmsDomain.Product, vp variantPush, in PushProductToWooInput, images []integrationsDomain.WooProductImage) ([]channelsDomain.ProductChannelListing, error) {
-	wooProduct := uc.buildWooProduct(ctx, client, in.ConnectionID, product, vp.SKU, product.Name, images)
+func (uc *PushProductToWooUseCase) pushSingleSKU(ctx context.Context, client integrationsDomain.WooClient, product pmsDomain.Product, vp variantPush, in PushProductToWooInput, gallery wooGallery) ([]channelsDomain.ProductChannelListing, error) {
+	wooProduct := uc.buildWooProduct(ctx, client, in.ConnectionID, product, vp.SKU, product.Name, gallery.forVariant(vp.Variant))
 	created, err := uc.createProductSelfHealingDuplicateSKU(ctx, client, wooProduct)
 	if err != nil {
 		return nil, fmt.Errorf("pushProductToWoo: %w: %w", integrationsDomain.ErrWooRequestFailed, err)
@@ -264,7 +264,7 @@ func (uc *PushProductToWooUseCase) pushSingleSKU(ctx context.Context, client int
 	return []channelsDomain.ProductChannelListing{listing}, nil
 }
 
-func (uc *PushProductToWooUseCase) pushSeparateProducts(ctx context.Context, client integrationsDomain.WooClient, product pmsDomain.Product, pushes []variantPush, existingByVariant map[string]channelsDomain.ProductChannelListing, in PushProductToWooInput, images []integrationsDomain.WooProductImage) ([]channelsDomain.ProductChannelListing, error) {
+func (uc *PushProductToWooUseCase) pushSeparateProducts(ctx context.Context, client integrationsDomain.WooClient, product pmsDomain.Product, pushes []variantPush, existingByVariant map[string]channelsDomain.ProductChannelListing, in PushProductToWooInput, gallery wooGallery) ([]channelsDomain.ProductChannelListing, error) {
 	var listings []channelsDomain.ProductChannelListing
 	for _, vp := range pushes {
 		if l, ok := existingByVariant[vp.Variant.ID]; ok {
@@ -273,7 +273,7 @@ func (uc *PushProductToWooUseCase) pushSeparateProducts(ctx context.Context, cli
 		}
 
 		name := fmt.Sprintf("%s - %s", product.Name, vp.Variant.Name)
-		wooProduct := uc.buildWooProduct(ctx, client, in.ConnectionID, product, vp.SKU, name, images)
+		wooProduct := uc.buildWooProduct(ctx, client, in.ConnectionID, product, vp.SKU, name, gallery.forVariant(vp.Variant))
 		created, err := uc.createProductSelfHealingDuplicateSKU(ctx, client, wooProduct)
 		if err != nil {
 			return nil, fmt.Errorf("pushProductToWoo: %w: %w", integrationsDomain.ErrWooRequestFailed, err)
@@ -291,7 +291,7 @@ func (uc *PushProductToWooUseCase) pushSeparateProducts(ctx context.Context, cli
 	return listings, nil
 }
 
-func (uc *PushProductToWooUseCase) pushVariations(ctx context.Context, client integrationsDomain.WooClient, product pmsDomain.Product, pushes []variantPush, existingParent *channelsDomain.ProductChannelListing, existingByVariant map[string]channelsDomain.ProductChannelListing, in PushProductToWooInput, images []integrationsDomain.WooProductImage) ([]channelsDomain.ProductChannelListing, error) {
+func (uc *PushProductToWooUseCase) pushVariations(ctx context.Context, client integrationsDomain.WooClient, product pmsDomain.Product, pushes []variantPush, existingParent *channelsDomain.ProductChannelListing, existingByVariant map[string]channelsDomain.ProductChannelListing, in PushProductToWooInput, gallery wooGallery) ([]channelsDomain.ProductChannelListing, error) {
 	var listings []channelsDomain.ProductChannelListing
 	var parentExternalID string
 
@@ -306,7 +306,7 @@ func (uc *PushProductToWooUseCase) pushVariations(ctx context.Context, client in
 		parentProduct := integrationsDomain.WooProduct{
 			Name: product.Name, Description: product.Description,
 			Status:     MapCommerceStatusToWoo(product.Status),
-			Images:     images,
+			Images:     gallery.all(),
 			Categories: uc.resolveCategoryForWoo(ctx, client, in.ConnectionID, product.CategoryID),
 		}
 		createdParent, err := client.CreateVariableProduct(ctx, parentProduct, wooVariantAttributeName, attributeValues)
