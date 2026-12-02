@@ -100,6 +100,32 @@ func inLanguage(texts map[string]string, lang string) string {
 	return texts["en"]
 }
 
+// standardEmailSubjects and standardEmailBodies are the email an invoice
+// is sent with when its workflow has none of its own in a language.
+var (
+	standardEmailSubjects = map[string]string{
+		"en":    "Invoice {invoice_number} from {company}",
+		"nl":    "Factuur {invoice_number} van {company}",
+		"pt-BR": "Fatura {invoice_number} de {company}",
+	}
+	standardEmailBodies = map[string]string{
+		"en": "Hello,\n\nAttached is invoice {invoice_number} of {invoice_date} for {amount}. " +
+			"We'd appreciate payment by {due_date} to {iban}, mentioning {payment_reference}.\n\nKind regards,\n{company}",
+		"nl": "Hallo,\n\nIn de bijlage vind je factuur {invoice_number} van {invoice_date} voor {amount}. " +
+			"Graag ontvangen we de betaling voor {due_date} op {iban}, onder vermelding van {payment_reference}.\n\nMet vriendelijke groet,\n{company}",
+		"pt-BR": "Olá,\n\nSegue em anexo a fatura {invoice_number} de {invoice_date} no valor de {amount}. " +
+			"Agradecemos o pagamento até {due_date} para {iban}, mencionando {payment_reference}.\n\nAtenciosamente,\n{company}",
+	}
+)
+
+// StandardEmailSubject is the subject an invoice is emailed with in lang
+// from a workflow with none of its own; English for an unknown language.
+func StandardEmailSubject(lang string) string { return inLanguage(standardEmailSubjects, lang) }
+
+// StandardEmailBody is the message an invoice is emailed with in lang
+// from a workflow with none of its own; English for an unknown language.
+func StandardEmailBody(lang string) string { return inLanguage(standardEmailBodies, lang) }
+
 // Reminders is whether a workflow reminds late invoices by itself (On),
 // and when. Reminders can be sent by hand either way.
 type Reminders struct {
@@ -138,6 +164,10 @@ type Workflow struct {
 	// language; a language left out sends the standard one.
 	ReminderSubjects map[string]string
 	ReminderBodies   map[string]string
+	// EmailSubjects and EmailBodies are the email its invoices are sent
+	// with, by language; a language left out sends the standard one.
+	EmailSubjects map[string]string
+	EmailBodies   map[string]string
 	// IsDefault: invoices follow it unless their customer or they
 	// themselves name another.
 	IsDefault bool
@@ -156,13 +186,16 @@ type Input struct {
 	Reminders        *Reminders
 	ReminderSubjects map[string]string
 	ReminderBodies   map[string]string
+	EmailSubjects    map[string]string
+	EmailBodies      map[string]string
 }
 
 // Standard is the workflow of a shop that has none of its own: not
 // stored, so it has no ID.
 func Standard(tenantID string) Workflow {
 	return Workflow{TenantID: tenantID, Name: "Standard", PaymentTermDays: StandardPaymentTermDays, NumberFormat: StandardNumberFormat, IsDefault: true,
-		PaymentTexts: map[string]string{}, Reminders: StandardReminders, ReminderSubjects: map[string]string{}, ReminderBodies: map[string]string{}}
+		PaymentTexts: map[string]string{}, Reminders: StandardReminders, ReminderSubjects: map[string]string{}, ReminderBodies: map[string]string{},
+		EmailSubjects: map[string]string{}, EmailBodies: map[string]string{}}
 }
 
 // New is a workflow as typed, checked.
@@ -203,22 +236,41 @@ func (w *Workflow) Revise(in Input, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	subjects, err := cleanTexts(in.ReminderSubjects, maxSubject, ErrSubjectTooLong, UnknownReminder)
+	subjects, err := cleanSubjects(in.ReminderSubjects, UnknownReminder)
 	if err != nil {
 		return err
-	}
-	for _, s := range subjects {
-		if strings.ContainsAny(s, "\r\n") {
-			return ErrSubjectTooLong
-		}
 	}
 	bodies, err := cleanTexts(in.ReminderBodies, maxText, ErrTextTooLong, UnknownReminder)
 	if err != nil {
 		return err
 	}
+	emailSubjects, err := cleanSubjects(in.EmailSubjects, Unknown)
+	if err != nil {
+		return err
+	}
+	emailBodies, err := cleanTexts(in.EmailBodies, maxText, ErrTextTooLong, Unknown)
+	if err != nil {
+		return err
+	}
 	w.Name, w.PaymentTermDays, w.NumberFormat, w.PaymentTexts, w.UpdatedAt = name, in.PaymentTermDays, format, texts, now
 	w.Reminders, w.ReminderSubjects, w.ReminderBodies = reminders, subjects, bodies
+	w.EmailSubjects, w.EmailBodies = emailSubjects, emailBodies
 	return nil
+}
+
+// cleanSubjects is cleanTexts for an email's subject: one line, at most
+// maxSubject characters.
+func cleanSubjects(texts map[string]string, unknown func(string) []string) (map[string]string, error) {
+	out, err := cleanTexts(texts, maxSubject, ErrSubjectTooLong, unknown)
+	if err != nil {
+		return nil, err
+	}
+	for _, s := range out {
+		if strings.ContainsAny(s, "\r\n") {
+			return nil, ErrSubjectTooLong
+		}
+	}
+	return out, nil
 }
 
 // cleanTexts is texts by language trimmed, empty ones left out, each
@@ -294,6 +346,24 @@ func (w Workflow) ReminderBody(lang string) string {
 		return t
 	}
 	return StandardReminderBody(lang)
+}
+
+// EmailSubject is the subject its invoices are emailed with in lang: its
+// own, else the standard one.
+func (w Workflow) EmailSubject(lang string) string {
+	if t := w.EmailSubjects[lang]; t != "" {
+		return t
+	}
+	return StandardEmailSubject(lang)
+}
+
+// EmailBody is the message its invoices are emailed with in lang: its
+// own, else the standard one.
+func (w Workflow) EmailBody(lang string) string {
+	if t := w.EmailBodies[lang]; t != "" {
+		return t
+	}
+	return StandardEmailBody(lang)
 }
 
 func isLanguage(lang string) bool {

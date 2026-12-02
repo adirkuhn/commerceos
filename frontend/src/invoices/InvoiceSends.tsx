@@ -1,0 +1,59 @@
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { apiErrorText } from '../api/apiErrorText'
+import { useDateFormat } from '../format/DateFormatProvider'
+import { RailSection } from '../documents/DocumentSheet'
+import { cancelInvoiceSend, listInvoiceSends } from './api'
+import type { InvoiceSend } from './types'
+
+// How the invoice went (or will go) to the customer: emailed, marked as
+// sent, or an email planned for later that can still be cancelled.
+export function InvoiceSends({ token, invoiceId, version }: { token: string; invoiceId: string; version?: string }) {
+  const { t } = useTranslation('invoices')
+  const { formatDateTime } = useDateFormat()
+  const [sends, setSends] = useState<InvoiceSend[] | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let live = true
+    listInvoiceSends(token, invoiceId).then(l => { if (live) setSends(l) }).catch(() => { if (live) setSends([]) })
+    return () => { live = false }
+  }, [token, invoiceId, version])
+
+  async function cancel(s: InvoiceSend) {
+    setError('')
+    try {
+      const done = await cancelInvoiceSend(token, invoiceId, s.id)
+      setSends(list => list?.map(x => (x.id === done.id ? done : x)) ?? null)
+    } catch (e) {
+      setError(apiErrorText(e) ?? t('sends.cancelFailed'))
+    }
+  }
+
+  const line = (s: InvoiceSend) => {
+    if (s.waiting && s.scheduled_for) return t('sends.planned', { when: formatDateTime(s.scheduled_for), to: (s.recipients ?? []).join(', ') })
+    if (s.cancelled_at) return t('sends.cancelled', { when: formatDateTime(s.cancelled_at) })
+    const when = formatDateTime(s.sent_at ?? s.created_at)
+    if (s.method === 'manual') return t('sends.marked', { when })
+    return t(s.attach_ubl ? 'sends.emailedUbl' : 'sends.emailed', { when })
+  }
+
+  if (!sends || sends.length === 0) return null
+  return (
+    <RailSection title={t('sends.title')}>
+      <ul className="space-y-1.5" data-testid="invoice-sends">
+        {sends.map(s => (
+          <li key={s.id} className="flex items-start justify-between gap-2 text-xs text-ink-2">
+            <span>{line(s)}</span>
+            {s.waiting && (
+              <button type="button" onClick={() => cancel(s)} className="shrink-0 text-2xs font-medium text-danger hover:underline">
+                {t('sends.cancel')}
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {error && <p role="alert" className="mt-1 text-2xs text-danger">{error}</p>}
+    </RailSection>
+  )
+}

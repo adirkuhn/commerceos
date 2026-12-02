@@ -95,6 +95,7 @@ func trade() *workflows.Workflow {
 	return &workflows.Workflow{ID: "wf-1", Name: "Trade", PaymentTermDays: 30, NumberFormat: "T{number}", PaymentTexts: map[string]string{"nl": "Betaal {amount}."},
 		Reminders:        workflows.Reminders{On: true, ReminderSchedule: invoices.ReminderSchedule{FirstAfterDays: 5, RepeatDays: 10, Max: 2}},
 		ReminderSubjects: map[string]string{"nl": "Herinnering {invoice_number}"}, ReminderBodies: map[string]string{"en": "Still {unpaid}."},
+		EmailSubjects: map[string]string{"en": "Invoice {invoice_number}"}, EmailBodies: map[string]string{},
 		CreatedAt: stamp, UpdatedAt: stamp}
 }
 
@@ -111,9 +112,11 @@ func TestCreateWorkflow(t *testing.T) {
 	assert.JSONEq(t, fmt.Sprintf(`{"data":{"id":"wf-1","name":"Trade","payment_term_days":30,"number_format":"T{number}","payment_texts":{"nl":"Betaal {amount}."},
 		"standard_payment_texts":%s,"reminders":{"on":true,"first_after_days":5,"repeat_days":10,"max":2},
 		"reminder_subjects":{"nl":"Herinnering {invoice_number}"},"reminder_texts":{"en":"Still {unpaid}."},
-		"standard_reminder_subjects":%s,"standard_reminder_texts":%s,"is_default":false,
+		"standard_reminder_subjects":%s,"standard_reminder_texts":%s,
+		"email_subjects":{"en":"Invoice {invoice_number}"},"email_texts":{},"standard_email_subjects":%s,"standard_email_texts":%s,"is_default":false,
 		"created_at":"2026-12-01T09:00:00Z","updated_at":"2026-12-01T09:00:00Z"}}`,
-		std(workflows.StandardPaymentText), std(workflows.StandardReminderSubject), std(workflows.StandardReminderBody)), w.Body.String())
+		std(workflows.StandardPaymentText), std(workflows.StandardReminderSubject), std(workflows.StandardReminderBody),
+		std(workflows.StandardEmailSubject), std(workflows.StandardEmailBody)), w.Body.String())
 }
 
 func TestCreateWorkflow_withReminders(t *testing.T) {
@@ -127,6 +130,11 @@ func TestCreateWorkflow_withReminders(t *testing.T) {
 	assert.Equal(t, &workflows.Reminders{On: true, ReminderSchedule: invoices.ReminderSchedule{FirstAfterDays: 5, RepeatDays: 10, Max: 2}}, s.gotInput.Reminders)
 	assert.Equal(t, map[string]string{"nl": "Herinnering {invoice_number}"}, s.gotInput.ReminderSubjects)
 	assert.Equal(t, map[string]string{"en": "Still {unpaid}."}, s.gotInput.ReminderBodies)
+	w = serve(t, s, http.MethodPost, "/api/v1/invoice-workflows", `{"name":"Trade","payment_term_days":30,"payment_texts":{},
+		"email_subjects":{"nl":"Factuur {invoice_number}"},"email_texts":{"en":"Hello {customer}"}}`)
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	assert.Equal(t, map[string]string{"nl": "Factuur {invoice_number}"}, s.gotInput.EmailSubjects)
+	assert.Equal(t, map[string]string{"en": "Hello {customer}"}, s.gotInput.EmailBodies)
 	assert.Equal(t, http.StatusBadRequest, serve(t, s, http.MethodPost, "/api/v1/invoice-workflows",
 		`{"name":"T","payment_term_days":1,"payment_texts":{},"reminders":{"on":true,"first_after_days":5,"repeat_days":10,"max":11}}`).Code,
 		"the contract refuses more than ten")

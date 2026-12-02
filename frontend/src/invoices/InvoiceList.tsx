@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import clsx from 'clsx'
-import { BellRing, Plus } from 'lucide-react'
+import { BellRing, MailCheck, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { Money } from '../format/amountVisibility'
@@ -110,6 +110,12 @@ export function InvoiceList({ token, onOpen, onNew, onRecordExternal }: { token:
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap">
                   <StatusBadge invoice={inv} />
+                  {inv.sent_at && inv.status === 'issued' && !inv.external && (
+                    <span title={t('list.sent')} aria-label={t('list.sent')} data-testid="invoice-sent"
+                      className="ml-1.5 inline-flex items-center gap-0.5 text-2xs font-medium text-ink-3">
+                      <MailCheck size={11} aria-hidden />
+                    </span>
+                  )}
                   {(inv.reminders_sent ?? 0) > 0 && (
                     <span title={t('list.remindersSent', { count: inv.reminders_sent })} aria-label={t('list.remindersSent', { count: inv.reminders_sent })}
                       className="ml-1.5 inline-flex items-center gap-0.5 text-2xs font-medium text-ink-3">

@@ -388,23 +388,98 @@ paths:
       - { name: id, in: path, required: true, schema: { type: string } }
     post:
       operationId: sendInvoice
-      summary: Email an issued invoice or credit note with its PDF attached
+      summary: Send an issued invoice or credit note, now or later, or mark it as sent
       description: >
-        Sent as the shop: through its own email connection, else the
-        platform's. 409 INVOICE_NOT_ISSUED for a draft; 422
-        DOCUMENT_INVALID_RECIPIENT or DOCUMENT_SUBJECT_REQUIRED; 502 when
-        the mail server refuses it.
+        method email emails the PDF (and, with attach_ubl, its UBL file) to
+        each address, as the shop, through its own email connection, else
+        the platform's; with scheduled_for it waits until then. The subject
+        and body may name the workflow's placeholders, filled in when the
+        email goes out. method manual records that the shop sent it itself.
+        409 INVOICE_NOT_ISSUED for a draft, 422 for an external invoice or a
+        refused request (INVOICE_SEND_*), 502 when the mail server refuses.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/SendInput' }
+            schema: { $ref: '#/components/schemas/InvoiceSendInput' }
       responses:
-        '204': { description: sent }
+        '201':
+          description: sent, planned or marked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceSendResponse' }
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         '502': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/sends:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: listInvoiceSends
+      summary: How the invoice was (or will be) sent, oldest first
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceSendListResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/sends/{sendId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: sendId, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: cancelInvoiceSend
+      summary: Cancel a planned email before it goes out
+      description: 409 INVOICE_SEND_NOT_WAITING once it was sent or cancelled.
+      responses:
+        '200':
+          description: cancelled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceSendResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/email:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getInvoiceEmail
+      summary: The email the invoice is sent with unless changed
+      description: >
+        The billing address, and the workflow's subject and message in the
+        invoice's language with placeholders, plus what each placeholder
+        stands for on this invoice (for a preview). 409 INVOICE_NOT_ISSUED
+        for a draft.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceEmailResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/ubl:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getInvoiceUbl
+      summary: The issued invoice or credit note as a UBL file (Peppol BIS Billing 3.0), its PDF inside
+      responses:
+        '200':
+          description: The UBL file; Content-Disposition names it.
+          content:
+            application/xml:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 
   /invoices/{id}/reminders:
     parameters:
@@ -682,7 +757,7 @@ components:
 
     Invoice:
       type: object
-      required: [id, number, status, external, file_name, overdue, reminders_sent, credits_invoice_id, credits_invoice_number, payments, credit_notes, settlement, customer_id, sales_order_id, bill_to, reference, currency, prices_include_tax, language, issue_date, due_date, payment_term_days, workflow_id, payment_reference, notes, layout_id, recurring_invoice_id, lines, totals, created_at, updated_at]
+      required: [id, number, status, external, file_name, overdue, reminders_sent, sent_at, credits_invoice_id, credits_invoice_number, payments, credit_notes, settlement, customer_id, sales_order_id, bill_to, reference, currency, prices_include_tax, language, issue_date, due_date, payment_term_days, workflow_id, payment_reference, notes, layout_id, recurring_invoice_id, lines, totals, created_at, updated_at]
       properties:
         id: { type: string }
         number: { type: string, description: Empty while a draft. }
@@ -691,6 +766,7 @@ components:
         file_name: { type: string, nullable: true, description: The name of an external invoice's original, if one is attached. }
         overdue: { type: boolean, description: Issued, past its due date and not fully paid. }
         reminders_sent: { type: integer, description: How many payment reminders were sent for it. }
+        sent_at: { type: string, format: date-time, nullable: true, description: When it last went to the customer (emailed or marked as sent). }
         credits_invoice_id: { type: string, nullable: true, description: Set on a credit note. }
         credits_invoice_number: { type: string, description: The credited invoice's number; empty unless a credit note. }
         payments:
@@ -874,13 +950,69 @@ components:
           items: { $ref: '#/components/schemas/Reminder' }
         error: { nullable: true }
 
-    SendInput:
+    InvoiceSendInput:
       type: object
-      required: [to, subject]
+      required: [method]
       properties:
-        to: { type: string, maxLength: 320, description: One email address. }
+        method: { type: string, enum: [email, manual] }
+        recipients:
+          type: array
+          maxItems: 10
+          items: { type: string, maxLength: 320 }
+          description: For email, one or more plain addresses.
         subject: { type: string, maxLength: 200 }
-        message: { type: string, maxLength: 10000, description: Plain text; blank lines start a new paragraph. }
+        body: { type: string, maxLength: 10000, description: Plain text; blank lines start a new paragraph. }
+        attach_ubl: { type: boolean, description: Attach the invoice's UBL file too. }
+        scheduled_for: { type: string, format: date-time, nullable: true, description: Send the email then instead of now (within a year). }
+    InvoiceSend:
+      type: object
+      required: [id, method, attach_ubl, scheduled_for, sent_at, cancelled_at, waiting, created_at]
+      properties:
+        id: { type: string }
+        method: { type: string, enum: [email, manual] }
+        attach_ubl: { type: boolean }
+        scheduled_for: { type: string, format: date-time, nullable: true }
+        sent_at: { type: string, format: date-time, nullable: true }
+        cancelled_at: { type: string, format: date-time, nullable: true }
+        waiting: { type: boolean, description: A planned email not sent or cancelled yet. }
+        recipients:
+          type: array
+          items: { type: string }
+          description: Kept only while a planned email waits.
+        created_at: { type: string, format: date-time }
+    InvoiceSendResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/InvoiceSend' }
+        error: { nullable: true }
+    InvoiceSendListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/InvoiceSend' }
+        error: { nullable: true }
+    InvoiceEmail:
+      type: object
+      required: [to, subject, body, language, values, workflow_id, workflow_name]
+      properties:
+        to:
+          type: array
+          items: { type: string }
+        subject: { type: string }
+        body: { type: string }
+        language: { type: string }
+        values:
+          type: object
+          additionalProperties: { type: string }
+          description: What each placeholder stands for on this invoice.
+        workflow_id: { type: string, description: Empty for the standard workflow of a shop that stored none. }
+        workflow_name: { type: string }
+    InvoiceEmailResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/InvoiceEmail' }
+        error: { nullable: true }
 
     ErrorResponse:
       type: object

@@ -58,6 +58,13 @@ func (e WorkflowLanguage) Valid() bool {
 	}
 }
 
+// EmailTexts The subject (one line, at most 200 characters) or message an invoice is emailed with, by document language; a language left out sends the standard one. They name the payment text's values.
+type EmailTexts struct {
+	En   *string `json:"en,omitempty"`
+	Nl   *string `json:"nl,omitempty"`
+	PtBR *string `json:"pt-BR,omitempty"`
+}
+
 // ErrorResponse defines model for ErrorResponse.
 type ErrorResponse struct {
 	Data  interface{} `json:"data,omitempty"`
@@ -123,12 +130,18 @@ type SampleTextResponse struct {
 
 // Workflow defines model for Workflow.
 type Workflow struct {
-	CreatedAt       time.Time `json:"created_at"`
-	Id              string    `json:"id"`
-	IsDefault       bool      `json:"is_default"`
-	Name            string    `json:"name"`
-	NumberFormat    string    `json:"number_format"`
-	PaymentTermDays int       `json:"payment_term_days"`
+	CreatedAt time.Time `json:"created_at"`
+
+	// EmailSubjects The subject (one line, at most 200 characters) or message an invoice is emailed with, by document language; a language left out sends the standard one. They name the payment text's values.
+	EmailSubjects EmailTexts `json:"email_subjects"`
+
+	// EmailTexts The subject (one line, at most 200 characters) or message an invoice is emailed with, by document language; a language left out sends the standard one. They name the payment text's values.
+	EmailTexts      EmailTexts `json:"email_texts"`
+	Id              string     `json:"id"`
+	IsDefault       bool       `json:"is_default"`
+	Name            string     `json:"name"`
+	NumberFormat    string     `json:"number_format"`
+	PaymentTermDays int        `json:"payment_term_days"`
 
 	// PaymentTexts The payment text by document language. A language left out prints the standard text (standard_payment_texts). Texts name values in braces: {amount}, {unpaid}, {due_date}, {invoice_date}, {invoice_number}, {payment_reference}, {iban}, {account_holder}, {company}, {customer}.
 	PaymentTexts PaymentTexts `json:"payment_texts"`
@@ -141,6 +154,12 @@ type Workflow struct {
 
 	// Reminders Whether the workflow emails payment reminders for its late invoices by itself, and when: the first first_after_days after the due date, then every repeat_days, max in all. Reminders can be sent by hand either way.
 	Reminders Reminders `json:"reminders"`
+
+	// StandardEmailSubjects What a language without an email subject of its own sends.
+	StandardEmailSubjects EmailTexts `json:"standard_email_subjects"`
+
+	// StandardEmailTexts What a language without an email message of its own sends.
+	StandardEmailTexts EmailTexts `json:"standard_email_texts"`
 
 	// StandardPaymentTexts What a language without a text of its own prints.
 	StandardPaymentTexts PaymentTexts `json:"standard_payment_texts"`
@@ -155,7 +174,12 @@ type Workflow struct {
 
 // WorkflowInput defines model for WorkflowInput.
 type WorkflowInput struct {
-	Name string `json:"name"`
+	// EmailSubjects The subject (one line, at most 200 characters) or message an invoice is emailed with, by document language; a language left out sends the standard one. They name the payment text's values.
+	EmailSubjects *EmailTexts `json:"email_subjects,omitempty"`
+
+	// EmailTexts The subject (one line, at most 200 characters) or message an invoice is emailed with, by document language; a language left out sends the standard one. They name the payment text's values.
+	EmailTexts *EmailTexts `json:"email_texts,omitempty"`
+	Name       string      `json:"name"`
 
 	// NumberFormat How its invoices are numbered: letters, digits and - / . _ as they are, {year} for the year and {number} (or {number:4}, padded to four digits) once. Each format is its own series; one with {year} starts again every year. Left out or empty: {year}-{number:4}.
 	NumberFormat    *string `json:"number_format,omitempty"`
@@ -495,42 +519,43 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"KSvF9P4i2txs/hcAAP//",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

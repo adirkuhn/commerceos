@@ -45,6 +45,11 @@ export interface Workflow {
   reminder_texts: PaymentTexts
   standard_reminder_subjects: PaymentTexts
   standard_reminder_texts: PaymentTexts
+  /** The email its invoices are sent with, by language; a language left out sends the standard one. */
+  email_subjects?: PaymentTexts
+  email_texts?: PaymentTexts
+  standard_email_subjects?: PaymentTexts
+  standard_email_texts?: PaymentTexts
   is_default: boolean
   created_at: string
   updated_at: string
@@ -58,6 +63,8 @@ export interface WorkflowInput {
   reminders?: Reminders
   reminder_subjects?: PaymentTexts
   reminder_texts?: PaymentTexts
+  email_subjects?: PaymentTexts
+  email_texts?: PaymentTexts
 }
 
 /** Numbers invoices 2026-0001, 2026-0002, … starting again each year. */

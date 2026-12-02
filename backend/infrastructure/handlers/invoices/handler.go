@@ -55,10 +55,14 @@ type service interface {
 // documentsUC prints and sends invoices (application/documents).
 type documentsUC interface {
 	InvoicePDF(ctx context.Context, id string) (*appdocuments.File, error)
-	SendInvoice(ctx context.Context, id string, in appdocuments.SendInput) error
 	InvoicePayment(ctx context.Context, id string) (*appdocuments.Payment, error)
 	DraftPayment(ctx context.Context, inv invoices.Invoice) (*appdocuments.Payment, error)
 	SendReminder(ctx context.Context, id string) (*invoices.Reminder, error)
+	InvoiceEmail(ctx context.Context, id string) (*appdocuments.InvoiceEmail, error)
+	SendIssued(ctx context.Context, id string, in invoices.SendRequest) (*invoices.Send, error)
+	InvoiceSends(ctx context.Context, id string) ([]invoices.Send, error)
+	CancelSend(ctx context.Context, invoiceID, sendID string) (*invoices.Send, error)
+	InvoiceUBL(ctx context.Context, id string) (*appdocuments.File, error)
 }
 
 type Handler struct {
@@ -95,7 +99,8 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appinvoices.Service {
 		WithRecurring(repositories.NewRecurringInvoiceRepo(db)).
 		WithWorkflows(repositories.NewWorkflowRepo(db)).
 		WithPaymentTexts(dochttp.NewService(db, outbox, nil)).
-		WithReminders(repositories.NewInvoiceReminderRepo(db))
+		WithReminders(repositories.NewInvoiceReminderRepo(db)).
+		WithSends(repositories.NewInvoiceSendRepo(db))
 }
 
 // Register mounts the invoice routes on rg; files keeps external
@@ -287,7 +292,7 @@ func (h *Handler) toGen(inv invoices.Invoice) geninvoices.Invoice {
 		}
 	}
 	return geninvoices.Invoice{
-		Id: inv.ID, Number: inv.Number, Status: geninvoices.InvoiceStatus(inv.Status), Overdue: inv.Overdue(today), RemindersSent: inv.RemindersSent,
+		Id: inv.ID, Number: inv.Number, Status: geninvoices.InvoiceStatus(inv.Status), Overdue: inv.Overdue(today), RemindersSent: inv.RemindersSent, SentAt: inv.SentAt,
 		External: inv.External, FileName: fileName(inv.File),
 		CreditsInvoiceId: inv.CreditsInvoiceID, CreditsInvoiceNumber: inv.CreditsNumber,
 		Payments: payments, CreditNotes: notes, Settlement: settlement,
@@ -387,21 +392,6 @@ func (h *Handler) SetInvoiceLayout(c *gin.Context, id string) {
 	h.respond(c, http.StatusOK, inv, err)
 }
 
-func (h *Handler) SendInvoice(c *gin.Context, id string) {
-	var req geninvoices.SendInput
-	if err := c.ShouldBindJSON(&req); err != nil {
-		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
-		return
-	}
-	err := h.docs.SendInvoice(c.Request.Context(), id, appdocuments.SendInput{To: req.To, Subject: req.Subject, Message: deref(req.Message)})
-	if err != nil {
-		if !dochttp.SendError(c, err) {
-			fail(c, err)
-		}
-		return
-	}
-	c.Status(http.StatusNoContent)
-}
 
 func (h *Handler) ListInvoiceReminders(c *gin.Context, id string) {
 	list, err := h.svc.Reminders(c.Request.Context(), id)
@@ -443,13 +433,14 @@ func fail(c *gin.Context, err error) {
 	case errors.Is(err, invoices.ErrExternalFileTooLarge):
 		middleware.FailErr(c, http.StatusRequestEntityTooLarge, "VALIDATION_ERROR", err)
 	case errors.Is(err, invoices.ErrNotFound), errors.Is(err, oms.ErrSalesOrderNotFound), errors.Is(err, customersDomain.ErrCustomerNotFound),
-		errors.Is(err, invoices.ErrPaymentNotFound), errors.Is(err, invoices.ErrExternalNoFile):
+		errors.Is(err, invoices.ErrPaymentNotFound), errors.Is(err, invoices.ErrExternalNoFile), errors.Is(err, invoices.ErrSendNotFound):
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
 	case errors.Is(err, invoices.ErrNotDraft), errors.Is(err, invoices.ErrOrderAlreadyInvoiced),
 		errors.Is(err, invoices.ErrNotIssued), errors.Is(err, invoices.ErrPaymentOnCreditNote),
 		errors.Is(err, invoices.ErrCreditOfCreditNote), errors.Is(err, invoices.ErrNothingToCredit),
 		errors.Is(err, invoices.ErrExternalNumberTaken), errors.Is(err, invoices.ErrExternalPaid), errors.Is(err, invoices.ErrNumberTaken),
-		errors.Is(err, invoices.ErrNotExternal), errors.Is(err, invoices.ErrExternalNotHere), errors.Is(err, invoices.ErrNotOverdue):
+		errors.Is(err, invoices.ErrNotExternal), errors.Is(err, invoices.ErrExternalNotHere), errors.Is(err, invoices.ErrNotOverdue),
+		errors.Is(err, invoices.ErrSendNotWaiting):
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
 	case errors.Is(err, invoices.ErrNoLines), errors.Is(err, invoices.ErrLineVATMissing),
 		errors.Is(err, invoices.ErrLineDescriptionMissing), errors.Is(err, invoices.ErrLineQuantityZero),
@@ -460,7 +451,10 @@ func fail(c *gin.Context, err error) {
 		errors.Is(err, invoices.ErrCreditNotNegative), errors.Is(err, invoices.ErrCreditExceedsInvoice),
 		errors.Is(err, invoices.ErrExternalNumberMissing), errors.Is(err, invoices.ErrExternalNumberTooLong),
 		errors.Is(err, invoices.ErrExternalDueBeforeDate), errors.Is(err, invoices.ErrExternalFileType), errors.Is(err, invoices.ErrNoReminderEmail),
-		errors.Is(err, workflows.ErrNotFound):
+		errors.Is(err, workflows.ErrNotFound),
+		errors.Is(err, invoices.ErrSendMethod), errors.Is(err, invoices.ErrSendNoRecipient), errors.Is(err, invoices.ErrSendInvalidRecipient),
+		errors.Is(err, invoices.ErrSendTooManyRecipients), errors.Is(err, invoices.ErrSendSubject), errors.Is(err, invoices.ErrSendMessageTooLong),
+		errors.Is(err, invoices.ErrSendTime):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	default:
 		log.Printf("invoices: %v", err)

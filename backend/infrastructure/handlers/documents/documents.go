@@ -23,7 +23,11 @@ import (
 	appquotes "github.com/adirkuhn/commerceos/application/quotes"
 	appsettings "github.com/adirkuhn/commerceos/application/settings"
 	appworkflows "github.com/adirkuhn/commerceos/application/workflows"
+	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/messaging"
+	"github.com/adirkuhn/commerceos/domain/settings"
+	"github.com/adirkuhn/commerceos/domain/vat"
+	"github.com/adirkuhn/commerceos/infrastructure/einvoice/ubl"
 	pmshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/pms"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/smtp"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/tenantmail"
@@ -37,11 +41,14 @@ import (
 func NewService(db *gorm.DB, outbox eventrecord.Enqueuer, mailer messaging.Client) *appdocuments.Service {
 	invoices := appinvoices.NewService(db, repositories.NewInvoiceRepo(db), repositories.NewCustomerRepo(db), nil,
 		repositories.NewVATCodeRepo(db), repositories.NewTenantSettingsRepo(db), outbox).
-		WithReminders(repositories.NewInvoiceReminderRepo(db))
+		WithReminders(repositories.NewInvoiceReminderRepo(db)).
+		WithSends(repositories.NewInvoiceSendRepo(db))
 	return appdocuments.NewService(appdocuments.Deps{
 		DB:        db,
 		Invoices:  invoices,
 		Reminders: invoices,
+		Sends:     invoices,
+		EInvoice:  ublWriter{},
 		Quotes:    appquotes.NewGetQuoteUseCase(db, repositories.NewQuoteRepo(db)),
 		Orders: appoms.NewGetSalesOrderUseCase(db, repositories.NewSalesOrderRepo(db), repositories.NewSalesOrderLineItemRepo(db),
 			repositories.NewSalesOrderPaymentRepo(db)),
@@ -57,6 +64,21 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer, mailer messaging.Clien
 		Mailer:    mailer,
 		Outbox:    outbox,
 	})
+}
+
+// ublWriter writes an invoice's UBL file (infrastructure/einvoice/ubl).
+type ublWriter struct{}
+
+func (ublWriter) Write(inv invoices.Invoice, seller settings.CompanyProfile, codes []vat.Code, pdf *appdocuments.File) (*appdocuments.File, error) {
+	in := ubl.Input{Invoice: inv, Seller: seller, Codes: codes}
+	if pdf != nil {
+		in.PDF = &ubl.File{Name: pdf.Name, Data: pdf.Data}
+	}
+	data, err := ubl.Write(in)
+	if err != nil {
+		return nil, err
+	}
+	return &appdocuments.File{Name: ubl.Filename(inv), Data: data}, nil
 }
 
 // WritePDF answers with the file inline, named for saving.

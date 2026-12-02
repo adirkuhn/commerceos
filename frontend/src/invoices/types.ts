@@ -74,6 +74,45 @@ export interface Reminder {
   manual: boolean
 }
 
+export type SendMethod = 'email' | 'manual'
+
+// How an invoice was (or will be) sent.
+export interface InvoiceSend {
+  id: string
+  method: SendMethod
+  attach_ubl: boolean
+  scheduled_for: string | null
+  sent_at: string | null
+  cancelled_at: string | null
+  // A planned email not sent or cancelled yet.
+  waiting: boolean
+  // Kept only while a planned email waits.
+  recipients?: string[]
+  created_at: string
+}
+
+export interface SendRequest {
+  method: SendMethod
+  recipients?: string[]
+  subject?: string
+  body?: string
+  attach_ubl?: boolean
+  // Send the email then instead of now.
+  scheduled_for?: string | null
+}
+
+// The email an invoice goes with unless changed: its workflow's, with
+// what each placeholder stands for on this invoice.
+export interface InvoiceEmail {
+  to: string[]
+  subject: string
+  body: string
+  language: string
+  values: Record<string, string>
+  workflow_id: string
+  workflow_name: string
+}
+
 export interface Invoice {
   id: string
   // Empty while a draft.
@@ -87,6 +126,8 @@ export interface Invoice {
   overdue: boolean
   // How many payment reminders were sent for it.
   reminders_sent?: number
+  // When it last went to the customer (emailed or marked as sent).
+  sent_at?: string | null
   // Set on a credit note: the invoice it credits.
   credits_invoice_id: string | null
   credits_invoice_number: string

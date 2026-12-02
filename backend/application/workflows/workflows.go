@@ -164,7 +164,9 @@ func (s *Service) Update(ctx context.Context, id string, in workflows.Input) (*w
 			Set("reminder_repeat_days", before.Reminders.RepeatDays, w.Reminders.RepeatDays).
 			Set("reminder_max", before.Reminders.Max, w.Reminders.Max).
 			Set("reminder_subject_languages", languages(before.ReminderSubjects), languages(w.ReminderSubjects)).
-			Set("reminder_text_languages", languages(before.ReminderBodies), languages(w.ReminderBodies)))
+			Set("reminder_text_languages", languages(before.ReminderBodies), languages(w.ReminderBodies)).
+			Set("email_subject_languages", languages(before.EmailSubjects), languages(w.EmailSubjects)).
+			Set("email_text_languages", languages(before.EmailBodies), languages(w.EmailBodies)))
 	})
 	if err != nil {
 		return nil, fmt.Errorf("updateWorkflow: %w", err)

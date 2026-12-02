@@ -60,6 +60,7 @@ type Service struct {
 	workflows workflowLister
 	texts     paymentTexter
 	reminders invoices.ReminderRepository
+	sends     invoices.SendRepository
 }
 
 func NewService(db *gorm.DB, repo invoices.Repository, customers customerFinder, orders orderSource, vatCodes vat.Repository, shop settingsDomain.Repository, outbox eventrecord.Enqueuer) *Service {

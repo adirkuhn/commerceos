@@ -593,5 +593,14 @@
   "WORKFLOW_SUBJECT_TOO_LONG": "O assunto de um lembrete é uma linha de no máximo 200 caracteres.",
   "LAYOUT_NAME_TAKEN": "Outro layout para este tipo já tem este nome.",
   "LAYOUT_WRONG_KIND": "Esse layout é para outro tipo de documento.",
-  "LINE_CATEGORY_NOT_REVENUE": "A categoria de uma linha deve ser uma das suas contas de receita."
+  "LINE_CATEGORY_NOT_REVENUE": "A categoria de uma linha deve ser uma das suas contas de receita.",
+  "INVOICE_SEND_METHOD": "Escolha como enviar a fatura: por e-mail ou marcar como enviada.",
+  "INVOICE_SEND_NO_RECIPIENT": "Adicione um endereço de e-mail para enviar a fatura.",
+  "INVOICE_SEND_INVALID_RECIPIENT": "Cada endereço de e-mail deve ser válido e aparecer só uma vez.",
+  "INVOICE_SEND_TOO_MANY_RECIPIENTS": "Uma fatura pode ser enviada para no máximo 10 endereços de uma vez.",
+  "INVOICE_SEND_SUBJECT": "O e-mail precisa de um assunto de uma linha, com no máximo 200 caracteres.",
+  "INVOICE_SEND_MESSAGE_TOO_LONG": "A mensagem pode ter no máximo 10.000 caracteres.",
+  "INVOICE_SEND_TIME": "Escolha um horário a partir de agora, até um ano à frente.",
+  "INVOICE_SEND_NOT_WAITING": "Este e-mail já foi enviado ou cancelado.",
+  "INVOICE_SEND_NOT_FOUND": "Este e-mail agendado não existe mais."
 }

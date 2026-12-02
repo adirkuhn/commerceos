@@ -201,6 +201,16 @@ components:
         en: { type: string, maxLength: 1000 }
         nl: { type: string, maxLength: 1000 }
         pt-BR: { type: string, maxLength: 1000 }
+    EmailTexts:
+      type: object
+      description: >-
+        The subject (one line, at most 200 characters) or message an
+        invoice is emailed with, by document language; a language left out
+        sends the standard one. They name the payment text's values.
+      properties:
+        en: { type: string, maxLength: 1000 }
+        nl: { type: string, maxLength: 1000 }
+        pt-BR: { type: string, maxLength: 1000 }
     Reminders:
       type: object
       description: >-
@@ -235,10 +245,13 @@ components:
           allOf: [{ $ref: '#/components/schemas/Reminders' }]
         reminder_subjects: { $ref: '#/components/schemas/ReminderTexts' }
         reminder_texts: { $ref: '#/components/schemas/ReminderTexts' }
+        email_subjects: { $ref: '#/components/schemas/EmailTexts' }
+        email_texts: { $ref: '#/components/schemas/EmailTexts' }
     Workflow:
       type: object
       required: [id, name, payment_term_days, number_format, payment_texts, standard_payment_texts, reminders, reminder_subjects, reminder_texts,
-        standard_reminder_subjects, standard_reminder_texts, is_default, created_at, updated_at]
+        standard_reminder_subjects, standard_reminder_texts, email_subjects, email_texts, standard_email_subjects, standard_email_texts,
+        is_default, created_at, updated_at]
       properties:
         id: { type: string }
         name: { type: string }
@@ -257,6 +270,14 @@ components:
         standard_reminder_texts:
           description: What a language without a reminder text of its own sends.
           allOf: [{ $ref: '#/components/schemas/ReminderTexts' }]
+        email_subjects: { $ref: '#/components/schemas/EmailTexts' }
+        email_texts: { $ref: '#/components/schemas/EmailTexts' }
+        standard_email_subjects:
+          description: What a language without an email subject of its own sends.
+          allOf: [{ $ref: '#/components/schemas/EmailTexts' }]
+        standard_email_texts:
+          description: What a language without an email message of its own sends.
+          allOf: [{ $ref: '#/components/schemas/EmailTexts' }]
         is_default: { type: boolean }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }

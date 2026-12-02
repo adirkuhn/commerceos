@@ -28,12 +28,15 @@ const (
 	paymentTextKind     = "payment"
 	reminderSubjectKind = "reminder_subject"
 	reminderBodyKind    = "reminder_body"
+	emailSubjectKind    = "email_subject"
+	emailBodyKind       = "email_body"
 )
 
 // textsByKind are a workflow's texts by kind, each by language.
 func textsByKind(w *workflows.Workflow) map[string]map[string]string {
 	return map[string]map[string]string{
 		paymentTextKind: w.PaymentTexts, reminderSubjectKind: w.ReminderSubjects, reminderBodyKind: w.ReminderBodies,
+		emailSubjectKind: w.EmailSubjects, emailBodyKind: w.EmailBodies,
 	}
 }
 
@@ -214,6 +217,7 @@ func toWorkflow(m workflowModel, texts []workflowTextModel) workflows.Workflow {
 	w := workflows.Workflow{ID: m.ID, TenantID: m.TenantID, Name: m.Name, PaymentTermDays: m.PaymentTermDays, NumberFormat: workflows.NumberFormat(m.NumberFormat),
 		Reminders: workflows.Reminders{On: m.RemindersOn, ReminderSchedule: invoices.ReminderSchedule{FirstAfterDays: m.FirstAfterDays, RepeatDays: m.RepeatDays, Max: m.MaxReminders}},
 		IsDefault: m.IsDefault, PaymentTexts: map[string]string{}, ReminderSubjects: map[string]string{}, ReminderBodies: map[string]string{},
+		EmailSubjects: map[string]string{}, EmailBodies: map[string]string{},
 		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt}
 	byKind := textsByKind(&w)
 	for _, t := range texts {

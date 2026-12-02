@@ -84,5 +84,14 @@
     "save": "Opslaan",
     "cancel": "Annuleren",
     "failed": "De betaaltekst kon niet worden opgeslagen."
+  },
+  "email": {
+    "title": "Factuurmail",
+    "help": "De e-mail waarmee een factuur de deur uitgaat als je hem verstuurt, met de pdf als bijlage. In het verzendformulier kun je hem nog aanpassen.",
+    "email": "E-mail",
+    "subject": "Onderwerp",
+    "text": "Bericht",
+    "sample": "Zoals een factuur van jou hem zou krijgen",
+    "insert": "Invoegen in de factuurmail"
   }
 }

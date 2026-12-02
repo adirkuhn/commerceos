@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-285 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+287 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -222,7 +222,9 @@ Payload (`events.EntityAction`):
 | `invoices.invoice.deleted` | action | A draft sales invoice was deleted. | envelope |
 | `invoices.invoice.issued` | action | A draft was issued: numbered, dated and fixed. data: number, gross_minor_units, currency. | envelope |
 | `invoices.invoice.layout_changed` | action | The layout an invoice or credit note prints in was changed (changes: layout_id). | envelope |
-| `invoices.invoice.sent` | action | An issued invoice or credit note was emailed with its PDF (to whom is not recorded). data: number. | envelope |
+| `invoices.invoice.send_cancelled` | action | A planned email of an invoice was cancelled before it went out. data: number. | envelope |
+| `invoices.invoice.send_scheduled` | action | An invoice's email was planned for later (to whom is not recorded). data: number, attach_ubl. | envelope |
+| `invoices.invoice.sent` | action | An issued invoice or credit note was sent: emailed with its PDF (to whom is not recorded), or marked as sent by the shop. data: number, method (email, manual), attach_ubl, planned (it waited for its time). | envelope |
 | `invoices.invoice.updated` | action | A draft sales invoice was saved (changes: customer_id, reference, currency, prices_include_tax, language, layout_id, payment_term_days, line_count). | envelope |
 | `invoices.payment.deleted` | action | A payment recorded by mistake was removed; entity_id is the payment. data: invoice_id, amount_minor_units, balance_minor_units (left to pay after it). | envelope |
 | `invoices.payment.recorded` | action | A payment (negative for a refund) was recorded on an issued invoice; entity_id is the payment. data: invoice_id, amount_minor_units, currency, paid_on, balance_minor_units (left to pay after it). | envelope |
@@ -408,7 +410,7 @@ Payload (`events.EntityAction`):
 | `settings.invoice_workflow.created` | action | An invoice workflow was added. data: name, payment_term_days, number_format, is_default, reminders_on. | envelope |
 | `settings.invoice_workflow.default_changed` | action | Another invoice workflow became the shop's default. data: previous_id. | envelope |
 | `settings.invoice_workflow.deleted` | action | An invoice workflow was deleted; what followed it follows the default workflow. data: name. | envelope |
-| `settings.invoice_workflow.updated` | action | An invoice workflow was changed (changes: name, payment_term_days, number_format, payment_text_languages, reminders_on, reminder_first_days, reminder_repeat_days, reminder_max, reminder_subject_languages, reminder_text_languages). | envelope |
+| `settings.invoice_workflow.updated` | action | An invoice workflow was changed (changes: name, payment_term_days, number_format, payment_text_languages, reminders_on, reminder_first_days, reminder_repeat_days, reminder_max, reminder_subject_languages, reminder_text_languages, email_subject_languages, email_text_languages). | envelope |
 | `settings.module.updated` | action | A module was turned on or off; entity_id is the tenant (changes: the module id, enabled before and after). | envelope |
 | `settings.tenant_settings.updated` | action | The tenant's settings changed; entity_id is the tenant (changes: default_currency, timezone, date_format, language, prices_include_tax, default_tax_country, inventory_sync_rules_enabled, batch_expiry_threshold_days, default_target_markup_basis_points, bundle_confidence_threshold, recommendations_min_support, recommendations_lookback_days, picking_mode, expiry_alert_enabled, expiry_alert_windows, low_stock_threshold). | envelope |
 

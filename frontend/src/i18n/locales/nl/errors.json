@@ -593,5 +593,14 @@
   "WORKFLOW_SUBJECT_TOO_LONG": "Het onderwerp van een herinnering is één regel van maximaal 200 tekens.",
   "LAYOUT_NAME_TAKEN": "Een andere opmaak voor deze soort document heeft al deze naam.",
   "LAYOUT_WRONG_KIND": "Die opmaak is voor een ander soort document.",
-  "LINE_CATEGORY_NOT_REVENUE": "De categorie van een regel moet een van je omzetrekeningen zijn."
+  "LINE_CATEGORY_NOT_REVENUE": "De categorie van een regel moet een van je omzetrekeningen zijn.",
+  "INVOICE_SEND_METHOD": "Kies hoe je de factuur verstuurt: per e-mail, of markeer hem als verstuurd.",
+  "INVOICE_SEND_NO_RECIPIENT": "Vul een e-mailadres in om de factuur naar te sturen.",
+  "INVOICE_SEND_INVALID_RECIPIENT": "Elk e-mailadres moet geldig zijn en maar één keer voorkomen.",
+  "INVOICE_SEND_TOO_MANY_RECIPIENTS": "Een factuur kan naar hooguit 10 adressen tegelijk.",
+  "INVOICE_SEND_SUBJECT": "De e-mail heeft een onderwerp van één regel nodig, hooguit 200 tekens.",
+  "INVOICE_SEND_MESSAGE_TOO_LONG": "Het bericht mag hooguit 10.000 tekens lang zijn.",
+  "INVOICE_SEND_TIME": "Kies een tijdstip vanaf nu tot uiterlijk een jaar vooruit.",
+  "INVOICE_SEND_NOT_WAITING": "Deze e-mail is al verstuurd of geannuleerd.",
+  "INVOICE_SEND_NOT_FOUND": "Deze geplande e-mail bestaat niet meer."
 }

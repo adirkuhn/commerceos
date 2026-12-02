@@ -593,5 +593,14 @@
   "WORKFLOW_SUBJECT_TOO_LONG": "A reminder's subject is one line of at most 200 characters.",
   "LAYOUT_NAME_TAKEN": "Another layout for this type already has this name.",
   "LAYOUT_WRONG_KIND": "That layout is for another type of document.",
-  "LINE_CATEGORY_NOT_REVENUE": "A line's category must be one of your revenue accounts."
+  "LINE_CATEGORY_NOT_REVENUE": "A line's category must be one of your revenue accounts.",
+  "INVOICE_SEND_METHOD": "Choose how to send the invoice: by email, or mark it as sent.",
+  "INVOICE_SEND_NO_RECIPIENT": "Add an email address to send the invoice to.",
+  "INVOICE_SEND_INVALID_RECIPIENT": "Each email address must be valid and given once.",
+  "INVOICE_SEND_TOO_MANY_RECIPIENTS": "An invoice can be emailed to at most 10 addresses at once.",
+  "INVOICE_SEND_SUBJECT": "The email needs a subject of one line, at most 200 characters.",
+  "INVOICE_SEND_MESSAGE_TOO_LONG": "The message can be at most 10,000 characters.",
+  "INVOICE_SEND_TIME": "Pick a time from now up to a year ahead.",
+  "INVOICE_SEND_NOT_WAITING": "This email was already sent or cancelled.",
+  "INVOICE_SEND_NOT_FOUND": "This planned email no longer exists."
 }

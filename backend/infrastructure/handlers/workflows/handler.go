@@ -176,6 +176,12 @@ func bind(c *gin.Context) (workflows.Input, bool) {
 	if s := req.ReminderTexts; s != nil {
 		in.ReminderBodies = fromTexts(s.En, s.Nl, s.PtBR)
 	}
+	if s := req.EmailSubjects; s != nil {
+		in.EmailSubjects = fromTexts(s.En, s.Nl, s.PtBR)
+	}
+	if s := req.EmailTexts; s != nil {
+		in.EmailBodies = fromTexts(s.En, s.Nl, s.PtBR)
+	}
 	return in, true
 }
 
@@ -222,6 +228,12 @@ func standardTexts(text func(lang string) string) map[string]string {
 	return out
 }
 
+func toEmailTexts(texts map[string]string) genworkflows.EmailTexts {
+	var out genworkflows.EmailTexts
+	out.En, out.Nl, out.PtBR = byLanguage(texts)
+	return out
+}
+
 func toGen(w workflows.Workflow) genworkflows.Workflow {
 	r := w.Reminders
 	return genworkflows.Workflow{Id: w.ID, Name: w.Name, PaymentTermDays: w.PaymentTermDays, NumberFormat: string(w.NumberFormat), PaymentTexts: toTexts(w.PaymentTexts),
@@ -230,7 +242,10 @@ func toGen(w workflows.Workflow) genworkflows.Workflow {
 		ReminderSubjects:     toReminderTexts(w.ReminderSubjects), ReminderTexts: toReminderTexts(w.ReminderBodies),
 		StandardReminderSubjects: toReminderTexts(standardTexts(workflows.StandardReminderSubject)),
 		StandardReminderTexts:    toReminderTexts(standardTexts(workflows.StandardReminderBody)),
-		IsDefault:                w.IsDefault, CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt}
+		EmailSubjects:            toEmailTexts(w.EmailSubjects), EmailTexts: toEmailTexts(w.EmailBodies),
+		StandardEmailSubjects: toEmailTexts(standardTexts(workflows.StandardEmailSubject)),
+		StandardEmailTexts:    toEmailTexts(standardTexts(workflows.StandardEmailBody)),
+		IsDefault:             w.IsDefault, CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt}
 }
 
 func fail(c *gin.Context, err error) {

@@ -8,7 +8,9 @@ import { creditNote, issued } from './fixtures'
 
 vi.mock('../../settings/company/api', () => ({ getCompanyProfile: vi.fn(async () => ({ legal_name: 'Example Shop B.V.', trading_name: '', address: { street: 'Hoofdstraat', house_number: '1', postal_code: '1234 AB', city: 'Utrecht', country: 'NL' }, chamber_of_commerce: '12345678', vat_number: 'NL123456782B01', iban: 'NL91ABNA0417164300' })) }))
 vi.mock('../../customers/api', async importOriginal => ({ ...await importOriginal<object>(), getCustomer: vi.fn(async () => ({ id: 'cust-1', billing: {} })) }))
-vi.mock('../api', () => ({ listInvoiceReminders: vi.fn(async () => []), sendInvoiceReminder: vi.fn(), recordPayment: vi.fn(), deletePayment: vi.fn(), creditInvoice: vi.fn(), invoicePdf: vi.fn(), sendInvoice: vi.fn(), externalOriginal: vi.fn(), invoicePayment: vi.fn(async () => ({ text: 'Please pay €30.25 by 11-12-2026, mentioning RF31 2026 0001.', reference: 'RF3120260001', workflow_id: 'wf-1', workflow_name: 'Standard' })) }))
+vi.mock('../api', () => ({ listInvoiceReminders: vi.fn(async () => []), sendInvoiceReminder: vi.fn(), recordPayment: vi.fn(), deletePayment: vi.fn(), creditInvoice: vi.fn(), invoicePdf: vi.fn(), sendInvoice: vi.fn(), externalOriginal: vi.fn(), invoiceUbl: vi.fn(), listInvoiceSends: vi.fn(async () => []), cancelInvoiceSend: vi.fn(),
+  invoiceEmail: vi.fn(async () => ({ to: ['jan@example.com'], subject: 'Factuur {invoice_number}', body: 'Hallo {customer}, graag {amount}.', language: 'nl',
+    values: { invoice_number: '2026-0001', customer: 'Jan Voorbeeld', amount: '€ 27,25' }, workflow_id: '', workflow_name: 'Standard' })), invoicePayment: vi.fn(async () => ({ text: 'Please pay €30.25 by 11-12-2026, mentioning RF31 2026 0001.', reference: 'RF3120260001', workflow_id: 'wf-1', workflow_name: 'Standard' })) }))
 vi.mock('../../layouts/api', () => ({ listLayouts: vi.fn(async () => []) }))
 import * as api from '../api'
 import { CodedApiError } from '../../api/codedApiError'
@@ -149,7 +151,8 @@ describe('InvoiceView', () => {
     const p = props()
     renderAt(<InvoiceView {...p} invoice={issued()} />, '/invoices/inv-1')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Credit invoice' }))
+    await userEvent.click(screen.getByRole('button', { name: 'More' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Credit invoice' }))
 
     await waitFor(() => expect(api.creditInvoice).toHaveBeenCalledWith('t', 'inv-1'))
     expect(p.onOpen).toHaveBeenCalledWith('cn-9')
@@ -188,36 +191,127 @@ describe('InvoiceView', () => {
 })
 
 describe('InvoiceView documents', () => {
-  it('sends the invoice by email, the text in the invoice language', async () => {
-    vi.mocked(api.sendInvoice).mockResolvedValue()
-    const inv = { ...issued(), language: 'nl' as const, bill_to: { ...issued().bill_to, name: 'Jan Voorbeeld', email: 'jan@example.com' } }
-    renderAt(<InvoiceView {...props()} invoice={inv} />, '/invoices/:id', `/invoices/${inv.id}`)
+  it('emails the invoice to several addresses, the workflow email filled in for the preview', async () => {
+    vi.mocked(api.sendInvoice).mockResolvedValue({ id: 's-1', method: 'email', attach_ubl: true, scheduled_for: null, sent_at: '2026-11-26T10:00:00Z',
+      cancelled_at: null, waiting: false, created_at: '2026-11-26T10:00:00Z' })
+    renderAt(<InvoiceView {...props()} invoice={issued()} />, '/invoices/:id', '/invoices/inv-1')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Send by email' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Send by email' })
-    expect(within(dialog).getByLabelText('To')).toHaveValue('jan@example.com')
-    await waitFor(() => expect(within(dialog).getByLabelText('Subject')).toHaveValue(`Factuur ${inv.number} van Example Shop B.V.`))
-    const message = (within(dialog).getByLabelText('Message') as HTMLTextAreaElement).value
-    expect(message).toContain('Beste Jan Voorbeeld,')
-    expect(message).toContain('In de bijlage vind je factuur')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: /Send by email/ }))
+    const dialog = await screen.findByRole('dialog', { name: /Send invoice 2026-0001/ })
+    expect(within(dialog).getByRole('radio', { name: /Send via Peppol/ })).toBeDisabled()
+    await waitFor(() => expect(within(dialog).getByLabelText('Subject')).toHaveValue('Factuur {invoice_number}'))
+    expect(within(dialog).getByTestId('send-preview-subject')).toHaveTextContent('Factuur 2026-0001')
+    expect(within(dialog).getByTestId('send-preview')).toHaveTextContent('Hallo Jan Voorbeeld, graag € 27,25.')
+    expect(within(dialog).getByLabelText('Email address 1')).toHaveValue('jan@example.com')
 
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Send' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add an address' }))
+    await userEvent.type(within(dialog).getByLabelText('Email address 2'), 'boss@example.com')
+    await userEvent.click(within(dialog).getByRole('switch', { name: 'Attach the UBL file' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send now' }))
 
-    await waitFor(() => expect(api.sendInvoice).toHaveBeenCalledWith('t', inv.id, expect.objectContaining({ to: 'jan@example.com' })))
-    expect(await screen.findByText('Sent to jan@example.com')).toBeInTheDocument()
+    await waitFor(() => expect(api.sendInvoice).toHaveBeenCalledWith('t', 'inv-1', {
+      method: 'email', recipients: ['jan@example.com', 'boss@example.com'], subject: 'Factuur {invoice_number}',
+      body: 'Hallo {customer}, graag {amount}.', attach_ubl: true, scheduled_for: null,
+    }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Sent')
+    expect(api.listInvoiceSends).toHaveBeenCalledTimes(2)
+  })
+
+  it('plans the email for later', async () => {
+    vi.mocked(api.sendInvoice).mockResolvedValue({ id: 's-2', method: 'email', attach_ubl: false, scheduled_for: '2026-11-27T08:00:00Z', sent_at: null,
+      cancelled_at: null, waiting: true, created_at: '2026-11-26T10:00:00Z' })
+    renderAt(<InvoiceView {...props()} invoice={issued()} />, '/invoices/:id', '/invoices/inv-1')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: /Send by email/ }))
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(within(dialog).getByLabelText('Subject')).toHaveValue('Factuur {invoice_number}'))
+    await userEvent.click(within(dialog).getByRole('radio', { name: /Later, at/ }))
+    const at = within(dialog).getByLabelText('Send at')
+    await userEvent.clear(at)
+    await userEvent.type(at, '2026-11-27T09:00')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Plan the email' }))
+
+    await waitFor(() => expect(api.sendInvoice).toHaveBeenCalledWith('t', 'inv-1', expect.objectContaining({
+      scheduled_for: new Date('2026-11-27T09:00').toISOString(),
+    })))
+    expect(await screen.findByRole('status')).toHaveTextContent('Email planned')
+  })
+
+  it('marks the invoice as sent', async () => {
+    vi.mocked(api.sendInvoice).mockResolvedValue({ id: 's-3', method: 'manual', attach_ubl: false, scheduled_for: null, sent_at: '2026-11-26T10:00:00Z',
+      cancelled_at: null, waiting: false, created_at: '2026-11-26T10:00:00Z' })
+    renderAt(<InvoiceView {...props()} invoice={issued()} />, '/invoices/:id', '/invoices/inv-1')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: /Mark as sent/ }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).queryByLabelText('Subject')).not.toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Mark as sent' }))
+
+    await waitFor(() => expect(api.sendInvoice).toHaveBeenCalledWith('t', 'inv-1', { method: 'manual' }))
+  })
+
+  it('lists how it was sent and cancels a planned email', async () => {
+    vi.mocked(api.listInvoiceSends).mockResolvedValue([
+      { id: 's-1', method: 'manual', attach_ubl: false, scheduled_for: null, sent_at: '2026-11-20T10:00:00Z', cancelled_at: null, waiting: false, created_at: '2026-11-20T10:00:00Z' },
+      { id: 's-2', method: 'email', attach_ubl: false, scheduled_for: '2026-11-27T08:00:00Z', sent_at: null, cancelled_at: null, waiting: true,
+        recipients: ['jan@example.com'], created_at: '2026-11-26T09:00:00Z' },
+    ])
+    vi.mocked(api.cancelInvoiceSend).mockResolvedValue({ id: 's-2', method: 'email', attach_ubl: false, scheduled_for: '2026-11-27T08:00:00Z', sent_at: null,
+      cancelled_at: '2026-11-26T10:00:00Z', waiting: false, created_at: '2026-11-26T09:00:00Z' })
+    renderAt(<InvoiceView {...props()} invoice={issued()} />, '/invoices/:id', '/invoices/inv-1')
+
+    const card = await screen.findByRole('region', { name: 'Sending' })
+    expect(card).toHaveTextContent(/Marked as sent 20\/11\/2026/)
+    expect(card).toHaveTextContent(/Planned for 27\/11\/2026.* to jan@example.com/)
+    await userEvent.click(within(card).getByRole('button', { name: 'Cancel' }))
+
+    await waitFor(() => expect(api.cancelInvoiceSend).toHaveBeenCalledWith('t', 'inv-1', 's-2'))
+    expect(await within(card).findByText(/Planned email cancelled/)).toBeInTheDocument()
   })
 
   it('shows why the email could not go', async () => {
     vi.mocked(api.sendInvoice).mockRejectedValue(new CodedApiError('DOCUMENT_NO_EMAIL', 'x'))
     renderAt(<InvoiceView {...props()} invoice={issued()} />, '/invoices/:id', '/invoices/inv-1')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Send by email' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: /Send by email/ }))
     const dialog = await screen.findByRole('dialog')
-    await userEvent.clear(within(dialog).getByLabelText('To'))
-    await userEvent.type(within(dialog).getByLabelText('To'), 'jan@example.com')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(within(dialog).getByLabelText('Subject')).toHaveValue('Factuur {invoice_number}'))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send now' }))
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Connect an email account in Settings → Integrations first.')
+  })
+
+  it('downloads the PDF and the UBL file', async () => {
+    vi.mocked(api.invoiceUbl).mockResolvedValue(new Blob(['<Invoice/>'], { type: 'application/xml' }))
+    URL.createObjectURL = vi.fn(() => 'blob:ubl')
+    URL.revokeObjectURL = vi.fn()
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    renderAt(<InvoiceView {...props()} invoice={issued()} />, '/invoices/:id', '/invoices/inv-1')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Download' }))
+    expect(screen.getByRole('menuitem', { name: 'PDF' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('menuitem', { name: /UBL file/ }))
+
+    await waitFor(() => expect(api.invoiceUbl).toHaveBeenCalledWith('t', 'inv-1'))
+    expect(click).toHaveBeenCalled()
+    click.mockRestore()
+  })
+
+  it('closes a menu with Escape and moves through it with the arrow keys', async () => {
+    renderAt(<InvoiceView {...props()} invoice={issued()} />, '/invoices/:id', '/invoices/inv-1')
+
+    const button = screen.getByRole('button', { name: 'Download' })
+    await userEvent.click(button)
+    expect(screen.getByRole('menuitem', { name: 'PDF' })).toHaveFocus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(screen.getByRole('menuitem', { name: /UBL file/ })).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(button).toHaveFocus()
   })
 
   it('shows an external invoice with its original, without printing, sending, crediting or a layout', async () => {
@@ -229,14 +323,18 @@ describe('InvoiceView documents', () => {
     renderAt(<InvoiceView {...props()} invoice={{ ...issued(), external: true, number: 'OLD-17', file_name: 'factuur.pdf' }} />, '/invoices/inv-1')
 
     expect(screen.getByRole('heading', { level: 1, name: /External invoice OLD-17/ })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'PDF' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Send by email' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Credit invoice' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Layout' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Sending' })).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Payments' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/invoices/external/inv-1')
+    await userEvent.click(screen.getByRole('button', { name: 'More' }))
+    expect(screen.queryByRole('menuitem', { name: 'Credit invoice' })).not.toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Edit' })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Open original' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Download' }))
+    expect(screen.queryByRole('menuitem', { name: 'PDF' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Open original' }))
     await waitFor(() => expect(api.externalOriginal).toHaveBeenCalledWith('t', 'inv-1'))
     open.mockRestore()
     vi.unstubAllGlobals()
@@ -245,8 +343,8 @@ describe('InvoiceView documents', () => {
   it('locks an external invoice once it has payments', () => {
     renderAt(<InvoiceView {...props()} invoice={{ ...paidPart(), external: true, number: 'OLD-17' }} />, '/invoices/inv-1')
 
-    expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Open original' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Download' })).not.toBeInTheDocument()
     expect(screen.getByText(/It has payments, so it can no longer be changed/)).toBeInTheDocument()
   })
 })

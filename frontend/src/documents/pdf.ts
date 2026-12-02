@@ -27,3 +27,15 @@ export async function openPdf(load: () => Promise<Blob>): Promise<void> {
     throw e
   }
 }
+
+/** Saves a file the browser downloads under name. */
+export async function saveFile(load: () => Promise<Blob>, name: string): Promise<void> {
+  const url = URL.createObjectURL(await load())
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 0)
+}

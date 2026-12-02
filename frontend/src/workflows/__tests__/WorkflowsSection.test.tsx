@@ -103,6 +103,7 @@ describe('WorkflowsSection', () => {
     await waitFor(() => expect(api.createWorkflow).toHaveBeenCalledWith('tok', {
       name: 'Wholesale', payment_term_days: 45, number_format: '{year}-{number:4}', payment_texts: { nl: 'Betaal binnen 45 dagen, kenmerk {payment_reference}' },
       reminders: { on: false, first_after_days: 7, repeat_days: 14, max: 3 }, reminder_subjects: {}, reminder_texts: {},
+      email_subjects: {}, email_texts: {},
     }))
     expect(await screen.findByRole('heading', { name: 'Workflows' })).toBeInTheDocument()
   })
@@ -139,9 +140,9 @@ describe('WorkflowsSection', () => {
     await userEvent.type(first, '3')
     const reminders = within(screen.getByRole('region', { name: 'Payment reminders' }))
     await userEvent.click(reminders.getByRole('tab', { name: 'Dutch' }))
-    const subject = screen.getByLabelText('Subject')
+    const subject = reminders.getByLabelText('Subject')
     expect(subject).toHaveValue(standardSubjects.nl)
-    const body = screen.getByLabelText('Text')
+    const body = reminders.getByLabelText('Text')
     await userEvent.clear(body)
     await userEvent.type(body, 'Al ')
     await userEvent.selectOptions(screen.getByLabelText('Insert in the email'), 'days_overdue')
@@ -153,6 +154,27 @@ describe('WorkflowsSection', () => {
 
     await waitFor(() => expect(api.updateWorkflow).toHaveBeenCalledWith('tok', 'wf-2', expect.objectContaining({
       reminders: { on: true, first_after_days: 3, repeat_days: 14, max: 3 }, reminder_subjects: {}, reminder_texts: { nl: 'Al {days_overdue}' },
+    })))
+  })
+
+  it('changes the invoice email in one language, the others standard', async () => {
+    vi.mocked(api.updateWorkflow).mockResolvedValue(workflow('wf-2', 'Trade'))
+    renderAt('/settings/workflows/wf-2')
+
+    const email = within(await screen.findByRole('region', { name: 'Invoice email' }))
+    await userEvent.click(email.getByRole('tab', { name: 'Dutch' }))
+    const subject = email.getByLabelText('Subject')
+    await userEvent.clear(subject)
+    await userEvent.type(subject, 'Factuur ')
+    await userEvent.selectOptions(email.getByLabelText('Insert in the invoice email'), 'invoice_number')
+    expect(subject).toHaveValue('Factuur {invoice_number}')
+    await waitFor(() => expect(email.getByTestId('workflow-email-sample-subject')).toHaveTextContent('filled: Factuur {invoice_number}'))
+    expect(api.sampleWorkflowText).toHaveBeenCalledWith('tok', 'Factuur {invoice_number}', 'nl', 'payment')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(api.updateWorkflow).toHaveBeenCalledWith('tok', 'wf-2', expect.objectContaining({
+      email_subjects: { nl: 'Factuur {invoice_number}' }, email_texts: {},
     })))
   })
 

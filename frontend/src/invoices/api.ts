@@ -2,7 +2,7 @@ import { codedRequest } from '../settings/codedRequest'
 import { fetchPdf } from '../documents/pdf'
 import { appEnv } from '../config/appEnv'
 import { CodedApiError } from '../api/codedApiError'
-import type { DraftInput, ExternalInput, Invoice, InvoiceListFilter, InvoicePayment, PaymentInput, Reminder } from './types'
+import type { DraftInput, ExternalInput, Invoice, InvoiceEmail, InvoiceListFilter, InvoicePayment, InvoiceSend, PaymentInput, Reminder, SendRequest } from './types'
 
 const base = () => `${appEnv().VITE_API_BASE_URL}/invoices`
 
@@ -57,9 +57,29 @@ export function invoicePdf(token: string, id: string): Promise<Blob> {
   return fetchPdf(token, `${base()}/${encodeURIComponent(id)}/pdf`)
 }
 
-/** Emails an issued invoice or credit note with its PDF attached. */
-export function sendInvoice(token: string, id: string, input: { to: string; subject: string; message: string }): Promise<void> {
-  return codedRequest<void>('POST', `${base()}/${encodeURIComponent(id)}/send`, token, input)
+/** Sends an issued invoice or credit note: emails it now or later, or marks it as sent. */
+export function sendInvoice(token: string, id: string, input: SendRequest): Promise<InvoiceSend> {
+  return codedRequest<InvoiceSend>('POST', `${base()}/${encodeURIComponent(id)}/send`, token, input)
+}
+
+/** How the invoice was (or will be) sent, oldest first. */
+export function listInvoiceSends(token: string, id: string): Promise<InvoiceSend[]> {
+  return codedRequest<InvoiceSend[] | null>('GET', `${base()}/${encodeURIComponent(id)}/sends`, token).then(l => l ?? [])
+}
+
+/** Cancels a planned email before it goes out. */
+export function cancelInvoiceSend(token: string, id: string, sendId: string): Promise<InvoiceSend> {
+  return codedRequest<InvoiceSend>('DELETE', `${base()}/${encodeURIComponent(id)}/sends/${encodeURIComponent(sendId)}`, token)
+}
+
+/** The email the invoice is sent with unless changed. */
+export function invoiceEmail(token: string, id: string): Promise<InvoiceEmail> {
+  return codedRequest<InvoiceEmail>('GET', `${base()}/${encodeURIComponent(id)}/email`, token)
+}
+
+/** The issued invoice as a UBL file, its PDF inside. */
+export function invoiceUbl(token: string, id: string): Promise<Blob> {
+  return fetchPdf(token, `${base()}/${encodeURIComponent(id)}/ubl`)
 }
 
 /** Picks the layout an invoice prints in, also once issued; null is the shop's default. */

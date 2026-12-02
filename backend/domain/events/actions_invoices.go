@@ -16,7 +16,11 @@ var (
 	InvoicePaymentDeleted = defineAction("invoices.payment.deleted",
 		"A payment recorded by mistake was removed; entity_id is the payment. data: invoice_id, amount_minor_units, balance_minor_units (left to pay after it).")
 	InvoiceSent = defineAction("invoices.invoice.sent",
-		"An issued invoice or credit note was emailed with its PDF (to whom is not recorded). data: number.")
+		"An issued invoice or credit note was sent: emailed with its PDF (to whom is not recorded), or marked as sent by the shop. data: number, method (email, manual), attach_ubl, planned (it waited for its time).")
+	InvoiceSendScheduled = defineAction("invoices.invoice.send_scheduled",
+		"An invoice's email was planned for later (to whom is not recorded). data: number, attach_ubl.")
+	InvoiceSendCancelled = defineAction("invoices.invoice.send_cancelled",
+		"A planned email of an invoice was cancelled before it went out. data: number.")
 	InvoiceReminderSent = defineAction("invoices.reminder.sent",
 		"A payment reminder for an overdue invoice was emailed with its PDF (to whom is not recorded). data: invoice_number, reminder (1 for the first), manual (sent by hand, not by its workflow's schedule).")
 )

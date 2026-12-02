@@ -132,12 +132,13 @@ type fixture struct {
 	r      *renderer
 	mail   *mailer
 	outbox *eventrecordtest.Outbox
+	sends  *sendBook
 }
 
 // setup is the service on sample data; change adjusts its dependencies.
 func setup(t *testing.T, change ...func(*appdocuments.Deps)) fixture {
 	day := time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC)
-	f := fixture{r: &renderer{}, mail: &mailer{}, outbox: &eventrecordtest.Outbox{}}
+	f := fixture{r: &renderer{}, mail: &mailer{}, outbox: &eventrecordtest.Outbox{}, sends: &sendBook{}}
 	deps := appdocuments.Deps{
 		DB: mockDB(t),
 		Invoices: stubInvoices{
@@ -164,6 +165,7 @@ func setup(t *testing.T, change ...func(*appdocuments.Deps)) fixture {
 		Layouts: stubLayouts{{ID: "l-order", Kind: layouts.KindOrder, IsDefault: true}, {ID: "l-invoice", Kind: layouts.KindInvoice, IsDefault: true},
 			{ID: "l-invoice-2", Kind: layouts.KindInvoice}},
 		Renderer: f.r, Mailer: f.mail, Outbox: f.outbox,
+		Sends: f.sends, EInvoice: einvoicer{},
 	}
 	for _, c := range change {
 		c(&deps)
@@ -218,43 +220,20 @@ func TestQuotePDF_namesItsLinesAndAddressesTheCustomer(t *testing.T) {
 	assert.Equal(t, 900, d.Lines[1].VATRateBasisPoints)
 }
 
-func TestSendInvoice_emailsThePDF(t *testing.T) {
-	f := setup(t)
-
-	err := f.svc.SendInvoice(context.Background(), "inv-1", appdocuments.SendInput{To: "jan@example.com", Subject: " Factuur 2026-0001 ",
-		Message: "Beste Jan,\n\nHierbij de factuur.\nGroet <shop>"})
-
-	require.NoError(t, err)
-	require.Len(t, f.mail.sent, 1)
-	m := f.mail.sent[0]
-	assert.Equal(t, messaging.ChannelEmail, m.Channel)
-	assert.Equal(t, "jan@example.com", m.To)
-	assert.Equal(t, "Factuur 2026-0001", m.Subject)
-	assert.Equal(t, "<p>Beste Jan,</p><p>Hierbij de factuur.<br>Groet &lt;shop&gt;</p>", m.HTMLBody)
-	assert.Equal(t, []messaging.Attachment{{Filename: "invoice-2026-0001.pdf", ContentType: "application/pdf", Data: []byte("%PDF-test")}}, m.Attachments)
-	e, err := f.outbox.Only()
-	require.NoError(t, err)
-	assert.Equal(t, "invoices.invoice.sent", e.Subject)
-	assert.Equal(t, map[string]any{"number": "2026-0001"}, e.Data(), "who it went to is not recorded")
-}
-
 func TestSend_refused(t *testing.T) {
 	cases := map[string]struct {
 		send func(f fixture) error
 		want error
 	}{
 		"bad address": {func(f fixture) error {
-			return f.svc.SendInvoice(context.Background(), "inv-1", appdocuments.SendInput{To: "jan@", Subject: "x"})
+			return f.svc.SendOrder(context.Background(), "so-1", appdocuments.SendInput{To: "jan@", Subject: "x"})
 		}, appdocuments.ErrInvalidRecipient},
 		"two addresses": {func(f fixture) error {
-			return f.svc.SendInvoice(context.Background(), "inv-1", appdocuments.SendInput{To: "a@example.com, b@example.com", Subject: "x"})
+			return f.svc.SendOrder(context.Background(), "so-1", appdocuments.SendInput{To: "a@example.com, b@example.com", Subject: "x"})
 		}, appdocuments.ErrInvalidRecipient},
 		"no subject": {func(f fixture) error {
-			return f.svc.SendInvoice(context.Background(), "inv-1", appdocuments.SendInput{To: "jan@example.com", Subject: " "})
+			return f.svc.SendOrder(context.Background(), "so-1", appdocuments.SendInput{To: "jan@example.com", Subject: " "})
 		}, appdocuments.ErrSubjectRequired},
-		"draft invoice": {func(f fixture) error {
-			return f.svc.SendInvoice(context.Background(), "inv-dft", appdocuments.SendInput{To: "jan@example.com", Subject: "x"})
-		}, invoices.ErrNotIssued},
 		"draft quote": {func(f fixture) error {
 			return f.svc.SendQuote(context.Background(), "q-draft", appdocuments.SendInput{To: "jan@example.com", Subject: "x"})
 		}, quotes.ErrQuoteIsDraft},
@@ -346,7 +325,9 @@ func TestExternalInvoices_areNotPrintedOrSentHere(t *testing.T) {
 
 	_, err := f.svc.InvoicePDF(context.Background(), "ext-1")
 	assert.ErrorIs(t, err, invoices.ErrExternalNotHere)
-	err = f.svc.SendInvoice(context.Background(), "ext-1", appdocuments.SendInput{To: "jan@example.com", Subject: "x"})
+	_, err = f.svc.SendIssued(context.Background(), "ext-1", invoices.SendRequest{Method: invoices.SendManual})
+	assert.ErrorIs(t, err, invoices.ErrExternalNotHere)
+	_, err = f.svc.InvoiceUBL(context.Background(), "ext-1")
 	assert.ErrorIs(t, err, invoices.ErrExternalNotHere)
 	assert.ErrorIs(t, f.svc.SendInvoiceByItself(context.Background(), "ext-1"), invoices.ErrExternalNotHere)
 }

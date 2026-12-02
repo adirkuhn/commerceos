@@ -9,6 +9,7 @@ import {
   unknownPlaceholders, type PaymentTexts, type Workflow, type WorkflowLanguage,
 } from './types'
 import { WorkflowReminders, reminderNumberBad, type ReminderDraft } from './WorkflowReminders'
+import { WorkflowEmailTexts, type EmailTexts } from './WorkflowEmailTexts'
 
 const field = 'w-full px-3 py-1.5 text-xs rounded-lg bg-raised border border-line text-ink outline-none focus:ring-1 focus:ring-focus'
 const label = 'block text-2xs font-medium text-ink-4 mb-1'
@@ -18,11 +19,12 @@ const label = 'block text-2xs font-medium text-ink-4 mb-1'
 // payment text under its invoices in each document language, with values
 // to put in the text and the text as an invoice of the shop's would show
 // it; and its payment reminders.
-export function WorkflowEditor({ token, workflow, standardTexts, standardReminders = { subjects: {}, texts: {} }, onSaved, onBack }: {
+export function WorkflowEditor({ token, workflow, standardTexts, standardReminders = { subjects: {}, texts: {} }, standardEmail = { subjects: {}, texts: {} }, onSaved, onBack }: {
   token: string
   workflow: Workflow | null
   standardTexts: PaymentTexts
   standardReminders?: { subjects: PaymentTexts; texts: PaymentTexts }
+  standardEmail?: EmailTexts
   onSaved: (w: Workflow) => void
   onBack: () => void
 }) {
@@ -37,6 +39,10 @@ export function WorkflowEditor({ token, workflow, standardTexts, standardReminde
     reminders: workflow?.reminders ?? STANDARD_REMINDERS,
     subjects: textsOrStandard(workflow?.reminder_subjects, standardReminders.subjects),
     texts: textsOrStandard(workflow?.reminder_texts, standardReminders.texts),
+  }))
+  const [email, setEmail] = useState<EmailTexts>(() => ({
+    subjects: textsOrStandard(workflow?.email_subjects, standardEmail.subjects),
+    texts: textsOrStandard(workflow?.email_texts, standardEmail.texts),
   }))
   const [lang, setLang] = useState<WorkflowLanguage>('en')
   const [sample, setSample] = useState('')
@@ -107,6 +113,8 @@ export function WorkflowEditor({ token, workflow, standardTexts, standardReminde
       reminders: reminders.reminders,
       reminder_subjects: ownTexts(reminders.subjects, standardReminders.subjects),
       reminder_texts: ownTexts(reminders.texts, standardReminders.texts),
+      email_subjects: ownTexts(email.subjects, standardEmail.subjects),
+      email_texts: ownTexts(email.texts, standardEmail.texts),
     }
     try {
       onSaved(workflow ? await updateWorkflow(token, workflow.id, input) : await createWorkflow(token, input))
@@ -209,6 +217,14 @@ export function WorkflowEditor({ token, workflow, standardTexts, standardReminde
           <p className="text-2xs font-medium text-ink-4 mb-1">{t('sample')}</p>
           <p data-testid="workflow-sample" className="text-xs text-ink-2 whitespace-pre-line">{sample}</p>
         </div>
+      </section>
+
+      <section aria-labelledby="workflow-email-title" className="space-y-3 rounded-xl border border-line bg-surface p-4">
+        <h3 id="workflow-email-title" className="text-xs font-semibold text-ink">{t('email.title')}</h3>
+        <p className="text-2xs text-ink-4">{t('email.help')}</p>
+        <WorkflowEmailTexts token={token} idPrefix="workflow-email" title={t('email.email')} placeholders={PLACEHOLDERS} sampleKind="payment"
+          labels={{ insert: t('email.insert'), subject: t('email.subject'), text: t('email.text'), sample: t('email.sample') }}
+          value={email} standard={standardEmail} onChange={setEmail} />
       </section>
 
       <WorkflowReminders token={token} value={reminders} standard={standardReminders} onChange={setReminders} />

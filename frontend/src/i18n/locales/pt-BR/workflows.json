@@ -84,5 +84,14 @@
     "save": "Salvar",
     "cancel": "Cancelar",
     "failed": "Não foi possível salvar o texto de pagamento."
+  },
+  "email": {
+    "title": "E-mail da fatura",
+    "help": "O e-mail com que a fatura sai quando você a envia, com o PDF em anexo. No formulário de envio você ainda pode alterá-lo.",
+    "email": "E-mail",
+    "subject": "Assunto",
+    "text": "Mensagem",
+    "sample": "Como uma fatura sua o receberia",
+    "insert": "Inserir no e-mail da fatura"
   }
 }

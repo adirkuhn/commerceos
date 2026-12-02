@@ -114,7 +114,11 @@ type Deps struct {
 	Numbers numberPeeker
 	// Reminders keeps the payment reminders sent.
 	Reminders reminderBook
-	Renderer  Renderer
+	// Sends keeps how invoices were sent.
+	Sends sendBook
+	// EInvoice writes an invoice's UBL file.
+	EInvoice EInvoicer
+	Renderer Renderer
 	// Mailer sends as the shop (its own email connection, else the
 	// platform's).
 	Mailer messaging.Client
@@ -209,25 +213,6 @@ func (s *Service) orderDocument(ctx context.Context, id string) (documents.Docum
 		rates = append(rates, c.RateBasisPoints)
 	}
 	return documents.FromOrder(res.SalesOrder, res.LineItems, rates, lang, sender), nil
-}
-
-// SendInvoice emails an issued invoice or credit note with its PDF.
-func (s *Service) SendInvoice(ctx context.Context, id string, in SendInput) error {
-	msg, err := checkSend(in)
-	if err != nil {
-		return fmt.Errorf("sendInvoice: %w", err)
-	}
-	d, err := s.invoiceDocument(ctx, id)
-	if err != nil {
-		return fmt.Errorf("sendInvoice: %w", err)
-	}
-	if d.Draft {
-		return fmt.Errorf("sendInvoice: %w", invoices.ErrNotIssued)
-	}
-	if err := s.send(ctx, d, msg); err != nil {
-		return fmt.Errorf("sendInvoice: %w", err)
-	}
-	return s.record(ctx, events.InvoiceSent, id, d.Number)
 }
 
 // SendQuote emails a final quote with its PDF.

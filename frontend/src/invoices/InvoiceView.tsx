@@ -1,17 +1,19 @@
 import { useState } from 'react'
 import clsx from 'clsx'
-import { ArrowLeft, FileText, Paperclip, Pencil, Send } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { ArrowLeft, Download, FileCode, FileText, MoreHorizontal, Paperclip, Pencil, ReceiptText, Send, ShoppingBag, CheckCheck } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { Money } from '../format/amountVisibility'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { formatRate } from '../bookkeeping/format'
-import { creditInvoice, externalOriginal, invoicePdf, sendInvoice, setInvoiceLayout } from './api'
+import { creditInvoice, externalOriginal, invoicePdf, invoiceUbl, setInvoiceLayout } from './api'
 import { LayoutPicker } from '../layouts/LayoutPicker'
-import { openPdf } from '../documents/pdf'
-import { SendDocumentDialog } from '../documents/SendDocumentDialog'
-import { defaultMail, documentDate, documentMoney } from '../documents/mailText'
+import { openPdf, saveFile } from '../documents/pdf'
+import { defaultMail, documentMoney } from '../documents/mailText'
+import { MenuButton, type MenuItem } from '../components/common/MenuButton'
+import { SendInvoiceForm } from './SendInvoiceForm'
+import { InvoiceSends } from './InvoiceSends'
 import { useCompanyName } from '../documents/useCompanyName'
 import { formatQuantity } from './numbers'
 import { InvoicePayments } from './InvoicePayments'
@@ -21,7 +23,7 @@ import { SenderBlock } from '../documents/DocumentBlocks'
 import { StatusBadge } from './StatusBadge'
 import { PaymentText } from './PaymentText'
 import { InvoiceReminders } from './InvoiceReminders'
-import type { Invoice } from './types'
+import type { Invoice, SendMethod } from './types'
 import { EntityLink } from '../entities/EntityLink'
 import { EntityHoverCard } from '../entities/EntityHoverCard'
 
@@ -42,8 +44,10 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
   const { t, i18n } = useTranslation(['invoices', 'documents'])
   const { formatDate } = useDateFormat()
   const [crediting, setCrediting] = useState(false)
-  const [sending, setSending] = useState(false)
-  const [sentTo, setSentTo] = useState('')
+  const [sending, setSending] = useState<SendMethod | null>(null)
+  const [sentNote, setSentNote] = useState('')
+  const [sendsVersion, setSendsVersion] = useState(0)
+  const navigate = useNavigate()
   const shop = useCompanyName(token)
   const [error, setError] = useState('')
   const b = invoice.bill_to
@@ -80,10 +84,36 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
       setError(apiErrorText(e) ?? t('external.openFailed'))
     }
   }
-  const mail = () => defaultMail(isCreditNote ? 'creditNote' : 'invoice', invoice.language, {
-    number: invoice.number, shop, name: b.attention || b.name, total: documentMoney(invoice.totals.gross_minor, invoice.currency, invoice.language),
-    due: invoice.due_date && !isCreditNote ? documentDate(invoice.due_date) : undefined,
-  })
+  const onUbl = async () => {
+    setError('')
+    try {
+      await saveFile(() => invoiceUbl(token, invoice.id), `invoice-${invoice.number.replace(/[^A-Za-z0-9_-]/g, '-')}.xml`)
+    } catch (e) {
+      setError(apiErrorText(e) ?? t('menu.ublFailed'))
+    }
+  }
+  // A credit note goes with its own words; an invoice with its workflow's email.
+  const creditNoteMail = isCreditNote
+    ? defaultMail('creditNote', invoice.language, {
+        number: invoice.number, shop, name: b.attention || b.name, total: documentMoney(invoice.totals.gross_minor, invoice.currency, invoice.language),
+      })
+    : undefined
+
+  const sendItems: MenuItem[] = external ? [] : [
+    { label: t('menu.email'), hint: t('menu.emailHint'), icon: <Send size={13} />, onSelect: () => setSending('email') },
+    { label: t('menu.markSent'), hint: t('menu.markSentHint'), icon: <CheckCheck size={13} />, onSelect: () => setSending('manual') },
+  ]
+  const downloadItems: MenuItem[] = external
+    ? (invoice.file_name ? [{ label: t('external.open'), icon: <Paperclip size={13} />, onSelect: onOriginal }] : [])
+    : [
+        { label: t('menu.pdf'), icon: <FileText size={13} />, onSelect: onPdf },
+        { label: t('menu.ubl'), hint: t('menu.ublHint'), icon: <FileCode size={13} />, onSelect: onUbl },
+      ]
+  const moreItems: MenuItem[] = [
+    ...(creditable ? [{ label: crediting ? t('view.crediting') : t('view.creditInvoice'), icon: <ReceiptText size={13} />, onSelect: onCredit, disabled: crediting }] : []),
+    ...(editable ? [{ label: t('external.edit'), icon: <Pencil size={13} />, onSelect: () => navigate(`/invoices/external/${encodeURIComponent(invoice.id)}`) }] : []),
+    ...(invoice.sales_order_id ? [{ label: t('menu.order'), icon: <ShoppingBag size={13} />, onSelect: () => navigate(`/sales-orders/${invoice.sales_order_id}`) }] : []),
+  ]
 
   const overdueDays = invoice.overdue && invoice.due_date
     ? Math.floor((Date.now() - new Date(`${invoice.due_date}T00:00:00Z`).getTime()) / DAY)
@@ -92,9 +122,13 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
   return (
     <div className="flex flex-col h-full">
       {sending && (
-        <SendDocumentDialog initial={{ to: b.email, ...mail() }}
-          onSend={v => sendInvoice(token, invoice.id, v)}
-          onClose={() => setSending(false)} onSent={() => { setSentTo(b.email); setSending(false) }} />
+        <SendInvoiceForm token={token} invoice={invoice} method={sending} fallback={creditNoteMail}
+          onClose={() => setSending(null)}
+          onSent={s => {
+            setSending(null)
+            setSendsVersion(v => v + 1)
+            setSentNote(s.waiting ? t('send.planned') : s.method === 'manual' ? t('send.marked') : t('send.sent'))
+          }} />
       )}
       <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-line bg-sunken shrink-0">
         <div>
@@ -114,35 +148,10 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {sentTo && <span role="status" className="text-xs text-ink-3">{t('documents:send.sent', { to: sentTo })}</span>}
-          {external && invoice.file_name && (
-            <button type="button" onClick={onOriginal}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover">
-              <Paperclip size={13} /> {t('external.open')}
-            </button>
-          )}
-          {editable && (
-            <Link to={`/invoices/external/${encodeURIComponent(invoice.id)}`}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover">
-              <Pencil size={13} /> {t('external.edit')}
-            </Link>
-          )}
-          {!external && <>
-          <button type="button" onClick={onPdf}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover">
-            <FileText size={13} /> {t('documents:pdf.open')}
-          </button>
-          <button type="button" onClick={() => setSending(true)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover">
-            <Send size={13} /> {t('documents:send.button')}
-          </button>
-          </>}
-          {creditable && (
-            <button type="button" onClick={onCredit} disabled={crediting}
-              className="px-4 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover disabled:opacity-50">
-              {crediting ? t('view.crediting') : t('view.creditInvoice')}
-            </button>
-          )}
+          {sentNote && <span role="status" className="text-xs text-ink-3">{sentNote}</span>}
+          {sendItems.length > 0 && <MenuButton primary label={t('menu.send')} icon={<Send size={13} />} items={sendItems} />}
+          <MenuButton label={t('menu.download')} icon={<Download size={13} />} items={downloadItems} />
+          <MenuButton label={t('menu.more')} icon={<MoreHorizontal size={13} />} items={moreItems} />
         </div>
       </div>
       <div className="flex-1 overflow-y-auto">
@@ -222,6 +231,7 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
                 }} />
             </RailSection>}
             {invoice.settlement && <InvoicePayments token={token} invoice={invoice} settlement={invoice.settlement} onChange={onChange} />}
+            {!external && <InvoiceSends token={token} invoiceId={invoice.id} version={`${invoice.updated_at}/${sendsVersion}`} />}
             {!external && !isCreditNote && <InvoiceReminders token={token} invoice={invoice} />}
           </>}
         />

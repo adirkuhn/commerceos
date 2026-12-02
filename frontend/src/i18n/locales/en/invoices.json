@@ -28,7 +28,8 @@
     },
     "draftNumber": "Draft",
     "remindersSent_one": "{{count}} payment reminder sent",
-    "remindersSent_other": "{{count}} payment reminders sent"
+    "remindersSent_other": "{{count}} payment reminders sent",
+    "sent": "Sent"
   },
   "status": {
     "draft": "Draft",
@@ -266,5 +267,68 @@
     "none": "No reminders sent yet.",
     "sent": "Reminder {{number}} sent on {{date}}",
     "byHand": "(by hand)"
+  },
+  "menu": {
+    "send": "Send",
+    "email": "Send by email…",
+    "emailHint": "With the PDF attached, now or later",
+    "markSent": "Mark as sent…",
+    "markSentHint": "You sent it yourself",
+    "download": "Download",
+    "pdf": "PDF",
+    "ubl": "UBL file (XML)",
+    "ublHint": "For the customer's accounting software",
+    "ublFailed": "The UBL file could not be made.",
+    "more": "More",
+    "order": "View the order"
+  },
+  "send": {
+    "title": "Send invoice {{number}}",
+    "titleCreditNote": "Send credit note {{number}}",
+    "how": "How to send it",
+    "method": {
+      "email": "Send by email",
+      "emailText": "The PDF goes along as an attachment.",
+      "peppol": "Send via Peppol",
+      "peppolText": "Straight into the customer's accounting software.",
+      "manual": "Mark as sent",
+      "manualText": "You send it yourself; it is only recorded here."
+    },
+    "notYet": "Not available yet",
+    "to": "To",
+    "address": "Email address {{n}}",
+    "addAddress": "Add an address",
+    "removeAddress": "Remove address {{n}}",
+    "subject": "Subject",
+    "message": "Message",
+    "placeholders": "You can use {{names}}; they are filled in when the email goes out.",
+    "preview": "As the customer gets it",
+    "ubl": "Attach the UBL file",
+    "ublHelp": "A UBL file lets the customer's software read the invoice by itself.",
+    "when": "When",
+    "now": "Now",
+    "later": "Later, at",
+    "at": "Send at",
+    "manualText": "The invoice is recorded as sent today; nothing is emailed.",
+    "cancel": "Cancel",
+    "busy": "Working…",
+    "sendNow": "Send now",
+    "plan": "Plan the email",
+    "markSent": "Mark as sent",
+    "failed": "The invoice could not be sent.",
+    "loadFailed": "The email could not be loaded.",
+    "sent": "Sent",
+    "planned": "Email planned",
+    "marked": "Marked as sent"
+  },
+  "sends": {
+    "title": "Sending",
+    "emailed": "Emailed {{when}}",
+    "emailedUbl": "Emailed with UBL {{when}}",
+    "marked": "Marked as sent {{when}}",
+    "planned": "Planned for {{when}} to {{to}}",
+    "cancelled": "Planned email cancelled {{when}}",
+    "cancel": "Cancel",
+    "cancelFailed": "The planned email could not be cancelled."
   }
 }

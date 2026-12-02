@@ -136,7 +136,7 @@ func issued() invoices.Invoice {
 // stubDocs prints "%PDF-x" and records what it was asked to send.
 type stubDocs struct {
 	sentID   string
-	sent     appdocuments.SendInput
+	sent     invoices.SendRequest
 	err      error
 	workflow workflows.Workflow
 }
@@ -148,9 +148,45 @@ func (d *stubDocs) InvoicePDF(_ context.Context, id string) (*appdocuments.File,
 	return &appdocuments.File{Name: "factuur-" + id + ".pdf", Data: []byte("%PDF-x")}, nil
 }
 
-func (d *stubDocs) SendInvoice(_ context.Context, id string, in appdocuments.SendInput) error {
+func (d *stubDocs) SendIssued(_ context.Context, id string, in invoices.SendRequest) (*invoices.Send, error) {
 	d.sentID, d.sent = id, in
-	return d.err
+	if d.err != nil {
+		return nil, d.err
+	}
+	return invoices.NewSend(id, in, "user-1", time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC))
+}
+
+func (d *stubDocs) InvoiceEmail(_ context.Context, id string) (*appdocuments.InvoiceEmail, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &appdocuments.InvoiceEmail{To: []string{"billing@example.com"}, Subject: "Invoice {invoice_number}", Body: "Hello", Language: "en",
+		Values: map[workflows.Placeholder]string{workflows.PInvoiceNumber: id}, Workflow: d.workflow}, nil
+}
+
+func (d *stubDocs) InvoiceSends(_ context.Context, id string) ([]invoices.Send, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	at := time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC)
+	return []invoices.Send{{ID: "s-1", InvoiceID: id, Method: invoices.SendEmail, ScheduledFor: &at, Recipients: []string{"a@example.com"}, Subject: "x",
+		CreatedAt: at.Add(-time.Hour)}}, nil
+}
+
+func (d *stubDocs) CancelSend(_ context.Context, invoiceID, sendID string) (*invoices.Send, error) {
+	d.sentID = sendID
+	if d.err != nil {
+		return nil, d.err
+	}
+	at := time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC)
+	return &invoices.Send{ID: sendID, InvoiceID: invoiceID, Method: invoices.SendEmail, ScheduledFor: &at, CancelledAt: &at}, nil
+}
+
+func (d *stubDocs) InvoiceUBL(_ context.Context, id string) (*appdocuments.File, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &appdocuments.File{Name: "invoice-" + id + ".xml", Data: []byte("<Invoice/>")}, nil
 }
 
 func (d *stubDocs) SendReminder(_ context.Context, id string) (*invoices.Reminder, error) {
@@ -415,11 +451,44 @@ func TestPreviewInvoicePayment(t *testing.T) {
 
 func TestSendInvoice(t *testing.T) {
 	*docs = stubDocs{}
-	w := serve(&stubService{}, http.MethodPost, "/api/v1/invoices/inv-1/send", map[string]string{"to": "jan@example.com", "subject": "Factuur", "message": "Hallo"})
+	w := serve(&stubService{}, http.MethodPost, "/api/v1/invoices/inv-1/send", map[string]any{"method": "email",
+		"recipients": []string{"jan@example.com", "b@example.com"}, "subject": "Factuur", "body": "Hallo", "attach_ubl": true})
 
-	require.Equal(t, http.StatusNoContent, w.Code, w.Body.String())
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 	assert.Equal(t, "inv-1", docs.sentID)
-	assert.Equal(t, appdocuments.SendInput{To: "jan@example.com", Subject: "Factuur", Message: "Hallo"}, docs.sent)
+	assert.Equal(t, invoices.SendRequest{Method: invoices.SendEmail, Recipients: []string{"jan@example.com", "b@example.com"}, Subject: "Factuur", Body: "Hallo", AttachUBL: true}, docs.sent)
+	assert.JSONEq(t, `{"data":{"id":"","method":"email","attach_ubl":true,"scheduled_for":null,"sent_at":"2026-12-02T09:00:00Z","cancelled_at":null,
+		"waiting":false,"created_at":"2026-12-02T09:00:00Z"}}`, w.Body.String(), "who it went to is not answered")
+}
+
+func TestInvoiceSends_listCancelEmailUBL(t *testing.T) {
+	*docs = stubDocs{workflow: workflows.Workflow{ID: "wf-1", Name: "Trade"}}
+
+	w := serve(&stubService{}, http.MethodGet, "/api/v1/invoices/inv-1/sends", nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"waiting":true`)
+	assert.Contains(t, w.Body.String(), `"recipients":["a@example.com"]`, "a waiting email shows where it goes")
+
+	w = serve(&stubService{}, http.MethodDelete, "/api/v1/invoices/inv-1/sends/s-9", nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "s-9", docs.sentID)
+	assert.Contains(t, w.Body.String(), `"cancelled_at":"2026-12-03T09:00:00Z"`)
+
+	w = serve(&stubService{}, http.MethodGet, "/api/v1/invoices/inv-1/email", nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.JSONEq(t, `{"data":{"to":["billing@example.com"],"subject":"Invoice {invoice_number}","body":"Hello","language":"en",
+		"values":{"invoice_number":"inv-1"},"workflow_id":"wf-1","workflow_name":"Trade"}}`, w.Body.String())
+
+	w = serve(&stubService{}, http.MethodGet, "/api/v1/invoices/inv-1/ubl", nil)
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, "application/xml", w.Header().Get("Content-Type"))
+	assert.Contains(t, w.Header().Get("Content-Disposition"), `attachment; filename=invoice-inv-1.xml`)
+
+	*docs = stubDocs{err: invoices.ErrSendNotWaiting}
+	assert.Equal(t, http.StatusConflict, serve(&stubService{}, http.MethodDelete, "/api/v1/invoices/inv-1/sends/s-9", nil).Code)
+	*docs = stubDocs{err: invoices.ErrSendNotFound}
+	assert.Equal(t, http.StatusNotFound, serve(&stubService{}, http.MethodDelete, "/api/v1/invoices/inv-1/sends/s-9", nil).Code)
+	*docs = stubDocs{}
 }
 
 func TestSendInvoice_refused(t *testing.T) {
@@ -428,7 +497,8 @@ func TestSendInvoice_refused(t *testing.T) {
 		want int
 	}{
 		"draft":        {invoices.ErrNotIssued, http.StatusConflict},
-		"bad address":  {appdocuments.ErrInvalidRecipient, http.StatusUnprocessableEntity},
+		"bad address":  {invoices.ErrSendInvalidRecipient, http.StatusUnprocessableEntity},
+		"too early":    {invoices.ErrSendTime, http.StatusUnprocessableEntity},
 		"no email":     {appdocuments.ErrNoEmail, http.StatusUnprocessableEntity},
 		"mail refused": {fmt.Errorf("%w: 550", dochttp.ErrMailFailed), http.StatusBadGateway},
 		"gone":         {invoices.ErrNotFound, http.StatusNotFound},
@@ -436,7 +506,7 @@ func TestSendInvoice_refused(t *testing.T) {
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			*docs = stubDocs{err: tc.err}
-			w := serve(&stubService{}, http.MethodPost, "/api/v1/invoices/inv-1/send", map[string]string{"to": "jan@example.com", "subject": "x"})
+			w := serve(&stubService{}, http.MethodPost, "/api/v1/invoices/inv-1/send", map[string]any{"method": "manual"})
 			assert.Equal(t, tc.want, w.Code)
 		})
 	}

@@ -84,5 +84,14 @@
     "save": "Save",
     "cancel": "Cancel",
     "failed": "The payment text could not be saved."
+  },
+  "email": {
+    "title": "Invoice email",
+    "help": "The email an invoice goes out with when you send it, with its PDF attached. You can still change it in the send form.",
+    "email": "Email",
+    "subject": "Subject",
+    "text": "Message",
+    "sample": "As an invoice of yours would get it",
+    "insert": "Insert in the invoice email"
   }
 }
