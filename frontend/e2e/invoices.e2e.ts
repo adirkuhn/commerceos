@@ -197,13 +197,95 @@ test.describe('sales invoices', () => {
     expect(paymentSent).toMatchObject({ amount_minor: 1000, note: 'first part' })
     await page.screenshot({ path: 'e2e-screenshots/invoice-part-paid.png', fullPage: true })
 
-    await page.getByRole('button', { name: 'Credit invoice' }).click()
+    await page.getByRole('button', { name: 'More' }).click()
+    await page.getByRole('menuitem', { name: 'Credit invoice' }).click()
     await expect(page).toHaveURL(/\/invoices\/e2e-credit$/)
     await expect(page.getByRole('heading', { name: 'Draft credit note' })).toBeVisible()
     await expect(page.getByText('Credits invoice 2099-0001')).toBeVisible()
     await expect(page.getByLabel('Quantity 1')).toHaveValue('-2')
     await expect(page.getByRole('button', { name: 'Issue credit note' })).toBeVisible()
     await page.screenshot({ path: 'e2e-screenshots/invoice-credit-note-draft.png', fullPage: true })
+  })
+
+  test('sending: marked as sent, an email planned and cancelled, and the UBL file', async ({ page, request }) => {
+    // The shop's API sends only issued invoices; a draft is refused and nothing is emailed.
+    const draft = await api<Inv>(request, mintToken(), '/invoices', { method: 'POST', body: { bill_to: { name: 'Jan Voorbeeld (e2e)', attention: '', address_1: '', address_2: '', postcode: '', city: '', country: '', email: '', vat_number: '' } } })
+    made.push(draft.id)
+    for (const [method, path] of [['POST', 'send'], ['GET', 'ubl'], ['GET', 'email']] as const) {
+      const res = await request.fetch(`${API_BASE_URL}/invoices/${draft.id}/${path}`, {
+        method, headers: { Authorization: `Bearer ${mintToken()}` }, ...(method === 'POST' ? { data: { method: 'manual' } } : {}),
+      })
+      expect(res.status(), path).toBe(409)
+      expect(await res.text()).toContain('INVOICE_NOT_ISSUED')
+    }
+
+    // The rest is answered by a stand-in: an issued invoice is permanent.
+    const line = { id: 'l1', description: 'Coffee beans', quantity_milli: 2000, unit_price_minor: 1250, vat_code_id: null, vat_rate_basis_points: 2100, product_id: null, sku_id: null, amount_minor: 2500 }
+    const issued = {
+      ...draft, id: 'e2e-send', status: 'issued', number: '2099-0003', issue_date: '2099-01-01', due_date: '2099-01-15', overdue: false,
+      bill_to: { ...(draft as unknown as { bill_to: object }).bill_to, email: 'billing@example.com' },
+      lines: [line], totals: { net_minor: 2500, vat_minor: 525, gross_minor: 3025, by_rate: [{ rate_basis_points: 2100, net_minor: 2500, vat_minor: 525 }] },
+      payments: [], credit_notes: [], credits_invoice_id: null, credits_invoice_number: '',
+      settlement: { credited_minor: 0, paid_minor: 0, balance_minor: 3025, state: 'open' },
+    }
+    const sends: Record<string, unknown>[] = []
+    const posted: unknown[] = []
+    const reply = (data: unknown, status = 200) => ({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ data }) })
+    await page.route(url => url.origin === API_ORIGIN && /\/invoices\/e2e-send/.test(url.pathname), async route => {
+      const req = route.request()
+      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } })
+      const path = new URL(req.url()).pathname
+      if (path.endsWith('/e2e-send') && req.method() === 'GET') return route.fulfill(reply(issued))
+      if (path.endsWith('/email')) {
+        return route.fulfill(reply({ to: ['billing@example.com'], subject: 'Invoice {invoice_number}', body: 'Hello {customer}', language: 'en',
+          values: { invoice_number: '2099-0003', customer: 'Jan Voorbeeld (e2e)' }, workflow_id: '', workflow_name: 'Standard' }))
+      }
+      if (path.endsWith('/sends') && req.method() === 'GET') return route.fulfill(reply(sends))
+      if (path.endsWith('/send')) {
+        const body = req.postDataJSON()
+        posted.push(body)
+        const s = body.scheduled_for
+          ? { id: `s-${sends.length + 1}`, method: 'email', attach_ubl: false, scheduled_for: body.scheduled_for, sent_at: null, cancelled_at: null, waiting: true, recipients: body.recipients, created_at: new Date().toISOString() }
+          : { id: `s-${sends.length + 1}`, method: body.method, attach_ubl: false, scheduled_for: null, sent_at: new Date().toISOString(), cancelled_at: null, waiting: false, created_at: new Date().toISOString() }
+        sends.push(s)
+        return route.fulfill(reply(s, 201))
+      }
+      if (/\/sends\/s-\d+$/.test(path) && req.method() === 'DELETE') {
+        const s = sends.find(x => path.endsWith(`/${x.id}`))!
+        Object.assign(s, { waiting: false, cancelled_at: new Date().toISOString(), recipients: undefined })
+        return route.fulfill(reply(s))
+      }
+      if (path.endsWith('/ubl')) return route.fulfill({ status: 200, contentType: 'application/xml', headers: { 'access-control-allow-origin': '*', 'content-disposition': 'attachment; filename=invoice-2099-0003.xml' }, body: '<Invoice/>' })
+      return route.continue()
+    })
+
+    await page.goto('/invoices/e2e-send')
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    await page.getByRole('menuitem', { name: /Mark as sent/ }).click()
+    const form = page.getByRole('dialog', { name: /Send invoice 2099-0003/ })
+    await expect(form.getByRole('radio', { name: /Send via Peppol/ })).toBeDisabled()
+    await form.getByRole('button', { name: 'Mark as sent' }).click()
+    await expect(page.getByRole('status')).toHaveText('Marked as sent')
+    const sending = page.getByRole('region', { name: 'Sending' })
+    await expect(sending).toContainText('Marked as sent')
+
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    await page.getByRole('menuitem', { name: /Send by email/ }).click()
+    await expect(form.getByLabel('Subject')).toHaveValue('Invoice {invoice_number}')
+    await expect(form.getByTestId('send-preview-subject')).toHaveText('Invoice 2099-0003')
+    await form.getByRole('radio', { name: /Later, at/ }).check()
+    await page.screenshot({ path: 'e2e-screenshots/invoice-send-form.png', fullPage: true })
+    await form.getByRole('button', { name: 'Plan the email' }).click()
+    await expect(sending).toContainText('to billing@example.com')
+    expect(posted[1]).toMatchObject({ method: 'email', recipients: ['billing@example.com'], subject: 'Invoice {invoice_number}' })
+    await sending.getByRole('button', { name: 'Cancel' }).click()
+    await expect(sending).toContainText('Planned email cancelled')
+
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Download' }).click()
+    await page.getByRole('menuitem', { name: /UBL file/ }).click()
+    expect((await download).suggestedFilename()).toBe('invoice-2099-0003.xml')
+    await page.screenshot({ path: 'e2e-screenshots/invoice-sending.png', fullPage: true })
   })
 
   test('a payment reminder sent by hand for an overdue invoice', async ({ page, request }) => {
@@ -310,9 +392,14 @@ test.describe('sales invoices', () => {
     await expect(page).toHaveURL(/\/invoices\/[0-9a-f-]{36}$/)
     made.push(page.url().split('/').pop()!)
     await expect(page.getByRole('heading', { level: 1, name: new RegExp(`External invoice ${number}`) })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Open original' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Edit' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'PDF' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Send', exact: true })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Download' }).click()
+    await expect(page.getByRole('menuitem', { name: 'Open original' })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: 'PDF' })).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: 'More' }).click()
+    await expect(page.getByRole('menuitem', { name: 'Edit' })).toBeVisible()
+    await page.keyboard.press('Escape')
     await page.screenshot({ path: 'e2e-screenshots/external-invoice.png', fullPage: true })
 
     await page.goto('/invoices?show=external')
