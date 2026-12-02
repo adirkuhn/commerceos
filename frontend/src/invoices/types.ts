@@ -225,3 +225,19 @@ export interface ExternalInput {
   notes?: string
   lines: LineInput[]
 }
+
+/** A bulk action over selected invoices (POST /invoices/bulk/{action}). */
+export type BulkAction = 'send' | 'mark-sent' | 'pay' | 'delete'
+
+export interface BulkInput {
+  ids: string[]
+  attach_ubl?: boolean
+  issue_drafts?: boolean
+}
+
+/** What a bulk action did with one invoice; error_code says why not. */
+export interface BulkOutcome {
+  id: string
+  ok: boolean
+  error_code?: string
+}

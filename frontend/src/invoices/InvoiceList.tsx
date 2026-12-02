@@ -11,6 +11,7 @@ import { listInvoices } from './api'
 import { StatusBadge } from './StatusBadge'
 import type { Invoice, InvoiceListFilter } from './types'
 import { EntityHoverCard } from '../entities/EntityHoverCard'
+import { InvoiceBulkBar } from './InvoiceBulkBar'
 
 const FILTERS = ['all', 'draft', 'open', 'overdue', 'paid', 'external'] as const
 type ListFilter = typeof FILTERS[number]
@@ -18,7 +19,8 @@ const TH = 'px-3 py-2.5 font-medium text-ink-4 caps-label'
 
 // Sales invoices (/invoices): newest first, filtered (?show=) to drafts or
 // to issued invoices by how far they are paid, and searched by number,
-// customer or reference (?q=).
+// customer or reference (?q=). Invoices can be selected to act on
+// together (send, download, record paid, delete drafts).
 export function InvoiceList({ token, onOpen, onNew, onRecordExternal }: { token: string; onOpen: (id: string) => void; onNew: () => void; onRecordExternal: () => void }) {
   const { t } = useTranslation(['invoices', 'common'])
   const { formatDate } = useDateFormat()
@@ -28,6 +30,11 @@ export function InvoiceList({ token, onOpen, onNew, onRecordExternal }: { token:
   const [input, setInput] = useState(query ?? '')
   const [invoices, setInvoices] = useState<Invoice[] | null>(null)
   const [error, setError] = useState('')
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [reload, setReload] = useState(0)
+  // The bar stays while its summary is open, even once nothing shown is
+  // selected any more (deleted drafts leave the list).
+  const [holding, setHolding] = useState(false)
 
   useEffect(() => {
     if (input === (query ?? '')) return
@@ -42,7 +49,21 @@ export function InvoiceList({ token, onOpen, onNew, onRecordExternal }: { token:
       .then(list => { if (live) { setInvoices(list); setError('') } })
       .catch(e => { if (live) setError(apiErrorText(e) ?? t('list.loadFailed')) })
     return () => { live = false }
-  }, [token, filter, query, t])
+  }, [token, filter, query, t, reload])
+
+  // A new filter or search starts a new selection.
+  useEffect(() => { setSelected(new Set()) }, [filter, query])
+
+  const shown = invoices ?? []
+  const picked = shown.filter(i => selected.has(i.id))
+  const allPicked = shown.length > 0 && picked.length === shown.length
+  const toggle = (id: string) => setSelected(prev => {
+    const next = new Set(prev)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    return next
+  })
+  const toggleAll = () => setSelected(allPicked ? new Set() : new Set(shown.map(i => i.id)))
 
   const filtered = filter !== 'all' || !!query
 
@@ -71,10 +92,19 @@ export function InvoiceList({ token, onOpen, onNew, onRecordExternal }: { token:
           <Plus size={13} /> {t('list.new')}
         </button>
       </div>
+      {(picked.length > 0 || holding) && (
+        <InvoiceBulkBar token={token} selected={picked} onOpen={onOpen}
+          onClear={() => { setSelected(new Set()); setHolding(false) }}
+          onDone={() => { setHolding(true); setReload(n => n + 1) }} />
+      )}
       <div className="flex-1 overflow-auto">
         <table className="w-full text-xs">
           <thead className="sticky top-0 z-10 bg-sunken border-b border-line">
             <tr>
+              <th className="w-8 pl-4 pr-1 py-2.5">
+                <input type="checkbox" aria-label={t('bulk.selectAll')} checked={allPicked} disabled={shown.length === 0}
+                  ref={el => { if (el) el.indeterminate = picked.length > 0 && !allPicked }} onChange={toggleAll} />
+              </th>
               <th className={`${TH} text-left`}>{t('list.col.number')}</th>
               <th className={`${TH} text-left`}>{t('list.col.customer')}</th>
               <th className={`${TH} text-left hidden sm:table-cell`}>{t('list.col.issued')}</th>
@@ -86,13 +116,17 @@ export function InvoiceList({ token, onOpen, onNew, onRecordExternal }: { token:
           </thead>
           <tbody className="divide-y divide-line/60">
             {invoices === null && !error && (
-              <tr><td colSpan={7} className="px-4 py-6 text-center text-ink-4">{t('common:status.loading')}</td></tr>
+              <tr><td colSpan={8} className="px-4 py-6 text-center text-ink-4">{t('common:status.loading')}</td></tr>
             )}
             {invoices?.length === 0 && (
-              <tr><td colSpan={7} className="px-4 py-6 text-center text-ink-4">{filtered ? t('list.emptyFiltered') : t('list.empty')}</td></tr>
+              <tr><td colSpan={8} className="px-4 py-6 text-center text-ink-4">{filtered ? t('list.emptyFiltered') : t('list.empty')}</td></tr>
             )}
             {invoices?.map(inv => (
-              <tr key={inv.id} onClick={() => onOpen(inv.id)} className="cursor-pointer hover:bg-hover/60">
+              <tr key={inv.id} onClick={() => onOpen(inv.id)} className={clsx('cursor-pointer hover:bg-hover/60', selected.has(inv.id) && 'bg-accent/5')}>
+                <td className="pl-4 pr-1 py-2" onClick={e => e.stopPropagation()}>
+                  <input type="checkbox" checked={selected.has(inv.id)} onChange={() => toggle(inv.id)}
+                    aria-label={t('bulk.select', { name: inv.number || t('list.draftNumber') })} />
+                </td>
                 <td className="px-3 py-2">
                   <button type="button" onClick={e => { e.stopPropagation(); onOpen(inv.id) }}
                     className={clsx('hover:underline text-left', inv.number ? 'font-mono text-ink' : 'italic text-ink-4')}>

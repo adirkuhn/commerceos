@@ -15,6 +15,7 @@ import (
 	geninvoices "github.com/adirkuhn/commerceos/api/invoices"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	appdocuments "github.com/adirkuhn/commerceos/application/documents"
+	"github.com/adirkuhn/commerceos/application/invoicebulk"
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/invoices"
@@ -68,14 +69,18 @@ type documentsUC interface {
 type Handler struct {
 	svc  service
 	docs documentsUC
+	bulk *invoicebulk.Service
 	now  func() time.Time
 }
 
-func NewHandler(svc service, docs documentsUC) *Handler { return &Handler{svc: svc, docs: docs, now: time.Now} }
+func NewHandler(svc service, docs documentsUC) *Handler {
+	return &Handler{svc: svc, docs: docs, bulk: invoicebulk.New(svc, docs), now: time.Now}
+}
 
 // WithClock sets what "today" is for overdue, for tests.
 func (h *Handler) WithClock(now func() time.Time) *Handler {
 	h.now = now
+	h.bulk.WithClock(now)
 	return h
 }
 
@@ -454,7 +459,8 @@ func fail(c *gin.Context, err error) {
 		errors.Is(err, workflows.ErrNotFound),
 		errors.Is(err, invoices.ErrSendMethod), errors.Is(err, invoices.ErrSendNoRecipient), errors.Is(err, invoices.ErrSendInvalidRecipient),
 		errors.Is(err, invoices.ErrSendTooManyRecipients), errors.Is(err, invoices.ErrSendSubject), errors.Is(err, invoices.ErrSendMessageTooLong),
-		errors.Is(err, invoices.ErrSendTime):
+		errors.Is(err, invoices.ErrSendTime), errors.Is(err, invoices.ErrBulkEmpty), errors.Is(err, invoices.ErrBulkTooMany),
+		errors.Is(err, invoices.ErrBulkNoPDF):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	default:
 		log.Printf("invoices: %v", err)

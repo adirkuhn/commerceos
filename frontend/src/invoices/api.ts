@@ -2,7 +2,7 @@ import { codedRequest } from '../settings/codedRequest'
 import { fetchPdf } from '../documents/pdf'
 import { appEnv } from '../config/appEnv'
 import { CodedApiError } from '../api/codedApiError'
-import type { DraftInput, ExternalInput, Invoice, InvoiceEmail, InvoiceListFilter, InvoicePayment, InvoiceSend, PaymentInput, Reminder, SendRequest } from './types'
+import type { BulkAction, BulkInput, BulkOutcome, DraftInput, ExternalInput, Invoice, InvoiceEmail, InvoiceListFilter, InvoicePayment, InvoiceSend, PaymentInput, Reminder, SendRequest } from './types'
 
 const base = () => `${appEnv().VITE_API_BASE_URL}/invoices`
 
@@ -137,4 +137,25 @@ export function previewInvoicePayment(token: string, input: DraftInput): Promise
 /** The payment text under the invoice, as on its PDF. */
 export function invoicePayment(token: string, id: string): Promise<InvoicePayment> {
   return codedRequest<InvoicePayment>('GET', `${base()}/${encodeURIComponent(id)}/payment`, token)
+}
+
+/** Runs one action over the selected invoices; each one's outcome, in order. */
+export function bulkInvoices(token: string, action: BulkAction, input: BulkInput): Promise<BulkOutcome[]> {
+  return codedRequest<BulkOutcome[]>('POST', `${base()}/bulk/${action}`, token, input)
+}
+
+/** The selected invoices' PDFs in one zip, and the ones left out. */
+export async function bulkInvoicePdfs(token: string, ids: string[]): Promise<{ zip: Blob; name: string; leftOut: string[] }> {
+  const res = await fetch(`${base()}/bulk/pdf`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+  })
+  if (!res.ok) {
+    const envelope = await res.json().catch(() => null)
+    throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)
+  }
+  const name = /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'invoices.zip'
+  const leftOut = (res.headers.get('X-Invoices-Left-Out') ?? '').split(',').filter(Boolean)
+  return { zip: await res.blob(), name, leftOut }
 }

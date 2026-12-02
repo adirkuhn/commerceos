@@ -602,5 +602,10 @@
   "INVOICE_SEND_MESSAGE_TOO_LONG": "Het bericht mag hooguit 10.000 tekens lang zijn.",
   "INVOICE_SEND_TIME": "Kies een tijdstip vanaf nu tot uiterlijk een jaar vooruit.",
   "INVOICE_SEND_NOT_WAITING": "Deze e-mail is al verstuurd of geannuleerd.",
-  "INVOICE_SEND_NOT_FOUND": "Deze geplande e-mail bestaat niet meer."
+  "INVOICE_SEND_NOT_FOUND": "Deze geplande e-mail bestaat niet meer.",
+  "INVOICE_BULK_EMPTY": "Selecteer minstens één factuur.",
+  "INVOICE_BULK_TOO_MANY": "Selecteer maximaal 200 facturen tegelijk.",
+  "INVOICE_BULK_NO_EMAIL": "Geen e-mailadres om naar te sturen.",
+  "INVOICE_NOTHING_TO_PAY": "Er staat niets meer open.",
+  "INVOICE_BULK_NO_PDF": "Geen van de geselecteerde facturen kon worden afgedrukt."
 }

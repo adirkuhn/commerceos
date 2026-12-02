@@ -602,5 +602,10 @@
   "INVOICE_SEND_MESSAGE_TOO_LONG": "The message can be at most 10,000 characters.",
   "INVOICE_SEND_TIME": "Pick a time from now up to a year ahead.",
   "INVOICE_SEND_NOT_WAITING": "This email was already sent or cancelled.",
-  "INVOICE_SEND_NOT_FOUND": "This planned email no longer exists."
+  "INVOICE_SEND_NOT_FOUND": "This planned email no longer exists.",
+  "INVOICE_BULK_EMPTY": "Select at least one invoice.",
+  "INVOICE_BULK_TOO_MANY": "Select at most 200 invoices at a time.",
+  "INVOICE_BULK_NO_EMAIL": "No email address to send it to.",
+  "INVOICE_NOTHING_TO_PAY": "Nothing left to pay.",
+  "INVOICE_BULK_NO_PDF": "None of the selected invoices could be printed."
 }

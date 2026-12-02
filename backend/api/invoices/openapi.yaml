@@ -50,6 +50,112 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /invoices/bulk/send:
+    post:
+      operationId: bulkSendInvoices
+      summary: Email the selected invoices to the addresses they are billed to
+      description: >
+        Each goes with its workflow's email (and its UBL file with attach_ubl). External invoices are not sent from here (INVOICE_EXTERNAL_NOT_HERE), one without an address is INVOICE_BULK_NO_EMAIL, and a draft is INVOICE_NOT_ISSUED unless issue_drafts issues it first. Each invoice is handled on its own; one that cannot be is
+        reported with its error code and the rest go on. At most 200
+        invoices (422 INVOICE_BULK_TOO_MANY); none is 422 INVOICE_BULK_EMPTY.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvoiceBulkInput' }
+      responses:
+        '200':
+          description: what was done with each invoice, in the order given
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceBulkResponse' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/bulk/mark-sent:
+    post:
+      operationId: bulkMarkInvoicesSent
+      summary: Record the selected invoices as sent by the shop itself
+      description: >
+        A draft is INVOICE_NOT_ISSUED unless issue_drafts issues it first. Each invoice is handled on its own; one that cannot be is
+        reported with its error code and the rest go on. At most 200
+        invoices (422 INVOICE_BULK_TOO_MANY); none is 422 INVOICE_BULK_EMPTY.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvoiceBulkInput' }
+      responses:
+        '200':
+          description: what was done with each invoice, in the order given
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceBulkResponse' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/bulk/pay:
+    post:
+      operationId: bulkPayInvoices
+      summary: Record the selected invoices as paid in full today
+      description: >
+        What is left to pay on each issued invoice is recorded as received today; a draft is INVOICE_NOT_ISSUED, a paid invoice or a credit note INVOICE_NOTHING_TO_PAY. Each invoice is handled on its own; one that cannot be is
+        reported with its error code and the rest go on. At most 200
+        invoices (422 INVOICE_BULK_TOO_MANY); none is 422 INVOICE_BULK_EMPTY.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvoiceBulkInput' }
+      responses:
+        '200':
+          description: what was done with each invoice, in the order given
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceBulkResponse' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/bulk/delete:
+    post:
+      operationId: bulkDeleteInvoices
+      summary: Delete the selected drafts
+      description: >
+        Issued invoices are kept (INVOICE_NOT_DRAFT). Each invoice is handled on its own; one that cannot be is
+        reported with its error code and the rest go on. At most 200
+        invoices (422 INVOICE_BULK_TOO_MANY); none is 422 INVOICE_BULK_EMPTY.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvoiceBulkInput' }
+      responses:
+        '200':
+          description: what was done with each invoice, in the order given
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceBulkResponse' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/bulk/pdf:
+    post:
+      operationId: bulkInvoicePdfs
+      summary: The selected invoices' PDFs in one zip file
+      description: >
+        Each PDF is named as it is on its own. Invoices that could not be
+        printed are left out and named, comma-separated, in the
+        X-Invoices-Left-Out header; 422 INVOICE_BULK_NO_PDF when none could
+        be. At most 200 invoices.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvoiceBulkInput' }
+      responses:
+        '200':
+          description: the zip file; Content-Disposition names it.
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        '422': { $ref: '#/components/responses/Error' }
+
   /invoices/payment-preview:
     post:
       operationId: previewInvoicePayment
@@ -587,6 +693,29 @@ components:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
 
   schemas:
+    InvoiceBulkInput:
+      type: object
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          items: { type: string }
+        attach_ubl: { type: boolean, description: "send only: attach each invoice's UBL file" }
+        issue_drafts: { type: boolean, description: "send and mark-sent: issue the drafts among them first" }
+    InvoiceBulkOutcome:
+      type: object
+      required: [id, ok]
+      properties:
+        id: { type: string }
+        ok: { type: boolean }
+        error_code: { type: string, description: why the invoice was not handled }
+    InvoiceBulkResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/InvoiceBulkOutcome' }
     InvoiceStatus:
       type: string
       enum: [draft, issued]

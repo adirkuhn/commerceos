@@ -602,5 +602,10 @@
   "INVOICE_SEND_MESSAGE_TOO_LONG": "A mensagem pode ter no máximo 10.000 caracteres.",
   "INVOICE_SEND_TIME": "Escolha um horário a partir de agora, até um ano à frente.",
   "INVOICE_SEND_NOT_WAITING": "Este e-mail já foi enviado ou cancelado.",
-  "INVOICE_SEND_NOT_FOUND": "Este e-mail agendado não existe mais."
+  "INVOICE_SEND_NOT_FOUND": "Este e-mail agendado não existe mais.",
+  "INVOICE_BULK_EMPTY": "Selecione pelo menos uma fatura.",
+  "INVOICE_BULK_TOO_MANY": "Selecione no máximo 200 faturas por vez.",
+  "INVOICE_BULK_NO_EMAIL": "Sem endereço de e-mail para enviar.",
+  "INVOICE_NOTHING_TO_PAY": "Não há nada a pagar.",
+  "INVOICE_BULK_NO_PDF": "Nenhuma das faturas selecionadas pôde ser impressa."
 }
