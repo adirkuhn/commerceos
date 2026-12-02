@@ -59,3 +59,37 @@ func TestWooImagesFromMedia_appliesFallbackPerImage(t *testing.T) {
 		{URL: "https://cdn.example.com/back.jpg", Alt: "Carne Seca"},
 	}, images)
 }
+
+// TestWooImagesForVariant_putsTheVariantsImageFirst: Woo shows a product's
+// first image as its main one, so a variant pushed as its own product must
+// lead with the image picked on the variant, not the product's first.
+func TestWooImagesForVariant_putsTheVariantsImageFirst(t *testing.T) {
+	media := []pmsDomain.Media{
+		{ID: "media-1", URL: "https://cdn.example.com/main.jpg"},
+		{ID: "media-2", URL: "https://cdn.example.com/box.jpg"},
+		{ID: "media-3", URL: "https://cdn.example.com/pouch.jpg"},
+	}
+	featured := "media-3"
+
+	images := wooImagesForVariant(media, &featured, "Carne Seca")
+
+	require.Equal(t, []integrationsDomain.WooProductImage{
+		{URL: "https://cdn.example.com/pouch.jpg", Alt: "Carne Seca"},
+		{URL: "https://cdn.example.com/main.jpg", Alt: "Carne Seca"},
+		{URL: "https://cdn.example.com/box.jpg", Alt: "Carne Seca"},
+	}, images)
+}
+
+// TestWooImagesForVariant_keepsTheOrderWithoutAPick: no image picked (or
+// one no longer among the product's media) leaves the gallery as it is.
+func TestWooImagesForVariant_keepsTheOrderWithoutAPick(t *testing.T) {
+	media := []pmsDomain.Media{
+		{ID: "media-1", URL: "https://cdn.example.com/main.jpg"},
+		{ID: "media-2", URL: "https://cdn.example.com/box.jpg"},
+	}
+	gone := "media-9"
+
+	want := wooImagesFromMedia(media, "Carne Seca")
+	require.Equal(t, want, wooImagesForVariant(media, nil, "Carne Seca"))
+	require.Equal(t, want, wooImagesForVariant(media, &gone, "Carne Seca"))
+}

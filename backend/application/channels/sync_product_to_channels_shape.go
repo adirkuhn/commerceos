@@ -108,7 +108,7 @@ func (uc *SyncProductToChannelsUseCase) migrateShape(ctx context.Context, produc
 	}
 }
 
-func (uc *SyncProductToChannelsUseCase) syncSeparateProducts(ctx context.Context, product pmsDomain.Product, variants []pmsDomain.Variant, skuByVariant map[string]pmsDomain.SKU, connectionID string, listings []channelsDomain.ProductChannelListing, images []integrationsDomain.WooProductImage) {
+func (uc *SyncProductToChannelsUseCase) syncSeparateProducts(ctx context.Context, product pmsDomain.Product, variants []pmsDomain.Variant, skuByVariant map[string]pmsDomain.SKU, connectionID string, listings []channelsDomain.ProductChannelListing, gallery wooGallery) {
 	client, err := uc.wooClientFor(ctx, connectionID)
 	if err != nil {
 		log.Printf("syncProductToChannels: product %s -> connection %s: %v", product.ID, connectionID, err)
@@ -131,7 +131,7 @@ func (uc *SyncProductToChannelsUseCase) syncSeparateProducts(ctx context.Context
 		present[v.ID] = true
 
 		name := fmt.Sprintf("%s - %s", product.Name, v.Name)
-		wooProduct := uc.buildWooProduct(ctx, client, connectionID, product, sku, name, images)
+		wooProduct := uc.buildWooProduct(ctx, client, connectionID, product, sku, name, gallery.forVariant(v))
 
 		l, existed := listingByVariant[v.ID]
 		if !existed {
@@ -170,7 +170,7 @@ func (uc *SyncProductToChannelsUseCase) syncSeparateProducts(ctx context.Context
 	}
 }
 
-func (uc *SyncProductToChannelsUseCase) syncVariations(ctx context.Context, product pmsDomain.Product, variants []pmsDomain.Variant, skuByVariant map[string]pmsDomain.SKU, connectionID string, listings []channelsDomain.ProductChannelListing, images []integrationsDomain.WooProductImage) {
+func (uc *SyncProductToChannelsUseCase) syncVariations(ctx context.Context, product pmsDomain.Product, variants []pmsDomain.Variant, skuByVariant map[string]pmsDomain.SKU, connectionID string, listings []channelsDomain.ProductChannelListing, gallery wooGallery) {
 	client, err := uc.wooClientFor(ctx, connectionID)
 	if err != nil {
 		log.Printf("syncProductToChannels: product %s -> connection %s: %v", product.ID, connectionID, err)
@@ -190,7 +190,7 @@ func (uc *SyncProductToChannelsUseCase) syncVariations(ctx context.Context, prod
 	parentProduct := integrationsDomain.WooProduct{
 		Name: product.Name, Description: product.Description,
 		Status:     MapCommerceStatusToWoo(product.Status),
-		Images:     images,
+		Images:     gallery.all(),
 		Categories: uc.resolveCategoryForWoo(ctx, client, connectionID, product.CategoryID),
 	}
 	if _, err := client.UpdateProduct(ctx, parentListing.ExternalID, parentProduct); err != nil {

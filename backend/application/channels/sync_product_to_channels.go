@@ -178,9 +178,9 @@ func (uc *SyncProductToChannelsUseCase) Execute(ctx context.Context, productID s
 		byConnection[l.ConnectionID] = append(byConnection[l.ConnectionID], l)
 	}
 
-	images := wooImagesFromMedia(media, product.Name)
+	gallery := wooGallery{media: media, productName: product.Name}
 	for _, connectionID := range order {
-		uc.syncConnection(ctx, product, variants, skuByVariant, connectionID, byConnection[connectionID], images)
+		uc.syncConnection(ctx, product, variants, skuByVariant, connectionID, byConnection[connectionID], gallery)
 	}
 	return nil
 }
@@ -206,13 +206,13 @@ func (uc *SyncProductToChannelsUseCase) Execute(ctx context.Context, productID s
 //     forces a stock catch-up for every SKU, then falls through to the
 //     normal shape logic so anything that changed while gated (including a
 //     variant added or removed) is reconciled immediately.
-func (uc *SyncProductToChannelsUseCase) syncConnection(ctx context.Context, product pmsDomain.Product, variants []pmsDomain.Variant, skuByVariant map[string]pmsDomain.SKU, connectionID string, listings []channelsDomain.ProductChannelListing, images []integrationsDomain.WooProductImage) {
+func (uc *SyncProductToChannelsUseCase) syncConnection(ctx context.Context, product pmsDomain.Product, variants []pmsDomain.Variant, skuByVariant map[string]pmsDomain.SKU, connectionID string, listings []channelsDomain.ProductChannelListing, gallery wooGallery) {
 	active := product.IsSyncableToChannels()
 	wasGated := listings[0].IsGated()
 
 	if !active {
 		if !wasGated {
-			uc.gateConnection(ctx, product, variants, skuByVariant, connectionID, listings, images)
+			uc.gateConnection(ctx, product, variants, skuByVariant, connectionID, listings, gallery)
 		}
 		return
 	}
@@ -252,11 +252,11 @@ func (uc *SyncProductToChannelsUseCase) syncConnection(ctx context.Context, prod
 		if !ok {
 			return
 		}
-		uc.syncOne(ctx, product, sku, listings[0], images)
+		uc.syncOne(ctx, product, sku, listings[0], gallery.forVariant(variants[0]))
 	case shapeSeparateProducts:
-		uc.syncSeparateProducts(ctx, product, variants, skuByVariant, connectionID, listings, images)
+		uc.syncSeparateProducts(ctx, product, variants, skuByVariant, connectionID, listings, gallery)
 	case shapeVariations:
-		uc.syncVariations(ctx, product, variants, skuByVariant, connectionID, listings, images)
+		uc.syncVariations(ctx, product, variants, skuByVariant, connectionID, listings, gallery)
 	}
 }
 

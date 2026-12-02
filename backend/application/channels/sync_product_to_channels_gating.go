@@ -21,10 +21,10 @@ import (
 // the product is already Draft/Archived must not be pushed to the channel
 // either, only reconciled once ungateConnection's shape-logic fallthrough
 // runs on reactivation.
-func (uc *SyncProductToChannelsUseCase) gateConnection(ctx context.Context, product pmsDomain.Product, variants []pmsDomain.Variant, skuByVariant map[string]pmsDomain.SKU, connectionID string, listings []channelsDomain.ProductChannelListing, images []integrationsDomain.WooProductImage) {
+func (uc *SyncProductToChannelsUseCase) gateConnection(ctx context.Context, product pmsDomain.Product, variants []pmsDomain.Variant, skuByVariant map[string]pmsDomain.SKU, connectionID string, listings []channelsDomain.ProductChannelListing, gallery wooGallery) {
 	switch integrationsDomain.Provider(listings[0].Provider) {
 	case integrationsDomain.ProviderWooCommerce:
-		uc.gateWoo(ctx, product, variants, skuByVariant, connectionID, listings, images)
+		uc.gateWoo(ctx, product, variants, skuByVariant, connectionID, listings, gallery)
 	case integrationsDomain.ProviderBol:
 		uc.gateBol(ctx, connectionID, listings)
 	default:
@@ -33,7 +33,7 @@ func (uc *SyncProductToChannelsUseCase) gateConnection(ctx context.Context, prod
 	}
 }
 
-func (uc *SyncProductToChannelsUseCase) gateWoo(ctx context.Context, product pmsDomain.Product, variants []pmsDomain.Variant, skuByVariant map[string]pmsDomain.SKU, connectionID string, listings []channelsDomain.ProductChannelListing, images []integrationsDomain.WooProductImage) {
+func (uc *SyncProductToChannelsUseCase) gateWoo(ctx context.Context, product pmsDomain.Product, variants []pmsDomain.Variant, skuByVariant map[string]pmsDomain.SKU, connectionID string, listings []channelsDomain.ProductChannelListing, gallery wooGallery) {
 	client, err := uc.wooClientFor(ctx, connectionID)
 	if err != nil {
 		log.Printf("syncProductToChannels: gating product %s on connection %s: %v", product.ID, connectionID, err)
@@ -55,7 +55,7 @@ func (uc *SyncProductToChannelsUseCase) gateWoo(ctx context.Context, product pms
 			parentProduct := integrationsDomain.WooProduct{
 				Name: product.Name, Description: product.Description,
 				Status:     MapCommerceStatusToWoo(product.Status),
-				Images:     images,
+				Images:     gallery.all(),
 				Categories: uc.resolveCategoryForWoo(ctx, client, connectionID, product.CategoryID),
 			}
 			if _, err := client.UpdateProduct(ctx, l.ExternalID, parentProduct); err != nil {
@@ -67,19 +67,22 @@ func (uc *SyncProductToChannelsUseCase) gateWoo(ctx context.Context, product pms
 			var name string
 			var sku pmsDomain.SKU
 			var ok bool
+			var variant pmsDomain.Variant
 			if l.VariantID == nil {
 				name = product.Name
 				if len(variants) > 0 {
+					variant = variants[0]
 					sku, ok = skuByVariant[variants[0].ID]
 				}
 			} else {
-				name = fmt.Sprintf("%s - %s", product.Name, variantByID[*l.VariantID].Name)
+				variant = variantByID[*l.VariantID]
+				name = fmt.Sprintf("%s - %s", product.Name, variant.Name)
 				sku, ok = skuByVariant[*l.VariantID]
 			}
 			if !ok {
 				continue
 			}
-			wooProduct := uc.buildWooProduct(ctx, client, connectionID, product, sku, name, images)
+			wooProduct := uc.buildWooProduct(ctx, client, connectionID, product, sku, name, gallery.forVariant(variant))
 			if _, err := client.UpdateProduct(ctx, l.ExternalID, wooProduct); err != nil {
 				log.Printf("syncProductToChannels: gating product %s external %s: %v", product.ID, l.ExternalID, err)
 				continue

@@ -41,6 +41,48 @@ func wooImagesFromMedia(media []pmsDomain.Media, productName string) []integrati
 	return images
 }
 
+// wooGallery is a product's images, to be sent as a whole (a single
+// product or a variable product's parent) or led by a variant's own pick
+// (a variant pushed as a product of its own).
+type wooGallery struct {
+	media       []pmsDomain.Media
+	productName string
+}
+
+func (g wooGallery) all() []integrationsDomain.WooProductImage {
+	return wooImagesFromMedia(g.media, g.productName)
+}
+
+func (g wooGallery) forVariant(v pmsDomain.Variant) []integrationsDomain.WooProductImage {
+	return wooImagesForVariant(g.media, v.FeaturedMediaID, g.productName)
+}
+
+// wooImagesForVariant is the gallery for a variant pushed as a Woo
+// product of its own: the image picked on the variant first (Woo shows the
+// first image as the product's main one), then the product's other images
+// in their order. Without a pick that is among the media, the product's
+// gallery as it is.
+func wooImagesForVariant(media []pmsDomain.Media, featuredMediaID *string, productName string) []integrationsDomain.WooProductImage {
+	if featuredMediaID == nil {
+		return wooImagesFromMedia(media, productName)
+	}
+	ordered := make([]pmsDomain.Media, 0, len(media))
+	for _, m := range media {
+		if m.ID == *featuredMediaID {
+			ordered = append(ordered, m)
+		}
+	}
+	if len(ordered) == 0 {
+		return wooImagesFromMedia(media, productName)
+	}
+	for _, m := range media {
+		if m.ID != *featuredMediaID {
+			ordered = append(ordered, m)
+		}
+	}
+	return wooImagesFromMedia(ordered, productName)
+}
+
 // MapWooStatus maps a WooCommerce product status to our own. publish is the
 // only unambiguous "live" state; pending/draft are still being worked on
 // (draft); private/trash are intentionally hidden (archived). Anything
