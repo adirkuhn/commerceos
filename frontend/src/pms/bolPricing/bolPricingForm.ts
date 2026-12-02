@@ -83,13 +83,13 @@ function toTiers(rows: BolTierRow[]): BolBundleTier[] {
 
 // "30,00" / "30.00" -> 3000; blank or not a number -> null. Also used for
 // percentages (12.5% -> 1250 basis points): same two-decimal shape.
-function parseMinor(text: string): number | null {
+export function parseMinor(text: string): number | null {
   const trimmed = text.trim().replace(',', '.')
   if (trimmed === '') return null
   const n = parseFloat(trimmed)
   return Number.isNaN(n) ? null : Math.round(n * 100)
 }
 
-function toInput(minor: number): string {
+export function toInput(minor: number): string {
   return (minor / 100).toFixed(2)
 }

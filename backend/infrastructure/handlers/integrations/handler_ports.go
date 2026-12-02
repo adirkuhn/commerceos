@@ -282,6 +282,11 @@ type getBolProductOverrideUC interface {
 	Execute(ctx context.Context, productID, connectionID string) (*channelsDomain.BolProductOverride, error)
 }
 
+type bolVariantOverridesUC interface {
+	List(ctx context.Context, productID, connectionID string) ([]channelsDomain.BolVariantOverride, error)
+	Save(ctx context.Context, in appchannels.SaveBolVariantOverrideInput) (*channelsDomain.BolVariantOverride, error)
+}
+
 type upsertBolProductOverrideUC interface {
 	Execute(ctx context.Context, in appchannels.UpsertBolProductOverrideInput) (*channelsDomain.BolProductOverride, error)
 }

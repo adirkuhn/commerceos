@@ -22,6 +22,9 @@ vi.mock('../../integrations/api', () => ({
   upsertBolProductContent: vi.fn(),
   pushProductToBol: vi.fn(),
   getProductChannelListing: vi.fn(),
+  listProductChannelListings: vi.fn().mockResolvedValue([]),
+  listBolVariantOverrides: vi.fn().mockResolvedValue([]),
+  saveBolVariantOverride: vi.fn(),
 }))
 
 import * as integrationsApi from '../../integrations/api'
@@ -324,5 +327,23 @@ describe('ProductBolTab', () => {
     await screen.findByLabelText('Product title override')
 
     expect(screen.queryByText('Not for sale on Bol')).not.toBeInTheDocument()
+  })
+})
+
+describe('ProductBolTab with variants', () => {
+  const variants = [
+    { id: 'var-1', name: '250 g', skus: [{ ...sku, id: 'sku-1', sku_code: 'CARNE-250' }] },
+    { id: 'var-2', name: '500 g', skus: [{ ...sku, id: 'sku-2', sku_code: 'CARNE-500', barcode: '' }] },
+  ] as unknown as import('../types').VariantWithSKUs[]
+
+  it('shows a row per variant instead of one product-wide EAN override', async () => {
+    vi.mocked(integrationsApi.listProductChannelListings).mockResolvedValue([])
+    vi.mocked(integrationsApi.listBolVariantOverrides).mockResolvedValue([])
+    render(<ProductBolTab productId="prod-1" connection={connection} sku={sku} hasVariants variants={variants} />)
+
+    expect(await screen.findByTestId('bol-variant-var-1')).toBeInTheDocument()
+    expect(screen.getByTestId('bol-variant-var-2')).toBeInTheDocument()
+    expect(screen.queryByLabelText('EAN override')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Product title override')).toBeInTheDocument()
   })
 })

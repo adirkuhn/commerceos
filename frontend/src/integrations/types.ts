@@ -47,6 +47,17 @@ export interface StartWooConnectResponse {
   authorize_url: string
 }
 
+// One variant's own Bol values, on top of the product's BolProductOverride;
+// a null field follows the product.
+export interface BolVariantOverride {
+  variant_id: string
+  connection_id: string
+  ean_override?: string | null
+  name_override?: string | null
+  custom_price_minor_units?: number | null
+  reference_override?: string | null
+}
+
 export interface BolProductOverride {
   product_id: string
   connection_id: string

@@ -607,5 +607,18 @@
   "INVOICE_BULK_TOO_MANY": "Selecteer maximaal 200 facturen tegelijk.",
   "INVOICE_BULK_NO_EMAIL": "Geen e-mailadres om naar te sturen.",
   "INVOICE_NOTHING_TO_PAY": "Er staat niets meer open.",
-  "INVOICE_BULK_NO_PDF": "Geen van de geselecteerde facturen kon worden afgedrukt."
+  "INVOICE_BULK_NO_PDF": "Geen van de geselecteerde facturen kon worden afgedrukt.",
+  "TAX_CLASS_DEFAULT_UNDELETABLE": "De standaard btw-klasse kan niet worden verwijderd.",
+  "TAX_CLASS_IN_USE": "Deze btw-klasse wordt door een of meer SKU’s gebruikt.",
+  "TAX_CLASS_NAME_REQUIRED": "Geef de btw-klasse een naam.",
+  "TAX_CLASS_NOT_FOUND": "Btw-klasse niet gevonden.",
+  "TAX_RATE_INVALID_COUNTRY": "Kies een land (code van 2 letters).",
+  "TAX_RATE_NEGATIVE": "Een btw-tarief kan niet negatief zijn.",
+  "TAX_RATE_NOT_FOUND": "Btw-tarief niet gevonden.",
+  "QUOTE_NAME_REQUIRED": "Geef de offerte een naam.",
+  "QUOTE_NAME_TOO_LONG": "Een offertenaam mag maximaal 200 tekens zijn.",
+  "BOL_DUPLICATE_EAN": "Een andere variant van dit product gaat al onder deze EAN naar Bol.",
+  "BOL_VARIANTS_FAILED": "Sommige varianten konden niet naar Bol; de andere wel.",
+  "BOL_REFERENCE_TOO_LONG": "De Bol-referentie mag hoogstens 100 tekens lang zijn.",
+  "BOL_INVALID_CUSTOM_PRICE": "De Bol-prijs moet meer dan nul zijn."
 }

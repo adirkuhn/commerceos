@@ -607,5 +607,18 @@
   "INVOICE_BULK_TOO_MANY": "Selecione no máximo 200 faturas por vez.",
   "INVOICE_BULK_NO_EMAIL": "Sem endereço de e-mail para enviar.",
   "INVOICE_NOTHING_TO_PAY": "Não há nada a pagar.",
-  "INVOICE_BULK_NO_PDF": "Nenhuma das faturas selecionadas pôde ser impressa."
+  "INVOICE_BULK_NO_PDF": "Nenhuma das faturas selecionadas pôde ser impressa.",
+  "TAX_CLASS_DEFAULT_UNDELETABLE": "A classe de imposto padrão não pode ser excluída.",
+  "TAX_CLASS_IN_USE": "Esta classe de imposto é usada por um ou mais SKUs.",
+  "TAX_CLASS_NAME_REQUIRED": "Dê um nome à classe de imposto.",
+  "TAX_CLASS_NOT_FOUND": "Classe de imposto não encontrada.",
+  "TAX_RATE_INVALID_COUNTRY": "Escolha um país (código de 2 letras).",
+  "TAX_RATE_NEGATIVE": "A alíquota não pode ser negativa.",
+  "TAX_RATE_NOT_FOUND": "Alíquota não encontrada.",
+  "QUOTE_NAME_REQUIRED": "Dê um nome ao orçamento.",
+  "QUOTE_NAME_TOO_LONG": "O nome do orçamento pode ter no máximo 200 caracteres.",
+  "BOL_DUPLICATE_EAN": "Outra variante deste produto já vai para o Bol com este EAN.",
+  "BOL_VARIANTS_FAILED": "Algumas variantes não puderam ir para o Bol; as outras foram.",
+  "BOL_REFERENCE_TOO_LONG": "A referência do Bol pode ter no máximo 100 caracteres.",
+  "BOL_INVALID_CUSTOM_PRICE": "O preço no Bol deve ser maior que zero."
 }

@@ -99,6 +99,14 @@ type Handler struct {
 	updateWhatsAppCredentials       updateWhatsAppCredentialsUC
 	previewBolPricing               previewBolPricingUC
 	setWhatsAppAIParsing            setWhatsAppAIParsingUC
+	bolVariantOverrides             bolVariantOverridesUC
+}
+
+// WithBolVariantOverrides gives the handler the per-variant Bol override
+// use cases.
+func (h *Handler) WithBolVariantOverrides(uc bolVariantOverridesUC) *Handler {
+	h.bolVariantOverrides = uc
+	return h
 }
 
 // NewHandler constructs a Handler with injected use cases (useful for testing).
@@ -353,7 +361,7 @@ func Register(
 	bolOverrideRepo := repositories.NewBolProductOverrideRepo(db)
 	bolContentRepo := repositories.NewBolProductContentRepo(db)
 	pushProductToBolUC := appchannels.NewPushProductToBolUseCase(
-		db, connRepo, bolinfra.NewClientFactory(), encryptionSecret, productRepo, variantRepo, skuRepo, listingRepo, bolOverrideRepo, bolContentRepo, syncLogRepo, stockLevelUC,
+		db, connRepo, bolinfra.NewClientFactory(), encryptionSecret, productRepo, variantRepo, skuRepo, listingRepo, bolOverrideRepo, repositories.NewBolVariantOverrideRepo(db), bolContentRepo, syncLogRepo, stockLevelUC,
 		appnotifications.NewDeliverNotificationUseCase(db, notificationRepo, repositories.NewNotificationPreferencesRepo(db), outboxRepo), repositories.NewOutboxRepository(db),
 		apptax.NewTaxRateResolver(repositories.NewVATCodeRepo(db)),
 	)
@@ -450,6 +458,7 @@ func Register(
 		appchannels.NewPreviewBolPricingUseCase(db, connRepo, bolinfra.NewClientFactory(), encryptionSecret, skuRepo, bolOverrideRepo,
 			apptax.NewTaxRateResolver(repositories.NewVATCodeRepo(db))),
 	)
+	h.WithBolVariantOverrides(appchannels.NewBolVariantOverrides(db, repositories.NewBolVariantOverrideRepo(db), variantRepo, outboxRepo))
 	RegisterRoutes(rg, h)
 	RegisterPublicRoutes(root, h)
 }

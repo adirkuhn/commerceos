@@ -607,5 +607,18 @@
   "INVOICE_BULK_TOO_MANY": "Select at most 200 invoices at a time.",
   "INVOICE_BULK_NO_EMAIL": "No email address to send it to.",
   "INVOICE_NOTHING_TO_PAY": "Nothing left to pay.",
-  "INVOICE_BULK_NO_PDF": "None of the selected invoices could be printed."
+  "INVOICE_BULK_NO_PDF": "None of the selected invoices could be printed.",
+  "TAX_CLASS_DEFAULT_UNDELETABLE": "The default tax class can’t be deleted.",
+  "TAX_CLASS_IN_USE": "This tax class is used by one or more SKUs.",
+  "TAX_CLASS_NAME_REQUIRED": "Give the tax class a name.",
+  "TAX_CLASS_NOT_FOUND": "Tax class not found.",
+  "TAX_RATE_INVALID_COUNTRY": "Choose a country (2-letter code).",
+  "TAX_RATE_NEGATIVE": "A tax rate can’t be negative.",
+  "TAX_RATE_NOT_FOUND": "Tax rate not found.",
+  "QUOTE_NAME_REQUIRED": "Give the quote a name.",
+  "QUOTE_NAME_TOO_LONG": "A quote name can be at most 200 characters.",
+  "BOL_DUPLICATE_EAN": "Another variant of this product already goes to Bol under this EAN.",
+  "BOL_VARIANTS_FAILED": "Some variants could not be pushed to Bol; the others were.",
+  "BOL_REFERENCE_TOO_LONG": "The Bol reference can be at most 100 characters.",
+  "BOL_INVALID_CUSTOM_PRICE": "The Bol price must be more than zero."
 }

@@ -6,7 +6,8 @@ import { useAuth } from '../auth/AuthContext'
 import * as integrationsApi from '../integrations/api'
 import type { Connection, BolProductOverride } from '../integrations/types'
 import type { UpsertBolProductContentPayload } from '../integrations/api'
-import type { SKU } from './types'
+import type { SKU, VariantWithSKUs } from './types'
+import { BolVariantRows } from './BolVariantRows'
 import { skinTypeOptions, shelfLifeClosedOptions, shelfLifeAfterOpeningOptions, countryOfOriginOptions, hazardStatementsOptions, substanceOptions, precautionStatementsOptions } from './bolContentLovs'
 import { ContentCheckField, ContentNumberField, ContentSelectField, ContentTextField, defaultBolProductContent, inputClass, labelClass } from './BolContentFields'
 import { apiErrorText } from '../api/apiErrorText'
@@ -18,11 +19,16 @@ import { useBolPricingPreview } from './bolPricing/useBolPricingPreview'
 const BRAND = 'Bol.com'
 
 export function ProductBolTab({
-  productId, connection, sku, productName, onSaveBarcode,
+  productId, connection, sku, productName, onSaveBarcode, hasVariants = false, variants = [],
 }: {
   productId: string
   connection: Connection
   sku: SKU | null
+  // A product with several variants goes to Bol as one offer per variant;
+  // each gets its own row (barcode, offer, own values) instead of the one
+  // product-wide barcode and EAN override.
+  hasVariants?: boolean
+  variants?: VariantWithSKUs[]
   // Used only as the title-override field's placeholder (what Bol would
   // sync without an override) -- never sent anywhere itself.
   productName?: string
@@ -36,6 +42,7 @@ export function ProductBolTab({
 }) {
   const { token } = useAuth()
   const { t } = useTranslation(['pms', 'common'])
+  const severalVariants = hasVariants && variants.length > 1
 
   const [, setOverride] = useState<BolProductOverride | null>(null)
   const [loading, setLoading] = useState(true)
@@ -204,7 +211,10 @@ export function ProductBolTab({
 
       {!loading && !loadError && (
         <>
-          {sku && (
+          {severalVariants && token && (
+            <BolVariantRows token={token} connectionId={connection.id} productId={productId} variants={variants} onSaveBarcode={onSaveBarcode} />
+          )}
+          {sku && !severalVariants && (
             <div>
               <label htmlFor="bol-sku-barcode" className={labelClass}>{t('bol.ean')}</label>
               <div className="flex items-center gap-2">
@@ -236,11 +246,13 @@ export function ProductBolTab({
             </p>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="bol-ean-override" className={labelClass}>{t('bol.eanOverride')}</label>
-              <input id="bol-ean-override" value={eanOverride} onChange={e => setEanOverride(e.target.value)}
-                placeholder={sku?.barcode ?? ''} className={inputClass} />
-            </div>
+            {!severalVariants && (
+              <div>
+                <label htmlFor="bol-ean-override" className={labelClass}>{t('bol.eanOverride')}</label>
+                <input id="bol-ean-override" value={eanOverride} onChange={e => setEanOverride(e.target.value)}
+                  placeholder={sku?.barcode ?? ''} className={inputClass} />
+              </div>
+            )}
             <div>
               <label htmlFor="bol-gpc-code" className={labelClass}>{t('bol.gpcCode')}</label>
               <input id="bol-gpc-code" value={gpcCode} onChange={e => setGpcCode(e.target.value)} className={inputClass} />
