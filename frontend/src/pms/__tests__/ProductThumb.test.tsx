@@ -19,6 +19,23 @@ describe('ProductThumb', () => {
     expect(useProductMedia).toHaveBeenCalledWith('t', 'p1')
   })
 
+  it("shows the image picked on the line's variant instead of the product's first", () => {
+    vi.mocked(useProductMedia).mockReturnValue({ media: [
+      { id: 'm1', url: 'https://cdn/x.jpg', alt_text: 'Front' },
+      { id: 'm2', url: 'https://cdn/y.jpg', alt_text: 'Tin' },
+    ] } as unknown as ReturnType<typeof useProductMedia>)
+    render(<ProductThumb token="t" productId="p1" mediaId="m2" appearance={ADMIN_THUMB} />)
+    expect(screen.getByAltText('Tin')).toHaveAttribute('src', 'https://cdn/y.jpg')
+  })
+
+  it('falls back to the first image when the picked one is gone', () => {
+    vi.mocked(useProductMedia).mockReturnValue({ media: [
+      { id: 'm1', url: 'https://cdn/x.jpg', alt_text: 'Front' },
+    ] } as unknown as ReturnType<typeof useProductMedia>)
+    render(<ProductThumb token="t" productId="p1" mediaId="m9" appearance={ADMIN_THUMB} />)
+    expect(screen.getByAltText('Front')).toBeInTheDocument()
+  })
+
   it('falls back to a placeholder when the line has no product or media', () => {
     mockMedia([])
     const { container } = render(<ProductThumb token="t" appearance={SCANNER_THUMB} title="Apples" />)

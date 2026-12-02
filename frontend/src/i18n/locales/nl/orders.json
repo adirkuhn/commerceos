@@ -239,6 +239,8 @@
   },
   "soldExpiry": "Verk. THT {{date}}",
   "soldExpiryTooltip": "Door WooCommerce gemeld bij het afrekenen -- komt mogelijk niet overeen met de werkelijk toegewezen partij",
+  "channelReference": "Ref. {{reference}}",
+  "channelReferenceTooltip": "De referentie van het verkoopkanaal voor dit artikel, zoals meegestuurd met de bestelling",
   "status": {
     "cancelled": "Geannuleerd",
     "completed": "Afgerond",

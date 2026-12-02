@@ -288,7 +288,8 @@ func (uc *ImportBolOrdersUseCase) createOne(ctx context.Context, in ImportBolOrd
 			}
 			lineItem := omsDomain.SalesOrderLineItem{
 				TenantID: tenant.IDFromContext(ctx), SalesOrderID: order.ID, SKUID: skuID,
-				Name: li.Title, Barcode: li.EAN, Quantity: quantity, StockStatus: stockStatus,
+				Name: li.Title, Barcode: li.EAN, ChannelReference: omsDomain.NormalizeChannelReference(li.Reference),
+				Quantity: quantity, StockStatus: stockStatus,
 				PriceMinorUnits: li.UnitPriceMinorUnits, SubtotalMinorUnits: lineTotal,
 				TotalMinorUnits: lineTotal, TotalIncludesTax: true, VATCodeID: vatCodeID, CreatedAt: now,
 			}

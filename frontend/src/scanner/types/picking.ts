@@ -67,6 +67,11 @@ export interface PickingSessionLineItem {
   // a thumbnail (see backend SalesOrderLineItem.ProductID's doc). Null when
   // sku_id is null or the SKU/variant has since been deleted.
   product_id?: string | null
+  // Display-only like product_id: the image picked on the SKU's variant.
+  featured_media_id?: string | null
+  // The sales channel's own reference for the item (Bol: the offer's
+  // reference), as sent with the order. Empty when none.
+  channel_reference?: string
   // What WooCommerce reported as the expiry date sold, snapshotted at
   // import time -- see backend SalesOrderLineItem.SoldExpiryDate's doc.
   // Null for every non-Woo line, or when Woo had no expiry meta set.

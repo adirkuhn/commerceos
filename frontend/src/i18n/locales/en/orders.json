@@ -239,6 +239,8 @@
   },
   "soldExpiry": "Sold exp. {{date}}",
   "soldExpiryTooltip": "Reported by WooCommerce at checkout -- may not match the batch actually allocated",
+  "channelReference": "Ref. {{reference}}",
+  "channelReferenceTooltip": "The sales channel's reference for this item, as sent with the order",
   "status": {
     "cancelled": "Cancelled",
     "completed": "Completed",

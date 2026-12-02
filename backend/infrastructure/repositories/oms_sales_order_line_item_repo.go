@@ -20,6 +20,8 @@ type salesOrderLineItemModel struct {
 	Name         string
 	SKUCode      string `gorm:"column:sku_code"`
 	Barcode      string `gorm:"column:barcode"`
+	// ChannelReference is NULL in the table when empty.
+	ChannelReference *string `gorm:"column:channel_reference"`
 	Quantity     int64  `gorm:"not null"`
 	WeightGrams  *int64 `gorm:"column:weight_grams"`
 	StockStatus  string `gorm:"column:stock_status;not null;default:decremented"`
@@ -75,7 +77,8 @@ func (r *SalesOrderLineItemRepo) Create(ctx context.Context, li *omsDomain.Sales
 	m := salesOrderLineItemModel{
 		TenantID: li.TenantID, SalesOrderID: li.SalesOrderID, SKUID: li.SKUID,
 		Name: li.Name, SKUCode: li.SKUCode, Barcode: li.Barcode, Quantity: li.Quantity, WeightGrams: li.WeightGrams,
-		StockStatus:     string(stockStatus),
+		ChannelReference: nilIfEmpty(li.ChannelReference),
+		StockStatus:      string(stockStatus),
 		PriceMinorUnits: li.PriceMinorUnits, SubtotalMinorUnits: li.SubtotalMinorUnits,
 		SubtotalTaxMinorUnits: li.SubtotalTaxMinorUnits, TotalMinorUnits: li.TotalMinorUnits,
 		TotalTaxMinorUnits: li.TotalTaxMinorUnits, VATCodeID: li.VATCodeID, LedgerAccountID: li.LedgerAccountID, FreeLine: li.FreeLine, TotalIncludesTax: li.TotalIncludesTax, CreatedAt: li.CreatedAt,
@@ -123,7 +126,8 @@ func toSalesOrderLineItemDomain(m salesOrderLineItemModel) *omsDomain.SalesOrder
 	return &omsDomain.SalesOrderLineItem{
 		ID: m.ID, TenantID: m.TenantID, SalesOrderID: m.SalesOrderID, SKUID: m.SKUID,
 		Name: m.Name, SKUCode: m.SKUCode, Barcode: m.Barcode, Quantity: m.Quantity, WeightGrams: m.WeightGrams,
-		StockStatus:     omsDomain.StockStatus(m.StockStatus),
+		ChannelReference: derefString(m.ChannelReference),
+		StockStatus:      omsDomain.StockStatus(m.StockStatus),
 		PriceMinorUnits: m.PriceMinorUnits, SubtotalMinorUnits: m.SubtotalMinorUnits,
 		SubtotalTaxMinorUnits: m.SubtotalTaxMinorUnits, TotalMinorUnits: m.TotalMinorUnits,
 		TotalTaxMinorUnits: m.TotalTaxMinorUnits, VATCodeID: m.VATCodeID, LedgerAccountID: m.LedgerAccountID, FreeLine: m.FreeLine, TotalIncludesTax: m.TotalIncludesTax, CreatedAt: m.CreatedAt,

@@ -1283,3 +1283,19 @@ func (s *stubOriginLister) Execute(_ context.Context, ids []string) (map[string]
 	}
 	return out, nil
 }
+
+func TestGetPickingSession_mapsChannelReferenceAndVariantImage(t *testing.T) {
+	productID, mediaID := "product-1", "media-7"
+	w := doRequest(routerWithPicking(func(s *pickingStubs) {
+		s.getPicking.out = &appoms.PickingSessionDetail{
+			Session: omsDomain.PickingSession{ID: "session-1"},
+			LineItems: []omsDomain.SalesOrderLineItem{
+				{ID: "li-1", ProductID: &productID, FeaturedMediaID: &mediaID, ChannelReference: "SHELF-A3"},
+			},
+		}
+	}), "GET", "/api/v1/picking-sessions/session-1", nil)
+
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), `"featured_media_id":"media-7"`)
+	assert.Contains(t, w.Body.String(), `"channel_reference":"SHELF-A3"`)
+}

@@ -67,7 +67,7 @@ func simpleBolOrderDetail() *integrationsDomain.BolOrder {
 			ZipCode: "1111ZZ", City: "Utrecht", CountryCode: "NL", Email: "billie@verkopen.bol.com",
 		},
 		OrderItems: []integrationsDomain.BolOrderItem{
-			{OrderItemID: "item-1", EAN: "0630509892495", Title: "Widget A", Quantity: 2, UnitPriceMinorUnits: 1000},
+			{OrderItemID: "item-1", EAN: "0630509892495", Title: "Widget A", Reference: " SHELF-A3 ", Quantity: 2, UnitPriceMinorUnits: 1000},
 		},
 	}
 }
@@ -116,6 +116,7 @@ func TestImportBolOrders_createsANewOrderAndDecrementsStock(t *testing.T) {
 	assert.Equal(t, "sku-1", *h.lineItemRepo.created[0].SKUID)
 	assert.Equal(t, int64(1000), h.lineItemRepo.created[0].PriceMinorUnits)
 	assert.True(t, h.lineItemRepo.created[0].TotalIncludesTax, "Bol prices include VAT")
+	assert.Equal(t, "SHELF-A3", h.lineItemRepo.created[0].ChannelReference, "the offer's own reference goes along for picking")
 	require.Len(t, h.stock.calls, 1)
 	assert.Equal(t, int64(2), h.stock.calls[0].Quantity)
 	require.Len(t, h.linkRepo.created, 1)

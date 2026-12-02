@@ -242,6 +242,8 @@
   },
   "soldExpiry": "Val. vendida {{date}}",
   "soldExpiryTooltip": "Informado pelo WooCommerce no checkout -- pode não corresponder ao lote realmente alocado",
+  "channelReference": "Ref. {{reference}}",
+  "channelReferenceTooltip": "A referência do canal de venda para este item, como enviada com o pedido",
   "status": {
     "cancelled": "Cancelado",
     "completed": "Concluído",
