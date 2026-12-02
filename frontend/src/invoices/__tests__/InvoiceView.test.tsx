@@ -191,6 +191,19 @@ describe('InvoiceView', () => {
 })
 
 describe('InvoiceView documents', () => {
+  it('opens the send form straight away when sent here from a draft just issued', async () => {
+    const { router } = renderAt(<InvoiceView {...props()} invoice={issued()} />, '/invoices/:id', '/invoices/inv-1?send=email')
+
+    expect(await screen.findByRole('dialog', { name: /Send invoice 2026-0001/ })).toBeInTheDocument()
+    await waitFor(() => expect(router.state.location.search).toBe(''))
+  })
+
+  it('opens the mark-as-sent form from ?send=manual', async () => {
+    renderAt(<InvoiceView {...props()} invoice={issued()} />, '/invoices/:id', '/invoices/inv-1?send=manual')
+    const dialog = await screen.findByRole('dialog', { name: /Send invoice 2026-0001/ })
+    expect(within(dialog).getByRole('radio', { name: /Mark as sent/ })).toBeChecked()
+  })
+
   it('emails the invoice to several addresses, the workflow email filled in for the preview', async () => {
     vi.mocked(api.sendInvoice).mockResolvedValue({ id: 's-1', method: 'email', attach_ubl: true, scheduled_for: null, sent_at: '2026-11-26T10:00:00Z',
       cancelled_at: null, waiting: false, created_at: '2026-11-26T10:00:00Z' })

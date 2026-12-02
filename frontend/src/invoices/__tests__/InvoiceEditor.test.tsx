@@ -167,7 +167,8 @@ describe('InvoiceEditor', () => {
     vi.mocked(api.deleteInvoice).mockResolvedValue()
     render(<MemoryRouter><InvoiceEditor {...p} invoice={invoice()} /></MemoryRouter>)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Delete draft' }))
+    await userEvent.click(screen.getByRole('button', { name: 'More' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: /Delete draft/ }))
     await acceptConfirm()
 
     await waitFor(() => expect(p.onDeleted).toHaveBeenCalled())

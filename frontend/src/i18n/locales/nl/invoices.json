@@ -100,7 +100,12 @@
     "sheet": "Factuur",
     "number": "Nummer",
     "setWhenIssued": "Volgt bij versturen",
-    "fixNumbers": "Een getal klopt nog niet: verbeter het gemarkeerde veld."
+    "fixNumbers": "Een getal klopt nog niet: verbeter het gemarkeerde veld.",
+    "sendIssueTitle": "Dit concept maken en versturen?",
+    "sendIssueMessage": "Dit concept wordt eerst definitief gemaakt: het krijgt zijn nummer en is daarna niet meer te wijzigen. Daarna opent het verzendformulier.",
+    "sendIssueCreditTitle": "Deze creditnota maken en versturen?",
+    "sendIssueCreditMessage": "Deze creditnota wordt eerst definitief gemaakt: ze krijgt haar nummer en is daarna niet meer te wijzigen. Daarna opent het verzendformulier.",
+    "sendIssueConfirm": "Maken en doorgaan"
   },
   "totals": {
     "net": "Subtotaal",
@@ -280,7 +285,9 @@
     "ublHint": "Voor de boekhoudsoftware van de klant",
     "ublFailed": "Het UBL-bestand kon niet worden gemaakt.",
     "more": "Meer",
-    "order": "Bestelling bekijken"
+    "order": "Bestelling bekijken",
+    "pdfDraft": "PDF (concept)",
+    "ublLater": "Beschikbaar zodra de factuur is gemaakt"
   },
   "send": {
     "title": "Factuur {{number}} versturen",

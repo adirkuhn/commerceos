@@ -100,7 +100,12 @@
     "sheet": "Fatura",
     "number": "Número",
     "setWhenIssued": "Definido ao emitir",
-    "fixNumbers": "Um número ainda não está certo: corrija o campo marcado."
+    "fixNumbers": "Um número ainda não está certo: corrija o campo marcado.",
+    "sendIssueTitle": "Emitir e enviar este rascunho?",
+    "sendIssueMessage": "Este rascunho é emitido primeiro: recebe o número e não pode mais ser alterado. Depois o formulário de envio abre.",
+    "sendIssueCreditTitle": "Emitir e enviar esta nota de crédito?",
+    "sendIssueCreditMessage": "Esta nota de crédito é emitida primeiro: recebe o número e não pode mais ser alterada. Depois o formulário de envio abre.",
+    "sendIssueConfirm": "Emitir e continuar"
   },
   "totals": {
     "net": "Subtotal",
@@ -280,7 +285,9 @@
     "ublHint": "Para o software de contabilidade do cliente",
     "ublFailed": "Não foi possível gerar o arquivo UBL.",
     "more": "Mais",
-    "order": "Ver o pedido"
+    "order": "Ver o pedido",
+    "pdfDraft": "PDF (rascunho)",
+    "ublLater": "Disponível depois de emitida"
   },
   "send": {
     "title": "Enviar fatura {{number}}",

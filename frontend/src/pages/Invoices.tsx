@@ -13,7 +13,7 @@ import { InvoiceEditor } from '../invoices/InvoiceEditor'
 import { ExternalInvoiceEditor } from '../invoices/ExternalInvoiceEditor'
 import { InvoiceList } from '../invoices/InvoiceList'
 import { InvoiceView } from '../invoices/InvoiceView'
-import type { Invoice } from '../invoices/types'
+import type { Invoice, SendMethod } from '../invoices/types'
 
 // Sales invoices: the list at /invoices, a new draft at /invoices/new, an
 // invoice at /invoices/<id> -- editable while a draft, fixed once issued.
@@ -52,7 +52,7 @@ export default function Invoices() {
             onRecordExternal={() => navigate('/invoices/external/new')} />
         : <InvoiceRoute key={key} token={token ?? ''} id={editingId === NEW_RECORD ? null : editingId}
             onSaved={inv => { if (editingId === NEW_RECORD) { setCreatedId(inv.id); showSaved(inv.id) } }}
-            onIssued={inv => openEdit(inv.id)} onOpen={id => open(`/invoices/${encodeURIComponent(id)}`)} onClose={close} />}
+            onIssued={(inv, send) => send ? open(`/invoices/${encodeURIComponent(inv.id)}?send=${send}`) : openEdit(inv.id)} onOpen={id => open(`/invoices/${encodeURIComponent(id)}`)} onClose={close} />}
     </div>
   )
 }
@@ -61,7 +61,7 @@ function InvoiceRoute({ token, id, onSaved, onIssued, onOpen, onClose }: {
   token: string
   id: string | null
   onSaved: (inv: Invoice) => void
-  onIssued: (inv: Invoice) => void
+  onIssued: (inv: Invoice, send?: SendMethod) => void
   onOpen: (id: string) => void
   onClose: () => void
 }) {
@@ -85,7 +85,7 @@ function InvoiceRoute({ token, id, onSaved, onIssued, onOpen, onClose }: {
   return (
     <InvoiceEditor token={token} invoice={invoice}
       onSaved={inv => { setInvoice(inv); onSaved(inv) }}
-      onIssued={inv => { setInvoice(inv); onIssued(inv) }}
+      onIssued={(inv, send) => { setInvoice(inv); onIssued(inv, send) }}
       onDeleted={onClose} onClose={onClose} />
   )
 }

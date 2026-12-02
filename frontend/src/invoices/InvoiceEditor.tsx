@@ -1,7 +1,9 @@
 import { useRevenueAccounts } from '../documents/lines/useRevenueAccounts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
-import { ArrowLeft, FileText } from 'lucide-react'
+import { ArrowLeft, CheckCheck, Download, FileCode, FileText, MoreHorizontal, Send, ShoppingBag, Trash2 } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { MenuButton, type MenuItem } from '../components/common/MenuButton'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { useConfirm } from '../components/common/useConfirm'
@@ -23,7 +25,7 @@ import { useAutosave } from '../documents/useAutosave'
 import { SaveStatus } from '../documents/SaveStatus'
 import { WorkflowSelect } from '../workflows/WorkflowSelect'
 import { PaymentText } from './PaymentText'
-import type { BillTo, Invoice, InvoiceLanguage } from './types'
+import type { BillTo, Invoice, InvoiceLanguage, SendMethod } from './types'
 
 const LANGUAGES: InvoiceLanguage[] = ['en', 'nl', 'pt-BR']
 
@@ -35,10 +37,13 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
   token: string
   invoice: Invoice | null
   onSaved: (inv: Invoice) => void
-  onIssued: (inv: Invoice) => void
+  // send: the draft was issued to be sent; the issued page opens that
+  // send form.
+  onIssued: (inv: Invoice, send?: SendMethod) => void
   onDeleted: () => void
   onClose: () => void
 }) {
+  const navigate = useNavigate()
   const { t, i18n } = useTranslation(['invoices', 'common', 'documents', 'workflows'])
   const { confirm, confirmDialog } = useConfirm()
   const { settings } = useTenantSettings(token)
@@ -103,10 +108,16 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
     }
   }
 
-  const onIssue = async () => {
-    const ok = await confirm(isCreditNote
-      ? { title: t('editor.issueCreditTitle'), message: t('editor.issueCreditMessage'), confirmLabel: t('editor.issueCreditNote') }
-      : { title: t('editor.issueTitle'), message: t('editor.issueMessage'), confirmLabel: t('editor.issueConfirm') })
+  // Issuing, or issuing to send: a draft cannot be sent, so it is issued
+  // first and its send form opens on the issued page.
+  const onIssue = async (send?: SendMethod) => {
+    const ok = await confirm(send
+      ? isCreditNote
+        ? { title: t('editor.sendIssueCreditTitle'), message: t('editor.sendIssueCreditMessage'), confirmLabel: t('editor.sendIssueConfirm') }
+        : { title: t('editor.sendIssueTitle'), message: t('editor.sendIssueMessage'), confirmLabel: t('editor.sendIssueConfirm') }
+      : isCreditNote
+        ? { title: t('editor.issueCreditTitle'), message: t('editor.issueCreditMessage'), confirmLabel: t('editor.issueCreditNote') }
+        : { title: t('editor.issueTitle'), message: t('editor.issueMessage'), confirmLabel: t('editor.issueConfirm') })
     if (!ok) return
     await run('issue', async () => {
       if (input === null) throw new Error(t('editor.fixNumbers'))
@@ -114,7 +125,9 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
       // A new invoice with nothing typed is saved as it is.
       const inv = saved.current ?? await createInvoice(token, input)
       saved.current = inv
-      onIssued(await issueInvoice(token, inv.id))
+      const issued = await issueInvoice(token, inv.id)
+      if (send) onIssued(issued, send)
+      else onIssued(issued)
     }, t('editor.issueFailed'))
   }
 
@@ -134,6 +147,20 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
     await run('delete', async () => { await deleteInvoice(token, current.id); onDeleted() }, t('editor.deleteFailed'))
   }
 
+  const canDelete = !!invoice || autosave.status === 'saved'
+  const sendItems: MenuItem[] = [
+    { label: t('menu.email'), hint: t('menu.emailHint'), icon: <Send size={13} />, onSelect: () => { void onIssue('email') }, disabled: busy !== null },
+    { label: t('menu.markSent'), hint: t('menu.markSentHint'), icon: <CheckCheck size={13} />, onSelect: () => { void onIssue('manual') }, disabled: busy !== null },
+  ]
+  const downloadItems: MenuItem[] = [
+    { label: t('menu.pdfDraft'), icon: <FileText size={13} />, onSelect: () => { void onPdf() }, disabled: busy !== null },
+    { label: t('menu.ubl'), hint: t('menu.ublLater'), icon: <FileCode size={13} />, onSelect: () => {}, disabled: true },
+  ]
+  const moreItems: MenuItem[] = [
+    ...(invoice?.sales_order_id ? [{ label: t('menu.order'), icon: <ShoppingBag size={13} />, onSelect: () => navigate(`/sales-orders/${invoice.sales_order_id}`) }] : []),
+    ...(canDelete ? [{ label: t('editor.delete'), icon: <Trash2 size={13} />, onSelect: () => { void onDelete() }, disabled: busy !== null }] : []),
+  ]
+
   return (
     <div className="flex flex-col h-full">
       {confirmDialog}
@@ -148,16 +175,13 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
         </div>
         <div className="flex items-center gap-2">
           <SaveStatus status={autosave.status} error={autosave.error} waiting={waiting} onRetry={() => { autosave.flush().catch(() => {}) }} />
-          {(invoice || autosave.status === 'saved') && (
-            <button type="button" onClick={onDelete} disabled={busy !== null}
-              className="px-3 py-2 rounded-lg text-xs font-semibold text-danger hover:bg-danger/10 disabled:opacity-50">
-              {t('editor.delete')}
-            </button>
-          )}
-          <button type="button" onClick={onIssue} disabled={busy !== null}
-            className="px-4 py-2 rounded-lg bg-accent-solid text-white text-xs font-semibold hover:bg-accent-solid-hover disabled:opacity-50">
+          {moreItems.length > 0 && <MenuButton label={t('menu.more')} icon={<MoreHorizontal size={13} />} items={moreItems} />}
+          <MenuButton label={t('menu.download')} icon={<Download size={13} />} items={downloadItems} />
+          <button type="button" onClick={() => { void onIssue() }} disabled={busy !== null}
+            className="px-3 py-2 rounded-lg border border-line bg-surface text-xs font-semibold text-ink hover:bg-hover disabled:opacity-50">
             {busy === 'issue' ? t('editor.issuing') : isCreditNote ? t('editor.issueCreditNote') : t('editor.issue')}
           </button>
+          <MenuButton primary label={t('menu.send')} icon={<Send size={13} />} items={sendItems} />
         </div>
       </div>
 

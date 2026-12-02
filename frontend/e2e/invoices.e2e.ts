@@ -207,6 +207,52 @@ test.describe('sales invoices', () => {
     await page.screenshot({ path: 'e2e-screenshots/invoice-credit-note-draft.png', fullPage: true })
   })
 
+  test('a draft has Send, Download and More; sending it issues it first, then the send form opens', async ({ page, request }) => {
+    const draft = await api<Inv>(request, mintToken(), '/invoices', { method: 'POST', body: { bill_to: { name: 'Jan Voorbeeld (e2e)', attention: '', address_1: '', address_2: '', postcode: '', city: '', country: '', email: 'billing@example.com', vat_number: '' } } })
+    made.push(draft.id)
+    // Issuing and what the issued page reads are answered by a stand-in:
+    // an issued invoice is permanent, and nothing is emailed.
+    let issuedNow = false
+    const issued = { ...draft, status: 'issued', number: '2099-0004', issue_date: '2099-01-01', due_date: '2099-01-15', overdue: false }
+    const reply = (data: unknown, status = 200) => ({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ data }) })
+    await page.route(url => url.origin === API_ORIGIN && url.pathname.includes(`/invoices/${draft.id}`), async route => {
+      const req = route.request()
+      const path = new URL(req.url()).pathname
+      // Until it is issued the draft is the shop's real one.
+      if (!issuedNow && !path.endsWith('/issue')) return route.fallback()
+      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } })
+      if (path.endsWith('/issue')) { issuedNow = true; return route.fulfill(reply(issued)) }
+      if (path.endsWith(`/invoices/${draft.id}`) && req.method() === 'GET') return route.fulfill(reply(issued))
+      if (path.endsWith('/email')) {
+        return route.fulfill(reply({ to: ['billing@example.com'], subject: 'Invoice {invoice_number}', body: 'Hello {customer}', language: 'en',
+          values: { invoice_number: '2099-0004', customer: 'Jan Voorbeeld (e2e)' }, workflow_id: '', workflow_name: 'Standard' }))
+      }
+      if (path.endsWith('/sends')) return route.fulfill(reply([]))
+      if (path.endsWith('/reminders')) return route.fulfill(reply([]))
+      return route.continue()
+    })
+
+    await page.goto(`/invoices/${draft.id}`)
+    await page.getByRole('button', { name: 'Download' }).click()
+    await expect(page.getByRole('menuitem', { name: /PDF \(draft\)/ })).toBeEnabled()
+    await expect(page.getByRole('menuitem', { name: /UBL file/ })).toBeDisabled()
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: 'More' }).click()
+    await expect(page.getByRole('menuitem', { name: /Delete draft/ })).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    await page.getByRole('menuitem', { name: /Send by email/ }).click()
+    const ask = page.getByRole('alertdialog')
+    await expect(ask).toContainText('issued first')
+    await ask.getByRole('button', { name: 'Issue and continue' }).click()
+
+    const form = page.getByRole('dialog', { name: /Send invoice 2099-0004/ })
+    await expect(form).toBeVisible()
+    await expect(form.getByLabel('Email address 1')).toHaveValue('billing@example.com')
+    await expect(page).not.toHaveURL(/send=/)
+  })
+
   test('sending: marked as sent, an email planned and cancelled, and the UBL file', async ({ page, request }) => {
     // The shop's API sends only issued invoices; a draft is refused and nothing is emailed.
     const draft = await api<Inv>(request, mintToken(), '/invoices', { method: 'POST', body: { bill_to: { name: 'Jan Voorbeeld (e2e)', attention: '', address_1: '', address_2: '', postcode: '', city: '', country: '', email: '', vat_number: '' } } })

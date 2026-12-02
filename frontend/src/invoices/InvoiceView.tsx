@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import clsx from 'clsx'
 import { ArrowLeft, Download, FileCode, FileText, MoreHorizontal, Paperclip, Pencil, ReceiptText, Send, ShoppingBag, CheckCheck } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { Money } from '../format/amountVisibility'
@@ -48,6 +48,15 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
   const [sentNote, setSentNote] = useState('')
   const [sendsVersion, setSendsVersion] = useState(0)
   const navigate = useNavigate()
+  // ?send=email|manual: a draft was just issued to be sent; its send form
+  // opens once, and the address forgets it.
+  const [params, setParams] = useSearchParams()
+  const sendParam = params.get('send')
+  useEffect(() => {
+    if (sendParam !== 'email' && sendParam !== 'manual') return
+    setSending(sendParam)
+    setParams(p => { p.delete('send'); return p }, { replace: true })
+  }, [sendParam, setParams])
   const shop = useCompanyName(token)
   const [error, setError] = useState('')
   const b = invoice.bill_to

@@ -100,7 +100,12 @@
     "sheet": "Invoice",
     "number": "Number",
     "setWhenIssued": "Set when issued",
-    "fixNumbers": "A number is not right yet: fix the marked field."
+    "fixNumbers": "A number is not right yet: fix the marked field.",
+    "sendIssueTitle": "Issue and send this draft?",
+    "sendIssueMessage": "This draft is issued first: it gets its number and can’t be changed afterwards. Then the send form opens.",
+    "sendIssueCreditTitle": "Issue and send this credit note?",
+    "sendIssueCreditMessage": "This credit note is issued first: it gets its number and can’t be changed afterwards. Then the send form opens.",
+    "sendIssueConfirm": "Issue and continue"
   },
   "totals": {
     "net": "Subtotal",
@@ -280,7 +285,9 @@
     "ublHint": "For the customer's accounting software",
     "ublFailed": "The UBL file could not be made.",
     "more": "More",
-    "order": "View the order"
+    "order": "View the order",
+    "pdfDraft": "PDF (draft)",
+    "ublLater": "Available once issued"
   },
   "send": {
     "title": "Send invoice {{number}}",
