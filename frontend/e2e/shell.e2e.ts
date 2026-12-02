@@ -1,9 +1,23 @@
-import { test, expect } from './fixtures'
+import { test, expect, api, mintToken } from './fixtures'
 
 // The app shell: grouped sidebar, page titles, account menu, keyboard
 // shortcuts, the search box and appearance -- against the real backend.
 test.describe('app shell', () => {
-  test('sidebar groups navigate and the title follows', async ({ page }) => {
+  test('sidebar groups navigate and the title follows', async ({ page, request }) => {
+    // Reports is a module the shop may have switched off; turn it on for
+    // this test and put it back as it was.
+    const token = mintToken()
+    const modules = await api<{ id: string; enabled: boolean }[]>(request, token, '/settings/modules', { method: 'GET' })
+    const reportsWasOn = modules.find(m => m.id === 'reports')?.enabled ?? false
+    if (!reportsWasOn) await api(request, token, '/settings/modules/reports', { method: 'PUT', body: { enabled: true } })
+    try {
+      await sidebarGroupsNavigate(page)
+    } finally {
+      if (!reportsWasOn) await api(request, mintToken(), '/settings/modules/reports', { method: 'PUT', body: { enabled: false } })
+    }
+  })
+
+  async function sidebarGroupsNavigate(page: import('@playwright/test').Page) {
     await page.goto('/')
     const nav = page.getByRole('navigation', { name: 'Main' })
 
@@ -18,7 +32,7 @@ test.describe('app shell', () => {
     await page.getByRole('navigation', { name: 'Reports' }).getByRole('button', { name: 'Sales Trends' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Reports: Sales Trends' })).toBeVisible()
     await expect(nav.getByRole('button', { name: 'Reports' })).toHaveAttribute('aria-current', 'page')
-  })
+  }
 
   test('Shift and a letter jumps to a page, and can be turned off', async ({ page }) => {
     await page.goto('/')

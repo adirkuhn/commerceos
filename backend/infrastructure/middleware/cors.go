@@ -14,6 +14,9 @@ func CORS(allowedOrigin string) gin.HandlerFunc {
 		c.Header("Access-Control-Allow-Origin", allowedOrigin)
 		c.Header("Access-Control-Allow-Methods", "GET, POST, PATCH, PUT, DELETE, OPTIONS")
 		c.Header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+		// Readable by the page: a download's file name, and which invoices
+		// a bulk PDF zip left out.
+		c.Header("Access-Control-Expose-Headers", "Content-Disposition, X-Invoices-Left-Out")
 
 		if c.Request.Method == http.MethodOptions {
 			c.AbortWithStatus(http.StatusNoContent)

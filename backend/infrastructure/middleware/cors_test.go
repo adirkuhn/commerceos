@@ -51,3 +51,13 @@ func TestCORS_allowsAuthorizationAndContentTypeHeaders(t *testing.T) {
 	assert.Contains(t, w.Header().Get("Access-Control-Allow-Headers"), "Authorization")
 	assert.Contains(t, w.Header().Get("Access-Control-Allow-Headers"), "Content-Type")
 }
+
+// A download's file name and the bulk PDF zip's left-out list travel in
+// response headers; a cross-origin page can only read them when exposed.
+func TestCORS_exposesDownloadHeaders(t *testing.T) {
+	r := newCORSRouter("https://commerceos.dev.localhost")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/ping", nil))
+
+	assert.Equal(t, "Content-Disposition, X-Invoices-Left-Out", w.Header().Get("Access-Control-Expose-Headers"))
+}
