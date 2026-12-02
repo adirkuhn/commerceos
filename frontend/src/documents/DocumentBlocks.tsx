@@ -5,6 +5,7 @@ import { formatRate } from '../bookkeeping/format'
 import { Money } from '../format/amountVisibility'
 import { useCompanyProfile } from '../settings/company/useCompanyProfile'
 import { SheetTotals, TotalRow } from './DocumentSheet'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 // The sender at the top of the sheet: the shop's company details as they
 // are printed, or a pointer to where they are filled in.
@@ -29,7 +30,7 @@ export function SenderBlock({ token }: { token: string }) {
   return (
     <address aria-label={name} className="not-italic text-xs leading-relaxed text-ink-3 space-y-1.5">
       <span className="block">
-        <span className="block text-sm font-semibold text-ink">{name}</span>
+        <span className="block text-sm font-semibold text-ink"><EntityHoverCard type="company" id="company">{name}</EntityHoverCard></span>
         {profile.legal_name && profile.legal_name !== name && <span className="block text-ink-2">{profile.legal_name}</span>}
       </span>
       {(a.street || a.house_number || a.postal_code || a.city) && <span className="block">
@@ -43,9 +44,11 @@ export function SenderBlock({ token }: { token: string }) {
 }
 
 // A finished address on the sheet: the name in bold, then its lines; Change
-// (when offered) goes back to picking.
-export function AddressBlock({ name, lines, onChange, children }: {
+// (when offered) goes back to picking. customerId shows the customer's
+// hover card on the name.
+export function AddressBlock({ name, lines, onChange, customerId, children }: {
   name: string
+  customerId?: string | null
   lines: string[]
   onChange?: () => void
   children?: ReactNode
@@ -54,7 +57,7 @@ export function AddressBlock({ name, lines, onChange, children }: {
   return (
     <div className="group/address space-y-1">
       <address className="not-italic text-sm leading-relaxed text-ink-2">
-        <span className="block font-semibold text-ink">{name}</span>
+        <span className="block font-semibold text-ink"><EntityHoverCard type="customer" id={customerId}>{name}</EntityHoverCard></span>
         {lines.filter(Boolean).map((l, i) => <span key={i} className="block">{l}</span>)}
       </address>
       <div className="flex flex-wrap gap-3 text-2xs">

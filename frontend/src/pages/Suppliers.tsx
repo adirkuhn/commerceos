@@ -14,6 +14,7 @@ import { useRoutedEditor, NEW_RECORD } from '../routing/useRoutedEditor'
 import { RecordLoading, RecordNotFound } from '../components/common/RecordStatus'
 import { useConfirm } from '../components/common/useConfirm'
 import { apiErrorText } from '../api/apiErrorText'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 const PAGE_SIZE = 20
 
@@ -137,7 +138,7 @@ export default function Suppliers() {
                   </div>
                 </td>
                 <td className="px-3 py-2.5 max-w-[280px]">
-                  <p className="font-medium text-ink truncate">{s.name}</p>
+                  <p className="font-medium text-ink truncate"><EntityHoverCard type="supplier" id={s.id}>{s.name}</EntityHoverCard></p>
                   {s.email && <p className="text-2xs text-ink-4 truncate">{s.email}</p>}
                 </td>
                 <td className="px-3 py-2.5 text-ink-3">{s.country || '—'}</td>

@@ -157,7 +157,7 @@ export function ExternalInvoiceEditor({ token, invoice, onSaved, onDeleted, onCl
                   <section aria-label={t('editor.customer')} className="space-y-2">
                     <SheetCaption>{t('editor.billTo')}</SheetCaption>
                     {draft.customer ? (
-                      <AddressBlock name={draft.customer.name} lines={billingLines(customerFull)} onChange={() => set('customer', null)} />
+                      <AddressBlock name={draft.customer.name} customerId={draft.customer.id} lines={billingLines(customerFull)} onChange={() => set('customer', null)} />
                     ) : (
                       <>
                         <CustomerPicker token={token} value={null} onChange={c => set('customer', c)} />

@@ -10,6 +10,7 @@ import { SearchField } from '../pricelist/SearchField'
 import { listInvoices } from './api'
 import { StatusBadge } from './StatusBadge'
 import type { Invoice, InvoiceListFilter } from './types'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 const FILTERS = ['all', 'draft', 'open', 'overdue', 'paid', 'external'] as const
 type ListFilter = typeof FILTERS[number]
@@ -95,12 +96,12 @@ export function InvoiceList({ token, onOpen, onNew, onRecordExternal }: { token:
                 <td className="px-3 py-2">
                   <button type="button" onClick={e => { e.stopPropagation(); onOpen(inv.id) }}
                     className={clsx('hover:underline text-left', inv.number ? 'font-mono text-ink' : 'italic text-ink-4')}>
-                    {inv.number || t('list.draftNumber')}
+                    <EntityHoverCard type="invoice" id={inv.id}>{inv.number || t('list.draftNumber')}</EntityHoverCard>
                   </button>
                   {inv.external && <span className="ml-1.5 px-1 py-0.5 rounded bg-sunken border border-line text-2xs font-semibold text-ink-3">{t('external.badge')}</span>}
                   {inv.recurring_invoice_id && <span className="ml-1.5 px-1 py-0.5 rounded bg-accent/10 text-2xs font-semibold text-accent">{t('recurring.badge')}</span>}
                 </td>
-                <td className="px-3 py-2 text-ink-2">{inv.bill_to.name || '—'}</td>
+                <td className="px-3 py-2 text-ink-2"><EntityHoverCard type="customer" id={inv.customer_id}>{inv.bill_to.name || '—'}</EntityHoverCard></td>
                 <td className="px-3 py-2 text-ink-3 hidden sm:table-cell">{inv.issue_date ? formatDate(inv.issue_date) : '—'}</td>
                 <td className={clsx('px-3 py-2 hidden sm:table-cell', inv.overdue ? 'text-danger' : 'text-ink-3')}>{inv.due_date ? formatDate(inv.due_date) : '—'}</td>
                 <td className="px-3 py-2 text-right tabular-nums font-medium text-ink"><Money minor={inv.totals.gross_minor} currency={inv.currency} /></td>

@@ -18,6 +18,7 @@ import { PurchaseOrderEditPage } from '../procurement/PurchaseOrderEditPage'
 import { Money } from '../format/amountVisibility'
 import { apiErrorText } from '../api/apiErrorText'
 import { LIST_TOOLBAR, LIST_TOOLBAR_ACTION, LIST_TOOLBAR_INLINE, LIST_TOOLBAR_LEAD, LIST_TOOLBAR_ROW } from '../components/common/listToolbar'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 const STATUS_TABS: readonly (PurchaseOrderStatus | 'all')[] = ['all', 'draft', 'sent', 'partially_received', 'received', 'needs_review', 'cancelled']
 
@@ -183,7 +184,7 @@ export default function Procurement() {
                 </td>
                 <td className="px-3 py-2.5 max-w-[280px]">
                   {supplierName(po.supplier_id) ? (
-                    <p className="font-medium text-ink truncate">{supplierName(po.supplier_id)}</p>
+                    <p className="font-medium text-ink truncate"><EntityHoverCard type="supplier" id={po.supplier_id}>{supplierName(po.supplier_id)}</EntityHoverCard></p>
                   ) : (
                     <p className="flex items-center gap-1 font-medium text-warning truncate">
                       <Sparkles size={11} /> {t('list.missingSupplier')}

@@ -22,6 +22,8 @@ import { StatusBadge } from './StatusBadge'
 import { PaymentText } from './PaymentText'
 import { InvoiceReminders } from './InvoiceReminders'
 import type { Invoice } from './types'
+import { EntityLink } from '../entities/EntityLink'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 const DAY = 24 * 60 * 60 * 1000
 // Description, quantity, unit price, VAT, amount; on a phone the
@@ -158,7 +160,7 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
                 recipient={
                   <address className="not-italic text-sm text-ink-2 leading-relaxed">
                     <SheetCaption>{t('editor.billTo')}</SheetCaption>
-                    <span className="block font-medium text-ink">{b.name}</span>
+                    <span className="block font-medium text-ink"><EntityHoverCard type="customer" id={invoice.customer_id}>{b.name}</EntityHoverCard></span>
                     {b.attention && <span className="block">{b.attention}</span>}
                     {b.address_1 && <span className="block">{b.address_1}</span>}
                     {b.address_2 && <span className="block">{b.address_2}</span>}
@@ -171,7 +173,7 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
                   <MetaRow label={t('view.issued')}><span className="inline-block py-1 text-ink">{invoice.issue_date && formatDate(invoice.issue_date)}</span></MetaRow>
                   {isCreditNote
                     ? <MetaRow label={t('view.credits')}>
-                        <Link to={`/invoices/${encodeURIComponent(invoice.credits_invoice_id ?? '')}`} className="inline-block py-1 font-mono text-accent hover:underline">{invoice.credits_invoice_number}</Link>
+                        <EntityLink type="invoice" id={invoice.credits_invoice_id ?? ''} className="inline-block py-1 font-mono text-accent hover:underline">{invoice.credits_invoice_number}</EntityLink>
                       </MetaRow>
                     : <MetaRow label={t('view.due')}>
                         <span className={clsx('inline-block py-1', invoice.overdue ? 'text-danger' : 'text-ink')}>{invoice.due_date && formatDate(invoice.due_date)}</span>
@@ -179,7 +181,7 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
                   {invoice.reference && <MetaRow label={t('view.reference')}><span className="inline-block py-1 text-ink">{invoice.reference}</span></MetaRow>}
                   {invoice.sales_order_id && (
                     <MetaRow label={t('view.order')}>
-                      <Link to={`/sales-orders/${invoice.sales_order_id}`} className="inline-block py-1 text-accent hover:underline">{invoice.reference || t('view.order')}</Link>
+                      <EntityLink type="order" id={invoice.sales_order_id} className="inline-block py-1 text-accent hover:underline">{invoice.reference || t('view.order')}</EntityLink>
                     </MetaRow>
                   )}
                 </>}

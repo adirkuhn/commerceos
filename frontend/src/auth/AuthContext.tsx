@@ -1,5 +1,6 @@
-import { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from 'react'
+import { useContext, useState, useCallback, useEffect, useRef, type ReactNode } from 'react'
 import { msUntilRefresh, buildRefreshPayload } from './tokenRefresh'
+import { AuthContext } from './authContextObject'
 import { APP_ID, lm2Origin } from './loginConfig'
 
 const TOKEN_KEY = 'commerceos_jwt'
@@ -16,7 +17,7 @@ export interface JWTClaims {
   sub?: string
 }
 
-interface AuthContextValue {
+export interface AuthContextValue {
   token: string | null
   user: JWTClaims | null
   login: (token: string, refreshToken: string) => void
@@ -52,7 +53,6 @@ function refreshEndpoint(): string {
   return `${lm2Origin()}/api/v1/auth/app/refresh`
 }
 
-const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<{ token: string; refreshToken: string | null; user: JWTClaims } | null>(loadStored)

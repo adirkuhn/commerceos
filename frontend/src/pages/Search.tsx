@@ -5,9 +5,10 @@ import clsx from 'clsx'
 import { Search as SearchIcon } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { Highlighted, queryWords } from '../search/highlight'
-import { rowsOf, SEARCH_KINDS, type SearchKind } from '../search/results'
+import { KIND_ENTITY, rowsOf, SEARCH_KINDS, type SearchKind } from '../search/results'
 import { MIN_QUERY_LENGTH, useGlobalSearch } from '../search/useGlobalSearch'
 import { KIND_ICON, KIND_LABEL_KEY } from '../components/layout/TopbarSearch'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 // The most results of each kind the page shows (the API's maximum).
 const LIMIT = 50
@@ -88,7 +89,9 @@ export default function Search() {
                   <Link to={r.to} className="flex items-center gap-3 px-3 py-2 hover:bg-hover">
                     <Icon size={15} className="text-ink-3 shrink-0" aria-hidden />
                     <span className="flex-1 min-w-0">
-                      <span className="block truncate text-sm text-ink-2"><Highlighted text={r.label} words={words} /></span>
+                      <span className="block truncate text-sm text-ink-2">
+                        <EntityHoverCard type={KIND_ENTITY[r.kind]} id={r.id}><Highlighted text={r.label} words={words} /></EntityHoverCard>
+                      </span>
                       {r.sublabel && <span className="block truncate text-2xs text-ink-4"><Highlighted text={r.sublabel} words={words} /></span>}
                     </span>
                   </Link>

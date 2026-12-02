@@ -6,6 +6,7 @@ import { apiErrorText } from '../../api/apiErrorText'
 import { useDateFormat } from '../../format/DateFormatProvider'
 import { listRecurring } from './api'
 import type { RecurringInvoice } from './types'
+import { EntityHoverCard } from '../../entities/EntityHoverCard'
 
 // The shop's recurring invoices: who, how often, the next date, and
 // whether it runs, is paused or has ended.
@@ -48,7 +49,7 @@ export function RecurringList({ token, onOpen, onNew }: { token: string; onOpen:
             {list?.map(r => (
               <tr key={r.id} data-testid={`recurring-${r.id}`} onClick={() => onOpen(r.id)} className="cursor-pointer hover:bg-hover/60">
                 <td className="px-3 py-2">
-                  <button type="button" onClick={e => { e.stopPropagation(); onOpen(r.id) }} className="font-medium text-ink hover:underline text-left">{r.customer_name || '—'}</button>
+                  <button type="button" onClick={e => { e.stopPropagation(); onOpen(r.id) }} className="font-medium text-ink hover:underline text-left"><EntityHoverCard type="customer" id={r.customer_id}>{r.customer_name || '—'}</EntityHoverCard></button>
                   {r.reference && <span className="block text-2xs text-ink-4">{r.reference}</span>}
                 </td>
                 <td className="px-3 py-2 text-ink-2">{t('recurring.everyText', { count: r.every, unit: t(`recurring.units.${r.unit}`, { count: r.every }) })}</td>

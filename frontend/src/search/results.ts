@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next'
 import { navItemToPath } from '../routes'
 import type { NavItem } from '../types'
 import type { GlobalSearchResult } from './types'
+import type { EntityType } from '../entities/entityTypes'
 
 // The kinds of record search finds, in the order they are shown: daily
 // work first.
@@ -13,6 +14,14 @@ export const KIND_PAGE: Record<SearchKind, NavItem> = {
   customers: 'customers',
   products: 'products',
   suppliers: 'suppliers',
+}
+
+// The hover card each kind of result shows.
+export const KIND_ENTITY: Record<SearchKind, EntityType> = {
+  sales_orders: 'order',
+  customers: 'customer',
+  products: 'product',
+  suppliers: 'supplier',
 }
 
 export interface SearchRow {

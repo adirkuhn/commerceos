@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import clsx from 'clsx'
 import { Trash2 } from 'lucide-react'
-import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { useConfirm } from '../components/common/useConfirm'
@@ -10,6 +9,7 @@ import { useDateFormat } from '../format/DateFormatProvider'
 import { deletePayment, recordPayment } from './api'
 import { parseMinor } from './numbers'
 import type { Invoice, Settlement } from './types'
+import { EntityLink } from '../entities/EntityLink'
 
 const label = 'block text-2xs font-medium text-ink-4 caps-label mb-1.5'
 const input = 'w-full px-3 py-2 text-sm rounded-lg bg-raised border border-line text-ink-2 outline-none focus:ring-1 focus:ring-focus'
@@ -106,7 +106,7 @@ export function InvoicePayments({ token, invoice, settlement, onChange }: {
           <ul className="text-sm space-y-1">
             {invoice.credit_notes.map(n => (
               <li key={n.id} className="flex items-center gap-3">
-                <Link to={`/invoices/${encodeURIComponent(n.id)}`} className="font-mono text-accent hover:underline">{n.number}</Link>
+                <EntityLink type="invoice" id={n.id} className="font-mono text-accent hover:underline">{n.number}</EntityLink>
                 <span className="text-ink-3">{formatDate(n.issue_date)}</span>
                 <span className="ml-auto tabular-nums text-ink-2">{money(n.gross_minor)}</span>
               </li>

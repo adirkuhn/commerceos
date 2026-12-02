@@ -9,6 +9,7 @@ import type ns_coupons from './locales/en/coupons.json'
 import type ns_customers from './locales/en/customers.json'
 import type ns_dashboard from './locales/en/dashboard.json'
 import type ns_documents from './locales/en/documents.json'
+import type ns_entities from './locales/en/entities.json'
 import type ns_errors from './locales/en/errors.json'
 import type ns_iam from './locales/en/iam.json'
 import type ns_integrations from './locales/en/integrations.json'
@@ -54,6 +55,7 @@ declare module 'i18next' {
       customers: typeof ns_customers
       dashboard: typeof ns_dashboard
       documents: typeof ns_documents
+      entities: typeof ns_entities
       errors: typeof ns_errors
       iam: typeof ns_iam
       integrations: typeof ns_integrations

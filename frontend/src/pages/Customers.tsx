@@ -17,6 +17,7 @@ import { CustomerDetailPage } from '../customers/CustomerDetailPage'
 import { CustomerEditPage } from '../customers/CustomerEditPage'
 import { customerName } from '../customers/identity/customerIdentity'
 import { apiErrorText } from '../api/apiErrorText'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 const PAGE_SIZE = 20
 
@@ -175,7 +176,7 @@ export default function Customers() {
                 </td>
                 <td className="px-3 py-2.5 max-w-[280px]">
                   <p className="font-medium text-ink truncate">
-                    {customerName(c)}
+                    <EntityHoverCard type="customer" id={c.id}>{customerName(c)}</EntityHoverCard>
                     {c.client_number && <span className="ml-1.5 text-2xs font-normal text-ink-4 tabular-nums">#{c.client_number}</span>}
                   </p>
                   <p className="text-2xs text-ink-4 truncate">

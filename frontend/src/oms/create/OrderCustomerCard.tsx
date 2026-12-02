@@ -97,7 +97,7 @@ export function OrderCustomerCard({ token, customer, billing = {}, onEditAddress
         )}
       </div>
       {customer ? (
-        <AddressBlock name={billingName(billing) || displayName(customer)} lines={addressLines(billing)} onChange={() => onChange(null)}>
+        <AddressBlock name={billingName(billing) || displayName(customer)} customerId={customer.id} lines={addressLines(billing)} onChange={() => onChange(null)}>
           {onEditAddress && (
             <button type="button" onClick={onEditAddress} className="text-accent hover:underline">{t('documents:contact.editAddress')}</button>
           )}

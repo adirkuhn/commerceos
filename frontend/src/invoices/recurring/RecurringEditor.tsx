@@ -162,7 +162,7 @@ export function RecurringEditor({ token, recurring, onSaved, onDeleted, onClose,
               <section aria-label={t('editor.billTo')} className="space-y-2">
                 <SheetCaption>{t('editor.billTo')}</SheetCaption>
                 {form.customer
-                  ? <AddressBlock name={form.customer.name} lines={[]} onChange={() => set('customer', null)} />
+                  ? <AddressBlock name={form.customer.name} customerId={form.customer.id} lines={[]} onChange={() => set('customer', null)} />
                   : <CustomerPicker token={token} value={null} onChange={c => set('customer', c && { id: c.id, name: c.name, email: c.email })} />}
               </section>
               <div>

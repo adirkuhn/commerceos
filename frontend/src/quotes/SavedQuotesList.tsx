@@ -12,6 +12,7 @@ import { deleteQuote, getQuote } from './quotesApi'
 import { savedQuotePath } from './savedQuote'
 import { SearchField } from '../pricelist/SearchField'
 import type { SavedQuoteSummary } from './types'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 const PAGE_SIZE = 50
 const TH = 'px-3 py-2.5 font-medium text-ink-4 caps-label'
@@ -110,14 +111,16 @@ export function SavedQuotesList({ token, onOpen, onNew }: { token: string; onOpe
             {quotes.map(q => (
               <tr key={q.id} data-testid={`saved-quote-${q.reference ?? q.id}`} className="hover:bg-hover/60">
                 <td className="px-3 py-2 font-mono text-ink-2">
-                  {q.reference ?? <span className="inline-block px-1.5 py-0.5 rounded bg-fill font-sans text-2xs font-semibold text-ink-3">{t('documents:draft')}</span>}
+                  <EntityHoverCard type="quote" id={q.id}>
+                    {q.reference ?? <span className="inline-block px-1.5 py-0.5 rounded bg-fill font-sans text-2xs font-semibold text-ink-3">{t('documents:draft')}</span>}
+                  </EntityHoverCard>
                 </td>
                 <td className="px-3 py-2">
                   <button onClick={() => open(q.id)} disabled={busyId !== null} className="font-medium text-ink hover:underline text-left">
                     {q.reference_text || '—'}
                   </button>
                 </td>
-                <td className="px-3 py-2 text-ink-2">{q.customer?.name ?? '—'}</td>
+                <td className="px-3 py-2 text-ink-2"><EntityHoverCard type="customer" id={q.customer?.id}>{q.customer?.name ?? '—'}</EntityHoverCard></td>
                 <td className="px-3 py-2 text-right tabular-nums text-ink-2">{q.line_count}</td>
                 <td className="px-3 py-2 text-right tabular-nums text-ink-3">{q.discount_basis_points ? `${q.discount_basis_points / 100}%` : '—'}</td>
                 <td className="px-3 py-2 text-right tabular-nums font-medium text-ink">

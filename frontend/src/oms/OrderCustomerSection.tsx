@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { FileText, Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
@@ -8,6 +7,7 @@ import { CustomerPicker, type PickedCustomer } from '../customers/CustomerPicker
 import { orderCustomerChange } from './orderCustomer'
 import { customerName } from './salesOrderDisplay'
 import type { SalesOrder, UpdateSalesOrderInput } from './types'
+import { EntityLink } from '../entities/EntityLink'
 
 // The order's customer and the quote it came from. Changing the customer is
 // an edit: pick one, then Save (its addresses come along) or Cancel --
@@ -48,7 +48,7 @@ export function OrderCustomerSection({ token, order, onUpdate }: {
       {!editing ? (
         <div className="flex items-center gap-1.5">
           {order.customer_id ? (
-            <Link to={`/customers/${order.customer_id}`} className="text-accent hover:underline">{customerName(order)}</Link>
+            <EntityLink type="customer" id={order.customer_id} className="text-accent hover:underline">{customerName(order)}</EntityLink>
           ) : (
             <span className="text-ink">{customerName(order)}</span>
           )}
@@ -69,9 +69,9 @@ export function OrderCustomerSection({ token, order, onUpdate }: {
         </div>
       )}
       {order.quote_id && (
-        <Link to={`/quotes/${order.quote_id}`} className="inline-flex items-center gap-1 text-2xs text-accent hover:underline">
+        <EntityLink type="quote" id={order.quote_id} className="inline-flex items-center gap-1 text-2xs text-accent hover:underline">
           <FileText size={11} /> {t('detail.fromQuote')}
-        </Link>
+        </EntityLink>
       )}
     </div>
   )

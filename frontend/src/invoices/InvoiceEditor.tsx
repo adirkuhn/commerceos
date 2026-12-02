@@ -188,7 +188,7 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
                   <section aria-label={t('editor.customer')} className="space-y-2">
                     <SheetCaption>{t('editor.billTo')}</SheetCaption>
                     {draft.customer ? (
-                      <AddressBlock name={draft.customer.name}
+                      <AddressBlock name={draft.customer.name} customerId={draft.customer.id}
                         lines={draft.billTo.name === draft.customer.name
                           ? [draft.billTo.attention, draft.billTo.address_1, draft.billTo.address_2, [draft.billTo.postcode, draft.billTo.city].filter(Boolean).join(' '), draft.billTo.country]
                           : billingLines(customerFull)}

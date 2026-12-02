@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Download, FileText, Plus, Send, ShoppingCart, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import i18next from 'i18next'
@@ -57,6 +57,7 @@ function addDays(iso: string, days: number): string {
 }
 import type { PriceListRow } from '../pricelist/types'
 import type { SavedQuote } from './types'
+import { EntityLink } from '../entities/EntityLink'
 
 // A B2B quote, edited on its sheet as the customer will see it: lines at
 // the discounted price (each one can be typed over) and the total; the
@@ -322,7 +323,7 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
                 recipient={<section aria-label={t('sheet.quoteFor')}>
                   <SheetCaption>{t('sheet.quoteFor')}</SheetCaption>
                   {customer
-                    ? <AddressBlock name={customer.name} lines={billingLines(billing)} onChange={() => setCustomer(null)} />
+                    ? <AddressBlock name={customer.name} customerId={customer.id} lines={billingLines(billing)} onChange={() => setCustomer(null)} />
                     : <CustomerPicker token={token} value={null} onChange={setCustomer} />}
                 </section>}
                 meta={<>
@@ -430,7 +431,7 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
                 <p data-testid="quote-orders" className="text-2xs text-ink-3">
                   {t('convert.orders')}{' '}
                   {orders.data!.map((o, i) => (
-                    <span key={o.id}>{i > 0 && ', '}<Link to={`/sales-orders/${o.id}`} className="text-accent hover:underline">{orderLabel(o)}</Link></span>
+                    <span key={o.id}>{i > 0 && ', '}<EntityLink type="order" id={o.id} className="text-accent hover:underline">{orderLabel(o)}</EntityLink></span>
                   ))}
                 </p>
               )}

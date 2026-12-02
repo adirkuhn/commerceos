@@ -22,6 +22,7 @@ import { Money } from '../format/amountVisibility'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { apiErrorText } from '../api/apiErrorText'
 import { DraftOrderRows } from '../oms/drafts/DraftOrderRows'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 const PAGE_SIZE = 20
 
@@ -420,10 +421,10 @@ export default function SalesOrders() {
                   <MiniLegs order={o} />
                 </td>
                 <td className="px-3 py-2.5 max-w-[200px]">
-                  <p className="font-semibold text-ink truncate tabular-nums">#{o.number || o.external_order_id}</p>
+                  <p className="font-semibold text-ink truncate tabular-nums"><EntityHoverCard type="order" id={o.id}>#{o.number || o.external_order_id}</EntityHoverCard></p>
                   <p className="text-2xs text-ink-4 truncate">{formatDateTime(o.occurred_at)}</p>
                 </td>
-                <td className="px-3 py-2.5 text-ink-3 max-w-[220px] truncate">{customerName(o)}</td>
+                <td className="px-3 py-2.5 text-ink-3 max-w-[220px] truncate"><EntityHoverCard type="customer" id={o.customer_id}>{customerName(o)}</EntityHoverCard></td>
                 <td className="px-3 py-2.5 text-ink-3">{salesOrderSourceLabel(o.source)}</td>
                 <td className="px-3 py-2.5">
                   <div className="flex items-center gap-1.5 flex-wrap">
