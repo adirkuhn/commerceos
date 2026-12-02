@@ -276,7 +276,11 @@ type SalesOrderLineItem struct {
 	Name         string
 	SKUCode      string
 	Barcode      string
-	Quantity     int64
+	// ChannelReference is the sales channel's own reference for the item
+	// sold, as sent with the order (Bol: the offer's reference). Empty when
+	// the channel sent none.
+	ChannelReference string
+	Quantity         int64
 	// WeightGrams is the total weight of a weighed (per-kilo) line, which is
 	// always one package (Quantity 1). Nil for a unit line. A weight-pool
 	// SKU's stock is counted in grams, so this -- not Quantity -- is what
@@ -355,6 +359,10 @@ type SalesOrderLineItem struct {
 	// picking staff want the *current* one, not what it looked like at
 	// order time.
 	ProductID *string
+	// FeaturedMediaID is display-only like ProductID: the image picked on
+	// the SKU's variant, so picking shows that variant's image rather than
+	// the product's first. Nil when none is picked.
+	FeaturedMediaID *string
 }
 
 // DisplayNumber is the human-facing order reference.

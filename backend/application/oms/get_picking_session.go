@@ -119,6 +119,7 @@ func attachProductIDsForPicking(ctx context.Context, skuRepo skuFinderForPicking
 			return err
 		}
 		items[i].ProductID = &variant.ProductID
+		items[i].FeaturedMediaID = variant.FeaturedMediaID
 	}
 	return nil
 }

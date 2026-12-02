@@ -1244,6 +1244,19 @@ components:
           type: integer
           format: int64
           description: Total amount refunded against this line so far.
+        channel_reference:
+          type: string
+          description: >-
+            The sales channel's own reference for the item sold, as sent with
+            the order (Bol: the offer's reference). Empty when the channel
+            sent none.
+        featured_media_id:
+          type: string
+          nullable: true
+          description: >-
+            Display-only, set alongside product_id: the image picked on the
+            SKU's variant, to show instead of the product's first image.
+            Null when none is picked.
         product_id:
           type: string
           nullable: true

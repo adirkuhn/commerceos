@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { PickingSessionLineItem } from '../scanner/types'
 import { ProductThumb, ADMIN_THUMB } from '../pms/ProductThumb'
 import { SoldExpiryNote } from '../oms/SoldExpiryNote'
+import { ChannelReferenceNote } from '../oms/ChannelReferenceNote'
 import { usePackLineOrder, PACK_LINE_HIGHLIGHT_CLASS } from '../scanner/usePackLineOrder'
 import { useFlipList } from '../fulfillment/useFlipList'
 
@@ -52,11 +53,12 @@ export function PackLineItemList({ token, sessionId, lineItems, packedByLineItem
                 <CheckCircle size={18} className="text-success" />
               </div>
             ) : (
-              <ProductThumb token={token} productId={li.product_id} appearance={ADMIN_THUMB} />
+              <ProductThumb token={token} productId={li.product_id} mediaId={li.featured_media_id} appearance={ADMIN_THUMB} />
             )}
             <div className="flex-1 min-w-0">
               <p className={clsx('text-sm font-medium', done ? 'dark:text-green-300 text-success' : 'text-ink')}>{li.name}</p>
               <span className="text-2xs font-mono text-ink-4">{li.sku_code}</span>
+              <ChannelReferenceNote reference={li.channel_reference} />
               <SoldExpiryNote date={li.sold_expiry_date} />
             </div>
             <div className="text-right shrink-0">

@@ -21,6 +21,11 @@ describe('PackLineItemList', () => {
     expect(screen.getByText('Sold exp. 09/03/2027')).toBeInTheDocument()
   })
 
+  it("shows the channel's reference for the item, as Bol sent it", () => {
+    renderList([line({ channel_reference: 'SHELF-A3' })])
+    expect(screen.getByText('Ref. SHELF-A3')).toBeInTheDocument()
+  })
+
   it('shows no sold expiry for a line without one', () => {
     renderList([line()])
     expect(screen.queryByText(/Sold exp\./)).not.toBeInTheDocument()

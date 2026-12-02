@@ -349,6 +349,8 @@ func toGenSalesOrderLineItem(li omsDomain.SalesOrderLineItem) genoms.SalesOrderL
 		TotalExclTaxMinorUnits: &exclTax, TotalInclTaxMinorUnits: &inclTax,
 		RefundedQuantity: &li.RefundedQuantity, RefundedAmountMinorUnits: &li.RefundedAmountMinorUnits,
 		ProductId:            li.ProductID,
+		FeaturedMediaId:      li.FeaturedMediaID,
+		ChannelReference:     &li.ChannelReference,
 		SoldExpiryDate:       soldExpiryDate,
 		CostAtSaleMinorUnits: li.CostAtSaleMinorUnits, CogsMinorUnits: li.CogsMinorUnits,
 	}

@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ProductThumb, SCANNER_THUMB } from '../pms/ProductThumb'
+import { ChannelReferenceNote } from '../oms/ChannelReferenceNote'
 import type { PickingSessionLineItem } from './types'
 import type { ScanActivity } from './scanSessionActivity'
 
@@ -33,11 +34,12 @@ export function ScanSessionLineRow({ token, lineItem: li, doneQty, disabled, onC
       disabled={disabled}
       className={clsx('w-full flex items-center gap-3 rounded-xl bg-night-800 border border-night-700 px-3.5 py-3 text-left hover:border-accent transition-colors', highlightClass)}
     >
-      <ProductThumb token={token} productId={li.product_id} appearance={SCANNER_THUMB} title={li.name} />
+      <ProductThumb token={token} productId={li.product_id} mediaId={li.featured_media_id} appearance={SCANNER_THUMB} title={li.name} />
       {done && <Check size={16} className="text-green-400 shrink-0" />}
       <div className="flex-1 min-w-0">
         <p className="text-sm truncate">{li.name}</p>
         {li.sku_code && <p className="text-xs text-gray-400 truncate">{li.sku_code}</p>}
+        <ChannelReferenceNote reference={li.channel_reference} className="text-xs text-gray-400 truncate" />
         {children}
       </div>
       <p className={`text-sm font-medium shrink-0 ${done ? 'text-green-400' : 'text-gray-300'}`}>
