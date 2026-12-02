@@ -18,6 +18,7 @@ import (
 	appoms "github.com/adirkuhn/commerceos/application/oms"
 	apppms "github.com/adirkuhn/commerceos/application/pms"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
+	"github.com/adirkuhn/commerceos/domain/docsend"
 	"github.com/adirkuhn/commerceos/domain/documents"
 	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/events"
@@ -116,6 +117,8 @@ type Deps struct {
 	Reminders reminderBook
 	// Sends keeps how invoices were sent.
 	Sends sendBook
+	// QuoteSends keeps how quotes were sent; nil sends none.
+	QuoteSends docsend.Repository
 	// EInvoice writes an invoice's UBL file.
 	EInvoice EInvoicer
 	Renderer Renderer
@@ -331,6 +334,7 @@ func (s *Service) quoteDocument(ctx context.Context, id string) (documents.Docum
 	}
 	lang := string(shop.Language)
 	var to documents.Party
+	email := ""
 	if q.Customer != nil {
 		c, err := s.d.Customers.Execute(ctx, q.Customer.ID)
 		if err != nil {
@@ -340,8 +344,14 @@ func (s *Service) quoteDocument(ctx context.Context, id string) (documents.Docum
 		if c.Invoicing.Language != "" {
 			lang = c.Invoicing.Language
 		}
+		email = strings.TrimSpace(c.Billing.Email)
+		if email == "" {
+			email = strings.TrimSpace(c.Email)
+		}
 	}
-	return documents.FromQuote(*q, lines, to, lang, sender), nil
+	d := documents.FromQuote(*q, lines, to, lang, sender)
+	d.RecipientEmail = email
+	return d, nil
 }
 
 // quoteLines names each product line from the catalog, at its own VAT

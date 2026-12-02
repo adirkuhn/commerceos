@@ -12,6 +12,7 @@ vi.mock('../../invoices/api', () => ({
   listInvoices: vi.fn().mockResolvedValue([]), getInvoice: vi.fn(), createInvoice: vi.fn(), updateInvoice: vi.fn(),
   deleteInvoice: vi.fn(), issueInvoice: vi.fn(), invoicePayment: vi.fn(async () => ({ text: '', reference: '', workflow_id: null, workflow_name: 'Standard' })),
   listInvoiceReminders: vi.fn(async () => []), listInvoiceSends: vi.fn(async () => []),
+  previewInvoicePayment: vi.fn(async () => ({ text: '', reference: '', workflow_id: null, workflow_name: 'Standard' })),
 }))
 vi.mock('../../workflows/api', () => ({ listWorkflows: vi.fn(async () => []) }))
 vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn().mockResolvedValue([]) }))

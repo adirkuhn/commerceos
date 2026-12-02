@@ -1,0 +1,131 @@
+//go:build integration
+
+package repositories_test
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/adirkuhn/commerceos/domain/docsend"
+	"github.com/adirkuhn/commerceos/domain/quotes"
+	"github.com/adirkuhn/commerceos/infrastructure/repositories"
+	"github.com/adirkuhn/commerceos/internal/tenant"
+)
+
+// Runs as commerceos_app so RLS applies, like production.
+func TestQuoteSendRepo_Integration(t *testing.T) {
+	_, dsn := newIntegrationDBAndDSN(t)
+	db := newAppRoleDB(t, dsn)
+	quoteRepo, repo := repositories.NewQuoteRepo(db), repositories.NewQuoteSendRepo(db)
+	tenantA, ctxA := newTestTenant()
+	tenantB, ctxB := newTestTenant()
+	inA := func(fn func(ctx context.Context) error) { require.NoError(t, tenant.WithTenant(ctxA, db, fn)) }
+	now := time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC)
+
+	qA, qB := newQuote(t, tenantA, "A", quoteLine(1, 100)), newQuote(t, tenantB, "B", quoteLine(1, 100))
+	inA(func(ctx context.Context) error { return storeFinal(t, ctx, quoteRepo, qA) })
+	require.NoError(t, tenant.WithTenant(ctxB, db, func(ctx context.Context) error { return storeFinal(t, ctx, quoteRepo, qB) }))
+
+	manual, err := docsend.New(qA.ID, docsend.Request{Method: docsend.Manual}, "user-1", now)
+	require.NoError(t, err)
+	at := now.Add(time.Hour)
+	planned, err := docsend.New(qA.ID, docsend.Request{Method: docsend.Email, Recipients: []string{"a@example.com", "b.c+tag@example.com"},
+		Subject: "Quote", Body: "Hello", ScheduledFor: &at}, "user-1", now.Add(time.Second))
+	require.NoError(t, err)
+	later := now.Add(2 * time.Hour)
+	plannedB, err := docsend.New(qB.ID, docsend.Request{Method: docsend.Email, Recipients: []string{"b@example.com"}, Subject: "x", ScheduledFor: &later}, "", now)
+	require.NoError(t, err)
+
+	inA(func(ctx context.Context) error {
+		manual.TenantID, planned.TenantID = tenantA, tenantA
+		require.NoError(t, repo.Create(ctx, manual))
+		require.NoError(t, repo.Create(ctx, planned))
+		require.NotEmpty(t, planned.ID)
+
+		list, err := repo.List(ctx, qA.ID)
+		require.NoError(t, err)
+		require.Len(t, list, 2)
+		assert.Equal(t, docsend.Manual, list[0].Method)
+		assert.Equal(t, qA.ID, list[0].DocumentID)
+		assert.Empty(t, list[0].Recipients)
+		got, err := repo.Get(ctx, qA.ID, planned.ID)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"a@example.com", "b.c+tag@example.com"}, got.Recipients)
+		assert.Equal(t, "Hello", got.Body)
+		assert.True(t, got.Waiting())
+		_, err = repo.Get(ctx, qA.ID, "not-an-id")
+		assert.ErrorIs(t, err, docsend.ErrNotFound)
+
+		q, err := quoteRepo.FindByID(ctx, qA.ID)
+		require.NoError(t, err)
+		require.NotNil(t, q.SentAt, "read with the quote")
+		assert.Equal(t, now, *q.SentAt)
+		summaries, _, err := quoteRepo.List(ctx, quotes.ListFilter{Limit: 50})
+		require.NoError(t, err)
+		require.Len(t, summaries, 1)
+		require.NotNil(t, summaries[0].SentAt)
+		assert.Equal(t, now, *summaries[0].SentAt)
+		return nil
+	})
+	require.NoError(t, tenant.WithTenant(ctxB, db, func(ctx context.Context) error {
+		plannedB.TenantID = tenantB
+		require.NoError(t, repo.Create(ctx, plannedB))
+		list, err := repo.List(ctx, qA.ID)
+		require.NoError(t, err)
+		assert.Empty(t, list, "another shop's sends are invisible")
+		q, err := quoteRepo.FindByID(ctx, qB.ID)
+		require.NoError(t, err)
+		assert.Nil(t, q.SentAt, "a planned email is not sent yet")
+		return nil
+	}))
+
+	var due []docsend.Due
+	require.NoError(t, tenant.WithTenant(tenant.WithSuperAdmin(context.Background()), db, func(ctx context.Context) error {
+		list, err := repo.Due(ctx, at)
+		for _, d := range list {
+			if d.TenantID == tenantA || d.TenantID == tenantB {
+				due = append(due, d)
+			}
+		}
+		return err
+	}))
+	assert.Equal(t, []docsend.Due{{TenantID: tenantA, DocumentID: qA.ID, SendID: planned.ID}}, due, "only what is due by now")
+
+	inA(func(ctx context.Context) error {
+		planned.MarkSent(at)
+		require.NoError(t, repo.Update(ctx, planned))
+		got, err := repo.Get(ctx, qA.ID, planned.ID)
+		require.NoError(t, err)
+		assert.Empty(t, got.Recipients, "the email is forgotten once sent")
+		assert.Empty(t, got.Subject)
+		assert.Equal(t, at, *got.SentAt)
+		q, err := quoteRepo.FindByID(ctx, qA.ID)
+		require.NoError(t, err)
+		assert.Equal(t, at, *q.SentAt, "the latest send")
+
+		missing := *planned
+		missing.ID = "00000000-0000-4000-8000-000000000000"
+		assert.ErrorIs(t, repo.Update(ctx, &missing), docsend.ErrNotFound)
+		return nil
+	})
+	assert.Error(t, tenant.WithTenant(ctxA, db, func(ctx context.Context) error {
+		return db.WithContext(ctx).Exec(`INSERT INTO quote_sends (tenant_id, quote_id, method, recipients, sent_at) VALUES (?, ?, 'email', '{x@example.com}', now())`,
+			tenantA, qA.ID).Error
+	}), "a sent email keeps no addresses")
+	assert.Error(t, tenant.WithTenant(ctxA, db, func(ctx context.Context) error {
+		return db.WithContext(ctx).Exec(`INSERT INTO quote_sends (tenant_id, quote_id, method, scheduled_for) VALUES (?, ?, 'manual', now())`,
+			tenantA, qA.ID).Error
+	}), "marking as sent is not planned")
+
+	inA(func(ctx context.Context) error {
+		require.NoError(t, quoteRepo.Delete(ctx, qA.ID))
+		list, err := repo.List(ctx, qA.ID)
+		require.NoError(t, err)
+		assert.Empty(t, list, "a deleted quote takes its sends along")
+		return nil
+	})
+}

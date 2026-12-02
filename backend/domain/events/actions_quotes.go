@@ -13,5 +13,9 @@ var (
 	QuoteDeleted = defineAction("quotes.quote.deleted",
 		"A saved B2B quote was deleted. data: number, reference_text.")
 	QuoteSent = defineAction("quotes.quote.sent",
-		"A final B2B quote was emailed with its PDF (to whom is not recorded). data: number.")
+		"A final B2B quote went to its customer: emailed with its PDF (now or as planned), or marked as sent by the shop (to whom is not recorded). data: number, method, planned.")
+	QuoteSendScheduled = defineAction("quotes.quote.send_scheduled",
+		"A final B2B quote's email was planned for later (to whom is not recorded). data: number.")
+	QuoteSendCancelled = defineAction("quotes.quote.send_cancelled",
+		"A planned email of a B2B quote was cancelled before it went out. data: number.")
 )

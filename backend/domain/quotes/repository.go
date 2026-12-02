@@ -17,8 +17,10 @@ type Summary struct {
 	DiscountBasisPoints int
 	LineCount           int
 	TotalMinorUnits     int64
-	CreatedAt           time.Time
-	UpdatedAt           time.Time
+	// SentAt is when the quote last went to its customer; nil when never.
+	SentAt    *time.Time
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 type ListFilter struct {

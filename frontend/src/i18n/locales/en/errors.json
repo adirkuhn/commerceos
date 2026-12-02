@@ -620,5 +620,19 @@
   "BOL_DUPLICATE_EAN": "Another variant of this product already goes to Bol under this EAN.",
   "BOL_VARIANTS_FAILED": "Some variants could not be pushed to Bol; the others were.",
   "BOL_REFERENCE_TOO_LONG": "The Bol reference can be at most 100 characters.",
-  "BOL_INVALID_CUSTOM_PRICE": "The Bol price must be more than zero."
+  "BOL_INVALID_CUSTOM_PRICE": "The Bol price must be more than zero.",
+  "DOCUMENT_SEND_METHOD": "Choose how to send it: by email, or mark it as sent.",
+  "DOCUMENT_SEND_NO_RECIPIENT": "Add an email address to send it to.",
+  "DOCUMENT_SEND_INVALID_RECIPIENT": "Each email address must be valid and given once.",
+  "DOCUMENT_SEND_TOO_MANY_RECIPIENTS": "It can be emailed to at most 10 addresses at once.",
+  "DOCUMENT_SEND_SUBJECT": "The email needs a subject of one line, at most 200 characters.",
+  "DOCUMENT_SEND_MESSAGE_TOO_LONG": "The message can be at most 10,000 characters.",
+  "DOCUMENT_SEND_TIME": "Pick a time from now up to a year ahead.",
+  "DOCUMENT_SEND_NOT_WAITING": "This email was already sent or cancelled.",
+  "DOCUMENT_SEND_NOT_FOUND": "This planned email no longer exists.",
+  "BULK_EMPTY": "Select at least one.",
+  "BULK_TOO_MANY": "Select at most 200 at a time.",
+  "BULK_NO_EMAIL": "No email address to send it to.",
+  "BULK_NO_PDF": "None of the selected could be printed.",
+  "BULK_NOT_DRAFT": "Only a draft can be deleted this way."
 }

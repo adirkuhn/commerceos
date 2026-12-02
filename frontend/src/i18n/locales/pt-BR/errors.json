@@ -620,5 +620,19 @@
   "BOL_DUPLICATE_EAN": "Outra variante deste produto já vai para o Bol com este EAN.",
   "BOL_VARIANTS_FAILED": "Algumas variantes não puderam ir para o Bol; as outras foram.",
   "BOL_REFERENCE_TOO_LONG": "A referência do Bol pode ter no máximo 100 caracteres.",
-  "BOL_INVALID_CUSTOM_PRICE": "O preço no Bol deve ser maior que zero."
+  "BOL_INVALID_CUSTOM_PRICE": "O preço no Bol deve ser maior que zero.",
+  "DOCUMENT_SEND_METHOD": "Escolha como enviar: por e-mail, ou marque como enviado.",
+  "DOCUMENT_SEND_NO_RECIPIENT": "Adicione um endereço de e-mail para enviar.",
+  "DOCUMENT_SEND_INVALID_RECIPIENT": "Cada endereço de e-mail deve ser válido e informado uma vez.",
+  "DOCUMENT_SEND_TOO_MANY_RECIPIENTS": "Pode ser enviado para no máximo 10 endereços de uma vez.",
+  "DOCUMENT_SEND_SUBJECT": "O e-mail precisa de um assunto de uma linha, com no máximo 200 caracteres.",
+  "DOCUMENT_SEND_MESSAGE_TOO_LONG": "A mensagem pode ter no máximo 10.000 caracteres.",
+  "DOCUMENT_SEND_TIME": "Escolha um horário a partir de agora até um ano à frente.",
+  "DOCUMENT_SEND_NOT_WAITING": "Este e-mail já foi enviado ou cancelado.",
+  "DOCUMENT_SEND_NOT_FOUND": "Este e-mail agendado não existe mais.",
+  "BULK_EMPTY": "Selecione pelo menos um.",
+  "BULK_TOO_MANY": "Selecione no máximo 200 de cada vez.",
+  "BULK_NO_EMAIL": "Sem endereço de e-mail para enviar.",
+  "BULK_NO_PDF": "Nenhum dos selecionados pôde ser impresso.",
+  "BULK_NOT_DRAFT": "Somente um rascunho pode ser excluído assim."
 }

@@ -89,7 +89,10 @@ type Quote struct {
 	CurrencyCode string
 	Lines        []Line
 	// LayoutID is the layout it prints in; nil is the shop's default.
-	LayoutID  *string
+	LayoutID *string
+	// SentAt is when the quote last went to its customer (read from its
+	// sends); nil when it never did.
+	SentAt    *time.Time
 	CreatedBy string
 	CreatedAt time.Time
 	UpdatedAt time.Time

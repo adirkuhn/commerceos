@@ -58,6 +58,112 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /quotes/bulk/send:
+    post:
+      operationId: bulkSendQuotes
+      summary: Email the selected quotes to their customers
+      description: >
+        Each goes with the standard email in its language to the customer's address; one without an address is BULK_NO_EMAIL, and a draft is QUOTE_IS_DRAFT unless finalise_drafts makes it final first. Each quote is handled on its own; one that cannot be is
+        reported with its error code and the rest go on. At most 200
+        quotes (422 BULK_TOO_MANY); none is 422 BULK_EMPTY.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuoteBulkInput' }
+      responses:
+        '200':
+          description: what was done with each quote, in the order given
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuoteBulkResponse' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /quotes/bulk/mark-sent:
+    post:
+      operationId: bulkMarkQuotesSent
+      summary: Record the selected quotes as sent by the shop itself
+      description: >
+        A draft is QUOTE_IS_DRAFT unless finalise_drafts makes it final first. Each quote is handled on its own; one that cannot be is
+        reported with its error code and the rest go on. At most 200
+        quotes (422 BULK_TOO_MANY); none is 422 BULK_EMPTY.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuoteBulkInput' }
+      responses:
+        '200':
+          description: what was done with each quote, in the order given
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuoteBulkResponse' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /quotes/bulk/finalise:
+    post:
+      operationId: bulkFinaliseQuotes
+      summary: Make the selected drafts final
+      description: >
+        Each takes the shop's next number; a final quote is QUOTE_ALREADY_FINAL, an empty one QUOTE_EMPTY. Each quote is handled on its own; one that cannot be is
+        reported with its error code and the rest go on. At most 200
+        quotes (422 BULK_TOO_MANY); none is 422 BULK_EMPTY.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuoteBulkInput' }
+      responses:
+        '200':
+          description: what was done with each quote, in the order given
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuoteBulkResponse' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /quotes/bulk/delete:
+    post:
+      operationId: bulkDeleteQuotes
+      summary: Delete the selected drafts
+      description: >
+        Final quotes are kept (BULK_NOT_DRAFT). Each quote is handled on its own; one that cannot be is
+        reported with its error code and the rest go on. At most 200
+        quotes (422 BULK_TOO_MANY); none is 422 BULK_EMPTY.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuoteBulkInput' }
+      responses:
+        '200':
+          description: what was done with each quote, in the order given
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuoteBulkResponse' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /quotes/bulk/pdf:
+    post:
+      operationId: bulkQuotePdfs
+      summary: The selected quotes' PDFs in one zip file
+      description: >
+        Each PDF is named as it is on its own. Quotes that could not be
+        printed are left out and named, comma-separated, in the
+        X-Quotes-Left-Out header; 422 BULK_NO_PDF when none could be. At
+        most 200 quotes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuoteBulkInput' }
+      responses:
+        '200':
+          description: the zip file; Content-Disposition names it.
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        '422': { $ref: '#/components/responses/Error' }
+
   /quotes/{id}:
     get:
       operationId: getQuote
@@ -136,23 +242,78 @@ paths:
   /quotes/{id}/send:
     post:
       operationId: sendQuote
-      summary: Email a final quote with its PDF attached
+      summary: Send a final quote, now or later, or mark it as sent
       description: >
-        Sent as the shop. 422 QUOTE_IS_DRAFT for a draft,
-        DOCUMENT_INVALID_RECIPIENT or DOCUMENT_SUBJECT_REQUIRED; 502 when
-        the mail server refuses it.
+        method email emails the PDF to each address, as the shop, through
+        its own email connection, else the platform's; with scheduled_for
+        it waits until then. method manual records that the shop sent it
+        itself. 422 QUOTE_IS_DRAFT for a draft, DOCUMENT_SEND_* for a
+        refused request; 502 when the mail server refuses it.
       parameters:
         - $ref: '#/components/parameters/id'
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/SendInput' }
+            schema: { $ref: '#/components/schemas/QuoteSendInput' }
       responses:
-        '204': { description: sent }
+        '201':
+          description: sent, planned or marked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuoteSendResponse' }
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         '502': { $ref: '#/components/responses/Error' }
+
+  /quotes/{id}/sends:
+    get:
+      operationId: listQuoteSends
+      summary: How the quote was (or will be) sent, oldest first
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuoteSendListResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /quotes/{id}/sends/{sendId}:
+    delete:
+      operationId: cancelQuoteSend
+      summary: Cancel a planned email before it goes out
+      description: 409 DOCUMENT_SEND_NOT_WAITING once it was sent or cancelled.
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - { name: sendId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: cancelled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuoteSendResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /quotes/{id}/email:
+    get:
+      operationId: getQuoteEmail
+      summary: The email the quote is sent with unless changed
+      description: >
+        The customer's address and the standard subject and message in the
+        quote's language. 422 QUOTE_IS_DRAFT for a draft.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentEmailResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 
   /quotes/{id}/stock-check:
     get:
@@ -287,13 +448,91 @@ components:
         unit_price_minor_units: { type: integer, format: int64 }
         line_total_minor_units: { type: integer, format: int64 }
 
-    SendInput:
+    QuoteSendInput:
       type: object
-      required: [to, subject]
+      required: [method]
       properties:
-        to: { type: string, maxLength: 320, description: One email address. }
+        method: { type: string, enum: [email, manual] }
+        recipients:
+          type: array
+          maxItems: 10
+          items: { type: string, maxLength: 320 }
+          description: For email, one or more plain addresses.
         subject: { type: string, maxLength: 200 }
-        message: { type: string, maxLength: 10000, description: Plain text; blank lines start a new paragraph. }
+        body: { type: string, maxLength: 10000, description: Plain text; blank lines start a new paragraph. }
+        scheduled_for: { type: string, format: date-time, nullable: true, description: Send the email then instead of now (within a year). }
+
+    QuoteSend:
+      type: object
+      required: [id, method, scheduled_for, sent_at, cancelled_at, waiting, created_at]
+      properties:
+        id: { type: string }
+        method: { type: string, enum: [email, manual] }
+        scheduled_for: { type: string, format: date-time, nullable: true }
+        sent_at: { type: string, format: date-time, nullable: true }
+        cancelled_at: { type: string, format: date-time, nullable: true }
+        waiting: { type: boolean, description: A planned email not sent or cancelled yet. }
+        recipients:
+          type: array
+          items: { type: string }
+          description: Kept only while a planned email waits.
+        created_at: { type: string, format: date-time }
+
+    QuoteSendResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/QuoteSend' }
+        error: { nullable: true }
+
+    QuoteSendListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/QuoteSend' }
+        error: { nullable: true }
+
+    DocumentEmail:
+      type: object
+      required: [to, subject, body, language]
+      properties:
+        to:
+          type: array
+          items: { type: string }
+        subject: { type: string }
+        body: { type: string }
+        language: { type: string }
+
+    DocumentEmailResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/DocumentEmail' }
+        error: { nullable: true }
+
+    QuoteBulkInput:
+      type: object
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          items: { type: string }
+        finalise_drafts: { type: boolean, description: "send and mark-sent: make the drafts among them final first" }
+
+    QuoteBulkOutcome:
+      type: object
+      required: [id, ok]
+      properties:
+        id: { type: string }
+        ok: { type: boolean }
+        error_code: { type: string, description: why the quote was not handled }
+
+    QuoteBulkResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/QuoteBulkOutcome' }
 
     QuoteCustomer:
       type: object
@@ -305,7 +544,7 @@ components:
 
     QuoteSummary:
       type: object
-      required: [id, number, reference, reference_text, quote_date, valid_until, customer, currency_code, discount_basis_points, line_count, total_minor_units, created_at, updated_at]
+      required: [id, number, reference, reference_text, quote_date, valid_until, customer, currency_code, discount_basis_points, line_count, total_minor_units, sent_at, created_at, updated_at]
       properties:
         id: { type: string }
         number: { type: integer, format: int64, nullable: true, description: Null while the quote is a draft. }
@@ -320,6 +559,7 @@ components:
         discount_basis_points: { type: integer }
         line_count: { type: integer }
         total_minor_units: { type: integer, format: int64 }
+        sent_at: { type: string, format: date-time, nullable: true, description: When the quote last went to its customer; null when never. }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
 

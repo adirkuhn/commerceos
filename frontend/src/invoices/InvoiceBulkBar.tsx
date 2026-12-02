@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { CircleCheck, Download, Mail, MailCheck, Trash2, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import i18next from 'i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { Dialog } from '../components/common/Dialog'
 import { useConfirm } from '../components/common/useConfirm'
 import { downloadBlob } from '../newsletter/download'
+import { BulkSummaryDialog, bulkReason as reason, type BulkSkipped } from '../documents/BulkSummaryDialog'
 import { bulkInvoicePdfs, bulkInvoices } from './api'
 import type { BulkAction, BulkOutcome, Invoice } from './types'
 
@@ -16,11 +16,7 @@ const BTN = 'flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mediu
 interface Summary {
   action: BulkAction | 'pdf'
   done: number
-  skipped: { id: string; label: string; reason: string }[]
-}
-
-function reason(code: string | undefined): string {
-  return code && i18next.exists(`errors:${code}`) ? i18next.t(`errors:${code}` as 'errors:INTERNAL') : i18next.t('errors:INTERNAL')
+  skipped: BulkSkipped[]
 }
 
 // The bar over the invoice list while invoices are selected (onDone: an
@@ -120,7 +116,10 @@ export function InvoiceBulkBar({ token, selected, onDone, onClear, onOpen }: {
         <SendDialog count={count} drafts={drafts} external={external} onCancel={() => setSending(false)}
           onSend={attachUbl => { setSending(false); void run('send', { attach_ubl: attachUbl, issue_drafts: true }) }} />
       )}
-      {summary && <SummaryDialog summary={summary} onClose={() => { setSummary(null); onClear() }} onOpen={id => { setSummary(null); onClear(); onOpen(id) }} />}
+      {summary && (
+        <BulkSummaryDialog title={t(`bulk.done.${summary.action}`, { count: summary.done })} skippedTitle={t('bulk.skipped', { count: summary.skipped.length })}
+          skipped={summary.skipped} onClose={() => { setSummary(null); onClear() }} onOpen={id => { setSummary(null); onClear(); onOpen(id) }} />
+      )}
     </div>
   )
 }
@@ -146,33 +145,6 @@ function SendDialog({ count, drafts, external, onCancel, onSend }: {
           <button type="button" onClick={() => onSend(ubl)} className="px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-accent-solid hover:bg-accent-solid-hover">
             {t('bulk.sendConfirm', { count })}
           </button>
-        </div>
-      </div>
-    </Dialog>
-  )
-}
-
-function SummaryDialog({ summary, onClose, onOpen }: { summary: Summary; onClose: () => void; onOpen: (id: string) => void }) {
-  const { t } = useTranslation(['invoices', 'common'])
-  return (
-    <Dialog onClose={onClose}>
-      <div className="w-full max-w-md rounded-xl bg-raised border border-line shadow-2xl p-5 space-y-3">
-        <h3 className="text-sm font-semibold text-ink">{t(`bulk.done.${summary.action}`, { count: summary.done })}</h3>
-        {summary.skipped.length > 0 && (
-          <>
-            <p className="text-xs text-ink-3">{t('bulk.skipped', { count: summary.skipped.length })}</p>
-            <ul className="max-h-64 overflow-auto divide-y divide-line/60 rounded-lg border border-line">
-              {summary.skipped.map(s => (
-                <li key={s.id} className="px-3 py-2 text-xs">
-                  <button type="button" onClick={() => onOpen(s.id)} className="font-medium text-accent hover:underline text-left">{s.label}</button>
-                  <p className="text-ink-3">{s.reason}</p>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-        <div className="flex justify-end pt-1">
-          <button type="button" onClick={onClose} className="px-3 py-1.5 rounded-lg text-xs font-medium bg-fill text-ink-2 hover:bg-hover">{t('common:actions.close')}</button>
         </div>
       </div>
     </Dialog>

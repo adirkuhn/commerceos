@@ -35,6 +35,8 @@ export interface SavedQuoteSummary {
   discount_basis_points: number
   line_count: number
   total_minor_units: number
+  // When the quote last went to its customer; null when never.
+  sent_at: string | null
   created_at: string
   updated_at: string
 }
@@ -97,6 +99,36 @@ export interface QuoteStockCheckLine {
 export interface QuoteStockCheck {
   lines: QuoteStockCheckLine[]
   has_shortfall: boolean
+}
+
+// How a quote was (or will be) sent.
+export interface QuoteSend {
+  id: string
+  method: 'email' | 'manual'
+  scheduled_for: string | null
+  sent_at: string | null
+  cancelled_at: string | null
+  // A planned email not sent or cancelled yet.
+  waiting: boolean
+  // Kept only while a planned email waits.
+  recipients?: string[]
+  created_at: string
+}
+
+// The email a quote goes with unless changed.
+export interface QuoteEmail {
+  to: string[]
+  subject: string
+  body: string
+  language: string
+}
+
+export type QuoteBulkAction = 'send' | 'mark-sent' | 'finalise' | 'delete'
+
+export interface QuoteBulkOutcome {
+  id: string
+  ok: boolean
+  error_code?: string
 }
 
 export interface ConvertQuoteResult {

@@ -6,14 +6,11 @@
 package invoicebulk
 
 import (
-	"archive/zip"
-	"bytes"
 	"context"
 	"fmt"
-	"path"
-	"strings"
 	"time"
 
+	"github.com/adirkuhn/commerceos/application/bulkzip"
 	appdocuments "github.com/adirkuhn/commerceos/application/documents"
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	"github.com/adirkuhn/commerceos/domain/invoices"
@@ -116,35 +113,27 @@ func (s *Service) Delete(ctx context.Context, ids []string) ([]invoices.BulkOutc
 // on its own (a repeated name gets a counter). Invoices that could not be
 // printed are reported and left out; when none could, there is no file.
 func (s *Service) PDFs(ctx context.Context, ids []string) (*appdocuments.File, []invoices.BulkOutcome, error) {
-	var buf bytes.Buffer
-	zw := zip.NewWriter(&buf)
-	names := map[string]int{}
-	added := 0
-	outcomes, err := s.each(ids, func(id string) error {
-		f, err := s.docs.InvoicePDF(ctx, id)
-		if err != nil {
-			return err
-		}
-		w, err := zw.Create(uniqueName(names, f.Name))
-		if err != nil {
-			return err
-		}
-		if _, err := w.Write(f.Data); err != nil {
-			return err
-		}
-		added++
-		return nil
-	})
-	if err != nil {
+	if _, err := invoices.BulkIDs(ids); err != nil {
 		return nil, nil, err
 	}
-	if err := zw.Close(); err != nil {
+	data, outcomes, err := bulkzip.Zip(ids, func(id string) (*bulkzip.File, error) {
+		f, err := s.docs.InvoicePDF(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		return &bulkzip.File{Name: f.Name, Data: f.Data}, nil
+	})
+	if err != nil {
 		return nil, nil, fmt.Errorf("invoicePDFs: %w", err)
 	}
-	if added == 0 {
-		return nil, outcomes, nil
+	out := make([]invoices.BulkOutcome, len(outcomes))
+	for i, o := range outcomes {
+		out[i] = invoices.BulkOutcome{InvoiceID: o.ID, Err: o.Err}
 	}
-	return &appdocuments.File{Name: fmt.Sprintf("invoices-%s.zip", s.now().Format("2006-01-02")), Data: buf.Bytes()}, outcomes, nil
+	if data == nil {
+		return nil, out, nil
+	}
+	return &appdocuments.File{Name: fmt.Sprintf("invoices-%s.zip", s.now().Format("2006-01-02")), Data: data}, out, nil
 }
 
 func (s *Service) issueIfDraft(ctx context.Context, id string, issue bool) error {
@@ -173,16 +162,4 @@ func (s *Service) each(ids []string, do func(id string) error) ([]invoices.BulkO
 		out[i] = invoices.BulkOutcome{InvoiceID: id, Err: do(id)}
 	}
 	return out, nil
-}
-
-// uniqueName is name, or name with a counter before its extension when
-// already used.
-func uniqueName(used map[string]int, name string) string {
-	used[name]++
-	n := used[name]
-	if n == 1 {
-		return name
-	}
-	ext := path.Ext(name)
-	return fmt.Sprintf("%s-%d%s", strings.TrimSuffix(name, ext), n, ext)
 }

@@ -108,5 +108,50 @@
     "failed": "The VAT rate could not be added.",
     "cancel": "Cancel",
     "add": "Add"
+  },
+  "sendForm": {
+    "how": "How to send it",
+    "notYet": "Not available yet",
+    "to": "To",
+    "address": "Email address {{n}}",
+    "addAddress": "Add an address",
+    "removeAddress": "Remove address {{n}}",
+    "subject": "Subject",
+    "message": "Message",
+    "placeholders": "You can use {{names}}; they are filled in when the email goes out.",
+    "preview": "As the customer gets it",
+    "when": "When",
+    "now": "Now",
+    "later": "Later, at",
+    "at": "Send at",
+    "cancel": "Cancel",
+    "busy": "Working…",
+    "sendNow": "Send now",
+    "plan": "Plan the email",
+    "markSent": "Mark as sent",
+    "loadFailed": "The email could not be loaded.",
+    "method": {
+      "email": "Send by email",
+      "emailText": "The PDF goes along as an attachment.",
+      "peppol": "Send via Peppol",
+      "peppolText": "Straight into the customer's accounting software.",
+      "manual": "Mark as sent",
+      "manualText": "You send it yourself; it is only recorded here."
+    },
+    "manualText": "It is recorded as sent today; nothing is emailed.",
+    "failed": "It could not be sent.",
+    "sent": "Sent",
+    "planned": "Email planned",
+    "marked": "Marked as sent"
+  },
+  "sends": {
+    "title": "Sending",
+    "emailed": "Emailed {{when}}",
+    "emailedUbl": "Emailed with UBL {{when}}",
+    "marked": "Marked as sent {{when}}",
+    "planned": "Planned for {{when}} to {{to}}",
+    "cancelled": "Planned email cancelled {{when}}",
+    "cancel": "Cancel",
+    "cancelFailed": "The planned email could not be cancelled."
   }
 }

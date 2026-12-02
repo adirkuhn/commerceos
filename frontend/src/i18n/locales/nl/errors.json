@@ -620,5 +620,19 @@
   "BOL_DUPLICATE_EAN": "Een andere variant van dit product gaat al onder deze EAN naar Bol.",
   "BOL_VARIANTS_FAILED": "Sommige varianten konden niet naar Bol; de andere wel.",
   "BOL_REFERENCE_TOO_LONG": "De Bol-referentie mag hoogstens 100 tekens lang zijn.",
-  "BOL_INVALID_CUSTOM_PRICE": "De Bol-prijs moet meer dan nul zijn."
+  "BOL_INVALID_CUSTOM_PRICE": "De Bol-prijs moet meer dan nul zijn.",
+  "DOCUMENT_SEND_METHOD": "Kies hoe je het verstuurt: per e-mail, of markeer het als verstuurd.",
+  "DOCUMENT_SEND_NO_RECIPIENT": "Voeg een e-mailadres toe om het naar te sturen.",
+  "DOCUMENT_SEND_INVALID_RECIPIENT": "Elk e-mailadres moet geldig zijn en één keer voorkomen.",
+  "DOCUMENT_SEND_TOO_MANY_RECIPIENTS": "Het kan naar ten hoogste 10 adressen tegelijk worden gemaild.",
+  "DOCUMENT_SEND_SUBJECT": "De e-mail heeft een onderwerp nodig van één regel, ten hoogste 200 tekens.",
+  "DOCUMENT_SEND_MESSAGE_TOO_LONG": "Het bericht kan ten hoogste 10.000 tekens lang zijn.",
+  "DOCUMENT_SEND_TIME": "Kies een tijd vanaf nu tot een jaar vooruit.",
+  "DOCUMENT_SEND_NOT_WAITING": "Deze e-mail is al verstuurd of geannuleerd.",
+  "DOCUMENT_SEND_NOT_FOUND": "Deze geplande e-mail bestaat niet meer.",
+  "BULK_EMPTY": "Selecteer er ten minste één.",
+  "BULK_TOO_MANY": "Selecteer er ten hoogste 200 tegelijk.",
+  "BULK_NO_EMAIL": "Geen e-mailadres om het naar te sturen.",
+  "BULK_NO_PDF": "Geen van de geselecteerde kon worden afgedrukt.",
+  "BULK_NOT_DRAFT": "Alleen een concept kan zo worden verwijderd."
 }

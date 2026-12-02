@@ -159,7 +159,7 @@ func setup(t *testing.T, change ...func(*appdocuments.Deps)) fixture {
 		Catalog:  stubCatalog{{ProductID: "p-1", SKUID: "s-1", ProductName: "Feijão", VariantName: "1 kg", TaxRateBasisPoints: 900}},
 		VATCodes: stubCodes{{ID: "v9", RateBasisPoints: 900}, {ID: "v21", RateBasisPoints: 2100}},
 		Customers: stubCustomers{"c-1": {ID: "c-1", FirstName: "Jan", LastName: "Voorbeeld",
-			Billing:   customersDomain.Address{Company: "Beispiel GmbH", FirstName: "Jan", LastName: "Voorbeeld", Address1: "Marktplatz 2", Postcode: "10115", City: "Berlin"},
+			Billing:   customersDomain.Address{Company: "Beispiel GmbH", FirstName: "Jan", LastName: "Voorbeeld", Address1: "Marktplatz 2", Postcode: "10115", City: "Berlin", Email: "billing@example.com"},
 			Invoicing: customersDomain.Invoicing{Language: "pt-BR"}}},
 		Company: stubCompany{}, Shop: stubShop{},
 		Layouts: stubLayouts{{ID: "l-order", Kind: layouts.KindOrder, IsDefault: true}, {ID: "l-invoice", Kind: layouts.KindInvoice, IsDefault: true},

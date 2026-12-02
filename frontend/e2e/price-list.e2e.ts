@@ -60,7 +60,8 @@ test('price list: discounted prices and a B2B quote exported as CSV', async ({ p
     await expect(page.getByTestId('quote-total')).toContainText('€105.00')
 
     const downloadPromise = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Export CSV' }).click()
+    await page.getByRole('button', { name: 'Download' }).click()
+    await page.getByRole('menuitem', { name: 'CSV file' }).click()
     const download = await downloadPromise
     expect(download.suggestedFilename()).toMatch(/^quote-\d{4}-\d{2}-\d{2}\.csv$/)
     const csv = (await readFile(await download.path())).toString('utf8').replace(/^﻿/, '')

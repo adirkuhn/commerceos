@@ -17,7 +17,9 @@ import (
 	genquotes "github.com/adirkuhn/commerceos/api/quotes"
 	appdocuments "github.com/adirkuhn/commerceos/application/documents"
 	appquotes "github.com/adirkuhn/commerceos/application/quotes"
+	"github.com/adirkuhn/commerceos/domain/bulk"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
+	"github.com/adirkuhn/commerceos/domain/docsend"
 	"github.com/adirkuhn/commerceos/domain/layouts"
 	"github.com/adirkuhn/commerceos/domain/quotes"
 	handler "github.com/adirkuhn/commerceos/infrastructure/handlers/quotes"
@@ -53,7 +55,11 @@ type stubs struct {
 	listOut      *appquotes.ListQuotesResult
 	err          error
 	deleteCall   bool
-	gotSend      appdocuments.SendInput
+	gotSend      docsend.Request
+	gotIDs       []string
+	gotFinalise  bool
+	bulkOut      []bulk.Outcome
+	zip          *appdocuments.File
 }
 
 func (s *stubs) Create(_ context.Context, in quotes.Input) (*quotes.Quote, error) {
@@ -99,9 +105,56 @@ func (s docStub) QuotePDF(_ context.Context, id string) (*appdocuments.File, err
 	return &appdocuments.File{Name: "offerte-Q-0007.pdf", Data: []byte("%PDF-q")}, nil
 }
 
-func (s docStub) SendQuote(_ context.Context, id string, in appdocuments.SendInput) error {
+func (s docStub) DocumentEmail(_ context.Context, _ appdocuments.SendKind, id string) (*appdocuments.DocumentEmail, error) {
+	s.gotID = id
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &appdocuments.DocumentEmail{Subject: "Offerte Q-0007", Body: "Beste Jan,", Language: "nl"}, nil
+}
+
+func (s docStub) SendDocument(_ context.Context, _ appdocuments.SendKind, id string, in docsend.Request) (*docsend.Send, error) {
 	s.gotID, s.gotSend = id, in
-	return s.err
+	if s.err != nil {
+		return nil, s.err
+	}
+	return docsend.New(id, in, "", stamp)
+}
+
+func (s docStub) DocumentSends(_ context.Context, _ appdocuments.SendKind, id string) ([]docsend.Send, error) {
+	s.gotID = id
+	return []docsend.Send{{ID: "s-1", Method: docsend.Manual, SentAt: &stamp, CreatedAt: stamp}}, s.err
+}
+
+func (s docStub) CancelDocumentSend(_ context.Context, _ appdocuments.SendKind, id, sendID string) (*docsend.Send, error) {
+	s.gotID = id + "/" + sendID
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &docsend.Send{ID: sendID, Method: docsend.Email, CancelledAt: &stamp, CreatedAt: stamp}, nil
+}
+
+type bulkStub struct{ *stubs }
+
+func (s bulkStub) run(ids []string, finalise bool) ([]bulk.Outcome, error) {
+	s.gotIDs, s.gotFinalise = ids, finalise
+	return s.bulkOut, s.err
+}
+func (s bulkStub) Send(_ context.Context, ids []string, f bool) ([]bulk.Outcome, error) {
+	return s.run(ids, f)
+}
+func (s bulkStub) MarkSent(_ context.Context, ids []string, f bool) ([]bulk.Outcome, error) {
+	return s.run(ids, f)
+}
+func (s bulkStub) Finalise(_ context.Context, ids []string) ([]bulk.Outcome, error) {
+	return s.run(ids, false)
+}
+func (s bulkStub) Delete(_ context.Context, ids []string) ([]bulk.Outcome, error) {
+	return s.run(ids, false)
+}
+func (s bulkStub) PDFs(_ context.Context, ids []string) (*appdocuments.File, []bulk.Outcome, error) {
+	s.gotIDs = ids
+	return s.zip, s.bulkOut, s.err
 }
 
 func (s finalStub) Execute(ctx context.Context, id string) (*quotes.Quote, error) {
@@ -141,6 +194,7 @@ func newRouter(t *testing.T, s *stubs) *gin.Engine {
 	genquotes.RegisterHandlers(g, handler.NewHandler(handler.UseCases{
 		Create: createStub{s}, Update: updateStub{s}, Get: getStub{s}, List: listStub{s}, Delete: deleteStub{s},
 		CheckStock: stockStub{s}, Convert: convertStub{s}, Finalise: finalStub{s}, Documents: docStub{s},
+		Bulk: bulkStub{s},
 	}))
 	return r
 }
@@ -168,7 +222,7 @@ const validBody = `{"reference_text":"Restaurant Sabor","quote_date":"2026-10-20
 
 const sampleJSON = `{"id":"` + quoteID + `","number":7,"reference":"Q-0007","reference_text":"Restaurant Sabor","quote_date":"2026-10-23","valid_until":null,"prices_include_tax":true,"layout_id":null,"customer":null,"currency_code":"EUR",
 	"discount_basis_points":3000,"line_count":1,"total_minor_units":87100,
-	"created_at":"2026-10-23T10:00:00Z","updated_at":"2026-10-23T10:00:00Z",
+	"sent_at":null,"created_at":"2026-10-23T10:00:00Z","updated_at":"2026-10-23T10:00:00Z",
 	"lines":[{"product_id":"` + prodID + `","sku_id":"` + skuID + `","description":"","vat_code_id":null,"quantity":100,"unit_price_minor_units":871,"line_total_minor_units":87100}]}`
 
 func TestCreateQuote(t *testing.T) {
@@ -289,7 +343,7 @@ func TestListQuotes(t *testing.T) {
 	assert.JSONEq(t, `{"data":[{"id":"`+quoteID+`","number":7,"reference":"Q-0007","reference_text":"Restaurant Sabor","quote_date":"2026-10-23","valid_until":null,
 		"customer":{"id":"c-1","name":"Ana Souza","email":"ana@sabor.nl"},"currency_code":"EUR",
 		"discount_basis_points":3000,"line_count":1,"total_minor_units":87100,
-		"created_at":"2026-10-23T10:00:00Z","updated_at":"2026-10-23T10:00:00Z"}],"meta":{"total":61}}`, w.Body.String())
+		"sent_at":null,"created_at":"2026-10-23T10:00:00Z","updated_at":"2026-10-23T10:00:00Z"}],"meta":{"total":61}}`, w.Body.String())
 }
 
 func TestListQuotes_emptyIsList(t *testing.T) {
@@ -465,16 +519,79 @@ func TestGetQuotePdf(t *testing.T) {
 func TestSendQuote(t *testing.T) {
 	s := &stubs{}
 
-	w := do(t, newRouter(t, s), http.MethodPost, "/api/v1/quotes/"+quoteID+"/send", `{"to":"jan@example.com","subject":"Offerte Q-0007"}`, true)
+	w := do(t, newRouter(t, s), http.MethodPost, "/api/v1/quotes/"+quoteID+"/send",
+		`{"method":"email","recipients":["jan@example.com","piet@example.com"],"subject":"Offerte Q-0007","body":"Beste Jan,"}`, true)
 
-	require.Equal(t, http.StatusNoContent, w.Code, w.Body.String())
-	assert.Equal(t, appdocuments.SendInput{To: "jan@example.com", Subject: "Offerte Q-0007"}, s.gotSend)
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	assert.Equal(t, docsend.Request{Method: docsend.Email, Recipients: []string{"jan@example.com", "piet@example.com"}, Subject: "Offerte Q-0007", Body: "Beste Jan,"}, s.gotSend)
+	assert.Contains(t, w.Body.String(), `"method":"email"`)
+	assert.Contains(t, w.Body.String(), `"waiting":false`)
 }
 
-func TestSendQuote_aDraftIs422(t *testing.T) {
-	w := do(t, newRouter(t, &stubs{err: quotes.ErrQuoteIsDraft}), http.MethodPost, "/api/v1/quotes/"+quoteID+"/send", `{"to":"jan@example.com","subject":"x"}`, true)
+func TestSendQuote_refused(t *testing.T) {
+	cases := map[error]int{
+		quotes.ErrQuoteIsDraft: http.StatusUnprocessableEntity, docsend.ErrNoRecipient: http.StatusUnprocessableEntity,
+		docsend.ErrTime: http.StatusUnprocessableEntity, quotes.ErrQuoteNotFound: http.StatusNotFound,
+	}
+	for err, want := range cases {
+		w := do(t, newRouter(t, &stubs{err: err}), http.MethodPost, "/api/v1/quotes/"+quoteID+"/send", `{"method":"manual"}`, true)
+		assert.Equal(t, want, w.Code, err.Error())
+	}
+	w := do(t, newRouter(t, &stubs{}), http.MethodPost, "/api/v1/quotes/"+quoteID+"/send", `{"method":"fax"}`, true)
+	assert.Equal(t, http.StatusBadRequest, w.Code, "the contract knows the methods")
+}
 
+func TestQuoteEmail(t *testing.T) {
+	w := do(t, newRouter(t, &stubs{}), http.MethodGet, "/api/v1/quotes/"+quoteID+"/email", "", true)
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.JSONEq(t, `{"data":{"to":[],"subject":"Offerte Q-0007","body":"Beste Jan,","language":"nl"}}`, w.Body.String())
+}
+
+func TestListAndCancelQuoteSends(t *testing.T) {
+	s := &stubs{out: sample()}
+	w := do(t, newRouter(t, s), http.MethodGet, "/api/v1/quotes/"+quoteID+"/sends", "", true)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"id":"s-1"`)
+
+	w = do(t, newRouter(t, s), http.MethodDelete, "/api/v1/quotes/"+quoteID+"/sends/s-2", "", true)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, quoteID+"/s-2", s.gotID)
+
+	w = do(t, newRouter(t, &stubs{err: docsend.ErrNotWaiting}), http.MethodDelete, "/api/v1/quotes/"+quoteID+"/sends/s-2", "", true)
+	assert.Equal(t, http.StatusConflict, w.Code)
+	w = do(t, newRouter(t, &stubs{err: docsend.ErrNotFound}), http.MethodDelete, "/api/v1/quotes/"+quoteID+"/sends/s-2", "", true)
+	assert.Equal(t, http.StatusNotFound, w.Code)
+}
+
+func TestBulkQuotes(t *testing.T) {
+	for _, action := range []string{"send", "mark-sent", "finalise", "delete"} {
+		s := &stubs{bulkOut: []bulk.Outcome{{ID: "a"}, {ID: "b", Err: bulk.ErrNoEmail}}}
+
+		w := do(t, newRouter(t, s), http.MethodPost, "/api/v1/quotes/bulk/"+action, `{"ids":["a","b"],"finalise_drafts":true}`, true)
+
+		require.Equal(t, http.StatusOK, w.Code, action+": "+w.Body.String())
+		assert.JSONEq(t, `{"data":[{"id":"a","ok":true},{"id":"b","ok":false,"error_code":"BULK_NO_EMAIL"}]}`, w.Body.String(), action)
+		assert.Equal(t, []string{"a", "b"}, s.gotIDs)
+		assert.Equal(t, action == "send" || action == "mark-sent", s.gotFinalise, action)
+	}
+	w := do(t, newRouter(t, &stubs{err: bulk.ErrTooMany}), http.MethodPost, "/api/v1/quotes/bulk/send", `{"ids":["a"]}`, true)
 	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+}
+
+func TestBulkQuotePdfs(t *testing.T) {
+	s := &stubs{zip: &appdocuments.File{Name: "quotes-2026-12-02.zip", Data: []byte("PK")}, bulkOut: []bulk.Outcome{{ID: "a"}, {ID: "b", Err: quotes.ErrQuoteNotFound}}}
+
+	w := do(t, newRouter(t, s), http.MethodPost, "/api/v1/quotes/bulk/pdf", `{"ids":["a","b"]}`, true)
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "application/zip", w.Header().Get("Content-Type"))
+	assert.Equal(t, "b", w.Header().Get("X-Quotes-Left-Out"))
+	assert.Contains(t, w.Header().Get("Content-Disposition"), "quotes-2026-12-02.zip")
+
+	w = do(t, newRouter(t, &stubs{bulkOut: []bulk.Outcome{{ID: "a", Err: quotes.ErrQuoteNotFound}}}), http.MethodPost, "/api/v1/quotes/bulk/pdf", `{"ids":["a"]}`, true)
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code, "none printed")
+	assert.Contains(t, w.Body.String(), "BULK_NO_PDF")
 }
 
 func TestUpdateQuote_anotherShopsLayoutIs422(t *testing.T) {

@@ -22,6 +22,12 @@ const saved = (id: string, input: { lines: object[] }) => ({ ...input, id, numbe
 vi.mock('../quotesApi', async importOriginal => ({
   ...await importOriginal<object>(),
   quotePdf: vi.fn(),
+  listQuoteSends: vi.fn(async () => []),
+  quoteEmail: vi.fn(async () => ({ to: ['jan@example.com'], subject: 'Quote Q-0001 from Example Shop B.V.', body: 'Dear Jan,', language: 'en' })),
+  sendQuote: vi.fn(async () => ({ id: 's-1', method: 'email', scheduled_for: null, sent_at: '2026-12-02T10:00:00Z', cancelled_at: null, waiting: false, created_at: '2026-12-02T10:00:00Z' })),
+  finaliseQuote: vi.fn(async (_t: string, id: string) => ({ ...saved(id, { lines: [] }), number: 1, reference: 'Q-0001' })),
+  deleteQuote: vi.fn(async () => undefined),
+  listQuotes: vi.fn(async () => ({ quotes: [], total: 0 })),
   createQuote: vi.fn(async (_t: string, input: { lines: object[] }) => saved('q-new', input)),
   updateQuote: vi.fn(async (_t: string, id: string, input: { lines: object[] }) => saved(id, input)),
 }))
@@ -90,8 +96,9 @@ describe('quote editor', () => {
     expect(within(sheet).getByTestId('quote-total')).toHaveTextContent('€19.36')
     const rail = screen.getByRole('complementary')
     expect(within(rail).getByTestId('quote-profit')).toBeInTheDocument()
-    expect(within(rail).getByRole('button', { name: 'PDF' })).toBeInTheDocument()
-    expect(within(rail).getByRole('button', { name: 'Send by email' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Download' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'More' })).toBeInTheDocument()
     expect(within(sheet).queryByTestId('quote-profit')).not.toBeInTheDocument()
   })
 
@@ -158,7 +165,8 @@ describe('quote editor', () => {
     renderPage(`/quotes/new?lines=${P1}.s-fei.3.999`)
     await screen.findByTestId('quote-line-s-fei')
 
-    fireEvent.click(screen.getByRole('button', { name: 'PDF' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /PDF \(draft\)/ }))
 
     expect(open).toHaveBeenCalledWith('', '_blank')
     await waitFor(() => expect(tab.location.href).toBe('blob:quote'))
@@ -173,7 +181,8 @@ describe('quote editor', () => {
     renderPage(`/quotes/new?lines=${P1}.s-fei.3.999`)
     await screen.findByTestId('quote-line-s-fei')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'CSV file' }))
 
     expect(downloadBlob).toHaveBeenCalledTimes(1)
     const [blob, fileName] = vi.mocked(downloadBlob).mock.calls[0]
@@ -181,5 +190,52 @@ describe('quote editor', () => {
     const bytes = await readBytes(blob)
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf])
     expect(new TextDecoder().decode(bytes.slice(3))).toBe('SKU,Product,Quantity,Unit price,Line total\r\nFEI-1,Feijão — 1kg,3,9.99,29.97\r\n,,,Order total,29.97\r\n')
+  })
+
+  it('sending a draft asks first, makes it final, then opens the send form with the standard email', async () => {
+    renderPage(`/quotes/new?lines=${P1}.s-fei.3.999`)
+    await screen.findByTestId('quote-line-s-fei')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Send by email/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Make final and continue' }))
+
+    const form = await screen.findByRole('dialog', { name: 'Send quote Q-0001' })
+    await waitFor(() => expect(within(form).getByLabelText('Subject')).toHaveValue('Quote Q-0001 from Example Shop B.V.'))
+    expect(quotesApi.finaliseQuote).toHaveBeenCalledWith('tok', 'q-new')
+    expect(within(form).getByRole('textbox', { name: 'Email address 1' })).toHaveValue('jan@example.com')
+    fireEvent.click(within(form).getByRole('button', { name: 'Add an address' }))
+    fireEvent.change(within(form).getByRole('textbox', { name: 'Email address 2' }), { target: { value: 'piet@example.com' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Send now' }))
+
+    await waitFor(() => expect(quotesApi.sendQuote).toHaveBeenCalledWith('tok', 'q-new', expect.objectContaining({
+      method: 'email', recipients: ['jan@example.com', 'piet@example.com'], subject: 'Quote Q-0001 from Example Shop B.V.', scheduled_for: null,
+    })))
+    expect(await screen.findByText('Sent', { selector: '[role="status"]' })).toBeInTheDocument()
+  })
+
+  it('a draft is not made final when the shop says no', async () => {
+    renderPage(`/quotes/new?lines=${P1}.s-fei.3.999`)
+    await screen.findByTestId('quote-line-s-fei')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Mark as sent/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(quotesApi.finaliseQuote).not.toHaveBeenCalled()
+  })
+
+  it('deletes a draft from More, after asking', async () => {
+    renderPage(`/quotes/new?lines=${P1}.s-fei.3.999`)
+    await screen.findByTestId('quote-line-s-fei')
+    await waitFor(() => expect(quotesApi.createQuote).toHaveBeenCalled())
+
+    fireEvent.click(screen.getByRole('button', { name: 'More' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete draft' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete draft' }))
+
+    await waitFor(() => expect(quotesApi.deleteQuote).toHaveBeenCalledWith('tok', 'q-new'))
+    await waitFor(() => expect(screen.queryByTestId('quote-line-s-fei')).not.toBeInTheDocument())
   })
 })

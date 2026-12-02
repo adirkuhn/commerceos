@@ -112,7 +112,7 @@ func TestFromQuote(t *testing.T) {
 func TestFromOrder(t *testing.T) {
 	at := time.Date(2026, 11, 27, 14, 30, 0, 0, time.UTC)
 	o := oms.SalesOrder{Number: "CO-1001", OccurredAt: at, CurrencyCode: "EUR", CustomerReference: "PO-9",
-		Billing:                 oms.Address{Company: "Beispiel GmbH", FirstName: "Jan", LastName: "Voorbeeld", Address1: "Marktplatz 2", Postcode: "10115", City: "Berlin", Country: "DE"},
+		Billing:                 oms.Address{Company: "Beispiel GmbH", FirstName: "Jan", LastName: "Voorbeeld", Address1: "Marktplatz 2", Postcode: "10115", City: "Berlin", Country: "DE", Email: " jan@example.com "},
 		ShippingTotalMinorUnits: 605, FeeLabel: "Pallet", FeeTotalMinorUnits: 121,
 		TotalMinorUnits: 2420 + 1090 + 605 + 121, TaxTotalMinorUnits: 420 + 90 + 105 + 21}
 	items := []oms.SalesOrderLineItem{
@@ -126,6 +126,7 @@ func TestFromOrder(t *testing.T) {
 	assert.Equal(t, "CO-1001", d.Number)
 	assert.Equal(t, time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC), *d.Date)
 	assert.Equal(t, "PO-9", d.Reference)
+	assert.Equal(t, "jan@example.com", d.RecipientEmail, "sent to the order's billing address")
 	assert.Equal(t, documents.Party{Name: "Beispiel GmbH", Lines: []string{"Jan Voorbeeld", "Marktplatz 2", "10115 Berlin", "DE"}}, d.Recipient)
 	assert.True(t, d.PricesIncludeTax)
 	require.Len(t, d.Lines, 4)

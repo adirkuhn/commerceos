@@ -22,7 +22,7 @@ vi.mock('../../oms/api', () => ({ listSalesOrders: vi.fn(async () => ({ salesOrd
 vi.mock('../../pricelist/api', () => ({ listPriceList: vi.fn(), setAutomaticCostPrice: vi.fn() }))
 vi.mock('../quotesApi', () => ({
   listQuotes: vi.fn(), getQuote: vi.fn(), createQuote: vi.fn(), updateQuote: vi.fn(), deleteQuote: vi.fn(), finaliseQuote: vi.fn(),
-  checkQuoteStock: vi.fn(), convertQuote: vi.fn(),
+  checkQuoteStock: vi.fn(), convertQuote: vi.fn(), listQuoteSends: vi.fn(async () => []), bulkQuotes: vi.fn(), bulkQuotePdfs: vi.fn(),
 }))
 vi.mock('../../search/api', () => ({ globalSearch: vi.fn(async () => ({
   products: [], suppliers: [], sales_orders: [], customers: [{ id: 'c-1', first_name: 'Ana', last_name: 'Souza', email: 'ana@sabor.nl' }],
@@ -50,7 +50,7 @@ function toSaved(id: string, number: number | null, input: QuoteInput): SavedQuo
     quote_date: input.quote_date ?? '2026-10-23', valid_until: input.valid_until, prices_include_tax: input.prices_include_tax,
     customer: input.customer_id ? { id: input.customer_id, name: 'Ana Souza', email: '' } : null, currency_code: input.currency_code ?? '',
     discount_basis_points: input.discount_basis_points, line_count: lines.length,
-    total_minor_units: lines.reduce((s, l) => s + l.line_total_minor_units, 0), created_at: '2026-10-23T10:00:00Z', updated_at: '2026-10-23T10:00:00Z', lines,
+    total_minor_units: lines.reduce((s, l) => s + l.line_total_minor_units, 0), sent_at: null, created_at: '2026-10-23T10:00:00Z', updated_at: '2026-10-23T10:00:00Z', lines,
   }
 }
 
@@ -177,7 +177,8 @@ describe('saving a quote', () => {
     await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Saved'))
     expect(quotesApi.createQuote).not.toHaveBeenCalled()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Copy as new draft' }))
+    fireEvent.click(screen.getByRole('button', { name: 'More' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy as new draft' }))
     await waitFor(() => expect(search).toMatch(/^\/quotes\/q-1\b/))
     await waitFor(() => expect(quotesApi.createQuote).toHaveBeenCalledTimes(1))
     expect(screen.queryByTestId('quote-reference')).not.toBeInTheDocument()

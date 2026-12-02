@@ -111,6 +111,13 @@ func (r *QuoteRepo) FindByID(ctx context.Context, id string) (*quotes.Quote, err
 		return nil, fmt.Errorf("quoteRepo.FindByID: lines: %w", err)
 	}
 	q := toQuoteDomain(m)
+	var sent struct {
+		SentAt *time.Time `gorm:"column:sent_at"`
+	}
+	if err := tx.Raw(`SELECT max(sent_at) AS sent_at FROM quote_sends WHERE quote_id = ?`, id).Scan(&sent).Error; err != nil {
+		return nil, fmt.Errorf("quoteRepo.FindByID: sent: %w", err)
+	}
+	q.SentAt = utcPtr(sent.SentAt)
 	if q.Customer != nil {
 		var c customerNameRow
 		if err := tx.Raw(`SELECT first_name, last_name, billing_company, email FROM customers WHERE id = ?`, q.Customer.ID).
@@ -158,6 +165,7 @@ type quoteSummaryRow struct {
 	UpdatedAt           time.Time  `gorm:"column:updated_at"`
 	LineCount           int        `gorm:"column:line_count"`
 	TotalMinorUnits     int64      `gorm:"column:total_minor_units"`
+	SentAt              *time.Time `gorm:"column:sent_at"`
 }
 
 func (r *QuoteRepo) List(ctx context.Context, filter quotes.ListFilter) ([]quotes.Summary, int64, error) {
@@ -195,7 +203,8 @@ func (r *QuoteRepo) List(ctx context.Context, filter quotes.ListFilter) ([]quote
 			COALESCE(MAX(customers.first_name), '') AS first_name, COALESCE(MAX(customers.last_name), '') AS last_name,
 			COALESCE(MAX(customers.billing_company), '') AS billing_company, COALESCE(MAX(customers.email), '') AS email,
 			COUNT(quote_lines.position) AS line_count,
-			COALESCE(SUM(quote_lines.quantity * quote_lines.unit_price_minor_units), 0) AS total_minor_units`).
+			COALESCE(SUM(quote_lines.quantity * quote_lines.unit_price_minor_units), 0) AS total_minor_units,
+			(SELECT max(s.sent_at) FROM quote_sends s WHERE s.quote_id = quotes.id) AS sent_at`).
 		Joins("LEFT JOIN quote_lines ON quote_lines.quote_id = quotes.id").
 		Joins("LEFT JOIN customers ON customers.id = quotes.customer_id").
 		Group("quotes.id").
@@ -210,7 +219,7 @@ func (r *QuoteRepo) List(ctx context.Context, filter quotes.ListFilter) ([]quote
 			ID: row.ID, Number: zeroIfNil(row.Number), ReferenceText: row.ReferenceText, QuoteDate: *utcDate(&row.QuoteDate), ValidUntil: utcDate(row.ValidUntil), CurrencyCode: row.CurrencyCode,
 			Customer:            summaryCustomer(row),
 			DiscountBasisPoints: row.DiscountBasisPoints, LineCount: row.LineCount, TotalMinorUnits: row.TotalMinorUnits,
-			CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+			SentAt: utcPtr(row.SentAt), CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 		}
 	}
 	return out, total, nil

@@ -1,0 +1,111 @@
+package docsend_test
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/adirkuhn/commerceos/domain/docsend"
+)
+
+var now = time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
+
+func email() docsend.Request {
+	return docsend.Request{Method: docsend.Email, Recipients: []string{" a@example.com ", "", "b@example.com"}, Subject: " Quote 7 ", Body: " Hello "}
+}
+
+func TestNew_EmailNowIsSentAndKeepsNoEmail(t *testing.T) {
+	s, err := docsend.New("q-1", email(), "user-1", now)
+
+	require.NoError(t, err)
+	assert.Equal(t, "q-1", s.DocumentID)
+	assert.Equal(t, docsend.Email, s.Method)
+	assert.Equal(t, now, *s.SentAt)
+	assert.False(t, s.Waiting())
+	assert.Nil(t, s.Recipients, "what was sent is the document's own")
+	assert.Equal(t, "user-1", s.CreatedBy)
+}
+
+func TestNew_LaterKeepsTheEmailUntilSent(t *testing.T) {
+	in := email()
+	at := now.Add(2 * time.Hour)
+	in.ScheduledFor = &at
+
+	s, err := docsend.New("q-1", in, "", now)
+
+	require.NoError(t, err)
+	assert.True(t, s.Waiting())
+	assert.Nil(t, s.SentAt)
+	assert.Equal(t, []string{"a@example.com", "b@example.com"}, s.Recipients)
+	assert.Equal(t, "Quote 7", s.Subject)
+	assert.Equal(t, "Hello", s.Body)
+	assert.False(t, s.DueAt(now))
+	assert.True(t, s.DueAt(at))
+
+	s.MarkSent(at)
+	assert.False(t, s.Waiting())
+	assert.Equal(t, at, *s.SentAt)
+	assert.Nil(t, s.Recipients)
+	assert.Empty(t, s.Subject)
+}
+
+func TestNew_ManualIsRecordedAsSent(t *testing.T) {
+	s, err := docsend.New("q-1", docsend.Request{Method: docsend.Manual}, "", now)
+
+	require.NoError(t, err)
+	assert.Equal(t, now, *s.SentAt)
+}
+
+func TestNew_Refused(t *testing.T) {
+	past, far := now.Add(-time.Minute), now.Add(366*24*time.Hour)
+	eleven := make([]string, 11)
+	for i := range eleven {
+		eleven[i] = strings.Repeat("x", i+1) + "@example.com"
+	}
+	with := func(f func(*docsend.Request)) docsend.Request { r := email(); f(&r); return r }
+	cases := []struct {
+		name string
+		in   docsend.Request
+		want error
+	}{
+		{"no method", docsend.Request{}, docsend.ErrMethod},
+		{"no address", with(func(r *docsend.Request) { r.Recipients = []string{" "} }), docsend.ErrNoRecipient},
+		{"bad address", with(func(r *docsend.Request) { r.Recipients = []string{"Jan <a@example.com>"} }), docsend.ErrInvalidRecipient},
+		{"address twice", with(func(r *docsend.Request) { r.Recipients = []string{"a@example.com", "A@example.com"} }), docsend.ErrInvalidRecipient},
+		{"too many", with(func(r *docsend.Request) { r.Recipients = eleven }), docsend.ErrTooManyRecipients},
+		{"no subject", with(func(r *docsend.Request) { r.Subject = " " }), docsend.ErrSubject},
+		{"two-line subject", with(func(r *docsend.Request) { r.Subject = "a\nb" }), docsend.ErrSubject},
+		{"long message", with(func(r *docsend.Request) { r.Body = strings.Repeat("x", docsend.MaxMessage+1) }), docsend.ErrMessageTooLong},
+		{"planned in the past", with(func(r *docsend.Request) { r.ScheduledFor = &past }), docsend.ErrTime},
+		{"planned too far", with(func(r *docsend.Request) { r.ScheduledFor = &far }), docsend.ErrTime},
+		{"manual planned", docsend.Request{Method: docsend.Manual, ScheduledFor: &far}, docsend.ErrTime},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := docsend.New("q-1", tc.in, "", now)
+			assert.ErrorIs(t, err, tc.want)
+		})
+	}
+}
+
+func TestCancel(t *testing.T) {
+	in := email()
+	at := now.Add(time.Hour)
+	in.ScheduledFor = &at
+	s, err := docsend.New("q-1", in, "", now)
+	require.NoError(t, err)
+
+	require.NoError(t, s.Cancel(now))
+	assert.Equal(t, now, *s.CancelledAt)
+	assert.Nil(t, s.Recipients)
+	assert.ErrorIs(t, s.Cancel(now), docsend.ErrNotWaiting)
+}
+
+func TestLastSent(t *testing.T) {
+	a, b := now.Add(-time.Hour), now
+	assert.Nil(t, docsend.LastSent(nil))
+	assert.Equal(t, b, *docsend.LastSent([]docsend.Send{{SentAt: &b}, {}, {SentAt: &a}}))
+}

@@ -183,7 +183,7 @@ func FromOrder(o oms.SalesOrder, items []oms.SalesOrderLineItem, rates []int, la
 	to.Lines = append(lines, nonEmpty(b.Address1, b.Address2, strings.TrimSpace(b.Postcode+" "+b.City), b.Country)...)
 	d := Document{
 		Kind: KindOrder, Language: language(lang), Number: o.Number, Date: &day, Reference: o.CustomerReference, LayoutID: o.LayoutID,
-		Sender: sender, Recipient: to, Currency: o.CurrencyCode,
+		Sender: sender, Recipient: to, RecipientEmail: strings.TrimSpace(b.Email), Currency: o.CurrencyCode,
 		Gross: o.TotalMinorUnits, VAT: o.TaxTotalMinorUnits, Net: o.TotalMinorUnits - o.TaxTotalMinorUnits,
 	}
 	incl := len(items) == 0 || items[0].TotalIncludesTax

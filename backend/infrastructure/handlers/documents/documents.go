@@ -23,6 +23,7 @@ import (
 	appquotes "github.com/adirkuhn/commerceos/application/quotes"
 	appsettings "github.com/adirkuhn/commerceos/application/settings"
 	appworkflows "github.com/adirkuhn/commerceos/application/workflows"
+	"github.com/adirkuhn/commerceos/domain/docsend"
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	"github.com/adirkuhn/commerceos/domain/settings"
@@ -44,12 +45,13 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer, mailer messaging.Clien
 		WithReminders(repositories.NewInvoiceReminderRepo(db)).
 		WithSends(repositories.NewInvoiceSendRepo(db))
 	return appdocuments.NewService(appdocuments.Deps{
-		DB:        db,
-		Invoices:  invoices,
-		Reminders: invoices,
-		Sends:     invoices,
-		EInvoice:  ublWriter{},
-		Quotes:    appquotes.NewGetQuoteUseCase(db, repositories.NewQuoteRepo(db)),
+		DB:         db,
+		Invoices:   invoices,
+		Reminders:  invoices,
+		Sends:      invoices,
+		QuoteSends: repositories.NewQuoteSendRepo(db),
+		EInvoice:   ublWriter{},
+		Quotes:     appquotes.NewGetQuoteUseCase(db, repositories.NewQuoteRepo(db)),
 		Orders: appoms.NewGetSalesOrderUseCase(db, repositories.NewSalesOrderRepo(db), repositories.NewSalesOrderLineItemRepo(db),
 			repositories.NewSalesOrderPaymentRepo(db)),
 		Catalog:   pmshandler.NewListPriceListUseCase(db),
@@ -94,6 +96,14 @@ func SendError(c *gin.Context, err error) (handled bool) {
 	case errors.Is(err, appdocuments.ErrInvalidRecipient), errors.Is(err, appdocuments.ErrSubjectRequired), errors.Is(err, appdocuments.ErrMessageTooLong),
 		errors.Is(err, appdocuments.ErrNoEmail):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+	case errors.Is(err, docsend.ErrMethod), errors.Is(err, docsend.ErrNoRecipient), errors.Is(err, docsend.ErrInvalidRecipient),
+		errors.Is(err, docsend.ErrTooManyRecipients), errors.Is(err, docsend.ErrSubject), errors.Is(err, docsend.ErrMessageTooLong),
+		errors.Is(err, docsend.ErrTime):
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+	case errors.Is(err, docsend.ErrNotWaiting):
+		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
+	case errors.Is(err, docsend.ErrNotFound):
+		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
 	case errors.Is(err, ErrMailFailed):
 		log.Printf("documents: send failed: %v", err)
 		middleware.Fail(c, http.StatusBadGateway, "DOCUMENT_SEND_FAILED", "the mail server did not take the email")

@@ -13,6 +13,7 @@ import { savedQuotePath } from './savedQuote'
 import { SearchField } from '../pricelist/SearchField'
 import type { SavedQuoteSummary } from './types'
 import { EntityHoverCard } from '../entities/EntityHoverCard'
+import { QuoteBulkBar } from './QuoteBulkBar'
 
 const PAGE_SIZE = 50
 const TH = 'px-3 py-2.5 font-medium text-ink-4 caps-label'
@@ -38,6 +39,21 @@ export function SavedQuotesList({ token, onOpen, onNew }: { token: string; onOpe
   const [busyId, setBusyId] = useState<string | null>(null)
   const [actionError, setActionError] = useState('')
   const quotes = data?.quotes ?? []
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  // The bar stays while its summary is open, even once nothing shown is
+  // selected any more (deleted drafts leave the list).
+  const [holding, setHolding] = useState(false)
+  // A new search or page starts a new selection.
+  useEffect(() => { setSelected(new Set()) }, [search, page])
+  const picked = quotes.filter(q => selected.has(q.id))
+  const allPicked = quotes.length > 0 && picked.length === quotes.length
+  const toggle = (id: string) => setSelected(prev => {
+    const next = new Set(prev)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    return next
+  })
+  const toggleAll = () => setSelected(allPicked ? new Set() : new Set(quotes.map(q => q.id)))
 
   // A draft has no number yet: it goes by what it is about.
   const label = (q: SavedQuoteSummary) => q.reference ?? `${t('documents:draft')} ${q.reference_text || q.customer?.name || ''}`.trim()
@@ -87,10 +103,19 @@ export function SavedQuotesList({ token, onOpen, onNew }: { token: string; onOpe
           <Plus size={13} /> {t('list.new')}
         </button>
       </div>
+      {(picked.length > 0 || holding) && (
+        <QuoteBulkBar token={token} selected={picked} label={label} onOpen={id => { open(id) }}
+          onClear={() => { setSelected(new Set()); setHolding(false) }}
+          onDone={() => { setHolding(true); refresh() }} />
+      )}
       <div className="flex-1 overflow-auto">
         <table className="w-full text-xs">
           <thead className="sticky top-0 z-10 bg-sunken border-b border-line">
             <tr>
+              <th className="w-8 pl-4 pr-1 py-2.5">
+                <input type="checkbox" aria-label={t('bulk.selectAll')} checked={allPicked} disabled={quotes.length === 0}
+                  ref={el => { if (el) el.indeterminate = picked.length > 0 && !allPicked }} onChange={toggleAll} />
+              </th>
               <th className={`${TH} text-left`}>{t('list.colReference')}</th>
               <th className={`${TH} text-left`}>{t('list.colName')}</th>
               <th className={`${TH} text-left`}>{t('list.colCustomer')}</th>
@@ -103,17 +128,23 @@ export function SavedQuotesList({ token, onOpen, onNew }: { token: string; onOpe
           </thead>
           <tbody className="divide-y divide-line/60">
             {loading && quotes.length === 0 && (
-              <tr><td colSpan={8} className="px-4 py-6 text-center text-ink-4">{t('common:status.loading')}</td></tr>
+              <tr><td colSpan={9} className="px-4 py-6 text-center text-ink-4">{t('common:status.loading')}</td></tr>
             )}
             {!loading && quotes.length === 0 && (
-              <tr><td colSpan={8} className="px-4 py-6 text-center text-ink-4">{t('list.empty')}</td></tr>
+              <tr><td colSpan={9} className="px-4 py-6 text-center text-ink-4">{t('list.empty')}</td></tr>
             )}
             {quotes.map(q => (
-              <tr key={q.id} data-testid={`saved-quote-${q.reference ?? q.id}`} className="hover:bg-hover/60">
+              <tr key={q.id} data-testid={`saved-quote-${q.reference ?? q.id}`} className={selected.has(q.id) ? 'bg-accent/5' : 'hover:bg-hover/60'}>
+                <td className="pl-4 pr-1 py-2">
+                  <input type="checkbox" checked={selected.has(q.id)} onChange={() => toggle(q.id)} aria-label={t('bulk.select', { name: label(q) })} />
+                </td>
                 <td className="px-3 py-2 font-mono text-ink-2">
                   <EntityHoverCard type="quote" id={q.id}>
                     {q.reference ?? <span className="inline-block px-1.5 py-0.5 rounded bg-fill font-sans text-2xs font-semibold text-ink-3">{t('documents:draft')}</span>}
                   </EntityHoverCard>
+                  {q.sent_at && (
+                    <span title={formatDateTime(q.sent_at)} className="ml-1.5 inline-block px-1.5 py-0.5 rounded bg-success/10 font-sans text-2xs font-semibold text-success">{t('sentBadge')}</span>
+                  )}
                 </td>
                 <td className="px-3 py-2">
                   <button onClick={() => open(q.id)} disabled={busyId !== null} className="font-medium text-ink hover:underline text-left">

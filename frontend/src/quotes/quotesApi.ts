@@ -1,5 +1,6 @@
 import { CodedApiError } from '../api/codedApiError'
-import type { ConvertQuoteResult, QuoteInput, QuoteStockCheck, SavedQuote, SavedQuotePage, SavedQuoteSummary } from './types'
+import type { ConvertQuoteResult, QuoteBulkAction, QuoteBulkOutcome, QuoteEmail, QuoteInput, QuoteSend, QuoteStockCheck, SavedQuote, SavedQuotePage, SavedQuoteSummary } from './types'
+import type { DocumentSendRequest } from '../documents/DocumentSendForm'
 import { appEnv } from '../config/appEnv'
 import { fetchPdf } from '../documents/pdf'
 import { saved } from '../entities/entityCache'
@@ -69,7 +70,43 @@ export function quotePdf(token: string, id: string): Promise<Blob> {
   return fetchPdf(token, `${appEnv().VITE_API_BASE_URL}/quotes/${id}/pdf`)
 }
 
-/** Emails a final quote with its PDF attached. */
-export async function sendQuote(token: string, id: string, input: { to: string; subject: string; message: string }): Promise<void> {
-  await call<null>(token, `/quotes/${id}/send`, { method: 'POST', body: JSON.stringify(input) })
+/** Sends a final quote: emails it now or later, or marks it as sent. */
+export async function sendQuote(token: string, id: string, input: DocumentSendRequest): Promise<QuoteSend> {
+  return (await saved('quote', id)(call<QuoteSend>(token, `/quotes/${id}/send`, { method: 'POST', body: JSON.stringify(input) }))).data as QuoteSend
+}
+
+/** How the quote was (or will be) sent, oldest first. */
+export async function listQuoteSends(token: string, id: string): Promise<QuoteSend[]> {
+  return (await call<QuoteSend[]>(token, `/quotes/${id}/sends`)).data ?? []
+}
+
+/** Cancels a planned email before it goes out. */
+export async function cancelQuoteSend(token: string, id: string, sendId: string): Promise<QuoteSend> {
+  return (await call<QuoteSend>(token, `/quotes/${id}/sends/${encodeURIComponent(sendId)}`, { method: 'DELETE' })).data as QuoteSend
+}
+
+/** The email the quote is sent with unless changed. */
+export async function quoteEmail(token: string, id: string): Promise<QuoteEmail> {
+  return (await call<QuoteEmail>(token, `/quotes/${id}/email`)).data as QuoteEmail
+}
+
+/** Runs one action over the selected quotes; each one's outcome, in order. */
+export async function bulkQuotes(token: string, action: QuoteBulkAction, input: { ids: string[]; finalise_drafts?: boolean }): Promise<QuoteBulkOutcome[]> {
+  return (await saved('quote')(call<QuoteBulkOutcome[]>(token, `/quotes/bulk/${action}`, { method: 'POST', body: JSON.stringify(input) }))).data ?? []
+}
+
+/** The selected quotes' PDFs in one zip, and the ones left out. */
+export async function bulkQuotePdfs(token: string, ids: string[]): Promise<{ zip: Blob; name: string; leftOut: string[] }> {
+  const res = await fetch(`${base()}/quotes/bulk/pdf`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+  })
+  if (!res.ok) {
+    const envelope = await res.json().catch(() => null)
+    throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)
+  }
+  const name = /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'quotes.zip'
+  const leftOut = (res.headers.get('X-Quotes-Left-Out') ?? '').split(',').filter(Boolean)
+  return { zip: await res.blob(), name, leftOut }
 }

@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Download, FileText, Plus, Send, ShoppingCart, Trash2 } from 'lucide-react'
+import { CopyPlus, Download, FileSpreadsheet, FileText, Mail, MailCheck, MoreHorizontal, Plus, Send, ShoppingCart, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import i18next from 'i18next'
 import { apiErrorText } from '../api/apiErrorText'
@@ -23,11 +23,12 @@ import { QuoteSaveBar } from './QuoteSaveBar'
 import { MoneybirdDocumentCard } from '../moneybird/MoneybirdDocumentCard'
 import { MissingVatWarning } from '../tax/MissingVatWarning'
 import { ProductPriceSearch } from '../pricelist/ProductPriceSearch'
-import { createQuote, finaliseQuote, quotePdf, sendQuote, updateQuote } from './quotesApi'
+import { createQuote, deleteQuote, finaliseQuote, quotePdf, updateQuote } from './quotesApi'
 import { openPdf } from '../documents/pdf'
-import { SendDocumentDialog } from '../documents/SendDocumentDialog'
-import { defaultMail, documentMoney } from '../documents/mailText'
-import { useCompanyName } from '../documents/useCompanyName'
+import { SendQuoteForm, QuoteSends } from './SendQuoteForm'
+import type { DocumentSendMethod } from '../documents/DocumentSendForm'
+import { MenuButton, type MenuItem } from '../components/common/MenuButton'
+import { useConfirm } from '../components/common/useConfirm'
 import { LayoutPicker } from '../layouts/LayoutPicker'
 import { useAutosave } from '../documents/useAutosave'
 import { SaveStatus } from '../documents/SaveStatus'
@@ -128,12 +129,11 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
     }
   }, [saved.data]) // eslint-disable-line react-hooks/exhaustive-deps
   const [finalising, setFinalising] = useState(false)
-  const [sending, setSending] = useState(false)
-  const [sentTo, setSentTo] = useState('')
-  const shop = useCompanyName(token)
-  // The language the quote prints in: the shop's (the server uses the
-  // customer's own when they have one).
-  const docLanguage = ['en', 'nl', 'pt-BR'].includes(settings?.language ?? '') ? settings!.language : 'en'
+  // How the send form opens (email or mark as sent); null while closed.
+  const [sending, setSending] = useState<DocumentSendMethod | null>(null)
+  const [sentNote, setSentNote] = useState('')
+  const [sendsVersion, setSendsVersion] = useState(0)
+  const { confirm, confirmDialog } = useConfirm()
   const [pdfError, setPdfError] = useState('')
   const [converting, setConverting] = useState(false)
   const { warehouses } = useWarehouses(token)
@@ -264,11 +264,14 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
     }
   }
 
-  // Sending makes a draft final first: a customer gets a numbered quote.
-  async function startSend() {
+  // Sending makes a draft final first, once the shop agrees: a customer
+  // gets a numbered quote.
+  async function startSend(method: DocumentSendMethod) {
     setPdfError('')
+    setSentNote('')
     if (isDraft) {
-      if (!(await finalise())) return
+      const ok = await confirm({ title: t('menu.finalFirstTitle'), message: t('menu.finalFirstMessage'), confirmLabel: t('menu.finalFirstConfirm') })
+      if (!ok || !(await finalise())) return
     } else {
       try {
         await autosave.flush()
@@ -276,8 +279,38 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
         return
       }
     }
-    setSending(true)
+    setSending(method)
   }
+
+  // A draft can be deleted from its own page; the list opens again.
+  async function deleteDraft() {
+    const id = docRef.current?.id
+    if (!id) return
+    const ok = await confirm({ title: t('menu.deleteTitle'), message: t('menu.deleteMessage'), confirmLabel: t('menu.deleteDraft'), destructive: true })
+    if (!ok) return
+    try {
+      await autosave.flush().catch(() => {})
+      await deleteQuote(token, id)
+      onClose()
+    } catch (e) {
+      setSaveError(apiErrorText(e) ?? t('list.deleteFailed'))
+    }
+  }
+
+  const printable = exportLines.length > 0 && blocked === null
+  const sendItems: MenuItem[] = [
+    { label: t('menu.email'), hint: t('menu.emailHint'), icon: <Mail size={13} />, disabled: !printable || finalising, onSelect: () => { startSend('email') } },
+    { label: t('menu.markSent'), hint: t('menu.markSentHint'), icon: <MailCheck size={13} />, disabled: !printable || finalising, onSelect: () => { startSend('manual') } },
+  ]
+  const downloadItems: MenuItem[] = [
+    { label: isDraft ? t('menu.pdfDraft') : t('menu.pdf'), icon: <FileText size={13} />, disabled: !printable, onSelect: () => { downloadPdf() } },
+    { label: t('menu.csv'), icon: <FileSpreadsheet size={13} />, disabled: exportLines.length === 0, onSelect: exportCsv },
+  ]
+  const moreItems: MenuItem[] = [
+    { label: t('menu.convert'), icon: <ShoppingCart size={13} />, disabled: !printable || finalising, onSelect: () => { convert() } },
+    ...(doc ? [{ label: t('menu.copy'), icon: <CopyPlus size={13} />, onSelect: () => { saveAsNew() } }] : []),
+    ...(doc && isDraft ? [{ label: t('menu.deleteDraft'), icon: <Trash2 size={13} />, onSelect: () => { deleteDraft() } }] : []),
+  ]
 
 
   const waiting = blocked === 'freeLineIncomplete' && dirty ? t('documents:autosave.freeLineIncomplete') : undefined
@@ -285,13 +318,16 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
 
   return (
     <>
+      {confirmDialog}
       {sending && doc && (
-        <SendDocumentDialog
-          initial={{ to: billing?.email || customer?.email || '', ...defaultMail('quote', docLanguage, {
-            number: doc.reference ?? '', shop, name: customer?.name ?? '', total: documentMoney(summary.gross_minor, currency, docLanguage),
-          }) }}
-          onSend={v => sendQuote(token, doc.id, v)}
-          onClose={() => setSending(false)} onSent={() => { setSentTo(billing?.email || customer?.email || ''); setSending(false) }} />
+        <SendQuoteForm token={token} quoteId={doc.id} reference={doc.reference ?? ''} method={sending}
+          initialTo={[billing?.email || customer?.email || ''].filter(Boolean)}
+          onClose={() => setSending(null)}
+          onSent={s => {
+            setSending(null)
+            setSendsVersion(v => v + 1)
+            setSentNote(s.waiting ? t('menu.planned') : s.method === 'manual' ? t('menu.marked') : t('menu.sent'))
+          }} />
       )}
       {converting && quoteId && (
         <ConvertQuoteDialog token={token} quoteId={quoteId} customerId={doc?.customer?.id ?? null} warehouses={warehouses} existingOrders={orders.data ?? []}
@@ -304,7 +340,13 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
         canFinalise={exportLines.length > 0 && blocked === null}
         status={<SaveStatus status={autosave.status} error={autosave.error} waiting={waiting} final={!isDraft} onRetry={() => { autosave.flush().catch(() => {}) }} />}
         error={saveError || (openedId && saved.error) || ''}
-        onFinalise={() => { finalise() }} onSaveAsNew={saveAsNew} onNew={() => { startNew() }} onClose={onClose}
+        onFinalise={() => { finalise() }} onNew={() => { startNew() }} onClose={onClose}
+        actions={<>
+          {sentNote && <span role="status" className="text-xs text-ink-3">{sentNote}</span>}
+          <MenuButton label={t('menu.send')} icon={<Send size={13} />} items={sendItems} />
+          <MenuButton label={t('menu.download')} icon={<Download size={13} />} items={downloadItems} />
+          <MenuButton label={t('menu.more')} icon={<MoreHorizontal size={13} />} items={moreItems} />
+        </>}
       />
       <div className="flex-1 overflow-y-auto">
         <DocumentLayout
@@ -409,18 +451,7 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
               </p>
               <p className="text-2xs text-ink-4">{t('priceList:profitNote')}{!totals.profitComplete && ` * ${t('quote.profitPartial')}`}</p>
             </RailSection>
-            <RailSection title={t('sheet.share')}>
-              <button onClick={downloadPdf} disabled={exportLines.length === 0 || blocked !== null} className={action}>
-                <FileText size={13} /> {t('documents:pdf.open')}
-              </button>
-              <button onClick={() => { startSend() }} disabled={exportLines.length === 0 || blocked !== null || finalising} className={action}>
-                <Send size={13} /> {t('documents:send.button')}
-              </button>
-              {sentTo && <p role="status" className="text-2xs text-ink-3">{t('documents:send.sent', { to: sentTo })}</p>}
-              <button onClick={exportCsv} disabled={exportLines.length === 0} className={action}>
-                <Download size={13} /> {t('quote.export')}
-              </button>
-            </RailSection>
+            {doc && !isDraft && <QuoteSends token={token} quoteId={doc.id} version={`${doc.updated_at}/${sendsVersion}`} />}
             <RailSection title={t('sheet.order')}>
               <button onClick={() => { convert() }} disabled={exportLines.length === 0 || blocked !== null || finalising}
                 className="flex items-center justify-center gap-1.5 w-full px-3 py-2 rounded-lg bg-accent-solid text-white text-xs font-semibold hover:bg-accent-solid-hover disabled:opacity-40">

@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-287 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+289 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -380,7 +380,9 @@ Payload (`events.EntityAction`):
 | `quotes.quote.created` | action | A B2B quote was saved for the first time, as a draft without a number. data: reference_text, line_count, total_minor_units, currency_code, customer_id. | envelope |
 | `quotes.quote.deleted` | action | A saved B2B quote was deleted. data: number, reference_text. | envelope |
 | `quotes.quote.finalised` | action | A draft B2B quote was made final and took its number. data: number, reference, total_minor_units, currency_code. | envelope |
-| `quotes.quote.sent` | action | A final B2B quote was emailed with its PDF (to whom is not recorded). data: number. | envelope |
+| `quotes.quote.send_cancelled` | action | A planned email of a B2B quote was cancelled before it went out. data: number. | envelope |
+| `quotes.quote.send_scheduled` | action | A final B2B quote's email was planned for later (to whom is not recorded). data: number. | envelope |
+| `quotes.quote.sent` | action | A final B2B quote went to its customer: emailed with its PDF (now or as planned), or marked as sent by the shop (to whom is not recorded). data: number, method, planned. | envelope |
 | `quotes.quote.updated` | action | A saved B2B quote was saved over (changes: reference_text, quote_date, valid_until, prices_include_tax, customer_id, discount_basis_points, currency_code, layout_id, line_count, total_minor_units). | envelope |
 
 ### reviews

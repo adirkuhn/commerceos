@@ -15,14 +15,17 @@ import (
 
 	genquotes "github.com/adirkuhn/commerceos/api/quotes"
 	appcustomers "github.com/adirkuhn/commerceos/application/customers"
-	appinventory "github.com/adirkuhn/commerceos/application/inventory"
 	appdocuments "github.com/adirkuhn/commerceos/application/documents"
+	appinventory "github.com/adirkuhn/commerceos/application/inventory"
+	"github.com/adirkuhn/commerceos/application/quotebulk"
 	appquotes "github.com/adirkuhn/commerceos/application/quotes"
+	"github.com/adirkuhn/commerceos/domain/bulk"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
-	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
-	"github.com/adirkuhn/commerceos/domain/outbox"
+	"github.com/adirkuhn/commerceos/domain/docsend"
 	"github.com/adirkuhn/commerceos/domain/layouts"
 	"github.com/adirkuhn/commerceos/domain/ledger"
+	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
+	"github.com/adirkuhn/commerceos/domain/outbox"
 	"github.com/adirkuhn/commerceos/domain/quotes"
 	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
 	omshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/oms"
@@ -70,11 +73,24 @@ type UseCases struct {
 	Finalise   getUC
 	// Documents prints and sends quotes (application/documents).
 	Documents documentsUC
+	Bulk      bulkUC
 }
 
 type documentsUC interface {
 	QuotePDF(ctx context.Context, id string) (*appdocuments.File, error)
-	SendQuote(ctx context.Context, id string, in appdocuments.SendInput) error
+	DocumentEmail(ctx context.Context, kind appdocuments.SendKind, id string) (*appdocuments.DocumentEmail, error)
+	SendDocument(ctx context.Context, kind appdocuments.SendKind, id string, in docsend.Request) (*docsend.Send, error)
+	DocumentSends(ctx context.Context, kind appdocuments.SendKind, id string) ([]docsend.Send, error)
+	CancelDocumentSend(ctx context.Context, kind appdocuments.SendKind, id, sendID string) (*docsend.Send, error)
+}
+
+// bulkUC runs one action over many quotes (application/quotebulk).
+type bulkUC interface {
+	Send(ctx context.Context, ids []string, finaliseDrafts bool) ([]bulk.Outcome, error)
+	MarkSent(ctx context.Context, ids []string, finaliseDrafts bool) ([]bulk.Outcome, error)
+	Finalise(ctx context.Context, ids []string) ([]bulk.Outcome, error)
+	Delete(ctx context.Context, ids []string) ([]bulk.Outcome, error)
+	PDFs(ctx context.Context, ids []string) (*appdocuments.File, []bulk.Outcome, error)
 }
 
 type Handler struct{ uc UseCases }
@@ -92,14 +108,17 @@ func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository, docs do
 	shippingAddresses := appcustomers.NewListShippingAddressesUseCase(appcustomers.ShippingAddressDeps{
 		DB: db, Customers: customerRepo, Addresses: repositories.NewCustomerShippingAddressRepo(db), Outbox: outboxRepo,
 	})
+	get, del := appquotes.NewGetQuoteUseCase(db, repo), appquotes.NewDeleteQuoteUseCase(db, repo, outboxRepo)
+	finalise := appquotes.NewFinaliseQuoteUseCase(db, repo, outboxRepo)
 	genquotes.RegisterHandlers(rg, NewHandler(UseCases{
-		Create: appquotes.NewCreateQuoteUseCase(db, repo, customers, outboxRepo),
-		Update: appquotes.NewUpdateQuoteUseCase(db, repo, customers, outboxRepo),
-		Get:    appquotes.NewGetQuoteUseCase(db, repo),
-		List:   appquotes.NewListQuotesUseCase(db, repo),
-		Delete:   appquotes.NewDeleteQuoteUseCase(db, repo, outboxRepo),
-		Finalise:  appquotes.NewFinaliseQuoteUseCase(db, repo, outboxRepo),
+		Create:    appquotes.NewCreateQuoteUseCase(db, repo, customers, outboxRepo),
+		Update:    appquotes.NewUpdateQuoteUseCase(db, repo, customers, outboxRepo),
+		Get:       get,
+		List:      appquotes.NewListQuotesUseCase(db, repo),
+		Delete:    del,
+		Finalise:  finalise,
 		Documents: docs,
+		Bulk:      quotebulk.New(get, finalise, del, docs),
 		CheckStock: appquotes.NewCheckQuoteStockUseCase(db, repo,
 			appinventory.NewAllocateSaleStockUseCase(db, repositories.NewStockMovementRepo(db), repositories.NewBatchRepo(db), outboxRepo)),
 		Convert: appquotes.NewConvertQuoteToSalesOrderUseCase(db, appquotes.ConvertQuoteDeps{
@@ -163,26 +182,6 @@ func (h *Handler) GetQuotePdf(c *gin.Context, id genquotes.Id) {
 		return
 	}
 	dochttp.WritePDF(c, f)
-}
-
-func (h *Handler) SendQuote(c *gin.Context, id genquotes.Id) {
-	var req genquotes.SendInput
-	if err := c.ShouldBindJSON(&req); err != nil {
-		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
-		return
-	}
-	message := ""
-	if req.Message != nil {
-		message = *req.Message
-	}
-	err := h.uc.Documents.SendQuote(c.Request.Context(), id.String(), appdocuments.SendInput{To: req.To, Subject: req.Subject, Message: message})
-	if err != nil {
-		if !dochttp.SendError(c, err) {
-			_ = mapError(c, err)
-		}
-		return
-	}
-	c.Status(http.StatusNoContent)
 }
 
 func (h *Handler) GetQuote(c *gin.Context, id genquotes.Id) {
@@ -316,7 +315,7 @@ func toGenSummary(s quotes.Summary) genquotes.QuoteSummary {
 		QuoteDate: openapi_types.Date{Time: s.QuoteDate}, ValidUntil: genDate(s.ValidUntil), Customer: toGenCustomer(s.Customer),
 		CurrencyCode:        s.CurrencyCode,
 		DiscountBasisPoints: s.DiscountBasisPoints, LineCount: s.LineCount, TotalMinorUnits: s.TotalMinorUnits,
-		CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt,
+		SentAt: s.SentAt, CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt,
 	}
 }
 
@@ -334,7 +333,7 @@ func toGenQuote(q *quotes.Quote) genquotes.Quote {
 		Customer:            toGenCustomer(q.Customer),
 		CurrencyCode:        q.CurrencyCode,
 		DiscountBasisPoints: q.DiscountBasisPoints, LineCount: len(q.Lines), TotalMinorUnits: q.Total(),
-		CreatedAt: q.CreatedAt, UpdatedAt: q.UpdatedAt, Lines: lines, LayoutId: q.LayoutID,
+		SentAt: q.SentAt, CreatedAt: q.CreatedAt, UpdatedAt: q.UpdatedAt, Lines: lines, LayoutId: q.LayoutID,
 	}
 }
 
@@ -384,7 +383,7 @@ func mapError(c *gin.Context, err error) error {
 		errors.Is(err, quotes.ErrLineUnavailable), errors.Is(err, quotes.ErrNothingToOrder),
 		errors.Is(err, quotes.ErrAlreadyFinal), errors.Is(err, quotes.ErrEmptyQuote), errors.Is(err, quotes.ErrQuoteIsDraft),
 		errors.Is(err, layouts.ErrNotFound), errors.Is(err, layouts.ErrWrongKind), errors.Is(err, omsDomain.ErrEmptyLineItems),
-		errors.Is(err, ledger.ErrNotRevenue):
+		errors.Is(err, ledger.ErrNotRevenue), errors.Is(err, bulk.ErrEmpty), errors.Is(err, bulk.ErrTooMany), errors.Is(err, bulk.ErrNoPDF):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	default:
 		log.Printf("quotes: unhandled error: %v", err)

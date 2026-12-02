@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ArrowLeft, BadgeCheck, CopyPlus, FilePlus2 } from 'lucide-react'
+import { ArrowLeft, BadgeCheck, FilePlus2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 export interface QuoteSaveBarProps {
@@ -13,14 +13,16 @@ export interface QuoteSaveBarProps {
   status: ReactNode
   error: string
   onFinalise: () => void
-  onSaveAsNew: () => void
   onNew: () => void
+  // The Send, Download and More menus.
+  actions?: ReactNode
   onClose: () => void
 }
 
 // The quote editor's head: back to the list, which quote this is and
-// whether it is saved, and making a draft final. Changes save themselves.
-export function QuoteSaveBar({ reference, saved, finalising, canFinalise, status, error, onFinalise, onSaveAsNew, onNew, onClose }: QuoteSaveBarProps) {
+// whether it is saved, its menus, and making a draft final. Changes save
+// themselves.
+export function QuoteSaveBar({ reference, saved, finalising, canFinalise, status, error, onFinalise, onNew, onClose, actions }: QuoteSaveBarProps) {
   const { t } = useTranslation(['quotes', 'priceList', 'documents'])
 
   return (
@@ -44,12 +46,7 @@ export function QuoteSaveBar({ reference, saved, finalising, canFinalise, status
         <button onClick={onNew} className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover">
           <FilePlus2 size={13} /> {t('quote.newQuote')}
         </button>
-        {saved && (
-          <button onClick={onSaveAsNew}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover">
-            <CopyPlus size={13} /> {t('quote.saveAsNew')}
-          </button>
-        )}
+        {actions}
         {!reference && (
           <button onClick={onFinalise} disabled={!canFinalise || finalising}
             className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-accent-solid text-white text-xs font-semibold hover:bg-accent-solid-hover disabled:opacity-40">
