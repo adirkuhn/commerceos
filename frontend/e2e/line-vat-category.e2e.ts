@@ -20,6 +20,14 @@ async function salesCodes(request: Parameters<typeof api>[0], token: string) {
   return { high: codes.find(c => c.rate_basis_points === 2100), low: codes.find(c => c.rate_basis_points === 900) }
 }
 
+// Answers GET /line-usage with these most used codes and categories.
+async function stubUsage(page: Page, vatCodeIds: string[], categoryIds: string[]) {
+  await page.route(url => url.origin === API_ORIGIN && url.pathname.endsWith('/line-usage'), route => route.fulfill({
+    status: 200, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' },
+    body: JSON.stringify({ data: { vat_code_ids: vatCodeIds, category_ids: categoryIds }, error: null }),
+  }))
+}
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('commerceos.amounts', 'visible'))
 })
@@ -111,6 +119,7 @@ test.describe('invoice lines', () => {
         { id: 'e2e-rent', code: '4000', name: 'Rent', type: 'expenses', taxonomy: '', role: '' },
       ], error: null }),
     }))
+    await stubUsage(page, [], [])
     await page.goto('/invoices/new')
     // Named so a draft saved meanwhile is found and thrown away; the line
     // stays blank, so the stand-in's account is never sent.
@@ -123,5 +132,52 @@ test.describe('invoice lines', () => {
     await list.getByRole('option', { name: '8200 Services' }).click()
     await expect(category).toHaveText(/8200 Services/)
     await page.screenshot({ path: 'e2e-screenshots/invoice-line-category.png', fullPage: true })
+  })
+
+  test('the most used VAT code comes first and a new line starts at it', async ({ page, request, token }) => {
+    const { high, low } = await salesCodes(request, token)
+    test.skip(!high || !low, 'needs 21% and 9% sales VAT codes')
+    const usage = await api<{ vat_code_ids: string[]; category_ids: string[] }>(request, token, '/line-usage', { method: 'GET' })
+    expect(Array.isArray(usage.vat_code_ids) && Array.isArray(usage.category_ids)).toBe(true)
+
+    await stubUsage(page, [low!.id], [])
+    await page.goto('/invoices/new')
+    await page.getByLabel('Name', { exact: true }).fill('Jan Voorbeeld (e2e line)')
+    const vat = page.getByRole('combobox', { name: 'VAT 1' })
+    await expect(vat).toHaveText(low!.name)
+    await vat.click()
+    const mostUsed = page.getByRole('listbox', { name: 'VAT 1' }).getByRole('group', { name: 'Most used' })
+    await expect(mostUsed.getByRole('option')).toHaveText([low!.name])
+    await page.screenshot({ path: 'e2e-screenshots/invoice-line-most-used.png', fullPage: true })
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: /Add line/ }).click()
+    await expect(page.getByRole('combobox', { name: 'VAT 2' })).toHaveText(low!.name)
+  })
+
+  test('a VAT rate is added from a line\'s picker and picked', async ({ page }) => {
+    // The new code is answered by a stand-in: codes cannot be deleted, and
+    // the shop's list is left as it was.
+    let sent: unknown = null
+    await page.route(url => url.origin === API_ORIGIN && url.pathname.endsWith('/vat-codes'), async route => {
+      if (route.request().method() !== 'POST') return route.continue()
+      sent = route.request().postDataJSON()
+      await route.fulfill({
+        status: 201, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' },
+        body: JSON.stringify({ data: { id: 'e2e-vat-13', key: '', name: '13% VAT (e2e)', kind: 'sales', rate_basis_points: 1300, boxes: [], active: true, position: 99, is_default: false }, error: null }),
+      })
+    })
+    await page.goto('/invoices/new')
+    await page.getByLabel('Name', { exact: true }).fill('Jan Voorbeeld (e2e line)')
+    await page.getByRole('combobox', { name: 'VAT 1' }).click()
+    await page.getByRole('option', { name: 'Add VAT rate…' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Add VAT rate' })
+    await dialog.getByLabel('Rate (%)').fill('13')
+    await dialog.getByLabel('Name').fill('13% VAT (e2e)')
+    await page.screenshot({ path: 'e2e-screenshots/invoice-line-add-vat.png', fullPage: true })
+    await dialog.getByRole('button', { name: 'Add' }).click()
+
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByRole('combobox', { name: 'VAT 1' })).toHaveText('13% VAT (e2e)')
+    expect(sent).toEqual({ name: '13% VAT (e2e)', rate_basis_points: 1300 })
   })
 })

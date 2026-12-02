@@ -24,6 +24,49 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/VatCodeListResponse'
+    post:
+      operationId: createVatCode
+      summary: Add a sales VAT code of the shop's own
+      description: >
+        A sales code with a name and rate, placed after the shop's other
+        codes; it reports to no VAT return box. Owners and admins only.
+        422 VAT_CODE_NAME_REQUIRED or VAT_CODE_INVALID_RATE.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, rate_basis_points]
+              properties:
+                name: { type: string, maxLength: 100 }
+                rate_basis_points: { type: integer, description: 2100 is 21%. }
+      responses:
+        '201':
+          description: the new code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VatCodeResponse'
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /line-usage:
+    get:
+      operationId: getLineUsage
+      summary: The VAT codes and categories the shop's lines use most
+      description: >
+        Counted over the lines of quotes, sales orders and invoices (not
+        credit notes) made in the last year, most used first, at most three
+        of each. Only active sales codes are listed. A category "" is the
+        sales account (a line without its own category).
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LineUsageResponse'
 
   /vat-codes/import:
     post:
@@ -106,6 +149,30 @@ components:
           type: array
           items: { type: string }
           description: Charts of accounts the shop can start from (see the ledger API).
+
+    VatCodeResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/VatCode' }
+        error: { nullable: true }
+
+    LineUsage:
+      type: object
+      required: [vat_code_ids, category_ids]
+      properties:
+        vat_code_ids:
+          type: array
+          items: { type: string }
+        category_ids:
+          type: array
+          items: { type: string }
+          description: Ledger account ids; "" is the sales account.
+
+    LineUsageResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/LineUsage' }
+        error: { nullable: true }
 
     TaxCountryListResponse:
       type: object

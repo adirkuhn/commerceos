@@ -1,12 +1,14 @@
 import clsx from 'clsx'
 import { Plus, X } from 'lucide-react'
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Money } from '../format/amountVisibility'
 import type { LedgerAccount, VatCode } from '../bookkeeping/types'
 import { LineCategoryPicker } from '../documents/lines/LineCategoryPicker'
 import { LineVatPicker } from '../documents/lines/LineVatPicker'
 import { lineAmount, parseMinor, parseQuantity } from './numbers'
-import { newLine, type DraftErrors, type DraftLine } from './draft'
+import { useLineDefaults } from '../documents/lines/LineChoices'
+import { isBlank, newLine, type DraftErrors, type DraftLine } from './draft'
 
 const cell = 'w-full px-2 py-1.5 text-sm rounded-md bg-transparent border border-transparent hover:border-line focus:border-line focus:bg-raised outline-none focus:ring-1 focus:ring-focus'
 
@@ -26,6 +28,19 @@ export function InvoiceLinesEditor({ lines, onChange, vatCodes, accounts = [], c
 }) {
   const { t } = useTranslation(['invoices', 'documents'])
   const set = (key: string, patch: Partial<DraftLine>) => onChange(lines.map(l => (l.key === key ? { ...l, ...patch } : l)))
+  // A new line starts at the most used VAT code and category.
+  const defaults = useLineDefaults(vatCodes)
+  const start = {
+    vatCodeId: defaults.vatCode?.id ?? null,
+    ledgerAccountId: accounts.some(a => a.id === defaults.ledgerAccountId) ? defaults.ledgerAccountId : null,
+  }
+  // Empty lines shown before the codes and the most used were in get them
+  // now; an empty line is not saved, so this changes nothing stored.
+  const unset = lines.some(l => isBlank(l) && !l.vatCodeId)
+  useEffect(() => {
+    if (unset && defaults.ready && start.vatCodeId) onChange(lines.map(l => (isBlank(l) && !l.vatCodeId ? { ...l, ...start } : l)))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unset, defaults.ready, start.vatCodeId, start.ledgerAccountId])
 
   return (
     <div>
@@ -80,7 +95,7 @@ export function InvoiceLinesEditor({ lines, onChange, vatCodes, accounts = [], c
           </div>
         )
       })}
-      <button type="button" onClick={() => onChange([...lines, newLine()])}
+      <button type="button" onClick={() => onChange([...lines, newLine(start)])}
         className="mt-2 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-accent hover:bg-accent/10">
         <Plus size={13} /> {t('editor.addLine')}
       </button>

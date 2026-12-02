@@ -94,6 +94,19 @@
     "vatOf": "VAT of line {{n}}",
     "categoryOf": "Category of line {{n}}",
     "vatOfProduct": "VAT of {{name}}",
-    "categoryOfProduct": "Category of {{name}}"
+    "categoryOfProduct": "Category of {{name}}",
+    "mostUsed": "Most used",
+    "addVat": "Add VAT rate…"
+  },
+  "addVat": {
+    "title": "Add VAT rate",
+    "rate": "Rate (%)",
+    "name": "Name",
+    "suggestedName": "{{rate}}% VAT",
+    "help": "A sales rate of your own. It is not reported in a box of the VAT return.",
+    "badRate": "Enter a rate from 0 to 100, like 21 or 5,5.",
+    "failed": "The VAT rate could not be added.",
+    "cancel": "Cancel",
+    "add": "Add"
   }
 }

@@ -23,6 +23,8 @@ import { useApp } from './context/AppContext'
 import { usePageShortcuts } from './shortcuts/usePageShortcuts'
 import { useShortcutsOn } from './shortcuts/useShortcutsOn'
 import { appEnv } from './config/appEnv'
+import { LineChoicesProvider } from './documents/lines/LineChoices'
+import { isTenantAdmin } from './auth/roles'
 
 const CALLBACK_PATH = (appEnv().VITE_LM2_CALLBACK_PATH as string) ?? '/auth/callback'
 const SCANNER_CALLBACK_PATH = '/scanner/auth/callback'
@@ -77,7 +79,7 @@ function AppContent() {
 }
 
 export function AppShell() {
-  const { isAuthenticated, token } = useAuth()
+  const { isAuthenticated, token, user } = useAuth()
   const location = useLocation()
   const isCallback = location.pathname === CALLBACK_PATH
   const isScanner = isScannerPath(location.pathname)
@@ -111,7 +113,9 @@ export function AppShell() {
         <AppearanceProvider token={token ?? ''}>
           <AmountVisibilityProvider>
             <ModulesProvider token={token ?? ''}>
-              <AppContent />
+              <LineChoicesProvider token={token ?? ''} canAddVat={isTenantAdmin(user?.role)}>
+                <AppContent />
+              </LineChoicesProvider>
             </ModulesProvider>
           </AmountVisibilityProvider>
         </AppearanceProvider>

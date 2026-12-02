@@ -73,3 +73,10 @@ export const LEDGER_TYPES: LedgerAccountType[] = [
   'fixed_assets', 'current_assets', 'liquid_assets', 'equity', 'provisions', 'long_term_liabilities',
   'current_liabilities', 'revenue', 'cost_of_sales', 'expenses', 'financial', 'taxes',
 ]
+
+// What a shop's recent document lines use most, most used first. A
+// category '' is the sales account.
+export interface LineUsage {
+  vat_code_ids: string[]
+  category_ids: string[]
+}

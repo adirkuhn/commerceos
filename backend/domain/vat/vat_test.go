@@ -101,3 +101,21 @@ func TestSeedFor_TheStandardSalesRateIsTheDefault(t *testing.T) {
 	}
 	assert.Equal(t, []string{"sales_high"}, defaults)
 }
+
+func TestNewSalesCode(t *testing.T) {
+	existing := []vat.Code{{Name: "21% VAT", Position: 0}, {Name: "9% VAT", Position: 4}}
+
+	got, err := vat.NewSalesCode("tenant-1", "  13% VAT ", 1300, existing)
+
+	require.NoError(t, err)
+	assert.Equal(t, vat.Code{TenantID: "tenant-1", Name: "13% VAT", Kind: vat.Sales, RateBasisPoints: 1300, Boxes: []string{}, Active: true, Position: 5}, got,
+		"the shop's own sales code goes last, without a seeded key or VAT return box")
+}
+
+func TestNewSalesCode_Refused(t *testing.T) {
+	_, err := vat.NewSalesCode("t", " ", 900, nil)
+	assert.ErrorIs(t, err, vat.ErrNameRequired)
+
+	_, err = vat.NewSalesCode("t", "x", 10001, nil)
+	assert.ErrorIs(t, err, vat.ErrInvalidRate)
+}

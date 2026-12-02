@@ -30,9 +30,9 @@ export interface EditorFreeLine extends FreeLineValue {
 }
 
 let freeKey = 0
-export function newFreeLine(vatCodeId: string | null): EditorFreeLine {
+export function newFreeLine(vatCodeId: string | null, ledgerAccountId: string | null = null): EditorFreeLine {
   freeKey += 1
-  return { key: `free-${freeKey}`, description: '', quantity: 1, unitPrice: 0, vatCodeId, ledgerAccountId: null }
+  return { key: `free-${freeKey}`, description: '', quantity: 1, unitPrice: 0, vatCodeId, ledgerAccountId }
 }
 
 /** A saved quote's free lines, for the editor. */

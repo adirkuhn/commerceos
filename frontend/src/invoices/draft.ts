@@ -34,9 +34,15 @@ export interface DraftState {
 export const EMPTY_BILL_TO: BillTo = { name: '', attention: '', address_1: '', address_2: '', postcode: '', city: '', country: '', email: '', vat_number: '' }
 
 let next = 0
-export function newLine(): DraftLine {
+// newLine is an empty line, with the VAT code and category it starts at.
+export function newLine(start: Pick<Partial<DraftLine>, 'vatCodeId' | 'ledgerAccountId'> = {}): DraftLine {
   next += 1
-  return { key: `new-${next}`, description: '', quantity: '1', unitPrice: '', vatCodeId: null, productId: null, skuId: null, ledgerAccountId: null }
+  return { key: `new-${next}`, description: '', quantity: '1', unitPrice: '', vatCodeId: null, productId: null, skuId: null, ledgerAccountId: null, ...start }
+}
+
+// isBlank: nothing typed or picked on the line yet (it is not saved).
+export function isBlank(l: DraftLine): boolean {
+  return !l.description.trim() && !l.unitPrice.trim() && !l.productId
 }
 
 function amountText(minor: number): string {

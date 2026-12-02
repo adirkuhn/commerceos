@@ -61,6 +61,23 @@ func (c Code) Validate() error {
 	return nil
 }
 
+// NewSalesCode is a sales code the shop adds itself (no seeded key, no VAT
+// return box), placed after its existing codes.
+func NewSalesCode(tenantID, name string, rateBasisPoints int, existing []Code) (Code, error) {
+	position := 0
+	for _, c := range existing {
+		if c.Position >= position {
+			position = c.Position + 1
+		}
+	}
+	c := Code{TenantID: tenantID, Name: strings.TrimSpace(name), Kind: Sales, RateBasisPoints: rateBasisPoints,
+		Boxes: []string{}, Active: true, Position: position}
+	if err := c.Validate(); err != nil {
+		return Code{}, err
+	}
+	return c, nil
+}
+
 // Repository stores a shop's codes, scoped to the tenant in ctx by RLS.
 type Repository interface {
 	List(ctx context.Context) ([]Code, error)

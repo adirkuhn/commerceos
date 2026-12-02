@@ -94,6 +94,19 @@
     "vatOf": "IVA da linha {{n}}",
     "categoryOf": "Categoria da linha {{n}}",
     "vatOfProduct": "IVA de {{name}}",
-    "categoryOfProduct": "Categoria de {{name}}"
+    "categoryOfProduct": "Categoria de {{name}}",
+    "mostUsed": "Mais usados",
+    "addVat": "Adicionar alíquota de IVA…"
+  },
+  "addVat": {
+    "title": "Adicionar alíquota de IVA",
+    "rate": "Alíquota (%)",
+    "name": "Nome",
+    "suggestedName": "IVA {{rate}}%",
+    "help": "Uma alíquota de venda própria. Não é informada em nenhum campo da declaração de IVA.",
+    "badRate": "Informe uma alíquota de 0 a 100, como 21 ou 5,5.",
+    "failed": "Não foi possível adicionar a alíquota de IVA.",
+    "cancel": "Cancelar",
+    "add": "Adicionar"
   }
 }

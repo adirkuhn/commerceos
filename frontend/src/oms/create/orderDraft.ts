@@ -90,12 +90,13 @@ export function addLine(lines: DraftLine[], row: PriceListRow, unitPrice?: numbe
   }]
 }
 
-/** Adds an empty free line at the shop's default VAT code. */
-export function addFreeLine(lines: DraftLine[], defaultCode: { id: string; rate_basis_points: number } | null): DraftLine[] {
+/** Adds an empty free line at the given VAT code (the most used, else the
+ * shop's default) and category. */
+export function addFreeLine(lines: DraftLine[], defaultCode: { id: string; rate_basis_points: number } | null, ledgerAccountId: string | null = null): DraftLine[] {
   return [...lines, {
     key: nextKey(), skuId: '', label: '', skuCode: '', quantity: 1, unitPrice: 0,
     taxRateBasisPoints: defaultCode?.rate_basis_points ?? 0, vatMissing: false, available: Number.POSITIVE_INFINITY,
-    free: true, vatCodeId: defaultCode?.id ?? null,
+    free: true, vatCodeId: defaultCode?.id ?? null, ...(ledgerAccountId && { ledgerAccountId }),
   }]
 }
 

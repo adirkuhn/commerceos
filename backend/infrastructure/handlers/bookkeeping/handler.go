@@ -26,21 +26,78 @@ type importVATCodesUC interface {
 	Execute(ctx context.Context, country string) ([]vat.Code, error)
 }
 
+type createVATCodeUC interface {
+	Execute(ctx context.Context, name string, rateBasisPoints int) (vat.Code, error)
+}
+
+type lineUsageUC interface {
+	Execute(ctx context.Context) (appbookkeeping.LineUsage, error)
+}
+
 type Handler struct {
 	listVATCodes   listVATCodesUC
 	importVATCodes importVATCodesUC
+	createVATCode  createVATCodeUC
+	lineUsage      lineUsageUC
 }
 
 func NewHandler(listVATCodes listVATCodesUC, importVATCodes importVATCodesUC) *Handler {
 	return &Handler{listVATCodes: listVATCodes, importVATCodes: importVATCodes}
 }
 
-// Register mounts the bookkeeping routes on rg.
+// WithExtras adds adding a code and the lines' most used codes.
+func (h *Handler) WithExtras(create createVATCodeUC, usage lineUsageUC) *Handler {
+	h.createVATCode, h.lineUsage = create, usage
+	return h
+}
+
+// Register mounts the bookkeeping routes on rg. Every role reads; only
+// owners and admins change the shop's VAT codes.
 func Register(rg gin.IRouter, db *gorm.DB) {
 	codes := repositories.NewVATCodeRepo(db)
+	outbox := repositories.NewOutboxRepository(db)
 	h := NewHandler(appbookkeeping.NewListVATCodesUseCase(db, codes),
-		appbookkeeping.NewImportVATCodesUseCase(db, codes, repositories.NewTenantSettingsRepo(db), repositories.NewOutboxRepository(db)))
+		appbookkeeping.NewImportVATCodesUseCase(db, codes, repositories.NewTenantSettingsRepo(db), outbox)).
+		WithExtras(appbookkeeping.NewCreateVATCodeUseCase(db, codes, outbox),
+			appbookkeeping.NewLineUsageUseCase(db, repositories.NewLineUsageRepo(db)))
+	rg.Use(middleware.RequireRoleForWrites(middleware.RoleCustomerOwner, middleware.RoleCustomerAdmin, middleware.RoleSuperAdmin))
 	genbookkeeping.RegisterHandlers(rg, h)
+}
+
+func (h *Handler) CreateVatCode(c *gin.Context) {
+	var req genbookkeeping.CreateVatCodeJSONRequestBody
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	code, err := h.createVATCode.Execute(c.Request.Context(), req.Name, req.RateBasisPoints)
+	switch {
+	case errors.Is(err, vat.ErrNameRequired), errors.Is(err, vat.ErrInvalidRate):
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+	case err != nil:
+		log.Printf("bookkeeping: create vat code: %v", err)
+		middleware.Fail(c, http.StatusInternalServerError, "INTERNAL", "internal server error")
+	default:
+		c.JSON(http.StatusCreated, genbookkeeping.VatCodeResponse{Data: &(*toGenCodes([]vat.Code{code}))[0]})
+	}
+}
+
+func (h *Handler) GetLineUsage(c *gin.Context) {
+	usage, err := h.lineUsage.Execute(c.Request.Context())
+	if err != nil {
+		log.Printf("bookkeeping: line usage: %v", err)
+		middleware.Fail(c, http.StatusInternalServerError, "INTERNAL", "internal server error")
+		return
+	}
+	c.JSON(http.StatusOK, genbookkeeping.LineUsageResponse{Data: &genbookkeeping.LineUsage{
+		VatCodeIds: nonNil(usage.VATCodeIDs), CategoryIds: nonNil(usage.CategoryIDs)}})
+}
+
+func nonNil(ids []string) []string {
+	if ids == nil {
+		return []string{}
+	}
+	return ids
 }
 
 func (h *Handler) ImportVatCodes(c *gin.Context) {

@@ -7,6 +7,7 @@ import { apiErrorText } from '../api/apiErrorText'
 import { useConfirm } from '../components/common/useConfirm'
 import { CustomerPicker } from '../customers/CustomerPicker'
 import { listVatCodes } from '../bookkeeping/api'
+import { useVatCodesVersion } from '../bookkeeping/vatCodesVersion'
 import type { VatCode } from '../bookkeeping/types'
 import { useTenantSettings } from '../settings/hooks/useTenantSettings'
 import { deleteExternalInvoice, recordExternalInvoice, updateExternalInvoice } from './api'
@@ -49,11 +50,12 @@ export function ExternalInvoiceEditor({ token, invoice, onSaved, onDeleted, onCl
   const customerFull = useCustomerBilling(token, draft.customer?.id ?? null)
   const fileName = file?.name ?? (dropFile ? null : invoice?.file_name ?? null)
 
+  const vatVersion = useVatCodesVersion()
   useEffect(() => {
     let live = true
     listVatCodes(token).then(codes => { if (live) setVatCodes(codes.filter(c => c.kind === 'sales' && c.active)) }).catch(() => {})
     return () => { live = false }
-  }, [token])
+  }, [token, vatVersion])
 
   const rates = useMemo(() => new Map(vatCodes.map(c => [c.id, c.rate_basis_points])), [vatCodes])
   const live = useMemo(() => totals(draft.lines.flatMap(l => {

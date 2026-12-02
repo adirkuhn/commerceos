@@ -37,6 +37,7 @@ import { FreeLineRow } from '../documents/FreeLineRow'
 import { useSalesVatCodes } from '../bookkeeping/useSalesVatCodes'
 import { lineVatRate } from '../documents/lines/LineVatPicker'
 import { useRevenueAccounts } from '../documents/lines/useRevenueAccounts'
+import { useLineDefaults } from '../documents/lines/LineChoices'
 import { useTenantSettings } from '../settings/hooks/useTenantSettings'
 import { AddressBlock, SenderBlock, SummaryBlock } from '../documents/DocumentBlocks'
 import { billingLines, useCustomerBilling } from '../documents/useCustomerBilling'
@@ -110,6 +111,9 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
   const [freeLines, setFreeLines] = useState<EditorFreeLine[]>([])
   const { codes: vatCodes, defaultCode } = useSalesVatCodes(token)
   const revenue = useRevenueAccounts(token)
+  // A new free line starts at the most used VAT code and category.
+  const lineDefaults = useLineDefaults(vatCodes)
+  const startCategory = revenue.on && revenue.accounts.some(a => a.id === lineDefaults.ledgerAccountId) ? lineDefaults.ledgerAccountId : null
   const { settings } = useTenantSettings(token)
   const incl = inclChoice ?? pricesIncludeTax
   const billing = useCustomerBilling(token, customer?.id ?? null)
@@ -375,7 +379,7 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
                       isAdded={skuId => quote.lines.some(l => l.skuId === skuId)}
                       onAdd={(row: PriceListRow) => quote.add(row.product_id, row.sku_id)} />
                   </div>
-                  <button type="button" onClick={() => setFreeLines(ls => [...ls, newFreeLine(defaultCode?.id ?? null)])}
+                  <button type="button" onClick={() => setFreeLines(ls => [...ls, newFreeLine(lineDefaults.vatCode?.id ?? defaultCode?.id ?? null, startCategory)])}
                     className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-accent hover:bg-accent/10">
                     <Plus size={13} /> {t('documents:freeLine.add')}
                   </button>

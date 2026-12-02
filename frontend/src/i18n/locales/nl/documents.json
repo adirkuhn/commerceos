@@ -94,6 +94,19 @@
     "vatOf": "Btw van regel {{n}}",
     "categoryOf": "Categorie van regel {{n}}",
     "vatOfProduct": "Btw van {{name}}",
-    "categoryOfProduct": "Categorie van {{name}}"
+    "categoryOfProduct": "Categorie van {{name}}",
+    "mostUsed": "Meest gebruikt",
+    "addVat": "Btw-tarief toevoegen…"
+  },
+  "addVat": {
+    "title": "Btw-tarief toevoegen",
+    "rate": "Tarief (%)",
+    "name": "Naam",
+    "suggestedName": "{{rate}}% btw",
+    "help": "Een eigen verkooptarief. Het wordt niet in een rubriek van de btw-aangifte opgenomen.",
+    "badRate": "Vul een tarief van 0 tot 100 in, zoals 21 of 5,5.",
+    "failed": "Het btw-tarief kon niet worden toegevoegd.",
+    "cancel": "Annuleren",
+    "add": "Toevoegen"
   }
 }

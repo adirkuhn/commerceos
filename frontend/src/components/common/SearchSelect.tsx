@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Plus } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 
 export interface SearchOption {
@@ -8,10 +8,27 @@ export interface SearchOption {
   label: string
 }
 
+// A group of options shown first, before the full list (e.g. the most
+// used), while nothing is searched for.
+export interface FeaturedOptions {
+  label: string
+  ids: string[]
+}
+
+// An entry after the options that does something instead of picking one
+// (e.g. adding a new choice).
+export interface SearchAction {
+  label: string
+  onSelect: () => void
+}
+
+type Entry = { key: string; option: SearchOption; action?: undefined } | { key: string; option?: undefined; action: SearchAction }
+
 // A choice from a list that can be searched: a button showing the value
 // (role combobox) opens a panel with a search field and the options
-// (role listbox). Arrow keys move, Enter picks, Escape closes.
-export function SearchSelect({ value, options, onChange, label, searchLabel, placeholder, invalid, className, noMatches }: {
+// (role listbox). Arrow keys move, Enter picks, Escape closes. featured
+// options come first under their own heading; action comes last.
+export function SearchSelect({ value, options, onChange, label, searchLabel, placeholder, invalid, className, noMatches, featured, action }: {
   value: string | null
   options: SearchOption[]
   onChange: (id: string) => void
@@ -23,6 +40,8 @@ export function SearchSelect({ value, options, onChange, label, searchLabel, pla
   invalid?: boolean
   className?: string
   noMatches: string
+  featured?: FeaturedOptions
+  action?: SearchAction
 }) {
   const id = useId()
   const listId = `${id}-list`
@@ -32,10 +51,15 @@ export function SearchSelect({ value, options, onChange, label, searchLabel, pla
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
 
-  const shown = useMemo(() => {
+  const top = useMemo(() => {
+    if (!featured || query.trim() !== '') return []
+    return featured.ids.flatMap(f => options.filter(o => o.id === f)).map(o => ({ key: `top-${o.id}`, option: o }))
+  }, [featured, options, query])
+  const rest = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return q === '' ? options : options.filter(o => o.label.toLowerCase().includes(q))
+    return (q === '' ? options : options.filter(o => o.label.toLowerCase().includes(q))).map(o => ({ key: `all-${o.id}`, option: o }))
   }, [options, query])
+  const entries: Entry[] = useMemo(() => [...top, ...rest, ...(action ? [{ key: 'action', action }] : [])], [top, rest, action])
   const current = options.find(o => o.id === (value ?? ''))
 
   useEffect(() => {
@@ -47,21 +71,25 @@ export function SearchSelect({ value, options, onChange, label, searchLabel, pla
 
   function show() {
     setQuery('')
-    setActive(Math.max(0, options.findIndex(o => o.id === (value ?? ''))))
+    setActive(Math.max(0, entries.findIndex(e => e.option?.id === (value ?? ''))))
     setOpen(true)
   }
 
-  function pick(o: SearchOption) {
+  function choose(e: Entry) {
     setOpen(false)
+    if (e.action) {
+      e.action.onSelect()
+      return
+    }
     button.current?.focus()
-    if (o.id !== (value ?? '')) onChange(o.id)
+    if (e.option.id !== (value ?? '')) onChange(e.option.id)
   }
 
   function onKey(e: KeyboardEvent<HTMLInputElement>) {
     switch (e.key) {
       case 'ArrowDown':
         e.preventDefault()
-        setActive(a => Math.min(shown.length - 1, a + 1))
+        setActive(a => Math.min(entries.length - 1, a + 1))
         break
       case 'ArrowUp':
         e.preventDefault()
@@ -69,7 +97,7 @@ export function SearchSelect({ value, options, onChange, label, searchLabel, pla
         break
       case 'Enter':
         e.preventDefault()
-        if (shown[active]) pick(shown[active])
+        if (entries[active]) choose(entries[active])
         break
       case 'Escape':
         e.preventDefault()
@@ -80,6 +108,18 @@ export function SearchSelect({ value, options, onChange, label, searchLabel, pla
         setOpen(false)
         break
     }
+  }
+
+  const row = (e: Entry, i: number) => {
+    const picked = !!e.option && e.option.id === (value ?? '')
+    return (
+      <div key={e.key} id={`${id}-o-${i}`} role="option" aria-selected={picked}
+        onMouseDown={ev => ev.preventDefault()} onClick={() => choose(e)} onMouseEnter={() => setActive(i)}
+        className={clsx('cursor-pointer px-2.5 py-1.5 text-sm', i === active && 'bg-hover', picked && 'font-medium text-accent',
+          e.action && 'flex items-center gap-1.5 border-t border-line text-accent')}>
+        {e.action ? <><Plus size={13} aria-hidden />{e.action.label}</> : e.option.label}
+      </div>
+    )
   }
 
   return (
@@ -95,18 +135,19 @@ export function SearchSelect({ value, options, onChange, label, searchLabel, pla
       {open && (
         <div className="absolute z-20 mt-1 w-56 max-w-[80vw] rounded-lg border border-line bg-raised shadow-lg">
           <input type="search" autoFocus value={query} aria-label={searchLabel} placeholder={searchLabel} autoComplete="off"
-            aria-controls={listId} aria-autocomplete="list" aria-activedescendant={shown[active] ? `${id}-o-${active}` : undefined}
+            aria-controls={listId} aria-autocomplete="list" aria-activedescendant={entries[active] ? `${id}-o-${active}` : undefined}
             onChange={e => { setQuery(e.target.value); setActive(0) }} onKeyDown={onKey}
             className="w-full rounded-t-lg border-b border-line bg-transparent px-2.5 py-1.5 text-sm outline-none" />
           <div id={listId} role="listbox" aria-label={label} className="max-h-60 overflow-y-auto py-1">
-            {shown.length === 0 && <p className="px-2.5 py-1.5 text-xs text-ink-4">{noMatches}</p>}
-            {shown.map((o, i) => (
-              <div key={o.id || '-'} id={`${id}-o-${i}`} role="option" aria-selected={o.id === (value ?? '')}
-                onMouseDown={e => e.preventDefault()} onClick={() => pick(o)} onMouseEnter={() => setActive(i)}
-                className={clsx('cursor-pointer px-2.5 py-1.5 text-sm', i === active && 'bg-hover', o.id === (value ?? '') && 'font-medium text-accent')}>
-                {o.label}
+            {rest.length === 0 && <p className="px-2.5 py-1.5 text-xs text-ink-4">{noMatches}</p>}
+            {top.length > 0 && featured && (
+              <div role="group" aria-labelledby={`${id}-top`} className="border-b border-line pb-1 mb-1">
+                <div id={`${id}-top`} role="presentation" className="px-2.5 pt-1 pb-0.5 text-2xs font-semibold uppercase tracking-wide text-ink-4">{featured.label}</div>
+                {top.map((e, i) => row(e, i))}
               </div>
-            ))}
+            )}
+            {rest.map((e, i) => row(e, top.length + i))}
+            {action && row(entries[entries.length - 1], entries.length - 1)}
           </div>
         </div>
       )}

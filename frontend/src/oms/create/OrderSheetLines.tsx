@@ -6,6 +6,7 @@ import { Money } from '../../format/amountVisibility'
 import { ProductPriceSearch } from '../../pricelist/ProductPriceSearch'
 import { MoneyField } from './MoneyField'
 import { addFreeLine, addLine, type DraftLine } from './orderDraft'
+import { useLineDefaults } from '../../documents/lines/LineChoices'
 import { FreeLineRow } from '../../documents/FreeLineRow'
 import type { LedgerAccount, VatCode } from '../../bookkeeping/types'
 import { LineCategoryPicker } from '../../documents/lines/LineCategoryPicker'
@@ -34,6 +35,7 @@ export function OrderSheetLines({ token, lines, lineTotals, currency, onChange, 
   priceOf?: (row: PriceListRow) => number
 }) {
   const { t } = useTranslation(['orders', 'common', 'documents'])
+  const lineDefaults = useLineDefaults(vatCodes)
   const edit = (key: string, patch: Partial<DraftLine>) => onChange(lines.map(l => (l.key === key ? { ...l, ...patch } : l)))
 
   return (
@@ -98,7 +100,8 @@ export function OrderSheetLines({ token, lines, lineTotals, currency, onChange, 
         <div className="flex-1 min-w-56">
           <ProductPriceSearch token={token} onAdd={row => onChange(addLine(lines, row, priceOf?.(row)))} />
         </div>
-        <button type="button" onClick={() => onChange(addFreeLine(lines, defaultCode))}
+        <button type="button" onClick={() => onChange(addFreeLine(lines, lineDefaults.vatCode ?? defaultCode,
+          accounts.some(a => a.id === lineDefaults.ledgerAccountId) ? lineDefaults.ledgerAccountId : null))}
           className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-accent hover:bg-accent/10">
           <Plus size={13} /> {t('documents:freeLine.add')}
         </button>

@@ -9,6 +9,7 @@ import { useConfirm } from '../../components/common/useConfirm'
 import { CustomerPicker } from '../../customers/CustomerPicker'
 import { getCustomer } from '../../customers/api'
 import { listVatCodes } from '../../bookkeeping/api'
+import { useVatCodesVersion } from '../../bookkeeping/vatCodesVersion'
 import type { VatCode } from '../../bookkeeping/types'
 import { AddressBlock, SummaryBlock } from '../../documents/DocumentBlocks'
 import { DocumentLayout, RailSection, Sheet, SheetCaption } from '../../documents/DocumentSheet'
@@ -54,9 +55,15 @@ export function RecurringEditor({ token, recurring, onSaved, onDeleted, onClose,
   const set = <K extends keyof RecurringForm>(key: K, value: RecurringForm[K]) => setForm(f => ({ ...f, [key]: value }))
   const currency = recurring?.currency || settings?.default_currency || 'EUR'
 
+  const vatVersion = useVatCodesVersion()
   useEffect(() => {
     let live = true
     listVatCodes(token).then(c => { if (live) setVatCodes(c.filter(x => x.kind === 'sales' && x.active)) }).catch(() => {})
+    return () => { live = false }
+  }, [token, vatVersion])
+
+  useEffect(() => {
+    let live = true
     if (recurring) listInvoices(token, { recurring_invoice_id: recurring.id }).then(l => { if (live) setMade(l) }).catch(() => {})
     return () => { live = false }
   }, [token, recurring])
