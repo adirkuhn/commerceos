@@ -12,6 +12,7 @@ import type {
 } from './types'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
+import { saved } from '../entities/entityCache'
 
 function base(): string {
   return `${appEnv().VITE_API_BASE_URL}/procurement`
@@ -50,7 +51,7 @@ export function getPurchaseOrder(token: string, id: string): Promise<PurchaseOrd
 }
 
 export function updatePurchaseOrder(token: string, id: string, input: UpdatePurchaseOrderInput): Promise<PurchaseOrder> {
-  return request<PurchaseOrder>(`${base()}/purchase-orders/${id}`, { method: 'PATCH', body: JSON.stringify(input) }, token)
+  return saved('purchase-order', id)(request<PurchaseOrder>(`${base()}/purchase-orders/${id}`, { method: 'PATCH', body: JSON.stringify(input) }, token))
 }
 
 export function deletePurchaseOrder(token: string, id: string): Promise<null> {

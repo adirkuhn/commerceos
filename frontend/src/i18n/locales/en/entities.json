@@ -28,7 +28,10 @@
     "expected": "Expected",
     "total": "Total",
     "legalName": "Legal name",
-    "chamberOfCommerce": "CoC no."
+    "chamberOfCommerce": "CoC no.",
+    "supplier": "Supplier",
+    "inStock": "In stock",
+    "available": "Available"
   },
   "status": {
     "draft": "Draft",

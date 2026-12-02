@@ -28,7 +28,10 @@
     "expected": "Verwacht",
     "total": "Totaal",
     "legalName": "Statutaire naam",
-    "chamberOfCommerce": "KvK-nr."
+    "chamberOfCommerce": "KvK-nr.",
+    "supplier": "Leverancier",
+    "inStock": "Op voorraad",
+    "available": "Beschikbaar"
   },
   "status": {
     "draft": "Concept",

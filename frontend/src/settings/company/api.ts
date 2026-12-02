@@ -1,6 +1,7 @@
 import { CodedApiError, codedRequest } from '../codedRequest'
 import type { CompanyProfile, CompanyProfileField, CompanyProfileInput } from './types'
 import { appEnv } from '../../config/appEnv'
+import { saved } from '../../entities/entityCache'
 
 function url(): string {
   return `${appEnv().VITE_API_BASE_URL}/settings/company-profile`
@@ -42,5 +43,5 @@ export function getCompanyProfile(token: string): Promise<CompanyProfile> {
 }
 
 export function updateCompanyProfile(token: string, input: CompanyProfileInput): Promise<CompanyProfile> {
-  return send<CompanyProfile>('PUT', token, input)
+  return saved('company')(send<CompanyProfile>('PUT', token, input))
 }

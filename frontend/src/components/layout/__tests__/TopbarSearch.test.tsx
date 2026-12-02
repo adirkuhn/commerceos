@@ -80,8 +80,43 @@ describe('TopbarSearch', () => {
     const products = await screen.findByRole('group', { name: 'Products' })
     expect(within(products).getByText('Crème').tagName).toBe('MARK')
     expect(screen.getByRole('group', { name: 'Suppliers' })).toBeInTheDocument()
-    expect(api.globalSearch).toHaveBeenCalledWith('t', 'creme', 3)
+    expect(api.globalSearch).toHaveBeenCalledWith('t', 'creme', 10)
     expect(screen.getByRole('option', { name: 'All results for “creme”' })).toBeInTheDocument()
+  })
+
+  it('groups results by kind: a heading with the count, a few rows and a way to all of that kind', async () => {
+    const customers = ['a', 'b', 'c', 'd'].map(id => ({ id, first_name: 'Jan', last_name: id, display_name: `Jan ${id}` }))
+    api.globalSearch.mockResolvedValue({ ...RESULT, customers })
+    renderBox()
+    await userEvent.type(box(), 'jan')
+
+    const group = await screen.findByRole('group', { name: 'Customers' })
+    expect(within(group).getByTestId('search-group-count')).toHaveTextContent('4')
+    expect(within(group).getAllByRole('option')).toHaveLength(4)
+    expect(within(screen.getByRole('group', { name: 'Products' })).queryByRole('option', { name: /Show all/ })).toBeNull()
+
+    await userEvent.click(within(group).getByRole('option', { name: 'Show all customers (4)' }))
+    expect(screen.getByTestId('where')).toHaveTextContent('/search?q=jan&type=customers')
+  })
+
+  it('says there are more than it counted', async () => {
+    const customers = Array.from({ length: 10 }, (_, i) => ({ id: `c${i}`, first_name: 'Jan', last_name: `${i}`, display_name: `Jan ${i}` }))
+    api.globalSearch.mockResolvedValue({ ...RESULT, customers })
+    renderBox()
+    await userEvent.type(box(), 'jan')
+
+    const group = await screen.findByRole('group', { name: 'Customers' })
+    expect(within(group).getByTestId('search-group-count')).toHaveTextContent('10+')
+  })
+
+  it('moves from one group into the next with the arrows', async () => {
+    renderBox()
+    await userEvent.type(box(), 'creme')
+    await screen.findByRole('group', { name: 'Suppliers' })
+
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+
+    expect(screen.getByTestId('where')).toHaveTextContent('/suppliers/s1')
   })
 
   it('opens a result with the arrows and Enter', async () => {

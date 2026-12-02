@@ -2,6 +2,7 @@ import type { SalesOrder, SalesOrderDetail, SalesOrderStatus, SalesOrderSource, 
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import { fetchPdf } from '../documents/pdf'
+import { saved } from '../entities/entityCache'
 
 function base(): string {
   return `${appEnv().VITE_API_BASE_URL}/sales-orders`
@@ -138,11 +139,11 @@ export function createSalesOrder(token: string, input: CreateSalesOrderInput): P
 }
 
 export function editSalesOrder(token: string, id: string, input: EditSalesOrderInput): Promise<SalesOrderDetail> {
-  return request<SalesOrderDetail>(`${base()}/${id}`, token, { method: 'PUT', body: JSON.stringify(input) })
+  return saved('order', id)(request<SalesOrderDetail>(`${base()}/${id}`, token, { method: 'PUT', body: JSON.stringify(input) }))
 }
 
 export function updateSalesOrder(token: string, id: string, input: UpdateSalesOrderInput): Promise<SalesOrder> {
-  return request<SalesOrder>(`${base()}/${id}`, token, { method: 'PATCH', body: JSON.stringify(input) })
+  return saved('order', id)(request<SalesOrder>(`${base()}/${id}`, token, { method: 'PATCH', body: JSON.stringify(input) }))
 }
 
 export function deleteSalesOrder(token: string, id: string): Promise<null> {

@@ -3,6 +3,7 @@ import { fetchPdf } from '../documents/pdf'
 import { appEnv } from '../config/appEnv'
 import { CodedApiError } from '../api/codedApiError'
 import type { BulkAction, BulkInput, BulkOutcome, DraftInput, ExternalInput, Invoice, InvoiceEmail, InvoiceListFilter, InvoicePayment, InvoiceSend, PaymentInput, Reminder, SendRequest } from './types'
+import { saved } from '../entities/entityCache'
 
 const base = () => `${appEnv().VITE_API_BASE_URL}/invoices`
 
@@ -22,7 +23,7 @@ export function createInvoice(token: string, input: DraftInput): Promise<Invoice
 }
 
 export function updateInvoice(token: string, id: string, input: DraftInput): Promise<Invoice> {
-  return codedRequest<Invoice>('PUT', `${base()}/${encodeURIComponent(id)}`, token, input)
+  return saved('invoice', id)(codedRequest<Invoice>('PUT', `${base()}/${encodeURIComponent(id)}`, token, input))
 }
 
 export function deleteInvoice(token: string, id: string): Promise<void> {
@@ -30,7 +31,7 @@ export function deleteInvoice(token: string, id: string): Promise<void> {
 }
 
 export function issueInvoice(token: string, id: string): Promise<Invoice> {
-  return codedRequest<Invoice>('POST', `${base()}/${encodeURIComponent(id)}/issue`, token)
+  return saved('invoice', id)(codedRequest<Invoice>('POST', `${base()}/${encodeURIComponent(id)}/issue`, token))
 }
 
 // Makes a draft from a sales order; 409 INVOICE_ORDER_ALREADY_INVOICED.
@@ -40,11 +41,11 @@ export function invoiceSalesOrder(token: string, salesOrderId: string): Promise<
 
 // Records money received (negative: paid back); returns the invoice.
 export function recordPayment(token: string, id: string, input: PaymentInput): Promise<Invoice> {
-  return codedRequest<Invoice>('POST', `${base()}/${encodeURIComponent(id)}/payments`, token, input)
+  return saved('invoice', id)(codedRequest<Invoice>('POST', `${base()}/${encodeURIComponent(id)}/payments`, token, input))
 }
 
 export function deletePayment(token: string, id: string, paymentId: string): Promise<Invoice> {
-  return codedRequest<Invoice>('DELETE', `${base()}/${encodeURIComponent(id)}/payments/${encodeURIComponent(paymentId)}`, token)
+  return saved('invoice', id)(codedRequest<Invoice>('DELETE', `${base()}/${encodeURIComponent(id)}/payments/${encodeURIComponent(paymentId)}`, token))
 }
 
 // Drafts a credit note for an issued invoice, its lines negated.
@@ -141,7 +142,7 @@ export function invoicePayment(token: string, id: string): Promise<InvoicePaymen
 
 /** Runs one action over the selected invoices; each one's outcome, in order. */
 export function bulkInvoices(token: string, action: BulkAction, input: BulkInput): Promise<BulkOutcome[]> {
-  return codedRequest<BulkOutcome[]>('POST', `${base()}/bulk/${action}`, token, input)
+  return saved('invoice')(codedRequest<BulkOutcome[]>('POST', `${base()}/bulk/${action}`, token, input))
 }
 
 /** The selected invoices' PDFs in one zip, and the ones left out. */

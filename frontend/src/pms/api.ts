@@ -16,6 +16,7 @@ import type {
 } from './types'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
+import { saved } from '../entities/entityCache'
 
 function base(): string {
   return `${appEnv().VITE_API_BASE_URL}/pms`
@@ -104,7 +105,7 @@ export function getProduct(token: string, id: string): Promise<ProductDetail> {
 }
 
 export function updateProduct(token: string, id: string, payload: UpdateProductPayload): Promise<Product> {
-  return request<Product>(`${base()}/products/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }, token)
+  return saved('product', id)(request<Product>(`${base()}/products/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }, token))
 }
 
 // Replaces the product's name/description in the store's other languages.
@@ -119,7 +120,7 @@ export function setProductLowStockThreshold(token: string, id: string, threshold
 }
 
 export function deleteProduct(token: string, id: string): Promise<null> {
-  return request<null>(`${base()}/products/${id}`, { method: 'DELETE' }, token)
+  return saved('product', id)(request<null>(`${base()}/products/${id}`, { method: 'DELETE' }, token))
 }
 
 // Clones name/category/tags plus every variant and SKU into a new product,
@@ -135,7 +136,7 @@ export function createVariant(token: string, productId: string, payload: CreateV
 }
 
 export function updateVariant(token: string, id: string, payload: UpdateVariantPayload): Promise<Variant> {
-  return request<Variant>(`${base()}/variants/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }, token)
+  return saved('product')(request<Variant>(`${base()}/variants/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }, token))
 }
 
 export function deleteVariant(token: string, id: string): Promise<null> {
@@ -149,7 +150,7 @@ export function createSKU(token: string, variantId: string, payload: CreateSKUPa
 }
 
 export function updateSKU(token: string, id: string, payload: UpdateSKUPayload): Promise<SKU> {
-  return request<SKU>(`${base()}/skus/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }, token)
+  return saved('product')(request<SKU>(`${base()}/skus/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }, token))
 }
 
 export function deleteSKU(token: string, id: string): Promise<null> {

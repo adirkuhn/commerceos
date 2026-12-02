@@ -74,7 +74,7 @@ func (s *stubDeleteSupplier) Execute(_ context.Context, id string) error {
 }
 
 func newTestHandler(list *stubListSuppliers, create *stubCreateSupplier, update *stubUpdateSupplier, del *stubDeleteSupplier) *supplierhandler.Handler {
-	return supplierhandler.NewHandler(list, create, update, del)
+	return supplierhandler.NewHandler(list, &stubGetSupplier{}, create, update, del)
 }
 
 func doRequest(rg *gin.Engine, method, path string, body any) *httptest.ResponseRecorder {

@@ -28,7 +28,10 @@
     "expected": "Previsto",
     "total": "Total",
     "legalName": "Razão social",
-    "chamberOfCommerce": "Nº na Câmara de Comércio"
+    "chamberOfCommerce": "Nº na Câmara de Comércio",
+    "supplier": "Fornecedor",
+    "inStock": "Em estoque",
+    "available": "Disponível"
   },
   "status": {
     "draft": "Rascunho",

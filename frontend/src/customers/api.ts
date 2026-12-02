@@ -1,6 +1,7 @@
 import type { ContactPerson, ContactPersonInput, Customer, CustomerInput, ShippingAddress, ShippingAddressInput, WhatsAppMessage, APIResponse } from './types'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
+import { saved } from '../entities/entityCache'
 
 function base(): string {
   return `${appEnv().VITE_API_BASE_URL}/customers`
@@ -39,11 +40,11 @@ export function createCustomer(token: string, input: CustomerInput): Promise<Cus
 }
 
 export function updateCustomer(token: string, id: string, input: CustomerInput): Promise<Customer> {
-  return request<Customer>(`${base()}/${id}`, { method: 'PATCH', body: JSON.stringify(input) }, token)
+  return saved('customer', id)(request<Customer>(`${base()}/${id}`, { method: 'PATCH', body: JSON.stringify(input) }, token))
 }
 
 export function deleteCustomer(token: string, id: string): Promise<null> {
-  return request<null>(`${base()}/${id}`, { method: 'DELETE' }, token)
+  return saved('customer', id)(request<null>(`${base()}/${id}`, { method: 'DELETE' }, token))
 }
 
 export function listCustomerWhatsAppMessages(token: string, id: string): Promise<WhatsAppMessage[]> {

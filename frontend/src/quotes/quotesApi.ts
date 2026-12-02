@@ -2,6 +2,7 @@ import { CodedApiError } from '../api/codedApiError'
 import type { ConvertQuoteResult, QuoteInput, QuoteStockCheck, SavedQuote, SavedQuotePage, SavedQuoteSummary } from './types'
 import { appEnv } from '../config/appEnv'
 import { fetchPdf } from '../documents/pdf'
+import { saved } from '../entities/entityCache'
 
 interface Envelope<T> {
   data: T | null
@@ -41,12 +42,12 @@ export async function createQuote(token: string, input: QuoteInput): Promise<Sav
 }
 
 export async function updateQuote(token: string, id: string, input: QuoteInput): Promise<SavedQuote> {
-  return (await call<SavedQuote>(token, `/quotes/${id}`, { method: 'PUT', body: JSON.stringify(input) })).data as SavedQuote
+  return (await saved('quote', id)(call<SavedQuote>(token, `/quotes/${id}`, { method: 'PUT', body: JSON.stringify(input) }))).data as SavedQuote
 }
 
 /** Makes a draft final: it takes the shop's next quote number. */
 export async function finaliseQuote(token: string, id: string): Promise<SavedQuote> {
-  return (await call<SavedQuote>(token, `/quotes/${id}/finalise`, { method: 'POST' })).data as SavedQuote
+  return (await saved('quote', id)(call<SavedQuote>(token, `/quotes/${id}/finalise`, { method: 'POST' }))).data as SavedQuote
 }
 
 export async function deleteQuote(token: string, id: string): Promise<void> {

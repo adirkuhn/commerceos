@@ -37,6 +37,20 @@ paths:
           $ref: '#/components/responses/Error'
 
   /suppliers/{id}:
+    get:
+      operationId: getSupplier
+      summary: One supplier of the current tenant
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplierResponse'
+        '404':
+          $ref: '#/components/responses/Error'
     patch:
       operationId: updateSupplier
       summary: Update a supplier

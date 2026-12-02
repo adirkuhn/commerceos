@@ -7,7 +7,7 @@ import { useAuth } from '../auth/AuthContext'
 import { Highlighted, queryWords } from '../search/highlight'
 import { KIND_ENTITY, rowsOf, SEARCH_KINDS, type SearchKind } from '../search/results'
 import { MIN_QUERY_LENGTH, useGlobalSearch } from '../search/useGlobalSearch'
-import { KIND_ICON, KIND_LABEL_KEY } from '../components/layout/TopbarSearch'
+import { KIND_ICON, KIND_LABEL_KEY, countLabel } from '../components/layout/TopbarSearch'
 import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 // The most results of each kind the page shows (the API's maximum).
@@ -82,7 +82,13 @@ export default function Search() {
         const Icon = KIND_ICON[g.kind]
         return (
           <section key={g.kind} aria-label={t(KIND_LABEL_KEY[g.kind])}>
-            <h2 className="caps-label-widest text-2xs font-semibold text-ink-4 mb-1.5">{t(KIND_LABEL_KEY[g.kind])}</h2>
+            <h2 className="flex items-center gap-1.5 caps-label-widest text-2xs font-semibold text-ink-4 mb-1.5">
+              <Icon size={12} aria-hidden className="text-ink-3" />
+              <span>{t(KIND_LABEL_KEY[g.kind])}</span>
+              <span data-testid="search-group-count" className="tabular-nums font-medium normal-case tracking-normal rounded-full bg-sunken px-1.5 text-ink-3">
+                {countLabel(g.rows.length, LIMIT)}
+              </span>
+            </h2>
             <ul className="rounded-lg border border-line bg-raised divide-y divide-line">
               {g.rows.map(r => (
                 <li key={r.id}>

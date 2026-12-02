@@ -9,6 +9,7 @@ import { PaymentStatusBadge } from './PaymentStatusBadge'
 import { SalesOrderLinesTable } from './lines/SalesOrderLinesTable'
 import { addressesEqual } from './salesOrderDisplay'
 import type { Address, SalesOrder, SalesOrderLineChange, SalesOrderLineItem } from './types'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 // A saved sales order drawn as its confirmation, as the customer gets it on
 // paper: the shop's details, who it is billed (and, when elsewhere, shipped)
@@ -37,12 +38,12 @@ export function OrderSheet({ token, order, lines, changesByLine, children }: {
           <div className="grid gap-4 sm:grid-cols-2">
             <section aria-label={t('detail.billTo')}>
               <SheetCaption>{t('detail.billTo')}</SheetCaption>
-              <AddressBlock address={order.billing} />
+              <AddressBlock address={order.billing} customerId={order.customer_id} />
             </section>
             {shipElsewhere && (
               <section aria-label={t('detail.shipTo')}>
                 <SheetCaption>{t('detail.shipTo')}</SheetCaption>
-                <AddressBlock address={order.shipping} />
+                <AddressBlock address={order.shipping} customerId={order.customer_id} />
               </section>
             )}
           </div>
@@ -72,7 +73,9 @@ export function OrderSheet({ token, order, lines, changesByLine, children }: {
   )
 }
 
-function AddressBlock({ address }: { address?: Address }) {
+// An address on the sheet; its first line (the company or the person)
+// shows the order's customer card when the order has a customer.
+function AddressBlock({ address, customerId }: { address?: Address; customerId?: string | null }) {
   if (!address) return <p className="text-sm text-ink-4">—</p>
   const name = [address.first_name, address.last_name].filter(Boolean).join(' ')
   const lines = [
@@ -87,7 +90,9 @@ function AddressBlock({ address }: { address?: Address }) {
   if (lines.length === 0) return <p className="text-sm text-ink-4">—</p>
   return (
     <address className="not-italic text-sm leading-relaxed text-ink-2">
-      {lines.map((line, i) => <span key={i} className={i === 0 ? 'block font-medium text-ink' : 'block'}>{line}</span>)}
+      {lines.map((line, i) => i === 0
+        ? <span key={i} className="block font-medium text-ink"><EntityHoverCard type="customer" id={customerId}>{line}</EntityHoverCard></span>
+        : <span key={i} className="block">{line}</span>)}
     </address>
   )
 }

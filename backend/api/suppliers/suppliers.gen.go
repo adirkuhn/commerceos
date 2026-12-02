@@ -150,6 +150,9 @@ type ServerInterface interface {
 	// DeleteSupplier Delete a supplier
 	// (DELETE /suppliers/{id})
 	DeleteSupplier(c *gin.Context, id Id)
+	// GetSupplier One supplier of the current tenant
+	// (GET /suppliers/{id})
+	GetSupplier(c *gin.Context, id Id)
 	// UpdateSupplier Update a supplier
 	// (PATCH /suppliers/{id})
 	UpdateSupplier(c *gin.Context, id Id)
@@ -215,6 +218,31 @@ func (siw *ServerInterfaceWrapper) DeleteSupplier(c *gin.Context) {
 	siw.Handler.DeleteSupplier(c, id)
 }
 
+// GetSupplier operation middleware
+func (siw *ServerInterfaceWrapper) GetSupplier(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetSupplier(c, id)
+}
+
 // UpdateSupplier operation middleware
 func (siw *ServerInterfaceWrapper) UpdateSupplier(c *gin.Context) {
 
@@ -270,6 +298,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/suppliers", wrapper.ListSuppliers)
 	router.POST(options.BaseURL+"/suppliers", wrapper.CreateSupplier)
 	router.DELETE(options.BaseURL+"/suppliers/:id", wrapper.DeleteSupplier)
+	router.GET(options.BaseURL+"/suppliers/:id", wrapper.GetSupplier)
 	router.PATCH(options.BaseURL+"/suppliers/:id", wrapper.UpdateSupplier)
 }
 
@@ -278,25 +307,26 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"7C+GfHWz+jsAAP//",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

@@ -16,7 +16,10 @@ import type { NavItem } from '../../types'
 import { HOME_LINK, REPORT_SECTIONS, navGroupsForRole, navTitle, type NavLink } from './navConfig'
 
 // How many results of each kind the box shows; the rest are one click away.
+// It asks for a few more, to say how many there are (FETCH_PER_KIND or
+// more reads as "10+").
 const PER_KIND = 3
+export const FETCH_PER_KIND = 10
 const MAX_PAGES = 4
 
 // The places an empty box offers, when their module is on.
@@ -29,6 +32,16 @@ export const KIND_ICON: Record<SearchKind, ElementType> = {
 export const KIND_LABEL_KEY = {
   sales_orders: 'ui.sectionSalesOrders', customers: 'ui.sectionCustomers', products: 'ui.sectionProducts', suppliers: 'ui.sectionSuppliers',
 } as const
+
+const KIND_SHOW_ALL_KEY = {
+  sales_orders: 'ui.searchShowAllSalesOrders', customers: 'ui.searchShowAllCustomers', products: 'ui.searchShowAllProducts', suppliers: 'ui.searchShowAllSuppliers',
+} as const
+
+// countLabel is a group's count as shown: "10+" when the search stopped
+// counting.
+export function countLabel(n: number, cap = FETCH_PER_KIND): string {
+  return n >= cap ? `${cap}+` : String(n)
+}
 
 interface Row {
   key: string
@@ -64,7 +77,7 @@ export default function TopbarSearch() {
   const [open, setOpen] = useState(false)
   const [expanded, setExpanded] = useState(false) // phone: box over the top bar
   const [selected, setSelected] = useState(0)
-  const found = useGlobalSearch(open ? token ?? '' : '', query, PER_KIND)
+  const found = useGlobalSearch(open ? token ?? '' : '', query, FETCH_PER_KIND)
   const words = useMemo(() => queryWords(query), [query])
 
   // Ctrl K / ⌘K from anywhere.
@@ -113,7 +126,9 @@ export default function TopbarSearch() {
     .filter((l, i, all) => all.findIndex(o => o.id === l.id) === i)
 
   const trimmed = query.trim()
-  const sections: { title: string; rows: Row[] }[] = []
+  // A section is a group of rows under a heading; kind and count are set
+  // for a kind of record.
+  const sections: { title: string; rows: Row[]; kind?: SearchKind; count?: number }[] = []
   if (trimmed === '') {
     const places = PLACES.filter(p => pageAllowed(p, isOn)).map(p => allLinks.find(l => l.id === p)).filter((l): l is NavLink => !!l)
     sections.push({ title: t('ui.searchPlaces'), rows: places.map(pageLink) })
@@ -123,13 +138,18 @@ export default function TopbarSearch() {
     if (pages.length) sections.push({ title: t('ui.searchPages'), rows: pages.map(pageLink) })
     if (found.result) {
       for (const kind of SEARCH_KINDS) {
-        const rows = rowsOf(kind, found.result, t).slice(0, PER_KIND).map(r => ({
+        const all = rowsOf(kind, found.result, t)
+        const rows: Row[] = all.slice(0, PER_KIND).map(r => ({
           key: `${kind}-${r.id}`, name: [r.label, r.sublabel].filter(Boolean).join(', '), icon: KIND_ICON[kind],
           label: <Highlighted text={r.label} words={words} />,
           sublabel: r.sublabel ? <Highlighted text={r.sublabel} words={words} /> : undefined,
           go: goTo(r.to),
         }))
-        if (rows.length) sections.push({ title: t(KIND_LABEL_KEY[kind]), rows })
+        if (all.length > PER_KIND) {
+          const name = t(KIND_SHOW_ALL_KEY[kind], { count: countLabel(all.length) })
+          rows.push({ key: `${kind}-all`, name, icon: ArrowRight, label: <span className="text-accent">{name}</span>, go: goTo(searchPath(trimmed, kind)) })
+        }
+        if (rows.length) sections.push({ title: t(KIND_LABEL_KEY[kind]), rows, kind, count: all.length })
       }
     }
     if (trimmed.length >= MIN_QUERY_LENGTH) {
@@ -212,7 +232,7 @@ export default function TopbarSearch() {
               )}
               {sections.map(section => (
                 <div key={section.title || 'all'} role="group" aria-label={section.title || undefined} className={clsx(!section.title && 'border-t border-line mt-1 pt-1')}>
-                  {section.title && <p className="px-3 pt-2 pb-1 caps-label-widest text-2xs font-semibold text-ink-4">{section.title}</p>}
+                  {section.title && <GroupHeading title={section.title} kind={section.kind} count={section.count} />}
                   {section.rows.map(row => {
                     index += 1
                     const i = index
@@ -250,5 +270,22 @@ export default function TopbarSearch() {
         )}
       </div>
     </>
+  )
+}
+
+// The heading over a group of results: the kind's icon, its name and how
+// many were found.
+function GroupHeading({ title, kind, count }: { title: string; kind?: SearchKind; count?: number }) {
+  const Icon = kind ? KIND_ICON[kind] : null
+  return (
+    <p className="flex items-center gap-1.5 px-3 pt-2.5 pb-1 caps-label-widest text-2xs font-semibold text-ink-4">
+      {Icon && <Icon size={12} aria-hidden className="text-ink-3" />}
+      <span className="flex-1 min-w-0 truncate">{title}</span>
+      {count !== undefined && (
+        <span data-testid="search-group-count" className="tabular-nums font-medium normal-case tracking-normal rounded-full bg-sunken px-1.5 text-ink-3">
+          {countLabel(count)}
+        </span>
+      )}
+    </p>
   )
 }

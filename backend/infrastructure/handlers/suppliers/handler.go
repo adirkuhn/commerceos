@@ -22,6 +22,9 @@ import (
 type listSuppliersUC interface {
 	Execute(ctx context.Context) ([]suppliersDomain.Supplier, error)
 }
+type getSupplierUC interface {
+	Execute(ctx context.Context, id string) (*suppliersDomain.Supplier, error)
+}
 type createSupplierUC interface {
 	Execute(ctx context.Context, in appsuppliers.CreateSupplierInput) (*suppliersDomain.Supplier, error)
 }
@@ -36,6 +39,7 @@ type deleteSupplierUC interface {
 
 type Handler struct {
 	listSuppliers  listSuppliersUC
+	getSupplier    getSupplierUC
 	createSupplier createSupplierUC
 	updateSupplier updateSupplierUC
 	deleteSupplier deleteSupplierUC
@@ -44,12 +48,14 @@ type Handler struct {
 // NewHandler constructs a Handler with injected use cases (useful for testing).
 func NewHandler(
 	listSuppliers listSuppliersUC,
+	getSupplier getSupplierUC,
 	createSupplier createSupplierUC,
 	updateSupplier updateSupplierUC,
 	deleteSupplier deleteSupplierUC,
 ) *Handler {
 	return &Handler{
 		listSuppliers:  listSuppliers,
+		getSupplier:    getSupplier,
 		createSupplier: createSupplier,
 		updateSupplier: updateSupplier,
 		deleteSupplier: deleteSupplier,
@@ -66,6 +72,7 @@ func Register(rg gin.IRouter, db *gorm.DB) {
 
 	h := NewHandler(
 		appsuppliers.NewListSuppliersUseCase(db, supplierRepo),
+		appsuppliers.NewGetSupplierUseCase(db, supplierRepo),
 		appsuppliers.NewCreateSupplierUseCase(db, supplierRepo, outboxRepo),
 		appsuppliers.NewUpdateSupplierUseCase(db, supplierRepo, outboxRepo),
 		appsuppliers.NewDeleteSupplierUseCase(db, supplierRepo, outboxRepo),
@@ -85,6 +92,15 @@ func (h *Handler) ListSuppliers(c *gin.Context) {
 		resp[i] = toGenSupplier(s)
 	}
 	c.JSON(http.StatusOK, gensuppliers.SupplierListResponse{Data: &resp})
+}
+
+func (h *Handler) GetSupplier(c *gin.Context, id gensuppliers.Id) {
+	supplier, err := h.getSupplier.Execute(c.Request.Context(), id)
+	if err := mapError(c, err); err != nil {
+		return
+	}
+	resp := toGenSupplier(*supplier)
+	c.JSON(http.StatusOK, gensuppliers.SupplierResponse{Data: &resp})
 }
 
 func (h *Handler) CreateSupplier(c *gin.Context) {

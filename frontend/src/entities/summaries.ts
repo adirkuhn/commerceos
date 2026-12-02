@@ -1,5 +1,5 @@
 import { getCustomer } from '../customers/api'
-import { listSuppliers } from '../suppliers/api'
+import { getSupplier } from '../suppliers/api'
 import { getProduct } from '../pms/api'
 import { getSalesOrder } from '../oms/api'
 import { customerName } from '../oms/salesOrderDisplay'
@@ -7,6 +7,8 @@ import { getQuote } from '../quotes/quotesApi'
 import { getInvoice } from '../invoices/api'
 import { getPurchaseOrder } from '../procurement/api'
 import { getCompanyProfile } from '../settings/company/api'
+import { getSKUStockLevel } from '../inventory/api'
+import { cached, forgetAll } from './entityCache'
 import type { EntityType } from './entityTypes'
 
 // A fact on a card: its label (a key under entities:facts), and its value,
@@ -14,6 +16,7 @@ import type { EntityType } from './entityTypes'
 export type FactLabel =
   | 'clientNumber' | 'email' | 'phone' | 'city' | 'country' | 'vatNumber' | 'sku' | 'price' | 'priceFrom' | 'variants'
   | 'customer' | 'subject' | 'date' | 'due' | 'validUntil' | 'expected' | 'total' | 'legalName' | 'chamberOfCommerce'
+  | 'supplier' | 'inStock' | 'available'
 
 export type Fact =
   | { label: FactLabel; kind: 'text'; value: string }
@@ -30,7 +33,13 @@ export interface EntitySummary {
   facts: Fact[]
 }
 
-type Loader = (token: string, id: string) => Promise<EntitySummary>
+// What a card may add when the module behind it is on.
+export interface SummaryOptions {
+  // Stock levels (the warehouse module).
+  stock?: boolean
+}
+
+type Loader = (token: string, id: string, opts: SummaryOptions) => Promise<EntitySummary>
 
 const text = (label: FactLabel, value: string | null | undefined): Fact[] =>
   value && value.trim() ? [{ label, kind: 'text', value: value.trim() }] : []
@@ -50,17 +59,24 @@ const loaders: Record<EntityType, Loader> = {
     }
   },
   async supplier(token, id) {
-    const s = (await listSuppliers(token)).find(x => x.id === id)
-    if (!s) throw new Error('not found')
+    const s = await getSupplier(token, id)
     return { title: s.name, status: s.status, facts: [...text('email', s.email), ...text('phone', s.phone), ...text('country', s.country)] }
   },
-  async product(token, id) {
+  async product(token, id, opts) {
     const { product, variants } = await getProduct(token, id)
     const skus = variants.flatMap(v => v.skus ?? [])
     const prices = skus.map(s => s.price_minor_units)
     const facts: Fact[] = skus.length === 1
       ? [...text('sku', skus[0].sku_code), ...money('price', skus[0].price_minor_units, skus[0].currency_code)]
       : [...text('variants', skus.length ? String(skus.length) : ''), ...(prices.length ? money('priceFrom', Math.min(...prices), skus[0].currency_code) : [])]
+    // Stock counts units across warehouses; a weight pool (kilo) is not a
+    // count of things to sell, so it is left out.
+    const counted = skus.filter(s => s.unit_type !== 'kilo')
+    if (opts.stock && counted.length > 0) {
+      const levels = await Promise.all(counted.map(s => getSKUStockLevel(token, s.id)))
+      const sum = (pick: (l: { total: number; syncable: number }) => number) => String(levels.reduce((n, l) => n + pick(l), 0))
+      facts.push(...text('inStock', sum(l => l.total)), ...text('available', sum(l => l.syncable)))
+    }
     return { title: product.name, status: product.status, facts }
   },
   async order(token, id) {
@@ -88,9 +104,10 @@ const loaders: Record<EntityType, Loader> = {
   },
   async 'purchase-order'(token, id) {
     const { purchase_order: p } = await getPurchaseOrder(token, id)
+    const supplier = p.supplier_id ? await getSupplier(token, p.supplier_id).then(s => s.name, () => '') : p.suggested_supplier_name
     return {
       title: '', status: p.status,
-      facts: [...date('date', p.created_at), ...date('expected', p.expected_date), ...money('total', p.total_minor_units, p.currency_code)],
+      facts: [...text('supplier', supplier), ...date('date', p.created_at), ...date('expected', p.expected_date), ...money('total', p.total_minor_units, p.currency_code)],
     }
   },
   async company(token) {
@@ -103,21 +120,14 @@ const loaders: Record<EntityType, Loader> = {
   },
 }
 
-// Summaries already asked for, by type and id: a card shown twice loads once.
-const cache = new Map<string, Promise<EntitySummary>>()
-
-export function loadSummary(token: string, type: EntityType, id: string): Promise<EntitySummary> {
-  const key = `${type}:${id}`
-  let p = cache.get(key)
-  if (!p) {
-    p = loaders[type](token, id)
-    p.catch(() => cache.delete(key))
-    cache.set(key, p)
-  }
-  return p
+// loadSummary loads a record's card once while fresh (see entityCache);
+// a save elsewhere forgets it, so the next card shows the change.
+export function loadSummary(token: string, type: EntityType, id: string, opts: SummaryOptions = {}): Promise<EntitySummary> {
+  const key = `${type}:${id}${opts.stock ? '|stock' : ''}`
+  return cached(key, () => loaders[type](token, id, opts))
 }
 
-// forgetSummaries empties the cache (tests; a record that changed).
+// forgetSummaries empties the cache (tests).
 export function forgetSummaries(): void {
-  cache.clear()
+  forgetAll()
 }

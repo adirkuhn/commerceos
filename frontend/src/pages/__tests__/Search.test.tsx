@@ -39,6 +39,15 @@ describe('Search page', () => {
     expect(api.globalSearch).toHaveBeenCalledWith('t', 'creme', 50)
   })
 
+  it('puts each kind under its own heading with how many were found', async () => {
+    renderAt('/search?q=creme')
+
+    const products = await screen.findByRole('region', { name: 'Products' })
+    const heading = within(products).getByRole('heading', { level: 2 })
+    expect(heading).toHaveTextContent('Products')
+    expect(within(heading).getByTestId('search-group-count')).toHaveTextContent('1')
+  })
+
   it('filters to one kind', async () => {
     renderAt('/search?q=creme')
     await screen.findByRole('region', { name: 'Products' })

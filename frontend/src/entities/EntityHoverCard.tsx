@@ -33,6 +33,8 @@ export function EntityHoverCard({ type, id, children }: { type: EntityType; id: 
 
 function HoverCard({ type, id, children }: { type: EntityType; id: string; children: ReactNode }) {
   const token = useSessionToken()
+  const { isOn } = useModules()
+  const stock = type === 'product' && isOn('warehouse')
   const cardId = useId()
   const anchor = useRef<HTMLSpanElement>(null)
   const card = useRef<HTMLDivElement>(null)
@@ -54,12 +56,12 @@ function HoverCard({ type, id, children }: { type: EntityType; id: string; child
   useEffect(() => {
     if (!open) return
     let live = true
-    loadSummary(token ?? '', type, id).then(
+    loadSummary(token ?? '', type, id, { stock }).then(
       summary => { if (live) setLoad({ state: 'ready', summary }) },
       () => { if (live) setLoad({ state: 'failed' }) },
     )
     return () => { live = false }
-  }, [open, token, type, id])
+  }, [open, token, type, id, stock])
 
   useEffect(() => {
     if (!open) return
