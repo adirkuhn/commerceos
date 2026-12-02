@@ -87,7 +87,11 @@ services:
     command:
       - |
         set -e
-        /goose up
+        # -allow-missing: fixes made on master take numbers from 900 up
+        # while feature work continues below them, so a database can hold
+        # a higher version than a migration it has not run yet. They are
+        # applied automatically, in number order, instead of refusing.
+        /goose up -allow-missing
         psql -v ON_ERROR_STOP=1 -c "ALTER ROLE \"$$APP_DB_USER\" PASSWORD '$$APP_DB_PASSWORD'"
 
   backend:
