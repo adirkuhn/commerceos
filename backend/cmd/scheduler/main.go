@@ -4,10 +4,14 @@ import (
 	"context"
 	appassistant "github.com/adirkuhn/commerceos/application/assistant"
 	appdocuments "github.com/adirkuhn/commerceos/application/documents"
+	emailinapp "github.com/adirkuhn/commerceos/application/emailin"
+	incomingapp "github.com/adirkuhn/commerceos/application/incoming"
 	incomingreadapp "github.com/adirkuhn/commerceos/application/incomingread"
 	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
 	orderrulesapp "github.com/adirkuhn/commerceos/application/orderrules"
+	suppliersapp "github.com/adirkuhn/commerceos/application/suppliers"
 	"github.com/adirkuhn/commerceos/infrastructure/assistanttools"
+	emailininfra "github.com/adirkuhn/commerceos/infrastructure/emailin"
 	"log"
 	"os/signal"
 	"strings"
@@ -462,6 +466,17 @@ func main() {
 			defer sub.Unsubscribe()
 		}
 	}
+
+	// Mail for incoming documents: every shop's mailbox, every few
+	// minutes; each mail's files become drafts read like uploads.
+	incomingSupplierRepo := repositories.NewSupplierRepo(db)
+	incomingByMail := incomingapp.NewService(db, incomingRepo, repositories.NewVATCodeRepo(db), repositories.NewTenantSettingsRepo(db), fileStorage, outboxRepo).
+		WithReading(incomingRepo, incomingRepo, incomingSupplierRepo, suppliersapp.NewCreateSupplierUseCase(db, incomingSupplierRepo, outboxRepo)).
+		WithEmails(incomingRepo)
+	jobRunners[schedulerDomain.JobIncomingEmail] = emailinapp.NewPoller(emailinapp.PollDeps{
+		DB: db, Mailboxes: repositories.NewIncomingMailboxRepo(db), Dialer: emailininfra.IMAP{}, Secret: cfg.IntegrationsEncryptionSecret,
+		Parse: emailininfra.Parse, BodyPDF: emailininfra.BodyPDF, Documents: incomingByMail, Notifier: notifyUC, Outbox: outboxRepo,
+	})
 
 	jobRunners[schedulerDomain.JobCheckDeadLetters] = deadlettersapp.NewCheckDeadLettersUseCase(dlq.NewStore(jsDLQ), notifyUC, time.Now)
 

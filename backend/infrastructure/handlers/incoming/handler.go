@@ -344,6 +344,9 @@ func (h *Handler) toGen(d incoming.Document) genincoming.IncomingDocument {
 		name := d.SupplierName
 		out.SupplierName = &name
 	}
+	if d.Email != nil {
+		out.Email = &genincoming.ReceivedEmail{From: d.Email.From, Subject: d.Email.Subject, ReceivedAt: d.Email.ReceivedAt}
+	}
 	if s.State != incoming.StateNone {
 		st := genincoming.PaymentState(s.State)
 		out.Settlement.State = &st

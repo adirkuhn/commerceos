@@ -23,6 +23,14 @@ var (
 		"A draft incoming document's file is to be read (again); entity_id is the document.")
 	IncomingDocumentRead = defineAction("incoming.document.read",
 		"An incoming document's file was read and its draft filled in where it may be; entity_id is the document (data: status, source, filled).")
+	IncomingEmailAdded = defineAction("incoming.email.added",
+		"A mail's files were added as draft incoming documents; entity_id is the mail (data: documents). Never the sender, subject or file names.")
+	IncomingMailboxUpdated = defineAction("incoming.mailbox.updated",
+		"The shop's mailbox for incoming documents was set up or changed; entity_id is the tenant (data: enabled, security). Never the server, user or password.")
+	IncomingMailboxDeleted = defineAction("incoming.mailbox.deleted",
+		"The shop's mailbox for incoming documents was removed; entity_id is the tenant.")
+	IncomingMailboxChecked = defineAction("incoming.mailbox.checked",
+		"The shop's mailbox for incoming documents was read; entity_id is the tenant (data: ok, mails, documents, error_code).")
 	IncomingAttachmentDeleted = defineAction("incoming.attachment.deleted",
 		"A file was removed from a draft incoming document; entity_id is the attachment (data: document_id).")
 )

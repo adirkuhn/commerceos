@@ -87,6 +87,8 @@ type Service struct {
 	now    func() time.Time
 	// reading is nil when files are not read (see WithReading).
 	reading *reading
+	// emails is nil when documents do not come in by mail (see WithEmails).
+	emails incoming.EmailRepository
 }
 
 func NewService(db *gorm.DB, repo incoming.Repository, vatCodes vat.Repository, shop settingsDomain.Repository, files pms.FileStorage, outbox eventrecord.Enqueuer) *Service {

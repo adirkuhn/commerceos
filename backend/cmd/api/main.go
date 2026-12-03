@@ -19,12 +19,13 @@ import (
 	gencoupons "github.com/adirkuhn/commerceos/api/coupons"
 	gencustomers "github.com/adirkuhn/commerceos/api/customers"
 	gendashboard "github.com/adirkuhn/commerceos/api/dashboard"
+	genemailin "github.com/adirkuhn/commerceos/api/emailin"
 	genemailintegration "github.com/adirkuhn/commerceos/api/emailintegration"
 	genfx "github.com/adirkuhn/commerceos/api/fx"
 	genia "github.com/adirkuhn/commerceos/api/iam"
+	genincoming "github.com/adirkuhn/commerceos/api/incoming"
 	genintegrations "github.com/adirkuhn/commerceos/api/integrations"
 	geninventory "github.com/adirkuhn/commerceos/api/inventory"
-	genincoming "github.com/adirkuhn/commerceos/api/incoming"
 	geninvoices "github.com/adirkuhn/commerceos/api/invoices"
 	genlayouts "github.com/adirkuhn/commerceos/api/layouts"
 	genledger "github.com/adirkuhn/commerceos/api/ledger"
@@ -62,6 +63,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
+	emailininfra "github.com/adirkuhn/commerceos/infrastructure/emailin"
 	assistanthandler "github.com/adirkuhn/commerceos/infrastructure/handlers/assistant"
 	bolconfirmationshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/bolconfirmations"
 	bookkeepinghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/bookkeeping"
@@ -71,12 +73,13 @@ import (
 	dashboardhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/dashboard"
 	deadlettershandler "github.com/adirkuhn/commerceos/infrastructure/handlers/deadletters"
 	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
+	emailinhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/emailin"
 	emailintegrationhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/emailintegration"
 	fxhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/fx"
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/iam"
+	incominghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/incoming"
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/integrations"
 	inventoryhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/inventory"
-	incominghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/incoming"
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
 	layoutshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/layouts"
 	messagecenterhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/messagecenter"
@@ -559,6 +562,18 @@ func main() {
 	}))
 	incomingGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
 	incominghandler.Register(incomingGroup, db, outboxRepo, fileStorage)
+
+	// The mailbox incoming documents come in by, with Financial too.
+	emailinSpec, err := genemailin.GetSpec()
+	if err != nil {
+		log.Fatalf("emailin: load openapi spec: %v", err)
+	}
+	emailinGroup := v1.Group("")
+	emailinGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(emailinSpec, &ginmiddleware.Options{
+		SilenceServersWarning: true,
+	}))
+	emailinGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
+	emailinhandler.Register(emailinGroup, db, outboxRepo, emailininfra.IMAP{}, cfg.IntegrationsEncryptionSecret)
 
 	// Document layouts: how invoices and quotes look; a setting, not gated.
 	layoutsSpec, err := genlayouts.GetSpec()

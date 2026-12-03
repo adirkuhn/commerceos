@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-311 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+315 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -189,6 +189,10 @@ Payload (`events.EntityAction`):
 | `incoming.document.read_requested` | action | A draft incoming document's file is to be read (again); entity_id is the document. | envelope |
 | `incoming.document.reopened` | action | A booked incoming document without payments went back to draft; entity_id is the document (data: kind). | envelope |
 | `incoming.document.updated` | action | A draft incoming document's details were changed; entity_id is the document (data: kind, lines). | envelope |
+| `incoming.email.added` | action | A mail's files were added as draft incoming documents; entity_id is the mail (data: documents). Never the sender, subject or file names. | envelope |
+| `incoming.mailbox.checked` | action | The shop's mailbox for incoming documents was read; entity_id is the tenant (data: ok, mails, documents, error_code). | envelope |
+| `incoming.mailbox.deleted` | action | The shop's mailbox for incoming documents was removed; entity_id is the tenant. | envelope |
+| `incoming.mailbox.updated` | action | The shop's mailbox for incoming documents was set up or changed; entity_id is the tenant (data: enabled, security). Never the server, user or password. | envelope |
 | `incoming.payment.deleted` | action | A payment recorded by mistake was removed; entity_id is the payment (data: document_id, amount_minor_units). | envelope |
 | `incoming.payment.recorded` | action | A payment of an incoming document was recorded by hand; entity_id is the payment (data: document_id, amount_minor_units, currency, paid_on, balance_minor_units). | envelope |
 

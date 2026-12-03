@@ -1,0 +1,57 @@
+import { codedRequest, CodedApiError } from '../settings/codedRequest'
+import { appEnv } from '../config/appEnv'
+
+export type MailSecurity = 'tls' | 'starttls' | 'none'
+
+/** The shop's mailbox for incoming documents, as the API shows it. */
+export interface Mailbox {
+  enabled: boolean
+  host: string
+  port: number
+  security: MailSecurity
+  username: string
+  has_password: boolean
+  folder: string
+  processed_folder: string
+  failures: number
+  next_attempt_at?: string | null
+  last_checked_at?: string | null
+  last_error_code: string
+}
+
+/** What is saved or tried; password left out keeps the stored one. */
+export interface MailboxInput {
+  enabled: boolean
+  host: string
+  port: number
+  security: MailSecurity
+  username: string
+  password?: string
+  folder: string
+  processed_folder: string
+}
+
+const url = () => `${appEnv().VITE_API_BASE_URL}/incoming-mailbox`
+
+/** The mailbox, or null while none is set up. */
+export async function getMailbox(token: string): Promise<Mailbox | null> {
+  try {
+    return await codedRequest<Mailbox>('GET', url(), token)
+  } catch (err) {
+    if (err instanceof CodedApiError && err.code === 'EMAIL_IN_NOT_FOUND') return null
+    throw err
+  }
+}
+
+export function saveMailbox(token: string, input: MailboxInput): Promise<Mailbox> {
+  return codedRequest<Mailbox>('PUT', url(), token, input)
+}
+
+export function deleteMailbox(token: string): Promise<void> {
+  return codedRequest<void>('DELETE', url(), token)
+}
+
+/** Tries the settings without saving them or touching mail. */
+export function testMailbox(token: string, input: MailboxInput): Promise<void> {
+  return codedRequest<void>('POST', `${url()}/test`, token, input)
+}

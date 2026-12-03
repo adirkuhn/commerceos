@@ -686,5 +686,20 @@
   "INCOMING_NOTHING_TO_READ": "Dit document heeft geen bestand om te lezen.",
   "INCOMING_NO_SUPPLIER_READ": "Er is geen afzender uit het bestand gelezen, dus er valt geen leverancier van te maken.",
   "SUPPLIER_INVALID_PAYMENT_TERM": "Een betaaltermijn is 0 tot 365 dagen.",
-  "SUPPLIER_CATEGORY_NOT_COST": "De standaardcategorie van een leverancier moet een kosten-, uitgaven- of activarekening zijn."
+  "SUPPLIER_CATEGORY_NOT_COST": "De standaardcategorie van een leverancier moet een kosten-, uitgaven- of activarekening zijn.",
+  "EMAIL_IN_NOT_FOUND": "Er is nog geen mailbox voor inkomende documenten ingesteld.",
+  "EMAIL_IN_FORBIDDEN": "Alleen een eigenaar of beheerder kan de mailbox voor inkomende documenten instellen.",
+  "EMAIL_IN_HOST_REQUIRED": "Vul de mailserver in, zoals imap.example.com.",
+  "EMAIL_IN_INVALID_PORT": "De poort is een getal van 1 tot 65535.",
+  "EMAIL_IN_INVALID_SECURITY": "Kies hoe de verbinding beveiligd is.",
+  "EMAIL_IN_USERNAME_REQUIRED": "Vul de gebruikersnaam van de mailbox in.",
+  "EMAIL_IN_PASSWORD_REQUIRED": "Vul het wachtwoord van de mailbox in.",
+  "EMAIL_IN_INVALID_FOLDER": "Een mapnaam is één regel van maximaal 200 tekens, en de map voor verwerkte mail moet een andere map zijn.",
+  "EMAIL_IN_CONNECT_FAILED": "De mailserver kon niet worden bereikt.",
+  "EMAIL_IN_LOGIN_FAILED": "De mailserver weigerde de gebruikersnaam of het wachtwoord.",
+  "EMAIL_IN_FOLDER_MISSING": "De mailserver heeft deze map niet.",
+  "EMAIL_IN_MAIL_UNREADABLE": "Een mail kon niet worden gelezen.",
+  "EMAIL_IN_FAILED": "De mailbox kon niet worden gelezen.",
+  "EMAIL_IN_PASSWORD_UNUSABLE": "Het opgeslagen wachtwoord kan niet meer worden gelezen. Vul het opnieuw in.",
+  "INCOMING_EMAIL_ALREADY_ADDED": "De documenten van deze mail zijn al toegevoegd."
 }

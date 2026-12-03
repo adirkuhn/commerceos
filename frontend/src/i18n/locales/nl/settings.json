@@ -276,7 +276,9 @@
     "layouts": "Documentopmaak",
     "layoutsText": "Hoe facturen en offertes eruitzien",
     "workflows": "Workflows",
-    "workflowsText": "Betaaltermijnen en betaalteksten"
+    "workflowsText": "Betaaltermijnen en betaalteksten",
+    "emailIn": "Documenten per e-mail",
+    "emailInText": "Facturen en bonnen uit een mailbox lezen"
   },
   "security": {
     "open": "lm2 openen",
@@ -511,5 +513,34 @@
   "tax": {
     "missingVat": "Geen btw voor {{products}}: deze regels staan op 0%.",
     "missingVatFix": "Stel je btw in via Instellingen → Btw"
+  },
+  "emailIn": {
+    "title": "Documenten per e-mail",
+    "intro": "Stuur facturen en bonnen door naar een eigen mailbox. Om de paar minuten wordt de ongelezen mail gelezen: elk PDF-, PNG-, JPEG- of XML-bestand wordt een concept in Inkomend, en een mail zonder bestand wordt bewaard als pdf van de mail. Gelezen mail wordt als gelezen gemarkeerd en verplaatst.",
+    "notSetUp": "Nog geen mailbox ingesteld.",
+    "enabled": "Deze mailbox lezen",
+    "host": "Mailserver (IMAP)",
+    "port": "Poort",
+    "security": "Verbinding",
+    "securityTls": "TLS",
+    "securityStarttls": "STARTTLS",
+    "securityNone": "Niet versleuteld",
+    "username": "Gebruikersnaam",
+    "password": "Wachtwoord",
+    "passwordKept": "Laat leeg om het opgeslagen wachtwoord te houden",
+    "folder": "Map om te lezen",
+    "processedFolder": "Gelezen mail verplaatsen naar",
+    "processedHelp": "Wordt gemaakt als die er niet is. Laat leeg om mail alleen als gelezen te markeren.",
+    "save": "Opslaan",
+    "test": "Verbinding testen",
+    "testing": "Bezig met testen…",
+    "testOk": "De mailbox kan worden gelezen.",
+    "remove": "Mailbox verwijderen",
+    "removeConfirm": "De mailbox verwijderen? Documenten die hij binnenbracht blijven staan.",
+    "lastChecked": "Laatst gelezen {{time}}",
+    "failing": "Lezen is {{count}} keer achter elkaar mislukt: {{reason}} Volgende poging {{time}}.",
+    "saveFailed": "De mailbox kon niet worden opgeslagen.",
+    "loadFailed": "De instellingen van de mailbox konden niet worden geladen.",
+    "hostPlaceholder": "imap.example.com"
   }
 }

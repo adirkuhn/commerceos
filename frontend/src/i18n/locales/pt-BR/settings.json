@@ -278,7 +278,9 @@
     "layouts": "Layouts de documentos",
     "layoutsText": "Como ficam faturas e orçamentos",
     "workflows": "Fluxos",
-    "workflowsText": "Prazos e textos de pagamento"
+    "workflowsText": "Prazos e textos de pagamento",
+    "emailIn": "Documentos por e-mail",
+    "emailInText": "Ler faturas e recibos de uma caixa de e-mail"
   },
   "security": {
     "open": "Abrir lm2",
@@ -513,5 +515,34 @@
   "tax": {
     "missingVat": "Sem IVA para {{products}}: estas linhas ficam em 0%.",
     "missingVatFix": "Configure o IVA em Configurações → IVA"
+  },
+  "emailIn": {
+    "title": "Documentos por e-mail",
+    "intro": "Encaminhe faturas e recibos para uma caixa de e-mail sua. A cada poucos minutos os e-mails não lidos são lidos: cada arquivo PDF, PNG, JPEG ou XML vira um rascunho em Recebidos, e um e-mail sem arquivo é guardado como PDF do e-mail. O e-mail lido é marcado como lido e movido.",
+    "notSetUp": "Nenhuma caixa de e-mail configurada ainda.",
+    "enabled": "Ler esta caixa de e-mail",
+    "host": "Servidor de e-mail (IMAP)",
+    "port": "Porta",
+    "security": "Conexão",
+    "securityTls": "TLS",
+    "securityStarttls": "STARTTLS",
+    "securityNone": "Sem criptografia",
+    "username": "Nome de usuário",
+    "password": "Senha",
+    "passwordKept": "Deixe vazio para manter a senha salva",
+    "folder": "Pasta a ler",
+    "processedFolder": "Mover e-mails lidos para",
+    "processedHelp": "Criada se não existir. Deixe vazio para só marcar o e-mail como lido.",
+    "save": "Salvar",
+    "test": "Testar conexão",
+    "testing": "Testando…",
+    "testOk": "A caixa de e-mail pode ser lida.",
+    "remove": "Remover caixa de e-mail",
+    "removeConfirm": "Remover a caixa de e-mail? Os documentos que ela trouxe continuam.",
+    "lastChecked": "Lida pela última vez {{time}}",
+    "failing": "A leitura falhou {{count}} vezes seguidas: {{reason}} Próxima tentativa {{time}}.",
+    "saveFailed": "Não foi possível salvar a caixa de e-mail.",
+    "loadFailed": "Não foi possível carregar as configurações da caixa de e-mail.",
+    "hostPlaceholder": "imap.example.com"
   }
 }

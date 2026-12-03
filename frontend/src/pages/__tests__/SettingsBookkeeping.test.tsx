@@ -17,6 +17,7 @@ vi.mock('../../bookkeeping/api', () => ({
   setUpChart: vi.fn(),
   listLedgerAccounts: vi.fn(),
 }))
+vi.mock('../../incoming/mailboxApi', () => ({ getMailbox: vi.fn().mockResolvedValue(null) }))
 const on = vi.hoisted(() => ({ modules: new Set<string>() }))
 vi.mock('../../modules/ModulesProvider', () => ({
   useModules: () => ({ modules: [], ready: true, isOn: (id: string) => on.modules.has(id), setEnabled: vi.fn() }),
@@ -42,5 +43,19 @@ describe('Settings bookkeeping sections', () => {
     renderAt(<Settings />, '/settings/chart')
 
     expect(await screen.findByRole('heading', { name: 'Chart of accounts' })).toBeInTheDocument()
+  })
+
+  it('documents by email come with Financial', async () => {
+    renderAt(<Settings />, '/settings/email-in')
+    expect(await screen.findByRole('button', { name: 'Company' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Documents by email' })).not.toBeInTheDocument()
+  })
+
+  it('the mailbox section shows with Financial', async () => {
+    on.modules = new Set(['invoices', 'financial'])
+    renderAt(<Settings />, '/settings/email-in')
+
+    expect(await screen.findByRole('heading', { name: 'Documents by email' })).toBeInTheDocument()
+    expect(screen.getByText('No mailbox set up yet.')).toBeInTheDocument()
   })
 })

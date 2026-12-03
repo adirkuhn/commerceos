@@ -686,5 +686,20 @@
   "INCOMING_NOTHING_TO_READ": "This document has no file to read.",
   "INCOMING_NO_SUPPLIER_READ": "No sender name was read from the file, so there is no supplier to make.",
   "SUPPLIER_INVALID_PAYMENT_TERM": "A payment term is 0 to 365 days.",
-  "SUPPLIER_CATEGORY_NOT_COST": "A supplier's default category must be a cost, expense or asset account."
+  "SUPPLIER_CATEGORY_NOT_COST": "A supplier's default category must be a cost, expense or asset account.",
+  "EMAIL_IN_NOT_FOUND": "No mailbox is set up for incoming documents yet.",
+  "EMAIL_IN_FORBIDDEN": "Only an owner or admin can set up the mailbox for incoming documents.",
+  "EMAIL_IN_HOST_REQUIRED": "Enter the mail server, such as imap.example.com.",
+  "EMAIL_IN_INVALID_PORT": "The port is a number from 1 to 65535.",
+  "EMAIL_IN_INVALID_SECURITY": "Choose how the connection is secured.",
+  "EMAIL_IN_USERNAME_REQUIRED": "Enter the mailbox's user name.",
+  "EMAIL_IN_PASSWORD_REQUIRED": "Enter the mailbox's password.",
+  "EMAIL_IN_INVALID_FOLDER": "A folder name is one line of at most 200 characters, and the processed folder must be another folder.",
+  "EMAIL_IN_CONNECT_FAILED": "The mail server could not be reached.",
+  "EMAIL_IN_LOGIN_FAILED": "The mail server refused the user name or password.",
+  "EMAIL_IN_FOLDER_MISSING": "The mail server has no such folder.",
+  "EMAIL_IN_MAIL_UNREADABLE": "A mail could not be read.",
+  "EMAIL_IN_FAILED": "The mailbox could not be read.",
+  "EMAIL_IN_PASSWORD_UNUSABLE": "The stored password can no longer be read. Enter it again.",
+  "INCOMING_EMAIL_ALREADY_ADDED": "This mail's documents were already added."
 }

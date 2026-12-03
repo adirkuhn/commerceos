@@ -119,6 +119,14 @@
           "message": "Regel “{{rule}}” kon de factuur niet afronden: {{error}}"
         }
       }
+    },
+    "incoming": {
+      "email": {
+        "failing": {
+          "title": "Mailbox voor documenten niet gelezen",
+          "message": "De mailbox voor inkomende documenten kon niet worden gelezen. De instellingen ervan laten zien waarom; het wordt later opnieuw geprobeerd."
+        }
+      }
     }
   }
 }

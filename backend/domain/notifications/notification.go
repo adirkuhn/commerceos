@@ -67,6 +67,11 @@ const (
 	// TypeOrderRuleFailed: an order -> invoice rule could not make, issue
 	// or email an order's invoice (see application/orderrules).
 	TypeOrderRuleFailed Type = "invoices.order_rule.failed"
+
+	// TypeIncomingEmailFailing: the shop's mailbox for incoming documents
+	// could not be read (see application/emailin); told once per run of
+	// failures.
+	TypeIncomingEmailFailing Type = "incoming.email.failing"
 )
 
 // messageCenterEmailTypes are the types whose email a Message Center rule

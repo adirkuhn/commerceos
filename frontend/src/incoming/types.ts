@@ -82,6 +82,12 @@ export interface SupplierHints {
   lines: Remembered[]
 }
 
+export interface IncomingEmail {
+  from: string
+  subject: string
+  received_at?: string | null
+}
+
 export interface IncomingDocument {
   id: string
   kind: IncomingKind
@@ -102,6 +108,8 @@ export interface IncomingDocument {
   attachments: IncomingAttachment[]
   possible_duplicate: boolean
   reading?: IncomingReading | null
+  /** The mail the document came in with; absent for an upload. */
+  email?: IncomingEmail
   created_at: string
   updated_at: string
 }

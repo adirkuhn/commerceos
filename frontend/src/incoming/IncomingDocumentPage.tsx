@@ -20,6 +20,7 @@ import {
 } from './api'
 import { FieldLabel, unsureRing } from './FieldMark'
 import { IncomingReadingPanel } from './IncomingReadingPanel'
+import { ReceivedEmail } from './ReceivedEmail'
 import { applyHints, dueFromTerm, isReading, markOf, mergeReading, readingField, FORM_FIELDS } from './reading'
 import { IncomingFilePreview } from './IncomingFilePreview'
 import { IncomingLines, lineDraftFrom, type LineDraft } from './IncomingLines'
@@ -277,6 +278,7 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen }: { token: str
         </div>
       </header>
       {error && <p role="alert" className="px-5 py-2 text-xs text-danger border-b border-line">{error}</p>}
+      {doc.email && <ReceivedEmail email={doc.email} />}
       {dups.length > 0 && (
         <div role="status" className="px-5 py-2 border-b border-line bg-warning/10 text-xs text-ink-2 flex flex-wrap items-center gap-2" data-testid="incoming-duplicates">
           <Copy size={13} className="text-warning" aria-hidden />

@@ -119,6 +119,14 @@
           "message": "A regra “{{rule}}” não conseguiu concluir a fatura: {{error}}"
         }
       }
+    },
+    "incoming": {
+      "email": {
+        "failing": {
+          "title": "Caixa de e-mail de documentos não lida",
+          "message": "Não foi possível ler a caixa de e-mail de documentos recebidos. As configurações dela mostram o motivo; uma nova tentativa será feita mais tarde."
+        }
+      }
     }
   }
 }

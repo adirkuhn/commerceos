@@ -191,5 +191,11 @@
     "categories": "Categorias",
     "done_one": "1 campo preenchido a partir do {{source}}.",
     "done_other": "{{count}} campos preenchidos a partir do {{source}}."
+  },
+  "email": {
+    "title": "Recebido por e-mail",
+    "from": "De",
+    "subject": "Assunto",
+    "received": "Recebido"
   }
 }

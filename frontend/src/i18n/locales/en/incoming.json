@@ -191,5 +191,11 @@
     "categories": "Categories",
     "done_one": "Filled in 1 field from the {{source}}.",
     "done_other": "Filled in {{count}} fields from the {{source}}."
+  },
+  "email": {
+    "title": "Received by email",
+    "from": "From",
+    "subject": "Subject",
+    "received": "Received"
   }
 }

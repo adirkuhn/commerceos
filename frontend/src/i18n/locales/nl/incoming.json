@@ -191,5 +191,11 @@
     "categories": "Categorieën",
     "done_one": "1 veld ingevuld uit de {{source}}.",
     "done_other": "{{count}} velden ingevuld uit de {{source}}."
+  },
+  "email": {
+    "title": "Per e-mail ontvangen",
+    "from": "Van",
+    "subject": "Onderwerp",
+    "received": "Ontvangen"
   }
 }

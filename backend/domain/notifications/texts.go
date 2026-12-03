@@ -15,6 +15,7 @@ var Types = []Type{
 	TypeDeadLettersWaiting, TypeDeadLettersStale,
 	TypeQuoteAccepted, TypeQuoteRejected, TypeQuoteOrderFailed,
 	TypeOrderRuleFailed,
+	TypeIncomingEmailFailing,
 }
 
 // Text is a notification's title and message in one language.
@@ -227,6 +228,11 @@ var typeTexts = map[Type]map[locale.Locale]TypeText{
 		locale.English:    {Title: "Invoice for order {{number}} not finished", Message: "Rule “{{rule}}” could not finish the invoice: {{error}}"},
 		locale.Portuguese: {Title: "Fatura do pedido {{number}} não concluída", Message: "A regra “{{rule}}” não conseguiu concluir a fatura: {{error}}"},
 		locale.Dutch:      {Title: "Factuur voor order {{number}} niet afgerond", Message: "Regel “{{rule}}” kon de factuur niet afronden: {{error}}"},
+	},
+	TypeIncomingEmailFailing: {
+		locale.English:    {Title: "Mailbox for documents not read", Message: "The mailbox for incoming documents could not be read. Its settings say why; it is tried again later."},
+		locale.Portuguese: {Title: "Caixa de e-mail de documentos não lida", Message: "Não foi possível ler a caixa de e-mail de documentos recebidos. As configurações dela mostram o motivo; uma nova tentativa será feita mais tarde."},
+		locale.Dutch:      {Title: "Mailbox voor documenten niet gelezen", Message: "De mailbox voor inkomende documenten kon niet worden gelezen. De instellingen ervan laten zien waarom; het wordt later opnieuw geprobeerd."},
 	},
 	TypeStockCloseToExpiry: {
 		locale.English: {Title: "Stock close to expiry", Message: "{{count}} products expire within {{window_days}} days",

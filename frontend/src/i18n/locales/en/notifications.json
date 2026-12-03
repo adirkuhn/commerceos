@@ -119,6 +119,14 @@
           "message": "Rule “{{rule}}” could not finish the invoice: {{error}}"
         }
       }
+    },
+    "incoming": {
+      "email": {
+        "failing": {
+          "title": "Mailbox for documents not read",
+          "message": "The mailbox for incoming documents could not be read. Its settings say why; it is tried again later."
+        }
+      }
     }
   }
 }

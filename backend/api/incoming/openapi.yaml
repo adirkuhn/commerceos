@@ -476,9 +476,18 @@ components:
           type: array
           items: { $ref: '#/components/schemas/Attachment' }
         reading: { $ref: '#/components/schemas/Reading' }
+        email: { $ref: '#/components/schemas/ReceivedEmail' }
         possible_duplicate: { type: boolean, description: "lists only: may be the same as another recent document; GET .../duplicates says which" }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    ReceivedEmail:
+      type: object
+      description: the mail the document came in with (the shop's mailbox for incoming documents); absent for an upload
+      required: [from, subject]
+      properties:
+        from: { type: string }
+        subject: { type: string }
+        received_at: { type: string, format: date-time, nullable: true }
     IncomingDocumentResponse:
       type: object
       required: [data]

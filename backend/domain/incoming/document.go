@@ -148,10 +148,12 @@ type Document struct {
 	// order to that order's receiving; PurchaseOrderID is read through it.
 	ReceivingRecordID *string
 	PurchaseOrderID   *string
-	Payments          []Payment
-	Attachments       []Attachment
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
+	// Email is the mail the document came in with; nil for one uploaded.
+	Email       *Email
+	Payments    []Payment
+	Attachments []Attachment
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 // Input is a document's editable content.

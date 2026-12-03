@@ -50,6 +50,9 @@ const (
 	// confirmations) planned to go out by now (see
 	// application/scheduler.RunDocumentScheduledSendsUseCase).
 	JobDocumentScheduledSends = "document_scheduled_sends"
+	// JobIncomingEmail reads every shop's mailbox for incoming documents
+	// (see application/emailin.Poller).
+	JobIncomingEmail = "incoming_email"
 )
 
 // JobKeys lists every known job -- cmd/scheduler must have a runner for
@@ -59,7 +62,7 @@ func JobKeys() []string {
 		JobExpiredSalePrices, JobExpiredBatches, JobCostPriceRecalculation, JobResyncAllProductsToChannels,
 		JobPromotionActivation, JobReconcileFulfilledOrders, JobCheckBolShipmentConfirmations,
 		JobStockExpiryReport, JobRepushWooOrderStatuses, JobCheckDeadLetters, JobRecurringInvoices, JobInvoiceReminders,
-		JobInvoiceScheduledSends, JobDocumentScheduledSends,
+		JobInvoiceScheduledSends, JobDocumentScheduledSends, JobIncomingEmail,
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/adirkuhn/commerceos/domain/incoming"
 	"github.com/adirkuhn/commerceos/internal/txctx"
@@ -26,11 +27,24 @@ type incomingDocumentModel struct {
 	PricesIncludeTax  bool
 	Notes             string
 	ReceivingRecordID *string `gorm:"type:uuid"`
+	EmailID           *string `gorm:"type:uuid"`
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 }
 
 func (incomingDocumentModel) TableName() string { return "incoming_documents" }
+
+type incomingEmailModel struct {
+	ID         string `gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
+	TenantID   string `gorm:"type:uuid"`
+	MessageKey string
+	Sender     string
+	Subject    string
+	ReceivedAt *time.Time
+	CreatedAt  time.Time
+}
+
+func (incomingEmailModel) TableName() string { return "incoming_emails" }
 
 type incomingLineModel struct {
 	ID                 string `gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
@@ -109,7 +123,7 @@ func (r *IncomingDocumentRepo) Update(ctx context.Context, d *incoming.Document)
 		return err
 	}
 	m := incomingToModel(d)
-	res := tx.Model(&incomingDocumentModel{}).Where("id = ?", d.ID).Select("*").Omit("id", "tenant_id", "created_at", "receiving_record_id").Updates(&m)
+	res := tx.Model(&incomingDocumentModel{}).Where("id = ?", d.ID).Select("*").Omit("id", "tenant_id", "created_at", "receiving_record_id", "email_id").Updates(&m)
 	if res.Error != nil {
 		return incomingConstraintError("update", res.Error)
 	}
@@ -340,9 +354,12 @@ func (r *IncomingDocumentRepo) load(tx *gorm.DB, rows []incomingDocumentModel) (
 		return []incoming.Document{}, nil
 	}
 	ids := make([]string, len(rows))
-	var supplierIDs, receivingIDs []string
+	var supplierIDs, receivingIDs, emailIDs []string
 	for i, m := range rows {
 		ids[i] = m.ID
+		if m.EmailID != nil {
+			emailIDs = append(emailIDs, *m.EmailID)
+		}
 		if m.SupplierID != nil {
 			supplierIDs = append(supplierIDs, *m.SupplierID)
 		}
@@ -374,7 +391,7 @@ func (r *IncomingDocumentRepo) load(tx *gorm.DB, rows []incomingDocumentModel) (
 	}
 	type receiving struct {
 		ID, PurchaseOrderID, InvoiceFileURL, InvoiceFileName, ContentType, ContentHash string
-		CreatedAt                                                                    time.Time
+		CreatedAt                                                                      time.Time
 	}
 	recs := map[string]receiving{}
 	if len(receivingIDs) > 0 {
@@ -388,10 +405,25 @@ func (r *IncomingDocumentRepo) load(tx *gorm.DB, rows []incomingDocumentModel) (
 			recs[x.ID] = x
 		}
 	}
+	mails := map[string]incoming.Email{}
+	if len(emailIDs) > 0 {
+		var ee []incomingEmailModel
+		if err := tx.Where("id IN ?", emailIDs).Find(&ee).Error; err != nil {
+			return nil, fmt.Errorf("incomingDocumentRepo emails: %w", err)
+		}
+		for _, e := range ee {
+			mails[e.ID] = emailFromModel(e)
+		}
+	}
 	out := make([]incoming.Document, len(rows))
 	at := make(map[string]int, len(rows))
 	for i, m := range rows {
 		d := modelToIncoming(m)
+		if m.EmailID != nil {
+			if e, ok := mails[*m.EmailID]; ok {
+				d.Email = &e
+			}
+		}
 		if m.SupplierID != nil {
 			d.SupplierName = names[*m.SupplierID]
 		}
@@ -434,8 +466,44 @@ func incomingToModel(d *incoming.Document) incomingDocumentModel {
 		ID: d.ID, TenantID: d.TenantID, Kind: string(d.Kind), Status: string(d.Status), SupplierID: d.SupplierID,
 		Reference: d.Reference, DocumentDate: d.DocumentDate, DueDate: d.DueDate, Currency: d.Currency,
 		PricesIncludeTax: d.PricesIncludeTax, Notes: d.Notes, ReceivingRecordID: d.ReceivingRecordID,
-		CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
+		EmailID: emailIDOf(d), CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
 	}
+}
+
+func emailIDOf(d *incoming.Document) *string {
+	if d.Email == nil || d.Email.ID == "" {
+		return nil
+	}
+	id := d.Email.ID
+	return &id
+}
+
+func emailFromModel(m incomingEmailModel) incoming.Email {
+	var at *time.Time
+	if m.ReceivedAt != nil {
+		r := m.ReceivedAt.UTC()
+		at = &r
+	}
+	return incoming.Email{ID: m.ID, TenantID: m.TenantID, Key: m.MessageKey, From: m.Sender, Subject: m.Subject, ReceivedAt: at, CreatedAt: m.CreatedAt}
+}
+
+// CreateEmail stores a mail documents came with; a mail of the same key
+// is incoming.ErrEmailAlreadyAdded.
+func (r *IncomingDocumentRepo) CreateEmail(ctx context.Context, e *incoming.Email) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	m := incomingEmailModel{TenantID: e.TenantID, MessageKey: e.Key, Sender: e.From, Subject: e.Subject, ReceivedAt: e.ReceivedAt, CreatedAt: e.CreatedAt}
+	res := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "tenant_id"}, {Name: "message_key"}}, DoNothing: true}).Create(&m)
+	if res.Error != nil {
+		return fmt.Errorf("incomingDocumentRepo.CreateEmail: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return incoming.ErrEmailAlreadyAdded
+	}
+	e.ID = m.ID
+	return nil
 }
 
 func modelToIncoming(m incomingDocumentModel) incoming.Document {

@@ -1,0 +1,131 @@
+openapi: 3.0.3
+info:
+  title: CommerceOS Mailbox for Incoming Documents API
+  version: "1.0"
+  description: >
+    Owners and admins (JWT), else 403 EMAIL_IN_FORBIDDEN. The shop's IMAP
+    mailbox: while enabled it is read every few minutes, and every unread
+    mail's PDF, PNG, JPEG or XML files become draft incoming documents (a
+    mail without one is printed to a PDF), after which the mail is marked
+    read and moved to the processed folder. A mail is added once only. The
+    password is stored encrypted and never returned. Needs the Financial
+    module, else 404 MODULE_OFF.
+servers:
+  - url: /api/v1
+
+paths:
+  /incoming-mailbox:
+    get:
+      operationId: getIncomingMailbox
+      summary: The shop's mailbox for incoming documents
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MailboxResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: saveIncomingMailbox
+      summary: Set the mailbox up or change it
+      description: >
+        password left out keeps the stored one (required the first time).
+        A change clears earlier failures. 422 EMAIL_IN_HOST_REQUIRED,
+        EMAIL_IN_INVALID_PORT, EMAIL_IN_INVALID_SECURITY,
+        EMAIL_IN_USERNAME_REQUIRED, EMAIL_IN_PASSWORD_REQUIRED or
+        EMAIL_IN_INVALID_FOLDER.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MailboxInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MailboxResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteIncomingMailbox
+      summary: Remove the mailbox; documents it brought in stay
+      responses:
+        '204': { description: removed }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /incoming-mailbox/test:
+    post:
+      operationId: testIncomingMailbox
+      summary: Try the settings given without saving them or touching mail
+      description: >
+        Connects, logs in and opens the folder; the stored password when
+        none is given. 422 EMAIL_IN_CONNECT_FAILED, EMAIL_IN_LOGIN_FAILED
+        or EMAIL_IN_FOLDER_MISSING with what the server said, or one of
+        the input errors of PUT.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MailboxInput' }
+      responses:
+        '204': { description: the mailbox can be read }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+components:
+  responses:
+    Error:
+      description: error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    Security:
+      type: string
+      enum: [tls, starttls, none]
+    MailboxInput:
+      type: object
+      required: [enabled, host, port, security, username]
+      properties:
+        enabled: { type: boolean }
+        host: { type: string, maxLength: 253 }
+        port: { type: integer, minimum: 1, maximum: 65535 }
+        security: { $ref: '#/components/schemas/Security' }
+        username: { type: string, maxLength: 320 }
+        password: { type: string, maxLength: 1000, description: left out keeps the stored one }
+        folder: { type: string, maxLength: 200, description: "read for unread mail; default INBOX" }
+        processed_folder: { type: string, maxLength: 200, description: "read mail is moved here (made when missing); empty only marks it read" }
+    Mailbox:
+      type: object
+      required: [enabled, host, port, security, username, has_password, folder, processed_folder, failures, last_error_code]
+      properties:
+        enabled: { type: boolean }
+        host: { type: string }
+        port: { type: integer }
+        security: { $ref: '#/components/schemas/Security' }
+        username: { type: string }
+        has_password: { type: boolean }
+        folder: { type: string }
+        processed_folder: { type: string }
+        failures: { type: integer, description: checks that failed in a row }
+        next_attempt_at: { type: string, format: date-time, nullable: true, description: "when the next check may run after failures" }
+        last_checked_at: { type: string, format: date-time, nullable: true }
+        last_error_code: { type: string, description: "the last failure's error code; empty after a success" }
+    MailboxResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Mailbox' }
+    ErrorResponse:
+      type: object
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
