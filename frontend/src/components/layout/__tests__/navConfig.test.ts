@@ -91,7 +91,7 @@ describe('navGroupsForRole', () => {
   it('shows Financial > Incoming only with the Financial module', () => {
     const groups = (isOn: (id: string) => boolean) => navGroupsForRole('customer_owner', isOn as never).map(g => g.id)
     expect(groups(id => id !== 'financial')).not.toContain('financial')
-    expect(navGroupsForRole('customer_owner', allOn).find(g => g.id === 'financial')?.items.map(i => i.id)).toEqual(['incoming'])
+    expect(navGroupsForRole('customer_owner', allOn).find(g => g.id === 'financial')?.items.map(i => i.id)).toEqual(['incoming', 'bank'])
   })
 
   it('shows Invoices only with the Invoices module', () => {

@@ -2,6 +2,7 @@
 import 'i18next'
 import type ns_assistant from './locales/en/assistant.json'
 import type ns_auth from './locales/en/auth.json'
+import type ns_bank from './locales/en/bank.json'
 import type ns_channels from './locales/en/channels.json'
 import type ns_collections from './locales/en/collections.json'
 import type ns_common from './locales/en/common.json'
@@ -50,6 +51,7 @@ declare module 'i18next' {
     resources: {
       assistant: typeof ns_assistant
       auth: typeof ns_auth
+      bank: typeof ns_bank
       channels: typeof ns_channels
       collections: typeof ns_collections
       common: typeof ns_common

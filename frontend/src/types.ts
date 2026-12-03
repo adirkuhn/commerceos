@@ -6,6 +6,7 @@ export type NavItem =
   | 'quotes'
   | 'invoices'
   | 'incoming'
+  | 'bank'
   | 'promotions'
   | 'coupons'
   | 'collections'

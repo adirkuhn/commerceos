@@ -1,0 +1,25 @@
+package events
+
+// Financial accounts and their transactions (backend/application/banking).
+// Data never holds an IBAN, a counterparty, a description or a file name:
+// ids, kinds, counts and amounts only.
+var (
+	BankAccountCreated = defineAction("bank.account.created",
+		"A financial account was added; entity_id is the account (data: kind, currency).")
+	BankAccountUpdated = defineAction("bank.account.updated",
+		"A financial account's details were changed; entity_id is the account (data: kind, active).")
+	BankAccountDeleted = defineAction("bank.account.deleted",
+		"A financial account without transactions was deleted; entity_id is the account (data: kind).")
+	BankStatementImported = defineAction("bank.statement.imported",
+		"A statement file was read into an account; entity_id is the import (data: account_id, format, added, skipped).")
+	BankImportDeleted = defineAction("bank.import.deleted",
+		"An import was undone: its transactions were removed; entity_id is the import (data: account_id, removed).")
+	BankTransactionCreated = defineAction("bank.transaction.created",
+		"A transaction was typed in by hand; entity_id is the transaction (data: account_id, amount_minor_units, booking_date).")
+	BankTransactionUpdated = defineAction("bank.transaction.updated",
+		"A transaction typed in by hand was changed; entity_id is the transaction (data: account_id, amount_minor_units, booking_date).")
+	BankTransactionDeleted = defineAction("bank.transaction.deleted",
+		"A transaction typed in by hand was deleted; entity_id is the transaction (data: account_id).")
+	BankCSVMappingUpdated = defineAction("bank.csv_mapping.updated",
+		"How an account's own CSV exports read was set; entity_id is the account (data: format).")
+)

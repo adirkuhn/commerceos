@@ -71,7 +71,8 @@
     "today": "Hoje",
     "deadLetters": "Dead letters",
     "invoices": "Faturas",
-    "incoming": "Recebidos"
+    "incoming": "Recebidos",
+    "bank": "Banco"
   },
   "role": {
     "customer_admin": "Administrador",

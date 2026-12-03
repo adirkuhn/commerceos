@@ -3,7 +3,7 @@ import i18next from 'i18next'
 import {
   LayoutDashboard, Package, Settings, Plug, Radio, Warehouse, History, Boxes, Truck, ShoppingBag,
   ShoppingCart, Users, AlertTriangle, PackageSearch, Clock, ScanBarcode, Tag, BarChart3, Ticket, Star,
-  Webhook, MessageSquare, PackageCheck, UserCog, Layers, Mail, CalendarClock, Calculator, FileText, Inbox, Bot, Receipt,
+  Webhook, MessageSquare, PackageCheck, UserCog, Layers, Mail, CalendarClock, Calculator, FileText, Inbox, Bot, Receipt, Landmark,
 } from 'lucide-react'
 import { canUseAssistant } from '../../assistant/format'
 import type { NavItem } from '../../types'
@@ -51,6 +51,7 @@ const L = {
   quotes: link('quotes', () => i18next.t('layout:nav.quotes'), FileText),
   invoices: link('invoices', () => i18next.t('layout:nav.invoices'), Receipt),
   incoming: link('incoming', () => i18next.t('layout:nav.incoming'), Inbox),
+  bank: link('bank', () => i18next.t('layout:nav.bank'), Landmark),
   customers: link('customers', () => i18next.t('layout:nav.customers'), Users),
   salesChannels: link('sales-channels', () => i18next.t('layout:nav.salesChannels'), Radio),
   picking: link('picking', () => i18next.t('layout:nav.picking'), ScanBarcode),
@@ -105,7 +106,7 @@ const WORK_GROUPS: NavGroup[] = [
   group('warehouse', () => i18next.t('layout:group.warehouse'), [L.picking, L.packing, L.stockIssues, L.inventory, L.warehouses]),
   group('catalog', () => i18next.t('layout:group.catalog'), [L.products, L.priceList, L.collections, L.unmatchedSkus]),
   group('buying', () => i18next.t('layout:group.buying'), [L.procurement, L.purchasePlanner]),
-  group('financial', () => i18next.t('layout:group.financial'), [L.incoming]),
+  group('financial', () => i18next.t('layout:group.financial'), [L.incoming, L.bank]),
   group('marketing', () => i18next.t('layout:group.marketing'), [L.promotions, L.coupons, L.reviews, L.messageCenter, L.newsletter]),
   group('insight', () => i18next.t('layout:group.insight'), [REPORTS_LINK], { flat: true }),
 ]

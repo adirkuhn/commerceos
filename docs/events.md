@@ -16,7 +16,7 @@ the same transaction as the change, published to NATS JetStream by the relay
   `created`, `updated`, `deleted`, `status_changed`, `item_scanned` -- not `create`, `update_status`.
 - All lowercase, exactly three dot-separated parts. Enforced by `domain/events/naming_test.go`.
 
-Domains: `apikeys`, `assistant`, `bookkeeping`, `channels`, `collections`, `coupons`, `customers`, `deadletters`, `fx`, `iam`, `incoming`, `integrations`, `inventory`, `invoices`, `messagecenter`, `newsletter`, `notifications`, `oms`, `payments`, `pms`, `procurement`, `promotions`, `quotes`, `reviews`, `scheduler`, `settings`, `shipping`, `storefront`, `suppliers`, `tax`, `theme`, `webhook_forwarding`, `whatsapp`.
+Domains: `apikeys`, `assistant`, `bank`, `bookkeeping`, `channels`, `collections`, `coupons`, `customers`, `deadletters`, `fx`, `iam`, `incoming`, `integrations`, `inventory`, `invoices`, `messagecenter`, `newsletter`, `notifications`, `oms`, `payments`, `pms`, `procurement`, `promotions`, `quotes`, `reviews`, `scheduler`, `settings`, `shipping`, `storefront`, `suppliers`, `tax`, `theme`, `webhook_forwarding`, `whatsapp`.
 
 ## Standard action event
 
@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-315 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+324 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -72,6 +72,20 @@ Payload (`events.EntityAction`):
 | `assistant.request.question_asked` | action | The assistant's model asked the admin to clarify a request. data: attempts, tool_calls, notice. | envelope |
 | `assistant.request.replied` | action | An admin answered the assistant's question or asked a follow-up; the request is queued again. | envelope |
 | `assistant.request.retried` | action | An admin asked a request waiting after a failed attempt to be tried again now. data: wait_reason. | envelope |
+
+### bank
+
+| Subject | Kind | Description | Payload |
+|---|---|---|---|
+| `bank.account.created` | action | A financial account was added; entity_id is the account (data: kind, currency). | envelope |
+| `bank.account.deleted` | action | A financial account without transactions was deleted; entity_id is the account (data: kind). | envelope |
+| `bank.account.updated` | action | A financial account's details were changed; entity_id is the account (data: kind, active). | envelope |
+| `bank.csv_mapping.updated` | action | How an account's own CSV exports read was set; entity_id is the account (data: format). | envelope |
+| `bank.import.deleted` | action | An import was undone: its transactions were removed; entity_id is the import (data: account_id, removed). | envelope |
+| `bank.statement.imported` | action | A statement file was read into an account; entity_id is the import (data: account_id, format, added, skipped). | envelope |
+| `bank.transaction.created` | action | A transaction was typed in by hand; entity_id is the transaction (data: account_id, amount_minor_units, booking_date). | envelope |
+| `bank.transaction.deleted` | action | A transaction typed in by hand was deleted; entity_id is the transaction (data: account_id). | envelope |
+| `bank.transaction.updated` | action | A transaction typed in by hand was changed; entity_id is the transaction (data: account_id, amount_minor_units, booking_date). | envelope |
 
 ### bookkeeping
 

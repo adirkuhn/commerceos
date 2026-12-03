@@ -23,6 +23,7 @@ import (
 	genemailintegration "github.com/adirkuhn/commerceos/api/emailintegration"
 	genfx "github.com/adirkuhn/commerceos/api/fx"
 	genia "github.com/adirkuhn/commerceos/api/iam"
+	genbank "github.com/adirkuhn/commerceos/api/bank"
 	genincoming "github.com/adirkuhn/commerceos/api/incoming"
 	genintegrations "github.com/adirkuhn/commerceos/api/integrations"
 	geninventory "github.com/adirkuhn/commerceos/api/inventory"
@@ -77,6 +78,7 @@ import (
 	emailintegrationhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/emailintegration"
 	fxhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/fx"
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/iam"
+	bankhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/bank"
 	incominghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/incoming"
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/integrations"
 	inventoryhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/inventory"
@@ -562,6 +564,18 @@ func main() {
 	}))
 	incomingGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
 	incominghandler.Register(incomingGroup, db, outboxRepo, fileStorage)
+
+	// Financial accounts and their transactions come with Financial.
+	bankSpec, err := genbank.GetSpec()
+	if err != nil {
+		log.Fatalf("bank: load openapi spec: %v", err)
+	}
+	bankGroup := v1.Group("")
+	bankGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(bankSpec, &ginmiddleware.Options{
+		SilenceServersWarning: true,
+	}))
+	bankGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
+	bankhandler.Register(bankGroup, db, outboxRepo)
 
 	// The mailbox incoming documents come in by, with Financial too.
 	emailinSpec, err := genemailin.GetSpec()

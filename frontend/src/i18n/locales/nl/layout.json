@@ -71,7 +71,8 @@
     "today": "Vandaag",
     "deadLetters": "Dead letters",
     "invoices": "Facturen",
-    "incoming": "Inkomend"
+    "incoming": "Inkomend",
+    "bank": "Bank"
   },
   "role": {
     "customer_admin": "Beheerder",
