@@ -645,5 +645,14 @@
   "QUOTE_SIGNER_NAME": "Give a name of at most 120 characters.",
   "QUOTE_SIGNING_OFF": "Online answering is switched off in this quote's workflow.",
   "WORKFLOW_INVALID_QUOTE_LINK_DAYS": "A quote's online link stays valid 1 to 365 days.",
-  "WORKFLOW_QUOTE_ORDER_WAREHOUSE": "Pick the warehouse orders from accepted quotes take their stock from."
+  "WORKFLOW_QUOTE_ORDER_WAREHOUSE": "Pick the warehouse orders from accepted quotes take their stock from.",
+  "ORDER_RULE_NOT_FOUND": "This rule no longer exists.",
+  "ORDER_RULE_NAME_REQUIRED": "Give the rule a name.",
+  "ORDER_RULE_NAME_TOO_LONG": "A rule's name can be at most 80 characters.",
+  "ORDER_RULE_NAME_TAKEN": "Another rule already has this name.",
+  "ORDER_RULE_UNKNOWN_CHANNEL": "Pick channels from the list.",
+  "ORDER_RULE_INVALID_STATUS": "A rule starts when an order is processing, on hold, shipped or completed.",
+  "ORDER_RULE_INVALID_ACTION": "A rule makes a draft or issues the invoice.",
+  "ORDER_RULE_EMAIL_NEEDS_ISSUE": "Only an issued invoice can be emailed: let the rule issue it.",
+  "ORDER_RULE_INVALID_PAYMENT_METHOD": "A payment method is one line of at most 100 characters."
 }

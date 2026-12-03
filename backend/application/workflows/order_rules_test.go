@@ -1,0 +1,103 @@
+package workflows_test
+
+import (
+	"context"
+	"fmt"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
+	appworkflows "github.com/adirkuhn/commerceos/application/workflows"
+	"github.com/adirkuhn/commerceos/domain/workflows"
+)
+
+type stubRules struct {
+	byID  map[string]*workflows.OrderRule
+	order []string
+}
+
+func newRules() *stubRules { return &stubRules{byID: map[string]*workflows.OrderRule{}} }
+
+func (r *stubRules) ListRules(_ context.Context, workflowID string) ([]workflows.OrderRule, error) {
+	out := []workflows.OrderRule{}
+	for _, id := range r.order {
+		if w := r.byID[id]; w != nil && (workflowID == "" || w.WorkflowID == workflowID) {
+			out = append(out, *w)
+		}
+	}
+	return out, nil
+}
+func (r *stubRules) EnabledRules(ctx context.Context) ([]workflows.OrderRule, error) {
+	all, _ := r.ListRules(ctx, "")
+	out := []workflows.OrderRule{}
+	for _, x := range all {
+		if x.Enabled {
+			out = append(out, x)
+		}
+	}
+	return out, nil
+}
+func (r *stubRules) GetRule(_ context.Context, id string) (*workflows.OrderRule, error) {
+	x, ok := r.byID[id]
+	if !ok {
+		return nil, workflows.ErrRuleNotFound
+	}
+	cp := *x
+	return &cp, nil
+}
+func (r *stubRules) CreateRule(_ context.Context, x *workflows.OrderRule) error {
+	x.ID = fmt.Sprintf("r-%d", len(r.order)+1)
+	cp := *x
+	r.byID[x.ID], r.order = &cp, append(r.order, x.ID)
+	return nil
+}
+func (r *stubRules) UpdateRule(_ context.Context, x *workflows.OrderRule) error {
+	cp := *x
+	r.byID[x.ID] = &cp
+	return nil
+}
+func (r *stubRules) DeleteRule(_ context.Context, id string) error {
+	delete(r.byID, id)
+	return nil
+}
+
+func ruleIn(name string) workflows.RuleInput {
+	return workflows.RuleInput{Name: name, Enabled: true, Sources: []string{"pos"}, TriggerStatus: "completed", Action: "issue"}
+}
+
+func TestOrderRules_CreateUpdateDelete(t *testing.T) {
+	repo, rules, outbox := newRepo(), newRules(), &eventrecordtest.Outbox{}
+	now := time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC)
+	svc := appworkflows.NewService(mockDB(t, 8), repo, outbox).WithRules(rules).WithClock(func() time.Time { return now })
+	list, err := svc.List(ctx())
+	require.NoError(t, err)
+	wf := list[0].ID
+
+	r, err := svc.CreateRule(ctx(), wf, ruleIn("POS sales"))
+	require.NoError(t, err)
+	assert.Equal(t, wf, r.WorkflowID)
+	assert.Equal(t, 3, r.ActiveFrom.Day())
+
+	_, err = svc.CreateRule(ctx(), wf, ruleIn("pos SALES"))
+	assert.ErrorIs(t, err, workflows.ErrRuleNameTaken)
+	_, err = svc.CreateRule(ctx(), "nope", ruleIn("Other"))
+	assert.ErrorIs(t, err, workflows.ErrNotFound)
+
+	in := ruleIn("POS sales")
+	in.Enabled = false
+	got, err := svc.UpdateRule(ctx(), r.ID, in)
+	require.NoError(t, err)
+	assert.False(t, got.Enabled)
+
+	listed, err := svc.Rules(ctx(), wf)
+	require.NoError(t, err)
+	require.Len(t, listed, 1)
+
+	require.NoError(t, svc.DeleteRule(ctx(), r.ID))
+	assert.ErrorIs(t, svc.DeleteRule(ctx(), r.ID), workflows.ErrRuleNotFound)
+	assert.Equal(t, []string{"settings.invoice_workflow.created", "settings.order_invoice_rule.created",
+		"settings.order_invoice_rule.updated", "settings.order_invoice_rule.deleted"}, outbox.Subjects())
+}

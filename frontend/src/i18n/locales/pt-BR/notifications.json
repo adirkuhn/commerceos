@@ -111,6 +111,14 @@
           "message": "O orçamento foi aceito, mas o pedido de venda não pôde ser criado: {{error}}"
         }
       }
+    },
+    "invoices": {
+      "order_rule": {
+        "failed": {
+          "title": "Fatura do pedido {{number}} não concluída",
+          "message": "A regra “{{rule}}” não conseguiu concluir a fatura: {{error}}"
+        }
+      }
     }
   }
 }

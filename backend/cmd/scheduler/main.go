@@ -5,6 +5,7 @@ import (
 	appassistant "github.com/adirkuhn/commerceos/application/assistant"
 	appdocuments "github.com/adirkuhn/commerceos/application/documents"
 	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
+	orderrulesapp "github.com/adirkuhn/commerceos/application/orderrules"
 	"github.com/adirkuhn/commerceos/infrastructure/assistanttools"
 	"log"
 	"os/signal"
@@ -414,6 +415,26 @@ func main() {
 	jobRunners[schedulerDomain.JobInvoiceScheduledSends] = schedulerapp.NewRunInvoiceScheduledSendsUseCase(invoicehandler.NewService(db, outboxRepo), documentsUC, time.Now)
 	// Planned quote and order confirmation emails: every few minutes, as the shop.
 	jobRunners[schedulerDomain.JobDocumentScheduledSends] = schedulerapp.NewRunDocumentScheduledSendsUseCase(documentsUC, appdocuments.SendQuote, appdocuments.SendOrder)
+
+	// Order -> invoice rules: an order made or changing status is invoiced
+	// by the first of the shop's rules it matches.
+	orderRuleApplier := orderrulesapp.NewApplier(orderrulesapp.Deps{
+		DB: db, Rules: repositories.NewOrderRuleRepo(db), Orders: salesOrderRepo, Origins: orderOrigins,
+		Activities: repositories.NewSalesOrderActivityRepo(db), Invoices: invoicehandler.NewService(db, outboxRepo),
+		Mailer: documentsUC, Notifier: notifyUC, Outbox: outboxRepo,
+	})
+	for _, c := range []struct {
+		subject  string
+		consumer *consumers.OrderInvoiceRuleConsumer
+	}{
+		{events.SalesOrderCreated.Subject, consumers.NewOrderRuleSalesOrderCreatedConsumer(processedEventRepo, orderRuleApplier, js)},
+		{events.SalesOrderStatusChanged{}.EventName(), consumers.NewOrderRuleSalesOrderStatusChangedConsumer(processedEventRepo, orderRuleApplier, js)},
+	} {
+		if sub := subscribeConsumer(js, c.subject, c.consumer.Name(),
+			consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, c.consumer.Handle); sub != nil {
+			defer sub.Unsubscribe()
+		}
+	}
 
 	jobRunners[schedulerDomain.JobCheckDeadLetters] = deadlettersapp.NewCheckDeadLettersUseCase(dlq.NewStore(jsDLQ), notifyUC, time.Now)
 

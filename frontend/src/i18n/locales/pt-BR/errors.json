@@ -645,5 +645,14 @@
   "QUOTE_SIGNER_NAME": "Informe um nome de no máximo 120 caracteres.",
   "QUOTE_SIGNING_OFF": "A resposta online está desligada no fluxo deste orçamento.",
   "WORKFLOW_INVALID_QUOTE_LINK_DAYS": "O link online de um orçamento vale de 1 a 365 dias.",
-  "WORKFLOW_QUOTE_ORDER_WAREHOUSE": "Escolha o armazém de onde os pedidos de orçamentos aceitos tiram o estoque."
+  "WORKFLOW_QUOTE_ORDER_WAREHOUSE": "Escolha o armazém de onde os pedidos de orçamentos aceitos tiram o estoque.",
+  "ORDER_RULE_NOT_FOUND": "Esta regra não existe mais.",
+  "ORDER_RULE_NAME_REQUIRED": "Dê um nome à regra.",
+  "ORDER_RULE_NAME_TOO_LONG": "O nome de uma regra pode ter no máximo 80 caracteres.",
+  "ORDER_RULE_NAME_TAKEN": "Outra regra já tem este nome.",
+  "ORDER_RULE_UNKNOWN_CHANNEL": "Escolha canais da lista.",
+  "ORDER_RULE_INVALID_STATUS": "Uma regra começa quando um pedido está em processamento, em espera, enviado ou concluído.",
+  "ORDER_RULE_INVALID_ACTION": "Uma regra cria um rascunho ou emite a fatura.",
+  "ORDER_RULE_EMAIL_NEEDS_ISSUE": "Só uma fatura emitida pode ser enviada por e-mail: deixe a regra emiti-la.",
+  "ORDER_RULE_INVALID_PAYMENT_METHOD": "Um método de pagamento é uma linha de no máximo 100 caracteres."
 }

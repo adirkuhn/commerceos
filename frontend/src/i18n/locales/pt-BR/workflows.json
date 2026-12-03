@@ -112,5 +112,29 @@
     "email": "E-mail para responder online",
     "linkNote": "O link também vai abaixo da mensagem como um botão.",
     "insert": "Inserir no e-mail do orçamento"
+  },
+  "orderRules": {
+    "title": "Regras pedido → fatura",
+    "help": "Crie faturas de pedidos automaticamente: quando um pedido dos canais escolhidos, pago de uma das formas escolhidas, chega a um status, ele recebe uma fatura com este fluxo. Um pedido recebe no máximo uma fatura, e pedidos feitos antes de a regra ser ligada ficam como estão.",
+    "none": "Nenhuma regra ainda.",
+    "newRule": "Nova regra",
+    "name": "Nome da regra",
+    "on": "Ligada",
+    "channels": "Canais",
+    "noneIsAny": "Nenhum marcado é qualquer canal.",
+    "paymentMethods": "Formas de pagamento",
+    "noPaymentMethods": "Nenhum pedido tem forma de pagamento ainda: a regra aceita qualquer uma.",
+    "when": "Quando o pedido estiver",
+    "then": "Então",
+    "actionDraft": "Criar um rascunho de fatura",
+    "actionIssue": "Criar e emitir a fatura",
+    "email": "Enviar por e-mail ao cliente",
+    "activeFrom": "Fatura pedidos feitos a partir de {{date}}.",
+    "add": "Adicionar regra",
+    "saveRule": "Salvar regra",
+    "delete": "Excluir regra",
+    "deleteConfirm": "Excluir a regra “{{name}}”? As faturas que ela criou ficam.",
+    "loadFailed": "Não foi possível carregar as regras.",
+    "saveFailed": "Não foi possível salvar a regra."
   }
 }

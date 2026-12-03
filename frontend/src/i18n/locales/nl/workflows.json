@@ -112,5 +112,29 @@
     "email": "E-mail om online te beantwoorden",
     "linkNote": "De link komt ook als knop onder het bericht.",
     "insert": "Invoegen in de offertemail"
+  },
+  "orderRules": {
+    "title": "Order → factuur-regels",
+    "help": "Maak vanzelf facturen van orders: als een order uit de gekozen kanalen, betaald op een van de gekozen manieren, een status bereikt, krijgt hij een factuur volgens deze workflow. Een order krijgt hoogstens één factuur, en orders van vóór het aanzetten van een regel blijven ongemoeid.",
+    "none": "Nog geen regels.",
+    "newRule": "Nieuwe regel",
+    "name": "Naam van de regel",
+    "on": "Aan",
+    "channels": "Kanalen",
+    "noneIsAny": "Niets aangevinkt is elk kanaal.",
+    "paymentMethods": "Betaalmethoden",
+    "noPaymentMethods": "Nog geen order heeft een betaalmethode: de regel neemt elke.",
+    "when": "Als de order is",
+    "then": "Dan",
+    "actionDraft": "Een conceptfactuur maken",
+    "actionIssue": "De factuur maken en definitief maken",
+    "email": "Naar de klant mailen",
+    "activeFrom": "Factureert orders vanaf {{date}}.",
+    "add": "Regel toevoegen",
+    "saveRule": "Regel opslaan",
+    "delete": "Regel verwijderen",
+    "deleteConfirm": "Regel “{{name}}” verwijderen? Facturen die hij maakte blijven.",
+    "loadFailed": "De regels konden niet worden geladen.",
+    "saveFailed": "De regel kon niet worden opgeslagen."
   }
 }

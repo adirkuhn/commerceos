@@ -1,0 +1,310 @@
+package orderrules_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"testing"
+	"time"
+
+	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+
+	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
+	appnotifications "github.com/adirkuhn/commerceos/application/notifications"
+	"github.com/adirkuhn/commerceos/application/orderrules"
+	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
+	"github.com/adirkuhn/commerceos/domain/invoices"
+	notificationsDomain "github.com/adirkuhn/commerceos/domain/notifications"
+	"github.com/adirkuhn/commerceos/domain/oms"
+	"github.com/adirkuhn/commerceos/domain/workflows"
+	"github.com/adirkuhn/commerceos/internal/tenant"
+)
+
+var now = time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+
+func mockDB(t *testing.T) *gorm.DB {
+	t.Helper()
+	conn, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() { conn.Close() })
+	db, err := gorm.Open(postgres.New(postgres.Config{Conn: conn}), &gorm.Config{})
+	require.NoError(t, err)
+	mock.MatchExpectationsInOrder(false)
+	for i := 0; i < 10; i++ {
+		mock.ExpectBegin()
+		mock.ExpectExec(`SELECT set_config`).WillReturnResult(sqlmock.NewResult(0, 0))
+		mock.ExpectCommit()
+		mock.ExpectRollback()
+	}
+	return db
+}
+
+type rules []workflows.OrderRule
+
+func (r rules) ListRules(context.Context, string) ([]workflows.OrderRule, error) { return r, nil }
+func (r rules) EnabledRules(context.Context) ([]workflows.OrderRule, error) {
+	out := []workflows.OrderRule{}
+	for _, x := range r {
+		if x.Enabled {
+			out = append(out, x)
+		}
+	}
+	return out, nil
+}
+func (r rules) GetRule(context.Context, string) (*workflows.OrderRule, error) { return nil, nil }
+func (r rules) CreateRule(context.Context, *workflows.OrderRule) error        { return nil }
+func (r rules) UpdateRule(context.Context, *workflows.OrderRule) error        { return nil }
+func (r rules) DeleteRule(context.Context, string) error                      { return nil }
+
+type orders map[string]*oms.SalesOrder
+
+func (o orders) FindByID(_ context.Context, id string) (*oms.SalesOrder, error) {
+	if x, ok := o[id]; ok {
+		return x, nil
+	}
+	return nil, oms.ErrSalesOrderNotFound
+}
+
+type origins map[string]integrationsDomain.Origin
+
+func (o origins) Of(_ context.Context, id string) (*integrationsDomain.SalesOrderOrigin, error) {
+	if x, ok := o[id]; ok {
+		return &integrationsDomain.SalesOrderOrigin{SalesOrderID: id, Origin: x}, nil
+	}
+	return nil, integrationsDomain.ErrSalesOrderOriginNotFound
+}
+
+type activities struct{ list []oms.SalesOrderActivity }
+
+func (a *activities) Create(_ context.Context, x *oms.SalesOrderActivity) error {
+	a.list = append(a.list, *x)
+	return nil
+}
+func (a *activities) ListBySalesOrder(context.Context, string) ([]oms.SalesOrderActivity, error) {
+	return a.list, nil
+}
+func (a *activities) ListByUser(context.Context, string) ([]oms.SalesOrderActivity, error) {
+	return nil, nil
+}
+
+type fakeInvoices struct {
+	byOrder    map[string]*invoices.Invoice
+	createErr  error
+	issueErr   error
+	workflowID string
+	issued     []string
+}
+
+func (f *fakeInvoices) FindBySalesOrder(_ context.Context, id string) (*invoices.Invoice, error) {
+	if x, ok := f.byOrder[id]; ok {
+		return x, nil
+	}
+	return nil, invoices.ErrNotFound
+}
+func (f *fakeInvoices) FromOrderUnder(_ context.Context, id string, wf *string) (*invoices.Invoice, error) {
+	if f.createErr != nil {
+		return nil, f.createErr
+	}
+	if _, ok := f.byOrder[id]; ok {
+		return nil, invoices.ErrOrderAlreadyInvoiced
+	}
+	f.workflowID = *wf
+	inv := &invoices.Invoice{ID: "inv-" + id, Status: invoices.Draft, SalesOrderID: &id}
+	f.byOrder[id] = inv
+	return inv, nil
+}
+func (f *fakeInvoices) Issue(_ context.Context, id string) (*invoices.Invoice, error) {
+	if f.issueErr != nil {
+		return nil, f.issueErr
+	}
+	f.issued = append(f.issued, id)
+	return &invoices.Invoice{ID: id, Status: invoices.Issued}, nil
+}
+
+type fakeMailer struct {
+	err  error
+	sent []string
+}
+
+func (m *fakeMailer) SendInvoiceByItself(_ context.Context, id string) error {
+	if m.err != nil {
+		return m.err
+	}
+	m.sent = append(m.sent, id)
+	return nil
+}
+
+type fakeNotifier struct {
+	got []appnotifications.CreateNotificationInput
+}
+
+func (n *fakeNotifier) Execute(_ context.Context, in appnotifications.CreateNotificationInput) (*notificationsDomain.Notification, error) {
+	n.got = append(n.got, in)
+	return &notificationsDomain.Notification{}, nil
+}
+
+type world struct {
+	inv    *fakeInvoices
+	mail   *fakeMailer
+	notes  *fakeNotifier
+	acts   *activities
+	outbox *eventrecordtest.Outbox
+	rules  rules
+	orders orders
+	from   origins
+}
+
+func newWorld() *world {
+	day := now.Truncate(24 * time.Hour)
+	return &world{
+		inv: &fakeInvoices{byOrder: map[string]*invoices.Invoice{}}, mail: &fakeMailer{}, notes: &fakeNotifier{},
+		acts: &activities{}, outbox: &eventrecordtest.Outbox{},
+		rules: rules{{ID: "r-1", WorkflowID: "wf-shop", Name: "Woo shipped", Enabled: true, ActiveFrom: &day,
+			Sources: []oms.SalesOrderSource{oms.SalesOrderSourceWooCommerce}, TriggerStatus: oms.SalesOrderStatusShipped,
+			Action: workflows.RuleIssue, SendEmail: true}},
+		orders: orders{"o-1": {ID: "o-1", Number: "CO-1", Status: oms.SalesOrderStatusShipped, PaymentMethod: "ideal", CreatedAt: now}},
+		from:   origins{"o-1": integrationsDomain.OriginWooCommerce},
+	}
+}
+
+func (w *world) applier(t *testing.T) *orderrules.Applier {
+	return orderrules.NewApplier(orderrules.Deps{DB: mockDB(t), Rules: w.rules, Orders: w.orders, Origins: w.from,
+		Activities: w.acts, Invoices: w.inv, Mailer: w.mail, Notifier: w.notes, Outbox: w.outbox, Now: func() time.Time { return now }})
+}
+
+func ctx() context.Context { return tenant.WithTenantID(context.Background(), "t-1") }
+
+func TestApply_IssuesAndEmailsUnderTheRulesWorkflow(t *testing.T) {
+	w := newWorld()
+
+	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+
+	assert.Equal(t, "wf-shop", w.inv.workflowID)
+	assert.Equal(t, []string{"inv-o-1"}, w.inv.issued)
+	assert.Equal(t, []string{"inv-o-1"}, w.mail.sent)
+	require.Len(t, w.acts.list, 1)
+	assert.Equal(t, oms.ActivityTypeInvoiceByRule, w.acts.list[0].ActivityType)
+	assert.Equal(t, "Invoice made by rule Woo shipped", w.acts.list[0].Summary)
+	assert.Equal(t, oms.SystemUserID, w.acts.list[0].UserID)
+	e, err := w.outbox.Only()
+	require.NoError(t, err)
+	assert.Equal(t, "invoices.order_rule.applied", e.Subject)
+	assert.Empty(t, w.notes.got)
+}
+
+func TestApply_OnceOnly(t *testing.T) {
+	w := newWorld()
+	a := w.applier(t)
+	require.NoError(t, a.Apply(ctx(), "o-1"))
+
+	require.NoError(t, a.Apply(ctx(), "o-1"))
+	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+
+	assert.Len(t, w.inv.issued, 1)
+	assert.Len(t, w.mail.sent, 1)
+	assert.Len(t, w.acts.list, 1)
+}
+
+func TestApply_LeavesOrdersNoRuleMatches(t *testing.T) {
+	cases := map[string]func(w *world){
+		"other status":    func(w *world) { w.orders["o-1"].Status = oms.SalesOrderStatusProcessing },
+		"other channel":   func(w *world) { w.from["o-1"] = integrationsDomain.OriginBol },
+		"no origin":       func(w *world) { delete(w.from, "o-1") },
+		"before the rule": func(w *world) { w.orders["o-1"].CreatedAt = now.AddDate(0, 0, -1) },
+		"rule off":        func(w *world) { w.rules[0].Enabled = false },
+		"unknown order":   func(w *world) { delete(w.orders, "o-1") },
+	}
+	for name, edit := range cases {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld()
+			edit(w)
+			require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+			assert.Empty(t, w.inv.byOrder)
+			assert.Empty(t, w.acts.list)
+		})
+	}
+}
+
+func TestApply_DraftOnly(t *testing.T) {
+	w := newWorld()
+	w.rules[0].Action, w.rules[0].SendEmail = workflows.RuleDraft, false
+
+	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+
+	assert.Contains(t, w.inv.byOrder, "o-1")
+	assert.Empty(t, w.inv.issued)
+	assert.Empty(t, w.mail.sent)
+}
+
+func TestApply_AnOrderInvoicedByHandIsLeftAlone(t *testing.T) {
+	w := newWorld()
+	w.inv.byOrder["o-1"] = &invoices.Invoice{ID: "own"}
+
+	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+
+	assert.Empty(t, w.inv.issued)
+	assert.Empty(t, w.acts.list)
+}
+
+func TestApply_FailingStepsTellTheShopAndAreNotRetried(t *testing.T) {
+	t.Run("issue refused", func(t *testing.T) {
+		w := newWorld()
+		w.inv.issueErr = invoices.ErrBillToMissing
+
+		require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+
+		assert.Contains(t, w.inv.byOrder, "o-1", "the draft stays to finish by hand")
+		assert.Empty(t, w.mail.sent)
+		require.Len(t, w.notes.got, 1)
+		assert.Equal(t, notificationsDomain.TypeOrderRuleFailed, w.notes.got[0].Type)
+		assert.Equal(t, "/invoices/inv-o-1", w.notes.got[0].Link)
+		assert.Equal(t, "CO-1", w.notes.got[0].Params["number"])
+		require.Len(t, w.acts.list, 1)
+		assert.Equal(t, oms.ActivityTypeInvoiceRuleFailed, w.acts.list[0].ActivityType)
+		assert.Contains(t, string(w.acts.list[0].Metadata), `"step":"issue"`)
+		e, err := w.outbox.Only()
+		require.NoError(t, err)
+		assert.Equal(t, "invoices.order_rule.failed", e.Subject)
+	})
+	t.Run("email fails", func(t *testing.T) {
+		w := newWorld()
+		w.mail.err = errors.New("smtp: no recipient")
+
+		require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+
+		assert.Len(t, w.inv.issued, 1)
+		require.Len(t, w.notes.got, 1)
+		assert.Equal(t, "no recipient", w.notes.got[0].Params["error"])
+		assert.Contains(t, string(w.acts.list[0].Metadata), `"step":"email"`)
+	})
+	t.Run("create refused", func(t *testing.T) {
+		w := newWorld()
+		w.inv.createErr = invoices.ErrBillToMissing
+
+		require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+
+		require.Len(t, w.notes.got, 1)
+		assert.Equal(t, "/sales-orders/o-1", w.notes.got[0].Link)
+	})
+}
+
+func TestApply_RetriesWhenNothingWasMadeYet(t *testing.T) {
+	w := newWorld()
+	w.inv.createErr = errors.New("connection reset")
+
+	assert.Error(t, w.applier(t).Apply(ctx(), "o-1"))
+	assert.Empty(t, w.notes.got)
+}
+
+func TestApply_EventsCarryNoPersonalData(t *testing.T) {
+	w := newWorld()
+	w.rules[0].Name = "Jan Voorbeeld's rule"
+	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+	e, err := w.outbox.Only()
+	require.NoError(t, err)
+	assert.NotContains(t, fmt.Sprint(e.Payload), "Jan", "the rule is named by id; the order by its entity id")
+}

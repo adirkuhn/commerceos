@@ -111,6 +111,14 @@
           "message": "The quote was accepted, but its sales order could not be made: {{error}}"
         }
       }
+    },
+    "invoices": {
+      "order_rule": {
+        "failed": {
+          "title": "Invoice for order {{number}} not finished",
+          "message": "Rule “{{rule}}” could not finish the invoice: {{error}}"
+        }
+      }
     }
   }
 }

@@ -11,3 +11,19 @@ var (
 	WorkflowDefaultChanged = defineAction("settings.invoice_workflow.default_changed",
 		"Another invoice workflow became the shop's default. data: previous_id.")
 )
+
+// Order -> invoice rules (backend/application/workflows order_rules.go and
+// application/orderrules). The order's customer is personal data and never
+// part of these events.
+var (
+	OrderRuleCreated = defineAction("settings.order_invoice_rule.created",
+		"An order -> invoice rule was added to a workflow. data: workflow_id, name, enabled, sources, payment_method_count, trigger_status, action, send_email.")
+	OrderRuleUpdated = defineAction("settings.order_invoice_rule.updated",
+		"An order -> invoice rule was changed, turned on or off (changes: name, enabled, sources, payment_method_count, trigger_status, action, send_email, active_from).")
+	OrderRuleDeleted = defineAction("settings.order_invoice_rule.deleted",
+		"An order -> invoice rule was deleted. data: name.")
+	OrderRuleApplied = defineAction("invoices.order_rule.applied",
+		"A rule made an order's invoice; entity_id is the order. data: rule_id, invoice_id, action (draft, issue), emailed.")
+	OrderRuleFailed = defineAction("invoices.order_rule.failed",
+		"A rule could not finish an order's invoice; the shop was told. entity_id is the order. data: rule_id, invoice_id (empty when none was made), step (create, issue, email), code.")
+)

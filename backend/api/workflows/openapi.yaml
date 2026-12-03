@@ -154,6 +154,86 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /invoice-workflows/{id}/order-rules:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      operationId: listOrderRules
+      summary: A workflow's order -> invoice rules, oldest first
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderRuleListResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createOrderRule
+      summary: Add an order -> invoice rule to a workflow
+      description: >-
+        When an order from one of the channels, paid one of the ways (either
+        list empty is any), reaches the rule's status, it gets an invoice
+        under this workflow -- a draft, or issued and, with send_email,
+        emailed to the customer. Only orders made on or after the day the
+        rule was turned on (active_from) are invoiced, and an order gets one
+        invoice at most. 409 ORDER_RULE_NAME_TAKEN; 422 for an unknown
+        channel or status, ORDER_RULE_EMAIL_NEEDS_ISSUE.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderRuleInput' }
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderRuleResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /order-invoice-rules/{ruleId}:
+    parameters:
+      - name: ruleId
+        in: path
+        required: true
+        schema: { type: string }
+    put:
+      operationId: updateOrderRule
+      summary: Change an order -> invoice rule; turning it on starts it today
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderRuleInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderRuleResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteOrderRule
+      summary: Delete an order -> invoice rule; the invoices it made stay
+      responses:
+        '204': { description: deleted }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /order-invoice-rule-options:
+    get:
+      operationId: getOrderRuleOptions
+      summary: What a rule can pick from -- channels, statuses, and the payment methods the shop's orders carry
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderRuleOptionsResponse' }
+
 components:
   parameters:
     id:
@@ -367,6 +447,82 @@ components:
             text: { type: string }
         error: { nullable: true }
 
+    OrderRuleSource:
+      type: string
+      enum: [pos, manual, woocommerce, bol, whatsapp, internal]
+    OrderRuleStatus:
+      type: string
+      enum: [processing, on-hold, shipped, completed]
+    OrderRuleAction:
+      type: string
+      enum: [draft, issue]
+    OrderRuleInput:
+      type: object
+      required: [name, enabled, sources, payment_methods, trigger_status, action, send_email]
+      properties:
+        name: { type: string, maxLength: 80 }
+        enabled: { type: boolean }
+        sources:
+          type: array
+          description: The channels whose orders it invoices; empty is any.
+          items: { $ref: '#/components/schemas/OrderRuleSource' }
+        payment_methods:
+          type: array
+          description: The payment methods (as orders store them) it invoices; empty is any.
+          items: { type: string, maxLength: 100 }
+        trigger_status: { $ref: '#/components/schemas/OrderRuleStatus' }
+        action: { $ref: '#/components/schemas/OrderRuleAction' }
+        send_email:
+          type: boolean
+          description: Email the issued invoice to the customer with the workflow's email; only with action issue.
+    OrderRule:
+      allOf:
+        - $ref: '#/components/schemas/OrderRuleInput'
+        - type: object
+          required: [id, workflow_id, created_at, updated_at]
+          properties:
+            id: { type: string }
+            workflow_id: { type: string }
+            active_from:
+              type: string
+              format: date
+              nullable: true
+              description: The day it was last turned on; older orders are left alone.
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+    OrderRuleResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/OrderRule' }
+    OrderRuleListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/OrderRule' }
+    OrderRulePaymentMethod:
+      type: object
+      required: [code, title]
+      properties:
+        code: { type: string }
+        title: { type: string }
+    OrderRuleOptions:
+      type: object
+      required: [sources, statuses, payment_methods]
+      properties:
+        sources:
+          type: array
+          items: { $ref: '#/components/schemas/OrderRuleSource' }
+        statuses:
+          type: array
+          items: { $ref: '#/components/schemas/OrderRuleStatus' }
+        payment_methods:
+          type: array
+          items: { $ref: '#/components/schemas/OrderRulePaymentMethod' }
+    OrderRuleOptionsResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/OrderRuleOptions' }
     ErrorResponse:
       type: object
       properties:

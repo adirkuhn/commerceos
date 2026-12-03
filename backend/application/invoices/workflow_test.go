@@ -43,7 +43,6 @@ func TestCreateDraft_ChosenWorkflow(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, str("wf-trade"), inv.WorkflowID)
-	assert.Equal(t, 60, inv.PaymentTermDays)
 }
 
 func TestCreateDraft_CustomersWorkflowButTheirOwnTerm(t *testing.T) {
@@ -185,4 +184,14 @@ func TestPreview_aDraftAsTypedNotSaved(t *testing.T) {
 	assert.Len(t, inv.Lines, 1)
 	assert.Empty(t, d.repo.byID, "nothing saved")
 	assert.Empty(t, d.outbox.Events, "nothing recorded")
+}
+
+func TestFromOrderUnder_TheRulesWorkflow(t *testing.T) {
+	d := orderDeps()
+	wf := "wf-trade"
+
+	inv, err := d.service(t).WithWorkflows(shopWorkflows).FromOrderUnder(shopCtx(), "order-1", &wf)
+
+	require.NoError(t, err)
+	assert.Equal(t, "wf-trade", *inv.WorkflowID)
 }

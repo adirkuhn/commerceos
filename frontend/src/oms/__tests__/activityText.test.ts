@@ -28,6 +28,13 @@ describe('activityText', () => {
     expect(activityText(t('en'), { activity_type: 'myparcel_shipment_failed', summary: 'x' })).toBe('Failed to create MyParcel shipment')
   })
 
+  it('names the order -> invoice rule that made or failed the invoice', () => {
+    expect(activityText(t('en'), { activity_type: 'invoice_by_rule', summary: 'x', metadata: { rule_name: 'POS sales' } }))
+      .toBe('Invoice made by rule “POS sales”')
+    expect(activityText(t('nl'), { activity_type: 'invoice_rule_failed', summary: 'x', metadata: { rule_name: 'Woo', error: 'no email' } }))
+      .toBe('Regel “Woo” kon de factuur niet afronden: no email')
+  })
+
   it('shows the stored summary for an unknown activity', () => {
     expect(activityText(t('nl'), { activity_type: 'something_new', summary: 'Stored' })).toBe('Stored')
   })

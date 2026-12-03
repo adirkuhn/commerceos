@@ -44,6 +44,18 @@ type SalesOrderActivityRepository interface {
 // action from the picking module's list mode (MarkOrderPickedUseCase).
 const ActivityTypeMarkedPicked = "marked_picked"
 
+// Order -> invoice rule activity types (application/orderrules): a rule
+// made the order's invoice, or could not finish it. Metadata carries
+// rule_name, invoice_id and, on failure, step and code.
+const (
+	ActivityTypeInvoiceByRule     = "invoice_by_rule"
+	ActivityTypeInvoiceRuleFailed = "invoice_rule_failed"
+)
+
+// SystemUserID is the user of an activity nobody did by hand -- one the
+// shop's own automation recorded.
+const SystemUserID = "00000000-0000-0000-0000-000000000000"
+
 // MyParcel activity types. The admin shows each in the reader's language
 // by its type (Summary is the English fallback), so every distinct event
 // needs its own type.

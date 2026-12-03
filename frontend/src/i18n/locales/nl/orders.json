@@ -6,7 +6,9 @@
     "orderExported": "Order geëxporteerd naar MyParcel",
     "shipmentCancelled": "Zending geannuleerd",
     "shipmentCreated": "Zending aangemaakt via {{provider}}",
-    "shipmentFailed": "Zending aanmaken bij {{provider}} mislukt"
+    "shipmentFailed": "Zending aanmaken bij {{provider}} mislukt",
+    "invoiceByRule": "Factuur gemaakt door regel “{{rule}}”",
+    "invoiceRuleFailed": "Regel “{{rule}}” kon de factuur niet afronden: {{error}}"
   },
   "backToOrders": "Terug naar orders",
   "bolConfirmation": {

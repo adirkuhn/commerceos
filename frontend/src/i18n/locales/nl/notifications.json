@@ -111,6 +111,14 @@
           "message": "De offerte is geaccepteerd, maar de verkooporder kon niet worden gemaakt: {{error}}"
         }
       }
+    },
+    "invoices": {
+      "order_rule": {
+        "failed": {
+          "title": "Factuur voor order {{number}} niet afgerond",
+          "message": "Regel “{{rule}}” kon de factuur niet afronden: {{error}}"
+        }
+      }
     }
   }
 }

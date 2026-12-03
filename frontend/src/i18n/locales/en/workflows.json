@@ -112,5 +112,29 @@
     "email": "Email to answer online",
     "linkNote": "The link is also added under the message as a button.",
     "insert": "Insert in the quote email"
+  },
+  "orderRules": {
+    "title": "Order → invoice rules",
+    "help": "Make invoices of orders by themselves: when an order from the chosen channels, paid one of the chosen ways, reaches a status, it gets an invoice under this workflow. An order gets one invoice at most, and orders made before a rule is turned on are left alone.",
+    "none": "No rules yet.",
+    "newRule": "New rule",
+    "name": "Rule name",
+    "on": "On",
+    "channels": "Channels",
+    "noneIsAny": "None ticked is any channel.",
+    "paymentMethods": "Payment methods",
+    "noPaymentMethods": "No order has a payment method yet: the rule takes any.",
+    "when": "When the order is",
+    "then": "Then",
+    "actionDraft": "Make a draft invoice",
+    "actionIssue": "Make and issue the invoice",
+    "email": "Email it to the customer",
+    "activeFrom": "Invoices orders made from {{date}}.",
+    "add": "Add a rule",
+    "saveRule": "Save rule",
+    "delete": "Delete rule",
+    "deleteConfirm": "Delete rule “{{name}}”? Invoices it made stay.",
+    "loadFailed": "The rules could not be loaded.",
+    "saveFailed": "The rule could not be saved."
   }
 }

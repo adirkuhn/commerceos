@@ -490,6 +490,12 @@ func (s *Service) salesCodes(ctx context.Context) (map[string]vat.Code, error) {
 // order line (excluding VAT, at the nearest sales VAT code), and shipping
 // and fee lines. An order is invoiced once.
 func (s *Service) FromOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error) {
+	return s.FromOrderUnder(ctx, salesOrderID, nil)
+}
+
+// FromOrderUnder is FromOrder under a workflow (nil: the customer's, then
+// the shop's default) -- an order rule's.
+func (s *Service) FromOrderUnder(ctx context.Context, salesOrderID string, workflowID *string) (*invoices.Invoice, error) {
 	var out invoices.Invoice
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
 		if _, err := s.repo.FindBySalesOrder(ctx, salesOrderID); err == nil {
@@ -509,7 +515,7 @@ func (s *Service) FromOrder(ctx context.Context, salesOrderID string) (*invoices
 		if err != nil {
 			return err
 		}
-		in := DraftInput{CustomerID: order.CustomerID, Reference: order.Number, Currency: order.CurrencyCode}
+		in := DraftInput{CustomerID: order.CustomerID, Reference: order.Number, Currency: order.CurrencyCode, WorkflowID: workflowID}
 		if order.CustomerID == nil {
 			in.BillTo = billToOfOrder(*order)
 		}

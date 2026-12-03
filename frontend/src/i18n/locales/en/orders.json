@@ -6,7 +6,9 @@
     "orderExported": "Order exported to MyParcel",
     "shipmentCancelled": "Shipment cancelled",
     "shipmentCreated": "Shipment created via {{provider}}",
-    "shipmentFailed": "Failed to create {{provider}} shipment"
+    "shipmentFailed": "Failed to create {{provider}} shipment",
+    "invoiceByRule": "Invoice made by rule “{{rule}}”",
+    "invoiceRuleFailed": "Rule “{{rule}}” could not finish the invoice: {{error}}"
   },
   "backToOrders": "Back to orders",
   "bolConfirmation": {

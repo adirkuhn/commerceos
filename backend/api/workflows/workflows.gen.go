@@ -17,7 +17,80 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/gin-gonic/gin"
 	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for OrderRuleAction.
+const (
+	Draft OrderRuleAction = "draft"
+	Issue OrderRuleAction = "issue"
+)
+
+// Valid indicates whether the value is a known member of the OrderRuleAction enum.
+func (e OrderRuleAction) Valid() bool {
+	switch e {
+	case Draft:
+		return true
+	case Issue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrderRuleSource.
+const (
+	Bol         OrderRuleSource = "bol"
+	Internal    OrderRuleSource = "internal"
+	Manual      OrderRuleSource = "manual"
+	Pos         OrderRuleSource = "pos"
+	Whatsapp    OrderRuleSource = "whatsapp"
+	Woocommerce OrderRuleSource = "woocommerce"
+)
+
+// Valid indicates whether the value is a known member of the OrderRuleSource enum.
+func (e OrderRuleSource) Valid() bool {
+	switch e {
+	case Bol:
+		return true
+	case Internal:
+		return true
+	case Manual:
+		return true
+	case Pos:
+		return true
+	case Whatsapp:
+		return true
+	case Woocommerce:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrderRuleStatus.
+const (
+	Completed  OrderRuleStatus = "completed"
+	OnHold     OrderRuleStatus = "on-hold"
+	Processing OrderRuleStatus = "processing"
+	Shipped    OrderRuleStatus = "shipped"
+)
+
+// Valid indicates whether the value is a known member of the OrderRuleStatus enum.
+func (e OrderRuleStatus) Valid() bool {
+	switch e {
+	case Completed:
+		return true
+	case OnHold:
+		return true
+	case Processing:
+		return true
+	case Shipped:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for SampleTextInputKind.
 const (
@@ -81,6 +154,84 @@ type NextNumberResponse struct {
 	} `json:"data,omitempty"`
 	Error interface{} `json:"error,omitempty"`
 }
+
+// OrderRule defines model for OrderRule.
+type OrderRule struct {
+	Action OrderRuleAction `json:"action"`
+
+	// ActiveFrom The day it was last turned on; older orders are left alone.
+	ActiveFrom *openapi_types.Date `json:"active_from,omitempty"`
+	CreatedAt  time.Time           `json:"created_at"`
+	Enabled    bool                `json:"enabled"`
+	Id         string              `json:"id"`
+	Name       string              `json:"name"`
+
+	// PaymentMethods The payment methods (as orders store them) it invoices; empty is any.
+	PaymentMethods []string `json:"payment_methods"`
+
+	// SendEmail Email the issued invoice to the customer with the workflow's email; only with action issue.
+	SendEmail bool `json:"send_email"`
+
+	// Sources The channels whose orders it invoices; empty is any.
+	Sources       []OrderRuleSource `json:"sources"`
+	TriggerStatus OrderRuleStatus   `json:"trigger_status"`
+	UpdatedAt     time.Time         `json:"updated_at"`
+	WorkflowId    string            `json:"workflow_id"`
+}
+
+// OrderRuleAction defines model for OrderRuleAction.
+type OrderRuleAction string
+
+// OrderRuleInput defines model for OrderRuleInput.
+type OrderRuleInput struct {
+	Action  OrderRuleAction `json:"action"`
+	Enabled bool            `json:"enabled"`
+	Name    string          `json:"name"`
+
+	// PaymentMethods The payment methods (as orders store them) it invoices; empty is any.
+	PaymentMethods []string `json:"payment_methods"`
+
+	// SendEmail Email the issued invoice to the customer with the workflow's email; only with action issue.
+	SendEmail bool `json:"send_email"`
+
+	// Sources The channels whose orders it invoices; empty is any.
+	Sources       []OrderRuleSource `json:"sources"`
+	TriggerStatus OrderRuleStatus   `json:"trigger_status"`
+}
+
+// OrderRuleListResponse defines model for OrderRuleListResponse.
+type OrderRuleListResponse struct {
+	Data *[]OrderRule `json:"data,omitempty"`
+}
+
+// OrderRuleOptions defines model for OrderRuleOptions.
+type OrderRuleOptions struct {
+	PaymentMethods []OrderRulePaymentMethod `json:"payment_methods"`
+	Sources        []OrderRuleSource        `json:"sources"`
+	Statuses       []OrderRuleStatus        `json:"statuses"`
+}
+
+// OrderRuleOptionsResponse defines model for OrderRuleOptionsResponse.
+type OrderRuleOptionsResponse struct {
+	Data *OrderRuleOptions `json:"data,omitempty"`
+}
+
+// OrderRulePaymentMethod defines model for OrderRulePaymentMethod.
+type OrderRulePaymentMethod struct {
+	Code  string `json:"code"`
+	Title string `json:"title"`
+}
+
+// OrderRuleResponse defines model for OrderRuleResponse.
+type OrderRuleResponse struct {
+	Data *OrderRule `json:"data,omitempty"`
+}
+
+// OrderRuleSource defines model for OrderRuleSource.
+type OrderRuleSource string
+
+// OrderRuleStatus defines model for OrderRuleStatus.
+type OrderRuleStatus string
 
 // PaymentTextInput defines model for PaymentTextInput.
 type PaymentTextInput struct {
@@ -273,8 +424,14 @@ type SampleWorkflowTextJSONRequestBody = SampleTextInput
 // UpdateWorkflowJSONRequestBody defines body for UpdateWorkflow for application/json ContentType.
 type UpdateWorkflowJSONRequestBody = WorkflowInput
 
+// CreateOrderRuleJSONRequestBody defines body for CreateOrderRule for application/json ContentType.
+type CreateOrderRuleJSONRequestBody = OrderRuleInput
+
 // SetWorkflowPaymentTextJSONRequestBody defines body for SetWorkflowPaymentText for application/json ContentType.
 type SetWorkflowPaymentTextJSONRequestBody = PaymentTextInput
+
+// UpdateOrderRuleJSONRequestBody defines body for UpdateOrderRule for application/json ContentType.
+type UpdateOrderRuleJSONRequestBody = OrderRuleInput
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -302,9 +459,24 @@ type ServerInterface interface {
 	// SetDefaultWorkflow Make a workflow the shop's default
 	// (PUT /invoice-workflows/{id}/default)
 	SetDefaultWorkflow(c *gin.Context, id Id)
+	// ListOrderRules A workflow's order -> invoice rules, oldest first
+	// (GET /invoice-workflows/{id}/order-rules)
+	ListOrderRules(c *gin.Context, id Id)
+	// CreateOrderRule Add an order -> invoice rule to a workflow
+	// (POST /invoice-workflows/{id}/order-rules)
+	CreateOrderRule(c *gin.Context, id Id)
 	// SetWorkflowPaymentText Change a workflow's payment text in one language, as typed on an invoice's sheet
 	// (PUT /invoice-workflows/{id}/payment-texts/{language})
 	SetWorkflowPaymentText(c *gin.Context, id Id, language WorkflowLanguage)
+	// GetOrderRuleOptions What a rule can pick from -- channels, statuses, and the payment methods the shop's orders carry
+	// (GET /order-invoice-rule-options)
+	GetOrderRuleOptions(c *gin.Context)
+	// DeleteOrderRule Delete an order -> invoice rule; the invoices it made stay
+	// (DELETE /order-invoice-rules/{ruleId})
+	DeleteOrderRule(c *gin.Context, ruleId string)
+	// UpdateOrderRule Change an order -> invoice rule; turning it on starts it today
+	// (PUT /order-invoice-rules/{ruleId})
+	UpdateOrderRule(c *gin.Context, ruleId string)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -482,6 +654,56 @@ func (siw *ServerInterfaceWrapper) SetDefaultWorkflow(c *gin.Context) {
 	siw.Handler.SetDefaultWorkflow(c, id)
 }
 
+// ListOrderRules operation middleware
+func (siw *ServerInterfaceWrapper) ListOrderRules(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListOrderRules(c, id)
+}
+
+// CreateOrderRule operation middleware
+func (siw *ServerInterfaceWrapper) CreateOrderRule(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CreateOrderRule(c, id)
+}
+
 // SetWorkflowPaymentText operation middleware
 func (siw *ServerInterfaceWrapper) SetWorkflowPaymentText(c *gin.Context) {
 
@@ -514,6 +736,69 @@ func (siw *ServerInterfaceWrapper) SetWorkflowPaymentText(c *gin.Context) {
 	}
 
 	siw.Handler.SetWorkflowPaymentText(c, id, language)
+}
+
+// GetOrderRuleOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetOrderRuleOptions(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetOrderRuleOptions(c)
+}
+
+// DeleteOrderRule operation middleware
+func (siw *ServerInterfaceWrapper) DeleteOrderRule(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleId" -------------
+	var ruleId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleId", c.Param("ruleId"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter ruleId: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeleteOrderRule(c, ruleId)
+}
+
+// UpdateOrderRule operation middleware
+func (siw *ServerInterfaceWrapper) UpdateOrderRule(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleId" -------------
+	var ruleId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleId", c.Param("ruleId"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter ruleId: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.UpdateOrderRule(c, ruleId)
 }
 
 // GinServerOptions provides options for the Gin server.
@@ -552,6 +837,11 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.PUT(options.BaseURL+"/invoice-workflows/:id", wrapper.UpdateWorkflow)
 	router.PUT(options.BaseURL+"/invoice-workflows/:id/default", wrapper.SetDefaultWorkflow)
 	router.PUT(options.BaseURL+"/invoice-workflows/:id/payment-texts/:language", wrapper.SetWorkflowPaymentText)
+	router.GET(options.BaseURL+"/invoice-workflows/:id/order-rules", wrapper.ListOrderRules)
+	router.POST(options.BaseURL+"/invoice-workflows/:id/order-rules", wrapper.CreateOrderRule)
+	router.DELETE(options.BaseURL+"/order-invoice-rules/:ruleId", wrapper.DeleteOrderRule)
+	router.PUT(options.BaseURL+"/order-invoice-rules/:ruleId", wrapper.UpdateOrderRule)
+	router.GET(options.BaseURL+"/order-invoice-rule-options", wrapper.GetOrderRuleOptions)
 }
 
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
@@ -559,50 +849,64 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"AAAA//8=",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

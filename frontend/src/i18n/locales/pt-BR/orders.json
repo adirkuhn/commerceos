@@ -6,7 +6,9 @@
     "orderExported": "Pedido exportado para o MyParcel",
     "shipmentCancelled": "Envio cancelado",
     "shipmentCreated": "Envio criado via {{provider}}",
-    "shipmentFailed": "Falha ao criar envio no {{provider}}"
+    "shipmentFailed": "Falha ao criar envio no {{provider}}",
+    "invoiceByRule": "Fatura criada pela regra “{{rule}}”",
+    "invoiceRuleFailed": "A regra “{{rule}}” não conseguiu concluir a fatura: {{error}}"
   },
   "backToOrders": "Voltar aos pedidos",
   "bolConfirmation": {

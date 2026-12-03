@@ -63,6 +63,10 @@ const (
 	TypeQuoteAccepted    Type = "quotes.quote.accepted"
 	TypeQuoteRejected    Type = "quotes.quote.rejected"
 	TypeQuoteOrderFailed Type = "quotes.quote.order_failed"
+
+	// TypeOrderRuleFailed: an order -> invoice rule could not make, issue
+	// or email an order's invoice (see application/orderrules).
+	TypeOrderRuleFailed Type = "invoices.order_rule.failed"
 )
 
 // messageCenterEmailTypes are the types whose email a Message Center rule

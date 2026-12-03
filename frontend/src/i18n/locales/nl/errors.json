@@ -645,5 +645,14 @@
   "QUOTE_SIGNER_NAME": "Vul een naam in van hoogstens 120 tekens.",
   "QUOTE_SIGNING_OFF": "Online beantwoorden staat uit in de workflow van deze offerte.",
   "WORKFLOW_INVALID_QUOTE_LINK_DAYS": "Een online link van een offerte blijft 1 tot 365 dagen geldig.",
-  "WORKFLOW_QUOTE_ORDER_WAREHOUSE": "Kies het magazijn waaruit orders van geaccepteerde offertes hun voorraad halen."
+  "WORKFLOW_QUOTE_ORDER_WAREHOUSE": "Kies het magazijn waaruit orders van geaccepteerde offertes hun voorraad halen.",
+  "ORDER_RULE_NOT_FOUND": "Deze regel bestaat niet meer.",
+  "ORDER_RULE_NAME_REQUIRED": "Geef de regel een naam.",
+  "ORDER_RULE_NAME_TOO_LONG": "De naam van een regel mag maximaal 80 tekens zijn.",
+  "ORDER_RULE_NAME_TAKEN": "Een andere regel heeft deze naam al.",
+  "ORDER_RULE_UNKNOWN_CHANNEL": "Kies kanalen uit de lijst.",
+  "ORDER_RULE_INVALID_STATUS": "Een regel start als een order in behandeling, in de wacht, verzonden of afgerond is.",
+  "ORDER_RULE_INVALID_ACTION": "Een regel maakt een concept of maakt de factuur definitief.",
+  "ORDER_RULE_EMAIL_NEEDS_ISSUE": "Alleen een definitieve factuur kan worden gemaild: laat de regel hem definitief maken.",
+  "ORDER_RULE_INVALID_PAYMENT_METHOD": "Een betaalmethode is één regel van maximaal 100 tekens."
 }

@@ -39,16 +39,25 @@ type sampler interface {
 type Handler struct {
 	svc    service
 	sample sampler
+	rules  ruleService
 }
 
 func NewHandler(svc service, sample sampler) *Handler { return &Handler{svc: svc, sample: sample} }
+
+// WithRules serves the workflows' order -> invoice rules.
+func (h *Handler) WithRules(r ruleService) *Handler {
+	h.rules = r
+	return h
+}
 
 var _ genworkflows.ServerInterface = (*Handler)(nil)
 
 // Register mounts the workflow routes on rg.
 func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, sample sampler) {
-	svc := appworkflows.NewService(db, repositories.NewWorkflowRepo(db), outbox).WithNumbers(repositories.NewInvoiceRepo(db))
-	genworkflows.RegisterHandlers(rg, NewHandler(svc, sample))
+	rules := repositories.NewOrderRuleRepo(db)
+	svc := appworkflows.NewService(db, repositories.NewWorkflowRepo(db), outbox).WithNumbers(repositories.NewInvoiceRepo(db)).
+		WithRules(rules).WithPaymentMethods(rules)
+	genworkflows.RegisterHandlers(rg, NewHandler(svc, sample).WithRules(svc))
 }
 
 func (h *Handler) ListWorkflows(c *gin.Context) {

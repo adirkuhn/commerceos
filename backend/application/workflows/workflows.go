@@ -30,6 +30,8 @@ type Service struct {
 	outbox  eventrecord.Enqueuer
 	now     func() time.Time
 	numbers numberPeeker
+	rules   workflows.RuleRepository
+	methods paymentMethods
 }
 
 func NewService(db *gorm.DB, repo workflows.Repository, outbox eventrecord.Enqueuer) *Service {
