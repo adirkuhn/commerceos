@@ -1,0 +1,24 @@
+package events
+
+// Incoming documents (backend/application/incoming). Data never names the
+// supplier, the reference or a file: ids, kinds and amounts only.
+var (
+	IncomingDocumentCreated = defineAction("incoming.document.created",
+		"A purchase invoice, receipt or general document was added as a draft; entity_id is the document (data: kind, files, purchase_order_id when made from a purchase order's receiving).")
+	IncomingDocumentUpdated = defineAction("incoming.document.updated",
+		"A draft incoming document's details were changed; entity_id is the document (data: kind, lines).")
+	IncomingDocumentBooked = defineAction("incoming.document.booked",
+		"An incoming document was booked and is fixed; entity_id is the document (data: kind, gross_minor_units, currency).")
+	IncomingDocumentReopened = defineAction("incoming.document.reopened",
+		"A booked incoming document without payments went back to draft; entity_id is the document (data: kind).")
+	IncomingDocumentDeleted = defineAction("incoming.document.deleted",
+		"A draft incoming document was deleted with its files; entity_id is the document (data: kind).")
+	IncomingPaymentRecorded = defineAction("incoming.payment.recorded",
+		"A payment of an incoming document was recorded by hand; entity_id is the payment (data: document_id, amount_minor_units, currency, paid_on, balance_minor_units).")
+	IncomingPaymentDeleted = defineAction("incoming.payment.deleted",
+		"A payment recorded by mistake was removed; entity_id is the payment (data: document_id, amount_minor_units).")
+	IncomingAttachmentAdded = defineAction("incoming.attachment.added",
+		"A file was attached to an incoming document; entity_id is the attachment (data: document_id, content_type, size_bytes).")
+	IncomingAttachmentDeleted = defineAction("incoming.attachment.deleted",
+		"A file was removed from a draft incoming document; entity_id is the attachment (data: document_id).")
+)

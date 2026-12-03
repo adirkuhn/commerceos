@@ -16,7 +16,7 @@ the same transaction as the change, published to NATS JetStream by the relay
   `created`, `updated`, `deleted`, `status_changed`, `item_scanned` -- not `create`, `update_status`.
 - All lowercase, exactly three dot-separated parts. Enforced by `domain/events/naming_test.go`.
 
-Domains: `apikeys`, `assistant`, `bookkeeping`, `channels`, `collections`, `coupons`, `customers`, `deadletters`, `fx`, `iam`, `integrations`, `inventory`, `invoices`, `messagecenter`, `newsletter`, `notifications`, `oms`, `payments`, `pms`, `procurement`, `promotions`, `quotes`, `reviews`, `scheduler`, `settings`, `shipping`, `storefront`, `suppliers`, `tax`, `theme`, `webhook_forwarding`, `whatsapp`.
+Domains: `apikeys`, `assistant`, `bookkeeping`, `channels`, `collections`, `coupons`, `customers`, `deadletters`, `fx`, `iam`, `incoming`, `integrations`, `inventory`, `invoices`, `messagecenter`, `newsletter`, `notifications`, `oms`, `payments`, `pms`, `procurement`, `promotions`, `quotes`, `reviews`, `scheduler`, `settings`, `shipping`, `storefront`, `suppliers`, `tax`, `theme`, `webhook_forwarding`, `whatsapp`.
 
 ## Standard action event
 
@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-300 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+309 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -175,6 +175,20 @@ Payload (`events.EntityAction`):
 | `iam.group_permission.revoked` | action | A permission rule was taken from a group. entity_id is the group. data: rule. | envelope |
 | `iam.scanner_pairing_code.claimed` | action | A scanner device claimed a pairing code and got a session acting as the pairing user (the actor). data: user_id, role. | envelope |
 | `iam.scanner_pairing_code.created` | action | A user asked to pair a scanner device. data: user_id, role, expires_at. | envelope |
+
+### incoming
+
+| Subject | Kind | Description | Payload |
+|---|---|---|---|
+| `incoming.attachment.added` | action | A file was attached to an incoming document; entity_id is the attachment (data: document_id, content_type, size_bytes). | envelope |
+| `incoming.attachment.deleted` | action | A file was removed from a draft incoming document; entity_id is the attachment (data: document_id). | envelope |
+| `incoming.document.booked` | action | An incoming document was booked and is fixed; entity_id is the document (data: kind, gross_minor_units, currency). | envelope |
+| `incoming.document.created` | action | A purchase invoice, receipt or general document was added as a draft; entity_id is the document (data: kind, files, purchase_order_id when made from a purchase order's receiving). | envelope |
+| `incoming.document.deleted` | action | A draft incoming document was deleted with its files; entity_id is the document (data: kind). | envelope |
+| `incoming.document.reopened` | action | A booked incoming document without payments went back to draft; entity_id is the document (data: kind). | envelope |
+| `incoming.document.updated` | action | A draft incoming document's details were changed; entity_id is the document (data: kind, lines). | envelope |
+| `incoming.payment.deleted` | action | A payment recorded by mistake was removed; entity_id is the payment (data: document_id, amount_minor_units). | envelope |
+| `incoming.payment.recorded` | action | A payment of an incoming document was recorded by hand; entity_id is the payment (data: document_id, amount_minor_units, currency, paid_on, balance_minor_units). | envelope |
 
 ### integrations
 

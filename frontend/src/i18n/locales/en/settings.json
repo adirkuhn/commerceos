@@ -429,7 +429,7 @@
       "reports": "Sales, product, customer and stock reports.",
       "assistant": "Ask the AI assistant to look things up or prepare changes. Needs an AI connection.",
       "invoices": "Sales invoices, recurring invoices and invoices from other systems.",
-      "financial": "Incoming invoices and receipts, VAT returns, bank, bookkeeping and assets. Needs Invoices."
+      "financial": "Incoming purchase invoices, receipts and documents, the chart of accounts and line categories. VAT returns, bank and bookkeeping follow. Needs Invoices."
     },
     "neededBy": "Needed by: {{modules}}",
     "turnOffFirst": "Turn off {{modules}} first.",

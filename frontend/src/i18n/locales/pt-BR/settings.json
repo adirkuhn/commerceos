@@ -431,7 +431,7 @@
       "reports": "Relatórios de vendas, produtos, clientes e estoque.",
       "assistant": "Peça ao assistente de IA para consultar dados ou preparar alterações. Precisa de uma conexão de IA.",
       "invoices": "Faturas de venda, faturas recorrentes e faturas de outros sistemas.",
-      "financial": "Faturas e recibos recebidos, declaração de IVA, banco, contabilidade e ativos. Precisa de Faturas."
+      "financial": "Faturas de compra, recibos e documentos recebidos, o plano de contas e categorias nas linhas. Declaração de IVA, banco e contabilidade virão depois. Precisa de Faturas."
     },
     "neededBy": "Necessário para: {{modules}}",
     "turnOffFirst": "Desative {{modules}} primeiro.",

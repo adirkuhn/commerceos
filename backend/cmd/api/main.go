@@ -24,6 +24,7 @@ import (
 	genia "github.com/adirkuhn/commerceos/api/iam"
 	genintegrations "github.com/adirkuhn/commerceos/api/integrations"
 	geninventory "github.com/adirkuhn/commerceos/api/inventory"
+	genincoming "github.com/adirkuhn/commerceos/api/incoming"
 	geninvoices "github.com/adirkuhn/commerceos/api/invoices"
 	genlayouts "github.com/adirkuhn/commerceos/api/layouts"
 	genledger "github.com/adirkuhn/commerceos/api/ledger"
@@ -75,6 +76,7 @@ import (
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/iam"
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/integrations"
 	inventoryhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/inventory"
+	incominghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/incoming"
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
 	layoutshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/layouts"
 	messagecenterhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/messagecenter"
@@ -545,6 +547,18 @@ func main() {
 	documentsService := dochttp.NewService(db, outboxRepo, dochttp.NewMailer(db, cfg.IntegrationsEncryptionSecret, documentsPlatformEmail), cfg.FrontendBaseURL).
 		WithQuoteOrders(quoteshandler.NewConvertUseCase(db, outboxRepo))
 	invoicehandler.Register(invoicesGroup, db, outboxRepo, documentsService, fileStorage)
+
+	// Incoming documents come with Financial.
+	incomingSpec, err := genincoming.GetSpec()
+	if err != nil {
+		log.Fatalf("incoming: load openapi spec: %v", err)
+	}
+	incomingGroup := v1.Group("")
+	incomingGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(incomingSpec, &ginmiddleware.Options{
+		SilenceServersWarning: true,
+	}))
+	incomingGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
+	incominghandler.Register(incomingGroup, db, outboxRepo, fileStorage)
 
 	// Document layouts: how invoices and quotes look; a setting, not gated.
 	layoutsSpec, err := genlayouts.GetSpec()

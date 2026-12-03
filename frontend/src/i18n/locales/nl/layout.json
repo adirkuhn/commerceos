@@ -19,7 +19,8 @@
     "reportsCustomers": "Klanten",
     "reportsStock": "Voorraad",
     "contacts": "Contacten",
-    "sales": "Verkoop"
+    "sales": "Verkoop",
+    "financial": "Financieel"
   },
   "nav": {
     "assistant": "Assistent",
@@ -69,7 +70,8 @@
     "webhooks": "Webhooks",
     "today": "Vandaag",
     "deadLetters": "Dead letters",
-    "invoices": "Facturen"
+    "invoices": "Facturen",
+    "incoming": "Inkomend"
   },
   "role": {
     "customer_admin": "Beheerder",

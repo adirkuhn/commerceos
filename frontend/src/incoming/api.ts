@@ -1,0 +1,85 @@
+import { codedRequest } from '../settings/codedRequest'
+import { CodedApiError } from '../api/codedApiError'
+import { appEnv } from '../config/appEnv'
+import type { BulkOutcome, IncomingDocument, IncomingDuplicate, IncomingFilter, IncomingInput, IncomingKind } from './types'
+
+const base = () => `${appEnv().VITE_API_BASE_URL}/incoming-documents`
+const one = (id: string) => `${base()}/${encodeURIComponent(id)}`
+
+export function listIncoming(token: string, filter: IncomingFilter = {}): Promise<IncomingDocument[]> {
+  const params = new URLSearchParams()
+  for (const [k, v] of Object.entries(filter)) if (v) params.set(k, v)
+  const qs = params.toString()
+  return codedRequest<IncomingDocument[]>('GET', qs ? `${base()}?${qs}` : base(), token)
+}
+
+export function getIncoming(token: string, id: string): Promise<IncomingDocument> {
+  return codedRequest<IncomingDocument>('GET', one(id), token)
+}
+
+async function formRequest(url: string, token: string, form: FormData): Promise<IncomingDocument> {
+  const res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form })
+  const envelope = await res.json().catch(() => null)
+  if (!res.ok || envelope?.error) throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)
+  return envelope.data as IncomingDocument
+}
+
+/** Starts a draft of a kind with the files dropped on it (one draft for all). */
+export function createIncoming(token: string, kind: IncomingKind, files: File[]): Promise<IncomingDocument> {
+  const form = new FormData()
+  form.set('kind', kind)
+  for (const f of files) form.append('file', f)
+  return formRequest(base(), token, form)
+}
+
+export function addIncomingFile(token: string, id: string, file: File): Promise<IncomingDocument> {
+  const form = new FormData()
+  form.set('file', file)
+  return formRequest(`${one(id)}/attachments`, token, form)
+}
+
+export function deleteIncomingFile(token: string, id: string, attachmentId: string): Promise<IncomingDocument> {
+  return codedRequest<IncomingDocument>('DELETE', `${one(id)}/attachments/${encodeURIComponent(attachmentId)}`, token)
+}
+
+/** The address a file is read from, with the session's token. */
+export async function fetchIncomingFile(token: string, id: string, attachmentId: string): Promise<Blob> {
+  const res = await fetch(`${one(id)}/attachments/${encodeURIComponent(attachmentId)}`, { headers: { Authorization: `Bearer ${token}` } })
+  if (!res.ok) {
+    const envelope = await res.json().catch(() => null)
+    throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)
+  }
+  return res.blob()
+}
+
+export function updateIncoming(token: string, id: string, input: IncomingInput): Promise<IncomingDocument> {
+  return codedRequest<IncomingDocument>('PUT', one(id), token, input)
+}
+
+export function deleteIncoming(token: string, id: string): Promise<void> {
+  return codedRequest<void>('DELETE', one(id), token)
+}
+
+export function bookIncoming(token: string, id: string): Promise<IncomingDocument> {
+  return codedRequest<IncomingDocument>('POST', `${one(id)}/book`, token)
+}
+
+export function reopenIncoming(token: string, id: string): Promise<IncomingDocument> {
+  return codedRequest<IncomingDocument>('POST', `${one(id)}/reopen`, token)
+}
+
+export function recordIncomingPayment(token: string, id: string, input: { paid_on: string; amount_minor: number; note: string }): Promise<IncomingDocument> {
+  return codedRequest<IncomingDocument>('POST', `${one(id)}/payments`, token, input)
+}
+
+export function deleteIncomingPayment(token: string, id: string, paymentId: string): Promise<IncomingDocument> {
+  return codedRequest<IncomingDocument>('DELETE', `${one(id)}/payments/${encodeURIComponent(paymentId)}`, token)
+}
+
+export function listIncomingDuplicates(token: string, id: string): Promise<IncomingDuplicate[]> {
+  return codedRequest<IncomingDuplicate[]>('GET', `${one(id)}/duplicates`, token)
+}
+
+export function bulkIncoming(token: string, action: 'delete' | 'book', ids: string[]): Promise<BulkOutcome[]> {
+  return codedRequest<BulkOutcome[]>('POST', `${base()}/bulk/${action}`, token, { ids })
+}

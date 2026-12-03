@@ -1,0 +1,75 @@
+// @vitest-environment jsdom
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { renderAt } from '../../test/renderAt'
+import { incomingDoc } from './fixtures'
+
+vi.mock('../api', () => ({ listIncoming: vi.fn(), createIncoming: vi.fn(), bulkIncoming: vi.fn() }))
+import * as api from '../api'
+import { IncomingList } from '../IncomingList'
+
+beforeEach(() => vi.clearAllMocks())
+
+describe('IncomingList', () => {
+  it('lists documents with supplier, amount, state and a duplicate mark', async () => {
+    vi.mocked(api.listIncoming).mockResolvedValue([
+      incomingDoc({ possible_duplicate: true }),
+      incomingDoc({ id: 'doc-2', status: 'booked', reference: 'F-9', settlement: { paid_minor: 0, balance_minor: 2420, state: 'overdue' } }),
+    ])
+    const onOpen = vi.fn()
+    renderAt(<IncomingList token="t" onOpen={onOpen} />, '/incoming')
+
+    const row = (await screen.findByRole('button', { name: 'F-2026-17' })).closest('tr')!
+    expect(within(row).getByText('Beispiel GmbH')).toBeInTheDocument()
+    expect(within(row).getByText('€24.20')).toBeInTheDocument()
+    expect(within(row).getByText('To fill in')).toBeInTheDocument()
+    expect(within(row).getByLabelText('Possible duplicate')).toBeInTheDocument()
+    const booked = screen.getByRole('button', { name: 'F-9' }).closest('tr')!
+    expect(within(booked).getByText('Overdue')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'F-9' }))
+    expect(onOpen).toHaveBeenCalledWith('doc-2')
+  })
+
+  it('filters by what is left to do', async () => {
+    vi.mocked(api.listIncoming).mockResolvedValue([])
+    renderAt(<IncomingList token="t" onOpen={vi.fn()} />, '/incoming')
+    const group = await screen.findByRole('group', { name: 'Show' })
+
+    await userEvent.click(within(group).getByRole('button', { name: 'To pay' }))
+    await waitFor(() => expect(api.listIncoming).toHaveBeenLastCalledWith('t', { state: 'open', q: undefined }))
+    await userEvent.click(within(group).getByRole('button', { name: 'General' }))
+    await waitFor(() => expect(api.listIncoming).toHaveBeenLastCalledWith('t', { kind: 'general', q: undefined }))
+    await userEvent.click(within(group).getByRole('button', { name: 'To fill in' }))
+    await waitFor(() => expect(api.listIncoming).toHaveBeenLastCalledWith('t', { status: 'draft', q: undefined }))
+  })
+
+  it('makes a draft of the chosen kind for every dropped file', async () => {
+    vi.mocked(api.listIncoming).mockResolvedValue([])
+    vi.mocked(api.createIncoming).mockResolvedValueOnce(incomingDoc()).mockRejectedValueOnce(new Error('too big'))
+    renderAt(<IncomingList token="t" onOpen={vi.fn()} />, '/incoming')
+    await screen.findByText(/Nothing has come in yet/)
+    await userEvent.selectOptions(screen.getByLabelText('Add as'), 'receipt')
+
+    const a = new File(['%PDF'], 'a.pdf', { type: 'application/pdf' })
+    const b = new File(['%PDF'], 'b.pdf', { type: 'application/pdf' })
+    fireEvent.drop(screen.getByTestId('incoming-drop'), { dataTransfer: { files: [a, b], types: ['Files'] } })
+
+    await waitFor(() => expect(api.createIncoming).toHaveBeenCalledTimes(2))
+    expect(api.createIncoming).toHaveBeenCalledWith('t', 'receipt', [a])
+    expect(await screen.findByText('b.pdf was not added: too big')).toBeInTheDocument()
+  })
+
+  it('books or deletes the picked drafts together', async () => {
+    vi.mocked(api.listIncoming).mockResolvedValue([incomingDoc(), incomingDoc({ id: 'doc-2', reference: 'F-9', status: 'booked' })])
+    vi.mocked(api.bulkIncoming).mockResolvedValue([{ id: 'doc-1', ok: true }])
+    renderAt(<IncomingList token="t" onOpen={vi.fn()} />, '/incoming')
+
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Select all documents' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Book' }))
+
+    await waitFor(() => expect(api.bulkIncoming).toHaveBeenCalledWith('t', 'book', ['doc-1']))
+    expect(await screen.findByText('1 done, 0 left as they were.')).toBeInTheDocument()
+  })
+})

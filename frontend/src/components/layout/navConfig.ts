@@ -50,6 +50,7 @@ const L = {
   salesOrders: link('sales-orders', () => i18next.t('layout:nav.salesOrders'), ShoppingCart),
   quotes: link('quotes', () => i18next.t('layout:nav.quotes'), FileText),
   invoices: link('invoices', () => i18next.t('layout:nav.invoices'), Receipt),
+  incoming: link('incoming', () => i18next.t('layout:nav.incoming'), Inbox),
   customers: link('customers', () => i18next.t('layout:nav.customers'), Users),
   salesChannels: link('sales-channels', () => i18next.t('layout:nav.salesChannels'), Radio),
   picking: link('picking', () => i18next.t('layout:nav.picking'), ScanBarcode),
@@ -104,6 +105,7 @@ const WORK_GROUPS: NavGroup[] = [
   group('warehouse', () => i18next.t('layout:group.warehouse'), [L.picking, L.packing, L.stockIssues, L.inventory, L.warehouses]),
   group('catalog', () => i18next.t('layout:group.catalog'), [L.products, L.priceList, L.collections, L.unmatchedSkus]),
   group('buying', () => i18next.t('layout:group.buying'), [L.procurement, L.purchasePlanner]),
+  group('financial', () => i18next.t('layout:group.financial'), [L.incoming]),
   group('marketing', () => i18next.t('layout:group.marketing'), [L.promotions, L.coupons, L.reviews, L.messageCenter, L.newsletter]),
   group('insight', () => i18next.t('layout:group.insight'), [REPORTS_LINK], { flat: true }),
 ]

@@ -429,7 +429,7 @@
       "reports": "Rapporten over verkoop, producten, klanten en voorraad.",
       "assistant": "Laat de AI-assistent dingen opzoeken of wijzigingen voorbereiden. Vereist een AI-koppeling.",
       "invoices": "Verkoopfacturen, periodieke facturen en facturen uit andere systemen.",
-      "financial": "Inkomende facturen en bonnen, btw-aangifte, bank, boekhouding en activa. Werkt alleen met Facturen."
+      "financial": "Inkomende inkoopfacturen, bonnen en documenten, het rekeningschema en categorieën op regels. Btw-aangifte, bank en boekhouding volgen. Werkt alleen met Facturen."
     },
     "neededBy": "Nodig voor: {{modules}}",
     "turnOffFirst": "Zet eerst {{modules}} uit.",

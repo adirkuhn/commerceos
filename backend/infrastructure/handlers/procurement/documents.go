@@ -1,7 +1,9 @@
 package procurement
 
 import (
+	"bytes"
 	"github.com/adirkuhn/commerceos/infrastructure/httperrs"
+	"io"
 	"net/http"
 	"time"
 
@@ -12,23 +14,52 @@ import (
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 )
 
-// ── Document upload route handlers ───────────────────────────────────────────
+// upload is a document read from a multipart request, its type sniffed
+// from its bytes.
+type upload struct {
+	name, contentType string
+	data              []byte
+}
 
-func (h *Handler) AttachDocumentToPurchaseOrder(c *gin.Context, id genprocurement.Id) {
+// readDocument reads the "file" field: at most 10 MB, and a PDF, XLSX or
+// CSV by its bytes, whatever the browser called it. On a refusal it has
+// answered the request.
+func readDocument(c *gin.Context) (upload, bool) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, appprocurement.MaxDocumentBytes+1<<20)
 	fileHeader, err := c.FormFile("file")
 	if err != nil {
-		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", httperrs.ErrFileRequired)
-		return
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", httperrs.ErrFileRequiredMax10MB)
+		return upload{}, false
 	}
 	f, err := fileHeader.Open()
 	if err != nil {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
-		return
+		return upload{}, false
 	}
 	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, appprocurement.MaxDocumentBytes+1))
+	if err != nil || len(data) > appprocurement.MaxDocumentBytes {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", httperrs.ErrFileRequiredMax10MB)
+		return upload{}, false
+	}
+	ct, err := appprocurement.SniffDocument(fileHeader.Filename, data)
+	if err != nil {
+		_ = mapError(c, err)
+		return upload{}, false
+	}
+	return upload{name: fileHeader.Filename, contentType: ct, data: data}, true
+}
+
+// ── Document upload route handlers ───────────────────────────────────────────
+
+func (h *Handler) AttachDocumentToPurchaseOrder(c *gin.Context, id genprocurement.Id) {
+	up, ok := readDocument(c)
+	if !ok {
+		return
+	}
 
 	job, err := h.attachDocument.Execute(c.Request.Context(), appprocurement.AttachDocumentToPurchaseOrderInput{
-		PurchaseOrderID: id, FileName: fileHeader.Filename, ContentType: fileHeader.Header.Get("Content-Type"), Data: f,
+		PurchaseOrderID: id, FileName: up.name, ContentType: up.contentType, Data: bytes.NewReader(up.data),
 	})
 	if err := mapError(c, err); err != nil {
 		return
@@ -73,17 +104,10 @@ func (h *Handler) GetReceivingParsingJob(c *gin.Context, id genprocurement.Id) {
 }
 
 func (h *Handler) CreatePurchaseOrderFromDocument(c *gin.Context) {
-	fileHeader, err := c.FormFile("file")
-	if err != nil {
-		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", httperrs.ErrFileRequired)
+	up, ok := readDocument(c)
+	if !ok {
 		return
 	}
-	f, err := fileHeader.Open()
-	if err != nil {
-		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
-		return
-	}
-	defer f.Close()
 
 	var supplierID *string
 	if v := c.PostForm("supplier_id"); v != "" {
@@ -102,7 +126,7 @@ func (h *Handler) CreatePurchaseOrderFromDocument(c *gin.Context) {
 
 	job, err := h.createPurchaseOrderFromDoc.Execute(c.Request.Context(), appprocurement.CreatePurchaseOrderFromDocumentInput{
 		SupplierID: supplierID, WarehouseID: warehouseID, CurrencyCode: c.PostForm("currency_code"),
-		ExpectedDate: expectedDate, FileName: fileHeader.Filename, ContentType: fileHeader.Header.Get("Content-Type"), Data: f,
+		ExpectedDate: expectedDate, FileName: up.name, ContentType: up.contentType, Data: bytes.NewReader(up.data),
 	})
 	if err := mapError(c, err); err != nil {
 		return
@@ -114,20 +138,13 @@ func (h *Handler) CreatePurchaseOrderFromDocument(c *gin.Context) {
 // ── Receiving route handlers ─────────────────────────────────────────────────
 
 func (h *Handler) UploadInvoice(c *gin.Context, id genprocurement.Id) {
-	fileHeader, err := c.FormFile("file")
-	if err != nil {
-		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", httperrs.ErrFileRequired)
+	up, ok := readDocument(c)
+	if !ok {
 		return
 	}
-	f, err := fileHeader.Open()
-	if err != nil {
-		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
-		return
-	}
-	defer f.Close()
 
 	job, err := h.uploadInvoice.Execute(c.Request.Context(), appprocurement.UploadInvoiceInput{
-		PurchaseOrderID: id, FileName: fileHeader.Filename, ContentType: fileHeader.Header.Get("Content-Type"), Data: f,
+		PurchaseOrderID: id, FileName: up.name, ContentType: up.contentType, Data: bytes.NewReader(up.data),
 	})
 	if err := mapError(c, err); err != nil {
 		return

@@ -1,0 +1,151 @@
+{
+  "title": "Recebidos",
+  "kind": {
+    "purchase_invoice": "Fatura de compra",
+    "receipt": "Recibo",
+    "general": "Documento geral"
+  },
+  "kindShort": {
+    "purchase_invoice": "Fatura",
+    "receipt": "Recibo",
+    "general": "Geral"
+  },
+  "status": {
+    "draft": "A preencher",
+    "booked": "Lançado"
+  },
+  "state": {
+    "open": "Em aberto",
+    "overdue": "Vencida",
+    "partly_paid": "Paga em parte",
+    "paid": "Paga",
+    "overpaid": "Paga a mais"
+  },
+  "list": {
+    "filter": {
+      "label": "Mostrar",
+      "all": "Todos",
+      "draft": "A preencher",
+      "open": "A pagar",
+      "overdue": "Vencidos",
+      "paid": "Pagos",
+      "general": "Gerais"
+    },
+    "search": "Buscar referência, fornecedor, linha ou arquivo",
+    "count_one": "{{count}} documento",
+    "count_other": "{{count}} documentos",
+    "loadFailed": "Não foi possível carregar os documentos.",
+    "empty": "Nada chegou ainda. Solte aqui a fatura de um fornecedor ou um recibo.",
+    "emptyFiltered": "Nenhum documento encontrado.",
+    "new": "Novo",
+    "col": {
+      "document": "Documento",
+      "supplier": "Fornecedor",
+      "date": "Data",
+      "due": "Vencimento",
+      "amount": "Valor",
+      "state": "Situação"
+    },
+    "untitled": "Sem título",
+    "duplicate": "Possível duplicado",
+    "fromOrder": "De um pedido de compra"
+  },
+  "drop": {
+    "title": "Solte arquivos para adicioná-los",
+    "hint": "PDF, PNG, JPEG ou XML, até 10 MB cada. Cada arquivo vira um rascunho próprio.",
+    "pick": "Escolher arquivos",
+    "as": "Adicionar como",
+    "uploading_one": "Adicionando {{count}} arquivo…",
+    "uploading_other": "Adicionando {{count}} arquivos…",
+    "failed": "{{name}} não foi adicionado: {{error}}"
+  },
+  "bulk": {
+    "selectAll": "Selecionar todos os documentos",
+    "select": "Selecionar {{name}}",
+    "selected_one": "{{count}} selecionado",
+    "selected_other": "{{count}} selecionados",
+    "book": "Lançar",
+    "delete": "Excluir rascunhos",
+    "clear": "Limpar seleção",
+    "confirmDelete_one": "Excluir {{count}} rascunho e seus arquivos?",
+    "confirmDelete_other": "Excluir {{count}} rascunhos e seus arquivos?",
+    "done": "{{ok}} feitos, {{failed}} sem alteração.",
+    "failed": "A ação falhou."
+  },
+  "doc": {
+    "back": "Recebidos",
+    "kind": "Tipo",
+    "supplier": "Fornecedor",
+    "noSupplier": "Sem fornecedor",
+    "findSupplier": "Buscar um fornecedor",
+    "noMatches": "Nada encontrado",
+    "reference": "Número do fornecedor",
+    "referenceHint": "O número da fatura dado pelo fornecedor",
+    "date": "Data",
+    "due": "Vencimento",
+    "currency": "Moeda",
+    "includesVat": "Preços com IVA",
+    "notes": "Notas",
+    "saving": "Salvando…",
+    "saved": "Salvo",
+    "saveFailed": "Não salvo: {{error}}",
+    "book": "Lançar",
+    "booked": "Lançado em {{date}}",
+    "reopen": "Reabrir",
+    "delete": "Excluir rascunho",
+    "confirmDelete": "Excluir este rascunho e seus arquivos?",
+    "confirmReopen": "Reabrir este documento para alterá-lo?",
+    "fixed": "Documentos lançados ficam fixos. Reabra um para alterá-lo.",
+    "purchaseOrder": "Pedido de compra",
+    "loadFailed": "Não foi possível carregar o documento."
+  },
+  "lines": {
+    "title": "Linhas",
+    "description": "Descrição",
+    "quantity": "Qtd.",
+    "price": "Preço",
+    "vat": "IVA",
+    "category": "Categoria",
+    "amount": "Valor",
+    "add": "Adicionar linha",
+    "remove": "Remover linha {{n}}",
+    "noCategory": "Sem categoria",
+    "findCategory": "Buscar uma categoria",
+    "pickVat": "Escolha uma alíquota",
+    "net": "Líquido",
+    "vatTotal": "IVA {{rate}}",
+    "gross": "Total",
+    "invalidNumber": "Digite um número"
+  },
+  "files": {
+    "title": "Arquivos",
+    "add": "Adicionar arquivo",
+    "remove": "Remover {{name}}",
+    "download": "Baixar {{name}}",
+    "fromOrder": "Do pedido de compra",
+    "none": "Nenhum arquivo ainda. Adicione o original para guardá-lo com o documento.",
+    "previewFailed": "O arquivo não pode ser mostrado aqui.",
+    "noPreview": "Este arquivo não pode ser mostrado aqui; baixe-o para abrir."
+  },
+  "payments": {
+    "title": "Pagamentos",
+    "none": "Nada pago ainda.",
+    "record": "Registrar pagamento",
+    "date": "Pago em",
+    "amount": "Valor",
+    "note": "Nota",
+    "save": "Registrar",
+    "cancel": "Cancelar",
+    "remove": "Excluir pagamento de {{amount}}",
+    "balance": "Falta pagar",
+    "paid": "Pago",
+    "bookFirst": "Lance o documento para registrar pagamentos."
+  },
+  "duplicate": {
+    "title": "Talvez você já tenha este documento",
+    "same_file": "mesmo arquivo",
+    "same_reference": "mesmo fornecedor e número",
+    "same_amount": "mesmo fornecedor e valor em uma semana",
+    "open": "Abrir"
+  }
+}

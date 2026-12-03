@@ -12,6 +12,7 @@ import type ns_documents from './locales/en/documents.json'
 import type ns_entities from './locales/en/entities.json'
 import type ns_errors from './locales/en/errors.json'
 import type ns_iam from './locales/en/iam.json'
+import type ns_incoming from './locales/en/incoming.json'
 import type ns_integrations from './locales/en/integrations.json'
 import type ns_inventory from './locales/en/inventory.json'
 import type ns_invoices from './locales/en/invoices.json'
@@ -59,6 +60,7 @@ declare module 'i18next' {
       entities: typeof ns_entities
       errors: typeof ns_errors
       iam: typeof ns_iam
+      incoming: typeof ns_incoming
       integrations: typeof ns_integrations
       inventory: typeof ns_inventory
       invoices: typeof ns_invoices

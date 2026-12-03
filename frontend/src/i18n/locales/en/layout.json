@@ -19,7 +19,8 @@
     "reportsCustomers": "Customers",
     "reportsStock": "Stock",
     "contacts": "Contacts",
-    "sales": "Sales"
+    "sales": "Sales",
+    "financial": "Financial"
   },
   "nav": {
     "assistant": "Assistant",
@@ -69,7 +70,8 @@
     "webhooks": "Webhooks",
     "today": "Today",
     "deadLetters": "Dead letters",
-    "invoices": "Invoices"
+    "invoices": "Invoices",
+    "incoming": "Incoming"
   },
   "role": {
     "customer_admin": "Admin",

@@ -5,6 +5,7 @@ export type NavItem =
   | 'price-list'
   | 'quotes'
   | 'invoices'
+  | 'incoming'
   | 'promotions'
   | 'coupons'
   | 'collections'

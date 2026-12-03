@@ -1,0 +1,151 @@
+{
+  "title": "Incoming",
+  "kind": {
+    "purchase_invoice": "Purchase invoice",
+    "receipt": "Receipt",
+    "general": "General document"
+  },
+  "kindShort": {
+    "purchase_invoice": "Invoice",
+    "receipt": "Receipt",
+    "general": "General"
+  },
+  "status": {
+    "draft": "To fill in",
+    "booked": "Booked"
+  },
+  "state": {
+    "open": "Open",
+    "overdue": "Overdue",
+    "partly_paid": "Partly paid",
+    "paid": "Paid",
+    "overpaid": "Overpaid"
+  },
+  "list": {
+    "filter": {
+      "label": "Show",
+      "all": "All",
+      "draft": "To fill in",
+      "open": "To pay",
+      "overdue": "Overdue",
+      "paid": "Paid",
+      "general": "General"
+    },
+    "search": "Search reference, supplier, line or file",
+    "count_one": "{{count}} document",
+    "count_other": "{{count}} documents",
+    "loadFailed": "The documents could not be loaded.",
+    "empty": "Nothing has come in yet. Drop a supplier's invoice or a receipt here.",
+    "emptyFiltered": "No documents match.",
+    "new": "New",
+    "col": {
+      "document": "Document",
+      "supplier": "Supplier",
+      "date": "Date",
+      "due": "Due",
+      "amount": "Amount",
+      "state": "State"
+    },
+    "untitled": "Untitled",
+    "duplicate": "Possible duplicate",
+    "fromOrder": "From a purchase order"
+  },
+  "drop": {
+    "title": "Drop files to add them",
+    "hint": "PDF, PNG, JPEG or XML, up to 10 MB each. Each file becomes its own draft.",
+    "pick": "Choose files",
+    "as": "Add as",
+    "uploading_one": "Adding {{count}} file…",
+    "uploading_other": "Adding {{count}} files…",
+    "failed": "{{name}} was not added: {{error}}"
+  },
+  "bulk": {
+    "selectAll": "Select all documents",
+    "select": "Select {{name}}",
+    "selected_one": "{{count}} selected",
+    "selected_other": "{{count}} selected",
+    "book": "Book",
+    "delete": "Delete drafts",
+    "clear": "Clear selection",
+    "confirmDelete_one": "Delete {{count}} draft and its files?",
+    "confirmDelete_other": "Delete {{count}} drafts and their files?",
+    "done": "{{ok}} done, {{failed}} left as they were.",
+    "failed": "The action failed."
+  },
+  "doc": {
+    "back": "Incoming",
+    "kind": "Kind",
+    "supplier": "Supplier",
+    "noSupplier": "No supplier",
+    "findSupplier": "Find a supplier",
+    "noMatches": "Nothing matches",
+    "reference": "Supplier's number",
+    "referenceHint": "The invoice number the supplier gave it",
+    "date": "Date",
+    "due": "Due date",
+    "currency": "Currency",
+    "includesVat": "Prices include VAT",
+    "notes": "Notes",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "saveFailed": "Not saved: {{error}}",
+    "book": "Book",
+    "booked": "Booked on {{date}}",
+    "reopen": "Reopen",
+    "delete": "Delete draft",
+    "confirmDelete": "Delete this draft and its files?",
+    "confirmReopen": "Reopen this document to change it?",
+    "fixed": "Booked documents are fixed. Reopen one to change it.",
+    "purchaseOrder": "Purchase order",
+    "loadFailed": "The document could not be loaded."
+  },
+  "lines": {
+    "title": "Lines",
+    "description": "Description",
+    "quantity": "Qty",
+    "price": "Price",
+    "vat": "VAT",
+    "category": "Category",
+    "amount": "Amount",
+    "add": "Add a line",
+    "remove": "Remove line {{n}}",
+    "noCategory": "No category",
+    "findCategory": "Find a category",
+    "pickVat": "Pick a rate",
+    "net": "Net",
+    "vatTotal": "VAT {{rate}}",
+    "gross": "Total",
+    "invalidNumber": "Type a number"
+  },
+  "files": {
+    "title": "Files",
+    "add": "Add a file",
+    "remove": "Remove {{name}}",
+    "download": "Download {{name}}",
+    "fromOrder": "From the purchase order",
+    "none": "No file yet. Add the original to keep it with the document.",
+    "previewFailed": "The file cannot be shown here.",
+    "noPreview": "This file cannot be shown here; download it to open it."
+  },
+  "payments": {
+    "title": "Payments",
+    "none": "Nothing paid yet.",
+    "record": "Record a payment",
+    "date": "Paid on",
+    "amount": "Amount",
+    "note": "Note",
+    "save": "Record",
+    "cancel": "Cancel",
+    "remove": "Delete payment of {{amount}}",
+    "balance": "Left to pay",
+    "paid": "Paid",
+    "bookFirst": "Book the document to record payments."
+  },
+  "duplicate": {
+    "title": "This may be a document you already have",
+    "same_file": "same file",
+    "same_reference": "same supplier and number",
+    "same_amount": "same supplier and amount within a week",
+    "open": "Open"
+  }
+}

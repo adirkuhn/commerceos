@@ -317,7 +317,8 @@ func Register(rg gin.IRouter, db *gorm.DB, fileStorage pmsDomain.FileStorage) {
 		appprocurement.NewCreateSupplierAndAssignToPurchaseOrderUseCase(
 			db, supplierRepo, suppliersapp.NewCreateSupplierUseCase(db, supplierRepo, outboxRepo), poRepo, lineItemRepo, aliasRepo, outboxRepo,
 		),
-		appprocurement.NewUploadInvoiceUseCase(db, poRepo, receivingRecordRepo, receivingJobRepo, fileStorage, outboxRepo),
+		appprocurement.NewUploadInvoiceUseCase(db, poRepo, receivingRecordRepo, receivingJobRepo, fileStorage, outboxRepo).
+			WithIncoming(repositories.NewIncomingDocumentRepo(db)),
 		appprocurement.NewListReceivingRecordsUseCase(db, receivingRecordRepo),
 		appprocurement.NewGetReceivingRecordUseCase(db, receivingRecordRepo, discrepancyRepo),
 		appprocurement.NewCompleteReceivingUseCase(db, receivingRecordRepo, outboxRepo),

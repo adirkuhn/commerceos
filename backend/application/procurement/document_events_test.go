@@ -85,7 +85,7 @@ func TestUploadInvoice_RecordsReceivingRecordCreated(t *testing.T) {
 	assert.Equal(t, "procurement.receiving_record.created", e.Subject)
 	assert.Equal(t, "receiving-record-1", e.Payload["entity_id"])
 	assert.Equal(t, map[string]any{
-		"purchase_order_id": "po-1", "file_name": "invoice.csv", "content_type": "text/csv",
+		"purchase_order_id": "po-1", "content_type": "text/csv",
 		"parsing_job_id": "receiving-job-1", "potential_duplicate": false,
 	}, e.Data())
 }

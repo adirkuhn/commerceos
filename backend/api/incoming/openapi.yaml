@@ -1,0 +1,465 @@
+openapi: 3.0.3
+info:
+  title: CommerceOS Incoming Documents API
+  version: "1.0"
+  description: >
+    Admin-only (JWT). What a shop receives: purchase invoices and receipts
+    to pay and book, and general documents to keep. A draft is filled in,
+    then booked (fixed); payments are recorded by hand. Files are PDF, PNG,
+    JPEG or XML, read from their bytes, at most 10 MB each. Needs the
+    Financial module, else 404 MODULE_OFF. Amounts are minor units;
+    quantities are thousandths (1500 is 1.5).
+servers:
+  - url: /api/v1
+
+paths:
+  /incoming-documents:
+    get:
+      operationId: listIncomingDocuments
+      summary: The shop's incoming documents, newest first (at most 500)
+      parameters:
+        - { name: kind, in: query, schema: { $ref: '#/components/schemas/Kind' } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/Status' } }
+        - { name: state, in: query, schema: { $ref: '#/components/schemas/PaymentState' } }
+        - { name: supplier_id, in: query, schema: { type: string } }
+        - { name: from, in: query, description: dated on or after (the upload day while undated), schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: q, in: query, description: "words in the reference, notes, supplier, a line or a file name", schema: { type: string, maxLength: 200 } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomingDocumentListResponse' }
+    post:
+      operationId: createIncomingDocument
+      summary: Start a draft, with the files sent along (one draft for all of them)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/CreateForm' }
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomingDocumentResponse' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /incoming-documents/bulk/{action}:
+    parameters:
+      - { name: action, in: path, required: true, schema: { type: string, enum: [delete, book] } }
+    post:
+      operationId: bulkIncomingDocuments
+      summary: Delete or book many drafts; each is tried on its own
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BulkInput' }
+      responses:
+        '200':
+          description: one outcome per id
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkResponse' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /incoming-documents/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getIncomingDocument
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomingDocumentResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: updateIncomingDocument
+      summary: Replace a draft's details and lines
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IncomingDocumentInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomingDocumentResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteIncomingDocument
+      summary: Delete a draft and its own files
+      responses:
+        '204': { description: deleted }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /incoming-documents/{id}/book:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: bookIncomingDocument
+      summary: Book a complete draft; it is fixed from then on
+      description: >
+        A purchase invoice needs its supplier, reference and date; a receipt
+        its date; both need lines with a purchase VAT code. Without a due
+        date a payable document is due on its date.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomingDocumentResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /incoming-documents/{id}/reopen:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: reopenIncomingDocument
+      summary: Turn a booked document without payments back into a draft
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomingDocumentResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /incoming-documents/{id}/duplicates:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: listIncomingDuplicates
+      summary: The shop's documents that may be the same one, with why
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DuplicateListResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /incoming-documents/{id}/payments:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: recordIncomingPayment
+      summary: Record a payment made by hand (negative when paid back)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentInput' }
+      responses:
+        '201':
+          description: recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomingDocumentResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /incoming-documents/{id}/payments/{paymentId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: paymentId, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: deleteIncomingPayment
+      responses:
+        '200':
+          description: the document without the payment
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomingDocumentResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /incoming-documents/{id}/attachments:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: addIncomingAttachment
+      summary: Attach a file to a draft
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/FileForm' }
+      responses:
+        '201':
+          description: attached
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomingDocumentResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /incoming-documents/{id}/attachments/{attachmentId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: attachmentId, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getIncomingAttachment
+      summary: A file of the document; Content-Disposition names it
+      responses:
+        '200':
+          description: the file
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteIncomingAttachment
+      summary: Remove one of a draft's own files (a purchase order's stays there)
+      responses:
+        '200':
+          description: the document without the file
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomingDocumentResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+components:
+  responses:
+    Error:
+      description: error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    Kind:
+      type: string
+      enum: [purchase_invoice, receipt, general]
+    Status:
+      type: string
+      enum: [draft, booked]
+    PaymentState:
+      type: string
+      enum: [open, overdue, partly_paid, paid, overpaid]
+    DuplicateReason:
+      type: string
+      enum: [same_file, same_reference, same_amount]
+
+    CreateForm:
+      type: object
+      required: [kind]
+      properties:
+        kind: { $ref: '#/components/schemas/Kind' }
+        currency: { type: string, description: "3 letters; the shop's currency when left out" }
+        file:
+          type: array
+          description: the document's files, each PDF, PNG, JPEG or XML, at most 10 MB
+          items: { type: string, format: binary }
+    FileForm:
+      type: object
+      required: [file]
+      properties:
+        file: { type: string, format: binary }
+
+    LineInput:
+      type: object
+      required: [description, quantity_milli, unit_price_minor]
+      properties:
+        description: { type: string, maxLength: 500 }
+        quantity_milli: { type: integer, format: int64 }
+        unit_price_minor: { type: integer, format: int64 }
+        vat_code_id: { type: string, nullable: true, description: "one of the shop's active purchase VAT codes" }
+        ledger_account_id: { type: string, nullable: true, description: "the line's category: a cost, expense or asset account. 422 LINE_CATEGORY_NOT_COST otherwise." }
+
+    IncomingDocumentInput:
+      type: object
+      required: [currency, lines]
+      properties:
+        kind: { $ref: '#/components/schemas/Kind' }
+        supplier_id: { type: string, nullable: true }
+        reference: { type: string, maxLength: 100 }
+        document_date: { type: string, format: date, nullable: true }
+        due_date: { type: string, format: date, nullable: true }
+        currency: { type: string }
+        prices_include_tax: { type: boolean }
+        notes: { type: string, maxLength: 2000 }
+        lines:
+          type: array
+          maxItems: 500
+          items: { $ref: '#/components/schemas/LineInput' }
+
+    PaymentInput:
+      type: object
+      required: [paid_on, amount_minor]
+      properties:
+        paid_on: { type: string, format: date }
+        amount_minor: { type: integer, format: int64 }
+        note: { type: string, maxLength: 500 }
+
+    BulkInput:
+      type: object
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: { type: string }
+    BulkOutcome:
+      type: object
+      required: [id, ok]
+      properties:
+        id: { type: string }
+        ok: { type: boolean }
+        error_code: { type: string }
+    BulkResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/BulkOutcome' }
+
+    Line:
+      type: object
+      required: [id, description, quantity_milli, unit_price_minor, vat_rate_basis_points, amount_minor]
+      properties:
+        id: { type: string }
+        description: { type: string }
+        quantity_milli: { type: integer, format: int64 }
+        unit_price_minor: { type: integer, format: int64 }
+        vat_code_id: { type: string, nullable: true }
+        vat_rate_basis_points: { type: integer }
+        ledger_account_id: { type: string, nullable: true }
+        amount_minor: { type: integer, format: int64 }
+    RateTotal:
+      type: object
+      required: [rate_basis_points, net_minor, vat_minor]
+      properties:
+        rate_basis_points: { type: integer }
+        net_minor: { type: integer, format: int64 }
+        vat_minor: { type: integer, format: int64 }
+    Totals:
+      type: object
+      required: [net_minor, vat_minor, gross_minor, by_rate]
+      properties:
+        net_minor: { type: integer, format: int64 }
+        vat_minor: { type: integer, format: int64 }
+        gross_minor: { type: integer, format: int64 }
+        by_rate:
+          type: array
+          items: { $ref: '#/components/schemas/RateTotal' }
+    Settlement:
+      type: object
+      required: [paid_minor, balance_minor]
+      properties:
+        paid_minor: { type: integer, format: int64 }
+        balance_minor: { type: integer, format: int64 }
+        state: { $ref: '#/components/schemas/PaymentState' }
+    Payment:
+      type: object
+      required: [id, paid_on, amount_minor, note]
+      properties:
+        id: { type: string }
+        paid_on: { type: string, format: date }
+        amount_minor: { type: integer, format: int64 }
+        note: { type: string }
+    Attachment:
+      type: object
+      required: [id, file_name, content_type, size_bytes, from_purchase_order, created_at]
+      properties:
+        id: { type: string }
+        file_name: { type: string }
+        content_type: { type: string }
+        size_bytes: { type: integer, format: int64, description: 0 when unknown (a purchase order's file) }
+        from_purchase_order: { type: boolean, description: "the purchase order's receiving file, removed there" }
+        created_at: { type: string, format: date-time }
+
+    IncomingDocument:
+      type: object
+      required: [id, kind, status, reference, currency, prices_include_tax, notes, lines, totals, settlement, payments, attachments, possible_duplicate, created_at, updated_at]
+      properties:
+        id: { type: string }
+        kind: { $ref: '#/components/schemas/Kind' }
+        status: { $ref: '#/components/schemas/Status' }
+        supplier_id: { type: string, nullable: true }
+        supplier_name: { type: string }
+        reference: { type: string }
+        document_date: { type: string, format: date, nullable: true }
+        due_date: { type: string, format: date, nullable: true }
+        currency: { type: string }
+        prices_include_tax: { type: boolean }
+        notes: { type: string }
+        purchase_order_id: { type: string, nullable: true, description: the purchase order whose receiving this invoice is }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/Line' }
+        totals: { $ref: '#/components/schemas/Totals' }
+        settlement: { $ref: '#/components/schemas/Settlement' }
+        payments:
+          type: array
+          items: { $ref: '#/components/schemas/Payment' }
+        attachments:
+          type: array
+          items: { $ref: '#/components/schemas/Attachment' }
+        possible_duplicate: { type: boolean, description: "lists only: may be the same as another recent document; GET .../duplicates says which" }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    IncomingDocumentResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/IncomingDocument' }
+    IncomingDocumentListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/IncomingDocument' }
+
+    Duplicate:
+      type: object
+      required: [id, kind, status, reference, supplier_name, currency, gross_minor, reasons]
+      properties:
+        id: { type: string }
+        kind: { $ref: '#/components/schemas/Kind' }
+        status: { $ref: '#/components/schemas/Status' }
+        reference: { type: string }
+        supplier_name: { type: string }
+        document_date: { type: string, format: date, nullable: true }
+        currency: { type: string }
+        gross_minor: { type: integer, format: int64 }
+        reasons:
+          type: array
+          items: { $ref: '#/components/schemas/DuplicateReason' }
+    DuplicateListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Duplicate' }
+
+    ErrorResponse:
+      type: object
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
