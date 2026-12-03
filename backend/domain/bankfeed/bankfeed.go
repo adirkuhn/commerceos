@@ -1,0 +1,161 @@
+// Package bankfeed is the port to live bank links: providers that hand over
+// a bank account's transactions without a statement file. A consent link
+// (PSD2, through a licensed provider) sends the user to their bank to
+// authorise access; a key link reads an account with an API key its holder
+// created. Both deliver the same neutral Transaction, which the bank
+// import stores like a statement line.
+//
+// The errors here are plain sentinels: the application layer maps them to
+// coded errors for the API.
+package bankfeed
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"strings"
+	"time"
+)
+
+var (
+	// ErrOff reports that live bank links are switched off on this
+	// installation. They are off until an administrator switches them on.
+	ErrOff = errors.New("bank links are switched off")
+	// ErrNotConfigured reports a provider without its credentials.
+	ErrNotConfigured = errors.New("the bank link provider is not set up")
+	// ErrExpired reports access the bank or provider no longer honours:
+	// the user has to authorise again or replace the key.
+	ErrExpired = errors.New("the bank link has expired")
+	// ErrRateLimited reports the bank's or provider's limit on fetches;
+	// try again hours later.
+	ErrRateLimited = errors.New("the bank allows no more fetches for now")
+	// ErrFailed reports any other failure of the provider.
+	ErrFailed = errors.New("the bank link failed")
+	// ErrAmount reports an amount the provider sent that is not a
+	// decimal with at most two places.
+	ErrAmount = errors.New("the bank sent an amount that cannot be read")
+)
+
+// Transaction is one booked bank transaction, as a provider reports it.
+type Transaction struct {
+	// ExternalID is the provider's id for it, stable across fetches; the
+	// import uses it to skip a transaction it already has.
+	ExternalID  string
+	BookingDate time.Time
+	// ValueDate is nil when the provider does not give one.
+	ValueDate *time.Time
+	// AmountMinor is signed: positive is money in, negative money out
+	// (fees included).
+	AmountMinor int64
+	Currency    string
+	// CounterpartyName and CounterpartyIBAN are the other side: the payer
+	// of money in, the payee of money out. Either may be empty.
+	CounterpartyName string
+	CounterpartyIBAN string
+	// Description is the free text (remittance information).
+	Description string
+	// Code is the bank's transaction code, such as "RCDT ESCT" or
+	// "CARD_PAYMENT"; informative only.
+	Code string
+}
+
+// Account is a bank account a link can read.
+type Account struct {
+	// ExternalID addresses the account at the provider.
+	ExternalID string
+	IBAN       string
+	Currency   string
+	Name       string
+}
+
+// Bank is a bank a consent link can connect to.
+type Bank struct {
+	Name    string
+	Country string
+	Logo    string
+	// MaxConsent is the longest the bank honours an authorisation.
+	MaxConsent time.Duration
+}
+
+// Authorization asks a user's bank for access to their accounts.
+type Authorization struct {
+	Bank, Country string
+	// State comes back on the redirect, to find the pending link again.
+	State       string
+	RedirectURL string
+	ValidUntil  time.Time
+}
+
+// Session is an authorised access to the user's accounts.
+type Session struct {
+	ID         string
+	ValidUntil time.Time
+	Accounts   []Account
+}
+
+// Feed reads an account's booked transactions from a day on, oldest first.
+type Feed interface {
+	Transactions(ctx context.Context, accountID string, since time.Time) ([]Transaction, error)
+}
+
+// ConsentLink is a provider the user authorises at their bank.
+type ConsentLink interface {
+	Feed
+	// Banks lists the banks of a country business accounts can connect.
+	Banks(ctx context.Context, country string) ([]Bank, error)
+	// Authorize starts the authorisation and returns where to send the
+	// user.
+	Authorize(ctx context.Context, a Authorization) (string, error)
+	// Session completes it with the code the bank redirected back with.
+	Session(ctx context.Context, code string) (Session, error)
+	// Close ends a session, closing the consent at the bank where it can.
+	Close(ctx context.Context, sessionID string) error
+}
+
+// KeyLink is a provider read with the account holder's own API key.
+type KeyLink interface {
+	Accounts(ctx context.Context, key string) ([]Account, error)
+	// Feed reads with the key.
+	Feed(key string) Feed
+}
+
+// ParseAmount reads a provider's decimal amount ("250.00", "-25.5",
+// "9.1", "-22.270") as signed cents. More than two decimal places are
+// accepted only when the extra ones are zero.
+func ParseAmount(s string) (int64, error) {
+	s = strings.TrimSpace(s)
+	neg := strings.HasPrefix(s, "-")
+	s = strings.TrimPrefix(strings.TrimPrefix(s, "-"), "+")
+	whole, frac, _ := strings.Cut(s, ".")
+	if len(frac) > 2 {
+		if strings.Trim(frac[2:], "0") != "" {
+			return 0, ErrAmount
+		}
+		frac = frac[:2]
+	}
+	if whole == "" || strings.ContainsAny(whole+frac, "+-eE") {
+		return 0, ErrAmount
+	}
+	frac += strings.Repeat("0", 2-len(frac))
+	w, err := strconv.ParseInt(whole, 10, 64)
+	if err != nil || w > 1e13 {
+		return 0, ErrAmount
+	}
+	f, err := strconv.ParseUint(frac, 10, 8)
+	if err != nil {
+		return 0, ErrAmount
+	}
+	minor := w*100 + int64(f)
+	if neg {
+		minor = -minor
+	}
+	return minor, nil
+}
+
+// DateOf is t's calendar day at midnight UTC.
+func DateOf(t time.Time) time.Time {
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+}
+
+// CompactSpaces turns runs of white space into one space and trims.
+func CompactSpaces(s string) string { return strings.Join(strings.Fields(s), " ") }
