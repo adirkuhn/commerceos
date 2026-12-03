@@ -144,6 +144,7 @@ type Handler struct {
 	drafts  orderDraftsUC
 	// documents prints and sends order confirmations.
 	documents orderDocumentsUC
+	orderBulk orderBulkUC
 	layout    orderLayoutUC
 }
 

@@ -388,5 +388,52 @@
     "lines_one": "{{count}} regel",
     "lines_other": "{{count}} regels",
     "open": "Concept openen"
+  },
+  "menu": {
+    "send": "Versturen",
+    "email": "Bevestiging mailen…",
+    "emailHint": "Met de pdf als bijlage, nu of later",
+    "markSent": "Markeren als verstuurd…",
+    "markSentHint": "Je hebt hem zelf verstuurd",
+    "download": "Downloaden",
+    "pdf": "Orderbevestiging (pdf)",
+    "pdfFailed": "De pdf kon niet worden gemaakt.",
+    "more": "Meer",
+    "invoice": "Omzetten naar factuur",
+    "pickingList": "Picklijst afdrukken",
+    "cancelOrder": "Order annuleren",
+    "cancelTitle": "Order {{number}} annuleren?",
+    "cancelMessage": "De order krijgt de status Geannuleerd.",
+    "sent": "Verstuurd",
+    "planned": "E-mail ingepland",
+    "marked": "Gemarkeerd als verstuurd"
+  },
+  "send": {
+    "title": "Orderbevestiging {{number}} versturen",
+    "manualText": "De bevestiging wordt vandaag als verstuurd vastgelegd; er wordt niets gemaild.",
+    "failed": "De orderbevestiging kon niet worden verstuurd."
+  },
+  "bulkDocs": {
+    "send": "Bevestigingen mailen",
+    "markSent": "Markeren als verstuurd",
+    "download": "PDF's downloaden",
+    "failed": "De actie kon niet worden uitgevoerd",
+    "sendTitle_one": "{{count}} orderbevestiging mailen?",
+    "sendTitle_other": "{{count}} orderbevestigingen mailen?",
+    "sendMessage": "Elke bevestiging gaat naar het factuuradres van de order, met de standaard e-mail en de pdf als bijlage.",
+    "sendConfirm": "Versturen",
+    "markSentTitle_one": "{{count}} bevestiging markeren als verstuurd?",
+    "markSentTitle_other": "{{count}} bevestigingen markeren als verstuurd?",
+    "notPrinted": "Kon niet worden afgedrukt.",
+    "skipped_one": "{{count}} order is overgeslagen:",
+    "skipped_other": "{{count}} orders zijn overgeslagen:",
+    "done": {
+      "send_one": "{{count}} bevestiging verstuurd",
+      "send_other": "{{count}} bevestigingen verstuurd",
+      "mark-sent_one": "{{count}} bevestiging gemarkeerd als verstuurd",
+      "mark-sent_other": "{{count}} bevestigingen gemarkeerd als verstuurd",
+      "pdf_one": "{{count}} pdf gedownload",
+      "pdf_other": "{{count}} pdf's gedownload"
+    }
   }
 }

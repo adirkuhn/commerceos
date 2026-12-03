@@ -391,5 +391,52 @@
     "lines_one": "{{count}} linha",
     "lines_other": "{{count}} linhas",
     "open": "Abrir rascunho"
+  },
+  "menu": {
+    "send": "Enviar",
+    "email": "Enviar a confirmação por e-mail…",
+    "emailHint": "Com o PDF em anexo, agora ou depois",
+    "markSent": "Marcar como enviada…",
+    "markSentHint": "Você mesmo enviou",
+    "download": "Baixar",
+    "pdf": "Confirmação do pedido (PDF)",
+    "pdfFailed": "Não foi possível gerar o PDF.",
+    "more": "Mais",
+    "invoice": "Converter em fatura",
+    "pickingList": "Imprimir lista de separação",
+    "cancelOrder": "Cancelar pedido",
+    "cancelTitle": "Cancelar o pedido {{number}}?",
+    "cancelMessage": "O pedido fica com o status Cancelado.",
+    "sent": "Enviada",
+    "planned": "E-mail agendado",
+    "marked": "Marcada como enviada"
+  },
+  "send": {
+    "title": "Enviar confirmação do pedido {{number}}",
+    "manualText": "A confirmação fica registrada como enviada hoje; nada é enviado por e-mail.",
+    "failed": "Não foi possível enviar a confirmação do pedido."
+  },
+  "bulkDocs": {
+    "send": "Enviar confirmações",
+    "markSent": "Marcar como enviadas",
+    "download": "Baixar PDFs",
+    "failed": "Não foi possível realizar a ação",
+    "sendTitle_one": "Enviar {{count}} confirmação de pedido por e-mail?",
+    "sendTitle_other": "Enviar {{count}} confirmações de pedido por e-mail?",
+    "sendMessage": "Cada uma vai para o endereço de cobrança do pedido, com o e-mail padrão e o PDF em anexo.",
+    "sendConfirm": "Enviar",
+    "markSentTitle_one": "Marcar {{count}} confirmação como enviada?",
+    "markSentTitle_other": "Marcar {{count}} confirmações como enviadas?",
+    "notPrinted": "Não pôde ser impressa.",
+    "skipped_one": "{{count}} pedido ficou de fora:",
+    "skipped_other": "{{count}} pedidos ficaram de fora:",
+    "done": {
+      "send_one": "{{count}} confirmação enviada",
+      "send_other": "{{count}} confirmações enviadas",
+      "mark-sent_one": "{{count}} confirmação marcada como enviada",
+      "mark-sent_other": "{{count}} confirmações marcadas como enviadas",
+      "pdf_one": "{{count}} PDF baixado",
+      "pdf_other": "{{count}} PDFs baixados"
+    }
   }
 }

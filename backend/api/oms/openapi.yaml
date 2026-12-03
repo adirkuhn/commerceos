@@ -252,25 +252,149 @@ paths:
   /sales-orders/{id}/send:
     post:
       operationId: sendSalesOrder
-      summary: Email the order confirmation with its PDF attached
+      summary: Send the order confirmation, now or later, or mark it as sent
       description: >
-        Sent as the shop. 422 DOCUMENT_INVALID_RECIPIENT,
-        DOCUMENT_SUBJECT_REQUIRED or DOCUMENT_NO_EMAIL; 502 when the mail
-        server refuses it.
+        method email emails the PDF to each address, as the shop, through
+        its own email connection, else the platform's; with scheduled_for
+        it waits until then. method manual records that the shop sent it
+        itself. 422 DOCUMENT_SEND_* for a refused request, DOCUMENT_NO_EMAIL
+        without an email connection; 502 when the mail server refuses it.
       parameters:
         - $ref: '#/components/parameters/id'
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/SendInput' }
+            schema: { $ref: '#/components/schemas/OrderSendInput' }
       responses:
-        '204': { description: sent }
+        '201':
+          description: sent, planned or marked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderSendResponse' }
         '404':
           $ref: '#/components/responses/Error'
         '422':
           $ref: '#/components/responses/Error'
         '502':
+          $ref: '#/components/responses/Error'
+
+  /sales-orders/{id}/sends:
+    get:
+      operationId: listSalesOrderSends
+      summary: How the order confirmation was (or will be) sent, oldest first
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderSendListResponse' }
+        '404':
+          $ref: '#/components/responses/Error'
+
+  /sales-orders/{id}/sends/{sendId}:
+    delete:
+      operationId: cancelSalesOrderSend
+      summary: Cancel a planned email before it goes out
+      description: 409 DOCUMENT_SEND_NOT_WAITING once it was sent or cancelled.
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - { name: sendId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: cancelled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderSendResponse' }
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+
+  /sales-orders/{id}/email:
+    get:
+      operationId: getSalesOrderEmail
+      summary: The email the order confirmation is sent with unless changed
+      description: The billing address and the standard subject and message in the customer's language.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderEmailResponse' }
+        '404':
+          $ref: '#/components/responses/Error'
+
+  /sales-orders/bulk/send:
+    post:
+      operationId: bulkSendSalesOrders
+      summary: Email the selected orders' confirmations to their billing addresses
+      description: >
+        Each goes with the standard email in the customer's language; one
+        without an address is BULK_NO_EMAIL. Each order is handled on its
+        own; one that cannot be is reported with its error code and the
+        rest go on. At most 200 orders (422 BULK_TOO_MANY); none is 422
+        BULK_EMPTY.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderBulkInput' }
+      responses:
+        '200':
+          description: what was done with each order, in the order given
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderBulkResponse' }
+        '422':
+          $ref: '#/components/responses/Error'
+
+  /sales-orders/bulk/mark-sent:
+    post:
+      operationId: bulkMarkSalesOrdersSent
+      summary: Record the selected orders' confirmations as sent by the shop itself
+      description: >
+        Each order is handled on its own; one that cannot be is reported
+        with its error code and the rest go on. At most 200 orders.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderBulkInput' }
+      responses:
+        '200':
+          description: what was done with each order, in the order given
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderBulkResponse' }
+        '422':
+          $ref: '#/components/responses/Error'
+
+  /sales-orders/bulk/pdf:
+    post:
+      operationId: bulkSalesOrderPdfs
+      summary: The selected orders' confirmations as PDFs in one zip file
+      description: >
+        Each PDF is named as it is on its own. Orders that could not be
+        printed are left out and named, comma-separated, in the
+        X-Sales-Orders-Left-Out header; 422 BULK_NO_PDF when none could
+        be. At most 200 orders.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderBulkInput' }
+      responses:
+        '200':
+          description: the zip file; Content-Disposition names it.
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        '422':
           $ref: '#/components/responses/Error'
 
   /sales-orders/bulk-status:
@@ -1880,13 +2004,90 @@ components:
         data: { $ref: '#/components/schemas/ForceAcceptStockResult' }
         error: { nullable: true }
 
-    SendInput:
+    OrderSendInput:
       type: object
-      required: [to, subject]
+      required: [method]
       properties:
-        to: { type: string, maxLength: 320, description: One email address. }
+        method: { type: string, enum: [email, manual] }
+        recipients:
+          type: array
+          maxItems: 10
+          items: { type: string, maxLength: 320 }
+          description: For email, one or more plain addresses.
         subject: { type: string, maxLength: 200 }
-        message: { type: string, maxLength: 10000, description: Plain text; blank lines start a new paragraph. }
+        body: { type: string, maxLength: 10000, description: Plain text; blank lines start a new paragraph. }
+        scheduled_for: { type: string, format: date-time, nullable: true, description: Send the email then instead of now (within a year). }
+
+    OrderSend:
+      type: object
+      required: [id, method, scheduled_for, sent_at, cancelled_at, waiting, created_at]
+      properties:
+        id: { type: string }
+        method: { type: string, enum: [email, manual] }
+        scheduled_for: { type: string, format: date-time, nullable: true }
+        sent_at: { type: string, format: date-time, nullable: true }
+        cancelled_at: { type: string, format: date-time, nullable: true }
+        waiting: { type: boolean, description: A planned email not sent or cancelled yet. }
+        recipients:
+          type: array
+          items: { type: string }
+          description: Kept only while a planned email waits.
+        created_at: { type: string, format: date-time }
+
+    OrderSendResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/OrderSend' }
+        error: { nullable: true }
+
+    OrderSendListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/OrderSend' }
+        error: { nullable: true }
+
+    OrderEmail:
+      type: object
+      required: [to, subject, body, language]
+      properties:
+        to:
+          type: array
+          items: { type: string }
+        subject: { type: string }
+        body: { type: string }
+        language: { type: string }
+
+    OrderEmailResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/OrderEmail' }
+        error: { nullable: true }
+
+    OrderBulkInput:
+      type: object
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          items: { type: string }
+
+    OrderBulkOutcome:
+      type: object
+      required: [id, ok]
+      properties:
+        id: { type: string }
+        ok: { type: boolean }
+        error_code: { type: string, description: why the order was not handled }
+
+    OrderBulkResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/OrderBulkOutcome' }
 
     SalesOrderDraftInput:
       type: object

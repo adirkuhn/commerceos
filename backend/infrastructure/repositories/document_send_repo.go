@@ -27,6 +27,11 @@ func NewQuoteSendRepo(db *gorm.DB) *DocumentSendRepo {
 	return &DocumentSendRepo{db: db, table: "quote_sends", column: "quote_id"}
 }
 
+// NewSalesOrderSendRepo keeps how order confirmations were sent.
+func NewSalesOrderSendRepo(db *gorm.DB) *DocumentSendRepo {
+	return &DocumentSendRepo{db: db, table: "sales_order_sends", column: "sales_order_id"}
+}
+
 var _ docsend.Repository = (*DocumentSendRepo)(nil)
 
 type documentSendRow struct {

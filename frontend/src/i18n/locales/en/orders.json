@@ -388,5 +388,52 @@
     "lines_one": "{{count}} line",
     "lines_other": "{{count}} lines",
     "open": "Open draft"
+  },
+  "menu": {
+    "send": "Send",
+    "email": "Email the confirmation…",
+    "emailHint": "With the PDF attached, now or later",
+    "markSent": "Mark as sent…",
+    "markSentHint": "You sent it yourself",
+    "download": "Download",
+    "pdf": "Order confirmation (PDF)",
+    "pdfFailed": "The PDF could not be made.",
+    "more": "More",
+    "invoice": "Convert to invoice",
+    "pickingList": "Print picking list",
+    "cancelOrder": "Cancel order",
+    "cancelTitle": "Cancel order {{number}}?",
+    "cancelMessage": "The order gets the status Cancelled.",
+    "sent": "Sent",
+    "planned": "Email planned",
+    "marked": "Marked as sent"
+  },
+  "send": {
+    "title": "Send order confirmation {{number}}",
+    "manualText": "The confirmation is recorded as sent today; nothing is emailed.",
+    "failed": "The order confirmation could not be sent."
+  },
+  "bulkDocs": {
+    "send": "Email confirmations",
+    "markSent": "Mark as sent",
+    "download": "Download PDFs",
+    "failed": "The action could not be carried out",
+    "sendTitle_one": "Email {{count}} order confirmation?",
+    "sendTitle_other": "Email {{count}} order confirmations?",
+    "sendMessage": "Each goes to the order's billing address with the standard email and its PDF attached.",
+    "sendConfirm": "Send",
+    "markSentTitle_one": "Mark {{count}} confirmation as sent?",
+    "markSentTitle_other": "Mark {{count}} confirmations as sent?",
+    "notPrinted": "Could not be printed.",
+    "skipped_one": "{{count}} order was left out:",
+    "skipped_other": "{{count}} orders were left out:",
+    "done": {
+      "send_one": "{{count}} confirmation sent",
+      "send_other": "{{count}} confirmations sent",
+      "mark-sent_one": "{{count}} confirmation marked as sent",
+      "mark-sent_other": "{{count}} confirmations marked as sent",
+      "pdf_one": "{{count}} PDF downloaded",
+      "pdf_other": "{{count}} PDFs downloaded"
+    }
   }
 }

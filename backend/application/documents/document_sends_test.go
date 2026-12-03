@@ -15,6 +15,7 @@ import (
 
 	appdocuments "github.com/adirkuhn/commerceos/application/documents"
 	"github.com/adirkuhn/commerceos/domain/docsend"
+	"github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/quotes"
 )
 
@@ -217,3 +218,27 @@ func TestSendDocument_withoutSendsKept(t *testing.T) {
 }
 
 func ptrTime(t time.Time) *time.Time { return &t }
+
+func TestSendDocument_anOrderConfirmation(t *testing.T) {
+	sends := newMemSends()
+	f := setup(t, func(d *appdocuments.Deps) {
+		d.DB, d.OrderSends, d.Now = txDB(t, 1), sends, func() time.Time { return sendNow }
+	})
+
+	e, err := f.svc.DocumentEmail(context.Background(), appdocuments.SendOrder, "so-1")
+	require.NoError(t, err)
+	assert.Equal(t, "Confirmação do pedido CO-1001 de Example Shop B.V.", e.Subject, "in the customer's language")
+
+	_, err = f.svc.SendDocument(context.Background(), appdocuments.SendOrder, "so-1", docsend.Request{Method: docsend.Email,
+		Recipients: []string{"jan@example.com"}, Subject: e.Subject, Body: e.Body})
+
+	require.NoError(t, err)
+	require.Len(t, f.mail.sent, 1)
+	assert.Equal(t, "order-CO-1001.pdf", f.mail.sent[0].Attachments[0].Filename)
+	assert.Len(t, sends.byID, 1)
+	ev, err := f.outbox.Only()
+	require.NoError(t, err)
+	assert.Equal(t, "oms.sales_order.sent", ev.Subject)
+	_, err = f.svc.SendDocument(context.Background(), appdocuments.SendOrder, "nope", docsend.Request{Method: docsend.Manual})
+	assert.ErrorIs(t, err, oms.ErrSalesOrderNotFound)
+}

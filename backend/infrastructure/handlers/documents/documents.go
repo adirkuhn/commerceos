@@ -50,6 +50,7 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer, mailer messaging.Clien
 		Reminders:  invoices,
 		Sends:      invoices,
 		QuoteSends: repositories.NewQuoteSendRepo(db),
+		OrderSends: repositories.NewSalesOrderSendRepo(db),
 		EInvoice:   ublWriter{},
 		Quotes:     appquotes.NewGetQuoteUseCase(db, repositories.NewQuoteRepo(db)),
 		Orders: appoms.NewGetSalesOrderUseCase(db, repositories.NewSalesOrderRepo(db), repositories.NewSalesOrderLineItemRepo(db),

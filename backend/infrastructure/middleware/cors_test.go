@@ -59,5 +59,5 @@ func TestCORS_exposesDownloadHeaders(t *testing.T) {
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/ping", nil))
 
-	assert.Equal(t, "Content-Disposition, X-Invoices-Left-Out, X-Quotes-Left-Out", w.Header().Get("Access-Control-Expose-Headers"))
+	assert.Equal(t, "Content-Disposition, X-Invoices-Left-Out, X-Quotes-Left-Out, X-Sales-Orders-Left-Out", w.Header().Get("Access-Control-Expose-Headers"))
 }

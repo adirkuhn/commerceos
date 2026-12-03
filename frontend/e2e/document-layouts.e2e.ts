@@ -130,8 +130,8 @@ test.describe('document layouts and PDFs', () => {
     expect((await res.body()).subarray(0, 5).toString()).toBe('%PDF-')
 
     await page.goto(`/sales-orders/${order.id}`)
-    await expect(page.getByRole('button', { name: 'PDF' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Send by email' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Download' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible()
     await page.screenshot({ path: 'e2e-screenshots/order-actions.png' })
   })
 })

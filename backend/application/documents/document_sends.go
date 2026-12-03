@@ -20,6 +20,7 @@ type SendKind string
 
 const (
 	SendQuote SendKind = "quote"
+	SendOrder SendKind = "order"
 )
 
 // ErrNoSends: the shop's sends of this kind are not kept here.
@@ -51,6 +52,12 @@ func (s *Service) sendable(kind SendKind) (sendable, error) {
 		}
 		return sendable{repo: s.d.QuoteSends, doc: s.finalQuote,
 			sent: events.QuoteSent, scheduled: events.QuoteSendScheduled, cancelled: events.QuoteSendCancelled}, nil
+	case SendOrder:
+		if s.d.OrderSends == nil {
+			return sendable{}, ErrNoSends
+		}
+		return sendable{repo: s.d.OrderSends, doc: s.orderDocument,
+			sent: events.SalesOrderSent, scheduled: events.SalesOrderSendScheduled, cancelled: events.SalesOrderSendCancelled}, nil
 	}
 	return sendable{}, ErrNoSends
 }

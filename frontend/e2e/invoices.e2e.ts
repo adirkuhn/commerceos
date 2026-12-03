@@ -393,7 +393,8 @@ test.describe('sales invoices', () => {
     test.skip(!order, 'no sales order without an invoice in this shop')
 
     await page.goto(`/sales-orders/${order!.id}`)
-    await page.getByRole('button', { name: 'Convert to invoice' }).click()
+    await page.getByRole('button', { name: 'More' }).click()
+    await page.getByRole('menuitem', { name: 'Convert to invoice' }).click()
     await expect(page).toHaveURL(/\/invoices\/[0-9a-f-]{36}$/)
     const id = page.url().split('/').pop()!
     made.push(id)

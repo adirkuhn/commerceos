@@ -11,16 +11,13 @@ import { EntityLink } from '../entities/EntityLink'
 
 const button = 'flex items-center gap-1.5 h-8 px-3 whitespace-nowrap rounded-md border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover hover:text-ink transition-colors disabled:opacity-50'
 
-// On a sales order (with Invoices on): its invoice, or a button that makes
-// one from the order.
-export function OrderInvoiceButton({ salesOrderId }: { salesOrderId: string }) {
-  const { isOn } = useModules()
-  if (!isOn('invoices')) return null
-  return <OrderInvoice salesOrderId={salesOrderId} />
-}
-
-function OrderInvoice({ salesOrderId }: { salesOrderId: string }) {
+// A sales order's invoice (with Invoices on): undefined while loading or
+// with Invoices off, null when it has none; create makes one from the
+// order and opens it.
+export function useOrderInvoice(salesOrderId: string) {
   const { t } = useTranslation('invoices')
+  const { isOn } = useModules()
+  const on = isOn('invoices')
   const { token } = useAuth()
   const navigate = useNavigate()
   const [invoice, setInvoice] = useState<Invoice | null | undefined>(undefined)
@@ -28,21 +25,13 @@ function OrderInvoice({ salesOrderId }: { salesOrderId: string }) {
   const [error, setError] = useState('')
 
   useEffect(() => {
+    if (!on) return
     let live = true
     listInvoices(token ?? '', { sales_order_id: salesOrderId })
       .then(list => { if (live) setInvoice(list[0] ?? null) })
       .catch(() => { if (live) setInvoice(null) })
     return () => { live = false }
-  }, [token, salesOrderId])
-
-  if (invoice === undefined) return null
-  if (invoice) {
-    return (
-      <EntityLink type="invoice" id={invoice.id} className={button}>
-        <Receipt size={13} /> {invoice.number ? t('order.open', { number: invoice.number }) : t('order.openDraft')}
-      </EntityLink>
-    )
-  }
+  }, [on, token, salesOrderId])
 
   async function create() {
     setBusy(true)
@@ -56,12 +45,18 @@ function OrderInvoice({ salesOrderId }: { salesOrderId: string }) {
     }
   }
 
+  return { invoice: on ? invoice : undefined, busy, error, create }
+}
+
+// On a sales order that has an invoice: a link to it. (Making one is in
+// the order's More menu.)
+export function OrderInvoiceButton({ salesOrderId }: { salesOrderId: string }) {
+  const { t } = useTranslation('invoices')
+  const { invoice } = useOrderInvoice(salesOrderId)
+  if (!invoice) return null
   return (
-    <>
-      <button type="button" onClick={create} disabled={busy} className={button}>
-        <Receipt size={13} /> {busy ? t('order.creating') : t('order.create')}
-      </button>
-      {error && <span role="alert" className="text-xs text-danger">{error}</span>}
-    </>
+    <EntityLink type="invoice" id={invoice.id} className={button}>
+      <Receipt size={13} /> {invoice.number ? t('order.open', { number: invoice.number }) : t('order.openDraft')}
+    </EntityLink>
   )
 }

@@ -119,6 +119,8 @@ type Deps struct {
 	Sends sendBook
 	// QuoteSends keeps how quotes were sent; nil sends none.
 	QuoteSends docsend.Repository
+	// OrderSends keeps how order confirmations were sent; nil sends none.
+	OrderSends docsend.Repository
 	// EInvoice writes an invoice's UBL file.
 	EInvoice EInvoicer
 	Renderer Renderer
@@ -170,22 +172,6 @@ func (s *Service) OrderPDF(ctx context.Context, id string) (*File, error) {
 		return nil, fmt.Errorf("orderPDF: %w", err)
 	}
 	return s.render(ctx, d)
-}
-
-// SendOrder emails the order confirmation with its PDF.
-func (s *Service) SendOrder(ctx context.Context, id string, in SendInput) error {
-	msg, err := checkSend(in)
-	if err != nil {
-		return fmt.Errorf("sendOrder: %w", err)
-	}
-	d, err := s.orderDocument(ctx, id)
-	if err != nil {
-		return fmt.Errorf("sendOrder: %w", err)
-	}
-	if err := s.send(ctx, d, msg); err != nil {
-		return fmt.Errorf("sendOrder: %w", err)
-	}
-	return s.record(ctx, events.SalesOrderSent, id, d.Number)
 }
 
 func (s *Service) orderDocument(ctx context.Context, id string) (documents.Document, error) {

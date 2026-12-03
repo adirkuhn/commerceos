@@ -26,7 +26,14 @@ vi.mock('../../oms/api', () => ({
   salesOrderPdf: vi.fn(),
   sendSalesOrder: vi.fn(),
   setSalesOrderLayout: vi.fn(),
+  salesOrderEmail: vi.fn(async () => ({ to: ['jan@example.com'], subject: 'Order confirmation 1001 from Example Shop B.V.', body: 'Dear Jan,', language: 'en' })),
+  listSalesOrderSends: vi.fn(async () => []),
+  cancelSalesOrderSend: vi.fn(),
+  bulkSendSalesOrders: vi.fn(),
+  bulkSalesOrderPdfs: vi.fn(),
 }))
+
+vi.mock('../../newsletter/download', () => ({ downloadBlob: vi.fn() }))
 
 vi.mock('../../inventory/api', () => ({
   listWarehouses: vi.fn(),
@@ -1135,7 +1142,8 @@ describe('Sales order detail page', () => {
     await userEvent.click(await screen.findByText('#1001'))
     await screen.findByText('Blue Widget')
 
-    await userEvent.click(screen.getByTitle('Print picking list'))
+    await userEvent.click(screen.getByRole('button', { name: 'More' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Print picking list' }))
 
     expect(await screen.findByText('Picking list')).toBeInTheDocument()
     expect(printSpy).toHaveBeenCalled()
@@ -1165,11 +1173,11 @@ describe('Sales order detail page', () => {
     await waitFor(() => expect(omsApi.setSalesOrderLayout).toHaveBeenCalledWith('test-token', 'so-1', 'l-2'))
   })
 
-  it('opens the order confirmation as a PDF and sends it by email', async () => {
+  it('opens the order confirmation as a PDF and sends it by email to more than one address', async () => {
     vi.mocked(omsApi.listSalesOrders).mockResolvedValue({ salesOrders: [salesOrder()], total: 1 })
     vi.mocked(omsApi.getSalesOrder).mockResolvedValue(detail())
     vi.mocked(omsApi.salesOrderPdf).mockResolvedValue(new Blob(['%PDF']))
-    vi.mocked(omsApi.sendSalesOrder).mockResolvedValue()
+    vi.mocked(omsApi.sendSalesOrder).mockResolvedValue({ id: 's-1', method: 'email', scheduled_for: null, sent_at: '2026-12-02T10:00:00Z', cancelled_at: null, waiting: false, created_at: '2026-12-02T10:00:00Z' })
     const tab = { location: { href: '' }, close: vi.fn() }
     const open = vi.spyOn(window, 'open').mockReturnValue(tab as never)
     URL.createObjectURL = vi.fn(() => 'blob:order')
@@ -1179,17 +1187,58 @@ describe('Sales order detail page', () => {
     await screen.findByText('Blue Widget')
     expect(screen.queryByTitle('Print invoice')).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'PDF' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Download' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Order confirmation (PDF)' }))
     await waitFor(() => expect(tab.location.href).toBe('blob:order'))
 
-    await userEvent.click(screen.getByRole('button', { name: 'Send by email' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Send by email' })
-    const to = within(dialog).getByLabelText('To')
-    await userEvent.clear(to)
-    await userEvent.type(to, 'jan@example.com')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Send' }))
-    await waitFor(() => expect(omsApi.sendSalesOrder).toHaveBeenCalledWith('test-token', 'so-1', expect.objectContaining({ to: 'jan@example.com' })))
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: /Email the confirmation/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Send order confirmation 1001' })
+    await waitFor(() => expect(within(dialog).getByLabelText('Subject')).toHaveValue('Order confirmation 1001 from Example Shop B.V.'))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add an address' }))
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Email address 2' }), 'piet@example.com')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send now' }))
+    await waitFor(() => expect(omsApi.sendSalesOrder).toHaveBeenCalledWith('test-token', 'so-1', expect.objectContaining({
+      method: 'email', recipients: ['jan@example.com', 'piet@example.com'],
+    })))
+    expect(await screen.findByText('Sent', { selector: '[role="status"]' })).toBeInTheDocument()
     open.mockRestore()
+  })
+
+  it('cancels the order from More, after asking', async () => {
+    vi.mocked(omsApi.listSalesOrders).mockResolvedValue({ salesOrders: [salesOrder()], total: 1 })
+    vi.mocked(omsApi.getSalesOrder).mockResolvedValue(detail({ sales_order: salesOrder({ status: 'processing' }) }))
+    vi.mocked(omsApi.updateSalesOrder).mockResolvedValue(salesOrder({ status: 'cancelled' }))
+
+    render(<MemoryRouter><SalesOrders /></MemoryRouter>)
+    await userEvent.click(await screen.findByText('#1001'))
+    await screen.findByText('Blue Widget')
+    await userEvent.click(screen.getByRole('button', { name: 'More' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Cancel order' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog', { name: 'Cancel order 1001?' })).getByRole('button', { name: 'Cancel order' }))
+
+    await waitFor(() => expect(omsApi.updateSalesOrder).toHaveBeenCalledWith('test-token', 'so-1', expect.objectContaining({ status: 'cancelled' })))
+  })
+
+  it('emails and downloads the confirmations of the checked orders', async () => {
+    vi.mocked(omsApi.listSalesOrders).mockResolvedValue({ salesOrders: [salesOrder()], total: 1 })
+    vi.mocked(omsApi.bulkSendSalesOrders).mockResolvedValue([{ id: 'so-1', ok: false, error_code: 'BULK_NO_EMAIL' }])
+    vi.mocked(omsApi.bulkSalesOrderPdfs).mockResolvedValue({ zip: new Blob(['PK']), name: 'orders-2026-12-02.zip', leftOut: [] })
+
+    render(<MemoryRouter><SalesOrders /></MemoryRouter>)
+    await screen.findByText('#1001')
+    await userEvent.click(screen.getByRole('checkbox', { name: /Select order/ }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Email confirmations' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog', { name: 'Email 1 order confirmation?' })).getByRole('button', { name: 'Send' }))
+    expect(omsApi.bulkSendSalesOrders).toHaveBeenCalledWith('test-token', 'send', ['so-1'])
+    const summary = await screen.findByRole('dialog', { name: '0 confirmations sent' })
+    expect(within(summary).getByText('No email address to send it to.')).toBeInTheDocument()
+    await userEvent.click(within(summary).getByRole('button', { name: 'Close' }))
+
+    await userEvent.click(screen.getByRole('checkbox', { name: /Select order/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Download PDFs' }))
+    await waitFor(() => expect(omsApi.bulkSalesOrderPdfs).toHaveBeenCalledWith('test-token', ['so-1']))
   })
 
   it('flags a line item with no sku_id as not linked to a product yet', async () => {

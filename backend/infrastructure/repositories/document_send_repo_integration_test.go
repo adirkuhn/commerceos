@@ -129,3 +129,33 @@ func TestQuoteSendRepo_Integration(t *testing.T) {
 		return nil
 	})
 }
+
+// Order confirmations keep their sends the same way, in sales_order_sends.
+func TestSalesOrderSendRepo_Integration(t *testing.T) {
+	db, dsn := newIntegrationDBAndDSN(t)
+	app := newAppRoleDB(t, dsn)
+	_, ctx := newTestTenant()
+	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
+	orderID := seedSalesOrderForPickingDB(t, db, ctx, warehouseID)
+	repo := repositories.NewSalesOrderSendRepo(app)
+	at := time.Now().UTC().Add(time.Hour).Truncate(time.Microsecond)
+	planned, err := docsend.New(orderID, docsend.Request{Method: docsend.Email, Recipients: []string{"a@example.com"}, Subject: "Order", ScheduledFor: &at}, "", time.Now().UTC())
+	require.NoError(t, err)
+
+	require.NoError(t, tenant.WithTenant(ctx, app, func(ctx context.Context) error {
+		planned.TenantID = tenant.IDFromContext(ctx)
+		require.NoError(t, repo.Create(ctx, planned))
+		list, err := repo.List(ctx, orderID)
+		require.NoError(t, err)
+		require.Len(t, list, 1)
+		assert.Equal(t, orderID, list[0].DocumentID)
+		assert.Equal(t, []string{"a@example.com"}, list[0].Recipients)
+		require.NoError(t, planned.Cancel(time.Now().UTC()))
+		require.NoError(t, repo.Update(ctx, planned))
+		got, err := repo.Get(ctx, orderID, planned.ID)
+		require.NoError(t, err)
+		assert.NotNil(t, got.CancelledAt)
+		assert.Empty(t, got.Recipients)
+		return nil
+	}))
+}

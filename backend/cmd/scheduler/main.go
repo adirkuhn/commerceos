@@ -412,8 +412,8 @@ func main() {
 	jobRunners[schedulerDomain.JobInvoiceReminders] = schedulerapp.NewRunInvoiceRemindersUseCase(invoicehandler.NewService(db, outboxRepo), documentsUC)
 	// Planned invoice emails: every few minutes, as the shop.
 	jobRunners[schedulerDomain.JobInvoiceScheduledSends] = schedulerapp.NewRunInvoiceScheduledSendsUseCase(invoicehandler.NewService(db, outboxRepo), documentsUC, time.Now)
-	// Planned quote emails: every few minutes, as the shop.
-	jobRunners[schedulerDomain.JobDocumentScheduledSends] = schedulerapp.NewRunDocumentScheduledSendsUseCase(documentsUC, appdocuments.SendQuote)
+	// Planned quote and order confirmation emails: every few minutes, as the shop.
+	jobRunners[schedulerDomain.JobDocumentScheduledSends] = schedulerapp.NewRunDocumentScheduledSendsUseCase(documentsUC, appdocuments.SendQuote, appdocuments.SendOrder)
 
 	jobRunners[schedulerDomain.JobCheckDeadLetters] = deadlettersapp.NewCheckDeadLettersUseCase(dlq.NewStore(jsDLQ), notifyUC, time.Now)
 

@@ -54,7 +54,15 @@ var SalesOrderLineItemSubstituted = defineAction("oms.sales_order_line_item.subs
 
 // Order documents (backend/application/documents).
 var SalesOrderSent = defineAction("oms.sales_order.sent",
-	"An order confirmation was emailed with its PDF (to whom is not recorded). data: number.")
+	"An order confirmation went to its customer: emailed with its PDF (now or as planned), or marked as sent by the shop (to whom is not recorded). data: number, method, planned.")
+
+// SalesOrderSendScheduled: an order confirmation's email was planned for later.
+var SalesOrderSendScheduled = defineAction("oms.sales_order.send_scheduled",
+	"An order confirmation's email was planned for later (to whom is not recorded). data: number.")
+
+// SalesOrderSendCancelled: a planned order confirmation email was cancelled.
+var SalesOrderSendCancelled = defineAction("oms.sales_order.send_cancelled",
+	"A planned email of an order confirmation was cancelled before it went out. data: number.")
 
 // SalesOrderLayoutChanged: the layout an order's confirmation prints in.
 var SalesOrderLayoutChanged = defineAction("oms.sales_order.layout_changed",

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { idFromPath, subPathSegments } from '../routes'
-import { Plus, ChevronUp, ChevronDown, X } from 'lucide-react'
+import { Plus, ChevronUp, ChevronDown, Download, Mail, MailCheck, X } from 'lucide-react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
@@ -23,6 +23,9 @@ import { useDateFormat } from '../format/DateFormatProvider'
 import { apiErrorText } from '../api/apiErrorText'
 import { DraftOrderRows } from '../oms/drafts/DraftOrderRows'
 import { EntityHoverCard } from '../entities/EntityHoverCard'
+import { BulkSummaryDialog, bulkReason, type BulkSkipped } from '../documents/BulkSummaryDialog'
+import { bulkSalesOrderPdfs, bulkSendSalesOrders } from '../oms/api'
+import { downloadBlob } from '../newsletter/download'
 
 const PAGE_SIZE = 20
 
@@ -172,6 +175,48 @@ export default function SalesOrders() {
   const [bulkFulfilled, setBulkFulfilled] = useState('')
   const [bulkApplying, setBulkApplying] = useState(false)
   const [bulkError, setBulkError] = useState('')
+  const [docSummary, setDocSummary] = useState<{ action: 'send' | 'mark-sent' | 'pdf'; done: number; skipped: BulkSkipped[] } | null>(null)
+  const orderLabel = (id: string) => {
+    const o = salesOrders.find(x => x.id === id)
+    return o ? `#${o.number || o.external_order_id}` : id
+  }
+
+  // Emails (or marks as sent) the checked orders' confirmations, after asking.
+  async function sendConfirmations(action: 'send' | 'mark-sent') {
+    const count = checkedIds.size
+    const ok = await confirm(action === 'send'
+      ? { title: t('bulkDocs.sendTitle', { count }), message: t('bulkDocs.sendMessage'), confirmLabel: t('bulkDocs.sendConfirm') }
+      : { title: t('bulkDocs.markSentTitle', { count }), confirmLabel: t('bulkDocs.markSent') })
+    if (!ok) return
+    setBulkApplying(true)
+    setBulkError('')
+    try {
+      const outcomes = await bulkSendSalesOrders(token ?? '', action, Array.from(checkedIds))
+      setDocSummary({ action, done: outcomes.filter(o => o.ok).length,
+        skipped: outcomes.filter(o => !o.ok).map(o => ({ id: o.id, label: orderLabel(o.id), reason: bulkReason(o.error_code) })) })
+    } catch (err) {
+      setBulkError(apiErrorText(err) ?? t('bulkDocs.failed'))
+    } finally {
+      setBulkApplying(false)
+    }
+  }
+
+  // The checked orders' confirmations as PDFs in one zip.
+  async function downloadConfirmations() {
+    setBulkApplying(true)
+    setBulkError('')
+    try {
+      const { zip, name, leftOut } = await bulkSalesOrderPdfs(token ?? '', Array.from(checkedIds))
+      downloadBlob(zip, name)
+      if (leftOut.length > 0) {
+        setDocSummary({ action: 'pdf', done: checkedIds.size - leftOut.length, skipped: leftOut.map(id => ({ id, label: orderLabel(id), reason: t('bulkDocs.notPrinted') })) })
+      }
+    } catch (err) {
+      setBulkError(apiErrorText(err) ?? t('bulkDocs.failed'))
+    } finally {
+      setBulkApplying(false)
+    }
+  }
 
   const allOnPageChecked = salesOrders.length > 0 && salesOrders.every(o => checkedIds.has(o.id))
 
@@ -363,6 +408,19 @@ export default function SalesOrders() {
           >
             {bulkApplying ? t('list.applying') : t('common:actions.apply')}
           </button>
+          <span aria-hidden className="w-px h-5 bg-line" />
+          <button type="button" onClick={() => { sendConfirmations('send') }} disabled={bulkApplying}
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-ink-2 hover:bg-hover disabled:opacity-50">
+            <Mail size={13} aria-hidden /> {t('bulkDocs.send')}
+          </button>
+          <button type="button" onClick={() => { sendConfirmations('mark-sent') }} disabled={bulkApplying}
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-ink-2 hover:bg-hover disabled:opacity-50">
+            <MailCheck size={13} aria-hidden /> {t('bulkDocs.markSent')}
+          </button>
+          <button type="button" onClick={() => { downloadConfirmations() }} disabled={bulkApplying}
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-ink-2 hover:bg-hover disabled:opacity-50">
+            <Download size={13} aria-hidden /> {t('bulkDocs.download')}
+          </button>
           <button
             onClick={() => { setCheckedIds(new Set()); setBulkStatus(''); setBulkFulfilled(''); setBulkError('') }}
             disabled={bulkApplying}
@@ -372,6 +430,13 @@ export default function SalesOrders() {
           </button>
           {bulkError && <span className="text-xs text-danger ml-auto">{bulkError}</span>}
         </div>
+      )}
+
+      {docSummary && (
+        <BulkSummaryDialog title={t(`bulkDocs.done.${docSummary.action}`, { count: docSummary.done })}
+          skippedTitle={t('bulkDocs.skipped', { count: docSummary.skipped.length })} skipped={docSummary.skipped}
+          onClose={() => { setDocSummary(null); setCheckedIds(new Set()) }}
+          onOpen={id => { setDocSummary(null); setCheckedIds(new Set()); navigate(`/sales-orders/${encodeURIComponent(id)}`) }} />
       )}
 
       {/* Table */}

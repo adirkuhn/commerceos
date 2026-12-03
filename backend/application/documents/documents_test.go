@@ -226,13 +226,13 @@ func TestSend_refused(t *testing.T) {
 		want error
 	}{
 		"bad address": {func(f fixture) error {
-			return f.svc.SendOrder(context.Background(), "so-1", appdocuments.SendInput{To: "jan@", Subject: "x"})
+			return f.svc.SendQuote(context.Background(), "q-7", appdocuments.SendInput{To: "jan@", Subject: "x"})
 		}, appdocuments.ErrInvalidRecipient},
 		"two addresses": {func(f fixture) error {
-			return f.svc.SendOrder(context.Background(), "so-1", appdocuments.SendInput{To: "a@example.com, b@example.com", Subject: "x"})
+			return f.svc.SendQuote(context.Background(), "q-7", appdocuments.SendInput{To: "a@example.com, b@example.com", Subject: "x"})
 		}, appdocuments.ErrInvalidRecipient},
 		"no subject": {func(f fixture) error {
-			return f.svc.SendOrder(context.Background(), "so-1", appdocuments.SendInput{To: "jan@example.com", Subject: " "})
+			return f.svc.SendQuote(context.Background(), "q-7", appdocuments.SendInput{To: "jan@example.com", Subject: " "})
 		}, appdocuments.ErrSubjectRequired},
 		"draft quote": {func(f fixture) error {
 			return f.svc.SendQuote(context.Background(), "q-draft", appdocuments.SendInput{To: "jan@example.com", Subject: "x"})
@@ -305,19 +305,6 @@ func TestOrderPDF_theConfirmationInTheCustomersLanguage(t *testing.T) {
 	assert.Equal(t, "pt-BR", f.r.doc.Language)
 	assert.Equal(t, 2100, f.r.doc.Lines[0].VATRateBasisPoints)
 	assert.Equal(t, "l-order", f.r.layout.ID, "the orders' layout, not the invoices'")
-}
-
-func TestSendOrder(t *testing.T) {
-	f := setup(t)
-
-	require.NoError(t, f.svc.SendOrder(context.Background(), "so-1", appdocuments.SendInput{To: "jan@example.com", Subject: "Orderbevestiging CO-1001"}))
-
-	require.Len(t, f.mail.sent, 1)
-	assert.Equal(t, "order-CO-1001.pdf", f.mail.sent[0].Attachments[0].Filename)
-	e, err := f.outbox.Only()
-	require.NoError(t, err)
-	assert.Equal(t, "oms.sales_order.sent", e.Subject)
-	assert.ErrorIs(t, f.svc.SendOrder(context.Background(), "nope", appdocuments.SendInput{To: "jan@example.com", Subject: "x"}), oms.ErrSalesOrderNotFound)
 }
 
 func TestExternalInvoices_areNotPrintedOrSentHere(t *testing.T) {

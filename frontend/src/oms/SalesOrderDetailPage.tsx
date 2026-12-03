@@ -35,7 +35,7 @@ import { ShipmentTrackingSection } from './ShipmentTrackingSection'
 import { BolConfirmationCard } from './BolConfirmationCard'
 import { MoneybirdDocumentCard } from '../moneybird/MoneybirdDocumentCard'
 import { OrderInvoiceButton } from '../invoices/OrderInvoiceButton'
-import { OrderDocumentButtons } from './OrderDocumentButtons'
+import { OrderDocumentMenus, OrderSends } from './OrderDocumentMenus'
 import { OrderLayoutCard } from './OrderLayoutCard'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { apiErrorText } from '../api/apiErrorText'
@@ -54,6 +54,8 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
   const { confirm, confirmDialog } = useConfirm()
   const { token } = useAuth()
   const { detail, loading, error, update, remove } = useSalesOrderDetail(token ?? '', salesOrderId)
+  // Bumped when the confirmation is sent, so its sends load again.
+  const [sendsVersion, setSendsVersion] = useState(0)
   const { activities, refresh: refreshActivities } = useSalesOrderActivities(token ?? '', salesOrderId)
   const { changes: lineChanges, error: lineChangesError } = useSalesOrderLineChanges(token ?? '', salesOrderId)
   const changesByLine = groupLineChanges(lineChanges)
@@ -240,15 +242,10 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
                 <Pencil size={13} /> {t('detail.edit')}
               </Link>
             )}
-            <button
-              onClick={() => setPrintMode('picking-list')}
-              title={t('detail.printPickingList')}
-              className="flex items-center gap-1.5 h-8 px-3 whitespace-nowrap rounded-md border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover hover:text-ink transition-colors"
-            >
-              <Printer size={13} /> {t('detail.pickingList')}
-            </button>
-            <OrderDocumentButtons token={token ?? ''} order={detail.sales_order} />
             <OrderInvoiceButton salesOrderId={detail.sales_order.id} />
+            <OrderDocumentMenus token={token ?? ''} order={detail.sales_order} onPickingList={() => setPrintMode('picking-list')}
+              onCancel={['cancelled', 'completed', 'refunded'].includes(detail.sales_order.status) ? undefined : async () => { await update({ status: 'cancelled' }) }}
+              onSent={() => setSendsVersion(v => v + 1)} />
             {shippingConnection && !createdShipmentId && (
               <button
                 onClick={handleCreateLabelClick}
@@ -343,6 +340,7 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
                 <OrderPaymentCard order={detail.sales_order} />
                 <SalesOrderPaymentsCard payments={detail.payments ?? []} currency={detail.sales_order.currency_code} />
                 <OrderLayoutCard token={token ?? ''} order={detail.sales_order} />
+                <OrderSends token={token ?? ''} orderId={detail.sales_order.id} version={String(sendsVersion)} />
                 <div className="rounded-lg border border-line bg-raised shadow-panel p-4 space-y-2 text-xs">
                   <div className="flex items-center justify-between">
                     <h3 className="caps-label-widest text-2xs font-bold text-ink">{t('detail.notes')}</h3>

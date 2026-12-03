@@ -3,6 +3,10 @@ import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import { fetchPdf } from '../documents/pdf'
 import { saved } from '../entities/entityCache'
+import type { DocumentEmailStart, DocumentSendRequest } from '../documents/DocumentSendForm'
+import type { DocumentSend } from '../documents/DocumentSends'
+
+export type OrderSend = DocumentSend
 
 function base(): string {
   return `${appEnv().VITE_API_BASE_URL}/sales-orders`
@@ -207,9 +211,51 @@ export function salesOrderPdf(token: string, id: string): Promise<Blob> {
   return fetchPdf(token, `${base()}/${encodeURIComponent(id)}/pdf`)
 }
 
-/** Emails the order confirmation with its PDF attached. */
-export async function sendSalesOrder(token: string, id: string, input: { to: string; subject: string; message: string }): Promise<void> {
-  await request<null>(`${base()}/${encodeURIComponent(id)}/send`, token, { method: 'POST', body: JSON.stringify(input) })
+/** Sends the order confirmation: emails it now or later, or marks it as sent. */
+export function sendSalesOrder(token: string, id: string, input: DocumentSendRequest): Promise<OrderSend> {
+  return request<OrderSend>(`${base()}/${encodeURIComponent(id)}/send`, token, { method: 'POST', body: JSON.stringify(input) })
+}
+
+/** How the order confirmation was (or will be) sent, oldest first. */
+export async function listSalesOrderSends(token: string, id: string): Promise<OrderSend[]> {
+  return (await request<OrderSend[] | null>(`${base()}/${encodeURIComponent(id)}/sends`, token)) ?? []
+}
+
+/** Cancels a planned email before it goes out. */
+export function cancelSalesOrderSend(token: string, id: string, sendId: string): Promise<OrderSend> {
+  return request<OrderSend>(`${base()}/${encodeURIComponent(id)}/sends/${encodeURIComponent(sendId)}`, token, { method: 'DELETE' })
+}
+
+/** The email the order confirmation is sent with unless changed. */
+export function salesOrderEmail(token: string, id: string): Promise<DocumentEmailStart & { language: string }> {
+  return request(`${base()}/${encodeURIComponent(id)}/email`, token)
+}
+
+export interface OrderBulkOutcome {
+  id: string
+  ok: boolean
+  error_code?: string
+}
+
+/** Emails or marks as sent the selected orders' confirmations; each one's outcome, in order. */
+export async function bulkSendSalesOrders(token: string, action: 'send' | 'mark-sent', ids: string[]): Promise<OrderBulkOutcome[]> {
+  return (await request<OrderBulkOutcome[] | null>(`${base()}/bulk/${action}`, token, { method: 'POST', body: JSON.stringify({ ids }) })) ?? []
+}
+
+/** The selected orders' confirmations as PDFs in one zip, and the ones left out. */
+export async function bulkSalesOrderPdfs(token: string, ids: string[]): Promise<{ zip: Blob; name: string; leftOut: string[] }> {
+  const res = await fetch(`${base()}/bulk/pdf`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+  })
+  if (!res.ok) {
+    const envelope = await res.json().catch(() => null)
+    throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)
+  }
+  const name = /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'orders.zip'
+  const leftOut = (res.headers.get('X-Sales-Orders-Left-Out') ?? '').split(',').filter(Boolean)
+  return { zip: await res.blob(), name, leftOut }
 }
 
 /** Picks the layout the order confirmation prints in; null is the shop's default. */
