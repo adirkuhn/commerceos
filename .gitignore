@@ -4,6 +4,9 @@ backend/*.exe
 backend/*.test
 backend/vendor/
 backend/coverage.out
+# go build ./cmd/<name> output; the images build these themselves
+/backend/scheduler
+/backend/relay
 
 # --- Node / Frontend ---
 frontend/node_modules/
