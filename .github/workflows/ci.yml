@@ -166,8 +166,15 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: true
+      # context/file: the OCR service (ocrd) is built from the backend's Go
+      # module; the others from their own directory.
       matrix:
-        image: [backend, frontend, storefront]
+        include:
+          - { image: backend, context: backend, file: backend/Dockerfile }
+          - { image: frontend, context: frontend, file: frontend/Dockerfile }
+          - { image: storefront, context: storefront, file: storefront/Dockerfile }
+          - { image: ocrd, context: backend, file: backend/Dockerfile.ocrd }
+          - { image: ocr-rapid, context: ocr-rapid, file: ocr-rapid/Dockerfile }
     env:
       PLATFORM: linux/arm64
       LOCAL_IMAGE: commerceos-${{ matrix.image }}:ci
@@ -182,7 +189,8 @@ jobs:
       - name: Build (${{ env.PLATFORM }})
         uses: docker/build-push-action@v6
         with:
-          context: ${{ matrix.image }}
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
           platforms: ${{ env.PLATFORM }}
           load: true
           tags: ${{ env.LOCAL_IMAGE }}
@@ -202,7 +210,12 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        image: [backend, frontend, storefront]
+        include:
+          - { image: backend, context: backend, file: backend/Dockerfile }
+          - { image: frontend, context: frontend, file: frontend/Dockerfile }
+          - { image: storefront, context: storefront, file: storefront/Dockerfile }
+          - { image: ocrd, context: backend, file: backend/Dockerfile.ocrd }
+          - { image: ocr-rapid, context: ocr-rapid, file: ocr-rapid/Dockerfile }
     env:
       PLATFORM: linux/arm64
     steps:
@@ -229,7 +242,8 @@ jobs:
       - name: Push
         uses: docker/build-push-action@v6
         with:
-          context: ${{ matrix.image }}
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
           platforms: ${{ env.PLATFORM }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}

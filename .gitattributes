@@ -2,3 +2,5 @@
 # bash fails on "\r" (deploy/prod/deploy.sh runs on the server).
 *.sh text eol=lf
 frontend/src/i18n/resources.gen.d.ts text eol=lf
+# Document text fixtures are read byte for byte by the parsers' tests.
+backend/domain/recognize/testdata/** text eol=lf

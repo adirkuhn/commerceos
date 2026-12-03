@@ -102,6 +102,7 @@ services:
     networks:
       - traefik-public
       - commerceos
+      - ocr
       - minio
       - database
     dns:
@@ -123,6 +124,7 @@ services:
       createbuckets:
         condition: service_completed_successfully
     environment:
+      OCR_URL: ${OCR_URL-http://ocrd:8090}
       DB_DSN: "host=postgres user=${APP_DB_USER:-commerceos_app} password=${APP_DB_PASSWORD:?APP_DB_PASSWORD is required} dbname=${POSTGRES_DB:-commerceos} port=5432 sslmode=disable"
       NATS_URL: nats://nats:4222
       HTTP_PORT: ${HTTP_PORT:-8080}
@@ -237,6 +239,7 @@ services:
     logging: *default-logging
     networks:
       - commerceos
+      - ocr
       - minio
       - database
     dns:
@@ -248,6 +251,7 @@ services:
       createbuckets:
         condition: service_completed_successfully
     environment:
+      OCR_URL: ${OCR_URL-http://ocrd:8090}
       DB_DSN: "host=postgres user=${APP_DB_USER:-commerceos_app} password=${APP_DB_PASSWORD:?APP_DB_PASSWORD is required} dbname=${POSTGRES_DB:-commerceos} port=5432 sslmode=disable"
       INTEGRATIONS_ENCRYPTION_SECRET: ${INTEGRATIONS_ENCRYPTION_SECRET:?INTEGRATIONS_ENCRYPTION_SECRET is required}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
@@ -265,6 +269,50 @@ services:
     volumes:
       - media_uploads:/data/uploads
     command: [ "/scheduler" ]
+
+  # Reads scans and photos of incoming documents (Tesseract, Poppler) and
+  # renders page previews. Optional: without it (and OCR_URL on backend and
+  # scheduler) documents are read from e-invoices and PDF text only. It is
+  # only on the internal "ocr" network: no internet, no published port.
+  ocrd:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.ocrd
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      # Photos and short scans are also read by RapidOCR (ocr-rapid below);
+      # when it is down, Tesseract is used alone.
+      RAPIDOCR_URL: http://ocr-rapid:8091
+      OCR_LANGUAGES: nld+eng+por
+    networks:
+      - ocr
+    read_only: true
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test: [ "CMD", "/usr/local/bin/ocrd", "-healthcheck" ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # A second OCR engine (RapidOCR: PP-OCR models on ONNX Runtime) that reads
+  # phone photos of till receipts better. Only ocrd talks to it; the models
+  # are in the image, so it needs no internet.
+  ocr-rapid:
+    build:
+      context: ./ocr-rapid
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - ocr
+    read_only: true
+    healthcheck:
+      test: [ "CMD", "python", "/app/main.py", "-healthcheck" ]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
 
   frontend:
     build:
@@ -333,5 +381,8 @@ networks:
   minio:
     external: true
   commerceos:
+  # The OCR services' network: internal, so they cannot reach the internet.
+  ocr:
+    internal: true
   database:
     external: true

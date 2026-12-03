@@ -60,3 +60,12 @@ func TestLoad_s3UseSSLDefaultsFalseForAnyNonTrueValue(t *testing.T) {
 
 	assert.False(t, cfg.S3UseSSL)
 }
+
+func TestLoad_ocrURLIsOptional(t *testing.T) {
+	setRequiredEnv(t)
+	t.Setenv("OCR_URL", "")
+	assert.Empty(t, Load().OCRURL, "without it documents are read from e-invoices and PDF text only")
+
+	t.Setenv("OCR_URL", "http://ocrd:8090")
+	assert.Equal(t, "http://ocrd:8090", Load().OCRURL)
+}
