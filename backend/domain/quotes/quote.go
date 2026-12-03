@@ -92,10 +92,15 @@ type Quote struct {
 	LayoutID *string
 	// SentAt is when the quote last went to its customer (read from its
 	// sends); nil when it never did.
-	SentAt    *time.Time
-	CreatedBy string
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	SentAt *time.Time
+	// Answer is the customer's online answer ("" while none), and
+	// LinkExpiresAt when its online link runs out (nil without one); both
+	// read from its online answering (see Online).
+	Answer        Answer
+	LinkExpiresAt *time.Time
+	CreatedBy     string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 // Input is a quote's editable content -- what both creating and saving
@@ -125,6 +130,9 @@ func NewQuote(tenantID string, in Input, createdBy string, now time.Time) (*Quot
 // Revise replaces the quote's content; on an invalid input the quote is
 // left as it was.
 func (q *Quote) Revise(in Input, now time.Time) error {
+	if q.Answer != "" {
+		return ErrQuoteAnswered
+	}
 	ref := strings.TrimSpace(in.ReferenceText)
 	date := q.QuoteDate
 	if in.QuoteDate != nil {

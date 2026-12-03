@@ -95,6 +95,22 @@
           "messageOne": "1 event is al {{hours}} uur niet verwerkt. Neem contact op met support als dit blijft gebeuren."
         }
       }
+    },
+    "quotes": {
+      "quote": {
+        "accepted": {
+          "title": "Offerte {{number}} geaccepteerd",
+          "message": "De klant heeft de offerte online geaccepteerd en ondertekend."
+        },
+        "rejected": {
+          "title": "Offerte {{number}} afgewezen",
+          "message": "De klant heeft de offerte online afgewezen."
+        },
+        "order_failed": {
+          "title": "Geen order gemaakt van offerte {{number}}",
+          "message": "De offerte is geaccepteerd, maar de verkooporder kon niet worden gemaakt: {{error}}"
+        }
+      }
     }
   }
 }

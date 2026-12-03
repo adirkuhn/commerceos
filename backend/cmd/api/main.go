@@ -26,7 +26,6 @@ import (
 	geninventory "github.com/adirkuhn/commerceos/api/inventory"
 	geninvoices "github.com/adirkuhn/commerceos/api/invoices"
 	genlayouts "github.com/adirkuhn/commerceos/api/layouts"
-	genworkflows "github.com/adirkuhn/commerceos/api/workflows"
 	genledger "github.com/adirkuhn/commerceos/api/ledger"
 	genmessagecenter "github.com/adirkuhn/commerceos/api/messagecenter"
 	genmoneybird "github.com/adirkuhn/commerceos/api/moneybird"
@@ -39,6 +38,7 @@ import (
 	genprocurement "github.com/adirkuhn/commerceos/api/procurement"
 	genpromotions "github.com/adirkuhn/commerceos/api/promotions"
 	genpurchaseplanning "github.com/adirkuhn/commerceos/api/purchaseplanning"
+	genquoteonline "github.com/adirkuhn/commerceos/api/quoteonline"
 	genquotes "github.com/adirkuhn/commerceos/api/quotes"
 	genreports "github.com/adirkuhn/commerceos/api/reports"
 	genreviews "github.com/adirkuhn/commerceos/api/reviews"
@@ -56,6 +56,7 @@ import (
 	gentheme "github.com/adirkuhn/commerceos/api/theme"
 	genweightportions "github.com/adirkuhn/commerceos/api/weightportions"
 	genwhatsapp "github.com/adirkuhn/commerceos/api/whatsapp"
+	genworkflows "github.com/adirkuhn/commerceos/api/workflows"
 	appsettings "github.com/adirkuhn/commerceos/application/settings"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
@@ -68,15 +69,14 @@ import (
 	customershandler "github.com/adirkuhn/commerceos/infrastructure/handlers/customers"
 	dashboardhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/dashboard"
 	deadlettershandler "github.com/adirkuhn/commerceos/infrastructure/handlers/deadletters"
+	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
 	emailintegrationhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/emailintegration"
 	fxhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/fx"
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/iam"
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/integrations"
 	inventoryhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/inventory"
-	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
 	layoutshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/layouts"
-	workflowshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/workflows"
 	messagecenterhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/messagecenter"
 	moneybirdhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/moneybird"
 	newsletterhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/newsletter"
@@ -88,6 +88,7 @@ import (
 	procurementhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/procurement"
 	promotionshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/promotions"
 	purchaseplanninghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/purchaseplanning"
+	quoteonlinehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/quoteonline"
 	quoteshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/quotes"
 	reportshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/reports"
 	reviewshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/reviews"
@@ -106,6 +107,7 @@ import (
 	webhookshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/webhooks"
 	weightportionshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/weightportions"
 	whatsapphandler "github.com/adirkuhn/commerceos/infrastructure/handlers/whatsapp"
+	workflowshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/workflows"
 	"github.com/adirkuhn/commerceos/infrastructure/lm2license"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/noop"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/smtp"
@@ -121,6 +123,11 @@ import (
 // buildFileStorage selects the pms.FileStorage adapter per cfg.StorageDriver.
 // Kept out of infrastructure/handlers/pms so that package stays storage-
 // implementation-agnostic (it only depends on the domain port).
+// quoteAnswerRequests is how many requests one IP may make to the public
+// quote answering page a minute: enough to read, download and answer,
+// too few to guess links.
+const quoteAnswerRequests = 30
+
 func buildFileStorage(cfg config.Config) pmsDomain.FileStorage {
 	switch cfg.StorageDriver {
 	case "s3":
@@ -535,7 +542,8 @@ func main() {
 			Host: cfg.SMTPHost, Port: cfg.SMTPPort, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, From: cfg.SMTPFrom,
 		})
 	}
-	documentsService := dochttp.NewService(db, outboxRepo, dochttp.NewMailer(db, cfg.IntegrationsEncryptionSecret, documentsPlatformEmail))
+	documentsService := dochttp.NewService(db, outboxRepo, dochttp.NewMailer(db, cfg.IntegrationsEncryptionSecret, documentsPlatformEmail), cfg.FrontendBaseURL).
+		WithQuoteOrders(quoteshandler.NewConvertUseCase(db, outboxRepo))
 	invoicehandler.Register(invoicesGroup, db, outboxRepo, documentsService, fileStorage)
 
 	// Document layouts: how invoices and quotes look; a setting, not gated.
@@ -765,6 +773,17 @@ func main() {
 		SilenceServersWarning: true,
 	}))
 	quoteshandler.Register(quotesGroup, db, outboxRepo, documentsService)
+
+	// The page where a customer answers a quote online is public, like
+	// the scanner claim: the link's token is its only credential, so it
+	// gets its own /api/v1 group without the JWT, rate limited per IP.
+	quoteonlineSpec, err := genquoteonline.GetSpec()
+	if err != nil {
+		log.Fatalf("quoteonline: load openapi spec: %v", err)
+	}
+	quoteonlineGroup := r.Group("/api/v1")
+	quoteonlineGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(quoteonlineSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
+	quoteonlinehandler.Register(quoteonlineGroup, documentsService, middleware.NewIPRateLimiter(quoteAnswerRequests, time.Minute))
 
 	themeSpec, err := gentheme.GetSpec()
 	if err != nil {

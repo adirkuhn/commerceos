@@ -23,6 +23,7 @@ vi.mock('../../pricelist/api', () => ({ listPriceList: vi.fn(), setAutomaticCost
 vi.mock('../quotesApi', () => ({
   listQuotes: vi.fn(), getQuote: vi.fn(), createQuote: vi.fn(), updateQuote: vi.fn(), deleteQuote: vi.fn(), finaliseQuote: vi.fn(),
   checkQuoteStock: vi.fn(), convertQuote: vi.fn(), listQuoteSends: vi.fn(async () => []), bulkQuotes: vi.fn(), bulkQuotePdfs: vi.fn(),
+  quoteAnswering: vi.fn(async () => ({ status: 'final', signing: false, shop_signs_first: false, link_expires_at: null, answer: null, answered_at: null, shop_signer: null, customer_signer: null, reject_reason: '' })),
 }))
 vi.mock('../../search/api', () => ({ globalSearch: vi.fn(async () => ({
   products: [], suppliers: [], sales_orders: [], customers: [{ id: 'c-1', first_name: 'Ana', last_name: 'Souza', email: 'ana@sabor.nl' }],
@@ -50,7 +51,7 @@ function toSaved(id: string, number: number | null, input: QuoteInput): SavedQuo
     quote_date: input.quote_date ?? '2026-10-23', valid_until: input.valid_until, prices_include_tax: input.prices_include_tax,
     customer: input.customer_id ? { id: input.customer_id, name: 'Ana Souza', email: '' } : null, currency_code: input.currency_code ?? '',
     discount_basis_points: input.discount_basis_points, line_count: lines.length,
-    total_minor_units: lines.reduce((s, l) => s + l.line_total_minor_units, 0), sent_at: null, created_at: '2026-10-23T10:00:00Z', updated_at: '2026-10-23T10:00:00Z', lines,
+    total_minor_units: lines.reduce((s, l) => s + l.line_total_minor_units, 0), sent_at: null, status: 'final', created_at: '2026-10-23T10:00:00Z', updated_at: '2026-10-23T10:00:00Z', lines,
   }
 }
 

@@ -121,6 +121,16 @@ type Deps struct {
 	QuoteSends docsend.Repository
 	// OrderSends keeps how order confirmations were sent; nil sends none.
 	OrderSends docsend.Repository
+	// QuoteOnline keeps quotes' online answering; nil answers none.
+	QuoteOnline quotes.OnlineRepository
+	// Notifier tells the shop a quote was answered.
+	Notifier notifier
+	// QuoteOrders makes a sales order of an accepted quote when its
+	// workflow says so.
+	QuoteOrders quoteOrderer
+	// OnlineURL is the address customers open quotes at (the frontend's);
+	// a link is OnlineURL/q/{token}.
+	OnlineURL string
 	// EInvoice writes an invoice's UBL file.
 	EInvoice EInvoicer
 	Renderer Renderer
@@ -135,6 +145,14 @@ type Deps struct {
 type Service struct{ d Deps }
 
 func NewService(d Deps) *Service { return &Service{d: d} }
+
+// WithQuoteOrders is the service making sales orders of accepted quotes
+// with o (a quote's workflow decides whether it does).
+func (s *Service) WithQuoteOrders(o quoteOrderer) *Service {
+	d := s.d
+	d.QuoteOrders = o
+	return &Service{d: d}
+}
 
 // File is a rendered document.
 type File struct {
@@ -337,6 +355,17 @@ func (s *Service) quoteDocument(ctx context.Context, id string) (documents.Docum
 	}
 	d := documents.FromQuote(*q, lines, to, lang, sender)
 	d.RecipientEmail = email
+	if q.Answer == quotes.Accepted {
+		o, err := s.quoteOnline(ctx, id)
+		if err != nil {
+			return documents.Document{}, err
+		}
+		// Signatures lists the shop's first, when it signed.
+		for i, sig := range o.Signatures() {
+			d.Signatures = append(d.Signatures, documents.Signature{Name: sig.Name, Email: sig.Email, Image: sig.Image,
+				IP: sig.IP, UserAgent: sig.UserAgent, SignedAt: sig.SignedAt, Shop: i == 0 && o.Shop != nil})
+		}
+	}
 	return d, nil
 }
 

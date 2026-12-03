@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/adirkuhn/commerceos/domain/quotes"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -21,6 +22,8 @@ type ListQuotesInput struct {
 	Search  string
 	// Drafts nil lists every quote; true only drafts, false only final ones.
 	Drafts *bool
+	// Status nil lists every quote; else those standing at it now.
+	Status *quotes.Status
 }
 
 type ListQuotesResult struct {
@@ -46,6 +49,9 @@ func (uc *ListQuotesUseCase) Execute(ctx context.Context, in ListQuotesInput) (*
 	}
 	perPage = min(perPage, maxPerPage)
 	filter := quotes.ListFilter{Search: strings.TrimSpace(in.Search), Drafts: in.Drafts, Limit: perPage, Offset: (page - 1) * perPage}
+	if in.Status != nil {
+		filter.Status, filter.Now = in.Status, time.Now().UTC()
+	}
 
 	var result ListQuotesResult
 	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {

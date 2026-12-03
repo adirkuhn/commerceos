@@ -82,6 +82,10 @@ type documentsUC interface {
 	SendDocument(ctx context.Context, kind appdocuments.SendKind, id string, in docsend.Request) (*docsend.Send, error)
 	DocumentSends(ctx context.Context, kind appdocuments.SendKind, id string) ([]docsend.Send, error)
 	CancelDocumentSend(ctx context.Context, kind appdocuments.SendKind, id, sendID string) (*docsend.Send, error)
+	QuoteOnlineEmail(ctx context.Context, id string) (*appdocuments.DocumentEmail, error)
+	QuoteAnswering(ctx context.Context, id string) (*appdocuments.QuoteAnswering, error)
+	SignQuoteAsShop(ctx context.Context, id, name, signature string) (*appdocuments.QuoteAnswering, error)
+	PreviewQuote(ctx context.Context, id string) (*appdocuments.PublicQuote, error)
 }
 
 // bulkUC runs one action over many quotes (application/quotebulk).
@@ -103,12 +107,8 @@ var _ genquotes.ServerInterface = (*Handler)(nil)
 // authenticated role may work quotes (owner's call, 2026-10-23).
 func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository, docs documentsUC) {
 	repo := repositories.NewQuoteRepo(db)
-	customerRepo := repositories.NewCustomerRepo(db)
-	customers := appcustomers.NewGetCustomerUseCase(db, customerRepo)
-	shippingAddresses := appcustomers.NewListShippingAddressesUseCase(appcustomers.ShippingAddressDeps{
-		DB: db, Customers: customerRepo, Addresses: repositories.NewCustomerShippingAddressRepo(db), Outbox: outboxRepo,
-	})
 	get, del := appquotes.NewGetQuoteUseCase(db, repo), appquotes.NewDeleteQuoteUseCase(db, repo, outboxRepo)
+	customers, _ := customerReaders(db, outboxRepo)
 	finalise := appquotes.NewFinaliseQuoteUseCase(db, repo, outboxRepo)
 	genquotes.RegisterHandlers(rg, NewHandler(UseCases{
 		Create:    appquotes.NewCreateQuoteUseCase(db, repo, customers, outboxRepo),
@@ -121,12 +121,25 @@ func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository, docs do
 		Bulk:      quotebulk.New(get, finalise, del, docs),
 		CheckStock: appquotes.NewCheckQuoteStockUseCase(db, repo,
 			appinventory.NewAllocateSaleStockUseCase(db, repositories.NewStockMovementRepo(db), repositories.NewBatchRepo(db), outboxRepo)),
-		Convert: appquotes.NewConvertQuoteToSalesOrderUseCase(db, appquotes.ConvertQuoteDeps{
-			Quotes: repo, Catalog: pmshandler.NewListPriceListUseCase(db), Customers: customers, ShippingAddresses: shippingAddresses,
-			Orders: omshandler.NewCreateSalesOrderUseCase(db, outboxRepo), Outbox: outboxRepo, Now: time.Now,
-			VATCodes: appbookkeeping.NewListVATCodesUseCase(db, repositories.NewVATCodeRepo(db)),
-		}),
+		Convert: NewConvertUseCase(db, outboxRepo),
 	}))
+}
+
+func customerReaders(db *gorm.DB, outboxRepo outbox.Repository) (*appcustomers.GetCustomerUseCase, *appcustomers.ListShippingAddressesUseCase) {
+	customerRepo := repositories.NewCustomerRepo(db)
+	return appcustomers.NewGetCustomerUseCase(db, customerRepo), appcustomers.NewListShippingAddressesUseCase(appcustomers.ShippingAddressDeps{
+		DB: db, Customers: customerRepo, Addresses: repositories.NewCustomerShippingAddressRepo(db), Outbox: outboxRepo,
+	})
+}
+
+// NewConvertUseCase makes sales orders of quotes, on the real adapters.
+func NewConvertUseCase(db *gorm.DB, outboxRepo outbox.Repository) *appquotes.ConvertQuoteToSalesOrderUseCase {
+	customers, shippingAddresses := customerReaders(db, outboxRepo)
+	return appquotes.NewConvertQuoteToSalesOrderUseCase(db, appquotes.ConvertQuoteDeps{
+		Quotes: repositories.NewQuoteRepo(db), Catalog: pmshandler.NewListPriceListUseCase(db), Customers: customers, ShippingAddresses: shippingAddresses,
+		Orders: omshandler.NewCreateSalesOrderUseCase(db, outboxRepo), Outbox: outboxRepo, Now: time.Now,
+		VATCodes: appbookkeeping.NewListVATCodesUseCase(db, repositories.NewVATCodeRepo(db)),
+	})
 }
 
 func (h *Handler) ListQuotes(c *gin.Context, params genquotes.ListQuotesParams) {
@@ -141,6 +154,10 @@ func (h *Handler) ListQuotes(c *gin.Context, params genquotes.ListQuotesParams) 
 		in.Search = *params.Search
 	}
 	in.Drafts = params.Drafts
+	if params.Status != nil {
+		st := quotes.Status(*params.Status)
+		in.Status = &st
+	}
 	result, err := h.uc.List.Execute(c.Request.Context(), in)
 	if err := mapError(c, err); err != nil {
 		return
@@ -315,7 +332,7 @@ func toGenSummary(s quotes.Summary) genquotes.QuoteSummary {
 		QuoteDate: openapi_types.Date{Time: s.QuoteDate}, ValidUntil: genDate(s.ValidUntil), Customer: toGenCustomer(s.Customer),
 		CurrencyCode:        s.CurrencyCode,
 		DiscountBasisPoints: s.DiscountBasisPoints, LineCount: s.LineCount, TotalMinorUnits: s.TotalMinorUnits,
-		SentAt: s.SentAt, CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt,
+		SentAt: s.SentAt, Status: genquotes.QuoteStatus(s.Status(time.Now())), CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt,
 	}
 }
 
@@ -333,7 +350,7 @@ func toGenQuote(q *quotes.Quote) genquotes.Quote {
 		Customer:            toGenCustomer(q.Customer),
 		CurrencyCode:        q.CurrencyCode,
 		DiscountBasisPoints: q.DiscountBasisPoints, LineCount: len(q.Lines), TotalMinorUnits: q.Total(),
-		SentAt: q.SentAt, CreatedAt: q.CreatedAt, UpdatedAt: q.UpdatedAt, Lines: lines, LayoutId: q.LayoutID,
+		SentAt: q.SentAt, Status: genquotes.QuoteStatus(q.Status(time.Now())), CreatedAt: q.CreatedAt, UpdatedAt: q.UpdatedAt, Lines: lines, LayoutId: q.LayoutID,
 	}
 }
 
@@ -383,7 +400,10 @@ func mapError(c *gin.Context, err error) error {
 		errors.Is(err, quotes.ErrLineUnavailable), errors.Is(err, quotes.ErrNothingToOrder),
 		errors.Is(err, quotes.ErrAlreadyFinal), errors.Is(err, quotes.ErrEmptyQuote), errors.Is(err, quotes.ErrQuoteIsDraft),
 		errors.Is(err, layouts.ErrNotFound), errors.Is(err, layouts.ErrWrongKind), errors.Is(err, omsDomain.ErrEmptyLineItems),
-		errors.Is(err, ledger.ErrNotRevenue), errors.Is(err, bulk.ErrEmpty), errors.Is(err, bulk.ErrTooMany), errors.Is(err, bulk.ErrNoPDF):
+		errors.Is(err, ledger.ErrNotRevenue), errors.Is(err, bulk.ErrEmpty), errors.Is(err, bulk.ErrTooMany), errors.Is(err, bulk.ErrNoPDF),
+		errors.Is(err, quotes.ErrQuoteAnswered), errors.Is(err, quotes.ErrSigningOff), errors.Is(err, quotes.ErrShopSignsFirst),
+		errors.Is(err, quotes.ErrSignerName), errors.Is(err, quotes.ErrSignerEmail), errors.Is(err, quotes.ErrSignature),
+		errors.Is(err, quotes.ErrRejectReason):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	default:
 		log.Printf("quotes: unhandled error: %v", err)

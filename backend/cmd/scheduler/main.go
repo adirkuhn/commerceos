@@ -406,7 +406,7 @@ func main() {
 	if cfg.SMTPHost != "" {
 		documentsEmail = smtp.NewClient(smtp.Config{Host: cfg.SMTPHost, Port: cfg.SMTPPort, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, From: cfg.SMTPFrom})
 	}
-	documentsUC := dochttp.NewService(db, outboxRepo, dochttp.NewMailer(db, cfg.IntegrationsEncryptionSecret, documentsEmail))
+	documentsUC := dochttp.NewService(db, outboxRepo, dochttp.NewMailer(db, cfg.IntegrationsEncryptionSecret, documentsEmail), cfg.FrontendBaseURL)
 	jobRunners[schedulerDomain.JobRecurringInvoices] = schedulerapp.NewRunRecurringInvoicesUseCase(invoicehandler.NewService(db, outboxRepo), documentsUC)
 	// Payment reminders: daily, as the shop, by each invoice's workflow.
 	jobRunners[schedulerDomain.JobInvoiceReminders] = schedulerapp.NewRunInvoiceRemindersUseCase(invoicehandler.NewService(db, outboxRepo), documentsUC)

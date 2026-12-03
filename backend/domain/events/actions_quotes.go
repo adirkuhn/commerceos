@@ -18,4 +18,12 @@ var (
 		"A final B2B quote's email was planned for later (to whom is not recorded). data: number.")
 	QuoteSendCancelled = defineAction("quotes.quote.send_cancelled",
 		"A planned email of a B2B quote was cancelled before it went out. data: number.")
+	QuoteLinkCreated = defineAction("quotes.quote.link_created",
+		"A B2B quote got a new link to be answered online (replacing any earlier one; the link itself is not recorded). data: number, expires_at.")
+	QuoteShopSigned = defineAction("quotes.quote.shop_signed",
+		"The shop signed a B2B quote before sending it (who signed is not recorded). data: number.")
+	QuoteAccepted = defineAction("quotes.quote.accepted",
+		"The customer accepted a B2B quote online with a signature (who signed is not recorded). data: number.")
+	QuoteRejected = defineAction("quotes.quote.rejected",
+		"The customer declined a B2B quote online (their reason is not recorded). data: number.")
 )

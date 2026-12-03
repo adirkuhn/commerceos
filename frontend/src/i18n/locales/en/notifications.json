@@ -95,6 +95,22 @@
           "messageOne": "1 event has not been processed for {{hours}} hours. Contact support if this keeps happening."
         }
       }
+    },
+    "quotes": {
+      "quote": {
+        "accepted": {
+          "title": "Quote {{number}} accepted",
+          "message": "The customer accepted the quote online and signed it."
+        },
+        "rejected": {
+          "title": "Quote {{number}} declined",
+          "message": "The customer declined the quote online."
+        },
+        "order_failed": {
+          "title": "No order made of quote {{number}}",
+          "message": "The quote was accepted, but its sales order could not be made: {{error}}"
+        }
+      }
     }
   }
 }

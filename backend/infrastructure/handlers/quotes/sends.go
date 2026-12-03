@@ -22,7 +22,7 @@ func (h *Handler) SendQuote(c *gin.Context, id genquotes.Id) {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 		return
 	}
-	in := docsend.Request{Method: docsend.Method(req.Method), ScheduledFor: req.ScheduledFor}
+	in := docsend.Request{Method: docsend.Method(req.Method), ScheduledFor: req.ScheduledFor, Online: flag(req.Online)}
 	if req.Recipients != nil {
 		in.Recipients = *req.Recipients
 	}
@@ -67,8 +67,16 @@ func (h *Handler) CancelQuoteSend(c *gin.Context, id genquotes.Id, sendID string
 	c.JSON(http.StatusOK, genquotes.QuoteSendResponse{Data: &data})
 }
 
-func (h *Handler) GetQuoteEmail(c *gin.Context, id genquotes.Id) {
-	e, err := h.uc.Documents.DocumentEmail(c.Request.Context(), appdocuments.SendQuote, id.String())
+func (h *Handler) GetQuoteEmail(c *gin.Context, id genquotes.Id, params genquotes.GetQuoteEmailParams) {
+	email := func() (*appdocuments.DocumentEmail, error) {
+		return h.uc.Documents.DocumentEmail(c.Request.Context(), appdocuments.SendQuote, id.String())
+	}
+	if flag(params.Online) {
+		email = func() (*appdocuments.DocumentEmail, error) {
+			return h.uc.Documents.QuoteOnlineEmail(c.Request.Context(), id.String())
+		}
+	}
+	e, err := email()
 	if err != nil {
 		sendFail(c, err)
 		return
@@ -165,7 +173,7 @@ func sendFail(c *gin.Context, err error) {
 
 func toGenSend(s docsend.Send) genquotes.QuoteSend {
 	out := genquotes.QuoteSend{Id: s.ID, Method: genquotes.QuoteSendMethod(s.Method), ScheduledFor: s.ScheduledFor, SentAt: s.SentAt,
-		CancelledAt: s.CancelledAt, Waiting: s.Waiting(), CreatedAt: s.CreatedAt}
+		CancelledAt: s.CancelledAt, Waiting: s.Waiting(), CreatedAt: s.CreatedAt, Online: &s.Online}
 	if len(s.Recipients) > 0 {
 		r := s.Recipients
 		out.Recipients = &r

@@ -51,6 +51,7 @@ export function WorkflowsSection({ workflowId }: { workflowId?: string }) {
       <WorkflowEditor token={token ?? ''} workflow={editing ?? null} standardTexts={standard.standard_payment_texts}
         standardReminders={{ subjects: standard.standard_reminder_subjects ?? {}, texts: standard.standard_reminder_texts ?? {} }}
         standardEmail={{ subjects: standard.standard_email_subjects ?? {}, texts: standard.standard_email_texts ?? {} }}
+        standardQuoteEmail={{ subjects: standard.standard_quote_email_subjects ?? {}, texts: standard.standard_quote_email_texts ?? {} }}
         onSaved={() => { load(); navigate(WORKFLOWS_PATH) }} onBack={() => navigate(WORKFLOWS_PATH)} />
     )
   }

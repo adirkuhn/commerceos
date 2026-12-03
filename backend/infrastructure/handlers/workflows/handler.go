@@ -182,6 +182,16 @@ func bind(c *gin.Context) (workflows.Input, bool) {
 	if s := req.EmailTexts; s != nil {
 		in.EmailBodies = fromTexts(s.En, s.Nl, s.PtBR)
 	}
+	if q := req.Quotes; q != nil {
+		in.Quotes = &workflows.QuoteSettings{Signing: q.Signing, LinkDays: q.LinkDays, ShopSignsFirst: q.ShopSignsFirst,
+			AutoOrder: q.AutoOrder, OrderWarehouseID: q.OrderWarehouseId}
+	}
+	if s := req.QuoteEmailSubjects; s != nil {
+		in.QuoteEmailSubjects = fromTexts(s.En, s.Nl, s.PtBR)
+	}
+	if s := req.QuoteEmailTexts; s != nil {
+		in.QuoteEmailBodies = fromTexts(s.En, s.Nl, s.PtBR)
+	}
 	return in, true
 }
 
@@ -234,8 +244,21 @@ func toEmailTexts(texts map[string]string) genworkflows.EmailTexts {
 	return out
 }
 
+func toQuoteEmailTexts(texts map[string]string) genworkflows.QuoteEmailTexts {
+	var out genworkflows.QuoteEmailTexts
+	out.En, out.Nl, out.PtBR = byLanguage(texts)
+	return out
+}
+
+// standardQuoteTexts is a standard workflow's quote email text of each
+// language.
+func standardQuoteTexts(text func(workflows.Workflow, string) string) map[string]string {
+	std := workflows.Standard("")
+	return standardTexts(func(lang string) string { return text(std, lang) })
+}
+
 func toGen(w workflows.Workflow) genworkflows.Workflow {
-	r := w.Reminders
+	r, q := w.Reminders, w.Quotes
 	return genworkflows.Workflow{Id: w.ID, Name: w.Name, PaymentTermDays: w.PaymentTermDays, NumberFormat: string(w.NumberFormat), PaymentTexts: toTexts(w.PaymentTexts),
 		StandardPaymentTexts: toTexts(standardTexts(workflows.StandardPaymentText)),
 		Reminders:            genworkflows.Reminders{On: r.On, FirstAfterDays: r.FirstAfterDays, RepeatDays: r.RepeatDays, Max: r.Max},
@@ -245,7 +268,12 @@ func toGen(w workflows.Workflow) genworkflows.Workflow {
 		EmailSubjects:            toEmailTexts(w.EmailSubjects), EmailTexts: toEmailTexts(w.EmailBodies),
 		StandardEmailSubjects: toEmailTexts(standardTexts(workflows.StandardEmailSubject)),
 		StandardEmailTexts:    toEmailTexts(standardTexts(workflows.StandardEmailBody)),
-		IsDefault:             w.IsDefault, CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt}
+		Quotes: genworkflows.QuoteSettings{Signing: q.Signing, LinkDays: q.LinkDays, ShopSignsFirst: q.ShopSignsFirst,
+			AutoOrder: q.AutoOrder, OrderWarehouseId: q.OrderWarehouseID},
+		QuoteEmailSubjects: toQuoteEmailTexts(w.QuoteEmailSubjects), QuoteEmailTexts: toQuoteEmailTexts(w.QuoteEmailBodies),
+		StandardQuoteEmailSubjects: toQuoteEmailTexts(standardQuoteTexts(workflows.Workflow.QuoteEmailSubject)),
+		StandardQuoteEmailTexts:    toQuoteEmailTexts(standardQuoteTexts(workflows.Workflow.QuoteEmailBody)),
+		IsDefault:                  w.IsDefault, CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt}
 }
 
 func fail(c *gin.Context, err error) {
@@ -256,7 +284,8 @@ func fail(c *gin.Context, err error) {
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
 	case errors.Is(err, workflows.ErrNameRequired), errors.Is(err, workflows.ErrNameTooLong), errors.Is(err, workflows.ErrInvalidPaymentTerm),
 		errors.Is(err, workflows.ErrInvalidLanguage), errors.Is(err, workflows.ErrTextTooLong), errors.Is(err, workflows.ErrUnknownPlaceholder),
-		errors.Is(err, workflows.ErrInvalidNumberFormat), errors.Is(err, workflows.ErrInvalidReminders), errors.Is(err, workflows.ErrSubjectTooLong):
+		errors.Is(err, workflows.ErrInvalidNumberFormat), errors.Is(err, workflows.ErrInvalidReminders), errors.Is(err, workflows.ErrSubjectTooLong),
+		errors.Is(err, workflows.ErrInvalidQuoteLinkDays), errors.Is(err, workflows.ErrQuoteOrderWarehouse):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	default:
 		log.Printf("workflows: %v", err)

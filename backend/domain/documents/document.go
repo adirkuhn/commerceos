@@ -103,6 +103,20 @@ type Document struct {
 	// Payable: the document asks to be paid (an invoice, not a credit note
 	// or a quote), so the payment details are printed.
 	Payable bool
+	// Signatures close a signed quote on a page of their own: who signed,
+	// when and from where.
+	Signatures []Signature
+}
+
+// Signature is a signature printed on a signed document.
+type Signature struct {
+	Name, Email string
+	// Image is the PNG drawn.
+	Image         []byte
+	IP, UserAgent string
+	SignedAt      time.Time
+	// Shop: signed for the shop, not by the customer.
+	Shop bool
 }
 
 // SenderFrom is the shop's company profile as printed.

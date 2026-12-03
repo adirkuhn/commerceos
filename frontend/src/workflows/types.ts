@@ -27,6 +27,25 @@ export interface Reminders {
   max: number
 }
 
+/** The values a quote's online email can name. */
+export const QUOTE_PLACEHOLDERS = ['quote_number', 'quote_date', 'valid_until', 'amount', 'company', 'customer', 'link'] as const
+export type QuotePlaceholder = typeof QUOTE_PLACEHOLDERS[number]
+
+/** How a workflow's quotes are answered online. */
+export interface QuoteSettings {
+  /** The customer can accept (with a signature) or decline through a link in the quote's email. */
+  signing: boolean
+  /** How long that link stays valid. */
+  link_days: number
+  /** The shop may sign before sending; shown once the customer signed. */
+  shop_signs_first: boolean
+  /** An accepted quote becomes a sales order, with its stock from order_warehouse_id. */
+  auto_order: boolean
+  order_warehouse_id: string | null
+}
+
+export const STANDARD_QUOTE_SETTINGS: QuoteSettings = { signing: false, link_days: 30, shop_signs_first: false, auto_order: false, order_warehouse_id: null }
+
 /** Off; when switched on, a week after the due date, then every two weeks, three in all. */
 export const STANDARD_REMINDERS: Reminders = { on: false, first_after_days: 7, repeat_days: 14, max: 3 }
 
@@ -50,6 +69,12 @@ export interface Workflow {
   email_texts?: PaymentTexts
   standard_email_subjects?: PaymentTexts
   standard_email_texts?: PaymentTexts
+  /** How its quotes are answered online, and the email they go with for it. */
+  quotes?: QuoteSettings
+  quote_email_subjects?: PaymentTexts
+  quote_email_texts?: PaymentTexts
+  standard_quote_email_subjects?: PaymentTexts
+  standard_quote_email_texts?: PaymentTexts
   is_default: boolean
   created_at: string
   updated_at: string
@@ -65,6 +90,9 @@ export interface WorkflowInput {
   reminder_texts?: PaymentTexts
   email_subjects?: PaymentTexts
   email_texts?: PaymentTexts
+  quotes?: QuoteSettings
+  quote_email_subjects?: PaymentTexts
+  quote_email_texts?: PaymentTexts
 }
 
 /** Numbers invoices 2026-0001, 2026-0002, … starting again each year. */

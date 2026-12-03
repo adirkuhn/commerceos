@@ -104,6 +104,8 @@ describe('WorkflowsSection', () => {
       name: 'Wholesale', payment_term_days: 45, number_format: '{year}-{number:4}', payment_texts: { nl: 'Betaal binnen 45 dagen, kenmerk {payment_reference}' },
       reminders: { on: false, first_after_days: 7, repeat_days: 14, max: 3 }, reminder_subjects: {}, reminder_texts: {},
       email_subjects: {}, email_texts: {},
+      quotes: { signing: false, link_days: 30, shop_signs_first: false, auto_order: false, order_warehouse_id: null },
+      quote_email_subjects: {}, quote_email_texts: {},
     }))
     expect(await screen.findByRole('heading', { name: 'Workflows' })).toBeInTheDocument()
   })

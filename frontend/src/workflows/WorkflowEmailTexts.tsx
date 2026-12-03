@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import { sampleWorkflowText } from './api'
-import { WORKFLOW_LANGUAGES, unknownPlaceholders, type PaymentTexts, type ReminderPlaceholder, type WorkflowLanguage } from './types'
+import { WORKFLOW_LANGUAGES, unknownPlaceholders, type PaymentTexts, type QuotePlaceholder, type ReminderPlaceholder, type WorkflowLanguage } from './types'
 
 const field = 'w-full px-3 py-1.5 text-xs rounded-lg bg-raised border border-line text-ink outline-none focus:ring-1 focus:ring-focus'
 const label = 'block text-2xs font-medium text-ink-4 mb-1'
@@ -19,8 +19,10 @@ export function WorkflowEmailTexts({ token, idPrefix, title, placeholders, sampl
   token: string
   idPrefix: string
   title: string
-  placeholders: readonly ReminderPlaceholder[]
-  sampleKind: 'payment' | 'reminder'
+  placeholders: readonly (ReminderPlaceholder | QuotePlaceholder)[]
+  // How the sample is filled in; null shows none (the email is not an
+  // invoice's).
+  sampleKind: 'payment' | 'reminder' | null
   labels: { insert: string; subject: string; text: string; sample: string }
   value: EmailTexts
   standard: EmailTexts
@@ -37,6 +39,7 @@ export function WorkflowEmailTexts({ token, idPrefix, title, placeholders, sampl
   const unknown = unknownPlaceholders(`${subject} ${text}`, placeholders)
 
   useEffect(() => {
+    if (sampleKind === null) return
     let live = true
     const timer = setTimeout(() => {
       Promise.all([sampleWorkflowText(token, subject, lang, sampleKind), sampleWorkflowText(token, text, lang, sampleKind)])
@@ -105,11 +108,13 @@ export function WorkflowEmailTexts({ token, idPrefix, title, placeholders, sampl
       {unknown.length > 0 && (
         <p role="alert" className="text-2xs text-danger">{t('unknown', { names: unknown.map(n => `{${n}}`).join(', ') })}</p>
       )}
-      <div className="rounded-lg bg-sunken px-3 py-2">
-        <p className="text-2xs font-medium text-ink-4 mb-1">{labels.sample}</p>
-        <p data-testid={`${idPrefix}-sample-subject`} className="text-xs font-semibold text-ink-2">{sample.subject}</p>
-        <p data-testid={`${idPrefix}-sample`} className="mt-1 text-xs text-ink-2 whitespace-pre-line">{sample.text}</p>
-      </div>
+      {sampleKind !== null && (
+        <div className="rounded-lg bg-sunken px-3 py-2">
+          <p className="text-2xs font-medium text-ink-4 mb-1">{labels.sample}</p>
+          <p data-testid={`${idPrefix}-sample-subject`} className="text-xs font-semibold text-ink-2">{sample.subject}</p>
+          <p data-testid={`${idPrefix}-sample`} className="mt-1 text-xs text-ink-2 whitespace-pre-line">{sample.text}</p>
+        </div>
+      )}
     </>
   )
 }

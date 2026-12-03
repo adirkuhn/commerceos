@@ -131,12 +131,15 @@
     "deleteMessage": "O rascunho é removido definitivamente.",
     "sent": "Enviado",
     "planned": "E-mail agendado",
-    "marked": "Marcado como enviado"
+    "marked": "Marcado como enviado",
+    "viewOnline": "Ver a página online"
   },
   "send": {
     "title": "Enviar orçamento {{reference}}",
     "manualText": "O orçamento fica registrado como enviado hoje; nada é enviado por e-mail.",
-    "failed": "Não foi possível enviar o orçamento."
+    "failed": "Não foi possível enviar o orçamento.",
+    "online": "Deixar o cliente aceitar ou recusar online",
+    "onlineHint": "O e-mail recebe um link para uma página onde o cliente assina para aceitar, ou recusa. Cada e-mail cria um novo link."
   },
   "sentBadge": "Enviado",
   "bulk": {
@@ -182,5 +185,39 @@
       "pdf_one": "{{count}} PDF baixado",
       "pdf_other": "{{count}} PDFs baixados"
     }
+  },
+  "status": {
+    "filter": "Status",
+    "all": "Todos os status",
+    "draft": "Rascunho",
+    "final": "Definitivo",
+    "sent": "Enviado",
+    "accepted": "Aceito",
+    "rejected": "Recusado",
+    "expired": "Expirado"
+  },
+  "online": {
+    "section": "Resposta online",
+    "linkUntil": "O link funciona até {{date}}.",
+    "noLink": "Ainda não enviado para resposta online.",
+    "shopSigned": "Assinado pela loja por {{name}} em {{date}}; aparece quando o cliente assinar.",
+    "customerSigned": "Aceito e assinado por {{name}} ({{email}}) em {{date}}.",
+    "rejected": "Recusado em {{date}}",
+    "signedPdf": "Abrir o orçamento assinado (PDF)",
+    "signAsShop": "Assinar pela loja",
+    "signTitle": "Assinar o orçamento pela loja",
+    "signText": "Sua assinatura aparece no orçamento quando o cliente também assinar.",
+    "signerName": "Nome de quem assina",
+    "signatureBox": "Desenhe a assinatura aqui",
+    "clear": "Limpar",
+    "drawFirst": "Desenhe uma assinatura primeiro.",
+    "signFailed": "Não foi possível salvar a assinatura.",
+    "cancel": "Cancelar",
+    "busy": "Salvando…",
+    "sign": "Assinar",
+    "previewTitle": "Página online",
+    "previewFailed": "Não foi possível mostrar a página online.",
+    "loading": "Carregando…",
+    "close": "Fechar"
   }
 }

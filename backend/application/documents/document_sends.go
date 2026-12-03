@@ -108,9 +108,23 @@ func (s *Service) SendDocument(ctx context.Context, kind SendKind, id string, in
 	if err != nil {
 		return nil, fmt.Errorf("sendDocument: %w", err)
 	}
+	if snd.Online {
+		if kind != SendQuote {
+			return nil, fmt.Errorf("sendDocument: %w", quotes.ErrSigningOff)
+		}
+		if _, _, err := s.onlineQuote(ctx, id); err != nil {
+			return nil, fmt.Errorf("sendDocument: %w", err)
+		}
+	}
 	if snd.Method == docsend.Email && !snd.Waiting() {
+		link := ""
+		if snd.Online {
+			if link, err = s.newQuoteLink(ctx, id); err != nil {
+				return nil, fmt.Errorf("sendDocument: %w", err)
+			}
+		}
 		to, _ := docsend.CleanRecipients(in.Recipients)
-		if err := s.emailDocument(ctx, d, to, in.Subject, in.Body); err != nil {
+		if err := s.emailDocument(ctx, d, to, in.Subject, in.Body, link); err != nil {
 			return nil, fmt.Errorf("sendDocument: %w", err)
 		}
 	}
@@ -197,7 +211,13 @@ func (s *Service) SendPlannedDocument(ctx context.Context, kind SendKind, id, se
 	if err != nil {
 		return fmt.Errorf("sendPlanned: %w", err)
 	}
-	if err := s.emailDocument(ctx, d, snd.Recipients, snd.Subject, snd.Body); err != nil {
+	link := ""
+	if snd.Online {
+		if link, err = s.newQuoteLink(ctx, id); err != nil {
+			return fmt.Errorf("sendPlanned: %w", err)
+		}
+	}
+	if err := s.emailDocument(ctx, d, snd.Recipients, snd.Subject, snd.Body, link); err != nil {
 		return fmt.Errorf("sendPlanned: %w", err)
 	}
 	snd.MarkSent(now)
@@ -241,11 +261,15 @@ func (s *Service) recordSend(ctx context.Context, k sendable, number string, snd
 		"number": number, "method": string(snd.Method), "planned": snd.ScheduledFor != nil})
 }
 
-// emailDocument emails the document to each address with its PDF.
-func (s *Service) emailDocument(ctx context.Context, d documents.Document, to []string, subject, body string) error {
+// emailDocument emails the document to each address with its PDF, and
+// the link to answer it online when there is one.
+func (s *Service) emailDocument(ctx context.Context, d documents.Document, to []string, subject, body, link string) error {
 	msg, err := checkSend(SendInput{To: firstOr(to), Subject: subject, Message: body})
 	if err != nil {
 		return err
+	}
+	if link != "" {
+		msg = withQuoteLink(msg, d, link)
 	}
 	pdf, err := s.render(ctx, d)
 	if err != nil {

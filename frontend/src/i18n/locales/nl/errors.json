@@ -634,5 +634,16 @@
   "BULK_TOO_MANY": "Selecteer er ten hoogste 200 tegelijk.",
   "BULK_NO_EMAIL": "Geen e-mailadres om het naar te sturen.",
   "BULK_NO_PDF": "Geen van de geselecteerde kon worden afgedrukt.",
-  "BULK_NOT_DRAFT": "Alleen een concept kan zo worden verwijderd."
+  "BULK_NOT_DRAFT": "Alleen een concept kan zo worden verwijderd.",
+  "DOCUMENT_SEND_ONLINE_BY_EMAIL": "Een link om online te antwoorden gaat alleen per e-mail.",
+  "QUOTE_ANSWERED": "De klant heeft deze offerte al beantwoord; hij kan niet meer veranderen.",
+  "QUOTE_LINK_NOT_FOUND": "Deze link is niet (meer) geldig.",
+  "QUOTE_REJECT_REASON": "De reden mag hoogstens 2000 tekens lang zijn.",
+  "QUOTE_SHOP_SIGNS_FIRST": "De workflow van deze offerte laat de winkel niet vooraf ondertekenen.",
+  "QUOTE_SIGNATURE": "Teken een handtekening.",
+  "QUOTE_SIGNER_EMAIL": "Vul een geldig e-mailadres in.",
+  "QUOTE_SIGNER_NAME": "Vul een naam in van hoogstens 120 tekens.",
+  "QUOTE_SIGNING_OFF": "Online beantwoorden staat uit in de workflow van deze offerte.",
+  "WORKFLOW_INVALID_QUOTE_LINK_DAYS": "Een online link van een offerte blijft 1 tot 365 dagen geldig.",
+  "WORKFLOW_QUOTE_ORDER_WAREHOUSE": "Kies het magazijn waaruit orders van geaccepteerde offertes hun voorraad halen."
 }

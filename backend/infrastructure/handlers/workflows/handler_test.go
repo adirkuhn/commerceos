@@ -96,6 +96,7 @@ func trade() *workflows.Workflow {
 		Reminders:        workflows.Reminders{On: true, ReminderSchedule: invoices.ReminderSchedule{FirstAfterDays: 5, RepeatDays: 10, Max: 2}},
 		ReminderSubjects: map[string]string{"nl": "Herinnering {invoice_number}"}, ReminderBodies: map[string]string{"en": "Still {unpaid}."},
 		EmailSubjects: map[string]string{"en": "Invoice {invoice_number}"}, EmailBodies: map[string]string{},
+		Quotes: workflows.StandardQuoteSettings, QuoteEmailSubjects: map[string]string{"nl": "Offerte {quote_number}"}, QuoteEmailBodies: map[string]string{},
 		CreatedAt: stamp, UpdatedAt: stamp}
 }
 
@@ -114,9 +115,31 @@ func TestCreateWorkflow(t *testing.T) {
 		"reminder_subjects":{"nl":"Herinnering {invoice_number}"},"reminder_texts":{"en":"Still {unpaid}."},
 		"standard_reminder_subjects":%s,"standard_reminder_texts":%s,
 		"email_subjects":{"en":"Invoice {invoice_number}"},"email_texts":{},"standard_email_subjects":%s,"standard_email_texts":%s,"is_default":false,
+		"quotes":{"signing":false,"link_days":30,"shop_signs_first":false,"auto_order":false,"order_warehouse_id":null},
+		"quote_email_subjects":{"nl":"Offerte {quote_number}"},"quote_email_texts":{},"standard_quote_email_subjects":%s,"standard_quote_email_texts":%s,
 		"created_at":"2026-12-01T09:00:00Z","updated_at":"2026-12-01T09:00:00Z"}}`,
 		std(workflows.StandardPaymentText), std(workflows.StandardReminderSubject), std(workflows.StandardReminderBody),
-		std(workflows.StandardEmailSubject), std(workflows.StandardEmailBody)), w.Body.String())
+		std(workflows.StandardEmailSubject), std(workflows.StandardEmailBody),
+		std(workflows.Standard("").QuoteEmailSubject), std(workflows.Standard("").QuoteEmailBody)), w.Body.String())
+}
+
+func TestCreateWorkflow_withQuotes(t *testing.T) {
+	s := &stub{out: trade()}
+
+	w := serve(t, s, http.MethodPost, "/api/v1/invoice-workflows", `{"name":"Trade","payment_term_days":30,"payment_texts":{},
+		"quotes":{"signing":true,"link_days":14,"shop_signs_first":true,"auto_order":true,"order_warehouse_id":"wh-1"},
+		"quote_email_subjects":{"nl":"Offerte {quote_number}"},"quote_email_texts":{"en":"See {link}"}}`)
+
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	wh := "wh-1"
+	assert.Equal(t, &workflows.QuoteSettings{Signing: true, LinkDays: 14, ShopSignsFirst: true, AutoOrder: true, OrderWarehouseID: &wh}, s.gotInput.Quotes)
+	assert.Equal(t, map[string]string{"nl": "Offerte {quote_number}"}, s.gotInput.QuoteEmailSubjects)
+	assert.Equal(t, map[string]string{"en": "See {link}"}, s.gotInput.QuoteEmailBodies)
+	assert.Equal(t, http.StatusBadRequest, serve(t, s, http.MethodPost, "/api/v1/invoice-workflows",
+		`{"name":"T","payment_term_days":1,"payment_texts":{},"quotes":{"signing":true,"link_days":400,"shop_signs_first":false,"auto_order":false,"order_warehouse_id":null}}`).Code,
+		"the contract bounds the link's days")
+	s.err = workflows.ErrQuoteOrderWarehouse
+	assert.Equal(t, http.StatusUnprocessableEntity, serve(t, s, http.MethodPost, "/api/v1/invoice-workflows", `{"name":"T","payment_term_days":1,"payment_texts":{}}`).Code)
 }
 
 func TestCreateWorkflow_withReminders(t *testing.T) {

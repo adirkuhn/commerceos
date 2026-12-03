@@ -11,7 +11,7 @@ const row = (sku: string, price: number, sale: number | null = null): PriceListR
 
 const saved: SavedQuote = {
   id: 'q-1', number: 7, reference: 'Q-0007', reference_text: 'Sabor', quote_date: '2026-11-01', valid_until: '2026-11-15', prices_include_tax: true, layout_id: null, customer: { id: 'c-1', name: 'Ana', email: '' }, currency_code: 'EUR', discount_basis_points: 1250,
-  line_count: 2, total_minor_units: 0, sent_at: null, created_at: '', updated_at: '',
+  line_count: 2, total_minor_units: 0, sent_at: null, status: 'final', created_at: '', updated_at: '',
   lines: [
     { product_id: 'p-a', sku_id: 'a', quantity: 10, unit_price_minor_units: 875, line_total_minor_units: 8750 },
     { product_id: 'p-b', sku_id: 'b', quantity: 0, unit_price_minor_units: 1200, line_total_minor_units: 0 },

@@ -5,11 +5,12 @@ import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { createWorkflow, nextWorkflowNumber, sampleWorkflowText, updateWorkflow } from './api'
 import {
-  NUMBER_TOKENS, PLACEHOLDERS, STANDARD_NUMBER_FORMAT, STANDARD_REMINDERS, WORKFLOW_LANGUAGES, ownTexts, paymentText, textsOrStandard,
+  NUMBER_TOKENS, PLACEHOLDERS, STANDARD_NUMBER_FORMAT, STANDARD_QUOTE_SETTINGS, STANDARD_REMINDERS, WORKFLOW_LANGUAGES, ownTexts, paymentText, textsOrStandard,
   unknownPlaceholders, type PaymentTexts, type Workflow, type WorkflowLanguage,
 } from './types'
 import { WorkflowReminders, reminderNumberBad, type ReminderDraft } from './WorkflowReminders'
 import { WorkflowEmailTexts, type EmailTexts } from './WorkflowEmailTexts'
+import { WorkflowQuotes, quoteDaysBad, type QuoteDraft } from './WorkflowQuotes'
 
 const field = 'w-full px-3 py-1.5 text-xs rounded-lg bg-raised border border-line text-ink outline-none focus:ring-1 focus:ring-focus'
 const label = 'block text-2xs font-medium text-ink-4 mb-1'
@@ -19,12 +20,14 @@ const label = 'block text-2xs font-medium text-ink-4 mb-1'
 // payment text under its invoices in each document language, with values
 // to put in the text and the text as an invoice of the shop's would show
 // it; and its payment reminders.
-export function WorkflowEditor({ token, workflow, standardTexts, standardReminders = { subjects: {}, texts: {} }, standardEmail = { subjects: {}, texts: {} }, onSaved, onBack }: {
+export function WorkflowEditor({ token, workflow, standardTexts, standardReminders = { subjects: {}, texts: {} }, standardEmail = { subjects: {}, texts: {} },
+  standardQuoteEmail = { subjects: {}, texts: {} }, onSaved, onBack }: {
   token: string
   workflow: Workflow | null
   standardTexts: PaymentTexts
   standardReminders?: { subjects: PaymentTexts; texts: PaymentTexts }
   standardEmail?: EmailTexts
+  standardQuoteEmail?: EmailTexts
   onSaved: (w: Workflow) => void
   onBack: () => void
 }) {
@@ -44,6 +47,14 @@ export function WorkflowEditor({ token, workflow, standardTexts, standardReminde
     subjects: textsOrStandard(workflow?.email_subjects, standardEmail.subjects),
     texts: textsOrStandard(workflow?.email_texts, standardEmail.texts),
   }))
+  const [quotes, setQuotes] = useState<QuoteDraft>(() => {
+    const settings = workflow?.quotes ?? STANDARD_QUOTE_SETTINGS
+    return {
+      settings, days: String(settings.link_days),
+      email: { subjects: textsOrStandard(workflow?.quote_email_subjects, standardQuoteEmail.subjects), texts: textsOrStandard(workflow?.quote_email_texts, standardQuoteEmail.texts) },
+    }
+  })
+  const quotesBad = quotes.settings.signing && (quoteDaysBad(quotes.days) || (quotes.settings.auto_order && !quotes.settings.order_warehouse_id))
   const [lang, setLang] = useState<WorkflowLanguage>('en')
   const [sample, setSample] = useState('')
   const [saving, setSaving] = useState(false)
@@ -104,7 +115,7 @@ export function WorkflowEditor({ token, workflow, standardTexts, standardReminde
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (termBad || remindersBad) return
+    if (termBad || remindersBad || quotesBad) return
     setSaving(true)
     setError('')
     const input = {
@@ -115,6 +126,12 @@ export function WorkflowEditor({ token, workflow, standardTexts, standardReminde
       reminder_texts: ownTexts(reminders.texts, standardReminders.texts),
       email_subjects: ownTexts(email.subjects, standardEmail.subjects),
       email_texts: ownTexts(email.texts, standardEmail.texts),
+      // Answering online off keeps the rest as it was, ready for when it is on again.
+      quotes: quotes.settings.signing
+        ? { ...quotes.settings, link_days: Number(quotes.days), order_warehouse_id: quotes.settings.auto_order ? quotes.settings.order_warehouse_id : null }
+        : { ...quotes.settings, auto_order: false, link_days: quoteDaysBad(quotes.days) ? 30 : Number(quotes.days) },
+      quote_email_subjects: ownTexts(quotes.email.subjects, standardQuoteEmail.subjects),
+      quote_email_texts: ownTexts(quotes.email.texts, standardQuoteEmail.texts),
     }
     try {
       onSaved(workflow ? await updateWorkflow(token, workflow.id, input) : await createWorkflow(token, input))
@@ -228,6 +245,8 @@ export function WorkflowEditor({ token, workflow, standardTexts, standardReminde
       </section>
 
       <WorkflowReminders token={token} value={reminders} standard={standardReminders} onChange={setReminders} />
+
+      <WorkflowQuotes token={token} value={quotes} standard={standardQuoteEmail} onChange={setQuotes} />
     </form>
   )
 }

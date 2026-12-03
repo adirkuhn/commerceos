@@ -168,6 +168,12 @@ type Workflow struct {
 	// with, by language; a language left out sends the standard one.
 	EmailSubjects map[string]string
 	EmailBodies   map[string]string
+	// Quotes is how its quotes are answered online, and
+	// QuoteEmailSubjects and QuoteEmailBodies the email they are sent
+	// with for that, by language.
+	Quotes             QuoteSettings
+	QuoteEmailSubjects map[string]string
+	QuoteEmailBodies   map[string]string
 	// IsDefault: invoices follow it unless their customer or they
 	// themselves name another.
 	IsDefault bool
@@ -188,6 +194,10 @@ type Input struct {
 	ReminderBodies   map[string]string
 	EmailSubjects    map[string]string
 	EmailBodies      map[string]string
+	// Quotes nil is StandardQuoteSettings.
+	Quotes             *QuoteSettings
+	QuoteEmailSubjects map[string]string
+	QuoteEmailBodies   map[string]string
 }
 
 // Standard is the workflow of a shop that has none of its own: not
@@ -195,7 +205,8 @@ type Input struct {
 func Standard(tenantID string) Workflow {
 	return Workflow{TenantID: tenantID, Name: "Standard", PaymentTermDays: StandardPaymentTermDays, NumberFormat: StandardNumberFormat, IsDefault: true,
 		PaymentTexts: map[string]string{}, Reminders: StandardReminders, ReminderSubjects: map[string]string{}, ReminderBodies: map[string]string{},
-		EmailSubjects: map[string]string{}, EmailBodies: map[string]string{}}
+		EmailSubjects: map[string]string{}, EmailBodies: map[string]string{},
+		Quotes: StandardQuoteSettings, QuoteEmailSubjects: map[string]string{}, QuoteEmailBodies: map[string]string{}}
 }
 
 // New is a workflow as typed, checked.
@@ -252,6 +263,22 @@ func (w *Workflow) Revise(in Input, now time.Time) error {
 	if err != nil {
 		return err
 	}
+	quoteSettings := StandardQuoteSettings
+	if in.Quotes != nil {
+		quoteSettings = *in.Quotes
+	}
+	if quoteSettings, err = quoteSettings.check(); err != nil {
+		return err
+	}
+	quoteSubjects, err := cleanSubjects(in.QuoteEmailSubjects, UnknownQuote)
+	if err != nil {
+		return err
+	}
+	quoteBodies, err := cleanTexts(in.QuoteEmailBodies, maxText, ErrTextTooLong, UnknownQuote)
+	if err != nil {
+		return err
+	}
+	w.Quotes, w.QuoteEmailSubjects, w.QuoteEmailBodies = quoteSettings, quoteSubjects, quoteBodies
 	w.Name, w.PaymentTermDays, w.NumberFormat, w.PaymentTexts, w.UpdatedAt = name, in.PaymentTermDays, format, texts, now
 	w.Reminders, w.ReminderSubjects, w.ReminderBodies = reminders, subjects, bodies
 	w.EmailSubjects, w.EmailBodies = emailSubjects, emailBodies

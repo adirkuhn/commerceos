@@ -131,12 +131,15 @@
     "deleteMessage": "The draft is removed for good.",
     "sent": "Sent",
     "planned": "Email planned",
-    "marked": "Marked as sent"
+    "marked": "Marked as sent",
+    "viewOnline": "View the online page"
   },
   "send": {
     "title": "Send quote {{reference}}",
     "manualText": "The quote is recorded as sent today; nothing is emailed.",
-    "failed": "The quote could not be sent."
+    "failed": "The quote could not be sent.",
+    "online": "Let the customer accept or decline online",
+    "onlineHint": "The email gets a link to a page where the customer signs to accept, or declines. Each email makes a new link."
   },
   "sentBadge": "Sent",
   "bulk": {
@@ -182,5 +185,39 @@
       "pdf_one": "{{count}} PDF downloaded",
       "pdf_other": "{{count}} PDFs downloaded"
     }
+  },
+  "status": {
+    "filter": "Status",
+    "all": "All statuses",
+    "draft": "Draft",
+    "final": "Final",
+    "sent": "Sent",
+    "accepted": "Accepted",
+    "rejected": "Declined",
+    "expired": "Expired"
+  },
+  "online": {
+    "section": "Online answer",
+    "linkUntil": "The link works until {{date}}.",
+    "noLink": "Not sent to be answered online yet.",
+    "shopSigned": "Signed for the shop by {{name}} on {{date}}; shown once the customer signs.",
+    "customerSigned": "Accepted and signed by {{name}} ({{email}}) on {{date}}.",
+    "rejected": "Declined on {{date}}",
+    "signedPdf": "Open the signed quote (PDF)",
+    "signAsShop": "Sign for the shop",
+    "signTitle": "Sign the quote for the shop",
+    "signText": "Your signature appears on the quote once the customer has signed too.",
+    "signerName": "Name of who signs",
+    "signatureBox": "Draw the signature here",
+    "clear": "Clear",
+    "drawFirst": "Draw a signature first.",
+    "signFailed": "The signature could not be saved.",
+    "cancel": "Cancel",
+    "busy": "Saving…",
+    "sign": "Sign",
+    "previewTitle": "Online page",
+    "previewFailed": "The online page could not be shown.",
+    "loading": "Loading…",
+    "close": "Close"
   }
 }

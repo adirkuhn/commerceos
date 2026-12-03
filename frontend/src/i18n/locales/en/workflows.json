@@ -56,7 +56,11 @@
     "company": "Your company name",
     "customer": "Customer name",
     "reminder_count": "Which reminder (1, 2, …)",
-    "days_overdue": "Days overdue"
+    "days_overdue": "Days overdue",
+    "quote_number": "Quote number",
+    "quote_date": "Quote date",
+    "valid_until": "Valid until",
+    "link": "Link to answer"
   },
   "picker": {
     "label": "Workflow",
@@ -93,5 +97,20 @@
     "text": "Message",
     "sample": "As an invoice of yours would get it",
     "insert": "Insert in the invoice email"
+  },
+  "quotes": {
+    "title": "Quotes",
+    "help": "Let customers answer quotes online: the quote’s email gets a link to a page where they read it, accept it with a drawn signature, or decline it.",
+    "signing": "Customers can accept or decline quotes online",
+    "linkDays": "Link valid (days)",
+    "shopSignsFirst": "The shop can sign a quote before sending it",
+    "daysBad": "The link stays valid 1 to 365 days.",
+    "autoOrder": "Make a sales order as soon as a quote is accepted",
+    "warehouse": "Stock from warehouse",
+    "pickWarehouse": "Pick a warehouse",
+    "warehouseNeeded": "Pick the warehouse the orders take their stock from.",
+    "email": "Email to answer online",
+    "linkNote": "The link is also added under the message as a button.",
+    "insert": "Insert in the quote email"
   }
 }

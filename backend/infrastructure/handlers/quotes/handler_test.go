@@ -20,6 +20,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/bulk"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/docsend"
+	"github.com/adirkuhn/commerceos/domain/documents"
 	"github.com/adirkuhn/commerceos/domain/layouts"
 	"github.com/adirkuhn/commerceos/domain/quotes"
 	handler "github.com/adirkuhn/commerceos/infrastructure/handlers/quotes"
@@ -60,6 +61,9 @@ type stubs struct {
 	gotFinalise  bool
 	bulkOut      []bulk.Outcome
 	zip          *appdocuments.File
+	gotOnline    bool
+	gotSigner    string
+	answering    *appdocuments.QuoteAnswering
 }
 
 func (s *stubs) Create(_ context.Context, in quotes.Input) (*quotes.Quote, error) {
@@ -132,6 +136,33 @@ func (s docStub) CancelDocumentSend(_ context.Context, _ appdocuments.SendKind, 
 		return nil, s.err
 	}
 	return &docsend.Send{ID: sendID, Method: docsend.Email, CancelledAt: &stamp, CreatedAt: stamp}, nil
+}
+
+func (s docStub) QuoteOnlineEmail(_ context.Context, id string) (*appdocuments.DocumentEmail, error) {
+	s.gotID, s.gotOnline = id, true
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &appdocuments.DocumentEmail{To: []string{"jan@example.com"}, Subject: "Offerte Q-0007", Body: "Zie {link}", Language: "nl"}, nil
+}
+
+func (s docStub) PreviewQuote(_ context.Context, id string) (*appdocuments.PublicQuote, error) {
+	s.gotID = id
+	if s.err != nil {
+		return nil, s.err
+	}
+	day := stamp
+	return &appdocuments.PublicQuote{Status: quotes.StatusSent, Document: documents.Document{Number: "Q-0007", Language: "nl", Date: &day}}, nil
+}
+
+func (s docStub) QuoteAnswering(_ context.Context, id string) (*appdocuments.QuoteAnswering, error) {
+	s.gotID = id
+	return s.answering, s.err
+}
+
+func (s docStub) SignQuoteAsShop(_ context.Context, id, name, signature string) (*appdocuments.QuoteAnswering, error) {
+	s.gotID, s.gotSigner = id, name+"|"+signature
+	return s.answering, s.err
 }
 
 type bulkStub struct{ *stubs }
@@ -222,7 +253,7 @@ const validBody = `{"reference_text":"Restaurant Sabor","quote_date":"2026-10-20
 
 const sampleJSON = `{"id":"` + quoteID + `","number":7,"reference":"Q-0007","reference_text":"Restaurant Sabor","quote_date":"2026-10-23","valid_until":null,"prices_include_tax":true,"layout_id":null,"customer":null,"currency_code":"EUR",
 	"discount_basis_points":3000,"line_count":1,"total_minor_units":87100,
-	"sent_at":null,"created_at":"2026-10-23T10:00:00Z","updated_at":"2026-10-23T10:00:00Z",
+	"sent_at":null,"status":"final","created_at":"2026-10-23T10:00:00Z","updated_at":"2026-10-23T10:00:00Z",
 	"lines":[{"product_id":"` + prodID + `","sku_id":"` + skuID + `","description":"","vat_code_id":null,"quantity":100,"unit_price_minor_units":871,"line_total_minor_units":87100}]}`
 
 func TestCreateQuote(t *testing.T) {
@@ -343,7 +374,7 @@ func TestListQuotes(t *testing.T) {
 	assert.JSONEq(t, `{"data":[{"id":"`+quoteID+`","number":7,"reference":"Q-0007","reference_text":"Restaurant Sabor","quote_date":"2026-10-23","valid_until":null,
 		"customer":{"id":"c-1","name":"Ana Souza","email":"ana@sabor.nl"},"currency_code":"EUR",
 		"discount_basis_points":3000,"line_count":1,"total_minor_units":87100,
-		"sent_at":null,"created_at":"2026-10-23T10:00:00Z","updated_at":"2026-10-23T10:00:00Z"}],"meta":{"total":61}}`, w.Body.String())
+		"sent_at":null,"status":"final","created_at":"2026-10-23T10:00:00Z","updated_at":"2026-10-23T10:00:00Z"}],"meta":{"total":61}}`, w.Body.String())
 }
 
 func TestListQuotes_emptyIsList(t *testing.T) {

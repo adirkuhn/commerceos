@@ -14,7 +14,7 @@ import { SavedQuotesList } from '../SavedQuotesList'
 function quote(id: string, number: number | null, sentAt: string | null = null): SavedQuoteSummary {
   return {
     id, number, reference: number ? `Q-000${number}` : null, reference_text: `Catering ${id}`, quote_date: '2026-12-01', valid_until: null,
-    customer: null, currency_code: 'EUR', discount_basis_points: 0, line_count: 1, total_minor_units: 1000, sent_at: sentAt,
+    customer: null, currency_code: 'EUR', discount_basis_points: 0, line_count: 1, total_minor_units: 1000, sent_at: sentAt, status: number === null ? 'draft' : sentAt ? 'sent' : 'final',
     created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-01T10:00:00Z',
   }
 }
@@ -98,5 +98,18 @@ describe('quote list selection', () => {
     expect(download.downloadBlob).toHaveBeenCalledWith(zip, 'quotes-2026-12-02.zip')
     const summary = await screen.findByRole('dialog', { name: '2 PDFs downloaded' })
     expect(within(summary).getByText('Could not be printed.')).toBeInTheDocument()
+  })
+})
+
+describe('quote list status', () => {
+  it('shows where each quote stands and lists only one status when picked', async () => {
+    vi.mocked(api.listQuotes).mockResolvedValue({ quotes: [{ ...final, status: 'accepted' }, { ...other, status: 'expired' }], total: 2 })
+    renderList()
+    expect(await screen.findByTestId('saved-quote-Q-0002')).toHaveTextContent('Accepted')
+    expect(screen.getByTestId('saved-quote-Q-0003')).toHaveTextContent('Expired')
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'accepted')
+
+    await waitFor(() => expect(api.listQuotes).toHaveBeenLastCalledWith('t', expect.objectContaining({ status: 'accepted' })))
   })
 })

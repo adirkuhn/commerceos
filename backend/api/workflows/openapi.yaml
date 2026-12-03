@@ -224,6 +224,34 @@ components:
         first_after_days: { type: integer, minimum: 1, maximum: 365 }
         repeat_days: { type: integer, minimum: 1, maximum: 365 }
         max: { type: integer, minimum: 1, maximum: 10 }
+    QuoteSettings:
+      type: object
+      description: >-
+        How the workflow's quotes are answered online. signing lets the
+        customer accept a quote (with a drawn signature) or decline it
+        through a link in its email, valid link_days; shop_signs_first lets
+        the shop sign before sending; auto_order makes a sales order of an
+        accepted quote, taking its stock from order_warehouse_id.
+      required: [signing, link_days, shop_signs_first, auto_order, order_warehouse_id]
+      properties:
+        signing: { type: boolean }
+        link_days: { type: integer, minimum: 1, maximum: 365 }
+        shop_signs_first: { type: boolean }
+        auto_order: { type: boolean }
+        order_warehouse_id: { type: string, nullable: true }
+    QuoteEmailTexts:
+      type: object
+      description: >-
+        The subject (one line, at most 200 characters) or message a quote
+        is emailed with to be answered online, by document language; a
+        language left out sends the standard one. They name
+        {quote_number}, {quote_date}, {valid_until}, {amount}, {company},
+        {customer} and {link}; the link also goes under the message as a
+        button.
+      properties:
+        en: { type: string, maxLength: 1000 }
+        nl: { type: string, maxLength: 1000 }
+        pt-BR: { type: string, maxLength: 1000 }
     WorkflowInput:
       type: object
       required: [name, payment_term_days, payment_texts]
@@ -247,10 +275,16 @@ components:
         reminder_texts: { $ref: '#/components/schemas/ReminderTexts' }
         email_subjects: { $ref: '#/components/schemas/EmailTexts' }
         email_texts: { $ref: '#/components/schemas/EmailTexts' }
+        quotes:
+          description: "Left out: quotes are not answered online."
+          allOf: [{ $ref: '#/components/schemas/QuoteSettings' }]
+        quote_email_subjects: { $ref: '#/components/schemas/QuoteEmailTexts' }
+        quote_email_texts: { $ref: '#/components/schemas/QuoteEmailTexts' }
     Workflow:
       type: object
       required: [id, name, payment_term_days, number_format, payment_texts, standard_payment_texts, reminders, reminder_subjects, reminder_texts,
         standard_reminder_subjects, standard_reminder_texts, email_subjects, email_texts, standard_email_subjects, standard_email_texts,
+        quotes, quote_email_subjects, quote_email_texts, standard_quote_email_subjects, standard_quote_email_texts,
         is_default, created_at, updated_at]
       properties:
         id: { type: string }
@@ -278,6 +312,15 @@ components:
         standard_email_texts:
           description: What a language without an email message of its own sends.
           allOf: [{ $ref: '#/components/schemas/EmailTexts' }]
+        quotes: { $ref: '#/components/schemas/QuoteSettings' }
+        quote_email_subjects: { $ref: '#/components/schemas/QuoteEmailTexts' }
+        quote_email_texts: { $ref: '#/components/schemas/QuoteEmailTexts' }
+        standard_quote_email_subjects:
+          description: What a language without a quote email subject of its own sends.
+          allOf: [{ $ref: '#/components/schemas/QuoteEmailTexts' }]
+        standard_quote_email_texts:
+          description: What a language without a quote email message of its own sends.
+          allOf: [{ $ref: '#/components/schemas/QuoteEmailTexts' }]
         is_default: { type: boolean }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }

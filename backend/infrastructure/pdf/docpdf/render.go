@@ -40,9 +40,18 @@ func Render(d documents.Document, l layouts.Layout, opts ...Option) ([]byte, err
 	pdf.SetTitle(strings.TrimSpace(lb.title(d.Kind)+" "+d.Number), true)
 	pdf.SetAuthor(firstNonEmpty(d.Sender.Name, d.Sender.LegalName), true)
 	logo := registerLogo(pdf, l.Logo)
+	sigs := make([][]byte, len(d.Signatures))
+	for i, s := range d.Signatures {
+		sigs[i] = s.Image
+	}
+	sigNames := registerSignatures(pdf, sigs)
 	for _, page := range pages {
 		pdf.AddPage()
 		for _, it := range page {
+			if it.kind == signatureItem {
+				paintSignature(pdf, it, sigNames[it.sig], sigs[it.sig])
+				continue
+			}
 			paint(pdf, it, logo)
 		}
 	}

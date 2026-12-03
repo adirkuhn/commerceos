@@ -131,12 +131,15 @@
     "deleteMessage": "Het concept wordt definitief verwijderd.",
     "sent": "Verstuurd",
     "planned": "E-mail ingepland",
-    "marked": "Gemarkeerd als verstuurd"
+    "marked": "Gemarkeerd als verstuurd",
+    "viewOnline": "Onlinepagina bekijken"
   },
   "send": {
     "title": "Offerte {{reference}} versturen",
     "manualText": "De offerte wordt vandaag als verstuurd vastgelegd; er wordt niets gemaild.",
-    "failed": "De offerte kon niet worden verstuurd."
+    "failed": "De offerte kon niet worden verstuurd.",
+    "online": "Laat de klant online accepteren of afwijzen",
+    "onlineHint": "De e-mail krijgt een link naar een pagina waar de klant tekent om te accepteren, of afwijst. Elke e-mail maakt een nieuwe link."
   },
   "sentBadge": "Verstuurd",
   "bulk": {
@@ -182,5 +185,39 @@
       "pdf_one": "{{count}} pdf gedownload",
       "pdf_other": "{{count}} pdf's gedownload"
     }
+  },
+  "status": {
+    "filter": "Status",
+    "all": "Alle statussen",
+    "draft": "Concept",
+    "final": "Definitief",
+    "sent": "Verstuurd",
+    "accepted": "Geaccepteerd",
+    "rejected": "Afgewezen",
+    "expired": "Verlopen"
+  },
+  "online": {
+    "section": "Online antwoord",
+    "linkUntil": "De link werkt tot {{date}}.",
+    "noLink": "Nog niet verstuurd om online te beantwoorden.",
+    "shopSigned": "Namens de winkel ondertekend door {{name}} op {{date}}; zichtbaar zodra de klant tekent.",
+    "customerSigned": "Geaccepteerd en ondertekend door {{name}} ({{email}}) op {{date}}.",
+    "rejected": "Afgewezen op {{date}}",
+    "signedPdf": "Ondertekende offerte openen (pdf)",
+    "signAsShop": "Ondertekenen namens de winkel",
+    "signTitle": "Offerte ondertekenen namens de winkel",
+    "signText": "Je handtekening komt op de offerte zodra de klant ook heeft getekend.",
+    "signerName": "Naam van wie tekent",
+    "signatureBox": "Teken hier de handtekening",
+    "clear": "Wissen",
+    "drawFirst": "Teken eerst een handtekening.",
+    "signFailed": "De handtekening kon niet worden bewaard.",
+    "cancel": "Annuleren",
+    "busy": "Bewaren…",
+    "sign": "Ondertekenen",
+    "previewTitle": "Onlinepagina",
+    "previewFailed": "De onlinepagina kon niet worden getoond.",
+    "loading": "Laden…",
+    "close": "Sluiten"
   }
 }

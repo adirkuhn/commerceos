@@ -14,6 +14,31 @@ export interface QuoteLine {
 }
 
 // Mirrors backend/api/quotes/openapi.yaml.
+export type QuoteStatus = 'draft' | 'final' | 'sent' | 'accepted' | 'rejected' | 'expired'
+export const QUOTE_STATUSES: readonly QuoteStatus[] = ['draft', 'final', 'sent', 'accepted', 'rejected', 'expired']
+
+export interface QuoteSigner {
+  name: string
+  email?: string
+  ip?: string
+  user_agent?: string
+  signed_at: string
+}
+
+// Where a quote stands online: its link, the shop's signature and the
+// customer's answer, with its workflow's settings.
+export interface QuoteAnswering {
+  status: QuoteStatus
+  signing: boolean
+  shop_signs_first: boolean
+  link_expires_at: string | null
+  answer: 'accepted' | 'rejected' | null
+  answered_at: string | null
+  shop_signer: QuoteSigner | null
+  customer_signer: QuoteSigner | null
+  reject_reason: string
+}
+
 export interface QuoteCustomer {
   id: string
   name: string
@@ -37,6 +62,8 @@ export interface SavedQuoteSummary {
   total_minor_units: number
   // When the quote last went to its customer; null when never.
   sent_at: string | null
+  // Where it stands today (read, never stored).
+  status: QuoteStatus
   created_at: string
   updated_at: string
 }
@@ -112,6 +139,8 @@ export interface QuoteSend {
   waiting: boolean
   // Kept only while a planned email waits.
   recipients?: string[]
+  // The email carried a link to answer the quote online.
+  online?: boolean
   created_at: string
 }
 

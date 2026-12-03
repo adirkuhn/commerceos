@@ -25,6 +25,7 @@ import { useShortcutsOn } from './shortcuts/useShortcutsOn'
 import { appEnv } from './config/appEnv'
 import { LineChoicesProvider } from './documents/lines/LineChoices'
 import { isTenantAdmin } from './auth/roles'
+import { QuoteAnswerPage, quoteToken } from './quoteonline/QuoteAnswerPage'
 
 const CALLBACK_PATH = (appEnv().VITE_LM2_CALLBACK_PATH as string) ?? '/auth/callback'
 const SCANNER_CALLBACK_PATH = '/scanner/auth/callback'
@@ -104,6 +105,9 @@ export function AppShell() {
   // An invitee following an email link has no session yet -- same reasoning
   // as isCallback/isScanner, checked before the isAuthenticated gate below.
   if (isAcceptInvite) return <AcceptInvite />
+  // A customer answering a quote has no account: the link is the key.
+  const answering = quoteToken(location.pathname)
+  if (answering) return <QuoteAnswerPage token={answering} />
   if (!isAuthenticated) return <LoginPage />
 
   return (

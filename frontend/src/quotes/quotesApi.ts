@@ -1,9 +1,10 @@
 import { CodedApiError } from '../api/codedApiError'
-import type { ConvertQuoteResult, QuoteBulkAction, QuoteBulkOutcome, QuoteEmail, QuoteInput, QuoteSend, QuoteStockCheck, SavedQuote, SavedQuotePage, SavedQuoteSummary } from './types'
+import type { ConvertQuoteResult, QuoteAnswering, QuoteBulkAction, QuoteBulkOutcome, QuoteEmail, QuoteInput, QuoteSend, QuoteStatus, QuoteStockCheck, SavedQuote, SavedQuotePage, SavedQuoteSummary } from './types'
 import type { DocumentSendRequest } from '../documents/DocumentSendForm'
 import { appEnv } from '../config/appEnv'
 import { fetchPdf } from '../documents/pdf'
 import { saved } from '../entities/entityCache'
+import type { PublicQuote } from '../quoteonline/api'
 
 interface Envelope<T> {
   data: T | null
@@ -24,11 +25,12 @@ async function call<T>(token: string, path: string, init: RequestInit = {}): Pro
   return body
 }
 
-export async function listQuotes(token: string, query: { page?: number; perPage?: number; search?: string }): Promise<SavedQuotePage> {
+export async function listQuotes(token: string, query: { page?: number; perPage?: number; search?: string; status?: QuoteStatus }): Promise<SavedQuotePage> {
   const qs = new URLSearchParams()
   if (query.page) qs.set('page', String(query.page))
   if (query.perPage) qs.set('per_page', String(query.perPage))
   if (query.search) qs.set('search', query.search)
+  if (query.status) qs.set('status', query.status)
   const params = qs.toString()
   const body = await call<SavedQuoteSummary[]>(token, `/quotes${params ? `?${params}` : ''}`)
   return { quotes: body.data ?? [], total: body.meta?.total ?? 0 }
@@ -71,7 +73,7 @@ export function quotePdf(token: string, id: string): Promise<Blob> {
 }
 
 /** Sends a final quote: emails it now or later, or marks it as sent. */
-export async function sendQuote(token: string, id: string, input: DocumentSendRequest): Promise<QuoteSend> {
+export async function sendQuote(token: string, id: string, input: DocumentSendRequest & { online?: boolean }): Promise<QuoteSend> {
   return (await saved('quote', id)(call<QuoteSend>(token, `/quotes/${id}/send`, { method: 'POST', body: JSON.stringify(input) }))).data as QuoteSend
 }
 
@@ -85,9 +87,24 @@ export async function cancelQuoteSend(token: string, id: string, sendId: string)
   return (await call<QuoteSend>(token, `/quotes/${id}/sends/${encodeURIComponent(sendId)}`, { method: 'DELETE' })).data as QuoteSend
 }
 
-/** The email the quote is sent with unless changed. */
-export async function quoteEmail(token: string, id: string): Promise<QuoteEmail> {
-  return (await call<QuoteEmail>(token, `/quotes/${id}/email`)).data as QuoteEmail
+/** The email the quote is sent with unless changed; online, the one to answer it online ({link} filled in when it goes out). */
+export async function quoteEmail(token: string, id: string, online = false): Promise<QuoteEmail> {
+  return (await call<QuoteEmail>(token, `/quotes/${id}/email${online ? '?online=true' : ''}`)).data as QuoteEmail
+}
+
+/** Where the quote stands online. */
+export async function quoteAnswering(token: string, id: string): Promise<QuoteAnswering> {
+  return (await call<QuoteAnswering>(token, `/quotes/${id}/answering`)).data as QuoteAnswering
+}
+
+/** The page the quote's link opens, as its customer sees it. */
+export async function previewQuoteOnline(token: string, id: string): Promise<PublicQuote> {
+  return (await call<PublicQuote>(token, `/quotes/${id}/online-view`)).data as PublicQuote
+}
+
+/** Signs a final quote for the shop before sending it (signature: a PNG data URL). */
+export async function signQuoteAsShop(token: string, id: string, name: string, signature: string): Promise<QuoteAnswering> {
+  return (await call<QuoteAnswering>(token, `/quotes/${id}/shop-signature`, { method: 'POST', body: JSON.stringify({ name, signature }) })).data as QuoteAnswering
 }
 
 /** Runs one action over the selected quotes; each one's outcome, in order. */

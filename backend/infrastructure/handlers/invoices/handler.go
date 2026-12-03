@@ -13,8 +13,8 @@ import (
 	"gorm.io/gorm"
 
 	geninvoices "github.com/adirkuhn/commerceos/api/invoices"
-	"github.com/adirkuhn/commerceos/application/eventrecord"
 	appdocuments "github.com/adirkuhn/commerceos/application/documents"
+	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/application/invoicebulk"
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
@@ -103,7 +103,7 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appinvoices.Service {
 		repositories.NewVATCodeRepo(db), repositories.NewTenantSettingsRepo(db), outbox).
 		WithRecurring(repositories.NewRecurringInvoiceRepo(db)).
 		WithWorkflows(repositories.NewWorkflowRepo(db)).
-		WithPaymentTexts(dochttp.NewService(db, outbox, nil)).
+		WithPaymentTexts(dochttp.NewService(db, outbox, nil, "")).
 		WithReminders(repositories.NewInvoiceReminderRepo(db)).
 		WithSends(repositories.NewInvoiceSendRepo(db))
 }
@@ -396,7 +396,6 @@ func (h *Handler) SetInvoiceLayout(c *gin.Context, id string) {
 	inv, err := h.svc.SetLayout(c.Request.Context(), id, layoutID)
 	h.respond(c, http.StatusOK, inv, err)
 }
-
 
 func (h *Handler) ListInvoiceReminders(c *gin.Context, id string) {
 	list, err := h.svc.Reminders(c.Request.Context(), id)

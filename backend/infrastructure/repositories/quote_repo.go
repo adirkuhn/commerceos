@@ -118,6 +118,11 @@ func (r *QuoteRepo) FindByID(ctx context.Context, id string) (*quotes.Quote, err
 		return nil, fmt.Errorf("quoteRepo.FindByID: sent: %w", err)
 	}
 	q.SentAt = utcPtr(sent.SentAt)
+	var online quoteOnlineState
+	if err := tx.Raw(`SELECT answer, link_expires_at FROM quote_online_answers WHERE quote_id = ?`, id).Scan(&online).Error; err != nil {
+		return nil, fmt.Errorf("quoteRepo.FindByID: online: %w", err)
+	}
+	q.Answer, q.LinkExpiresAt = quotes.Answer(online.Answer), utcPtr(online.LinkExpiresAt)
 	if q.Customer != nil {
 		var c customerNameRow
 		if err := tx.Raw(`SELECT first_name, last_name, billing_company, email FROM customers WHERE id = ?`, q.Customer.ID).
@@ -166,6 +171,40 @@ type quoteSummaryRow struct {
 	LineCount           int        `gorm:"column:line_count"`
 	TotalMinorUnits     int64      `gorm:"column:total_minor_units"`
 	SentAt              *time.Time `gorm:"column:sent_at"`
+	Answer              string     `gorm:"column:answer"`
+	LinkExpiresAt       *time.Time `gorm:"column:link_expires_at"`
+}
+
+// quoteOnlineState is what a quote's status reads of its online answer.
+type quoteOnlineState struct {
+	Answer        string     `gorm:"column:answer"`
+	LinkExpiresAt *time.Time `gorm:"column:link_expires_at"`
+}
+
+// The parts of a quote's status (quotes.StatusOf), in SQL.
+const (
+	quoteSentSQL    = `(SELECT max(s.sent_at) FROM quote_sends s WHERE s.quote_id = quotes.id)`
+	quoteAnswerSQL  = `(SELECT o.answer FROM quote_online_answers o WHERE o.quote_id = quotes.id)`
+	quoteLinkEndSQL = `(SELECT o.link_expires_at FROM quote_online_answers o WHERE o.quote_id = quotes.id)`
+)
+
+// whereStatus keeps the quotes standing at status at now, as
+// quotes.StatusOf reads it.
+func whereStatus(q *gorm.DB, status quotes.Status, now time.Time) *gorm.DB {
+	today := now.UTC().Format("2006-01-02")
+	expired := `(quotes.valid_until < ?::date OR ` + quoteLinkEndSQL + ` <= ?)`
+	open := `quotes.number IS NOT NULL AND ` + quoteAnswerSQL + ` IS NULL`
+	switch status {
+	case quotes.StatusDraft:
+		return q.Where("quotes.number IS NULL")
+	case quotes.StatusAccepted, quotes.StatusRejected:
+		return q.Where("quotes.number IS NOT NULL AND "+quoteAnswerSQL+" = ?", string(status))
+	case quotes.StatusExpired:
+		return q.Where(open+" AND "+expired, today, now)
+	case quotes.StatusSent:
+		return q.Where(open+" AND NOT COALESCE("+expired+", FALSE) AND "+quoteSentSQL+" IS NOT NULL", today, now)
+	}
+	return q.Where(open+" AND NOT COALESCE("+expired+", FALSE) AND "+quoteSentSQL+" IS NULL", today, now)
 }
 
 func (r *QuoteRepo) List(ctx context.Context, filter quotes.ListFilter) ([]quotes.Summary, int64, error) {
@@ -180,6 +219,9 @@ func (r *QuoteRepo) List(ctx context.Context, filter quotes.ListFilter) ([]quote
 		} else {
 			base = base.Where("quotes.number IS NOT NULL")
 		}
+	}
+	if filter.Status != nil {
+		base = whereStatus(base, *filter.Status, filter.Now)
 	}
 	if filter.Search != "" {
 		like := "%" + escapeLike(filter.Search) + "%"
@@ -204,7 +246,7 @@ func (r *QuoteRepo) List(ctx context.Context, filter quotes.ListFilter) ([]quote
 			COALESCE(MAX(customers.billing_company), '') AS billing_company, COALESCE(MAX(customers.email), '') AS email,
 			COUNT(quote_lines.position) AS line_count,
 			COALESCE(SUM(quote_lines.quantity * quote_lines.unit_price_minor_units), 0) AS total_minor_units,
-			(SELECT max(s.sent_at) FROM quote_sends s WHERE s.quote_id = quotes.id) AS sent_at`).
+			` + quoteSentSQL + ` AS sent_at, ` + quoteAnswerSQL + ` AS answer, ` + quoteLinkEndSQL + ` AS link_expires_at`).
 		Joins("LEFT JOIN quote_lines ON quote_lines.quote_id = quotes.id").
 		Joins("LEFT JOIN customers ON customers.id = quotes.customer_id").
 		Group("quotes.id").
@@ -219,7 +261,7 @@ func (r *QuoteRepo) List(ctx context.Context, filter quotes.ListFilter) ([]quote
 			ID: row.ID, Number: zeroIfNil(row.Number), ReferenceText: row.ReferenceText, QuoteDate: *utcDate(&row.QuoteDate), ValidUntil: utcDate(row.ValidUntil), CurrencyCode: row.CurrencyCode,
 			Customer:            summaryCustomer(row),
 			DiscountBasisPoints: row.DiscountBasisPoints, LineCount: row.LineCount, TotalMinorUnits: row.TotalMinorUnits,
-			SentAt: utcPtr(row.SentAt), CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+			SentAt: utcPtr(row.SentAt), Answer: quotes.Answer(row.Answer), LinkExpiresAt: utcPtr(row.LinkExpiresAt), CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 		}
 	}
 	return out, total, nil

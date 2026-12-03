@@ -44,6 +44,8 @@ const (
 	imageItem
 	// qrItem is a payment QR code; its text is what it encodes.
 	qrItem
+	// signatureItem is a drawn signature: the document's Signatures[sig].
+	signatureItem
 )
 
 type rgb [3]int
@@ -68,6 +70,7 @@ type item struct {
 	align string
 	color rgb
 	lineW float64
+	sig   int
 }
 
 // logoBox is the most room a logo of the size takes, in millimetres.
@@ -151,6 +154,7 @@ func (c *composer) compose() {
 	c.table()
 	c.totals()
 	c.closing()
+	c.signatures()
 	for i := range c.pages {
 		c.footer(i)
 	}

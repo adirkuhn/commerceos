@@ -30,7 +30,19 @@ vi.mock('../quotesApi', async importOriginal => ({
   listQuotes: vi.fn(async () => ({ quotes: [], total: 0 })),
   createQuote: vi.fn(async (_t: string, input: { lines: object[] }) => saved('q-new', input)),
   updateQuote: vi.fn(async (_t: string, id: string, input: { lines: object[] }) => saved(id, input)),
+  quoteAnswering: vi.fn(async () => answering),
+  signQuoteAsShop: vi.fn(),
+  previewQuoteOnline: vi.fn(),
 }))
+// Drawing needs a real canvas: the pad here "draws" with a click.
+vi.mock('../../documents/SignaturePad', () => ({
+  SignaturePad: ({ label, onChange }: { label: string; onChange: (v: string | null) => void }) => (
+    <button type="button" onClick={() => onChange('data:image/png;base64,AAAA')}>{label}</button>
+  ),
+}))
+const offline = { status: 'final', signing: false, shop_signs_first: false, link_expires_at: null, answer: null, answered_at: null,
+  shop_signer: null, customer_signer: null, reject_reason: '' }
+let answering: Record<string, unknown> = offline
 vi.mock('../../layouts/api', () => ({ listLayouts: vi.fn(async () => []) }))
 import * as api from '../../pricelist/api'
 import { downloadBlob } from '../../newsletter/download'
@@ -55,6 +67,7 @@ const ALL = [feijao, farofa]
 
 beforeEach(() => {
   vi.clearAllMocks()
+  answering = offline
   vi.mocked(api.listPriceList).mockImplementation(async (_t: string, q: PriceListQuery) => {
     const rows = q.productIds ? ALL.filter(r => q.productIds!.includes(r.product_id))
       : ALL.filter(r => !q.search || r.product_name.toLowerCase().includes(q.search.toLowerCase()))
@@ -237,5 +250,88 @@ describe('quote editor', () => {
 
     await waitFor(() => expect(quotesApi.deleteQuote).toHaveBeenCalledWith('tok', 'q-new'))
     await waitFor(() => expect(screen.queryByTestId('quote-line-s-fei')).not.toBeInTheDocument())
+  })
+})
+
+describe('answering a quote online', () => {
+  const signing = { ...offline, signing: true, shop_signs_first: true }
+
+  async function finalQuote() {
+    renderPage(`/quotes/new?lines=${P1}.s-fei.3.999`)
+    await screen.findByTestId('quote-line-s-fei')
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Send by email/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Make final and continue' }))
+    return screen.findByRole('dialog', { name: 'Send quote Q-0001' })
+  }
+
+  it('sends with a link to answer online when the workflow lets customers answer', async () => {
+    answering = signing
+    const form = await finalQuote()
+
+    const online = await within(form).findByRole('checkbox', { name: /accept or decline online/ })
+    expect(online).toBeChecked()
+    await waitFor(() => expect(quotesApi.quoteEmail).toHaveBeenCalledWith('tok', 'q-new', true))
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Send quote Q-0001' })).getByRole('button', { name: 'Send now' }))
+
+    await waitFor(() => expect(quotesApi.sendQuote).toHaveBeenCalledWith('tok', 'q-new', expect.objectContaining({ method: 'email', online: true })))
+  })
+
+  it('sends a plain email when the link is switched off, and never offers it without the workflow', async () => {
+    answering = signing
+    const form = await finalQuote()
+    fireEvent.click(await within(form).findByRole('checkbox', { name: /accept or decline online/ }))
+    await waitFor(() => expect(quotesApi.quoteEmail).toHaveBeenLastCalledWith('tok', 'q-new', false))
+    const again = await screen.findByRole('dialog', { name: 'Send quote Q-0001' })
+    await waitFor(() => expect(within(again).getByLabelText('Subject')).toHaveValue('Quote Q-0001 from Example Shop B.V.'))
+    fireEvent.click(within(again).getByRole('button', { name: 'Send now' }))
+    await waitFor(() => expect(quotesApi.sendQuote).toHaveBeenCalledWith('tok', 'q-new', expect.objectContaining({ online: false })))
+  })
+
+  it('offers no link when the workflow does not answer quotes online', async () => {
+    const form = await finalQuote()
+    await waitFor(() => expect(quotesApi.quoteEmail).toHaveBeenCalled())
+    expect(within(form).queryByRole('checkbox', { name: /accept or decline online/ })).not.toBeInTheDocument()
+  })
+
+  it('shows who accepted, and opens the online page from More', async () => {
+    answering = { ...signing, status: 'accepted', answer: 'accepted', answered_at: '2026-12-03T10:00:00Z',
+      customer_signer: { name: 'Jan Voorbeeld', email: 'jan@example.com', signed_at: '2026-12-03T10:00:00Z' } }
+    vi.mocked(quotesApi.previewQuoteOnline).mockResolvedValue({
+      number: 'Q-0001', language: 'en', quote_date: '2026-12-03', valid_until: null, reference: '', shop_name: 'Example Shop', shop_email: '',
+      customer_name: '', currency: 'EUR', prices_include_tax: false, lines: [], net_minor: 0, vat_minor: 0, gross_minor: 0, notes: '',
+      status: 'accepted', answerable: false, answer: 'accepted', answered_at: '2026-12-03T10:00:00Z', signer_name: 'Jan Voorbeeld',
+    })
+    const form = await finalQuote()
+    fireEvent.click(within(form).getAllByRole('button', { name: 'Cancel' })[0])
+
+    const section = await screen.findByTestId('quote-answering')
+    expect(section).toHaveTextContent('Accepted and signed by Jan Voorbeeld (jan@example.com)')
+    expect(within(section).getByText('Accepted')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'More' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'View the online page' }))
+    const preview = await screen.findByRole('dialog', { name: 'Online page' })
+    expect(await within(preview).findByRole('heading', { name: 'Quote Q-0001' })).toBeInTheDocument()
+    expect(within(preview).getByText(/how your customer sees the quote/)).toBeInTheDocument()
+  })
+
+  it('lets the shop sign before sending when its workflow allows', async () => {
+    answering = signing
+    vi.mocked(quotesApi.signQuoteAsShop).mockResolvedValue({ ...signing, shop_signer: { name: 'Example Shop B.V.', signed_at: '2026-12-03T10:00:00Z' } } as never)
+    const form = await finalQuote()
+    fireEvent.click(within(form).getAllByRole('button', { name: 'Cancel' })[0])
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign for the shop' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Sign the quote for the shop' })
+    fireEvent.change(within(dialog).getByLabelText('Name of who signs'), { target: { value: 'Example Shop B.V.' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Draw a signature first.')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Draw the signature here' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign' }))
+
+    await waitFor(() => expect(quotesApi.signQuoteAsShop).toHaveBeenCalledWith('tok', 'q-new', 'Example Shop B.V.', 'data:image/png;base64,AAAA'))
+    expect(await screen.findByTestId('quote-answering')).toHaveTextContent('Signed for the shop by Example Shop B.V.')
+    expect(screen.queryByRole('button', { name: 'Sign for the shop' })).not.toBeInTheDocument()
   })
 })

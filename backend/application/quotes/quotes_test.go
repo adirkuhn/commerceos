@@ -161,6 +161,17 @@ func TestListQuotes_defaultPage(t *testing.T) {
 	assert.Equal(t, quotes.ListFilter{Limit: 50, Offset: 0}, repo.gotFilter)
 }
 
+func TestListQuotes_byStatusAsOfNow(t *testing.T) {
+	repo := newStubRepo()
+	st := quotes.StatusExpired
+
+	_, err := appquotes.NewListQuotesUseCase(newMockGormDB(t), repo).Execute(ctxFor(), appquotes.ListQuotesInput{Status: &st})
+
+	require.NoError(t, err)
+	assert.Equal(t, &st, repo.gotFilter.Status)
+	assert.WithinDuration(t, time.Now(), repo.gotFilter.Now, time.Minute)
+}
+
 func TestCreateQuote_forACustomerCarriesItsName(t *testing.T) {
 	repo, outbox := newStubRepo(), &eventrecordtest.Outbox{}
 	in := input()

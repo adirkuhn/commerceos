@@ -95,6 +95,22 @@
           "messageOne": "1 evento não foi processado há {{hours}} horas. Fale com o suporte se isso continuar acontecendo."
         }
       }
+    },
+    "quotes": {
+      "quote": {
+        "accepted": {
+          "title": "Orçamento {{number}} aceito",
+          "message": "O cliente aceitou o orçamento online e o assinou."
+        },
+        "rejected": {
+          "title": "Orçamento {{number}} recusado",
+          "message": "O cliente recusou o orçamento online."
+        },
+        "order_failed": {
+          "title": "Nenhum pedido criado do orçamento {{number}}",
+          "message": "O orçamento foi aceito, mas o pedido de venda não pôde ser criado: {{error}}"
+        }
+      }
     }
   }
 }

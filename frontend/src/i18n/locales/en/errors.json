@@ -634,5 +634,16 @@
   "BULK_TOO_MANY": "Select at most 200 at a time.",
   "BULK_NO_EMAIL": "No email address to send it to.",
   "BULK_NO_PDF": "None of the selected could be printed.",
-  "BULK_NOT_DRAFT": "Only a draft can be deleted this way."
+  "BULK_NOT_DRAFT": "Only a draft can be deleted this way.",
+  "DOCUMENT_SEND_ONLINE_BY_EMAIL": "A link to answer online goes out by email only.",
+  "QUOTE_ANSWERED": "The customer already answered this quote; it can no longer change.",
+  "QUOTE_LINK_NOT_FOUND": "This link is not valid (any more).",
+  "QUOTE_REJECT_REASON": "The reason can be at most 2000 characters.",
+  "QUOTE_SHOP_SIGNS_FIRST": "This quote's workflow does not let the shop sign before sending.",
+  "QUOTE_SIGNATURE": "Draw a signature.",
+  "QUOTE_SIGNER_EMAIL": "Give a valid email address.",
+  "QUOTE_SIGNER_NAME": "Give a name of at most 120 characters.",
+  "QUOTE_SIGNING_OFF": "Online answering is switched off in this quote's workflow.",
+  "WORKFLOW_INVALID_QUOTE_LINK_DAYS": "A quote's online link stays valid 1 to 365 days.",
+  "WORKFLOW_QUOTE_ORDER_WAREHOUSE": "Pick the warehouse orders from accepted quotes take their stock from."
 }

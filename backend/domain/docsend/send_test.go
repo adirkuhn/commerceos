@@ -109,3 +109,14 @@ func TestLastSent(t *testing.T) {
 	assert.Nil(t, docsend.LastSent(nil))
 	assert.Equal(t, b, *docsend.LastSent([]docsend.Send{{SentAt: &b}, {}, {SentAt: &a}}))
 }
+
+func TestNew_OnlineByEmailOnly(t *testing.T) {
+	in := email()
+	in.Online = true
+	s, err := docsend.New("q-1", in, "", now)
+	require.NoError(t, err)
+	assert.True(t, s.Online)
+
+	_, err = docsend.New("q-1", docsend.Request{Method: docsend.Manual, Online: true}, "", now)
+	assert.ErrorIs(t, err, docsend.ErrOnlineByEmail)
+}

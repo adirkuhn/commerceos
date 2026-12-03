@@ -56,7 +56,11 @@
     "company": "Je bedrijfsnaam",
     "customer": "Naam klant",
     "reminder_count": "Welke herinnering (1, 2, …)",
-    "days_overdue": "Dagen te laat"
+    "days_overdue": "Dagen te laat",
+    "quote_number": "Offertenummer",
+    "quote_date": "Offertedatum",
+    "valid_until": "Geldig tot",
+    "link": "Link om te beantwoorden"
   },
   "picker": {
     "label": "Workflow",
@@ -93,5 +97,20 @@
     "text": "Bericht",
     "sample": "Zoals een factuur van jou hem zou krijgen",
     "insert": "Invoegen in de factuurmail"
+  },
+  "quotes": {
+    "title": "Offertes",
+    "help": "Laat klanten offertes online beantwoorden: de e-mail van de offerte krijgt een link naar een pagina waar ze hem lezen, met een getekende handtekening accepteren of afwijzen.",
+    "signing": "Klanten kunnen offertes online accepteren of afwijzen",
+    "linkDays": "Link geldig (dagen)",
+    "shopSignsFirst": "De winkel kan een offerte ondertekenen voor het versturen",
+    "daysBad": "De link blijft 1 tot 365 dagen geldig.",
+    "autoOrder": "Maak een verkooporder zodra een offerte is geaccepteerd",
+    "warehouse": "Voorraad uit magazijn",
+    "pickWarehouse": "Kies een magazijn",
+    "warehouseNeeded": "Kies het magazijn waaruit de orders hun voorraad halen.",
+    "email": "E-mail om online te beantwoorden",
+    "linkNote": "De link komt ook als knop onder het bericht.",
+    "insert": "Invoegen in de offertemail"
   }
 }

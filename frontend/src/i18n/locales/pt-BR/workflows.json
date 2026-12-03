@@ -56,7 +56,11 @@
     "company": "Nome da sua empresa",
     "customer": "Nome do cliente",
     "reminder_count": "Qual lembrete (1, 2, …)",
-    "days_overdue": "Dias de atraso"
+    "days_overdue": "Dias de atraso",
+    "quote_number": "Número do orçamento",
+    "quote_date": "Data do orçamento",
+    "valid_until": "Válido até",
+    "link": "Link para responder"
   },
   "picker": {
     "label": "Fluxo",
@@ -93,5 +97,20 @@
     "text": "Mensagem",
     "sample": "Como uma fatura sua o receberia",
     "insert": "Inserir no e-mail da fatura"
+  },
+  "quotes": {
+    "title": "Orçamentos",
+    "help": "Deixe os clientes responderem orçamentos online: o e-mail do orçamento recebe um link para uma página onde eles o leem, aceitam com uma assinatura desenhada ou recusam.",
+    "signing": "Clientes podem aceitar ou recusar orçamentos online",
+    "linkDays": "Link válido (dias)",
+    "shopSignsFirst": "A loja pode assinar um orçamento antes de enviá-lo",
+    "daysBad": "O link vale de 1 a 365 dias.",
+    "autoOrder": "Criar um pedido de venda assim que um orçamento for aceito",
+    "warehouse": "Estoque do armazém",
+    "pickWarehouse": "Escolha um armazém",
+    "warehouseNeeded": "Escolha o armazém de onde os pedidos tiram o estoque.",
+    "email": "E-mail para responder online",
+    "linkNote": "O link também vai abaixo da mensagem como um botão.",
+    "insert": "Inserir no e-mail do orçamento"
   }
 }

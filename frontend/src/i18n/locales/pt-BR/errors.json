@@ -634,5 +634,16 @@
   "BULK_TOO_MANY": "Selecione no máximo 200 de cada vez.",
   "BULK_NO_EMAIL": "Sem endereço de e-mail para enviar.",
   "BULK_NO_PDF": "Nenhum dos selecionados pôde ser impresso.",
-  "BULK_NOT_DRAFT": "Somente um rascunho pode ser excluído assim."
+  "BULK_NOT_DRAFT": "Somente um rascunho pode ser excluído assim.",
+  "DOCUMENT_SEND_ONLINE_BY_EMAIL": "Um link para responder online só pode ser enviado por e-mail.",
+  "QUOTE_ANSWERED": "O cliente já respondeu a este orçamento; ele não pode mais mudar.",
+  "QUOTE_LINK_NOT_FOUND": "Este link não é (mais) válido.",
+  "QUOTE_REJECT_REASON": "O motivo pode ter no máximo 2000 caracteres.",
+  "QUOTE_SHOP_SIGNS_FIRST": "O fluxo deste orçamento não permite que a loja assine antes de enviar.",
+  "QUOTE_SIGNATURE": "Desenhe uma assinatura.",
+  "QUOTE_SIGNER_EMAIL": "Informe um e-mail válido.",
+  "QUOTE_SIGNER_NAME": "Informe um nome de no máximo 120 caracteres.",
+  "QUOTE_SIGNING_OFF": "A resposta online está desligada no fluxo deste orçamento.",
+  "WORKFLOW_INVALID_QUOTE_LINK_DAYS": "O link online de um orçamento vale de 1 a 365 dias.",
+  "WORKFLOW_QUOTE_ORDER_WAREHOUSE": "Escolha o armazém de onde os pedidos de orçamentos aceitos tiram o estoque."
 }

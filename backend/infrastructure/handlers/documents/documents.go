@@ -19,6 +19,7 @@ import (
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	applayouts "github.com/adirkuhn/commerceos/application/layouts"
+	appnotifications "github.com/adirkuhn/commerceos/application/notifications"
 	appoms "github.com/adirkuhn/commerceos/application/oms"
 	appquotes "github.com/adirkuhn/commerceos/application/quotes"
 	appsettings "github.com/adirkuhn/commerceos/application/settings"
@@ -38,21 +39,26 @@ import (
 )
 
 // NewService is the production documents service. mailer sends as the
-// shop (infrastructure/messaging/tenantmail).
-func NewService(db *gorm.DB, outbox eventrecord.Enqueuer, mailer messaging.Client) *appdocuments.Service {
+// shop (infrastructure/messaging/tenantmail); onlineURL is the frontend's
+// address, where customers answer quotes online.
+func NewService(db *gorm.DB, outbox eventrecord.Enqueuer, mailer messaging.Client, onlineURL string) *appdocuments.Service {
 	invoices := appinvoices.NewService(db, repositories.NewInvoiceRepo(db), repositories.NewCustomerRepo(db), nil,
 		repositories.NewVATCodeRepo(db), repositories.NewTenantSettingsRepo(db), outbox).
 		WithReminders(repositories.NewInvoiceReminderRepo(db)).
 		WithSends(repositories.NewInvoiceSendRepo(db))
 	return appdocuments.NewService(appdocuments.Deps{
-		DB:         db,
-		Invoices:   invoices,
-		Reminders:  invoices,
-		Sends:      invoices,
-		QuoteSends: repositories.NewQuoteSendRepo(db),
-		OrderSends: repositories.NewSalesOrderSendRepo(db),
-		EInvoice:   ublWriter{},
-		Quotes:     appquotes.NewGetQuoteUseCase(db, repositories.NewQuoteRepo(db)),
+		DB:          db,
+		Invoices:    invoices,
+		Reminders:   invoices,
+		Sends:       invoices,
+		QuoteSends:  repositories.NewQuoteSendRepo(db),
+		OrderSends:  repositories.NewSalesOrderSendRepo(db),
+		QuoteOnline: repositories.NewQuoteOnlineRepo(db),
+		Notifier: appnotifications.NewDeliverNotificationUseCase(db, repositories.NewNotificationRepo(db),
+			repositories.NewNotificationPreferencesRepo(db), repositories.NewOutboxRepository(db)),
+		OnlineURL: onlineURL,
+		EInvoice:  ublWriter{},
+		Quotes:    appquotes.NewGetQuoteUseCase(db, repositories.NewQuoteRepo(db)),
 		Orders: appoms.NewGetSalesOrderUseCase(db, repositories.NewSalesOrderRepo(db), repositories.NewSalesOrderLineItemRepo(db),
 			repositories.NewSalesOrderPaymentRepo(db)),
 		Catalog:   pmshandler.NewListPriceListUseCase(db),
@@ -99,7 +105,7 @@ func SendError(c *gin.Context, err error) (handled bool) {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	case errors.Is(err, docsend.ErrMethod), errors.Is(err, docsend.ErrNoRecipient), errors.Is(err, docsend.ErrInvalidRecipient),
 		errors.Is(err, docsend.ErrTooManyRecipients), errors.Is(err, docsend.ErrSubject), errors.Is(err, docsend.ErrMessageTooLong),
-		errors.Is(err, docsend.ErrTime):
+		errors.Is(err, docsend.ErrTime), errors.Is(err, docsend.ErrOnlineByEmail):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	case errors.Is(err, docsend.ErrNotWaiting):
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)

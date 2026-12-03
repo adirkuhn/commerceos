@@ -13,6 +13,7 @@ var Types = []Type{
 	TypeBolNotForSale, TypeStockCloseToExpiry,
 	TypeChannelSyncFailing, TypeChannelSyncRecovered,
 	TypeDeadLettersWaiting, TypeDeadLettersStale,
+	TypeQuoteAccepted, TypeQuoteRejected, TypeQuoteOrderFailed,
 }
 
 // Text is a notification's title and message in one language.
@@ -205,6 +206,21 @@ var typeTexts = map[Type]map[locale.Locale]TypeText{
 		locale.Dutch: {Title: "Mislukte automatische acties wachten nog steeds",
 			Message:    "{{count}} events zijn al {{hours}} uur niet verwerkt. Neem contact op met support als dit blijft gebeuren.",
 			MessageOne: "1 event is al {{hours}} uur niet verwerkt. Neem contact op met support als dit blijft gebeuren."},
+	},
+	TypeQuoteAccepted: {
+		locale.English:    {Title: "Quote {{number}} accepted", Message: "The customer accepted the quote online and signed it."},
+		locale.Portuguese: {Title: "Orçamento {{number}} aceito", Message: "O cliente aceitou o orçamento online e o assinou."},
+		locale.Dutch:      {Title: "Offerte {{number}} geaccepteerd", Message: "De klant heeft de offerte online geaccepteerd en ondertekend."},
+	},
+	TypeQuoteRejected: {
+		locale.English:    {Title: "Quote {{number}} declined", Message: "The customer declined the quote online."},
+		locale.Portuguese: {Title: "Orçamento {{number}} recusado", Message: "O cliente recusou o orçamento online."},
+		locale.Dutch:      {Title: "Offerte {{number}} afgewezen", Message: "De klant heeft de offerte online afgewezen."},
+	},
+	TypeQuoteOrderFailed: {
+		locale.English:    {Title: "No order made of quote {{number}}", Message: "The quote was accepted, but its sales order could not be made: {{error}}"},
+		locale.Portuguese: {Title: "Nenhum pedido criado do orçamento {{number}}", Message: "O orçamento foi aceito, mas o pedido de venda não pôde ser criado: {{error}}"},
+		locale.Dutch:      {Title: "Geen order gemaakt van offerte {{number}}", Message: "De offerte is geaccepteerd, maar de verkooporder kon niet worden gemaakt: {{error}}"},
 	},
 	TypeStockCloseToExpiry: {
 		locale.English: {Title: "Stock close to expiry", Message: "{{count}} products expire within {{window_days}} days",

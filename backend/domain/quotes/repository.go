@@ -18,9 +18,11 @@ type Summary struct {
 	LineCount           int
 	TotalMinorUnits     int64
 	// SentAt is when the quote last went to its customer; nil when never.
-	SentAt    *time.Time
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	SentAt        *time.Time
+	Answer        Answer
+	LinkExpiresAt *time.Time
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 type ListFilter struct {
@@ -28,6 +30,9 @@ type ListFilter struct {
 	Search string
 	// Drafts nil lists every quote; true only drafts, false only final ones.
 	Drafts *bool
+	// Status nil lists every quote; else only those where it stands at Now.
+	Status *Status
+	Now    time.Time
 	Limit  int
 	Offset int
 }

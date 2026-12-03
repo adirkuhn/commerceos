@@ -11,7 +11,8 @@ import { useSavedQuotes } from './hooks/useSavedQuotes'
 import { deleteQuote, getQuote } from './quotesApi'
 import { savedQuotePath } from './savedQuote'
 import { SearchField } from '../pricelist/SearchField'
-import type { SavedQuoteSummary } from './types'
+import { QUOTE_STATUSES, type QuoteStatus, type SavedQuoteSummary } from './types'
+import { QuoteStatusBadge } from './QuoteStatusBadge'
 import { EntityHoverCard } from '../entities/EntityHoverCard'
 import { QuoteBulkBar } from './QuoteBulkBar'
 
@@ -27,6 +28,8 @@ export function SavedQuotesList({ token, onOpen, onNew }: { token: string; onOpe
   const [urlSearch, setUrlSearch] = useQueryString('q', { resets: ['page'] })
   const search = urlSearch ?? ''
   const [page, setPage] = useQueryPage()
+  const [urlStatus, setUrlStatus] = useQueryString('status', { resets: ['page'] })
+  const status = QUOTE_STATUSES.includes(urlStatus as QuoteStatus) ? urlStatus as QuoteStatus : undefined
   const [searchInput, setSearchInput] = useState(search)
   useEffect(() => {
     if (searchInput === search) return
@@ -35,7 +38,7 @@ export function SavedQuotesList({ token, onOpen, onNew }: { token: string; onOpe
   }, [searchInput, search, setUrlSearch])
   useEffect(() => { setSearchInput(search) }, [search])
 
-  const { data, loading, error, refresh } = useSavedQuotes(token, { page, perPage: PAGE_SIZE, search })
+  const { data, loading, error, refresh } = useSavedQuotes(token, { page, perPage: PAGE_SIZE, search, status })
   const [busyId, setBusyId] = useState<string | null>(null)
   const [actionError, setActionError] = useState('')
   const quotes = data?.quotes ?? []
@@ -44,7 +47,7 @@ export function SavedQuotesList({ token, onOpen, onNew }: { token: string; onOpe
   // selected any more (deleted drafts leave the list).
   const [holding, setHolding] = useState(false)
   // A new search or page starts a new selection.
-  useEffect(() => { setSelected(new Set()) }, [search, page])
+  useEffect(() => { setSelected(new Set()) }, [search, page, status])
   const picked = quotes.filter(q => selected.has(q.id))
   const allPicked = quotes.length > 0 && picked.length === quotes.length
   const toggle = (id: string) => setSelected(prev => {
@@ -96,6 +99,11 @@ export function SavedQuotesList({ token, onOpen, onNew }: { token: string; onOpe
         <div className="flex-1 max-w-sm">
           <SearchField label={t('list.search')} value={searchInput} onChange={setSearchInput} />
         </div>
+        <select value={status ?? ''} onChange={e => setUrlStatus(e.target.value || null)} aria-label={t('status.filter')}
+          className="px-2 py-1.5 text-xs rounded-lg bg-surface border border-line text-ink">
+          <option value="">{t('status.all')}</option>
+          {QUOTE_STATUSES.map(s => <option key={s} value={s}>{t(`status.${s}`)}</option>)}
+        </select>
         <span className="text-xs text-ink-4">{t('list.count', { count: data?.total ?? 0 })}</span>
         {(error || actionError) && <span role="alert" className="text-xs text-danger">{actionError || error}</span>}
         <button onClick={onNew}
@@ -142,8 +150,8 @@ export function SavedQuotesList({ token, onOpen, onNew }: { token: string; onOpe
                   <EntityHoverCard type="quote" id={q.id}>
                     {q.reference ?? <span className="inline-block px-1.5 py-0.5 rounded bg-fill font-sans text-2xs font-semibold text-ink-3">{t('documents:draft')}</span>}
                   </EntityHoverCard>
-                  {q.sent_at && (
-                    <span title={formatDateTime(q.sent_at)} className="ml-1.5 inline-block px-1.5 py-0.5 rounded bg-success/10 font-sans text-2xs font-semibold text-success">{t('sentBadge')}</span>
+                  {q.status !== 'draft' && q.status !== 'final' && (
+                    <QuoteStatusBadge status={q.status} title={q.status === 'sent' && q.sent_at ? formatDateTime(q.sent_at) : undefined} className="ml-1.5" />
                   )}
                 </td>
                 <td className="px-3 py-2">

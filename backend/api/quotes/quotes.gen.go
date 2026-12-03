@@ -20,6 +20,72 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for PublicQuoteAnswer.
+const (
+	PublicQuoteAnswerAccepted PublicQuoteAnswer = "accepted"
+	PublicQuoteAnswerRejected PublicQuoteAnswer = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the PublicQuoteAnswer enum.
+func (e PublicQuoteAnswer) Valid() bool {
+	switch e {
+	case PublicQuoteAnswerAccepted:
+		return true
+	case PublicQuoteAnswerRejected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PublicQuoteStatus.
+const (
+	PublicQuoteStatusAccepted PublicQuoteStatus = "accepted"
+	PublicQuoteStatusDraft    PublicQuoteStatus = "draft"
+	PublicQuoteStatusExpired  PublicQuoteStatus = "expired"
+	PublicQuoteStatusFinal    PublicQuoteStatus = "final"
+	PublicQuoteStatusRejected PublicQuoteStatus = "rejected"
+	PublicQuoteStatusSent     PublicQuoteStatus = "sent"
+)
+
+// Valid indicates whether the value is a known member of the PublicQuoteStatus enum.
+func (e PublicQuoteStatus) Valid() bool {
+	switch e {
+	case PublicQuoteStatusAccepted:
+		return true
+	case PublicQuoteStatusDraft:
+		return true
+	case PublicQuoteStatusExpired:
+		return true
+	case PublicQuoteStatusFinal:
+		return true
+	case PublicQuoteStatusRejected:
+		return true
+	case PublicQuoteStatusSent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QuoteAnsweringAnswer.
+const (
+	QuoteAnsweringAnswerAccepted QuoteAnsweringAnswer = "accepted"
+	QuoteAnsweringAnswerRejected QuoteAnsweringAnswer = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the QuoteAnsweringAnswer enum.
+func (e QuoteAnsweringAnswer) Valid() bool {
+	switch e {
+	case QuoteAnsweringAnswerAccepted:
+		return true
+	case QuoteAnsweringAnswerRejected:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for QuoteSendMethod.
 const (
 	QuoteSendMethodEmail  QuoteSendMethod = "email"
@@ -50,6 +116,36 @@ func (e QuoteSendInputMethod) Valid() bool {
 	case QuoteSendInputMethodEmail:
 		return true
 	case QuoteSendInputMethodManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QuoteStatus.
+const (
+	QuoteStatusAccepted QuoteStatus = "accepted"
+	QuoteStatusDraft    QuoteStatus = "draft"
+	QuoteStatusExpired  QuoteStatus = "expired"
+	QuoteStatusFinal    QuoteStatus = "final"
+	QuoteStatusRejected QuoteStatus = "rejected"
+	QuoteStatusSent     QuoteStatus = "sent"
+)
+
+// Valid indicates whether the value is a known member of the QuoteStatus enum.
+func (e QuoteStatus) Valid() bool {
+	switch e {
+	case QuoteStatusAccepted:
+		return true
+	case QuoteStatusDraft:
+		return true
+	case QuoteStatusExpired:
+		return true
+	case QuoteStatusFinal:
+		return true
+	case QuoteStatusRejected:
+		return true
+	case QuoteStatusSent:
 		return true
 	default:
 		return false
@@ -100,6 +196,57 @@ type ErrorResponse struct {
 	} `json:"error,omitempty"`
 }
 
+// PublicQuote defines model for PublicQuote.
+type PublicQuote struct {
+	Answer *PublicQuoteAnswer `json:"answer"`
+
+	// Answerable Not answered yet and not run out.
+	Answerable   bool       `json:"answerable"`
+	AnsweredAt   *time.Time `json:"answered_at"`
+	Currency     string     `json:"currency"`
+	CustomerName string     `json:"customer_name"`
+	GrossMinor   int64      `json:"gross_minor"`
+
+	// Language The quote's language; the page speaks it.
+	Language         string             `json:"language"`
+	Lines            []PublicQuoteLine  `json:"lines"`
+	NetMinor         int64              `json:"net_minor"`
+	Notes            string             `json:"notes"`
+	Number           string             `json:"number"`
+	PricesIncludeTax bool               `json:"prices_include_tax"`
+	QuoteDate        openapi_types.Date `json:"quote_date"`
+	Reference        string             `json:"reference"`
+	ShopEmail        string             `json:"shop_email"`
+	ShopName         string             `json:"shop_name"`
+
+	// SignerName Who accepted it; empty otherwise.
+	SignerName string              `json:"signer_name"`
+	Status     PublicQuoteStatus   `json:"status"`
+	ValidUntil *openapi_types.Date `json:"valid_until"`
+	VatMinor   int64               `json:"vat_minor"`
+}
+
+// PublicQuoteAnswer defines model for PublicQuote.Answer.
+type PublicQuoteAnswer string
+
+// PublicQuoteStatus defines model for PublicQuote.Status.
+type PublicQuoteStatus string
+
+// PublicQuoteLine defines model for PublicQuoteLine.
+type PublicQuoteLine struct {
+	AmountMinor        int64  `json:"amount_minor"`
+	Description        string `json:"description"`
+	QuantityMilli      int64  `json:"quantity_milli"`
+	UnitPriceMinor     int64  `json:"unit_price_minor"`
+	VatRateBasisPoints int    `json:"vat_rate_basis_points"`
+}
+
+// PublicQuoteResponse defines model for PublicQuoteResponse.
+type PublicQuoteResponse struct {
+	Data  *PublicQuote `json:"data,omitempty"`
+	Error interface{}  `json:"error,omitempty"`
+}
+
 // Quote defines model for Quote.
 type Quote struct {
 	CreatedAt time.Time `json:"created_at"`
@@ -123,10 +270,43 @@ type Quote struct {
 	ReferenceText string  `json:"reference_text"`
 
 	// SentAt When the quote last went to its customer; null when never.
-	SentAt          *time.Time          `json:"sent_at"`
+	SentAt *time.Time `json:"sent_at"`
+
+	// Status Where a quote stands, read from it and never stored: accepted or rejected once the customer answered online; expired once its offer (valid_until) or its unanswered link ran out; sent once it went to its customer.
+	Status          QuoteStatus         `json:"status"`
 	TotalMinorUnits int64               `json:"total_minor_units"`
 	UpdatedAt       time.Time           `json:"updated_at"`
 	ValidUntil      *openapi_types.Date `json:"valid_until"`
+}
+
+// QuoteAnswering defines model for QuoteAnswering.
+type QuoteAnswering struct {
+	Answer         *QuoteAnsweringAnswer `json:"answer"`
+	AnsweredAt     *time.Time            `json:"answered_at"`
+	CustomerSigner *QuoteSigner          `json:"customer_signer"`
+
+	// LinkExpiresAt When its latest link runs out; null without one.
+	LinkExpiresAt *time.Time   `json:"link_expires_at"`
+	RejectReason  string       `json:"reject_reason"`
+	ShopSigner    *QuoteSigner `json:"shop_signer"`
+
+	// ShopSignsFirst The shop may sign before sending.
+	ShopSignsFirst bool `json:"shop_signs_first"`
+
+	// Signing The quote's workflow answers quotes online.
+	Signing bool `json:"signing"`
+
+	// Status Where a quote stands, read from it and never stored: accepted or rejected once the customer answered online; expired once its offer (valid_until) or its unanswered link ran out; sent once it went to its customer.
+	Status QuoteStatus `json:"status"`
+}
+
+// QuoteAnsweringAnswer defines model for QuoteAnswering.Answer.
+type QuoteAnsweringAnswer string
+
+// QuoteAnsweringResponse defines model for QuoteAnsweringResponse.
+type QuoteAnsweringResponse struct {
+	Data  *QuoteAnswering `json:"data,omitempty"`
+	Error interface{}     `json:"error,omitempty"`
 }
 
 // QuoteBulkInput defines model for QuoteBulkInput.
@@ -247,6 +427,9 @@ type QuoteSend struct {
 	Id          string          `json:"id"`
 	Method      QuoteSendMethod `json:"method"`
 
+	// Online The email carries a link to answer the quote online.
+	Online *bool `json:"online,omitempty"`
+
 	// Recipients Kept only while a planned email waits.
 	Recipients   *[]string  `json:"recipients,omitempty"`
 	ScheduledFor *time.Time `json:"scheduled_for"`
@@ -264,6 +447,9 @@ type QuoteSendInput struct {
 	// Body Plain text; blank lines start a new paragraph.
 	Body   *string              `json:"body,omitempty"`
 	Method QuoteSendInputMethod `json:"method"`
+
+	// Online Add a link where the customer accepts (with a signature) or declines the quote; by email only, when its workflow answers quotes online. Each such email makes a new link, replacing the last; a planned one makes it when it goes out.
+	Online *bool `json:"online,omitempty"`
 
 	// Recipients For email, one or more plain addresses.
 	Recipients *[]string `json:"recipients,omitempty"`
@@ -287,6 +473,26 @@ type QuoteSendResponse struct {
 	Data  *QuoteSend  `json:"data,omitempty"`
 	Error interface{} `json:"error,omitempty"`
 }
+
+// QuoteShopSignatureInput defines model for QuoteShopSignatureInput.
+type QuoteShopSignatureInput struct {
+	Name string `json:"name"`
+
+	// Signature The drawing, as a data:image/png;base64 URL.
+	Signature string `json:"signature"`
+}
+
+// QuoteSigner defines model for QuoteSigner.
+type QuoteSigner struct {
+	Email     *string   `json:"email,omitempty"`
+	Ip        *string   `json:"ip,omitempty"`
+	Name      string    `json:"name"`
+	SignedAt  time.Time `json:"signed_at"`
+	UserAgent *string   `json:"user_agent,omitempty"`
+}
+
+// QuoteStatus Where a quote stands, read from it and never stored: accepted or rejected once the customer answered online; expired once its offer (valid_until) or its unanswered link ran out; sent once it went to its customer.
+type QuoteStatus string
 
 // QuoteStockCheckLine defines model for QuoteStockCheckLine.
 type QuoteStockCheckLine struct {
@@ -327,7 +533,10 @@ type QuoteSummary struct {
 	ReferenceText string  `json:"reference_text"`
 
 	// SentAt When the quote last went to its customer; null when never.
-	SentAt          *time.Time          `json:"sent_at"`
+	SentAt *time.Time `json:"sent_at"`
+
+	// Status Where a quote stands, read from it and never stored: accepted or rejected once the customer answered online; expired once its offer (valid_until) or its unanswered link ran out; sent once it went to its customer.
+	Status          QuoteStatus         `json:"status"`
 	TotalMinorUnits int64               `json:"total_minor_units"`
 	UpdatedAt       time.Time           `json:"updated_at"`
 	ValidUntil      *openapi_types.Date `json:"valid_until"`
@@ -349,6 +558,14 @@ type ListQuotesParams struct {
 
 	// Drafts true lists only drafts, false only final quotes; omitted lists both.
 	Drafts *bool `form:"drafts,omitempty" json:"drafts,omitempty"`
+
+	// Status Lists only the quotes standing at this status today.
+	Status *QuoteStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// GetQuoteEmailParams defines parameters for GetQuoteEmail.
+type GetQuoteEmailParams struct {
+	Online *bool `form:"online,omitempty" json:"online,omitempty"`
 }
 
 // CheckQuoteStockParams defines parameters for CheckQuoteStock.
@@ -383,6 +600,9 @@ type ConvertQuoteToSalesOrderJSONRequestBody = ConvertQuoteRequest
 // SendQuoteJSONRequestBody defines body for SendQuote for application/json ContentType.
 type SendQuoteJSONRequestBody = QuoteSendInput
 
+// SignQuoteAsShopJSONRequestBody defines body for SignQuoteAsShop for application/json ContentType.
+type SignQuoteAsShopJSONRequestBody = QuoteShopSignatureInput
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// ListQuotes Saved quotes, most recently saved first
@@ -415,12 +635,18 @@ type ServerInterface interface {
 	// UpdateQuote Save over a quote -- its details, discount and every line are replaced
 	// (PUT /quotes/{id})
 	UpdateQuote(c *gin.Context, id Id)
+	// GetQuoteAnswering Where the quote stands online -- its link, the shop's signature and the customer's answer
+	// (GET /quotes/{id}/answering)
+	GetQuoteAnswering(c *gin.Context, id Id)
 	// GetQuoteEmail The email the quote is sent with unless changed
 	// (GET /quotes/{id}/email)
-	GetQuoteEmail(c *gin.Context, id Id)
+	GetQuoteEmail(c *gin.Context, id Id, params GetQuoteEmailParams)
 	// FinaliseQuote Make a draft quote final -- it takes the shop's next number
 	// (POST /quotes/{id}/finalise)
 	FinaliseQuote(c *gin.Context, id Id)
+	// PreviewQuoteOnline The quote as its customer sees it online (the page its link opens), for the shop
+	// (GET /quotes/{id}/online-view)
+	PreviewQuoteOnline(c *gin.Context, id Id)
 	// GetQuotePdf The quote as a PDF, in its layout and the customer's language
 	// (GET /quotes/{id}/pdf)
 	GetQuotePdf(c *gin.Context, id Id)
@@ -436,6 +662,9 @@ type ServerInterface interface {
 	// CancelQuoteSend Cancel a planned email before it goes out
 	// (DELETE /quotes/{id}/sends/{sendId})
 	CancelQuoteSend(c *gin.Context, id Id, sendId string)
+	// SignQuoteAsShop Sign a final quote for the shop before sending it
+	// (POST /quotes/{id}/shop-signature)
+	SignQuoteAsShop(c *gin.Context, id Id)
 	// CheckQuoteStock Which quote lines a warehouse can't fully cover right now
 	// (GET /quotes/{id}/stock-check)
 	CheckQuoteStock(c *gin.Context, id Id, params CheckQuoteStockParams)
@@ -488,6 +717,14 @@ func (siw *ServerInterfaceWrapper) ListQuotes(c *gin.Context) {
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "drafts", c.Request.URL.Query(), &params.Drafts, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
 	if err != nil {
 		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter drafts: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", c.Request.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter status: %w", err), http.StatusBadRequest)
 		return
 	}
 
@@ -654,8 +891,8 @@ func (siw *ServerInterfaceWrapper) UpdateQuote(c *gin.Context) {
 	siw.Handler.UpdateQuote(c, id)
 }
 
-// GetQuoteEmail operation middleware
-func (siw *ServerInterfaceWrapper) GetQuoteEmail(c *gin.Context) {
+// GetQuoteAnswering operation middleware
+func (siw *ServerInterfaceWrapper) GetQuoteAnswering(c *gin.Context) {
 
 	var err error
 	_ = err
@@ -676,7 +913,43 @@ func (siw *ServerInterfaceWrapper) GetQuoteEmail(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.GetQuoteEmail(c, id)
+	siw.Handler.GetQuoteAnswering(c, id)
+}
+
+// GetQuoteEmail operation middleware
+func (siw *ServerInterfaceWrapper) GetQuoteEmail(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetQuoteEmailParams
+
+	// ------------- Optional query parameter "online" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "online", c.Request.URL.Query(), &params.Online, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter online: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetQuoteEmail(c, id, params)
 }
 
 // FinaliseQuote operation middleware
@@ -702,6 +975,31 @@ func (siw *ServerInterfaceWrapper) FinaliseQuote(c *gin.Context) {
 	}
 
 	siw.Handler.FinaliseQuote(c, id)
+}
+
+// PreviewQuoteOnline operation middleware
+func (siw *ServerInterfaceWrapper) PreviewQuoteOnline(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PreviewQuoteOnline(c, id)
 }
 
 // GetQuotePdf operation middleware
@@ -838,6 +1136,31 @@ func (siw *ServerInterfaceWrapper) CancelQuoteSend(c *gin.Context) {
 	siw.Handler.CancelQuoteSend(c, id, sendId)
 }
 
+// SignQuoteAsShop operation middleware
+func (siw *ServerInterfaceWrapper) SignQuoteAsShop(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SignQuoteAsShop(c, id)
+}
+
 // CheckQuoteStock operation middleware
 func (siw *ServerInterfaceWrapper) CheckQuoteStock(c *gin.Context) {
 
@@ -917,6 +1240,9 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/quotes/:id/sends", wrapper.ListQuoteSends)
 	router.DELETE(options.BaseURL+"/quotes/:id/sends/:sendId", wrapper.CancelQuoteSend)
 	router.GET(options.BaseURL+"/quotes/:id/email", wrapper.GetQuoteEmail)
+	router.GET(options.BaseURL+"/quotes/:id/answering", wrapper.GetQuoteAnswering)
+	router.GET(options.BaseURL+"/quotes/:id/online-view", wrapper.PreviewQuoteOnline)
+	router.POST(options.BaseURL+"/quotes/:id/shop-signature", wrapper.SignQuoteAsShop)
 	router.GET(options.BaseURL+"/quotes/:id/stock-check", wrapper.CheckQuoteStock)
 	router.POST(options.BaseURL+"/quotes/:id/sales-orders", wrapper.ConvertQuoteToSalesOrder)
 }
@@ -926,81 +1252,100 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"BzRnB/evgofbh/8PAAD//w==",
+	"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",
+	"+XL/5f8CAAD//w==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

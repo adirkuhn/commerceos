@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { CopyPlus, Download, FileSpreadsheet, FileText, Mail, MailCheck, MoreHorizontal, Plus, Send, ShoppingCart, Trash2 } from 'lucide-react'
+import { CopyPlus, Download, ExternalLink, FileSpreadsheet, FileText, Mail, MailCheck, MoreHorizontal, Plus, Send, ShoppingCart, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import i18next from 'i18next'
 import { apiErrorText } from '../api/apiErrorText'
@@ -26,6 +26,8 @@ import { ProductPriceSearch } from '../pricelist/ProductPriceSearch'
 import { createQuote, deleteQuote, finaliseQuote, quotePdf, updateQuote } from './quotesApi'
 import { openPdf } from '../documents/pdf'
 import { SendQuoteForm, QuoteSends } from './SendQuoteForm'
+import { QuoteAnsweringSection, useQuoteAnswering } from './QuoteAnswering'
+import { QuoteOnlinePreview } from './QuoteOnlinePreview'
 import type { DocumentSendMethod } from '../documents/DocumentSendForm'
 import { MenuButton, type MenuItem } from '../components/common/MenuButton'
 import { useConfirm } from '../components/common/useConfirm'
@@ -133,6 +135,7 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
   const [sending, setSending] = useState<DocumentSendMethod | null>(null)
   const [sentNote, setSentNote] = useState('')
   const [sendsVersion, setSendsVersion] = useState(0)
+  const [previewing, setPreviewing] = useState(false)
   const { confirm, confirmDialog } = useConfirm()
   const [pdfError, setPdfError] = useState('')
   const [converting, setConverting] = useState(false)
@@ -297,6 +300,7 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
     }
   }
 
+  const [answering, setAnswering] = useQuoteAnswering(token, doc && !isDraft ? doc.id : null, `${doc?.updated_at}/${sendsVersion}`)
   const printable = exportLines.length > 0 && blocked === null
   const sendItems: MenuItem[] = [
     { label: t('menu.email'), hint: t('menu.emailHint'), icon: <Mail size={13} />, disabled: !printable || finalising, onSelect: () => { startSend('email') } },
@@ -309,6 +313,7 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
   const moreItems: MenuItem[] = [
     { label: t('menu.convert'), icon: <ShoppingCart size={13} />, disabled: !printable || finalising, onSelect: () => { convert() } },
     ...(doc ? [{ label: t('menu.copy'), icon: <CopyPlus size={13} />, onSelect: () => { saveAsNew() } }] : []),
+    ...(doc && !isDraft && answering?.signing ? [{ label: t('menu.viewOnline'), icon: <ExternalLink size={13} />, onSelect: () => setPreviewing(true) }] : []),
     ...(doc && isDraft ? [{ label: t('menu.deleteDraft'), icon: <Trash2 size={13} />, onSelect: () => { deleteDraft() } }] : []),
   ]
 
@@ -321,6 +326,7 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
       {confirmDialog}
       {sending && doc && (
         <SendQuoteForm token={token} quoteId={doc.id} reference={doc.reference ?? ''} method={sending}
+          signing={!!answering?.signing && !answering.answer}
           initialTo={[billing?.email || customer?.email || ''].filter(Boolean)}
           onClose={() => setSending(null)}
           onSent={s => {
@@ -329,6 +335,7 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
             setSentNote(s.waiting ? t('menu.planned') : s.method === 'manual' ? t('menu.marked') : t('menu.sent'))
           }} />
       )}
+      {previewing && doc && <QuoteOnlinePreview token={token} quoteId={doc.id} onClose={() => setPreviewing(false)} />}
       {converting && quoteId && (
         <ConvertQuoteDialog token={token} quoteId={quoteId} customerId={doc?.customer?.id ?? null} warehouses={warehouses} existingOrders={orders.data ?? []}
           productName={skuId => { const row = rowBySku.get(skuId); return row ? productName(row) : skuId }}
@@ -452,6 +459,9 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
               <p className="text-2xs text-ink-4">{t('priceList:profitNote')}{!totals.profitComplete && ` * ${t('quote.profitPartial')}`}</p>
             </RailSection>
             {doc && !isDraft && <QuoteSends token={token} quoteId={doc.id} version={`${doc.updated_at}/${sendsVersion}`} />}
+            {doc && !isDraft && answering && (
+              <QuoteAnsweringSection token={token} quoteId={doc.id} answering={answering} onSigned={setAnswering} onSignedPdf={() => { downloadPdf() }} />
+            )}
             <RailSection title={t('sheet.order')}>
               <button onClick={() => { convert() }} disabled={exportLines.length === 0 || blocked !== null || finalising}
                 className="flex items-center justify-center gap-1.5 w-full px-3 py-2 rounded-lg bg-accent-solid text-white text-xs font-semibold hover:bg-accent-solid-hover disabled:opacity-40">

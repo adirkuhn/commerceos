@@ -45,6 +45,7 @@ var (
 	ErrTime              = errs.New("DOCUMENT_SEND_TIME", "an email can be planned from now up to a year ahead; a document marked as sent is not planned")
 	ErrNotWaiting        = errs.New("DOCUMENT_SEND_NOT_WAITING", "only an email still waiting for its time can be cancelled")
 	ErrNotFound          = errs.New("DOCUMENT_SEND_NOT_FOUND", "send not found")
+	ErrOnlineByEmail     = errs.New("DOCUMENT_SEND_ONLINE_BY_EMAIL", "a link to answer online goes out by email only")
 )
 
 // Request is how the shop asks to send a document.
@@ -55,6 +56,9 @@ type Request struct {
 	Body       string
 	// ScheduledFor nil sends at once.
 	ScheduledFor *time.Time
+	// Online adds a link where the customer answers the document (a
+	// quote) online; by email only.
+	Online bool
 }
 
 // Send is a document going (or gone) to its customer.
@@ -71,6 +75,8 @@ type Send struct {
 	CancelledAt  *time.Time
 	CreatedBy    string
 	CreatedAt    time.Time
+	// Online: the email carries a link to answer the document online.
+	Online bool
 }
 
 // Due is a planned email whose time has come, of any shop.
@@ -100,11 +106,14 @@ type Repository interface {
 // marked as sent) it is sent now and keeps no email; planned, it waits
 // with its email until its time.
 func New(documentID string, in Request, by string, now time.Time) (*Send, error) {
-	s := &Send{DocumentID: documentID, Method: in.Method, CreatedBy: by, CreatedAt: now}
+	s := &Send{DocumentID: documentID, Method: in.Method, CreatedBy: by, CreatedAt: now, Online: in.Online}
 	switch in.Method {
 	case Manual:
 		if in.ScheduledFor != nil {
 			return nil, ErrTime
+		}
+		if in.Online {
+			return nil, ErrOnlineByEmail
 		}
 	case Email:
 		to, err := CleanRecipients(in.Recipients)

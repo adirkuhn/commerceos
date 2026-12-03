@@ -56,6 +56,13 @@ const (
 	// deadletter.StaleAfter (see application/deadletters.CheckDeadLettersUseCase).
 	TypeDeadLettersWaiting Type = "deadletters.dead_letter.waiting"
 	TypeDeadLettersStale   Type = "deadletters.dead_letter.stale"
+
+	// TypeQuoteAccepted/Rejected: a customer answered a quote online (see
+	// application/documents' quote answering); TypeQuoteOrderFailed: the
+	// order its workflow makes of an accepted quote could not be made.
+	TypeQuoteAccepted    Type = "quotes.quote.accepted"
+	TypeQuoteRejected    Type = "quotes.quote.rejected"
+	TypeQuoteOrderFailed Type = "quotes.quote.order_failed"
 )
 
 // messageCenterEmailTypes are the types whose email a Message Center rule
