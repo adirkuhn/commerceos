@@ -681,5 +681,10 @@
   "INCOMING_ATTACHMENT_NOT_FOUND": "This file no longer exists.",
   "INCOMING_ATTACHMENT_FROM_ORDER": "This file belongs to the purchase order; remove it there.",
   "INCOMING_FILE_TYPE": "Upload a PDF, PNG, JPEG or XML file.",
-  "INCOMING_FILE_TOO_LARGE": "A file can be at most 10 MB."
+  "INCOMING_FILE_TOO_LARGE": "A file can be at most 10 MB.",
+  "INCOMING_READING_OFF": "Documents are not read automatically on this installation.",
+  "INCOMING_NOTHING_TO_READ": "This document has no file to read.",
+  "INCOMING_NO_SUPPLIER_READ": "No sender name was read from the file, so there is no supplier to make.",
+  "SUPPLIER_INVALID_PAYMENT_TERM": "A payment term is 0 to 365 days.",
+  "SUPPLIER_CATEGORY_NOT_COST": "A supplier's default category must be a cost, expense or asset account."
 }

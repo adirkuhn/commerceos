@@ -41,14 +41,18 @@ func (e SupplierStatus) Valid() bool {
 type CreateSupplierRequest struct {
 	Country *string `json:"country,omitempty"`
 
+	// DefaultLedgerAccountId a cost, expense or asset account; 422 SUPPLIER_CATEGORY_NOT_COST otherwise
+	DefaultLedgerAccountId *string `json:"default_ledger_account_id,omitempty"`
+
 	// Details What incoming invoices and payments need from a supplier. All optional; the country is the supplier's country. VAT number, IBAN and BIC are normalized (spaces and dots dropped, upper case). 422 SUPPLIER_INVALID_IBAN or SUPPLIER_INVALID_BIC when one is wrong.
-	Details      *SupplierDetails `json:"details,omitempty"`
-	Email        *string          `json:"email,omitempty"`
-	LeadTimeDays *int32           `json:"lead_time_days,omitempty"`
-	Name         string           `json:"name"`
-	Notes        *string          `json:"notes,omitempty"`
-	Phone        *string          `json:"phone,omitempty"`
-	Status       SupplierStatus   `json:"status"`
+	Details         *SupplierDetails `json:"details,omitempty"`
+	Email           *string          `json:"email,omitempty"`
+	LeadTimeDays    *int32           `json:"lead_time_days,omitempty"`
+	Name            string           `json:"name"`
+	Notes           *string          `json:"notes,omitempty"`
+	PaymentTermDays *int32           `json:"payment_term_days,omitempty"`
+	Phone           *string          `json:"phone,omitempty"`
+	Status          SupplierStatus   `json:"status"`
 }
 
 // EmptyResponse defines model for EmptyResponse.
@@ -71,6 +75,9 @@ type Supplier struct {
 	Country   string    `json:"country"`
 	CreatedAt time.Time `json:"created_at"`
 
+	// DefaultLedgerAccountId the cost category its incoming documents' lines get when nothing else says
+	DefaultLedgerAccountId *string `json:"default_ledger_account_id,omitempty"`
+
 	// Details What incoming invoices and payments need from a supplier. All optional; the country is the supplier's country. VAT number, IBAN and BIC are normalized (spaces and dots dropped, upper case). 422 SUPPLIER_INVALID_IBAN or SUPPLIER_INVALID_BIC when one is wrong.
 	Details      SupplierDetails `json:"details"`
 	Email        string          `json:"email"`
@@ -78,10 +85,13 @@ type Supplier struct {
 	LeadTimeDays *int32          `json:"lead_time_days,omitempty"`
 	Name         string          `json:"name"`
 	Notes        string          `json:"notes"`
-	Phone        string          `json:"phone"`
-	Status       SupplierStatus  `json:"status"`
-	TenantId     string          `json:"tenant_id"`
-	UpdatedAt    time.Time       `json:"updated_at"`
+
+	// PaymentTermDays days the supplier gives to pay; an incoming document without a due date is due this long after its date
+	PaymentTermDays *int32         `json:"payment_term_days,omitempty"`
+	Phone           string         `json:"phone"`
+	Status          SupplierStatus `json:"status"`
+	TenantId        string         `json:"tenant_id"`
+	UpdatedAt       time.Time      `json:"updated_at"`
 }
 
 // SupplierDetails What incoming invoices and payments need from a supplier. All optional; the country is the supplier's country. VAT number, IBAN and BIC are normalized (spaces and dots dropped, upper case). 422 SUPPLIER_INVALID_IBAN or SUPPLIER_INVALID_BIC when one is wrong.
@@ -117,14 +127,18 @@ type SupplierStatus string
 type UpdateSupplierRequest struct {
 	Country *string `json:"country,omitempty"`
 
+	// DefaultLedgerAccountId a cost, expense or asset account; 422 SUPPLIER_CATEGORY_NOT_COST otherwise
+	DefaultLedgerAccountId *string `json:"default_ledger_account_id,omitempty"`
+
 	// Details Replaces the details as a whole; left out, they stay as they are.
-	Details      *SupplierDetails `json:"details,omitempty"`
-	Email        *string          `json:"email,omitempty"`
-	LeadTimeDays *int32           `json:"lead_time_days,omitempty"`
-	Name         string           `json:"name"`
-	Notes        *string          `json:"notes,omitempty"`
-	Phone        *string          `json:"phone,omitempty"`
-	Status       SupplierStatus   `json:"status"`
+	Details         *SupplierDetails `json:"details,omitempty"`
+	Email           *string          `json:"email,omitempty"`
+	LeadTimeDays    *int32           `json:"lead_time_days,omitempty"`
+	Name            string           `json:"name"`
+	Notes           *string          `json:"notes,omitempty"`
+	PaymentTermDays *int32           `json:"payment_term_days,omitempty"`
+	Phone           *string          `json:"phone,omitempty"`
+	Status          SupplierStatus   `json:"status"`
 }
 
 // Id defines model for id.
@@ -307,26 +321,29 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"7FdLb+M2EP4rBFugu4DqV3LSnrLJojAQbIKk2R6CwJiIY5sb8bHkyKkb+L8XpCTLspXEyabtHnoxLHE0",
-	"j28+fhw+8MwoazRq8jx94BYcKCR08UmK+Kt5yi3QnCdcg0KehoWEO/xWSIeCp+QKTLjP5qggfEFLG6w8",
-	"OalnfLVaBWNvjfYY/X5yzrjwJzOaUFP4C9bmMgOSRve/eqPDu8bjzw6nPOU/9Zt0++Wq70dvF5X/MppA",
-	"nzlpgzOecozhwvvqk+Dx2CEQXhYhLLoL/Fagj4lYZyw6kmWqmSk0uWVHVSEKgcz9c/nVMU4q81XCUYHM",
-	"O33mCGJCUuFEwDK6nhqngALomg5GPOFKaqkKxdNBwnWR53CbY92Dyp/UhDN0wWHZsYfw1SnqGc15Okx2",
-	"42pDZcE7K3ZuNHaueAIq9i7/srQuyVAz57rMb+3rZp2auf2KGYUwn5Sl5bq/Ox0SQJEibSgCyDXLtlZW",
-	"XTFaHHpFjG3WiG7IFHoPs6613ay68qzBfBlRs8h1MQFqEUoA4a+Bazz5d8hd6slrOL8/z/9DZiecUIOm",
-	"ySN1Fla8sA1beyXKbhMjqTdPiXhdULLmwrqQGoWmrS1StFK7eYJ2Jw0p2hL7xxyISZ0ZJfWMSb0wMkPP",
-	"QAtmYakCbEwjCjZ1RjFgvnLYY0d5zkx0A/kHRnNkVfZM+vhYm/7i65Ue+3L0O9OFukWXsPHHo88x0Mfx",
-	"MQOHTAdgc/kXCvbOW6jzEIY8E85YiyJhhbXoWAYe3/fY4WjELq/Oz0/Hny4m489fjk7HJ5Po17jdhRDn",
-	"fo6aGY0hyXtn9KwX4G9tSBDCofeTYVRf+LNW39Fg0LHdauvRXta3MtuyG3aJeiZpuW3X6U/egt4yPBx1",
-	"2N0t7iYl7rsUOJ5DWGBmyo6NUugyrHoUsNn03JWBNZ5q1WyV32G7ANrIYsP6YPDcDmqasgn5RvgKtFaQ",
-	"Vt0VWGUPntorp9LT8yeKJFR7Cw1vjgRwDpb8hadcM+08l9a+2bwm+uVaXFGHMeaaQ0ZyEbCXuvp709H2",
-	"q6hRbzWxQZ6fTXl6/cLj7WZ7uLxAm0eNCVpV+WfgGbD7ucnxA8txSswUlASLJfMEy7AeH8Bh7/958EXz",
-	"YLCXemp2Bah2zI4vrk7YO2EUSN2vjw//PsgQSQrg8Fqhzi5Z/ZlnR+fjsPHR+dLhsDcIZRmLGqzkKT/o",
-	"DXoHQS2A5rHOxnt4mmGkYyBjvMeMBU95kIF1CL51ERoNBm92DerUnY7bkLkrr0KFUhC2Scxwfcp6NjWu",
-	"PIYL51ATK+eNWqN3C2xfpKp7IXr6aMTyzYrrvq2t2uSpZvIthIdvjvBT6FZTVYDrcDR6zOM6xfLyutWQ",
-	"stiNKSmuN1zrP0ixKvmfI+FuS07i+42WbF7rH1G8xqQvRdS5f4yp7QvdIxRN+OHg8HX4leW38Eu6N+dv",
-	"SD8sSvuw7TuBOtPNeB3mtke2PVA238WufRy/Hr63F4vuQWEvsfjR2/cdqlKi0laVYIBuUbescDlPeR+s",
-	"7C+GfHWz+jsAAP//",
+	"7Fhtb9u2E/8qB/7/QFtAsx0n2wvnVeoEhYGgKZK0w1AExkU6W2wlkiVPTr3A330gJdmWrSTOw7Bg2BtD",
+	"Fk/38LvfHY+8FbHOjVak2InBrTBoMScmG/7JJPwqMRAGORWRUJiTGPiFSFj6UUhLiRiwLSgSLk4pR/8F",
+	"z42XcmylmorFYuGFndHKUdB7Yq22/iHWikmxf0RjMhkjS62635xW/t1K4/8tTcRA/K+7crdbrrpu0HZe",
+	"6S+tJeRiK41XJgaCgjn/vvrEaxxaQqaLwpsle04/CnLBEWO1IcuydDXWhWI7b4nKW5lgkfE4o2RKdoxx",
+	"EB6XqDVdQIi14wjopyHlCLQFdI4Yqo8O4aDfh4vPnz6djk7Ox8Ojy5MPZ+d/jD+eXY6HZxeXoDkleyMd",
+	"+SQUWYbXGdXAtzjGKDP3EHB18MeV+CISlKPMWoPNCJMxy5zGCc6D6om2ObJng+L9vohELpXMi1wMenf6",
+	"KBXTlKxXWFLp1n91SmrKqRjstcSiNJeZ2FoxOM9J8ZjJ5vc4hT9Lp/Z/+/WxLppUK2q17Ri52Bngi1K6",
+	"rIO6aL6WCCx1XS090NffKGZv5iQ3PF9Se4ucCXKojmYkPo11gW2sLNpsNMrnCTY2CyZphywn53Datrbt",
+	"VZufNZiPq9E4lHkyRm6wI0GmXzybRfSsuuaUQmVDjExTbecg2YFUsc6lmkKi48Jz1L2BTCpyMCWGm5QU",
+	"KM2pl6DMEThP3n+orsuonlLuu5f4c4u6ibl/Cx54V8UJUzkjB6zB4PwQUG0nAG4kp7pgQEgKAp9+kC48",
+	"cyodZFpNASdMNiTQr4voKSG/dMuIBJPCJfu2tBYmeSS/N5pQ2MpXNqK6K5WMqQOKlkW2DKTO4oqWjWpr",
+	"uHZ1Tz0fr0jdzPPvKfIqk1LNtIzJAaoEKpY4UEQJTKzOAZd06MBRloEOajA7hLJGg/c+5+vMeePqlQ58",
+	"OboEVeTXZCMYvT/6GAy9Hw0BLYHywGbyT0rgrTNY+5FoTxarjaEkgsIYshCjo3ed5n4++vjl6HR0PA56",
+	"td1e8HZCX9AqEPPGajXtePgbnQ6TxJJz472wceLPeuPs93ot7aKW7u8kfS3jDbm9tv04ljzflGvVJ69R",
+	"bQge9Fvkvs++j0vctykwTNEvgJ7AUOc52ZiqHHXKrX2puc0Dox3X21Ej/BbZGfKaF2vS+72HKmiVlHXI",
+	"18xXoDWMNOKuwCpzcF+tnErHD2/VkinfudGI1V6L1uJcPHJ8WE3QD7m1qzdPsX6xbK6k/Hj3VWDMcuax",
+	"l6p6vGpJ++fQo/71pwDMsrOJGHx95NxwtXmSOieThebnm2ilH9ABwk2qMzqEjCYMuuDIS8zBMc79eviD",
+	"ljr/nTFe2RnDy0s10dtkrRXD8PzzMbxNdI5Sdeud073zHZgl+9hE3ZzPLqD+zMHRp5HveWRdqXCv0/Nh",
+	"aUMKjRQDsd/pdfZ9o0ROQ5wr7f7flEIl+joM1wKjRAyE74BLE2LjXqHf673YrUJry225XNDfy5uFIs/R",
+	"d4jg4XLAcDDRtpxACmv9IFqOWvX2tB1g816iumYhx+91Mn+x4NovPxZN8lTnvA2E914c4fvQrQZKD9dB",
+	"v3+XxqWL5V3QRkLKYNcGxLC+4lr3ViaLkv8ZMW2n5Di8X0vJ+i3ZHT11JdKVSeikfxtTm5cEd1A0Ege9",
+	"g6fhV4bfwC9qL84PxK8WpV3Y9kygztTamVRP7ip75Djdxq45iTwdvpdvFu0z0k7N4rWn7xldpUSl2VW8",
+	"ANlZnbLCZmIgumhkd7YnFleLvwIAAP//",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

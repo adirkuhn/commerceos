@@ -174,13 +174,14 @@ describe('Supplier edit page', () => {
     await userEvent.type(screen.getByLabelText('Phone'), '+1 555-0100')
     await userEvent.type(screen.getByLabelText('Country'), 'US')
     await userEvent.type(screen.getByLabelText('Lead time (days)'), '14')
+    await userEvent.type(screen.getByLabelText('Payment term (days)'), '30')
     await userEvent.selectOptions(screen.getByLabelText('Status'), 'inactive')
     await userEvent.type(screen.getByLabelText('Notes'), 'net-30')
     await userEvent.click(screen.getByRole('button', { name: 'Create supplier' }))
 
     await waitFor(() => expect(suppliersApi.createSupplier).toHaveBeenCalledWith('test-token', {
       name: 'Beta Supply', email: 'hi@beta.example', phone: '+1 555-0100', country: 'US',
-      lead_time_days: 14, status: 'inactive', notes: 'net-30',
+      lead_time_days: 14, payment_term_days: 30, default_ledger_account_id: null, status: 'inactive', notes: 'net-30',
       details: { address_1: '', address_2: '', postcode: '', city: '', vat_number: '', kvk_number: '', iban: '', bic: '' },
     }))
   })

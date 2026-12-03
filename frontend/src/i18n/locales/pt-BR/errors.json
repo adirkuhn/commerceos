@@ -681,5 +681,10 @@
   "INCOMING_ATTACHMENT_NOT_FOUND": "Este arquivo não existe mais.",
   "INCOMING_ATTACHMENT_FROM_ORDER": "Este arquivo pertence ao pedido de compra; remova-o lá.",
   "INCOMING_FILE_TYPE": "Envie um arquivo PDF, PNG, JPEG ou XML.",
-  "INCOMING_FILE_TOO_LARGE": "Um arquivo pode ter no máximo 10 MB."
+  "INCOMING_FILE_TOO_LARGE": "Um arquivo pode ter no máximo 10 MB.",
+  "INCOMING_READING_OFF": "Nesta instalação os documentos não são lidos automaticamente.",
+  "INCOMING_NOTHING_TO_READ": "Este documento não tem arquivo para ler.",
+  "INCOMING_NO_SUPPLIER_READ": "Nenhum nome de remetente foi lido do arquivo, então não há fornecedor para criar.",
+  "SUPPLIER_INVALID_PAYMENT_TERM": "Um prazo de pagamento é de 0 a 365 dias.",
+  "SUPPLIER_CATEGORY_NOT_COST": "A categoria padrão de um fornecedor deve ser uma conta de custo, despesa ou ativo."
 }

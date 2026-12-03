@@ -25,7 +25,7 @@ func TestDeletePurchaseOrderDocument_RecordsDeleted(t *testing.T) {
 	e := onlyEvent(t, outbox)
 	assert.Equal(t, "procurement.purchase_order_document.deleted", e.Subject)
 	assert.Equal(t, "doc-1", e.Payload["entity_id"])
-	assert.Equal(t, map[string]any{"purchase_order_id": "po-1", "file_name": "order.pdf"}, e.Data())
+	assert.Equal(t, map[string]any{"purchase_order_id": "po-1"}, e.Data(), "no file names in events")
 }
 
 func TestRetryDocumentParsingJob_RecordsRetried(t *testing.T) {

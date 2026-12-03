@@ -8,10 +8,11 @@ import (
 
 	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/incoming"
+	suppliersDomain "github.com/adirkuhn/commerceos/domain/suppliers"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 )
 
-var notFound = []error{incoming.ErrNotFound, incoming.ErrPaymentNotFound, incoming.ErrAttachmentNotFound}
+var notFound = []error{incoming.ErrNotFound, incoming.ErrPaymentNotFound, incoming.ErrAttachmentNotFound, suppliersDomain.ErrSupplierNotFound}
 
 var conflict = []error{incoming.ErrNotDraft, incoming.ErrNotBooked, incoming.ErrHasPayments, incoming.ErrAttachmentFromOrder}
 

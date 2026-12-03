@@ -85,6 +85,8 @@ type Service struct {
 	files  pms.FileStorage
 	outbox eventrecord.Enqueuer
 	now    func() time.Time
+	// reading is nil when files are not read (see WithReading).
+	reading *reading
 }
 
 func NewService(db *gorm.DB, repo incoming.Repository, vatCodes vat.Repository, shop settingsDomain.Repository, files pms.FileStorage, outbox eventrecord.Enqueuer) *Service {
@@ -177,6 +179,11 @@ func (s *Service) Create(ctx context.Context, kind incoming.Kind, currency strin
 		if out, err = s.repo.Get(ctx, d.ID); err != nil {
 			return err
 		}
+		if len(files) > 0 {
+			if err := s.requestRead(ctx, *out, false, false); err != nil {
+				return err
+			}
+		}
 		return eventrecord.Record(ctx, s.outbox, events.IncomingDocumentCreated, d.ID, eventrecord.Data{"kind": string(kind), "files": len(files)})
 	})
 	if err != nil {
@@ -203,6 +210,8 @@ func (s *Service) Update(ctx context.Context, id string, in UpdateInput) (*incom
 		if err != nil {
 			return err
 		}
+		before := *d
+		before.Lines = append([]incoming.Line(nil), d.Lines...)
 		if err := d.Revise(incoming.Input{
 			SupplierID: in.SupplierID, Reference: in.Reference, DocumentDate: in.DocumentDate, DueDate: in.DueDate,
 			Currency: strings.ToUpper(strings.TrimSpace(in.Currency)), PricesIncludeTax: in.PricesIncludeTax, Notes: in.Notes, Lines: lines,
@@ -210,6 +219,9 @@ func (s *Service) Update(ctx context.Context, id string, in UpdateInput) (*incom
 			return err
 		}
 		if err := s.repo.Update(ctx, d); err != nil {
+			return err
+		}
+		if err := s.noteEdits(ctx, before, *d); err != nil {
 			return err
 		}
 		if out, err = s.repo.Get(ctx, id); err != nil {
@@ -255,8 +267,11 @@ func (s *Service) lines(ctx context.Context, in []LineInput) ([]incoming.Line, e
 
 // Book fixes a complete draft.
 func (s *Service) Book(ctx context.Context, id string) (*incoming.Document, error) {
-	return s.change(ctx, id, "bookIncoming", func(d *incoming.Document) (events.ActionType, eventrecord.Data, error) {
+	return s.change(ctx, id, "bookIncoming", func(ctx context.Context, d *incoming.Document) (events.ActionType, eventrecord.Data, error) {
 		if err := d.Book(s.now().UTC()); err != nil {
+			return events.ActionType{}, nil, err
+		}
+		if err := s.learn(ctx, *d); err != nil {
 			return events.ActionType{}, nil, err
 		}
 		return events.IncomingDocumentBooked, eventrecord.Data{"kind": string(d.Kind), "gross_minor_units": d.Totals().Gross, "currency": d.Currency}, nil
@@ -265,7 +280,7 @@ func (s *Service) Book(ctx context.Context, id string) (*incoming.Document, erro
 
 // Reopen turns a booked document without payments back into a draft.
 func (s *Service) Reopen(ctx context.Context, id string) (*incoming.Document, error) {
-	return s.change(ctx, id, "reopenIncoming", func(d *incoming.Document) (events.ActionType, eventrecord.Data, error) {
+	return s.change(ctx, id, "reopenIncoming", func(ctx context.Context, d *incoming.Document) (events.ActionType, eventrecord.Data, error) {
 		if err := d.Reopen(s.now().UTC()); err != nil {
 			return events.ActionType{}, nil, err
 		}
@@ -273,14 +288,14 @@ func (s *Service) Reopen(ctx context.Context, id string) (*incoming.Document, er
 	})
 }
 
-func (s *Service) change(ctx context.Context, id, op string, f func(d *incoming.Document) (events.ActionType, eventrecord.Data, error)) (*incoming.Document, error) {
+func (s *Service) change(ctx context.Context, id, op string, f func(ctx context.Context, d *incoming.Document) (events.ActionType, eventrecord.Data, error)) (*incoming.Document, error) {
 	var out *incoming.Document
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
 		d, err := s.repo.Get(ctx, id)
 		if err != nil {
 			return err
 		}
-		action, data, err := f(d)
+		action, data, err := f(ctx, d)
 		if err != nil {
 			return err
 		}
@@ -476,6 +491,9 @@ func (s *Service) AddAttachment(ctx context.Context, id string, u Upload) (*inco
 			return err
 		}
 		if out, err = s.repo.Get(ctx, id); err != nil {
+			return err
+		}
+		if err := s.requestRead(ctx, *out, false, true); err != nil {
 			return err
 		}
 		return eventrecord.Record(ctx, s.outbox, events.IncomingAttachmentAdded, a.ID, eventrecord.Data{"document_id": id, "content_type": a.ContentType, "size_bytes": a.SizeBytes})

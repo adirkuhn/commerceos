@@ -147,5 +147,49 @@
     "same_reference": "zelfde leverancier en nummer",
     "same_amount": "zelfde leverancier en bedrag binnen een week",
     "open": "Openen"
+  },
+  "reading": {
+    "title": "Het bestand lezen",
+    "pending": "Het bestand wordt gelezen…",
+    "nothingNew": "Het bestand is gelezen; niets nieuws om in te vullen.",
+    "again": "Opnieuw lezen",
+    "source": {
+      "e_invoice": "e-factuur",
+      "text": "PDF-tekst",
+      "ocr": "scan",
+      "ai": "AI-koppeling"
+    },
+    "legend": {
+      "read": "uit het bestand gelezen",
+      "unsure": "te controleren",
+      "memory": "uit eerdere documenten"
+    },
+    "mark": {
+      "read": "gelezen",
+      "unsure": "controleer",
+      "memory": "eerder"
+    },
+    "markHint": {
+      "read": "Uit het bestand gelezen",
+      "unsure": "Uit het bestand gelezen, maar niet zeker: controleer het",
+      "memory": "Uit eerdere documenten of de betaaltermijn van deze leverancier"
+    },
+    "error": {
+      "NO_READABLE_FILE": "Er is geen PDF, afbeelding of e-factuur om te lezen.",
+      "NEEDS_OCR": "Dit is een scan of foto; om die te lezen is de OCR-dienst nodig.",
+      "NOT_AN_E_INVOICE": "Het XML-bestand is geen e-factuur die deze app kan lezen.",
+      "NOTHING_READ": "Er kon niets uit het bestand gelezen worden.",
+      "FILE_UNAVAILABLE": "Het bestand kon niet geopend worden. Lees het opnieuw.",
+      "OCR_FAILED": "De OCR-dienst kon het bestand niet lezen. Probeer het later opnieuw."
+    },
+    "totalDiffers": "De regels komen niet uit op het totaal op het bestand:",
+    "fromEarlier": "Categorieën kwamen uit een",
+    "earlierDocument": "eerder document van deze leverancier",
+    "sender": "Afzender op het bestand:",
+    "makeSupplier": "Leverancier maken",
+    "lines": "Regels",
+    "categories": "Categorieën",
+    "done_one": "1 veld ingevuld uit de {{source}}.",
+    "done_other": "{{count}} velden ingevuld uit de {{source}}."
   }
 }

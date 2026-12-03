@@ -3,6 +3,7 @@ package procurement
 import (
 	"context"
 	"fmt"
+	"github.com/adirkuhn/commerceos/domain/ocr"
 	"io"
 	"time"
 
@@ -39,6 +40,8 @@ type RunReceivingParsingJobUseCase struct {
 	// its doc comment.
 	aiParserResolver procurementDomain.AIParserResolver
 	outbox           eventrecord.Enqueuer
+	// ocr reads a scanned document (cmd/ocrd); nil without one.
+	ocr ocr.Service
 }
 
 func NewRunReceivingParsingJobUseCase(
@@ -87,7 +90,7 @@ func (uc *RunReceivingParsingJobUseCase) Execute(ctx context.Context, job procur
 		return 0, fmt.Errorf("runReceivingParsingJob: %w", err)
 	}
 
-	extracted, err := extractLineItemsFromDocument(ctx, uc.pdfExtractor, uc.aiParserResolver, rec.ContentType, rec.InvoiceFileName, data)
+	extracted, err := extractLineItemsFromDocument(ctx, documentReaders{pdf: uc.pdfExtractor, ocr: uc.ocr, ai: uc.aiParserResolver}, rec.ContentType, rec.InvoiceFileName, data)
 	if err != nil {
 		return 0, fmt.Errorf("runReceivingParsingJob: %w", err)
 	}
@@ -261,4 +264,10 @@ func matchLineItemByDescription(rawDescription string, candidates []*procurement
 		return nil
 	}
 	return candidates[best]
+}
+
+// WithOCR has scanned documents read by the OCR service.
+func (uc *RunReceivingParsingJobUseCase) WithOCR(s ocr.Service) *RunReceivingParsingJobUseCase {
+	uc.ocr = s
+	return uc
 }

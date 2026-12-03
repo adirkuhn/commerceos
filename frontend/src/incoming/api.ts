@@ -1,7 +1,7 @@
 import { codedRequest } from '../settings/codedRequest'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
-import type { BulkOutcome, IncomingDocument, IncomingDuplicate, IncomingFilter, IncomingInput, IncomingKind } from './types'
+import type { BulkOutcome, IncomingDocument, IncomingDuplicate, IncomingFilter, IncomingInput, IncomingKind, IncomingReading, SupplierHints } from './types'
 
 const base = () => `${appEnv().VITE_API_BASE_URL}/incoming-documents`
 const one = (id: string) => `${base()}/${encodeURIComponent(id)}`
@@ -50,6 +50,20 @@ export async function fetchIncomingFile(token: string, id: string, attachmentId:
     throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)
   }
   return res.blob()
+}
+
+/** Reads a draft's file again in the background; the user's own changes stay. */
+export function readIncomingAgain(token: string, id: string): Promise<IncomingReading> {
+  return codedRequest<IncomingReading>('POST', `${one(id)}/read`, token)
+}
+
+/** Makes a supplier of what the file says about its sender. */
+export function supplierFromReading(token: string, id: string): Promise<IncomingDocument> {
+  return codedRequest<IncomingDocument>('POST', `${one(id)}/supplier-from-reading`, token)
+}
+
+export function supplierHints(token: string, supplierId: string, kind: IncomingKind): Promise<SupplierHints> {
+  return codedRequest<SupplierHints>('GET', `${appEnv().VITE_API_BASE_URL}/incoming-supplier-hints/${encodeURIComponent(supplierId)}?kind=${kind}`, token)
 }
 
 export function updateIncoming(token: string, id: string, input: IncomingInput): Promise<IncomingDocument> {

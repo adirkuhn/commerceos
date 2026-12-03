@@ -42,6 +42,9 @@ var (
 	ErrAttachmentNotFound  = errs.New("INCOMING_ATTACHMENT_NOT_FOUND", "attachment not found")
 	ErrAttachmentFromOrder = errs.New("INCOMING_ATTACHMENT_FROM_ORDER", "this file belongs to the purchase order's receiving; remove it there")
 	ErrFileType            = errs.New("INCOMING_FILE_TYPE", "a document's file is a PDF, PNG, JPEG or XML file")
+	ErrReadingOff          = errs.New("INCOMING_READING_OFF", "documents are not read on this installation")
+	ErrNothingToRead       = errs.New("INCOMING_NOTHING_TO_READ", "the document has no file to read")
+	ErrNoSupplierRead      = errs.New("INCOMING_NO_SUPPLIER_READ", "nothing was read about the sender to make a supplier of")
 	ErrFileTooLarge        = errs.New("INCOMING_FILE_TOO_LARGE", "a file can be at most 10 MB")
 )
 

@@ -47,7 +47,7 @@ func (uc *DeletePurchaseOrderDocumentUseCase) Execute(ctx context.Context, id st
 			return err
 		}
 		return eventrecord.Record(ctx, uc.outbox, events.PurchaseOrderDocumentDeleted, id, eventrecord.Data{
-			"purchase_order_id": doc.PurchaseOrderID, "file_name": doc.FileName,
+			"purchase_order_id": doc.PurchaseOrderID,
 		})
 	})
 	if err != nil {

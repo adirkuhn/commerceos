@@ -17,6 +17,7 @@ import (
 	genincoming "github.com/adirkuhn/commerceos/api/incoming"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	appincoming "github.com/adirkuhn/commerceos/application/incoming"
+	appsuppliers "github.com/adirkuhn/commerceos/application/suppliers"
 	"github.com/adirkuhn/commerceos/domain/incoming"
 	"github.com/adirkuhn/commerceos/domain/pms"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
@@ -37,6 +38,7 @@ type service interface {
 	AddAttachment(ctx context.Context, id string, u appincoming.Upload) (*incoming.Document, error)
 	DeleteAttachment(ctx context.Context, id, attachmentID string) (*incoming.Document, error)
 	Attachment(ctx context.Context, id, attachmentID string) (*appincoming.File, error)
+	readingService
 }
 
 // maxFiles bounds the files of one upload.
@@ -60,8 +62,10 @@ func (h *Handler) WithClock(now func() time.Time) *Handler {
 
 // Register mounts the API on rg.
 func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, files pms.FileStorage) {
-	svc := appincoming.NewService(db, repositories.NewIncomingDocumentRepo(db), repositories.NewVATCodeRepo(db),
-		repositories.NewTenantSettingsRepo(db), files, outbox)
+	repo, supplierRepo := repositories.NewIncomingDocumentRepo(db), repositories.NewSupplierRepo(db)
+	svc := appincoming.NewService(db, repo, repositories.NewVATCodeRepo(db),
+		repositories.NewTenantSettingsRepo(db), files, outbox).
+		WithReading(repo, repo, supplierRepo, appsuppliers.NewCreateSupplierUseCase(db, supplierRepo, outbox))
 	genincoming.RegisterHandlers(rg, NewHandler(svc))
 }
 
@@ -315,7 +319,12 @@ func (h *Handler) answer(c *gin.Context, status int, d *incoming.Document, err e
 		fail(c, err)
 		return
 	}
-	c.JSON(status, genincoming.IncomingDocumentResponse{Data: h.toGen(*d)})
+	out := h.toGen(*d)
+	if err := h.withReading(c.Request.Context(), &out); err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(status, genincoming.IncomingDocumentResponse{Data: out})
 }
 
 func (h *Handler) toGen(d incoming.Document) genincoming.IncomingDocument {

@@ -15,13 +15,17 @@ import { parseMinor, parseQuantity, totals } from '../invoices/numbers'
 import { listSuppliers } from '../suppliers/api'
 import type { Supplier } from '../suppliers/types'
 import {
-  addIncomingFile, bookIncoming, deleteIncoming, deleteIncomingFile, getIncoming, listIncomingDuplicates, reopenIncoming, updateIncoming,
+  addIncomingFile, bookIncoming, deleteIncoming, deleteIncomingFile, getIncoming, listIncomingDuplicates, readIncomingAgain, reopenIncoming,
+  supplierFromReading, supplierHints, updateIncoming,
 } from './api'
+import { FieldLabel, unsureRing } from './FieldMark'
+import { IncomingReadingPanel } from './IncomingReadingPanel'
+import { applyHints, dueFromTerm, isReading, markOf, mergeReading, readingField, FORM_FIELDS } from './reading'
 import { IncomingFilePreview } from './IncomingFilePreview'
 import { IncomingLines, lineDraftFrom, type LineDraft } from './IncomingLines'
 import { IncomingPayments } from './IncomingPayments'
 import { IncomingStateBadge } from './IncomingStateBadge'
-import { KINDS, type IncomingDocument, type IncomingDuplicate, type IncomingInput, type IncomingKind } from './types'
+import { KINDS, type IncomingDocument, type IncomingDuplicate, type IncomingInput, type IncomingKind, type ReadingMark } from './types'
 
 const COST_TYPES = new Set(['expenses', 'cost_of_sales', 'fixed_assets'])
 
@@ -61,6 +65,13 @@ function inputOf(f: Form): IncomingInput | null {
 
 type SaveState = 'idle' | 'saving' | 'saved' | { error: string }
 
+type FormField = typeof FORM_FIELDS[number]
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
+// How often a page asks whether a file has been read yet.
+const READING_POLL_MS = 2500
+
 // An incoming document (/incoming/<id>): its file next to its details.
 // A draft saves itself as it is typed in; booking fixes it, and a booked
 // purchase invoice or receipt takes the payments made for it.
@@ -77,6 +88,9 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen }: { token: str
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [dups, setDups] = useState<IncomingDuplicate[]>([])
   const [shownFile, setShownFile] = useState<string | null>(null)
+  const [readingBusy, setReadingBusy] = useState(false)
+  // Fields filled in from the supplier's earlier documents as it was picked.
+  const [hinted, setHinted] = useState<Set<'due_date' | 'line_categories'>>(new Set())
   const dirty = useRef(false)
   const filePicker = useRef<HTMLInputElement>(null)
 
@@ -113,6 +127,66 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen }: { token: str
   const change = (patch: Partial<Form>) => {
     dirty.current = true
     setForm(f => f ? { ...f, ...patch } : f)
+  }
+
+  // While the file is being read, ask again now and then; what the
+  // reading filled in joins the form, except what the user typed meanwhile.
+  useEffect(() => {
+    if (!doc || !isReading(doc.reading)) return
+    const before = formOf(doc, i18n.language)
+    const timer = setTimeout(() => {
+      getIncoming(token, id).then(d => {
+        if (isReading(d.reading)) { setDoc(cur => cur && { ...cur, reading: d.reading }); return }
+        setDoc(d)
+        setForm(f => f ? mergeReading(f, before, formOf(d, i18n.language)) : formOf(d, i18n.language))
+        listIncomingDuplicates(token, id).then(setDups).catch(() => {})
+      }).catch(() => {})
+    }, READING_POLL_MS)
+    return () => clearTimeout(timer)
+  }, [doc, token, id, i18n.language])
+
+  // Picking a supplier fills in what its earlier documents and payment
+  // term say, where the user left it empty.
+  function pickSupplier(supplierId: string | null) {
+    change({ supplier_id: supplierId })
+    if (!supplierId || !form || form.kind === 'general') return
+    supplierHints(token, supplierId, form.kind).then(h => {
+      setForm(f => {
+        if (!f || f.supplier_id !== supplierId) return f
+        const lines = applyHints(f.lines, h)
+        const due = f.due_date ? '' : dueFromTerm(f.document_date, h.payment_term_days)
+        if (!lines.changed && !due) return f
+        dirty.current = true
+        setHinted(s => new Set([...s, ...(lines.changed ? ['line_categories' as const] : []), ...(due ? ['due_date' as const] : [])]))
+        return { ...f, lines: lines.lines, due_date: due || f.due_date }
+      })
+    }).catch(() => {})
+  }
+
+  async function readAgain() {
+    setReadingBusy(true)
+    setError('')
+    try {
+      const reading = await readIncomingAgain(token, id)
+      setDoc(d => d && { ...d, reading })
+    } catch (e) {
+      setError(apiErrorText(e) ?? '')
+    } finally {
+      setReadingBusy(false)
+    }
+  }
+
+  async function makeSupplier() {
+    setReadingBusy(true)
+    try {
+      await act(async () => {
+        const d = await supplierFromReading(token, id)
+        listSuppliers(token).then(setSuppliers).catch(() => {})
+        return d
+      })
+    } finally {
+      setReadingBusy(false)
+    }
   }
 
   const live = useMemo(() => {
@@ -169,6 +243,12 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen }: { token: str
   const current = files.find(f => f.id === shownFile) ?? files[0]
   const supplierOptions = [{ id: '', label: t('doc.noSupplier') }, ...suppliers.map(s => ({ id: s.id, label: s.name }))]
   const label = 'block text-2xs font-medium text-ink-4 mb-0.5'
+  const base = formOf(doc, i18n.language)
+  const mark = (f: FormField): ReadingMark | null => draft ? markOf(doc.reading, readingField(f), same(form[f], base[f])) : null
+  const linesUnchanged = same(form.lines, base.lines)
+  const linesMark = draft ? markOf(doc.reading, 'lines', linesUnchanged) : null
+  const categoriesMark = draft ? (markOf(doc.reading, 'line_categories', linesUnchanged) ?? (hinted.has('line_categories') ? 'memory' : null)) : null
+  const dueMark = mark('due_date') ?? (draft && hinted.has('due_date') ? 'memory' : null)
   const input = 'w-full rounded-md border border-line bg-raised px-2 py-1.5 text-xs text-ink disabled:bg-transparent disabled:border-transparent disabled:px-0'
 
   return (
@@ -208,6 +288,10 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen }: { token: str
           ))}
         </div>
       )}
+      {doc.reading && (
+        <IncomingReadingPanel reading={doc.reading} hasSupplier={!!form.supplier_id} grossMinor={payable ? live?.gross_minor ?? null : null}
+          currency={form.currency} draft={draft} busy={readingBusy} onReadAgain={() => { void readAgain() }} onMakeSupplier={() => { void makeSupplier() }} />
+      )}
       <div className="flex-1 overflow-auto lg:grid lg:grid-cols-2 lg:overflow-hidden">
         <section aria-label={t('files.title')} className="flex flex-col border-b lg:border-b-0 lg:border-r border-line min-h-72 lg:min-h-0">
           <div className="flex flex-wrap items-center gap-2 px-4 py-2 border-b border-line text-xs">
@@ -242,41 +326,41 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen }: { token: str
           {!draft && <p className="text-2xs text-ink-4">{t('doc.fixed')}</p>}
           <div className="grid grid-cols-2 gap-3">
             <label className="col-span-2 sm:col-span-1">
-              <span className={label}>{t('doc.kind')}</span>
-              <select value={form.kind} disabled={!draft} onChange={e => change({ kind: e.target.value as IncomingKind })} className={input}>
+              <FieldLabel className={label} text={t('doc.kind')} mark={mark('kind')} />
+              <select value={form.kind} disabled={!draft} onChange={e => change({ kind: e.target.value as IncomingKind })} className={input + unsureRing(mark('kind'))}>
                 {KINDS.map(k => <option key={k} value={k}>{t(`kind.${k}`)}</option>)}
               </select>
             </label>
             <div className="col-span-2 sm:col-span-1">
-              <span className={label}>{t('doc.supplier')}</span>
+              <FieldLabel className={label} text={t('doc.supplier')} mark={mark('supplier_id')} />
               {draft
-                ? <SearchSelect value={form.supplier_id ?? ''} options={supplierOptions} onChange={v => change({ supplier_id: v || null })}
+                ? <SearchSelect value={form.supplier_id ?? ''} options={supplierOptions} onChange={v => pickSupplier(v || null)}
                     label={t('doc.supplier')} searchLabel={t('doc.findSupplier')} noMatches={t('doc.noMatches')}
-                    invalid={form.kind === 'purchase_invoice' && !form.supplier_id} className={input} />
+                    invalid={form.kind === 'purchase_invoice' && !form.supplier_id} className={input + unsureRing(mark('supplier_id'))} />
                 : <EntityHoverCard type="supplier" id={doc.supplier_id}><span className="text-xs text-ink">{doc.supplier_name || '—'}</span></EntityHoverCard>}
             </div>
             <label className="col-span-2 sm:col-span-1">
-              <span className={label} title={t('doc.referenceHint')}>{t('doc.reference')}</span>
-              <input value={form.reference} disabled={!draft} onChange={e => change({ reference: e.target.value })} className={input} />
+              <FieldLabel className={label} title={t('doc.referenceHint')} text={t('doc.reference')} mark={mark('reference')} />
+              <input value={form.reference} disabled={!draft} onChange={e => change({ reference: e.target.value })} className={input + unsureRing(mark('reference'))} />
             </label>
             <label className="col-span-1">
-              <span className={label}>{t('doc.date')}</span>
-              <input type="date" value={form.document_date} disabled={!draft} onChange={e => change({ document_date: e.target.value })} className={input} />
+              <FieldLabel className={label} text={t('doc.date')} mark={mark('document_date')} />
+              <input type="date" value={form.document_date} disabled={!draft} onChange={e => change({ document_date: e.target.value })} className={input + unsureRing(mark('document_date'))} />
             </label>
             {payable && (
               <label className="col-span-1">
-                <span className={label}>{t('doc.due')}</span>
-                <input type="date" value={form.due_date} disabled={!draft} onChange={e => change({ due_date: e.target.value })} className={input} />
+                <FieldLabel className={label} text={t('doc.due')} mark={dueMark} />
+                <input type="date" value={form.due_date} disabled={!draft} onChange={e => { setHinted(s => { const n = new Set(s); n.delete('due_date'); return n }); change({ due_date: e.target.value }) }} className={input + unsureRing(dueMark)} />
               </label>
             )}
             <label className="col-span-1">
-              <span className={label}>{t('doc.currency')}</span>
-              <input value={form.currency} maxLength={3} disabled={!draft} onChange={e => change({ currency: e.target.value.toUpperCase() })} className={input} />
+              <FieldLabel className={label} text={t('doc.currency')} mark={mark('currency')} />
+              <input value={form.currency} maxLength={3} disabled={!draft} onChange={e => change({ currency: e.target.value.toUpperCase() })} className={input + unsureRing(mark('currency'))} />
             </label>
             {payable && (
               <label className="col-span-2 flex items-center gap-2 text-xs text-ink-2">
                 <input type="checkbox" checked={form.prices_include_tax} disabled={!draft} onChange={e => change({ prices_include_tax: e.target.checked })} />
-                {t('doc.includesVat')}
+                <FieldLabel text={t('doc.includesVat')} mark={mark('prices_include_tax')} />
               </label>
             )}
             {doc.purchase_order_id && (
@@ -289,6 +373,12 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen }: { token: str
           </div>
           {payable && (
             <>
+              {(linesMark || categoriesMark) && (
+                <p className="text-2xs text-ink-4 -mb-3" data-testid="incoming-lines-marks">
+                  {linesMark && <FieldLabel text={t('reading.lines')} mark={linesMark} />}
+                  {categoriesMark && <FieldLabel className="ml-3" text={t('reading.categories')} mark={categoriesMark} />}
+                </p>
+              )}
               <IncomingLines lines={form.lines} onChange={lines => change({ lines })} codes={codes} accounts={accounts} currency={form.currency} readOnly={!draft} />
               {live && (
                 <dl className="ml-auto w-56 text-xs space-y-1">

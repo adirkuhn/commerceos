@@ -147,5 +147,49 @@
     "same_reference": "mesmo fornecedor e número",
     "same_amount": "mesmo fornecedor e valor em uma semana",
     "open": "Abrir"
+  },
+  "reading": {
+    "title": "Lendo o arquivo",
+    "pending": "Lendo o arquivo…",
+    "nothingNew": "O arquivo foi lido; nada novo para preencher.",
+    "again": "Ler de novo",
+    "source": {
+      "e_invoice": "fatura eletrônica",
+      "text": "texto do PDF",
+      "ocr": "documento digitalizado",
+      "ai": "conexão de IA"
+    },
+    "legend": {
+      "read": "lido do arquivo",
+      "unsure": "para conferir",
+      "memory": "de documentos anteriores"
+    },
+    "mark": {
+      "read": "lido",
+      "unsure": "conferir",
+      "memory": "anterior"
+    },
+    "markHint": {
+      "read": "Lido do arquivo",
+      "unsure": "Lido do arquivo, mas sem certeza: confira",
+      "memory": "De documentos anteriores ou do prazo de pagamento deste fornecedor"
+    },
+    "error": {
+      "NO_READABLE_FILE": "Não há PDF, imagem ou fatura eletrônica para ler.",
+      "NEEDS_OCR": "Isto é uma digitalização ou foto; para lê-la é preciso o serviço de OCR.",
+      "NOT_AN_E_INVOICE": "O arquivo XML não é uma fatura eletrônica que este app consiga ler.",
+      "NOTHING_READ": "Não foi possível ler nada do arquivo.",
+      "FILE_UNAVAILABLE": "Não foi possível abrir o arquivo. Tente ler de novo.",
+      "OCR_FAILED": "O serviço de OCR não conseguiu ler o arquivo. Tente mais tarde."
+    },
+    "totalDiffers": "As linhas não somam o total do arquivo:",
+    "fromEarlier": "As categorias vieram de um",
+    "earlierDocument": "documento anterior deste fornecedor",
+    "sender": "Remetente no arquivo:",
+    "makeSupplier": "Criar fornecedor",
+    "lines": "Linhas",
+    "categories": "Categorias",
+    "done_one": "1 campo preenchido a partir do {{source}}.",
+    "done_other": "{{count}} campos preenchidos a partir do {{source}}."
   }
 }

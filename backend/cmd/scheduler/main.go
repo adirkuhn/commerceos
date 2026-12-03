@@ -4,6 +4,7 @@ import (
 	"context"
 	appassistant "github.com/adirkuhn/commerceos/application/assistant"
 	appdocuments "github.com/adirkuhn/commerceos/application/documents"
+	incomingreadapp "github.com/adirkuhn/commerceos/application/incomingread"
 	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
 	orderrulesapp "github.com/adirkuhn/commerceos/application/orderrules"
 	"github.com/adirkuhn/commerceos/infrastructure/assistanttools"
@@ -46,6 +47,7 @@ import (
 	moneybirdhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/moneybird"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/noop"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/smtp"
+	ocrclient "github.com/adirkuhn/commerceos/infrastructure/ocr"
 	"github.com/adirkuhn/commerceos/infrastructure/pdf"
 	"github.com/adirkuhn/commerceos/infrastructure/publishers"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
@@ -185,6 +187,9 @@ func main() {
 	aliasRepo := repositories.NewSupplierProductAliasRepo(db)
 	matchUC := procurementapp.NewMatchExtractedLineItemsUseCase(skuRepo, productRepo, variantRepo, aliasRepo)
 	pdfExtractor := pdf.NewGxPDFExtractor()
+	// ocrService reads scans and photos (cmd/ocrd); without OCR_URL it is
+	// unavailable and only e-invoices and PDF text are read.
+	ocrService := ocrclient.New(cfg.OCRURL)
 	// aiParserResolver looks up each job's own tenant's AIConnection (see
 	// integrations.AIConnection) and builds the matching adapter -- resolves
 	// to nil when the tenant hasn't configured a provider, so PDFs then fail
@@ -195,14 +200,14 @@ func main() {
 	aiParserResolver := ai.NewParserResolver(db, aiConnRepo, cfg.IntegrationsEncryptionSecret)
 	runDocumentParsingJobUC := procurementapp.NewRunDocumentParsingJobUseCase(
 		db, poRepo, lineItemRepo, documentRepo, matchUC, fileStorage, pdfExtractor, aiParserResolver, outboxRepo,
-	)
+	).WithOCR(ocrService)
 
 	receivingRecordRepo := repositories.NewReceivingRecordRepo(db)
 	receivingJobRepo := repositories.NewReceivingParsingJobRepo(db)
 	discrepancyRepo := repositories.NewReceivingDiscrepancyRepo(db)
 	runReceivingParsingJobUC := procurementapp.NewRunReceivingParsingJobUseCase(
 		db, receivingRecordRepo, lineItemRepo, discrepancyRepo, fileStorage, pdfExtractor, aiParserResolver, outboxRepo,
-	)
+	).WithOCR(ocrService)
 
 	processedEventRepo := repositories.NewProcessedEventRepo(db)
 	bolOverrideRepo := repositories.NewBolProductOverrideRepo(db)
@@ -429,6 +434,28 @@ func main() {
 	}{
 		{events.SalesOrderCreated.Subject, consumers.NewOrderRuleSalesOrderCreatedConsumer(processedEventRepo, orderRuleApplier, js)},
 		{events.SalesOrderStatusChanged{}.EventName(), consumers.NewOrderRuleSalesOrderStatusChangedConsumer(processedEventRepo, orderRuleApplier, js)},
+	} {
+		if sub := subscribeConsumer(js, c.subject, c.consumer.Name(),
+			consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, c.consumer.Handle); sub != nil {
+			defer sub.Unsubscribe()
+		}
+	}
+
+	// Incoming documents: a new draft's file, or one asked to be read again,
+	// is read and the draft filled in (OCR when OCR_URL is set; the shop's
+	// AI connection only when it has one).
+	incomingRepo := repositories.NewIncomingDocumentRepo(db)
+	incomingReader := incomingreadapp.NewReader(incomingreadapp.Deps{
+		DB: db, Documents: incomingRepo, Recognitions: incomingRepo, Memory: incomingRepo,
+		Suppliers: repositories.NewSupplierRepo(db), VATCodes: vatCodes, Company: repositories.NewCompanyProfileRepo(db), Shop: settingsRepo,
+		Files: fileStorage, TextLayer: pdfExtractor, OCR: ocrService, AI: aiParserResolver, Outbox: outboxRepo,
+	})
+	for _, c := range []struct {
+		subject  string
+		consumer *consumers.IncomingReadConsumer
+	}{
+		{events.IncomingDocumentCreated.Subject, consumers.NewIncomingReadDocumentCreatedConsumer(processedEventRepo, incomingReader, js)},
+		{events.IncomingDocumentReadRequested.Subject, consumers.NewIncomingReadRequestedConsumer(processedEventRepo, incomingReader, js)},
 	} {
 		if sub := subscribeConsumer(js, c.subject, c.consumer.Name(),
 			consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, c.consumer.Handle); sub != nil {

@@ -8,6 +8,10 @@ export interface Supplier {
   phone: string
   country: string
   lead_time_days?: number | null
+  // Days the supplier gives to pay, for incoming documents' due dates.
+  payment_term_days?: number | null
+  // The cost category its incoming documents' lines get by default.
+  default_ledger_account_id?: string | null
   status: SupplierStatus
   notes: string
   // Optional: older fixtures omit it.
@@ -35,6 +39,8 @@ export interface SupplierInput {
   phone?: string
   country?: string
   lead_time_days?: number | null
+  payment_term_days?: number | null
+  default_ledger_account_id?: string | null
   status: SupplierStatus
   notes?: string
   // Update: left out keeps them; sent, they replace them whole.

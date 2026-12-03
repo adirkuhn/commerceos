@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-309 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+311 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -185,6 +185,8 @@ Payload (`events.EntityAction`):
 | `incoming.document.booked` | action | An incoming document was booked and is fixed; entity_id is the document (data: kind, gross_minor_units, currency). | envelope |
 | `incoming.document.created` | action | A purchase invoice, receipt or general document was added as a draft; entity_id is the document (data: kind, files, purchase_order_id when made from a purchase order's receiving). | envelope |
 | `incoming.document.deleted` | action | A draft incoming document was deleted with its files; entity_id is the document (data: kind). | envelope |
+| `incoming.document.read` | action | An incoming document's file was read and its draft filled in where it may be; entity_id is the document (data: status, source, filled). | envelope |
+| `incoming.document.read_requested` | action | A draft incoming document's file is to be read (again); entity_id is the document. | envelope |
 | `incoming.document.reopened` | action | A booked incoming document without payments went back to draft; entity_id is the document (data: kind). | envelope |
 | `incoming.document.updated` | action | A draft incoming document's details were changed; entity_id is the document (data: kind, lines). | envelope |
 | `incoming.payment.deleted` | action | A payment recorded by mistake was removed; entity_id is the payment (data: document_id, amount_minor_units). | envelope |
@@ -361,8 +363,8 @@ Payload (`events.EntityAction`):
 | `procurement.purchase_order.created` | action | A purchase order was created. data.source: manual, document or purchase_planner. | envelope |
 | `procurement.purchase_order.deleted` | action | A purchase order was deleted with its line items. data: supplier_id, status. | envelope |
 | `procurement.purchase_order.updated` | action | A purchase order changed (changes: supplier_id, warehouse_id, status, currency_code, expected_date, notes). data.reason is set when the system changed it: line_items_resolved (needs_review -> draft once every product line is linked), deliveries_reconciled (partially_received -> received once all deliveries together brought everything). | envelope |
-| `procurement.purchase_order_document.attached` | action | A supplier document (invoice / order confirmation file) was attached to a purchase order. data: purchase_order_id, file_name, content_type, parsing_job_id, duplicate_of_purchase_order_id (set when the same file is already on another PO; its lines are then copied instead of parsed). | envelope |
-| `procurement.purchase_order_document.deleted` | action | A supplier document was removed from a purchase order (its file deleted from storage). data: purchase_order_id, file_name. | envelope |
+| `procurement.purchase_order_document.attached` | action | A supplier document (invoice / order confirmation file) was attached to a purchase order. data: purchase_order_id, content_type, parsing_job_id, duplicate_of_purchase_order_id (set when the same file is already on another PO; its lines are then copied instead of parsed). | envelope |
+| `procurement.purchase_order_document.deleted` | action | A supplier document was removed from a purchase order (its file deleted from storage). data: purchase_order_id. | envelope |
 | `procurement.purchase_order_document.parsed` | action | A supplier document was read into purchase order lines (each line also raises purchase_order_line_item.added, source document). data: purchase_order_id, parsing_job_id, line_count, unmatched_count, suggested_supplier_name, suggested_currency_code. | envelope |
 | `procurement.purchase_order_document.parsing_retried` | action | Parsing of a supplier document was requested again. data: purchase_order_id, parsing_job_id. | envelope |
 | `procurement.purchase_order_line_item.added` | action | A line was added to a purchase order. data: purchase_order_id, sku_id, quantity, units_per_purchased_item, unit_cost_minor_units, line_type, source -- manual, or duplicate_document (copied from the PO an identical document was already attached to). | envelope |
@@ -373,7 +375,7 @@ Payload (`events.EntityAction`):
 | `procurement.receiving_discrepancy.detected` | action | An invoice or delivery differs from its purchase order. data: receiving_record_id, type (missing_item, quantity_mismatch, unexpected_item, expiry_mismatch, damaged_item), line_item_id, expected_qty, received_qty, source -- invoice (found by comparing the invoice) or manual (flagged by a person, e.g. damaged). | envelope |
 | `procurement.receiving_discrepancy.linked` | action | An unexpected invoice line and a missing purchase order line were matched as the same item (both become acknowledged; one event each). data: receiving_record_id, type, linked_discrepancy_id. | envelope |
 | `procurement.receiving_record.completed` | action | Review of an uploaded invoice was finished. data: purchase_order_id. | envelope |
-| `procurement.receiving_record.created` | action | A supplier invoice was uploaded against a purchase order to check what was delivered. data: purchase_order_id, file_name, content_type, parsing_job_id, potential_duplicate. | envelope |
+| `procurement.receiving_record.created` | action | A supplier invoice was uploaded against a purchase order to check what was delivered. data: purchase_order_id, content_type, parsing_job_id, potential_duplicate. | envelope |
 | `procurement.receiving_record.parsed` | action | An uploaded invoice was compared with its purchase order (each difference also raises receiving_discrepancy.detected). data: purchase_order_id, parsing_job_id, discrepancy_count. | envelope |
 | `procurement.supplier_cost.recorded` | action | A SKU's cost history by supplier gained rows (append-only, COM-11). entity_id is the SKU. data: kind (receipt -- stock booked in against a PO line; reversal -- received stock taken back off a line; correction -- a line repriced after the fact), purchase_order_id, purchase_order_line_item_id, supplier_id, quantity, landed_unit_cost_minor_units, currency_code. | envelope |
 | `procurement.supplier_issue.updated` | action | The claim status of a purchase order's missing, damaged or lost item changed (changes: status -- open, claimed, resolved; note). entity_id is the issue's source_id. data: purchase_order_id, source (booking_shortfall, booking_scan, receiving_discrepancy), kind (missing, damaged, lost). | envelope |

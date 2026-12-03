@@ -8,7 +8,7 @@ import { incomingDoc } from './fixtures'
 vi.mock('../api', () => ({
   getIncoming: vi.fn(), updateIncoming: vi.fn(), bookIncoming: vi.fn(), reopenIncoming: vi.fn(), deleteIncoming: vi.fn(),
   listIncomingDuplicates: vi.fn(), addIncomingFile: vi.fn(), deleteIncomingFile: vi.fn(), fetchIncomingFile: vi.fn(),
-  recordIncomingPayment: vi.fn(), deleteIncomingPayment: vi.fn(),
+  recordIncomingPayment: vi.fn(), deleteIncomingPayment: vi.fn(), readIncomingAgain: vi.fn(), supplierFromReading: vi.fn(), supplierHints: vi.fn(),
 }))
 vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn(), listLedgerAccounts: vi.fn(), getLineUsage: vi.fn(), createVatCode: vi.fn() }))
 vi.mock('../../suppliers/api', () => ({ listSuppliers: vi.fn(), getSupplier: vi.fn() }))

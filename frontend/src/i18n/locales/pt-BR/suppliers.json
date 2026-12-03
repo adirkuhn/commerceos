@@ -47,5 +47,10 @@
     "taxAndBank": "Impostos e banco",
     "vatNumber": "Número de IVA",
     "kvkNumber": "Número KVK"
-  }
+  },
+  "paymentTerm": "Prazo de pagamento (dias)",
+  "paymentTermHint": "Documentos recebidos deste fornecedor vencem este número de dias após a data",
+  "defaultCategory": "Categoria padrão",
+  "defaultCategoryHint": "Onde as linhas dos documentos recebidos dele são lançadas quando nada mais indica",
+  "noDefaultCategory": "Nenhuma"
 }

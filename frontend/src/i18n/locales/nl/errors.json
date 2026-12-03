@@ -681,5 +681,10 @@
   "INCOMING_ATTACHMENT_NOT_FOUND": "Dit bestand bestaat niet meer.",
   "INCOMING_ATTACHMENT_FROM_ORDER": "Dit bestand hoort bij de inkooporder; verwijder het daar.",
   "INCOMING_FILE_TYPE": "Upload een PDF-, PNG-, JPEG- of XML-bestand.",
-  "INCOMING_FILE_TOO_LARGE": "Een bestand mag hoogstens 10 MB zijn."
+  "INCOMING_FILE_TOO_LARGE": "Een bestand mag hoogstens 10 MB zijn.",
+  "INCOMING_READING_OFF": "Documenten worden op deze installatie niet automatisch gelezen.",
+  "INCOMING_NOTHING_TO_READ": "Dit document heeft geen bestand om te lezen.",
+  "INCOMING_NO_SUPPLIER_READ": "Er is geen afzender uit het bestand gelezen, dus er valt geen leverancier van te maken.",
+  "SUPPLIER_INVALID_PAYMENT_TERM": "Een betaaltermijn is 0 tot 365 dagen.",
+  "SUPPLIER_CATEGORY_NOT_COST": "De standaardcategorie van een leverancier moet een kosten-, uitgaven- of activarekening zijn."
 }

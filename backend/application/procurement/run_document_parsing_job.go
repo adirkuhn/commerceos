@@ -3,6 +3,7 @@ package procurement
 import (
 	"context"
 	"fmt"
+	"github.com/adirkuhn/commerceos/domain/ocr"
 	"io"
 	"time"
 
@@ -34,6 +35,8 @@ type RunDocumentParsingJobUseCase struct {
 	// ErrAIParsingNotConfigured instead of the job crashing.
 	aiParserResolver procurementDomain.AIParserResolver
 	outbox           eventrecord.Enqueuer
+	// ocr reads a scanned document (cmd/ocrd); nil without one.
+	ocr ocr.Service
 }
 
 func NewRunDocumentParsingJobUseCase(
@@ -83,7 +86,7 @@ func (uc *RunDocumentParsingJobUseCase) Execute(ctx context.Context, job procure
 		return false, fmt.Errorf("runDocumentParsingJob: %w", err)
 	}
 
-	extracted, err := extractLineItemsFromDocument(ctx, uc.pdfExtractor, uc.aiParserResolver, doc.ContentType, doc.FileName, data)
+	extracted, err := extractLineItemsFromDocument(ctx, documentReaders{pdf: uc.pdfExtractor, ocr: uc.ocr, ai: uc.aiParserResolver}, doc.ContentType, doc.FileName, data)
 	if err != nil {
 		return false, fmt.Errorf("runDocumentParsingJob: %w", err)
 	}
@@ -161,4 +164,10 @@ func (uc *RunDocumentParsingJobUseCase) Execute(ctx context.Context, job procure
 		return false, fmt.Errorf("runDocumentParsingJob: %w", err)
 	}
 	return hasUnmatched || po.SupplierID == nil, nil
+}
+
+// WithOCR has scanned documents read by the OCR service.
+func (uc *RunDocumentParsingJobUseCase) WithOCR(s ocr.Service) *RunDocumentParsingJobUseCase {
+	uc.ocr = s
+	return uc
 }

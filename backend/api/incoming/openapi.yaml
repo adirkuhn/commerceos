@@ -188,6 +188,66 @@ paths:
               schema: { $ref: '#/components/schemas/IncomingDocumentResponse' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /incoming-documents/{id}/read:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: readIncomingDocumentAgain
+      summary: Read a draft's file again, in the background
+      description: >
+        The reading fills in what it may: never a field the user changed.
+        422 INCOMING_NOTHING_TO_READ without a file; 409 INCOMING_NOT_DRAFT
+        once booked.
+      responses:
+        '200':
+          description: the reading, pending
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReadingResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /incoming-documents/{id}/supplier-from-reading:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: createSupplierFromReading
+      summary: Make a supplier of what the file says about its sender
+      description: >
+        Name, VAT and KVK number, IBAN, e-mail and address as read; the
+        draft gets it as its supplier when it has none. 422
+        INCOMING_NO_SUPPLIER_READ when no sender name was read.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomingDocumentResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /incoming-supplier-hints/{supplierId}:
+    parameters:
+      - { name: supplierId, in: path, required: true, schema: { type: string } }
+      - { name: kind, in: query, required: true, schema: { $ref: '#/components/schemas/Kind' } }
+    get:
+      operationId: getIncomingSupplierHints
+      summary: What a supplier's earlier documents and settings give a new one
+      description: >
+        Its payment term and default category, and the category and VAT
+        code its booked documents of the kind got: per line description
+        (as description_key, see the lines) and usually.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupplierHintsResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /incoming-documents/{id}/attachments:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -415,6 +475,7 @@ components:
         attachments:
           type: array
           items: { $ref: '#/components/schemas/Attachment' }
+        reading: { $ref: '#/components/schemas/Reading' }
         possible_duplicate: { type: boolean, description: "lists only: may be the same as another recent document; GET .../duplicates says which" }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
@@ -453,6 +514,72 @@ components:
         data:
           type: array
           items: { $ref: '#/components/schemas/Duplicate' }
+
+    Mark:
+      type: string
+      enum: [read, unsure, memory]
+      description: read = read from the file, sure; unsure = read, to check; memory = from the supplier's earlier documents or payment term
+    ReadSupplier:
+      type: object
+      properties:
+        name: { type: string }
+        vat_number: { type: string }
+        kvk: { type: string }
+        iban: { type: string }
+        email: { type: string }
+        website: { type: string }
+        address1: { type: string }
+        zipcode: { type: string }
+        city: { type: string }
+        country: { type: string }
+    Reading:
+      type: object
+      required: [status, source, error_code, marks, touched, supplier]
+      description: What reading the document's file did to the draft.
+      properties:
+        status: { type: string, enum: [pending, done, failed, unreadable] }
+        source: { type: string, enum: ['', e_invoice, text, ocr, ai] }
+        error_code: { type: string, description: "NO_READABLE_FILE, NEEDS_OCR, NOT_AN_E_INVOICE, NOTHING_READ, FILE_UNAVAILABLE or OCR_FAILED" }
+        marks:
+          type: object
+          description: per field (kind, supplier, reference, document_date, due_date, currency, prices_include_tax, lines, line_categories) where its value came from
+          additionalProperties: { $ref: '#/components/schemas/Mark' }
+        touched:
+          type: array
+          description: fields the user changed, which no reading fills in again
+          items: { type: string }
+        supplier: { $ref: '#/components/schemas/ReadSupplier' }
+        read_total_minor: { type: integer, format: int64, nullable: true, description: the total incl. VAT printed on the file }
+        memory_document_id: { type: string, nullable: true, description: the earlier document the categories came from }
+        read_at: { type: string, format: date-time, nullable: true }
+    ReadingResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Reading' }
+    Remembered:
+      type: object
+      required: [description_key]
+      properties:
+        description_key: { type: string, description: "'' for what the supplier's documents usually get" }
+        ledger_account_id: { type: string, nullable: true }
+        vat_code_id: { type: string, nullable: true }
+        document_id: { type: string, nullable: true }
+    SupplierHints:
+      type: object
+      required: [lines]
+      properties:
+        payment_term_days: { type: integer, nullable: true }
+        default_ledger_account_id: { type: string, nullable: true }
+        usual: { $ref: '#/components/schemas/Remembered' }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/Remembered' }
+    SupplierHintsResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/SupplierHints' }
 
     ErrorResponse:
       type: object

@@ -117,7 +117,8 @@ func (h *Handler) CreateSupplier(c *gin.Context) {
 	supplier, err := h.createSupplier.Execute(c.Request.Context(), appsuppliers.CreateSupplierInput{
 		Name: req.Name, Email: strPtrOr(req.Email), Phone: strPtrOr(req.Phone), Country: strPtrOr(req.Country),
 		LeadTimeDays: leadTimeDays, Status: suppliersDomain.SupplierStatus(req.Status), Notes: strPtrOr(req.Notes),
-		Details: valueOr(toDomainDetails(req.Details)),
+		Details:         valueOr(toDomainDetails(req.Details)),
+		PaymentTermDays: ptrToIntPtr(req.PaymentTermDays), DefaultLedgerAccountID: req.DefaultLedgerAccountId,
 	})
 	if err := mapError(c, err); err != nil {
 		return
@@ -140,7 +141,8 @@ func (h *Handler) UpdateSupplier(c *gin.Context, id gensuppliers.Id) {
 	supplier, err := h.updateSupplier.Execute(c.Request.Context(), appsuppliers.UpdateSupplierInput{
 		ID: id, Name: req.Name, Email: strPtrOr(req.Email), Phone: strPtrOr(req.Phone), Country: strPtrOr(req.Country),
 		LeadTimeDays: leadTimeDays, Status: suppliersDomain.SupplierStatus(req.Status), Notes: strPtrOr(req.Notes),
-		Details: toDomainDetails(req.Details),
+		Details:         toDomainDetails(req.Details),
+		PaymentTermDays: ptrToIntPtr(req.PaymentTermDays), DefaultLedgerAccountID: req.DefaultLedgerAccountId,
 	})
 	if err := mapError(c, err); err != nil {
 		return
@@ -187,8 +189,17 @@ func toGenSupplier(s suppliersDomain.Supplier) gensuppliers.Supplier {
 			Address1: s.Details.Address1, Address2: s.Details.Address2, Postcode: s.Details.Postcode, City: s.Details.City,
 			VatNumber: s.Details.VATNumber, KvkNumber: s.Details.KVKNumber, Iban: s.Details.IBAN, Bic: s.Details.BIC,
 		},
+		PaymentTermDays: intToInt32Ptr(s.PaymentTermDays), DefaultLedgerAccountId: s.DefaultLedgerAccountID,
 		CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt,
 	}
+}
+
+func intToInt32Ptr(i *int) *int32 {
+	if i == nil {
+		return nil
+	}
+	v := int32(*i)
+	return &v
 }
 
 func toDomainDetails(d *gensuppliers.SupplierDetails) *suppliersDomain.Details {
@@ -216,7 +227,8 @@ func mapError(c *gin.Context, err error) error {
 	switch {
 	case errors.Is(err, suppliersDomain.ErrSupplierNotFound):
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
-	case errors.Is(err, suppliersDomain.ErrInvalidIBAN), errors.Is(err, suppliersDomain.ErrInvalidBIC):
+	case errors.Is(err, suppliersDomain.ErrInvalidIBAN), errors.Is(err, suppliersDomain.ErrInvalidBIC),
+		errors.Is(err, suppliersDomain.ErrInvalidPaymentTerm), errors.Is(err, suppliersDomain.ErrCategoryNotCost):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	default:
 		log.Printf("suppliers: unhandled error: %v", err)

@@ -3,6 +3,7 @@ package suppliers
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
@@ -13,13 +14,15 @@ import (
 )
 
 type CreateSupplierInput struct {
-	Name         string
-	Email        string
-	Phone        string
-	Country      string
-	LeadTimeDays *int
-	Status       suppliersDomain.SupplierStatus
-	Notes        string
+	Name                   string
+	Email                  string
+	Phone                  string
+	Country                string
+	LeadTimeDays           *int
+	PaymentTermDays        *int
+	DefaultLedgerAccountID *string
+	Status                 suppliersDomain.SupplierStatus
+	Notes                  string
 	// Details are normalized before they are checked and saved.
 	Details suppliersDomain.Details
 }
@@ -35,6 +38,9 @@ func NewCreateSupplierUseCase(db *gorm.DB, supplierRepo suppliersDomain.Supplier
 }
 
 func (uc *CreateSupplierUseCase) Execute(ctx context.Context, in CreateSupplierInput) (*suppliersDomain.Supplier, error) {
+	if err := suppliersDomain.CheckPaymentTerm(in.PaymentTermDays); err != nil {
+		return nil, fmt.Errorf("createSupplier: %w", err)
+	}
 	details := in.Details.Normalized()
 	if err := details.Validate(); err != nil {
 		return nil, fmt.Errorf("createSupplier: %w", err)
@@ -46,6 +52,7 @@ func (uc *CreateSupplierUseCase) Execute(ctx context.Context, in CreateSupplierI
 			TenantID: tenant.IDFromContext(ctx),
 			Name:     in.Name, Email: in.Email, Phone: in.Phone, Country: in.Country,
 			LeadTimeDays: in.LeadTimeDays, Status: in.Status, Notes: in.Notes, Details: details,
+			PaymentTermDays: in.PaymentTermDays, DefaultLedgerAccountID: nonEmptyID(in.DefaultLedgerAccountID),
 			CreatedAt: now, UpdatedAt: now,
 		}
 		if err := uc.supplierRepo.Create(ctx, &supplier); err != nil {
@@ -58,4 +65,13 @@ func (uc *CreateSupplierUseCase) Execute(ctx context.Context, in CreateSupplierI
 		return nil, fmt.Errorf("createSupplier: %w", err)
 	}
 	return &supplier, nil
+}
+
+// nonEmptyID is nil for a missing or blank id.
+func nonEmptyID(id *string) *string {
+	if id == nil || strings.TrimSpace(*id) == "" {
+		return nil
+	}
+	v := strings.TrimSpace(*id)
+	return &v
 }

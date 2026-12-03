@@ -108,6 +108,7 @@ func TestCreateSupplierHandler_success(t *testing.T) {
 	h := newTestHandler(&stubListSuppliers{}, create, &stubUpdateSupplier{}, &stubDeleteSupplier{})
 	w := doRequest(newTestRouter(h), http.MethodPost, "/api/v1/suppliers", map[string]any{
 		"name": "Acme Foods", "email": "hi@acme.example", "status": "active", "lead_time_days": 14,
+		"payment_term_days": 30, "default_ledger_account_id": "acc-1",
 	})
 
 	require.Equal(t, http.StatusCreated, w.Code)
@@ -115,6 +116,9 @@ func TestCreateSupplierHandler_success(t *testing.T) {
 	assert.Equal(t, "hi@acme.example", create.gotInput.Email)
 	require.NotNil(t, create.gotInput.LeadTimeDays)
 	assert.Equal(t, 14, *create.gotInput.LeadTimeDays)
+	require.NotNil(t, create.gotInput.PaymentTermDays)
+	assert.Equal(t, 30, *create.gotInput.PaymentTermDays)
+	assert.Equal(t, "acc-1", *create.gotInput.DefaultLedgerAccountID)
 }
 
 func TestCreateSupplierHandler_rejectsMissingName(t *testing.T) {

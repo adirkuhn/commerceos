@@ -1,0 +1,83 @@
+import { Link } from 'react-router-dom'
+import { Loader2, RotateCw, ScanText, TriangleAlert, UserPlus } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { Money } from '../format/amountVisibility'
+import type { IncomingReading } from './types'
+
+interface Props {
+  reading: IncomingReading
+  /** The draft has a supplier: the sender read is not offered as a new one. */
+  hasSupplier: boolean
+  /** What the lines come to now, to compare with the total on the file. */
+  grossMinor: number | null
+  currency: string
+  draft: boolean
+  busy: boolean
+  onReadAgain: () => void
+  onMakeSupplier: () => void
+}
+
+// What reading the document's file did: still reading, what it filled in
+// and from what, what could not be read, and the sender it found when
+// none of the shop's suppliers is it.
+export function IncomingReadingPanel({ reading, hasSupplier, grossMinor, currency, draft, busy, onReadAgain, onMakeSupplier }: Props) {
+  const { t } = useTranslation('incoming')
+  const filled = Object.keys(reading.marks).length
+  const sender = reading.supplier
+  const facts = [sender.vat_number, sender.kvk && `KvK ${sender.kvk}`, sender.iban, sender.city].filter(Boolean).join(' · ')
+  const totalDiffers = reading.status === 'done' && reading.read_total_minor != null && grossMinor != null && grossMinor !== reading.read_total_minor
+  const again = draft && reading.status !== 'pending' && (
+    <button type="button" onClick={onReadAgain} disabled={busy} className="ml-auto flex items-center gap-1 text-accent hover:underline disabled:opacity-50">
+      <RotateCw size={12} /> {t('reading.again')}
+    </button>
+  )
+
+  return (
+    <section aria-label={t('reading.title')} data-testid="incoming-reading" className="px-5 py-2 border-b border-line text-xs text-ink-2 space-y-1.5">
+      <div className="flex flex-wrap items-center gap-2" role="status" aria-live="polite">
+        {reading.status === 'pending' && (
+          <><Loader2 size={13} className="animate-spin text-accent" aria-hidden /> <span>{t('reading.pending')}</span></>
+        )}
+        {reading.status === 'done' && (
+          <>
+            <ScanText size={13} className="text-accent" aria-hidden />
+            <span>{filled > 0 ? t('reading.done', { count: filled, source: t(`reading.source.${reading.source || 'text'}`) }) : t('reading.nothingNew')}</span>
+            {filled > 0 && (
+              <span className="flex items-center gap-1 text-2xs text-ink-4">
+                {(['read', 'unsure', 'memory'] as const).filter(m => Object.values(reading.marks).includes(m)).map(m => (
+                  <span key={m}>· {t(`reading.legend.${m}`)}</span>
+                ))}
+              </span>
+            )}
+          </>
+        )}
+        {(reading.status === 'failed' || reading.status === 'unreadable') && (
+          <><TriangleAlert size={13} className="text-warning" aria-hidden /> <span>{t(`reading.error.${reading.error_code || 'NOTHING_READ'}`, { defaultValue: t('reading.error.NOTHING_READ') })}</span></>
+        )}
+        {again}
+      </div>
+      {totalDiffers && (
+        <p className="flex items-center gap-1 text-warning" data-testid="incoming-reading-total">
+          <TriangleAlert size={12} aria-hidden />
+          {t('reading.totalDiffers')} <Money minor={reading.read_total_minor ?? 0} currency={currency} />
+        </p>
+      )}
+      {reading.memory_document_id && reading.marks.line_categories === 'memory' && (
+        <p className="text-ink-3">
+          {t('reading.fromEarlier')}{' '}
+          <Link to={`/incoming/${encodeURIComponent(reading.memory_document_id)}`} className="text-accent hover:underline">{t('reading.earlierDocument')}</Link>
+        </p>
+      )}
+      {draft && !hasSupplier && reading.status === 'done' && sender.name && (
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-raised px-3 py-2" data-testid="incoming-reading-sender">
+          <span className="text-ink-3">{t('reading.sender')}</span>
+          <span className="font-medium text-ink">{sender.name}</span>
+          {facts && <span className="text-ink-4">{facts}</span>}
+          <button type="button" onClick={onMakeSupplier} disabled={busy} className="ml-auto flex items-center gap-1 text-accent hover:underline disabled:opacity-50">
+            <UserPlus size={12} /> {t('reading.makeSupplier')}
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}

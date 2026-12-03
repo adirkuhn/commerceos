@@ -19,6 +19,10 @@ var (
 		"A payment recorded by mistake was removed; entity_id is the payment (data: document_id, amount_minor_units).")
 	IncomingAttachmentAdded = defineAction("incoming.attachment.added",
 		"A file was attached to an incoming document; entity_id is the attachment (data: document_id, content_type, size_bytes).")
+	IncomingDocumentReadRequested = defineAction("incoming.document.read_requested",
+		"A draft incoming document's file is to be read (again); entity_id is the document.")
+	IncomingDocumentRead = defineAction("incoming.document.read",
+		"An incoming document's file was read and its draft filled in where it may be; entity_id is the document (data: status, source, filled).")
 	IncomingAttachmentDeleted = defineAction("incoming.attachment.deleted",
 		"A file was removed from a draft incoming document; entity_id is the attachment (data: document_id).")
 )

@@ -147,5 +147,49 @@
     "same_reference": "same supplier and number",
     "same_amount": "same supplier and amount within a week",
     "open": "Open"
+  },
+  "reading": {
+    "title": "Reading the file",
+    "pending": "Reading the file…",
+    "nothingNew": "The file was read; nothing new to fill in.",
+    "again": "Read again",
+    "source": {
+      "e_invoice": "e-invoice",
+      "text": "PDF text",
+      "ocr": "scan",
+      "ai": "AI connection"
+    },
+    "legend": {
+      "read": "read from the file",
+      "unsure": "marked to check",
+      "memory": "from earlier documents"
+    },
+    "mark": {
+      "read": "read",
+      "unsure": "check",
+      "memory": "earlier"
+    },
+    "markHint": {
+      "read": "Read from the file",
+      "unsure": "Read from the file, but not sure: check it",
+      "memory": "From this supplier's earlier documents or payment term"
+    },
+    "error": {
+      "NO_READABLE_FILE": "There is no PDF, image or e-invoice to read.",
+      "NEEDS_OCR": "This is a scan or photo; reading it needs the OCR service.",
+      "NOT_AN_E_INVOICE": "The XML file is not an e-invoice this app can read.",
+      "NOTHING_READ": "Nothing could be read from the file.",
+      "FILE_UNAVAILABLE": "The file could not be opened. Try reading it again.",
+      "OCR_FAILED": "The OCR service could not read the file. Try again later."
+    },
+    "totalDiffers": "The lines do not add up to the total on the file:",
+    "fromEarlier": "Categories came from this supplier's",
+    "earlierDocument": "earlier document",
+    "sender": "Sender on the file:",
+    "makeSupplier": "Make supplier",
+    "lines": "Lines",
+    "categories": "Categories",
+    "done_one": "Filled in 1 field from the {{source}}.",
+    "done_other": "Filled in {{count}} fields from the {{source}}."
   }
 }

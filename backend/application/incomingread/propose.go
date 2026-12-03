@@ -1,0 +1,263 @@
+package incomingread
+
+import (
+	"math"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/adirkuhn/commerceos/domain/incoming"
+	"github.com/adirkuhn/commerceos/domain/locale"
+	"github.com/adirkuhn/commerceos/domain/recognize"
+	suppliersDomain "github.com/adirkuhn/commerceos/domain/suppliers"
+	"github.com/adirkuhn/commerceos/domain/vat"
+)
+
+// proposalInput is what turning a reading into a proposal needs besides
+// the reading.
+type proposalInput struct {
+	kind     incoming.Kind
+	docDate  *time.Time
+	codes    []vat.Code
+	language locale.Locale
+	// supplier is the matched supplier, else the document's own; nil when
+	// neither.
+	supplier *suppliersDomain.Supplier
+	// matchedBy is set when the reading matched supplier.
+	matchedBy recognize.MatchedBy
+	memory    incoming.SupplierMemory
+}
+
+// proposal is a reading turned into what the draft should get.
+type proposal struct {
+	incoming.Proposal
+	readSupplier  incoming.ReadSupplier
+	readTotal     *int64
+	memorySource  string
+	linesFromRead bool
+}
+
+func mark(c recognize.Confidence) incoming.Mark {
+	if c == recognize.Certain {
+		return incoming.MarkRead
+	}
+	return incoming.MarkUnsure
+}
+
+// propose maps what was read onto a draft's fields: the supplier matched,
+// VAT rates onto the shop's purchase VAT codes, and the supplier's payment
+// term, earlier documents and default category where the file says
+// nothing.
+func propose(e recognize.Extraction, in proposalInput) proposal {
+	var p proposal
+	p.readSupplier = readSupplier(e.Supplier)
+	if e.TotalInclTax.Found {
+		v := int64(e.TotalInclTax.V)
+		p.readTotal = &v
+	}
+	if in.supplier != nil && in.matchedBy != "" {
+		p.SupplierID = incoming.Propose(in.supplier.ID, mark(in.matchedBy.Confidence()))
+	}
+	kind := in.kind
+	if e.Kind.Found && (e.Kind.V == recognize.KindPurchaseInvoice || e.Kind.V == recognize.KindReceipt) {
+		p.Kind = incoming.Propose(incoming.Kind(e.Kind.V), mark(e.Kind.Confidence))
+		if in.kind.Payable() {
+			kind = incoming.Kind(e.Kind.V)
+		}
+	}
+	if e.Reference.Found {
+		p.Reference = incoming.Propose(strings.TrimSpace(e.Reference.V), mark(e.Reference.Confidence))
+	}
+	date := in.docDate
+	if e.Date.Found {
+		p.DocumentDate = incoming.Propose(e.Date.V, mark(e.Date.Confidence))
+		date = &e.Date.V
+	}
+	switch {
+	case e.DueDate.Found:
+		p.DueDate = incoming.Propose(e.DueDate.V, mark(e.DueDate.Confidence))
+	case date != nil && in.supplier != nil && in.supplier.PaymentTermDays != nil:
+		p.DueDate = incoming.Propose(date.AddDate(0, 0, *in.supplier.PaymentTermDays), incoming.MarkMemory)
+	}
+	if e.Currency.Found {
+		p.Currency = incoming.Propose(strings.ToUpper(e.Currency.V), mark(e.Currency.Confidence))
+	}
+	inclTax := kind == incoming.Receipt
+	if e.PricesInclTax.Found {
+		inclTax = e.PricesInclTax.V
+		p.PricesIncludeTax = incoming.Propose(inclTax, mark(e.PricesInclTax.Confidence))
+	}
+	lines, linesMark, incl := readLines(e, in, inclTax)
+	if len(lines) > 0 {
+		p.linesFromRead = true
+		if incl != inclTax || !p.PricesIncludeTax.Set {
+			p.PricesIncludeTax = incoming.Propose(incl, linesMark)
+		}
+		if p.readTotal != nil && grossOf(lines, incl) != *p.readTotal {
+			linesMark = incoming.MarkUnsure
+		}
+		p.Lines = incoming.Propose(lines, linesMark)
+		p.Categories, p.memorySource = fillCategories(&p.Proposal, in)
+	}
+	return p
+}
+
+// fillCategories gives lines without a category or VAT code those of the
+// supplier's earlier documents, then its default category.
+func fillCategories(p *incoming.Proposal, in proposalInput) (incoming.Mark, string) {
+	lines, from, any := in.memory.Fill(p.Lines.V)
+	if in.supplier != nil && in.supplier.DefaultLedgerAccountID != nil {
+		for i := range lines {
+			if lines[i].LedgerAccountID == nil {
+				id := *in.supplier.DefaultLedgerAccountID
+				lines[i].LedgerAccountID, any = &id, true
+			}
+		}
+	}
+	p.Lines.V = lines
+	if !any {
+		return "", ""
+	}
+	return incoming.MarkMemory, from
+}
+
+// readLines is the document's lines as read; without them one line per
+// VAT rate of the VAT summary (amounts excl. VAT); without that one line
+// of the total incl. VAT.
+func readLines(e recognize.Extraction, in proposalInput, inclTax bool) ([]incoming.Line, incoming.Mark, bool) {
+	sure := e.TotalInclTax.Found && e.TotalInclTax.Confidence == recognize.Certain
+	reverse := map[string]bool{}
+	for _, v := range e.VAT {
+		reverse[v.Rate] = reverse[v.Rate] || v.ReverseCharge
+	}
+	if len(e.Lines) > 0 {
+		out := make([]incoming.Line, 0, len(e.Lines))
+		m := incoming.MarkRead
+		for _, l := range e.Lines {
+			qty := quantityMilli(l.Quantity.V)
+			if !l.Quantity.Found || qty == 0 {
+				qty = 1000
+			}
+			var unit int64
+			switch {
+			case l.Price.Found:
+				unit = int64(l.Price.V)
+			case l.Total.Found:
+				unit = int64(math.Round(float64(l.Total.V) * 1000 / float64(qty)))
+			default:
+				continue
+			}
+			if l.Price.Found && l.Price.Confidence != recognize.Certain || !l.Price.Found && l.Total.Confidence != recognize.Certain ||
+				!l.TaxRate.Found || l.TaxRate.Confidence != recognize.Certain {
+				m = incoming.MarkUnsure
+			}
+			line := incoming.Line{Description: lineDescription(l.Description, in.language), QuantityMilli: qty, UnitPriceMinor: unit}
+			if l.TaxRate.Found {
+				setCode(&line, rateBasisPoints(l.TaxRate.V), reverse[l.TaxRate.V], in.codes)
+			}
+			out = append(out, line)
+		}
+		if len(out) > 0 {
+			return out, m, inclTax
+		}
+	}
+	if len(e.VAT) > 0 {
+		out := make([]incoming.Line, 0, len(e.VAT))
+		for _, v := range e.VAT {
+			line := incoming.Line{Description: defaultDescription(in.language), QuantityMilli: 1000, UnitPriceMinor: int64(v.Taxable)}
+			setCode(&line, rateBasisPoints(v.Rate), v.ReverseCharge, in.codes)
+			out = append(out, line)
+		}
+		m := incoming.MarkUnsure
+		if sure {
+			m = incoming.MarkRead
+		}
+		return out, m, false
+	}
+	if e.TotalInclTax.Found {
+		return []incoming.Line{{Description: defaultDescription(in.language), QuantityMilli: 1000, UnitPriceMinor: int64(e.TotalInclTax.V)}}, incoming.MarkUnsure, true
+	}
+	return nil, "", inclTax
+}
+
+// setCode gives a line the shop's purchase VAT code of a rate: a reverse
+// charge one when the VAT is reverse-charged, else the default, else the
+// standard one of the rate.
+func setCode(l *incoming.Line, rate int, reverse bool, codes []vat.Code) {
+	if rate < 0 {
+		return
+	}
+	var best *vat.Code
+	score := func(c vat.Code) int {
+		s := 0
+		if strings.Contains(c.Key, "reverse") == reverse {
+			s += 4
+		}
+		if c.IsDefault {
+			s += 2
+		}
+		if c.Key == "purchase_high" || c.Key == "purchase_low" || c.Key == "purchase_none" {
+			s++
+		}
+		return s
+	}
+	for i, c := range codes {
+		if c.Kind != vat.Purchase || !c.Active || c.RateBasisPoints != rate {
+			continue
+		}
+		if best == nil || score(c) > score(*best) || score(c) == score(*best) && c.Position < best.Position {
+			best = &codes[i]
+		}
+	}
+	if best != nil {
+		id := best.ID
+		l.VATCodeID, l.VATRateBasisPoints = &id, best.RateBasisPoints
+	}
+}
+
+func rateBasisPoints(s string) int {
+	f, err := strconv.ParseFloat(strings.ReplaceAll(strings.TrimSpace(s), ",", "."), 64)
+	if err != nil {
+		return -1
+	}
+	return int(math.Round(f * 100))
+}
+
+func quantityMilli(s string) int64 {
+	f, err := strconv.ParseFloat(strings.ReplaceAll(strings.TrimSpace(s), ",", "."), 64)
+	if err != nil {
+		return 0
+	}
+	return int64(math.Round(f * 1000))
+}
+
+// grossOf is what lines come to incl. VAT, as a document works it out.
+func grossOf(lines []incoming.Line, inclTax bool) int64 {
+	return incoming.Document{Lines: lines, PricesIncludeTax: inclTax}.Totals().Gross
+}
+
+func lineDescription(s string, lang locale.Locale) string {
+	if s = strings.TrimSpace(s); s != "" {
+		return s
+	}
+	return defaultDescription(lang)
+}
+
+// defaultDescription names a line the file gave no words for, in the
+// shop's language.
+func defaultDescription(lang locale.Locale) string {
+	switch lang {
+	case locale.Dutch:
+		return "Inkoop"
+	case locale.Portuguese:
+		return "Compra"
+	}
+	return "Purchase"
+}
+
+func readSupplier(s recognize.Supplier) incoming.ReadSupplier {
+	return incoming.ReadSupplier{
+		Name: s.Name, VATNumber: s.VATNumber, KVK: s.KVK, IBAN: s.IBAN, Email: s.Email, Website: s.Website,
+		Address1: s.Address1, Zipcode: s.Zipcode, City: s.City, Country: s.Country,
+	}
+}

@@ -13,14 +13,16 @@ import (
 )
 
 type UpdateSupplierInput struct {
-	ID           string
-	Name         string
-	Email        string
-	Phone        string
-	Country      string
-	LeadTimeDays *int
-	Status       suppliersDomain.SupplierStatus
-	Notes        string
+	ID                     string
+	Name                   string
+	Email                  string
+	Phone                  string
+	Country                string
+	LeadTimeDays           *int
+	PaymentTermDays        *int
+	DefaultLedgerAccountID *string
+	Status                 suppliersDomain.SupplierStatus
+	Notes                  string
 	// Details: nil keeps them; sent, they are normalized and replace them
 	// whole.
 	Details *suppliersDomain.Details
@@ -49,6 +51,11 @@ func (uc *UpdateSupplierUseCase) Execute(ctx context.Context, in UpdateSupplierI
 		existing.Phone = in.Phone
 		existing.Country = in.Country
 		existing.LeadTimeDays = in.LeadTimeDays
+		if err := suppliersDomain.CheckPaymentTerm(in.PaymentTermDays); err != nil {
+			return err
+		}
+		existing.PaymentTermDays = in.PaymentTermDays
+		existing.DefaultLedgerAccountID = nonEmptyID(in.DefaultLedgerAccountID)
 		existing.Status = in.Status
 		existing.Notes = in.Notes
 		if in.Details != nil {
@@ -69,6 +76,8 @@ func (uc *UpdateSupplierUseCase) Execute(ctx context.Context, in UpdateSupplierI
 			Set("phone", before.Phone, supplier.Phone).
 			Set("country", before.Country, supplier.Country).
 			Set("lead_time_days", before.LeadTimeDays, supplier.LeadTimeDays).
+			Set("payment_term_days", before.PaymentTermDays, supplier.PaymentTermDays).
+			Set("default_ledger_account_id", before.DefaultLedgerAccountID, supplier.DefaultLedgerAccountID).
 			Set("status", string(before.Status), string(supplier.Status)).
 			Set("notes", before.Notes, supplier.Notes).
 			Set("address_1", b.Address1, a.Address1).

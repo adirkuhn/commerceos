@@ -36,6 +36,52 @@ export interface IncomingPayment {
   note: string
 }
 
+/** Where a filled-in value came from: read from the file (sure, or to
+ * check), or the supplier's earlier documents and payment term. */
+export type ReadingMark = 'read' | 'unsure' | 'memory'
+export type ReadingField = 'kind' | 'supplier' | 'reference' | 'document_date' | 'due_date' | 'currency' | 'prices_include_tax' | 'lines' | 'line_categories'
+
+export interface ReadSupplier {
+  name?: string
+  vat_number?: string
+  kvk?: string
+  iban?: string
+  email?: string
+  website?: string
+  address1?: string
+  zipcode?: string
+  city?: string
+  country?: string
+}
+
+/** What reading the document's file did to the draft. */
+export interface IncomingReading {
+  status: 'pending' | 'done' | 'failed' | 'unreadable'
+  source: '' | 'e_invoice' | 'text' | 'ocr' | 'ai'
+  error_code: string
+  marks: Partial<Record<ReadingField, ReadingMark>>
+  touched: string[]
+  supplier: ReadSupplier
+  read_total_minor?: number | null
+  memory_document_id?: string | null
+  read_at?: string | null
+}
+
+export interface Remembered {
+  description_key: string
+  ledger_account_id?: string | null
+  vat_code_id?: string | null
+  document_id?: string | null
+}
+
+/** What a supplier's earlier documents and settings give a new document. */
+export interface SupplierHints {
+  payment_term_days?: number | null
+  default_ledger_account_id?: string | null
+  usual?: Remembered | null
+  lines: Remembered[]
+}
+
 export interface IncomingDocument {
   id: string
   kind: IncomingKind
@@ -55,6 +101,7 @@ export interface IncomingDocument {
   payments: IncomingPayment[]
   attachments: IncomingAttachment[]
   possible_duplicate: boolean
+  reading?: IncomingReading | null
   created_at: string
   updated_at: string
 }

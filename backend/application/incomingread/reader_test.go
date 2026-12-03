@@ -1,0 +1,354 @@
+package incomingread
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+
+	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
+	"github.com/adirkuhn/commerceos/domain/incoming"
+	"github.com/adirkuhn/commerceos/domain/locale"
+	"github.com/adirkuhn/commerceos/domain/ocr"
+	procurementDomain "github.com/adirkuhn/commerceos/domain/procurement"
+	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
+	suppliersDomain "github.com/adirkuhn/commerceos/domain/suppliers"
+	"github.com/adirkuhn/commerceos/domain/vat"
+	"github.com/adirkuhn/commerceos/internal/tenant"
+)
+
+const tenantID = "11111111-1111-1111-1111-111111111111"
+
+func shopCtx() context.Context { return tenant.WithTenantID(context.Background(), tenantID) }
+
+func mockDB(t *testing.T) *gorm.DB {
+	t.Helper()
+	sqlDB, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = sqlDB.Close() })
+	mock.MatchExpectationsInOrder(false)
+	for i := 0; i < 4; i++ {
+		mock.ExpectBegin()
+		mock.ExpectExec(`SELECT set_config`).WillReturnResult(sqlmock.NewResult(0, 0))
+		mock.ExpectCommit()
+	}
+	db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{})
+	require.NoError(t, err)
+	return db
+}
+
+// fakes ------------------------------------------------------------------
+
+type fakeDocs struct {
+	incoming.Repository
+	docs map[string]incoming.Document
+}
+
+func (f *fakeDocs) Get(_ context.Context, id string) (*incoming.Document, error) {
+	d, ok := f.docs[id]
+	if !ok {
+		return nil, incoming.ErrNotFound
+	}
+	d.Lines = append([]incoming.Line(nil), d.Lines...)
+	return &d, nil
+}
+
+func (f *fakeDocs) Update(_ context.Context, d *incoming.Document) error {
+	old := f.docs[d.ID]
+	c := *d
+	c.Attachments = old.Attachments
+	f.docs[d.ID] = c
+	return nil
+}
+
+type fakeRecs struct{ recs map[string]incoming.Recognition }
+
+func (f *fakeRecs) GetRecognition(_ context.Context, id string) (*incoming.Recognition, error) {
+	r, ok := f.recs[id]
+	if !ok {
+		return nil, nil
+	}
+	return &r, nil
+}
+
+func (f *fakeRecs) SaveRecognition(_ context.Context, r *incoming.Recognition) error {
+	f.recs[r.DocumentID] = *r
+	return nil
+}
+
+type fakeMemory struct{ mem incoming.SupplierMemory }
+
+func (f fakeMemory) Remember(context.Context, []incoming.MemoryEntry) error { return nil }
+func (f fakeMemory) Memory(context.Context, string, incoming.Kind) (incoming.SupplierMemory, error) {
+	return f.mem, nil
+}
+
+type fakeSuppliers struct {
+	suppliersDomain.SupplierRepository
+	all []suppliersDomain.Supplier
+}
+
+func (f fakeSuppliers) List(context.Context) ([]suppliersDomain.Supplier, error) { return f.all, nil }
+
+type fakeVAT struct{ vat.Repository }
+
+func (fakeVAT) List(context.Context) ([]vat.Code, error) { return codes(), nil }
+
+type fakeCompany struct{ settingsDomain.CompanyProfileRepository }
+
+func (fakeCompany) Get(context.Context) (*settingsDomain.CompanyProfile, error) {
+	return &settingsDomain.CompanyProfile{LegalName: "Example Shop B.V.", VATNumber: "NL123456782B01", IBAN: "NL20INGB0001234567"}, nil
+}
+
+type fakeShop struct{ settingsDomain.Repository }
+
+func (fakeShop) Get(context.Context) (*settingsDomain.TenantSettings, error) {
+	return &settingsDomain.TenantSettings{Language: locale.Dutch}, nil
+}
+
+type fakeFiles map[string][]byte
+
+func (f fakeFiles) Get(_ context.Context, url string) (io.ReadCloser, error) {
+	b, ok := f[url]
+	if !ok {
+		return nil, errors.New("gone")
+	}
+	return io.NopCloser(bytes.NewReader(b)), nil
+}
+
+type fakeText struct {
+	text string
+	err  error
+}
+
+func (f fakeText) ExtractText([]byte) (string, error) { return f.text, f.err }
+
+type fakeOCR struct {
+	ocr.Service
+	text  ocr.Text
+	err   error
+	calls int
+}
+
+func (f *fakeOCR) Read(context.Context, ocr.File) (ocr.Text, error) {
+	f.calls++
+	return f.text, f.err
+}
+
+type fakeAI struct {
+	res   procurementDomain.DocumentExtractionResult
+	calls int
+}
+
+func (f *fakeAI) Resolve(context.Context) (procurementDomain.AIDocumentParser, error) { return f, nil }
+func (f *fakeAI) ExtractLineItems(context.Context, procurementDomain.DocumentInput) (procurementDomain.DocumentExtractionResult, error) {
+	f.calls++
+	return f.res, nil
+}
+
+type noAI struct{}
+
+func (noAI) Resolve(context.Context) (procurementDomain.AIDocumentParser, error) { return nil, nil }
+
+// setup ------------------------------------------------------------------
+
+const invoiceText = `Beispiel GmbH
+Example Street 1
+1234 AB Amsterdam
+IBAN NL91ABNA0417164300
+
+Factuur
+Factuurnummer: F-2026-17
+Factuurdatum: 12-05-2026
+
+Omschrijving              Aantal    Prijs     Totaal
+Printer paper                  2    50,00     100,00
+
+Subtotaal                                     100,00
+BTW 21%                                        21,00
+Totaal                                        121,00
+`
+
+type world struct {
+	docs  *fakeDocs
+	recs  *fakeRecs
+	out   *eventrecordtest.Outbox
+	deps  Deps
+	files fakeFiles
+}
+
+func newWorld(t *testing.T, att incoming.Attachment, data []byte) *world {
+	day := time.Date(2026, 5, 20, 0, 0, 0, 0, time.UTC)
+	d := incoming.Document{ID: "doc-1", TenantID: tenantID, Kind: incoming.PurchaseInvoice, Status: incoming.Draft, Currency: "EUR",
+		Attachments: []incoming.Attachment{att}}
+	w := &world{
+		docs: &fakeDocs{docs: map[string]incoming.Document{"doc-1": d}}, recs: &fakeRecs{recs: map[string]incoming.Recognition{}},
+		out: &eventrecordtest.Outbox{}, files: fakeFiles{att.URL: data},
+	}
+	w.deps = Deps{
+		DB: mockDB(t), Documents: w.docs, Recognitions: w.recs, Memory: fakeMemory{},
+		Suppliers: fakeSuppliers{all: []suppliersDomain.Supplier{{ID: "sup-1", Name: "Beispiel GmbH", Status: suppliersDomain.SupplierStatusActive,
+			Details: suppliersDomain.Details{IBAN: "NL91ABNA0417164300"}}}},
+		VATCodes: fakeVAT{}, Company: fakeCompany{}, Shop: fakeShop{}, Files: w.files, TextLayer: fakeText{text: invoiceText},
+		AI: noAI{}, Outbox: w.out, Now: func() time.Time { return day },
+	}
+	return w
+}
+
+func pdf() incoming.Attachment {
+	return incoming.Attachment{ID: "att-1", FileName: "scan.pdf", ContentType: "application/pdf", URL: "mem://scan"}
+}
+
+// tests ------------------------------------------------------------------
+
+func TestRead_FillsTheDraftFromThePDFTextLayer(t *testing.T) {
+	w := newWorld(t, pdf(), []byte("%PDF-1.4"))
+
+	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+	d := w.docs.docs["doc-1"]
+	require.NotNil(t, d.SupplierID)
+	assert.Equal(t, "sup-1", *d.SupplierID, "matched by IBAN")
+	assert.Equal(t, "F-2026-17", d.Reference)
+	require.NotNil(t, d.DocumentDate)
+	assert.Equal(t, time.Date(2026, 5, 12, 0, 0, 0, 0, time.UTC), *d.DocumentDate)
+	require.Len(t, d.Lines, 1)
+	assert.Equal(t, "high", *d.Lines[0].VATCodeID)
+	assert.Equal(t, int64(12100), d.Totals().Gross)
+
+	rec := w.recs.recs["doc-1"]
+	assert.Equal(t, incoming.ReadDone, rec.Status)
+	assert.Equal(t, "text", rec.Source)
+	assert.Equal(t, incoming.MarkRead, rec.Marks[incoming.FieldSupplier])
+	assert.Equal(t, "Beispiel GmbH", rec.Supplier.Name)
+
+	e, err := w.out.Only()
+	require.NoError(t, err)
+	assert.Equal(t, "incoming.document.read", e.Subject)
+	assert.NotContains(t, fmt.Sprint(e.Payload), "Beispiel")
+	assert.NotContains(t, fmt.Sprint(e.Payload), "scan.pdf")
+}
+
+func TestRead_KeepsWhatTheUserChangedMeanwhile(t *testing.T) {
+	w := newWorld(t, pdf(), []byte("%PDF-1.4"))
+	d := w.docs.docs["doc-1"]
+	d.Reference = "MINE"
+	w.docs.docs["doc-1"] = d
+	rec := incoming.NewRecognition(d, time.Now())
+	rec.Touch(incoming.FieldReference)
+	w.recs.recs["doc-1"] = *rec
+
+	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+	assert.Equal(t, "MINE", w.docs.docs["doc-1"].Reference)
+	assert.Equal(t, "sup-1", *w.docs.docs["doc-1"].SupplierID)
+}
+
+func TestRead_OnlyAPendingReading(t *testing.T) {
+	w := newWorld(t, pdf(), []byte("%PDF-1.4"))
+	w.recs.recs["doc-1"] = incoming.Recognition{DocumentID: "doc-1", Status: incoming.ReadDone}
+
+	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+	assert.Empty(t, w.docs.docs["doc-1"].Reference)
+	assert.Empty(t, w.out.Subjects())
+}
+
+func TestRead_AScanWithoutOCRCannotBeRead(t *testing.T) {
+	w := newWorld(t, incoming.Attachment{ID: "a", ContentType: "image/jpeg", URL: "mem://photo"}, []byte{0xff, 0xd8})
+
+	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+	rec := w.recs.recs["doc-1"]
+	assert.Equal(t, incoming.ReadUnreadable, rec.Status)
+	assert.Equal(t, CodeNeedsOCR, rec.ErrorCode)
+}
+
+func TestRead_AScanThroughOCRWithItsAlternatives(t *testing.T) {
+	w := newWorld(t, incoming.Attachment{ID: "a", ContentType: "image/jpeg", URL: "mem://photo"}, []byte{0xff, 0xd8})
+	o := &fakeOCR{text: ocr.Text{Text: "~~ garbled ~~", Method: "ocr", Alternatives: []ocr.Reading{{Method: "rapidocr", Text: invoiceText}}}}
+	w.deps.OCR = o
+
+	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+	assert.Equal(t, 1, o.calls)
+	assert.Equal(t, "F-2026-17", w.docs.docs["doc-1"].Reference)
+	assert.Equal(t, "ocr", w.recs.recs["doc-1"].Source)
+}
+
+func TestRead_OCRUnavailableFallsBackToTheTextLayer(t *testing.T) {
+	w := newWorld(t, pdf(), []byte("%PDF-1.4"))
+	w.deps.OCR = &fakeOCR{err: ocr.ErrUnavailable}
+
+	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+	assert.Equal(t, "F-2026-17", w.docs.docs["doc-1"].Reference)
+}
+
+func TestRead_AnEmbeddedEInvoiceWins(t *testing.T) {
+	ubl, err := readFixture("../../domain/recognize/testdata/cii_invoice.xml")
+	require.NoError(t, err)
+	w := newWorld(t, pdf(), []byte("%PDF-1.4"))
+	w.deps.OCR = &fakeOCR{text: ocr.Text{Text: "nothing useful", Method: "text", Embedded: []ocr.File{{Name: "factur-x.xml", Data: ubl}}}}
+
+	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+	assert.Equal(t, "e_invoice", w.recs.recs["doc-1"].Source)
+	assert.NotEmpty(t, w.docs.docs["doc-1"].Lines)
+}
+
+func TestRead_AIOnlyWhenTheRulesFoundNoLinesAndTheShopHasIt(t *testing.T) {
+	w := newWorld(t, pdf(), []byte("%PDF-1.4"))
+	w.deps.TextLayer = fakeText{text: "Factuurdatum: 12-05-2026\nTe betalen: 30,25\n"}
+	ai := &fakeAI{res: procurementDomain.DocumentExtractionResult{SupplierName: "Beispiel GmbH",
+		LineItems: []procurementDomain.ExtractedLineItem{{RawDescription: "Toner", Quantity: 1, UnitCostMinorUnits: 2500, LineType: procurementDomain.LineItemTypeProduct}}}}
+	w.deps.AI = ai
+
+	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+	assert.Equal(t, 1, ai.calls)
+	d := w.docs.docs["doc-1"]
+	require.Len(t, d.Lines, 1)
+	assert.Equal(t, "Toner", d.Lines[0].Description)
+	rec := w.recs.recs["doc-1"]
+	assert.Equal(t, "ai", rec.Source)
+	assert.Equal(t, incoming.MarkUnsure, rec.Marks[incoming.FieldLines])
+
+	w2 := newWorld(t, pdf(), []byte("%PDF-1.4"))
+	ai2 := &fakeAI{}
+	w2.deps.AI = ai2
+	require.NoError(t, NewReader(w2.deps).Read(shopCtx(), "doc-1"))
+	assert.Zero(t, ai2.calls, "a good reading never goes to the AI model")
+}
+
+func TestRead_MissingFileIsAFailedReading(t *testing.T) {
+	w := newWorld(t, pdf(), nil)
+	delete(w.files, "mem://scan")
+
+	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+	assert.Equal(t, incoming.ReadFailed, w.recs.recs["doc-1"].Status)
+	assert.Equal(t, CodeFileUnavailable, w.recs.recs["doc-1"].ErrorCode)
+}
+
+func TestRead_ABookedDocumentIsLeftAlone(t *testing.T) {
+	w := newWorld(t, pdf(), []byte("%PDF-1.4"))
+	d := w.docs.docs["doc-1"]
+	d.Status = incoming.Booked
+	w.docs.docs["doc-1"] = d
+
+	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+	assert.Empty(t, w.recs.recs)
+}
+
+func readFixture(p string) ([]byte, error) { return os.ReadFile(p) }

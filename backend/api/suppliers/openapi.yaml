@@ -121,6 +121,8 @@ components:
         phone: { type: string }
         country: { type: string }
         lead_time_days: { type: integer, format: int32, nullable: true }
+        payment_term_days: { type: integer, format: int32, nullable: true, description: days the supplier gives to pay; an incoming document without a due date is due this long after its date }
+        default_ledger_account_id: { type: string, nullable: true, description: the cost category its incoming documents' lines get when nothing else says }
         status: { $ref: '#/components/schemas/SupplierStatus' }
         notes: { type: string }
         details: { $ref: '#/components/schemas/SupplierDetails' }
@@ -136,6 +138,8 @@ components:
         phone: { type: string }
         country: { type: string }
         lead_time_days: { type: integer, format: int32, minimum: 0, nullable: true }
+        payment_term_days: { type: integer, format: int32, minimum: 0, maximum: 365, nullable: true }
+        default_ledger_account_id: { type: string, nullable: true, description: "a cost, expense or asset account; 422 SUPPLIER_CATEGORY_NOT_COST otherwise" }
         status: { $ref: '#/components/schemas/SupplierStatus' }
         notes: { type: string }
         details: { $ref: '#/components/schemas/SupplierDetails' }
@@ -149,6 +153,8 @@ components:
         phone: { type: string }
         country: { type: string }
         lead_time_days: { type: integer, format: int32, minimum: 0, nullable: true }
+        payment_term_days: { type: integer, format: int32, minimum: 0, maximum: 365, nullable: true }
+        default_ledger_account_id: { type: string, nullable: true, description: "a cost, expense or asset account; 422 SUPPLIER_CATEGORY_NOT_COST otherwise" }
         status: { $ref: '#/components/schemas/SupplierStatus' }
         notes: { type: string }
         details:
