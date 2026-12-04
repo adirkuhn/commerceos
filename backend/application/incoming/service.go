@@ -18,6 +18,7 @@ import (
 
 	"gorm.io/gorm"
 
+	"github.com/adirkuhn/commerceos/domain/vatreturn"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/incoming"
@@ -261,6 +262,7 @@ func (s *Service) lines(ctx context.Context, in []LineInput) ([]incoming.Line, e
 			}
 			cid := code.ID
 			line.VATCodeID, line.VATRateBasisPoints = &cid, code.RateBasisPoints
+			line.SelfAssessed = vatreturn.SelfAssessed(code.Boxes)
 		}
 		out[i] = line
 	}

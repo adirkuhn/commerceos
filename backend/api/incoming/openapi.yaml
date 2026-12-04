@@ -412,13 +412,15 @@ components:
         rate_basis_points: { type: integer }
         net_minor: { type: integer, format: int64 }
         vat_minor: { type: integer, format: int64 }
+        self_assessed: { type: boolean, description: "VAT the shop charges itself (reverse charge, EU purchases, imports): reported, not paid to the supplier" }
     Totals:
       type: object
-      required: [net_minor, vat_minor, gross_minor, by_rate]
+      required: [net_minor, vat_minor, self_assessed_vat_minor, gross_minor, by_rate]
       properties:
         net_minor: { type: integer, format: int64 }
-        vat_minor: { type: integer, format: int64 }
-        gross_minor: { type: integer, format: int64 }
+        vat_minor: { type: integer, format: int64, description: "VAT the supplier charged" }
+        self_assessed_vat_minor: { type: integer, format: int64, description: "VAT the shop reports itself; not part of gross" }
+        gross_minor: { type: integer, format: int64, description: "the amount to pay: net plus the VAT the supplier charged" }
         by_rate:
           type: array
           items: { $ref: '#/components/schemas/RateTotal' }

@@ -11,7 +11,8 @@ import { useConfirm } from '../components/common/useConfirm'
 import { EntityHoverCard } from '../entities/EntityHoverCard'
 import { Money } from '../format/amountVisibility'
 import { useDateFormat } from '../format/DateFormatProvider'
-import { parseMinor, parseQuantity, totals } from '../invoices/numbers'
+import { parseMinor, parseQuantity } from '../invoices/numbers'
+import { incomingTotals, selfAssessed } from './totals'
 import { listSuppliers } from '../suppliers/api'
 import type { Supplier } from '../suppliers/types'
 import {
@@ -197,9 +198,10 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen }: { token: str
       const q = parseQuantity(l.quantity)
       const p = parseMinor(l.price)
       if (q === null || p === null) return []
-      return [{ quantity_milli: q, unit_price_minor: p, vat_rate_basis_points: codes.find(c => c.id === l.vat_code_id)?.rate_basis_points ?? 0 }]
+      const code = codes.find(c => c.id === l.vat_code_id)
+      return [{ quantity_milli: q, unit_price_minor: p, vat_rate_basis_points: code?.rate_basis_points ?? 0, self_assessed: selfAssessed(code?.boxes) }]
     })
-    return totals(lines, form.prices_include_tax)
+    return incomingTotals(lines, form.prices_include_tax)
   }, [form, codes])
 
   async function act(run: () => Promise<IncomingDocument | void>) {
@@ -387,9 +389,11 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen }: { token: str
                 <dl className="ml-auto w-56 text-xs space-y-1">
                   <div className="flex justify-between"><dt className="text-ink-3">{t('lines.net')}</dt><dd className="tabular-nums"><Money minor={live.net_minor} currency={form.currency} /></dd></div>
                   {live.by_rate.map(r => (
-                    <div key={r.rate_basis_points} className="flex justify-between">
-                      <dt className="text-ink-3">{t('lines.vatTotal', { rate: formatRate(r.rate_basis_points, i18n.language) })}</dt>
-                      <dd className="tabular-nums"><Money minor={r.vat_minor} currency={form.currency} /></dd>
+                    <div key={`${r.rate_basis_points}:${!!r.self_assessed}`} className="flex justify-between" data-testid={r.self_assessed ? 'incoming-self-assessed' : undefined}>
+                      <dt className="text-ink-3" title={r.self_assessed ? t('lines.selfAssessedHint') : undefined}>
+                        {t(r.self_assessed ? 'lines.selfAssessedVat' : 'lines.vatTotal', { rate: formatRate(r.rate_basis_points, i18n.language) })}
+                      </dt>
+                      <dd className={`tabular-nums ${r.self_assessed ? 'text-ink-3' : ''}`}><Money minor={r.vat_minor} currency={form.currency} /></dd>
                     </div>
                   ))}
                   <div className="flex justify-between font-semibold border-t border-line pt-1"><dt>{t('lines.gross')}</dt><dd className="tabular-nums" data-testid="incoming-gross"><Money minor={live.gross_minor} currency={form.currency} /></dd></div>

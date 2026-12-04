@@ -105,7 +105,7 @@ export interface IncomingDocument {
   notes: string
   purchase_order_id?: string | null
   lines: IncomingLine[]
-  totals: { net_minor: number; vat_minor: number; gross_minor: number; by_rate: { rate_basis_points: number; net_minor: number; vat_minor: number }[] }
+  totals: { net_minor: number; vat_minor: number; self_assessed_vat_minor?: number; gross_minor: number; by_rate: { rate_basis_points: number; net_minor: number; vat_minor: number; self_assessed?: boolean }[] }
   settlement: { paid_minor: number; balance_minor: number; state?: IncomingPaymentState }
   payments: IncomingPayment[]
   attachments: IncomingAttachment[]

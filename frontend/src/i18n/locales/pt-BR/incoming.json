@@ -115,6 +115,8 @@
     "pickVat": "Escolha uma alíquota",
     "net": "Líquido",
     "vatTotal": "IVA {{rate}}",
+    "selfAssessedVat": "IVA {{rate}} autoliquidado",
+    "selfAssessedHint": "Autoliquidação: o fornecedor não cobrou IVA. Você declara e recupera o IVA na sua declaração; ele não faz parte do valor a pagar.",
     "gross": "Total",
     "invalidNumber": "Digite um número"
   },

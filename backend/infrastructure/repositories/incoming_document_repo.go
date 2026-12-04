@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	"github.com/adirkuhn/commerceos/domain/vatreturn"
 	"github.com/adirkuhn/commerceos/domain/incoming"
 	"github.com/adirkuhn/commerceos/internal/txctx"
 )
@@ -57,9 +58,21 @@ type incomingLineModel struct {
 	VATCodeID          *string `gorm:"column:vat_code_id;type:uuid"`
 	VATRateBasisPoints int     `gorm:"column:vat_rate_basis_points"`
 	LedgerAccountID    *string `gorm:"type:uuid"`
+	// SelfAssessed is read from the line's VAT code, never written.
+	SelfAssessed bool `gorm:"->;column:self_assessed"`
 }
 
 func (incomingLineModel) TableName() string { return "incoming_document_lines" }
+
+// selfAssessedSQL says whether a line's VAT code (alias vc) reports to a
+// self-assessed box; the boxes are constants, not input.
+func selfAssessedSQL() string {
+	quoted := make([]string, len(vatreturn.SelfAssessedBoxes))
+	for i, b := range vatreturn.SelfAssessedBoxes {
+		quoted[i] = "'" + string(b) + "'"
+	}
+	return "COALESCE(jsonb_exists_any(vc.boxes, ARRAY[" + strings.Join(quoted, ",") + "]), false) AS self_assessed"
+}
 
 type incomingPaymentModel struct {
 	ID                 string    `gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
@@ -371,7 +384,9 @@ func (r *IncomingDocumentRepo) load(tx *gorm.DB, rows []incomingDocumentModel) (
 		}
 	}
 	var lines []incomingLineModel
-	if err := tx.Where("document_id IN ?", ids).Order("position").Find(&lines).Error; err != nil {
+	if err := tx.Table("incoming_document_lines AS l").Select("l.*, "+selfAssessedSQL()).
+		Joins("LEFT JOIN vat_codes vc ON vc.id = l.vat_code_id").
+		Where("l.document_id IN ?", ids).Order("l.position").Find(&lines).Error; err != nil {
 		return nil, fmt.Errorf("incomingDocumentRepo lines: %w", err)
 	}
 	var pays []incomingPaymentModel
@@ -448,6 +463,7 @@ func (r *IncomingDocumentRepo) load(tx *gorm.DB, rows []incomingDocumentModel) (
 		d.Lines = append(d.Lines, incoming.Line{
 			ID: l.ID, Position: l.Position, Description: l.Description, QuantityMilli: l.QuantityMilli,
 			UnitPriceMinor: l.UnitPriceMinor, VATCodeID: l.VATCodeID, VATRateBasisPoints: l.VATRateBasisPoints, LedgerAccountID: l.LedgerAccountID,
+			SelfAssessed: l.SelfAssessed,
 		})
 	}
 	for _, p := range pays {

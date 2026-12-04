@@ -336,7 +336,7 @@ func (h *Handler) toGen(d incoming.Document) genincoming.IncomingDocument {
 		PricesIncludeTax: d.PricesIncludeTax, Notes: d.Notes, PurchaseOrderId: d.PurchaseOrderID,
 		Lines: make([]genincoming.Line, 0, len(d.Lines)), Payments: make([]genincoming.Payment, 0, len(d.Payments)),
 		Attachments: make([]genincoming.Attachment, 0, len(d.Attachments)),
-		Totals:      genincoming.Totals{NetMinor: tot.Net, VatMinor: tot.VAT, GrossMinor: tot.Gross, ByRate: make([]genincoming.RateTotal, 0, len(tot.ByRate))},
+		Totals:      genincoming.Totals{NetMinor: tot.Net, VatMinor: tot.VAT, SelfAssessedVatMinor: tot.SelfAssessedVAT, GrossMinor: tot.Gross, ByRate: make([]genincoming.RateTotal, 0, len(tot.ByRate))},
 		Settlement:  genincoming.Settlement{PaidMinor: s.Paid, BalanceMinor: s.Balance},
 		CreatedAt:   d.CreatedAt, UpdatedAt: d.UpdatedAt,
 	}
@@ -352,7 +352,12 @@ func (h *Handler) toGen(d incoming.Document) genincoming.IncomingDocument {
 		out.Settlement.State = &st
 	}
 	for _, r := range tot.ByRate {
-		out.Totals.ByRate = append(out.Totals.ByRate, genincoming.RateTotal{RateBasisPoints: r.RateBasisPoints, NetMinor: r.Net, VatMinor: r.VAT})
+		rt := genincoming.RateTotal{RateBasisPoints: r.RateBasisPoints, NetMinor: r.Net, VatMinor: r.VAT}
+		if r.SelfAssessed {
+			self := true
+			rt.SelfAssessed = &self
+		}
+		out.Totals.ByRate = append(out.Totals.ByRate, rt)
 	}
 	for _, l := range d.Lines {
 		out.Lines = append(out.Lines, genincoming.Line{

@@ -98,6 +98,10 @@ type Line struct {
 	// LedgerAccountID is the line's category: a cost, expense or asset
 	// account; nil books it to the shop's default costs.
 	LedgerAccountID *string
+	// SelfAssessed: the line's VAT code is one the shop charges itself
+	// (reverse charge, EU purchases, imports). The supplier charged no
+	// VAT, so none is payable on the line. Read from the code, not stored.
+	SelfAssessed bool
 }
 
 // Amount is quantity x unit price, rounded half away from zero.
@@ -308,45 +312,59 @@ func (d *Document) Reopen(now time.Time) error {
 	return nil
 }
 
-// RateTotal is the lines of one VAT rate added up.
+// RateTotal is the lines of one VAT rate added up. Self-assessed lines
+// are a group of their own: their VAT is reported, not paid.
 type RateTotal struct {
 	RateBasisPoints int
 	Net             int64
 	VAT             int64
+	SelfAssessed    bool
 }
 
-// Totals are a document's amounts, worked out from its lines.
+// Totals are a document's amounts, worked out from its lines. VAT is
+// what the supplier charged; SelfAssessedVAT is VAT the shop reports
+// itself and is not part of Gross, the amount to pay.
 type Totals struct {
-	Net    int64
-	VAT    int64
-	Gross  int64
-	ByRate []RateTotal
+	Net             int64
+	VAT             int64
+	SelfAssessedVAT int64
+	Gross           int64
+	ByRate          []RateTotal
 }
 
 // Totals adds up the lines per VAT rate.
 func (d Document) Totals() Totals {
-	var order []int
-	sums := map[int]int64{}
+	type group struct {
+		rate int
+		self bool
+	}
+	var order []group
+	sums := map[group]int64{}
 	for _, l := range d.Lines {
-		if _, ok := sums[l.VATRateBasisPoints]; !ok {
-			order = append(order, l.VATRateBasisPoints)
+		g := group{l.VATRateBasisPoints, l.SelfAssessed}
+		if _, ok := sums[g]; !ok {
+			order = append(order, g)
 		}
-		sums[l.VATRateBasisPoints] += l.Amount()
+		sums[g] += l.Amount()
 	}
 	var t Totals
-	for _, rate := range order {
-		sum := sums[rate]
-		rt := RateTotal{RateBasisPoints: rate}
-		if d.PricesIncludeTax {
-			rt.VAT = roundDiv(sum*int64(rate), int64(10000+rate))
+	for _, g := range order {
+		sum := sums[g]
+		rt := RateTotal{RateBasisPoints: g.rate, SelfAssessed: g.self}
+		if d.PricesIncludeTax && !g.self {
+			rt.VAT = roundDiv(sum*int64(g.rate), int64(10000+g.rate))
 			rt.Net = sum - rt.VAT
 		} else {
 			rt.Net = sum
-			rt.VAT = roundDiv(sum*int64(rate), 10000)
+			rt.VAT = roundDiv(sum*int64(g.rate), 10000)
 		}
 		t.ByRate = append(t.ByRate, rt)
 		t.Net += rt.Net
-		t.VAT += rt.VAT
+		if g.self {
+			t.SelfAssessedVAT += rt.VAT
+		} else {
+			t.VAT += rt.VAT
+		}
 	}
 	t.Gross = t.Net + t.VAT
 	return t

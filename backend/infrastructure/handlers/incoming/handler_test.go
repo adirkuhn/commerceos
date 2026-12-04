@@ -146,6 +146,26 @@ func multipartReq(r *gin.Engine, path string, fields map[string]string, files ma
 	return w
 }
 
+func TestGet_KeepsSelfAssessedVATOutOfTheGross(t *testing.T) {
+	svc := newFake()
+	d := svc.docs["d1"]
+	d.Lines = append(d.Lines, incoming.Line{ID: "l2", Description: "From the EU", QuantityMilli: 1000, UnitPriceMinor: 1000,
+		VATCodeID: ptr("eu21"), VATRateBasisPoints: 2100, SelfAssessed: true})
+	svc.docs["d1"] = d
+	w := do(router(svc), http.MethodGet, "/api/v1/incoming-documents/d1", nil)
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var resp genincoming.IncomingDocumentResponse
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	got := resp.Data
+	assert.Equal(t, int64(420), got.Totals.VatMinor)
+	assert.Equal(t, int64(210), got.Totals.SelfAssessedVatMinor)
+	assert.Equal(t, int64(3420), got.Totals.GrossMinor)
+	require.Len(t, got.Totals.ByRate, 2)
+	assert.True(t, *got.Totals.ByRate[1].SelfAssessed)
+	assert.Equal(t, int64(3000), got.Settlement.BalanceMinor)
+}
+
 func TestList_ShowsTotalsStateAndDuplicateMark(t *testing.T) {
 	w := do(router(newFake()), http.MethodGet, "/api/v1/incoming-documents?kind=purchase_invoice", nil)
 

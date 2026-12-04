@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/adirkuhn/commerceos/domain/vatreturn"
 	"github.com/adirkuhn/commerceos/domain/incoming"
 	"github.com/adirkuhn/commerceos/domain/locale"
 	"github.com/adirkuhn/commerceos/domain/recognize"
@@ -212,6 +213,7 @@ func setCode(l *incoming.Line, rate int, reverse bool, codes []vat.Code) {
 	if best != nil {
 		id := best.ID
 		l.VATCodeID, l.VATRateBasisPoints = &id, best.RateBasisPoints
+		l.SelfAssessed = vatreturn.SelfAssessed(best.Boxes)
 	}
 }
 

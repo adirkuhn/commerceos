@@ -38,6 +38,40 @@ func seedIncoming(t *testing.T, ctx context.Context, db *gorm.DB) incomingSeed {
 	return s
 }
 
+func TestIncomingDocumentRepo_ReadsSelfAssessedFromTheVATCode(t *testing.T) {
+	gdb := newIntegrationDB(t)
+	repo := repositories.NewIncomingDocumentRepo(gdb)
+	tenantID, ctx := newTestTenant()
+
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		s := seedIncoming(t, ctx, gdb)
+		var rc string
+		require.NoError(t, gdb.WithContext(ctx).Raw(`INSERT INTO vat_codes (tenant_id, name, kind, rate_basis_points, boxes)
+			VALUES (?, 'EU 21%', 'purchase', 2100, '["4b","5b"]') RETURNING id`, tenantID).Scan(&rc).Error)
+		date, now := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), time.Now().UTC()
+		d := &incoming.Document{
+			TenantID: tenantID, Kind: incoming.PurchaseInvoice, Status: incoming.Draft, SupplierID: &s.supplierID,
+			DocumentDate: &date, Currency: "EUR",
+			Lines: []incoming.Line{
+				{Description: "Local", QuantityMilli: 1000, UnitPriceMinor: 1000, VATCodeID: &s.vatID, VATRateBasisPoints: 2100},
+				{Description: "From the EU", QuantityMilli: 1000, UnitPriceMinor: 1000, VATCodeID: &rc, VATRateBasisPoints: 2100},
+				{Description: "No code", QuantityMilli: 1000, UnitPriceMinor: 100},
+			},
+			CreatedAt: now, UpdatedAt: now,
+		}
+		require.NoError(t, repo.Create(ctx, d))
+
+		got, err := repo.Get(ctx, d.ID)
+		require.NoError(t, err)
+		require.Len(t, got.Lines, 3)
+		assert.Equal(t, []bool{false, true, false}, []bool{got.Lines[0].SelfAssessed, got.Lines[1].SelfAssessed, got.Lines[2].SelfAssessed})
+		tot := got.Totals()
+		assert.Equal(t, int64(210), tot.SelfAssessedVAT)
+		assert.Equal(t, int64(2100+210), tot.Gross, "the self-assessed VAT is not payable")
+		return nil
+	}))
+}
+
 func TestIncomingDocumentRepo_RoundTripPaymentsFilesAndSearch(t *testing.T) {
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewIncomingDocumentRepo(gdb)

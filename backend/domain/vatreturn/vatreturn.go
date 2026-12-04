@@ -95,13 +95,17 @@ func (b Box) HasTurnover() bool { return b != Box5b }
 // from the EU and imports): it is owed and reclaimed at once.
 func SelfAssessed(boxes []string) bool {
 	for _, b := range boxes {
-		switch Box(b) {
-		case Box2a, Box4a, Box4b:
-			return true
+		for _, s := range SelfAssessedBoxes {
+			if Box(b) == s {
+				return true
+			}
 		}
 	}
 	return false
 }
+
+// SelfAssessedBoxes are the boxes whose VAT the shop charges itself.
+var SelfAssessedBoxes = []Box{Box2a, Box4a, Box4b}
 
 // Side is where a journal line with a VAT code sits: on the turnover or
 // cost (base), on VAT owed, or on VAT to reclaim.

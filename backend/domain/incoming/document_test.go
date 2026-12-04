@@ -117,12 +117,39 @@ func TestBook_GeneralDocumentNeedsOnlyItsDate(t *testing.T) {
 
 func TestTotals_ExcludingAndIncludingVAT(t *testing.T) {
 	d := draft(t, incoming.PurchaseInvoice, line("a", 2000, 1000, 2100), line("b", 1000, 1000, 900))
-	assert.Equal(t, incoming.Totals{Net: 3000, VAT: 510, Gross: 3510, ByRate: []incoming.RateTotal{{2100, 2000, 420}, {900, 1000, 90}}}, d.Totals())
+	assert.Equal(t, incoming.Totals{Net: 3000, VAT: 510, Gross: 3510, ByRate: []incoming.RateTotal{
+		{RateBasisPoints: 2100, Net: 2000, VAT: 420}, {RateBasisPoints: 900, Net: 1000, VAT: 90}}}, d.Totals())
 
 	d.PricesIncludeTax = true
 	tot := d.Totals()
 	assert.Equal(t, int64(3000), tot.Gross)
 	assert.Equal(t, int64(347+83), tot.VAT)
+}
+
+func TestTotals_SelfAssessedVATIsNotPayable(t *testing.T) {
+	rc := line("rc", 1000, 1000, 2100)
+	rc.SelfAssessed = true
+	d := draft(t, incoming.PurchaseInvoice, line("a", 1000, 1000, 2100), rc)
+	tot := d.Totals()
+	assert.Equal(t, int64(2000), tot.Net)
+	assert.Equal(t, int64(210), tot.VAT, "only the VAT the supplier charged")
+	assert.Equal(t, int64(210), tot.SelfAssessedVAT)
+	assert.Equal(t, int64(2210), tot.Gross)
+	assert.Equal(t, []incoming.RateTotal{
+		{RateBasisPoints: 2100, Net: 1000, VAT: 210},
+		{RateBasisPoints: 2100, Net: 1000, VAT: 210, SelfAssessed: true}}, tot.ByRate)
+
+	// The supplier charged no VAT, so a price "including VAT" is the net.
+	d.PricesIncludeTax = true
+	tot = d.Totals()
+	assert.Equal(t, int64(1000+826), tot.Net)
+	assert.Equal(t, int64(210), tot.SelfAssessedVAT)
+	assert.Equal(t, int64(2000), tot.Gross)
+
+	d.Lines = d.Lines[1:]
+	require.NoError(t, d.Book(day))
+	d.Payments = []incoming.Payment{{AmountMinor: 1000}}
+	assert.Equal(t, incoming.StatePaid, d.Settlement(day).State, "paid at the net amount")
 }
 
 func TestSettlement_States(t *testing.T) {
