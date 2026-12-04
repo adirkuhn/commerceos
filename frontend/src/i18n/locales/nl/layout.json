@@ -72,7 +72,8 @@
     "deadLetters": "Dead letters",
     "invoices": "Facturen",
     "incoming": "Inkomend",
-    "bank": "Bank"
+    "bank": "Bank",
+    "bookkeeping": "Boekhouding"
   },
   "role": {
     "customer_admin": "Beheerder",

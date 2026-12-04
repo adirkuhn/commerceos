@@ -781,5 +781,21 @@
   "BANK_CONNECTION_NO_ACCOUNTS": "The bank gave access to no account.",
   "BANK_CONNECTION_FORBIDDEN": "Only an owner or admin can set up, connect, read or remove bank connections.",
   "BANK_CONNECTION_INVALID_APP_ID": "Enter the application ID Enable Banking shows for your application.",
-  "BANK_CONNECTION_INVALID_KEY": "That file is not a PEM-encoded RSA private key of at least 2048 bits."
+  "BANK_CONNECTION_INVALID_KEY": "That file is not a PEM-encoded RSA private key of at least 2048 bits.",
+  "CHART_NOT_SET_UP": "Set up your chart of accounts first (Settings → Chart of accounts).",
+  "JOURNAL_ENTRY_NOT_FOUND": "This journal entry doesn't exist (anymore).",
+  "UNBALANCED_ENTRY": "Debits and credits must be equal.",
+  "JOURNAL_ENTRY_TOO_FEW_LINES": "An entry needs at least two lines.",
+  "JOURNAL_LINE_ZERO": "Every line needs an amount.",
+  "JOURNAL_LINE_BOTH_SIDES": "A line is either a debit or a credit, not both.",
+  "JOURNAL_LINE_ACCOUNT_REQUIRED": "Choose an account for every line.",
+  "JOURNAL_LINE_UNKNOWN_ACCOUNT": "One of the accounts isn't in your chart of accounts.",
+  "JOURNAL_ENTRY_DATE_REQUIRED": "An entry needs a date.",
+  "JOURNAL_ENTRY_INVALID_KIND": "This kind of entry can't be posted here.",
+  "JOURNAL_ENTRY_INVALID_SOURCE": "This entry's document reference isn't valid.",
+  "JOURNAL_ENTRY_ALREADY_REVERSED": "This entry is already reversed.",
+  "JOURNAL_ENTRY_IS_REVERSAL": "A reversal can't be reversed. Post the entry again instead.",
+  "JOURNAL_REVERSAL_BEFORE_ENTRY": "A reversal can't be dated before the entry it reverses.",
+  "JOURNAL_ENTRY_NOT_REVERSIBLE": "Only entries made by hand can be reversed here. Change the opening balance on its own page; entries from documents follow their document.",
+  "JOURNAL_APPEND_ONLY": "Posted entries can't be changed or deleted. Reverse the entry instead."
 }

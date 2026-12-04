@@ -1,6 +1,8 @@
 package events
 
-// VAT codes and the chart of accounts (backend/application/bookkeeping).
+// VAT codes and the chart of accounts (backend/application/bookkeeping),
+// and the journal (backend/application/journal). Journal data holds ids,
+// kinds, dates, counts and amounts only, never a description.
 var (
 	VATCodesSeeded = defineAction("bookkeeping.vat_codes.seeded",
 		"A shop got its country's VAT codes when Invoices was turned on; entity_id is the tenant (data: country, count).")
@@ -8,4 +10,8 @@ var (
 		"A shop added a sales VAT code of its own; entity_id is the code (data: rate_basis_points).")
 	ChartSetUp = defineAction("bookkeeping.chart.set_up",
 		"A shop set up its chart of accounts; entity_id is the tenant (data: scheme, empty for none; sections chosen; accounts created).")
+	JournalEntryPosted = defineAction("bookkeeping.journal_entry.posted",
+		"A journal entry was posted; entity_id is the entry (data: kind, entry_date, lines, total_minor_units; source_type when posted from a document).")
+	JournalEntryReversed = defineAction("bookkeeping.journal_entry.reversed",
+		"A journal entry was cancelled by a reversal; entity_id is the reversed entry (data: reversal_id, entry_date, kind of the reversed entry).")
 )

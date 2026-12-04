@@ -25,6 +25,7 @@ import (
 	genia "github.com/adirkuhn/commerceos/api/iam"
 	genbank "github.com/adirkuhn/commerceos/api/bank"
 	genincoming "github.com/adirkuhn/commerceos/api/incoming"
+	genjournal "github.com/adirkuhn/commerceos/api/journal"
 	genintegrations "github.com/adirkuhn/commerceos/api/integrations"
 	geninventory "github.com/adirkuhn/commerceos/api/inventory"
 	geninvoices "github.com/adirkuhn/commerceos/api/invoices"
@@ -81,6 +82,7 @@ import (
 	bankhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/bank"
 	"github.com/adirkuhn/commerceos/infrastructure/bankfeeds"
 	incominghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/incoming"
+	journalhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/journal"
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/integrations"
 	inventoryhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/inventory"
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
@@ -620,6 +622,19 @@ func main() {
 	}))
 	ledgerGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
 	bookkeepinghandler.RegisterLedger(ledgerGroup, db, outboxRepo)
+
+	// The journal -- entries, the opening balance, account lines and the
+	// trial balance -- comes with Financial too.
+	journalSpec, err := genjournal.GetSpec()
+	if err != nil {
+		log.Fatalf("journal: load openapi spec: %v", err)
+	}
+	journalGroup := v1.Group("")
+	journalGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(journalSpec, &ginmiddleware.Options{
+		SilenceServersWarning: true,
+	}))
+	journalGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
+	journalhandler.Register(journalGroup, db, outboxRepo)
 
 	assistantGroup := v1.Group("")
 	assistantGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleAssistant))

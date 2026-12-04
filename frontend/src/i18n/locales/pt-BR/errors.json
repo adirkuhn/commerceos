@@ -781,5 +781,21 @@
   "BANK_CONNECTION_NO_ACCOUNTS": "O banco não deu acesso a nenhuma conta.",
   "BANK_CONNECTION_FORBIDDEN": "Só um proprietário ou administrador pode configurar, conectar, buscar ou remover conexões bancárias.",
   "BANK_CONNECTION_INVALID_APP_ID": "Informe o ID que a Enable Banking mostra para o seu aplicativo.",
-  "BANK_CONNECTION_INVALID_KEY": "Esse arquivo não é uma chave privada RSA em PEM de pelo menos 2048 bits."
+  "BANK_CONNECTION_INVALID_KEY": "Esse arquivo não é uma chave privada RSA em PEM de pelo menos 2048 bits.",
+  "CHART_NOT_SET_UP": "Configure primeiro seu plano de contas (Configurações → Plano de contas).",
+  "JOURNAL_ENTRY_NOT_FOUND": "Este lançamento não existe (mais).",
+  "UNBALANCED_ENTRY": "Débitos e créditos precisam ser iguais.",
+  "JOURNAL_ENTRY_TOO_FEW_LINES": "Um lançamento precisa de pelo menos duas linhas.",
+  "JOURNAL_LINE_ZERO": "Toda linha precisa de um valor.",
+  "JOURNAL_LINE_BOTH_SIDES": "Uma linha é débito ou crédito, não os dois.",
+  "JOURNAL_LINE_ACCOUNT_REQUIRED": "Escolha uma conta para cada linha.",
+  "JOURNAL_LINE_UNKNOWN_ACCOUNT": "Uma das contas não está no seu plano de contas.",
+  "JOURNAL_ENTRY_DATE_REQUIRED": "Um lançamento precisa de uma data.",
+  "JOURNAL_ENTRY_INVALID_KIND": "Este tipo de lançamento não pode ser feito aqui.",
+  "JOURNAL_ENTRY_INVALID_SOURCE": "A referência ao documento deste lançamento não é válida.",
+  "JOURNAL_ENTRY_ALREADY_REVERSED": "Este lançamento já foi estornado.",
+  "JOURNAL_ENTRY_IS_REVERSAL": "Um estorno não pode ser estornado. Faça o lançamento de novo.",
+  "JOURNAL_REVERSAL_BEFORE_ENTRY": "Um estorno não pode ter data anterior ao lançamento que estorna.",
+  "JOURNAL_ENTRY_NOT_REVERSIBLE": "Só lançamentos manuais podem ser estornados aqui. Altere o saldo de abertura na página dele; lançamentos de documentos seguem o documento.",
+  "JOURNAL_APPEND_ONLY": "Lançamentos feitos não podem ser alterados nem excluídos. Estorne o lançamento."
 }

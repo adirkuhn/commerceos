@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-339 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+341 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -107,6 +107,8 @@ Payload (`events.EntityAction`):
 | Subject | Kind | Description | Payload |
 |---|---|---|---|
 | `bookkeeping.chart.set_up` | action | A shop set up its chart of accounts; entity_id is the tenant (data: scheme, empty for none; sections chosen; accounts created). | envelope |
+| `bookkeeping.journal_entry.posted` | action | A journal entry was posted; entity_id is the entry (data: kind, entry_date, lines, total_minor_units; source_type when posted from a document). | envelope |
+| `bookkeeping.journal_entry.reversed` | action | A journal entry was cancelled by a reversal; entity_id is the reversed entry (data: reversal_id, entry_date, kind of the reversed entry). | envelope |
 | `bookkeeping.vat_code.created` | action | A shop added a sales VAT code of its own; entity_id is the code (data: rate_basis_points). | envelope |
 | `bookkeeping.vat_codes.seeded` | action | A shop got its country's VAT codes when Invoices was turned on; entity_id is the tenant (data: country, count). | envelope |
 

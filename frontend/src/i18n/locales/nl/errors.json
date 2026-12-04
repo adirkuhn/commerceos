@@ -781,5 +781,21 @@
   "BANK_CONNECTION_NO_ACCOUNTS": "De bank gaf toegang tot geen enkele rekening.",
   "BANK_CONNECTION_FORBIDDEN": "Alleen een eigenaar of beheerder kan bankkoppelingen instellen, maken, ophalen of verwijderen.",
   "BANK_CONNECTION_INVALID_APP_ID": "Vul de applicatie-ID in die Enable Banking bij je applicatie toont.",
-  "BANK_CONNECTION_INVALID_KEY": "Dat bestand is geen PEM-gecodeerde RSA-privésleutel van minstens 2048 bits."
+  "BANK_CONNECTION_INVALID_KEY": "Dat bestand is geen PEM-gecodeerde RSA-privésleutel van minstens 2048 bits.",
+  "CHART_NOT_SET_UP": "Richt eerst je rekeningschema in (Instellingen → Rekeningschema).",
+  "JOURNAL_ENTRY_NOT_FOUND": "Deze journaalpost bestaat niet (meer).",
+  "UNBALANCED_ENTRY": "Debet en credit moeten gelijk zijn.",
+  "JOURNAL_ENTRY_TOO_FEW_LINES": "Een boeking heeft minstens twee regels nodig.",
+  "JOURNAL_LINE_ZERO": "Elke regel heeft een bedrag nodig.",
+  "JOURNAL_LINE_BOTH_SIDES": "Een regel is debet of credit, niet allebei.",
+  "JOURNAL_LINE_ACCOUNT_REQUIRED": "Kies een grootboekrekening voor elke regel.",
+  "JOURNAL_LINE_UNKNOWN_ACCOUNT": "Een van de rekeningen staat niet in je rekeningschema.",
+  "JOURNAL_ENTRY_DATE_REQUIRED": "Een boeking heeft een datum nodig.",
+  "JOURNAL_ENTRY_INVALID_KIND": "Dit soort boeking kan hier niet worden geboekt.",
+  "JOURNAL_ENTRY_INVALID_SOURCE": "De documentverwijzing van deze boeking klopt niet.",
+  "JOURNAL_ENTRY_ALREADY_REVERSED": "Deze boeking is al tegengeboekt.",
+  "JOURNAL_ENTRY_IS_REVERSAL": "Een tegenboeking kan niet worden tegengeboekt. Boek de post opnieuw.",
+  "JOURNAL_REVERSAL_BEFORE_ENTRY": "Een tegenboeking kan niet vóór de oorspronkelijke boeking liggen.",
+  "JOURNAL_ENTRY_NOT_REVERSIBLE": "Alleen handmatige boekingen kun je hier tegenboeken. De beginbalans wijzig je op haar eigen pagina; boekingen uit documenten volgen hun document.",
+  "JOURNAL_APPEND_ONLY": "Geboekte posten kun je niet wijzigen of verwijderen. Boek ze tegen."
 }

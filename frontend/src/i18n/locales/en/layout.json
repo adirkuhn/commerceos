@@ -72,7 +72,8 @@
     "deadLetters": "Dead letters",
     "invoices": "Invoices",
     "incoming": "Incoming",
-    "bank": "Bank"
+    "bank": "Bank",
+    "bookkeeping": "Bookkeeping"
   },
   "role": {
     "customer_admin": "Admin",

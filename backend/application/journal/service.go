@@ -1,0 +1,158 @@
+package journal
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"gorm.io/gorm"
+
+	"github.com/adirkuhn/commerceos/domain/journal"
+	"github.com/adirkuhn/commerceos/internal/tenant"
+)
+
+// Service runs the journal's use cases, each in its own tenant
+// transaction.
+type Service struct {
+	db     *gorm.DB
+	poster *Poster
+	store  journal.Store
+	reader journal.Reader
+}
+
+func NewService(db *gorm.DB, poster *Poster, store journal.Store, reader journal.Reader) *Service {
+	return &Service{db: db, poster: poster, store: store, reader: reader}
+}
+
+func (s *Service) run(ctx context.Context, op string, fn func(ctx context.Context) error) error {
+	if err := tenant.WithTenant(ctx, s.db, fn); err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	return nil
+}
+
+// CreateManual posts an entry typed in by hand.
+func (s *Service) CreateManual(ctx context.Context, date time.Time, description string, lines []journal.Line) (*journal.Entry, error) {
+	var out *journal.Entry
+	err := s.run(ctx, "createJournalEntry", func(ctx context.Context) error {
+		var err error
+		out, err = s.poster.Post(ctx, journal.Draft{Kind: journal.KindManual, Date: date, Description: description, Lines: lines})
+		return err
+	})
+	return out, err
+}
+
+// ReverseManual cancels an entry typed in by hand. Opening balances
+// change through SetOpening; a document's entries follow the document.
+func (s *Service) ReverseManual(ctx context.Context, id string, date time.Time) (*journal.Entry, error) {
+	var out *journal.Entry
+	err := s.run(ctx, "reverseJournalEntry", func(ctx context.Context) error {
+		e, err := s.store.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if e.Kind != journal.KindManual {
+			return journal.ErrNotReversible
+		}
+		out, err = s.poster.reverse(ctx, e, date)
+		return err
+	})
+	return out, err
+}
+
+func (s *Service) Get(ctx context.Context, id string) (*journal.Entry, error) {
+	var out *journal.Entry
+	err := s.run(ctx, "getJournalEntry", func(ctx context.Context) error {
+		var err error
+		out, err = s.store.Get(ctx, id)
+		return err
+	})
+	return out, err
+}
+
+func (s *Service) List(ctx context.Context, f journal.Filter) ([]journal.Entry, int, error) {
+	var out []journal.Entry
+	var total int
+	err := s.run(ctx, "listJournalEntries", func(ctx context.Context) error {
+		var err error
+		out, total, err = s.reader.List(ctx, f)
+		return err
+	})
+	return out, total, err
+}
+
+// Opening is the shop's current opening balance entry, or nil.
+func (s *Service) Opening(ctx context.Context) (*journal.Entry, error) {
+	var out *journal.Entry
+	err := s.run(ctx, "getOpeningBalance", func(ctx context.Context) error {
+		var err error
+		out, err = s.store.CurrentOpening(ctx)
+		return err
+	})
+	return out, err
+}
+
+// SetOpening replaces the opening balance: the current one is reversed
+// on its own date and the new one posted. No lines clears it.
+func (s *Service) SetOpening(ctx context.Context, date time.Time, lines []journal.Line) (*journal.Entry, error) {
+	var out *journal.Entry
+	err := s.run(ctx, "setOpeningBalance", func(ctx context.Context) error {
+		if err := s.store.LockOpening(ctx); err != nil {
+			return err
+		}
+		cur, err := s.store.CurrentOpening(ctx)
+		if err != nil {
+			return err
+		}
+		if len(lines) > 0 {
+			// Checked before the current one is reversed, so a bad
+			// opening balance leaves the books as they were.
+			if _, err := journal.NewEntry(tenant.IDFromContext(ctx), journal.Draft{Kind: journal.KindOpening, Date: date, Lines: lines}, time.Time{}); err != nil {
+				return err
+			}
+		}
+		if cur != nil {
+			if _, err := s.poster.reverse(ctx, cur, cur.Date); err != nil {
+				return err
+			}
+		}
+		if len(lines) == 0 {
+			return nil
+		}
+		out, err = s.poster.Post(ctx, journal.Draft{Kind: journal.KindOpening, Date: date, Description: "", Lines: lines})
+		return err
+	})
+	return out, err
+}
+
+// AccountLines is a page of one account's lines; ErrUnknownAccount when
+// the account is not in the shop's chart.
+func (s *Service) AccountLines(ctx context.Context, q journal.AccountQuery) (journal.AccountLedger, error) {
+	var out journal.AccountLedger
+	err := s.run(ctx, "listAccountLines", func(ctx context.Context) error {
+		list, err := s.poster.accounts.List(ctx)
+		if err != nil {
+			return err
+		}
+		found := false
+		for _, a := range list {
+			found = found || a.ID == q.AccountID
+		}
+		if !found {
+			return journal.ErrUnknownAccount
+		}
+		out, err = s.reader.AccountLines(ctx, q)
+		return err
+	})
+	return out, err
+}
+
+func (s *Service) TrialBalance(ctx context.Context, from, to *time.Time) ([]journal.Balance, error) {
+	var out []journal.Balance
+	err := s.run(ctx, "trialBalance", func(ctx context.Context) error {
+		var err error
+		out, err = s.reader.TrialBalance(ctx, from, to)
+		return err
+	})
+	return out, err
+}

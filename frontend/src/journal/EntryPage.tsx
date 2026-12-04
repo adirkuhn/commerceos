@@ -1,0 +1,161 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { ArrowLeft, Undo2 } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { apiErrorText } from '../api/apiErrorText'
+import type { LedgerAccount } from '../bookkeeping/types'
+import { Dialog } from '../components/common/Dialog'
+import { Money } from '../format/amountVisibility'
+import { useDateFormat } from '../format/DateFormatProvider'
+import { backdrop, input, label, overlay, panel, primary, secondary } from '../bank/ui'
+import { accountLabel } from './AccountSelect'
+import { getEntry, reverseEntry } from './api'
+import { KindBadge } from './JournalList'
+import { today } from './lines'
+import type { JournalEntry } from './types'
+
+const TH = 'px-3 py-2 font-medium text-ink-4 caps-label'
+
+// One journal entry (/bookkeeping/entries/<id>) with its lines. An entry
+// typed in by hand can be reversed here; it is never changed.
+export function EntryPage({ token, id, accounts, currency, canPost, onBack, onOpen, onAccount }: {
+  token: string
+  id: string
+  accounts: LedgerAccount[]
+  currency: string
+  canPost: boolean
+  onBack: () => void
+  onOpen: (id: string) => void
+  onAccount: (id: string) => void
+}) {
+  const { t } = useTranslation('journal')
+  const { formatDate, formatDateTime } = useDateFormat()
+  const [entry, setEntry] = useState<JournalEntry | null>(null)
+  const [error, setError] = useState('')
+  const [reversing, setReversing] = useState(false)
+
+  useEffect(() => {
+    let live = true
+    getEntry(token, id)
+      .then(e => { if (live) { setEntry(e); setError('') } })
+      .catch(e => { if (live) setError(apiErrorText(e) ?? t('loadFailed')) })
+    return () => { live = false }
+  }, [token, id, t])
+
+  const canReverse = canPost && entry?.kind === 'manual' && !entry.reversed_by_entry_id
+
+  return (
+    <div className="flex flex-col h-full overflow-auto">
+      {reversing && entry && (
+        <ReverseDialog token={token} entry={entry} onClose={() => setReversing(false)} onReversed={r => { setReversing(false); onOpen(r.id) }} />
+      )}
+      <div className="flex flex-wrap items-center gap-3 px-5 py-3 border-b border-line bg-sunken shrink-0">
+        <button type="button" onClick={onBack} className="flex items-center gap-1 text-xs text-ink-3 hover:text-ink">
+          <ArrowLeft size={13} /> {t('entry.back')}
+        </button>
+        <h1 className="text-sm font-semibold text-ink min-w-0 truncate">{entry?.description || t('entry.title')}</h1>
+        {entry && <KindBadge kind={entry.kind} />}
+        {canReverse && (
+          <button type="button" onClick={() => setReversing(true)} className={`${secondary} ml-auto`}><Undo2 size={13} /> {t('entry.reverse')}</button>
+        )}
+      </div>
+      {error && <p role="alert" className="px-5 py-2 text-xs text-danger">{error}</p>}
+      {entry && (
+        <div className="p-5 space-y-4 max-w-4xl">
+          <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div><dt className="text-2xs text-ink-4 caps-label">{t('entry.date')}</dt><dd className="text-ink">{formatDate(entry.entry_date)}</dd></div>
+            <div><dt className="text-2xs text-ink-4 caps-label">{t('entry.kind')}</dt><dd className="text-ink">{t(`kind.${entry.kind}`)}</dd></div>
+            <div><dt className="text-2xs text-ink-4 caps-label">{t('entry.total')}</dt><dd className="text-ink tabular-nums"><Money minor={entry.total_minor} currency={currency} /></dd></div>
+            <div><dt className="text-2xs text-ink-4 caps-label">{t('entry.posted')}</dt><dd className="text-ink">{formatDateTime(entry.created_at)}</dd></div>
+          </dl>
+          {entry.source && <p className="text-xs text-ink-3">{t('entry.source', { type: entry.source.type })}</p>}
+          {entry.reverses_entry_id && (
+            <p className="text-xs text-ink-3">{t('entry.reverses')}{' '}
+              <button type="button" onClick={() => onOpen(entry.reverses_entry_id!)} className="text-accent hover:underline">{t('entry.openReversed')}</button>
+            </p>
+          )}
+          {entry.reversed_by_entry_id && (
+            <p className="text-xs text-warning">{t('entry.reversedBy')}{' '}
+              <button type="button" onClick={() => onOpen(entry.reversed_by_entry_id!)} className="text-accent hover:underline">{t('entry.openReversal')}</button>
+            </p>
+          )}
+          <table className="w-full text-xs border border-line rounded-lg overflow-hidden">
+            <thead className="bg-sunken border-b border-line">
+              <tr>
+                <th className={`${TH} text-left`}>{t('entry.account')}</th>
+                <th className={`${TH} text-left`}>{t('entry.text')}</th>
+                <th className={`${TH} text-right`}>{t('entry.debit')}</th>
+                <th className={`${TH} text-right`}>{t('entry.credit')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {entry.lines.map(l => (
+                <tr key={l.id} className="border-b border-line/60">
+                  <td className="px-3 py-2">
+                    <button type="button" onClick={() => onAccount(l.ledger_account_id)} className="text-left text-ink hover:underline">
+                      {accountLabel(accounts, l.ledger_account_id) || t('entry.unknownAccount')}
+                    </button>
+                  </td>
+                  <td className="px-3 py-2 text-ink-3">{l.description}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{l.debit_minor > 0 && <Money minor={l.debit_minor} currency={currency} />}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{l.credit_minor > 0 && <Money minor={l.credit_minor} currency={currency} />}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="font-medium text-ink">
+                <td className="px-3 py-2" colSpan={2}>{t('entry.total')}</td>
+                <td className="px-3 py-2 text-right tabular-nums"><Money minor={entry.total_minor} currency={currency} /></td>
+                <td className="px-3 py-2 text-right tabular-nums"><Money minor={entry.total_minor} currency={currency} /></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ReverseDialog({ token, entry, onClose, onReversed }: {
+  token: string
+  entry: JournalEntry
+  onClose: () => void
+  onReversed: (reversal: JournalEntry) => void
+}) {
+  const { t } = useTranslation('journal')
+  const first = today() < entry.entry_date ? entry.entry_date : today()
+  const [date, setDate] = useState(first)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setSaving(true)
+    setError('')
+    try {
+      onReversed(await reverseEntry(token, entry.id, date))
+    } catch (err) {
+      setError(apiErrorText(err) ?? t('entry.reverseFailed'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Dialog onClose={onClose} className={overlay} dismissible={!saving} label={t('entry.reverseTitle')}>
+      <div className={backdrop} onClick={onClose} />
+      <form onSubmit={submit} className={`${panel} max-w-md space-y-3`}>
+        <h3 className="text-sm font-semibold text-ink">{t('entry.reverseTitle')}</h3>
+        <p className="text-xs text-ink-3">{t('entry.reverseIntro')}</p>
+        <div>
+          <label htmlFor="reverse-date" className={label}>{t('entry.reverseDate')}</label>
+          <input id="reverse-date" type="date" required min={entry.entry_date} value={date} onChange={e => setDate(e.target.value)} className={input} />
+        </div>
+        {error && <p role="alert" className="text-xs text-danger">{error}</p>}
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" onClick={onClose} className={secondary}>{t('editor.cancel')}</button>
+          <button type="submit" disabled={saving} className={primary}>{t('entry.reverseConfirm')}</button>
+        </div>
+      </form>
+    </Dialog>
+  )
+}

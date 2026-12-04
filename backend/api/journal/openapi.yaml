@@ -1,0 +1,372 @@
+openapi: 3.0.3
+info:
+  title: CommerceOS Journal API
+  version: "1.0"
+  description: >
+    Admin-only (JWT). The shop's books: journal entries on the ledger
+    accounts of its chart, each with debits equal to its credits. An entry
+    is never changed or deleted once posted; it is cancelled by a reversal,
+    an entry with every line the other way round. Entries are typed in by
+    hand, hold the opening balance, or are posted from documents. Every
+    role reads; owners and admins post. Needs the Financial module, else
+    404 MODULE_OFF. Amounts are minor units of the shop's currency.
+servers:
+  - url: /api/v1
+
+paths:
+  /journal-entries:
+    get:
+      operationId: listJournalEntries
+      summary: The journal, newest first
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: account_id, in: query, description: entries with a line on this ledger account, schema: { type: string, format: uuid } }
+        - { name: kind, in: query, schema: { $ref: '#/components/schemas/JournalEntryKind' } }
+        - { name: q, in: query, description: words in the entry's or a line's description, schema: { type: string, maxLength: 200 } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JournalEntryListResponse' }
+    post:
+      operationId: createJournalEntry
+      summary: Post an entry typed in by hand
+      description: >
+        422 UNBALANCED_ENTRY when the debits and credits differ,
+        JOURNAL_ENTRY_TOO_FEW_LINES, JOURNAL_LINE_ZERO,
+        JOURNAL_LINE_BOTH_SIDES, JOURNAL_LINE_UNKNOWN_ACCOUNT; 409
+        CHART_NOT_SET_UP before the chart of accounts is set up.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JournalEntryInput' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '201':
+          description: posted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JournalEntryResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /journal-entries/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getJournalEntry
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JournalEntryResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /journal-entries/{id}/reverse:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: reverseJournalEntry
+      summary: Cancel an entry typed in by hand with a reversal
+      description: >
+        Posts the reversal on entry_date, which is not before the entry's
+        own date (422 JOURNAL_REVERSAL_BEFORE_ENTRY). 409
+        JOURNAL_ENTRY_ALREADY_REVERSED, JOURNAL_ENTRY_IS_REVERSAL, or
+        JOURNAL_ENTRY_NOT_REVERSIBLE for the opening balance (change it
+        with PUT /opening-balance) and entries posted from documents.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReverseInput' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '201':
+          description: the reversal
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JournalEntryResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /opening-balance:
+    get:
+      operationId: getOpeningBalance
+      summary: The balances the books start from, or null
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OpeningBalanceResponse' }
+    put:
+      operationId: setOpeningBalance
+      summary: Replace the opening balance
+      description: >
+        The current opening balance, if any, is reversed on its own date
+        and the new one posted. No lines clears it. Same 409/422 errors as
+        posting an entry.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OpeningBalanceInput' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: the new opening balance, or null when cleared
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OpeningBalanceResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /ledger-accounts/{id}/lines:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: listLedgerAccountLines
+      summary: One account's lines, oldest first, with the balance after each
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountLinesResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /trial-balance:
+    get:
+      operationId: getTrialBalance
+      summary: Every account with a balance or movement, in chart order
+      description: >
+        opening is the balance before from, debit and credit what moved
+        from from to to, closing the balance at to. Without from, every
+        line counts as movement.
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrialBalanceResponse' }
+
+components:
+  responses:
+    Error:
+      description: error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    JournalEntryKind:
+      type: string
+      enum: [manual, opening, auto, reversal]
+
+    JournalLineInput:
+      type: object
+      required: [ledger_account_id]
+      properties:
+        ledger_account_id: { type: string, format: uuid }
+        debit_minor: { type: integer, format: int64, minimum: 0, default: 0 }
+        credit_minor: { type: integer, format: int64, minimum: 0, default: 0 }
+        description: { type: string, maxLength: 500 }
+
+    JournalEntryInput:
+      type: object
+      required: [entry_date, lines]
+      properties:
+        entry_date: { type: string, format: date }
+        description: { type: string, maxLength: 500 }
+        lines:
+          type: array
+          minItems: 2
+          maxItems: 200
+          items: { $ref: '#/components/schemas/JournalLineInput' }
+
+    ReverseInput:
+      type: object
+      required: [entry_date]
+      properties:
+        entry_date: { type: string, format: date }
+
+    OpeningBalanceInput:
+      type: object
+      required: [entry_date, lines]
+      properties:
+        entry_date: { type: string, format: date, description: The day the books start. }
+        lines:
+          type: array
+          maxItems: 500
+          items: { $ref: '#/components/schemas/JournalLineInput' }
+
+    JournalLine:
+      type: object
+      required: [id, position, ledger_account_id, debit_minor, credit_minor, description]
+      properties:
+        id: { type: string }
+        position: { type: integer }
+        ledger_account_id: { type: string }
+        debit_minor: { type: integer, format: int64 }
+        credit_minor: { type: integer, format: int64 }
+        description: { type: string }
+
+    JournalSource:
+      type: object
+      required: [type, id, version]
+      properties:
+        type: { type: string, description: 'The kind of document, e.g. sales_invoice.' }
+        id: { type: string }
+        version: { type: integer, description: Counts the postings of the document. }
+
+    JournalEntry:
+      type: object
+      required: [id, kind, entry_date, description, source, reverses_entry_id, reversed_by_entry_id, total_minor, created_at, lines]
+      properties:
+        id: { type: string }
+        kind: { $ref: '#/components/schemas/JournalEntryKind' }
+        entry_date: { type: string, format: date }
+        description: { type: string }
+        source:
+          allOf: [{ $ref: '#/components/schemas/JournalSource' }]
+          nullable: true
+        reverses_entry_id: { type: string, nullable: true }
+        reversed_by_entry_id: { type: string, nullable: true }
+        total_minor: { type: integer, format: int64, description: What the debits (and so the credits) come to. }
+        created_at: { type: string, format: date-time }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/JournalLine' }
+
+    JournalEntryResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/JournalEntry' }
+
+    JournalEntryListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/JournalEntry' }
+        meta: { $ref: '#/components/schemas/PageMeta' }
+
+    OpeningBalanceResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          allOf: [{ $ref: '#/components/schemas/JournalEntry' }]
+          nullable: true
+
+    PageMeta:
+      type: object
+      required: [total, page, per_page]
+      properties:
+        total: { type: integer }
+        page: { type: integer }
+        per_page: { type: integer }
+
+    AccountLine:
+      type: object
+      required: [entry_id, entry_kind, entry_date, entry_description, description, debit_minor, credit_minor, balance_minor]
+      properties:
+        entry_id: { type: string }
+        entry_kind: { $ref: '#/components/schemas/JournalEntryKind' }
+        entry_date: { type: string, format: date }
+        entry_description: { type: string }
+        description: { type: string }
+        debit_minor: { type: integer, format: int64 }
+        credit_minor: { type: integer, format: int64 }
+        balance_minor: { type: integer, format: int64, description: The account's balance after this line; positive is a debit balance. }
+
+    AccountLines:
+      type: object
+      required: [opening_minor, debit_minor, credit_minor, closing_minor, lines]
+      properties:
+        opening_minor: { type: integer, format: int64, description: The balance before from. }
+        debit_minor: { type: integer, format: int64 }
+        credit_minor: { type: integer, format: int64 }
+        closing_minor: { type: integer, format: int64, description: The balance at to. }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/AccountLine' }
+
+    AccountLinesResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { $ref: '#/components/schemas/AccountLines' }
+        meta: { $ref: '#/components/schemas/PageMeta' }
+
+    TrialBalanceRow:
+      type: object
+      required: [ledger_account_id, code, name, type, opening_minor, debit_minor, credit_minor, closing_minor]
+      properties:
+        ledger_account_id: { type: string }
+        code: { type: string }
+        name: { type: string }
+        type: { type: string }
+        opening_minor: { type: integer, format: int64 }
+        debit_minor: { type: integer, format: int64 }
+        credit_minor: { type: integer, format: int64 }
+        closing_minor: { type: integer, format: int64 }
+
+    TrialBalanceTotals:
+      type: object
+      required: [opening_minor, debit_minor, credit_minor, closing_minor]
+      properties:
+        opening_minor: { type: integer, format: int64 }
+        debit_minor: { type: integer, format: int64 }
+        credit_minor: { type: integer, format: int64 }
+        closing_minor: { type: integer, format: int64 }
+
+    TrialBalance:
+      type: object
+      required: [rows, totals]
+      properties:
+        rows:
+          type: array
+          items: { $ref: '#/components/schemas/TrialBalanceRow' }
+        totals: { $ref: '#/components/schemas/TrialBalanceTotals' }
+
+    TrialBalanceResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/TrialBalance' }
+
+    ErrorResponse:
+      type: object
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }

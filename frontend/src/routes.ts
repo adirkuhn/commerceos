@@ -8,6 +8,7 @@ import PriceList from './pages/PriceList'
 import Quotes from './pages/Quotes'
 import Incoming from './pages/Incoming'
 import Bank from './pages/Bank'
+import Bookkeeping from './pages/Bookkeeping'
 import Invoices from './pages/Invoices'
 import Promotions from './pages/Promotions'
 import Coupons from './pages/Coupons'
@@ -80,6 +81,7 @@ export const PAGE_ROUTES: PageRoute[] = [
   { nav: 'invoices', path: '/invoices', Component: Invoices },
   { nav: 'incoming', path: '/incoming', Component: Incoming },
   { nav: 'bank', path: '/bank', Component: Bank },
+  { nav: 'bookkeeping', path: '/bookkeeping', Component: Bookkeeping },
   { nav: 'stock-issues', path: '/stock-issues', Component: StockIssues },
   { nav: 'unmatched-skus', path: '/unmatched-skus', Component: UnmatchedSkus },
   { nav: 'customers', path: '/customers', Component: Customers },
