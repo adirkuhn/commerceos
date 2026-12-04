@@ -1,0 +1,156 @@
+// @vitest-environment jsdom
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { renderAt } from '../../test/renderAt'
+import { bankAccount, bankTransaction } from './fixtures'
+
+vi.mock('../api', () => ({
+  listAccounts: vi.fn(), getAccount: vi.fn(), listTransactions: vi.fn(), listImports: vi.fn(),
+  getMatches: vi.fn(), getSuggestions: vi.fn(), linkTransaction: vi.fn(), unlinkPayment: vi.fn(), unlinkAllocation: vi.fn(),
+  getPayout: vi.fn(), createTransaction: vi.fn(), listPaidLinks: vi.fn(),
+  listRules: vi.fn(), createRule: vi.fn(), updateRule: vi.fn(), deleteRule: vi.fn(),
+}))
+vi.mock('../../bookkeeping/api', () => ({
+  listLedgerAccounts: vi.fn(() => Promise.resolve([
+    { id: 'fees', code: '4400', name: 'Bank fees', type: 'expenses', taxonomy: '', role: '' },
+    { id: 'sales', code: '8000', name: 'Sales', type: 'revenue', taxonomy: '', role: '' },
+  ])),
+}))
+vi.mock('../../invoices/api', () => ({ listInvoices: vi.fn(() => Promise.resolve([])) }))
+vi.mock('../../incoming/api', () => ({ listIncoming: vi.fn(() => Promise.resolve([])) }))
+import * as api from '../api'
+import { MatchPanel } from '../MatchPanel'
+import { BankRules } from '../BankRules'
+import { PaidViaBank } from '../PaidViaBank'
+import type { Matches, Suggestions } from '../types'
+
+const tx = bankTransaction({ id: 'tx-1', amount_minor: 12100, description: 'RF31 2026 0001' })
+const none: Suggestions = { documents: [], categories: [], rule: null, providers: [] }
+
+function matches(over: Partial<Matches> = {}): Matches {
+  return { transaction: tx, payments: [], allocations: [], ...over }
+}
+
+beforeEach(() => vi.clearAllMocks())
+
+describe('MatchPanel', () => {
+  it('suggests invoices with why, and matches one by key', async () => {
+    vi.mocked(api.getMatches).mockResolvedValue(matches())
+    vi.mocked(api.getSuggestions).mockResolvedValue({
+      ...none,
+      documents: [{ kind: 'invoice', id: 'inv-1', number: '2026-0001', reference: '', open_minor: 12100, currency: 'EUR', due_date: null,
+        party_name: 'Jan Voorbeeld', score: 90, reasons: ['rf', 'amount'] }],
+    })
+    vi.mocked(api.linkTransaction).mockResolvedValue(matches({
+      transaction: { ...tx, linked_minor: 12100, state: 'matched' },
+      payments: [{ kind: 'invoice', payment_id: 'p1', target_id: 'inv-1', label: '2026-0001', amount_minor: 12100, via: 'manual' }],
+    }))
+    renderAt(<MatchPanel token="t" transactionId="tx-1" accounts={[bankAccount()]} onClose={vi.fn()} onChanged={vi.fn()} />, '/bank')
+
+    expect(await screen.findByText('RF reference')).toBeInTheDocument()
+    expect(screen.getByText('same amount')).toBeInTheDocument()
+    await userEvent.keyboard('1')
+    await waitFor(() => expect(api.linkTransaction).toHaveBeenCalledWith('t', 'tx-1', { invoice_id: 'inv-1' }))
+  })
+
+  it('shows matches with how they were made, and undoes one', async () => {
+    vi.mocked(api.getMatches).mockResolvedValue(matches({
+      transaction: { ...tx, linked_minor: 12100, state: 'matched' },
+      payments: [{ kind: 'invoice', payment_id: 'p1', target_id: 'inv-1', label: '2026-0001', amount_minor: 12100, via: 'auto' }],
+    }))
+    vi.mocked(api.getSuggestions).mockResolvedValue(none)
+    vi.mocked(api.unlinkPayment).mockResolvedValue(matches())
+    const onChanged = vi.fn()
+    renderAt(<MatchPanel token="t" transactionId="tx-1" accounts={[bankAccount()]} onClose={vi.fn()} onChanged={onChanged} />, '/bank')
+
+    const row = (await screen.findByRole('link', { name: 'Invoice 2026-0001' })).closest('li')!
+    expect(within(row).getByText('automatically')).toBeInTheDocument()
+    expect(screen.queryByText('Book the rest')).not.toBeInTheDocument()
+    await userEvent.click(within(row).getByRole('button', { name: 'Undo this match' }))
+    await waitFor(() => expect(api.unlinkPayment).toHaveBeenCalledWith('t', 'tx-1', 'p1'))
+    expect(onChanged).toHaveBeenCalled()
+  })
+
+  it('books part on a category, the one used before first', async () => {
+    const out = bankTransaction({ id: 'tx-1', amount_minor: -5000 })
+    vi.mocked(api.getMatches).mockResolvedValue({ transaction: out, payments: [], allocations: [] })
+    vi.mocked(api.getSuggestions).mockResolvedValue({ ...none, categories: [{ ledger_account_id: 'fees', times: 3 }] })
+    vi.mocked(api.linkTransaction).mockResolvedValue({ transaction: out, payments: [], allocations: [] })
+    renderAt(<MatchPanel token="t" transactionId="tx-1" accounts={[bankAccount()]} onClose={vi.fn()} onChanged={vi.fn()} />, '/bank')
+
+    const select = await screen.findByLabelText('Category')
+    await waitFor(() => expect(within(select).getByRole('option', { name: /4400 Bank fees · used before/ })).toBeInTheDocument())
+    await userEvent.selectOptions(select, 'fees')
+    const amount = screen.getByLabelText('Amount')
+    await userEvent.clear(amount)
+    await userEvent.type(amount, '20.00')
+    await userEvent.click(screen.getByRole('button', { name: 'Book' }))
+    await waitFor(() => expect(api.linkTransaction).toHaveBeenCalledWith('t', 'tx-1',
+      { ledger_account_id: 'fees', counter_account_id: undefined, amount_minor: -2000, note: '' }))
+  })
+
+  it('shows what a payout covers and matches it as a transfer', async () => {
+    const stripe = bankAccount({ id: 'acc-s', name: 'Stripe', kind: 'payment_provider', provider: 'stripe', iban: '' })
+    vi.mocked(api.getMatches).mockResolvedValue(matches({ transaction: { ...tx, amount_minor: 9700 } }))
+    vi.mocked(api.getSuggestions).mockResolvedValue({ ...none, providers: [stripe] })
+    vi.mocked(api.getPayout).mockResolvedValue({ from: null, to: '2026-11-03', gross_minor: 10000, fee_minor: 300,
+      orders: [{ order_id: 'o1', number: 'CO-1', paid_at: '2026-11-01T10:00:00Z', total_minor: 10000, currency: 'EUR' }] })
+    vi.mocked(api.linkTransaction).mockResolvedValue(matches())
+    renderAt(<MatchPanel token="t" transactionId="tx-1" accounts={[bankAccount(), stripe]} onClose={vi.fn()} onChanged={vi.fn()} />, '/bank')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Stripe' }))
+    expect(await screen.findByRole('link', { name: 'CO-1' })).toBeInTheDocument()
+    expect(screen.getByText('€3.00')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Match as payout' }))
+    await waitFor(() => expect(api.linkTransaction).toHaveBeenCalledWith('t', 'tx-1', { counter_account_id: 'acc-s' }))
+  })
+
+  it('goes to the next one with n and closes with Escape', async () => {
+    vi.mocked(api.getMatches).mockResolvedValue(matches())
+    vi.mocked(api.getSuggestions).mockResolvedValue(none)
+    const onNext = vi.fn()
+    const onClose = vi.fn()
+    renderAt(<MatchPanel token="t" transactionId="tx-1" accounts={[]} onClose={onClose} onNext={onNext} onChanged={vi.fn()} />, '/bank')
+    await screen.findByText('Invoices it likely pays')
+    await userEvent.keyboard('n')
+    expect(onNext).toHaveBeenCalled()
+    await userEvent.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalled()
+  })
+})
+
+describe('BankRules', () => {
+  it('lists rules and adds one', async () => {
+    vi.mocked(api.listRules).mockResolvedValue([{ id: 'r1', name: 'Bank fees', position: 0, active: true, direction: 'out',
+      counterparty_contains: '', counterparty_iban: '', description_contains: 'fee', min_amount_minor: null, max_amount_minor: null,
+      ledger_account_id: 'fees', counter_account_id: null, auto: true }])
+    vi.mocked(api.listAccounts).mockResolvedValue([bankAccount()])
+    vi.mocked(api.createRule).mockResolvedValue({} as never)
+    renderAt(<BankRules token="t" onBack={vi.fn()} />, '/bank')
+
+    expect(await screen.findByText('Bank fees')).toBeInTheDocument()
+    expect(screen.getByText('books by itself')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText(/text has “fee” → 4400 Bank fees/)).toBeInTheDocument())
+
+    await userEvent.click(screen.getByRole('button', { name: 'New rule' }))
+    const dialog = screen.getByRole('dialog')
+    await userEvent.type(within(dialog).getByLabelText('Name'), 'Rent')
+    await userEvent.type(within(dialog).getByLabelText('Description contains'), 'rent')
+    await userEvent.selectOptions(within(dialog).getByLabelText('Category'), 'fees')
+    await userEvent.type(within(dialog).getByLabelText('Amount up to'), '1500')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.createRule).toHaveBeenCalledWith('t', expect.objectContaining({
+      name: 'Rent', description_contains: 'rent', ledger_account_id: 'fees', max_amount_minor: 150000, min_amount_minor: null, auto: false,
+    })))
+  })
+})
+
+describe('PaidViaBank', () => {
+  it('links to the transaction on its account', () => {
+    renderAt(<PaidViaBank link={{ payment_id: 'p1', transaction_id: 'tx-9', account_id: 'acc-1', account_name: 'Main', booking_date: '2026-11-03' }} />, '/x')
+    const a = screen.getByRole('link')
+    expect(a).toHaveAttribute('href', '/bank/acc-1?tx=tx-9')
+    expect(a.textContent).toMatch(/Paid via bank: Main/)
+  })
+})

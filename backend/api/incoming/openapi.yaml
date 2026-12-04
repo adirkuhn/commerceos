@@ -431,12 +431,14 @@ components:
         state: { $ref: '#/components/schemas/PaymentState' }
     Payment:
       type: object
-      required: [id, paid_on, amount_minor, note]
+      required: [id, paid_on, amount_minor, note, bank_transaction_id, bank_link]
       properties:
         id: { type: string }
         paid_on: { type: string, format: date }
         amount_minor: { type: integer, format: int64 }
         note: { type: string }
+        bank_transaction_id: { type: string, nullable: true, description: the bank transaction it was matched from; null when typed in }
+        bank_link: { type: string, enum: ['', manual, rule], description: how it was matched from the bank }
     Attachment:
       type: object
       required: [id, file_name, content_type, size_bytes, from_purchase_order, created_at]

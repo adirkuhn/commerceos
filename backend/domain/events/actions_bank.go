@@ -22,4 +22,14 @@ var (
 		"A transaction typed in by hand was deleted; entity_id is the transaction (data: account_id).")
 	BankCSVMappingUpdated = defineAction("bank.csv_mapping.updated",
 		"How an account's own CSV exports read was set; entity_id is the account (data: format).")
+	BankTransactionMatched = defineAction("bank.transaction.matched",
+		"(Part of) a transaction was matched with a sales invoice, an incoming document, a category or another account; entity_id is the transaction (data: target, via, amount_minor_units).")
+	BankTransactionUnmatched = defineAction("bank.transaction.unmatched",
+		"A match of a transaction was undone; entity_id is the transaction (data: target, amount_minor_units).")
+	BankRuleCreated = defineAction("bank.rule.created",
+		"A matching rule was added; entity_id is the rule (data: auto).")
+	BankRuleUpdated = defineAction("bank.rule.updated",
+		"A matching rule was changed; entity_id is the rule (data: auto, active).")
+	BankRuleDeleted = defineAction("bank.rule.deleted",
+		"A matching rule was deleted; entity_id is the rule.")
 )

@@ -44,13 +44,15 @@ func TestBankingRepo_ImportSkipsWhatIsThereAndSumsTheBalance(t *testing.T) {
 		imp := &banking.Import{TenantID: tid, AccountID: a.ID, Format: "camt", FileName: "statement.xml", CreatedAt: now}
 		added, err := repo.AddImported(ctx, imp, banking.FromEntries(*a, entries, now))
 		require.NoError(t, err)
-		assert.Equal(t, 3, added)
+		assert.Len(t, added, 3)
+		assert.NotEmpty(t, added[0].ID)
 
 		again := &banking.Import{TenantID: tid, AccountID: a.ID, Format: "camt", CreatedAt: now}
 		more := append(entries, bankfile.Entry{Date: day, Amount: 100, TransactionID: "REF-9"})
 		added, err = repo.AddImported(ctx, again, banking.FromEntries(*a, more, now))
 		require.NoError(t, err)
-		assert.Equal(t, 1, added)
+		require.Len(t, added, 1, "only the new row comes back")
+		assert.Equal(t, int64(100), added[0].AmountMinor)
 		assert.Equal(t, 3, again.Skipped)
 
 		s, err := repo.GetAccount(ctx, a.ID)
@@ -86,7 +88,11 @@ func TestBankingRepo_ImportSkipsWhatIsThereAndSumsTheBalance(t *testing.T) {
 		_, total, err = repo.ListTransactions(ctx, banking.Filter{AccountID: a.ID})
 		require.NoError(t, err)
 		assert.Equal(t, 3, total, "only the undone import's row went")
-		require.NoError(t, tx(ctx).Exec(`UPDATE bank_transactions SET processed = TRUE WHERE import_id = ?`, imp.ID).Error)
+		var cost string
+		require.NoError(t, tx(ctx).Raw(`INSERT INTO ledger_accounts (tenant_id, code, name, type) VALUES (?, '4100', 'Office', 'expenses') RETURNING id`, tid).Scan(&cost).Error)
+		first, _, err := repo.ListTransactions(ctx, banking.Filter{AccountID: a.ID, Direction: "out"})
+		require.NoError(t, err)
+		require.NoError(t, repo.AddAllocation(ctx, &banking.Allocation{TenantID: tid, TransactionID: first[0].ID, AmountMinor: -450, LedgerAccountID: &cost, Via: banking.ViaManual}))
 		assert.ErrorIs(t, repo.DeleteImport(ctx, imp.ID), banking.ErrImportInUse)
 
 		accountID = a.ID

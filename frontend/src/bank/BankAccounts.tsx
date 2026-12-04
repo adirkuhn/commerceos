@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import clsx from 'clsx'
-import { Banknote, CreditCard, Landmark, Plus, Upload, Wallet } from 'lucide-react'
+import { Banknote, CreditCard, Landmark, ListChecks, Plus, Upload, Wallet } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { Money } from '../format/amountVisibility'
@@ -24,7 +24,7 @@ function totals(accounts: BankAccount[]): [string, number][] {
 // Bank (/bank): the shop's financial accounts with their balances. A
 // statement file can be dropped in from here: it finds its account by the
 // IBAN in it.
-export function BankAccounts({ token, onOpen }: { token: string; onOpen: (id: string) => void }) {
+export function BankAccounts({ token, onOpen, onRules }: { token: string; onOpen: (id: string) => void; onRules?: () => void }) {
   const { t } = useTranslation('bank')
   const { formatDateTime } = useDateFormat()
   const [accounts, setAccounts] = useState<BankAccount[] | null>(null)
@@ -58,6 +58,9 @@ export function BankAccounts({ token, onOpen }: { token: string; onOpen: (id: st
           <p className="text-xs text-ink-4">{t('accounts.intro')}</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
+          {onRules && (
+            <button type="button" onClick={onRules} className={secondary}><ListChecks size={13} /> {t('rules.heading')}</button>
+          )}
           <button type="button" onClick={() => setImporting(true)} disabled={list.length === 0} className={secondary}>
             <Upload size={13} /> {t('accounts.import')}
           </button>

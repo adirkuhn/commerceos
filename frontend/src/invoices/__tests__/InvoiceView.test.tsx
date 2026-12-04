@@ -28,7 +28,7 @@ beforeEach(() => {
 function paidPart(): Invoice {
   return {
     ...issued(),
-    payments: [{ id: 'pay-1', paid_on: '2026-11-20', amount_minor: 1000, note: 'transfer', created_at: '2026-11-20T10:00:00Z' }],
+    payments: [{ id: 'pay-1', paid_on: '2026-11-20', amount_minor: 1000, note: 'transfer', bank_transaction_id: null, bank_link: '', created_at: '2026-11-20T10:00:00Z' }],
     settlement: { credited_minor: 0, paid_minor: 1000, balance_minor: 1725, state: 'overdue' },
     overdue: true,
   }

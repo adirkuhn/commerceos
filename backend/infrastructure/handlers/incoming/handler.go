@@ -361,7 +361,8 @@ func (h *Handler) toGen(d incoming.Document) genincoming.IncomingDocument {
 		})
 	}
 	for _, p := range d.Payments {
-		out.Payments = append(out.Payments, genincoming.Payment{Id: p.ID, PaidOn: openapi_types.Date{Time: p.PaidOn}, AmountMinor: p.AmountMinor, Note: p.Note})
+		out.Payments = append(out.Payments, genincoming.Payment{Id: p.ID, PaidOn: openapi_types.Date{Time: p.PaidOn}, AmountMinor: p.AmountMinor, Note: p.Note,
+			BankTransactionId: p.BankTransactionID, BankLink: genincoming.PaymentBankLink(p.BankLink)})
 	}
 	for _, a := range d.Attachments {
 		out.Attachments = append(out.Attachments, genincoming.Attachment{

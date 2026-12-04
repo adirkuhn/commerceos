@@ -26,7 +26,12 @@ type Payment struct {
 	PaidOn      time.Time
 	AmountMinor int64
 	Note        string
-	CreatedAt   time.Time
+	// BankTransactionID is the bank transaction the payment was matched
+	// from (nil for one typed in); BankLink says how: "manual", "auto" or
+	// "rule".
+	BankTransactionID *string
+	BankLink          string
+	CreatedAt         time.Time
 }
 
 // CreditNoteRef is an issued credit note as seen from the invoice it

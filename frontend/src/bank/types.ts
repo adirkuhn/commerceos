@@ -48,8 +48,104 @@ export interface BankTransaction {
   bank_reference: string
   source: Source
   import_id: string | null
-  processed: boolean
+  // How much is matched, with the amount's sign, and what that makes it.
+  linked_minor: number
+  state: MatchState
   created_at: string
+}
+
+export type MatchState = 'unmatched' | 'partly' | 'matched'
+export type LinkVia = 'manual' | 'auto' | 'rule'
+
+export interface LinkedPayment {
+  kind: 'invoice' | 'incoming'
+  payment_id: string
+  target_id: string
+  label: string
+  amount_minor: number
+  via: LinkVia
+}
+
+export interface Allocation {
+  id: string
+  amount_minor: number
+  ledger_account_id: string | null
+  counter_account_id: string | null
+  note: string
+  via: LinkVia
+  rule_id: string | null
+  created_at: string
+}
+
+export interface Matches {
+  transaction: BankTransaction
+  payments: LinkedPayment[]
+  allocations: Allocation[]
+}
+
+export type Reason = 'rf' | 'number' | 'amount' | 'iban' | 'name' | 'date'
+
+export interface DocumentSuggestion {
+  kind: 'invoice' | 'incoming'
+  id: string
+  number: string
+  reference: string
+  open_minor: number
+  currency: string
+  due_date: string | null
+  party_name: string
+  score: number
+  reasons: Reason[]
+}
+
+export interface Suggestions {
+  documents: DocumentSuggestion[]
+  categories: { ledger_account_id: string; times: number }[]
+  rule: BankRule | null
+  providers: BankAccount[]
+}
+
+export interface LinkInput {
+  invoice_id?: string
+  incoming_document_id?: string
+  ledger_account_id?: string
+  counter_account_id?: string
+  amount_minor?: number
+  note?: string
+}
+
+export interface ProviderOrder { order_id: string; number: string; paid_at: string; total_minor: number; currency: string }
+
+export interface Payout {
+  from: string | null
+  to: string
+  orders: ProviderOrder[]
+  gross_minor: number
+  fee_minor: number
+}
+
+export interface PaidLink { payment_id: string; transaction_id: string; account_id: string; account_name: string; booking_date: string }
+
+export type RuleDirection = '' | 'in' | 'out'
+
+export interface BankRuleInput {
+  name: string
+  position?: number
+  active: boolean
+  direction: RuleDirection
+  counterparty_contains: string
+  counterparty_iban: string
+  description_contains: string
+  min_amount_minor: number | null
+  max_amount_minor: number | null
+  ledger_account_id: string | null
+  counter_account_id: string | null
+  auto: boolean
+}
+
+export interface BankRule extends BankRuleInput {
+  id: string
+  position: number
 }
 
 export interface BankTransactionInput {
@@ -65,6 +161,7 @@ export interface TransactionFilter {
   from?: string
   to?: string
   direction?: 'in' | 'out'
+  state?: 'open' | MatchState
   q?: string
   page?: number
   per_page?: number

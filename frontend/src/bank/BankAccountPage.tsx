@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import clsx from 'clsx'
-import { ArrowLeft, Pencil, Plus, Trash2, Upload } from 'lucide-react'
+import { ArrowLeft, Link2, Pencil, Plus, Trash2, Upload } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { Money } from '../format/amountVisibility'
@@ -11,6 +12,7 @@ import { useConfirm } from '../components/common/useConfirm'
 import { deleteAccount, deleteTransaction, getAccount, listAccounts, listImports, listTransactions, undoImport } from './api'
 import { AccountForm } from './AccountForm'
 import { ImportDialog } from './ImportDialog'
+import { MatchPanel, StateBadge } from './MatchPanel'
 import { TransactionForm } from './TransactionForm'
 import type { BankAccount, BankImport, BankTransaction } from './types'
 import { primary, secondary } from './ui'
@@ -18,6 +20,8 @@ import { primary, secondary } from './ui'
 const PER_PAGE = 50
 const DIRECTIONS = ['all', 'in', 'out'] as const
 type Direction = typeof DIRECTIONS[number]
+const STATES = ['all', 'open', 'matched'] as const
+type StateFilter = typeof STATES[number]
 const TH = 'px-3 py-2.5 font-medium text-ink-4 caps-label'
 
 // One account (/bank/<id>): its balance, its transactions newest first,
@@ -43,13 +47,22 @@ export function BankAccountPage({ token, id, onBack }: { token: string; id: stri
   const [editing, setEditing] = useState(false)
   const [importing, setImporting] = useState(false)
   const [txForm, setTxForm] = useState<BankTransaction | 'new' | null>(null)
+  const [stateFilter, setStateFilter] = useState<StateFilter>('all')
+  const [params, setParams] = useSearchParams()
+  const matching = params.get('tx')
+  const openMatch = (txId: string | null) => setParams(p => {
+    const next = new URLSearchParams(p)
+    if (txId) next.set('tx', txId)
+    else next.delete('tx')
+    return next
+  }, { replace: true })
 
   useEffect(() => {
     const timeout = setTimeout(() => setSearch(query), 300)
     return () => clearTimeout(timeout)
   }, [query])
 
-  useEffect(() => { setPage(1) }, [direction, search, from, to])
+  useEffect(() => { setPage(1) }, [direction, search, from, to, stateFilter])
 
   useEffect(() => {
     let live = true
@@ -63,14 +76,30 @@ export function BankAccountPage({ token, id, onBack }: { token: string; id: stri
     let live = true
     listTransactions(token, {
       account_id: id, page, per_page: PER_PAGE, q: search || undefined, from: from || undefined, to: to || undefined,
-      direction: direction === 'all' ? undefined : direction,
+      direction: direction === 'all' ? undefined : direction, state: stateFilter === 'all' ? undefined : stateFilter,
     })
       .then(p => { if (live) { setTxs(p.data); setTotal(p.meta.total) } })
       .catch(e => { if (live) setError(apiErrorText(e) ?? t('account.loadFailed')) })
     return () => { live = false }
-  }, [token, id, page, search, from, to, direction, reload, t])
+  }, [token, id, page, search, from, to, direction, stateFilter, reload, t])
 
   const refresh = () => setReload(n => n + 1)
+
+  // The next transaction still to match after the one open: on this page
+  // if there is one, else the newest open one of the account.
+  async function nextOpen() {
+    const list = txs ?? []
+    const at = list.findIndex(x => x.id === matching)
+    const later = list.slice(at + 1).find(x => x.state !== 'matched' && x.id !== matching)
+    if (later) { openMatch(later.id); return }
+    try {
+      const p = await listTransactions(token, { account_id: id, state: 'open', per_page: 2 })
+      const other = p.data.find(x => x.id !== matching)
+      openMatch(other?.id ?? null)
+    } catch (e) {
+      setError(apiErrorText(e) ?? '')
+    }
+  }
 
   async function removeTx(tx: BankTransaction) {
     if (!(await confirm({ title: t('account.confirmDeleteTx'), confirmLabel: t('account.deleteTx'), destructive: true }))) return
@@ -102,7 +131,7 @@ export function BankAccountPage({ token, id, onBack }: { token: string; id: stri
     }
   }
 
-  const filtered = direction !== 'all' || !!search || !!from || !!to
+  const filtered = direction !== 'all' || stateFilter !== 'all' || !!search || !!from || !!to
 
   return (
     <div className="flex flex-col h-full">
@@ -112,6 +141,10 @@ export function BankAccountPage({ token, id, onBack }: { token: string; id: stri
           onSaved={a => { setEditing(false); setAccount(a) }} />
       )}
       {importing && <ImportDialog token={token} accounts={accounts} accountId={id} onClose={() => setImporting(false)} onImported={refresh} />}
+      {matching && (
+        <MatchPanel token={token} transactionId={matching} accounts={accounts} onClose={() => openMatch(null)}
+          onNext={() => { void nextOpen() }} onChanged={refresh} />
+      )}
       {txForm && (
         <TransactionForm token={token} accountId={id} transaction={txForm === 'new' ? undefined : txForm}
           onClose={() => setTxForm(null)} onSaved={() => { setTxForm(null); refresh() }} />
@@ -142,6 +175,7 @@ export function BankAccountPage({ token, id, onBack }: { token: string; id: stri
           {account && account.transactions === 0 && (
             <button type="button" onClick={() => { void removeAccount() }} className={`${secondary} text-danger`}><Trash2 size={13} /> {t('form.delete')}</button>
           )}
+          <button type="button" onClick={() => { openMatch(null); void nextOpen() }} disabled={!account} className={secondary}><Link2 size={13} /> {t('match.start')}</button>
           <button type="button" onClick={() => setImporting(true)} disabled={!account?.active} className={secondary}><Upload size={13} /> {t('account.import')}</button>
           <button type="button" onClick={() => setTxForm('new')} disabled={!account?.active} className={primary}><Plus size={13} /> {t('account.add')}</button>
         </div>
@@ -153,6 +187,14 @@ export function BankAccountPage({ token, id, onBack }: { token: string; id: stri
             <button key={d} type="button" aria-pressed={direction === d} onClick={() => setDirection(d)}
               className={clsx('px-2.5 py-1 text-xs rounded-md', direction === d ? 'bg-accent/10 text-accent font-medium' : 'text-ink-3 hover:text-ink')}>
               {t(`account.filter.${d}`)}
+            </button>
+          ))}
+        </div>
+        <div role="group" aria-label={t('match.filterLabel')} className="flex rounded-lg border border-line bg-raised p-0.5">
+          {STATES.map(s => (
+            <button key={s} type="button" aria-pressed={stateFilter === s} onClick={() => setStateFilter(s)}
+              className={clsx('px-2.5 py-1 text-xs rounded-md', stateFilter === s ? 'bg-accent/10 text-accent font-medium' : 'text-ink-3 hover:text-ink')}>
+              {t(`match.filter.${s}`)}
             </button>
           ))}
         </div>
@@ -174,16 +216,18 @@ export function BankAccountPage({ token, id, onBack }: { token: string; id: stri
               <th className={`${TH} text-left`}>{t('account.col.counterparty')}</th>
               <th className={`${TH} text-left hidden md:table-cell`}>{t('account.col.description')}</th>
               <th className={`${TH} text-right`}>{t('account.col.amount')}</th>
+              <th className={`${TH} text-left`}>{t('match.col')}</th>
               <th className={`${TH} text-left hidden sm:table-cell`}>{t('account.col.source')}</th>
               <th className="w-16" />
             </tr>
           </thead>
           <tbody>
             {txs && txs.length === 0 && (
-              <tr><td colSpan={6} className="px-5 py-8 text-center text-ink-3">{filtered ? t('account.emptyFiltered') : t('account.empty')}</td></tr>
+              <tr><td colSpan={7} className="px-5 py-8 text-center text-ink-3">{filtered ? t('account.emptyFiltered') : t('account.empty')}</td></tr>
             )}
             {(txs ?? []).map(tx => (
-              <tr key={tx.id} className="border-b border-line/60 hover:bg-hover/50">
+              <tr key={tx.id} onClick={() => openMatch(tx.id)} aria-selected={tx.id === matching}
+                className={clsx('border-b border-line/60 hover:bg-hover/50 cursor-pointer', tx.id === matching && 'bg-accent/5')}>
                 <td className="px-3 py-2 whitespace-nowrap text-ink-2">{formatDate(tx.booking_date)}</td>
                 <td className="px-3 py-2 min-w-0">
                   <span className="block text-ink truncate max-w-64">{tx.counterparty_name || '—'}</span>
@@ -193,8 +237,9 @@ export function BankAccountPage({ token, id, onBack }: { token: string; id: stri
                 <td className={clsx('px-3 py-2 text-right tabular-nums whitespace-nowrap', tx.amount_minor < 0 ? 'text-ink' : 'text-success')}>
                   <Money minor={tx.amount_minor} currency={tx.currency} />
                 </td>
+                <td className="px-3 py-2"><StateBadge state={tx.state} /></td>
                 <td className="px-3 py-2 hidden sm:table-cell text-2xs text-ink-4">{t(`source.${tx.source}`)}</td>
-                <td className="px-2 py-2 text-right whitespace-nowrap">
+                <td className="px-2 py-2 text-right whitespace-nowrap" onClick={e => e.stopPropagation()}>
                   {tx.source === 'manual' && (
                     <>
                       <button type="button" onClick={() => setTxForm(tx)} aria-label={t('account.editTx')} className="p-1 text-ink-4 hover:text-ink"><Pencil size={12} /></button>

@@ -62,13 +62,15 @@ type incomingLineModel struct {
 func (incomingLineModel) TableName() string { return "incoming_document_lines" }
 
 type incomingPaymentModel struct {
-	ID          string    `gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
-	TenantID    string    `gorm:"type:uuid"`
-	DocumentID  string    `gorm:"type:uuid"`
-	PaidOn      time.Time `gorm:"type:date"`
-	AmountMinor int64
-	Note        string
-	CreatedAt   time.Time
+	ID                string    `gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
+	TenantID          string    `gorm:"type:uuid"`
+	DocumentID        string    `gorm:"type:uuid"`
+	PaidOn            time.Time `gorm:"type:date"`
+	AmountMinor       int64
+	Note              string
+	BankTransactionID *string `gorm:"type:uuid"`
+	BankLink          string
+	CreatedAt         time.Time
 }
 
 func (incomingPaymentModel) TableName() string { return "incoming_document_payments" }
@@ -284,7 +286,7 @@ func (r *IncomingDocumentRepo) AddPayment(ctx context.Context, p *incoming.Payme
 	if err != nil {
 		return err
 	}
-	m := incomingPaymentModel{DocumentID: p.DocumentID, PaidOn: p.PaidOn, AmountMinor: p.AmountMinor, Note: p.Note, CreatedAt: p.CreatedAt}
+	m := incomingPaymentModel{DocumentID: p.DocumentID, PaidOn: p.PaidOn, AmountMinor: p.AmountMinor, Note: p.Note, BankTransactionID: p.BankTransactionID, BankLink: p.BankLink, CreatedAt: p.CreatedAt}
 	if err := tx.Raw("SELECT tenant_id FROM incoming_documents WHERE id = ?", p.DocumentID).Scan(&m.TenantID).Error; err != nil {
 		return fmt.Errorf("incomingDocumentRepo.AddPayment: %w", err)
 	}
@@ -449,7 +451,7 @@ func (r *IncomingDocumentRepo) load(tx *gorm.DB, rows []incomingDocumentModel) (
 	}
 	for _, p := range pays {
 		d := &out[at[p.DocumentID]]
-		d.Payments = append(d.Payments, incoming.Payment{ID: p.ID, DocumentID: p.DocumentID, PaidOn: p.PaidOn.UTC(), AmountMinor: p.AmountMinor, Note: p.Note, CreatedAt: p.CreatedAt})
+		d.Payments = append(d.Payments, incoming.Payment{ID: p.ID, DocumentID: p.DocumentID, PaidOn: p.PaidOn.UTC(), AmountMinor: p.AmountMinor, Note: p.Note, BankTransactionID: p.BankTransactionID, BankLink: p.BankLink, CreatedAt: p.CreatedAt})
 	}
 	for _, f := range files {
 		d := &out[at[f.DocumentID]]

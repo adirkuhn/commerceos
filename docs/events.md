@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-324 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+329 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -82,9 +82,14 @@ Payload (`events.EntityAction`):
 | `bank.account.updated` | action | A financial account's details were changed; entity_id is the account (data: kind, active). | envelope |
 | `bank.csv_mapping.updated` | action | How an account's own CSV exports read was set; entity_id is the account (data: format). | envelope |
 | `bank.import.deleted` | action | An import was undone: its transactions were removed; entity_id is the import (data: account_id, removed). | envelope |
+| `bank.rule.created` | action | A matching rule was added; entity_id is the rule (data: auto). | envelope |
+| `bank.rule.deleted` | action | A matching rule was deleted; entity_id is the rule. | envelope |
+| `bank.rule.updated` | action | A matching rule was changed; entity_id is the rule (data: auto, active). | envelope |
 | `bank.statement.imported` | action | A statement file was read into an account; entity_id is the import (data: account_id, format, added, skipped). | envelope |
 | `bank.transaction.created` | action | A transaction was typed in by hand; entity_id is the transaction (data: account_id, amount_minor_units, booking_date). | envelope |
 | `bank.transaction.deleted` | action | A transaction typed in by hand was deleted; entity_id is the transaction (data: account_id). | envelope |
+| `bank.transaction.matched` | action | (Part of) a transaction was matched with a sales invoice, an incoming document, a category or another account; entity_id is the transaction (data: target, via, amount_minor_units). | envelope |
+| `bank.transaction.unmatched` | action | A match of a transaction was undone; entity_id is the transaction (data: target, amount_minor_units). | envelope |
 | `bank.transaction.updated` | action | A transaction typed in by hand was changed; entity_id is the transaction (data: account_id, amount_minor_units, booking_date). | envelope |
 
 ### bookkeeping

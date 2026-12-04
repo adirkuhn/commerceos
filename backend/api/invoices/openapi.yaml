@@ -734,12 +734,14 @@ components:
 
     Payment:
       type: object
-      required: [id, paid_on, amount_minor, note, created_at]
+      required: [id, paid_on, amount_minor, note, bank_transaction_id, bank_link, created_at]
       properties:
         id: { type: string }
         paid_on: { type: string, format: date }
         amount_minor: { type: integer, format: int64 }
         note: { type: string }
+        bank_transaction_id: { type: string, nullable: true, description: the bank transaction it was matched from; null when typed in }
+        bank_link: { type: string, enum: ['', manual, auto, rule], description: how it was matched from the bank }
         created_at: { type: string, format: date-time }
 
     CreditNoteRef:

@@ -53,13 +53,15 @@ type invoiceModel struct {
 func (invoiceModel) TableName() string { return "invoices" }
 
 type invoicePaymentModel struct {
-	ID          string    `gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
-	TenantID    string    `gorm:"type:uuid"`
-	InvoiceID   string    `gorm:"type:uuid"`
-	PaidOn      time.Time `gorm:"type:date"`
-	AmountMinor int64
-	Note        string
-	CreatedAt   time.Time
+	ID                string    `gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
+	TenantID          string    `gorm:"type:uuid"`
+	InvoiceID         string    `gorm:"type:uuid"`
+	PaidOn            time.Time `gorm:"type:date"`
+	AmountMinor       int64
+	Note              string
+	BankTransactionID *string `gorm:"type:uuid"`
+	BankLink          string
+	CreatedAt         time.Time
 }
 
 func (invoicePaymentModel) TableName() string { return "invoice_payments" }
@@ -271,7 +273,7 @@ func (r *InvoiceRepo) AddPayment(ctx context.Context, p *invoices.Payment) error
 	}
 	m := invoicePaymentModel{
 		TenantID: tenant.IDFromContext(ctx), InvoiceID: p.InvoiceID, PaidOn: p.PaidOn, AmountMinor: p.AmountMinor,
-		Note: p.Note, CreatedAt: p.CreatedAt,
+		Note: p.Note, BankTransactionID: p.BankTransactionID, BankLink: p.BankLink, CreatedAt: p.CreatedAt,
 	}
 	if m.CreatedAt.IsZero() {
 		m.CreatedAt = time.Now().UTC()
@@ -394,7 +396,8 @@ func (r *InvoiceRepo) paymentsOf(tx *gorm.DB, ids []string) (map[string][]invoic
 	out := map[string][]invoices.Payment{}
 	for _, p := range rows {
 		out[p.InvoiceID] = append(out[p.InvoiceID], invoices.Payment{
-			ID: p.ID, InvoiceID: p.InvoiceID, PaidOn: *utcDate(&p.PaidOn), AmountMinor: p.AmountMinor, Note: p.Note, CreatedAt: p.CreatedAt,
+			ID: p.ID, InvoiceID: p.InvoiceID, PaidOn: *utcDate(&p.PaidOn), AmountMinor: p.AmountMinor, Note: p.Note,
+			BankTransactionID: p.BankTransactionID, BankLink: p.BankLink, CreatedAt: p.CreatedAt,
 		})
 	}
 	return out, nil

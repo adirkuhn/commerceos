@@ -10,6 +10,7 @@ import { deletePayment, recordPayment } from './api'
 import { parseMinor } from './numbers'
 import type { Invoice, Settlement } from './types'
 import { EntityLink } from '../entities/EntityLink'
+import { PaidViaBank, usePaidLinks } from '../bank/PaidViaBank'
 
 const label = 'block text-2xs font-medium text-ink-4 caps-label mb-1.5'
 const input = 'w-full px-3 py-2 text-sm rounded-lg bg-raised border border-line text-ink-2 outline-none focus:ring-1 focus:ring-focus'
@@ -35,6 +36,7 @@ export function InvoicePayments({ token, invoice, settlement, onChange }: {
   const [error, setError] = useState('')
   const { balance_minor: balance } = settlement
   const money = (minor: number) => <Money minor={minor} currency={invoice.currency} />
+  const viaBank = usePaidLinks(token, invoice.payments)
 
   const onRemove = async (paymentId: string) => {
     const ok = await confirm({ title: t('payments.removeTitle'), message: t('payments.removeMessage'), confirmLabel: t('payments.removeConfirm'), destructive: true })
@@ -89,7 +91,7 @@ export function InvoicePayments({ token, invoice, settlement, onChange }: {
             {invoice.payments.map(p => (
               <li key={p.id} className="flex items-center gap-3 py-2">
                 <span className="text-ink-3 w-24 shrink-0">{formatDate(p.paid_on)}</span>
-                <span className="flex-1 min-w-0 truncate text-ink-2">{p.note}</span>
+                <span className="flex-1 min-w-0 truncate text-ink-2">{p.note} <PaidViaBank link={viaBank[p.id]} /></span>
                 <span className="tabular-nums text-ink">{money(p.amount_minor)}</span>
                 <button type="button" onClick={() => onRemove(p.id)} aria-label={t('payments.remove', { date: formatDate(p.paid_on) })}
                   className="p-1 rounded text-ink-4 hover:text-danger hover:bg-danger/10">

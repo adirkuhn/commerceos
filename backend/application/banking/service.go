@@ -54,6 +54,11 @@ type Service struct {
 	repo   banking.Repository
 	outbox eventrecord.Enqueuer
 	now    func() time.Time
+
+	// Matching; nil until WithMatching.
+	match    banking.MatchRepository
+	invoices Invoices
+	incoming Incoming
 }
 
 func NewService(db *gorm.DB, repo banking.Repository, outbox eventrecord.Enqueuer) *Service {
@@ -211,7 +216,10 @@ func (s *Service) CreateTransaction(ctx context.Context, accountID string, in ba
 			return err
 		}
 		out = t
-		return eventrecord.Record(ctx, s.outbox, events.BankTransactionCreated, t.ID, txData(t))
+		if err := eventrecord.Record(ctx, s.outbox, events.BankTransactionCreated, t.ID, txData(t)); err != nil {
+			return err
+		}
+		return s.matchNew(ctx, a.Account, []banking.Transaction{*t})
 	})
 	return out, err
 }
@@ -225,6 +233,9 @@ func (s *Service) UpdateTransaction(ctx context.Context, id string, in banking.T
 	err := s.run(ctx, "updateBankTransaction", func(ctx context.Context) error {
 		t, err := s.repo.GetTransaction(ctx, id)
 		if err != nil {
+			return err
+		}
+		if err := t.CheckChange(); err != nil {
 			return err
 		}
 		if err := t.Revise(in, s.now().UTC()); err != nil {
@@ -246,6 +257,9 @@ func (s *Service) DeleteTransaction(ctx context.Context, id string) error {
 			return err
 		}
 		if err := t.CanDelete(); err != nil {
+			return err
+		}
+		if err := t.CheckChange(); err != nil {
 			return err
 		}
 		if err := s.repo.DeleteTransaction(ctx, id); err != nil {
@@ -366,7 +380,11 @@ func (s *Service) Import(ctx context.Context, file Upload, accountID string) ([]
 		for _, a := range accounts {
 			ts := banking.FromEntries(a, rows[a.ID], now)
 			imp := &banking.Import{TenantID: a.TenantID, AccountID: a.ID, Format: format, FileName: clipName(file.Name), CreatedBy: by, CreatedAt: now}
-			if _, err := s.repo.AddImported(ctx, imp, ts); err != nil {
+			added, err := s.repo.AddImported(ctx, imp, ts)
+			if err != nil {
+				return err
+			}
+			if err := s.matchNew(ctx, a, added); err != nil {
 				return err
 			}
 			if err := s.repo.LinkLedger(ctx, &a); err != nil {

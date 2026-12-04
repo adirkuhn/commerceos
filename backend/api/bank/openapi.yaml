@@ -152,7 +152,7 @@ paths:
         - { name: to, in: query, schema: { type: string, format: date } }
         - { name: direction, in: query, schema: { type: string, enum: [in, out] } }
         - { name: q, in: query, description: words in the counterparty, its IBAN, the description or the bank's reference, schema: { type: string, maxLength: 200 } }
-        - { name: unprocessed, in: query, schema: { type: boolean } }
+        - { name: state, in: query, description: "open is any not fully matched", schema: { type: string, enum: [open, unmatched, partly, matched] } }
         - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
         - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
       responses:
@@ -253,6 +253,167 @@ paths:
         '413': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /bank-transactions/{id}/matches:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getBankMatches
+      summary: What a transaction is matched with
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankMatchesResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: linkBankTransaction
+      summary: Match (part of) a transaction with a sales invoice, an incoming document, a category or another account
+      description: >
+        Name exactly one of invoice_id, incoming_document_id,
+        ledger_account_id or counter_account_id. Without amount_minor it
+        takes as much as fits. A sales invoice or incoming document gets a
+        payment that points at the transaction. 422 BANK_LINK_SIGN (money
+        in pays a sales invoice, money out an incoming document),
+        BANK_LINK_TOO_MUCH, BANK_LINK_CURRENCY_DIFFERS, BANK_LINK_TARGET_NOT_OPEN.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankLinkInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankMatchesResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-transactions/{id}/matches/payments/{paymentId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: paymentId, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: unlinkBankPayment
+      summary: Undo a match with a sales invoice or incoming document; the payment it made is deleted
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankMatchesResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /bank-transactions/{id}/matches/allocations/{allocationId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: allocationId, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: unlinkBankAllocation
+      summary: Undo a match with a category or another account
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankMatchesResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /bank-transactions/{id}/suggestions:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: suggestBankMatches
+      summary: What the open part of a transaction might be matched with, best first, each with why
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankSuggestionsResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /bank-transactions/{id}/payout:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: account_id, in: query, required: true, description: the payment provider account it is paid out from, schema: { type: string } }
+    get:
+      operationId: getBankPayout
+      summary: The orders a payout covers -- those paid through the provider since its previous payout -- and the fee kept
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankPayoutResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-paid-links:
+    get:
+      operationId: listBankPaidLinks
+      summary: Which bank transaction made each of the given payments (of sales invoices or incoming documents)
+      parameters:
+        - { name: payment_ids, in: query, required: true, description: comma separated, schema: { type: string } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankPaidLinkListResponse' }
+
+  /bank-rules:
+    get:
+      operationId: listBankRules
+      summary: The shop's matching rules, in the order they are tried
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankRuleListResponse' }
+    post:
+      operationId: createBankRule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankRuleInput' }
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankRuleResponse' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-rules/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: updateBankRule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankRuleInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankRuleResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteBankRule
+      responses:
+        '204': { description: deleted }
+        '404': { $ref: '#/components/responses/Error' }
+
 components:
   responses:
     Error:
@@ -334,7 +495,7 @@ components:
         description: { type: string, maxLength: 500 }
     BankTransaction:
       type: object
-      required: [id, account_id, booking_date, value_date, amount_minor, currency, counterparty_name, counterparty_iban, description, bank_reference, source, import_id, processed, created_at]
+      required: [id, account_id, booking_date, value_date, amount_minor, currency, counterparty_name, counterparty_iban, description, bank_reference, source, import_id, linked_minor, state, created_at]
       properties:
         id: { type: string }
         account_id: { type: string }
@@ -348,7 +509,8 @@ components:
         bank_reference: { type: string }
         source: { $ref: '#/components/schemas/Source' }
         import_id: { type: string, nullable: true }
-        processed: { type: boolean }
+        linked_minor: { type: integer, format: int64, description: "how much is matched, with the amount's sign" }
+        state: { $ref: '#/components/schemas/MatchState' }
         created_at: { type: string, format: date-time }
     BankTransactionResponse:
       type: object
@@ -440,6 +602,193 @@ components:
         data:
           allOf: [{ $ref: '#/components/schemas/CsvMapping' }]
           nullable: true
+
+    MatchState:
+      type: string
+      enum: [unmatched, partly, matched]
+    LinkVia:
+      type: string
+      description: how the match was made -- by hand, automatically by the RF reference, or by a rule
+      enum: [manual, auto, rule]
+    BankLinkInput:
+      type: object
+      properties:
+        invoice_id: { type: string }
+        incoming_document_id: { type: string }
+        ledger_account_id: { type: string }
+        counter_account_id: { type: string, description: another account of the shop the money moved from or to }
+        amount_minor: { type: integer, format: int64, description: "with the transaction's sign; for an invoice or document what it pays, positive; 0 or left out: as much as fits" }
+        note: { type: string, maxLength: 200 }
+    BankLinkedPayment:
+      type: object
+      required: [kind, payment_id, target_id, label, amount_minor, via]
+      properties:
+        kind: { type: string, enum: [invoice, incoming] }
+        payment_id: { type: string }
+        target_id: { type: string, description: the sales invoice or incoming document }
+        label: { type: string, description: "the invoice's number, the document's reference" }
+        amount_minor: { type: integer, format: int64, description: "with the transaction's sign" }
+        via: { $ref: '#/components/schemas/LinkVia' }
+    BankAllocation:
+      type: object
+      required: [id, amount_minor, ledger_account_id, counter_account_id, note, via, rule_id, created_at]
+      properties:
+        id: { type: string }
+        amount_minor: { type: integer, format: int64 }
+        ledger_account_id: { type: string, nullable: true }
+        counter_account_id: { type: string, nullable: true }
+        note: { type: string }
+        via: { $ref: '#/components/schemas/LinkVia' }
+        rule_id: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+    BankMatches:
+      type: object
+      required: [transaction, payments, allocations]
+      properties:
+        transaction: { $ref: '#/components/schemas/BankTransaction' }
+        payments:
+          type: array
+          items: { $ref: '#/components/schemas/BankLinkedPayment' }
+        allocations:
+          type: array
+          items: { $ref: '#/components/schemas/BankAllocation' }
+    BankMatchesResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/BankMatches' }
+    BankSuggestion:
+      type: object
+      required: [kind, id, number, reference, open_minor, currency, due_date, party_name, score, reasons]
+      properties:
+        kind: { type: string, enum: [invoice, incoming] }
+        id: { type: string }
+        number: { type: string }
+        reference: { type: string }
+        open_minor: { type: integer, format: int64, description: still to be paid, positive }
+        currency: { type: string }
+        due_date: { type: string, format: date, nullable: true }
+        party_name: { type: string }
+        score: { type: integer }
+        reasons:
+          type: array
+          items: { type: string, enum: [rf, number, amount, iban, name, date] }
+    BankCategoryUse:
+      type: object
+      required: [ledger_account_id, times]
+      properties:
+        ledger_account_id: { type: string }
+        times: { type: integer }
+    BankSuggestions:
+      type: object
+      required: [documents, categories, rule, providers]
+      properties:
+        documents:
+          type: array
+          items: { $ref: '#/components/schemas/BankSuggestion' }
+        categories:
+          type: array
+          description: categories earlier transactions of the same counterparty were booked on
+          items: { $ref: '#/components/schemas/BankCategoryUse' }
+        rule:
+          allOf: [{ $ref: '#/components/schemas/BankRule' }]
+          nullable: true
+          description: the shop's rule that fits
+        providers:
+          type: array
+          description: payment provider accounts money coming in might be a payout of
+          items: { $ref: '#/components/schemas/BankAccount' }
+    BankSuggestionsResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/BankSuggestions' }
+    BankProviderOrder:
+      type: object
+      required: [order_id, number, paid_at, total_minor, currency]
+      properties:
+        order_id: { type: string }
+        number: { type: string }
+        paid_at: { type: string, format: date-time }
+        total_minor: { type: integer, format: int64 }
+        currency: { type: string }
+    BankPayout:
+      type: object
+      required: [from, to, orders, gross_minor, fee_minor]
+      properties:
+        from: { type: string, format: date, nullable: true, description: the previous payout's date; orders after it count }
+        to: { type: string, format: date }
+        orders:
+          type: array
+          items: { $ref: '#/components/schemas/BankProviderOrder' }
+        gross_minor: { type: integer, format: int64 }
+        fee_minor: { type: integer, format: int64, description: the orders' gross less the payout; what the provider likely kept }
+    BankPayoutResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/BankPayout' }
+    BankPaidLink:
+      type: object
+      required: [payment_id, transaction_id, account_id, account_name, booking_date]
+      properties:
+        payment_id: { type: string }
+        transaction_id: { type: string }
+        account_id: { type: string }
+        account_name: { type: string }
+        booking_date: { type: string, format: date }
+    BankPaidLinkListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/BankPaidLink' }
+    BankRuleInput:
+      type: object
+      required: [name, active, auto]
+      properties:
+        name: { type: string, maxLength: 80 }
+        position: { type: integer }
+        active: { type: boolean }
+        direction: { type: string, enum: ['', in, out] }
+        counterparty_contains: { type: string, maxLength: 100 }
+        counterparty_iban: { type: string }
+        description_contains: { type: string, maxLength: 100 }
+        min_amount_minor: { type: integer, format: int64, minimum: 0, nullable: true }
+        max_amount_minor: { type: integer, format: int64, minimum: 0, nullable: true }
+        ledger_account_id: { type: string, nullable: true }
+        counter_account_id: { type: string, nullable: true }
+        auto: { type: boolean, description: book a fitting transaction by itself on import; else only suggest it }
+    BankRule:
+      type: object
+      required: [id, name, position, active, direction, counterparty_contains, counterparty_iban, description_contains, min_amount_minor, max_amount_minor, ledger_account_id, counter_account_id, auto]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        position: { type: integer }
+        active: { type: boolean }
+        direction: { type: string, enum: ['', in, out] }
+        counterparty_contains: { type: string }
+        counterparty_iban: { type: string }
+        description_contains: { type: string }
+        min_amount_minor: { type: integer, format: int64, nullable: true }
+        max_amount_minor: { type: integer, format: int64, nullable: true }
+        ledger_account_id: { type: string, nullable: true }
+        counter_account_id: { type: string, nullable: true }
+        auto: { type: boolean }
+    BankRuleResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/BankRule' }
+    BankRuleListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/BankRule' }
 
     ErrorResponse:
       type: object

@@ -284,6 +284,7 @@ func (h *Handler) toGen(inv invoices.Invoice) geninvoices.Invoice {
 	for _, p := range inv.Payments {
 		payments = append(payments, geninvoices.Payment{
 			Id: p.ID, PaidOn: openapi_types.Date{Time: p.PaidOn}, AmountMinor: p.AmountMinor, Note: p.Note, CreatedAt: p.CreatedAt,
+			BankTransactionId: p.BankTransactionID, BankLink: geninvoices.PaymentBankLink(p.BankLink),
 		})
 	}
 	notes := make([]geninvoices.CreditNoteRef, 0, len(inv.CreditNotes))

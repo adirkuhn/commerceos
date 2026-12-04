@@ -153,22 +153,22 @@ func (m *memRepo) DeleteTransaction(_ context.Context, id string) error {
 	return nil
 }
 
-func (m *memRepo) AddImported(_ context.Context, imp *banking.Import, ts []banking.Transaction) (int, error) {
+func (m *memRepo) AddImported(_ context.Context, imp *banking.Import, ts []banking.Transaction) ([]banking.Transaction, error) {
 	imp.ID = m.next("imp")
 	keys := map[string]bool{}
 	for _, t := range m.txs {
 		keys[t.AccountID+t.DedupeKey] = true
 	}
-	added := 0
+	var added []banking.Transaction
 	for _, t := range ts {
 		if keys[t.AccountID+t.DedupeKey] {
 			continue
 		}
 		t.ID, t.ImportID = m.next("tx"), &imp.ID
 		m.txs[t.ID] = t
-		added++
+		added = append(added, t)
 	}
-	imp.Added, imp.Skipped = added, len(ts)-added
+	imp.Added, imp.Skipped = len(added), len(ts)-len(added)
 	m.imports = append(m.imports, *imp)
 	return added, nil
 }
@@ -194,7 +194,7 @@ func (m *memRepo) GetImport(_ context.Context, id string) (*banking.Import, erro
 
 func (m *memRepo) DeleteImport(_ context.Context, id string) error {
 	for _, t := range m.txs {
-		if t.ImportID != nil && *t.ImportID == id && t.Processed {
+		if t.ImportID != nil && *t.ImportID == id && t.LinkedMinor != 0 {
 			return banking.ErrImportInUse
 		}
 	}
@@ -408,7 +408,7 @@ func TestUndoImport_RemovesItsTransactionsUnlessDealtWith(t *testing.T) {
 	require.NoError(t, err)
 	assert.Positive(t, imps[0].Added, "an undone import can be read again")
 	for k, tx := range d.repo.txs {
-		tx.Processed = true
+		tx.LinkedMinor = tx.AmountMinor
 		d.repo.txs[k] = tx
 		break
 	}

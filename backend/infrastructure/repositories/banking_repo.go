@@ -49,9 +49,10 @@ type bankTransactionModel struct {
 	Source           string
 	ImportID         *string `gorm:"type:uuid"`
 	DedupeKey        string
-	Processed        bool
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
+	// LinkedMinor is read only: linkedSQL works it out.
+	LinkedMinor int64 `gorm:"->;column:linked_minor"`
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 func (bankTransactionModel) TableName() string { return "bank_transactions" }
@@ -130,7 +131,9 @@ type accountSummaryRow struct {
 func (r *BankingRepo) summaries(tx *gorm.DB, where string, args ...any) ([]banking.Summary, error) {
 	q := tx.Table("financial_accounts fa").
 		Select(`fa.*,
-			fa.opening_balance_minor + COALESCE((SELECT SUM(t.amount_minor) FROM bank_transactions t WHERE t.account_id = fa.id), 0) AS balance_minor,
+			fa.opening_balance_minor + COALESCE((SELECT SUM(t.amount_minor) FROM bank_transactions t WHERE t.account_id = fa.id), 0)
+				- COALESCE((SELECT SUM(a.amount_minor) FROM bank_allocations a WHERE a.counter_account_id = fa.id), 0)
+				+ COALESCE((SELECT SUM(so.total_minor_units) FROM sales_orders so WHERE ` + providerOrdersWhere + `), 0) AS balance_minor,
 			(SELECT COUNT(*) FROM bank_transactions t WHERE t.account_id = fa.id) AS transactions,
 			(SELECT MAX(i.created_at) FROM bank_imports i WHERE i.account_id = fa.id) AS last_import_at`)
 	if where != "" {
@@ -325,6 +328,18 @@ func (r *BankingRepo) ListTransactions(ctx context.Context, f banking.Filter) ([
 		return nil, 0, err
 	}
 	q := tx.Model(&bankTransactionModel{})
+	if f.State != "" {
+		switch f.State {
+		case "open":
+			q = q.Where("amount_minor <> " + linkedSQL)
+		case string(banking.Unmatched):
+			q = q.Where(linkedSQL + " = 0")
+		case string(banking.Partly):
+			q = q.Where(linkedSQL + " NOT IN (0, amount_minor)")
+		case string(banking.Matched):
+			q = q.Where("amount_minor = " + linkedSQL)
+		}
+	}
 	if f.AccountID != "" {
 		q = q.Where("account_id = ?", f.AccountID)
 	}
@@ -339,9 +354,6 @@ func (r *BankingRepo) ListTransactions(ctx context.Context, f banking.Filter) ([
 		q = q.Where("amount_minor > 0")
 	case "out":
 		q = q.Where("amount_minor < 0")
-	}
-	if f.Unprocessed {
-		q = q.Where("NOT processed")
 	}
 	if s := strings.TrimSpace(f.Text); s != "" {
 		like := "%" + escapeLike(s) + "%"
@@ -360,7 +372,7 @@ func (r *BankingRepo) ListTransactions(ctx context.Context, f banking.Filter) ([
 		page = 1
 	}
 	var rows []bankTransactionModel
-	if err := q.Order("booking_date DESC, created_at DESC, id").Limit(per).Offset((page - 1) * per).Find(&rows).Error; err != nil {
+	if err := q.Select(transactionColumns).Order("booking_date DESC, created_at DESC, id").Limit(per).Offset((page - 1) * per).Find(&rows).Error; err != nil {
 		return nil, 0, fmt.Errorf("bankingRepo.ListTransactions: %w", err)
 	}
 	out := make([]banking.Transaction, len(rows))
@@ -376,7 +388,7 @@ func (r *BankingRepo) GetTransaction(ctx context.Context, id string) (*banking.T
 		return nil, err
 	}
 	var m bankTransactionModel
-	if err := tx.Where("id = ?", id).Take(&m).Error; err != nil {
+	if err := tx.Select(transactionColumns).Where("id = ?", id).Take(&m).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, banking.ErrTransactionNotFound
 		}
@@ -432,14 +444,14 @@ func (r *BankingRepo) DeleteTransaction(ctx context.Context, id string) error {
 	return nil
 }
 
-func (r *BankingRepo) AddImported(ctx context.Context, imp *banking.Import, ts []banking.Transaction) (int, error) {
+func (r *BankingRepo) AddImported(ctx context.Context, imp *banking.Import, ts []banking.Transaction) ([]banking.Transaction, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	im := bankImportModel{TenantID: imp.TenantID, AccountID: imp.AccountID, Format: imp.Format, FileName: imp.FileName, CreatedBy: imp.CreatedBy, CreatedAt: imp.CreatedAt}
 	if err := tx.Create(&im).Error; err != nil {
-		return 0, bankingWriteErr("AddImported import", err)
+		return nil, bankingWriteErr("AddImported import", err)
 	}
 	imp.ID = im.ID
 	added := 0
@@ -455,15 +467,25 @@ func (r *BankingRepo) AddImported(ctx context.Context, imp *banking.Import, ts [
 			DoNothing:   true,
 		}).CreateInBatches(&rows, 500)
 		if res.Error != nil {
-			return 0, bankingWriteErr("AddImported transactions", res.Error)
+			return nil, bankingWriteErr("AddImported transactions", res.Error)
 		}
 		added = int(res.RowsAffected)
 	}
 	imp.Added, imp.Skipped = added, len(ts)-added
 	if err := tx.Model(&bankImportModel{}).Where("id = ?", im.ID).Updates(map[string]any{"added": imp.Added, "skipped": imp.Skipped}).Error; err != nil {
-		return 0, fmt.Errorf("bankingRepo.AddImported counts: %w", err)
+		return nil, fmt.Errorf("bankingRepo.AddImported counts: %w", err)
 	}
-	return added, nil
+	// A row already on the account keeps its own import, so the rows of
+	// this import are exactly the ones added.
+	var rows []bankTransactionModel
+	if err := tx.Select(transactionColumns).Where("import_id = ?", im.ID).Order("booking_date, id").Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("bankingRepo.AddImported read: %w", err)
+	}
+	out := make([]banking.Transaction, len(rows))
+	for i, m := range rows {
+		out[i] = transactionFromModel(m)
+	}
+	return out, nil
 }
 
 func (r *BankingRepo) ListImports(ctx context.Context, accountID string, limit int) ([]banking.Import, error) {
@@ -505,7 +527,7 @@ func (r *BankingRepo) DeleteImport(ctx context.Context, id string) error {
 		return err
 	}
 	var used int64
-	if err := tx.Model(&bankTransactionModel{}).Where("import_id = ? AND processed", id).Count(&used).Error; err != nil {
+	if err := tx.Model(&bankTransactionModel{}).Where("import_id = ? AND "+linkedSQL+" <> 0", id).Count(&used).Error; err != nil {
 		return fmt.Errorf("bankingRepo.DeleteImport: %w", err)
 	}
 	if used > 0 {
@@ -583,13 +605,13 @@ func accountFromModel(m financialAccountModel) banking.Account {
 func transactionToModel(t *banking.Transaction) bankTransactionModel {
 	return bankTransactionModel{ID: t.ID, TenantID: t.TenantID, AccountID: t.AccountID, BookingDate: t.BookingDate, ValueDate: t.ValueDate,
 		AmountMinor: t.AmountMinor, CounterpartyName: t.CounterpartyName, CounterpartyIBAN: t.CounterpartyIBAN, Description: t.Description,
-		BankReference: t.BankReference, Source: string(t.Source), ImportID: t.ImportID, DedupeKey: t.DedupeKey, Processed: t.Processed,
+		BankReference: t.BankReference, Source: string(t.Source), ImportID: t.ImportID, DedupeKey: t.DedupeKey,
 		CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt}
 }
 
 func transactionFromModel(m bankTransactionModel) banking.Transaction {
 	return banking.Transaction{ID: m.ID, TenantID: m.TenantID, AccountID: m.AccountID, BookingDate: m.BookingDate, ValueDate: m.ValueDate,
 		AmountMinor: m.AmountMinor, CounterpartyName: m.CounterpartyName, CounterpartyIBAN: m.CounterpartyIBAN, Description: m.Description,
-		BankReference: m.BankReference, Source: banking.Source(m.Source), ImportID: m.ImportID, DedupeKey: m.DedupeKey, Processed: m.Processed,
+		BankReference: m.BankReference, Source: banking.Source(m.Source), ImportID: m.ImportID, DedupeKey: m.DedupeKey, LinkedMinor: m.LinkedMinor,
 		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt}
 }

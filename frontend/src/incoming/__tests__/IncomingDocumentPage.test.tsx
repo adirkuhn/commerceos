@@ -69,7 +69,7 @@ describe('IncomingDocumentPage', () => {
     vi.mocked(api.getIncoming).mockResolvedValue(incomingDoc())
     const booked = incomingDoc({ status: 'booked', settlement: { paid_minor: 0, balance_minor: 2420, state: 'open' } })
     vi.mocked(api.bookIncoming).mockResolvedValue(booked)
-    vi.mocked(api.recordIncomingPayment).mockResolvedValue({ ...booked, payments: [{ id: 'p1', paid_on: '2026-03-05', amount_minor: 2420, note: '' }], settlement: { paid_minor: 2420, balance_minor: 0, state: 'paid' } })
+    vi.mocked(api.recordIncomingPayment).mockResolvedValue({ ...booked, payments: [{ id: 'p1', paid_on: '2026-03-05', amount_minor: 2420, note: '', bank_transaction_id: null, bank_link: '' }], settlement: { paid_minor: 2420, balance_minor: 0, state: 'paid' } })
     page()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Book' }))

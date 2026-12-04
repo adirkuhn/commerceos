@@ -2,8 +2,8 @@ import { codedRequest } from '../settings/codedRequest'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import type {
-  BankAccount, BankAccountInput, BankImport, BankTransaction, BankTransactionInput, CsvMapping, ImportPreview,
-  TransactionFilter, TransactionPage,
+  BankAccount, BankAccountInput, BankImport, BankRule, BankRuleInput, BankTransaction, BankTransactionInput, CsvMapping,
+  ImportPreview, LinkInput, Matches, PaidLink, Payout, Suggestions, TransactionFilter, TransactionPage,
 } from './types'
 
 const api = () => appEnv().VITE_API_BASE_URL
@@ -87,4 +87,56 @@ export function previewStatement(token: string, file: File, accountId: string): 
 /** Reads a statement into the account it names, or into accountId. */
 export function importStatement(token: string, file: File, accountId: string): Promise<BankImport[]> {
   return formRequest<BankImport[]>(`${api()}/bank-imports`, token, file, accountId)
+}
+
+export function getTransaction(token: string, id: string): Promise<BankTransaction> {
+  return codedRequest<BankTransaction>('GET', transaction(id), token)
+}
+
+export function getMatches(token: string, id: string): Promise<Matches> {
+  return codedRequest<Matches>('GET', `${transaction(id)}/matches`, token)
+}
+
+/** Matches (part of) a transaction; without an amount as much as fits. */
+export function linkTransaction(token: string, id: string, input: LinkInput): Promise<Matches> {
+  return codedRequest<Matches>('POST', `${transaction(id)}/matches`, token, input)
+}
+
+/** Undoes a match with an invoice or document: the payment it made goes. */
+export function unlinkPayment(token: string, id: string, paymentId: string): Promise<Matches> {
+  return codedRequest<Matches>('DELETE', `${transaction(id)}/matches/payments/${encodeURIComponent(paymentId)}`, token)
+}
+
+export function unlinkAllocation(token: string, id: string, allocationId: string): Promise<Matches> {
+  return codedRequest<Matches>('DELETE', `${transaction(id)}/matches/allocations/${encodeURIComponent(allocationId)}`, token)
+}
+
+export function getSuggestions(token: string, id: string): Promise<Suggestions> {
+  return codedRequest<Suggestions>('GET', `${transaction(id)}/suggestions`, token)
+}
+
+export function getPayout(token: string, id: string, providerAccountId: string): Promise<Payout> {
+  return codedRequest<Payout>('GET', `${transaction(id)}/payout?account_id=${encodeURIComponent(providerAccountId)}`, token)
+}
+
+/** Which bank transaction made each payment; payments typed in are left out. */
+export function listPaidLinks(token: string, paymentIds: string[]): Promise<PaidLink[]> {
+  if (paymentIds.length === 0) return Promise.resolve([])
+  return codedRequest<PaidLink[]>('GET', `${api()}/bank-paid-links?payment_ids=${encodeURIComponent(paymentIds.join(','))}`, token)
+}
+
+export function listRules(token: string): Promise<BankRule[]> {
+  return codedRequest<BankRule[]>('GET', `${api()}/bank-rules`, token)
+}
+
+export function createRule(token: string, input: BankRuleInput): Promise<BankRule> {
+  return codedRequest<BankRule>('POST', `${api()}/bank-rules`, token, input)
+}
+
+export function updateRule(token: string, id: string, input: BankRuleInput): Promise<BankRule> {
+  return codedRequest<BankRule>('PUT', `${api()}/bank-rules/${encodeURIComponent(id)}`, token, input)
+}
+
+export function deleteRule(token: string, id: string): Promise<void> {
+  return codedRequest<void>('DELETE', `${api()}/bank-rules/${encodeURIComponent(id)}`, token)
 }

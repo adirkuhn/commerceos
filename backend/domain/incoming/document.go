@@ -110,7 +110,11 @@ type Payment struct {
 	PaidOn      time.Time
 	AmountMinor int64
 	Note        string
-	CreatedAt   time.Time
+	// BankTransactionID is the bank transaction the payment was matched
+	// from (nil for one typed in); BankLink says how: "manual" or "rule".
+	BankTransactionID *string
+	BankLink          string
+	CreatedAt         time.Time
 }
 
 // Attachment is a file of a document. One from a purchase order's

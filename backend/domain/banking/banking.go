@@ -46,6 +46,7 @@ var (
 	ErrCurrencyMismatch    = errs.New("BANK_IMPORT_CURRENCY_MISMATCH", "the file holds transactions in another currency than the account's")
 	ErrNothingToImport     = errs.New("BANK_IMPORT_EMPTY", "the file holds no transactions")
 	ErrImportNotFound      = errs.New("BANK_IMPORT_NOT_FOUND", "import not found")
+	ErrTransactionMatched  = errs.New("BANK_TRANSACTION_MATCHED", "a matched transaction cannot be changed or deleted; undo its matches first")
 	ErrImportInUse         = errs.New("BANK_IMPORT_IN_USE", "some of this import's transactions are already dealt with; it cannot be undone")
 )
 
@@ -184,9 +185,11 @@ type Transaction struct {
 	// DedupeKey finds a row a statement already brought in; "" for one
 	// typed in by hand.
 	DedupeKey string
-	Processed bool
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	// LinkedMinor is how much of the amount is matched (with its sign),
+	// worked out from the payments and allocations that point at it.
+	LinkedMinor int64
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 // TransactionInput is a transaction typed in by hand.
@@ -301,11 +304,28 @@ type Filter struct {
 	AccountID string
 	From, To  *time.Time
 	// Direction is "in", "out" or "" for both.
-	Direction   string
-	Text        string
-	Unprocessed bool
-	Page        int
-	PerPage     int
+	Direction string
+	Text      string
+	// State narrows to unmatched, partly or matched transactions; "open"
+	// is any not fully matched.
+	State   string
+	Page    int
+	PerPage int
+}
+
+// State is how far the transaction is matched.
+func (t Transaction) State() MatchState { return State(t.AmountMinor, t.LinkedMinor) }
+
+// OpenMinor is what is still to be matched, with the transaction's sign.
+func (t Transaction) OpenMinor() int64 { return t.AmountMinor - t.LinkedMinor }
+
+// CheckChange refuses changing or deleting a matched transaction: undo
+// its matches first.
+func (t Transaction) CheckChange() error {
+	if t.LinkedMinor != 0 {
+		return ErrTransactionMatched
+	}
+	return nil
 }
 
 // Repository keeps accounts, transactions, imports and CSV mappings.
@@ -330,13 +350,13 @@ type Repository interface {
 	UpdateTransaction(ctx context.Context, t *Transaction) error
 	DeleteTransaction(ctx context.Context, id string) error
 	// AddImported writes the import and those of its transactions not
-	// already on the account, and returns how many were added.
-	AddImported(ctx context.Context, imp *Import, ts []Transaction) (int, error)
+	// already on the account, and returns those it added.
+	AddImported(ctx context.Context, imp *Import, ts []Transaction) ([]Transaction, error)
 	ListImports(ctx context.Context, accountID string, limit int) ([]Import, error)
 	// GetImport finds an import by id.
 	GetImport(ctx context.Context, id string) (*Import, error)
 	// DeleteImport removes an import with the transactions it brought in;
-	// ErrImportInUse when one of them is processed.
+	// ErrImportInUse when one of them is matched.
 	DeleteImport(ctx context.Context, id string) error
 
 	// Mapping is nil when the account has none.

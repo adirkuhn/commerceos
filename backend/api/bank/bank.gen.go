@@ -44,6 +44,114 @@ func (e AccountKind) Valid() bool {
 	}
 }
 
+// Defines values for BankLinkedPaymentKind.
+const (
+	BankLinkedPaymentKindIncoming BankLinkedPaymentKind = "incoming"
+	BankLinkedPaymentKindInvoice  BankLinkedPaymentKind = "invoice"
+)
+
+// Valid indicates whether the value is a known member of the BankLinkedPaymentKind enum.
+func (e BankLinkedPaymentKind) Valid() bool {
+	switch e {
+	case BankLinkedPaymentKindIncoming:
+		return true
+	case BankLinkedPaymentKindInvoice:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BankRuleDirection.
+const (
+	BankRuleDirectionEmpty BankRuleDirection = ""
+	BankRuleDirectionIn    BankRuleDirection = "in"
+	BankRuleDirectionOut   BankRuleDirection = "out"
+)
+
+// Valid indicates whether the value is a known member of the BankRuleDirection enum.
+func (e BankRuleDirection) Valid() bool {
+	switch e {
+	case BankRuleDirectionEmpty:
+		return true
+	case BankRuleDirectionIn:
+		return true
+	case BankRuleDirectionOut:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BankRuleInputDirection.
+const (
+	BankRuleInputDirectionEmpty BankRuleInputDirection = ""
+	BankRuleInputDirectionIn    BankRuleInputDirection = "in"
+	BankRuleInputDirectionOut   BankRuleInputDirection = "out"
+)
+
+// Valid indicates whether the value is a known member of the BankRuleInputDirection enum.
+func (e BankRuleInputDirection) Valid() bool {
+	switch e {
+	case BankRuleInputDirectionEmpty:
+		return true
+	case BankRuleInputDirectionIn:
+		return true
+	case BankRuleInputDirectionOut:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BankSuggestionKind.
+const (
+	BankSuggestionKindIncoming BankSuggestionKind = "incoming"
+	BankSuggestionKindInvoice  BankSuggestionKind = "invoice"
+)
+
+// Valid indicates whether the value is a known member of the BankSuggestionKind enum.
+func (e BankSuggestionKind) Valid() bool {
+	switch e {
+	case BankSuggestionKindIncoming:
+		return true
+	case BankSuggestionKindInvoice:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BankSuggestionReasons.
+const (
+	Amount BankSuggestionReasons = "amount"
+	Date   BankSuggestionReasons = "date"
+	Iban   BankSuggestionReasons = "iban"
+	Name   BankSuggestionReasons = "name"
+	Number BankSuggestionReasons = "number"
+	Rf     BankSuggestionReasons = "rf"
+)
+
+// Valid indicates whether the value is a known member of the BankSuggestionReasons enum.
+func (e BankSuggestionReasons) Valid() bool {
+	switch e {
+	case Amount:
+		return true
+	case Date:
+		return true
+	case Iban:
+		return true
+	case Name:
+		return true
+	case Number:
+		return true
+	case Rf:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CsvMappingDelimiter.
 const (
 	CsvMappingDelimiterComma     CsvMappingDelimiter = "comma"
@@ -149,6 +257,48 @@ func (e ImportPreviewDelimiter) Valid() bool {
 	}
 }
 
+// Defines values for LinkVia.
+const (
+	LinkViaAuto   LinkVia = "auto"
+	LinkViaManual LinkVia = "manual"
+	LinkViaRule   LinkVia = "rule"
+)
+
+// Valid indicates whether the value is a known member of the LinkVia enum.
+func (e LinkVia) Valid() bool {
+	switch e {
+	case LinkViaAuto:
+		return true
+	case LinkViaManual:
+		return true
+	case LinkViaRule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MatchState.
+const (
+	MatchStateMatched   MatchState = "matched"
+	MatchStatePartly    MatchState = "partly"
+	MatchStateUnmatched MatchState = "unmatched"
+)
+
+// Valid indicates whether the value is a known member of the MatchState enum.
+func (e MatchState) Valid() bool {
+	switch e {
+	case MatchStateMatched:
+		return true
+	case MatchStatePartly:
+		return true
+	case MatchStateUnmatched:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Provider.
 const (
 	ProviderEmpty   Provider = ""
@@ -178,19 +328,19 @@ func (e Provider) Valid() bool {
 
 // Defines values for Source.
 const (
-	Api    Source = "api"
-	File   Source = "file"
-	Manual Source = "manual"
+	SourceApi    Source = "api"
+	SourceFile   Source = "file"
+	SourceManual Source = "manual"
 )
 
 // Valid indicates whether the value is a known member of the Source enum.
 func (e Source) Valid() bool {
 	switch e {
-	case Api:
+	case SourceApi:
 		return true
-	case File:
+	case SourceFile:
 		return true
-	case Manual:
+	case SourceManual:
 		return true
 	default:
 		return false
@@ -199,16 +349,40 @@ func (e Source) Valid() bool {
 
 // Defines values for ListBankTransactionsParamsDirection.
 const (
-	In  ListBankTransactionsParamsDirection = "in"
-	Out ListBankTransactionsParamsDirection = "out"
+	ListBankTransactionsParamsDirectionIn  ListBankTransactionsParamsDirection = "in"
+	ListBankTransactionsParamsDirectionOut ListBankTransactionsParamsDirection = "out"
 )
 
 // Valid indicates whether the value is a known member of the ListBankTransactionsParamsDirection enum.
 func (e ListBankTransactionsParamsDirection) Valid() bool {
 	switch e {
-	case In:
+	case ListBankTransactionsParamsDirectionIn:
 		return true
-	case Out:
+	case ListBankTransactionsParamsDirectionOut:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListBankTransactionsParamsState.
+const (
+	ListBankTransactionsParamsStateMatched   ListBankTransactionsParamsState = "matched"
+	ListBankTransactionsParamsStateOpen      ListBankTransactionsParamsState = "open"
+	ListBankTransactionsParamsStatePartly    ListBankTransactionsParamsState = "partly"
+	ListBankTransactionsParamsStateUnmatched ListBankTransactionsParamsState = "unmatched"
+)
+
+// Valid indicates whether the value is a known member of the ListBankTransactionsParamsState enum.
+func (e ListBankTransactionsParamsState) Valid() bool {
+	switch e {
+	case ListBankTransactionsParamsStateMatched:
+		return true
+	case ListBankTransactionsParamsStateOpen:
+		return true
+	case ListBankTransactionsParamsStatePartly:
+		return true
+	case ListBankTransactionsParamsStateUnmatched:
 		return true
 	default:
 		return false
@@ -271,6 +445,26 @@ type BankAccountResponse struct {
 	Data BankAccount `json:"data"`
 }
 
+// BankAllocation defines model for BankAllocation.
+type BankAllocation struct {
+	AmountMinor      int64     `json:"amount_minor"`
+	CounterAccountId *string   `json:"counter_account_id"`
+	CreatedAt        time.Time `json:"created_at"`
+	Id               string    `json:"id"`
+	LedgerAccountId  *string   `json:"ledger_account_id"`
+	Note             string    `json:"note"`
+	RuleId           *string   `json:"rule_id"`
+
+	// Via how the match was made -- by hand, automatically by the RF reference, or by a rule
+	Via LinkVia `json:"via"`
+}
+
+// BankCategoryUse defines model for BankCategoryUse.
+type BankCategoryUse struct {
+	LedgerAccountId string `json:"ledger_account_id"`
+	Times           int    `json:"times"`
+}
+
 // BankImport defines model for BankImport.
 type BankImport struct {
 	AccountId string       `json:"account_id"`
@@ -289,6 +483,182 @@ type BankImportListResponse struct {
 	Data []BankImport `json:"data"`
 }
 
+// BankLinkInput defines model for BankLinkInput.
+type BankLinkInput struct {
+	// AmountMinor with the transaction's sign; for an invoice or document what it pays, positive; 0 or left out: as much as fits
+	AmountMinor *int64 `json:"amount_minor,omitempty"`
+
+	// CounterAccountId another account of the shop the money moved from or to
+	CounterAccountId   *string `json:"counter_account_id,omitempty"`
+	IncomingDocumentId *string `json:"incoming_document_id,omitempty"`
+	InvoiceId          *string `json:"invoice_id,omitempty"`
+	LedgerAccountId    *string `json:"ledger_account_id,omitempty"`
+	Note               *string `json:"note,omitempty"`
+}
+
+// BankLinkedPayment defines model for BankLinkedPayment.
+type BankLinkedPayment struct {
+	// AmountMinor with the transaction's sign
+	AmountMinor int64                 `json:"amount_minor"`
+	Kind        BankLinkedPaymentKind `json:"kind"`
+
+	// Label the invoice's number, the document's reference
+	Label     string `json:"label"`
+	PaymentId string `json:"payment_id"`
+
+	// TargetId the sales invoice or incoming document
+	TargetId string `json:"target_id"`
+
+	// Via how the match was made -- by hand, automatically by the RF reference, or by a rule
+	Via LinkVia `json:"via"`
+}
+
+// BankLinkedPaymentKind defines model for BankLinkedPayment.Kind.
+type BankLinkedPaymentKind string
+
+// BankMatches defines model for BankMatches.
+type BankMatches struct {
+	Allocations []BankAllocation    `json:"allocations"`
+	Payments    []BankLinkedPayment `json:"payments"`
+	Transaction BankTransaction     `json:"transaction"`
+}
+
+// BankMatchesResponse defines model for BankMatchesResponse.
+type BankMatchesResponse struct {
+	Data BankMatches `json:"data"`
+}
+
+// BankPaidLink defines model for BankPaidLink.
+type BankPaidLink struct {
+	AccountId     string             `json:"account_id"`
+	AccountName   string             `json:"account_name"`
+	BookingDate   openapi_types.Date `json:"booking_date"`
+	PaymentId     string             `json:"payment_id"`
+	TransactionId string             `json:"transaction_id"`
+}
+
+// BankPaidLinkListResponse defines model for BankPaidLinkListResponse.
+type BankPaidLinkListResponse struct {
+	Data []BankPaidLink `json:"data"`
+}
+
+// BankPayout defines model for BankPayout.
+type BankPayout struct {
+	// FeeMinor the orders' gross less the payout; what the provider likely kept
+	FeeMinor int64 `json:"fee_minor"`
+
+	// From the previous payout's date; orders after it count
+	From       *openapi_types.Date `json:"from"`
+	GrossMinor int64               `json:"gross_minor"`
+	Orders     []BankProviderOrder `json:"orders"`
+	To         openapi_types.Date  `json:"to"`
+}
+
+// BankPayoutResponse defines model for BankPayoutResponse.
+type BankPayoutResponse struct {
+	Data BankPayout `json:"data"`
+}
+
+// BankProviderOrder defines model for BankProviderOrder.
+type BankProviderOrder struct {
+	Currency   string    `json:"currency"`
+	Number     string    `json:"number"`
+	OrderId    string    `json:"order_id"`
+	PaidAt     time.Time `json:"paid_at"`
+	TotalMinor int64     `json:"total_minor"`
+}
+
+// BankRule defines model for BankRule.
+type BankRule struct {
+	Active               bool              `json:"active"`
+	Auto                 bool              `json:"auto"`
+	CounterAccountId     *string           `json:"counter_account_id"`
+	CounterpartyContains string            `json:"counterparty_contains"`
+	CounterpartyIban     string            `json:"counterparty_iban"`
+	DescriptionContains  string            `json:"description_contains"`
+	Direction            BankRuleDirection `json:"direction"`
+	Id                   string            `json:"id"`
+	LedgerAccountId      *string           `json:"ledger_account_id"`
+	MaxAmountMinor       *int64            `json:"max_amount_minor"`
+	MinAmountMinor       *int64            `json:"min_amount_minor"`
+	Name                 string            `json:"name"`
+	Position             int               `json:"position"`
+}
+
+// BankRuleDirection defines model for BankRule.Direction.
+type BankRuleDirection string
+
+// BankRuleInput defines model for BankRuleInput.
+type BankRuleInput struct {
+	Active bool `json:"active"`
+
+	// Auto book a fitting transaction by itself on import; else only suggest it
+	Auto                 bool                    `json:"auto"`
+	CounterAccountId     *string                 `json:"counter_account_id,omitempty"`
+	CounterpartyContains *string                 `json:"counterparty_contains,omitempty"`
+	CounterpartyIban     *string                 `json:"counterparty_iban,omitempty"`
+	DescriptionContains  *string                 `json:"description_contains,omitempty"`
+	Direction            *BankRuleInputDirection `json:"direction,omitempty"`
+	LedgerAccountId      *string                 `json:"ledger_account_id,omitempty"`
+	MaxAmountMinor       *int64                  `json:"max_amount_minor,omitempty"`
+	MinAmountMinor       *int64                  `json:"min_amount_minor,omitempty"`
+	Name                 string                  `json:"name"`
+	Position             *int                    `json:"position,omitempty"`
+}
+
+// BankRuleInputDirection defines model for BankRuleInput.Direction.
+type BankRuleInputDirection string
+
+// BankRuleListResponse defines model for BankRuleListResponse.
+type BankRuleListResponse struct {
+	Data []BankRule `json:"data"`
+}
+
+// BankRuleResponse defines model for BankRuleResponse.
+type BankRuleResponse struct {
+	Data BankRule `json:"data"`
+}
+
+// BankSuggestion defines model for BankSuggestion.
+type BankSuggestion struct {
+	Currency string              `json:"currency"`
+	DueDate  *openapi_types.Date `json:"due_date"`
+	Id       string              `json:"id"`
+	Kind     BankSuggestionKind  `json:"kind"`
+	Number   string              `json:"number"`
+
+	// OpenMinor still to be paid
+	OpenMinor int64                   `json:"open_minor"`
+	PartyName string                  `json:"party_name"`
+	Reasons   []BankSuggestionReasons `json:"reasons"`
+	Reference string                  `json:"reference"`
+	Score     int                     `json:"score"`
+}
+
+// BankSuggestionKind defines model for BankSuggestion.Kind.
+type BankSuggestionKind string
+
+// BankSuggestionReasons defines model for BankSuggestion.Reasons.
+type BankSuggestionReasons string
+
+// BankSuggestions defines model for BankSuggestions.
+type BankSuggestions struct {
+	// Categories categories earlier transactions of the same counterparty were booked on
+	Categories []BankCategoryUse `json:"categories"`
+	Documents  []BankSuggestion  `json:"documents"`
+
+	// Providers payment provider accounts money coming in might be a payout of
+	Providers []BankAccount `json:"providers"`
+
+	// Rule the shop's rule that fits
+	Rule *BankRule `json:"rule"`
+}
+
+// BankSuggestionsResponse defines model for BankSuggestionsResponse.
+type BankSuggestionsResponse struct {
+	Data BankSuggestions `json:"data"`
+}
+
 // BankTransaction defines model for BankTransaction.
 type BankTransaction struct {
 	AccountId        string             `json:"account_id"`
@@ -300,12 +670,15 @@ type BankTransaction struct {
 	CreatedAt        time.Time          `json:"created_at"`
 
 	// Currency the account's
-	Currency    string              `json:"currency"`
-	Description string              `json:"description"`
-	Id          string              `json:"id"`
-	ImportId    *string             `json:"import_id"`
-	Processed   bool                `json:"processed"`
+	Currency    string  `json:"currency"`
+	Description string  `json:"description"`
+	Id          string  `json:"id"`
+	ImportId    *string `json:"import_id"`
+
+	// LinkedMinor how much is matched, with the amount's sign
+	LinkedMinor int64               `json:"linked_minor"`
 	Source      Source              `json:"source"`
+	State       MatchState          `json:"state"`
 	ValueDate   *openapi_types.Date `json:"value_date"`
 }
 
@@ -404,6 +777,12 @@ type ImportPreviewResponse struct {
 	Data ImportPreview `json:"data"`
 }
 
+// LinkVia how the match was made -- by hand, automatically by the RF reference, or by a rule
+type LinkVia string
+
+// MatchState defines model for MatchState.
+type MatchState string
+
 // Provider a payment provider account's provider; empty for the other kinds
 type Provider string
 
@@ -413,6 +792,12 @@ type Source string
 // Error defines model for Error.
 type Error = ErrorResponse
 
+// ListBankPaidLinksParams defines parameters for ListBankPaidLinks.
+type ListBankPaidLinksParams struct {
+	// PaymentIds comma separated
+	PaymentIds string `form:"payment_ids" json:"payment_ids"`
+}
+
 // ListBankTransactionsParams defines parameters for ListBankTransactions.
 type ListBankTransactionsParams struct {
 	AccountId *string                              `form:"account_id,omitempty" json:"account_id,omitempty"`
@@ -421,14 +806,25 @@ type ListBankTransactionsParams struct {
 	Direction *ListBankTransactionsParamsDirection `form:"direction,omitempty" json:"direction,omitempty"`
 
 	// Q words in the counterparty
-	Q           *string `form:"q,omitempty" json:"q,omitempty"`
-	Unprocessed *bool   `form:"unprocessed,omitempty" json:"unprocessed,omitempty"`
-	Page        *int    `form:"page,omitempty" json:"page,omitempty"`
-	PerPage     *int    `form:"per_page,omitempty" json:"per_page,omitempty"`
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// State open is any not fully matched
+	State   *ListBankTransactionsParamsState `form:"state,omitempty" json:"state,omitempty"`
+	Page    *int                             `form:"page,omitempty" json:"page,omitempty"`
+	PerPage *int                             `form:"per_page,omitempty" json:"per_page,omitempty"`
 }
 
 // ListBankTransactionsParamsDirection defines parameters for ListBankTransactions.
 type ListBankTransactionsParamsDirection string
+
+// ListBankTransactionsParamsState defines parameters for ListBankTransactions.
+type ListBankTransactionsParamsState string
+
+// GetBankPayoutParams defines parameters for GetBankPayout.
+type GetBankPayoutParams struct {
+	// AccountId the payment provider account it is paid out from
+	AccountId string `form:"account_id" json:"account_id"`
+}
 
 // CreateBankAccountJSONRequestBody defines body for CreateBankAccount for application/json ContentType.
 type CreateBankAccountJSONRequestBody = BankAccountInput
@@ -448,8 +844,17 @@ type ImportBankStatementMultipartRequestBody = ImportForm
 // PreviewBankStatementMultipartRequestBody defines body for PreviewBankStatement for multipart/form-data ContentType.
 type PreviewBankStatementMultipartRequestBody = ImportForm
 
+// CreateBankRuleJSONRequestBody defines body for CreateBankRule for application/json ContentType.
+type CreateBankRuleJSONRequestBody = BankRuleInput
+
+// UpdateBankRuleJSONRequestBody defines body for UpdateBankRule for application/json ContentType.
+type UpdateBankRuleJSONRequestBody = BankRuleInput
+
 // UpdateBankTransactionJSONRequestBody defines body for UpdateBankTransaction for application/json ContentType.
 type UpdateBankTransactionJSONRequestBody = BankTransactionInput
+
+// LinkBankTransactionJSONRequestBody defines body for LinkBankTransaction for application/json ContentType.
+type LinkBankTransactionJSONRequestBody = BankLinkInput
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -489,6 +894,21 @@ type ServerInterface interface {
 	// UndoBankImport Undo an import -- its transactions go (409 BANK_IMPORT_IN_USE once one is dealt with)
 	// (DELETE /bank-imports/{id})
 	UndoBankImport(c *gin.Context, id string)
+	// ListBankPaidLinks Which bank transaction made each of the given payments (of sales invoices or incoming documents)
+	// (GET /bank-paid-links)
+	ListBankPaidLinks(c *gin.Context, params ListBankPaidLinksParams)
+	// ListBankRules The shop's matching rules, in the order they are tried
+	// (GET /bank-rules)
+	ListBankRules(c *gin.Context)
+
+	// (POST /bank-rules)
+	CreateBankRule(c *gin.Context)
+
+	// (DELETE /bank-rules/{id})
+	DeleteBankRule(c *gin.Context, id string)
+
+	// (PUT /bank-rules/{id})
+	UpdateBankRule(c *gin.Context, id string)
 	// ListBankTransactions Transactions, newest first
 	// (GET /bank-transactions)
 	ListBankTransactions(c *gin.Context, params ListBankTransactionsParams)
@@ -501,6 +921,24 @@ type ServerInterface interface {
 	// UpdateBankTransaction Change a transaction typed in by hand (409 BANK_TRANSACTION_NOT_MANUAL for one read from a file)
 	// (PUT /bank-transactions/{id})
 	UpdateBankTransaction(c *gin.Context, id string)
+	// GetBankMatches What a transaction is matched with
+	// (GET /bank-transactions/{id}/matches)
+	GetBankMatches(c *gin.Context, id string)
+	// LinkBankTransaction Match (part of) a transaction with a sales invoice, an incoming document, a category or another account
+	// (POST /bank-transactions/{id}/matches)
+	LinkBankTransaction(c *gin.Context, id string)
+	// UnlinkBankAllocation Undo a match with a category or another account
+	// (DELETE /bank-transactions/{id}/matches/allocations/{allocationId})
+	UnlinkBankAllocation(c *gin.Context, id string, allocationId string)
+	// UnlinkBankPayment Undo a match with a sales invoice or incoming document; the payment it made is deleted
+	// (DELETE /bank-transactions/{id}/matches/payments/{paymentId})
+	UnlinkBankPayment(c *gin.Context, id string, paymentId string)
+	// GetBankPayout The orders a payout covers -- those paid through the provider since its previous payout -- and the fee kept
+	// (GET /bank-transactions/{id}/payout)
+	GetBankPayout(c *gin.Context, id string, params GetBankPayoutParams)
+	// SuggestBankMatches What the open part of a transaction might be matched with, best first, each with why
+	// (GET /bank-transactions/{id}/suggestions)
+	SuggestBankMatches(c *gin.Context, id string)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -764,6 +1202,109 @@ func (siw *ServerInterfaceWrapper) UndoBankImport(c *gin.Context) {
 	siw.Handler.UndoBankImport(c, id)
 }
 
+// ListBankPaidLinks operation middleware
+func (siw *ServerInterfaceWrapper) ListBankPaidLinks(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListBankPaidLinksParams
+
+	// ------------- Required query parameter "payment_ids" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "payment_ids", c.Request.URL.Query(), &params.PaymentIds, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter payment_ids: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListBankPaidLinks(c, params)
+}
+
+// ListBankRules operation middleware
+func (siw *ServerInterfaceWrapper) ListBankRules(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListBankRules(c)
+}
+
+// CreateBankRule operation middleware
+func (siw *ServerInterfaceWrapper) CreateBankRule(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CreateBankRule(c)
+}
+
+// DeleteBankRule operation middleware
+func (siw *ServerInterfaceWrapper) DeleteBankRule(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeleteBankRule(c, id)
+}
+
+// UpdateBankRule operation middleware
+func (siw *ServerInterfaceWrapper) UpdateBankRule(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.UpdateBankRule(c, id)
+}
+
 // ListBankTransactions operation middleware
 func (siw *ServerInterfaceWrapper) ListBankTransactions(c *gin.Context) {
 
@@ -813,11 +1354,11 @@ func (siw *ServerInterfaceWrapper) ListBankTransactions(c *gin.Context) {
 		return
 	}
 
-	// ------------- Optional query parameter "unprocessed" -------------
+	// ------------- Optional query parameter "state" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "unprocessed", c.Request.URL.Query(), &params.Unprocessed, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", c.Request.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter unprocessed: %w", err), http.StatusBadRequest)
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter state: %w", err), http.StatusBadRequest)
 		return
 	}
 
@@ -922,6 +1463,185 @@ func (siw *ServerInterfaceWrapper) UpdateBankTransaction(c *gin.Context) {
 	siw.Handler.UpdateBankTransaction(c, id)
 }
 
+// GetBankMatches operation middleware
+func (siw *ServerInterfaceWrapper) GetBankMatches(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetBankMatches(c, id)
+}
+
+// LinkBankTransaction operation middleware
+func (siw *ServerInterfaceWrapper) LinkBankTransaction(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.LinkBankTransaction(c, id)
+}
+
+// UnlinkBankAllocation operation middleware
+func (siw *ServerInterfaceWrapper) UnlinkBankAllocation(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "allocationId" -------------
+	var allocationId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "allocationId", c.Param("allocationId"), &allocationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter allocationId: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.UnlinkBankAllocation(c, id, allocationId)
+}
+
+// UnlinkBankPayment operation middleware
+func (siw *ServerInterfaceWrapper) UnlinkBankPayment(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "paymentId" -------------
+	var paymentId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "paymentId", c.Param("paymentId"), &paymentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter paymentId: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.UnlinkBankPayment(c, id, paymentId)
+}
+
+// GetBankPayout operation middleware
+func (siw *ServerInterfaceWrapper) GetBankPayout(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetBankPayoutParams
+
+	// ------------- Required query parameter "account_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "account_id", c.Request.URL.Query(), &params.AccountId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter account_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetBankPayout(c, id, params)
+}
+
+// SuggestBankMatches operation middleware
+func (siw *ServerInterfaceWrapper) SuggestBankMatches(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SuggestBankMatches(c, id)
+}
+
 // GinServerOptions provides options for the Gin server.
 type GinServerOptions struct {
 	BaseURL      string
@@ -965,6 +1685,17 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/bank-imports", wrapper.ImportBankStatement)
 	router.DELETE(options.BaseURL+"/bank-imports/:id", wrapper.UndoBankImport)
 	router.POST(options.BaseURL+"/bank-imports/preview", wrapper.PreviewBankStatement)
+	router.GET(options.BaseURL+"/bank-transactions/:id/matches", wrapper.GetBankMatches)
+	router.POST(options.BaseURL+"/bank-transactions/:id/matches", wrapper.LinkBankTransaction)
+	router.DELETE(options.BaseURL+"/bank-transactions/:id/matches/payments/:paymentId", wrapper.UnlinkBankPayment)
+	router.DELETE(options.BaseURL+"/bank-transactions/:id/matches/allocations/:allocationId", wrapper.UnlinkBankAllocation)
+	router.GET(options.BaseURL+"/bank-transactions/:id/suggestions", wrapper.SuggestBankMatches)
+	router.GET(options.BaseURL+"/bank-transactions/:id/payout", wrapper.GetBankPayout)
+	router.GET(options.BaseURL+"/bank-paid-links", wrapper.ListBankPaidLinks)
+	router.GET(options.BaseURL+"/bank-rules", wrapper.ListBankRules)
+	router.POST(options.BaseURL+"/bank-rules", wrapper.CreateBankRule)
+	router.DELETE(options.BaseURL+"/bank-rules/:id", wrapper.DeleteBankRule)
+	router.PUT(options.BaseURL+"/bank-rules/:id", wrapper.UpdateBankRule)
 }
 
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
@@ -972,56 +1703,85 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"1Fptb9u4sv4rhO4F2gBK7KTpxa3zyUnb3ZxtXtC4Zz/sKQxGGsfciKRKUskaC//3gyEpm5Tkl6RJtv3k",
-	"F5HUcGaemWeG/DvJJC+lAGF0Mvg7UaBLKTTYHx+Ukgq/ZFIYEAa/0rIsWEYNk6L3p5YC/9PZFDjFb/+r",
-	"YJIMkv/pLVftuae6Z1f77NdP5vN5muSgM8VKXCwZJGBfh//7KbjiMMtkJcxvTOT4E0TFk8EfyTUVt0ma",
-	"ZFRP7YfKkzQp6YyDMONSyTuWg0q+pomZlZAMEm0UEzfJPE2Oqbj1i+KCpZIlKMPcjmlm2B3gNz/vWsoC",
-	"qMCJ17SgIoMxZ8JpJZZeliCYuCF+GCmLShNaFMQoKjQuLIVO0mQiFacmGSRMmP87TBYSMmHgBhS+KVNA",
-	"DeRjaiVcTMipgV3DOCQd28oqpUBks0D25UN2TUX3g7zz71uv7XXmDA0zT5OCajNmvJTKrJNbVEVBrwtI",
-	"BkZV0LGPAvIbUGPqVh87AWNNmymQgn2rWL5LtQajiR9NmCFMk2spbyEnUhwRfB2phGEFwVnZlCo7RIMh",
-	"VbmNPIJy6NSRt/e45RZbGLiei5ppqWobqRYevsFIl/W4eZpEfrjcUSBWVeYP9Lt5mij4VjEFOaKSIQqt",
-	"xrwPBZJ6Lww8Na3htkqZDUV1OUcTlo1ttvwyAle042WskNd/QmYaseJUlNUDA0YIydiD35ACjAGlu5Bc",
-	"gzWeQgmGvNrTX2lyejw8PyKVYN8qIExY/9ZTWXYt+Qg8137P6V+fQNyYaTL4/37608Og4bCxr7Y9c4NT",
-	"fGLaLDJayzdyamxSZAa43iRimJbmi7dSpeisJbVdeINom8XaWpqHvP3UIq0LJ2E8bxmS5jnk3UHpMclw",
-	"wgoYr4zc9RrrVeB28tGNXZ0q9S0rS+jIUkreY/5XQPMZkQ6fXgsdYOgKpFGY80KHe6vVthQi0tZ6Ez2x",
-	"63q7f5fnjpaR++EOxO3Th0QfjKdjBRNAzHd7CjKJdQGqzcJQClAlVWY2Xsm6olEr3fR7WWCbNC2SR9fU",
-	"aPj2VNGnVvd0m4CdgdYR1oOMqWWlnCnW+duVGzVPkztaVPDY9LERcpH1o5c1/C3KHG3jdrlFrO+WMy5U",
-	"ESo4VN9WSA8AtYq+NGAT+0wpNcM0SDLKkWN0VS8Cbqgdcw/CEIkvQb13Au4F0RTQlrf9/mZ33zC+4SsN",
-	"z4i0uIUxnjj2hnGzFYDThINbL35LSW+gO+GWoMarnxppaNH1qKEiNy517wkWbaunK0V4qbfQ5ffznEh9",
-	"2+arE313RssSnaMFmxNZVFxoQhUQ55w5mSjJSf+IFEDvgFCS2TGIF3I/BccOMLOTKdVESAF7ZIQRm7u6",
-	"VhMpgGh2IyD3c1MiFaEkh2tmCBU5LqogZ8Y/3/uPcBGjDXc3wLo9E4xXPBn0V4bLkIqFSHv0IlbIR09H",
-	"yK2YvGLwdnTvPTWwJHtWq4+XETLGaTHOJHdtsXamy6FgnBlXutRNLTc+TTRwlsnCJgZDr9GMrITOblbg",
-	"eY8WFyProycvctajV0DyOka23EbSFGgOilgqbaQHD+aYFAO2e8dBP13rBU1ELxTftFPsLqFcsdetDweb",
-	"4xEtiotJMvhjvT8GAWb+tanGrcNU4NWBn81ms9ku57s58og8x6/4l/3R47znf3Dey/Pe4ske53v+B35w",
-	"nuedLhn3eVeqobGj1Ld/W+MzmXfzYw5ax2kqyNbtHNPSzbLAe3C1gZHaDjOES23Ifp+cHdfEp9m30YYa",
-	"4MiO7LSAQ10zQdVsY1fNTvu6dgexfTPKLUTMu8N+gmvdycKCJtN3nSZzC10quGNw32GyMFi1y4qTq38T",
-	"DSVV1EhFbirLUI8I8NLMyMRmqVsh7wVZQKsW1FLjB8e8x9XvnHbX6a4vLDWIRRu5rtoxF1O7Pe6hmHaE",
-	"8u7Q5RK60sZFLznxKxmJi63VzoL4Lb60VNDkeGuL7sXCYezzgc1rZbV3eaf4PpoV+9fW0esyaO81UeXP",
-	"ekjdAgw6o/VfoZLRHNJMQZFbJnId+yDqtYQIKfdSJmliZ3T64NWiUq3X8eDmVFSW+NKSdczEvTMxke0t",
-	"DXPOxK4UxYy8/tfvo5098vsUFHJFPZXlK024FDAjTA/IhAkqMkaLetOavI77w6k77qB6SgwrihTJIVU5",
-	"fjYV90rXR1Y7lkbixLCH7ntXPCUICkdk45CmyeuT4dlor//2oNd/+6bXf3uYkrPRu8N+Sj47jZLjSjMB",
-	"WiMGHHMVM4sHKTIgzGjPWh1rdl65g+NQfzlhglwjHkW+R4aIqLCzRpfIZZr4Xpij1dSRaqad8PSGMrFH",
-	"zgFybTf6caFJLvOqgJRAoYEc9g/J2cX7L58+jC8+ftwjQ+60bGXDKo9Ughl9hOqsa2RP1X2p7Ni3YQYT",
-	"RXIiOQeVwcUVwYqDDC9PkzS5A6Wd7ff3+nU/HN1mkLzZ6++9sdWTmVqU9dC6u7W58Z8bsCEQoWhPY0/z",
-	"ZJBgZRn0brX16eBE96Dff7Lz3FV98I6TXXnrjnUrzjHhDZKRP6x4pbuc+Z6ZKZqHqdo1tS1Mpe7Y8ont",
-	"g4QNaxddQJtjmc+eY7uumTKP45hnMQ117z/H+9ep2reFUF+H/XerFl1I6U7l7eiDg61HR7Yc5rnFWcOM",
-	"dlTstr2/WT73hAJcDyi25Xv7f9OWkUIP25HTrea3fPiQLT9AQdGWnZxh4EGXxWI+ipyvD/vvyPHw/Lfx",
-	"8OTk4sv5aPzr8Go8+jw8vxqejE4vzq9cTrpnGnZQoE5M/wJmrUb6L+1iiOaHqRrXQH7IwR56Yu3DbIOR",
-	"mml9YjxwHdgYUGkgeTOTfk0T39OM9fXFnun+qAHhJ7DWi0WOkykVNyGMjiwTQIZmqUjdVbd5d8L+spc6",
-	"LF2w1Dw66V8RbXqZvtvly07dOoQFJfczmq2jVfA0GAs1+6u8J9GJD8EKA/kW/IVU3POh10i93SUZS5eE",
-	"NESDsbHoxfB6WXVp/+nxGnZUXhapz2Xy74DeFRgy3cpJViLLHUxt5qKnftwzh8KOY+2nx9UoUldBtQlq",
-	"Ia+QlAi4B21c+f88UFphkuYVr2fB8AYWHh6nPF/ibR1t/gNsvOsUahMjfxFwj2alvRJGwxRZF9ABngME",
-	"11aNRQ/cHWvoiaxEjutg1Dg9Hp7X986wyD4iy6YpyaZSatCYqV9jJueVNoRTk00X4/0VNpd4rqWZ2iyP",
-	"dBh2sMi3zbIptS/GvBS3yYhY1PBLPPpDNZ/uffvt9eHBgSPhp2eXF59H4/MPH95fjc+Gl5en57/s7JHP",
-	"qy/qWJHqhoJlJO44z1X3MQJc/EG/uKojwlr/51VhWEmV6eGOdus22nbuF/Su/wHH3zLUCvAhkZTL/tzy",
-	"pPOeokepR+Bi/81LoOiz7Rg1el2ECSMjF2GGYCzVtqtlnwaHBy2s9cqgyd4ZSX2X9Ad1pKfL2d3t5dUp",
-	"+2WMfkVn5B6jzrJzeA0TqWpXxrjCzFHUzCeZ5OC7Vli/LNv+Hfbf1AL5InIZXKjbpv9RiVwKeMH2B8qI",
-	"VZtH9+6u3XbU+riRQffDB97T8/GXqw+uhLPBQZMcaOGaJzvPTJSa1GgtZR3Fd8i7xPpWgT2683JFF8dW",
-	"y5N2z54oyaN5G65GrVrHyKdYJWcKav62XKw+57DXwGRlug430qZr3kuV65olhNdHkjR+NToQ0oH6ENWL",
-	"8i0SIbikddB5qQvfEghA/MEPOsArrGYWdz3xJau2X4nwml3LlouTv1Xz/Y2n5cQcJrQqTDLYD24q7Hfd",
-	"VFixYH13qnPRt/3oMkR/wzu+PnMZtuqa21anAgHsmlVUJ5Af0FBuliU/blM5Iu3N469NXeK12+z/E+XP",
-	"T9Mt/pEL15/Eci/eOV6LlYCBBGcu4/OL0fhseP5l+MneDEAmsjzZdrRvx6lDg7qrPbBSRTJIerRkvbv9",
-	"ZP51/t8AAAD//w==",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

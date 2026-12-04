@@ -19,6 +19,8 @@ import (
 	"github.com/adirkuhn/commerceos/domain/bankfile"
 	"github.com/adirkuhn/commerceos/domain/banking"
 	"github.com/adirkuhn/commerceos/domain/errs"
+	"github.com/adirkuhn/commerceos/domain/incoming"
+	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 )
@@ -46,20 +48,31 @@ type service interface {
 const maxForm = bankfile.MaxSize + 1<<20
 
 type Handler struct {
-	svc service
+	svc   service
+	match matchService
 }
 
-func NewHandler(svc service) *Handler { return &Handler{svc: svc} }
+// NewHandler serves the API; svc also does the matching.
+func NewHandler(svc interface {
+	service
+	matchService
+}) *Handler {
+	return &Handler{svc: svc, match: svc}
+}
 
 // Register mounts the API on rg.
 func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer) {
-	svc := appbanking.NewService(db, repositories.NewBankingRepo(db), outbox)
+	repo := repositories.NewBankingRepo(db)
+	svc := appbanking.NewService(db, repo, outbox).
+		WithMatching(repo, repositories.NewInvoiceRepo(db), repositories.NewIncomingDocumentRepo(db))
 	genbank.RegisterHandlers(rg, NewHandler(svc))
 }
 
-var notFound = []error{banking.ErrNotFound, banking.ErrTransactionNotFound, banking.ErrImportNotFound}
+var notFound = []error{banking.ErrNotFound, banking.ErrTransactionNotFound, banking.ErrImportNotFound,
+	banking.ErrRuleNotFound, banking.ErrLinkNotFound, invoices.ErrNotFound, incoming.ErrNotFound}
 
-var conflict = []error{banking.ErrIBANTaken, banking.ErrHasTransactions, banking.ErrNotManual, banking.ErrCurrencyLocked, banking.ErrImportInUse}
+var conflict = []error{banking.ErrIBANTaken, banking.ErrHasTransactions, banking.ErrNotManual, banking.ErrCurrencyLocked,
+	banking.ErrImportInUse, banking.ErrTransactionMatched, banking.ErrRuleNameTaken}
 
 func fail(c *gin.Context, err error) {
 	is := func(list []error) bool {
@@ -199,8 +212,8 @@ func (h *Handler) ListBankTransactions(c *gin.Context, p genbank.ListBankTransac
 	if p.Direction != nil {
 		f.Direction = string(*p.Direction)
 	}
-	if p.Unprocessed != nil {
-		f.Unprocessed = *p.Unprocessed
+	if p.State != nil {
+		f.State = string(*p.State)
 	}
 	if p.Page != nil {
 		f.Page = *p.Page
@@ -403,7 +416,7 @@ func toTransaction(t banking.Transaction, currency string) genbank.BankTransacti
 		Id: t.ID, AccountId: t.AccountID, BookingDate: openapi_types.Date{Time: t.BookingDate}, ValueDate: date(t.ValueDate),
 		AmountMinor: t.AmountMinor, Currency: currency, CounterpartyName: t.CounterpartyName, CounterpartyIban: t.CounterpartyIBAN,
 		Description: t.Description, BankReference: t.BankReference, Source: genbank.Source(t.Source), ImportId: t.ImportID,
-		Processed: t.Processed, CreatedAt: t.CreatedAt,
+		LinkedMinor: t.LinkedMinor, State: genbank.MatchState(t.State()), CreatedAt: t.CreatedAt,
 	}
 }
 

@@ -8,6 +8,7 @@ import { formatMoney } from '../format/money'
 import { parseMinor } from '../invoices/numbers'
 import { deleteIncomingPayment, recordIncomingPayment } from './api'
 import type { IncomingDocument } from './types'
+import { PaidViaBank, usePaidLinks } from '../bank/PaidViaBank'
 
 function today(): string {
   const d = new Date()
@@ -19,6 +20,7 @@ function today(): string {
 export function IncomingPayments({ token, doc, onChange }: { token: string; doc: IncomingDocument; onChange: (d: IncomingDocument) => void }) {
   const { t } = useTranslation('incoming')
   const { formatDate } = useDateFormat()
+  const viaBank = usePaidLinks(token, doc.payments)
   const [adding, setAdding] = useState(false)
   const [paidOn, setPaidOn] = useState(today())
   const [amount, setAmount] = useState('')
@@ -68,6 +70,7 @@ export function IncomingPayments({ token, doc, onChange }: { token: string; doc:
             <span className="text-ink-3 w-24">{formatDate(p.paid_on)}</span>
             <span className="tabular-nums"><Money minor={p.amount_minor} currency={doc.currency} /></span>
             {p.note && <span className="text-ink-4 truncate">{p.note}</span>}
+            <PaidViaBank link={viaBank[p.id]} />
             <button type="button" aria-label={t('payments.remove', { amount: formatMoney(p.amount_minor, doc.currency) })}
               onClick={() => { void remove(p.id) }} className="ml-auto text-ink-4 hover:text-danger"><Trash2 size={12} /></button>
           </li>

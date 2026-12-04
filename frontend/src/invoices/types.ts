@@ -49,6 +49,9 @@ export interface Payment {
   // Negative when paid back.
   amount_minor: number
   note: string
+  // The bank transaction it was matched from; null when typed in.
+  bank_transaction_id: string | null
+  bank_link: '' | 'manual' | 'auto' | 'rule'
   created_at: string
 }
 
