@@ -2,7 +2,10 @@ import { codedRequest } from '../../settings/codedRequest'
 import { CodedApiError } from '../../api/codedApiError'
 import { appEnv } from '../../config/appEnv'
 import { downloadBlob } from '../../newsletter/download'
-import type { Ageing, AgeingSide, BalanceSheet, DateRange, DocLang, FileFormat, ProfitAndLoss, StockValuation } from './types'
+import type {
+  Ageing, AgeingSide, BalanceSheet, CashFlow, DateRange, DocLang, FileFormat, Grain, PartySide, PartyTotals, ProfitAndLoss, RevenueAndCosts,
+  StockValuation, VatByCode,
+} from './types'
 
 const api = () => appEnv().VITE_API_BASE_URL
 
@@ -64,4 +67,41 @@ export function getStockValuation(token: string, date: string): Promise<StockVal
 
 export function exportStockValuation(token: string, date: string, format: FileFormat, lang: DocLang): Promise<void> {
   return download(token, `${api()}/stock-valuation/export${query({ date })}${file(format, lang)}`, `stock-valuation.${format}`)
+}
+
+const rangeQuery = (r: DateRange) => query({ from: r.from, to: r.to })
+const trendQuery = (r: DateRange, grain: Grain, compare: boolean) =>
+  query({ from: r.from, to: r.to, grain, compare: compare ? 'true' : undefined })
+const partyQuery = (side: PartySide, r: DateRange) => query({ side, from: r.from, to: r.to })
+
+export function getCashFlow(token: string, r: DateRange): Promise<CashFlow> {
+  return codedRequest<CashFlow>('GET', `${api()}/cash-flow${rangeQuery(r)}`, token)
+}
+
+export function exportCashFlow(token: string, r: DateRange, format: FileFormat, lang: DocLang): Promise<void> {
+  return download(token, `${api()}/cash-flow/export${rangeQuery(r)}${file(format, lang)}`, `cash-flow.${format}`)
+}
+
+export function getRevenueAndCosts(token: string, r: DateRange, grain: Grain, compare: boolean): Promise<RevenueAndCosts> {
+  return codedRequest<RevenueAndCosts>('GET', `${api()}/revenue-and-costs${trendQuery(r, grain, compare)}`, token)
+}
+
+export function exportRevenueAndCosts(token: string, r: DateRange, grain: Grain, compare: boolean, format: FileFormat, lang: DocLang): Promise<void> {
+  return download(token, `${api()}/revenue-and-costs/export${trendQuery(r, grain, compare)}${file(format, lang)}`, `revenue-and-costs.${format}`)
+}
+
+export function getPartyTotals(token: string, side: PartySide, r: DateRange): Promise<PartyTotals> {
+  return codedRequest<PartyTotals>('GET', `${api()}/party-totals${partyQuery(side, r)}`, token)
+}
+
+export function exportPartyTotals(token: string, side: PartySide, r: DateRange, format: FileFormat, lang: DocLang): Promise<void> {
+  return download(token, `${api()}/party-totals/export${partyQuery(side, r)}${file(format, lang)}`, `${side}.${format}`)
+}
+
+export function getVatByCode(token: string, r: DateRange): Promise<VatByCode> {
+  return codedRequest<VatByCode>('GET', `${api()}/vat-by-code${rangeQuery(r)}`, token)
+}
+
+export function exportVatByCode(token: string, r: DateRange, format: FileFormat, lang: DocLang): Promise<void> {
+  return download(token, `${api()}/vat-by-code/export${rangeQuery(r)}${file(format, lang)}`, `vat-by-code.${format}`)
 }

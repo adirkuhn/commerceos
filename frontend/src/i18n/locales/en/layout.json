@@ -20,7 +20,8 @@
     "reportsStock": "Stock",
     "contacts": "Contacts",
     "sales": "Sales",
-    "financial": "Financial"
+    "financial": "Financial",
+    "reportsFinancial": "Financial"
   },
   "nav": {
     "assistant": "Assistant",
@@ -73,7 +74,17 @@
     "invoices": "Invoices",
     "incoming": "Incoming",
     "bank": "Bank",
-    "bookkeeping": "Bookkeeping"
+    "bookkeeping": "Bookkeeping",
+    "reportsCashFlow": "Cash flow",
+    "reportsRevenueCosts": "Revenue and costs",
+    "reportsPartyTotals": "Customers and suppliers",
+    "reportsVatByCode": "VAT per code",
+    "reportsBalanceSheet": "Balance sheet",
+    "reportsProfitAndLoss": "Profit and loss",
+    "reportsDebtors": "Open with customers",
+    "reportsCreditors": "Open with suppliers",
+    "reportsStockValuation": "Stock value",
+    "reportsAuditFile": "Audit file"
   },
   "role": {
     "customer_admin": "Admin",
@@ -139,6 +150,16 @@
     "searching": "Searching…",
     "searchTitle": "Search",
     "keyEnter": "Enter",
-    "keyEsc": "Esc"
+    "keyEsc": "Esc",
+    "inBookkeeping": "Opens in Bookkeeping",
+    "sectionIncoming": "Purchases and receipts",
+    "sectionBankTransactions": "Bank transactions",
+    "sectionJournalEntries": "Journal entries",
+    "searchShowAllIncoming": "Show all purchases and receipts ({{count}})",
+    "searchShowAllBankTransactions": "Show all bank transactions ({{count}})",
+    "searchShowAllJournalEntries": "Show all journal entries ({{count}})",
+    "searchIncomingFallback": "Document without a number",
+    "searchTransactionFallback": "Bank transaction",
+    "searchEntryFallback": "Journal entry"
   }
 }

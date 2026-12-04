@@ -397,5 +397,77 @@
     "unvalued_other": "{{count}} produtos não têm preço de custo e não foram avaliados.",
     "noStock": "Nenhum estoque nesta data.",
     "stockOff": "A loja não mantém o valor do estoque na contabilidade, então não há conta de estoque para comparar. Ative em Configurações › Plano de contas."
+  },
+  "fin": {
+    "cashFlow": {
+      "title": "Fluxo de caixa",
+      "intro": "Dinheiro que entrou e saiu de cada conta de caixa e banco em um período, por origem ou destino. Cada conta abre com o saldo do dia anterior e fecha com o saldo no fim.",
+      "opening": "Saldo inicial",
+      "closing": "Saldo final",
+      "in": "Entradas",
+      "out": "Saídas",
+      "allAccounts": "Todas as contas de caixa e banco",
+      "noAccounts": "Nenhuma conta de caixa ou banco teve dinheiro neste período.",
+      "category": {
+        "customers": "De e para clientes",
+        "suppliers": "Para e de fornecedores",
+        "revenue": "Vendas pagas diretamente",
+        "expenses": "Custos pagos diretamente",
+        "vat": "IVA",
+        "investing": "Investimentos",
+        "financing": "Empréstimos e capital",
+        "transfers": "Entre suas contas",
+        "unmatched": "Ainda não conciliado",
+        "other": "Outros"
+      }
+    },
+    "trend": {
+      "title": "Receitas e custos",
+      "intro": "Receitas e custos por conta, por mês ou trimestre. Clique em uma conta para ver os lançamentos.",
+      "grain": "Colunas",
+      "month": "Por mês",
+      "quarterly": "Por trimestre",
+      "quarter": "T{{q}} {{year}}",
+      "lastYear": "Ano anterior"
+    },
+    "parties": {
+      "title": "Clientes e fornecedores",
+      "customers": "Receita por cliente",
+      "suppliers": "Custos por fornecedor",
+      "side": "Mostrar",
+      "intro": {
+        "customers": "Quanto cada cliente trouxe, sem IVA, do maior para o menor. Abra um cliente para ver as faturas.",
+        "suppliers": "Quanto cada fornecedor custou, sem IVA, do maior para o menor. Compras de estoque também contam. Abra um fornecedor para ver os documentos."
+      },
+      "party": {
+        "customers": "Cliente",
+        "suppliers": "Fornecedor"
+      },
+      "amount": {
+        "customers": "Receita",
+        "suppliers": "Custos"
+      },
+      "share": "Participação",
+      "removed": "Cliente ou fornecedor removido",
+      "showAll": "Mostrar todos os {{count}}",
+      "showTop": "Mostrar os {{count}} maiores",
+      "doc": {
+        "invoice": "Fatura",
+        "incoming_document": "Compra",
+        "journal_entry": "Lançamento manual"
+      }
+    },
+    "vat": {
+      "title": "IVA por código",
+      "intro": "Para cada código de IVA, a receita ou os custos, o IVA devido e o IVA a recuperar, pela data do lançamento.",
+      "code": "Código de IVA",
+      "rate": "Alíquota",
+      "boxes": "Campos",
+      "base": "Receita ou custos",
+      "owed": "IVA devido",
+      "reclaim": "IVA a recuperar",
+      "oss": "OSS {{country}}",
+      "note": "Correções de uma declaração já entregue contam na data em que foram lançadas, então um período pode diferir da sua declaração por essas correções."
+    }
   }
 }

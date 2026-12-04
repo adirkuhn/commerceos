@@ -397,5 +397,77 @@
     "unvalued_other": "{{count}} producten hebben geen kostprijs en zijn niet gewaardeerd.",
     "noStock": "Geen voorraad op deze datum.",
     "stockOff": "De winkel houdt de voorraadwaarde niet bij in de boekhouding, dus er is geen voorraadrekening om mee te vergelijken. Zet het aan onder Instellingen › Rekeningschema."
+  },
+  "fin": {
+    "cashFlow": {
+      "title": "Kasstroom",
+      "intro": "Geld in en uit per kas- en bankrekening in een periode, naar waar het vandaan kwam of heen ging. Elke rekening begint met het saldo van de dag ervoor en eindigt met het saldo aan het eind.",
+      "opening": "Beginsaldo",
+      "closing": "Eindsaldo",
+      "in": "In",
+      "out": "Uit",
+      "allAccounts": "Alle kas- en bankrekeningen",
+      "noAccounts": "Geen kas- of bankrekening had geld in deze periode.",
+      "category": {
+        "customers": "Van en naar klanten",
+        "suppliers": "Naar en van leveranciers",
+        "revenue": "Direct betaalde omzet",
+        "expenses": "Direct betaalde kosten",
+        "vat": "Btw",
+        "investing": "Investeringen",
+        "financing": "Leningen en eigen vermogen",
+        "transfers": "Tussen eigen rekeningen",
+        "unmatched": "Nog niet gekoppeld",
+        "other": "Overig"
+      }
+    },
+    "trend": {
+      "title": "Omzet en kosten",
+      "intro": "Omzet en kosten per rekening per maand of kwartaal. Klik op een rekening om de regels te zien.",
+      "grain": "Kolommen",
+      "month": "Per maand",
+      "quarterly": "Per kwartaal",
+      "quarter": "K{{q}} {{year}}",
+      "lastYear": "Vorig jaar"
+    },
+    "parties": {
+      "title": "Klanten en leveranciers",
+      "customers": "Omzet per klant",
+      "suppliers": "Kosten per leverancier",
+      "side": "Toon",
+      "intro": {
+        "customers": "Wat elke klant opbracht, zonder btw, grootste eerst. Open een klant om de facturen te zien.",
+        "suppliers": "Wat elke leverancier kostte, zonder btw, grootste eerst. Inkoop van voorraad telt mee. Open een leverancier om de documenten te zien."
+      },
+      "party": {
+        "customers": "Klant",
+        "suppliers": "Leverancier"
+      },
+      "amount": {
+        "customers": "Omzet",
+        "suppliers": "Kosten"
+      },
+      "share": "Aandeel",
+      "removed": "Verwijderde klant of leverancier",
+      "showAll": "Toon alle {{count}}",
+      "showTop": "Toon de top {{count}}",
+      "doc": {
+        "invoice": "Factuur",
+        "incoming_document": "Inkoop",
+        "journal_entry": "Memoriaalboeking"
+      }
+    },
+    "vat": {
+      "title": "Btw per code",
+      "intro": "Per btw-code de omzet of kosten, de btw die je verschuldigd bent en de btw die je terugvraagt, op boekdatum.",
+      "code": "Btw-code",
+      "rate": "Tarief",
+      "boxes": "Rubrieken",
+      "base": "Omzet of kosten",
+      "owed": "Btw verschuldigd",
+      "reclaim": "Btw terug te vragen",
+      "oss": "OSS {{country}}",
+      "note": "Correcties op een ingediende aangifte tellen op de datum waarop ze geboekt zijn; een periode kan daardoor afwijken van haar aangifte."
+    }
   }
 }

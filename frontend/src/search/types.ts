@@ -31,11 +31,42 @@ export interface SearchSalesOrderResult {
   status: string
 }
 
+export interface SearchJournalEntryResult {
+  id: string
+  date: string
+  description: string
+  kind: string
+}
+
+export interface SearchIncomingDocumentResult {
+  id: string
+  kind: string
+  status: string
+  reference: string
+  supplier_name: string
+  document_date?: string | null
+}
+
+export interface SearchBankTransactionResult {
+  id: string
+  // The financial account the transaction is on.
+  account_id: string
+  booking_date: string
+  amount_minor: number
+  counterparty_name: string
+  description: string
+}
+
 export interface GlobalSearchResult {
   products: SearchProductResult[]
   suppliers: SearchSupplierResult[]
   customers: SearchCustomerResult[]
   sales_orders: SearchSalesOrderResult[]
+  // The Financial module's kinds: empty while it is off. Optional, as
+  // older responses and fixtures omit them.
+  journal_entries?: SearchJournalEntryResult[]
+  incoming_documents?: SearchIncomingDocumentResult[]
+  bank_transactions?: SearchBankTransactionResult[]
 }
 
 export interface APIResponse<T> {

@@ -97,3 +97,61 @@ export interface StockValuation {
   booked?: number | null
   difference?: number | null
 }
+
+// The financial reports under Reports (cash flow, revenue and costs over
+// time, revenue per customer / costs per supplier, VAT per code).
+
+export type CashCategory =
+  | 'customers' | 'suppliers' | 'revenue' | 'expenses' | 'vat' | 'investing' | 'financing' | 'transfers' | 'unmatched' | 'other'
+
+export interface CashFlowLine { category: CashCategory; in: number; out: number }
+
+export interface CashAccount {
+  // The ledger account; empty on the total.
+  account_id: string
+  code: string
+  name: string
+  opening: number
+  closing: number
+  in: number
+  out: number
+  lines: CashFlowLine[]
+}
+
+export interface CashFlow { range: DateRange; accounts: CashAccount[]; total: CashAccount }
+
+export type Grain = 'month' | 'quarter'
+
+export interface RevenueAndCosts {
+  grain: Grain
+  buckets: DateRange[]
+  // The same buckets a year earlier; empty without compare.
+  compare: DateRange[]
+  // Amounts are one per bucket, then one per compared bucket.
+  sections: StatementSection[]
+  gross_margin: number[]
+  result: number[]
+}
+
+export type PartySide = 'customers' | 'suppliers'
+
+export interface PartyDocument { type: string; id: string; date: string; amount: number }
+
+export interface PartyTotal { party_id: string; name: string; amount: number; documents: PartyDocument[] }
+
+export interface PartyTotals { side: PartySide; range: DateRange; parties: PartyTotal[]; total: number }
+
+export interface VatCodeRow {
+  code_id: string
+  name: string
+  kind: 'sales' | 'purchase' | 'journal'
+  rate_basis_points: number
+  // The EU country of an OSS code; empty for the shop's own.
+  country: string
+  boxes: string[]
+  base: number
+  owed: number
+  reclaim: number
+}
+
+export interface VatByCode { range: DateRange; rows: VatCodeRow[]; owed: number; reclaim: number }

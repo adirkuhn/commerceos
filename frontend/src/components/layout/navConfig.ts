@@ -92,6 +92,10 @@ const R = {
   customerRfm: link('reports-customer-rfm', () => i18next.t('layout:nav.reportsCustomerRfm'), BarChart3),
   frequentlyBoughtTogether: link('reports-frequently-bought-together', () => i18next.t('layout:nav.reportsFrequentlyBoughtTogether'), BarChart3),
   shipments: link('reports-shipments', () => i18next.t('layout:nav.reportsShipments'), BarChart3),
+  cashFlow: link('reports-cash-flow', () => i18next.t('layout:nav.reportsCashFlow'), BarChart3),
+  revenueCosts: link('reports-revenue-costs', () => i18next.t('layout:nav.reportsRevenueCosts'), BarChart3),
+  partyTotals: link('reports-party-totals', () => i18next.t('layout:nav.reportsPartyTotals'), BarChart3),
+  vatByCode: link('reports-vat-by-code', () => i18next.t('layout:nav.reportsVatByCode'), BarChart3),
 }
 
 // Grouped by the work, daily work first. Reports are one link (the report
@@ -120,6 +124,19 @@ export const REPORT_SECTIONS: NavGroup[] = [
   group('reportsCustomers', () => i18next.t('layout:group.reportsCustomers'), [R.customerPerformance, R.customerCohorts, R.customerRfm]),
   group('reportsStock', () => i18next.t('layout:group.reportsStock'), [R.stockoutRisk, R.inventorySales]),
   group('reportsShipping', () => i18next.t('layout:group.reportsShipping'), [R.shipments]),
+  group('reportsFinancial', () => i18next.t('layout:group.reportsFinancial'), [R.cashFlow, R.revenueCosts, R.partyTotals, R.vatByCode]),
+]
+
+// The bookkeeping reports live under Financial ▸ Bookkeeping; the
+// financial section of the reports links to them rather than repeating
+// them.
+export const BOOKKEEPING_REPORT_LINKS: { id: string; to: string; label: () => string }[] = [
+  { id: 'balance', to: '/bookkeeping/reports', label: () => i18next.t('layout:nav.reportsBalanceSheet') },
+  { id: 'profit', to: '/bookkeeping/reports/profit', label: () => i18next.t('layout:nav.reportsProfitAndLoss') },
+  { id: 'debtors', to: '/bookkeeping/reports/debtors', label: () => i18next.t('layout:nav.reportsDebtors') },
+  { id: 'creditors', to: '/bookkeeping/reports/creditors', label: () => i18next.t('layout:nav.reportsCreditors') },
+  { id: 'stock', to: '/bookkeeping/reports/stock', label: () => i18next.t('layout:nav.reportsStockValuation') },
+  { id: 'auditfile', to: '/bookkeeping/reports/auditfile', label: () => i18next.t('layout:nav.reportsAuditFile') },
 ]
 
 // Team management calls lm2's company-owner endpoints (team/api.ts);

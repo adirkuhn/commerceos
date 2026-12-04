@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ElementType } from 'r
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
-import { ArrowRight, Factory, Loader2, Package, Search, ShoppingCart, Users, X } from 'lucide-react'
+import { ArrowRight, BookOpen, Factory, FileInput, Landmark, Loader2, Package, Search, ShoppingCart, Users, X } from 'lucide-react'
 import { useAuth } from '../../auth/AuthContext'
 import { useApp } from '../../context/AppContext'
 import { useModules } from '../../modules/ModulesProvider'
@@ -27,14 +27,17 @@ const PLACES: NavItem[] = ['dashboard', 'sales-orders', 'quotes', 'customers', '
 
 export const KIND_ICON: Record<SearchKind, ElementType> = {
   sales_orders: ShoppingCart, customers: Users, products: Package, suppliers: Factory,
+  incoming_documents: FileInput, bank_transactions: Landmark, journal_entries: BookOpen,
 }
 
 export const KIND_LABEL_KEY = {
   sales_orders: 'ui.sectionSalesOrders', customers: 'ui.sectionCustomers', products: 'ui.sectionProducts', suppliers: 'ui.sectionSuppliers',
+  incoming_documents: 'ui.sectionIncoming', bank_transactions: 'ui.sectionBankTransactions', journal_entries: 'ui.sectionJournalEntries',
 } as const
 
 const KIND_SHOW_ALL_KEY = {
   sales_orders: 'ui.searchShowAllSalesOrders', customers: 'ui.searchShowAllCustomers', products: 'ui.searchShowAllProducts', suppliers: 'ui.searchShowAllSuppliers',
+  incoming_documents: 'ui.searchShowAllIncoming', bank_transactions: 'ui.searchShowAllBankTransactions', journal_entries: 'ui.searchShowAllJournalEntries',
 } as const
 
 // countLabel is a group's count as shown: "10+" when the search stopped
@@ -122,7 +125,7 @@ export default function TopbarSearch() {
     hint: shortcutFor(link.id), go: goPage(link.id),
   })
 
-  const allLinks = [HOME_LINK, ...navGroupsForRole(user?.role, isOn).flatMap(g => g.items), ...(isOn('reports') ? REPORT_SECTIONS.flatMap(s => s.items) : [])]
+  const allLinks = [HOME_LINK, ...navGroupsForRole(user?.role, isOn).flatMap(g => g.items), ...(isOn('reports') ? REPORT_SECTIONS.flatMap(s => s.items).filter(i => pageAllowed(i.id, isOn)) : [])]
     .filter((l, i, all) => all.findIndex(o => o.id === l.id) === i)
 
   const trimmed = query.trim()

@@ -20,7 +20,8 @@
     "reportsStock": "Voorraad",
     "contacts": "Contacten",
     "sales": "Verkoop",
-    "financial": "Financieel"
+    "financial": "Financieel",
+    "reportsFinancial": "Financieel"
   },
   "nav": {
     "assistant": "Assistent",
@@ -73,7 +74,17 @@
     "invoices": "Facturen",
     "incoming": "Inkomend",
     "bank": "Bank",
-    "bookkeeping": "Boekhouding"
+    "bookkeeping": "Boekhouding",
+    "reportsCashFlow": "Kasstroom",
+    "reportsRevenueCosts": "Omzet en kosten",
+    "reportsPartyTotals": "Klanten en leveranciers",
+    "reportsVatByCode": "Btw per code",
+    "reportsBalanceSheet": "Balans",
+    "reportsProfitAndLoss": "Winst en verlies",
+    "reportsDebtors": "Openstaand bij klanten",
+    "reportsCreditors": "Openstaand bij leveranciers",
+    "reportsStockValuation": "Voorraadwaarde",
+    "reportsAuditFile": "Auditfile"
   },
   "role": {
     "customer_admin": "Beheerder",
@@ -139,6 +150,16 @@
     "searching": "Zoeken…",
     "searchTitle": "Zoeken",
     "keyEnter": "Enter",
-    "keyEsc": "Esc"
+    "keyEsc": "Esc",
+    "inBookkeeping": "Opent in Boekhouding",
+    "sectionIncoming": "Inkoop en bonnen",
+    "sectionBankTransactions": "Banktransacties",
+    "sectionJournalEntries": "Boekingen",
+    "searchShowAllIncoming": "Toon alle inkoop en bonnen ({{count}})",
+    "searchShowAllBankTransactions": "Toon alle banktransacties ({{count}})",
+    "searchShowAllJournalEntries": "Toon alle boekingen ({{count}})",
+    "searchIncomingFallback": "Document zonder nummer",
+    "searchTransactionFallback": "Banktransactie",
+    "searchEntryFallback": "Boeking"
   }
 }

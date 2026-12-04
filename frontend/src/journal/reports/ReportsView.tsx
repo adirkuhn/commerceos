@@ -18,8 +18,8 @@ import type { Ageing, AgeingSide, BalanceSheet, DateRange, DocLang, FileFormat, 
 
 export type ReportSub = 'balance' | 'profit' | 'debtors' | 'creditors' | 'stock' | 'auditfile'
 const SUBS: ReportSub[] = ['balance', 'profit', 'debtors', 'creditors', 'stock', 'auditfile']
-const DOC_LANGS: DocLang[] = ['nl', 'en', 'pt-BR']
-const TH = 'px-3 py-2.5 font-medium text-ink-4 caps-label'
+export const DOC_LANGS: DocLang[] = ['nl', 'en', 'pt-BR']
+export const TH = 'px-3 py-2.5 font-medium text-ink-4 caps-label'
 
 // lastYear is the same day a year earlier.
 export function lastYear(day: string): string {
@@ -44,7 +44,7 @@ function SubNav({ sub, onSub }: { sub: ReportSub; onSub: (s: ReportSub) => void 
 }
 
 // Toolbar is a report's controls with the file language and downloads.
-function Toolbar({ children, onExport, lang, setLang }: {
+export function Toolbar({ children, onExport, lang, setLang }: {
   children: ReactNode
   onExport?: (format: FileFormat) => void
   lang: DocLang
@@ -71,7 +71,7 @@ function Toolbar({ children, onExport, lang, setLang }: {
   )
 }
 
-function DateField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+export function DateField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
     <label className="text-2xs text-ink-4">{label}
       <input type="date" value={value} onChange={e => onChange(e.target.value)} className={`${input} mt-0.5 w-36 block`} />
@@ -79,7 +79,7 @@ function DateField({ label, value, onChange }: { label: string; value: string; o
   )
 }
 
-function Compare({ on, setOn }: { on: boolean; setOn: (v: boolean) => void }) {
+export function Compare({ on, setOn }: { on: boolean; setOn: (v: boolean) => void }) {
   const { t } = useTranslation('journal')
   return (
     <label className="flex items-center gap-1.5 text-xs text-ink-3 pb-1.5">
@@ -88,14 +88,14 @@ function Compare({ on, setOn }: { on: boolean; setOn: (v: boolean) => void }) {
   )
 }
 
-function Amount({ minor, currency }: { minor: number; currency: string }) {
+export function Amount({ minor, currency }: { minor: number; currency: string }) {
   return minor === 0 ? <span className="text-ink-4">–</span> : <Money minor={minor} currency={currency} />
 }
 
 // Sections renders statement sections as table rows: a heading per
 // account type, a sub-heading per chart heading when there are several,
 // the accounts and a total.
-function Sections({ sections, currency, onAccount }: { sections: StatementSection[]; currency: string; onAccount: (id: string) => void }) {
+export function Sections({ sections, currency, onAccount }: { sections: StatementSection[]; currency: string; onAccount: (id: string) => void }) {
   const { t } = useTranslation('journal')
   return (
     <>
@@ -129,7 +129,7 @@ function Sections({ sections, currency, onAccount }: { sections: StatementSectio
   )
 }
 
-function TotalRow({ label, amounts, currency, grand = false, testId }: { label: string; amounts: number[]; currency: string; grand?: boolean; testId?: string }) {
+export function TotalRow({ label, amounts, currency, grand = false, testId }: { label: string; amounts: number[]; currency: string; grand?: boolean; testId?: string }) {
   return (
     <tr className={clsx('font-semibold text-ink', grand ? 'border-y-2 border-line' : 'border-t border-line')} data-testid={testId}>
       <td />
@@ -139,7 +139,7 @@ function TotalRow({ label, amounts, currency, grand = false, testId }: { label: 
   )
 }
 
-function StatementTable({ columns, children }: { columns: string[]; children: ReactNode }) {
+export function StatementTable({ columns, children }: { columns: string[]; children: ReactNode }) {
   return (
     <table className="w-full text-xs">
       <thead className="sticky top-0 z-10 bg-sunken border-b border-line">
@@ -155,7 +155,7 @@ function StatementTable({ columns, children }: { columns: string[]; children: Re
 }
 
 // useReport loads a report whenever its inputs change.
-function useReport<T>(load: () => Promise<T>, deps: unknown[]) {
+export function useReport<T>(load: () => Promise<T>, deps: unknown[]) {
   const { t } = useTranslation('journal')
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState('')

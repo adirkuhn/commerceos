@@ -50,11 +50,15 @@ const PAGE_MODULE: Partial<Record<NavItem, ModuleId>> = {
   'message-center': 'marketing',
   newsletter: 'marketing',
   assistant: 'assistant',
+  // The financial reports read the books: with Financial, not only Reports.
+  'reports-cash-flow': 'financial',
+  'reports-revenue-costs': 'financial',
+  'reports-party-totals': 'financial',
+  'reports-vat-by-code': 'financial',
 }
 
 export function moduleOfPage(nav: NavItem): ModuleId | undefined {
-  if (nav.startsWith('reports-')) return 'reports'
-  return PAGE_MODULE[nav]
+  return PAGE_MODULE[nav] ?? (nav.startsWith('reports-') ? 'reports' : undefined)
 }
 
 // Whether the page belongs to a module (every module can be turned off).

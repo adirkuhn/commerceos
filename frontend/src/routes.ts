@@ -53,6 +53,7 @@ import CustomerRFMPage from './pages/reports/CustomerRFMPage'
 import FrequentlyBoughtTogetherPage from './pages/reports/FrequentlyBoughtTogetherPage'
 import StockoutRiskPage from './pages/reports/StockoutRiskPage'
 import { ReportsShell } from './reports/ReportsShell'
+import { CashFlowPage, PartyTotalsPage, RevenueCostsPage, VatByCodePage } from './reports/financial/FinancialReports'
 
 export interface PageRoute {
   nav: NavItem
@@ -120,6 +121,10 @@ export const PAGE_ROUTES: PageRoute[] = [
   { nav: 'reports-frequently-bought-together', path: '/reports/frequently-bought-together', Component: inReportsShell(FrequentlyBoughtTogetherPage) },
   { nav: 'reports-shipments', path: '/reports/shipments', Component: inReportsShell(ShipmentsPage) },
   { nav: 'reports-stockout-risk', path: '/reports/stockout-risk', Component: inReportsShell(StockoutRiskPage) },
+  { nav: 'reports-cash-flow', path: '/reports/cash-flow', Component: inReportsShell(CashFlowPage) },
+  { nav: 'reports-revenue-costs', path: '/reports/revenue-and-costs', Component: inReportsShell(RevenueCostsPage) },
+  { nav: 'reports-party-totals', path: '/reports/customers-and-suppliers', Component: inReportsShell(PartyTotalsPage) },
+  { nav: 'reports-vat-by-code', path: '/reports/vat-by-code', Component: inReportsShell(VatByCodePage) },
   { nav: 'users', path: '/users', Component: Users },
   { nav: 'settings', path: '/settings', Component: Settings },
   { nav: 'scheduled-jobs', path: '/scheduled-jobs', Component: ScheduledJobs },

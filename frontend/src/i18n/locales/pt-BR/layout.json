@@ -20,7 +20,8 @@
     "reportsStock": "Estoque",
     "contacts": "Contatos",
     "sales": "Vendas",
-    "financial": "Financeiro"
+    "financial": "Financeiro",
+    "reportsFinancial": "Financeiro"
   },
   "nav": {
     "assistant": "Assistente",
@@ -73,7 +74,17 @@
     "invoices": "Faturas",
     "incoming": "Recebidos",
     "bank": "Banco",
-    "bookkeeping": "Contabilidade"
+    "bookkeeping": "Contabilidade",
+    "reportsCashFlow": "Fluxo de caixa",
+    "reportsRevenueCosts": "Receitas e custos",
+    "reportsPartyTotals": "Clientes e fornecedores",
+    "reportsVatByCode": "IVA por código",
+    "reportsBalanceSheet": "Balanço patrimonial",
+    "reportsProfitAndLoss": "Resultado",
+    "reportsDebtors": "Em aberto com clientes",
+    "reportsCreditors": "Em aberto com fornecedores",
+    "reportsStockValuation": "Valor do estoque",
+    "reportsAuditFile": "Arquivo de auditoria"
   },
   "role": {
     "customer_admin": "Administrador",
@@ -140,6 +151,16 @@
     "searching": "Buscando…",
     "searchTitle": "Busca",
     "keyEnter": "Enter",
-    "keyEsc": "Esc"
+    "keyEsc": "Esc",
+    "inBookkeeping": "Abre em Contabilidade",
+    "sectionIncoming": "Compras e recibos",
+    "sectionBankTransactions": "Transações bancárias",
+    "sectionJournalEntries": "Lançamentos",
+    "searchShowAllIncoming": "Mostrar todas as compras e recibos ({{count}})",
+    "searchShowAllBankTransactions": "Mostrar todas as transações bancárias ({{count}})",
+    "searchShowAllJournalEntries": "Mostrar todos os lançamentos ({{count}})",
+    "searchIncomingFallback": "Documento sem número",
+    "searchTransactionFallback": "Transação bancária",
+    "searchEntryFallback": "Lançamento"
   }
 }

@@ -397,5 +397,77 @@
     "unvalued_other": "{{count}} products have no cost price and are not valued.",
     "noStock": "Nothing on hand on this date.",
     "stockOff": "The shop does not keep its stock value in the books, so there is no stock account to compare with. Switch it on under Settings › Chart of accounts."
+  },
+  "fin": {
+    "cashFlow": {
+      "title": "Cash flow",
+      "intro": "Money in and out of each cash and bank account in a period, by where it came from or went to. Each account opens with its balance the day before and closes with its balance at the end.",
+      "opening": "Opening balance",
+      "closing": "Closing balance",
+      "in": "In",
+      "out": "Out",
+      "allAccounts": "All cash and bank accounts",
+      "noAccounts": "No cash or bank account had money in this period.",
+      "category": {
+        "customers": "From and to customers",
+        "suppliers": "To and from suppliers",
+        "revenue": "Sales paid directly",
+        "expenses": "Costs paid directly",
+        "vat": "VAT",
+        "investing": "Investments",
+        "financing": "Loans and equity",
+        "transfers": "Between your own accounts",
+        "unmatched": "Not matched yet",
+        "other": "Other"
+      }
+    },
+    "trend": {
+      "title": "Revenue and costs",
+      "intro": "Revenue and costs per account per month or quarter. Click an account to see its lines.",
+      "grain": "Columns",
+      "month": "Per month",
+      "quarterly": "Per quarter",
+      "quarter": "Q{{q}} {{year}}",
+      "lastYear": "Previous year"
+    },
+    "parties": {
+      "title": "Customers and suppliers",
+      "customers": "Revenue per customer",
+      "suppliers": "Costs per supplier",
+      "side": "Show",
+      "intro": {
+        "customers": "What each customer brought in, without VAT, largest first. Open a customer to see the invoices.",
+        "suppliers": "What each supplier cost, without VAT, largest first. Purchases of stock count too. Open a supplier to see the documents."
+      },
+      "party": {
+        "customers": "Customer",
+        "suppliers": "Supplier"
+      },
+      "amount": {
+        "customers": "Revenue",
+        "suppliers": "Costs"
+      },
+      "share": "Share",
+      "removed": "Removed customer or supplier",
+      "showAll": "Show all {{count}}",
+      "showTop": "Show the top {{count}}",
+      "doc": {
+        "invoice": "Invoice",
+        "incoming_document": "Purchase",
+        "journal_entry": "Journal entry"
+      }
+    },
+    "vat": {
+      "title": "VAT per code",
+      "intro": "Each VAT code’s turnover or costs, the VAT you owe and the VAT you can reclaim, by booking date.",
+      "code": "VAT code",
+      "rate": "Rate",
+      "boxes": "Boxes",
+      "base": "Turnover or costs",
+      "owed": "VAT owed",
+      "reclaim": "VAT to reclaim",
+      "oss": "OSS {{country}}",
+      "note": "Corrections to a filed VAT return count on the date they were booked, so a period can differ from its return by those corrections."
+    }
   }
 }
