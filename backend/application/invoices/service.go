@@ -14,6 +14,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
+	"github.com/adirkuhn/commerceos/application/shopday"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/invoices"
@@ -207,6 +208,12 @@ func (s *Service) UpdateDraft(ctx context.Context, id string, in DraftInput) (*i
 	return &out, nil
 }
 
+// shopNow is now on the shop's clock, so a date taken from it (an issue
+// date, "today" for a schedule) is the shop's day, not UTC's.
+func (s *Service) shopNow(ctx context.Context) (time.Time, error) {
+	return shopday.Now(ctx, s.shop, s.now())
+}
+
 // Issue numbers, dates and fixes a complete draft. The number is taken
 // only once the draft is known to be complete, so the series has no gaps.
 func (s *Service) Issue(ctx context.Context, id string) (*invoices.Invoice, error) {
@@ -216,7 +223,10 @@ func (s *Service) Issue(ctx context.Context, id string) (*invoices.Invoice, erro
 		if err != nil {
 			return err
 		}
-		today := s.now().UTC()
+		today, err := s.shopNow(ctx)
+		if err != nil {
+			return err
+		}
 		probe := *inv
 		if err := probe.Issue("probe", today); err != nil {
 			return err
@@ -358,7 +368,10 @@ func (s *Service) List(ctx context.Context, f invoices.Filter, state invoices.Pa
 		if err != nil {
 			return err
 		}
-		today := s.now().UTC()
+		today, err := shopday.Today(ctx, s.shop, s.now())
+		if err != nil {
+			return err
+		}
 		out = []invoices.Invoice{}
 		for _, inv := range all {
 			if inv.Settlement(today).State == state && len(out) < maxListed {

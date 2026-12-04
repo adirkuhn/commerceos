@@ -33,3 +33,21 @@ func Today(ctx context.Context, s Settings, now time.Time) (time.Time, error) {
 	}
 	return ts.Today(now), nil
 }
+
+// Now is now on the shop's clock: the same instant, in the shop's
+// timezone, so its calendar date (t.Date()) is the shop's day while it
+// still serves as a timestamp. Without a settings reader, or for a shop
+// that never chose a timezone, it is UTC.
+func Now(ctx context.Context, s Settings, now time.Time) (time.Time, error) {
+	if s == nil {
+		return now.UTC(), nil
+	}
+	ts, err := s.Get(ctx)
+	if err != nil {
+		return time.Time{}, err
+	}
+	if ts == nil {
+		return now.UTC(), nil
+	}
+	return now.In(ts.ReportingLocation()), nil
+}

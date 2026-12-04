@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { formFrom, toRecurringInput, tomorrow } from '../form'
 
-const today = new Date(2026, 10, 28)
+// The shop's day, as useDateFormat().today() gives it.
+const today = '2026-11-28'
 
 describe('recurring invoice form', () => {
   it('starts tomorrow, monthly, with one line to type in', () => {
@@ -10,6 +11,7 @@ describe('recurring invoice form', () => {
     expect(f.unit).toBe('month')
     expect(f.lines).toHaveLength(1)
     expect(tomorrow(today)).toBe('2026-11-29')
+    expect(tomorrow('2026-12-31')).toBe('2027-01-01')
   })
 
   it('says what is missing before it can be saved', () => {

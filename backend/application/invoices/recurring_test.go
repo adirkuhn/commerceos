@@ -151,9 +151,13 @@ func TestDueRecurring(t *testing.T) {
 	_, err := recurringService(t, d, rec, today).CreateRecurring(shopCtx(), monthly())
 	require.NoError(t, err)
 
-	due, err := recurringService(t, d, rec, today).DueRecurring(context.Background())
+	due, err := recurringService(t, d, rec, today.AddDate(0, 0, -1)).DueRecurring(context.Background())
 	require.NoError(t, err)
-	assert.Empty(t, due, "it starts tomorrow")
+	assert.Empty(t, due, "it starts two days on")
+
+	due, err = recurringService(t, d, rec, today).DueRecurring(context.Background())
+	require.NoError(t, err)
+	assert.Len(t, due, 1, "listed a day early, for shops whose day is ahead of UTC's; MakeRecurring decides")
 
 	due, err = recurringService(t, d, rec, today.AddDate(0, 0, 1)).DueRecurring(context.Background())
 	require.NoError(t, err)

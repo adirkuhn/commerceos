@@ -42,10 +42,10 @@ export function RecurringEditor({ token, recurring, onSaved, onDeleted, onClose,
   onOpenInvoice: (id: string) => void
 }) {
   const { t, i18n } = useTranslation(['invoices', 'common', 'documents', 'workflows'])
-  const { formatDate } = useDateFormat()
+  const { formatDate, today } = useDateFormat()
   const { confirm, confirmDialog } = useConfirm()
   const { settings } = useTenantSettings(token)
-  const [form, setForm] = useState<RecurringForm>(() => formFrom(recurring, i18n.language))
+  const [form, setForm] = useState<RecurringForm>(() => formFrom(recurring, i18n.language, today()))
   const [vatCodes, setVatCodes] = useState<VatCode[]>([])
   const revenue = useRevenueAccounts(token)
   const [made, setMade] = useState<Invoice[]>([])
@@ -85,7 +85,7 @@ export function RecurringEditor({ token, recurring, onSaved, onDeleted, onClose,
     return q === null || p === null ? [] : [{ quantity_milli: q, unit_price_minor: p, vat_rate_basis_points: rates.get(l.vatCodeId ?? '') ?? 0 }]
   }), form.pricesIncludeTax), [form.lines, form.pricesIncludeTax, rates])
 
-  const { input, problem, badLines } = toRecurringInput(form)
+  const { input, problem, badLines } = toRecurringInput(form, today())
   const noEmail = form.autoSend && !!form.customer && email === ''
 
   async function run(action: () => Promise<void>, failed: string) {
@@ -195,7 +195,7 @@ export function RecurringEditor({ token, recurring, onSaved, onDeleted, onClose,
               </div>
               <div>
                 <label htmlFor="recurring-start" className={label}>{t('recurring.start')}</label>
-                <input id="recurring-start" type="date" min={tomorrow()} value={form.startDate} onChange={e => set('startDate', e.target.value)} className={field} />
+                <input id="recurring-start" type="date" min={tomorrow(today())} value={form.startDate} onChange={e => set('startDate', e.target.value)} className={field} />
               </div>
               <div>
                 <label htmlFor="recurring-end" className={label}>{t('recurring.end')}</label>

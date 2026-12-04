@@ -19,18 +19,13 @@ export interface RecurringForm {
   lines: DraftLine[]
 }
 
-export function isoDay(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+/** The day after the shop's today ("yyyy-mm-dd"), the earliest a recurring invoice can start. */
+export function tomorrow(today: string): string {
+  const [y, m, d] = today.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10)
 }
 
-/** Tomorrow, the earliest a recurring invoice can start. */
-export function tomorrow(today = new Date()): string {
-  const d = new Date(today)
-  d.setDate(d.getDate() + 1)
-  return isoDay(d)
-}
-
-export function formFrom(r: RecurringInvoice | null, language: string, today = new Date()): RecurringForm {
+export function formFrom(r: RecurringInvoice | null, language: string, today: string): RecurringForm {
   if (!r) {
     return { customer: null, reference: '', pricesIncludeTax: false, notes: '', layoutId: null, every: '1', unit: 'month',
       startDate: tomorrow(today), endDate: '', autoSend: false, workflowId: null, lines: [newLine()] }
@@ -48,7 +43,7 @@ export function formFrom(r: RecurringInvoice | null, language: string, today = n
 export type FormProblem = 'customer' | 'lines' | 'line' | 'every' | 'start'
 
 /** The form as the API takes it, or what is still missing. */
-export function toRecurringInput(f: RecurringForm, today = new Date()): { input: RecurringInput | null; problem: FormProblem | null; badLines: string[] } {
+export function toRecurringInput(f: RecurringForm, today: string): { input: RecurringInput | null; problem: FormProblem | null; badLines: string[] } {
   const typed = f.lines.filter(l => l.description.trim() || l.unitPrice.trim())
   const badLines = typed.filter(l => !l.description.trim() || !l.vatCodeId || !parseQuantity(l.quantity) || parseMinor(l.unitPrice || '0') === null).map(l => l.key)
   const every = Number(f.every)

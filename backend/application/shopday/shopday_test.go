@@ -46,3 +46,17 @@ func TestToday_passes_on_a_settings_error(t *testing.T) {
 	_, err := shopday.Today(context.Background(), fakeSettings{err: boom}, lateEvening)
 	assert.ErrorIs(t, err, boom)
 }
+
+func TestNow_is_the_same_instant_on_the_shops_clock(t *testing.T) {
+	got, err := shopday.Now(context.Background(), fakeSettings{s: &settings.TenantSettings{Timezone: "Europe/Amsterdam"}}, lateEvening)
+	require.NoError(t, err)
+	assert.True(t, got.Equal(lateEvening), "the same moment")
+	y, m, d := got.Date()
+	assert.Equal(t, []int{2026, 12, 5}, []int{y, int(m), d}, "its calendar date is the shop's")
+}
+
+func TestNow_without_a_timezone_is_UTC(t *testing.T) {
+	got, err := shopday.Now(context.Background(), nil, lateEvening)
+	require.NoError(t, err)
+	assert.Equal(t, time.UTC, got.Location())
+}

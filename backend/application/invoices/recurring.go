@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
+	"github.com/adirkuhn/commerceos/application/shopday"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/invoices"
@@ -44,7 +45,11 @@ func (s *Service) CreateRecurring(ctx context.Context, in invoices.RecurringInpu
 			}
 			in.Currency = firstOf(shop.DefaultCurrency, "EUR")
 		}
-		r, err := invoices.NewRecurring(tenant.IDFromContext(ctx), in, customerEmail(c), s.now().UTC())
+		now, err := s.shopNow(ctx)
+		if err != nil {
+			return err
+		}
+		r, err := invoices.NewRecurring(tenant.IDFromContext(ctx), in, customerEmail(c), now)
 		if err != nil {
 			return err
 		}
@@ -79,8 +84,12 @@ func (s *Service) UpdateRecurring(ctx context.Context, id string, in invoices.Re
 		if in.Currency == "" {
 			in.Currency = r.Currency
 		}
+		now, err := s.shopNow(ctx)
+		if err != nil {
+			return err
+		}
 		before := *r
-		if err := r.Revise(in, customerEmail(c), s.now().UTC()); err != nil {
+		if err := r.Revise(in, customerEmail(c), now); err != nil {
 			return err
 		}
 		if err := s.recurring.Update(ctx, r); err != nil {
@@ -118,7 +127,11 @@ func (s *Service) SetRecurringActive(ctx context.Context, id string, active bool
 		r.Active, r.UpdatedAt = active, s.now().UTC()
 		if active {
 			// What fell due while paused is skipped; today's still comes.
-			for r.NextDate.Before(dateOnly(s.now())) {
+			today, err := shopday.Today(ctx, s.shop, s.now())
+			if err != nil {
+				return err
+			}
+			for r.NextDate.Before(today) {
 				r.Advance()
 			}
 		}
@@ -180,7 +193,10 @@ func (s *Service) DueRecurring(ctx context.Context) ([]invoices.Recurring, error
 	var out []invoices.Recurring
 	err := tenant.WithTenant(tenant.WithSuperAdmin(ctx), s.db, func(ctx context.Context) error {
 		var err error
-		out, err = s.recurring.ListDue(ctx, dateOnly(s.now()))
+		// Every shop at once, so no one shop's day: a day past UTC's
+		// covers every timezone ahead of it, and MakeRecurring makes only
+		// what is due on the shop's own day.
+		out, err = s.recurring.ListDue(ctx, dateOnly(s.now()).AddDate(0, 0, 1))
 		return err
 	})
 	if err != nil {
@@ -201,7 +217,10 @@ func (s *Service) MakeRecurring(ctx context.Context, id string) ([]invoices.Invo
 		if rec, err = s.recurring.Get(ctx, id); err != nil {
 			return err
 		}
-		today := s.now().UTC()
+		today, err := s.shopNow(ctx)
+		if err != nil {
+			return err
+		}
 		for i := 0; i < maxCatchUp && rec.Due(today); i++ {
 			date := rec.NextDate
 			customerID := rec.CustomerID
