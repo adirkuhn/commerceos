@@ -3,7 +3,8 @@ import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import type {
   BankAccount, BankAccountInput, BankImport, BankRule, BankRuleInput, BankTransaction, BankTransactionInput, CsvMapping,
-  ImportPreview, LinkInput, Matches, PaidLink, Payout, Suggestions, TransactionFilter, TransactionPage,
+  BatchProblem, ImportPreview, LinkInput, Matches, PaidLink, Payee, PaymentBatch, PaymentBatchInput, Payout, Suggestions,
+  TransactionFilter, TransactionPage,
 } from './types'
 
 const api = () => appEnv().VITE_API_BASE_URL
@@ -139,4 +140,47 @@ export function updateRule(token: string, id: string, input: BankRuleInput): Pro
 
 export function deleteRule(token: string, id: string): Promise<void> {
   return codedRequest<void>('DELETE', `${api()}/bank-rules/${encodeURIComponent(id)}`, token)
+}
+
+/** Booked purchase invoices and receipts with money still to pay; ids narrows them down. */
+export function listPayables(token: string, ids?: string[]): Promise<Payee[]> {
+  const q = ids && ids.length > 0 ? `?ids=${encodeURIComponent(ids.join(','))}` : ''
+  return codedRequest<Payee[]>('GET', `${api()}/bank-payables${q}`, token)
+}
+
+const batch = (id: string) => `${api()}/payment-batches/${encodeURIComponent(id)}`
+
+export function listBatches(token: string): Promise<PaymentBatch[]> {
+  return codedRequest<PaymentBatch[]>('GET', `${api()}/payment-batches`, token)
+}
+
+/** Which documents could not be paid in the batch, and why; nothing is saved. */
+export async function checkBatch(token: string, input: PaymentBatchInput): Promise<BatchProblem[]> {
+  const out = await codedRequest<{ problems: BatchProblem[] }>('POST', `${api()}/payment-batches/check`, token, input)
+  return out.problems
+}
+
+export function createBatch(token: string, input: PaymentBatchInput): Promise<PaymentBatch> {
+  return codedRequest<PaymentBatch>('POST', `${api()}/payment-batches`, token, input)
+}
+
+export function deleteBatch(token: string, id: string): Promise<void> {
+  return codedRequest<void>('DELETE', batch(id), token)
+}
+
+/** The batch's SEPA file; the first download makes it no longer a draft. */
+export async function exportBatch(token: string, id: string): Promise<{ blob: Blob; name: string }> {
+  const res = await fetch(`${batch(id)}/export`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
+  if (!res.ok) {
+    const envelope = await res.json().catch(() => null)
+    throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)
+  }
+  const disposition = res.headers.get('Content-Disposition') ?? ''
+  const name = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? 'payments.xml'
+  return { blob: await res.blob(), name }
+}
+
+/** Matches one debit with every open payment of a downloaded batch. */
+export function matchBatch(token: string, transactionId: string, batchId: string): Promise<Matches> {
+  return codedRequest<Matches>('POST', `${transaction(transactionId)}/matches/batch`, token, { batch_id: batchId })
 }

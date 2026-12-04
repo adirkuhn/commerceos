@@ -26,7 +26,7 @@ import { PaidViaBank } from '../PaidViaBank'
 import type { Matches, Suggestions } from '../types'
 
 const tx = bankTransaction({ id: 'tx-1', amount_minor: 12100, description: 'RF31 2026 0001' })
-const none: Suggestions = { documents: [], categories: [], rule: null, providers: [] }
+const none: Suggestions = { documents: [], categories: [], rule: null, providers: [], batches: [] }
 
 function matches(over: Partial<Matches> = {}): Matches {
   return { transaction: tx, payments: [], allocations: [], ...over }
@@ -40,7 +40,7 @@ describe('MatchPanel', () => {
     vi.mocked(api.getSuggestions).mockResolvedValue({
       ...none,
       documents: [{ kind: 'invoice', id: 'inv-1', number: '2026-0001', reference: '', open_minor: 12100, currency: 'EUR', due_date: null,
-        party_name: 'Jan Voorbeeld', score: 90, reasons: ['rf', 'amount'] }],
+        party_name: 'Jan Voorbeeld', score: 90, reasons: ['rf', 'amount'], refund: false, batch_id: null }],
     })
     vi.mocked(api.linkTransaction).mockResolvedValue(matches({
       transaction: { ...tx, linked_minor: 12100, state: 'matched' },

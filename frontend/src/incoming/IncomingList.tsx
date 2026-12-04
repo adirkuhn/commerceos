@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import clsx from 'clsx'
 import { Copy, FileUp, Link2, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -33,6 +34,7 @@ export function IncomingList({ token, onOpen }: { token: string; onOpen: (id: st
   const { t } = useTranslation(['incoming', 'common'])
   const { formatDate } = useDateFormat()
   const { confirm, confirmDialog } = useConfirm()
+  const navigate = useNavigate()
   const [show, setShow] = useQueryString('show')
   const filter: ListFilter = (FILTERS as readonly string[]).includes(show ?? '') ? show as ListFilter : 'all'
   const [query, setQuery] = useQueryString('q')
@@ -123,6 +125,8 @@ export function IncomingList({ token, onOpen }: { token: string; onOpen: (id: st
 
   const filtered = filter !== 'all' || !!query
   const draftsPicked = picked.filter(d => d.status === 'draft').length
+  // Booked documents with money still to pay can go into a payment batch.
+  const toPay = picked.filter(d => d.status === 'booked' && d.kind !== 'general' && (d.settlement?.balance_minor ?? 0) > 0)
 
   return (
     <div className={clsx('flex flex-col h-full', dragging && 'ring-2 ring-inset ring-accent')}
@@ -178,6 +182,8 @@ export function IncomingList({ token, onOpen }: { token: string; onOpen: (id: st
             className="px-2.5 py-1 rounded-md border border-line bg-raised text-ink-2 hover:bg-hover disabled:opacity-50">{t('bulk.book')}</button>
           <button type="button" disabled={draftsPicked === 0} onClick={() => { void bulk('delete') }}
             className="px-2.5 py-1 rounded-md border border-line bg-raised text-danger hover:bg-hover disabled:opacity-50">{t('bulk.delete')}</button>
+          <button type="button" disabled={toPay.length === 0} onClick={() => navigate(`/bank/payments?pay=${toPay.map(d => encodeURIComponent(d.id)).join(',')}`)}
+            className="px-2.5 py-1 rounded-md border border-line bg-raised text-ink-2 hover:bg-hover disabled:opacity-50">{t('bulk.pay', { count: toPay.length })}</button>
           <button type="button" onClick={() => setSelected(new Set())} className="ml-auto text-ink-3 hover:text-ink">{t('bulk.clear')}</button>
         </div>
       )}

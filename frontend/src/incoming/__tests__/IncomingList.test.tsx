@@ -72,4 +72,18 @@ describe('IncomingList', () => {
     await waitFor(() => expect(api.bulkIncoming).toHaveBeenCalledWith('t', 'book', ['doc-1']))
     expect(await screen.findByText('1 done, 0 left as they were.')).toBeInTheDocument()
   })
+
+  it('sends the picked booked documents with money still to pay to a payment batch', async () => {
+    vi.mocked(api.listIncoming).mockResolvedValue([
+      incomingDoc(),
+      incomingDoc({ id: 'doc-2', reference: 'F-9', status: 'booked' }),
+      incomingDoc({ id: 'doc-3', reference: 'F-10', status: 'booked', settlement: { paid_minor: 2420, balance_minor: 0 } }),
+    ])
+    const { router } = renderAt(<IncomingList token="t" onOpen={vi.fn()} />, '/incoming')
+
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Select all documents' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Pay (1)' }))
+
+    await waitFor(() => expect(router.state.location.pathname + router.state.location.search).toBe('/bank/payments?pay=doc-2'))
+  })
 })

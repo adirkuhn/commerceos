@@ -51,6 +51,8 @@ type Suggestions struct {
 	// Providers are the payment provider accounts a payout could come
 	// from, for money coming in.
 	Providers []banking.Account
+	// Batches are downloaded payment batches one debit could pay at once.
+	Batches []banking.PaymentBatch
 }
 
 // Payout is what a payout from a provider account covers: the orders
@@ -132,11 +134,12 @@ func (s *Service) invoiceCandidates(ctx context.Context, currency string) ([]ban
 	var out []banking.Candidate
 	for _, inv := range list {
 		open := inv.Settlement(today).Balance
-		if open <= 0 || (currency != "" && inv.Currency != currency) {
+		if open == 0 || (currency != "" && inv.Currency != currency) {
 			continue
 		}
+		// A negative balance is money the customer is owed back.
 		c := banking.Candidate{Kind: banking.TargetInvoice, ID: inv.ID, Number: inv.Number, Reference: inv.Reference,
-			OpenMinor: open, Currency: inv.Currency, DueDate: inv.DueDate, PartyName: inv.BillTo.Name}
+			OpenMinor: abs(open), Refund: open < 0, Currency: inv.Currency, DueDate: inv.DueDate, PartyName: inv.BillTo.Name}
 		if rf, ok := invoices.RFReference(inv.Number); ok {
 			c.RF = rf
 		}
@@ -164,29 +167,78 @@ func (s *Service) incomingCandidates(ctx context.Context, currency string) ([]ba
 	if err != nil {
 		return nil, err
 	}
+	inBatch, err := s.batchItemsByDocument(ctx)
+	if err != nil {
+		return nil, err
+	}
 	var out []banking.Candidate
 	for _, d := range list {
 		if !d.Kind.Payable() {
 			continue
 		}
 		open := d.Settlement(today).Balance
-		if open <= 0 || (currency != "" && d.Currency != currency) {
+		if open == 0 || (currency != "" && d.Currency != currency) {
 			continue
 		}
-		c := banking.Candidate{Kind: banking.TargetIncoming, ID: d.ID, Reference: d.Reference, OpenMinor: open,
+		// A negative balance is money the supplier owes back.
+		c := banking.Candidate{Kind: banking.TargetIncoming, ID: d.ID, Reference: d.Reference, OpenMinor: abs(open), Refund: open < 0,
 			Currency: d.Currency, DueDate: d.DueDate, PartyName: d.SupplierName}
 		if d.SupplierID != nil {
 			c.PartyIBAN = ibans[*d.SupplierID]
+		}
+		if it, ok := inBatch[d.ID]; ok && open > 0 {
+			c.Batch = &banking.CandidateBatch{BatchID: it.BatchID, ItemID: it.ItemID, ItemAmount: it.Open, ExecutionDate: it.ExecutionDate}
+			if c.PartyIBAN == "" {
+				c.PartyIBAN = it.CreditorIBAN
+			}
 		}
 		out = append(out, c)
 	}
 	return out, nil
 }
 
+// batchItemsByDocument are the open items of downloaded payment batches,
+// by document; empty without batches.
+func (s *Service) batchItemsByDocument(ctx context.Context) (map[string]banking.OpenBatchItem, error) {
+	out := map[string]banking.OpenBatchItem{}
+	if s.batches == nil {
+		return out, nil
+	}
+	items, err := s.batches.OpenItems(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	for _, it := range items {
+		if it.Exported {
+			if _, seen := out[it.DocumentID]; !seen {
+				out[it.DocumentID] = it
+			}
+		}
+	}
+	return out, nil
+}
+
+func abs(n int64) int64 {
+	if n < 0 {
+		return -n
+	}
+	return n
+}
+
+// direction is +1 for money in, -1 for money out.
+func direction(t banking.Transaction) int64 {
+	if t.AmountMinor < 0 {
+		return -1
+	}
+	return 1
+}
+
 // payInvoice records a payment of a sales invoice made from t; amount is
-// what it pays, positive.
+// how much, positive. Money in pays what the customer owes; money out
+// refunds what the customer is owed (a negative payment).
 func (s *Service) payInvoice(ctx context.Context, t banking.Transaction, invoiceID string, amount int64, via banking.Via) error {
-	if err := banking.CheckLink(t.AmountMinor, t.LinkedMinor, amount); err != nil {
+	dir := direction(t)
+	if err := banking.CheckLink(t.AmountMinor, t.LinkedMinor, dir*amount); err != nil {
 		return err
 	}
 	inv, err := s.invoices.Get(ctx, invoiceID)
@@ -196,6 +248,9 @@ func (s *Service) payInvoice(ctx context.Context, t banking.Transaction, invoice
 	if inv.IsCreditNote() {
 		return banking.ErrTargetNotOpen
 	}
+	if err := sameWay(inv.Settlement(s.now().UTC()).Balance, dir); err != nil {
+		return err
+	}
 	a, err := s.repo.GetAccount(ctx, t.AccountID)
 	if err != nil {
 		return err
@@ -204,7 +259,7 @@ func (s *Service) payInvoice(ctx context.Context, t banking.Transaction, invoice
 		return banking.ErrCurrencyDiffers
 	}
 	today := s.now().UTC()
-	p, err := inv.NewPayment(t.BookingDate, amount, "", today)
+	p, err := inv.NewPayment(t.BookingDate, dir*amount, "", today)
 	if err != nil {
 		return err
 	}
@@ -219,19 +274,48 @@ func (s *Service) payInvoice(ctx context.Context, t banking.Transaction, invoice
 		return err
 	}
 	return eventrecord.Record(ctx, s.outbox, events.BankTransactionMatched, t.ID, eventrecord.Data{
-		"target": string(banking.TargetInvoice), "via": string(via), "amount_minor_units": amount,
+		"target": string(banking.TargetInvoice), "via": string(via), "amount_minor_units": dir * amount,
 	})
 }
 
+// sameWay checks that a document's balance (what is owed to the shop, or
+// by it for an incoming document seen from the supplier) goes the way of
+// the money: dir +1 needs a positive balance, -1 a negative one.
+func sameWay(balance, dir int64) error {
+	switch {
+	case balance == 0:
+		return banking.ErrTargetNotOpen
+	case (balance > 0) != (dir > 0):
+		return banking.ErrLinkSign
+	}
+	return nil
+}
+
 // payIncoming records a payment of an incoming document made from t;
-// amount is what it pays, positive.
-func (s *Service) payIncoming(ctx context.Context, t banking.Transaction, documentID string, amount int64, via banking.Via) error {
-	if err := banking.CheckLink(t.AmountMinor, t.LinkedMinor, -amount); err != nil {
+// amount is how much, positive. Money out pays what the shop owes; money
+// in is the supplier's refund (a negative payment). itemID is the payment
+// batch item it pays; nil finds the document's downloaded batch item of
+// just this amount, if any.
+func (s *Service) payIncoming(ctx context.Context, t banking.Transaction, documentID string, amount int64, via banking.Via, itemID *string) error {
+	dir := direction(t)
+	if err := banking.CheckLink(t.AmountMinor, t.LinkedMinor, dir*amount); err != nil {
 		return err
 	}
 	d, err := s.incoming.Get(ctx, documentID)
 	if err != nil {
 		return err
+	}
+	if err := sameWay(d.Settlement(s.now().UTC()).Balance, -dir); err != nil {
+		return err
+	}
+	if itemID == nil && dir < 0 {
+		items, err := s.batchItemsByDocument(ctx)
+		if err != nil {
+			return err
+		}
+		if it, ok := items[documentID]; ok && it.Open == amount {
+			itemID = &it.ItemID
+		}
 	}
 	a, err := s.repo.GetAccount(ctx, t.AccountID)
 	if err != nil {
@@ -241,11 +325,11 @@ func (s *Service) payIncoming(ctx context.Context, t banking.Transaction, docume
 		return banking.ErrCurrencyDiffers
 	}
 	today := s.now().UTC()
-	p, err := d.NewPayment(t.BookingDate, amount, "", today)
+	p, err := d.NewPayment(t.BookingDate, -dir*amount, "", today)
 	if err != nil {
 		return err
 	}
-	p.BankTransactionID, p.BankLink, p.CreatedAt = &t.ID, string(via), today
+	p.BankTransactionID, p.BankLink, p.BatchItemID, p.CreatedAt = &t.ID, string(via), itemID, today
 	if err := s.incoming.AddPayment(ctx, &p); err != nil {
 		return err
 	}
@@ -256,7 +340,7 @@ func (s *Service) payIncoming(ctx context.Context, t banking.Transaction, docume
 		return err
 	}
 	return eventrecord.Record(ctx, s.outbox, events.BankTransactionMatched, t.ID, eventrecord.Data{
-		"target": string(banking.TargetIncoming), "via": string(via), "amount_minor_units": -amount,
+		"target": string(banking.TargetIncoming), "via": string(via), "amount_minor_units": dir * amount,
 	})
 }
 
@@ -320,14 +404,23 @@ func (s *Service) Suggest(ctx context.Context, transactionID string) (*Suggestio
 		if err != nil {
 			return err
 		}
-		var cands []banking.Candidate
-		if t.AmountMinor > 0 {
-			cands, err = s.invoiceCandidates(ctx, a.Currency)
-		} else {
-			cands, err = s.incomingCandidates(ctx, a.Currency)
-		}
+		// Both kinds: money in can also be a supplier's refund, money out
+		// a refund to a customer.
+		cands, err := s.invoiceCandidates(ctx, a.Currency)
 		if err != nil {
 			return err
+		}
+		incomingCands, err := s.incomingCandidates(ctx, a.Currency)
+		if err != nil {
+			return err
+		}
+		cands = append(cands, incomingCands...)
+		if s.batches != nil && t.OpenMinor() < 0 {
+			batches, err := s.batches.ListBatches(ctx)
+			if err != nil {
+				return err
+			}
+			out.Batches = banking.SuggestBatches(*t, batches)
 		}
 		// What is still open of the transaction is what can be matched.
 		open := *t
@@ -392,12 +485,12 @@ func (s *Service) Link(ctx context.Context, transactionID string, in LinkInput) 
 		case in.IncomingID != "":
 			amount := in.AmountMinor
 			if amount == 0 {
-				amount, err = s.fit(ctx, -open, banking.TargetIncoming, in.IncomingID)
+				amount, err = s.fit(ctx, open, banking.TargetIncoming, in.IncomingID)
 				if err != nil {
 					return err
 				}
 			}
-			err = s.payIncoming(ctx, *t, in.IncomingID, amount, banking.ViaManual)
+			err = s.payIncoming(ctx, *t, in.IncomingID, amount, banking.ViaManual, nil)
 		default:
 			amount := in.AmountMinor
 			if amount == 0 {
@@ -415,11 +508,16 @@ func (s *Service) Link(ctx context.Context, transactionID string, in LinkInput) 
 	return out, err
 }
 
-// fit is how much of open (positive, in the document's direction) a
-// document can take: its open balance, at most open.
+// fit is how much of open (what is still open of the transaction, with
+// its sign) a document can take: its open balance, at most open, as a
+// positive amount. The document's balance must go the money's way.
 func (s *Service) fit(ctx context.Context, open int64, kind banking.Target, id string) (int64, error) {
-	if open <= 0 {
-		return 0, banking.ErrLinkSign
+	if open == 0 {
+		return 0, banking.ErrLinkTooMuch
+	}
+	dir := int64(1)
+	if open < 0 {
+		dir = -1
 	}
 	today := s.now().UTC()
 	var balance int64
@@ -436,10 +534,13 @@ func (s *Service) fit(ctx context.Context, open int64, kind banking.Target, id s
 		}
 		balance = d.Settlement(today).Balance
 	}
-	if balance <= 0 {
-		return 0, banking.ErrTargetNotOpen
+	if kind == banking.TargetIncoming {
+		balance = -balance
 	}
-	return min(balance, open), nil
+	if err := sameWay(balance, dir); err != nil {
+		return 0, err
+	}
+	return min(abs(balance), abs(open)), nil
 }
 
 // UnlinkInput names one match to undo: a payment (with its kind) or an

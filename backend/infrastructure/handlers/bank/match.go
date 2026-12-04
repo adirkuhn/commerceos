@@ -96,7 +96,14 @@ func (h *Handler) SuggestBankMatches(c *gin.Context, id string) {
 		}
 		out.Documents[i] = genbank.BankSuggestion{Kind: genbank.BankSuggestionKind(d.Kind), Id: d.ID, Number: d.Number,
 			Reference: d.Reference, OpenMinor: d.OpenMinor, Currency: d.Currency, DueDate: date(d.DueDate),
-			PartyName: d.PartyName, Score: d.Score, Reasons: reasons}
+			PartyName: d.PartyName, Score: d.Score, Reasons: reasons, Refund: d.Refund}
+		if d.Batch != nil {
+			out.Documents[i].BatchId = &d.Batch.BatchID
+		}
+	}
+	out.Batches = make([]genbank.PaymentBatch, len(s.Batches))
+	for i, b := range s.Batches {
+		out.Batches[i] = toBatch(b)
 	}
 	for i, u := range s.Categories {
 		out.Categories[i] = genbank.BankCategoryUse{LedgerAccountId: u.LedgerAccountID, Times: u.Times}

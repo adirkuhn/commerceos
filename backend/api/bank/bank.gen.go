@@ -125,6 +125,7 @@ func (e BankSuggestionKind) Valid() bool {
 // Defines values for BankSuggestionReasons.
 const (
 	Amount BankSuggestionReasons = "amount"
+	Batch  BankSuggestionReasons = "batch"
 	Date   BankSuggestionReasons = "date"
 	Iban   BankSuggestionReasons = "iban"
 	Name   BankSuggestionReasons = "name"
@@ -136,6 +137,8 @@ const (
 func (e BankSuggestionReasons) Valid() bool {
 	switch e {
 	case Amount:
+		return true
+	case Batch:
 		return true
 	case Date:
 		return true
@@ -293,6 +296,27 @@ func (e MatchState) Valid() bool {
 	case MatchStatePartly:
 		return true
 	case MatchStateUnmatched:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PaymentBatchStatus.
+const (
+	Done     PaymentBatchStatus = "done"
+	Draft    PaymentBatchStatus = "draft"
+	Exported PaymentBatchStatus = "exported"
+)
+
+// Valid indicates whether the value is a known member of the PaymentBatchStatus enum.
+func (e PaymentBatchStatus) Valid() bool {
+	switch e {
+	case Done:
+		return true
+	case Draft:
+		return true
+	case Exported:
 		return true
 	default:
 		return false
@@ -542,6 +566,29 @@ type BankPaidLinkListResponse struct {
 	Data []BankPaidLink `json:"data"`
 }
 
+// BankPayee defines model for BankPayee.
+type BankPayee struct {
+	Bic        string              `json:"bic"`
+	Currency   string              `json:"currency"`
+	DocumentId string              `json:"document_id"`
+	DueDate    *openapi_types.Date `json:"due_date"`
+	Iban       string              `json:"iban"`
+
+	// InOpenBatch another batch not paid yet holds it
+	InOpenBatch bool  `json:"in_open_batch"`
+	OpenMinor   int64 `json:"open_minor"`
+
+	// Problem the error code why it cannot be paid in full in a batch, "" when it can
+	Problem      string `json:"problem"`
+	Reference    string `json:"reference"`
+	SupplierName string `json:"supplier_name"`
+}
+
+// BankPayeeListResponse defines model for BankPayeeListResponse.
+type BankPayeeListResponse struct {
+	Data []BankPayee `json:"data"`
+}
+
 // BankPayout defines model for BankPayout.
 type BankPayout struct {
 	// FeeMinor the orders' gross less the payout; what the provider likely kept
@@ -621,6 +668,8 @@ type BankRuleResponse struct {
 
 // BankSuggestion defines model for BankSuggestion.
 type BankSuggestion struct {
+	// BatchId the downloaded payment batch the document is paid in
+	BatchId  *string             `json:"batch_id"`
 	Currency string              `json:"currency"`
 	DueDate  *openapi_types.Date `json:"due_date"`
 	Id       string              `json:"id"`
@@ -632,7 +681,10 @@ type BankSuggestion struct {
 	PartyName string                  `json:"party_name"`
 	Reasons   []BankSuggestionReasons `json:"reasons"`
 	Reference string                  `json:"reference"`
-	Score     int                     `json:"score"`
+
+	// Refund money going back: a refund to a customer, or a supplier's refund
+	Refund bool `json:"refund"`
+	Score  int  `json:"score"`
 }
 
 // BankSuggestionKind defines model for BankSuggestion.Kind.
@@ -643,6 +695,9 @@ type BankSuggestionReasons string
 
 // BankSuggestions defines model for BankSuggestions.
 type BankSuggestions struct {
+	// Batches downloaded payment batches one debit could pay at once
+	Batches []PaymentBatch `json:"batches"`
+
 	// Categories categories earlier transactions of the same counterparty were booked on
 	Categories []BankCategoryUse `json:"categories"`
 	Documents  []BankSuggestion  `json:"documents"`
@@ -783,6 +838,76 @@ type LinkVia string
 // MatchState defines model for MatchState.
 type MatchState string
 
+// PaymentBatch defines model for PaymentBatch.
+type PaymentBatch struct {
+	AccountId     string             `json:"account_id"`
+	CreatedAt     time.Time          `json:"created_at"`
+	ExecutionDate openapi_types.Date `json:"execution_date"`
+	ExportedAt    *time.Time         `json:"exported_at"`
+	Id            string             `json:"id"`
+	Items         []PaymentBatchItem `json:"items"`
+
+	// OpenMinor not seen on the bank yet
+	OpenMinor  int64              `json:"open_minor"`
+	Status     PaymentBatchStatus `json:"status"`
+	TotalMinor int64              `json:"total_minor"`
+}
+
+// PaymentBatchCheck defines model for PaymentBatchCheck.
+type PaymentBatchCheck struct {
+	Problems []struct {
+		Code       string `json:"code"`
+		DocumentId string `json:"document_id"`
+		Message    string `json:"message"`
+	} `json:"problems"`
+}
+
+// PaymentBatchCheckResponse defines model for PaymentBatchCheckResponse.
+type PaymentBatchCheckResponse struct {
+	Data PaymentBatchCheck `json:"data"`
+}
+
+// PaymentBatchInput defines model for PaymentBatchInput.
+type PaymentBatchInput struct {
+	AccountId     string             `json:"account_id"`
+	ExecutionDate openapi_types.Date `json:"execution_date"`
+	Items         []struct {
+		// AmountMinor 0 or left out pays what is still open
+		AmountMinor *int64 `json:"amount_minor,omitempty"`
+		DocumentId  string `json:"document_id"`
+	} `json:"items"`
+}
+
+// PaymentBatchItem defines model for PaymentBatchItem.
+type PaymentBatchItem struct {
+	AmountMinor  int64  `json:"amount_minor"`
+	CreditorBic  string `json:"creditor_bic"`
+	CreditorIban string `json:"creditor_iban"`
+	CreditorName string `json:"creditor_name"`
+
+	// CreditorReference a structured RF reference sent instead of the remittance
+	CreditorReference string `json:"creditor_reference"`
+	DocumentId        string `json:"document_id"`
+	Id                string `json:"id"`
+
+	// PaidMinor what bank payments matched to it came to
+	PaidMinor  int64  `json:"paid_minor"`
+	Remittance string `json:"remittance"`
+}
+
+// PaymentBatchListResponse defines model for PaymentBatchListResponse.
+type PaymentBatchListResponse struct {
+	Data []PaymentBatch `json:"data"`
+}
+
+// PaymentBatchResponse defines model for PaymentBatchResponse.
+type PaymentBatchResponse struct {
+	Data PaymentBatch `json:"data"`
+}
+
+// PaymentBatchStatus defines model for PaymentBatchStatus.
+type PaymentBatchStatus string
+
 // Provider a payment provider account's provider; empty for the other kinds
 type Provider string
 
@@ -796,6 +921,12 @@ type Error = ErrorResponse
 type ListBankPaidLinksParams struct {
 	// PaymentIds comma separated
 	PaymentIds string `form:"payment_ids" json:"payment_ids"`
+}
+
+// ListBankPayablesParams defines parameters for ListBankPayables.
+type ListBankPayablesParams struct {
+	// Ids comma separated document ids; all when left out
+	Ids *string `form:"ids,omitempty" json:"ids,omitempty"`
 }
 
 // ListBankTransactionsParams defines parameters for ListBankTransactions.
@@ -819,6 +950,11 @@ type ListBankTransactionsParamsDirection string
 
 // ListBankTransactionsParamsState defines parameters for ListBankTransactions.
 type ListBankTransactionsParamsState string
+
+// MatchBankPaymentBatchJSONBody defines parameters for MatchBankPaymentBatch.
+type MatchBankPaymentBatchJSONBody struct {
+	BatchId string `json:"batch_id"`
+}
 
 // GetBankPayoutParams defines parameters for GetBankPayout.
 type GetBankPayoutParams struct {
@@ -855,6 +991,15 @@ type UpdateBankTransactionJSONRequestBody = BankTransactionInput
 
 // LinkBankTransactionJSONRequestBody defines body for LinkBankTransaction for application/json ContentType.
 type LinkBankTransactionJSONRequestBody = BankLinkInput
+
+// MatchBankPaymentBatchJSONRequestBody defines body for MatchBankPaymentBatch for application/json ContentType.
+type MatchBankPaymentBatchJSONRequestBody MatchBankPaymentBatchJSONBody
+
+// CreatePaymentBatchJSONRequestBody defines body for CreatePaymentBatch for application/json ContentType.
+type CreatePaymentBatchJSONRequestBody = PaymentBatchInput
+
+// CheckPaymentBatchJSONRequestBody defines body for CheckPaymentBatch for application/json ContentType.
+type CheckPaymentBatchJSONRequestBody = PaymentBatchInput
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -897,6 +1042,9 @@ type ServerInterface interface {
 	// ListBankPaidLinks Which bank transaction made each of the given payments (of sales invoices or incoming documents)
 	// (GET /bank-paid-links)
 	ListBankPaidLinks(c *gin.Context, params ListBankPaidLinksParams)
+	// ListBankPayables Booked purchase invoices and receipts with money still to pay, with the supplier's bank details
+	// (GET /bank-payables)
+	ListBankPayables(c *gin.Context, params ListBankPayablesParams)
 	// ListBankRules The shop's matching rules, in the order they are tried
 	// (GET /bank-rules)
 	ListBankRules(c *gin.Context)
@@ -930,6 +1078,9 @@ type ServerInterface interface {
 	// UnlinkBankAllocation Undo a match with a category or another account
 	// (DELETE /bank-transactions/{id}/matches/allocations/{allocationId})
 	UnlinkBankAllocation(c *gin.Context, id string, allocationId string)
+	// MatchBankPaymentBatch Match one debit with every open payment of a downloaded payment batch
+	// (POST /bank-transactions/{id}/matches/batch)
+	MatchBankPaymentBatch(c *gin.Context, id string)
 	// UnlinkBankPayment Undo a match with a sales invoice or incoming document; the payment it made is deleted
 	// (DELETE /bank-transactions/{id}/matches/payments/{paymentId})
 	UnlinkBankPayment(c *gin.Context, id string, paymentId string)
@@ -939,6 +1090,24 @@ type ServerInterface interface {
 	// SuggestBankMatches What the open part of a transaction might be matched with, best first, each with why
 	// (GET /bank-transactions/{id}/suggestions)
 	SuggestBankMatches(c *gin.Context, id string)
+	// ListPaymentBatches The supplier payment batches, newest payment date first
+	// (GET /payment-batches)
+	ListPaymentBatches(c *gin.Context)
+	// CreatePaymentBatch Make a payment batch paying booked incoming documents from a bank account
+	// (POST /payment-batches)
+	CreatePaymentBatch(c *gin.Context)
+	// CheckPaymentBatch Which documents of a batch asked for could not be paid, and why; nothing is saved
+	// (POST /payment-batches/check)
+	CheckPaymentBatch(c *gin.Context)
+	// DeletePaymentBatch Delete a batch none of whose payments is matched; its documents can be paid again
+	// (DELETE /payment-batches/{id})
+	DeletePaymentBatch(c *gin.Context, id string)
+	// GetPaymentBatch A payment batch with its payments and what of each is seen on the bank
+	// (GET /payment-batches/{id})
+	GetPaymentBatch(c *gin.Context, id string)
+	// ExportPaymentBatch The batch as a SEPA credit transfer file (pain.001.001.09) to upload to the bank
+	// (POST /payment-batches/{id}/export)
+	ExportPaymentBatch(c *gin.Context, id string)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -1227,6 +1396,33 @@ func (siw *ServerInterfaceWrapper) ListBankPaidLinks(c *gin.Context) {
 	}
 
 	siw.Handler.ListBankPaidLinks(c, params)
+}
+
+// ListBankPayables operation middleware
+func (siw *ServerInterfaceWrapper) ListBankPayables(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListBankPayablesParams
+
+	// ------------- Optional query parameter "ids" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ids", c.Request.URL.Query(), &params.Ids, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter ids: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListBankPayables(c, params)
 }
 
 // ListBankRules operation middleware
@@ -1547,6 +1743,31 @@ func (siw *ServerInterfaceWrapper) UnlinkBankAllocation(c *gin.Context) {
 	siw.Handler.UnlinkBankAllocation(c, id, allocationId)
 }
 
+// MatchBankPaymentBatch operation middleware
+func (siw *ServerInterfaceWrapper) MatchBankPaymentBatch(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.MatchBankPaymentBatch(c, id)
+}
+
 // UnlinkBankPayment operation middleware
 func (siw *ServerInterfaceWrapper) UnlinkBankPayment(c *gin.Context) {
 
@@ -1642,6 +1863,120 @@ func (siw *ServerInterfaceWrapper) SuggestBankMatches(c *gin.Context) {
 	siw.Handler.SuggestBankMatches(c, id)
 }
 
+// ListPaymentBatches operation middleware
+func (siw *ServerInterfaceWrapper) ListPaymentBatches(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListPaymentBatches(c)
+}
+
+// CreatePaymentBatch operation middleware
+func (siw *ServerInterfaceWrapper) CreatePaymentBatch(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CreatePaymentBatch(c)
+}
+
+// CheckPaymentBatch operation middleware
+func (siw *ServerInterfaceWrapper) CheckPaymentBatch(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CheckPaymentBatch(c)
+}
+
+// DeletePaymentBatch operation middleware
+func (siw *ServerInterfaceWrapper) DeletePaymentBatch(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeletePaymentBatch(c, id)
+}
+
+// GetPaymentBatch operation middleware
+func (siw *ServerInterfaceWrapper) GetPaymentBatch(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetPaymentBatch(c, id)
+}
+
+// ExportPaymentBatch operation middleware
+func (siw *ServerInterfaceWrapper) ExportPaymentBatch(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ExportPaymentBatch(c, id)
+}
+
 // GinServerOptions provides options for the Gin server.
 type GinServerOptions struct {
 	BaseURL      string
@@ -1692,6 +2027,14 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/bank-transactions/:id/suggestions", wrapper.SuggestBankMatches)
 	router.GET(options.BaseURL+"/bank-transactions/:id/payout", wrapper.GetBankPayout)
 	router.GET(options.BaseURL+"/bank-paid-links", wrapper.ListBankPaidLinks)
+	router.POST(options.BaseURL+"/bank-transactions/:id/matches/batch", wrapper.MatchBankPaymentBatch)
+	router.GET(options.BaseURL+"/bank-payables", wrapper.ListBankPayables)
+	router.GET(options.BaseURL+"/payment-batches", wrapper.ListPaymentBatches)
+	router.POST(options.BaseURL+"/payment-batches", wrapper.CreatePaymentBatch)
+	router.POST(options.BaseURL+"/payment-batches/check", wrapper.CheckPaymentBatch)
+	router.DELETE(options.BaseURL+"/payment-batches/:id", wrapper.DeletePaymentBatch)
+	router.GET(options.BaseURL+"/payment-batches/:id", wrapper.GetPaymentBatch)
+	router.POST(options.BaseURL+"/payment-batches/:id/export", wrapper.ExportPaymentBatch)
 	router.GET(options.BaseURL+"/bank-rules", wrapper.ListBankRules)
 	router.POST(options.BaseURL+"/bank-rules", wrapper.CreateBankRule)
 	router.DELETE(options.BaseURL+"/bank-rules/:id", wrapper.DeleteBankRule)
@@ -1703,85 +2046,107 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

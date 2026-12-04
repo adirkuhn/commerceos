@@ -32,4 +32,12 @@ var (
 		"A matching rule was changed; entity_id is the rule (data: auto, active).")
 	BankRuleDeleted = defineAction("bank.rule.deleted",
 		"A matching rule was deleted; entity_id is the rule.")
+	BankPaymentBatchCreated = defineAction("bank.payment_batch.created",
+		"A supplier payment batch was made; entity_id is the batch (data: account_id, execution_date, items, total_minor_units).")
+	BankPaymentBatchExported = defineAction("bank.payment_batch.exported",
+		"A payment batch's SEPA file was downloaded; entity_id is the batch (data: items, total_minor_units, first).")
+	BankPaymentBatchDeleted = defineAction("bank.payment_batch.deleted",
+		"A payment batch with nothing matched was deleted; entity_id is the batch.")
+	BankPaymentBatchMatched = defineAction("bank.payment_batch.matched",
+		"One debit was matched with every open payment of a batch; entity_id is the batch (data: transaction_id, items, amount_minor_units).")
 )

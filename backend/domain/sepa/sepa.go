@@ -38,6 +38,7 @@ var (
 	ErrExecutionDate = errors.New("a SEPA batch needs the day it is to be paid")
 	ErrAmount        = errors.New("a SEPA transfer's amount must be more than zero")
 	ErrCurrency      = errors.New("a SEPA transfer is in euros")
+	ErrReference     = errors.New("a structured creditor reference in a SEPA file is a valid RF reference")
 )
 
 // Transfer is a credit transfer initiation: batches of payments from the
@@ -76,6 +77,9 @@ type Transaction struct {
 	CreditorBIC  string
 	// Remittance is the unstructured message, such as an invoice number.
 	Remittance string
+	// CreditorReference is a structured ISO 11649 (RF) reference; when
+	// set it is sent instead of Remittance.
+	CreditorReference string
 }
 
 // Total is what the batch transfers, in cents.
@@ -184,7 +188,13 @@ func writeTransaction(tx Transaction) (creditTransfer, error) {
 	if bic != "" {
 		out.CreditorAgent = &agent{Institution: institution{BICFI: bic}}
 	}
-	if r := cut(tx.Remittance, maxRemittance); r != "" {
+	if ref := strings.ToUpper(strings.ReplaceAll(tx.CreditorReference, " ", "")); ref != "" {
+		if !validRF(ref) {
+			return creditTransfer{}, ErrReference
+		}
+		out.Remittance = &remittance{Structured: &structured{Reference: creditorRef{
+			Type: refType{Code: code{Code: "SCOR"}, Issuer: "ISO"}, Reference: ref}}}
+	} else if r := cut(tx.Remittance, maxRemittance); r != "" {
 		out.Remittance = &remittance{Unstructured: r}
 	}
 	return out, nil
@@ -258,6 +268,9 @@ func parseBatch(p paymentInfo) (Batch, error) {
 		}
 		if tx.Remittance != nil {
 			out.Remittance = strings.TrimSpace(tx.Remittance.Unstructured)
+			if s := tx.Remittance.Structured; s != nil {
+				out.CreditorReference = strings.TrimSpace(s.Reference.Reference)
+			}
 		}
 		if out.EndToEndID == notProvided {
 			out.EndToEndID = ""
@@ -418,5 +431,40 @@ type instructed struct {
 }
 
 type remittance struct {
-	Unstructured string `xml:"Ustrd"`
+	Unstructured string      `xml:"Ustrd,omitempty"`
+	Structured   *structured `xml:"Strd,omitempty"`
+}
+
+type structured struct {
+	Reference creditorRef `xml:"CdtrRefInf"`
+}
+
+type creditorRef struct {
+	Type      refType `xml:"Tp"`
+	Reference string  `xml:"Ref"`
+}
+
+type refType struct {
+	Code   code   `xml:"CdOrPrtry"`
+	Issuer string `xml:"Issr,omitempty"`
+}
+
+// validRF checks an ISO 11649 reference (upper case, no spaces): RF, two
+// check digits and 1 to 21 letters or digits, mod 97 equal to 1.
+func validRF(ref string) bool {
+	if len(ref) < 5 || len(ref) > 25 || !strings.HasPrefix(ref, "RF") {
+		return false
+	}
+	rem := 0
+	for _, r := range ref[4:] + ref[:4] {
+		switch {
+		case r >= '0' && r <= '9':
+			rem = (rem*10 + int(r-'0')) % 97
+		case r >= 'A' && r <= 'Z':
+			rem = (rem*100 + int(r-'A'+10)) % 97
+		default:
+			return false
+		}
+	}
+	return rem == 1
 }

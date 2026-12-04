@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-329 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+333 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -82,6 +82,10 @@ Payload (`events.EntityAction`):
 | `bank.account.updated` | action | A financial account's details were changed; entity_id is the account (data: kind, active). | envelope |
 | `bank.csv_mapping.updated` | action | How an account's own CSV exports read was set; entity_id is the account (data: format). | envelope |
 | `bank.import.deleted` | action | An import was undone: its transactions were removed; entity_id is the import (data: account_id, removed). | envelope |
+| `bank.payment_batch.created` | action | A supplier payment batch was made; entity_id is the batch (data: account_id, execution_date, items, total_minor_units). | envelope |
+| `bank.payment_batch.deleted` | action | A payment batch with nothing matched was deleted; entity_id is the batch. | envelope |
+| `bank.payment_batch.exported` | action | A payment batch's SEPA file was downloaded; entity_id is the batch (data: items, total_minor_units, first). | envelope |
+| `bank.payment_batch.matched` | action | One debit was matched with every open payment of a batch; entity_id is the batch (data: transaction_id, items, amount_minor_units). | envelope |
 | `bank.rule.created` | action | A matching rule was added; entity_id is the rule (data: auto). | envelope |
 | `bank.rule.deleted` | action | A matching rule was deleted; entity_id is the rule. | envelope |
 | `bank.rule.updated` | action | A matching rule was changed; entity_id is the rule (data: auto, active). | envelope |

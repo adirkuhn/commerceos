@@ -198,7 +198,8 @@
       "amount": "zelfde bedrag",
       "iban": "zelfde IBAN",
       "name": "zelfde naam",
-      "date": "rond de vervaldatum"
+      "date": "rond de vervaldatum",
+      "batch": "in een betaalopdracht"
     },
     "take": "Koppelen",
     "findInvoice": "Zoek een open factuur op nummer of naam",
@@ -228,7 +229,14 @@
       "recordFee": "Kosten vastleggen",
       "feeDescription": "Kosten provider"
     },
-    "keys": "Toetsen: 1–9 koppelt een suggestie · n volgende · Esc sluiten"
+    "keys": "Toetsen: 1–9 koppelt een suggestie · n volgende · Esc sluiten",
+    "refund": "terugbetaling",
+    "batch": {
+      "title": "Betaalopdracht",
+      "text_one": "Betaalopdracht van {{date}} · {{count}} betaling nog open",
+      "text_other": "Betaalopdracht van {{date}} · {{count}} betalingen nog open",
+      "match": "Hele opdracht koppelen"
+    }
   },
   "rules": {
     "heading": "Regels",
@@ -264,5 +272,54 @@
     "active": "Regel staat aan",
     "save": "Opslaan",
     "saveFailed": "De regel kon niet worden opgeslagen."
+  },
+  "payments": {
+    "heading": "Leveranciers betalen",
+    "intro": "Betaal geboekte inkoopfacturen en bonnen in één SEPA-bestand voor je bank.",
+    "back": "Bank",
+    "loadFailed": "De betalingen konden niet geladen worden.",
+    "failed": "Dat lukte niet.",
+    "make_one": "{{count}} document betalen",
+    "make_other": "{{count}} documenten betalen",
+    "toPay": "Nog te betalen",
+    "nothingToPay": "Er staat niets klaar om te betalen.",
+    "selectAll": "Alle betaalbare documenten selecteren",
+    "select": "{{name}} selecteren",
+    "col": {
+      "document": "Document",
+      "supplier": "Leverancier",
+      "iban": "IBAN",
+      "due": "Vervalt",
+      "open": "Nog te betalen"
+    },
+    "batches": "Betaalopdrachten",
+    "noBatches": "Nog geen betaalopdrachten.",
+    "batchOf": "Betaalopdracht van {{date}}",
+    "items_one": "{{count}} betaling",
+    "items_other": "{{count}} betalingen",
+    "status": {
+      "draft": "Niet gedownload",
+      "exported": "Wacht op de bank",
+      "done": "Betaald"
+    },
+    "stillOpen": "Nog niet op de bank gezien:",
+    "download": "Bestand downloaden",
+    "delete": "Opdracht verwijderen",
+    "deleteBlocked": "Betalingen van deze opdracht zijn gekoppeld aan de bank; maak die koppelingen eerst ongedaan.",
+    "confirmDelete": "Deze betaalopdracht verwijderen? De documenten kunnen dan opnieuw betaald worden.",
+    "seenOnBank": "op de bank gezien",
+    "notSeen": "nog niet gezien",
+    "dialogTitle": "Nieuwe betaalopdracht",
+    "dialogIntro": "Kies de rekening en datum; betaal wat openstaat, of minder.",
+    "close": "Sluiten",
+    "noAccount": "Voeg eerst een actieve euro-bankrekening met IBAN toe.",
+    "account": "Betalen vanaf",
+    "date": "Betaaldatum",
+    "nothingPicked": "Er is geen document gekozen.",
+    "open": "open",
+    "amountFor": "Bedrag voor {{name}}",
+    "total": "Totaal",
+    "cancel": "Annuleren",
+    "create": "Opdracht maken"
   }
 }

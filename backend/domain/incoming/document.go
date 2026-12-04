@@ -114,7 +114,10 @@ type Payment struct {
 	// from (nil for one typed in); BankLink says how: "manual" or "rule".
 	BankTransactionID *string
 	BankLink          string
-	CreatedAt         time.Time
+	// BatchItemID is the supplier payment batch item the bank payment
+	// pays; nil when it was not paid through a batch.
+	BatchItemID *string
+	CreatedAt   time.Time
 }
 
 // Attachment is a file of a document. One from a purchase order's

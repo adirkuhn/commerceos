@@ -66,6 +66,7 @@
     "selected_other": "{{count}} gekozen",
     "book": "Boeken",
     "delete": "Concepten verwijderen",
+    "pay": "Betalen ({{count}})",
     "clear": "Keuze wissen",
     "confirmDelete_one": "{{count}} concept en zijn bestanden verwijderen?",
     "confirmDelete_other": "{{count}} concepten en hun bestanden verwijderen?",

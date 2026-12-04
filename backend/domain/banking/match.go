@@ -15,7 +15,7 @@ import (
 
 var (
 	ErrLinkZero            = errs.New("BANK_LINK_ZERO", "a match needs an amount other than zero")
-	ErrLinkSign            = errs.New("BANK_LINK_SIGN", "a match goes the same way as the transaction: money in pays a sales invoice, money out an incoming document")
+	ErrLinkSign            = errs.New("BANK_LINK_SIGN", "a match goes the same way as the transaction: money in pays a sales invoice or is a supplier's refund, money out pays an incoming document or refunds a customer")
 	ErrLinkTooMuch         = errs.New("BANK_LINK_TOO_MUCH", "the matches would add up to more than the transaction")
 	ErrAllocationTarget    = errs.New("BANK_ALLOCATION_TARGET", "book it on either a category or another account")
 	ErrTransferSameAccount = errs.New("BANK_TRANSFER_SAME_ACCOUNT", "a transfer goes to another account than the transaction's own")
@@ -314,7 +314,25 @@ type Candidate struct {
 	DueDate   *time.Time
 	PartyName string
 	PartyIBAN string
+	// Refund is money going back: a sales invoice the customer is owed
+	// money on (paid by money out), or an incoming document the supplier
+	// owes money on (paid by money in). OpenMinor is still positive.
+	Refund bool
+	// Batch is the downloaded payment batch an incoming document is in,
+	// not seen on the bank yet; nil when none.
+	Batch *CandidateBatch
 }
+
+// CandidateBatch is a payment batch item a candidate is paid by.
+type CandidateBatch struct {
+	BatchID       string
+	ItemID        string
+	ItemAmount    int64
+	ExecutionDate time.Time
+}
+
+// MoneyIn reports whether a match with c is money coming in.
+func (c Candidate) MoneyIn() bool { return (c.Kind == TargetInvoice) != c.Refund }
 
 // Reason says why a candidate is suggested.
 type Reason string
@@ -326,6 +344,7 @@ const (
 	ReasonIBAN   Reason = "iban"
 	ReasonName   Reason = "name"
 	ReasonDate   Reason = "date"
+	ReasonBatch  Reason = "batch"
 )
 
 // Suggestion is a candidate with how well it fits and why.
@@ -345,29 +364,30 @@ const (
 	pointsName      = 15
 	pointsDateNear  = 5
 	pointsDateMonth = 2
+	pointsBatch     = 45
 	minScore        = 35
 )
 
 // Suggest ranks the candidates t might pay, best first, at most limit.
-// Money in is matched with sales invoices, money out with incoming
-// documents.
+// Money in is matched with sales invoices and suppliers' refunds, money
+// out with incoming documents and refunds to customers.
 func Suggest(t Transaction, cands []Candidate, limit int) []Suggestion {
 	text := alnumUpper(t.Description + " " + t.BankReference)
 	rfs := map[string]bool{}
 	for _, rf := range FindRFs(t.Description + " " + t.BankReference) {
 		rfs[rf] = true
 	}
-	want := TargetInvoice
-	if t.AmountMinor < 0 {
-		want = TargetIncoming
-	}
+	in := t.AmountMinor > 0
 	var out []Suggestion
 	for _, c := range cands {
-		if c.Kind != want || c.OpenMinor <= 0 {
+		if c.MoneyIn() != in || c.OpenMinor <= 0 {
 			continue
 		}
 		s := Suggestion{Candidate: c}
 		add := func(r Reason, p int) { s.Score += p; s.Reasons = append(s.Reasons, r) }
+		if c.Batch != nil && abs(t.AmountMinor) == c.Batch.ItemAmount {
+			add(ReasonBatch, pointsBatch)
+		}
 		if c.RF != "" && rfs[c.RF] {
 			add(ReasonRF, pointsRF)
 		}
@@ -420,7 +440,7 @@ func AutoMatch(t Transaction, cands []Candidate) *Candidate {
 	var found *Candidate
 	for i := range cands {
 		c := cands[i]
-		if c.Kind != TargetInvoice || c.RF == "" || !rfs[c.RF] || c.OpenMinor != t.AmountMinor {
+		if c.Kind != TargetInvoice || c.Refund || c.RF == "" || !rfs[c.RF] || c.OpenMinor != t.AmountMinor {
 			continue
 		}
 		if found != nil {

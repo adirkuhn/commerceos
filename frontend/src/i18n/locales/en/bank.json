@@ -198,7 +198,8 @@
       "amount": "same amount",
       "iban": "same IBAN",
       "name": "same name",
-      "date": "near the due date"
+      "date": "near the due date",
+      "batch": "in a payment batch"
     },
     "take": "Match",
     "findInvoice": "Find an open invoice by number or name",
@@ -228,7 +229,14 @@
       "recordFee": "Record the fee",
       "feeDescription": "Provider fee"
     },
-    "keys": "Keys: 1–9 match a suggestion · n next · Esc close"
+    "keys": "Keys: 1–9 match a suggestion · n next · Esc close",
+    "refund": "refund",
+    "batch": {
+      "title": "Payment batch",
+      "text_one": "Payment batch of {{date}} · {{count}} payment still open",
+      "text_other": "Payment batch of {{date}} · {{count}} payments still open",
+      "match": "Match whole batch"
+    }
   },
   "rules": {
     "heading": "Rules",
@@ -264,5 +272,54 @@
     "active": "Rule is on",
     "save": "Save",
     "saveFailed": "The rule could not be saved."
+  },
+  "payments": {
+    "heading": "Supplier payments",
+    "intro": "Pay booked purchase invoices and receipts in one SEPA file for your bank.",
+    "back": "Bank",
+    "loadFailed": "The payments could not be loaded.",
+    "failed": "That did not work.",
+    "make_one": "Pay {{count}} document",
+    "make_other": "Pay {{count}} documents",
+    "toPay": "Still to pay",
+    "nothingToPay": "Nothing is waiting to be paid.",
+    "selectAll": "Select all documents that can be paid",
+    "select": "Select {{name}}",
+    "col": {
+      "document": "Document",
+      "supplier": "Supplier",
+      "iban": "IBAN",
+      "due": "Due",
+      "open": "Still to pay"
+    },
+    "batches": "Payment batches",
+    "noBatches": "No payment batches yet.",
+    "batchOf": "Payment batch of {{date}}",
+    "items_one": "{{count}} payment",
+    "items_other": "{{count}} payments",
+    "status": {
+      "draft": "Not downloaded",
+      "exported": "Waiting for the bank",
+      "done": "Paid"
+    },
+    "stillOpen": "Not seen on the bank:",
+    "download": "Download file",
+    "delete": "Delete batch",
+    "deleteBlocked": "Payments of this batch are matched on the bank; undo those matches first.",
+    "confirmDelete": "Delete this payment batch? Its documents can be paid again.",
+    "seenOnBank": "seen on the bank",
+    "notSeen": "not seen yet",
+    "dialogTitle": "New payment batch",
+    "dialogIntro": "Choose the account and date; pay what is open, or less.",
+    "close": "Close",
+    "noAccount": "Add an active euro bank account with an IBAN first.",
+    "account": "Pay from",
+    "date": "Payment date",
+    "nothingPicked": "No document is picked.",
+    "open": "open",
+    "amountFor": "Amount for {{name}}",
+    "total": "Total",
+    "cancel": "Cancel",
+    "create": "Make batch"
   }
 }

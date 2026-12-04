@@ -12,7 +12,7 @@ import { listInvoices } from '../invoices/api'
 import { listIncoming } from '../incoming/api'
 import { parseMinor } from '../invoices/numbers'
 import {
-  createTransaction, getMatches, getPayout, getSuggestions, linkTransaction, unlinkAllocation, unlinkPayment,
+  createTransaction, getMatches, getPayout, getSuggestions, linkTransaction, matchBatch, unlinkAllocation, unlinkPayment,
 } from './api'
 import type { BankAccount, DocumentSuggestion, LinkInput, Matches, Payout, Suggestions } from './types'
 import { amountText, input, primary, secondary } from './ui'
@@ -284,6 +284,21 @@ export function MatchPanel({ token, transactionId, accounts, onClose, onNext, on
 
             {open !== 0 && (
               <>
+                {(sugg?.batches ?? []).length > 0 && (
+                  <section aria-label={t('match.batch.title')} className="space-y-1.5">
+                    <h3 className={h2}>{t('match.batch.title')}</h3>
+                    {sugg!.batches.map(b => (
+                      <div key={b.id} className="flex items-center gap-2 rounded-lg border border-accent/30 bg-accent/5 px-3 py-2">
+                        <p className="text-xs text-ink-2 flex-1">
+                          {t('match.batch.text', { date: formatDate(b.execution_date), count: b.items.filter(it => it.paid_minor < it.amount_minor).length })}
+                        </p>
+                        <Money minor={b.open_minor} currency={tx.currency} className="text-xs tabular-nums text-ink-2" />
+                        <button type="button" disabled={busy} className={primary}
+                          onClick={() => { void act(() => matchBatch(token, transactionId, b.id)) }}>{t('match.batch.match')}</button>
+                      </div>
+                    ))}
+                  </section>
+                )}
                 <section aria-label={t('match.suggestions')}>
                   <h3 className={h2}>{incoming ? t('match.likelyInvoices') : t('match.likelyDocuments')}</h3>
                   {(sugg?.documents ?? []).length === 0
@@ -295,6 +310,7 @@ export function MatchPanel({ token, transactionId, accounts, onClose, onNext, on
                             <kbd className="text-2xs text-ink-4 border border-line rounded px-1">{i + 1}</kbd>
                             <div className="min-w-0 flex-1">
                               <p className="text-xs text-ink truncate">
+                                {s.refund && <span className="mr-1 rounded bg-warning/10 text-warning px-1.5 text-2xs">{t('match.refund')}</span>}
                                 {s.number || s.reference || '—'} <span className="text-ink-4">· {s.party_name}</span>
                               </p>
                               <p className="flex flex-wrap gap-1 mt-0.5">

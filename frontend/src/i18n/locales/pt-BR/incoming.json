@@ -66,6 +66,7 @@
     "selected_other": "{{count}} selecionados",
     "book": "Lançar",
     "delete": "Excluir rascunhos",
+    "pay": "Pagar ({{count}})",
     "clear": "Limpar seleção",
     "confirmDelete_one": "Excluir {{count}} rascunho e seus arquivos?",
     "confirmDelete_other": "Excluir {{count}} rascunhos e seus arquivos?",

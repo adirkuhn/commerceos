@@ -198,7 +198,8 @@
       "amount": "mesmo valor",
       "iban": "mesmo IBAN",
       "name": "mesmo nome",
-      "date": "perto do vencimento"
+      "date": "perto do vencimento",
+      "batch": "num lote de pagamento"
     },
     "take": "Conciliar",
     "findInvoice": "Encontre uma fatura em aberto pelo número ou nome",
@@ -228,7 +229,14 @@
       "recordFee": "Registrar a taxa",
       "feeDescription": "Taxa do provedor"
     },
-    "keys": "Teclas: 1–9 concilia uma sugestão · n próxima · Esc fecha"
+    "keys": "Teclas: 1–9 concilia uma sugestão · n próxima · Esc fecha",
+    "refund": "reembolso",
+    "batch": {
+      "title": "Lote de pagamento",
+      "text_one": "Lote de pagamento de {{date}} · {{count}} pagamento em aberto",
+      "text_other": "Lote de pagamento de {{date}} · {{count}} pagamentos em aberto",
+      "match": "Conciliar lote inteiro"
+    }
   },
   "rules": {
     "heading": "Regras",
@@ -264,5 +272,54 @@
     "active": "Regra ligada",
     "save": "Salvar",
     "saveFailed": "Não foi possível salvar a regra."
+  },
+  "payments": {
+    "heading": "Pagamentos a fornecedores",
+    "intro": "Pague faturas de compra e recibos lançados num único arquivo SEPA para o seu banco.",
+    "back": "Banco",
+    "loadFailed": "Não foi possível carregar os pagamentos.",
+    "failed": "Isso não funcionou.",
+    "make_one": "Pagar {{count}} documento",
+    "make_other": "Pagar {{count}} documentos",
+    "toPay": "A pagar",
+    "nothingToPay": "Nada aguardando pagamento.",
+    "selectAll": "Selecionar todos os documentos que podem ser pagos",
+    "select": "Selecionar {{name}}",
+    "col": {
+      "document": "Documento",
+      "supplier": "Fornecedor",
+      "iban": "IBAN",
+      "due": "Vencimento",
+      "open": "A pagar"
+    },
+    "batches": "Lotes de pagamento",
+    "noBatches": "Nenhum lote de pagamento ainda.",
+    "batchOf": "Lote de pagamento de {{date}}",
+    "items_one": "{{count}} pagamento",
+    "items_other": "{{count}} pagamentos",
+    "status": {
+      "draft": "Não baixado",
+      "exported": "Aguardando o banco",
+      "done": "Pago"
+    },
+    "stillOpen": "Ainda não visto no banco:",
+    "download": "Baixar arquivo",
+    "delete": "Excluir lote",
+    "deleteBlocked": "Pagamentos deste lote estão conciliados no banco; desfaça essas conciliações primeiro.",
+    "confirmDelete": "Excluir este lote de pagamento? Os documentos poderão ser pagos de novo.",
+    "seenOnBank": "visto no banco",
+    "notSeen": "ainda não visto",
+    "dialogTitle": "Novo lote de pagamento",
+    "dialogIntro": "Escolha a conta e a data; pague o valor em aberto, ou menos.",
+    "close": "Fechar",
+    "noAccount": "Adicione primeiro uma conta bancária ativa em euros com IBAN.",
+    "account": "Pagar a partir de",
+    "date": "Data de pagamento",
+    "nothingPicked": "Nenhum documento escolhido.",
+    "open": "em aberto",
+    "amountFor": "Valor para {{name}}",
+    "total": "Total",
+    "cancel": "Cancelar",
+    "create": "Criar lote"
   }
 }

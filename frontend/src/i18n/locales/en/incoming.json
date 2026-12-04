@@ -66,6 +66,7 @@
     "selected_other": "{{count}} selected",
     "book": "Book",
     "delete": "Delete drafts",
+    "pay": "Pay ({{count}})",
     "clear": "Clear selection",
     "confirmDelete_one": "Delete {{count}} draft and its files?",
     "confirmDelete_other": "Delete {{count}} drafts and their files?",

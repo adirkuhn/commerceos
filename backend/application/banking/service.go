@@ -59,6 +59,10 @@ type Service struct {
 	match    banking.MatchRepository
 	invoices Invoices
 	incoming Incoming
+
+	// Supplier payment batches; nil until WithBatches.
+	batches banking.BatchRepository
+	company Company
 }
 
 func NewService(db *gorm.DB, repo banking.Repository, outbox eventrecord.Enqueuer) *Service {

@@ -83,7 +83,7 @@ export interface Matches {
   allocations: Allocation[]
 }
 
-export type Reason = 'rf' | 'number' | 'amount' | 'iban' | 'name' | 'date'
+export type Reason = 'rf' | 'number' | 'amount' | 'iban' | 'name' | 'date' | 'batch'
 
 export interface DocumentSuggestion {
   kind: 'invoice' | 'incoming'
@@ -96,6 +96,10 @@ export interface DocumentSuggestion {
   party_name: string
   score: number
   reasons: Reason[]
+  /** Money going back: a refund to a customer, or a supplier's refund. */
+  refund: boolean
+  /** The downloaded payment batch the document is paid in. */
+  batch_id: string | null
 }
 
 export interface Suggestions {
@@ -103,7 +107,58 @@ export interface Suggestions {
   categories: { ledger_account_id: string; times: number }[]
   rule: BankRule | null
   providers: BankAccount[]
+  /** Downloaded payment batches one debit could pay at once. */
+  batches: PaymentBatch[]
 }
+
+/** A booked purchase invoice or receipt with money still to pay. */
+export interface Payee {
+  document_id: string
+  reference: string
+  supplier_name: string
+  iban: string
+  bic: string
+  open_minor: number
+  currency: string
+  due_date: string | null
+  in_open_batch: boolean
+  /** Error code why it cannot be paid in full in a batch; "" when it can. */
+  problem: string
+}
+
+export type BatchStatus = 'draft' | 'exported' | 'done'
+
+export interface PaymentBatchItem {
+  id: string
+  document_id: string
+  amount_minor: number
+  paid_minor: number
+  creditor_name: string
+  creditor_iban: string
+  creditor_bic: string
+  remittance: string
+  creditor_reference: string
+}
+
+export interface PaymentBatch {
+  id: string
+  account_id: string
+  execution_date: string
+  status: BatchStatus
+  exported_at: string | null
+  total_minor: number
+  open_minor: number
+  items: PaymentBatchItem[]
+  created_at: string
+}
+
+export interface PaymentBatchInput {
+  account_id: string
+  execution_date: string
+  items: { document_id: string; amount_minor?: number }[]
+}
+
+export interface BatchProblem { document_id: string; code: string; message: string }
 
 export interface LinkInput {
   invoice_id?: string

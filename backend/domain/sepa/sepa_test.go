@@ -173,3 +173,37 @@ func TestBatchTotal(t *testing.T) {
 		t.Errorf("Total() = %d, want 17150", got)
 	}
 }
+
+func TestWriteStructuredReference(t *testing.T) {
+	tr := sample()
+	tr.Batches[0].Transactions[0].Remittance = ""
+	tr.Batches[0].Transactions[0].CreditorReference = "RF18 5390 0754 7034"
+	raw, err := sepa.Write(tr)
+	if err != nil {
+		t.Fatalf("Write() error = %v", err)
+	}
+	text := string(raw)
+	for _, want := range []string{"<Strd>", "<Cd>SCOR</Cd>", "<Issr>ISO</Issr>", "<Ref>RF18539007547034</Ref>"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("Write() lacks %q:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "<Ustrd>") {
+		t.Errorf("a structured reference leaves out the message:\n%s", text)
+	}
+	got, err := sepa.Parse(raw)
+	if err != nil {
+		t.Fatalf("Parse() error = %v", err)
+	}
+	if ref := got.Batches[0].Transactions[0].CreditorReference; ref != "RF18539007547034" {
+		t.Errorf("parsed reference = %q", ref)
+	}
+}
+
+func TestWriteRefusesAnInvalidStructuredReference(t *testing.T) {
+	tr := sample()
+	tr.Batches[0].Transactions[0].CreditorReference = "RF00 1234"
+	if _, err := sepa.Write(tr); !errors.Is(err, sepa.ErrReference) {
+		t.Errorf("Write() error = %v, want ErrReference", err)
+	}
+}

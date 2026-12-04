@@ -50,29 +50,33 @@ const maxForm = bankfile.MaxSize + 1<<20
 type Handler struct {
 	svc   service
 	match matchService
+	batch batchService
 }
 
-// NewHandler serves the API; svc also does the matching.
+// NewHandler serves the API; svc also does the matching and the payment
+// batches.
 func NewHandler(svc interface {
 	service
 	matchService
+	batchService
 }) *Handler {
-	return &Handler{svc: svc, match: svc}
+	return &Handler{svc: svc, match: svc, batch: svc}
 }
 
 // Register mounts the API on rg.
 func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer) {
 	repo := repositories.NewBankingRepo(db)
 	svc := appbanking.NewService(db, repo, outbox).
-		WithMatching(repo, repositories.NewInvoiceRepo(db), repositories.NewIncomingDocumentRepo(db))
+		WithMatching(repo, repositories.NewInvoiceRepo(db), repositories.NewIncomingDocumentRepo(db)).
+		WithBatches(repo, repositories.NewCompanyProfileRepo(db))
 	genbank.RegisterHandlers(rg, NewHandler(svc))
 }
 
-var notFound = []error{banking.ErrNotFound, banking.ErrTransactionNotFound, banking.ErrImportNotFound,
+var notFound = []error{banking.ErrNotFound, banking.ErrTransactionNotFound, banking.ErrImportNotFound, banking.ErrBatchNotFound,
 	banking.ErrRuleNotFound, banking.ErrLinkNotFound, invoices.ErrNotFound, incoming.ErrNotFound}
 
 var conflict = []error{banking.ErrIBANTaken, banking.ErrHasTransactions, banking.ErrNotManual, banking.ErrCurrencyLocked,
-	banking.ErrImportInUse, banking.ErrTransactionMatched, banking.ErrRuleNameTaken}
+	banking.ErrImportInUse, banking.ErrTransactionMatched, banking.ErrRuleNameTaken, banking.ErrBatchPaid}
 
 func fail(c *gin.Context, err error) {
 	is := func(list []error) bool {

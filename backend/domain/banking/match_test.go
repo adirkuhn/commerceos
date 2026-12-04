@@ -197,3 +197,37 @@ func TestSameParty(t *testing.T) {
 	assert.False(t, banking.SameParty("B.V.", "B.V."), "legal forms alone are no name")
 	assert.False(t, banking.SameParty("", "x"))
 }
+
+func TestSuggest_Refunds(t *testing.T) {
+	refundDue := banking.Candidate{Kind: banking.TargetInvoice, ID: "r", Number: "2026-0042", OpenMinor: 2500, Refund: true, PartyName: "Jan Voorbeeld"}
+	owed := banking.Candidate{Kind: banking.TargetInvoice, ID: "o", Number: "2026-0043", OpenMinor: 2500, PartyName: "Jan Voorbeeld"}
+	supplierRefund := banking.Candidate{Kind: banking.TargetIncoming, ID: "s", Reference: "CN-7781", OpenMinor: 1200, Refund: true, PartyName: "Beispiel GmbH"}
+
+	out := banking.Transaction{BookingDate: day, AmountMinor: -2500, CounterpartyName: "J Voorbeeld", Description: "refund 2026-0042"}
+	got := banking.Suggest(out, []banking.Candidate{refundDue, owed, supplierRefund}, 5)
+	require.Len(t, got, 1, "money out refunds a sales invoice, never pays one")
+	assert.Equal(t, "r", got[0].ID)
+
+	in := banking.Transaction{BookingDate: day, AmountMinor: 1200, CounterpartyName: "Beispiel GmbH", Description: "credit CN-7781"}
+	got = banking.Suggest(in, []banking.Candidate{refundDue, owed, supplierRefund}, 5)
+	require.Len(t, got, 1, "money in from a supplier is its refund")
+	assert.Equal(t, "s", got[0].ID)
+}
+
+func TestSuggest_PaymentBatchItem(t *testing.T) {
+	when := day.AddDate(0, 0, -1)
+	inBatch := banking.Candidate{Kind: banking.TargetIncoming, ID: "d", Reference: "X1", OpenMinor: 4000, PartyIBAN: "NL20INGB0001234567",
+		Batch: &banking.CandidateBatch{BatchID: "b1", ItemAmount: 4000, ExecutionDate: when}}
+	tx := banking.Transaction{BookingDate: day, AmountMinor: -4000, CounterpartyIBAN: "NL20INGB0001234567"}
+
+	got := banking.Suggest(tx, []banking.Candidate{inBatch}, 5)
+
+	require.Len(t, got, 1)
+	assert.Equal(t, banking.ReasonBatch, got[0].Reasons[0], "the batch is the strongest reason")
+	assert.Contains(t, got[0].Reasons, banking.ReasonIBAN)
+}
+
+func TestAutoMatch_NeverARefund(t *testing.T) {
+	c := banking.Candidate{Kind: banking.TargetInvoice, ID: "a", RF: "RF3120260001", OpenMinor: 5000, Refund: true}
+	assert.Nil(t, banking.AutoMatch(banking.Transaction{AmountMinor: 5000, Description: "RF31 2026 0001"}, []banking.Candidate{c}))
+}

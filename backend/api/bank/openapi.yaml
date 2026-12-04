@@ -273,8 +273,10 @@ paths:
         Name exactly one of invoice_id, incoming_document_id,
         ledger_account_id or counter_account_id. Without amount_minor it
         takes as much as fits. A sales invoice or incoming document gets a
-        payment that points at the transaction. 422 BANK_LINK_SIGN (money
-        in pays a sales invoice, money out an incoming document),
+        payment that points at the transaction; money out to a customer
+        owed money, or money in from a supplier that owes the shop, is a
+        refund (a negative payment). 422 BANK_LINK_SIGN (the document's
+        balance goes the other way),
         BANK_LINK_TOO_MUCH, BANK_LINK_CURRENCY_DIFFERS, BANK_LINK_TARGET_NOT_OPEN.
       requestBody:
         required: true
@@ -362,6 +364,138 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BankPaidLinkListResponse' }
+
+  /bank-transactions/{id}/matches/batch:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: matchBankPaymentBatch
+      summary: Match one debit with every open payment of a downloaded payment batch
+      description: >
+        Each document of the batch still open gets a payment from the
+        transaction, pointing at its batch item. 422 BANK_BATCH_NOT_EXPORTED
+        (download the file first), BANK_BATCH_AMOUNT_DIFFERS (the
+        transaction's open amount is not what is still open of the batch).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [batch_id]
+              properties:
+                batch_id: { type: string }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankMatchesResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-payables:
+    get:
+      operationId: listBankPayables
+      summary: Booked purchase invoices and receipts with money still to pay, with the supplier's bank details
+      parameters:
+        - { name: ids, in: query, required: false, description: comma separated document ids; all when left out, schema: { type: string } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankPayeeListResponse' }
+
+  /payment-batches:
+    get:
+      operationId: listPaymentBatches
+      summary: The supplier payment batches, newest payment date first
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentBatchListResponse' }
+    post:
+      operationId: createPaymentBatch
+      summary: Make a payment batch paying booked incoming documents from a bank account
+      description: >
+        An item without amount_minor pays what is still open. 422
+        BANK_BATCH_ITEMS_INVALID when a document cannot be paid (check with
+        /payment-batches/check for the reason per document),
+        BANK_BATCH_ACCOUNT, BANK_BATCH_DATE, BANK_BATCH_EMPTY,
+        BANK_BATCH_DUPLICATE.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentBatchInput' }
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentBatchResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /payment-batches/check:
+    post:
+      operationId: checkPaymentBatch
+      summary: Which documents of a batch asked for could not be paid, and why; nothing is saved
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentBatchInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentBatchCheckResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /payment-batches/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getPaymentBatch
+      summary: A payment batch with its payments and what of each is seen on the bank
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentBatchResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deletePaymentBatch
+      summary: Delete a batch none of whose payments is matched; its documents can be paid again
+      responses:
+        '204': { description: deleted }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /payment-batches/{id}/export:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: exportPaymentBatch
+      summary: The batch as a SEPA credit transfer file (pain.001.001.09) to upload to the bank
+      description: >
+        The first download makes the batch no longer a draft. 422
+        BANK_BATCH_NO_COMPANY_NAME when the company has no name to pay in.
+      responses:
+        '200':
+          description: The XML file; Content-Disposition names it.
+          content:
+            application/xml:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 
   /bank-rules:
     get:
@@ -659,9 +793,11 @@ components:
         data: { $ref: '#/components/schemas/BankMatches' }
     BankSuggestion:
       type: object
-      required: [kind, id, number, reference, open_minor, currency, due_date, party_name, score, reasons]
+      required: [kind, id, number, reference, open_minor, currency, due_date, party_name, score, reasons, refund, batch_id]
       properties:
         kind: { type: string, enum: [invoice, incoming] }
+        refund: { type: boolean, description: 'money going back: a refund to a customer, or a supplier''s refund' }
+        batch_id: { type: string, nullable: true, description: the downloaded payment batch the document is paid in }
         id: { type: string }
         number: { type: string }
         reference: { type: string }
@@ -672,7 +808,7 @@ components:
         score: { type: integer }
         reasons:
           type: array
-          items: { type: string, enum: [rf, number, amount, iban, name, date] }
+          items: { type: string, enum: [rf, number, amount, iban, name, date, batch] }
     BankCategoryUse:
       type: object
       required: [ledger_account_id, times]
@@ -681,8 +817,12 @@ components:
         times: { type: integer }
     BankSuggestions:
       type: object
-      required: [documents, categories, rule, providers]
+      required: [documents, categories, rule, providers, batches]
       properties:
+        batches:
+          type: array
+          description: downloaded payment batches one debit could pay at once
+          items: { $ref: '#/components/schemas/PaymentBatch' }
         documents:
           type: array
           items: { $ref: '#/components/schemas/BankSuggestion' }
@@ -703,6 +843,102 @@ components:
       required: [data]
       properties:
         data: { $ref: '#/components/schemas/BankSuggestions' }
+    BankPayee:
+      type: object
+      required: [document_id, reference, supplier_name, iban, bic, open_minor, currency, due_date, in_open_batch, problem]
+      properties:
+        document_id: { type: string }
+        reference: { type: string }
+        supplier_name: { type: string }
+        iban: { type: string }
+        bic: { type: string }
+        open_minor: { type: integer, format: int64 }
+        currency: { type: string }
+        due_date: { type: string, format: date, nullable: true }
+        in_open_batch: { type: boolean, description: another batch not paid yet holds it }
+        problem: { type: string, description: 'the error code why it cannot be paid in full in a batch, "" when it can' }
+    BankPayeeListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/BankPayee' }
+    PaymentBatchStatus:
+      type: string
+      enum: [draft, exported, done]
+    PaymentBatchItem:
+      type: object
+      required: [id, document_id, amount_minor, paid_minor, creditor_name, creditor_iban, creditor_bic, remittance, creditor_reference]
+      properties:
+        id: { type: string }
+        document_id: { type: string }
+        amount_minor: { type: integer, format: int64 }
+        paid_minor: { type: integer, format: int64, description: what bank payments matched to it came to }
+        creditor_name: { type: string }
+        creditor_iban: { type: string }
+        creditor_bic: { type: string }
+        remittance: { type: string }
+        creditor_reference: { type: string, description: a structured RF reference sent instead of the remittance }
+    PaymentBatch:
+      type: object
+      required: [id, account_id, execution_date, status, exported_at, total_minor, open_minor, items, created_at]
+      properties:
+        id: { type: string }
+        account_id: { type: string }
+        execution_date: { type: string, format: date }
+        status: { $ref: '#/components/schemas/PaymentBatchStatus' }
+        exported_at: { type: string, format: date-time, nullable: true }
+        total_minor: { type: integer, format: int64 }
+        open_minor: { type: integer, format: int64, description: not seen on the bank yet }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PaymentBatchItem' }
+        created_at: { type: string, format: date-time }
+    PaymentBatchResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/PaymentBatch' }
+    PaymentBatchListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/PaymentBatch' }
+    PaymentBatchInput:
+      type: object
+      required: [account_id, execution_date, items]
+      properties:
+        account_id: { type: string }
+        execution_date: { type: string, format: date }
+        items:
+          type: array
+          items:
+            type: object
+            required: [document_id]
+            properties:
+              document_id: { type: string }
+              amount_minor: { type: integer, format: int64, description: 0 or left out pays what is still open }
+    PaymentBatchCheck:
+      type: object
+      required: [problems]
+      properties:
+        problems:
+          type: array
+          items:
+            type: object
+            required: [document_id, code, message]
+            properties:
+              document_id: { type: string }
+              code: { type: string }
+              message: { type: string }
+    PaymentBatchCheckResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/PaymentBatchCheck' }
     BankProviderOrder:
       type: object
       required: [order_id, number, paid_at, total_minor, currency]
