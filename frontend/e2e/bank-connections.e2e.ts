@@ -132,9 +132,14 @@ test.describe('bank connections', () => {
 
     await page.goto('/bank/connections')
     await page.getByRole('button', { name: 'Example Bank' }).click()
+    // The stand-in "bank" sends the user straight back to the callback. That
+    // is a full page load (the app boots again before the callback can finish
+    // the consent), so wait for that navigation and the completion call rather
+    // than for the URL alone, whose 5 s poll a cold boot can outlast.
+    const completed = page.waitForResponse(r => r.url().endsWith('/bank-connections/consents/complete'))
     await page.getByRole('button', { name: 'Go to the bank' }).click()
-
-    // The stand-in "bank" sends the user straight back to the callback.
+    await page.waitForURL(/\/bank\/connections\/callback\?/, { waitUntil: 'load' })
+    await completed
     await expect(page).toHaveURL(/\/bank\/connections$/)
     expect(consent).toEqual({ country: 'NL', bank: 'Example Bank' })
     await expect(page.getByText('Example Bank is connected with 1 account.')).toBeVisible()
