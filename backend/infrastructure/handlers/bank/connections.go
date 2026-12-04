@@ -16,7 +16,7 @@ import (
 )
 
 type connectionService interface {
-	Availability() appbanking.Availability
+	Availability(ctx context.Context) (appbanking.Availability, error)
 	ListConnections(ctx context.Context) ([]banking.Connection, error)
 	Banks(ctx context.Context, country string) ([]bankfeed.Bank, error)
 	StartConsent(ctx context.Context, country, bankName, connectionID string) (string, error)
@@ -26,6 +26,12 @@ type connectionService interface {
 	Disconnect(ctx context.Context, id string) error
 	UnlinkAccount(ctx context.Context, id, accountID string) error
 	SyncNow(ctx context.Context, id string) (*appbanking.SyncResult, error)
+
+	ConnectionSettings(ctx context.Context) (*appbanking.SettingsView, error)
+	UpdateConnectionSettings(ctx context.Context, enabled bool, appID string) (*appbanking.SettingsView, error)
+	SetEnableBankingKey(ctx context.Context, keyPEM string) (*appbanking.SettingsView, error)
+	RemoveEnableBankingKey(ctx context.Context) (*appbanking.SettingsView, error)
+	CheckEnableBanking(ctx context.Context) error
 }
 
 // failConnection answers a connection error: 403 for a member, the
@@ -72,7 +78,11 @@ func (h *Handler) ListBankConnections(c *gin.Context) {
 	for i, conn := range list {
 		out[i] = toConnection(conn, now)
 	}
-	a := h.conn.Availability()
+	a, err := h.conn.Availability(c.Request.Context())
+	if err != nil {
+		failConnection(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, genbank.BankConnectionListResponse{Data: genbank.BankConnectionList{
 		Availability: genbank.BankConnectionAvailability{Enabled: a.Enabled, EnableBanking: a.EnableBanking, Revolut: a.Revolut},
 		Connections:  out,
@@ -159,4 +169,51 @@ func (h *Handler) SyncBankConnection(c *gin.Context, id string) {
 	var out genbank.BankSyncResponse
 	out.Data.Added, out.Data.Skipped = res.Added, res.Skipped
 	c.JSON(http.StatusOK, out)
+}
+
+func (h *Handler) settings(c *gin.Context, v *appbanking.SettingsView, err error) {
+	if err != nil {
+		failConnection(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, genbank.BankConnectionSettingsResponse{Data: genbank.BankConnectionSettings{
+		Enabled: v.Enabled, EnableBankingAppId: v.EnableBankingAppID, KeySetAt: v.KeySetAt, KeyFingerprint: v.KeyFingerprint,
+		RedirectUrl: v.RedirectURL, EnableBankingOffered: v.EnableBankingOffered, RevolutOffered: v.RevolutOffered,
+	}})
+}
+
+func (h *Handler) GetBankConnectionSettings(c *gin.Context) {
+	v, err := h.conn.ConnectionSettings(c.Request.Context())
+	h.settings(c, v, err)
+}
+
+func (h *Handler) UpdateBankConnectionSettings(c *gin.Context) {
+	var body genbank.BankConnectionSettingsInput
+	if !bind(c, &body) {
+		return
+	}
+	v, err := h.conn.UpdateConnectionSettings(c.Request.Context(), body.Enabled, body.EnableBankingAppId)
+	h.settings(c, v, err)
+}
+
+func (h *Handler) SetEnableBankingKey(c *gin.Context) {
+	var body genbank.EnableBankingKeyInput
+	if !bind(c, &body) {
+		return
+	}
+	v, err := h.conn.SetEnableBankingKey(c.Request.Context(), body.Key)
+	h.settings(c, v, err)
+}
+
+func (h *Handler) RemoveEnableBankingKey(c *gin.Context) {
+	v, err := h.conn.RemoveEnableBankingKey(c.Request.Context())
+	h.settings(c, v, err)
+}
+
+func (h *Handler) CheckEnableBanking(c *gin.Context) {
+	if err := h.conn.CheckEnableBanking(c.Request.Context()); err != nil {
+		failConnection(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }

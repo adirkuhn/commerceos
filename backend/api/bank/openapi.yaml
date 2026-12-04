@@ -551,12 +551,13 @@ paths:
   /bank-connections:
     get:
       operationId: listBankConnections
-      summary: The shop's live bank connections, and which ways to connect this installation offers
+      summary: The shop's live bank connections, and which ways to connect it has on
       description: >
-        Live connections are off unless the installation sets
-        BANK_CONNECTIONS_ENABLED=true; then availability says whether an
-        Enable Banking (PSD2) application and Revolut Business keys can be
-        used. A key, a consent session or its state is never returned.
+        Live connections are off until an owner or admin switches them on
+        in the shop's settings (/bank-connection-settings); then
+        availability says whether Enable Banking (PSD2, with the shop's
+        application) and Revolut Business keys can be used. A key, a
+        consent session or its state is never returned.
       responses:
         '200':
           description: ok
@@ -586,8 +587,8 @@ paths:
       description: >
         With connection_id, renews that connection's consent; its accounts
         stay linked. 422 BANK_CONNECTIONS_OFF while live connections are
-        switched off, BANK_CONNECTION_NOT_SET_UP without an Enable Banking
-        application.
+        switched off, BANK_CONNECTION_NOT_SET_UP while the shop's Enable
+        Banking application id or key is missing.
       requestBody:
         required: true
         content:
@@ -704,6 +705,86 @@ paths:
         '204': { description: unlinked }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+
+  /bank-connection-settings:
+    get:
+      operationId: getBankConnectionSettings
+      summary: The shop's live bank connection settings (owner/admin)
+      description: >
+        Never the Enable Banking key itself: only when it was set and its
+        fingerprint (SHA-256 of the public key, first 16 bytes).
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankConnectionSettingsResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: updateBankConnectionSettings
+      summary: Switch live connections on or off and set the Enable Banking application id (owner/admin)
+      description: >
+        Off stops every connection, Revolut keys included; nothing is
+        fetched until it is on again. An empty application id leaves
+        Enable Banking out. 422 BANK_CONNECTION_INVALID_APP_ID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankConnectionSettingsInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankConnectionSettingsResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-connection-settings/key:
+    put:
+      operationId: setEnableBankingKey
+      summary: Set or replace the Enable Banking application's private key (owner/admin)
+      description: >
+        A PEM-encoded RSA private key (PKCS#1 or PKCS#8, at least 2048
+        bits); it is stored sealed and never returned. 422
+        BANK_CONNECTION_INVALID_KEY.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EnableBankingKeyInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankConnectionSettingsResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: removeEnableBankingKey
+      summary: Forget the Enable Banking key; consents can't be asked for or read until one is set (owner/admin)
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankConnectionSettingsResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /bank-connection-settings/check:
+    post:
+      operationId: checkEnableBanking
+      summary: Try the shop's Enable Banking application, also while connections are off (owner/admin)
+      description: >
+        Lists banks with the application; no bank is asked for access. 422
+        BANK_CONNECTION_NOT_SET_UP without an id and key,
+        BANK_CONNECTION_FAILED when Enable Banking refuses it.
+      responses:
+        '204': { description: the application works }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 
 components:
   responses:
@@ -1183,6 +1264,33 @@ components:
           type: array
           items: { $ref: '#/components/schemas/BankRule' }
 
+    BankConnectionSettings:
+      type: object
+      required: [enabled, enable_banking_app_id, key_set_at, key_fingerprint, redirect_url, enable_banking_offered, revolut_offered]
+      properties:
+        enabled: { type: boolean }
+        enable_banking_app_id: { type: string }
+        key_set_at: { type: string, format: date-time, nullable: true }
+        key_fingerprint: { type: string, description: "empty without a key, or when the stored key no longer opens" }
+        redirect_url: { type: string, description: the URL to register as the Enable Banking application's redirect }
+        enable_banking_offered: { type: boolean }
+        revolut_offered: { type: boolean }
+    BankConnectionSettingsResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/BankConnectionSettings' }
+    BankConnectionSettingsInput:
+      type: object
+      required: [enabled, enable_banking_app_id]
+      properties:
+        enabled: { type: boolean }
+        enable_banking_app_id: { type: string, maxLength: 100 }
+    EnableBankingKeyInput:
+      type: object
+      required: [key]
+      properties:
+        key: { type: string, maxLength: 16384, description: PEM-encoded RSA private key }
     BankConnectionAvailability:
       type: object
       required: [enabled, enable_banking, revolut]

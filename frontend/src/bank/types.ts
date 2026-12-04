@@ -289,7 +289,7 @@ export interface BankConnection {
   created_at: string
 }
 
-/** Which ways to connect the installation offers; all false while off. */
+/** Which ways to connect the shop has on; all false while off. */
 export interface ConnectionAvailability {
   enabled: boolean
   enable_banking: boolean
@@ -301,4 +301,17 @@ export interface ConnectableBank {
   country: string
   logo: string
   max_consent_days: number
+}
+
+/** A shop's live bank connection settings; never the key itself. */
+export interface BankConnectionSettings {
+  enabled: boolean
+  enable_banking_app_id: string
+  key_set_at: string | null
+  /** Identifies the key; empty without one. */
+  key_fingerprint: string
+  /** What to register as the Enable Banking application's redirect. */
+  redirect_url: string
+  enable_banking_offered: boolean
+  revolut_offered: boolean
 }

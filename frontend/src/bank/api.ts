@@ -2,7 +2,7 @@ import { codedRequest } from '../settings/codedRequest'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import type {
-  BankAccount, BankAccountInput, BankConnection, ConnectableBank, ConnectionAvailability, BankImport, BankRule, BankRuleInput, BankTransaction, BankTransactionInput, CsvMapping,
+  BankAccount, BankAccountInput, BankConnection, BankConnectionSettings, ConnectableBank, ConnectionAvailability, BankImport, BankRule, BankRuleInput, BankTransaction, BankTransactionInput, CsvMapping,
   BatchProblem, ImportPreview, LinkInput, Matches, PaidLink, Payee, PaymentBatch, PaymentBatchInput, Payout, Suggestions,
   TransactionFilter, TransactionPage,
 } from './types'
@@ -187,7 +187,7 @@ export function matchBatch(token: string, transactionId: string, batchId: string
 
 const connection = (id: string) => `${api()}/bank-connections/${encodeURIComponent(id)}`
 
-/** The shop's live connections and what the installation offers. */
+/** The shop's live connections and which ways to connect it has on. */
 export function listConnections(token: string): Promise<{ availability: ConnectionAvailability; connections: BankConnection[] }> {
   return codedRequest('GET', `${api()}/bank-connections`, token)
 }
@@ -225,4 +225,29 @@ export function deleteConnection(token: string, id: string): Promise<void> {
 
 export function unlinkConnectionAccount(token: string, id: string, accountId: string): Promise<void> {
   return codedRequest<void>('DELETE', `${connection(id)}/accounts/${encodeURIComponent(accountId)}`, token)
+}
+
+const settingsURL = () => `${api()}/bank-connection-settings`
+
+/** The shop's live bank connection settings (owners and admins). */
+export function getConnectionSettings(token: string): Promise<BankConnectionSettings> {
+  return codedRequest<BankConnectionSettings>('GET', settingsURL(), token)
+}
+
+export function saveConnectionSettings(token: string, input: { enabled: boolean; enable_banking_app_id: string }): Promise<BankConnectionSettings> {
+  return codedRequest<BankConnectionSettings>('PUT', settingsURL(), token, input)
+}
+
+/** Sets the Enable Banking application's private key (PEM); it is never returned. */
+export function setEnableBankingKey(token: string, key: string): Promise<BankConnectionSettings> {
+  return codedRequest<BankConnectionSettings>('PUT', `${settingsURL()}/key`, token, { key })
+}
+
+export function removeEnableBankingKey(token: string): Promise<BankConnectionSettings> {
+  return codedRequest<BankConnectionSettings>('DELETE', `${settingsURL()}/key`, token)
+}
+
+/** Tries the application with Enable Banking; no bank is asked for access. */
+export function checkEnableBanking(token: string): Promise<void> {
+  return codedRequest<void>('POST', `${settingsURL()}/check`, token)
 }

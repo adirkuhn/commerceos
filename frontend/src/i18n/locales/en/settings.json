@@ -278,7 +278,9 @@
     "workflows": "Workflows",
     "workflowsText": "Payment terms and payment texts",
     "emailIn": "Documents by email",
-    "emailInText": "Read invoices and receipts from a mailbox"
+    "emailInText": "Read invoices and receipts from a mailbox",
+    "bankConnections": "Bank connections",
+    "bankConnectionsText": "Fetch transactions from your bank"
   },
   "security": {
     "open": "Open lm2",

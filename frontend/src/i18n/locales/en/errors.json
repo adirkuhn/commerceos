@@ -765,8 +765,8 @@
   "BANK_BATCH_NOT_EXPORTED": "Download the batch's file before matching it.",
   "BANK_BATCH_AMOUNT_DIFFERS": "The transaction's open amount is not what is still open of the batch.",
   "BANK_BATCH_NO_COMPANY_NAME": "Fill in the company name or the bank account holder in the company settings first.",
-  "BANK_CONNECTIONS_OFF": "Live bank connections are switched off on this installation. Import statement files instead.",
-  "BANK_CONNECTION_NOT_SET_UP": "This installation has no way set up to connect this bank.",
+  "BANK_CONNECTIONS_OFF": "Live bank connections are switched off. An owner or admin can switch them on in Settings > Bank connections.",
+  "BANK_CONNECTION_NOT_SET_UP": "This way of connecting is not set up yet. An owner or admin can set it up in Settings > Bank connections.",
   "BANK_CONNECTION_NOT_FOUND": "Bank connection not found.",
   "BANK_CONNECTION_INVALID_COUNTRY": "Choose the bank's country.",
   "BANK_CONNECTION_BANK_REQUIRED": "Choose the bank to connect.",
@@ -779,5 +779,7 @@
   "BANK_CONNECTION_WRONG_KIND": "This connection is not made that way.",
   "BANK_CONNECTION_ACCOUNT_TAKEN": "The account is already read through another connection.",
   "BANK_CONNECTION_NO_ACCOUNTS": "The bank gave access to no account.",
-  "BANK_CONNECTION_FORBIDDEN": "Only an owner or admin can connect, read or remove a bank connection."
+  "BANK_CONNECTION_FORBIDDEN": "Only an owner or admin can set up, connect, read or remove bank connections.",
+  "BANK_CONNECTION_INVALID_APP_ID": "Enter the application ID Enable Banking shows for your application.",
+  "BANK_CONNECTION_INVALID_KEY": "That file is not a PEM-encoded RSA private key of at least 2048 bits."
 }

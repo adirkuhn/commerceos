@@ -1,13 +1,17 @@
+import { generateKeyPairSync } from 'node:crypto'
 import { test, expect, api, mintToken, API_BASE_URL } from './fixtures'
 
-// Financial > Bank > Bank connections. The installation switches live
-// connections on (BANK_CONNECTIONS_ENABLED); the dev stack leaves them off,
-// so the real backend is checked for the off state -- the page says so and
-// the API refuses, Revolut keys included. The on state runs the page
-// against a stand-in for the connection API: nothing reaches a bank and
-// nothing is stored. The modules the test switched on are switched off again.
+// Financial > Bank > Bank connections, and Settings > Bank connections
+// where an owner or admin switches them on and sets up Enable Banking.
+// Against the real backend the shop's settings are changed only through
+// the screen and put back afterwards; no bank, Enable Banking or Revolut
+// is ever called (nothing is tested or connected for real). Connecting
+// runs the page against a stand-in for the connection API. The modules
+// the test switched on are switched off again.
 type Mod = { id: string; enabled: boolean }
-type Availability = { enabled: boolean }
+type Settings = { enabled: boolean; enable_banking_app_id: string; key_set_at: string | null }
+
+const APP_ID = '00000000-0000-4000-8000-000000000000'
 
 const connection = {
   id: 'conn-e2e', provider: 'revolut', bank_name: 'Revolut Business', country: '', status: 'linked', valid_until: null,
@@ -34,23 +38,65 @@ test.describe('bank connections', () => {
     switched.length = 0
   })
 
-  test('off on this installation: the page says so and the API refuses', async ({ page, request }) => {
+  test('set up from Settings: switch on, add an application key, switch off', async ({ page, request }) => {
     const token = mintToken()
-    const list = await api<{ availability: Availability }>(request, token, '/bank-connections', { method: 'GET' })
-    test.skip(list.availability.enabled, 'this stack has live bank connections switched on')
+    const before = await api<Settings>(request, token, '/bank-connection-settings', { method: 'GET' })
+    test.skip(before.enabled || before.key_set_at !== null || before.enable_banking_app_id !== '', 'this shop has bank connections set up; they are left alone')
+    const refuseKey = async () => {
+      const res = await request.fetch(`${API_BASE_URL}/bank-connections/keys`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, data: { key: 'k' },
+      })
+      expect(res.status()).toBe(422)
+      expect((await res.json()).error.code).toBe('BANK_CONNECTIONS_OFF')
+    }
 
-    const res = await request.fetch(`${API_BASE_URL}/bank-connections/keys`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, data: { key: 'k' },
-    })
-    expect(res.status()).toBe(422)
-    expect((await res.json()).error.code).toBe('BANK_CONNECTIONS_OFF')
+    try {
+      await refuseKey()
+      await page.goto('/bank')
+      await page.getByRole('button', { name: 'Bank connections' }).click()
+      await expect(page).toHaveURL(/\/bank\/connections$/)
+      await expect(page.getByText('Live bank connections are switched off')).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Paste an API key' })).toHaveCount(0)
+      await page.getByRole('link', { name: 'Open bank connection settings' }).click()
+      await expect(page).toHaveURL(/\/settings\/bank-connections$/)
 
-    await page.goto('/bank')
-    await page.getByRole('button', { name: 'Bank connections' }).click()
-    await expect(page).toHaveURL(/\/bank\/connections$/)
-    await expect(page.getByText('Live bank connections are switched off')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Go to the bank' })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Paste an API key' })).toHaveCount(0)
+      await expect(page.getByLabel('Redirect URL')).toHaveValue(/\/bank\/connections\/callback$/)
+      await page.getByRole('checkbox', { name: 'Fetch transactions from banks' }).check()
+      await page.getByLabel('Application ID').fill(APP_ID)
+      await page.getByRole('button', { name: 'Save' }).click()
+      await expect(page.getByRole('status')).toHaveText('Saved.')
+
+      const upload = page.getByLabel('Upload private key (.pem)')
+      await upload.setInputFiles({ name: 'not-a-key.pem', mimeType: 'application/x-pem-file', buffer: Buffer.from('hello') })
+      await expect(page.getByRole('alert')).toContainText('not a PEM-encoded RSA private key')
+      const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+      const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
+      await upload.setInputFiles({ name: 'app.pem', mimeType: 'application/x-pem-file', buffer: Buffer.from(pem) })
+      await expect(page.getByRole('status')).toHaveText('Private key saved.')
+      await expect(page.getByText(/^([0-9a-f]{2}:){15}[0-9a-f]{2}$/)).toBeVisible()
+      await expect(page.getByText('BEGIN PRIVATE KEY')).toHaveCount(0)
+      const stored = await api<Settings & { key_fingerprint: string }>(request, token, '/bank-connection-settings', { method: 'GET' })
+      expect(JSON.stringify(stored)).not.toContain('PRIVATE KEY')
+
+      // On: both ways to connect are offered (nothing is connected here).
+      await page.getByRole('link', { name: 'Open Bank connections' }).click()
+      await expect(page).toHaveURL(/\/bank\/connections$/)
+      await expect(page.getByRole('button', { name: 'Paste an API key' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Go to the bank' })).toBeVisible()
+
+      await page.goto('/settings/bank-connections')
+      await page.getByRole('button', { name: 'Remove key' }).click()
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Remove key' }).click()
+      await expect(page.getByText('No private key uploaded yet.')).toBeVisible()
+      await page.getByRole('checkbox', { name: 'Fetch transactions from banks' }).uncheck()
+      await page.getByLabel('Application ID').fill('')
+      await page.getByRole('button', { name: 'Save' }).click()
+      await expect(page.getByRole('status')).toHaveText('Saved.')
+      await refuseKey()
+    } finally {
+      await api(request, token, '/bank-connection-settings/key', { method: 'DELETE' })
+      await api(request, token, '/bank-connection-settings', { method: 'PUT', body: { enabled: false, enable_banking_app_id: '' } })
+    }
   })
 
   test('switched on: connect a bank and a Revolut key (stand-in)', async ({ page }) => {

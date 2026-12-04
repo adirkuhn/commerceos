@@ -11,6 +11,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/adirkuhn/commerceos/domain/banking"
+	"github.com/adirkuhn/commerceos/internal/tenant"
 	"github.com/adirkuhn/commerceos/internal/txctx"
 )
 
@@ -276,4 +277,63 @@ func (r *BankConnectionRepo) ListAll(ctx context.Context) ([]banking.Connection,
 		return nil, fmt.Errorf("bankConnectionRepo.ListAll: %w", err)
 	}
 	return withAccounts(tx, rows)
+}
+
+type bankConnectionSettingsModel struct {
+	TenantID                  string `gorm:"primaryKey;type:uuid"`
+	Enabled                   bool
+	EnablebankingAppID        string     `gorm:"column:enablebanking_app_id"`
+	EnablebankingKeyEncrypted string     `gorm:"column:enablebanking_key_encrypted"`
+	EnablebankingKeySetAt     *time.Time `gorm:"column:enablebanking_key_set_at"`
+	UpdatedAt                 time.Time
+}
+
+func (bankConnectionSettingsModel) TableName() string { return "bank_connection_settings" }
+
+var _ banking.ConnectionSettingsRepository = (*BankConnectionRepo)(nil)
+
+// GetSettings returns the shop's connection settings; switched off when it
+// never saved any.
+func (r *BankConnectionRepo) GetSettings(ctx context.Context) (*banking.ConnectionSettings, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id := tenant.IDFromContext(ctx)
+	var rows []bankConnectionSettingsModel
+	if err := tx.Where("tenant_id = ?", id).Limit(1).Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("bankConnectionRepo settings: %w", err)
+	}
+	if len(rows) == 0 {
+		return banking.DefaultConnectionSettings(id), nil
+	}
+	m := rows[0]
+	return &banking.ConnectionSettings{
+		TenantID: m.TenantID, Enabled: m.Enabled, EnableBankingAppID: m.EnablebankingAppID,
+		EnableBankingKeyEncrypted: m.EnablebankingKeyEncrypted, EnableBankingKeySetAt: utcPtr(m.EnablebankingKeySetAt),
+		UpdatedAt: m.UpdatedAt.UTC(),
+	}, nil
+}
+
+// SaveSettings writes the shop's connection settings.
+func (r *BankConnectionRepo) SaveSettings(ctx context.Context, s *banking.ConnectionSettings) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	if s.TenantID == "" {
+		s.TenantID = tenant.IDFromContext(ctx)
+	}
+	if s.UpdatedAt.IsZero() {
+		s.UpdatedAt = time.Now().UTC()
+	}
+	m := bankConnectionSettingsModel{
+		TenantID: s.TenantID, Enabled: s.Enabled, EnablebankingAppID: s.EnableBankingAppID,
+		EnablebankingKeyEncrypted: s.EnableBankingKeyEncrypted, EnablebankingKeySetAt: utcPtr(s.EnableBankingKeySetAt),
+		UpdatedAt: s.UpdatedAt.UTC(),
+	}
+	if err := tx.Save(&m).Error; err != nil {
+		return fmt.Errorf("bankConnectionRepo save settings: %w", err)
+	}
+	return nil
 }

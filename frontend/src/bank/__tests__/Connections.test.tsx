@@ -41,13 +41,24 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('BankConnections', () => {
-  it('only says connections are off when the installation has them off', async () => {
+  it('only says connections are off when the shop has them off, with the way to the settings', async () => {
     vi.mocked(api.listConnections).mockResolvedValue({ availability: OFF, connections: [] })
     renderAt(<BankConnections token="t" onBack={vi.fn()} />, '/bank/connections')
 
     expect(await screen.findByText('Live bank connections are switched off')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open bank connection settings' })).toHaveAttribute('href', '/settings/bank-connections')
     expect(screen.queryByRole('button', { name: 'Go to the bank' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Paste an API key' })).not.toBeInTheDocument()
+    expect(api.listConnectableBanks).not.toHaveBeenCalled()
+  })
+
+  it('points to the settings while Enable Banking is not set up', async () => {
+    vi.mocked(api.listConnections).mockResolvedValue({ availability: { enabled: true, enable_banking: false, revolut: true }, connections: [] })
+    renderAt(<BankConnections token="t" onBack={vi.fn()} />, '/bank/connections')
+
+    expect(await screen.findByText('To connect a bank through Enable Banking, set up the application in Settings first.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open bank connection settings' })).toHaveAttribute('href', '/settings/bank-connections')
+    expect(screen.getByRole('button', { name: 'Paste an API key' })).toBeInTheDocument()
     expect(api.listConnectableBanks).not.toHaveBeenCalled()
   })
 

@@ -69,16 +69,6 @@ type Config struct {
 	// reads scans and photos of incoming documents. Optional: without it
 	// documents are read only from e-invoices and the text layer of PDFs.
 	OCRURL string
-	// BankConnectionsEnabled switches live bank connections on for the
-	// whole installation: Enable Banking (PSD2) consents and Revolut
-	// Business keys alike. Off unless BANK_CONNECTIONS_ENABLED is "true".
-	BankConnectionsEnabled bool
-	// EnableBankingAppID and EnableBankingKeyPEM are the installation's
-	// Enable Banking application; the key is read from the file
-	// ENABLEBANKING_KEY_FILE names (e.g. a mounted secret). Without both,
-	// only Revolut Business keys can be connected.
-	EnableBankingAppID  string
-	EnableBankingKeyPEM string
 }
 
 func Load() Config {
@@ -108,24 +98,7 @@ func Load() Config {
 		SMTPPassword:                 os.Getenv("SMTP_PASSWORD"),
 		SMTPFrom:                     os.Getenv("SMTP_FROM"),
 		OCRURL:                       os.Getenv("OCR_URL"),
-		BankConnectionsEnabled:       os.Getenv("BANK_CONNECTIONS_ENABLED") == "true",
-		EnableBankingAppID:           os.Getenv("ENABLEBANKING_APP_ID"),
-		EnableBankingKeyPEM:          readKeyFile(os.Getenv("ENABLEBANKING_KEY_FILE")),
 	}
-}
-
-// readKeyFile reads a secret from a file; "" when path is empty or the
-// file cannot be read (the feature it is for is then not set up).
-func readKeyFile(path string) string {
-	if path == "" {
-		return ""
-	}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		log.Printf("config: cannot read %s: %v", path, err)
-		return ""
-	}
-	return string(b)
 }
 
 // originOf returns scheme://host of a URL, or "" when it can't be parsed.

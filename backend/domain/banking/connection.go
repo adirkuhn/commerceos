@@ -16,8 +16,8 @@ import (
 )
 
 var (
-	ErrConnectionsOff          = errs.New("BANK_CONNECTIONS_OFF", "live bank connections are switched off on this installation")
-	ErrConnectionNotSetUp      = errs.New("BANK_CONNECTION_NOT_SET_UP", "this installation has no bank connection provider set up")
+	ErrConnectionsOff          = errs.New("BANK_CONNECTIONS_OFF", "live bank connections are switched off; an owner or admin turns them on in Settings > Bank connections")
+	ErrConnectionNotSetUp      = errs.New("BANK_CONNECTION_NOT_SET_UP", "this way of connecting is not set up; an owner or admin sets it up in Settings > Bank connections")
 	ErrConnectionNotFound      = errs.New("BANK_CONNECTION_NOT_FOUND", "bank connection not found")
 	ErrConnectionCountry       = errs.New("BANK_CONNECTION_INVALID_COUNTRY", "the country is a two-letter code")
 	ErrConnectionBankRequired  = errs.New("BANK_CONNECTION_BANK_REQUIRED", "choose the bank to connect")

@@ -765,8 +765,8 @@
   "BANK_BATCH_NOT_EXPORTED": "Baixe o arquivo do lote antes de conciliá-lo.",
   "BANK_BATCH_AMOUNT_DIFFERS": "O valor em aberto da transação não é o que ainda está em aberto do lote.",
   "BANK_BATCH_NO_COMPANY_NAME": "Preencha primeiro o nome da empresa ou o titular da conta nas configurações da empresa.",
-  "BANK_CONNECTIONS_OFF": "As conexões bancárias ao vivo estão desligadas nesta instalação. Importe extratos em vez disso.",
-  "BANK_CONNECTION_NOT_SET_UP": "Esta instalação não tem nenhuma forma configurada de conectar este banco.",
+  "BANK_CONNECTIONS_OFF": "As conexões bancárias ao vivo estão desligadas. Um proprietário ou administrador pode ligá-las em Configurações > Conexões bancárias.",
+  "BANK_CONNECTION_NOT_SET_UP": "Esta forma de conexão ainda não está configurada. Um proprietário ou administrador pode configurá-la em Configurações > Conexões bancárias.",
   "BANK_CONNECTION_NOT_FOUND": "Conexão bancária não encontrada.",
   "BANK_CONNECTION_INVALID_COUNTRY": "Escolha o país do banco.",
   "BANK_CONNECTION_BANK_REQUIRED": "Escolha o banco a conectar.",
@@ -779,5 +779,7 @@
   "BANK_CONNECTION_WRONG_KIND": "Esta conexão não é feita dessa forma.",
   "BANK_CONNECTION_ACCOUNT_TAKEN": "A conta já é lida por outra conexão.",
   "BANK_CONNECTION_NO_ACCOUNTS": "O banco não deu acesso a nenhuma conta.",
-  "BANK_CONNECTION_FORBIDDEN": "Somente um proprietário ou administrador pode conectar, ler ou remover uma conexão bancária."
+  "BANK_CONNECTION_FORBIDDEN": "Só um proprietário ou administrador pode configurar, conectar, buscar ou remover conexões bancárias.",
+  "BANK_CONNECTION_INVALID_APP_ID": "Informe o ID que a Enable Banking mostra para o seu aplicativo.",
+  "BANK_CONNECTION_INVALID_KEY": "Esse arquivo não é uma chave privada RSA em PEM de pelo menos 2048 bits."
 }

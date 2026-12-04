@@ -103,3 +103,44 @@ func TestBankConnectionRepo_ListAllCrossesShopsAndSkipsPending(t *testing.T) {
 	require.Len(t, mine, 1, "a consent still being given is not synced")
 	assert.Equal(t, banking.FeedRevolut, mine[0].Provider)
 }
+
+func TestBankConnectionRepo_SettingsPerShop(t *testing.T) {
+	gdb := newIntegrationDB(t)
+	repo := repositories.NewBankConnectionRepo()
+	tid, ctx := newTestTenant()
+	_, otherCtx := newTestTenant()
+	now := time.Now().UTC().Truncate(time.Second)
+
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		s, err := repo.GetSettings(ctx)
+		require.NoError(t, err)
+		assert.Equal(t, tid, s.TenantID)
+		assert.False(t, s.Enabled, "off until the shop saves its settings")
+
+		require.NoError(t, s.Update(true, "0b1f6c1e-2f0a-4c55-9a7e-3d1c2b4a5e6f", now))
+		s.SetEnableBankingKey("sealed", now)
+		require.NoError(t, repo.SaveSettings(ctx, s))
+
+		got, err := repo.GetSettings(ctx)
+		require.NoError(t, err)
+		assert.True(t, got.Enabled)
+		assert.True(t, got.ReadyForEnableBanking())
+		require.NotNil(t, got.EnableBankingKeySetAt)
+		assert.True(t, got.EnableBankingKeySetAt.Equal(now))
+
+		got.RemoveEnableBankingKey(now)
+		require.NoError(t, repo.SaveSettings(ctx, got))
+		again, err := repo.GetSettings(ctx)
+		require.NoError(t, err)
+		assert.Equal(t, "", again.EnableBankingKeyEncrypted)
+		assert.Nil(t, again.EnableBankingKeySetAt)
+		return nil
+	}))
+
+	require.NoError(t, tenant.WithTenant(otherCtx, gdb, func(ctx context.Context) error {
+		s, err := repo.GetSettings(ctx)
+		require.NoError(t, err)
+		assert.False(t, s.Enabled, "another shop's settings are its own")
+		return nil
+	}))
+}

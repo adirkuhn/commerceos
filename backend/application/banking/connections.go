@@ -34,14 +34,24 @@ const (
 	connectionsLink = "/bank/connections"
 )
 
-// Feeds is the installation's live bank connection setup. Everything is
-// refused while Enabled is false, Revolut keys included.
+// EnableBankingApp is a shop's Enable Banking application: its id and its
+// RSA private key (PEM), opened for one use.
+type EnableBankingApp struct {
+	AppID  string
+	KeyPEM string
+}
+
+// Feeds is what this installation can connect with. Each shop switches
+// connections on and sets up its own Enable Banking application in its
+// settings (banking.ConnectionSettings); everything is refused for a shop
+// that has them off, Revolut keys included.
 type Feeds struct {
-	Enabled bool
-	// Consent makes an Enable Banking link; nil when no application is
-	// set up.
-	Consent func(ctx context.Context) (bankfeed.ConsentLink, error)
-	// Keys reads Revolut Business with a key; nil turns it off.
+	// Consent makes an Enable Banking link for a shop's application; nil
+	// leaves Enable Banking out.
+	Consent func(ctx context.Context, app EnableBankingApp) (bankfeed.ConsentLink, error)
+	// Check tries a shop's application without asking a bank for access.
+	Check func(ctx context.Context, app EnableBankingApp) error
+	// Keys reads Revolut Business with a key; nil leaves it out.
 	Keys bankfeed.KeyLink
 	// Secret seals keys at rest (internal/crypto).
 	Secret string
@@ -54,7 +64,7 @@ type Notifier interface {
 	Execute(ctx context.Context, in appnotifications.CreateNotificationInput) (*notificationsDomain.Notification, error)
 }
 
-// Availability says which ways to connect this installation offers.
+// Availability says which ways to connect the shop has switched on.
 type Availability struct {
 	Enabled       bool
 	EnableBanking bool
@@ -67,18 +77,69 @@ type SyncResult struct {
 }
 
 // WithFeeds turns on the live connection use cases.
-func (s *Service) WithFeeds(f Feeds, conns banking.ConnectionRepository, notifier Notifier) *Service {
-	s.feeds, s.conns, s.notifier = f, conns, notifier
+func (s *Service) WithFeeds(f Feeds, conns banking.ConnectionRepository, settings banking.ConnectionSettingsRepository, notifier Notifier) *Service {
+	s.feeds, s.conns, s.settings, s.notifier = f, conns, settings, notifier
 	return s
 }
 
-// Availability reports what the installation offers; it never fails.
-func (s *Service) Availability() Availability {
-	return Availability{
-		Enabled:       s.feeds.Enabled,
-		EnableBanking: s.feeds.Enabled && s.feeds.Consent != nil,
-		Revolut:       s.feeds.Enabled && s.feeds.Keys != nil,
+// Availability reports which ways to connect the shop has on.
+func (s *Service) Availability(ctx context.Context) (Availability, error) {
+	if s.conns == nil || s.settings == nil {
+		return Availability{}, nil
 	}
+	st, err := s.loadSettings(ctx)
+	if err != nil {
+		return Availability{}, err
+	}
+	if !st.Enabled {
+		return Availability{}, nil
+	}
+	return Availability{
+		Enabled:       true,
+		EnableBanking: s.feeds.Consent != nil && st.ReadyForEnableBanking(),
+		Revolut:       s.feeds.Keys != nil,
+	}, nil
+}
+
+// loadSettings reads the shop's connection settings.
+func (s *Service) loadSettings(ctx context.Context) (*banking.ConnectionSettings, error) {
+	var st *banking.ConnectionSettings
+	err := s.run(ctx, "bankConnectionSettings", func(ctx context.Context) error {
+		var err error
+		st, err = s.settings.GetSettings(ctx)
+		return err
+	})
+	return st, err
+}
+
+// live is the shop's settings while it has connections on;
+// ErrConnectionsOff otherwise.
+func (s *Service) live(ctx context.Context) (*banking.ConnectionSettings, error) {
+	if s.conns == nil || s.settings == nil {
+		return nil, banking.ErrConnectionsOff
+	}
+	st, err := s.loadSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !st.Enabled {
+		return nil, banking.ErrConnectionsOff
+	}
+	return st, nil
+}
+
+// enableBankingApp opens the shop's application; ErrConnectionNotSetUp
+// without one (or when the installation has no Enable Banking).
+func (s *Service) enableBankingApp(st *banking.ConnectionSettings) (EnableBankingApp, error) {
+	if s.feeds.Consent == nil || !st.ReadyForEnableBanking() {
+		return EnableBankingApp{}, banking.ErrConnectionNotSetUp
+	}
+	key, err := crypto.Decrypt(s.feeds.Secret, st.EnableBankingKeyEncrypted)
+	if err != nil {
+		log.Printf("bank connection settings: the Enable Banking key does not open: %v", err)
+		return EnableBankingApp{}, banking.ErrConnectionNotSetUp
+	}
+	return EnableBankingApp{AppID: st.EnableBankingAppID, KeyPEM: key}, nil
 }
 
 // admin refuses anyone but an owner or admin of the shop.
@@ -91,24 +152,31 @@ func admin(ctx context.Context) error {
 
 // consent is the consent link for a user's request: owners and admins.
 func (s *Service) consent(ctx context.Context) (bankfeed.ConsentLink, error) {
-	if !s.feeds.Enabled || s.conns == nil {
-		return nil, banking.ErrConnectionsOff
+	st, err := s.live(ctx)
+	if err != nil {
+		return nil, err
 	}
 	if err := admin(ctx); err != nil {
 		return nil, err
 	}
-	return s.consentLink(ctx)
+	return s.linkFor(ctx, st)
 }
 
 // consentLink is the consent link itself, also for the scheduled sync.
 func (s *Service) consentLink(ctx context.Context) (bankfeed.ConsentLink, error) {
-	if !s.feeds.Enabled || s.conns == nil {
-		return nil, banking.ErrConnectionsOff
+	st, err := s.live(ctx)
+	if err != nil {
+		return nil, err
 	}
-	if s.feeds.Consent == nil {
-		return nil, banking.ErrConnectionNotSetUp
+	return s.linkFor(ctx, st)
+}
+
+func (s *Service) linkFor(ctx context.Context, st *banking.ConnectionSettings) (bankfeed.ConsentLink, error) {
+	app, err := s.enableBankingApp(st)
+	if err != nil {
+		return nil, err
 	}
-	l, err := s.feeds.Consent(ctx)
+	l, err := s.feeds.Consent(ctx, app)
 	if err != nil {
 		return nil, feedErr(err)
 	}
@@ -117,19 +185,19 @@ func (s *Service) consentLink(ctx context.Context) (bankfeed.ConsentLink, error)
 
 // keys is the key link for a user's request: owners and admins.
 func (s *Service) keys(ctx context.Context) (bankfeed.KeyLink, error) {
-	if !s.feeds.Enabled || s.conns == nil {
-		return nil, banking.ErrConnectionsOff
+	if _, err := s.live(ctx); err != nil {
+		return nil, err
 	}
 	if err := admin(ctx); err != nil {
 		return nil, err
 	}
-	return s.keyLink()
+	return s.keyLink(ctx)
 }
 
 // keyLink is the key link itself, also for the scheduled sync.
-func (s *Service) keyLink() (bankfeed.KeyLink, error) {
-	if !s.feeds.Enabled || s.conns == nil {
-		return nil, banking.ErrConnectionsOff
+func (s *Service) keyLink(ctx context.Context) (bankfeed.KeyLink, error) {
+	if _, err := s.live(ctx); err != nil {
+		return nil, err
 	}
 	if s.feeds.Keys == nil {
 		return nil, banking.ErrConnectionNotSetUp
@@ -491,8 +559,8 @@ func (s *Service) Disconnect(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	if c.SessionID != "" && s.feeds.Enabled && s.feeds.Consent != nil {
-		if l, err := s.feeds.Consent(ctx); err == nil {
+	if c.SessionID != "" {
+		if l, err := s.consentLink(ctx); err == nil {
 			if err := l.Close(ctx, c.SessionID); err != nil {
 				log.Printf("bank connection %s: close the consent: %v", id, err)
 			}
@@ -522,8 +590,8 @@ func (s *Service) UnlinkAccount(ctx context.Context, id, accountID string) error
 
 // SyncNow reads a connection at once, whatever its schedule.
 func (s *Service) SyncNow(ctx context.Context, id string) (*SyncResult, error) {
-	if !s.feeds.Enabled || s.conns == nil {
-		return nil, banking.ErrConnectionsOff
+	if _, err := s.live(ctx); err != nil {
+		return nil, err
 	}
 	if err := admin(ctx); err != nil {
 		return nil, err
@@ -631,7 +699,7 @@ func (s *Service) fetch(ctx context.Context, c *banking.Connection) (SyncResult,
 
 func (s *Service) feedFor(ctx context.Context, c *banking.Connection) (bankfeed.Feed, error) {
 	if c.Provider == banking.FeedRevolut {
-		kl, err := s.keyLink()
+		kl, err := s.keyLink(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -659,16 +727,16 @@ func (f sessionFeed) Transactions(ctx context.Context, accountID string, since t
 	return f.l.Transactions(ctx, accountID, since)
 }
 
-// Syncer is the scheduled job: once a day it reads every shop's live
-// connections, and it warns of consents ending within a week. It does
-// nothing while connections are switched off.
+// Syncer is the scheduled job: once a day it reads the live connections
+// of every shop that has them on, and it warns of consents ending within
+// a week. A shop with connections off is left alone.
 type Syncer struct{ s *Service }
 
 func (s *Service) Syncer() *Syncer { return &Syncer{s: s} }
 
 func (j *Syncer) Run(ctx context.Context) error {
 	s := j.s
-	if !s.feeds.Enabled || s.conns == nil {
+	if s.conns == nil || s.settings == nil {
 		return nil
 	}
 	var all []banking.Connection
@@ -679,9 +747,23 @@ func (j *Syncer) Run(ctx context.Context) error {
 	}); err != nil {
 		return fmt.Errorf("syncBankConnections: %w", err)
 	}
+	on := map[string]bool{}
 	for i := range all {
 		c := &all[i]
 		tctx := tenant.AsTenant(ctx, c.TenantID)
+		enabled, seen := on[c.TenantID]
+		if !seen {
+			st, err := s.loadSettings(tctx)
+			if err != nil {
+				log.Printf("bank connection %s: settings: %v", c.ID, err)
+				continue
+			}
+			enabled = st.Enabled
+			on[c.TenantID] = enabled
+		}
+		if !enabled {
+			continue
+		}
 		now := s.now().UTC()
 		if c.NeedsExpiryWarning(now) {
 			s.warnExpiry(tctx, c, now)

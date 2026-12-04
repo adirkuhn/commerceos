@@ -2,8 +2,8 @@
 
 -- Live bank connections (domain/banking): a consent the shop gave at its
 -- bank through Enable Banking (PSD2), or a Revolut Business read-only API
--- key. Both are off until the installation switches them on
--- (BANK_CONNECTIONS_ENABLED). The key is sealed (internal/crypto); a
+-- key. Both are off until the shop switches them on in its settings
+-- (bank_connection_settings, migration 292). The key is sealed (internal/crypto); a
 -- consent being given is found again by the hash of its state, never the
 -- state itself. How a connection stands is worked out from these fields.
 CREATE TABLE bank_connections (

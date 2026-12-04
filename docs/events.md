@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-338 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+339 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -85,6 +85,7 @@ Payload (`events.EntityAction`):
 | `bank.connection.created` | action | A live bank connection was started; entity_id is the connection (data: provider). | envelope |
 | `bank.connection.deleted` | action | A live bank connection was removed; entity_id is the connection (data: provider). | envelope |
 | `bank.connection.synced` | action | A live bank connection was read; entity_id is the connection (data: provider, ok, added, skipped, error_code). | envelope |
+| `bank.connection_settings.updated` | action | A shop's live bank connection settings were changed; entity_id is the tenant (data: enabled, enable_banking, change: settings, key_set or key_removed). Never the application id or the key. | envelope |
 | `bank.csv_mapping.updated` | action | How an account's own CSV exports read was set; entity_id is the account (data: format). | envelope |
 | `bank.import.deleted` | action | An import was undone: its transactions were removed; entity_id is the import (data: account_id, removed). | envelope |
 | `bank.payment_batch.created` | action | A supplier payment batch was made; entity_id is the batch (data: account_id, execution_date, items, total_minor_units). | envelope |

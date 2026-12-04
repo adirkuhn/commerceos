@@ -17,8 +17,67 @@ import (
 
 // The fake's connection side: off unless f.feedsOn.
 
-func (f *fakeSvc) Availability() appbanking.Availability {
-	return appbanking.Availability{Enabled: f.feedsOn, EnableBanking: f.feedsOn, Revolut: f.feedsOn}
+func (f *fakeSvc) Availability(context.Context) (appbanking.Availability, error) {
+	return appbanking.Availability{Enabled: f.feedsOn, EnableBanking: f.feedsOn, Revolut: f.feedsOn}, nil
+}
+
+// The fake's settings side.
+
+func (f *fakeSvc) settingsView() *appbanking.SettingsView {
+	v := &appbanking.SettingsView{Enabled: f.feedsOn, EnableBankingAppID: f.appID, RedirectURL: "https://app.example.com/bank/connections/callback",
+		EnableBankingOffered: true, RevolutOffered: true}
+	if f.keyPEM != "" {
+		at := day
+		v.KeySetAt, v.KeyFingerprint = &at, "ab:cd"
+	}
+	return v
+}
+
+func (f *fakeSvc) ConnectionSettings(context.Context) (*appbanking.SettingsView, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.settingsView(), nil
+}
+
+func (f *fakeSvc) UpdateConnectionSettings(_ context.Context, enabled bool, appID string) (*appbanking.SettingsView, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	if appID == "bad" {
+		return nil, banking.ErrConnectionAppID
+	}
+	f.feedsOn, f.appID = enabled, appID
+	return f.settingsView(), nil
+}
+
+func (f *fakeSvc) SetEnableBankingKey(_ context.Context, key string) (*appbanking.SettingsView, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	if key == "bad" {
+		return nil, banking.ErrConnectionKeyInvalid
+	}
+	f.keyPEM = key
+	return f.settingsView(), nil
+}
+
+func (f *fakeSvc) RemoveEnableBankingKey(context.Context) (*appbanking.SettingsView, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	f.keyPEM = ""
+	return f.settingsView(), nil
+}
+
+func (f *fakeSvc) CheckEnableBanking(context.Context) error {
+	if f.err != nil {
+		return f.err
+	}
+	if f.keyPEM == "" {
+		return banking.ErrConnectionNotSetUp
+	}
+	return nil
 }
 
 func (f *fakeSvc) off() error {
@@ -187,4 +246,50 @@ func TestConnections_MembersAreRefused(t *testing.T) {
 
 	assert.Equal(t, http.StatusForbidden, w.Code)
 	assert.Equal(t, "BANK_CONNECTION_FORBIDDEN", errorCode(t, w.Body.Bytes()))
+}
+
+func TestConnectionSettings_SetUpFromTheScreen(t *testing.T) {
+	f := newFake()
+	r := router(f)
+
+	w := do(t, r, http.MethodGet, "/api/v1/bank-connection-settings", "")
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.JSONEq(t, `{"data":{"enabled":false,"enable_banking_app_id":"","key_set_at":null,"key_fingerprint":"",
+		"redirect_url":"https://app.example.com/bank/connections/callback","enable_banking_offered":true,"revolut_offered":true}}`, w.Body.String())
+
+	w = do(t, r, http.MethodPost, "/api/v1/bank-connection-settings/check", "")
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Equal(t, "BANK_CONNECTION_NOT_SET_UP", errorCode(t, w.Body.Bytes()))
+
+	w = do(t, r, http.MethodPut, "/api/v1/bank-connection-settings", `{"enabled":true,"enable_banking_app_id":"app-1"}`)
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), `"enabled":true`)
+
+	w = do(t, r, http.MethodPut, "/api/v1/bank-connection-settings/key", `{"key":"-----BEGIN PRIVATE KEY-----"}`)
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.NotContains(t, w.Body.String(), "BEGIN", "the key is never returned")
+	assert.Contains(t, w.Body.String(), `"key_fingerprint":"ab:cd"`)
+
+	assert.Equal(t, http.StatusNoContent, do(t, r, http.MethodPost, "/api/v1/bank-connection-settings/check", "").Code)
+
+	w = do(t, r, http.MethodDelete, "/api/v1/bank-connection-settings/key", "")
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), `"key_set_at":null`)
+}
+
+func TestConnectionSettings_Refused(t *testing.T) {
+	r := router(newFake())
+
+	w := do(t, r, http.MethodPut, "/api/v1/bank-connection-settings", `{"enabled":true,"enable_banking_app_id":"bad"}`)
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Equal(t, "BANK_CONNECTION_INVALID_APP_ID", errorCode(t, w.Body.Bytes()))
+
+	w = do(t, r, http.MethodPut, "/api/v1/bank-connection-settings/key", `{"key":"bad"}`)
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Equal(t, "BANK_CONNECTION_INVALID_KEY", errorCode(t, w.Body.Bytes()))
+
+	f := newFake()
+	f.err = banking.ErrConnectionForbidden
+	w = do(t, router(f), http.MethodGet, "/api/v1/bank-connection-settings", "")
+	assert.Equal(t, http.StatusForbidden, w.Code)
 }

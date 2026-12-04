@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { ArrowLeft, KeyRound, Landmark, Link2, RefreshCw, Trash2, Unlink } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { apiErrorText } from '../api/apiErrorText'
 import { useConfirm } from '../components/common/useConfirm'
 import { useDateFormat } from '../format/DateFormatProvider'
@@ -15,6 +16,9 @@ import { errorCodeText, input, label, primary, secondary } from './ui'
 // provider's for the chosen one.
 export const CONSENT_COUNTRIES = ['NL', 'BE', 'DE', 'FR', 'ES', 'IT', 'PT', 'AT', 'IE', 'LU', 'FI', 'DK', 'SE', 'NO', 'PL']
 
+// Where an owner or admin switches connections on and sets up Enable Banking.
+const BANK_SETTINGS_PATH = '/settings/bank-connections'
+
 const STATUS_TONE: Record<BankConnectionStatus, string> = {
   linked: 'bg-success/10 text-success',
   no_accounts: 'bg-sunken text-ink-3',
@@ -25,8 +29,9 @@ const STATUS_TONE: Record<BankConnectionStatus, string> = {
 
 // Live bank connections (/bank/connections): a consent given at the bank
 // (Enable Banking, PSD2) or a Revolut Business read-only key. Transactions
-// come in once a day and are matched like an imported statement. The
-// installation switches this on; while it is off only that is said.
+// come in once a day and are matched like an imported statement. An owner
+// or admin switches this on in Settings > Bank connections; while it is
+// off only that is said, with the way there.
 export function BankConnections({ token, onBack, notice }: { token: string; onBack: () => void; notice?: string }) {
   const { t } = useTranslation('bank')
   const { formatDate, formatDateTime } = useDateFormat()
@@ -105,12 +110,19 @@ export function BankConnections({ token, onBack, notice }: { token: string; onBa
         <div className="m-5 rounded-lg border border-line bg-raised p-4 text-xs text-ink-3">
           <p className="font-medium text-ink">{t('connections.offTitle')}</p>
           <p className="mt-1">{t('connections.offText')}</p>
+          <Link to={BANK_SETTINGS_PATH} className="mt-2 inline-block text-accent hover:underline">{t('connections.openSettings')}</Link>
         </div>
       )}
 
       {availability?.enabled && (
         <div className="grid gap-4 p-5 md:grid-cols-2">
-          {availability.enable_banking && <ConsentCard token={token} onError={setError} />}
+          {availability.enable_banking ? <ConsentCard token={token} onError={setError} /> : (
+            <section className="rounded-lg border border-line bg-raised p-4 text-xs text-ink-3">
+              <h2 className="flex items-center gap-1.5 text-xs font-semibold text-ink"><Landmark size={13} /> {t('connections.consentTitle')}</h2>
+              <p className="mt-1">{t('connections.ebNotSetUp')}</p>
+              <Link to={BANK_SETTINGS_PATH} className="mt-2 inline-block text-accent hover:underline">{t('connections.openSettings')}</Link>
+            </section>
+          )}
           {availability.revolut && (
             <section className="rounded-lg border border-line bg-raised p-4">
               <h2 className="flex items-center gap-1.5 text-xs font-semibold text-ink"><KeyRound size={13} /> {t('connections.revolutTitle')}</h2>

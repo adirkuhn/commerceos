@@ -48,6 +48,8 @@ var (
 		"An account is no longer read through a live connection; entity_id is the connection (data: account_id).")
 	BankConnectionSynced = defineAction("bank.connection.synced",
 		"A live bank connection was read; entity_id is the connection (data: provider, ok, added, skipped, error_code).")
+	BankConnectionSettingsUpdated = defineAction("bank.connection_settings.updated",
+		"A shop's live bank connection settings were changed; entity_id is the tenant (data: enabled, enable_banking, change: settings, key_set or key_removed). Never the application id or the key.")
 	BankPaymentBatchMatched = defineAction("bank.payment_batch.matched",
 		"One debit was matched with every open payment of a batch; entity_id is the batch (data: transaction_id, items, amount_minor_units).")
 )

@@ -481,11 +481,12 @@ func main() {
 	})
 
 	// Live bank connections: read once a day, consents warned of a week
-	// before they end. The job does nothing unless BANK_CONNECTIONS_ENABLED.
+	// before they end, for each shop that switched them on in its settings.
 	bankRepo := repositories.NewBankingRepo(db)
+	bankConns := repositories.NewBankConnectionRepo()
 	jobRunners[schedulerDomain.JobBankSync] = bankingapp.NewService(db, bankRepo, outboxRepo).
 		WithMatching(bankRepo, repositories.NewInvoiceRepo(db), repositories.NewIncomingDocumentRepo(db)).
-		WithFeeds(bankfeeds.FromConfig(cfg), repositories.NewBankConnectionRepo(), notifyUC).
+		WithFeeds(bankfeeds.New(cfg.IntegrationsEncryptionSecret, cfg.FrontendBaseURL), bankConns, bankConns, notifyUC).
 		Syncer()
 
 	jobRunners[schedulerDomain.JobCheckDeadLetters] = deadlettersapp.NewCheckDeadLettersUseCase(dlq.NewStore(jsDLQ), notifyUC, time.Now)

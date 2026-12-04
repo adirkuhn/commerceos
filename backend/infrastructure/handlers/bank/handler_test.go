@@ -35,6 +35,8 @@ type fakeSvc struct {
 	mapping    *bankfile.CSVMapping
 	err        error
 	feedsOn    bool
+	appID      string
+	keyPEM     string
 }
 
 func newFake() *fakeSvc {

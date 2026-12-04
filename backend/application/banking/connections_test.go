@@ -210,18 +210,68 @@ type feedDeps struct {
 	conns    *memConns
 	bank     *fakeBank
 	notifier *memNotifier
+	settings *memSettings
+	app      *fakeApp
+}
+
+// memSettings keeps each shop's connection settings in memory.
+type memSettings struct {
+	byTenant map[string]banking.ConnectionSettings
+}
+
+func newMemSettings() *memSettings { return &memSettings{byTenant: map[string]banking.ConnectionSettings{}} }
+
+func (m *memSettings) GetSettings(ctx context.Context) (*banking.ConnectionSettings, error) {
+	id := tenant.IDFromContext(ctx)
+	if s, ok := m.byTenant[id]; ok {
+		return &s, nil
+	}
+	return banking.DefaultConnectionSettings(id), nil
+}
+
+func (m *memSettings) SaveSettings(_ context.Context, s *banking.ConnectionSettings) error {
+	m.byTenant[s.TenantID] = *s
+	return nil
+}
+
+// fakeApp records the Enable Banking applications links were made for.
+type fakeApp struct {
+	made    []bankingapp.EnableBankingApp
+	checked []bankingapp.EnableBankingApp
+	err     error
+}
+
+const ebAppID = "0b1f6c1e-2f0a-4c55-9a7e-3d1c2b4a5e6f"
+
+// shopSettings turns a shop's connections on or off, with an Enable
+// Banking application set up.
+func shopSettings(t *testing.T, settings *memSettings, enabled bool) {
+	t.Helper()
+	s := banking.DefaultConnectionSettings(tenantID)
+	require.NoError(t, s.Update(enabled, ebAppID, now))
+	sealed, err := crypto.Encrypt(secret, "app-key-pem")
+	require.NoError(t, err)
+	s.SetEnableBankingKey(sealed, now)
+	settings.byTenant[tenantID] = *s
 }
 
 func setupFeeds(t *testing.T, enabled bool) (*bankingapp.Service, feedDeps) {
 	svc, d := setup(t)
-	fd := feedDeps{deps: d, conns: newMemConns(), bank: newFakeBank(), notifier: &memNotifier{}}
+	fd := feedDeps{deps: d, conns: newMemConns(), bank: newFakeBank(), notifier: &memNotifier{}, settings: newMemSettings(), app: &fakeApp{}}
+	shopSettings(t, fd.settings, enabled)
 	svc.WithFeeds(bankingapp.Feeds{
-		Enabled:     enabled,
-		Consent:     func(context.Context) (bankfeed.ConsentLink, error) { return fd.bank, nil },
+		Consent: func(_ context.Context, app bankingapp.EnableBankingApp) (bankfeed.ConsentLink, error) {
+			fd.app.made = append(fd.app.made, app)
+			return fd.bank, nil
+		},
+		Check: func(_ context.Context, app bankingapp.EnableBankingApp) error {
+			fd.app.checked = append(fd.app.checked, app)
+			return fd.app.err
+		},
 		Keys:        fd.bank,
 		Secret:      secret,
 		RedirectURL: "https://shop.example.com/bank/connections/callback",
-	}, fd.conns, fd.notifier)
+	}, fd.conns, fd.settings, fd.notifier)
 	return svc, fd
 }
 
@@ -239,8 +289,10 @@ func connect(t *testing.T, svc *bankingapp.Service, fd feedDeps) *banking.Connec
 func TestConnections_OffRefusesEverything(t *testing.T) {
 	svc, _ := setupFeeds(t, false)
 
-	assert.Equal(t, bankingapp.Availability{}, svc.Availability())
-	_, err := svc.Banks(adminCtx(), "NL")
+	av, err := svc.Availability(adminCtx())
+	require.NoError(t, err)
+	assert.Equal(t, bankingapp.Availability{}, av)
+	_, err = svc.Banks(adminCtx(), "NL")
 	assert.ErrorIs(t, err, banking.ErrConnectionsOff)
 	_, err = svc.StartConsent(adminCtx(), "NL", "Example Bank", "")
 	assert.ErrorIs(t, err, banking.ErrConnectionsOff)
@@ -251,12 +303,40 @@ func TestConnections_OffRefusesEverything(t *testing.T) {
 }
 
 func TestConnections_NoEnableBankingSetUp(t *testing.T) {
-	svc, _ := setup(t)
-	svc.WithFeeds(bankingapp.Feeds{Enabled: true, Keys: newFakeBank(), Secret: secret}, newMemConns(), nil)
+	svc, fd := setupFeeds(t, true)
+	s := fd.settings.byTenant[tenantID]
+	s.RemoveEnableBankingKey(now)
+	fd.settings.byTenant[tenantID] = s
 
-	assert.Equal(t, bankingapp.Availability{Enabled: true, Revolut: true}, svc.Availability())
-	_, err := svc.StartConsent(adminCtx(), "NL", "Example Bank", "")
+	av, err := svc.Availability(adminCtx())
+	require.NoError(t, err)
+	assert.Equal(t, bankingapp.Availability{Enabled: true, Revolut: true}, av)
+	_, err = svc.StartConsent(adminCtx(), "NL", "Example Bank", "")
 	assert.ErrorIs(t, err, banking.ErrConnectionNotSetUp)
+}
+
+func TestConnections_InstallationWithoutEnableBanking(t *testing.T) {
+	svc, _ := setup(t)
+	settings := newMemSettings()
+	shopSettings(t, settings, true)
+	svc.WithFeeds(bankingapp.Feeds{Keys: newFakeBank(), Secret: secret}, newMemConns(), settings, nil)
+
+	av, err := svc.Availability(adminCtx())
+	require.NoError(t, err)
+	assert.Equal(t, bankingapp.Availability{Enabled: true, Revolut: true}, av)
+}
+
+func TestConnections_EnableBankingUsesTheShopsApplication(t *testing.T) {
+	svc, fd := setupFeeds(t, true)
+
+	_, err := svc.Banks(adminCtx(), "NL")
+
+	require.NoError(t, err)
+	require.Len(t, fd.app.made, 1)
+	assert.Equal(t, bankingapp.EnableBankingApp{AppID: ebAppID, KeyPEM: "app-key-pem"}, fd.app.made[0])
+	av, err := svc.Availability(adminCtx())
+	require.NoError(t, err)
+	assert.Equal(t, bankingapp.Availability{Enabled: true, EnableBanking: true, Revolut: true}, av)
 }
 
 func TestConsent_LinksTheAccountWithItsIBANAndMakesTheOther(t *testing.T) {
@@ -427,14 +507,15 @@ func TestSyncer_WarnsOfAnEndingConsentOnce(t *testing.T) {
 	assert.Equal(t, "2026-12-09", fd.notifier.got[0].Params["date"])
 }
 
-func TestSyncer_DoesNothingWhileOff(t *testing.T) {
+func TestSyncer_SkipsAShopThatTurnedConnectionsOff(t *testing.T) {
 	svc, fd := setupFeeds(t, true)
 	connect(t, svc, fd)
-	off, offDeps := setupFeeds(t, false)
-	offDeps.conns.byID = fd.conns.byID
+	shopSettings(t, fd.settings, false)
 
-	require.NoError(t, off.Syncer().Run(context.Background()))
-	assert.Empty(t, offDeps.bank.since)
+	require.NoError(t, svc.Syncer().Run(context.Background()))
+
+	assert.Empty(t, fd.bank.since)
+	assert.Empty(t, fd.notifier.got)
 }
 
 func TestDisconnect_ClosesTheConsentAndKeepsTheTransactions(t *testing.T) {

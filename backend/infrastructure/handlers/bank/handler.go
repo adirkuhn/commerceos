@@ -66,16 +66,17 @@ func NewHandler(svc interface {
 	return &Handler{svc: svc, match: svc, batch: svc, conn: svc}
 }
 
-// Register mounts the API on rg. feeds is the installation's live bank
-// connection setup (off unless switched on).
+// Register mounts the API on rg. feeds is what the installation can
+// connect banks with; each shop switches connections on in its settings.
 func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, feeds appbanking.Feeds) {
 	repo := repositories.NewBankingRepo(db)
+	conns := repositories.NewBankConnectionRepo()
 	notifier := notificationsapp.NewDeliverNotificationUseCase(db, repositories.NewNotificationRepo(db),
 		repositories.NewNotificationPreferencesRepo(db), outbox)
 	svc := appbanking.NewService(db, repo, outbox).
 		WithMatching(repo, repositories.NewInvoiceRepo(db), repositories.NewIncomingDocumentRepo(db)).
 		WithBatches(repo, repositories.NewCompanyProfileRepo(db)).
-		WithFeeds(feeds, repositories.NewBankConnectionRepo(), notifier)
+		WithFeeds(feeds, conns, conns, notifier)
 	genbank.RegisterHandlers(rg, NewHandler(svc))
 }
 

@@ -576,7 +576,7 @@ func main() {
 		SilenceServersWarning: true,
 	}))
 	bankGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
-	bankhandler.Register(bankGroup, db, outboxRepo, bankfeeds.FromConfig(cfg))
+	bankhandler.Register(bankGroup, db, outboxRepo, bankfeeds.New(cfg.IntegrationsEncryptionSecret, cfg.FrontendBaseURL))
 
 	// The mailbox incoming documents come in by, with Financial too.
 	emailinSpec, err := genemailin.GetSpec()

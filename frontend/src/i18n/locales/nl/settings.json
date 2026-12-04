@@ -278,7 +278,9 @@
     "workflows": "Workflows",
     "workflowsText": "Betaaltermijnen en betaalteksten",
     "emailIn": "Documenten per e-mail",
-    "emailInText": "Facturen en bonnen uit een mailbox lezen"
+    "emailInText": "Facturen en bonnen uit een mailbox lezen",
+    "bankConnections": "Bankkoppelingen",
+    "bankConnectionsText": "Transacties bij je bank ophalen"
   },
   "security": {
     "open": "lm2 openen",

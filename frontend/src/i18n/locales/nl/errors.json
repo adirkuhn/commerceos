@@ -765,8 +765,8 @@
   "BANK_BATCH_NOT_EXPORTED": "Download eerst het bestand van de opdracht voordat je hem koppelt.",
   "BANK_BATCH_AMOUNT_DIFFERS": "Het open bedrag van de transactie is niet wat er nog openstaat van de opdracht.",
   "BANK_BATCH_NO_COMPANY_NAME": "Vul eerst de bedrijfsnaam of de rekeninghouder in bij de bedrijfsgegevens.",
-  "BANK_CONNECTIONS_OFF": "Livekoppelingen met de bank staan uit op deze installatie. Importeer in plaats daarvan afschriften.",
-  "BANK_CONNECTION_NOT_SET_UP": "Op deze installatie is geen manier ingesteld om deze bank te koppelen.",
+  "BANK_CONNECTIONS_OFF": "Livekoppelingen met de bank staan uit. Een eigenaar of beheerder kan ze aanzetten in Instellingen > Bankkoppelingen.",
+  "BANK_CONNECTION_NOT_SET_UP": "Deze manier van koppelen is nog niet ingesteld. Een eigenaar of beheerder kan dat doen in Instellingen > Bankkoppelingen.",
   "BANK_CONNECTION_NOT_FOUND": "Bankkoppeling niet gevonden.",
   "BANK_CONNECTION_INVALID_COUNTRY": "Kies het land van de bank.",
   "BANK_CONNECTION_BANK_REQUIRED": "Kies de bank die je wilt koppelen.",
@@ -779,5 +779,7 @@
   "BANK_CONNECTION_WRONG_KIND": "Deze koppeling werkt niet op die manier.",
   "BANK_CONNECTION_ACCOUNT_TAKEN": "De rekening wordt al via een andere koppeling gelezen.",
   "BANK_CONNECTION_NO_ACCOUNTS": "De bank gaf toegang tot geen enkele rekening.",
-  "BANK_CONNECTION_FORBIDDEN": "Alleen een eigenaar of beheerder kan een bankkoppeling maken, lezen of verwijderen."
+  "BANK_CONNECTION_FORBIDDEN": "Alleen een eigenaar of beheerder kan bankkoppelingen instellen, maken, ophalen of verwijderen.",
+  "BANK_CONNECTION_INVALID_APP_ID": "Vul de applicatie-ID in die Enable Banking bij je applicatie toont.",
+  "BANK_CONNECTION_INVALID_KEY": "Dat bestand is geen PEM-gecodeerde RSA-privésleutel van minstens 2048 bits."
 }

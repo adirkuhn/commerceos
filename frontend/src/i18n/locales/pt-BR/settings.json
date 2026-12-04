@@ -280,7 +280,9 @@
     "workflows": "Fluxos",
     "workflowsText": "Prazos e textos de pagamento",
     "emailIn": "Documentos por e-mail",
-    "emailInText": "Ler faturas e recibos de uma caixa de e-mail"
+    "emailInText": "Ler faturas e recibos de uma caixa de e-mail",
+    "bankConnections": "Conexões bancárias",
+    "bankConnectionsText": "Buscar transações no seu banco"
   },
   "security": {
     "open": "Abrir lm2",

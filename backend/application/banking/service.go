@@ -67,6 +67,7 @@ type Service struct {
 	// Live bank connections; off until WithFeeds.
 	feeds    Feeds
 	conns    banking.ConnectionRepository
+	settings banking.ConnectionSettingsRepository
 	notifier Notifier
 }
 
