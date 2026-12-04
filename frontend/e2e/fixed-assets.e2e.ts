@@ -92,7 +92,7 @@ test.describe('fixed assets', () => {
     const seen = await standIn(page)
     await page.goto('/assets')
     const setup = page.getByTestId('asset-accounts-setup')
-    await setup.getByRole('combobox', { name: 'Depreciation' }).selectOption(EXP)
+    await setup.getByRole('combobox', { name: 'Depreciation', exact: true }).selectOption(EXP)
     await setup.getByRole('button', { name: 'Set up accounts' }).click()
     await expect(page.getByTestId('asset-accounts')).toBeVisible()
     expect(seen.setup).toEqual({ depreciation: EXP })

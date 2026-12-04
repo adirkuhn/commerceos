@@ -50,6 +50,9 @@ var postable = map[posting.SourceType]struct{ from, where, order string }{
 	posting.BankTransaction:  {"bank_transactions d", "TRUE", "d.booking_date, d.created_at, d.id"},
 	posting.FixedAsset:       {"fixed_assets d", "d.deleted_at IS NULL AND d.incoming_document_id IS NOT NULL", "d.purchase_date, d.created_at, d.id"},
 	posting.AssetDisposal:    {"fixed_assets d", "d.deleted_at IS NULL AND d.disposed_on IS NOT NULL", "d.disposed_on, d.created_at, d.id"},
+	// The months recorded so far; the posting service records those that
+	// came due (FixedAssetRepo.DueMonthIDs) and asks that instead.
+	posting.AssetDepreciation: {"fixed_asset_months d JOIN fixed_assets a ON a.id = d.asset_id", "a.deleted_at IS NULL", "d.month, d.id"},
 }
 
 // stockDays are the days with stock movements since the shop keeps stock
