@@ -69,6 +69,18 @@ func sweepUnpostedTransactions(events.EntityAction) postingWork {
 
 func sweepEverything(events.EntityAction) postingWork { return postingWork{all: true} }
 
+// syncReposted syncs the incoming documents the event lists to post again.
+func syncReposted(e events.EntityAction) postingWork {
+	var w postingWork
+	ids, _ := e.Data["repost_document_ids"].([]any)
+	for _, id := range ids {
+		if s, ok := id.(string); ok {
+			w.docs = append(w.docs, postingDoc{posting.IncomingDocument, s})
+		}
+	}
+	return w
+}
+
 // sweepStockDays posts the days whose stock moved since they were posted.
 func sweepStockDays(events.EntityAction) postingWork {
 	return postingWork{sweep: []posting.SourceType{posting.StockDay}, unposted: true}
@@ -86,19 +98,21 @@ var JournalPostingRoutes = map[string]postingRoute{
 	events.IncomingDocumentBooked.Subject:   syncEntity(posting.IncomingDocument),
 	events.IncomingDocumentReopened.Subject: syncEntity(posting.IncomingDocument),
 	events.IncomingDocumentDeleted.Subject:  syncEntity(posting.IncomingDocument),
-	events.IncomingPaymentRecorded.Subject:  syncPayment(posting.IncomingPayment),
-	events.IncomingPaymentDeleted.Subject:   syncPayment(posting.IncomingPayment),
-	events.BankTransactionCreated.Subject:   syncEntity(posting.BankTransaction),
-	events.BankTransactionUpdated.Subject:   syncEntity(posting.BankTransaction),
-	events.BankTransactionDeleted.Subject:   syncEntity(posting.BankTransaction),
-	events.BankTransactionMatched.Subject:   syncEntity(posting.BankTransaction),
-	events.BankTransactionUnmatched.Subject: syncEntity(posting.BankTransaction),
-	events.BankPaymentBatchMatched.Subject:  syncDataTransaction,
-	events.BankStatementImported.Subject:    sweepUnpostedTransactions,
-	events.BankImportDeleted.Subject:        sweepUnpostedTransactions,
-	events.BankConnectionSynced.Subject:     sweepUnpostedTransactions,
-	events.ChartSetUp.Subject:               sweepEverything,
-	events.PostingCatchUpRequested.Subject:  sweepEverything,
+	// Naming a delivery changes what the order's other invoices clear.
+	events.IncomingDocumentDeliverySet.Subject: syncReposted,
+	events.IncomingPaymentRecorded.Subject:     syncPayment(posting.IncomingPayment),
+	events.IncomingPaymentDeleted.Subject:      syncPayment(posting.IncomingPayment),
+	events.BankTransactionCreated.Subject:      syncEntity(posting.BankTransaction),
+	events.BankTransactionUpdated.Subject:      syncEntity(posting.BankTransaction),
+	events.BankTransactionDeleted.Subject:      syncEntity(posting.BankTransaction),
+	events.BankTransactionMatched.Subject:      syncEntity(posting.BankTransaction),
+	events.BankTransactionUnmatched.Subject:    syncEntity(posting.BankTransaction),
+	events.BankPaymentBatchMatched.Subject:     syncDataTransaction,
+	events.BankStatementImported.Subject:       sweepUnpostedTransactions,
+	events.BankImportDeleted.Subject:           sweepUnpostedTransactions,
+	events.BankConnectionSynced.Subject:        sweepUnpostedTransactions,
+	events.ChartSetUp.Subject:                  sweepEverything,
+	events.PostingCatchUpRequested.Subject:     sweepEverything,
 	// A stock movement carries no day, so the days moved since their entry
 	// post again; cost frozen on a sale later is caught by the daily run.
 	events.InventoryStockChanged{}.EventName(): sweepStockDays,

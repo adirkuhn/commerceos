@@ -40,6 +40,17 @@ type UploadInvoiceUseCase struct {
 	// incoming, when set, makes the upload the order's purchase invoice
 	// in Incoming too: one record, linked to the receiving.
 	incoming incomingDomain.Repository
+	// deliveries, when set, preselect the order's only delivery no
+	// invoice names yet.
+	deliveries incomingDomain.Deliveries
+}
+
+// WithDeliveries preselects the delivery a new invoice is for when only
+// one of the order's deliveries is not invoiced yet; the user can change
+// it on the purchase invoice.
+func (uc *UploadInvoiceUseCase) WithDeliveries(d incomingDomain.Deliveries) *UploadInvoiceUseCase {
+	uc.deliveries = d
+	return uc
 }
 
 // WithIncoming makes every uploaded supplier invoice a draft purchase
@@ -144,10 +155,18 @@ func (uc *UploadInvoiceUseCase) linkIncoming(ctx context.Context, rec procuremen
 		return err
 	}
 	doc.SupplierID, doc.ReceivingRecordID = supplierID, &rec.ID
+	if uc.deliveries != nil {
+		all, err := uc.deliveries.ForOrder(ctx, rec.PurchaseOrderID)
+		if err != nil {
+			return err
+		}
+		doc.DeliveryID = incomingDomain.OpenDelivery(all)
+	}
 	if err := uc.incoming.Create(ctx, doc); err != nil {
 		return err
 	}
 	return eventrecord.Record(ctx, uc.outbox, events.IncomingDocumentCreated, doc.ID, eventrecord.Data{
 		"kind": string(doc.Kind), "files": 1, "purchase_order_id": rec.PurchaseOrderID,
+		"delivery_preselected": doc.DeliveryID != nil,
 	})
 }

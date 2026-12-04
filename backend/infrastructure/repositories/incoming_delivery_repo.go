@@ -53,6 +53,23 @@ func (r *IncomingDeliveryRepo) ForOrder(ctx context.Context, purchaseOrderID str
 	return out, nil
 }
 
+// BookedWithoutDelivery are the order's booked invoices that name no
+// delivery, oldest first.
+func (r *IncomingDeliveryRepo) BookedWithoutDelivery(ctx context.Context, purchaseOrderID string) ([]string, error) {
+	tx, ok := txctx.FromContext(ctx)
+	if !ok {
+		return nil, errors.New("incomingDeliveryRepo: operation called outside a transaction")
+	}
+	var ids []string
+	if err := tx.WithContext(ctx).Raw(`SELECT d.id FROM incoming_documents d
+		JOIN receiving_records rr ON rr.id = d.receiving_record_id
+		WHERE rr.purchase_order_id = ? AND d.status = 'booked' AND d.booking_id IS NULL
+		ORDER BY d.created_at, d.id`, purchaseOrderID).Scan(&ids).Error; err != nil {
+		return nil, fmt.Errorf("incomingDeliveryRepo.BookedWithoutDelivery: %w", err)
+	}
+	return ids, nil
+}
+
 func splitIDs(s string) []string {
 	if s == "" {
 		return nil

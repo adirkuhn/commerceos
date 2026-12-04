@@ -18,13 +18,13 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/adirkuhn/commerceos/domain/vatreturn"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/incoming"
 	"github.com/adirkuhn/commerceos/domain/pms"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/domain/vat"
+	"github.com/adirkuhn/commerceos/domain/vatreturn"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
@@ -143,8 +143,31 @@ func (s *Service) SetDelivery(ctx context.Context, id string, in DeliveryInput) 
 			}
 			linked = *in.DeliveryID
 		}
-		return events.IncomingDocumentDeliverySet, eventrecord.Data{"delivery_id": linked}, nil
+		repost, err := s.repost(ctx, d)
+		if err != nil {
+			return events.ActionType{}, nil, err
+		}
+		return events.IncomingDocumentDeliverySet, eventrecord.Data{"delivery_id": linked, "repost_document_ids": repost}, nil
 	})
+}
+
+// repost are the order's other booked invoices without a delivery: what
+// they clear changes once this one names (or stops naming) a delivery.
+func (s *Service) repost(ctx context.Context, d *incoming.Document) ([]string, error) {
+	out := []string{}
+	if d.PurchaseOrderID == nil || s.deliveries == nil {
+		return out, nil
+	}
+	ids, err := s.deliveries.BookedWithoutDelivery(ctx, *d.PurchaseOrderID)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range ids {
+		if id != d.ID {
+			out = append(out, id)
+		}
+	}
+	return out, nil
 }
 
 func (s *Service) checkDelivery(ctx context.Context, d *incoming.Document, deliveryID string) error {

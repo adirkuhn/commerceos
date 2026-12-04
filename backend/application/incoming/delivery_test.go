@@ -13,6 +13,11 @@ import (
 
 type stubDeliveries struct {
 	byOrder map[string][]incoming.Delivery
+	booked  map[string][]string
+}
+
+func (s stubDeliveries) BookedWithoutDelivery(_ context.Context, purchaseOrderID string) ([]string, error) {
+	return s.booked[purchaseOrderID], nil
 }
 
 func (s stubDeliveries) ForOrder(_ context.Context, purchaseOrderID string) ([]incoming.Delivery, error) {
@@ -22,7 +27,7 @@ func (s stubDeliveries) ForOrder(_ context.Context, purchaseOrderID string) ([]i
 var orderDeliveries = stubDeliveries{byOrder: map[string][]incoming.Delivery{
 	"po-1": {{ID: "delivery-march", Quantity: 60, Value: 60000}, {ID: "delivery-april", Quantity: 40, Value: 40000}},
 	"po-2": {{ID: "delivery-other"}},
-}}
+}, booked: map[string][]string{"po-1": {"doc-booked-1", "doc-po"}}}
 
 func orderInvoice(d deps, status incoming.Status) string {
 	rec, po := "rec-1", "po-1"
@@ -86,4 +91,19 @@ func TestSetDelivery_OnlyOnADraft(t *testing.T) {
 	id := orderInvoice(d, incoming.Booked)
 	_, err := d.svc(t).WithDeliveries(orderDeliveries).SetDelivery(shopCtx(), id, appincoming.DeliveryInput{DeliveryID: str("delivery-march")})
 	assert.ErrorIs(t, err, incoming.ErrNotDraft)
+}
+
+// Naming (or un-naming) a delivery changes what the order's booked
+// invoices without one clear, so the event lists them to post again.
+func TestSetDelivery_NamesTheOrdersBookedInvoicesToPostAgain(t *testing.T) {
+	d := newDeps()
+	id := orderInvoice(d, incoming.Draft)
+	svc := d.svc(t).WithDeliveries(orderDeliveries)
+
+	_, err := svc.SetDelivery(shopCtx(), id, appincoming.DeliveryInput{DeliveryID: str("delivery-march")})
+
+	require.NoError(t, err)
+	e, err := d.outbox.Only()
+	require.NoError(t, err)
+	assert.Equal(t, []any{"doc-booked-1"}, e.Data()["repost_document_ids"], "itself left out")
 }

@@ -110,6 +110,26 @@ func TestDeliveryInvoices_EachInvoiceClearsItsOwnDelivery(t *testing.T) {
 			require.NoError(t, docRepo.Update(ctx, d))
 		}
 		marchDoc, aprilDoc = m.ID, a.ID
+
+		// A booked invoice that names no delivery is the one to post again
+		// when another invoice of the order names (or un-names) one.
+		ids, err := deliveries.BookedWithoutDelivery(ctx, poID)
+		require.NoError(t, err)
+		assert.Empty(t, ids, "both name their delivery")
+		rec := one(`INSERT INTO receiving_records (tenant_id, purchase_order_id, invoice_file_url) VALUES (?, ?, 'x') RETURNING id`, tid, poID)
+		date, now := april, time.Now().UTC()
+		loose := &incoming.Document{TenantID: tid, Kind: incoming.PurchaseInvoice, Status: incoming.Draft, DocumentDate: &date, SupplierID: &supplier,
+			Currency: "EUR", Reference: "F-X", ReceivingRecordID: &rec, CreatedAt: now, UpdatedAt: now,
+			Lines: []incoming.Line{{Description: "Freight", QuantityMilli: 1000, UnitPriceMinor: 500, VATCodeID: &vat0}}}
+		require.NoError(t, docRepo.Create(ctx, loose))
+		ids, err = deliveries.BookedWithoutDelivery(ctx, poID)
+		require.NoError(t, err)
+		assert.Empty(t, ids, "a draft is not booked")
+		require.NoError(t, loose.Book(now))
+		require.NoError(t, docRepo.Update(ctx, loose))
+		ids, err = deliveries.BookedWithoutDelivery(ctx, poID)
+		require.NoError(t, err)
+		assert.Equal(t, []string{loose.ID}, ids)
 		return nil
 	}))
 
