@@ -127,6 +127,18 @@
           "message": "De mailbox voor inkomende documenten kon niet worden gelezen. De instellingen ervan laten zien waarom; het wordt later opnieuw geprobeerd."
         }
       }
+    },
+    "bank": {
+      "connection": {
+        "failing": {
+          "title": "Bankkoppeling met {{bank}} niet gelezen",
+          "message": "Transacties van {{bank}} konden niet worden opgehaald. De koppeling laat zien waarom; het wordt later opnieuw geprobeerd."
+        },
+        "expiring": {
+          "title": "Bankkoppeling met {{bank}} loopt binnenkort af",
+          "message": "De toegang die {{bank}} gaf, loopt af op {{date}}. Koppel opnieuw voor die datum om transacties te blijven ophalen."
+        }
+      }
     }
   }
 }

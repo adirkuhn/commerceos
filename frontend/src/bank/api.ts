@@ -2,7 +2,7 @@ import { codedRequest } from '../settings/codedRequest'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import type {
-  BankAccount, BankAccountInput, BankImport, BankRule, BankRuleInput, BankTransaction, BankTransactionInput, CsvMapping,
+  BankAccount, BankAccountInput, BankConnection, ConnectableBank, ConnectionAvailability, BankImport, BankRule, BankRuleInput, BankTransaction, BankTransactionInput, CsvMapping,
   BatchProblem, ImportPreview, LinkInput, Matches, PaidLink, Payee, PaymentBatch, PaymentBatchInput, Payout, Suggestions,
   TransactionFilter, TransactionPage,
 } from './types'
@@ -183,4 +183,46 @@ export async function exportBatch(token: string, id: string): Promise<{ blob: Bl
 /** Matches one debit with every open payment of a downloaded batch. */
 export function matchBatch(token: string, transactionId: string, batchId: string): Promise<Matches> {
   return codedRequest<Matches>('POST', `${transaction(transactionId)}/matches/batch`, token, { batch_id: batchId })
+}
+
+const connection = (id: string) => `${api()}/bank-connections/${encodeURIComponent(id)}`
+
+/** The shop's live connections and what the installation offers. */
+export function listConnections(token: string): Promise<{ availability: ConnectionAvailability; connections: BankConnection[] }> {
+  return codedRequest('GET', `${api()}/bank-connections`, token)
+}
+
+export function listConnectableBanks(token: string, country: string): Promise<ConnectableBank[]> {
+  return codedRequest<ConnectableBank[]>('GET', `${api()}/bank-connections/banks?country=${encodeURIComponent(country)}`, token)
+}
+
+/** Asks the bank for access; resolves to where to send the user. */
+export async function startConsent(token: string, country: string, bank: string, connectionId?: string): Promise<string> {
+  const out = await codedRequest<{ url: string }>('POST', `${api()}/bank-connections/consents`, token,
+    { country, bank, ...(connectionId ? { connection_id: connectionId } : {}) })
+  return out.url
+}
+
+export function completeConsent(token: string, state: string, code: string): Promise<BankConnection> {
+  return codedRequest<BankConnection>('POST', `${api()}/bank-connections/consents/complete`, token, { state, code })
+}
+
+export function connectKey(token: string, key: string): Promise<BankConnection> {
+  return codedRequest<BankConnection>('POST', `${api()}/bank-connections/keys`, token, { key })
+}
+
+export function replaceKey(token: string, id: string, key: string): Promise<BankConnection> {
+  return codedRequest<BankConnection>('PUT', `${connection(id)}/key`, token, { key })
+}
+
+export function syncConnection(token: string, id: string): Promise<{ added: number; skipped: number }> {
+  return codedRequest('POST', `${connection(id)}/sync`, token)
+}
+
+export function deleteConnection(token: string, id: string): Promise<void> {
+  return codedRequest<void>('DELETE', connection(id), token)
+}
+
+export function unlinkConnectionAccount(token: string, id: string, accountId: string): Promise<void> {
+  return codedRequest<void>('DELETE', `${connection(id)}/accounts/${encodeURIComponent(accountId)}`, token)
 }

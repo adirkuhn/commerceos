@@ -548,6 +548,163 @@ paths:
         '204': { description: deleted }
         '404': { $ref: '#/components/responses/Error' }
 
+  /bank-connections:
+    get:
+      operationId: listBankConnections
+      summary: The shop's live bank connections, and which ways to connect this installation offers
+      description: >
+        Live connections are off unless the installation sets
+        BANK_CONNECTIONS_ENABLED=true; then availability says whether an
+        Enable Banking (PSD2) application and Revolut Business keys can be
+        used. A key, a consent session or its state is never returned.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankConnectionListResponse' }
+
+  /bank-connections/banks:
+    get:
+      operationId: listConnectableBanks
+      summary: The banks of a country a consent can be given at (owner/admin)
+      parameters:
+        - { name: country, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 2 } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectableBankListResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-connections/consents:
+    post:
+      operationId: startBankConsent
+      summary: Ask a bank for access; returns where to send the user (owner/admin)
+      description: >
+        With connection_id, renews that connection's consent; its accounts
+        stay linked. 422 BANK_CONNECTIONS_OFF while live connections are
+        switched off, BANK_CONNECTION_NOT_SET_UP without an Enable Banking
+        application.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankConsentInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankConsentStartResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-connections/consents/complete:
+    post:
+      operationId: completeBankConsent
+      summary: Finish a consent with what the bank sent back (owner/admin)
+      description: >
+        Each account the bank gave access to is read into the shop's
+        account with its IBAN, or into a new bank account. 422
+        BANK_CONNECTION_STATE_UNKNOWN when the state belongs to no consent
+        being given.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankConsentCompleteInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankConnectionResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-connections/keys:
+    post:
+      operationId: connectBankKey
+      summary: Connect Revolut Business with a read-only API key (owner/admin)
+      description: The key is stored sealed and never returned.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankKeyInput' }
+      responses:
+        '201':
+          description: connected
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankConnectionResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-connections/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: deleteBankConnection
+      summary: Remove a connection; the transactions it brought in stay (owner/admin)
+      responses:
+        '204': { description: deleted }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /bank-connections/{id}/key:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: replaceBankKey
+      summary: Put a new API key on a Revolut connection (owner/admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankKeyInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankConnectionResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-connections/{id}/sync:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: syncBankConnection
+      summary: Read a connection now (owner/admin); otherwise it is read once a day
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankSyncResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-connections/{id}/accounts/{accountId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: accountId, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: unlinkBankConnectionAccount
+      summary: Stop reading an account through the connection (owner/admin)
+      responses:
+        '204': { description: unlinked }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
 components:
   responses:
     Error:
@@ -1025,6 +1182,107 @@ components:
         data:
           type: array
           items: { $ref: '#/components/schemas/BankRule' }
+
+    BankConnectionAvailability:
+      type: object
+      required: [enabled, enable_banking, revolut]
+      properties:
+        enabled: { type: boolean }
+        enable_banking: { type: boolean }
+        revolut: { type: boolean }
+    BankConnectionAccount:
+      type: object
+      required: [account_id, synced_at]
+      properties:
+        account_id: { type: string }
+        synced_at: { type: string, format: date-time, nullable: true }
+    BankConnection:
+      type: object
+      required: [id, provider, bank_name, country, status, valid_until, last_synced_at, last_error_code, next_attempt_at, accounts, created_at]
+      properties:
+        id: { type: string }
+        provider: { type: string, enum: [enablebanking, revolut] }
+        bank_name: { type: string }
+        country: { type: string }
+        status: { type: string, enum: [pending, no_accounts, linked, failing, expired] }
+        valid_until: { type: string, format: date-time, nullable: true }
+        last_synced_at: { type: string, format: date-time, nullable: true }
+        last_error_code: { type: string }
+        next_attempt_at: { type: string, format: date-time, nullable: true }
+        accounts:
+          type: array
+          items: { $ref: '#/components/schemas/BankConnectionAccount' }
+        created_at: { type: string, format: date-time }
+    BankConnectionResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/BankConnection' }
+    BankConnectionList:
+      type: object
+      required: [availability, connections]
+      properties:
+        availability: { $ref: '#/components/schemas/BankConnectionAvailability' }
+        connections:
+          type: array
+          items: { $ref: '#/components/schemas/BankConnection' }
+    BankConnectionListResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/BankConnectionList' }
+    ConnectableBank:
+      type: object
+      required: [name, country, logo, max_consent_days]
+      properties:
+        name: { type: string }
+        country: { type: string }
+        logo: { type: string }
+        max_consent_days: { type: integer }
+    ConnectableBankListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/ConnectableBank' }
+    BankConsentInput:
+      type: object
+      required: [country, bank]
+      properties:
+        country: { type: string }
+        bank: { type: string }
+        connection_id: { type: string }
+    BankConsentStartResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [url]
+          properties:
+            url: { type: string }
+    BankConsentCompleteInput:
+      type: object
+      required: [state, code]
+      properties:
+        state: { type: string }
+        code: { type: string }
+    BankKeyInput:
+      type: object
+      required: [key]
+      properties:
+        key: { type: string }
+    BankSyncResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [added, skipped]
+          properties:
+            added: { type: integer }
+            skipped: { type: integer }
 
     ErrorResponse:
       type: object

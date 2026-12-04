@@ -764,5 +764,20 @@
   "BANK_BATCH_PAID": "Payments of this batch are already matched on the bank. Undo those matches before deleting it.",
   "BANK_BATCH_NOT_EXPORTED": "Download the batch's file before matching it.",
   "BANK_BATCH_AMOUNT_DIFFERS": "The transaction's open amount is not what is still open of the batch.",
-  "BANK_BATCH_NO_COMPANY_NAME": "Fill in the company name or the bank account holder in the company settings first."
+  "BANK_BATCH_NO_COMPANY_NAME": "Fill in the company name or the bank account holder in the company settings first.",
+  "BANK_CONNECTIONS_OFF": "Live bank connections are switched off on this installation. Import statement files instead.",
+  "BANK_CONNECTION_NOT_SET_UP": "This installation has no way set up to connect this bank.",
+  "BANK_CONNECTION_NOT_FOUND": "Bank connection not found.",
+  "BANK_CONNECTION_INVALID_COUNTRY": "Choose the bank's country.",
+  "BANK_CONNECTION_BANK_REQUIRED": "Choose the bank to connect.",
+  "BANK_CONNECTION_KEY_REQUIRED": "Paste the API key the bank gave you.",
+  "BANK_CONNECTION_STATE_UNKNOWN": "This answer from the bank does not belong to a connection being made. Start again.",
+  "BANK_CONNECTION_NOT_AUTHORISED": "The bank has not given access yet.",
+  "BANK_CONNECTION_EXPIRED": "The bank no longer gives access. Connect again.",
+  "BANK_CONNECTION_RATE_LIMITED": "The bank allows no more fetches for now. It is tried again later.",
+  "BANK_CONNECTION_FAILED": "The bank connection could not be read. Try again later.",
+  "BANK_CONNECTION_WRONG_KIND": "This connection is not made that way.",
+  "BANK_CONNECTION_ACCOUNT_TAKEN": "The account is already read through another connection.",
+  "BANK_CONNECTION_NO_ACCOUNTS": "The bank gave access to no account.",
+  "BANK_CONNECTION_FORBIDDEN": "Only an owner or admin can connect, read or remove a bank connection."
 }

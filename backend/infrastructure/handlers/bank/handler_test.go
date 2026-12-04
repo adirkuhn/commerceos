@@ -34,6 +34,7 @@ type fakeSvc struct {
 	importedTo string
 	mapping    *bankfile.CSVMapping
 	err        error
+	feedsOn    bool
 }
 
 func newFake() *fakeSvc {

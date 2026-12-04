@@ -1,0 +1,162 @@
+package bank
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	genbank "github.com/adirkuhn/commerceos/api/bank"
+	appbanking "github.com/adirkuhn/commerceos/application/banking"
+	"github.com/adirkuhn/commerceos/domain/bankfeed"
+	"github.com/adirkuhn/commerceos/domain/banking"
+	"github.com/adirkuhn/commerceos/infrastructure/middleware"
+)
+
+type connectionService interface {
+	Availability() appbanking.Availability
+	ListConnections(ctx context.Context) ([]banking.Connection, error)
+	Banks(ctx context.Context, country string) ([]bankfeed.Bank, error)
+	StartConsent(ctx context.Context, country, bankName, connectionID string) (string, error)
+	CompleteConsent(ctx context.Context, state, code string) (*banking.Connection, error)
+	ConnectKey(ctx context.Context, key string) (*banking.Connection, error)
+	ReplaceKey(ctx context.Context, id, key string) (*banking.Connection, error)
+	Disconnect(ctx context.Context, id string) error
+	UnlinkAccount(ctx context.Context, id, accountID string) error
+	SyncNow(ctx context.Context, id string) (*appbanking.SyncResult, error)
+}
+
+// failConnection answers a connection error: 403 for a member, the
+// rest as the other bank errors.
+func failConnection(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, banking.ErrConnectionForbidden):
+		middleware.FailErr(c, http.StatusForbidden, "FORBIDDEN", err)
+	case errors.Is(err, banking.ErrConnectionNotFound):
+		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
+	default:
+		fail(c, err)
+	}
+}
+
+func toConnection(c banking.Connection, now time.Time) genbank.BankConnection {
+	accounts := make([]genbank.BankConnectionAccount, len(c.Accounts))
+	for i, a := range c.Accounts {
+		accounts[i] = genbank.BankConnectionAccount{AccountId: a.AccountID, SyncedAt: a.SyncedAt}
+	}
+	return genbank.BankConnection{
+		Id: c.ID, Provider: genbank.BankConnectionProvider(c.Provider), BankName: c.BankName, Country: c.Country,
+		Status: genbank.BankConnectionStatus(c.Status(now)), ValidUntil: c.ValidUntil, LastSyncedAt: c.LastSyncedAt,
+		LastErrorCode: c.LastErrorCode, NextAttemptAt: c.NextAttemptAt, Accounts: accounts, CreatedAt: c.CreatedAt,
+	}
+}
+
+func (h *Handler) connection(c *gin.Context, status int, conn *banking.Connection, err error) {
+	if err != nil {
+		failConnection(c, err)
+		return
+	}
+	c.JSON(status, genbank.BankConnectionResponse{Data: toConnection(*conn, time.Now().UTC())})
+}
+
+func (h *Handler) ListBankConnections(c *gin.Context) {
+	list, err := h.conn.ListConnections(c.Request.Context())
+	if err != nil {
+		failConnection(c, err)
+		return
+	}
+	now := time.Now().UTC()
+	out := make([]genbank.BankConnection, len(list))
+	for i, conn := range list {
+		out[i] = toConnection(conn, now)
+	}
+	a := h.conn.Availability()
+	c.JSON(http.StatusOK, genbank.BankConnectionListResponse{Data: genbank.BankConnectionList{
+		Availability: genbank.BankConnectionAvailability{Enabled: a.Enabled, EnableBanking: a.EnableBanking, Revolut: a.Revolut},
+		Connections:  out,
+	}})
+}
+
+func (h *Handler) ListConnectableBanks(c *gin.Context, params genbank.ListConnectableBanksParams) {
+	banks, err := h.conn.Banks(c.Request.Context(), params.Country)
+	if err != nil {
+		failConnection(c, err)
+		return
+	}
+	out := make([]genbank.ConnectableBank, len(banks))
+	for i, b := range banks {
+		out[i] = genbank.ConnectableBank{Name: b.Name, Country: b.Country, Logo: b.Logo, MaxConsentDays: int(b.MaxConsent / (24 * time.Hour))}
+	}
+	c.JSON(http.StatusOK, genbank.ConnectableBankListResponse{Data: out})
+}
+
+func (h *Handler) StartBankConsent(c *gin.Context) {
+	var body genbank.BankConsentInput
+	if !bind(c, &body) {
+		return
+	}
+	url, err := h.conn.StartConsent(c.Request.Context(), body.Country, body.Bank, deref(body.ConnectionId))
+	if err != nil {
+		failConnection(c, err)
+		return
+	}
+	var out genbank.BankConsentStartResponse
+	out.Data.Url = url
+	c.JSON(http.StatusOK, out)
+}
+
+func (h *Handler) CompleteBankConsent(c *gin.Context) {
+	var body genbank.BankConsentCompleteInput
+	if !bind(c, &body) {
+		return
+	}
+	conn, err := h.conn.CompleteConsent(c.Request.Context(), body.State, body.Code)
+	h.connection(c, http.StatusOK, conn, err)
+}
+
+func (h *Handler) ConnectBankKey(c *gin.Context) {
+	var body genbank.BankKeyInput
+	if !bind(c, &body) {
+		return
+	}
+	conn, err := h.conn.ConnectKey(c.Request.Context(), body.Key)
+	h.connection(c, http.StatusCreated, conn, err)
+}
+
+func (h *Handler) ReplaceBankKey(c *gin.Context, id string) {
+	var body genbank.BankKeyInput
+	if !bind(c, &body) {
+		return
+	}
+	conn, err := h.conn.ReplaceKey(c.Request.Context(), id, body.Key)
+	h.connection(c, http.StatusOK, conn, err)
+}
+
+func (h *Handler) DeleteBankConnection(c *gin.Context, id string) {
+	if err := h.conn.Disconnect(c.Request.Context(), id); err != nil {
+		failConnection(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (h *Handler) UnlinkBankConnectionAccount(c *gin.Context, id string, accountID string) {
+	if err := h.conn.UnlinkAccount(c.Request.Context(), id, accountID); err != nil {
+		failConnection(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (h *Handler) SyncBankConnection(c *gin.Context, id string) {
+	res, err := h.conn.SyncNow(c.Request.Context(), id)
+	if err != nil {
+		failConnection(c, err)
+		return
+	}
+	var out genbank.BankSyncResponse
+	out.Data.Added, out.Data.Skipped = res.Added, res.Skipped
+	c.JSON(http.StatusOK, out)
+}

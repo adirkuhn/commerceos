@@ -270,3 +270,35 @@ export interface CsvMapping {
 // What a column of a CSV to map can hold.
 export const COLUMN_ROLES = ['date', 'amount', 'debit', 'credit', 'counterparty', 'iban', 'description', 'reference'] as const
 export type ColumnRole = typeof COLUMN_ROLES[number]
+
+/** Live bank connections (/bank/connections). */
+export type BankConnectionProvider = 'enablebanking' | 'revolut'
+export type BankConnectionStatus = 'pending' | 'no_accounts' | 'linked' | 'failing' | 'expired'
+
+export interface BankConnection {
+  id: string
+  provider: BankConnectionProvider
+  bank_name: string
+  country: string
+  status: BankConnectionStatus
+  valid_until: string | null
+  last_synced_at: string | null
+  last_error_code: string
+  next_attempt_at: string | null
+  accounts: { account_id: string; synced_at: string | null }[]
+  created_at: string
+}
+
+/** Which ways to connect the installation offers; all false while off. */
+export interface ConnectionAvailability {
+  enabled: boolean
+  enable_banking: boolean
+  revolut: boolean
+}
+
+export interface ConnectableBank {
+  name: string
+  country: string
+  logo: string
+  max_consent_days: number
+}

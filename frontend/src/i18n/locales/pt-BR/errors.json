@@ -764,5 +764,20 @@
   "BANK_BATCH_PAID": "Pagamentos deste lote já estão conciliados no banco. Desfaça essas conciliações antes de excluí-lo.",
   "BANK_BATCH_NOT_EXPORTED": "Baixe o arquivo do lote antes de conciliá-lo.",
   "BANK_BATCH_AMOUNT_DIFFERS": "O valor em aberto da transação não é o que ainda está em aberto do lote.",
-  "BANK_BATCH_NO_COMPANY_NAME": "Preencha primeiro o nome da empresa ou o titular da conta nas configurações da empresa."
+  "BANK_BATCH_NO_COMPANY_NAME": "Preencha primeiro o nome da empresa ou o titular da conta nas configurações da empresa.",
+  "BANK_CONNECTIONS_OFF": "As conexões bancárias ao vivo estão desligadas nesta instalação. Importe extratos em vez disso.",
+  "BANK_CONNECTION_NOT_SET_UP": "Esta instalação não tem nenhuma forma configurada de conectar este banco.",
+  "BANK_CONNECTION_NOT_FOUND": "Conexão bancária não encontrada.",
+  "BANK_CONNECTION_INVALID_COUNTRY": "Escolha o país do banco.",
+  "BANK_CONNECTION_BANK_REQUIRED": "Escolha o banco a conectar.",
+  "BANK_CONNECTION_KEY_REQUIRED": "Cole a chave de API que o banco lhe deu.",
+  "BANK_CONNECTION_STATE_UNKNOWN": "Esta resposta do banco não pertence a uma conexão em andamento. Comece de novo.",
+  "BANK_CONNECTION_NOT_AUTHORISED": "O banco ainda não deu acesso.",
+  "BANK_CONNECTION_EXPIRED": "O banco não dá mais acesso. Conecte novamente.",
+  "BANK_CONNECTION_RATE_LIMITED": "O banco não permite mais buscas por enquanto. Uma nova tentativa será feita mais tarde.",
+  "BANK_CONNECTION_FAILED": "Não foi possível ler a conexão bancária. Tente novamente mais tarde.",
+  "BANK_CONNECTION_WRONG_KIND": "Esta conexão não é feita dessa forma.",
+  "BANK_CONNECTION_ACCOUNT_TAKEN": "A conta já é lida por outra conexão.",
+  "BANK_CONNECTION_NO_ACCOUNTS": "O banco não deu acesso a nenhuma conta.",
+  "BANK_CONNECTION_FORBIDDEN": "Somente um proprietário ou administrador pode conectar, ler ou remover uma conexão bancária."
 }

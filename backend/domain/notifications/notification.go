@@ -72,6 +72,12 @@ const (
 	// could not be read (see application/emailin); told once per run of
 	// failures.
 	TypeIncomingEmailFailing Type = "incoming.email.failing"
+
+	// TypeBankConnectionFailing: a live bank connection could not be read
+	// (see application/banking.Syncer); told once per run of failures.
+	// TypeBankConsentExpiring: a bank consent ends within a week.
+	TypeBankConnectionFailing Type = "bank.connection.failing"
+	TypeBankConsentExpiring   Type = "bank.connection.expiring"
 )
 
 // messageCenterEmailTypes are the types whose email a Message Center rule

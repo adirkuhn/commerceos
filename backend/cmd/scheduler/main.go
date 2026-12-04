@@ -12,6 +12,8 @@ import (
 	suppliersapp "github.com/adirkuhn/commerceos/application/suppliers"
 	"github.com/adirkuhn/commerceos/infrastructure/assistanttools"
 	emailininfra "github.com/adirkuhn/commerceos/infrastructure/emailin"
+	bankingapp "github.com/adirkuhn/commerceos/application/banking"
+	"github.com/adirkuhn/commerceos/infrastructure/bankfeeds"
 	"log"
 	"os/signal"
 	"strings"
@@ -477,6 +479,14 @@ func main() {
 		DB: db, Mailboxes: repositories.NewIncomingMailboxRepo(db), Dialer: emailininfra.IMAP{}, Secret: cfg.IntegrationsEncryptionSecret,
 		Parse: emailininfra.Parse, BodyPDF: emailininfra.BodyPDF, Documents: incomingByMail, Notifier: notifyUC, Outbox: outboxRepo,
 	})
+
+	// Live bank connections: read once a day, consents warned of a week
+	// before they end. The job does nothing unless BANK_CONNECTIONS_ENABLED.
+	bankRepo := repositories.NewBankingRepo(db)
+	jobRunners[schedulerDomain.JobBankSync] = bankingapp.NewService(db, bankRepo, outboxRepo).
+		WithMatching(bankRepo, repositories.NewInvoiceRepo(db), repositories.NewIncomingDocumentRepo(db)).
+		WithFeeds(bankfeeds.FromConfig(cfg), repositories.NewBankConnectionRepo(), notifyUC).
+		Syncer()
 
 	jobRunners[schedulerDomain.JobCheckDeadLetters] = deadlettersapp.NewCheckDeadLettersUseCase(dlq.NewStore(jsDLQ), notifyUC, time.Now)
 

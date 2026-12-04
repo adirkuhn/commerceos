@@ -16,6 +16,7 @@ var Types = []Type{
 	TypeQuoteAccepted, TypeQuoteRejected, TypeQuoteOrderFailed,
 	TypeOrderRuleFailed,
 	TypeIncomingEmailFailing,
+	TypeBankConnectionFailing, TypeBankConsentExpiring,
 }
 
 // Text is a notification's title and message in one language.
@@ -233,6 +234,16 @@ var typeTexts = map[Type]map[locale.Locale]TypeText{
 		locale.English:    {Title: "Mailbox for documents not read", Message: "The mailbox for incoming documents could not be read. Its settings say why; it is tried again later."},
 		locale.Portuguese: {Title: "Caixa de e-mail de documentos não lida", Message: "Não foi possível ler a caixa de e-mail de documentos recebidos. As configurações dela mostram o motivo; uma nova tentativa será feita mais tarde."},
 		locale.Dutch:      {Title: "Mailbox voor documenten niet gelezen", Message: "De mailbox voor inkomende documenten kon niet worden gelezen. De instellingen ervan laten zien waarom; het wordt later opnieuw geprobeerd."},
+	},
+	TypeBankConnectionFailing: {
+		locale.English:    {Title: "Bank connection with {{bank}} not read", Message: "Transactions could not be fetched from {{bank}}. The connection says why; it is tried again later."},
+		locale.Portuguese: {Title: "Conexão bancária com {{bank}} não lida", Message: "Não foi possível buscar as transações de {{bank}}. A conexão mostra o motivo; uma nova tentativa será feita mais tarde."},
+		locale.Dutch:      {Title: "Bankkoppeling met {{bank}} niet gelezen", Message: "Transacties van {{bank}} konden niet worden opgehaald. De koppeling laat zien waarom; het wordt later opnieuw geprobeerd."},
+	},
+	TypeBankConsentExpiring: {
+		locale.English:    {Title: "Bank connection with {{bank}} ends soon", Message: "The access {{bank}} gave ends on {{date}}. Connect again before then to keep fetching transactions."},
+		locale.Portuguese: {Title: "Conexão bancária com {{bank}} termina em breve", Message: "O acesso dado por {{bank}} termina em {{date}}. Conecte novamente antes disso para continuar buscando transações."},
+		locale.Dutch:      {Title: "Bankkoppeling met {{bank}} loopt binnenkort af", Message: "De toegang die {{bank}} gaf, loopt af op {{date}}. Koppel opnieuw voor die datum om transacties te blijven ophalen."},
 	},
 	TypeStockCloseToExpiry: {
 		locale.English: {Title: "Stock close to expiry", Message: "{{count}} products expire within {{window_days}} days",

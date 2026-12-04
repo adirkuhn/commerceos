@@ -15,6 +15,7 @@ import (
 
 	genbank "github.com/adirkuhn/commerceos/api/bank"
 	appbanking "github.com/adirkuhn/commerceos/application/banking"
+	notificationsapp "github.com/adirkuhn/commerceos/application/notifications"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/domain/bankfile"
 	"github.com/adirkuhn/commerceos/domain/banking"
@@ -51,24 +52,30 @@ type Handler struct {
 	svc   service
 	match matchService
 	batch batchService
+	conn  connectionService
 }
 
-// NewHandler serves the API; svc also does the matching and the payment
-// batches.
+// NewHandler serves the API; svc also does the matching, the payment
+// batches and the live connections.
 func NewHandler(svc interface {
 	service
 	matchService
 	batchService
+	connectionService
 }) *Handler {
-	return &Handler{svc: svc, match: svc, batch: svc}
+	return &Handler{svc: svc, match: svc, batch: svc, conn: svc}
 }
 
-// Register mounts the API on rg.
-func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer) {
+// Register mounts the API on rg. feeds is the installation's live bank
+// connection setup (off unless switched on).
+func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, feeds appbanking.Feeds) {
 	repo := repositories.NewBankingRepo(db)
+	notifier := notificationsapp.NewDeliverNotificationUseCase(db, repositories.NewNotificationRepo(db),
+		repositories.NewNotificationPreferencesRepo(db), outbox)
 	svc := appbanking.NewService(db, repo, outbox).
 		WithMatching(repo, repositories.NewInvoiceRepo(db), repositories.NewIncomingDocumentRepo(db)).
-		WithBatches(repo, repositories.NewCompanyProfileRepo(db))
+		WithBatches(repo, repositories.NewCompanyProfileRepo(db)).
+		WithFeeds(feeds, repositories.NewBankConnectionRepo(), notifier)
 	genbank.RegisterHandlers(rg, NewHandler(svc))
 }
 

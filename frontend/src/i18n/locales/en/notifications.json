@@ -127,6 +127,18 @@
           "message": "The mailbox for incoming documents could not be read. Its settings say why; it is tried again later."
         }
       }
+    },
+    "bank": {
+      "connection": {
+        "failing": {
+          "title": "Bank connection with {{bank}} not read",
+          "message": "Transactions could not be fetched from {{bank}}. The connection says why; it is tried again later."
+        },
+        "expiring": {
+          "title": "Bank connection with {{bank}} ends soon",
+          "message": "The access {{bank}} gave ends on {{date}}. Connect again before then to keep fetching transactions."
+        }
+      }
     }
   }
 }

@@ -764,5 +764,20 @@
   "BANK_BATCH_PAID": "Betalingen van deze opdracht zijn al gekoppeld aan de bank. Maak die koppelingen eerst ongedaan.",
   "BANK_BATCH_NOT_EXPORTED": "Download eerst het bestand van de opdracht voordat je hem koppelt.",
   "BANK_BATCH_AMOUNT_DIFFERS": "Het open bedrag van de transactie is niet wat er nog openstaat van de opdracht.",
-  "BANK_BATCH_NO_COMPANY_NAME": "Vul eerst de bedrijfsnaam of de rekeninghouder in bij de bedrijfsgegevens."
+  "BANK_BATCH_NO_COMPANY_NAME": "Vul eerst de bedrijfsnaam of de rekeninghouder in bij de bedrijfsgegevens.",
+  "BANK_CONNECTIONS_OFF": "Livekoppelingen met de bank staan uit op deze installatie. Importeer in plaats daarvan afschriften.",
+  "BANK_CONNECTION_NOT_SET_UP": "Op deze installatie is geen manier ingesteld om deze bank te koppelen.",
+  "BANK_CONNECTION_NOT_FOUND": "Bankkoppeling niet gevonden.",
+  "BANK_CONNECTION_INVALID_COUNTRY": "Kies het land van de bank.",
+  "BANK_CONNECTION_BANK_REQUIRED": "Kies de bank die je wilt koppelen.",
+  "BANK_CONNECTION_KEY_REQUIRED": "Plak de API-sleutel die je van de bank kreeg.",
+  "BANK_CONNECTION_STATE_UNKNOWN": "Dit antwoord van de bank hoort niet bij een koppeling die wordt gemaakt. Begin opnieuw.",
+  "BANK_CONNECTION_NOT_AUTHORISED": "De bank heeft nog geen toegang gegeven.",
+  "BANK_CONNECTION_EXPIRED": "De bank geeft geen toegang meer. Koppel opnieuw.",
+  "BANK_CONNECTION_RATE_LIMITED": "De bank staat voorlopig geen ophaalacties meer toe. Het wordt later opnieuw geprobeerd.",
+  "BANK_CONNECTION_FAILED": "De bankkoppeling kon niet worden gelezen. Probeer het later opnieuw.",
+  "BANK_CONNECTION_WRONG_KIND": "Deze koppeling werkt niet op die manier.",
+  "BANK_CONNECTION_ACCOUNT_TAKEN": "De rekening wordt al via een andere koppeling gelezen.",
+  "BANK_CONNECTION_NO_ACCOUNTS": "De bank gaf toegang tot geen enkele rekening.",
+  "BANK_CONNECTION_FORBIDDEN": "Alleen een eigenaar of beheerder kan een bankkoppeling maken, lezen of verwijderen."
 }

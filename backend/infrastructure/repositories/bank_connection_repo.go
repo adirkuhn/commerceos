@@ -1,0 +1,279 @@
+package repositories
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgconn"
+	"gorm.io/gorm"
+
+	"github.com/adirkuhn/commerceos/domain/banking"
+	"github.com/adirkuhn/commerceos/internal/txctx"
+)
+
+type bankConnectionModel struct {
+	ID             string `gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
+	TenantID       string `gorm:"type:uuid"`
+	Provider       string
+	BankName       string
+	Country        string
+	SessionID      string
+	KeyEncrypted   string
+	StateHash      string
+	ValidUntil     *time.Time
+	LastSyncedAt   *time.Time
+	LastErrorCode  string
+	Failures       int
+	NextAttemptAt  *time.Time
+	ExpiryWarnedAt *time.Time
+	CreatedBy      *string `gorm:"type:uuid"`
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+func (bankConnectionModel) TableName() string { return "bank_connections" }
+
+type bankConnectionAccountModel struct {
+	TenantID     string `gorm:"type:uuid"`
+	ConnectionID string `gorm:"primaryKey;type:uuid"`
+	AccountID    string `gorm:"type:uuid"`
+	ExternalID   string `gorm:"primaryKey"`
+	SyncedAt     *time.Time
+}
+
+func (bankConnectionAccountModel) TableName() string { return "bank_connection_accounts" }
+
+var connectionUUID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+
+// BankConnectionRepo keeps live bank connections (banking.ConnectionRepository).
+type BankConnectionRepo struct{}
+
+func NewBankConnectionRepo() *BankConnectionRepo { return &BankConnectionRepo{} }
+
+var _ banking.ConnectionRepository = (*BankConnectionRepo)(nil)
+
+func (r *BankConnectionRepo) tx(ctx context.Context) (*gorm.DB, error) {
+	tx, ok := txctx.FromContext(ctx)
+	if !ok {
+		return nil, errors.New("bankConnectionRepo: operation called outside a transaction")
+	}
+	return tx.WithContext(ctx), nil
+}
+
+func connectionToModel(c *banking.Connection) bankConnectionModel {
+	return bankConnectionModel{
+		ID: c.ID, TenantID: c.TenantID, Provider: string(c.Provider), BankName: c.BankName, Country: c.Country,
+		SessionID: c.SessionID, KeyEncrypted: c.KeyEncrypted, StateHash: c.StateHash, ValidUntil: utcPtr(c.ValidUntil),
+		LastSyncedAt: utcPtr(c.LastSyncedAt), LastErrorCode: c.LastErrorCode, Failures: c.Failures,
+		NextAttemptAt: utcPtr(c.NextAttemptAt), ExpiryWarnedAt: utcPtr(c.ExpiryWarnedAt), CreatedBy: c.CreatedBy,
+		CreatedAt: c.CreatedAt.UTC(), UpdatedAt: c.UpdatedAt.UTC(),
+	}
+}
+
+func connectionFromModel(m bankConnectionModel) banking.Connection {
+	return banking.Connection{
+		ID: m.ID, TenantID: m.TenantID, Provider: banking.FeedProvider(m.Provider), BankName: m.BankName, Country: m.Country,
+		SessionID: m.SessionID, KeyEncrypted: m.KeyEncrypted, StateHash: m.StateHash, ValidUntil: utcPtr(m.ValidUntil),
+		LastSyncedAt: utcPtr(m.LastSyncedAt), LastErrorCode: m.LastErrorCode, Failures: m.Failures,
+		NextAttemptAt: utcPtr(m.NextAttemptAt), ExpiryWarnedAt: utcPtr(m.ExpiryWarnedAt), CreatedBy: m.CreatedBy,
+		CreatedAt: m.CreatedAt.UTC(), UpdatedAt: m.UpdatedAt.UTC(),
+	}
+}
+
+// withAccounts fills each connection's linked accounts.
+func withAccounts(tx *gorm.DB, rows []bankConnectionModel) ([]banking.Connection, error) {
+	out := make([]banking.Connection, len(rows))
+	if len(rows) == 0 {
+		return out, nil
+	}
+	ids := make([]string, len(rows))
+	at := map[string]int{}
+	for i, m := range rows {
+		out[i] = connectionFromModel(m)
+		ids[i] = m.ID
+		at[m.ID] = i
+	}
+	var links []bankConnectionAccountModel
+	if err := tx.Where("connection_id IN ?", ids).Order("external_id").Find(&links).Error; err != nil {
+		return nil, fmt.Errorf("bankConnectionRepo accounts: %w", err)
+	}
+	for _, l := range links {
+		i := at[l.ConnectionID]
+		out[i].Accounts = append(out[i].Accounts, banking.LinkedAccount{AccountID: l.AccountID, ExternalID: l.ExternalID, SyncedAt: utcPtr(l.SyncedAt)})
+	}
+	return out, nil
+}
+
+func (r *BankConnectionRepo) ListConnections(ctx context.Context) ([]banking.Connection, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []bankConnectionModel
+	if err := tx.Order("created_at, id").Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("bankConnectionRepo.ListConnections: %w", err)
+	}
+	return withAccounts(tx, rows)
+}
+
+func (r *BankConnectionRepo) one(ctx context.Context, where string, arg any, notFound error) (*banking.Connection, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []bankConnectionModel
+	if err := tx.Where(where, arg).Limit(1).Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("bankConnectionRepo.one: %w", err)
+	}
+	if len(rows) == 0 {
+		return nil, notFound
+	}
+	out, err := withAccounts(tx, rows)
+	if err != nil {
+		return nil, err
+	}
+	return &out[0], nil
+}
+
+func (r *BankConnectionRepo) GetConnection(ctx context.Context, id string) (*banking.Connection, error) {
+	if !connectionUUID.MatchString(id) {
+		return nil, banking.ErrConnectionNotFound
+	}
+	return r.one(ctx, "id = ?", id, banking.ErrConnectionNotFound)
+}
+
+func (r *BankConnectionRepo) ConnectionByState(ctx context.Context, stateHash string) (*banking.Connection, error) {
+	if stateHash == "" {
+		return nil, banking.ErrConnectionStateUnknown
+	}
+	return r.one(ctx, "state_hash = ?", stateHash, banking.ErrConnectionStateUnknown)
+}
+
+func (r *BankConnectionRepo) CreateConnection(ctx context.Context, c *banking.Connection) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	m := connectionToModel(c)
+	if err := tx.Create(&m).Error; err != nil {
+		return fmt.Errorf("bankConnectionRepo.CreateConnection: %w", err)
+	}
+	c.ID = m.ID
+	return nil
+}
+
+func (r *BankConnectionRepo) SaveConnection(ctx context.Context, c *banking.Connection) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	m := connectionToModel(c)
+	res := tx.Model(&bankConnectionModel{}).Where("id = ?", c.ID).Updates(map[string]any{
+		"bank_name": m.BankName, "country": m.Country, "session_id": m.SessionID, "key_encrypted": m.KeyEncrypted,
+		"state_hash": m.StateHash, "valid_until": m.ValidUntil, "last_synced_at": m.LastSyncedAt,
+		"last_error_code": m.LastErrorCode, "failures": m.Failures, "next_attempt_at": m.NextAttemptAt,
+		"expiry_warned_at": m.ExpiryWarnedAt, "updated_at": m.UpdatedAt,
+	})
+	if res.Error != nil {
+		return fmt.Errorf("bankConnectionRepo.SaveConnection: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return banking.ErrConnectionNotFound
+	}
+	return nil
+}
+
+func (r *BankConnectionRepo) DeleteConnection(ctx context.Context, id string) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	if !connectionUUID.MatchString(id) {
+		return banking.ErrConnectionNotFound
+	}
+	res := tx.Where("id = ?", id).Delete(&bankConnectionModel{})
+	if res.Error != nil {
+		return fmt.Errorf("bankConnectionRepo.DeleteConnection: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return banking.ErrConnectionNotFound
+	}
+	return nil
+}
+
+func (r *BankConnectionRepo) LinkAccount(ctx context.Context, connectionID string, a banking.LinkedAccount) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	var tenantID string
+	if err := tx.Model(&bankConnectionModel{}).Where("id = ?", connectionID).Pluck("tenant_id", &tenantID).Error; err != nil {
+		return fmt.Errorf("bankConnectionRepo.LinkAccount: %w", err)
+	}
+	if tenantID == "" {
+		return banking.ErrConnectionNotFound
+	}
+	// Checked first: a refused insert would abort the caller's transaction.
+	var taken int64
+	if err := tx.Model(&bankConnectionAccountModel{}).Where("account_id = ? OR (connection_id = ? AND external_id = ?)", a.AccountID, connectionID, a.ExternalID).
+		Count(&taken).Error; err != nil {
+		return fmt.Errorf("bankConnectionRepo.LinkAccount: %w", err)
+	}
+	if taken > 0 {
+		return banking.ErrConnectionAccountTaken
+	}
+	m := bankConnectionAccountModel{TenantID: tenantID, ConnectionID: connectionID, AccountID: a.AccountID, ExternalID: a.ExternalID, SyncedAt: utcPtr(a.SyncedAt)}
+	if err := tx.Create(&m).Error; err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return banking.ErrConnectionAccountTaken
+		}
+		return fmt.Errorf("bankConnectionRepo.LinkAccount: %w", err)
+	}
+	return nil
+}
+
+func (r *BankConnectionRepo) UnlinkAccount(ctx context.Context, connectionID, accountID string) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	if !connectionUUID.MatchString(accountID) {
+		return banking.ErrNotFound
+	}
+	res := tx.Where("connection_id = ? AND account_id = ?", connectionID, accountID).Delete(&bankConnectionAccountModel{})
+	if res.Error != nil {
+		return fmt.Errorf("bankConnectionRepo.UnlinkAccount: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return banking.ErrNotFound
+	}
+	return nil
+}
+
+func (r *BankConnectionRepo) MarkSynced(ctx context.Context, connectionID, accountID string, at time.Time) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	if err := tx.Model(&bankConnectionAccountModel{}).Where("connection_id = ? AND account_id = ?", connectionID, accountID).
+		Update("synced_at", at.UTC()).Error; err != nil {
+		return fmt.Errorf("bankConnectionRepo.MarkSynced: %w", err)
+	}
+	return nil
+}
+
+func (r *BankConnectionRepo) ListAll(ctx context.Context) ([]banking.Connection, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []bankConnectionModel
+	if err := tx.Where("session_id <> '' OR key_encrypted <> ''").Order("tenant_id, created_at, id").Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("bankConnectionRepo.ListAll: %w", err)
+	}
+	return withAccounts(tx, rows)
+}

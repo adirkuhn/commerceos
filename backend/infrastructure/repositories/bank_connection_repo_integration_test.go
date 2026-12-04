@@ -1,0 +1,105 @@
+//go:build integration
+
+package repositories_test
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/adirkuhn/commerceos/domain/bankfeed"
+	"github.com/adirkuhn/commerceos/domain/banking"
+	"github.com/adirkuhn/commerceos/infrastructure/repositories"
+	"github.com/adirkuhn/commerceos/internal/tenant"
+)
+
+func TestBankConnectionRepo_ConsentLinkSyncAndDelete(t *testing.T) {
+	gdb := newIntegrationDB(t)
+	accounts := repositories.NewBankingRepo(gdb)
+	repo := repositories.NewBankConnectionRepo()
+	tid, ctx := newTestTenant()
+	now := time.Now().UTC().Truncate(time.Second)
+
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		a := bankAccount(t, ctx, accounts, tid, banking.AccountInput{Name: "Main", Kind: banking.KindBank, IBAN: "NL91ABNA0417164300", Currency: "EUR", Active: true})
+		c, err := banking.NewConsentConnection(tid, "NL", "Example Bank", "hash-1", now)
+		require.NoError(t, err)
+		require.NoError(t, repo.CreateConnection(ctx, c))
+		require.NotEmpty(t, c.ID)
+
+		found, err := repo.ConnectionByState(ctx, "hash-1")
+		require.NoError(t, err)
+		assert.Equal(t, c.ID, found.ID)
+		_, err = repo.ConnectionByState(ctx, "other")
+		assert.ErrorIs(t, err, banking.ErrConnectionStateUnknown)
+
+		c.Authorised("session-1", now.AddDate(0, 0, 90), now)
+		require.NoError(t, repo.SaveConnection(ctx, c))
+		require.NoError(t, repo.LinkAccount(ctx, c.ID, banking.LinkedAccount{AccountID: a.ID, ExternalID: "ext-1"}))
+
+		other, _ := banking.NewKeyConnection(tid, "sealed", now)
+		require.NoError(t, repo.CreateConnection(ctx, other))
+		assert.ErrorIs(t, repo.LinkAccount(ctx, other.ID, banking.LinkedAccount{AccountID: a.ID, ExternalID: "x"}), banking.ErrConnectionAccountTaken)
+
+		require.NoError(t, repo.MarkSynced(ctx, c.ID, a.ID, now))
+		got, err := repo.GetConnection(ctx, c.ID)
+		require.NoError(t, err)
+		assert.Equal(t, "session-1", got.SessionID)
+		assert.Empty(t, got.StateHash)
+		require.Len(t, got.Accounts, 1)
+		assert.Equal(t, a.ID, got.Accounts[0].AccountID)
+		require.NotNil(t, got.Accounts[0].SyncedAt)
+		assert.True(t, got.Accounts[0].SyncedAt.Equal(now))
+
+		// What a connection fetches is stored as an "api" import.
+		ts, err := banking.FromFeed(*a, []bankfeed.Transaction{{ExternalID: "tx-1", BookingDate: now, AmountMinor: 1000, Currency: "EUR"}}, now)
+		require.NoError(t, err)
+		imp := &banking.Import{TenantID: tid, AccountID: a.ID, Format: "api", CreatedAt: now}
+		added, err := accounts.AddImported(ctx, imp, ts)
+		require.NoError(t, err)
+		assert.Len(t, added, 1)
+		assert.Equal(t, banking.SourceAPI, added[0].Source)
+
+		list, err := repo.ListConnections(ctx)
+		require.NoError(t, err)
+		assert.Len(t, list, 2)
+
+		require.NoError(t, repo.UnlinkAccount(ctx, c.ID, a.ID))
+		require.NoError(t, repo.DeleteConnection(ctx, c.ID))
+		_, err = repo.GetConnection(ctx, c.ID)
+		assert.ErrorIs(t, err, banking.ErrConnectionNotFound)
+		return nil
+	}))
+}
+
+func TestBankConnectionRepo_ListAllCrossesShopsAndSkipsPending(t *testing.T) {
+	gdb := newIntegrationDB(t)
+	repo := repositories.NewBankConnectionRepo()
+	tid, ctx := newTestTenant()
+	now := time.Now().UTC()
+
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		pending, _ := banking.NewConsentConnection(tid, "NL", "Example Bank", "hash-2", now)
+		require.NoError(t, repo.CreateConnection(ctx, pending))
+		key, _ := banking.NewKeyConnection(tid, "sealed", now)
+		return repo.CreateConnection(ctx, key)
+	}))
+
+	var all []banking.Connection
+	require.NoError(t, tenant.WithTenant(tenant.WithSuperAdmin(context.Background()), gdb, func(ctx context.Context) error {
+		var err error
+		all, err = repo.ListAll(ctx)
+		return err
+	}))
+	var mine []banking.Connection
+	for _, c := range all {
+		if c.TenantID == tid {
+			mine = append(mine, c)
+		}
+	}
+	require.Len(t, mine, 1, "a consent still being given is not synced")
+	assert.Equal(t, banking.FeedRevolut, mine[0].Provider)
+}

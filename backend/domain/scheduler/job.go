@@ -53,6 +53,9 @@ const (
 	// JobIncomingEmail reads every shop's mailbox for incoming documents
 	// (see application/emailin.Poller).
 	JobIncomingEmail = "incoming_email"
+	// JobBankSync reads every shop's live bank connections once a day and
+	// warns of consents ending (see application/banking.Syncer).
+	JobBankSync = "bank_sync"
 )
 
 // JobKeys lists every known job -- cmd/scheduler must have a runner for
@@ -62,7 +65,7 @@ func JobKeys() []string {
 		JobExpiredSalePrices, JobExpiredBatches, JobCostPriceRecalculation, JobResyncAllProductsToChannels,
 		JobPromotionActivation, JobReconcileFulfilledOrders, JobCheckBolShipmentConfirmations,
 		JobStockExpiryReport, JobRepushWooOrderStatuses, JobCheckDeadLetters, JobRecurringInvoices, JobInvoiceReminders,
-		JobInvoiceScheduledSends, JobDocumentScheduledSends, JobIncomingEmail,
+		JobInvoiceScheduledSends, JobDocumentScheduledSends, JobIncomingEmail, JobBankSync,
 	}
 }
 

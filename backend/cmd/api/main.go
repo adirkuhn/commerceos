@@ -79,6 +79,7 @@ import (
 	fxhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/fx"
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/iam"
 	bankhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/bank"
+	"github.com/adirkuhn/commerceos/infrastructure/bankfeeds"
 	incominghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/incoming"
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/integrations"
 	inventoryhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/inventory"
@@ -575,7 +576,7 @@ func main() {
 		SilenceServersWarning: true,
 	}))
 	bankGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
-	bankhandler.Register(bankGroup, db, outboxRepo)
+	bankhandler.Register(bankGroup, db, outboxRepo, bankfeeds.FromConfig(cfg))
 
 	// The mailbox incoming documents come in by, with Financial too.
 	emailinSpec, err := genemailin.GetSpec()

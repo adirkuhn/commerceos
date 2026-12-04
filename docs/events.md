@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-333 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+338 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -80,6 +80,11 @@ Payload (`events.EntityAction`):
 | `bank.account.created` | action | A financial account was added; entity_id is the account (data: kind, currency). | envelope |
 | `bank.account.deleted` | action | A financial account without transactions was deleted; entity_id is the account (data: kind). | envelope |
 | `bank.account.updated` | action | A financial account's details were changed; entity_id is the account (data: kind, active). | envelope |
+| `bank.connection.account_unlinked` | action | An account is no longer read through a live connection; entity_id is the connection (data: account_id). | envelope |
+| `bank.connection.authorised` | action | A live bank connection was given access (a consent at the bank or an API key); entity_id is the connection (data: provider, accounts). | envelope |
+| `bank.connection.created` | action | A live bank connection was started; entity_id is the connection (data: provider). | envelope |
+| `bank.connection.deleted` | action | A live bank connection was removed; entity_id is the connection (data: provider). | envelope |
+| `bank.connection.synced` | action | A live bank connection was read; entity_id is the connection (data: provider, ok, added, skipped, error_code). | envelope |
 | `bank.csv_mapping.updated` | action | How an account's own CSV exports read was set; entity_id is the account (data: format). | envelope |
 | `bank.import.deleted` | action | An import was undone: its transactions were removed; entity_id is the import (data: account_id, removed). | envelope |
 | `bank.payment_batch.created` | action | A supplier payment batch was made; entity_id is the batch (data: account_id, execution_date, items, total_minor_units). | envelope |

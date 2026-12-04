@@ -127,6 +127,18 @@
           "message": "Não foi possível ler a caixa de e-mail de documentos recebidos. As configurações dela mostram o motivo; uma nova tentativa será feita mais tarde."
         }
       }
+    },
+    "bank": {
+      "connection": {
+        "failing": {
+          "title": "Conexão bancária com {{bank}} não lida",
+          "message": "Não foi possível buscar as transações de {{bank}}. A conexão mostra o motivo; uma nova tentativa será feita mais tarde."
+        },
+        "expiring": {
+          "title": "Conexão bancária com {{bank}} termina em breve",
+          "message": "O acesso dado por {{bank}} termina em {{date}}. Conecte novamente antes disso para continuar buscando transações."
+        }
+      }
     }
   }
 }

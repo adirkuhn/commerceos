@@ -1,9 +1,12 @@
 package config
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func setRequiredEnv(t *testing.T) {
@@ -68,4 +71,34 @@ func TestLoad_ocrURLIsOptional(t *testing.T) {
 
 	t.Setenv("OCR_URL", "http://ocrd:8090")
 	assert.Equal(t, "http://ocrd:8090", Load().OCRURL)
+}
+
+func TestLoad_bankConnectionsAreOffByDefault(t *testing.T) {
+	setRequiredEnv(t)
+	t.Setenv("BANK_CONNECTIONS_ENABLED", "")
+	t.Setenv("ENABLEBANKING_APP_ID", "")
+	t.Setenv("ENABLEBANKING_KEY_FILE", "")
+	cfg := Load()
+	assert.False(t, cfg.BankConnectionsEnabled)
+	assert.Empty(t, cfg.EnableBankingKeyPEM)
+
+	t.Setenv("BANK_CONNECTIONS_ENABLED", "yes")
+	assert.False(t, Load().BankConnectionsEnabled, "only \"true\" switches them on")
+}
+
+func TestLoad_bankConnectionsReadTheKeyFile(t *testing.T) {
+	setRequiredEnv(t)
+	key := filepath.Join(t.TempDir(), "eb.pem")
+	require.NoError(t, os.WriteFile(key, []byte("-----BEGIN PRIVATE KEY-----\n"), 0o600))
+	t.Setenv("BANK_CONNECTIONS_ENABLED", "true")
+	t.Setenv("ENABLEBANKING_APP_ID", "app-1")
+	t.Setenv("ENABLEBANKING_KEY_FILE", key)
+
+	cfg := Load()
+	assert.True(t, cfg.BankConnectionsEnabled)
+	assert.Equal(t, "app-1", cfg.EnableBankingAppID)
+	assert.Equal(t, "-----BEGIN PRIVATE KEY-----\n", cfg.EnableBankingKeyPEM)
+
+	t.Setenv("ENABLEBANKING_KEY_FILE", filepath.Join(t.TempDir(), "missing.pem"))
+	assert.Empty(t, Load().EnableBankingKeyPEM)
 }

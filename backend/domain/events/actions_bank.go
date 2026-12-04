@@ -38,6 +38,16 @@ var (
 		"A payment batch's SEPA file was downloaded; entity_id is the batch (data: items, total_minor_units, first).")
 	BankPaymentBatchDeleted = defineAction("bank.payment_batch.deleted",
 		"A payment batch with nothing matched was deleted; entity_id is the batch.")
+	BankConnectionCreated = defineAction("bank.connection.created",
+		"A live bank connection was started; entity_id is the connection (data: provider).")
+	BankConnectionAuthorised = defineAction("bank.connection.authorised",
+		"A live bank connection was given access (a consent at the bank or an API key); entity_id is the connection (data: provider, accounts).")
+	BankConnectionDeleted = defineAction("bank.connection.deleted",
+		"A live bank connection was removed; entity_id is the connection (data: provider).")
+	BankConnectionAccountUnlinked = defineAction("bank.connection.account_unlinked",
+		"An account is no longer read through a live connection; entity_id is the connection (data: account_id).")
+	BankConnectionSynced = defineAction("bank.connection.synced",
+		"A live bank connection was read; entity_id is the connection (data: provider, ok, added, skipped, error_code).")
 	BankPaymentBatchMatched = defineAction("bank.payment_batch.matched",
 		"One debit was matched with every open payment of a batch; entity_id is the batch (data: transaction_id, items, amount_minor_units).")
 )

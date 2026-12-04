@@ -63,6 +63,11 @@ type Service struct {
 	// Supplier payment batches; nil until WithBatches.
 	batches banking.BatchRepository
 	company Company
+
+	// Live bank connections; off until WithFeeds.
+	feeds    Feeds
+	conns    banking.ConnectionRepository
+	notifier Notifier
 }
 
 func NewService(db *gorm.DB, repo banking.Repository, outbox eventrecord.Enqueuer) *Service {
