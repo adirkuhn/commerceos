@@ -15,6 +15,8 @@ var (
 	ErrInvalidRate  = errs.New("VAT_CODE_INVALID_RATE", "a VAT rate is 0 to 100%")
 	// ErrUnsupportedCountry: no VAT codes are known for the country yet.
 	ErrUnsupportedCountry = errs.New("VAT_CODE_UNSUPPORTED_COUNTRY", "VAT codes for this country are not available yet")
+	// ErrCodeNotFound: no such (OSS) code.
+	ErrCodeNotFound = errs.New("VAT_CODE_NOT_FOUND", "VAT code not found")
 )
 
 // Kind is the documents a code is for.
@@ -45,6 +47,9 @@ type Code struct {
 	// IsDefault marks the sales code a product without its own is sold at;
 	// one per shop.
 	IsDefault bool
+	// Country is set on an OSS code: the EU country whose VAT it charges
+	// a consumer there (one-stop shop). Empty for the shop's own codes.
+	Country string
 }
 
 // Validate checks what every code must satisfy.

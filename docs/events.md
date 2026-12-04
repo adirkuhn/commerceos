@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-346 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+350 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -111,11 +111,15 @@ Payload (`events.EntityAction`):
 | `bookkeeping.financial_year.reopened` | action | A shop's owner reopened its last closed financial year and its closing entry was reversed; entity_id is the year (data: start_date, end_date, reversed_entries). | envelope |
 | `bookkeeping.journal_entry.posted` | action | A journal entry was posted; entity_id is the entry (data: kind, entry_date, lines, total_minor_units; source_type when posted from a document). | envelope |
 | `bookkeeping.journal_entry.reversed` | action | A journal entry was cancelled by a reversal; entity_id is the reversed entry (data: reversal_id, entry_date, kind of the reversed entry). | envelope |
+| `bookkeeping.oss.settings_changed` | action | A shop turned its one-stop-shop registration on or off, or changed an EU country's VAT rate; entity_id is the tenant (data: registered; or country, rate_basis_points). | envelope |
+| `bookkeeping.oss_return.filed` | action | A shop marked a quarter's OSS return filed; entity_id is the tenant (data: start_date, end_date, countries, vat_minor_units). | envelope |
 | `bookkeeping.posting.catch_up_requested` | action | The shop asked for every document to be posted that was not yet; entity_id is the tenant. | envelope |
 | `bookkeeping.posting.failed` | action | A document could not be posted to the journal and waits in the shop's list of posting problems; entity_id is the document (data: source_type, code, attempts). | envelope |
 | `bookkeeping.vat_code.created` | action | A shop added a sales VAT code of its own; entity_id is the code (data: rate_basis_points). | envelope |
 | `bookkeeping.vat_codes.seeded` | action | A shop got its country's VAT codes when Invoices was turned on; entity_id is the tenant (data: country, count). | envelope |
+| `bookkeeping.vat_correction.filed` | action | A shop filed a correction (suppletie) of a filed VAT period; its entries leave the open return; entity_id is the correction (data: vat_period_id, entries, payable_euros). | envelope |
 | `bookkeeping.vat_frequency.changed` | action | A shop changed how often it files its VAT return and its open VAT periods were laid out again; entity_id is the tenant (data: frequency, previous). | envelope |
+| `bookkeeping.vat_return.filed` | action | A shop marked a VAT return filed and its period locked; entity_id is the VAT period (data: start_date, end_date, payable_euros). | envelope |
 
 ### channels
 

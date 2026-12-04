@@ -11,12 +11,14 @@ import { PeriodsView } from '../journal/PeriodsView'
 import { TrialBalanceView } from '../journal/TrialBalanceView'
 import { today, yearOf } from '../journal/lines'
 import { useBooks } from '../journal/useBooks'
+import { VatView } from '../journal/vat/VatView'
 
 const TAB_PATH: Record<BooksTab, string> = {
   journal: '/bookkeeping',
   trialBalance: '/bookkeeping/trial-balance',
   opening: '/bookkeeping/opening-balance',
   periods: '/bookkeeping/periods',
+  vat: '/bookkeeping/vat',
 }
 
 // Bookkeeping: the journal at /bookkeeping, one entry at
@@ -24,7 +26,9 @@ const TAB_PATH: Record<BooksTab, string> = {
 // /bookkeeping/trial-balance, one account's lines at
 // /bookkeeping/accounts/<id> (?from=&to=), and the opening balance at
 // /bookkeeping/opening-balance, and the financial years and VAT periods
-// at /bookkeeping/periods. Owners and admins post and close years; only
+// at /bookkeeping/periods, and the VAT returns, EU sales listing and OSS
+// at /bookkeeping/vat (one period's at /bookkeeping/vat/<id>, OSS at
+// /bookkeeping/vat/oss). Owners and admins post and close years; only
 // the owner reopens one; everyone reads.
 export default function Bookkeeping() {
   const { t } = useTranslation('journal')
@@ -66,6 +70,9 @@ export default function Bookkeeping() {
   }
   if (sub === 'trial-balance') return <TrialBalanceView token={shared.token} currency={shared.currency} onTab={onTab} onAccount={openAccount} />
   if (sub === 'opening-balance') return <OpeningBalanceView {...shared} canPost={canPost} onTab={onTab} />
+  if (sub === 'vat' || sub.startsWith('vat/')) {
+    return <VatView token={shared.token} canPost={canPost} path={sub === 'vat' ? '' : sub.slice('vat/'.length)} onTab={onTab} navigate={navigate} />
+  }
   if (sub === 'periods') return <PeriodsView token={shared.token} currency={shared.currency} canPost={canPost} isOwner={isOwner} onTab={onTab} />
   return <JournalList {...shared} canPost={canPost} onTab={onTab} onOpen={openEntry} />
 }

@@ -138,6 +138,7 @@ components:
         active: { type: boolean }
         position: { type: integer }
         is_default: { type: boolean, description: 'The sales code a product without its own is sold at.' }
+        country: { type: string, description: 'Set on an OSS code: the EU country whose VAT it charges a consumer there. Absent for the shop''s own codes.' }
 
     TaxCountry:
       type: object

@@ -61,6 +61,23 @@ type Service struct {
 	texts     paymentTexter
 	reminders invoices.ReminderRepository
 	sends     invoices.SendRepository
+	oss       ossPolicy
+}
+
+// ossPolicy says, in the caller's transaction, the shop's own country and
+// whether its sales to consumers elsewhere in the EU charge their
+// country's VAT (application/vatreturn).
+type ossPolicy interface {
+	OSSFor(ctx context.Context) (home string, active bool, err error)
+}
+
+// WithOSS charges a consumer in another EU country that country's VAT
+// once the shop is registered for OSS or past the threshold: a draft's
+// home-rate lines take the OSS code of the same rate, and back again.
+// Without it lines keep the code they were given.
+func (s *Service) WithOSS(p ossPolicy) *Service {
+	s.oss = p
+	return s
 }
 
 func NewService(db *gorm.DB, repo invoices.Repository, customers customerFinder, orders orderSource, vatCodes vat.Repository, shop settingsDomain.Repository, outbox eventrecord.Enqueuer) *Service {
@@ -421,6 +438,9 @@ func (s *Service) fill(ctx context.Context, inv *invoices.Invoice, in DraftInput
 	if inv.Lines, err = s.lines(ctx, in.Lines); err != nil {
 		return err
 	}
+	if err := s.destination(ctx, inv); err != nil {
+		return err
+	}
 	inv.UpdatedAt = s.now().UTC()
 	return inv.ValidateDraft()
 }
@@ -470,6 +490,37 @@ func (s *Service) lines(ctx context.Context, in []LineInput) ([]invoices.Line, e
 		out[i] = line
 	}
 	return out, nil
+}
+
+// destination moves a draft's lines to the VAT of the country it is sold
+// to (see WithOSS).
+func (s *Service) destination(ctx context.Context, inv *invoices.Invoice) error {
+	if s.oss == nil || len(inv.Lines) == 0 {
+		return nil
+	}
+	home, active, err := s.oss.OSSFor(ctx)
+	if err != nil {
+		return err
+	}
+	consumer := strings.TrimSpace(inv.BillTo.VATNumber) == ""
+	all, err := s.vat.List(ctx)
+	if err != nil {
+		return err
+	}
+	byID := map[string]vat.Code{}
+	for _, c := range all {
+		byID[c.ID] = c
+	}
+	for i, l := range inv.Lines {
+		if l.VATCodeID == nil {
+			continue
+		}
+		if c, ok := vat.ForDestination(all, byID[*l.VATCodeID], inv.BillTo.Country, home, active && consumer); ok {
+			id := c.ID
+			inv.Lines[i].VATCodeID, inv.Lines[i].VATRateBasisPoints = &id, c.RateBasisPoints
+		}
+	}
+	return nil
 }
 
 func (s *Service) salesCodes(ctx context.Context) (map[string]vat.Code, error) {

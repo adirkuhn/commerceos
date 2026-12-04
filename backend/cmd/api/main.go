@@ -13,6 +13,7 @@ import (
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
 
+	genbank "github.com/adirkuhn/commerceos/api/bank"
 	genbolconfirmations "github.com/adirkuhn/commerceos/api/bolconfirmations"
 	genbookkeeping "github.com/adirkuhn/commerceos/api/bookkeeping"
 	gencollections "github.com/adirkuhn/commerceos/api/collections"
@@ -23,12 +24,11 @@ import (
 	genemailintegration "github.com/adirkuhn/commerceos/api/emailintegration"
 	genfx "github.com/adirkuhn/commerceos/api/fx"
 	genia "github.com/adirkuhn/commerceos/api/iam"
-	genbank "github.com/adirkuhn/commerceos/api/bank"
 	genincoming "github.com/adirkuhn/commerceos/api/incoming"
-	genjournal "github.com/adirkuhn/commerceos/api/journal"
 	genintegrations "github.com/adirkuhn/commerceos/api/integrations"
 	geninventory "github.com/adirkuhn/commerceos/api/inventory"
 	geninvoices "github.com/adirkuhn/commerceos/api/invoices"
+	genjournal "github.com/adirkuhn/commerceos/api/journal"
 	genlayouts "github.com/adirkuhn/commerceos/api/layouts"
 	genledger "github.com/adirkuhn/commerceos/api/ledger"
 	genmessagecenter "github.com/adirkuhn/commerceos/api/messagecenter"
@@ -58,6 +58,7 @@ import (
 	gensuppliers "github.com/adirkuhn/commerceos/api/suppliers"
 	gentax "github.com/adirkuhn/commerceos/api/tax"
 	gentheme "github.com/adirkuhn/commerceos/api/theme"
+	genvatreturn "github.com/adirkuhn/commerceos/api/vatreturn"
 	genweightportions "github.com/adirkuhn/commerceos/api/weightportions"
 	genwhatsapp "github.com/adirkuhn/commerceos/api/whatsapp"
 	genworkflows "github.com/adirkuhn/commerceos/api/workflows"
@@ -65,8 +66,10 @@ import (
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
+	"github.com/adirkuhn/commerceos/infrastructure/bankfeeds"
 	emailininfra "github.com/adirkuhn/commerceos/infrastructure/emailin"
 	assistanthandler "github.com/adirkuhn/commerceos/infrastructure/handlers/assistant"
+	bankhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/bank"
 	bolconfirmationshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/bolconfirmations"
 	bookkeepinghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/bookkeeping"
 	collectionshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/collections"
@@ -79,13 +82,11 @@ import (
 	emailintegrationhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/emailintegration"
 	fxhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/fx"
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/iam"
-	bankhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/bank"
-	"github.com/adirkuhn/commerceos/infrastructure/bankfeeds"
 	incominghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/incoming"
-	journalhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/journal"
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/integrations"
 	inventoryhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/inventory"
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
+	journalhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/journal"
 	layoutshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/layouts"
 	messagecenterhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/messagecenter"
 	moneybirdhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/moneybird"
@@ -114,6 +115,7 @@ import (
 	supplierhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/suppliers"
 	taxhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/tax"
 	themehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/theme"
+	vatreturnhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/vatreturn"
 	webhookshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/webhooks"
 	weightportionshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/weightportions"
 	whatsapphandler "github.com/adirkuhn/commerceos/infrastructure/handlers/whatsapp"
@@ -635,6 +637,18 @@ func main() {
 	}))
 	journalGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
 	journalhandler.Register(journalGroup, db, outboxRepo)
+
+	// VAT returns, the EU sales listing and OSS come with Financial too.
+	vatSpec, err := genvatreturn.GetSpec()
+	if err != nil {
+		log.Fatalf("vatreturn: load openapi spec: %v", err)
+	}
+	vatGroup := v1.Group("")
+	vatGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(vatSpec, &ginmiddleware.Options{
+		SilenceServersWarning: true,
+	}))
+	vatGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
+	vatreturnhandler.Register(vatGroup, db, outboxRepo)
 
 	assistantGroup := v1.Group("")
 	assistantGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleAssistant))

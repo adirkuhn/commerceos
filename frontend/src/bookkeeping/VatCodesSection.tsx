@@ -105,7 +105,7 @@ export function VatCodesSection() {
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       {codes === null && !error && <p className="text-sm text-ink-4">{t('vatCodes.loading')}</p>}
       {codes && KINDS.map(kind => {
-        const rows = codes.filter(c => c.kind === kind)
+        const rows = codes.filter(c => c.kind === kind && !c.country)
         if (rows.length === 0) return null
         const caption = t(`vatCodes.kind.${kind}`)
         return (

@@ -1,0 +1,282 @@
+package vatreturn_test
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+
+	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
+	app "github.com/adirkuhn/commerceos/application/vatreturn"
+	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
+	"github.com/adirkuhn/commerceos/domain/vat"
+	"github.com/adirkuhn/commerceos/domain/vatreturn"
+	"github.com/adirkuhn/commerceos/internal/tenant"
+)
+
+const tenantID = "11111111-1111-1111-1111-111111111111"
+
+func d(s string) time.Time {
+	t, err := time.Parse(time.DateOnly, s)
+	if err != nil {
+		panic(err)
+	}
+	return t
+}
+
+func ctx() context.Context {
+	c := tenant.WithTenantID(context.Background(), tenantID)
+	c = tenant.WithUserID(c, "user-1")
+	return tenant.WithRole(c, tenant.RoleCustomerOwner)
+}
+
+func mockDB(t *testing.T) *gorm.DB {
+	t.Helper()
+	sqlDB, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = sqlDB.Close() })
+	mock.MatchExpectationsInOrder(false)
+	for i := 0; i < 50; i++ {
+		mock.ExpectBegin()
+		mock.ExpectExec(`SELECT set_config`).WillReturnResult(sqlmock.NewResult(0, 0))
+		mock.ExpectCommit()
+		mock.ExpectRollback()
+	}
+	db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{})
+	require.NoError(t, err)
+	return db
+}
+
+// store keeps periods and returns fixed journal rows per period start.
+type store struct {
+	periods     []vatreturn.Period
+	rows        map[time.Time][]vatreturn.Row
+	corrRows    []vatreturn.Row
+	corrIDs     []string
+	corrections map[string][]string
+	icp         []vatreturn.ICPRow
+
+	registered bool
+	sales      map[int]int64
+	ossRows    []vatreturn.OSSRow
+	ossFiled   []vatreturn.OSSFiling
+}
+
+func (s *store) Periods(context.Context) ([]vatreturn.Period, error) { return s.periods, nil }
+func (s *store) Rows(_ context.Context, from, _ time.Time) ([]vatreturn.Row, error) {
+	return s.rows[from], nil
+}
+func (s *store) CorrectionRows(_ context.Context, p vatreturn.Period) ([]vatreturn.Row, []string, error) {
+	if p.Filed == nil {
+		return nil, nil, nil
+	}
+	return s.corrRows, s.corrIDs, nil
+}
+func (s *store) Lines(context.Context, vatreturn.Period, bool, vatreturn.Box) ([]vatreturn.Line, error) {
+	return []vatreturn.Line{{EntryID: "e1"}}, nil
+}
+func (s *store) ICPRows(context.Context, time.Time, time.Time) ([]vatreturn.ICPRow, error) { return s.icp, nil }
+func (s *store) File(_ context.Context, id string, f vatreturn.Filing) error {
+	for i := range s.periods {
+		if s.periods[i].ID == id {
+			f := f
+			s.periods[i].Filed = &f
+		}
+	}
+	return nil
+}
+func (s *store) AddCorrection(_ context.Context, id string, f vatreturn.Filing, ids []string) (string, error) {
+	if s.corrections == nil {
+		s.corrections = map[string][]string{}
+	}
+	s.corrections[id] = ids
+	s.corrIDs, s.corrRows = nil, nil
+	return "c1", nil
+}
+func (s *store) OSSRows(context.Context, time.Time, time.Time) ([]vatreturn.OSSRow, error) {
+	return s.ossRows, nil
+}
+func (s *store) DistanceSales(_ context.Context, _ string, _ []string, from, _ time.Time) (int64, error) {
+	return s.sales[from.Year()], nil
+}
+func (s *store) OSSFilings(context.Context) ([]vatreturn.OSSFiling, error) { return s.ossFiled, nil }
+func (s *store) FileOSS(_ context.Context, f vatreturn.OSSFiling) error {
+	s.ossFiled = append(s.ossFiled, f)
+	return nil
+}
+func (s *store) OSSRegistered(context.Context) (bool, error)      { return s.registered, nil }
+func (s *store) SetOSSRegistered(_ context.Context, on bool) error { s.registered = on; return nil }
+
+type codes struct{ list []vat.Code }
+
+func (c *codes) List(context.Context) ([]vat.Code, error) { return c.list, nil }
+func (c *codes) CreateAll(_ context.Context, cs []vat.Code) error {
+	c.list = append(c.list, cs...)
+	return nil
+}
+func (c *codes) SetRate(_ context.Context, id string, rate int) (vat.Code, error) {
+	for i := range c.list {
+		if c.list[i].ID == id {
+			c.list[i].RateBasisPoints = rate
+			return c.list[i], nil
+		}
+	}
+	return vat.Code{}, vat.ErrCodeNotFound
+}
+
+type profile struct{ country string }
+
+func (p profile) Get(context.Context) (*settingsDomain.CompanyProfile, error) {
+	return &settingsDomain.CompanyProfile{Address: settingsDomain.CompanyAddress{Country: p.country}}, nil
+}
+func (profile) Upsert(context.Context, *settingsDomain.CompanyProfile) error { return nil }
+
+type layout struct{ calls int }
+
+func (l *layout) LayOut(context.Context) error { l.calls++; return nil }
+
+var sales1a = []vatreturn.Row{
+	{Boxes: []string{"1a"}, Kind: vat.Sales, Side: vatreturn.Base, AmountMinor: -100000},
+	{Boxes: []string{"1a"}, Kind: vat.Sales, Side: vatreturn.Payable, AmountMinor: -21000},
+	{Boxes: []string{"5b"}, Kind: vat.Purchase, Side: vatreturn.Input, AmountMinor: 4250},
+}
+
+func setUp(t *testing.T, today string) (*app.Service, *store, *codes, *eventrecordtest.Outbox) {
+	st := &store{
+		periods: []vatreturn.Period{
+			{ID: "q1", Start: d("2026-01-01"), End: d("2026-03-31")},
+			{ID: "q2", Start: d("2026-04-01"), End: d("2026-06-30")},
+		},
+		rows:  map[time.Time][]vatreturn.Row{d("2026-01-01"): sales1a},
+		sales: map[int]int64{},
+	}
+	cs := &codes{list: vat.SeedFor("NL", "en")[:3]}
+	out := &eventrecordtest.Outbox{}
+	now := d(today).Add(9 * time.Hour)
+	svc := app.NewService(app.Deps{DB: mockDB(t), Store: st, OSS: st, Layout: &layout{}, Codes: cs, Profile: profile{"NL"}, Outbox: out,
+		Now: func() time.Time { return now }})
+	return svc, st, cs, out
+}
+
+func TestReturns_newest_first_with_status(t *testing.T) {
+	svc, _, _, _ := setUp(t, "2026-05-10")
+	list, err := svc.Returns(ctx())
+	require.NoError(t, err)
+	require.Len(t, list, 2)
+	assert.Equal(t, "q2", list[0].Period.ID)
+	assert.Equal(t, app.Open, list[0].Status)
+	assert.Equal(t, app.Due, list[1].Status)
+	assert.Equal(t, int64(1000), list[1].Boxes[vatreturn.Box1a].Turnover)
+	assert.Equal(t, int64(210-43), list[1].Boxes.Payable(), "5b rounds up")
+}
+
+func TestFile_keeps_the_boxes_locks_and_records(t *testing.T) {
+	svc, st, _, out := setUp(t, "2026-05-10")
+	_, err := svc.File(ctx(), "q2")
+	assert.ErrorIs(t, err, vatreturn.ErrPeriodNotOver)
+
+	got, err := svc.File(ctx(), "q1")
+	require.NoError(t, err)
+	assert.Equal(t, app.Filed, got.Status)
+	require.NotNil(t, st.periods[0].Filed)
+	assert.Equal(t, "user-1", st.periods[0].Filed.FiledBy)
+	assert.Equal(t, int64(210), st.periods[0].Filed.Boxes[vatreturn.Box1a].VAT)
+	require.Len(t, out.Events, 1)
+	assert.Equal(t, float64(167), out.Events[0].Payload["data"].(map[string]any)["payable_euros"])
+
+	_, err = svc.File(ctx(), "q1")
+	assert.ErrorIs(t, err, vatreturn.ErrAlreadyFiled)
+}
+
+func TestCorrection_shows_and_files_with_its_entries(t *testing.T) {
+	svc, st, _, out := setUp(t, "2026-07-10")
+	_, err := svc.File(ctx(), "q1")
+	require.NoError(t, err)
+	_, err = svc.FileCorrection(ctx(), "q2")
+	assert.ErrorIs(t, err, vatreturn.ErrNotFiled)
+	_, err = svc.FileCorrection(ctx(), "q1")
+	assert.ErrorIs(t, err, vatreturn.ErrNothingToCorrect)
+
+	st.corrRows = []vatreturn.Row{
+		{Boxes: []string{"1a"}, Kind: vat.Sales, Side: vatreturn.Base, AmountMinor: -1000000},
+		{Boxes: []string{"1a"}, Kind: vat.Sales, Side: vatreturn.Payable, AmountMinor: -210000},
+	}
+	st.corrIDs = []string{"e7", "e8"}
+	r, err := svc.Return(ctx(), "q1")
+	require.NoError(t, err)
+	require.NotNil(t, r.Correction)
+	assert.Equal(t, 2, r.Correction.Entries)
+	assert.True(t, r.Correction.NeedsSuppletie, "EUR 2,100 is above the EUR 1,000 threshold")
+	assert.Equal(t, int64(210), r.Boxes[vatreturn.Box1a].VAT, "the filed boxes stay as filed")
+
+	got, err := svc.FileCorrection(ctx(), "q1")
+	require.NoError(t, err)
+	assert.Nil(t, got.Correction)
+	assert.Equal(t, []string{"e7", "e8"}, st.corrections["q1"])
+	assert.Equal(t, "bookkeeping.vat_correction.filed", out.Events[len(out.Events)-1].Subject)
+}
+
+func TestICP(t *testing.T) {
+	svc, st, _, _ := setUp(t, "2026-05-10")
+	st.icp = []vatreturn.ICPRow{{Country: "DE", VATNumber: "DE123456789", AmountMinor: 50000, EntryID: "e1"},
+		{Country: "BE", AmountMinor: 100, EntryID: "e2"}}
+	l, err := svc.ICP(ctx(), "q1")
+	require.NoError(t, err)
+	require.Len(t, l.Lines, 1)
+	assert.Equal(t, int64(500), l.Lines[0].Goods)
+	require.Len(t, l.Missing, 1)
+	_, err = svc.ICP(ctx(), "nope")
+	assert.ErrorIs(t, err, vatreturn.ErrPeriodNotFound)
+}
+
+func TestOSS_overview_adds_codes_and_tracks_the_threshold(t *testing.T) {
+	svc, st, cs, _ := setUp(t, "2026-05-10")
+	st.sales[2026] = 850_000
+	ov, err := svc.OSS(ctx())
+	require.NoError(t, err)
+	assert.Equal(t, "NL", ov.Home)
+	assert.NotEmpty(t, ov.Rates)
+	assert.Greater(t, len(cs.list), 3, "OSS codes added")
+	assert.Equal(t, vatreturn.ThresholdNear, ov.ThisYear.Status)
+	assert.False(t, ov.Active)
+	require.Len(t, ov.Quarters, 8)
+	assert.Equal(t, d("2026-04-01"), ov.Quarters[0].Start)
+	assert.False(t, ov.Quarters[0].Over)
+
+	st.sales[2025] = 1_200_000
+	_, active, err := svc.OSSFor(ctx())
+	require.NoError(t, err)
+	assert.True(t, active, "passed last year")
+}
+
+func TestOSS_registration_and_filing(t *testing.T) {
+	svc, st, _, out := setUp(t, "2026-05-10")
+	ov, err := svc.SetOSSRegistered(ctx(), true)
+	require.NoError(t, err)
+	assert.True(t, ov.Registered)
+	assert.True(t, ov.Active)
+	home, active, err := svc.OSSFor(ctx())
+	require.NoError(t, err)
+	assert.Equal(t, "NL", home)
+	assert.True(t, active)
+
+	st.ossRows = []vatreturn.OSSRow{{Country: "DE", RateBasisPoints: 1900, Side: vatreturn.Base, AmountMinor: -10000},
+		{Country: "DE", RateBasisPoints: 1900, Side: vatreturn.Payable, AmountMinor: -1900}}
+	_, err = svc.FileOSS(ctx(), d("2026-04-01"))
+	assert.ErrorIs(t, err, vatreturn.ErrOSSNotOver)
+	_, err = svc.FileOSS(ctx(), d("2026-02-01"))
+	assert.ErrorIs(t, err, vatreturn.ErrInvalidQuarter)
+	q, err := svc.FileOSS(ctx(), d("2026-01-01"))
+	require.NoError(t, err)
+	require.Len(t, q.Lines, 1)
+	assert.Equal(t, int64(1900), q.Lines[0].VATMinor)
+	assert.Equal(t, "bookkeeping.oss_return.filed", out.Events[len(out.Events)-1].Subject)
+
+	_, err = svc.SetOSSRate(ctx(), "x", 20000)
+	assert.ErrorIs(t, err, vat.ErrInvalidRate)
+}

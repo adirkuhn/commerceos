@@ -155,6 +155,25 @@ func TestForDocument_costsInputVATAndCreditors(t *testing.T) {
 	}, flat(p))
 }
 
+func TestForDocument_selfAssessedVATIsOwedAndReclaimed(t *testing.T) {
+	p, err := posting.ForDocument(posting.Document{
+		Reference: "F-78", Date: day, Currency: "EUR", SupplierID: ptr("sup"), PricesIncludeTax: true,
+		Lines: []posting.DocLine{
+			{Amount: 10000, RateBasisPoints: 2100, VATCodeID: ptr("in-eu"), LedgerAccountID: ptr("rent"), SelfAssessed: true},
+			{Amount: 1210, RateBasisPoints: 2100, VATCodeID: ptr("in-high"), LedgerAccountID: ptr("rent")},
+		},
+	}, "EUR", acc)
+	require.NoError(t, err)
+	assert.Equal(t, []got{
+		{"rent", 1000, "in-high", ""},
+		{"vat-in", 210, "in-high", ""},
+		{"rent", 10000, "in-eu", ""},
+		{"vat-in", 2100, "in-eu", ""},
+		{"vat-out", -2100, "in-eu", ""},
+		{"cred", -11210, "", "s:sup"},
+	}, flat(p), "the supplier charged no VAT on the self-assessed line: it is owed and reclaimed at once")
+}
+
 func TestForPayments_typedInGoThroughSuspense(t *testing.T) {
 	in, err := posting.ForInvoicePayment(posting.Payment{PaidOn: day, Amount: 12100, Currency: "EUR", Number: "2026-0001", PartyID: ptr("cust")}, "EUR", acc)
 	require.NoError(t, err)

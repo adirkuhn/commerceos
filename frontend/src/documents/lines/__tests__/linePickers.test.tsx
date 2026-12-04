@@ -68,6 +68,16 @@ describe('LineVatPicker', () => {
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
   })
 
+  it('offers OSS codes only on the line that carries one', async () => {
+    const oss = { ...code('de19', 'DE 19%', 1900), country: 'DE' }
+    const { unmount } = render(<LineVatPicker codes={[...codes, oss]} value="v21" onChange={vi.fn()} label="VAT 1" />)
+    await userEvent.click(screen.getByRole('combobox', { name: 'VAT 1' }))
+    expect(screen.getAllByRole('option').map(o => o.textContent)).not.toContain('DE 19%')
+    unmount()
+    render(<LineVatPicker codes={[...codes, oss]} value="de19" onChange={vi.fn()} label="VAT 2" />)
+    expect(screen.getByRole('combobox', { name: 'VAT 2' })).toHaveTextContent('DE 19%')
+  })
+
   it('a line is taxed at its own code\'s rate, else its product\'s', () => {
     expect(lineVatRate(codes, 'v9', 2100)).toBe(900)
     expect(lineVatRate(codes, null, 2100)).toBe(2100)

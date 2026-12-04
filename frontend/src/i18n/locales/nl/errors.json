@@ -814,5 +814,17 @@
   "FINANCIAL_YEAR_VAT_FILED": "Er is een btw-aangifte in dit jaar ingediend, dus het jaar kan niet worden heropend.",
   "FINANCIAL_YEAR_NO_RESULT_ACCOUNT": "Je rekeningschema heeft geen rekening voor het resultaat. Voeg er een toe via Instellingen → Rekeningschema.",
   "FINANCIAL_YEAR_OWNER_ONLY": "Alleen de eigenaar van de winkel kan een afgesloten boekjaar heropenen.",
-  "VAT_FREQUENCY_INVALID": "Kies per maand, per kwartaal of per jaar."
+  "VAT_FREQUENCY_INVALID": "Kies per maand, per kwartaal of per jaar.",
+  "VAT_PERIOD_NOT_FOUND": "Btw-tijdvak niet gevonden.",
+  "VAT_PERIOD_NOT_OVER": "Een btw-aangifte kan worden ingediend zodra het tijdvak voorbij is.",
+  "VAT_RETURN_ALREADY_FILED": "Deze btw-aangifte is al ingediend.",
+  "VAT_RETURN_EARLIER_OPEN": "Dien eerst de btw-aangiftes van eerdere tijdvakken in.",
+  "VAT_RETURN_NOT_FILED": "Dit btw-tijdvak is nog niet ingediend.",
+  "VAT_CORRECTION_EMPTY": "Er is niets gewijzigd in dit ingediende tijdvak.",
+  "VAT_RETURN_UNKNOWN_BOX": "Onbekende rubriek van de btw-aangifte.",
+  "VAT_RETURN_NO_BOOKS": "Richt eerst het rekeningschema in.",
+  "OSS_RETURN_NOT_OVER": "Een OSS-aangifte kan worden ingediend zodra het kwartaal voorbij is.",
+  "OSS_RETURN_ALREADY_FILED": "De OSS-aangifte van dit kwartaal is al ingediend.",
+  "OSS_INVALID_QUARTER": "Een OSS-kwartaal begint op 1 januari, april, juli of oktober.",
+  "VAT_CODE_NOT_FOUND": "Btw-code niet gevonden."
 }

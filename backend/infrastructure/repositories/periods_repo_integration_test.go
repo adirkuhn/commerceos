@@ -81,7 +81,7 @@ func TestPeriods_closeLockReopenAndTrialBalance(t *testing.T) {
 
 	// A filed VAT return after the year does not stop closing it.
 	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
-		return tx(ctx).Exec(`UPDATE vat_periods SET filed_at = NOW() WHERE end_date = '2026-03-31'`).Error
+		return tx(ctx).Exec(`UPDATE vat_periods SET filed_at = NOW(), filed_boxes = '{}' WHERE end_date = '2026-03-31'`).Error
 	}))
 	_, err = svc.Close(ctx, y25)
 	require.NoError(t, err)
@@ -138,7 +138,7 @@ func TestPeriods_closeLockReopenAndTrialBalance(t *testing.T) {
 	_, err = svc.Close(ctx, y25)
 	require.NoError(t, err)
 	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
-		return tx(ctx).Exec(`UPDATE vat_periods SET filed_at = NOW() WHERE end_date = '2025-12-31'`).Error
+		return tx(ctx).Exec(`UPDATE vat_periods SET filed_at = NOW(), filed_boxes = '{}' WHERE end_date = '2025-12-31'`).Error
 	}))
 	_, err = svc.Reopen(ctx, y25)
 	assert.ErrorIs(t, err, periods.ErrVATFiledInYear)
@@ -164,7 +164,7 @@ func TestPeriods_frequencyChangeKeepsFiledPeriods(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, ov.VAT, 2)
 	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
-		return tx(ctx).Exec(`UPDATE vat_periods SET filed_at = NOW() WHERE end_date = '2026-03-31'`).Error
+		return tx(ctx).Exec(`UPDATE vat_periods SET filed_at = NOW(), filed_boxes = '{}' WHERE end_date = '2026-03-31'`).Error
 	}))
 	ov, err = svc.SetFrequency(ctx, periods.Monthly)
 	require.NoError(t, err)

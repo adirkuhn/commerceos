@@ -14,6 +14,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/adirkuhn/commerceos/domain/vat"
+	"github.com/adirkuhn/commerceos/domain/vatreturn"
 	"log"
 	"time"
 
@@ -132,8 +134,34 @@ type Deps struct {
 	Documents Documents
 	Bank      Bank
 	Matches   Matches
-	Outbox    eventrecord.Enqueuer
-	Now       func() time.Time
+	// VATCodes tell which purchase lines' VAT the shop owes itself; nil
+	// books every line's VAT as charged by the supplier.
+	VATCodes VATCodes
+	Outbox   eventrecord.Enqueuer
+	Now      func() time.Time
+}
+
+// VATCodes lists the shop's VAT codes (vat.Repository).
+type VATCodes interface {
+	List(ctx context.Context) ([]vat.Code, error)
+}
+
+// selfAssessed are the ids of the codes whose VAT the shop owes itself.
+func (s *Service) selfAssessed(ctx context.Context) (map[string]bool, error) {
+	out := map[string]bool{}
+	if s.d.VATCodes == nil {
+		return out, nil
+	}
+	codes, err := s.d.VATCodes.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range codes {
+		if vatreturn.SelfAssessed(c.Boxes) {
+			out[c.ID] = true
+		}
+	}
+	return out, nil
 }
 
 // Service posts documents to the journal.
@@ -259,7 +287,11 @@ func (s *Service) plan(ctx context.Context, acc posting.Accounts, currency strin
 		if err != nil || doc == nil || doc.Status != incoming.Booked || !doc.Kind.Payable() || doc.DocumentDate == nil {
 			return nil, err
 		}
-		return posting.ForDocument(documentPlan(doc), currency, acc)
+		self, err := s.selfAssessed(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return posting.ForDocument(documentPlan(doc, self), currency, acc)
 	case posting.InvoicePayment:
 		inv, p, err := s.invoicePayment(ctx, id)
 		if err != nil || p == nil || p.BankTransactionID != nil {
@@ -417,12 +449,12 @@ func invoicePlan(inv *invoices.Invoice) posting.Invoice {
 	return out
 }
 
-func documentPlan(doc *incoming.Document) posting.Document {
+func documentPlan(doc *incoming.Document, self map[string]bool) posting.Document {
 	out := posting.Document{Reference: doc.Reference, Date: *doc.DocumentDate, Currency: doc.Currency,
 		PricesIncludeTax: doc.PricesIncludeTax, SupplierID: doc.SupplierID}
 	for _, l := range doc.Lines {
 		out.Lines = append(out.Lines, posting.DocLine{Amount: l.Amount(), RateBasisPoints: l.VATRateBasisPoints,
-			VATCodeID: l.VATCodeID, LedgerAccountID: l.LedgerAccountID})
+			VATCodeID: l.VATCodeID, LedgerAccountID: l.LedgerAccountID, SelfAssessed: l.VATCodeID != nil && self[*l.VATCodeID]})
 	}
 	return out
 }

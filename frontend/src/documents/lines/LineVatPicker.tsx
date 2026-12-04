@@ -25,7 +25,9 @@ export function LineVatPicker({ codes, value, onChange, label, productRate, clas
   // A code added here, shown until the shop's list has it.
   const [added, setAdded] = useState<VatCode[]>([])
   const product = productRate !== undefined
-  const all = [...codes, ...added.filter(a => !codes.some(c => c.id === a.id))]
+  // OSS codes are set by invoicing for consumers abroad; shown only on
+  // the line that carries one.
+  const all = [...codes, ...added.filter(a => !codes.some(c => c.id === a.id))].filter(c => !c.country || c.id === value)
   const options: SearchOption[] = [
     ...(product ? [{ id: '', label: t('linePicker.productVat', { rate: formatRate(productRate, i18n.language) }) }] : []),
     ...all.map(c => ({ id: c.id, label: c.name })),

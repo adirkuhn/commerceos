@@ -4,6 +4,7 @@ package invoices
 import (
 	"context"
 	"errors"
+	vatreturnhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/vatreturn"
 	"log"
 	"net/http"
 	"time"
@@ -105,7 +106,8 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appinvoices.Service {
 		WithWorkflows(repositories.NewWorkflowRepo(db)).
 		WithPaymentTexts(dochttp.NewService(db, outbox, nil, "")).
 		WithReminders(repositories.NewInvoiceReminderRepo(db)).
-		WithSends(repositories.NewInvoiceSendRepo(db))
+		WithSends(repositories.NewInvoiceSendRepo(db)).
+		WithOSS(vatreturnhandler.NewService(db, outbox))
 }
 
 // Register mounts the invoice routes on rg; files keeps external

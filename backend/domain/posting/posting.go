@@ -125,6 +125,10 @@ type DocLine struct {
 	// LedgerAccountID is the line's category; nil books it on the
 	// document's default account.
 	LedgerAccountID *string
+	// SelfAssessed: the supplier charged no VAT and the shop owes it
+	// itself (reverse charge, EU purchases, imports); Amount is the net
+	// cost and the VAT is owed and reclaimed at once.
+	SelfAssessed bool
 }
 
 type group struct {
@@ -316,14 +320,31 @@ func ForDocument(doc Document, shopCurrency string, acc Accounts) (*Plan, error)
 	if !sameCurrency(doc.Currency, shopCurrency) {
 		return nil, ErrForeignCurrency
 	}
-	gs := spread(doc.Lines, doc.PricesIncludeTax, acc.Suspense)
+	var charged, self []DocLine
+	for _, l := range doc.Lines {
+		if l.SelfAssessed {
+			self = append(self, l)
+		} else {
+			charged = append(charged, l)
+		}
+	}
 	var lines []journal.Line
 	var gross int64
+	gs := spread(charged, doc.PricesIncludeTax, acc.Suspense)
 	for _, g := range gs {
 		gross += g.net + g.vat
 		lines = append(lines, journal.Line{AccountID: g.account, AmountMinor: g.net, VATCodeID: g.vatCode})
 	}
 	lines = append(lines, vatLines(gs, acc.InputVAT, 1)...)
+	if len(self) > 0 {
+		ss := spread(self, false, acc.Suspense)
+		for _, g := range ss {
+			gross += g.net
+			lines = append(lines, journal.Line{AccountID: g.account, AmountMinor: g.net, VATCodeID: g.vatCode})
+		}
+		lines = append(lines, vatLines(ss, acc.InputVAT, 1)...)
+		lines = append(lines, vatLines(ss, acc.VATPayable, -1)...)
+	}
 	lines = append(lines, journal.Line{AccountID: acc.Creditors, AmountMinor: -gross, SupplierID: doc.SupplierID})
 	return finish(doc.Date, doc.Reference, lines), nil
 }

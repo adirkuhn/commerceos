@@ -12,7 +12,7 @@ export function useSalesVatCodes(token: string) {
   useEffect(() => {
     let live = true
     listVatCodes(token)
-      .then(all => { if (live) setCodes(all.filter(c => c.kind === 'sales' && c.active)) })
+      .then(all => { if (live) setCodes(all.filter(c => c.kind === 'sales' && c.active && !c.country)) })
       .catch(() => { if (live) setCodes([]) })
       .finally(() => { if (live) setLoading(false) })
     return () => { live = false }

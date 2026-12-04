@@ -814,5 +814,17 @@
   "FINANCIAL_YEAR_VAT_FILED": "A VAT return in this year is filed, so the year can't be reopened.",
   "FINANCIAL_YEAR_NO_RESULT_ACCOUNT": "Your chart of accounts has no account for the year's result. Add one in Settings → Chart of accounts.",
   "FINANCIAL_YEAR_OWNER_ONLY": "Only the shop's owner can reopen a closed year.",
-  "VAT_FREQUENCY_INVALID": "Pick monthly, quarterly or yearly."
+  "VAT_FREQUENCY_INVALID": "Pick monthly, quarterly or yearly.",
+  "VAT_PERIOD_NOT_FOUND": "VAT period not found.",
+  "VAT_PERIOD_NOT_OVER": "A VAT return can be filed once its period has ended.",
+  "VAT_RETURN_ALREADY_FILED": "This VAT return has been filed already.",
+  "VAT_RETURN_EARLIER_OPEN": "File the VAT returns of earlier periods first.",
+  "VAT_RETURN_NOT_FILED": "This VAT period has not been filed yet.",
+  "VAT_CORRECTION_EMPTY": "Nothing has changed in this filed period.",
+  "VAT_RETURN_UNKNOWN_BOX": "Unknown VAT return box.",
+  "VAT_RETURN_NO_BOOKS": "Set up the chart of accounts first.",
+  "OSS_RETURN_NOT_OVER": "An OSS return can be filed once its quarter has ended.",
+  "OSS_RETURN_ALREADY_FILED": "This quarter's OSS return has been filed already.",
+  "OSS_INVALID_QUARTER": "An OSS quarter starts on 1 January, April, July or October.",
+  "VAT_CODE_NOT_FOUND": "VAT code not found."
 }

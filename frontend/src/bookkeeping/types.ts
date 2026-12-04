@@ -14,6 +14,10 @@ export interface VatCode {
   boxes: string[]
   active: boolean
   position: number
+  // Set on an OSS code: the EU country whose VAT it charges a consumer
+  // there. OSS codes are picked by invoicing itself and edited under
+  // Bookkeeping > VAT > OSS, so pickers and the code list leave them out.
+  country?: string | null
   // The sales code a product without its own is sold at.
   is_default: boolean
 }

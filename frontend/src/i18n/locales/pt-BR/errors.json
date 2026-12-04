@@ -814,5 +814,17 @@
   "FINANCIAL_YEAR_VAT_FILED": "Uma declaração de IVA deste exercício já foi enviada, então ele não pode ser reaberto.",
   "FINANCIAL_YEAR_NO_RESULT_ACCOUNT": "Seu plano de contas não tem uma conta para o resultado do exercício. Adicione uma em Configurações → Plano de contas.",
   "FINANCIAL_YEAR_OWNER_ONLY": "Só o proprietário da loja pode reabrir um exercício encerrado.",
-  "VAT_FREQUENCY_INVALID": "Escolha mensal, trimestral ou anual."
+  "VAT_FREQUENCY_INVALID": "Escolha mensal, trimestral ou anual.",
+  "VAT_PERIOD_NOT_FOUND": "Período de IVA não encontrado.",
+  "VAT_PERIOD_NOT_OVER": "Uma declaração de IVA pode ser enviada quando o período terminar.",
+  "VAT_RETURN_ALREADY_FILED": "Esta declaração de IVA já foi enviada.",
+  "VAT_RETURN_EARLIER_OPEN": "Envie primeiro as declarações de IVA de períodos anteriores.",
+  "VAT_RETURN_NOT_FILED": "Este período de IVA ainda não foi enviado.",
+  "VAT_CORRECTION_EMPTY": "Nada mudou neste período enviado.",
+  "VAT_RETURN_UNKNOWN_BOX": "Quadro da declaração de IVA desconhecido.",
+  "VAT_RETURN_NO_BOOKS": "Configure primeiro o plano de contas.",
+  "OSS_RETURN_NOT_OVER": "Uma declaração OSS pode ser enviada quando o trimestre terminar.",
+  "OSS_RETURN_ALREADY_FILED": "A declaração OSS deste trimestre já foi enviada.",
+  "OSS_INVALID_QUARTER": "Um trimestre OSS começa em 1º de janeiro, abril, julho ou outubro.",
+  "VAT_CODE_NOT_FOUND": "Código de IVA não encontrado."
 }

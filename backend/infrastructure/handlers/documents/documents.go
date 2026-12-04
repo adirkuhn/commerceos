@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	vatreturnhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/vatreturn"
 	"log"
 	"mime"
 	"net/http"
@@ -45,7 +46,8 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer, mailer messaging.Clien
 	invoices := appinvoices.NewService(db, repositories.NewInvoiceRepo(db), repositories.NewCustomerRepo(db), nil,
 		repositories.NewVATCodeRepo(db), repositories.NewTenantSettingsRepo(db), outbox).
 		WithReminders(repositories.NewInvoiceReminderRepo(db)).
-		WithSends(repositories.NewInvoiceSendRepo(db))
+		WithSends(repositories.NewInvoiceSendRepo(db)).
+		WithOSS(vatreturnhandler.NewService(db, outbox))
 	return appdocuments.NewService(appdocuments.Deps{
 		DB:          db,
 		Invoices:    invoices,

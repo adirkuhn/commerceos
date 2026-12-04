@@ -24,4 +24,12 @@ var (
 		"A shop changed how often it files its VAT return and its open VAT periods were laid out again; entity_id is the tenant (data: frequency, previous).")
 	PostingCatchUpRequested = defineAction("bookkeeping.posting.catch_up_requested",
 		"The shop asked for every document to be posted that was not yet; entity_id is the tenant.")
+	VATReturnFiled = defineAction("bookkeeping.vat_return.filed",
+		"A shop marked a VAT return filed and its period locked; entity_id is the VAT period (data: start_date, end_date, payable_euros).")
+	VATCorrectionFiled = defineAction("bookkeeping.vat_correction.filed",
+		"A shop filed a correction (suppletie) of a filed VAT period; its entries leave the open return; entity_id is the correction (data: vat_period_id, entries, payable_euros).")
+	OSSReturnFiled = defineAction("bookkeeping.oss_return.filed",
+		"A shop marked a quarter's OSS return filed; entity_id is the tenant (data: start_date, end_date, countries, vat_minor_units).")
+	OSSSettingsChanged = defineAction("bookkeeping.oss.settings_changed",
+		"A shop turned its one-stop-shop registration on or off, or changed an EU country's VAT rate; entity_id is the tenant (data: registered; or country, rate_basis_points).")
 )

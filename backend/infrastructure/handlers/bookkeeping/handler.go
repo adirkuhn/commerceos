@@ -146,7 +146,16 @@ func toGenCodes(codes []vat.Code) *[]genbookkeeping.VatCode {
 		out = append(out, genbookkeeping.VatCode{
 			Id: v.ID, Key: v.Key, Name: v.Name, Kind: genbookkeeping.VatCodeKind(v.Kind),
 			RateBasisPoints: v.RateBasisPoints, Boxes: boxes, Active: v.Active, Position: v.Position, IsDefault: v.IsDefault,
+			Country: countryRef(v.Country),
 		})
 	}
 	return &out
+}
+
+// countryRef is an OSS code's country, nil for the shop's own codes.
+func countryRef(c string) *string {
+	if c == "" {
+		return nil
+	}
+	return &c
 }

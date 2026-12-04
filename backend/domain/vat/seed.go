@@ -32,6 +32,7 @@ var netherlands = []seedCode{
 	{"sales_zero", text{"0% VAT", "0% btw", "IVA 0%"}, Sales, 0, []string{"1e"}},
 	{"sales_reverse", text{"VAT reverse-charged (NL)", "Btw verlegd (NL)", "IVA revertido (NL)"}, Sales, 0, []string{"1e"}},
 	{"sales_eu", text{"VAT reverse-charged (EU)", "Btw verlegd (EU)", "IVA revertido (UE)"}, Sales, 0, []string{"3b"}},
+	{"sales_eu_services", text{"VAT reverse-charged (EU services)", "Btw verlegd (EU-diensten)", "IVA revertido (serviços UE)"}, Sales, 0, []string{"3b"}},
 	{"sales_export", text{"Export outside the EU", "Export buiten de EU", "Exportação fora da UE"}, Sales, 0, []string{"3a"}},
 	{"sales_exempt", text{"Exempt from VAT", "Vrijgesteld van btw", "Isento de IVA"}, Sales, 0, nil},
 	{"purchase_high", text{"21% VAT", "21% btw", "IVA 21%"}, Purchase, 2100, []string{"5b"}},
@@ -57,6 +58,9 @@ func SeedFor(country, language string) []Code {
 			Key: s.key, Name: s.name.in(language), Kind: s.kind, RateBasisPoints: s.rate,
 			Boxes: append([]string(nil), s.boxes...), Active: true, Position: i, IsDefault: s.key == "sales_high",
 		})
+	}
+	if country == "NL" {
+		out = append(out, OSSSeed(country, len(out))...)
 	}
 	return out
 }
