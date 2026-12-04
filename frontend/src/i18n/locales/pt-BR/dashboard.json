@@ -102,5 +102,73 @@
       "this_week": "Nenhuma venda esta semana ainda.",
       "this_month": "Nenhuma venda este mês ainda."
     }
+  },
+  "finance": {
+    "title": "Dinheiro",
+    "unavailable": "Não foi possível calcular este valor agora.",
+    "noChart": "Configure o plano de contas para ver aqui o dinheiro da loja: caixa e banco, o que os clientes devem, o IVA a declarar e o resultado do ano até agora.",
+    "noChartLink": "Configurar o plano de contas",
+    "cash": {
+      "title": "Caixa e banco",
+      "link": "Contas bancárias",
+      "none": "Ainda não há contas de caixa ou banco na contabilidade.",
+      "lastImport": "Transações até {{date}}",
+      "noImport": "Nenhuma transação importada ainda"
+    },
+    "open": {
+      "documents_one": "{{count}} documento em aberto",
+      "documents_other": "{{count}} documentos em aberto",
+      "overdue_one": "{{count}} vencido",
+      "overdue_other": "{{count}} vencidos",
+      "noneOverdue": "Nada vencido"
+    },
+    "receivables": {
+      "title": "Clientes devem a você",
+      "link": "Devedores por idade"
+    },
+    "payables": {
+      "title": "Você deve a fornecedores",
+      "link": "Credores por idade"
+    },
+    "vat": {
+      "title": "IVA",
+      "link": "Abrir a declaração de IVA",
+      "none": "Ainda não há período de IVA.",
+      "status": {
+        "open": "Período em andamento {{from}} – {{to}}, até agora",
+        "due": "A declarar: {{from}} – {{to}}",
+        "filed": "Declarado: {{from}} – {{to}}"
+      },
+      "toPay": "a pagar",
+      "refund": "a receber de volta",
+      "deadline": "Declarar e pagar até {{date}}",
+      "late": "Atrasado: vencia em {{date}}"
+    },
+    "oss": {
+      "running": "OSS {{from}} – {{to}}",
+      "due": "OSS a declarar: {{from}} – {{to}}"
+    },
+    "profit": {
+      "title": "Resultado do ano",
+      "link": "Demonstração de resultado",
+      "range": "{{from}} – {{to}}",
+      "revenue": "Receita",
+      "lastYearResult": "Resultado, mesmos dias do ano passado",
+      "lastYearRevenue": "Receita, mesmos dias do ano passado"
+    },
+    "attention": {
+      "posting_one": "{{count}} documento não pôde ser lançado",
+      "posting_other": "{{count}} documentos não puderam ser lançados",
+      "postingAction": "Ver os problemas",
+      "stockRoles": "O estoque está na contabilidade sem todas as suas contas",
+      "assetRoles": "Faltam as contas do ativo imobilizado",
+      "rolesAction": "Configurar as contas",
+      "bank_one": "{{count}} transação bancária a conciliar",
+      "bank_other": "{{count}} transações bancárias a conciliar",
+      "bankAction": "Conciliar transações",
+      "drafts_one": "{{count}} documento de compra a lançar",
+      "drafts_other": "{{count}} documentos de compra a lançar",
+      "draftsAction": "Lançar documentos"
+    }
   }
 }
