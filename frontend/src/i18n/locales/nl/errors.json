@@ -838,6 +838,7 @@
   "STOCK_BOOKS_OFF": "Je winkel houdt de voorraadwaarde niet bij in de boekhouding.",
   "STOCK_OPENING_NOTHING": "Er is geen voorraad met een kostprijs op de startdatum.",
   "STOCK_OPENING_COUNTER_ACCOUNT": "Kies de rekening waartegen de beginvoorraad wordt geboekt.",
+  "FINANCIAL_OVERVIEW_ADMIN_ONLY": "Alleen eigenaren en beheerders zien het geld van de winkel op Vandaag.",
   "REPORT_UNKNOWN_GRAIN": "Toon het rapport per maand of per kwartaal.",
   "REPORT_RANGE_TOO_LONG": "Dat zijn meer dan 24 kolommen. Kies een kortere periode, of toon het per kwartaal.",
   "REPORT_UNKNOWN_PARTY_SIDE": "Kies klanten of leveranciers.",

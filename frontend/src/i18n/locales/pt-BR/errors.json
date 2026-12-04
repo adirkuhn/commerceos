@@ -838,6 +838,7 @@
   "STOCK_BOOKS_OFF": "Sua loja não mantém o valor do estoque na contabilidade.",
   "STOCK_OPENING_NOTHING": "Não há estoque com preço de custo na data de início.",
   "STOCK_OPENING_COUNTER_ACCOUNT": "Escolha a conta contra a qual o estoque inicial é lançado.",
+  "FINANCIAL_OVERVIEW_ADMIN_ONLY": "Só proprietários e administradores veem o dinheiro da loja na página Hoje.",
   "REPORT_UNKNOWN_GRAIN": "Mostre o relatório por mês ou por trimestre.",
   "REPORT_RANGE_TOO_LONG": "São mais de 24 colunas. Escolha um período mais curto ou mostre por trimestre.",
   "REPORT_UNKNOWN_PARTY_SIDE": "Escolha clientes ou fornecedores.",

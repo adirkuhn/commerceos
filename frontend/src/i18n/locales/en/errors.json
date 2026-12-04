@@ -838,6 +838,7 @@
   "STOCK_BOOKS_OFF": "Your shop does not keep its stock value in the books.",
   "STOCK_OPENING_NOTHING": "There is no stock with a cost price on the start date.",
   "STOCK_OPENING_COUNTER_ACCOUNT": "Pick the account the opening stock is posted against.",
+  "FINANCIAL_OVERVIEW_ADMIN_ONLY": "Only owners and admins see the shop's money on the Today page.",
   "REPORT_UNKNOWN_GRAIN": "Show the report per month or per quarter.",
   "REPORT_RANGE_TOO_LONG": "That's more than 24 columns. Pick a shorter period, or show it per quarter.",
   "REPORT_UNKNOWN_PARTY_SIDE": "Pick customers or suppliers.",

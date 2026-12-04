@@ -341,6 +341,29 @@ paths:
         default: { $ref: '#/components/responses/Error' }
         '200': { $ref: '#/components/responses/File' }
 
+  /financial-overview:
+    get:
+      operationId: getFinancialOverview
+      summary: The money part of the Today page
+      description: >
+        Owners and admins only (403 FINANCIAL_OVERVIEW_ADMIN_ONLY for other
+        roles). On the shop's today (its timezone): the cash and bank
+        balances in the books, what customers owe and what is owed to
+        suppliers with how much of it is overdue, the VAT return to act on
+        with its deadline (and the OSS quarter for a shop registered for
+        OSS), the result so far this year next to the same days last year,
+        and what needs attention in the books. Each figure is the one its
+        report gives. Until the chart of accounts is set up (ledger false)
+        only attention is set. A part that could not be worked out is left
+        out and named in unavailable.
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FinancialOverviewResponse' }
+
 components:
   parameters:
     Date: { name: date, in: query, required: true, schema: { type: string, format: date } }
@@ -686,6 +709,108 @@ components:
       properties:
         data: { $ref: '#/components/schemas/VatByCode' }
 
+    FinancialOverviewResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/FinancialOverview' }
+    FinancialOverview:
+      type: object
+      required: [today, currency, ledger, unavailable]
+      properties:
+        today: { type: string, format: date }
+        currency: { type: string, description: "The shop's currency; empty when never set." }
+        ledger: { type: boolean, description: Whether the chart of accounts is set up. }
+        cash: { $ref: '#/components/schemas/OverviewCash' }
+        receivables: { $ref: '#/components/schemas/OverviewOpen' }
+        payables: { $ref: '#/components/schemas/OverviewOpen' }
+        vat: { $ref: '#/components/schemas/OverviewVat' }
+        oss: { $ref: '#/components/schemas/OverviewOss' }
+        profit: { $ref: '#/components/schemas/OverviewProfit' }
+        attention: { $ref: '#/components/schemas/OverviewAttention' }
+        unavailable:
+          type: array
+          description: The parts that could not be worked out this time.
+          items:
+            type: string
+            enum: [cash, receivables, payables, vat, oss, profit, attention]
+    OverviewCash:
+      type: object
+      required: [accounts, total_minor]
+      properties:
+        total_minor: { type: integer, format: int64 }
+        accounts:
+          type: array
+          items: { $ref: '#/components/schemas/OverviewCashAccount' }
+    OverviewCashAccount:
+      type: object
+      required: [ledger_account_id, name, balance_minor]
+      properties:
+        ledger_account_id: { type: string, format: uuid }
+        financial_account_id:
+          type: string
+          format: uuid
+          description: The bank, cash or card account booked on this ledger account, if any.
+        name: { type: string }
+        kind: { type: string, enum: [bank, cash, card, payment_provider] }
+        balance_minor: { type: integer, format: int64 }
+        last_import_at:
+          type: string
+          format: date-time
+          description: When transactions last came in by a file or a bank connection.
+    OverviewOpen:
+      type: object
+      required: [total_minor, overdue_minor, documents, overdue]
+      properties:
+        total_minor: { type: integer, format: int64 }
+        overdue_minor: { type: integer, format: int64, description: Open on documents past their due date. }
+        documents: { type: integer }
+        overdue: { type: integer }
+    OverviewVat:
+      type: object
+      required: [period_id, start, end, status, payable_minor, deadline]
+      properties:
+        period_id: { type: string, format: uuid }
+        start: { type: string, format: date }
+        end: { type: string, format: date }
+        status: { type: string, enum: [open, due, filed] }
+        payable_minor:
+          type: integer
+          format: int64
+          description: The VAT to pay (negative to get back), in whole euros as the return rounds, times 100.
+        deadline: { type: string, format: date, description: The last day to file and pay. }
+    OverviewOss:
+      type: object
+      required: [start, end, over, vat_minor, deadline]
+      properties:
+        start: { type: string, format: date }
+        end: { type: string, format: date }
+        over: { type: boolean, description: The quarter has ended and is not filed. }
+        vat_minor: { type: integer, format: int64 }
+        deadline: { type: string, format: date }
+    OverviewProfit:
+      type: object
+      required: [from, to, compare_from, compare_to, revenue_minor, result_minor, compare_revenue_minor, compare_result_minor]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        compare_from: { type: string, format: date }
+        compare_to: { type: string, format: date }
+        revenue_minor: { type: integer, format: int64 }
+        result_minor: { type: integer, format: int64 }
+        compare_revenue_minor: { type: integer, format: int64 }
+        compare_result_minor: { type: integer, format: int64 }
+    OverviewAttention:
+      type: object
+      required: [posting_problems, open_transactions, draft_documents, missing_roles]
+      properties:
+        posting_problems: { type: integer, description: Documents that could not be booked. }
+        open_transactions: { type: integer, description: Bank transactions not (fully) matched. }
+        draft_documents: { type: integer, description: Incoming documents still to be booked. }
+        missing_roles:
+          type: array
+          description: Parts of the books switched on without their ledger accounts.
+          items: { type: string, enum: [stock, fixed_assets] }
     ErrorResponse:
       type: object
       properties:
