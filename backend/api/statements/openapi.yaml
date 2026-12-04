@@ -165,6 +165,147 @@ paths:
         default: { $ref: '#/components/responses/Error' }
         '200': { $ref: '#/components/responses/File' }
 
+  /cash-flow:
+    get:
+      operationId: getCashFlow
+      summary: The money of the cash and bank accounts over a period, by where it came from and went to
+      description: >
+        The direct method: each cash or bank account (ledger accounts of
+        type liquid_assets) opens with its balance the day before from and
+        closes with its balance at to; every cash line in between is
+        classified by its entry's other lines (customers, suppliers,
+        revenue, expenses, VAT, investing, financing, transfers between
+        the shop's own accounts, unmatched -- the suspense account -- and
+        other). In and out are both positive.
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CashFlowResponse' }
+
+  /cash-flow/export:
+    get:
+      operationId: exportCashFlow
+      summary: The cash flow as PDF or CSV
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Format'
+        - $ref: '#/components/parameters/Lang'
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200': { $ref: '#/components/responses/File' }
+
+  /revenue-and-costs:
+    get:
+      operationId: getRevenueAndCosts
+      summary: Revenue and costs per account over a period's months or quarters
+      description: >
+        The profit and loss accounts' movements per bucket (the first and
+        last cut to the period), at most 24 buckets; with compare, the
+        same buckets a year earlier follow in each row's amounts. A
+        financial year's closing entry is left out.
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - { name: grain, in: query, required: true, schema: { $ref: '#/components/schemas/Grain' } }
+        - { name: compare, in: query, description: add the same buckets a year earlier, schema: { type: boolean, default: false } }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RevenueAndCostsResponse' }
+
+  /revenue-and-costs/export:
+    get:
+      operationId: exportRevenueAndCosts
+      summary: Revenue and costs over time as PDF or CSV
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - { name: grain, in: query, required: true, schema: { $ref: '#/components/schemas/Grain' } }
+        - { name: compare, in: query, schema: { type: boolean, default: false } }
+        - $ref: '#/components/parameters/Format'
+        - $ref: '#/components/parameters/Lang'
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200': { $ref: '#/components/responses/File' }
+
+  /party-totals:
+    get:
+      operationId: getPartyTotals
+      summary: Revenue per customer or costs per supplier over a period, without VAT
+      description: >
+        An entry belongs to the customer or supplier its debtors or
+        creditors line names; it adds its turnover (customers) or costs,
+        stock and goods received (suppliers) -- not VAT, cash, bank or
+        the suspense account, so payments add nothing. Reversals take
+        back what they reverse. Largest first, with the documents.
+      parameters:
+        - { name: side, in: query, required: true, schema: { $ref: '#/components/schemas/PartySide' } }
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PartyTotalsResponse' }
+
+  /party-totals/export:
+    get:
+      operationId: exportPartyTotals
+      summary: Revenue per customer or costs per supplier as PDF or CSV
+      parameters:
+        - { name: side, in: query, required: true, schema: { $ref: '#/components/schemas/PartySide' } }
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Format'
+        - $ref: '#/components/parameters/Lang'
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200': { $ref: '#/components/responses/File' }
+
+  /vat-by-code:
+    get:
+      operationId: getVatByCode
+      summary: Each VAT code's turnover or costs, VAT owed and VAT to reclaim over a period
+      description: >
+        Every entry counts by its own date (a filed correction's too), so
+        for a period without corrections the shop's own codes add up to
+        the VAT return's boxes. OSS codes carry their country.
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VatByCodeResponse' }
+
+  /vat-by-code/export:
+    get:
+      operationId: exportVatByCode
+      summary: VAT by code as PDF or CSV
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Format'
+        - $ref: '#/components/parameters/Lang'
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200': { $ref: '#/components/responses/File' }
+
 components:
   parameters:
     Date: { name: date, in: query, required: true, schema: { type: string, format: date } }
@@ -338,6 +479,135 @@ components:
       required: [data]
       properties:
         data: { $ref: '#/components/schemas/Ageing' }
+
+    CashCategory:
+      type: string
+      enum: [customers, suppliers, revenue, expenses, vat, investing, financing, transfers, unmatched, other]
+
+    CashFlowLine:
+      type: object
+      required: [category, in, out]
+      properties:
+        category: { $ref: '#/components/schemas/CashCategory' }
+        in: { type: integer, format: int64 }
+        out: { type: integer, format: int64 }
+
+    CashAccount:
+      type: object
+      required: [account_id, code, name, opening, closing, in, out, lines]
+      properties:
+        account_id: { type: string, description: the ledger account; empty on the total }
+        code: { type: string }
+        name: { type: string }
+        opening: { type: integer, format: int64 }
+        closing: { type: integer, format: int64, description: opening + in - out }
+        in: { type: integer, format: int64 }
+        out: { type: integer, format: int64 }
+        lines: { type: array, items: { $ref: '#/components/schemas/CashFlowLine' } }
+
+    CashFlow:
+      type: object
+      required: [range, accounts, total]
+      properties:
+        range: { $ref: '#/components/schemas/Range' }
+        accounts: { type: array, items: { $ref: '#/components/schemas/CashAccount' } }
+        total: { $ref: '#/components/schemas/CashAccount' }
+
+    CashFlowResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/CashFlow' }
+
+    Grain:
+      type: string
+      enum: [month, quarter]
+
+    RevenueAndCosts:
+      type: object
+      required: [grain, buckets, compare, sections, gross_margin, result]
+      properties:
+        grain: { $ref: '#/components/schemas/Grain' }
+        buckets: { type: array, items: { $ref: '#/components/schemas/Range' } }
+        compare: { type: array, description: the same buckets a year earlier; empty without compare, items: { $ref: '#/components/schemas/Range' } }
+        sections:
+          type: array
+          description: amounts are one per bucket, then one per compared bucket
+          items: { $ref: '#/components/schemas/StatementSection' }
+        gross_margin: { type: array, items: { type: integer, format: int64 } }
+        result: { type: array, items: { type: integer, format: int64 } }
+
+    RevenueAndCostsResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/RevenueAndCosts' }
+
+    PartySide:
+      type: string
+      enum: [customers, suppliers]
+
+    PartyDocument:
+      type: object
+      required: [type, id, date, amount]
+      properties:
+        type: { type: string, description: 'the document the entries come from: invoice, incoming_document, ...; journal_entry for an entry made by hand' }
+        id: { type: string }
+        date: { type: string, format: date }
+        amount: { type: integer, format: int64 }
+
+    PartyTotal:
+      type: object
+      required: [party_id, name, amount, documents]
+      properties:
+        party_id: { type: string }
+        name: { type: string, description: empty when the customer or supplier no longer exists }
+        amount: { type: integer, format: int64 }
+        documents: { type: array, items: { $ref: '#/components/schemas/PartyDocument' } }
+
+    PartyTotals:
+      type: object
+      required: [side, range, parties, total]
+      properties:
+        side: { $ref: '#/components/schemas/PartySide' }
+        range: { $ref: '#/components/schemas/Range' }
+        parties: { type: array, items: { $ref: '#/components/schemas/PartyTotal' } }
+        total: { type: integer, format: int64 }
+
+    PartyTotalsResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/PartyTotals' }
+
+    VatCodeRow:
+      type: object
+      required: [code_id, name, kind, rate_basis_points, country, boxes, base, owed, reclaim]
+      properties:
+        code_id: { type: string, format: uuid }
+        name: { type: string }
+        kind: { type: string, enum: [sales, purchase, journal] }
+        rate_basis_points: { type: integer }
+        country: { type: string, description: the EU country of an OSS code; empty for the shop's own }
+        boxes: { type: array, items: { type: string } }
+        base: { type: integer, format: int64, description: turnover (sales) or costs (purchases) the VAT is charged on }
+        owed: { type: integer, format: int64 }
+        reclaim: { type: integer, format: int64 }
+
+    VatByCode:
+      type: object
+      required: [range, rows, owed, reclaim]
+      properties:
+        range: { $ref: '#/components/schemas/Range' }
+        rows: { type: array, items: { $ref: '#/components/schemas/VatCodeRow' } }
+        owed: { type: integer, format: int64 }
+        reclaim: { type: integer, format: int64 }
+
+    VatByCodeResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/VatByCode' }
 
     ErrorResponse:
       type: object

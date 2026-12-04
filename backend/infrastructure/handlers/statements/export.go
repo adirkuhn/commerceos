@@ -225,7 +225,11 @@ func (r report) csv() ([]byte, error) {
 
 // pdf prints the report on A4 pages.
 func (r report) pdf() ([]byte, error) {
-	pdf := fpdf.New("P", "mm", "A4", "")
+	orientation, width := "P", 178.0
+	if len(r.columns) > 4 {
+		orientation, width = "L", 265.0
+	}
+	pdf := fpdf.New(orientation, "mm", "A4", "")
 	tr := pdf.UnicodeTranslatorFromDescriptor("")
 	pdf.SetMargins(16, 16, 16)
 	pdf.SetAutoPageBreak(true, 16)
@@ -235,13 +239,20 @@ func (r report) pdf() ([]byte, error) {
 	pdf.SetFont("Helvetica", "", 9)
 	pdf.CellFormat(0, 6, tr(r.subtitle), "", 1, "L", false, 0, "")
 	pdf.Ln(3)
-	const width = 178.0
 	amountW := 30.0
 	if len(r.columns) > 2 {
 		amountW = 22
 	}
 	codeW := 22.0
+	if len(r.columns) > 8 {
+		codeW = 14
+		amountW = (width - codeW - 44) / float64(len(r.columns))
+	}
 	labelW := width - codeW - amountW*float64(len(r.columns))
+	size := 8.5
+	if amountW < 20 {
+		size = 6.5
+	}
 	pdf.SetFont("Helvetica", "B", 8)
 	pdf.CellFormat(codeW+labelW, 6, "", "B", 0, "L", false, 0, "")
 	for _, c := range r.columns {
@@ -261,7 +272,7 @@ func (r report) pdf() ([]byte, error) {
 		case "grand":
 			style, border = "B", "TB"
 		}
-		pdf.SetFont("Helvetica", style, 8.5)
+		pdf.SetFont("Helvetica", style, size)
 		pdf.CellFormat(codeW, 5.5, tr(ln.code), border, 0, "L", false, 0, "")
 		pdf.CellFormat(labelW, 5.5, tr(ln.label), border, 0, "L", false, 0, "")
 		for i := range r.columns {

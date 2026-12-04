@@ -19,7 +19,7 @@ paths:
   /search:
     get:
       operationId: globalSearch
-      summary: Search across Products, Suppliers, Customers, and Sales Orders
+      summary: Search across Products, Suppliers, Customers, Sales Orders and, with Financial on, journal entries, incoming documents and bank transactions
       parameters:
         - name: q
           in: query
@@ -91,9 +91,40 @@ components:
         billing_last_name: { type: string }
         status: { type: string }
 
+    SearchJournalEntryResult:
+      type: object
+      required: [id, date, description, kind]
+      properties:
+        id: { type: string }
+        date: { type: string, format: date }
+        description: { type: string }
+        kind: { type: string }
+
+    SearchIncomingDocumentResult:
+      type: object
+      required: [id, kind, status, reference, supplier_name]
+      properties:
+        id: { type: string }
+        kind: { type: string, description: 'purchase_invoice, receipt or general' }
+        status: { type: string }
+        reference: { type: string }
+        supplier_name: { type: string }
+        document_date: { type: string, format: date, nullable: true }
+
+    SearchBankTransactionResult:
+      type: object
+      required: [id, account_id, booking_date, amount_minor, counterparty_name, description]
+      properties:
+        id: { type: string }
+        account_id: { type: string, description: the financial account the transaction is on }
+        booking_date: { type: string, format: date }
+        amount_minor: { type: integer, format: int64 }
+        counterparty_name: { type: string }
+        description: { type: string }
+
     GlobalSearchResult:
       type: object
-      required: [products, suppliers, customers, sales_orders]
+      required: [products, suppliers, customers, sales_orders, journal_entries, incoming_documents, bank_transactions]
       properties:
         products:
           type: array
@@ -107,6 +138,18 @@ components:
         sales_orders:
           type: array
           items: { $ref: '#/components/schemas/SearchSalesOrderResult' }
+        journal_entries:
+          type: array
+          description: empty while the Financial module is off
+          items: { $ref: '#/components/schemas/SearchJournalEntryResult' }
+        incoming_documents:
+          type: array
+          description: empty while the Financial module is off
+          items: { $ref: '#/components/schemas/SearchIncomingDocumentResult' }
+        bank_transactions:
+          type: array
+          description: empty while the Financial module is off
+          items: { $ref: '#/components/schemas/SearchBankTransactionResult' }
 
     GlobalSearchResponse:
       type: object

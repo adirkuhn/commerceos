@@ -98,7 +98,7 @@ func do(t *testing.T, f *fake, path string) *httptest.ResponseRecorder {
 	r := gin.New()
 	g := r.Group("/api/v1")
 	g.Use(middleware.JWT([]byte(secret)))
-	handler.Mount(g, handler.NewHandler(f).WithStock(f))
+	handler.Mount(g, handler.NewHandler(f).WithStock(f).WithFinancial(f))
 	req := httptest.NewRequest(http.MethodGet, path, nil)
 	tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, middleware.Claims{UserID: "u-1", TenantID: "t-1", Role: middleware.RoleCustomerUser,
 		RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour))}}).SignedString([]byte(secret))
@@ -156,7 +156,7 @@ func TestGetProfitAndLoss_comparesOnlyWithBothDates(t *testing.T) {
 	var resp genstatements.ProfitAndLossResponse
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
 	assert.Equal(t, []int64{500}, resp.Data.Result)
-	assert.Equal(t, genstatements.Revenue, resp.Data.Sections[0].Type)
+	assert.Equal(t, genstatements.AccountTypeRevenue, resp.Data.Sections[0].Type)
 }
 
 func TestGetProfitAndLoss_badRangeIs422(t *testing.T) {

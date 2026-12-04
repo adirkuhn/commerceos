@@ -21,46 +21,46 @@ import (
 
 // Defines values for AccountType.
 const (
-	CostOfSales         AccountType = "cost_of_sales"
-	CurrentAssets       AccountType = "current_assets"
-	CurrentLiabilities  AccountType = "current_liabilities"
-	Equity              AccountType = "equity"
-	Expenses            AccountType = "expenses"
-	Financial           AccountType = "financial"
-	FixedAssets         AccountType = "fixed_assets"
-	LiquidAssets        AccountType = "liquid_assets"
-	LongTermLiabilities AccountType = "long_term_liabilities"
-	Provisions          AccountType = "provisions"
-	Revenue             AccountType = "revenue"
-	Taxes               AccountType = "taxes"
+	AccountTypeCostOfSales         AccountType = "cost_of_sales"
+	AccountTypeCurrentAssets       AccountType = "current_assets"
+	AccountTypeCurrentLiabilities  AccountType = "current_liabilities"
+	AccountTypeEquity              AccountType = "equity"
+	AccountTypeExpenses            AccountType = "expenses"
+	AccountTypeFinancial           AccountType = "financial"
+	AccountTypeFixedAssets         AccountType = "fixed_assets"
+	AccountTypeLiquidAssets        AccountType = "liquid_assets"
+	AccountTypeLongTermLiabilities AccountType = "long_term_liabilities"
+	AccountTypeProvisions          AccountType = "provisions"
+	AccountTypeRevenue             AccountType = "revenue"
+	AccountTypeTaxes               AccountType = "taxes"
 )
 
 // Valid indicates whether the value is a known member of the AccountType enum.
 func (e AccountType) Valid() bool {
 	switch e {
-	case CostOfSales:
+	case AccountTypeCostOfSales:
 		return true
-	case CurrentAssets:
+	case AccountTypeCurrentAssets:
 		return true
-	case CurrentLiabilities:
+	case AccountTypeCurrentLiabilities:
 		return true
-	case Equity:
+	case AccountTypeEquity:
 		return true
-	case Expenses:
+	case AccountTypeExpenses:
 		return true
-	case Financial:
+	case AccountTypeFinancial:
 		return true
-	case FixedAssets:
+	case AccountTypeFixedAssets:
 		return true
-	case LiquidAssets:
+	case AccountTypeLiquidAssets:
 		return true
-	case LongTermLiabilities:
+	case AccountTypeLongTermLiabilities:
 		return true
-	case Provisions:
+	case AccountTypeProvisions:
 		return true
-	case Revenue:
+	case AccountTypeRevenue:
 		return true
-	case Taxes:
+	case AccountTypeTaxes:
 		return true
 	default:
 		return false
@@ -97,6 +97,105 @@ func (e AgeingSide) Valid() bool {
 	case Creditors:
 		return true
 	case Debtors:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CashCategory.
+const (
+	CashCategoryCustomers CashCategory = "customers"
+	CashCategoryExpenses  CashCategory = "expenses"
+	CashCategoryFinancing CashCategory = "financing"
+	CashCategoryInvesting CashCategory = "investing"
+	CashCategoryOther     CashCategory = "other"
+	CashCategoryRevenue   CashCategory = "revenue"
+	CashCategorySuppliers CashCategory = "suppliers"
+	CashCategoryTransfers CashCategory = "transfers"
+	CashCategoryUnmatched CashCategory = "unmatched"
+	CashCategoryVat       CashCategory = "vat"
+)
+
+// Valid indicates whether the value is a known member of the CashCategory enum.
+func (e CashCategory) Valid() bool {
+	switch e {
+	case CashCategoryCustomers:
+		return true
+	case CashCategoryExpenses:
+		return true
+	case CashCategoryFinancing:
+		return true
+	case CashCategoryInvesting:
+		return true
+	case CashCategoryOther:
+		return true
+	case CashCategoryRevenue:
+		return true
+	case CashCategorySuppliers:
+		return true
+	case CashCategoryTransfers:
+		return true
+	case CashCategoryUnmatched:
+		return true
+	case CashCategoryVat:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Grain.
+const (
+	Month   Grain = "month"
+	Quarter Grain = "quarter"
+)
+
+// Valid indicates whether the value is a known member of the Grain enum.
+func (e Grain) Valid() bool {
+	switch e {
+	case Month:
+		return true
+	case Quarter:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PartySide.
+const (
+	PartySideCustomers PartySide = "customers"
+	PartySideSuppliers PartySide = "suppliers"
+)
+
+// Valid indicates whether the value is a known member of the PartySide enum.
+func (e PartySide) Valid() bool {
+	switch e {
+	case PartySideCustomers:
+		return true
+	case PartySideSuppliers:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VatCodeRowKind.
+const (
+	Journal  VatCodeRowKind = "journal"
+	Purchase VatCodeRowKind = "purchase"
+	Sales    VatCodeRowKind = "sales"
+)
+
+// Valid indicates whether the value is a known member of the VatCodeRowKind enum.
+func (e VatCodeRowKind) Valid() bool {
+	switch e {
+	case Journal:
+		return true
+	case Purchase:
+		return true
+	case Sales:
 		return true
 	default:
 		return false
@@ -220,6 +319,45 @@ func (e ExportBalanceSheetParamsLang) Valid() bool {
 	}
 }
 
+// Defines values for ExportCashFlowParamsFormat.
+const (
+	ExportCashFlowParamsFormatCsv ExportCashFlowParamsFormat = "csv"
+	ExportCashFlowParamsFormatPdf ExportCashFlowParamsFormat = "pdf"
+)
+
+// Valid indicates whether the value is a known member of the ExportCashFlowParamsFormat enum.
+func (e ExportCashFlowParamsFormat) Valid() bool {
+	switch e {
+	case ExportCashFlowParamsFormatCsv:
+		return true
+	case ExportCashFlowParamsFormatPdf:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExportCashFlowParamsLang.
+const (
+	ExportCashFlowParamsLangEn   ExportCashFlowParamsLang = "en"
+	ExportCashFlowParamsLangNl   ExportCashFlowParamsLang = "nl"
+	ExportCashFlowParamsLangPtBR ExportCashFlowParamsLang = "pt-BR"
+)
+
+// Valid indicates whether the value is a known member of the ExportCashFlowParamsLang enum.
+func (e ExportCashFlowParamsLang) Valid() bool {
+	switch e {
+	case ExportCashFlowParamsLangEn:
+		return true
+	case ExportCashFlowParamsLangNl:
+		return true
+	case ExportCashFlowParamsLangPtBR:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExportAuditFileParamsLang.
 const (
 	ExportAuditFileParamsLangEn   ExportAuditFileParamsLang = "en"
@@ -235,6 +373,45 @@ func (e ExportAuditFileParamsLang) Valid() bool {
 	case ExportAuditFileParamsLangNl:
 		return true
 	case ExportAuditFileParamsLangPtBR:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExportPartyTotalsParamsFormat.
+const (
+	ExportPartyTotalsParamsFormatCsv ExportPartyTotalsParamsFormat = "csv"
+	ExportPartyTotalsParamsFormatPdf ExportPartyTotalsParamsFormat = "pdf"
+)
+
+// Valid indicates whether the value is a known member of the ExportPartyTotalsParamsFormat enum.
+func (e ExportPartyTotalsParamsFormat) Valid() bool {
+	switch e {
+	case ExportPartyTotalsParamsFormatCsv:
+		return true
+	case ExportPartyTotalsParamsFormatPdf:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExportPartyTotalsParamsLang.
+const (
+	ExportPartyTotalsParamsLangEn   ExportPartyTotalsParamsLang = "en"
+	ExportPartyTotalsParamsLangNl   ExportPartyTotalsParamsLang = "nl"
+	ExportPartyTotalsParamsLangPtBR ExportPartyTotalsParamsLang = "pt-BR"
+)
+
+// Valid indicates whether the value is a known member of the ExportPartyTotalsParamsLang enum.
+func (e ExportPartyTotalsParamsLang) Valid() bool {
+	switch e {
+	case ExportPartyTotalsParamsLangEn:
+		return true
+	case ExportPartyTotalsParamsLangNl:
+		return true
+	case ExportPartyTotalsParamsLangPtBR:
 		return true
 	default:
 		return false
@@ -280,6 +457,45 @@ func (e ExportProfitAndLossParamsLang) Valid() bool {
 	}
 }
 
+// Defines values for ExportRevenueAndCostsParamsFormat.
+const (
+	ExportRevenueAndCostsParamsFormatCsv ExportRevenueAndCostsParamsFormat = "csv"
+	ExportRevenueAndCostsParamsFormatPdf ExportRevenueAndCostsParamsFormat = "pdf"
+)
+
+// Valid indicates whether the value is a known member of the ExportRevenueAndCostsParamsFormat enum.
+func (e ExportRevenueAndCostsParamsFormat) Valid() bool {
+	switch e {
+	case ExportRevenueAndCostsParamsFormatCsv:
+		return true
+	case ExportRevenueAndCostsParamsFormatPdf:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExportRevenueAndCostsParamsLang.
+const (
+	ExportRevenueAndCostsParamsLangEn   ExportRevenueAndCostsParamsLang = "en"
+	ExportRevenueAndCostsParamsLangNl   ExportRevenueAndCostsParamsLang = "nl"
+	ExportRevenueAndCostsParamsLangPtBR ExportRevenueAndCostsParamsLang = "pt-BR"
+)
+
+// Valid indicates whether the value is a known member of the ExportRevenueAndCostsParamsLang enum.
+func (e ExportRevenueAndCostsParamsLang) Valid() bool {
+	switch e {
+	case ExportRevenueAndCostsParamsLangEn:
+		return true
+	case ExportRevenueAndCostsParamsLangNl:
+		return true
+	case ExportRevenueAndCostsParamsLangPtBR:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExportStockValuationParamsFormat.
 const (
 	ExportStockValuationParamsFormatCsv ExportStockValuationParamsFormat = "csv"
@@ -313,6 +529,45 @@ func (e ExportStockValuationParamsLang) Valid() bool {
 	case ExportStockValuationParamsLangNl:
 		return true
 	case ExportStockValuationParamsLangPtBR:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExportVatByCodeParamsFormat.
+const (
+	ExportVatByCodeParamsFormatCsv ExportVatByCodeParamsFormat = "csv"
+	ExportVatByCodeParamsFormatPdf ExportVatByCodeParamsFormat = "pdf"
+)
+
+// Valid indicates whether the value is a known member of the ExportVatByCodeParamsFormat enum.
+func (e ExportVatByCodeParamsFormat) Valid() bool {
+	switch e {
+	case ExportVatByCodeParamsFormatCsv:
+		return true
+	case ExportVatByCodeParamsFormatPdf:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExportVatByCodeParamsLang.
+const (
+	ExportVatByCodeParamsLangEn   ExportVatByCodeParamsLang = "en"
+	ExportVatByCodeParamsLangNl   ExportVatByCodeParamsLang = "nl"
+	ExportVatByCodeParamsLangPtBR ExportVatByCodeParamsLang = "pt-BR"
+)
+
+// Valid indicates whether the value is a known member of the ExportVatByCodeParamsLang enum.
+func (e ExportVatByCodeParamsLang) Valid() bool {
+	switch e {
+	case ExportVatByCodeParamsLangEn:
+		return true
+	case ExportVatByCodeParamsLangNl:
+		return true
+	case ExportVatByCodeParamsLangPtBR:
 		return true
 	default:
 		return false
@@ -379,6 +634,43 @@ type BalanceSheetResponse struct {
 	Data BalanceSheet `json:"data"`
 }
 
+// CashAccount defines model for CashAccount.
+type CashAccount struct {
+	// AccountId the ledger account; empty on the total
+	AccountId string `json:"account_id"`
+
+	// Closing opening + in - out
+	Closing int64          `json:"closing"`
+	Code    string         `json:"code"`
+	In      int64          `json:"in"`
+	Lines   []CashFlowLine `json:"lines"`
+	Name    string         `json:"name"`
+	Opening int64          `json:"opening"`
+	Out     int64          `json:"out"`
+}
+
+// CashCategory defines model for CashCategory.
+type CashCategory string
+
+// CashFlow defines model for CashFlow.
+type CashFlow struct {
+	Accounts []CashAccount `json:"accounts"`
+	Range    Range         `json:"range"`
+	Total    CashAccount   `json:"total"`
+}
+
+// CashFlowLine defines model for CashFlowLine.
+type CashFlowLine struct {
+	Category CashCategory `json:"category"`
+	In       int64        `json:"in"`
+	Out      int64        `json:"out"`
+}
+
+// CashFlowResponse defines model for CashFlowResponse.
+type CashFlowResponse struct {
+	Data CashFlow `json:"data"`
+}
+
 // ErrorResponse defines model for ErrorResponse.
 type ErrorResponse struct {
 	Data  interface{} `json:"data,omitempty"`
@@ -387,6 +679,9 @@ type ErrorResponse struct {
 		Message *string `json:"message,omitempty"`
 	} `json:"error,omitempty"`
 }
+
+// Grain defines model for Grain.
+type Grain string
 
 // PartyAgeing defines model for PartyAgeing.
 type PartyAgeing struct {
@@ -397,6 +692,42 @@ type PartyAgeing struct {
 	// PartyId the customer or supplier; empty when the document names none
 	PartyId string `json:"party_id"`
 	Total   int64  `json:"total"`
+}
+
+// PartyDocument defines model for PartyDocument.
+type PartyDocument struct {
+	Amount int64              `json:"amount"`
+	Date   openapi_types.Date `json:"date"`
+	Id     string             `json:"id"`
+
+	// Type the document the entries come from: invoice, incoming_document, ...; journal_entry for an entry made by hand
+	Type string `json:"type"`
+}
+
+// PartySide defines model for PartySide.
+type PartySide string
+
+// PartyTotal defines model for PartyTotal.
+type PartyTotal struct {
+	Amount    int64           `json:"amount"`
+	Documents []PartyDocument `json:"documents"`
+
+	// Name empty when the customer or supplier no longer exists
+	Name    string `json:"name"`
+	PartyId string `json:"party_id"`
+}
+
+// PartyTotals defines model for PartyTotals.
+type PartyTotals struct {
+	Parties []PartyTotal `json:"parties"`
+	Range   Range        `json:"range"`
+	Side    PartySide    `json:"side"`
+	Total   int64        `json:"total"`
+}
+
+// PartyTotalsResponse defines model for PartyTotalsResponse.
+type PartyTotalsResponse struct {
+	Data PartyTotals `json:"data"`
 }
 
 // ProfitAndLoss defines model for ProfitAndLoss.
@@ -421,6 +752,25 @@ type ProfitAndLossResponse struct {
 type Range struct {
 	From openapi_types.Date `json:"from"`
 	To   openapi_types.Date `json:"to"`
+}
+
+// RevenueAndCosts defines model for RevenueAndCosts.
+type RevenueAndCosts struct {
+	Buckets []Range `json:"buckets"`
+
+	// Compare the same buckets a year earlier; empty without compare
+	Compare     []Range `json:"compare"`
+	Grain       Grain   `json:"grain"`
+	GrossMargin []int64 `json:"gross_margin"`
+	Result      []int64 `json:"result"`
+
+	// Sections amounts are one per bucket, then one per compared bucket
+	Sections []StatementSection `json:"sections"`
+}
+
+// RevenueAndCostsResponse defines model for RevenueAndCostsResponse.
+type RevenueAndCostsResponse struct {
+	Data RevenueAndCosts `json:"data"`
 }
 
 // StatementGroup defines model for StatementGroup.
@@ -475,6 +825,38 @@ type StockValuationRow struct {
 	UnitCost *int64 `json:"unit_cost,omitempty"`
 	Value    int64  `json:"value"`
 }
+
+// VatByCode defines model for VatByCode.
+type VatByCode struct {
+	Owed    int64        `json:"owed"`
+	Range   Range        `json:"range"`
+	Reclaim int64        `json:"reclaim"`
+	Rows    []VatCodeRow `json:"rows"`
+}
+
+// VatByCodeResponse defines model for VatByCodeResponse.
+type VatByCodeResponse struct {
+	Data VatByCode `json:"data"`
+}
+
+// VatCodeRow defines model for VatCodeRow.
+type VatCodeRow struct {
+	// Base turnover (sales) or costs (purchases) the VAT is charged on
+	Base   int64              `json:"base"`
+	Boxes  []string           `json:"boxes"`
+	CodeId openapi_types.UUID `json:"code_id"`
+
+	// Country the EU country of an OSS code; empty for the shop's own
+	Country         string         `json:"country"`
+	Kind            VatCodeRowKind `json:"kind"`
+	Name            string         `json:"name"`
+	Owed            int64          `json:"owed"`
+	RateBasisPoints int            `json:"rate_basis_points"`
+	Reclaim         int64          `json:"reclaim"`
+}
+
+// VatCodeRowKind defines model for VatCodeRow.Kind.
+type VatCodeRowKind string
 
 // Compare defines model for Compare.
 type Compare = openapi_types.Date
@@ -554,6 +936,28 @@ type ExportBalanceSheetParamsFormat string
 // ExportBalanceSheetParamsLang defines parameters for ExportBalanceSheet.
 type ExportBalanceSheetParamsLang string
 
+// GetCashFlowParams defines parameters for GetCashFlow.
+type GetCashFlowParams struct {
+	From From `form:"from" json:"from"`
+	To   To   `form:"to" json:"to"`
+}
+
+// ExportCashFlowParams defines parameters for ExportCashFlow.
+type ExportCashFlowParams struct {
+	From   From                        `form:"from" json:"from"`
+	To     To                          `form:"to" json:"to"`
+	Format *ExportCashFlowParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+
+	// Lang the file's language
+	Lang *ExportCashFlowParamsLang `form:"lang,omitempty" json:"lang,omitempty"`
+}
+
+// ExportCashFlowParamsFormat defines parameters for ExportCashFlow.
+type ExportCashFlowParamsFormat string
+
+// ExportCashFlowParamsLang defines parameters for ExportCashFlow.
+type ExportCashFlowParamsLang string
+
 // ExportAuditFileParams defines parameters for ExportAuditFile.
 type ExportAuditFileParams struct {
 	// Lang the file's language
@@ -562,6 +966,30 @@ type ExportAuditFileParams struct {
 
 // ExportAuditFileParamsLang defines parameters for ExportAuditFile.
 type ExportAuditFileParamsLang string
+
+// GetPartyTotalsParams defines parameters for GetPartyTotals.
+type GetPartyTotalsParams struct {
+	Side PartySide `form:"side" json:"side"`
+	From From      `form:"from" json:"from"`
+	To   To        `form:"to" json:"to"`
+}
+
+// ExportPartyTotalsParams defines parameters for ExportPartyTotals.
+type ExportPartyTotalsParams struct {
+	Side   PartySide                      `form:"side" json:"side"`
+	From   From                           `form:"from" json:"from"`
+	To     To                             `form:"to" json:"to"`
+	Format *ExportPartyTotalsParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+
+	// Lang the file's language
+	Lang *ExportPartyTotalsParamsLang `form:"lang,omitempty" json:"lang,omitempty"`
+}
+
+// ExportPartyTotalsParamsFormat defines parameters for ExportPartyTotals.
+type ExportPartyTotalsParamsFormat string
+
+// ExportPartyTotalsParamsLang defines parameters for ExportPartyTotals.
+type ExportPartyTotalsParamsLang string
 
 // GetProfitAndLossParams defines parameters for GetProfitAndLoss.
 type GetProfitAndLossParams struct {
@@ -593,6 +1021,34 @@ type ExportProfitAndLossParamsFormat string
 // ExportProfitAndLossParamsLang defines parameters for ExportProfitAndLoss.
 type ExportProfitAndLossParamsLang string
 
+// GetRevenueAndCostsParams defines parameters for GetRevenueAndCosts.
+type GetRevenueAndCostsParams struct {
+	From  From  `form:"from" json:"from"`
+	To    To    `form:"to" json:"to"`
+	Grain Grain `form:"grain" json:"grain"`
+
+	// Compare add the same buckets a year earlier
+	Compare *bool `form:"compare,omitempty" json:"compare,omitempty"`
+}
+
+// ExportRevenueAndCostsParams defines parameters for ExportRevenueAndCosts.
+type ExportRevenueAndCostsParams struct {
+	From    From                               `form:"from" json:"from"`
+	To      To                                 `form:"to" json:"to"`
+	Grain   Grain                              `form:"grain" json:"grain"`
+	Compare *bool                              `form:"compare,omitempty" json:"compare,omitempty"`
+	Format  *ExportRevenueAndCostsParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+
+	// Lang the file's language
+	Lang *ExportRevenueAndCostsParamsLang `form:"lang,omitempty" json:"lang,omitempty"`
+}
+
+// ExportRevenueAndCostsParamsFormat defines parameters for ExportRevenueAndCosts.
+type ExportRevenueAndCostsParamsFormat string
+
+// ExportRevenueAndCostsParamsLang defines parameters for ExportRevenueAndCosts.
+type ExportRevenueAndCostsParamsLang string
+
 // GetStockValuationParams defines parameters for GetStockValuation.
 type GetStockValuationParams struct {
 	Date Date `form:"date" json:"date"`
@@ -613,6 +1069,28 @@ type ExportStockValuationParamsFormat string
 // ExportStockValuationParamsLang defines parameters for ExportStockValuation.
 type ExportStockValuationParamsLang string
 
+// GetVatByCodeParams defines parameters for GetVatByCode.
+type GetVatByCodeParams struct {
+	From From `form:"from" json:"from"`
+	To   To   `form:"to" json:"to"`
+}
+
+// ExportVatByCodeParams defines parameters for ExportVatByCode.
+type ExportVatByCodeParams struct {
+	From   From                         `form:"from" json:"from"`
+	To     To                           `form:"to" json:"to"`
+	Format *ExportVatByCodeParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+
+	// Lang the file's language
+	Lang *ExportVatByCodeParamsLang `form:"lang,omitempty" json:"lang,omitempty"`
+}
+
+// ExportVatByCodeParamsFormat defines parameters for ExportVatByCode.
+type ExportVatByCodeParamsFormat string
+
+// ExportVatByCodeParamsLang defines parameters for ExportVatByCode.
+type ExportVatByCodeParamsLang string
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetAgeing What is open per customer or supplier on a date, by the age of the document
@@ -627,21 +1105,45 @@ type ServerInterface interface {
 	// ExportBalanceSheet The balance sheet as PDF or CSV
 	// (GET /balance-sheet/export)
 	ExportBalanceSheet(c *gin.Context, params ExportBalanceSheetParams)
+	// GetCashFlow The money of the cash and bank accounts over a period, by where it came from and went to
+	// (GET /cash-flow)
+	GetCashFlow(c *gin.Context, params GetCashFlowParams)
+	// ExportCashFlow The cash flow as PDF or CSV
+	// (GET /cash-flow/export)
+	ExportCashFlow(c *gin.Context, params ExportCashFlowParams)
 	// ExportAuditFile The financial year as an XAF 3.2 audit file
 	// (GET /financial-years/{id}/auditfile)
 	ExportAuditFile(c *gin.Context, id openapi_types.UUID, params ExportAuditFileParams)
+	// GetPartyTotals Revenue per customer or costs per supplier over a period, without VAT
+	// (GET /party-totals)
+	GetPartyTotals(c *gin.Context, params GetPartyTotalsParams)
+	// ExportPartyTotals Revenue per customer or costs per supplier as PDF or CSV
+	// (GET /party-totals/export)
+	ExportPartyTotals(c *gin.Context, params ExportPartyTotalsParams)
 	// GetProfitAndLoss The profit and loss account of a period, and of a second one when given
 	// (GET /profit-and-loss)
 	GetProfitAndLoss(c *gin.Context, params GetProfitAndLossParams)
 	// ExportProfitAndLoss The profit and loss account as PDF or CSV
 	// (GET /profit-and-loss/export)
 	ExportProfitAndLoss(c *gin.Context, params ExportProfitAndLossParams)
+	// GetRevenueAndCosts Revenue and costs per account over a period's months or quarters
+	// (GET /revenue-and-costs)
+	GetRevenueAndCosts(c *gin.Context, params GetRevenueAndCostsParams)
+	// ExportRevenueAndCosts Revenue and costs over time as PDF or CSV
+	// (GET /revenue-and-costs/export)
+	ExportRevenueAndCosts(c *gin.Context, params ExportRevenueAndCostsParams)
 	// GetStockValuation The stock on hand at the end of a date, at cost, against the stock account
 	// (GET /stock-valuation)
 	GetStockValuation(c *gin.Context, params GetStockValuationParams)
 	// ExportStockValuation The stock valuation as PDF or CSV
 	// (GET /stock-valuation/export)
 	ExportStockValuation(c *gin.Context, params ExportStockValuationParams)
+	// GetVatByCode Each VAT code's turnover or costs, VAT owed and VAT to reclaim over a period
+	// (GET /vat-by-code)
+	GetVatByCode(c *gin.Context, params GetVatByCodeParams)
+	// ExportVatByCode VAT by code as PDF or CSV
+	// (GET /vat-by-code/export)
+	ExportVatByCode(c *gin.Context, params ExportVatByCodeParams)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -825,6 +1327,92 @@ func (siw *ServerInterfaceWrapper) ExportBalanceSheet(c *gin.Context) {
 	siw.Handler.ExportBalanceSheet(c, params)
 }
 
+// GetCashFlow operation middleware
+func (siw *ServerInterfaceWrapper) GetCashFlow(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetCashFlowParams
+
+	// ------------- Required query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "from", c.Request.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter from: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Required query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "to", c.Request.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter to: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetCashFlow(c, params)
+}
+
+// ExportCashFlow operation middleware
+func (siw *ServerInterfaceWrapper) ExportCashFlow(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportCashFlowParams
+
+	// ------------- Required query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "from", c.Request.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter from: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Required query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "to", c.Request.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter to: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "format", c.Request.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter format: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "lang" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "lang", c.Request.URL.Query(), &params.Lang, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter lang: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ExportCashFlow(c, params)
+}
+
 // ExportAuditFile operation middleware
 func (siw *ServerInterfaceWrapper) ExportAuditFile(c *gin.Context) {
 
@@ -859,6 +1447,108 @@ func (siw *ServerInterfaceWrapper) ExportAuditFile(c *gin.Context) {
 	}
 
 	siw.Handler.ExportAuditFile(c, id, params)
+}
+
+// GetPartyTotals operation middleware
+func (siw *ServerInterfaceWrapper) GetPartyTotals(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetPartyTotalsParams
+
+	// ------------- Required query parameter "side" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "side", c.Request.URL.Query(), &params.Side, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter side: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Required query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "from", c.Request.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter from: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Required query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "to", c.Request.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter to: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetPartyTotals(c, params)
+}
+
+// ExportPartyTotals operation middleware
+func (siw *ServerInterfaceWrapper) ExportPartyTotals(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportPartyTotalsParams
+
+	// ------------- Required query parameter "side" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "side", c.Request.URL.Query(), &params.Side, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter side: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Required query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "from", c.Request.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter from: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Required query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "to", c.Request.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter to: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "format", c.Request.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter format: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "lang" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "lang", c.Request.URL.Query(), &params.Lang, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter lang: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ExportPartyTotals(c, params)
 }
 
 // GetProfitAndLoss operation middleware
@@ -979,6 +1669,124 @@ func (siw *ServerInterfaceWrapper) ExportProfitAndLoss(c *gin.Context) {
 	siw.Handler.ExportProfitAndLoss(c, params)
 }
 
+// GetRevenueAndCosts operation middleware
+func (siw *ServerInterfaceWrapper) GetRevenueAndCosts(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetRevenueAndCostsParams
+
+	// ------------- Required query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "from", c.Request.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter from: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Required query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "to", c.Request.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter to: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Required query parameter "grain" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "grain", c.Request.URL.Query(), &params.Grain, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter grain: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "compare" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "compare", c.Request.URL.Query(), &params.Compare, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter compare: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetRevenueAndCosts(c, params)
+}
+
+// ExportRevenueAndCosts operation middleware
+func (siw *ServerInterfaceWrapper) ExportRevenueAndCosts(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportRevenueAndCostsParams
+
+	// ------------- Required query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "from", c.Request.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter from: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Required query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "to", c.Request.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter to: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Required query parameter "grain" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "grain", c.Request.URL.Query(), &params.Grain, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter grain: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "compare" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "compare", c.Request.URL.Query(), &params.Compare, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter compare: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "format", c.Request.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter format: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "lang" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "lang", c.Request.URL.Query(), &params.Lang, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter lang: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ExportRevenueAndCosts(c, params)
+}
+
 // GetStockValuation operation middleware
 func (siw *ServerInterfaceWrapper) GetStockValuation(c *gin.Context) {
 
@@ -1049,6 +1857,92 @@ func (siw *ServerInterfaceWrapper) ExportStockValuation(c *gin.Context) {
 	siw.Handler.ExportStockValuation(c, params)
 }
 
+// GetVatByCode operation middleware
+func (siw *ServerInterfaceWrapper) GetVatByCode(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetVatByCodeParams
+
+	// ------------- Required query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "from", c.Request.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter from: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Required query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "to", c.Request.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter to: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetVatByCode(c, params)
+}
+
+// ExportVatByCode operation middleware
+func (siw *ServerInterfaceWrapper) ExportVatByCode(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportVatByCodeParams
+
+	// ------------- Required query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "from", c.Request.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter from: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Required query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "to", c.Request.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter to: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "format", c.Request.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter format: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "lang" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "lang", c.Request.URL.Query(), &params.Lang, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter lang: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ExportVatByCode(c, params)
+}
+
 // GinServerOptions provides options for the Gin server.
 type GinServerOptions struct {
 	BaseURL      string
@@ -1085,6 +1979,14 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/financial-years/:id/auditfile", wrapper.ExportAuditFile)
 	router.GET(options.BaseURL+"/stock-valuation", wrapper.GetStockValuation)
 	router.GET(options.BaseURL+"/stock-valuation/export", wrapper.ExportStockValuation)
+	router.GET(options.BaseURL+"/cash-flow", wrapper.GetCashFlow)
+	router.GET(options.BaseURL+"/cash-flow/export", wrapper.ExportCashFlow)
+	router.GET(options.BaseURL+"/revenue-and-costs", wrapper.GetRevenueAndCosts)
+	router.GET(options.BaseURL+"/revenue-and-costs/export", wrapper.ExportRevenueAndCosts)
+	router.GET(options.BaseURL+"/party-totals", wrapper.GetPartyTotals)
+	router.GET(options.BaseURL+"/party-totals/export", wrapper.ExportPartyTotals)
+	router.GET(options.BaseURL+"/vat-by-code", wrapper.GetVatByCode)
+	router.GET(options.BaseURL+"/vat-by-code/export", wrapper.ExportVatByCode)
 }
 
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
@@ -1092,52 +1994,77 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

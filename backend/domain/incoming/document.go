@@ -462,6 +462,8 @@ type Filter struct {
 	Query      string
 	// Unlimited lists every match instead of the newest 500.
 	Unlimited bool
+	// Limit, above zero, lists at most that many of the newest matches.
+	Limit int
 }
 
 // Repository stores documents; every call runs in the caller's tenant

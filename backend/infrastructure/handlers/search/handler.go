@@ -10,6 +10,7 @@ import (
 
 	gensearch "github.com/adirkuhn/commerceos/api/search"
 	appsearch "github.com/adirkuhn/commerceos/application/search"
+	appsettings "github.com/adirkuhn/commerceos/application/settings"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 )
@@ -35,7 +36,8 @@ func Register(rg gin.IRouter, db *gorm.DB) {
 		repositories.NewSupplierRepo(db),
 		repositories.NewCustomerRepo(db),
 		repositories.NewSalesOrderRepo(db),
-	)
+	).WithFinancial(appsettings.NewModuleGate(db, repositories.NewModuleRepo(db)), repositories.NewJournalRepo(db),
+		repositories.NewIncomingDocumentRepo(db), repositories.NewBankingRepo(db))
 	h := NewHandler(uc)
 	gensearch.RegisterHandlers(rg, h)
 }
@@ -81,5 +83,7 @@ func toGenResult(r appsearch.GlobalSearchResult) *gensearch.GlobalSearchResult {
 	}
 	return &gensearch.GlobalSearchResult{
 		Products: products, Suppliers: suppliers, Customers: customers, SalesOrders: salesOrders,
+		JournalEntries: journalResults(r.JournalEntries), IncomingDocuments: incomingResults(r.IncomingDocuments),
+		BankTransactions: bankResults(r.BankTransactions),
 	}
 }

@@ -33,7 +33,7 @@ import (
 var ErrYearNotFound = periods.ErrYearNotFound
 
 var (
-	ErrRangeInvalid = errs.New("REPORT_RANGE_INVALID", "a report's start date must not be after its end date")
+	ErrRangeInvalid = statements.ErrRangeOrder
 	ErrUnknownSide  = errs.New("AGEING_UNKNOWN_SIDE", "ageing is of debtors or creditors")
 )
 
@@ -86,6 +86,9 @@ type Deps struct {
 	Invoices Invoices
 	Incoming Incoming
 	Codes    Codes
+	// Reports reads VAT movements and party names for the financial
+	// reports.
+	Reports FinancialReports
 	Profile  settingsDomain.CompanyProfileRepository
 	Settings settingsDomain.Repository
 	Outbox   eventrecord.Enqueuer

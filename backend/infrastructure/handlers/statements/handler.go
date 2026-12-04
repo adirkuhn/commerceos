@@ -39,9 +39,17 @@ type Service interface {
 type Handler struct {
 	svc   Service
 	stock StockValuer
+	fin   FinancialService
 }
 
 func NewHandler(svc Service) *Handler { return &Handler{svc: svc} }
+
+// WithFinancial adds the cash flow, revenue and costs, party and VAT by
+// code reports to h.
+func (h *Handler) WithFinancial(f FinancialService) *Handler {
+	h.fin = f
+	return h
+}
 
 // StockValuer is application/stockbooks.
 type StockValuer interface {
@@ -59,13 +67,14 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appstatements.Service
 	ledgerRepo := repositories.NewLedgerRepo(db)
 	return appstatements.NewService(appstatements.Deps{DB: db, Journal: repositories.NewJournalRepo(db), Chart: ledgerRepo,
 		Setup: repositories.NewLedgerSetupRepo(db), Years: repositories.NewPeriodsRepo(db), Invoices: repositories.NewInvoiceRepo(db),
-		Incoming: repositories.NewIncomingDocumentRepo(db), Codes: repositories.NewVATCodeRepo(db),
+		Incoming: repositories.NewIncomingDocumentRepo(db), Codes: repositories.NewVATCodeRepo(db), Reports: repositories.NewFinancialReportsRepo(db),
 		Profile: repositories.NewCompanyProfileRepo(db), Settings: repositories.NewTenantSettingsRepo(db), Outbox: outbox})
 }
 
 // Register mounts the reports API on rg.
 func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer) {
-	Mount(rg, NewHandler(NewService(db, outbox)).WithStock(journalhandler.NewStockBooksService(db, outbox)))
+	svc := NewService(db, outbox)
+	Mount(rg, NewHandler(svc).WithStock(journalhandler.NewStockBooksService(db, outbox)).WithFinancial(svc))
 }
 
 // Mount registers h on rg; every role reads the reports.

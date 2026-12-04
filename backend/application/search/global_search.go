@@ -5,7 +5,10 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/adirkuhn/commerceos/domain/banking"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
+	"github.com/adirkuhn/commerceos/domain/incoming"
+	"github.com/adirkuhn/commerceos/domain/journal"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	suppliersDomain "github.com/adirkuhn/commerceos/domain/suppliers"
@@ -45,6 +48,10 @@ type GlobalSearchResult struct {
 	Suppliers   []suppliersDomain.Supplier
 	Customers   []customersDomain.Customer
 	SalesOrders []omsDomain.SalesOrder
+	// The Financial module's kinds; empty while it is off.
+	JournalEntries    []journal.Entry
+	IncomingDocuments []incoming.Document
+	BankTransactions  []banking.Transaction
 }
 
 // GlobalSearchUseCase composes each domain's own existing search method
@@ -62,6 +69,7 @@ type GlobalSearchUseCase struct {
 	supplierRepo   suppliersDomain.SupplierRepository
 	customerRepo   customersDomain.CustomerRepository
 	salesOrderRepo omsDomain.SalesOrderRepository
+	fin            *financialSearch
 }
 
 func NewGlobalSearchUseCase(
@@ -87,7 +95,11 @@ func (uc *GlobalSearchUseCase) Execute(ctx context.Context, query string, limit 
 	}
 
 	result := &GlobalSearchResult{}
-	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
+	finOn, err := uc.fin.on(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("globalSearch: %w", err)
+	}
+	err = tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
 		products, _, err := uc.productRepo.List(ctx, pmsDomain.ProductFilter{Search: &query, Limit: perModuleLimit})
 		if err != nil {
 			return fmt.Errorf("search products: %w", err)
@@ -111,6 +123,9 @@ func (uc *GlobalSearchUseCase) Execute(ctx context.Context, query string, limit 
 			return fmt.Errorf("search sales orders: %w", err)
 		}
 		result.SalesOrders = salesOrders
+		if finOn {
+			return uc.fin.search(ctx, query, perModuleLimit, result)
+		}
 		return nil
 	})
 	if err != nil {

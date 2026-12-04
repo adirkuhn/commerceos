@@ -243,7 +243,10 @@ func (r *IncomingDocumentRepo) List(ctx context.Context, f incoming.Filter) ([]i
 			OR id IN (SELECT document_id FROM incoming_document_attachments WHERE file_name ILIKE ?)
 			OR id IN (SELECT document_id FROM incoming_document_lines WHERE description ILIKE ?)`, like, like, like, like, like)
 	}
-	if !f.Unlimited {
+	switch {
+	case f.Limit > 0 && (f.Unlimited || f.Limit < incomingListLimit):
+		q = q.Limit(f.Limit)
+	case !f.Unlimited:
 		q = q.Limit(incomingListLimit)
 	}
 	var rows []incomingDocumentModel
