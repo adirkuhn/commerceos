@@ -112,6 +112,7 @@ func (m *memStore) List(context.Context, journal.Filter) ([]journal.Entry, int, 
 }
 
 func (m *memStore) AccountLines(_ context.Context, q journal.AccountQuery) (journal.AccountLedger, error) {
+	m.yearStart = q.YearStart
 	return journal.AccountLedger{Total: len(q.AccountID)}, nil
 }
 
@@ -213,6 +214,26 @@ func TestTrialBalance_passesTheStartOfFromsYear(t *testing.T) {
 	_, err = svc.TrialBalance(shopCtx(), ptr(time.Date(2020, 3, 1, 0, 0, 0, 0, time.UTC)), nil)
 	require.NoError(t, err)
 	assert.Nil(t, store.yearStart)
+}
+
+func TestAccountLines_profitAndLossAccountsStartTheYearAtZero(t *testing.T) {
+	typed := accounts{{ID: "bank", Code: "1100", Type: ledger.LiquidAssets}, {ID: "sales", Code: "8000", Type: ledger.Revenue}}
+	svc, store, _, b := setupBooks(t, typed)
+	b.years = []periods.Year{{ID: "y26", Start: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), End: time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)}}
+	from := ptr(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC))
+
+	_, err := svc.AccountLines(shopCtx(), journal.AccountQuery{AccountID: "sales", From: from})
+	require.NoError(t, err)
+	require.NotNil(t, store.yearStart)
+	assert.Equal(t, time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), *store.yearStart)
+
+	_, err = svc.AccountLines(shopCtx(), journal.AccountQuery{AccountID: "bank", From: from})
+	require.NoError(t, err)
+	assert.Nil(t, store.yearStart, "a balance sheet account carries everything before")
+
+	_, err = svc.AccountLines(shopCtx(), journal.AccountQuery{AccountID: "sales"})
+	require.NoError(t, err)
+	assert.Nil(t, store.yearStart, "without from every line is listed")
 }
 
 func sale() []journal.Line {

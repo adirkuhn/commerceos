@@ -8,6 +8,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/adirkuhn/commerceos/domain/journal"
+	"github.com/adirkuhn/commerceos/domain/ledger"
 	"github.com/adirkuhn/commerceos/domain/periods"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
@@ -150,12 +151,24 @@ func (s *Service) AccountLines(ctx context.Context, q journal.AccountQuery) (jou
 		if err != nil {
 			return err
 		}
-		found := false
-		for _, a := range list {
-			found = found || a.ID == q.AccountID
+		var acc *ledger.Account
+		for i := range list {
+			if list[i].ID == q.AccountID {
+				acc = &list[i]
+			}
 		}
-		if !found {
+		if acc == nil {
 			return journal.ErrUnknownAccount
+		}
+		q.YearStart = nil
+		if q.From != nil && acc.Type.ProfitAndLoss() {
+			ys, err := s.years.Years(ctx)
+			if err != nil {
+				return err
+			}
+			if y := periods.YearOf(ys, *q.From); y != nil {
+				q.YearStart = &y.Start
+			}
 		}
 		out, err = s.reader.AccountLines(ctx, q)
 		return err

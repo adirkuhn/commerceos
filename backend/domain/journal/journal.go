@@ -287,6 +287,10 @@ type AccountQuery struct {
 	AccountID     string
 	From, To      *time.Time
 	Page, PerPage int
+	// YearStart, set for a profit-and-loss account, leaves the lines
+	// before it out of the opening balance: such accounts start each
+	// financial year at zero.
+	YearStart *time.Time
 }
 
 // AccountLedger is a page of an account's lines. OpeningMinor is the

@@ -266,6 +266,13 @@ func TestJournal_AccountLinesAndTrialBalance(t *testing.T) {
 		assert.Equal(t, int64(15520), l.Lines[1].BalanceMinor)
 		assert.Equal(t, journal.KindManual, l.Lines[0].EntryKind)
 
+		// From the year's start on, the opening counts only that year.
+		ys := jday(2, 15)
+		l, err = repo.AccountLines(ctx, journal.AccountQuery{AccountID: c.sales, From: &to, YearStart: &ys})
+		require.NoError(t, err)
+		assert.Equal(t, int64(-2000), l.OpeningMinor, "only the line on or after the year start")
+		assert.Equal(t, int64(-1500), l.ClosingMinor)
+
 		// Page 2 of one line still carries the running balance.
 		l, err = repo.AccountLines(ctx, journal.AccountQuery{AccountID: c.bank, Page: 2, PerPage: 1})
 		require.NoError(t, err)

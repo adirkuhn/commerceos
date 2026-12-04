@@ -348,8 +348,12 @@ func (r *JournalRepo) AccountLines(ctx context.Context, q journal.AccountQuery) 
 	}
 	where, args := "l.ledger_account_id = ?", []any{q.AccountID}
 	if q.From != nil {
+		opening, oargs := "l.ledger_account_id = ? AND e.entry_date < ?", []any{q.AccountID, *q.From}
+		if q.YearStart != nil {
+			opening, oargs = opening+" AND e.entry_date >= ?", append(oargs, *q.YearStart)
+		}
 		if err := tx.Raw(`SELECT COALESCE(SUM(l.amount_minor), 0) FROM journal_lines l JOIN journal_entries e ON e.id = l.entry_id
-			WHERE l.ledger_account_id = ? AND e.entry_date < ?`, q.AccountID, *q.From).Scan(&out.OpeningMinor).Error; err != nil {
+			WHERE `+opening, oargs...).Scan(&out.OpeningMinor).Error; err != nil {
 			return out, notFoundOr("AccountLines opening", err)
 		}
 		where, args = where+" AND e.entry_date >= ?", append(args, *q.From)
