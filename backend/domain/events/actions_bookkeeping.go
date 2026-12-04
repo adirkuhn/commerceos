@@ -32,4 +32,6 @@ var (
 		"A shop marked a quarter's OSS return filed; entity_id is the tenant (data: start_date, end_date, countries, vat_minor_units).")
 	OSSSettingsChanged = defineAction("bookkeeping.oss.settings_changed",
 		"A shop turned its one-stop-shop registration on or off, or changed an EU country's VAT rate; entity_id is the tenant (data: registered; or country, rate_basis_points).")
+	AuditFileExported = defineAction("bookkeeping.auditfile.exported",
+		"A shop downloaded a financial year as an XAF audit file; entity_id is the financial year (data: start_date, end_date, entries).")
 )

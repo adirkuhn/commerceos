@@ -485,3 +485,47 @@ func (r *JournalRepo) carryResult(tx *gorm.DB, out []journal.Balance, yearStart 
 	return append(out, journal.Balance{AccountID: res[0].ID, Code: res[0].Code, Name: res[0].Name, Type: res[0].Type,
 		OpeningMinor: carried.Sum}), nil
 }
+
+// Movements are each account's debits and credits from from through to,
+// leaving out the closing of a financial year and its reversal: what the
+// profit and loss account shows for the period.
+func (r *JournalRepo) Movements(ctx context.Context, from, to time.Time) ([]journal.Balance, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []balanceRow
+	if err := tx.Raw(`SELECT a.id, a.code, a.name, a.type,
+			COALESCE(SUM(l.amount_minor) FILTER (WHERE l.amount_minor > 0), 0) AS debit,
+			COALESCE(-SUM(l.amount_minor) FILTER (WHERE l.amount_minor < 0), 0) AS credit
+		FROM ledger_accounts a
+		JOIN journal_lines l ON l.ledger_account_id = a.id
+		JOIN journal_entries e ON e.id = l.entry_id
+		WHERE e.entry_date BETWEEN ? AND ?
+			AND e.kind <> 'closing'
+			AND NOT EXISTS (SELECT 1 FROM journal_entries c WHERE c.id = e.reverses_entry_id AND c.kind = 'closing')
+		GROUP BY a.id, a.code, a.name, a.type, a.position
+		ORDER BY a.position, a.code`, from, to).Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("journalRepo.Movements: %w", err)
+	}
+	out := make([]journal.Balance, len(rows))
+	for i, m := range rows {
+		out[i] = journal.Balance{AccountID: m.ID, Code: m.Code, Name: m.Name, Type: m.Type, DebitMinor: m.Debit, CreditMinor: m.Credit}
+	}
+	return out, nil
+}
+
+// Between is every entry dated from through to with its lines, oldest
+// first: a financial year for the audit file.
+func (r *JournalRepo) Between(ctx context.Context, from, to time.Time) ([]journal.Entry, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []journalEntryRow
+	if err := tx.Table("journal_entries").Select("journal_entries.*, "+reversedBySQL).
+		Where("entry_date BETWEEN ? AND ?", from, to).Order("entry_date, created_at, id").Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("journalRepo.Between: %w", err)
+	}
+	return r.withLines(tx, rows)
+}

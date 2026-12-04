@@ -826,5 +826,7 @@
   "OSS_RETURN_NOT_OVER": "Uma declaração OSS pode ser enviada quando o trimestre terminar.",
   "OSS_RETURN_ALREADY_FILED": "A declaração OSS deste trimestre já foi enviada.",
   "OSS_INVALID_QUARTER": "Um trimestre OSS começa em 1º de janeiro, abril, julho ou outubro.",
-  "VAT_CODE_NOT_FOUND": "Código de IVA não encontrado."
+  "VAT_CODE_NOT_FOUND": "Código de IVA não encontrado.",
+  "REPORT_RANGE_INVALID": "A data inicial de um relatório não pode ser depois da data final.",
+  "AGEING_UNKNOWN_SIDE": "Escolha contas a receber ou contas a pagar."
 }

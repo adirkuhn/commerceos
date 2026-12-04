@@ -115,6 +115,19 @@ func (s *Scheme) Item(code string) (Item, bool) {
 	return s.items[i], true
 }
 
+// HeadingOf returns the level-2 heading a code falls under (a heading
+// is its own); false for a statement or an unknown code.
+func (s *Scheme) HeadingOf(code string) (Item, bool) {
+	it, ok := s.Item(code)
+	for ok && it.Level > 2 {
+		it, ok = s.Item(it.Parent)
+	}
+	if !ok || it.Level != 2 {
+		return Item{}, false
+	}
+	return it, true
+}
+
 // Headings returns the level-2 headings with their basic sections, in
 // scheme order (balance sheet first).
 func (s *Scheme) Headings() []Heading {

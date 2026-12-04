@@ -826,5 +826,7 @@
   "OSS_RETURN_NOT_OVER": "An OSS return can be filed once its quarter has ended.",
   "OSS_RETURN_ALREADY_FILED": "This quarter's OSS return has been filed already.",
   "OSS_INVALID_QUARTER": "An OSS quarter starts on 1 January, April, July or October.",
-  "VAT_CODE_NOT_FOUND": "VAT code not found."
+  "VAT_CODE_NOT_FOUND": "VAT code not found.",
+  "REPORT_RANGE_INVALID": "A report's start date can't be after its end date.",
+  "AGEING_UNKNOWN_SIDE": "Pick debtors or creditors."
 }

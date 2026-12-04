@@ -460,6 +460,8 @@ type Filter struct {
 	SupplierID string
 	From, To   *time.Time
 	Query      string
+	// Unlimited lists every match instead of the newest 500.
+	Unlimited bool
 }
 
 // Repository stores documents; every call runs in the caller's tenant

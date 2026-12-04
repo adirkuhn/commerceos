@@ -1,0 +1,288 @@
+openapi: 3.0.3
+info:
+  title: CommerceOS Bookkeeping Reports API
+  version: "1.0"
+  description: >
+    Admin-only (JWT). The shop's financial statements, made from its
+    journal: the balance sheet on a date, the profit and loss account of a
+    period, each optionally next to a second column to compare with; the
+    ageing of what customers owe and what the shop owes suppliers; and a
+    financial year as an XAF 3.2 audit file. Every role reads. Needs the
+    Financial module, else 404 MODULE_OFF. Amounts are minor units of the
+    shop's currency; a statement's amounts list one value per column.
+servers:
+  - url: /api/v1
+
+paths:
+  /balance-sheet:
+    get:
+      operationId: getBalanceSheet
+      summary: The balance sheet on date, and on compare when given
+      parameters:
+        - $ref: '#/components/parameters/Date'
+        - $ref: '#/components/parameters/Compare'
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BalanceSheetResponse' }
+
+  /balance-sheet/export:
+    get:
+      operationId: exportBalanceSheet
+      summary: The balance sheet as PDF or CSV
+      parameters:
+        - $ref: '#/components/parameters/Date'
+        - $ref: '#/components/parameters/Compare'
+        - $ref: '#/components/parameters/Format'
+        - $ref: '#/components/parameters/Lang'
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200': { $ref: '#/components/responses/File' }
+
+  /profit-and-loss:
+    get:
+      operationId: getProfitAndLoss
+      summary: The profit and loss account of a period, and of a second one when given
+      description: >
+        A financial year's closing entry is left out: it moves the result
+        to equity, it does not earn or spend.
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/CompareFrom'
+        - $ref: '#/components/parameters/CompareTo'
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProfitAndLossResponse' }
+
+  /profit-and-loss/export:
+    get:
+      operationId: exportProfitAndLoss
+      summary: The profit and loss account as PDF or CSV
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/CompareFrom'
+        - $ref: '#/components/parameters/CompareTo'
+        - $ref: '#/components/parameters/Format'
+        - $ref: '#/components/parameters/Lang'
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200': { $ref: '#/components/responses/File' }
+
+  /ageing:
+    get:
+      operationId: getAgeing
+      summary: What is open per customer or supplier on a date, by the age of the document
+      description: >
+        debtors are issued invoices (less credit notes and payments up to
+        the date), creditors booked purchase invoices and receipts (less
+        payments). Brackets are 0-30, 31-60, 61-90 and over 90 days since
+        the document's date. Documents in another currency than the shop's
+        are left out.
+      parameters:
+        - $ref: '#/components/parameters/Side'
+        - $ref: '#/components/parameters/Date'
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgeingResponse' }
+
+  /ageing/export:
+    get:
+      operationId: exportAgeing
+      summary: The ageing as PDF or CSV
+      parameters:
+        - $ref: '#/components/parameters/Side'
+        - $ref: '#/components/parameters/Date'
+        - $ref: '#/components/parameters/Format'
+        - $ref: '#/components/parameters/Lang'
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200': { $ref: '#/components/responses/File' }
+
+  /financial-years/{id}/auditfile:
+    get:
+      operationId: exportAuditFile
+      summary: The financial year as an XAF 3.2 audit file
+      description: >
+        Company details from the company profile, the chart, the VAT codes,
+        a period per month, the customers and suppliers the year's lines
+        name, the opening balance and every entry of the year grouped in
+        journals (sales, purchases, bank, memorial, opening). Recorded as
+        bookkeeping.auditfile.exported.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Lang'
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: The file; Content-Disposition names it.
+          content:
+            application/xml:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/Error' }
+
+components:
+  parameters:
+    Date: { name: date, in: query, required: true, schema: { type: string, format: date } }
+    Compare: { name: compare, in: query, description: a second date to compare with, schema: { type: string, format: date } }
+    From: { name: from, in: query, required: true, schema: { type: string, format: date } }
+    To: { name: to, in: query, required: true, schema: { type: string, format: date } }
+    CompareFrom: { name: compare_from, in: query, description: start of a second period to compare with (with compare_to), schema: { type: string, format: date } }
+    CompareTo: { name: compare_to, in: query, schema: { type: string, format: date } }
+    Side: { name: side, in: query, required: true, schema: { $ref: '#/components/schemas/AgeingSide' } }
+    Format: { name: format, in: query, schema: { type: string, enum: [csv, pdf], default: pdf } }
+    Lang: { name: lang, in: query, description: the file's language, schema: { type: string, enum: [en, nl, pt-BR], default: nl } }
+
+  responses:
+    Error:
+      description: error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    File:
+      description: The file; Content-Disposition names it.
+      content:
+        application/pdf:
+          schema: { type: string, format: binary }
+        text/csv:
+          schema: { type: string }
+
+  schemas:
+    AccountType:
+      type: string
+      enum: [fixed_assets, current_assets, liquid_assets, equity, provisions, long_term_liabilities, current_liabilities,
+        revenue, cost_of_sales, expenses, financial, taxes]
+
+    StatementRow:
+      type: object
+      required: [account_id, code, name, amounts]
+      properties:
+        account_id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        amounts: { type: array, description: one per column, items: { type: integer, format: int64 } }
+
+    StatementGroup:
+      type: object
+      required: [heading_code, heading_name, rows, totals]
+      properties:
+        heading_code: { type: string, description: the standard chart heading (RGS); empty when the accounts have none }
+        heading_name: { type: string }
+        rows: { type: array, items: { $ref: '#/components/schemas/StatementRow' } }
+        totals: { type: array, items: { type: integer, format: int64 } }
+
+    StatementSection:
+      type: object
+      required: [type, groups, totals]
+      properties:
+        type: { $ref: '#/components/schemas/AccountType' }
+        groups: { type: array, items: { $ref: '#/components/schemas/StatementGroup' } }
+        totals: { type: array, items: { type: integer, format: int64 } }
+
+    BalanceSheet:
+      type: object
+      required: [dates, assets, liabilities, result, total_assets, total_liabilities, balanced]
+      properties:
+        dates: { type: array, items: { type: string, format: date } }
+        assets: { type: array, description: debit balances as positive, items: { $ref: '#/components/schemas/StatementSection' } }
+        liabilities: { type: array, description: equity and liabilities, credit balances as positive, items: { $ref: '#/components/schemas/StatementSection' } }
+        result: { type: array, description: the profit not yet closed into equity, items: { type: integer, format: int64 } }
+        total_assets: { type: array, items: { type: integer, format: int64 } }
+        total_liabilities: { type: array, description: equity, liabilities and result, items: { type: integer, format: int64 } }
+        balanced: { type: boolean }
+
+    BalanceSheetResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/BalanceSheet' }
+
+    Range:
+      type: object
+      required: [from, to]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+
+    ProfitAndLoss:
+      type: object
+      required: [ranges, sections, gross_margin, result]
+      properties:
+        ranges: { type: array, items: { $ref: '#/components/schemas/Range' } }
+        sections:
+          type: array
+          description: revenue and financial income with credits as positive, costs with debits as positive
+          items: { $ref: '#/components/schemas/StatementSection' }
+        gross_margin: { type: array, description: revenue less cost of sales, items: { type: integer, format: int64 } }
+        result: { type: array, description: profit, below zero a loss, items: { type: integer, format: int64 } }
+
+    ProfitAndLossResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/ProfitAndLoss' }
+
+    AgeingSide:
+      type: string
+      enum: [debtors, creditors]
+
+    AgedItem:
+      type: object
+      required: [document_id, document_type, number, date, days, bucket, open_minor]
+      properties:
+        document_id: { type: string, format: uuid }
+        document_type: { type: string, enum: [invoice, incoming_document] }
+        number: { type: string }
+        date: { type: string, format: date }
+        due_date: { type: string, format: date, nullable: true }
+        days: { type: integer, description: days since the document's date }
+        bucket: { type: integer, minimum: 0, maximum: 3 }
+        open_minor: { type: integer, format: int64 }
+
+    PartyAgeing:
+      type: object
+      required: [party_id, name, buckets, total, items]
+      properties:
+        party_id: { type: string, description: the customer or supplier; empty when the document names none }
+        name: { type: string }
+        buckets: { type: array, minItems: 4, maxItems: 4, items: { type: integer, format: int64 } }
+        total: { type: integer, format: int64 }
+        items: { type: array, items: { $ref: '#/components/schemas/AgedItem' } }
+
+    Ageing:
+      type: object
+      required: [side, date, parties, totals, total]
+      properties:
+        side: { $ref: '#/components/schemas/AgeingSide' }
+        date: { type: string, format: date }
+        parties: { type: array, items: { $ref: '#/components/schemas/PartyAgeing' } }
+        totals: { type: array, minItems: 4, maxItems: 4, items: { type: integer, format: int64 } }
+        total: { type: integer, format: int64 }
+
+    AgeingResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Ageing' }
+
+    ErrorResponse:
+      type: object
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }

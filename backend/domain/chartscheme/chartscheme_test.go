@@ -25,6 +25,23 @@ func TestLookup(t *testing.T) {
 	assert.False(t, ok)
 }
 
+func TestHeadingOf(t *testing.T) {
+	s := rgs(t)
+	h, ok := s.HeadingOf("BIvaKouVvp")
+	require.True(t, ok)
+	assert.Equal(t, "BIva", h.Code)
+	assert.Equal(t, 2, h.Level)
+
+	h, ok = s.HeadingOf("BIva")
+	require.True(t, ok, "a heading is its own heading")
+	assert.Equal(t, "BIva", h.Code)
+
+	_, ok = s.HeadingOf("B")
+	assert.False(t, ok, "a statement has no heading")
+	_, ok = s.HeadingOf("nope")
+	assert.False(t, ok)
+}
+
 func TestForCountry(t *testing.T) {
 	require.Len(t, chartscheme.ForCountry("NL"), 1)
 	assert.Empty(t, chartscheme.ForCountry("DE"))

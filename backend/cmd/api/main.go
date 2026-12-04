@@ -58,6 +58,7 @@ import (
 	gensuppliers "github.com/adirkuhn/commerceos/api/suppliers"
 	gentax "github.com/adirkuhn/commerceos/api/tax"
 	gentheme "github.com/adirkuhn/commerceos/api/theme"
+	genstatements "github.com/adirkuhn/commerceos/api/statements"
 	genvatreturn "github.com/adirkuhn/commerceos/api/vatreturn"
 	genweightportions "github.com/adirkuhn/commerceos/api/weightportions"
 	genwhatsapp "github.com/adirkuhn/commerceos/api/whatsapp"
@@ -115,6 +116,7 @@ import (
 	supplierhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/suppliers"
 	taxhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/tax"
 	themehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/theme"
+	statementshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/statements"
 	vatreturnhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/vatreturn"
 	webhookshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/webhooks"
 	weightportionshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/weightportions"
@@ -649,6 +651,19 @@ func main() {
 	}))
 	vatGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
 	vatreturnhandler.Register(vatGroup, db, outboxRepo)
+
+	// The bookkeeping reports -- balance sheet, profit and loss, ageing
+	// and the XAF audit file -- come with Financial too.
+	statementsSpec, err := genstatements.GetSpec()
+	if err != nil {
+		log.Fatalf("statements: load openapi spec: %v", err)
+	}
+	statementsGroup := v1.Group("")
+	statementsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(statementsSpec, &ginmiddleware.Options{
+		SilenceServersWarning: true,
+	}))
+	statementsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
+	statementshandler.Register(statementsGroup, db, outboxRepo)
 
 	assistantGroup := v1.Group("")
 	assistantGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleAssistant))

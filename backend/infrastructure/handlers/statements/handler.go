@@ -1,0 +1,257 @@
+// Package statements serves the bookkeeping reports API (api/statements):
+// the balance sheet, the profit and loss account, the ageing and the XAF
+// audit file, as JSON and as files.
+package statements
+
+import (
+	"context"
+	"errors"
+	"log"
+	"mime"
+	"net/http"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	openapi_types "github.com/oapi-codegen/runtime/types"
+	"gorm.io/gorm"
+
+	genstatements "github.com/adirkuhn/commerceos/api/statements"
+	"github.com/adirkuhn/commerceos/application/eventrecord"
+	appstatements "github.com/adirkuhn/commerceos/application/statements"
+	"github.com/adirkuhn/commerceos/domain/errs"
+	"github.com/adirkuhn/commerceos/domain/periods"
+	"github.com/adirkuhn/commerceos/domain/statements"
+	"github.com/adirkuhn/commerceos/infrastructure/middleware"
+	"github.com/adirkuhn/commerceos/infrastructure/repositories"
+)
+
+// Service is application/statements.
+type Service interface {
+	BalanceSheet(ctx context.Context, date time.Time, compare *time.Time) (statements.BalanceSheet, error)
+	ProfitAndLoss(ctx context.Context, r statements.Range, compare *statements.Range) (statements.ProfitAndLoss, error)
+	Ageing(ctx context.Context, side appstatements.Side, date time.Time) (statements.Ageing, error)
+	AuditFile(ctx context.Context, yearID, lang string) ([]byte, periods.Year, error)
+}
+
+type Handler struct{ svc Service }
+
+func NewHandler(svc Service) *Handler { return &Handler{svc: svc} }
+
+// NewService is the production reports service.
+func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appstatements.Service {
+	ledgerRepo := repositories.NewLedgerRepo(db)
+	return appstatements.NewService(appstatements.Deps{DB: db, Journal: repositories.NewJournalRepo(db), Chart: ledgerRepo,
+		Setup: repositories.NewLedgerSetupRepo(db), Years: repositories.NewPeriodsRepo(db), Invoices: repositories.NewInvoiceRepo(db),
+		Incoming: repositories.NewIncomingDocumentRepo(db), Codes: repositories.NewVATCodeRepo(db),
+		Profile: repositories.NewCompanyProfileRepo(db), Settings: repositories.NewTenantSettingsRepo(db), Outbox: outbox})
+}
+
+// Register mounts the reports API on rg.
+func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer) {
+	Mount(rg, NewHandler(NewService(db, outbox)))
+}
+
+// Mount registers h on rg; every role reads the reports.
+func Mount(rg gin.IRouter, h *Handler) { genstatements.RegisterHandlers(rg, h) }
+
+func fail(c *gin.Context, err error) {
+	var coded *errs.Coded
+	switch {
+	case errors.Is(err, periods.ErrYearNotFound):
+		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
+	case errors.As(err, &coded):
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+	default:
+		log.Printf("statements: %v", err)
+		middleware.Fail(c, http.StatusInternalServerError, "INTERNAL_ERROR", "internal server error")
+	}
+}
+
+func date(t time.Time) openapi_types.Date { return openapi_types.Date{Time: t} }
+
+func dates(in []time.Time) []openapi_types.Date {
+	out := make([]openapi_types.Date, len(in))
+	for i, t := range in {
+		out[i] = date(t)
+	}
+	return out
+}
+
+func amounts(in []int64) []int64 {
+	if in == nil {
+		return []int64{}
+	}
+	return in
+}
+
+func toSections(in []statements.Section) []genstatements.StatementSection {
+	out := make([]genstatements.StatementSection, len(in))
+	for i, s := range in {
+		gs := make([]genstatements.StatementGroup, len(s.Groups))
+		for j, g := range s.Groups {
+			rows := make([]genstatements.StatementRow, len(g.Rows))
+			for k, r := range g.Rows {
+				rows[k] = genstatements.StatementRow{AccountId: uuid(r.AccountID), Code: r.Code, Name: r.Name, Amounts: amounts(r.Amounts)}
+			}
+			gs[j] = genstatements.StatementGroup{HeadingCode: g.Heading.Code, HeadingName: g.Heading.Name, Rows: rows, Totals: amounts(g.Totals)}
+		}
+		out[i] = genstatements.StatementSection{Type: genstatements.AccountType(s.Type), Groups: gs, Totals: amounts(s.Totals)}
+	}
+	return out
+}
+
+func toBalanceSheet(b statements.BalanceSheet) genstatements.BalanceSheet {
+	return genstatements.BalanceSheet{Dates: dates(b.Dates), Assets: toSections(b.Assets), Liabilities: toSections(b.Liabilities),
+		Result: amounts(b.Result), TotalAssets: amounts(b.TotalAssets), TotalLiabilities: amounts(b.TotalLiabilities), Balanced: b.Balanced()}
+}
+
+func toProfitAndLoss(p statements.ProfitAndLoss) genstatements.ProfitAndLoss {
+	ranges := make([]genstatements.Range, len(p.Ranges))
+	for i, r := range p.Ranges {
+		ranges[i] = genstatements.Range{From: date(r.From), To: date(r.To)}
+	}
+	return genstatements.ProfitAndLoss{Ranges: ranges, Sections: toSections(p.Sections), GrossMargin: amounts(p.GrossMargin), Result: amounts(p.Result)}
+}
+
+func toAgeing(side appstatements.Side, a statements.Ageing) genstatements.Ageing {
+	parties := make([]genstatements.PartyAgeing, len(a.Parties))
+	for i, p := range a.Parties {
+		items := make([]genstatements.AgedItem, len(p.Items))
+		for j, it := range p.Items {
+			items[j] = genstatements.AgedItem{DocumentId: uuid(it.DocumentID), DocumentType: genstatements.AgedItemDocumentType(it.DocumentType),
+				Number: it.Number, Date: date(it.Date), Days: it.Days, Bucket: it.Bucket, OpenMinor: it.Open}
+			if it.DueDate != nil {
+				d := date(*it.DueDate)
+				items[j].DueDate = &d
+			}
+		}
+		parties[i] = genstatements.PartyAgeing{PartyId: p.PartyID, Name: p.Name, Buckets: p.Buckets[:], Total: p.Total, Items: items}
+	}
+	return genstatements.Ageing{Side: genstatements.AgeingSide(side), Date: date(a.Date), Parties: parties, Totals: a.Totals[:], Total: a.Total}
+}
+
+func optDate(d *openapi_types.Date) *time.Time {
+	if d == nil {
+		return nil
+	}
+	t := d.Time
+	return &t
+}
+
+func compareRange(from, to *openapi_types.Date) *statements.Range {
+	if from == nil || to == nil {
+		return nil
+	}
+	return &statements.Range{From: from.Time, To: to.Time}
+}
+
+func (h *Handler) GetBalanceSheet(c *gin.Context, params genstatements.GetBalanceSheetParams) {
+	b, err := h.svc.BalanceSheet(c.Request.Context(), params.Date.Time, optDate(params.Compare))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, genstatements.BalanceSheetResponse{Data: toBalanceSheet(b)})
+}
+
+func (h *Handler) GetProfitAndLoss(c *gin.Context, params genstatements.GetProfitAndLossParams) {
+	p, err := h.svc.ProfitAndLoss(c.Request.Context(), statements.Range{From: params.From.Time, To: params.To.Time},
+		compareRange(params.CompareFrom, params.CompareTo))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, genstatements.ProfitAndLossResponse{Data: toProfitAndLoss(p)})
+}
+
+func (h *Handler) GetAgeing(c *gin.Context, params genstatements.GetAgeingParams) {
+	side := appstatements.Side(params.Side)
+	a, err := h.svc.Ageing(c.Request.Context(), side, params.Date.Time)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, genstatements.AgeingResponse{Data: toAgeing(side, a)})
+}
+
+func download(c *gin.Context, name, contentType string, data []byte) {
+	c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
+	c.Header("X-Content-Type-Options", "nosniff")
+	c.Data(http.StatusOK, contentType, data)
+}
+
+func lang(l *string) string {
+	if l == nil {
+		return "nl"
+	}
+	return *l
+}
+
+func str[T ~string](p *T) *string {
+	if p == nil {
+		return nil
+	}
+	s := string(*p)
+	return &s
+}
+
+// file sends a report as CSV or (the default) PDF.
+func file(c *gin.Context, name string, format *string, r report) {
+	var data []byte
+	var err error
+	if format != nil && *format == "csv" {
+		if data, err = r.csv(); err == nil {
+			download(c, name+".csv", "text/csv; charset=utf-8", data)
+			return
+		}
+	} else if data, err = r.pdf(); err == nil {
+		download(c, name+".pdf", "application/pdf", data)
+		return
+	}
+	fail(c, err)
+}
+
+func (h *Handler) ExportBalanceSheet(c *gin.Context, params genstatements.ExportBalanceSheetParams) {
+	b, err := h.svc.BalanceSheet(c.Request.Context(), params.Date.Time, optDate(params.Compare))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	file(c, "balance-sheet-"+params.Date.Format("2006-01-02"), str(params.Format), balanceSheetReport(b, lang(str(params.Lang))))
+}
+
+func (h *Handler) ExportProfitAndLoss(c *gin.Context, params genstatements.ExportProfitAndLossParams) {
+	p, err := h.svc.ProfitAndLoss(c.Request.Context(), statements.Range{From: params.From.Time, To: params.To.Time},
+		compareRange(params.CompareFrom, params.CompareTo))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	file(c, "profit-and-loss-"+params.From.Format("2006-01-02")+"-"+params.To.Format("2006-01-02"), str(params.Format),
+		profitAndLossReport(p, lang(str(params.Lang))))
+}
+
+func (h *Handler) ExportAgeing(c *gin.Context, params genstatements.ExportAgeingParams) {
+	side := appstatements.Side(params.Side)
+	a, err := h.svc.Ageing(c.Request.Context(), side, params.Date.Time)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	file(c, "ageing-"+string(side)+"-"+params.Date.Format("2006-01-02"), str(params.Format), ageingReport(side, a, lang(str(params.Lang))))
+}
+
+func (h *Handler) ExportAuditFile(c *gin.Context, id openapi_types.UUID, params genstatements.ExportAuditFileParams) {
+	data, y, err := h.svc.AuditFile(c.Request.Context(), id.String(), lang(str(params.Lang)))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	download(c, "auditfile-"+y.Start.Format("2006-01-02")+"-"+y.End.Format("2006-01-02")+".xaf", "application/xml", data)
+}
+
+func uuid(s string) openapi_types.UUID {
+	var u openapi_types.UUID
+	_ = u.UnmarshalText([]byte(s))
+	return u
+}

@@ -243,8 +243,11 @@ func (r *IncomingDocumentRepo) List(ctx context.Context, f incoming.Filter) ([]i
 			OR id IN (SELECT document_id FROM incoming_document_attachments WHERE file_name ILIKE ?)
 			OR id IN (SELECT document_id FROM incoming_document_lines WHERE description ILIKE ?)`, like, like, like, like, like)
 	}
+	if !f.Unlimited {
+		q = q.Limit(incomingListLimit)
+	}
 	var rows []incomingDocumentModel
-	if err := q.Order("created_at DESC, id").Limit(incomingListLimit).Find(&rows).Error; err != nil {
+	if err := q.Order("created_at DESC, id").Find(&rows).Error; err != nil {
 		return nil, fmt.Errorf("incomingDocumentRepo.List: %w", err)
 	}
 	return r.load(tx, rows)
