@@ -576,7 +576,7 @@ components:
 
     PostingSourceType:
       type: string
-      enum: [sales_invoice, incoming_document, invoice_payment, incoming_payment, bank_transaction, stock_day]
+      enum: [sales_invoice, incoming_document, invoice_payment, incoming_payment, bank_transaction, stock_day, fixed_asset, asset_depreciation, asset_disposal]
 
     PostingStatus:
       type: object
@@ -638,7 +638,7 @@ components:
         parent_id:
           type: string
           nullable: true
-          description: What the document belongs to -- the invoice or incoming document of a payment, the financial account of a bank transaction.
+          description: What the document belongs to -- the invoice or incoming document of a payment, the financial account of a bank transaction, the fixed asset of a depreciation month.
 
     JournalEntry:
       type: object

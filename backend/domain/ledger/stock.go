@@ -72,6 +72,20 @@ func (s StockSetup) None() bool { return len(s.Assign) == 0 && len(s.Create) == 
 // chart follows RGS (scheme), else to a new account. A role already held
 // keeps its account unless picked otherwise.
 func PlanStockAccounts(chart []Account, picks map[Role]string, scheme, language string) (StockSetup, error) {
+	return planRoleAccounts(stockAccounts, ErrStockAccountUnknown, ErrStockAccountTaken, chart, picks, scheme, language)
+}
+
+// planRoleAccounts works out how chart gets the roles of set it lacks
+// (see PlanStockAccounts); unknown and taken are the refusals of a pick.
+func planRoleAccounts(set []required, unknown, taken error, chart []Account, picks map[Role]string, scheme, language string) (StockSetup, error) {
+	inSet := func(r Role) bool {
+		for _, s := range set {
+			if s.role == r {
+				return true
+			}
+		}
+		return false
+	}
 	out := StockSetup{Assign: map[Role]string{}}
 	byID := map[string]Account{}
 	held := map[Role]string{}
@@ -88,23 +102,23 @@ func PlanStockAccounts(chart []Account, picks map[Role]string, scheme, language 
 		codes[a.Code] = true
 	}
 	for role, id := range picks {
-		if !IsStockRole(role) {
+		if !inSet(role) {
 			continue
 		}
 		a, ok := byID[id]
 		if !ok {
-			return StockSetup{}, ErrStockAccountUnknown
+			return StockSetup{}, unknown
 		}
 		if a.Role != "" && a.Role != role {
-			return StockSetup{}, ErrStockAccountTaken
+			return StockSetup{}, taken
 		}
 	}
 	rgs, _ := chartscheme.Lookup(scheme)
 	used := map[string]bool{}
-	for _, r := range stockAccounts {
+	for _, r := range set {
 		if id, ok := picks[r.role]; ok {
 			if used[id] {
-				return StockSetup{}, ErrStockAccountTaken
+				return StockSetup{}, taken
 			}
 			used[id] = true
 			if held[r.role] != id {

@@ -22,6 +22,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
+	"github.com/adirkuhn/commerceos/domain/assets"
 	"github.com/adirkuhn/commerceos/domain/banking"
 	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/events"
@@ -139,9 +140,12 @@ type Deps struct {
 	VATCodes VATCodes
 	// Stock reads stock movements and goods received; nil keeps stock out
 	// of the books.
-	Stock  Stock
+	Stock Stock
+	// Assets reads fixed assets and their months; nil keeps them out of
+	// the books.
+	Assets Assets
 	Outbox eventrecord.Enqueuer
-	Now      func() time.Time
+	Now    func() time.Time
 }
 
 // Stock reads what the stock books post (repositories.StockBooksRepo).
@@ -161,6 +165,19 @@ type Stock interface {
 	// first is whether documentID is the first booked invoice for that
 	// delivery (by document date, then when it was added).
 	DeliveryReceipt(ctx context.Context, deliveryID, documentID string, since time.Time) (value int64, received, first bool, err error)
+}
+
+// Assets reads what fixed assets post (repositories.FixedAssetRepo).
+type Assets interface {
+	// Get errs with assets.ErrNotFound for an asset deleted or never made.
+	Get(ctx context.Context, id string) (*assets.Asset, error)
+	// Month is the asset and month a depreciation month's id stands for.
+	Month(ctx context.Context, id string) (assetID string, month time.Time, ok bool, err error)
+	// DueMonthIDs records the months written off by asOf and lists them.
+	DueMonthIDs(ctx context.Context, tenantID string, asOf time.Time) ([]string, error)
+	// LineAccount is the account a purchase line was posted on ("" for
+	// suspense) and whether its document is booked.
+	LineAccount(ctx context.Context, line assets.FromLine) (account string, booked bool, err error)
 }
 
 // VATCodes lists the shop's VAT codes (vat.Repository).
@@ -340,8 +357,63 @@ func (s *Service) plan(ctx context.Context, acc posting.Accounts, currency, lang
 		return posting.ForTransaction(*tx, currency, acc)
 	case posting.StockDay:
 		return s.stockDay(ctx, acc, language, id)
+	case posting.FixedAsset, posting.AssetDepreciation, posting.AssetDisposal:
+		return s.assetPlan(ctx, acc, language, t, id)
 	}
 	return nil, posting.ErrUnknownSource
+}
+
+// assetPlan plans a fixed asset's entries: the move off the purchase line
+// once that is booked, each month written off, the disposal. None for an
+// asset deleted, or a month not (or no longer) written off.
+func (s *Service) assetPlan(ctx context.Context, acc posting.Accounts, language string, t posting.SourceType, id string) (*posting.Plan, error) {
+	if s.d.Assets == nil {
+		return nil, nil
+	}
+	assetID, month := id, time.Time{}
+	if t == posting.AssetDepreciation {
+		var ok bool
+		var err error
+		if assetID, month, ok, err = s.d.Assets.Month(ctx, id); err != nil || !ok {
+			return nil, err
+		}
+	}
+	a, err := s.d.Assets.Get(ctx, assetID)
+	if errors.Is(err, assets.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	switch t {
+	case posting.FixedAsset:
+		if a.From == nil {
+			return nil, nil
+		}
+		from, booked, err := s.d.Assets.LineAccount(ctx, *a.From)
+		if err != nil || !booked {
+			return nil, err
+		}
+		if from == "" {
+			from = acc.Suspense
+		}
+		if from == a.AssetAccountID {
+			// the line was booked on the asset account already
+			return nil, nil
+		}
+		return posting.ForAssetPurchase(*a, from, language), nil
+	case posting.AssetDepreciation:
+		m, ok := a.MonthAt(month)
+		if !ok || !a.Written(m, s.d.Now().UTC()) {
+			return nil, nil
+		}
+		return posting.ForDepreciation(*a, m, language), nil
+	}
+	d, ok := a.Disposal()
+	if !ok {
+		return nil, nil
+	}
+	return posting.ForDisposal(*a, d, acc.DisposalResult, language)
 }
 
 // stockDay plans a day's stock entry: none before the shop keeps stock in
@@ -572,7 +644,7 @@ func (s *Service) targets(ctx context.Context, t posting.SourceType, unposted bo
 		if err != nil || setup == nil {
 			return err
 		}
-		all, err := s.d.Index.IDs(ctx, t, false)
+		all, err := s.ids(ctx, t, false)
 		if err != nil {
 			return err
 		}
@@ -582,7 +654,7 @@ func (s *Service) targets(ctx context.Context, t posting.SourceType, unposted bo
 		}
 		want := all
 		if unposted {
-			if want, err = s.d.Index.IDs(ctx, t, true); err != nil {
+			if want, err = s.ids(ctx, t, true); err != nil {
 				return err
 			}
 		}
@@ -604,6 +676,18 @@ func (s *Service) targets(ctx context.Context, t posting.SourceType, unposted bo
 		return nil
 	})
 	return out, err
+}
+
+// ids are the documents of a kind that should be posted; a fixed asset's
+// months are recorded as they come due.
+func (s *Service) ids(ctx context.Context, t posting.SourceType, unposted bool) ([]string, error) {
+	if t != posting.AssetDepreciation {
+		return s.d.Index.IDs(ctx, t, unposted)
+	}
+	if s.d.Assets == nil {
+		return nil, nil
+	}
+	return s.d.Assets.DueMonthIDs(ctx, tenant.IDFromContext(ctx), s.d.Now().UTC())
 }
 
 // RequestCatchUp asks for every document to be posted again, in the

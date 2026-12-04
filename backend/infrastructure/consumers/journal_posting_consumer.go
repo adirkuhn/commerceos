@@ -69,6 +69,12 @@ func sweepUnpostedTransactions(events.EntityAction) postingWork {
 
 func sweepEverything(events.EntityAction) postingWork { return postingWork{all: true} }
 
+// sweepAssets posts every fixed asset entry again: an asset's change
+// can move any of its months.
+func sweepAssets(events.EntityAction) postingWork {
+	return postingWork{sweep: []posting.SourceType{posting.FixedAsset, posting.AssetDepreciation, posting.AssetDisposal}}
+}
+
 // syncReposted syncs the incoming documents the event lists to post again.
 func syncReposted(e events.EntityAction) postingWork {
 	var w postingWork
@@ -100,6 +106,12 @@ var JournalPostingRoutes = map[string]postingRoute{
 	events.IncomingDocumentDeleted.Subject:  syncEntity(posting.IncomingDocument),
 	// Naming a delivery changes what the order's other invoices clear.
 	events.IncomingDocumentDeliverySet.Subject: syncReposted,
+	events.AssetCreated.Subject:                sweepAssets,
+	events.AssetUpdated.Subject:                sweepAssets,
+	events.AssetDeleted.Subject:                sweepAssets,
+	events.AssetDisposed.Subject:               sweepAssets,
+	events.AssetRestored.Subject:         sweepAssets,
+	events.AssetAccountsSetUp.Subject:          sweepAssets,
 	events.IncomingPaymentRecorded.Subject:     syncPayment(posting.IncomingPayment),
 	events.IncomingPaymentDeleted.Subject:      syncPayment(posting.IncomingPayment),
 	events.BankTransactionCreated.Subject:      syncEntity(posting.BankTransaction),

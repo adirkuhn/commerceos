@@ -48,6 +48,8 @@ var postable = map[posting.SourceType]struct{ from, where, order string }{
 	posting.InvoicePayment:   {"invoice_payments d", "d.bank_transaction_id IS NULL", "d.paid_on, d.created_at, d.id"},
 	posting.IncomingPayment:  {"incoming_document_payments d", "d.bank_transaction_id IS NULL", "d.paid_on, d.created_at, d.id"},
 	posting.BankTransaction:  {"bank_transactions d", "TRUE", "d.booking_date, d.created_at, d.id"},
+	posting.FixedAsset:       {"fixed_assets d", "d.deleted_at IS NULL AND d.incoming_document_id IS NOT NULL", "d.purchase_date, d.created_at, d.id"},
+	posting.AssetDisposal:    {"fixed_assets d", "d.deleted_at IS NULL AND d.disposed_on IS NOT NULL", "d.disposed_on, d.created_at, d.id"},
 }
 
 // stockDays are the days with stock movements since the shop keeps stock
@@ -202,11 +204,16 @@ const problemSelect = `SELECT p.id, p.source_type, p.source_id, p.code, p.attemp
 		WHEN 'incoming_payment' THEN (SELECT d.reference FROM incoming_document_payments dp JOIN incoming_documents d ON d.id = dp.document_id WHERE dp.id = p.source_id)
 		WHEN 'bank_transaction' THEN (SELECT t.counterparty_name FROM bank_transactions t WHERE t.id = p.source_id)
 		WHEN 'stock_day' THEN to_char(to_date(left(p.source_id::text, 8), 'YYYYMMDD'), 'DD-MM-YYYY')
+		WHEN 'fixed_asset' THEN (SELECT a.name FROM fixed_assets a WHERE a.id = p.source_id)
+		WHEN 'asset_disposal' THEN (SELECT a.name FROM fixed_assets a WHERE a.id = p.source_id)
+		WHEN 'asset_depreciation' THEN (SELECT a.name || ' ' || to_char(m.month, 'MM-YYYY') FROM fixed_asset_months m
+			JOIN fixed_assets a ON a.id = m.asset_id WHERE m.id = p.source_id)
 	END, '') AS label,
 	COALESCE(CASE p.source_type
 		WHEN 'invoice_payment' THEN (SELECT ip.invoice_id::text FROM invoice_payments ip WHERE ip.id = p.source_id)
 		WHEN 'incoming_payment' THEN (SELECT dp.document_id::text FROM incoming_document_payments dp WHERE dp.id = p.source_id)
 		WHEN 'bank_transaction' THEN (SELECT t.account_id::text FROM bank_transactions t WHERE t.id = p.source_id)
+		WHEN 'asset_depreciation' THEN (SELECT m.asset_id::text FROM fixed_asset_months m WHERE m.id = p.source_id)
 	END, '') AS parent_id
 	FROM posting_problems p`
 

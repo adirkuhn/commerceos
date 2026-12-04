@@ -13,6 +13,7 @@ import (
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
 
+	genassets "github.com/adirkuhn/commerceos/api/assets"
 	genbank "github.com/adirkuhn/commerceos/api/bank"
 	genbolconfirmations "github.com/adirkuhn/commerceos/api/bolconfirmations"
 	genbookkeeping "github.com/adirkuhn/commerceos/api/bookkeeping"
@@ -52,13 +53,13 @@ import (
 	gensearch "github.com/adirkuhn/commerceos/api/search"
 	gensettings "github.com/adirkuhn/commerceos/api/settings"
 	genshipping "github.com/adirkuhn/commerceos/api/shipping"
+	genstatements "github.com/adirkuhn/commerceos/api/statements"
 	genstockexpiry "github.com/adirkuhn/commerceos/api/stockexpiry"
 	genstorefront "github.com/adirkuhn/commerceos/api/storefront"
 	gensupplierissues "github.com/adirkuhn/commerceos/api/supplierissues"
 	gensuppliers "github.com/adirkuhn/commerceos/api/suppliers"
 	gentax "github.com/adirkuhn/commerceos/api/tax"
 	gentheme "github.com/adirkuhn/commerceos/api/theme"
-	genstatements "github.com/adirkuhn/commerceos/api/statements"
 	genvatreturn "github.com/adirkuhn/commerceos/api/vatreturn"
 	genweightportions "github.com/adirkuhn/commerceos/api/weightportions"
 	genwhatsapp "github.com/adirkuhn/commerceos/api/whatsapp"
@@ -69,6 +70,7 @@ import (
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/infrastructure/bankfeeds"
 	emailininfra "github.com/adirkuhn/commerceos/infrastructure/emailin"
+	assetshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/assets"
 	assistanthandler "github.com/adirkuhn/commerceos/infrastructure/handlers/assistant"
 	bankhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/bank"
 	bolconfirmationshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/bolconfirmations"
@@ -110,13 +112,13 @@ import (
 	searchhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/search"
 	settingshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/settings"
 	shippinghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/shipping"
+	statementshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/statements"
 	stockexpiryhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/stockexpiry"
 	storefronthandler "github.com/adirkuhn/commerceos/infrastructure/handlers/storefront"
 	supplierissueshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/supplierissues"
 	supplierhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/suppliers"
 	taxhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/tax"
 	themehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/theme"
-	statementshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/statements"
 	vatreturnhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/vatreturn"
 	webhookshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/webhooks"
 	weightportionshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/weightportions"
@@ -664,6 +666,18 @@ func main() {
 	}))
 	statementsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
 	statementshandler.Register(statementsGroup, db, outboxRepo)
+
+	// Fixed assets come with Financial too.
+	assetsSpec, err := genassets.GetSpec()
+	if err != nil {
+		log.Fatalf("assets: load openapi spec: %v", err)
+	}
+	assetsGroup := v1.Group("")
+	assetsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(assetsSpec, &ginmiddleware.Options{
+		SilenceServersWarning: true,
+	}))
+	assetsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
+	assetshandler.Register(assetsGroup, db, outboxRepo)
 
 	assistantGroup := v1.Group("")
 	assistantGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleAssistant))

@@ -1,0 +1,8 @@
+package: assets
+output: assets.gen.go
+generate:
+  gin-server: true
+  models: true
+  embedded-spec: true
+output-options:
+  skip-prune: true

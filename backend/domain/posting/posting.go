@@ -49,7 +49,8 @@ const (
 // SourceTypes are every kind of document that posts, in the order a
 // catch-up posts them.
 func SourceTypes() []SourceType {
-	return []SourceType{SalesInvoice, IncomingDocument, InvoicePayment, IncomingPayment, BankTransaction, StockDay}
+	return []SourceType{SalesInvoice, IncomingDocument, InvoicePayment, IncomingPayment, BankTransaction, StockDay,
+		FixedAsset, AssetDepreciation, AssetDisposal}
 }
 
 func (t SourceType) Valid() bool {
@@ -67,6 +68,9 @@ type Accounts struct {
 	// Stock are the stock roles' accounts; only needed once the shop keeps
 	// stock in the books.
 	Stock StockAccounts
+	// DisposalResult takes the gain or loss on disposing of a fixed asset;
+	// "" until the shop sets up its fixed asset accounts.
+	DisposalResult string
 }
 
 // AccountsFrom picks the role accounts out of a chart.
@@ -80,7 +84,7 @@ func AccountsFrom(chart []ledger.Account) (Accounts, error) {
 	acc := Accounts{
 		Debtors: by[ledger.RoleDebtors], Creditors: by[ledger.RoleCreditors], VATPayable: by[ledger.RoleVATPayable],
 		InputVAT: by[ledger.RoleInputVAT], Sales: by[ledger.RoleSales], Suspense: by[ledger.RoleSuspense],
-		Stock: StockAccountsFrom(chart),
+		Stock: StockAccountsFrom(chart), DisposalResult: by[ledger.RoleDisposalResult],
 	}
 	for _, id := range []string{acc.Debtors, acc.Creditors, acc.VATPayable, acc.InputVAT, acc.Sales, acc.Suspense} {
 		if id == "" {

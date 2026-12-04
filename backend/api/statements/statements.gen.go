@@ -379,6 +379,45 @@ func (e ExportAuditFileParamsLang) Valid() bool {
 	}
 }
 
+// Defines values for ExportFixedAssetRegisterParamsFormat.
+const (
+	ExportFixedAssetRegisterParamsFormatCsv ExportFixedAssetRegisterParamsFormat = "csv"
+	ExportFixedAssetRegisterParamsFormatPdf ExportFixedAssetRegisterParamsFormat = "pdf"
+)
+
+// Valid indicates whether the value is a known member of the ExportFixedAssetRegisterParamsFormat enum.
+func (e ExportFixedAssetRegisterParamsFormat) Valid() bool {
+	switch e {
+	case ExportFixedAssetRegisterParamsFormatCsv:
+		return true
+	case ExportFixedAssetRegisterParamsFormatPdf:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExportFixedAssetRegisterParamsLang.
+const (
+	ExportFixedAssetRegisterParamsLangEn   ExportFixedAssetRegisterParamsLang = "en"
+	ExportFixedAssetRegisterParamsLangNl   ExportFixedAssetRegisterParamsLang = "nl"
+	ExportFixedAssetRegisterParamsLangPtBR ExportFixedAssetRegisterParamsLang = "pt-BR"
+)
+
+// Valid indicates whether the value is a known member of the ExportFixedAssetRegisterParamsLang enum.
+func (e ExportFixedAssetRegisterParamsLang) Valid() bool {
+	switch e {
+	case ExportFixedAssetRegisterParamsLangEn:
+		return true
+	case ExportFixedAssetRegisterParamsLangNl:
+		return true
+	case ExportFixedAssetRegisterParamsLangPtBR:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExportPartyTotalsParamsFormat.
 const (
 	ExportPartyTotalsParamsFormatCsv ExportPartyTotalsParamsFormat = "csv"
@@ -680,6 +719,49 @@ type ErrorResponse struct {
 	} `json:"error,omitempty"`
 }
 
+// FixedAssetRegister defines model for FixedAssetRegister.
+type FixedAssetRegister struct {
+	From   openapi_types.Date        `json:"from"`
+	Rows   []FixedAssetRegisterRow   `json:"rows"`
+	To     openapi_types.Date        `json:"to"`
+	Totals FixedAssetRegisterAmounts `json:"totals"`
+}
+
+// FixedAssetRegisterAmounts defines model for FixedAssetRegisterAmounts.
+type FixedAssetRegisterAmounts struct {
+	AccumulatedEnd      int64 `json:"accumulated_end"`
+	AccumulatedStart    int64 `json:"accumulated_start"`
+	Additions           int64 `json:"additions"`
+	BookValueEnd        int64 `json:"book_value_end"`
+	CostEnd             int64 `json:"cost_end"`
+	CostStart           int64 `json:"cost_start"`
+	Depreciation        int64 `json:"depreciation"`
+	DisposedAccumulated int64 `json:"disposed_accumulated"`
+	DisposedCost        int64 `json:"disposed_cost"`
+}
+
+// FixedAssetRegisterResponse defines model for FixedAssetRegisterResponse.
+type FixedAssetRegisterResponse struct {
+	Data FixedAssetRegister `json:"data"`
+}
+
+// FixedAssetRegisterRow defines model for FixedAssetRegisterRow.
+type FixedAssetRegisterRow struct {
+	AccumulatedEnd      int64               `json:"accumulated_end"`
+	AccumulatedStart    int64               `json:"accumulated_start"`
+	Additions           int64               `json:"additions"`
+	AssetId             openapi_types.UUID  `json:"asset_id"`
+	BookValueEnd        int64               `json:"book_value_end"`
+	CostEnd             int64               `json:"cost_end"`
+	CostStart           int64               `json:"cost_start"`
+	Depreciation        int64               `json:"depreciation"`
+	DisposedAccumulated int64               `json:"disposed_accumulated"`
+	DisposedCost        int64               `json:"disposed_cost"`
+	DisposedOn          *openapi_types.Date `json:"disposed_on,omitempty"`
+	Name                string              `json:"name"`
+	PurchaseDate        openapi_types.Date  `json:"purchase_date"`
+}
+
 // Grain defines model for Grain.
 type Grain string
 
@@ -967,6 +1049,28 @@ type ExportAuditFileParams struct {
 // ExportAuditFileParamsLang defines parameters for ExportAuditFile.
 type ExportAuditFileParamsLang string
 
+// GetFixedAssetRegisterParams defines parameters for GetFixedAssetRegister.
+type GetFixedAssetRegisterParams struct {
+	From From `form:"from" json:"from"`
+	To   To   `form:"to" json:"to"`
+}
+
+// ExportFixedAssetRegisterParams defines parameters for ExportFixedAssetRegister.
+type ExportFixedAssetRegisterParams struct {
+	From   From                                  `form:"from" json:"from"`
+	To     To                                    `form:"to" json:"to"`
+	Format *ExportFixedAssetRegisterParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+
+	// Lang the file's language
+	Lang *ExportFixedAssetRegisterParamsLang `form:"lang,omitempty" json:"lang,omitempty"`
+}
+
+// ExportFixedAssetRegisterParamsFormat defines parameters for ExportFixedAssetRegister.
+type ExportFixedAssetRegisterParamsFormat string
+
+// ExportFixedAssetRegisterParamsLang defines parameters for ExportFixedAssetRegister.
+type ExportFixedAssetRegisterParamsLang string
+
 // GetPartyTotalsParams defines parameters for GetPartyTotals.
 type GetPartyTotalsParams struct {
 	Side PartySide `form:"side" json:"side"`
@@ -1114,6 +1218,12 @@ type ServerInterface interface {
 	// ExportAuditFile The financial year as an XAF 3.2 audit file
 	// (GET /financial-years/{id}/auditfile)
 	ExportAuditFile(c *gin.Context, id openapi_types.UUID, params ExportAuditFileParams)
+	// GetFixedAssetRegister The fixed asset register over a period
+	// (GET /fixed-asset-register)
+	GetFixedAssetRegister(c *gin.Context, params GetFixedAssetRegisterParams)
+	// ExportFixedAssetRegister The fixed asset register as PDF or CSV
+	// (GET /fixed-asset-register/export)
+	ExportFixedAssetRegister(c *gin.Context, params ExportFixedAssetRegisterParams)
 	// GetPartyTotals Revenue per customer or costs per supplier over a period, without VAT
 	// (GET /party-totals)
 	GetPartyTotals(c *gin.Context, params GetPartyTotalsParams)
@@ -1447,6 +1557,92 @@ func (siw *ServerInterfaceWrapper) ExportAuditFile(c *gin.Context) {
 	}
 
 	siw.Handler.ExportAuditFile(c, id, params)
+}
+
+// GetFixedAssetRegister operation middleware
+func (siw *ServerInterfaceWrapper) GetFixedAssetRegister(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetFixedAssetRegisterParams
+
+	// ------------- Required query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "from", c.Request.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter from: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Required query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "to", c.Request.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter to: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetFixedAssetRegister(c, params)
+}
+
+// ExportFixedAssetRegister operation middleware
+func (siw *ServerInterfaceWrapper) ExportFixedAssetRegister(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportFixedAssetRegisterParams
+
+	// ------------- Required query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "from", c.Request.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter from: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Required query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "to", c.Request.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter to: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "format", c.Request.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter format: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "lang" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "lang", c.Request.URL.Query(), &params.Lang, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter lang: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ExportFixedAssetRegister(c, params)
 }
 
 // GetPartyTotals operation middleware
@@ -1979,6 +2175,8 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/financial-years/:id/auditfile", wrapper.ExportAuditFile)
 	router.GET(options.BaseURL+"/stock-valuation", wrapper.GetStockValuation)
 	router.GET(options.BaseURL+"/stock-valuation/export", wrapper.ExportStockValuation)
+	router.GET(options.BaseURL+"/fixed-asset-register", wrapper.GetFixedAssetRegister)
+	router.GET(options.BaseURL+"/fixed-asset-register/export", wrapper.ExportFixedAssetRegister)
 	router.GET(options.BaseURL+"/cash-flow", wrapper.GetCashFlow)
 	router.GET(options.BaseURL+"/cash-flow/export", wrapper.ExportCashFlow)
 	router.GET(options.BaseURL+"/revenue-and-costs", wrapper.GetRevenueAndCosts)
@@ -1994,77 +2192,84 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"AAD//w==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

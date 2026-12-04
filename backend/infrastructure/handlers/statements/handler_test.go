@@ -98,7 +98,7 @@ func do(t *testing.T, f *fake, path string) *httptest.ResponseRecorder {
 	r := gin.New()
 	g := r.Group("/api/v1")
 	g.Use(middleware.JWT([]byte(secret)))
-	handler.Mount(g, handler.NewHandler(f).WithStock(f).WithFinancial(f))
+	handler.Mount(g, handler.NewHandler(f).WithStock(f).WithFinancial(f).WithAssets(f))
 	req := httptest.NewRequest(http.MethodGet, path, nil)
 	tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, middleware.Claims{UserID: "u-1", TenantID: "t-1", Role: middleware.RoleCustomerUser,
 		RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour))}}).SignedString([]byte(secret))

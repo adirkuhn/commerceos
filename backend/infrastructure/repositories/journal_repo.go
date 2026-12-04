@@ -145,6 +145,7 @@ const reversedBySQL = `(SELECT r.id FROM journal_entries r WHERE r.reverses_entr
 		WHEN 'invoice_payment' THEN (SELECT p.invoice_id::text FROM invoice_payments p WHERE p.id = journal_entries.source_id)
 		WHEN 'incoming_payment' THEN (SELECT p.document_id::text FROM incoming_document_payments p WHERE p.id = journal_entries.source_id)
 		WHEN 'bank_transaction' THEN (SELECT t.account_id::text FROM bank_transactions t WHERE t.id = journal_entries.source_id)
+		WHEN 'asset_depreciation' THEN (SELECT m.asset_id::text FROM fixed_asset_months m WHERE m.id = journal_entries.source_id)
 	END AS source_parent`
 
 func notFoundOr(op string, err error) error {

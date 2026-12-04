@@ -165,6 +165,41 @@ paths:
         default: { $ref: '#/components/responses/Error' }
         '200': { $ref: '#/components/responses/File' }
 
+  /fixed-asset-register:
+    get:
+      operationId: getFixedAssetRegister
+      summary: The fixed asset register over a period
+      description: >
+        Every fixed asset the shop had during the period: its cost at the
+        start or bought within it, what was written off before and in the
+        period, what left with a disposal, and the cost, accumulated
+        depreciation and book value at the end. The end columns add up to
+        the asset and accumulated depreciation accounts when every asset's
+        purchase is in the books.
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FixedAssetRegisterResponse' }
+
+  /fixed-asset-register/export:
+    get:
+      operationId: exportFixedAssetRegister
+      summary: The fixed asset register as PDF or CSV
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Format'
+        - $ref: '#/components/parameters/Lang'
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200': { $ref: '#/components/responses/File' }
+
   /cash-flow:
     get:
       operationId: getCashFlow
@@ -436,6 +471,48 @@ components:
       required: [data]
       properties:
         data: { $ref: '#/components/schemas/StockValuation' }
+
+    FixedAssetRegisterAmounts:
+      type: object
+      required: [cost_start, additions, accumulated_start, depreciation, disposed_cost, disposed_accumulated, cost_end, accumulated_end, book_value_end]
+      properties:
+        cost_start: { type: integer, format: int64 }
+        additions: { type: integer, format: int64 }
+        accumulated_start: { type: integer, format: int64 }
+        depreciation: { type: integer, format: int64 }
+        disposed_cost: { type: integer, format: int64 }
+        disposed_accumulated: { type: integer, format: int64 }
+        cost_end: { type: integer, format: int64 }
+        accumulated_end: { type: integer, format: int64 }
+        book_value_end: { type: integer, format: int64 }
+
+    FixedAssetRegisterRow:
+      allOf:
+        - $ref: '#/components/schemas/FixedAssetRegisterAmounts'
+        - type: object
+          required: [asset_id, name, purchase_date]
+          properties:
+            asset_id: { type: string, format: uuid }
+            name: { type: string }
+            purchase_date: { type: string, format: date }
+            disposed_on: { type: string, format: date, nullable: true }
+
+    FixedAssetRegister:
+      type: object
+      required: [from, to, rows, totals]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        rows:
+          type: array
+          items: { $ref: '#/components/schemas/FixedAssetRegisterRow' }
+        totals: { $ref: '#/components/schemas/FixedAssetRegisterAmounts' }
+
+    FixedAssetRegisterResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/FixedAssetRegister' }
 
     AgeingSide:
       type: string

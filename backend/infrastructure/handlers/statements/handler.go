@@ -37,9 +37,10 @@ type Service interface {
 }
 
 type Handler struct {
-	svc   Service
-	stock StockValuer
-	fin   FinancialService
+	svc    Service
+	stock  StockValuer
+	fin    FinancialService
+	assets AssetRegister
 }
 
 func NewHandler(svc Service) *Handler { return &Handler{svc: svc} }
@@ -74,7 +75,8 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appstatements.Service
 // Register mounts the reports API on rg.
 func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer) {
 	svc := NewService(db, outbox)
-	Mount(rg, NewHandler(svc).WithStock(journalhandler.NewStockBooksService(db, outbox)).WithFinancial(svc))
+	Mount(rg, NewHandler(svc).WithStock(journalhandler.NewStockBooksService(db, outbox)).WithFinancial(svc).
+		WithAssets(NewAssetService(db, outbox)))
 }
 
 // Mount registers h on rg; every role reads the reports.
