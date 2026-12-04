@@ -242,6 +242,7 @@ type fixture struct {
 	index  *index
 	chart  *chart
 	docs   *docs
+	stock  *stockFake
 	outbox *eventrecordtest.Outbox
 }
 
@@ -261,11 +262,12 @@ func setUp(t *testing.T) *fixture {
 		docs: &docs{invoices: map[string]*invoices.Invoice{}, documents: map[string]*incoming.Document{},
 			txs: map[string]*banking.Transaction{}, accounts: map[string]*banking.Summary{},
 			pays: map[string][]banking.LinkedPayment{}, allocs: map[string][]banking.Allocation{}},
+		stock:  &stockFake{moves: map[string][]posting.Movement{}},
 		outbox: &eventrecordtest.Outbox{},
 	}
 	f.svc = postingapp.NewService(postingapp.Deps{
 		DB: mockDB(t), Poster: b, Entries: b, Index: f.index, Chart: f.chart, Setups: f.chart, Settings: shop{},
-		Invoices: f.docs, Documents: docReader{f.docs}, Bank: f.docs, Matches: f.docs, Outbox: f.outbox,
+		Invoices: f.docs, Documents: docReader{f.docs}, Bank: f.docs, Matches: f.docs, Stock: f.stock, Outbox: f.outbox,
 		Now: func() time.Time { return now },
 	})
 	return f

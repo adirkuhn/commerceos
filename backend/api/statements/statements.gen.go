@@ -280,6 +280,45 @@ func (e ExportProfitAndLossParamsLang) Valid() bool {
 	}
 }
 
+// Defines values for ExportStockValuationParamsFormat.
+const (
+	ExportStockValuationParamsFormatCsv ExportStockValuationParamsFormat = "csv"
+	ExportStockValuationParamsFormatPdf ExportStockValuationParamsFormat = "pdf"
+)
+
+// Valid indicates whether the value is a known member of the ExportStockValuationParamsFormat enum.
+func (e ExportStockValuationParamsFormat) Valid() bool {
+	switch e {
+	case ExportStockValuationParamsFormatCsv:
+		return true
+	case ExportStockValuationParamsFormatPdf:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExportStockValuationParamsLang.
+const (
+	ExportStockValuationParamsLangEn   ExportStockValuationParamsLang = "en"
+	ExportStockValuationParamsLangNl   ExportStockValuationParamsLang = "nl"
+	ExportStockValuationParamsLangPtBR ExportStockValuationParamsLang = "pt-BR"
+)
+
+// Valid indicates whether the value is a known member of the ExportStockValuationParamsLang enum.
+func (e ExportStockValuationParamsLang) Valid() bool {
+	switch e {
+	case ExportStockValuationParamsLangEn:
+		return true
+	case ExportStockValuationParamsLangNl:
+		return true
+	case ExportStockValuationParamsLangPtBR:
+		return true
+	default:
+		return false
+	}
+}
+
 // AccountType defines model for AccountType.
 type AccountType string
 
@@ -410,6 +449,33 @@ type StatementSection struct {
 	Type   AccountType      `json:"type"`
 }
 
+// StockValuation defines model for StockValuation.
+type StockValuation struct {
+	Booked     *int64              `json:"booked,omitempty"`
+	Date       openapi_types.Date  `json:"date"`
+	Difference *int64              `json:"difference,omitempty"`
+	Rows       []StockValuationRow `json:"rows"`
+	Total      int64               `json:"total"`
+	Unvalued   int                 `json:"unvalued"`
+}
+
+// StockValuationResponse defines model for StockValuationResponse.
+type StockValuationResponse struct {
+	Data StockValuation `json:"data"`
+}
+
+// StockValuationRow defines model for StockValuationRow.
+type StockValuationRow struct {
+	Name     string             `json:"name"`
+	Quantity int64              `json:"quantity"`
+	SkuCode  string             `json:"sku_code"`
+	SkuId    openapi_types.UUID `json:"sku_id"`
+
+	// UnitCost null without a cost price
+	UnitCost *int64 `json:"unit_cost,omitempty"`
+	Value    int64  `json:"value"`
+}
+
 // Compare defines model for Compare.
 type Compare = openapi_types.Date
 
@@ -527,6 +593,26 @@ type ExportProfitAndLossParamsFormat string
 // ExportProfitAndLossParamsLang defines parameters for ExportProfitAndLoss.
 type ExportProfitAndLossParamsLang string
 
+// GetStockValuationParams defines parameters for GetStockValuation.
+type GetStockValuationParams struct {
+	Date Date `form:"date" json:"date"`
+}
+
+// ExportStockValuationParams defines parameters for ExportStockValuation.
+type ExportStockValuationParams struct {
+	Date   Date                              `form:"date" json:"date"`
+	Format *ExportStockValuationParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+
+	// Lang the file's language
+	Lang *ExportStockValuationParamsLang `form:"lang,omitempty" json:"lang,omitempty"`
+}
+
+// ExportStockValuationParamsFormat defines parameters for ExportStockValuation.
+type ExportStockValuationParamsFormat string
+
+// ExportStockValuationParamsLang defines parameters for ExportStockValuation.
+type ExportStockValuationParamsLang string
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetAgeing What is open per customer or supplier on a date, by the age of the document
@@ -550,6 +636,12 @@ type ServerInterface interface {
 	// ExportProfitAndLoss The profit and loss account as PDF or CSV
 	// (GET /profit-and-loss/export)
 	ExportProfitAndLoss(c *gin.Context, params ExportProfitAndLossParams)
+	// GetStockValuation The stock on hand at the end of a date, at cost, against the stock account
+	// (GET /stock-valuation)
+	GetStockValuation(c *gin.Context, params GetStockValuationParams)
+	// ExportStockValuation The stock valuation as PDF or CSV
+	// (GET /stock-valuation/export)
+	ExportStockValuation(c *gin.Context, params ExportStockValuationParams)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -887,6 +979,76 @@ func (siw *ServerInterfaceWrapper) ExportProfitAndLoss(c *gin.Context) {
 	siw.Handler.ExportProfitAndLoss(c, params)
 }
 
+// GetStockValuation operation middleware
+func (siw *ServerInterfaceWrapper) GetStockValuation(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetStockValuationParams
+
+	// ------------- Required query parameter "date" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "date", c.Request.URL.Query(), &params.Date, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter date: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetStockValuation(c, params)
+}
+
+// ExportStockValuation operation middleware
+func (siw *ServerInterfaceWrapper) ExportStockValuation(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportStockValuationParams
+
+	// ------------- Required query parameter "date" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "date", c.Request.URL.Query(), &params.Date, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter date: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "format", c.Request.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter format: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "lang" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "lang", c.Request.URL.Query(), &params.Lang, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter lang: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ExportStockValuation(c, params)
+}
+
 // GinServerOptions provides options for the Gin server.
 type GinServerOptions struct {
 	BaseURL      string
@@ -921,6 +1083,8 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/ageing", wrapper.GetAgeing)
 	router.GET(options.BaseURL+"/ageing/export", wrapper.ExportAgeing)
 	router.GET(options.BaseURL+"/financial-years/:id/auditfile", wrapper.ExportAuditFile)
+	router.GET(options.BaseURL+"/stock-valuation", wrapper.GetStockValuation)
+	router.GET(options.BaseURL+"/stock-valuation/export", wrapper.ExportStockValuation)
 }
 
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
@@ -928,47 +1092,52 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"16W3Cp2yKRvzXIzXL9n2y/b/AQAA//8=",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

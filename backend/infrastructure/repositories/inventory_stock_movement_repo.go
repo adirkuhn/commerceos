@@ -23,6 +23,8 @@ type stockMovementModel struct {
 	Reason        string
 	OccurredAt    time.Time
 	CreatedAt     time.Time
+
+	ReversesMovementID *string `gorm:"type:uuid"`
 }
 
 func (stockMovementModel) TableName() string { return "stock_movements" }
@@ -56,6 +58,8 @@ func (r *StockMovementRepo) Create(ctx context.Context, mv *invDomain.StockMovem
 		Reason:        mv.Reason,
 		OccurredAt:    mv.OccurredAt,
 		CreatedAt:     mv.CreatedAt,
+
+		ReversesMovementID: mv.ReversesMovementID,
 	}
 	if err := tx.Create(&m).Error; err != nil {
 		return fmt.Errorf("stockMovementRepo.Create: %w", err)
@@ -198,5 +202,7 @@ func toStockMovementDomain(m stockMovementModel) *invDomain.StockMovement {
 		Reason:        m.Reason,
 		OccurredAt:    m.OccurredAt,
 		CreatedAt:     m.CreatedAt,
+
+		ReversesMovementID: m.ReversesMovementID,
 	}
 }

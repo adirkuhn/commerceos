@@ -69,6 +69,11 @@ func sweepUnpostedTransactions(events.EntityAction) postingWork {
 
 func sweepEverything(events.EntityAction) postingWork { return postingWork{all: true} }
 
+// sweepStockDays posts the days whose stock moved since they were posted.
+func sweepStockDays(events.EntityAction) postingWork {
+	return postingWork{sweep: []posting.SourceType{posting.StockDay}, unposted: true}
+}
+
 // JournalPostingRoutes are the events that post documents to the journal.
 var JournalPostingRoutes = map[string]postingRoute{
 	events.InvoiceIssued.Subject:            syncEntity(posting.SalesInvoice),
@@ -94,6 +99,9 @@ var JournalPostingRoutes = map[string]postingRoute{
 	events.BankConnectionSynced.Subject:     sweepUnpostedTransactions,
 	events.ChartSetUp.Subject:               sweepEverything,
 	events.PostingCatchUpRequested.Subject:  sweepEverything,
+	// A stock movement carries no day, so the days moved since their entry
+	// post again; cost frozen on a sale later is caught by the daily run.
+	events.InventoryStockChanged{}.EventName(): sweepStockDays,
 }
 
 // JournalPostingConsumerName is the durable name for one subject.

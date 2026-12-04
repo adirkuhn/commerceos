@@ -137,8 +137,25 @@ type Deps struct {
 	// VATCodes tell which purchase lines' VAT the shop owes itself; nil
 	// books every line's VAT as charged by the supplier.
 	VATCodes VATCodes
-	Outbox   eventrecord.Enqueuer
+	// Stock reads stock movements and goods received; nil keeps stock out
+	// of the books.
+	Stock  Stock
+	Outbox eventrecord.Enqueuer
 	Now      func() time.Time
+}
+
+// Stock reads what the stock books post (repositories.StockBooksRepo).
+type Stock interface {
+	// From is the day the shop keeps stock in the books from; nil when it
+	// does not.
+	From(ctx context.Context) (*time.Time, error)
+	// Movements are a day's stock movements, valued at cost.
+	Movements(ctx context.Context, day time.Time) ([]posting.Movement, error)
+	// Receipt is what the goods of a receiving record's purchase order
+	// were received at from since on: received is false when none were
+	// (then the invoice books as any other), only is false when the order
+	// has more than one invoice.
+	Receipt(ctx context.Context, receivingRecordID string, since time.Time) (value int64, received, only bool, err error)
 }
 
 // VATCodes lists the shop's VAT codes (vat.Repository).
@@ -177,7 +194,7 @@ func NewService(d Deps) *Service {
 // problem reports whether err is about the document or the chart --
 // something the shop fixes -- rather than a failure worth retrying.
 func problem(err error) (string, bool) {
-	for _, p := range []error{posting.ErrForeignCurrency, posting.ErrAccountWithoutLedger, posting.ErrRoleMissing,
+	for _, p := range []error{posting.ErrForeignCurrency, posting.ErrAccountWithoutLedger, posting.ErrRoleMissing, posting.ErrNotADay,
 		journal.ErrUnknownAccount} {
 		if errors.Is(err, p) {
 			code, _, _ := errs.CodeOf(err)
@@ -244,7 +261,7 @@ func (s *Service) sync(ctx context.Context, acc posting.Accounts, t posting.Sour
 	if err != nil {
 		return err
 	}
-	plan, err := s.plan(ctx, acc, shop.Currency(), t, id)
+	plan, err := s.plan(ctx, acc, shop.Currency(), string(shop.Language), t, id)
 	if err != nil {
 		return err
 	}
@@ -274,7 +291,7 @@ func (s *Service) sync(ctx context.Context, acc posting.Accounts, t posting.Sour
 
 // plan reads the document and works out its entry; nil when it should
 // have none (gone, a draft, paid from the bank).
-func (s *Service) plan(ctx context.Context, acc posting.Accounts, currency string, t posting.SourceType, id string) (*posting.Plan, error) {
+func (s *Service) plan(ctx context.Context, acc posting.Accounts, currency, language string, t posting.SourceType, id string) (*posting.Plan, error) {
 	switch t {
 	case posting.SalesInvoice:
 		inv, err := s.invoice(ctx, id)
@@ -291,7 +308,11 @@ func (s *Service) plan(ctx context.Context, acc posting.Accounts, currency strin
 		if err != nil {
 			return nil, err
 		}
-		return posting.ForDocument(documentPlan(doc, self), currency, acc)
+		plan := documentPlan(doc, self)
+		if plan.Receipt, err = s.receipt(ctx, doc, acc); err != nil {
+			return nil, err
+		}
+		return posting.ForDocument(plan, currency, acc)
 	case posting.InvoicePayment:
 		inv, p, err := s.invoicePayment(ctx, id)
 		if err != nil || p == nil || p.BankTransactionID != nil {
@@ -312,8 +333,53 @@ func (s *Service) plan(ctx context.Context, acc posting.Accounts, currency strin
 			return nil, err
 		}
 		return posting.ForTransaction(*tx, currency, acc)
+	case posting.StockDay:
+		return s.stockDay(ctx, acc, language, id)
 	}
 	return nil, posting.ErrUnknownSource
+}
+
+// stockDay plans a day's stock entry: none before the shop keeps stock in
+// the books, or once it stops.
+func (s *Service) stockDay(ctx context.Context, acc posting.Accounts, language, id string) (*posting.Plan, error) {
+	day, err := posting.DayFromID(id)
+	if err != nil || s.d.Stock == nil {
+		return nil, err
+	}
+	from, err := s.d.Stock.From(ctx)
+	if err != nil || from == nil || day.Before(*from) {
+		return nil, err
+	}
+	moves, err := s.d.Stock.Movements(ctx, day)
+	if err != nil {
+		return nil, err
+	}
+	return posting.ForStockDay(day, moves, acc.Stock, language)
+}
+
+// receipt is how a purchase invoice for goods received on a purchase
+// order clears goods received; nil when the shop does not keep stock in
+// the books, the invoice is from before it did, or nothing was received
+// since.
+func (s *Service) receipt(ctx context.Context, doc *incoming.Document, acc posting.Accounts) (*posting.Receipt, error) {
+	if s.d.Stock == nil || doc.ReceivingRecordID == nil {
+		return nil, nil
+	}
+	from, err := s.d.Stock.From(ctx)
+	if err != nil || from == nil || doc.DocumentDate.Before(*from) {
+		return nil, err
+	}
+	value, received, only, err := s.d.Stock.Receipt(ctx, *doc.ReceivingRecordID, *from)
+	if err != nil || !received {
+		return nil, err
+	}
+	r := &posting.Receipt{Value: value, AtInvoice: !only, Goods: map[string]bool{}}
+	for _, a := range []string{acc.Stock.Stock, acc.Stock.CostOfSales} {
+		if a != "" {
+			r.Goods[a] = true
+		}
+	}
+	return r, nil
 }
 
 func (s *Service) invoice(ctx context.Context, id string) (*invoices.Invoice, error) {

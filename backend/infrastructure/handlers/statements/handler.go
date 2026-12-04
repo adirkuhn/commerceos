@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	guuid "github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 	"gorm.io/gorm"
 
@@ -21,6 +22,8 @@ import (
 	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/periods"
 	"github.com/adirkuhn/commerceos/domain/statements"
+	"github.com/adirkuhn/commerceos/domain/stockbooks"
+	journalhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/journal"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 )
@@ -33,9 +36,23 @@ type Service interface {
 	AuditFile(ctx context.Context, yearID, lang string) ([]byte, periods.Year, error)
 }
 
-type Handler struct{ svc Service }
+type Handler struct {
+	svc   Service
+	stock StockValuer
+}
 
 func NewHandler(svc Service) *Handler { return &Handler{svc: svc} }
+
+// StockValuer is application/stockbooks.
+type StockValuer interface {
+	Valuation(ctx context.Context, asOf time.Time) (stockbooks.Valuation, error)
+}
+
+// WithStock adds the stock valuation to h.
+func (h *Handler) WithStock(s StockValuer) *Handler {
+	h.stock = s
+	return h
+}
 
 // NewService is the production reports service.
 func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appstatements.Service {
@@ -48,7 +65,7 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appstatements.Service
 
 // Register mounts the reports API on rg.
 func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer) {
-	Mount(rg, NewHandler(NewService(db, outbox)))
+	Mount(rg, NewHandler(NewService(db, outbox)).WithStock(journalhandler.NewStockBooksService(db, outbox)))
 }
 
 // Mount registers h on rg; every role reads the reports.
@@ -254,4 +271,33 @@ func uuid(s string) openapi_types.UUID {
 	var u openapi_types.UUID
 	_ = u.UnmarshalText([]byte(s))
 	return u
+}
+
+func (h *Handler) GetStockValuation(c *gin.Context, params genstatements.GetStockValuationParams) {
+	v, err := h.stock.Valuation(c.Request.Context(), params.Date.Time)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	out := genstatements.StockValuation{Date: date(v.AsOf), Rows: []genstatements.StockValuationRow{}, Total: v.Total,
+		Unvalued: v.Unvalued, Booked: v.Booked, Difference: v.Difference()}
+	for _, r := range v.Rows {
+		out.Rows = append(out.Rows, genstatements.StockValuationRow{SkuId: uuidFrom(r.SKUID), SkuCode: r.SKUCode, Name: r.Name,
+			Quantity: r.Quantity, UnitCost: r.UnitCost, Value: r.Value()})
+	}
+	c.JSON(http.StatusOK, genstatements.StockValuationResponse{Data: out})
+}
+
+func (h *Handler) ExportStockValuation(c *gin.Context, params genstatements.ExportStockValuationParams) {
+	v, err := h.stock.Valuation(c.Request.Context(), params.Date.Time)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	file(c, "stock-valuation-"+params.Date.Format("2006-01-02"), str(params.Format), stockValuationReport(v, lang(str(params.Lang))))
+}
+
+func uuidFrom(s string) openapi_types.UUID {
+	id, _ := guuid.Parse(s)
+	return id
 }

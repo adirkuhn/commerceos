@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-351 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+353 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -116,6 +116,8 @@ Payload (`events.EntityAction`):
 | `bookkeeping.oss_return.filed` | action | A shop marked a quarter's OSS return filed; entity_id is the tenant (data: start_date, end_date, countries, vat_minor_units). | envelope |
 | `bookkeeping.posting.catch_up_requested` | action | The shop asked for every document to be posted that was not yet; entity_id is the tenant. | envelope |
 | `bookkeeping.posting.failed` | action | A document could not be posted to the journal and waits in the shop's list of posting problems; entity_id is the document (data: source_type, code, attempts). | envelope |
+| `bookkeeping.stock_books.changed` | action | A shop started or stopped keeping its stock value in the books; its stock days are posted again; entity_id is the tenant (data: enabled, from, accounts_created). | envelope |
+| `bookkeeping.stock_opening.posted` | action | A shop posted the value of its stock on hand when it started keeping stock in the books; entity_id is the journal entry (data: date, value_minor_units, skus). | envelope |
 | `bookkeeping.vat_code.created` | action | A shop added a sales VAT code of its own; entity_id is the code (data: rate_basis_points). | envelope |
 | `bookkeeping.vat_codes.seeded` | action | A shop got its country's VAT codes when Invoices was turned on; entity_id is the tenant (data: country, count). | envelope |
 | `bookkeeping.vat_correction.filed` | action | A shop filed a correction (suppletie) of a filed VAT period; its entries leave the open return; entity_id is the correction (data: vat_period_id, entries, payable_euros). | envelope |

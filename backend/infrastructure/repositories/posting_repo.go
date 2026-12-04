@@ -50,7 +50,36 @@ var postable = map[posting.SourceType]struct{ from, where, order string }{
 	posting.BankTransaction:  {"bank_transactions d", "TRUE", "d.booking_date, d.created_at, d.id"},
 }
 
+// stockDays are the days with stock movements since the shop keeps stock
+// in the books, as posting.DayID; unposted narrows to days never posted or
+// moved since their latest entry.
+const stockDays = `SELECT to_char(m.day, 'YYYYMMDD') || '-0000-0000-0000-000000000000' FROM (
+	SELECT (m.occurred_at AT TIME ZONE 'UTC')::date AS day, max(m.created_at) AS moved
+	FROM stock_movements m JOIN bookkeeping_settings s ON s.tenant_id = m.tenant_id
+	WHERE s.stock_from IS NOT NULL AND m.occurred_at >= s.stock_from AND m.type NOT IN ('transfer_in', 'transfer_out')
+	GROUP BY 1) m`
+
+func (r *PostingRepo) stockDayIDs(ctx context.Context, unposted bool) ([]string, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	q := stockDays
+	if unposted {
+		q += ` WHERE NOT EXISTS (SELECT 1 FROM journal_entries j WHERE j.source_type = 'stock_day'
+			AND j.source_id = (to_char(m.day, 'YYYYMMDD') || '-0000-0000-0000-000000000000')::uuid AND j.created_at >= m.moved)`
+	}
+	var ids []string
+	if err := tx.Raw(q + " ORDER BY m.day").Scan(&ids).Error; err != nil {
+		return nil, fmt.Errorf("postingRepo.stockDayIDs: %w", err)
+	}
+	return ids, nil
+}
+
 func (r *PostingRepo) IDs(ctx context.Context, t posting.SourceType, unposted bool) ([]string, error) {
+	if t == posting.StockDay {
+		return r.stockDayIDs(ctx, unposted)
+	}
 	q, ok := postable[t]
 	if !ok {
 		return nil, posting.ErrUnknownSource
@@ -172,6 +201,7 @@ const problemSelect = `SELECT p.id, p.source_type, p.source_id, p.code, p.attemp
 		WHEN 'invoice_payment' THEN (SELECT i.number FROM invoice_payments ip JOIN invoices i ON i.id = ip.invoice_id WHERE ip.id = p.source_id)
 		WHEN 'incoming_payment' THEN (SELECT d.reference FROM incoming_document_payments dp JOIN incoming_documents d ON d.id = dp.document_id WHERE dp.id = p.source_id)
 		WHEN 'bank_transaction' THEN (SELECT t.counterparty_name FROM bank_transactions t WHERE t.id = p.source_id)
+		WHEN 'stock_day' THEN to_char(to_date(left(p.source_id::text, 8), 'YYYYMMDD'), 'DD-MM-YYYY')
 	END, '') AS label,
 	COALESCE(CASE p.source_type
 		WHEN 'invoice_payment' THEN (SELECT ip.invoice_id::text FROM invoice_payments ip WHERE ip.id = p.source_id)

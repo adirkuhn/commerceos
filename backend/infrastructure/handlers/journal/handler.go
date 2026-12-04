@@ -22,6 +22,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/journal"
 	"github.com/adirkuhn/commerceos/domain/ledger"
 	"github.com/adirkuhn/commerceos/domain/periods"
+	"github.com/adirkuhn/commerceos/domain/stockbooks"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 )
@@ -42,6 +43,7 @@ type Handler struct {
 	svc     Service
 	posting Posting
 	periods Periods
+	stock   StockBooks
 }
 
 func NewHandler(svc Service, posting Posting, periods Periods) *Handler {
@@ -56,7 +58,8 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer) {
 	poster := appjournal.NewPoster(repo, ledgerRepo, periodsRepo, outbox)
 	periodsSvc := appperiods.NewService(appperiods.Deps{DB: db, Store: periodsRepo, Poster: poster, Entries: repo, Chart: ledgerRepo,
 		Outbox: outbox})
-	Mount(rg, NewHandler(appjournal.NewService(db, poster, repo, repo, periodsRepo), NewPostingService(db, outbox), periodsSvc))
+	Mount(rg, NewHandler(appjournal.NewService(db, poster, repo, repo, periodsRepo), NewPostingService(db, outbox), periodsSvc).
+		WithStock(NewStockBooksService(db, outbox)))
 }
 
 // Mount registers h on rg: every role reads, only owners and admins post.
@@ -69,7 +72,7 @@ var (
 	notFound = []error{journal.ErrNotFound, journal.ErrUnknownAccount, apposting.ErrProblemNotFound, periods.ErrYearNotFound}
 	conflict = []error{journal.ErrAlreadyReversed, journal.ErrReverseReversal, journal.ErrNotReversible, ledger.ErrNotSetUp,
 		periods.ErrYearClosed, periods.ErrYearOpen, periods.ErrYearNotOver, periods.ErrEarlierYearOpen, periods.ErrLaterYearClosed,
-		periods.ErrVATFiledInYear, periods.ErrNoResultAccount}
+		periods.ErrVATFiledInYear, periods.ErrNoResultAccount, stockbooks.ErrNotOn}
 	forbidden = []error{appperiods.ErrOwnerOnly}
 )
 

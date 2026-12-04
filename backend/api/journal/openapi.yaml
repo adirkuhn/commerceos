@@ -356,6 +356,82 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
 
+  /stock-books:
+    get:
+      operationId: getStockBooks
+      summary: Whether the shop keeps its stock value in the books, and the accounts it uses
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockBooksResponse' }
+    put:
+      operationId: updateStockBooks
+      summary: Start or stop keeping the stock value in the books
+      description: >
+        On: from the date given each day's stock movements post at cost --
+        sales and restocks against cost of sales, purchase order receipts
+        against goods received (cleared by the supplier's invoice, the rest
+        a price difference), write-offs and counts against stock
+        differences. The chart gets the accounts it lacks; accounts names
+        an existing account per role instead. Off: the stock days posted
+        are reversed. Owners and admins. 409 CHART_NOT_SET_UP; 422
+        STOCK_BOOKS_FROM_LOCKED, STOCK_ACCOUNT_UNKNOWN, STOCK_ACCOUNT_HAS_ROLE.
+        Recorded as bookkeeping.stock_books.changed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StockBooksInput' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockBooksResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /stock-books/opening:
+    get:
+      operationId: getStockOpening
+      summary: The stock on hand the day before the start, at cost
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockOpeningResponse' }
+        '409': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: postStockOpening
+      summary: Post the stock on hand at the start against another account
+      description: >
+        A manual entry on the start date: the stock account against
+        counter_account_id. Owners and admins. 409 STOCK_BOOKS_OFF; 422
+        STOCK_OPENING_NOTHING, STOCK_OPENING_COUNTER_ACCOUNT, PERIOD_LOCKED.
+        Recorded as bookkeeping.stock_opening.posted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StockOpeningInput' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '201':
+          description: posted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockOpeningPosted' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
 components:
   responses:
     Error:
@@ -365,6 +441,84 @@ components:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
 
   schemas:
+    StockRole:
+      type: string
+      enum: [stock, goods_received, cost_of_sales, stock_differences, price_differences]
+
+    StockBooksAccount:
+      type: object
+      required: [role]
+      properties:
+        role: { $ref: '#/components/schemas/StockRole' }
+        account_id: { type: string, format: uuid, nullable: true, description: null while the chart has no account for the role }
+        code: { type: string }
+        name: { type: string }
+
+    StockBooks:
+      type: object
+      required: [ledger, enabled, accounts]
+      properties:
+        ledger: { type: boolean, description: false until the chart of accounts is set up }
+        enabled: { type: boolean }
+        from: { type: string, format: date, nullable: true }
+        accounts:
+          type: array
+          items: { $ref: '#/components/schemas/StockBooksAccount' }
+
+    StockBooksResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/StockBooks' }
+
+    StockBooksInput:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+        from: { type: string, format: date, description: required when enabled }
+        accounts:
+          type: object
+          description: an existing account per role, instead of the one the chart has or gets
+          properties:
+            stock: { type: string, format: uuid }
+            goods_received: { type: string, format: uuid }
+            cost_of_sales: { type: string, format: uuid }
+            stock_differences: { type: string, format: uuid }
+            price_differences: { type: string, format: uuid }
+          additionalProperties: false
+
+    StockOpening:
+      type: object
+      required: [date, total, skus, unvalued]
+      properties:
+        date: { type: string, format: date, description: the day the stock is counted (the day before the start) }
+        total: { type: integer, format: int64 }
+        skus: { type: integer, description: SKUs on hand with a cost price }
+        unvalued: { type: integer, description: SKUs on hand without a cost price }
+
+    StockOpeningResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/StockOpening' }
+
+    StockOpeningInput:
+      type: object
+      required: [counter_account_id]
+      properties:
+        counter_account_id: { type: string, format: uuid }
+
+    StockOpeningPosted:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [entry_id]
+          properties:
+            entry_id: { type: string, format: uuid }
+
     JournalEntryKind:
       type: string
       enum: [manual, opening, auto, reversal, closing]
@@ -422,7 +576,7 @@ components:
 
     PostingSourceType:
       type: string
-      enum: [sales_invoice, incoming_document, invoice_payment, incoming_payment, bank_transaction]
+      enum: [sales_invoice, incoming_document, invoice_payment, incoming_payment, bank_transaction, stock_day]
 
     PostingStatus:
       type: object

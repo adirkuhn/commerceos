@@ -21,6 +21,9 @@ type RecordStockMovementInput struct {
 	QuantityDelta int64
 	Reason        string
 	OccurredAt    time.Time
+	// ReversesMovementID names the sale movement a restock puts back, so
+	// the books value the restock at what the sale cost.
+	ReversesMovementID *string
 	// SuppressEvent skips enqueueing inventory.stock.changed for this
 	// movement while still recording it. For reconciliation writes whose
 	// whole purpose is "make CommerceOS match what the source already
@@ -133,6 +136,8 @@ func (uc *RecordStockMovementUseCase) Execute(ctx context.Context, in RecordStoc
 			Reason:        in.Reason,
 			OccurredAt:    in.OccurredAt,
 			CreatedAt:     now,
+
+			ReversesMovementID: in.ReversesMovementID,
 		}
 		if err := uc.movementRepo.Create(ctx, &movement); err != nil {
 			return err

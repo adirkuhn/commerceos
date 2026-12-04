@@ -133,6 +133,38 @@ paths:
               schema: { type: string, format: binary }
         '404': { $ref: '#/components/responses/Error' }
 
+  /stock-valuation:
+    get:
+      operationId: getStockValuation
+      summary: The stock on hand at the end of a date, at cost, against the stock account
+      description: >
+        Each SKU's quantity from its stock movements up to the date, at its
+        cost price that day. booked is the stock account's balance while the
+        shop keeps stock in the books (else null); difference is the value
+        less what is booked -- cost price changes, goods moved without a
+        cost price, stock from before the start without an opening entry.
+      parameters:
+        - $ref: '#/components/parameters/Date'
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockValuationResponse' }
+
+  /stock-valuation/export:
+    get:
+      operationId: exportStockValuation
+      summary: The stock valuation as PDF or CSV
+      parameters:
+        - $ref: '#/components/parameters/Date'
+        - $ref: '#/components/parameters/Format'
+        - $ref: '#/components/parameters/Lang'
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200': { $ref: '#/components/responses/File' }
+
 components:
   parameters:
     Date: { name: date, in: query, required: true, schema: { type: string, format: date } }
@@ -233,6 +265,36 @@ components:
       required: [data]
       properties:
         data: { $ref: '#/components/schemas/ProfitAndLoss' }
+
+    StockValuationRow:
+      type: object
+      required: [sku_id, sku_code, name, quantity, value]
+      properties:
+        sku_id: { type: string, format: uuid }
+        sku_code: { type: string }
+        name: { type: string }
+        quantity: { type: integer, format: int64 }
+        unit_cost: { type: integer, format: int64, nullable: true, description: null without a cost price }
+        value: { type: integer, format: int64 }
+
+    StockValuation:
+      type: object
+      required: [date, rows, total, unvalued]
+      properties:
+        date: { type: string, format: date }
+        rows:
+          type: array
+          items: { $ref: '#/components/schemas/StockValuationRow' }
+        total: { type: integer, format: int64 }
+        unvalued: { type: integer }
+        booked: { type: integer, format: int64, nullable: true }
+        difference: { type: integer, format: int64, nullable: true }
+
+    StockValuationResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/StockValuation' }
 
     AgeingSide:
       type: string

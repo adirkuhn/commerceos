@@ -49,7 +49,7 @@ const (
 // SourceTypes are every kind of document that posts, in the order a
 // catch-up posts them.
 func SourceTypes() []SourceType {
-	return []SourceType{SalesInvoice, IncomingDocument, InvoicePayment, IncomingPayment, BankTransaction}
+	return []SourceType{SalesInvoice, IncomingDocument, InvoicePayment, IncomingPayment, BankTransaction, StockDay}
 }
 
 func (t SourceType) Valid() bool {
@@ -64,6 +64,9 @@ func (t SourceType) Valid() bool {
 // Accounts are the ledger accounts of the roles postings use.
 type Accounts struct {
 	Debtors, Creditors, VATPayable, InputVAT, Sales, Suspense string
+	// Stock are the stock roles' accounts; only needed once the shop keeps
+	// stock in the books.
+	Stock StockAccounts
 }
 
 // AccountsFrom picks the role accounts out of a chart.
@@ -77,6 +80,7 @@ func AccountsFrom(chart []ledger.Account) (Accounts, error) {
 	acc := Accounts{
 		Debtors: by[ledger.RoleDebtors], Creditors: by[ledger.RoleCreditors], VATPayable: by[ledger.RoleVATPayable],
 		InputVAT: by[ledger.RoleInputVAT], Sales: by[ledger.RoleSales], Suspense: by[ledger.RoleSuspense],
+		Stock: StockAccountsFrom(chart),
 	}
 	for _, id := range []string{acc.Debtors, acc.Creditors, acc.VATPayable, acc.InputVAT, acc.Sales, acc.Suspense} {
 		if id == "" {
@@ -311,6 +315,9 @@ type Document struct {
 	PricesIncludeTax bool
 	SupplierID       *string
 	Lines            []DocLine
+	// Receipt is set when the document invoices goods received on a
+	// purchase order and the shop keeps stock in the books.
+	Receipt *Receipt
 }
 
 // ForDocument: each category takes its net cost and each VAT code its
@@ -344,6 +351,12 @@ func ForDocument(doc Document, shopCurrency string, acc Accounts) (*Plan, error)
 		}
 		lines = append(lines, vatLines(ss, acc.InputVAT, 1)...)
 		lines = append(lines, vatLines(ss, acc.VATPayable, -1)...)
+	}
+	if doc.Receipt != nil {
+		var err error
+		if lines, err = clearReceipt(lines, doc.Receipt, acc.Suspense, acc.Stock); err != nil {
+			return nil, err
+		}
 	}
 	lines = append(lines, journal.Line{AccountID: acc.Creditors, AmountMinor: -gross, SupplierID: doc.SupplierID})
 	return finish(doc.Date, doc.Reference, lines), nil

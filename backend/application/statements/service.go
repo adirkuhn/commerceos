@@ -355,6 +355,7 @@ func (s *Service) auditInput(ctx context.Context, year periods.Year, lang string
 	if in.VATCodes, err = s.d.Codes.List(ctx); err != nil {
 		return in, err
 	}
+	//events:none AddDate is date arithmetic; reading the reports writes nothing but the audit file export, which records its event
 	before := year.Start.AddDate(0, 0, -1)
 	opening, err := s.d.Journal.TrialBalance(ctx, nil, &before, nil)
 	if err != nil {

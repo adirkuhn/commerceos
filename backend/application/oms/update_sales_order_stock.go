@@ -118,6 +118,7 @@ func restockLineItems(ctx context.Context, db *gorm.DB, lineItemRepo omsDomain.S
 			if _, err := reverseMovement.Execute(ctx, invapp.RecordStockMovementInput{
 				SKUID: *li.SKUID, WarehouseID: warehouseID, BatchID: l.BatchID, Type: invDomain.MovementTypeAdjustment,
 				QuantityDelta: -l.QuantityDelta, Reason: fmt.Sprintf("sales order %s restocked", orderID), OccurredAt: time.Now(),
+				ReversesMovementID: &l.StockMovementID,
 			}); err != nil {
 				return err
 			}

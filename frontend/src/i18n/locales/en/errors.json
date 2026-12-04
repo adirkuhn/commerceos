@@ -828,5 +828,12 @@
   "OSS_INVALID_QUARTER": "An OSS quarter starts on 1 January, April, July or October.",
   "VAT_CODE_NOT_FOUND": "VAT code not found.",
   "REPORT_RANGE_INVALID": "A report's start date can't be after its end date.",
-  "AGEING_UNKNOWN_SIDE": "Pick debtors or creditors."
+  "AGEING_UNKNOWN_SIDE": "Pick debtors or creditors.",
+  "POSTING_NOT_A_DAY": "That is not a day of stock movements.",
+  "STOCK_ACCOUNT_UNKNOWN": "The account picked for the stock books is not in your chart of accounts.",
+  "STOCK_ACCOUNT_HAS_ROLE": "The account picked for the stock books already has another use.",
+  "STOCK_BOOKS_FROM_LOCKED": "Pick a start date after the locked period.",
+  "STOCK_BOOKS_OFF": "Your shop does not keep its stock value in the books.",
+  "STOCK_OPENING_NOTHING": "There is no stock with a cost price on the start date.",
+  "STOCK_OPENING_COUNTER_ACCOUNT": "Pick the account the opening stock is posted against."
 }

@@ -12,13 +12,14 @@ import (
 
 	appstatements "github.com/adirkuhn/commerceos/application/statements"
 	"github.com/adirkuhn/commerceos/domain/statements"
+	"github.com/adirkuhn/commerceos/domain/stockbooks"
 )
 
 // texts are the reports' labels per file language: a file is a document
 // and follows its own language, not the screen's.
 var texts = map[string]map[string]string{
 	"en": {
-		"balanceSheet": "Balance sheet", "profitAndLoss": "Profit and loss", "debtors": "Ageing of debtors", "creditors": "Ageing of creditors",
+		"stockValuation": "Stock valuation", "sku": "SKU", "unitCost": "Unit cost", "value": "Value", "booked": "Stock account", "difference": "Difference", "unvalued": "Without a cost price", "balanceSheet": "Balance sheet", "profitAndLoss": "Profit and loss", "debtors": "Ageing of debtors", "creditors": "Ageing of creditors",
 		"assets": "Assets", "liabilities": "Equity and liabilities", "result": "Result for the period", "totalAssets": "Total assets",
 		"totalLiabilities": "Total equity and liabilities", "grossMargin": "Gross margin", "netResult": "Net result",
 		"code": "Account", "name": "Name", "total": "Total", "asOf": "As of", "period": "Period", "party": "Customer or supplier",
@@ -29,7 +30,7 @@ var texts = map[string]map[string]string{
 		"b0": "0-30 days", "b1": "31-60 days", "b2": "61-90 days", "b3": "Over 90 days",
 	},
 	"nl": {
-		"balanceSheet": "Balans", "profitAndLoss": "Winst- en verliesrekening", "debtors": "Ouderdomsanalyse debiteuren", "creditors": "Ouderdomsanalyse crediteuren",
+		"stockValuation": "Voorraadwaardering", "sku": "Artikel", "unitCost": "Kostprijs", "value": "Waarde", "booked": "Voorraadrekening", "difference": "Verschil", "unvalued": "Zonder kostprijs", "balanceSheet": "Balans", "profitAndLoss": "Winst- en verliesrekening", "debtors": "Ouderdomsanalyse debiteuren", "creditors": "Ouderdomsanalyse crediteuren",
 		"assets": "Activa", "liabilities": "Passiva", "result": "Resultaat lopend boekjaar", "totalAssets": "Totaal activa",
 		"totalLiabilities": "Totaal passiva", "grossMargin": "Brutomarge", "netResult": "Nettoresultaat",
 		"code": "Rekening", "name": "Naam", "total": "Totaal", "asOf": "Per", "period": "Periode", "party": "Klant of leverancier",
@@ -40,7 +41,7 @@ var texts = map[string]map[string]string{
 		"b0": "0-30 dagen", "b1": "31-60 dagen", "b2": "61-90 dagen", "b3": "Meer dan 90 dagen",
 	},
 	"pt-BR": {
-		"balanceSheet": "Balanço patrimonial", "profitAndLoss": "Demonstração do resultado", "debtors": "Antiguidade de contas a receber", "creditors": "Antiguidade de contas a pagar",
+		"stockValuation": "Avaliação do estoque", "sku": "SKU", "unitCost": "Custo unitário", "value": "Valor", "booked": "Conta de estoque", "difference": "Diferença", "unvalued": "Sem preço de custo", "balanceSheet": "Balanço patrimonial", "profitAndLoss": "Demonstração do resultado", "debtors": "Antiguidade de contas a receber", "creditors": "Antiguidade de contas a pagar",
 		"assets": "Ativo", "liabilities": "Passivo e patrimônio líquido", "result": "Resultado do período", "totalAssets": "Total do ativo",
 		"totalLiabilities": "Total do passivo e patrimônio líquido", "grossMargin": "Margem bruta", "netResult": "Resultado líquido",
 		"code": "Conta", "name": "Nome", "total": "Total", "asOf": "Em", "period": "Período", "party": "Cliente ou fornecedor",
@@ -178,6 +179,28 @@ func ageingReport(side appstatements.Side, a statements.Ageing, lang string) rep
 		}
 	}
 	r.lines = append(r.lines, line{label: l["total"], amounts: append(a.Totals[:len(a.Totals):len(a.Totals)], a.Total), kind: "grand"})
+	return r
+}
+
+// stockValuationReport lists each SKU on hand (code, name and quantity)
+// with its unit cost and value, then the total against the stock account.
+func stockValuationReport(v stockbooks.Valuation, lang string) report {
+	l := labelsFor(lang)
+	r := report{title: l["stockValuation"], subtitle: l["asOf"] + " " + dayText(v.AsOf), lang: lang,
+		columns: []string{l["unitCost"], l["value"]}}
+	for _, row := range v.Rows {
+		label := fmt.Sprintf("%s (%d)", row.Name, row.Quantity)
+		if row.UnitCost == nil {
+			r.lines = append(r.lines, line{code: row.SKUCode, label: label + " - " + l["unvalued"]})
+			continue
+		}
+		r.lines = append(r.lines, line{code: row.SKUCode, label: label, amounts: []int64{*row.UnitCost, row.Value()}})
+	}
+	r.lines = append(r.lines, line{label: l["total"], amounts: []int64{0, v.Total}, kind: "grand"})
+	if v.Booked != nil {
+		r.lines = append(r.lines, line{label: l["booked"], amounts: []int64{0, *v.Booked}, kind: "total"},
+			line{label: l["difference"], amounts: []int64{0, *v.Difference()}, kind: "total"})
+	}
 	return r
 }
 

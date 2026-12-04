@@ -828,5 +828,12 @@
   "OSS_INVALID_QUARTER": "Um trimestre OSS começa em 1º de janeiro, abril, julho ou outubro.",
   "VAT_CODE_NOT_FOUND": "Código de IVA não encontrado.",
   "REPORT_RANGE_INVALID": "A data inicial de um relatório não pode ser depois da data final.",
-  "AGEING_UNKNOWN_SIDE": "Escolha contas a receber ou contas a pagar."
+  "AGEING_UNKNOWN_SIDE": "Escolha contas a receber ou contas a pagar.",
+  "POSTING_NOT_A_DAY": "Isso não é um dia de movimentos de estoque.",
+  "STOCK_ACCOUNT_UNKNOWN": "A conta escolhida para o estoque na contabilidade não está no seu plano de contas.",
+  "STOCK_ACCOUNT_HAS_ROLE": "A conta escolhida para o estoque na contabilidade já tem outro uso.",
+  "STOCK_BOOKS_FROM_LOCKED": "Escolha uma data de início depois do período bloqueado.",
+  "STOCK_BOOKS_OFF": "Sua loja não mantém o valor do estoque na contabilidade.",
+  "STOCK_OPENING_NOTHING": "Não há estoque com preço de custo na data de início.",
+  "STOCK_OPENING_COUNTER_ACCOUNT": "Escolha a conta contra a qual o estoque inicial é lançado."
 }

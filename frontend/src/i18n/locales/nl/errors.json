@@ -828,5 +828,12 @@
   "OSS_INVALID_QUARTER": "Een OSS-kwartaal begint op 1 januari, april, juli of oktober.",
   "VAT_CODE_NOT_FOUND": "Btw-code niet gevonden.",
   "REPORT_RANGE_INVALID": "De begindatum van een rapport kan niet na de einddatum liggen.",
-  "AGEING_UNKNOWN_SIDE": "Kies debiteuren of crediteuren."
+  "AGEING_UNKNOWN_SIDE": "Kies debiteuren of crediteuren.",
+  "POSTING_NOT_A_DAY": "Dat is geen dag met voorraadmutaties.",
+  "STOCK_ACCOUNT_UNKNOWN": "De gekozen rekening voor de voorraadboekingen staat niet in je rekeningschema.",
+  "STOCK_ACCOUNT_HAS_ROLE": "De gekozen rekening voor de voorraadboekingen wordt al voor iets anders gebruikt.",
+  "STOCK_BOOKS_FROM_LOCKED": "Kies een startdatum na de vergrendelde periode.",
+  "STOCK_BOOKS_OFF": "Je winkel houdt de voorraadwaarde niet bij in de boekhouding.",
+  "STOCK_OPENING_NOTHING": "Er is geen voorraad met een kostprijs op de startdatum.",
+  "STOCK_OPENING_COUNTER_ACCOUNT": "Kies de rekening waartegen de beginvoorraad wordt geboekt."
 }

@@ -32,7 +32,8 @@ func NewPostingService(db *gorm.DB, outbox eventrecord.Enqueuer) *apposting.Serv
 		DB: db, Poster: appjournal.NewPoster(journalRepo, ledgerRepo, repositories.NewPeriodsRepo(db), outbox), Entries: journalRepo,
 		Index: repositories.NewPostingRepo(db), Chart: ledgerRepo, Setups: repositories.NewLedgerSetupRepo(db),
 		Settings: repositories.NewTenantSettingsRepo(db), Invoices: repositories.NewInvoiceRepo(db),
-		Documents: repositories.NewIncomingDocumentRepo(db), Bank: bankRepo, Matches: bankRepo, VATCodes: repositories.NewVATCodeRepo(db), Outbox: outbox,
+		Documents: repositories.NewIncomingDocumentRepo(db), Bank: bankRepo, Matches: bankRepo, VATCodes: repositories.NewVATCodeRepo(db),
+		Stock: repositories.NewStockBooksRepo(db), Outbox: outbox,
 	})
 }
 

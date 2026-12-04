@@ -34,6 +34,9 @@ type StockMovement struct {
 	Type          MovementType
 	QuantityDelta int64
 	Reason        string
-	OccurredAt    time.Time
+	// ReversesMovementID is the sale movement a restock puts back; nil for
+	// every other movement.
+	ReversesMovementID *string
+	OccurredAt         time.Time
 	CreatedAt     time.Time
 }
