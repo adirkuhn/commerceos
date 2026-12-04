@@ -7,7 +7,8 @@
     "trialBalance": "Proefbalans",
     "opening": "Beginbalans",
     "periods": "Perioden",
-    "vat": "Btw"
+    "vat": "Btw",
+    "reports": "Rapporten"
   },
   "loadFailed": "Boekhouding laden mislukt",
   "noChart": "Je boekhouding boekt op de grootboekrekeningen van je rekeningschema. Richt dat eerst in.",
@@ -313,6 +314,73 @@
       "saveFailed": "Opslaan is niet gelukt.",
       "fileTitle": "OSS-aangifte markeren als ingediend?",
       "fileIntro": "Dien de OSS-aangifte eerst in bij de Belastingdienst. De bedragen worden bewaard zoals ingediend."
+    }
+  },
+  "reports": {
+    "sub": {
+      "balance": "Balans",
+      "profit": "Winst en verlies",
+      "debtors": "Debiteuren",
+      "creditors": "Crediteuren",
+      "auditfile": "Auditfile"
+    },
+    "docLang": "Taal van het bestand",
+    "compare": "Vergelijken",
+    "compareDate": "Vergelijken met",
+    "asOf": "Per",
+    "balanceIntro": "Wat het bedrijf bezit en verschuldigd is op een datum. Het resultaat dat nog niet naar het eigen vermogen is geboekt, staat op een eigen regel.",
+    "profitIntro": "Wat het bedrijf in een periode verdiende en uitgaf. De afsluitboeking van een jaar telt niet mee.",
+    "debtorsIntro": "Wat klanten op een datum nog moeten betalen, naar ouderdom van de factuur.",
+    "creditorsIntro": "Wat je leveranciers op een datum nog moet betalen, naar ouderdom van de inkoop.",
+    "auditIntro": "Download een boekjaar als XAF-auditfile voor je accountant of de Belastingdienst.",
+    "assets": "Activa",
+    "liabilities": "Passiva",
+    "result": "Resultaat nog niet afgesloten",
+    "totalAssets": "Totaal activa",
+    "totalLiabilities": "Totaal passiva",
+    "sectionTotal": "Totaal {{name}}",
+    "grossMargin": "Brutomarge",
+    "netResult": "Nettoresultaat",
+    "balanced": "Activa en passiva zijn gelijk.",
+    "unbalanced": "Activa en passiva verschillen: controleer de proefbalans.",
+    "empty": "In deze periode is niets geboekt.",
+    "nothingOpen": "Niets open op deze datum.",
+    "total": "Totaal",
+    "noParty": "Geen klant of leverancier",
+    "noNumber": "Geen nummer",
+    "party": {
+      "debtors": "Klant",
+      "creditors": "Leverancier"
+    },
+    "bucket": {
+      "0": "0–30 dagen",
+      "1": "31–60 dagen",
+      "2": "61–90 dagen",
+      "3": "Meer dan 90 dagen"
+    },
+    "due": "vervalt {{date}}",
+    "days_one": "{{count}} dag",
+    "days_other": "{{count}} dagen",
+    "downloadXaf": "XAF downloaden",
+    "noYears": "Nog geen boekjaren.",
+    "year": {
+      "open": "Open",
+      "closed": "Afgesloten"
+    },
+    "exportFailed": "Het bestand kon niet worden gedownload",
+    "type": {
+      "fixed_assets": "Vaste activa",
+      "current_assets": "Vlottende activa",
+      "liquid_assets": "Liquide middelen",
+      "equity": "Eigen vermogen",
+      "provisions": "Voorzieningen",
+      "long_term_liabilities": "Langlopende schulden",
+      "current_liabilities": "Kortlopende schulden",
+      "revenue": "Omzet",
+      "cost_of_sales": "Kostprijs van de omzet",
+      "expenses": "Bedrijfskosten",
+      "financial": "Financiële baten en lasten",
+      "taxes": "Belastingen"
     }
   }
 }

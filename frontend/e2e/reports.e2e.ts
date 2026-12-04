@@ -1,0 +1,145 @@
+import { randomUUID } from 'node:crypto'
+import type { Page, Route } from '@playwright/test'
+import { test, expect, api, mintToken, API_BASE_URL } from './fixtures'
+
+// Bookkeeping reports. The local shop keeps no chart of accounts or
+// entries, so the screens run against a stand-in: a balance sheet with a
+// comparison, a profit and loss account, the debtors' ageing and the
+// audit file download. The real backend is then asked, without writing
+// anything, that its report routes answer and tie up.
+type Mod = { id: string; enabled: boolean }
+
+const API_ORIGIN = new URL(API_BASE_URL).origin
+const BANK = '11111111-1111-4111-8111-111111111111'
+const CAP = '22222222-2222-4222-8222-222222222222'
+const YEAR = '33333333-3333-4333-8333-333333333333'
+const CHART = [
+  { id: BANK, code: '1100', name: 'Bank', type: 'liquid_assets', taxonomy: '', role: 'bank' },
+  { id: CAP, code: '0500', name: 'Capital', type: 'equity', taxonomy: '', role: '' },
+]
+
+const json = (route: Route, status: number, body: unknown) => route.fulfill({
+  status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' }, body: JSON.stringify(body),
+})
+
+const section = (type: string, id: string, code: string, name: string, amounts: number[]) => ({
+  type, totals: amounts, groups: [{ heading_code: '', heading_name: '', totals: amounts, rows: [{ account_id: id, code, name, amounts }] }],
+})
+
+async function standIn(page: Page) {
+  const seen = { compare: '', exports: [] as string[] }
+  await page.route(url => url.origin === API_ORIGIN && url.pathname.endsWith('/settings/modules'), async route => {
+    if (route.request().method() !== 'GET') return route.continue()
+    const response = await route.fetch()
+    const body = await response.json()
+    body.data = body.data.map((m: Mod) => (m.id === 'financial' ? { ...m, enabled: true } : m))
+    await route.fulfill({ response, json: body, headers: { ...response.headers(), 'access-control-allow-origin': '*' } })
+  })
+  await page.route(url => url.origin === API_ORIGIN && url.pathname.endsWith('/ledger-accounts'), route => json(route, 200, { data: CHART, error: null }))
+  await page.route(url => url.origin === API_ORIGIN && /\/(balance-sheet|profit-and-loss|ageing|periods|financial-years|posting-)/.test(url.pathname), async route => {
+    const url = new URL(route.request().url())
+    const path = url.pathname
+    const file = (name: string, type: string) => {
+      seen.exports.push(`${path.split('/').slice(-2).join('/')}?${url.searchParams}`)
+      return route.fulfill({ status: 200, headers: { 'content-type': type, 'content-disposition': `attachment; filename="${name}"`,
+        'access-control-allow-origin': '*', 'access-control-expose-headers': 'Content-Disposition' }, body: 'x' })
+    }
+    if (path.endsWith('/export')) return file('report.csv', 'text/csv')
+    if (path.endsWith('/auditfile')) return file('auditfile.xaf', 'application/xml')
+    if (path.endsWith('/balance-sheet')) {
+      const compare = url.searchParams.get('compare')
+      seen.compare = compare ?? ''
+      const cols = compare ? [url.searchParams.get('date')!, compare] : [url.searchParams.get('date')!]
+      const v = (a: number, b: number) => (compare ? [a, b] : [a])
+      return json(route, 200, { data: { dates: cols, assets: [section('liquid_assets', BANK, '1100', 'Bank', v(150000, 100000))],
+        liabilities: [section('equity', CAP, '0500', 'Capital', v(100000, 100000))], result: v(50000, 0),
+        total_assets: v(150000, 100000), total_liabilities: v(150000, 100000), balanced: true }, error: null })
+    }
+    if (path.endsWith('/profit-and-loss')) {
+      return json(route, 200, { data: { ranges: [{ from: url.searchParams.get('from'), to: url.searchParams.get('to') }],
+        sections: [section('revenue', CAP, '8000', 'Sales', [80000])], gross_margin: [80000], result: [80000] }, error: null })
+    }
+    if (path.endsWith('/ageing')) {
+      return json(route, 200, { data: { side: 'debtors', date: url.searchParams.get('date'), total: 12100, totals: [0, 12100, 0, 0],
+        parties: [{ party_id: 'c1', name: 'Jan Voorbeeld', buckets: [0, 12100, 0, 0], total: 12100, items: [
+          { document_id: randomUUID(), document_type: 'invoice', number: '2026-0001', date: '2026-05-01', due_date: '2026-05-15', days: 45, bucket: 1, open_minor: 12100 },
+        ] }] }, error: null })
+    }
+    if (path.endsWith('/periods')) {
+      return json(route, 200, { data: { years: [{ id: YEAR, start_date: '2026-01-01', end_date: '2026-12-31', status: 'open', closable: false, reopenable: false }],
+        vat_periods: [], vat_frequency: 'quarter', lock: {} }, error: null })
+    }
+    if (path.endsWith('/posting-status')) return json(route, 200, { data: { ledger: true, moneybird_auto_sync: false, problems: 0 }, error: null })
+    if (path.endsWith('/posting-problems')) return json(route, 200, { data: [], error: null })
+    return json(route, 200, { data: null, error: null })
+  })
+  return seen
+}
+
+test.describe('reports', () => {
+  test('shows the balance sheet, profit and loss and ageing, and downloads them', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('commerceos.amounts', 'visible'))
+    const seen = await standIn(page)
+    await page.goto('/bookkeeping/reports')
+    await expect(page.getByRole('heading', { name: 'Bookkeeping' })).toBeVisible()
+    await expect(page.getByText('Cash and bank')).toBeVisible()
+    await expect(page.getByText('Result not yet closed')).toBeVisible()
+    await expect(page.getByRole('status')).toContainText('Assets equal equity and liabilities.')
+
+    await page.getByLabel('Compare').check()
+    await expect.poll(() => seen.compare).toMatch(/-12-31$/)
+    await expect(page.getByRole('columnheader')).toHaveCount(4)
+    await page.screenshot({ path: 'e2e-screenshots/reports-balance.png', fullPage: true })
+    await page.getByLabel('File language').selectOption('en')
+    await page.getByRole('button', { name: 'CSV' }).click()
+    await expect.poll(() => seen.exports.at(-1)).toContain('format=csv')
+    expect(seen.exports.at(-1)).toContain('lang=en')
+
+    await page.getByRole('button', { name: 'Profit and loss' }).click()
+    await expect(page).toHaveURL(/\/bookkeeping\/reports\/profit$/)
+    await expect(page.getByTestId('report-net-result')).toContainText('800.00')
+
+    await page.getByRole('button', { name: 'Debtors' }).click()
+    await page.getByRole('button', { name: /Jan Voorbeeld/ }).click()
+    await expect(page.getByRole('button', { name: '2026-0001' })).toBeVisible()
+    await expect(page.getByTestId('ageing-totals')).toContainText('121.00')
+    await page.screenshot({ path: 'e2e-screenshots/reports-ageing.png', fullPage: true })
+
+    await page.getByRole('button', { name: 'Audit file' }).click()
+    await page.getByRole('button', { name: 'Download XAF' }).click()
+    await expect.poll(() => seen.exports.at(-1)).toContain(`${YEAR}/auditfile`)
+  })
+
+  test('the real report API answers, ties up and changes nothing', async ({ request }) => {
+    const token = mintToken()
+    const mods = await api<Mod[]>(request, token, '/settings/modules', { method: 'GET' })
+    const wasOn = mods.find(m => m.id === 'financial')?.enabled ?? false
+    if (!wasOn) await api(request, token, '/settings/modules/financial', { method: 'PUT', body: { enabled: true } })
+    try {
+      const reader = mintToken('customer_user')
+      const bs = await api<{ balanced: boolean; dates: string[] }>(request, reader, '/balance-sheet?date=2026-12-31&compare=2025-12-31', { method: 'GET' })
+      expect(bs.balanced).toBe(true)
+      expect(bs.dates).toEqual(['2026-12-31', '2025-12-31'])
+      const pl = await api<{ result: number[] }>(request, reader, '/profit-and-loss?from=2026-01-01&to=2026-12-31', { method: 'GET' })
+      expect(pl.result).toHaveLength(1)
+      for (const side of ['debtors', 'creditors']) {
+        const a = await api<{ totals: number[]; total: number }>(request, reader, `/ageing?side=${side}&date=2026-12-31`, { method: 'GET' })
+        expect(a.totals.reduce((s, v) => s + v, 0)).toBe(a.total)
+      }
+
+      const csv = await request.fetch(`${API_BASE_URL}/balance-sheet/export?date=2026-12-31&format=csv&lang=en`, { headers: { Authorization: `Bearer ${reader}` } })
+      expect(csv.status()).toBe(200)
+      expect(await csv.text()).toContain('Balance sheet')
+
+      const bad = await request.fetch(`${API_BASE_URL}/profit-and-loss?from=2026-02-01&to=2026-01-01`, { headers: { Authorization: `Bearer ${reader}` } })
+      expect(bad.status()).toBe(422)
+      expect((await bad.json()).error.code).toBe('REPORT_RANGE_INVALID')
+
+      const missing = await request.fetch(`${API_BASE_URL}/financial-years/${randomUUID()}/auditfile`, { headers: { Authorization: `Bearer ${reader}` } })
+      expect(missing.status()).toBe(404)
+      expect((await missing.json()).error.code).toBe('FINANCIAL_YEAR_NOT_FOUND')
+    } finally {
+      if (!wasOn) await api(request, mintToken(), '/settings/modules/financial', { method: 'PUT', body: { enabled: false } })
+    }
+  })
+})

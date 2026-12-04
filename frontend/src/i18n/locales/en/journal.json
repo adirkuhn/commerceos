@@ -7,7 +7,8 @@
     "trialBalance": "Trial balance",
     "opening": "Opening balance",
     "periods": "Periods",
-    "vat": "VAT"
+    "vat": "VAT",
+    "reports": "Reports"
   },
   "loadFailed": "Could not load the bookkeeping",
   "noChart": "Your bookkeeping posts to the ledger accounts of your chart of accounts. Set it up first.",
@@ -313,6 +314,73 @@
       "saveFailed": "Could not save.",
       "fileTitle": "Mark the OSS return filed?",
       "fileIntro": "File the OSS return with the tax office first. Its amounts are kept as filed."
+    }
+  },
+  "reports": {
+    "sub": {
+      "balance": "Balance sheet",
+      "profit": "Profit and loss",
+      "debtors": "Debtors",
+      "creditors": "Creditors",
+      "auditfile": "Audit file"
+    },
+    "docLang": "File language",
+    "compare": "Compare",
+    "compareDate": "Compare with",
+    "asOf": "On",
+    "balanceIntro": "What the business owns and owes on a date. The result not yet closed into equity shows on its own line.",
+    "profitIntro": "What the business earned and spent in a period. A year's closing entry is left out.",
+    "debtorsIntro": "What customers still owe on a date, by how old the invoice is.",
+    "creditorsIntro": "What you still owe suppliers on a date, by how old the purchase is.",
+    "auditIntro": "Download a financial year as an XAF audit file to give to your accountant or the tax office.",
+    "assets": "Assets",
+    "liabilities": "Equity and liabilities",
+    "result": "Result not yet closed",
+    "totalAssets": "Total assets",
+    "totalLiabilities": "Total equity and liabilities",
+    "sectionTotal": "Total {{name}}",
+    "grossMargin": "Gross margin",
+    "netResult": "Net result",
+    "balanced": "Assets equal equity and liabilities.",
+    "unbalanced": "Assets and liabilities differ: check the trial balance.",
+    "empty": "Nothing was booked in this period.",
+    "nothingOpen": "Nothing open on this date.",
+    "total": "Total",
+    "noParty": "No customer or supplier",
+    "noNumber": "No number",
+    "party": {
+      "debtors": "Customer",
+      "creditors": "Supplier"
+    },
+    "bucket": {
+      "0": "0–30 days",
+      "1": "31–60 days",
+      "2": "61–90 days",
+      "3": "Over 90 days"
+    },
+    "due": "due {{date}}",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "downloadXaf": "Download XAF",
+    "noYears": "No financial years yet.",
+    "year": {
+      "open": "Open",
+      "closed": "Closed"
+    },
+    "exportFailed": "Could not download the file",
+    "type": {
+      "fixed_assets": "Fixed assets",
+      "current_assets": "Current assets",
+      "liquid_assets": "Cash and bank",
+      "equity": "Equity",
+      "provisions": "Provisions",
+      "long_term_liabilities": "Long-term liabilities",
+      "current_liabilities": "Current liabilities",
+      "revenue": "Revenue",
+      "cost_of_sales": "Cost of sales",
+      "expenses": "Expenses",
+      "financial": "Financial income and expenses",
+      "taxes": "Taxes"
     }
   }
 }

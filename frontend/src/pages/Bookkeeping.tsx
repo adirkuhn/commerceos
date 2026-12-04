@@ -11,6 +11,7 @@ import { PeriodsView } from '../journal/PeriodsView'
 import { TrialBalanceView } from '../journal/TrialBalanceView'
 import { today, yearOf } from '../journal/lines'
 import { useBooks } from '../journal/useBooks'
+import { ReportsView } from '../journal/reports/ReportsView'
 import { VatView } from '../journal/vat/VatView'
 
 const TAB_PATH: Record<BooksTab, string> = {
@@ -19,6 +20,7 @@ const TAB_PATH: Record<BooksTab, string> = {
   opening: '/bookkeeping/opening-balance',
   periods: '/bookkeeping/periods',
   vat: '/bookkeeping/vat',
+  reports: '/bookkeeping/reports',
 }
 
 // Bookkeeping: the journal at /bookkeeping, one entry at
@@ -28,7 +30,9 @@ const TAB_PATH: Record<BooksTab, string> = {
 // /bookkeeping/opening-balance, and the financial years and VAT periods
 // at /bookkeeping/periods, and the VAT returns, EU sales listing and OSS
 // at /bookkeeping/vat (one period's at /bookkeeping/vat/<id>, OSS at
-// /bookkeeping/vat/oss). Owners and admins post and close years; only
+// /bookkeeping/vat/oss), and the reports at /bookkeeping/reports (the
+// balance sheet; /bookkeeping/reports/<profit|debtors|creditors|auditfile>
+// for the others). Owners and admins post and close years; only
 // the owner reopens one; everyone reads.
 export default function Bookkeeping() {
   const { t } = useTranslation('journal')
@@ -72,6 +76,10 @@ export default function Bookkeeping() {
   if (sub === 'opening-balance') return <OpeningBalanceView {...shared} canPost={canPost} onTab={onTab} />
   if (sub === 'vat' || sub.startsWith('vat/')) {
     return <VatView token={shared.token} canPost={canPost} path={sub === 'vat' ? '' : sub.slice('vat/'.length)} onTab={onTab} navigate={navigate} />
+  }
+  if (sub === 'reports' || sub.startsWith('reports/')) {
+    return <ReportsView token={shared.token} currency={shared.currency} path={sub === 'reports' ? '' : sub.slice('reports/'.length)} onTab={onTab}
+      onAccount={id => openAccount(id)} navigate={navigate} />
   }
   if (sub === 'periods') return <PeriodsView token={shared.token} currency={shared.currency} canPost={canPost} isOwner={isOwner} onTab={onTab} />
   return <JournalList {...shared} canPost={canPost} onTab={onTab} onOpen={openEntry} />

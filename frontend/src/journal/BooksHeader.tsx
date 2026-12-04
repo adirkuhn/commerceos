@@ -2,9 +2,9 @@ import type { ReactNode } from 'react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 
-export type BooksTab = 'journal' | 'trialBalance' | 'opening' | 'periods' | 'vat'
+export type BooksTab = 'journal' | 'trialBalance' | 'opening' | 'periods' | 'vat' | 'reports'
 
-const TABS: BooksTab[] = ['journal', 'trialBalance', 'opening', 'periods', 'vat']
+const TABS: BooksTab[] = ['journal', 'trialBalance', 'opening', 'periods', 'vat', 'reports']
 
 // The bookkeeping heading with its views; actions sit on the right.
 export function BooksHeader({ tab, onTab, children }: { tab: BooksTab; onTab: (tab: BooksTab) => void; children?: ReactNode }) {

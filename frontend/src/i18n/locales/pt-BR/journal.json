@@ -7,7 +7,8 @@
     "trialBalance": "Balancete",
     "opening": "Saldo de abertura",
     "periods": "Períodos",
-    "vat": "IVA"
+    "vat": "IVA",
+    "reports": "Relatórios"
   },
   "loadFailed": "Não foi possível carregar a contabilidade",
   "noChart": "Sua contabilidade lança nas contas do seu plano de contas. Configure-o primeiro.",
@@ -313,6 +314,73 @@
       "saveFailed": "Não foi possível salvar.",
       "fileTitle": "Marcar a declaração OSS como enviada?",
       "fileIntro": "Envie primeiro a declaração OSS à Receita. Os valores ficam guardados como enviados."
+    }
+  },
+  "reports": {
+    "sub": {
+      "balance": "Balanço",
+      "profit": "Resultado",
+      "debtors": "Contas a receber",
+      "creditors": "Contas a pagar",
+      "auditfile": "Arquivo de auditoria"
+    },
+    "docLang": "Idioma do arquivo",
+    "compare": "Comparar",
+    "compareDate": "Comparar com",
+    "asOf": "Em",
+    "balanceIntro": "O que a empresa tem e deve em uma data. O resultado ainda não encerrado no patrimônio líquido aparece em uma linha própria.",
+    "profitIntro": "O que a empresa ganhou e gastou em um período. O lançamento de encerramento do exercício não entra.",
+    "debtorsIntro": "O que os clientes ainda devem em uma data, pela idade da fatura.",
+    "creditorsIntro": "O que você ainda deve aos fornecedores em uma data, pela idade da compra.",
+    "auditIntro": "Baixe um exercício como arquivo de auditoria XAF para o seu contador ou a Receita holandesa.",
+    "assets": "Ativo",
+    "liabilities": "Passivo e patrimônio líquido",
+    "result": "Resultado ainda não encerrado",
+    "totalAssets": "Total do ativo",
+    "totalLiabilities": "Total do passivo e patrimônio líquido",
+    "sectionTotal": "Total de {{name}}",
+    "grossMargin": "Margem bruta",
+    "netResult": "Resultado líquido",
+    "balanced": "O ativo é igual ao passivo e patrimônio líquido.",
+    "unbalanced": "Ativo e passivo diferem: confira o balancete.",
+    "empty": "Nada foi lançado neste período.",
+    "nothingOpen": "Nada em aberto nesta data.",
+    "total": "Total",
+    "noParty": "Sem cliente ou fornecedor",
+    "noNumber": "Sem número",
+    "party": {
+      "debtors": "Cliente",
+      "creditors": "Fornecedor"
+    },
+    "bucket": {
+      "0": "0–30 dias",
+      "1": "31–60 dias",
+      "2": "61–90 dias",
+      "3": "Mais de 90 dias"
+    },
+    "due": "vence {{date}}",
+    "days_one": "{{count}} dia",
+    "days_other": "{{count}} dias",
+    "downloadXaf": "Baixar XAF",
+    "noYears": "Ainda não há exercícios.",
+    "year": {
+      "open": "Aberto",
+      "closed": "Encerrado"
+    },
+    "exportFailed": "Não foi possível baixar o arquivo",
+    "type": {
+      "fixed_assets": "Ativo imobilizado",
+      "current_assets": "Ativo circulante",
+      "liquid_assets": "Caixa e bancos",
+      "equity": "Patrimônio líquido",
+      "provisions": "Provisões",
+      "long_term_liabilities": "Passivo não circulante",
+      "current_liabilities": "Passivo circulante",
+      "revenue": "Receita",
+      "cost_of_sales": "Custo das vendas",
+      "expenses": "Despesas",
+      "financial": "Receitas e despesas financeiras",
+      "taxes": "Impostos"
     }
   }
 }
