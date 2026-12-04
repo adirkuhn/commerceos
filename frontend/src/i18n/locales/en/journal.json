@@ -163,7 +163,8 @@
       "incoming_document": "Purchase",
       "invoice_payment": "Customer payment",
       "incoming_payment": "Supplier payment",
-      "bank_transaction": "Bank transaction"
+      "bank_transaction": "Bank transaction",
+      "stock_day": "Stock movements of a day"
     },
     "code": {
       "POSTING_FOREIGN_CURRENCY": "It is in another currency than your shop's. The books are kept in your shop's currency only.",
@@ -322,7 +323,8 @@
       "profit": "Profit and loss",
       "debtors": "Debtors",
       "creditors": "Creditors",
-      "auditfile": "Audit file"
+      "auditfile": "Audit file",
+      "stock": "Stock"
     },
     "docLang": "File language",
     "compare": "Compare",
@@ -381,6 +383,19 @@
       "expenses": "Expenses",
       "financial": "Financial income and expenses",
       "taxes": "Taxes"
-    }
+    },
+    "stockIntro": "Each product's stock on hand at the end of the day, at its cost price that day. While the shop keeps its stock value in the books, the stock account's balance is shown next to it; the difference comes from cost price changes, goods that moved without a cost price, and stock from before the start without an opening entry.",
+    "sku": "SKU",
+    "product": "Product",
+    "quantity": "On hand",
+    "unitCost": "Cost price",
+    "value": "Value",
+    "booked": "Stock account",
+    "difference": "Difference",
+    "noCost": "No cost price",
+    "unvalued_one": "{{count}} product has no cost price and is not valued.",
+    "unvalued_other": "{{count}} products have no cost price and are not valued.",
+    "noStock": "Nothing on hand on this date.",
+    "stockOff": "The shop does not keep its stock value in the books, so there is no stock account to compare with. Switch it on under Settings › Chart of accounts."
   }
 }

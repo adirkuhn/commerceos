@@ -8,6 +8,7 @@ import type { Ageing, BalanceSheet, ProfitAndLoss, StatementSection } from '../t
 vi.mock('../api', () => ({
   getBalanceSheet: vi.fn(), getProfitAndLoss: vi.fn(), getAgeing: vi.fn(),
   exportBalanceSheet: vi.fn(), exportProfitAndLoss: vi.fn(), exportAgeing: vi.fn(), exportAuditFile: vi.fn(),
+  getStockValuation: vi.fn(), exportStockValuation: vi.fn(),
 }))
 vi.mock('../../api', () => ({ getPeriods: vi.fn() }))
 import * as api from '../api'
@@ -134,6 +135,35 @@ describe('ReportsView', () => {
     vi.mocked(api.getBalanceSheet).mockRejectedValue(new Error('boom'))
     show('')
     expect(await screen.findByRole('alert')).toBeInTheDocument()
+  })
+})
+
+describe('stock valuation', () => {
+  it('lists the stock on hand at cost against the stock account and downloads it', async () => {
+    vi.mocked(api.getStockValuation).mockResolvedValue({
+      date: '2026-06-30', total: 1000, unvalued: 1, booked: 900, difference: 100,
+      rows: [
+        { sku_id: 's1', sku_code: 'CS-1', name: 'Carne Seca', quantity: 4, unit_cost: 250, value: 1000 },
+        { sku_id: 's2', sku_code: 'CS-2', name: 'Farofa', quantity: 2, unit_cost: null, value: 0 },
+      ],
+    })
+    vi.mocked(api.exportStockValuation).mockResolvedValue()
+    show('stock')
+    expect(await screen.findByText('Carne Seca')).toBeInTheDocument()
+    expect(screen.getByText('No cost price')).toBeInTheDocument()
+    expect(screen.getByTestId('stock-total')).toHaveTextContent('10.00')
+    expect(screen.getByTestId('stock-difference')).toHaveTextContent('1.00')
+    expect(screen.getByText('1 product has no cost price and is not valued.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'CSV' }))
+    expect(api.exportStockValuation).toHaveBeenCalledWith('t', expect.any(String), 'csv', 'nl')
+  })
+
+  it('says there is nothing to compare with while stock is not in the books', async () => {
+    vi.mocked(api.getStockValuation).mockResolvedValue({ date: '2026-06-30', total: 0, unvalued: 0, booked: null, difference: null, rows: [] })
+    show('stock')
+    expect(await screen.findByText('Nothing on hand on this date.')).toBeInTheDocument()
+    expect(screen.getByText(/does not keep its stock value in the books/)).toBeInTheDocument()
+    expect(screen.queryByTestId('stock-difference')).not.toBeInTheDocument()
   })
 })
 

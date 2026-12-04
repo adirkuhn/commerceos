@@ -13,7 +13,7 @@ export interface JournalLine {
   supplier_id?: string | null
 }
 
-export const POSTING_SOURCES = ['sales_invoice', 'incoming_document', 'invoice_payment', 'incoming_payment', 'bank_transaction'] as const
+export const POSTING_SOURCES = ['sales_invoice', 'incoming_document', 'invoice_payment', 'incoming_payment', 'bank_transaction', 'stock_day'] as const
 export type PostingSourceType = typeof POSTING_SOURCES[number]
 
 export interface JournalSource {

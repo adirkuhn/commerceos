@@ -163,7 +163,8 @@
       "incoming_document": "Inkoop",
       "invoice_payment": "Betaling van klant",
       "incoming_payment": "Betaling aan leverancier",
-      "bank_transaction": "Banktransactie"
+      "bank_transaction": "Banktransactie",
+      "stock_day": "Voorraadmutaties van een dag"
     },
     "code": {
       "POSTING_FOREIGN_CURRENCY": "Het is in een andere valuta dan die van je winkel. De boekhouding wordt alleen in de valuta van je winkel gevoerd.",
@@ -322,7 +323,8 @@
       "profit": "Winst en verlies",
       "debtors": "Debiteuren",
       "creditors": "Crediteuren",
-      "auditfile": "Auditfile"
+      "auditfile": "Auditfile",
+      "stock": "Voorraad"
     },
     "docLang": "Taal van het bestand",
     "compare": "Vergelijken",
@@ -381,6 +383,19 @@
       "expenses": "Bedrijfskosten",
       "financial": "Financiële baten en lasten",
       "taxes": "Belastingen"
-    }
+    },
+    "stockIntro": "De voorraad per product aan het eind van de dag, tegen de kostprijs van die dag. Houdt de winkel de voorraadwaarde bij in de boekhouding, dan staat het saldo van de voorraadrekening ernaast; het verschil komt van kostprijswijzigingen, goederen die zonder kostprijs bewogen en voorraad van vóór de start zonder openingsboeking.",
+    "sku": "Artikel",
+    "product": "Product",
+    "quantity": "Voorraad",
+    "unitCost": "Kostprijs",
+    "value": "Waarde",
+    "booked": "Voorraadrekening",
+    "difference": "Verschil",
+    "noCost": "Geen kostprijs",
+    "unvalued_one": "{{count}} product heeft geen kostprijs en is niet gewaardeerd.",
+    "unvalued_other": "{{count}} producten hebben geen kostprijs en zijn niet gewaardeerd.",
+    "noStock": "Geen voorraad op deze datum.",
+    "stockOff": "De winkel houdt de voorraadwaarde niet bij in de boekhouding, dus er is geen voorraadrekening om mee te vergelijken. Zet het aan onder Instellingen › Rekeningschema."
   }
 }

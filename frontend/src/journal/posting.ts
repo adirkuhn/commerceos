@@ -36,6 +36,8 @@ export function sourcePath(type: PostingSourceType, id: string, parentId?: strin
     case 'invoice_payment': return parentId ? `/invoices/${enc(parentId)}` : null
     case 'incoming_payment': return parentId ? `/incoming/${enc(parentId)}` : null
     case 'bank_transaction': return parentId ? `/bank/${enc(parentId)}?tx=${enc(id)}` : null
+    // A day's stock movements have no page of their own: the stock valuation shows them.
+    case 'stock_day': return null
   }
   return null
 }

@@ -163,7 +163,8 @@
       "incoming_document": "Compra",
       "invoice_payment": "Pagamento de cliente",
       "incoming_payment": "Pagamento a fornecedor",
-      "bank_transaction": "Transação bancária"
+      "bank_transaction": "Transação bancária",
+      "stock_day": "Movimentos de estoque de um dia"
     },
     "code": {
       "POSTING_FOREIGN_CURRENCY": "Está em outra moeda que a da sua loja. A contabilidade é feita só na moeda da sua loja.",
@@ -322,7 +323,8 @@
       "profit": "Resultado",
       "debtors": "Contas a receber",
       "creditors": "Contas a pagar",
-      "auditfile": "Arquivo de auditoria"
+      "auditfile": "Arquivo de auditoria",
+      "stock": "Estoque"
     },
     "docLang": "Idioma do arquivo",
     "compare": "Comparar",
@@ -381,6 +383,19 @@
       "expenses": "Despesas",
       "financial": "Receitas e despesas financeiras",
       "taxes": "Impostos"
-    }
+    },
+    "stockIntro": "O estoque de cada produto no fim do dia, ao preço de custo daquele dia. Enquanto a loja mantém o valor do estoque na contabilidade, o saldo da conta de estoque aparece ao lado; a diferença vem de mudanças de preço de custo, mercadorias movimentadas sem preço de custo e estoque de antes do início sem lançamento de abertura.",
+    "sku": "SKU",
+    "product": "Produto",
+    "quantity": "Em estoque",
+    "unitCost": "Preço de custo",
+    "value": "Valor",
+    "booked": "Conta de estoque",
+    "difference": "Diferença",
+    "noCost": "Sem preço de custo",
+    "unvalued_one": "{{count}} produto não tem preço de custo e não foi avaliado.",
+    "unvalued_other": "{{count}} produtos não têm preço de custo e não foram avaliados.",
+    "noStock": "Nenhum estoque nesta data.",
+    "stockOff": "A loja não mantém o valor do estoque na contabilidade, então não há conta de estoque para comparar. Ative em Configurações › Plano de contas."
   }
 }

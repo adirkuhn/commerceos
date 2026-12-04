@@ -2,7 +2,7 @@ import { codedRequest } from '../../settings/codedRequest'
 import { CodedApiError } from '../../api/codedApiError'
 import { appEnv } from '../../config/appEnv'
 import { downloadBlob } from '../../newsletter/download'
-import type { Ageing, AgeingSide, BalanceSheet, DateRange, DocLang, FileFormat, ProfitAndLoss } from './types'
+import type { Ageing, AgeingSide, BalanceSheet, DateRange, DocLang, FileFormat, ProfitAndLoss, StockValuation } from './types'
 
 const api = () => appEnv().VITE_API_BASE_URL
 
@@ -56,4 +56,12 @@ export function exportAgeing(token: string, side: AgeingSide, date: string, form
 /** The financial year as an XAF 3.2 audit file. */
 export function exportAuditFile(token: string, yearId: string, lang: DocLang): Promise<void> {
   return download(token, `${api()}/financial-years/${encodeURIComponent(yearId)}/auditfile?lang=${encodeURIComponent(lang)}`, 'auditfile.xaf')
+}
+
+export function getStockValuation(token: string, date: string): Promise<StockValuation> {
+  return codedRequest<StockValuation>('GET', `${api()}/stock-valuation${query({ date })}`, token)
+}
+
+export function exportStockValuation(token: string, date: string, format: FileFormat, lang: DocLang): Promise<void> {
+  return download(token, `${api()}/stock-valuation/export${query({ date })}${file(format, lang)}`, `stock-valuation.${format}`)
 }

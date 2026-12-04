@@ -544,5 +544,40 @@
     "saveFailed": "The mailbox could not be saved.",
     "loadFailed": "The mailbox settings could not be loaded.",
     "hostPlaceholder": "imap.example.com"
+  },
+  "stockBooks": {
+    "title": "Stock in the books",
+    "intro": "Keep the value of your stock in the books. From the start date each day's stock movements post at cost: sales as cost of goods sold, goods received on a purchase order as received (the supplier's invoice clears them), write-offs and counts as stock differences.",
+    "off": "Off: purchases of goods are costs when booked, and the stock you hold is not on the balance sheet.",
+    "onSince": "On since {{date}}.",
+    "from": "Start date",
+    "fromHelp": "Movements from this day on post. Pick a day after the locked period.",
+    "accountsIntro": "The accounts it posts to. Leave a choice empty to add the standard account.",
+    "newAccount": "Add the standard account",
+    "role": {
+      "stock": "Stock",
+      "goods_received": "Goods received, invoice to come",
+      "cost_of_sales": "Cost of goods sold",
+      "stock_differences": "Stock differences",
+      "price_differences": "Purchase price differences"
+    },
+    "start": "Start keeping stock in the books",
+    "starting": "Starting…",
+    "stop": "Stop",
+    "stopConfirm": "Stop keeping stock in the books? The stock entries posted so far are reversed.",
+    "stopping": "Stopping…",
+    "saved": "Saved. The stock movements are being posted.",
+    "failed": "Could not save",
+    "openingTitle": "Opening stock",
+    "openingValue": "Stock on hand on {{date}}: {{value}} ({{count}} products).",
+    "openingUnvalued_one": "{{count}} product without a cost price is left out.",
+    "openingUnvalued_other": "{{count}} products without a cost price are left out.",
+    "openingNothing": "There was no stock with a cost price on {{date}}.",
+    "openingHelp": "Post it once, against the account the value comes from (usually equity, or the opening balance's counter account).",
+    "counter": "Against account",
+    "postOpening": "Post opening stock",
+    "postingOpening": "Posting…",
+    "openingPosted": "Opening stock posted.",
+    "readOnly": "Only owners and admins can change this."
   }
 }

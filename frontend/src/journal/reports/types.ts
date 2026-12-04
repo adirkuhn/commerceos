@@ -77,3 +77,23 @@ export interface Ageing {
 
 export type DocLang = 'nl' | 'en' | 'pt-BR'
 export type FileFormat = 'pdf' | 'csv'
+
+export interface StockValuationRow {
+  sku_id: string
+  sku_code: string
+  name: string
+  quantity: number
+  /** null without a cost price. */
+  unit_cost?: number | null
+  value: number
+}
+
+export interface StockValuation {
+  date: string
+  rows: StockValuationRow[]
+  total: number
+  unvalued: number
+  /** The stock account's balance; null while the shop does not keep stock in the books. */
+  booked?: number | null
+  difference?: number | null
+}

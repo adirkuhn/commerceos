@@ -11,12 +11,13 @@ import { BooksHeader, type BooksTab } from '../BooksHeader'
 import { today, yearOf } from '../lines'
 import type { FinancialYear } from '../types'
 import {
-  exportAgeing, exportAuditFile, exportBalanceSheet, exportProfitAndLoss, getAgeing, getBalanceSheet, getProfitAndLoss,
+  exportAgeing, exportAuditFile, exportBalanceSheet, exportProfitAndLoss, exportStockValuation, getAgeing, getBalanceSheet, getProfitAndLoss,
+  getStockValuation,
 } from './api'
-import type { Ageing, AgeingSide, BalanceSheet, DateRange, DocLang, FileFormat, ProfitAndLoss, StatementSection } from './types'
+import type { Ageing, AgeingSide, BalanceSheet, DateRange, DocLang, FileFormat, ProfitAndLoss, StatementSection, StockValuation } from './types'
 
-export type ReportSub = 'balance' | 'profit' | 'debtors' | 'creditors' | 'auditfile'
-const SUBS: ReportSub[] = ['balance', 'profit', 'debtors', 'creditors', 'auditfile']
+export type ReportSub = 'balance' | 'profit' | 'debtors' | 'creditors' | 'stock' | 'auditfile'
+const SUBS: ReportSub[] = ['balance', 'profit', 'debtors', 'creditors', 'stock', 'auditfile']
 const DOC_LANGS: DocLang[] = ['nl', 'en', 'pt-BR']
 const TH = 'px-3 py-2.5 font-medium text-ink-4 caps-label'
 
@@ -311,6 +312,73 @@ function AgeingReport({ token, currency, lang, setLang, side, navigate }: Report
   )
 }
 
+// StockValuationReport: the stock on hand on a date at cost, per product,
+// against the stock account while the shop keeps stock in the books.
+function StockValuationReport({ token, currency, lang, setLang }: ReportProps) {
+  const { t } = useTranslation('journal')
+  const [date, setDate] = useState(today())
+  const { data, error, setError } = useReport<StockValuation>(() => getStockValuation(token, date), [token, date])
+  const onExport = (f: FileFormat) => exportStockValuation(token, date, f, lang).catch(e => setError(apiErrorText(e) ?? t('reports.exportFailed')))
+  return (
+    <>
+      <Toolbar lang={lang} setLang={setLang} onExport={onExport}>
+        <p className="text-xs text-ink-4 basis-full">{t('reports.stockIntro')}</p>
+        <DateField label={t('reports.asOf')} value={date} onChange={setDate} />
+      </Toolbar>
+      {error && <p role="alert" className="px-5 py-2 text-xs text-danger">{error}</p>}
+      {data && (
+        <table className="w-full text-xs">
+          <thead className="sticky top-0 z-10 bg-sunken border-b border-line">
+            <tr>
+              <th className={`${TH} text-left w-32`}>{t('reports.sku')}</th>
+              <th className={`${TH} text-left`}>{t('reports.product')}</th>
+              <th className={`${TH} text-right w-24`}>{t('reports.quantity')}</th>
+              <th className={`${TH} text-right w-32`}>{t('reports.unitCost')}</th>
+              <th className={`${TH} text-right w-36`}>{t('reports.value')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.rows.length === 0 && <tr><td colSpan={5} className="px-5 py-8 text-center text-ink-3">{t('reports.noStock')}</td></tr>}
+            {data.rows.map(r => (
+              <tr key={r.sku_id} className="border-b border-line/40 hover:bg-hover/50">
+                <td className="px-3 py-1.5 font-mono text-ink-3">{r.sku_code}</td>
+                <td className="px-3 py-1.5 text-ink">{r.name}</td>
+                <td className="px-3 py-1.5 text-right tabular-nums">{r.quantity}</td>
+                <td className="px-3 py-1.5 text-right tabular-nums">
+                  {r.unit_cost == null ? <span className="text-warning">{t('reports.noCost')}</span> : <Money minor={r.unit_cost} currency={currency} />}
+                </td>
+                <td className="px-3 py-1.5 text-right tabular-nums"><Amount minor={r.value} currency={currency} /></td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="font-semibold text-ink border-t-2 border-line" data-testid="stock-total">
+              <td colSpan={4} className="px-3 py-2">{t('reports.total')}</td>
+              <td className="px-3 py-2 text-right tabular-nums"><Money minor={data.total} currency={currency} /></td>
+            </tr>
+            {data.booked != null && (
+              <>
+                <tr className="text-ink-2">
+                  <td colSpan={4} className="px-3 py-1.5">{t('reports.booked')}</td>
+                  <td className="px-3 py-1.5 text-right tabular-nums"><Money minor={data.booked} currency={currency} /></td>
+                </tr>
+                <tr className="font-medium" data-testid="stock-difference">
+                  <td colSpan={4} className="px-3 py-1.5">{t('reports.difference')}</td>
+                  <td className={clsx('px-3 py-1.5 text-right tabular-nums', data.difference ? 'text-warning' : 'text-success')}>
+                    <Money minor={data.difference ?? 0} currency={currency} />
+                  </td>
+                </tr>
+              </>
+            )}
+          </tfoot>
+        </table>
+      )}
+      {data && data.unvalued > 0 && <p className="px-5 py-2 text-xs text-ink-3">{t('reports.unvalued', { count: data.unvalued })}</p>}
+      {data && data.booked == null && <p className="px-5 py-2 text-xs text-ink-4">{t('reports.stockOff')}</p>}
+    </>
+  )
+}
+
 function AuditFileReport({ token, lang, setLang }: ReportProps) {
   const { t } = useTranslation('journal')
   const { formatDate } = useDateFormat()
@@ -383,6 +451,7 @@ export function ReportsView({ token, currency, path, onTab, onAccount, navigate 
       {sub === 'balance' && <BalanceSheetReport {...props} />}
       {sub === 'profit' && <ProfitAndLossReport {...props} />}
       {(sub === 'debtors' || sub === 'creditors') && <AgeingReport key={sub} {...props} side={sub} />}
+      {sub === 'stock' && <StockValuationReport {...props} />}
       {sub === 'auditfile' && <AuditFileReport {...props} />}
     </div>
   )

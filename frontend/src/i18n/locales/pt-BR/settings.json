@@ -546,5 +546,40 @@
     "saveFailed": "Não foi possível salvar a caixa de e-mail.",
     "loadFailed": "Não foi possível carregar as configurações da caixa de e-mail.",
     "hostPlaceholder": "imap.example.com"
+  },
+  "stockBooks": {
+    "title": "Estoque na contabilidade",
+    "intro": "Mantenha o valor do seu estoque na contabilidade. A partir da data de início, os movimentos de estoque de cada dia são lançados ao custo: vendas como custo das mercadorias vendidas, mercadorias recebidas num pedido de compra como recebidas a faturar (a fatura do fornecedor as baixa), baixas e contagens como diferenças de estoque.",
+    "off": "Desativado: compras de mercadorias são custos quando lançadas, e o estoque não aparece no balanço.",
+    "onSince": "Ativo desde {{date}}.",
+    "from": "Data de início",
+    "fromHelp": "Movimentos a partir deste dia são lançados. Escolha um dia depois do período bloqueado.",
+    "accountsIntro": "As contas usadas nos lançamentos. Deixe uma escolha vazia para adicionar a conta padrão.",
+    "newAccount": "Adicionar a conta padrão",
+    "role": {
+      "stock": "Estoque",
+      "goods_received": "Mercadorias recebidas a faturar",
+      "cost_of_sales": "Custo das mercadorias vendidas",
+      "stock_differences": "Diferenças de estoque",
+      "price_differences": "Diferenças de preço de compra"
+    },
+    "start": "Manter o estoque na contabilidade",
+    "starting": "Iniciando…",
+    "stop": "Parar",
+    "stopConfirm": "Parar de manter o estoque na contabilidade? Os lançamentos de estoque feitos até agora serão estornados.",
+    "stopping": "Parando…",
+    "saved": "Salvo. Os movimentos de estoque estão sendo lançados.",
+    "failed": "Não foi possível salvar",
+    "openingTitle": "Estoque inicial",
+    "openingValue": "Estoque em {{date}}: {{value}} ({{count}} produtos).",
+    "openingUnvalued_one": "{{count}} produto sem preço de custo ficou de fora.",
+    "openingUnvalued_other": "{{count}} produtos sem preço de custo ficaram de fora.",
+    "openingNothing": "Não havia estoque com preço de custo em {{date}}.",
+    "openingHelp": "Lance uma vez, contra a conta de onde vem o valor (normalmente o patrimônio líquido, ou a contrapartida do saldo de abertura).",
+    "counter": "Contrapartida",
+    "postOpening": "Lançar estoque inicial",
+    "postingOpening": "Lançando…",
+    "openingPosted": "Estoque inicial lançado.",
+    "readOnly": "Só proprietários e administradores podem alterar isto."
   }
 }

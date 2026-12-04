@@ -544,5 +544,40 @@
     "saveFailed": "De mailbox kon niet worden opgeslagen.",
     "loadFailed": "De instellingen van de mailbox konden niet worden geladen.",
     "hostPlaceholder": "imap.example.com"
+  },
+  "stockBooks": {
+    "title": "Voorraad in de boekhouding",
+    "intro": "Houd de waarde van je voorraad bij in de boekhouding. Vanaf de startdatum boeken de voorraadmutaties van elke dag tegen kostprijs: verkopen als inkoopwaarde van de omzet, ontvangen goederen op een inkooporder als nog te ontvangen factuur (de factuur van de leverancier boekt ze af), afboekingen en tellingen als voorraadverschillen.",
+    "off": "Uit: inkopen van goederen zijn kosten zodra ze geboekt zijn, en je voorraad staat niet op de balans.",
+    "onSince": "Aan sinds {{date}}.",
+    "from": "Startdatum",
+    "fromHelp": "Mutaties vanaf deze dag worden geboekt. Kies een dag na de vergrendelde periode.",
+    "accountsIntro": "De rekeningen waarop geboekt wordt. Laat een keuze leeg om de standaardrekening toe te voegen.",
+    "newAccount": "Standaardrekening toevoegen",
+    "role": {
+      "stock": "Voorraad",
+      "goods_received": "Nog te ontvangen facturen",
+      "cost_of_sales": "Inkoopwaarde van de omzet",
+      "stock_differences": "Voorraadverschillen",
+      "price_differences": "Prijsverschillen inkoop"
+    },
+    "start": "Voorraad bijhouden in de boekhouding",
+    "starting": "Bezig…",
+    "stop": "Stoppen",
+    "stopConfirm": "Stoppen met de voorraad in de boekhouding? De voorraadboekingen tot nu toe worden teruggedraaid.",
+    "stopping": "Bezig…",
+    "saved": "Opgeslagen. De voorraadmutaties worden geboekt.",
+    "failed": "Opslaan mislukt",
+    "openingTitle": "Beginvoorraad",
+    "openingValue": "Voorraad op {{date}}: {{value}} ({{count}} producten).",
+    "openingUnvalued_one": "{{count}} product zonder kostprijs is weggelaten.",
+    "openingUnvalued_other": "{{count}} producten zonder kostprijs zijn weggelaten.",
+    "openingNothing": "Er was geen voorraad met een kostprijs op {{date}}.",
+    "openingHelp": "Boek het één keer, tegen de rekening waar de waarde vandaan komt (meestal eigen vermogen, of de tegenrekening van de openingsbalans).",
+    "counter": "Tegenrekening",
+    "postOpening": "Beginvoorraad boeken",
+    "postingOpening": "Bezig…",
+    "openingPosted": "Beginvoorraad geboekt.",
+    "readOnly": "Alleen eigenaren en beheerders kunnen dit wijzigen."
   }
 }
