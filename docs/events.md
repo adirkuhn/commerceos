@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-343 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+346 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -107,12 +107,15 @@ Payload (`events.EntityAction`):
 | Subject | Kind | Description | Payload |
 |---|---|---|---|
 | `bookkeeping.chart.set_up` | action | A shop set up its chart of accounts; entity_id is the tenant (data: scheme, empty for none; sections chosen; accounts created). | envelope |
+| `bookkeeping.financial_year.closed` | action | A shop closed a financial year: its result moved to the result account and nothing can be posted in it any more; entity_id is the year (data: start_date, end_date, result_minor_units; closing_entry_id when anything moved). | envelope |
+| `bookkeeping.financial_year.reopened` | action | A shop's owner reopened its last closed financial year and its closing entry was reversed; entity_id is the year (data: start_date, end_date, reversed_entries). | envelope |
 | `bookkeeping.journal_entry.posted` | action | A journal entry was posted; entity_id is the entry (data: kind, entry_date, lines, total_minor_units; source_type when posted from a document). | envelope |
 | `bookkeeping.journal_entry.reversed` | action | A journal entry was cancelled by a reversal; entity_id is the reversed entry (data: reversal_id, entry_date, kind of the reversed entry). | envelope |
 | `bookkeeping.posting.catch_up_requested` | action | The shop asked for every document to be posted that was not yet; entity_id is the tenant. | envelope |
 | `bookkeeping.posting.failed` | action | A document could not be posted to the journal and waits in the shop's list of posting problems; entity_id is the document (data: source_type, code, attempts). | envelope |
 | `bookkeeping.vat_code.created` | action | A shop added a sales VAT code of its own; entity_id is the code (data: rate_basis_points). | envelope |
 | `bookkeeping.vat_codes.seeded` | action | A shop got its country's VAT codes when Invoices was turned on; entity_id is the tenant (data: country, count). | envelope |
+| `bookkeeping.vat_frequency.changed` | action | A shop changed how often it files its VAT return and its open VAT periods were laid out again; entity_id is the tenant (data: frequency, previous). | envelope |
 
 ### channels
 

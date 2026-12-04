@@ -41,6 +41,21 @@ const (
 var types = []Type{FixedAssets, CurrentAssets, LiquidAssets, Equity, Provisions, LongTermLiabilities,
 	CurrentLiabilities, Revenue, CostOfSales, Expenses, FinancialIncome, Taxes}
 
+// ProfitAndLossTypes are the types on the profit and loss account; the
+// others are on the balance sheet.
+var ProfitAndLossTypes = []Type{Revenue, CostOfSales, Expenses, FinancialIncome, Taxes}
+
+// ProfitAndLoss reports whether accounts of type t are on the profit and
+// loss account: they start each financial year at zero.
+func (t Type) ProfitAndLoss() bool {
+	for _, x := range ProfitAndLossTypes {
+		if x == t {
+			return true
+		}
+	}
+	return false
+}
+
 func (t Type) Valid() bool {
 	for _, x := range types {
 		if x == t {

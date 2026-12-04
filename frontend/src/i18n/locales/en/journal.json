@@ -5,7 +5,8 @@
     "label": "Bookkeeping views",
     "journal": "Journal",
     "trialBalance": "Trial balance",
-    "opening": "Opening balance"
+    "opening": "Opening balance",
+    "periods": "Periods"
   },
   "loadFailed": "Could not load the bookkeeping",
   "noChart": "Your bookkeeping posts to the ledger accounts of your chart of accounts. Set it up first.",
@@ -15,7 +16,8 @@
     "manual": "By hand",
     "opening": "Opening balance",
     "auto": "From a document",
-    "reversal": "Reversal"
+    "reversal": "Reversal",
+    "closing": "Year closing"
   },
   "period": {
     "from": "From",
@@ -90,7 +92,8 @@
     "reverseDate": "Date of the reversal",
     "reverseConfirm": "Post reversal",
     "reverseFailed": "Could not reverse the entry",
-    "openSource": "Open the document"
+    "openSource": "Open the document",
+    "reverseLocked": "The books are locked up to and including {{date}}, so the reversal goes on {{first}} or later."
   },
   "trial": {
     "intro": "The balance of every account with something on it. Positive is a debit balance, negative a credit balance.",
@@ -166,5 +169,45 @@
       "POSTING_ROLE_ACCOUNT_MISSING": "Your chart of accounts lacks an account the books need.",
       "JOURNAL_LINE_UNKNOWN_ACCOUNT": "It names a ledger account that is not in your chart of accounts."
     }
+  },
+  "periods": {
+    "intro": "Financial years and VAT periods. Closing a year or filing a VAT return locks its dates: corrections then go in the first open period.",
+    "lockNone": "Nothing is locked yet.",
+    "lockUntil": "Locked up to and including {{date}}. New entries go on {{first}} or later.",
+    "noChart": "Years appear once the chart of accounts is set up.",
+    "years": "Financial years",
+    "period": "Period",
+    "status": "Status",
+    "closedOn": "Closed on",
+    "statusOpen": "Open",
+    "statusClosed": "Closed",
+    "statusFiled": "Filed",
+    "close": "Close year",
+    "reopen": "Reopen",
+    "closeTitle": "Close {{period}}",
+    "closeIntro": "Closing posts a closing entry on the year's last day that moves its result to {{account}}. After that, nothing can be posted in this year.",
+    "profit": "Profit",
+    "loss": "Loss",
+    "account": "Account",
+    "balance": "Balance",
+    "noMovement": "Nothing to move: the profit and loss accounts are at zero.",
+    "closeConfirm": "Close year",
+    "closeFailed": "Could not close the year",
+    "reopenTitle": "Reopen {{period}}",
+    "reopenIntro": "Reopening reverses the closing entry, so the year's entries can change again.",
+    "reopenConfirm": "Reopen year",
+    "reopenFailed": "Could not reopen the year",
+    "ownerOnly": "Only the owner can reopen a year.",
+    "vat": "VAT periods",
+    "frequency": "VAT return filed",
+    "freq": {
+      "month": "Monthly",
+      "quarter": "Quarterly",
+      "year": "Yearly"
+    },
+    "freqHint": "Filed periods stay as they are; the open ones after them follow the new choice.",
+    "saveFailed": "Could not save the VAT return frequency",
+    "filedLater": "VAT returns are filed in the VAT return step.",
+    "cancel": "Cancel"
   }
 }

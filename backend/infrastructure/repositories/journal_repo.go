@@ -12,6 +12,8 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/adirkuhn/commerceos/domain/journal"
+	"github.com/adirkuhn/commerceos/domain/ledger"
+	"github.com/adirkuhn/commerceos/domain/periods"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 	"github.com/adirkuhn/commerceos/internal/txctx"
 )
@@ -89,6 +91,8 @@ func journalWriteErr(op string, err error) error {
 			return journal.ErrUnbalanced
 		case strings.HasPrefix(pgErr.Message, "JOURNAL_APPEND_ONLY"):
 			return journal.ErrAppendOnly
+		case strings.HasPrefix(pgErr.Message, "PERIOD_LOCKED"):
+			return periods.ErrLocked
 		}
 	}
 	return fmt.Errorf("journalRepo.%s: %w", op, err)
@@ -395,16 +399,21 @@ type balanceRow struct {
 	Credit  int64
 }
 
-func (r *JournalRepo) TrialBalance(ctx context.Context, from, to *time.Time) ([]journal.Balance, error) {
+func (r *JournalRepo) TrialBalance(ctx context.Context, from, to, yearStart *time.Time) ([]journal.Balance, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {
 		return nil, err
 	}
 	// before: lines making up the opening balance; during: the period's.
+	// From yearStart on, a profit-and-loss account's opening balance
+	// counts only that year's lines.
 	before, during, where := "false", "true", "true"
 	named := map[string]any{}
 	if from != nil {
 		before, during, named["from"] = "e.entry_date < @from", "e.entry_date >= @from", *from
+		if yearStart != nil {
+			before, named["ys"], named["pl"] = "e.entry_date < @from AND (a.type NOT IN @pl OR e.entry_date >= @ys)", *yearStart, plTypes()
+		}
 	}
 	if to != nil {
 		where, named["to"] = "e.entry_date <= @to", *to
@@ -434,5 +443,41 @@ func (r *JournalRepo) TrialBalance(ctx context.Context, from, to *time.Time) ([]
 		out[i] = journal.Balance{AccountID: m.ID, Code: m.Code, Name: m.Name, Type: m.Type, OpeningMinor: m.Opening,
 			DebitMinor: m.Debit, CreditMinor: m.Credit}
 	}
-	return out, nil
+	if from == nil || yearStart == nil {
+		return out, nil
+	}
+	return r.carryResult(tx, out, *yearStart)
+}
+
+// carryResult adds what the profit-and-loss accounts held before
+// yearStart -- the result of earlier years not closed yet -- to the
+// result account's opening balance.
+func (r *JournalRepo) carryResult(tx *gorm.DB, out []journal.Balance, yearStart time.Time) ([]journal.Balance, error) {
+	var carried struct{ Sum int64 }
+	if err := tx.Raw(`SELECT COALESCE(SUM(l.amount_minor), 0) AS sum
+		FROM journal_lines l
+		JOIN journal_entries e ON e.id = l.entry_id
+		JOIN ledger_accounts a ON a.id = l.ledger_account_id
+		WHERE a.type IN ? AND e.entry_date < ?`, plTypes(), yearStart).Scan(&carried).Error; err != nil {
+		return nil, fmt.Errorf("journalRepo.TrialBalance carried: %w", err)
+	}
+	if carried.Sum == 0 {
+		return out, nil
+	}
+	var res []balanceRow
+	if err := tx.Raw(`SELECT id, code, name, type FROM ledger_accounts WHERE role = ? LIMIT 1`, string(ledger.RoleResult)).
+		Scan(&res).Error; err != nil {
+		return nil, fmt.Errorf("journalRepo.TrialBalance result account: %w", err)
+	}
+	if len(res) == 0 {
+		return out, nil
+	}
+	for i := range out {
+		if out[i].AccountID == res[0].ID {
+			out[i].OpeningMinor += carried.Sum
+			return out, nil
+		}
+	}
+	return append(out, journal.Balance{AccountID: res[0].ID, Code: res[0].Code, Name: res[0].Name, Type: res[0].Type,
+		OpeningMinor: carried.Sum}), nil
 }

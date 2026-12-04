@@ -16,6 +16,12 @@ var (
 		"A journal entry was cancelled by a reversal; entity_id is the reversed entry (data: reversal_id, entry_date, kind of the reversed entry).")
 	PostingFailed = defineAction("bookkeeping.posting.failed",
 		"A document could not be posted to the journal and waits in the shop's list of posting problems; entity_id is the document (data: source_type, code, attempts).")
+	FinancialYearClosed = defineAction("bookkeeping.financial_year.closed",
+		"A shop closed a financial year: its result moved to the result account and nothing can be posted in it any more; entity_id is the year (data: start_date, end_date, result_minor_units; closing_entry_id when anything moved).")
+	FinancialYearReopened = defineAction("bookkeeping.financial_year.reopened",
+		"A shop's owner reopened its last closed financial year and its closing entry was reversed; entity_id is the year (data: start_date, end_date, reversed_entries).")
+	VATFrequencyChanged = defineAction("bookkeeping.vat_frequency.changed",
+		"A shop changed how often it files its VAT return and its open VAT periods were laid out again; entity_id is the tenant (data: frequency, previous).")
 	PostingCatchUpRequested = defineAction("bookkeeping.posting.catch_up_requested",
 		"The shop asked for every document to be posted that was not yet; entity_id is the tenant.")
 )

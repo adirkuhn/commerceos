@@ -111,3 +111,12 @@ func TestTypeOf_EveryRGSHeadingHasAType(t *testing.T) {
 		assert.True(t, ledger.TypeOfHeading(h.Code).Valid(), h.Code)
 	}
 }
+
+func TestType_ProfitAndLoss(t *testing.T) {
+	for _, ty := range []ledger.Type{ledger.Revenue, ledger.CostOfSales, ledger.Expenses, ledger.FinancialIncome, ledger.Taxes} {
+		assert.True(t, ty.ProfitAndLoss(), ty)
+	}
+	for _, ty := range []ledger.Type{ledger.FixedAssets, ledger.LiquidAssets, ledger.Equity, ledger.CurrentLiabilities} {
+		assert.False(t, ty.ProfitAndLoss(), ty)
+	}
+}

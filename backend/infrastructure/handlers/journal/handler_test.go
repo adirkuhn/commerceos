@@ -152,10 +152,14 @@ func (p *fakePosting) RequestCatchUp(context.Context) error {
 func newRouter(f *fakeSvc) *gin.Engine { return newRouterWith(f, &fakePosting{}) }
 
 func newRouterWith(f *fakeSvc, p *fakePosting) *gin.Engine {
+	return newRouterFull(f, p, &fakePeriods{})
+}
+
+func newRouterFull(f *fakeSvc, p *fakePosting, pr *fakePeriods) *gin.Engine {
 	r := gin.New()
 	g := r.Group("/api/v1")
 	g.Use(middleware.JWT([]byte(secret)))
-	handler.Mount(g, handler.NewHandler(f, p))
+	handler.Mount(g, handler.NewHandler(f, p, pr))
 	return r
 }
 

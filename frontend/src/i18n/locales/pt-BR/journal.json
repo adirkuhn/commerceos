@@ -5,7 +5,8 @@
     "label": "Visões da contabilidade",
     "journal": "Diário",
     "trialBalance": "Balancete",
-    "opening": "Saldo de abertura"
+    "opening": "Saldo de abertura",
+    "periods": "Períodos"
   },
   "loadFailed": "Não foi possível carregar a contabilidade",
   "noChart": "Sua contabilidade lança nas contas do seu plano de contas. Configure-o primeiro.",
@@ -15,7 +16,8 @@
     "manual": "Manual",
     "opening": "Saldo de abertura",
     "auto": "De um documento",
-    "reversal": "Estorno"
+    "reversal": "Estorno",
+    "closing": "Encerramento do exercício"
   },
   "period": {
     "from": "De",
@@ -90,7 +92,8 @@
     "reverseDate": "Data do estorno",
     "reverseConfirm": "Lançar estorno",
     "reverseFailed": "Não foi possível estornar o lançamento",
-    "openSource": "Abrir o documento"
+    "openSource": "Abrir o documento",
+    "reverseLocked": "Os livros estão encerrados até {{date}}, inclusive, então o estorno fica em {{first}} ou depois."
   },
   "trial": {
     "intro": "O saldo de cada conta com movimento. Positivo é saldo devedor, negativo é saldo credor.",
@@ -166,5 +169,45 @@
       "POSTING_ROLE_ACCOUNT_MISSING": "Seu plano de contas não tem uma conta de que a contabilidade precisa.",
       "JOURNAL_LINE_UNKNOWN_ACCOUNT": "Usa uma conta contábil que não está no seu plano de contas."
     }
+  },
+  "periods": {
+    "intro": "Exercícios e períodos de IVA. Encerrar um exercício ou enviar uma declaração de IVA bloqueia as datas: correções vão para o primeiro período aberto.",
+    "lockNone": "Nada está bloqueado ainda.",
+    "lockUntil": "Bloqueado até {{date}}, inclusive. Novos lançamentos ficam em {{first}} ou depois.",
+    "noChart": "Os exercícios aparecem depois que o plano de contas for configurado.",
+    "years": "Exercícios",
+    "period": "Período",
+    "status": "Situação",
+    "closedOn": "Encerrado em",
+    "statusOpen": "Aberto",
+    "statusClosed": "Encerrado",
+    "statusFiled": "Declarado",
+    "close": "Encerrar exercício",
+    "reopen": "Reabrir",
+    "closeTitle": "Encerrar {{period}}",
+    "closeIntro": "O encerramento faz um lançamento no último dia do exercício que leva o resultado para {{account}}. Depois disso, nada mais pode ser lançado neste exercício.",
+    "profit": "Lucro",
+    "loss": "Prejuízo",
+    "account": "Conta",
+    "balance": "Saldo",
+    "noMovement": "Nada a transferir: as contas de resultado estão zeradas.",
+    "closeConfirm": "Encerrar exercício",
+    "closeFailed": "Não foi possível encerrar o exercício",
+    "reopenTitle": "Reabrir {{period}}",
+    "reopenIntro": "Reabrir estorna o lançamento de encerramento, para que os lançamentos do exercício possam mudar de novo.",
+    "reopenConfirm": "Reabrir exercício",
+    "reopenFailed": "Não foi possível reabrir o exercício",
+    "ownerOnly": "Só o proprietário pode reabrir um exercício.",
+    "vat": "Períodos de IVA",
+    "frequency": "Declaração de IVA",
+    "freq": {
+      "month": "Mensal",
+      "quarter": "Trimestral",
+      "year": "Anual"
+    },
+    "freqHint": "Períodos declarados ficam como estão; os abertos depois deles seguem a nova escolha.",
+    "saveFailed": "Não foi possível salvar a frequência da declaração de IVA",
+    "filedLater": "As declarações de IVA são feitas na etapa de declaração de IVA.",
+    "cancel": "Cancelar"
   }
 }

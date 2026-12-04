@@ -27,6 +27,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/journal"
 	"github.com/adirkuhn/commerceos/domain/ledger"
+	"github.com/adirkuhn/commerceos/domain/periods"
 	"github.com/adirkuhn/commerceos/domain/posting"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -38,6 +39,8 @@ var ErrProblemNotFound = errs.New("POSTING_PROBLEM_NOT_FOUND", "posting problem 
 type Poster interface {
 	Post(ctx context.Context, d journal.Draft) (*journal.Entry, error)
 	Reverse(ctx context.Context, id string, date time.Time) (*journal.Entry, error)
+	// Lock is how far the books are locked.
+	Lock(ctx context.Context) (periods.Lock, error)
 }
 
 // Entries finds a document's postings (journal.Store).
@@ -221,14 +224,18 @@ func (s *Service) sync(ctx context.Context, acc posting.Accounts, t posting.Sour
 	if err != nil {
 		return err
 	}
-	a := posting.Decide(latest, plan)
+	lock, err := s.d.Poster.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	a := posting.Decide(latest, plan, lock)
 	if a.Reverse != "" {
 		if _, err := s.d.Poster.Reverse(ctx, a.Reverse, a.ReverseOn); err != nil {
 			return err
 		}
 	}
 	if a.Post {
-		if _, err := s.d.Poster.Post(ctx, journal.Draft{Kind: journal.KindAuto, Date: plan.Date, Description: plan.Description,
+		if _, err := s.d.Poster.Post(ctx, journal.Draft{Kind: journal.KindAuto, Date: a.PostOn, Description: plan.Description,
 			Source: &journal.Source{Type: string(t), ID: id, Version: a.Version}, Lines: plan.Lines}); err != nil {
 			return err
 		}

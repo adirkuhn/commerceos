@@ -9,6 +9,7 @@ import (
 
 	"github.com/adirkuhn/commerceos/domain/journal"
 	"github.com/adirkuhn/commerceos/domain/ledger"
+	"github.com/adirkuhn/commerceos/domain/periods"
 	"github.com/adirkuhn/commerceos/domain/posting"
 )
 
@@ -209,17 +210,34 @@ func TestDecide(t *testing.T) {
 	lines := []journal.Line{{Position: 0, AccountID: "a", AmountMinor: 5}, {Position: 1, AccountID: "b", AmountMinor: -5}}
 	plan := &posting.Plan{Date: day, Description: "X", Lines: lines}
 
-	assert.Equal(t, posting.Action{Post: true, Version: 1}, posting.Decide(nil, plan), "never posted")
-	assert.True(t, posting.Decide(nil, nil).None())
-	assert.True(t, posting.Decide(entry("e1", 1, day, lines), plan).None(), "posted as planned: nothing to do")
+	open := periods.Lock{}
+	assert.Equal(t, posting.Action{Post: true, Version: 1, PostOn: day}, posting.Decide(nil, plan, open), "never posted")
+	assert.True(t, posting.Decide(nil, nil, open).None())
+	assert.True(t, posting.Decide(entry("e1", 1, day, lines), plan, open).None(), "posted as planned: nothing to do")
 
 	changed := &posting.Plan{Date: day, Description: "X", Lines: []journal.Line{{AccountID: "a", AmountMinor: 6}, {AccountID: "b", AmountMinor: -6}}}
-	assert.Equal(t, posting.Action{Reverse: "e1", ReverseOn: day, Post: true, Version: 2}, posting.Decide(entry("e1", 1, day, lines), changed))
+	assert.Equal(t, posting.Action{Reverse: "e1", ReverseOn: day, Post: true, Version: 2, PostOn: day}, posting.Decide(entry("e1", 1, day, lines), changed, open))
 
-	assert.Equal(t, posting.Action{Reverse: "e1", ReverseOn: day}, posting.Decide(entry("e1", 1, day, lines), nil), "gone: reverse only")
+	assert.Equal(t, posting.Action{Reverse: "e1", ReverseOn: day}, posting.Decide(entry("e1", 1, day, lines), nil, open), "gone: reverse only")
 
 	reversed := entry("e2", 2, day, lines)
 	reversed.ReversedByID = "r2"
-	assert.Equal(t, posting.Action{Post: true, Version: 3}, posting.Decide(reversed, plan), "posted again after a reversal")
-	assert.True(t, posting.Decide(reversed, nil).None())
+	assert.Equal(t, posting.Action{Post: true, Version: 3, PostOn: day}, posting.Decide(reversed, plan, open), "posted again after a reversal")
+	assert.True(t, posting.Decide(reversed, nil, open).None())
+}
+
+func TestDecide_lockedPeriod(t *testing.T) {
+	lines := []journal.Line{{Position: 0, AccountID: "a", AmountMinor: 5}, {Position: 1, AccountID: "b", AmountMinor: -5}}
+	plan := &posting.Plan{Date: day, Description: "X", Lines: lines}
+	lock := periods.Lock{VATTo: &day}
+	firstOpen := day.AddDate(0, 0, 1)
+
+	assert.True(t, posting.Decide(entry("e1", 1, day, lines), plan, lock).None(), "posted before the lock: stays")
+	assert.Equal(t, posting.Action{Post: true, Version: 1, PostOn: firstOpen}, posting.Decide(nil, plan, lock), "first posting of a locked date")
+
+	changed := &posting.Plan{Date: day, Description: "X", Lines: []journal.Line{{AccountID: "a", AmountMinor: 6}, {AccountID: "b", AmountMinor: -6}}}
+	assert.Equal(t, posting.Action{Reverse: "e1", ReverseOn: firstOpen, Post: true, Version: 2, PostOn: firstOpen},
+		posting.Decide(entry("e1", 1, day, lines), changed, lock), "corrected in the first open period")
+	assert.True(t, posting.Decide(entry("e2", 2, firstOpen, changed.Lines), changed, lock).None(), "the moved correction counts as posted")
+	assert.Equal(t, posting.Action{Reverse: "e1", ReverseOn: firstOpen}, posting.Decide(entry("e1", 1, day, lines), nil, lock))
 }

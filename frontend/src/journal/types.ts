@@ -1,4 +1,4 @@
-export const ENTRY_KINDS = ['manual', 'opening', 'auto', 'reversal'] as const
+export const ENTRY_KINDS = ['manual', 'opening', 'auto', 'reversal', 'closing'] as const
 export type EntryKind = typeof ENTRY_KINDS[number]
 
 export interface JournalLine {
@@ -135,4 +135,59 @@ export interface TrialBalance {
 export interface Period {
   from: string
   to: string
+}
+
+export const VAT_FREQUENCIES = ['month', 'quarter', 'year'] as const
+export type VATFrequency = typeof VAT_FREQUENCIES[number]
+
+/** How far the books are locked; every field is absent while nothing is. */
+export interface PeriodLock {
+  locked_until?: string
+  years_locked_until?: string
+  vat_locked_until?: string
+  first_open_date?: string
+}
+
+export interface FinancialYear {
+  id: string
+  start_date: string
+  end_date: string
+  status: 'open' | 'closed'
+  closed_at?: string
+  closed_by?: string
+  closable: boolean
+  reopenable: boolean
+}
+
+export interface VATPeriod {
+  id: string
+  start_date: string
+  end_date: string
+  frequency: VATFrequency
+  status: 'open' | 'filed'
+  filed_at?: string
+}
+
+export interface Periods {
+  years: FinancialYear[]
+  vat_periods: VATPeriod[]
+  vat_frequency: VATFrequency
+  lock: PeriodLock
+}
+
+export interface ClosingLine {
+  ledger_account_id: string
+  code: string
+  name: string
+  /** Debit positive. */
+  balance_minor: number
+}
+
+export interface ClosingPreview {
+  year: FinancialYear
+  lines: ClosingLine[]
+  /** Profit positive. */
+  result_minor: number
+  result_account: { id: string; code: string; name: string }
+  blocked_code?: string
 }

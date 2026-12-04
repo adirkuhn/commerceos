@@ -5,7 +5,8 @@
     "label": "Boekhoudoverzichten",
     "journal": "Journaal",
     "trialBalance": "Proefbalans",
-    "opening": "Beginbalans"
+    "opening": "Beginbalans",
+    "periods": "Perioden"
   },
   "loadFailed": "Boekhouding laden mislukt",
   "noChart": "Je boekhouding boekt op de grootboekrekeningen van je rekeningschema. Richt dat eerst in.",
@@ -15,7 +16,8 @@
     "manual": "Handmatig",
     "opening": "Beginbalans",
     "auto": "Uit een document",
-    "reversal": "Tegenboeking"
+    "reversal": "Tegenboeking",
+    "closing": "Jaarafsluiting"
   },
   "period": {
     "from": "Van",
@@ -90,7 +92,8 @@
     "reverseDate": "Datum van de tegenboeking",
     "reverseConfirm": "Tegenboeking boeken",
     "reverseFailed": "Tegenboeken mislukt",
-    "openSource": "Document openen"
+    "openSource": "Document openen",
+    "reverseLocked": "De boeken zijn afgesloten tot en met {{date}}, dus de tegenboeking komt op {{first}} of later."
   },
   "trial": {
     "intro": "Het saldo van elke rekening waarop iets staat. Positief is een debetsaldo, negatief een creditsaldo.",
@@ -166,5 +169,45 @@
       "POSTING_ROLE_ACCOUNT_MISSING": "Je rekeningschema mist een rekening die de boekhouding nodig heeft.",
       "JOURNAL_LINE_UNKNOWN_ACCOUNT": "Het noemt een grootboekrekening die niet in je rekeningschema staat."
     }
+  },
+  "periods": {
+    "intro": "Boekjaren en btw-perioden. Een afgesloten boekjaar of een ingediende btw-aangifte zet de datums op slot: correcties komen dan in de eerste open periode.",
+    "lockNone": "Er is nog niets afgesloten.",
+    "lockUntil": "Afgesloten tot en met {{date}}. Nieuwe boekingen komen op {{first}} of later.",
+    "noChart": "Boekjaren verschijnen zodra het rekeningschema is ingesteld.",
+    "years": "Boekjaren",
+    "period": "Periode",
+    "status": "Status",
+    "closedOn": "Afgesloten op",
+    "statusOpen": "Open",
+    "statusClosed": "Afgesloten",
+    "statusFiled": "Aangegeven",
+    "close": "Jaar afsluiten",
+    "reopen": "Heropenen",
+    "closeTitle": "{{period}} afsluiten",
+    "closeIntro": "Bij afsluiten komt er op de laatste dag van het jaar een afsluitboeking die het resultaat naar {{account}} boekt. Daarna kan er in dit jaar niets meer worden geboekt.",
+    "profit": "Winst",
+    "loss": "Verlies",
+    "account": "Rekening",
+    "balance": "Saldo",
+    "noMovement": "Niets te boeken: de resultaatrekeningen staan op nul.",
+    "closeConfirm": "Jaar afsluiten",
+    "closeFailed": "Het jaar kon niet worden afgesloten",
+    "reopenTitle": "{{period}} heropenen",
+    "reopenIntro": "Bij heropenen wordt de afsluitboeking tegengeboekt, zodat de boekingen van het jaar weer kunnen veranderen.",
+    "reopenConfirm": "Jaar heropenen",
+    "reopenFailed": "Het jaar kon niet worden heropend",
+    "ownerOnly": "Alleen de eigenaar kan een boekjaar heropenen.",
+    "vat": "Btw-perioden",
+    "frequency": "Btw-aangifte",
+    "freq": {
+      "month": "Per maand",
+      "quarter": "Per kwartaal",
+      "year": "Per jaar"
+    },
+    "freqHint": "Aangegeven perioden blijven zoals ze zijn; de open perioden daarna volgen de nieuwe keuze.",
+    "saveFailed": "De frequentie van de btw-aangifte kon niet worden opgeslagen",
+    "filedLater": "Btw-aangiften doe je in de stap btw-aangifte.",
+    "cancel": "Annuleren"
   }
 }

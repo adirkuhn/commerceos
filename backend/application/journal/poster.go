@@ -12,6 +12,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/journal"
 	"github.com/adirkuhn/commerceos/domain/ledger"
+	"github.com/adirkuhn/commerceos/domain/periods"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
@@ -20,18 +21,42 @@ type Accounts interface {
 	List(ctx context.Context) ([]ledger.Account, error)
 }
 
+// Locks reads how far the books are locked (periods.Store).
+type Locks interface {
+	Lock(ctx context.Context) (periods.Lock, error)
+}
+
 // Poster posts and reverses entries inside the caller's tenant
 // transaction. Every posting -- by hand or from a document -- goes
-// through it, so each one is checked and raises its event.
+// through it, so each one is checked against the accounts and the
+// period lock, and raises its event.
 type Poster struct {
 	store    journal.Store
 	accounts Accounts
+	locks    Locks
 	outbox   eventrecord.Enqueuer
 	now      func() time.Time
 }
 
-func NewPoster(store journal.Store, accounts Accounts, outbox eventrecord.Enqueuer) *Poster {
-	return &Poster{store: store, accounts: accounts, outbox: outbox, now: time.Now}
+func NewPoster(store journal.Store, accounts Accounts, locks Locks, outbox eventrecord.Enqueuer) *Poster {
+	return &Poster{store: store, accounts: accounts, locks: locks, outbox: outbox, now: time.Now}
+}
+
+// Lock is how far the books are locked.
+func (p *Poster) Lock(ctx context.Context) (periods.Lock, error) {
+	l, err := p.locks.Lock(ctx)
+	if err != nil {
+		return periods.Lock{}, fmt.Errorf("post: lock: %w", err)
+	}
+	return l, nil
+}
+
+func (p *Poster) checkLock(ctx context.Context, date time.Time, closing bool) error {
+	l, err := p.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	return l.Check(date, closing)
 }
 
 // WithClock sets what "now" is, for tests.
@@ -58,6 +83,9 @@ func (p *Poster) Post(ctx context.Context, d journal.Draft) (*journal.Entry, err
 		return nil, err
 	}
 	if err := p.checkAccounts(ctx, e.Lines); err != nil {
+		return nil, err
+	}
+	if err := p.checkLock(ctx, e.Date, e.Kind == journal.KindClosing); err != nil {
 		return nil, err
 	}
 	if err := p.store.Insert(ctx, e); err != nil {
@@ -106,6 +134,9 @@ func (p *Poster) Reverse(ctx context.Context, id string, date time.Time) (*journ
 func (p *Poster) reverse(ctx context.Context, e *journal.Entry, date time.Time) (*journal.Entry, error) {
 	r, err := e.Reverse(date, p.now().UTC())
 	if err != nil {
+		return nil, err
+	}
+	if err := p.checkLock(ctx, r.Date, e.Kind == journal.KindClosing); err != nil {
 		return nil, err
 	}
 	if err := p.store.Insert(ctx, r); err != nil {

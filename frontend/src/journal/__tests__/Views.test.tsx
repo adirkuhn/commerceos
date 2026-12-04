@@ -8,6 +8,8 @@ import { entry, ledger } from './fixtures'
 vi.mock('../api', () => ({
   listEntries: vi.fn(), getEntry: vi.fn(), createEntry: vi.fn(), reverseEntry: vi.fn(),
   getOpening: vi.fn(), setOpening: vi.fn(), accountLines: vi.fn(), trialBalance: vi.fn(),
+  getPeriodLock: vi.fn(async () => ({})), getPeriods: vi.fn(), setVATFrequency: vi.fn(), closingPreview: vi.fn(), closeYear: vi.fn(),
+  reopenYear: vi.fn(),
 }))
 import * as api from '../api'
 import { AccountPage } from '../AccountPage'
@@ -48,6 +50,17 @@ describe('EntryPage', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Post reversal' }))
     await waitFor(() => expect(api.reverseEntry).toHaveBeenCalledWith('t', 'e1', '2026-04-15'))
     expect(props.onOpen).toHaveBeenCalledWith('rev')
+  })
+
+  it('moves the reversal of an entry in a locked period to the first open day', async () => {
+    vi.mocked(api.getPeriodLock).mockResolvedValueOnce({ locked_until: '2026-06-30', first_open_date: '2026-07-01' })
+    show()
+    await userEvent.click(await screen.findByRole('button', { name: 'Reverse' }))
+    const dialog = screen.getByRole('dialog')
+    const date = within(dialog).getByLabelText('Date of the reversal')
+    await waitFor(() => expect(date).toHaveAttribute('min', '2026-07-01'))
+    expect((date as HTMLInputElement).value >= '2026-07-01').toBe(true)
+    expect(within(dialog).getByText(/so the reversal goes on/)).toBeInTheDocument()
   })
 
   it('offers no reversal for reversed, automatic or read-only entries, and links both ways', async () => {

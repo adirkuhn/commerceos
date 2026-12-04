@@ -19,6 +19,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/journal"
 	"github.com/adirkuhn/commerceos/domain/ledger"
+	"github.com/adirkuhn/commerceos/domain/periods"
 	"github.com/adirkuhn/commerceos/domain/posting"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -55,7 +56,10 @@ func mockDB(t *testing.T) *gorm.DB {
 // books is the journal: the poster and the entries store at once.
 type books struct {
 	entries []*journal.Entry
+	lock    periods.Lock
 }
+
+func (b *books) Lock(context.Context) (periods.Lock, error) { return b.lock, nil }
 
 func (b *books) Post(_ context.Context, d journal.Draft) (*journal.Entry, error) {
 	e, err := journal.NewEntry(tenantID, d, now)
@@ -293,6 +297,24 @@ func TestSync_postsAnIssuedInvoiceOnceAndAgainWhenItChanges(t *testing.T) {
 	assert.Equal(t, day, f.books.entries[1].Date, "the reversal is dated like the entry it cancels")
 	assert.Equal(t, 2, f.books.entries[2].Source.Version)
 	assert.Equal(t, int64(24200), f.books.entries[2].Total())
+}
+
+func TestSync_changeInALockedPeriodIsCorrectedInTheFirstOpenOne(t *testing.T) {
+	f := setUp(t)
+	f.docs.invoices["inv-1"] = issued("inv-1", 10000)
+	require.NoError(t, f.svc.Sync(shopCtx(), posting.SalesInvoice, "inv-1"))
+
+	lockTo := day.AddDate(0, 0, 2)
+	f.books.lock = periods.Lock{VATTo: &lockTo}
+	f.docs.invoices["inv-1"] = issued("inv-1", 20000)
+	require.NoError(t, f.svc.Sync(shopCtx(), posting.SalesInvoice, "inv-1"))
+	require.Len(t, f.books.entries, 3)
+	firstOpen := lockTo.AddDate(0, 0, 1)
+	assert.Equal(t, firstOpen, f.books.entries[1].Date, "reversed on the first open day")
+	assert.Equal(t, firstOpen, f.books.entries[2].Date, "posted again on the first open day")
+
+	require.NoError(t, f.svc.Sync(shopCtx(), posting.SalesInvoice, "inv-1"))
+	assert.Len(t, f.books.entries, 3, "the moved entry stands")
 }
 
 func TestSync_withoutAChartNothingPosts(t *testing.T) {

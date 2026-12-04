@@ -8,6 +8,8 @@ import { entry, ledger } from './fixtures'
 vi.mock('../api', () => ({
   listEntries: vi.fn(), getEntry: vi.fn(), createEntry: vi.fn(), reverseEntry: vi.fn(),
   getOpening: vi.fn(), setOpening: vi.fn(), accountLines: vi.fn(), trialBalance: vi.fn(),
+  getPeriodLock: vi.fn(async () => ({})), getPeriods: vi.fn(), setVATFrequency: vi.fn(), closingPreview: vi.fn(), closeYear: vi.fn(),
+  reopenYear: vi.fn(),
 }))
 vi.mock('../posting', async importOriginal => ({
   ...await importOriginal<object>(),

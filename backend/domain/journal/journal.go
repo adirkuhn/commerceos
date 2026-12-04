@@ -46,11 +46,14 @@ const (
 	KindAuto Kind = "auto"
 	// KindReversal cancels another entry.
 	KindReversal Kind = "reversal"
+	// KindClosing closes a financial year: it moves the year's result
+	// from the profit-and-loss accounts to the result account.
+	KindClosing Kind = "closing"
 )
 
 func (k Kind) Valid() bool {
 	switch k {
-	case KindManual, KindOpening, KindAuto, KindReversal:
+	case KindManual, KindOpening, KindAuto, KindReversal, KindClosing:
 		return true
 	}
 	return false
@@ -334,6 +337,8 @@ type Store interface {
 type Reader interface {
 	List(ctx context.Context, f Filter) ([]Entry, int, error)
 	AccountLines(ctx context.Context, q AccountQuery) (AccountLedger, error)
-	// TrialBalance lists every account with a balance or movement.
-	TrialBalance(ctx context.Context, from, to *time.Time) ([]Balance, error)
+	// TrialBalance lists every account with a balance or movement. With
+	// yearStart, the profit-and-loss accounts' lines before it count on
+	// the result account instead.
+	TrialBalance(ctx context.Context, from, to, yearStart *time.Time) ([]Balance, error)
 }

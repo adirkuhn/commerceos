@@ -8,8 +8,14 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/adirkuhn/commerceos/domain/journal"
+	"github.com/adirkuhn/commerceos/domain/periods"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
+
+// Years lists the shop's financial years (periods.Store).
+type Years interface {
+	Years(ctx context.Context) ([]periods.Year, error)
+}
 
 // Service runs the journal's use cases, each in its own tenant
 // transaction.
@@ -18,10 +24,11 @@ type Service struct {
 	poster *Poster
 	store  journal.Store
 	reader journal.Reader
+	years  Years
 }
 
-func NewService(db *gorm.DB, poster *Poster, store journal.Store, reader journal.Reader) *Service {
-	return &Service{db: db, poster: poster, store: store, reader: reader}
+func NewService(db *gorm.DB, poster *Poster, store journal.Store, reader journal.Reader, years Years) *Service {
+	return &Service{db: db, poster: poster, store: store, reader: reader, years: years}
 }
 
 func (s *Service) run(ctx context.Context, op string, fn func(ctx context.Context) error) error {
@@ -104,15 +111,24 @@ func (s *Service) SetOpening(ctx context.Context, date time.Time, lines []journa
 		if err != nil {
 			return err
 		}
+		lock, err := s.poster.Lock(ctx)
+		if err != nil {
+			return err
+		}
 		if len(lines) > 0 {
 			// Checked before the current one is reversed, so a bad
 			// opening balance leaves the books as they were.
-			if _, err := journal.NewEntry(tenant.IDFromContext(ctx), journal.Draft{Kind: journal.KindOpening, Date: date, Lines: lines}, time.Time{}); err != nil {
+			e, err := journal.NewEntry(tenant.IDFromContext(ctx), journal.Draft{Kind: journal.KindOpening, Date: date, Lines: lines}, time.Time{})
+			if err != nil {
+				return err
+			}
+			if err := lock.Check(e.Date, false); err != nil {
 				return err
 			}
 		}
 		if cur != nil {
-			if _, err := s.poster.reverse(ctx, cur, cur.Date); err != nil {
+			// On its own date, or the first open day when that is locked.
+			if _, err := s.poster.reverse(ctx, cur, lock.Open(cur.Date)); err != nil {
 				return err
 			}
 		}
@@ -147,11 +163,26 @@ func (s *Service) AccountLines(ctx context.Context, q journal.AccountQuery) (jou
 	return out, err
 }
 
+// TrialBalance lists each account's balance before from, its debits and
+// credits from from through to, and its balance after. The
+// profit-and-loss accounts start each financial year at zero: what they
+// held at the start of from's year -- the result of earlier years not
+// closed yet -- counts on the result account instead.
 func (s *Service) TrialBalance(ctx context.Context, from, to *time.Time) ([]journal.Balance, error) {
 	var out []journal.Balance
 	err := s.run(ctx, "trialBalance", func(ctx context.Context) error {
+		var yearStart *time.Time
+		if from != nil {
+			ys, err := s.years.Years(ctx)
+			if err != nil {
+				return err
+			}
+			if y := periods.YearOf(ys, *from); y != nil {
+				yearStart = &y.Start
+			}
+		}
 		var err error
-		out, err = s.reader.TrialBalance(ctx, from, to)
+		out, err = s.reader.TrialBalance(ctx, from, to, yearStart)
 		return err
 	})
 	return out, err

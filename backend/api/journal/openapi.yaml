@@ -81,7 +81,8 @@ paths:
       summary: Cancel an entry typed in by hand with a reversal
       description: >
         Posts the reversal on entry_date, which is not before the entry's
-        own date (422 JOURNAL_REVERSAL_BEFORE_ENTRY). 409
+        own date (422 JOURNAL_REVERSAL_BEFORE_ENTRY) nor in a locked period
+        (422 PERIOD_LOCKED; GET /period-lock has the first open day). 409
         JOURNAL_ENTRY_ALREADY_REVERSED, JOURNAL_ENTRY_IS_REVERSAL, or
         JOURNAL_ENTRY_NOT_REVERSIBLE for the opening balance (change it
         with PUT /opening-balance) and entries posted from documents.
@@ -235,6 +236,126 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/TrialBalanceResponse' }
 
+  /periods:
+    get:
+      operationId: getPeriods
+      summary: The financial years and VAT periods, and how far the books are locked
+      description: >
+        Years are calendar years from the books' first day (the earlier of
+        the first entry and the day the chart was set up) through this
+        year; VAT periods follow vat_frequency. Both are laid out as
+        needed when read. Empty before the chart of accounts is set up.
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PeriodsResponse' }
+
+  /period-lock:
+    get:
+      operationId: getPeriodLock
+      summary: How far the books are locked
+      description: >
+        Nothing can be posted on or before locked_until, the later of the
+        end of the last closed year and the end of the last filed VAT
+        period (422 PERIOD_LOCKED); first_open_date is the day after.
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PeriodLockResponse' }
+
+  /vat-frequency:
+    put:
+      operationId: setVATFrequency
+      summary: Choose how often the VAT return is filed
+      description: >
+        Filed VAT periods stay; the open ones after the last filed one are
+        laid out again. 422 VAT_FREQUENCY_INVALID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VATFrequencyInput' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PeriodsResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /financial-years/{id}/closing-preview:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getFinancialYearClosingPreview
+      summary: What closing the year would post
+      description: >
+        Each profit-and-loss account's balance over the year and the
+        year's result (profit positive), which closing moves to the result
+        account. blocked_code says why the year cannot be closed yet.
+        409 CHART_NOT_SET_UP, FINANCIAL_YEAR_NO_RESULT_ACCOUNT.
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClosingPreviewResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /financial-years/{id}/close:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: closeFinancialYear
+      summary: Close a financial year
+      description: >
+        Posts the closing entry on the year's last day and locks the year.
+        409 FINANCIAL_YEAR_CLOSED, FINANCIAL_YEAR_NOT_OVER (its last day
+        has not passed), FINANCIAL_YEAR_EARLIER_OPEN,
+        FINANCIAL_YEAR_NO_RESULT_ACCOUNT.
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: closed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FinancialYearResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /financial-years/{id}/reopen:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: reopenFinancialYear
+      summary: Reopen the last closed financial year (owner only)
+      description: >
+        Reverses the closing entry on the year's last day. 403
+        FINANCIAL_YEAR_OWNER_ONLY; 409 FINANCIAL_YEAR_OPEN,
+        FINANCIAL_YEAR_LATER_CLOSED, FINANCIAL_YEAR_VAT_FILED (a VAT
+        return in the year is filed).
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: reopened
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FinancialYearResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
 components:
   responses:
     Error:
@@ -246,7 +367,7 @@ components:
   schemas:
     JournalEntryKind:
       type: string
-      enum: [manual, opening, auto, reversal]
+      enum: [manual, opening, auto, reversal, closing]
 
     JournalLineInput:
       type: object
@@ -483,6 +604,112 @@ components:
       required: [data]
       properties:
         data: { $ref: '#/components/schemas/TrialBalance' }
+
+    VATFrequency:
+      type: string
+      enum: [month, quarter, year]
+
+    VATFrequencyInput:
+      type: object
+      required: [frequency]
+      properties:
+        frequency: { $ref: '#/components/schemas/VATFrequency' }
+
+    PeriodLock:
+      type: object
+      properties:
+        locked_until: { type: string, format: date, description: the last locked day }
+        years_locked_until: { type: string, format: date, description: the last day of the last closed year }
+        vat_locked_until: { type: string, format: date, description: the last day of the last filed VAT period }
+        first_open_date: { type: string, format: date }
+
+    PeriodLockResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/PeriodLock' }
+
+    FinancialYear:
+      type: object
+      required: [id, start_date, end_date, status, closable, reopenable]
+      properties:
+        id: { type: string }
+        start_date: { type: string, format: date }
+        end_date: { type: string, format: date }
+        status: { type: string, enum: [open, closed] }
+        closed_at: { type: string, format: date-time }
+        closed_by: { type: string }
+        closable: { type: boolean, description: the year can be closed now }
+        reopenable: { type: boolean, description: the year can be reopened (by the owner) }
+
+    FinancialYearResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/FinancialYear' }
+
+    VATPeriod:
+      type: object
+      required: [id, start_date, end_date, frequency, status]
+      properties:
+        id: { type: string }
+        start_date: { type: string, format: date }
+        end_date: { type: string, format: date }
+        frequency: { $ref: '#/components/schemas/VATFrequency' }
+        status: { type: string, enum: [open, filed] }
+        filed_at: { type: string, format: date-time }
+
+    Periods:
+      type: object
+      required: [years, vat_periods, vat_frequency, lock]
+      properties:
+        years:
+          type: array
+          items: { $ref: '#/components/schemas/FinancialYear' }
+        vat_periods:
+          type: array
+          items: { $ref: '#/components/schemas/VATPeriod' }
+        vat_frequency: { $ref: '#/components/schemas/VATFrequency' }
+        lock: { $ref: '#/components/schemas/PeriodLock' }
+
+    PeriodsResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Periods' }
+
+    ClosingLine:
+      type: object
+      required: [ledger_account_id, code, name, balance_minor]
+      properties:
+        ledger_account_id: { type: string }
+        code: { type: string }
+        name: { type: string }
+        balance_minor: { type: integer, format: int64, description: debit positive }
+
+    ClosingPreview:
+      type: object
+      required: [year, lines, result_minor, result_account]
+      properties:
+        year: { $ref: '#/components/schemas/FinancialYear' }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/ClosingLine' }
+        result_minor: { type: integer, format: int64, description: the year's result, profit positive }
+        result_account:
+          type: object
+          required: [id, code, name]
+          properties:
+            id: { type: string }
+            code: { type: string }
+            name: { type: string }
+        blocked_code: { type: string, description: why the year cannot be closed yet }
+
+    ClosingPreviewResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/ClosingPreview' }
 
     ErrorResponse:
       type: object

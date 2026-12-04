@@ -9,11 +9,11 @@ import { Money } from '../format/amountVisibility'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { backdrop, input, label, overlay, panel, primary, secondary } from '../bank/ui'
 import { accountLabel } from './AccountSelect'
-import { getEntry, reverseEntry } from './api'
+import { getEntry, getPeriodLock, reverseEntry } from './api'
 import { KindBadge } from './JournalList'
 import { today } from './lines'
 import { entrySourcePath } from './posting'
-import type { JournalEntry, JournalSource } from './types'
+import type { JournalEntry, JournalSource, PeriodLock } from './types'
 
 const TH = 'px-3 py-2 font-medium text-ink-4 caps-label'
 
@@ -137,10 +137,26 @@ function ReverseDialog({ token, entry, onClose, onReversed }: {
   onReversed: (reversal: JournalEntry) => void
 }) {
   const { t } = useTranslation('journal')
+  const { formatDate } = useDateFormat()
   const first = today() < entry.entry_date ? entry.entry_date : today()
   const [date, setDate] = useState(first)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [lock, setLock] = useState<PeriodLock>({})
+
+  // A locked entry date moves the reversal to the first open day.
+  useEffect(() => {
+    let live = true
+    getPeriodLock(token)
+      .then(l => {
+        if (!live) return
+        setLock(l)
+        if (l.first_open_date && entry.entry_date < l.first_open_date) setDate(d => (d < l.first_open_date! ? l.first_open_date! : d))
+      })
+      .catch(() => { /* the server still refuses a locked date */ })
+    return () => { live = false }
+  }, [token, entry.entry_date])
+  const min = lock.first_open_date && lock.first_open_date > entry.entry_date ? lock.first_open_date : entry.entry_date
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -163,8 +179,11 @@ function ReverseDialog({ token, entry, onClose, onReversed }: {
         <p className="text-xs text-ink-3">{t('entry.reverseIntro')}</p>
         <div>
           <label htmlFor="reverse-date" className={label}>{t('entry.reverseDate')}</label>
-          <input id="reverse-date" type="date" required min={entry.entry_date} value={date} onChange={e => setDate(e.target.value)} className={input} />
+          <input id="reverse-date" type="date" required min={min} value={date} onChange={e => setDate(e.target.value)} className={input} />
         </div>
+        {lock.locked_until && lock.first_open_date && entry.entry_date <= lock.locked_until && (
+          <p className="text-xs text-ink-3">{t('entry.reverseLocked', { date: formatDate(lock.locked_until), first: formatDate(lock.first_open_date) })}</p>
+        )}
         {error && <p role="alert" className="text-xs text-danger">{error}</p>}
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" onClick={onClose} className={secondary}>{t('editor.cancel')}</button>

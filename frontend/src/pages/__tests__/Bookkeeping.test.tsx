@@ -14,6 +14,8 @@ vi.mock('../../settings/api', () => ({ getTenantSettings: vi.fn() }))
 vi.mock('../../journal/api', () => ({
   listEntries: vi.fn(), getEntry: vi.fn(), createEntry: vi.fn(), reverseEntry: vi.fn(),
   getOpening: vi.fn(), setOpening: vi.fn(), accountLines: vi.fn(), trialBalance: vi.fn(),
+  getPeriodLock: vi.fn(async () => ({})), getPeriods: vi.fn(), setVATFrequency: vi.fn(), closingPreview: vi.fn(), closeYear: vi.fn(),
+  reopenYear: vi.fn(),
 }))
 vi.mock('../../journal/posting', async importOriginal => ({
   ...await importOriginal<object>(),
@@ -61,6 +63,17 @@ describe('Bookkeeping page', () => {
     renderAt(<Bookkeeping />, '/bookkeeping', '/bookkeeping/accounts/bank?from=2026-02-01&to=2026-02-28')
     expect(await screen.findByRole('heading', { name: '1100 Bank' })).toBeInTheDocument()
     await waitFor(() => expect(journalApi.accountLines).toHaveBeenCalledWith('tok', 'bank', expect.objectContaining({ from: '2026-02-01', to: '2026-02-28' })))
+  })
+
+  it('opens the periods with close for the owner', async () => {
+    vi.mocked(journalApi.getPeriods).mockResolvedValue({
+      years: [{ id: 'y25', start_date: '2025-01-01', end_date: '2025-12-31', status: 'closed', closable: false, reopenable: true }],
+      vat_periods: [], vat_frequency: 'quarter', lock: { locked_until: '2025-12-31', first_open_date: '2026-01-01' },
+    })
+    const { router } = renderAt(<Bookkeeping />, '/bookkeeping')
+    await userEvent.click(await screen.findByRole('button', { name: 'Periods' }))
+    expect(router.state.location.pathname).toBe('/bookkeeping/periods')
+    expect(await screen.findByRole('button', { name: 'Reopen' })).toBeInTheDocument()
   })
 
   it('reads only for users', async () => {

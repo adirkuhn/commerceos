@@ -16,10 +16,12 @@ import (
 	genjournal "github.com/adirkuhn/commerceos/api/journal"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	appjournal "github.com/adirkuhn/commerceos/application/journal"
+	appperiods "github.com/adirkuhn/commerceos/application/periods"
 	apposting "github.com/adirkuhn/commerceos/application/posting"
 	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/journal"
 	"github.com/adirkuhn/commerceos/domain/ledger"
+	"github.com/adirkuhn/commerceos/domain/periods"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 )
@@ -39,15 +41,22 @@ type Service interface {
 type Handler struct {
 	svc     Service
 	posting Posting
+	periods Periods
 }
 
-func NewHandler(svc Service, posting Posting) *Handler { return &Handler{svc: svc, posting: posting} }
+func NewHandler(svc Service, posting Posting, periods Periods) *Handler {
+	return &Handler{svc: svc, posting: posting, periods: periods}
+}
 
 // Register mounts the journal API on rg.
 func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer) {
 	repo := repositories.NewJournalRepo(db)
-	poster := appjournal.NewPoster(repo, repositories.NewLedgerRepo(db), outbox)
-	Mount(rg, NewHandler(appjournal.NewService(db, poster, repo, repo), NewPostingService(db, outbox)))
+	periodsRepo := repositories.NewPeriodsRepo(db)
+	ledgerRepo := repositories.NewLedgerRepo(db)
+	poster := appjournal.NewPoster(repo, ledgerRepo, periodsRepo, outbox)
+	periodsSvc := appperiods.NewService(appperiods.Deps{DB: db, Store: periodsRepo, Poster: poster, Entries: repo, Chart: ledgerRepo,
+		Outbox: outbox})
+	Mount(rg, NewHandler(appjournal.NewService(db, poster, repo, repo, periodsRepo), NewPostingService(db, outbox), periodsSvc))
 }
 
 // Mount registers h on rg: every role reads, only owners and admins post.
@@ -57,8 +66,11 @@ func Mount(rg gin.IRouter, h *Handler) {
 }
 
 var (
-	notFound = []error{journal.ErrNotFound, journal.ErrUnknownAccount, apposting.ErrProblemNotFound}
-	conflict = []error{journal.ErrAlreadyReversed, journal.ErrReverseReversal, journal.ErrNotReversible, ledger.ErrNotSetUp}
+	notFound = []error{journal.ErrNotFound, journal.ErrUnknownAccount, apposting.ErrProblemNotFound, periods.ErrYearNotFound}
+	conflict = []error{journal.ErrAlreadyReversed, journal.ErrReverseReversal, journal.ErrNotReversible, ledger.ErrNotSetUp,
+		periods.ErrYearClosed, periods.ErrYearOpen, periods.ErrYearNotOver, periods.ErrEarlierYearOpen, periods.ErrLaterYearClosed,
+		periods.ErrVATFiledInYear, periods.ErrNoResultAccount}
+	forbidden = []error{appperiods.ErrOwnerOnly}
 )
 
 func fail(c *gin.Context, err error) {
@@ -76,6 +88,8 @@ func fail(c *gin.Context, err error) {
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
 	case is(conflict):
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
+	case is(forbidden):
+		middleware.FailErr(c, http.StatusForbidden, "FORBIDDEN", err)
 	case errors.As(err, &coded):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	default:

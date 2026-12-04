@@ -18,6 +18,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/journal"
 	"github.com/adirkuhn/commerceos/domain/ledger"
+	"github.com/adirkuhn/commerceos/domain/periods"
 )
 
 var (
@@ -443,19 +444,31 @@ func ForTransaction(t Transaction, shopCurrency string, acc Accounts) (*Plan, er
 type Action struct {
 	// Reverse is the entry to reverse, or "".
 	Reverse string
-	// ReverseOn is the reversal's date: the reversed entry's own.
+	// ReverseOn is the reversal's date: the reversed entry's own, or the
+	// first open day when that is locked.
 	ReverseOn time.Time
-	// Post is true when the plan is to be posted as Version.
+	// Post is true when the plan is to be posted as Version on PostOn:
+	// the document's date, or the first open day when that is locked.
 	Post    bool
 	Version int
+	PostOn  time.Time
+}
+
+// sameDate: posted on the planned date, or -- the planned date being
+// locked -- moved after it to an open day.
+func sameDate(posted, planned time.Time, lock periods.Lock) bool {
+	return posted.Equal(planned) || lock.Locked(planned) && posted.After(planned)
 }
 
 // None reports whether nothing needs doing.
 func (a Action) None() bool { return a.Reverse == "" && !a.Post }
 
 // Decide compares a document's latest posting with its plan (nil: the
-// document should have no entry, such as one deleted or reopened).
-func Decide(latest *journal.Entry, plan *Plan) Action {
+// document should have no entry, such as one deleted or reopened). A
+// change to a document in a locked period is corrected in the first open
+// one; an entry already moved there for a locked document date counts as
+// posted on that date.
+func Decide(latest *journal.Entry, plan *Plan, lock periods.Lock) Action {
 	var current *journal.Entry
 	version := 1
 	if latest != nil {
@@ -466,16 +479,16 @@ func Decide(latest *journal.Entry, plan *Plan) Action {
 			current = latest
 		}
 	}
-	if current != nil && plan != nil && current.Date.Equal(plan.Date) && current.Description == plan.Description &&
+	if current != nil && plan != nil && sameDate(current.Date, plan.Date, lock) && current.Description == plan.Description &&
 		journal.SameLines(current.Lines, plan.Lines) {
 		return Action{}
 	}
 	var a Action
 	if current != nil {
-		a.Reverse, a.ReverseOn = current.ID, current.Date
+		a.Reverse, a.ReverseOn = current.ID, lock.Open(current.Date)
 	}
 	if plan != nil {
-		a.Post, a.Version = true, version
+		a.Post, a.Version, a.PostOn = true, version, lock.Open(plan.Date)
 	}
 	return a
 }

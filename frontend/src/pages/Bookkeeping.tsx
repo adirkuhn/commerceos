@@ -7,6 +7,7 @@ import type { BooksTab } from '../journal/BooksHeader'
 import { EntryPage } from '../journal/EntryPage'
 import { JournalList } from '../journal/JournalList'
 import { OpeningBalanceView } from '../journal/OpeningBalanceView'
+import { PeriodsView } from '../journal/PeriodsView'
 import { TrialBalanceView } from '../journal/TrialBalanceView'
 import { today, yearOf } from '../journal/lines'
 import { useBooks } from '../journal/useBooks'
@@ -15,13 +16,16 @@ const TAB_PATH: Record<BooksTab, string> = {
   journal: '/bookkeeping',
   trialBalance: '/bookkeeping/trial-balance',
   opening: '/bookkeeping/opening-balance',
+  periods: '/bookkeeping/periods',
 }
 
 // Bookkeeping: the journal at /bookkeeping, one entry at
 // /bookkeeping/entries/<id>, the trial balance at
 // /bookkeeping/trial-balance, one account's lines at
 // /bookkeeping/accounts/<id> (?from=&to=), and the opening balance at
-// /bookkeeping/opening-balance. Owners and admins post; everyone reads.
+// /bookkeeping/opening-balance, and the financial years and VAT periods
+// at /bookkeeping/periods. Owners and admins post and close years; only
+// the owner reopens one; everyone reads.
 export default function Bookkeeping() {
   const { t } = useTranslation('journal')
   const { token, user } = useAuth()
@@ -29,6 +33,7 @@ export default function Bookkeeping() {
   const navigate = useNavigate()
   const books = useBooks(token ?? '')
   const canPost = user?.role !== 'customer_user'
+  const isOwner = user?.role === 'customer_owner' || user?.role === 'super_admin'
   const sub = idFromPath(location.pathname, '/bookkeeping') ?? ''
   const onTab = (tab: BooksTab) => navigate(TAB_PATH[tab])
   const openEntry = (id: string) => navigate(`/bookkeeping/entries/${encodeURIComponent(id)}`)
@@ -61,5 +66,6 @@ export default function Bookkeeping() {
   }
   if (sub === 'trial-balance') return <TrialBalanceView token={shared.token} currency={shared.currency} onTab={onTab} onAccount={openAccount} />
   if (sub === 'opening-balance') return <OpeningBalanceView {...shared} canPost={canPost} onTab={onTab} />
+  if (sub === 'periods') return <PeriodsView token={shared.token} currency={shared.currency} canPost={canPost} isOwner={isOwner} onTab={onTab} />
   return <JournalList {...shared} canPost={canPost} onTab={onTab} onOpen={openEntry} />
 }

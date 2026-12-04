@@ -803,5 +803,16 @@
   "POSTING_ACCOUNT_WITHOUT_LEDGER": "A financial account has no ledger account to post to. Give it one under Bank.",
   "POSTING_ROLE_ACCOUNT_MISSING": "Your chart of accounts lacks an account the books need.",
   "POSTING_UNKNOWN_SOURCE": "This kind of document does not post to the books.",
-  "POSTING_PROBLEM_NOT_FOUND": "This posting problem is solved or gone."
+  "POSTING_PROBLEM_NOT_FOUND": "This posting problem is solved or gone.",
+  "PERIOD_LOCKED": "This date is in a closed year or a filed VAT period. Use a date in an open period.",
+  "FINANCIAL_YEAR_NOT_FOUND": "This financial year doesn't exist.",
+  "FINANCIAL_YEAR_CLOSED": "This financial year is already closed.",
+  "FINANCIAL_YEAR_OPEN": "This financial year isn't closed.",
+  "FINANCIAL_YEAR_NOT_OVER": "You can close a year once its last day has passed.",
+  "FINANCIAL_YEAR_EARLIER_OPEN": "Close the earlier years first.",
+  "FINANCIAL_YEAR_LATER_CLOSED": "Reopen the later year first.",
+  "FINANCIAL_YEAR_VAT_FILED": "A VAT return in this year is filed, so the year can't be reopened.",
+  "FINANCIAL_YEAR_NO_RESULT_ACCOUNT": "Your chart of accounts has no account for the year's result. Add one in Settings → Chart of accounts.",
+  "FINANCIAL_YEAR_OWNER_ONLY": "Only the shop's owner can reopen a closed year.",
+  "VAT_FREQUENCY_INVALID": "Pick monthly, quarterly or yearly."
 }

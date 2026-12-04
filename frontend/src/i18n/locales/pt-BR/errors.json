@@ -803,5 +803,16 @@
   "POSTING_ACCOUNT_WITHOUT_LEDGER": "Uma conta financeira não tem conta contábil para lançar. Dê uma a ela em Banco.",
   "POSTING_ROLE_ACCOUNT_MISSING": "Seu plano de contas não tem uma conta de que a contabilidade precisa.",
   "POSTING_UNKNOWN_SOURCE": "Este tipo de documento não é lançado na contabilidade.",
-  "POSTING_PROBLEM_NOT_FOUND": "Este problema de lançamento foi resolvido ou não existe mais."
+  "POSTING_PROBLEM_NOT_FOUND": "Este problema de lançamento foi resolvido ou não existe mais.",
+  "PERIOD_LOCKED": "Esta data está em um exercício encerrado ou em um período de IVA já declarado. Use uma data de um período aberto.",
+  "FINANCIAL_YEAR_NOT_FOUND": "Este exercício não existe.",
+  "FINANCIAL_YEAR_CLOSED": "Este exercício já está encerrado.",
+  "FINANCIAL_YEAR_OPEN": "Este exercício não está encerrado.",
+  "FINANCIAL_YEAR_NOT_OVER": "Você pode encerrar um exercício depois que o último dia dele passar.",
+  "FINANCIAL_YEAR_EARLIER_OPEN": "Encerre primeiro os exercícios anteriores.",
+  "FINANCIAL_YEAR_LATER_CLOSED": "Reabra primeiro o exercício seguinte.",
+  "FINANCIAL_YEAR_VAT_FILED": "Uma declaração de IVA deste exercício já foi enviada, então ele não pode ser reaberto.",
+  "FINANCIAL_YEAR_NO_RESULT_ACCOUNT": "Seu plano de contas não tem uma conta para o resultado do exercício. Adicione uma em Configurações → Plano de contas.",
+  "FINANCIAL_YEAR_OWNER_ONLY": "Só o proprietário da loja pode reabrir um exercício encerrado.",
+  "VAT_FREQUENCY_INVALID": "Escolha mensal, trimestral ou anual."
 }

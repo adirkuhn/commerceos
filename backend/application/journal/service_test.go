@@ -16,6 +16,7 @@ import (
 	journalapp "github.com/adirkuhn/commerceos/application/journal"
 	"github.com/adirkuhn/commerceos/domain/journal"
 	"github.com/adirkuhn/commerceos/domain/ledger"
+	"github.com/adirkuhn/commerceos/domain/periods"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
@@ -47,9 +48,10 @@ func mockDB(t *testing.T) *gorm.DB {
 
 // memStore keeps entries in memory.
 type memStore struct {
-	entries []journal.Entry
-	locks   int
-	seq     int
+	entries   []journal.Entry
+	locks     int
+	seq       int
+	yearStart *time.Time
 }
 
 func (m *memStore) Insert(_ context.Context, e *journal.Entry) error {
@@ -113,9 +115,19 @@ func (m *memStore) AccountLines(_ context.Context, q journal.AccountQuery) (jour
 	return journal.AccountLedger{Total: len(q.AccountID)}, nil
 }
 
-func (m *memStore) TrialBalance(context.Context, *time.Time, *time.Time) ([]journal.Balance, error) {
+func (m *memStore) TrialBalance(_ context.Context, _, _, yearStart *time.Time) ([]journal.Balance, error) {
+	m.yearStart = yearStart
 	return []journal.Balance{{AccountID: "bank"}}, nil
 }
+
+// books is the shop's lock and years.
+type books struct {
+	lock  periods.Lock
+	years []periods.Year
+}
+
+func (b *books) Lock(context.Context) (periods.Lock, error)    { return b.lock, nil }
+func (b *books) Years(context.Context) ([]periods.Year, error) { return b.years, nil }
 
 type accounts []ledger.Account
 
@@ -124,10 +136,83 @@ func (a accounts) List(context.Context) ([]ledger.Account, error) { return a, ni
 var chart = accounts{{ID: "bank", Code: "1100"}, {ID: "sales", Code: "8000"}, {ID: "vat", Code: "1600"}}
 
 func setup(t *testing.T, acc accounts) (*journalapp.Service, *memStore, *eventrecordtest.Outbox) {
+	svc, store, out, _ := setupBooks(t, acc)
+	return svc, store, out
+}
+
+func setupBooks(t *testing.T, acc accounts) (*journalapp.Service, *memStore, *eventrecordtest.Outbox, *books) {
 	store := &memStore{}
 	out := &eventrecordtest.Outbox{}
-	poster := journalapp.NewPoster(store, acc, out).WithClock(func() time.Time { return now })
-	return journalapp.NewService(mockDB(t), poster, store, store), store, out
+	b := &books{}
+	poster := journalapp.NewPoster(store, acc, b, out).WithClock(func() time.Time { return now })
+	return journalapp.NewService(mockDB(t), poster, store, store, b), store, out, b
+}
+
+func ptr(t time.Time) *time.Time { return &t }
+
+func TestPoster_refusesLockedDates(t *testing.T) {
+	svc, store, out, b := setupBooks(t, chart)
+	e, err := svc.CreateManual(shopCtx(), day, "", sale())
+	require.NoError(t, err)
+	b.lock = periods.Lock{VATTo: ptr(day)}
+
+	_, err = svc.CreateManual(shopCtx(), day, "", sale())
+	assert.ErrorIs(t, err, periods.ErrLocked)
+	_, err = svc.ReverseManual(shopCtx(), e.ID, day)
+	assert.ErrorIs(t, err, periods.ErrLocked)
+	assert.Len(t, store.entries, 1)
+	assert.Len(t, out.Events, 1)
+
+	r, err := svc.ReverseManual(shopCtx(), e.ID, day.AddDate(0, 0, 1))
+	require.NoError(t, err)
+	assert.Equal(t, day.AddDate(0, 0, 1), r.Date)
+}
+
+func TestPoster_closingEntriesAreLockedByClosedYearsOnly(t *testing.T) {
+	store := &memStore{}
+	b := &books{lock: periods.Lock{YearsTo: ptr(day.AddDate(-1, 0, 0)), VATTo: ptr(day.AddDate(0, 1, 0))}}
+	poster := journalapp.NewPoster(store, chart, b, &eventrecordtest.Outbox{}).WithClock(func() time.Time { return now })
+	c, err := poster.Post(shopCtx(), journal.Draft{Kind: journal.KindClosing, Date: day, Lines: sale()})
+	require.NoError(t, err)
+	_, err = poster.Reverse(shopCtx(), c.ID, day)
+	require.NoError(t, err)
+	_, err = poster.Post(shopCtx(), journal.Draft{Kind: journal.KindManual, Date: day, Lines: sale()})
+	assert.ErrorIs(t, err, periods.ErrLocked)
+	_, err = poster.Post(shopCtx(), journal.Draft{Kind: journal.KindClosing, Date: day.AddDate(-1, 0, 0), Lines: sale()})
+	assert.ErrorIs(t, err, periods.ErrLocked)
+}
+
+func TestSetOpening_respectsTheLock(t *testing.T) {
+	svc, store, _, b := setupBooks(t, chart)
+	jan := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	_, err := svc.SetOpening(shopCtx(), jan, sale())
+	require.NoError(t, err)
+	b.lock = periods.Lock{VATTo: ptr(time.Date(2026, 3, 31, 0, 0, 0, 0, time.UTC))}
+
+	_, err = svc.SetOpening(shopCtx(), jan, sale())
+	assert.ErrorIs(t, err, periods.ErrLocked)
+	assert.Len(t, store.entries, 1, "a locked opening date leaves the books as they were")
+
+	_, err = svc.SetOpening(shopCtx(), time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC), sale())
+	require.NoError(t, err)
+	require.Len(t, store.entries, 3)
+	assert.Equal(t, time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC), store.entries[1].Date, "the old one is reversed on the first open day")
+}
+
+func TestTrialBalance_passesTheStartOfFromsYear(t *testing.T) {
+	svc, store, _, b := setupBooks(t, chart)
+	b.years = []periods.Year{
+		{ID: "y25", Start: time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC), End: time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC)},
+		{ID: "y26", Start: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), End: time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)},
+	}
+	_, err := svc.TrialBalance(shopCtx(), ptr(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)), nil)
+	require.NoError(t, err)
+	require.NotNil(t, store.yearStart)
+	assert.Equal(t, time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), *store.yearStart)
+
+	_, err = svc.TrialBalance(shopCtx(), ptr(time.Date(2020, 3, 1, 0, 0, 0, 0, time.UTC)), nil)
+	require.NoError(t, err)
+	assert.Nil(t, store.yearStart)
 }
 
 func sale() []journal.Line {
@@ -177,7 +262,7 @@ func TestCreateManual_rejects(t *testing.T) {
 func TestPoster_isIdempotentPerSource(t *testing.T) {
 	store := &memStore{}
 	out := &eventrecordtest.Outbox{}
-	poster := journalapp.NewPoster(store, chart, out).WithClock(func() time.Time { return now })
+	poster := journalapp.NewPoster(store, chart, &books{}, out).WithClock(func() time.Time { return now })
 	src := &journal.Source{Type: "sales_invoice", ID: "inv-1", Version: 1}
 	first, err := poster.Post(shopCtx(), journal.Draft{Kind: journal.KindAuto, Date: day, Source: src, Lines: sale()})
 	require.NoError(t, err)

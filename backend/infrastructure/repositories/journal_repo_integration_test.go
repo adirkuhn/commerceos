@@ -274,7 +274,7 @@ func TestJournal_AccountLinesAndTrialBalance(t *testing.T) {
 		assert.Equal(t, int64(13100), l.Lines[0].BalanceMinor)
 		assert.Equal(t, int64(15020), l.ClosingMinor)
 
-		tb, err := repo.TrialBalance(ctx, &from, &to)
+		tb, err := repo.TrialBalance(ctx, &from, &to, nil)
 		require.NoError(t, err)
 		require.Len(t, tb, 3, "rent has nothing")
 		assert.Equal(t, journal.Balance{AccountID: c.bank, Code: "1100", Name: "Bank", Type: "liquid_assets", OpeningMinor: 1000, DebitMinor: 14520}, tb[0])
@@ -289,7 +289,7 @@ func TestJournal_AccountLinesAndTrialBalance(t *testing.T) {
 		assert.Equal(t, debit, credit)
 		assert.Zero(t, closing)
 
-		all, err := repo.TrialBalance(ctx, nil, nil)
+		all, err := repo.TrialBalance(ctx, nil, nil, nil)
 		require.NoError(t, err)
 		require.Len(t, all, 3)
 		assert.Equal(t, int64(15520), all[0].DebitMinor)

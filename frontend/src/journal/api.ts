@@ -1,7 +1,10 @@
 import { codedRequest } from '../settings/codedRequest'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
-import type { AccountLinesPage, EntryFilter, EntryInput, EntryPage, JournalEntry, LineInput, Period, TrialBalance } from './types'
+import type {
+  AccountLinesPage, ClosingPreview, EntryFilter, EntryInput, EntryPage, FinancialYear, JournalEntry, LineInput, Period, PeriodLock, Periods,
+  TrialBalance, VATFrequency,
+} from './types'
 
 const api = () => appEnv().VITE_API_BASE_URL
 const entry = (id: string) => `${api()}/journal-entries/${encodeURIComponent(id)}`
@@ -55,4 +58,33 @@ export function accountLines(token: string, accountId: string, period: Partial<P
 
 export function trialBalance(token: string, period: Partial<Period>): Promise<TrialBalance> {
   return codedRequest<TrialBalance>('GET', `${api()}/trial-balance${query(period)}`, token)
+}
+
+/** The financial years and VAT periods, laid out through today, and the lock. */
+export function getPeriods(token: string): Promise<Periods> {
+  return codedRequest<Periods>('GET', `${api()}/periods`, token)
+}
+
+export function getPeriodLock(token: string): Promise<PeriodLock> {
+  return codedRequest<PeriodLock>('GET', `${api()}/period-lock`, token)
+}
+
+export function setVATFrequency(token: string, frequency: VATFrequency): Promise<Periods> {
+  return codedRequest<Periods>('PUT', `${api()}/vat-frequency`, token, { frequency })
+}
+
+const year = (id: string) => `${api()}/financial-years/${encodeURIComponent(id)}`
+
+export function closingPreview(token: string, id: string): Promise<ClosingPreview> {
+  return codedRequest<ClosingPreview>('GET', `${year(id)}/closing-preview`, token)
+}
+
+/** Posts the closing entry and locks the year. */
+export function closeYear(token: string, id: string): Promise<FinancialYear> {
+  return codedRequest<FinancialYear>('POST', `${year(id)}/close`, token)
+}
+
+/** Owner only: reverses the closing entry and unlocks the year. */
+export function reopenYear(token: string, id: string): Promise<FinancialYear> {
+  return codedRequest<FinancialYear>('POST', `${year(id)}/reopen`, token)
 }

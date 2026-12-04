@@ -38,7 +38,7 @@ func TestPosting_DocumentsPostAndFollowTheirChanges(t *testing.T) {
 	index := repositories.NewPostingRepo(gdb)
 	outbox := &eventrecordtest.Outbox{}
 	svc := postingapp.NewService(postingapp.Deps{
-		DB: gdb, Poster: journalapp.NewPoster(journalRepo, ledgerRepo, outbox), Entries: journalRepo, Index: index,
+		DB: gdb, Poster: journalapp.NewPoster(journalRepo, ledgerRepo, repositories.NewPeriodsRepo(gdb), outbox), Entries: journalRepo, Index: index,
 		Chart: ledgerRepo, Setups: setups, Settings: settingsRepo, Invoices: invRepo, Documents: docRepo,
 		Bank: bankRepo, Matches: bankRepo, Outbox: outbox,
 	})

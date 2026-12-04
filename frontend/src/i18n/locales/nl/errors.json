@@ -803,5 +803,16 @@
   "POSTING_ACCOUNT_WITHOUT_LEDGER": "Een financiële rekening heeft geen grootboekrekening om op te boeken. Geef hem er een onder Bank.",
   "POSTING_ROLE_ACCOUNT_MISSING": "Je rekeningschema mist een rekening die de boekhouding nodig heeft.",
   "POSTING_UNKNOWN_SOURCE": "Dit soort document wordt niet geboekt.",
-  "POSTING_PROBLEM_NOT_FOUND": "Dit boekingsprobleem is opgelost of bestaat niet meer."
+  "POSTING_PROBLEM_NOT_FOUND": "Dit boekingsprobleem is opgelost of bestaat niet meer.",
+  "PERIOD_LOCKED": "Deze datum valt in een afgesloten boekjaar of een aangegeven btw-periode. Kies een datum in een open periode.",
+  "FINANCIAL_YEAR_NOT_FOUND": "Dit boekjaar bestaat niet.",
+  "FINANCIAL_YEAR_CLOSED": "Dit boekjaar is al afgesloten.",
+  "FINANCIAL_YEAR_OPEN": "Dit boekjaar is niet afgesloten.",
+  "FINANCIAL_YEAR_NOT_OVER": "Je kunt een boekjaar afsluiten zodra de laatste dag voorbij is.",
+  "FINANCIAL_YEAR_EARLIER_OPEN": "Sluit eerst de eerdere boekjaren af.",
+  "FINANCIAL_YEAR_LATER_CLOSED": "Heropen eerst het latere boekjaar.",
+  "FINANCIAL_YEAR_VAT_FILED": "Er is een btw-aangifte in dit jaar ingediend, dus het jaar kan niet worden heropend.",
+  "FINANCIAL_YEAR_NO_RESULT_ACCOUNT": "Je rekeningschema heeft geen rekening voor het resultaat. Voeg er een toe via Instellingen → Rekeningschema.",
+  "FINANCIAL_YEAR_OWNER_ONLY": "Alleen de eigenaar van de winkel kan een afgesloten boekjaar heropenen.",
+  "VAT_FREQUENCY_INVALID": "Kies per maand, per kwartaal of per jaar."
 }
