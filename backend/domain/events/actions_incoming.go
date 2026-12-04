@@ -16,7 +16,7 @@ var (
 	IncomingPaymentRecorded = defineAction("incoming.payment.recorded",
 		"A payment of an incoming document was recorded by hand; entity_id is the payment (data: document_id, amount_minor_units, currency, paid_on, balance_minor_units).")
 	IncomingPaymentDeleted = defineAction("incoming.payment.deleted",
-		"A payment recorded by mistake was removed; entity_id is the payment (data: document_id, amount_minor_units).")
+		"A payment recorded by mistake was removed; entity_id is the payment (data: document_id, amount_minor_units; bank_transaction_id when it was paid from the bank).")
 	IncomingAttachmentAdded = defineAction("incoming.attachment.added",
 		"A file was attached to an incoming document; entity_id is the attachment (data: document_id, content_type, size_bytes).")
 	IncomingDocumentReadRequested = defineAction("incoming.document.read_requested",

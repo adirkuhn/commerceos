@@ -74,7 +74,7 @@
     "kind": "Kind",
     "total": "Total",
     "posted": "Posted",
-    "source": "Posted from a document ({{type}})",
+    "source": "Posted from a {{doc}} (version {{version}}). It follows the document: changing or removing it reverses this entry.",
     "reverses": "This entry reverses another one.",
     "openReversed": "Open the reversed entry",
     "reversedBy": "This entry is reversed and no longer counts.",
@@ -89,7 +89,8 @@
     "reverseIntro": "A reversal posts every line the other way round, so the entry no longer counts. Both stay in the journal.",
     "reverseDate": "Date of the reversal",
     "reverseConfirm": "Post reversal",
-    "reverseFailed": "Could not reverse the entry"
+    "reverseFailed": "Could not reverse the entry",
+    "openSource": "Open the document"
   },
   "trial": {
     "intro": "The balance of every account with something on it. Positive is a debit balance, negative a credit balance.",
@@ -128,5 +129,42 @@
     "saved": "Opening balance saved.",
     "cleared": "Opening balance cleared.",
     "saveFailed": "Could not save the opening balance"
+  },
+  "bookedAs": {
+    "label": "Booked as",
+    "entry": "journal entry of {{date}}"
+  },
+  "posting": {
+    "catchUp": "Post missing documents",
+    "catchUpHint": "Posts every invoice, purchase, payment and bank transaction not in the journal yet. This also runs by itself once a day.",
+    "catchUpAsked": "Posting in the background. The documents show up in the journal in a moment.",
+    "catchUpFailed": "Could not start posting",
+    "moneybird": "Moneybird also books your documents, so they are booked twice: here and in Moneybird. Keep your books in one place.",
+    "moneybirdLink": "Moneybird settings",
+    "moneybirdSettings": "Your bookkeeping in this app already posts your invoices and payments by itself. Sending them to Moneybird too books them twice.",
+    "moneybirdSettingsLink": "Open bookkeeping",
+    "attention": "Needs attention",
+    "attentionCount_one": "Needs attention ({{count}} document)",
+    "attentionCount_other": "Needs attention ({{count}} documents)",
+    "attentionIntro": "These documents could not be posted. Fix what is named, then try again.",
+    "stillFailing": "{{label}} still cannot be posted.",
+    "retry": "Try again",
+    "retryOf": "Try {{name}} again",
+    "retryFailed": "Could not try again",
+    "tried_one": "Tried once, last {{when}}",
+    "tried_other": "Tried {{count}} times, last {{when}}",
+    "source": {
+      "sales_invoice": "Sales invoice",
+      "incoming_document": "Purchase",
+      "invoice_payment": "Customer payment",
+      "incoming_payment": "Supplier payment",
+      "bank_transaction": "Bank transaction"
+    },
+    "code": {
+      "POSTING_FOREIGN_CURRENCY": "It is in another currency than your shop's. The books are kept in your shop's currency only.",
+      "POSTING_ACCOUNT_WITHOUT_LEDGER": "A financial account it uses has no ledger account. Give the account one under Bank.",
+      "POSTING_ROLE_ACCOUNT_MISSING": "Your chart of accounts lacks an account the books need.",
+      "JOURNAL_LINE_UNKNOWN_ACCOUNT": "It names a ledger account that is not in your chart of accounts."
+    }
   }
 }

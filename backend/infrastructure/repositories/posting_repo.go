@@ -1,0 +1,240 @@
+package repositories
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+	"gorm.io/gorm"
+
+	postingapp "github.com/adirkuhn/commerceos/application/posting"
+	"github.com/adirkuhn/commerceos/domain/posting"
+	"github.com/adirkuhn/commerceos/internal/tenant"
+	"github.com/adirkuhn/commerceos/internal/txctx"
+)
+
+// PostingRepo finds the documents that post to the journal and keeps the
+// problems of those that could not; RLS scopes it to the tenant in ctx.
+type PostingRepo struct{ db *gorm.DB }
+
+func NewPostingRepo(db *gorm.DB) *PostingRepo { return &PostingRepo{db: db} }
+
+func (r *PostingRepo) tx(ctx context.Context) (*gorm.DB, error) {
+	tx, ok := txctx.FromContext(ctx)
+	if !ok {
+		return nil, errors.New("postingRepo: operation called outside a transaction")
+	}
+	return tx.WithContext(ctx), nil
+}
+
+func (r *PostingRepo) Lock(ctx context.Context, t posting.SourceType, id string) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", "posting:"+string(t)+":"+id).Error; err != nil {
+		return fmt.Errorf("postingRepo.Lock: %w", err)
+	}
+	return nil
+}
+
+// postable is, per kind, the documents that should be posted, oldest
+// first: table alias d.
+var postable = map[posting.SourceType]struct{ from, where, order string }{
+	posting.SalesInvoice:     {"invoices d", "d.status = 'issued'", "d.issue_date, d.created_at, d.id"},
+	posting.IncomingDocument: {"incoming_documents d", "d.status = 'booked' AND d.kind IN ('purchase_invoice', 'receipt')", "d.document_date, d.created_at, d.id"},
+	posting.InvoicePayment:   {"invoice_payments d", "d.bank_transaction_id IS NULL", "d.paid_on, d.created_at, d.id"},
+	posting.IncomingPayment:  {"incoming_document_payments d", "d.bank_transaction_id IS NULL", "d.paid_on, d.created_at, d.id"},
+	posting.BankTransaction:  {"bank_transactions d", "TRUE", "d.booking_date, d.created_at, d.id"},
+}
+
+func (r *PostingRepo) IDs(ctx context.Context, t posting.SourceType, unposted bool) ([]string, error) {
+	q, ok := postable[t]
+	if !ok {
+		return nil, posting.ErrUnknownSource
+	}
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	where := q.where
+	args := []any{}
+	if unposted {
+		where += " AND NOT EXISTS (SELECT 1 FROM journal_entries j WHERE j.tenant_id = d.tenant_id AND j.source_type = ? AND j.source_id = d.id)"
+		args = append(args, string(t))
+	}
+	var ids []string
+	if err := tx.Raw("SELECT d.id FROM "+q.from+" WHERE "+where+" ORDER BY "+q.order, args...).Scan(&ids).Error; err != nil {
+		return nil, fmt.Errorf("postingRepo.IDs: %w", err)
+	}
+	return ids, nil
+}
+
+func (r *PostingRepo) Posted(ctx context.Context, t posting.SourceType) ([]string, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	if err := tx.Raw(`SELECT e.source_id FROM journal_entries e
+		WHERE e.source_type = ?
+		  AND e.source_version = (SELECT max(x.source_version) FROM journal_entries x
+		      WHERE x.tenant_id = e.tenant_id AND x.source_type = e.source_type AND x.source_id = e.source_id)
+		  AND NOT EXISTS (SELECT 1 FROM journal_entries r WHERE r.reverses_entry_id = e.id)
+		ORDER BY e.entry_date, e.created_at`, string(t)).Scan(&ids).Error; err != nil {
+		return nil, fmt.Errorf("postingRepo.Posted: %w", err)
+	}
+	return ids, nil
+}
+
+func (r *PostingRepo) PaymentOwner(ctx context.Context, t posting.SourceType, paymentID string) (string, error) {
+	if _, err := uuid.Parse(paymentID); err != nil {
+		return "", nil
+	}
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return "", err
+	}
+	var q string
+	switch t {
+	case posting.InvoicePayment:
+		q = "SELECT invoice_id FROM invoice_payments WHERE id = ?"
+	case posting.IncomingPayment:
+		q = "SELECT document_id FROM incoming_document_payments WHERE id = ?"
+	default:
+		return "", posting.ErrUnknownSource
+	}
+	var ids []string
+	if err := tx.Raw(q, paymentID).Scan(&ids).Error; err != nil {
+		return "", fmt.Errorf("postingRepo.PaymentOwner: %w", err)
+	}
+	if len(ids) == 0 {
+		return "", nil
+	}
+	return ids[0], nil
+}
+
+type postingProblemRow struct {
+	ID          string
+	SourceType  string
+	SourceID    string
+	ParentID    string
+	Label       string
+	Code        string
+	Attempts    int
+	FirstSeenAt time.Time
+	LastSeenAt  time.Time
+}
+
+func (p postingProblemRow) problem() postingapp.Problem {
+	return postingapp.Problem{ID: p.ID, SourceType: posting.SourceType(p.SourceType), SourceID: p.SourceID, ParentID: p.ParentID, Label: p.Label,
+		Code: p.Code, Attempts: p.Attempts, FirstSeenAt: p.FirstSeenAt.UTC(), LastSeenAt: p.LastSeenAt.UTC()}
+}
+
+func (r *PostingRepo) RecordProblem(ctx context.Context, t posting.SourceType, id, code string, at time.Time) (*postingapp.Problem, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []postingProblemRow
+	if err := tx.Raw(`INSERT INTO posting_problems (tenant_id, source_type, source_id, code, first_seen_at, last_seen_at)
+		VALUES (?, ?, ?, ?, ?, ?)
+		ON CONFLICT (tenant_id, source_type, source_id) DO UPDATE
+		  SET code = EXCLUDED.code, attempts = posting_problems.attempts + 1, last_seen_at = EXCLUDED.last_seen_at
+		RETURNING id, source_type, source_id, code, attempts, first_seen_at, last_seen_at`,
+		tenant.IDFromContext(ctx), string(t), id, code, at, at).Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("postingRepo.RecordProblem: %w", err)
+	}
+	if len(rows) == 0 {
+		return nil, errors.New("postingRepo.RecordProblem: nothing returned")
+	}
+	p := rows[0].problem()
+	return &p, nil
+}
+
+func (r *PostingRepo) ClearProblem(ctx context.Context, t posting.SourceType, id string) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	if err := tx.Exec("DELETE FROM posting_problems WHERE source_type = ? AND source_id = ?", string(t), id).Error; err != nil {
+		return fmt.Errorf("postingRepo.ClearProblem: %w", err)
+	}
+	return nil
+}
+
+const problemSelect = `SELECT p.id, p.source_type, p.source_id, p.code, p.attempts, p.first_seen_at, p.last_seen_at,
+	COALESCE(CASE p.source_type
+		WHEN 'sales_invoice' THEN (SELECT i.number FROM invoices i WHERE i.id = p.source_id)
+		WHEN 'incoming_document' THEN (SELECT d.reference FROM incoming_documents d WHERE d.id = p.source_id)
+		WHEN 'invoice_payment' THEN (SELECT i.number FROM invoice_payments ip JOIN invoices i ON i.id = ip.invoice_id WHERE ip.id = p.source_id)
+		WHEN 'incoming_payment' THEN (SELECT d.reference FROM incoming_document_payments dp JOIN incoming_documents d ON d.id = dp.document_id WHERE dp.id = p.source_id)
+		WHEN 'bank_transaction' THEN (SELECT t.counterparty_name FROM bank_transactions t WHERE t.id = p.source_id)
+	END, '') AS label,
+	COALESCE(CASE p.source_type
+		WHEN 'invoice_payment' THEN (SELECT ip.invoice_id::text FROM invoice_payments ip WHERE ip.id = p.source_id)
+		WHEN 'incoming_payment' THEN (SELECT dp.document_id::text FROM incoming_document_payments dp WHERE dp.id = p.source_id)
+		WHEN 'bank_transaction' THEN (SELECT t.account_id::text FROM bank_transactions t WHERE t.id = p.source_id)
+	END, '') AS parent_id
+	FROM posting_problems p`
+
+func (r *PostingRepo) ListProblems(ctx context.Context) ([]postingapp.Problem, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []postingProblemRow
+	if err := tx.Raw(problemSelect + " ORDER BY p.first_seen_at, p.id").Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("postingRepo.ListProblems: %w", err)
+	}
+	out := make([]postingapp.Problem, len(rows))
+	for i, row := range rows {
+		out[i] = row.problem()
+	}
+	return out, nil
+}
+
+func (r *PostingRepo) GetProblem(ctx context.Context, id string) (*postingapp.Problem, error) {
+	if _, err := uuid.Parse(id); err != nil {
+		return nil, nil
+	}
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []postingProblemRow
+	if err := tx.Raw(problemSelect+" WHERE p.id = ?", id).Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("postingRepo.GetProblem: %w", err)
+	}
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	p := rows[0].problem()
+	return &p, nil
+}
+
+func (r *PostingRepo) MoneybirdAutoSync(ctx context.Context) (bool, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return false, err
+	}
+	var on bool
+	if err := tx.Raw("SELECT EXISTS (SELECT 1 FROM moneybird_settings WHERE auto_sync)").Scan(&on).Error; err != nil {
+		return false, fmt.Errorf("postingRepo.MoneybirdAutoSync: %w", err)
+	}
+	return on, nil
+}
+
+func (r *PostingRepo) Tenants(ctx context.Context) ([]string, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	if err := tx.Raw("SELECT tenant_id FROM chart_setups ORDER BY tenant_id").Scan(&ids).Error; err != nil {
+		return nil, fmt.Errorf("postingRepo.Tenants: %w", err)
+	}
+	return ids, nil
+}

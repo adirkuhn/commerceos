@@ -12,6 +12,7 @@ vi.mock('../api', () => ({
 }))
 vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn(), listLedgerAccounts: vi.fn(), getLineUsage: vi.fn(), createVatCode: vi.fn() }))
 vi.mock('../../suppliers/api', () => ({ listSuppliers: vi.fn(), getSupplier: vi.fn() }))
+vi.mock('../../journal/api', () => ({ listEntries: vi.fn(async () => ({ data: [], meta: { total: 0, page: 1, per_page: 20 } })) }))
 import * as api from '../api'
 import * as bookkeeping from '../../bookkeeping/api'
 import * as suppliers from '../../suppliers/api'

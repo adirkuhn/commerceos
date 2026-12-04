@@ -90,6 +90,10 @@ func (m *memStore) FindBySource(_ context.Context, src journal.Source) (*journal
 	return nil, nil
 }
 
+func (m *memStore) LatestBySource(context.Context, string, string) (*journal.Entry, error) {
+	return nil, nil
+}
+
 func (m *memStore) CurrentOpening(context.Context) (*journal.Entry, error) {
 	for _, e := range m.entries {
 		if e.Kind == journal.KindOpening && m.reversedBy(e.ID) == "" {

@@ -39,6 +39,9 @@ type journalLineModel struct {
 	LedgerAccountID string `gorm:"type:uuid"`
 	AmountMinor     int64
 	Description     string
+	VATCodeID       *string `gorm:"type:uuid"`
+	CustomerID      *string `gorm:"type:uuid"`
+	SupplierID      *string `gorm:"type:uuid"`
 }
 
 func (journalLineModel) TableName() string { return "journal_lines" }
@@ -57,6 +60,7 @@ type journalEntryRow struct {
 	ReversesEntryID *string
 	CreatedAt       time.Time
 	ReversedBy      *string
+	SourceParent    *string
 }
 
 // JournalRepo stores journal entries and answers the journal's reports;
@@ -112,7 +116,7 @@ func (r *JournalRepo) Insert(ctx context.Context, e *journal.Entry) error {
 	lines := make([]journalLineModel, len(e.Lines))
 	for i, l := range e.Lines {
 		lines[i] = journalLineModel{TenantID: e.TenantID, EntryID: m.ID, Position: l.Position, LedgerAccountID: l.AccountID,
-			AmountMinor: l.AmountMinor, Description: l.Description}
+			AmountMinor: l.AmountMinor, Description: l.Description, VATCodeID: l.VATCodeID, CustomerID: l.CustomerID, SupplierID: l.SupplierID}
 	}
 	if len(lines) > 0 {
 		if err := tx.Create(&lines).Error; err != nil {
@@ -132,7 +136,12 @@ func (r *JournalRepo) Insert(ctx context.Context, e *journal.Entry) error {
 	return nil
 }
 
-const reversedBySQL = `(SELECT r.id FROM journal_entries r WHERE r.reverses_entry_id = journal_entries.id) AS reversed_by`
+const reversedBySQL = `(SELECT r.id FROM journal_entries r WHERE r.reverses_entry_id = journal_entries.id) AS reversed_by,
+	CASE journal_entries.source_type
+		WHEN 'invoice_payment' THEN (SELECT p.invoice_id::text FROM invoice_payments p WHERE p.id = journal_entries.source_id)
+		WHEN 'incoming_payment' THEN (SELECT p.document_id::text FROM incoming_document_payments p WHERE p.id = journal_entries.source_id)
+		WHEN 'bank_transaction' THEN (SELECT t.account_id::text FROM bank_transactions t WHERE t.id = journal_entries.source_id)
+	END AS source_parent`
 
 func notFoundOr(op string, err error) error {
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -177,6 +186,9 @@ func (r *JournalRepo) withLines(tx *gorm.DB, rows []journalEntryRow) ([]journal.
 			Description: m.Description, CreatedAt: m.CreatedAt, Lines: []journal.Line{}}
 		if m.SourceType != nil && m.SourceID != nil && m.SourceVersion != nil {
 			e.Source = &journal.Source{Type: *m.SourceType, ID: *m.SourceID, Version: *m.SourceVersion}
+			if m.SourceParent != nil {
+				e.Source.ParentID = *m.SourceParent
+			}
 		}
 		if m.ReversesEntryID != nil {
 			e.ReversesID = *m.ReversesEntryID
@@ -193,7 +205,7 @@ func (r *JournalRepo) withLines(tx *gorm.DB, rows []journalEntryRow) ([]journal.
 	for _, l := range lines {
 		e := &out[at[l.EntryID]]
 		e.Lines = append(e.Lines, journal.Line{ID: l.ID, Position: l.Position, AccountID: l.LedgerAccountID,
-			AmountMinor: l.AmountMinor, Description: l.Description})
+			AmountMinor: l.AmountMinor, Description: l.Description, VATCodeID: l.VATCodeID, CustomerID: l.CustomerID, SupplierID: l.SupplierID})
 	}
 	return out, nil
 }
@@ -207,6 +219,25 @@ func (r *JournalRepo) FindBySource(ctx context.Context, src journal.Source) (*jo
 	if err := tx.Table("journal_entries").Where("source_type = ? AND source_id = ? AND source_version = ?", src.Type, src.ID, src.Version).
 		Pluck("id", &ids).Error; err != nil {
 		return nil, fmt.Errorf("journalRepo.FindBySource: %w", err)
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	return r.Get(ctx, ids[0])
+}
+
+func (r *JournalRepo) LatestBySource(ctx context.Context, sourceType, sourceID string) (*journal.Entry, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := uuid.Parse(sourceID); err != nil {
+		return nil, nil
+	}
+	var ids []string
+	if err := tx.Table("journal_entries").Where("source_type = ? AND source_id = ?", sourceType, sourceID).
+		Order("source_version DESC").Limit(1).Pluck("id", &ids).Error; err != nil {
+		return nil, fmt.Errorf("journalRepo.LatestBySource: %w", err)
 	}
 	if len(ids) == 0 {
 		return nil, nil
@@ -269,6 +300,13 @@ func (r *JournalRepo) List(ctx context.Context, f journal.Filter) ([]journal.Ent
 	}
 	if f.AccountID != "" {
 		q = q.Where("EXISTS (SELECT 1 FROM journal_lines l WHERE l.entry_id = journal_entries.id AND l.ledger_account_id = ?)", f.AccountID)
+	}
+	if f.SourceType != "" || f.SourceID != "" {
+		if _, err := uuid.Parse(f.SourceID); err != nil {
+			return []journal.Entry{}, 0, nil
+		}
+		q = q.Where(`((source_type = ? AND source_id = ?) OR reverses_entry_id IN
+			(SELECT s.id FROM journal_entries s WHERE s.source_type = ? AND s.source_id = ?))`, f.SourceType, f.SourceID, f.SourceType, f.SourceID)
 	}
 	if t := strings.TrimSpace(f.Text); t != "" {
 		like := "%" + escapeLike(t) + "%"

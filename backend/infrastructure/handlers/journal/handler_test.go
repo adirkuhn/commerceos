@@ -20,6 +20,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genjournal "github.com/adirkuhn/commerceos/api/journal"
+	apposting "github.com/adirkuhn/commerceos/application/posting"
 	"github.com/adirkuhn/commerceos/domain/journal"
 	"github.com/adirkuhn/commerceos/domain/ledger"
 	handler "github.com/adirkuhn/commerceos/infrastructure/handlers/journal"
@@ -123,11 +124,38 @@ func (f *fakeSvc) TrialBalance(_ context.Context, from, _ *time.Time) ([]journal
 	}, f.err
 }
 
-func newRouter(f *fakeSvc) *gin.Engine {
+type fakePosting struct {
+	status   apposting.Status
+	problems []apposting.Problem
+	retried  string
+	after    *apposting.Problem
+	asked    int
+	err      error
+}
+
+func (p *fakePosting) Status(context.Context) (apposting.Status, error) { return p.status, p.err }
+func (p *fakePosting) Problems(context.Context) ([]apposting.Problem, error) {
+	return p.problems, p.err
+}
+func (p *fakePosting) Retry(_ context.Context, id string) (*apposting.Problem, error) {
+	p.retried = id
+	if id != "p-1" {
+		return nil, apposting.ErrProblemNotFound
+	}
+	return p.after, p.err
+}
+func (p *fakePosting) RequestCatchUp(context.Context) error {
+	p.asked++
+	return p.err
+}
+
+func newRouter(f *fakeSvc) *gin.Engine { return newRouterWith(f, &fakePosting{}) }
+
+func newRouterWith(f *fakeSvc, p *fakePosting) *gin.Engine {
 	r := gin.New()
 	g := r.Group("/api/v1")
 	g.Use(middleware.JWT([]byte(secret)))
-	handler.Mount(g, handler.NewHandler(f))
+	handler.Mount(g, handler.NewHandler(f, p))
 	return r
 }
 
@@ -274,6 +302,58 @@ func TestList_filtersAndPages(t *testing.T) {
 	var got genjournal.JournalEntryListResponse
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &got))
 	assert.Equal(t, genjournal.PageMeta{Total: 7, Page: 2, PerPage: 10}, got.Meta)
+}
+
+func TestList_entriesOfADocument(t *testing.T) {
+	f := &fakeSvc{}
+	r := newRouter(f)
+	w := do(t, r, http.MethodGet, "/api/v1/journal-entries?source_type=sales_invoice&source_id="+entryID, nil, middleware.RoleCustomerUser)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "sales_invoice", f.gotFilter.SourceType)
+	assert.Equal(t, entryID, f.gotFilter.SourceID)
+
+	w = do(t, r, http.MethodGet, "/api/v1/journal-entries?source_type=sales_invoice", nil, middleware.RoleCustomerUser)
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+}
+
+func TestPosting(t *testing.T) {
+	seen := time.Date(2026, 5, 6, 9, 0, 0, 0, time.UTC)
+	problem := apposting.Problem{ID: "p-1", SourceType: "bank_transaction", SourceID: entryID, Label: "Example Shop B.V.",
+		Code: "POSTING_FOREIGN_CURRENCY", Attempts: 2, FirstSeenAt: seen, LastSeenAt: seen}
+	p := &fakePosting{status: apposting.Status{Ledger: true, MoneybirdAutoSync: true, Problems: 1}, problems: []apposting.Problem{problem}, after: &problem}
+	r := newRouterWith(&fakeSvc{}, p)
+
+	w := do(t, r, http.MethodGet, "/api/v1/posting-status", nil, middleware.RoleCustomerUser)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var st genjournal.PostingStatusResponse
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &st))
+	assert.Equal(t, genjournal.PostingStatus{Ledger: true, MoneybirdAutoSync: true, Problems: 1}, st.Data)
+
+	w = do(t, r, http.MethodGet, "/api/v1/posting-problems", nil, middleware.RoleCustomerUser)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var list genjournal.PostingProblemListResponse
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &list))
+	require.Len(t, list.Data, 1)
+	assert.Equal(t, "POSTING_FOREIGN_CURRENCY", list.Data[0].Code)
+
+	w = do(t, r, http.MethodPost, "/api/v1/posting-problems/p-1/retry", nil, middleware.RoleCustomerUser)
+	assert.Equal(t, http.StatusForbidden, w.Code, "only owners and admins post")
+	w = do(t, r, http.MethodPost, "/api/v1/posting-problems/p-1/retry", nil, middleware.RoleCustomerAdmin)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "p-1", p.retried)
+	p.after = nil
+	w = do(t, r, http.MethodPost, "/api/v1/posting-problems/p-1/retry", nil, middleware.RoleCustomerAdmin)
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.JSONEq(t, `{"data":null}`, w.Body.String(), "posted: no problem left")
+	w = do(t, r, http.MethodPost, "/api/v1/posting-problems/nope/retry", nil, middleware.RoleCustomerAdmin)
+	assert.Equal(t, http.StatusNotFound, w.Code)
+
+	w = do(t, r, http.MethodPost, "/api/v1/posting-catch-up", nil, middleware.RoleCustomerOwner)
+	assert.Equal(t, http.StatusAccepted, w.Code, w.Body.String())
+	assert.Equal(t, 1, p.asked)
+	p.err = ledger.ErrNotSetUp
+	w = do(t, r, http.MethodPost, "/api/v1/posting-catch-up", nil, middleware.RoleCustomerOwner)
+	assert.Equal(t, http.StatusConflict, w.Code)
 }
 
 func TestGet(t *testing.T) {

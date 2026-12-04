@@ -1,0 +1,594 @@
+// Package posting keeps the journal in step with the shop's documents:
+// each issued sales invoice, booked incoming document, payment typed in
+// by hand and bank transaction is posted once, and posted again (after a
+// reversal) when it changes or goes. It runs on the events of those
+// documents, on a daily catch-up, and when the shop asks for one.
+//
+// A document that cannot be posted -- in another currency, or on a
+// financial account without a ledger account -- is recorded as a posting
+// problem the shop sees and can retry; Sync also returns the error so the
+// event is retried and, failing that, dead-lettered.
+package posting
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"time"
+
+	"gorm.io/gorm"
+
+	"github.com/adirkuhn/commerceos/application/eventrecord"
+	"github.com/adirkuhn/commerceos/domain/banking"
+	"github.com/adirkuhn/commerceos/domain/errs"
+	"github.com/adirkuhn/commerceos/domain/events"
+	"github.com/adirkuhn/commerceos/domain/incoming"
+	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/domain/journal"
+	"github.com/adirkuhn/commerceos/domain/ledger"
+	"github.com/adirkuhn/commerceos/domain/posting"
+	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
+	"github.com/adirkuhn/commerceos/internal/tenant"
+)
+
+var ErrProblemNotFound = errs.New("POSTING_PROBLEM_NOT_FOUND", "posting problem not found")
+
+// Poster posts and reverses entries (application/journal.Poster).
+type Poster interface {
+	Post(ctx context.Context, d journal.Draft) (*journal.Entry, error)
+	Reverse(ctx context.Context, id string, date time.Time) (*journal.Entry, error)
+}
+
+// Entries finds a document's postings (journal.Store).
+type Entries interface {
+	LatestBySource(ctx context.Context, sourceType, sourceID string) (*journal.Entry, error)
+}
+
+// Problem is a document that could not be posted.
+type Problem struct {
+	ID         string
+	SourceType posting.SourceType
+	SourceID   string
+	// ParentID is what the document belongs to: the invoice or incoming
+	// document of a payment, the financial account of a transaction.
+	ParentID string
+	// Label names the document: an invoice's number, a document's
+	// reference, a transaction's counterparty.
+	Label       string
+	Code        string
+	Attempts    int
+	FirstSeenAt time.Time
+	LastSeenAt  time.Time
+}
+
+// Index finds the documents that post, and keeps their problems. Every
+// call runs in the caller's tenant transaction.
+type Index interface {
+	// Lock holds the document until the transaction ends, so two syncs of
+	// it cannot both post.
+	Lock(ctx context.Context, t posting.SourceType, id string) error
+	// IDs lists the documents of a kind that should be posted, oldest
+	// first; unposted narrows to those never posted.
+	IDs(ctx context.Context, t posting.SourceType, unposted bool) ([]string, error)
+	// Posted lists the documents of a kind whose latest posting stands.
+	Posted(ctx context.Context, t posting.SourceType) ([]string, error)
+	// PaymentOwner is the invoice (or incoming document) a payment is on;
+	// "" when the payment is gone.
+	PaymentOwner(ctx context.Context, t posting.SourceType, paymentID string) (string, error)
+	RecordProblem(ctx context.Context, t posting.SourceType, id, code string, at time.Time) (*Problem, error)
+	ClearProblem(ctx context.Context, t posting.SourceType, id string) error
+	ListProblems(ctx context.Context) ([]Problem, error)
+	GetProblem(ctx context.Context, id string) (*Problem, error)
+	// MoneybirdAutoSync reports whether a Moneybird connection sends
+	// documents by itself.
+	MoneybirdAutoSync(ctx context.Context) (bool, error)
+	// Tenants are the shops with a chart of accounts; run with RLS
+	// bypassed.
+	Tenants(ctx context.Context) ([]string, error)
+}
+
+// Invoices reads sales invoices (invoices.Repository).
+type Invoices interface {
+	Get(ctx context.Context, id string) (*invoices.Invoice, error)
+}
+
+// Documents reads incoming documents (incoming.Repository).
+type Documents interface {
+	Get(ctx context.Context, id string) (*incoming.Document, error)
+}
+
+// Bank reads transactions and their accounts (banking.Repository).
+type Bank interface {
+	GetTransaction(ctx context.Context, id string) (*banking.Transaction, error)
+	GetAccount(ctx context.Context, id string) (*banking.Summary, error)
+}
+
+// Matches reads what a transaction is matched with
+// (banking.MatchRepository).
+type Matches interface {
+	Allocations(ctx context.Context, transactionID string) ([]banking.Allocation, error)
+	Payments(ctx context.Context, transactionID string) ([]banking.LinkedPayment, error)
+}
+
+// Chart lists the shop's ledger accounts (ledger.Repository).
+type Chart interface {
+	List(ctx context.Context) ([]ledger.Account, error)
+}
+
+// Deps are what the service needs.
+type Deps struct {
+	DB        *gorm.DB
+	Poster    Poster
+	Entries   Entries
+	Index     Index
+	Chart     Chart
+	Setups    ledger.SetupRepository
+	Settings  settingsDomain.Repository
+	Invoices  Invoices
+	Documents Documents
+	Bank      Bank
+	Matches   Matches
+	Outbox    eventrecord.Enqueuer
+	Now       func() time.Time
+}
+
+// Service posts documents to the journal.
+type Service struct{ d Deps }
+
+func NewService(d Deps) *Service {
+	if d.Now == nil {
+		d.Now = time.Now
+	}
+	return &Service{d: d}
+}
+
+// problem reports whether err is about the document or the chart --
+// something the shop fixes -- rather than a failure worth retrying.
+func problem(err error) (string, bool) {
+	for _, p := range []error{posting.ErrForeignCurrency, posting.ErrAccountWithoutLedger, posting.ErrRoleMissing,
+		journal.ErrUnknownAccount} {
+		if errors.Is(err, p) {
+			code, _, _ := errs.CodeOf(err)
+			return code, true
+		}
+	}
+	return "", false
+}
+
+// Sync brings one document's postings in line with the document. It does
+// nothing for a shop without a chart of accounts.
+func (s *Service) Sync(ctx context.Context, t posting.SourceType, id string) error {
+	if !t.Valid() {
+		return posting.ErrUnknownSource
+	}
+	err := tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
+		acc, ok, err := s.accounts(ctx)
+		if err != nil || !ok {
+			return err
+		}
+		return s.sync(ctx, acc, t, id)
+	})
+	if code, ok := problem(err); ok {
+		if rerr := s.record(ctx, t, id, code); rerr != nil {
+			return fmt.Errorf("syncPosting: %w (and recording it: %v)", err, rerr)
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("syncPosting %s: %w", t, err)
+	}
+	return nil
+}
+
+func (s *Service) record(ctx context.Context, t posting.SourceType, id, code string) error {
+	return tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
+		p, err := s.d.Index.RecordProblem(ctx, t, id, code, s.d.Now().UTC())
+		if err != nil {
+			return err
+		}
+		return eventrecord.Record(ctx, s.d.Outbox, events.PostingFailed, id,
+			eventrecord.Data{"source_type": string(t), "code": code, "attempts": p.Attempts})
+	})
+}
+
+// accounts returns the role accounts; ok is false without a chart.
+func (s *Service) accounts(ctx context.Context) (posting.Accounts, bool, error) {
+	setup, err := s.d.Setups.Get(ctx)
+	if err != nil || setup == nil {
+		return posting.Accounts{}, false, err
+	}
+	chart, err := s.d.Chart.List(ctx)
+	if err != nil {
+		return posting.Accounts{}, false, err
+	}
+	acc, err := posting.AccountsFrom(chart)
+	return acc, err == nil, err
+}
+
+func (s *Service) sync(ctx context.Context, acc posting.Accounts, t posting.SourceType, id string) error {
+	if err := s.d.Index.Lock(ctx, t, id); err != nil {
+		return err
+	}
+	shop, err := s.d.Settings.Get(ctx)
+	if err != nil {
+		return err
+	}
+	plan, err := s.plan(ctx, acc, shop.Currency(), t, id)
+	if err != nil {
+		return err
+	}
+	latest, err := s.d.Entries.LatestBySource(ctx, string(t), id)
+	if err != nil {
+		return err
+	}
+	a := posting.Decide(latest, plan)
+	if a.Reverse != "" {
+		if _, err := s.d.Poster.Reverse(ctx, a.Reverse, a.ReverseOn); err != nil {
+			return err
+		}
+	}
+	if a.Post {
+		if _, err := s.d.Poster.Post(ctx, journal.Draft{Kind: journal.KindAuto, Date: plan.Date, Description: plan.Description,
+			Source: &journal.Source{Type: string(t), ID: id, Version: a.Version}, Lines: plan.Lines}); err != nil {
+			return err
+		}
+	}
+	//events:delegated the journal poster records each posting and reversal
+	return s.d.Index.ClearProblem(ctx, t, id)
+}
+
+// plan reads the document and works out its entry; nil when it should
+// have none (gone, a draft, paid from the bank).
+func (s *Service) plan(ctx context.Context, acc posting.Accounts, currency string, t posting.SourceType, id string) (*posting.Plan, error) {
+	switch t {
+	case posting.SalesInvoice:
+		inv, err := s.invoice(ctx, id)
+		if err != nil || inv == nil || inv.Status != invoices.Issued || inv.IssueDate == nil {
+			return nil, err
+		}
+		return posting.ForInvoice(invoicePlan(inv), currency, acc)
+	case posting.IncomingDocument:
+		doc, err := s.document(ctx, id)
+		if err != nil || doc == nil || doc.Status != incoming.Booked || !doc.Kind.Payable() || doc.DocumentDate == nil {
+			return nil, err
+		}
+		return posting.ForDocument(documentPlan(doc), currency, acc)
+	case posting.InvoicePayment:
+		inv, p, err := s.invoicePayment(ctx, id)
+		if err != nil || p == nil || p.BankTransactionID != nil {
+			return nil, err
+		}
+		return posting.ForInvoicePayment(posting.Payment{PaidOn: p.PaidOn, Amount: p.AmountMinor, Currency: inv.Currency,
+			Number: inv.Number, PartyID: inv.CustomerID}, currency, acc)
+	case posting.IncomingPayment:
+		doc, p, err := s.incomingPayment(ctx, id)
+		if err != nil || p == nil || p.BankTransactionID != nil {
+			return nil, err
+		}
+		return posting.ForIncomingPayment(posting.Payment{PaidOn: p.PaidOn, Amount: p.AmountMinor, Currency: doc.Currency,
+			Number: doc.Reference, PartyID: doc.SupplierID}, currency, acc)
+	case posting.BankTransaction:
+		tx, err := s.transaction(ctx, id)
+		if err != nil || tx == nil {
+			return nil, err
+		}
+		return posting.ForTransaction(*tx, currency, acc)
+	}
+	return nil, posting.ErrUnknownSource
+}
+
+func (s *Service) invoice(ctx context.Context, id string) (*invoices.Invoice, error) {
+	inv, err := s.d.Invoices.Get(ctx, id)
+	if errors.Is(err, invoices.ErrNotFound) {
+		return nil, nil
+	}
+	return inv, err
+}
+
+func (s *Service) document(ctx context.Context, id string) (*incoming.Document, error) {
+	doc, err := s.d.Documents.Get(ctx, id)
+	if errors.Is(err, incoming.ErrNotFound) {
+		return nil, nil
+	}
+	return doc, err
+}
+
+func (s *Service) invoicePayment(ctx context.Context, id string) (*invoices.Invoice, *invoices.Payment, error) {
+	owner, err := s.d.Index.PaymentOwner(ctx, posting.InvoicePayment, id)
+	if err != nil || owner == "" {
+		return nil, nil, err
+	}
+	inv, err := s.invoice(ctx, owner)
+	if err != nil || inv == nil {
+		return nil, nil, err
+	}
+	for i := range inv.Payments {
+		if inv.Payments[i].ID == id {
+			return inv, &inv.Payments[i], nil
+		}
+	}
+	return nil, nil, nil
+}
+
+func (s *Service) incomingPayment(ctx context.Context, id string) (*incoming.Document, *incoming.Payment, error) {
+	owner, err := s.d.Index.PaymentOwner(ctx, posting.IncomingPayment, id)
+	if err != nil || owner == "" {
+		return nil, nil, err
+	}
+	doc, err := s.document(ctx, owner)
+	if err != nil || doc == nil {
+		return nil, nil, err
+	}
+	for i := range doc.Payments {
+		if doc.Payments[i].ID == id {
+			return doc, &doc.Payments[i], nil
+		}
+	}
+	return nil, nil, nil
+}
+
+func (s *Service) transaction(ctx context.Context, id string) (*posting.Transaction, error) {
+	t, err := s.d.Bank.GetTransaction(ctx, id)
+	if errors.Is(err, banking.ErrTransactionNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	account, err := s.d.Bank.GetAccount(ctx, t.AccountID)
+	if err != nil {
+		return nil, err
+	}
+	out := &posting.Transaction{BookingDate: t.BookingDate, Amount: t.AmountMinor, Description: t.CounterpartyName,
+		Currency: account.Currency, LedgerAccountID: account.LedgerAccountID}
+	if out.Description == "" {
+		out.Description = t.Description
+	}
+	if len([]rune(out.Description)) > 500 {
+		out.Description = string([]rune(out.Description)[:500])
+	}
+	pays, err := s.d.Matches.Payments(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range pays {
+		l := posting.Link{Amount: p.AmountMinor}
+		switch p.Kind {
+		case banking.TargetInvoice:
+			l.Kind = posting.LinkInvoice
+			inv, err := s.invoice(ctx, p.TargetID)
+			if err != nil {
+				return nil, err
+			}
+			if inv != nil {
+				l.PartyID = inv.CustomerID
+			}
+		case banking.TargetIncoming:
+			l.Kind = posting.LinkIncoming
+			doc, err := s.document(ctx, p.TargetID)
+			if err != nil {
+				return nil, err
+			}
+			if doc != nil {
+				l.PartyID = doc.SupplierID
+			}
+		default:
+			return nil, posting.ErrUnknownSource
+		}
+		out.Links = append(out.Links, l)
+	}
+	allocs, err := s.d.Matches.Allocations(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	for _, a := range allocs {
+		switch {
+		case a.LedgerAccountID != nil:
+			out.Links = append(out.Links, posting.Link{Kind: posting.LinkCategory, Amount: a.AmountMinor, LedgerAccountID: *a.LedgerAccountID})
+		case a.CounterAccountID != nil:
+			other, err := s.d.Bank.GetAccount(ctx, *a.CounterAccountID)
+			if err != nil {
+				return nil, err
+			}
+			l := posting.Link{Kind: posting.LinkTransfer, Amount: a.AmountMinor}
+			if other.LedgerAccountID != nil {
+				l.LedgerAccountID = *other.LedgerAccountID
+			}
+			out.Links = append(out.Links, l)
+		}
+	}
+	return out, nil
+}
+
+func invoicePlan(inv *invoices.Invoice) posting.Invoice {
+	out := posting.Invoice{Number: inv.Number, IssueDate: *inv.IssueDate, Currency: inv.Currency,
+		PricesIncludeTax: inv.PricesIncludeTax, CustomerID: inv.CustomerID}
+	for _, l := range inv.Lines {
+		out.Lines = append(out.Lines, posting.DocLine{Amount: l.Amount(), RateBasisPoints: l.VATRateBasisPoints,
+			VATCodeID: l.VATCodeID, LedgerAccountID: l.LedgerAccountID})
+	}
+	return out
+}
+
+func documentPlan(doc *incoming.Document) posting.Document {
+	out := posting.Document{Reference: doc.Reference, Date: *doc.DocumentDate, Currency: doc.Currency,
+		PricesIncludeTax: doc.PricesIncludeTax, SupplierID: doc.SupplierID}
+	for _, l := range doc.Lines {
+		out.Lines = append(out.Lines, posting.DocLine{Amount: l.Amount(), RateBasisPoints: l.VATRateBasisPoints,
+			VATCodeID: l.VATCodeID, LedgerAccountID: l.LedgerAccountID})
+	}
+	return out
+}
+
+// SyncAll posts every document of the kinds given (all kinds when none):
+// those that should be posted, and those posted before that no longer
+// should be. unposted narrows to documents never posted -- plus postings
+// of documents that are gone. A problem with one document does not stop
+// the others; it returns how many had one.
+func (s *Service) SyncAll(ctx context.Context, unposted bool, types ...posting.SourceType) (int, error) {
+	if len(types) == 0 {
+		types = posting.SourceTypes()
+	}
+	problems := 0
+	for _, t := range types {
+		ids, err := s.targets(ctx, t, unposted)
+		if err != nil {
+			return problems, err
+		}
+		for _, id := range ids {
+			if err := s.Sync(ctx, t, id); err != nil {
+				if _, ok := problem(err); ok {
+					problems++
+					continue
+				}
+				return problems, err
+			}
+		}
+	}
+	return problems, nil
+}
+
+func (s *Service) targets(ctx context.Context, t posting.SourceType, unposted bool) ([]string, error) {
+	var out []string
+	err := tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
+		setup, err := s.d.Setups.Get(ctx)
+		if err != nil || setup == nil {
+			return err
+		}
+		all, err := s.d.Index.IDs(ctx, t, false)
+		if err != nil {
+			return err
+		}
+		posted, err := s.d.Index.Posted(ctx, t)
+		if err != nil {
+			return err
+		}
+		want := all
+		if unposted {
+			if want, err = s.d.Index.IDs(ctx, t, true); err != nil {
+				return err
+			}
+		}
+		seen := map[string]bool{}
+		for _, id := range want {
+			seen[id] = true
+			out = append(out, id)
+		}
+		should := map[string]bool{}
+		for _, id := range all {
+			should[id] = true
+		}
+		for _, id := range posted {
+			if !seen[id] && (!unposted || !should[id]) {
+				seen[id] = true
+				out = append(out, id)
+			}
+		}
+		return nil
+	})
+	return out, err
+}
+
+// RequestCatchUp asks for every document to be posted again, in the
+// background (the event's consumer runs SyncAll).
+func (s *Service) RequestCatchUp(ctx context.Context) error {
+	return tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
+		setup, err := s.d.Setups.Get(ctx)
+		if err != nil {
+			return err
+		}
+		if setup == nil {
+			return ledger.ErrNotSetUp
+		}
+		return eventrecord.Record(ctx, s.d.Outbox, events.PostingCatchUpRequested, tenant.IDFromContext(ctx), eventrecord.Data{})
+	})
+}
+
+// Status is what the Bookkeeping page shows about posting.
+type Status struct {
+	// Ledger is true once the chart of accounts is set up: documents post.
+	Ledger            bool
+	MoneybirdAutoSync bool
+	Problems          int
+}
+
+func (s *Service) Status(ctx context.Context) (Status, error) {
+	var out Status
+	err := tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
+		setup, err := s.d.Setups.Get(ctx)
+		if err != nil {
+			return err
+		}
+		out.Ledger = setup != nil
+		if out.MoneybirdAutoSync, err = s.d.Index.MoneybirdAutoSync(ctx); err != nil {
+			return err
+		}
+		list, err := s.d.Index.ListProblems(ctx)
+		out.Problems = len(list)
+		return err
+	})
+	return out, err
+}
+
+func (s *Service) Problems(ctx context.Context) ([]Problem, error) {
+	var out []Problem
+	err := tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
+		var err error
+		out, err = s.d.Index.ListProblems(ctx)
+		return err
+	})
+	return out, err
+}
+
+// Retry posts a problem's document again; the problem is gone when it
+// posts. It returns the problem as it stands after the try (nil when
+// solved).
+func (s *Service) Retry(ctx context.Context, problemID string) (*Problem, error) {
+	var p *Problem
+	if err := tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
+		var err error
+		p, err = s.d.Index.GetProblem(ctx, problemID)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	if p == nil {
+		return nil, ErrProblemNotFound
+	}
+	err := s.Sync(ctx, p.SourceType, p.SourceID)
+	if _, ok := problem(err); err != nil && !ok {
+		return nil, err
+	}
+	var after *Problem
+	err = tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
+		var err error
+		after, err = s.d.Index.GetProblem(ctx, problemID)
+		return err
+	})
+	return after, err
+}
+
+// Runner is the daily catch-up job: every shop with a chart has every
+// document posted that should be.
+type Runner struct{ s *Service }
+
+func (s *Service) Runner() *Runner { return &Runner{s: s} }
+
+func (r *Runner) Run(ctx context.Context) error {
+	var ids []string
+	if err := tenant.WithTenant(tenant.WithSuperAdmin(ctx), r.s.d.DB, func(ctx context.Context) error {
+		var err error
+		ids, err = r.s.d.Index.Tenants(ctx)
+		return err
+	}); err != nil {
+		return fmt.Errorf("journalPosting: %w", err)
+	}
+	for _, id := range ids {
+		if n, err := r.s.SyncAll(tenant.AsTenant(ctx, id), false); err != nil {
+			log.Printf("journal posting: tenant %s: %v", id, err)
+		} else if n > 0 {
+			log.Printf("journal posting: tenant %s: %d documents could not be posted", id, n)
+		}
+	}
+	return nil
+}

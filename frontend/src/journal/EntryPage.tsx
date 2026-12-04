@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { ArrowLeft, Undo2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
@@ -11,7 +12,8 @@ import { accountLabel } from './AccountSelect'
 import { getEntry, reverseEntry } from './api'
 import { KindBadge } from './JournalList'
 import { today } from './lines'
-import type { JournalEntry } from './types'
+import { entrySourcePath } from './posting'
+import type { JournalEntry, JournalSource } from './types'
 
 const TH = 'px-3 py-2 font-medium text-ink-4 caps-label'
 
@@ -67,7 +69,7 @@ export function EntryPage({ token, id, accounts, currency, canPost, onBack, onOp
             <div><dt className="text-2xs text-ink-4 caps-label">{t('entry.total')}</dt><dd className="text-ink tabular-nums"><Money minor={entry.total_minor} currency={currency} /></dd></div>
             <div><dt className="text-2xs text-ink-4 caps-label">{t('entry.posted')}</dt><dd className="text-ink">{formatDateTime(entry.created_at)}</dd></div>
           </dl>
-          {entry.source && <p className="text-xs text-ink-3">{t('entry.source', { type: entry.source.type })}</p>}
+          {entry.source && <SourceLine source={entry.source} />}
           {entry.reverses_entry_id && (
             <p className="text-xs text-ink-3">{t('entry.reverses')}{' '}
               <button type="button" onClick={() => onOpen(entry.reverses_entry_id!)} className="text-accent hover:underline">{t('entry.openReversed')}</button>
@@ -112,6 +114,19 @@ export function EntryPage({ token, id, accounts, currency, canPost, onBack, onOp
         </div>
       )}
     </div>
+  )
+}
+
+// Which document an entry was posted from, with a way to it. It follows
+// the document: changing or removing the document reverses it.
+function SourceLine({ source }: { source: JournalSource }) {
+  const { t } = useTranslation('journal')
+  const path = entrySourcePath(source)
+  return (
+    <p className="text-xs text-ink-3">
+      {t('entry.source', { doc: t(`posting.source.${source.type}`), version: source.version })}{' '}
+      {path && <Link to={path} className="text-accent hover:underline">{t('entry.openSource')}</Link>}
+    </p>
   )
 }
 

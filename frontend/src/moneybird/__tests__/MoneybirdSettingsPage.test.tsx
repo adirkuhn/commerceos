@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { MemoryRouter } from 'react-router-dom'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -10,6 +11,7 @@ import { CodedApiError } from '../../api/codedApiError'
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 't' }) }))
 vi.mock('../../bookkeeping/useSalesVatCodes', () => ({ useSalesVatCodes: () => ({ codes: [{ rate_basis_points: 2100 }, { rate_basis_points: 900 }, { rate_basis_points: 900 }] }) }))
 vi.mock('../hooks/useMoneybirdSetup', () => ({ useMoneybirdSetup: vi.fn() }))
+vi.mock('../../journal/posting', () => ({ getPostingStatus: vi.fn(async () => ({ ledger: true, moneybird_auto_sync: false, problems: 0 })) }))
 import { useMoneybirdSetup } from '../hooks/useMoneybirdSetup'
 
 function setup(over: Partial<MoneybirdSetup['settings']> = {}): MoneybirdSetup {
@@ -32,7 +34,7 @@ function mount(s: MoneybirdSetup = setup()) {
   save = vi.fn().mockResolvedValue(undefined)
   const hook: UseMoneybirdSetup = { setup: s, loading: false, error: null, save }
   vi.mocked(useMoneybirdSetup).mockReturnValue(hook)
-  render(<MoneybirdSettingsPage onClose={vi.fn()} />)
+  render(<MemoryRouter><MoneybirdSettingsPage onClose={vi.fn()} /></MemoryRouter>)
 }
 
 const section = (name: string) => screen.getByRole('region', { name })
@@ -115,10 +117,13 @@ describe('MoneybirdSettingsPage', () => {
     expect(within(payments).queryAllByLabelText('Order payment method')).toHaveLength(0)
   })
 
-  it('auto sync saves when switched', async () => {
+  it('auto sync saves when switched, and warns of booking twice', async () => {
     mount()
+    expect(screen.queryByText(/books them twice/)).not.toBeInTheDocument()
     await userEvent.click(screen.getByLabelText('Send automatically'))
     expect(save).toHaveBeenCalledWith({ auto_sync: true })
+    expect(await within(section('Auto sync')).findByRole('note')).toHaveTextContent('Sending them to Moneybird too books them twice.')
+    expect(within(section('Auto sync')).getByRole('link', { name: 'Open bookkeeping' })).toHaveAttribute('href', '/bookkeeping')
   })
 
   it('auto sync flips back when the save fails', async () => {

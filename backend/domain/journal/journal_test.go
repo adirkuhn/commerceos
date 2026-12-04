@@ -147,3 +147,38 @@ func TestLineFromSides(t *testing.T) {
 	_, err = journal.LineFromSides("a", -1, 0, "")
 	assert.ErrorIs(t, err, journal.ErrZeroLine)
 }
+
+func TestNewEntry_keepsLineVATCodeAndParty(t *testing.T) {
+	vat, cust, sup := "vat-21", "cust-1", "sup-1"
+	e, err := journal.NewEntry("t1", journal.Draft{
+		Kind: journal.KindAuto, Date: day, Source: &journal.Source{Type: "sales_invoice", ID: "inv-1", Version: 1},
+		Lines: []journal.Line{
+			{AccountID: "debtors", AmountMinor: 12100, CustomerID: &cust},
+			{AccountID: "sales", AmountMinor: -10000, VATCodeID: &vat},
+			{AccountID: "vat", AmountMinor: -2100, VATCodeID: &vat},
+		},
+	}, now)
+	require.NoError(t, err)
+	assert.Equal(t, &cust, e.Lines[0].CustomerID)
+	assert.Equal(t, &vat, e.Lines[1].VATCodeID)
+
+	r, err := e.Reverse(day, now)
+	require.NoError(t, err)
+	assert.Equal(t, &cust, r.Lines[0].CustomerID, "a reversal keeps the party")
+	assert.Equal(t, &vat, r.Lines[2].VATCodeID, "and the VAT code")
+
+	_, err = journal.NewEntry("t1", journal.Draft{Kind: journal.KindManual, Date: day, Lines: []journal.Line{
+		{AccountID: "a", AmountMinor: 1, CustomerID: &cust, SupplierID: &sup}, {AccountID: "b", AmountMinor: -1},
+	}}, now)
+	assert.ErrorIs(t, err, journal.ErrTwoParties)
+}
+
+func TestSameLines(t *testing.T) {
+	vat := "vat-21"
+	a := []journal.Line{{AccountID: "x", AmountMinor: 5, VATCodeID: &vat}, {AccountID: "y", AmountMinor: -5, Description: "d"}}
+	b := []journal.Line{{AccountID: "x", AmountMinor: 5, VATCodeID: &vat}, {AccountID: "y", AmountMinor: -5, Description: "d"}}
+	assert.True(t, journal.SameLines(a, b))
+	b[1].Description = "other"
+	assert.False(t, journal.SameLines(a, b))
+	assert.False(t, journal.SameLines(a, a[:1]))
+}

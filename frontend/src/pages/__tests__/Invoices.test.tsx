@@ -19,6 +19,7 @@ vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn().mockResolvedValu
 vi.mock('../../settings/hooks/useTenantSettings', () => ({ useTenantSettings: () => ({ settings: null }) }))
 
 vi.mock('../../layouts/api', () => ({ listLayouts: vi.fn(async () => []) }))
+vi.mock('../../journal/api', () => ({ listEntries: vi.fn(async () => ({ data: [], meta: { total: 0, page: 1, per_page: 20 } })) }))
 import * as api from '../../invoices/api'
 import Invoices from '../Invoices'
 

@@ -58,10 +58,16 @@ describe('EntryPage', () => {
     expect(props.onOpen).toHaveBeenCalledWith('rev')
   })
 
-  it('names the document an automatic entry comes from', async () => {
-    show(entry({ kind: 'auto', source: { type: 'sales_invoice', id: 'i', version: 1 } }))
-    expect(await screen.findByText('Posted from a document (sales_invoice)')).toBeInTheDocument()
+  it('names the document an automatic entry comes from, with a way to it', async () => {
+    show(entry({ kind: 'auto', source: { type: 'sales_invoice', id: 'i', version: 2, parent_id: null } }))
+    expect(await screen.findByText(/Posted from a Sales invoice \(version 2\)/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open the document' })).toHaveAttribute('href', '/invoices/i')
     expect(screen.queryByRole('button', { name: 'Reverse' })).not.toBeInTheDocument()
+  })
+
+  it('finds a bank transaction through its account', async () => {
+    show(entry({ kind: 'auto', source: { type: 'bank_transaction', id: 'tx', version: 1, parent_id: 'acc' } }))
+    expect(await screen.findByRole('link', { name: 'Open the document' })).toHaveAttribute('href', '/bank/acc?tx=tx')
   })
 
   it('has no Reverse for read-only users', async () => {

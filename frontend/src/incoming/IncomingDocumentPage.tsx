@@ -25,6 +25,7 @@ import { applyHints, dueFromTerm, isReading, markOf, mergeReading, readingField,
 import { IncomingFilePreview } from './IncomingFilePreview'
 import { IncomingLines, lineDraftFrom, type LineDraft } from './IncomingLines'
 import { IncomingPayments } from './IncomingPayments'
+import { BookedAs } from '../journal/BookedAs'
 import { IncomingStateBadge } from './IncomingStateBadge'
 import { KINDS, type IncomingDocument, type IncomingDuplicate, type IncomingInput, type IncomingKind, type ReadingMark } from './types'
 
@@ -395,6 +396,9 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen }: { token: str
                 </dl>
               )}
               <IncomingPayments token={token} doc={doc} onChange={show} />
+              {doc.status === 'booked' && (
+                <BookedAs token={token} sourceType="incoming_document" sourceId={doc.id} currency={doc.currency} version={doc.updated_at} />
+              )}
             </>
           )}
           <label className="block">

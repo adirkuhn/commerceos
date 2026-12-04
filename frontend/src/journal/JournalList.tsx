@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react'
 import clsx from 'clsx'
-import { Plus } from 'lucide-react'
+import { Plus, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import type { LedgerAccount } from '../bookkeeping/types'
 import Pagination from '../components/common/Pagination'
 import { Money } from '../format/amountVisibility'
 import { useDateFormat } from '../format/DateFormatProvider'
-import { input, primary } from '../bank/ui'
+import { input, primary, secondary } from '../bank/ui'
 import { AccountSelect, accountLabel } from './AccountSelect'
 import { listEntries } from './api'
 import { BooksHeader, type BooksTab } from './BooksHeader'
 import { EntryDialog } from './EntryDialog'
+import { PostingPanel } from './PostingPanel'
+import { requestPostingCatchUp } from './posting'
 import { ENTRY_KINDS, type EntryFilter, type EntryKind, type JournalEntry } from './types'
 
 const PER_PAGE = 50
@@ -45,6 +47,19 @@ export function JournalList({ token, accounts, currency, canPost, onTab, onOpen 
   const [total, setTotal] = useState(0)
   const [error, setError] = useState('')
   const [adding, setAdding] = useState(false)
+  const [catchUp, setCatchUp] = useState<'' | 'asking' | 'asked'>('')
+
+  async function askCatchUp() {
+    setCatchUp('asking')
+    setError('')
+    try {
+      await requestPostingCatchUp(token)
+      setCatchUp('asked')
+    } catch (e) {
+      setCatchUp('')
+      setError(apiErrorText(e) ?? t('posting.catchUpFailed'))
+    }
+  }
 
   useEffect(() => {
     let live = true
@@ -64,8 +79,16 @@ export function JournalList({ token, accounts, currency, canPost, onTab, onOpen 
           onPosted={e => { setAdding(false); onOpen(e.id) }} />
       )}
       <BooksHeader tab="journal" onTab={onTab}>
+        {canPost && (
+          <button type="button" onClick={() => void askCatchUp()} disabled={catchUp !== ''} className={secondary}
+            title={t('posting.catchUpHint')}>
+            <RefreshCw size={13} /> {t('posting.catchUp')}
+          </button>
+        )}
         {canPost && <button type="button" onClick={() => setAdding(true)} className={primary}><Plus size={13} /> {t('list.new')}</button>}
       </BooksHeader>
+      {catchUp === 'asked' && <p role="status" className="px-5 py-2 text-xs text-ink-3 border-b border-line">{t('posting.catchUpAsked')}</p>}
+      <PostingPanel token={token} canPost={canPost} />
       <div className="flex flex-wrap items-end gap-3 px-5 py-3 border-b border-line">
         <label className="text-2xs text-ink-4">{t('period.from')}
           <input type="date" value={filter.from} onChange={e => change({ from: e.target.value })} className={`${input} mt-0.5 w-36`} />

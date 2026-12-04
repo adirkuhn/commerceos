@@ -14,4 +14,8 @@ var (
 		"A journal entry was posted; entity_id is the entry (data: kind, entry_date, lines, total_minor_units; source_type when posted from a document).")
 	JournalEntryReversed = defineAction("bookkeeping.journal_entry.reversed",
 		"A journal entry was cancelled by a reversal; entity_id is the reversed entry (data: reversal_id, entry_date, kind of the reversed entry).")
+	PostingFailed = defineAction("bookkeeping.posting.failed",
+		"A document could not be posted to the journal and waits in the shop's list of posting problems; entity_id is the document (data: source_type, code, attempts).")
+	PostingCatchUpRequested = defineAction("bookkeeping.posting.catch_up_requested",
+		"The shop asked for every document to be posted that was not yet; entity_id is the tenant.")
 )

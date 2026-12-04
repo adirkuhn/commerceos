@@ -12,6 +12,7 @@ vi.mock('../api', () => ({ listInvoiceReminders: vi.fn(async () => []), sendInvo
   invoiceEmail: vi.fn(async () => ({ to: ['jan@example.com'], subject: 'Factuur {invoice_number}', body: 'Hallo {customer}, graag {amount}.', language: 'nl',
     values: { invoice_number: '2026-0001', customer: 'Jan Voorbeeld', amount: '€ 27,25' }, workflow_id: '', workflow_name: 'Standard' })), invoicePayment: vi.fn(async () => ({ text: 'Please pay €30.25 by 11-12-2026, mentioning RF31 2026 0001.', reference: 'RF3120260001', workflow_id: 'wf-1', workflow_name: 'Standard' })) }))
 vi.mock('../../layouts/api', () => ({ listLayouts: vi.fn(async () => []) }))
+vi.mock('../../journal/api', () => ({ listEntries: vi.fn(async () => ({ data: [], meta: { total: 0, page: 1, per_page: 20 } })) }))
 import * as api from '../api'
 import { CodedApiError } from '../../api/codedApiError'
 import { InvoiceView } from '../InvoiceView'

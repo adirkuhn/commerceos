@@ -9,11 +9,18 @@ vi.mock('../api', () => ({
   listEntries: vi.fn(), getEntry: vi.fn(), createEntry: vi.fn(), reverseEntry: vi.fn(),
   getOpening: vi.fn(), setOpening: vi.fn(), accountLines: vi.fn(), trialBalance: vi.fn(),
 }))
+vi.mock('../posting', async importOriginal => ({
+  ...await importOriginal<object>(),
+  getPostingStatus: vi.fn(), listPostingProblems: vi.fn(), retryPostingProblem: vi.fn(), requestPostingCatchUp: vi.fn(),
+}))
 import * as api from '../api'
+import * as posting from '../posting'
 import { JournalList } from '../JournalList'
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.mocked(posting.getPostingStatus).mockResolvedValue({ ledger: true, moneybird_auto_sync: false, problems: 0 })
+  vi.mocked(posting.listPostingProblems).mockResolvedValue([])
   vi.mocked(api.listEntries).mockResolvedValue({ data: [entry(), entry({ id: 'e2', kind: 'reversal', description: '', reverses_entry_id: 'e0', lines: entry().lines })], meta: { total: 2, page: 1, per_page: 50 } })
 })
 

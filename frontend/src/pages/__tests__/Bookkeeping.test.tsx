@@ -15,6 +15,11 @@ vi.mock('../../journal/api', () => ({
   listEntries: vi.fn(), getEntry: vi.fn(), createEntry: vi.fn(), reverseEntry: vi.fn(),
   getOpening: vi.fn(), setOpening: vi.fn(), accountLines: vi.fn(), trialBalance: vi.fn(),
 }))
+vi.mock('../../journal/posting', async importOriginal => ({
+  ...await importOriginal<object>(),
+  getPostingStatus: vi.fn(async () => ({ ledger: true, moneybird_auto_sync: false, problems: 0 })),
+  listPostingProblems: vi.fn(async () => []), retryPostingProblem: vi.fn(), requestPostingCatchUp: vi.fn(),
+}))
 import * as bookkeepingApi from '../../bookkeeping/api'
 import * as settingsApi from '../../settings/api'
 import * as journalApi from '../../journal/api'

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	appassistant "github.com/adirkuhn/commerceos/application/assistant"
+	bankingapp "github.com/adirkuhn/commerceos/application/banking"
 	appdocuments "github.com/adirkuhn/commerceos/application/documents"
 	emailinapp "github.com/adirkuhn/commerceos/application/emailin"
 	incomingapp "github.com/adirkuhn/commerceos/application/incoming"
@@ -11,9 +12,8 @@ import (
 	orderrulesapp "github.com/adirkuhn/commerceos/application/orderrules"
 	suppliersapp "github.com/adirkuhn/commerceos/application/suppliers"
 	"github.com/adirkuhn/commerceos/infrastructure/assistanttools"
-	emailininfra "github.com/adirkuhn/commerceos/infrastructure/emailin"
-	bankingapp "github.com/adirkuhn/commerceos/application/banking"
 	"github.com/adirkuhn/commerceos/infrastructure/bankfeeds"
+	emailininfra "github.com/adirkuhn/commerceos/infrastructure/emailin"
 	"log"
 	"os/signal"
 	"strings"
@@ -50,6 +50,7 @@ import (
 	"github.com/adirkuhn/commerceos/infrastructure/evolutionapi"
 	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
+	journalhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/journal"
 	moneybirdhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/moneybird"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/noop"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/smtp"
@@ -488,6 +489,19 @@ func main() {
 		WithMatching(bankRepo, repositories.NewInvoiceRepo(db), repositories.NewIncomingDocumentRepo(db)).
 		WithFeeds(bankfeeds.New(cfg.IntegrationsEncryptionSecret, cfg.FrontendBaseURL), bankConns, bankConns, notifyUC).
 		Syncer()
+
+	// The journal: documents post as their events arrive, and once a day
+	// whatever was missed; a document that cannot post waits as a problem
+	// on the Bookkeeping page.
+	postingSvc := journalhandler.NewPostingService(db, outboxRepo)
+	jobRunners[schedulerDomain.JobJournalPosting] = postingSvc.Runner()
+	for subject := range consumers.JournalPostingRoutes {
+		c := consumers.NewJournalPostingConsumer(subject, processedEventRepo, postingSvc, js)
+		if sub := subscribeConsumer(js, subject, c.Name(),
+			consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, c.Handle); sub != nil {
+			defer sub.Unsubscribe()
+		}
+	}
 
 	jobRunners[schedulerDomain.JobCheckDeadLetters] = deadlettersapp.NewCheckDeadLettersUseCase(dlq.NewStore(jsDLQ), notifyUC, time.Now)
 

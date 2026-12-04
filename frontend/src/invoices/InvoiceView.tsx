@@ -17,6 +17,7 @@ import { InvoiceSends } from './InvoiceSends'
 import { useCompanyName } from '../documents/useCompanyName'
 import { formatQuantity } from './numbers'
 import { InvoicePayments } from './InvoicePayments'
+import { BookedAs } from '../journal/BookedAs'
 import { InvoiceTotals } from './InvoiceTotals'
 import { DocumentLayout, MetaRow, RailSection, Sheet, SheetCaption, SheetHead } from '../documents/DocumentSheet'
 import { SenderBlock } from '../documents/DocumentBlocks'
@@ -228,6 +229,7 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
             </Sheet>
           }
           rail={<>
+            <BookedAs token={token} sourceType="sales_invoice" sourceId={invoice.id} currency={invoice.currency} version={invoice.updated_at} />
             {!external && <RailSection title={t('documents:layoutSection')}>
               <LayoutPicker token={token} kind="invoice" value={invoice.layout_id} id="invoice-layout"
                 onChange={async id => {

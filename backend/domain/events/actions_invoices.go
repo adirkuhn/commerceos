@@ -14,7 +14,7 @@ var (
 	InvoicePaymentRecorded = defineAction("invoices.payment.recorded",
 		"A payment (negative for a refund) was recorded on an issued invoice; entity_id is the payment. data: invoice_id, amount_minor_units, currency, paid_on, balance_minor_units (left to pay after it).")
 	InvoicePaymentDeleted = defineAction("invoices.payment.deleted",
-		"A payment recorded by mistake was removed; entity_id is the payment. data: invoice_id, amount_minor_units, balance_minor_units (left to pay after it).")
+		"A payment recorded by mistake was removed; entity_id is the payment. data: invoice_id, amount_minor_units, balance_minor_units (left to pay after it); bank_transaction_id when it was paid from the bank.")
 	InvoiceSent = defineAction("invoices.invoice.sent",
 		"An issued invoice or credit note was sent: emailed with its PDF (to whom is not recorded), or marked as sent by the shop. data: number, method (email, manual), attach_ubl, planned (it waited for its time).")
 	InvoiceSendScheduled = defineAction("invoices.invoice.send_scheduled",

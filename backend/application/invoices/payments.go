@@ -60,10 +60,11 @@ func (s *Service) DeletePayment(ctx context.Context, invoiceID, paymentID string
 			return err
 		}
 		var amount int64
+		var bankTx *string
 		found := false
 		for _, p := range inv.Payments {
 			if p.ID == paymentID {
-				amount, found = p.AmountMinor, true
+				amount, bankTx, found = p.AmountMinor, p.BankTransactionID, true
 			}
 		}
 		if !found {
@@ -75,9 +76,13 @@ func (s *Service) DeletePayment(ctx context.Context, invoiceID, paymentID string
 		if out, err = s.repo.Get(ctx, invoiceID); err != nil {
 			return err
 		}
-		return eventrecord.Record(ctx, s.outbox, events.InvoicePaymentDeleted, paymentID, eventrecord.Data{
+		data := eventrecord.Data{
 			"invoice_id": inv.ID, "amount_minor_units": amount, "balance_minor_units": out.Settlement(s.now().UTC()).Balance,
-		})
+		}
+		if bankTx != nil {
+			data["bank_transaction_id"] = *bankTx
+		}
+		return eventrecord.Record(ctx, s.outbox, events.InvoicePaymentDeleted, paymentID, data)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("deleteInvoicePayment: %w", err)

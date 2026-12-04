@@ -44,6 +44,33 @@ func (e JournalEntryKind) Valid() bool {
 	}
 }
 
+// Defines values for PostingSourceType.
+const (
+	BankTransaction  PostingSourceType = "bank_transaction"
+	IncomingDocument PostingSourceType = "incoming_document"
+	IncomingPayment  PostingSourceType = "incoming_payment"
+	InvoicePayment   PostingSourceType = "invoice_payment"
+	SalesInvoice     PostingSourceType = "sales_invoice"
+)
+
+// Valid indicates whether the value is a known member of the PostingSourceType enum.
+func (e PostingSourceType) Valid() bool {
+	switch e {
+	case BankTransaction:
+		return true
+	case IncomingDocument:
+		return true
+	case IncomingPayment:
+		return true
+	case InvoicePayment:
+		return true
+	case SalesInvoice:
+		return true
+	default:
+		return false
+	}
+}
+
 // AccountLine defines model for AccountLine.
 type AccountLine struct {
 	// BalanceMinor The account's balance after this line; positive is a debit balance.
@@ -123,12 +150,17 @@ type JournalEntryResponse struct {
 
 // JournalLine defines model for JournalLine.
 type JournalLine struct {
-	CreditMinor     int64  `json:"credit_minor"`
-	DebitMinor      int64  `json:"debit_minor"`
-	Description     string `json:"description"`
-	Id              string `json:"id"`
-	LedgerAccountId string `json:"ledger_account_id"`
-	Position        int    `json:"position"`
+	CreditMinor     int64   `json:"credit_minor"`
+	CustomerId      *string `json:"customer_id"`
+	DebitMinor      int64   `json:"debit_minor"`
+	Description     string  `json:"description"`
+	Id              string  `json:"id"`
+	LedgerAccountId string  `json:"ledger_account_id"`
+	Position        int     `json:"position"`
+	SupplierId      *string `json:"supplier_id"`
+
+	// VatCodeId The VAT code the line falls under: on the turnover or cost it is charged on, and on the VAT itself.
+	VatCodeId *string `json:"vat_code_id"`
 }
 
 // JournalLineInput defines model for JournalLineInput.
@@ -142,6 +174,9 @@ type JournalLineInput struct {
 // JournalSource defines model for JournalSource.
 type JournalSource struct {
 	Id string `json:"id"`
+
+	// ParentId What the document belongs to -- the invoice or incoming document of a payment, the financial account of a bank transaction.
+	ParentId *string `json:"parent_id"`
 
 	// Type The kind of document, e.g. sales_invoice.
 	Type string `json:"type"`
@@ -167,6 +202,51 @@ type PageMeta struct {
 	Page    int `json:"page"`
 	PerPage int `json:"per_page"`
 	Total   int `json:"total"`
+}
+
+// PostingProblem defines model for PostingProblem.
+type PostingProblem struct {
+	Attempts int `json:"attempts"`
+
+	// Code POSTING_FOREIGN_CURRENCY (not in the shop's currency), POSTING_ACCOUNT_WITHOUT_LEDGER (a financial account without a ledger account), POSTING_ROLE_ACCOUNT_MISSING, JOURNAL_LINE_UNKNOWN_ACCOUNT.
+	Code        string    `json:"code"`
+	FirstSeenAt time.Time `json:"first_seen_at"`
+	Id          string    `json:"id"`
+
+	// Label The document's number or reference, or a transaction's counterparty.
+	Label      string    `json:"label"`
+	LastSeenAt time.Time `json:"last_seen_at"`
+
+	// ParentId The invoice or incoming document of a payment, the financial account of a bank transaction.
+	ParentId   *string           `json:"parent_id"`
+	SourceId   string            `json:"source_id"`
+	SourceType PostingSourceType `json:"source_type"`
+}
+
+// PostingProblemListResponse defines model for PostingProblemListResponse.
+type PostingProblemListResponse struct {
+	Data []PostingProblem `json:"data"`
+}
+
+// PostingProblemResponse defines model for PostingProblemResponse.
+type PostingProblemResponse struct {
+	Data *PostingProblem `json:"data"`
+}
+
+// PostingSourceType defines model for PostingSourceType.
+type PostingSourceType string
+
+// PostingStatus defines model for PostingStatus.
+type PostingStatus struct {
+	// Ledger The chart of accounts is set up; documents post.
+	Ledger            bool `json:"ledger"`
+	MoneybirdAutoSync bool `json:"moneybird_auto_sync"`
+	Problems          int  `json:"problems"`
+}
+
+// PostingStatusResponse defines model for PostingStatusResponse.
+type PostingStatusResponse struct {
+	Data PostingStatus `json:"data"`
 }
 
 // ReverseInput defines model for ReverseInput.
@@ -218,9 +298,13 @@ type ListJournalEntriesParams struct {
 	Kind      *JournalEntryKind   `form:"kind,omitempty" json:"kind,omitempty"`
 
 	// Q words in the entry's or a line's description
-	Q       *string `form:"q,omitempty" json:"q,omitempty"`
-	Page    *int    `form:"page,omitempty" json:"page,omitempty"`
-	PerPage *int    `form:"per_page,omitempty" json:"per_page,omitempty"`
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// SourceType with source_id
+	SourceType *PostingSourceType  `form:"source_type,omitempty" json:"source_type,omitempty"`
+	SourceId   *openapi_types.UUID `form:"source_id,omitempty" json:"source_id,omitempty"`
+	Page       *int                `form:"page,omitempty" json:"page,omitempty"`
+	PerPage    *int                `form:"per_page,omitempty" json:"per_page,omitempty"`
 }
 
 // ListLedgerAccountLinesParams defines parameters for ListLedgerAccountLines.
@@ -269,6 +353,18 @@ type ServerInterface interface {
 	// SetOpeningBalance Replace the opening balance
 	// (PUT /opening-balance)
 	SetOpeningBalance(c *gin.Context)
+	// RequestPostingCatchUp Post every document that is not posted yet, in the background
+	// (POST /posting-catch-up)
+	RequestPostingCatchUp(c *gin.Context)
+	// ListPostingProblems Documents that could not be posted, oldest first
+	// (GET /posting-problems)
+	ListPostingProblems(c *gin.Context)
+	// RetryPostingProblem Try to post the document again
+	// (POST /posting-problems/{id}/retry)
+	RetryPostingProblem(c *gin.Context, id string)
+	// GetPostingStatus Whether documents post, and what needs attention
+	// (GET /posting-status)
+	GetPostingStatus(c *gin.Context)
 	// GetTrialBalance Every account with a balance or movement, in chart order
 	// (GET /trial-balance)
 	GetTrialBalance(c *gin.Context, params GetTrialBalanceParams)
@@ -329,6 +425,22 @@ func (siw *ServerInterfaceWrapper) ListJournalEntries(c *gin.Context) {
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", c.Request.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter q: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "source_type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "source_type", c.Request.URL.Query(), &params.SourceType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter source_type: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "source_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "source_id", c.Request.URL.Query(), &params.SourceId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter source_id: %w", err), http.StatusBadRequest)
 		return
 	}
 
@@ -507,6 +619,70 @@ func (siw *ServerInterfaceWrapper) SetOpeningBalance(c *gin.Context) {
 	siw.Handler.SetOpeningBalance(c)
 }
 
+// RequestPostingCatchUp operation middleware
+func (siw *ServerInterfaceWrapper) RequestPostingCatchUp(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.RequestPostingCatchUp(c)
+}
+
+// ListPostingProblems operation middleware
+func (siw *ServerInterfaceWrapper) ListPostingProblems(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListPostingProblems(c)
+}
+
+// RetryPostingProblem operation middleware
+func (siw *ServerInterfaceWrapper) RetryPostingProblem(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.RetryPostingProblem(c, id)
+}
+
+// GetPostingStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetPostingStatus(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetPostingStatus(c)
+}
+
 // GetTrialBalance operation middleware
 func (siw *ServerInterfaceWrapper) GetTrialBalance(c *gin.Context) {
 
@@ -573,6 +749,10 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/journal-entries", wrapper.CreateJournalEntry)
 	router.GET(options.BaseURL+"/journal-entries/:id", wrapper.GetJournalEntry)
 	router.POST(options.BaseURL+"/journal-entries/:id/reverse", wrapper.ReverseJournalEntry)
+	router.GET(options.BaseURL+"/posting-status", wrapper.GetPostingStatus)
+	router.GET(options.BaseURL+"/posting-problems", wrapper.ListPostingProblems)
+	router.POST(options.BaseURL+"/posting-problems/:id/retry", wrapper.RetryPostingProblem)
+	router.POST(options.BaseURL+"/posting-catch-up", wrapper.RequestPostingCatchUp)
 	router.GET(options.BaseURL+"/opening-balance", wrapper.GetOpeningBalance)
 	router.PUT(options.BaseURL+"/opening-balance", wrapper.SetOpeningBalance)
 	router.GET(options.BaseURL+"/ledger-accounts/:id/lines", wrapper.ListLedgerAccountLines)
@@ -584,46 +764,60 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"FyWK29w3mUiCbtAmK9q+fRFsP27/FwAA//8=",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

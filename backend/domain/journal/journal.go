@@ -27,6 +27,7 @@ var (
 	ErrAlreadyReversed     = errs.New("JOURNAL_ENTRY_ALREADY_REVERSED", "this entry is already reversed")
 	ErrReverseReversal     = errs.New("JOURNAL_ENTRY_IS_REVERSAL", "a reversal cannot be reversed; post the entry again instead")
 	ErrReversalBeforeEntry = errs.New("JOURNAL_REVERSAL_BEFORE_ENTRY", "a reversal cannot be dated before the entry it reverses")
+	ErrTwoParties          = errs.New("JOURNAL_LINE_TWO_PARTIES", "a line names a customer or a supplier, not both")
 	ErrNotReversible       = errs.New("JOURNAL_ENTRY_NOT_REVERSIBLE", "only entries made by hand can be reversed here; automatic entries follow their document")
 	// ErrAppendOnly: the database refused to change or delete a posted
 	// entry.
@@ -62,6 +63,10 @@ type Source struct {
 	Type    string
 	ID      string
 	Version int
+	// ParentID is what the document belongs to, for finding it: the
+	// invoice or incoming document of a payment, the financial account of
+	// a bank transaction; read, not stored.
+	ParentID string
 }
 
 var sourceType = regexp.MustCompile(`^[a-z][a-z_]*[a-z]$`)
@@ -71,13 +76,41 @@ func (s Source) valid() bool {
 }
 
 // Line is one amount on a ledger account: positive is a debit, negative
-// a credit.
+// a credit. A line posted from a document may name the VAT code it falls
+// under (on the turnover or cost it is charged on and on the VAT itself)
+// and the customer or supplier it is owed by or to.
 type Line struct {
 	ID          string
 	Position    int
 	AccountID   string
 	AmountMinor int64
 	Description string
+	VATCodeID   *string
+	CustomerID  *string
+	SupplierID  *string
+}
+
+func sameRef(a, b *string) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
+}
+
+// SameLines reports whether two sets of lines book the same, line for
+// line: account, amount, text, VAT code and party.
+func SameLines(a, b []Line) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		x, y := a[i], b[i]
+		if x.AccountID != y.AccountID || x.AmountMinor != y.AmountMinor || x.Description != y.Description ||
+			!sameRef(x.VATCodeID, y.VATCodeID) || !sameRef(x.CustomerID, y.CustomerID) || !sameRef(x.SupplierID, y.SupplierID) {
+			return false
+		}
+	}
+	return true
 }
 
 // LineFromSides makes a line from a debit or a credit, as typed in.
@@ -183,8 +216,12 @@ func checkLines(in []Line) ([]Line, error) {
 		if l.AmountMinor == 0 {
 			return nil, ErrZeroLine
 		}
+		if l.CustomerID != nil && l.SupplierID != nil {
+			return nil, ErrTwoParties
+		}
 		sum += l.AmountMinor
-		out[i] = Line{Position: i, AccountID: l.AccountID, AmountMinor: l.AmountMinor, Description: strings.TrimSpace(l.Description)}
+		out[i] = Line{Position: i, AccountID: l.AccountID, AmountMinor: l.AmountMinor, Description: strings.TrimSpace(l.Description),
+			VATCodeID: l.VATCodeID, CustomerID: l.CustomerID, SupplierID: l.SupplierID}
 	}
 	if sum != 0 {
 		return nil, ErrUnbalanced
@@ -210,7 +247,8 @@ func (e *Entry) Reverse(date time.Time, now time.Time) (*Entry, error) {
 	r := &Entry{TenantID: e.TenantID, Kind: KindReversal, Date: d, ReversesID: e.ID, CreatedAt: now,
 		Lines: make([]Line, len(e.Lines))}
 	for i, l := range e.Lines {
-		r.Lines[i] = Line{Position: i, AccountID: l.AccountID, AmountMinor: -l.AmountMinor, Description: l.Description}
+		r.Lines[i] = Line{Position: i, AccountID: l.AccountID, AmountMinor: -l.AmountMinor, Description: l.Description,
+			VATCodeID: l.VATCodeID, CustomerID: l.CustomerID, SupplierID: l.SupplierID}
 	}
 	return r, nil
 }
@@ -221,8 +259,11 @@ type Filter struct {
 	AccountID string
 	Kind      Kind
 	// Text matches the entry's or a line's description.
-	Text          string
-	Page, PerPage int
+	Text string
+	// SourceType and SourceID narrow to the entries posted from one
+	// document, and their reversals.
+	SourceType, SourceID string
+	Page, PerPage        int
 }
 
 // LedgerLine is one line on an account, with the account's balance after
@@ -279,6 +320,9 @@ type Store interface {
 	Get(ctx context.Context, id string) (*Entry, error)
 	// FindBySource returns nil when nothing was posted for src yet.
 	FindBySource(ctx context.Context, src Source) (*Entry, error)
+	// LatestBySource returns the entry of the document's highest version
+	// (with its reversal, if any), or nil when it was never posted.
+	LatestBySource(ctx context.Context, sourceType, sourceID string) (*Entry, error)
 	// CurrentOpening returns the opening entry not reversed, or nil.
 	CurrentOpening(ctx context.Context) (*Entry, error)
 	// LockOpening holds the shop's opening balance until the transaction

@@ -24,6 +24,8 @@ paths:
         - { name: account_id, in: query, description: entries with a line on this ledger account, schema: { type: string, format: uuid } }
         - { name: kind, in: query, schema: { $ref: '#/components/schemas/JournalEntryKind' } }
         - { name: q, in: query, description: words in the entry's or a line's description, schema: { type: string, maxLength: 200 } }
+        - { name: source_type, in: query, description: with source_id, the entries posted from one document and their reversals, schema: { $ref: '#/components/schemas/PostingSourceType' } }
+        - { name: source_id, in: query, schema: { type: string, format: uuid } }
         - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
         - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
       responses:
@@ -99,6 +101,66 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+
+  /posting-status:
+    get:
+      operationId: getPostingStatus
+      summary: Whether documents post, and what needs attention
+      description: >
+        Documents post to the journal by themselves once the chart of
+        accounts is set up (ledger). moneybird_auto_sync warns that a
+        Moneybird connection also books them, so they would be booked
+        twice.
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PostingStatusResponse' }
+
+  /posting-problems:
+    get:
+      operationId: listPostingProblems
+      summary: Documents that could not be posted, oldest first
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PostingProblemListResponse' }
+
+  /posting-problems/{id}/retry:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: retryPostingProblem
+      summary: Try to post the document again
+      description: The problem as it stands after the try; null when the document posted.
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: tried
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PostingProblemResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /posting-catch-up:
+    post:
+      operationId: requestPostingCatchUp
+      summary: Post every document that is not posted yet, in the background
+      description: >
+        Also reverses postings of documents that no longer post. Runs by
+        itself once a day too. 409 CHART_NOT_SET_UP before the chart of
+        accounts is set up.
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '202': { description: asked }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
 
   /opening-balance:
     get:
@@ -225,7 +287,7 @@ components:
 
     JournalLine:
       type: object
-      required: [id, position, ledger_account_id, debit_minor, credit_minor, description]
+      required: [id, position, ledger_account_id, debit_minor, credit_minor, description, vat_code_id, customer_id, supplier_id]
       properties:
         id: { type: string }
         position: { type: integer }
@@ -233,14 +295,75 @@ components:
         debit_minor: { type: integer, format: int64 }
         credit_minor: { type: integer, format: int64 }
         description: { type: string }
+        vat_code_id: { type: string, nullable: true, description: 'The VAT code the line falls under: on the turnover or cost it is charged on, and on the VAT itself.' }
+        customer_id: { type: string, nullable: true }
+        supplier_id: { type: string, nullable: true }
+
+    PostingSourceType:
+      type: string
+      enum: [sales_invoice, incoming_document, invoice_payment, incoming_payment, bank_transaction]
+
+    PostingStatus:
+      type: object
+      required: [ledger, moneybird_auto_sync, problems]
+      properties:
+        ledger: { type: boolean, description: The chart of accounts is set up; documents post. }
+        moneybird_auto_sync: { type: boolean }
+        problems: { type: integer }
+
+    PostingStatusResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/PostingStatus' }
+
+    PostingProblem:
+      type: object
+      required: [id, source_type, source_id, parent_id, label, code, attempts, first_seen_at, last_seen_at]
+      properties:
+        id: { type: string }
+        source_type: { $ref: '#/components/schemas/PostingSourceType' }
+        source_id: { type: string }
+        parent_id: { type: string, nullable: true, description: 'The invoice or incoming document of a payment, the financial account of a bank transaction.' }
+        label: { type: string, description: "The document's number or reference, or a transaction's counterparty." }
+        code:
+          type: string
+          description: >
+            POSTING_FOREIGN_CURRENCY (not in the shop's currency),
+            POSTING_ACCOUNT_WITHOUT_LEDGER (a financial account without a
+            ledger account), POSTING_ROLE_ACCOUNT_MISSING,
+            JOURNAL_LINE_UNKNOWN_ACCOUNT.
+        attempts: { type: integer }
+        first_seen_at: { type: string, format: date-time }
+        last_seen_at: { type: string, format: date-time }
+
+    PostingProblemListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/PostingProblem' }
+
+    PostingProblemResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          allOf: [{ $ref: '#/components/schemas/PostingProblem' }]
+          nullable: true
 
     JournalSource:
       type: object
-      required: [type, id, version]
+      required: [type, id, version, parent_id]
       properties:
         type: { type: string, description: 'The kind of document, e.g. sales_invoice.' }
         id: { type: string }
         version: { type: integer, description: Counts the postings of the document. }
+        parent_id:
+          type: string
+          nullable: true
+          description: What the document belongs to -- the invoice or incoming document of a payment, the financial account of a bank transaction.
 
     JournalEntry:
       type: object

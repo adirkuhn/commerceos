@@ -1,0 +1,45 @@
+import { CodedApiError } from '../api/codedApiError'
+import { codedRequest } from '../settings/codedRequest'
+import { appEnv } from '../config/appEnv'
+import type { JournalSource, PostingProblem, PostingSourceType, PostingStatus } from './types'
+
+const api = () => appEnv().VITE_API_BASE_URL
+
+export function getPostingStatus(token: string): Promise<PostingStatus> {
+  return codedRequest<PostingStatus>('GET', `${api()}/posting-status`, token)
+}
+
+/** Documents that could not be posted, oldest first. */
+export function listPostingProblems(token: string): Promise<PostingProblem[]> {
+  return codedRequest<PostingProblem[]>('GET', `${api()}/posting-problems`, token)
+}
+
+/** Tries the document again: the problem as it stands after, or null once it posted. */
+export function retryPostingProblem(token: string, id: string): Promise<PostingProblem | null> {
+  return codedRequest<PostingProblem | null>('POST', `${api()}/posting-problems/${encodeURIComponent(id)}/retry`, token)
+}
+
+/** Asks for every document not posted yet to be posted, in the background. */
+export async function requestPostingCatchUp(token: string): Promise<void> {
+  const res = await fetch(`${api()}/posting-catch-up`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
+  if (res.ok) return
+  const envelope = await res.json().catch(() => null)
+  throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)
+}
+
+/** Where a document an entry was posted from is shown, or null when that cannot be told. */
+export function sourcePath(type: PostingSourceType, id: string, parentId?: string | null): string | null {
+  const enc = encodeURIComponent
+  switch (type) {
+    case 'sales_invoice': return `/invoices/${enc(id)}`
+    case 'incoming_document': return `/incoming/${enc(id)}`
+    case 'invoice_payment': return parentId ? `/invoices/${enc(parentId)}` : null
+    case 'incoming_payment': return parentId ? `/incoming/${enc(parentId)}` : null
+    case 'bank_transaction': return parentId ? `/bank/${enc(parentId)}?tx=${enc(id)}` : null
+  }
+  return null
+}
+
+export function entrySourcePath(source: JournalSource): string | null {
+  return sourcePath(source.type, source.id, source.parent_id)
+}

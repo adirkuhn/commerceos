@@ -8,12 +8,39 @@ export interface JournalLine {
   debit_minor: number
   credit_minor: number
   description: string
+  vat_code_id?: string | null
+  customer_id?: string | null
+  supplier_id?: string | null
 }
 
+export const POSTING_SOURCES = ['sales_invoice', 'incoming_document', 'invoice_payment', 'incoming_payment', 'bank_transaction'] as const
+export type PostingSourceType = typeof POSTING_SOURCES[number]
+
 export interface JournalSource {
-  type: string
+  type: PostingSourceType
   id: string
   version: number
+  /** The invoice or incoming document of a payment, the financial account of a bank transaction. */
+  parent_id?: string | null
+}
+
+export interface PostingStatus {
+  /** The chart of accounts is set up: documents post. */
+  ledger: boolean
+  moneybird_auto_sync: boolean
+  problems: number
+}
+
+export interface PostingProblem {
+  id: string
+  source_type: PostingSourceType
+  source_id: string
+  parent_id: string | null
+  label: string
+  code: string
+  attempts: number
+  first_seen_at: string
+  last_seen_at: string
 }
 
 export interface JournalEntry {
@@ -54,6 +81,8 @@ export interface EntryFilter {
   account_id?: string
   kind?: EntryKind | ''
   q?: string
+  source_type?: PostingSourceType
+  source_id?: string
   page?: number
   per_page?: number
 }

@@ -16,6 +16,7 @@ import (
 	genjournal "github.com/adirkuhn/commerceos/api/journal"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	appjournal "github.com/adirkuhn/commerceos/application/journal"
+	apposting "github.com/adirkuhn/commerceos/application/posting"
 	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/journal"
 	"github.com/adirkuhn/commerceos/domain/ledger"
@@ -35,15 +36,18 @@ type Service interface {
 	TrialBalance(ctx context.Context, from, to *time.Time) ([]journal.Balance, error)
 }
 
-type Handler struct{ svc Service }
+type Handler struct {
+	svc     Service
+	posting Posting
+}
 
-func NewHandler(svc Service) *Handler { return &Handler{svc: svc} }
+func NewHandler(svc Service, posting Posting) *Handler { return &Handler{svc: svc, posting: posting} }
 
 // Register mounts the journal API on rg.
 func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer) {
 	repo := repositories.NewJournalRepo(db)
 	poster := appjournal.NewPoster(repo, repositories.NewLedgerRepo(db), outbox)
-	Mount(rg, NewHandler(appjournal.NewService(db, poster, repo, repo)))
+	Mount(rg, NewHandler(appjournal.NewService(db, poster, repo, repo), NewPostingService(db, outbox)))
 }
 
 // Mount registers h on rg: every role reads, only owners and admins post.
@@ -53,7 +57,7 @@ func Mount(rg gin.IRouter, h *Handler) {
 }
 
 var (
-	notFound = []error{journal.ErrNotFound, journal.ErrUnknownAccount}
+	notFound = []error{journal.ErrNotFound, journal.ErrUnknownAccount, apposting.ErrProblemNotFound}
 	conflict = []error{journal.ErrAlreadyReversed, journal.ErrReverseReversal, journal.ErrNotReversible, ledger.ErrNotSetUp}
 )
 
@@ -123,6 +127,9 @@ func toEntry(e journal.Entry) genjournal.JournalEntry {
 		Description: e.Description, TotalMinor: e.Total(), CreatedAt: e.CreatedAt, Lines: make([]genjournal.JournalLine, len(e.Lines))}
 	if e.Source != nil {
 		out.Source = &genjournal.JournalSource{Type: e.Source.Type, Id: e.Source.ID, Version: e.Source.Version}
+		if e.Source.ParentID != "" {
+			out.Source.ParentId = &e.Source.ParentID
+		}
 	}
 	if e.ReversesID != "" {
 		out.ReversesEntryId = &e.ReversesID
@@ -132,7 +139,8 @@ func toEntry(e journal.Entry) genjournal.JournalEntry {
 	}
 	for i, l := range e.Lines {
 		out.Lines[i] = genjournal.JournalLine{Id: l.ID, Position: l.Position, LedgerAccountId: l.AccountID,
-			DebitMinor: l.Debit(), CreditMinor: l.Credit(), Description: l.Description}
+			DebitMinor: l.Debit(), CreditMinor: l.Credit(), Description: l.Description,
+			VatCodeId: l.VATCodeID, CustomerId: l.CustomerID, SupplierId: l.SupplierID}
 	}
 	return out
 }
@@ -156,6 +164,13 @@ func (h *Handler) ListJournalEntries(c *gin.Context, p genjournal.ListJournalEnt
 	}
 	if p.Kind != nil {
 		f.Kind = journal.Kind(*p.Kind)
+	}
+	if p.SourceType != nil || p.SourceId != nil {
+		if p.SourceType == nil || p.SourceId == nil {
+			middleware.Fail(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", "source_type and source_id go together")
+			return
+		}
+		f.SourceType, f.SourceID = string(*p.SourceType), p.SourceId.String()
 	}
 	list, total, err := h.svc.List(c.Request.Context(), f)
 	if err != nil {

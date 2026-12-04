@@ -74,7 +74,7 @@
     "kind": "Tipo",
     "total": "Total",
     "posted": "Lançado em",
-    "source": "Lançado a partir de um documento ({{type}})",
+    "source": "Lançado a partir de um(a) {{doc}} (versão {{version}}). O lançamento acompanha o documento: alterá-lo ou removê-lo estorna este lançamento.",
     "reverses": "Este lançamento estorna outro.",
     "openReversed": "Abrir o lançamento estornado",
     "reversedBy": "Este lançamento foi estornado e não conta mais.",
@@ -89,7 +89,8 @@
     "reverseIntro": "Um estorno lança cada linha ao contrário, para que o lançamento não conte mais. Os dois ficam no diário.",
     "reverseDate": "Data do estorno",
     "reverseConfirm": "Lançar estorno",
-    "reverseFailed": "Não foi possível estornar o lançamento"
+    "reverseFailed": "Não foi possível estornar o lançamento",
+    "openSource": "Abrir o documento"
   },
   "trial": {
     "intro": "O saldo de cada conta com movimento. Positivo é saldo devedor, negativo é saldo credor.",
@@ -128,5 +129,42 @@
     "saved": "Saldo de abertura salvo.",
     "cleared": "Saldo de abertura limpo.",
     "saveFailed": "Não foi possível salvar o saldo de abertura"
+  },
+  "bookedAs": {
+    "label": "Lançado como",
+    "entry": "lançamento de {{date}}"
+  },
+  "posting": {
+    "catchUp": "Lançar documentos pendentes",
+    "catchUpHint": "Lança cada fatura, compra, pagamento e transação bancária que ainda não está no diário. Isso também acontece sozinho uma vez por dia.",
+    "catchUpAsked": "Lançando em segundo plano. Os documentos aparecem no diário em instantes.",
+    "catchUpFailed": "Não foi possível iniciar os lançamentos",
+    "moneybird": "O Moneybird também lança seus documentos, então eles são lançados duas vezes: aqui e no Moneybird. Mantenha sua contabilidade em um só lugar.",
+    "moneybirdLink": "Configurações do Moneybird",
+    "moneybirdSettings": "A contabilidade deste app já lança suas faturas e pagamentos sozinha. Enviá-los também ao Moneybird os lança duas vezes.",
+    "moneybirdSettingsLink": "Abrir a contabilidade",
+    "attention": "Precisa de atenção",
+    "attentionCount_one": "Precisa de atenção ({{count}} documento)",
+    "attentionCount_other": "Precisa de atenção ({{count}} documentos)",
+    "attentionIntro": "Estes documentos não puderam ser lançados. Corrija o que está indicado e tente de novo.",
+    "stillFailing": "{{label}} ainda não pode ser lançado.",
+    "retry": "Tentar de novo",
+    "retryOf": "Tentar {{name}} de novo",
+    "retryFailed": "Não foi possível tentar de novo",
+    "tried_one": "Tentado uma vez, por último {{when}}",
+    "tried_other": "Tentado {{count}} vezes, por último {{when}}",
+    "source": {
+      "sales_invoice": "Fatura de venda",
+      "incoming_document": "Compra",
+      "invoice_payment": "Pagamento de cliente",
+      "incoming_payment": "Pagamento a fornecedor",
+      "bank_transaction": "Transação bancária"
+    },
+    "code": {
+      "POSTING_FOREIGN_CURRENCY": "Está em outra moeda que a da sua loja. A contabilidade é feita só na moeda da sua loja.",
+      "POSTING_ACCOUNT_WITHOUT_LEDGER": "Uma conta financeira usada não tem conta contábil. Dê uma a ela em Banco.",
+      "POSTING_ROLE_ACCOUNT_MISSING": "Seu plano de contas não tem uma conta de que a contabilidade precisa.",
+      "JOURNAL_LINE_UNKNOWN_ACCOUNT": "Usa uma conta contábil que não está no seu plano de contas."
+    }
   }
 }

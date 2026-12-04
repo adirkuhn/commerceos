@@ -797,5 +797,11 @@
   "JOURNAL_ENTRY_IS_REVERSAL": "A reversal can't be reversed. Post the entry again instead.",
   "JOURNAL_REVERSAL_BEFORE_ENTRY": "A reversal can't be dated before the entry it reverses.",
   "JOURNAL_ENTRY_NOT_REVERSIBLE": "Only entries made by hand can be reversed here. Change the opening balance on its own page; entries from documents follow their document.",
-  "JOURNAL_APPEND_ONLY": "Posted entries can't be changed or deleted. Reverse the entry instead."
+  "JOURNAL_APPEND_ONLY": "Posted entries can't be changed or deleted. Reverse the entry instead.",
+  "JOURNAL_LINE_TWO_PARTIES": "A line names a customer or a supplier, not both.",
+  "POSTING_FOREIGN_CURRENCY": "This document is in another currency than your shop's, so it cannot be posted to your books.",
+  "POSTING_ACCOUNT_WITHOUT_LEDGER": "A financial account has no ledger account to post to. Give it one under Bank.",
+  "POSTING_ROLE_ACCOUNT_MISSING": "Your chart of accounts lacks an account the books need.",
+  "POSTING_UNKNOWN_SOURCE": "This kind of document does not post to the books.",
+  "POSTING_PROBLEM_NOT_FOUND": "This posting problem is solved or gone."
 }

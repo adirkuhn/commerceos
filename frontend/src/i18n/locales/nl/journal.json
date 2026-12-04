@@ -74,7 +74,7 @@
     "kind": "Soort",
     "total": "Totaal",
     "posted": "Geboekt",
-    "source": "Geboekt uit een document ({{type}})",
+    "source": "Geboekt uit een {{doc}} (versie {{version}}). De boeking volgt het document: wijzigen of verwijderen draait deze boeking terug.",
     "reverses": "Deze boeking draait een andere boeking terug.",
     "openReversed": "Teruggedraaide boeking openen",
     "reversedBy": "Deze boeking is tegengeboekt en telt niet meer mee.",
@@ -89,7 +89,8 @@
     "reverseIntro": "Een tegenboeking boekt elke regel andersom, zodat de boeking niet meer meetelt. Beide blijven in het journaal staan.",
     "reverseDate": "Datum van de tegenboeking",
     "reverseConfirm": "Tegenboeking boeken",
-    "reverseFailed": "Tegenboeken mislukt"
+    "reverseFailed": "Tegenboeken mislukt",
+    "openSource": "Document openen"
   },
   "trial": {
     "intro": "Het saldo van elke rekening waarop iets staat. Positief is een debetsaldo, negatief een creditsaldo.",
@@ -128,5 +129,42 @@
     "saved": "Beginbalans opgeslagen.",
     "cleared": "Beginbalans gewist.",
     "saveFailed": "Beginbalans opslaan mislukt"
+  },
+  "bookedAs": {
+    "label": "Geboekt als",
+    "entry": "journaalpost van {{date}}"
+  },
+  "posting": {
+    "catchUp": "Ontbrekende documenten boeken",
+    "catchUpHint": "Boekt elke factuur, inkoop, betaling en banktransactie die nog niet in het journaal staat. Dit gebeurt ook vanzelf één keer per dag.",
+    "catchUpAsked": "Wordt op de achtergrond geboekt. De documenten staan zo in het journaal.",
+    "catchUpFailed": "Boeken kon niet starten",
+    "moneybird": "Moneybird boekt je documenten ook, dus ze worden dubbel geboekt: hier en in Moneybird. Houd je boekhouding op één plek.",
+    "moneybirdLink": "Moneybird-instellingen",
+    "moneybirdSettings": "Je boekhouding in deze app boekt je facturen en betalingen al vanzelf. Ze ook naar Moneybird sturen boekt ze dubbel.",
+    "moneybirdSettingsLink": "Boekhouding openen",
+    "attention": "Vraagt aandacht",
+    "attentionCount_one": "Vraagt aandacht ({{count}} document)",
+    "attentionCount_other": "Vraagt aandacht ({{count}} documenten)",
+    "attentionIntro": "Deze documenten konden niet geboekt worden. Los op wat er staat en probeer het opnieuw.",
+    "stillFailing": "{{label}} kan nog steeds niet geboekt worden.",
+    "retry": "Opnieuw proberen",
+    "retryOf": "{{name}} opnieuw proberen",
+    "retryFailed": "Opnieuw proberen lukte niet",
+    "tried_one": "Eén keer geprobeerd, laatst {{when}}",
+    "tried_other": "{{count}} keer geprobeerd, laatst {{when}}",
+    "source": {
+      "sales_invoice": "Verkoopfactuur",
+      "incoming_document": "Inkoop",
+      "invoice_payment": "Betaling van klant",
+      "incoming_payment": "Betaling aan leverancier",
+      "bank_transaction": "Banktransactie"
+    },
+    "code": {
+      "POSTING_FOREIGN_CURRENCY": "Het is in een andere valuta dan die van je winkel. De boekhouding wordt alleen in de valuta van je winkel gevoerd.",
+      "POSTING_ACCOUNT_WITHOUT_LEDGER": "Een financiële rekening die het gebruikt heeft geen grootboekrekening. Geef de rekening er een onder Bank.",
+      "POSTING_ROLE_ACCOUNT_MISSING": "Je rekeningschema mist een rekening die de boekhouding nodig heeft.",
+      "JOURNAL_LINE_UNKNOWN_ACCOUNT": "Het noemt een grootboekrekening die niet in je rekeningschema staat."
+    }
   }
 }
