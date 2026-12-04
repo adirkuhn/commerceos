@@ -84,7 +84,9 @@
     "reportsDebtors": "Openstaand bij klanten",
     "reportsCreditors": "Openstaand bij leveranciers",
     "reportsStockValuation": "Voorraadwaarde",
-    "reportsAuditFile": "Auditfile"
+    "reportsAuditFile": "Auditfile",
+    "assets": "Vaste activa",
+    "reportsAssetRegister": "Activastaat"
   },
   "role": {
     "customer_admin": "Beheerder",

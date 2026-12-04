@@ -84,7 +84,9 @@
     "reportsDebtors": "Em aberto com clientes",
     "reportsCreditors": "Em aberto com fornecedores",
     "reportsStockValuation": "Valor do estoque",
-    "reportsAuditFile": "Arquivo de auditoria"
+    "reportsAuditFile": "Arquivo de auditoria",
+    "assets": "Ativo imobilizado",
+    "reportsAssetRegister": "Registro do imobilizado"
   },
   "role": {
     "customer_admin": "Administrador",

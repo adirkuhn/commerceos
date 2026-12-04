@@ -9,6 +9,7 @@ import Quotes from './pages/Quotes'
 import Incoming from './pages/Incoming'
 import Bank from './pages/Bank'
 import Bookkeeping from './pages/Bookkeeping'
+import Assets from './pages/Assets'
 import Invoices from './pages/Invoices'
 import Promotions from './pages/Promotions'
 import Coupons from './pages/Coupons'
@@ -53,7 +54,7 @@ import CustomerRFMPage from './pages/reports/CustomerRFMPage'
 import FrequentlyBoughtTogetherPage from './pages/reports/FrequentlyBoughtTogetherPage'
 import StockoutRiskPage from './pages/reports/StockoutRiskPage'
 import { ReportsShell } from './reports/ReportsShell'
-import { CashFlowPage, PartyTotalsPage, RevenueCostsPage, VatByCodePage } from './reports/financial/FinancialReports'
+import { AssetRegisterPage, CashFlowPage, PartyTotalsPage, RevenueCostsPage, VatByCodePage } from './reports/financial/FinancialReports'
 
 export interface PageRoute {
   nav: NavItem
@@ -83,6 +84,7 @@ export const PAGE_ROUTES: PageRoute[] = [
   { nav: 'incoming', path: '/incoming', Component: Incoming },
   { nav: 'bank', path: '/bank', Component: Bank },
   { nav: 'bookkeeping', path: '/bookkeeping', Component: Bookkeeping },
+  { nav: 'assets', path: '/assets', Component: Assets },
   { nav: 'stock-issues', path: '/stock-issues', Component: StockIssues },
   { nav: 'unmatched-skus', path: '/unmatched-skus', Component: UnmatchedSkus },
   { nav: 'customers', path: '/customers', Component: Customers },
@@ -125,6 +127,7 @@ export const PAGE_ROUTES: PageRoute[] = [
   { nav: 'reports-revenue-costs', path: '/reports/revenue-and-costs', Component: inReportsShell(RevenueCostsPage) },
   { nav: 'reports-party-totals', path: '/reports/customers-and-suppliers', Component: inReportsShell(PartyTotalsPage) },
   { nav: 'reports-vat-by-code', path: '/reports/vat-by-code', Component: inReportsShell(VatByCodePage) },
+  { nav: 'reports-asset-register', path: '/reports/asset-register', Component: inReportsShell(AssetRegisterPage) },
   { nav: 'users', path: '/users', Component: Users },
   { nav: 'settings', path: '/settings', Component: Settings },
   { nav: 'scheduled-jobs', path: '/scheduled-jobs', Component: ScheduledJobs },

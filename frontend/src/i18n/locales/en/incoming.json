@@ -124,7 +124,9 @@
     "selfAssessedVat": "VAT {{rate}} you report",
     "selfAssessedHint": "Reverse charge: the supplier charged no VAT. You report it on your VAT return and reclaim it there; it is not part of the amount to pay.",
     "gross": "Total",
-    "invalidNumber": "Type a number"
+    "invalidNumber": "Type a number",
+    "makeAsset": "Make line {{n}} a fixed asset",
+    "makeAssetHint": "Make a fixed asset"
   },
   "files": {
     "title": "Files",

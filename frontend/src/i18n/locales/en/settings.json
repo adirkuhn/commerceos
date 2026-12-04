@@ -509,7 +509,16 @@
       "cash": "Cash",
       "sales": "Sales",
       "result": "Result for the year",
-      "suspense": "To sort out"
+      "suspense": "To sort out",
+      "stock": "Stock",
+      "goods_received": "Goods received, invoice to come",
+      "cost_of_sales": "Cost of goods sold",
+      "stock_differences": "Stock differences",
+      "price_differences": "Purchase price differences",
+      "fixed_assets": "Fixed assets at cost",
+      "accumulated_depreciation": "Accumulated depreciation",
+      "depreciation": "Depreciation",
+      "disposal_result": "Gain or loss on disposal"
     }
   },
   "tax": {

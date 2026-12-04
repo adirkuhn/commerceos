@@ -124,7 +124,9 @@
     "selfAssessedVat": "Btw {{rate}} verlegd",
     "selfAssessedHint": "Verlegde btw: de leverancier rekende geen btw. Je geeft die zelf aan en trekt hem af in je btw-aangifte; hij hoort niet bij het te betalen bedrag.",
     "gross": "Totaal",
-    "invalidNumber": "Typ een getal"
+    "invalidNumber": "Typ een getal",
+    "makeAsset": "Maak regel {{n}} een vast activum",
+    "makeAssetHint": "Maak er een vast activum van"
   },
   "files": {
     "title": "Bestanden",

@@ -155,3 +155,25 @@ export interface VatCodeRow {
 }
 
 export interface VatByCode { range: DateRange; rows: VatCodeRow[]; owed: number; reclaim: number }
+
+/** What the fixed asset register adds up per asset and in total. */
+export interface AssetRegisterAmounts {
+  cost_start: number
+  additions: number
+  accumulated_start: number
+  depreciation: number
+  disposed_cost: number
+  disposed_accumulated: number
+  cost_end: number
+  accumulated_end: number
+  book_value_end: number
+}
+
+export interface AssetRegisterRow extends AssetRegisterAmounts {
+  asset_id: string
+  name: string
+  purchase_date: string
+  disposed_on?: string | null
+}
+
+export interface AssetRegister { from: string; to: string; rows: AssetRegisterRow[]; totals: AssetRegisterAmounts }

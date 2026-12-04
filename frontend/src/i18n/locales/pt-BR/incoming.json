@@ -124,7 +124,9 @@
     "selfAssessedVat": "IVA {{rate}} autoliquidado",
     "selfAssessedHint": "Autoliquidação: o fornecedor não cobrou IVA. Você declara e recupera o IVA na sua declaração; ele não faz parte do valor a pagar.",
     "gross": "Total",
-    "invalidNumber": "Digite um número"
+    "invalidNumber": "Digite um número",
+    "makeAsset": "Tornar a linha {{n}} um ativo",
+    "makeAssetHint": "Tornar ativo imobilizado"
   },
   "files": {
     "title": "Arquivos",

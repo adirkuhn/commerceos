@@ -164,7 +164,10 @@
       "invoice_payment": "Customer payment",
       "incoming_payment": "Supplier payment",
       "bank_transaction": "Bank transaction",
-      "stock_day": "Stock movements of a day"
+      "stock_day": "Stock movements of a day",
+      "fixed_asset": "Fixed asset bought",
+      "asset_depreciation": "Depreciation of a month",
+      "asset_disposal": "Fixed asset sold or scrapped"
     },
     "code": {
       "POSTING_FOREIGN_CURRENCY": "It is in another currency than your shop's. The books are kept in your shop's currency only.",
@@ -468,6 +471,127 @@
       "reclaim": "VAT to reclaim",
       "oss": "OSS {{country}}",
       "note": "Corrections to a filed VAT return count on the date they were booked, so a period can differ from its return by those corrections."
+    },
+    "assetRegister": {
+      "title": "Fixed asset register",
+      "intro": "Each fixed asset over the period: its cost, what was written off before and in it, what left when sold or scrapped, and what stands at the end.",
+      "empty": "No fixed assets in this period.",
+      "bought": "Bought",
+      "asset": "Asset",
+      "disposedOn": "gone {{date}}",
+      "total": "Total",
+      "col": {
+        "costStart": "Cost at start",
+        "additions": "Bought",
+        "accumulatedStart": "Written off before",
+        "depreciation": "Depreciation",
+        "disposed": "Disposed",
+        "costEnd": "Cost at end",
+        "accumulatedEnd": "Written off at end",
+        "bookValue": "Book value"
+      }
+    }
+  },
+  "assets": {
+    "title": "Fixed assets",
+    "newTitle": "New fixed asset",
+    "intro": "Things you bought to use for years. Each is written off by the same amount every month over its useful life; the books post each month when it is over.",
+    "new": "New asset",
+    "empty": "No fixed assets here yet.",
+    "status": {
+      "active": "In use",
+      "disposed": "Sold or scrapped",
+      "all": "All"
+    },
+    "col": {
+      "name": "Asset",
+      "bought": "Bought",
+      "cost": "Cost",
+      "monthly": "Per month",
+      "writtenOff": "Written off",
+      "bookValue": "Book value"
+    },
+    "total": "Total",
+    "disposedOn": "Gone on {{date}}",
+    "back": "All fixed assets",
+    "fromPurchase": "Bought with this purchase",
+    "edit": "Change",
+    "dispose": "Sold or scrapped",
+    "restore": "Undo disposal",
+    "delete": "Delete",
+    "deleteConfirm": "Delete this asset? Everything it posted is reversed in the books.",
+    "cancel": "Cancel",
+    "saving": "Saving…",
+    "saveFailed": "Could not save",
+    "months_one": "{{count}} month",
+    "months_other": "{{count}} months",
+    "gain": "Gain",
+    "loss": "Loss",
+    "fact": {
+      "bought": "Bought on",
+      "cost": "Cost",
+      "residual": "Residual value",
+      "life": "Useful life",
+      "start": "Written off from",
+      "monthly": "Per month",
+      "accounts": "Accounts",
+      "writtenOff": "Written off so far",
+      "bookValue": "Book value today"
+    },
+    "schedule": {
+      "title": "Depreciation schedule",
+      "month": "Month",
+      "amount": "Written off",
+      "after": "In total",
+      "status": "In the books",
+      "posted": "Posted",
+      "due": "Being posted",
+      "planned": "Planned"
+    },
+    "disposeTitle": "Asset sold or scrapped",
+    "disposeIntro": "Months up to the day it went are written off; the rest of its book value against the proceeds is a gain or loss.",
+    "disposeOn": "Gone on",
+    "proceeds": "Sold for (0 when scrapped)",
+    "proceedsAccount": "Proceeds booked on",
+    "proceedsAccountHelp": "Where the money is: the bank's account, or To sort out when it still comes in through the bank.",
+    "form": {
+      "name": "Name",
+      "description": "Description",
+      "purchaseDate": "Bought on",
+      "cost": "Cost (excl. VAT)",
+      "residual": "Residual value",
+      "life": "Useful life (months)",
+      "years_one": "{{count}} year",
+      "years_other": "{{count}} years",
+      "start": "First month written off",
+      "startHelp": "Empty: the month it was bought.",
+      "monthly": "{{amount}} a month",
+      "accounts": "Accounts",
+      "accountsHelp": "Leave empty to use your fixed asset accounts.",
+      "account": {
+        "asset": "Asset (cost)",
+        "depreciation": "Accumulated depreciation",
+        "expense": "Depreciation cost"
+      },
+      "defaultAccount": "Standard account",
+      "fromLine": "Made from a booked purchase line: its cost moves from that line's category to the asset.",
+      "add": "Add asset",
+      "save": "Save",
+      "badAmount": "That amount doesn't read as a number."
+    },
+    "accounts": {
+      "title": "Fixed asset accounts",
+      "setUpTitle": "Set up the fixed asset accounts",
+      "intro": "Assets post to these accounts. Pick existing ones, or leave a choice empty to use the standard account.",
+      "standard": "Standard account",
+      "setUp": "Set up accounts",
+      "readOnly": "An owner or admin sets these up.",
+      "role": {
+        "fixed_assets": "Fixed assets at cost",
+        "accumulated_depreciation": "Accumulated depreciation",
+        "depreciation": "Depreciation",
+        "disposal_result": "Gain or loss on disposal"
+      }
     }
   }
 }

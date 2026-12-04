@@ -3,7 +3,7 @@ import i18next from 'i18next'
 import {
   LayoutDashboard, Package, Settings, Plug, Radio, Warehouse, History, Boxes, Truck, ShoppingBag,
   ShoppingCart, Users, AlertTriangle, PackageSearch, Clock, ScanBarcode, Tag, BarChart3, Ticket, Star,
-  Webhook, MessageSquare, PackageCheck, UserCog, Layers, Mail, CalendarClock, Calculator, FileText, Inbox, Bot, Receipt, Landmark, BookOpenCheck,
+  Webhook, MessageSquare, PackageCheck, UserCog, Layers, Mail, CalendarClock, Calculator, FileText, Inbox, Bot, Receipt, Landmark, BookOpenCheck, Armchair,
 } from 'lucide-react'
 import { canUseAssistant } from '../../assistant/format'
 import type { NavItem } from '../../types'
@@ -53,6 +53,7 @@ const L = {
   incoming: link('incoming', () => i18next.t('layout:nav.incoming'), Inbox),
   bank: link('bank', () => i18next.t('layout:nav.bank'), Landmark),
   bookkeeping: link('bookkeeping', () => i18next.t('layout:nav.bookkeeping'), BookOpenCheck),
+  assets: link('assets', () => i18next.t('layout:nav.assets'), Armchair),
   customers: link('customers', () => i18next.t('layout:nav.customers'), Users),
   salesChannels: link('sales-channels', () => i18next.t('layout:nav.salesChannels'), Radio),
   picking: link('picking', () => i18next.t('layout:nav.picking'), ScanBarcode),
@@ -96,6 +97,7 @@ const R = {
   revenueCosts: link('reports-revenue-costs', () => i18next.t('layout:nav.reportsRevenueCosts'), BarChart3),
   partyTotals: link('reports-party-totals', () => i18next.t('layout:nav.reportsPartyTotals'), BarChart3),
   vatByCode: link('reports-vat-by-code', () => i18next.t('layout:nav.reportsVatByCode'), BarChart3),
+  assetRegister: link('reports-asset-register', () => i18next.t('layout:nav.reportsAssetRegister'), BarChart3),
 }
 
 // Grouped by the work, daily work first. Reports are one link (the report
@@ -111,7 +113,7 @@ const WORK_GROUPS: NavGroup[] = [
   group('warehouse', () => i18next.t('layout:group.warehouse'), [L.picking, L.packing, L.stockIssues, L.inventory, L.warehouses]),
   group('catalog', () => i18next.t('layout:group.catalog'), [L.products, L.priceList, L.collections, L.unmatchedSkus]),
   group('buying', () => i18next.t('layout:group.buying'), [L.procurement, L.purchasePlanner]),
-  group('financial', () => i18next.t('layout:group.financial'), [L.incoming, L.bank, L.bookkeeping]),
+  group('financial', () => i18next.t('layout:group.financial'), [L.incoming, L.bank, L.bookkeeping, L.assets]),
   group('marketing', () => i18next.t('layout:group.marketing'), [L.promotions, L.coupons, L.reviews, L.messageCenter, L.newsletter]),
   group('insight', () => i18next.t('layout:group.insight'), [REPORTS_LINK], { flat: true }),
 ]
@@ -124,7 +126,7 @@ export const REPORT_SECTIONS: NavGroup[] = [
   group('reportsCustomers', () => i18next.t('layout:group.reportsCustomers'), [R.customerPerformance, R.customerCohorts, R.customerRfm]),
   group('reportsStock', () => i18next.t('layout:group.reportsStock'), [R.stockoutRisk, R.inventorySales]),
   group('reportsShipping', () => i18next.t('layout:group.reportsShipping'), [R.shipments]),
-  group('reportsFinancial', () => i18next.t('layout:group.reportsFinancial'), [R.cashFlow, R.revenueCosts, R.partyTotals, R.vatByCode]),
+  group('reportsFinancial', () => i18next.t('layout:group.reportsFinancial'), [R.cashFlow, R.revenueCosts, R.partyTotals, R.vatByCode, R.assetRegister]),
 ]
 
 // The bookkeeping reports live under Financial ▸ Bookkeeping; the

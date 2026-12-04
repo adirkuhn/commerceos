@@ -10,11 +10,12 @@ import { Money } from '../../format/amountVisibility'
 import { today, yearOf } from '../../journal/lines'
 import { useBooks } from '../../journal/useBooks'
 import {
-  exportCashFlow, exportPartyTotals, exportRevenueAndCosts, exportVatByCode, getCashFlow, getPartyTotals, getRevenueAndCosts, getVatByCode,
+  exportAssetRegister, exportCashFlow, exportPartyTotals, exportRevenueAndCosts, exportVatByCode, getAssetRegister, getCashFlow, getPartyTotals,
+  getRevenueAndCosts, getVatByCode,
 } from '../../journal/reports/api'
 import { Amount, Compare, DateField, Sections, StatementTable, TH, Toolbar, TotalRow, useReport } from '../../journal/reports/ReportsView'
 import type {
-  CashAccount, CashFlow, DateRange, DocLang, FileFormat, Grain, PartySide, PartyTotals, RevenueAndCosts, StatementSection, VatByCode,
+  AssetRegister, AssetRegisterAmounts, CashAccount, CashFlow, DateRange, DocLang, FileFormat, Grain, PartySide, PartyTotals, RevenueAndCosts, StatementSection, VatByCode,
 } from '../../journal/reports/types'
 
 // The financial reports under Reports: each reads the books (Financial ▸
@@ -385,6 +386,64 @@ function VatByCodeReport({ token, currency }: { token: string; currency: string 
         </table>
       )}
       {data && <p className="px-5 py-3 text-2xs text-ink-4">{t('fin.vat.note')}</p>}
+    </>
+  )
+}
+
+// AssetRegisterPage: every fixed asset the shop had in a period -- its
+// cost, what was written off before and in the period, what left with a
+// disposal, and what stands at the end.
+export function AssetRegisterPage() {
+  const { t } = useTranslation('journal')
+  return <Frame title={t('fin.assetRegister.title')}>{p => <AssetRegisterReport {...p} />}</Frame>
+}
+
+const REGISTER_COLUMNS = ['costStart', 'additions', 'accumulatedStart', 'depreciation', 'disposed', 'costEnd', 'accumulatedEnd', 'bookValue'] as const
+
+function registerAmounts(a: AssetRegisterAmounts): number[] {
+  return [a.cost_start, a.additions, a.accumulated_start, a.depreciation, a.disposed_cost - a.disposed_accumulated,
+    a.cost_end, a.accumulated_end, a.book_value_end]
+}
+
+function AssetRegisterReport({ token, currency }: { token: string; currency: string }) {
+  const { t } = useTranslation('journal')
+  const { formatDate } = useDateFormat()
+  const [range, setRange] = useState<DateRange>(thisYear)
+  const [lang, setLang] = useFileLang()
+  const { data, error, setError } = useReport<AssetRegister>(() => getAssetRegister(token, range), [token, range.from, range.to])
+  const onExport = (f: FileFormat) => exportAssetRegister(token, range, f, lang).catch(e => setError(apiErrorText(e) ?? t('reports.exportFailed')))
+  return (
+    <>
+      <Toolbar lang={lang} setLang={setLang} onExport={onExport}>
+        <p className="text-xs text-ink-4 basis-full">{t('fin.assetRegister.intro')}</p>
+        <RangeFields range={range} setRange={setRange} />
+      </Toolbar>
+      {error && <p role="alert" className="px-5 py-2 text-xs text-danger">{error}</p>}
+      {data && data.rows.length === 0 && <p className="px-5 py-3 text-xs text-ink-3">{t('fin.assetRegister.empty')}</p>}
+      {data && data.rows.length > 0 && (
+        <table className="w-full text-xs">
+          <thead className="sticky top-0 z-10 bg-sunken border-b border-line">
+            <tr>
+              <th className={`${TH} text-left w-24`}>{t('fin.assetRegister.bought')}</th>
+              <th className={`${TH} text-left`}>{t('fin.assetRegister.asset')}</th>
+              {REGISTER_COLUMNS.map(c => <th key={c} className={`${TH} text-right`}>{t(`fin.assetRegister.col.${c}`)}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {data.rows.map(r => (
+              <tr key={r.asset_id} className="border-b border-line/40" data-testid={`register-${r.asset_id}`}>
+                <td className="px-3 py-1.5 text-ink-3 tabular-nums">{formatDate(r.purchase_date)}</td>
+                <td className="px-3 py-1.5">
+                  <Link to={`/assets/${encodeURIComponent(r.asset_id)}`} className="text-ink hover:underline">{r.name}</Link>
+                  {r.disposed_on && <span className="ml-2 text-2xs text-ink-4">{t('fin.assetRegister.disposedOn', { date: formatDate(r.disposed_on) })}</span>}
+                </td>
+                {registerAmounts(r).map((a, i) => <td key={i} className="px-3 py-1.5 text-right tabular-nums"><Amount minor={a} currency={currency} /></td>)}
+              </tr>
+            ))}
+            <TotalRow label={t('fin.assetRegister.total')} amounts={registerAmounts(data.totals)} currency={currency} grand testId="register-total" />
+          </tbody>
+        </table>
+      )}
     </>
   )
 }

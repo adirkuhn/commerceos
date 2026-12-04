@@ -30,6 +30,7 @@ const PAGE_MODULE: Partial<Record<NavItem, ModuleId>> = {
   incoming: 'financial',
   bank: 'financial',
   bookkeeping: 'financial',
+  assets: 'financial',
   orders: 'sales',
   products: 'catalog',
   'price-list': 'catalog',
@@ -55,6 +56,7 @@ const PAGE_MODULE: Partial<Record<NavItem, ModuleId>> = {
   'reports-revenue-costs': 'financial',
   'reports-party-totals': 'financial',
   'reports-vat-by-code': 'financial',
+  'reports-asset-register': 'financial',
 }
 
 export function moduleOfPage(nav: NavItem): ModuleId | undefined {

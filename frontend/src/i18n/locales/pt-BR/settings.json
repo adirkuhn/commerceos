@@ -511,7 +511,16 @@
       "cash": "Caixa",
       "sales": "Vendas",
       "result": "Resultado do exercício",
-      "suspense": "A classificar"
+      "suspense": "A classificar",
+      "stock": "Estoque",
+      "goods_received": "Mercadorias recebidas a faturar",
+      "cost_of_sales": "Custo das mercadorias vendidas",
+      "stock_differences": "Diferenças de estoque",
+      "price_differences": "Diferenças de preço de compra",
+      "fixed_assets": "Imobilizado (custo)",
+      "accumulated_depreciation": "Depreciação acumulada",
+      "depreciation": "Depreciação",
+      "disposal_result": "Ganho ou perda na baixa"
     }
   },
   "tax": {

@@ -164,7 +164,10 @@
       "invoice_payment": "Pagamento de cliente",
       "incoming_payment": "Pagamento a fornecedor",
       "bank_transaction": "Transação bancária",
-      "stock_day": "Movimentos de estoque de um dia"
+      "stock_day": "Movimentos de estoque de um dia",
+      "fixed_asset": "Imobilização de ativo",
+      "asset_depreciation": "Depreciação de um mês",
+      "asset_disposal": "Ativo vendido ou baixado"
     },
     "code": {
       "POSTING_FOREIGN_CURRENCY": "Está em outra moeda que a da sua loja. A contabilidade é feita só na moeda da sua loja.",
@@ -468,6 +471,127 @@
       "reclaim": "IVA a recuperar",
       "oss": "OSS {{country}}",
       "note": "Correções de uma declaração já entregue contam na data em que foram lançadas, então um período pode diferir da sua declaração por essas correções."
+    },
+    "assetRegister": {
+      "title": "Registro do imobilizado",
+      "intro": "Cada ativo no período: custo, o que foi depreciado antes e durante, o que saiu na venda ou baixa e o que resta no final.",
+      "empty": "Nenhum ativo neste período.",
+      "bought": "Comprado",
+      "asset": "Ativo",
+      "disposedOn": "baixado {{date}}",
+      "total": "Total",
+      "col": {
+        "costStart": "Custo inicial",
+        "additions": "Aquisições",
+        "accumulatedStart": "Depreciação anterior",
+        "depreciation": "Depreciação",
+        "disposed": "Baixas",
+        "costEnd": "Custo final",
+        "accumulatedEnd": "Depreciação final",
+        "bookValue": "Valor contábil"
+      }
+    }
+  },
+  "assets": {
+    "title": "Ativo imobilizado",
+    "newTitle": "Novo ativo imobilizado",
+    "intro": "O que você comprou para usar por anos. Cada um é depreciado pelo mesmo valor todo mês durante a vida útil; a contabilidade lança cada mês quando ele termina.",
+    "new": "Novo ativo",
+    "empty": "Ainda não há ativos aqui.",
+    "status": {
+      "active": "Em uso",
+      "disposed": "Vendidos ou baixados",
+      "all": "Todos"
+    },
+    "col": {
+      "name": "Ativo",
+      "bought": "Comprado em",
+      "cost": "Custo",
+      "monthly": "Por mês",
+      "writtenOff": "Depreciado",
+      "bookValue": "Valor contábil"
+    },
+    "total": "Total",
+    "disposedOn": "Baixado em {{date}}",
+    "back": "Todos os ativos",
+    "fromPurchase": "Comprado nesta compra",
+    "edit": "Alterar",
+    "dispose": "Vendido ou baixado",
+    "restore": "Desfazer baixa",
+    "delete": "Excluir",
+    "deleteConfirm": "Excluir este ativo? Tudo o que ele lançou é estornado.",
+    "cancel": "Cancelar",
+    "saving": "Salvando…",
+    "saveFailed": "Não foi possível salvar",
+    "months_one": "{{count}} mês",
+    "months_other": "{{count}} meses",
+    "gain": "Ganho",
+    "loss": "Perda",
+    "fact": {
+      "bought": "Comprado em",
+      "cost": "Custo",
+      "residual": "Valor residual",
+      "life": "Vida útil",
+      "start": "Depreciado a partir de",
+      "monthly": "Por mês",
+      "accounts": "Contas",
+      "writtenOff": "Depreciado até agora",
+      "bookValue": "Valor contábil hoje"
+    },
+    "schedule": {
+      "title": "Cronograma de depreciação",
+      "month": "Mês",
+      "amount": "Depreciado",
+      "after": "Acumulado",
+      "status": "Na contabilidade",
+      "posted": "Lançado",
+      "due": "Sendo lançado",
+      "planned": "Planejado"
+    },
+    "disposeTitle": "Ativo vendido ou baixado",
+    "disposeIntro": "Os meses até o dia da baixa são depreciados; o restante do valor contábil contra o valor da venda é ganho ou perda.",
+    "disposeOn": "Baixado em",
+    "proceeds": "Vendido por (0 se descartado)",
+    "proceedsAccount": "Valor lançado em",
+    "proceedsAccountHelp": "Onde está o dinheiro: a conta do banco, ou A classificar quando ainda vai entrar pelo banco.",
+    "form": {
+      "name": "Nome",
+      "description": "Descrição",
+      "purchaseDate": "Comprado em",
+      "cost": "Custo (sem IVA)",
+      "residual": "Valor residual",
+      "life": "Vida útil (meses)",
+      "years_one": "{{count}} ano",
+      "years_other": "{{count}} anos",
+      "start": "Primeiro mês depreciado",
+      "startHelp": "Vazio: o mês da compra.",
+      "monthly": "{{amount}} por mês",
+      "accounts": "Contas",
+      "accountsHelp": "Deixe vazio para usar as contas do imobilizado.",
+      "account": {
+        "asset": "Ativo (custo)",
+        "depreciation": "Depreciação acumulada",
+        "expense": "Despesa de depreciação"
+      },
+      "defaultAccount": "Conta padrão",
+      "fromLine": "Criado de uma linha de compra lançada: o custo sai da categoria dessa linha para o ativo.",
+      "add": "Adicionar ativo",
+      "save": "Salvar",
+      "badAmount": "Esse valor não é um número."
+    },
+    "accounts": {
+      "title": "Contas do imobilizado",
+      "setUpTitle": "Configurar as contas do imobilizado",
+      "intro": "Os ativos lançam nestas contas. Escolha contas existentes ou deixe vazio para usar a conta padrão.",
+      "standard": "Conta padrão",
+      "setUp": "Configurar contas",
+      "readOnly": "Um proprietário ou administrador configura isso.",
+      "role": {
+        "fixed_assets": "Imobilizado (custo)",
+        "accumulated_depreciation": "Depreciação acumulada",
+        "depreciation": "Depreciação",
+        "disposal_result": "Ganho ou perda na baixa"
+      }
     }
   }
 }

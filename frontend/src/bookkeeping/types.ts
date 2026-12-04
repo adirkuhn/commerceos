@@ -63,6 +63,8 @@ export type LedgerAccountType =
   | 'current_liabilities' | 'revenue' | 'cost_of_sales' | 'expenses' | 'financial' | 'taxes'
 
 export type LedgerRole = '' | 'debtors' | 'creditors' | 'vat_payable' | 'input_vat' | 'bank' | 'cash' | 'sales' | 'result' | 'suspense'
+  | 'stock' | 'goods_received' | 'cost_of_sales' | 'stock_differences' | 'price_differences'
+  | 'fixed_assets' | 'accumulated_depreciation' | 'depreciation' | 'disposal_result'
 
 export interface LedgerAccount {
   id: string

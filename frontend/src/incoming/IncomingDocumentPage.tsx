@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Copy, FileUp, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
@@ -73,16 +73,37 @@ type FormField = typeof FORM_FIELDS[number]
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
+// makeAssetPath opens a new fixed asset for a booked line: its
+// description, its amount before VAT and the document's date.
+export function makeAssetPath(doc: IncomingDocument, line: LineDraft, index: number, codes: VatCode[], pricesIncludeTax: boolean): string {
+  const qty = parseQuantity(line.quantity) ?? 0
+  const price = parseMinor(line.price) ?? 0
+  let net = Math.round((qty * price) / 1000)
+  const rate = codes.find(c => c.id === line.vat_code_id)?.rate_basis_points ?? 0
+  if (pricesIncludeTax && rate > 0) net = Math.round((net * 10000) / (10000 + rate))
+  const q = new URLSearchParams({ document: doc.id, position: String(index), name: line.description, cost: String(net),
+    ...(doc.document_date ? { date: doc.document_date } : {}) })
+  return `/assets/new?${q}`
+}
+
 // How often a page asks whether a file has been read yet.
 const READING_POLL_MS = 2500
 
 // An incoming document (/incoming/<id>): its file next to its details.
 // A draft saves itself as it is typed in; booking fixes it, and a booked
 // purchase invoice or receipt takes the payments made for it.
-export function IncomingDocumentPage({ token, id, onBack, onOpen }: { token: string; id: string; onBack: () => void; onOpen: (id: string) => void }) {
+export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets = false }: {
+  token: string
+  id: string
+  onBack: () => void
+  onOpen: (id: string) => void
+  /** Owners and admins make fixed assets of a booked document's lines. */
+  canMakeAssets?: boolean
+}) {
   const { t, i18n } = useTranslation(['incoming', 'common'])
   const { formatDate } = useDateFormat()
   const { confirm, confirmDialog } = useConfirm()
+  const navigate = useNavigate()
   const [doc, setDoc] = useState<IncomingDocument | null>(null)
   const [form, setForm] = useState<Form | null>(null)
   const [error, setError] = useState('')
@@ -389,7 +410,9 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen }: { token: str
                   {categoriesMark && <FieldLabel className="ml-3" text={t('reading.categories')} mark={categoriesMark} />}
                 </p>
               )}
-              <IncomingLines lines={form.lines} onChange={lines => change({ lines })} codes={codes} accounts={accounts} currency={form.currency} readOnly={!draft} />
+              <IncomingLines lines={form.lines} onChange={lines => change({ lines })} codes={codes} accounts={accounts} currency={form.currency} readOnly={!draft}
+                onMakeAsset={doc.status === 'booked' && canMakeAssets
+                  ? i => navigate(makeAssetPath(doc, form.lines[i], i, codes, form.prices_include_tax)) : undefined} />
               {live && (
                 <dl className="ml-auto w-56 text-xs space-y-1">
                   <div className="flex justify-between"><dt className="text-ink-3">{t('lines.net')}</dt><dd className="tabular-nums"><Money minor={live.net_minor} currency={form.currency} /></dd></div>

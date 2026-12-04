@@ -164,7 +164,10 @@
       "invoice_payment": "Betaling van klant",
       "incoming_payment": "Betaling aan leverancier",
       "bank_transaction": "Banktransactie",
-      "stock_day": "Voorraadmutaties van een dag"
+      "stock_day": "Voorraadmutaties van een dag",
+      "fixed_asset": "Activering vast activum",
+      "asset_depreciation": "Afschrijving van een maand",
+      "asset_disposal": "Vast activum verkocht of afgevoerd"
     },
     "code": {
       "POSTING_FOREIGN_CURRENCY": "Het is in een andere valuta dan die van je winkel. De boekhouding wordt alleen in de valuta van je winkel gevoerd.",
@@ -468,6 +471,127 @@
       "reclaim": "Btw terug te vragen",
       "oss": "OSS {{country}}",
       "note": "Correcties op een ingediende aangifte tellen op de datum waarop ze geboekt zijn; een periode kan daardoor afwijken van haar aangifte."
+    },
+    "assetRegister": {
+      "title": "Activastaat",
+      "intro": "Elk vast activum over de periode: aanschafwaarde, wat ervoor en erin is afgeschreven, wat wegging bij verkoop of afvoer, en wat er aan het eind staat.",
+      "empty": "Geen vaste activa in deze periode.",
+      "bought": "Aangeschaft",
+      "asset": "Activum",
+      "disposedOn": "weg {{date}}",
+      "total": "Totaal",
+      "col": {
+        "costStart": "Aanschaf begin",
+        "additions": "Investeringen",
+        "accumulatedStart": "Afgeschreven begin",
+        "depreciation": "Afschrijving",
+        "disposed": "Desinvesteringen",
+        "costEnd": "Aanschaf eind",
+        "accumulatedEnd": "Afgeschreven eind",
+        "bookValue": "Boekwaarde"
+      }
+    }
+  },
+  "assets": {
+    "title": "Vaste activa",
+    "newTitle": "Nieuw vast activum",
+    "intro": "Wat je kocht om jaren te gebruiken. Elk wordt elke maand met hetzelfde bedrag afgeschreven over de levensduur; de boekhouding boekt elke maand zodra die voorbij is.",
+    "new": "Nieuw activum",
+    "empty": "Hier zijn nog geen vaste activa.",
+    "status": {
+      "active": "In gebruik",
+      "disposed": "Verkocht of afgevoerd",
+      "all": "Alle"
+    },
+    "col": {
+      "name": "Activum",
+      "bought": "Aangeschaft",
+      "cost": "Aanschafwaarde",
+      "monthly": "Per maand",
+      "writtenOff": "Afgeschreven",
+      "bookValue": "Boekwaarde"
+    },
+    "total": "Totaal",
+    "disposedOn": "Weg op {{date}}",
+    "back": "Alle vaste activa",
+    "fromPurchase": "Gekocht met deze inkoop",
+    "edit": "Wijzigen",
+    "dispose": "Verkocht of afgevoerd",
+    "restore": "Afstoting ongedaan maken",
+    "delete": "Verwijderen",
+    "deleteConfirm": "Dit activum verwijderen? Alles wat het boekte wordt teruggedraaid.",
+    "cancel": "Annuleren",
+    "saving": "Opslaan…",
+    "saveFailed": "Kon niet opslaan",
+    "months_one": "{{count}} maand",
+    "months_other": "{{count}} maanden",
+    "gain": "Winst",
+    "loss": "Verlies",
+    "fact": {
+      "bought": "Aangeschaft op",
+      "cost": "Aanschafwaarde",
+      "residual": "Restwaarde",
+      "life": "Levensduur",
+      "start": "Afschrijven vanaf",
+      "monthly": "Per maand",
+      "accounts": "Rekeningen",
+      "writtenOff": "Tot nu toe afgeschreven",
+      "bookValue": "Boekwaarde vandaag"
+    },
+    "schedule": {
+      "title": "Afschrijvingsschema",
+      "month": "Maand",
+      "amount": "Afgeschreven",
+      "after": "Totaal",
+      "status": "In de boekhouding",
+      "posted": "Geboekt",
+      "due": "Wordt geboekt",
+      "planned": "Gepland"
+    },
+    "disposeTitle": "Activum verkocht of afgevoerd",
+    "disposeIntro": "Maanden tot de dag dat het weg ging worden afgeschreven; de rest van de boekwaarde tegenover de opbrengst is winst of verlies.",
+    "disposeOn": "Weg op",
+    "proceeds": "Verkocht voor (0 bij afvoeren)",
+    "proceedsAccount": "Opbrengst geboekt op",
+    "proceedsAccountHelp": "Waar het geld staat: de bankrekening, of Nog uit te zoeken als het nog via de bank binnenkomt.",
+    "form": {
+      "name": "Naam",
+      "description": "Omschrijving",
+      "purchaseDate": "Aangeschaft op",
+      "cost": "Aanschafwaarde (excl. btw)",
+      "residual": "Restwaarde",
+      "life": "Levensduur (maanden)",
+      "years_one": "{{count}} jaar",
+      "years_other": "{{count}} jaar",
+      "start": "Eerste afschrijvingsmaand",
+      "startHelp": "Leeg: de maand van aanschaf.",
+      "monthly": "{{amount}} per maand",
+      "accounts": "Rekeningen",
+      "accountsHelp": "Leeg laten voor je standaard rekeningen voor vaste activa.",
+      "account": {
+        "asset": "Activum (aanschafwaarde)",
+        "depreciation": "Cumulatieve afschrijvingen",
+        "expense": "Afschrijvingskosten"
+      },
+      "defaultAccount": "Standaard rekening",
+      "fromLine": "Gemaakt van een geboekte inkoopregel: de kosten gaan van de categorie van die regel naar het activum.",
+      "add": "Activum toevoegen",
+      "save": "Opslaan",
+      "badAmount": "Dat bedrag is geen getal."
+    },
+    "accounts": {
+      "title": "Rekeningen voor vaste activa",
+      "setUpTitle": "Rekeningen voor vaste activa instellen",
+      "intro": "Activa boeken op deze rekeningen. Kies bestaande, of laat een keuze leeg voor de standaard rekening.",
+      "standard": "Standaard rekening",
+      "setUp": "Rekeningen instellen",
+      "readOnly": "Een eigenaar of beheerder stelt deze in.",
+      "role": {
+        "fixed_assets": "Vaste activa (aanschafwaarde)",
+        "accumulated_depreciation": "Cumulatieve afschrijvingen",
+        "depreciation": "Afschrijvingen",
+        "disposal_result": "Boekresultaat bij verkoop"
+      }
     }
   }
 }

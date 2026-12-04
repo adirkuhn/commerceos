@@ -3,7 +3,7 @@ import { CodedApiError } from '../../api/codedApiError'
 import { appEnv } from '../../config/appEnv'
 import { downloadBlob } from '../../newsletter/download'
 import type {
-  Ageing, AgeingSide, BalanceSheet, CashFlow, DateRange, DocLang, FileFormat, Grain, PartySide, PartyTotals, ProfitAndLoss, RevenueAndCosts,
+  Ageing, AgeingSide, AssetRegister, BalanceSheet, CashFlow, DateRange, DocLang, FileFormat, Grain, PartySide, PartyTotals, ProfitAndLoss, RevenueAndCosts,
   StockValuation, VatByCode,
 } from './types'
 
@@ -104,4 +104,12 @@ export function getVatByCode(token: string, r: DateRange): Promise<VatByCode> {
 
 export function exportVatByCode(token: string, r: DateRange, format: FileFormat, lang: DocLang): Promise<void> {
   return download(token, `${api()}/vat-by-code/export${rangeQuery(r)}${file(format, lang)}`, `vat-by-code.${format}`)
+}
+
+export function getAssetRegister(token: string, r: DateRange): Promise<AssetRegister> {
+  return codedRequest<AssetRegister>('GET', `${api()}/fixed-asset-register${rangeQuery(r)}`, token)
+}
+
+export function exportAssetRegister(token: string, r: DateRange, format: FileFormat, lang: DocLang): Promise<void> {
+  return download(token, `${api()}/fixed-asset-register/export${rangeQuery(r)}${file(format, lang)}`, `fixed-asset-register.${format}`)
 }

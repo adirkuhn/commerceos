@@ -509,7 +509,16 @@
       "cash": "Kas",
       "sales": "Omzet",
       "result": "Resultaat boekjaar",
-      "suspense": "Nog uit te zoeken"
+      "suspense": "Nog uit te zoeken",
+      "stock": "Voorraad",
+      "goods_received": "Nog te ontvangen facturen",
+      "cost_of_sales": "Inkoopwaarde van de omzet",
+      "stock_differences": "Voorraadverschillen",
+      "price_differences": "Prijsverschillen inkoop",
+      "fixed_assets": "Vaste activa (aanschafwaarde)",
+      "accumulated_depreciation": "Cumulatieve afschrijvingen",
+      "depreciation": "Afschrijvingen",
+      "disposal_result": "Boekresultaat bij verkoop"
     }
   },
   "tax": {

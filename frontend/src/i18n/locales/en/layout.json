@@ -84,7 +84,9 @@
     "reportsDebtors": "Open with customers",
     "reportsCreditors": "Open with suppliers",
     "reportsStockValuation": "Stock value",
-    "reportsAuditFile": "Audit file"
+    "reportsAuditFile": "Audit file",
+    "assets": "Fixed assets",
+    "reportsAssetRegister": "Fixed asset register"
   },
   "role": {
     "customer_admin": "Admin",

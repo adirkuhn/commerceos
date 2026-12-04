@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Plus, Trash2 } from 'lucide-react'
+import { Armchair, Plus, Trash2 } from 'lucide-react'
 import type { LedgerAccount, VatCode } from '../bookkeeping/types'
 import { SearchSelect } from '../components/common/SearchSelect'
 import { LineVatPicker } from '../documents/lines/LineVatPicker'
@@ -31,13 +31,15 @@ export function lineDraftFrom(l: { id: string; description: string; quantity_mil
 
 // The lines of a purchase invoice or receipt: what was bought, at what
 // price, with its purchase VAT rate and the cost category it is booked to.
-export function IncomingLines({ lines, onChange, codes, accounts, currency, readOnly }: {
+export function IncomingLines({ lines, onChange, codes, accounts, currency, readOnly, onMakeAsset }: {
   lines: LineDraft[]
   onChange: (lines: LineDraft[]) => void
   codes: VatCode[]
   accounts: LedgerAccount[]
   currency: string
   readOnly: boolean
+  /** Set on a booked document: makes the line at index a fixed asset. */
+  onMakeAsset?: (index: number) => void
 }) {
   const { t } = useTranslation('incoming')
   const set = (i: number, patch: Partial<LineDraft>) => onChange(lines.map((l, j) => j === i ? { ...l, ...patch } : l))
@@ -101,6 +103,10 @@ export function IncomingLines({ lines, onChange, codes, accounts, currency, read
                   {!readOnly && (
                     <button type="button" aria-label={t('lines.remove', { n: i + 1 })} onClick={() => onChange(lines.filter((_, j) => j !== i))}
                       className="p-1 text-ink-4 hover:text-danger"><Trash2 size={12} /></button>
+                  )}
+                  {readOnly && onMakeAsset && (
+                    <button type="button" aria-label={t('lines.makeAsset', { n: i + 1 })} title={t('lines.makeAssetHint')} onClick={() => onMakeAsset(i)}
+                      className="p-1 text-ink-4 hover:text-accent"><Armchair size={12} /></button>
                   )}
                 </td>
               </tr>
