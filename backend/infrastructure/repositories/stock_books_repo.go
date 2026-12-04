@@ -153,9 +153,10 @@ func (r *StockBooksRepo) Receipt(ctx context.Context, receivingRecordID string, 
 			(SELECT sum(m.quantity_delta * `+unitCost+`)
 				FROM stock_movements m JOIN batches b ON b.id = m.batch_id
 				JOIN purchase_order_line_items pl ON pl.id = b.purchase_order_line_item_id
-				WHERE pl.purchase_order_id = rr.purchase_order_id AND m.type = 'receipt' AND m.occurred_at >= ?) AS value,
+				WHERE pl.purchase_order_id = rr.purchase_order_id AND m.type = 'receipt' AND m.occurred_at >= ?
+				AND NOT EXISTS (SELECT 1 FROM incoming_documents o WHERE o.booking_id = m.booking_id)) AS value,
 			(SELECT count(*) FROM incoming_documents d JOIN receiving_records x ON x.id = d.receiving_record_id
-				WHERE x.purchase_order_id = rr.purchase_order_id) AS invoices
+				WHERE x.purchase_order_id = rr.purchase_order_id AND d.booking_id IS NULL) AS invoices
 		FROM receiving_records rr WHERE rr.id = ?`, since, receivingRecordID).Scan(&row).Error; err != nil {
 		return 0, false, false, stockErr("Receipt", err)
 	}
@@ -163,6 +164,37 @@ func (r *StockBooksRepo) Receipt(ctx context.Context, receivingRecordID string, 
 		return 0, false, false, nil
 	}
 	return *row.Value, true, row.Invoices <= 1, nil
+}
+
+type deliveryReceiptRow struct {
+	Value *int64
+	First bool
+}
+
+// DeliveryReceipt is what one delivery's purchase order goods were
+// received at from since on, and whether documentID is the first booked
+// invoice naming that delivery (by document date, then when it was added).
+func (r *StockBooksRepo) DeliveryReceipt(ctx context.Context, deliveryID, documentID string, since time.Time) (int64, bool, bool, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return 0, false, false, err
+	}
+	var row deliveryReceiptRow
+	if err := tx.Raw(`SELECT
+			(SELECT sum(m.quantity_delta * `+unitCost+`)
+				FROM stock_movements m JOIN batches b ON b.id = m.batch_id
+				JOIN purchase_order_line_items pl ON pl.id = b.purchase_order_line_item_id
+				WHERE m.booking_id = ? AND m.type = 'receipt' AND m.occurred_at >= ?) AS value,
+			NOT EXISTS (SELECT 1 FROM incoming_documents o JOIN incoming_documents d ON d.id = ?
+				WHERE o.booking_id = ? AND o.status = 'booked' AND o.id <> d.id
+				AND (COALESCE(o.document_date, o.created_at::date), o.created_at, o.id) < (COALESCE(d.document_date, d.created_at::date), d.created_at, d.id)) AS first`,
+		deliveryID, since, documentID, deliveryID).Scan(&row).Error; err != nil {
+		return 0, false, false, stockErr("DeliveryReceipt", err)
+	}
+	if row.Value == nil {
+		return 0, false, false, nil
+	}
+	return *row.Value, true, row.First, nil
 }
 
 type onHandRow struct {

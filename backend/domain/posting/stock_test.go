@@ -88,6 +88,45 @@ func TestForDocument_receiptClearsGoodsReceivedWithAPriceDifference(t *testing.T
 	}, flat(p))
 }
 
+// One order, two deliveries, two invoices: each invoice clears its own
+// delivery, so the 20.00 the first invoice charges over what its delivery
+// came in at is a price difference on that invoice, and the second one has
+// none.
+func TestForDocument_eachInvoiceClearsItsOwnDelivery(t *testing.T) {
+	a := acc
+	a.Stock = stockAcc
+	goods := map[string]bool{"stock": true}
+	march, err := posting.ForDocument(posting.Document{
+		Reference: "F-M", Date: day, Currency: "EUR",
+		Lines:     []posting.DocLine{{Amount: 62000, RateBasisPoints: 0, LedgerAccountID: ptr("stock")}},
+		Receipt:   posting.DeliveryReceipt(60000, true, goods),
+	}, "EUR", a)
+	require.NoError(t, err)
+	assert.Equal(t, []got{{"grni", 62000, "", ""}, {"grni", -2000, "", ""}, {"price", 2000, "", ""}, {"cred", -62000, "", ""}}, flat(march))
+
+	april, err := posting.ForDocument(posting.Document{
+		Reference: "F-A", Date: day, Currency: "EUR",
+		Lines:     []posting.DocLine{{Amount: 40000, RateBasisPoints: 0, LedgerAccountID: ptr("stock")}},
+		Receipt:   posting.DeliveryReceipt(40000, true, goods),
+	}, "EUR", a)
+	require.NoError(t, err)
+	assert.Equal(t, []got{{"grni", 40000, "", ""}, {"cred", -40000, "", ""}}, flat(april))
+}
+
+// A second invoice for a delivery another invoice already cleared finds
+// nothing left on goods received: its goods are all price difference.
+func TestForDocument_aLaterInvoiceForTheSameDeliveryIsAPriceDifference(t *testing.T) {
+	a := acc
+	a.Stock = stockAcc
+	p, err := posting.ForDocument(posting.Document{
+		Reference: "F-X", Date: day, Currency: "EUR",
+		Lines:     []posting.DocLine{{Amount: 1500, RateBasisPoints: 0, LedgerAccountID: ptr("stock")}},
+		Receipt:   posting.DeliveryReceipt(60000, false, map[string]bool{"stock": true}),
+	}, "EUR", a)
+	require.NoError(t, err)
+	assert.Equal(t, []got{{"grni", 1500, "", ""}, {"grni", -1500, "", ""}, {"price", 1500, "", ""}, {"cred", -1500, "", ""}}, flat(p))
+}
+
 func TestForDocument_receiptNeedsTheStockAccounts(t *testing.T) {
 	_, err := posting.ForDocument(posting.Document{
 		Reference: "F-81", Date: day, Currency: "EUR",

@@ -657,6 +657,8 @@
   "ORDER_RULE_INVALID_PAYMENT_METHOD": "Um método de pagamento é uma linha de no máximo 100 caracteres.",
   "INCOMING_NOT_FOUND": "Este documento não existe mais.",
   "INCOMING_NOT_DRAFT": "Este documento foi lançado e não pode mais ser alterado. Reabra-o primeiro.",
+  "INCOMING_NO_PURCHASE_ORDER": "Só a fatura de um pedido de compra pode ser vinculada a uma das suas entregas.",
+  "INCOMING_UNKNOWN_DELIVERY": "Escolha uma entrega concluída deste pedido de compra.",
   "INCOMING_NOT_BOOKED": "Lance a fatura de compra ou o recibo antes de registrar um pagamento.",
   "INCOMING_INVALID_KIND": "Escolha fatura de compra, recibo ou documento geral.",
   "INCOMING_SUPPLIER_MISSING": "Uma fatura de compra precisa do fornecedor.",

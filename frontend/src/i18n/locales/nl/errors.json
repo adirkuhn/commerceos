@@ -657,6 +657,8 @@
   "ORDER_RULE_INVALID_PAYMENT_METHOD": "Een betaalmethode is één regel van maximaal 100 tekens.",
   "INCOMING_NOT_FOUND": "Dit document bestaat niet meer.",
   "INCOMING_NOT_DRAFT": "Dit document is geboekt en kan niet meer veranderen. Heropen het eerst.",
+  "INCOMING_NO_PURCHASE_ORDER": "Alleen een factuur van een inkooporder kan aan een van haar leveringen gekoppeld worden.",
+  "INCOMING_UNKNOWN_DELIVERY": "Kies een afgeronde levering van deze inkooporder.",
   "INCOMING_NOT_BOOKED": "Boek de inkoopfactuur of bon voordat je een betaling vastlegt.",
   "INCOMING_INVALID_KIND": "Kies inkoopfactuur, bon of algemeen document.",
   "INCOMING_SUPPLIER_MISSING": "Een inkoopfactuur heeft een leverancier nodig.",

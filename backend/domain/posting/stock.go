@@ -156,6 +156,17 @@ type Receipt struct {
 	Goods map[string]bool
 }
 
+// DeliveryReceipt is how an invoice linked to one delivery of a purchase
+// order clears goods received: the first invoice for that delivery clears
+// what the delivery was received at; a later invoice for the same delivery
+// finds nothing left to clear, so its goods are a price difference.
+func DeliveryReceipt(received int64, first bool, goods map[string]bool) *Receipt {
+	if !first {
+		received = 0
+	}
+	return &Receipt{Value: received, Goods: goods}
+}
+
 // clearReceipt moves a purchase invoice's goods lines to goods received
 // (keeping their VAT codes, which the VAT return counts as the base), then
 // corrects goods received to what the goods came in at: the rest of their

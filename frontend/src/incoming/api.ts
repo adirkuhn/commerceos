@@ -1,7 +1,7 @@
 import { codedRequest } from '../settings/codedRequest'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
-import type { BulkOutcome, IncomingDocument, IncomingDuplicate, IncomingFilter, IncomingInput, IncomingKind, IncomingReading, SupplierHints } from './types'
+import type { BulkOutcome, IncomingDelivery, IncomingDocument, IncomingDuplicate, IncomingFilter, IncomingInput, IncomingKind, IncomingReading, SupplierHints } from './types'
 
 const base = () => `${appEnv().VITE_API_BASE_URL}/incoming-documents`
 const one = (id: string) => `${base()}/${encodeURIComponent(id)}`
@@ -92,6 +92,16 @@ export function deleteIncomingPayment(token: string, id: string, paymentId: stri
 
 export function listIncomingDuplicates(token: string, id: string): Promise<IncomingDuplicate[]> {
   return codedRequest<IncomingDuplicate[]>('GET', `${one(id)}/duplicates`, token)
+}
+
+/** The finished deliveries of the purchase order a document is the invoice of. */
+export function listIncomingDeliveries(token: string, id: string): Promise<IncomingDelivery[]> {
+  return codedRequest<IncomingDelivery[]>('GET', `${one(id)}/deliveries`, token)
+}
+
+/** Links a draft purchase order invoice to the delivery it is for; null unlinks it. */
+export function setIncomingDelivery(token: string, id: string, deliveryId: string | null): Promise<IncomingDocument> {
+  return codedRequest<IncomingDocument>('PUT', `${one(id)}/delivery`, token, { delivery_id: deliveryId })
 }
 
 export function bulkIncoming(token: string, action: 'delete' | 'book', ids: string[]): Promise<BulkOutcome[]> {

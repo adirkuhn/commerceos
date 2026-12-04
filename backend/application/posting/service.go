@@ -156,6 +156,11 @@ type Stock interface {
 	// (then the invoice books as any other), only is false when the order
 	// has more than one invoice.
 	Receipt(ctx context.Context, receivingRecordID string, since time.Time) (value int64, received, only bool, err error)
+	// DeliveryReceipt is what one delivery of a purchase order was
+	// received at from since on: received is false when nothing was;
+	// first is whether documentID is the first booked invoice for that
+	// delivery (by document date, then when it was added).
+	DeliveryReceipt(ctx context.Context, deliveryID, documentID string, since time.Time) (value int64, received, first bool, err error)
 }
 
 // VATCodes lists the shop's VAT codes (vat.Repository).
@@ -369,17 +374,24 @@ func (s *Service) receipt(ctx context.Context, doc *incoming.Document, acc posti
 	if err != nil || from == nil || doc.DocumentDate.Before(*from) {
 		return nil, err
 	}
+	goods := map[string]bool{}
+	for _, a := range []string{acc.Stock.Stock, acc.Stock.CostOfSales} {
+		if a != "" {
+			goods[a] = true
+		}
+	}
+	if doc.DeliveryID != nil {
+		value, received, first, err := s.d.Stock.DeliveryReceipt(ctx, *doc.DeliveryID, doc.ID, *from)
+		if err != nil || !received {
+			return nil, err
+		}
+		return posting.DeliveryReceipt(value, first, goods), nil
+	}
 	value, received, only, err := s.d.Stock.Receipt(ctx, *doc.ReceivingRecordID, *from)
 	if err != nil || !received {
 		return nil, err
 	}
-	r := &posting.Receipt{Value: value, AtInvoice: !only, Goods: map[string]bool{}}
-	for _, a := range []string{acc.Stock.Stock, acc.Stock.CostOfSales} {
-		if a != "" {
-			r.Goods[a] = true
-		}
-	}
-	return r, nil
+	return &posting.Receipt{Value: value, AtInvoice: !only, Goods: goods}, nil
 }
 
 func (s *Service) invoice(ctx context.Context, id string) (*invoices.Invoice, error) {

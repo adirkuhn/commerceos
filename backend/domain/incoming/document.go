@@ -46,6 +46,8 @@ var (
 	ErrNothingToRead       = errs.New("INCOMING_NOTHING_TO_READ", "the document has no file to read")
 	ErrNoSupplierRead      = errs.New("INCOMING_NO_SUPPLIER_READ", "nothing was read about the sender to make a supplier of")
 	ErrFileTooLarge        = errs.New("INCOMING_FILE_TOO_LARGE", "a file can be at most 10 MB")
+	ErrNoPurchaseOrder     = errs.New("INCOMING_NO_PURCHASE_ORDER", "only a purchase order's invoice is linked to one of its deliveries")
+	ErrUnknownDelivery     = errs.New("INCOMING_UNKNOWN_DELIVERY", "pick a finished delivery of this document's purchase order")
 )
 
 const (
@@ -159,6 +161,10 @@ type Document struct {
 	// order to that order's receiving; PurchaseOrderID is read through it.
 	ReceivingRecordID *string
 	PurchaseOrderID   *string
+	// DeliveryID is the delivery of that order (a finished scanner
+	// booking) this invoice is for; nil when not picked. The books clear
+	// goods received against that delivery alone.
+	DeliveryID *string
 	// Email is the mail the document came in with; nil for one uploaded.
 	Email       *Email
 	Payments    []Payment
@@ -296,6 +302,20 @@ func (d *Document) Book(now time.Time) error {
 		d.DueDate = &due
 	}
 	d.Status, d.UpdatedAt = Booked, now
+	return nil
+}
+
+// SetDelivery links a purchase order's invoice to one of the order's
+// deliveries, or unlinks it with nil. Whether the delivery belongs to the
+// order is the caller's check.
+func (d *Document) SetDelivery(id *string, now time.Time) error {
+	if d.Status != Draft {
+		return ErrNotDraft
+	}
+	if d.ReceivingRecordID == nil {
+		return ErrNoPurchaseOrder
+	}
+	d.DeliveryID, d.UpdatedAt = id, now
 	return nil
 }
 

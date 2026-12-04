@@ -98,6 +98,12 @@
     "confirmReopen": "Reabrir este documento para alterá-lo?",
     "fixed": "Documentos lançados ficam fixos. Reabra um para alterá-lo.",
     "purchaseOrder": "Pedido de compra",
+    "delivery": "Entrega",
+    "deliveryNone": "Não escolhida: comparada com o pedido inteiro",
+    "deliveryOption": "{{date}} · {{count}} unidades · {{value}}",
+    "deliveryTaken": "também em outra fatura",
+    "deliveryHint": "Escolha a entrega a que esta fatura se refere. A contabilidade compara a fatura com o valor com que essa entrega entrou; a diferença é uma diferença de preço.",
+    "deliveryNoneYet": "Ainda não há entregas concluídas",
     "loadFailed": "Não foi possível carregar o documento."
   },
   "lines": {

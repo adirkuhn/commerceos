@@ -98,6 +98,12 @@
     "confirmReopen": "Reopen this document to change it?",
     "fixed": "Booked documents are fixed. Reopen one to change it.",
     "purchaseOrder": "Purchase order",
+    "delivery": "Delivery",
+    "deliveryNone": "Not picked: matched against the whole order",
+    "deliveryOption": "{{date}} · {{count}} units · {{value}}",
+    "deliveryTaken": "also on another invoice",
+    "deliveryHint": "Pick the delivery this invoice is for. The books then compare the invoice with what that delivery came in at; the difference is a price difference.",
+    "deliveryNoneYet": "No finished deliveries yet",
     "loadFailed": "The document could not be loaded."
   },
   "lines": {

@@ -98,6 +98,12 @@
     "confirmReopen": "Dit document heropenen om het te wijzigen?",
     "fixed": "Geboekte documenten liggen vast. Heropen er een om het te wijzigen.",
     "purchaseOrder": "Inkooporder",
+    "delivery": "Levering",
+    "deliveryNone": "Niet gekozen: vergeleken met de hele order",
+    "deliveryOption": "{{date}} · {{count}} stuks · {{value}}",
+    "deliveryTaken": "ook op een andere factuur",
+    "deliveryHint": "Kies de levering waar deze factuur bij hoort. De boekhouding vergelijkt de factuur dan met de waarde waarmee die levering binnenkwam; het verschil is een prijsverschil.",
+    "deliveryNoneYet": "Nog geen afgeronde leveringen",
     "loadFailed": "Het document kon niet worden geladen."
   },
   "lines": {

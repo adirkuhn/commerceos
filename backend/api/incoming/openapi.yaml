@@ -139,6 +139,49 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
 
+  /incoming-documents/{id}/deliveries:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: listIncomingDeliveries
+      summary: The finished deliveries of the purchase order this document is the invoice of
+      description: >
+        Each delivery is one finished scanner booking of the order, with
+        what came in and the invoices that name it. Empty for a document
+        that is not a purchase order's invoice.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeliveryListResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /incoming-documents/{id}/delivery:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: setIncomingDelivery
+      summary: Link a draft purchase order invoice to the delivery it is for, or unlink it
+      description: >
+        The books then clear goods received against that delivery alone:
+        what the invoice charges over or under what the delivery came in at
+        is a price difference. A null delivery_id unlinks it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeliveryInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomingDocumentResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /incoming-documents/{id}/duplicates:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -468,6 +511,7 @@ components:
         prices_include_tax: { type: boolean }
         notes: { type: string }
         purchase_order_id: { type: string, nullable: true, description: the purchase order whose receiving this invoice is }
+        delivery_id: { type: string, nullable: true, description: "the delivery of that order (a finished scanner booking) this invoice is for" }
         lines:
           type: array
           items: { $ref: '#/components/schemas/Line' }
@@ -492,6 +536,30 @@ components:
         from: { type: string }
         subject: { type: string }
         received_at: { type: string, format: date-time, nullable: true }
+    Delivery:
+      type: object
+      required: [id, quantity, value_minor, invoice_ids]
+      properties:
+        id: { type: string }
+        arrived_at: { type: string, format: date-time, nullable: true, description: when the booking was finished }
+        quantity: { type: integer, format: int64, description: units received }
+        value_minor: { type: integer, format: int64, description: what the received units came in at }
+        invoice_ids:
+          type: array
+          description: the incoming documents that name this delivery
+          items: { type: string }
+    DeliveryListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Delivery' }
+    DeliveryInput:
+      type: object
+      required: [delivery_id]
+      properties:
+        delivery_id: { type: string, nullable: true }
     IncomingDocumentResponse:
       type: object
       required: [data]

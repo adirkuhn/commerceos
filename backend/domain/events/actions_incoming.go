@@ -7,6 +7,8 @@ var (
 		"A purchase invoice, receipt or general document was added as a draft; entity_id is the document (data: kind, files, purchase_order_id when made from a purchase order's receiving).")
 	IncomingDocumentUpdated = defineAction("incoming.document.updated",
 		"A draft incoming document's details were changed; entity_id is the document (data: kind, lines).")
+	IncomingDocumentDeliverySet = defineAction("incoming.document.delivery_set",
+		"A draft purchase order invoice was linked to one of the order's deliveries, or unlinked; entity_id is the document (data: delivery_id, empty when unlinked).")
 	IncomingDocumentBooked = defineAction("incoming.document.booked",
 		"An incoming document was booked and is fixed; entity_id is the document (data: kind, gross_minor_units, currency).")
 	IncomingDocumentReopened = defineAction("incoming.document.reopened",

@@ -28,6 +28,7 @@ type incomingDocumentModel struct {
 	PricesIncludeTax  bool
 	Notes             string
 	ReceivingRecordID *string `gorm:"type:uuid"`
+	BookingID         *string `gorm:"type:uuid"`
 	EmailID           *string `gorm:"type:uuid"`
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
@@ -490,7 +491,7 @@ func incomingToModel(d *incoming.Document) incomingDocumentModel {
 	return incomingDocumentModel{
 		ID: d.ID, TenantID: d.TenantID, Kind: string(d.Kind), Status: string(d.Status), SupplierID: d.SupplierID,
 		Reference: d.Reference, DocumentDate: d.DocumentDate, DueDate: d.DueDate, Currency: d.Currency,
-		PricesIncludeTax: d.PricesIncludeTax, Notes: d.Notes, ReceivingRecordID: d.ReceivingRecordID,
+		PricesIncludeTax: d.PricesIncludeTax, Notes: d.Notes, ReceivingRecordID: d.ReceivingRecordID, BookingID: d.DeliveryID,
 		EmailID: emailIDOf(d), CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
 	}
 }
@@ -535,16 +536,20 @@ func modelToIncoming(m incomingDocumentModel) incoming.Document {
 	return incoming.Document{
 		ID: m.ID, TenantID: m.TenantID, Kind: incoming.Kind(m.Kind), Status: incoming.Status(m.Status), SupplierID: m.SupplierID,
 		Reference: m.Reference, DocumentDate: utcDate(m.DocumentDate), DueDate: utcDate(m.DueDate), Currency: m.Currency,
-		PricesIncludeTax: m.PricesIncludeTax, Notes: m.Notes, ReceivingRecordID: m.ReceivingRecordID,
+		PricesIncludeTax: m.PricesIncludeTax, Notes: m.Notes, ReceivingRecordID: m.ReceivingRecordID, DeliveryID: m.BookingID,
 		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
 	}
 }
 
 // incomingConstraintError reads a refusal of the database: a line's
-// category that is not a cost account (migration 285's trigger).
+// category that is not a cost account (migration 285's trigger), or a
+// delivery of another purchase order (migration 299's).
 func incomingConstraintError(op string, err error) error {
 	if strings.Contains(err.Error(), "LINE_CATEGORY_NOT_COST") {
 		return incoming.ErrCategoryNotCost
+	}
+	if strings.Contains(err.Error(), "INCOMING_UNKNOWN_DELIVERY") {
+		return incoming.ErrUnknownDelivery
 	}
 	return fmt.Errorf("incomingDocumentRepo.%s: %w", op, err)
 }

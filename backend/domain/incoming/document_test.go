@@ -108,6 +108,22 @@ func TestBook_ReceiptWithoutSupplierAndDueOnItsDate(t *testing.T) {
 	assert.ErrorIs(t, d.Revise(incoming.Input{Currency: "EUR"}, day), incoming.ErrNotDraft)
 }
 
+func TestSetDelivery_OnlyOnAPurchaseOrderDraft(t *testing.T) {
+	d := draft(t, incoming.PurchaseInvoice, line("Coffee", 1000, 350, 900))
+	delivery := "delivery-1"
+	assert.ErrorIs(t, d.SetDelivery(&delivery, day), incoming.ErrNoPurchaseOrder)
+
+	rec := "rec-1"
+	d.ReceivingRecordID = &rec
+	require.NoError(t, d.SetDelivery(&delivery, day))
+	assert.Equal(t, delivery, *d.DeliveryID)
+	require.NoError(t, d.SetDelivery(nil, day))
+	assert.Nil(t, d.DeliveryID)
+
+	require.NoError(t, d.Book(day))
+	assert.ErrorIs(t, d.SetDelivery(&delivery, day), incoming.ErrNotDraft)
+}
+
 func TestBook_GeneralDocumentNeedsOnlyItsDate(t *testing.T) {
 	d := draft(t, incoming.General)
 	require.NoError(t, d.Book(day))

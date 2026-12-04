@@ -26,6 +26,7 @@ import { applyHints, dueFromTerm, isReading, markOf, mergeReading, readingField,
 import { IncomingFilePreview } from './IncomingFilePreview'
 import { IncomingLines, lineDraftFrom, type LineDraft } from './IncomingLines'
 import { IncomingPayments } from './IncomingPayments'
+import { IncomingDelivery } from './IncomingDelivery'
 import { BookedAs } from '../journal/BookedAs'
 import { IncomingStateBadge } from './IncomingStateBadge'
 import { KINDS, type IncomingDocument, type IncomingDuplicate, type IncomingInput, type IncomingKind, type ReadingMark } from './types'
@@ -374,6 +375,10 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen }: { token: str
                   <Link to={`/procurement/${encodeURIComponent(doc.purchase_order_id)}`} className="text-accent hover:underline">{t('files.fromOrder')}</Link>
                 </EntityHoverCard>
               </p>
+            )}
+            {doc.purchase_order_id && doc.kind === 'purchase_invoice' && (
+              <IncomingDelivery token={token} doc={doc} draft={draft}
+                onChange={deliveryId => setDoc(cur => cur && { ...cur, delivery_id: deliveryId })} />
             )}
           </div>
           {payable && (

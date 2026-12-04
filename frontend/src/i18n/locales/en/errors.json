@@ -657,6 +657,8 @@
   "ORDER_RULE_INVALID_PAYMENT_METHOD": "A payment method is one line of at most 100 characters.",
   "INCOMING_NOT_FOUND": "This document no longer exists.",
   "INCOMING_NOT_DRAFT": "This document is booked and can no longer be changed. Reopen it first.",
+  "INCOMING_NO_PURCHASE_ORDER": "Only a purchase order's invoice can be linked to one of its deliveries.",
+  "INCOMING_UNKNOWN_DELIVERY": "Pick one of this purchase order's finished deliveries.",
   "INCOMING_NOT_BOOKED": "Book the purchase invoice or receipt before recording a payment.",
   "INCOMING_INVALID_KIND": "Choose purchase invoice, receipt or general document.",
   "INCOMING_SUPPLIER_MISSING": "A purchase invoice needs its supplier.",

@@ -34,6 +34,7 @@ type fakeSvc struct {
 	deleted     []string
 	file        *appincoming.File
 	dups        []incoming.Duplicate
+	deliveries  []incoming.Delivery
 }
 
 func (f *fakeSvc) doc(id string) (*incoming.Document, error) {
@@ -266,4 +267,54 @@ func TestDuplicates(t *testing.T) {
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
 	assert.Equal(t, []genincoming.DuplicateReason{genincoming.SameFile, genincoming.SameAmount}, resp.Data[0].Reasons)
 	assert.Equal(t, int64(2420), resp.Data[0].GrossMinor)
+}
+
+func (f *fakeSvc) Deliveries(_ context.Context, id string) ([]incoming.Delivery, error) {
+	if _, err := f.doc(id); err != nil {
+		return nil, err
+	}
+	return f.deliveries, nil
+}
+
+func (f *fakeSvc) SetDelivery(_ context.Context, id string, in appincoming.DeliveryInput) (*incoming.Document, error) {
+	if in.DeliveryID != nil && *in.DeliveryID == "other" {
+		return nil, incoming.ErrUnknownDelivery
+	}
+	d, err := f.doc(id)
+	if err != nil {
+		return nil, err
+	}
+	d.DeliveryID = in.DeliveryID
+	return d, nil
+}
+
+func TestDeliveries_ListsTheOrdersDeliveries(t *testing.T) {
+	svc := newFake()
+	arrived := day
+	svc.deliveries = []incoming.Delivery{{ID: "b1", ArrivedAt: &arrived, Quantity: 60, Value: 60000, InvoiceIDs: []string{"d1"}}}
+
+	w := do(router(svc), http.MethodGet, "/api/v1/incoming-documents/d1/deliveries", nil)
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var resp genincoming.DeliveryListResponse
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	require.Len(t, resp.Data, 1)
+	assert.Equal(t, "b1", resp.Data[0].Id)
+	assert.Equal(t, int64(60000), resp.Data[0].ValueMinor)
+	assert.Equal(t, []string{"d1"}, resp.Data[0].InvoiceIds)
+}
+
+func TestSetDelivery_LinksAndUnknownIs422(t *testing.T) {
+	r := router(newFake())
+
+	w := do(r, http.MethodPut, "/api/v1/incoming-documents/d1/delivery", map[string]any{"delivery_id": "b1"})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var resp genincoming.IncomingDocumentResponse
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	require.NotNil(t, resp.Data.DeliveryId)
+	assert.Equal(t, "b1", *resp.Data.DeliveryId)
+
+	w = do(r, http.MethodPut, "/api/v1/incoming-documents/d1/delivery", map[string]any{"delivery_id": "other"})
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), "INCOMING_UNKNOWN_DELIVERY")
 }

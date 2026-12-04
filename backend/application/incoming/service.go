@@ -90,6 +90,77 @@ type Service struct {
 	reading *reading
 	// emails is nil when documents do not come in by mail (see WithEmails).
 	emails incoming.EmailRepository
+	// deliveries is nil when purchase order deliveries are not listed (see
+	// WithDeliveries).
+	deliveries incoming.Deliveries
+}
+
+// WithDeliveries lets a purchase order's invoice be linked to one of the
+// order's deliveries.
+func (s *Service) WithDeliveries(d incoming.Deliveries) *Service {
+	s.deliveries = d
+	return s
+}
+
+// DeliveryInput names the delivery a purchase order's invoice is for; nil
+// unlinks it.
+type DeliveryInput struct {
+	DeliveryID *string
+}
+
+// Deliveries lists the finished deliveries of the purchase order a
+// document is the invoice of; none for any other document.
+func (s *Service) Deliveries(ctx context.Context, id string) ([]incoming.Delivery, error) {
+	var out []incoming.Delivery
+	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
+		d, err := s.repo.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if d.PurchaseOrderID == nil || s.deliveries == nil {
+			return nil
+		}
+		out, err = s.deliveries.ForOrder(ctx, *d.PurchaseOrderID)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("incomingDeliveries: %w", err)
+	}
+	return out, nil
+}
+
+// SetDelivery links a draft purchase order invoice to one of its order's
+// finished deliveries, or unlinks it.
+func (s *Service) SetDelivery(ctx context.Context, id string, in DeliveryInput) (*incoming.Document, error) {
+	return s.change(ctx, id, "setIncomingDelivery", func(ctx context.Context, d *incoming.Document) (events.ActionType, eventrecord.Data, error) {
+		if err := d.SetDelivery(in.DeliveryID, s.now().UTC()); err != nil {
+			return events.ActionType{}, nil, err
+		}
+		linked := ""
+		if in.DeliveryID != nil {
+			if err := s.checkDelivery(ctx, d, *in.DeliveryID); err != nil {
+				return events.ActionType{}, nil, err
+			}
+			linked = *in.DeliveryID
+		}
+		return events.IncomingDocumentDeliverySet, eventrecord.Data{"delivery_id": linked}, nil
+	})
+}
+
+func (s *Service) checkDelivery(ctx context.Context, d *incoming.Document, deliveryID string) error {
+	if d.PurchaseOrderID == nil || s.deliveries == nil {
+		return incoming.ErrUnknownDelivery
+	}
+	all, err := s.deliveries.ForOrder(ctx, *d.PurchaseOrderID)
+	if err != nil {
+		return err
+	}
+	for _, x := range all {
+		if x.ID == deliveryID {
+			return nil
+		}
+	}
+	return incoming.ErrUnknownDelivery
 }
 
 func NewService(db *gorm.DB, repo incoming.Repository, vatCodes vat.Repository, shop settingsDomain.Repository, files pms.FileStorage, outbox eventrecord.Enqueuer) *Service {

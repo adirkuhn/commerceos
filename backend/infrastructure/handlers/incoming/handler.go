@@ -38,6 +38,8 @@ type service interface {
 	AddAttachment(ctx context.Context, id string, u appincoming.Upload) (*incoming.Document, error)
 	DeleteAttachment(ctx context.Context, id, attachmentID string) (*incoming.Document, error)
 	Attachment(ctx context.Context, id, attachmentID string) (*appincoming.File, error)
+	Deliveries(ctx context.Context, id string) ([]incoming.Delivery, error)
+	SetDelivery(ctx context.Context, id string, in appincoming.DeliveryInput) (*incoming.Document, error)
 	readingService
 }
 
@@ -65,7 +67,8 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, files pm
 	repo, supplierRepo := repositories.NewIncomingDocumentRepo(db), repositories.NewSupplierRepo(db)
 	svc := appincoming.NewService(db, repo, repositories.NewVATCodeRepo(db),
 		repositories.NewTenantSettingsRepo(db), files, outbox).
-		WithReading(repo, repo, supplierRepo, appsuppliers.NewCreateSupplierUseCase(db, supplierRepo, outbox))
+		WithReading(repo, repo, supplierRepo, appsuppliers.NewCreateSupplierUseCase(db, supplierRepo, outbox)).
+		WithDeliveries(repositories.NewIncomingDeliveryRepo(db))
 	genincoming.RegisterHandlers(rg, NewHandler(svc))
 }
 
@@ -254,6 +257,33 @@ func (h *Handler) ReopenIncomingDocument(c *gin.Context, id string) {
 	h.answer(c, http.StatusOK, d, err)
 }
 
+func (h *Handler) ListIncomingDeliveries(c *gin.Context, id string) {
+	list, err := h.svc.Deliveries(c.Request.Context(), id)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	out := make([]genincoming.Delivery, len(list))
+	for i, d := range list {
+		ids := d.InvoiceIDs
+		if ids == nil {
+			ids = []string{}
+		}
+		out[i] = genincoming.Delivery{Id: d.ID, ArrivedAt: d.ArrivedAt, Quantity: d.Quantity, ValueMinor: d.Value, InvoiceIds: ids}
+	}
+	c.JSON(http.StatusOK, genincoming.DeliveryListResponse{Data: out})
+}
+
+func (h *Handler) SetIncomingDelivery(c *gin.Context, id string) {
+	var req genincoming.DeliveryInput
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	d, err := h.svc.SetDelivery(c.Request.Context(), id, appincoming.DeliveryInput{DeliveryID: req.DeliveryId})
+	h.answer(c, http.StatusOK, d, err)
+}
+
 func (h *Handler) ListIncomingDuplicates(c *gin.Context, id string) {
 	list, err := h.svc.Duplicates(c.Request.Context(), id)
 	if err != nil {
@@ -333,7 +363,7 @@ func (h *Handler) toGen(d incoming.Document) genincoming.IncomingDocument {
 	out := genincoming.IncomingDocument{
 		Id: d.ID, Kind: genincoming.Kind(d.Kind), Status: genincoming.Status(d.Status), SupplierId: d.SupplierID,
 		Reference: d.Reference, DocumentDate: dateOut(d.DocumentDate), DueDate: dateOut(d.DueDate), Currency: d.Currency,
-		PricesIncludeTax: d.PricesIncludeTax, Notes: d.Notes, PurchaseOrderId: d.PurchaseOrderID,
+		PricesIncludeTax: d.PricesIncludeTax, Notes: d.Notes, PurchaseOrderId: d.PurchaseOrderID, DeliveryId: d.DeliveryID,
 		Lines: make([]genincoming.Line, 0, len(d.Lines)), Payments: make([]genincoming.Payment, 0, len(d.Payments)),
 		Attachments: make([]genincoming.Attachment, 0, len(d.Attachments)),
 		Totals:      genincoming.Totals{NetMinor: tot.Net, VatMinor: tot.VAT, SelfAssessedVatMinor: tot.SelfAssessedVAT, GrossMinor: tot.Gross, ByRate: make([]genincoming.RateTotal, 0, len(tot.ByRate))},

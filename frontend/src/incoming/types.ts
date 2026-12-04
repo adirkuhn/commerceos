@@ -104,6 +104,8 @@ export interface IncomingDocument {
   prices_include_tax: boolean
   notes: string
   purchase_order_id?: string | null
+  /** The delivery of that order (a finished scanner booking) this invoice is for. */
+  delivery_id?: string | null
   lines: IncomingLine[]
   totals: { net_minor: number; vat_minor: number; self_assessed_vat_minor?: number; gross_minor: number; by_rate: { rate_basis_points: number; net_minor: number; vat_minor: number; self_assessed?: boolean }[] }
   settlement: { paid_minor: number; balance_minor: number; state?: IncomingPaymentState }
@@ -145,6 +147,15 @@ export interface IncomingFilter {
   from?: string
   to?: string
   q?: string
+}
+
+/** One delivery of a purchase order: a finished scanner booking and what came in. */
+export interface IncomingDelivery {
+  id: string
+  arrived_at?: string | null
+  quantity: number
+  value_minor: number
+  invoice_ids: string[]
 }
 
 export interface IncomingDuplicate {
