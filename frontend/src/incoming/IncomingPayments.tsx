@@ -10,19 +10,14 @@ import { deleteIncomingPayment, recordIncomingPayment } from './api'
 import type { IncomingDocument } from './types'
 import { PaidViaBank, usePaidLinks } from '../bank/PaidViaBank'
 
-function today(): string {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
 // What was paid for a booked purchase invoice or receipt, recorded by hand,
 // and what is left.
 export function IncomingPayments({ token, doc, onChange }: { token: string; doc: IncomingDocument; onChange: (d: IncomingDocument) => void }) {
   const { t } = useTranslation('incoming')
-  const { formatDate } = useDateFormat()
+  const { formatDate, today } = useDateFormat()
   const viaBank = usePaidLinks(token, doc.payments)
   const [adding, setAdding] = useState(false)
-  const [paidOn, setPaidOn] = useState(today())
+  const [paidOn, setPaidOn] = useState(today)
   const [amount, setAmount] = useState('')
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
@@ -78,7 +73,7 @@ export function IncomingPayments({ token, doc, onChange }: { token: string; doc:
       </ul>
       {adding && (
         <div className="flex flex-wrap items-end gap-2">
-          <label className="text-2xs text-ink-4">{t('payments.date')}<input type="date" value={paidOn} onChange={e => setPaidOn(e.target.value)} className={`${field} block`} /></label>
+          <label className="text-2xs text-ink-4">{t('payments.date')}<input type="date" max={today()} value={paidOn} onChange={e => setPaidOn(e.target.value)} className={`${field} block`} /></label>
           <label className="text-2xs text-ink-4">{t('payments.amount')}<input value={amount} inputMode="decimal" onChange={e => setAmount(e.target.value)} className={`${field} block w-24 text-right`} /></label>
           <label className="text-2xs text-ink-4 flex-1 min-w-32">{t('payments.note')}<input value={note} onChange={e => setNote(e.target.value)} className={`${field} block w-full`} /></label>
           <button type="button" onClick={() => { void record() }} className="px-3 py-1 rounded-md bg-accent-solid text-white text-xs">{t('payments.save')}</button>

@@ -74,6 +74,7 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, feeds ap
 	notifier := notificationsapp.NewDeliverNotificationUseCase(db, repositories.NewNotificationRepo(db),
 		repositories.NewNotificationPreferencesRepo(db), outbox)
 	svc := appbanking.NewService(db, repo, outbox).
+		WithShop(repositories.NewTenantSettingsRepo(db)).
 		WithMatching(repo, repositories.NewInvoiceRepo(db), repositories.NewIncomingDocumentRepo(db)).
 		WithBatches(repo, repositories.NewCompanyProfileRepo(db)).
 		WithFeeds(feeds, conns, conns, notifier)

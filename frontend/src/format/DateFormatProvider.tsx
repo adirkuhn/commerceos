@@ -5,6 +5,7 @@ import {
   DEFAULT_DATE_FORMAT, formatDate, formatDateTime, formatMonthDay, formatMonthYear, formatTime, parseDateFormat,
   type DateFormatSettings, type DateInput,
 } from './date'
+import { calendarDayInZone } from './calendarDay'
 
 // Binds the date formatters to the tenant's Settings → Localization date
 // format and timezone, loaded once per session. Until they load (or if
@@ -19,6 +20,10 @@ export interface DateFormatter {
   formatTime: (value: DateInput) => string
   formatMonthDay: (value: DateInput) => string
   formatMonthYear: (value: DateInput, options?: { shortYear?: boolean }) => string
+  // today is the current calendar day ("yyyy-mm-dd", as a date field holds
+  // it) in the shop's timezone -- the day the server checks "not in the
+  // future" against.
+  today: () => string
 }
 
 export function bindDateFormat(settings: DateFormatSettings): DateFormatter {
@@ -29,6 +34,7 @@ export function bindDateFormat(settings: DateFormatSettings): DateFormatter {
     formatTime: value => formatTime(value, settings),
     formatMonthDay: value => formatMonthDay(value, settings),
     formatMonthYear: (value, options) => formatMonthYear(value, settings, options),
+    today: () => calendarDayInZone(new Date(), settings.timeZone),
   }
 }
 

@@ -24,6 +24,20 @@ describe('DateFormatProvider', () => {
     expect(settingsApi.getTenantSettings).toHaveBeenCalledWith('t')
   })
 
+  it("tells today's date in the shop's timezone", async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      // 23:30 UTC on 4 Dec is already 5 Dec in Amsterdam.
+      vi.setSystemTime(new Date('2026-12-04T23:30:00Z'))
+      vi.mocked(settingsApi.getTenantSettings).mockResolvedValue(tenant({}))
+      const { result } = renderHook(() => useDateFormat(), { wrapper })
+      await waitFor(() => expect(result.current.settings.timeZone).toBe('Europe/Amsterdam'))
+      expect(result.current.today()).toBe('2026-12-05')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('uses the default format until settings load, and if loading fails', async () => {
     vi.mocked(settingsApi.getTenantSettings).mockRejectedValue(new Error('boom'))
     const { result } = renderHook(() => useDateFormat(), { wrapper })

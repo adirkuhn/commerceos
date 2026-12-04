@@ -5,9 +5,8 @@ import { apiErrorText } from '../api/apiErrorText'
 import { parseMinor } from '../invoices/numbers'
 import { createTransaction, updateTransaction } from './api'
 import type { BankTransaction } from './types'
+import { useDateFormat } from '../format/DateFormatProvider'
 import { amountText, backdrop, input, label, overlay, panel, primary, secondary } from './ui'
-
-const today = () => new Date().toISOString().slice(0, 10)
 
 // Types in a transaction by hand (cash, mostly), or changes one that was.
 export function TransactionForm({ token, accountId, transaction, onSaved, onClose }: {
@@ -18,6 +17,7 @@ export function TransactionForm({ token, accountId, transaction, onSaved, onClos
   onClose: () => void
 }) {
   const { t } = useTranslation('bank')
+  const { today } = useDateFormat()
   const [date, setDate] = useState(transaction?.booking_date ?? today())
   const [out, setOut] = useState(transaction ? transaction.amount_minor < 0 : true)
   const [amount, setAmount] = useState(transaction ? amountText(transaction.amount_minor) : '')

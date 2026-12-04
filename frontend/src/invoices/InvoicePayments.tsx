@@ -15,12 +15,6 @@ import { PaidViaBank, usePaidLinks } from '../bank/PaidViaBank'
 const label = 'block text-2xs font-medium text-ink-4 caps-label mb-1.5'
 const input = 'w-full px-3 py-2 text-sm rounded-lg bg-raised border border-line text-ink-2 outline-none focus:ring-1 focus:ring-focus'
 
-// The local calendar day, as a date field holds it.
-export function today(): string {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
 // What an issued invoice came to, what was credited and paid, and what is
 // left; payments are recorded and removed here.
 export function InvoicePayments({ token, invoice, settlement, onChange }: {
@@ -128,6 +122,7 @@ function PaymentForm({ token, invoice, balance, onSaved, onCancel }: {
   onCancel: () => void
 }) {
   const { t } = useTranslation('invoices')
+  const { today } = useDateFormat()
   const [paidOn, setPaidOn] = useState(today)
   const [amount, setAmount] = useState(() => (balance / 100).toFixed(2))
   const [note, setNote] = useState('')

@@ -252,3 +252,19 @@ func TestList_ByPaymentState(t *testing.T) {
 	require.Len(t, open, 1)
 	assert.Equal(t, doc.ID, open[0].ID)
 }
+
+func TestRecordPayment_TodayIsTheShopsDay(t *testing.T) {
+	d := newDeps()
+	doc := bookedDoc(t, d)
+	// 23:30 UTC on 10 March is already 11 March in Amsterdam.
+	late := time.Date(2026, 3, 10, 23, 30, 0, 0, time.UTC)
+	svc := appincoming.NewService(mockDB(t, 4), d.repo, codes(),
+		stubShop{s: settingsDomain.TenantSettings{DefaultCurrency: "EUR", Timezone: "Europe/Amsterdam"}}, d.files, d.outbox).
+		WithClock(func() time.Time { return late })
+
+	_, err := svc.RecordPayment(shopCtx(), doc.ID, appincoming.PaymentInput{PaidOn: time.Date(2026, 3, 12, 0, 0, 0, 0, time.UTC), AmountMinor: 100})
+	assert.ErrorIs(t, err, incoming.ErrPaymentInFuture)
+
+	_, err = svc.RecordPayment(shopCtx(), doc.ID, appincoming.PaymentInput{PaidOn: time.Date(2026, 3, 11, 0, 0, 0, 0, time.UTC), AmountMinor: 100})
+	require.NoError(t, err, "the shop's today is accepted")
+}

@@ -219,3 +219,22 @@ func TestSetLayout_alsoOnAnIssuedInvoice(t *testing.T) {
 	_, err = d.service(t).SetLayout(shopCtx(), "nope", nil)
 	assert.ErrorIs(t, err, invoices.ErrNotFound)
 }
+
+func TestRecordPayment_TodayIsTheShopsDay(t *testing.T) {
+	d := newDeps()
+	inv := issuedInvoice(t, d)
+	// 23:30 UTC is already the next day in Amsterdam.
+	late := time.Date(today.Year(), today.Month(), today.Day(), 23, 30, 0, 0, time.UTC)
+	shop := dutchShop()
+	shop.s.Timezone = "Europe/Amsterdam"
+	svc := func() *appinvoices.Service {
+		return appinvoices.NewService(newMockGormDB(t), d.repo, d.customers, d.orders, dutchCodes(), shop, d.outbox).
+			WithClock(func() time.Time { return late })
+	}
+
+	_, err := svc().RecordPayment(shopCtx(), inv.ID, appinvoices.PaymentInput{PaidOn: today.AddDate(0, 0, 2), AmountMinor: 100})
+	assert.ErrorIs(t, err, invoices.ErrPaymentInFuture)
+
+	_, err = svc().RecordPayment(shopCtx(), inv.ID, appinvoices.PaymentInput{PaidOn: today.AddDate(0, 0, 1), AmountMinor: 100})
+	require.NoError(t, err, "the shop's today is accepted")
+}

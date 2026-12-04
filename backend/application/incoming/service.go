@@ -19,6 +19,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
+	"github.com/adirkuhn/commerceos/application/shopday"
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/incoming"
 	"github.com/adirkuhn/commerceos/domain/pms"
@@ -510,7 +511,10 @@ func (s *Service) RecordPayment(ctx context.Context, id string, in PaymentInput)
 		if err != nil {
 			return err
 		}
-		today := s.now().UTC()
+		today, err := shopday.Today(ctx, s.shop, s.now())
+		if err != nil {
+			return err
+		}
 		p, err := d.NewPayment(in.PaidOn, in.AmountMinor, in.Note, today)
 		if err != nil {
 			return err

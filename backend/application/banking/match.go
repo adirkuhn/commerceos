@@ -258,7 +258,10 @@ func (s *Service) payInvoice(ctx context.Context, t banking.Transaction, invoice
 	if inv.Currency != a.Currency {
 		return banking.ErrCurrencyDiffers
 	}
-	today := s.now().UTC()
+	today, err := s.today(ctx)
+	if err != nil {
+		return err
+	}
 	p, err := inv.NewPayment(t.BookingDate, dir*amount, "", today)
 	if err != nil {
 		return err
@@ -324,7 +327,10 @@ func (s *Service) payIncoming(ctx context.Context, t banking.Transaction, docume
 	if d.Currency != a.Currency {
 		return banking.ErrCurrencyDiffers
 	}
-	today := s.now().UTC()
+	today, err := s.today(ctx)
+	if err != nil {
+		return err
+	}
 	p, err := d.NewPayment(t.BookingDate, -dir*amount, "", today)
 	if err != nil {
 		return err

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
+	"github.com/adirkuhn/commerceos/application/shopday"
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -27,7 +28,10 @@ func (s *Service) RecordPayment(ctx context.Context, invoiceID string, in Paymen
 		if err != nil {
 			return err
 		}
-		today := s.now().UTC()
+		today, err := shopday.Today(ctx, s.shop, s.now())
+		if err != nil {
+			return err
+		}
 		p, err := inv.NewPayment(in.PaidOn, in.AmountMinor, in.Note, today)
 		if err != nil {
 			return err

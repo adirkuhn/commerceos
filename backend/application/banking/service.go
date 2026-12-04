@@ -15,6 +15,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
+	"github.com/adirkuhn/commerceos/application/shopday"
 	"github.com/adirkuhn/commerceos/domain/bank"
 	"github.com/adirkuhn/commerceos/domain/bankfile"
 	"github.com/adirkuhn/commerceos/domain/banking"
@@ -54,6 +55,8 @@ type Service struct {
 	repo   banking.Repository
 	outbox eventrecord.Enqueuer
 	now    func() time.Time
+	// shop tells "today" in the shop's timezone; nil means the UTC date.
+	shop shopday.Settings
 
 	// Matching; nil until WithMatching.
 	match    banking.MatchRepository
@@ -73,6 +76,18 @@ type Service struct {
 
 func NewService(db *gorm.DB, repo banking.Repository, outbox eventrecord.Enqueuer) *Service {
 	return &Service{db: db, repo: repo, outbox: outbox, now: time.Now}
+}
+
+// WithShop lets the service tell the shop's own date, so a transaction or
+// payment dated "today" in the shop's timezone is not refused as future.
+func (s *Service) WithShop(shop shopday.Settings) *Service {
+	s.shop = shop
+	return s
+}
+
+// today is the shop's calendar date (see shopday).
+func (s *Service) today(ctx context.Context) (time.Time, error) {
+	return shopday.Today(ctx, s.shop, s.now())
 }
 
 // WithClock sets what "now" is, for tests.
@@ -154,7 +169,11 @@ func (s *Service) UpdateAccount(ctx context.Context, id string, in banking.Accou
 			return err
 		}
 		a := cur.Account
-		if err := a.Revise(in, cur.Transactions > 0, s.now().UTC()); err != nil {
+		today, err := s.today(ctx)
+		if err != nil {
+			return err
+		}
+		if err := a.Revise(in, cur.Transactions > 0, today); err != nil {
 			return err
 		}
 		if err := s.ibanFree(ctx, a.IBAN, a.ID); err != nil {
@@ -218,7 +237,11 @@ func (s *Service) CreateTransaction(ctx context.Context, accountID string, in ba
 		if err != nil {
 			return err
 		}
-		t, err := banking.NewManual(a.Account, in, s.now().UTC())
+		today, err := s.today(ctx)
+		if err != nil {
+			return err
+		}
+		t, err := banking.NewManual(a.Account, in, today)
 		if err != nil {
 			return err
 		}
@@ -248,7 +271,11 @@ func (s *Service) UpdateTransaction(ctx context.Context, id string, in banking.T
 		if err := t.CheckChange(); err != nil {
 			return err
 		}
-		if err := t.Revise(in, s.now().UTC()); err != nil {
+		today, err := s.today(ctx)
+		if err != nil {
+			return err
+		}
+		if err := t.Revise(in, today); err != nil {
 			return err
 		}
 		if err := s.repo.UpdateTransaction(ctx, t); err != nil {

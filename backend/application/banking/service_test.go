@@ -18,6 +18,7 @@ import (
 	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	"github.com/adirkuhn/commerceos/domain/bankfile"
 	"github.com/adirkuhn/commerceos/domain/banking"
+	"github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
@@ -414,4 +415,28 @@ func TestUndoImport_RemovesItsTransactionsUnlessDealtWith(t *testing.T) {
 	}
 	assert.ErrorIs(t, svc.UndoImport(shopCtx(), imps[0].ID), banking.ErrImportInUse)
 	assert.ErrorIs(t, svc.UndoImport(shopCtx(), "nope"), banking.ErrImportNotFound)
+}
+
+type tzShop struct{ tz string }
+
+func (s tzShop) Get(context.Context) (*settings.TenantSettings, error) {
+	return &settings.TenantSettings{Timezone: s.tz}, nil
+}
+
+func TestManualTransactions_TodayIsTheShopsDay(t *testing.T) {
+	d := deps{repo: newMemRepo(), outbox: &eventrecordtest.Outbox{}}
+	// 23:30 UTC on 4 Dec is already 5 Dec in Amsterdam.
+	late := time.Date(2026, 12, 4, 23, 30, 0, 0, time.UTC)
+	svc := bankingapp.NewService(mockDB(t), d.repo, d.outbox).WithClock(func() time.Time { return late }).
+		WithShop(tzShop{tz: "Europe/Amsterdam"})
+	a, err := svc.CreateAccount(shopCtx(), banking.AccountInput{Name: "Till", Kind: banking.KindCash, Currency: "EUR", Active: true})
+	require.NoError(t, err)
+
+	_, err = svc.CreateTransaction(shopCtx(), a.ID, banking.TransactionInput{BookingDate: time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC), AmountMinor: 100})
+	assert.ErrorIs(t, err, banking.ErrDateInFuture)
+
+	tx, err := svc.CreateTransaction(shopCtx(), a.ID, banking.TransactionInput{BookingDate: time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC), AmountMinor: 100})
+	require.NoError(t, err, "the shop's today is accepted")
+	_, err = svc.UpdateTransaction(shopCtx(), tx.ID, banking.TransactionInput{BookingDate: time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC), AmountMinor: 150})
+	require.NoError(t, err)
 }
