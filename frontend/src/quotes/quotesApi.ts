@@ -4,6 +4,7 @@ import type { DocumentSendRequest } from '../documents/DocumentSendForm'
 import { appEnv } from '../config/appEnv'
 import { fetchPdf } from '../documents/pdf'
 import { saved } from '../entities/entityCache'
+import { newSendKey, sentOrThrow } from '../documents/sendOnce'
 import type { PublicQuote } from '../quoteonline/api'
 
 interface Envelope<T> {
@@ -74,7 +75,8 @@ export function quotePdf(token: string, id: string): Promise<Blob> {
 
 /** Sends a final quote: emails it now or later, or marks it as sent. */
 export async function sendQuote(token: string, id: string, input: DocumentSendRequest & { online?: boolean }): Promise<QuoteSend> {
-  return (await saved('quote', id)(call<QuoteSend>(token, `/quotes/${id}/send`, { method: 'POST', body: JSON.stringify(input) }))).data as QuoteSend
+  return sentOrThrow((await saved('quote', id)(call<QuoteSend>(token, `/quotes/${id}/send`, { method: 'POST', body: JSON.stringify(input) }))).data as QuoteSend,
+    'DOCUMENT_SEND_FAILED')
 }
 
 /** How the quote was (or will be) sent, oldest first. */
@@ -109,7 +111,9 @@ export async function signQuoteAsShop(token: string, id: string, name: string, s
 
 /** Runs one action over the selected quotes; each one's outcome, in order. */
 export async function bulkQuotes(token: string, action: QuoteBulkAction, input: { ids: string[]; finalise_drafts?: boolean }): Promise<QuoteBulkOutcome[]> {
-  return (await saved('quote')(call<QuoteBulkOutcome[]>(token, `/quotes/bulk/${action}`, { method: 'POST', body: JSON.stringify(input) }))).data ?? []
+  // A send run carries its own key: the run sends each quote once.
+  const body = action === 'send' || action === 'mark-sent' ? { idempotency_key: newSendKey(), ...input } : input
+  return (await saved('quote')(call<QuoteBulkOutcome[]>(token, `/quotes/bulk/${action}`, { method: 'POST', body: JSON.stringify(body) }))).data ?? []
 }
 
 /** The selected quotes' PDFs in one zip, and the ones left out. */

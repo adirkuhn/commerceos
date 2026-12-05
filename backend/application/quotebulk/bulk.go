@@ -14,6 +14,7 @@ import (
 	appdocuments "github.com/adirkuhn/commerceos/application/documents"
 	"github.com/adirkuhn/commerceos/domain/bulk"
 	"github.com/adirkuhn/commerceos/domain/docsend"
+	"github.com/adirkuhn/commerceos/domain/sendstate"
 	"github.com/adirkuhn/commerceos/domain/quotes"
 )
 
@@ -53,8 +54,9 @@ func (s *Service) WithClock(now func() time.Time) *Service {
 // Send emails each quote to its customer's address with the standard
 // email in the quote's language. With finaliseDrafts a draft is made final
 // first; without it a draft is reported. A quote without an address is
-// left out.
-func (s *Service) Send(ctx context.Context, ids []string, finaliseDrafts bool) ([]bulk.Outcome, error) {
+// left out. key is the run's idempotency key: a repeat of the same run
+// sends each quote once (optional).
+func (s *Service) Send(ctx context.Context, ids []string, finaliseDrafts bool, key string) ([]bulk.Outcome, error) {
 	return bulk.Each(ids, func(id string) error {
 		if err := s.finaliseIfDraft(ctx, id, finaliseDrafts); err != nil {
 			return err
@@ -67,18 +69,18 @@ func (s *Service) Send(ctx context.Context, ids []string, finaliseDrafts bool) (
 			return bulk.ErrNoEmail
 		}
 		_, err = s.docs.SendDocument(ctx, appdocuments.SendQuote, id, docsend.Request{Method: docsend.Email,
-			Recipients: email.To, Subject: email.Subject, Body: email.Body})
+			Recipients: email.To, Subject: email.Subject, Body: email.Body, IdempotencyKey: sendstate.KeyFor(key, id)})
 		return err
 	})
 }
 
-// MarkSent records each quote as sent by the shop itself.
-func (s *Service) MarkSent(ctx context.Context, ids []string, finaliseDrafts bool) ([]bulk.Outcome, error) {
+// MarkSent records each quote as sent by the shop itself; key as in Send.
+func (s *Service) MarkSent(ctx context.Context, ids []string, finaliseDrafts bool, key string) ([]bulk.Outcome, error) {
 	return bulk.Each(ids, func(id string) error {
 		if err := s.finaliseIfDraft(ctx, id, finaliseDrafts); err != nil {
 			return err
 		}
-		_, err := s.docs.SendDocument(ctx, appdocuments.SendQuote, id, docsend.Request{Method: docsend.Manual})
+		_, err := s.docs.SendDocument(ctx, appdocuments.SendQuote, id, docsend.Request{Method: docsend.Manual, IdempotencyKey: sendstate.KeyFor(key, id)})
 		return err
 	})
 }

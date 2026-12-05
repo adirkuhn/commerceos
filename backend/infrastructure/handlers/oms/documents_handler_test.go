@@ -88,11 +88,15 @@ func TestSendSalesOrder(t *testing.T) {
 	t.Cleanup(func() { *testDocs = stubDocs{} })
 
 	w := draftsRouterDo(t, http.MethodPost, "/api/v1/sales-orders/so-1/send",
-		`{"method":"email","recipients":["jan@example.com","piet@example.com"],"subject":"Orderbevestiging","body":"Hallo"}`)
+		`{"method":"email","recipients":["jan@example.com","piet@example.com"],"subject":"Orderbevestiging","body":"Hallo","idempotency_key":"click-1"}`)
 
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
-	assert.Equal(t, docsend.Request{Method: docsend.Email, Recipients: []string{"jan@example.com", "piet@example.com"}, Subject: "Orderbevestiging", Body: "Hallo"}, testDocs.sent)
+	assert.Equal(t, docsend.Request{Method: docsend.Email, Recipients: []string{"jan@example.com", "piet@example.com"}, Subject: "Orderbevestiging", Body: "Hallo",
+		IdempotencyKey: "click-1"}, testDocs.sent)
 	assert.Contains(t, w.Body.String(), `"waiting":false`)
+	assert.Contains(t, w.Body.String(), `"sent_at":null`, "the stub's send was only taken, so it is not sent")
+	assert.Contains(t, w.Body.String(), `"state":"unknown"`, "taken long ago by the stub's clock and never ended")
+	assert.Contains(t, w.Body.String(), `"failed_at":null`)
 }
 
 func TestSendSalesOrder_refused(t *testing.T) {
@@ -101,6 +105,8 @@ func TestSendSalesOrder_refused(t *testing.T) {
 		omsDomain.ErrSalesOrderNotFound:              http.StatusNotFound,
 		docsend.ErrInvalidRecipient:                  http.StatusUnprocessableEntity,
 		appdocuments.ErrNoEmail:                      http.StatusUnprocessableEntity,
+		docsend.ErrKey:                               http.StatusUnprocessableEntity,
+		docsend.ErrKeyReused:                         http.StatusConflict,
 		fmt.Errorf("%w: 550", dochttp.ErrMailFailed): http.StatusBadGateway,
 	} {
 		*testDocs = stubDocs{err: err}

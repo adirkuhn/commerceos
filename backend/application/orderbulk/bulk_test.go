@@ -17,7 +17,7 @@ import (
 
 // docs is the orders' documents in memory: so-1 and so-2 exist, so-1
 // without an address.
-type docs struct{ sent []string }
+type docs struct{ sent, keys []string }
 
 func (d *docs) DocumentEmail(_ context.Context, kind appdocuments.SendKind, id string) (*appdocuments.DocumentEmail, error) {
 	if kind != appdocuments.SendOrder {
@@ -37,6 +37,7 @@ func (d *docs) SendDocument(_ context.Context, _ appdocuments.SendKind, id strin
 		return nil, oms.ErrSalesOrderNotFound
 	}
 	d.sent = append(d.sent, id+":"+string(in.Method)+":"+in.Subject)
+	d.keys = append(d.keys, in.IdempotencyKey)
 	return &docsend.Send{DocumentID: id}, nil
 }
 
@@ -58,7 +59,7 @@ func codes(out []bulk.Outcome) map[string]string {
 func TestSend_ToTheBillingAddressLeavingOutWhoHasNone(t *testing.T) {
 	d := &docs{}
 
-	out, err := orderbulk.New(d).Send(context.Background(), []string{"so-1", "so-2", "gone"})
+	out, err := orderbulk.New(d).Send(context.Background(), []string{"so-1", "so-2", "gone"}, "")
 
 	require.NoError(t, err)
 	assert.Equal(t, map[string]string{"so-1": "BULK_NO_EMAIL", "so-2": "", "gone": "SALES_ORDER_NOT_FOUND"}, codes(out))
@@ -68,11 +69,12 @@ func TestSend_ToTheBillingAddressLeavingOutWhoHasNone(t *testing.T) {
 func TestMarkSent(t *testing.T) {
 	d := &docs{}
 
-	out, err := orderbulk.New(d).MarkSent(context.Background(), []string{"so-1", "so-2"})
+	out, err := orderbulk.New(d).MarkSent(context.Background(), []string{"so-1", "so-2"}, "run-1")
 
 	require.NoError(t, err)
 	assert.True(t, out[0].OK() && out[1].OK())
 	assert.Equal(t, []string{"so-1:manual:", "so-2:manual:"}, d.sent)
+	assert.Equal(t, []string{"run-1:so-1", "run-1:so-2"}, d.keys, "one run, one key per order")
 }
 
 func TestPDFs(t *testing.T) {
@@ -86,6 +88,6 @@ func TestPDFs(t *testing.T) {
 	f, _, err = svc.PDFs(context.Background(), []string{"gone"})
 	require.NoError(t, err)
 	assert.Nil(t, f)
-	_, err = svc.Send(context.Background(), nil)
+	_, err = svc.Send(context.Background(), nil, "")
 	assert.ErrorIs(t, err, bulk.ErrEmpty)
 }

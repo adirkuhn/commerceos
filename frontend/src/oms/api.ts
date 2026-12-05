@@ -3,6 +3,7 @@ import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import { fetchPdf } from '../documents/pdf'
 import { saved } from '../entities/entityCache'
+import { newSendKey, sentOrThrow } from '../documents/sendOnce'
 import type { DocumentEmailStart, DocumentSendRequest } from '../documents/DocumentSendForm'
 import type { DocumentSend } from '../documents/DocumentSends'
 
@@ -212,8 +213,9 @@ export function salesOrderPdf(token: string, id: string): Promise<Blob> {
 }
 
 /** Sends the order confirmation: emails it now or later, or marks it as sent. */
-export function sendSalesOrder(token: string, id: string, input: DocumentSendRequest): Promise<OrderSend> {
-  return request<OrderSend>(`${base()}/${encodeURIComponent(id)}/send`, token, { method: 'POST', body: JSON.stringify(input) })
+export async function sendSalesOrder(token: string, id: string, input: DocumentSendRequest): Promise<OrderSend> {
+  return sentOrThrow(await request<OrderSend>(`${base()}/${encodeURIComponent(id)}/send`, token, { method: 'POST', body: JSON.stringify(input) }),
+    'DOCUMENT_SEND_FAILED')
 }
 
 /** How the order confirmation was (or will be) sent, oldest first. */
@@ -239,7 +241,8 @@ export interface OrderBulkOutcome {
 
 /** Emails or marks as sent the selected orders' confirmations; each one's outcome, in order. */
 export async function bulkSendSalesOrders(token: string, action: 'send' | 'mark-sent', ids: string[]): Promise<OrderBulkOutcome[]> {
-  return (await request<OrderBulkOutcome[] | null>(`${base()}/bulk/${action}`, token, { method: 'POST', body: JSON.stringify({ ids }) })) ?? []
+  return (await request<OrderBulkOutcome[] | null>(`${base()}/bulk/${action}`, token,
+    { method: 'POST', body: JSON.stringify({ ids, idempotency_key: newSendKey() }) })) ?? []
 }
 
 /** The selected orders' confirmations as PDFs in one zip, and the ones left out. */

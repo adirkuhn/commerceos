@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/domain/docsend"
@@ -95,6 +96,8 @@ func (s *Service) DocumentEmail(ctx context.Context, kind SendKind, id string) (
 
 // SendDocument sends a quote or an order confirmation: emails it now,
 // plans the email for later, or records that the shop sent it itself.
+// The send is kept before its email goes, so a repeat of the same action
+// (its idempotency key) gets this send back instead of a second email.
 func (s *Service) SendDocument(ctx context.Context, kind SendKind, id string, in docsend.Request) (*docsend.Send, error) {
 	k, err := s.sendable(kind)
 	if err != nil {
@@ -116,21 +119,11 @@ func (s *Service) SendDocument(ctx context.Context, kind SendKind, id string, in
 			return nil, fmt.Errorf("sendDocument: %w", err)
 		}
 	}
-	if snd.Method == docsend.Email && !snd.Waiting() {
-		link := ""
-		if snd.Online {
-			if link, err = s.newQuoteLink(ctx, id); err != nil {
-				return nil, fmt.Errorf("sendDocument: %w", err)
-			}
-		}
-		to, _ := docsend.CleanRecipients(in.Recipients)
-		if err := s.emailDocument(ctx, d, to, in.Subject, in.Body, link); err != nil {
-			return nil, fmt.Errorf("sendDocument: %w", err)
-		}
-	}
+	var prev *docsend.Send
 	err = tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
 		snd.TenantID = tenant.IDFromContext(ctx)
-		if err := k.repo.Create(ctx, snd); err != nil {
+		var err error
+		if prev, err = k.repo.Create(ctx, snd); err != nil || prev != nil || snd.Sending() {
 			return err
 		}
 		return s.recordSend(ctx, k, d.Number, *snd)
@@ -138,7 +131,60 @@ func (s *Service) SendDocument(ctx context.Context, kind SendKind, id string, in
 	if err != nil {
 		return nil, fmt.Errorf("sendDocument: %w", err)
 	}
+	if prev != nil {
+		if !snd.SameAs(*prev) {
+			return nil, fmt.Errorf("sendDocument: %w", docsend.ErrKeyReused)
+		}
+		return prev, nil
+	}
+	if snd.Sending() {
+		to, _ := docsend.CleanRecipients(in.Recipients)
+		if err := s.finishDocumentEmail(ctx, k, d.Number, snd, s.emailWithLink(ctx, d, *snd, to, in.Subject, in.Body)); err != nil {
+			return nil, fmt.Errorf("sendDocument: %w", err)
+		}
+	}
 	return snd, nil
+}
+
+// emailWithLink emails the document, with a fresh link to answer it
+// online when the send asks for one.
+func (s *Service) emailWithLink(ctx context.Context, d documents.Document, snd docsend.Send, to []string, subject, body string) error {
+	link := ""
+	if snd.Online {
+		var err error
+		if link, err = s.newQuoteLink(ctx, snd.DocumentID); err != nil {
+			return err
+		}
+	}
+	return s.emailDocument(ctx, d, to, subject, body, link)
+}
+
+// finishDocumentEmail records how a claimed email ended: failed (sent is
+// the email's error, returned) or sent, announced. When an email went
+// but could not be recorded, the send stays claimed -- shown as unknown,
+// never sent again by itself -- rather than reported failed and sent
+// twice.
+func (s *Service) finishDocumentEmail(ctx context.Context, k sendable, number string, snd *docsend.Send, sent error) error {
+	if sent != nil {
+		snd.MarkFailed(s.now())
+		err := tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error { return k.repo.Update(ctx, snd) })
+		if err != nil {
+			log.Printf("document send %s: failed, not recorded: %v", snd.ID, err)
+		}
+		return sent
+	}
+	snd.MarkSent(s.now())
+	err := tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
+		if err := k.repo.Update(ctx, snd); err != nil {
+			return err
+		}
+		return s.recordSend(ctx, k, number, *snd)
+	})
+	if err != nil {
+		log.Printf("document send %s: sent, not recorded: %v", snd.ID, err)
+		snd.SentAt = nil
+	}
+	return nil
 }
 
 // DocumentSends is how a quote or an order confirmation was (or will be)
@@ -187,8 +233,9 @@ func (s *Service) CancelDocumentSend(ctx context.Context, kind SendKind, id, sen
 }
 
 // SendPlannedDocument emails a planned send once its time has come (the
-// scheduler's run); a send no longer waiting, or not due yet, is left
-// alone.
+// scheduler's run). The send is claimed first, so it goes once even when
+// two runs or a cancel meet; a send no longer waiting, or not due yet, is
+// left alone.
 func (s *Service) SendPlannedDocument(ctx context.Context, kind SendKind, id, sendID string) error {
 	k, err := s.sendable(kind)
 	if err != nil {
@@ -197,38 +244,21 @@ func (s *Service) SendPlannedDocument(ctx context.Context, kind SendKind, id, se
 	var snd *docsend.Send
 	err = tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
 		var err error
-		snd, err = k.repo.Get(ctx, id, sendID)
+		snd, err = k.repo.Claim(ctx, id, sendID, s.now())
 		return err
 	})
 	if err != nil {
 		return fmt.Errorf("sendPlanned: %w", err)
 	}
-	now := s.now()
-	if !snd.DueAt(now) {
+	if snd == nil {
 		return nil
 	}
 	d, err := k.doc(ctx, id)
-	if err != nil {
+	if err == nil {
+		err = s.emailWithLink(ctx, d, *snd, snd.Recipients, snd.Subject, snd.Body)
+	}
+	if err := s.finishDocumentEmail(ctx, k, d.Number, snd, err); err != nil {
 		return fmt.Errorf("sendPlanned: %w", err)
-	}
-	link := ""
-	if snd.Online {
-		if link, err = s.newQuoteLink(ctx, id); err != nil {
-			return fmt.Errorf("sendPlanned: %w", err)
-		}
-	}
-	if err := s.emailDocument(ctx, d, snd.Recipients, snd.Subject, snd.Body, link); err != nil {
-		return fmt.Errorf("sendPlanned: %w", err)
-	}
-	snd.MarkSent(now)
-	err = tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
-		if err := k.repo.Update(ctx, snd); err != nil {
-			return err
-		}
-		return s.recordSend(ctx, k, d.Number, *snd)
-	})
-	if err != nil {
-		return fmt.Errorf("sendPlanned: sent, not recorded: %w", err)
 	}
 	return nil
 }

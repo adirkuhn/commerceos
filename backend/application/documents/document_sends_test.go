@@ -17,6 +17,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/docsend"
 	"github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/quotes"
+	"github.com/adirkuhn/commerceos/domain/sendstate"
 )
 
 // txDB answers n transactions.
@@ -62,14 +63,36 @@ func (m *memSends) Get(_ context.Context, documentID, id string) (*docsend.Send,
 	return &c, nil
 }
 
-func (m *memSends) Create(_ context.Context, s *docsend.Send) error {
+// Create keeps a send, or returns the one kept under its key.
+func (m *memSends) Create(_ context.Context, s *docsend.Send) (*docsend.Send, error) {
+	for _, prev := range m.byID {
+		if s.IdempotencyKey != "" && prev.IdempotencyKey == s.IdempotencyKey {
+			c := *prev
+			return &c, nil
+		}
+	}
 	s.ID = fmt.Sprint("s-", len(m.byID)+1)
 	c := *s
 	m.byID[s.ID] = &c
-	return nil
+	return nil, nil
 }
 
+// Claim takes a due, waiting send, as the table's conditional update.
+func (m *memSends) Claim(_ context.Context, documentID, id string, now time.Time) (*docsend.Send, error) {
+	s, ok := m.byID[id]
+	if !ok || s.DocumentID != documentID || s.Claim(now) != nil {
+		return nil, nil
+	}
+	c := *s
+	return &c, nil
+}
+
+// Update stores how an open send ended, as the table's conditional update.
 func (m *memSends) Update(_ context.Context, s *docsend.Send) error {
+	cur, ok := m.byID[s.ID]
+	if !ok || cur.SentAt != nil || cur.FailedAt != nil || cur.CancelledAt != nil || (s.CancelledAt != nil && cur.ClaimedAt != nil) {
+		return docsend.ErrNotWaiting
+	}
 	c := *s
 	m.byID[s.ID] = &c
 	return nil
@@ -106,7 +129,12 @@ func TestDocumentEmail_theQuotesStandardEmailInItsLanguage(t *testing.T) {
 }
 
 func TestSendDocument_emailsEachAddressAndRecordsIt(t *testing.T) {
-	f, sends := quoteSends(t, 1)
+	f, sends := quoteSends(t, 2)
+	f.mail.before = func() {
+		require.Len(t, sends.byID, 1, "the send is kept before its email goes")
+		assert.Equal(t, sendstate.Sending, sends.byID["s-1"].State(sendNow))
+		assert.Empty(t, f.outbox.Events, "announced once it went")
+	}
 
 	snd, err := f.svc.SendDocument(context.Background(), appdocuments.SendQuote, "q-7", docsend.Request{Method: docsend.Email,
 		Recipients: []string{"a@example.com", "b@example.com"}, Subject: "Quote Q-0007", Body: "Hello\n\nSee attached"})
@@ -200,15 +228,60 @@ func TestSendDocument_refused(t *testing.T) {
 	}
 }
 
-func TestSendDocument_aFailedEmailIsNotRecorded(t *testing.T) {
-	f, sends := quoteSends(t, 0)
+func TestSendDocument_aFailedEmailIsKeptAsFailed(t *testing.T) {
+	f, sends := quoteSends(t, 2)
 	f.mail.err = errors.New("smtp down")
 
 	_, err := f.svc.SendDocument(context.Background(), appdocuments.SendQuote, "q-7", docsend.Request{Method: docsend.Email,
 		Recipients: []string{"a@example.com"}, Subject: "x"})
 
 	assert.ErrorContains(t, err, "smtp down")
-	assert.Empty(t, sends.byID)
+	require.Len(t, sends.byID, 1)
+	assert.Equal(t, sendstate.Failed, sends.byID["s-1"].State(sendNow))
+	assert.Empty(t, f.outbox.Events, "nothing went")
+}
+
+func TestSendDocument_sameKeySendsOnce(t *testing.T) {
+	f, sends := quoteSends(t, 3)
+	in := docsend.Request{Method: docsend.Email, Recipients: []string{"a@example.com"}, Subject: "x", IdempotencyKey: "click-1"}
+
+	first, err := f.svc.SendDocument(context.Background(), appdocuments.SendQuote, "q-7", in)
+	require.NoError(t, err)
+	again, err := f.svc.SendDocument(context.Background(), appdocuments.SendQuote, "q-7", in)
+
+	require.NoError(t, err)
+	assert.Len(t, f.mail.sent, 1, "a double click emails once")
+	assert.Equal(t, first.ID, again.ID)
+	assert.Len(t, sends.byID, 1)
+}
+
+func TestSendDocument_keyForAnotherDocumentRefused(t *testing.T) {
+	f, _ := quoteSends(t, 2)
+	_, err := f.svc.SendDocument(context.Background(), appdocuments.SendQuote, "q-7", docsend.Request{Method: docsend.Manual, IdempotencyKey: "k"})
+	require.NoError(t, err)
+
+	_, err = f.svc.SendDocument(context.Background(), appdocuments.SendQuote, "q-7", docsend.Request{Method: docsend.Email,
+		Recipients: []string{"a@example.com"}, Subject: "x", IdempotencyKey: "k"})
+
+	assert.ErrorIs(t, err, docsend.ErrKeyReused)
+	assert.Empty(t, f.mail.sent)
+}
+
+func TestSendPlannedDocument_twoRunsSendOnce(t *testing.T) {
+	f, _, clock := quoteSendsAt(t, 4)
+	at := sendNow.Add(time.Hour)
+	snd, err := f.svc.SendDocument(context.Background(), appdocuments.SendQuote, "q-7", docsend.Request{Method: docsend.Email,
+		Recipients: []string{"a@example.com"}, Subject: "Quote", ScheduledFor: &at})
+	require.NoError(t, err)
+	*clock = at
+	f.mail.before = func() {
+		f.mail.before = nil
+		require.NoError(t, f.svc.SendPlannedDocument(context.Background(), appdocuments.SendQuote, "q-7", snd.ID), "a second run meanwhile")
+	}
+
+	require.NoError(t, f.svc.SendPlannedDocument(context.Background(), appdocuments.SendQuote, "q-7", snd.ID))
+
+	assert.Len(t, f.mail.sent, 1)
 }
 
 func TestSendDocument_withoutSendsKept(t *testing.T) {
@@ -222,7 +295,7 @@ func ptrTime(t time.Time) *time.Time { return &t }
 func TestSendDocument_anOrderConfirmation(t *testing.T) {
 	sends := newMemSends()
 	f := setup(t, func(d *appdocuments.Deps) {
-		d.DB, d.OrderSends, d.Now = txDB(t, 1), sends, func() time.Time { return sendNow }
+		d.DB, d.OrderSends, d.Now = txDB(t, 2), sends, func() time.Time { return sendNow }
 	})
 
 	e, err := f.svc.DocumentEmail(context.Background(), appdocuments.SendOrder, "so-1")

@@ -179,10 +179,10 @@ func (s bulkStub) run(ids []string, finalise bool) ([]bulk.Outcome, error) {
 	s.gotIDs, s.gotFinalise = ids, finalise
 	return s.bulkOut, s.err
 }
-func (s bulkStub) Send(_ context.Context, ids []string, f bool) ([]bulk.Outcome, error) {
+func (s bulkStub) Send(_ context.Context, ids []string, f bool, _ string) ([]bulk.Outcome, error) {
 	return s.run(ids, f)
 }
-func (s bulkStub) MarkSent(_ context.Context, ids []string, f bool) ([]bulk.Outcome, error) {
+func (s bulkStub) MarkSent(_ context.Context, ids []string, f bool, _ string) ([]bulk.Outcome, error) {
 	return s.run(ids, f)
 }
 func (s bulkStub) Finalise(_ context.Context, ids []string) ([]bulk.Outcome, error) {
@@ -559,10 +559,12 @@ func TestSendQuote(t *testing.T) {
 	s := &stubs{}
 
 	w := do(t, newRouter(t, s), http.MethodPost, "/api/v1/quotes/"+quoteID+"/send",
-		`{"method":"email","recipients":["jan@example.com","piet@example.com"],"subject":"Offerte Q-0007","body":"Beste Jan,"}`, true)
+		`{"method":"email","recipients":["jan@example.com","piet@example.com"],"subject":"Offerte Q-0007","body":"Beste Jan,","idempotency_key":"click-1"}`, true)
 
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
-	assert.Equal(t, docsend.Request{Method: docsend.Email, Recipients: []string{"jan@example.com", "piet@example.com"}, Subject: "Offerte Q-0007", Body: "Beste Jan,"}, s.gotSend)
+	assert.Equal(t, docsend.Request{Method: docsend.Email, Recipients: []string{"jan@example.com", "piet@example.com"}, Subject: "Offerte Q-0007", Body: "Beste Jan,",
+		IdempotencyKey: "click-1"}, s.gotSend)
+	assert.Contains(t, w.Body.String(), `"state":`)
 	assert.Contains(t, w.Body.String(), `"method":"email"`)
 	assert.Contains(t, w.Body.String(), `"waiting":false`)
 }

@@ -4,6 +4,7 @@ import { appEnv } from '../config/appEnv'
 import { CodedApiError } from '../api/codedApiError'
 import type { BulkAction, BulkInput, BulkOutcome, DraftInput, ExternalInput, Invoice, InvoiceEmail, InvoiceListFilter, InvoicePayment, InvoiceSend, PaymentInput, Reminder, SendRequest } from './types'
 import { saved } from '../entities/entityCache'
+import { newSendKey, sentOrThrow } from '../documents/sendOnce'
 
 const base = () => `${appEnv().VITE_API_BASE_URL}/invoices`
 
@@ -59,8 +60,8 @@ export function invoicePdf(token: string, id: string): Promise<Blob> {
 }
 
 /** Sends an issued invoice or credit note: emails it now or later, or marks it as sent. */
-export function sendInvoice(token: string, id: string, input: SendRequest): Promise<InvoiceSend> {
-  return codedRequest<InvoiceSend>('POST', `${base()}/${encodeURIComponent(id)}/send`, token, input)
+export async function sendInvoice(token: string, id: string, input: SendRequest): Promise<InvoiceSend> {
+  return sentOrThrow(await codedRequest<InvoiceSend>('POST', `${base()}/${encodeURIComponent(id)}/send`, token, input), 'DOCUMENT_SEND_FAILED')
 }
 
 /** How the invoice was (or will be) sent, oldest first. */
@@ -142,7 +143,9 @@ export function invoicePayment(token: string, id: string): Promise<InvoicePaymen
 
 /** Runs one action over the selected invoices; each one's outcome, in order. */
 export function bulkInvoices(token: string, action: BulkAction, input: BulkInput): Promise<BulkOutcome[]> {
-  return saved('invoice')(codedRequest<BulkOutcome[]>('POST', `${base()}/bulk/${action}`, token, input))
+  const sends = action === 'send' || action === 'mark-sent'
+  return saved('invoice')(codedRequest<BulkOutcome[]>('POST', `${base()}/bulk/${action}`, token,
+    sends ? { idempotency_key: newSendKey(), ...input } : input))
 }
 
 /** The selected invoices' PDFs in one zip, and the ones left out. */

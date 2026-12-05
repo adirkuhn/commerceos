@@ -3,6 +3,7 @@ package invoices
 import (
 	"mime"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -19,7 +20,7 @@ func (h *Handler) SendInvoice(c *gin.Context, id string) {
 		return
 	}
 	in := invoices.SendRequest{Method: invoices.SendMethod(req.Method), Subject: deref(req.Subject), Body: deref(req.Body),
-		AttachUBL: req.AttachUbl != nil && *req.AttachUbl, ScheduledFor: req.ScheduledFor}
+		AttachUBL: req.AttachUbl != nil && *req.AttachUbl, ScheduledFor: req.ScheduledFor, IdempotencyKey: deref(req.IdempotencyKey)}
 	if req.Recipients != nil {
 		in.Recipients = *req.Recipients
 	}
@@ -88,7 +89,8 @@ func (h *Handler) GetInvoiceUbl(c *gin.Context, id string) {
 
 func toSend(s invoices.Send) geninvoices.InvoiceSend {
 	out := geninvoices.InvoiceSend{Id: s.ID, Method: geninvoices.InvoiceSendMethod(s.Method), AttachUbl: s.AttachUBL,
-		ScheduledFor: s.ScheduledFor, SentAt: s.SentAt, CancelledAt: s.CancelledAt, Waiting: s.Waiting(), CreatedAt: s.CreatedAt}
+		ScheduledFor: s.ScheduledFor, SentAt: s.SentAt, FailedAt: s.FailedAt, CancelledAt: s.CancelledAt, Waiting: s.Waiting(),
+		State: geninvoices.InvoiceSendState(s.State(time.Now())), CreatedAt: s.CreatedAt}
 	if s.Waiting() {
 		to := append([]string(nil), s.Recipients...)
 		out.Recipients = &to

@@ -7,7 +7,9 @@ package documents
 import (
 	"context"
 	"fmt"
+	"log"
 	"strings"
+	"time"
 
 	"github.com/adirkuhn/commerceos/domain/documents"
 	"github.com/adirkuhn/commerceos/domain/invoices"
@@ -23,7 +25,13 @@ type (
 	sendBook interface {
 		Sends(ctx context.Context, invoiceID string) ([]invoices.Send, error)
 		Send(ctx context.Context, invoiceID, id string) (*invoices.Send, error)
-		RecordSend(ctx context.Context, s *invoices.Send) error
+		// RecordSend keeps a new send before its email goes; when its
+		// idempotency key was used before, it keeps nothing and returns
+		// that first send.
+		RecordSend(ctx context.Context, s *invoices.Send) (*invoices.Send, error)
+		// ClaimSend takes a planned email that is due for sending; nil
+		// when it is no longer waiting.
+		ClaimSend(ctx context.Context, invoiceID, id string, now time.Time) (*invoices.Send, error)
 		FinishSend(ctx context.Context, s *invoices.Send) error
 	}
 	// EInvoicer writes an issued invoice as a file the customer's software
@@ -63,6 +71,9 @@ func (s *Service) InvoiceEmail(ctx context.Context, id string) (*InvoiceEmail, e
 // plans the email for later, or records that the shop sent it itself.
 // The subject and message may name the workflow's placeholders; they are
 // filled in when the email goes out.
+//
+// The send is kept before its email goes, so a repeat of the same action
+// (its idempotency key) gets this send back instead of a second email.
 func (s *Service) SendIssued(ctx context.Context, id string, in invoices.SendRequest) (*invoices.Send, error) {
 	inv, d, _, err := s.issuedInvoice(ctx, id)
 	if err != nil {
@@ -72,40 +83,60 @@ func (s *Service) SendIssued(ctx context.Context, id string, in invoices.SendReq
 	if err != nil {
 		return nil, fmt.Errorf("sendInvoice: %w", err)
 	}
-	if snd.Method == invoices.SendEmail && !snd.Waiting() {
+	prev, err := s.d.Sends.RecordSend(ctx, snd)
+	if err != nil {
+		return nil, fmt.Errorf("sendInvoice: %w", err)
+	}
+	if prev != nil {
+		return prev, nil
+	}
+	if snd.Sending() {
 		to, _ := cleanTo(in.Recipients)
-		if err := s.emailInvoice(ctx, *inv, d, to, in.Subject, in.Body, snd.AttachUBL); err != nil {
+		if err := s.finishInvoiceEmail(ctx, snd, s.emailInvoice(ctx, *inv, d, to, in.Subject, in.Body, snd.AttachUBL)); err != nil {
 			return nil, fmt.Errorf("sendInvoice: %w", err)
 		}
-	}
-	if err := s.d.Sends.RecordSend(ctx, snd); err != nil {
-		return nil, fmt.Errorf("sendInvoice: %w", err)
 	}
 	return snd, nil
 }
 
 // SendPlanned emails a planned send of an invoice once its time has come
-// (the scheduler's run); a send no longer waiting, or not due yet, is left
-// alone.
+// (the scheduler's run). The send is claimed first, so it goes once even
+// when two runs, a cancel or a "send now" meet; a send no longer
+// waiting, or not due yet, is left alone.
 func (s *Service) SendPlanned(ctx context.Context, invoiceID, sendID string) error {
-	snd, err := s.d.Sends.Send(ctx, invoiceID, sendID)
+	snd, err := s.d.Sends.ClaimSend(ctx, invoiceID, sendID, s.now())
 	if err != nil {
 		return fmt.Errorf("sendPlanned: %w", err)
 	}
-	now := s.now()
-	if !snd.DueAt(now) {
+	if snd == nil {
 		return nil
 	}
 	inv, d, _, err := s.issuedInvoice(ctx, invoiceID)
-	if err != nil {
+	if err == nil {
+		err = s.emailInvoice(ctx, *inv, d, snd.Recipients, snd.Subject, snd.Body, snd.AttachUBL)
+	}
+	if err := s.finishInvoiceEmail(ctx, snd, err); err != nil {
 		return fmt.Errorf("sendPlanned: %w", err)
 	}
-	if err := s.emailInvoice(ctx, *inv, d, snd.Recipients, snd.Subject, snd.Body, snd.AttachUBL); err != nil {
-		return fmt.Errorf("sendPlanned: %w", err)
+	return nil
+}
+
+// finishInvoiceEmail records how a claimed email ended: failed (sent is
+// the email's error, returned) or sent. When an email went but could not
+// be recorded, the send stays claimed -- shown as unknown, never sent
+// again by itself -- rather than reported failed and sent twice.
+func (s *Service) finishInvoiceEmail(ctx context.Context, snd *invoices.Send, sent error) error {
+	if sent != nil {
+		snd.MarkFailed(s.now())
+		if err := s.d.Sends.FinishSend(ctx, snd); err != nil {
+			log.Printf("invoice send %s: failed, not recorded: %v", snd.ID, err)
+		}
+		return sent
 	}
-	snd.MarkSent(now)
+	snd.MarkSent(s.now())
 	if err := s.d.Sends.FinishSend(ctx, snd); err != nil {
-		return fmt.Errorf("sendPlanned: sent, not recorded: %w", err)
+		log.Printf("invoice send %s: sent, not recorded: %v", snd.ID, err)
+		snd.SentAt = nil
 	}
 	return nil
 }

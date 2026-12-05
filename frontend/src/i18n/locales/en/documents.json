@@ -152,6 +152,9 @@
     "planned": "Planned for {{when}} to {{to}}",
     "cancelled": "Planned email cancelled {{when}}",
     "cancel": "Cancel",
-    "cancelFailed": "The planned email could not be cancelled."
+    "cancelFailed": "The planned email could not be cancelled.",
+    "sending": "Sending now…",
+    "failed": "Email failed {{when}}. Send it again.",
+    "unknown": "Not sure it went ({{when}}). Check with the customer before sending again."
   }
 }

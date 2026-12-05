@@ -130,7 +130,8 @@ func TestQuoteRepo_Integration_listByStatus(t *testing.T) {
 		snd, err := docsend.New(sent.ID, docsend.Request{Method: docsend.Email, Recipients: []string{"a@example.com"}, Subject: "x", Online: true}, "", now)
 		require.NoError(t, err)
 		snd.TenantID = tenantA
-		require.NoError(t, sends.Create(ctx, snd))
+		snd.MarkSent(now) // its email went
+		mustCreateDocSend(t, ctx, sends, snd)
 		ids[quotes.StatusSent] = sent.ID
 
 		expired := newQuote(t, tenantA, "expired", quoteLine(1, 100))

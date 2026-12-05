@@ -1,3 +1,4 @@
+import type { SendState } from '../documents/sendOnce'
 // Quote editor and saved quotes (backend/api/quotes/openapi.yaml).
 
 // One quote line as kept in the URL; unitPrice is set only when the price
@@ -137,9 +138,11 @@ export interface QuoteSend {
   method: 'email' | 'manual'
   scheduled_for: string | null
   sent_at: string | null
+  failed_at: string | null
   cancelled_at: string | null
-  // A planned email not sent or cancelled yet.
+  // A planned email nobody has taken, sent or cancelled yet.
   waiting: boolean
+  state: SendState
   // Kept only while a planned email waits.
   recipients?: string[]
   // The email carried a link to answer the quote online.

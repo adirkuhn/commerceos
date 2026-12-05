@@ -62,6 +62,6 @@ test.describe('sales order documents', () => {
     await page.getByRole('button', { name: 'Email confirmations' }).click()
     await page.getByRole('alertdialog', { name: 'Email 1 order confirmation?' }).getByRole('button', { name: 'Send' }).click()
     await expect(page.getByRole('dialog', { name: '1 confirmation sent' })).toBeVisible()
-    expect(body).toEqual({ ids: [order!.id] })
+    expect(body).toEqual({ ids: [order!.id], idempotency_key: expect.any(String) })
   })
 })

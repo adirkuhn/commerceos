@@ -84,7 +84,7 @@ func (s *stubJobRepo) ListAll(_ context.Context) ([]schedulerDomain.Job, error) 
 	return s.all, nil
 }
 
-func (s *stubJobRepo) ListDue(_ context.Context, _ time.Time) ([]schedulerDomain.Job, error) {
+func (s *stubJobRepo) ClaimDue(_ context.Context, _ time.Time) ([]schedulerDomain.Job, error) {
 	if s.dueErr != nil {
 		return nil, s.dueErr
 	}

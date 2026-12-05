@@ -32,13 +32,20 @@ type invoiceSendModel struct {
 	Subject      *string    `gorm:"column:subject"`
 	Body         *string    `gorm:"column:body"`
 	ScheduledFor *time.Time `gorm:"column:scheduled_for"`
+	ClaimedAt    *time.Time `gorm:"column:claimed_at"`
 	SentAt       *time.Time `gorm:"column:sent_at"`
+	FailedAt     *time.Time `gorm:"column:failed_at"`
 	CancelledAt  *time.Time `gorm:"column:cancelled_at"`
+	Key          *string    `gorm:"column:idempotency_key"`
 	CreatedBy    string     `gorm:"column:created_by"`
 	CreatedAt    time.Time  `gorm:"column:created_at"`
 }
 
 func (invoiceSendModel) TableName() string { return "invoice_sends" }
+
+// sendOpen is a send that has not ended: it can still be sent, fail or
+// be cancelled.
+const sendOpen = "sent_at IS NULL AND cancelled_at IS NULL AND failed_at IS NULL"
 
 func (r *InvoiceSendRepo) tx(ctx context.Context) (*gorm.DB, error) {
 	tx, ok := txctx.FromContext(ctx)
@@ -51,8 +58,9 @@ func (r *InvoiceSendRepo) tx(ctx context.Context) (*gorm.DB, error) {
 // toModel writes a send; an email is kept only while it waits.
 func toSendModel(s invoices.Send) invoiceSendModel {
 	m := invoiceSendModel{ID: s.ID, TenantID: s.TenantID, InvoiceID: s.InvoiceID, Method: string(s.Method), AttachUBL: s.AttachUBL,
-		ScheduledFor: s.ScheduledFor, SentAt: s.SentAt, CancelledAt: s.CancelledAt, CreatedBy: s.CreatedBy, CreatedAt: s.CreatedAt}
-	if s.Waiting() {
+		ScheduledFor: s.ScheduledFor, ClaimedAt: s.ClaimedAt, SentAt: s.SentAt, FailedAt: s.FailedAt, CancelledAt: s.CancelledAt,
+		Key: optional(s.IdempotencyKey), CreatedBy: s.CreatedBy, CreatedAt: s.CreatedAt}
+	if keepsEmail(s.ScheduledFor, s.SentAt, s.CancelledAt, s.FailedAt) {
 		subject, body := s.Subject, s.Body
 		m.Recipients, m.Subject, m.Body = textArray(s.Recipients), &subject, &body
 	}
@@ -61,8 +69,11 @@ func toSendModel(s invoices.Send) invoiceSendModel {
 
 func fromSendModel(m invoiceSendModel) invoices.Send {
 	s := invoices.Send{ID: m.ID, TenantID: m.TenantID, InvoiceID: m.InvoiceID, Method: invoices.SendMethod(m.Method), AttachUBL: m.AttachUBL,
-		Recipients: []string(m.Recipients), ScheduledFor: utcPtr(m.ScheduledFor), SentAt: utcPtr(m.SentAt), CancelledAt: utcPtr(m.CancelledAt),
-		CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt.UTC()}
+		Recipients: []string(m.Recipients), ScheduledFor: utcPtr(m.ScheduledFor), ClaimedAt: utcPtr(m.ClaimedAt), SentAt: utcPtr(m.SentAt),
+		FailedAt: utcPtr(m.FailedAt), CancelledAt: utcPtr(m.CancelledAt), CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt.UTC()}
+	if m.Key != nil {
+		s.IdempotencyKey = *m.Key
+	}
 	if m.Subject != nil {
 		s.Subject = *m.Subject
 	}
@@ -70,6 +81,19 @@ func fromSendModel(m invoiceSendModel) invoices.Send {
 		s.Body = *m.Body
 	}
 	return s
+}
+
+// keepsEmail: a planned email keeps whom it goes to and its text until it
+// ends (sent, failed or cancelled), claimed or not.
+func keepsEmail(scheduled, sent, cancelled, failed *time.Time) bool {
+	return scheduled != nil && sent == nil && cancelled == nil && failed == nil
+}
+
+func optional(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }
 
 func utcPtr(t *time.Time) *time.Time {
@@ -116,18 +140,56 @@ func (r *InvoiceSendRepo) Get(ctx context.Context, invoiceID, id string) (*invoi
 	return &s, nil
 }
 
-func (r *InvoiceSendRepo) Create(ctx context.Context, s *invoices.Send) error {
+func (r *InvoiceSendRepo) Create(ctx context.Context, s *invoices.Send) (*invoices.Send, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	m := toSendModel(*s)
-	m.ID = ""
-	if err := tx.Omit("ID").Create(&m).Error; err != nil {
-		return fmt.Errorf("invoiceSendRepo.Create: %w", err)
+	var ids []string
+	err = tx.Raw(`INSERT INTO invoice_sends (tenant_id, invoice_id, method, attach_ubl, recipients, subject, body, scheduled_for,
+			claimed_at, sent_at, failed_at, cancelled_at, idempotency_key, created_by, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (tenant_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
+		RETURNING id`,
+		m.TenantID, m.InvoiceID, m.Method, m.AttachUBL, m.Recipients, m.Subject, m.Body, m.ScheduledFor,
+		m.ClaimedAt, m.SentAt, m.FailedAt, m.CancelledAt, m.Key, m.CreatedBy, m.CreatedAt).Scan(&ids).Error
+	if err != nil {
+		return nil, fmt.Errorf("invoiceSendRepo.Create: %w", err)
 	}
-	s.ID = m.ID
-	return nil
+	if len(ids) == 1 {
+		s.ID = ids[0]
+		return nil, nil
+	}
+	// The key was used before: that send stands.
+	var prev invoiceSendModel
+	if err := tx.Where("idempotency_key = ?", s.IdempotencyKey).Take(&prev).Error; err != nil {
+		return nil, fmt.Errorf("invoiceSendRepo.Create: %w", err)
+	}
+	out := fromSendModel(prev)
+	return &out, nil
+}
+
+func (r *InvoiceSendRepo) Claim(ctx context.Context, invoiceID, id string, now time.Time) (*invoices.Send, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := uuid.Parse(id); err != nil {
+		return nil, invoices.ErrSendNotFound
+	}
+	var rows []invoiceSendModel
+	err = tx.Raw(`UPDATE invoice_sends SET claimed_at = ?
+		WHERE id = ? AND invoice_id = ? AND scheduled_for <= ? AND claimed_at IS NULL AND `+sendOpen+`
+		RETURNING *`, now, id, invoiceID, now).Scan(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("invoiceSendRepo.Claim: %w", err)
+	}
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	out := fromSendModel(rows[0])
+	return &out, nil
 }
 
 func (r *InvoiceSendRepo) Update(ctx context.Context, s *invoices.Send) error {
@@ -136,13 +198,17 @@ func (r *InvoiceSendRepo) Update(ctx context.Context, s *invoices.Send) error {
 		return err
 	}
 	m := toSendModel(*s)
-	res := tx.Model(&invoiceSendModel{}).Where("id = ? AND invoice_id = ?", s.ID, s.InvoiceID).Updates(map[string]any{
-		"recipients": m.Recipients, "subject": m.Subject, "body": m.Body, "sent_at": m.SentAt, "cancelled_at": m.CancelledAt})
+	q := tx.Model(&invoiceSendModel{}).Where("id = ? AND invoice_id = ? AND "+sendOpen, s.ID, s.InvoiceID)
+	if s.CancelledAt != nil {
+		q = q.Where("claimed_at IS NULL") // a claimed email is going: too late to cancel
+	}
+	res := q.Updates(map[string]any{"recipients": m.Recipients, "subject": m.Subject, "body": m.Body,
+		"sent_at": m.SentAt, "failed_at": m.FailedAt, "cancelled_at": m.CancelledAt})
 	if res.Error != nil {
 		return fmt.Errorf("invoiceSendRepo.Update: %w", res.Error)
 	}
 	if res.RowsAffected == 0 {
-		return invoices.ErrSendNotFound
+		return invoices.ErrSendNotWaiting
 	}
 	return nil
 }
@@ -154,7 +220,7 @@ func (r *InvoiceSendRepo) Due(ctx context.Context, now time.Time) ([]invoices.Se
 	}
 	var out []invoices.SendDue
 	err = tx.Raw(`SELECT tenant_id, invoice_id, id AS send_id FROM invoice_sends
-		WHERE sent_at IS NULL AND cancelled_at IS NULL AND scheduled_for <= ?
+		WHERE claimed_at IS NULL AND `+sendOpen+` AND scheduled_for <= ?
 		ORDER BY scheduled_for, id`, now).Scan(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("invoiceSendRepo.Due: %w", err)

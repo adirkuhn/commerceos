@@ -16,13 +16,14 @@ import (
 
 func (h *Handler) BulkSendInvoices(c *gin.Context) {
 	h.runBulk(c, func(in geninvoices.InvoiceBulkInput) ([]invoices.BulkOutcome, error) {
-		return h.bulk.Send(c.Request.Context(), in.Ids, invoicebulk.SendInput{AttachUBL: flag(in.AttachUbl), IssueDrafts: flag(in.IssueDrafts)})
+		return h.bulk.Send(c.Request.Context(), in.Ids, invoicebulk.SendInput{AttachUBL: flag(in.AttachUbl), IssueDrafts: flag(in.IssueDrafts),
+			Key: deref(in.IdempotencyKey)})
 	})
 }
 
 func (h *Handler) BulkMarkInvoicesSent(c *gin.Context) {
 	h.runBulk(c, func(in geninvoices.InvoiceBulkInput) ([]invoices.BulkOutcome, error) {
-		return h.bulk.MarkSent(c.Request.Context(), in.Ids, flag(in.IssueDrafts))
+		return h.bulk.MarkSent(c.Request.Context(), in.Ids, flag(in.IssueDrafts), deref(in.IdempotencyKey))
 	})
 }
 

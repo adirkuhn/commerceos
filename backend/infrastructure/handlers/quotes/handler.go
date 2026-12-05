@@ -100,8 +100,8 @@ type documentsUC interface {
 
 // bulkUC runs one action over many quotes (application/quotebulk).
 type bulkUC interface {
-	Send(ctx context.Context, ids []string, finaliseDrafts bool) ([]bulk.Outcome, error)
-	MarkSent(ctx context.Context, ids []string, finaliseDrafts bool) ([]bulk.Outcome, error)
+	Send(ctx context.Context, ids []string, finaliseDrafts bool, key string) ([]bulk.Outcome, error)
+	MarkSent(ctx context.Context, ids []string, finaliseDrafts bool, key string) ([]bulk.Outcome, error)
 	Finalise(ctx context.Context, ids []string) ([]bulk.Outcome, error)
 	Delete(ctx context.Context, ids []string) ([]bulk.Outcome, error)
 	PDFs(ctx context.Context, ids []string) (*appdocuments.File, []bulk.Outcome, error)

@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/adirkuhn/commerceos/domain/docsend"
+	"github.com/adirkuhn/commerceos/domain/sendstate"
 )
 
 var now = time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
@@ -17,13 +18,14 @@ func email() docsend.Request {
 	return docsend.Request{Method: docsend.Email, Recipients: []string{" a@example.com ", "", "b@example.com"}, Subject: " Quote 7 ", Body: " Hello "}
 }
 
-func TestNew_EmailNowIsSentAndKeepsNoEmail(t *testing.T) {
+func TestNew_EmailNowIsClaimedAndKeepsNoEmail(t *testing.T) {
 	s, err := docsend.New("q-1", email(), "user-1", now)
 
 	require.NoError(t, err)
 	assert.Equal(t, "q-1", s.DocumentID)
 	assert.Equal(t, docsend.Email, s.Method)
-	assert.Equal(t, now, *s.SentAt)
+	assert.Nil(t, s.SentAt, "not sent before the email went")
+	assert.Equal(t, sendstate.Sending, s.State(now))
 	assert.False(t, s.Waiting())
 	assert.Nil(t, s.Recipients, "what was sent is the document's own")
 	assert.Equal(t, "user-1", s.CreatedBy)
@@ -45,6 +47,9 @@ func TestNew_LaterKeepsTheEmailUntilSent(t *testing.T) {
 	assert.False(t, s.DueAt(now))
 	assert.True(t, s.DueAt(at))
 
+	require.NoError(t, s.Claim(at))
+	assert.ErrorIs(t, s.Claim(at), docsend.ErrNotWaiting, "claimed once")
+	assert.ErrorIs(t, s.Cancel(at), docsend.ErrNotWaiting, "a claimed email cannot be cancelled")
 	s.MarkSent(at)
 	assert.False(t, s.Waiting())
 	assert.Equal(t, at, *s.SentAt)
@@ -89,6 +94,37 @@ func TestNew_Refused(t *testing.T) {
 			assert.ErrorIs(t, err, tc.want)
 		})
 	}
+}
+
+func TestNew_EmailNowCanFail(t *testing.T) {
+	s, err := docsend.New("q-1", email(), "user-1", now)
+	require.NoError(t, err)
+
+	s.MarkFailed(now)
+
+	assert.Equal(t, sendstate.Failed, s.State(now))
+	assert.Nil(t, s.SentAt)
+}
+
+func TestNew_KeepsItsKey(t *testing.T) {
+	in := email()
+	in.IdempotencyKey = " k-1 "
+	s, err := docsend.New("q-1", in, "", now)
+	require.NoError(t, err)
+	assert.Equal(t, "k-1", s.IdempotencyKey)
+
+	in.IdempotencyKey = "a b"
+	_, err = docsend.New("q-1", in, "", now)
+	assert.ErrorIs(t, err, docsend.ErrKey)
+}
+
+func TestSend_SameAs(t *testing.T) {
+	s, err := docsend.New("q-1", email(), "", now)
+	require.NoError(t, err)
+
+	assert.True(t, s.SameAs(docsend.Send{DocumentID: "q-1", Method: docsend.Email}))
+	assert.False(t, s.SameAs(docsend.Send{DocumentID: "q-2", Method: docsend.Email}))
+	assert.False(t, s.SameAs(docsend.Send{DocumentID: "q-1", Method: docsend.Manual}))
 }
 
 func TestCancel(t *testing.T) {

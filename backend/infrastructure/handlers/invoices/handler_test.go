@@ -158,7 +158,11 @@ func (d *stubDocs) SendIssued(_ context.Context, id string, in invoices.SendRequ
 	if d.err != nil {
 		return nil, d.err
 	}
-	return invoices.NewSend(id, in, "user-1", time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC))
+	s, err := invoices.NewSend(id, in, "user-1", time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC))
+	if err == nil && s.Sending() {
+		s.MarkSent(time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC))
+	}
+	return s, err
 }
 
 func (d *stubDocs) InvoiceEmail(_ context.Context, id string) (*appdocuments.InvoiceEmail, error) {
@@ -457,13 +461,21 @@ func TestPreviewInvoicePayment(t *testing.T) {
 func TestSendInvoice(t *testing.T) {
 	*docs = stubDocs{}
 	w := serve(&stubService{}, http.MethodPost, "/api/v1/invoices/inv-1/send", map[string]any{"method": "email",
-		"recipients": []string{"jan@example.com", "b@example.com"}, "subject": "Factuur", "body": "Hallo", "attach_ubl": true})
+		"recipients": []string{"jan@example.com", "b@example.com"}, "subject": "Factuur", "body": "Hallo", "attach_ubl": true,
+		"idempotency_key": "click-1"})
 
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 	assert.Equal(t, "inv-1", docs.sentID)
-	assert.Equal(t, invoices.SendRequest{Method: invoices.SendEmail, Recipients: []string{"jan@example.com", "b@example.com"}, Subject: "Factuur", Body: "Hallo", AttachUBL: true}, docs.sent)
-	assert.JSONEq(t, `{"data":{"id":"","method":"email","attach_ubl":true,"scheduled_for":null,"sent_at":"2026-12-02T09:00:00Z","cancelled_at":null,
-		"waiting":false,"created_at":"2026-12-02T09:00:00Z"}}`, w.Body.String(), "who it went to is not answered")
+	assert.Equal(t, invoices.SendRequest{Method: invoices.SendEmail, Recipients: []string{"jan@example.com", "b@example.com"}, Subject: "Factuur", Body: "Hallo", AttachUBL: true,
+		IdempotencyKey: "click-1"}, docs.sent)
+	assert.JSONEq(t, `{"data":{"id":"","method":"email","attach_ubl":true,"scheduled_for":null,"sent_at":"2026-12-02T09:00:00Z","failed_at":null,"cancelled_at":null,
+		"waiting":false,"state":"sent","created_at":"2026-12-02T09:00:00Z"}}`, w.Body.String(), "who it went to is not answered")
+
+	*docs = stubDocs{err: invoices.ErrSendKeyReused}
+	assert.Equal(t, http.StatusConflict, serve(&stubService{}, http.MethodPost, "/api/v1/invoices/inv-1/send", map[string]any{"method": "manual", "idempotency_key": "click-1"}).Code)
+	*docs = stubDocs{err: invoices.ErrSendKey}
+	assert.Equal(t, http.StatusUnprocessableEntity, serve(&stubService{}, http.MethodPost, "/api/v1/invoices/inv-1/send", map[string]any{"method": "manual"}).Code)
+	*docs = stubDocs{}
 }
 
 func TestInvoiceSends_listCancelEmailUBL(t *testing.T) {

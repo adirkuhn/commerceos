@@ -2,6 +2,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { CodedApiError } from '../../api/codedApiError'
 import { DocumentSendForm, type DocumentSendRequest } from '../DocumentSendForm'
 
 const email = { to: ['jan@example.com'], subject: 'Quote Q-0007', body: 'Dear Jan,' }
@@ -33,7 +34,7 @@ describe('document send form', () => {
 
     await userEvent.click(within(form).getByRole('button', { name: 'Mark as sent' }))
 
-    expect(onSubmit).toHaveBeenCalledWith({ method: 'manual' })
+    expect(onSubmit).toHaveBeenCalledWith({ method: 'manual', idempotency_key: expect.any(String) })
   })
 
   it('shows why sending was refused, and why the email could not be loaded', async () => {
@@ -46,5 +47,39 @@ describe('document send form', () => {
 
     await userEvent.click(within(form).getByRole('button', { name: 'Send now' }))
     expect(await within(form).findByRole('alert')).toHaveTextContent('The quote could not be sent.')
+  })
+
+  it('sends one action once: a retry after a dropped connection keeps its key, one after a refusal gets a new one', async () => {
+    const keys: string[] = []
+    let answer: () => Promise<void> = async () => { throw new TypeError('Failed to fetch') }
+    const { form } = renderForm({ onSubmit: async req => { keys.push(req.idempotency_key!); await answer() } })
+    await waitFor(() => expect(within(form).getByLabelText('Subject')).toHaveValue('Quote Q-0007'))
+    const send = within(form).getByRole('button', { name: 'Send now' })
+
+    await userEvent.click(send)
+    await within(form).findByRole('alert')
+    answer = async () => { throw new CodedApiError('DOCUMENT_SEND_FAILED', 'mail server down') }
+    await userEvent.click(send)
+    await waitFor(() => expect(keys).toHaveLength(2))
+    answer = async () => {}
+    await userEvent.click(send)
+    await waitFor(() => expect(keys).toHaveLength(3))
+
+    expect(keys[0]).toBeTruthy()
+    expect(keys[1]).toBe(keys[0])
+    expect(keys[2]).not.toBe(keys[1])
+  })
+
+  it('takes one click at a time', async () => {
+    let release = () => {}
+    const onSubmit = vi.fn(() => new Promise<void>(r => { release = r }))
+    const { form } = renderForm({ onSubmit })
+    await waitFor(() => expect(within(form).getByLabelText('Subject')).toHaveValue('Quote Q-0007'))
+    const send = within(form).getByRole('button', { name: 'Send now' })
+
+    await userEvent.dblClick(send)
+    release()
+
+    expect(onSubmit).toHaveBeenCalledTimes(1)
   })
 })

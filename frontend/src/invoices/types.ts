@@ -1,3 +1,4 @@
+import type { SendState } from '../documents/sendOnce'
 // Mirrors backend/api/invoices/openapi.yaml.
 
 export type InvoiceStatus = 'draft' | 'issued'
@@ -86,9 +87,11 @@ export interface InvoiceSend {
   attach_ubl: boolean
   scheduled_for: string | null
   sent_at: string | null
+  failed_at: string | null
   cancelled_at: string | null
-  // A planned email not sent or cancelled yet.
+  // A planned email nobody has taken, sent or cancelled yet.
   waiting: boolean
+  state: SendState
   // Kept only while a planned email waits.
   recipients?: string[]
   created_at: string
@@ -102,6 +105,8 @@ export interface SendRequest {
   attach_ubl?: boolean
   // Send the email then instead of now.
   scheduled_for?: string | null
+  // One user action sends once: a repeat gets the first send back.
+  idempotency_key?: string
 }
 
 // The email an invoice goes with unless changed: its workflow's, with
@@ -239,6 +244,8 @@ export interface BulkInput {
   ids: string[]
   attach_ubl?: boolean
   issue_drafts?: boolean
+  // send and mark-sent: one run sends each invoice once.
+  idempotency_key?: string
 }
 
 /** What a bulk action did with one invoice; error_code says why not. */

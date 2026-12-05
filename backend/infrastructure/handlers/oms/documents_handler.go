@@ -7,6 +7,7 @@ import (
 	"mime"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -32,8 +33,8 @@ type orderDocumentsUC interface {
 // orderBulkUC sends or prints many order confirmations at once
 // (application/orderbulk).
 type orderBulkUC interface {
-	Send(ctx context.Context, ids []string) ([]bulk.Outcome, error)
-	MarkSent(ctx context.Context, ids []string) ([]bulk.Outcome, error)
+	Send(ctx context.Context, ids []string, key string) ([]bulk.Outcome, error)
+	MarkSent(ctx context.Context, ids []string, key string) ([]bulk.Outcome, error)
 	PDFs(ctx context.Context, ids []string) (*appdocuments.File, []bulk.Outcome, error)
 }
 
@@ -111,7 +112,7 @@ func (h *Handler) SendSalesOrder(c *gin.Context, id genoms.Id) {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 		return
 	}
-	in := docsend.Request{Method: docsend.Method(req.Method), ScheduledFor: req.ScheduledFor}
+	in := docsend.Request{Method: docsend.Method(req.Method), ScheduledFor: req.ScheduledFor, IdempotencyKey: strOrEmpty(req.IdempotencyKey)}
 	if req.Recipients != nil {
 		in.Recipients = *req.Recipients
 	}
@@ -171,11 +172,15 @@ func (h *Handler) GetSalesOrderEmail(c *gin.Context, id genoms.Id) {
 }
 
 func (h *Handler) BulkSendSalesOrders(c *gin.Context) {
-	h.runOrderBulk(c, func(ids []string) ([]bulk.Outcome, error) { return h.orderBulk.Send(c.Request.Context(), ids) })
+	h.runOrderBulk(c, func(in genoms.OrderBulkInput) ([]bulk.Outcome, error) {
+		return h.orderBulk.Send(c.Request.Context(), in.Ids, strOrEmpty(in.IdempotencyKey))
+	})
 }
 
 func (h *Handler) BulkMarkSalesOrdersSent(c *gin.Context) {
-	h.runOrderBulk(c, func(ids []string) ([]bulk.Outcome, error) { return h.orderBulk.MarkSent(c.Request.Context(), ids) })
+	h.runOrderBulk(c, func(in genoms.OrderBulkInput) ([]bulk.Outcome, error) {
+		return h.orderBulk.MarkSent(c.Request.Context(), in.Ids, strOrEmpty(in.IdempotencyKey))
+	})
 }
 
 func (h *Handler) BulkSalesOrderPdfs(c *gin.Context) {
@@ -208,13 +213,13 @@ func (h *Handler) BulkSalesOrderPdfs(c *gin.Context) {
 	c.Data(http.StatusOK, "application/zip", f.Data)
 }
 
-func (h *Handler) runOrderBulk(c *gin.Context, run func(ids []string) ([]bulk.Outcome, error)) {
+func (h *Handler) runOrderBulk(c *gin.Context, run func(in genoms.OrderBulkInput) ([]bulk.Outcome, error)) {
 	var in genoms.OrderBulkInput
 	if err := c.ShouldBindJSON(&in); err != nil {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 		return
 	}
-	outcomes, err := run(in.Ids)
+	outcomes, err := run(in)
 	if err != nil {
 		bulkFail(c, err)
 		return
@@ -248,7 +253,8 @@ func sendFail(c *gin.Context, err error) {
 
 func toGenOrderSend(s docsend.Send) genoms.OrderSend {
 	out := genoms.OrderSend{Id: s.ID, Method: genoms.OrderSendMethod(s.Method), ScheduledFor: s.ScheduledFor, SentAt: s.SentAt,
-		CancelledAt: s.CancelledAt, Waiting: s.Waiting(), CreatedAt: s.CreatedAt}
+		FailedAt: s.FailedAt, CancelledAt: s.CancelledAt, Waiting: s.Waiting(), State: genoms.OrderSendState(s.State(time.Now())),
+		CreatedAt: s.CreatedAt}
 	if len(s.Recipients) > 0 {
 		r := s.Recipients
 		out.Recipients = &r

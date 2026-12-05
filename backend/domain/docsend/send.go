@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/adirkuhn/commerceos/domain/errs"
+	"github.com/adirkuhn/commerceos/domain/sendstate"
 )
 
 // Method is how a document reaches its customer.
@@ -46,6 +47,8 @@ var (
 	ErrNotWaiting        = errs.New("DOCUMENT_SEND_NOT_WAITING", "only an email still waiting for its time can be cancelled")
 	ErrNotFound          = errs.New("DOCUMENT_SEND_NOT_FOUND", "send not found")
 	ErrOnlineByEmail     = errs.New("DOCUMENT_SEND_ONLINE_BY_EMAIL", "a link to answer online goes out by email only")
+	ErrKey               = errs.New("DOCUMENT_SEND_KEY", "the idempotency key must be at most 100 printable characters without spaces")
+	ErrKeyReused         = errs.New("DOCUMENT_SEND_KEY_REUSED", "this idempotency key was already used to send something else")
 )
 
 // Request is how the shop asks to send a document.
@@ -59,6 +62,9 @@ type Request struct {
 	// Online adds a link where the customer answers the document (a
 	// quote) online; by email only.
 	Online bool
+	// IdempotencyKey makes one user action send once: a repeat with the
+	// same key gets the first send back. Optional.
+	IdempotencyKey string
 }
 
 // Send is a document going (or gone) to its customer.
@@ -71,10 +77,15 @@ type Send struct {
 	Subject      string
 	Body         string
 	ScheduledFor *time.Time
-	SentAt       *time.Time
-	CancelledAt  *time.Time
-	CreatedBy    string
-	CreatedAt    time.Time
+	// ClaimedAt is when its email started going out; SentAt or FailedAt
+	// ends it.
+	ClaimedAt      *time.Time
+	SentAt         *time.Time
+	FailedAt       *time.Time
+	CancelledAt    *time.Time
+	IdempotencyKey string
+	CreatedBy      string
+	CreatedAt      time.Time
 	// Online: the email carries a link to answer the document online.
 	Online bool
 }
@@ -93,9 +104,15 @@ type Repository interface {
 	List(ctx context.Context, documentID string) ([]Send, error)
 	// Get is one of the document's sends; ErrNotFound when there is none.
 	Get(ctx context.Context, documentID, id string) (*Send, error)
-	// Create stores a send; ID is assigned.
-	Create(ctx context.Context, s *Send) error
-	// Update stores a send's state (sent or cancelled).
+	// Create stores a send; ID is assigned. When the shop already has a
+	// send with s's IdempotencyKey, nothing is stored and that send is
+	// returned instead.
+	Create(ctx context.Context, s *Send) (existing *Send, err error)
+	// Claim takes a planned email whose time has come at now for
+	// sending; nil when it is no longer waiting (taken, sent, cancelled).
+	Claim(ctx context.Context, documentID, id string, now time.Time) (*Send, error)
+	// Update stores how a send ended (sent, failed or cancelled), only
+	// from a state it can end from; ErrNotWaiting otherwise.
 	Update(ctx context.Context, s *Send) error
 	// Due lists, across every shop (ctx bypasses RLS), the planned emails
 	// waiting whose time is at or before now.
@@ -106,7 +123,11 @@ type Repository interface {
 // marked as sent) it is sent now and keeps no email; planned, it waits
 // with its email until its time.
 func New(documentID string, in Request, by string, now time.Time) (*Send, error) {
-	s := &Send{DocumentID: documentID, Method: in.Method, CreatedBy: by, CreatedAt: now, Online: in.Online}
+	key, ok := sendstate.CleanKey(in.IdempotencyKey)
+	if !ok {
+		return nil, ErrKey
+	}
+	s := &Send{DocumentID: documentID, Method: in.Method, IdempotencyKey: key, CreatedBy: by, CreatedAt: now, Online: in.Online}
 	switch in.Method {
 	case Manual:
 		if in.ScheduledFor != nil {
@@ -135,6 +156,9 @@ func New(documentID string, in Request, by string, now time.Time) (*Send, error)
 			s.ScheduledFor, s.Recipients, s.Subject, s.Body = &at, to, subject, strings.TrimSpace(in.Body)
 			return s, nil
 		}
+		// Going now: taken before the email goes, sent once it went.
+		s.ClaimedAt = &now
+		return s, nil
 	default:
 		return nil, ErrMethod
 	}
@@ -168,9 +192,32 @@ func CleanRecipients(in []string) ([]string, error) {
 	return out, nil
 }
 
-// Waiting reports a planned email not sent or cancelled yet.
-func (s Send) Waiting() bool {
-	return s.ScheduledFor != nil && s.SentAt == nil && s.CancelledAt == nil
+// SameAs reports whether a send stored under the same idempotency key is
+// this one asked again: the same document, the same way.
+func (s Send) SameAs(stored Send) bool {
+	return s.DocumentID == stored.DocumentID && s.Method == stored.Method
+}
+
+func (s Send) times() sendstate.Times {
+	return sendstate.Times{Scheduled: s.ScheduledFor, Claimed: s.ClaimedAt, Sent: s.SentAt, Failed: s.FailedAt, Cancelled: s.CancelledAt}
+}
+
+// State is where the send stands at now.
+func (s Send) State(now time.Time) sendstate.State { return sendstate.Of(s.times(), now) }
+
+// Sending reports an email taken for sending that has not ended.
+func (s Send) Sending() bool { return s.times().Sending() }
+
+// Waiting reports a planned email nobody has taken, sent or cancelled.
+func (s Send) Waiting() bool { return s.times().Waiting() }
+
+// Claim takes a waiting email whose time has come at now for sending.
+func (s *Send) Claim(now time.Time) error {
+	if !s.DueAt(now) {
+		return ErrNotWaiting
+	}
+	s.ClaimedAt = &now
+	return nil
 }
 
 // DueAt reports a waiting email whose time has come at now.
@@ -182,6 +229,13 @@ func (s Send) DueAt(now time.Time) bool {
 // longer kept.
 func (s *Send) MarkSent(now time.Time) {
 	s.SentAt = &now
+	s.forget()
+}
+
+// MarkFailed records that the email could not go out; it is not kept
+// and not tried again by itself.
+func (s *Send) MarkFailed(now time.Time) {
+	s.FailedAt = &now
 	s.forget()
 }
 

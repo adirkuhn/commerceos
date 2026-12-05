@@ -1,9 +1,11 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Plus, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
+import { CodedApiError } from '../api/codedApiError'
 import { Dialog } from '../components/common/Dialog'
+import { newSendKey } from './sendOnce'
 
 export type DocumentSendMethod = 'email' | 'manual'
 
@@ -15,6 +17,9 @@ export interface DocumentSendRequest {
   body?: string
   // Send the email then instead of now.
   scheduled_for?: string | null
+  // One user action sends once: a repeat (a double click, a retry after
+  // the connection dropped) gets the first send back.
+  idempotency_key?: string
 }
 
 // The email the form starts from: to whom, its words, and (when its text
@@ -78,6 +83,9 @@ export function DocumentSendForm({ title, initialTo, load, fallback, method: ini
   const [at, setAt] = useState(inAnHour)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // This send's key: kept while its outcome is unknown (the connection
+  // dropped), new once the server answered with a refusal or a failure.
+  const key = useRef(newSendKey())
 
   useEffect(() => {
     let live = true
@@ -101,13 +109,16 @@ export function DocumentSendForm({ title, initialTo, load, fallback, method: ini
 
   async function submit(e: FormEvent) {
     e.preventDefault()
+    if (busy) return
     setBusy(true)
     setError('')
+    const idempotency_key = key.current
     try {
       await onSubmit(method === 'manual'
-        ? { method }
-        : { method, recipients: to.map(x => x.trim()).filter(Boolean), subject, body, scheduled_for: later ? new Date(at).toISOString() : null })
+        ? { method, idempotency_key }
+        : { method, recipients: to.map(x => x.trim()).filter(Boolean), subject, body, scheduled_for: later ? new Date(at).toISOString() : null, idempotency_key })
     } catch (err) {
+      if (err instanceof CodedApiError) key.current = newSendKey()
       setError(apiErrorText(err) ?? failedText ?? t('sendForm.failed'))
     } finally {
       setBusy(false)

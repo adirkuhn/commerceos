@@ -90,7 +90,11 @@ type Job struct {
 
 type JobRepository interface {
 	ListAll(ctx context.Context) ([]Job, error)
-	ListDue(ctx context.Context, now time.Time) ([]Job, error)
+	// ClaimDue takes the enabled jobs due at now for running: each one's
+	// NextRunAt moves an interval ahead in the same statement, so a
+	// second scheduler polling at the same moment does not get it too.
+	// RecordRunResult then sets the real next run.
+	ClaimDue(ctx context.Context, now time.Time) ([]Job, error)
 	FindByKey(ctx context.Context, jobKey string) (*Job, error)
 	// RecordRunResult stamps the outcome of a run that actually happened
 	// (ranAt becomes LastRunAt) and schedules the next one.

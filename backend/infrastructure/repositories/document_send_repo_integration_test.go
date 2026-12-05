@@ -42,8 +42,8 @@ func TestQuoteSendRepo_Integration(t *testing.T) {
 
 	inA(func(ctx context.Context) error {
 		manual.TenantID, planned.TenantID = tenantA, tenantA
-		require.NoError(t, repo.Create(ctx, manual))
-		require.NoError(t, repo.Create(ctx, planned))
+		mustCreateDocSend(t, ctx, repo, manual)
+		mustCreateDocSend(t, ctx, repo, planned)
 		require.NotEmpty(t, planned.ID)
 
 		list, err := repo.List(ctx, qA.ID)
@@ -73,7 +73,7 @@ func TestQuoteSendRepo_Integration(t *testing.T) {
 	})
 	require.NoError(t, tenant.WithTenant(ctxB, db, func(ctx context.Context) error {
 		plannedB.TenantID = tenantB
-		require.NoError(t, repo.Create(ctx, plannedB))
+		mustCreateDocSend(t, ctx, repo, plannedB)
 		list, err := repo.List(ctx, qA.ID)
 		require.NoError(t, err)
 		assert.Empty(t, list, "another shop's sends are invisible")
@@ -96,6 +96,13 @@ func TestQuoteSendRepo_Integration(t *testing.T) {
 	assert.Equal(t, []docsend.Due{{TenantID: tenantA, DocumentID: qA.ID, SendID: planned.ID}}, due, "only what is due by now")
 
 	inA(func(ctx context.Context) error {
+		claimed, err := repo.Claim(ctx, qA.ID, planned.ID, at)
+		require.NoError(t, err)
+		require.NotNil(t, claimed, "due, so taken")
+		again, err := repo.Claim(ctx, qA.ID, planned.ID, at)
+		require.NoError(t, err)
+		assert.Nil(t, again, "taken once")
+		planned = claimed
 		planned.MarkSent(at)
 		require.NoError(t, repo.Update(ctx, planned))
 		got, err := repo.Get(ctx, qA.ID, planned.ID)
@@ -109,7 +116,20 @@ func TestQuoteSendRepo_Integration(t *testing.T) {
 
 		missing := *planned
 		missing.ID = "00000000-0000-4000-8000-000000000000"
-		assert.ErrorIs(t, repo.Update(ctx, &missing), docsend.ErrNotFound)
+		assert.ErrorIs(t, repo.Update(ctx, &missing), docsend.ErrNotWaiting)
+
+		// The same action asked again gets its first send back.
+		keyed, err := docsend.New(qA.ID, docsend.Request{Method: docsend.Manual, IdempotencyKey: "run-1:" + qA.ID}, "", at)
+		require.NoError(t, err)
+		keyed.TenantID = tenantA
+		mustCreateDocSend(t, ctx, repo, keyed)
+		repeat := *keyed
+		repeat.ID = ""
+		prev, err := repo.Create(ctx, &repeat)
+		require.NoError(t, err)
+		require.NotNil(t, prev)
+		assert.Equal(t, keyed.ID, prev.ID)
+		assert.Empty(t, repeat.ID, "nothing new kept")
 		return nil
 	})
 	assert.Error(t, tenant.WithTenant(ctxA, db, func(ctx context.Context) error {
@@ -144,7 +164,7 @@ func TestSalesOrderSendRepo_Integration(t *testing.T) {
 
 	require.NoError(t, tenant.WithTenant(ctx, app, func(ctx context.Context) error {
 		planned.TenantID = tenant.IDFromContext(ctx)
-		require.NoError(t, repo.Create(ctx, planned))
+		mustCreateDocSend(t, ctx, repo, planned)
 		list, err := repo.List(ctx, orderID)
 		require.NoError(t, err)
 		require.Len(t, list, 1)
@@ -158,4 +178,12 @@ func TestSalesOrderSendRepo_Integration(t *testing.T) {
 		assert.Empty(t, got.Recipients)
 		return nil
 	}))
+}
+
+func mustCreateDocSend(t *testing.T, ctx context.Context, repo *repositories.DocumentSendRepo, s *docsend.Send) {
+	t.Helper()
+	prev, err := repo.Create(ctx, s)
+	require.NoError(t, err)
+	require.Nil(t, prev, "a new send")
+	require.NotEmpty(t, s.ID)
 }

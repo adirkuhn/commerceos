@@ -65,6 +65,8 @@ type syncRunRecorder interface {
 // runDueJobs polls domain/scheduler's global cron-job registry (see
 // migration 085_scheduled_jobs.sql) the same way runDue above polls
 // SyncSchedule -- a system-level, cross-tenant query under SuperAdmin.
+// Due jobs are claimed, not just listed, so two scheduler instances never
+// run the same job at once.
 // Each due job is dispatched through the exact same RunJobNowUseCase a
 // super_admin's manual "run now" on the admin page uses, so "last run"
 // stays accurate and consistent regardless of which path actually
@@ -76,7 +78,7 @@ func runDueJobs(ctx context.Context, db *gorm.DB, jobRepo schedulerDomain.JobRep
 	var due []schedulerDomain.Job
 	err := tenant.WithTenant(adminCtx, db, func(ctx context.Context) error {
 		var err error
-		due, err = jobRepo.ListDue(ctx, time.Now())
+		due, err = jobRepo.ClaimDue(ctx, time.Now())
 		return err
 	})
 	if err != nil {

@@ -111,9 +111,9 @@ func SendError(c *gin.Context, err error) (handled bool) {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	case errors.Is(err, docsend.ErrMethod), errors.Is(err, docsend.ErrNoRecipient), errors.Is(err, docsend.ErrInvalidRecipient),
 		errors.Is(err, docsend.ErrTooManyRecipients), errors.Is(err, docsend.ErrSubject), errors.Is(err, docsend.ErrMessageTooLong),
-		errors.Is(err, docsend.ErrTime), errors.Is(err, docsend.ErrOnlineByEmail):
+		errors.Is(err, docsend.ErrTime), errors.Is(err, docsend.ErrOnlineByEmail), errors.Is(err, docsend.ErrKey):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
-	case errors.Is(err, docsend.ErrNotWaiting):
+	case errors.Is(err, docsend.ErrNotWaiting), errors.Is(err, docsend.ErrKeyReused):
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
 	case errors.Is(err, docsend.ErrNotFound):
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)

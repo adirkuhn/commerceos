@@ -120,9 +120,14 @@ func (r *renderer) RenderPNG(d documents.Document, l layouts.Layout) ([]byte, er
 type mailer struct {
 	sent []messaging.Message
 	err  error
+	// before runs as each email goes out.
+	before func()
 }
 
 func (m *mailer) Send(_ context.Context, msg messaging.Message) error {
+	if m.before != nil {
+		m.before()
+	}
 	m.sent = append(m.sent, msg)
 	return m.err
 }

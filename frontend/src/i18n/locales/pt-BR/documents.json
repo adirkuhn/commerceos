@@ -152,6 +152,9 @@
     "planned": "Agendado para {{when}} para {{to}}",
     "cancelled": "E-mail agendado cancelado {{when}}",
     "cancel": "Cancelar",
-    "cancelFailed": "Não foi possível cancelar o e-mail agendado."
+    "cancelFailed": "Não foi possível cancelar o e-mail agendado.",
+    "sending": "Enviando agora…",
+    "failed": "O e-mail falhou {{when}}. Envie de novo.",
+    "unknown": "Não é certo que foi enviado ({{when}}). Confirme com o cliente antes de enviar de novo."
   }
 }

@@ -208,7 +208,7 @@ describe('InvoiceView documents', () => {
 
   it('emails the invoice to several addresses, the workflow email filled in for the preview', async () => {
     vi.mocked(api.sendInvoice).mockResolvedValue({ id: 's-1', method: 'email', attach_ubl: true, scheduled_for: null, sent_at: '2026-11-26T10:00:00Z',
-      cancelled_at: null, waiting: false, created_at: '2026-11-26T10:00:00Z' })
+      failed_at: null, cancelled_at: null, state: 'sent' as const, waiting: false, created_at: '2026-11-26T10:00:00Z' })
     renderAt(<InvoiceView {...props()} invoice={issued()} />, '/invoices/:id', '/invoices/inv-1')
 
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
@@ -227,7 +227,7 @@ describe('InvoiceView documents', () => {
 
     await waitFor(() => expect(api.sendInvoice).toHaveBeenCalledWith('t', 'inv-1', {
       method: 'email', recipients: ['jan@example.com', 'boss@example.com'], subject: 'Factuur {invoice_number}',
-      body: 'Hallo {customer}, graag {amount}.', attach_ubl: true, scheduled_for: null,
+      body: 'Hallo {customer}, graag {amount}.', attach_ubl: true, scheduled_for: null, idempotency_key: expect.any(String),
     }))
     expect(await screen.findByRole('status')).toHaveTextContent('Sent')
     expect(api.listInvoiceSends).toHaveBeenCalledTimes(2)
@@ -235,7 +235,7 @@ describe('InvoiceView documents', () => {
 
   it('plans the email for later', async () => {
     vi.mocked(api.sendInvoice).mockResolvedValue({ id: 's-2', method: 'email', attach_ubl: false, scheduled_for: '2026-11-27T08:00:00Z', sent_at: null,
-      cancelled_at: null, waiting: true, created_at: '2026-11-26T10:00:00Z' })
+      failed_at: null, cancelled_at: null, state: 'planned' as const, waiting: true, created_at: '2026-11-26T10:00:00Z' })
     renderAt(<InvoiceView {...props()} invoice={issued()} />, '/invoices/:id', '/invoices/inv-1')
 
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
@@ -256,7 +256,7 @@ describe('InvoiceView documents', () => {
 
   it('marks the invoice as sent', async () => {
     vi.mocked(api.sendInvoice).mockResolvedValue({ id: 's-3', method: 'manual', attach_ubl: false, scheduled_for: null, sent_at: '2026-11-26T10:00:00Z',
-      cancelled_at: null, waiting: false, created_at: '2026-11-26T10:00:00Z' })
+      failed_at: null, cancelled_at: null, state: 'sent' as const, waiting: false, created_at: '2026-11-26T10:00:00Z' })
     renderAt(<InvoiceView {...props()} invoice={issued()} />, '/invoices/:id', '/invoices/inv-1')
 
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
@@ -265,17 +265,17 @@ describe('InvoiceView documents', () => {
     expect(within(dialog).queryByLabelText('Subject')).not.toBeInTheDocument()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Mark as sent' }))
 
-    await waitFor(() => expect(api.sendInvoice).toHaveBeenCalledWith('t', 'inv-1', { method: 'manual' }))
+    await waitFor(() => expect(api.sendInvoice).toHaveBeenCalledWith('t', 'inv-1', { method: 'manual', idempotency_key: expect.any(String) }))
   })
 
   it('lists how it was sent and cancels a planned email', async () => {
     vi.mocked(api.listInvoiceSends).mockResolvedValue([
-      { id: 's-1', method: 'manual', attach_ubl: false, scheduled_for: null, sent_at: '2026-11-20T10:00:00Z', cancelled_at: null, waiting: false, created_at: '2026-11-20T10:00:00Z' },
-      { id: 's-2', method: 'email', attach_ubl: false, scheduled_for: '2026-11-27T08:00:00Z', sent_at: null, cancelled_at: null, waiting: true,
+      { id: 's-1', method: 'manual', attach_ubl: false, scheduled_for: null, sent_at: '2026-11-20T10:00:00Z', failed_at: null, cancelled_at: null, state: 'sent' as const, waiting: false, created_at: '2026-11-20T10:00:00Z' },
+      { id: 's-2', method: 'email', attach_ubl: false, scheduled_for: '2026-11-27T08:00:00Z', sent_at: null, failed_at: null, cancelled_at: null, state: 'planned' as const, waiting: true,
         recipients: ['jan@example.com'], created_at: '2026-11-26T09:00:00Z' },
     ])
     vi.mocked(api.cancelInvoiceSend).mockResolvedValue({ id: 's-2', method: 'email', attach_ubl: false, scheduled_for: '2026-11-27T08:00:00Z', sent_at: null,
-      cancelled_at: '2026-11-26T10:00:00Z', waiting: false, created_at: '2026-11-26T09:00:00Z' })
+      failed_at: null, cancelled_at: '2026-11-26T10:00:00Z', state: 'cancelled' as const, waiting: false, created_at: '2026-11-26T09:00:00Z' })
     renderAt(<InvoiceView {...props()} invoice={issued()} />, '/invoices/:id', '/invoices/inv-1')
 
     const card = await screen.findByRole('region', { name: 'Sending' })

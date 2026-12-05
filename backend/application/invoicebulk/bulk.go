@@ -14,6 +14,7 @@ import (
 	appdocuments "github.com/adirkuhn/commerceos/application/documents"
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/domain/sendstate"
 )
 
 type (
@@ -53,6 +54,9 @@ func (s *Service) WithClock(now func() time.Time) *Service {
 type SendInput struct {
 	AttachUBL   bool
 	IssueDrafts bool
+	// Key is the run's idempotency key: a repeat of the same run sends
+	// each invoice once. Optional.
+	Key string
 }
 
 // Send emails each invoice to the address it is billed to, with its
@@ -71,18 +75,19 @@ func (s *Service) Send(ctx context.Context, ids []string, in SendInput) ([]invoi
 			return invoices.ErrBulkNoEmail
 		}
 		_, err = s.docs.SendIssued(ctx, id, invoices.SendRequest{Method: invoices.SendEmail, Recipients: email.To,
-			Subject: email.Subject, Body: email.Body, AttachUBL: in.AttachUBL})
+			Subject: email.Subject, Body: email.Body, AttachUBL: in.AttachUBL, IdempotencyKey: sendstate.KeyFor(in.Key, id)})
 		return err
 	})
 }
 
-// MarkSent records each invoice as sent by the shop itself.
-func (s *Service) MarkSent(ctx context.Context, ids []string, issueDrafts bool) ([]invoices.BulkOutcome, error) {
+// MarkSent records each invoice as sent by the shop itself; key is the
+// run's idempotency key (optional).
+func (s *Service) MarkSent(ctx context.Context, ids []string, issueDrafts bool, key string) ([]invoices.BulkOutcome, error) {
 	return s.each(ids, func(id string) error {
 		if err := s.issueIfDraft(ctx, id, issueDrafts); err != nil {
 			return err
 		}
-		_, err := s.docs.SendIssued(ctx, id, invoices.SendRequest{Method: invoices.SendManual})
+		_, err := s.docs.SendIssued(ctx, id, invoices.SendRequest{Method: invoices.SendManual, IdempotencyKey: sendstate.KeyFor(key, id)})
 		return err
 	})
 }

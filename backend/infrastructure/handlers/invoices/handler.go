@@ -474,7 +474,7 @@ func fail(c *gin.Context, err error) {
 		errors.Is(err, invoices.ErrCreditOfCreditNote), errors.Is(err, invoices.ErrNothingToCredit),
 		errors.Is(err, invoices.ErrExternalNumberTaken), errors.Is(err, invoices.ErrExternalPaid), errors.Is(err, invoices.ErrNumberTaken),
 		errors.Is(err, invoices.ErrNotExternal), errors.Is(err, invoices.ErrExternalNotHere), errors.Is(err, invoices.ErrNotOverdue),
-		errors.Is(err, invoices.ErrSendNotWaiting):
+		errors.Is(err, invoices.ErrSendNotWaiting), errors.Is(err, invoices.ErrSendKeyReused):
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
 	case errors.Is(err, invoices.ErrNoLines), errors.Is(err, invoices.ErrLineVATMissing),
 		errors.Is(err, invoices.ErrLineDescriptionMissing), errors.Is(err, invoices.ErrLineQuantityZero),
@@ -488,7 +488,7 @@ func fail(c *gin.Context, err error) {
 		errors.Is(err, workflows.ErrNotFound),
 		errors.Is(err, invoices.ErrSendMethod), errors.Is(err, invoices.ErrSendNoRecipient), errors.Is(err, invoices.ErrSendInvalidRecipient),
 		errors.Is(err, invoices.ErrSendTooManyRecipients), errors.Is(err, invoices.ErrSendSubject), errors.Is(err, invoices.ErrSendMessageTooLong),
-		errors.Is(err, invoices.ErrSendTime), errors.Is(err, invoices.ErrBulkEmpty), errors.Is(err, invoices.ErrBulkTooMany),
+		errors.Is(err, invoices.ErrSendTime), errors.Is(err, invoices.ErrSendKey), errors.Is(err, invoices.ErrBulkEmpty), errors.Is(err, invoices.ErrBulkTooMany),
 		errors.Is(err, invoices.ErrBulkNoPDF):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	default:

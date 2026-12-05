@@ -4,9 +4,12 @@ package repositories_test
 
 import (
 	"context"
+	"slices"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
@@ -49,11 +52,57 @@ func TestScheduledJobRepo_Integration_SeededRowsRoundTripAndRunNowWorks(t *testi
 		require.NoError(t, err)
 		require.WithinDuration(t, time.Now(), triggered.NextRunAt, 5*time.Second)
 
-		due, err := repo.ListDue(ctx, time.Now().Add(time.Hour))
-		require.NoError(t, err)
-		require.NotEmpty(t, due, "next_run_at was just pulled to now, well within an hour from now")
-
 		return nil
 	})
 	require.NoError(t, err)
+}
+
+// TestScheduledJobRepo_Integration_TwoSchedulersClaimAJobOnce: two
+// schedulers polling at the same moment never both get the same due job,
+// and a claimed job is not due again until its interval passed.
+func TestScheduledJobRepo_Integration_TwoSchedulersClaimAJobOnce(t *testing.T) {
+	db := newIntegrationDB(t)
+	adminCtx := tenant.WithSuperAdmin(context.Background())
+	repo := repositories.NewScheduledJobRepo(db)
+	require.NoError(t, tenant.WithTenant(adminCtx, db, func(ctx context.Context) error {
+		return repo.TriggerNow(ctx, "expired_batches")
+	}))
+	now := time.Now().Add(time.Second)
+
+	claims := make(chan []string, 2)
+	var wg sync.WaitGroup
+	for range 2 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			var keys []string
+			err := tenant.WithTenant(adminCtx, db, func(ctx context.Context) error {
+				jobs, err := repo.ClaimDue(ctx, now)
+				for _, j := range jobs {
+					keys = append(keys, j.JobKey)
+				}
+				return err
+			})
+			assert.NoError(t, err)
+			claims <- keys
+		}()
+	}
+	wg.Wait()
+	close(claims)
+
+	got := 0
+	for keys := range claims {
+		if slices.Contains(keys, "expired_batches") {
+			got++
+		}
+	}
+	assert.Equal(t, 1, got, "claimed by exactly one scheduler")
+
+	require.NoError(t, tenant.WithTenant(adminCtx, db, func(ctx context.Context) error {
+		again, err := repo.ClaimDue(ctx, now)
+		for _, j := range again {
+			assert.NotEqual(t, "expired_batches", j.JobKey, "not due again within its interval")
+		}
+		return err
+	}))
 }

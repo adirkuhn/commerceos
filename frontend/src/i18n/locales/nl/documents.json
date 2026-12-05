@@ -152,6 +152,9 @@
     "planned": "Ingepland voor {{when}} naar {{to}}",
     "cancelled": "Geplande e-mail geannuleerd {{when}}",
     "cancel": "Annuleren",
-    "cancelFailed": "De geplande e-mail kon niet worden geannuleerd."
+    "cancelFailed": "De geplande e-mail kon niet worden geannuleerd.",
+    "sending": "Wordt nu verstuurd…",
+    "failed": "E-mail mislukt {{when}}. Verstuur hem opnieuw.",
+    "unknown": "Niet zeker of hij verstuurd is ({{when}}). Vraag het de klant voordat je opnieuw verstuurt."
   }
 }

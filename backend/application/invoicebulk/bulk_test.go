@@ -117,13 +117,13 @@ func TestSend_EmailsEachWithItsWorkflowEmail(t *testing.T) {
 	f := newFake(invoice("1", invoices.Issued), invoice("2", invoices.Issued), external)
 	f.emails["1"] = []string{"billing@example.com"}
 
-	out, err := service(f).Send(context.Background(), []string{"1", "2", "3"}, invoicebulk.SendInput{AttachUBL: true})
+	out, err := service(f).Send(context.Background(), []string{"1", "2", "3"}, invoicebulk.SendInput{AttachUBL: true, Key: "run-1"})
 
 	require.NoError(t, err)
 	assert.Equal(t, map[string]string{"1": "", "2": "INVOICE_BULK_NO_EMAIL", "3": "INVOICE_EXTERNAL_NOT_HERE"}, codes(out))
 	require.Len(t, f.sent, 1)
 	assert.Equal(t, invoices.SendRequest{Method: invoices.SendEmail, Recipients: []string{"billing@example.com"},
-		Subject: "Invoice {invoice_number}", Body: "Hello", AttachUBL: true}, f.sent[0])
+		Subject: "Invoice {invoice_number}", Body: "Hello", AttachUBL: true, IdempotencyKey: "run-1:1"}, f.sent[0], "one run, one key per invoice")
 }
 
 func TestSend_DraftsOnlyWhenAsked(t *testing.T) {
@@ -144,7 +144,7 @@ func TestSend_DraftsOnlyWhenAsked(t *testing.T) {
 func TestMarkSent(t *testing.T) {
 	f := newFake(invoice("1", invoices.Issued), invoice("2", invoices.Draft))
 
-	out, err := service(f).MarkSent(context.Background(), []string{"1", "2", "nope"}, true)
+	out, err := service(f).MarkSent(context.Background(), []string{"1", "2", "nope"}, true, "")
 
 	require.NoError(t, err)
 	assert.Equal(t, map[string]string{"1": "", "2": "", "nope": "INVOICE_NOT_FOUND"}, codes(out))

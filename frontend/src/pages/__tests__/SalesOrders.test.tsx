@@ -1176,7 +1176,7 @@ describe('Sales order detail page', () => {
     vi.mocked(omsApi.listSalesOrders).mockResolvedValue({ salesOrders: [salesOrder()], total: 1 })
     vi.mocked(omsApi.getSalesOrder).mockResolvedValue(detail())
     vi.mocked(omsApi.salesOrderPdf).mockResolvedValue(new Blob(['%PDF']))
-    vi.mocked(omsApi.sendSalesOrder).mockResolvedValue({ id: 's-1', method: 'email', scheduled_for: null, sent_at: '2026-12-02T10:00:00Z', cancelled_at: null, waiting: false, created_at: '2026-12-02T10:00:00Z' })
+    vi.mocked(omsApi.sendSalesOrder).mockResolvedValue({ id: 's-1', method: 'email', scheduled_for: null, sent_at: '2026-12-02T10:00:00Z', failed_at: null, cancelled_at: null, state: 'sent' as const, waiting: false, created_at: '2026-12-02T10:00:00Z' })
     const tab = { location: { href: '' }, close: vi.fn() }
     const open = vi.spyOn(window, 'open').mockReturnValue(tab as never)
     URL.createObjectURL = vi.fn(() => 'blob:order')

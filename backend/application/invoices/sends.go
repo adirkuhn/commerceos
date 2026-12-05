@@ -1,5 +1,7 @@
 package invoices
 
+//events:none claiming a planned email for sending is send bookkeeping; how it ends raises invoices.invoice.sent (FinishSend)
+
 import (
 	"context"
 	"fmt"
@@ -48,32 +50,61 @@ func (s *Service) Send(ctx context.Context, invoiceID, id string) (*invoices.Sen
 	return out, nil
 }
 
-// RecordSend keeps a new send of an invoice of the shop in ctx and
-// announces it: sent, or planned for later (never to whom).
-func (s *Service) RecordSend(ctx context.Context, snd *invoices.Send) error {
+// RecordSend keeps a new send of an invoice of the shop in ctx, before
+// any email goes, and announces it when it is already decided: sent
+// (marked as sent by the shop) or planned for later (never to whom). An
+// email going now is only claimed here; FinishSend tells how it ended.
+//
+// When the shop already sent with snd's idempotency key, nothing is
+// kept and that first send is returned; the key used for another
+// invoice is refused.
+func (s *Service) RecordSend(ctx context.Context, snd *invoices.Send) (*invoices.Send, error) {
+	var prev *invoices.Send
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
 		inv, err := s.repo.Get(ctx, snd.InvoiceID)
 		if err != nil {
 			return err
 		}
 		snd.TenantID = tenant.IDFromContext(ctx)
-		if err := s.sends.Create(ctx, snd); err != nil {
+		if prev, err = s.sends.Create(ctx, snd); err != nil || prev != nil {
 			return err
 		}
-		if snd.Waiting() {
+		switch {
+		case snd.Waiting():
 			return eventrecord.Record(ctx, s.outbox, events.InvoiceSendScheduled, inv.ID,
 				eventrecord.Data{"number": inv.Number, "attach_ubl": snd.AttachUBL})
+		case snd.SentAt != nil:
+			return recordSent(ctx, s.outbox, inv.ID, inv.Number, *snd)
 		}
-		return recordSent(ctx, s.outbox, inv.ID, inv.Number, *snd)
+		return nil
 	})
 	if err != nil {
-		return fmt.Errorf("recordSend: %w", err)
+		return nil, fmt.Errorf("recordSend: %w", err)
 	}
-	return nil
+	if prev != nil && !snd.SameAs(*prev) {
+		return nil, fmt.Errorf("recordSend: %w", invoices.ErrSendKeyReused)
+	}
+	return prev, nil
 }
 
-// FinishSend stores that a planned email went out or was cancelled, and
-// announces which.
+// ClaimSend takes a planned email of an invoice whose time has come at
+// now for sending; nil when it is no longer waiting (another run took
+// it, or it was sent or cancelled).
+func (s *Service) ClaimSend(ctx context.Context, invoiceID, id string, now time.Time) (*invoices.Send, error) {
+	var out *invoices.Send
+	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
+		var err error
+		out, err = s.sends.Claim(ctx, invoiceID, id, now)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("claimSend: %w", err)
+	}
+	return out, nil
+}
+
+// FinishSend stores how a send ended -- its email went out, failed, or
+// (planned) was cancelled -- and announces a sent or cancelled one.
 func (s *Service) FinishSend(ctx context.Context, snd *invoices.Send) error {
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
 		inv, err := s.repo.Get(ctx, snd.InvoiceID)
@@ -83,10 +114,13 @@ func (s *Service) FinishSend(ctx context.Context, snd *invoices.Send) error {
 		if err := s.sends.Update(ctx, snd); err != nil {
 			return err
 		}
-		if snd.CancelledAt != nil {
+		switch {
+		case snd.CancelledAt != nil:
 			return eventrecord.Record(ctx, s.outbox, events.InvoiceSendCancelled, inv.ID, eventrecord.Data{"number": inv.Number})
+		case snd.SentAt != nil:
+			return recordSent(ctx, s.outbox, inv.ID, inv.Number, *snd)
 		}
-		return recordSent(ctx, s.outbox, inv.ID, inv.Number, *snd)
+		return nil
 	})
 	if err != nil {
 		return fmt.Errorf("finishSend: %w", err)

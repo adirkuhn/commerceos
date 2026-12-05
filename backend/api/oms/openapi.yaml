@@ -2041,17 +2041,23 @@ components:
         subject: { type: string, maxLength: 200 }
         body: { type: string, maxLength: 10000, description: Plain text; blank lines start a new paragraph. }
         scheduled_for: { type: string, format: date-time, nullable: true, description: Send the email then instead of now (within a year). }
+        idempotency_key: { type: string, minLength: 1, maxLength: 100, description: "One user action (a click, a bulk run) sends once: a repeat with the same key gets the first send back instead of a second email; the key used for something else is 409 DOCUMENT_SEND_KEY_REUSED. Printable characters without spaces." }
 
     OrderSend:
       type: object
-      required: [id, method, scheduled_for, sent_at, cancelled_at, waiting, created_at]
+      required: [id, method, scheduled_for, sent_at, failed_at, cancelled_at, waiting, state, created_at]
       properties:
         id: { type: string }
         method: { type: string, enum: [email, manual] }
         scheduled_for: { type: string, format: date-time, nullable: true }
         sent_at: { type: string, format: date-time, nullable: true }
         cancelled_at: { type: string, format: date-time, nullable: true }
-        waiting: { type: boolean, description: A planned email not sent or cancelled yet. }
+        waiting: { type: boolean, description: A planned email nobody has taken, sent or cancelled yet. }
+        state:
+          type: string
+          enum: [planned, sending, unknown, sent, failed, cancelled]
+          description: "planned waits for its time; sending is going out now; unknown was taken for sending 15 minutes ago and never ended -- it may or may not have gone, and is never sent again by itself (check before sending again); failed did not go; sent; cancelled."
+        failed_at: { type: string, format: date-time, nullable: true, description: When the email could not go out. }
         recipients:
           type: array
           items: { type: string }
@@ -2096,6 +2102,7 @@ components:
         ids:
           type: array
           items: { type: string }
+        idempotency_key: { type: string, minLength: 1, maxLength: 100, description: "send and mark-sent: one bulk run sends each document once; a repeat with the same key reports the documents already handled as done." }
 
     OrderBulkOutcome:
       type: object

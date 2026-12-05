@@ -21,6 +21,7 @@ type shop struct {
 	quotes  map[string]*quotes.Quote
 	emails  map[string][]string
 	sent    []string
+	keys    []string
 	deleted []string
 	next    int64
 }
@@ -80,6 +81,7 @@ func (d docs) SendDocument(_ context.Context, _ appdocuments.SendKind, id string
 		return nil, quotes.ErrQuoteIsDraft
 	}
 	d.s.sent = append(d.s.sent, id+":"+string(in.Method)+":"+in.Subject)
+	d.s.keys = append(d.s.keys, in.IdempotencyKey)
 	return &docsend.Send{DocumentID: id}, nil
 }
 
@@ -106,18 +108,19 @@ func codes(out []bulk.Outcome) map[string]string {
 func TestSend_FinalisesDraftsAndSkipsWhoHasNoAddress(t *testing.T) {
 	s := newShop()
 
-	out, err := service(s).Send(context.Background(), []string{"draft", "final", "bare", "gone"}, true)
+	out, err := service(s).Send(context.Background(), []string{"draft", "final", "bare", "gone"}, true, "run-1")
 
 	require.NoError(t, err)
 	assert.Equal(t, map[string]string{"draft": "", "final": "", "bare": "BULK_NO_EMAIL", "gone": "QUOTE_NOT_FOUND"}, codes(out))
 	assert.Equal(t, []string{"draft:email:Quote draft", "final:email:Quote final"}, s.sent)
+	assert.Equal(t, []string{"run-1:draft", "run-1:final"}, s.keys, "one run, one key per quote")
 	assert.Equal(t, int64(10), s.quotes["draft"].Number, "made final first")
 }
 
 func TestSend_WithoutFinalisingADraftIsReported(t *testing.T) {
 	s := newShop()
 
-	out, err := service(s).Send(context.Background(), []string{"draft"}, false)
+	out, err := service(s).Send(context.Background(), []string{"draft"}, false, "")
 
 	require.NoError(t, err)
 	assert.Equal(t, "QUOTE_IS_DRAFT", out[0].Code())
@@ -127,7 +130,7 @@ func TestSend_WithoutFinalisingADraftIsReported(t *testing.T) {
 func TestMarkSent(t *testing.T) {
 	s := newShop()
 
-	out, err := service(s).MarkSent(context.Background(), []string{"bare", "draft"}, true)
+	out, err := service(s).MarkSent(context.Background(), []string{"bare", "draft"}, true, "")
 
 	require.NoError(t, err)
 	assert.True(t, out[0].OK() && out[1].OK())
@@ -169,7 +172,7 @@ func TestPDFs(t *testing.T) {
 }
 
 func TestEmptySelectionIsRefused(t *testing.T) {
-	_, err := service(newShop()).Send(context.Background(), nil, true)
+	_, err := service(newShop()).Send(context.Background(), nil, true, "")
 	assert.ErrorIs(t, err, bulk.ErrEmpty)
 	_, _, err = service(newShop()).PDFs(context.Background(), []string{" "})
 	assert.ErrorIs(t, err, bulk.ErrEmpty)

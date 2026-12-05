@@ -2,6 +2,8 @@ package documents_test
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -10,6 +12,7 @@ import (
 
 	appdocuments "github.com/adirkuhn/commerceos/application/documents"
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/domain/sendstate"
 	"github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/domain/vat"
 	"github.com/adirkuhn/commerceos/domain/workflows"
@@ -40,18 +43,43 @@ func (b *sendBook) Send(_ context.Context, invoiceID, id string) (*invoices.Send
 	return nil, invoices.ErrSendNotFound
 }
 
-func (b *sendBook) RecordSend(_ context.Context, s *invoices.Send) error {
-	s.ID = "send-" + time.Now().Format("150405.000000")
+// RecordSend keeps a send, or returns the one kept under its key.
+func (b *sendBook) RecordSend(_ context.Context, s *invoices.Send) (*invoices.Send, error) {
+	for _, prev := range b.byID {
+		if s.IdempotencyKey != "" && prev.IdempotencyKey == s.IdempotencyKey {
+			c := *prev
+			if !s.SameAs(c) {
+				return nil, invoices.ErrSendKeyReused
+			}
+			return &c, nil
+		}
+	}
+	s.ID = fmt.Sprint("send-", len(b.created)+1)
 	b.created = append(b.created, *s)
 	if b.byID == nil {
 		b.byID = map[string]*invoices.Send{}
 	}
 	c := *s
 	b.byID[s.ID] = &c
-	return nil
+	return nil, nil
 }
 
+// ClaimSend takes a due, waiting send, as the table's conditional update.
+func (b *sendBook) ClaimSend(_ context.Context, invoiceID, id string, now time.Time) (*invoices.Send, error) {
+	s, ok := b.byID[id]
+	if !ok || s.InvoiceID != invoiceID || s.Claim(now) != nil {
+		return nil, nil
+	}
+	c := *s
+	return &c, nil
+}
+
+// FinishSend stores how an open send ended, as the table's conditional update.
 func (b *sendBook) FinishSend(_ context.Context, s *invoices.Send) error {
+	cur, ok := b.byID[s.ID]
+	if !ok || cur.SentAt != nil || cur.FailedAt != nil || cur.CancelledAt != nil || (s.CancelledAt != nil && cur.ClaimedAt != nil) {
+		return invoices.ErrSendNotWaiting
+	}
 	b.finished = append(b.finished, *s)
 	c := *s
 	b.byID[s.ID] = &c
@@ -100,6 +128,78 @@ func TestSendIssued_emailsEachAddressFilledInWithPDFAndUBL(t *testing.T) {
 	require.NotNil(t, snd.SentAt)
 	require.Len(t, f.sends.created, 1)
 	assert.Empty(t, f.sends.created[0].Recipients, "who it went to is not kept")
+}
+
+func TestSendIssued_keptBeforeTheEmailGoes(t *testing.T) {
+	f := setup(t)
+	f.mail.before = func() {
+		require.Len(t, f.sends.created, 1, "the send is kept before its email goes")
+		assert.Equal(t, sendstate.Sending, f.sends.created[0].State(time.Now()))
+	}
+
+	snd, err := f.svc.SendIssued(context.Background(), "inv-1", invoices.SendRequest{Method: invoices.SendEmail,
+		Recipients: []string{"a@example.com"}, Subject: "Factuur"})
+
+	require.NoError(t, err)
+	assert.NotNil(t, snd.SentAt)
+	require.Len(t, f.sends.finished, 1)
+	assert.NotNil(t, f.sends.finished[0].SentAt)
+}
+
+func TestSendIssued_sameKeySendsOnce(t *testing.T) {
+	f := setup(t)
+	in := invoices.SendRequest{Method: invoices.SendEmail, Recipients: []string{"a@example.com"}, Subject: "Factuur", IdempotencyKey: "click-1"}
+
+	first, err := f.svc.SendIssued(context.Background(), "inv-1", in)
+	require.NoError(t, err)
+	again, err := f.svc.SendIssued(context.Background(), "inv-1", in)
+
+	require.NoError(t, err)
+	assert.Len(t, f.mail.sent, 1, "a double click emails once")
+	assert.Equal(t, first.ID, again.ID, "the repeat gets the first send back")
+}
+
+func TestSendIssued_keyForAnotherSendRefused(t *testing.T) {
+	f := setup(t)
+	_, err := f.svc.SendIssued(context.Background(), "inv-1", invoices.SendRequest{Method: invoices.SendManual, IdempotencyKey: "k"})
+	require.NoError(t, err)
+
+	_, err = f.svc.SendIssued(context.Background(), "inv-1", invoices.SendRequest{Method: invoices.SendEmail,
+		Recipients: []string{"a@example.com"}, Subject: "Factuur", IdempotencyKey: "k"})
+
+	assert.ErrorIs(t, err, invoices.ErrSendKeyReused)
+	assert.Empty(t, f.mail.sent)
+}
+
+func TestSendIssued_aFailedEmailIsKeptAsFailed(t *testing.T) {
+	f := setup(t)
+	f.mail.err = errors.New("smtp down")
+
+	_, err := f.svc.SendIssued(context.Background(), "inv-1", invoices.SendRequest{Method: invoices.SendEmail,
+		Recipients: []string{"a@example.com"}, Subject: "Factuur"})
+
+	assert.ErrorContains(t, err, "smtp down")
+	require.Len(t, f.sends.finished, 1)
+	assert.NotNil(t, f.sends.finished[0].FailedAt)
+	assert.Nil(t, f.sends.finished[0].SentAt)
+}
+
+func TestSendPlanned_aClaimedEmailCannotBeCancelled(t *testing.T) {
+	now := time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC)
+	f := setup(t, func(d *appdocuments.Deps) { d.Now = func() time.Time { return now } })
+	at := now.Add(time.Hour)
+	snd, err := f.svc.SendIssued(context.Background(), "inv-1", invoices.SendRequest{Method: invoices.SendEmail,
+		Recipients: []string{"a@example.com"}, Subject: "x", ScheduledFor: &at})
+	require.NoError(t, err)
+	now = at
+	f.mail.before = func() {
+		_, err := f.svc.CancelSend(context.Background(), "inv-1", snd.ID)
+		assert.ErrorIs(t, err, invoices.ErrSendNotWaiting, "it is going out")
+	}
+
+	require.NoError(t, f.svc.SendPlanned(context.Background(), "inv-1", snd.ID))
+
+	assert.Len(t, f.mail.sent, 1)
 }
 
 func TestSendIssued_laterSendsNothingNow(t *testing.T) {

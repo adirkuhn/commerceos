@@ -5,6 +5,7 @@ import (
 	"mime"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -22,7 +23,8 @@ func (h *Handler) SendQuote(c *gin.Context, id genquotes.Id) {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 		return
 	}
-	in := docsend.Request{Method: docsend.Method(req.Method), ScheduledFor: req.ScheduledFor, Online: flag(req.Online)}
+	in := docsend.Request{Method: docsend.Method(req.Method), ScheduledFor: req.ScheduledFor, Online: flag(req.Online),
+		IdempotencyKey: str(req.IdempotencyKey)}
 	if req.Recipients != nil {
 		in.Recipients = *req.Recipients
 	}
@@ -90,13 +92,13 @@ func (h *Handler) GetQuoteEmail(c *gin.Context, id genquotes.Id, params genquote
 
 func (h *Handler) BulkSendQuotes(c *gin.Context) {
 	h.runBulk(c, func(in genquotes.QuoteBulkInput) ([]bulk.Outcome, error) {
-		return h.uc.Bulk.Send(c.Request.Context(), in.Ids, flag(in.FinaliseDrafts))
+		return h.uc.Bulk.Send(c.Request.Context(), in.Ids, flag(in.FinaliseDrafts), str(in.IdempotencyKey))
 	})
 }
 
 func (h *Handler) BulkMarkQuotesSent(c *gin.Context) {
 	h.runBulk(c, func(in genquotes.QuoteBulkInput) ([]bulk.Outcome, error) {
-		return h.uc.Bulk.MarkSent(c.Request.Context(), in.Ids, flag(in.FinaliseDrafts))
+		return h.uc.Bulk.MarkSent(c.Request.Context(), in.Ids, flag(in.FinaliseDrafts), str(in.IdempotencyKey))
 	})
 }
 
@@ -173,7 +175,8 @@ func sendFail(c *gin.Context, err error) {
 
 func toGenSend(s docsend.Send) genquotes.QuoteSend {
 	out := genquotes.QuoteSend{Id: s.ID, Method: genquotes.QuoteSendMethod(s.Method), ScheduledFor: s.ScheduledFor, SentAt: s.SentAt,
-		CancelledAt: s.CancelledAt, Waiting: s.Waiting(), CreatedAt: s.CreatedAt, Online: &s.Online}
+		FailedAt: s.FailedAt, CancelledAt: s.CancelledAt, Waiting: s.Waiting(), State: genquotes.QuoteSendState(s.State(time.Now())),
+		CreatedAt: s.CreatedAt, Online: &s.Online}
 	if len(s.Recipients) > 0 {
 		r := s.Recipients
 		out.Recipients = &r
@@ -190,3 +193,10 @@ func logInternal(o bulk.Outcome) {
 }
 
 func flag(b *bool) bool { return b != nil && *b }
+
+func str(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}

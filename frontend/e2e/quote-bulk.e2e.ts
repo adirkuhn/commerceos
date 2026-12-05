@@ -79,7 +79,7 @@ test.describe('quote bulk actions and menus', () => {
 
     const summary = page.getByRole('dialog', { name: '1 quote sent' })
     await expect(summary).toContainText('No email address to send it to.')
-    expect(body).toEqual({ ids: expect.arrayContaining(made), finalise_drafts: true })
+    expect(body).toEqual({ ids: expect.arrayContaining(made), finalise_drafts: true, idempotency_key: expect.any(String) })
   })
 
   test('a draft quote has Send, Download and More; sending makes it final first and opens the form', async ({ page, request }) => {
