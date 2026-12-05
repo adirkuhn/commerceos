@@ -148,6 +148,12 @@ export interface Invoice {
   bill_to: BillTo
   reference: string
   currency: string
+  // In another currency than the shop's: 1 unit of the shop's currency in
+  // this currency. Typed in on a draft (null takes the rate of the issue
+  // date), fixed once issued; null in the shop's own currency.
+  exchange_rate?: string | null
+  // The gross total in the shop's currency at that rate; null without one.
+  gross_in_shop_currency?: number | null
   prices_include_tax: boolean
   language: InvoiceLanguage
   issue_date: string | null

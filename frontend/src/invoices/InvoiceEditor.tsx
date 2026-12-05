@@ -1,3 +1,4 @@
+import { DocumentExchangeRate, ExchangeRateMissing, isRateMissing } from '../fx/DocumentExchangeRate'
 import { useRevenueAccounts } from '../documents/lines/useRevenueAccounts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
@@ -12,7 +13,7 @@ import { listVatCodes } from '../bookkeeping/api'
 import { useVatCodesVersion } from '../bookkeeping/vatCodesVersion'
 import type { VatCode } from '../bookkeeping/types'
 import { useTenantSettings } from '../settings/hooks/useTenantSettings'
-import { createInvoice, deleteInvoice, invoicePdf, issueInvoice, updateInvoice } from './api'
+import { createInvoice, deleteInvoice, invoicePdf, issueInvoice, setInvoiceExchangeRate, updateInvoice } from './api'
 import { openPdf } from '../documents/pdf'
 import { LayoutPicker } from '../layouts/LayoutPicker'
 import { SenderPicker } from '../senders/SenderPicker'
@@ -57,6 +58,7 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
   const revenue = useRevenueAccounts(token)
   const [busy, setBusy] = useState<'issue' | 'delete' | 'pdf' | null>(null)
   const [error, setError] = useState('')
+  const [rateMissing, setRateMissing] = useState(false)
   const currency = invoice?.currency || settings?.default_currency || 'EUR'
   // A credit note is addressed as the invoice it credits; only its lines
   // and details change.
@@ -104,10 +106,12 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
   async function run(kind: 'issue' | 'delete' | 'pdf', action: () => Promise<void>, failed: string) {
     setBusy(kind)
     setError('')
+    setRateMissing(false)
     try {
       await action()
     } catch (e) {
-      setError(apiErrorText(e) ?? failed)
+      if (isRateMissing(e)) setRateMissing(true)
+      else setError(apiErrorText(e) ?? failed)
     } finally {
       setBusy(null)
     }
@@ -194,6 +198,16 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
         <DocumentLayout
           notices={<>
             {error && <p role="alert" className="text-sm text-danger bg-danger/10 rounded-lg px-3 py-2">{error}</p>}
+            {rateMissing && <ExchangeRateMissing currency={currency} />}
+            {invoice && !isCreditNote && (
+              <DocumentExchangeRate shopCurrency={settings?.default_currency ?? null} currency={invoice.currency}
+                rate={invoice.exchange_rate ?? null} grossInShop={invoice.gross_in_shop_currency ?? null} action="issued"
+                onSave={async r => {
+                  const inv = await setInvoiceExchangeRate(token, invoice.id, r)
+                  saved.current = inv
+                  onSaved(inv)
+                }} />
+            )}
             {isCreditNote && (
               <div className="rounded-lg bg-accent/10 px-3 py-2 text-sm text-ink-2">
                 <p className="font-medium text-ink">{t('editor.credits', { number: invoice?.credits_invoice_number })}</p>

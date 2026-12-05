@@ -85,6 +85,12 @@ export function invoiceUbl(token: string, id: string): Promise<Blob> {
 }
 
 /** Picks the layout an invoice prints in, also once issued; null is the shop's default. */
+// setInvoiceExchangeRate types in the rate a draft in another currency is
+// issued at; null takes the rate of its issue date.
+export function setInvoiceExchangeRate(token: string, id: string, rate: string | null): Promise<Invoice> {
+  return codedRequest<Invoice>('PUT', `${base()}/${encodeURIComponent(id)}/exchange-rate`, token, { exchange_rate: rate })
+}
+
 export function setInvoiceLayout(token: string, id: string, layoutId: string | null): Promise<Invoice> {
   return codedRequest<Invoice>('PUT', `${base()}/${encodeURIComponent(id)}/layout`, token, { layout_id: layoutId })
 }

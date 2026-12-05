@@ -20,7 +20,7 @@ import { CodedApiError } from '../../api/codedApiError'
 
 const problem = (over: Partial<PostingProblem> = {}): PostingProblem => ({
   id: 'p1', source_type: 'bank_transaction', source_id: 'tx1', parent_id: 'acc1', label: 'Jan Voorbeeld',
-  code: 'POSTING_FOREIGN_CURRENCY', attempts: 2, first_seen_at: '2026-05-04T09:00:00Z', last_seen_at: '2026-05-06T09:00:00Z', ...over,
+  code: 'POSTING_EXCHANGE_RATE_MISSING', attempts: 2, first_seen_at: '2026-05-04T09:00:00Z', last_seen_at: '2026-05-06T09:00:00Z', ...over,
 })
 
 beforeEach(() => {

@@ -1,3 +1,5 @@
+import { DocumentExchangeRate, ExchangeRateMissing, isRateMissing } from '../fx/DocumentExchangeRate'
+import { useShopCurrency } from '../fx/hooks/useShopCurrency'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Copy, FileUp, Trash2 } from 'lucide-react'
@@ -16,7 +18,7 @@ import { incomingTotals, selfAssessed } from './totals'
 import { listSuppliers } from '../suppliers/api'
 import type { Supplier } from '../suppliers/types'
 import {
-  addIncomingFile, bookIncoming, deleteIncoming, deleteIncomingFile, getIncoming, listIncomingDuplicates, readIncomingAgain, reopenIncoming,
+  addIncomingFile, bookIncoming, setIncomingExchangeRate, deleteIncoming, deleteIncomingFile, getIncoming, listIncomingDuplicates, readIncomingAgain, reopenIncoming,
   supplierFromReading, supplierHints, updateIncoming,
 } from './api'
 import { FieldLabel, unsureRing } from './FieldMark'
@@ -108,6 +110,8 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
   const [doc, setDoc] = useState<IncomingDocument | null>(null)
   const [form, setForm] = useState<Form | null>(null)
   const [error, setError] = useState('')
+  const [rateMissing, setRateMissing] = useState(false)
+  const shopCurrency = useShopCurrency(token)
   const [save, setSave] = useState<SaveState>('idle')
   const [codes, setCodes] = useState<VatCode[]>([])
   const [accounts, setAccounts] = useState<LedgerAccount[]>([])
@@ -229,11 +233,13 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
 
   async function act(run: () => Promise<IncomingDocument | void>) {
     setError('')
+    setRateMissing(false)
     try {
       const d = await run()
       if (d) show(d)
     } catch (e) {
-      setError(apiErrorText(e) ?? '')
+      if (isRateMissing(e)) setRateMissing(true)
+      else setError(apiErrorText(e) ?? '')
     }
   }
 
@@ -304,6 +310,7 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
         </div>
       </header>
       {error && <p role="alert" className="px-5 py-2 text-xs text-danger border-b border-line">{error}</p>}
+      {rateMissing && <div className="px-5 py-2 border-b border-line"><ExchangeRateMissing currency={doc.currency} /></div>}
       {doc.email && <ReceivedEmail email={doc.email} />}
       {dups.length > 0 && (
         <div role="status" className="px-5 py-2 border-b border-line bg-warning/10 text-xs text-ink-2 flex flex-wrap items-center gap-2" data-testid="incoming-duplicates">
@@ -429,6 +436,9 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
                   <div className="flex justify-between font-semibold border-t border-line pt-1"><dt>{t('lines.gross')}</dt><dd className="tabular-nums" data-testid="incoming-gross"><Money minor={live.gross_minor} currency={form.currency} /></dd></div>
                 </dl>
               )}
+              <DocumentExchangeRate shopCurrency={shopCurrency} currency={doc.currency} rate={doc.exchange_rate ?? null}
+                grossInShop={doc.gross_in_shop_currency ?? null} action="booked"
+                onSave={draft ? async r => { show(await setIncomingExchangeRate(token, id, r)) } : undefined} />
               <IncomingPayments token={token} doc={doc} onChange={show} />
               {doc.status === 'booked' && (
                 <BookedAs token={token} sourceType="incoming_document" sourceId={doc.id} currency={doc.currency} version={doc.updated_at} />

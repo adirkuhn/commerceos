@@ -102,6 +102,22 @@
     "saveFailed": "Falha ao salvar o relatório de vencimento"
   },
   "fx": {
+    "document": {
+      "rate": "1 {{shop}} = {{rate}} {{currency}}",
+      "inShop": "Total em {{shop}}",
+      "followsDate": "Usa a taxa de câmbio da data quando for {{action}}.",
+      "issued": "emitida",
+      "booked": "lançado",
+      "typeIn": "Taxa de câmbio",
+      "typeInHelp": "1 {{shop}} em {{currency}}. Deixe vazio para usar a taxa da data.",
+      "save": "Salvar taxa",
+      "clear": "Usar a taxa da data",
+      "saveFailed": "Não foi possível salvar a taxa de câmbio.",
+      "invalid": "Digite uma taxa positiva com no máximo 6 casas decimais, como 1,0876.",
+      "missing": "Ainda não há taxa de câmbio para {{currency}} nesta data.",
+      "missingLink": "Adicione uma em Configurações → Taxas de câmbio",
+      "title": "Taxa de câmbio"
+    },
     "title": "Taxas de câmbio",
     "intro": "Quanto outras moedas valem em relação à sua, dia a dia. Canais que vendem em outra moeda usam a taxa de hoje; num dia com taxa do BCE e uma digitada por você, vale a sua.",
     "loadFailed": "Não foi possível carregar as taxas de câmbio.",
@@ -580,7 +596,8 @@
       "fixed_assets": "Imobilizado (custo)",
       "accumulated_depreciation": "Depreciação acumulada",
       "depreciation": "Depreciação",
-      "disposal_result": "Ganho ou perda na baixa"
+      "disposal_result": "Ganho ou perda na baixa",
+      "exchange_result": "Variação cambial"
     },
     "bookkeepingLink": "Usos das contas, estoque na contabilidade e o exercício ficam em Contabilidade."
   },
@@ -723,7 +740,8 @@
       "fixed_assets": "Ativo imobilizado (custo)",
       "accumulated_depreciation": "Depreciação acumulada",
       "depreciation": "Depreciação",
-      "disposal_result": "Ganho ou perda na baixa"
+      "disposal_result": "Ganho ou perda na baixa",
+      "exchange_result": "Variação cambial"
     },
     "roleFor": {
       "debtors": "as faturas de venda são lançadas nela",
@@ -743,7 +761,8 @@
       "fixed_assets": "quanto custou o ativo imobilizado",
       "accumulated_depreciation": "o que já foi depreciado",
       "depreciation": "a depreciação de cada mês",
-      "disposal_result": "ganho ou perda quando um ativo é vendido ou descartado"
+      "disposal_result": "ganho ou perda quando um ativo é vendido ou descartado",
+      "exchange_result": "ganho ou perda quando outra moeda é paga a outra taxa"
     }
   }
 }

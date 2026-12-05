@@ -6,6 +6,7 @@ import { acceptConfirm } from '../../test/confirm'
 import { renderAt } from '../../test/renderAt'
 import { creditNote, issued } from './fixtures'
 
+vi.mock('../../fx/hooks/useShopCurrency', () => ({ useShopCurrency: () => 'EUR' }))
 vi.mock('../../settings/company/api', () => ({ getCompanyProfile: vi.fn(async () => ({ legal_name: 'Example Shop B.V.', trading_name: '', address: { street: 'Hoofdstraat', house_number: '1', postal_code: '1234 AB', city: 'Utrecht', country: 'NL' }, chamber_of_commerce: '12345678', vat_number: 'NL123456782B01', iban: 'NL91ABNA0417164300' })) }))
 vi.mock('../../customers/api', async importOriginal => ({ ...await importOriginal<object>(), getCustomer: vi.fn(async () => ({ id: 'cust-1', billing: {} })) }))
 vi.mock('../api', () => ({ listInvoiceReminders: vi.fn(async () => []), sendInvoiceReminder: vi.fn(), recordPayment: vi.fn(), deletePayment: vi.fn(), creditInvoice: vi.fn(), invoicePdf: vi.fn(), sendInvoice: vi.fn(), externalOriginal: vi.fn(), invoiceUbl: vi.fn(), listInvoiceSends: vi.fn(async () => []), cancelInvoiceSend: vi.fn(),
@@ -70,6 +71,13 @@ describe('InvoiceView reminders', () => {
 })
 
 describe('InvoiceView', () => {
+  it('shows the rate an invoice in another currency is booked at, and its total in the shop’s currency', () => {
+    renderAt(<InvoiceView {...props()} invoice={{ ...paidPart(), currency: 'USD', exchange_rate: '1.1', gross_in_shop_currency: 2200 }} />, '/invoices/inv-1')
+    expect(screen.getByText('1 EUR = 1.1 USD')).toBeInTheDocument()
+    expect(screen.getByText('Total in EUR')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Exchange rate' })).not.toBeInTheDocument()
+  })
+
   it('shows the invoice on its sheet and its payments beside it', () => {
     renderAt(<InvoiceView {...props()} invoice={paidPart()} />, '/invoices/inv-1')
 

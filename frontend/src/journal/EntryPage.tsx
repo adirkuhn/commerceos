@@ -97,7 +97,14 @@ export function EntryPage({ token, id, accounts, currency, canPost, onBack, onOp
                       {accountLabel(accounts, l.ledger_account_id) || t('entry.unknownAccount')}
                     </button>
                   </td>
-                  <td className="px-3 py-2 text-ink-3">{l.description}</td>
+                  <td className="px-3 py-2 text-ink-3">
+                    {l.description}
+                    {l.foreign_currency && l.foreign_amount_minor != null && (
+                      <span className="block text-2xs text-ink-4 tabular-nums" data-testid="foreign-amount">
+                        <Money minor={l.foreign_amount_minor} currency={l.foreign_currency} />
+                      </span>
+                    )}
+                  </td>
                   <td className="px-3 py-2 text-right tabular-nums">{l.debit_minor > 0 && <Money minor={l.debit_minor} currency={currency} />}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{l.credit_minor > 0 && <Money minor={l.credit_minor} currency={currency} />}</td>
                 </tr>

@@ -8,7 +8,7 @@ import { secondary } from '../bank/ui'
 import { getPostingStatus, listPostingProblems, retryPostingProblem, sourcePath } from './posting'
 import type { PostingProblem, PostingStatus } from './types'
 
-const KNOWN_CODES = ['POSTING_FOREIGN_CURRENCY', 'POSTING_ACCOUNT_WITHOUT_LEDGER', 'POSTING_ROLE_ACCOUNT_MISSING', 'JOURNAL_LINE_UNKNOWN_ACCOUNT']
+const KNOWN_CODES = ['POSTING_EXCHANGE_RATE_MISSING', 'POSTING_ACCOUNT_WITHOUT_LEDGER', 'POSTING_ROLE_ACCOUNT_MISSING', 'JOURNAL_LINE_UNKNOWN_ACCOUNT']
 
 // What the journal page says about documents posting by themselves: the
 // documents that could not be posted, each to open and fix, then try again.
@@ -69,7 +69,7 @@ export function PostingPanel({ token, canPost, version }: { token: string; canPo
                       <span className="text-ink-4">{t(`posting.source.${p.source_type}`)}</span>{' '}
                       {path ? <Link to={path} className="text-accent hover:underline">{name}</Link> : name}
                     </p>
-                    <p className="text-ink-3">{KNOWN_CODES.includes(p.code) ? t(`posting.code.${p.code}` as 'posting.code.POSTING_FOREIGN_CURRENCY') : p.code}</p>
+                    <p className="text-ink-3">{KNOWN_CODES.includes(p.code) ? t(`posting.code.${p.code}` as 'posting.code.POSTING_EXCHANGE_RATE_MISSING') : p.code}</p>
                   </div>
                   <span className="text-2xs text-ink-4">{t('posting.tried', { count: p.attempts, when: formatDateTime(p.last_seen_at) })}</span>
                   {canPost && (

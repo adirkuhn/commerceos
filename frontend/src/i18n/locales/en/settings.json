@@ -102,6 +102,22 @@
     "saveFailed": "Failed to save expiry report"
   },
   "fx": {
+    "document": {
+      "rate": "1 {{shop}} = {{rate}} {{currency}}",
+      "inShop": "Total in {{shop}}",
+      "followsDate": "Takes the exchange rate of its date when {{action}}.",
+      "issued": "issued",
+      "booked": "booked",
+      "typeIn": "Exchange rate",
+      "typeInHelp": "1 {{shop}} in {{currency}}. Leave empty to take the rate of the date.",
+      "save": "Save rate",
+      "clear": "Use the rate of the date",
+      "saveFailed": "Could not save the exchange rate.",
+      "invalid": "Type a positive rate with at most 6 decimals, such as 1.0876.",
+      "missing": "There is no exchange rate for {{currency}} on this date yet.",
+      "missingLink": "Add one under Settings → Exchange rates",
+      "title": "Exchange rate"
+    },
     "title": "Exchange rates",
     "intro": "What other currencies are worth against your own, day by day. Channels that sell in another currency price with today's rate; on a day with an ECB rate and one you typed, yours counts.",
     "loadFailed": "Could not load the exchange rates.",
@@ -578,7 +594,8 @@
       "fixed_assets": "Fixed assets at cost",
       "accumulated_depreciation": "Accumulated depreciation",
       "depreciation": "Depreciation",
-      "disposal_result": "Gain or loss on disposal"
+      "disposal_result": "Gain or loss on disposal",
+      "exchange_result": "Exchange differences"
     },
     "bookkeepingLink": "Account uses, stock in the books and the financial year are under Bookkeeping settings."
   },
@@ -721,7 +738,8 @@
       "fixed_assets": "Fixed assets at cost",
       "accumulated_depreciation": "Accumulated depreciation",
       "depreciation": "Depreciation",
-      "disposal_result": "Gain or loss on disposal"
+      "disposal_result": "Gain or loss on disposal",
+      "exchange_result": "Exchange differences"
     },
     "roleFor": {
       "debtors": "sales invoices are booked against it",
@@ -741,7 +759,8 @@
       "fixed_assets": "what fixed assets cost",
       "accumulated_depreciation": "what is written off so far",
       "depreciation": "each month’s write-off",
-      "disposal_result": "gain or loss when an asset is sold or scrapped"
+      "disposal_result": "gain or loss when an asset is sold or scrapped",
+      "exchange_result": "gain or loss when another currency is paid at another rate"
     }
   }
 }

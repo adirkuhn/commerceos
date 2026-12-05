@@ -13,6 +13,10 @@ export interface JournalLine {
   vat_code_id?: string | null
   customer_id?: string | null
   supplier_id?: string | null
+  // The document's or bank account's own currency when it is not the
+  // shop's, and the line in it (positive a debit); null otherwise.
+  foreign_currency?: string | null
+  foreign_amount_minor?: number | null
 }
 
 export const POSTING_SOURCES = ['sales_invoice', 'incoming_document', 'invoice_payment', 'incoming_payment', 'bank_transaction', 'stock_day',

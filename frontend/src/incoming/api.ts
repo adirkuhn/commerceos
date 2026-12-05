@@ -74,6 +74,12 @@ export function deleteIncoming(token: string, id: string): Promise<void> {
   return codedRequest<void>('DELETE', one(id), token)
 }
 
+// setIncomingExchangeRate types in the rate a draft in another currency is
+// booked at; null takes the rate of its date.
+export function setIncomingExchangeRate(token: string, id: string, rate: string | null): Promise<IncomingDocument> {
+  return codedRequest<IncomingDocument>('PUT', `${one(id)}/exchange-rate`, token, { exchange_rate: rate })
+}
+
 export function bookIncoming(token: string, id: string): Promise<IncomingDocument> {
   return codedRequest<IncomingDocument>('POST', `${one(id)}/book`, token)
 }

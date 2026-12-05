@@ -102,6 +102,22 @@
     "saveFailed": "Vervaldatumrapport opslaan mislukt"
   },
   "fx": {
+    "document": {
+      "rate": "1 {{shop}} = {{rate}} {{currency}}",
+      "inShop": "Totaal in {{shop}}",
+      "followsDate": "Krijgt de wisselkoers van de datum zodra het {{action}} wordt.",
+      "issued": "gefactureerd",
+      "booked": "geboekt",
+      "typeIn": "Wisselkoers",
+      "typeInHelp": "1 {{shop}} in {{currency}}. Laat leeg voor de koers van de datum.",
+      "save": "Koers opslaan",
+      "clear": "Koers van de datum gebruiken",
+      "saveFailed": "De wisselkoers kon niet opgeslagen worden.",
+      "invalid": "Typ een positieve koers met hoogstens 6 decimalen, zoals 1,0876.",
+      "missing": "Er is nog geen wisselkoers voor {{currency}} op deze datum.",
+      "missingLink": "Voeg er een toe onder Instellingen → Wisselkoersen",
+      "title": "Wisselkoers"
+    },
     "title": "Wisselkoersen",
     "intro": "Wat andere valuta per dag waard zijn ten opzichte van je eigen valuta. Kanalen die in een andere valuta verkopen, rekenen met de koers van vandaag; is er op een dag een ECB-koers én een koers die je zelf invoerde, dan telt die van jou.",
     "loadFailed": "De wisselkoersen konden niet worden geladen.",
@@ -578,7 +594,8 @@
       "fixed_assets": "Vaste activa (aanschafwaarde)",
       "accumulated_depreciation": "Cumulatieve afschrijvingen",
       "depreciation": "Afschrijvingen",
-      "disposal_result": "Boekresultaat bij verkoop"
+      "disposal_result": "Boekresultaat bij verkoop",
+      "exchange_result": "Koersverschillen"
     },
     "bookkeepingLink": "Gebruik van rekeningen, voorraad in de boekhouding en het boekjaar staan onder Boekhouding."
   },
@@ -721,7 +738,8 @@
       "fixed_assets": "Vaste activa (aanschafwaarde)",
       "accumulated_depreciation": "Cumulatieve afschrijvingen",
       "depreciation": "Afschrijvingen",
-      "disposal_result": "Boekresultaat bij verkoop"
+      "disposal_result": "Boekresultaat bij verkoop",
+      "exchange_result": "Koersverschillen"
     },
     "roleFor": {
       "debtors": "verkoopfacturen worden hierop geboekt",
@@ -741,7 +759,8 @@
       "fixed_assets": "wat vaste activa kostten",
       "accumulated_depreciation": "wat tot nu toe is afgeschreven",
       "depreciation": "de afschrijving van elke maand",
-      "disposal_result": "winst of verlies bij verkoop of afvoeren"
+      "disposal_result": "winst of verlies bij verkoop of afvoeren",
+      "exchange_result": "winst of verlies als een andere valuta tegen een andere koers betaald wordt"
     }
   }
 }

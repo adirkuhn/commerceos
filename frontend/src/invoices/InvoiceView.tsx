@@ -1,3 +1,5 @@
+import { DocumentExchangeRate } from '../fx/DocumentExchangeRate'
+import { useShopCurrency } from '../fx/hooks/useShopCurrency'
 import { useEffect, useState } from 'react'
 import clsx from 'clsx'
 import { ArrowLeft, Download, FileCode, FileText, MoreHorizontal, Paperclip, Pencil, ReceiptText, Send, ShoppingBag, CheckCheck } from 'lucide-react'
@@ -62,6 +64,7 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
     setParams(p => { p.delete('send'); return p }, { replace: true })
   }, [sendParam, setParams])
   const shop = useCompanyName(token)
+  const shopCurrency = useShopCurrency(token, invoice.exchange_rate != null)
   const [error, setError] = useState('')
   const b = invoice.bill_to
   const isCreditNote = invoice.credits_invoice_id !== null
@@ -172,6 +175,8 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
           notices={<>
             {error && <p role="alert" className="text-sm text-danger bg-danger/10 rounded-lg px-3 py-2">{error}</p>}
             {external && !editable && <p className="rounded-lg bg-sunken px-3 py-2 text-xs text-ink-3">{t('external.lockedByPayments')}</p>}
+            <DocumentExchangeRate shopCurrency={shopCurrency} currency={invoice.currency} rate={invoice.exchange_rate ?? null}
+              grossInShop={invoice.gross_in_shop_currency ?? null} action="issued" />
           </>}
           sheet={
             <Sheet label={isCreditNote ? t('status.creditNote') : t('editor.sheet')}>

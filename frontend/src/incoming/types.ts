@@ -101,6 +101,10 @@ export interface IncomingDocument {
   document_date?: string | null
   due_date?: string | null
   currency: string
+  // In another currency than the shop's: 1 unit of the shop's currency in
+  // this currency, typed in on a draft or fixed once booked; null otherwise.
+  exchange_rate?: string | null
+  gross_in_shop_currency?: number | null
   prices_include_tax: boolean
   notes: string
   purchase_order_id?: string | null

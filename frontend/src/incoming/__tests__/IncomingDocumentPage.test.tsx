@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
+import { CodedApiError } from '../../api/codedApiError'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderAt } from '../../test/renderAt'
 import { incomingDoc } from './fixtures'
 
+vi.mock('../../fx/hooks/useShopCurrency', () => ({ useShopCurrency: () => 'EUR' }))
 vi.mock('../api', () => ({
-  getIncoming: vi.fn(), updateIncoming: vi.fn(), bookIncoming: vi.fn(), reopenIncoming: vi.fn(), deleteIncoming: vi.fn(),
+  getIncoming: vi.fn(), updateIncoming: vi.fn(), bookIncoming: vi.fn(), setIncomingExchangeRate: vi.fn(), reopenIncoming: vi.fn(), deleteIncoming: vi.fn(),
   listIncomingDuplicates: vi.fn(), addIncomingFile: vi.fn(), deleteIncomingFile: vi.fn(), fetchIncomingFile: vi.fn(),
   recordIncomingPayment: vi.fn(), deleteIncomingPayment: vi.fn(), readIncomingAgain: vi.fn(), supplierFromReading: vi.fn(), supplierHints: vi.fn(),
   listIncomingDeliveries: vi.fn(async () => []), setIncomingDelivery: vi.fn(),
@@ -84,6 +86,22 @@ describe('IncomingDocumentPage', () => {
     await waitFor(() => expect(api.recordIncomingPayment).toHaveBeenCalledWith('t', 'doc-1', expect.objectContaining({ amount_minor: 2420 })))
     expect(await screen.findByText('Paid')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reopen' })).toBeDisabled()
+  })
+
+  it('books a document in another currency at a rate typed in, or says where to add one', async () => {
+    vi.mocked(api.getIncoming).mockResolvedValue(incomingDoc({ currency: 'USD', exchange_rate: null, gross_in_shop_currency: null }))
+    vi.mocked(api.bookIncoming).mockRejectedValueOnce(new CodedApiError('EXCHANGE_RATE_NOT_FOUND', 'no rate'))
+    vi.mocked(api.setIncomingExchangeRate).mockResolvedValue(incomingDoc({ currency: 'USD', exchange_rate: '1.1', gross_in_shop_currency: 2200 }))
+    page()
+
+    expect(await screen.findByText('Takes the exchange rate of its date when booked.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Book' }))
+    expect(await screen.findByRole('link', { name: /Add one under Settings/ })).toHaveAttribute('href', '/settings/exchange-rates')
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Exchange rate' }), '1.1')
+    await userEvent.click(screen.getByRole('button', { name: 'Save rate' }))
+    await waitFor(() => expect(api.setIncomingExchangeRate).toHaveBeenCalledWith('t', 'doc-1', '1.1'))
+    expect(await screen.findByText('1 EUR = 1.1 USD')).toBeInTheDocument()
   })
 
   it('warns of a possible duplicate with a link to it', async () => {
