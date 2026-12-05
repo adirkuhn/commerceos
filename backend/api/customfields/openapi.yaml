@@ -209,17 +209,18 @@ components:
 
     CustomFieldInput:
       type: object
-      required: [labels, type]
+      required: [labels, type, options, required, show_on_pdf]
       properties:
         labels: { $ref: '#/components/schemas/CustomFieldLabels' }
         type: { $ref: '#/components/schemas/CustomFieldType' }
         options:
+          nullable: true
           type: array
           maxItems: 100
           items: { $ref: '#/components/schemas/CustomFieldOption' }
           description: The choices of a select field; only for select.
-        required: { type: boolean, description: 'Must be filled in before an invoice is issued, a quote made final or an incoming document booked.' }
-        show_on_pdf: { type: boolean, description: 'Printed on the PDF; quotes, sales orders and invoices only.' }
+        required: { type: boolean, description: 'Must be filled in before an invoice is issued, a quote made final or an incoming document booked.', nullable: true }
+        show_on_pdf: { type: boolean, description: 'Printed on the PDF; quotes, sales orders and invoices only.', nullable: true }
 
     CustomFieldCreate:
       allOf:

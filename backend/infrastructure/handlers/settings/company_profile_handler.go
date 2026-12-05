@@ -56,12 +56,12 @@ func (h *CompanyProfileHandler) UpdateCompanyProfile(c *gin.Context) {
 			City: req.Address.City, Country: req.Address.Country,
 		},
 		IBAN:                req.Iban,
-		BankAccountName:     deref(req.BankAccountName),
-		BIC:                 deref(req.Bic),
-		Website:             deref(req.Website),
-		LegalForm:           deref(req.LegalForm),
-		EstablishmentNumber: deref(req.EstablishmentNumber),
-		SmallBusinessScheme: req.SmallBusinessScheme != nil && *req.SmallBusinessScheme,
+		BankAccountName:     req.BankAccountName,
+		BIC:                 req.Bic,
+		Website:             req.Website,
+		LegalForm:           req.LegalForm,
+		EstablishmentNumber: req.EstablishmentNumber,
+		SmallBusinessScheme: req.SmallBusinessScheme,
 	})
 	if err != nil {
 		failCompanyProfile(c, err)
@@ -107,11 +107,4 @@ func toGenCompanyProfile(p settingsDomain.CompanyProfile) gensettings.CompanyPro
 		BankAccountName: p.BankAccountName, Bic: p.BIC, Website: p.Website, LegalForm: p.LegalForm, EstablishmentNumber: p.EstablishmentNumber,
 		SmallBusinessScheme: p.SmallBusinessScheme,
 	}
-}
-
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }

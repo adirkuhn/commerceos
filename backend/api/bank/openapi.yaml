@@ -814,15 +814,15 @@ components:
 
     BankAccountInput:
       type: object
-      required: [name, kind, currency, active]
+      required: [name, kind, currency, active, provider, iban, opening_balance_minor, opening_date]
       properties:
         name: { type: string, maxLength: 80 }
         kind: { $ref: '#/components/schemas/AccountKind' }
-        provider: { $ref: '#/components/schemas/Provider' }
-        iban: { type: string, description: "a bank account's IBAN; unique in the shop" }
+        provider: { allOf: [{ $ref: '#/components/schemas/Provider' }], nullable: true }
+        iban: { type: string, description: "a bank account's IBAN; unique in the shop", nullable: true }
         currency: { type: string, description: 3 letters }
         active: { type: boolean }
-        opening_balance_minor: { type: integer, format: int64 }
+        opening_balance_minor: { type: integer, format: int64, nullable: true }
         opening_date: { type: string, format: date, nullable: true }
     BankAccount:
       type: object
@@ -858,13 +858,13 @@ components:
 
     BankTransactionInput:
       type: object
-      required: [booking_date, amount_minor]
+      required: [booking_date, amount_minor, counterparty_name, counterparty_iban, description]
       properties:
         booking_date: { type: string, format: date }
         amount_minor: { type: integer, format: int64, description: positive came in, negative went out }
-        counterparty_name: { type: string, maxLength: 500 }
-        counterparty_iban: { type: string }
-        description: { type: string, maxLength: 500 }
+        counterparty_name: { type: string, maxLength: 500, nullable: true }
+        counterparty_iban: { type: string, nullable: true }
+        description: { type: string, maxLength: 500, nullable: true }
     BankTransaction:
       type: object
       required: [id, account_id, booking_date, value_date, amount_minor, currency, counterparty_name, counterparty_iban, description, bank_reference, source, import_id, linked_minor, state, created_at]
@@ -953,7 +953,7 @@ components:
         Columns are counted from 0; leave a column out when the file has
         none. The amount is one signed column, or a debit and a credit
         column.
-      required: [delimiter, decimal_comma, date_format, skip_rows, date_column]
+      required: [delimiter, decimal_comma, date_format, skip_rows, date_column, amount_column, debit_column, credit_column, counterparty_column, iban_column, description_column, reference_column]
       properties:
         delimiter: { type: string, enum: [comma, semicolon, tab, pipe] }
         decimal_comma: { type: boolean }
@@ -1220,15 +1220,15 @@ components:
           items: { $ref: '#/components/schemas/BankPaidLink' }
     BankRuleInput:
       type: object
-      required: [name, active, auto]
+      required: [name, active, auto, position, direction, counterparty_contains, counterparty_iban, description_contains, min_amount_minor, max_amount_minor, ledger_account_id, counter_account_id]
       properties:
         name: { type: string, maxLength: 80 }
-        position: { type: integer }
+        position: { type: integer, nullable: true }
         active: { type: boolean }
-        direction: { type: string, enum: ['', in, out] }
-        counterparty_contains: { type: string, maxLength: 100 }
-        counterparty_iban: { type: string }
-        description_contains: { type: string, maxLength: 100 }
+        direction: { type: string, enum: ['', in, out], nullable: true }
+        counterparty_contains: { type: string, maxLength: 100, nullable: true }
+        counterparty_iban: { type: string, nullable: true }
+        description_contains: { type: string, maxLength: 100, nullable: true }
         min_amount_minor: { type: integer, format: int64, minimum: 0, nullable: true }
         max_amount_minor: { type: integer, format: int64, minimum: 0, nullable: true }
         ledger_account_id: { type: string, nullable: true }

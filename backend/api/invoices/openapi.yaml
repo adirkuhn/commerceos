@@ -824,26 +824,28 @@ components:
 
     DraftInput:
       type: object
+      required: [customer_id, bill_to, reference, currency, prices_include_tax, language, issue_date, payment_term_days, workflow_id, notes, layout_id, lines]
       description: >
         A draft as a whole. Left-out fields take the customer's defaults
         (billing details, payment term, language), then the shop's (term 14
         days, shop language and currency). bill_to, when sent, is used as is.
       properties:
         customer_id: { type: string, nullable: true }
-        bill_to: { $ref: '#/components/schemas/BillTo' }
-        reference: { type: string, maxLength: 200 }
-        currency: { type: string, minLength: 3, maxLength: 3 }
-        prices_include_tax: { type: boolean }
-        language: { $ref: '#/components/schemas/InvoiceLanguage' }
+        bill_to: { allOf: [{ $ref: '#/components/schemas/BillTo' }], nullable: true }
+        reference: { type: string, maxLength: 200, nullable: true }
+        currency: { type: string, minLength: 3, maxLength: 3, nullable: true }
+        prices_include_tax: { type: boolean, nullable: true }
+        language: { allOf: [{ $ref: '#/components/schemas/InvoiceLanguage' }], nullable: true }
         issue_date: { type: string, format: date, nullable: true, description: Empty issues on the day. }
         payment_term_days: { type: integer, minimum: 0, maximum: 365, nullable: true }
         workflow_id:
           type: string
           nullable: true
           description: The invoice workflow it follows; null takes the customer's, then the shop's default.
-        notes: { type: string, maxLength: 5000 }
+        notes: { type: string, maxLength: 5000, nullable: true }
         layout_id: { type: string, format: uuid, nullable: true, description: The layout it prints in; null for the shop's default. }
         lines:
+          nullable: true
           type: array
           maxItems: 500
           items: { $ref: '#/components/schemas/LineInput' }
@@ -993,22 +995,22 @@ components:
 
     RecurringInvoiceInput:
       type: object
-      required: [customer_id, every, unit, start_date, lines]
+      required: [customer_id, every, unit, start_date, lines, reference, currency, prices_include_tax, language, payment_term_days, workflow_id, notes, layout_id, end_date, auto_send]
       properties:
         customer_id: { type: string }
-        reference: { type: string, maxLength: 200 }
-        currency: { type: string, minLength: 3, maxLength: 3, description: Omitted is the shop's. }
-        prices_include_tax: { type: boolean }
-        language: { type: string, enum: ['', en, nl, pt-BR], description: Empty follows the customer, then the shop. }
+        reference: { type: string, maxLength: 200, nullable: true }
+        currency: { type: string, minLength: 3, maxLength: 3, description: null is the shop's., nullable: true }
+        prices_include_tax: { type: boolean, nullable: true }
+        language: { type: string, enum: ['', en, nl, pt-BR], description: Empty follows the customer, then the shop., nullable: true }
         payment_term_days: { type: integer, minimum: 0, maximum: 365, nullable: true }
         workflow_id: { type: string, nullable: true }
-        notes: { type: string, maxLength: 5000 }
+        notes: { type: string, maxLength: 5000, nullable: true }
         layout_id: { type: string, format: uuid, nullable: true }
         every: { type: integer, minimum: 1, maximum: 52 }
         unit: { type: string, enum: [week, month, quarter, year] }
         start_date: { type: string, format: date, description: Tomorrow at the earliest. }
         end_date: { type: string, format: date, nullable: true }
-        auto_send: { type: boolean, description: Email each invoice to the customer when it is made. }
+        auto_send: { type: boolean, description: Email each invoice to the customer when it is made., nullable: true }
         lines:
           type: array
           minItems: 1

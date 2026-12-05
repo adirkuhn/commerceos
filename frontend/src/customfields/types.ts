@@ -20,9 +20,9 @@ export interface CustomFieldOption {
 export interface CustomFieldInput {
   labels: Labels
   type: CustomFieldType
-  options?: CustomFieldOption[]
-  required?: boolean
-  show_on_pdf?: boolean
+  options: CustomFieldOption[] | null
+  required: boolean | null
+  show_on_pdf: boolean | null
 }
 
 export interface CustomFieldCreate extends CustomFieldInput {

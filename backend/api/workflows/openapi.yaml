@@ -357,32 +357,35 @@ components:
         pt-BR: { type: string, maxLength: 1000 }
     WorkflowInput:
       type: object
-      required: [name, payment_term_days, payment_texts]
+      required: [name, payment_term_days, payment_texts, number_format, reminders, reminder_subjects, reminder_texts, email_subjects, email_texts, quotes, quote_email_subjects, quote_email_texts]
       properties:
         name: { type: string, maxLength: 80 }
         payment_term_days: { type: integer, minimum: 0, maximum: 365 }
         number_format:
+          nullable: true
           type: string
           maxLength: 40
           description: >-
             How its invoices are numbered: letters, digits and - / . _ as
             they are, {year} for the year and {number} (or {number:4},
             padded to four digits) once. Each format is its own series; one
-            with {year} starts again every year. Left out or empty:
+            with {year} starts again every year. null or empty:
             {year}-{number:4}.
         payment_texts: { $ref: '#/components/schemas/PaymentTexts' }
         reminders:
-          description: "Left out: the standard schedule, switched off."
+          nullable: true
+          description: "null: the standard schedule, switched off."
           allOf: [{ $ref: '#/components/schemas/Reminders' }]
-        reminder_subjects: { $ref: '#/components/schemas/ReminderTexts' }
-        reminder_texts: { $ref: '#/components/schemas/ReminderTexts' }
-        email_subjects: { $ref: '#/components/schemas/EmailTexts' }
-        email_texts: { $ref: '#/components/schemas/EmailTexts' }
+        reminder_subjects: { allOf: [{ $ref: '#/components/schemas/ReminderTexts' }], nullable: true }
+        reminder_texts: { allOf: [{ $ref: '#/components/schemas/ReminderTexts' }], nullable: true }
+        email_subjects: { allOf: [{ $ref: '#/components/schemas/EmailTexts' }], nullable: true }
+        email_texts: { allOf: [{ $ref: '#/components/schemas/EmailTexts' }], nullable: true }
         quotes:
-          description: "Left out: quotes are not answered online."
+          nullable: true
+          description: "null: quotes are not answered online."
           allOf: [{ $ref: '#/components/schemas/QuoteSettings' }]
-        quote_email_subjects: { $ref: '#/components/schemas/QuoteEmailTexts' }
-        quote_email_texts: { $ref: '#/components/schemas/QuoteEmailTexts' }
+        quote_email_subjects: { allOf: [{ $ref: '#/components/schemas/QuoteEmailTexts' }], nullable: true }
+        quote_email_texts: { allOf: [{ $ref: '#/components/schemas/QuoteEmailTexts' }], nullable: true }
     SenderIdentityPick:
       type: object
       required: [sender_identity_id]

@@ -185,11 +185,12 @@ components:
 
     FixedAssetAccountsInput:
       type: object
+      required: [fixed_assets, accumulated_depreciation, depreciation, disposal_result]
       properties:
-        fixed_assets: { type: string, format: uuid }
-        accumulated_depreciation: { type: string, format: uuid }
-        depreciation: { type: string, format: uuid }
-        disposal_result: { type: string, format: uuid }
+        fixed_assets: { type: string, format: uuid, nullable: true }
+        accumulated_depreciation: { type: string, format: uuid, nullable: true }
+        depreciation: { type: string, format: uuid, nullable: true }
+        disposal_result: { type: string, format: uuid, nullable: true }
 
     PurchaseLine:
       type: object
@@ -200,18 +201,18 @@ components:
 
     FixedAssetInput:
       type: object
-      required: [name, purchase_date, cost_minor, life_months]
+      required: [name, purchase_date, cost_minor, life_months, description, asset_account_id, depreciation_account_id, expense_account_id, residual_minor, start_month, purchase_line]
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
-        description: { type: string, maxLength: 2000 }
-        asset_account_id: { type: string, format: uuid, description: defaults to the fixed_assets role account }
-        depreciation_account_id: { type: string, format: uuid, description: defaults to the accumulated_depreciation role account }
-        expense_account_id: { type: string, format: uuid, description: defaults to the depreciation role account }
+        description: { type: string, maxLength: 2000, nullable: true }
+        asset_account_id: { type: string, format: uuid, description: defaults to the fixed_assets role account, nullable: true }
+        depreciation_account_id: { type: string, format: uuid, description: defaults to the accumulated_depreciation role account, nullable: true }
+        expense_account_id: { type: string, format: uuid, description: defaults to the depreciation role account, nullable: true }
         purchase_date: { type: string, format: date }
         cost_minor: { type: integer, format: int64, minimum: 1 }
-        residual_minor: { type: integer, format: int64, minimum: 0, default: 0 }
+        residual_minor: { type: integer, format: int64, minimum: 0, default: 0, nullable: true }
         life_months: { type: integer, minimum: 1, maximum: 1200 }
-        start_month: { type: string, format: date, description: 'The first month written off (any day of it); defaults to the month it was bought.' }
+        start_month: { type: string, format: date, description: 'The first month written off (any day of it); defaults to the month it was bought.', nullable: true }
         purchase_line:
           allOf: [{ $ref: '#/components/schemas/PurchaseLine' }]
           nullable: true

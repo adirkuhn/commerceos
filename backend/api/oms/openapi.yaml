@@ -1940,22 +1940,23 @@ components:
 
     EditSalesOrderRequest:
       type: object
-      required: [warehouse_id, occurred_at, line_items]
+      required: [warehouse_id, occurred_at, line_items, number, customer_id, billing, shipping, customer_note, customer_reference, shipping_total_minor_units, fee_label, fee_total_minor_units, tax_total_minor_units, total_minor_units]
       properties:
         number:
+          nullable: true
           type: string
           description: Left empty, the order keeps its number.
         warehouse_id: { type: string }
         customer_id: { type: string, nullable: true }
-        billing: { $ref: '#/components/schemas/Address' }
-        shipping: { $ref: '#/components/schemas/Address' }
-        customer_note: { type: string }
-        customer_reference: { type: string, maxLength: 200, description: "The customer's own reference, such as their PO number." }
-        shipping_total_minor_units: { type: integer, format: int64 }
-        fee_label: { type: string, maxLength: 100 }
-        fee_total_minor_units: { type: integer, format: int64, minimum: 0 }
-        tax_total_minor_units: { type: integer, format: int64 }
-        total_minor_units: { type: integer, format: int64 }
+        billing: { allOf: [{ $ref: '#/components/schemas/Address' }], nullable: true }
+        shipping: { allOf: [{ $ref: '#/components/schemas/Address' }], nullable: true }
+        customer_note: { type: string, nullable: true }
+        customer_reference: { type: string, maxLength: 200, description: "The customer's own reference, such as their PO number.", nullable: true }
+        shipping_total_minor_units: { type: integer, format: int64, nullable: true }
+        fee_label: { type: string, maxLength: 100, nullable: true }
+        fee_total_minor_units: { type: integer, format: int64, minimum: 0, nullable: true }
+        tax_total_minor_units: { type: integer, format: int64, nullable: true }
+        total_minor_units: { type: integer, format: int64, nullable: true }
         occurred_at: { type: string, format: date-time }
         line_items:
           type: array

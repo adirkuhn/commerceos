@@ -200,7 +200,7 @@ function FieldEditor({ entity, field, onSave, onCancel }: {
     try {
       const opts = type === 'select'
         ? options.filter(o => labelIn(o.labels, lang)).map(o => ({ key: o.key || keyOf(labelIn(o.labels, lang)), labels: o.labels }))
-        : undefined
+        : null
       await onSave(key, { labels, type, options: opts, required, show_on_pdf: printable && showOnPdf })
     } catch (err) {
       setError(apiErrorText(err) ?? t('section.failed'))

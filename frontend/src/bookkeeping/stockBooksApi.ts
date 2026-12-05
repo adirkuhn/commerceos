@@ -33,7 +33,12 @@ export function getStockBooks(token: string): Promise<StockBooks> {
 
 /** Start (from a date, with picked accounts per role) or stop keeping stock in the books. */
 export function updateStockBooks(token: string, body: { enabled: boolean; from?: string; accounts?: Partial<Record<StockRole, string>> }): Promise<StockBooks> {
-  return codedRequest<StockBooks>('PUT', `${api()}/stock-books`, token, body)
+  const picks = body.accounts
+  return codedRequest<StockBooks>('PUT', `${api()}/stock-books`, token, {
+    enabled: body.enabled,
+    from: body.from ?? null,
+    accounts: picks ? Object.fromEntries(STOCK_ROLES.map(role => [role, picks[role] ?? null])) : null,
+  })
 }
 
 export function getStockOpening(token: string): Promise<StockOpening> {

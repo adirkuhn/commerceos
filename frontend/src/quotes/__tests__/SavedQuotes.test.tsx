@@ -162,7 +162,7 @@ describe('saving a quote', () => {
   })
 
   it('saves changes over the open quote, or copies it as a new draft', async () => {
-    store['q-1'] = toSaved('q-1', 1, { reference_text: 'Sabor', valid_until: null, prices_include_tax: true, discount_basis_points: 0, currency_code: 'EUR',
+    store['q-1'] = toSaved('q-1', 1, { reference_text: 'Sabor', valid_until: null, quote_date: null, customer_id: null, layout_id: null, prices_include_tax: true, discount_basis_points: 0, currency_code: 'EUR',
       lines: [{ product_id: P1, sku_id: 's-fei', quantity: 10, unit_price_minor_units: 950 }] })
     renderPage(`/quotes/q-1?lines=${P1}.s-fei.10.950`)
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Reference' })).toHaveValue('Sabor'))
@@ -185,7 +185,7 @@ describe('saving a quote', () => {
   })
 
   it('opening a saved quote saves nothing', async () => {
-    store['q-1'] = toSaved('q-1', 1, { reference_text: 'Sabor', valid_until: null, prices_include_tax: true, discount_basis_points: 1000, currency_code: 'EUR',
+    store['q-1'] = toSaved('q-1', 1, { reference_text: 'Sabor', valid_until: null, quote_date: null, customer_id: null, layout_id: null, prices_include_tax: true, discount_basis_points: 1000, currency_code: 'EUR',
       lines: [{ product_id: P1, sku_id: 's-fei', quantity: 4, unit_price_minor_units: 950 }] })
     renderPage('/quotes/q-1')
 
@@ -198,7 +198,7 @@ describe('saving a quote', () => {
   })
 
   it('New quote empties the editor', async () => {
-    store['q-1'] = toSaved('q-1', 1, { reference_text: 'Sabor', valid_until: null, prices_include_tax: true, discount_basis_points: 0, currency_code: 'EUR', lines: [] })
+    store['q-1'] = toSaved('q-1', 1, { reference_text: 'Sabor', valid_until: null, quote_date: null, customer_id: null, layout_id: null, prices_include_tax: true, discount_basis_points: 0, currency_code: 'EUR', lines: [] })
     renderPage(`/quotes/q-1?lines=${P1}.s-fei.10.950`)
     await screen.findByTestId('quote-reference')
 
@@ -223,7 +223,7 @@ describe('saving a quote', () => {
 
 describe('saved quotes tab', () => {
   beforeEach(() => {
-    store['q-1'] = toSaved('q-1', 1, { reference_text: 'Restaurant Sabor', valid_until: null, prices_include_tax: true, discount_basis_points: 1500, currency_code: 'EUR',
+    store['q-1'] = toSaved('q-1', 1, { reference_text: 'Restaurant Sabor', valid_until: null, quote_date: null, customer_id: null, layout_id: null, prices_include_tax: true, discount_basis_points: 1500, currency_code: 'EUR',
       lines: [{ product_id: P1, sku_id: 's-fei', quantity: 10, unit_price_minor_units: 850 }] })
   })
 
@@ -265,7 +265,7 @@ describe('saved quotes tab', () => {
 
 describe('creating a sales order from a quote', () => {
   beforeEach(() => {
-    store['q-1'] = toSaved('q-1', 1, { reference_text: 'Sabor', valid_until: null, prices_include_tax: true, discount_basis_points: 0, currency_code: 'EUR',
+    store['q-1'] = toSaved('q-1', 1, { reference_text: 'Sabor', valid_until: null, quote_date: null, customer_id: null, layout_id: null, prices_include_tax: true, discount_basis_points: 0, currency_code: 'EUR',
       lines: [{ product_id: P1, sku_id: 's-fei', quantity: 50, unit_price_minor_units: 950 }] })
   })
 

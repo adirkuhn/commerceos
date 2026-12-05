@@ -307,32 +307,32 @@ type LayoutCreate struct {
 	AccentColor string     `json:"accent_color"`
 	AddressSide LayoutSide `json:"address_side"`
 	Font        LayoutFont `json:"font"`
-	Footer      *string    `json:"footer,omitempty"`
+	Footer      string     `json:"footer"`
 
 	// HiddenDetails The shop's details left off the page; empty prints them all.
-	HiddenDetails *[]SenderDetail `json:"hidden_details,omitempty"`
+	HiddenDetails []SenderDetail `json:"hidden_details"`
 
 	// HiddenFacts The facts left out of the row under the title; the document's date always shows.
-	HiddenFacts *[]DocumentFact `json:"hidden_facts,omitempty"`
+	HiddenFacts []DocumentFact `json:"hidden_facts"`
 
 	// HidePaymentText Leave out how to pay at the end of an invoice.
-	HidePaymentText *bool `json:"hide_payment_text,omitempty"`
+	HidePaymentText bool `json:"hide_payment_text"`
 
 	// Kind A document type; credit notes print as invoices.
 	Kind     LayoutKind `json:"kind"`
-	Logo     *Logo      `json:"logo,omitempty"`
+	Logo     *Logo      `json:"logo"`
 	LogoSide LogoSide   `json:"logo_side"`
-	LogoSize *LogoSize  `json:"logo_size,omitempty"`
+	LogoSize LogoSize   `json:"logo_size"`
 
 	// Name Unique among the type's layouts.
 	Name string `json:"name"`
 
 	// ShowPaymentQr Print a SEPA payment QR code on invoices in euro that can be paid to the shop's IBAN.
-	ShowPaymentQr *bool `json:"show_payment_qr,omitempty"`
+	ShowPaymentQr bool `json:"show_payment_qr"`
 
 	// Style classic -- dark headings and rules, the accent tints the total; modern -- title, headings and rules in the accent, a strip across the top; compact -- smaller type, tighter lines.
 	Style    LayoutStyle `json:"style"`
-	TextSize *TextSize   `json:"text_size,omitempty"`
+	TextSize TextSize    `json:"text_size"`
 }
 
 // LayoutFont defines model for LayoutFont.
@@ -343,26 +343,26 @@ type LayoutInput struct {
 	AccentColor string     `json:"accent_color"`
 	AddressSide LayoutSide `json:"address_side"`
 	Font        LayoutFont `json:"font"`
-	Footer      *string    `json:"footer,omitempty"`
+	Footer      string     `json:"footer"`
 
 	// HiddenDetails The shop's details left off the page; empty prints them all.
-	HiddenDetails *[]SenderDetail `json:"hidden_details,omitempty"`
+	HiddenDetails []SenderDetail `json:"hidden_details"`
 
 	// HiddenFacts The facts left out of the row under the title; the document's date always shows.
-	HiddenFacts *[]DocumentFact `json:"hidden_facts,omitempty"`
+	HiddenFacts []DocumentFact `json:"hidden_facts"`
 
 	// HidePaymentText Leave out how to pay at the end of an invoice.
-	HidePaymentText *bool     `json:"hide_payment_text,omitempty"`
-	Logo            *Logo     `json:"logo,omitempty"`
-	LogoSide        LogoSide  `json:"logo_side"`
-	LogoSize        *LogoSize `json:"logo_size,omitempty"`
+	HidePaymentText bool     `json:"hide_payment_text"`
+	Logo            *Logo    `json:"logo"`
+	LogoSide        LogoSide `json:"logo_side"`
+	LogoSize        LogoSize `json:"logo_size"`
 
 	// ShowPaymentQr Print a SEPA payment QR code on invoices in euro that can be paid to the shop's IBAN.
-	ShowPaymentQr *bool `json:"show_payment_qr,omitempty"`
+	ShowPaymentQr bool `json:"show_payment_qr"`
 
 	// Style classic -- dark headings and rules, the accent tints the total; modern -- title, headings and rules in the accent, a strip across the top; compact -- smaller type, tighter lines.
 	Style    LayoutStyle `json:"style"`
-	TextSize *TextSize   `json:"text_size,omitempty"`
+	TextSize TextSize    `json:"text_size"`
 }
 
 // LayoutKind A document type; credit notes print as invoices.
@@ -391,29 +391,29 @@ type LayoutSave struct {
 	AccentColor string     `json:"accent_color"`
 	AddressSide LayoutSide `json:"address_side"`
 	Font        LayoutFont `json:"font"`
-	Footer      *string    `json:"footer,omitempty"`
+	Footer      string     `json:"footer"`
 
 	// HiddenDetails The shop's details left off the page; empty prints them all.
-	HiddenDetails *[]SenderDetail `json:"hidden_details,omitempty"`
+	HiddenDetails []SenderDetail `json:"hidden_details"`
 
 	// HiddenFacts The facts left out of the row under the title; the document's date always shows.
-	HiddenFacts *[]DocumentFact `json:"hidden_facts,omitempty"`
+	HiddenFacts []DocumentFact `json:"hidden_facts"`
 
 	// HidePaymentText Leave out how to pay at the end of an invoice.
-	HidePaymentText *bool     `json:"hide_payment_text,omitempty"`
-	Logo            *Logo     `json:"logo,omitempty"`
-	LogoSide        LogoSide  `json:"logo_side"`
-	LogoSize        *LogoSize `json:"logo_size,omitempty"`
+	HidePaymentText bool     `json:"hide_payment_text"`
+	Logo            *Logo    `json:"logo"`
+	LogoSide        LogoSide `json:"logo_side"`
+	LogoSize        LogoSize `json:"logo_size"`
 
 	// Name Unique among the type's layouts.
 	Name string `json:"name"`
 
 	// ShowPaymentQr Print a SEPA payment QR code on invoices in euro that can be paid to the shop's IBAN.
-	ShowPaymentQr *bool `json:"show_payment_qr,omitempty"`
+	ShowPaymentQr bool `json:"show_payment_qr"`
 
 	// Style classic -- dark headings and rules, the accent tints the total; modern -- title, headings and rules in the accent, a strip across the top; compact -- smaller type, tighter lines.
 	Style    LayoutStyle `json:"style"`
-	TextSize *TextSize   `json:"text_size,omitempty"`
+	TextSize TextSize    `json:"text_size"`
 }
 
 // LayoutSide defines model for LayoutSide.
@@ -710,28 +710,28 @@ var swaggerSpec = []string{
 	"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",
-	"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",
-	"vRbNfR1kZXI+4gMo5eD+LV/drP4TAAD//w==",
+	"XYh5i7fCqkmbUGKZb27EFmds9YWf3B5uHpUSnyJrtzftuCkq36vHLOgoprRDG7s02GbvaD9qWr6rtNdh",
+	"2ggfXRyzg6HPpXVPS6+9qjjKo576bYTaVq08LrIuDFp09kU9q4XYC7j3tF/7Jer5K/v+/0IKtFZnbfhd",
+	"KXlXIYNCq3lg+2WJr2xUiR5uG63w/4YJL6SqH98+pdv8mruUxmUkzhrS1InoBCHnmduB48uaf9rBpDlY",
+	"K1N2cMAEmFuWIQip5paBEsxUOdrExxgIhLm66zKnHeRjVmiBRtF03/OSHgPEnWsTCQNGvpUMUqNtbawc",
+	"M9oeSB3ZsgXkOfXSZYkJcxQaGpZL1a7m6Dwl3LtBQjMY6U9E7F/bpyF/YJyE4eu8ygLmOCjVnGjC//5W",
+	"4rzXcI3pdmo/gMU/jsbUZAttHfv97Tv26QPTKkUmkDqMOPRMG7X9dOmelvUtb+PKvfxZt84uUmgXPPnt",
+	"gEzdQzcVLe0JpRqFrApqCWDm/czZElkbJrAAf+4tM63I+wVOrfRBpzr1p2PyT06BdnIq017jTa/r8U1R",
+	"LvMdvlE6pZrp7m79v14QMqP8bM6Euda3JARKKNGMPHaXBHNQdUlQT60MwZq6asIWGRr0qKae6cuAHtLK",
+	"Ol2geWVZbLVsrhP/mWZStz1kx94BdotYWkZMIGpWYWUsBxJqTfs7OGC+o9mEWaBS833NJmvd8np3b3xD",
+	"JrTyVhHSLCxBp+B4UiSfmuWi6I71XJ+KZXqLgs20YdIlDHOLzTH6VWNnzCDYXkiX0bQmrpZN60AJMHXY",
+	"gXtm0lhanDqeF1fENHzE/9RFgSbFz5esFsjsPJo9vjgjQKGxYXvfHg4JPLpEBaXkI/7b4fDwN8IiuMzz",
+	"wKAO8yC6Ri/n6KU08YW/RzoTJKWldXEdvnUN9W44fLFLqB790XMTpW/DNVRVFGCW7VNUnePpMuT+tQdL",
+	"ElDSgOSNz7LyeKMcldr2BB1O47EzB05C6z5osXzhgOOxf9Vmvnh02Er22xdee1ei4xUGZeho+P4xe42D",
+	"4Q7Rj373bu/RrZ08FsQNscyovqDDAHVZvbKxSuJoaTeL2Nvt4HsQKmofnEe1+fPRvi1r9wV8jfTA4EQj",
+	"xlk2M7pIPL0Re4az0KOpuJe48OqgF/4XYUCD/81b7eu+a4IOVzvNhAHfZKAoc/o43jhyU99QzbWCvxkg",
+	"U3cVmuX6ljxe6D0npfV91raTpZix1/6GIoDkDdOGlWrutdyadWGO1DDIURJB1N9kmjG8R7NkU6MXllLb",
+	"3Gb0+BwFzqbXdd8uxYxyqfpk1ermZ7JMlPz7kMwujFMArZXXak4q8Fno6rm1snzm1E4tENAuTk4Pf4xm",
+	"akA2UKW6aW41tto9iQfPL1OUas5IXKB4pKoepFgFpZVjuMltF9WJf7/RU1p5P+qKtGAocvDRczj4GYzd",
+	"Sk5wsaHh8YY0bP5FgIJS0vx3wGUozZb8IRnVfuMvkbTKl4xEYqDrHNYM/vpo+J6dH//r89XXycnH0+Or",
+	"86+Ts78mV5cfmXYZmoW0+GbcnD9DC98pphjMQSqPlS326kvLeshACn+PF2+q21t45e/y/weyINzr/2i9",
+	"vrQooGb0M7H4A2X9BYl/1wLCn8exzCEN+rzO0OOlO9j4n9l/h5jeVvoPuI2AOWn+G7VH6dOR8Zm5buWD",
+	"ll1no3tCCdtr0dzXQVYm5yM+gFIO7t/y1c3qPwEAAP//",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

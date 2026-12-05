@@ -32,7 +32,7 @@ describe('PaymentText', () => {
 
   it('fills in an invoice being made as typed, saying the reference is not final yet', async () => {
     vi.mocked(api.previewInvoicePayment).mockResolvedValue(paid({ text: 'Pay by 11-12-2026, mentioning RF63 2026 0007.', reference: 'RF6320260007', provisional: true, workflow_id: null, workflow_name: 'Standard' }))
-    const draft: DraftInput = { customer_id: null, reference: '', currency: 'EUR', prices_include_tax: false, language: 'en', issue_date: null, payment_term_days: null, workflow_id: null, notes: '', layout_id: null, lines: [] }
+    const draft: DraftInput = { customer_id: null, bill_to: null, reference: '', currency: 'EUR', prices_include_tax: false, language: 'en', issue_date: null, payment_term_days: null, workflow_id: null, notes: '', layout_id: null, lines: [] }
     const { rerender } = render(<MemoryRouter><PaymentText token="tok" draft={draft} /></MemoryRouter>)
 
     expect(await screen.findByTestId('payment-text')).toHaveTextContent('mentioning RF63 2026 0007.')

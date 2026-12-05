@@ -204,9 +204,16 @@ export interface CreateSalesOrderInput {
 // The order form sent again for an existing manual order (PUT
 // /sales-orders/{id}): lines are replaced. An empty number keeps the
 // order's own.
+// A PUT replaces the whole header, so every field is sent; null clears one.
 export type EditSalesOrderInput = Pick<CreateSalesOrderInput,
-  'number' | 'warehouse_id' | 'customer_id' | 'billing' | 'shipping' | 'customer_note' | 'shipping_total_minor_units'
-  | 'fee_label' | 'fee_total_minor_units' | 'tax_total_minor_units' | 'total_minor_units' | 'occurred_at' | 'line_items'>
+  'warehouse_id' | 'billing' | 'shipping' | 'customer_note' | 'shipping_total_minor_units'
+  | 'tax_total_minor_units' | 'total_minor_units' | 'occurred_at' | 'line_items'> & {
+  number: string | null
+  customer_id: string | null
+  customer_reference: string | null
+  fee_label: string | null
+  fee_total_minor_units: number | null
+}
 
 // Header-only edit -- line items are immutable once a sales order is
 // created, see backend's UpdateSalesOrderUseCase doc.

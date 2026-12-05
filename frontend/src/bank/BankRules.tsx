@@ -12,7 +12,7 @@ import { amountText, backdrop, input, label, overlay, panel, primary, secondary 
 
 const EMPTY: BankRuleInput = {
   name: '', active: true, direction: '', counterparty_contains: '', counterparty_iban: '', description_contains: '',
-  min_amount_minor: null, max_amount_minor: null, ledger_account_id: null, counter_account_id: null, auto: false,
+  min_amount_minor: null, max_amount_minor: null, ledger_account_id: null, counter_account_id: null, auto: false, position: null,
 }
 
 // Bank rules (/bank/rules): the shop's own rules. A transaction that fits

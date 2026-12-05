@@ -79,7 +79,7 @@ describe('buildQuoteInput', () => {
   })
 
   it('an empty quote has no currency', () => {
-    expect(buildQuoteInput(details(), 0, [], new Map(), true).currency_code).toBeUndefined()
+    expect(buildQuoteInput(details(), 0, [], new Map(), true).currency_code).toBeNull()
   })
 })
 
@@ -87,7 +87,7 @@ describe('isSameQuote', () => {
   it('is the saved quote until a detail, the discount, a quantity or a price changes', () => {
     const asSaved = savedQuoteInput(saved)
     expect(isSameQuote(asSaved, savedQuoteInput(saved))).toBe(true)
-    expect(isSameQuote({ ...asSaved, currency_code: undefined }, asSaved)).toBe(true)
+    expect(isSameQuote({ ...asSaved, currency_code: null }, asSaved)).toBe(true)
     expect(isSameQuote({ ...asSaved, reference_text: 'Other' }, asSaved)).toBe(false)
     expect(isSameQuote({ ...asSaved, valid_until: null }, asSaved)).toBe(false)
     expect(isSameQuote({ ...asSaved, prices_include_tax: false }, asSaved)).toBe(false)

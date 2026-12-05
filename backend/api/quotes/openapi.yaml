@@ -504,10 +504,10 @@ components:
 
     QuoteInput:
       type: object
-      required: [discount_basis_points, lines, prices_include_tax]
+      required: [discount_basis_points, lines, prices_include_tax, reference_text, quote_date, valid_until, customer_id, currency_code, layout_id]
       properties:
-        reference_text: { type: string, maxLength: 200, description: What the quote is about, in the shop's words; optional. }
-        quote_date: { type: string, format: date, description: Omitted keeps the quote's date (today for a new one). }
+        reference_text: { type: string, maxLength: 200, description: What the quote is about, in the shop's words; optional., nullable: true }
+        quote_date: { type: string, format: date, description: null keeps the quote's date (today for a new one)., nullable: true }
         valid_until: { type: string, format: date, nullable: true, description: The last day the offer stands; not before the quote date. }
         prices_include_tax: { type: boolean, description: The lines' prices include VAT. }
         customer_id:
@@ -521,6 +521,7 @@ components:
           maximum: 10000
           description: The discount the quote was built with (3000 = 30%).
         currency_code:
+          nullable: true
           type: string
           pattern: '^[A-Z]{3}$'
           description: Required once the quote has lines.

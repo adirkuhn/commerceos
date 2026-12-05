@@ -94,13 +94,13 @@ export interface SavedQuote extends SavedQuoteSummary {
 
 export interface QuoteInput {
   reference_text: string
-  quote_date?: string
+  quote_date: string | null
   valid_until: string | null
   prices_include_tax: boolean
-  customer_id?: string | null
+  customer_id: string | null
   discount_basis_points: number
-  currency_code?: string
-  layout_id?: string | null
+  currency_code: string | null
+  layout_id: string | null
   lines: QuoteInputLine[]
 }
 

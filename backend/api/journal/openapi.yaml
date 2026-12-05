@@ -546,19 +546,21 @@ components:
 
     StockBooksInput:
       type: object
-      required: [enabled]
+      required: [enabled, from, accounts]
       properties:
         enabled: { type: boolean }
-        from: { type: string, format: date, description: required when enabled }
+        from: { type: string, format: date, description: required when enabled, nullable: true }
         accounts:
+          nullable: true
           type: object
+          required: [stock, goods_received, cost_of_sales, stock_differences, price_differences]
           description: an existing account per role, instead of the one the chart has or gets
           properties:
-            stock: { type: string, format: uuid }
-            goods_received: { type: string, format: uuid }
-            cost_of_sales: { type: string, format: uuid }
-            stock_differences: { type: string, format: uuid }
-            price_differences: { type: string, format: uuid }
+            stock: { type: string, format: uuid, nullable: true }
+            goods_received: { type: string, format: uuid, nullable: true }
+            cost_of_sales: { type: string, format: uuid, nullable: true }
+            stock_differences: { type: string, format: uuid, nullable: true }
+            price_differences: { type: string, format: uuid, nullable: true }
           additionalProperties: false
 
     StockOpening:

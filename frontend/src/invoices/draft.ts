@@ -106,8 +106,9 @@ export function toInput(d: DraftState): { input: DraftInput | null; errors: Draf
     notes: d.notes,
     layout_id: d.layoutId,
     lines,
+    bill_to: d.customer ? null : d.billTo,
+    language: d.language || null,
+    currency: null,
   }
-  if (!d.customer) input.bill_to = d.billTo
-  if (d.language) input.language = d.language
   return { input, errors }
 }

@@ -153,7 +153,8 @@ func TestList_FiltersAndValues(t *testing.T) {
 
 func TestCreate_FromAPurchaseLine(t *testing.T) {
 	f := &fake{asset: van()}
-	body := `{"name":"Delivery van","purchase_date":"2026-03-15","cost_minor":1000000,"residual_minor":100000,"life_months":36,
+	body := `{"name":"Delivery van","description":null,"asset_account_id":null,"depreciation_account_id":null,"expense_account_id":null,
+		"purchase_date":"2026-03-15","cost_minor":1000000,"residual_minor":100000,"life_months":36,
 		"start_month":"2026-04-01","purchase_line":{"document_id":"` + assetID + `","position":2}}`
 	w := do(t, f, http.MethodPost, "/api/v1/fixed-assets", body, middleware.RoleCustomerAdmin)
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
@@ -197,7 +198,7 @@ func TestDispose_AndItsRefusals(t *testing.T) {
 
 func TestAccounts(t *testing.T) {
 	f := &fake{asset: van()}
-	w := do(t, f, http.MethodPut, "/api/v1/fixed-asset-accounts", `{"disposal_result":"`+accExp+`"}`, middleware.RoleCustomerOwner)
+	w := do(t, f, http.MethodPut, "/api/v1/fixed-asset-accounts", `{"fixed_assets":null,"accumulated_depreciation":null,"depreciation":null,"disposal_result":"`+accExp+`"}`, middleware.RoleCustomerOwner)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.Equal(t, map[ledger.Role]string{ledger.RoleDisposalResult: accExp}, f.picks)
 	var resp genassets.FixedAssetAccountsResponse

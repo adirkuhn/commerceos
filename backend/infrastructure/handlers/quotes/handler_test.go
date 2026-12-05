@@ -256,7 +256,7 @@ func do(t *testing.T, r *gin.Engine, method, path, body string, withToken bool) 
 	return w
 }
 
-const validBody = `{"reference_text":"Restaurant Sabor","quote_date":"2026-10-20","valid_until":"2026-11-03","prices_include_tax":true,"discount_basis_points":3000,"currency_code":"EUR",
+const validBody = `{"reference_text":"Restaurant Sabor","quote_date":"2026-10-20","valid_until":"2026-11-03","prices_include_tax":true,"discount_basis_points":3000,"currency_code":"EUR","customer_id":null,"layout_id":null,
 	"lines":[{"product_id":"` + prodID + `","sku_id":"` + skuID + `","quantity":100,"unit_price_minor_units":871}]}`
 
 const sampleJSON = `{"id":"` + quoteID + `","number":7,"reference":"Q-0007","reference_text":"Restaurant Sabor","quote_date":"2026-10-23","valid_until":null,"prices_include_tax":true,"layout_id":null,"sender_identity_id":null,"customer":null,"currency_code":"EUR",
@@ -298,7 +298,7 @@ func TestCreateQuote_contractRejectsBadBodies(t *testing.T) {
 
 // The validator doesn't check format: uuid; binding the body does.
 func TestCreateQuote_skuMustBeUUID(t *testing.T) {
-	body := `{"prices_include_tax":true,"discount_basis_points":0,"currency_code":"EUR","lines":[{"product_id":"` + prodID + `","sku_id":"nope","quantity":1,"unit_price_minor_units":1}]}`
+	body := `{"prices_include_tax":true,"discount_basis_points":0,"currency_code":"EUR","reference_text":null,"quote_date":null,"valid_until":null,"customer_id":null,"layout_id":null,"reference_text":null,"quote_date":null,"valid_until":null,"customer_id":null,"layout_id":null,"lines":[{"product_id":"` + prodID + `","sku_id":"nope","quantity":1,"unit_price_minor_units":1}]}`
 	s := &stubs{}
 
 	w := do(t, newRouter(t, s), http.MethodPost, "/api/v1/quotes", body, true)
@@ -402,7 +402,7 @@ func TestListQuotes_perPageCappedByContract(t *testing.T) {
 func TestCreateQuote_forACustomer(t *testing.T) {
 	const customerID = "9d1e2f3a-4b5c-4d6e-8f7a-1b2c3d4e5f60"
 	s := &stubs{out: sample()}
-	body := `{"prices_include_tax":true,"customer_id":"` + customerID + `","discount_basis_points":0,"lines":[]}`
+	body := `{"prices_include_tax":true,"customer_id":"` + customerID + `","discount_basis_points":0,"lines":[],"reference_text":null,"quote_date":null,"valid_until":null,"currency_code":null,"layout_id":null}`
 
 	w := do(t, newRouter(t, s), http.MethodPost, "/api/v1/quotes", body, true)
 
@@ -485,7 +485,7 @@ func TestConvertQuote_domainErrors(t *testing.T) {
 func TestCreateQuote_aFreeLine(t *testing.T) {
 	s := &stubs{out: sample()}
 	vatID := "7c1d2c3b-4a59-4f6e-8d7c-6b5a49382716"
-	body := `{"prices_include_tax":true,"discount_basis_points":0,"currency_code":"EUR",
+	body := `{"prices_include_tax":true,"discount_basis_points":0,"currency_code":"EUR","reference_text":null,"quote_date":null,"valid_until":null,"customer_id":null,"layout_id":null,
 		"lines":[{"description":"Installation","vat_code_id":"` + vatID + `","quantity":1,"unit_price_minor_units":5000}]}`
 
 	w := do(t, newRouter(t, s), http.MethodPost, "/api/v1/quotes", body, true)

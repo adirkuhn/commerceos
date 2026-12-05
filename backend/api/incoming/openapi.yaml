@@ -389,16 +389,16 @@ components:
 
     IncomingDocumentInput:
       type: object
-      required: [currency, lines]
+      required: [currency, lines, kind, supplier_id, reference, document_date, due_date, prices_include_tax, notes]
       properties:
-        kind: { $ref: '#/components/schemas/Kind' }
+        kind: { allOf: [{ $ref: '#/components/schemas/Kind' }], nullable: true }
         supplier_id: { type: string, nullable: true }
-        reference: { type: string, maxLength: 100 }
+        reference: { type: string, maxLength: 100, nullable: true }
         document_date: { type: string, format: date, nullable: true }
         due_date: { type: string, format: date, nullable: true }
         currency: { type: string }
-        prices_include_tax: { type: boolean }
-        notes: { type: string, maxLength: 2000 }
+        prices_include_tax: { type: boolean, nullable: true }
+        notes: { type: string, maxLength: 2000, nullable: true }
         lines:
           type: array
           maxItems: 500

@@ -962,10 +962,12 @@ components:
 
     ApplyCouponRequest:
       type: object
+      required: [code]
       properties:
         code:
+          nullable: true
           type: string
-          description: Empty or omitted removes any attached coupon.
+          description: Empty or null removes any attached coupon.
 
     RequestMagicLinkRequest:
       type: object

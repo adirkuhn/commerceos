@@ -184,19 +184,19 @@ export interface LineInput {
 // A draft as a whole; left-out fields take the customer's, then the
 // shop's defaults.
 export interface DraftInput {
-  customer_id?: string | null
-  bill_to?: BillTo
-  reference?: string
-  currency?: string
-  prices_include_tax?: boolean
-  language?: InvoiceLanguage
-  issue_date?: string | null
-  payment_term_days?: number | null
+  customer_id: string | null
+  bill_to: BillTo | null
+  reference: string | null
+  currency: string | null
+  prices_include_tax: boolean | null
+  language: InvoiceLanguage | null
+  issue_date: string | null
+  payment_term_days: number | null
   // null takes the customer's workflow, then the shop's default.
-  workflow_id?: string | null
-  notes?: string
-  layout_id?: string | null
-  lines?: LineInput[]
+  workflow_id: string | null
+  notes: string | null
+  layout_id: string | null
+  lines: LineInput[] | null
 }
 
 // How an invoice asks to be paid, as printed under it.

@@ -172,7 +172,7 @@ components:
 
     LayoutInput:
       type: object
-      required: [style, accent_color, font, logo_side, address_side]
+      required: [style, accent_color, font, logo_side, address_side, footer, logo, logo_size, text_size, hidden_details, hidden_facts, hide_payment_text, show_payment_qr]
       properties:
         style: { $ref: '#/components/schemas/LayoutStyle' }
         accent_color: { type: string, pattern: '^#[0-9a-fA-F]{6}$' }

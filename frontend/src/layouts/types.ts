@@ -26,15 +26,15 @@ export interface LayoutInput {
   address_side: LayoutSide
   footer: string
   logo: LayoutLogo | null
-  logo_size?: LogoSize
-  text_size?: TextSize
+  logo_size: LogoSize
+  text_size: TextSize
   // Left off the page; empty prints them all.
-  hidden_details?: SenderDetail[]
+  hidden_details: SenderDetail[]
   // Left out of the row under the title; the date always shows.
-  hidden_facts?: DocumentFact[]
-  hide_payment_text?: boolean
+  hidden_facts: DocumentFact[]
+  hide_payment_text: boolean
   // A SEPA payment QR code on invoices in euro that can be paid to the IBAN.
-  show_payment_qr?: boolean
+  show_payment_qr: boolean
 }
 
 // One of the shop's named layouts for a type of document. One of each

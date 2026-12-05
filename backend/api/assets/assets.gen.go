@@ -136,10 +136,10 @@ type FixedAssetAccounts struct {
 
 // FixedAssetAccountsInput defines model for FixedAssetAccountsInput.
 type FixedAssetAccountsInput struct {
-	AccumulatedDepreciation *openapi_types.UUID `json:"accumulated_depreciation,omitempty"`
-	Depreciation            *openapi_types.UUID `json:"depreciation,omitempty"`
-	DisposalResult          *openapi_types.UUID `json:"disposal_result,omitempty"`
-	FixedAssets             *openapi_types.UUID `json:"fixed_assets,omitempty"`
+	AccumulatedDepreciation *openapi_types.UUID `json:"accumulated_depreciation"`
+	Depreciation            *openapi_types.UUID `json:"depreciation"`
+	DisposalResult          *openapi_types.UUID `json:"disposal_result"`
+	FixedAssets             *openapi_types.UUID `json:"fixed_assets"`
 }
 
 // FixedAssetAccountsResponse defines model for FixedAssetAccountsResponse.
@@ -182,25 +182,25 @@ type FixedAssetDetail struct {
 // FixedAssetInput defines model for FixedAssetInput.
 type FixedAssetInput struct {
 	// AssetAccountId defaults to the fixed_assets role account
-	AssetAccountId *openapi_types.UUID `json:"asset_account_id,omitempty"`
+	AssetAccountId *openapi_types.UUID `json:"asset_account_id"`
 	CostMinor      int64               `json:"cost_minor"`
 
 	// DepreciationAccountId defaults to the accumulated_depreciation role account
-	DepreciationAccountId *openapi_types.UUID `json:"depreciation_account_id,omitempty"`
-	Description           *string             `json:"description,omitempty"`
+	DepreciationAccountId *openapi_types.UUID `json:"depreciation_account_id"`
+	Description           *string             `json:"description"`
 
 	// ExpenseAccountId defaults to the depreciation role account
-	ExpenseAccountId *openapi_types.UUID `json:"expense_account_id,omitempty"`
+	ExpenseAccountId *openapi_types.UUID `json:"expense_account_id"`
 	LifeMonths       int                 `json:"life_months"`
 	Name             string              `json:"name"`
 	PurchaseDate     openapi_types.Date  `json:"purchase_date"`
 
 	// PurchaseLine The booked purchase invoice or receipt line the asset was bought with; its cost moves off that line's expense account. Cannot change once set.
-	PurchaseLine  *PurchaseLine `json:"purchase_line,omitempty"`
-	ResidualMinor *int64        `json:"residual_minor,omitempty"`
+	PurchaseLine  *PurchaseLine `json:"purchase_line"`
+	ResidualMinor *int64        `json:"residual_minor"`
 
 	// StartMonth The first month written off (any day of it); defaults to the month it was bought.
-	StartMonth *openapi_types.Date `json:"start_month,omitempty"`
+	StartMonth *openapi_types.Date `json:"start_month"`
 }
 
 // FixedAssetListResponse defines model for FixedAssetListResponse.
@@ -538,42 +538,43 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"LwAA//8=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

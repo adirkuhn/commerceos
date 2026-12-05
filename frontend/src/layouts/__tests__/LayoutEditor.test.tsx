@@ -8,7 +8,7 @@ vi.mock('../api', () => ({ previewLayout: vi.fn(), previewLayoutImage: vi.fn() }
 import * as api from '../api'
 import { LayoutEditor } from '../LayoutEditor'
 
-const initial: LayoutInput = { style: 'classic', accent_color: '#0f766e', font: 'sans', logo_side: 'left', address_side: 'left', footer: '', logo: null }
+const initial: LayoutInput = { style: 'classic', accent_color: '#0f766e', font: 'sans', logo_side: 'left', address_side: 'left', footer: '', logo: null, logo_size: 'medium', text_size: 'normal', hidden_details: [], hidden_facts: [], hide_payment_text: false, show_payment_qr: false }
 
 beforeEach(() => {
   vi.clearAllMocks()

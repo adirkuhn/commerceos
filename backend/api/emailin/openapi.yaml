@@ -30,7 +30,7 @@ paths:
       operationId: saveIncomingMailbox
       summary: Set the mailbox up or change it
       description: >
-        password left out keeps the stored one (required the first time).
+        password null keeps the stored one (required the first time).
         A change clears earlier failures. 422 EMAIL_IN_HOST_REQUIRED,
         EMAIL_IN_INVALID_PORT, EMAIL_IN_INVALID_SECURITY,
         EMAIL_IN_USERNAME_REQUIRED, EMAIL_IN_PASSWORD_REQUIRED or
@@ -89,16 +89,16 @@ components:
       enum: [tls, starttls, none]
     MailboxInput:
       type: object
-      required: [enabled, host, port, security, username]
+      required: [enabled, host, port, security, username, password, folder, processed_folder]
       properties:
         enabled: { type: boolean }
         host: { type: string, maxLength: 253 }
         port: { type: integer, minimum: 1, maximum: 65535 }
         security: { $ref: '#/components/schemas/Security' }
         username: { type: string, maxLength: 320 }
-        password: { type: string, maxLength: 1000, description: left out keeps the stored one }
-        folder: { type: string, maxLength: 200, description: "read for unread mail; default INBOX" }
-        processed_folder: { type: string, maxLength: 200, description: "read mail is moved here (made when missing); empty only marks it read" }
+        password: { type: string, maxLength: 1000, description: null keeps the stored one, nullable: true }
+        folder: { type: string, maxLength: 200, description: "read for unread mail; default INBOX", nullable: true }
+        processed_folder: { type: string, maxLength: 200, description: "read mail is moved here (made when missing); empty only marks it read", nullable: true }
     Mailbox:
       type: object
       required: [enabled, host, port, security, username, has_password, folder, processed_folder, failures, last_error_code]

@@ -61,16 +61,16 @@ export interface FixedAssetDetail extends FixedAsset {
 
 export interface AssetInput {
   name: string
-  description?: string
-  asset_account_id?: string
-  depreciation_account_id?: string
-  expense_account_id?: string
+  description: string | null
+  asset_account_id: string | null
+  depreciation_account_id: string | null
+  expense_account_id: string | null
   purchase_date: string
   cost_minor: number
-  residual_minor?: number
+  residual_minor: number | null
   life_months: number
-  start_month?: string
-  purchase_line?: PurchaseLine | null
+  start_month: string | null
+  purchase_line: PurchaseLine | null
 }
 
 export interface DisposeInput {
@@ -87,7 +87,8 @@ export function getAssetAccounts(token: string): Promise<AssetAccounts> {
 
 /** Gives the chart the fixed asset accounts it lacks; picks name existing accounts per role. */
 export function setUpAssetAccounts(token: string, picks: Partial<Record<AssetRole, string>>): Promise<AssetAccounts> {
-  return codedRequest<AssetAccounts>('PUT', `${api()}/fixed-asset-accounts`, token, picks)
+  const body = Object.fromEntries(ASSET_ROLES.map(role => [role, picks[role] ?? null]))
+  return codedRequest<AssetAccounts>('PUT', `${api()}/fixed-asset-accounts`, token, body)
 }
 
 export function listAssets(token: string, status: AssetStatus = 'all'): Promise<FixedAsset[]> {

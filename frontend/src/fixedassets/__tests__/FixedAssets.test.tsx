@@ -72,6 +72,7 @@ describe('AssetForm', () => {
     await waitFor(() => expect(api.createAsset).toHaveBeenCalledWith('t', {
       name: 'Delivery van', description: '', purchase_date: '2026-03-15', cost_minor: 1000000, residual_minor: 100000, life_months: 36,
       purchase_line: { document_id: 'doc-1', position: 2 },
+      start_month: null, asset_account_id: null, depreciation_account_id: null, expense_account_id: null,
     }))
     expect(saved).toHaveBeenCalledWith(van)
   })

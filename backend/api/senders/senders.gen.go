@@ -97,35 +97,35 @@ type SenderIdentity struct {
 
 // SenderIdentityInput defines model for SenderIdentityInput.
 type SenderIdentityInput struct {
-	Address         *SenderAddress `json:"address,omitempty"`
-	BankAccountName *string        `json:"bank_account_name,omitempty"`
-	Bic             *string        `json:"bic,omitempty"`
+	Address         SenderAddress `json:"address"`
+	BankAccountName string        `json:"bank_account_name"`
+	Bic             string        `json:"bic"`
 
 	// ChamberOfCommerce Empty is the company's.
-	ChamberOfCommerce *string `json:"chamber_of_commerce,omitempty"`
+	ChamberOfCommerce string `json:"chamber_of_commerce"`
 
 	// Email What its emails are sent as where the shop's email connection allows; empty is the company's.
-	Email *string `json:"email,omitempty"`
+	Email string `json:"email"`
 
 	// Iban Its own bank account; empty is the company's account (with its BIC and holder).
-	Iban *string `json:"iban,omitempty"`
+	Iban string `json:"iban"`
 
 	// LegalName Empty is the company's legal name.
-	LegalName *string `json:"legal_name,omitempty"`
+	LegalName string `json:"legal_name"`
 
 	// Logo Printed in place of the layout's logo; null prints the layout's.
-	Logo  *SenderLogo `json:"logo,omitempty"`
-	Phone *string     `json:"phone,omitempty"`
+	Logo  *SenderLogo `json:"logo"`
+	Phone string      `json:"phone"`
 
 	// ReplyTo Where answers to its emails go
-	ReplyTo *string `json:"reply_to,omitempty"`
+	ReplyTo string `json:"reply_to"`
 
 	// TradingName Unique among the identities in use.
 	TradingName string `json:"trading_name"`
 
 	// VatNumber Empty is the company's.
-	VatNumber *string `json:"vat_number,omitempty"`
-	Website   *string `json:"website,omitempty"`
+	VatNumber string `json:"vat_number"`
+	Website   string `json:"website"`
 }
 
 // SenderIdentityListResponse defines model for SenderIdentityListResponse.
@@ -358,35 +358,35 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"xP5+/78AAAD//w==",
+	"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",
+	"eHMh9vf7/wUAAP//",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

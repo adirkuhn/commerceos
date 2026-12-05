@@ -86,7 +86,8 @@ func serve(t *testing.T, s *stub, method, path, body string) *httptest.ResponseR
 }
 
 const input = `{"name":"Main","style":"modern","accent_color":"#0F766E","font":"sans","logo_side":"left","address_side":"left","footer":"Thanks",
-	"logo":{"content_type":"image/png","data":"iVBORw=="}}`
+	"logo":{"content_type":"image/png","data":"iVBORw=="},"logo_size":"medium","text_size":"normal","hidden_details":[],"hidden_facts":[],
+	"hide_payment_text":false,"show_payment_qr":false}`
 
 func sample() *layouts.Layout {
 	return &layouts.Layout{ID: layoutID, Kind: layouts.KindQuote, Name: "Main", IsDefault: true, Style: layouts.StyleModern, AccentColor: "#0f766e", Font: layouts.FontSans,
@@ -104,7 +105,8 @@ func TestCreateLayout(t *testing.T) {
 	assert.Equal(t, layouts.KindQuote, s.gotKind)
 	assert.Equal(t, "Main", s.gotName)
 	assert.Equal(t, layouts.Input{Style: layouts.StyleModern, AccentColor: "#0F766E", Font: layouts.FontSans, LogoSide: layouts.Left,
-		AddressSide: layouts.Left, Footer: "Thanks", Logo: &layouts.Logo{ContentType: "image/png", Data: []byte{0x89, 'P', 'N', 'G'}}}, s.gotInput)
+		AddressSide: layouts.Left, Footer: "Thanks", Logo: &layouts.Logo{ContentType: "image/png", Data: []byte{0x89, 'P', 'N', 'G'}},
+		LogoSize: layouts.LogoMedium, TextSize: layouts.TextNormal}, s.gotInput)
 	assert.JSONEq(t, `{"data":{"id":"`+layoutID+`","kind":"quote","name":"Main","is_default":true,"style":"modern","accent_color":"#0f766e","font":"sans","logo_side":"left","address_side":"left",
 		"footer":"Thanks","logo":null,"logo_size":"medium","text_size":"normal","hidden_details":[],"hidden_facts":[],"hide_payment_text":false,"show_payment_qr":false,
 		"created_at":"2026-11-27T09:00:00Z","updated_at":"2026-11-27T09:00:00Z"}}`, w.Body.String())
@@ -228,7 +230,7 @@ func TestUpdateLayout_printOptions(t *testing.T) {
 		return l
 	}()}
 	body := `{"name":"Main","style":"modern","accent_color":"#0F766E","font":"sans","logo_side":"center","address_side":"left",
-		"logo_size":"large","text_size":"small","hidden_details":["phone"],"hidden_facts":["reference"],"hide_payment_text":true,"show_payment_qr":true}`
+		"logo_size":"large","text_size":"small","hidden_details":["phone"],"hidden_facts":["reference"],"hide_payment_text":true,"show_payment_qr":true,"footer":"","logo":null}`
 
 	w := serve(t, s, http.MethodPut, "/api/v1/document-layouts/"+layoutID, body)
 

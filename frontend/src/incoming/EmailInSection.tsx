@@ -45,7 +45,7 @@ export function EmailInSection() {
 
   function body(): MailboxInput {
     const { password, ...rest } = form
-    return password ? { ...rest, password } : rest
+    return { ...rest, password: password || null }
   }
 
   async function run(kind: 'save' | 'test') {

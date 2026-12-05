@@ -247,17 +247,17 @@ describe('listSKUCurrencyPrices', () => {
 describe('upsertSKUCurrencyPrice', () => {
   it('PUTs the override and returns it', async () => {
     mockFetch(sampleCurrencyPrice)
-    const result = await api.upsertSKUCurrencyPrice(TOKEN, 's1', { currency_code: 'USD', price_minor_units: 2199 })
+    const result = await api.upsertSKUCurrencyPrice(TOKEN, 's1', { currency_code: 'USD', price_minor_units: 2199, sale_price_minor_units: null, sale_end_date: null })
     expect(result).toEqual(sampleCurrencyPrice)
     expect(vi.mocked(fetch)).toHaveBeenCalledWith(
       `${BASE}/skus/s1/currency-prices`,
-      expect.objectContaining({ method: 'PUT', body: JSON.stringify({ currency_code: 'USD', price_minor_units: 2199 }) }),
+      expect.objectContaining({ method: 'PUT', body: JSON.stringify({ currency_code: 'USD', price_minor_units: 2199, sale_price_minor_units: null, sale_end_date: null }) }),
     )
   })
 
   it('throws with the server error message on failure', async () => {
     mockFetchError('VALIDATION_ERROR', 'currency code must be 3 uppercase letters')
-    await expect(api.upsertSKUCurrencyPrice(TOKEN, 's1', { currency_code: 'us', price_minor_units: 2199 })).rejects.toThrow('currency code must be 3 uppercase letters')
+    await expect(api.upsertSKUCurrencyPrice(TOKEN, 's1', { currency_code: 'us', price_minor_units: 2199, sale_price_minor_units: null, sale_end_date: null })).rejects.toThrow('currency code must be 3 uppercase letters')
   })
 })
 

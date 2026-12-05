@@ -57,10 +57,10 @@ export function AssetForm({ token, accounts, asset, draft, onSaved, onCancel }: 
     const body: AssetInput = {
       name: name.trim(), description: description.trim(), purchase_date: purchaseDate, cost_minor: costMinor, residual_minor: residualMinor,
       life_months: months, purchase_line: line,
-      ...(start ? { start_month: `${start}-01` } : {}),
-      ...(assetAccount ? { asset_account_id: assetAccount } : {}),
-      ...(depAccount ? { depreciation_account_id: depAccount } : {}),
-      ...(expAccount ? { expense_account_id: expAccount } : {}),
+      start_month: start ? `${start}-01` : null,
+      asset_account_id: assetAccount || null,
+      depreciation_account_id: depAccount || null,
+      expense_account_id: expAccount || null,
     }
     setSaving(true)
     setError('')

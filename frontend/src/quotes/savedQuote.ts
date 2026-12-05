@@ -93,14 +93,14 @@ export function buildQuoteInput(
   return {
     reference_text: details.referenceText.trim(), customer_id: details.customerId, quote_date: details.quoteDate,
     valid_until: details.validUntil || null, prices_include_tax: details.pricesIncludeTax,
-    discount_basis_points: Math.round(discountPercent * 100), currency_code: currency || undefined, layout_id: details.layoutId ?? null, lines: all,
+    discount_basis_points: Math.round(discountPercent * 100), currency_code: currency || null, layout_id: details.layoutId ?? null, lines: all,
   }
 }
 
 export function savedQuoteInput(q: SavedQuote): QuoteInput {
   return {
     reference_text: q.reference_text, customer_id: q.customer?.id ?? null, quote_date: q.quote_date, valid_until: q.valid_until,
-    prices_include_tax: q.prices_include_tax, discount_basis_points: q.discount_basis_points, currency_code: q.currency_code || undefined,
+    prices_include_tax: q.prices_include_tax, discount_basis_points: q.discount_basis_points, currency_code: q.currency_code || null,
     layout_id: q.layout_id ?? null,
     lines: q.lines.map(l => l.sku_id
       ? {

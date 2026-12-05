@@ -135,7 +135,7 @@ components:
 
     SenderIdentityInput:
       type: object
-      required: [trading_name]
+      required: [trading_name, legal_name, vat_number, chamber_of_commerce, address, email, reply_to, phone, website, iban, bic, bank_account_name, logo]
       properties:
         trading_name: { type: string, minLength: 1, maxLength: 120, description: Unique among the identities in use. }
         legal_name: { type: string, maxLength: 200, description: Empty is the company's legal name. }

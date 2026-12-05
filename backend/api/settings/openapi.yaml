@@ -475,7 +475,7 @@ components:
           description: ISO 3166-1 alpha-2 code (e.g. NL); empty when unknown.
     CompanyProfileInput:
       type: object
-      required: [legal_name, trading_name, vat_number, chamber_of_commerce, email, phone, address, iban]
+      required: [legal_name, trading_name, vat_number, chamber_of_commerce, email, phone, address, iban, bank_account_name, bic, website, legal_form, establishment_number, small_business_scheme]
       properties:
         legal_name:
           type: string
@@ -520,12 +520,12 @@ components:
           description: The KVK establishment number (vestigingsnummer), 12 digits; spaces are dropped. May be empty.
         small_business_scheme:
           type: boolean
-          description: Registered for the Dutch small business scheme (KOR); invoices then carry no VAT. Defaults to false.
+          description: Registered for the Dutch small business scheme (KOR); invoices then carry no VAT.
     CompanyProfile:
       allOf:
         - $ref: '#/components/schemas/CompanyProfileInput'
         - type: object
-          required: [updated_at, bank_account_name, bic, website, legal_form, establishment_number, small_business_scheme]
+          required: [updated_at]
           properties:
             updated_at: { type: string, format: date-time }
     CompanyProfileResponse:

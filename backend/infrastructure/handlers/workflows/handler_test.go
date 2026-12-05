@@ -109,7 +109,7 @@ func trade() *workflows.Workflow {
 func TestCreateWorkflow(t *testing.T) {
 	s := &stub{out: trade()}
 
-	w := serve(t, s, http.MethodPost, "/api/v1/invoice-workflows", `{"name":"Trade","payment_term_days":30,"number_format":"T{number}","payment_texts":{"nl":"Betaal {amount}."}}`)
+	w := serve(t, s, http.MethodPost, "/api/v1/invoice-workflows", `{"reminders":null,"reminder_subjects":null,"reminder_texts":null,"email_subjects":null,"email_texts":null,"quotes":null,"quote_email_subjects":null,"quote_email_texts":null,"name":"Trade","payment_term_days":30,"number_format":"T{number}","payment_texts":{"nl":"Betaal {amount}."}}`)
 
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 	assert.Equal(t, workflows.Input{Name: "Trade", PaymentTermDays: 30, NumberFormat: "T{number}", PaymentTexts: map[string]string{"nl": "Betaal {amount}."}}, s.gotInput)
@@ -132,7 +132,7 @@ func TestCreateWorkflow(t *testing.T) {
 func TestCreateWorkflow_withQuotes(t *testing.T) {
 	s := &stub{out: trade()}
 
-	w := serve(t, s, http.MethodPost, "/api/v1/invoice-workflows", `{"name":"Trade","payment_term_days":30,"payment_texts":{},
+	w := serve(t, s, http.MethodPost, "/api/v1/invoice-workflows", `{"number_format":null,"reminders":null,"reminder_subjects":null,"reminder_texts":null,"email_subjects":null,"email_texts":null,"name":"Trade","payment_term_days":30,"payment_texts":{},
 		"quotes":{"signing":true,"link_days":14,"shop_signs_first":true,"auto_order":true,"order_warehouse_id":"wh-1"},
 		"quote_email_subjects":{"nl":"Offerte {quote_number}"},"quote_email_texts":{"en":"See {link}"}}`)
 
@@ -142,16 +142,16 @@ func TestCreateWorkflow_withQuotes(t *testing.T) {
 	assert.Equal(t, map[string]string{"nl": "Offerte {quote_number}"}, s.gotInput.QuoteEmailSubjects)
 	assert.Equal(t, map[string]string{"en": "See {link}"}, s.gotInput.QuoteEmailBodies)
 	assert.Equal(t, http.StatusBadRequest, serve(t, s, http.MethodPost, "/api/v1/invoice-workflows",
-		`{"name":"T","payment_term_days":1,"payment_texts":{},"quotes":{"signing":true,"link_days":400,"shop_signs_first":false,"auto_order":false,"order_warehouse_id":null}}`).Code,
+		`{"number_format":null,"reminders":null,"reminder_subjects":null,"reminder_texts":null,"email_subjects":null,"email_texts":null,"quote_email_subjects":null,"quote_email_texts":null,"name":"T","payment_term_days":1,"payment_texts":{},"quotes":{"signing":true,"link_days":400,"shop_signs_first":false,"auto_order":false,"order_warehouse_id":null}}`).Code,
 		"the contract bounds the link's days")
 	s.err = workflows.ErrQuoteOrderWarehouse
-	assert.Equal(t, http.StatusUnprocessableEntity, serve(t, s, http.MethodPost, "/api/v1/invoice-workflows", `{"name":"T","payment_term_days":1,"payment_texts":{}}`).Code)
+	assert.Equal(t, http.StatusUnprocessableEntity, serve(t, s, http.MethodPost, "/api/v1/invoice-workflows", `{"number_format":null,"reminders":null,"reminder_subjects":null,"reminder_texts":null,"email_subjects":null,"email_texts":null,"quotes":null,"quote_email_subjects":null,"quote_email_texts":null,"name":"T","payment_term_days":1,"payment_texts":{}}`).Code)
 }
 
 func TestCreateWorkflow_withReminders(t *testing.T) {
 	s := &stub{out: trade()}
 
-	w := serve(t, s, http.MethodPost, "/api/v1/invoice-workflows", `{"name":"Trade","payment_term_days":30,"payment_texts":{},
+	w := serve(t, s, http.MethodPost, "/api/v1/invoice-workflows", `{"number_format":null,"email_subjects":null,"email_texts":null,"quotes":null,"quote_email_subjects":null,"quote_email_texts":null,"name":"Trade","payment_term_days":30,"payment_texts":{},
 		"reminders":{"on":true,"first_after_days":5,"repeat_days":10,"max":2},
 		"reminder_subjects":{"nl":"Herinnering {invoice_number}"},"reminder_texts":{"en":"Still {unpaid}."}}`)
 
@@ -159,13 +159,13 @@ func TestCreateWorkflow_withReminders(t *testing.T) {
 	assert.Equal(t, &workflows.Reminders{On: true, ReminderSchedule: invoices.ReminderSchedule{FirstAfterDays: 5, RepeatDays: 10, Max: 2}}, s.gotInput.Reminders)
 	assert.Equal(t, map[string]string{"nl": "Herinnering {invoice_number}"}, s.gotInput.ReminderSubjects)
 	assert.Equal(t, map[string]string{"en": "Still {unpaid}."}, s.gotInput.ReminderBodies)
-	w = serve(t, s, http.MethodPost, "/api/v1/invoice-workflows", `{"name":"Trade","payment_term_days":30,"payment_texts":{},
+	w = serve(t, s, http.MethodPost, "/api/v1/invoice-workflows", `{"number_format":null,"reminders":null,"reminder_subjects":null,"reminder_texts":null,"quotes":null,"quote_email_subjects":null,"quote_email_texts":null,"name":"Trade","payment_term_days":30,"payment_texts":{},
 		"email_subjects":{"nl":"Factuur {invoice_number}"},"email_texts":{"en":"Hello {customer}"}}`)
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 	assert.Equal(t, map[string]string{"nl": "Factuur {invoice_number}"}, s.gotInput.EmailSubjects)
 	assert.Equal(t, map[string]string{"en": "Hello {customer}"}, s.gotInput.EmailBodies)
 	assert.Equal(t, http.StatusBadRequest, serve(t, s, http.MethodPost, "/api/v1/invoice-workflows",
-		`{"name":"T","payment_term_days":1,"payment_texts":{},"reminders":{"on":true,"first_after_days":5,"repeat_days":10,"max":11}}`).Code,
+		`{"number_format":null,"reminder_subjects":null,"reminder_texts":null,"email_subjects":null,"email_texts":null,"quotes":null,"quote_email_subjects":null,"quote_email_texts":null,"name":"T","payment_term_days":1,"payment_texts":{},"reminders":{"on":true,"first_after_days":5,"repeat_days":10,"max":11}}`).Code,
 		"the contract refuses more than ten")
 }
 
@@ -174,7 +174,7 @@ func TestWorkflowRoutes(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, serve(t, s, http.MethodGet, "/api/v1/invoice-workflows", "").Code)
 	assert.Equal(t, http.StatusOK, serve(t, s, http.MethodGet, "/api/v1/invoice-workflows/wf-1", "").Code)
-	assert.Equal(t, http.StatusOK, serve(t, s, http.MethodPut, "/api/v1/invoice-workflows/wf-1", `{"name":"T","payment_term_days":1,"payment_texts":{}}`).Code)
+	assert.Equal(t, http.StatusOK, serve(t, s, http.MethodPut, "/api/v1/invoice-workflows/wf-1", `{"number_format":null,"reminders":null,"reminder_subjects":null,"reminder_texts":null,"email_subjects":null,"email_texts":null,"quotes":null,"quote_email_subjects":null,"quote_email_texts":null,"name":"T","payment_term_days":1,"payment_texts":{}}`).Code)
 	assert.Equal(t, http.StatusOK, serve(t, s, http.MethodPut, "/api/v1/invoice-workflows/wf-1/default", "").Code)
 	assert.Equal(t, "wf-1", s.gotID)
 	assert.Equal(t, http.StatusNoContent, serve(t, s, http.MethodDelete, "/api/v1/invoice-workflows/wf-1", "").Code)
@@ -226,9 +226,9 @@ func TestWorkflowErrors(t *testing.T) {
 		})
 	}
 	w := serve(t, &stub{err: fmt.Errorf("x: %w: {amont}", workflows.ErrUnknownPlaceholder)}, http.MethodPost, "/api/v1/invoice-workflows",
-		`{"name":"T","payment_term_days":1,"payment_texts":{"en":"{amont}"}}`)
+		`{"number_format":null,"reminders":null,"reminder_subjects":null,"reminder_texts":null,"email_subjects":null,"email_texts":null,"quotes":null,"quote_email_subjects":null,"quote_email_texts":null,"name":"T","payment_term_days":1,"payment_texts":{"en":"{amont}"}}`)
 	assert.JSONEq(t, `{"data":null,"error":{"code":"WORKFLOW_UNKNOWN_PLACEHOLDER","message":"the text names a value that does not exist","detail":"{amont}"}}`, w.Body.String())
-	assert.Equal(t, http.StatusBadRequest, serve(t, &stub{}, http.MethodPost, "/api/v1/invoice-workflows", `{"name":"T","payment_term_days":400,"payment_texts":{}}`).Code,
+	assert.Equal(t, http.StatusBadRequest, serve(t, &stub{}, http.MethodPost, "/api/v1/invoice-workflows", `{"number_format":null,"reminders":null,"reminder_subjects":null,"reminder_texts":null,"email_subjects":null,"email_texts":null,"quotes":null,"quote_email_subjects":null,"quote_email_texts":null,"name":"T","payment_term_days":400,"payment_texts":{}}`).Code,
 		"the contract refuses a term past a year")
 }
 

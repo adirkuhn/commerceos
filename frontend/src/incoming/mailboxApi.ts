@@ -19,14 +19,14 @@ export interface Mailbox {
   last_error_code: string
 }
 
-/** What is saved or tried; password left out keeps the stored one. */
+/** What is saved or tried; a null password keeps the stored one. */
 export interface MailboxInput {
   enabled: boolean
   host: string
   port: number
   security: MailSecurity
   username: string
-  password?: string
+  password: string | null
   folder: string
   processed_folder: string
 }

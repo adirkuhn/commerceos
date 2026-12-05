@@ -59,7 +59,7 @@ export function toRecurringInput(f: RecurringForm, today: string): { input: Recu
     input: {
       customer_id: f.customer!.id, reference: f.reference.trim(), prices_include_tax: f.pricesIncludeTax, notes: f.notes, layout_id: f.layoutId,
       every, unit: f.unit, start_date: f.startDate, end_date: f.endDate || null, auto_send: f.autoSend,
-      workflow_id: f.workflowId,
+      workflow_id: f.workflowId, language: null, payment_term_days: null, currency: null,
       lines: typed.map(l => ({ description: l.description.trim(), quantity_milli: parseQuantity(l.quantity)!, unit_price_minor: parseMinor(l.unitPrice || '0')!, vat_code_id: l.vatCodeId!,
         ledger_account_id: l.ledgerAccountId })),
     },

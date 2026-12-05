@@ -64,9 +64,11 @@ func (h *Handler) ListLayoutPresets(c *gin.Context) {
 	presets := layouts.Presets()
 	data := make([]genlayouts.LayoutInput, len(presets))
 	for i, p := range presets {
-		footer := p.Footer
 		data[i] = genlayouts.LayoutInput{Style: genlayouts.LayoutStyle(p.Style), AccentColor: p.AccentColor, Font: genlayouts.LayoutFont(p.Font),
-			LogoSide: genlayouts.LogoSide(p.LogoSide), AddressSide: genlayouts.LayoutSide(p.AddressSide), Footer: &footer}
+			LogoSide: genlayouts.LogoSide(p.LogoSide), AddressSide: genlayouts.LayoutSide(p.AddressSide), Footer: p.Footer,
+			LogoSize: genlayouts.LogoSize(layouts.LogoMedium), TextSize: genlayouts.TextSize(layouts.TextNormal),
+			HidePaymentText: p.HidePaymentText, ShowPaymentQr: p.ShowPaymentQR,
+			HiddenDetails: []genlayouts.SenderDetail{}, HiddenFacts: []genlayouts.DocumentFact{}}
 	}
 	c.JSON(http.StatusOK, genlayouts.LayoutPresetsResponse{Data: &data})
 }
@@ -157,30 +159,20 @@ func bind(c *gin.Context) (genlayouts.LayoutCreate, bool) {
 func inputOf(req genlayouts.LayoutCreate) layouts.Input {
 	in := layouts.Input{Style: layouts.Style(req.Style), AccentColor: req.AccentColor, Font: layouts.Font(req.Font),
 		LogoSide: layouts.Side(req.LogoSide), AddressSide: layouts.Side(req.AddressSide)}
-	if req.Footer != nil {
-		in.Footer = *req.Footer
-	}
+	in.Footer = req.Footer
 	if req.Logo != nil {
 		in.Logo = &layouts.Logo{ContentType: string(req.Logo.ContentType), Data: req.Logo.Data}
 	}
-	if req.LogoSize != nil {
-		in.LogoSize = layouts.LogoSize(*req.LogoSize)
+	in.LogoSize = layouts.LogoSize(req.LogoSize)
+	in.TextSize = layouts.TextSize(req.TextSize)
+	for _, d := range req.HiddenDetails {
+		in.HiddenDetails = append(in.HiddenDetails, layouts.SenderDetail(d))
 	}
-	if req.TextSize != nil {
-		in.TextSize = layouts.TextSize(*req.TextSize)
+	for _, f := range req.HiddenFacts {
+		in.HiddenFacts = append(in.HiddenFacts, layouts.Fact(f))
 	}
-	if req.HiddenDetails != nil {
-		for _, d := range *req.HiddenDetails {
-			in.HiddenDetails = append(in.HiddenDetails, layouts.SenderDetail(d))
-		}
-	}
-	if req.HiddenFacts != nil {
-		for _, f := range *req.HiddenFacts {
-			in.HiddenFacts = append(in.HiddenFacts, layouts.Fact(f))
-		}
-	}
-	in.HidePaymentText = req.HidePaymentText != nil && *req.HidePaymentText
-	in.ShowPaymentQR = req.ShowPaymentQr != nil && *req.ShowPaymentQr
+	in.HidePaymentText = req.HidePaymentText
+	in.ShowPaymentQR = req.ShowPaymentQr
 	return in
 }
 

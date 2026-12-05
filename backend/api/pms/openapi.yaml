@@ -1570,7 +1570,7 @@ components:
 
     UpsertSKUCurrencyPriceRequest:
       type: object
-      required: [currency_code, price_minor_units]
+      required: [currency_code, price_minor_units, sale_price_minor_units, sale_end_date]
       properties:
         currency_code: { type: string, minLength: 3, maxLength: 3 }
         price_minor_units: { type: integer, format: int64 }

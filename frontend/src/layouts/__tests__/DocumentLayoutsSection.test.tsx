@@ -15,7 +15,7 @@ import { CodedApiError } from '../../api/codedApiError'
 import { DocumentLayoutsSection } from '../DocumentLayoutsSection'
 
 const preset = (style: LayoutInput['style'], accent = '#1f2937'): LayoutInput =>
-  ({ style, accent_color: accent, font: 'serif', logo_side: 'right', address_side: 'left', footer: '', logo: null })
+  ({ style, accent_color: accent, font: 'serif', logo_side: 'right', address_side: 'left', footer: '', logo: null, logo_size: 'medium', text_size: 'normal', hidden_details: [], hidden_facts: [], hide_payment_text: false, show_payment_qr: false })
 const layout = (id: string, kind: LayoutKind, name: string, style: LayoutInput['style'], isDefault = false): Layout =>
   ({ ...preset(style, '#0f766e'), font: 'sans', id, kind, name, is_default: isDefault, created_at: '', updated_at: '' })
 

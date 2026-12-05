@@ -185,7 +185,7 @@ export type RuleDirection = '' | 'in' | 'out'
 
 export interface BankRuleInput {
   name: string
-  position?: number
+  position: number | null
   active: boolean
   direction: RuleDirection
   counterparty_contains: string
@@ -258,13 +258,13 @@ export interface CsvMapping {
   date_format: DateFormat
   skip_rows: number
   date_column: number
-  amount_column?: number | null
-  debit_column?: number | null
-  credit_column?: number | null
-  counterparty_column?: number | null
-  iban_column?: number | null
-  description_column?: number | null
-  reference_column?: number | null
+  amount_column: number | null
+  debit_column: number | null
+  credit_column: number | null
+  counterparty_column: number | null
+  iban_column: number | null
+  description_column: number | null
+  reference_column: number | null
 }
 
 // What a column of a CSV to map can hold.

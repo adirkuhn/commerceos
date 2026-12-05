@@ -10,7 +10,7 @@ import * as api from '../api'
 import { LayoutPicker } from '../LayoutPicker'
 
 const layout = (id: string, kind: LayoutKind, name: string, isDefault = false): Layout => ({
-  id, kind, name, is_default: isDefault, style: 'classic', accent_color: '#000000', font: 'sans', logo_side: 'left', address_side: 'left',
+  id, kind, name, is_default: isDefault, style: 'classic', accent_color: '#000000', font: 'sans', logo_side: 'left', address_side: 'left', logo_size: 'medium', text_size: 'normal', hidden_details: [], hidden_facts: [], hide_payment_text: false, show_payment_qr: false,
   footer: '', logo: null, created_at: '', updated_at: '',
 })
 

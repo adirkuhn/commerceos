@@ -1320,7 +1320,7 @@ describe('SKU currency overrides (VariantRow)', () => {
     await userEvent.click(within(overridesPanel).getByRole('button', { name: 'Add / update' }))
 
     await waitFor(() => expect(pmsApi.upsertSKUCurrencyPrice).toHaveBeenCalledWith('test-token', 'sku-1', {
-      currency_code: 'GBP', price_minor_units: 1799, sale_price_minor_units: null,
+      currency_code: 'GBP', price_minor_units: 1799, sale_price_minor_units: null, sale_end_date: null,
     }))
   })
 

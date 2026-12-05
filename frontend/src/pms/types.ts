@@ -282,8 +282,8 @@ export interface SKUCurrencyPrice {
 export interface UpsertSKUCurrencyPriceInput {
   currency_code: string
   price_minor_units: number
-  sale_price_minor_units?: number | null
-  sale_end_date?: string | null
+  sale_price_minor_units: number | null
+  sale_end_date: string | null
 }
 
 export type ProductHistoryEntityType = 'product' | 'variant'

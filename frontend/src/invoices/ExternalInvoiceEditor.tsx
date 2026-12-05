@@ -84,8 +84,8 @@ export function ExternalInvoiceEditor({ token, invoice, onSaved, onDeleted, onCl
     if (need.number || need.date) return
     const ext: ExternalInput = {
       number: number.trim(), date, due_date: due || null,
-      customer_id: input.customer_id, reference: input.reference, prices_include_tax: input.prices_include_tax,
-      notes: input.notes, lines: input.lines ?? [],
+      customer_id: input.customer_id ?? undefined, reference: input.reference ?? undefined, prices_include_tax: input.prices_include_tax ?? undefined,
+      notes: input.notes ?? undefined, lines: input.lines ?? [],
       ...(input.bill_to ? { bill_to: input.bill_to } : {}),
       ...(input.language ? { language: input.language } : {}),
     }

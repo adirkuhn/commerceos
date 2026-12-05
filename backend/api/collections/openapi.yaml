@@ -125,21 +125,21 @@ components:
 
     CollectionInput:
       type: object
-      required: [name, slug, type, sort]
+      required: [name, slug, type, sort, description, image_asset_id, seo_title, seo_description, match, rules, published, translations]
       additionalProperties: false
       properties:
         name: { type: string, minLength: 1, maxLength: 120 }
         slug: { type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 64 }
-        description: { type: string, maxLength: 5000 }
+        description: { type: string, maxLength: 5000, nullable: true }
         image_asset_id: { type: string, format: uuid, nullable: true }
-        seo_title: { type: string, maxLength: 70 }
-        seo_description: { type: string, maxLength: 320 }
+        seo_title: { type: string, maxLength: 70, nullable: true }
+        seo_description: { type: string, maxLength: 320, nullable: true }
         type: { $ref: '#/components/schemas/CollectionType' }
-        match: { $ref: '#/components/schemas/CollectionMatch' }
-        rules: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/CollectionRule' } }
+        match: { allOf: [{ $ref: '#/components/schemas/CollectionMatch' }], nullable: true }
+        rules: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/CollectionRule' }, nullable: true }
         sort: { $ref: '#/components/schemas/CollectionSort' }
-        published: { type: boolean }
-        translations: { $ref: '#/components/schemas/CollectionTranslations' }
+        published: { type: boolean, nullable: true }
+        translations: { allOf: [{ $ref: '#/components/schemas/CollectionTranslations' }], nullable: true }
 
     Collection:
       type: object

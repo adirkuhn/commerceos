@@ -78,5 +78,8 @@ export function draftFromOrder(detail: SalesOrderDetail, rows: Map<string, Price
 export function toEditInput(d: OrderDraft, ctx: PricingContext): EditSalesOrderInput {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { status, currency_code, layout_id, ...rest } = toCreateInput(d, ctx)
-  return { ...rest, fee_label: d.feeLabel.trim(), fee_total_minor_units: d.fee }
+  return {
+    ...rest, number: rest.number ?? null, customer_id: rest.customer_id ?? null, customer_reference: rest.customer_reference ?? null,
+    fee_label: d.feeLabel.trim(), fee_total_minor_units: d.fee,
+  }
 }

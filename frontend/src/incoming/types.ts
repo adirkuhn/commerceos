@@ -128,7 +128,7 @@ export interface IncomingLineInput {
 }
 
 export interface IncomingInput {
-  kind?: IncomingKind
+  kind: IncomingKind | null
   supplier_id: string | null
   reference: string
   document_date: string | null

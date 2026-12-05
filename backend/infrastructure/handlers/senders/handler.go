@@ -110,14 +110,13 @@ func bind(c *gin.Context) (senders.Input, bool) {
 
 func inputOf(req gensenders.SenderIdentityInput) senders.Input {
 	in := senders.Input{
-		TradingName: req.TradingName, LegalName: str(req.LegalName), VATNumber: str(req.VatNumber), ChamberOfCommerce: str(req.ChamberOfCommerce),
-		Email: str(req.Email), ReplyTo: str(req.ReplyTo), Phone: str(req.Phone), Website: str(req.Website),
-		IBAN: str(req.Iban), BIC: str(req.Bic), BankAccountName: str(req.BankAccountName),
+		TradingName: req.TradingName, LegalName: req.LegalName, VATNumber: req.VatNumber, ChamberOfCommerce: req.ChamberOfCommerce,
+		Email: req.Email, ReplyTo: req.ReplyTo, Phone: req.Phone, Website: req.Website,
+		IBAN: req.Iban, BIC: req.Bic, BankAccountName: req.BankAccountName,
 	}
-	if a := req.Address; a != nil {
-		in.Address = senders.Address{Street: str(a.Street), HouseNumber: str(a.HouseNumber), PostalCode: str(a.PostalCode), City: str(a.City),
-			Country: str(a.Country)}
-	}
+	a := req.Address
+	in.Address = senders.Address{Street: str(a.Street), HouseNumber: str(a.HouseNumber), PostalCode: str(a.PostalCode), City: str(a.City),
+		Country: str(a.Country)}
 	if req.Logo != nil {
 		in.Logo = &senders.Logo{ContentType: string(req.Logo.ContentType), Data: req.Logo.Data}
 	}

@@ -56,7 +56,7 @@ describe('EmailInSection', () => {
 
     await waitFor(() => expect(api.testMailbox).toHaveBeenCalled())
     const body = vi.mocked(api.testMailbox).mock.calls[0][1]
-    expect(body).not.toHaveProperty('password')
+    expect(body.password).toBeNull()
     expect(body.security).toBe('starttls')
     expect(await screen.findByRole('status')).toHaveTextContent('The mailbox can be read.')
   })

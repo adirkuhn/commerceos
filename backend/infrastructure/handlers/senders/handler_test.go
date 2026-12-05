@@ -108,7 +108,7 @@ func TestCreateSenderIdentity(t *testing.T) {
 	logo := base64.StdEncoding.EncodeToString(png)
 
 	w := serve(t, s, http.MethodPost, "/api/v1/sender-identities", `{"trading_name":"Example Outlet","email":"outlet@example.com",
-		"address":{"city":"Utrecht","country":"NL"},"iban":"NL91ABNA0417164300","logo":{"content_type":"image/png","data":"`+logo+`"}}`)
+		"address":{"city":"Utrecht","country":"NL"},"iban":"NL91ABNA0417164300","legal_name":"","vat_number":"","chamber_of_commerce":"","reply_to":"","phone":"","website":"","bic":"","bank_account_name":"","logo":{"content_type":"image/png","data":"`+logo+`"}}`)
 
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 	assert.Equal(t, senders.Input{TradingName: "Example Outlet", Email: "outlet@example.com", Address: senders.Address{City: "Utrecht", Country: "NL"},
@@ -137,7 +137,7 @@ func TestListAndGet(t *testing.T) {
 func TestUpdateArchiveRestore(t *testing.T) {
 	s := &stub{out: outlet()}
 
-	w := serve(t, s, http.MethodPut, "/api/v1/sender-identities/"+id, `{"trading_name":"Example Market","logo":null}`)
+	w := serve(t, s, http.MethodPut, "/api/v1/sender-identities/"+id, `{"trading_name":"Example Market","logo":null,"email":"","address":{},"iban":"","legal_name":"","vat_number":"","chamber_of_commerce":"","reply_to":"","phone":"","website":"","bic":"","bank_account_name":""}`)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.Equal(t, senders.Input{TradingName: "Example Market"}, s.gotIn)
 
@@ -167,7 +167,7 @@ func TestErrors(t *testing.T) {
 		assert.AnError:          {http.StatusInternalServerError, "INTERNAL"},
 	}
 	for err, c := range cases {
-		w := serve(t, &stub{err: err}, http.MethodPut, "/api/v1/sender-identities/"+id, `{"trading_name":"Example Outlet"}`)
+		w := serve(t, &stub{err: err}, http.MethodPut, "/api/v1/sender-identities/"+id, `{"trading_name":"Example Outlet","logo":null,"email":"","address":{},"iban":"","legal_name":"","vat_number":"","chamber_of_commerce":"","reply_to":"","phone":"","website":"","bic":"","bank_account_name":""}`)
 		assert.Equal(t, c.code, w.Code, err.Error())
 		assert.Contains(t, w.Body.String(), c.want)
 	}

@@ -87,14 +87,14 @@ export interface WorkflowInput {
   payment_term_days: number
   number_format: string
   payment_texts: PaymentTexts
-  reminders?: Reminders
-  reminder_subjects?: PaymentTexts
-  reminder_texts?: PaymentTexts
-  email_subjects?: PaymentTexts
-  email_texts?: PaymentTexts
-  quotes?: QuoteSettings
-  quote_email_subjects?: PaymentTexts
-  quote_email_texts?: PaymentTexts
+  reminders: Reminders | null
+  reminder_subjects: PaymentTexts | null
+  reminder_texts: PaymentTexts | null
+  email_subjects: PaymentTexts | null
+  email_texts: PaymentTexts | null
+  quotes: QuoteSettings | null
+  quote_email_subjects: PaymentTexts | null
+  quote_email_texts: PaymentTexts | null
 }
 
 /** Numbers invoices 2026-0001, 2026-0002, … starting again each year. */

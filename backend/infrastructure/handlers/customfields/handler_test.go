@@ -140,7 +140,7 @@ func TestCreateCustomField(t *testing.T) {
 	assert.Equal(t, []cf.Option{{Key: "north", Labels: cf.Labels{"en": "North"}}}, s.gotIn.Options)
 	assert.True(t, s.gotIn.Required && s.gotIn.ShowOnPDF)
 
-	w = serve(t, s, allOn, http.MethodPost, "/api/v1/custom-fields", `{"entity":"product","key":"x","labels":{"en":"X"},"type":"text"}`)
+	w = serve(t, s, allOn, http.MethodPost, "/api/v1/custom-fields", `{"entity":"product","key":"x","labels":{"en":"X"},"type":"text","options":null,"required":false,"show_on_pdf":false}`)
 	assert.Equal(t, http.StatusBadRequest, w.Code, "the contract refuses an unknown kind of record")
 }
 
@@ -157,7 +157,7 @@ func TestCustomField_errors(t *testing.T) {
 		{cf.ErrOptionsRequired, http.StatusUnprocessableEntity, "CUSTOM_FIELD_OPTIONS_REQUIRED"},
 	}
 	for _, c := range cases {
-		w := serve(t, &stub{err: c.err}, allOn, http.MethodPut, "/api/v1/custom-fields/"+defID, `{"labels":{"en":"Region"},"type":"text"}`)
+		w := serve(t, &stub{err: c.err}, allOn, http.MethodPut, "/api/v1/custom-fields/"+defID, `{"labels":{"en":"Region"},"type":"text","options":null,"required":false,"show_on_pdf":false}`)
 		assert.Equal(t, c.status, w.Code)
 		assert.Contains(t, w.Body.String(), c.code)
 	}

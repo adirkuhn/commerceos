@@ -12,22 +12,24 @@ export interface RecurringLine {
 
 export interface RecurringInput {
   customer_id: string
-  reference?: string
-  prices_include_tax?: boolean
-  language?: '' | 'en' | 'nl' | 'pt-BR'
-  payment_term_days?: number | null
-  workflow_id?: string | null
-  notes?: string
-  layout_id?: string | null
+  reference: string
+  // null: the shop's currency.
+  currency: string | null
+  prices_include_tax: boolean
+  language: '' | 'en' | 'nl' | 'pt-BR' | null
+  payment_term_days: number | null
+  workflow_id: string | null
+  notes: string
+  layout_id: string | null
   every: number
   unit: RecurringUnit
   start_date: string
-  end_date?: string | null
-  auto_send?: boolean
+  end_date: string | null
+  auto_send: boolean
   lines: RecurringLine[]
 }
 
-export interface RecurringInvoice extends Required<Omit<RecurringInput, 'language'>> {
+export interface RecurringInvoice extends Required<Omit<RecurringInput, 'language' | 'currency'>> {
   id: string
   customer_name: string
   currency: string
