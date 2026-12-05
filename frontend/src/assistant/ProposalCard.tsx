@@ -3,8 +3,9 @@ import { CheckCircle2, Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { quotePath, salesOrderPath } from './format'
-import { ConversionPreview, QuotePreview } from './ProposalPreviews'
+import type { TFunction } from 'i18next'
+import { proposalOutcome } from './outcome'
+import { ConversionPreview, CustomerPreview, DraftUpdatePreview, InvoicePreview, QuotePreview } from './ProposalPreviews'
 import type { AssistantProposal } from './types'
 
 interface Props {
@@ -23,9 +24,7 @@ export function ProposalCard({ proposal: p, actionable, busy, error, onConfirm, 
   const { t } = useTranslation('assistant')
   const [warehouseId, setWarehouseId] = useState(p.conversion?.warehouse_id ?? '')
   const pending = p.status === 'pending' && actionable
-  const title = p.kind === 'convert_quote'
-    ? t('proposal.convertTitle', { ref: p.conversion?.quote_ref ?? '' })
-    : t('proposal.quoteTitle')
+  const title = proposalTitle(p, t)
 
   return (
     <li
@@ -36,6 +35,9 @@ export function ProposalCard({ proposal: p, actionable, busy, error, onConfirm, 
       <p className="text-2xs text-ink-4 caps-label">{title}</p>
 
       {p.quote && <QuotePreview preview={p.quote} />}
+      {p.customer && <CustomerPreview preview={p.customer} />}
+      {p.invoice && <InvoicePreview preview={p.invoice} />}
+      {p.draft_update && <DraftUpdatePreview preview={p.draft_update} />}
       {p.conversion && (
         <ConversionPreview preview={p.conversion} warehouseId={warehouseId} onWarehouse={setWarehouseId} editable={pending && !busy} />
       )}
@@ -69,13 +71,26 @@ export function ProposalCard({ proposal: p, actionable, busy, error, onConfirm, 
   )
 }
 
+function proposalTitle(p: AssistantProposal, t: TFunction<'assistant'>): string {
+  switch (p.kind) {
+    case 'convert_quote':
+      return t('proposal.convertTitle', { ref: p.conversion?.quote_ref ?? '' })
+    case 'create_customer':
+      return t('proposal.customerTitle')
+    case 'create_invoice':
+      return t('proposal.invoiceTitle')
+    case 'update_draft':
+      return p.draft_update?.document === 'invoice' ? t('proposal.updateInvoiceTitle') : t('proposal.updateQuoteTitle')
+    default:
+      return t('proposal.quoteTitle')
+  }
+}
+
 function Outcome({ proposal: p }: { proposal: AssistantProposal }) {
   const { t } = useTranslation('assistant')
   switch (p.status) {
     case 'confirmed': {
-      const ref = p.result_ref ?? ''
-      const label = p.kind === 'convert_quote' ? t('proposal.createdOrder', { ref }) : t('proposal.createdQuote', { ref })
-      const to = p.result_id ? (p.kind === 'convert_quote' ? salesOrderPath(p.result_id) : quotePath(p.result_id)) : null
+      const { label, to } = proposalOutcome(p, t) ?? { label: '', to: null }
       return (
         <p className="flex items-center gap-1.5 text-xs text-success">
           <CheckCircle2 size={12} aria-hidden />

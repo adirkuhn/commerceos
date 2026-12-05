@@ -11,6 +11,11 @@ describe('formatMoney', () => {
     expect(formatMoney(100, '', 'EUR')).toBe(new Intl.NumberFormat(undefined, { style: 'currency', currency: 'EUR' }).format(1))
   })
 
+  it('formats in a given locale, e.g. the language the screen is in', () => {
+    expect(formatMoney(999, 'EUR', 'USD', 'pt-BR')).toBe(new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'EUR' }).format(9.99))
+    expect(formatMoney(999, 'EUR', 'USD', 'pt-BR')).toContain('9,99')
+  })
+
   it('falls back to plain "<amount> <code>" for a code Intl rejects', () => {
     expect(formatMoney(1250, 'NOT-A-CODE')).toBe('12.50 NOT-A-CODE')
   })
