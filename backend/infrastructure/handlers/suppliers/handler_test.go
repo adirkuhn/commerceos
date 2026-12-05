@@ -16,6 +16,7 @@ import (
 	appsuppliers "github.com/adirkuhn/commerceos/application/suppliers"
 	suppliersDomain "github.com/adirkuhn/commerceos/domain/suppliers"
 	supplierhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/suppliers"
+	"github.com/adirkuhn/commerceos/internal/patch"
 )
 
 func init() { gin.SetMode(gin.TestMode) }
@@ -60,7 +61,7 @@ func (s *stubUpdateSupplier) Execute(_ context.Context, in appsuppliers.UpdateSu
 	if s.out != nil {
 		return s.out, nil
 	}
-	return &suppliersDomain.Supplier{ID: in.ID, Name: in.Name, Status: in.Status}, nil
+	return &suppliersDomain.Supplier{ID: in.ID, Name: in.Name.Value, Status: in.Status.Value}, nil
 }
 
 type stubDeleteSupplier struct {
@@ -137,8 +138,37 @@ func TestUpdateSupplierHandler_success(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Equal(t, "supplier-1", update.gotInput.ID)
-	assert.Equal(t, "Acme Foods Ltd", update.gotInput.Name)
-	assert.Equal(t, suppliersDomain.SupplierStatusInactive, update.gotInput.Status)
+	assert.Equal(t, patch.Of("Acme Foods Ltd"), update.gotInput.Name)
+	assert.Equal(t, patch.Of(suppliersDomain.SupplierStatusInactive), update.gotInput.Status)
+	assert.False(t, update.gotInput.Email.Set, "left out, the email keeps its value")
+}
+
+// Only the properties the body names are changed; null clears a nullable one.
+func TestUpdateSupplierHandler_leftOutKeepsNullClears(t *testing.T) {
+	update := &stubUpdateSupplier{}
+	h := newTestHandler(&stubListSuppliers{}, &stubCreateSupplier{}, update, &stubDeleteSupplier{})
+	w := doRequest(newTestRouter(h), http.MethodPatch, "/api/v1/suppliers/supplier-1", map[string]any{
+		"notes": "ring the bell", "payment_term_days": nil,
+	})
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	in := update.gotInput
+	assert.Equal(t, patch.Of("ring the bell"), in.Notes)
+	assert.True(t, in.PaymentTermDays.Set)
+	assert.Nil(t, in.PaymentTermDays.Value)
+	for name, set := range map[string]bool{
+		"name": in.Name.Set, "email": in.Email.Set, "phone": in.Phone.Set, "country": in.Country.Set,
+		"lead_time_days": in.LeadTimeDays.Set, "default_ledger_account_id": in.DefaultLedgerAccountID.Set,
+		"status": in.Status.Set, "details": in.Details.Set,
+	} {
+		assert.False(t, set, name)
+	}
+}
+
+func TestUpdateSupplierHandler_refusesAnEmptyName(t *testing.T) {
+	h := newTestHandler(&stubListSuppliers{}, &stubCreateSupplier{}, &stubUpdateSupplier{}, &stubDeleteSupplier{})
+	w := doRequest(newTestRouter(h), http.MethodPatch, "/api/v1/suppliers/supplier-1", map[string]any{"name": ""})
+	require.Equal(t, http.StatusUnprocessableEntity, w.Code)
 }
 
 func TestUpdateSupplierHandler_notFound(t *testing.T) {

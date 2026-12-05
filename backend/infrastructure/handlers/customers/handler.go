@@ -2,6 +2,7 @@ package customers
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	whatsappDomain "github.com/adirkuhn/commerceos/domain/whatsapp"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
+	"github.com/adirkuhn/commerceos/internal/patch"
 )
 
 // ── Use-case interfaces (defined at point of use — ISP) ───────────────────────
@@ -136,9 +138,21 @@ func (h *Handler) CreateCustomer(c *gin.Context) {
 	c.JSON(http.StatusCreated, gencustomers.CustomerResponse{Data: &resp})
 }
 
+// UpdateCustomer is a partial update: a property the body leaves out keeps
+// its saved value; null clears woo_customer_id.
 func (h *Handler) UpdateCustomer(c *gin.Context, id gencustomers.Id) {
+	raw, err := c.GetRawData()
+	if err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
 	var req gencustomers.UpdateCustomerRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := json.Unmarshal(raw, &req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	keys, err := patch.Keys(raw)
+	if err != nil {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 		return
 	}
@@ -148,11 +162,19 @@ func (h *Handler) UpdateCustomer(c *gin.Context, id gencustomers.Id) {
 		return
 	}
 	cust, err := h.updateCustomer.Execute(c.Request.Context(), appcustomers.UpdateCustomerInput{
-		ID: id, WooCustomerID: req.WooCustomerId, Type: customerType, CompanyName: req.CompanyName, ClientNumber: req.ClientNumber,
-		KVKNumber: req.KvkNumber, VATNumber: req.VatNumber, Email: strPtrOr(req.Email), FirstName: strPtrOr(req.FirstName), LastName: strPtrOr(req.LastName),
-		Username: strPtrOr(req.Username), Role: strPtrOr(req.Role), Billing: toDomainAddress(req.Billing), Shipping: toDomainAddressPtr(req.Shipping),
-		ShipToBilling: req.ShipToBilling, AvatarURL: strPtrOr(req.AvatarUrl), CustomerNote: strPtrOr(req.CustomerNote),
-		Invoicing: toDomainInvoicing(req.Invoicing),
+		ID: id, WooCustomerID: patch.From(keys, "woo_customer_id", req.WooCustomerId), Type: customerType,
+		CompanyName: req.CompanyName, ClientNumber: req.ClientNumber, KVKNumber: req.KvkNumber, VATNumber: req.VatNumber,
+		Email:         patch.From(keys, "email", strPtrOr(req.Email)),
+		FirstName:     patch.From(keys, "first_name", strPtrOr(req.FirstName)),
+		LastName:      patch.From(keys, "last_name", strPtrOr(req.LastName)),
+		Username:      patch.From(keys, "username", strPtrOr(req.Username)),
+		Role:          patch.From(keys, "role", strPtrOr(req.Role)),
+		Billing:       patch.From(keys, "billing", toDomainAddress(req.Billing)),
+		Shipping:      toDomainAddressPtr(req.Shipping),
+		ShipToBilling: req.ShipToBilling,
+		AvatarURL:     patch.From(keys, "avatar_url", strPtrOr(req.AvatarUrl)),
+		CustomerNote:  patch.From(keys, "customer_note", strPtrOr(req.CustomerNote)),
+		Invoicing:     toDomainInvoicing(req.Invoicing),
 	})
 	if err := mapError(c, err); err != nil {
 		return

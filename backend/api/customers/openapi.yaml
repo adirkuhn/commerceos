@@ -415,9 +415,10 @@ components:
     UpdateCustomerRequest:
       type: object
       description: >-
-        Same rules as CreateCustomerRequest. customer_type, company_name,
-        client_number, kvk_number and vat_number keep their value when left
-        out.
+        A partial update with the same rules as CreateCustomerRequest:
+        every property left out keeps its saved value. billing, shipping
+        and invoicing, when sent, replace that part as a whole.
+        woo_customer_id is cleared by sending null.
       properties:
         woo_customer_id: { type: integer, format: int64, nullable: true }
         customer_type: { $ref: '#/components/schemas/CustomerType' }

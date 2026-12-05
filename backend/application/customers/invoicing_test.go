@@ -2,6 +2,7 @@ package customers_test
 
 import (
 	"context"
+	"github.com/adirkuhn/commerceos/internal/patch"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -44,7 +45,7 @@ func TestUpdateCustomer_changesInvoicingWhenSent(t *testing.T) {
 	uc := appcustomers.NewUpdateCustomerUseCase(newMockGormDB(t), repo, &memShippingRepo{}, &eventrecordtest.Outbox{})
 
 	c, err := uc.Execute(context.Background(), appcustomers.UpdateCustomerInput{
-		ID: "c1", FirstName: "Jan",
+		ID: "c1", FirstName: patch.Of("Jan"),
 		Invoicing: &customersDomain.Invoicing{Attention: " Accounts ", ReminderEmail: "pay@example.com", PaymentTermDays: intPtr(30)},
 	})
 
@@ -58,7 +59,7 @@ func TestUpdateCustomer_keepsInvoicingNotSent(t *testing.T) {
 	repo := &stubCustomerRepo{findResult: &customersDomain.Customer{ID: "c1", FirstName: "Jan", Invoicing: kept}}
 	uc := appcustomers.NewUpdateCustomerUseCase(newMockGormDB(t), repo, &memShippingRepo{}, &eventrecordtest.Outbox{})
 
-	c, err := uc.Execute(context.Background(), appcustomers.UpdateCustomerInput{ID: "c1", FirstName: "Jan"})
+	c, err := uc.Execute(context.Background(), appcustomers.UpdateCustomerInput{ID: "c1", FirstName: patch.Of("Jan")})
 
 	require.NoError(t, err)
 	assert.Equal(t, kept, c.Invoicing)
@@ -69,7 +70,7 @@ func TestUpdateCustomer_rejectsBadInvoicing(t *testing.T) {
 	uc := appcustomers.NewUpdateCustomerUseCase(newMockGormDB(t), repo, &memShippingRepo{}, &eventrecordtest.Outbox{})
 
 	_, err := uc.Execute(context.Background(), appcustomers.UpdateCustomerInput{
-		ID: "c1", FirstName: "Jan", Invoicing: &customersDomain.Invoicing{PaymentTermDays: intPtr(400)},
+		ID: "c1", FirstName: patch.Of("Jan"), Invoicing: &customersDomain.Invoicing{PaymentTermDays: intPtr(400)},
 	})
 
 	assert.ErrorIs(t, err, customersDomain.ErrInvalidPaymentTerm)
@@ -84,7 +85,7 @@ func TestUpdateCustomer_RecordsInvoicingChanges(t *testing.T) {
 	uc := appcustomers.NewUpdateCustomerUseCase(newMockGormDB(t), repo, &memShippingRepo{}, outbox)
 
 	_, err := uc.Execute(context.Background(), appcustomers.UpdateCustomerInput{
-		ID: "customer-1", FirstName: "Jan",
+		ID: "customer-1", FirstName: patch.Of("Jan"),
 		Invoicing: &customersDomain.Invoicing{IBAN: "NL91ABNA0417164300", ReminderEmail: "pay@example.com", Attention: "Accounts", PaymentTermDays: intPtr(30), Language: "nl"},
 	})
 

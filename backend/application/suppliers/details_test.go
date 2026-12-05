@@ -10,6 +10,7 @@ import (
 	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	appsuppliers "github.com/adirkuhn/commerceos/application/suppliers"
 	suppliersDomain "github.com/adirkuhn/commerceos/domain/suppliers"
+	"github.com/adirkuhn/commerceos/internal/patch"
 )
 
 func TestCreateSupplier_savesDetailsNormalized(t *testing.T) {
@@ -40,7 +41,7 @@ func TestUpdateSupplier_keepsDetailsNotSent(t *testing.T) {
 	repo := &stubSupplierRepo{findResult: &suppliersDomain.Supplier{ID: "supplier-1", Name: "Crème Supplies", Details: kept}}
 	uc := appsuppliers.NewUpdateSupplierUseCase(newMockGormDB(t), repo, &eventrecordtest.Outbox{})
 
-	s, err := uc.Execute(context.Background(), appsuppliers.UpdateSupplierInput{ID: "supplier-1", Name: "Crème Supplies"})
+	s, err := uc.Execute(context.Background(), appsuppliers.UpdateSupplierInput{ID: "supplier-1", Name: patch.Of("Crème Supplies")})
 
 	require.NoError(t, err)
 	assert.Equal(t, kept, s.Details)
@@ -51,7 +52,7 @@ func TestUpdateSupplier_replacesDetailsWhenSent(t *testing.T) {
 	uc := appsuppliers.NewUpdateSupplierUseCase(newMockGormDB(t), repo, &eventrecordtest.Outbox{})
 
 	s, err := uc.Execute(context.Background(), appsuppliers.UpdateSupplierInput{
-		ID: "supplier-1", Name: "Crème Supplies", Details: &suppliersDomain.Details{KVKNumber: " 12345678 "},
+		ID: "supplier-1", Name: patch.Of("Crème Supplies"), Details: patch.Of(suppliersDomain.Details{KVKNumber: " 12345678 "}),
 	})
 
 	require.NoError(t, err)
@@ -63,7 +64,7 @@ func TestUpdateSupplier_rejectsBadDetails(t *testing.T) {
 	uc := appsuppliers.NewUpdateSupplierUseCase(newMockGormDB(t), repo, &eventrecordtest.Outbox{})
 
 	_, err := uc.Execute(context.Background(), appsuppliers.UpdateSupplierInput{
-		ID: "supplier-1", Name: "Crème Supplies", Details: &suppliersDomain.Details{IBAN: "NL00"},
+		ID: "supplier-1", Name: patch.Of("Crème Supplies"), Details: patch.Of(suppliersDomain.Details{IBAN: "NL00"}),
 	})
 
 	assert.ErrorIs(t, err, suppliersDomain.ErrInvalidIBAN)
@@ -76,8 +77,8 @@ func TestUpdateSupplier_RecordsDetailChanges(t *testing.T) {
 	uc := appsuppliers.NewUpdateSupplierUseCase(newMockGormDB(t), repo, outbox)
 
 	_, err := uc.Execute(context.Background(), appsuppliers.UpdateSupplierInput{
-		ID: "supplier-1", Name: "Crème Supplies",
-		Details: &suppliersDomain.Details{City: "Utrecht", VATNumber: "NL123456782B01", IBAN: "NL91ABNA0417164300"},
+		ID: "supplier-1", Name: patch.Of("Crème Supplies"),
+		Details: patch.Of(suppliersDomain.Details{City: "Utrecht", VATNumber: "NL123456782B01", IBAN: "NL91ABNA0417164300"}),
 	})
 
 	require.NoError(t, err)

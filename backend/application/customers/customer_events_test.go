@@ -3,6 +3,7 @@ package customers_test
 import (
 	"context"
 	"errors"
+	"github.com/adirkuhn/commerceos/internal/patch"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -48,8 +49,8 @@ func TestUpdateCustomer_RecordsChangesAndPersonalFieldNamesOnly(t *testing.T) {
 	uc := appcustomers.NewUpdateCustomerUseCase(newMockGormDB(t), repo, &memShippingRepo{}, outbox)
 
 	_, err := uc.Execute(context.Background(), appcustomers.UpdateCustomerInput{
-		ID: "customer-1", Email: "ana@new.example", FirstName: "Ana", Role: "wholesale",
-		Billing: customersDomain.Address{City: "Amsterdam"},
+		ID: "customer-1", Email: patch.Of("ana@new.example"), FirstName: patch.Of("Ana"), Role: patch.Of("wholesale"),
+		Billing: patch.Of(customersDomain.Address{City: "Amsterdam"}),
 	})
 
 	require.NoError(t, err)
@@ -65,7 +66,7 @@ func TestUpdateCustomer_NoPersonalChangesNoChangedFields(t *testing.T) {
 	repo := &stubCustomerRepo{findResult: &customersDomain.Customer{ID: "customer-1", FirstName: "Ana", Role: "customer"}}
 	uc := appcustomers.NewUpdateCustomerUseCase(newMockGormDB(t), repo, &memShippingRepo{}, outbox)
 
-	_, err := uc.Execute(context.Background(), appcustomers.UpdateCustomerInput{ID: "customer-1", FirstName: "Ana", Role: "subscriber"})
+	_, err := uc.Execute(context.Background(), appcustomers.UpdateCustomerInput{ID: "customer-1", FirstName: patch.Of("Ana"), Role: patch.Of("subscriber")})
 
 	require.NoError(t, err)
 	e := onlyEvent(t, outbox)
@@ -95,7 +96,7 @@ func TestCustomerUseCases_FailWhenTheEventCantBeRecorded(t *testing.T) {
 
 	_, err := appcustomers.NewCreateCustomerUseCase(newMockGormDB(t), &stubCustomerRepo{}, failing).Execute(ctx, appcustomers.CreateCustomerInput{Email: "a@x.nl"})
 	assert.ErrorIs(t, err, boom, "create")
-	_, err = appcustomers.NewUpdateCustomerUseCase(newMockGormDB(t), found(), &memShippingRepo{}, failing).Execute(ctx, appcustomers.UpdateCustomerInput{ID: "customer-1", Email: "a@x.nl"})
+	_, err = appcustomers.NewUpdateCustomerUseCase(newMockGormDB(t), found(), &memShippingRepo{}, failing).Execute(ctx, appcustomers.UpdateCustomerInput{ID: "customer-1", Email: patch.Of("a@x.nl")})
 	assert.ErrorIs(t, err, boom, "update")
 	assert.ErrorIs(t, appcustomers.NewDeleteCustomerUseCase(newMockGormDB(t), found(), failing).Execute(ctx, "customer-1"), boom, "delete")
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	appsuppliers "github.com/adirkuhn/commerceos/application/suppliers"
 	suppliersDomain "github.com/adirkuhn/commerceos/domain/suppliers"
+	"github.com/adirkuhn/commerceos/internal/patch"
 )
 
 func TestUpdateSupplier_PaymentTermAndDefaultCategory(t *testing.T) {
@@ -17,7 +18,7 @@ func TestUpdateSupplier_PaymentTermAndDefaultCategory(t *testing.T) {
 	term, cat := 30, " acc-1 "
 
 	s, err := appsuppliers.NewUpdateSupplierUseCase(newMockGormDB(t), repo, &eventrecordtest.Outbox{}).Execute(context.Background(),
-		appsuppliers.UpdateSupplierInput{ID: "supplier-1", Name: "Beispiel GmbH", PaymentTermDays: &term, DefaultLedgerAccountID: &cat})
+		appsuppliers.UpdateSupplierInput{ID: "supplier-1", Name: patch.Of("Beispiel GmbH"), PaymentTermDays: patch.Of(&term), DefaultLedgerAccountID: patch.Of(&cat)})
 
 	require.NoError(t, err)
 	assert.Equal(t, 30, *s.PaymentTermDays)
@@ -33,6 +34,6 @@ func TestSupplierPaymentTerm_IsZeroTo365Days(t *testing.T) {
 	neg := -1
 	repo := &stubSupplierRepo{findResult: &suppliersDomain.Supplier{ID: "s"}}
 	_, err = appsuppliers.NewUpdateSupplierUseCase(newMockGormDB(t), repo, &eventrecordtest.Outbox{}).Execute(context.Background(),
-		appsuppliers.UpdateSupplierInput{ID: "s", PaymentTermDays: &neg})
+		appsuppliers.UpdateSupplierInput{ID: "s", PaymentTermDays: patch.Of(&neg)})
 	assert.ErrorIs(t, err, suppliersDomain.ErrInvalidPaymentTerm)
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	appsuppliers "github.com/adirkuhn/commerceos/application/suppliers"
 	suppliersDomain "github.com/adirkuhn/commerceos/domain/suppliers"
+	"github.com/adirkuhn/commerceos/internal/patch"
 )
 
 func intPtr(i int) *int { return &i }
@@ -37,7 +38,7 @@ func TestUpdateSupplier_RecordsChangedFields(t *testing.T) {
 	uc := appsuppliers.NewUpdateSupplierUseCase(newMockGormDB(t), repo, outbox)
 
 	_, err := uc.Execute(context.Background(), appsuppliers.UpdateSupplierInput{
-		ID: "supplier-1", Name: "Bauducco", Email: "a@b.nl", LeadTimeDays: intPtr(21), Status: suppliersDomain.SupplierStatusActive,
+		ID: "supplier-1", Name: patch.Of("Bauducco"), Email: patch.Of("a@b.nl"), LeadTimeDays: patch.Of(intPtr(21)), Status: patch.Of(suppliersDomain.SupplierStatusActive),
 	})
 
 	require.NoError(t, err)
@@ -68,7 +69,7 @@ func TestSupplierUseCases_FailWhenTheEventCantBeRecorded(t *testing.T) {
 		Execute(context.Background(), appsuppliers.CreateSupplierInput{Name: "x"})
 	assert.ErrorIs(t, err, boom)
 	_, err = appsuppliers.NewUpdateSupplierUseCase(newMockGormDB(t), &stubSupplierRepo{findResult: found}, &eventrecordtest.Outbox{Err: boom}).
-		Execute(context.Background(), appsuppliers.UpdateSupplierInput{ID: "supplier-1", Name: "y"})
+		Execute(context.Background(), appsuppliers.UpdateSupplierInput{ID: "supplier-1", Name: patch.Of("y")})
 	assert.ErrorIs(t, err, boom)
 	err = appsuppliers.NewDeleteSupplierUseCase(newMockGormDB(t), &stubSupplierRepo{findResult: found}, &eventrecordtest.Outbox{Err: boom}).
 		Execute(context.Background(), "supplier-1")

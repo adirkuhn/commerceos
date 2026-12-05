@@ -8,24 +8,27 @@ import (
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/domain/events"
 	suppliersDomain "github.com/adirkuhn/commerceos/domain/suppliers"
+	"github.com/adirkuhn/commerceos/internal/patch"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 	"gorm.io/gorm"
 )
 
+// UpdateSupplierInput is a partial update: a field left unset keeps the
+// saved value. LeadTimeDays, PaymentTermDays and DefaultLedgerAccountID
+// are cleared by setting them to nil; Details, when set, replace the
+// details as a whole.
 type UpdateSupplierInput struct {
 	ID                     string
-	Name                   string
-	Email                  string
-	Phone                  string
-	Country                string
-	LeadTimeDays           *int
-	PaymentTermDays        *int
-	DefaultLedgerAccountID *string
-	Status                 suppliersDomain.SupplierStatus
-	Notes                  string
-	// Details: nil keeps them; sent, they are normalized and replace them
-	// whole.
-	Details *suppliersDomain.Details
+	Name                   patch.Field[string]
+	Email                  patch.Field[string]
+	Phone                  patch.Field[string]
+	Country                patch.Field[string]
+	LeadTimeDays           patch.Field[*int]
+	PaymentTermDays        patch.Field[*int]
+	DefaultLedgerAccountID patch.Field[*string]
+	Status                 patch.Field[suppliersDomain.SupplierStatus]
+	Notes                  patch.Field[string]
+	Details                patch.Field[suppliersDomain.Details]
 }
 
 type UpdateSupplierUseCase struct {
@@ -46,20 +49,24 @@ func (uc *UpdateSupplierUseCase) Execute(ctx context.Context, in UpdateSupplierI
 			return err
 		}
 		before := *existing
-		existing.Name = in.Name
-		existing.Email = in.Email
-		existing.Phone = in.Phone
-		existing.Country = in.Country
-		existing.LeadTimeDays = in.LeadTimeDays
-		if err := suppliersDomain.CheckPaymentTerm(in.PaymentTermDays); err != nil {
-			return err
+		in.Name.Apply(&existing.Name)
+		in.Email.Apply(&existing.Email)
+		in.Phone.Apply(&existing.Phone)
+		in.Country.Apply(&existing.Country)
+		in.LeadTimeDays.Apply(&existing.LeadTimeDays)
+		if in.PaymentTermDays.Set {
+			if err := suppliersDomain.CheckPaymentTerm(in.PaymentTermDays.Value); err != nil {
+				return err
+			}
+			existing.PaymentTermDays = in.PaymentTermDays.Value
 		}
-		existing.PaymentTermDays = in.PaymentTermDays
-		existing.DefaultLedgerAccountID = nonEmptyID(in.DefaultLedgerAccountID)
-		existing.Status = in.Status
-		existing.Notes = in.Notes
-		if in.Details != nil {
-			existing.Details = in.Details.Normalized()
+		if in.DefaultLedgerAccountID.Set {
+			existing.DefaultLedgerAccountID = nonEmptyID(in.DefaultLedgerAccountID.Value)
+		}
+		in.Status.Apply(&existing.Status)
+		in.Notes.Apply(&existing.Notes)
+		if in.Details.Set {
+			existing.Details = in.Details.Value.Normalized()
 			if err := existing.Details.Validate(); err != nil {
 				return err
 			}

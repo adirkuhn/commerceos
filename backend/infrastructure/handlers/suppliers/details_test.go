@@ -39,12 +39,12 @@ func TestUpdateSupplierHandler_detailsLeftOutAreKept(t *testing.T) {
 
 	w := doRequest(r, http.MethodPatch, "/api/v1/suppliers/supplier-1", map[string]any{"name": "Crème Supplies", "status": "active"})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.Nil(t, update.gotInput.Details)
+	assert.False(t, update.gotInput.Details.Set)
 
 	w = doRequest(r, http.MethodPatch, "/api/v1/suppliers/supplier-1", map[string]any{"name": "Crème Supplies", "status": "active", "details": detailsBody()})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	require.NotNil(t, update.gotInput.Details)
-	assert.Equal(t, "Utrecht", update.gotInput.Details.City)
+	require.True(t, update.gotInput.Details.Set)
+	assert.Equal(t, "Utrecht", update.gotInput.Details.Value.City)
 }
 
 func TestSupplierHandler_showsDetails(t *testing.T) {

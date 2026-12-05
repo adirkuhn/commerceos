@@ -2,6 +2,7 @@ package suppliers
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"github.com/adirkuhn/commerceos/infrastructure/httperrs"
 	"log"
@@ -15,6 +16,7 @@ import (
 	suppliersDomain "github.com/adirkuhn/commerceos/domain/suppliers"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
+	"github.com/adirkuhn/commerceos/internal/patch"
 )
 
 // ── Use-case interfaces (defined at point of use — ISP) ──────────────────────
@@ -127,23 +129,46 @@ func (h *Handler) CreateSupplier(c *gin.Context) {
 	c.JSON(http.StatusCreated, gensuppliers.SupplierResponse{Data: &resp})
 }
 
+// UpdateSupplier is a partial update: a property the body leaves out keeps
+// its saved value; null clears one that may be empty.
 func (h *Handler) UpdateSupplier(c *gin.Context, id gensuppliers.Id) {
-	var req gensuppliers.UpdateSupplierRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	raw, err := c.GetRawData()
+	if err != nil {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 		return
 	}
-	if req.Name == "" {
+	var req gensuppliers.UpdateSupplierRequest
+	if err := json.Unmarshal(raw, &req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	keys, err := patch.Keys(raw)
+	if err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	if _, ok := keys["name"]; ok && valueOr(req.Name) == "" {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", httperrs.ErrRequiredFieldsMissing)
 		return
 	}
-	leadTimeDays := ptrToIntPtr(req.LeadTimeDays)
-	supplier, err := h.updateSupplier.Execute(c.Request.Context(), appsuppliers.UpdateSupplierInput{
-		ID: id, Name: req.Name, Email: strPtrOr(req.Email), Phone: strPtrOr(req.Phone), Country: strPtrOr(req.Country),
-		LeadTimeDays: leadTimeDays, Status: suppliersDomain.SupplierStatus(req.Status), Notes: strPtrOr(req.Notes),
-		Details:         toDomainDetails(req.Details),
-		PaymentTermDays: ptrToIntPtr(req.PaymentTermDays), DefaultLedgerAccountID: req.DefaultLedgerAccountId,
-	})
+	in := appsuppliers.UpdateSupplierInput{
+		ID:                     id,
+		Name:                   patch.From(keys, "name", valueOr(req.Name)),
+		Email:                  patch.From(keys, "email", valueOr(req.Email)),
+		Phone:                  patch.From(keys, "phone", valueOr(req.Phone)),
+		Country:                patch.From(keys, "country", valueOr(req.Country)),
+		LeadTimeDays:           patch.From(keys, "lead_time_days", ptrToIntPtr(req.LeadTimeDays)),
+		PaymentTermDays:        patch.From(keys, "payment_term_days", ptrToIntPtr(req.PaymentTermDays)),
+		DefaultLedgerAccountID: patch.From(keys, "default_ledger_account_id", req.DefaultLedgerAccountId),
+		Notes:                  patch.From(keys, "notes", valueOr(req.Notes)),
+	}
+	if req.Status != nil {
+		in.Status = patch.Of(suppliersDomain.SupplierStatus(*req.Status))
+	}
+	if d := toDomainDetails(req.Details); d != nil {
+		in.Details = patch.Of(*d)
+	}
+	supplier, err := h.updateSupplier.Execute(c.Request.Context(), in)
 	if err := mapError(c, err); err != nil {
 		return
 	}
