@@ -280,7 +280,9 @@
     "emailIn": "Documenten per e-mail",
     "emailInText": "Facturen en bonnen uit een mailbox lezen",
     "bankConnections": "Bankkoppelingen",
-    "bankConnectionsText": "Transacties bij je bank ophalen"
+    "bankConnectionsText": "Transacties bij je bank ophalen",
+    "moneybirdImport": "Importeren uit Moneybird",
+    "moneybirdImportText": "Haal een Moneybird-administratie eenmalig binnen"
   },
   "security": {
     "open": "lm2 openen",

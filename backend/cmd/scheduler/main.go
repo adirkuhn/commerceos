@@ -51,6 +51,7 @@ import (
 	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
 	journalhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/journal"
+	mbimporthandler "github.com/adirkuhn/commerceos/infrastructure/handlers/mbimport"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/noop"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/smtp"
 	ocrclient "github.com/adirkuhn/commerceos/infrastructure/ocr"
@@ -478,6 +479,8 @@ func main() {
 	// on the Bookkeeping page.
 	postingSvc := journalhandler.NewPostingService(db, outboxRepo)
 	jobRunners[schedulerDomain.JobJournalPosting] = postingSvc.Runner()
+	// Imports from Moneybird, a few minutes at a time.
+	jobRunners[schedulerDomain.JobMoneybirdImport] = mbimporthandler.NewService(db, outboxRepo, fileStorage, cfg.IntegrationsEncryptionSecret)
 	for subject := range consumers.JournalPostingRoutes {
 		c := consumers.NewJournalPostingConsumer(subject, processedEventRepo, postingSvc, js)
 		if sub := subscribeConsumer(js, subject, c.Name(),

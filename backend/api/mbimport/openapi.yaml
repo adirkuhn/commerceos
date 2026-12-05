@@ -1,0 +1,183 @@
+openapi: 3.0.3
+info:
+  title: CommerceOS Moneybird Import API
+  version: "1.0"
+  description: >
+    Admin-only (JWT). A one-off import of a Moneybird administration into
+    the shop: ledger accounts, VAT rates, sales invoices with their
+    payments and PDFs, purchase invoices and receipts with their files,
+    contacts, bank accounts and transactions, and fixed assets. The owner
+    starts it with a Moneybird API token; it runs in the background a few
+    minutes at a time and goes on where it was after a failure. The token
+    is kept encrypted only while the import may run. Moneybird is a
+    trademark of its owner; CommerceOS is not affiliated with Moneybird.
+servers:
+  - url: /api/v1
+
+paths:
+  /moneybird-import:
+    get:
+      operationId: getMoneybirdImport
+      summary: The shop's latest import, with its progress and problems
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoneybirdImportResponse' }
+    post:
+      operationId: startMoneybirdImport
+      summary: Start importing an administration (owner only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StartMoneybirdImport' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '201':
+          description: queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoneybirdImportResponse' }
+  /moneybird-import/administrations:
+    post:
+      operationId: listMoneybirdAdministrations
+      summary: The administrations a token can read (owner only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MoneybirdToken' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoneybirdAdministrationsResponse' }
+  /moneybird-import/cancel:
+    post:
+      operationId: cancelMoneybirdImport
+      summary: Stop the import under way and forget its token (owner only)
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoneybirdImportResponse' }
+  /moneybird-import/resume:
+    post:
+      operationId: resumeMoneybirdImport
+      summary: Go on with a stopped or failed import, with the token again (owner only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MoneybirdToken' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoneybirdImportResponse' }
+
+components:
+  responses:
+    Error:
+      description: error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    MoneybirdToken:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, description: A Moneybird API token; never returned or stored after the import. }
+
+    StartMoneybirdImport:
+      type: object
+      required: [token, administration_id]
+      properties:
+        token: { type: string }
+        administration_id: { type: string }
+
+    MoneybirdAdministration:
+      type: object
+      required: [id, name, country, currency]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        country: { type: string }
+        currency: { type: string }
+
+    MoneybirdAdministrationsResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/MoneybirdAdministration' }
+
+    MoneybirdImportStep:
+      type: object
+      required: [kind, total, done, failed]
+      properties:
+        kind:
+          type: string
+          enum: [ledger_accounts, tax_rates, sales_invoices, purchase_invoices, receipts, contacts, financial_accounts, financial_mutations, assets]
+        total: { type: integer, description: Records found in Moneybird. }
+        done: { type: integer, description: Records taken in, or here already. }
+        failed: { type: integer, description: Records the shop refused; see problems. }
+
+    MoneybirdImportProblem:
+      type: object
+      required: [step, source_id, message, at]
+      properties:
+        step: { type: string }
+        source_id: { type: string, description: The record's id in Moneybird. }
+        message: { type: string }
+        at: { type: string, format: date-time }
+
+    MoneybirdImport:
+      type: object
+      required: [id, administration_id, administration_name, state, step, steps, failures, last_error, next_run_at, created_at, problems, problem_count]
+      properties:
+        id: { type: string, format: uuid }
+        administration_id: { type: string }
+        administration_name: { type: string }
+        state: { type: string, enum: [queued, running, done, failed, cancelled] }
+        step: { type: integer, description: Index of the step under way in steps. }
+        steps:
+          type: array
+          items: { $ref: '#/components/schemas/MoneybirdImportStep' }
+        failures: { type: integer, description: Runs in a row that failed; the import waits longer after each. }
+        last_error: { type: string }
+        next_run_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time, nullable: true }
+        problems:
+          type: array
+          items: { $ref: '#/components/schemas/MoneybirdImportProblem' }
+        problem_count: { type: integer, description: Every problem; problems lists the first 200. }
+
+    MoneybirdImportResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/MoneybirdImport' }
+
+    ErrorResponse:
+      type: object
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }

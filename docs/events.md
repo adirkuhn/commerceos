@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-356 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+361 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -259,6 +259,11 @@ Payload (`events.EntityAction`):
 | `integrations.connection.tested` | action | A connection's credentials were tested against the provider (changes: status). data: provider, succeeded. | envelope |
 | `integrations.connection.updated` | action | A connection's settings changed (changes: default_currency, default_warehouse_id, bol_economic_operator_id, bol_delivery_code, bol_shipping_cost_minor_units, whatsapp_test_mode_enabled, whatsapp_test_phone, whatsapp_ai_parsing_enabled, base_url, instance_name, customer_code, customer_number, sandbox, api_key -- "changed" only, never the key). data: provider. | envelope |
 | `integrations.connection.webhook_secret_set` | action | A connection's webhook signing secret was set or rotated (the secret itself is never in the event). data: provider. | envelope |
+| `integrations.moneybird_import.cancelled` | action | The owner stopped a Moneybird import; its token is forgotten. entity_id is the import. data: state, step, records, problems (counts). | envelope |
+| `integrations.moneybird_import.failed` | action | A Moneybird import stopped after failing too often or its token was refused; the token is forgotten and it can be resumed. entity_id is the import. data: state, step, records, problems (counts). | envelope |
+| `integrations.moneybird_import.finished` | action | A Moneybird import went through every step; its token is forgotten. entity_id is the import. data: state, step, records, problems (counts). | envelope |
+| `integrations.moneybird_import.resumed` | action | A stopped or failed Moneybird import goes on where it was. entity_id is the import. data: state, step, records, problems (counts). | envelope |
+| `integrations.moneybird_import.started` | action | The owner started importing a Moneybird administration. entity_id is the import. data: steps. Never the token, the administration's name or any of its records. | envelope |
 | `integrations.provider_webhook.created` | action | CommerceOS subscribed to a provider webhook (e.g. WooCommerce order.updated). data: connection_id, provider, topic. | envelope |
 | `integrations.provider_webhook.deleted` | action | A provider webhook subscription was removed. data: connection_id, provider. | envelope |
 

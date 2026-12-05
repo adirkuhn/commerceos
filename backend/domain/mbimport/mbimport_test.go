@@ -1,0 +1,192 @@
+package mbimport_test
+
+import (
+	"encoding/json"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/adirkuhn/commerceos/domain/ledger"
+	"github.com/adirkuhn/commerceos/domain/mbimport"
+	"github.com/adirkuhn/commerceos/domain/vat"
+)
+
+func TestID_reads_strings_and_numbers_without_rounding(t *testing.T) {
+	var v struct {
+		A mbimport.ID  `json:"a"`
+		B mbimport.ID  `json:"b"`
+		C *mbimport.ID `json:"c"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(`{"a": 123456789012345678, "b": "42", "c": null}`), &v))
+	assert.Equal(t, mbimport.ID("123456789012345678"), v.A)
+	assert.Equal(t, mbimport.ID("42"), v.B)
+	assert.Equal(t, mbimport.ID(""), mbimport.Ref(v.C))
+}
+
+func TestMinor_rounds_half_away_from_zero(t *testing.T) {
+	for in, want := range map[mbimport.Decimal]int64{"12.5": 1250, "-3": -300, "0.005": 1, "-0.005": -1, "1.234567": 123, "": 0, "1,5": 150} {
+		got, err := mbimport.Minor(in)
+		require.NoError(t, err, in)
+		assert.Equal(t, want, got, in)
+	}
+	_, err := mbimport.Minor("ten")
+	assert.ErrorIs(t, err, mbimport.ErrNotAnAmount)
+}
+
+func TestMilli_and_BasisPoints(t *testing.T) {
+	q, err := mbimport.Milli("2.5")
+	require.NoError(t, err)
+	assert.Equal(t, int64(2500), q)
+	q, _ = mbimport.Milli("")
+	assert.Equal(t, int64(1000), q, "no quantity is one")
+	bp, err := mbimport.BasisPoints("21.0")
+	require.NoError(t, err)
+	assert.Equal(t, 2100, bp)
+}
+
+func TestDate(t *testing.T) {
+	d, err := mbimport.Date("2026-03-01")
+	require.NoError(t, err)
+	assert.Equal(t, time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), d)
+	_, err = mbimport.Date("1 March")
+	assert.ErrorIs(t, err, mbimport.ErrNotADate)
+}
+
+func TestLedgerType(t *testing.T) {
+	got, ok := mbimport.LedgerType("direct_costs")
+	assert.True(t, ok)
+	assert.Equal(t, ledger.CostOfSales, got)
+	_, ok = mbimport.LedgerType("bank_account")
+	assert.False(t, ok)
+}
+
+func code(s string) *string { return &s }
+
+func TestMatchAccount_by_RGS_code_then_number_then_name(t *testing.T) {
+	chart := []ledger.Account{
+		{ID: "a1", Code: "8000", Name: "Omzet", Taxonomy: "WOmzNopOlh"},
+		{ID: "a2", Code: "4500", Name: "Kantoorkosten"},
+		{ID: "a3", Code: "4600", Name: "Reiskosten"},
+	}
+	tax := func(c string) *struct {
+		Code string `json:"code"`
+	} {
+		return &struct {
+			Code string `json:"code"`
+		}{c}
+	}
+	id, ok := mbimport.MatchAccount(chart, mbimport.LedgerAccount{Name: "Sales", Taxonomy: tax("WOmzNopOlh")})
+	assert.True(t, ok)
+	assert.Equal(t, "a1", id)
+	id, _ = mbimport.MatchAccount(chart, mbimport.LedgerAccount{Name: "Office", AccountID: code("4500")})
+	assert.Equal(t, "a2", id)
+	id, _ = mbimport.MatchAccount(chart, mbimport.LedgerAccount{Name: " reiskosten "})
+	assert.Equal(t, "a3", id)
+	_, ok = mbimport.MatchAccount(chart, mbimport.LedgerAccount{Name: "Something else"})
+	assert.False(t, ok)
+}
+
+func TestNewAccount_takes_its_number_when_free(t *testing.T) {
+	chart := []ledger.Account{{Code: "4500"}, {Code: "8000"}}
+	got := mbimport.NewAccount(chart, mbimport.LedgerAccount{Name: "Marketing", AccountID: code("4700")}, ledger.Expenses)
+	assert.Equal(t, ledger.Account{Code: "4700", Name: "Marketing", Type: ledger.Expenses, Position: 2}, got)
+	got = mbimport.NewAccount(chart, mbimport.LedgerAccount{Name: "Rent", AccountID: code("4500")}, ledger.Expenses)
+	assert.Equal(t, "8001", got.Code, "taken: the next after the highest")
+}
+
+func TestMatchVATCode(t *testing.T) {
+	codes := []vat.Code{
+		{ID: "high", Kind: vat.Sales, RateBasisPoints: 2100, Active: true, Position: 1},
+		{ID: "zero-eu", Kind: vat.Sales, RateBasisPoints: 0, Active: true, Position: 5},
+		{ID: "zero-export", Kind: vat.Sales, RateBasisPoints: 0, Active: true, Position: 4},
+		{ID: "in-high", Kind: vat.Purchase, RateBasisPoints: 2100, Active: true, Position: 1},
+		{ID: "oss-be", Kind: vat.Sales, RateBasisPoints: 2100, Active: true, Country: "BE"},
+	}
+	id, amb, ok := mbimport.MatchVATCode(codes, mbimport.TaxRate{Percentage: "21.0", TaxRateType: "sales_invoice"}, "NL")
+	assert.Equal(t, []any{"high", false, true}, []any{id, amb, ok})
+	id, _, _ = mbimport.MatchVATCode(codes, mbimport.TaxRate{Percentage: "21", TaxRateType: "purchase_invoice"}, "NL")
+	assert.Equal(t, "in-high", id)
+	nl := "NL"
+	id, _, _ = mbimport.MatchVATCode(codes, mbimport.TaxRate{Percentage: "21", TaxRateType: "sales_invoice", Country: &nl}, "NL")
+	assert.Equal(t, "high", id, "the shop's own country is no OSS rate")
+	be := "be"
+	id, _, _ = mbimport.MatchVATCode(codes, mbimport.TaxRate{Percentage: "21", TaxRateType: "sales_invoice", Country: &be}, "NL")
+	assert.Equal(t, "oss-be", id)
+	id, amb, _ = mbimport.MatchVATCode(codes, mbimport.TaxRate{Percentage: "0", TaxRateType: "sales_invoice"}, "NL")
+	assert.Equal(t, "zero-export", id, "the first by position")
+	assert.True(t, amb)
+	_, _, ok = mbimport.MatchVATCode(codes, mbimport.TaxRate{Percentage: "6", TaxRateType: "sales_invoice"}, "NL")
+	assert.False(t, ok)
+}
+
+func TestPartyOf_and_SameAs(t *testing.T) {
+	company, vatNo, inv := "Example Shop B.V.", "nl123456782b01", "billing@example.com, other@example.com"
+	p := mbimport.PartyOf(mbimport.Contact{CompanyName: &company, TaxNumber: &vatNo, SendInvoicesToEmail: &inv})
+	assert.Equal(t, "Example Shop B.V.", p.Name())
+	assert.Equal(t, "billing@example.com", p.Email)
+	assert.True(t, p.IsCompany())
+
+	known := []mbimport.Known{
+		{ID: "c1", Email: "billing@example.com"},
+		{ID: "c2", VATNumber: "NL 1234.56782 B01"},
+	}
+	id, ok := p.SameAs(known)
+	assert.True(t, ok)
+	assert.Equal(t, "c2", id, "the VAT number before the email")
+
+	first, last := "Jan", "Voorbeeld"
+	person := mbimport.PartyOf(mbimport.Contact{Firstname: &first, Lastname: &last})
+	assert.Equal(t, "Jan Voorbeeld", person.Name())
+	_, ok = person.SameAs(known)
+	assert.False(t, ok, "nothing to compare by")
+}
+
+func TestJob_runs_its_steps_and_forgets_the_token_when_done(t *testing.T) {
+	now := time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
+	j := mbimport.NewJob("t1", mbimport.Administration{ID: "123", Name: "Example Shop B.V."}, []byte("sealed"), now)
+	assert.Equal(t, mbimport.Queued, j.State)
+	assert.Len(t, j.Progress, len(mbimport.Steps))
+	assert.Equal(t, mbimport.StepLedgerAccounts, j.Current().Kind)
+
+	j.Start(now)
+	for range mbimport.Steps {
+		j.Next(now)
+	}
+	assert.Equal(t, mbimport.Done, j.State)
+	assert.Nil(t, j.SealedToken)
+	assert.Nil(t, j.Current())
+	assert.ErrorIs(t, j.Cancel(now), mbimport.ErrNotCancellable)
+}
+
+func TestJob_backs_off_then_stops_and_can_be_resumed(t *testing.T) {
+	now := time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
+	j := mbimport.NewJob("t1", mbimport.Administration{ID: "123"}, []byte("sealed"), now)
+	j.Start(now)
+	j.Fail("down", now)
+	assert.Equal(t, mbimport.Queued, j.State)
+	assert.Equal(t, now.Add(time.Minute), j.NextRunAt)
+	j.Fail("down", now)
+	assert.Equal(t, now.Add(2*time.Minute), j.NextRunAt)
+	for j.State.Active() {
+		j.Fail("down", now)
+	}
+	assert.Equal(t, mbimport.Failed, j.State)
+	assert.Nil(t, j.SealedToken)
+	assert.Equal(t, 30*time.Minute, mbimport.Backoff(20))
+
+	require.NoError(t, j.Resume([]byte("again"), now))
+	assert.Equal(t, mbimport.Queued, j.State)
+	assert.Equal(t, 0, j.Failures)
+	assert.ErrorIs(t, j.Resume([]byte("x"), now), mbimport.ErrNotResumable)
+}
+
+func TestJob_cancel_forgets_the_token(t *testing.T) {
+	now := time.Now()
+	j := mbimport.NewJob("t1", mbimport.Administration{ID: "1"}, []byte("sealed"), now)
+	require.NoError(t, j.Cancel(now))
+	assert.Equal(t, mbimport.Cancelled, j.State)
+	assert.Nil(t, j.SealedToken)
+	assert.NotNil(t, j.FinishedAt)
+}

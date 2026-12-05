@@ -24,4 +24,14 @@ var (
 		"An AI connection was removed from the tenant's list. data: provider.")
 	AIConnectionsReordered = defineAction("integrations.ai_connection.reordered",
 		"The order AI features try the tenant's AI connections in changed. entity_id is the tenant. data: order (connection ids, first tried first).")
+	MoneybirdImportStarted = defineAction("integrations.moneybird_import.started",
+		"The owner started importing a Moneybird administration. entity_id is the import. data: steps. Never the token, the administration's name or any of its records.")
+	MoneybirdImportResumed = defineAction("integrations.moneybird_import.resumed",
+		"A stopped or failed Moneybird import goes on where it was. entity_id is the import. data: state, step, records, problems (counts).")
+	MoneybirdImportCancelled = defineAction("integrations.moneybird_import.cancelled",
+		"The owner stopped a Moneybird import; its token is forgotten. entity_id is the import. data: state, step, records, problems (counts).")
+	MoneybirdImportFinished = defineAction("integrations.moneybird_import.finished",
+		"A Moneybird import went through every step; its token is forgotten. entity_id is the import. data: state, step, records, problems (counts).")
+	MoneybirdImportFailed = defineAction("integrations.moneybird_import.failed",
+		"A Moneybird import stopped after failing too often or its token was refused; the token is forgotten and it can be resumed. entity_id is the import. data: state, step, records, problems (counts).")
 )

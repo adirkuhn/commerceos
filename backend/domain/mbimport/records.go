@@ -1,0 +1,221 @@
+// Package mbimport holds the pure part of the one-off importer that copies
+// a Moneybird administration into a shop: the records as Moneybird's API
+// writes them, how their amounts, dates, ledger accounts, tax rates and
+// contacts are read, and the import job's progress.
+//
+// Moneybird is a trademark of its owner. CommerceOS is not affiliated with
+// Moneybird; the importer only reads a shop's own administration with the
+// API token the shop gives it.
+package mbimport
+
+import (
+	"bytes"
+	"encoding/json"
+	"strings"
+)
+
+// ID is a Moneybird id, which its API writes as a string or a number (18
+// digits, too many for a float64); null and "" read as no id.
+type ID string
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (m *ID) UnmarshalJSON(b []byte) error {
+	b = bytes.TrimSpace(b)
+	if len(b) > 0 && b[0] == '"' {
+		var s string
+		if err := json.Unmarshal(b, &s); err != nil {
+			return err
+		}
+		*m = ID(strings.TrimSpace(s))
+		return nil
+	}
+	if string(b) == "null" {
+		*m = ""
+		return nil
+	}
+	var n json.Number
+	if err := json.Unmarshal(b, &n); err != nil {
+		return err
+	}
+	*m = ID(n)
+	return nil
+}
+
+// Ref is an optional id: "" when absent.
+func Ref(m *ID) ID {
+	if m == nil {
+		return ""
+	}
+	return *m
+}
+
+// Decimal is an amount Moneybird writes as a string or a number.
+type Decimal string
+
+// UnmarshalJSON implements json.Unmarshaler; null reads as "".
+func (d *Decimal) UnmarshalJSON(b []byte) error {
+	s := strings.Trim(string(bytes.TrimSpace(b)), `"`)
+	if s == "null" {
+		s = ""
+	}
+	*d = Decimal(s)
+	return nil
+}
+
+// Text is an optional text, "" when absent or blank.
+func Text(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return strings.TrimSpace(*s)
+}
+
+// LedgerAccount is a Moneybird ledger account (category).
+type LedgerAccount struct {
+	ID          ID      `json:"id"`
+	Name        string  `json:"name"`
+	AccountType string  `json:"account_type"`
+	AccountID   *string `json:"account_id"`
+	Taxonomy    *struct {
+		Code string `json:"code"`
+	} `json:"taxonomy_item"`
+	FinancialAccountID *ID `json:"financial_account_id"`
+}
+
+// TaxRate is a Moneybird tax rate.
+type TaxRate struct {
+	ID          ID      `json:"id"`
+	Name        string  `json:"name"`
+	Percentage  Decimal `json:"percentage"`
+	TaxRateType string  `json:"tax_rate_type"`
+	Country     *string `json:"country"`
+}
+
+// Contact is a Moneybird contact: a customer, a supplier or both.
+type Contact struct {
+	ID                  ID      `json:"id"`
+	CompanyName         *string `json:"company_name"`
+	Firstname           *string `json:"firstname"`
+	Lastname            *string `json:"lastname"`
+	Address1            *string `json:"address1"`
+	Address2            *string `json:"address2"`
+	Zipcode             *string `json:"zipcode"`
+	City                *string `json:"city"`
+	Country             *string `json:"country"`
+	Phone               *string `json:"phone"`
+	Email               *string `json:"email"`
+	SendInvoicesToEmail *string `json:"send_invoices_to_email"`
+	CustomerID          *string `json:"customer_id"`
+	TaxNumber           *string `json:"tax_number"`
+	ChamberOfCommerce   *string `json:"chamber_of_commerce"`
+}
+
+// Detail is a line of an invoice or purchase document.
+type Detail struct {
+	LedgerAccountID *ID     `json:"ledger_account_id"`
+	TaxRateID       *ID     `json:"tax_rate_id"`
+	AmountDecimal   Decimal `json:"amount_decimal"`
+	Description     *string `json:"description"`
+	Price           Decimal `json:"price"`
+}
+
+// Payment is money received or paid on a document.
+type Payment struct {
+	ID          ID      `json:"id"`
+	PaymentDate string  `json:"payment_date"`
+	Price       Decimal `json:"price"`
+}
+
+// Attachment is a file kept with a document.
+type Attachment struct {
+	ID          ID     `json:"id"`
+	Filename    string `json:"filename"`
+	ContentType string `json:"content_type"`
+}
+
+// SalesInvoice is an invoice the administration sent.
+type SalesInvoice struct {
+	ID                     ID        `json:"id"`
+	ContactID              *ID       `json:"contact_id"`
+	InvoiceID              *string   `json:"invoice_id"`
+	State                  string    `json:"state"`
+	InvoiceDate            *string   `json:"invoice_date"`
+	DueDate                *string   `json:"due_date"`
+	Reference              *string   `json:"reference"`
+	Currency               *string   `json:"currency"`
+	PricesAreInclTax       *bool     `json:"prices_are_incl_tax"`
+	OriginalSalesInvoiceID *ID       `json:"original_sales_invoice_id"`
+	Details                []Detail  `json:"details"`
+	Payments               []Payment `json:"payments"`
+}
+
+// Sent is false for a draft or a planned invoice, which never left.
+func (i SalesInvoice) Sent() bool { return i.State != "draft" && i.State != "scheduled" }
+
+// PurchaseDocument is a purchase invoice or a receipt.
+type PurchaseDocument struct {
+	ID               ID           `json:"id"`
+	ContactID        *ID          `json:"contact_id"`
+	Reference        *string      `json:"reference"`
+	Date             *string      `json:"date"`
+	DueDate          *string      `json:"due_date"`
+	Currency         *string      `json:"currency"`
+	PricesAreInclTax *bool        `json:"prices_are_incl_tax"`
+	State            string       `json:"state"`
+	Details          []Detail     `json:"details"`
+	Payments         []Payment    `json:"payments"`
+	Attachments      []Attachment `json:"attachments"`
+}
+
+// FinancialAccount is a bank, cash or payment provider account.
+type FinancialAccount struct {
+	ID         ID      `json:"id"`
+	Type       string  `json:"type"`
+	Name       *string `json:"name"`
+	Identifier *string `json:"identifier"`
+	Currency   *string `json:"currency"`
+	Active     *bool   `json:"active"`
+}
+
+// FinancialMutation is a transaction on a financial account.
+type FinancialMutation struct {
+	ID                  ID      `json:"id"`
+	FinancialAccountID  ID      `json:"financial_account_id"`
+	Date                string  `json:"date"`
+	Message             *string `json:"message"`
+	Amount              Decimal `json:"amount"`
+	ContraAccountName   *string `json:"contra_account_name"`
+	ContraAccountNumber *string `json:"contra_account_number"`
+}
+
+// Asset is a fixed asset with its depreciation plan.
+type Asset struct {
+	ID              ID      `json:"id"`
+	Name            string  `json:"name"`
+	LedgerAccountID *ID     `json:"ledger_account_id"`
+	PurchaseDate    string  `json:"purchase_date"`
+	PurchaseValue   Decimal `json:"purchase_value"`
+	Plan            *struct {
+		Active          bool    `json:"active"`
+		LifespanInYears Decimal `json:"lifespan_in_years"`
+		ResidualValue   Decimal `json:"residual_value"`
+	} `json:"value_change_plan"`
+	Disposal json.RawMessage `json:"disposal"`
+}
+
+// Disposed tells whether Moneybird has the asset sold or scrapped.
+func (a Asset) Disposed() bool {
+	d := bytes.TrimSpace(a.Disposal)
+	return len(d) > 0 && string(d) != "null"
+}
+
+// Administration is an administration the token can read.
+type Administration struct {
+	ID, Name, Country, Currency string
+}
+
+// Version is a record's id with the version Moneybird gives it.
+type Version struct {
+	ID      ID
+	Version int64
+}

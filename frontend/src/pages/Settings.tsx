@@ -1,5 +1,5 @@
 
-import { BookOpen, Blocks, Building2, FileText, Palette, Receipt, Package, Truck, Globe, Zap, Shield, Bell, Plug, TrendingUp, PackageCheck, Workflow, Mail, Landmark } from 'lucide-react'
+import { BookOpen, Blocks, Building2, FileText, Palette, Receipt, Package, Truck, Globe, Zap, Shield, Bell, Plug, TrendingUp, PackageCheck, Workflow, Mail, Landmark, Download } from 'lucide-react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -29,6 +29,7 @@ import { DocumentLayoutsSection } from '../layouts/DocumentLayoutsSection'
 import { WorkflowsSection } from '../workflows/WorkflowsSection'
 import { EmailInSection } from '../incoming/EmailInSection'
 import { BankConnectionSettingsSection } from '../bank/BankConnectionSettingsSection'
+import { MoneybirdImportSection } from '../mbimport/MoneybirdImportSection'
 import { useModules } from '../modules/ModulesProvider'
 import type { ModuleId } from '../modules/modules'
 
@@ -39,10 +40,10 @@ interface SettingSection {
   description: string
 }
 
-const SECTION_IDS = ['company', 'modules', 'appearance', 'integrations', 'inventory', 'fulfillment', 'shipping', 'localization', 'vat-codes', 'layouts', 'workflows', 'chart', 'email-in', 'bank-connections', 'pricing', 'automation', 'security', 'notifications'] as const
+const SECTION_IDS = ['company', 'modules', 'appearance', 'integrations', 'inventory', 'fulfillment', 'shipping', 'localization', 'vat-codes', 'layouts', 'workflows', 'chart', 'email-in', 'bank-connections', 'moneybird-import', 'pricing', 'automation', 'security', 'notifications'] as const
 
 // Sections that belong to a module show only while it is on.
-const SECTION_MODULE: Partial<Record<string, ModuleId>> = { chart: 'financial', 'email-in': 'financial', 'bank-connections': 'financial', workflows: 'invoices' }
+const SECTION_MODULE: Partial<Record<string, ModuleId>> = { chart: 'financial', 'email-in': 'financial', 'bank-connections': 'financial', 'moneybird-import': 'financial', workflows: 'invoices' }
 
 function sections(t: TFunction<['settings', 'common']>): SettingSection[] {
   return [
@@ -60,6 +61,7 @@ function sections(t: TFunction<['settings', 'common']>): SettingSection[] {
     { id: 'chart', label: t('sections.chart'), icon: BookOpen, description: t('sections.chartText') },
     { id: 'email-in', label: t('sections.emailIn'), icon: Mail, description: t('sections.emailInText') },
     { id: 'bank-connections', label: t('sections.bankConnections'), icon: Landmark, description: t('sections.bankConnectionsText') },
+    { id: 'moneybird-import', label: t('sections.moneybirdImport'), icon: Download, description: t('sections.moneybirdImportText') },
     { id: 'pricing', label: t('sections.pricing'), icon: TrendingUp, description: t('sections.pricingText') },
     { id: 'automation', label: t('sections.automation'), icon: Zap, description: t('sections.automationText') },
     { id: 'security', label: t('sections.security'), icon: Shield, description: t('sections.securityText') },
@@ -149,6 +151,7 @@ export default function Settings() {
         {activeSection === 'email-in' && <EmailInSection />}
 
         {activeSection === 'bank-connections' && <BankConnectionSettingsSection />}
+        {activeSection === 'moneybird-import' && <MoneybirdImportSection />}
 
         {activeSection === 'appearance' && <AppearanceSection />}
 

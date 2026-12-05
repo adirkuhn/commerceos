@@ -282,7 +282,9 @@
     "emailIn": "Documentos por e-mail",
     "emailInText": "Ler faturas e recibos de uma caixa de e-mail",
     "bankConnections": "Conexões bancárias",
-    "bankConnectionsText": "Buscar transações no seu banco"
+    "bankConnectionsText": "Buscar transações no seu banco",
+    "moneybirdImport": "Importar do Moneybird",
+    "moneybirdImportText": "Traga uma administração do Moneybird, uma vez"
   },
   "security": {
     "open": "Abrir lm2",

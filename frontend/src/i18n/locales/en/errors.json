@@ -846,5 +846,20 @@
   "ASSET_LINE_ALREADY_ASSET": "This purchase line is already an asset.",
   "ASSET_FROM_LINE_FIXED": "The purchase line an asset was made from can't change.",
   "ASSET_SETUP_ACCOUNT_UNKNOWN": "The account picked for fixed assets isn't in your chart of accounts.",
-  "ASSET_SETUP_ACCOUNT_HAS_ROLE": "The account picked for fixed assets already has another use."
+  "ASSET_SETUP_ACCOUNT_HAS_ROLE": "The account picked for fixed assets already has another use.",
+  "MONEYBIRD_IMPORT_NOT_AN_AMOUNT": "An amount from Moneybird could not be read.",
+  "MONEYBIRD_IMPORT_NOT_A_DATE": "A date from Moneybird could not be read.",
+  "MONEYBIRD_IMPORT_NOT_FOUND": "There is no import from Moneybird yet.",
+  "MONEYBIRD_IMPORT_RUNNING": "An import from Moneybird is already under way.",
+  "MONEYBIRD_IMPORT_TOKEN_REQUIRED": "Paste a Moneybird API token.",
+  "MONEYBIRD_IMPORT_TOKEN_REJECTED": "Moneybird didn't accept the API token.",
+  "MONEYBIRD_IMPORT_UNKNOWN_ADMINISTRATION": "The token can't read this Moneybird administration.",
+  "MONEYBIRD_IMPORT_NEEDS_CHART": "Set up the chart of accounts before importing.",
+  "MONEYBIRD_IMPORT_OWNER_ONLY": "Only the shop's owner can import from Moneybird.",
+  "MONEYBIRD_IMPORT_NOT_RESUMABLE": "Only a stopped or failed import can be resumed.",
+  "MONEYBIRD_IMPORT_NOT_CANCELLABLE": "Only an import under way can be stopped.",
+  "MONEYBIRD_IMPORT_NOT_READABLE": "The record could not be read.",
+  "MONEYBIRD_IMPORT_NO_VAT_CODE": "The shop has no VAT code with this rate. Add one, then resume the import.",
+  "MONEYBIRD_IMPORT_NO_ASSET_ACCOUNT": "The asset's ledger account didn't come in.",
+  "MONEYBIRD_IMPORT_NO_DEPRECIATION_PLAN": "The asset has no depreciation plan in Moneybird. Add it by hand."
 }

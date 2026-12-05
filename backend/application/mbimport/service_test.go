@@ -1,0 +1,599 @@
+package mbimport_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"sort"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+
+	appmb "github.com/adirkuhn/commerceos/application/mbimport"
+	"github.com/adirkuhn/commerceos/domain/errs"
+	"github.com/adirkuhn/commerceos/domain/ledger"
+	"github.com/adirkuhn/commerceos/domain/mbimport"
+	"github.com/adirkuhn/commerceos/domain/vat"
+	"github.com/adirkuhn/commerceos/internal/tenant"
+)
+
+const tenantID = "11111111-1111-1111-1111-111111111111"
+
+func ownerCtx() context.Context {
+	return tenant.WithRole(tenant.WithTenantID(context.Background(), tenantID), tenant.RoleCustomerOwner)
+}
+
+// anyTx answers any number of tenant transactions.
+func anyTx(t *testing.T) *gorm.DB {
+	t.Helper()
+	sqlDB, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = sqlDB.Close() })
+	mock.MatchExpectationsInOrder(false)
+	for i := 0; i < 2000; i++ {
+		mock.ExpectBegin()
+		mock.ExpectExec(`SELECT set_config`).WillReturnResult(sqlmock.NewResult(0, 0))
+		mock.ExpectCommit()
+	}
+	db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{})
+	require.NoError(t, err)
+	return db
+}
+
+// --- fakes ---
+
+type outbox struct {
+	mu       sync.Mutex
+	subjects []string
+	payloads []string
+}
+
+func (o *outbox) Enqueue(_ context.Context, subject, _ string, payload []byte, _ time.Time) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.subjects = append(o.subjects, subject)
+	o.payloads = append(o.payloads, string(payload))
+	return nil
+}
+
+type sealer struct{}
+
+func (sealer) Seal(p string) ([]byte, error) { return []byte("sealed:" + p), nil }
+func (sealer) Open(b []byte) (string, error) { return strings.TrimPrefix(string(b), "sealed:"), nil }
+
+type store struct {
+	jobs     []*mbimport.Job
+	links    map[string]string
+	problems map[string]mbimport.Problem
+	order    []string
+}
+
+func newStore() *store {
+	return &store{links: map[string]string{}, problems: map[string]mbimport.Problem{}}
+}
+
+func (s *store) Latest(context.Context) (*mbimport.Job, error) {
+	if len(s.jobs) == 0 {
+		return nil, mbimport.ErrNotFound
+	}
+	j := *s.jobs[len(s.jobs)-1]
+	j.Progress = append([]mbimport.StepProgress(nil), j.Progress...)
+	return &j, nil
+}
+func (s *store) Create(_ context.Context, j *mbimport.Job) error {
+	j.ID = fmt.Sprintf("job-%d", len(s.jobs)+1)
+	c := *j
+	s.jobs = append(s.jobs, &c)
+	return nil
+}
+func (s *store) Save(_ context.Context, j *mbimport.Job) error {
+	for i, x := range s.jobs {
+		if x.ID == j.ID {
+			c := *j
+			c.Progress = append([]mbimport.StepProgress(nil), j.Progress...)
+			s.jobs[i] = &c
+		}
+	}
+	return nil
+}
+func (s *store) Due(_ context.Context, now time.Time) ([]mbimport.Job, error) {
+	var out []mbimport.Job
+	for _, j := range s.jobs {
+		if j.State == mbimport.Queued && !j.NextRunAt.After(now) {
+			c := *j
+			c.Progress = append([]mbimport.StepProgress(nil), j.Progress...)
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}
+func (s *store) Target(_ context.Context, admin, kind string, source mbimport.ID) (string, bool, error) {
+	id, ok := s.links[admin+"/"+kind+"/"+string(source)]
+	return id, ok, nil
+}
+func (s *store) SaveLink(_ context.Context, admin string, l mbimport.Link) error {
+	s.links[admin+"/"+l.Kind+"/"+string(l.SourceID)] = l.TargetID
+	return nil
+}
+func (s *store) AddProblem(_ context.Context, jobID string, p mbimport.Problem) error {
+	key := jobID + "/" + p.Step + "/" + string(p.SourceID)
+	if _, ok := s.problems[key]; !ok {
+		s.order = append(s.order, key)
+	}
+	s.problems[key] = p
+	return nil
+}
+func (s *store) Problems(_ context.Context, jobID string, limit int) ([]mbimport.Problem, int, error) {
+	var out []mbimport.Problem
+	for _, k := range s.order {
+		if strings.HasPrefix(k, jobID+"/") {
+			out = append(out, s.problems[k])
+		}
+	}
+	n := len(out)
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out, n, nil
+}
+
+// reader serves an administration from memory.
+type reader struct {
+	token    string
+	admins   []mbimport.Administration
+	lists    map[string][]string
+	records  map[string][]string // synced kinds
+	gets     map[string]string
+	files    map[string]string
+	fail     error
+	requests int
+}
+
+func (r *reader) Administrations(context.Context) ([]mbimport.Administration, error) {
+	if r.token != "good" {
+		return nil, mbimport.ErrTokenRejected
+	}
+	return r.admins, nil
+}
+func raws(list []string) []json.RawMessage {
+	var out []json.RawMessage
+	for _, s := range list {
+		out = append(out, json.RawMessage(s))
+	}
+	return out
+}
+func (r *reader) List(_ context.Context, _, path string) ([]json.RawMessage, error) {
+	r.requests++
+	if r.fail != nil {
+		return nil, r.fail
+	}
+	return raws(r.lists[path]), nil
+}
+func (r *reader) Get(_ context.Context, _, path string) (json.RawMessage, error) {
+	r.requests++
+	s, ok := r.gets[path]
+	if !ok {
+		return nil, mbimport.ErrNotInMoneybird
+	}
+	return json.RawMessage(s), nil
+}
+func (r *reader) SyncIDs(_ context.Context, _, kind string) ([]mbimport.Version, error) {
+	r.requests++
+	var out []mbimport.Version
+	for _, s := range r.records[kind] {
+		var v struct {
+			ID mbimport.ID `json:"id"`
+		}
+		_ = json.Unmarshal([]byte(s), &v)
+		out = append(out, mbimport.Version{ID: v.ID, Version: 1})
+	}
+	return out, nil
+}
+func (r *reader) FetchByIDs(_ context.Context, _, kind string, ids []mbimport.ID) ([]json.RawMessage, error) {
+	r.requests++
+	want := map[mbimport.ID]bool{}
+	for _, id := range ids {
+		want[id] = true
+	}
+	var out []json.RawMessage
+	for _, s := range r.records[kind] {
+		var v struct {
+			ID mbimport.ID `json:"id"`
+		}
+		_ = json.Unmarshal([]byte(s), &v)
+		if want[v.ID] {
+			out = append(out, json.RawMessage(s))
+		}
+	}
+	return out, nil
+}
+func (r *reader) Download(_ context.Context, _, path string) ([]byte, string, error) {
+	r.requests++
+	s, ok := r.files[path]
+	if !ok {
+		return nil, "", mbimport.ErrNotInMoneybird
+	}
+	return []byte(s), "application/pdf", nil
+}
+
+type source struct{ r *reader }
+
+func (s source) Open(token string) appmb.Reader { s.r.token = token; return s.r }
+
+// targets records what the shop was asked to take in.
+type targets struct {
+	chartSet  bool
+	chart     []ledger.Account
+	codes     []vat.Code
+	customers []mbimport.Known
+	suppliers []mbimport.Known
+	invoices  []appmb.SalesInvoice
+	purchases []appmb.Purchase
+	payments  []string
+	accounts  []appmb.FinancialAccount
+	txs       []appmb.Transaction
+	assets    []appmb.Asset
+	refuse    map[string]error
+}
+
+func (t *targets) Chart(context.Context) ([]ledger.Account, bool, error) {
+	return t.chart, t.chartSet, nil
+}
+func (t *targets) AddAccount(_ context.Context, a ledger.Account) (string, error) {
+	a.ID = "acc-" + a.Code
+	t.chart = append(t.chart, a)
+	return a.ID, nil
+}
+func (t *targets) VATCodes(context.Context) ([]vat.Code, string, error) { return t.codes, "NL", nil }
+func (t *targets) Customers(context.Context) ([]mbimport.Known, error)  { return t.customers, nil }
+func (t *targets) CreateCustomer(_ context.Context, p mbimport.Party) (string, error) {
+	id := fmt.Sprintf("cust-%d", len(t.customers)+1)
+	t.customers = append(t.customers, mbimport.Known{ID: id, Name: p.Name(), Email: p.Email, VATNumber: p.VATNumber})
+	return id, nil
+}
+func (t *targets) Suppliers(context.Context) ([]mbimport.Known, error) { return t.suppliers, nil }
+func (t *targets) CreateSupplier(_ context.Context, p mbimport.Party) (string, error) {
+	id := fmt.Sprintf("sup-%d", len(t.suppliers)+1)
+	t.suppliers = append(t.suppliers, mbimport.Known{ID: id, Name: p.Name(), Email: p.Email, VATNumber: p.VATNumber})
+	return id, nil
+}
+func (t *targets) RecordSalesInvoice(_ context.Context, in appmb.SalesInvoice) (string, error) {
+	if err := t.refuse[in.Number]; err != nil {
+		return "", err
+	}
+	t.invoices = append(t.invoices, in)
+	return fmt.Sprintf("inv-%d", len(t.invoices)), nil
+}
+func (t *targets) RecordInvoicePayment(_ context.Context, id string, p appmb.Payment) error {
+	t.payments = append(t.payments, fmt.Sprintf("%s:%s:%d", id, p.Date.Format(time.DateOnly), p.AmountMinor))
+	return nil
+}
+func (t *targets) RecordPurchase(_ context.Context, in appmb.Purchase) (string, error) {
+	t.purchases = append(t.purchases, in)
+	return fmt.Sprintf("doc-%d", len(t.purchases)), nil
+}
+func (t *targets) RecordPurchasePayment(_ context.Context, id string, p appmb.Payment) error {
+	t.payments = append(t.payments, fmt.Sprintf("%s:%s:%d", id, p.Date.Format(time.DateOnly), p.AmountMinor))
+	return nil
+}
+func (t *targets) FinancialAccount(_ context.Context, in appmb.FinancialAccount) (string, error) {
+	t.accounts = append(t.accounts, in)
+	return fmt.Sprintf("bank-%d", len(t.accounts)), nil
+}
+func (t *targets) RecordTransaction(_ context.Context, account string, in appmb.Transaction) (string, error) {
+	t.txs = append(t.txs, in)
+	return fmt.Sprintf("tx-%d", len(t.txs)), nil
+}
+func (t *targets) CreateAsset(_ context.Context, in appmb.Asset) (string, error) {
+	t.assets = append(t.assets, in)
+	return fmt.Sprintf("asset-%d", len(t.assets)), nil
+}
+
+// --- the administration ---
+
+func administration() *reader {
+	return &reader{
+		admins: []mbimport.Administration{{ID: "100", Name: "Example Shop B.V."}},
+		lists: map[string][]string{
+			"ledger_accounts": {
+				`{"id": 1, "name": "Omzet", "account_type": "revenue", "account_id": "8000", "taxonomy_item": {"code": "WOmzNopOlh"}}`,
+				`{"id": 2, "name": "Marketing", "account_type": "expenses", "account_id": "4700"}`,
+				`{"id": 3, "name": "Inventaris", "account_type": "non_current_assets", "account_id": "0100"}`,
+				`{"id": 4, "name": "Bank", "account_type": "bank_account"}`,
+			},
+			"tax_rates": {
+				`{"id": 21, "name": "21% btw", "percentage": "21.0", "tax_rate_type": "sales_invoice"}`,
+				`{"id": 22, "name": "21% btw inkoop", "percentage": "21.0", "tax_rate_type": "purchase_invoice"}`,
+				`{"id": 23, "name": "6% btw", "percentage": "6.0", "tax_rate_type": "sales_invoice"}`,
+			},
+			"financial_accounts": {
+				`{"id": 50, "type": "FinancialAccount::BankAccount", "name": "Zakelijk", "identifier": "NL91 ABNA 0417 1643 00", "currency": "EUR"}`,
+				`{"id": 51, "type": "FinancialAccount::PaymentServiceAccount", "name": "Provider"}`,
+			},
+			"assets": {
+				`{"id": 70, "name": "Laptop", "ledger_account_id": 3, "purchase_date": "2026-01-15", "purchase_value": "1200.0", "value_change_plan": {"active": true, "lifespan_in_years": "3.0", "residual_value": "0.0"}, "disposal": null}`,
+			},
+		},
+		records: map[string][]string{
+			"sales_invoices": {
+				`{"id": 10, "contact_id": 30, "invoice_id": "2026-0001", "state": "paid", "invoice_date": "2026-02-01", "due_date": "2026-02-15", "currency": "EUR", "prices_are_incl_tax": false,
+				  "details": [{"ledger_account_id": 1, "tax_rate_id": 21, "amount_decimal": "2.0", "description": "Carne Seca", "price": "12.5"}],
+				  "payments": [{"id": 1, "payment_date": "2026-02-10", "price": "30.25"}]}`,
+				`{"id": 11, "contact_id": 30, "state": "draft", "details": []}`,
+				`{"id": 12, "contact_id": 30, "invoice_id": "2026-0002", "state": "open", "invoice_date": "2026-03-01", "details": [{"tax_rate_id": 23, "amount_decimal": "1", "description": "Service", "price": "10"}]}`,
+			},
+			"documents/purchase_invoices": {
+				`{"id": 40, "contact_id": 31, "reference": "INV-9", "date": "2026-02-03", "state": "open", "currency": "EUR",
+				  "details": [{"ledger_account_id": 2, "tax_rate_id": 22, "amount_decimal": "1", "description": "Ads", "price": "100"}],
+				  "payments": [], "attachments": [{"id": 90, "filename": "inv-9.pdf", "content_type": "application/pdf"}]}`,
+			},
+			"documents/receipts": {},
+			"contacts": {
+				`{"id": 30, "company_name": "Example Shop B.V.", "tax_number": "NL123456782B01"}`,
+				`{"id": 31, "company_name": "Beispiel GmbH", "email": "info@example.com"}`,
+				`{"id": 32, "firstname": "Jan", "lastname": "Voorbeeld", "email": "jan@example.com"}`,
+			},
+			"financial_mutations": {
+				`{"id": 60, "financial_account_id": 50, "date": "2026-02-10", "amount": "30.25", "message": "2026-0001", "contra_account_name": "Example Shop B.V."}`,
+				`{"id": 61, "financial_account_id": 51, "date": "2026-02-11", "amount": "5"}`,
+			},
+		},
+		gets: map[string]string{
+			"contacts/30": `{"id": 30, "company_name": "Example Shop B.V.", "tax_number": "NL123456782B01"}`,
+			"contacts/31": `{"id": 31, "company_name": "Beispiel GmbH", "email": "info@example.com"}`,
+		},
+		files: map[string]string{
+			"sales_invoices/10/download_pdf":                         "%PDF-10",
+			"documents/purchase_invoices/40/attachments/90/download": "%PDF-40",
+		},
+	}
+}
+
+func shop() *targets {
+	return &targets{chartSet: true,
+		chart: []ledger.Account{{ID: "rev", Code: "8000", Name: "Omzet", Type: ledger.Revenue, Taxonomy: "WOmzNopOlh"}},
+		codes: []vat.Code{
+			{ID: "sales_high", Kind: vat.Sales, RateBasisPoints: 2100, Active: true},
+			{ID: "purchase_high", Kind: vat.Purchase, RateBasisPoints: 2100, Active: true},
+		}}
+}
+
+type fixture struct {
+	svc    *appmb.Service
+	store  *store
+	reader *reader
+	shop   *targets
+	outbox *outbox
+	now    *time.Time
+}
+
+func setUp(t *testing.T) *fixture {
+	now := time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
+	f := &fixture{store: newStore(), reader: administration(), shop: shop(), outbox: &outbox{}, now: &now}
+	f.svc = appmb.NewService(appmb.Deps{DB: anyTx(t), Store: f.store, Source: source{f.reader}, Sealer: sealer{},
+		Targets: f.shop, Outbox: f.outbox, Now: func() time.Time { return *f.now }})
+	return f
+}
+
+func (f *fixture) job() *mbimport.Job { return f.store.jobs[len(f.store.jobs)-1] }
+
+// --- tests ---
+
+func TestStart_checks_the_owner_the_token_the_chart_and_the_administration(t *testing.T) {
+	f := setUp(t)
+	staff := tenant.WithRole(tenant.WithTenantID(context.Background(), tenantID), tenant.RoleCustomerAdmin)
+	_, err := f.svc.Start(staff, "good", "100")
+	assert.ErrorIs(t, err, mbimport.ErrOwnerOnly)
+	_, err = f.svc.Start(ownerCtx(), "  ", "100")
+	assert.ErrorIs(t, err, mbimport.ErrTokenRequired)
+	_, err = f.svc.Start(ownerCtx(), "bad", "100")
+	assert.ErrorIs(t, err, mbimport.ErrTokenRejected)
+	_, err = f.svc.Start(ownerCtx(), "good", "999")
+	assert.ErrorIs(t, err, mbimport.ErrUnknownAdministration)
+	f.shop.chartSet = false
+	_, err = f.svc.Start(ownerCtx(), "good", "100")
+	assert.ErrorIs(t, err, mbimport.ErrNeedsChart)
+	f.shop.chartSet = true
+
+	j, err := f.svc.Start(ownerCtx(), "good", "100")
+	require.NoError(t, err)
+	assert.Equal(t, mbimport.Queued, j.State)
+	assert.Equal(t, []byte("sealed:good"), f.job().SealedToken, "kept sealed")
+	assert.Equal(t, []string{"integrations.moneybird_import.started"}, f.outbox.subjects)
+	assert.NotContains(t, f.outbox.payloads[0], "Example Shop", "no administration data in events")
+
+	_, err = f.svc.Start(ownerCtx(), "good", "100")
+	assert.ErrorIs(t, err, mbimport.ErrRunning)
+}
+
+func TestRunDue_imports_the_whole_administration(t *testing.T) {
+	f := setUp(t)
+	_, err := f.svc.Start(ownerCtx(), "good", "100")
+	require.NoError(t, err)
+
+	require.NoError(t, f.svc.RunDue(context.Background()))
+
+	j := f.job()
+	assert.Equal(t, mbimport.Done, j.State, j.LastError)
+	assert.Nil(t, j.SealedToken, "forgotten when done")
+
+	// Accounts: matched by RGS code, the rest added; the bank's own left out.
+	codes := []string{}
+	for _, a := range f.shop.chart {
+		codes = append(codes, a.Code)
+	}
+	assert.Equal(t, []string{"8000", "4700", "0100"}, codes)
+
+	// The sent invoices with their numbers, lines, original and payment;
+	// the draft skipped. Lines map VAT and the revenue category.
+	require.Len(t, f.shop.invoices, 2)
+	inv := f.shop.invoices[0]
+	assert.Equal(t, "2026-0001", inv.Number)
+	assert.Equal(t, "cust-1", *inv.CustomerID)
+	assert.Equal(t, []appmb.Line{{Description: "Carne Seca", QuantityMilli: 2000, UnitPriceMinor: 1250, VATCodeID: str("sales_high"), LedgerAccountID: str("rev")}}, inv.Lines)
+	assert.Equal(t, "%PDF-10", string(inv.Original.Data))
+	assert.Nil(t, f.shop.invoices[1].Lines[0].VATCodeID, "6% has no code here")
+	assert.Equal(t, "cust-1", *f.shop.invoices[1].CustomerID, "the same contact, made once")
+
+	// The purchase invoice: its supplier, cost category, file and VAT.
+	require.Len(t, f.shop.purchases, 1)
+	p := f.shop.purchases[0]
+	assert.Equal(t, "purchase_invoice", p.Kind)
+	assert.Equal(t, "sup-1", *p.SupplierID)
+	assert.Equal(t, "acc-4700", *p.Lines[0].LedgerAccountID)
+	assert.Equal(t, "purchase_high", *p.Lines[0].VATCodeID)
+	assert.Equal(t, []appmb.File{{Name: "inv-9.pdf", Data: []byte("%PDF-40")}}, p.Files)
+
+	// The contact no document named becomes a customer; the others are not
+	// made twice.
+	names := []string{}
+	for _, c := range f.shop.customers {
+		names = append(names, c.Name)
+	}
+	assert.Equal(t, []string{"Example Shop B.V.", "Jan Voorbeeld"}, names)
+
+	assert.Equal(t, []string{"inv-1:2026-02-10:3025"}, f.shop.payments)
+	assert.Equal(t, []appmb.FinancialAccount{{Name: "Zakelijk", IBAN: "NL91ABNA0417164300", Currency: "EUR"}}, f.shop.accounts)
+	require.Len(t, f.shop.txs, 1, "only the bank account's")
+	assert.Equal(t, int64(3025), f.shop.txs[0].AmountMinor)
+	assert.Equal(t, []appmb.Asset{{Name: "Laptop", AssetAccountID: "acc-0100", PurchaseDate: time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC),
+		CostMinor: 120000, LifeMonths: 36}}, f.shop.assets)
+
+	st, err := f.svc.Status(ownerCtx())
+	require.NoError(t, err)
+	byKind := map[string]mbimport.StepProgress{}
+	for _, s := range st.Job.Progress {
+		byKind[s.Kind] = s
+	}
+	assert.Equal(t, mbimport.StepProgress{Kind: mbimport.StepSalesInvoices, Total: 3, Done: 3}, byKind[mbimport.StepSalesInvoices])
+	assert.Equal(t, mbimport.StepProgress{Kind: mbimport.StepTaxRates, Total: 3, Done: 2, Failed: 1}, byKind[mbimport.StepTaxRates])
+	require.Equal(t, 1, st.ProblemCount)
+	assert.Equal(t, mbimport.ID("23"), st.Problems[0].SourceID)
+
+	assert.Contains(t, f.outbox.subjects, "integrations.moneybird_import.finished")
+	for _, p := range f.outbox.payloads {
+		assert.NotContains(t, p, "good", "never the token")
+		assert.NotContains(t, p, "Voorbeeld")
+	}
+}
+
+func str(s string) *string { return &s }
+
+func TestRunDue_again_skips_what_came_in(t *testing.T) {
+	f := setUp(t)
+	_, err := f.svc.Start(ownerCtx(), "good", "100")
+	require.NoError(t, err)
+	require.NoError(t, f.svc.RunDue(context.Background()))
+	invoices, purchases, customers := len(f.shop.invoices), len(f.shop.purchases), len(f.shop.customers)
+
+	_, err = f.svc.Start(ownerCtx(), "good", "100")
+	require.NoError(t, err)
+	require.NoError(t, f.svc.RunDue(context.Background()))
+
+	assert.Equal(t, mbimport.Done, f.job().State)
+	assert.Len(t, f.shop.invoices, invoices)
+	assert.Len(t, f.shop.purchases, purchases)
+	assert.Len(t, f.shop.customers, customers)
+}
+
+func TestRunDue_a_refused_record_is_a_problem_not_a_failure(t *testing.T) {
+	f := setUp(t)
+	f.shop.refuse = map[string]error{"2026-0002": errs.New("INVOICE_NUMBER_TAKEN", "the number is taken")}
+	_, err := f.svc.Start(ownerCtx(), "good", "100")
+	require.NoError(t, err)
+	require.NoError(t, f.svc.RunDue(context.Background()))
+
+	assert.Equal(t, mbimport.Done, f.job().State)
+	st, err := f.svc.Status(ownerCtx())
+	require.NoError(t, err)
+	msgs := []string{}
+	for _, p := range st.Problems {
+		msgs = append(msgs, p.Step+":"+string(p.SourceID)+":"+p.Message)
+	}
+	sort.Strings(msgs)
+	assert.Contains(t, msgs, "sales_invoices:12:the number is taken")
+}
+
+func TestRunDue_waits_and_tries_again_then_gives_up_on_a_refused_token(t *testing.T) {
+	f := setUp(t)
+	_, err := f.svc.Start(ownerCtx(), "good", "100")
+	require.NoError(t, err)
+	f.reader.fail = errors.New("connection reset")
+
+	require.NoError(t, f.svc.RunDue(context.Background()))
+	j := f.job()
+	assert.Equal(t, mbimport.Queued, j.State)
+	assert.Equal(t, f.now.Add(time.Minute), j.NextRunAt)
+	assert.Equal(t, "Moneybird could not be read; the import tries again later", j.LastError)
+	assert.NotNil(t, j.SealedToken)
+
+	require.NoError(t, f.svc.RunDue(context.Background()))
+	assert.Equal(t, 1, f.job().Failures, "not due yet")
+
+	*f.now = f.now.Add(time.Minute)
+	f.reader.fail = mbimport.ErrTokenRejected
+	require.NoError(t, f.svc.RunDue(context.Background()))
+	j = f.job()
+	assert.Equal(t, mbimport.Failed, j.State)
+	assert.Nil(t, j.SealedToken)
+	assert.Contains(t, f.outbox.subjects, "integrations.moneybird_import.failed")
+
+	f.reader.fail = nil
+	_, err = f.svc.Resume(ownerCtx(), "good")
+	require.NoError(t, err)
+	require.NoError(t, f.svc.RunDue(context.Background()))
+	assert.Equal(t, mbimport.Done, f.job().State)
+}
+
+func TestRunDue_saves_and_goes_on_next_run_when_out_of_time(t *testing.T) {
+	f := setUp(t)
+	_, err := f.svc.Start(ownerCtx(), "good", "100")
+	require.NoError(t, err)
+	// Every request takes five minutes: the first checkpoint ends the run.
+	base := *f.now
+	calls := 0
+	f.svc = appmb.NewService(appmb.Deps{DB: anyTx(t), Store: f.store, Source: source{f.reader}, Sealer: sealer{}, Targets: f.shop,
+		Outbox: f.outbox, Now: func() time.Time { calls++; return base.Add(time.Duration(calls) * 5 * time.Minute) }})
+
+	require.NoError(t, f.svc.RunDue(context.Background()))
+	j := f.job()
+	assert.Equal(t, mbimport.Queued, j.State, "paused, not failed")
+	assert.Equal(t, 0, j.Failures)
+	assert.NotNil(t, j.SealedToken)
+	assert.Equal(t, 4, j.Progress[0].Total)
+}
+
+func TestCancel_stops_the_import_and_forgets_the_token(t *testing.T) {
+	f := setUp(t)
+	_, err := f.svc.Start(ownerCtx(), "good", "100")
+	require.NoError(t, err)
+
+	j, err := f.svc.Cancel(ownerCtx())
+	require.NoError(t, err)
+	assert.Equal(t, mbimport.Cancelled, j.State)
+	assert.Nil(t, f.job().SealedToken)
+	require.NoError(t, f.svc.RunDue(context.Background()))
+	assert.Empty(t, f.shop.invoices, "a cancelled import does not run")
+	_, err = f.svc.Cancel(ownerCtx())
+	assert.ErrorIs(t, err, mbimport.ErrNotCancellable)
+
+	_, err = f.svc.Resume(ownerCtx(), "bad")
+	assert.ErrorIs(t, err, mbimport.ErrTokenRejected)
+}
+
+func TestStatus_before_any_import(t *testing.T) {
+	f := setUp(t)
+	_, err := f.svc.Status(ownerCtx())
+	assert.ErrorIs(t, err, mbimport.ErrNotFound)
+	list, err := f.svc.Administrations(ownerCtx(), "good")
+	require.NoError(t, err)
+	assert.Equal(t, "100", list[0].ID)
+}

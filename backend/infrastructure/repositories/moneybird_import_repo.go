@@ -1,0 +1,283 @@
+package repositories
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgconn"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+
+	"github.com/adirkuhn/commerceos/domain/mbimport"
+	"github.com/adirkuhn/commerceos/internal/tenant"
+	"github.com/adirkuhn/commerceos/internal/txctx"
+)
+
+// MoneybirdImportRepo stores the shops' imports from Moneybird
+// (domain/mbimport.Store). RLS scopes it to the tenant in ctx; every call
+// runs in the caller's tenant transaction.
+type MoneybirdImportRepo struct{ db *gorm.DB }
+
+func NewMoneybirdImportRepo(db *gorm.DB) *MoneybirdImportRepo { return &MoneybirdImportRepo{db: db} }
+
+type moneybirdImportModel struct {
+	ID                 string `gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
+	TenantID           string `gorm:"type:uuid"`
+	AdministrationID   string
+	AdministrationName string
+	State              string
+	Step               int
+	Failures           int
+	NextRunAt          time.Time
+	LastError          string
+	TokenEncrypted     *string
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+	FinishedAt         *time.Time
+}
+
+func (moneybirdImportModel) TableName() string { return "moneybird_imports" }
+
+type moneybirdImportStepModel struct {
+	TenantID string `gorm:"type:uuid"`
+	ImportID string `gorm:"primaryKey;type:uuid"`
+	Kind     string `gorm:"primaryKey"`
+	Total    int
+	Done     int
+	Failed   int
+	Position int
+}
+
+func (moneybirdImportStepModel) TableName() string { return "moneybird_import_steps" }
+
+type moneybirdImportLinkModel struct {
+	TenantID         string `gorm:"primaryKey;type:uuid"`
+	AdministrationID string `gorm:"primaryKey"`
+	Kind             string `gorm:"primaryKey"`
+	SourceID         string `gorm:"primaryKey"`
+	TargetID         string
+}
+
+func (moneybirdImportLinkModel) TableName() string { return "moneybird_import_links" }
+
+type moneybirdImportProblemModel struct {
+	TenantID string `gorm:"type:uuid"`
+	ImportID string `gorm:"primaryKey;type:uuid"`
+	Step     string `gorm:"primaryKey"`
+	SourceID string `gorm:"primaryKey"`
+	Message  string
+	At       time.Time
+}
+
+func (moneybirdImportProblemModel) TableName() string { return "moneybird_import_problems" }
+
+func (r *MoneybirdImportRepo) tx(ctx context.Context) (*gorm.DB, error) {
+	tx, ok := txctx.FromContext(ctx)
+	if !ok {
+		return nil, errors.New("moneybirdImportRepo: operation called outside a transaction")
+	}
+	return tx.WithContext(ctx), nil
+}
+
+func importToModel(j *mbimport.Job) moneybirdImportModel {
+	m := moneybirdImportModel{ID: j.ID, TenantID: j.TenantID, AdministrationID: j.AdministrationID, AdministrationName: j.AdministrationName,
+		State: string(j.State), Step: j.Step, Failures: j.Failures, NextRunAt: j.NextRunAt, LastError: j.LastError,
+		CreatedAt: j.CreatedAt, UpdatedAt: j.UpdatedAt, FinishedAt: j.FinishedAt}
+	if len(j.SealedToken) > 0 {
+		s := string(j.SealedToken)
+		m.TokenEncrypted = &s
+	}
+	return m
+}
+
+func importFromModel(m moneybirdImportModel, steps []moneybirdImportStepModel) *mbimport.Job {
+	j := &mbimport.Job{ID: m.ID, TenantID: m.TenantID, AdministrationID: m.AdministrationID, AdministrationName: m.AdministrationName,
+		State: mbimport.State(m.State), Step: m.Step, Failures: m.Failures, NextRunAt: m.NextRunAt, LastError: m.LastError,
+		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt, FinishedAt: m.FinishedAt}
+	if m.TokenEncrypted != nil {
+		j.SealedToken = []byte(*m.TokenEncrypted)
+	}
+	for _, s := range steps {
+		j.Progress = append(j.Progress, mbimport.StepProgress{Kind: s.Kind, Total: s.Total, Done: s.Done, Failed: s.Failed})
+	}
+	return j
+}
+
+func (r *MoneybirdImportRepo) steps(tx *gorm.DB, ids []string) (map[string][]moneybirdImportStepModel, error) {
+	var rows []moneybirdImportStepModel
+	if err := tx.Where("import_id IN ?", ids).Order("position").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := map[string][]moneybirdImportStepModel{}
+	for _, s := range rows {
+		out[s.ImportID] = append(out[s.ImportID], s)
+	}
+	return out, nil
+}
+
+func (r *MoneybirdImportRepo) Latest(ctx context.Context) (*mbimport.Job, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var found []moneybirdImportModel
+	if err := tx.Order("state IN ('queued', 'running') DESC, created_at DESC, updated_at DESC").Limit(1).Find(&found).Error; err != nil {
+		return nil, fmt.Errorf("moneybirdImportRepo.Latest: %w", err)
+	}
+	if len(found) == 0 {
+		return nil, mbimport.ErrNotFound
+	}
+	m := found[0]
+	steps, err := r.steps(tx, []string{m.ID})
+	if err != nil {
+		return nil, fmt.Errorf("moneybirdImportRepo.Latest: %w", err)
+	}
+	return importFromModel(m, steps[m.ID]), nil
+}
+
+func (r *MoneybirdImportRepo) saveSteps(tx *gorm.DB, j *mbimport.Job) error {
+	rows := make([]moneybirdImportStepModel, len(j.Progress))
+	for i, p := range j.Progress {
+		rows[i] = moneybirdImportStepModel{TenantID: j.TenantID, ImportID: j.ID, Kind: p.Kind, Total: p.Total, Done: p.Done, Failed: p.Failed, Position: i}
+	}
+	if len(rows) == 0 {
+		return nil
+	}
+	return tx.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "import_id"}, {Name: "kind"}},
+		DoUpdates: clause.AssignmentColumns([]string{"total", "done", "failed", "position"}),
+	}).Create(&rows).Error
+}
+
+func (r *MoneybirdImportRepo) Create(ctx context.Context, j *mbimport.Job) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	m := importToModel(j)
+	if err := tx.Create(&m).Error; err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return mbimport.ErrRunning
+		}
+		return fmt.Errorf("moneybirdImportRepo.Create: %w", err)
+	}
+	j.ID = m.ID
+	if err := r.saveSteps(tx, j); err != nil {
+		return fmt.Errorf("moneybirdImportRepo.Create: %w", err)
+	}
+	return nil
+}
+
+func (r *MoneybirdImportRepo) Save(ctx context.Context, j *mbimport.Job) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	m := importToModel(j)
+	if err := tx.Model(&moneybirdImportModel{}).Where("id = ?", j.ID).Updates(map[string]any{
+		"state": m.State, "step": m.Step, "failures": m.Failures, "next_run_at": m.NextRunAt, "last_error": m.LastError,
+		"token_encrypted": m.TokenEncrypted, "updated_at": m.UpdatedAt, "finished_at": m.FinishedAt,
+	}).Error; err != nil {
+		return fmt.Errorf("moneybirdImportRepo.Save: %w", err)
+	}
+	if err := r.saveSteps(tx, j); err != nil {
+		return fmt.Errorf("moneybirdImportRepo.Save: %w", err)
+	}
+	return nil
+}
+
+func (r *MoneybirdImportRepo) Due(ctx context.Context, now time.Time) ([]mbimport.Job, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []moneybirdImportModel
+	// A run saves at least every few minutes; one still "running" long
+	// after its last save died with its scheduler and is taken up again.
+	stale := now.Add(-mbimport.StaleAfter)
+	if err := tx.Where("(state = ? AND next_run_at <= ?) OR (state = ? AND updated_at < ?)",
+		string(mbimport.Queued), now, string(mbimport.Running), stale).Order("next_run_at").Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("moneybirdImportRepo.Due: %w", err)
+	}
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	ids := make([]string, len(rows))
+	for i, m := range rows {
+		ids[i] = m.ID
+	}
+	steps, err := r.steps(tx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("moneybirdImportRepo.Due: %w", err)
+	}
+	out := make([]mbimport.Job, len(rows))
+	for i, m := range rows {
+		out[i] = *importFromModel(m, steps[m.ID])
+	}
+	return out, nil
+}
+
+func (r *MoneybirdImportRepo) Target(ctx context.Context, administrationID, kind string, source mbimport.ID) (string, bool, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return "", false, err
+	}
+	var rows []moneybirdImportLinkModel
+	if err := tx.Where("administration_id = ? AND kind = ? AND source_id = ?", administrationID, kind, string(source)).Limit(1).Find(&rows).Error; err != nil {
+		return "", false, fmt.Errorf("moneybirdImportRepo.Target: %w", err)
+	}
+	if len(rows) == 0 {
+		return "", false, nil
+	}
+	return rows[0].TargetID, true, nil
+}
+
+func (r *MoneybirdImportRepo) SaveLink(ctx context.Context, administrationID string, l mbimport.Link) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	m := moneybirdImportLinkModel{TenantID: tenant.IDFromContext(ctx), AdministrationID: administrationID, Kind: l.Kind, SourceID: string(l.SourceID), TargetID: l.TargetID}
+	if err := tx.Clauses(clause.OnConflict{UpdateAll: true}).Create(&m).Error; err != nil {
+		return fmt.Errorf("moneybirdImportRepo.SaveLink: %w", err)
+	}
+	return nil
+}
+
+func (r *MoneybirdImportRepo) AddProblem(ctx context.Context, jobID string, p mbimport.Problem) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	m := moneybirdImportProblemModel{TenantID: tenant.IDFromContext(ctx), ImportID: jobID, Step: p.Step, SourceID: string(p.SourceID), Message: p.Message, At: p.At}
+	if err := tx.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "import_id"}, {Name: "step"}, {Name: "source_id"}},
+		DoUpdates: clause.AssignmentColumns([]string{"message", "at"}),
+	}).Create(&m).Error; err != nil {
+		return fmt.Errorf("moneybirdImportRepo.AddProblem: %w", err)
+	}
+	return nil
+}
+
+func (r *MoneybirdImportRepo) Problems(ctx context.Context, jobID string, limit int) ([]mbimport.Problem, int, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	var total int64
+	if err := tx.Model(&moneybirdImportProblemModel{}).Where("import_id = ?", jobID).Count(&total).Error; err != nil {
+		return nil, 0, fmt.Errorf("moneybirdImportRepo.Problems: %w", err)
+	}
+	var rows []moneybirdImportProblemModel
+	if err := tx.Where("import_id = ?", jobID).Order("at, step, source_id").Limit(limit).Find(&rows).Error; err != nil {
+		return nil, 0, fmt.Errorf("moneybirdImportRepo.Problems: %w", err)
+	}
+	out := make([]mbimport.Problem, len(rows))
+	for i, m := range rows {
+		out[i] = mbimport.Problem{Step: m.Step, SourceID: mbimport.ID(m.SourceID), Message: m.Message, At: m.At}
+	}
+	return out, int(total), nil
+}

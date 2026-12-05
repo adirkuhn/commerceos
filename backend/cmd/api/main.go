@@ -14,6 +14,7 @@ import (
 	"github.com/minio/minio-go/v7/pkg/credentials"
 
 	genassets "github.com/adirkuhn/commerceos/api/assets"
+	genmbimport "github.com/adirkuhn/commerceos/api/mbimport"
 	genbank "github.com/adirkuhn/commerceos/api/bank"
 	genbolconfirmations "github.com/adirkuhn/commerceos/api/bolconfirmations"
 	genbookkeeping "github.com/adirkuhn/commerceos/api/bookkeeping"
@@ -70,6 +71,7 @@ import (
 	"github.com/adirkuhn/commerceos/infrastructure/bankfeeds"
 	emailininfra "github.com/adirkuhn/commerceos/infrastructure/emailin"
 	assetshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/assets"
+	mbimporthandler "github.com/adirkuhn/commerceos/infrastructure/handlers/mbimport"
 	assistanthandler "github.com/adirkuhn/commerceos/infrastructure/handlers/assistant"
 	bankhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/bank"
 	bolconfirmationshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/bolconfirmations"
@@ -664,6 +666,19 @@ func main() {
 	}))
 	assetsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
 	assetshandler.Register(assetsGroup, db, outboxRepo)
+
+	// The one-off import from Moneybird books into the shop's own books,
+	// so it comes with Financial too.
+	mbimportSpec, err := genmbimport.GetSpec()
+	if err != nil {
+		log.Fatalf("mbimport: load openapi spec: %v", err)
+	}
+	mbimportGroup := v1.Group("")
+	mbimportGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(mbimportSpec, &ginmiddleware.Options{
+		SilenceServersWarning: true,
+	}))
+	mbimportGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
+	mbimporthandler.Register(mbimportGroup, db, outboxRepo, fileStorage, cfg.IntegrationsEncryptionSecret)
 
 	assistantGroup := v1.Group("")
 	assistantGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleAssistant))

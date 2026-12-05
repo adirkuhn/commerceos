@@ -59,6 +59,9 @@ const (
 	// JobJournalPosting has every shop with a chart of accounts post what
 	// was missed, once a day (see application/posting.Runner).
 	JobJournalPosting = "journal_posting"
+	// JobMoneybirdImport works on the shops' imports from Moneybird every
+	// minute, a few minutes at a time (see application/mbimport.Service).
+	JobMoneybirdImport = "moneybird_import"
 )
 
 // JobKeys lists every known job -- cmd/scheduler must have a runner for
@@ -68,7 +71,7 @@ func JobKeys() []string {
 		JobExpiredSalePrices, JobExpiredBatches, JobCostPriceRecalculation, JobResyncAllProductsToChannels,
 		JobPromotionActivation, JobReconcileFulfilledOrders, JobCheckBolShipmentConfirmations,
 		JobStockExpiryReport, JobRepushWooOrderStatuses, JobCheckDeadLetters, JobRecurringInvoices, JobInvoiceReminders,
-		JobInvoiceScheduledSends, JobDocumentScheduledSends, JobIncomingEmail, JobBankSync, JobJournalPosting,
+		JobInvoiceScheduledSends, JobDocumentScheduledSends, JobIncomingEmail, JobBankSync, JobJournalPosting, JobMoneybirdImport,
 	}
 }
 

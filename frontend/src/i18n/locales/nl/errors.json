@@ -846,5 +846,20 @@
   "ASSET_LINE_ALREADY_ASSET": "Deze inkoopregel is al een activum.",
   "ASSET_FROM_LINE_FIXED": "De inkoopregel waaruit een activum is gemaakt kan niet veranderen.",
   "ASSET_SETUP_ACCOUNT_UNKNOWN": "De gekozen rekening voor vaste activa staat niet in je rekeningschema.",
-  "ASSET_SETUP_ACCOUNT_HAS_ROLE": "De gekozen rekening voor vaste activa wordt al voor iets anders gebruikt."
+  "ASSET_SETUP_ACCOUNT_HAS_ROLE": "De gekozen rekening voor vaste activa wordt al voor iets anders gebruikt.",
+  "MONEYBIRD_IMPORT_NOT_AN_AMOUNT": "Een bedrag uit Moneybird kon niet worden gelezen.",
+  "MONEYBIRD_IMPORT_NOT_A_DATE": "Een datum uit Moneybird kon niet worden gelezen.",
+  "MONEYBIRD_IMPORT_NOT_FOUND": "Er is nog geen import uit Moneybird.",
+  "MONEYBIRD_IMPORT_RUNNING": "Er loopt al een import uit Moneybird.",
+  "MONEYBIRD_IMPORT_TOKEN_REQUIRED": "Plak een API-token van Moneybird.",
+  "MONEYBIRD_IMPORT_TOKEN_REJECTED": "Moneybird accepteerde het API-token niet.",
+  "MONEYBIRD_IMPORT_UNKNOWN_ADMINISTRATION": "Met dit token is deze Moneybird-administratie niet te lezen.",
+  "MONEYBIRD_IMPORT_NEEDS_CHART": "Zet eerst het rekeningschema op.",
+  "MONEYBIRD_IMPORT_OWNER_ONLY": "Alleen de eigenaar van de winkel kan uit Moneybird importeren.",
+  "MONEYBIRD_IMPORT_NOT_RESUMABLE": "Alleen een gestopte of mislukte import kan verder.",
+  "MONEYBIRD_IMPORT_NOT_CANCELLABLE": "Alleen een lopende import kan worden gestopt.",
+  "MONEYBIRD_IMPORT_NOT_READABLE": "Het record kon niet worden gelezen.",
+  "MONEYBIRD_IMPORT_NO_VAT_CODE": "De winkel heeft geen btw-code met dit tarief. Voeg er een toe en ga verder met de import.",
+  "MONEYBIRD_IMPORT_NO_ASSET_ACCOUNT": "De grootboekrekening van het activum kwam niet mee.",
+  "MONEYBIRD_IMPORT_NO_DEPRECIATION_PLAN": "Het activum heeft geen afschrijvingsplan in Moneybird. Voeg het met de hand toe."
 }

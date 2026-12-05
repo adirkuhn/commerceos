@@ -280,7 +280,9 @@
     "emailIn": "Documents by email",
     "emailInText": "Read invoices and receipts from a mailbox",
     "bankConnections": "Bank connections",
-    "bankConnectionsText": "Fetch transactions from your bank"
+    "bankConnectionsText": "Fetch transactions from your bank",
+    "moneybirdImport": "Import from Moneybird",
+    "moneybirdImportText": "Bring a Moneybird administration in, once"
   },
   "security": {
     "open": "Open lm2",
