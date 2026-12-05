@@ -7,7 +7,7 @@
 // SendText's endpoint/request shape -- POST {baseURL}/send/text, header
 // apikey: <key>, body {"number":"<phone>","text":"<message>"} -- is
 // confirmed against this fork's real published swagger.json
-// (evo.cantinhobrasileiro.nl/swagger/doc.json) and its route/middleware
+// (evo.shop.example.com/swagger/doc.json) and its route/middleware
 // source (pkg/routes/routes.go, pkg/middleware/auth_middleware.go): the
 // route has no {instance} path segment because auth_middleware.Auth()
 // resolves the instance server-side purely from the apikey header

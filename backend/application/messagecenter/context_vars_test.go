@@ -15,15 +15,15 @@ import (
 
 func TestStoreVars(t *testing.T) {
 	vars := storeVars(&settingsDomain.CompanyProfile{
-		LegalName: "Cantinho BV", TradingName: "Cantinho Brasileiro", Email: "hi@c.nl", Phone: "+31 20 1",
+		LegalName: "Example Shop BV", TradingName: "Example Shop", Email: "hi@c.nl", Phone: "+31 20 1",
 		Address: settingsDomain.CompanyAddress{Street: "Damrak", HouseNumber: "1", PostalCode: "1012 LG", City: "Amsterdam", Country: "NL"},
 	})
 	assert.Equal(t, map[string]any{
-		"store_name": "Cantinho Brasileiro", "store_email": "hi@c.nl", "store_phone": "+31 20 1",
+		"store_name": "Example Shop", "store_email": "hi@c.nl", "store_phone": "+31 20 1",
 		"store_address": "Damrak 1, 1012 LG Amsterdam, NL",
 	}, vars)
 
-	assert.Equal(t, "Cantinho BV", storeVars(&settingsDomain.CompanyProfile{LegalName: "Cantinho BV"})["store_name"], "legal name when no trading name")
+	assert.Equal(t, "Example Shop BV", storeVars(&settingsDomain.CompanyProfile{LegalName: "Example Shop BV"})["store_name"], "legal name when no trading name")
 	assert.Equal(t, "", storeVars(nil)["store_name"])
 }
 

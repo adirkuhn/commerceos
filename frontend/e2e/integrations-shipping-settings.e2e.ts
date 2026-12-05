@@ -22,7 +22,7 @@ test.beforeEach(async ({ page }) => {
   })))
   await page.route(isApi('/shipping/addresses'), route => route.fulfill(json({
     sender_address: null, return_address: null,
-    company_address: { company: 'Cantinho Brasileiro', street: 'Purmerplein', number: '28A', postal_code: '1023BD', city: 'Amsterdam', cc: 'NL' },
+    company_address: { company: 'Example Shop', street: 'Voorbeeldstraat', number: '12A', postal_code: '1234AB', city: 'Amsterdam', cc: 'NL' },
   })))
 })
 

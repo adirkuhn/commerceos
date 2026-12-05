@@ -9,7 +9,7 @@ import (
 )
 
 func TestForecastDemand_SeasonalUsesLastYearsWindowScaledByGrowth(t *testing.T) {
-	// Panettone: 820 sold in last year's window; the last 8 weeks sold 118
+	// Kerststol: 820 sold in last year's window; the last 8 weeks sold 118
 	// vs 100 in the same 8 weeks a year ago -> 18% growth.
 	f := planning.ForecastDemand(planning.DemandHistory{
 		RecentUnits: 118, RecentDays: 56, LastYearRecentUnits: 100,

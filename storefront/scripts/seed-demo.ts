@@ -1,8 +1,8 @@
-// Creates the Cantinho Brasileiro storefront theme (see seed/cantinho.ts)
+// Creates a fictional demo storefront theme (see seed/demo.ts)
 // through the regular APIs: collections, a theme from the "mercado"
 // preset, Portuguese content, the brand colors -- and publishes it.
 //
-//   COMMERCEOS_TOKEN=<owner JWT> API_BASE_URL=https://…/api/v1 node scripts/seed-cantinho.ts
+//   COMMERCEOS_TOKEN=<owner JWT> API_BASE_URL=https://…/api/v1 node scripts/seed-demo.ts
 //   (local stack: JWT_SECRET + TENANT_ID mint a token instead of COMMERCEOS_TOKEN)
 //
 // Options (env): CHANNEL_ID  use this themed internal channel instead of creating one
@@ -10,7 +10,7 @@
 // Safe to run again: existing collections (by slug) are reused; each run
 // adds a new theme.
 import { createHmac, randomUUID } from 'node:crypto'
-import { cantinhoDocument, collectionInput, COLORS, MENU_COLLECTIONS, ROW_COLLECTIONS, STORE, type CollectionIds, type Node } from './seed/cantinho.ts'
+import { demoDocument, collectionInput, COLORS, MENU_COLLECTIONS, ROW_COLLECTIONS, STORE, type CollectionIds, type Node } from './seed/demo.ts'
 
 const API = (process.env.API_BASE_URL ?? 'https://api-commerceos.dev.localhost/api/v1').replace(/\/+$/, '')
 
@@ -87,7 +87,7 @@ async function main() {
 
   for (const d of draft.documents) {
     const doc = await call<{ root: Node; title?: string }>(editor, 'GET', `/theme-editor/draft/documents/${d.kind}/${d.key}`)
-    const root = cantinhoDocument(d.kind, d.key, doc.root, ids)
+    const root = demoDocument(d.kind, d.key, doc.root, ids)
     revision = (await call<{ revision: number }>(editor, 'PUT', `/theme-editor/draft/documents/${d.kind}/${d.key}`, {
       expected_revision: revision, root, ...(d.kind === 'page' ? { title: doc.title } : {}),
     })).revision

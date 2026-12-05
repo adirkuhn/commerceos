@@ -159,7 +159,7 @@ func TestSetDefaultShippingConnection_regularUserForbidden(t *testing.T) {
 }
 
 func TestSetDefaultShippingConnection_keepsTheAddresses(t *testing.T) {
-	sender := &shippingDomain.ShippingAddress{Company: "Cantinho", Street: "Damrak", Number: "1", PostalCode: "1012AB", City: "Amsterdam", CC: "NL"}
+	sender := &shippingDomain.ShippingAddress{Company: "Example Shop", Street: "Damrak", Number: "1", PostalCode: "1012AB", City: "Amsterdam", CC: "NL"}
 	prefs := &fakeShippingPreferencesRepo{prefs: &shippingDomain.ShippingPreferences{SenderAddress: sender, ReturnAddress: sender}}
 	uc := appshipping.NewSetDefaultShippingConnectionUseCase(newMockGormDB(t, 1), connRepoWith(oldMyParcel), prefs, shippingProviders{}, &eventrecordtest.Outbox{})
 	pick := "mp"

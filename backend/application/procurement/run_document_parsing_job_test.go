@@ -222,10 +222,10 @@ func TestRunDocumentParsingJob_supplierlessPDF_writesSuggestedSupplierAndCurrenc
 	documentRepo := &stubDocumentRepo{findResult: doc}
 	matchUC := appprocurement.NewMatchExtractedLineItemsUseCase(&stubSKURepo{}, &stubProductRepo{}, &stubVariantRepo{}, &stubAliasRepo{})
 	storage := &stubFileStorage{getData: []byte("%PDF-fake-bytes")}
-	pdfExtractor := &stubPDFTextExtractor{text: "Confirmação de Encomenda\nMoeda EUR\nPEDAÇOS DO BRASIL, LDA."}
+	pdfExtractor := &stubPDFTextExtractor{text: "Confirmação de Encomenda\nMoeda EUR\nSABORES DO CAFÉ, LDA."}
 	aiParser := &stubAIDocumentParser{
 		out:          []procurementDomain.ExtractedLineItem{{RawSKU: "ANT001", RawDescription: "Guarana Antarctica", Quantity: 42, UnitCostMinorUnits: 136}},
-		supplierName: "PEDAÇOS DO BRASIL, LDA.",
+		supplierName: "SABORES DO CAFÉ, LDA.",
 	}
 	uc := appprocurement.NewRunDocumentParsingJobUseCase(db, poRepo, lineItemRepo, documentRepo, matchUC, storage, pdfExtractor, &stubAIParserResolver{parser: aiParser}, &eventrecordtest.Outbox{})
 
@@ -234,7 +234,7 @@ func TestRunDocumentParsingJob_supplierlessPDF_writesSuggestedSupplierAndCurrenc
 	require.NoError(t, err)
 	require.Len(t, poRepo.suggestionsSet, 1)
 	assert.Equal(t, "po-1", poRepo.suggestionsSet[0].id)
-	assert.Equal(t, "PEDAÇOS DO BRASIL, LDA.", poRepo.suggestionsSet[0].supplierName)
+	assert.Equal(t, "SABORES DO CAFÉ, LDA.", poRepo.suggestionsSet[0].supplierName)
 	assert.Equal(t, "EUR", poRepo.suggestionsSet[0].currencyCode)
 }
 
@@ -250,7 +250,7 @@ func TestRunDocumentParsingJob_doesNotWriteSuggestionsWhenSupplierAlreadySet(t *
 	pdfExtractor := &stubPDFTextExtractor{text: "Moeda EUR"}
 	aiParser := &stubAIDocumentParser{
 		out:          []procurementDomain.ExtractedLineItem{{RawSKU: "ANT001", RawDescription: "Guarana Antarctica", Quantity: 42, UnitCostMinorUnits: 136}},
-		supplierName: "PEDAÇOS DO BRASIL, LDA.",
+		supplierName: "SABORES DO CAFÉ, LDA.",
 	}
 	uc := appprocurement.NewRunDocumentParsingJobUseCase(db, poRepo, lineItemRepo, documentRepo, matchUC, storage, pdfExtractor, &stubAIParserResolver{parser: aiParser}, &eventrecordtest.Outbox{})
 

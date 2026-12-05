@@ -18,7 +18,7 @@ import (
 )
 
 func TestPreviewTemplate_rendersWithSampleDataAndTheRealStore(t *testing.T) {
-	uc := appmc.NewPreviewTemplateUseCase(newMockGormDB(t, 1), fixedProfile{&settingsDomain.CompanyProfile{TradingName: "Cantinho Brasileiro"}})
+	uc := appmc.NewPreviewTemplateUseCase(newMockGormDB(t, 1), fixedProfile{&settingsDomain.CompanyProfile{TradingName: "Example Shop"}})
 
 	out, err := uc.Execute(context.Background(), appmc.PreviewTemplateInput{
 		TriggerSubject: "storefront.order.placed",
@@ -29,7 +29,7 @@ func TestPreviewTemplate_rendersWithSampleDataAndTheRealStore(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "Order 1001", out.Subject)
-	assert.Equal(t, "<p>Cantinho Brasileiro: Pão de queijo 400g & co;Pão de queijo 400g & co;</p>", out.HTML)
+	assert.Equal(t, "<p>Example Shop: Pão de queijo 400g & co;Pão de queijo 400g & co;</p>", out.HTML)
 	assert.Equal(t, "Hi Ana", out.Text)
 }
 

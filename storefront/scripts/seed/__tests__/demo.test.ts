@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { cantinhoDocument, collectionInput, MENU_COLLECTIONS, ROW_COLLECTIONS, translate, type CollectionIds, type Node } from '../cantinho.ts'
+import { demoDocument, collectionInput, MENU_COLLECTIONS, ROW_COLLECTIONS, translate, type CollectionIds, type Node } from '../demo.ts'
 
 const n = (id: string, type: string, props?: Record<string, unknown>, ...children: Node[]): Node => ({ id, type, props, children })
 
@@ -21,7 +21,7 @@ function all(node: Node): Node[] {
   return [node, ...(node.children ?? []).flatMap(all)]
 }
 
-describe('cantinho seed content', () => {
+describe('demo seed content', () => {
   it('turns the collections into smart collections: category when the tenant has it, else a tag', () => {
     const cats = [{ id: 'cat-bebidas', name: 'bebidas' }, { id: 'cat-cp', name: 'Cuidados pessoais' }]
     expect(collectionInput(MENU_COLLECTIONS[1], cats)).toMatchObject({ slug: 'bebidas', type: 'smart', published: true, rules: [{ field: 'category', value: 'cat-bebidas', include_subcategories: true }] })
@@ -42,7 +42,7 @@ describe('cantinho seed content', () => {
   })
 
   it('builds the home page: eight rows on the store collections, all ids unique', () => {
-    const out = cantinhoDocument('template', 'home', home, ids)
+    const out = demoDocument('template', 'home', home, ids)
     const nodes = all(out)
     expect(new Set(nodes.map(x => x.id)).size).toBe(nodes.length)
     const grids = nodes.filter(x => x.type === 'product-grid')
@@ -55,14 +55,14 @@ describe('cantinho seed content', () => {
   })
 
   it('fills header menu and footer contact and socials', () => {
-    const header = cantinhoDocument('section_group', 'header', n('root', 'root', undefined,
+    const header = demoDocument('section_group', 'header', n('root', 'root', undefined,
       n('announcement', 'banner', { text: 'x' }), n('wishlist-link', 'navigation-menu', { items: [] }), n('categories', 'navigation-menu', { items: [] })), ids)
     const menu = all(header).find(x => x.id === 'categories')!.props!.items as { label: string; link: string }[]
     expect(menu).toHaveLength(10)
     expect(menu[0]).toEqual({ label: 'Mercearia', link: '/collections/mercearia' })
-    const footer = cantinhoDocument('section_group', 'footer', n('root', 'root', undefined,
+    const footer = demoDocument('section_group', 'footer', n('root', 'root', undefined,
       n('footer-about-text', 'text', {}), n('footer-contact-text', 'text', {}), n('footer-menu', 'navigation-menu', {}), n('social', 'social-links', {})), ids)
-    expect(JSON.stringify(footer)).toContain('Purmerplein 28A')
+    expect(JSON.stringify(footer)).toContain('Voorbeeldstraat 12A')
     expect((all(footer).find(x => x.id === 'social')!.props!.items as unknown[]).length).toBe(4)
   })
 })

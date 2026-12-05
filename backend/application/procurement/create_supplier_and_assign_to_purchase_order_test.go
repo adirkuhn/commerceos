@@ -68,7 +68,7 @@ func TestCreateSupplierAndAssignToPurchaseOrder_createsAndAssigns(t *testing.T) 
 
 func TestCreateSupplierAndAssignToPurchaseOrder_reusesExistingSupplierInsteadOfCreatingDuplicate(t *testing.T) {
 	db := newMockGormDBN(t, 2)
-	findSupplierByName := &stubFindSupplierByNameForAssignUC{result: &suppliersDomain.Supplier{ID: "existing-supplier-1", Name: "Pedaços do Brasil, Lda."}}
+	findSupplierByName := &stubFindSupplierByNameForAssignUC{result: &suppliersDomain.Supplier{ID: "existing-supplier-1", Name: "Sabores do Café, Lda."}}
 	createSupplier := &stubCreateSupplierForAssignUC{}
 	po := &procurementDomain.PurchaseOrder{ID: "po-1", SupplierID: nil, Status: procurementDomain.PurchaseOrderStatusNeedsReview}
 	poRepo := &stubPurchaseOrderRepo{findResult: po}
@@ -76,7 +76,7 @@ func TestCreateSupplierAndAssignToPurchaseOrder_reusesExistingSupplierInsteadOfC
 	uc := appprocurement.NewCreateSupplierAndAssignToPurchaseOrderUseCase(db, findSupplierByName, createSupplier, poRepo, lineItemRepo, &stubAliasRepo{}, &eventrecordtest.Outbox{})
 
 	result, err := uc.Execute(context.Background(), appprocurement.CreateSupplierAndAssignToPurchaseOrderInput{
-		PurchaseOrderID: "po-1", Name: "PEDAÇOS DO BRASIL, LDA.",
+		PurchaseOrderID: "po-1", Name: "SABORES DO CAFÉ, LDA.",
 	})
 
 	require.NoError(t, err)
@@ -122,7 +122,7 @@ func TestCreateSupplierAndAssignToPurchaseOrder_staysNeedsReviewWhenLineItemsSti
 
 func TestCreateSupplierAndAssignToPurchaseOrder_autoLinksUnmatchedLineItemsFromLearnedAliasesOnceSupplierIsKnown(t *testing.T) {
 	db := newMockGormDBN(t, 2)
-	findSupplierByName := &stubFindSupplierByNameForAssignUC{result: &suppliersDomain.Supplier{ID: "supplier-9", Name: "Pedaços do Brasil, Lda."}}
+	findSupplierByName := &stubFindSupplierByNameForAssignUC{result: &suppliersDomain.Supplier{ID: "supplier-9", Name: "Sabores do Café, Lda."}}
 	createSupplier := &stubCreateSupplierForAssignUC{}
 	po := &procurementDomain.PurchaseOrder{ID: "po-1", SupplierID: nil, Status: procurementDomain.PurchaseOrderStatusNeedsReview}
 	poRepo := &stubPurchaseOrderRepo{findResult: po}
@@ -138,7 +138,7 @@ func TestCreateSupplierAndAssignToPurchaseOrder_autoLinksUnmatchedLineItemsFromL
 	uc := appprocurement.NewCreateSupplierAndAssignToPurchaseOrderUseCase(db, findSupplierByName, createSupplier, poRepo, lineItemRepo, aliasRepo, &eventrecordtest.Outbox{})
 
 	result, err := uc.Execute(context.Background(), appprocurement.CreateSupplierAndAssignToPurchaseOrderInput{
-		PurchaseOrderID: "po-1", Name: "PEDAÇOS DO BRASIL, LDA.",
+		PurchaseOrderID: "po-1", Name: "SABORES DO CAFÉ, LDA.",
 	})
 
 	require.NoError(t, err)

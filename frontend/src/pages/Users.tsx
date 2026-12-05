@@ -63,7 +63,7 @@ export default function Users() {
   const { t } = useTranslation(['iam', 'common'])
   const { confirm, confirmDialog } = useConfirm()
   const { token, user } = useAuth()
-  // customer_owner (normal case) or super_admin (akantio staff managing
+  // customer_owner (normal case) or super_admin (platform staff managing
   // their own company, e.g. for support) -- matches the lm2 route gate.
   const isOwner = user?.role === 'customer_owner' || user?.role === 'super_admin'
   const effectiveToken = isOwner ? (token ?? '') : ''

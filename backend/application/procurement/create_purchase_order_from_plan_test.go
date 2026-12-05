@@ -59,14 +59,14 @@ type planOrderFixture struct {
 func newPlanOrderFixture(t *testing.T, suppliers *stubSupplierFinder) planOrderFixture {
 	pool := "pool"
 	catalog := &stubCatalogReader{skus: []planning.PlanningSKU{
-		{SKUID: "panettone", ProductName: "Panettone", Active: true},
+		{SKUID: "kerststol", ProductName: "Kerststol", Active: true},
 		{SKUID: "colomba", ProductName: "Colomba", Active: true},
 		{SKUID: "pool", ProductName: "Carne seca", IsWeightPool: true, Active: true},
 		{SKUID: "pkg", PortionedFromSKUID: &pool, Active: true},
 		{SKUID: "old", Active: false},
 	}}
 	supply := &stubSupplyReader{sourcing: map[string]planning.Sourcing{
-		"panettone": {SupplierID: "sup-1", UnitsPerPurchasedItem: 6, UnitCostMinorUnits: 450, CurrencyCode: "GBP"},
+		"kerststol": {SupplierID: "sup-1", UnitsPerPurchasedItem: 6, UnitCostMinorUnits: 450, CurrencyCode: "GBP"},
 		"colomba":   {SupplierID: "other", UnitsPerPurchasedItem: 12, UnitCostMinorUnits: 999, CurrencyCode: "BRL"},
 	}}
 	f := planOrderFixture{po: &stubPurchaseOrderRepo{}, lines: &stubLineItemRepo{}, outbox: &planOutbox{}}
@@ -82,7 +82,7 @@ func TestCreatePurchaseOrderFromPlan_DraftWithSupplierPricesAndPackSizes(t *test
 
 	po, err := f.uc.Execute(context.Background(), appprocurement.PlanOrderInput{
 		SupplierID: "sup-1",
-		Lines:      []appprocurement.PlanOrderLine{{SKUID: "panettone", Quantity: 172}, {SKUID: "colomba", Quantity: 3}, {SKUID: "pool", Quantity: 42}},
+		Lines:      []appprocurement.PlanOrderLine{{SKUID: "kerststol", Quantity: 172}, {SKUID: "colomba", Quantity: 3}, {SKUID: "pool", Quantity: 42}},
 	})
 
 	require.NoError(t, err)
@@ -94,8 +94,8 @@ func TestCreatePurchaseOrderFromPlan_DraftWithSupplierPricesAndPackSizes(t *test
 	require.Len(t, f.lines.created, 3)
 	pan := f.lines.created[0]
 	assert.Equal(t, "po-1", pan.PurchaseOrderID)
-	assert.Equal(t, "panettone", *pan.SKUID)
-	assert.Equal(t, "Panettone", pan.RawDescription)
+	assert.Equal(t, "kerststol", *pan.SKUID)
+	assert.Equal(t, "Kerststol", pan.RawDescription)
 	assert.Equal(t, int64(172), pan.Quantity)
 	assert.Equal(t, int64(6), pan.UnitsPerPurchasedItem)
 	assert.Equal(t, int64(450), pan.UnitCostMinorUnits)
@@ -127,7 +127,7 @@ func TestCreatePurchaseOrderFromPlan_OutboxFailureFailsTheWhole(t *testing.T) {
 	f.outbox.err = boom
 
 	_, err := f.uc.Execute(context.Background(), appprocurement.PlanOrderInput{
-		SupplierID: "sup-1", Lines: []appprocurement.PlanOrderLine{{SKUID: "panettone", Quantity: 1}},
+		SupplierID: "sup-1", Lines: []appprocurement.PlanOrderLine{{SKUID: "kerststol", Quantity: 1}},
 	})
 
 	assert.ErrorIs(t, err, boom)
@@ -150,8 +150,8 @@ func TestCreatePurchaseOrderFromPlan_RejectsInvalidOrders(t *testing.T) {
 		want error
 	}{
 		"no lines":     {appprocurement.PlanOrderInput{SupplierID: "sup-1"}, appprocurement.ErrInvalidPlanOrder},
-		"zero qty":     {appprocurement.PlanOrderInput{SupplierID: "sup-1", Lines: []appprocurement.PlanOrderLine{{SKUID: "panettone"}}}, appprocurement.ErrInvalidPlanOrder},
-		"duplicate":    {appprocurement.PlanOrderInput{SupplierID: "sup-1", Lines: []appprocurement.PlanOrderLine{{SKUID: "panettone", Quantity: 1}, {SKUID: "panettone", Quantity: 2}}}, appprocurement.ErrInvalidPlanOrder},
+		"zero qty":     {appprocurement.PlanOrderInput{SupplierID: "sup-1", Lines: []appprocurement.PlanOrderLine{{SKUID: "kerststol"}}}, appprocurement.ErrInvalidPlanOrder},
+		"duplicate":    {appprocurement.PlanOrderInput{SupplierID: "sup-1", Lines: []appprocurement.PlanOrderLine{{SKUID: "kerststol", Quantity: 1}, {SKUID: "kerststol", Quantity: 2}}}, appprocurement.ErrInvalidPlanOrder},
 		"unknown sku":  {appprocurement.PlanOrderInput{SupplierID: "sup-1", Lines: []appprocurement.PlanOrderLine{{SKUID: "nope", Quantity: 1}}}, appprocurement.ErrSKUNotPlannable},
 		"package sku":  {appprocurement.PlanOrderInput{SupplierID: "sup-1", Lines: []appprocurement.PlanOrderLine{{SKUID: "pkg", Quantity: 1}}}, appprocurement.ErrSKUNotPlannable},
 		"inactive sku": {appprocurement.PlanOrderInput{SupplierID: "sup-1", Lines: []appprocurement.PlanOrderLine{{SKUID: "old", Quantity: 1}}}, appprocurement.ErrSKUNotPlannable},
@@ -168,7 +168,7 @@ func TestCreatePurchaseOrderFromPlan_UnknownSupplier(t *testing.T) {
 	f := newPlanOrderFixture(t, &stubSupplierFinder{err: suppliersDomain.ErrSupplierNotFound})
 
 	_, err := f.uc.Execute(context.Background(), appprocurement.PlanOrderInput{
-		SupplierID: "ghost", Lines: []appprocurement.PlanOrderLine{{SKUID: "panettone", Quantity: 1}},
+		SupplierID: "ghost", Lines: []appprocurement.PlanOrderLine{{SKUID: "kerststol", Quantity: 1}},
 	})
 
 	assert.ErrorIs(t, err, suppliersDomain.ErrSupplierNotFound)
@@ -181,7 +181,7 @@ func TestCreatePurchaseOrderFromPlan_LineFailureFailsTheWhole(t *testing.T) {
 	f.lines.createErr = boom
 
 	_, err := f.uc.Execute(context.Background(), appprocurement.PlanOrderInput{
-		SupplierID: "sup-1", Lines: []appprocurement.PlanOrderLine{{SKUID: "panettone", Quantity: 1}},
+		SupplierID: "sup-1", Lines: []appprocurement.PlanOrderLine{{SKUID: "kerststol", Quantity: 1}},
 	})
 
 	assert.ErrorIs(t, err, boom)

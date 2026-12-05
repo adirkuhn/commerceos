@@ -1,5 +1,5 @@
 # The builder runs on the build machine's own platform and cross-compiles for
-# the target (TARGETOS/TARGETARCH, set by buildx: linux/arm64 for the Ampere
+# the target (TARGETOS/TARGETARCH, set by buildx: linux/arm64 for an ARM64
 # server) -- no emulation needed, the binaries are pure Go (CGO off).
 FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS builder
 ARG TARGETOS=linux

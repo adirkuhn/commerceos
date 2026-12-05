@@ -99,7 +99,7 @@ func text(name string, example any) Variable {
 
 // StoreVariables are available to every trigger.
 var StoreVariables = []Variable{
-	text("store_name", "Cantinho Brasileiro"),
+	text("store_name", "Example Shop"),
 	text("store_email", "hello@example.com"),
 	text("store_phone", "+31 20 123 4567"),
 	text("store_address", "Damrak 1, 1012 LG Amsterdam, NL"),

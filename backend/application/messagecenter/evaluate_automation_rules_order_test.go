@@ -44,7 +44,7 @@ func TestEvaluateAutomationRules_templatesSeeOrderAndStoreDetails(t *testing.T) 
 		shipments: map[string][]shippingDomain.Shipment{"order-1": {
 			{ID: "new", Carrier: shippingDomain.CarrierPostNL, Barcode: "3S2", TrackingURL: "https://t/3S2"},
 		}},
-		profile:     &settingsDomain.CompanyProfile{TradingName: "Cantinho Brasileiro"},
+		profile:     &settingsDomain.CompanyProfile{TradingName: "Example Shop"},
 		settings:    &settingsDomain.TenantSettings{Language: locale.Dutch},
 		conns:       &fakeConnectionRepo{},
 		emailClient: email,
@@ -55,7 +55,7 @@ func TestEvaluateAutomationRules_templatesSeeOrderAndStoreDetails(t *testing.T) 
 	require.Len(t, email.sent, 1)
 	assert.Equal(t, "ana@x.nl", email.sent[0].To)
 	assert.Equal(t, "Order 1001: Verzonden", email.sent[0].Subject)
-	assert.Equal(t, "Cantinho Brasileiro: 3x Guaraná; total € 14,98, track https://t/3S2", email.sent[0].HTMLBody)
+	assert.Equal(t, "Example Shop: 3x Guaraná; total € 14,98, track https://t/3S2", email.sent[0].HTMLBody)
 }
 
 func TestEvaluateAutomationRules_guestOrderGoesToTheBillingEmail(t *testing.T) {
@@ -135,7 +135,7 @@ func TestEvaluateAutomationRules_deletedOrderStillSendsToExtras(t *testing.T) {
 
 	require.Len(t, email.sent, 1)
 	assert.Equal(t, "shop@x.nl", email.sent[0].To)
-	assert.Equal(t, "Cantinho", email.sent[0].HTMLBody)
+	assert.Equal(t, "Example Shop", email.sent[0].HTMLBody)
 }
 
 func TestEvaluateAutomationRules_whatsappGetsTheTextBodyEmailTheHTML(t *testing.T) {

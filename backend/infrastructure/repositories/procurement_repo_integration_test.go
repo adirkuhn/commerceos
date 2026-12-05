@@ -231,7 +231,7 @@ func TestPurchaseOrderRepo_Integration_UpdateSuggestionsDoesNotTouchOtherFields(
 	require.NoError(t, err)
 
 	err = tenant.WithTenant(ctx, db, func(ctx context.Context) error {
-		return poRepo.UpdateSuggestions(ctx, created.ID, "Pedaços do Brasil, Lda.", "EUR")
+		return poRepo.UpdateSuggestions(ctx, created.ID, "Sabores do Café, Lda.", "EUR")
 	})
 	require.NoError(t, err)
 
@@ -242,7 +242,7 @@ func TestPurchaseOrderRepo_Integration_UpdateSuggestionsDoesNotTouchOtherFields(
 		return err
 	})
 	require.NoError(t, err)
-	assert.Equal(t, "Pedaços do Brasil, Lda.", found.SuggestedSupplierName)
+	assert.Equal(t, "Sabores do Café, Lda.", found.SuggestedSupplierName)
 	assert.Equal(t, "EUR", found.SuggestedCurrencyCode)
 	// UpdateSuggestions must be scoped to only its two columns -- everything
 	// else set at Create time must be untouched.

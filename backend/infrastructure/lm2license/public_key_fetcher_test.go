@@ -14,7 +14,7 @@ import (
 // verification using the default client, which silently surfaced as
 // "invalid or inactive license" for every POS request — the same
 // .dev.localhost carve-out the POS desktop's own license.Client already
-// applies (see akantio_pos/src/license/client.go's identical check).
+// applies (the POS app's license client has the identical check).
 func TestNewHTTPPublicKeyFetcher_SkipsTLSVerifyForDevLocalhost(t *testing.T) {
 	f := NewHTTPPublicKeyFetcher("https://api-lm2.dev.localhost/api/v1/pos/public-keys/current")
 
@@ -50,7 +50,7 @@ func TestExtractPublicKey_acceptsABarePEMBody(t *testing.T) {
 
 // TestExtractPublicKey_acceptsLM2sActualDataEnvelope is lm2's real response
 // shape for GET public-keys/current — confirmed against the POS desktop's
-// own already-working license.Client.GetPublicKey (akantio_pos/src/license/client.go),
+// own already-working license.Client.GetPublicKey in the POS app,
 // which has been calling this exact endpoint successfully. The original
 // bare {"public_key": ...} guess this package shipped with (see the other
 // test below) was wrong and caused every /pos/* request to fail

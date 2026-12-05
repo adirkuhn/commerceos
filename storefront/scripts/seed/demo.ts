@@ -1,7 +1,7 @@
-// Content for the Cantinho Brasileiro store (cantinhobrasileiro.nl), built
-// on the "mercado" preset: Portuguese texts, the brand's green, and product
-// rows pointed at its collections. Pure data + transforms (tested); the
-// runner (../seed-cantinho.ts) does the API calls. Images: none -- the
+// Content for a fictional demo store ("Mercado Exemplo"), built on the
+// "mercado" preset: Portuguese texts, a green palette, and product rows
+// pointed at its collections. Pure data + transforms (tested); the runner
+// (../seed-demo.ts) does the API calls. Images: none -- the
 // merchant uploads logo and banners in the editor.
 
 export interface Node {
@@ -13,17 +13,17 @@ export interface Node {
 }
 
 export const STORE = {
-  name: 'Cantinho Brasileiro',
+  name: 'Mercado Exemplo',
   locale: 'pt-BR',
-  whatsapp: 'https://wa.me/31640140482',
-  instagram: 'https://instagram.com/cantinhobrasileiro.nl',
-  maps: 'https://maps.google.com/?q=Purmerplein+28A,+1023BD+Amsterdam',
-  email: 'mailto:cantinhobrasileironl@gmail.com',
+  whatsapp: 'https://wa.me/31600000000',
+  instagram: 'https://instagram.com/example',
+  maps: 'https://maps.google.com/?q=Voorbeeldstraat+12A,+1234AB+Amsterdam',
+  email: 'mailto:hello@example.com',
 }
 
-/** The site's green (#007500) with a Brazilian-flag yellow accent. */
+/** A green palette with a yellow accent. */
 export const COLORS = {
-  primary: '#007500', secondary: '#004d00', background: '#ffffff', surface: '#f3f8f2',
+  primary: '#1f7a3a', secondary: '#145228', background: '#ffffff', surface: '#f3f8f2',
   text: '#1d2a1d', muted: '#667366', accent: '#ffcc29',
 }
 
@@ -137,7 +137,7 @@ function row(root: Node, id: string, title: string, collection: { id: string; sl
 export type CollectionIds = Record<string, { id: string; slug: string }>
 
 export function home(preset: Node, c: CollectionIds): Node {
-  // Mercado has five rows; Cantinho has eight. Extra rows copy "favourites".
+  // Mercado has five rows; the demo has eight. Extra rows copy "favourites".
   const favourites = preset.children!.find(s => s.id === 'favourites')!
   const extra = ['mate', 'beleza', 'skala'].map(id => cloneAs(favourites, 'favourites', id))
   const children = preset.children!.flatMap(s => (s.id === 'favourites' ? [s, ...extra] : [s]))
@@ -164,8 +164,8 @@ export function header(preset: Node, c: CollectionIds): Node {
 }
 
 export function footer(preset: Node): Node {
-  let r = patch(preset, 'footer-about-text', paragraphs('A melhor loja de produtos brasileiros. Com muito amor do Brasil direto para sua casa.', '© Cantinho Brasileiro'))
-  r = patch(r, 'footer-contact-text', paragraphs('cantinhobrasileironl@gmail.com', 'Horário: 10:00 – 18:00', 'Loja física: Purmerplein 28A – 1023BD Amsterdam'))
+  let r = patch(preset, 'footer-about-text', paragraphs('A melhor loja de produtos brasileiros. Com muito amor do Brasil direto para sua casa.', '© Mercado Exemplo'))
+  r = patch(r, 'footer-contact-text', paragraphs('hello@example.com', 'Horário: 10:00 – 18:00', 'Loja física: Voorbeeldstraat 12A – 1234AB Amsterdam'))
   r = patch(r, 'footer-menu', { items: [
     { label: 'Minha conta', link: '/account' }, { label: 'Favoritos', link: '/wishlist' },
     { label: 'Trocas e devoluções', link: '/pages/returns' }, { label: 'Política de privacidade', link: '/pages/privacy' },
@@ -177,8 +177,8 @@ export function footer(preset: Node): Node {
   ] })
 }
 
-/** The Portuguese Cantinho version of one preset document. */
-export function cantinhoDocument(kind: string, key: string, root: Node, c: CollectionIds): Node {
+/** The Portuguese demo version of one preset document. */
+export function demoDocument(kind: string, key: string, root: Node, c: CollectionIds): Node {
   const translated = translate(root)
   if (kind === 'template' && key === 'home') return home(translated, c)
   if (kind === 'section_group' && key === 'header') return header(translated, c)

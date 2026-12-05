@@ -30,7 +30,7 @@ func newClient(t *testing.T, handler http.HandlerFunc) integrationsDomain.Carrie
 }
 
 func sender() *integrationsDomain.CarrierAddress {
-	return &integrationsDomain.CarrierAddress{Company: "Cantinho", Street: "Damrak", Number: "1", PostalCode: "1012AB", City: "Amsterdam", CC: "NL", Email: "shop@example.com"}
+	return &integrationsDomain.CarrierAddress{Company: "Example Shop", Street: "Damrak", Number: "1", PostalCode: "1012AB", City: "Amsterdam", CC: "NL", Email: "shop@example.com"}
 }
 
 func shipmentRequest() integrationsDomain.CreateCarrierShipmentRequest {
@@ -105,7 +105,7 @@ func TestCreateShipment_sendsLabelRequestBuiltFromTheShipment(t *testing.T) {
 	assert.Equal(t, map[string]any{"outputType": "pdf"}, body["labelSettings"])
 	assert.Equal(t, map[string]any{
 		"customerCode": "DEVC", "customerNumber": "11223344",
-		"address": map[string]any{"companyName": "Cantinho", "street": "Damrak", "houseNumber": "1", "postalCode": "1012AB", "city": "Amsterdam", "countryIso": "NL"},
+		"address": map[string]any{"companyName": "Example Shop", "street": "Damrak", "houseNumber": "1", "postalCode": "1012AB", "city": "Amsterdam", "countryIso": "NL"},
 		"contact": map[string]any{"email": "shop@example.com"},
 	}, body["sender"])
 	assert.Equal(t, map[string]any{

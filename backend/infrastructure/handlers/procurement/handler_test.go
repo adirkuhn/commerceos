@@ -724,14 +724,14 @@ func TestGetPurchaseOrderHandler_returnsDetail(t *testing.T) {
 func TestGetPurchaseOrderHandler_includesParsingSuggestions(t *testing.T) {
 	get := &stubGetPurchaseOrder{out: &appprocurement.PurchaseOrderDetail{
 		PurchaseOrder: procurementDomain.PurchaseOrder{
-			ID: "po-1", SuggestedSupplierName: "Pedaços do Brasil, Lda.", SuggestedCurrencyCode: "EUR",
+			ID: "po-1", SuggestedSupplierName: "Sabores do Café, Lda.", SuggestedCurrencyCode: "EUR",
 		},
 	}}
 	h := newTestHandler(&stubListPurchaseOrders{}, &stubCreatePurchaseOrder{}, get, &stubUpdatePurchaseOrder{}, &stubDeletePurchaseOrder{}, &stubAddLineItem{}, &stubUpdateLineItem{}, &stubRemoveLineItem{})
 	w := doRequest(newTestRouter(h), http.MethodGet, "/api/v1/procurement/purchase-orders/po-1", nil)
 
 	require.Equal(t, http.StatusOK, w.Code)
-	assert.Contains(t, w.Body.String(), `"suggested_supplier_name":"Pedaços do Brasil, Lda."`)
+	assert.Contains(t, w.Body.String(), `"suggested_supplier_name":"Sabores do Café, Lda."`)
 	assert.Contains(t, w.Body.String(), `"suggested_currency_code":"EUR"`)
 }
 

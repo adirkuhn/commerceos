@@ -148,7 +148,7 @@ describe('BolSyncSettingsPage', () => {
 
   it('fetching from Bol shows a select populated from the result, even for a single operator', async () => {
     vi.mocked(api.listBolEconomicOperators).mockResolvedValue([
-      { id: '3fa85f64-5717-4562-b3fc-2c963f66afa6', name: 'Cantinho Brasileiro', status: 'VALID' },
+      { id: '3fa85f64-5717-4562-b3fc-2c963f66afa6', name: 'Example Shop', status: 'VALID' },
     ])
     render(<BolSyncSettingsPage connectionId="conn-bol-1" onClose={vi.fn()} onConnected={vi.fn()} />)
 
@@ -157,7 +157,7 @@ describe('BolSyncSettingsPage', () => {
 
     await waitFor(() => expect(api.listBolEconomicOperators).toHaveBeenCalledWith('test-token', 'conn-bol-1'))
     const select = await screen.findByLabelText('Select from Bol')
-    expect(screen.getByText(/Cantinho Brasileiro/)).toBeInTheDocument()
+    expect(screen.getByText(/Example Shop/)).toBeInTheDocument()
     await userEvent.selectOptions(select, '3fa85f64-5717-4562-b3fc-2c963f66afa6')
     expect(screen.getByLabelText('Economic operator ID')).toHaveValue('3fa85f64-5717-4562-b3fc-2c963f66afa6')
   })

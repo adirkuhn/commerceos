@@ -101,7 +101,7 @@ func TestGetReorderRecommendations_MapsResult(t *testing.T) {
 			SupplierID: &supplierID, SupplierName: "Bauducco NL", LeadTimeDays: 21,
 			EstimatedCostMinorUnits: &total, CurrencyCode: "EUR", EarliestOrderByDate: &orderBy,
 			Lines: []appprocurement.PlannedLine{{
-				SKUID: "sku-1", SKUCode: "PAN-1", ProductName: "Panettone", VariantName: "Default",
+				SKUID: "sku-1", SKUCode: "PAN-1", ProductName: "Kerststol", VariantName: "Default",
 				OnHand: 12, OnOrder: planning.OpenOrderQuantity{Sent: 50, Draft: 8},
 				RecentUnits: 118, LastYearUnits: 820, ForecastDays: 51,
 				Forecast: planning.Forecast{Units: 968, Method: planning.ForecastMethodSeasonal, GrowthFactor: 1.18},
