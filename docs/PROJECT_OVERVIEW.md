@@ -134,7 +134,7 @@ Cron jobs (`domain/scheduler`): `expired_sale_prices`, `expired_batches`, `cost_
 - **Scanner pairing:** desktop mints 6-digit / QR / barcode code → handheld claims it → gets token with same claims (12h, refreshed).
 
 ### POS
-- `/pos/products|stock-levels|warehouses`, `POST /pos/sales-orders`, authed by RS256 lm2 **license** (CompanyID = tenant). Mounted only if `LM2_LICENSE_PUBLIC_KEY_URL` set. POS app is a separate Windows (Wails) repo `akantio_pos`.
+- `/pos/products|stock-levels|warehouses`, `POST /pos/sales-orders`, authed by RS256 lm2 **license** (CompanyID = tenant). Mounted only if `LM2_LICENSE_PUBLIC_KEY_URL` set. The POS app is a separate Windows (Wails) application.
 
 ### Reports, insights, dashboard, search
 - 19 `/reports/*` endpoints: sales summary/trends, revenue by channel, product performance + matrix (winners/stars/hidden gems/problems), lifecycle, category, slow-moving, stockout risk, inventory+sales, profitability (+trend), promotion performance, customer performance / RFM / cohorts, frequently bought together + recommendations (FP-Growth).
