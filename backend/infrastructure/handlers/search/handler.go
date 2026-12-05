@@ -37,7 +37,8 @@ func Register(rg gin.IRouter, db *gorm.DB) {
 		repositories.NewCustomerRepo(db),
 		repositories.NewSalesOrderRepo(db),
 	).WithFinancial(appsettings.NewModuleGate(db, repositories.NewModuleRepo(db)), repositories.NewJournalRepo(db),
-		repositories.NewIncomingDocumentRepo(db), repositories.NewBankingRepo(db))
+		repositories.NewIncomingDocumentRepo(db), repositories.NewBankingRepo(db)).
+		WithCustomFields(repositories.NewCustomFieldRepo(db))
 	h := NewHandler(uc)
 	gensearch.RegisterHandlers(rg, h)
 }

@@ -70,6 +70,7 @@ type GlobalSearchUseCase struct {
 	customerRepo   customersDomain.CustomerRepository
 	salesOrderRepo omsDomain.SalesOrderRepository
 	fin            *financialSearch
+	fields         CustomFieldSearcher
 }
 
 func NewGlobalSearchUseCase(
@@ -123,6 +124,9 @@ func (uc *GlobalSearchUseCase) Execute(ctx context.Context, query string, limit 
 			return fmt.Errorf("search sales orders: %w", err)
 		}
 		result.SalesOrders = salesOrders
+		if err := uc.addByCustomFields(ctx, query, perModuleLimit, result); err != nil {
+			return fmt.Errorf("search custom fields: %w", err)
+		}
 		if finOn {
 			return uc.fin.search(ctx, query, perModuleLimit, result)
 		}
