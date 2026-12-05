@@ -39,7 +39,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/MailboxInput' }
+            schema: { $ref: '#/components/schemas/MailboxInputReplace' }
       responses:
         '200':
           description: ok
@@ -89,7 +89,7 @@ components:
       enum: [tls, starttls, none]
     MailboxInput:
       type: object
-      required: [enabled, host, port, security, username, password, folder, processed_folder]
+      required: [enabled, host, port, security, username]
       properties:
         enabled: { type: boolean }
         host: { type: string, maxLength: 253 }
@@ -99,6 +99,13 @@ components:
         password: { type: string, maxLength: 1000, description: null keeps the stored one, nullable: true }
         folder: { type: string, maxLength: 200, description: "read for unread mail; default INBOX", nullable: true }
         processed_folder: { type: string, maxLength: 200, description: "read mail is moved here (made when missing); empty only marks it read", nullable: true }
+
+    MailboxInputReplace:
+      description: The whole record for a PUT; every property is sent, null where empty.
+      allOf:
+        - $ref: '#/components/schemas/MailboxInput'
+        - type: object
+          required: [enabled, host, port, security, username, password, folder, processed_folder]
     Mailbox:
       type: object
       required: [enabled, host, port, security, username, has_password, folder, processed_folder, failures, last_error_code]

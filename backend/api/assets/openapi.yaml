@@ -94,7 +94,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/FixedAssetInput' }
+            schema: { $ref: '#/components/schemas/FixedAssetInputReplace' }
       responses:
         default: { $ref: '#/components/responses/Error' }
         '200':
@@ -201,7 +201,7 @@ components:
 
     FixedAssetInput:
       type: object
-      required: [name, purchase_date, cost_minor, life_months, description, asset_account_id, depreciation_account_id, expense_account_id, residual_minor, start_month, purchase_line]
+      required: [name, purchase_date, cost_minor, life_months]
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
         description: { type: string, maxLength: 2000, nullable: true }
@@ -220,6 +220,13 @@ components:
             The booked purchase invoice or receipt line the asset was bought
             with; its cost moves off that line's expense account. Cannot
             change once set.
+
+    FixedAssetInputReplace:
+      description: The whole record for a PUT; every property is sent, null where empty.
+      allOf:
+        - $ref: '#/components/schemas/FixedAssetInput'
+        - type: object
+          required: [name, purchase_date, cost_minor, life_months, description, asset_account_id, depreciation_account_id, expense_account_id, residual_minor, start_month, purchase_line]
 
     DisposeInput:
       type: object

@@ -93,7 +93,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/WorkflowInput' }
+            schema: { $ref: '#/components/schemas/WorkflowInputReplace' }
       responses:
         '200':
           description: ok
@@ -357,7 +357,7 @@ components:
         pt-BR: { type: string, maxLength: 1000 }
     WorkflowInput:
       type: object
-      required: [name, payment_term_days, payment_texts, number_format, reminders, reminder_subjects, reminder_texts, email_subjects, email_texts, quotes, quote_email_subjects, quote_email_texts]
+      required: [name, payment_term_days, payment_texts]
       properties:
         name: { type: string, maxLength: 80 }
         payment_term_days: { type: integer, minimum: 0, maximum: 365 }
@@ -386,6 +386,13 @@ components:
           allOf: [{ $ref: '#/components/schemas/QuoteSettings' }]
         quote_email_subjects: { allOf: [{ $ref: '#/components/schemas/QuoteEmailTexts' }], nullable: true }
         quote_email_texts: { allOf: [{ $ref: '#/components/schemas/QuoteEmailTexts' }], nullable: true }
+
+    WorkflowInputReplace:
+      description: The whole record for a PUT; every property is sent, null where empty.
+      allOf:
+        - $ref: '#/components/schemas/WorkflowInput'
+        - type: object
+          required: [name, payment_term_days, payment_texts, number_format, reminders, reminder_subjects, reminder_texts, email_subjects, email_texts, quotes, quote_email_subjects, quote_email_texts]
     SenderIdentityPick:
       type: object
       required: [sender_identity_id]

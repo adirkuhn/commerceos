@@ -138,9 +138,9 @@ test.describe('sender identities', () => {
     const call = (method: string, path: string, data?: unknown, as = token) =>
       request.fetch(`${API_BASE_URL}${path}`, { method, headers: { Authorization: `Bearer ${as}`, 'content-type': 'application/json' }, data })
 
-    expect((await call('POST', '/sender-identities', { trading_name: 'Example Outlet' }, mintToken('customer_user'))).status()).toBe(403)
+    expect((await call('POST', '/sender-identities', { trading_name: 'Example Outlet', legal_name: '', vat_number: '', chamber_of_commerce: '', address: {}, email: '', reply_to: '', phone: '', website: '', iban: '', bic: '', bank_account_name: '', logo: null }, mintToken('customer_user'))).status()).toBe(403)
     expect((await call('POST', '/sender-identities', {})).status()).toBe(400)
-    const badIban = await call('POST', '/sender-identities', { trading_name: 'Example Outlet', iban: 'NL00ABNA0000000000' })
+    const badIban = await call('POST', '/sender-identities', { trading_name: 'Example Outlet', iban: 'NL00ABNA0000000000', legal_name: '', vat_number: '', chamber_of_commerce: '', address: {}, email: '', reply_to: '', phone: '', website: '', bic: '', bank_account_name: '', logo: null })
     expect(badIban.status()).toBe(422)
     expect((await badIban.json()).error.code).toBe('SENDER_IDENTITY_INVALID_IBAN')
     const missing = await call('GET', `/sender-identities/${MISSING}`)

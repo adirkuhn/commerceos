@@ -79,7 +79,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CustomFieldInput' }
+            schema: { $ref: '#/components/schemas/CustomFieldInputReplace' }
       responses:
         '200':
           description: ok
@@ -209,7 +209,7 @@ components:
 
     CustomFieldInput:
       type: object
-      required: [labels, type, options, required, show_on_pdf]
+      required: [labels, type]
       properties:
         labels: { $ref: '#/components/schemas/CustomFieldLabels' }
         type: { $ref: '#/components/schemas/CustomFieldType' }
@@ -221,6 +221,13 @@ components:
           description: The choices of a select field; only for select.
         required: { type: boolean, description: 'Must be filled in before an invoice is issued, a quote made final or an incoming document booked.', nullable: true }
         show_on_pdf: { type: boolean, description: 'Printed on the PDF; quotes, sales orders and invoices only.', nullable: true }
+
+    CustomFieldInputReplace:
+      description: The whole record for a PUT; every property is sent, null where empty.
+      allOf:
+        - $ref: '#/components/schemas/CustomFieldInput'
+        - type: object
+          required: [labels, type, options, required, show_on_pdf]
 
     CustomFieldCreate:
       allOf:

@@ -192,7 +192,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/QuoteInput'
+              $ref: '#/components/schemas/QuoteInputReplace'
       responses:
         '200':
           description: ok
@@ -504,7 +504,7 @@ components:
 
     QuoteInput:
       type: object
-      required: [discount_basis_points, lines, prices_include_tax, reference_text, quote_date, valid_until, customer_id, currency_code, layout_id]
+      required: [discount_basis_points, lines, prices_include_tax]
       properties:
         reference_text: { type: string, maxLength: 200, description: What the quote is about, in the shop's words; optional., nullable: true }
         quote_date: { type: string, format: date, description: null keeps the quote's date (today for a new one)., nullable: true }
@@ -530,6 +530,13 @@ components:
           type: array
           maxItems: 500
           items: { $ref: '#/components/schemas/QuoteLineInput' }
+
+    QuoteInputReplace:
+      description: The whole record for a PUT; every property is sent, null where empty.
+      allOf:
+        - $ref: '#/components/schemas/QuoteInput'
+        - type: object
+          required: [discount_basis_points, lines, prices_include_tax, reference_text, quote_date, valid_until, customer_id, currency_code, layout_id]
 
     QuoteLine:
       type: object

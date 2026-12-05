@@ -227,7 +227,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/DraftInput' }
+            schema: { $ref: '#/components/schemas/DraftInputReplace' }
       responses:
         '200':
           description: ok
@@ -318,7 +318,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/RecurringInvoiceInput' }
+            schema: { $ref: '#/components/schemas/RecurringInvoiceInputReplace' }
       responses:
         '200':
           description: ok
@@ -824,7 +824,6 @@ components:
 
     DraftInput:
       type: object
-      required: [customer_id, bill_to, reference, currency, prices_include_tax, language, issue_date, payment_term_days, workflow_id, notes, layout_id, lines]
       description: >
         A draft as a whole. Left-out fields take the customer's defaults
         (billing details, payment term, language), then the shop's (term 14
@@ -849,6 +848,13 @@ components:
           type: array
           maxItems: 500
           items: { $ref: '#/components/schemas/LineInput' }
+
+    DraftInputReplace:
+      description: The whole record for a PUT; every property is sent, null where empty.
+      allOf:
+        - $ref: '#/components/schemas/DraftInput'
+        - type: object
+          required: [customer_id, bill_to, reference, currency, prices_include_tax, language, issue_date, payment_term_days, workflow_id, notes, layout_id, lines]
 
     ExternalInvoiceInput:
       type: object
@@ -995,7 +1001,7 @@ components:
 
     RecurringInvoiceInput:
       type: object
-      required: [customer_id, every, unit, start_date, lines, reference, currency, prices_include_tax, language, payment_term_days, workflow_id, notes, layout_id, end_date, auto_send]
+      required: [customer_id, every, unit, start_date, lines]
       properties:
         customer_id: { type: string }
         reference: { type: string, maxLength: 200, nullable: true }
@@ -1016,6 +1022,13 @@ components:
           minItems: 1
           maxItems: 500
           items: { $ref: '#/components/schemas/RecurringLine' }
+
+    RecurringInvoiceInputReplace:
+      description: The whole record for a PUT; every property is sent, null where empty.
+      allOf:
+        - $ref: '#/components/schemas/RecurringInvoiceInput'
+        - type: object
+          required: [customer_id, every, unit, start_date, lines, reference, currency, prices_include_tax, language, payment_term_days, workflow_id, notes, layout_id, end_date, auto_send]
 
     RecurringInvoice:
       type: object

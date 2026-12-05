@@ -138,7 +138,7 @@ test.describe('custom fields', () => {
     const noOptions = await call('POST', '/custom-fields', { entity: 'customer', key: 'segment', labels: { en: 'Segment' }, type: 'select' })
     expect(noOptions.status()).toBe(422)
     expect((await noOptions.json()).error.code).toBe('CUSTOM_FIELD_OPTIONS_REQUIRED')
-    expect((await call('PUT', `/custom-fields/${MISSING}`, { labels: { en: 'X' }, type: 'text' })).status()).toBe(404)
+    expect((await call('PUT', `/custom-fields/${MISSING}`, { labels: { en: 'X' }, type: 'text', options: null, required: false, show_on_pdf: false })).status()).toBe(404)
     expect((await call('GET', `/custom-field-values/customer/${MISSING}`)).status()).toBe(404)
     expect((await call('PUT', `/custom-field-values/customer/${MISSING}`, { values: {} })).status()).toBe(404)
 

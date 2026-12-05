@@ -111,36 +111,46 @@ func TestPutOptionalAllowlistHasReasons(t *testing.T) {
 }
 
 // optionalProps lists the properties of an object schema, and of the
-// objects nested in it, that are not required. Array items are left out:
-// a list in a PUT body is replaced item by item as sent, so an item's
-// optional property cannot quietly clear a saved one.
+// objects nested in it, that are not required. The parts of an allOf
+// count as one object: a property one part declares may be required by
+// another. Array items are left out: a list in a PUT body is replaced
+// item by item as sent, so an item's optional property cannot quietly
+// clear a saved one.
 func optionalProps(ref *openapi3.SchemaRef, prefix string, seen map[*openapi3.Schema]bool) []string {
 	if ref == nil || ref.Value == nil || seen[ref.Value] {
 		return nil
 	}
-	s := ref.Value
-	seen[s] = true
-	defer delete(seen, s)
-	var out []string
-	for _, sub := range s.AllOf {
-		out = append(out, optionalProps(sub, prefix, seen)...)
-	}
+	seen[ref.Value] = true
+	defer delete(seen, ref.Value)
+	props := map[string]*openapi3.SchemaRef{}
 	required := map[string]bool{}
-	for _, r := range s.Required {
-		required[r] = true
-	}
-	for _, sub := range s.AllOf {
-		if sub.Value != nil {
-			for _, r := range sub.Value.Required {
-				required[r] = true
-			}
-		}
-	}
-	for name, prop := range s.Properties {
+	collect(ref.Value, props, required, map[*openapi3.Schema]bool{})
+	var out []string
+	for name, prop := range props {
 		if !required[name] {
 			out = append(out, prefix+name)
 		}
 		out = append(out, optionalProps(prop, prefix+name+".", seen)...)
 	}
 	return out
+}
+
+// collect gathers the properties and required names of s and its allOf
+// parts.
+func collect(s *openapi3.Schema, props map[string]*openapi3.SchemaRef, required map[string]bool, seen map[*openapi3.Schema]bool) {
+	if s == nil || seen[s] {
+		return
+	}
+	seen[s] = true
+	for name, p := range s.Properties {
+		props[name] = p
+	}
+	for _, r := range s.Required {
+		required[r] = true
+	}
+	for _, sub := range s.AllOf {
+		if sub != nil {
+			collect(sub.Value, props, required, seen)
+		}
+	}
 }

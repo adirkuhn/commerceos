@@ -78,7 +78,7 @@ test.describe('stock in the books', () => {
     await section.getByRole('combobox', { name: 'Cost of goods sold' }).selectOption(COGS)
     await section.getByRole('button', { name: 'Start keeping stock in the books' }).click()
     await expect(section.getByText(/On since/)).toBeVisible()
-    expect(seen.put).toEqual({ enabled: true, from: '2026-07-01', accounts: { cost_of_sales: COGS } })
+    expect(seen.put).toEqual({ enabled: true, from: '2026-07-01', accounts: { stock: null, goods_received: null, cost_of_sales: COGS, stock_differences: null, price_differences: null } })
 
     const opening = page.getByTestId('stock-opening')
     await expect(opening).toContainText('1,200.00')
@@ -110,7 +110,7 @@ test.describe('stock in the books', () => {
       const csv = await request.fetch(`${API_BASE_URL}/stock-valuation/export?date=2026-12-31&format=csv&lang=en`, { headers: { Authorization: `Bearer ${reader}` } })
       expect(csv.status()).toBe(200)
       expect(await csv.text()).toContain('Stock valuation')
-      const denied = await request.fetch(`${API_BASE_URL}/stock-books`, { method: 'PUT', data: { enabled: false }, headers: { Authorization: `Bearer ${reader}` } })
+      const denied = await request.fetch(`${API_BASE_URL}/stock-books`, { method: 'PUT', data: { enabled: false, from: null, accounts: null }, headers: { Authorization: `Bearer ${reader}` } })
       expect(denied.status()).toBe(403)
     } finally {
       if (!wasOn) await api(request, mintToken(), '/settings/modules/financial', { method: 'PUT', body: { enabled: false } })

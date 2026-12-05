@@ -152,7 +152,7 @@ test.describe('fixed assets', () => {
         { headers: { Authorization: `Bearer ${reader}` } })
       expect(csv.status()).toBe(200)
       expect(await csv.text()).toContain('Fixed asset register')
-      const denied = await request.fetch(`${API_BASE_URL}/fixed-asset-accounts`, { method: 'PUT', data: {}, headers: { Authorization: `Bearer ${reader}` } })
+      const denied = await request.fetch(`${API_BASE_URL}/fixed-asset-accounts`, { method: 'PUT', data: { fixed_assets: null, accumulated_depreciation: null, depreciation: null, disposal_result: null }, headers: { Authorization: `Bearer ${reader}` } })
       expect(denied.status()).toBe(403)
     } finally {
       if (!wasOn) await api(request, mintToken(), '/settings/modules/financial', { method: 'PUT', body: { enabled: false } })

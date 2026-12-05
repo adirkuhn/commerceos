@@ -115,13 +115,13 @@ type CustomFieldCreate struct {
 	Labels CustomFieldLabels `json:"labels"`
 
 	// Options The choices of a select field; only for select.
-	Options *[]CustomFieldOption `json:"options"`
+	Options *[]CustomFieldOption `json:"options,omitempty"`
 
 	// Required Must be filled in before an invoice is issued, a quote made final or an incoming document booked.
-	Required *bool `json:"required"`
+	Required *bool `json:"required,omitempty"`
 
 	// ShowOnPdf Printed on the PDF; quotes, sales orders and invoices only.
-	ShowOnPdf *bool           `json:"show_on_pdf"`
+	ShowOnPdf *bool           `json:"show_on_pdf,omitempty"`
 	Type      CustomFieldType `json:"type"`
 }
 
@@ -130,6 +130,22 @@ type CustomFieldEntity string
 
 // CustomFieldInput defines model for CustomFieldInput.
 type CustomFieldInput struct {
+	// Labels The name per language (en, nl, pt-BR); at least one. A reader sees their language's, else English, else any.
+	Labels CustomFieldLabels `json:"labels"`
+
+	// Options The choices of a select field; only for select.
+	Options *[]CustomFieldOption `json:"options,omitempty"`
+
+	// Required Must be filled in before an invoice is issued, a quote made final or an incoming document booked.
+	Required *bool `json:"required,omitempty"`
+
+	// ShowOnPdf Printed on the PDF; quotes, sales orders and invoices only.
+	ShowOnPdf *bool           `json:"show_on_pdf,omitempty"`
+	Type      CustomFieldType `json:"type"`
+}
+
+// CustomFieldInputReplace The whole record for a PUT; every property is sent, null where empty.
+type CustomFieldInputReplace struct {
 	// Labels The name per language (en, nl, pt-BR); at least one. A reader sees their language's, else English, else any.
 	Labels CustomFieldLabels `json:"labels"`
 
@@ -239,7 +255,7 @@ type CreateCustomFieldJSONRequestBody = CustomFieldCreate
 type ReorderCustomFieldsJSONRequestBody = CustomFieldOrder
 
 // UpdateCustomFieldJSONRequestBody defines body for UpdateCustomField for application/json ContentType.
-type UpdateCustomFieldJSONRequestBody = CustomFieldInput
+type UpdateCustomFieldJSONRequestBody = CustomFieldInputReplace
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -556,44 +572,44 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"/w==",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

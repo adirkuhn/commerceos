@@ -42,7 +42,7 @@ paths:
       summary: Replace the collection's settings (turning it smart drops hand-picked products)
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/CollectionInput' } } }
+        content: { application/json: { schema: { $ref: '#/components/schemas/CollectionInputReplace' } } }
       responses:
         '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/CollectionResponse' } } } }
         '404': { $ref: '#/components/responses/Error' }
@@ -125,7 +125,7 @@ components:
 
     CollectionInput:
       type: object
-      required: [name, slug, type, sort, description, image_asset_id, seo_title, seo_description, match, rules, published, translations]
+      required: [name, slug, type, sort]
       additionalProperties: false
       properties:
         name: { type: string, minLength: 1, maxLength: 120 }
@@ -140,6 +140,13 @@ components:
         sort: { $ref: '#/components/schemas/CollectionSort' }
         published: { type: boolean, nullable: true }
         translations: { allOf: [{ $ref: '#/components/schemas/CollectionTranslations' }], nullable: true }
+
+    CollectionInputReplace:
+      description: The whole record for a PUT; every property is sent, null where empty.
+      allOf:
+        - $ref: '#/components/schemas/CollectionInput'
+        - type: object
+          required: [name, slug, type, sort, description, image_asset_id, seo_title, seo_description, match, rules, published, translations]
 
     Collection:
       type: object

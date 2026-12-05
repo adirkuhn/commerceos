@@ -111,7 +111,7 @@ test.describe('supplier payments', () => {
       const draft = ((await res.json()) as { data: Doc }).data
       await api(request, token, `/incoming-documents/${draft.id}`, { method: 'PUT', body: {
         kind: 'purchase_invoice', supplier_id: supplier.id, reference: `${REF}${suffix}-${n}`, document_date: today(), currency: 'EUR',
-        prices_include_tax: false, lines: [{ description: 'Packaging', quantity_milli: 1000, unit_price_minor: price, vat_code_id: vat!.id }],
+        due_date: null, notes: '', prices_include_tax: false, lines: [{ description: 'Packaging', quantity_milli: 1000, unit_price_minor: price, vat_code_id: vat!.id }],
       } })
       return api<Doc>(request, token, `/incoming-documents/${draft.id}/book`, { method: 'POST' })
     }

@@ -60,7 +60,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/BankAccountInput' }
+            schema: { $ref: '#/components/schemas/BankAccountInputReplace' }
       responses:
         '200':
           description: ok
@@ -181,7 +181,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/BankTransactionInput' }
+            schema: { $ref: '#/components/schemas/BankTransactionInputReplace' }
       responses:
         '200':
           description: ok
@@ -532,7 +532,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/BankRuleInput' }
+            schema: { $ref: '#/components/schemas/BankRuleInputReplace' }
       responses:
         '200':
           description: ok
@@ -814,7 +814,7 @@ components:
 
     BankAccountInput:
       type: object
-      required: [name, kind, currency, active, provider, iban, opening_balance_minor, opening_date]
+      required: [name, kind, currency, active]
       properties:
         name: { type: string, maxLength: 80 }
         kind: { $ref: '#/components/schemas/AccountKind' }
@@ -824,6 +824,13 @@ components:
         active: { type: boolean }
         opening_balance_minor: { type: integer, format: int64, nullable: true }
         opening_date: { type: string, format: date, nullable: true }
+
+    BankAccountInputReplace:
+      description: The whole record for a PUT; every property is sent, null where empty.
+      allOf:
+        - $ref: '#/components/schemas/BankAccountInput'
+        - type: object
+          required: [name, kind, currency, active, provider, iban, opening_balance_minor, opening_date]
     BankAccount:
       type: object
       required: [id, name, kind, provider, iban, currency, active, opening_balance_minor, opening_date, ledger_account_id, balance_minor, transactions, last_import_at, created_at, updated_at]
@@ -858,13 +865,20 @@ components:
 
     BankTransactionInput:
       type: object
-      required: [booking_date, amount_minor, counterparty_name, counterparty_iban, description]
+      required: [booking_date, amount_minor]
       properties:
         booking_date: { type: string, format: date }
         amount_minor: { type: integer, format: int64, description: positive came in, negative went out }
         counterparty_name: { type: string, maxLength: 500, nullable: true }
         counterparty_iban: { type: string, nullable: true }
         description: { type: string, maxLength: 500, nullable: true }
+
+    BankTransactionInputReplace:
+      description: The whole record for a PUT; every property is sent, null where empty.
+      allOf:
+        - $ref: '#/components/schemas/BankTransactionInput'
+        - type: object
+          required: [booking_date, amount_minor, counterparty_name, counterparty_iban, description]
     BankTransaction:
       type: object
       required: [id, account_id, booking_date, value_date, amount_minor, currency, counterparty_name, counterparty_iban, description, bank_reference, source, import_id, linked_minor, state, created_at]
@@ -1220,7 +1234,7 @@ components:
           items: { $ref: '#/components/schemas/BankPaidLink' }
     BankRuleInput:
       type: object
-      required: [name, active, auto, position, direction, counterparty_contains, counterparty_iban, description_contains, min_amount_minor, max_amount_minor, ledger_account_id, counter_account_id]
+      required: [name, active, auto]
       properties:
         name: { type: string, maxLength: 80 }
         position: { type: integer, nullable: true }
@@ -1234,6 +1248,13 @@ components:
         ledger_account_id: { type: string, nullable: true }
         counter_account_id: { type: string, nullable: true }
         auto: { type: boolean, description: book a fitting transaction by itself on import; else only suggest it }
+
+    BankRuleInputReplace:
+      description: The whole record for a PUT; every property is sent, null where empty.
+      allOf:
+        - $ref: '#/components/schemas/BankRuleInput'
+        - type: object
+          required: [name, active, auto, position, direction, counterparty_contains, counterparty_iban, description_contains, min_amount_minor, max_amount_minor, ledger_account_id, counter_account_id]
     BankRule:
       type: object
       required: [id, name, position, active, direction, counterparty_contains, counterparty_iban, description_contains, min_amount_minor, max_amount_minor, ledger_account_id, counter_account_id, auto]
