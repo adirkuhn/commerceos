@@ -222,12 +222,13 @@
       "window": "Pedidos pagos de {{from}} até {{to}}",
       "windowFirst": "Pedidos pagos até {{to}}",
       "noOrders": "Nenhum pedido pago por ele neste período.",
-      "gross": "Pedidos somados",
+      "gross": "Bruto, antes das taxas",
       "fee": "Retido pelo provedor",
-      "link": "Conciliar como repasse",
-      "feeCategory": "Lançar a taxa em…",
-      "recordFee": "Registrar a taxa",
-      "feeDescription": "Taxa do provedor"
+      "net": "Pago no banco",
+      "book": "Lançar repasse",
+      "detailEstimated": "Estimado: os pedidos menos o que foi repassado. Corrija pelo extrato do provedor se for diferente.",
+      "detailTyped": "A taxa como você digitou do extrato do provedor.",
+      "detailUnknown": "Sem detalhe da taxa: nenhum pedido explica este repasse, então só o valor líquido é lançado. Digite a taxa do extrato do provedor para lançá-la também."
     },
     "keys": "Teclas: 1–9 concilia uma sugestão · n próxima · Esc fecha",
     "refund": "reembolso",

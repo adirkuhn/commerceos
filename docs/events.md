@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-384 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+385 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -92,6 +92,7 @@ Payload (`events.EntityAction`):
 | `bank.payment_batch.deleted` | action | A payment batch with nothing matched was deleted; entity_id is the batch. | envelope |
 | `bank.payment_batch.exported` | action | A payment batch's SEPA file was downloaded; entity_id is the batch (data: items, total_minor_units, first). | envelope |
 | `bank.payment_batch.matched` | action | One debit was matched with every open payment of a batch; entity_id is the batch (data: transaction_id, items, amount_minor_units). | envelope |
+| `bank.payout.booked` | action | A bank transaction was booked as a payout from a payment provider, split into gross, fee and net; entity_id is the transaction (data: provider_account_id, gross_minor_units, fee_minor_units, net_minor_units, fee_detail estimated\|typed\|unknown, orders). | envelope |
 | `bank.rule.created` | action | A matching rule was added; entity_id is the rule (data: auto). | envelope |
 | `bank.rule.deleted` | action | A matching rule was deleted; entity_id is the rule. | envelope |
 | `bank.rule.updated` | action | A matching rule was changed; entity_id is the rule (data: auto, active). | envelope |

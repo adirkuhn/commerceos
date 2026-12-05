@@ -64,6 +64,22 @@ func (f *fakeSvc) GetPayout(_ context.Context, _, accountID string) (*appbanking
 		Orders: []banking.ProviderOrder{{OrderID: "o1", Number: "CO-1", PaidAt: day, TotalMinor: 2000, Currency: "EUR"}}}, nil
 }
 
+var lastPayout appbanking.PayoutInput
+
+func (f *fakeSvc) BookPayout(_ context.Context, id string, in appbanking.PayoutInput) (*appbanking.PayoutResult, error) {
+	lastPayout = in
+	switch {
+	case in.ProviderAccountID != "acc-p":
+		return nil, banking.ErrInvalidProvider
+	case id == "tx-1":
+		return nil, banking.ErrPayoutAlreadyBooked
+	}
+	t := f.txs[id]
+	t.LinkedMinor = t.AmountMinor
+	return &appbanking.PayoutResult{Split: banking.PayoutSplit{GrossMinor: 2000, FeeMinor: 300, NetMinor: 1700, Detail: banking.FeeEstimated},
+		Matches: &appbanking.Matches{Transaction: t}}, nil
+}
+
 func (f *fakeSvc) PaidLinks(_ context.Context, ids []string) ([]banking.PaidLink, error) {
 	var out []banking.PaidLink
 	for _, id := range ids {
@@ -159,6 +175,25 @@ func TestPayout(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.Contains(t, w.Body.String(), `"fee_minor":300`)
 	w = do(t, r, http.MethodGet, "/api/v1/bank-transactions/tx-2/payout?account_id=acc-1", "")
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+}
+
+func TestBookPayout(t *testing.T) {
+	r := router(newFake())
+	w := do(t, r, http.MethodPost, "/api/v1/bank-transactions/tx-2/payout-booking", `{"provider_account_id":"acc-p","fee_minor":null}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"split":{"fee_detail":"estimated","fee_minor":300,"gross_minor":2000,"net_minor":1700}`)
+	assert.Contains(t, w.Body.String(), `"state":"matched"`)
+	assert.Nil(t, lastPayout.FeeMinor)
+
+	w = do(t, r, http.MethodPost, "/api/v1/bank-transactions/tx-2/payout-booking", `{"provider_account_id":"acc-p","fee_minor":250}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.NotNil(t, lastPayout.FeeMinor)
+	assert.Equal(t, int64(250), *lastPayout.FeeMinor)
+
+	w = do(t, r, http.MethodPost, "/api/v1/bank-transactions/tx-1/payout-booking", `{"provider_account_id":"acc-p","fee_minor":null}`)
+	assert.Equal(t, http.StatusConflict, w.Code)
+	w = do(t, r, http.MethodPost, "/api/v1/bank-transactions/tx-2/payout-booking", `{"provider_account_id":"acc-1","fee_minor":null}`)
 	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
 }
 

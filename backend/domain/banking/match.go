@@ -578,4 +578,10 @@ type MatchRepository interface {
 	// provider account before the given transaction's date (not that
 	// transaction itself); nil when there is none.
 	LastPayoutBefore(ctx context.Context, providerAccountID, transactionID string, before time.Time) (*time.Time, error)
+	// PaymentFeesAccount is the ledger account with the payment fees
+	// role, "" when the chart has none.
+	PaymentFeesAccount(ctx context.Context) (string, error)
+	// PayoutFee is the fee transaction booked with a payout, nil when
+	// there is none.
+	PayoutFee(ctx context.Context, payoutID string) (*Transaction, error)
 }

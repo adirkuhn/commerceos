@@ -16,7 +16,7 @@ func TestRoles_lists_every_role_once_in_its_group(t *testing.T) {
 		seen[r.Role] = true
 		groups[r.Group]++
 	}
-	assert.Equal(t, 10, groups[ledger.GroupCore])
+	assert.Equal(t, 11, groups[ledger.GroupCore])
 	assert.Equal(t, len(ledger.StockRoles()), groups[ledger.GroupStock])
 	assert.Equal(t, len(ledger.AssetRoles()), groups[ledger.GroupAssets])
 	assert.True(t, ledger.RoleDebtors.Known())
@@ -26,6 +26,7 @@ func TestRoles_lists_every_role_once_in_its_group(t *testing.T) {
 func TestRole_ProfitAndLoss(t *testing.T) {
 	assert.True(t, ledger.RoleSales.ProfitAndLoss())
 	assert.True(t, ledger.RoleDepreciation.ProfitAndLoss())
+	assert.True(t, ledger.RolePaymentFees.ProfitAndLoss())
 	assert.False(t, ledger.RoleDebtors.ProfitAndLoss())
 	assert.False(t, ledger.RoleResult.ProfitAndLoss(), "the result account is equity")
 }

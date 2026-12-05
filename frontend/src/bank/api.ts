@@ -3,7 +3,7 @@ import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import type {
   BankAccount, BankAccountInput, BankConnection, BankConnectionSettings, ConnectableBank, ConnectionAvailability, BankImport, BankRule, BankRuleInput, BankTransaction, BankTransactionInput, CsvMapping,
-  BatchProblem, ImportPreview, LinkInput, Matches, PaidLink, Payee, PaymentBatch, PaymentBatchInput, Payout, Suggestions,
+  BatchProblem, ImportPreview, LinkInput, Matches, PaidLink, Payee, PaymentBatch, PaymentBatchInput, Payout, PayoutBooking, PayoutBookingInput, Suggestions,
   TransactionFilter, TransactionPage,
 } from './types'
 
@@ -118,6 +118,14 @@ export function getSuggestions(token: string, id: string): Promise<Suggestions> 
 
 export function getPayout(token: string, id: string, providerAccountId: string): Promise<Payout> {
   return codedRequest<Payout>('GET', `${transaction(id)}/payout?account_id=${encodeURIComponent(providerAccountId)}`, token)
+}
+
+/**
+ * Books money in as a payout from a payment provider: the net moves from the
+ * provider account and the fee it kept goes on the payment fees account.
+ */
+export function bookPayout(token: string, id: string, input: PayoutBookingInput): Promise<PayoutBooking> {
+  return codedRequest<PayoutBooking>('POST', `${transaction(id)}/payout-booking`, token, input)
 }
 
 /** Which bank transaction made each payment; payments typed in are left out. */

@@ -595,7 +595,8 @@
       "accumulated_depreciation": "Accumulated depreciation",
       "depreciation": "Depreciation",
       "disposal_result": "Gain or loss on disposal",
-      "exchange_result": "Exchange differences"
+      "exchange_result": "Exchange differences",
+      "payment_fees": "Payment fees"
     },
     "bookkeepingLink": "Account uses, stock in the books and the financial year are under Bookkeeping settings."
   },
@@ -739,7 +740,8 @@
       "accumulated_depreciation": "Accumulated depreciation",
       "depreciation": "Depreciation",
       "disposal_result": "Gain or loss on disposal",
-      "exchange_result": "Exchange differences"
+      "exchange_result": "Exchange differences",
+      "payment_fees": "Payment fees"
     },
     "roleFor": {
       "debtors": "sales invoices are booked against it",
@@ -760,7 +762,8 @@
       "accumulated_depreciation": "what is written off so far",
       "depreciation": "each month’s write-off",
       "disposal_result": "gain or loss when an asset is sold or scrapped",
-      "exchange_result": "gain or loss when another currency is paid at another rate"
+      "exchange_result": "gain or loss when another currency is paid at another rate",
+      "payment_fees": "fees a payment provider keeps from its payouts"
     }
   }
 }

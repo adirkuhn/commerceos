@@ -863,7 +863,7 @@ components:
       type: object
       required: [role, group, profit_and_loss, account, in_use]
       properties:
-        role: { type: string, description: 'debtors, creditors, vat_payable, input_vat, bank, cash, sales, result, suspense, stock, goods_received, cost_of_sales, stock_differences, price_differences, fixed_assets, accumulated_depreciation, depreciation, disposal_result or exchange_result.' }
+        role: { type: string, description: 'debtors, creditors, vat_payable, input_vat, bank, cash, sales, result, suspense, stock, goods_received, cost_of_sales, stock_differences, price_differences, fixed_assets, accumulated_depreciation, depreciation, disposal_result, exchange_result or payment_fees.' }
         group: { type: string, enum: [core, stock, assets] }
         profit_and_loss: { type: boolean, description: The role takes a profit and loss account (else a balance sheet one). }
         account:

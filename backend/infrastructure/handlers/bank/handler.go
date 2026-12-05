@@ -85,7 +85,8 @@ var notFound = []error{banking.ErrNotFound, banking.ErrTransactionNotFound, bank
 	banking.ErrRuleNotFound, banking.ErrLinkNotFound, invoices.ErrNotFound, incoming.ErrNotFound}
 
 var conflict = []error{banking.ErrIBANTaken, banking.ErrHasTransactions, banking.ErrNotManual, banking.ErrCurrencyLocked,
-	banking.ErrImportInUse, banking.ErrTransactionMatched, banking.ErrRuleNameTaken, banking.ErrBatchPaid}
+	banking.ErrImportInUse, banking.ErrTransactionMatched, banking.ErrRuleNameTaken, banking.ErrBatchPaid,
+	banking.ErrPayoutAlreadyBooked, banking.ErrPayoutFeePart}
 
 func fail(c *gin.Context, err error) {
 	is := func(list []error) bool {
@@ -428,7 +429,7 @@ func toTransaction(t banking.Transaction, currency string) genbank.BankTransacti
 	return genbank.BankTransaction{
 		Id: t.ID, AccountId: t.AccountID, BookingDate: openapi_types.Date{Time: t.BookingDate}, ValueDate: date(t.ValueDate),
 		AmountMinor: t.AmountMinor, Currency: currency, CounterpartyName: t.CounterpartyName, CounterpartyIban: t.CounterpartyIBAN,
-		Description: t.Description, BankReference: t.BankReference, Source: genbank.Source(t.Source), ImportId: t.ImportID,
+		Description: t.Description, BankReference: t.BankReference, Source: genbank.Source(t.Source), ImportId: t.ImportID, PayoutOf: t.PayoutOf,
 		LinkedMinor: t.LinkedMinor, State: genbank.MatchState(t.State()), CreatedAt: t.CreatedAt,
 	}
 }

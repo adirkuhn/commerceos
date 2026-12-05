@@ -597,7 +597,8 @@
       "accumulated_depreciation": "Depreciação acumulada",
       "depreciation": "Depreciação",
       "disposal_result": "Ganho ou perda na baixa",
-      "exchange_result": "Variação cambial"
+      "exchange_result": "Variação cambial",
+      "payment_fees": "Tarifas de pagamento"
     },
     "bookkeepingLink": "Usos das contas, estoque na contabilidade e o exercício ficam em Contabilidade."
   },
@@ -741,7 +742,8 @@
       "accumulated_depreciation": "Depreciação acumulada",
       "depreciation": "Depreciação",
       "disposal_result": "Ganho ou perda na baixa",
-      "exchange_result": "Variação cambial"
+      "exchange_result": "Variação cambial",
+      "payment_fees": "Tarifas de pagamento"
     },
     "roleFor": {
       "debtors": "as faturas de venda são lançadas nela",
@@ -762,7 +764,8 @@
       "accumulated_depreciation": "o que já foi depreciado",
       "depreciation": "a depreciação de cada mês",
       "disposal_result": "ganho ou perda quando um ativo é vendido ou descartado",
-      "exchange_result": "ganho ou perda quando outra moeda é paga a outra taxa"
+      "exchange_result": "ganho ou perda quando outra moeda é paga a outra taxa",
+      "payment_fees": "tarifas que um provedor de pagamento retém dos repasses"
     }
   }
 }

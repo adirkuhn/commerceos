@@ -595,7 +595,8 @@
       "accumulated_depreciation": "Cumulatieve afschrijvingen",
       "depreciation": "Afschrijvingen",
       "disposal_result": "Boekresultaat bij verkoop",
-      "exchange_result": "Koersverschillen"
+      "exchange_result": "Koersverschillen",
+      "payment_fees": "Betaalkosten"
     },
     "bookkeepingLink": "Gebruik van rekeningen, voorraad in de boekhouding en het boekjaar staan onder Boekhouding."
   },
@@ -739,7 +740,8 @@
       "accumulated_depreciation": "Cumulatieve afschrijvingen",
       "depreciation": "Afschrijvingen",
       "disposal_result": "Boekresultaat bij verkoop",
-      "exchange_result": "Koersverschillen"
+      "exchange_result": "Koersverschillen",
+      "payment_fees": "Betaalkosten"
     },
     "roleFor": {
       "debtors": "verkoopfacturen worden hierop geboekt",
@@ -760,7 +762,8 @@
       "accumulated_depreciation": "wat tot nu toe is afgeschreven",
       "depreciation": "de afschrijving van elke maand",
       "disposal_result": "winst of verlies bij verkoop of afvoeren",
-      "exchange_result": "winst of verlies als een andere valuta tegen een andere koers betaald wordt"
+      "exchange_result": "winst of verlies als een andere valuta tegen een andere koers betaald wordt",
+      "payment_fees": "kosten die een betaalprovider van zijn uitbetalingen inhoudt"
     }
   }
 }

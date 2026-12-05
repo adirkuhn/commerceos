@@ -411,3 +411,34 @@ func (r *BankingRepo) LastPayoutBefore(ctx context.Context, providerAccountID, t
 	d := out[0].UTC()
 	return &d, nil
 }
+
+func (r *BankingRepo) PaymentFeesAccount(ctx context.Context) (string, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return "", err
+	}
+	var ids []string
+	if err := tx.Raw(`SELECT id FROM ledger_accounts WHERE role = 'payment_fees' LIMIT 1`).Scan(&ids).Error; err != nil {
+		return "", fmt.Errorf("bankingRepo.PaymentFeesAccount: %w", err)
+	}
+	if len(ids) == 0 {
+		return "", nil
+	}
+	return ids[0], nil
+}
+
+func (r *BankingRepo) PayoutFee(ctx context.Context, payoutID string) (*banking.Transaction, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []bankTransactionModel
+	if err := tx.Select(transactionColumns).Where("payout_of = ?", payoutID).Limit(1).Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("bankingRepo.PayoutFee: %w", err)
+	}
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	t := transactionFromModel(rows[0])
+	return &t, nil
+}

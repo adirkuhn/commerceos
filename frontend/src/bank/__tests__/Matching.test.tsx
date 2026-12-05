@@ -8,7 +8,7 @@ import { bankAccount, bankTransaction } from './fixtures'
 vi.mock('../api', () => ({
   listAccounts: vi.fn(), getAccount: vi.fn(), listTransactions: vi.fn(), listImports: vi.fn(),
   getMatches: vi.fn(), getSuggestions: vi.fn(), linkTransaction: vi.fn(), unlinkPayment: vi.fn(), unlinkAllocation: vi.fn(),
-  getPayout: vi.fn(), createTransaction: vi.fn(), listPaidLinks: vi.fn(),
+  getPayout: vi.fn(), bookPayout: vi.fn(), createTransaction: vi.fn(), listPaidLinks: vi.fn(),
   listRules: vi.fn(), createRule: vi.fn(), updateRule: vi.fn(), deleteRule: vi.fn(),
 }))
 vi.mock('../../bookkeeping/api', () => ({
@@ -90,20 +90,41 @@ describe('MatchPanel', () => {
       { ledger_account_id: 'fees', counter_account_id: undefined, amount_minor: -2000, note: '' }))
   })
 
-  it('shows what a payout covers and matches it as a transfer', async () => {
-    const stripe = bankAccount({ id: 'acc-s', name: 'Stripe', kind: 'payment_provider', provider: 'stripe', iban: '' })
+  const stripe = bankAccount({ id: 'acc-s', name: 'Stripe', kind: 'payment_provider', provider: 'stripe', iban: '' })
+  const booked = { split: { gross_minor: 10000, fee_minor: 300, net_minor: 9700, fee_detail: 'estimated' as const }, matches: matches() }
+
+  it('shows a payout as gross, fee and net, and books it with the estimated fee', async () => {
     vi.mocked(api.getMatches).mockResolvedValue(matches({ transaction: { ...tx, amount_minor: 9700 } }))
     vi.mocked(api.getSuggestions).mockResolvedValue({ ...none, providers: [stripe] })
-    vi.mocked(api.getPayout).mockResolvedValue({ from: null, to: '2026-11-03', gross_minor: 10000, fee_minor: 300,
+    vi.mocked(api.getPayout).mockResolvedValue({ from: null, to: '2026-11-03', gross_minor: 10000, fee_minor: 300, fee_detail: 'estimated',
       orders: [{ order_id: 'o1', number: 'CO-1', paid_at: '2026-11-01T10:00:00Z', total_minor: 10000, currency: 'EUR' }] })
-    vi.mocked(api.linkTransaction).mockResolvedValue(matches())
+    vi.mocked(api.bookPayout).mockResolvedValue(booked)
     renderAt(<MatchPanel token="t" transactionId="tx-1" accounts={[bankAccount(), stripe]} onClose={vi.fn()} onChanged={vi.fn()} />, '/bank')
 
     await userEvent.click(await screen.findByRole('button', { name: 'Stripe' }))
     expect(await screen.findByRole('link', { name: 'CO-1' })).toBeInTheDocument()
-    expect(screen.getByText('€3.00')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Match as payout' }))
-    await waitFor(() => expect(api.linkTransaction).toHaveBeenCalledWith('t', 'tx-1', { counter_account_id: 'acc-s' }))
+    expect(screen.getAllByText('€100.00')).toHaveLength(2)
+    expect(screen.getAllByText('€97.00')).toHaveLength(2)
+    expect(screen.getByLabelText('Kept by the provider')).toHaveValue('3.00')
+    expect(screen.getByText(/Estimated:/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Book payout' }))
+    await waitFor(() => expect(api.bookPayout).toHaveBeenCalledWith('t', 'tx-1', { provider_account_id: 'acc-s', fee_minor: null }))
+  })
+
+  it('books the fee typed in from the provider statement', async () => {
+    vi.mocked(api.getMatches).mockResolvedValue(matches({ transaction: { ...tx, amount_minor: 9700 } }))
+    vi.mocked(api.getSuggestions).mockResolvedValue({ ...none, providers: [stripe] })
+    vi.mocked(api.getPayout).mockResolvedValue({ from: null, to: '2026-11-03', gross_minor: 0, fee_minor: 0, fee_detail: 'unknown', orders: [] })
+    vi.mocked(api.bookPayout).mockResolvedValue(booked)
+    renderAt(<MatchPanel token="t" transactionId="tx-1" accounts={[bankAccount(), stripe]} onClose={vi.fn()} onChanged={vi.fn()} />, '/bank')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Stripe' }))
+    expect(await screen.findByText(/only the net amount is booked/)).toBeInTheDocument()
+    const fee = screen.getByLabelText('Kept by the provider')
+    await userEvent.clear(fee)
+    await userEvent.type(fee, '2,50')
+    await userEvent.click(screen.getByRole('button', { name: 'Book payout' }))
+    await waitFor(() => expect(api.bookPayout).toHaveBeenCalledWith('t', 'tx-1', { provider_account_id: 'acc-s', fee_minor: 250 }))
   })
 
   it('goes to the next one with n and closes with Escape', async () => {

@@ -26,6 +26,8 @@ var (
 		"(Part of) a transaction was matched with a sales invoice, an incoming document, a category or another account; entity_id is the transaction (data: target, via, amount_minor_units).")
 	BankTransactionUnmatched = defineAction("bank.transaction.unmatched",
 		"A match of a transaction was undone; entity_id is the transaction (data: target, amount_minor_units).")
+	BankPayoutBooked = defineAction("bank.payout.booked",
+		"A bank transaction was booked as a payout from a payment provider, split into gross, fee and net; entity_id is the transaction (data: provider_account_id, gross_minor_units, fee_minor_units, net_minor_units, fee_detail estimated|typed|unknown, orders).")
 	BankRuleCreated = defineAction("bank.rule.created",
 		"A matching rule was added; entity_id is the rule (data: auto).")
 	BankRuleUpdated = defineAction("bank.rule.updated",

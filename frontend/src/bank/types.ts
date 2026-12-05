@@ -48,6 +48,8 @@ export interface BankTransaction {
   bank_reference: string
   source: Source
   import_id: string | null
+  /** On a fee a payment provider kept: the payout transaction it was booked with. */
+  payout_of: string | null
   // How much is matched, with the amount's sign, and what that makes it.
   linked_minor: number
   state: MatchState
@@ -171,12 +173,27 @@ export interface LinkInput {
 
 export interface ProviderOrder { order_id: string; number: string; paid_at: string; total_minor: number; currency: string }
 
+/** estimated: orders less the payout; typed: from the provider's statement; unknown: no orders explain it. */
+export type FeeDetail = 'estimated' | 'typed' | 'unknown'
+
 export interface Payout {
   from: string | null
   to: string
   orders: ProviderOrder[]
   gross_minor: number
   fee_minor: number
+  fee_detail: FeeDetail
+}
+
+export interface PayoutBookingInput {
+  provider_account_id: string
+  /** null estimates the fee from the orders. */
+  fee_minor: number | null
+}
+
+export interface PayoutBooking {
+  split: { gross_minor: number; fee_minor: number; net_minor: number; fee_detail: FeeDetail }
+  matches: Matches
 }
 
 export interface PaidLink { payment_id: string; transaction_id: string; account_id: string; account_name: string; booking_date: string }

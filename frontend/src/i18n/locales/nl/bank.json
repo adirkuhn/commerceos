@@ -222,12 +222,13 @@
       "window": "Orders betaald van {{from}} tot en met {{to}}",
       "windowFirst": "Orders betaald tot en met {{to}}",
       "noOrders": "Geen orders via deze provider betaald in deze periode.",
-      "gross": "Orders samen",
+      "gross": "Bruto, voor kosten",
       "fee": "Ingehouden door de provider",
-      "link": "Koppelen als uitbetaling",
-      "feeCategory": "Boek de kosten op…",
-      "recordFee": "Kosten vastleggen",
-      "feeDescription": "Kosten provider"
+      "net": "Uitbetaald op de bank",
+      "book": "Uitbetaling boeken",
+      "detailEstimated": "Geschat: de orders min wat is uitbetaald. Pas het aan volgens het overzicht van de provider als het afwijkt.",
+      "detailTyped": "De kosten zoals je ze van het overzicht van de provider hebt overgenomen.",
+      "detailUnknown": "Geen kostendetails: geen orders verklaren deze uitbetaling, dus alleen het nettobedrag wordt geboekt. Vul de kosten van het overzicht van de provider in om die ook te boeken."
     },
     "keys": "Toetsen: 1–9 koppelt een suggestie · n volgende · Esc sluiten",
     "refund": "terugbetaling",

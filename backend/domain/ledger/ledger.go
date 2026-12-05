@@ -82,6 +82,9 @@ const (
 	// RoleExchangeResult takes the gain or loss when a document in another
 	// currency is paid at another exchange rate than it was booked at.
 	RoleExchangeResult Role = "exchange_result"
+	// RolePaymentFees takes the fees a payment provider keeps from its
+	// payouts.
+	RolePaymentFees Role = "payment_fees"
 )
 
 // Account is one ledger account of a shop.

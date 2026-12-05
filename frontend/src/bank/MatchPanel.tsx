@@ -12,7 +12,7 @@ import { listInvoices } from '../invoices/api'
 import { listIncoming } from '../incoming/api'
 import { parseMinor } from '../invoices/numbers'
 import {
-  createTransaction, getMatches, getPayout, getSuggestions, linkTransaction, matchBatch, unlinkAllocation, unlinkPayment,
+  bookPayout, getMatches, getPayout, getSuggestions, linkTransaction, matchBatch, unlinkAllocation, unlinkPayment,
 } from './api'
 import type { BankAccount, DocumentSuggestion, LinkInput, Matches, Payout, Suggestions } from './types'
 import { amountText, input, primary, secondary } from './ui'
@@ -67,7 +67,8 @@ export function MatchPanel({ token, transactionId, accounts, onClose, onNext, on
   const [found, setFound] = useState<Found[] | null>(null)
   const [provider, setProvider] = useState('')
   const [payout, setPayout] = useState<Payout | null>(null)
-  const [feeCategory, setFeeCategory] = useState('')
+  // The fee as typed; it starts as the estimate, and is sent only once changed.
+  const [fee, setFee] = useState('')
 
   const load = useCallback(async () => {
     setError('')
@@ -160,23 +161,28 @@ export function MatchPanel({ token, transactionId, accounts, onClose, onNext, on
     setProvider(id)
     setPayout(null)
     try {
-      setPayout(await getPayout(token, transactionId, id))
+      const p = await getPayout(token, transactionId, id)
+      setPayout(p)
+      setFee(amountText(p.fee_minor))
     } catch (e) {
       setError(apiErrorText(e) ?? t('match.failed'))
     }
   }
 
-  // The provider kept a fee: it goes off the provider's balance, booked on
-  // the chosen category, so what it holds comes out even.
-  async function recordFee() {
-    if (!payout || !tx || !feeCategory || payout.fee_minor <= 0) return
-    await act(async () => {
-      const fee = await createTransaction(token, provider, {
-        booking_date: tx.booking_date, amount_minor: -payout.fee_minor, counterparty_name: accountName(provider),
-        counterparty_iban: '', description: t('match.payout.feeDescription'),
-      })
-      await linkTransaction(token, fee.id, { ledger_account_id: feeCategory })
-    })
+  // The fee typed in, in cents; null while it is still the estimate (or
+  // unreadable, which the button refuses).
+  const feeChanged = payout !== null && fee.trim() !== amountText(payout.fee_minor)
+  const parsedFee = feeChanged ? parseMinor(fee.trim() === '' ? '0' : fee) : null
+  const feeInvalid = feeChanged && (parsedFee === null || parsedFee < 0)
+  const typedFee = feeChanged && !feeInvalid ? parsedFee : null
+  const shownFee = typedFee ?? payout?.fee_minor ?? 0
+  const net = tx?.amount_minor ?? 0
+
+  // Books the payout: the net moves from the provider account, and the fee
+  // it kept goes off its balance onto the payment fees account.
+  async function bookAsPayout() {
+    if (!payout || feeInvalid) return
+    await act(async () => (await bookPayout(token, transactionId, { provider_account_id: provider, fee_minor: typedFee })).matches)
   }
 
   // Keys work wherever the focus is, except while typing in a field.
@@ -413,26 +419,25 @@ export function MatchPanel({ token, transactionId, accounts, onClose, onNext, on
                               ))}
                             </ul>
                           )}
-                        <dl className="grid grid-cols-[1fr_auto] gap-x-4">
-                          <dt className="text-ink-4">{t('match.payout.gross')}</dt><dd className="text-right tabular-nums"><Money minor={payout.gross_minor} currency={tx.currency} /></dd>
-                          <dt className="text-ink-4">{t('match.payout.fee')}</dt><dd className="text-right tabular-nums"><Money minor={payout.fee_minor} currency={tx.currency} /></dd>
+                        <dl className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1">
+                          <dt className="text-ink-4">{t('match.payout.gross')}</dt>
+                          <dd className="text-right tabular-nums"><Money minor={net + shownFee} currency={tx.currency} /></dd>
+                          <dt><label htmlFor="payout-fee" className="text-ink-4">{t('match.payout.fee')}</label></dt>
+                          <dd className="text-right">
+                            <input id="payout-fee" value={fee} onChange={e => setFee(e.target.value)} inputMode="decimal"
+                              aria-invalid={feeInvalid || undefined} className={`${input} w-28 text-right tabular-nums`} />
+                          </dd>
+                          <dt className="text-ink-4">{t('match.payout.net')}</dt>
+                          <dd className="text-right tabular-nums font-medium"><Money minor={net} currency={tx.currency} /></dd>
                         </dl>
-                        <div className="flex flex-wrap gap-2">
-                          <button type="button" disabled={busy} className={primary} onClick={() => { void link({ counter_account_id: provider }) }}>
-                            {t('match.payout.link')}
-                          </button>
-                          {payout.fee_minor > 0 && (
-                            <>
-                              <select value={feeCategory} onChange={e => setFeeCategory(e.target.value)} aria-label={t('match.payout.feeCategory')} className={`${input} w-auto flex-1`}>
-                                <option value="">{t('match.payout.feeCategory')}</option>
-                                {ledger.filter(l => OUT_TYPES.has(l.type)).map(c => <option key={c.id} value={c.id}>{c.code} {c.name}</option>)}
-                              </select>
-                              <button type="button" disabled={busy || !feeCategory} className={secondary} onClick={() => { void recordFee() }}>
-                                {t('match.payout.recordFee')}
-                              </button>
-                            </>
-                          )}
-                        </div>
+                        <p className="text-ink-4">
+                          {typedFee !== null
+                            ? t('match.payout.detailTyped')
+                            : payout.fee_detail === 'estimated' ? t('match.payout.detailEstimated') : t('match.payout.detailUnknown')}
+                        </p>
+                        <button type="button" disabled={busy || feeInvalid} className={primary} onClick={() => { void bookAsPayout() }}>
+                          {t('match.payout.book')}
+                        </button>
                       </div>
                     )}
                   </section>

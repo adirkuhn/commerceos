@@ -65,6 +65,9 @@ type Payout struct {
 	// FeeMinor is the gross the orders came to less what was paid out;
 	// what the provider likely kept.
 	FeeMinor int64
+	// Detail says whether FeeMinor is an estimate or there is no fee
+	// detail (no orders explain the payout).
+	Detail banking.FeeDetail
 }
 
 // suggestionsShown bounds the document suggestions.
@@ -560,8 +563,12 @@ type UnlinkInput struct {
 func (s *Service) Unlink(ctx context.Context, transactionID string, in UnlinkInput) (*Matches, error) {
 	var out *Matches
 	err := s.run(ctx, "unlinkBankTransaction", func(ctx context.Context) error {
-		if _, err := s.match.LockTransaction(ctx, transactionID); err != nil {
+		t, err := s.match.LockTransaction(ctx, transactionID)
+		if err != nil {
 			return err
+		}
+		if t.PayoutOf != nil {
+			return banking.ErrPayoutFeePart
 		}
 		target, amount := "", int64(0)
 		if in.AllocationID != "" {
@@ -582,6 +589,11 @@ func (s *Service) Unlink(ctx context.Context, transactionID string, in UnlinkInp
 			}
 			if err := s.match.DeleteAllocation(ctx, transactionID, in.AllocationID); err != nil {
 				return err
+			}
+			if target == "transfer" {
+				if err := s.dropPayoutFee(ctx, transactionID); err != nil {
+					return err
+				}
 			}
 		} else {
 			pays, err := s.match.Payments(ctx, transactionID)
@@ -620,7 +632,6 @@ func (s *Service) Unlink(ctx context.Context, transactionID string, in UnlinkInp
 		}); err != nil {
 			return err
 		}
-		var err error
 		out, err = s.matches(ctx, transactionID)
 		return err
 	})
@@ -636,27 +647,14 @@ func (s *Service) GetPayout(ctx context.Context, transactionID, providerAccountI
 		if err != nil {
 			return err
 		}
-		p, err := s.repo.GetAccount(ctx, providerAccountID)
+		po, _, err := s.payoutOrders(ctx, t, providerAccountID)
 		if err != nil {
 			return err
 		}
-		if p.Kind != banking.KindPaymentProvider {
-			return banking.ErrInvalidProvider
-		}
-		from, err := s.match.LastPayoutBefore(ctx, p.ID, t.ID, t.BookingDate)
-		if err != nil {
-			return err
-		}
-		orders, err := s.match.ProviderOrders(ctx, p.Account, from, t.BookingDate)
-		if err != nil {
-			return err
-		}
-		out = &Payout{From: from, To: t.BookingDate, Orders: orders}
-		for _, o := range orders {
-			out.GrossMinor += o.TotalMinor
-		}
-		if fee := out.GrossMinor - t.AmountMinor; fee > 0 && t.AmountMinor > 0 {
-			out.FeeMinor = fee
+		out = po
+		out.Detail = banking.FeeUnknown
+		if split, err := banking.SplitPayout(po.GrossMinor, len(po.Orders), t.AmountMinor, nil); err == nil {
+			out.FeeMinor, out.Detail = split.FeeMinor, split.Detail
 		}
 		return nil
 	})

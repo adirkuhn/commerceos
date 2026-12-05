@@ -185,6 +185,9 @@ type Transaction struct {
 	// DedupeKey finds a row a statement already brought in; "" for one
 	// typed in by hand.
 	DedupeKey string
+	// PayoutOf is, on a fee a payment provider kept, the payout (a bank
+	// transaction) it was booked with; nil on any other transaction.
+	PayoutOf *string
 	// LinkedMinor is how much of the amount is matched (with its sign),
 	// worked out from the payments and allocations that point at it.
 	LinkedMinor int64

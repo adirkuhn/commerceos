@@ -352,6 +352,38 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /bank-transactions/{id}/payout-booking:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: bookBankPayout
+      summary: Book money coming in as a payout from a payment provider, split into gross, fee and net
+      description: >
+        The net amount (the whole transaction) moves from the provider
+        account. The fee the provider kept -- typed in as fee_minor, or
+        estimated as the orders' gross less the payout when fee_minor is
+        null -- is booked as a transaction on the provider account, dated
+        the payout's day, on the account with the payment fees role. With
+        no orders and no fee typed in, only the net is booked (fee_detail
+        unknown). Undoing the payout's match removes its fee. 409
+        BANK_PAYOUT_ALREADY_BOOKED; 422 BANK_PAYOUT_NOT_INCOMING,
+        BANK_PAYOUT_FEE, BANK_PAYOUT_FEE_ACCOUNT_MISSING,
+        BANK_ACCOUNT_INVALID_PROVIDER.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankPayoutBookingInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankPayoutBookingResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /bank-paid-links:
     get:
       operationId: listBankPaidLinks
@@ -881,7 +913,7 @@ components:
           required: [booking_date, amount_minor, counterparty_name, counterparty_iban, description]
     BankTransaction:
       type: object
-      required: [id, account_id, booking_date, value_date, amount_minor, currency, counterparty_name, counterparty_iban, description, bank_reference, source, import_id, linked_minor, state, created_at]
+      required: [id, account_id, booking_date, value_date, amount_minor, currency, counterparty_name, counterparty_iban, description, bank_reference, source, import_id, payout_of, linked_minor, state, created_at]
       properties:
         id: { type: string }
         account_id: { type: string }
@@ -895,6 +927,7 @@ components:
         bank_reference: { type: string }
         source: { $ref: '#/components/schemas/Source' }
         import_id: { type: string, nullable: true }
+        payout_of: { type: string, nullable: true, description: "on the fee a payment provider kept: the payout transaction it was booked with; undo that payout's match to remove it" }
         linked_minor: { type: integer, format: int64, description: "how much is matched, with the amount's sign" }
         state: { $ref: '#/components/schemas/MatchState' }
         created_at: { type: string, format: date-time }
@@ -1202,7 +1235,7 @@ components:
         currency: { type: string }
     BankPayout:
       type: object
-      required: [from, to, orders, gross_minor, fee_minor]
+      required: [from, to, orders, gross_minor, fee_minor, fee_detail]
       properties:
         from: { type: string, format: date, nullable: true, description: the previous payout's date; orders after it count }
         to: { type: string, format: date }
@@ -1211,6 +1244,39 @@ components:
           items: { $ref: '#/components/schemas/BankProviderOrder' }
         gross_minor: { type: integer, format: int64 }
         fee_minor: { type: integer, format: int64, description: the orders' gross less the payout; what the provider likely kept }
+        fee_detail: { $ref: '#/components/schemas/BankFeeDetail' }
+    BankFeeDetail:
+      type: string
+      enum: [estimated, typed, unknown]
+      description: >
+        estimated: the orders paid through the provider less the payout;
+        typed: read off the provider's statement; unknown: no orders explain
+        the payout, so only the net amount is booked.
+    BankPayoutBookingInput:
+      type: object
+      required: [provider_account_id, fee_minor]
+      properties:
+        provider_account_id: { type: string, description: the payment provider account the payout comes from }
+        fee_minor: { type: integer, format: int64, minimum: 0, nullable: true, description: "the fee the provider kept, from its statement; null estimates it from the orders" }
+    BankPayoutSplit:
+      type: object
+      required: [gross_minor, fee_minor, net_minor, fee_detail]
+      properties:
+        gross_minor: { type: integer, format: int64 }
+        fee_minor: { type: integer, format: int64 }
+        net_minor: { type: integer, format: int64 }
+        fee_detail: { $ref: '#/components/schemas/BankFeeDetail' }
+    BankPayoutBooking:
+      type: object
+      required: [split, matches]
+      properties:
+        split: { $ref: '#/components/schemas/BankPayoutSplit' }
+        matches: { $ref: '#/components/schemas/BankMatches' }
+    BankPayoutBookingResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/BankPayoutBooking' }
     BankPayoutResponse:
       type: object
       required: [data]

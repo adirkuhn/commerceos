@@ -13,7 +13,7 @@ export function bankTransaction(over: Partial<BankTransaction> = {}): BankTransa
   return {
     id: 'tx-1', account_id: 'acc-1', booking_date: '2026-11-03', value_date: null, amount_minor: 2500, currency: 'EUR',
     counterparty_name: 'Example Client B.V.', counterparty_iban: 'NL02RABO0123456789', description: 'Invoice 2026-0001',
-    bank_reference: '', source: 'file', import_id: 'imp-1', linked_minor: 0, state: 'unmatched', created_at: '2026-11-03T10:00:00Z',
+    bank_reference: '', source: 'file', import_id: 'imp-1', payout_of: null, linked_minor: 0, state: 'unmatched', created_at: '2026-11-03T10:00:00Z',
     ...over,
   }
 }

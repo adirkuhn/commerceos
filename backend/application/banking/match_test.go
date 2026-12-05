@@ -25,6 +25,8 @@ type memMatch struct {
 	payTx    map[string]string                // payment id -> transaction
 	ibans    map[string]string
 	orders   []banking.ProviderOrder
+	// feeAccount is the payment fees role's account, "" for none.
+	feeAccount string
 }
 
 func (m *memMatch) bump(txID string, by int64) {
@@ -133,6 +135,17 @@ func (m *memMatch) ProviderOrders(context.Context, banking.Account, *time.Time, 
 }
 
 func (m *memMatch) LastPayoutBefore(context.Context, string, string, time.Time) (*time.Time, error) {
+	return nil, nil
+}
+
+func (m *memMatch) PaymentFeesAccount(context.Context) (string, error) { return m.feeAccount, nil }
+
+func (m *memMatch) PayoutFee(_ context.Context, payoutID string) (*banking.Transaction, error) {
+	for _, t := range m.repo.txs {
+		if t.PayoutOf != nil && *t.PayoutOf == payoutID {
+			return &t, nil
+		}
+	}
 	return nil, nil
 }
 

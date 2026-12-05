@@ -19,6 +19,7 @@ type matchService interface {
 	Link(ctx context.Context, transactionID string, in appbanking.LinkInput) (*appbanking.Matches, error)
 	Unlink(ctx context.Context, transactionID string, in appbanking.UnlinkInput) (*appbanking.Matches, error)
 	GetPayout(ctx context.Context, transactionID, providerAccountID string) (*appbanking.Payout, error)
+	BookPayout(ctx context.Context, transactionID string, in appbanking.PayoutInput) (*appbanking.PayoutResult, error)
 	PaidLinks(ctx context.Context, paymentIDs []string) ([]banking.PaidLink, error)
 	ListRules(ctx context.Context) ([]banking.Rule, error)
 	CreateRule(ctx context.Context, in banking.RuleInput) (*banking.Rule, error)
@@ -34,10 +35,18 @@ func (h *Handler) matches(c *gin.Context, m *appbanking.Matches, err error) {
 		fail(c, err)
 		return
 	}
-	cur, err := h.currencies(c.Request.Context())
+	out, err := h.matchesDTO(c.Request.Context(), m)
 	if err != nil {
 		fail(c, err)
 		return
+	}
+	c.JSON(http.StatusOK, genbank.BankMatchesResponse{Data: out})
+}
+
+func (h *Handler) matchesDTO(ctx context.Context, m *appbanking.Matches) (genbank.BankMatches, error) {
+	cur, err := h.currencies(ctx)
+	if err != nil {
+		return genbank.BankMatches{}, err
 	}
 	out := genbank.BankMatches{Transaction: toTransaction(m.Transaction, cur[m.Transaction.AccountID]),
 		Payments: make([]genbank.BankLinkedPayment, len(m.Payments)), Allocations: make([]genbank.BankAllocation, len(m.Allocations))}
@@ -49,7 +58,7 @@ func (h *Handler) matches(c *gin.Context, m *appbanking.Matches, err error) {
 		out.Allocations[i] = genbank.BankAllocation{Id: a.ID, AmountMinor: a.AmountMinor, LedgerAccountId: a.LedgerAccountID,
 			CounterAccountId: a.CounterAccountID, Note: a.Note, Via: genbank.LinkVia(a.Via), RuleId: a.RuleID, CreatedAt: a.CreatedAt}
 	}
-	c.JSON(http.StatusOK, genbank.BankMatchesResponse{Data: out})
+	return out, nil
 }
 
 func (h *Handler) GetBankMatches(c *gin.Context, id string) {
@@ -125,11 +134,30 @@ func (h *Handler) GetBankPayout(c *gin.Context, id string, p genbank.GetBankPayo
 		return
 	}
 	out := genbank.BankPayout{From: date(po.From), To: openapi_types.Date{Time: po.To}, GrossMinor: po.GrossMinor,
-		FeeMinor: po.FeeMinor, Orders: make([]genbank.BankProviderOrder, len(po.Orders))}
+		FeeMinor: po.FeeMinor, FeeDetail: genbank.BankFeeDetail(po.Detail), Orders: make([]genbank.BankProviderOrder, len(po.Orders))}
 	for i, o := range po.Orders {
 		out.Orders[i] = genbank.BankProviderOrder{OrderId: o.OrderID, Number: o.Number, PaidAt: o.PaidAt, TotalMinor: o.TotalMinor, Currency: o.Currency}
 	}
 	c.JSON(http.StatusOK, genbank.BankPayoutResponse{Data: out})
+}
+
+func (h *Handler) BookBankPayout(c *gin.Context, id string) {
+	var body genbank.BankPayoutBookingInput
+	if !bind(c, &body) {
+		return
+	}
+	r, err := h.match.BookPayout(c.Request.Context(), id, appbanking.PayoutInput{ProviderAccountID: body.ProviderAccountId, FeeMinor: body.FeeMinor})
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	m, err := h.matchesDTO(c.Request.Context(), r.Matches)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, genbank.BankPayoutBookingResponse{Data: genbank.BankPayoutBooking{Matches: m, Split: genbank.BankPayoutSplit{
+		GrossMinor: r.Split.GrossMinor, FeeMinor: r.Split.FeeMinor, NetMinor: r.Split.NetMinor, FeeDetail: genbank.BankFeeDetail(r.Split.Detail)}}})
 }
 
 func (h *Handler) ListBankPaidLinks(c *gin.Context, p genbank.ListBankPaidLinksParams) {

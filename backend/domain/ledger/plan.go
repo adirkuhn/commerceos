@@ -37,6 +37,7 @@ var requiredAccounts = []required{
 	{RoleResult, "BEivOreRvh", "0900", text{"Result for the year", "Resultaat boekjaar", "Resultado do exercício"}, Equity},
 	{RoleSales, "WOmzNohOlh", "8000", text{"Sales", "Omzet", "Vendas"}, Revenue},
 	{RoleExchangeResult, "WFbeWisWis", "4950", text{"Exchange differences", "Koersverschillen", "Variação cambial"}, FinancialIncome},
+	{RolePaymentFees, "WBedAdlBan", "4960", text{"Payment fees", "Betaalkosten", "Tarifas de pagamento"}, Expenses},
 }
 
 // Roles lists every role a chart has an account for.

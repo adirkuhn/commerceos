@@ -49,6 +49,7 @@ type bankTransactionModel struct {
 	Source           string
 	ImportID         *string `gorm:"type:uuid"`
 	DedupeKey        string
+	PayoutOf         *string `gorm:"type:uuid"`
 	// LinkedMinor is read only: linkedSQL works it out.
 	LinkedMinor int64 `gorm:"->;column:linked_minor"`
 	CreatedAt   time.Time
@@ -605,13 +606,13 @@ func accountFromModel(m financialAccountModel) banking.Account {
 func transactionToModel(t *banking.Transaction) bankTransactionModel {
 	return bankTransactionModel{ID: t.ID, TenantID: t.TenantID, AccountID: t.AccountID, BookingDate: t.BookingDate, ValueDate: t.ValueDate,
 		AmountMinor: t.AmountMinor, CounterpartyName: t.CounterpartyName, CounterpartyIBAN: t.CounterpartyIBAN, Description: t.Description,
-		BankReference: t.BankReference, Source: string(t.Source), ImportID: t.ImportID, DedupeKey: t.DedupeKey,
+		BankReference: t.BankReference, Source: string(t.Source), ImportID: t.ImportID, DedupeKey: t.DedupeKey, PayoutOf: t.PayoutOf,
 		CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt}
 }
 
 func transactionFromModel(m bankTransactionModel) banking.Transaction {
 	return banking.Transaction{ID: m.ID, TenantID: m.TenantID, AccountID: m.AccountID, BookingDate: m.BookingDate, ValueDate: m.ValueDate,
 		AmountMinor: m.AmountMinor, CounterpartyName: m.CounterpartyName, CounterpartyIBAN: m.CounterpartyIBAN, Description: m.Description,
-		BankReference: m.BankReference, Source: banking.Source(m.Source), ImportID: m.ImportID, DedupeKey: m.DedupeKey, LinkedMinor: m.LinkedMinor,
+		BankReference: m.BankReference, Source: banking.Source(m.Source), ImportID: m.ImportID, DedupeKey: m.DedupeKey, PayoutOf: m.PayoutOf, LinkedMinor: m.LinkedMinor,
 		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt}
 }

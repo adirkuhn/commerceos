@@ -222,12 +222,13 @@
       "window": "Orders paid from {{from}} up to {{to}}",
       "windowFirst": "Orders paid up to {{to}}",
       "noOrders": "No orders paid through it in this period.",
-      "gross": "Orders together",
+      "gross": "Gross, before fees",
       "fee": "Kept by the provider",
-      "link": "Match as payout",
-      "feeCategory": "Book the fee on…",
-      "recordFee": "Record the fee",
-      "feeDescription": "Provider fee"
+      "net": "Paid out to the bank",
+      "book": "Book payout",
+      "detailEstimated": "Estimated: the orders less what was paid out. Correct it from the provider's statement if it differs.",
+      "detailTyped": "The fee as you typed it from the provider's statement.",
+      "detailUnknown": "No fee detail: no orders explain this payout, so only the net amount is booked. Type the fee from the provider's statement to book it too."
     },
     "keys": "Keys: 1–9 match a suggestion · n next · Esc close",
     "refund": "refund",
