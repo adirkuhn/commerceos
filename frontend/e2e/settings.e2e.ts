@@ -9,7 +9,10 @@ test.beforeEach(async ({ request, token }) => {
 })
 
 // The tests save the shop's real company profile and notification settings:
-// put both back as they were, also when a test fails.
+// put both back as they were, also when a test fails. They run one after
+// the other: run side by side, one test could read what the other just
+// saved and put that back instead of the shop's own profile.
+test.describe.configure({ mode: 'serial' })
 let restore: (() => Promise<void>)[] = []
 test.beforeEach(async ({ request }) => {
   restore = [await keepSetting(request, '/settings/company-profile'), await keepSetting(request, '/settings/notification-preferences')]
