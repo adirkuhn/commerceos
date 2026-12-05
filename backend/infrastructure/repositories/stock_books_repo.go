@@ -198,7 +198,7 @@ func (r *StockBooksRepo) DeliveryReceipt(ctx context.Context, deliveryID, docume
 }
 
 type onHandRow struct {
-	SKUID    string
+	SKUID    string `gorm:"column:sku_id"`
 	SKUCode  string
 	Name     string
 	Quantity int64
