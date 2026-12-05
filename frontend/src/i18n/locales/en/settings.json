@@ -306,7 +306,10 @@
     "sendersKeywords": "trading names, sender, brand, logo, reply-to, IBAN, address, other company name",
     "lookups": "Lookups",
     "lookupsText": "Check VAT numbers (VIES) and find businesses in KVK",
-    "lookupsKeywords": "VIES, KVK, chamber of commerce, VAT number check, validate, API key, company search, address lookup"
+    "lookupsKeywords": "VIES, KVK, chamber of commerce, VAT number check, validate, API key, company search, address lookup",
+    "customFields": "Custom fields",
+    "customFieldsText": "Your own extra fields on contacts and documents",
+    "customFieldsKeywords": "custom fields, extra fields, own fields, PO number, cost centre, required, PDF"
   },
   "security": {
     "open": "Open lm2",

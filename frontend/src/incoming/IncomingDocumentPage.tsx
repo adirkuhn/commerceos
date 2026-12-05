@@ -27,6 +27,7 @@ import { IncomingFilePreview } from './IncomingFilePreview'
 import { IncomingLines, lineDraftFrom, type LineDraft } from './IncomingLines'
 import { IncomingPayments } from './IncomingPayments'
 import { IncomingDelivery } from './IncomingDelivery'
+import { CustomFieldsPanel } from '../customfields/CustomFieldsPanel'
 import { BookedAs } from '../journal/BookedAs'
 import { IncomingStateBadge } from './IncomingStateBadge'
 import { KINDS, type IncomingDocument, type IncomingDuplicate, type IncomingInput, type IncomingKind, type ReadingMark } from './types'
@@ -402,6 +403,7 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
                 onChange={deliveryId => setDoc(cur => cur && { ...cur, delivery_id: deliveryId })} />
             )}
           </div>
+          <CustomFieldsPanel token={token} entity="incoming_document" entityId={doc.id} fixed={!draft} />
           {payable && (
             <>
               {(linesMark || categoriesMark) && (

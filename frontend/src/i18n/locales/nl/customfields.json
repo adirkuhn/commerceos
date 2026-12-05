@@ -1,0 +1,74 @@
+{
+  "section": {
+    "subtitle": "Je eigen extra velden op klanten, leveranciers en documenten. Gearchiveerde velden verdwijnen uit formulieren en pdf's; wat ingevuld is blijft.",
+    "readOnly": "Alleen eigenaren en beheerders wijzigen eigen velden.",
+    "add": "Veld toevoegen",
+    "loading": "Eigen velden laden…",
+    "loadFailed": "De eigen velden konden niet worden geladen.",
+    "failed": "Dat lukte niet. Probeer het opnieuw.",
+    "empty": "Nog geen velden op {{entity}}.",
+    "archived": "Gearchiveerd",
+    "moveUp": "{{name}} omhoog",
+    "moveDown": "{{name}} omlaag",
+    "edit": "Bewerken",
+    "archive": "Archiveren",
+    "restore": "Terugzetten",
+    "required": "Verplicht",
+    "onPdf": "Op pdf"
+  },
+  "entities": {
+    "customer": "Klanten",
+    "supplier": "Leveranciers",
+    "quote": "Offertes",
+    "sales_order": "Verkooporders",
+    "invoice": "Facturen",
+    "incoming_document": "Inkomende documenten"
+  },
+  "types": {
+    "text": "Tekst",
+    "long_text": "Lange tekst",
+    "number": "Getal",
+    "date": "Datum",
+    "boolean": "Ja / nee",
+    "select": "Keuze",
+    "url": "Webadres",
+    "email": "E-mailadres"
+  },
+  "editor": {
+    "newTitle": "Nieuw veld op {{entity}}",
+    "editTitle": "{{name}} bewerken",
+    "labels": "Naam",
+    "labelIn": "Naam in het {{language}}",
+    "languages": {
+      "en": "Engels",
+      "nl": "Nederlands",
+      "pt-BR": "Portugees"
+    },
+    "key": "Sleutel",
+    "keyHint": "Gebruikt in de API en exports. Kleine letters, cijfers en _; kan later niet meer veranderen.",
+    "type": "Type",
+    "typeFixed": "Dit veld is al ingevuld, dus het type blijft.",
+    "options": "Opties",
+    "optionLabel": "Optie {{n}}",
+    "addOption": "Optie toevoegen",
+    "removeOption": "Optie {{n}} verwijderen",
+    "required": "Verplicht voordat een document wordt uitgegeven, definitief gemaakt of geboekt",
+    "showOnPdf": "Op de pdf afdrukken",
+    "save": "Veld opslaan",
+    "saving": "Opslaan…",
+    "cancel": "Annuleren"
+  },
+  "panel": {
+    "title": "Eigen velden",
+    "manage": "Velden beheren",
+    "fixed": "Dit document is uitgegeven, definitief of geboekt, dus deze blijven zoals ze zijn.",
+    "required": "verplicht",
+    "yes": "Ja",
+    "no": "Nee",
+    "none": "—",
+    "choose": "Kies…",
+    "saving": "Opslaan…",
+    "saved": "Opgeslagen",
+    "failed": "Niet opgeslagen"
+  }
+}

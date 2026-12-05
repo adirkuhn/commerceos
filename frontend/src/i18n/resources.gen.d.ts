@@ -8,6 +8,7 @@ import type ns_collections from './locales/en/collections.json'
 import type ns_common from './locales/en/common.json'
 import type ns_coupons from './locales/en/coupons.json'
 import type ns_customers from './locales/en/customers.json'
+import type ns_customfields from './locales/en/customfields.json'
 import type ns_dashboard from './locales/en/dashboard.json'
 import type ns_documents from './locales/en/documents.json'
 import type ns_entities from './locales/en/entities.json'
@@ -62,6 +63,7 @@ declare module 'i18next' {
       common: typeof ns_common
       coupons: typeof ns_coupons
       customers: typeof ns_customers
+      customfields: typeof ns_customfields
       dashboard: typeof ns_dashboard
       documents: typeof ns_documents
       entities: typeof ns_entities

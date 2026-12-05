@@ -32,6 +32,7 @@ import { MenuButton, type MenuItem } from '../components/common/MenuButton'
 import { useConfirm } from '../components/common/useConfirm'
 import { LayoutPicker } from '../layouts/LayoutPicker'
 import { SenderPicker } from '../senders/SenderPicker'
+import { CustomFieldsPanel } from '../customfields/CustomFieldsPanel'
 import { setQuoteSender } from '../senders/api'
 import { useAutosave } from '../documents/useAutosave'
 import { SaveStatus } from '../documents/SaveStatus'
@@ -452,6 +453,7 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
                   setDoc(await setQuoteSender(token, doc.id, id) as SavedQuote)
                 }} />
             </RailSection>
+            {doc && <CustomFieldsPanel token={token} entity="quote" entityId={doc.id} fixed={!isDraft} rail />}
             <RailSection title={t('sheet.pricing')}>
               <DiscountField value={discountRaw ?? ''} onChange={setDiscount} />
               <button onClick={quote.clear} disabled={quote.lines.length === 0} className={action}>

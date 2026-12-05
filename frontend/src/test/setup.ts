@@ -51,6 +51,10 @@ vi.mock('../setup/useSetupChecklist', () => ({
 }))
 vi.mock('../setup/TimezoneBanner', () => ({ TimezoneBanner: () => null }))
 
+// Custom fields load on their own on every record page: quiet in every
+// test unless the test unmocks them (customfields/__tests__).
+vi.mock('../customfields/CustomFieldsPanel', () => ({ CustomFieldsPanel: () => null, MyCustomFieldsPanel: () => null }))
+
 // Unit and component tests must never reach the network: a real request is
 // slow, flaky and depends on whatever answers at VITE_API_BASE_URL. Any fetch
 // a test did not mock (vi.mock of the api module, or vi.stubGlobal('fetch'))

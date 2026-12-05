@@ -26,7 +26,7 @@ describe('SettingsNav', () => {
   })
 
   it('leaves out hidden sections and groups left empty', () => {
-    setup(id => !['chart', 'email-in', 'bank-connections', 'moneybird-import'].includes(id))
+    setup(id => !['chart', 'email-in', 'bank-connections', 'moneybird-import', 'custom-fields'].includes(id))
     expect(screen.queryByRole('group', { name: 'Data & import' })).toBeNull()
     expect(screen.queryByRole('button', { name: /Chart of accounts/ })).toBeNull()
     expect(within(screen.getByRole('group', { name: 'Financial' })).getByRole('button', { name: /VAT/ })).toBeTruthy()

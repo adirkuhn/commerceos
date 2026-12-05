@@ -8,6 +8,7 @@ import { LIST_TOOLBAR, LIST_TOOLBAR_ACTION, LIST_TOOLBAR_INLINE, LIST_TOOLBAR_LE
 import { useSuppliers } from '../suppliers/hooks/useSuppliers'
 import type { Supplier, SupplierInput, SupplierStatus } from '../suppliers/types'
 import { SupplierDetailsFields } from '../suppliers/details/SupplierDetailsFields'
+import { CustomFieldsPanel } from '../customfields/CustomFieldsPanel'
 import { detailsOf } from '../suppliers/details/details'
 import { useQueryPage, useQueryString } from '../routing/useQueryState'
 import { useRoutedEditor, NEW_RECORD } from '../routing/useRoutedEditor'
@@ -388,6 +389,7 @@ function SupplierEditPage({ supplier, onCreate, onUpdate, onClose }: SupplierEdi
             </div>
             <SupplierDetailsFields value={details} onChange={setDetails} />
           </form>
+          {supplier && <CustomFieldsPanel token={token ?? ''} entity="supplier" entityId={supplier.id} className="mt-6" />}
         </div>
       </div>
     </div>

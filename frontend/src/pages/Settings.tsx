@@ -25,6 +25,7 @@ import { ChartSection } from '../bookkeeping/ChartSection'
 import { BookkeepingSettingsSection } from '../bookkeeping/settings/BookkeepingSettingsSection'
 import { DocumentLayoutsSection } from '../layouts/DocumentLayoutsSection'
 import { SenderIdentitiesSection } from '../senders/SenderIdentitiesSection'
+import { CustomFieldsSection } from '../customfields/CustomFieldsSection'
 import { WorkflowsSection } from '../workflows/WorkflowsSection'
 import { EmailInSection } from '../incoming/EmailInSection'
 import { BankConnectionSettingsSection } from '../bank/BankConnectionSettingsSection'
@@ -96,6 +97,7 @@ export default function Settings() {
 
         {activeSection === 'bank-connections' && <BankConnectionSettingsSection />}
         {activeSection === 'lookups' && <LookupSettingsSection />}
+        {activeSection === 'custom-fields' && <CustomFieldsSection />}
         {activeSection === 'moneybird-import' && <MoneybirdImportSection />}
 
         {activeSection === 'appearance' && <AppearanceSection />}

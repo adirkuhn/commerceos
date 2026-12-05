@@ -36,6 +36,7 @@ import { BolConfirmationCard } from './BolConfirmationCard'
 import { OrderInvoiceButton } from '../invoices/OrderInvoiceButton'
 import { OrderDocumentMenus, OrderSends } from './OrderDocumentMenus'
 import { OrderLayoutCard } from './OrderLayoutCard'
+import { CustomFieldsPanel } from '../customfields/CustomFieldsPanel'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { apiErrorText } from '../api/apiErrorText'
 import { channelLabel } from '../dashboard/widgets'
@@ -336,6 +337,8 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
                 <OrderPaymentCard order={detail.sales_order} />
                 <SalesOrderPaymentsCard payments={detail.payments ?? []} currency={detail.sales_order.currency_code} />
                 <OrderLayoutCard token={token ?? ''} order={detail.sales_order} />
+                <CustomFieldsPanel token={token ?? ''} entity="sales_order" entityId={detail.sales_order.id}
+                  className="rounded-lg border border-line bg-raised shadow-panel p-4" />
                 <OrderSends token={token ?? ''} orderId={detail.sales_order.id} version={String(sendsVersion)} />
                 <div className="rounded-lg border border-line bg-raised shadow-panel p-4 space-y-2 text-xs">
                   <div className="flex items-center justify-between">

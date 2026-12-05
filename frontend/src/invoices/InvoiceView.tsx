@@ -10,6 +10,7 @@ import { formatRate } from '../bookkeeping/format'
 import { creditInvoice, externalOriginal, invoicePdf, invoiceUbl, setInvoiceLayout } from './api'
 import { LayoutPicker } from '../layouts/LayoutPicker'
 import { SenderPicker } from '../senders/SenderPicker'
+import { CustomFieldsPanel } from '../customfields/CustomFieldsPanel'
 import { setInvoiceSender } from '../senders/api'
 import { openPdf, saveFile } from '../documents/pdf'
 import { defaultMail, documentMoney } from '../documents/mailText'
@@ -248,6 +249,7 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
                 emptyLabel={t('senders:picker.company')} fixed={invoice.status === 'issued'}
                 onSave={async id => { onChange(await setInvoiceSender(token, invoice.id, id) as Invoice) }} />
             </RailSection>}
+            {!external && <CustomFieldsPanel token={token} entity="invoice" entityId={invoice.id} fixed={invoice.status === 'issued'} rail />}
             {invoice.settlement && <InvoicePayments token={token} invoice={invoice} settlement={invoice.settlement} onChange={onChange} />}
             {!external && <InvoiceSends token={token} invoiceId={invoice.id} version={`${invoice.updated_at}/${sendsVersion}`} />}
             {!external && !isCreditNote && <InvoiceReminders token={token} invoice={invoice} />}

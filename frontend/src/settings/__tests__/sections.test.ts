@@ -19,7 +19,7 @@ describe('settings groups', () => {
   })
 
   it('groupSections drops hidden sections and the groups left empty', () => {
-    const shown = (id: string) => id !== 'moneybird-import'
+    const shown = (id: string) => id !== 'moneybird-import' && id !== 'custom-fields'
     const groups = groupSections(shown)
     expect(groups.find(g => g.id === 'data')).toBeUndefined()
     expect(groups.flatMap(g => g.sections)).not.toContain('moneybird-import')

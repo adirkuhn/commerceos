@@ -7,6 +7,7 @@ import { apiErrorText } from '../api/apiErrorText'
 import { CustomerIdentityFields } from './identity/CustomerIdentityFields'
 import { CustomerShippingAddresses } from './shippingAddresses/CustomerShippingAddresses'
 import { CustomerInvoicingFields } from './invoicing/CustomerInvoicingFields'
+import { MyCustomFieldsPanel } from '../customfields/CustomFieldsPanel'
 import { invoicingOf } from './invoicing/invoicing'
 import { customerName, emptyIdentity, identityComplete, identityFromCustomer, identityToInput, type IdentityDraft } from './identity/customerIdentity'
 
@@ -132,6 +133,7 @@ export function CustomerEditPage({ customer, onCreate, onUpdate, onClose }: Cust
             </div>
             <CustomerInvoicingFields value={invoicing} onChange={setInvoicing} />
           </form>
+          {customer && <MyCustomFieldsPanel entity="customer" entityId={customer.id} className="mt-6" />}
           {customer && !shipToBilling && <CustomerShippingAddresses customerId={customer.id} />}
         </div>
       </div>

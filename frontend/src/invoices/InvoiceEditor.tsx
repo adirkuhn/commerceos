@@ -16,6 +16,7 @@ import { createInvoice, deleteInvoice, invoicePdf, issueInvoice, updateInvoice }
 import { openPdf } from '../documents/pdf'
 import { LayoutPicker } from '../layouts/LayoutPicker'
 import { SenderPicker } from '../senders/SenderPicker'
+import { CustomFieldsPanel } from '../customfields/CustomFieldsPanel'
 import { setInvoiceSender } from '../senders/api'
 import { draftFrom, toInput, type DraftErrors, type DraftState } from './draft'
 import { InvoiceLinesEditor } from './InvoiceLinesEditor'
@@ -305,6 +306,7 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
                   onSaved(inv)
                 }} />
             </RailSection>
+            {saved.current && <CustomFieldsPanel token={token} entity="invoice" entityId={saved.current.id} rail />}
             <RailSection title={t('documents:pdf.open')}>
               <button type="button" onClick={onPdf} disabled={busy !== null || !saved.current}
                 className="flex items-center justify-center gap-1.5 w-full px-3 py-2 rounded-lg border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover disabled:opacity-40">

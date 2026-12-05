@@ -306,7 +306,10 @@
     "sendersKeywords": "handelsnamen, afzender, merk, logo, antwoordadres, IBAN, adres, andere bedrijfsnaam",
     "lookups": "Opzoeken",
     "lookupsText": "Btw-nummers controleren (VIES) en bedrijven zoeken in KVK",
-    "lookupsKeywords": "VIES, KVK, Kamer van Koophandel, btw-nummer controleren, valideren, API-sleutel, bedrijf zoeken, adres opzoeken"
+    "lookupsKeywords": "VIES, KVK, Kamer van Koophandel, btw-nummer controleren, valideren, API-sleutel, bedrijf zoeken, adres opzoeken",
+    "customFields": "Eigen velden",
+    "customFieldsText": "Je eigen extra velden op contacten en documenten",
+    "customFieldsKeywords": "eigen velden, extra velden, inkoopnummer, kostenplaats, verplicht, pdf"
   },
   "security": {
     "open": "lm2 openen",

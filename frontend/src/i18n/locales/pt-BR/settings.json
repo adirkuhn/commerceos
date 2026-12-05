@@ -308,7 +308,10 @@
     "sendersKeywords": "nomes comerciais, remetente, marca, logo, responder para, IBAN, endereço, outro nome da empresa",
     "lookups": "Consultas",
     "lookupsText": "Verificar números de IVA (VIES) e buscar empresas no KVK",
-    "lookupsKeywords": "VIES, KVK, câmara de comércio, verificar número de IVA, validar, chave de API, buscar empresa, buscar endereço"
+    "lookupsKeywords": "VIES, KVK, câmara de comércio, verificar número de IVA, validar, chave de API, buscar empresa, buscar endereço",
+    "customFields": "Campos personalizados",
+    "customFieldsText": "Seus próprios campos extras em contatos e documentos",
+    "customFieldsKeywords": "campos personalizados, campos extras, número do pedido, centro de custo, obrigatório, PDF"
   },
   "security": {
     "open": "Abrir lm2",

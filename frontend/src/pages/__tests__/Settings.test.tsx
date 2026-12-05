@@ -1176,7 +1176,8 @@ describe('Settings URLs (refresh + Back)', () => {
     renderAt(<Settings />, '/settings', '/settings/chart')
     expect(await screen.findByRole('heading', { name: 'Company' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Chart of accounts' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('group', { name: 'Data & import' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Import from Moneybird' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: 'Data & import' })).getByRole('button', { name: 'Custom fields' })).toBeInTheDocument()
   })
 
   it('every section keeps its own URL inside its group', async () => {
