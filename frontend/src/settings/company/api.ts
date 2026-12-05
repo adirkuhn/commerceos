@@ -17,6 +17,7 @@ const FIELD_BY_CODE: Readonly<Record<string, CompanyProfileField>> = {
   COMPANY_INVALID_COUNTRY: 'address.country',
   COMPANY_INVALID_BIC: 'bic',
   COMPANY_INVALID_WEBSITE: 'website',
+  COMPANY_INVALID_ESTABLISHMENT_NUMBER: 'establishment_number',
 }
 
 export class CompanyProfileError extends CodedApiError {

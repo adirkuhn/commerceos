@@ -12,7 +12,7 @@ const order = {
 
 const seller: CompanyProfile = {
   legal_name: 'Example Shop B.V.', trading_name: 'Example Shop', vat_number: 'NL123456789B01', chamber_of_commerce: '12345678',
-  email: 'info@example.nl', phone: '+31 20 123 4567', iban: 'NL91ABNA0417164300', bank_account_name: '', bic: '', website: '', legal_form: '', small_business_scheme: false,
+  email: 'info@example.nl', phone: '+31 20 123 4567', iban: 'NL91ABNA0417164300', bank_account_name: '', bic: '', website: '', legal_form: '', establishment_number: '', small_business_scheme: false,
   address: { street: 'Damrak', house_number: '1', postal_code: '1012 LG', city: 'Amsterdam', country: 'NL' },
   updated_at: '',
 }

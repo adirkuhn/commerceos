@@ -14,6 +14,9 @@ vi.mock('../api', () => ({
 import * as api from '../api'
 import { VatView } from '../VatView'
 
+const lookups = vi.hoisted(() => ({ vies: false, kvk: false, token: 't' }))
+vi.mock('../../../lookups/useLookupAvailability', () => ({ useLookupAvailability: () => lookups }))
+
 const ID = '11111111-1111-4111-8111-111111111111'
 
 function boxes(payable = 167): VatBoxes {
@@ -31,7 +34,10 @@ function ret(over: Partial<VatReturn> = {}): VatReturn {
   return { ...summary(), now: boxes(), can_file: true, corrections: [], ...over }
 }
 
-const icp: IcpListing = { period, lines: [{ country: 'DE', vat_number: 'DE123456789', goods: 500, services: 0 }],
+const icp: IcpListing = { period, lines: [
+  { country: 'DE', vat_number: 'DE123456789', goods: 500, services: 0, vat_check: { valid: true, checked_at: '2026-03-01T10:00:00Z' } },
+  { country: 'BE', vat_number: 'BE0123456789', goods: 20, services: 0, vat_check: null },
+],
   missing: [{ entry_id: 'e2', description: '2026-0002', amount_minor: 100 }] }
 
 function oss(over: Partial<Oss> = {}): Oss {
@@ -109,10 +115,20 @@ describe('VatView', () => {
     await waitFor(() => expect(api.fileVatCorrection).toHaveBeenCalledWith('t', ID))
   })
 
+  it('flags EU customers not checked with VIES while checks are on', async () => {
+    lookups.vies = true
+    show(ID)
+    const icpSection = await screen.findByRole('region', { name: 'EU sales listing (ICP)' })
+    expect(await within(icpSection).findByText('Not checked with VIES')).toBeInTheDocument()
+    lookups.vies = false
+  })
+
   it('lists the EU sales and flags sales without a VAT number', async () => {
     show(ID)
     const icpSection = await screen.findByRole('region', { name: 'EU sales listing (ICP)' })
     expect(within(icpSection).getByText('DE123456789')).toBeInTheDocument()
+    expect(within(icpSection).getByText('VIES: valid')).toBeInTheDocument()
+    expect(within(icpSection).queryByText('Not checked with VIES')).not.toBeInTheDocument()
     expect(within(icpSection).getByRole('alert')).toHaveTextContent('no customer VAT number')
     await userEvent.click(within(icpSection).getByRole('button', { name: /CSV/ }))
     expect(api.exportIcp).toHaveBeenCalledWith('t', ID)

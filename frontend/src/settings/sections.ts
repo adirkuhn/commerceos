@@ -3,7 +3,7 @@ import type { ModuleId } from '../modules/modules'
 // Every Settings section, by its URL segment (/settings/<id>).
 export const SECTION_IDS = [
   'company', 'senders', 'modules', 'appearance', 'integrations', 'inventory', 'fulfillment', 'shipping', 'localization',
-  'vat-codes', 'layouts', 'workflows', 'chart', 'bookkeeping', 'email-in', 'bank-connections', 'moneybird-import',
+  'vat-codes', 'layouts', 'workflows', 'chart', 'bookkeeping', 'email-in', 'bank-connections', 'lookups', 'moneybird-import',
   'pricing', 'automation', 'security', 'notifications',
 ] as const
 
@@ -23,7 +23,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
   { id: 'sales', sections: ['layouts', 'workflows', 'pricing'] },
   { id: 'financial', sections: ['vat-codes', 'chart', 'bookkeeping', 'bank-connections', 'email-in'] },
   { id: 'warehouse', sections: ['inventory', 'fulfillment', 'shipping'] },
-  { id: 'channels', sections: ['integrations', 'automation'] },
+  { id: 'channels', sections: ['integrations', 'lookups', 'automation'] },
   { id: 'data', sections: ['moneybird-import'] },
   { id: 'account', sections: ['notifications', 'security'] },
 ]

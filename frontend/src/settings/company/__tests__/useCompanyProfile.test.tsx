@@ -12,7 +12,7 @@ vi.mock('../api', async importOriginal => {
 import * as api from '../api'
 
 const saved: CompanyProfile = {
-  legal_name: 'Example Shop B.V.', trading_name: '', vat_number: '', chamber_of_commerce: '', email: '', phone: '', iban: '', bank_account_name: '', bic: '', website: '', legal_form: '', small_business_scheme: false,
+  legal_name: 'Example Shop B.V.', trading_name: '', vat_number: '', chamber_of_commerce: '', email: '', phone: '', iban: '', bank_account_name: '', bic: '', website: '', legal_form: '', establishment_number: '', small_business_scheme: false,
   address: { street: '', house_number: '', postal_code: '', city: '', country: 'NL' }, updated_at: '2026-09-24T10:00:00Z',
 }
 

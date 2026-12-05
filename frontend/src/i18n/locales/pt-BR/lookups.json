@@ -1,0 +1,62 @@
+{
+  "settings": {
+    "title": "Consultas",
+    "intro": "Verifique números de IVA da UE no VIES e encontre empresas holandesas no registro do KVK, direto dos formulários de clientes, fornecedores e da empresa. Uma consulta só acontece quando alguém clica nela e envia só o número ou o nome digitado.",
+    "loadFailed": "Não foi possível carregar as configurações de consulta.",
+    "failed": "Não foi possível alterar as configurações de consulta.",
+    "saved": "Configurações de consulta salvas.",
+    "viesTitle": "Verificação de número de IVA (VIES)",
+    "viesEnabled": "Verificar números de IVA no VIES",
+    "viesHelp": "Mostra um link Verificar ao lado dos números de IVA. A resposta fica guardada por número, e a declaração ICP mostra quais clientes foram verificados. O VIES é o serviço gratuito da Comissão Europeia; não precisa de chave.",
+    "kvkTitle": "Registro do KVK",
+    "kvkEnabled": "Encontrar empresas no registro do KVK",
+    "kvkHelp": "Mostra Buscar no KVK nos formulários de clientes, fornecedores e da empresa para preencher nome, número KVK e endereço. Precisa da sua própria chave de API do KVK; nada encontrado fica guardado até você salvar o formulário.",
+    "environment": "Ambiente do KVK",
+    "production": "Produção (o registro real)",
+    "test": "Teste (empresas fictícias do KVK)",
+    "keyTitle": "Chave de API do KVK",
+    "keyIntro": "Solicite ao KVK uma chave de API para as APIs Zoeken e Basisprofiel e cole aqui. Ela é guardada criptografada e nunca mais é mostrada.",
+    "noKey": "Nenhuma chave ainda.",
+    "keySetAt": "Chave adicionada em {{date}}.",
+    "fingerprint": "Impressão digital {{fingerprint}}",
+    "apiKey": "Chave de API",
+    "replaceKey": "Substituir a chave",
+    "saveKey": "Salvar chave",
+    "keySaved": "Chave de API do KVK salva.",
+    "testKey": "Testar chave",
+    "testing": "Testando…",
+    "keyWorks": "O KVK aceitou a chave.",
+    "removeKey": "Remover chave",
+    "removeKeyConfirm": "Remover a chave de API do KVK?",
+    "removeKeyText": "As consultas ao KVK param de funcionar até uma chave ser adicionada de novo.",
+    "keyRemoved": "Chave de API do KVK removida."
+  },
+  "vat": {
+    "check": "Verificar no VIES",
+    "checking": "Verificando…",
+    "valid": "Número de IVA válido (verificado em {{date}})",
+    "invalid": "Número de IVA inválido (verificado em {{date}})",
+    "failed": "Não foi possível verificar o número de IVA."
+  },
+  "kvk": {
+    "find": "Buscar no KVK",
+    "title": "Buscar no registro do KVK",
+    "intro": "Pesquise pelo número KVK ou pelo nome e escolha a empresa para preencher os dados.",
+    "query": "Número KVK ou nome",
+    "placeholder": "Número KVK ou nome",
+    "search": "Pesquisar",
+    "results": "Empresas encontradas",
+    "none": "Nenhuma empresa encontrada.",
+    "number": "KVK {{number}}",
+    "main": "estabelecimento principal",
+    "loading": "Carregando dados",
+    "failed": "Não foi possível pesquisar no registro do KVK.",
+    "close": "Fechar"
+  },
+  "icp": {
+    "checked": "VIES: válido",
+    "invalid": "VIES: inválido",
+    "unchecked": "Não verificado no VIES",
+    "checkedOn": "Verificado em {{date}}"
+  }
+}

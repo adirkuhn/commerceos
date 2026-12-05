@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest'
-import { afterAll, afterEach } from 'vitest'
+import { afterAll, afterEach, vi } from 'vitest'
 import { cleanup, configure } from '@testing-library/react'
 import i18next from 'i18next'
 import { initI18n } from '../i18n/i18n'
@@ -36,6 +36,13 @@ if (typeof window !== 'undefined' && typeof globalThis.Request === 'function') {
     }
   } as typeof Request
 }
+
+// Company lookups (VIES, KVK) are optional extras on many forms: off in
+// every test unless the test mocks this hook itself to switch them on.
+vi.mock('../lookups/useLookupAvailability', () => ({
+  useLookupAvailability: () => ({ vies: false, kvk: false, token: '' }),
+  forgetLookupAvailability: () => {},
+}))
 
 // Unit and component tests must never reach the network: a real request is
 // slow, flaky and depends on whatever answers at VITE_API_BASE_URL. Any fetch

@@ -28,6 +28,7 @@ import { SenderIdentitiesSection } from '../senders/SenderIdentitiesSection'
 import { WorkflowsSection } from '../workflows/WorkflowsSection'
 import { EmailInSection } from '../incoming/EmailInSection'
 import { BankConnectionSettingsSection } from '../bank/BankConnectionSettingsSection'
+import { LookupSettingsSection } from '../lookups/LookupSettingsSection'
 import { MoneybirdImportSection } from '../mbimport/MoneybirdImportSection'
 import { useModules } from '../modules/ModulesProvider'
 import { SettingsNav } from '../settings/SettingsNav'
@@ -91,6 +92,7 @@ export default function Settings() {
         {activeSection === 'email-in' && <EmailInSection />}
 
         {activeSection === 'bank-connections' && <BankConnectionSettingsSection />}
+        {activeSection === 'lookups' && <LookupSettingsSection />}
         {activeSection === 'moneybird-import' && <MoneybirdImportSection />}
 
         {activeSection === 'appearance' && <AppearanceSection />}

@@ -87,7 +87,8 @@
     "subtitle": "Je bedrijfsgegevens, vermeld als verkoper op facturen.",
     "tradingName": "Handelsnaam",
     "vatNumber": "Btw-nummer",
-    "website": "Website"
+    "website": "Website",
+    "establishmentNumber": "Vestigingsnummer"
   },
   "expiryAlert": {
     "title": "Voorraad bijna over datum",
@@ -298,7 +299,10 @@
     "bookkeepingKeywords": "grootboekrollen, gebruik van rekeningen, debiteuren, crediteuren, te betalen btw, voorbelasting, nog uit te zoeken, resultaat, boekjaar, beginmaand, btw-frequentie, maandelijks, per kwartaal, OSS, éénloketsysteem, voorraad in de boekhouding, kostprijs omzet, vaste activa, afschrijving",
     "senders": "Afzenders",
     "sendersText": "Handelsnamen waaronder je documenten uitgaan",
-    "sendersKeywords": "handelsnamen, afzender, merk, logo, antwoordadres, IBAN, adres, andere bedrijfsnaam"
+    "sendersKeywords": "handelsnamen, afzender, merk, logo, antwoordadres, IBAN, adres, andere bedrijfsnaam",
+    "lookups": "Opzoeken",
+    "lookupsText": "Btw-nummers controleren (VIES) en bedrijven zoeken in KVK",
+    "lookupsKeywords": "VIES, KVK, Kamer van Koophandel, btw-nummer controleren, valideren, API-sleutel, bedrijf zoeken, adres opzoeken"
   },
   "security": {
     "open": "lm2 openen",

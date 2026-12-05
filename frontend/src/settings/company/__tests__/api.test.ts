@@ -7,7 +7,7 @@ const BASE = 'https://api.commerceos.dev.localhost/api/v1/settings/company-profi
 
 const input: CompanyProfileInput = {
   legal_name: 'Example Shop B.V.', trading_name: '', vat_number: 'NL123456789B01', chamber_of_commerce: '',
-  email: '', phone: '', iban: '', bank_account_name: '', bic: '', website: '', legal_form: '', small_business_scheme: false,
+  email: '', phone: '', iban: '', bank_account_name: '', bic: '', website: '', legal_form: '', establishment_number: '', small_business_scheme: false,
   address: { street: '', house_number: '', postal_code: '', city: '', country: 'NL' },
 }
 const profile: CompanyProfile = { ...input, updated_at: '2026-09-24T10:00:00Z' }

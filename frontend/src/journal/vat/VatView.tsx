@@ -12,7 +12,8 @@ import { sourcePath } from '../posting'
 import type { PostingSourceType } from '../types'
 import { exportIcp, exportVatReturn, fileVatCorrection, fileVatReturn, getIcp, getVatReturn, listBoxLines, listVatReturns } from './api'
 import { OssView } from './OssView'
-import { TURNOVER_ONLY, VAT_ONLY, type IcpListing, type VatBoxes, type VatBoxLine, type VatBoxName, type VatReturn, type VatReturnStatus, type VatReturnSummary } from './types'
+import { useLookupAvailability } from '../../lookups/useLookupAvailability'
+import { TURNOVER_ONLY, VAT_ONLY, type IcpLine, type IcpListing, type VatBoxes, type VatBoxLine, type VatBoxName, type VatReturn, type VatReturnStatus, type VatReturnSummary } from './types'
 
 const TH = 'px-3 py-2.5 font-medium text-ink-4 caps-label text-left'
 const DOC_LANGS = ['nl', 'en', 'pt-BR'] as const
@@ -338,9 +339,25 @@ function BoxLines({ lines, navigate }: { lines: VatBoxLine[]; navigate: (to: str
   )
 }
 
+// IcpVatCheck shows whether a listed customer's VAT number was checked
+// with VIES: the answer kept, or -- while checks are on -- that it wasn't.
+function IcpVatCheck({ check, viesOn }: { check: IcpLine['vat_check']; viesOn: boolean }) {
+  const { t } = useTranslation('lookups')
+  const { formatDate } = useDateFormat()
+  if (!check) {
+    if (!viesOn) return null
+    return <span className="ml-2 text-2xs text-warning">{t('icp.unchecked')}</span>
+  }
+  const when = t('icp.checkedOn', { date: formatDate(check.checked_at) })
+  return check.valid
+    ? <span className="ml-2 text-2xs text-success" title={when}>{t('icp.checked')}</span>
+    : <span className="ml-2 text-2xs text-danger" title={when}>{t('icp.invalid')}</span>
+}
+
 function IcpSection({ token, id, icp, navigate }: { token: string; id: string; icp: IcpListing; navigate: (to: string) => void }) {
   const { t } = useTranslation('journal')
   const [error, setError] = useState('')
+  const { vies } = useLookupAvailability()
   return (
     <section aria-labelledby="icp-heading" className="space-y-2">
       <div className="flex items-center gap-3">
@@ -369,7 +386,10 @@ function IcpSection({ token, id, icp, navigate }: { token: string; id: string; i
               {icp.lines.map(l => (
                 <tr key={`${l.country}-${l.vat_number}`} className="border-b border-line/60 last:border-0">
                   <td className="px-3 py-1.5">{l.country}</td>
-                  <td className="px-3 py-1.5 font-mono">{l.vat_number}</td>
+                  <td className="px-3 py-1.5">
+                    <span className="font-mono">{l.vat_number}</span>
+                    <IcpVatCheck check={l.vat_check} viesOn={vies} />
+                  </td>
                   <td className="px-3 py-1.5 text-right tabular-nums"><Euros n={l.goods} /></td>
                   <td className="px-3 py-1.5 text-right tabular-nums"><Euros n={l.services} /></td>
                 </tr>

@@ -20,6 +20,7 @@ import type ns_invoices from './locales/en/invoices.json'
 import type ns_journal from './locales/en/journal.json'
 import type ns_layout from './locales/en/layout.json'
 import type ns_layouts from './locales/en/layouts.json'
+import type ns_lookups from './locales/en/lookups.json'
 import type ns_mbimport from './locales/en/mbimport.json'
 import type ns_messages from './locales/en/messages.json'
 import type ns_newsletter from './locales/en/newsletter.json'
@@ -72,6 +73,7 @@ declare module 'i18next' {
       journal: typeof ns_journal
       layout: typeof ns_layout
       layouts: typeof ns_layouts
+      lookups: typeof ns_lookups
       mbimport: typeof ns_mbimport
       messages: typeof ns_messages
       newsletter: typeof ns_newsletter

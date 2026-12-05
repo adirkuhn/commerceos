@@ -1,10 +1,11 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Archive, ArchiveRestore, ImagePlus, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
 import { apiErrorText } from '../api/apiErrorText'
 import { readLogo, logoSrc } from '../layouts/logo'
+import { VatCheckButton } from '../lookups/VatCheckButton'
 import { countryOptions } from '../settings/company/countries'
 import { useCompanyProfile } from '../settings/company/useCompanyProfile'
 import type { CompanyProfile } from '../settings/company/types'
@@ -183,11 +184,12 @@ export function SenderEditor({ token, profile, id, initial, onSaved, onCancel }:
     }
   }
 
-  const field = (key: string, label: string, value: string, onChange: (v: string) => void, opts: { placeholder?: string; type?: string; required?: boolean; className?: string } = {}) => (
+  const field = (key: string, label: string, value: string, onChange: (v: string) => void, opts: { placeholder?: string; type?: string; required?: boolean; className?: string; after?: ReactNode } = {}) => (
     <div className={opts.className}>
       <label htmlFor={`sender-${key}`} className="block text-xs font-medium text-ink-2 mb-1.5">{label}</label>
       <input id={`sender-${key}`} type={opts.type ?? 'text'} value={value} required={opts.required} placeholder={opts.placeholder}
         onChange={e => onChange(e.target.value)} className={inputClass} />
+      {opts.after}
     </div>
   )
   const company = profile
@@ -242,7 +244,9 @@ export function SenderEditor({ token, profile, id, initial, onSaved, onCancel }:
       <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <legend className="mb-2 text-xs font-semibold text-ink-3">{t('editor.registration')}</legend>
         <p className="sm:col-span-2 -mt-1 text-2xs text-ink-4">{t('editor.registrationHelp')}</p>
-        {field('vat-number', t('editor.vatNumber'), draft.vat_number, v => set('vat_number', v), { placeholder: company?.vat_number })}
+        {field('vat-number', t('editor.vatNumber'), draft.vat_number, v => set('vat_number', v), {
+          placeholder: company?.vat_number, after: <VatCheckButton id="sender-vat-number" vatNumber={draft.vat_number} />,
+        })}
         {field('coc', t('editor.coc'), draft.chamber_of_commerce, v => set('chamber_of_commerce', v), { placeholder: company?.chamber_of_commerce })}
       </fieldset>
 

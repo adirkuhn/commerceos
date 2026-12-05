@@ -20,6 +20,8 @@ export interface CompanyProfileInput {
   bic: string
   website: string
   legal_form: string
+  // KVK establishment number (vestigingsnummer): 12 digits, or ''.
+  establishment_number: string
   // Dutch small business scheme (KOR): invoices carry no VAT.
   small_business_scheme: boolean
 }
@@ -28,4 +30,4 @@ export interface CompanyProfile extends CompanyProfileInput {
   updated_at: string
 }
 
-export type CompanyProfileField = 'legal_name' | 'email' | 'vat_number' | 'iban' | 'address.country' | 'bic' | 'website'
+export type CompanyProfileField = 'legal_name' | 'email' | 'vat_number' | 'iban' | 'address.country' | 'bic' | 'website' | 'establishment_number'

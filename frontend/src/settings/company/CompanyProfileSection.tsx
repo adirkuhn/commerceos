@@ -8,11 +8,14 @@ import { useCompanyProfile } from './useCompanyProfile'
 import type { CompanyProfileField, CompanyProfileInput } from './types'
 import { useDateFormat } from '../../format/DateFormatProvider'
 import { apiErrorText } from '../../api/apiErrorText'
+import { KvkFinder } from '../../lookups/KvkFinder'
+import { VatCheckButton } from '../../lookups/VatCheckButton'
+import type { KvkProfile } from '../../lookups/types'
 
 const EMPTY: CompanyProfileInput = {
   legal_name: '', trading_name: '', vat_number: '', chamber_of_commerce: '', email: '', phone: '', iban: '',
   address: { street: '', house_number: '', postal_code: '', city: '', country: '' },
-  bank_account_name: '', bic: '', website: '', legal_form: '', small_business_scheme: false,
+  bank_account_name: '', bic: '', website: '', legal_form: '', establishment_number: '', small_business_scheme: false,
 }
 
 // Settings roles that may change tenant-wide settings (matches the
@@ -25,7 +28,7 @@ function toInput(p: CompanyProfileInput): CompanyProfileInput {
     chamber_of_commerce: p.chamber_of_commerce, email: p.email, phone: p.phone, iban: p.iban,
     address: { ...p.address },
     bank_account_name: p.bank_account_name ?? '', bic: p.bic ?? '', website: p.website ?? '',
-    legal_form: p.legal_form ?? '', small_business_scheme: p.small_business_scheme ?? false,
+    legal_form: p.legal_form ?? '', establishment_number: p.establishment_number ?? '', small_business_scheme: p.small_business_scheme ?? false,
   }
 }
 
@@ -78,6 +81,32 @@ export function CompanyProfileSection() {
     setSavedAt(null)
   }
 
+  // fillFromKvk puts a business picked in the KVK register into the form;
+  // nothing is saved until Save.
+  function fillFromKvk(p: KvkProfile) {
+    setEdits(e => {
+      const base = e ?? saved
+      const a = p.address
+      const otherName = p.trade_names.find(n => n !== p.name) ?? ''
+      return {
+        ...base,
+        legal_name: p.name || base.legal_name,
+        trading_name: base.trading_name || otherName,
+        chamber_of_commerce: p.kvk_number,
+        establishment_number: p.establishment_number,
+        legal_form: p.legal_form || base.legal_form,
+        address: {
+          street: a.street || base.address.street,
+          house_number: a.house_number || base.address.house_number,
+          postal_code: a.postal_code || base.address.postal_code,
+          city: a.city || base.address.city,
+          country: a.country || base.address.country,
+        },
+      }
+    })
+    setSavedAt(null)
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     setSaving(true)
@@ -97,7 +126,7 @@ export function CompanyProfileSection() {
 
   function field(
     id: CompanyProfileField | string, label: string, value: string, onChange: (v: string) => void,
-    opts: { autoComplete?: string; type?: string; placeholder?: string; required?: boolean; className?: string } = {},
+    opts: { autoComplete?: string; type?: string; placeholder?: string; required?: boolean; className?: string; after?: ReactNode } = {},
   ) {
     const errorHere = fieldError?.field === id
     const inputId = `company-${id.replace('.', '-')}`
@@ -121,6 +150,7 @@ export function CompanyProfileSection() {
           className={clsx(inputClass, errorHere ? 'border-danger' : 'border-line')}
         />
         {errorHere && <p id={`${inputId}-error`} className="mt-1 text-xs text-danger">{fieldError.message}</p>}
+        {opts.after}
       </div>
     )
   }
@@ -143,8 +173,13 @@ export function CompanyProfileSection() {
       <Group title={t('company.business')}>
         {field('legal_name', t('company.legalName'), draft.legal_name, v => set('legal_name', v), { autoComplete: 'organization', required: true })}
         {field('trading_name', t('company.tradingName'), draft.trading_name, v => set('trading_name', v))}
-        {field('vat_number', t('company.vatNumber'), draft.vat_number, v => set('vat_number', v), { placeholder: 'NL123456789B01' })}
-        {field('chamber_of_commerce', t('company.chamberOfCommerce'), draft.chamber_of_commerce, v => set('chamber_of_commerce', v))}
+        {field('vat_number', t('company.vatNumber'), draft.vat_number, v => set('vat_number', v), {
+          placeholder: 'NL123456789B01', after: <VatCheckButton id="company-vat_number" vatNumber={draft.vat_number} />,
+        })}
+        {field('chamber_of_commerce', t('company.chamberOfCommerce'), draft.chamber_of_commerce, v => set('chamber_of_commerce', v), {
+          after: canEdit && <div className="mt-1.5"><KvkFinder initial={draft.chamber_of_commerce || draft.legal_name} onPick={fillFromKvk} /></div>,
+        })}
+        {field('establishment_number', t('company.establishmentNumber'), draft.establishment_number, v => set('establishment_number', v), { placeholder: '000012345678' })}
         {field('legal_form', t('company.legalForm'), draft.legal_form, v => set('legal_form', v), { placeholder: t('company.legalFormPlaceholder') })}
         <label className="sm:col-span-2 flex items-start gap-2 text-sm text-ink">
           <input

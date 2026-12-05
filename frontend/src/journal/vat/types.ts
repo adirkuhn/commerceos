@@ -76,6 +76,8 @@ export interface IcpLine {
   vat_number: string
   goods: number
   services: number
+  // The latest VIES answer kept for the number; null when never checked.
+  vat_check: { valid: boolean; checked_at: string } | null
 }
 
 export interface IcpMissing {

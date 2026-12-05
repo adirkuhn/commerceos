@@ -11,6 +11,14 @@ vi.mock('../../../auth/AuthContext', () => ({
   useAuth: () => ({ token: 'test-token', user: { role: auth.role }, login: vi.fn(), logout: vi.fn(), isAuthenticated: true }),
 }))
 
+const lookups = vi.hoisted(() => ({ vies: false, kvk: false, token: 'test-token' }))
+vi.mock('../../../lookups/useLookupAvailability', () => ({ useLookupAvailability: () => lookups }))
+vi.mock('../../../lookups/api', async importOriginal => ({
+  ...(await importOriginal<typeof import('../../../lookups/api')>()),
+  searchKvk: vi.fn(), getKvkProfile: vi.fn(), getVatCheck: vi.fn(), checkVatNumber: vi.fn(),
+}))
+import * as lookupsApi from '../../../lookups/api'
+
 vi.mock('../api', async importOriginal => {
   const actual = await importOriginal<typeof import('../api')>()
   return { ...actual, getCompanyProfile: vi.fn(), updateCompanyProfile: vi.fn() }
@@ -22,17 +30,55 @@ const saved: CompanyProfile = {
   legal_name: 'Example Shop B.V.', trading_name: 'Example Shop', vat_number: 'NL123456789B01', chamber_of_commerce: '12345678',
   email: 'info@example.nl', phone: '+31 20 123 4567', iban: 'NL91ABNA0417164300',
   address: { street: 'Damrak', house_number: '1', postal_code: '1012 LG', city: 'Amsterdam', country: 'NL' },
-  bank_account_name: '', bic: 'ABNANL2A', website: 'https://example.com', legal_form: 'B.V.', small_business_scheme: false,
+  bank_account_name: '', bic: 'ABNANL2A', website: 'https://example.com', legal_form: 'B.V.', establishment_number: '', small_business_scheme: false,
   updated_at: '2026-09-24T10:00:00Z',
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
   auth.role = 'customer_owner'
+  lookups.vies = false
+  lookups.kvk = false
   vi.mocked(api.getCompanyProfile).mockResolvedValue(saved)
 })
 
 describe('CompanyProfileSection', () => {
+  it('fills the business and address from a KVK pick, saving only on Save', async () => {
+    lookups.kvk = true
+    vi.mocked(lookupsApi.searchKvk).mockResolvedValue([
+      { kvk_number: '87654321', establishment_number: '000087654321', name: 'Example Trading B.V.', street: 'Voorbeeldstraat', city: 'Utrecht', main: true },
+    ])
+    vi.mocked(lookupsApi.getKvkProfile).mockResolvedValue({
+      kvk_number: '87654321', establishment_number: '000087654321', name: 'Example Trading B.V.', trade_names: ['Example Trading B.V.', 'Example Webshop'],
+      legal_form: 'B.V.', address: { street: 'Voorbeeldstraat', house_number: '12a', postal_code: '3511 AB', city: 'Utrecht', country: 'NL' },
+    })
+    render(<CompanyProfileSection />)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Find in KVK' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Search' }))
+    await userEvent.click(await screen.findByRole('button', { name: /Example Trading B.V./ }))
+
+    await waitFor(() => expect(screen.getByLabelText('Legal name')).toHaveValue('Example Trading B.V.'))
+    expect(screen.getByLabelText('Chamber of Commerce number')).toHaveValue('87654321')
+    expect(screen.getByLabelText('Establishment number')).toHaveValue('000087654321')
+    expect(screen.getByLabelText('Street')).toHaveValue('Voorbeeldstraat')
+    expect(screen.getByLabelText('Postal code')).toHaveValue('3511 AB')
+    expect(screen.getByLabelText('City')).toHaveValue('Utrecht')
+    expect(api.updateCompanyProfile).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled()
+  })
+
+  it('checks the VAT number with VIES when checks are on', async () => {
+    lookups.vies = true
+    vi.mocked(lookupsApi.getVatCheck).mockRejectedValue(new Error('never checked'))
+    vi.mocked(lookupsApi.checkVatNumber).mockResolvedValue({ vat_number: 'NL123456789B01', valid: true, name: 'EXAMPLE SHOP B.V.', address: '', checked_at: '2026-12-05T10:00:00Z' })
+    render(<CompanyProfileSection />)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Check with VIES' }))
+    expect(await screen.findByText(/Valid VAT number/)).toBeInTheDocument()
+    expect(lookupsApi.checkVatNumber).toHaveBeenCalledWith('test-token', 'NL123456789B01')
+  })
+
   it('loads the saved profile into labelled fields', async () => {
     render(<CompanyProfileSection />)
 
@@ -112,7 +158,7 @@ describe('CompanyProfileSection', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
     await waitFor(() => expect(api.updateCompanyProfile).toHaveBeenCalledWith('test-token', expect.objectContaining({
-      bank_account_name: 'J. Voorbeeld', bic: 'ABNANL2A', website: 'https://example.com', legal_form: 'B.V.', small_business_scheme: true,
+      bank_account_name: 'J. Voorbeeld', bic: 'ABNANL2A', website: 'https://example.com', legal_form: 'B.V.', establishment_number: '', small_business_scheme: true,
     })))
   })
 

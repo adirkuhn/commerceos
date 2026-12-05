@@ -87,7 +87,8 @@
     "subtitle": "Your business details, printed as the seller on invoices.",
     "tradingName": "Trading name",
     "vatNumber": "VAT number",
-    "website": "Website"
+    "website": "Website",
+    "establishmentNumber": "Establishment number"
   },
   "expiryAlert": {
     "title": "Stock close to expiry",
@@ -298,7 +299,10 @@
     "bookkeepingKeywords": "ledger roles, account uses, debtors, creditors, VAT to pay, input VAT, suspense, result, financial year, fiscal year, start month, VAT frequency, monthly, quarterly, OSS, one-stop shop, stock in the books, cost of goods sold, fixed assets, depreciation",
     "senders": "Sender identities",
     "sendersText": "Trading names your documents go out as",
-    "sendersKeywords": "trading names, sender, brand, logo, reply-to, IBAN, address, other company name"
+    "sendersKeywords": "trading names, sender, brand, logo, reply-to, IBAN, address, other company name",
+    "lookups": "Lookups",
+    "lookupsText": "Check VAT numbers (VIES) and find businesses in KVK",
+    "lookupsKeywords": "VIES, KVK, chamber of commerce, VAT number check, validate, API key, company search, address lookup"
   },
   "security": {
     "open": "Open lm2",
