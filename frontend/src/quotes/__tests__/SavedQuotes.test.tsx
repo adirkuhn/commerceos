@@ -5,8 +5,6 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import type { PriceListQuery, PriceListRow } from '../../pricelist/types'
 import type { QuoteInput, SavedQuote } from '../types'
 
-// Moneybird has its own tests (src/moneybird); a shop without it shows no card.
-vi.mock('../../moneybird/MoneybirdDocumentCard', () => ({ MoneybirdDocumentCard: () => null }))
 vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn(async () => [
   { id: 'vat-21', key: 'sales_high', name: '21% VAT', kind: 'sales', rate_basis_points: 2100, boxes: ['1a'], active: true, position: 0, is_default: true },
 ]) }))

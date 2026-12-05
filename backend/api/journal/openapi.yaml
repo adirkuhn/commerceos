@@ -109,9 +109,7 @@ paths:
       summary: Whether documents post, and what needs attention
       description: >
         Documents post to the journal by themselves once the chart of
-        accounts is set up (ledger). moneybird_auto_sync warns that a
-        Moneybird connection also books them, so they would be booked
-        twice.
+        accounts is set up (ledger).
       responses:
         default: { $ref: '#/components/responses/Error' }
         '200':
@@ -580,10 +578,9 @@ components:
 
     PostingStatus:
       type: object
-      required: [ledger, moneybird_auto_sync, problems]
+      required: [ledger, problems]
       properties:
         ledger: { type: boolean, description: The chart of accounts is set up; documents post. }
-        moneybird_auto_sync: { type: boolean }
         problems: { type: integer }
 
     PostingStatusResponse:

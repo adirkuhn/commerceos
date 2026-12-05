@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, RotateCw } from 'lucide-react'
+import { RotateCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { useDateFormat } from '../format/DateFormatProvider'
@@ -10,9 +10,8 @@ import type { PostingProblem, PostingStatus } from './types'
 
 const KNOWN_CODES = ['POSTING_FOREIGN_CURRENCY', 'POSTING_ACCOUNT_WITHOUT_LEDGER', 'POSTING_ROLE_ACCOUNT_MISSING', 'JOURNAL_LINE_UNKNOWN_ACCOUNT']
 
-// What the journal page says about documents posting by themselves: a
-// warning when Moneybird books them too, and the documents that could not
-// be posted, each to open and fix, then try again.
+// What the journal page says about documents posting by themselves: the
+// documents that could not be posted, each to open and fix, then try again.
 export function PostingPanel({ token, canPost, version }: { token: string; canPost: boolean; version?: number }) {
   const { t } = useTranslation('journal')
   const { formatDateTime } = useDateFormat()
@@ -49,15 +48,9 @@ export function PostingPanel({ token, canPost, version }: { token: string; canPo
     }
   }
 
-  if (!status || (!status.moneybird_auto_sync && problems.length === 0)) return null
+  if (!status || problems.length === 0) return null
   return (
     <div className="px-5 py-3 border-b border-line space-y-3">
-      {status.moneybird_auto_sync && (
-        <p role="note" className="flex items-start gap-2 rounded-lg bg-warning/10 px-3 py-2 text-xs text-warning">
-          <AlertTriangle size={14} className="shrink-0 mt-0.5" />
-          <span>{t('posting.moneybird')}{' '}<Link to="/integrations" className="underline">{t('posting.moneybirdLink')}</Link></span>
-        </p>
-      )}
       {problems.length > 0 && (
         <section aria-label={t('posting.attention')} className="rounded-lg border border-warning/40">
           <div className="px-3 py-2 border-b border-line/60">

@@ -72,7 +72,7 @@ async function standIn(page: Page) {
     if (path.endsWith('/oss/registration')) { state.registered = (req.postDataJSON() as { registered: boolean }).registered; return json(route, 200, { data: oss(), error: null }) }
     if (path.endsWith('/oss/returns/2026-04-01/file')) { state.ossFiled = true; return json(route, 200, { data: oss().quarters[0], error: null }) }
     if (path.endsWith('/oss')) return json(route, 200, { data: oss(), error: null })
-    if (path.endsWith('/posting-status')) return json(route, 200, { data: { ledger: true, moneybird_auto_sync: false, problems: 0 }, error: null })
+    if (path.endsWith('/posting-status')) return json(route, 200, { data: { ledger: true, problems: 0 }, error: null })
     if (path.endsWith('/posting-problems')) return json(route, 200, { data: [], error: null })
     return json(route, 200, { data: null, error: null })
   })

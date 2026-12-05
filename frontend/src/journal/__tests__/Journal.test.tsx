@@ -21,7 +21,7 @@ import { JournalList } from '../JournalList'
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(posting.getPostingStatus).mockResolvedValue({ ledger: true, moneybird_auto_sync: false, problems: 0 })
+  vi.mocked(posting.getPostingStatus).mockResolvedValue({ ledger: true, problems: 0 })
   vi.mocked(posting.listPostingProblems).mockResolvedValue([])
   vi.mocked(api.listEntries).mockResolvedValue({ data: [entry(), entry({ id: 'e2', kind: 'reversal', description: '', reverses_entry_id: 'e0', lines: entry().lines })], meta: { total: 2, page: 1, per_page: 50 } })
 })

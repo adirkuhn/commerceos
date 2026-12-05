@@ -104,7 +104,7 @@ Cron jobs (`domain/scheduler`): `expired_sale_prices`, `expired_batches`, `cost_
 
 ### Webhooks (`webhooks`)
 - Ingress `POST /webhooks/v1/{tenant_id}/{provider}[/{token}]`: verify signature → publish raw envelope to stream `COMMERCEOS_WEBHOOKS` (`webhooks.received.{provider}`) → DB fallback on publish failure.
-- Processor dedupes, persists, dispatches (MyParcel status, Stripe/Revolut payments, WhatsApp inbound), and enqueues **forward rules** (provider+topic → URL); forwarder delivers. Real verifiers: woo, myparcel, whatsapp, stripe, revolut. Stubs (501): bol, moneybird, shopify, lightspeed, sendcloud.
+- Processor dedupes, persists, dispatches (MyParcel status, Stripe/Revolut payments, WhatsApp inbound), and enqueues **forward rules** (provider+topic → URL); forwarder delivers. Real verifiers: woo, myparcel, whatsapp, stripe, revolut. Stubs (501): bol, shopify, lightspeed, sendcloud.
 
 ### Internal storefront (`storefront`, `theme`, `reviews`)
 - Headless API `/storefront/v1` authed by a channel-scoped publishable **API key**. Products (enrollment-scoped, paginated, category facets), categories, recommendations (FP-Growth), reviews (verified-buyer flag), persisted token carts, coupons, shipping options, Stripe PaymentIntent or hosted payment link, checkout (server re-prices), order lookup, wishlists, passwordless magic-link customer accounts.
@@ -180,7 +180,7 @@ Being rebuilt (2026-09-28): SSR runtime + GrapesJS editor. Architecture and phas
 - Bol + MyParcel never tested against real accounts.
 - Returns/RMA workflow, full order-lifecycle automation.
 - Smart multi-warehouse routing (currently a static default warehouse per channel).
-- Webhook verifiers for bol/moneybird/shopify/lightspeed/sendcloud are stubs.
+- Webhook verifiers for bol/shopify/lightspeed/sendcloud are stubs.
 - SMS channel in Message Center.
 - Raw USB/network label printing (browser print only).
 - Forecasting / recommendation engine phases (see roadmap).

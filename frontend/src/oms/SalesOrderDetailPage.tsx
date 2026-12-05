@@ -33,7 +33,6 @@ import { OrderPaymentCard } from './OrderPaymentCard'
 import { SalesOrderPaymentsCard } from './SalesOrderPaymentsCard'
 import { ShipmentTrackingSection } from './ShipmentTrackingSection'
 import { BolConfirmationCard } from './BolConfirmationCard'
-import { MoneybirdDocumentCard } from '../moneybird/MoneybirdDocumentCard'
 import { OrderInvoiceButton } from '../invoices/OrderInvoiceButton'
 import { OrderDocumentMenus, OrderSends } from './OrderDocumentMenus'
 import { OrderLayoutCard } from './OrderLayoutCard'
@@ -307,9 +306,6 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
                   <NotAddedExtras changes={changesByLine.notAdded} />
                   {lineChangesError && <p className="text-2xs text-danger">{lineChangesError}</p>}
                 </OrderSheet>
-
-                <MoneybirdDocumentCard sourceType="sales_order" sourceId={salesOrderId}
-                  orderPaid={detail.sales_order.payment_status === 'paid'} orderPaymentMethod={detail.sales_order.payment_method ?? ''} />
 
                 {shipments.length > 0 && token && (
                   <div className="rounded-lg border border-line bg-raised shadow-panel p-4 space-y-3 text-xs">

@@ -69,7 +69,7 @@ async function standIn(page: Page) {
       return json(route, 200, { data: { years: [{ id: YEAR, start_date: '2026-01-01', end_date: '2026-12-31', status: 'open', closable: false, reopenable: false }],
         vat_periods: [], vat_frequency: 'quarter', lock: {} }, error: null })
     }
-    if (path.endsWith('/posting-status')) return json(route, 200, { data: { ledger: true, moneybird_auto_sync: false, problems: 0 }, error: null })
+    if (path.endsWith('/posting-status')) return json(route, 200, { data: { ledger: true, problems: 0 }, error: null })
     if (path.endsWith('/posting-problems')) return json(route, 200, { data: [], error: null })
     return json(route, 200, { data: null, error: null })
   })

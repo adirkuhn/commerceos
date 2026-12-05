@@ -71,7 +71,7 @@ async function standIn(page: Page) {
       state.closed = []
       return json(route, 200, { data: year('y25', '2025-03-01', '2025-12-31', true), error: null })
     }
-    if (path.endsWith('/posting-status')) return json(route, 200, { data: { ledger: true, moneybird_auto_sync: false, problems: 0 }, error: null })
+    if (path.endsWith('/posting-status')) return json(route, 200, { data: { ledger: true, problems: 0 }, error: null })
     if (path.endsWith('/posting-problems')) return json(route, 200, { data: [], error: null })
     return json(route, 200, { data: null, error: null })
   })

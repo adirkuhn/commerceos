@@ -20,7 +20,6 @@ import { parseDiscount, quoteTotals, type PricedLine } from '../pricelist/pricin
 import { productName, quoteCsv, type ExportLine } from './quoteCsv'
 import { QuoteLineRow } from './QuoteLineRow'
 import { QuoteSaveBar } from './QuoteSaveBar'
-import { MoneybirdDocumentCard } from '../moneybird/MoneybirdDocumentCard'
 import { MissingVatWarning } from '../tax/MissingVatWarning'
 import { ProductPriceSearch } from '../pricelist/ProductPriceSearch'
 import { createQuote, deleteQuote, finaliseQuote, quotePdf, updateQuote } from './quotesApi'
@@ -477,7 +476,6 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
                 </p>
               )}
             </RailSection>
-            {quoteId && <MoneybirdDocumentCard sourceType="quote" sourceId={quoteId} blockedReason={isDraft ? t('convert.finalFirst') : dirty ? t('convert.saveFirst') : undefined} />}
           </>}
         />
       </div>

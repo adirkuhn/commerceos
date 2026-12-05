@@ -112,7 +112,6 @@ type index struct {
 	owners   map[string]string
 	problems map[string]*postingapp.Problem
 	books    *books
-	mbSync   bool
 }
 
 func (x *index) Lock(context.Context, posting.SourceType, string) error { return nil }
@@ -173,7 +172,6 @@ func (x *index) GetProblem(_ context.Context, id string) (*postingapp.Problem, e
 	}
 	return nil, nil
 }
-func (x *index) MoneybirdAutoSync(context.Context) (bool, error) { return x.mbSync, nil }
 func (x *index) Tenants(context.Context) ([]string, error)       { return []string{tenantID}, nil }
 
 type chart struct {
@@ -438,13 +436,12 @@ func TestSyncAll_postsWhatIsMissingAndReversesWhatIsGone(t *testing.T) {
 
 func TestRequestCatchUpAndStatus(t *testing.T) {
 	f := setUp(t)
-	f.index.mbSync = true
 	require.NoError(t, f.svc.RequestCatchUp(shopCtx()))
 	assert.Contains(t, f.outbox.Subjects(), "bookkeeping.posting.catch_up_requested")
 
 	st, err := f.svc.Status(shopCtx())
 	require.NoError(t, err)
-	assert.Equal(t, postingapp.Status{Ledger: true, MoneybirdAutoSync: true}, st)
+	assert.Equal(t, postingapp.Status{Ledger: true}, st)
 
 	f.chart.setup = nil
 	assert.ErrorIs(t, f.svc.RequestCatchUp(shopCtx()), ledger.ErrNotSetUp)

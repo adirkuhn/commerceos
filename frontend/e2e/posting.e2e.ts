@@ -50,7 +50,7 @@ async function standIn(page: Page) {
     const req = route.request()
     const path = new URL(req.url()).pathname
     if (path.endsWith('/posting-status')) {
-      return json(route, 200, { data: { ledger: true, moneybird_auto_sync: true, problems: state.problems }, error: null })
+      return json(route, 200, { data: { ledger: true, problems: state.problems }, error: null })
     }
     if (path.endsWith('/posting-problems')) return json(route, 200, { data: state.problems ? [problem()] : [], error: null })
     if (path.endsWith('/retry')) {
@@ -76,7 +76,6 @@ test.describe('posting', () => {
     await page.goto('/bookkeeping')
     await expect(page.getByRole('heading', { name: 'Bookkeeping' })).toBeVisible()
 
-    await expect(page.getByRole('note')).toContainText('Moneybird also books your documents')
     const attention = page.getByRole('region', { name: 'Needs attention' })
     await expect(attention).toContainText('Needs attention (1 document)')
     await expect(attention).toContainText('has no ledger account')

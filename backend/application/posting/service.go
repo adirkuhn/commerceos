@@ -86,9 +86,6 @@ type Index interface {
 	ClearProblem(ctx context.Context, t posting.SourceType, id string) error
 	ListProblems(ctx context.Context) ([]Problem, error)
 	GetProblem(ctx context.Context, id string) (*Problem, error)
-	// MoneybirdAutoSync reports whether a Moneybird connection sends
-	// documents by itself.
-	MoneybirdAutoSync(ctx context.Context) (bool, error)
 	// Tenants are the shops with a chart of accounts; run with RLS
 	// bypassed.
 	Tenants(ctx context.Context) ([]string, error)
@@ -708,9 +705,8 @@ func (s *Service) RequestCatchUp(ctx context.Context) error {
 // Status is what the Bookkeeping page shows about posting.
 type Status struct {
 	// Ledger is true once the chart of accounts is set up: documents post.
-	Ledger            bool
-	MoneybirdAutoSync bool
-	Problems          int
+	Ledger   bool
+	Problems int
 }
 
 func (s *Service) Status(ctx context.Context) (Status, error) {
@@ -721,9 +717,6 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 			return err
 		}
 		out.Ledger = setup != nil
-		if out.MoneybirdAutoSync, err = s.d.Index.MoneybirdAutoSync(ctx); err != nil {
-			return err
-		}
 		list, err := s.d.Index.ListProblems(ctx)
 		out.Problems = len(list)
 		return err

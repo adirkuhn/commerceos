@@ -51,7 +51,6 @@ import (
 	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
 	journalhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/journal"
-	moneybirdhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/moneybird"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/noop"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/smtp"
 	ocrclient "github.com/adirkuhn/commerceos/infrastructure/ocr"
@@ -326,23 +325,6 @@ func main() {
 	if sub := subscribeConsumer(js, events.ProductListingOrphaned.Subject, missingListingConsumer.Name(),
 		consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, missingListingConsumer.Handle); sub != nil {
 		defer sub.Unsubscribe()
-	}
-
-	// Moneybird auto sync: a no-op per tenant unless they turned it on.
-	moneybirdAutoSync := moneybirdhandler.NewAutoSync(db, outboxRepo, cfg.IntegrationsEncryptionSecret)
-	for _, c := range []struct {
-		subject  string
-		consumer *consumers.MoneybirdAutoSyncConsumer
-	}{
-		{events.SalesOrderCreated.Subject, consumers.NewMoneybirdSalesOrderCreatedConsumer(processedEventRepo, moneybirdAutoSync, js)},
-		{events.SalesOrderStatusChanged{}.EventName(), consumers.NewMoneybirdSalesOrderStatusChangedConsumer(processedEventRepo, moneybirdAutoSync, js)},
-		{events.QuoteCreated.Subject, consumers.NewMoneybirdQuoteChangedConsumer(events.QuoteCreated.Subject, processedEventRepo, moneybirdAutoSync, js)},
-		{events.QuoteUpdated.Subject, consumers.NewMoneybirdQuoteChangedConsumer(events.QuoteUpdated.Subject, processedEventRepo, moneybirdAutoSync, js)},
-	} {
-		if sub := subscribeConsumer(js, c.subject, c.consumer.Name(),
-			consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, c.consumer.Handle); sub != nil {
-			defer sub.Unsubscribe()
-		}
 	}
 
 	stockChangedConsumer := consumers.NewInventoryStockChangedConsumer(processedEventRepo, syncStockUC, js)

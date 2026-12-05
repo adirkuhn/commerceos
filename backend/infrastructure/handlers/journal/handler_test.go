@@ -324,14 +324,14 @@ func TestPosting(t *testing.T) {
 	seen := time.Date(2026, 5, 6, 9, 0, 0, 0, time.UTC)
 	problem := apposting.Problem{ID: "p-1", SourceType: "bank_transaction", SourceID: entryID, Label: "Example Shop B.V.",
 		Code: "POSTING_FOREIGN_CURRENCY", Attempts: 2, FirstSeenAt: seen, LastSeenAt: seen}
-	p := &fakePosting{status: apposting.Status{Ledger: true, MoneybirdAutoSync: true, Problems: 1}, problems: []apposting.Problem{problem}, after: &problem}
+	p := &fakePosting{status: apposting.Status{Ledger: true, Problems: 1}, problems: []apposting.Problem{problem}, after: &problem}
 	r := newRouterWith(&fakeSvc{}, p)
 
 	w := do(t, r, http.MethodGet, "/api/v1/posting-status", nil, middleware.RoleCustomerUser)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	var st genjournal.PostingStatusResponse
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &st))
-	assert.Equal(t, genjournal.PostingStatus{Ledger: true, MoneybirdAutoSync: true, Problems: 1}, st.Data)
+	assert.Equal(t, genjournal.PostingStatus{Ledger: true, Problems: 1}, st.Data)
 
 	w = do(t, r, http.MethodGet, "/api/v1/posting-problems", nil, middleware.RoleCustomerUser)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())

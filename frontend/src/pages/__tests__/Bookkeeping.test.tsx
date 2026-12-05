@@ -19,7 +19,7 @@ vi.mock('../../journal/api', () => ({
 }))
 vi.mock('../../journal/posting', async importOriginal => ({
   ...await importOriginal<object>(),
-  getPostingStatus: vi.fn(async () => ({ ledger: true, moneybird_auto_sync: false, problems: 0 })),
+  getPostingStatus: vi.fn(async () => ({ ledger: true, problems: 0 })),
   listPostingProblems: vi.fn(async () => []), retryPostingProblem: vi.fn(), requestPostingCatchUp: vi.fn(),
 }))
 import * as bookkeepingApi from '../../bookkeeping/api'

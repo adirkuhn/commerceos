@@ -20,7 +20,7 @@ next one:
 
 Providers currently stubbed (return 501, not verified — see
 `stub_verifier.go`'s doc comment for why they weren't guessed at):
-Bol, Moneybird, Shopify, Lightspeed, MyParcel, Sendcloud.
+Bol, Shopify, Lightspeed, MyParcel, Sendcloud.
 
 1. Implement `domain/webhooks.ProviderVerifier` in a new file here,
    `<provider>_verifier.go` (one file per provider — see

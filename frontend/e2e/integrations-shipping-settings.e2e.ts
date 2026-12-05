@@ -8,7 +8,7 @@ const API_ORIGIN = new URL(API_BASE_URL).origin
 const json = (data: unknown) => ({ status: 200, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' }, body: JSON.stringify({ data, error: null }) })
 const isApi = (path: string) => (url: URL) => url.origin === API_ORIGIN && url.pathname.endsWith(path)
 
-const PROVIDERS = ['woocommerce', 'bol', 'myparcel', 'postnl', 'whatsapp', 'stripe', 'revolut', 'email', 'moneybird', 'woocommerce', 'bol', 'myparcel']
+const PROVIDERS = ['woocommerce', 'bol', 'myparcel', 'postnl', 'whatsapp', 'stripe', 'revolut', 'email', 'woocommerce', 'bol', 'myparcel']
 const CONNECTIONS = PROVIDERS.map((provider, i) => ({
   id: `00000000-0000-4000-8000-0000000000${String(i).padStart(2, '0')}`, provider, store_url: `https://shop-${i}.example.com`,
   status: 'connected', created_at: '2026-10-01T00:00:00Z',

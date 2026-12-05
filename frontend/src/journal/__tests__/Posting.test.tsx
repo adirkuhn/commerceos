@@ -25,7 +25,7 @@ const problem = (over: Partial<PostingProblem> = {}): PostingProblem => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(posting.getPostingStatus).mockResolvedValue({ ledger: true, moneybird_auto_sync: false, problems: 0 })
+  vi.mocked(posting.getPostingStatus).mockResolvedValue({ ledger: true, problems: 0 })
   vi.mocked(posting.listPostingProblems).mockResolvedValue([])
   vi.mocked(api.listEntries).mockResolvedValue({ data: [], meta: { total: 0, page: 1, per_page: 50 } })
 })
@@ -35,13 +35,6 @@ describe('PostingPanel', () => {
     const { container } = renderAt(<PostingPanel token="t" canPost />, '/bookkeeping')
     await waitFor(() => expect(posting.listPostingProblems).toHaveBeenCalled())
     expect(container).toBeEmptyDOMElement()
-  })
-
-  it('warns when Moneybird books the documents too', async () => {
-    vi.mocked(posting.getPostingStatus).mockResolvedValue({ ledger: true, moneybird_auto_sync: true, problems: 0 })
-    renderAt(<PostingPanel token="t" canPost />, '/bookkeeping')
-    expect(await screen.findByRole('note')).toHaveTextContent('so they are booked twice')
-    expect(screen.getByRole('link', { name: 'Moneybird settings' })).toHaveAttribute('href', '/integrations')
   })
 
   it('lists what could not be posted, with a way to each document, and tries again', async () => {

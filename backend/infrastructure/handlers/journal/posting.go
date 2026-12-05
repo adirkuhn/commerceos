@@ -53,7 +53,7 @@ func (h *Handler) GetPostingStatus(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, genjournal.PostingStatusResponse{Data: genjournal.PostingStatus{
-		Ledger: st.Ledger, MoneybirdAutoSync: st.MoneybirdAutoSync, Problems: st.Problems}})
+		Ledger: st.Ledger, Problems: st.Problems}})
 }
 
 func (h *Handler) ListPostingProblems(c *gin.Context) {

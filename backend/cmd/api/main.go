@@ -33,7 +33,6 @@ import (
 	genlayouts "github.com/adirkuhn/commerceos/api/layouts"
 	genledger "github.com/adirkuhn/commerceos/api/ledger"
 	genmessagecenter "github.com/adirkuhn/commerceos/api/messagecenter"
-	genmoneybird "github.com/adirkuhn/commerceos/api/moneybird"
 	gennewsletter "github.com/adirkuhn/commerceos/api/newsletter"
 	gennotifications "github.com/adirkuhn/commerceos/api/notifications"
 	genoms "github.com/adirkuhn/commerceos/api/oms"
@@ -92,7 +91,6 @@ import (
 	journalhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/journal"
 	layoutshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/layouts"
 	messagecenterhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/messagecenter"
-	moneybirdhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/moneybird"
 	newsletterhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/newsletter"
 	notificationshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/notifications"
 	omshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/oms"
@@ -422,18 +420,6 @@ func main() {
 		SilenceServersWarning: true,
 	}))
 	weightportionshandler.Register(weightportionsGroup, db, outboxRepo)
-
-	moneybirdSpec, err := genmoneybird.GetSpec()
-	if err != nil {
-		log.Fatalf("moneybird: load openapi spec: %v", err)
-	}
-	// Own sub-group so the moneybird-only spec validator never applies to
-	// the other modules' routes. Role guard: see moneybirdhandler.RegisterRoutes.
-	moneybirdGroup := v1.Group("")
-	moneybirdGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(moneybirdSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
-	moneybirdhandler.Register(moneybirdGroup, db, outboxRepo, cfg.IntegrationsEncryptionSecret)
 
 	stockexpirySpec, err := genstockexpiry.GetSpec()
 	if err != nil {

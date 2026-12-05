@@ -255,17 +255,6 @@ func (r *PostingRepo) GetProblem(ctx context.Context, id string) (*postingapp.Pr
 	return &p, nil
 }
 
-func (r *PostingRepo) MoneybirdAutoSync(ctx context.Context) (bool, error) {
-	tx, err := r.tx(ctx)
-	if err != nil {
-		return false, err
-	}
-	var on bool
-	if err := tx.Raw("SELECT EXISTS (SELECT 1 FROM moneybird_settings WHERE auto_sync)").Scan(&on).Error; err != nil {
-		return false, fmt.Errorf("postingRepo.MoneybirdAutoSync: %w", err)
-	}
-	return on, nil
-}
 
 func (r *PostingRepo) Tenants(ctx context.Context) ([]string, error) {
 	tx, err := r.tx(ctx)

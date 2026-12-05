@@ -28,7 +28,6 @@ export interface JournalSource {
 export interface PostingStatus {
   /** The chart of accounts is set up: documents post. */
   ledger: boolean
-  moneybird_auto_sync: boolean
   problems: number
 }
 
