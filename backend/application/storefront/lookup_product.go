@@ -62,7 +62,7 @@ func lookupCatalogEntry(
 	productRepo pmsDomain.ProductRepository,
 	overrideRepo channelsDomain.SalesChannelProductOverrideRepository,
 	skuCurrencyPriceRepo pmsDomain.SKUCurrencyPriceRepository,
-	fxRepo fxDomain.ExchangeRateRepository,
+	fxRepo fxDomain.CurrentRates,
 	channel channelsDomain.SalesChannel,
 	skuCode string,
 	quantity int64,

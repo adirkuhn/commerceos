@@ -105,7 +105,7 @@ type ListProductsUseCase struct {
 	productRepo          pmsDomain.ProductRepository
 	categoryRepo         pmsDomain.CategoryRepository
 	skuCurrencyPriceRepo pmsDomain.SKUCurrencyPriceRepository
-	fxRepo               fxDomain.ExchangeRateRepository
+	fxRepo               fxDomain.CurrentRates
 	stockLevels          stockLevelsGetter
 }
 
@@ -117,7 +117,7 @@ func NewListProductsUseCase(
 	productRepo pmsDomain.ProductRepository,
 	categoryRepo pmsDomain.CategoryRepository,
 	skuCurrencyPriceRepo pmsDomain.SKUCurrencyPriceRepository,
-	fxRepo fxDomain.ExchangeRateRepository,
+	fxRepo fxDomain.CurrentRates,
 	stockLevels stockLevelsGetter,
 ) *ListProductsUseCase {
 	return &ListProductsUseCase{

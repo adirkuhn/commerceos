@@ -79,7 +79,7 @@ func TestGetProduct_convertsSKUPriceIntoTheChannelsCurrency(t *testing.T) {
 	skuRepo := &fakeSKURepo{byVariant: map[string][]pmsDomain.SKU{
 		"variant-1": {{ID: "sku-1", VariantID: "variant-1", SKUCode: "SKU-A", PriceMinorUnits: 1000, CurrencyCode: "EUR"}},
 	}}
-	fxRepo := &fakeExchangeRateRepo{byCurrency: map[string]fxDomain.ExchangeRate{"USD": {CurrencyCode: "USD", RateBasisPoints: 10876}}}
+	fxRepo := &fakeExchangeRateRepo{byCurrency: map[string]fxDomain.ExchangeRate{"USD": {CurrencyCode: "USD", RateMicros: 1_087_600}}}
 	uc := appstorefront.NewGetProductUseCase(
 		newMockGormDB(t, 1), channelRepo, &fakeOverrideRepo{}, productRepo, variantRepo, skuRepo, &fakeMediaRepo{},
 		&fakeSKUCurrencyPriceRepo{}, fxRepo, &fakeStockLevel{},

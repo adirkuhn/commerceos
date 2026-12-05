@@ -51,7 +51,7 @@ type GetProductUseCase struct {
 	skuRepo              pmsDomain.SKURepository
 	mediaRepo            pmsDomain.MediaRepository
 	skuCurrencyPriceRepo pmsDomain.SKUCurrencyPriceRepository
-	fxRepo               fxDomain.ExchangeRateRepository
+	fxRepo               fxDomain.CurrentRates
 	stockLevel           StockLevelGetter
 }
 
@@ -64,7 +64,7 @@ func NewGetProductUseCase(
 	skuRepo pmsDomain.SKURepository,
 	mediaRepo pmsDomain.MediaRepository,
 	skuCurrencyPriceRepo pmsDomain.SKUCurrencyPriceRepository,
-	fxRepo fxDomain.ExchangeRateRepository,
+	fxRepo fxDomain.CurrentRates,
 	stockLevel StockLevelGetter,
 ) *GetProductUseCase {
 	return &GetProductUseCase{

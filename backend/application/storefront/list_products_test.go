@@ -153,7 +153,7 @@ func TestListProducts_convertsListingPriceIntoTheChannelsCurrency(t *testing.T) 
 			SKUs:    []apppms.POSProductSKU{{SKU: pmsDomain.SKU{PriceMinorUnits: 1000, SalePriceMinorUnits: &sale, CurrencyCode: "EUR"}}},
 		}},
 	}}
-	fxRepo := &fakeExchangeRateRepo{byCurrency: map[string]fxDomain.ExchangeRate{"USD": {CurrencyCode: "USD", RateBasisPoints: 10876}}}
+	fxRepo := &fakeExchangeRateRepo{byCurrency: map[string]fxDomain.ExchangeRate{"USD": {CurrencyCode: "USD", RateMicros: 1_087_600}}}
 	uc := appstorefront.NewListProductsUseCase(newMockGormDB(t, 2), channelRepo, &fakeOverrideRepo{}, catalog, &fakeProductRepo{}, &fakeCategoryRepo{}, &fakeSKUCurrencyPriceRepo{}, fxRepo, nil)
 
 	result, err := uc.Execute(context.Background(), "channel-usd", appstorefront.ListProductsInput{Page: 1, PerPage: 20})

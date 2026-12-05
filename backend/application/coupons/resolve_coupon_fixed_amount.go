@@ -20,7 +20,7 @@ import (
 // CouponCurrencyAmount override for channelCurrency wins if one exists;
 // (3) otherwise fx.ExchangeRate converts coupon.DiscountValue --
 // ErrExchangeRateRequired if none is configured.
-func ResolveCouponFixedAmount(ctx context.Context, coupon couponsDomain.Coupon, channelCurrency string, overrideRepo couponsDomain.CouponCurrencyAmountRepository, fxRepo fxDomain.ExchangeRateRepository) (int64, error) {
+func ResolveCouponFixedAmount(ctx context.Context, coupon couponsDomain.Coupon, channelCurrency string, overrideRepo couponsDomain.CouponCurrencyAmountRepository, fxRepo fxDomain.CurrentRates) (int64, error) {
 	if channelCurrency == "" {
 		return int64(coupon.DiscountValue), nil
 	}
@@ -48,7 +48,7 @@ func ResolveCouponFixedAmount(ctx context.Context, coupon couponsDomain.Coupon, 
 // currency-agnostic) or "" (the tenant's default currency). Callers then
 // call DiscountForSubtotal on the result unchanged, so the clamp-to-subtotal
 // logic never needs duplicating here.
-func EffectiveCoupon(ctx context.Context, coupon couponsDomain.Coupon, channelCurrency string, overrideRepo couponsDomain.CouponCurrencyAmountRepository, fxRepo fxDomain.ExchangeRateRepository) (couponsDomain.Coupon, error) {
+func EffectiveCoupon(ctx context.Context, coupon couponsDomain.Coupon, channelCurrency string, overrideRepo couponsDomain.CouponCurrencyAmountRepository, fxRepo fxDomain.CurrentRates) (couponsDomain.Coupon, error) {
 	if coupon.DiscountType != couponsDomain.DiscountTypeFixed {
 		return coupon, nil
 	}

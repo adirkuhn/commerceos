@@ -115,9 +115,9 @@
   "EMAIL_FROM_REQUIRED": "Vul het afzenderadres in.",
   "EMAIL_HOST_REQUIRED": "Vul de SMTP-server in.",
   "EMAIL_PORT_REQUIRED": "Vul de SMTP-poort in.",
-  "EXCHANGE_RATE_INVALID": "De wisselkoers moet een positief getal zijn.",
+  "EXCHANGE_RATE_INVALID": "De wisselkoers moet een positief getal zijn met hoogstens 6 decimalen.",
   "EXCHANGE_RATE_INVALID_CURRENCY": "Een valutacode bestaat uit 3 hoofdletters, bijv. EUR.",
-  "EXCHANGE_RATE_NOT_FOUND": "Wisselkoers niet gevonden.",
+  "EXCHANGE_RATE_NOT_FOUND": "Er is geen wisselkoers op of vóór deze datum.",
   "EXTERNAL_CATEGORY_LINK_NOT_FOUND": "Categoriekoppeling niet gevonden.",
   "EXTERNAL_TAX_CLASS_LINK_NOT_FOUND": "Koppeling van btw-klasse niet gevonden.",
   "FEATURED_MEDIA_PRODUCT_MISMATCH": "Deze afbeelding hoort bij een ander product.",
@@ -930,5 +930,12 @@
   "CUSTOM_FIELD_WRONG_ENTITY": "Dit veld hoort bij een ander soort gegevens.",
   "CUSTOM_FIELD_RECORD_NOT_FOUND": "Het record waar deze velden bij horen is niet gevonden.",
   "CUSTOM_FIELDS_FIXED": "Dit document is uitgegeven, definitief of geboekt, dus de eigen velden blijven zoals ze zijn.",
-  "CUSTOM_FIELDS_REQUIRED": "Vul eerst de verplichte eigen velden in."
+  "CUSTOM_FIELDS_REQUIRED": "Vul eerst de verplichte eigen velden in.",
+  "EXCHANGE_RATE_INVALID_DATE": "Een wisselkoers heeft een datum nodig.",
+  "EXCHANGE_RATE_BASE_CURRENCY": "Je eigen valuta heeft geen wisselkoers nodig.",
+  "EXCHANGE_RATE_BASE_NOT_PUBLISHED": "De ECB publiceert geen koers voor de valuta van je winkel.",
+  "EXCHANGE_RATE_FORBIDDEN": "Alleen een eigenaar of beheerder kan de wisselkoersinstellingen wijzigen.",
+  "ECB_RATES_OFF": "Zet eerst de ECB-koersen aan.",
+  "ECB_UNAVAILABLE": "De ECB-koersen konden niet worden opgehaald. Probeer het later opnieuw.",
+  "ECB_INVALID_FEED": "De ECB stuurde iets dat geen koerslijst is. Probeer het later opnieuw."
 }

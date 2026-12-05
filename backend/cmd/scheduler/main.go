@@ -6,6 +6,7 @@ import (
 	bankingapp "github.com/adirkuhn/commerceos/application/banking"
 	appdocuments "github.com/adirkuhn/commerceos/application/documents"
 	emailinapp "github.com/adirkuhn/commerceos/application/emailin"
+	fxapp "github.com/adirkuhn/commerceos/application/fx"
 	incomingapp "github.com/adirkuhn/commerceos/application/incoming"
 	incomingreadapp "github.com/adirkuhn/commerceos/application/incomingread"
 	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
@@ -13,6 +14,7 @@ import (
 	suppliersapp "github.com/adirkuhn/commerceos/application/suppliers"
 	"github.com/adirkuhn/commerceos/infrastructure/assistanttools"
 	"github.com/adirkuhn/commerceos/infrastructure/bankfeeds"
+	"github.com/adirkuhn/commerceos/infrastructure/ecb"
 	emailininfra "github.com/adirkuhn/commerceos/infrastructure/emailin"
 	"log"
 	"os/signal"
@@ -481,6 +483,11 @@ func main() {
 	jobRunners[schedulerDomain.JobJournalPosting] = postingSvc.Runner()
 	// Imports from Moneybird, a few minutes at a time.
 	jobRunners[schedulerDomain.JobMoneybirdImport] = mbimporthandler.NewService(db, outboxRepo, fileStorage, cfg.IntegrationsEncryptionSecret)
+	// ECB reference rates, for the shops that switched them on.
+	jobRunners[schedulerDomain.JobECBRates] = fxapp.NewService(fxapp.Deps{
+		DB: db, Rates: repositories.NewExchangeRateRepo(db), Settings: repositories.NewFXSettingsRepo(),
+		Shop: repositories.NewTenantSettingsRepo(db), Feed: ecb.New(), Outbox: outboxRepo,
+	}).ECBRunner()
 	for subject := range consumers.JournalPostingRoutes {
 		c := consumers.NewJournalPostingConsumer(subject, processedEventRepo, postingSvc, js)
 		if sub := subscribeConsumer(js, subject, c.Name(),

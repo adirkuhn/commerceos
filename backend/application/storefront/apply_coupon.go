@@ -22,13 +22,13 @@ type ApplyCouponUseCase struct {
 	cartRepo           storefrontDomain.CartRepository
 	couponRepo         couponsDomain.Repository
 	couponCurrencyRepo couponsDomain.CouponCurrencyAmountRepository
-	fxRepo             fxDomain.ExchangeRateRepository
+	fxRepo             fxDomain.CurrentRates
 	outbox             eventrecord.Enqueuer
 }
 
 func NewApplyCouponUseCase(
 	db *gorm.DB, cartRepo storefrontDomain.CartRepository, couponRepo couponsDomain.Repository,
-	couponCurrencyRepo couponsDomain.CouponCurrencyAmountRepository, fxRepo fxDomain.ExchangeRateRepository,
+	couponCurrencyRepo couponsDomain.CouponCurrencyAmountRepository, fxRepo fxDomain.CurrentRates,
 	outbox eventrecord.Enqueuer,
 ) *ApplyCouponUseCase {
 	return &ApplyCouponUseCase{db: db, cartRepo: cartRepo, couponRepo: couponRepo, couponCurrencyRepo: couponCurrencyRepo, fxRepo: fxRepo, outbox: outbox}

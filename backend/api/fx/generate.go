@@ -1,5 +1,5 @@
 // Package fx holds the OpenAPI spec (source of truth) for the admin
-// Exchange Rates API -- CRUD over the tenant's fx conversion rates (see
+// Exchange Rates API -- the shop's exchange rates by day (see
 // domain/fx). JWT-protected, mounted under /api/v1 like every other admin
 // module. Run `go generate ./...` after editing openapi.yaml to
 // regenerate fx.gen.go -- never hand-edit that file.

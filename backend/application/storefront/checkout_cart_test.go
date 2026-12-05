@@ -498,7 +498,7 @@ func TestCheckoutCart_convertsFixedCouponIntoTheChannelsCurrency(t *testing.T) {
 	createOrder := &fakeSalesOrderCreator{}
 	fixedCoupon := couponsDomain.Coupon{ID: "coupon-1", Code: "TENOFF", DiscountType: couponsDomain.DiscountTypeFixed, DiscountValue: 1000, Active: true}
 	couponRepo := &fakeCouponRepoForCheckout{byCode: map[string]couponsDomain.Coupon{"TENOFF": fixedCoupon}}
-	fxRepo := &fakeExchangeRateRepo{byCurrency: map[string]fxDomain.ExchangeRate{"USD": {CurrencyCode: "USD", RateBasisPoints: 10876}}}
+	fxRepo := &fakeExchangeRateRepo{byCurrency: map[string]fxDomain.ExchangeRate{"USD": {CurrencyCode: "USD", RateMicros: 1_087_600}}}
 	uc := appstorefront.NewCheckoutCartUseCase(
 		newMockGormDB(t, couponCheckoutTxnCountWithIncrement), cartRepo, checkoutChannelRepo(), customerRepo, &fakeCustomerCreator{}, createOrder,
 		&fakeVATCodes{}, &fakeOutboxRepo{}, nil, nil, nil, nil, couponRepo,

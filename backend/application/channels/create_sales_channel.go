@@ -95,7 +95,7 @@ type CreateSalesChannelUseCase struct {
 	db            *gorm.DB
 	repo          channelsDomain.SalesChannelRepository
 	connRepo      integrationsDomain.ConnectionRepository
-	fxRepo        fxDomain.ExchangeRateRepository
+	fxRepo        fxDomain.CurrentRates
 	warehouseRepo warehouseExistenceChecker
 	company       companySettingsReader
 	outbox        eventrecord.Enqueuer
@@ -103,7 +103,7 @@ type CreateSalesChannelUseCase struct {
 
 func NewCreateSalesChannelUseCase(
 	db *gorm.DB, repo channelsDomain.SalesChannelRepository, connRepo integrationsDomain.ConnectionRepository,
-	fxRepo fxDomain.ExchangeRateRepository, warehouseRepo warehouseExistenceChecker, company companySettingsReader,
+	fxRepo fxDomain.CurrentRates, warehouseRepo warehouseExistenceChecker, company companySettingsReader,
 	outbox eventrecord.Enqueuer,
 ) *CreateSalesChannelUseCase {
 	return &CreateSalesChannelUseCase{db: db, repo: repo, connRepo: connRepo, fxRepo: fxRepo, warehouseRepo: warehouseRepo, company: company, outbox: outbox}

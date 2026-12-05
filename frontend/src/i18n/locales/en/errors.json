@@ -115,9 +115,9 @@
   "EMAIL_FROM_REQUIRED": "Enter the sender (from) address.",
   "EMAIL_HOST_REQUIRED": "Enter the SMTP host.",
   "EMAIL_PORT_REQUIRED": "Enter the SMTP port.",
-  "EXCHANGE_RATE_INVALID": "The exchange rate must be a positive number.",
+  "EXCHANGE_RATE_INVALID": "The exchange rate must be a positive number with at most 6 decimals.",
   "EXCHANGE_RATE_INVALID_CURRENCY": "A currency code is 3 capital letters, e.g. EUR.",
-  "EXCHANGE_RATE_NOT_FOUND": "Exchange rate not found.",
+  "EXCHANGE_RATE_NOT_FOUND": "There is no exchange rate on or before this date.",
   "EXTERNAL_CATEGORY_LINK_NOT_FOUND": "Category link not found.",
   "EXTERNAL_TAX_CLASS_LINK_NOT_FOUND": "Tax class link not found.",
   "FEATURED_MEDIA_PRODUCT_MISMATCH": "This image belongs to another product.",
@@ -930,5 +930,12 @@
   "CUSTOM_FIELD_WRONG_ENTITY": "This field belongs to another kind of record.",
   "CUSTOM_FIELD_RECORD_NOT_FOUND": "The record these fields belong to was not found.",
   "CUSTOM_FIELDS_FIXED": "This document is issued, final or booked, so its custom fields stay as they are.",
-  "CUSTOM_FIELDS_REQUIRED": "Fill in the required custom fields first."
+  "CUSTOM_FIELDS_REQUIRED": "Fill in the required custom fields first.",
+  "EXCHANGE_RATE_INVALID_DATE": "An exchange rate needs a date.",
+  "EXCHANGE_RATE_BASE_CURRENCY": "Your own currency needs no exchange rate.",
+  "EXCHANGE_RATE_BASE_NOT_PUBLISHED": "The ECB publishes no rate for your shop's currency.",
+  "EXCHANGE_RATE_FORBIDDEN": "Only an owner or admin can change the exchange-rate settings.",
+  "ECB_RATES_OFF": "Switch the ECB rates on first.",
+  "ECB_UNAVAILABLE": "The ECB rates could not be fetched. Try again later.",
+  "ECB_INVALID_FEED": "The ECB sent something that is not a list of rates. Try again later."
 }

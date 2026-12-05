@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-379 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+382 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -210,8 +210,11 @@ Payload (`events.EntityAction`):
 
 | Subject | Kind | Description | Payload |
 |---|---|---|---|
-| `fx.exchange_rate.deleted` | action | A currency's exchange rate was removed. data: rate_basis_points (the removed rate, null if none was set). | envelope |
-| `fx.exchange_rate.set` | action | A currency's exchange rate was set (changes: rate_basis_points; before is null for a new currency). | envelope |
+| `fx.ecb_rates.failed` | action | The ECB reference rates could not be taken for a shop, at most once a day; entity_id is the tenant (data: reason: unavailable, invalid_feed or base_not_published). | envelope |
+| `fx.ecb_rates.fetched` | action | New ECB reference rates were saved for a shop; entity_id is the tenant (data: from_date, to_date, days, rates, base_currency). | envelope |
+| `fx.exchange_rate.deleted` | action | A hand-typed exchange rate was removed (data: rate_date, base_currency, rate_micros: the removed rate). | envelope |
+| `fx.exchange_rate.set` | action | A hand-typed exchange rate was set for a day (changes: rate_micros, before is null for a new day; data: rate_date, base_currency). | envelope |
+| `fx.settings.updated` | action | A shop switched the ECB reference rates on or off; entity_id is the tenant (data: ecb_enabled). | envelope |
 
 ### iam
 

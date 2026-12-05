@@ -36,7 +36,7 @@ type UpdateCartItemsUseCase struct {
 	productRepo          pmsDomain.ProductRepository
 	overrideRepo         channelsDomain.SalesChannelProductOverrideRepository
 	skuCurrencyPriceRepo pmsDomain.SKUCurrencyPriceRepository
-	fxRepo               fxDomain.ExchangeRateRepository
+	fxRepo               fxDomain.CurrentRates
 	stockLevel           StockLevelGetter
 	couponRepo           couponsDomain.Repository
 	couponCurrencyRepo   couponsDomain.CouponCurrencyAmountRepository
@@ -52,7 +52,7 @@ func NewUpdateCartItemsUseCase(
 	productRepo pmsDomain.ProductRepository,
 	overrideRepo channelsDomain.SalesChannelProductOverrideRepository,
 	skuCurrencyPriceRepo pmsDomain.SKUCurrencyPriceRepository,
-	fxRepo fxDomain.ExchangeRateRepository,
+	fxRepo fxDomain.CurrentRates,
 	stockLevel StockLevelGetter,
 	couponRepo couponsDomain.Repository,
 	couponCurrencyRepo couponsDomain.CouponCurrencyAmountRepository,

@@ -115,9 +115,9 @@
   "EMAIL_FROM_REQUIRED": "Informe o endereço do remetente.",
   "EMAIL_HOST_REQUIRED": "Informe o servidor SMTP.",
   "EMAIL_PORT_REQUIRED": "Informe a porta SMTP.",
-  "EXCHANGE_RATE_INVALID": "A taxa de câmbio deve ser um número positivo.",
+  "EXCHANGE_RATE_INVALID": "A taxa de câmbio deve ser um número positivo com no máximo 6 casas decimais.",
   "EXCHANGE_RATE_INVALID_CURRENCY": "Um código de moeda tem 3 letras maiúsculas, ex.: EUR.",
-  "EXCHANGE_RATE_NOT_FOUND": "Taxa de câmbio não encontrada.",
+  "EXCHANGE_RATE_NOT_FOUND": "Não há taxa de câmbio nesta data ou antes dela.",
   "EXTERNAL_CATEGORY_LINK_NOT_FOUND": "Vínculo de categoria não encontrado.",
   "EXTERNAL_TAX_CLASS_LINK_NOT_FOUND": "Vínculo de classe de imposto não encontrado.",
   "FEATURED_MEDIA_PRODUCT_MISMATCH": "Esta imagem pertence a outro produto.",
@@ -930,5 +930,12 @@
   "CUSTOM_FIELD_WRONG_ENTITY": "Este campo pertence a outro tipo de registro.",
   "CUSTOM_FIELD_RECORD_NOT_FOUND": "O registro destes campos não foi encontrado.",
   "CUSTOM_FIELDS_FIXED": "Este documento já foi emitido, finalizado ou lançado, então os campos personalizados não mudam.",
-  "CUSTOM_FIELDS_REQUIRED": "Preencha primeiro os campos personalizados obrigatórios."
+  "CUSTOM_FIELDS_REQUIRED": "Preencha primeiro os campos personalizados obrigatórios.",
+  "EXCHANGE_RATE_INVALID_DATE": "Uma taxa de câmbio precisa de uma data.",
+  "EXCHANGE_RATE_BASE_CURRENCY": "Sua própria moeda não precisa de taxa de câmbio.",
+  "EXCHANGE_RATE_BASE_NOT_PUBLISHED": "O BCE não publica taxa para a moeda da sua loja.",
+  "EXCHANGE_RATE_FORBIDDEN": "Somente um proprietário ou administrador pode alterar as configurações de câmbio.",
+  "ECB_RATES_OFF": "Ative primeiro as taxas do BCE.",
+  "ECB_UNAVAILABLE": "Não foi possível buscar as taxas do BCE. Tente novamente mais tarde.",
+  "ECB_INVALID_FEED": "O BCE enviou algo que não é uma lista de taxas. Tente novamente mais tarde."
 }

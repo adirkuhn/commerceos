@@ -63,7 +63,7 @@ func TestUpdateCartItems_convertsPriceIntoTheChannelsCurrencyBeforeSnapshotting(
 		"token-1": {ID: "cart-1", Token: "token-1", SalesChannelID: "channel-usd"},
 	}}
 	sku, variant, product, override, stockLevel := seedCatalogOneSKU("SKU-A", "sku-1", 1000, 10)
-	fxRepo := &fakeExchangeRateRepo{byCurrency: map[string]fxDomain.ExchangeRate{"USD": {CurrencyCode: "USD", RateBasisPoints: 10876}}}
+	fxRepo := &fakeExchangeRateRepo{byCurrency: map[string]fxDomain.ExchangeRate{"USD": {CurrencyCode: "USD", RateMicros: 1_087_600}}}
 	uc := appstorefront.NewUpdateCartItemsUseCase(
 		newMockGormDB(t, 2), cartRepo, channelRepo, sku, variant, product, override,
 		&fakeSKUCurrencyPriceRepo{}, fxRepo, stockLevel, nil, &fakeCouponCurrencyAmountRepo{}, &eventrecordtest.Outbox{},

@@ -253,7 +253,7 @@ func TestCreateSalesChannel_rejectsNonDefaultCurrencyWithNoExchangeRate(t *testi
 
 func TestCreateSalesChannel_acceptsNonDefaultCurrencyWithAnExchangeRate(t *testing.T) {
 	repo := &stubSalesChannelRepo{}
-	fxRepo := &stubExchangeRateRepo{byCurrency: map[string]fxDomain.ExchangeRate{"USD": {CurrencyCode: "USD", RateBasisPoints: 10876}}}
+	fxRepo := &stubExchangeRateRepo{byCurrency: map[string]fxDomain.ExchangeRate{"USD": {CurrencyCode: "USD", RateMicros: 1_087_600}}}
 	uc := appchannels.NewCreateSalesChannelUseCase(newMockGormDB(t, 1), repo, &stubConnectionRepo{}, fxRepo, &stubWarehouseExistenceChecker{}, &stubTenantSettings{}, &eventrecordtest.Outbox{})
 
 	channel, err := uc.Execute(context.Background(), appchannels.CreateSalesChannelInput{

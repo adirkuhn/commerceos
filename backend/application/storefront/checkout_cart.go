@@ -138,7 +138,7 @@ type CheckoutCartUseCase struct {
 	shippingResolver    *shippingOptionsResolver
 	couponRepo          couponsDomain.Repository
 	couponCurrencyRepo  couponsDomain.CouponCurrencyAmountRepository
-	fxRepo              fxDomain.ExchangeRateRepository
+	fxRepo              fxDomain.CurrentRates
 	verifyCardPayment   cardPaymentVerifier
 }
 
@@ -157,7 +157,7 @@ func NewCheckoutCartUseCase(
 	estimateShippingUC deliveryPriceEstimator,
 	couponRepo couponsDomain.Repository,
 	couponCurrencyRepo couponsDomain.CouponCurrencyAmountRepository,
-	fxRepo fxDomain.ExchangeRateRepository,
+	fxRepo fxDomain.CurrentRates,
 	verifyCardPayment cardPaymentVerifier,
 ) *CheckoutCartUseCase {
 	return &CheckoutCartUseCase{

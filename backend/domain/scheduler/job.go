@@ -62,6 +62,9 @@ const (
 	// JobMoneybirdImport works on the shops' imports from Moneybird every
 	// minute, a few minutes at a time (see application/mbimport.Service).
 	JobMoneybirdImport = "moneybird_import"
+	// JobECBRates takes the ECB reference rates for every shop that
+	// switched them on (see application/fx.ECBRunner).
+	JobECBRates = "ecb_rates"
 )
 
 // JobKeys lists every known job -- cmd/scheduler must have a runner for
@@ -72,6 +75,7 @@ func JobKeys() []string {
 		JobPromotionActivation, JobReconcileFulfilledOrders, JobCheckBolShipmentConfirmations,
 		JobStockExpiryReport, JobRepushWooOrderStatuses, JobCheckDeadLetters, JobRecurringInvoices, JobInvoiceReminders,
 		JobInvoiceScheduledSends, JobDocumentScheduledSends, JobIncomingEmail, JobBankSync, JobJournalPosting, JobMoneybirdImport,
+		JobECBRates,
 	}
 }
 

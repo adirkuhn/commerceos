@@ -24,7 +24,7 @@ func TestResolveCouponFixedAmount(t *testing.T) {
 		overrideRepo := &fakeCouponCurrencyAmountRepo{byKey: map[string]couponsDomain.CouponCurrencyAmount{
 			"coupon-1|USD": {CouponID: "coupon-1", CurrencyCode: "USD", AmountMinorUnits: 1200},
 		}}
-		fxRepo := &fakeExchangeRateRepoCoupons{byCurrency: map[string]fxDomain.ExchangeRate{"USD": {CurrencyCode: "USD", RateBasisPoints: 20000}}}
+		fxRepo := &fakeExchangeRateRepoCoupons{byCurrency: map[string]fxDomain.ExchangeRate{"USD": {CurrencyCode: "USD", RateMicros: 2_000_000}}}
 
 		amount, err := appcoupons.ResolveCouponFixedAmount(context.Background(), coupon, "USD", overrideRepo, fxRepo)
 		require.NoError(t, err)
@@ -32,7 +32,7 @@ func TestResolveCouponFixedAmount(t *testing.T) {
 	})
 
 	t.Run("no override, converts via the configured fx rate", func(t *testing.T) {
-		fxRepo := &fakeExchangeRateRepoCoupons{byCurrency: map[string]fxDomain.ExchangeRate{"USD": {CurrencyCode: "USD", RateBasisPoints: 10876}}}
+		fxRepo := &fakeExchangeRateRepoCoupons{byCurrency: map[string]fxDomain.ExchangeRate{"USD": {CurrencyCode: "USD", RateMicros: 1_087_600}}}
 
 		amount, err := appcoupons.ResolveCouponFixedAmount(context.Background(), coupon, "USD", &fakeCouponCurrencyAmountRepo{}, fxRepo)
 		require.NoError(t, err)
@@ -55,7 +55,7 @@ func TestEffectiveCoupon(t *testing.T) {
 
 	t.Run("fixed coupons resolve DiscountValue into the channel currency", func(t *testing.T) {
 		fixed := couponsDomain.Coupon{ID: "coupon-1", DiscountType: couponsDomain.DiscountTypeFixed, DiscountValue: 1000}
-		fxRepo := &fakeExchangeRateRepoCoupons{byCurrency: map[string]fxDomain.ExchangeRate{"USD": {CurrencyCode: "USD", RateBasisPoints: 10876}}}
+		fxRepo := &fakeExchangeRateRepoCoupons{byCurrency: map[string]fxDomain.ExchangeRate{"USD": {CurrencyCode: "USD", RateMicros: 1_087_600}}}
 
 		effective, err := appcoupons.EffectiveCoupon(context.Background(), fixed, "USD", &fakeCouponCurrencyAmountRepo{}, fxRepo)
 		require.NoError(t, err)
