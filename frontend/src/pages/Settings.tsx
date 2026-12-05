@@ -24,6 +24,7 @@ import { VatCodesSection } from '../bookkeeping/VatCodesSection'
 import { ChartSection } from '../bookkeeping/ChartSection'
 import { BookkeepingSettingsSection } from '../bookkeeping/settings/BookkeepingSettingsSection'
 import { DocumentLayoutsSection } from '../layouts/DocumentLayoutsSection'
+import { SenderIdentitiesSection } from '../senders/SenderIdentitiesSection'
 import { WorkflowsSection } from '../workflows/WorkflowsSection'
 import { EmailInSection } from '../incoming/EmailInSection'
 import { BankConnectionSettingsSection } from '../bank/BankConnectionSettingsSection'
@@ -72,6 +73,8 @@ export default function Settings() {
       {/* Content */}
       <div className="flex-1 overflow-auto p-6">
         {activeSection === 'company' && <CompanyProfileSection />}
+
+        {activeSection === 'senders' && <SenderIdentitiesSection />}
 
         {activeSection === 'modules' && <ModulesSection />}
 

@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Workflow } from '../types'
 
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 'tok' }) }))
+vi.mock('../../senders/api', () => ({ listSenderIdentities: vi.fn(async () => []), setWorkflowSender: vi.fn() }))
 vi.mock('../api', () => ({
   listWorkflows: vi.fn(), createWorkflow: vi.fn(), updateWorkflow: vi.fn(), deleteWorkflow: vi.fn(), setDefaultWorkflow: vi.fn(), sampleWorkflowText: vi.fn(), nextWorkflowNumber: vi.fn(),
 }))

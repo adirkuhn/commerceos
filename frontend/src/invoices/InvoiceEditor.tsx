@@ -15,6 +15,8 @@ import { useTenantSettings } from '../settings/hooks/useTenantSettings'
 import { createInvoice, deleteInvoice, invoicePdf, issueInvoice, updateInvoice } from './api'
 import { openPdf } from '../documents/pdf'
 import { LayoutPicker } from '../layouts/LayoutPicker'
+import { SenderPicker } from '../senders/SenderPicker'
+import { setInvoiceSender } from '../senders/api'
 import { draftFrom, toInput, type DraftErrors, type DraftState } from './draft'
 import { InvoiceLinesEditor } from './InvoiceLinesEditor'
 import { AddressBlock, SenderBlock, SummaryBlock } from '../documents/DocumentBlocks'
@@ -44,7 +46,7 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
   onClose: () => void
 }) {
   const navigate = useNavigate()
-  const { t, i18n } = useTranslation(['invoices', 'common', 'documents', 'workflows'])
+  const { t, i18n } = useTranslation(['invoices', 'common', 'documents', 'workflows', 'senders'])
   const { confirm, confirmDialog } = useConfirm()
   const { settings } = useTenantSettings(token)
   const [draft, setDraft] = useState<DraftState>(() => draftFrom(invoice, i18n.language))
@@ -81,6 +83,8 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
   const { input, errors } = useMemo<{ input: ReturnType<typeof toInput>['input']; errors: DraftErrors }>(() => toInput(draft), [draft])
   // The invoice as last saved; a save can run before the next render.
   const saved = useRef<Invoice | null>(invoice)
+  // The sender identity it goes out as; picked once it is saved.
+  const [senderId, setSenderId] = useState<string | null>(invoice?.sender_identity_id ?? null)
   // The term it was saved with; an empty field shows the one it follows.
   const [savedTerm, setSavedTerm] = useState(invoice ? String(invoice.payment_term_days) : '')
   const autosave = useAutosave({
@@ -288,6 +292,18 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
             )}
             <RailSection title={t('documents:layoutSection')}>
               <LayoutPicker token={token} kind="invoice" value={draft.layoutId} onChange={id => set('layoutId', id)} />
+            </RailSection>
+            <RailSection title={t('senders:picker.label')}>
+              <SenderPicker token={token} id="invoice-sender" value={senderId} disabled={!saved.current}
+                emptyLabel={t('senders:picker.followWorkflow')}
+                onSave={async id => {
+                  const current = saved.current
+                  if (!current) return
+                  const inv = await setInvoiceSender(token, current.id, id) as Invoice
+                  saved.current = inv
+                  setSenderId(inv.sender_identity_id ?? null)
+                  onSaved(inv)
+                }} />
             </RailSection>
             <RailSection title={t('documents:pdf.open')}>
               <button type="button" onClick={onPdf} disabled={busy !== null || !saved.current}

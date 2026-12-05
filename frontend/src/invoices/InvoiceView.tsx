@@ -9,6 +9,8 @@ import { useDateFormat } from '../format/DateFormatProvider'
 import { formatRate } from '../bookkeeping/format'
 import { creditInvoice, externalOriginal, invoicePdf, invoiceUbl, setInvoiceLayout } from './api'
 import { LayoutPicker } from '../layouts/LayoutPicker'
+import { SenderPicker } from '../senders/SenderPicker'
+import { setInvoiceSender } from '../senders/api'
 import { openPdf, saveFile } from '../documents/pdf'
 import { defaultMail, documentMoney } from '../documents/mailText'
 import { MenuButton, type MenuItem } from '../components/common/MenuButton'
@@ -42,7 +44,7 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
   onOpen: (id: string) => void
   onClose: () => void
 }) {
-  const { t, i18n } = useTranslation(['invoices', 'documents'])
+  const { t, i18n } = useTranslation(['invoices', 'documents', 'senders'])
   const { formatDate } = useDateFormat()
   const [crediting, setCrediting] = useState(false)
   const [sending, setSending] = useState<SendMethod | null>(null)
@@ -240,6 +242,11 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
                     setError(apiErrorText(e) ?? t('documents:layoutFailed'))
                   }
                 }} />
+            </RailSection>}
+            {!external && <RailSection title={t('senders:picker.label')}>
+              <SenderPicker token={token} id="invoice-sender" value={invoice.sender_identity_id ?? null}
+                emptyLabel={t('senders:picker.company')} fixed={invoice.status === 'issued'}
+                onSave={async id => { onChange(await setInvoiceSender(token, invoice.id, id) as Invoice) }} />
             </RailSection>}
             {invoice.settlement && <InvoicePayments token={token} invoice={invoice} settlement={invoice.settlement} onChange={onChange} />}
             {!external && <InvoiceSends token={token} invoiceId={invoice.id} version={`${invoice.updated_at}/${sendsVersion}`} />}

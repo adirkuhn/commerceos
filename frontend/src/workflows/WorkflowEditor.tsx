@@ -11,6 +11,8 @@ import {
 import { WorkflowReminders, reminderNumberBad, type ReminderDraft } from './WorkflowReminders'
 import { WorkflowEmailTexts, type EmailTexts } from './WorkflowEmailTexts'
 import { WorkflowQuotes, quoteDaysBad, type QuoteDraft } from './WorkflowQuotes'
+import { SenderPicker } from '../senders/SenderPicker'
+import { setWorkflowSender } from '../senders/api'
 import { WorkflowOrderRules } from './WorkflowOrderRules'
 
 const field = 'w-full px-3 py-1.5 text-xs rounded-lg bg-raised border border-line text-ink outline-none focus:ring-1 focus:ring-focus'
@@ -32,7 +34,7 @@ export function WorkflowEditor({ token, workflow, standardTexts, standardReminde
   onSaved: (w: Workflow) => void
   onBack: () => void
 }) {
-  const { t } = useTranslation('workflows')
+  const { t } = useTranslation(['workflows', 'senders'])
   const [name, setName] = useState(workflow?.name ?? '')
   const [term, setTerm] = useState(String(workflow?.payment_term_days ?? 14))
   const [format, setFormat] = useState(workflow?.number_format ?? STANDARD_NUMBER_FORMAT)
@@ -248,6 +250,15 @@ export function WorkflowEditor({ token, workflow, standardTexts, standardReminde
       <WorkflowReminders token={token} value={reminders} standard={standardReminders} onChange={setReminders} />
 
       <WorkflowQuotes token={token} value={quotes} standard={standardQuoteEmail} onChange={setQuotes} />
+
+      {workflow && (
+        <section aria-labelledby="workflow-sender-title" className="space-y-3 rounded-xl border border-line bg-surface p-4">
+          <h3 id="workflow-sender-title" className="text-xs font-semibold text-ink">{t('senders:workflow.title')}</h3>
+          <p className="text-2xs text-ink-4">{t('senders:workflow.help')}</p>
+          <SenderPicker token={token} id="workflow-sender" value={workflow.sender_identity_id ?? null} emptyLabel={t('senders:picker.company')}
+            onSave={async id => { onSaved(await setWorkflowSender(token, workflow.id, id) as Workflow) }} />
+        </section>
+      )}
 
       {workflow && <WorkflowOrderRules token={token} workflowId={workflow.id} />}
     </form>

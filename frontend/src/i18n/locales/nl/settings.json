@@ -295,7 +295,10 @@
     "notificationsKeywords": "bel, e-mailmeldingen, ontvangers",
     "bookkeeping": "Boekhouding",
     "bookkeepingText": "Gebruik van rekeningen, boekjaar, btw-aangifte, voorraad en activa",
-    "bookkeepingKeywords": "grootboekrollen, gebruik van rekeningen, debiteuren, crediteuren, te betalen btw, voorbelasting, nog uit te zoeken, resultaat, boekjaar, beginmaand, btw-frequentie, maandelijks, per kwartaal, OSS, éénloketsysteem, voorraad in de boekhouding, kostprijs omzet, vaste activa, afschrijving"
+    "bookkeepingKeywords": "grootboekrollen, gebruik van rekeningen, debiteuren, crediteuren, te betalen btw, voorbelasting, nog uit te zoeken, resultaat, boekjaar, beginmaand, btw-frequentie, maandelijks, per kwartaal, OSS, éénloketsysteem, voorraad in de boekhouding, kostprijs omzet, vaste activa, afschrijving",
+    "senders": "Afzenders",
+    "sendersText": "Handelsnamen waaronder je documenten uitgaan",
+    "sendersKeywords": "handelsnamen, afzender, merk, logo, antwoordadres, IBAN, adres, andere bedrijfsnaam"
   },
   "security": {
     "open": "lm2 openen",

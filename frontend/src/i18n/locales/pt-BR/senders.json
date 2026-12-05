@@ -1,0 +1,83 @@
+{
+  "section": {
+    "subtitle": "Outros nomes comerciais com que seus documentos podem ser enviados, cada um com endereço, e-mail, conta bancária e logo próprios. O perfil da empresa continua sendo o seu nome; o que um remetente deixa vazio vem do perfil da empresa.",
+    "readOnly": "Só o dono da loja ou um administrador pode alterar remetentes.",
+    "add": "Adicionar remetente",
+    "loading": "Carregando remetentes…",
+    "loadFailed": "Não foi possível carregar os remetentes.",
+    "empty": "Nenhum remetente ainda. Seus documentos saem com o perfil da empresa.",
+    "archived": "Arquivados",
+    "failed": "Não foi possível alterar o remetente."
+  },
+  "row": {
+    "companyDetails": "Usa os dados da empresa",
+    "edit": "Editar {{name}}",
+    "editShort": "Editar",
+    "archive": "Arquivar {{name}}",
+    "archiveShort": "Arquivar",
+    "restore": "Restaurar {{name}}",
+    "restoreShort": "Restaurar"
+  },
+  "editor": {
+    "newTitle": "Novo remetente",
+    "editTitle": "Editar remetente",
+    "name": "Nome",
+    "tradingName": "Nome comercial",
+    "legalName": "Razão social",
+    "address": "Endereço",
+    "addressHelp": "Deixe o endereço vazio para imprimir o endereço da empresa.",
+    "street": "Rua",
+    "houseNumber": "Número",
+    "postalCode": "CEP",
+    "city": "Cidade",
+    "country": "País",
+    "noCountry": "Nenhum país",
+    "contact": "Contato",
+    "email": "E-mail",
+    "replyTo": "Respostas para",
+    "emailHelp": "Os e-mails saem pela sua conexão de e-mail. Quando ela não pode enviar deste endereço, eles mostram este nome e as respostas chegam a este endereço mesmo assim.",
+    "phone": "Telefone",
+    "website": "Site",
+    "bank": "Conta bancária",
+    "bankHelp": "Deixe o IBAN vazio para pedir o pagamento na conta da empresa.",
+    "iban": "IBAN",
+    "bic": "BIC",
+    "accountHolder": "Titular da conta",
+    "registration": "Registro",
+    "registrationHelp": "Só quando este nome é registrado à parte; senão, os números da empresa são impressos.",
+    "vatNumber": "Número de IVA",
+    "coc": "Câmara de Comércio (KVK)",
+    "logo": "Logo",
+    "logoHelp": "Impresso no lugar do logo do layout. PNG ou JPEG, no máximo 512 KB.",
+    "logoAlt": "Logo deste remetente",
+    "uploadLogo": "Enviar logo",
+    "replaceLogo": "Trocar logo",
+    "removeLogo": "Remover",
+    "logoType": "Um logo é uma imagem PNG ou JPEG.",
+    "logoSize": "Um logo pode ter no máximo 512 KB.",
+    "cancel": "Cancelar",
+    "save": "Salvar",
+    "saving": "Salvando…",
+    "failed": "Não foi possível salvar o remetente."
+  },
+  "preview": {
+    "label": "Como fica o topo de um documento",
+    "noName": "Nome comercial",
+    "legalName": "Um nome comercial de {{name}}",
+    "layoutLogo": "O logo do layout"
+  },
+  "picker": {
+    "label": "Remetente",
+    "manage": "Remetentes",
+    "add": "Adicionar",
+    "followWorkflow": "Como o fluxo envia",
+    "company": "Perfil da empresa",
+    "archivedName": "{{name}} (arquivado)",
+    "fixed": "Foi enviado com este remetente e o mantém.",
+    "failed": "Não foi possível alterar o remetente."
+  },
+  "workflow": {
+    "title": "Remetente",
+    "help": "O nome comercial com que as faturas, orçamentos e confirmações de pedido deste fluxo saem, a menos que um documento escolha o seu. Rascunhos seguem este; faturas emitidas e orçamentos finais mantêm o remetente com que saíram."
+  }
+}

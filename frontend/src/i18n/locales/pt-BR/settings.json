@@ -297,7 +297,10 @@
     "notificationsKeywords": "sino, alertas por e-mail, destinatários",
     "bookkeeping": "Contabilidade",
     "bookkeepingText": "Usos das contas, exercício, declaração de IVA, estoque e ativos",
-    "bookkeepingKeywords": "papéis das contas, usos das contas, clientes a receber, fornecedores a pagar, IVA a pagar, IVA dedutível, a classificar, resultado, exercício, ano fiscal, mês de início, frequência do IVA, mensal, trimestral, OSS, balcão único, estoque na contabilidade, custo das mercadorias vendidas, ativo imobilizado, depreciação"
+    "bookkeepingKeywords": "papéis das contas, usos das contas, clientes a receber, fornecedores a pagar, IVA a pagar, IVA dedutível, a classificar, resultado, exercício, ano fiscal, mês de início, frequência do IVA, mensal, trimestral, OSS, balcão único, estoque na contabilidade, custo das mercadorias vendidas, ativo imobilizado, depreciação",
+    "senders": "Remetentes",
+    "sendersText": "Nomes comerciais com que seus documentos saem",
+    "sendersKeywords": "nomes comerciais, remetente, marca, logo, responder para, IBAN, endereço, outro nome da empresa"
   },
   "security": {
     "open": "Abrir lm2",

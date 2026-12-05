@@ -1,0 +1,83 @@
+{
+  "section": {
+    "subtitle": "Other trading names your documents can go out as, each with its own address, email, bank account and logo. Your company profile stays your own name; anything an identity leaves empty prints the company's.",
+    "readOnly": "Only the shop owner or an admin can change sender identities.",
+    "add": "Add sender identity",
+    "loading": "Loading sender identities…",
+    "loadFailed": "Could not load the sender identities.",
+    "empty": "No sender identities yet. Your documents go out under your company profile.",
+    "archived": "Archived",
+    "failed": "Could not change the sender identity."
+  },
+  "row": {
+    "companyDetails": "Uses the company's details",
+    "edit": "Edit {{name}}",
+    "editShort": "Edit",
+    "archive": "Archive {{name}}",
+    "archiveShort": "Archive",
+    "restore": "Restore {{name}}",
+    "restoreShort": "Restore"
+  },
+  "editor": {
+    "newTitle": "New sender identity",
+    "editTitle": "Edit sender identity",
+    "name": "Name",
+    "tradingName": "Trading name",
+    "legalName": "Legal name",
+    "address": "Address",
+    "addressHelp": "Leave the address empty to print the company's address.",
+    "street": "Street",
+    "houseNumber": "Number",
+    "postalCode": "Postcode",
+    "city": "City",
+    "country": "Country",
+    "noCountry": "No country",
+    "contact": "Contact",
+    "email": "Email",
+    "replyTo": "Answers go to",
+    "emailHelp": "Emails go out through your email connection. When it can't send from this address, they show this name and answers still reach this address.",
+    "phone": "Phone",
+    "website": "Website",
+    "bank": "Bank account",
+    "bankHelp": "Leave the IBAN empty to ask payment to the company's account.",
+    "iban": "IBAN",
+    "bic": "BIC",
+    "accountHolder": "Account holder",
+    "registration": "Registration",
+    "registrationHelp": "Only when this name is registered separately; otherwise the company's numbers print.",
+    "vatNumber": "VAT number",
+    "coc": "Chamber of Commerce (KVK)",
+    "logo": "Logo",
+    "logoHelp": "Printed in place of the layout's logo. PNG or JPEG, at most 512 KB.",
+    "logoAlt": "Logo of this sender identity",
+    "uploadLogo": "Upload logo",
+    "replaceLogo": "Replace logo",
+    "removeLogo": "Remove",
+    "logoType": "A logo is a PNG or JPEG image.",
+    "logoSize": "A logo can be at most 512 KB.",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saving": "Saving…",
+    "failed": "Could not save the sender identity."
+  },
+  "preview": {
+    "label": "How the top of a document reads",
+    "noName": "Trading name",
+    "legalName": "A trading name of {{name}}",
+    "layoutLogo": "The layout's logo"
+  },
+  "picker": {
+    "label": "Sender",
+    "manage": "Sender identities",
+    "add": "Add one",
+    "followWorkflow": "As its workflow sends",
+    "company": "Company profile",
+    "archivedName": "{{name}} (archived)",
+    "fixed": "It went out under this sender and keeps it.",
+    "failed": "Could not change the sender."
+  },
+  "workflow": {
+    "title": "Sender",
+    "help": "The trading name this workflow's invoices, quotes and order confirmations go out as, unless one picks its own. Drafts follow it; issued invoices and final quotes keep the sender they went out with."
+  }
+}

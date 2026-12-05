@@ -42,6 +42,8 @@ export interface SalesOrder {
   customer_note?: string
   // The layout its confirmation prints in; null for the shop's default.
   layout_id?: string | null
+  // The sender identity its confirmation goes out as; null follows its workflow's.
+  sender_identity_id?: string | null
   customer_reference?: string
   currency_code: string
   discount_total_minor_units: number

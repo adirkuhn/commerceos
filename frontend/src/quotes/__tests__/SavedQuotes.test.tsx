@@ -27,6 +27,7 @@ vi.mock('../../search/api', () => ({ globalSearch: vi.fn(async () => ({
   products: [], suppliers: [], sales_orders: [], customers: [{ id: 'c-1', first_name: 'Ana', last_name: 'Souza', email: 'ana@sabor.nl' }],
 })) }))
 vi.mock('../../layouts/api', () => ({ listLayouts: vi.fn(async () => []) }))
+vi.mock('../../senders/api', () => ({ listSenderIdentities: vi.fn(async () => []), setInvoiceSender: vi.fn(), setQuoteSender: vi.fn(), setSalesOrderSender: vi.fn(), setWorkflowSender: vi.fn() }))
 import * as api from '../../pricelist/api'
 import * as quotesApi from '../quotesApi'
 import * as omsApi from '../../oms/api'

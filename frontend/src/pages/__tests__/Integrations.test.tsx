@@ -79,6 +79,7 @@ vi.mock('../../tax/api', () => ({
 }))
 
 vi.mock('../../layouts/api', () => ({ listLayouts: vi.fn(async () => []) }))
+vi.mock('../../senders/api', () => ({ listSenderIdentities: vi.fn(async () => []), setInvoiceSender: vi.fn(), setQuoteSender: vi.fn(), setSalesOrderSender: vi.fn(), setWorkflowSender: vi.fn() }))
 import * as integrationsApi from '../../integrations/api'
 import * as shippingApi from '../../shipping/api'
 import * as inventoryApi from '../../inventory/api'

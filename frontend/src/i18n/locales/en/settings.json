@@ -295,7 +295,10 @@
     "notificationsKeywords": "bell, email alerts, recipients",
     "bookkeeping": "Bookkeeping",
     "bookkeepingText": "Account uses, financial year, VAT filing, stock and assets",
-    "bookkeepingKeywords": "ledger roles, account uses, debtors, creditors, VAT to pay, input VAT, suspense, result, financial year, fiscal year, start month, VAT frequency, monthly, quarterly, OSS, one-stop shop, stock in the books, cost of goods sold, fixed assets, depreciation"
+    "bookkeepingKeywords": "ledger roles, account uses, debtors, creditors, VAT to pay, input VAT, suspense, result, financial year, fiscal year, start month, VAT frequency, monthly, quarterly, OSS, one-stop shop, stock in the books, cost of goods sold, fixed assets, depreciation",
+    "senders": "Sender identities",
+    "sendersText": "Trading names your documents go out as",
+    "sendersKeywords": "trading names, sender, brand, logo, reply-to, IBAN, address, other company name"
   },
   "security": {
     "open": "Open lm2",

@@ -43,6 +43,7 @@ const offline = { status: 'final', signing: false, shop_signs_first: false, link
   shop_signer: null, customer_signer: null, reject_reason: '' }
 let answering: Record<string, unknown> = offline
 vi.mock('../../layouts/api', () => ({ listLayouts: vi.fn(async () => []) }))
+vi.mock('../../senders/api', () => ({ listSenderIdentities: vi.fn(async () => []), setInvoiceSender: vi.fn(), setQuoteSender: vi.fn(), setSalesOrderSender: vi.fn(), setWorkflowSender: vi.fn() }))
 import * as api from '../../pricelist/api'
 import { downloadBlob } from '../../newsletter/download'
 import * as quotesApi from '../quotesApi'

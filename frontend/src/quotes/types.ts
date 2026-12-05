@@ -85,6 +85,9 @@ export interface SavedQuote extends SavedQuoteSummary {
   prices_include_tax: boolean
   // The layout it prints in; null for the shop's default.
   layout_id: string | null
+  // The sender identity it goes out as. On a draft null follows its
+  // workflow's; once final null is the company profile.
+  sender_identity_id?: string | null
   lines: SavedQuoteLine[]
 }
 

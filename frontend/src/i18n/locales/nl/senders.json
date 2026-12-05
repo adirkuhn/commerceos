@@ -1,0 +1,83 @@
+{
+  "section": {
+    "subtitle": "Andere handelsnamen waaronder je documenten kunnen worden verstuurd, elk met een eigen adres, e-mail, bankrekening en logo. Je bedrijfsprofiel blijft je eigen naam; wat een afzender leeg laat, komt uit het bedrijfsprofiel.",
+    "readOnly": "Alleen de eigenaar of een beheerder kan afzenders wijzigen.",
+    "add": "Afzender toevoegen",
+    "loading": "Afzenders laden…",
+    "loadFailed": "De afzenders konden niet worden geladen.",
+    "empty": "Nog geen afzenders. Je documenten gaan uit onder je bedrijfsprofiel.",
+    "archived": "Gearchiveerd",
+    "failed": "De afzender kon niet worden gewijzigd."
+  },
+  "row": {
+    "companyDetails": "Gebruikt de gegevens van het bedrijf",
+    "edit": "{{name}} bewerken",
+    "editShort": "Bewerken",
+    "archive": "{{name}} archiveren",
+    "archiveShort": "Archiveren",
+    "restore": "{{name}} terugzetten",
+    "restoreShort": "Terugzetten"
+  },
+  "editor": {
+    "newTitle": "Nieuwe afzender",
+    "editTitle": "Afzender bewerken",
+    "name": "Naam",
+    "tradingName": "Handelsnaam",
+    "legalName": "Statutaire naam",
+    "address": "Adres",
+    "addressHelp": "Laat het adres leeg om het adres van het bedrijf af te drukken.",
+    "street": "Straat",
+    "houseNumber": "Nummer",
+    "postalCode": "Postcode",
+    "city": "Plaats",
+    "country": "Land",
+    "noCountry": "Geen land",
+    "contact": "Contact",
+    "email": "E-mail",
+    "replyTo": "Antwoorden naar",
+    "emailHelp": "E-mails gaan via je e-mailkoppeling. Kan die niet vanaf dit adres versturen, dan tonen ze deze naam en komen antwoorden toch op dit adres aan.",
+    "phone": "Telefoon",
+    "website": "Website",
+    "bank": "Bankrekening",
+    "bankHelp": "Laat het IBAN leeg om betaling op de rekening van het bedrijf te vragen.",
+    "iban": "IBAN",
+    "bic": "BIC",
+    "accountHolder": "Rekeninghouder",
+    "registration": "Registratie",
+    "registrationHelp": "Alleen als deze naam apart is ingeschreven; anders worden de nummers van het bedrijf afgedrukt.",
+    "vatNumber": "Btw-nummer",
+    "coc": "KVK-nummer",
+    "logo": "Logo",
+    "logoHelp": "Wordt afgedrukt in plaats van het logo van de lay-out. PNG of JPEG, hoogstens 512 KB.",
+    "logoAlt": "Logo van deze afzender",
+    "uploadLogo": "Logo uploaden",
+    "replaceLogo": "Logo vervangen",
+    "removeLogo": "Verwijderen",
+    "logoType": "Een logo is een PNG- of JPEG-afbeelding.",
+    "logoSize": "Een logo mag hoogstens 512 KB groot zijn.",
+    "cancel": "Annuleren",
+    "save": "Opslaan",
+    "saving": "Opslaan…",
+    "failed": "De afzender kon niet worden opgeslagen."
+  },
+  "preview": {
+    "label": "Hoe de bovenkant van een document eruitziet",
+    "noName": "Handelsnaam",
+    "legalName": "Een handelsnaam van {{name}}",
+    "layoutLogo": "Het logo van de lay-out"
+  },
+  "picker": {
+    "label": "Afzender",
+    "manage": "Afzenders",
+    "add": "Toevoegen",
+    "followWorkflow": "Zoals de workflow verstuurt",
+    "company": "Bedrijfsprofiel",
+    "archivedName": "{{name}} (gearchiveerd)",
+    "fixed": "Het is onder deze afzender verstuurd en houdt die.",
+    "failed": "De afzender kon niet worden gewijzigd."
+  },
+  "workflow": {
+    "title": "Afzender",
+    "help": "De handelsnaam waaronder facturen, offertes en orderbevestigingen van deze workflow uitgaan, tenzij een document een eigen afzender kiest. Concepten volgen deze; verstuurde facturen en definitieve offertes houden de afzender waarmee ze zijn verstuurd."
+  }
+}

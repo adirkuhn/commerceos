@@ -31,6 +31,8 @@ import type { DocumentSendMethod } from '../documents/DocumentSendForm'
 import { MenuButton, type MenuItem } from '../components/common/MenuButton'
 import { useConfirm } from '../components/common/useConfirm'
 import { LayoutPicker } from '../layouts/LayoutPicker'
+import { SenderPicker } from '../senders/SenderPicker'
+import { setQuoteSender } from '../senders/api'
 import { useAutosave } from '../documents/useAutosave'
 import { SaveStatus } from '../documents/SaveStatus'
 import { DocumentLayout, LinesHeader, MetaRow, RailSection, Sheet, SheetCaption, SheetHead, lineGrid, paperInput } from '../documents/DocumentSheet'
@@ -76,7 +78,7 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
   // editor rather than loading the quote again).
   onCreated?: (id: string) => void
 }) {
-  const { t } = useTranslation(['quotes', 'priceList', 'common', 'documents'])
+  const { t } = useTranslation(['quotes', 'priceList', 'common', 'documents', 'senders'])
   const navigate = useNavigate()
   const [discountRaw, setDiscount] = useQueryString('discount')
   const discount = parseDiscount(discountRaw)
@@ -441,6 +443,14 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
           rail={<>
             <RailSection title={t('documents:layoutSection')}>
               <LayoutPicker token={token} kind="quote" value={layoutId} onChange={setLayoutId} id="quote-layout" />
+            </RailSection>
+            <RailSection title={t('senders:picker.label')}>
+              <SenderPicker token={token} id="quote-sender" value={doc?.sender_identity_id ?? null} disabled={!doc}
+                fixed={!!doc && !isDraft} emptyLabel={t(isDraft ? 'senders:picker.followWorkflow' : 'senders:picker.company')}
+                onSave={async id => {
+                  if (!doc) return
+                  setDoc(await setQuoteSender(token, doc.id, id) as SavedQuote)
+                }} />
             </RailSection>
             <RailSection title={t('sheet.pricing')}>
               <DiscountField value={discountRaw ?? ''} onChange={setDiscount} />

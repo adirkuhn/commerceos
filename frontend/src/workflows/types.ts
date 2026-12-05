@@ -76,6 +76,8 @@ export interface Workflow {
   standard_quote_email_subjects?: PaymentTexts
   standard_quote_email_texts?: PaymentTexts
   is_default: boolean
+  // The sender identity its documents go out as; null is the company profile.
+  sender_identity_id?: string | null
   created_at: string
   updated_at: string
 }

@@ -47,9 +47,10 @@ describe('SettingsNav', () => {
     setup()
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search settings' }), 'iban')
     const results = screen.getAllByRole('option')
-    expect(results).toHaveLength(1)
+    expect(results).toHaveLength(2)
     expect(results[0].textContent).toContain('Company')
     expect(results[0].textContent).toContain('IBAN')
+    expect(results[1].textContent).toContain('Sender identities')
     expect(screen.queryByRole('group')).toBeNull()
   })
 

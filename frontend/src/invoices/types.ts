@@ -155,6 +155,9 @@ export interface Invoice {
   notes: string
   // The layout it prints in; null for the shop's default.
   layout_id: string | null
+  // The sender identity it goes out as. On a draft null follows its
+  // workflow's; once issued null is the company profile.
+  sender_identity_id?: string | null
   // The recurring invoice that made it, if one did.
   recurring_invoice_id?: string | null
   lines: InvoiceLine[]

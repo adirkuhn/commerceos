@@ -25,6 +25,7 @@ vi.mock('../../settings/hooks/useTenantSettings', () => ({ useTenantSettings: ()
 vi.mock('../../search/api', () => ({ globalSearch: vi.fn() }))
 
 vi.mock('../../layouts/api', () => ({ listLayouts: vi.fn(async () => []) }))
+vi.mock('../../senders/api', () => ({ listSenderIdentities: vi.fn(async () => []), setInvoiceSender: vi.fn(), setQuoteSender: vi.fn(), setSalesOrderSender: vi.fn(), setWorkflowSender: vi.fn() }))
 import * as api from '../api'
 import { InvoiceEditor } from '../InvoiceEditor'
 
