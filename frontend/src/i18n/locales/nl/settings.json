@@ -164,6 +164,7 @@
     "languageHelp": "De taal van de admin voor gebruikers die er zelf geen kozen, en de taal waarmee nieuwe webwinkels starten.",
     "subtitle": "Valuta, tijdzone, datumnotatie",
     "timezone": "Tijdzone",
+    "timezoneUnset": "Nog niet opgeslagen: tot je opslaat volgen datums UTC. De zone van je browser is alvast gekozen.",
     "title": "Lokalisatie"
   },
   "lowStock": {
@@ -237,6 +238,9 @@
   "savedAt": "Opgeslagen om {{time}}",
   "savedMessage": "Opgeslagen.",
   "sections": {
+    "setup": "Inrichten",
+    "setupText": "Wat een nieuwe winkel eerst instelt",
+    "setupKeywords": "eerste keer, aan de slag, inrichting, checklist, voortgang",
     "automation": "Automatisering",
     "automationText": "Regels en workflows op basis van triggers",
     "company": "Bedrijf",

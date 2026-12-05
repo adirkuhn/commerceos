@@ -901,5 +901,6 @@
   "KVK_UNAVAILABLE": "KVK couldn't be reached right now. Try again later.",
   "KVK_NOT_FOUND": "KVK has no business with this number.",
   "KVK_QUERY_INVALID": "Search for a KVK number of 8 digits, or a name of at least 2 characters.",
-  "KVK_NUMBER_INVALID": "A KVK number has 8 digits and an establishment number 12."
+  "KVK_NUMBER_INVALID": "A KVK number has 8 digits and an establishment number 12.",
+  "SETUP_CHECKLIST_ADMIN_ONLY": "Only owners and admins set the shop up."
 }

@@ -901,5 +901,6 @@
   "KVK_UNAVAILABLE": "Não foi possível acessar o KVK agora. Tente mais tarde.",
   "KVK_NOT_FOUND": "O KVK não tem nenhuma empresa com este número.",
   "KVK_QUERY_INVALID": "Pesquise por um número KVK de 8 dígitos ou por um nome de pelo menos 2 caracteres.",
-  "KVK_NUMBER_INVALID": "O número KVK tem 8 dígitos e o número de estabelecimento, 12."
+  "KVK_NUMBER_INVALID": "O número KVK tem 8 dígitos e o número de estabelecimento, 12.",
+  "SETUP_CHECKLIST_ADMIN_ONLY": "Só proprietários e administradores configuram a loja."
 }

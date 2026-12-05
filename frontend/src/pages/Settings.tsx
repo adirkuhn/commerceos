@@ -29,6 +29,7 @@ import { WorkflowsSection } from '../workflows/WorkflowsSection'
 import { EmailInSection } from '../incoming/EmailInSection'
 import { BankConnectionSettingsSection } from '../bank/BankConnectionSettingsSection'
 import { LookupSettingsSection } from '../lookups/LookupSettingsSection'
+import { SetupChecklistSection } from '../setup/SetupChecklistSection'
 import { MoneybirdImportSection } from '../mbimport/MoneybirdImportSection'
 import { useModules } from '../modules/ModulesProvider'
 import { SettingsNav } from '../settings/SettingsNav'
@@ -73,6 +74,8 @@ export default function Settings() {
 
       {/* Content */}
       <div className="flex-1 overflow-auto p-6">
+        {activeSection === 'setup' && <SetupChecklistSection />}
+
         {activeSection === 'company' && <CompanyProfileSection />}
 
         {activeSection === 'senders' && <SenderIdentitiesSection />}

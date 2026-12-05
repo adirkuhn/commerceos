@@ -40,6 +40,7 @@ import type ns_reviews from './locales/en/reviews.json'
 import type ns_scanner from './locales/en/scanner.json'
 import type ns_senders from './locales/en/senders.json'
 import type ns_settings from './locales/en/settings.json'
+import type ns_setup from './locales/en/setup.json'
 import type ns_shipping from './locales/en/shipping.json'
 import type ns_stockIssues from './locales/en/stockIssues.json'
 import type ns_suppliers from './locales/en/suppliers.json'
@@ -93,6 +94,7 @@ declare module 'i18next' {
       scanner: typeof ns_scanner
       senders: typeof ns_senders
       settings: typeof ns_settings
+      setup: typeof ns_setup
       shipping: typeof ns_shipping
       stockIssues: typeof ns_stockIssues
       suppliers: typeof ns_suppliers

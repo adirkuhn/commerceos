@@ -166,6 +166,7 @@
     "languageHelp": "O idioma do painel para usuários que não escolheram um, e o idioma inicial das novas lojas virtuais.",
     "subtitle": "Moeda, fuso horário, formatos de data",
     "timezone": "Fuso horário",
+    "timezoneUnset": "Ainda não salvo: até salvar, as datas seguem o UTC. O fuso do seu navegador já vem escolhido.",
     "title": "Localização"
   },
   "lowStock": {
@@ -239,6 +240,9 @@
   "savedAt": "Salvo às {{time}}",
   "savedMessage": "Salvo.",
   "sections": {
+    "setup": "Configuração inicial",
+    "setupText": "O que uma loja nova configura primeiro",
+    "setupKeywords": "primeiro uso, começar, configuração, checklist, progresso",
     "automation": "Automação",
     "automationText": "Regras e fluxos por gatilho",
     "company": "Empresa",

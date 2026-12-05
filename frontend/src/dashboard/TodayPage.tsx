@@ -17,8 +17,10 @@ import type { TodayQueue } from './types'
 import { SalesPeriodCard } from './SalesPeriodCard'
 import { StockFlowPanel, TopProductsPanel } from './widgets'
 import { Coupon, CouponHead } from '../components/common/Coupon'
+import { SetupChecklistToday } from '../setup/SetupChecklistToday'
 
-// Home ("/"): what the shop has to do now. A dispatch board
+// Home ("/"): what the shop has to do now. A new shop's set-up checklist
+// first (owners and admins, until done or hidden), then a dispatch board
 // with the three daily queues (pick, pack, ship today), then only the problems that exist right now
 // -- each with the action that clears it -- then sales (today, this week or
 // this month against the previous one), the shop's money (with Financial
@@ -107,6 +109,8 @@ export default function TodayPage() {
       </h2>
 
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+
+      <SetupChecklistToday />
 
       <section aria-label={t('today.workQueue')} className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <QueueCounter

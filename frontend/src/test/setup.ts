@@ -44,6 +44,13 @@ vi.mock('../lookups/useLookupAvailability', () => ({
   forgetLookupAvailability: () => {},
 }))
 
+// The set-up checklist and the timezone banner load on their own on Today
+// and in the app frame: quiet in every test unless the test unmocks them.
+vi.mock('../setup/useSetupChecklist', () => ({
+  useSetupChecklist: () => ({ data: null, error: null, busy: false, run: async () => {} }),
+}))
+vi.mock('../setup/TimezoneBanner', () => ({ TimezoneBanner: () => null }))
+
 // Unit and component tests must never reach the network: a real request is
 // slow, flaky and depends on whatever answers at VITE_API_BASE_URL. Any fetch
 // a test did not mock (vi.mock of the api module, or vi.stubGlobal('fetch'))

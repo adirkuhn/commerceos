@@ -901,5 +901,6 @@
   "KVK_UNAVAILABLE": "KVK was nu niet bereikbaar. Probeer het later opnieuw.",
   "KVK_NOT_FOUND": "KVK kent geen bedrijf met dit nummer.",
   "KVK_QUERY_INVALID": "Zoek op een KVK-nummer van 8 cijfers of een naam van minstens 2 tekens.",
-  "KVK_NUMBER_INVALID": "Een KVK-nummer heeft 8 cijfers en een vestigingsnummer 12."
+  "KVK_NUMBER_INVALID": "Een KVK-nummer heeft 8 cijfers en een vestigingsnummer 12.",
+  "SETUP_CHECKLIST_ADMIN_ONLY": "Alleen eigenaren en beheerders richten de winkel in."
 }

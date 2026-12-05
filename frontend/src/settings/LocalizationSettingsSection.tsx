@@ -9,6 +9,8 @@ import { useConfirm } from '../components/common/useConfirm'
 import { applyCompanyLanguage } from '../i18n/i18n'
 import { DEFAULT_LOCALE, LOCALE_NAMES, LOCALES } from '../i18n/locale'
 import { apiErrorText } from '../api/apiErrorText'
+import { browserTimeZone } from '../setup/timezone'
+import { notifySetupChanged } from '../setup/events'
 
 // ── Localization settings section ─────────────────────────────────────────────
 
@@ -18,6 +20,16 @@ const TIMEZONE_OPTIONS = [
   { value: 'Europe/Paris', label: 'Europe/Paris (UTC+2)' },
   { value: 'America/New_York', label: 'America/New_York (UTC-4)' },
 ]
+
+// The zones offered: the usual ones, plus the browser's and the saved one
+// when they are not among them.
+export function timezoneOptions(...extra: (string | null | undefined)[]): { value: string; label: string }[] {
+  const out = [...TIMEZONE_OPTIONS]
+  for (const z of extra) {
+    if (z && !out.some(o => o.value === z)) out.push({ value: z, label: z })
+  }
+  return out
+}
 
 const DATE_FORMAT_OPTIONS = [
   { value: 'DD/MM/YYYY', label: 'DD/MM/YYYY' },
@@ -35,7 +47,9 @@ export function LocalizationSettingsSection() {
   const { t } = useTranslation(['settings', 'common'])
 
   const [defaultCurrency, setDefaultCurrency] = useState<string>(CURRENCY_CODES[0])
-  const [timezone, setTimezone] = useState(TIMEZONE_OPTIONS[0].value)
+  // A shop without a timezone gets the browser's preselected.
+  const browserZone = browserTimeZone()
+  const [timezone, setTimezone] = useState(browserZone ?? TIMEZONE_OPTIONS[0].value)
   const [dateFormat, setDateFormat] = useState(DATE_FORMAT_OPTIONS[0].value)
   const [language, setLanguage] = useState<string>(DEFAULT_LOCALE)
   const [hydrated, setHydrated] = useState(false)
@@ -59,6 +73,7 @@ export function LocalizationSettingsSection() {
       const next = await save({ default_currency: defaultCurrency, timezone, date_format: dateFormat, language })
       applyDateFormat(next)
       await applyCompanyLanguage(next.language)
+      notifySetupChanged()
       setSaved(true)
     } catch (err) {
       setSaveError(apiErrorText(err) ?? t('saveFailed'))
@@ -69,7 +84,8 @@ export function LocalizationSettingsSection() {
 
   const fields: { id: string; label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; help?: string }[] = [
     { id: 'localization-currency', label: t('localization.defaultCurrency'), value: defaultCurrency, onChange: setDefaultCurrency, options: currencyOptions() },
-    { id: 'localization-timezone', label: t('localization.timezone'), value: timezone, onChange: setTimezone, options: TIMEZONE_OPTIONS },
+    { id: 'localization-timezone', label: t('localization.timezone'), value: timezone, onChange: setTimezone, options: timezoneOptions(browserZone, settings?.timezone),
+      help: settings && !settings.timezone ? t('localization.timezoneUnset') : undefined },
     { id: 'localization-date-format', label: t('localization.dateFormat'), value: dateFormat, onChange: setDateFormat, options: DATE_FORMAT_OPTIONS },
     { id: 'localization-language', label: t('localization.language'), value: language, onChange: setLanguage, options: LANGUAGE_OPTIONS, help: t('localization.languageHelp') },
   ]

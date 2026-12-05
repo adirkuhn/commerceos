@@ -4,7 +4,7 @@ import type { ModuleId } from '../modules/modules'
 export const SECTION_IDS = [
   'company', 'senders', 'modules', 'appearance', 'integrations', 'inventory', 'fulfillment', 'shipping', 'localization',
   'vat-codes', 'layouts', 'workflows', 'chart', 'bookkeeping', 'email-in', 'bank-connections', 'lookups', 'moneybird-import',
-  'pricing', 'automation', 'security', 'notifications',
+  'pricing', 'automation', 'security', 'notifications', 'setup',
 ] as const
 
 export type SectionId = typeof SECTION_IDS[number]
@@ -19,7 +19,7 @@ export interface SettingsGroup {
 // How the sections are grouped in the Settings sidebar, in order. Grouping
 // is only visual: each section keeps its own /settings/<id> URL.
 export const SETTINGS_GROUPS: SettingsGroup[] = [
-  { id: 'company', sections: ['company', 'senders', 'localization', 'appearance', 'modules'] },
+  { id: 'company', sections: ['company', 'senders', 'localization', 'appearance', 'modules', 'setup'] },
   { id: 'sales', sections: ['layouts', 'workflows', 'pricing'] },
   { id: 'financial', sections: ['vat-codes', 'chart', 'bookkeeping', 'bank-connections', 'email-in'] },
   { id: 'warehouse', sections: ['inventory', 'fulfillment', 'shipping'] },

@@ -1,0 +1,81 @@
+{
+  "title": "Configure sua loja",
+  "intro": "Algumas coisas para configurar antes de o CommerceOS funcionar para você. Cada passo se marca sozinho quando estiver pronto.",
+  "allDone": "Tudo está configurado.",
+  "progress": "{{done}} de {{total}} prontos",
+  "hide": "Ocultar",
+  "showOnToday": "Mostrar de novo em Hoje",
+  "review": "Revisar",
+  "setUp": "Configurar",
+  "chooseOther": "Escolher outro",
+  "adminOnly": "Só proprietários e administradores configuram a loja.",
+  "status": {
+    "done": "pronto",
+    "todo": "a fazer",
+    "attention": "precisa de atenção"
+  },
+  "errors": {
+    "load": "Não foi possível carregar a lista de configuração.",
+    "save": "Não deu certo. Tente de novo."
+  },
+  "banner": {
+    "text": "Sua loja ainda não tem fuso horário, então as datas seguem o UTC: um pagamento feito tarde da noite pode cair no dia errado."
+  },
+  "steps": {
+    "company": {
+      "title": "Dados da empresa",
+      "todo": "O nome e o endereço da empresa, como saem nos documentos."
+    },
+    "timezone": {
+      "title": "Fuso horário",
+      "todo": "O dia que todo pagamento, fatura e relatório segue.",
+      "use": "Usar {{zone}}"
+    },
+    "modules": {
+      "title": "Módulos",
+      "todo": "Ative o que a loja usa, ou mantenha o conjunto padrão.",
+      "keep": "Manter como estão"
+    },
+    "email": {
+      "title": "Conexão de e-mail",
+      "todo": "Seu próprio servidor de e-mail, para que faturas e orçamentos saiam do seu endereço.",
+      "attention": "A conexão não consegue enviar. Verifique as configurações."
+    },
+    "layout": {
+      "title": "Layout dos documentos",
+      "todo": "Como ficam orçamentos, pedidos e faturas, com seu logotipo."
+    },
+    "chart": {
+      "title": "Plano de contas",
+      "todo": "As contas contábeis da sua contabilidade."
+    },
+    "periods": {
+      "title": "IVA e exercício",
+      "todo": "Com que frequência você declara o IVA e quando começa o exercício."
+    },
+    "bank": {
+      "title": "Banco",
+      "todo": "Uma conta bancária com extratos ou uma conexão ao vivo."
+    },
+    "workflow": {
+      "title": "Fluxo de faturas",
+      "todo": "Confira a numeração das faturas e os prazos de pagamento."
+    }
+  },
+  "missing": {
+    "company": {
+      "legal_name": "Falta a razão social",
+      "address": "Endereço incompleto",
+      "vat_number": "Falta o número de IVA",
+      "kvk_number": "Falta o número KVK"
+    },
+    "layout": {
+      "layout": "Nenhum layout ainda",
+      "logo": "Nenhum logotipo ainda"
+    },
+    "bank": {
+      "account": "Nenhuma conta bancária ainda",
+      "transactions": "Nenhum extrato ou conexão ainda"
+    }
+  }
+}

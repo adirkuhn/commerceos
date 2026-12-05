@@ -2,13 +2,13 @@ import { useId, useMemo, useState } from 'react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { BookOpen, Blocks, Building2, FileText, Palette, Receipt, Package, Truck, Globe, Zap, Shield, Bell, Plug, TrendingUp, PackageCheck, Workflow, Mail, Landmark, Download, Search, SearchCheck, Calculator, BadgeCheck } from 'lucide-react'
+import { BookOpen, Blocks, Building2, FileText, Palette, Receipt, Package, Truck, Globe, Zap, Shield, Bell, Plug, TrendingUp, PackageCheck, Workflow, Mail, Landmark, Download, Search, SearchCheck, Calculator, BadgeCheck, ListChecks } from 'lucide-react'
 import { groupSections, matchSections, SECTION_IDS, type SectionId, type SectionText } from './sections'
 
 type SettingsT = TFunction<['settings', 'common']>
 
 const ICONS: Record<SectionId, React.ElementType> = {
-  company: Building2, senders: BadgeCheck, modules: Blocks, appearance: Palette, integrations: Plug, inventory: Package, fulfillment: PackageCheck,
+  setup: ListChecks, company: Building2, senders: BadgeCheck, modules: Blocks, appearance: Palette, integrations: Plug, inventory: Package, fulfillment: PackageCheck,
   shipping: Truck, localization: Globe, 'vat-codes': Receipt, layouts: FileText, workflows: Workflow, chart: BookOpen, bookkeeping: Calculator,
   'email-in': Mail, 'bank-connections': Landmark, lookups: SearchCheck, 'moneybird-import': Download, pricing: TrendingUp, automation: Zap,
   security: Shield, notifications: Bell,
@@ -17,6 +17,7 @@ const ICONS: Record<SectionId, React.ElementType> = {
 // Each section's text, in the UI language.
 function sectionText(t: SettingsT, id: SectionId): SectionText {
   switch (id) {
+    case 'setup': return { id, label: t('sections.setup'), description: t('sections.setupText'), keywords: t('sections.setupKeywords') }
     case 'company': return { id, label: t('sections.company'), description: t('sections.companyText'), keywords: t('sections.companyKeywords') }
     case 'senders': return { id, label: t('sections.senders'), description: t('sections.sendersText'), keywords: t('sections.sendersKeywords') }
     case 'modules': return { id, label: t('sections.modules'), description: t('sections.modulesText'), keywords: t('sections.modulesKeywords') }

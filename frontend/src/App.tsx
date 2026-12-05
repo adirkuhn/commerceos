@@ -26,6 +26,7 @@ import { appEnv } from './config/appEnv'
 import { LineChoicesProvider } from './documents/lines/LineChoices'
 import { isTenantAdmin } from './auth/roles'
 import { QuoteAnswerPage, quoteToken } from './quoteonline/QuoteAnswerPage'
+import { TimezoneBanner } from './setup/TimezoneBanner'
 
 const CALLBACK_PATH = (appEnv().VITE_LM2_CALLBACK_PATH as string) ?? '/auth/callback'
 const SCANNER_CALLBACK_PATH = '/scanner/auth/callback'
@@ -65,6 +66,7 @@ function AppContent() {
       <Sidebar />
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
         <Topbar />
+        <TimezoneBanner />
         <main className="flex-1 overflow-y-auto bg-canvas">
           <Routes>
             {[...PAGE_ROUTES, ...SUB_PAGE_ROUTES].map(({ nav, path, Component }) => (

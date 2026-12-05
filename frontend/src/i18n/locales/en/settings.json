@@ -164,6 +164,7 @@
     "languageHelp": "The admin's language for users who haven't picked one, and the language new storefronts start in.",
     "subtitle": "Currency, timezone, date formats",
     "timezone": "Timezone",
+    "timezoneUnset": "Not saved yet: until you save, dates follow UTC. Your browser's zone is preselected.",
     "title": "Localization"
   },
   "lowStock": {
@@ -237,6 +238,9 @@
   "savedAt": "Saved at {{time}}",
   "savedMessage": "Saved.",
   "sections": {
+    "setup": "Set-up checklist",
+    "setupText": "What a new shop sets up first",
+    "setupKeywords": "first run, getting started, onboarding, setup, checklist, progress",
     "automation": "Automation",
     "automationText": "Trigger-based rules and workflows",
     "company": "Company",
