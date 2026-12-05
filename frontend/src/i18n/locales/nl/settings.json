@@ -121,16 +121,7 @@
     "subtitle": "Gekoppelde externe diensten. Stel per dienst de synchronisatie in."
   },
   "inventory": {
-    "critical": "Kritieke voorraaddrempel (%)",
-    "fefoAlert": "Waarschuwen als een product binnen 7 dagen verloopt",
-    "fefoBlock": "Picken van verlopen voorraad blokkeren",
-    "fefoEnable": "FEFO overal inschakelen",
-    "fefoFlag": "Verlopen voorraad automatisch markeren voor afvoer",
-    "fefoText": "First Expire, First Out — voor bederfelijke producten",
-    "fefoTitle": "FEFO-instellingen",
-    "overstock": "Drempel voor overvoorraad (%)",
-    "subtitle": "Stel in hoe de voorraad wordt beheerd",
-    "thresholdsTitle": "Voorraaddrempels"
+    "subtitle": "Stel in hoe de voorraad wordt beheerd"
   },
   "jobs": {
     "direction": "Richting",
@@ -254,7 +245,7 @@
     "integrations": "Integraties",
     "integrationsText": "Externe diensten koppelen en instellen",
     "inventory": "Voorraadregels",
-    "inventoryText": "FEFO, minimale voorraad, bestelpunten",
+    "inventoryText": "Voorraadsync, houdbaarheidsmeldingen, lage voorraad",
     "localization": "Lokalisatie",
     "localizationText": "Valuta, tijdzone, taal",
     "notifications": "Meldingen",
@@ -282,7 +273,26 @@
     "bankConnections": "Bankkoppelingen",
     "bankConnectionsText": "Transacties bij je bank ophalen",
     "moneybirdImport": "Importeren uit Moneybird",
-    "moneybirdImportText": "Haal een Moneybird-administratie eenmalig binnen"
+    "moneybirdImportText": "Haal een Moneybird-administratie eenmalig binnen",
+    "companyKeywords": "statutaire naam, handelsnaam, rechtsvorm, btw-nummer, KVK, Kamer van Koophandel, IBAN, BIC, rekeninghouder, adres, e-mail, telefoon, website, kleineondernemersregeling, KOR",
+    "modulesKeywords": "aanzetten, uitzetten, inschakelen, uitschakelen, onderdelen",
+    "appearanceKeywords": "lettertype, kleuren, ruimte, thema, donkere modus",
+    "integrationsKeywords": "WooCommerce, Bol, API-sleutels, AI, e-mailkoppeling, SMTP, webhooks, koppelen",
+    "inventoryKeywords": "voorraadsync, houdbaarheid, tenminste houdbaar tot, drempel lage voorraad, partijen",
+    "fulfillmentKeywords": "picken, inpakken, pickmodus, scanner",
+    "shippingKeywords": "vervoerder, verzendprovider, afzenderadres, retouradres, labels",
+    "localizationKeywords": "valuta, tijdzone, taal, datumnotatie",
+    "vatCodesKeywords": "btw-tarieven, btw-codes, aangifterubrieken, prijzen inclusief btw, btw-land",
+    "layoutsKeywords": "logo, pdf, factuurontwerp, offerteontwerp, sjabloon",
+    "workflowsKeywords": "betalingstermijn, betaaltekst, herinneringen, offerte ondertekenen, order naar factuur",
+    "chartKeywords": "grootboekrekeningen, RGS, voorraad in de boekhouding, kostprijs verkopen",
+    "emailInKeywords": "mailbox, IMAP, bonnen, inkoopfacturen, doorsturen",
+    "bankConnectionsKeywords": "Enable Banking, Revolut, PSD2, bankkoppeling, privésleutel, redirect",
+    "moneybirdImportKeywords": "importeren, overzetten, token, administratie",
+    "pricingKeywords": "opslag, marge, adviesprijs",
+    "automationKeywords": "regels, triggers",
+    "securityKeywords": "SSO, tweestapsverificatie, 2FA, wachtwoord, inloggen, IP",
+    "notificationsKeywords": "bel, e-mailmeldingen, ontvangers"
   },
   "security": {
     "open": "lm2 openen",
@@ -590,5 +600,19 @@
     "postingOpening": "Bezig…",
     "openingPosted": "Beginvoorraad geboekt.",
     "readOnly": "Alleen eigenaren en beheerders kunnen dit wijzigen."
+  },
+  "groups": {
+    "company": "Bedrijf",
+    "sales": "Verkoop & documenten",
+    "financial": "Financieel",
+    "warehouse": "Magazijn",
+    "channels": "Kanalen & koppelingen",
+    "data": "Gegevens & import",
+    "account": "Account"
+  },
+  "search": {
+    "label": "Instellingen zoeken",
+    "placeholder": "Instellingen zoeken…",
+    "none": "Geen instellingen gevonden voor “{{query}}”"
   }
 }

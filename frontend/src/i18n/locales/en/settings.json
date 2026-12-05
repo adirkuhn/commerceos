@@ -121,16 +121,7 @@
     "subtitle": "Connected external services. Configure sync schedules for each."
   },
   "inventory": {
-    "critical": "Critical stock threshold (%)",
-    "fefoAlert": "Alert when product expires within 7 days",
-    "fefoBlock": "Block picking of expired stock",
-    "fefoEnable": "Enable FEFO globally",
-    "fefoFlag": "Auto-flag expired stock for disposal",
-    "fefoText": "First Expire, First Out — for perishable products",
-    "fefoTitle": "FEFO settings",
-    "overstock": "Overstock threshold (%)",
-    "subtitle": "Configure stock management behavior",
-    "thresholdsTitle": "Stock thresholds"
+    "subtitle": "Configure stock management behavior"
   },
   "jobs": {
     "direction": "Direction",
@@ -254,7 +245,7 @@
     "integrations": "Integrations",
     "integrationsText": "Connect and configure external services",
     "inventory": "Inventory rules",
-    "inventoryText": "FEFO, min stock, reorder points",
+    "inventoryText": "Stock sync, expiry alerts, low stock",
     "localization": "Localization",
     "localizationText": "Currency, timezone, language",
     "notifications": "Notifications",
@@ -282,7 +273,26 @@
     "bankConnections": "Bank connections",
     "bankConnectionsText": "Fetch transactions from your bank",
     "moneybirdImport": "Import from Moneybird",
-    "moneybirdImportText": "Bring a Moneybird administration in, once"
+    "moneybirdImportText": "Bring a Moneybird administration in, once",
+    "companyKeywords": "legal name, trading name, legal form, VAT number, KVK, chamber of commerce, IBAN, BIC, account holder, address, email, phone, website, small business scheme, KOR",
+    "modulesKeywords": "turn on, turn off, enable, disable, features",
+    "appearanceKeywords": "font, colours, colors, spacing, theme, dark mode",
+    "integrationsKeywords": "WooCommerce, Bol, API keys, AI, email connection, SMTP, webhooks, connect",
+    "inventoryKeywords": "stock sync, expiry, best before, low stock threshold, batches",
+    "fulfillmentKeywords": "picking, packing, pick mode, scanner",
+    "shippingKeywords": "carrier, shipping provider, sender address, return address, labels",
+    "localizationKeywords": "currency, time zone, language, date format",
+    "vatCodesKeywords": "VAT rates, tax codes, return boxes, prices include VAT, tax country",
+    "layoutsKeywords": "logo, PDF, invoice design, quote design, template",
+    "workflowsKeywords": "payment terms, payment text, reminders, quote signing, order to invoice",
+    "chartKeywords": "ledger accounts, RGS, stock in the books, cost of sales",
+    "emailInKeywords": "mailbox, IMAP, receipts, purchase invoices, forward",
+    "bankConnectionsKeywords": "Enable Banking, Revolut, PSD2, bank feed, private key, redirect",
+    "moneybirdImportKeywords": "import, migrate, token, administration",
+    "pricingKeywords": "markup, margin, recommended price",
+    "automationKeywords": "rules, triggers",
+    "securityKeywords": "SSO, two-factor, 2FA, password, login, IP",
+    "notificationsKeywords": "bell, email alerts, recipients"
   },
   "security": {
     "open": "Open lm2",
@@ -590,5 +600,19 @@
     "postingOpening": "Posting…",
     "openingPosted": "Opening stock posted.",
     "readOnly": "Only owners and admins can change this."
+  },
+  "groups": {
+    "company": "Company",
+    "sales": "Sales & documents",
+    "financial": "Financial",
+    "warehouse": "Warehouse",
+    "channels": "Channels & integrations",
+    "data": "Data & import",
+    "account": "Account"
+  },
+  "search": {
+    "label": "Search settings",
+    "placeholder": "Search settings…",
+    "none": "No settings match “{{query}}”"
   }
 }

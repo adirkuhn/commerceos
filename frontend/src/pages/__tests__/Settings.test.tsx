@@ -135,6 +135,16 @@ async function openInventorySection() {
   await userEvent.click(await screen.findByText('Inventory rules'))
 }
 
+describe('Settings > Inventory rules', () => {
+  it('holds only settings that are saved: no FEFO switches or stock thresholds without a backing setting', async () => {
+    renderAt(<Settings />, '/settings', '/settings/inventory')
+    expect(await screen.findByRole('heading', { name: 'Inventory rules' })).toBeInTheDocument()
+    expect(screen.queryByText(/FEFO settings/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Overstock threshold/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Critical stock threshold/)).not.toBeInTheDocument()
+  })
+})
+
 describe('Settings > Integrations overview', () => {
   it('shows an empty state when there are no connections', async () => {
     vi.mocked(integrationsApi.listConnections).mockResolvedValue([])
@@ -1160,6 +1170,26 @@ describe('Settings URLs (refresh + Back)', () => {
     expect(screen.queryByText('Sync schedule')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Taxes' }))
     expect(router.state.location.search).toBe('?tab=taxes')
+  })
+
+  it('a section of a module that is off is not listed, and its URL shows Company', async () => {
+    renderAt(<Settings />, '/settings', '/settings/chart')
+    expect(await screen.findByRole('heading', { name: 'Company' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Chart of accounts' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Data & import' })).not.toBeInTheDocument()
+  })
+
+  it('every section keeps its own URL inside its group', async () => {
+    const { router } = renderAt(<Settings />, '/settings')
+    const sales = await screen.findByRole('group', { name: 'Sales & documents' })
+    await userEvent.click(within(sales).getByRole('button', { name: 'Pricing' }))
+    expect(router.state.location.pathname).toBe('/settings/pricing')
+  })
+
+  it('searching opens the section found', async () => {
+    const { router } = renderAt(<Settings />, '/settings')
+    await userEvent.type(await screen.findByRole('searchbox', { name: 'Search settings' }), 'time zone{Enter}')
+    expect(router.state.location.pathname).toBe('/settings/localization')
   })
 
   it('an unknown connection id shows not-found', async () => {

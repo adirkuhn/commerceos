@@ -121,16 +121,7 @@
     "subtitle": "Serviços externos conectados. Configure a sincronização de cada um."
   },
   "inventory": {
-    "critical": "Limite de estoque crítico (%)",
-    "fefoAlert": "Avisar quando um produto vence em até 7 dias",
-    "fefoBlock": "Bloquear a separação de estoque vencido",
-    "fefoEnable": "Ativar FEFO para tudo",
-    "fefoFlag": "Marcar automaticamente estoque vencido para descarte",
-    "fefoText": "Primeiro que vence, primeiro que sai — para produtos perecíveis",
-    "fefoTitle": "Configurações de FEFO",
-    "overstock": "Limite de excesso de estoque (%)",
-    "subtitle": "Configure como o estoque é gerenciado",
-    "thresholdsTitle": "Limites de estoque"
+    "subtitle": "Configure como o estoque é gerenciado"
   },
   "jobs": {
     "direction": "Direção",
@@ -256,7 +247,7 @@
     "integrations": "Integrações",
     "integrationsText": "Conectar e configurar serviços externos",
     "inventory": "Regras de estoque",
-    "inventoryText": "FEFO, estoque mínimo, pontos de reposição",
+    "inventoryText": "Sincronização de estoque, alertas de validade, estoque baixo",
     "localization": "Localização",
     "localizationText": "Moeda, fuso horário, idioma",
     "notifications": "Notificações",
@@ -284,7 +275,26 @@
     "bankConnections": "Conexões bancárias",
     "bankConnectionsText": "Buscar transações no seu banco",
     "moneybirdImport": "Importar do Moneybird",
-    "moneybirdImportText": "Traga uma administração do Moneybird, uma vez"
+    "moneybirdImportText": "Traga uma administração do Moneybird, uma vez",
+    "companyKeywords": "razão social, nome fantasia, forma jurídica, número de IVA, KVK, câmara de comércio, IBAN, BIC, titular da conta, endereço, e-mail, telefone, site, regime de pequenas empresas, KOR",
+    "modulesKeywords": "ligar, desligar, ativar, desativar, recursos",
+    "appearanceKeywords": "fonte, cores, espaçamento, tema, modo escuro",
+    "integrationsKeywords": "WooCommerce, Bol, chaves de API, IA, conexão de e-mail, SMTP, webhooks, conectar",
+    "inventoryKeywords": "sincronização de estoque, validade, data de validade, limite de estoque baixo, lotes",
+    "fulfillmentKeywords": "separação, embalagem, modo de separação, scanner",
+    "shippingKeywords": "transportadora, provedor de envio, endereço do remetente, endereço de devolução, etiquetas",
+    "localizationKeywords": "moeda, fuso horário, idioma, formato de data",
+    "vatCodesKeywords": "alíquotas de IVA, códigos de imposto, quadros da declaração, preços com IVA, país do imposto",
+    "layoutsKeywords": "logo, PDF, modelo de fatura, modelo de orçamento, template",
+    "workflowsKeywords": "prazo de pagamento, texto de pagamento, lembretes, assinatura de orçamento, pedido para fatura",
+    "chartKeywords": "contas contábeis, RGS, estoque na contabilidade, custo das vendas",
+    "emailInKeywords": "caixa de e-mail, IMAP, recibos, faturas de compra, encaminhar",
+    "bankConnectionsKeywords": "Enable Banking, Revolut, PSD2, conexão bancária, chave privada, redirecionamento",
+    "moneybirdImportKeywords": "importar, migrar, token, administração",
+    "pricingKeywords": "markup, margem, preço recomendado",
+    "automationKeywords": "regras, gatilhos",
+    "securityKeywords": "SSO, verificação em duas etapas, 2FA, senha, login, IP",
+    "notificationsKeywords": "sino, alertas por e-mail, destinatários"
   },
   "security": {
     "open": "Abrir lm2",
@@ -592,5 +602,19 @@
     "postingOpening": "Lançando…",
     "openingPosted": "Estoque inicial lançado.",
     "readOnly": "Só proprietários e administradores podem alterar isto."
+  },
+  "groups": {
+    "company": "Empresa",
+    "sales": "Vendas e documentos",
+    "financial": "Financeiro",
+    "warehouse": "Armazém",
+    "channels": "Canais e integrações",
+    "data": "Dados e importação",
+    "account": "Conta"
+  },
+  "search": {
+    "label": "Buscar configurações",
+    "placeholder": "Buscar configurações…",
+    "none": "Nenhuma configuração encontrada para “{{query}}”"
   }
 }
