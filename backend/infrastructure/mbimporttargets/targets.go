@@ -62,9 +62,10 @@ func New(db *gorm.DB, outbox eventrecord.Enqueuer, files pms.FileStorage) *Targe
 		suppliers: appsuppliers.NewCreateSupplierUseCase(db, repositories.NewSupplierRepo(db), outbox),
 		invoices:  invoicehandler.NewService(db, outbox).WithFiles(files),
 		// No reading: the records come with their lines.
-		incoming: appincoming.NewService(db, repositories.NewIncomingDocumentRepo(db), repositories.NewVATCodeRepo(db), settings, files, outbox),
-		banking:  appbanking.NewService(db, bankRepo, outbox).WithShop(settings),
-		assets:   statementshandler.NewAssetService(db, outbox),
+		incoming: appincoming.NewService(db, repositories.NewIncomingDocumentRepo(db), repositories.NewVATCodeRepo(db), settings, files, outbox).
+			WithRates(repositories.NewExchangeRateRepo(db)),
+		banking: appbanking.NewService(db, bankRepo, outbox).WithShop(settings),
+		assets:  statementshandler.NewAssetService(db, outbox),
 	}
 }
 

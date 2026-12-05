@@ -59,6 +59,14 @@ func (f *fakeSvc) Update(_ context.Context, id string, in appincoming.UpdateInpu
 	f.updated = in
 	return f.doc(id)
 }
+func (f *fakeSvc) SetExchangeRate(_ context.Context, id string, micros *int64) (*incoming.Document, error) {
+	d, err := f.doc(id)
+	if d != nil {
+		d.FXRateMicros = micros
+	}
+	return d, err
+}
+
 func (f *fakeSvc) Book(_ context.Context, id string) (*incoming.Document, error) {
 	if id == "booked" {
 		return nil, incoming.ErrNotDraft
@@ -77,7 +85,9 @@ func (f *fakeSvc) Get(_ context.Context, id string) (*incoming.Document, error) 
 func (f *fakeSvc) List(context.Context, incoming.Filter, incoming.PaymentState) ([]appincoming.Listed, error) {
 	return []appincoming.Listed{{Document: f.docs["d1"], PossibleDuplicate: true}}, nil
 }
-func (f *fakeSvc) Duplicates(context.Context, string) ([]incoming.Duplicate, error) { return f.dups, nil }
+func (f *fakeSvc) Duplicates(context.Context, string) ([]incoming.Duplicate, error) {
+	return f.dups, nil
+}
 func (f *fakeSvc) RecordPayment(_ context.Context, id string, _ appincoming.PaymentInput) (*incoming.Document, error) {
 	return f.doc(id)
 }

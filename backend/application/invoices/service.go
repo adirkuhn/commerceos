@@ -66,6 +66,7 @@ type Service struct {
 	oss       ossPolicy
 	senders   senderChecker
 	fields    requiredFields
+	rates     rateFinder
 }
 
 // ossPolicy says, in the caller's transaction, the shop's own country and
@@ -285,6 +286,9 @@ func (s *Service) Issue(ctx context.Context, id string) (*invoices.Invoice, erro
 func (s *Service) issue(ctx context.Context, inv *invoices.Invoice, series *string, today time.Time) error {
 	probe := *inv
 	if err := probe.Issue("probe", today); err != nil {
+		return err
+	}
+	if err := s.fixRate(ctx, inv, *probe.IssueDate); err != nil {
 		return err
 	}
 	w, err := s.workflow(ctx, series)

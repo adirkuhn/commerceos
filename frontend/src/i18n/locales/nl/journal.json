@@ -166,7 +166,7 @@
       "asset_disposal": "Vast activum verkocht of afgevoerd"
     },
     "code": {
-      "POSTING_FOREIGN_CURRENCY": "Het is in een andere valuta dan die van je winkel. De boekhouding wordt alleen in de valuta van je winkel gevoerd.",
+      "POSTING_EXCHANGE_RATE_MISSING": "Het is in een andere valuta dan die van je winkel en er is geen wisselkoers voor de datum. Voeg er een toe onder Instellingen → Wisselkoersen en probeer het opnieuw.",
       "POSTING_ACCOUNT_WITHOUT_LEDGER": "Een financiële rekening die het gebruikt heeft geen grootboekrekening. Geef de rekening er een onder Bank.",
       "POSTING_ROLE_ACCOUNT_MISSING": "Je rekeningschema mist een rekening die de boekhouding nodig heeft.",
       "JOURNAL_LINE_UNKNOWN_ACCOUNT": "Het noemt een grootboekrekening die niet in je rekeningschema staat."

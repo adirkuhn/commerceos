@@ -637,7 +637,7 @@ components:
 
     JournalLine:
       type: object
-      required: [id, position, ledger_account_id, debit_minor, credit_minor, description, vat_code_id, customer_id, supplier_id]
+      required: [id, position, ledger_account_id, debit_minor, credit_minor, description, vat_code_id, customer_id, supplier_id, foreign_currency, foreign_amount_minor]
       properties:
         id: { type: string }
         position: { type: integer }
@@ -648,6 +648,8 @@ components:
         vat_code_id: { type: string, nullable: true, description: 'The VAT code the line falls under: on the turnover or cost it is charged on, and on the VAT itself.' }
         customer_id: { type: string, nullable: true }
         supplier_id: { type: string, nullable: true }
+        foreign_currency: { type: string, nullable: true, description: "The document's or bank account's own currency when it is not the shop's; debit and credit are always in the shop's." }
+        foreign_amount_minor: { type: integer, format: int64, nullable: true, description: The line in foreign_currency (positive a debit, negative a credit); null in the shop's own currency. }
 
     PostingSourceType:
       type: string
@@ -678,7 +680,7 @@ components:
         code:
           type: string
           description: >
-            POSTING_FOREIGN_CURRENCY (not in the shop's currency),
+            POSTING_EXCHANGE_RATE_MISSING (in another currency with no exchange rate),
             POSTING_ACCOUNT_WITHOUT_LEDGER (a financial account without a
             ledger account), POSTING_ROLE_ACCOUNT_MISSING,
             JOURNAL_LINE_UNKNOWN_ACCOUNT.
@@ -861,7 +863,7 @@ components:
       type: object
       required: [role, group, profit_and_loss, account, in_use]
       properties:
-        role: { type: string, description: 'debtors, creditors, vat_payable, input_vat, bank, cash, sales, result, suspense, stock, goods_received, cost_of_sales, stock_differences, price_differences, fixed_assets, accumulated_depreciation, depreciation or disposal_result.' }
+        role: { type: string, description: 'debtors, creditors, vat_payable, input_vat, bank, cash, sales, result, suspense, stock, goods_received, cost_of_sales, stock_differences, price_differences, fixed_assets, accumulated_depreciation, depreciation, disposal_result or exchange_result.' }
         group: { type: string, enum: [core, stock, assets] }
         profit_and_loss: { type: boolean, description: The role takes a profit and loss account (else a balance sheet one). }
         account:

@@ -16,7 +16,7 @@ func TestRoles_lists_every_role_once_in_its_group(t *testing.T) {
 		seen[r.Role] = true
 		groups[r.Group]++
 	}
-	assert.Equal(t, 9, groups[ledger.GroupCore])
+	assert.Equal(t, 10, groups[ledger.GroupCore])
 	assert.Equal(t, len(ledger.StockRoles()), groups[ledger.GroupStock])
 	assert.Equal(t, len(ledger.AssetRoles()), groups[ledger.GroupAssets])
 	assert.True(t, ledger.RoleDebtors.Known())

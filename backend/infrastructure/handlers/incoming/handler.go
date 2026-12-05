@@ -2,6 +2,8 @@
 package incoming
 
 import (
+	"github.com/adirkuhn/commerceos/infrastructure/handlers/fxhttp"
+
 	"context"
 	"errors"
 	appcustomfields "github.com/adirkuhn/commerceos/application/customfields"
@@ -29,6 +31,7 @@ type service interface {
 	Create(ctx context.Context, kind incoming.Kind, currency string, uploads []appincoming.Upload) (*incoming.Document, error)
 	Update(ctx context.Context, id string, in appincoming.UpdateInput) (*incoming.Document, error)
 	Book(ctx context.Context, id string) (*incoming.Document, error)
+	SetExchangeRate(ctx context.Context, id string, micros *int64) (*incoming.Document, error)
 	Reopen(ctx context.Context, id string) (*incoming.Document, error)
 	Delete(ctx context.Context, id string) error
 	Get(ctx context.Context, id string) (*incoming.Document, error)
@@ -70,7 +73,8 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, files pm
 		repositories.NewTenantSettingsRepo(db), files, outbox).
 		WithReading(repo, repo, supplierRepo, appsuppliers.NewCreateSupplierUseCase(db, supplierRepo, outbox)).
 		WithDeliveries(repositories.NewIncomingDeliveryRepo(db)).
-		WithCustomFields(appcustomfields.NewRequired(repositories.NewCustomFieldRepo(db)))
+		WithCustomFields(appcustomfields.NewRequired(repositories.NewCustomFieldRepo(db))).
+		WithRates(repositories.NewExchangeRateRepo(db))
 	genincoming.RegisterHandlers(rg, NewHandler(svc))
 }
 
@@ -249,6 +253,23 @@ func (h *Handler) DeleteIncomingDocument(c *gin.Context, id string) {
 	c.Status(http.StatusNoContent)
 }
 
+// SetIncomingDocumentExchangeRate types in the rate a draft in another
+// currency is booked at.
+func (h *Handler) SetIncomingDocumentExchangeRate(c *gin.Context, id string) {
+	var req genincoming.SetIncomingDocumentExchangeRateJSONRequestBody
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	micros, err := fxhttp.ParseRate(req.ExchangeRate)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	d, err := h.svc.SetExchangeRate(c.Request.Context(), id, micros)
+	h.answer(c, http.StatusOK, d, err)
+}
+
 func (h *Handler) BookIncomingDocument(c *gin.Context, id string) {
 	d, err := h.svc.Book(c.Request.Context(), id)
 	h.answer(c, http.StatusOK, d, err)
@@ -365,6 +386,7 @@ func (h *Handler) toGen(d incoming.Document) genincoming.IncomingDocument {
 	out := genincoming.IncomingDocument{
 		Id: d.ID, Kind: genincoming.Kind(d.Kind), Status: genincoming.Status(d.Status), SupplierId: d.SupplierID,
 		Reference: d.Reference, DocumentDate: dateOut(d.DocumentDate), DueDate: dateOut(d.DueDate), Currency: d.Currency,
+		ExchangeRate: fxhttp.Rate(d.FXRateMicros), GrossInShopCurrency: fxhttp.InShopCurrency(tot.Gross, d.FXRateMicros),
 		PricesIncludeTax: d.PricesIncludeTax, Notes: d.Notes, PurchaseOrderId: d.PurchaseOrderID, DeliveryId: d.DeliveryID,
 		Lines: make([]genincoming.Line, 0, len(d.Lines)), Payments: make([]genincoming.Payment, 0, len(d.Payments)),
 		Attachments: make([]genincoming.Attachment, 0, len(d.Attachments)),

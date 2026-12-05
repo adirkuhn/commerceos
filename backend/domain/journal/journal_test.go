@@ -182,3 +182,18 @@ func TestSameLines(t *testing.T) {
 	assert.False(t, journal.SameLines(a, b))
 	assert.False(t, journal.SameLines(a, a[:1]))
 }
+
+func TestReverse_turnsTheForeignAmountToo(t *testing.T) {
+	on := time.Date(2026, 5, 4, 0, 0, 0, 0, time.UTC)
+	e := &journal.Entry{ID: "e1", Date: on, Lines: []journal.Line{
+		{AccountID: "deb", AmountMinor: 909, ForeignCurrency: "USD", ForeignAmountMinor: 1000},
+		{AccountID: "sales", AmountMinor: -909, ForeignCurrency: "USD", ForeignAmountMinor: -1000},
+	}}
+	r, err := e.Reverse(on, on)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Lines[0].AmountMinor != -909 || r.Lines[0].ForeignCurrency != "USD" || r.Lines[0].ForeignAmountMinor != -1000 {
+		t.Fatalf("reversal line %+v", r.Lines[0])
+	}
+}

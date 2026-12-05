@@ -1,6 +1,8 @@
 package invoices_test
 
 import (
+	"github.com/adirkuhn/commerceos/domain/fx"
+
 	"bytes"
 	"context"
 	"encoding/json"
@@ -37,6 +39,7 @@ type stubService struct {
 	payment   appinvoices.PaymentInput
 	gotSubID  string
 	gotLayout *string
+	gotRate   *int64
 	calls     []string
 	ext       appinvoices.ExternalInput
 	upload    *appinvoices.Upload
@@ -47,6 +50,15 @@ type stubService struct {
 func (s *stubService) SetLayout(_ context.Context, id string, layoutID *string) (*invoices.Invoice, error) {
 	s.gotID, s.gotLayout = id, layoutID
 	return s.result("layout")
+}
+
+func (s *stubService) SetExchangeRate(_ context.Context, id string, micros *int64) (*invoices.Invoice, error) {
+	s.gotID, s.gotRate = id, micros
+	inv, err := s.result("exchange_rate")
+	if inv != nil {
+		inv.FXRateMicros = micros
+	}
+	return inv, err
 }
 
 func (s *stubService) SetSenderIdentity(_ context.Context, id string, identityID *string) (*invoices.Invoice, error) {
@@ -551,4 +563,36 @@ func TestSetInvoiceLayout(t *testing.T) {
 	w = serve(s, http.MethodPut, "/api/v1/invoices/inv-1/layout", map[string]any{"layout_id": "7b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e"})
 	assert.Equal(t, http.StatusUnprocessableEntity, w.Code, "a quote's layout")
 	assert.Contains(t, w.Body.String(), "LAYOUT_WRONG_KIND")
+}
+
+func TestSetInvoiceExchangeRate(t *testing.T) {
+	s := &stubService{inv: issued()}
+	s.inv.Currency = "USD"
+
+	w := serve(s, http.MethodPut, "/api/v1/invoices/inv-1/exchange-rate", map[string]any{"exchange_rate": "1,1"})
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.NotNil(t, s.gotRate)
+	assert.Equal(t, int64(1_100_000), *s.gotRate)
+	assert.Contains(t, w.Body.String(), `"exchange_rate":"1.1"`)
+	assert.Contains(t, w.Body.String(), `"gross_in_shop_currency":`)
+
+	w = serve(s, http.MethodPut, "/api/v1/invoices/inv-1/exchange-rate", map[string]any{"exchange_rate": nil})
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Nil(t, s.gotRate)
+
+	w = serve(s, http.MethodPut, "/api/v1/invoices/inv-1/exchange-rate", map[string]any{"exchange_rate": "abc"})
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Contains(t, w.Body.String(), "EXCHANGE_RATE_INVALID")
+
+	s.err = invoices.ErrNotDraft
+	w = serve(s, http.MethodPut, "/api/v1/invoices/inv-1/exchange-rate", map[string]any{"exchange_rate": "1.1"})
+	assert.Equal(t, http.StatusConflict, w.Code)
+}
+
+func TestIssueInvoice_withoutAnExchangeRateIsRefused(t *testing.T) {
+	s := &stubService{inv: issued(), err: fx.ErrExchangeRateNotFound}
+	w := serve(s, http.MethodPost, "/api/v1/invoices/inv-1/issue", nil)
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Contains(t, w.Body.String(), "EXCHANGE_RATE_NOT_FOUND")
 }

@@ -22,9 +22,10 @@ import (
 )
 
 var (
-	// ErrForeignCurrency: the document is in another currency than the
-	// shop's; the books are kept in the shop's currency only.
-	ErrForeignCurrency = errs.New("POSTING_FOREIGN_CURRENCY", "the document is in another currency than the shop's; it cannot be posted yet")
+	// ErrExchangeRateMissing: the document or bank account is in another
+	// currency than the shop's and there is no exchange rate to turn it
+	// into the shop's currency.
+	ErrExchangeRateMissing = errs.New("POSTING_EXCHANGE_RATE_MISSING", "the document is in another currency and has no exchange rate")
 	// ErrAccountWithoutLedger: a financial account has no ledger account to
 	// post its transactions to.
 	ErrAccountWithoutLedger = errs.New("POSTING_ACCOUNT_WITHOUT_LEDGER", "the financial account has no ledger account")
@@ -71,6 +72,10 @@ type Accounts struct {
 	// DisposalResult takes the gain or loss on disposing of a fixed asset;
 	// "" until the shop sets up its fixed asset accounts.
 	DisposalResult string
+	// ExchangeResult takes the gain or loss when a document in another
+	// currency is paid at another rate than it was booked at; "" when the
+	// chart has no account for it yet.
+	ExchangeResult string
 }
 
 // AccountsFrom picks the role accounts out of a chart.
@@ -85,6 +90,7 @@ func AccountsFrom(chart []ledger.Account) (Accounts, error) {
 		Debtors: by[ledger.RoleDebtors], Creditors: by[ledger.RoleCreditors], VATPayable: by[ledger.RoleVATPayable],
 		InputVAT: by[ledger.RoleInputVAT], Sales: by[ledger.RoleSales], Suspense: by[ledger.RoleSuspense],
 		Stock: StockAccountsFrom(chart), DisposalResult: by[ledger.RoleDisposalResult],
+		ExchangeResult: by[ledger.RoleExchangeResult],
 	}
 	for _, id := range []string{acc.Debtors, acc.Creditors, acc.VATPayable, acc.InputVAT, acc.Sales, acc.Suspense} {
 		if id == "" {
@@ -284,9 +290,13 @@ func vatLines(gs []group, account string, sign int64) []journal.Line {
 // Invoice is an issued sales invoice or credit note (a credit note's
 // amounts are negative).
 type Invoice struct {
-	Number           string
-	IssueDate        time.Time
-	Currency         string
+	Number    string
+	IssueDate time.Time
+	Currency  string
+	// RateMicros is the exchange rate frozen on the invoice (1 unit of the
+	// shop's currency in millionths of Currency); only read when Currency
+	// is not the shop's.
+	RateMicros       int64
 	PricesIncludeTax bool
 	CustomerID       *string
 	Lines            []DocLine
@@ -296,8 +306,9 @@ type Invoice struct {
 // turnover and each VAT code its VAT owed. Lines without a category go to
 // sales.
 func ForInvoice(inv Invoice, shopCurrency string, acc Accounts) (*Plan, error) {
-	if !sameCurrency(inv.Currency, shopCurrency) {
-		return nil, ErrForeignCurrency
+	foreign := !sameCurrency(inv.Currency, shopCurrency)
+	if foreign && inv.RateMicros <= 0 {
+		return nil, ErrExchangeRateMissing
 	}
 	gs := spread(inv.Lines, inv.PricesIncludeTax, acc.Sales)
 	var gross int64
@@ -308,14 +319,20 @@ func ForInvoice(inv Invoice, shopCurrency string, acc Accounts) (*Plan, error) {
 	}
 	lines[0].AmountMinor = gross
 	lines = append(lines, vatLines(gs, acc.VATPayable, -1)...)
+	if foreign {
+		lines = convertLines(lines, 0, strings.ToUpper(inv.Currency), inv.RateMicros)
+	}
 	return finish(inv.IssueDate, inv.Number, lines), nil
 }
 
 // Document is a booked purchase invoice or receipt.
 type Document struct {
-	Reference        string
-	Date             time.Time
-	Currency         string
+	Reference string
+	Date      time.Time
+	Currency  string
+	// RateMicros is the exchange rate frozen on the document, as on
+	// Invoice.
+	RateMicros       int64
 	PricesIncludeTax bool
 	SupplierID       *string
 	Lines            []DocLine
@@ -328,8 +345,9 @@ type Document struct {
 // VAT to reclaim; creditors are owed the gross. Lines without a category
 // wait on the suspense account until sorted out.
 func ForDocument(doc Document, shopCurrency string, acc Accounts) (*Plan, error) {
-	if !sameCurrency(doc.Currency, shopCurrency) {
-		return nil, ErrForeignCurrency
+	foreign := !sameCurrency(doc.Currency, shopCurrency)
+	if foreign && doc.RateMicros <= 0 {
+		return nil, ErrExchangeRateMissing
 	}
 	var charged, self []DocLine
 	for _, l := range doc.Lines {
@@ -363,6 +381,9 @@ func ForDocument(doc Document, shopCurrency string, acc Accounts) (*Plan, error)
 		}
 	}
 	lines = append(lines, journal.Line{AccountID: acc.Creditors, AmountMinor: -gross, SupplierID: doc.SupplierID})
+	if foreign {
+		lines = convertLines(lines, len(lines)-1, strings.ToUpper(doc.Currency), doc.RateMicros)
+	}
 	return finish(doc.Date, doc.Reference, lines), nil
 }
 
@@ -377,6 +398,10 @@ type Payment struct {
 	Number string
 	// PartyID is the invoice's customer or the document's supplier.
 	PartyID *string
+	// RateMicros is the exchange rate on PaidOn and Settlement how the
+	// document is cleared; only read when Currency is not the shop's.
+	RateMicros int64
+	Settlement *Settlement
 }
 
 // ForInvoicePayment: the money is somewhere -- the suspense account holds
@@ -384,7 +409,7 @@ type Payment struct {
 // debtors are owed that much less.
 func ForInvoicePayment(p Payment, shopCurrency string, acc Accounts) (*Plan, error) {
 	if !sameCurrency(p.Currency, shopCurrency) {
-		return nil, ErrForeignCurrency
+		return foreignPayment(p, acc, acc.Debtors, -1)
 	}
 	return finish(p.PaidOn, p.Number, []journal.Line{
 		{AccountID: acc.Suspense, AmountMinor: p.Amount},
@@ -396,7 +421,7 @@ func ForInvoicePayment(p Payment, shopCurrency string, acc Accounts) (*Plan, err
 // left from the suspense account until the bank transaction is posted.
 func ForIncomingPayment(p Payment, shopCurrency string, acc Accounts) (*Plan, error) {
 	if !sameCurrency(p.Currency, shopCurrency) {
-		return nil, ErrForeignCurrency
+		return foreignPayment(p, acc, acc.Creditors, 1)
 	}
 	return finish(p.PaidOn, p.Number, []journal.Line{
 		{AccountID: acc.Creditors, AmountMinor: p.Amount, SupplierID: p.PartyID},
@@ -426,6 +451,9 @@ type Link struct {
 	// PartyID is the customer of a LinkInvoice or the supplier of a
 	// LinkIncoming.
 	PartyID *string
+	// Settlement is how a LinkInvoice or LinkIncoming clears a document
+	// in another currency than the shop's; nil otherwise.
+	Settlement *Settlement
 }
 
 // Transaction is a bank transaction with its account and matches.
@@ -437,6 +465,9 @@ type Transaction struct {
 	// LedgerAccountID is the financial account's own ledger account.
 	LedgerAccountID *string
 	Links           []Link
+	// RateMicros is the exchange rate on BookingDate; only read when
+	// Currency is not the shop's.
+	RateMicros int64
 }
 
 // ForTransaction: the account's ledger account moves by the amount; each
@@ -446,7 +477,7 @@ type Transaction struct {
 // banking keeps it); what is not matched waits on the suspense account.
 func ForTransaction(t Transaction, shopCurrency string, acc Accounts) (*Plan, error) {
 	if !sameCurrency(t.Currency, shopCurrency) {
-		return nil, ErrForeignCurrency
+		return foreignTransaction(t, acc)
 	}
 	if t.LedgerAccountID == nil || *t.LedgerAccountID == "" {
 		return nil, ErrAccountWithoutLedger

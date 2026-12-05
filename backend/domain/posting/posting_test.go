@@ -134,7 +134,7 @@ func TestForInvoice_nothingToPostAndForeignCurrency(t *testing.T) {
 	assert.Nil(t, p)
 
 	_, err = posting.ForInvoice(posting.Invoice{Currency: "USD"}, "EUR", acc)
-	assert.ErrorIs(t, err, posting.ErrForeignCurrency)
+	assert.ErrorIs(t, err, posting.ErrExchangeRateMissing)
 }
 
 func TestForDocument_costsInputVATAndCreditors(t *testing.T) {
@@ -217,7 +217,7 @@ func TestForTransaction_rejects(t *testing.T) {
 		Links: []posting.Link{{Kind: posting.LinkTransfer, Amount: 1}}}, "EUR", acc)
 	assert.ErrorIs(t, err, posting.ErrAccountWithoutLedger, "the other account has no ledger account either")
 	_, err = posting.ForTransaction(posting.Transaction{BookingDate: day, Amount: 1, Currency: "GBP", LedgerAccountID: ptr("b")}, "EUR", acc)
-	assert.ErrorIs(t, err, posting.ErrForeignCurrency)
+	assert.ErrorIs(t, err, posting.ErrExchangeRateMissing)
 }
 
 func entry(id string, version int, date time.Time, lines []journal.Line) *journal.Entry {

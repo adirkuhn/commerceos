@@ -44,6 +44,10 @@ type journalLineModel struct {
 	VATCodeID       *string `gorm:"type:uuid"`
 	CustomerID      *string `gorm:"type:uuid"`
 	SupplierID      *string `gorm:"type:uuid"`
+	// ForeignCurrency and ForeignAmountMinor are NULL for a line in the
+	// shop's own currency.
+	ForeignCurrency    *string
+	ForeignAmountMinor *int64
 }
 
 func (journalLineModel) TableName() string { return "journal_lines" }
@@ -121,6 +125,10 @@ func (r *JournalRepo) Insert(ctx context.Context, e *journal.Entry) error {
 	for i, l := range e.Lines {
 		lines[i] = journalLineModel{TenantID: e.TenantID, EntryID: m.ID, Position: l.Position, LedgerAccountID: l.AccountID,
 			AmountMinor: l.AmountMinor, Description: l.Description, VATCodeID: l.VATCodeID, CustomerID: l.CustomerID, SupplierID: l.SupplierID}
+		if l.ForeignCurrency != "" {
+			cur, amount := l.ForeignCurrency, l.ForeignAmountMinor
+			lines[i].ForeignCurrency, lines[i].ForeignAmountMinor = &cur, &amount
+		}
 	}
 	if len(lines) > 0 {
 		if err := tx.Create(&lines).Error; err != nil {
@@ -209,8 +217,12 @@ func (r *JournalRepo) withLines(tx *gorm.DB, rows []journalEntryRow) ([]journal.
 	}
 	for _, l := range lines {
 		e := &out[at[l.EntryID]]
-		e.Lines = append(e.Lines, journal.Line{ID: l.ID, Position: l.Position, AccountID: l.LedgerAccountID,
-			AmountMinor: l.AmountMinor, Description: l.Description, VATCodeID: l.VATCodeID, CustomerID: l.CustomerID, SupplierID: l.SupplierID})
+		line := journal.Line{ID: l.ID, Position: l.Position, AccountID: l.LedgerAccountID,
+			AmountMinor: l.AmountMinor, Description: l.Description, VATCodeID: l.VATCodeID, CustomerID: l.CustomerID, SupplierID: l.SupplierID}
+		if l.ForeignCurrency != nil && l.ForeignAmountMinor != nil {
+			line.ForeignCurrency, line.ForeignAmountMinor = *l.ForeignCurrency, *l.ForeignAmountMinor
+		}
+		e.Lines = append(e.Lines, line)
 	}
 	return out, nil
 }

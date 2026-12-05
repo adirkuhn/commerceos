@@ -791,7 +791,7 @@
   "JOURNAL_ENTRY_NOT_REVERSIBLE": "Alleen handmatige boekingen kun je hier tegenboeken. De beginbalans wijzig je op haar eigen pagina; boekingen uit documenten volgen hun document.",
   "JOURNAL_APPEND_ONLY": "Geboekte posten kun je niet wijzigen of verwijderen. Boek ze tegen.",
   "JOURNAL_LINE_TWO_PARTIES": "Een regel noemt een klant of een leverancier, niet allebei.",
-  "POSTING_FOREIGN_CURRENCY": "Dit document is in een andere valuta dan die van je winkel en kan daarom niet in je boekhouding geboekt worden.",
+  "POSTING_EXCHANGE_RATE_MISSING": "Dit document is in een andere valuta dan die van je winkel en heeft geen wisselkoers. Voeg er een toe onder Instellingen → Wisselkoersen.",
   "POSTING_ACCOUNT_WITHOUT_LEDGER": "Een financiële rekening heeft geen grootboekrekening om op te boeken. Geef hem er een onder Bank.",
   "POSTING_ROLE_ACCOUNT_MISSING": "Je rekeningschema mist een rekening die de boekhouding nodig heeft.",
   "POSTING_UNKNOWN_SOURCE": "Dit soort document wordt niet geboekt.",

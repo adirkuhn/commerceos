@@ -98,6 +98,9 @@ type Service struct {
 	// fields is nil when custom fields are not checked (see
 	// WithCustomFields).
 	fields requiredFields
+	// rates is nil when documents in another currency are booked only
+	// with a rate typed in (see WithRates).
+	rates rateFinder
 }
 
 // requiredFields checks, in the caller's transaction, that a record has
@@ -385,6 +388,9 @@ func (s *Service) lines(ctx context.Context, in []LineInput) ([]incoming.Line, e
 func (s *Service) Book(ctx context.Context, id string) (*incoming.Document, error) {
 	return s.change(ctx, id, "bookIncoming", func(ctx context.Context, d *incoming.Document) (events.ActionType, eventrecord.Data, error) {
 		if err := d.Book(s.now().UTC()); err != nil {
+			return events.ActionType{}, nil, err
+		}
+		if err := s.fixRate(ctx, d); err != nil {
 			return events.ActionType{}, nil, err
 		}
 		if s.fields != nil {

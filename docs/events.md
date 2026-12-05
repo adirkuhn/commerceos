@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-382 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+384 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -240,6 +240,7 @@ Payload (`events.EntityAction`):
 | `incoming.document.created` | action | A purchase invoice, receipt or general document was added as a draft; entity_id is the document (data: kind, files, purchase_order_id and delivery_preselected when made from a purchase order's receiving). | envelope |
 | `incoming.document.deleted` | action | A draft incoming document was deleted with its files; entity_id is the document (data: kind). | envelope |
 | `incoming.document.delivery_set` | action | A draft purchase order invoice was linked to one of the order's deliveries, or unlinked; entity_id is the document (data: delivery_id, empty when unlinked; repost_document_ids, the order's booked invoices without a delivery, which post again). | envelope |
+| `incoming.document.exchange_rate_set` | action | An exchange rate was typed in on a draft incoming document in another currency than the shop's, or cleared to take the rate of its date; entity_id is the document (data: currency, typed_in). | envelope |
 | `incoming.document.read` | action | An incoming document's file was read and its draft filled in where it may be; entity_id is the document (data: status, source, filled). | envelope |
 | `incoming.document.read_requested` | action | A draft incoming document's file is to be read (again); entity_id is the document. | envelope |
 | `incoming.document.reopened` | action | A booked incoming document without payments went back to draft; entity_id is the document (data: kind). | envelope |
@@ -296,6 +297,7 @@ Payload (`events.EntityAction`):
 | `invoices.external_invoice.updated` | action | An external invoice was changed before any payment (changes: number, issue_date, due_date, currency, line_count, has_file). | envelope |
 | `invoices.invoice.created` | action | A draft sales invoice or credit note was made. data: sales_order_id (empty when not from an order), customer_id, credits_invoice_id (empty unless a credit note), line_count. | envelope |
 | `invoices.invoice.deleted` | action | A draft sales invoice was deleted. | envelope |
+| `invoices.invoice.exchange_rate_set` | action | An exchange rate was typed in on a draft invoice in another currency than the shop's, or cleared to take the rate of its issue date. data: currency, typed_in. | envelope |
 | `invoices.invoice.issued` | action | A draft was issued: numbered, dated and fixed. data: number, gross_minor_units, currency. | envelope |
 | `invoices.invoice.layout_changed` | action | The layout an invoice or credit note prints in was changed (changes: layout_id). | envelope |
 | `invoices.invoice.send_cancelled` | action | A planned email of an invoice was cancelled before it went out. data: number. | envelope |

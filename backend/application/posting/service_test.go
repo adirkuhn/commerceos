@@ -172,7 +172,7 @@ func (x *index) GetProblem(_ context.Context, id string) (*postingapp.Problem, e
 	}
 	return nil, nil
 }
-func (x *index) Tenants(context.Context) ([]string, error)       { return []string{tenantID}, nil }
+func (x *index) Tenants(context.Context) ([]string, error) { return []string{tenantID}, nil }
 
 type chart struct {
 	accounts []ledger.Account
@@ -241,6 +241,7 @@ type fixture struct {
 	chart  *chart
 	docs   *docs
 	stock  *stockFake
+	rates  *ratesFake
 	outbox *eventrecordtest.Outbox
 }
 
@@ -261,11 +262,12 @@ func setUp(t *testing.T) *fixture {
 			txs: map[string]*banking.Transaction{}, accounts: map[string]*banking.Summary{},
 			pays: map[string][]banking.LinkedPayment{}, allocs: map[string][]banking.Allocation{}},
 		stock:  &stockFake{moves: map[string][]posting.Movement{}},
+		rates:  &ratesFake{},
 		outbox: &eventrecordtest.Outbox{},
 	}
 	f.svc = postingapp.NewService(postingapp.Deps{
 		DB: mockDB(t), Poster: b, Entries: b, Index: f.index, Chart: f.chart, Setups: f.chart, Settings: shop{},
-		Invoices: f.docs, Documents: docReader{f.docs}, Bank: f.docs, Matches: f.docs, Stock: f.stock, Outbox: f.outbox,
+		Invoices: f.docs, Documents: docReader{f.docs}, Bank: f.docs, Matches: f.docs, Stock: f.stock, Rates: f.rates, Outbox: f.outbox,
 		Now: func() time.Time { return now },
 	})
 	return f
@@ -352,11 +354,11 @@ func TestSync_problemIsRecordedAndClearedOnceSolved(t *testing.T) {
 	f.docs.invoices["inv-1"] = inv
 
 	err := f.svc.Sync(shopCtx(), posting.SalesInvoice, "inv-1")
-	require.ErrorIs(t, err, posting.ErrForeignCurrency, "returned too, so the event is retried and then dead-lettered")
+	require.ErrorIs(t, err, posting.ErrExchangeRateMissing, "returned too, so the event is retried and then dead-lettered")
 	list, err := f.svc.Problems(shopCtx())
 	require.NoError(t, err)
 	require.Len(t, list, 1)
-	assert.Equal(t, "POSTING_FOREIGN_CURRENCY", list[0].Code)
+	assert.Equal(t, "POSTING_EXCHANGE_RATE_MISSING", list[0].Code)
 	assert.Contains(t, f.outbox.Subjects(), "bookkeeping.posting.failed")
 
 	after, err := f.svc.Retry(shopCtx(), list[0].ID)

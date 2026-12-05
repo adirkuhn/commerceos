@@ -191,7 +191,7 @@ func TestPosting_DocumentsPostAndFollowTheirChanges(t *testing.T) {
 	list, err := svc.Problems(ctx)
 	require.NoError(t, err)
 	require.Len(t, list, 1)
-	assert.Equal(t, "POSTING_FOREIGN_CURRENCY", list[0].Code)
+	assert.Equal(t, "POSTING_EXCHANGE_RATE_MISSING", list[0].Code)
 	assert.Equal(t, 2, list[0].Attempts)
 	assert.Equal(t, posting.BankTransaction, list[0].SourceType)
 	assert.NotEmpty(t, list[0].ParentID, "found through its account")

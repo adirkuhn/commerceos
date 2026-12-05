@@ -489,6 +489,34 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /invoices/{id}/exchange-rate:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: setInvoiceExchangeRate
+      summary: Type in the exchange rate a draft in another currency is issued at
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [exchange_rate]
+              properties:
+                exchange_rate:
+                  type: string
+                  nullable: true
+                  description: 1 unit of the shop's currency in the invoice's currency, such as "1.0876"; null takes the rate of the issue date.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /invoices/{id}/sender-identity:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -925,7 +953,7 @@ components:
 
     Invoice:
       type: object
-      required: [id, number, status, external, file_name, overdue, reminders_sent, sent_at, credits_invoice_id, credits_invoice_number, payments, credit_notes, settlement, customer_id, sales_order_id, bill_to, reference, currency, prices_include_tax, language, issue_date, due_date, payment_term_days, workflow_id, payment_reference, notes, layout_id, sender_identity_id, recurring_invoice_id, lines, totals, created_at, updated_at]
+      required: [id, number, status, external, file_name, overdue, reminders_sent, sent_at, credits_invoice_id, credits_invoice_number, payments, credit_notes, settlement, customer_id, sales_order_id, bill_to, reference, currency, exchange_rate, gross_in_shop_currency, prices_include_tax, language, issue_date, due_date, payment_term_days, workflow_id, payment_reference, notes, layout_id, sender_identity_id, recurring_invoice_id, lines, totals, created_at, updated_at]
       properties:
         id: { type: string }
         number: { type: string, description: Empty while a draft. }
@@ -952,6 +980,18 @@ components:
         bill_to: { $ref: '#/components/schemas/BillTo' }
         reference: { type: string }
         currency: { type: string }
+        exchange_rate:
+          type: string
+          nullable: true
+          description: >-
+            For an invoice in another currency than the shop's: what 1 unit of the shop's currency is worth in the
+            invoice's currency (up to 6 decimals). On a draft it is a rate typed in, or null to take the rate of the
+            issue date; issuing fixes it. null in the shop's own currency.
+        gross_in_shop_currency:
+          type: integer
+          format: int64
+          nullable: true
+          description: The gross total turned into the shop's currency at exchange_rate, in its minor units; null without a rate.
         prices_include_tax: { type: boolean }
         language: { $ref: '#/components/schemas/InvoiceLanguage' }
         issue_date: { type: string, format: date, nullable: true }

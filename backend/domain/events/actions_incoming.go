@@ -11,6 +11,8 @@ var (
 		"A draft purchase order invoice was linked to one of the order's deliveries, or unlinked; entity_id is the document (data: delivery_id, empty when unlinked; repost_document_ids, the order's booked invoices without a delivery, which post again).")
 	IncomingDocumentBooked = defineAction("incoming.document.booked",
 		"An incoming document was booked and is fixed; entity_id is the document (data: kind, gross_minor_units, currency).")
+	IncomingDocumentExchangeRateSet = defineAction("incoming.document.exchange_rate_set",
+		"An exchange rate was typed in on a draft incoming document in another currency than the shop's, or cleared to take the rate of its date; entity_id is the document (data: currency, typed_in).")
 	IncomingDocumentReopened = defineAction("incoming.document.reopened",
 		"A booked incoming document without payments went back to draft; entity_id is the document (data: kind).")
 	IncomingDocumentDeleted = defineAction("incoming.document.deleted",

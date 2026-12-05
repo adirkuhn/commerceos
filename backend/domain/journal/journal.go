@@ -91,6 +91,12 @@ type Line struct {
 	VATCodeID   *string
 	CustomerID  *string
 	SupplierID  *string
+	// ForeignCurrency and ForeignAmountMinor are the amount in the
+	// document's or bank account's own currency when that is not the
+	// shop's; "" and 0 otherwise. AmountMinor is always in the shop's
+	// currency.
+	ForeignCurrency    string
+	ForeignAmountMinor int64
 }
 
 func sameRef(a, b *string) bool {
@@ -101,7 +107,7 @@ func sameRef(a, b *string) bool {
 }
 
 // SameLines reports whether two sets of lines book the same, line for
-// line: account, amount, text, VAT code and party.
+// line: account, amount, text, VAT code, party and foreign amount.
 func SameLines(a, b []Line) bool {
 	if len(a) != len(b) {
 		return false
@@ -109,7 +115,8 @@ func SameLines(a, b []Line) bool {
 	for i := range a {
 		x, y := a[i], b[i]
 		if x.AccountID != y.AccountID || x.AmountMinor != y.AmountMinor || x.Description != y.Description ||
-			!sameRef(x.VATCodeID, y.VATCodeID) || !sameRef(x.CustomerID, y.CustomerID) || !sameRef(x.SupplierID, y.SupplierID) {
+			!sameRef(x.VATCodeID, y.VATCodeID) || !sameRef(x.CustomerID, y.CustomerID) || !sameRef(x.SupplierID, y.SupplierID) ||
+			x.ForeignCurrency != y.ForeignCurrency || x.ForeignAmountMinor != y.ForeignAmountMinor {
 			return false
 		}
 	}
@@ -224,7 +231,11 @@ func checkLines(in []Line) ([]Line, error) {
 		}
 		sum += l.AmountMinor
 		out[i] = Line{Position: i, AccountID: l.AccountID, AmountMinor: l.AmountMinor, Description: strings.TrimSpace(l.Description),
-			VATCodeID: l.VATCodeID, CustomerID: l.CustomerID, SupplierID: l.SupplierID}
+			VATCodeID: l.VATCodeID, CustomerID: l.CustomerID, SupplierID: l.SupplierID,
+			ForeignCurrency: l.ForeignCurrency, ForeignAmountMinor: l.ForeignAmountMinor}
+		if l.ForeignCurrency == "" {
+			out[i].ForeignAmountMinor = 0
+		}
 	}
 	if sum != 0 {
 		return nil, ErrUnbalanced
@@ -251,7 +262,8 @@ func (e *Entry) Reverse(date time.Time, now time.Time) (*Entry, error) {
 		Lines: make([]Line, len(e.Lines))}
 	for i, l := range e.Lines {
 		r.Lines[i] = Line{Position: i, AccountID: l.AccountID, AmountMinor: -l.AmountMinor, Description: l.Description,
-			VATCodeID: l.VATCodeID, CustomerID: l.CustomerID, SupplierID: l.SupplierID}
+			VATCodeID: l.VATCodeID, CustomerID: l.CustomerID, SupplierID: l.SupplierID,
+			ForeignCurrency: l.ForeignCurrency, ForeignAmountMinor: -l.ForeignAmountMinor}
 	}
 	return r, nil
 }

@@ -166,7 +166,7 @@
       "asset_disposal": "Fixed asset sold or scrapped"
     },
     "code": {
-      "POSTING_FOREIGN_CURRENCY": "It is in another currency than your shop's. The books are kept in your shop's currency only.",
+      "POSTING_EXCHANGE_RATE_MISSING": "It is in another currency than your shop's and has no exchange rate for its date. Add one under Settings → Exchange rates, then try again.",
       "POSTING_ACCOUNT_WITHOUT_LEDGER": "A financial account it uses has no ledger account. Give the account one under Bank.",
       "POSTING_ROLE_ACCOUNT_MISSING": "Your chart of accounts lacks an account the books need.",
       "JOURNAL_LINE_UNKNOWN_ACCOUNT": "It names a ledger account that is not in your chart of accounts."

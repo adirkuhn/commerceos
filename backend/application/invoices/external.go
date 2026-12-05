@@ -190,7 +190,10 @@ func (s *Service) fillExternal(ctx context.Context, inv *invoices.Invoice, in Ex
 		return err
 	}
 	inv.LayoutID, inv.SalesOrderID, inv.RecurringID, inv.CreditsInvoiceID = nil, nil, nil, nil
-	return inv.RecordExternal(in.Number, in.Date, in.DueDate)
+	if err := inv.RecordExternal(in.Number, in.Date, in.DueDate); err != nil {
+		return err
+	}
+	return s.fixRate(ctx, inv, *inv.IssueDate)
 }
 
 // storeOriginal checks and stores an upload; nil when there is none.

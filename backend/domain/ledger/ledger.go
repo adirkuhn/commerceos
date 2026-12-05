@@ -79,6 +79,9 @@ const (
 	RoleSales      Role = "sales"
 	RoleResult     Role = "result"
 	RoleSuspense   Role = "suspense"
+	// RoleExchangeResult takes the gain or loss when a document in another
+	// currency is paid at another exchange rate than it was booked at.
+	RoleExchangeResult Role = "exchange_result"
 )
 
 // Account is one ledger account of a shop.

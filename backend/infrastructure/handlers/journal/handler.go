@@ -14,8 +14,8 @@ import (
 	"gorm.io/gorm"
 
 	genjournal "github.com/adirkuhn/commerceos/api/journal"
-	"github.com/adirkuhn/commerceos/application/eventrecord"
 	appbookkeeping "github.com/adirkuhn/commerceos/application/bookkeeping"
+	"github.com/adirkuhn/commerceos/application/eventrecord"
 	appjournal "github.com/adirkuhn/commerceos/application/journal"
 	appperiods "github.com/adirkuhn/commerceos/application/periods"
 	apposting "github.com/adirkuhn/commerceos/application/posting"
@@ -162,6 +162,10 @@ func toEntry(e journal.Entry) genjournal.JournalEntry {
 		out.Lines[i] = genjournal.JournalLine{Id: l.ID, Position: l.Position, LedgerAccountId: l.AccountID,
 			DebitMinor: l.Debit(), CreditMinor: l.Credit(), Description: l.Description,
 			VatCodeId: l.VATCodeID, CustomerId: l.CustomerID, SupplierId: l.SupplierID}
+		if l.ForeignCurrency != "" {
+			cur, amount := l.ForeignCurrency, l.ForeignAmountMinor
+			out.Lines[i].ForeignCurrency, out.Lines[i].ForeignAmountMinor = &cur, &amount
+		}
 	}
 	return out
 }

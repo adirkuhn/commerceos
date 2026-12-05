@@ -141,6 +141,9 @@ type Deps struct {
 	// Assets reads fixed assets and their months; nil keeps them out of
 	// the books.
 	Assets Assets
+	// Rates finds exchange rates for documents and accounts in another
+	// currency; nil leaves them unposted (needing an exchange rate).
+	Rates  Rates
 	Outbox eventrecord.Enqueuer
 	Now    func() time.Time
 }
@@ -213,7 +216,7 @@ func NewService(d Deps) *Service {
 // problem reports whether err is about the document or the chart --
 // something the shop fixes -- rather than a failure worth retrying.
 func problem(err error) (string, bool) {
-	for _, p := range []error{posting.ErrForeignCurrency, posting.ErrAccountWithoutLedger, posting.ErrRoleMissing, posting.ErrNotADay,
+	for _, p := range []error{posting.ErrExchangeRateMissing, posting.ErrAccountWithoutLedger, posting.ErrRoleMissing, posting.ErrNotADay,
 		journal.ErrUnknownAccount} {
 		if errors.Is(err, p) {
 			code, _, _ := errs.CodeOf(err)
@@ -317,7 +320,11 @@ func (s *Service) plan(ctx context.Context, acc posting.Accounts, currency, lang
 		if err != nil || inv == nil || inv.Status != invoices.Issued || inv.IssueDate == nil {
 			return nil, err
 		}
-		return posting.ForInvoice(invoicePlan(inv), currency, acc)
+		in := invoicePlan(inv)
+		if in.RateMicros, err = s.invoiceRate(ctx, currency, inv); err != nil {
+			return nil, err
+		}
+		return posting.ForInvoice(in, currency, acc)
 	case posting.IncomingDocument:
 		doc, err := s.document(ctx, id)
 		if err != nil || doc == nil || doc.Status != incoming.Booked || !doc.Kind.Payable() || doc.DocumentDate == nil {
@@ -331,23 +338,38 @@ func (s *Service) plan(ctx context.Context, acc posting.Accounts, currency, lang
 		if plan.Receipt, err = s.receipt(ctx, doc, acc); err != nil {
 			return nil, err
 		}
+		if plan.RateMicros, err = s.documentRate(ctx, currency, doc); err != nil {
+			return nil, err
+		}
 		return posting.ForDocument(plan, currency, acc)
 	case posting.InvoicePayment:
 		inv, p, err := s.invoicePayment(ctx, id)
 		if err != nil || p == nil || p.BankTransactionID != nil {
 			return nil, err
 		}
-		return posting.ForInvoicePayment(posting.Payment{PaidOn: p.PaidOn, Amount: p.AmountMinor, Currency: inv.Currency,
-			Number: inv.Number, PartyID: inv.CustomerID}, currency, acc)
+		pay := posting.Payment{PaidOn: p.PaidOn, Amount: p.AmountMinor, Currency: inv.Currency, Number: inv.Number, PartyID: inv.CustomerID}
+		if pay.RateMicros, err = s.rateOn(ctx, currency, inv.Currency, p.PaidOn); err != nil {
+			return nil, err
+		}
+		if pay.Settlement, err = s.invoiceSettlement(ctx, acc, currency, inv, p.ID); err != nil {
+			return nil, err
+		}
+		return posting.ForInvoicePayment(pay, currency, acc)
 	case posting.IncomingPayment:
 		doc, p, err := s.incomingPayment(ctx, id)
 		if err != nil || p == nil || p.BankTransactionID != nil {
 			return nil, err
 		}
-		return posting.ForIncomingPayment(posting.Payment{PaidOn: p.PaidOn, Amount: p.AmountMinor, Currency: doc.Currency,
-			Number: doc.Reference, PartyID: doc.SupplierID}, currency, acc)
+		pay := posting.Payment{PaidOn: p.PaidOn, Amount: p.AmountMinor, Currency: doc.Currency, Number: doc.Reference, PartyID: doc.SupplierID}
+		if pay.RateMicros, err = s.rateOn(ctx, currency, doc.Currency, p.PaidOn); err != nil {
+			return nil, err
+		}
+		if pay.Settlement, err = s.documentSettlement(ctx, acc, currency, doc, p.ID); err != nil {
+			return nil, err
+		}
+		return posting.ForIncomingPayment(pay, currency, acc)
 	case posting.BankTransaction:
-		tx, err := s.transaction(ctx, id)
+		tx, err := s.transaction(ctx, acc, currency, id)
 		if err != nil || tx == nil {
 			return nil, err
 		}
@@ -513,7 +535,7 @@ func (s *Service) incomingPayment(ctx context.Context, id string) (*incoming.Doc
 	return nil, nil, nil
 }
 
-func (s *Service) transaction(ctx context.Context, id string) (*posting.Transaction, error) {
+func (s *Service) transaction(ctx context.Context, acc posting.Accounts, shop, id string) (*posting.Transaction, error) {
 	t, err := s.d.Bank.GetTransaction(ctx, id)
 	if errors.Is(err, banking.ErrTransactionNotFound) {
 		return nil, nil
@@ -533,6 +555,9 @@ func (s *Service) transaction(ctx context.Context, id string) (*posting.Transact
 	if len([]rune(out.Description)) > 500 {
 		out.Description = string([]rune(out.Description)[:500])
 	}
+	if out.RateMicros, err = s.rateOn(ctx, shop, account.Currency, t.BookingDate); err != nil {
+		return nil, err
+	}
 	pays, err := s.d.Matches.Payments(ctx, id)
 	if err != nil {
 		return nil, err
@@ -548,6 +573,9 @@ func (s *Service) transaction(ctx context.Context, id string) (*posting.Transact
 			}
 			if inv != nil {
 				l.PartyID = inv.CustomerID
+				if l.Settlement, err = s.invoiceSettlement(ctx, acc, shop, inv, p.PaymentID); err != nil {
+					return nil, err
+				}
 			}
 		case banking.TargetIncoming:
 			l.Kind = posting.LinkIncoming
@@ -557,6 +585,9 @@ func (s *Service) transaction(ctx context.Context, id string) (*posting.Transact
 			}
 			if doc != nil {
 				l.PartyID = doc.SupplierID
+				if l.Settlement, err = s.documentSettlement(ctx, acc, shop, doc, p.PaymentID); err != nil {
+					return nil, err
+				}
 			}
 		default:
 			return nil, posting.ErrUnknownSource

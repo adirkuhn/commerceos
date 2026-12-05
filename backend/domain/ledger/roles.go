@@ -32,7 +32,7 @@ type RoleInfo struct {
 // other roles a balance sheet account.
 var profitAndLossRoles = map[Role]bool{
 	RoleSales: true, RoleCostOfSales: true, RoleStockDifferences: true, RolePriceDifferences: true,
-	RoleDepreciation: true, RoleDisposalResult: true,
+	RoleDepreciation: true, RoleDisposalResult: true, RoleExchangeResult: true,
 }
 
 // AllRoles lists every role the books know, by group, in the order shown:

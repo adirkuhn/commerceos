@@ -84,9 +84,21 @@ func TestBook_NeedsACompleteDocument(t *testing.T) {
 		doc  func() *incoming.Document
 		want error
 	}{
-		{"no supplier", func() *incoming.Document { d := draft(t, incoming.PurchaseInvoice, line("a", 1000, 1, 0)); d.SupplierID = nil; return d }, incoming.ErrSupplierMissing},
-		{"no reference", func() *incoming.Document { d := draft(t, incoming.PurchaseInvoice, line("a", 1000, 1, 0)); d.Reference = ""; return d }, incoming.ErrReferenceMissing},
-		{"no date", func() *incoming.Document { d := draft(t, incoming.Receipt, line("a", 1000, 1, 0)); d.DocumentDate = nil; return d }, incoming.ErrDateMissing},
+		{"no supplier", func() *incoming.Document {
+			d := draft(t, incoming.PurchaseInvoice, line("a", 1000, 1, 0))
+			d.SupplierID = nil
+			return d
+		}, incoming.ErrSupplierMissing},
+		{"no reference", func() *incoming.Document {
+			d := draft(t, incoming.PurchaseInvoice, line("a", 1000, 1, 0))
+			d.Reference = ""
+			return d
+		}, incoming.ErrReferenceMissing},
+		{"no date", func() *incoming.Document {
+			d := draft(t, incoming.Receipt, line("a", 1000, 1, 0))
+			d.DocumentDate = nil
+			return d
+		}, incoming.ErrDateMissing},
 		{"no lines", func() *incoming.Document { return draft(t, incoming.Receipt) }, incoming.ErrNoLines},
 		{"no VAT", func() *incoming.Document { return draft(t, incoming.Receipt, noVAT) }, incoming.ErrLineVATMissing},
 	}

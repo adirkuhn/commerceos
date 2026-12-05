@@ -4,6 +4,8 @@
 package invoices
 
 import (
+	"github.com/adirkuhn/commerceos/domain/fx"
+
 	"context"
 	"regexp"
 	"strings"
@@ -137,7 +139,12 @@ type Invoice struct {
 	// File is its original, if one was attached.
 	External bool
 	File     *ExternalFile
-	Lines    []Line
+	// FXRateMicros is the exchange rate of an invoice in another currency
+	// than the shop's: 1 unit of the shop's currency in millionths of
+	// Currency. On a draft it is a rate typed in, or nil to take the one
+	// of the issue date; issuing fixes it. nil in the shop's own currency.
+	FXRateMicros *int64
+	Lines        []Line
 	// CreditsInvoiceID makes this a credit note for that invoice, whose
 	// number is CreditsNumber (read only).
 	CreditsInvoiceID *string
@@ -177,6 +184,30 @@ func (i Invoice) ValidateDraft() error {
 			return ErrLineQuantityZero
 		}
 	}
+	return nil
+}
+
+// SetExchangeRate types in the rate a draft in another currency is issued
+// at; nil takes the rate of its issue date.
+func (i *Invoice) SetExchangeRate(micros *int64, now time.Time) error {
+	if i.Status != Draft {
+		return ErrNotDraft
+	}
+	if err := fx.CheckChosenRate(micros); err != nil {
+		return err
+	}
+	i.FXRateMicros, i.UpdatedAt = micros, now
+	return nil
+}
+
+// FixExchangeRate keeps the rate the issued invoice is booked at (see
+// fx.Freeze); lookup finds the rate of its issue date.
+func (i *Invoice) FixExchangeRate(shopCurrency string, lookup func() (int64, error)) error {
+	rate, err := fx.Freeze(i.Currency, shopCurrency, i.FXRateMicros, lookup)
+	if err != nil {
+		return err
+	}
+	i.FXRateMicros = rate
 	return nil
 }
 

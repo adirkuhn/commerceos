@@ -6,6 +6,8 @@
 package incoming
 
 import (
+	"github.com/adirkuhn/commerceos/domain/fx"
+
 	"context"
 	"regexp"
 	"strings"
@@ -150,10 +152,14 @@ type Document struct {
 	// SupplierName is read with the document, for display.
 	SupplierName string
 	// Reference is the supplier's own number for it.
-	Reference        string
-	DocumentDate     *time.Time
-	DueDate          *time.Time
-	Currency         string
+	Reference    string
+	DocumentDate *time.Time
+	DueDate      *time.Time
+	Currency     string
+	// FXRateMicros is the exchange rate of a document in another currency
+	// than the shop's, as on invoices.Invoice: typed in on a draft (nil
+	// takes the rate of its date), fixed when booked.
+	FXRateMicros     *int64
 	PricesIncludeTax bool
 	Notes            string
 	Lines            []Line
@@ -285,6 +291,30 @@ func (d Document) Complete() error {
 			return ErrLineVATMissing
 		}
 	}
+	return nil
+}
+
+// SetExchangeRate types in the rate a draft in another currency is booked
+// at; nil takes the rate of its date.
+func (d *Document) SetExchangeRate(micros *int64, now time.Time) error {
+	if d.Status != Draft {
+		return ErrNotDraft
+	}
+	if err := fx.CheckChosenRate(micros); err != nil {
+		return err
+	}
+	d.FXRateMicros, d.UpdatedAt = micros, now
+	return nil
+}
+
+// FixExchangeRate keeps the rate the booked document is booked at (see
+// fx.Freeze); lookup finds the rate of its date.
+func (d *Document) FixExchangeRate(shopCurrency string, lookup func() (int64, error)) error {
+	rate, err := fx.Freeze(d.Currency, shopCurrency, d.FXRateMicros, lookup)
+	if err != nil {
+		return err
+	}
+	d.FXRateMicros = rate
 	return nil
 }
 

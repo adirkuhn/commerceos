@@ -791,7 +791,7 @@
   "JOURNAL_ENTRY_NOT_REVERSIBLE": "Só lançamentos manuais podem ser estornados aqui. Altere o saldo de abertura na página dele; lançamentos de documentos seguem o documento.",
   "JOURNAL_APPEND_ONLY": "Lançamentos feitos não podem ser alterados nem excluídos. Estorne o lançamento.",
   "JOURNAL_LINE_TWO_PARTIES": "Uma linha indica um cliente ou um fornecedor, não os dois.",
-  "POSTING_FOREIGN_CURRENCY": "Este documento está em outra moeda que a da sua loja, por isso não pode ser lançado na contabilidade.",
+  "POSTING_EXCHANGE_RATE_MISSING": "Este documento está em outra moeda que a da sua loja e não tem taxa de câmbio. Adicione uma em Configurações → Taxas de câmbio.",
   "POSTING_ACCOUNT_WITHOUT_LEDGER": "Uma conta financeira não tem conta contábil para lançar. Dê uma a ela em Banco.",
   "POSTING_ROLE_ACCOUNT_MISSING": "Seu plano de contas não tem uma conta de que a contabilidade precisa.",
   "POSTING_UNKNOWN_SOURCE": "Este tipo de documento não é lançado na contabilidade.",

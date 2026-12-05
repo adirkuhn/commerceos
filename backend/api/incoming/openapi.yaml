@@ -104,6 +104,34 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
 
+  /incoming-documents/{id}/exchange-rate:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: setIncomingDocumentExchangeRate
+      summary: Type in the exchange rate a draft in another currency is booked at
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [exchange_rate]
+              properties:
+                exchange_rate:
+                  type: string
+                  nullable: true
+                  description: 1 unit of the shop's currency in the document's currency, such as "1.0876"; null takes the rate of the document's date.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomingDocumentResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /incoming-documents/{id}/book:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -497,7 +525,7 @@ components:
 
     IncomingDocument:
       type: object
-      required: [id, kind, status, reference, currency, prices_include_tax, notes, lines, totals, settlement, payments, attachments, possible_duplicate, created_at, updated_at]
+      required: [id, kind, status, reference, currency, exchange_rate, gross_in_shop_currency, prices_include_tax, notes, lines, totals, settlement, payments, attachments, possible_duplicate, created_at, updated_at]
       properties:
         id: { type: string }
         kind: { $ref: '#/components/schemas/Kind' }
@@ -508,6 +536,18 @@ components:
         document_date: { type: string, format: date, nullable: true }
         due_date: { type: string, format: date, nullable: true }
         currency: { type: string }
+        exchange_rate:
+          type: string
+          nullable: true
+          description: >-
+            For a document in another currency than the shop's: what 1 unit of the shop's currency is worth in the
+            document's currency (up to 6 decimals). On a draft it is a rate typed in, or null to take the rate of the
+            document's date; booking fixes it. null in the shop's own currency.
+        gross_in_shop_currency:
+          type: integer
+          format: int64
+          nullable: true
+          description: The gross total turned into the shop's currency at exchange_rate, in its minor units; null without a rate.
         prices_include_tax: { type: boolean }
         notes: { type: string }
         purchase_order_id: { type: string, nullable: true, description: the purchase order whose receiving this invoice is }

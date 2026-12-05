@@ -32,6 +32,7 @@ type invoiceModel struct {
 	BillToVATNumber  string `gorm:"column:bill_to_vat_number"`
 	Reference        string
 	Currency         string
+	FXRateMicros     *int64 `gorm:"column:fx_rate_micros"`
 	PricesIncludeTax bool
 	Language         string
 	IssueDate        *time.Time `gorm:"type:date"`
@@ -480,7 +481,7 @@ func invoiceToModel(inv *invoices.Invoice) invoiceModel {
 		CustomerID: inv.CustomerID, SalesOrderID: inv.SalesOrderID,
 		BillToName: b.Name, BillToAttention: b.Attention, BillToAddress1: b.Address1, BillToAddress2: b.Address2,
 		BillToPostcode: b.Postcode, BillToCity: b.City, BillToCountry: b.Country, BillToEmail: b.Email, BillToVATNumber: b.VATNumber,
-		Reference: inv.Reference, Currency: inv.Currency, PricesIncludeTax: inv.PricesIncludeTax, Language: inv.Language,
+		Reference: inv.Reference, Currency: inv.Currency, FXRateMicros: inv.FXRateMicros, PricesIncludeTax: inv.PricesIncludeTax, Language: inv.Language,
 		IssueDate: inv.IssueDate, DueDate: inv.DueDate, PaymentTermDays: inv.PaymentTermDays, Notes: inv.Notes,
 		CreditsInvoiceID: inv.CreditsInvoiceID, LayoutID: inv.LayoutID, RecurringID: inv.RecurringID, WorkflowID: inv.WorkflowID, SenderIdentityID: inv.SenderIdentityID,
 		CreatedAt: inv.CreatedAt, UpdatedAt: inv.UpdatedAt,
@@ -510,7 +511,7 @@ func invoiceFromModel(m invoiceModel, lines []invoices.Line) invoices.Invoice {
 			Name: m.BillToName, Attention: m.BillToAttention, Address1: m.BillToAddress1, Address2: m.BillToAddress2,
 			Postcode: m.BillToPostcode, City: m.BillToCity, Country: m.BillToCountry, Email: m.BillToEmail, VATNumber: m.BillToVATNumber,
 		},
-		Reference: m.Reference, Currency: m.Currency, PricesIncludeTax: m.PricesIncludeTax, Language: m.Language,
+		Reference: m.Reference, Currency: m.Currency, FXRateMicros: m.FXRateMicros, PricesIncludeTax: m.PricesIncludeTax, Language: m.Language,
 		IssueDate: utcDate(m.IssueDate), DueDate: utcDate(m.DueDate), PaymentTermDays: m.PaymentTermDays, Notes: m.Notes,
 		Lines: lines, CreditsInvoiceID: m.CreditsInvoiceID, LayoutID: m.LayoutID, RecurringID: m.RecurringID, WorkflowID: m.WorkflowID,
 		SenderIdentityID: m.SenderIdentityID, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,

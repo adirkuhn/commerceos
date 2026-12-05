@@ -25,6 +25,11 @@ var (
 		"A payment reminder for an overdue invoice was emailed with its PDF (to whom is not recorded). data: invoice_number, reminder (1 for the first), manual (sent by hand, not by its workflow's schedule).")
 )
 
+// InvoiceExchangeRateSet: a rate typed in (or cleared) on a draft in
+// another currency than the shop's.
+var InvoiceExchangeRateSet = defineAction("invoices.invoice.exchange_rate_set",
+	"An exchange rate was typed in on a draft invoice in another currency than the shop's, or cleared to take the rate of its issue date. data: currency, typed_in.")
+
 // InvoiceLayoutChanged: the layout an invoice prints in, which may change
 // after it is issued (it changes nothing but its look).
 var InvoiceLayoutChanged = defineAction("invoices.invoice.layout_changed",

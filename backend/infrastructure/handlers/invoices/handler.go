@@ -2,6 +2,9 @@
 package invoices
 
 import (
+	"github.com/adirkuhn/commerceos/domain/fx"
+	"github.com/adirkuhn/commerceos/infrastructure/handlers/fxhttp"
+
 	"context"
 	"errors"
 	appcustomfields "github.com/adirkuhn/commerceos/application/customfields"
@@ -51,6 +54,7 @@ type service interface {
 	FindBySalesOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error)
 	FromOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error)
 	SetLayout(ctx context.Context, id string, layoutID *string) (*invoices.Invoice, error)
+	SetExchangeRate(ctx context.Context, id string, micros *int64) (*invoices.Invoice, error)
 	SetSenderIdentity(ctx context.Context, id string, identityID *string) (*invoices.Invoice, error)
 	RecordExternal(ctx context.Context, in appinvoices.ExternalInput, file *appinvoices.Upload) (*invoices.Invoice, error)
 	UpdateExternal(ctx context.Context, id string, in appinvoices.ExternalInput, file *appinvoices.Upload, dropFile bool) (*invoices.Invoice, error)
@@ -113,7 +117,8 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appinvoices.Service {
 		WithReminders(repositories.NewInvoiceReminderRepo(db)).
 		WithSends(repositories.NewInvoiceSendRepo(db)).
 		WithOSS(vatreturnhandler.NewService(db, outbox)).
-		WithSenders(appsenders.NewChecker(repositories.NewSenderIdentityRepo(db)))
+		WithSenders(appsenders.NewChecker(repositories.NewSenderIdentityRepo(db))).
+		WithRates(repositories.NewExchangeRateRepo(db))
 }
 
 // Register mounts the invoice routes on rg; files keeps external
@@ -318,6 +323,7 @@ func (h *Handler) toGen(inv invoices.Invoice) geninvoices.Invoice {
 			City: b.City, Country: b.Country, Email: b.Email, VatNumber: b.VATNumber,
 		},
 		Reference: inv.Reference, Currency: inv.Currency, PricesIncludeTax: inv.PricesIncludeTax,
+		ExchangeRate: fxhttp.Rate(inv.FXRateMicros), GrossInShopCurrency: fxhttp.InShopCurrency(t.Gross, inv.FXRateMicros),
 		Language: geninvoices.InvoiceLanguage(inv.Language), IssueDate: date(inv.IssueDate), DueDate: date(inv.DueDate),
 		PaymentTermDays: inv.PaymentTermDays, WorkflowId: inv.WorkflowID, PaymentReference: inv.PaymentReference(), Notes: inv.Notes, LayoutId: inv.LayoutID, SenderIdentityId: inv.SenderIdentityID, RecurringInvoiceId: inv.RecurringID, Lines: lines,
 		Totals:    geninvoices.Totals{NetMinor: t.Net, VatMinor: t.VAT, GrossMinor: t.Gross, ByRate: byRate},
@@ -408,6 +414,23 @@ func (h *Handler) SetInvoiceLayout(c *gin.Context, id string) {
 	h.respond(c, http.StatusOK, inv, err)
 }
 
+// SetInvoiceExchangeRate types in the rate a draft in another currency is
+// issued at.
+func (h *Handler) SetInvoiceExchangeRate(c *gin.Context, id string) {
+	var req geninvoices.SetInvoiceExchangeRateJSONRequestBody
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	micros, err := fxhttp.ParseRate(req.ExchangeRate)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	inv, err := h.svc.SetExchangeRate(c.Request.Context(), id, micros)
+	h.respond(c, http.StatusOK, inv, err)
+}
+
 // SetInvoiceSenderIdentity picks the sender identity a draft goes out as.
 func (h *Handler) SetInvoiceSenderIdentity(c *gin.Context, id string) {
 	var req geninvoices.SetInvoiceSenderIdentityJSONRequestBody
@@ -489,7 +512,7 @@ func fail(c *gin.Context, err error) {
 		errors.Is(err, invoices.ErrSendMethod), errors.Is(err, invoices.ErrSendNoRecipient), errors.Is(err, invoices.ErrSendInvalidRecipient),
 		errors.Is(err, invoices.ErrSendTooManyRecipients), errors.Is(err, invoices.ErrSendSubject), errors.Is(err, invoices.ErrSendMessageTooLong),
 		errors.Is(err, invoices.ErrSendTime), errors.Is(err, invoices.ErrSendKey), errors.Is(err, invoices.ErrBulkEmpty), errors.Is(err, invoices.ErrBulkTooMany),
-		errors.Is(err, invoices.ErrBulkNoPDF):
+		errors.Is(err, invoices.ErrBulkNoPDF), errors.Is(err, fx.ErrExchangeRateNotFound), errors.Is(err, fx.ErrInvalidRate):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	default:
 		log.Printf("invoices: %v", err)

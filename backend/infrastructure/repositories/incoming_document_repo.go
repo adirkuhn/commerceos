@@ -10,8 +10,8 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"github.com/adirkuhn/commerceos/domain/vatreturn"
 	"github.com/adirkuhn/commerceos/domain/incoming"
+	"github.com/adirkuhn/commerceos/domain/vatreturn"
 	"github.com/adirkuhn/commerceos/internal/txctx"
 )
 
@@ -25,6 +25,7 @@ type incomingDocumentModel struct {
 	DocumentDate      *time.Time `gorm:"type:date"`
 	DueDate           *time.Time `gorm:"type:date"`
 	Currency          string
+	FXRateMicros      *int64 `gorm:"column:fx_rate_micros"`
 	PricesIncludeTax  bool
 	Notes             string
 	ReceivingRecordID *string `gorm:"type:uuid"`
@@ -490,7 +491,7 @@ func (r *IncomingDocumentRepo) load(tx *gorm.DB, rows []incomingDocumentModel) (
 func incomingToModel(d *incoming.Document) incomingDocumentModel {
 	return incomingDocumentModel{
 		ID: d.ID, TenantID: d.TenantID, Kind: string(d.Kind), Status: string(d.Status), SupplierID: d.SupplierID,
-		Reference: d.Reference, DocumentDate: d.DocumentDate, DueDate: d.DueDate, Currency: d.Currency,
+		Reference: d.Reference, DocumentDate: d.DocumentDate, DueDate: d.DueDate, Currency: d.Currency, FXRateMicros: d.FXRateMicros,
 		PricesIncludeTax: d.PricesIncludeTax, Notes: d.Notes, ReceivingRecordID: d.ReceivingRecordID, BookingID: d.DeliveryID,
 		EmailID: emailIDOf(d), CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
 	}
@@ -535,7 +536,7 @@ func (r *IncomingDocumentRepo) CreateEmail(ctx context.Context, e *incoming.Emai
 func modelToIncoming(m incomingDocumentModel) incoming.Document {
 	return incoming.Document{
 		ID: m.ID, TenantID: m.TenantID, Kind: incoming.Kind(m.Kind), Status: incoming.Status(m.Status), SupplierID: m.SupplierID,
-		Reference: m.Reference, DocumentDate: utcDate(m.DocumentDate), DueDate: utcDate(m.DueDate), Currency: m.Currency,
+		Reference: m.Reference, DocumentDate: utcDate(m.DocumentDate), DueDate: utcDate(m.DueDate), Currency: m.Currency, FXRateMicros: m.FXRateMicros,
 		PricesIncludeTax: m.PricesIncludeTax, Notes: m.Notes, ReceivingRecordID: m.ReceivingRecordID, DeliveryID: m.BookingID,
 		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
 	}
