@@ -33,6 +33,7 @@ import (
 	genlayouts "github.com/adirkuhn/commerceos/api/layouts"
 	genledger "github.com/adirkuhn/commerceos/api/ledger"
 	genlookups "github.com/adirkuhn/commerceos/api/lookups"
+	gensetup "github.com/adirkuhn/commerceos/api/setup"
 	genmbimport "github.com/adirkuhn/commerceos/api/mbimport"
 	genmessagecenter "github.com/adirkuhn/commerceos/api/messagecenter"
 	gennewsletter "github.com/adirkuhn/commerceos/api/newsletter"
@@ -94,6 +95,7 @@ import (
 	journalhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/journal"
 	layoutshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/layouts"
 	lookupshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/lookups"
+	setuphandler "github.com/adirkuhn/commerceos/infrastructure/handlers/setup"
 	mbimporthandler "github.com/adirkuhn/commerceos/infrastructure/handlers/mbimport"
 	messagecenterhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/messagecenter"
 	newsletterhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/newsletter"
@@ -621,6 +623,16 @@ func main() {
 	lookupsGroup := v1.Group("")
 	lookupsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(lookupsSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
 	lookupshandler.Register(lookupsGroup, db, outboxRepo, cfg.IntegrationsEncryptionSecret)
+
+	// The first-run set-up checklist on Today, for owners and admins (the
+	// use case checks the role; no module gate: it spans them all).
+	setupSpec, err := gensetup.GetSpec()
+	if err != nil {
+		log.Fatalf("setup: load openapi spec: %v", err)
+	}
+	setupGroup := v1.Group("")
+	setupGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(setupSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
+	setuphandler.Register(setupGroup, db, outboxRepo)
 
 	// Invoice workflows: payment terms and texts, with Invoices.
 	workflowsSpec, err := genworkflows.GetSpec()

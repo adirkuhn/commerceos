@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-370 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+373 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -497,6 +497,7 @@ Payload (`events.EntityAction`):
 | `settings.invoice_workflow.updated` | action | An invoice workflow was changed (changes: name, payment_term_days, number_format, payment_text_languages, reminders_on, reminder_first_days, reminder_repeat_days, reminder_max, reminder_subject_languages, reminder_text_languages, email_subject_languages, email_text_languages, sender_identity_id). | envelope |
 | `settings.lookup_settings.updated` | action | A shop's company lookup settings were changed; entity_id is the tenant (data: vies_enabled, kvk_enabled, kvk_environment, kvk_key_set, change: settings, kvk_key_set or kvk_key_removed). Never the key. | envelope |
 | `settings.module.updated` | action | A module was turned on or off; entity_id is the tenant (changes: the module id, enabled before and after). | envelope |
+| `settings.modules.confirmed` | action | An owner or admin confirmed the shop's modules as they are from the set-up checklist, saving each one's state as the shop's choice; entity_id is the tenant (data: enabled, the number of modules on). | envelope |
 | `settings.order_invoice_rule.created` | action | An order -> invoice rule was added to a workflow. data: workflow_id, name, enabled, sources, payment_method_count, trigger_status, action, send_email. | envelope |
 | `settings.order_invoice_rule.deleted` | action | An order -> invoice rule was deleted. data: name. | envelope |
 | `settings.order_invoice_rule.updated` | action | An order -> invoice rule was changed, turned on or off (changes: name, enabled, sources, payment_method_count, trigger_status, action, send_email, active_from). | envelope |
@@ -504,6 +505,8 @@ Payload (`events.EntityAction`):
 | `settings.sender_identity.created` | action | A sender identity (a trading name the shop's documents can go out as) was added. data: has_logo, has_own_bank_account. | envelope |
 | `settings.sender_identity.restored` | action | An archived sender identity was brought back. | envelope |
 | `settings.sender_identity.updated` | action | A sender identity's details were changed. data: changed_fields (trading_name, legal_name, vat_number, chamber_of_commerce, address, email, reply_to, phone, website, bank_account, logo). | envelope |
+| `settings.setup_checklist.dismissed` | action | An owner or admin hid the shop's set-up checklist; entity_id is the tenant (data: done, total). | envelope |
+| `settings.setup_checklist.restored` | action | An owner or admin brought the shop's set-up checklist back; entity_id is the tenant (data: done, total). | envelope |
 | `settings.tenant_settings.updated` | action | The tenant's settings changed; entity_id is the tenant (changes: default_currency, timezone, date_format, language, prices_include_tax, default_tax_country, inventory_sync_rules_enabled, batch_expiry_threshold_days, default_target_markup_basis_points, bundle_confidence_threshold, recommendations_min_support, recommendations_lookback_days, picking_mode, expiry_alert_enabled, expiry_alert_windows, low_stock_threshold). | envelope |
 | `settings.vat_check.recorded` | action | A VAT number was checked with VIES and its answer kept; entity_id is the tenant (data: country, valid). Never the number, name or address. | envelope |
 
