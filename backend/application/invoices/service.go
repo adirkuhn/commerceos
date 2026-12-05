@@ -16,6 +16,7 @@ import (
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/application/shopday"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
+	"github.com/adirkuhn/commerceos/domain/customfields"
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/oms"
@@ -64,6 +65,7 @@ type Service struct {
 	sends     invoices.SendRepository
 	oss       ossPolicy
 	senders   senderChecker
+	fields    requiredFields
 }
 
 // ossPolicy says, in the caller's transaction, the shop's own country and
@@ -98,6 +100,20 @@ func (s *Service) WithWorkflows(w workflowLister) *Service {
 // workflow's current text.
 func (s *Service) WithPaymentTexts(t paymentTexter) *Service {
 	s.texts = t
+	return s
+}
+
+// requiredFields checks, in the caller's transaction, that a record has
+// the shop's required custom fields filled in (application/customfields).
+type requiredFields interface {
+	Check(ctx context.Context, entity customfields.Entity, entityID, lang string) error
+}
+
+// WithCustomFields refuses to issue an invoice by hand while a required
+// custom field is empty. Invoices issued by the shop's automations
+// (recurring invoices, order rules) are not held back.
+func (s *Service) WithCustomFields(r requiredFields) *Service {
+	s.fields = r
 	return s
 }
 
@@ -231,6 +247,11 @@ func (s *Service) Issue(ctx context.Context, id string) (*invoices.Invoice, erro
 		probe := *inv
 		if err := probe.Issue("probe", today); err != nil {
 			return err
+		}
+		if s.fields != nil {
+			if err := s.fields.Check(ctx, customfields.Invoice, inv.ID, inv.Language); err != nil {
+				return err
+			}
 		}
 		series := inv.WorkflowID
 		if inv.IsCreditNote() {

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	appcustomfields "github.com/adirkuhn/commerceos/application/customfields"
 	vatreturnhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/vatreturn"
 	"log"
 	"mime"
@@ -71,6 +72,7 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer, mailer messaging.Clien
 		Shop:      appsettings.NewGetTenantSettingsUseCase(db, repositories.NewTenantSettingsRepo(db)),
 		Layouts:   applayouts.NewService(db, repositories.NewLayoutRepo(db), outbox),
 		Senders:   appsenders.NewService(db, repositories.NewSenderIdentityRepo(db), outbox),
+		Fields:    appcustomfields.NewService(db, repositories.NewCustomFieldRepo(db), outbox),
 		Workflows: appworkflows.NewService(db, repositories.NewWorkflowRepo(db), outbox),
 		Numbers:   repositories.NewInvoiceRepo(db),
 		Renderer:  docpdf.Renderer{},

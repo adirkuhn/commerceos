@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
+	"github.com/adirkuhn/commerceos/domain/customfields"
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/quotes"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -19,6 +20,20 @@ type FinaliseQuoteUseCase struct {
 	repo    quotes.Repository
 	outbox  eventrecord.Enqueuer
 	senders senderDefaults
+	fields  requiredFields
+}
+
+// requiredFields checks, in the caller's transaction, that a record has
+// the shop's required custom fields filled in (application/customfields).
+type requiredFields interface {
+	Check(ctx context.Context, entity customfields.Entity, entityID, lang string) error
+}
+
+// WithCustomFields refuses to make a quote final while a required custom
+// field is empty.
+func (uc *FinaliseQuoteUseCase) WithCustomFields(r requiredFields) *FinaliseQuoteUseCase {
+	uc.fields = r
+	return uc
 }
 
 // senderDefaults is the sender identity of the workflow a document for
@@ -49,6 +64,11 @@ func (uc *FinaliseQuoteUseCase) Execute(ctx context.Context, id string) (*quotes
 		}
 		if err := q.CanFinalise(); err != nil {
 			return err
+		}
+		if uc.fields != nil {
+			if err := uc.fields.Check(ctx, customfields.Quote, q.ID, ""); err != nil {
+				return err
+			}
 		}
 		var workflowSender *string
 		if uc.senders != nil && q.SenderIdentityID == nil {

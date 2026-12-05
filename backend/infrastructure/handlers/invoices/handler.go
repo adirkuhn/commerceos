@@ -4,6 +4,8 @@ package invoices
 import (
 	"context"
 	"errors"
+	appcustomfields "github.com/adirkuhn/commerceos/application/customfields"
+	customfieldshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/customfields"
 	vatreturnhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/vatreturn"
 	"log"
 	"net/http"
@@ -115,9 +117,11 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appinvoices.Service {
 }
 
 // Register mounts the invoice routes on rg; files keeps external
-// invoices' originals.
+// invoices' originals. Issuing by hand (one or in bulk) checks the
+// shop's required custom fields; automations do not.
 func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, docs documentsUC, files pms.FileStorage) {
-	geninvoices.RegisterHandlers(rg, NewHandler(NewService(db, outbox).WithFiles(files), docs))
+	svc := NewService(db, outbox).WithFiles(files).WithCustomFields(appcustomfields.NewRequired(repositories.NewCustomFieldRepo(db)))
+	geninvoices.RegisterHandlers(rg, NewHandler(svc, docs))
 }
 
 func (h *Handler) ListInvoices(c *gin.Context, p geninvoices.ListInvoicesParams) {
@@ -450,7 +454,7 @@ func toReminder(r invoices.Reminder) geninvoices.Reminder {
 }
 
 func fail(c *gin.Context, err error) {
-	if sendershandler.PickError(c, err) {
+	if sendershandler.PickError(c, err) || customfieldshandler.RequiredError(c, err) {
 		return
 	}
 	switch {

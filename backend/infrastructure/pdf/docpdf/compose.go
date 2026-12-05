@@ -350,6 +350,9 @@ func (c *composer) facts() {
 	add(layouts.FactValidUntil, c.lb.validUntil, documents.Date(c.d.ValidUntil))
 	add(layouts.FactCredits, c.lb.credits, c.d.CreditsNumber)
 	add(layouts.FactReference, c.lb.reference, c.d.Reference)
+	for _, f := range c.d.Fields {
+		add("", f.Label, f.Value)
+	}
 	if len(facts) == 0 {
 		return
 	}

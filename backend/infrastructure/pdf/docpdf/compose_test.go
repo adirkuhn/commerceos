@@ -395,3 +395,15 @@ func TestCompose_noPaymentQRUnlessAsked(t *testing.T) {
 		}
 	}
 }
+
+func TestCompose_customFieldsPrintAmongTheFacts(t *testing.T) {
+	d := sample("nl")
+	d.Fields = []documents.Field{{Label: "Inkoopnummer", Value: "PO-2026-17"}, {Label: "Vooruitbetaald", Value: "Ja"}}
+	page := composed(t, d, style(layouts.StyleClassic))[0]
+
+	ref, field := find(t, page, "Uw referentie"), find(t, page, "Inkoopnummer")
+	assert.Equal(t, ref.y, field.y, "in the facts row")
+	assert.Greater(t, field.x, ref.x, "after the references")
+	assert.Greater(t, find(t, page, "PO-2026-17").y, field.y)
+	find(t, page, "Vooruitbetaald")
+}

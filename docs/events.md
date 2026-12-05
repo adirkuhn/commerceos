@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-373 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+379 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -487,6 +487,12 @@ Payload (`events.EntityAction`):
 |---|---|---|---|
 | `settings.appearance.updated` | action | The shop's admin appearance changed; entity_id is the tenant (changes: default_look, corners, text_size, density -- the first save diffs against the defaults). | envelope |
 | `settings.company_profile.updated` | typed | CompanyProfileUpdated is raised when a tenant saves its company profile (legal name, VAT, address... -- the invoice seller block). | `CompanyProfileUpdated`: event_id, occurred_at, tenant_id |
+| `settings.custom_field.archived` | action | A custom field was archived: forms and PDFs leave it out; values stay. data: entity. | envelope |
+| `settings.custom_field.created` | action | A custom field was added to a kind of record. data: entity, type, required, show_on_pdf. | envelope |
+| `settings.custom_field.restored` | action | An archived custom field was brought back. data: entity. | envelope |
+| `settings.custom_field.updated` | action | A custom field's labels, type, options or flags were changed. data: entity, type, required, show_on_pdf. | envelope |
+| `settings.custom_field_values.changed` | action | A record's custom field values were changed. The entity id is the record; data: entity, definition_ids (never the values). | envelope |
+| `settings.custom_fields.reordered` | action | The custom fields of a kind of record were put in a new order. data: entity, count. | envelope |
 | `settings.document_layout.created` | action | A document layout was added for a type of document. data: kind (quote, order or invoice), name, style, is_default. | envelope |
 | `settings.document_layout.deleted` | action | A document layout was deleted; its documents print in their type's default (or the standard layout when it was the last). data: kind, name. | envelope |
 | `settings.document_layout.made_default` | action | A document layout became the default for its type of document. data: kind. | envelope |

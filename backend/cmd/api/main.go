@@ -20,6 +20,7 @@ import (
 	gencollections "github.com/adirkuhn/commerceos/api/collections"
 	gencoupons "github.com/adirkuhn/commerceos/api/coupons"
 	gencustomers "github.com/adirkuhn/commerceos/api/customers"
+	gencustomfields "github.com/adirkuhn/commerceos/api/customfields"
 	gendashboard "github.com/adirkuhn/commerceos/api/dashboard"
 	genemailin "github.com/adirkuhn/commerceos/api/emailin"
 	genemailintegration "github.com/adirkuhn/commerceos/api/emailintegration"
@@ -33,7 +34,6 @@ import (
 	genlayouts "github.com/adirkuhn/commerceos/api/layouts"
 	genledger "github.com/adirkuhn/commerceos/api/ledger"
 	genlookups "github.com/adirkuhn/commerceos/api/lookups"
-	gensetup "github.com/adirkuhn/commerceos/api/setup"
 	genmbimport "github.com/adirkuhn/commerceos/api/mbimport"
 	genmessagecenter "github.com/adirkuhn/commerceos/api/messagecenter"
 	gennewsletter "github.com/adirkuhn/commerceos/api/newsletter"
@@ -55,6 +55,7 @@ import (
 	gensearch "github.com/adirkuhn/commerceos/api/search"
 	gensenders "github.com/adirkuhn/commerceos/api/senders"
 	gensettings "github.com/adirkuhn/commerceos/api/settings"
+	gensetup "github.com/adirkuhn/commerceos/api/setup"
 	genshipping "github.com/adirkuhn/commerceos/api/shipping"
 	genstatements "github.com/adirkuhn/commerceos/api/statements"
 	genstockexpiry "github.com/adirkuhn/commerceos/api/stockexpiry"
@@ -81,6 +82,7 @@ import (
 	collectionshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/collections"
 	couponshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/coupons"
 	customershandler "github.com/adirkuhn/commerceos/infrastructure/handlers/customers"
+	customfieldshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/customfields"
 	dashboardhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/dashboard"
 	deadlettershandler "github.com/adirkuhn/commerceos/infrastructure/handlers/deadletters"
 	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
@@ -95,7 +97,6 @@ import (
 	journalhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/journal"
 	layoutshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/layouts"
 	lookupshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/lookups"
-	setuphandler "github.com/adirkuhn/commerceos/infrastructure/handlers/setup"
 	mbimporthandler "github.com/adirkuhn/commerceos/infrastructure/handlers/mbimport"
 	messagecenterhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/messagecenter"
 	newsletterhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/newsletter"
@@ -117,6 +118,7 @@ import (
 	searchhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/search"
 	sendershandler "github.com/adirkuhn/commerceos/infrastructure/handlers/senders"
 	settingshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/settings"
+	setuphandler "github.com/adirkuhn/commerceos/infrastructure/handlers/setup"
 	shippinghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/shipping"
 	statementshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/statements"
 	stockexpiryhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/stockexpiry"
@@ -612,6 +614,17 @@ func main() {
 	sendersGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(sendersSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
 	sendersGroup.Use(middleware.RequireRoleForWrites(middleware.RoleCustomerOwner, middleware.RoleCustomerAdmin, middleware.RoleSuperAdmin))
 	sendershandler.Register(sendersGroup, db, outboxRepo)
+
+	// Custom fields: a shop's own extra fields on its records; a setting,
+	// not gated as a whole. Owners and admins keep the fields (checked per
+	// use case); a record's values follow the module of its kind.
+	customFieldsSpec, err := gencustomfields.GetSpec()
+	if err != nil {
+		log.Fatalf("customfields: load openapi spec: %v", err)
+	}
+	customFieldsGroup := v1.Group("")
+	customFieldsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(customFieldsSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
+	customfieldshandler.Register(customFieldsGroup, db, outboxRepo, moduleGate)
 
 	// Company lookups: VIES VAT number checks and KVK searches, off until
 	// an owner or admin switches them on (who may is checked per use

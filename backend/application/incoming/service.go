@@ -20,6 +20,7 @@ import (
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/application/shopday"
+	"github.com/adirkuhn/commerceos/domain/customfields"
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/incoming"
 	"github.com/adirkuhn/commerceos/domain/pms"
@@ -94,6 +95,22 @@ type Service struct {
 	// deliveries is nil when purchase order deliveries are not listed (see
 	// WithDeliveries).
 	deliveries incoming.Deliveries
+	// fields is nil when custom fields are not checked (see
+	// WithCustomFields).
+	fields requiredFields
+}
+
+// requiredFields checks, in the caller's transaction, that a record has
+// the shop's required custom fields filled in (application/customfields).
+type requiredFields interface {
+	Check(ctx context.Context, entity customfields.Entity, entityID, lang string) error
+}
+
+// WithCustomFields refuses to book a document while a required custom
+// field is empty.
+func (s *Service) WithCustomFields(r requiredFields) *Service {
+	s.fields = r
+	return s
 }
 
 // WithDeliveries lets a purchase order's invoice be linked to one of the
@@ -369,6 +386,11 @@ func (s *Service) Book(ctx context.Context, id string) (*incoming.Document, erro
 	return s.change(ctx, id, "bookIncoming", func(ctx context.Context, d *incoming.Document) (events.ActionType, eventrecord.Data, error) {
 		if err := d.Book(s.now().UTC()); err != nil {
 			return events.ActionType{}, nil, err
+		}
+		if s.fields != nil {
+			if err := s.fields.Check(ctx, customfields.IncomingDocument, d.ID, ""); err != nil {
+				return events.ActionType{}, nil, err
+			}
 		}
 		if err := s.learn(ctx, *d); err != nil {
 			return events.ActionType{}, nil, err

@@ -4,6 +4,7 @@ package incoming
 import (
 	"context"
 	"errors"
+	appcustomfields "github.com/adirkuhn/commerceos/application/customfields"
 	"io"
 	"mime"
 	"mime/multipart"
@@ -68,7 +69,8 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, files pm
 	svc := appincoming.NewService(db, repo, repositories.NewVATCodeRepo(db),
 		repositories.NewTenantSettingsRepo(db), files, outbox).
 		WithReading(repo, repo, supplierRepo, appsuppliers.NewCreateSupplierUseCase(db, supplierRepo, outbox)).
-		WithDeliveries(repositories.NewIncomingDeliveryRepo(db))
+		WithDeliveries(repositories.NewIncomingDeliveryRepo(db)).
+		WithCustomFields(appcustomfields.NewRequired(repositories.NewCustomFieldRepo(db)))
 	genincoming.RegisterHandlers(rg, NewHandler(svc))
 }
 

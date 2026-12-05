@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	appbookkeeping "github.com/adirkuhn/commerceos/application/bookkeeping"
+	appcustomfields "github.com/adirkuhn/commerceos/application/customfields"
+	customfieldshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/customfields"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 	"log"
 	"net/http"
@@ -119,7 +121,8 @@ func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository, docs do
 	customers, _ := customerReaders(db, outboxRepo)
 	identities := repositories.NewSenderIdentityRepo(db)
 	finalise := appquotes.NewFinaliseQuoteUseCase(db, repo, outboxRepo).
-		WithSenders(appsenders.NewDefaults(repositories.NewCustomerRepo(db), repositories.NewWorkflowRepo(db)))
+		WithSenders(appsenders.NewDefaults(repositories.NewCustomerRepo(db), repositories.NewWorkflowRepo(db))).
+		WithCustomFields(appcustomfields.NewRequired(repositories.NewCustomFieldRepo(db)))
 	genquotes.RegisterHandlers(rg, NewHandler(UseCases{
 		Create:    appquotes.NewCreateQuoteUseCase(db, repo, customers, outboxRepo),
 		Update:    appquotes.NewUpdateQuoteUseCase(db, repo, customers, outboxRepo),
@@ -420,7 +423,7 @@ func mapError(c *gin.Context, err error) error {
 	if err == nil {
 		return nil
 	}
-	if sendershandler.PickError(c, err) {
+	if sendershandler.PickError(c, err) || customfieldshandler.RequiredError(c, err) {
 		return err
 	}
 	switch {

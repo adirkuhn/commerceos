@@ -121,6 +121,15 @@ type Document struct {
 	// SenderIdentityID is the sender identity it goes out as (Sender);
 	// nil is the company profile.
 	SenderIdentityID *string
+	// Fields are the shop's custom fields it prints, in its language
+	// (domain/customfields), after its references.
+	Fields []Field
+}
+
+// Field is a custom field as a document prints it.
+type Field struct {
+	Label string
+	Value string
 }
 
 // Signature is a signature printed on a signed document.

@@ -18,6 +18,7 @@ import (
 	appoms "github.com/adirkuhn/commerceos/application/oms"
 	apppms "github.com/adirkuhn/commerceos/application/pms"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
+	"github.com/adirkuhn/commerceos/domain/customfields"
 	"github.com/adirkuhn/commerceos/domain/docsend"
 	"github.com/adirkuhn/commerceos/domain/documents"
 	"github.com/adirkuhn/commerceos/domain/errs"
@@ -116,6 +117,9 @@ type Deps struct {
 	// Senders are the shop's sender identities; nil sends everything as
 	// the company profile.
 	Senders senderReader
+	// Fields are the shop's custom fields a document prints; nil prints
+	// none.
+	Fields fieldPrinter
 	// Workflows give invoices their payment text; nil prints the
 	// standard workflow's.
 	Workflows workflowLister
@@ -149,6 +153,25 @@ type Deps struct {
 	Outbox eventrecord.Enqueuer
 	// Now is the time; nil is the clock's.
 	Now func() time.Time
+}
+
+// fieldPrinter reads the custom fields a document prints, in lang.
+type fieldPrinter interface {
+	Printed(ctx context.Context, entity customfields.Entity, id, lang string) ([]documents.Field, error)
+}
+
+// withFields adds the custom fields the document of kind entity and id
+// prints.
+func (s *Service) withFields(ctx context.Context, d *documents.Document, entity customfields.Entity, id string) error {
+	if s.d.Fields == nil {
+		return nil
+	}
+	fields, err := s.d.Fields.Printed(ctx, entity, id, d.Language)
+	if err != nil {
+		return err
+	}
+	d.Fields = fields
+	return nil
 }
 
 type Service struct{ d Deps }
@@ -239,6 +262,9 @@ func (s *Service) orderDocument(ctx context.Context, id string) (documents.Docum
 	}
 	d := documents.FromOrder(res.SalesOrder, res.LineItems, rates, lang, sender)
 	d.SenderIdentityID = senderID
+	if err := s.withFields(ctx, &d, customfields.SalesOrder, id); err != nil {
+		return documents.Document{}, err
+	}
 	return d, nil
 }
 
@@ -335,6 +361,9 @@ func (s *Service) invoiceDocument(ctx context.Context, id string) (documents.Doc
 	if _, err := s.withPaymentText(ctx, &d, *inv, w); err != nil {
 		return documents.Document{}, err
 	}
+	if err := s.withFields(ctx, &d, customfields.Invoice, id); err != nil {
+		return documents.Document{}, err
+	}
 	return d, nil
 }
 
@@ -379,6 +408,9 @@ func (s *Service) quoteDocument(ctx context.Context, id string) (documents.Docum
 	}
 	d := documents.FromQuote(*q, lines, to, lang, sender)
 	d.RecipientEmail, d.SenderIdentityID = email, senderID
+	if err := s.withFields(ctx, &d, customfields.Quote, id); err != nil {
+		return documents.Document{}, err
+	}
 	if q.Answer == quotes.Accepted {
 		o, err := s.quoteOnline(ctx, id)
 		if err != nil {
