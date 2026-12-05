@@ -718,7 +718,7 @@ func main() {
 
 	assistantGroup := v1.Group("")
 	assistantGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleAssistant))
-	if err := assistanthandler.Register(assistantGroup, db, outboxRepo); err != nil {
+	if err := assistanthandler.Register(assistantGroup, db, outboxRepo, cfg.IntegrationsEncryptionSecret); err != nil {
 		log.Fatalf("assistant: %v", err)
 	}
 

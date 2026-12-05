@@ -301,3 +301,26 @@ func TestAssistantProposalRepo_CreateLockUpdateList(t *testing.T) {
 	})
 	require.NoError(t, err)
 }
+
+// Migration 313: the table takes every kind the assistant can propose.
+func TestAssistantProposalRepo_Integration_storesEveryKind(t *testing.T) {
+	db := newIntegrationDB(t)
+	tenantID, ctx := newTestTenant()
+	at := time.Now().UTC().Truncate(time.Microsecond)
+	r := newAssistantRequest(t, tenantID, "add a customer", at)
+	createAssistantRequests(t, db, ctx, r)
+	repo := repositories.NewAssistantProposalRepo(db)
+
+	err := tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		for _, kind := range []assistant.ProposalKind{assistant.KindCreateCustomer, assistant.KindCreateInvoice, assistant.KindUpdateDraft} {
+			p, err := assistant.NewProposal(tenantID, r.ID, kind, json.RawMessage(`{}`), json.RawMessage(`{}`), at)
+			require.NoError(t, err)
+			require.NoError(t, repo.Create(ctx, p), kind)
+		}
+		all, err := repo.ListByRequest(ctx, r.ID)
+		require.NoError(t, err)
+		assert.Len(t, all, 3)
+		return nil
+	})
+	require.NoError(t, err)
+}

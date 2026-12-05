@@ -67,8 +67,11 @@ func (e AssistantNotice) Valid() bool {
 
 // Defines values for AssistantProposalKind.
 const (
-	ConvertQuote AssistantProposalKind = "convert_quote"
-	CreateQuote  AssistantProposalKind = "create_quote"
+	ConvertQuote   AssistantProposalKind = "convert_quote"
+	CreateCustomer AssistantProposalKind = "create_customer"
+	CreateInvoice  AssistantProposalKind = "create_invoice"
+	CreateQuote    AssistantProposalKind = "create_quote"
+	UpdateDraft    AssistantProposalKind = "update_draft"
 )
 
 // Valid indicates whether the value is a known member of the AssistantProposalKind enum.
@@ -76,7 +79,13 @@ func (e AssistantProposalKind) Valid() bool {
 	switch e {
 	case ConvertQuote:
 		return true
+	case CreateCustomer:
+		return true
+	case CreateInvoice:
+		return true
 	case CreateQuote:
+		return true
+	case UpdateDraft:
 		return true
 	default:
 		return false
@@ -164,6 +173,42 @@ func (e AssistantWaitReason) Valid() bool {
 	}
 }
 
+// Defines values for CustomerProposalPreviewType.
+const (
+	Company CustomerProposalPreviewType = "company"
+	Private CustomerProposalPreviewType = "private"
+)
+
+// Valid indicates whether the value is a known member of the CustomerProposalPreviewType enum.
+func (e CustomerProposalPreviewType) Valid() bool {
+	switch e {
+	case Company:
+		return true
+	case Private:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DraftUpdateProposalPreviewDocument.
+const (
+	Invoice DraftUpdateProposalPreviewDocument = "invoice"
+	Quote   DraftUpdateProposalPreviewDocument = "quote"
+)
+
+// Valid indicates whether the value is a known member of the DraftUpdateProposalPreviewDocument enum.
+func (e DraftUpdateProposalPreviewDocument) Valid() bool {
+	switch e {
+	case Invoice:
+		return true
+	case Quote:
+		return true
+	default:
+		return false
+	}
+}
+
 // AssistantMessage defines model for AssistantMessage.
 type AssistantMessage struct {
 	// Content What the user wrote or the model answered. Always empty for tool messages -- raw tool results stay server-side.
@@ -190,20 +235,25 @@ type AssistantMessageRole string
 // AssistantNotice Set when the app, not the model, wrote the message; show it translated. too_many_steps = the model kept looking things up without answering, so the turn stopped and the user is asked to add detail. proposed = the model proposed the change in proposal_id (show that proposal here); proposal_confirmed / proposal_rejected = a person decided proposal_id.
 type AssistantNotice string
 
-// AssistantProposal Exactly one of quote / conversion is set, matching kind.
+// AssistantProposal Exactly one preview is set, matching kind: quote (create_quote), conversion (convert_quote), customer (create_customer), invoice (create_invoice) or draft_update (update_draft).
 type AssistantProposal struct {
-	Conversion *ConversionProposalPreview `json:"conversion,omitempty"`
-	CreatedAt  time.Time                  `json:"created_at"`
-	DecidedAt  *time.Time                 `json:"decided_at,omitempty"`
-	DecidedBy  *string                    `json:"decided_by,omitempty"`
-	Id         openapi_types.UUID         `json:"id"`
-	Kind       AssistantProposalKind      `json:"kind"`
+	Conversion  *ConversionProposalPreview  `json:"conversion,omitempty"`
+	CreatedAt   time.Time                   `json:"created_at"`
+	Customer    *CustomerProposalPreview    `json:"customer,omitempty"`
+	DecidedAt   *time.Time                  `json:"decided_at,omitempty"`
+	DecidedBy   *string                     `json:"decided_by,omitempty"`
+	DraftUpdate *DraftUpdateProposalPreview `json:"draft_update,omitempty"`
+	Id          openapi_types.UUID          `json:"id"`
+
+	// Invoice A draft invoice; it is never issued by the assistant.
+	Invoice *InvoiceProposalPreview `json:"invoice,omitempty"`
+	Kind    AssistantProposalKind   `json:"kind"`
 
 	// LastError Why the last confirm failed; it stays pending.
 	LastError *string               `json:"last_error,omitempty"`
 	Quote     *QuoteProposalPreview `json:"quote,omitempty"`
 
-	// ResultId What a confirm created -- the quote's or the sales order's id.
+	// ResultId What a confirm created or changed -- the quote's, sales order's, customer's or invoice's id.
 	ResultId *string `json:"result_id,omitempty"`
 
 	// ResultRef Its human reference
@@ -321,6 +371,54 @@ type ConversionProposalPreview struct {
 	Warehouses  []ProposalWarehouse `json:"warehouses"`
 }
 
+// CustomerProposalPreview defines model for CustomerProposalPreview.
+type CustomerProposalPreview struct {
+	Address     ProposalAddress   `json:"address"`
+	CompanyName string            `json:"company_name"`
+	Email       string            `json:"email"`
+	FirstName   string            `json:"first_name"`
+	KvkCheck    *ProposalKVKCheck `json:"kvk_check,omitempty"`
+	KvkNumber   string            `json:"kvk_number"`
+
+	// Language Document language (en
+	Language string `json:"language"`
+	LastName string `json:"last_name"`
+
+	// Name How the customer will be shown.
+	Name      string                      `json:"name"`
+	Phone     string                      `json:"phone"`
+	Type      CustomerProposalPreviewType `json:"type"`
+	VatCheck  *ProposalVATCheck           `json:"vat_check,omitempty"`
+	VatNumber string                      `json:"vat_number"`
+}
+
+// CustomerProposalPreviewType defines model for CustomerProposalPreview.Type.
+type CustomerProposalPreviewType string
+
+// DraftState defines model for DraftState.
+type DraftState struct {
+	CurrencyCode        string            `json:"currency_code"`
+	Customer            *ProposalCustomer `json:"customer,omitempty"`
+	DiscountBasisPoints int               `json:"discount_basis_points"`
+	Lines               []ProposalLine    `json:"lines"`
+
+	// Name The draft's reference text.
+	Name             string `json:"name"`
+	PricesIncludeTax bool   `json:"prices_include_tax"`
+	TotalMinorUnits  int64  `json:"total_minor_units"`
+}
+
+// DraftUpdateProposalPreview defines model for DraftUpdateProposalPreview.
+type DraftUpdateProposalPreview struct {
+	After    DraftState                         `json:"after"`
+	Before   DraftState                         `json:"before"`
+	Document DraftUpdateProposalPreviewDocument `json:"document"`
+	Id       string                             `json:"id"`
+}
+
+// DraftUpdateProposalPreviewDocument defines model for DraftUpdateProposalPreview.Document.
+type DraftUpdateProposalPreviewDocument string
+
 // ErrorResponse defines model for ErrorResponse.
 type ErrorResponse struct {
 	Data  interface{} `json:"data,omitempty"`
@@ -330,11 +428,43 @@ type ErrorResponse struct {
 	} `json:"error,omitempty"`
 }
 
+// InvoiceProposalPreview A draft invoice; it is never issued by the assistant.
+type InvoiceProposalPreview struct {
+	CurrencyCode string           `json:"currency_code"`
+	Customer     ProposalCustomer `json:"customer"`
+
+	// DiscountBasisPoints The discount its prices were built with.
+	DiscountBasisPoints int            `json:"discount_basis_points"`
+	Lines               []ProposalLine `json:"lines"`
+	PricesIncludeTax    bool           `json:"prices_include_tax"`
+	Reference           string         `json:"reference"`
+	TotalMinorUnits     int64          `json:"total_minor_units"`
+}
+
+// ProposalAddress defines model for ProposalAddress.
+type ProposalAddress struct {
+	City string `json:"city"`
+
+	// Country Two-letter country code
+	Country  string `json:"country"`
+	Line1    string `json:"line1"`
+	Line2    string `json:"line2"`
+	Postcode string `json:"postcode"`
+}
+
 // ProposalCustomer defines model for ProposalCustomer.
 type ProposalCustomer struct {
 	Email *string `json:"email,omitempty"`
 	Id    string  `json:"id"`
 	Name  string  `json:"name"`
+}
+
+// ProposalKVKCheck The KVK register's answer, when the shop switched KVK on.
+type ProposalKVKCheck struct {
+	// Error Why the check couldn't be done; empty when it was.
+	Error string `json:"error"`
+	Found bool   `json:"found"`
+	Name  string `json:"name"`
 }
 
 // ProposalLine defines model for ProposalLine.
@@ -362,6 +492,16 @@ type ProposalShortfall struct {
 	SkuCode     string `json:"sku_code"`
 	SkuId       string `json:"sku_id"`
 	VariantName string `json:"variant_name"`
+}
+
+// ProposalVATCheck The VIES answer, when the shop switched VIES on.
+type ProposalVATCheck struct {
+	// Error Why the check couldn't be done; empty when it was.
+	Error string `json:"error"`
+
+	// Name The name VIES registers for the number.
+	Name  string `json:"name"`
+	Valid bool   `json:"valid"`
 }
 
 // ProposalWarehouse defines model for ProposalWarehouse.
@@ -711,68 +851,79 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"AAD//w==",
+	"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",
+	"w/8GAAD//w==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

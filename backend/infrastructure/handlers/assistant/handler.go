@@ -78,12 +78,12 @@ var _ genassistant.ServerInterface = (*Handler)(nil)
 
 // Register wires the use cases on the real repositories and proposal
 // actions, and mounts them.
-func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository) error {
+func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository, secret string) error {
 	requests, messages := repositories.NewAssistantRequestRepo(db), repositories.NewAssistantMessageRepo(db)
 	proposals := repositories.NewAssistantProposalRepo(db)
 	decide := appassistant.DecideDeps{
 		Requests: requests, Messages: messages, Proposals: proposals,
-		Actions: assistanttools.ProposalActions(db, outboxRepo), Outbox: outboxRepo, Now: time.Now,
+		Actions: assistanttools.ProposalActions(db, outboxRepo, secret), Outbox: outboxRepo, Now: time.Now,
 	}
 	return Mount(rg, NewHandler(UseCases{
 		Create:  appassistant.NewCreateRequestUseCase(db, requests, messages, outboxRepo, time.Now),
@@ -334,6 +334,24 @@ func toGenProposal(p assistant.Proposal) (genassistant.AssistantProposal, error)
 			return out, err
 		}
 		out.Conversion = &v
+	case assistant.KindCreateCustomer:
+		var v genassistant.CustomerProposalPreview
+		if err := json.Unmarshal(p.Preview, &v); err != nil {
+			return out, err
+		}
+		out.Customer = &v
+	case assistant.KindCreateInvoice:
+		var v genassistant.InvoiceProposalPreview
+		if err := json.Unmarshal(p.Preview, &v); err != nil {
+			return out, err
+		}
+		out.Invoice = &v
+	case assistant.KindUpdateDraft:
+		var v genassistant.DraftUpdateProposalPreview
+		if err := json.Unmarshal(p.Preview, &v); err != nil {
+			return out, err
+		}
+		out.DraftUpdate = &v
 	}
 	return out, nil
 }

@@ -634,7 +634,7 @@ func main() {
 	processAssistantRequestUC := appassistant.NewProcessRequestUseCase(db, appassistant.ProcessDeps{
 		Requests: assistantRequests, Messages: assistantMessages, Proposals: repositories.NewAssistantProposalRepo(db),
 		Models: ai.NewAssistantModelResolver(db, aiConnRepo, cfg.IntegrationsEncryptionSecret),
-		Tools:  assistanttools.ReadTools(db), Actions: assistanttools.ProposalActions(db, outboxRepo),
+		Tools:  assistanttools.ReadTools(db), Actions: assistanttools.ProposalActions(db, outboxRepo, cfg.IntegrationsEncryptionSecret),
 		Outbox: outboxRepo, Now: time.Now,
 	})
 	go runAssistantWorker(ctx,

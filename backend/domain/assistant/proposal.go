@@ -12,10 +12,21 @@ type ProposalKind string
 const (
 	KindCreateQuote  ProposalKind = "create_quote"
 	KindConvertQuote ProposalKind = "convert_quote"
+	// KindCreateCustomer adds a customer from details the user gave.
+	KindCreateCustomer ProposalKind = "create_customer"
+	// KindCreateInvoice makes a draft invoice (never issued).
+	KindCreateInvoice ProposalKind = "create_invoice"
+	// KindUpdateDraft changes a draft quote's or draft invoice's customer,
+	// lines or discount.
+	KindUpdateDraft ProposalKind = "update_draft"
 )
 
 func (k ProposalKind) Valid() bool {
-	return k == KindCreateQuote || k == KindConvertQuote
+	switch k {
+	case KindCreateQuote, KindConvertQuote, KindCreateCustomer, KindCreateInvoice, KindUpdateDraft:
+		return true
+	}
+	return false
 }
 
 type ProposalStatus string
