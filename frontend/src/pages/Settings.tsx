@@ -30,6 +30,7 @@ import { WorkflowsSection } from '../workflows/WorkflowsSection'
 import { EmailInSection } from '../incoming/EmailInSection'
 import { BankConnectionSettingsSection } from '../bank/BankConnectionSettingsSection'
 import { LookupSettingsSection } from '../lookups/LookupSettingsSection'
+import { ExchangeRatesSection } from '../fx/ExchangeRatesSection'
 import { SetupChecklistSection } from '../setup/SetupChecklistSection'
 import { MoneybirdImportSection } from '../mbimport/MoneybirdImportSection'
 import { useModules } from '../modules/ModulesProvider'
@@ -96,6 +97,7 @@ export default function Settings() {
         {activeSection === 'email-in' && <EmailInSection />}
 
         {activeSection === 'bank-connections' && <BankConnectionSettingsSection />}
+        {activeSection === 'exchange-rates' && <ExchangeRatesSection />}
         {activeSection === 'lookups' && <LookupSettingsSection />}
         {activeSection === 'custom-fields' && <CustomFieldsSection />}
         {activeSection === 'moneybird-import' && <MoneybirdImportSection />}

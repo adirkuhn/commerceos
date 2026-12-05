@@ -64,7 +64,8 @@ vi.mock('../../settings/company/api', async importOriginal => {
 
 vi.mock('../../fx/api', async importOriginal => ({
   ...await importOriginal<typeof import('../../fx/api')>(),
-  listExchangeRates: vi.fn().mockResolvedValue([]),
+  listCurrentExchangeRates: vi.fn().mockResolvedValue({ base_currency: 'EUR', date: '2026-12-05', rates: [] }),
+  getExchangeRateSettings: vi.fn().mockResolvedValue({ ecb_enabled: false, base_currency: 'EUR', last_ecb_date: null }),
 }))
 
 vi.mock('../../settings/api', () => ({

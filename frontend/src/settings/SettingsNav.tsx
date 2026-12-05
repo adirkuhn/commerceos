@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from 'react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { BookOpen, Blocks, Building2, FileText, Palette, Receipt, Package, Truck, Globe, Zap, Shield, Bell, Plug, TrendingUp, PackageCheck, Workflow, Mail, Landmark, Download, Search, SearchCheck, Calculator, BadgeCheck, ListChecks, TextCursorInput } from 'lucide-react'
+import { BookOpen, Blocks, Building2, FileText, Palette, Receipt, Package, Truck, Globe, Zap, Shield, Bell, Plug, TrendingUp, PackageCheck, Workflow, Mail, Landmark, Download, Search, SearchCheck, Calculator, BadgeCheck, ListChecks, TextCursorInput, ArrowLeftRight } from 'lucide-react'
 import { groupSections, matchSections, SECTION_IDS, type SectionId, type SectionText } from './sections'
 
 type SettingsT = TFunction<['settings', 'common']>
@@ -10,7 +10,7 @@ type SettingsT = TFunction<['settings', 'common']>
 const ICONS: Record<SectionId, React.ElementType> = {
   setup: ListChecks, company: Building2, senders: BadgeCheck, modules: Blocks, appearance: Palette, integrations: Plug, inventory: Package, fulfillment: PackageCheck,
   shipping: Truck, localization: Globe, 'vat-codes': Receipt, layouts: FileText, workflows: Workflow, chart: BookOpen, bookkeeping: Calculator,
-  'email-in': Mail, 'bank-connections': Landmark, lookups: SearchCheck, 'custom-fields': TextCursorInput, 'moneybird-import': Download, pricing: TrendingUp, automation: Zap,
+  'email-in': Mail, 'bank-connections': Landmark, 'exchange-rates': ArrowLeftRight, lookups: SearchCheck, 'custom-fields': TextCursorInput, 'moneybird-import': Download, pricing: TrendingUp, automation: Zap,
   security: Shield, notifications: Bell,
 }
 
@@ -34,6 +34,7 @@ function sectionText(t: SettingsT, id: SectionId): SectionText {
     case 'bookkeeping': return { id, label: t('sections.bookkeeping'), description: t('sections.bookkeepingText'), keywords: t('sections.bookkeepingKeywords') }
     case 'email-in': return { id, label: t('sections.emailIn'), description: t('sections.emailInText'), keywords: t('sections.emailInKeywords') }
     case 'bank-connections': return { id, label: t('sections.bankConnections'), description: t('sections.bankConnectionsText'), keywords: t('sections.bankConnectionsKeywords') }
+    case 'exchange-rates': return { id, label: t('sections.exchangeRates'), description: t('sections.exchangeRatesText'), keywords: t('sections.exchangeRatesKeywords') }
     case 'lookups': return { id, label: t('sections.lookups'), description: t('sections.lookupsText'), keywords: t('sections.lookupsKeywords') }
     case 'custom-fields': return { id, label: t('sections.customFields'), description: t('sections.customFieldsText'), keywords: t('sections.customFieldsKeywords') }
     case 'moneybird-import': return { id, label: t('sections.moneybirdImport'), description: t('sections.moneybirdImportText'), keywords: t('sections.moneybirdImportKeywords') }
