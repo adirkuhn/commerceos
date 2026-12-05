@@ -13,6 +13,7 @@ import (
 
 	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	app "github.com/adirkuhn/commerceos/application/vatreturn"
+	"github.com/adirkuhn/commerceos/domain/lookups"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/domain/vat"
 	"github.com/adirkuhn/commerceos/domain/vatreturn"
@@ -80,7 +81,9 @@ func (s *store) CorrectionRows(_ context.Context, p vatreturn.Period) ([]vatretu
 func (s *store) Lines(context.Context, vatreturn.Period, bool, vatreturn.Box) ([]vatreturn.Line, error) {
 	return []vatreturn.Line{{EntryID: "e1"}}, nil
 }
-func (s *store) ICPRows(context.Context, time.Time, time.Time) ([]vatreturn.ICPRow, error) { return s.icp, nil }
+func (s *store) ICPRows(context.Context, time.Time, time.Time) ([]vatreturn.ICPRow, error) {
+	return s.icp, nil
+}
 func (s *store) File(_ context.Context, id string, f vatreturn.Filing) error {
 	for i := range s.periods {
 		if s.periods[i].ID == id {
@@ -109,7 +112,7 @@ func (s *store) FileOSS(_ context.Context, f vatreturn.OSSFiling) error {
 	s.ossFiled = append(s.ossFiled, f)
 	return nil
 }
-func (s *store) OSSRegistered(context.Context) (bool, error)      { return s.registered, nil }
+func (s *store) OSSRegistered(context.Context) (bool, error)       { return s.registered, nil }
 func (s *store) SetOSSRegistered(_ context.Context, on bool) error { s.registered = on; return nil }
 
 type codes struct{ list []vat.Code }
@@ -232,6 +235,43 @@ func TestICP(t *testing.T) {
 	require.Len(t, l.Missing, 1)
 	_, err = svc.ICP(ctx(), "nope")
 	assert.ErrorIs(t, err, vatreturn.ErrPeriodNotFound)
+}
+
+// checks are VIES answers kept per VAT number.
+type checks map[string]lookups.VATCheck
+
+func (c checks) SaveCheck(context.Context, *lookups.VATCheck) error { return nil }
+func (c checks) GetCheck(_ context.Context, n string) (*lookups.VATCheck, error) {
+	v, ok := c[n]
+	if !ok {
+		return nil, lookups.ErrVATCheckNotFound
+	}
+	return &v, nil
+}
+func (c checks) Checks(_ context.Context, ns []string) (map[string]lookups.VATCheck, error) {
+	out := map[string]lookups.VATCheck{}
+	for _, n := range ns {
+		if v, ok := c[n]; ok {
+			out[n] = v
+		}
+	}
+	return out, nil
+}
+
+func TestICP_ShowsEachCustomersVIESCheck(t *testing.T) {
+	svc, st, _, _ := setUp(t, "2026-05-10")
+	checked := time.Date(2026, 4, 2, 9, 0, 0, 0, time.UTC)
+	svc = svc.WithVATChecks(checks{"DE123456789": {VATNumber: "DE123456789", Valid: true, CheckedAt: checked}})
+	st.icp = []vatreturn.ICPRow{
+		{Country: "DE", VATNumber: "DE 123456789", AmountMinor: 50000, EntryID: "e1"},
+		{Country: "BE", VATNumber: "BE0123456789", AmountMinor: 20000, EntryID: "e2"},
+	}
+	l, err := svc.ICP(ctx(), "q1")
+	require.NoError(t, err)
+	require.Len(t, l.Lines, 2)
+	require.Contains(t, l.Checks, "DE123456789")
+	assert.True(t, l.Checks["DE123456789"].Valid)
+	assert.NotContains(t, l.Checks, "BE0123456789", "never checked")
 }
 
 func TestOSS_overview_adds_codes_and_tracks_the_threshold(t *testing.T) {

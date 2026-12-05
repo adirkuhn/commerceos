@@ -15,6 +15,7 @@ import (
 	periodsapp "github.com/adirkuhn/commerceos/application/periods"
 	vatapp "github.com/adirkuhn/commerceos/application/vatreturn"
 	"github.com/adirkuhn/commerceos/domain/journal"
+	"github.com/adirkuhn/commerceos/domain/lookups"
 	"github.com/adirkuhn/commerceos/domain/periods"
 	"github.com/adirkuhn/commerceos/domain/vatreturn"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
@@ -73,7 +74,7 @@ func TestVATReturn_boxesFilingLockAndCorrection(t *testing.T) {
 		Outbox: out, Now: func() time.Time { return now }})
 	store := repositories.NewVATReturnRepo(gdb)
 	svc := vatapp.NewService(vatapp.Deps{DB: gdb, Store: store, OSS: store, Layout: vatLayout{periodsSvc}, Codes: repositories.NewVATCodeRepo(gdb),
-		Profile: repositories.NewCompanyProfileRepo(gdb), Outbox: out, Now: func() time.Time { return now }})
+		Profile: repositories.NewCompanyProfileRepo(gdb), Checks: repositories.NewLookupRepo(), Outbox: out, Now: func() time.Time { return now }})
 
 	code := func(k string) *string { s := codes[k]; return &s }
 	post := func(d journal.Draft) *journal.Entry {
@@ -126,6 +127,18 @@ func TestVATReturn_boxesFilingLockAndCorrection(t *testing.T) {
 	require.Len(t, icp.Lines, 1)
 	assert.Equal(t, vatreturn.ICPLine{Country: "DE", VATNumber: "DE123456789", Goods: 500, Services: 120}, icp.Lines[0])
 	assert.Empty(t, icp.Missing)
+	assert.Empty(t, icp.Checks, "never checked with VIES")
+
+	// A VIES answer kept for the number shows on the listing.
+	de, err := lookups.ParseVATNumber("DE123456789")
+	require.NoError(t, err)
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		return repositories.NewLookupRepo().SaveCheck(ctx, lookups.NewVATCheck(tenant.IDFromContext(ctx), de, lookups.VIESAnswer{Valid: true}, now))
+	}))
+	icp, err = svc.ICP(ctx, q1.Period.ID)
+	require.NoError(t, err)
+	require.Contains(t, icp.Checks, "DE123456789")
+	assert.True(t, icp.Checks["DE123456789"].Valid)
 
 	sales, err := func() (int64, error) {
 		var n int64

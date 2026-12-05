@@ -14,6 +14,7 @@ import (
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/domain/events"
+	"github.com/adirkuhn/commerceos/domain/lookups"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/domain/vat"
 	"github.com/adirkuhn/commerceos/domain/vatreturn"
@@ -41,8 +42,11 @@ type Deps struct {
 	Layout  Layout
 	Codes   Codes
 	Profile settingsDomain.CompanyProfileRepository
-	Outbox  eventrecord.Enqueuer
-	Now     func() time.Time
+	// Checks are the shop's VIES answers, shown on the EU sales listing;
+	// optional.
+	Checks lookups.VATCheckRepository
+	Outbox eventrecord.Enqueuer
+	Now    func() time.Time
 }
 
 type Service struct{ d Deps }
@@ -287,11 +291,20 @@ func (s *Service) BoxLines(ctx context.Context, id string, b vatreturn.Box, corr
 	return out, err
 }
 
+// WithVATChecks shows the shop's VIES answers on the EU sales listing.
+func (s *Service) WithVATChecks(c lookups.VATCheckRepository) *Service {
+	s.d.Checks = c
+	return s
+}
+
 // ICPListing is the EU sales listing of a period.
 type ICPListing struct {
 	Period  vatreturn.Period
 	Lines   []vatreturn.ICPLine
 	Missing []vatreturn.ICPMissing
+	// Checks are the VIES answers kept for the lines' VAT numbers, by
+	// number; a number never checked is not in it.
+	Checks map[string]lookups.VATCheck
 }
 
 // ICP is period id's EU sales listing.
@@ -310,7 +323,16 @@ func (s *Service) ICP(ctx context.Context, id string) (ICPListing, error) {
 			return err
 		}
 		out.Lines, out.Missing = vatreturn.ICP(rows)
-		return nil
+		out.Checks = map[string]lookups.VATCheck{}
+		if s.d.Checks == nil || len(out.Lines) == 0 {
+			return nil
+		}
+		numbers := make([]string, len(out.Lines))
+		for i, l := range out.Lines {
+			numbers[i] = l.VATNumber
+		}
+		out.Checks, err = s.d.Checks.Checks(ctx, numbers)
+		return err
 	})
 	return out, err
 }

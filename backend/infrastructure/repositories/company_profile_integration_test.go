@@ -44,6 +44,7 @@ func TestCompanyProfileRepo_UpsertThenGet(t *testing.T) {
 		LegalForm: "B.V.", SmallBusinessScheme: true,
 	}
 	second := *first
+	second.EstablishmentNumber = "000012345678"
 	second.LegalName = "Second B.V."
 	second.Email = "info@example.nl"
 

@@ -374,12 +374,23 @@ components:
 
     IcpLine:
       type: object
-      required: [country, vat_number, goods, services]
+      required: [country, vat_number, goods, services, vat_check]
       properties:
         country: { type: string }
         vat_number: { type: string }
         goods: { type: integer, format: int64 }
         services: { type: integer, format: int64 }
+        vat_check:
+          allOf: [{ $ref: '#/components/schemas/IcpVatCheck' }]
+          nullable: true
+          description: The latest VIES answer kept for the VAT number; null when it was never checked.
+
+    IcpVatCheck:
+      type: object
+      required: [valid, checked_at]
+      properties:
+        valid: { type: boolean }
+        checked_at: { type: string, format: date-time }
 
     IcpMissing:
       type: object

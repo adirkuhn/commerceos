@@ -884,5 +884,22 @@
   "SENDER_IDENTITY_INVALID_LOGO": "Um logo é uma imagem PNG ou JPEG.",
   "SENDER_IDENTITY_LOGO_TOO_LARGE": "Um logo pode ter no máximo 512 KB.",
   "SENDER_IDENTITY_ARCHIVED": "Este remetente está arquivado. Restaure-o antes de escolhê-lo.",
-  "SENDER_IDENTITY_FIXED": "Este documento já foi enviado e mantém o remetente com que foi enviado."
+  "SENDER_IDENTITY_FIXED": "Este documento já foi enviado e mantém o remetente com que foi enviado.",
+  "COMPANY_INVALID_ESTABLISHMENT_NUMBER": "O número de estabelecimento (vestigingsnummer) tem 12 dígitos.",
+  "LOOKUP_SETTINGS_ADMIN_ONLY": "Só um proprietário ou administrador pode alterar as configurações de consulta.",
+  "KVK_INVALID_ENVIRONMENT": "Escolha o ambiente do KVK: produção ou teste.",
+  "KVK_INVALID_KEY": "Isso não parece uma chave de API do KVK. Cole a chave que o KVK forneceu, sem espaços.",
+  "VIES_OFF": "A verificação de números de IVA está desligada. Um proprietário ou administrador pode ligá-la em Configurações ▸ Consultas.",
+  "VIES_RATE_LIMITED": "Verificações de números de IVA demais de uma vez. Aguarde um minuto e tente de novo.",
+  "VIES_UNAVAILABLE": "O VIES não conseguiu verificar o número agora. Você pode salvar mesmo assim e verificar depois.",
+  "VAT_NUMBER_INVALID": "Isso não é um número de IVA da UE: ele começa com o código do país, como NL ou DE, seguido de 2–12 letras ou dígitos.",
+  "VAT_CHECK_NOT_FOUND": "Este número de IVA ainda não foi verificado.",
+  "KVK_OFF": "As consultas ao KVK estão desligadas. Um proprietário ou administrador pode ligá-las em Configurações ▸ Consultas.",
+  "KVK_NOT_SET_UP": "As consultas ao KVK precisam da chave de API do KVK da loja. Um proprietário ou administrador pode adicioná-la em Configurações ▸ Consultas.",
+  "KVK_KEY_REJECTED": "O KVK recusou a chave de API. Confira a chave e o ambiente em Configurações ▸ Consultas.",
+  "KVK_RATE_LIMITED": "Consultas ao KVK demais de uma vez. Aguarde um minuto e tente de novo.",
+  "KVK_UNAVAILABLE": "Não foi possível acessar o KVK agora. Tente mais tarde.",
+  "KVK_NOT_FOUND": "O KVK não tem nenhuma empresa com este número.",
+  "KVK_QUERY_INVALID": "Pesquise por um número KVK de 8 dígitos ou por um nome de pelo menos 2 caracteres.",
+  "KVK_NUMBER_INVALID": "O número KVK tem 8 dígitos e o número de estabelecimento, 12."
 }

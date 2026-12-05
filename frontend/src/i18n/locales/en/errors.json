@@ -884,5 +884,22 @@
   "SENDER_IDENTITY_INVALID_LOGO": "A logo is a PNG or JPEG image.",
   "SENDER_IDENTITY_LOGO_TOO_LARGE": "A logo can be at most 512 KB.",
   "SENDER_IDENTITY_ARCHIVED": "This sender identity is archived. Restore it before you pick it.",
-  "SENDER_IDENTITY_FIXED": "This document has gone out, so it keeps the sender it went out with."
+  "SENDER_IDENTITY_FIXED": "This document has gone out, so it keeps the sender it went out with.",
+  "COMPANY_INVALID_ESTABLISHMENT_NUMBER": "An establishment number (vestigingsnummer) has 12 digits.",
+  "LOOKUP_SETTINGS_ADMIN_ONLY": "Only an owner or admin can change the lookup settings.",
+  "KVK_INVALID_ENVIRONMENT": "Pick the KVK environment: production or test.",
+  "KVK_INVALID_KEY": "That doesn't look like a KVK API key. Paste the key KVK gave you, without spaces.",
+  "VIES_OFF": "VAT number checks are off. An owner or admin can switch them on in Settings ▸ Lookups.",
+  "VIES_RATE_LIMITED": "Too many VAT number checks at once. Wait a minute and try again.",
+  "VIES_UNAVAILABLE": "VIES couldn't check the number right now. You can still save; check again later.",
+  "VAT_NUMBER_INVALID": "That isn't an EU VAT number: it starts with a country code, like NL or DE, followed by 2–12 letters or digits.",
+  "VAT_CHECK_NOT_FOUND": "This VAT number hasn't been checked yet.",
+  "KVK_OFF": "KVK lookups are off. An owner or admin can switch them on in Settings ▸ Lookups.",
+  "KVK_NOT_SET_UP": "KVK lookups need the shop's KVK API key. An owner or admin can add it in Settings ▸ Lookups.",
+  "KVK_KEY_REJECTED": "KVK refused the API key. Check the key and the environment in Settings ▸ Lookups.",
+  "KVK_RATE_LIMITED": "Too many KVK lookups at once. Wait a minute and try again.",
+  "KVK_UNAVAILABLE": "KVK couldn't be reached right now. Try again later.",
+  "KVK_NOT_FOUND": "KVK has no business with this number.",
+  "KVK_QUERY_INVALID": "Search for a KVK number of 8 digits, or a name of at least 2 characters.",
+  "KVK_NUMBER_INVALID": "A KVK number has 8 digits and an establishment number 12."
 }

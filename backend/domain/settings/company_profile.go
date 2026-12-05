@@ -13,13 +13,14 @@ import (
 )
 
 var (
-	ErrLegalNameRequired   = errs.New("COMPANY_LEGAL_NAME_REQUIRED", "company legal name is required")
-	ErrInvalidCompanyEmail = errs.New("COMPANY_INVALID_EMAIL", "company email is not a valid address")
-	ErrInvalidVATNumber    = errs.New("COMPANY_INVALID_VAT_NUMBER", "VAT number must be a 2-letter country prefix followed by 2-13 letters or digits")
-	ErrInvalidIBAN         = errs.New("COMPANY_INVALID_IBAN", "IBAN is not valid")
-	ErrInvalidCountryCode  = errs.New("COMPANY_INVALID_COUNTRY", "country must be a 2-letter ISO 3166 code")
-	ErrInvalidBIC          = errs.New("COMPANY_INVALID_BIC", "BIC must be 8 or 11 letters and digits")
-	ErrInvalidWebsite      = errs.New("COMPANY_INVALID_WEBSITE", "website must be a web address")
+	ErrLegalNameRequired          = errs.New("COMPANY_LEGAL_NAME_REQUIRED", "company legal name is required")
+	ErrInvalidCompanyEmail        = errs.New("COMPANY_INVALID_EMAIL", "company email is not a valid address")
+	ErrInvalidVATNumber           = errs.New("COMPANY_INVALID_VAT_NUMBER", "VAT number must be a 2-letter country prefix followed by 2-13 letters or digits")
+	ErrInvalidIBAN                = errs.New("COMPANY_INVALID_IBAN", "IBAN is not valid")
+	ErrInvalidCountryCode         = errs.New("COMPANY_INVALID_COUNTRY", "country must be a 2-letter ISO 3166 code")
+	ErrInvalidBIC                 = errs.New("COMPANY_INVALID_BIC", "BIC must be 8 or 11 letters and digits")
+	ErrInvalidWebsite             = errs.New("COMPANY_INVALID_WEBSITE", "website must be a web address")
+	ErrInvalidEstablishmentNumber = errs.New("COMPANY_INVALID_ESTABLISHMENT_NUMBER", "an establishment number (vestigingsnummer) has 12 digits")
 )
 
 // CompanyAddress is the seller's registered address, as printed on invoices.
@@ -52,6 +53,9 @@ type CompanyProfile struct {
 	Website         string
 	// LegalForm is how the business is registered (B.V., eenmanszaak, ...).
 	LegalForm string
+	// EstablishmentNumber is the KVK establishment number
+	// (vestigingsnummer): 12 digits, or empty.
+	EstablishmentNumber string
 	// SmallBusinessScheme: registered for the Dutch small business scheme
 	// (KOR), so invoices carry no VAT.
 	SmallBusinessScheme bool
@@ -76,6 +80,8 @@ type CompanyProfileInput struct {
 	Website         string
 	// LegalForm is how the business is registered (B.V., eenmanszaak, ...).
 	LegalForm string
+	// EstablishmentNumber is the KVK establishment number; spaces allowed.
+	EstablishmentNumber string
 	// SmallBusinessScheme: registered for the Dutch small business scheme
 	// (KOR), so invoices carry no VAT.
 	SmallBusinessScheme bool
@@ -91,6 +97,8 @@ type CompanyProfileRepository interface {
 var (
 	vatPattern     = regexp.MustCompile(`^[A-Z]{2}[A-Z0-9]{2,13}$`)
 	countryPattern = regexp.MustCompile(`^[A-Z]{2}$`)
+	// establishmentPattern is a KVK establishment number.
+	establishmentPattern = regexp.MustCompile(`^[0-9]{12}$`)
 	// VAT numbers are commonly written with spaces, dots or dashes.
 	separators = strings.NewReplacer(" ", "", ".", "", "-", "")
 )
@@ -116,6 +124,7 @@ func NewCompanyProfile(tenantID string, in CompanyProfileInput, now time.Time) (
 		BIC:                 bank.NormalizeBIC(in.BIC),
 		Website:             withScheme(strings.TrimSpace(in.Website)),
 		LegalForm:           strings.TrimSpace(in.LegalForm),
+		EstablishmentNumber: strings.ReplaceAll(strings.TrimSpace(in.EstablishmentNumber), " ", ""),
 		SmallBusinessScheme: in.SmallBusinessScheme,
 		UpdatedAt:           now,
 	}
@@ -146,6 +155,9 @@ func (p *CompanyProfile) validate() error {
 	}
 	if p.Website != "" && !isWebAddress(p.Website) {
 		return ErrInvalidWebsite
+	}
+	if p.EstablishmentNumber != "" && !establishmentPattern.MatchString(p.EstablishmentNumber) {
+		return ErrInvalidEstablishmentNumber
 	}
 	return nil
 }

@@ -32,6 +32,7 @@ import (
 	genjournal "github.com/adirkuhn/commerceos/api/journal"
 	genlayouts "github.com/adirkuhn/commerceos/api/layouts"
 	genledger "github.com/adirkuhn/commerceos/api/ledger"
+	genlookups "github.com/adirkuhn/commerceos/api/lookups"
 	genmbimport "github.com/adirkuhn/commerceos/api/mbimport"
 	genmessagecenter "github.com/adirkuhn/commerceos/api/messagecenter"
 	gennewsletter "github.com/adirkuhn/commerceos/api/newsletter"
@@ -92,6 +93,7 @@ import (
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
 	journalhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/journal"
 	layoutshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/layouts"
+	lookupshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/lookups"
 	mbimporthandler "github.com/adirkuhn/commerceos/infrastructure/handlers/mbimport"
 	messagecenterhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/messagecenter"
 	newsletterhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/newsletter"
@@ -608,6 +610,17 @@ func main() {
 	sendersGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(sendersSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
 	sendersGroup.Use(middleware.RequireRoleForWrites(middleware.RoleCustomerOwner, middleware.RoleCustomerAdmin, middleware.RoleSuperAdmin))
 	sendershandler.Register(sendersGroup, db, outboxRepo)
+
+	// Company lookups: VIES VAT number checks and KVK searches, off until
+	// an owner or admin switches them on (who may is checked per use
+	// case: anyone signed in uses them once on).
+	lookupsSpec, err := genlookups.GetSpec()
+	if err != nil {
+		log.Fatalf("lookups: load openapi spec: %v", err)
+	}
+	lookupsGroup := v1.Group("")
+	lookupsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(lookupsSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
+	lookupshandler.Register(lookupsGroup, db, outboxRepo, cfg.IntegrationsEncryptionSecret)
 
 	// Invoice workflows: payment terms and texts, with Invoices.
 	workflowsSpec, err := genworkflows.GetSpec()

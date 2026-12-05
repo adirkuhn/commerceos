@@ -884,5 +884,22 @@
   "SENDER_IDENTITY_INVALID_LOGO": "Een logo is een PNG- of JPEG-afbeelding.",
   "SENDER_IDENTITY_LOGO_TOO_LARGE": "Een logo mag hoogstens 512 KB groot zijn.",
   "SENDER_IDENTITY_ARCHIVED": "Deze afzender is gearchiveerd. Zet hem terug voordat je hem kiest.",
-  "SENDER_IDENTITY_FIXED": "Dit document is al verstuurd en houdt de afzender waarmee het is verstuurd."
+  "SENDER_IDENTITY_FIXED": "Dit document is al verstuurd en houdt de afzender waarmee het is verstuurd.",
+  "COMPANY_INVALID_ESTABLISHMENT_NUMBER": "Een vestigingsnummer heeft 12 cijfers.",
+  "LOOKUP_SETTINGS_ADMIN_ONLY": "Alleen een eigenaar of beheerder kan de opzoekinstellingen wijzigen.",
+  "KVK_INVALID_ENVIRONMENT": "Kies de KVK-omgeving: productie of test.",
+  "KVK_INVALID_KEY": "Dat lijkt geen KVK API-sleutel. Plak de sleutel die je van KVK kreeg, zonder spaties.",
+  "VIES_OFF": "Btw-nummercontrole staat uit. Een eigenaar of beheerder kan die aanzetten in Instellingen ▸ Opzoeken.",
+  "VIES_RATE_LIMITED": "Te veel btw-nummercontroles tegelijk. Wacht een minuut en probeer het opnieuw.",
+  "VIES_UNAVAILABLE": "VIES kon het nummer nu niet controleren. Je kunt gewoon opslaan en later opnieuw controleren.",
+  "VAT_NUMBER_INVALID": "Dat is geen EU-btw-nummer: het begint met een landcode, zoals NL of DE, gevolgd door 2–12 letters of cijfers.",
+  "VAT_CHECK_NOT_FOUND": "Dit btw-nummer is nog niet gecontroleerd.",
+  "KVK_OFF": "KVK-opzoeken staat uit. Een eigenaar of beheerder kan het aanzetten in Instellingen ▸ Opzoeken.",
+  "KVK_NOT_SET_UP": "KVK-opzoeken heeft de KVK API-sleutel van de winkel nodig. Een eigenaar of beheerder kan die toevoegen in Instellingen ▸ Opzoeken.",
+  "KVK_KEY_REJECTED": "KVK weigerde de API-sleutel. Controleer de sleutel en de omgeving in Instellingen ▸ Opzoeken.",
+  "KVK_RATE_LIMITED": "Te veel KVK-zoekopdrachten tegelijk. Wacht een minuut en probeer het opnieuw.",
+  "KVK_UNAVAILABLE": "KVK was nu niet bereikbaar. Probeer het later opnieuw.",
+  "KVK_NOT_FOUND": "KVK kent geen bedrijf met dit nummer.",
+  "KVK_QUERY_INVALID": "Zoek op een KVK-nummer van 8 cijfers of een naam van minstens 2 tekens.",
+  "KVK_NUMBER_INVALID": "Een KVK-nummer heeft 8 cijfers en een vestigingsnummer 12."
 }

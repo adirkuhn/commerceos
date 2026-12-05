@@ -135,3 +135,22 @@ func TestNewCompanyProfile_RejectsBadBankOrWebsite(t *testing.T) {
 		})
 	}
 }
+
+func TestNewCompanyProfile_EstablishmentNumber(t *testing.T) {
+	in := validInput()
+	in.EstablishmentNumber = " 0000 1234 5678 "
+	p, err := settings.NewCompanyProfile("t1", in, now)
+	require.NoError(t, err)
+	assert.Equal(t, "000012345678", p.EstablishmentNumber)
+
+	in.EstablishmentNumber = ""
+	p, err = settings.NewCompanyProfile("t1", in, now)
+	require.NoError(t, err)
+	assert.Empty(t, p.EstablishmentNumber)
+
+	for _, bad := range []string{"12345", "00001234567a", "0000123456789"} {
+		in.EstablishmentNumber = bad
+		_, err = settings.NewCompanyProfile("t1", in, now)
+		assert.ErrorIs(t, err, settings.ErrInvalidEstablishmentNumber, bad)
+	}
+}

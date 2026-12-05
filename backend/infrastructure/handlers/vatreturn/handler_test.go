@@ -22,6 +22,7 @@ import (
 
 	genvat "github.com/adirkuhn/commerceos/api/vatreturn"
 	appvat "github.com/adirkuhn/commerceos/application/vatreturn"
+	"github.com/adirkuhn/commerceos/domain/lookups"
 	"github.com/adirkuhn/commerceos/domain/vat"
 	"github.com/adirkuhn/commerceos/domain/vatreturn"
 	handler "github.com/adirkuhn/commerceos/infrastructure/handlers/vatreturn"
@@ -79,8 +80,10 @@ func (f *fake) BoxLines(_ context.Context, _ string, b vatreturn.Box, c bool) ([
 		AccountCode: "8000", AccountName: "Sales", VATCodeName: "21% VAT", Side: vatreturn.Base, AmountMinor: -10000}}, f.err
 }
 func (f *fake) ICP(context.Context, string) (appvat.ICPListing, error) {
-	return appvat.ICPListing{Period: detail(false).Period, Lines: []vatreturn.ICPLine{{Country: "DE", VATNumber: "DE123456789", Goods: 500}},
-		Missing: []vatreturn.ICPMissing{{EntryID: "e2", Description: "2026-0002", AmountMinor: 100}}}, f.err
+	return appvat.ICPListing{Period: detail(false).Period,
+		Lines: []vatreturn.ICPLine{{Country: "DE", VATNumber: "DE123456789", Goods: 500}, {Country: "BE", VATNumber: "BE0123456789", Goods: 10}},
+		Missing: []vatreturn.ICPMissing{{EntryID: "e2", Description: "2026-0002", AmountMinor: 100}},
+		Checks:  map[string]lookups.VATCheck{"DE123456789": {VATNumber: "DE123456789", Valid: true, CheckedAt: day("2026-04-02")}}}, f.err
 }
 func (f *fake) oss() appvat.OSSOverview {
 	q := appvat.OSSQuarter{Start: day("2026-01-01"), End: day("2026-03-31"), Over: true,
@@ -226,7 +229,7 @@ func TestExports(t *testing.T) {
 
 	w = do(t, f, http.MethodGet, "/api/v1/vat-returns/"+q1+"/icp/export", nil, middleware.RoleCustomerUser)
 	require.Equal(t, http.StatusOK, w.Code)
-	assert.Equal(t, "country,vat_number,goods,services\nDE,DE123456789,500,0\n", w.Body.String())
+	assert.Equal(t, "country,vat_number,goods,services\nDE,DE123456789,500,0\nBE,BE0123456789,10,0\n", w.Body.String())
 
 	w = do(t, f, http.MethodGet, "/api/v1/oss/returns/2026-01-01/export", nil, middleware.RoleCustomerUser)
 	require.Equal(t, http.StatusOK, w.Code)
@@ -237,6 +240,8 @@ func TestICP(t *testing.T) {
 	w := do(t, &fake{}, http.MethodGet, "/api/v1/vat-returns/"+q1+"/icp", nil, middleware.RoleCustomerUser)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.Contains(t, w.Body.String(), `"missing":[{`)
+	assert.Contains(t, w.Body.String(), `"vat_check":{"checked_at":"2026-04-02T00:00:00Z","valid":true}`)
+	assert.Contains(t, w.Body.String(), `"vat_check":null`, "a number never checked")
 }
 
 func TestOSS(t *testing.T) {

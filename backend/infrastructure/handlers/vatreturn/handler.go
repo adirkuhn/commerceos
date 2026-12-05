@@ -63,7 +63,7 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appvat.Service {
 	periodsSvc := appperiods.NewService(appperiods.Deps{DB: db, Store: periodsRepo,
 		Poster: appjournal.NewPoster(journalRepo, ledgerRepo, periodsRepo, outbox), Entries: journalRepo, Chart: ledgerRepo, Outbox: outbox})
 	return appvat.NewService(appvat.Deps{DB: db, Store: store, OSS: store, Layout: layout{periodsSvc}, Codes: repositories.NewVATCodeRepo(db),
-		Profile: repositories.NewCompanyProfileRepo(db), Outbox: outbox})
+		Profile: repositories.NewCompanyProfileRepo(db), Checks: repositories.NewLookupRepo(), Outbox: outbox})
 }
 
 // Register mounts the VAT return API on rg.
@@ -249,7 +249,11 @@ func (h *Handler) ExportVatReturn(c *gin.Context, periodId openapi_types.UUID, p
 func toICP(l appvat.ICPListing) genvat.IcpListing {
 	out := genvat.IcpListing{Period: ref(l.Period), Lines: []genvat.IcpLine{}, Missing: []genvat.IcpMissing{}}
 	for _, x := range l.Lines {
-		out.Lines = append(out.Lines, genvat.IcpLine{Country: x.Country, VatNumber: x.VATNumber, Goods: x.Goods, Services: x.Services})
+		line := genvat.IcpLine{Country: x.Country, VatNumber: x.VATNumber, Goods: x.Goods, Services: x.Services}
+		if c, ok := l.Checks[x.VATNumber]; ok {
+			line.VatCheck = &genvat.IcpVatCheck{Valid: c.Valid, CheckedAt: c.CheckedAt}
+		}
+		out.Lines = append(out.Lines, line)
 	}
 	for _, m := range l.Missing {
 		out.Missing = append(out.Missing, genvat.IcpMissing{EntryId: m.EntryID, Description: m.Description, AmountMinor: m.AmountMinor})
