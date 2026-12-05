@@ -229,6 +229,35 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /quotes/{id}/sender-identity:
+    put:
+      operationId: setQuoteSenderIdentity
+      summary: Pick the sender identity a draft quote goes out as; making it final fixes it
+      description: >-
+        null follows its workflow's. 409 SENDER_IDENTITY_FIXED once final; 422 SENDER_IDENTITY_NOT_FOUND or
+        SENDER_IDENTITY_ARCHIVED.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sender_identity_id]
+              properties:
+                sender_identity_id: { type: string, format: uuid, nullable: true }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteResponse'
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /quotes/{id}/pdf:
     get:
       operationId: getQuotePdf
@@ -736,10 +765,16 @@ components:
       allOf:
         - $ref: '#/components/schemas/QuoteSummary'
         - type: object
-          required: [lines, prices_include_tax, layout_id]
+          required: [lines, prices_include_tax, layout_id, sender_identity_id]
           properties:
             prices_include_tax: { type: boolean }
             layout_id: { type: string, nullable: true }
+            sender_identity_id:
+              type: string
+              nullable: true
+              description: >-
+                The sender identity it goes out as. On a draft null follows its workflow's; once final it is the one
+                it went out with, and null is the company profile.
             lines:
               type: array
               items: { $ref: '#/components/schemas/QuoteLine' }

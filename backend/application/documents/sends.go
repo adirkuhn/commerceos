@@ -152,7 +152,8 @@ func (s *Service) ubl(ctx context.Context, inv invoices.Invoice, d documents.Doc
 	if err != nil {
 		return nil, err
 	}
-	company, err := s.d.Company.Execute(ctx)
+	// The e-invoice names the seller as the invoice went out.
+	company, _, err := s.companyAs(ctx, d.SenderIdentityID)
 	if err != nil {
 		return nil, err
 	}
@@ -160,7 +161,7 @@ func (s *Service) ubl(ctx context.Context, inv invoices.Invoice, d documents.Doc
 	if err != nil {
 		return nil, err
 	}
-	return s.d.EInvoice.Write(inv, *company, codes, pdf)
+	return s.d.EInvoice.Write(inv, company, codes, pdf)
 }
 
 // issuedInvoice is an invoice that can be sent, as printed, with its
@@ -177,11 +178,10 @@ func (s *Service) issuedInvoice(ctx context.Context, id string) (*invoices.Invoi
 	if err != nil {
 		return nil, documents.Document{}, workflows.Workflow{}, err
 	}
-	sender, err := s.sender(ctx)
+	d, err := s.invoiceAsPrinted(ctx, *inv, w)
 	if err != nil {
 		return nil, documents.Document{}, workflows.Workflow{}, err
 	}
-	d := documents.FromInvoice(*inv, sender)
 	if _, err := s.withPaymentText(ctx, &d, *inv, w); err != nil {
 		return nil, documents.Document{}, workflows.Workflow{}, err
 	}
@@ -208,6 +208,7 @@ func (s *Service) emailInvoice(ctx context.Context, inv invoices.Invoice, d docu
 		}
 		msg.Attachments = append(msg.Attachments, messaging.Attachment{Filename: f.Name, ContentType: "application/xml", Data: f.Data})
 	}
+	msg = fromSender(msg, d.Sender)
 	for _, addr := range to {
 		msg.To = addr
 		if err := s.d.Mailer.Send(ctx, msg); err != nil {

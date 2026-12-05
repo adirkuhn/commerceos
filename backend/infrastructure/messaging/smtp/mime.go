@@ -11,11 +11,17 @@ import (
 
 // buildMessage writes the email as sent on the wire: an HTML body, and
 // with attachments a multipart/mixed message of the body and each file
-// (base64, lines of 76). boundary separates the parts.
+// (base64, lines of 76). boundary separates the parts. from is the
+// connection's address; the message may name its own sender
+// (messaging.SenderHeaders).
 func buildMessage(from string, msg messaging.Message, boundary string) []byte {
 	var b strings.Builder
 	header := func(k, v string) { fmt.Fprintf(&b, "%s: %s\r\n", k, v) }
-	header("From", from)
+	fromHeader, replyTo := messaging.SenderHeaders(from, msg)
+	header("From", fromHeader)
+	if replyTo != "" {
+		header("Reply-To", replyTo)
+	}
 	header("To", msg.To)
 	header("Subject", mime.QEncoding.Encode("UTF-8", msg.Subject))
 	header("MIME-Version", "1.0")

@@ -125,6 +125,29 @@ paths:
               schema: { $ref: '#/components/schemas/WorkflowResponse' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /invoice-workflows/{id}/sender-identity:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    put:
+      operationId: setWorkflowSenderIdentity
+      summary: Pick the sender identity the workflow's documents go out as unless they pick their own
+      description: >-
+        null is the company profile. Drafts follow it; issued invoices and final quotes keep
+        the sender they went out with. 422 SENDER_IDENTITY_NOT_FOUND or SENDER_IDENTITY_ARCHIVED.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SenderIdentityPick' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkflowResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /invoice-workflows/{id}/payment-texts/{language}:
     parameters:
       - $ref: '#/components/parameters/id'
@@ -360,15 +383,22 @@ components:
           allOf: [{ $ref: '#/components/schemas/QuoteSettings' }]
         quote_email_subjects: { $ref: '#/components/schemas/QuoteEmailTexts' }
         quote_email_texts: { $ref: '#/components/schemas/QuoteEmailTexts' }
+    SenderIdentityPick:
+      type: object
+      required: [sender_identity_id]
+      properties:
+        sender_identity_id: { type: string, format: uuid, nullable: true, description: null is the company profile. }
+
     Workflow:
       type: object
       required: [id, name, payment_term_days, number_format, payment_texts, standard_payment_texts, reminders, reminder_subjects, reminder_texts,
         standard_reminder_subjects, standard_reminder_texts, email_subjects, email_texts, standard_email_subjects, standard_email_texts,
         quotes, quote_email_subjects, quote_email_texts, standard_quote_email_subjects, standard_quote_email_texts,
-        is_default, created_at, updated_at]
+        is_default, sender_identity_id, created_at, updated_at]
       properties:
         id: { type: string }
         name: { type: string }
+        sender_identity_id: { type: string, nullable: true, description: The sender identity its documents go out as; null is the company profile. }
         payment_term_days: { type: integer }
         number_format: { type: string }
         payment_texts: { $ref: '#/components/schemas/PaymentTexts' }

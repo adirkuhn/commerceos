@@ -67,3 +67,8 @@ var SalesOrderSendCancelled = defineAction("oms.sales_order.send_cancelled",
 // SalesOrderLayoutChanged: the layout an order's confirmation prints in.
 var SalesOrderLayoutChanged = defineAction("oms.sales_order.layout_changed",
 	"The layout a sales order's confirmation prints in was changed (changes: layout_id).")
+
+// SalesOrderSenderChanged: the sender identity an order's confirmation
+// goes out as.
+var SalesOrderSenderChanged = defineAction("oms.sales_order.sender_identity_changed",
+	"The sender identity a sales order's confirmation goes out as was changed; null follows its workflow's (changes: sender_identity_id).")

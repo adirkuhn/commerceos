@@ -276,6 +276,7 @@ func (s *Service) emailDocument(ctx context.Context, d documents.Document, to []
 		return err
 	}
 	msg.Attachments = []messaging.Attachment{{Filename: pdf.Name, ContentType: "application/pdf", Data: pdf.Data}}
+	msg = fromSender(msg, d.Sender)
 	for _, addr := range to {
 		msg.To = addr
 		if err := s.d.Mailer.Send(ctx, msg); err != nil {

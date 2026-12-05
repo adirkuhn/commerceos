@@ -12,9 +12,11 @@ import (
 
 	genworkflows "github.com/adirkuhn/commerceos/api/workflows"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
+	appsenders "github.com/adirkuhn/commerceos/application/senders"
 	appworkflows "github.com/adirkuhn/commerceos/application/workflows"
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/workflows"
+	sendershandler "github.com/adirkuhn/commerceos/infrastructure/handlers/senders"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 )
@@ -27,6 +29,7 @@ type service interface {
 	Delete(ctx context.Context, id string) error
 	SetDefault(ctx context.Context, id string) (*workflows.Workflow, error)
 	SetPaymentText(ctx context.Context, id, lang, text string) (*workflows.Workflow, error)
+	SetSenderIdentity(ctx context.Context, id string, identityID *string) (*workflows.Workflow, error)
 	NextNumber(ctx context.Context, format string) (string, error)
 }
 
@@ -56,7 +59,7 @@ var _ genworkflows.ServerInterface = (*Handler)(nil)
 func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, sample sampler) {
 	rules := repositories.NewOrderRuleRepo(db)
 	svc := appworkflows.NewService(db, repositories.NewWorkflowRepo(db), outbox).WithNumbers(repositories.NewInvoiceRepo(db)).
-		WithRules(rules).WithPaymentMethods(rules)
+		WithRules(rules).WithPaymentMethods(rules).WithSenders(appsenders.NewChecker(repositories.NewSenderIdentityRepo(db)))
 	genworkflows.RegisterHandlers(rg, NewHandler(svc, sample).WithRules(svc))
 }
 
@@ -106,6 +109,23 @@ func (h *Handler) DeleteWorkflow(c *gin.Context, id string) {
 
 func (h *Handler) SetDefaultWorkflow(c *gin.Context, id string) {
 	w, err := h.svc.SetDefault(c.Request.Context(), id)
+	h.answer(c, http.StatusOK, w, err)
+}
+
+// SetWorkflowSenderIdentity picks the sender identity the workflow's
+// documents go out as; null is the company profile.
+func (h *Handler) SetWorkflowSenderIdentity(c *gin.Context, id string) {
+	var req genworkflows.SenderIdentityPick
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	var pick *string
+	if req.SenderIdentityId != nil {
+		s := req.SenderIdentityId.String()
+		pick = &s
+	}
+	w, err := h.svc.SetSenderIdentity(c.Request.Context(), id, pick)
 	h.answer(c, http.StatusOK, w, err)
 }
 
@@ -282,10 +302,13 @@ func toGen(w workflows.Workflow) genworkflows.Workflow {
 		QuoteEmailSubjects: toQuoteEmailTexts(w.QuoteEmailSubjects), QuoteEmailTexts: toQuoteEmailTexts(w.QuoteEmailBodies),
 		StandardQuoteEmailSubjects: toQuoteEmailTexts(standardQuoteTexts(workflows.Workflow.QuoteEmailSubject)),
 		StandardQuoteEmailTexts:    toQuoteEmailTexts(standardQuoteTexts(workflows.Workflow.QuoteEmailBody)),
-		IsDefault:                  w.IsDefault, CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt}
+		IsDefault:                  w.IsDefault, SenderIdentityId: w.SenderIdentityID, CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt}
 }
 
 func fail(c *gin.Context, err error) {
+	if sendershandler.PickError(c, err) {
+		return
+	}
 	switch {
 	case errors.Is(err, workflows.ErrNotFound):
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)

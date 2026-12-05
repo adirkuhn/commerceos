@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-363 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+368 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -298,7 +298,7 @@ Payload (`events.EntityAction`):
 | `invoices.invoice.send_cancelled` | action | A planned email of an invoice was cancelled before it went out. data: number. | envelope |
 | `invoices.invoice.send_scheduled` | action | An invoice's email was planned for later (to whom is not recorded). data: number, attach_ubl. | envelope |
 | `invoices.invoice.sent` | action | An issued invoice or credit note was sent: emailed with its PDF (to whom is not recorded), or marked as sent by the shop. data: number, method (email, manual), attach_ubl, planned (it waited for its time). | envelope |
-| `invoices.invoice.updated` | action | A draft sales invoice was saved (changes: customer_id, reference, currency, prices_include_tax, language, layout_id, payment_term_days, line_count). | envelope |
+| `invoices.invoice.updated` | action | A draft sales invoice was saved (changes: customer_id, reference, currency, prices_include_tax, language, layout_id, payment_term_days, line_count, sender_identity_id). | envelope |
 | `invoices.order_rule.applied` | action | A rule made an order's invoice; entity_id is the order. data: rule_id, invoice_id, action (draft, issue), emailed. | envelope |
 | `invoices.order_rule.failed` | action | A rule could not finish an order's invoice; the shop was told. entity_id is the order. data: rule_id, invoice_id (empty when none was made), step (create, issue, email), code. | envelope |
 | `invoices.payment.deleted` | action | A payment recorded by mistake was removed; entity_id is the payment. data: invoice_id, amount_minor_units, balance_minor_units (left to pay after it); bank_transaction_id when it was paid from the bank. | envelope |
@@ -363,6 +363,7 @@ Payload (`events.EntityAction`):
 | `oms.sales_order.layout_changed` | action | The layout a sales order's confirmation prints in was changed (changes: layout_id). | envelope |
 | `oms.sales_order.send_cancelled` | action | A planned email of an order confirmation was cancelled before it went out. data: number. | envelope |
 | `oms.sales_order.send_scheduled` | action | An order confirmation's email was planned for later (to whom is not recorded). data: number. | envelope |
+| `oms.sales_order.sender_identity_changed` | action | The sender identity a sales order's confirmation goes out as was changed; null follows its workflow's (changes: sender_identity_id). | envelope |
 | `oms.sales_order.sent` | action | An order confirmation went to its customer: emailed with its PDF (now or as planned), or marked as sent by the shop (to whom is not recorded). data: number, method, planned. | envelope |
 | `oms.sales_order.status_changed` | typed | SalesOrderStatusChanged is raised whenever a SalesOrder's Status field actually transitions (never on creation, never a no-op write of the same value already there) -- see application/oms.UpdateSalesOrderUseCase, which is the one place Status ever changes, whatever the caller (a manual edit, a bulk update, or ImportWooOrdersUseCase routing a Woo order's own status change back through here). | `SalesOrderStatusChanged`: event_id, occurred_at, tenant_id, sales_order_id |
 | `oms.sales_order.updated` | action | A sales order's flags or totals changed (changes: fulfilled, packed, needs_sku_review, needs_stock_review, total_minor_units). data.reason says why: picking_completed, packing_completed, marked_picked, line_item_added, line_items_linked, stock_shortfall, stock_restored, stock_review_repair. | envelope |
@@ -464,7 +465,7 @@ Payload (`events.EntityAction`):
 | `quotes.quote.send_scheduled` | action | A final B2B quote's email was planned for later (to whom is not recorded). data: number. | envelope |
 | `quotes.quote.sent` | action | A final B2B quote went to its customer: emailed with its PDF (now or as planned), or marked as sent by the shop (to whom is not recorded). data: number, method, planned. | envelope |
 | `quotes.quote.shop_signed` | action | The shop signed a B2B quote before sending it (who signed is not recorded). data: number. | envelope |
-| `quotes.quote.updated` | action | A saved B2B quote was saved over (changes: reference_text, quote_date, valid_until, prices_include_tax, customer_id, discount_basis_points, currency_code, layout_id, line_count, total_minor_units). | envelope |
+| `quotes.quote.updated` | action | A saved B2B quote was saved over (changes: reference_text, quote_date, valid_until, prices_include_tax, customer_id, discount_basis_points, currency_code, layout_id, line_count, total_minor_units, sender_identity_id). | envelope |
 
 ### reviews
 
@@ -493,11 +494,15 @@ Payload (`events.EntityAction`):
 | `settings.invoice_workflow.created` | action | An invoice workflow was added. data: name, payment_term_days, number_format, is_default, reminders_on. | envelope |
 | `settings.invoice_workflow.default_changed` | action | Another invoice workflow became the shop's default. data: previous_id. | envelope |
 | `settings.invoice_workflow.deleted` | action | An invoice workflow was deleted; what followed it follows the default workflow. data: name. | envelope |
-| `settings.invoice_workflow.updated` | action | An invoice workflow was changed (changes: name, payment_term_days, number_format, payment_text_languages, reminders_on, reminder_first_days, reminder_repeat_days, reminder_max, reminder_subject_languages, reminder_text_languages, email_subject_languages, email_text_languages). | envelope |
+| `settings.invoice_workflow.updated` | action | An invoice workflow was changed (changes: name, payment_term_days, number_format, payment_text_languages, reminders_on, reminder_first_days, reminder_repeat_days, reminder_max, reminder_subject_languages, reminder_text_languages, email_subject_languages, email_text_languages, sender_identity_id). | envelope |
 | `settings.module.updated` | action | A module was turned on or off; entity_id is the tenant (changes: the module id, enabled before and after). | envelope |
 | `settings.order_invoice_rule.created` | action | An order -> invoice rule was added to a workflow. data: workflow_id, name, enabled, sources, payment_method_count, trigger_status, action, send_email. | envelope |
 | `settings.order_invoice_rule.deleted` | action | An order -> invoice rule was deleted. data: name. | envelope |
 | `settings.order_invoice_rule.updated` | action | An order -> invoice rule was changed, turned on or off (changes: name, enabled, sources, payment_method_count, trigger_status, action, send_email, active_from). | envelope |
+| `settings.sender_identity.archived` | action | A sender identity was archived: nothing new picks it; documents and workflows that did keep it. | envelope |
+| `settings.sender_identity.created` | action | A sender identity (a trading name the shop's documents can go out as) was added. data: has_logo, has_own_bank_account. | envelope |
+| `settings.sender_identity.restored` | action | An archived sender identity was brought back. | envelope |
+| `settings.sender_identity.updated` | action | A sender identity's details were changed. data: changed_fields (trading_name, legal_name, vat_number, chamber_of_commerce, address, email, reply_to, phone, website, bank_account, logo). | envelope |
 | `settings.tenant_settings.updated` | action | The tenant's settings changed; entity_id is the tenant (changes: default_currency, timezone, date_format, language, prices_include_tax, default_tax_country, inventory_sync_rules_enabled, batch_expiry_threshold_days, default_target_markup_basis_points, bundle_confidence_threshold, recommendations_min_support, recommendations_lookback_days, picking_mode, expiry_alert_enabled, expiry_alert_windows, low_stock_threshold). | envelope |
 
 ### shipping

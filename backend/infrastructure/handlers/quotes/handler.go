@@ -19,6 +19,7 @@ import (
 	appinventory "github.com/adirkuhn/commerceos/application/inventory"
 	"github.com/adirkuhn/commerceos/application/quotebulk"
 	appquotes "github.com/adirkuhn/commerceos/application/quotes"
+	appsenders "github.com/adirkuhn/commerceos/application/senders"
 	"github.com/adirkuhn/commerceos/domain/bulk"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/docsend"
@@ -30,6 +31,7 @@ import (
 	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
 	omshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/oms"
 	pmshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/pms"
+	sendershandler "github.com/adirkuhn/commerceos/infrastructure/handlers/senders"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 )
@@ -58,6 +60,10 @@ type checkStockUC interface {
 	Execute(ctx context.Context, quoteID, warehouseID string) (*appquotes.StockCheck, error)
 }
 
+type senderUC interface {
+	Execute(ctx context.Context, id string, identityID *string) (*quotes.Quote, error)
+}
+
 type convertUC interface {
 	Execute(ctx context.Context, in appquotes.ConvertQuoteInput) (*appquotes.ConvertQuoteResult, error)
 }
@@ -71,6 +77,8 @@ type UseCases struct {
 	CheckStock checkStockUC
 	Convert    convertUC
 	Finalise   getUC
+	// Sender picks the sender identity a draft goes out as.
+	Sender senderUC
 	// Documents prints and sends quotes (application/documents).
 	Documents documentsUC
 	Bulk      bulkUC
@@ -109,7 +117,9 @@ func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository, docs do
 	repo := repositories.NewQuoteRepo(db)
 	get, del := appquotes.NewGetQuoteUseCase(db, repo), appquotes.NewDeleteQuoteUseCase(db, repo, outboxRepo)
 	customers, _ := customerReaders(db, outboxRepo)
-	finalise := appquotes.NewFinaliseQuoteUseCase(db, repo, outboxRepo)
+	identities := repositories.NewSenderIdentityRepo(db)
+	finalise := appquotes.NewFinaliseQuoteUseCase(db, repo, outboxRepo).
+		WithSenders(appsenders.NewDefaults(repositories.NewCustomerRepo(db), repositories.NewWorkflowRepo(db)))
 	genquotes.RegisterHandlers(rg, NewHandler(UseCases{
 		Create:    appquotes.NewCreateQuoteUseCase(db, repo, customers, outboxRepo),
 		Update:    appquotes.NewUpdateQuoteUseCase(db, repo, customers, outboxRepo),
@@ -117,6 +127,7 @@ func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository, docs do
 		List:      appquotes.NewListQuotesUseCase(db, repo),
 		Delete:    del,
 		Finalise:  finalise,
+		Sender:    appquotes.NewSetQuoteSenderUseCase(db, repo, outboxRepo, appsenders.NewChecker(identities)),
 		Documents: docs,
 		Bulk:      quotebulk.New(get, finalise, del, docs),
 		CheckStock: appquotes.NewCheckQuoteStockUseCase(db, repo,
@@ -186,6 +197,27 @@ func (h *Handler) CreateQuote(c *gin.Context) {
 
 func (h *Handler) FinaliseQuote(c *gin.Context, id genquotes.Id) {
 	q, err := h.uc.Finalise.Execute(c.Request.Context(), id.String())
+	if err := mapError(c, err); err != nil {
+		return
+	}
+	data := toGenQuote(q)
+	c.JSON(http.StatusOK, genquotes.QuoteResponse{Data: &data})
+}
+
+// SetQuoteSenderIdentity picks the sender identity a draft quote goes
+// out as; null follows its workflow's.
+func (h *Handler) SetQuoteSenderIdentity(c *gin.Context, id genquotes.Id) {
+	var req genquotes.SetQuoteSenderIdentityJSONRequestBody
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	var pick *string
+	if req.SenderIdentityId != nil {
+		v := req.SenderIdentityId.String()
+		pick = &v
+	}
+	q, err := h.uc.Sender.Execute(c.Request.Context(), id.String(), pick)
 	if err := mapError(c, err); err != nil {
 		return
 	}
@@ -350,7 +382,7 @@ func toGenQuote(q *quotes.Quote) genquotes.Quote {
 		Customer:            toGenCustomer(q.Customer),
 		CurrencyCode:        q.CurrencyCode,
 		DiscountBasisPoints: q.DiscountBasisPoints, LineCount: len(q.Lines), TotalMinorUnits: q.Total(),
-		SentAt: q.SentAt, Status: genquotes.QuoteStatus(q.Status(time.Now())), CreatedAt: q.CreatedAt, UpdatedAt: q.UpdatedAt, Lines: lines, LayoutId: q.LayoutID,
+		SentAt: q.SentAt, Status: genquotes.QuoteStatus(q.Status(time.Now())), CreatedAt: q.CreatedAt, UpdatedAt: q.UpdatedAt, Lines: lines, LayoutId: q.LayoutID, SenderIdentityId: q.SenderIdentityID,
 	}
 }
 
@@ -387,6 +419,9 @@ func toGenCustomer(c *quotes.CustomerRef) *genquotes.QuoteCustomer {
 func mapError(c *gin.Context, err error) error {
 	if err == nil {
 		return nil
+	}
+	if sendershandler.PickError(c, err) {
+		return err
 	}
 	switch {
 	case errors.Is(err, quotes.ErrQuoteNotFound), errors.Is(err, customersDomain.ErrShippingAddressNotFound):

@@ -16,6 +16,7 @@ import (
 
 	genworkflows "github.com/adirkuhn/commerceos/api/workflows"
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/domain/senders"
 	"github.com/adirkuhn/commerceos/domain/workflows"
 	handler "github.com/adirkuhn/commerceos/infrastructure/handlers/workflows"
 )
@@ -25,6 +26,7 @@ func init() { gin.SetMode(gin.TestMode) }
 var stamp = time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 
 type stub struct {
+	gotPick  *string
 	gotID    string
 	gotInput workflows.Input
 	gotText  [2]string
@@ -60,6 +62,10 @@ func (s *stub) SetDefault(_ context.Context, id string) (*workflows.Workflow, er
 }
 func (s *stub) SetPaymentText(_ context.Context, id, lang, text string) (*workflows.Workflow, error) {
 	s.gotID, s.gotText = id, [2]string{text, lang}
+	return s.out, s.err
+}
+func (s *stub) SetSenderIdentity(_ context.Context, id string, identityID *string) (*workflows.Workflow, error) {
+	s.gotID, s.gotPick = id, identityID
 	return s.out, s.err
 }
 func (s *stub) NextNumber(_ context.Context, format string) (string, error) {
@@ -114,7 +120,7 @@ func TestCreateWorkflow(t *testing.T) {
 		"standard_payment_texts":%s,"reminders":{"on":true,"first_after_days":5,"repeat_days":10,"max":2},
 		"reminder_subjects":{"nl":"Herinnering {invoice_number}"},"reminder_texts":{"en":"Still {unpaid}."},
 		"standard_reminder_subjects":%s,"standard_reminder_texts":%s,
-		"email_subjects":{"en":"Invoice {invoice_number}"},"email_texts":{},"standard_email_subjects":%s,"standard_email_texts":%s,"is_default":false,
+		"email_subjects":{"en":"Invoice {invoice_number}"},"email_texts":{},"standard_email_subjects":%s,"standard_email_texts":%s,"is_default":false,"sender_identity_id":null,
 		"quotes":{"signing":false,"link_days":30,"shop_signs_first":false,"auto_order":false,"order_warehouse_id":null},
 		"quote_email_subjects":{"nl":"Offerte {quote_number}"},"quote_email_texts":{},"standard_quote_email_subjects":%s,"standard_quote_email_texts":%s,
 		"created_at":"2026-12-01T09:00:00Z","updated_at":"2026-12-01T09:00:00Z"}}`,
@@ -248,4 +254,39 @@ func TestSetWorkflowPaymentText_Refused(t *testing.T) {
 	assert.Contains(t, w.Body.String(), "{bedrag}")
 
 	assert.Equal(t, http.StatusNotFound, serve(t, &stub{err: workflows.ErrNotFound}, http.MethodPut, "/api/v1/invoice-workflows/x/payment-texts/en", `{"text":"x"}`).Code)
+}
+
+func TestSetWorkflowSenderIdentity(t *testing.T) {
+	out := trade()
+	pick := "8f8a4f2e-3c55-4a5e-9d6b-2a1f4b7c9e01"
+	out.SenderIdentityID = &pick
+	s := &stub{out: out}
+
+	w := serve(t, s, http.MethodPut, "/api/v1/invoice-workflows/wf-1/sender-identity", `{"sender_identity_id":"`+pick+`"}`)
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "wf-1", s.gotID)
+	assert.Equal(t, &pick, s.gotPick)
+	assert.Contains(t, w.Body.String(), `"sender_identity_id":"`+pick+`"`)
+
+	w = serve(t, s, http.MethodPut, "/api/v1/invoice-workflows/wf-1/sender-identity", `{"sender_identity_id":null}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Nil(t, s.gotPick, "the company profile")
+
+	assert.Equal(t, http.StatusUnprocessableEntity, serve(t, s, http.MethodPut, "/api/v1/invoice-workflows/wf-1/sender-identity", `{"sender_identity_id":"nope"}`).Code)
+	assert.Equal(t, http.StatusBadRequest, serve(t, s, http.MethodPut, "/api/v1/invoice-workflows/wf-1/sender-identity", `{}`).Code)
+}
+
+func TestSetWorkflowSenderIdentity_refused(t *testing.T) {
+	pick := `{"sender_identity_id":"8f8a4f2e-3c55-4a5e-9d6b-2a1f4b7c9e01"}`
+	for err, code := range map[error]int{
+		senders.ErrArchived:   http.StatusUnprocessableEntity,
+		senders.ErrNotFound:   http.StatusUnprocessableEntity,
+		workflows.ErrNotFound: http.StatusNotFound,
+	} {
+		w := serve(t, &stub{err: err}, http.MethodPut, "/api/v1/invoice-workflows/wf-1/sender-identity", pick)
+		assert.Equal(t, code, w.Code, err.Error())
+	}
+	w := serve(t, &stub{err: senders.ErrArchived}, http.MethodPut, "/api/v1/invoice-workflows/wf-1/sender-identity", pick)
+	assert.Contains(t, w.Body.String(), "SENDER_IDENTITY_ARCHIVED")
 }

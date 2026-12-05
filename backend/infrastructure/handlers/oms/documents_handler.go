@@ -48,6 +48,29 @@ func (h *Handler) WithLayout(uc orderLayoutUC) *Handler {
 	return h
 }
 
+// orderSenderUC is appoms.SetOrderSenderUseCase.
+type orderSenderUC interface {
+	Execute(ctx context.Context, id string, identityID *string) error
+}
+
+// WithSender wires PUT /sales-orders/{id}/sender-identity.
+func (h *Handler) WithSender(uc orderSenderUC) *Handler {
+	h.sender = uc
+	return h
+}
+
+func (h *Handler) SetSalesOrderSenderIdentity(c *gin.Context, id genoms.Id) {
+	var req genoms.SetSalesOrderSenderIdentityJSONRequestBody
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	if err := mapError(c, h.sender.Execute(c.Request.Context(), id, uuidString(req.SenderIdentityId))); err != nil {
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
 func (h *Handler) SetSalesOrderLayout(c *gin.Context, id genoms.Id) {
 	var req genoms.SetSalesOrderLayoutJSONRequestBody
 	if err := c.ShouldBindJSON(&req); err != nil {

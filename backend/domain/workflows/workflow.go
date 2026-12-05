@@ -177,8 +177,12 @@ type Workflow struct {
 	// IsDefault: invoices follow it unless their customer or they
 	// themselves name another.
 	IsDefault bool
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	// SenderIdentityID is the sender identity its documents go out as
+	// unless they pick their own (domain/senders); nil is the company
+	// profile.
+	SenderIdentityID *string
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
 }
 
 // Input is a workflow as typed.

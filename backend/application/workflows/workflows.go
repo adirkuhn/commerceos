@@ -32,6 +32,7 @@ type Service struct {
 	numbers numberPeeker
 	rules   workflows.RuleRepository
 	methods paymentMethods
+	senders senderChecker
 }
 
 func NewService(db *gorm.DB, repo workflows.Repository, outbox eventrecord.Enqueuer) *Service {

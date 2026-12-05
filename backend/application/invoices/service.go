@@ -63,6 +63,7 @@ type Service struct {
 	reminders invoices.ReminderRepository
 	sends     invoices.SendRepository
 	oss       ossPolicy
+	senders   senderChecker
 }
 
 // ossPolicy says, in the caller's transaction, the shop's own country and
@@ -274,6 +275,8 @@ func (s *Service) issue(ctx context.Context, inv *invoices.Invoice, series *stri
 	if err != nil {
 		return err
 	}
+	// The sender is fixed first: the payment text names its bank account.
+	inv.FixSender(w.SenderIdentityID)
 	if err := inv.Issue(w.NumberFormat.Number(year, n), today); err != nil {
 		return err
 	}
@@ -607,7 +610,9 @@ func (s *Service) FromOrderUnder(ctx context.Context, salesOrderID string, workf
 				VATCodeID: nearestCode(codes, rateOf(rest, extra)),
 			})
 		}
-		inv := invoices.Invoice{TenantID: tenant.IDFromContext(ctx), Status: invoices.Draft, SalesOrderID: &order.ID, CreatedAt: s.now().UTC()}
+		// It goes out as the order did when the order picked its own sender.
+		inv := invoices.Invoice{TenantID: tenant.IDFromContext(ctx), Status: invoices.Draft, SalesOrderID: &order.ID,
+			SenderIdentityID: order.SenderIdentityID, CreatedAt: s.now().UTC()}
 		if err := s.fill(ctx, &inv, in); err != nil {
 			return err
 		}

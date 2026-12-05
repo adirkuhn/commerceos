@@ -142,6 +142,8 @@ func (uc *ConvertQuoteToSalesOrderUseCase) buildOrder(ctx context.Context, in Co
 	order := appoms.CreateSalesOrderInput{
 		WarehouseID: in.WarehouseID, Number: in.Number, QuoteID: &q.ID, CurrencyCode: q.CurrencyCode,
 		Status: omsDomain.SalesOrderStatusProcessing, Source: omsDomain.SalesOrderSourceManual, OccurredAt: uc.deps.Now(),
+		// The order confirms as the quote went out.
+		SenderIdentityID: q.SenderIdentityID,
 	}
 	codes, err := uc.deps.VATCodes.Execute(ctx)
 	if err != nil {

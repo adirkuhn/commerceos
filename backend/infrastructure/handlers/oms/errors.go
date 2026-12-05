@@ -12,12 +12,16 @@ import (
 	"github.com/adirkuhn/commerceos/domain/ledger"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
+	sendershandler "github.com/adirkuhn/commerceos/infrastructure/handlers/senders"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 )
 
 func mapError(c *gin.Context, err error) error {
 	if err == nil {
 		return nil
+	}
+	if sendershandler.PickError(c, err) {
+		return err
 	}
 	switch {
 	case errors.Is(err, omsDomain.ErrSalesOrderNotFound), errors.Is(err, omsDomain.ErrDraftNotFound), errors.Is(err, omsDomain.ErrSalesOrderLineItemNotFound),

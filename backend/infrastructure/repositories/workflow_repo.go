@@ -59,6 +59,7 @@ type workflowModel struct {
 	QuoteAutoOrder  bool      `gorm:"column:quote_auto_order"`
 	QuoteWarehouse  *string   `gorm:"column:quote_order_warehouse_id"`
 	IsDefault       bool      `gorm:"column:is_default"`
+	SenderIdentity  *string   `gorm:"column:sender_identity_id"`
 	CreatedAt       time.Time `gorm:"column:created_at;autoCreateTime:false"`
 	UpdatedAt       time.Time `gorm:"column:updated_at;autoUpdateTime:false"`
 }
@@ -131,7 +132,7 @@ func (r *WorkflowRepo) Create(ctx context.Context, w *workflows.Workflow) error 
 	m := workflowModel{TenantID: w.TenantID, Name: w.Name, PaymentTermDays: w.PaymentTermDays, NumberFormat: string(w.NumberFormat), IsDefault: w.IsDefault,
 		RemindersOn: w.Reminders.On, FirstAfterDays: w.Reminders.FirstAfterDays, RepeatDays: w.Reminders.RepeatDays, MaxReminders: w.Reminders.Max,
 		QuoteSigning: w.Quotes.Signing, QuoteLinkDays: w.Quotes.LinkDays, QuoteShopSigns: w.Quotes.ShopSignsFirst,
-		QuoteAutoOrder: w.Quotes.AutoOrder, QuoteWarehouse: w.Quotes.OrderWarehouseID,
+		QuoteAutoOrder: w.Quotes.AutoOrder, QuoteWarehouse: w.Quotes.OrderWarehouseID, SenderIdentity: w.SenderIdentityID,
 		CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt}
 	if err := tx.Create(&m).Error; err != nil {
 		return workflowWriteErr("Create", err)
@@ -150,7 +151,7 @@ func (r *WorkflowRepo) Update(ctx context.Context, w *workflows.Workflow) error 
 			"reminders_on": w.Reminders.On, "reminder_first_days": w.Reminders.FirstAfterDays, "reminder_repeat_days": w.Reminders.RepeatDays,
 			"reminder_max": w.Reminders.Max, "quote_signing": w.Quotes.Signing, "quote_link_days": w.Quotes.LinkDays,
 			"quote_shop_signs_first": w.Quotes.ShopSignsFirst, "quote_auto_order": w.Quotes.AutoOrder,
-			"quote_order_warehouse_id": w.Quotes.OrderWarehouseID, "updated_at": w.UpdatedAt})
+			"quote_order_warehouse_id": w.Quotes.OrderWarehouseID, "sender_identity_id": w.SenderIdentityID, "updated_at": w.UpdatedAt})
 	if res.Error != nil {
 		return workflowWriteErr("Update", res.Error)
 	}
@@ -232,7 +233,7 @@ func toWorkflow(m workflowModel, texts []workflowTextModel) workflows.Workflow {
 		EmailSubjects: map[string]string{}, EmailBodies: map[string]string{},
 		Quotes: workflows.QuoteSettings{Signing: m.QuoteSigning, LinkDays: m.QuoteLinkDays, ShopSignsFirst: m.QuoteShopSigns,
 			AutoOrder: m.QuoteAutoOrder, OrderWarehouseID: m.QuoteWarehouse},
-		QuoteEmailSubjects: map[string]string{}, QuoteEmailBodies: map[string]string{},
+		QuoteEmailSubjects: map[string]string{}, QuoteEmailBodies: map[string]string{}, SenderIdentityID: m.SenderIdentity,
 		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt}
 	byKind := textsByKind(&w)
 	for _, t := range texts {
@@ -244,6 +245,9 @@ func toWorkflow(m workflowModel, texts []workflowTextModel) workflows.Workflow {
 }
 
 func workflowWriteErr(op string, err error) error {
+	if picked := senderPickError("invoice_workflows", err); picked != nil {
+		return picked
+	}
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "invoice_workflows_tenant_name_idx" {
 		return workflows.ErrNameTaken

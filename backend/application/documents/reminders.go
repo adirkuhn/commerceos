@@ -94,11 +94,10 @@ func (s *Service) remind(ctx context.Context, id string, manual bool) (*invoices
 	case !manual && (!w.Reminders.On || !inv.ReminderDue(today, w.Reminders.ReminderSchedule, sent, to)):
 		return nil, nil
 	}
-	sender, err := s.sender(ctx)
+	d, err := s.invoiceAsPrinted(ctx, *inv, w)
 	if err != nil {
 		return nil, err
 	}
-	d := documents.FromInvoice(*inv, sender)
 	if _, err := s.withPaymentText(ctx, &d, *inv, w); err != nil {
 		return nil, err
 	}

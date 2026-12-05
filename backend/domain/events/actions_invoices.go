@@ -6,7 +6,7 @@ var (
 	InvoiceCreated = defineAction("invoices.invoice.created",
 		"A draft sales invoice or credit note was made. data: sales_order_id (empty when not from an order), customer_id, credits_invoice_id (empty unless a credit note), line_count.")
 	InvoiceUpdated = defineAction("invoices.invoice.updated",
-		"A draft sales invoice was saved (changes: customer_id, reference, currency, prices_include_tax, language, layout_id, payment_term_days, line_count).")
+		"A draft sales invoice was saved (changes: customer_id, reference, currency, prices_include_tax, language, layout_id, payment_term_days, line_count, sender_identity_id).")
 	InvoiceIssued = defineAction("invoices.invoice.issued",
 		"A draft was issued: numbered, dated and fixed. data: number, gross_minor_units, currency.")
 	InvoiceDeleted = defineAction("invoices.invoice.deleted",

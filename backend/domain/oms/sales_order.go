@@ -155,6 +155,10 @@ type SalesOrder struct {
 	// LayoutID is the layout its confirmation prints in; nil is the
 	// shop's default.
 	LayoutID *string
+	// SenderIdentityID is the sender identity its confirmation goes out
+	// as (domain/senders); nil follows its workflow's -- its customer's,
+	// else the shop's default.
+	SenderIdentityID *string
 
 	CurrencyCode            string
 	DiscountTotalMinorUnits int64

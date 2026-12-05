@@ -64,6 +64,14 @@ type stubs struct {
 	gotOnline    bool
 	gotSigner    string
 	answering    *appdocuments.QuoteAnswering
+	gotPick      *string
+}
+
+type senderStub struct{ s *stubs }
+
+func (st senderStub) Execute(_ context.Context, id string, identityID *string) (*quotes.Quote, error) {
+	st.s.gotID, st.s.gotPick = id, identityID
+	return st.s.out, st.s.err
 }
 
 func (s *stubs) Create(_ context.Context, in quotes.Input) (*quotes.Quote, error) {
@@ -224,7 +232,7 @@ func newRouter(t *testing.T, s *stubs) *gin.Engine {
 	g.Use(ginmiddleware.OapiRequestValidatorWithOptions(spec, &ginmiddleware.Options{SilenceServersWarning: true}))
 	genquotes.RegisterHandlers(g, handler.NewHandler(handler.UseCases{
 		Create: createStub{s}, Update: updateStub{s}, Get: getStub{s}, List: listStub{s}, Delete: deleteStub{s},
-		CheckStock: stockStub{s}, Convert: convertStub{s}, Finalise: finalStub{s}, Documents: docStub{s},
+		CheckStock: stockStub{s}, Convert: convertStub{s}, Finalise: finalStub{s}, Sender: senderStub{s}, Documents: docStub{s},
 		Bulk: bulkStub{s},
 	}))
 	return r
@@ -251,7 +259,7 @@ func do(t *testing.T, r *gin.Engine, method, path, body string, withToken bool) 
 const validBody = `{"reference_text":"Restaurant Sabor","quote_date":"2026-10-20","valid_until":"2026-11-03","prices_include_tax":true,"discount_basis_points":3000,"currency_code":"EUR",
 	"lines":[{"product_id":"` + prodID + `","sku_id":"` + skuID + `","quantity":100,"unit_price_minor_units":871}]}`
 
-const sampleJSON = `{"id":"` + quoteID + `","number":7,"reference":"Q-0007","reference_text":"Restaurant Sabor","quote_date":"2026-10-23","valid_until":null,"prices_include_tax":true,"layout_id":null,"customer":null,"currency_code":"EUR",
+const sampleJSON = `{"id":"` + quoteID + `","number":7,"reference":"Q-0007","reference_text":"Restaurant Sabor","quote_date":"2026-10-23","valid_until":null,"prices_include_tax":true,"layout_id":null,"sender_identity_id":null,"customer":null,"currency_code":"EUR",
 	"discount_basis_points":3000,"line_count":1,"total_minor_units":87100,
 	"sent_at":null,"status":"final","created_at":"2026-10-23T10:00:00Z","updated_at":"2026-10-23T10:00:00Z",
 	"lines":[{"product_id":"` + prodID + `","sku_id":"` + skuID + `","description":"","vat_code_id":null,"quantity":100,"unit_price_minor_units":871,"line_total_minor_units":87100}]}`

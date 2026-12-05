@@ -90,6 +90,11 @@ type Quote struct {
 	Lines        []Line
 	// LayoutID is the layout it prints in; nil is the shop's default.
 	LayoutID *string
+	// SenderIdentityID is the sender identity it goes out as
+	// (domain/senders). On a draft nil follows its workflow's; making it
+	// final fixes the one it goes out with, and nil then is the company
+	// profile.
+	SenderIdentityID *string
 	// SentAt is when the quote last went to its customer (read from its
 	// sends); nil when it never did.
 	SentAt *time.Time

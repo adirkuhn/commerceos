@@ -18,6 +18,7 @@ import (
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/application/invoicebulk"
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
+	appsenders "github.com/adirkuhn/commerceos/application/senders"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/layouts"
@@ -26,6 +27,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/pms"
 	"github.com/adirkuhn/commerceos/domain/workflows"
 	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
+	sendershandler "github.com/adirkuhn/commerceos/infrastructure/handlers/senders"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 )
@@ -47,6 +49,7 @@ type service interface {
 	FindBySalesOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error)
 	FromOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error)
 	SetLayout(ctx context.Context, id string, layoutID *string) (*invoices.Invoice, error)
+	SetSenderIdentity(ctx context.Context, id string, identityID *string) (*invoices.Invoice, error)
 	RecordExternal(ctx context.Context, in appinvoices.ExternalInput, file *appinvoices.Upload) (*invoices.Invoice, error)
 	UpdateExternal(ctx context.Context, id string, in appinvoices.ExternalInput, file *appinvoices.Upload, dropFile bool) (*invoices.Invoice, error)
 	DeleteExternal(ctx context.Context, id string) error
@@ -107,7 +110,8 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appinvoices.Service {
 		WithPaymentTexts(dochttp.NewService(db, outbox, nil, "")).
 		WithReminders(repositories.NewInvoiceReminderRepo(db)).
 		WithSends(repositories.NewInvoiceSendRepo(db)).
-		WithOSS(vatreturnhandler.NewService(db, outbox))
+		WithOSS(vatreturnhandler.NewService(db, outbox)).
+		WithSenders(appsenders.NewChecker(repositories.NewSenderIdentityRepo(db)))
 }
 
 // Register mounts the invoice routes on rg; files keeps external
@@ -311,7 +315,7 @@ func (h *Handler) toGen(inv invoices.Invoice) geninvoices.Invoice {
 		},
 		Reference: inv.Reference, Currency: inv.Currency, PricesIncludeTax: inv.PricesIncludeTax,
 		Language: geninvoices.InvoiceLanguage(inv.Language), IssueDate: date(inv.IssueDate), DueDate: date(inv.DueDate),
-		PaymentTermDays: inv.PaymentTermDays, WorkflowId: inv.WorkflowID, PaymentReference: inv.PaymentReference(), Notes: inv.Notes, LayoutId: inv.LayoutID, RecurringInvoiceId: inv.RecurringID, Lines: lines,
+		PaymentTermDays: inv.PaymentTermDays, WorkflowId: inv.WorkflowID, PaymentReference: inv.PaymentReference(), Notes: inv.Notes, LayoutId: inv.LayoutID, SenderIdentityId: inv.SenderIdentityID, RecurringInvoiceId: inv.RecurringID, Lines: lines,
 		Totals:    geninvoices.Totals{NetMinor: t.Net, VatMinor: t.VAT, GrossMinor: t.Gross, ByRate: byRate},
 		CreatedAt: inv.CreatedAt, UpdatedAt: inv.UpdatedAt,
 	}
@@ -400,6 +404,22 @@ func (h *Handler) SetInvoiceLayout(c *gin.Context, id string) {
 	h.respond(c, http.StatusOK, inv, err)
 }
 
+// SetInvoiceSenderIdentity picks the sender identity a draft goes out as.
+func (h *Handler) SetInvoiceSenderIdentity(c *gin.Context, id string) {
+	var req geninvoices.SetInvoiceSenderIdentityJSONRequestBody
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	var pick *string
+	if req.SenderIdentityId != nil {
+		v := req.SenderIdentityId.String()
+		pick = &v
+	}
+	inv, err := h.svc.SetSenderIdentity(c.Request.Context(), id, pick)
+	h.respond(c, http.StatusOK, inv, err)
+}
+
 func (h *Handler) ListInvoiceReminders(c *gin.Context, id string) {
 	list, err := h.svc.Reminders(c.Request.Context(), id)
 	if err != nil {
@@ -430,6 +450,9 @@ func toReminder(r invoices.Reminder) geninvoices.Reminder {
 }
 
 func fail(c *gin.Context, err error) {
+	if sendershandler.PickError(c, err) {
+		return
+	}
 	switch {
 	case errors.Is(err, invoices.ErrRecurringNotFound):
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)

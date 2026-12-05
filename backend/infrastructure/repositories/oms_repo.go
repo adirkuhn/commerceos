@@ -340,5 +340,8 @@ func salesOrderLayoutError(op string, err error) error {
 	if e := layoutPickError("sales_orders", err); e != nil {
 		return e
 	}
+	if e := senderPickError("sales_orders", err); e != nil {
+		return e
+	}
 	return fmt.Errorf("salesOrderRepo.%s: %w", op, err)
 }

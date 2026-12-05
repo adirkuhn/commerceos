@@ -489,6 +489,34 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /invoices/{id}/sender-identity:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: setInvoiceSenderIdentity
+      summary: Pick the sender identity a draft goes out as; issuing fixes it
+      description: >-
+        null follows its workflow's (a credit note's: the invoice it credits). 409 SENDER_IDENTITY_FIXED once
+        issued; 422 SENDER_IDENTITY_NOT_FOUND or SENDER_IDENTITY_ARCHIVED.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sender_identity_id]
+              properties:
+                sender_identity_id: { type: string, format: uuid, nullable: true }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /invoices/{id}/send:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -888,7 +916,7 @@ components:
 
     Invoice:
       type: object
-      required: [id, number, status, external, file_name, overdue, reminders_sent, sent_at, credits_invoice_id, credits_invoice_number, payments, credit_notes, settlement, customer_id, sales_order_id, bill_to, reference, currency, prices_include_tax, language, issue_date, due_date, payment_term_days, workflow_id, payment_reference, notes, layout_id, recurring_invoice_id, lines, totals, created_at, updated_at]
+      required: [id, number, status, external, file_name, overdue, reminders_sent, sent_at, credits_invoice_id, credits_invoice_number, payments, credit_notes, settlement, customer_id, sales_order_id, bill_to, reference, currency, prices_include_tax, language, issue_date, due_date, payment_term_days, workflow_id, payment_reference, notes, layout_id, sender_identity_id, recurring_invoice_id, lines, totals, created_at, updated_at]
       properties:
         id: { type: string }
         number: { type: string, description: Empty while a draft. }
@@ -924,6 +952,12 @@ components:
         payment_reference: { type: string, description: "What to mention when paying: an RF reference (ISO 11649) made from the number, else the number; empty for a draft." }
         notes: { type: string }
         layout_id: { type: string, nullable: true }
+        sender_identity_id:
+          type: string
+          nullable: true
+          description: >-
+            The sender identity it goes out as. On a draft null follows its workflow's; once issued it is the one it went
+            out with, and null is the company profile.
         recurring_invoice_id: { type: string, nullable: true, description: The recurring invoice that made it. }
         lines:
           type: array

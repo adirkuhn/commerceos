@@ -321,7 +321,7 @@ func toGenSalesOrder(o omsDomain.SalesOrder, origin integrationsDomain.SalesOrde
 	return genoms.SalesOrder{
 		Id: o.ID, Source: genoms.SalesOrderSource(origin.Origin), ExternalOrderId: origin.ExternalOrderID, Number: &o.Number, OrderKey: &origin.ExternalKey,
 		Status: genoms.SalesOrderStatus(o.Status), WarehouseId: o.WarehouseID, CustomerId: o.CustomerID, QuoteId: o.QuoteID,
-		Billing: &billing, Shipping: &shipping, CustomerNote: &o.CustomerNote, CustomerReference: &o.CustomerReference, LayoutId: o.LayoutID, CurrencyCode: o.CurrencyCode,
+		Billing: &billing, Shipping: &shipping, CustomerNote: &o.CustomerNote, CustomerReference: &o.CustomerReference, LayoutId: o.LayoutID, SenderIdentityId: o.SenderIdentityID, CurrencyCode: o.CurrencyCode,
 		DiscountTotalMinorUnits: &o.DiscountTotalMinorUnits, ShippingTotalMinorUnits: &o.ShippingTotalMinorUnits,
 		FeeLabel: &o.FeeLabel, FeeTotalMinorUnits: &o.FeeTotalMinorUnits,
 		TaxTotalMinorUnits: &o.TaxTotalMinorUnits, TotalMinorUnits: o.TotalMinorUnits,

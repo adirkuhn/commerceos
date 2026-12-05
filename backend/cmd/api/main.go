@@ -14,7 +14,6 @@ import (
 	"github.com/minio/minio-go/v7/pkg/credentials"
 
 	genassets "github.com/adirkuhn/commerceos/api/assets"
-	genmbimport "github.com/adirkuhn/commerceos/api/mbimport"
 	genbank "github.com/adirkuhn/commerceos/api/bank"
 	genbolconfirmations "github.com/adirkuhn/commerceos/api/bolconfirmations"
 	genbookkeeping "github.com/adirkuhn/commerceos/api/bookkeeping"
@@ -33,6 +32,7 @@ import (
 	genjournal "github.com/adirkuhn/commerceos/api/journal"
 	genlayouts "github.com/adirkuhn/commerceos/api/layouts"
 	genledger "github.com/adirkuhn/commerceos/api/ledger"
+	genmbimport "github.com/adirkuhn/commerceos/api/mbimport"
 	genmessagecenter "github.com/adirkuhn/commerceos/api/messagecenter"
 	gennewsletter "github.com/adirkuhn/commerceos/api/newsletter"
 	gennotifications "github.com/adirkuhn/commerceos/api/notifications"
@@ -51,6 +51,7 @@ import (
 	genscanning "github.com/adirkuhn/commerceos/api/scanning"
 	genscheduler "github.com/adirkuhn/commerceos/api/scheduler"
 	gensearch "github.com/adirkuhn/commerceos/api/search"
+	gensenders "github.com/adirkuhn/commerceos/api/senders"
 	gensettings "github.com/adirkuhn/commerceos/api/settings"
 	genshipping "github.com/adirkuhn/commerceos/api/shipping"
 	genstatements "github.com/adirkuhn/commerceos/api/statements"
@@ -71,7 +72,6 @@ import (
 	"github.com/adirkuhn/commerceos/infrastructure/bankfeeds"
 	emailininfra "github.com/adirkuhn/commerceos/infrastructure/emailin"
 	assetshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/assets"
-	mbimporthandler "github.com/adirkuhn/commerceos/infrastructure/handlers/mbimport"
 	assistanthandler "github.com/adirkuhn/commerceos/infrastructure/handlers/assistant"
 	bankhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/bank"
 	bolconfirmationshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/bolconfirmations"
@@ -92,6 +92,7 @@ import (
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
 	journalhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/journal"
 	layoutshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/layouts"
+	mbimporthandler "github.com/adirkuhn/commerceos/infrastructure/handlers/mbimport"
 	messagecenterhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/messagecenter"
 	newsletterhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/newsletter"
 	notificationshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/notifications"
@@ -110,6 +111,7 @@ import (
 	scanninghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/scanning"
 	schedulerhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/scheduler"
 	searchhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/search"
+	sendershandler "github.com/adirkuhn/commerceos/infrastructure/handlers/senders"
 	settingshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/settings"
 	shippinghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/shipping"
 	statementshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/statements"
@@ -594,6 +596,18 @@ func main() {
 	layoutsGroup := v1.Group("")
 	layoutsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(layoutsSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
 	layoutshandler.Register(layoutsGroup, db, outboxRepo, documentsService)
+
+	// Sender identities: the trading names documents go out as; a
+	// setting, not gated. Anyone reads them (to pick one); owners and
+	// admins change them.
+	sendersSpec, err := gensenders.GetSpec()
+	if err != nil {
+		log.Fatalf("senders: load openapi spec: %v", err)
+	}
+	sendersGroup := v1.Group("")
+	sendersGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(sendersSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
+	sendersGroup.Use(middleware.RequireRoleForWrites(middleware.RoleCustomerOwner, middleware.RoleCustomerAdmin, middleware.RoleSuperAdmin))
+	sendershandler.Register(sendersGroup, db, outboxRepo)
 
 	// Invoice workflows: payment terms and texts, with Invoices.
 	workflowsSpec, err := genworkflows.GetSpec()

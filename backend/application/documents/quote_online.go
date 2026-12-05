@@ -390,6 +390,7 @@ func (s *Service) mailSigned(ctx context.Context, id, signer string) error {
 		return err
 	}
 	msg.Attachments = []messaging.Attachment{{Filename: pdf.Name, ContentType: "application/pdf", Data: pdf.Data}}
+	msg = fromSender(msg, d.Sender)
 	for _, addr := range to {
 		msg.To = addr
 		if err := s.d.Mailer.Send(ctx, msg); err != nil {

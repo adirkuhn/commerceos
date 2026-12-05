@@ -49,6 +49,11 @@ func (s *stubService) SetLayout(_ context.Context, id string, layoutID *string) 
 	return s.result("layout")
 }
 
+func (s *stubService) SetSenderIdentity(_ context.Context, id string, identityID *string) (*invoices.Invoice, error) {
+	s.gotID, s.gotLayout = id, identityID
+	return s.result("sender")
+}
+
 func (s *stubService) result(call string) (*invoices.Invoice, error) {
 	s.calls = append(s.calls, call)
 	if s.err != nil {

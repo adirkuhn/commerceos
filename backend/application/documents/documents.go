@@ -26,6 +26,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/layouts"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	"github.com/adirkuhn/commerceos/domain/quotes"
+	"github.com/adirkuhn/commerceos/domain/senders"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/domain/vat"
 	"github.com/adirkuhn/commerceos/domain/workflows"
@@ -89,6 +90,11 @@ type (
 	numberPeeker interface {
 		PeekNumber(ctx context.Context, format string, year int) (int, error)
 	}
+	// senderReader reads a sender identity, archived ones too
+	// (application/senders).
+	senderReader interface {
+		Get(ctx context.Context, id string) (*senders.Identity, error)
+	}
 	// reminderBook keeps the payment reminders sent (application/invoices).
 	reminderBook interface {
 		Reminders(ctx context.Context, invoiceID string) ([]invoices.Reminder, error)
@@ -107,6 +113,9 @@ type Deps struct {
 	Company   companyReader
 	Shop      shopReader
 	Layouts   layoutLister
+	// Senders are the shop's sender identities; nil sends everything as
+	// the company profile.
+	Senders senderReader
 	// Workflows give invoices their payment text; nil prints the
 	// standard workflow's.
 	Workflows workflowLister
@@ -197,19 +206,28 @@ func (s *Service) orderDocument(ctx context.Context, id string) (documents.Docum
 	if err != nil {
 		return documents.Document{}, err
 	}
-	sender, err := s.sender(ctx)
-	if err != nil {
-		return documents.Document{}, err
-	}
 	shop, err := s.d.Shop.Execute(ctx)
 	if err != nil {
 		return documents.Document{}, err
 	}
 	lang := string(shop.Language)
+	var workflowID *string
 	if res.SalesOrder.CustomerID != nil {
-		if c, err := s.d.Customers.Execute(ctx, *res.SalesOrder.CustomerID); err == nil && c.Invoicing.Language != "" {
-			lang = c.Invoicing.Language
+		if c, err := s.d.Customers.Execute(ctx, *res.SalesOrder.CustomerID); err == nil {
+			if c.Invoicing.Language != "" {
+				lang = c.Invoicing.Language
+			}
+			workflowID = c.Invoicing.WorkflowID
 		}
+	}
+	w, err := s.workflow(ctx, workflowID)
+	if err != nil {
+		return documents.Document{}, err
+	}
+	senderID := senders.Resolve(res.SalesOrder.SenderIdentityID, false, w.SenderIdentityID)
+	sender, err := s.senderAs(ctx, senderID)
+	if err != nil {
+		return documents.Document{}, err
 	}
 	codes, err := s.d.VATCodes.Execute(ctx)
 	if err != nil {
@@ -219,7 +237,9 @@ func (s *Service) orderDocument(ctx context.Context, id string) (documents.Docum
 	for _, c := range codes {
 		rates = append(rates, c.RateBasisPoints)
 	}
-	return documents.FromOrder(res.SalesOrder, res.LineItems, rates, lang, sender), nil
+	d := documents.FromOrder(res.SalesOrder, res.LineItems, rates, lang, sender)
+	d.SenderIdentityID = senderID
+	return d, nil
 }
 
 // SendQuote emails a final quote with its PDF.
@@ -304,15 +324,14 @@ func (s *Service) invoiceDocument(ctx context.Context, id string) (documents.Doc
 		// Its own paper is the original, made elsewhere.
 		return documents.Document{}, invoices.ErrExternalNotHere
 	}
-	sender, err := s.sender(ctx)
-	if err != nil {
-		return documents.Document{}, err
-	}
 	w, err := s.workflow(ctx, inv.WorkflowID)
 	if err != nil {
 		return documents.Document{}, err
 	}
-	d := documents.FromInvoice(*inv, sender)
+	d, err := s.invoiceAsPrinted(ctx, *inv, w)
+	if err != nil {
+		return documents.Document{}, err
+	}
 	if _, err := s.withPaymentText(ctx, &d, *inv, w); err != nil {
 		return documents.Document{}, err
 	}
@@ -324,7 +343,12 @@ func (s *Service) quoteDocument(ctx context.Context, id string) (documents.Docum
 	if err != nil {
 		return documents.Document{}, err
 	}
-	sender, err := s.sender(ctx)
+	w, err := s.quoteWorkflow(ctx, q)
+	if err != nil {
+		return documents.Document{}, err
+	}
+	senderID := senders.Resolve(q.SenderIdentityID, !q.IsDraft(), w.SenderIdentityID)
+	sender, err := s.senderAs(ctx, senderID)
 	if err != nil {
 		return documents.Document{}, err
 	}
@@ -354,7 +378,7 @@ func (s *Service) quoteDocument(ctx context.Context, id string) (documents.Docum
 		}
 	}
 	d := documents.FromQuote(*q, lines, to, lang, sender)
-	d.RecipientEmail = email
+	d.RecipientEmail, d.SenderIdentityID = email, senderID
 	if q.Answer == quotes.Accepted {
 		o, err := s.quoteOnline(ctx, id)
 		if err != nil {
@@ -436,12 +460,53 @@ func recipient(c customersDomain.Customer) documents.Party {
 	return documents.Party{Name: name, Lines: lines}
 }
 
-func (s *Service) sender(ctx context.Context) (documents.Sender, error) {
-	p, err := s.d.Company.Execute(ctx)
+// senderAs is the shop as printed when it sends as sender identity id;
+// nil is the company profile.
+func (s *Service) senderAs(ctx context.Context, id *string) (documents.Sender, error) {
+	p, identity, err := s.companyAs(ctx, id)
 	if err != nil {
 		return documents.Sender{}, err
 	}
-	return documents.SenderFrom(*p), nil
+	return documents.SenderAs(p, identity), nil
+}
+
+// companyAs is the company profile with sender identity id's details
+// over it (as the e-invoice names the seller), and the identity; nil id
+// is the company profile alone.
+func (s *Service) companyAs(ctx context.Context, id *string) (settingsDomain.CompanyProfile, *senders.Identity, error) {
+	p, err := s.d.Company.Execute(ctx)
+	if err != nil {
+		return settingsDomain.CompanyProfile{}, nil, err
+	}
+	if id == nil || *id == "" || s.d.Senders == nil {
+		return *p, nil, nil
+	}
+	identity, err := s.d.Senders.Get(ctx, *id)
+	if err != nil {
+		return settingsDomain.CompanyProfile{}, nil, err
+	}
+	return identity.Over(*p), identity, nil
+}
+
+// invoiceAsPrinted is an invoice as printed, from the sender identity it
+// goes out as: its own, else (a draft) its workflow w's.
+func (s *Service) invoiceAsPrinted(ctx context.Context, inv invoices.Invoice, w workflows.Workflow) (documents.Document, error) {
+	senderID := senders.Resolve(inv.SenderIdentityID, inv.SenderFixed(), w.SenderIdentityID)
+	sender, err := s.senderAs(ctx, senderID)
+	if err != nil {
+		return documents.Document{}, err
+	}
+	d := documents.FromInvoice(inv, sender)
+	d.SenderIdentityID = senderID
+	return d, nil
+}
+
+// fromSender has the email go out as the document's sender: its name,
+// its address where the connection may send from it (else as Reply-To),
+// and where answers go.
+func fromSender(msg messaging.Message, sender documents.Sender) messaging.Message {
+	msg.FromName, msg.FromAddress, msg.ReplyTo = sender.Name, sender.Email, sender.ReplyTo
+	return msg
 }
 
 // layoutKind is the type whose layout a document prints in; a credit note
@@ -461,7 +526,12 @@ func (s *Service) render(ctx context.Context, d documents.Document) (*File, erro
 	if err != nil {
 		return nil, err
 	}
-	data, err := s.d.Renderer.Render(d, layouts.Choose(all, d.LayoutID, layoutKind(d.Kind)))
+	l := layouts.Choose(all, d.LayoutID, layoutKind(d.Kind))
+	if d.Sender.Logo != nil {
+		// A sender identity's own logo prints in its layout's place.
+		l.Logo = &layouts.Logo{ContentType: d.Sender.Logo.ContentType, Data: d.Sender.Logo.Data}
+	}
+	data, err := s.d.Renderer.Render(d, l)
 	if err != nil {
 		return nil, err
 	}
@@ -474,7 +544,7 @@ func (s *Service) send(ctx context.Context, d documents.Document, msg messaging.
 		return err
 	}
 	msg.Attachments = []messaging.Attachment{{Filename: f.Name, ContentType: "application/pdf", Data: f.Data}}
-	return s.d.Mailer.Send(ctx, msg)
+	return s.d.Mailer.Send(ctx, fromSender(msg, d.Sender))
 }
 
 func (s *Service) record(ctx context.Context, action events.ActionType, id, number string) error {

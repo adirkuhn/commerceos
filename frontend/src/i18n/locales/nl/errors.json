@@ -868,5 +868,21 @@
   "LEDGER_ROLE_ACCOUNT_UNKNOWN": "De gekozen rekening staat niet in het rekeningschema.",
   "LEDGER_ROLE_ACCOUNT_HAS_ROLE": "De gekozen rekening heeft al een ander gebruik. Kies een vrije rekening.",
   "LEDGER_ROLE_ACCOUNT_TYPE": "Dit gebruik vraagt om een resultatenrekening, of een balansrekening, en de gekozen rekening is de andere soort.",
-  "LEDGER_ROLE_IN_USE": "De rekening met dit gebruik heeft al boekingen, dus het gebruik blijft daar."
+  "LEDGER_ROLE_IN_USE": "De rekening met dit gebruik heeft al boekingen, dus het gebruik blijft daar.",
+  "SENDER_IDENTITY_NOT_FOUND": "Die afzender is niet gevonden.",
+  "SENDER_IDENTITY_NAME_REQUIRED": "Geef de afzender een handelsnaam.",
+  "SENDER_IDENTITY_NAME_TOO_LONG": "Een handelsnaam mag hoogstens 120 tekens lang zijn.",
+  "SENDER_IDENTITY_NAME_TAKEN": "Een andere afzender in gebruik heeft al deze handelsnaam.",
+  "SENDER_IDENTITY_FIELD_TOO_LONG": "Elk gegeven mag hoogstens 200 tekens lang zijn.",
+  "SENDER_IDENTITY_INVALID_EMAIL": "Vul alleen een e-mailadres in, zoals naam@example.com.",
+  "SENDER_IDENTITY_INVALID_IBAN": "Dat IBAN is niet geldig.",
+  "SENDER_IDENTITY_INVALID_BIC": "Een BIC heeft 8 of 11 letters en cijfers.",
+  "SENDER_IDENTITY_BANK_WITHOUT_IBAN": "Een BIC of rekeninghouder hoort bij een IBAN. Vul het IBAN in, of laat alle drie leeg voor de rekening van het bedrijf.",
+  "SENDER_IDENTITY_INVALID_VAT_NUMBER": "Een btw-nummer begint met een landcode van 2 letters, gevolgd door 2 tot 13 letters of cijfers.",
+  "SENDER_IDENTITY_INVALID_COUNTRY": "Kies het land met zijn code van 2 letters.",
+  "SENDER_IDENTITY_INVALID_WEBSITE": "De website moet een webadres zijn, zoals example.com.",
+  "SENDER_IDENTITY_INVALID_LOGO": "Een logo is een PNG- of JPEG-afbeelding.",
+  "SENDER_IDENTITY_LOGO_TOO_LARGE": "Een logo mag hoogstens 512 KB groot zijn.",
+  "SENDER_IDENTITY_ARCHIVED": "Deze afzender is gearchiveerd. Zet hem terug voordat je hem kiest.",
+  "SENDER_IDENTITY_FIXED": "Dit document is al verstuurd en houdt de afzender waarmee het is verstuurd."
 }

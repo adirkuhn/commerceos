@@ -11,6 +11,7 @@ import (
 	appinventory "github.com/adirkuhn/commerceos/application/inventory"
 	appoms "github.com/adirkuhn/commerceos/application/oms"
 	apppms "github.com/adirkuhn/commerceos/application/pms"
+	appsenders "github.com/adirkuhn/commerceos/application/senders"
 	apptax "github.com/adirkuhn/commerceos/application/tax"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/outbox"
@@ -146,6 +147,7 @@ type Handler struct {
 	documents orderDocumentsUC
 	orderBulk orderBulkUC
 	layout    orderLayoutUC
+	sender    orderSenderUC
 }
 
 func NewHandler(
@@ -331,6 +333,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 	).WithOrigins(appintegrations.NewListSalesOrderOriginsUseCase(db, repositories.NewSalesOrderOriginRepo(db))).WithEditSalesOrder(appoms.NewEditSalesOrderUseCase(db, salesOrderRepo, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), lineItemRepo, linkRepo, skuRepo, allocateStock, recordMovement,
 		pickingSessionRepo, packingSessionRepo, outboxRepo)).WithDrafts(appoms.NewOrderDraftsUseCase(db, repositories.NewOrderDraftRepo(db))).
 		WithDocuments(documents).
-		WithLayout(appoms.NewSetOrderLayoutUseCase(db, salesOrderRepo, outboxRepo))
+		WithLayout(appoms.NewSetOrderLayoutUseCase(db, salesOrderRepo, outboxRepo)).
+		WithSender(appoms.NewSetOrderSenderUseCase(db, salesOrderRepo, outboxRepo, appsenders.NewChecker(repositories.NewSenderIdentityRepo(db))))
 	genoms.RegisterHandlers(rg, h)
 }

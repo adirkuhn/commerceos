@@ -32,6 +32,12 @@ type Message struct {
 	Body     string
 	// Attachments go with an email, such as an invoice's PDF.
 	Attachments []Attachment
+	// FromName, FromAddress and ReplyTo say who an email is from, such as
+	// one of the shop's sender identities; empty sends as the connection
+	// does (see SenderHeaders).
+	FromName    string
+	FromAddress string
+	ReplyTo     string
 }
 
 // Attachment is a file sent with an email.

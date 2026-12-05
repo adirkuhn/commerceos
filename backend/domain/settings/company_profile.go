@@ -150,6 +150,27 @@ func (p *CompanyProfile) validate() error {
 	return nil
 }
 
+// NormalizeVATNumber writes a VAT number as stored: upper case, without
+// spaces, dots or dashes.
+func NormalizeVATNumber(s string) string { return strings.ToUpper(separators.Replace(s)) }
+
+// ValidVATNumber: a 2-letter country prefix and 2-13 letters or digits
+// (a normalized number).
+func ValidVATNumber(s string) bool { return vatPattern.MatchString(s) }
+
+// ValidCountry: a 2-letter ISO 3166 code in upper case.
+func ValidCountry(s string) bool { return countryPattern.MatchString(s) }
+
+// ValidEmail: a bare address ("a@b.c").
+func ValidEmail(s string) bool { return isPlainEmail(s) }
+
+// WebAddress is s with https:// in front when typed without a scheme,
+// and whether that is a web address.
+func WebAddress(s string) (string, bool) {
+	s = withScheme(strings.TrimSpace(s))
+	return s, s == "" || isWebAddress(s)
+}
+
 // withScheme puts https:// in front of an address typed without one
 // ("example.com").
 func withScheme(s string) string {

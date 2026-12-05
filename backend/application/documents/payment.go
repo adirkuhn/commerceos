@@ -63,12 +63,11 @@ func (s *Service) DraftPayment(ctx context.Context, inv invoices.Invoice) (*Paym
 }
 
 func (s *Service) payment(ctx context.Context, inv invoices.Invoice) (*Payment, error) {
-	sender, err := s.sender(ctx)
+	w, err := s.workflow(ctx, inv.WorkflowID)
 	if err != nil {
 		return nil, err
 	}
-	d := documents.FromInvoice(inv, sender)
-	w, err := s.workflow(ctx, inv.WorkflowID)
+	d, err := s.invoiceAsPrinted(ctx, inv, w)
 	if err != nil {
 		return nil, err
 	}
@@ -83,15 +82,14 @@ func (s *Service) payment(ctx context.Context, inv invoices.Invoice) (*Payment, 
 // PaymentText is an issued invoice's payment text as printed, filled in
 // from its workflow: what the invoice keeps when it is issued.
 func (s *Service) PaymentText(ctx context.Context, inv invoices.Invoice) (string, error) {
-	sender, err := s.sender(ctx)
-	if err != nil {
-		return "", fmt.Errorf("paymentText: %w", err)
-	}
 	w, err := s.workflow(ctx, inv.WorkflowID)
 	if err != nil {
 		return "", fmt.Errorf("paymentText: %w", err)
 	}
-	d := documents.FromInvoice(inv, sender)
+	d, err := s.invoiceAsPrinted(ctx, inv, w)
+	if err != nil {
+		return "", fmt.Errorf("paymentText: %w", err)
+	}
 	if _, err := s.withPaymentText(ctx, &d, inv, w); err != nil {
 		return "", fmt.Errorf("paymentText: %w", err)
 	}

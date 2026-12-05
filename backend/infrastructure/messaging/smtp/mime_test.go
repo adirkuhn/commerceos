@@ -71,3 +71,24 @@ func TestBuildMessage_withAttachment(t *testing.T) {
 	_, err = r.NextPart()
 	assert.ErrorIs(t, err, io.EOF)
 }
+
+func TestBuildMessage_senderIdentity(t *testing.T) {
+	raw := buildMessage("shop@example.com", messaging.Message{To: "jan@example.com", Subject: "Invoice",
+		FromName: "Example Outlet", FromAddress: "outlet@example.org"}, "b1")
+
+	m, err := mail.ReadMessage(bytes.NewReader(raw))
+	require.NoError(t, err)
+	from, err := mail.ParseAddress(m.Header.Get("From"))
+	require.NoError(t, err)
+	assert.Equal(t, "Example Outlet", from.Name)
+	assert.Equal(t, "shop@example.com", from.Address, "another domain is not sent from")
+	assert.Equal(t, "outlet@example.org", m.Header.Get("Reply-To"))
+}
+
+func TestBuildMessage_noReplyToWithoutSender(t *testing.T) {
+	raw := buildMessage("shop@example.com", messaging.Message{To: "jan@example.com", Subject: "Invoice"}, "b1")
+
+	m, err := mail.ReadMessage(bytes.NewReader(raw))
+	require.NoError(t, err)
+	assert.Empty(t, m.Header.Get("Reply-To"))
+}

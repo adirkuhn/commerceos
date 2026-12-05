@@ -10,6 +10,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/quotes"
+	"github.com/adirkuhn/commerceos/domain/senders"
 	"github.com/adirkuhn/commerceos/domain/settings"
 )
 
@@ -47,6 +48,17 @@ type Sender struct {
 	BankAccountName   string
 	// SmallBusinessScheme: no VAT is charged (Dutch KOR).
 	SmallBusinessScheme bool
+	// ReplyTo is where answers to its emails go, when not to Email.
+	ReplyTo string
+	// Logo, when set, prints in place of the layout's: a sender
+	// identity's own.
+	Logo *Logo
+}
+
+// Logo is a PNG or JPEG image.
+type Logo struct {
+	ContentType string
+	Data        []byte
 }
 
 type Line struct {
@@ -106,6 +118,9 @@ type Document struct {
 	// Signatures close a signed quote on a page of their own: who signed,
 	// when and from where.
 	Signatures []Signature
+	// SenderIdentityID is the sender identity it goes out as (Sender);
+	// nil is the company profile.
+	SenderIdentityID *string
 }
 
 // Signature is a signature printed on a signed document.
@@ -133,6 +148,21 @@ func SenderFrom(p settings.CompanyProfile) Sender {
 		LegalName: p.LegalName, Email: p.Email, Phone: p.Phone, Website: p.Website, ChamberOfCommerce: p.ChamberOfCommerce,
 		IBAN: p.IBAN, BIC: p.BIC, BankAccountName: p.BankAccountName, SmallBusinessScheme: p.SmallBusinessScheme,
 	}
+}
+
+// SenderAs is the shop as printed when it sends as identity id: the
+// company profile with the identity's own details over it (nil id: the
+// company profile alone).
+func SenderAs(p settings.CompanyProfile, id *senders.Identity) Sender {
+	if id == nil {
+		return SenderFrom(p)
+	}
+	s := SenderFrom(id.Over(p))
+	s.ReplyTo = id.ReplyTo
+	if id.Logo != nil {
+		s.Logo = &Logo{ContentType: id.Logo.ContentType, Data: id.Logo.Data}
+	}
+	return s
 }
 
 // FromInvoice is an invoice or credit note as printed.

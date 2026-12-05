@@ -249,6 +249,29 @@ paths:
         '422':
           $ref: '#/components/responses/Error'
 
+  /sales-orders/{id}/sender-identity:
+    put:
+      operationId: setSalesOrderSenderIdentity
+      summary: Pick the sender identity the order confirmation goes out as, at any status
+      description: null follows its workflow's (its customer's, else the shop's default). 422 SENDER_IDENTITY_NOT_FOUND or SENDER_IDENTITY_ARCHIVED.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sender_identity_id]
+              properties:
+                sender_identity_id: { type: string, format: uuid, nullable: true }
+      responses:
+        '204': { description: set }
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+
   /sales-orders/{id}/send:
     post:
       operationId: sendSalesOrder
@@ -1394,6 +1417,7 @@ components:
         customer_note: { type: string }
         customer_reference: { type: string, maxLength: 200, description: "The customer's own reference, such as their PO number." }
         layout_id: { type: string, nullable: true, description: The layout its confirmation prints in; null for the shop's default. }
+        sender_identity_id: { type: string, nullable: true, description: "The sender identity its confirmation goes out as; null follows its workflow's." }
         currency_code: { type: string }
         discount_total_minor_units: { type: integer, format: int64 }
         shipping_total_minor_units: { type: integer, format: int64 }

@@ -123,6 +123,11 @@ type Invoice struct {
 	// WorkflowID is the workflow it follows (its number series and
 	// payment text); nil is the shop's default.
 	WorkflowID *string
+	// SenderIdentityID is the sender identity it goes out as
+	// (domain/senders). On a draft nil follows its workflow's; issuing
+	// fixes the one it goes out with (SenderFixed), and nil then is the
+	// company profile.
+	SenderIdentityID *string
 	// PaymentText is the payment text as issued (FixPaymentText), so a
 	// later change to the workflow leaves the invoice as sent. "" for a
 	// draft, a credit note, and invoices issued before it was kept: their

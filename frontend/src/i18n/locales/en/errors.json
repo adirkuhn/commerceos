@@ -868,5 +868,21 @@
   "LEDGER_ROLE_ACCOUNT_UNKNOWN": "The account you picked is not in the chart of accounts.",
   "LEDGER_ROLE_ACCOUNT_HAS_ROLE": "The account you picked already has another use. Pick a free account.",
   "LEDGER_ROLE_ACCOUNT_TYPE": "This use needs a profit and loss account, or a balance sheet account, and the account you picked is the other kind.",
-  "LEDGER_ROLE_IN_USE": "The account that has this use now already has entries, so the use stays on it."
+  "LEDGER_ROLE_IN_USE": "The account that has this use now already has entries, so the use stays on it.",
+  "SENDER_IDENTITY_NOT_FOUND": "That sender identity was not found.",
+  "SENDER_IDENTITY_NAME_REQUIRED": "Give the sender identity a trading name.",
+  "SENDER_IDENTITY_NAME_TOO_LONG": "A trading name can be at most 120 characters.",
+  "SENDER_IDENTITY_NAME_TAKEN": "Another sender identity in use already has this trading name.",
+  "SENDER_IDENTITY_FIELD_TOO_LONG": "Each detail can be at most 200 characters.",
+  "SENDER_IDENTITY_INVALID_EMAIL": "Enter an email address on its own, such as name@example.com.",
+  "SENDER_IDENTITY_INVALID_IBAN": "That IBAN is not valid.",
+  "SENDER_IDENTITY_INVALID_BIC": "A BIC has 8 or 11 letters and digits.",
+  "SENDER_IDENTITY_BANK_WITHOUT_IBAN": "A BIC or account holder goes with an IBAN. Add the IBAN, or leave all three empty to use the company's account.",
+  "SENDER_IDENTITY_INVALID_VAT_NUMBER": "A VAT number starts with a 2-letter country code, followed by 2 to 13 letters or digits.",
+  "SENDER_IDENTITY_INVALID_COUNTRY": "Pick the country by its 2-letter code.",
+  "SENDER_IDENTITY_INVALID_WEBSITE": "The website must be a web address, such as example.com.",
+  "SENDER_IDENTITY_INVALID_LOGO": "A logo is a PNG or JPEG image.",
+  "SENDER_IDENTITY_LOGO_TOO_LARGE": "A logo can be at most 512 KB.",
+  "SENDER_IDENTITY_ARCHIVED": "This sender identity is archived. Restore it before you pick it.",
+  "SENDER_IDENTITY_FIXED": "This document has gone out, so it keeps the sender it went out with."
 }

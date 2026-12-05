@@ -42,6 +42,7 @@ type invoiceModel struct {
 	LayoutID         *string `gorm:"type:uuid"`
 	RecurringID      *string `gorm:"column:recurring_invoice_id;type:uuid"`
 	WorkflowID       *string `gorm:"column:workflow_id;type:uuid"`
+	SenderIdentityID *string `gorm:"column:sender_identity_id;type:uuid"`
 	PaymentText      *string
 	External         bool
 	FileURL          *string
@@ -481,7 +482,8 @@ func invoiceToModel(inv *invoices.Invoice) invoiceModel {
 		BillToPostcode: b.Postcode, BillToCity: b.City, BillToCountry: b.Country, BillToEmail: b.Email, BillToVATNumber: b.VATNumber,
 		Reference: inv.Reference, Currency: inv.Currency, PricesIncludeTax: inv.PricesIncludeTax, Language: inv.Language,
 		IssueDate: inv.IssueDate, DueDate: inv.DueDate, PaymentTermDays: inv.PaymentTermDays, Notes: inv.Notes,
-		CreditsInvoiceID: inv.CreditsInvoiceID, LayoutID: inv.LayoutID, RecurringID: inv.RecurringID, WorkflowID: inv.WorkflowID, CreatedAt: inv.CreatedAt, UpdatedAt: inv.UpdatedAt,
+		CreditsInvoiceID: inv.CreditsInvoiceID, LayoutID: inv.LayoutID, RecurringID: inv.RecurringID, WorkflowID: inv.WorkflowID, SenderIdentityID: inv.SenderIdentityID,
+		CreatedAt: inv.CreatedAt, UpdatedAt: inv.UpdatedAt,
 	}
 }
 
@@ -510,7 +512,8 @@ func invoiceFromModel(m invoiceModel, lines []invoices.Line) invoices.Invoice {
 		},
 		Reference: m.Reference, Currency: m.Currency, PricesIncludeTax: m.PricesIncludeTax, Language: m.Language,
 		IssueDate: utcDate(m.IssueDate), DueDate: utcDate(m.DueDate), PaymentTermDays: m.PaymentTermDays, Notes: m.Notes,
-		Lines: lines, CreditsInvoiceID: m.CreditsInvoiceID, LayoutID: m.LayoutID, RecurringID: m.RecurringID, WorkflowID: m.WorkflowID, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
+		Lines: lines, CreditsInvoiceID: m.CreditsInvoiceID, LayoutID: m.LayoutID, RecurringID: m.RecurringID, WorkflowID: m.WorkflowID,
+		SenderIdentityID: m.SenderIdentityID, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
 	}
 }
 
@@ -534,6 +537,9 @@ func invoiceConstraintError(op string, err error) error {
 		return invoices.ErrNumberTaken
 	}
 	if e := layoutPickError("invoices", err); e != nil {
+		return e
+	}
+	if e := senderPickError("invoices", err); e != nil {
 		return e
 	}
 	return fmt.Errorf("invoiceRepo.%s: %w", op, err)

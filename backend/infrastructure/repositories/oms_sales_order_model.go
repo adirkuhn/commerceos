@@ -46,6 +46,7 @@ type salesOrderModel struct {
 	CustomerNote      string
 	CustomerReference string
 	LayoutID          *string `gorm:"column:layout_id"`
+	SenderIdentityID  *string `gorm:"column:sender_identity_id"`
 
 	CurrencyCode            string `gorm:"not null;default:'USD'"`
 	DiscountTotalMinorUnits int64  `gorm:"not null;default:0"`
@@ -97,7 +98,7 @@ func salesOrderModelFromDomain(o *omsDomain.SalesOrder) salesOrderModel {
 		ShippingFirstName: sFirst, ShippingLastName: sLast, ShippingCompany: sCompany,
 		ShippingAddress1: sAddr1, ShippingAddress2: sAddr2, ShippingCity: sCity, ShippingState: sState,
 		ShippingPostcode: sPostcode, ShippingCountry: sCountry, ShippingPhone: sPhone,
-		CustomerNote: o.CustomerNote, CustomerReference: o.CustomerReference, LayoutID: o.LayoutID, CurrencyCode: o.CurrencyCode,
+		CustomerNote: o.CustomerNote, CustomerReference: o.CustomerReference, LayoutID: o.LayoutID, SenderIdentityID: o.SenderIdentityID, CurrencyCode: o.CurrencyCode,
 		DiscountTotalMinorUnits: o.DiscountTotalMinorUnits, ShippingTotalMinorUnits: o.ShippingTotalMinorUnits,
 		FeeLabel: o.FeeLabel, FeeTotalMinorUnits: o.FeeTotalMinorUnits,
 		TaxTotalMinorUnits: o.TaxTotalMinorUnits, TotalMinorUnits: o.TotalMinorUnits,
@@ -128,7 +129,7 @@ func toSalesOrderDomain(m salesOrderModel) *omsDomain.SalesOrder {
 			Address1: m.ShippingAddress1, Address2: m.ShippingAddress2, City: m.ShippingCity, State: m.ShippingState,
 			Postcode: m.ShippingPostcode, Country: m.ShippingCountry, Phone: m.ShippingPhone,
 		},
-		CustomerNote: m.CustomerNote, CustomerReference: m.CustomerReference, LayoutID: m.LayoutID, CurrencyCode: m.CurrencyCode,
+		CustomerNote: m.CustomerNote, CustomerReference: m.CustomerReference, LayoutID: m.LayoutID, SenderIdentityID: m.SenderIdentityID, CurrencyCode: m.CurrencyCode,
 		DiscountTotalMinorUnits: m.DiscountTotalMinorUnits, ShippingTotalMinorUnits: m.ShippingTotalMinorUnits,
 		FeeLabel: m.FeeLabel, FeeTotalMinorUnits: m.FeeTotalMinorUnits,
 		TaxTotalMinorUnits: m.TaxTotalMinorUnits, TotalMinorUnits: m.TotalMinorUnits,

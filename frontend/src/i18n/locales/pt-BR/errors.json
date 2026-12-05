@@ -868,5 +868,21 @@
   "LEDGER_ROLE_ACCOUNT_UNKNOWN": "A conta escolhida não está no plano de contas.",
   "LEDGER_ROLE_ACCOUNT_HAS_ROLE": "A conta escolhida já tem outro uso. Escolha uma conta livre.",
   "LEDGER_ROLE_ACCOUNT_TYPE": "Este uso precisa de uma conta de resultado, ou de uma conta de balanço, e a conta escolhida é do outro tipo.",
-  "LEDGER_ROLE_IN_USE": "A conta com este uso já tem lançamentos, então o uso fica nela."
+  "LEDGER_ROLE_IN_USE": "A conta com este uso já tem lançamentos, então o uso fica nela.",
+  "SENDER_IDENTITY_NOT_FOUND": "Esse remetente não foi encontrado.",
+  "SENDER_IDENTITY_NAME_REQUIRED": "Dê um nome comercial ao remetente.",
+  "SENDER_IDENTITY_NAME_TOO_LONG": "Um nome comercial pode ter no máximo 120 caracteres.",
+  "SENDER_IDENTITY_NAME_TAKEN": "Outro remetente em uso já tem esse nome comercial.",
+  "SENDER_IDENTITY_FIELD_TOO_LONG": "Cada dado pode ter no máximo 200 caracteres.",
+  "SENDER_IDENTITY_INVALID_EMAIL": "Digite apenas um endereço de e-mail, como nome@example.com.",
+  "SENDER_IDENTITY_INVALID_IBAN": "Esse IBAN não é válido.",
+  "SENDER_IDENTITY_INVALID_BIC": "Um BIC tem 8 ou 11 letras e números.",
+  "SENDER_IDENTITY_BANK_WITHOUT_IBAN": "Um BIC ou titular da conta acompanha um IBAN. Informe o IBAN, ou deixe os três vazios para usar a conta da empresa.",
+  "SENDER_IDENTITY_INVALID_VAT_NUMBER": "Um número de IVA começa com o código do país de 2 letras, seguido de 2 a 13 letras ou números.",
+  "SENDER_IDENTITY_INVALID_COUNTRY": "Escolha o país pelo código de 2 letras.",
+  "SENDER_IDENTITY_INVALID_WEBSITE": "O site precisa ser um endereço web, como example.com.",
+  "SENDER_IDENTITY_INVALID_LOGO": "Um logo é uma imagem PNG ou JPEG.",
+  "SENDER_IDENTITY_LOGO_TOO_LARGE": "Um logo pode ter no máximo 512 KB.",
+  "SENDER_IDENTITY_ARCHIVED": "Este remetente está arquivado. Restaure-o antes de escolhê-lo.",
+  "SENDER_IDENTITY_FIXED": "Este documento já foi enviado e mantém o remetente com que foi enviado."
 }
