@@ -99,3 +99,27 @@ export async function api<T>(
   if (!res.ok()) throw new Error(`${init.method} ${path} -> ${res.status()} ${JSON.stringify(body)}`)
   return (body as { data: T }).data
 }
+
+// Shop-wide settings a test saves on the real backend: read them first and
+// put them back afterwards, also when the test fails. GET the path, then PUT
+// the same body (without updated_at) to restore.
+export async function keepSetting(request: APIRequestContext, path: string): Promise<() => Promise<void>> {
+  const saved = await api<Record<string, unknown>>(request, mintToken(), path, { method: 'GET' })
+  return async () => {
+    const { updated_at: _ignored, ...input } = saved
+    await api(request, mintToken(), path, { method: 'PUT', body: input })
+  }
+}
+
+// The shop's module switches, put back one by one afterwards.
+export async function keepModules(request: APIRequestContext): Promise<() => Promise<void>> {
+  const saved = await api<{ id: string; enabled: boolean }[]>(request, mintToken(), '/settings/modules', { method: 'GET' })
+  return async () => {
+    const now = await api<{ id: string; enabled: boolean }[]>(request, mintToken(), '/settings/modules', { method: 'GET' })
+    // Turn on first, then off, so a module's dependencies are on when it is.
+    const changed = saved.filter(m => now.find(n => n.id === m.id)?.enabled !== m.enabled)
+    for (const m of [...changed.filter(m => m.enabled), ...changed.filter(m => !m.enabled).reverse()]) {
+      await api(request, mintToken(), `/settings/modules/${m.id}`, { method: 'PUT', body: { enabled: m.enabled } })
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import { test, expect, api, mintToken, API_BASE_URL } from './fixtures'
+import { test, expect, api, mintToken, API_BASE_URL, keepModules } from './fixtures'
 
 // Settings > Modules: turning Marketing off takes its pages out of the
 // menu, its page URLs show not-found and its API answers 404; turning it
@@ -6,14 +6,14 @@ import { test, expect, api, mintToken, API_BASE_URL } from './fixtures'
 test.describe('modules', () => {
   // Both tests switch modules of the one shop: never at the same time.
   test.describe.configure({ mode: 'serial' })
+  let restore: () => Promise<void> = async () => undefined
   test.beforeEach(async ({ request }) => {
+    restore = await keepModules(request)
     await api(request, mintToken(), '/settings/modules/sales', { method: 'PUT', body: { enabled: true } })
     await api(request, mintToken(), '/settings/modules/marketing', { method: 'PUT', body: { enabled: true } })
   })
-  test.afterEach(async ({ request }) => {
-    await api(request, mintToken(), '/settings/modules/sales', { method: 'PUT', body: { enabled: true } })
-    await api(request, mintToken(), '/settings/modules/marketing', { method: 'PUT', body: { enabled: true } })
-  })
+  // Back to the switches the shop had before the test, whatever happened.
+  test.afterEach(async () => restore())
 
   test('turns Marketing off and on again', async ({ page, request }) => {
     await page.setViewportSize({ width: 1440, height: 900 })

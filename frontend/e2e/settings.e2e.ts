@@ -1,4 +1,4 @@
-import { test, expect, API_BASE_URL } from './fixtures'
+import { test, expect, API_BASE_URL, keepSetting } from './fixtures'
 
 // Company profile and notification preferences against the real backend.
 // Needs a backend built from this commit or later (older builds have no
@@ -6,6 +6,16 @@ import { test, expect, API_BASE_URL } from './fixtures'
 test.beforeEach(async ({ request, token }) => {
   const res = await request.get(`${API_BASE_URL}/settings/company-profile`, { headers: { Authorization: `Bearer ${token}` } })
   test.skip(res.status() === 404, 'backend predates the company-profile API -- rebuild the local stack (docker compose build backend scheduler)')
+})
+
+// The tests save the shop's real company profile and notification settings:
+// put both back as they were, also when a test fails.
+let restore: (() => Promise<void>)[] = []
+test.beforeEach(async ({ request }) => {
+  restore = [await keepSetting(request, '/settings/company-profile'), await keepSetting(request, '/settings/notification-preferences')]
+})
+test.afterEach(async () => {
+  for (const put of restore.splice(0)) await put()
 })
 
 test('company profile: save, reload, and it is still there', async ({ page }) => {
