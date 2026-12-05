@@ -46,3 +46,9 @@ docker-compose.override.yml
 # --- Deploy (server-side state, see deploy/prod/deploy.sh) ---
 deploy/prod/.deploy.lock
 deploy/prod/.deploy-history
+
+# --- Local tool state and build caches ---
+.claude/
+.impeccable/
+*.tsbuildinfo
+__pycache__/

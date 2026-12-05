@@ -1,0 +1,17 @@
+# Public example IBANs and placeholder free-mail addresses that may appear in
+# tests and docs. One per line; spaces in IBANs are ignored.
+NL91ABNA0417164300
+ann@gmail.com
+shop@gmail.com
+someone@outlook.com
+NL20INGB0001234567
+NL02ABNA0123456789
+NL44RABO0123456789
+DE89370400440532013000
+PT50000201231234567890154
+GB82WEST12345698765432
+GB29NWBK60161331926819
+GB33BUKB20201555555555
+# ISO 11649 example creditor reference (the IBAN pattern also matches RF references)
+RF18539007547034
+someone.real@hotmail.com
