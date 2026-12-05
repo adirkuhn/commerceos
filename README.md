@@ -67,6 +67,20 @@ cd storefront && npm ci && npm run i18n:check && npx vitest run && npm run build
 scripts/privacy-check.sh
 ```
 
+### End-to-end tests on a throwaway shop
+
+Most e2e specs read the local dev shop (`E2E_TENANT_ID`) and put back what they change. Specs that post to the books, which can't be undone, run in a throwaway test shop instead, for example `bookkeeping-flow.e2e.ts`, which runs a whole year on screen: chart of accounts, invoice, purchase, bank import and matching, stock in the books, VAT return, year close and reports.
+
+- `backend/cmd/e2etenant create` makes the shop: a settings row marked `is_test`. Only the database owner can set that flag (a trigger refuses any other session), so the API can never make or unmark a test shop.
+- `backend/cmd/purgetenant <tenant-id>` deletes every row of a test shop in every table with a `tenant_id` column, its outbox messages and its stored files. It refuses any shop not marked `is_test`. `-dry-run` only counts.
+- Both read the owner's connection string from `OWNER_DB_DSN` and run inside the backend container, where the stored files live. Playwright calls them through `docker exec` (`frontend/e2e/test-shop.ts`), builds the connection string from the repo `.env` (`POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`) unless `E2E_OWNER_DSN` is set, and purges the shop after the spec, also when it fails. A global teardown sweeps any shop a crashed run left behind.
+
+```bash
+export E2E_JWT_SECRET="$(docker exec commerceos-backend-1 printenv JWT_SECRET)"
+export E2E_TENANT_ID=<the dev shop id>   # the shared fixtures need it; this spec does not touch it
+cd frontend && npx playwright test bookkeeping-flow --workers=1
+```
+
 ## Moneybird importer
 
 CommerceOS can import an existing administration from Moneybird (Settings ▸ Data & import). CommerceOS is not affiliated with, endorsed by or connected to Moneybird B.V.; the importer only reads data from an administration the user connects with their own API token.

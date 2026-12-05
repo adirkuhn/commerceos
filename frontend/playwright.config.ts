@@ -14,6 +14,8 @@ export const API_BASE_URL = process.env.E2E_API_BASE_URL ?? 'https://api-commerc
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.e2e.ts',
+  // Purges any throwaway test shop a run left behind (e2e/test-shop.ts).
+  globalTeardown: './e2e/global-teardown.ts',
   timeout: 30_000,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,

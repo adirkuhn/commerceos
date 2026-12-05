@@ -10,8 +10,6 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 	ginmiddleware "github.com/oapi-codegen/gin-middleware"
 
-	"github.com/minio/minio-go/v7"
-	"github.com/minio/minio-go/v7/pkg/credentials"
 
 	genassets "github.com/adirkuhn/commerceos/api/assets"
 	genbank "github.com/adirkuhn/commerceos/api/bank"
@@ -153,25 +151,11 @@ import (
 const quoteAnswerRequests = 30
 
 func buildFileStorage(cfg config.Config) pmsDomain.FileStorage {
-	switch cfg.StorageDriver {
-	case "s3":
-		if cfg.S3Endpoint == "" || cfg.S3AccessKeyID == "" || cfg.S3SecretAccessKey == "" || cfg.S3Bucket == "" || cfg.S3PublicBaseURL == "" {
-			log.Fatalf("storage: STORAGE_DRIVER=s3 requires S3_ENDPOINT, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, S3_BUCKET, S3_PUBLIC_BASE_URL")
-		}
-		client, err := minio.New(cfg.S3Endpoint, &minio.Options{
-			Creds:  credentials.NewStaticV4(cfg.S3AccessKeyID, cfg.S3SecretAccessKey, ""),
-			Secure: cfg.S3UseSSL,
-		})
-		if err != nil {
-			log.Fatalf("storage: minio client: %v", err)
-		}
-		return storage.NewS3Storage(client, cfg.S3Bucket, cfg.S3PublicBaseURL)
-	case "local":
-		return storage.NewLocalStorage(cfg.MediaUploadDir, cfg.PublicAPIBaseURL+"/api/v1/uploads")
-	default:
-		log.Fatalf("storage: unknown STORAGE_DRIVER %q (want \"local\" or \"s3\")", cfg.StorageDriver)
-		return nil
+	s, err := storage.FromConfig(cfg)
+	if err != nil {
+		log.Fatalf("%v", err)
 	}
+	return s
 }
 
 func main() {

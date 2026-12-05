@@ -18,10 +18,10 @@ function b64url(value: object): string {
 }
 
 // Same shape lm2 issues (backend/infrastructure/middleware/auth.go Claims).
-export function mintToken(role = 'customer_owner'): string {
+export function mintToken(role = 'customer_owner', tenantId = TENANT_ID): string {
   const now = Math.floor(Date.now() / 1000)
   const header = b64url({ alg: 'HS256', typ: 'JWT' })
-  const payload = b64url({ user_id: randomUUID(), tenant_id: TENANT_ID, role, iat: now, exp: now + 3600 })
+  const payload = b64url({ user_id: randomUUID(), tenant_id: tenantId, role, iat: now, exp: now + 3600 })
   const signature = createHmac('sha256', SECRET).update(`${header}.${payload}`).digest('base64url')
   return `${header}.${payload}.${signature}`
 }
