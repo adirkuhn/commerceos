@@ -109,14 +109,13 @@ test.describe('vat returns', () => {
 
     await page.getByRole('button', { name: 'One-stop shop (OSS)' }).click()
     await expect(page.getByText(/Nearing the €10,000 threshold/)).toBeVisible()
-    await page.getByLabel('Registered for the one-stop shop (OSS)').click()
-    await expect(page.getByLabel('Registered for the one-stop shop (OSS)')).toBeChecked()
-    await expect(page.getByText(/charged their country's VAT/)).toBeVisible()
+    await expect(page.getByText('Not registered for the one-stop shop (OSS).')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Change in Bookkeeping settings.' })).toHaveAttribute('href', '/settings/bookkeeping')
     const quarters = page.getByRole('region', { name: 'Quarterly OSS returns' })
     await quarters.getByRole('button', { name: 'Mark as filed' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Mark as filed' }).click()
     await expect(quarters.getByText(/Filed on/)).toBeVisible()
-    expect(state).toMatchObject({ registered: true, ossFiled: true })
+    expect(state).toMatchObject({ ossFiled: true })
     await page.screenshot({ path: 'e2e-screenshots/vat-oss.png', fullPage: true })
   })
 

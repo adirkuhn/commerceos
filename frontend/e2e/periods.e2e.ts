@@ -37,6 +37,7 @@ async function standIn(page: Page) {
         { id: 'm4', start_date: '2026-04-01', end_date: '2026-04-30', frequency: 'month', status: 'open' },
         { id: 'm5', start_date: '2026-05-01', end_date: '2026-05-31', frequency: 'month', status: 'open' }],
     vat_frequency: state.frequency,
+    fiscal_year_start_month: 1,
     lock: { locked_until: '2026-03-31', vat_locked_until: '2026-03-31', first_open_date: '2026-04-01',
       ...(state.closed.length ? { years_locked_until: '2025-12-31' } : {}) },
   })
@@ -79,7 +80,7 @@ async function standIn(page: Page) {
 }
 
 test.describe('periods', () => {
-  test('closes and reopens a year, and changes the VAT return frequency', async ({ page }) => {
+  test('closes and reopens a year, and shows the VAT return frequency', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('commerceos.amounts', 'visible'))
     const state = await standIn(page)
     await page.goto('/bookkeeping/periods')
@@ -103,9 +104,9 @@ test.describe('periods', () => {
     expect(state.closed).toEqual([])
 
     const vat = page.getByRole('region', { name: 'VAT periods' })
-    await vat.getByLabel('VAT return filed').selectOption('month')
-    await expect(vat.getByRole('row')).toHaveCount(4)
-    expect(state.frequency).toBe('month')
+    await expect(vat.getByTestId('vat-frequency')).toHaveText('VAT return filed: Quarterly')
+    await expect(vat.getByRole('link', { name: /Bookkeeping settings/ })).toHaveAttribute('href', '/settings/bookkeeping')
+    await expect(vat.getByRole('row')).toHaveCount(3)
     await page.screenshot({ path: 'e2e-screenshots/periods.png', fullPage: true })
   })
 

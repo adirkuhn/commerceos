@@ -22,6 +22,7 @@ function periods(over: Partial<Periods> = {}): Periods {
       { id: 'q2', start_date: '2026-04-01', end_date: '2026-06-30', frequency: 'quarter', status: 'open' },
     ],
     vat_frequency: 'quarter',
+    fiscal_year_start_month: 1,
     lock: { locked_until: '2026-03-31', vat_locked_until: '2026-03-31', first_open_date: '2026-04-01' },
     ...over,
   }
@@ -44,7 +45,7 @@ describe('PeriodsView', () => {
     expect(within(years).getAllByRole('row')).toHaveLength(3)
     const vat = screen.getByRole('region', { name: 'VAT periods' })
     expect(within(vat).getByText('Filed')).toBeInTheDocument()
-    expect(within(vat).getByLabelText('VAT return filed')).toHaveValue('quarter')
+    expect(within(vat).getByTestId('vat-frequency')).toHaveTextContent('VAT return filed: Quarterly')
   })
 
   it('says nothing is locked yet', async () => {
@@ -103,17 +104,16 @@ describe('PeriodsView', () => {
     await waitFor(() => expect(api.reopenYear).toHaveBeenCalledWith('t', 'y25'))
   })
 
-  it('changes how often the VAT return is filed', async () => {
-    vi.mocked(api.setVATFrequency).mockResolvedValue(periods({ vat_frequency: 'month' }))
+  it('shows how often the VAT return is filed and links to the settings to change it', async () => {
     show()
-    await userEvent.selectOptions(await screen.findByLabelText('VAT return filed'), 'month')
-    await waitFor(() => expect(api.setVATFrequency).toHaveBeenCalledWith('t', 'month'))
-    expect(screen.getByLabelText('VAT return filed')).toHaveValue('month')
+    expect(await screen.findByTestId('vat-frequency')).toHaveTextContent('VAT return filed: Quarterly')
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Bookkeeping settings/ })).toHaveAttribute('href', '/settings/bookkeeping')
   })
 
   it('is read-only for readers', async () => {
     show(false)
-    expect(await screen.findByLabelText('VAT return filed')).toBeDisabled()
+    await screen.findByTestId('vat-frequency')
     expect(screen.queryByRole('button', { name: 'Close year' })).not.toBeInTheDocument()
   })
 })

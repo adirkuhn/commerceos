@@ -22,6 +22,7 @@ import { ModulesSection } from '../settings/ModulesSection'
 import { ShippingSettingsSection } from '../settings/ShippingSettingsSection'
 import { VatCodesSection } from '../bookkeeping/VatCodesSection'
 import { ChartSection } from '../bookkeeping/ChartSection'
+import { BookkeepingSettingsSection } from '../bookkeeping/settings/BookkeepingSettingsSection'
 import { DocumentLayoutsSection } from '../layouts/DocumentLayoutsSection'
 import { WorkflowsSection } from '../workflows/WorkflowsSection'
 import { EmailInSection } from '../incoming/EmailInSection'
@@ -81,6 +82,8 @@ export default function Settings() {
         {activeSection === 'workflows' && <WorkflowsSection workflowId={connectionId} />}
 
         {activeSection === 'chart' && <ChartSection />}
+
+        {activeSection === 'bookkeeping' && <BookkeepingSettingsSection />}
 
         {activeSection === 'email-in' && <EmailInSection />}
 

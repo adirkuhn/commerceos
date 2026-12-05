@@ -68,7 +68,7 @@ describe('Bookkeeping page', () => {
   it('opens the periods with close for the owner', async () => {
     vi.mocked(journalApi.getPeriods).mockResolvedValue({
       years: [{ id: 'y25', start_date: '2025-01-01', end_date: '2025-12-31', status: 'closed', closable: false, reopenable: true }],
-      vat_periods: [], vat_frequency: 'quarter', lock: { locked_until: '2025-12-31', first_open_date: '2026-01-01' },
+      vat_periods: [], vat_frequency: 'quarter', fiscal_year_start_month: 1, lock: { locked_until: '2025-12-31', first_open_date: '2026-01-01' },
     })
     const { router } = renderAt(<Bookkeeping />, '/bookkeeping')
     await userEvent.click(await screen.findByRole('button', { name: 'Periods' }))

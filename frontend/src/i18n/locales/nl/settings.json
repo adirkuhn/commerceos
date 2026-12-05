@@ -292,7 +292,10 @@
     "pricingKeywords": "opslag, marge, adviesprijs",
     "automationKeywords": "regels, triggers",
     "securityKeywords": "SSO, tweestapsverificatie, 2FA, wachtwoord, inloggen, IP",
-    "notificationsKeywords": "bel, e-mailmeldingen, ontvangers"
+    "notificationsKeywords": "bel, e-mailmeldingen, ontvangers",
+    "bookkeeping": "Boekhouding",
+    "bookkeepingText": "Gebruik van rekeningen, boekjaar, btw-aangifte, voorraad en activa",
+    "bookkeepingKeywords": "grootboekrollen, gebruik van rekeningen, debiteuren, crediteuren, te betalen btw, voorbelasting, nog uit te zoeken, resultaat, boekjaar, beginmaand, btw-frequentie, maandelijks, per kwartaal, OSS, éénloketsysteem, voorraad in de boekhouding, kostprijs omzet, vaste activa, afschrijving"
   },
   "security": {
     "open": "lm2 openen",
@@ -531,7 +534,8 @@
       "accumulated_depreciation": "Cumulatieve afschrijvingen",
       "depreciation": "Afschrijvingen",
       "disposal_result": "Boekresultaat bij verkoop"
-    }
+    },
+    "bookkeepingLink": "Gebruik van rekeningen, voorraad in de boekhouding en het boekjaar staan onder Boekhouding."
   },
   "tax": {
     "missingVat": "Geen btw voor {{products}}: deze regels staan op 0%.",
@@ -614,5 +618,85 @@
     "label": "Instellingen zoeken",
     "placeholder": "Instellingen zoeken…",
     "none": "Geen instellingen gevonden voor “{{query}}”"
+  },
+  "bookkeeping": {
+    "title": "Boekhouding",
+    "intro": "Hoe je boekhouding loopt: welke rekening elk gebruik krijgt, wanneer het boekjaar begint, hoe vaak je btw aangeeft, en voorraad en vaste activa.",
+    "loading": "Boekhoudinstellingen laden…",
+    "loadFailed": "Kon de boekhoudinstellingen niet laden",
+    "saveFailed": "Opslaan mislukt",
+    "saved": "{{what}} opgeslagen.",
+    "noChart": "Zet eerst het rekeningschema op.",
+    "noChartLink": "Naar het rekeningschema",
+    "readOnly": "Alleen eigenaren en beheerders kunnen deze instellingen wijzigen.",
+    "yearAndVat": "Boekjaar en btw",
+    "startMonth": "Boekjaar begint in",
+    "startMonthHint": "Afgesloten jaren blijven zoals ze zijn. De open jaren daarna worden opnieuw ingedeeld; het eerste kan korter zijn.",
+    "vatFrequency": "Btw-aangifte",
+    "vatFrequencyHint": "Aangegeven btw-periodes blijven; de open periodes daarna volgen de nieuwe keuze.",
+    "freq": {
+      "month": "Maandelijks",
+      "quarter": "Per kwartaal",
+      "year": "Jaarlijks"
+    },
+    "oss": "Aangemeld voor het éénloketsysteem (OSS)",
+    "ossHint": "Consumenten in andere EU-landen betalen de btw van hun eigen land zodra je de drempel passeert of je aanmeldt.",
+    "ossLink": "OSS-tarieven en aangiftes",
+    "rolesTitle": "Gebruik van rekeningen",
+    "rolesIntro": "De boekhouding boekt per gebruik op één rekening. Kies een andere vrije rekening van de juiste soort zolang de huidige nog geen boekingen heeft.",
+    "rolesMissing_one": "{{count}} gebruik heeft nog geen rekening.",
+    "rolesMissing_other": "{{count}} gebruiken hebben nog geen rekening.",
+    "group": {
+      "core": "Elk rekeningschema",
+      "stock": "Voorraad in de boekhouding",
+      "assets": "Vaste activa"
+    },
+    "missing": "Geen rekening",
+    "pickAccount": "Kies een rekening",
+    "pickFor": "Rekening voor {{role}}",
+    "use": "Deze rekening gebruiken",
+    "inUse": "Heeft boekingen, dus blijft op deze rekening.",
+    "addAssetAccounts": "Rekeningen voor vaste activa toevoegen",
+    "stockAccountsHint": "Worden toegevoegd zodra je hieronder voorraad in de boekhouding bijhoudt.",
+    "role": {
+      "debtors": "Debiteuren",
+      "creditors": "Crediteuren",
+      "vat_payable": "Te betalen btw",
+      "input_vat": "Voorbelasting",
+      "bank": "Bank",
+      "cash": "Kas",
+      "sales": "Omzet",
+      "result": "Resultaat boekjaar",
+      "suspense": "Nog uit te zoeken",
+      "stock": "Voorraad",
+      "goods_received": "Nog te ontvangen facturen",
+      "cost_of_sales": "Inkoopwaarde van de omzet",
+      "stock_differences": "Voorraadverschillen",
+      "price_differences": "Prijsverschillen inkoop",
+      "fixed_assets": "Vaste activa (aanschafwaarde)",
+      "accumulated_depreciation": "Cumulatieve afschrijvingen",
+      "depreciation": "Afschrijvingen",
+      "disposal_result": "Boekresultaat bij verkoop"
+    },
+    "roleFor": {
+      "debtors": "verkoopfacturen worden hierop geboekt",
+      "creditors": "inkopen worden hierop geboekt",
+      "vat_payable": "btw op verkopen komt hier",
+      "input_vat": "btw op inkopen komt hier",
+      "bank": "de standaard bankrekening",
+      "cash": "de standaard kas",
+      "sales": "verkoopregels zonder categorie komen hier",
+      "result": "het afsluiten van een jaar zet het resultaat hier",
+      "suspense": "wat nog niet gekoppeld is wacht hier",
+      "stock": "de waarde van de voorraad",
+      "goods_received": "ontvangen goederen wachten hier op hun factuur",
+      "cost_of_sales": "wat verkochte goederen kostten",
+      "stock_differences": "afboekingen en telverschillen",
+      "price_differences": "factuurprijs tegenover ontvangen waarde",
+      "fixed_assets": "wat vaste activa kostten",
+      "accumulated_depreciation": "wat tot nu toe is afgeschreven",
+      "depreciation": "de afschrijving van elke maand",
+      "disposal_result": "winst of verlies bij verkoop of afvoeren"
+    }
   }
 }

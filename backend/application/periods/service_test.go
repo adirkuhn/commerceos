@@ -60,6 +60,7 @@ type store struct {
 	years   []periods.Year
 	vat     []periods.VATPeriod
 	freq    periods.Frequency
+	month   int
 	first   *time.Time
 	last    *time.Time
 	pl      []periods.AccountBalance
@@ -124,6 +125,13 @@ func (s *store) Frequency(context.Context) (periods.Frequency, error) {
 	return s.freq, nil
 }
 func (s *store) SetFrequency(_ context.Context, f periods.Frequency) error { s.freq = f; return nil }
+func (s *store) StartMonth(context.Context) (int, error) {
+	if s.month == 0 {
+		return periods.DefaultStartMonth, nil
+	}
+	return s.month, nil
+}
+func (s *store) SetStartMonth(_ context.Context, m int) error { s.month = m; return nil }
 func (s *store) FirstDay(context.Context) (*time.Time, error)              { return s.first, nil }
 func (s *store) LastEntryDay(context.Context) (*time.Time, error)          { return s.last, nil }
 func (s *store) Lock(context.Context) (periods.Lock, error) {
@@ -250,6 +258,43 @@ func TestSetFrequency(t *testing.T) {
 	_, err = svc.SetFrequency(ctxAs(tenant.RoleCustomerAdmin), periods.Monthly)
 	require.NoError(t, err)
 	assert.Len(t, out.Events, 1, "no change, no event")
+}
+
+func TestSetStartMonth_laysOutTheOpenYearsAgain(t *testing.T) {
+	svc, st, out := setUp(t, "2026-05-10")
+	_, err := svc.SetStartMonth(ctxAs(tenant.RoleCustomerAdmin), 13)
+	assert.ErrorIs(t, err, periods.ErrStartMonthInvalid)
+
+	ov, err := svc.SetStartMonth(ctxAs(tenant.RoleCustomerAdmin), 7)
+	require.NoError(t, err)
+	assert.Equal(t, 7, ov.StartMonth)
+	assert.Equal(t, 7, st.month)
+	assert.Equal(t, []string{"2025-03-01..2025-06-30", "2025-07-01..2026-06-30"}, spans(ov.Years))
+	ev, err := out.Only()
+	require.NoError(t, err)
+	assert.Equal(t, "bookkeeping.fiscal_year_start.changed", ev.Subject)
+	data := ev.Payload["data"].(map[string]any)
+	assert.EqualValues(t, 7, data["start_month"])
+	assert.EqualValues(t, 1, data["previous"])
+
+	_, err = svc.SetStartMonth(ctxAs(tenant.RoleCustomerAdmin), 7)
+	require.NoError(t, err)
+	assert.Len(t, out.Events, 1, "no change, no event")
+}
+
+func TestSetStartMonth_refusedInsideAFiledVATPeriod(t *testing.T) {
+	svc, st, _ := setUp(t, "2026-05-10")
+	_, err := svc.Overview(ctxAs(tenant.RoleCustomerAdmin))
+	require.NoError(t, err)
+	filed := d("2026-04-20")
+	for i := range st.vat {
+		if st.vat[i].Start.Equal(d("2026-01-01")) {
+			st.vat[i].FiledAt = &filed
+		}
+	}
+	_, err = svc.SetStartMonth(ctxAs(tenant.RoleCustomerAdmin), 2)
+	assert.ErrorIs(t, err, periods.ErrStartSplitsVAT)
+	assert.Equal(t, 0, st.month, "nothing saved")
 }
 
 func TestClose_movesTheResultAndLocksTheYear(t *testing.T) {

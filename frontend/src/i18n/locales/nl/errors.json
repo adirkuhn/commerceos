@@ -861,5 +861,12 @@
   "MONEYBIRD_IMPORT_NOT_READABLE": "Het record kon niet worden gelezen.",
   "MONEYBIRD_IMPORT_NO_VAT_CODE": "De winkel heeft geen btw-code met dit tarief. Voeg er een toe en ga verder met de import.",
   "MONEYBIRD_IMPORT_NO_ASSET_ACCOUNT": "De grootboekrekening van het activum kwam niet mee.",
-  "MONEYBIRD_IMPORT_NO_DEPRECIATION_PLAN": "Het activum heeft geen afschrijvingsplan in Moneybird. Voeg het met de hand toe."
+  "MONEYBIRD_IMPORT_NO_DEPRECIATION_PLAN": "Het activum heeft geen afschrijvingsplan in Moneybird. Voeg het met de hand toe.",
+  "FISCAL_YEAR_START_INVALID": "Een boekjaar begint in een maand van januari tot en met december.",
+  "FISCAL_YEAR_START_SPLITS_VAT": "Een boekjaar vanaf deze maand zou beginnen midden in een btw-periode die je al hebt aangegeven. Kies een andere maand.",
+  "LEDGER_ROLE_UNKNOWN": "Dit gebruik van een rekening bestaat niet.",
+  "LEDGER_ROLE_ACCOUNT_UNKNOWN": "De gekozen rekening staat niet in het rekeningschema.",
+  "LEDGER_ROLE_ACCOUNT_HAS_ROLE": "De gekozen rekening heeft al een ander gebruik. Kies een vrije rekening.",
+  "LEDGER_ROLE_ACCOUNT_TYPE": "Dit gebruik vraagt om een resultatenrekening, of een balansrekening, en de gekozen rekening is de andere soort.",
+  "LEDGER_ROLE_IN_USE": "De rekening met dit gebruik heeft al boekingen, dus het gebruik blijft daar."
 }

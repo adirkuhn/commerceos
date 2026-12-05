@@ -128,15 +128,13 @@ describe('VatView', () => {
 })
 
 describe('OssView', () => {
-  it('shows the threshold, registers and files a quarter', async () => {
-    vi.mocked(api.setOssRegistration).mockResolvedValue(oss({ registered: true, active: true }))
+  it('shows the threshold and the registration, and files a quarter', async () => {
     vi.mocked(api.fileOssReturn).mockResolvedValue(oss().quarters[0])
     show('oss')
     expect(await screen.findByText(/Nearing the €10,000 threshold/)).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('charged Dutch VAT')
-    await userEvent.click(screen.getByLabelText('Registered for the one-stop shop (OSS)'))
-    expect(api.setOssRegistration).toHaveBeenCalledWith('t', true)
-    expect(await screen.findByText(/charged their country's VAT/)).toBeInTheDocument()
+    expect(screen.getByText('Not registered for the one-stop shop (OSS).')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Change in Bookkeeping settings.' })).toHaveAttribute('href', '/settings/bookkeeping')
 
     const quarters = screen.getByRole('region', { name: 'Quarterly OSS returns' })
     await userEvent.click(within(quarters).getByRole('button', { name: 'Mark as filed' }))
@@ -158,7 +156,6 @@ describe('OssView', () => {
   it('reads only for readers', async () => {
     show('oss', false)
     expect(await screen.findByText('19%')).toBeInTheDocument()
-    expect(screen.getByLabelText('Registered for the one-stop shop (OSS)')).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Mark as filed' })).not.toBeInTheDocument()
   })
 })

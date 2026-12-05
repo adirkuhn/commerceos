@@ -6,7 +6,8 @@ import { apiErrorText } from '../../api/apiErrorText'
 import { Money } from '../../format/amountVisibility'
 import { useDateFormat } from '../../format/DateFormatProvider'
 import { input, primary, secondary } from '../../bank/ui'
-import { exportOss, fileOssReturn, getOss, setOssRate, setOssRegistration } from './api'
+import { Link } from 'react-router-dom'
+import { exportOss, fileOssReturn, getOss, setOssRate } from './api'
 import type { Oss, OssQuarter, OssRate } from './types'
 import { ConfirmDialog } from './VatView'
 
@@ -22,25 +23,12 @@ export function OssView({ token, canPost }: { token: string; canPost: boolean })
   const { t } = useTranslation('journal')
   const [oss, setOss] = useState<Oss | null>(null)
   const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
   const [filing, setFiling] = useState<OssQuarter | null>(null)
 
   const load = useCallback(() => {
     getOss(token).then(o => { setOss(o); setError('') }).catch(e => setError(apiErrorText(e) ?? t('loadFailed')))
   }, [token, t])
   useEffect(load, [load])
-
-  async function register(on: boolean) {
-    setSaving(true)
-    try {
-      setOss(await setOssRegistration(token, on))
-      setError('')
-    } catch (e) {
-      setError(apiErrorText(e) ?? t('vat.oss.saveFailed'))
-    } finally {
-      setSaving(false)
-    }
-  }
 
   if (!oss) return error ? <p role="alert" className="px-5 py-3 text-xs text-danger">{error}</p> : null
   const share = Math.min(100, Math.round((oss.this_year.sales_minor / oss.threshold_minor) * 100))
@@ -51,11 +39,10 @@ export function OssView({ token, canPost }: { token: string; canPost: boolean })
 
       <section className="grid gap-4 md:grid-cols-2">
         <div className="rounded-xl border border-line bg-raised p-3 space-y-2">
-          <label className="flex items-center gap-2 text-xs text-ink">
-            <input type="checkbox" checked={oss.registered} disabled={!canPost || saving} onChange={e => register(e.target.checked)} />
-            {t('vat.oss.registered')}
-          </label>
-          <p className="text-2xs text-ink-4">{t('vat.oss.registeredHint')}</p>
+          <p className="text-xs text-ink">{oss.registered ? t('vat.oss.isRegistered') : t('vat.oss.notRegistered')}</p>
+          <p className="text-2xs text-ink-4">
+            {t('vat.oss.registeredHint')} <Link to="/settings/bookkeeping" className="text-accent hover:underline">{t('vat.oss.settingsLink')}</Link>
+          </p>
           <p role="status" className={clsx('text-xs font-medium', oss.active ? 'text-success' : 'text-ink-3')}>
             {oss.active ? t('vat.oss.active') : t('vat.oss.inactive')}
           </p>

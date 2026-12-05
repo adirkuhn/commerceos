@@ -5,7 +5,6 @@ import { useAuth } from '../auth/AuthContext'
 import { apiErrorText } from '../api/apiErrorText'
 import { idFromPath } from '../routes'
 import { useBooks } from '../journal/useBooks'
-import { AccountsSetup } from '../fixedassets/AccountsSetup'
 import { AssetForm, type AssetDraft } from '../fixedassets/AssetForm'
 import { AssetList } from '../fixedassets/AssetList'
 import { AssetPage } from '../fixedassets/AssetPage'
@@ -71,7 +70,11 @@ export default function Assets() {
     <div className="p-5 space-y-4 max-w-6xl">
       <h1 className="text-sm font-semibold text-ink">{sub === 'new' ? t('assets.newTitle') : t('assets.title')}</h1>
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
-      {setup && <AccountsSetup token={shared.token} accounts={shared.accounts} setup={setup} canEdit={canEdit} onDone={setSetup} />}
+      {setup && !setup.complete && (
+        <p className="rounded-lg border border-line p-3 text-xs text-ink-3" data-testid="asset-accounts-missing">
+          {t('assets.accounts.missing')} <Link to="/settings/bookkeeping" className="text-accent hover:underline">{t('assets.accounts.settingsLink')}</Link>
+        </p>
+      )}
       {sub === 'new' ? (
         canEdit && setup?.complete ? (
           <AssetForm token={shared.token} accounts={shared.accounts} draft={draftFrom(location.search)}

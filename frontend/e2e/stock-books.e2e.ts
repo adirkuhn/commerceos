@@ -35,6 +35,11 @@ async function standIn(page: Page) {
     data: { setup: { scheme: '', set_up_at: '2026-01-01T00:00:00Z' }, schemes: [] }, error: null,
   }))
   await page.route(url => url.origin === API_ORIGIN && url.pathname.endsWith('/ledger-accounts'), route => json(route, 200, { data: CHART, error: null }))
+  // The rest of Settings > Bookkeeping.
+  await page.route(url => url.origin === API_ORIGIN && url.pathname.endsWith('/ledger-roles'), route => json(route, 200, { data: [], error: null }))
+  await page.route(url => url.origin === API_ORIGIN && url.pathname.endsWith('/periods'), route => json(route, 200, {
+    data: { years: [], vat_periods: [], vat_frequency: 'quarter', fiscal_year_start_month: 1, lock: {} }, error: null }))
+  await page.route(url => url.origin === API_ORIGIN && url.pathname.endsWith('/oss'), route => json(route, 200, { data: { registered: false }, error: null }))
   await page.route(url => url.origin === API_ORIGIN && /\/stock-(books|valuation)/.test(url.pathname), async route => {
     const req = route.request()
     const url = new URL(req.url())
@@ -66,7 +71,7 @@ test.describe('stock in the books', () => {
   test('switch on from a date, post the opening stock and read the valuation', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('commerceos.amounts', 'visible'))
     const seen = await standIn(page)
-    await page.goto('/settings/chart')
+    await page.goto('/settings/bookkeeping')
     const section = page.getByTestId('stock-books')
     await expect(section.getByText(/Off: purchases of goods are costs/)).toBeVisible()
     await section.getByLabel('Start date').fill('2026-07-01')

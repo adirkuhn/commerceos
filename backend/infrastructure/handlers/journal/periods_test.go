@@ -29,6 +29,7 @@ type fakePeriods struct {
 	preview  appperiods.Preview
 	err      error
 	gotFreq  periods.Frequency
+	gotMonth int
 	closed   string
 	reopened string
 }
@@ -41,6 +42,18 @@ func (f *fakePeriods) SetFrequency(_ context.Context, fr periods.Frequency) (app
 		return appperiods.Overview{}, periods.ErrInvalidFreq
 	}
 	return f.ov, f.err
+}
+func (f *fakePeriods) SetStartMonth(_ context.Context, m int) (appperiods.Overview, error) {
+	f.gotMonth = m
+	if m < 1 || m > 12 {
+		return appperiods.Overview{}, periods.ErrStartMonthInvalid
+	}
+	if f.err != nil {
+		return appperiods.Overview{}, f.err
+	}
+	ov := f.ov
+	ov.StartMonth = m
+	return ov, nil
 }
 func (f *fakePeriods) ClosingPreview(context.Context, string) (appperiods.Preview, error) {
 	return f.preview, f.err
@@ -118,6 +131,27 @@ func TestSetVATFrequency(t *testing.T) {
 	assert.Equal(t, periods.Monthly, pr.gotFreq)
 
 	w = do(t, r, http.MethodPut, "/api/v1/vat-frequency", map[string]any{"frequency": "month"}, middleware.RoleCustomerUser)
+	assert.Equal(t, http.StatusForbidden, w.Code)
+}
+
+func TestSetFiscalYearStart(t *testing.T) {
+	pr := &fakePeriods{ov: overview()}
+	r := newRouterFull(&fakeSvc{}, &fakePosting{}, pr)
+	w := do(t, r, http.MethodPut, "/api/v1/fiscal-year-start", map[string]any{"month": 7}, middleware.RoleCustomerAdmin)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, 7, pr.gotMonth)
+	assert.Contains(t, w.Body.String(), `"fiscal_year_start_month":7`)
+
+	w = do(t, r, http.MethodPut, "/api/v1/fiscal-year-start", map[string]any{"month": 13}, middleware.RoleCustomerAdmin)
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Contains(t, w.Body.String(), "FISCAL_YEAR_START_INVALID")
+
+	pr.err = periods.ErrStartSplitsVAT
+	w = do(t, r, http.MethodPut, "/api/v1/fiscal-year-start", map[string]any{"month": 2}, middleware.RoleCustomerAdmin)
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Contains(t, w.Body.String(), "FISCAL_YEAR_START_SPLITS_VAT")
+
+	w = do(t, r, http.MethodPut, "/api/v1/fiscal-year-start", map[string]any{"month": 7}, middleware.RoleCustomerUser)
 	assert.Equal(t, http.StatusForbidden, w.Code)
 }
 

@@ -2,8 +2,8 @@ import { codedRequest } from '../settings/codedRequest'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import type {
-  AccountLinesPage, ClosingPreview, EntryFilter, EntryInput, EntryPage, FinancialYear, JournalEntry, LineInput, Period, PeriodLock, Periods,
-  TrialBalance, VATFrequency,
+  AccountLinesPage, ClosingPreview, EntryFilter, EntryInput, EntryPage, FinancialYear, JournalEntry, LedgerRoleStatus, LineInput, Period, PeriodLock,
+  Periods, TrialBalance, VATFrequency,
 } from './types'
 
 const api = () => appEnv().VITE_API_BASE_URL
@@ -71,6 +71,20 @@ export function getPeriodLock(token: string): Promise<PeriodLock> {
 
 export function setVATFrequency(token: string, frequency: VATFrequency): Promise<Periods> {
   return codedRequest<Periods>('PUT', `${api()}/vat-frequency`, token, { frequency })
+}
+
+/** Lays the open financial years out again from month (1 to 12). */
+export function setFiscalYearStart(token: string, month: number): Promise<Periods> {
+  return codedRequest<Periods>('PUT', `${api()}/fiscal-year-start`, token, { month })
+}
+
+/** Every use the books rely on and the account that has it; empty before the chart is set up. */
+export function listLedgerRoles(token: string): Promise<LedgerRoleStatus[]> {
+  return codedRequest<LedgerRoleStatus[]>('GET', `${api()}/ledger-roles`, token)
+}
+
+export function assignLedgerRole(token: string, role: string, accountId: string): Promise<LedgerRoleStatus> {
+  return codedRequest<LedgerRoleStatus>('PUT', `${api()}/ledger-roles/${encodeURIComponent(role)}`, token, { account_id: accountId })
 }
 
 const year = (id: string) => `${api()}/financial-years/${encodeURIComponent(id)}`

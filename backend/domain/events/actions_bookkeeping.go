@@ -22,6 +22,10 @@ var (
 		"A shop's owner reopened its last closed financial year and its closing entry was reversed; entity_id is the year (data: start_date, end_date, reversed_entries).")
 	VATFrequencyChanged = defineAction("bookkeeping.vat_frequency.changed",
 		"A shop changed how often it files its VAT return and its open VAT periods were laid out again; entity_id is the tenant (data: frequency, previous).")
+	FiscalYearStartChanged = defineAction("bookkeeping.fiscal_year_start.changed",
+		"A shop changed the month its financial years start in and its open years were laid out again; closed years stay; entity_id is the tenant (data: start_month, previous).")
+	LedgerRoleAssigned = defineAction("bookkeeping.ledger_role.assigned",
+		"A shop gave one of the uses the books rely on (debtors, VAT to pay, stock, ...) to another ledger account; entity_id is the account (data: role, previous_account_id when it moved).")
 	PostingCatchUpRequested = defineAction("bookkeeping.posting.catch_up_requested",
 		"The shop asked for every document to be posted that was not yet; entity_id is the tenant.")
 	VATReturnFiled = defineAction("bookkeeping.vat_return.filed",

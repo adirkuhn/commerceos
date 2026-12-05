@@ -80,6 +80,10 @@ export const LEDGER_TYPES: LedgerAccountType[] = [
   'current_liabilities', 'revenue', 'cost_of_sales', 'expenses', 'financial', 'taxes',
 ]
 
+// The types on the profit and loss account; the others are on the
+// balance sheet.
+export const PROFIT_AND_LOSS_TYPES: LedgerAccountType[] = ['revenue', 'cost_of_sales', 'expenses', 'financial', 'taxes']
+
 // What a shop's recent document lines use most, most used first. A
 // category '' is the sales account.
 export interface LineUsage {

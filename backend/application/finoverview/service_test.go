@@ -20,6 +20,7 @@ import (
 	appvat "github.com/adirkuhn/commerceos/application/vatreturn"
 	"github.com/adirkuhn/commerceos/domain/banking"
 	"github.com/adirkuhn/commerceos/domain/ledger"
+	"github.com/adirkuhn/commerceos/domain/periods"
 	"github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/domain/statements"
 	"github.com/adirkuhn/commerceos/domain/vatreturn"
@@ -139,7 +140,12 @@ func (assets) Accounts(context.Context) (appassets.Accounts, error) {
 	return appassets.Accounts{Ledger: true, Roles: map[ledger.Role]appassets.Account{}}, nil
 }
 
-type counts struct{ assets int }
+type counts struct {
+	assets int
+	years  []periods.Year
+}
+
+func (c counts) Years(context.Context) ([]periods.Year, error) { return c.years, nil }
 
 func (counts) DraftIncoming(context.Context) (int, error) { return 3, nil }
 func (c counts) FixedAssets(context.Context) (int, error) { return c.assets, nil }
@@ -221,8 +227,23 @@ func TestGet_a_failing_part_is_left_out(t *testing.T) {
 }
 
 func TestYearToDate_leap_day(t *testing.T) {
-	this, last := finoverview.YearToDate(ymd(2028, 2, 29))
+	this, last := finoverview.YearToDate(ymd(2028, 2, 29), nil)
 	assert.Equal(t, ymd(2028, 1, 1), this.From)
 	assert.Equal(t, ymd(2027, 2, 28), last.To)
 	assert.Equal(t, ymd(2027, 1, 1), last.From)
+}
+
+func TestYearToDate_from_the_financial_years_start(t *testing.T) {
+	years := []periods.Year{{ID: "y", Start: ymd(2025, 7, 1), End: ymd(2026, 6, 30)}}
+	this, last := finoverview.YearToDate(ymd(2026, 3, 10), years)
+	assert.Equal(t, statements.Range{From: ymd(2025, 7, 1), To: ymd(2026, 3, 10)}, this)
+	assert.Equal(t, statements.Range{From: ymd(2024, 7, 1), To: ymd(2025, 3, 10)}, last)
+}
+
+func TestGet_profit_follows_a_non_calendar_year(t *testing.T) {
+	c := counts{years: []periods.Year{{ID: "y", Start: ymd(2026, 7, 1), End: ymd(2027, 6, 30)}}}
+	got, err := service(t, &reports{}, posting{ledger: true}, stock{}, c).Get(ctxAs(tenant.RoleCustomerOwner))
+	require.NoError(t, err)
+	require.NotNil(t, got.Profit)
+	assert.Equal(t, ymd(2026, 7, 1), got.Profit.Range.From)
 }

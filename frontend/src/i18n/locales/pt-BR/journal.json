@@ -210,7 +210,8 @@
     "freqHint": "Períodos declarados ficam como estão; os abertos depois deles seguem a nova escolha.",
     "saveFailed": "Não foi possível salvar a frequência da declaração de IVA",
     "filedLater": "As declarações de IVA são feitas na etapa de declaração de IVA.",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "settingsLink": "Quando o exercício começa e com que frequência o IVA é declarado ficam nas configurações de Contabilidade."
   },
   "vat": {
     "sub": {
@@ -313,7 +314,10 @@
       "save": "Salvar",
       "saveFailed": "Não foi possível salvar.",
       "fileTitle": "Marcar a declaração OSS como enviada?",
-      "fileIntro": "Envie primeiro a declaração OSS à Receita. Os valores ficam guardados como enviados."
+      "fileIntro": "Envie primeiro a declaração OSS à Receita. Os valores ficam guardados como enviados.",
+      "isRegistered": "Registrado no balcão único (OSS).",
+      "notRegistered": "Não registrado no balcão único (OSS).",
+      "settingsLink": "Alterar nas configurações de Contabilidade."
     }
   },
   "reports": {
@@ -587,7 +591,9 @@
         "accumulated_depreciation": "Depreciação acumulada",
         "depreciation": "Depreciação",
         "disposal_result": "Ganho ou perda na baixa"
-      }
+      },
+      "missing": "Faltam contas do ativo imobilizado, então ainda não dá para adicionar ativos.",
+      "settingsLink": "Configure-as em Contabilidade."
     }
   }
 }

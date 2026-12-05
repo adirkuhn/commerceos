@@ -239,9 +239,10 @@ paths:
       operationId: getPeriods
       summary: The financial years and VAT periods, and how far the books are locked
       description: >
-        Years are calendar years from the books' first day (the earlier of
-        the first entry and the day the chart was set up) through this
-        year; VAT periods follow vat_frequency. Both are laid out as
+        Years start on the first of fiscal_year_start_month (1, calendar
+        years, by default) from the books' first day (the earlier of the
+        first entry and the day the chart was set up) through this year;
+        the first may run short. VAT periods follow vat_frequency. Both are laid out as
         needed when read. Empty before the chart of accounts is set up.
       responses:
         default: { $ref: '#/components/responses/Error' }
@@ -287,6 +288,80 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PeriodsResponse' }
         '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /fiscal-year-start:
+    put:
+      operationId: setFiscalYearStart
+      summary: Choose the month the financial years start in
+      description: >
+        Closed years stay as they are; the open years after them are laid
+        out again from the new month, the first of them possibly short.
+        422 FISCAL_YEAR_START_INVALID (not 1 to 12) or
+        FISCAL_YEAR_START_SPLITS_VAT (a new year would start inside a
+        filed VAT period).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FiscalYearStartInput' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PeriodsResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /ledger-roles:
+    get:
+      operationId: listLedgerRoles
+      summary: Every use the books rely on and the account that has it
+      description: >
+        One row per role (debtors, VAT to pay, stock, fixed assets, ...)
+        in the order shown, grouped. account is null when the chart has no
+        account for it yet; in_use tells whether that account has journal
+        lines, after which the role stays where it is. Empty before the
+        chart of accounts is set up.
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LedgerRoleListResponse' }
+
+  /ledger-roles/{role}:
+    parameters:
+      - { name: role, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: assignLedgerRole
+      summary: Give a role to another account
+      description: >
+        The account must be in the chart, have no other role, and be a
+        profit and loss account for sales, cost of sales, stock and price
+        differences, depreciation and the disposal result, a balance sheet
+        account for the others. 404 LEDGER_ROLE_UNKNOWN; 422
+        LEDGER_ROLE_ACCOUNT_UNKNOWN, LEDGER_ROLE_ACCOUNT_HAS_ROLE or
+        LEDGER_ROLE_ACCOUNT_TYPE; 409 LEDGER_ROLE_IN_USE when the account
+        that has it now already has entries; 409 CHART_NOT_SET_UP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LedgerRoleInput' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LedgerRoleResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
   /financial-years/{id}/closing-preview:
@@ -766,6 +841,52 @@ components:
       properties:
         frequency: { $ref: '#/components/schemas/VATFrequency' }
 
+    FiscalYearStartInput:
+      type: object
+      required: [month]
+      properties:
+        month: { type: integer, description: 1 (January) to 12. }
+
+    LedgerRoleAccount:
+      type: object
+      required: [id, code, name]
+      properties:
+        id: { type: string }
+        code: { type: string }
+        name: { type: string }
+
+    LedgerRole:
+      type: object
+      required: [role, group, profit_and_loss, account, in_use]
+      properties:
+        role: { type: string, description: 'debtors, creditors, vat_payable, input_vat, bank, cash, sales, result, suspense, stock, goods_received, cost_of_sales, stock_differences, price_differences, fixed_assets, accumulated_depreciation, depreciation or disposal_result.' }
+        group: { type: string, enum: [core, stock, assets] }
+        profit_and_loss: { type: boolean, description: The role takes a profit and loss account (else a balance sheet one). }
+        account:
+          allOf: [{ $ref: '#/components/schemas/LedgerRoleAccount' }]
+          nullable: true
+        in_use: { type: boolean, description: The account has journal lines; the role cannot move. }
+
+    LedgerRoleInput:
+      type: object
+      required: [account_id]
+      properties:
+        account_id: { type: string }
+
+    LedgerRoleListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/LedgerRole' }
+
+    LedgerRoleResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/LedgerRole' }
+
     PeriodLock:
       type: object
       properties:
@@ -812,8 +933,9 @@ components:
 
     Periods:
       type: object
-      required: [years, vat_periods, vat_frequency, lock]
+      required: [years, vat_periods, vat_frequency, fiscal_year_start_month, lock]
       properties:
+        fiscal_year_start_month: { type: integer, description: The month (1 to 12) financial years start in. }
         years:
           type: array
           items: { $ref: '#/components/schemas/FinancialYear' }

@@ -1,3 +1,5 @@
+import type { LedgerRole } from '../bookkeeping/types'
+
 export const ENTRY_KINDS = ['manual', 'opening', 'auto', 'reversal', 'closing'] as const
 export type EntryKind = typeof ENTRY_KINDS[number]
 
@@ -172,6 +174,8 @@ export interface Periods {
   years: FinancialYear[]
   vat_periods: VATPeriod[]
   vat_frequency: VATFrequency
+  /** The month (1 to 12) the financial years start in. */
+  fiscal_year_start_month: number
   lock: PeriodLock
 }
 
@@ -190,4 +194,20 @@ export interface ClosingPreview {
   result_minor: number
   result_account: { id: string; code: string; name: string }
   blocked_code?: string
+}
+
+/** Groups of the uses the books rely on, in the order shown. */
+export const LEDGER_ROLE_GROUPS = ['core', 'stock', 'assets'] as const
+export type LedgerRoleGroup = typeof LEDGER_ROLE_GROUPS[number]
+
+/** One use the books rely on (debtors, VAT to pay, stock, ...) and the account that has it. */
+export interface LedgerRoleStatus {
+  role: Exclude<LedgerRole, ''>
+  group: LedgerRoleGroup
+  /** It takes a profit and loss account (else a balance sheet one). */
+  profit_and_loss: boolean
+  /** null while the chart has no account for it. */
+  account: { id: string; code: string; name: string } | null
+  /** The account has entries: the use stays on it. */
+  in_use: boolean
 }

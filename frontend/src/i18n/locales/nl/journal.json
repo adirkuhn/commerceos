@@ -210,7 +210,8 @@
     "freqHint": "Aangegeven perioden blijven zoals ze zijn; de open perioden daarna volgen de nieuwe keuze.",
     "saveFailed": "De frequentie van de btw-aangifte kon niet worden opgeslagen",
     "filedLater": "Btw-aangiften doe je in de stap btw-aangifte.",
-    "cancel": "Annuleren"
+    "cancel": "Annuleren",
+    "settingsLink": "Wanneer het boekjaar begint en hoe vaak je btw aangeeft, stel je in bij Boekhouding."
   },
   "vat": {
     "sub": {
@@ -313,7 +314,10 @@
       "save": "Opslaan",
       "saveFailed": "Opslaan is niet gelukt.",
       "fileTitle": "OSS-aangifte markeren als ingediend?",
-      "fileIntro": "Dien de OSS-aangifte eerst in bij de Belastingdienst. De bedragen worden bewaard zoals ingediend."
+      "fileIntro": "Dien de OSS-aangifte eerst in bij de Belastingdienst. De bedragen worden bewaard zoals ingediend.",
+      "isRegistered": "Aangemeld voor het éénloketsysteem (OSS).",
+      "notRegistered": "Niet aangemeld voor het éénloketsysteem (OSS).",
+      "settingsLink": "Wijzigen bij Boekhouding."
     }
   },
   "reports": {
@@ -587,7 +591,9 @@
         "accumulated_depreciation": "Cumulatieve afschrijvingen",
         "depreciation": "Afschrijvingen",
         "disposal_result": "Boekresultaat bij verkoop"
-      }
+      },
+      "missing": "Er ontbreken rekeningen voor vaste activa, dus je kunt nog geen activa toevoegen.",
+      "settingsLink": "Stel ze in bij Boekhouding."
     }
   }
 }

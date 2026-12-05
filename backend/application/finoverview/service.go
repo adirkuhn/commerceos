@@ -24,6 +24,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/banking"
 	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/ledger"
+	"github.com/adirkuhn/commerceos/domain/periods"
 	"github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/domain/statements"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -70,6 +71,8 @@ type Assets interface {
 // Counts counts what has no use case of its own to ask; it runs in the
 // caller's tenant transaction.
 type Counts interface {
+	// Years are the shop's financial years, for the year to date.
+	Years(ctx context.Context) ([]periods.Year, error)
 	// DraftIncoming is how many purchase invoices and receipts wait to be
 	// booked.
 	DraftIncoming(ctx context.Context) (int, error)
@@ -188,6 +191,7 @@ func (s *Service) Get(ctx context.Context) (Overview, error) {
 	}
 	var out Overview
 	var drafts, assetCount int
+	var years []periods.Year
 	err := tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
 		st, err := s.d.Settings.Get(ctx)
 		if err != nil {
@@ -200,7 +204,10 @@ func (s *Service) Get(ctx context.Context) (Overview, error) {
 		if drafts, err = s.d.Counts.DraftIncoming(ctx); err != nil {
 			return err
 		}
-		assetCount, err = s.d.Counts.FixedAssets(ctx)
+		if assetCount, err = s.d.Counts.FixedAssets(ctx); err != nil {
+			return err
+		}
+		years, err = s.d.Counts.Years(ctx)
 		return err
 	})
 	if err != nil {
@@ -231,7 +238,7 @@ func (s *Service) Get(ctx context.Context) (Overview, error) {
 	})
 	s.part(&out, SectionVAT, func() (err error) { out.VAT, err = s.d.VAT.Due(ctx, out.Today); return })
 	s.part(&out, SectionOSS, func() (err error) { out.OSS, err = s.d.VAT.DueOSS(ctx, out.Today); return })
-	s.part(&out, SectionProfit, func() (err error) { out.Profit, err = s.profit(ctx, out.Today); return })
+	s.part(&out, SectionProfit, func() (err error) { out.Profit, err = s.profit(ctx, out.Today, years); return })
 	return out, nil
 }
 
@@ -326,10 +333,14 @@ func (s *Service) open(ctx context.Context, side appstatements.Side, today time.
 	return out, nil
 }
 
-// YearToDate is the first of today's year through today, next to the
-// same days a year earlier (29 February compares with 28 February).
-func YearToDate(today time.Time) (statements.Range, statements.Range) {
+// YearToDate is the first day of today's financial year (the first of
+// January when no year holds today) through today, next to the same days
+// a year earlier (29 February compares with 28 February).
+func YearToDate(today time.Time, years []periods.Year) (statements.Range, statements.Range) {
 	this := statements.Range{From: time.Date(today.Year(), 1, 1, 0, 0, 0, 0, time.UTC), To: today}
+	if y := periods.YearOf(years, today); y != nil {
+		this.From = y.Start
+	}
 	to := time.Date(today.Year()-1, today.Month(), today.Day(), 0, 0, 0, 0, time.UTC)
 	if to.Month() != today.Month() {
 		to = to.AddDate(0, 0, -to.Day())
@@ -337,8 +348,8 @@ func YearToDate(today time.Time) (statements.Range, statements.Range) {
 	return this, statements.Range{From: this.From.AddDate(-1, 0, 0), To: to}
 }
 
-func (s *Service) profit(ctx context.Context, today time.Time) (*Profit, error) {
-	this, last := YearToDate(today)
+func (s *Service) profit(ctx context.Context, today time.Time, years []periods.Year) (*Profit, error) {
+	this, last := YearToDate(today, years)
 	pl, err := s.d.Reports.ProfitAndLoss(ctx, this, &last)
 	if err != nil {
 		return nil, err

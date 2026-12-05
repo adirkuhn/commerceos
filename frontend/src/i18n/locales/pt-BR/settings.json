@@ -294,7 +294,10 @@
     "pricingKeywords": "markup, margem, preço recomendado",
     "automationKeywords": "regras, gatilhos",
     "securityKeywords": "SSO, verificação em duas etapas, 2FA, senha, login, IP",
-    "notificationsKeywords": "sino, alertas por e-mail, destinatários"
+    "notificationsKeywords": "sino, alertas por e-mail, destinatários",
+    "bookkeeping": "Contabilidade",
+    "bookkeepingText": "Usos das contas, exercício, declaração de IVA, estoque e ativos",
+    "bookkeepingKeywords": "papéis das contas, usos das contas, clientes a receber, fornecedores a pagar, IVA a pagar, IVA dedutível, a classificar, resultado, exercício, ano fiscal, mês de início, frequência do IVA, mensal, trimestral, OSS, balcão único, estoque na contabilidade, custo das mercadorias vendidas, ativo imobilizado, depreciação"
   },
   "security": {
     "open": "Abrir lm2",
@@ -533,7 +536,8 @@
       "accumulated_depreciation": "Depreciação acumulada",
       "depreciation": "Depreciação",
       "disposal_result": "Ganho ou perda na baixa"
-    }
+    },
+    "bookkeepingLink": "Usos das contas, estoque na contabilidade e o exercício ficam em Contabilidade."
   },
   "tax": {
     "missingVat": "Sem IVA para {{products}}: estas linhas ficam em 0%.",
@@ -616,5 +620,85 @@
     "label": "Buscar configurações",
     "placeholder": "Buscar configurações…",
     "none": "Nenhuma configuração encontrada para “{{query}}”"
+  },
+  "bookkeeping": {
+    "title": "Contabilidade",
+    "intro": "Como sua contabilidade funciona: qual conta recebe cada uso, quando o exercício começa, com que frequência você declara o IVA, e estoque e ativo imobilizado.",
+    "loading": "Carregando as configurações de contabilidade…",
+    "loadFailed": "Não foi possível carregar as configurações de contabilidade",
+    "saveFailed": "Não foi possível salvar",
+    "saved": "{{what}} salvo.",
+    "noChart": "Configure primeiro o plano de contas.",
+    "noChartLink": "Ir para o plano de contas",
+    "readOnly": "Só proprietários e administradores podem alterar estas configurações.",
+    "yearAndVat": "Exercício e IVA",
+    "startMonth": "O exercício começa em",
+    "startMonthHint": "Exercícios encerrados ficam como estão. Os abertos depois deles são refeitos; o primeiro pode ser mais curto.",
+    "vatFrequency": "Declaração de IVA",
+    "vatFrequencyHint": "Períodos de IVA já declarados ficam; os abertos depois deles seguem a nova escolha.",
+    "freq": {
+      "month": "Mensal",
+      "quarter": "Trimestral",
+      "year": "Anual"
+    },
+    "oss": "Registrado no balcão único (OSS)",
+    "ossHint": "Consumidores em outros países da UE pagam o IVA do próprio país quando você passa o limite ou se registra.",
+    "ossLink": "Alíquotas e declarações do OSS",
+    "rolesTitle": "Usos das contas",
+    "rolesIntro": "A contabilidade lança cada uso em uma conta. Escolha outra conta livre do tipo certo enquanto a atual não tiver lançamentos.",
+    "rolesMissing_one": "{{count}} uso ainda não tem conta.",
+    "rolesMissing_other": "{{count}} usos ainda não têm conta.",
+    "group": {
+      "core": "Todo plano de contas",
+      "stock": "Estoque na contabilidade",
+      "assets": "Ativo imobilizado"
+    },
+    "missing": "Sem conta",
+    "pickAccount": "Escolha uma conta",
+    "pickFor": "Conta para {{role}}",
+    "use": "Usar esta conta",
+    "inUse": "Tem lançamentos, então fica nesta conta.",
+    "addAssetAccounts": "Adicionar as contas do ativo imobilizado",
+    "stockAccountsHint": "Adicionadas quando você passa a manter o estoque na contabilidade, abaixo.",
+    "role": {
+      "debtors": "Clientes a receber",
+      "creditors": "Fornecedores a pagar",
+      "vat_payable": "IVA a pagar",
+      "input_vat": "IVA dedutível",
+      "bank": "Banco",
+      "cash": "Caixa",
+      "sales": "Vendas",
+      "result": "Resultado do exercício",
+      "suspense": "A classificar",
+      "stock": "Estoque",
+      "goods_received": "Mercadorias recebidas a faturar",
+      "cost_of_sales": "Custo das mercadorias vendidas",
+      "stock_differences": "Diferenças de estoque",
+      "price_differences": "Diferenças de preço de compra",
+      "fixed_assets": "Ativo imobilizado (custo)",
+      "accumulated_depreciation": "Depreciação acumulada",
+      "depreciation": "Depreciação",
+      "disposal_result": "Ganho ou perda na baixa"
+    },
+    "roleFor": {
+      "debtors": "as faturas de venda são lançadas nela",
+      "creditors": "as compras são lançadas nela",
+      "vat_payable": "o IVA das vendas vai aqui",
+      "input_vat": "o IVA das compras vai aqui",
+      "bank": "a conta bancária padrão",
+      "cash": "o caixa padrão",
+      "sales": "linhas de venda sem categoria vão aqui",
+      "result": "encerrar um exercício leva o resultado para cá",
+      "suspense": "o que ainda não foi conciliado espera aqui",
+      "stock": "o valor das mercadorias em estoque",
+      "goods_received": "mercadorias recebidas esperam aqui pela fatura",
+      "cost_of_sales": "quanto custaram as mercadorias vendidas",
+      "stock_differences": "baixas e diferenças de contagem",
+      "price_differences": "preço da fatura contra o valor recebido",
+      "fixed_assets": "quanto custou o ativo imobilizado",
+      "accumulated_depreciation": "o que já foi depreciado",
+      "depreciation": "a depreciação de cada mês",
+      "disposal_result": "ganho ou perda quando um ativo é vendido ou descartado"
+    }
   }
 }

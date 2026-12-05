@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { apiErrorText } from '../api/apiErrorText'
 import { getChart, listLedgerAccounts } from './api'
 import { LedgerAccountsTable } from './LedgerAccountsTable'
 import { SetUpChartForm } from './SetUpChartForm'
-import { StockBooksSection } from './StockBooksSection'
 import type { Chart, LedgerAccount } from './types'
 
 // Same roles as the backend's settings writes.
@@ -46,8 +46,9 @@ export function ChartSection() {
       {chart === null && !error && <p className="text-sm text-ink-4">{t('chart.loading')}</p>}
       {accounts && <LedgerAccountsTable accounts={accounts} />}
       {accounts && (
-        <StockBooksSection token={token ?? ''} accounts={accounts} canEdit={canEdit}
-          onAccountsChanged={() => { listLedgerAccounts(token ?? '').then(setAccounts).catch(() => { /* the list shown stays */ }) }} />
+        <p className="text-sm text-ink-3">
+          <Link to="/settings/bookkeeping" className="text-accent hover:underline">{t('chart.bookkeepingLink')}</Link>
+        </p>
       )}
       {chart && !chart.setup && !accounts && (
         canEdit

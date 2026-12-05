@@ -292,7 +292,10 @@
     "pricingKeywords": "markup, margin, recommended price",
     "automationKeywords": "rules, triggers",
     "securityKeywords": "SSO, two-factor, 2FA, password, login, IP",
-    "notificationsKeywords": "bell, email alerts, recipients"
+    "notificationsKeywords": "bell, email alerts, recipients",
+    "bookkeeping": "Bookkeeping",
+    "bookkeepingText": "Account uses, financial year, VAT filing, stock and assets",
+    "bookkeepingKeywords": "ledger roles, account uses, debtors, creditors, VAT to pay, input VAT, suspense, result, financial year, fiscal year, start month, VAT frequency, monthly, quarterly, OSS, one-stop shop, stock in the books, cost of goods sold, fixed assets, depreciation"
   },
   "security": {
     "open": "Open lm2",
@@ -531,7 +534,8 @@
       "accumulated_depreciation": "Accumulated depreciation",
       "depreciation": "Depreciation",
       "disposal_result": "Gain or loss on disposal"
-    }
+    },
+    "bookkeepingLink": "Account uses, stock in the books and the financial year are under Bookkeeping settings."
   },
   "tax": {
     "missingVat": "No VAT for {{products}}: these lines are at 0%.",
@@ -614,5 +618,85 @@
     "label": "Search settings",
     "placeholder": "Search settings…",
     "none": "No settings match “{{query}}”"
+  },
+  "bookkeeping": {
+    "title": "Bookkeeping",
+    "intro": "How your books are kept: which account each use goes to, when the financial year starts, how often you file VAT, and stock and fixed assets.",
+    "loading": "Loading the bookkeeping settings…",
+    "loadFailed": "Could not load the bookkeeping settings",
+    "saveFailed": "Could not save",
+    "saved": "{{what}} saved.",
+    "noChart": "Set up the chart of accounts first.",
+    "noChartLink": "Go to the chart of accounts",
+    "readOnly": "Only owners and admins can change these settings.",
+    "yearAndVat": "Financial year and VAT",
+    "startMonth": "Financial year starts in",
+    "startMonthHint": "Closed years stay as they are. The open years after them are laid out again; the first may be shorter.",
+    "vatFrequency": "VAT return",
+    "vatFrequencyHint": "Filed VAT periods stay; the open ones after them follow the new choice.",
+    "freq": {
+      "month": "Monthly",
+      "quarter": "Quarterly",
+      "year": "Yearly"
+    },
+    "oss": "Registered for the one-stop shop (OSS)",
+    "ossHint": "EU consumers abroad pay their own country’s VAT once you pass the threshold or register.",
+    "ossLink": "OSS rates and returns",
+    "rolesTitle": "Account uses",
+    "rolesIntro": "The books post to one account per use. Pick another free account of the right kind while the current one has no entries.",
+    "rolesMissing_one": "{{count}} use has no account yet.",
+    "rolesMissing_other": "{{count}} uses have no account yet.",
+    "group": {
+      "core": "Every chart",
+      "stock": "Stock in the books",
+      "assets": "Fixed assets"
+    },
+    "missing": "No account",
+    "pickAccount": "Pick an account",
+    "pickFor": "Account for {{role}}",
+    "use": "Use this account",
+    "inUse": "Has entries, so it stays on this account.",
+    "addAssetAccounts": "Add the fixed asset accounts",
+    "stockAccountsHint": "Added when you start keeping stock in the books, below.",
+    "role": {
+      "debtors": "Owed by customers",
+      "creditors": "Owed to suppliers",
+      "vat_payable": "VAT to pay",
+      "input_vat": "VAT to reclaim",
+      "bank": "Bank",
+      "cash": "Cash",
+      "sales": "Sales",
+      "result": "Result for the year",
+      "suspense": "To sort out",
+      "stock": "Stock",
+      "goods_received": "Goods received, invoice to come",
+      "cost_of_sales": "Cost of goods sold",
+      "stock_differences": "Stock differences",
+      "price_differences": "Purchase price differences",
+      "fixed_assets": "Fixed assets at cost",
+      "accumulated_depreciation": "Accumulated depreciation",
+      "depreciation": "Depreciation",
+      "disposal_result": "Gain or loss on disposal"
+    },
+    "roleFor": {
+      "debtors": "sales invoices are booked against it",
+      "creditors": "purchases are booked against it",
+      "vat_payable": "VAT on sales goes here",
+      "input_vat": "VAT on purchases goes here",
+      "bank": "the default bank account",
+      "cash": "the default cash account",
+      "sales": "sales lines without a category go here",
+      "result": "closing a year moves the result here",
+      "suspense": "anything not yet matched waits here",
+      "stock": "the value of goods on hand",
+      "goods_received": "received goods wait here for their invoice",
+      "cost_of_sales": "what sold goods cost",
+      "stock_differences": "write-offs and count differences",
+      "price_differences": "invoice price against received value",
+      "fixed_assets": "what fixed assets cost",
+      "accumulated_depreciation": "what is written off so far",
+      "depreciation": "each month’s write-off",
+      "disposal_result": "gain or loss when an asset is sold or scrapped"
+    }
   }
 }

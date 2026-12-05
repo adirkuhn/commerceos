@@ -64,7 +64,9 @@ type Overview struct {
 	Years     []periods.Year
 	VAT       []periods.VATPeriod
 	Frequency periods.Frequency
-	Lock      periods.Lock
+	// StartMonth is the month the financial years start in.
+	StartMonth int
+	Lock       periods.Lock
 	// Today is the day the years were laid out on, for CanClose.
 	Today time.Time
 }
@@ -105,6 +107,9 @@ func (s *Service) layOut(ctx context.Context) (Overview, error) {
 		return out, err
 	}
 	out.Frequency = freq
+	if out.StartMonth, err = s.d.Store.StartMonth(ctx); err != nil {
+		return out, err
+	}
 	first, err := s.d.Store.FirstDay(ctx)
 	if err != nil {
 		return out, err
@@ -116,7 +121,7 @@ func (s *Service) layOut(ctx context.Context) (Overview, error) {
 		} else if last != nil && last.After(until) {
 			until = *last
 		}
-		if err := s.planYears(ctx, *first, until); err != nil {
+		if err := s.planYears(ctx, *first, out.StartMonth, until); err != nil {
 			return out, err
 		}
 		if err := s.planVAT(ctx, freq, *first, until); err != nil {
@@ -134,12 +139,12 @@ func (s *Service) layOut(ctx context.Context) (Overview, error) {
 }
 
 //events:none laying out years and VAT periods follows the calendar; closing, reopening and changing the frequency record theirs
-func (s *Service) planYears(ctx context.Context, first, until time.Time) error {
+func (s *Service) planYears(ctx context.Context, first time.Time, startMonth int, until time.Time) error {
 	have, err := s.d.Store.Years(ctx)
 	if err != nil {
 		return err
 	}
-	add, drop := periods.PlanYears(first, have, until)
+	add, drop := periods.PlanYears(first, startMonth, have, until)
 	if len(drop) > 0 {
 		if err := s.d.Store.DropYears(ctx, drop); err != nil {
 			return err
@@ -218,6 +223,61 @@ func (s *Service) SetFrequency(ctx context.Context, f periods.Frequency) (Overvi
 			eventrecord.Data{"frequency": string(f), "previous": string(was)})
 	})
 	return out, err
+}
+
+// SetStartMonth changes the month the financial years start in. Closed
+// years stay as they are; the open ones after them are laid out again from
+// the new month (the first of them may run short to it). Refused when a
+// new year would start inside a filed VAT period.
+func (s *Service) SetStartMonth(ctx context.Context, month int) (Overview, error) {
+	if month < 1 || month > 12 {
+		return Overview{}, periods.ErrStartMonthInvalid
+	}
+	var out Overview
+	err := s.run(ctx, "setFiscalYearStart", func(ctx context.Context) error {
+		ov, err := s.layOut(ctx)
+		if err != nil {
+			return err
+		}
+		was := ov.StartMonth
+		if was == month {
+			out = ov
+			return nil
+		}
+		first, err := s.d.Store.FirstDay(ctx)
+		if err != nil {
+			return err
+		}
+		if first != nil {
+			until := ov.Today
+			if len(ov.Years) > 0 {
+				until = latestEnd(ov.Years)
+			}
+			if err := periods.CheckStartMonth(month, *first, ov.Years, ov.VAT, until); err != nil {
+				return err
+			}
+		}
+		if err := s.d.Store.SetStartMonth(ctx, month); err != nil {
+			return err
+		}
+		if out, err = s.layOut(ctx); err != nil {
+			return err
+		}
+		return eventrecord.Record(ctx, s.d.Outbox, events.FiscalYearStartChanged, tenant.IDFromContext(ctx),
+			eventrecord.Data{"start_month": month, "previous": was})
+	})
+	return out, err
+}
+
+// latestEnd is the last day of the latest year.
+func latestEnd(years []periods.Year) time.Time {
+	var out time.Time
+	for _, y := range years {
+		if y.End.After(out) {
+			out = y.End
+		}
+	}
+	return out
 }
 
 func (s *Service) resultAccount(ctx context.Context) (*ledger.Account, error) {

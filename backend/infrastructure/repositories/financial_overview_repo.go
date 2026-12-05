@@ -11,11 +11,15 @@ import (
 )
 
 // FinancialOverviewRepo counts what the Today page's money part shows
-// and no other use case reads as a number (application/finoverview).
-type FinancialOverviewRepo struct{ db *gorm.DB }
+// and no other use case reads as a number (application/finoverview); its
+// financial years come from PeriodsRepo.
+type FinancialOverviewRepo struct {
+	*PeriodsRepo
+	db *gorm.DB
+}
 
 func NewFinancialOverviewRepo(db *gorm.DB) *FinancialOverviewRepo {
-	return &FinancialOverviewRepo{db: db}
+	return &FinancialOverviewRepo{PeriodsRepo: NewPeriodsRepo(db), db: db}
 }
 
 func (r *FinancialOverviewRepo) count(ctx context.Context, op, query string) (int, error) {

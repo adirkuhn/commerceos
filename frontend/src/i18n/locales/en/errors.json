@@ -861,5 +861,12 @@
   "MONEYBIRD_IMPORT_NOT_READABLE": "The record could not be read.",
   "MONEYBIRD_IMPORT_NO_VAT_CODE": "The shop has no VAT code with this rate. Add one, then resume the import.",
   "MONEYBIRD_IMPORT_NO_ASSET_ACCOUNT": "The asset's ledger account didn't come in.",
-  "MONEYBIRD_IMPORT_NO_DEPRECIATION_PLAN": "The asset has no depreciation plan in Moneybird. Add it by hand."
+  "MONEYBIRD_IMPORT_NO_DEPRECIATION_PLAN": "The asset has no depreciation plan in Moneybird. Add it by hand.",
+  "FISCAL_YEAR_START_INVALID": "A financial year starts in a month from January to December.",
+  "FISCAL_YEAR_START_SPLITS_VAT": "A financial year from this month would start inside a VAT period you already filed. Pick another month.",
+  "LEDGER_ROLE_UNKNOWN": "This account use does not exist.",
+  "LEDGER_ROLE_ACCOUNT_UNKNOWN": "The account you picked is not in the chart of accounts.",
+  "LEDGER_ROLE_ACCOUNT_HAS_ROLE": "The account you picked already has another use. Pick a free account.",
+  "LEDGER_ROLE_ACCOUNT_TYPE": "This use needs a profit and loss account, or a balance sheet account, and the account you picked is the other kind.",
+  "LEDGER_ROLE_IN_USE": "The account that has this use now already has entries, so the use stays on it."
 }

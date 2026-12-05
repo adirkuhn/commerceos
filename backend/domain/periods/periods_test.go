@@ -87,21 +87,21 @@ func TestFrequency_valid(t *testing.T) {
 }
 
 func TestPlanYears_makes_calendar_years_from_the_first_day(t *testing.T) {
-	add, drop := periods.PlanYears(d("2024-03-15"), nil, d("2026-02-01"))
+	add, drop := periods.PlanYears(d("2024-03-15"), 1, nil, d("2026-02-01"))
 	assert.Empty(t, drop)
 	assert.Equal(t, []string{"2024-03-15..2024-12-31", "2025-01-01..2025-12-31", "2026-01-01..2026-12-31"}, ranges(add))
 }
 
 func TestPlanYears_adds_only_what_is_missing(t *testing.T) {
 	have := []periods.Year{{ID: "a", Start: d("2025-01-01"), End: d("2025-12-31")}}
-	add, drop := periods.PlanYears(d("2025-01-01"), have, d("2027-01-01"))
+	add, drop := periods.PlanYears(d("2025-01-01"), 1, have, d("2027-01-01"))
 	assert.Empty(t, drop)
 	assert.Equal(t, []string{"2026-01-01..2026-12-31", "2027-01-01..2027-12-31"}, ranges(add))
 }
 
 func TestPlanYears_moves_an_open_first_year_back_to_an_earlier_first_day(t *testing.T) {
 	have := []periods.Year{{ID: "a", Start: d("2025-06-01"), End: d("2025-12-31")}}
-	add, drop := periods.PlanYears(d("2025-02-01"), have, d("2025-07-01"))
+	add, drop := periods.PlanYears(d("2025-02-01"), 1, have, d("2025-07-01"))
 	assert.Equal(t, []string{"a"}, drop)
 	assert.Equal(t, []string{"2025-02-01..2025-12-31"}, ranges(add))
 }
@@ -109,7 +109,7 @@ func TestPlanYears_moves_an_open_first_year_back_to_an_earlier_first_day(t *test
 func TestPlanYears_keeps_closed_years_and_continues_after_them(t *testing.T) {
 	now := d("2026-01-10")
 	have := []periods.Year{{ID: "a", Start: d("2025-06-01"), End: d("2025-12-31"), ClosedAt: &now}}
-	add, drop := periods.PlanYears(d("2024-01-01"), have, d("2026-01-10"))
+	add, drop := periods.PlanYears(d("2024-01-01"), 1, have, d("2026-01-10"))
 	assert.Empty(t, drop)
 	assert.Equal(t, []string{"2026-01-01..2026-12-31"}, ranges(add))
 }
@@ -155,7 +155,7 @@ func TestPlanYears_keeps_open_years_before_a_closed_one(t *testing.T) {
 		{ID: "y24", Start: d("2024-01-01"), End: d("2024-12-31")},
 		{ID: "y25", Start: d("2025-01-01"), End: d("2025-12-31"), ClosedAt: &now},
 	}
-	_, drop := periods.PlanYears(d("2024-01-01"), have, d("2026-04-20"))
+	_, drop := periods.PlanYears(d("2024-01-01"), 1, have, d("2026-04-20"))
 	assert.Empty(t, drop)
 }
 
@@ -240,4 +240,39 @@ func TestYearOf(t *testing.T) {
 	require.NotNil(t, y)
 	assert.Equal(t, "y25", y.ID)
 	assert.Nil(t, periods.YearOf(ys, d("2023-07-01")))
+}
+
+func TestPlanYears_from_a_start_month(t *testing.T) {
+	add, drop := periods.PlanYears(d("2025-03-15"), 7, nil, d("2026-08-01"))
+	assert.Empty(t, drop)
+	assert.Equal(t, []string{"2025-03-15..2025-06-30", "2025-07-01..2026-06-30", "2026-07-01..2027-06-30"}, ranges(add),
+		"a short first year up to the start month, then whole years from it")
+}
+
+func TestPlanYears_a_new_start_month_replaces_open_years_after_the_closed_ones(t *testing.T) {
+	have := []periods.Year{
+		{ID: "y24", Start: d("2024-01-01"), End: d("2024-12-31"), ClosedAt: dp("2025-02-01")},
+		{ID: "y25", Start: d("2025-01-01"), End: d("2025-12-31")},
+		{ID: "y26", Start: d("2026-01-01"), End: d("2026-12-31")},
+	}
+	add, drop := periods.PlanYears(d("2024-01-01"), 4, have, d("2026-05-01"))
+	assert.ElementsMatch(t, []string{"y25", "y26"}, drop, "the closed year stays")
+	assert.Equal(t, []string{"2025-01-01..2025-03-31", "2025-04-01..2026-03-31", "2026-04-01..2027-03-31"}, ranges(add))
+}
+
+func TestCheckStartMonth(t *testing.T) {
+	years := []periods.Year{{ID: "y25", Start: d("2025-01-01"), End: d("2025-12-31"), ClosedAt: dp("2026-02-01")}}
+	vat := []periods.VATPeriod{
+		{ID: "q4", Start: d("2025-10-01"), End: d("2025-12-31"), Frequency: periods.Quarterly, FiledAt: dp("2026-01-20")},
+		{ID: "q1", Start: d("2026-01-01"), End: d("2026-03-31"), Frequency: periods.Quarterly, FiledAt: dp("2026-04-20")},
+		{ID: "q2", Start: d("2026-04-01"), End: d("2026-06-30"), Frequency: periods.Quarterly},
+	}
+	first, until := d("2025-01-01"), d("2026-05-10")
+	assert.NoError(t, periods.CheckStartMonth(1, first, years, vat, until))
+	assert.NoError(t, periods.CheckStartMonth(4, first, years, vat, until), "a year from April starts after the filed first quarter")
+	assert.ErrorIs(t, periods.CheckStartMonth(2, first, years, vat, until), periods.ErrStartSplitsVAT,
+		"a year from February would split the filed first quarter")
+	assert.NoError(t, periods.CheckStartMonth(5, first, years, vat, until), "the open second quarter may be split")
+	assert.ErrorIs(t, periods.CheckStartMonth(0, first, years, vat, until), periods.ErrStartMonthInvalid)
+	assert.ErrorIs(t, periods.CheckStartMonth(13, first, years, vat, until), periods.ErrStartMonthInvalid)
 }

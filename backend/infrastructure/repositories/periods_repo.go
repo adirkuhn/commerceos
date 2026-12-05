@@ -199,6 +199,33 @@ func (r *PeriodsRepo) SetFrequency(ctx context.Context, f periods.Frequency) err
 	return nil
 }
 
+func (r *PeriodsRepo) StartMonth(ctx context.Context) (int, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var m []int
+	if err := tx.Raw("SELECT fiscal_year_start_month FROM bookkeeping_settings").Scan(&m).Error; err != nil {
+		return 0, periodsErr("StartMonth", err)
+	}
+	if len(m) == 0 {
+		return periods.DefaultStartMonth, nil
+	}
+	return m[0], nil
+}
+
+func (r *PeriodsRepo) SetStartMonth(ctx context.Context, month int) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	if err := tx.Exec(`INSERT INTO bookkeeping_settings (tenant_id, fiscal_year_start_month) VALUES (?, ?)
+		ON CONFLICT (tenant_id) DO UPDATE SET fiscal_year_start_month = EXCLUDED.fiscal_year_start_month`, tenant.IDFromContext(ctx), month).Error; err != nil {
+		return periodsErr("SetStartMonth", err)
+	}
+	return nil
+}
+
 type dayRow struct{ D *time.Time }
 
 func (r *PeriodsRepo) oneDay(ctx context.Context, op, q string) (*time.Time, error) {

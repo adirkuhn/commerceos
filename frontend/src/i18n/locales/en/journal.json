@@ -210,7 +210,8 @@
     "freqHint": "Filed periods stay as they are; the open ones after them follow the new choice.",
     "saveFailed": "Could not save the VAT return frequency",
     "filedLater": "VAT returns are filed in the VAT return step.",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "settingsLink": "Change when the year starts and how often VAT is filed in Bookkeeping settings."
   },
   "vat": {
     "sub": {
@@ -313,7 +314,10 @@
       "save": "Save",
       "saveFailed": "Could not save.",
       "fileTitle": "Mark the OSS return filed?",
-      "fileIntro": "File the OSS return with the tax office first. Its amounts are kept as filed."
+      "fileIntro": "File the OSS return with the tax office first. Its amounts are kept as filed.",
+      "isRegistered": "Registered for the one-stop shop (OSS).",
+      "notRegistered": "Not registered for the one-stop shop (OSS).",
+      "settingsLink": "Change in Bookkeeping settings."
     }
   },
   "reports": {
@@ -587,7 +591,9 @@
         "accumulated_depreciation": "Accumulated depreciation",
         "depreciation": "Depreciation",
         "disposal_result": "Gain or loss on disposal"
-      }
+      },
+      "missing": "Some fixed asset accounts are missing, so assets cannot be added yet.",
+      "settingsLink": "Set them up in Bookkeeping settings."
     }
   }
 }

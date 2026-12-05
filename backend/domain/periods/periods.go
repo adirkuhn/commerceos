@@ -27,7 +27,16 @@ var (
 	ErrVATFiledInYear  = errs.New("FINANCIAL_YEAR_VAT_FILED", "a VAT return in this year is filed, so the year cannot be reopened")
 	ErrNoResultAccount = errs.New("FINANCIAL_YEAR_NO_RESULT_ACCOUNT", "the chart of accounts has no account for the year's result")
 	ErrInvalidFreq     = errs.New("VAT_FREQUENCY_INVALID", "a VAT return is filed monthly, quarterly or yearly")
+	// ErrStartMonthInvalid: a financial year starts on the first of a
+	// month, 1 (January) to 12.
+	ErrStartMonthInvalid = errs.New("FISCAL_YEAR_START_INVALID", "a financial year starts in a month from 1 (January) to 12 (December)")
+	// ErrStartSplitsVAT: a new year would start inside a filed VAT period.
+	ErrStartSplitsVAT = errs.New("FISCAL_YEAR_START_SPLITS_VAT", "a financial year from this month would start inside a filed VAT period")
 )
+
+// DefaultStartMonth is January: calendar years until the shop picks
+// another month.
+const DefaultStartMonth = 1
 
 // Frequency is how often the shop files its VAT return.
 type Frequency string
@@ -196,19 +205,59 @@ func anchor[T interface{ Range() (time.Time, time.Time) }](first time.Time, have
 	return from
 }
 
-// PlanYears works out the calendar years from first (the books' first
-// day) through the year of until. Closed years stay; an open year that no
-// longer fits -- the first day moved back -- is dropped and made again.
-func PlanYears(first time.Time, have []Year, until time.Time) (add []Year, drop []string) {
+// yearEnd is the last day of the financial year that starts on s, with
+// years starting on the first of startMonth: the day before the next such
+// first. A year starting off that day (the books' first day, or the first
+// after a change of month) runs short to it.
+func yearEnd(s time.Time, startMonth int) time.Time {
+	next := time.Date(s.Year(), time.Month(startMonth), 1, 0, 0, 0, 0, time.UTC)
+	if !next.After(s) {
+		next = next.AddDate(1, 0, 0)
+	}
+	return next.AddDate(0, 0, -1)
+}
+
+// yearSpans are the years from the open stretch's start through until.
+func yearSpans(first time.Time, startMonth int, have []Year, until time.Time) (time.Time, []span) {
 	var want []span
 	from := anchor(first, have, Year.Closed)
 	for s := from; !s.After(day(until)); {
-		e := time.Date(s.Year(), time.December, 31, 0, 0, 0, 0, time.UTC)
+		e := yearEnd(s, startMonth)
 		want = append(want, span{s, e, ""})
 		s = e.AddDate(0, 0, 1)
 	}
+	return from, want
+}
+
+// PlanYears works out the financial years, each starting on the first of
+// startMonth, from first (the books' first day) through the year of
+// until. Closed years stay; an open year that no longer fits -- the first
+// day moved back, or the start month changed -- is dropped and made again.
+func PlanYears(first time.Time, startMonth int, have []Year, until time.Time) (add []Year, drop []string) {
+	from, want := yearSpans(first, startMonth, have, until)
 	return diff(from, want, have, Year.Closed, func(y Year) string { return y.ID }, func(Year) Frequency { return "" },
 		func(s span) Year { return Year{Start: s.start, End: s.end} })
+}
+
+// CheckStartMonth says whether the open years can be laid out again from
+// startMonth: closed years always stay, but no new year may start inside a
+// filed VAT period.
+func CheckStartMonth(startMonth int, first time.Time, years []Year, vat []VATPeriod, until time.Time) error {
+	if startMonth < 1 || startMonth > 12 {
+		return ErrStartMonthInvalid
+	}
+	from, want := yearSpans(first, startMonth, years, until)
+	for _, w := range want {
+		if !w.start.After(from) {
+			continue
+		}
+		for _, p := range vat {
+			if p.Filed() && p.Start.Before(w.start) && !p.End.Before(w.start) {
+				return ErrStartSplitsVAT
+			}
+		}
+	}
+	return nil
 }
 
 // periodEnd is the last day of the month, quarter or year of t.
@@ -354,6 +403,10 @@ type Store interface {
 	SetClosed(ctx context.Context, id string, at *time.Time, by string) error
 	Frequency(ctx context.Context) (Frequency, error)
 	SetFrequency(ctx context.Context, f Frequency) error
+	// StartMonth is the month financial years start in (1 to 12),
+	// DefaultStartMonth until the shop picks one.
+	StartMonth(ctx context.Context) (int, error)
+	SetStartMonth(ctx context.Context, month int) error
 	// FirstDay is the books' first day: the earlier of the first entry's
 	// date and the day the chart was set up; nil without a chart.
 	FirstDay(ctx context.Context) (*time.Time, error)

@@ -7,10 +7,11 @@ import { apiErrorText } from '../api/apiErrorText'
 import { Dialog } from '../components/common/Dialog'
 import { Money } from '../format/amountVisibility'
 import { useDateFormat } from '../format/DateFormatProvider'
-import { backdrop, input, overlay, panel, primary, secondary } from '../bank/ui'
-import { closeYear, closingPreview, getPeriods, reopenYear, setVATFrequency } from './api'
+import { Link } from 'react-router-dom'
+import { backdrop, overlay, panel, primary, secondary } from '../bank/ui'
+import { closeYear, closingPreview, getPeriods, reopenYear } from './api'
 import { BooksHeader, type BooksTab } from './BooksHeader'
-import { VAT_FREQUENCIES, type ClosingPreview, type FinancialYear, type Periods, type VATFrequency } from './types'
+import type { ClosingPreview, FinancialYear, Periods } from './types'
 
 const TH = 'px-3 py-2.5 font-medium text-ink-4 caps-label text-left'
 
@@ -24,9 +25,9 @@ function StatusBadge({ locked, text }: { locked: boolean; text: string }) {
 }
 
 // Periods (/bookkeeping/periods): the financial years with close and
-// reopen, how often the VAT return is filed, the VAT periods, and how far
-// the books are locked. Owners and admins close years and set the
-// frequency; only the owner reopens a year.
+// reopen, the VAT periods, and how far the books are locked. Owners and
+// admins close years; only the owner reopens a year. When the year starts
+// and how often VAT is filed are set in Settings > Bookkeeping.
 export function PeriodsView({ token, currency, canPost, isOwner, onTab }: {
   token: string
   currency: string
@@ -40,7 +41,6 @@ export function PeriodsView({ token, currency, canPost, isOwner, onTab }: {
   const [error, setError] = useState('')
   const [closing, setClosing] = useState<FinancialYear | null>(null)
   const [reopening, setReopening] = useState<FinancialYear | null>(null)
-  const [saving, setSaving] = useState(false)
 
   const load = useCallback(() => {
     getPeriods(token)
@@ -50,18 +50,6 @@ export function PeriodsView({ token, currency, canPost, isOwner, onTab }: {
   useEffect(load, [load])
 
   const span = (y: { start_date: string; end_date: string }) => `${formatDate(y.start_date)} – ${formatDate(y.end_date)}`
-
-  async function changeFrequency(f: VATFrequency) {
-    setSaving(true)
-    try {
-      setData(await setVATFrequency(token, f))
-      setError('')
-    } catch (e) {
-      setError(apiErrorText(e) ?? t('periods.saveFailed'))
-    } finally {
-      setSaving(false)
-    }
-  }
 
   const lock = data?.lock
   return (
@@ -117,14 +105,11 @@ export function PeriodsView({ token, currency, canPost, isOwner, onTab }: {
           <section aria-labelledby="vat-heading" className="rounded-xl border border-line bg-raised overflow-hidden">
             <div className="flex flex-wrap items-end gap-3 px-3 py-2.5 border-b border-line">
               <h2 id="vat-heading" className="text-xs font-semibold text-ink mr-auto">{t('periods.vat')}</h2>
-              <label className="text-2xs text-ink-4">{t('periods.frequency')}
-                <select value={data.vat_frequency} disabled={!canPost || saving} onChange={e => changeFrequency(e.target.value as VATFrequency)}
-                  className={`${input} mt-0.5 w-36`}>
-                  {VAT_FREQUENCIES.map(f => <option key={f} value={f}>{t(`periods.freq.${f}`)}</option>)}
-                </select>
-              </label>
+              <p className="text-2xs text-ink-4" data-testid="vat-frequency">{t('periods.frequency')}: <span className="text-ink-2">{t(`periods.freq.${data.vat_frequency}`)}</span></p>
             </div>
-            <p className="px-3 py-2 text-2xs text-ink-4 border-b border-line">{t('periods.freqHint')} {t('periods.filedLater')}</p>
+            <p className="px-3 py-2 text-2xs text-ink-4 border-b border-line">
+              {t('periods.filedLater')} <Link to="/settings/bookkeeping" className="text-accent hover:underline">{t('periods.settingsLink')}</Link>
+            </p>
             <table className="w-full text-xs">
               <thead className="border-b border-line bg-sunken">
                 <tr>

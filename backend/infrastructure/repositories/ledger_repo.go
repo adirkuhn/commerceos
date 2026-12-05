@@ -93,6 +93,46 @@ func (r *LedgerRepo) CreateAll(ctx context.Context, accounts []ledger.Account) e
 	return nil
 }
 
+// AssignRole gives role to account id, taking it off the account that had
+// it (one account per role per shop).
+func (r *LedgerRepo) AssignRole(ctx context.Context, role ledger.Role, id string) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	if err := tx.Exec("UPDATE ledger_accounts SET role = '' WHERE role = ? AND id <> ?", string(role), id).Error; err != nil {
+		return fmt.Errorf("ledgerRepo.AssignRole: %w", err)
+	}
+	res := tx.Exec("UPDATE ledger_accounts SET role = ? WHERE id = ?", string(role), id)
+	if res.Error != nil {
+		return fmt.Errorf("ledgerRepo.AssignRole: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return ledger.ErrRoleAccountUnknown
+	}
+	return nil
+}
+
+// AccountsWithLines says which of ids have journal lines.
+func (r *LedgerRepo) AccountsWithLines(ctx context.Context, ids []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var used []string
+	if err := tx.Raw("SELECT DISTINCT ledger_account_id::text FROM journal_lines WHERE ledger_account_id IN ?", ids).Scan(&used).Error; err != nil {
+		return nil, fmt.Errorf("ledgerRepo.AccountsWithLines: %w", err)
+	}
+	for _, id := range used {
+		out[id] = true
+	}
+	return out, nil
+}
+
 // LedgerSetupRepo is the ledger.SetupRepository side of the same tables.
 type LedgerSetupRepo struct{ LedgerRepo }
 

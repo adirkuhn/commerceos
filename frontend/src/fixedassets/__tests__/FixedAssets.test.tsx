@@ -12,7 +12,6 @@ vi.mock('../api', async importOriginal => ({
 }))
 
 import * as api from '../api'
-import { AccountsSetup } from '../AccountsSetup'
 import { AssetForm } from '../AssetForm'
 import { AssetList } from '../AssetList'
 import { AssetPage } from '../AssetPage'
@@ -119,19 +118,6 @@ describe('AssetPage', () => {
     render(<MemoryRouter><AssetPage token="t" id="a1" accounts={accounts} currency="EUR" canEdit={false} onBack={vi.fn()} /></MemoryRouter>)
     await screen.findByTestId('asset-schedule')
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
-  })
-})
-
-describe('AccountsSetup', () => {
-  it('sets up the missing accounts with a picked one', async () => {
-    const setup: api.AssetAccounts = { ledger: true, complete: false, accounts: api.ASSET_ROLES.map(role => ({ role })) }
-    vi.mocked(api.setUpAssetAccounts).mockResolvedValue({ ...setup, complete: true })
-    const done = vi.fn()
-    render(<AccountsSetup token="t" accounts={accounts} setup={setup} canEdit onDone={done} />)
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Depreciation' }), 'exp')
-    await userEvent.click(screen.getByRole('button', { name: 'Set up accounts' }))
-    await waitFor(() => expect(api.setUpAssetAccounts).toHaveBeenCalledWith('t', { depreciation: 'exp' }))
-    expect(done).toHaveBeenCalled()
   })
 })
 

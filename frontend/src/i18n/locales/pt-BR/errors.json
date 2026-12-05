@@ -861,5 +861,12 @@
   "MONEYBIRD_IMPORT_NOT_READABLE": "O registro não pôde ser lido.",
   "MONEYBIRD_IMPORT_NO_VAT_CODE": "A loja não tem código de IVA com esta taxa. Adicione um e retome a importação.",
   "MONEYBIRD_IMPORT_NO_ASSET_ACCOUNT": "A conta contábil do ativo não foi importada.",
-  "MONEYBIRD_IMPORT_NO_DEPRECIATION_PLAN": "O ativo não tem plano de depreciação no Moneybird. Adicione-o manualmente."
+  "MONEYBIRD_IMPORT_NO_DEPRECIATION_PLAN": "O ativo não tem plano de depreciação no Moneybird. Adicione-o manualmente.",
+  "FISCAL_YEAR_START_INVALID": "Um exercício começa em um mês de janeiro a dezembro.",
+  "FISCAL_YEAR_START_SPLITS_VAT": "Um exercício a partir deste mês começaria dentro de um período de IVA já declarado. Escolha outro mês.",
+  "LEDGER_ROLE_UNKNOWN": "Este uso de conta não existe.",
+  "LEDGER_ROLE_ACCOUNT_UNKNOWN": "A conta escolhida não está no plano de contas.",
+  "LEDGER_ROLE_ACCOUNT_HAS_ROLE": "A conta escolhida já tem outro uso. Escolha uma conta livre.",
+  "LEDGER_ROLE_ACCOUNT_TYPE": "Este uso precisa de uma conta de resultado, ou de uma conta de balanço, e a conta escolhida é do outro tipo.",
+  "LEDGER_ROLE_IN_USE": "A conta com este uso já tem lançamentos, então o uso fica nela."
 }

@@ -2,14 +2,14 @@ import { useId, useMemo, useState } from 'react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { BookOpen, Blocks, Building2, FileText, Palette, Receipt, Package, Truck, Globe, Zap, Shield, Bell, Plug, TrendingUp, PackageCheck, Workflow, Mail, Landmark, Download, Search } from 'lucide-react'
+import { BookOpen, Blocks, Building2, FileText, Palette, Receipt, Package, Truck, Globe, Zap, Shield, Bell, Plug, TrendingUp, PackageCheck, Workflow, Mail, Landmark, Download, Search, Calculator } from 'lucide-react'
 import { groupSections, matchSections, SECTION_IDS, type SectionId, type SectionText } from './sections'
 
 type SettingsT = TFunction<['settings', 'common']>
 
 const ICONS: Record<SectionId, React.ElementType> = {
   company: Building2, modules: Blocks, appearance: Palette, integrations: Plug, inventory: Package, fulfillment: PackageCheck,
-  shipping: Truck, localization: Globe, 'vat-codes': Receipt, layouts: FileText, workflows: Workflow, chart: BookOpen,
+  shipping: Truck, localization: Globe, 'vat-codes': Receipt, layouts: FileText, workflows: Workflow, chart: BookOpen, bookkeeping: Calculator,
   'email-in': Mail, 'bank-connections': Landmark, 'moneybird-import': Download, pricing: TrendingUp, automation: Zap,
   security: Shield, notifications: Bell,
 }
@@ -29,6 +29,7 @@ function sectionText(t: SettingsT, id: SectionId): SectionText {
     case 'layouts': return { id, label: t('sections.layouts'), description: t('sections.layoutsText'), keywords: t('sections.layoutsKeywords') }
     case 'workflows': return { id, label: t('sections.workflows'), description: t('sections.workflowsText'), keywords: t('sections.workflowsKeywords') }
     case 'chart': return { id, label: t('sections.chart'), description: t('sections.chartText'), keywords: t('sections.chartKeywords') }
+    case 'bookkeeping': return { id, label: t('sections.bookkeeping'), description: t('sections.bookkeepingText'), keywords: t('sections.bookkeepingKeywords') }
     case 'email-in': return { id, label: t('sections.emailIn'), description: t('sections.emailInText'), keywords: t('sections.emailInKeywords') }
     case 'bank-connections': return { id, label: t('sections.bankConnections'), description: t('sections.bankConnectionsText'), keywords: t('sections.bankConnectionsKeywords') }
     case 'moneybird-import': return { id, label: t('sections.moneybirdImport'), description: t('sections.moneybirdImportText'), keywords: t('sections.moneybirdImportKeywords') }

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Chart, LedgerAccount } from '../types'
 
@@ -42,7 +43,7 @@ describe('ChartSection', () => {
   it('offers the standard chart with common sections ticked', async () => {
     vi.mocked(api.getChart).mockResolvedValue(notSetUp)
 
-    render(<ChartSection />)
+    render(<MemoryRouter><ChartSection /></MemoryRouter>)
 
     expect(await screen.findByRole('radio', { name: /Referentie Grootboekschema \(RGS\) 3.8/ })).toBeChecked()
     expect(screen.getByRole('radio', { name: /Start empty/ })).not.toBeChecked()
@@ -55,7 +56,7 @@ describe('ChartSection', () => {
   it('sets up the chart with the ticked sections, then lists the accounts', async () => {
     vi.mocked(api.getChart).mockResolvedValue(notSetUp)
     vi.mocked(api.setUpChart).mockResolvedValue(accounts)
-    render(<ChartSection />)
+    render(<MemoryRouter><ChartSection /></MemoryRouter>)
     await userEvent.click(await screen.findByRole('checkbox', { name: /Autokosten/ }))
     await userEvent.click(screen.getByRole('checkbox', { name: /Kantoorkosten/ }))
 
@@ -68,7 +69,7 @@ describe('ChartSection', () => {
   it('can start empty: no sections to pick', async () => {
     vi.mocked(api.getChart).mockResolvedValue(notSetUp)
     vi.mocked(api.setUpChart).mockResolvedValue(accounts)
-    render(<ChartSection />)
+    render(<MemoryRouter><ChartSection /></MemoryRouter>)
 
     await userEvent.click(await screen.findByRole('radio', { name: /Start empty/ }))
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
@@ -81,7 +82,7 @@ describe('ChartSection', () => {
     vi.mocked(api.getChart).mockResolvedValue({ setup: { scheme: '', set_up_at: '2026-11-26T10:00:00Z' }, schemes: [] })
     vi.mocked(api.listLedgerAccounts).mockResolvedValue(accounts)
 
-    render(<ChartSection />)
+    render(<MemoryRouter><ChartSection /></MemoryRouter>)
 
     const liquid = await screen.findByRole('table', { name: 'Liquid assets' })
     expect(within(liquid).getByRole('row', { name: /1100 Bank Bank account/ })).toBeInTheDocument()
@@ -92,7 +93,7 @@ describe('ChartSection', () => {
   it('shows a setup error and stays on the form', async () => {
     vi.mocked(api.getChart).mockResolvedValue(notSetUp)
     vi.mocked(api.setUpChart).mockRejectedValue(new Error('nope'))
-    render(<ChartSection />)
+    render(<MemoryRouter><ChartSection /></MemoryRouter>)
 
     await userEvent.click(await screen.findByRole('button', { name: 'Set up chart of accounts' }))
 
@@ -104,7 +105,7 @@ describe('ChartSection', () => {
     auth.role = 'customer_user'
     vi.mocked(api.getChart).mockResolvedValue(notSetUp)
 
-    render(<ChartSection />)
+    render(<MemoryRouter><ChartSection /></MemoryRouter>)
 
     expect(await screen.findByText(/Only owners and admins/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Set up chart of accounts' })).not.toBeInTheDocument()

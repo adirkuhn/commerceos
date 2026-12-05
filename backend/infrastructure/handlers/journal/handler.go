@@ -15,6 +15,7 @@ import (
 
 	genjournal "github.com/adirkuhn/commerceos/api/journal"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
+	appbookkeeping "github.com/adirkuhn/commerceos/application/bookkeeping"
 	appjournal "github.com/adirkuhn/commerceos/application/journal"
 	appperiods "github.com/adirkuhn/commerceos/application/periods"
 	apposting "github.com/adirkuhn/commerceos/application/posting"
@@ -44,6 +45,7 @@ type Handler struct {
 	posting Posting
 	periods Periods
 	stock   StockBooks
+	roles   Roles
 }
 
 func NewHandler(svc Service, posting Posting, periods Periods) *Handler {
@@ -59,7 +61,8 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer) {
 	periodsSvc := appperiods.NewService(appperiods.Deps{DB: db, Store: periodsRepo, Poster: poster, Entries: repo, Chart: ledgerRepo,
 		Outbox: outbox})
 	Mount(rg, NewHandler(appjournal.NewService(db, poster, repo, repo, periodsRepo), NewPostingService(db, outbox), periodsSvc).
-		WithStock(NewStockBooksService(db, outbox)))
+		WithStock(NewStockBooksService(db, outbox)).
+		WithRoles(appbookkeeping.NewLedgerRolesUseCase(db, ledgerRepo, outbox)))
 }
 
 // Mount registers h on rg: every role reads, only owners and admins post.
@@ -69,10 +72,11 @@ func Mount(rg gin.IRouter, h *Handler) {
 }
 
 var (
-	notFound = []error{journal.ErrNotFound, journal.ErrUnknownAccount, apposting.ErrProblemNotFound, periods.ErrYearNotFound}
+	notFound = []error{journal.ErrNotFound, journal.ErrUnknownAccount, apposting.ErrProblemNotFound, periods.ErrYearNotFound,
+		ledger.ErrRoleUnknown}
 	conflict = []error{journal.ErrAlreadyReversed, journal.ErrReverseReversal, journal.ErrNotReversible, ledger.ErrNotSetUp,
 		periods.ErrYearClosed, periods.ErrYearOpen, periods.ErrYearNotOver, periods.ErrEarlierYearOpen, periods.ErrLaterYearClosed,
-		periods.ErrVATFiledInYear, periods.ErrNoResultAccount, stockbooks.ErrNotOn}
+		periods.ErrVATFiledInYear, periods.ErrNoResultAccount, stockbooks.ErrNotOn, ledger.ErrRoleInUse}
 	forbidden = []error{appperiods.ErrOwnerOnly}
 )
 

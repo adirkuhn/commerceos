@@ -39,9 +39,11 @@ function van(extra: Record<string, unknown> = {}) {
   }
 }
 
-async function standIn(page: Page) {
+async function standIn(page: Page, { complete = true } = {}) {
   const seen = { setup: null as unknown, created: null as unknown, disposed: null as unknown, exports: [] as string[] }
-  let accounts = { ledger: true, complete: false, accounts: ROLES.map(role => ({ role })) }
+  let accounts = complete
+    ? { ledger: true, complete: true, accounts: ROLES.map((role, i) => ({ role, account_id: [COST, DEP, EXP, RES][i], code: `0${200 + i}`, name: role })) }
+    : { ledger: true, complete: false, accounts: ROLES.map(role => ({ role })) }
   let asset: Record<string, unknown> | null = null
   await page.route(url => url.origin === API_ORIGIN && url.pathname.endsWith('/settings/modules'), async route => {
     if (route.request().method() !== 'GET') return route.continue()
@@ -87,15 +89,18 @@ async function standIn(page: Page) {
 }
 
 test.describe('fixed assets', () => {
-  test('set up the accounts, add an asset, read its schedule, sell it, and read the register', async ({ page }) => {
+  test('without its accounts, the page points to the bookkeeping settings', async ({ page }) => {
+    await standIn(page, { complete: false })
+    await page.goto('/assets')
+    await expect(page.getByTestId('asset-accounts-missing').getByRole('link', { name: 'Set them up in Bookkeeping settings.' }))
+      .toHaveAttribute('href', '/settings/bookkeeping')
+    await expect(page.getByRole('button', { name: 'New asset' })).toHaveCount(0)
+  })
+
+  test('add an asset, read its schedule, sell it, and read the register', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('commerceos.amounts', 'visible'))
     const seen = await standIn(page)
     await page.goto('/assets')
-    const setup = page.getByTestId('asset-accounts-setup')
-    await setup.getByRole('combobox', { name: 'Depreciation', exact: true }).selectOption(EXP)
-    await setup.getByRole('button', { name: 'Set up accounts' }).click()
-    await expect(page.getByTestId('asset-accounts')).toBeVisible()
-    expect(seen.setup).toEqual({ depreciation: EXP })
 
     await page.getByRole('button', { name: 'New asset' }).click()
     await page.getByLabel('Name').fill('Delivery van')

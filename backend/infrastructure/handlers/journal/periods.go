@@ -20,6 +20,7 @@ type Periods interface {
 	Overview(ctx context.Context) (appperiods.Overview, error)
 	Lock(ctx context.Context) (periods.Lock, error)
 	SetFrequency(ctx context.Context, f periods.Frequency) (appperiods.Overview, error)
+	SetStartMonth(ctx context.Context, month int) (appperiods.Overview, error)
 	ClosingPreview(ctx context.Context, id string) (appperiods.Preview, error)
 	Close(ctx context.Context, id string) (periods.Year, error)
 	Reopen(ctx context.Context, id string) (periods.Year, error)
@@ -58,7 +59,7 @@ func toYear(y periods.Year, ov *appperiods.Overview) genjournal.FinancialYear {
 
 func toPeriods(ov appperiods.Overview) genjournal.Periods {
 	out := genjournal.Periods{Years: make([]genjournal.FinancialYear, len(ov.Years)),
-		VatPeriods: make([]genjournal.VATPeriod, len(ov.VAT)), VatFrequency: genjournal.VATFrequency(ov.Frequency), Lock: toLock(ov.Lock)}
+		VatPeriods: make([]genjournal.VATPeriod, len(ov.VAT)), VatFrequency: genjournal.VATFrequency(ov.Frequency), FiscalYearStartMonth: ov.StartMonth, Lock: toLock(ov.Lock)}
 	for i, y := range ov.Years {
 		out.Years[i] = toYear(y, &ov)
 	}
@@ -98,6 +99,20 @@ func (h *Handler) SetVATFrequency(c *gin.Context) {
 		return
 	}
 	ov, err := h.periods.SetFrequency(c.Request.Context(), periods.Frequency(req.Frequency))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, genjournal.PeriodsResponse{Data: toPeriods(ov)})
+}
+
+func (h *Handler) SetFiscalYearStart(c *gin.Context) {
+	var req genjournal.FiscalYearStartInput
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	ov, err := h.periods.SetStartMonth(c.Request.Context(), req.Month)
 	if err != nil {
 		fail(c, err)
 		return

@@ -3,7 +3,7 @@ import type { ModuleId } from '../modules/modules'
 // Every Settings section, by its URL segment (/settings/<id>).
 export const SECTION_IDS = [
   'company', 'modules', 'appearance', 'integrations', 'inventory', 'fulfillment', 'shipping', 'localization',
-  'vat-codes', 'layouts', 'workflows', 'chart', 'email-in', 'bank-connections', 'moneybird-import',
+  'vat-codes', 'layouts', 'workflows', 'chart', 'bookkeeping', 'email-in', 'bank-connections', 'moneybird-import',
   'pricing', 'automation', 'security', 'notifications',
 ] as const
 
@@ -21,7 +21,7 @@ export interface SettingsGroup {
 export const SETTINGS_GROUPS: SettingsGroup[] = [
   { id: 'company', sections: ['company', 'localization', 'appearance', 'modules'] },
   { id: 'sales', sections: ['layouts', 'workflows', 'pricing'] },
-  { id: 'financial', sections: ['vat-codes', 'chart', 'bank-connections', 'email-in'] },
+  { id: 'financial', sections: ['vat-codes', 'chart', 'bookkeeping', 'bank-connections', 'email-in'] },
   { id: 'warehouse', sections: ['inventory', 'fulfillment', 'shipping'] },
   { id: 'channels', sections: ['integrations', 'automation'] },
   { id: 'data', sections: ['moneybird-import'] },
@@ -30,7 +30,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 
 // Sections that belong to a module show only while it is on.
 export const SECTION_MODULE: Partial<Record<SectionId, ModuleId>> = {
-  chart: 'financial', 'email-in': 'financial', 'bank-connections': 'financial', 'moneybird-import': 'financial', workflows: 'invoices',
+  chart: 'financial', bookkeeping: 'financial', 'email-in': 'financial', 'bank-connections': 'financial', 'moneybird-import': 'financial', workflows: 'invoices',
 }
 
 export function isSectionId(s: string): s is SectionId {
