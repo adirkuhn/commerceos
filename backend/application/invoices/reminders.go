@@ -55,12 +55,14 @@ func (s *Service) RecordReminder(ctx context.Context, r *invoices.Reminder) erro
 }
 
 // ReminderCandidates is, across every shop, the invoices that may be due
-// a reminder by their workflow's schedule today.
+// a reminder by their workflow's schedule today. It looks a day past the
+// UTC date, so a shop already on tomorrow is listed too; whether one is
+// really due is then decided on that shop's own day.
 func (s *Service) ReminderCandidates(ctx context.Context) ([]invoices.ReminderCandidate, error) {
 	var out []invoices.ReminderCandidate
 	err := tenant.WithTenant(tenant.WithSuperAdmin(ctx), s.db, func(ctx context.Context) error {
 		var err error
-		out, err = s.reminders.Candidates(ctx, dateOnly(s.now()))
+		out, err = s.reminders.Candidates(ctx, dateOnly(s.now()).AddDate(0, 0, 1))
 		return err
 	})
 	if err != nil {

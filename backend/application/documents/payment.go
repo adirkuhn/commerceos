@@ -141,7 +141,11 @@ func (s *Service) withPaymentText(ctx context.Context, d *documents.Document, in
 		d.PaymentText = inv.PaymentText
 		return values, nil
 	}
-	issued := s.today()
+	shop, err := s.shopDay(ctx)
+	if err != nil {
+		return values, err
+	}
+	issued := shop.Today(s.now())
 	if inv.IssueDate != nil {
 		issued = *inv.IssueDate
 	}
@@ -188,5 +192,3 @@ func (s *Service) now() time.Time {
 	}
 	return time.Now().UTC()
 }
-
-func (s *Service) today() time.Time { return s.now().Truncate(24 * time.Hour) }

@@ -7,11 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/documents"
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/layouts"
+	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
 )
 
 // sampleReminder is which reminder, how late, the editor's preview shows.
@@ -62,7 +64,11 @@ func (s *Service) remind(ctx context.Context, id string, manual bool) (*invoices
 	if err != nil {
 		return nil, err
 	}
-	today := s.today()
+	shop, err := s.shopDay(ctx)
+	if err != nil {
+		return nil, err
+	}
+	today := shop.Today(s.now())
 	if err := inv.CanRemind(today); err != nil {
 		if manual {
 			return nil, err
@@ -73,6 +79,7 @@ func (s *Service) remind(ctx context.Context, id string, manual bool) (*invoices
 	if err != nil {
 		return nil, err
 	}
+	sent = onShopDays(sent, shop.ReportingLocation())
 	w, err := s.workflow(ctx, inv.WorkflowID)
 	if err != nil {
 		return nil, err
@@ -126,4 +133,31 @@ func (s *Service) reminderAddress(ctx context.Context, inv invoices.Invoice) (st
 		}
 	}
 	return strings.TrimSpace(inv.BillTo.Email), nil
+}
+
+// shopDay is the shop's settings for working out its own day; a shop
+// without settings counts in UTC.
+func (s *Service) shopDay(ctx context.Context) (settingsDomain.TenantSettings, error) {
+	if s.d.Shop == nil {
+		return settingsDomain.TenantSettings{}, nil
+	}
+	ts, err := s.d.Shop.Execute(ctx)
+	if err != nil {
+		return settingsDomain.TenantSettings{}, err
+	}
+	if ts == nil {
+		return settingsDomain.TenantSettings{}, nil
+	}
+	return *ts, nil
+}
+
+// onShopDays is sent with each reminder's moment in the shop's timezone,
+// so "sent today" compares shop days, not UTC ones.
+func onShopDays(sent []invoices.Reminder, loc *time.Location) []invoices.Reminder {
+	out := make([]invoices.Reminder, len(sent))
+	for i, r := range sent {
+		r.SentAt = r.SentAt.In(loc)
+		out[i] = r
+	}
+	return out
 }

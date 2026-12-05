@@ -80,5 +80,6 @@ func TestReminderCandidates_OfEveryShopToday(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, rems.candidates, got)
-	assert.Equal(t, time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC), rems.askedOn)
+	assert.Equal(t, time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC), rems.askedOn,
+		"a day past the UTC date, so shops already on tomorrow are listed; each is then checked on its own day")
 }

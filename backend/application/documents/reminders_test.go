@@ -11,6 +11,8 @@ import (
 	appdocuments "github.com/adirkuhn/commerceos/application/documents"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/domain/locale"
+	"github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/domain/workflows"
 )
 
@@ -173,4 +175,42 @@ func TestSampleReminderText(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "Herinnering 1, 7 dagen", got)
+}
+
+// zonedShop is a shop in timezone tz.
+type zonedShop string
+
+func (z zonedShop) Execute(context.Context) (*settings.TenantSettings, error) {
+	return &settings.TenantSettings{Language: locale.Locale("nl"), DefaultCurrency: "EUR", Timezone: string(z)}, nil
+}
+
+func TestSendDueReminder_onTheShopsDay(t *testing.T) {
+	// 12:00 UTC on 7 Nov is already 8 Nov in Auckland: the first
+	// reminder (7 days after 1 Nov) is due there, though not in UTC.
+	now := time.Date(2026, 11, 7, 12, 0, 0, 0, time.UTC)
+	book := &reminderBook{sent: map[string][]invoices.Reminder{}}
+	f := reminding(t, late(nil), weekly, book, now, func(d *appdocuments.Deps) { d.Shop = zonedShop("Pacific/Auckland") })
+
+	r, err := f.svc.SendDueReminder(context.Background(), "inv-late")
+
+	require.NoError(t, err)
+	require.NotNil(t, r)
+	assert.Contains(t, f.mail.sent[0].HTMLBody, "7 dagen te laat", "days late count on the shop's day")
+}
+
+func TestSendDueReminder_notTwiceOnTheShopsDay(t *testing.T) {
+	// The last reminder went at 00:30 Amsterdam time on 8 Nov (23:30 UTC
+	// on 7 Nov); at noon on 8 Nov it is still the same shop day.
+	daily := weekly
+	daily.Reminders.ReminderSchedule = invoices.ReminderSchedule{FirstAfterDays: 1, RepeatDays: 1, Max: 5}
+	book := &reminderBook{sent: map[string][]invoices.Reminder{"inv-late": {
+		{InvoiceID: "inv-late", Number: 1, SentAt: time.Date(2026, 11, 7, 23, 30, 0, 0, time.UTC)}}}}
+	f := reminding(t, late(nil), daily, book, time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC),
+		func(d *appdocuments.Deps) { d.Shop = zonedShop("Europe/Amsterdam") })
+
+	r, err := f.svc.SendDueReminder(context.Background(), "inv-late")
+
+	require.NoError(t, err)
+	assert.Nil(t, r)
+	assert.Empty(t, f.mail.sent)
 }
