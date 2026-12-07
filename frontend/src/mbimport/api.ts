@@ -1,6 +1,6 @@
 import { codedRequest, CodedApiError } from '../settings/codedRequest'
 import { appEnv } from '../config/appEnv'
-import type { Administration, MoneybirdImport } from './types'
+import type { Administration, ContactReview, Decision, MoneybirdImport, PartyKind } from './types'
 
 const url = (path = '') => `${appEnv().VITE_API_BASE_URL}/moneybird-import${path}`
 
@@ -29,4 +29,9 @@ export function cancelImport(token: string): Promise<MoneybirdImport> {
 
 export function resumeImport(token: string, apiToken: string): Promise<MoneybirdImport> {
   return codedRequest<MoneybirdImport>('POST', url('/resume'), token, { token: apiToken })
+}
+
+/** Merges a held contact into the record it was held against, or adds it new. */
+export function decideContact(token: string, kind: PartyKind, sourceId: string, decision: Decision): Promise<ContactReview> {
+  return codedRequest<ContactReview>('POST', url(`/reviews/${kind}/${encodeURIComponent(sourceId)}/decision`), token, { decision })
 }

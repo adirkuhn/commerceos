@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { AlertTriangle, CheckCircle2, CircleDashed, Download, Loader2 } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, CircleDashed, Download, Loader2, Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
 import { apiErrorText } from '../api/apiErrorText'
 import { useConfirm } from '../components/common/useConfirm'
 import { useDateFormat } from '../format/DateFormatProvider'
-import { cancelImport, getImport, listAdministrations, resumeImport, startImport } from './api'
-import { isActive, type Administration, type ImportStep, type MoneybirdImport } from './types'
+import { cancelImport, decideContact, getImport, listAdministrations, resumeImport, startImport } from './api'
+import { isActive, type Administration, type ContactParty, type ContactReview, type Decision, type ImportStep, type MoneybirdImport } from './types'
 
 const field = 'w-full px-3 py-2 text-xs rounded-lg bg-surface border border-line text-ink-2 outline-none focus:ring-1 focus:ring-focus'
 const label = 'block text-2xs text-ink-4 caps-label mb-1.5'
@@ -26,7 +26,7 @@ function percent(steps: ImportStep[], current: number, done: boolean): number {
   return Math.min(99, Math.round((parts.reduce((a, b) => a + b, 0) / Math.max(steps.length, 1)) * 100))
 }
 
-type Busy = '' | 'find' | 'start' | 'cancel' | 'resume'
+type Busy = '' | 'find' | 'start' | 'cancel' | 'resume' | 'decide'
 
 // Settings > Import from Moneybird: the owner pastes a Moneybird API token,
 // picks the administration and starts a one-off import. It runs in the
@@ -96,6 +96,11 @@ export function MoneybirdImportSection() {
     await load()
   })
 
+  const decide = (r: ContactReview, decision: Decision) => run('decide', async () => {
+    await decideContact(token ?? '', r.kind, r.source_id, decision)
+    await load()
+  })
+
   async function cancel() {
     if (!(await confirm({ title: t('cancelTitle'), message: t('cancelText'), confirmLabel: t('cancel'), destructive: true }))) return
     await run('cancel', async () => {
@@ -127,6 +132,10 @@ export function MoneybirdImportSection() {
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
 
       {current && <Progress job={current} formatDateTime={formatDateTime} />}
+
+      {current && current.review_count > 0 && (
+        <Reviews job={current} owner={owner} busy={busy !== ''} onDecide={(r, d) => { void decide(r, d) }} />
+      )}
 
       {active && owner && (
         <button type="button" onClick={() => { void cancel() }} disabled={busy !== ''} className={secondary}>
@@ -218,6 +227,12 @@ function Progress({ job, formatDateTime }: { job: MoneybirdImport; formatDateTim
           </span>
         </p>
       )}
+      {(job.summary.merged > 0 || job.summary.created > 0 || job.summary.to_review > 0) && (
+        <p className="flex items-center gap-1.5 text-xs text-ink-2" data-testid="mb-summary">
+          <Users size={13} className="text-ink-4 shrink-0" aria-hidden />
+          {t('summary', { merged: job.summary.merged, created: job.summary.created, review: job.summary.to_review })}
+        </p>
+      )}
       <ul className="divide-y divide-line/60" aria-label={t('steps')}>
         {job.steps.map((s, i) => {
           const finished = done || i < job.step
@@ -250,6 +265,69 @@ function Progress({ job, formatDateTime }: { job: MoneybirdImport; formatDateTim
           {job.problem_count > job.problems.length && <p className="text-2xs text-ink-4 mt-1">{t('moreProblems', { count: job.problem_count - job.problems.length })}</p>}
         </details>
       )}
+    </section>
+  )
+}
+
+const PARTY_FIELDS = ['email', 'phone', 'vat_number', 'kvk_number', 'street', 'postal_code', 'city', 'country'] as const
+
+function PartyCard({ title, party }: { title: string; party: ContactParty | null }) {
+  const { t } = useTranslation('mbimport')
+  return (
+    <div className="flex-1 min-w-0 rounded-lg border border-line bg-surface p-2.5">
+      <p className="text-2xs text-ink-4 caps-label mb-1">{title}</p>
+      {party ? (
+        <>
+          <p className="text-xs font-medium text-ink break-words">{party.name}</p>
+          <dl className="mt-1 space-y-0.5">
+            {PARTY_FIELDS.filter(f => party[f]).map(f => (
+              <div key={f} className="flex gap-1.5 text-2xs">
+                <dt className="text-ink-4 shrink-0">{t(`party.${f}`)}</dt>
+                <dd className="text-ink-2 break-all">{party[f]}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      ) : <p className="text-2xs text-ink-4">{t('review.gone')}</p>}
+    </div>
+  )
+}
+
+// Contacts whose company name alone matched a customer or supplier here:
+// shown side by side, the owner merges or adds each. Documents naming
+// them come in when the import runs again.
+function Reviews({ job, owner, busy, onDecide }: {
+  job: MoneybirdImport; owner: boolean; busy: boolean; onDecide: (r: ContactReview, d: Decision) => void
+}) {
+  const { t } = useTranslation('mbimport')
+  return (
+    <section className="bg-raised rounded-xl border border-warning/40 p-4 space-y-3" aria-labelledby="mb-reviews">
+      <div>
+        <h3 id="mb-reviews" className="text-xs font-semibold text-ink">{t('review.title', { count: job.review_count })}</h3>
+        <p className="text-xs text-ink-4 mt-0.5">{t('review.intro')}</p>
+      </div>
+      <ul className="space-y-3">
+        {job.reviews.map(r => (
+          <li key={`${r.kind}-${r.source_id}`} className="space-y-2" aria-label={r.contact.name}>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <PartyCard title={t(`review.fromMoneybird.${r.kind}`)} party={r.contact} />
+              <PartyCard title={t(`review.here.${r.kind}`)} party={r.candidate} />
+            </div>
+            {owner && (
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className={primary} disabled={busy || r.candidate === null} onClick={() => onDecide(r, 'merge')}>
+                  {t('review.merge', { name: r.candidate?.name ?? '' })}
+                </button>
+                <button type="button" className={secondary} disabled={busy} onClick={() => onDecide(r, 'create')}>
+                  {t(`review.create.${r.kind}`)}
+                </button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      {job.review_count > job.reviews.length && <p className="text-2xs text-ink-4">{t('moreProblems', { count: job.review_count - job.reviews.length })}</p>}
+      <p className="text-2xs text-ink-4">{t('review.runAgain')}</p>
     </section>
   )
 }

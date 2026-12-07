@@ -31,6 +31,42 @@ export interface MoneybirdImport {
   finished_at?: string | null
   problems: ImportProblem[]
   problem_count: number
+  summary: ImportSummary
+  reviews: ContactReview[]
+  review_count: number
+}
+
+/** What the administration's contacts became. */
+export interface ImportSummary {
+  merged: number
+  created: number
+  to_review: number
+}
+
+export interface ContactParty {
+  name: string
+  email: string
+  phone: string
+  vat_number: string
+  kvk_number: string
+  street: string
+  postal_code: string
+  city: string
+  country: string
+}
+
+export type PartyKind = 'customer' | 'supplier'
+export type Decision = 'merge' | 'create'
+
+/** A contact held because only its company name matched a record here. */
+export interface ContactReview {
+  kind: PartyKind
+  source_id: string
+  candidate_id: string
+  candidate: ContactParty | null
+  contact: ContactParty
+  decision: Decision | null
+  created_at: string
 }
 
 export interface Administration {

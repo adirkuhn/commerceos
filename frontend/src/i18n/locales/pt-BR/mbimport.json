@@ -58,5 +58,36 @@
   },
   "loadFailed": "Não foi possível carregar a importação.",
   "failed": "Não deu certo.",
-  "notAffiliated": "Moneybird é uma marca de seu proprietário. O CommerceOS não é afiliado ao Moneybird; a importação só lê a sua própria administração com o token que você fornece."
+  "notAffiliated": "Moneybird é uma marca de seu proprietário. O CommerceOS não é afiliado ao Moneybird; a importação só lê a sua própria administração com o token que você fornece.",
+  "summary": "Contatos: {{merged}} mesclados com cadastros existentes, {{created}} adicionados, {{review}} para revisar",
+  "party": {
+    "email": "E-mail",
+    "phone": "Telefone",
+    "vat_number": "IVA",
+    "kvk_number": "KVK",
+    "street": "Endereço",
+    "postal_code": "CEP",
+    "city": "Cidade",
+    "country": "País"
+  },
+  "review": {
+    "title_one": "{{count}} contato para conferir",
+    "title_other": "{{count}} contatos para conferir",
+    "intro": "Só o nome da empresa coincide com um cliente ou fornecedor daqui. Nada foi mesclado nem adicionado: escolha para cada um.",
+    "fromMoneybird": {
+      "customer": "No Moneybird",
+      "supplier": "No Moneybird"
+    },
+    "here": {
+      "customer": "Cliente aqui",
+      "supplier": "Fornecedor aqui"
+    },
+    "merge": "Mesclar com {{name}}",
+    "create": {
+      "customer": "Adicionar como novo cliente",
+      "supplier": "Adicionar como novo fornecedor"
+    },
+    "gone": "Este cadastro foi excluído.",
+    "runAgain": "Os documentos desses contatos entram quando você executar a importação de novo. O que já foi importado é ignorado."
+  }
 }

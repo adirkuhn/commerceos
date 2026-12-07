@@ -22,11 +22,18 @@ function job(state: string, step: number) {
     failures: 0, last_error: '', next_run_at: '2026-12-05T10:00:00Z', created_at: '2026-12-05T09:00:00Z', finished_at: null,
     problems: [{ step: 'tax_rates', source_id: '23', message: 'the shop has no VAT code with this rate; add one and resume', at: '2026-12-05T09:01:00Z' }],
     problem_count: 1,
+    summary: { merged: 2, created: 4, to_review: 1 },
+    reviews: [{
+      kind: 'customer', source_id: '30', candidate_id: '55555555-5555-4555-8555-555555555555', decision: null, created_at: '2026-12-05T09:01:00Z',
+      contact: { name: 'Example Bakery B.V.', email: '', phone: '', vat_number: '', kvk_number: '', street: 'Voorbeeldstraat 1', postal_code: '1000 AA', city: 'Amsterdam', country: 'NL' },
+      candidate: { name: 'Example Bakery BV', email: 'info@example.com', phone: '', vat_number: '', kvk_number: '', street: '', postal_code: '', city: 'Amsterdam', country: '' },
+    }],
+    review_count: 1,
   }
 }
 
 async function standIn(page: Page) {
-  const state = { started: false, cancelled: false, tokens: [] as string[] }
+  const state = { started: false, cancelled: false, tokens: [] as string[], decisions: [] as string[] }
   await page.route(url => url.origin === API_ORIGIN && url.pathname.endsWith('/settings/modules'), async route => {
     if (route.request().method() !== 'GET') return route.continue()
     const response = await route.fetch()
@@ -41,6 +48,10 @@ async function standIn(page: Page) {
     if (path.endsWith('/administrations')) {
       state.tokens.push(req.postDataJSON().token)
       return json(route, 200, { data: [{ id: '100', name: 'Example Shop B.V.', country: 'NL', currency: 'EUR' }], error: null })
+    }
+    if (path.endsWith('/decision')) {
+      state.decisions.push(`${path.split('/reviews/')[1]}:${req.postDataJSON().decision}`)
+      return json(route, 200, { data: { ...job('running', 2).reviews[0], decision: req.postDataJSON().decision }, error: null })
     }
     if (path.endsWith('/cancel')) {
       state.cancelled = true
@@ -76,7 +87,12 @@ test.describe('Import from Moneybird', () => {
     await expect(page.getByText('1 record needs a look')).toBeVisible()
     await expect(page.getByLabel('Moneybird API token')).toHaveCount(0)
     expect(state.tokens).toEqual(['placeholder-token', 'placeholder-token'])
+    await expect(page.getByText('Contacts: 2 merged into records here, 4 added, 1 to review')).toBeVisible()
+    const held = page.getByRole('listitem', { name: 'Example Bakery B.V.' })
+    await expect(held.getByText('Customer here')).toBeVisible()
     await page.screenshot({ path: 'e2e-screenshots/moneybird-import.png', fullPage: true })
+    await held.getByRole('button', { name: 'Merge into Example Bakery BV' }).click()
+    await expect.poll(() => state.decisions).toEqual(['customer/30/decision:merge'])
 
     await page.getByRole('button', { name: 'Stop import' }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Stop import' }).click()

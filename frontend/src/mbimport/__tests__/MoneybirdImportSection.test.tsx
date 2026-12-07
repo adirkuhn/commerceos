@@ -10,6 +10,7 @@ const auth = vi.hoisted(() => ({ role: 'customer_owner' }))
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 'tok', user: { role: auth.role } }) }))
 vi.mock('../api', () => ({
   getImport: vi.fn(), listAdministrations: vi.fn(), startImport: vi.fn(), cancelImport: vi.fn(), resumeImport: vi.fn(),
+  decideContact: vi.fn(),
 }))
 import * as api from '../api'
 import { MoneybirdImportSection } from '../MoneybirdImportSection'
@@ -22,7 +23,7 @@ function job(over: Partial<MoneybirdImport> = {}): MoneybirdImport {
     id: 'job-1', administration_id: '100', administration_name: 'Example Shop B.V.', state: 'running', step: 2,
     steps: KINDS.map((kind, i) => ({ kind, total: i < 2 ? 4 : i === 2 ? 10 : 0, done: i < 2 ? 4 : i === 2 ? 5 : 0, failed: 0 })),
     failures: 0, last_error: '', next_run_at: '2026-12-05T10:00:00Z', created_at: '2026-12-05T09:00:00Z', finished_at: null,
-    problems: [], problem_count: 0, ...over,
+    problems: [], problem_count: 0, summary: { merged: 0, created: 0, to_review: 0 }, reviews: [], review_count: 0, ...over,
   }
 }
 
@@ -110,5 +111,47 @@ describe('MoneybirdImportSection', () => {
 
     expect(await screen.findByText("Only the shop's owner can start an import from Moneybird.")).toBeInTheDocument()
     expect(screen.queryByRole('form', { name: 'Start an import' })).not.toBeInTheDocument()
+  })
+
+  it('shows the contact summary and lets the owner merge or add a held contact', async () => {
+    const party = { name: '', email: '', phone: '', vat_number: '', kvk_number: '', street: '', postal_code: '', city: '', country: '' }
+    const held = job({
+      state: 'done', summary: { merged: 3, created: 5, to_review: 2 }, review_count: 2,
+      reviews: [
+        { kind: 'customer', source_id: '30', candidate_id: 'c-1', decision: null, created_at: '2026-12-07T10:00:00Z',
+          contact: { ...party, name: 'Example Bakery B.V.', city: 'Amsterdam' }, candidate: { ...party, name: 'Example Bakery BV', city: 'Utrecht' } },
+        { kind: 'supplier', source_id: '31', candidate_id: 's-1', decision: null, created_at: '2026-12-07T10:00:00Z',
+          contact: { ...party, name: 'Beispiel GmbH' }, candidate: null },
+      ],
+    })
+    vi.mocked(api.getImport).mockResolvedValue(held)
+    vi.mocked(api.decideContact).mockResolvedValue({ ...held.reviews[0], decision: 'merge' })
+    renderAt(<MoneybirdImportSection />, '/settings/moneybird-import')
+
+    expect(await screen.findByTestId('mb-summary')).toHaveTextContent('3 merged into records here, 5 added, 2 to review')
+    expect(screen.getByRole('heading', { name: '2 contacts to check' })).toBeInTheDocument()
+    const first = screen.getByRole('listitem', { name: 'Example Bakery B.V.' })
+    expect(within(first).getByText('Utrecht')).toBeInTheDocument()
+    expect(within(first).getByText('Customer here')).toBeInTheDocument()
+
+    const second = screen.getByRole('listitem', { name: 'Beispiel GmbH' })
+    expect(within(second).getByText('This record was deleted.')).toBeInTheDocument()
+    expect(within(second).getByRole('button', { name: /^Merge into/ })).toBeDisabled()
+
+    await userEvent.click(within(first).getByRole('button', { name: 'Merge into Example Bakery BV' }))
+    await waitFor(() => expect(api.decideContact).toHaveBeenCalledWith('tok', 'customer', '30', 'merge'))
+    await userEvent.click(within(second).getByRole('button', { name: 'Add as a new supplier' }))
+    await waitFor(() => expect(api.decideContact).toHaveBeenCalledWith('tok', 'supplier', '31', 'create'))
+    expect(screen.getByText(/run the import again/)).toBeInTheDocument()
+  })
+
+  it('staff see the contacts to check but cannot decide', async () => {
+    auth.role = 'customer_admin'
+    const party = { name: 'Example Bakery B.V.', email: '', phone: '', vat_number: '', kvk_number: '', street: '', postal_code: '', city: '', country: '' }
+    vi.mocked(api.getImport).mockResolvedValue(job({ state: 'done', review_count: 1, summary: { merged: 0, created: 0, to_review: 1 },
+      reviews: [{ kind: 'customer', source_id: '30', candidate_id: 'c-1', decision: null, created_at: '2026-12-07T10:00:00Z', contact: party, candidate: party }] }))
+    renderAt(<MoneybirdImportSection />, '/settings/moneybird-import')
+    expect(await screen.findByRole('heading', { name: '1 contact to check' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Merge into/ })).not.toBeInTheDocument()
   })
 })

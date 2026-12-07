@@ -58,5 +58,36 @@
   },
   "loadFailed": "Couldn't load the import.",
   "failed": "That didn't work.",
-  "notAffiliated": "Moneybird is a trademark of its owner. CommerceOS is not affiliated with Moneybird; the import only reads your own administration with the token you give."
+  "notAffiliated": "Moneybird is a trademark of its owner. CommerceOS is not affiliated with Moneybird; the import only reads your own administration with the token you give.",
+  "summary": "Contacts: {{merged}} merged into records here, {{created}} added, {{review}} to review",
+  "party": {
+    "email": "Email",
+    "phone": "Phone",
+    "vat_number": "VAT",
+    "kvk_number": "KVK",
+    "street": "Street",
+    "postal_code": "Postcode",
+    "city": "City",
+    "country": "Country"
+  },
+  "review": {
+    "title_one": "{{count}} contact to check",
+    "title_other": "{{count}} contacts to check",
+    "intro": "Only the company name matches a customer or supplier here. Nothing was merged or added: choose for each.",
+    "fromMoneybird": {
+      "customer": "In Moneybird",
+      "supplier": "In Moneybird"
+    },
+    "here": {
+      "customer": "Customer here",
+      "supplier": "Supplier here"
+    },
+    "merge": "Merge into {{name}}",
+    "create": {
+      "customer": "Add as a new customer",
+      "supplier": "Add as a new supplier"
+    },
+    "gone": "This record was deleted.",
+    "runAgain": "The documents for these contacts come in when you run the import again. Records already imported are skipped."
+  }
 }

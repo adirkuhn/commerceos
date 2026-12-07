@@ -58,5 +58,36 @@
   },
   "loadFailed": "De import kon niet worden geladen.",
   "failed": "Dat lukte niet.",
-  "notAffiliated": "Moneybird is een handelsmerk van de eigenaar. CommerceOS is niet verbonden aan Moneybird; de import leest alleen je eigen administratie met het token dat je geeft."
+  "notAffiliated": "Moneybird is een handelsmerk van de eigenaar. CommerceOS is niet verbonden aan Moneybird; de import leest alleen je eigen administratie met het token dat je geeft.",
+  "summary": "Contacten: {{merged}} samengevoegd met bestaande, {{created}} toegevoegd, {{review}} te controleren",
+  "party": {
+    "email": "E-mail",
+    "phone": "Telefoon",
+    "vat_number": "Btw",
+    "kvk_number": "KVK",
+    "street": "Straat",
+    "postal_code": "Postcode",
+    "city": "Plaats",
+    "country": "Land"
+  },
+  "review": {
+    "title_one": "{{count}} contact om te controleren",
+    "title_other": "{{count}} contacten om te controleren",
+    "intro": "Alleen de bedrijfsnaam komt overeen met een klant of leverancier hier. Er is niets samengevoegd of toegevoegd: kies per contact.",
+    "fromMoneybird": {
+      "customer": "In Moneybird",
+      "supplier": "In Moneybird"
+    },
+    "here": {
+      "customer": "Klant hier",
+      "supplier": "Leverancier hier"
+    },
+    "merge": "Samenvoegen met {{name}}",
+    "create": {
+      "customer": "Toevoegen als nieuwe klant",
+      "supplier": "Toevoegen als nieuwe leverancier"
+    },
+    "gone": "Dit record is verwijderd.",
+    "runAgain": "De documenten van deze contacten komen binnen als je de import opnieuw start. Wat al geïmporteerd is, wordt overgeslagen."
+  }
 }
