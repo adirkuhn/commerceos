@@ -136,18 +136,20 @@ type Attachment struct {
 
 // SalesInvoice is an invoice the administration sent.
 type SalesInvoice struct {
-	ID                     ID        `json:"id"`
-	ContactID              *ID       `json:"contact_id"`
-	InvoiceID              *string   `json:"invoice_id"`
-	State                  string    `json:"state"`
-	InvoiceDate            *string   `json:"invoice_date"`
-	DueDate                *string   `json:"due_date"`
-	Reference              *string   `json:"reference"`
-	Currency               *string   `json:"currency"`
-	PricesAreInclTax       *bool     `json:"prices_are_incl_tax"`
-	OriginalSalesInvoiceID *ID       `json:"original_sales_invoice_id"`
-	Details                []Detail  `json:"details"`
-	Payments               []Payment `json:"payments"`
+	ID                     ID      `json:"id"`
+	ContactID              *ID     `json:"contact_id"`
+	InvoiceID              *string `json:"invoice_id"`
+	State                  string  `json:"state"`
+	InvoiceDate            *string `json:"invoice_date"`
+	DueDate                *string `json:"due_date"`
+	Reference              *string `json:"reference"`
+	Currency               *string `json:"currency"`
+	PricesAreInclTax       *bool   `json:"prices_are_incl_tax"`
+	OriginalSalesInvoiceID *ID     `json:"original_sales_invoice_id"`
+	// Contact is the contact Moneybird writes into the invoice.
+	Contact  *Contact  `json:"contact"`
+	Details  []Detail  `json:"details"`
+	Payments []Payment `json:"payments"`
 }
 
 // Sent is false for a draft or a planned invoice, which never left.
@@ -155,17 +157,19 @@ func (i SalesInvoice) Sent() bool { return i.State != "draft" && i.State != "sch
 
 // PurchaseDocument is a purchase invoice or a receipt.
 type PurchaseDocument struct {
-	ID               ID           `json:"id"`
-	ContactID        *ID          `json:"contact_id"`
-	Reference        *string      `json:"reference"`
-	Date             *string      `json:"date"`
-	DueDate          *string      `json:"due_date"`
-	Currency         *string      `json:"currency"`
-	PricesAreInclTax *bool        `json:"prices_are_incl_tax"`
-	State            string       `json:"state"`
-	Details          []Detail     `json:"details"`
-	Payments         []Payment    `json:"payments"`
-	Attachments      []Attachment `json:"attachments"`
+	ID               ID      `json:"id"`
+	ContactID        *ID     `json:"contact_id"`
+	Reference        *string `json:"reference"`
+	Date             *string `json:"date"`
+	DueDate          *string `json:"due_date"`
+	Currency         *string `json:"currency"`
+	PricesAreInclTax *bool   `json:"prices_are_incl_tax"`
+	State            string  `json:"state"`
+	// Contact is the contact Moneybird writes into the document.
+	Contact     *Contact     `json:"contact"`
+	Details     []Detail     `json:"details"`
+	Payments    []Payment    `json:"payments"`
+	Attachments []Attachment `json:"attachments"`
 }
 
 // FinancialAccount is a bank, cash or payment provider account.

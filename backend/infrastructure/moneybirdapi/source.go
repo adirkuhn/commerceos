@@ -2,10 +2,14 @@ package moneybirdapi
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
+	"sync"
+	"time"
 
 	appmb "github.com/adirkuhn/commerceos/application/mbimport"
 	"github.com/adirkuhn/commerceos/domain/mbimport"
@@ -17,11 +21,22 @@ type Source struct {
 	// BaseURL is DefaultBaseURL when empty; tests point it at a stand-in.
 	BaseURL string
 	HTTP    *http.Client
+	// Limit and Window are the client's rate limit; Moneybird's when zero.
+	Limit  int
+	Window time.Duration
 }
+
+// clients keeps one client per base URL and token for the life of the
+// process, so its rate limit counts the requests of every run of an
+// import, not of each run alone: runs follow each other within seconds.
+var clients sync.Map
 
 // Open implements application/mbimport.Source.
 func (s Source) Open(token string) appmb.Reader {
-	return reader{c: &Client{BaseURL: s.BaseURL, Token: token, HTTP: s.HTTP}}
+	sum := sha256.Sum256([]byte(token))
+	key := s.BaseURL + "|" + hex.EncodeToString(sum[:])
+	c, _ := clients.LoadOrStore(key, &Client{BaseURL: s.BaseURL, Token: token, HTTP: s.HTTP, Limit: s.Limit, Window: s.Window})
+	return reader{c: c.(*Client)}
 }
 
 type reader struct{ c *Client }

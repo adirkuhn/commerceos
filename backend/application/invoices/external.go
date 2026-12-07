@@ -235,3 +235,52 @@ func dateString(t *time.Time) string {
 	}
 	return t.Format(time.DateOnly)
 }
+
+// originalSetter stores only an external invoice's original, leaving its
+// lines and amounts alone (repositories.InvoiceRepo).
+type originalSetter interface {
+	SetExternalFile(ctx context.Context, id string, file *invoices.ExternalFile) error
+}
+
+// AttachExternalOriginal adds the original to an external invoice that has
+// none yet, paid or not: the file changes nothing in its amounts or the
+// books. An invoice that already has one keeps it.
+func (s *Service) AttachExternalOriginal(ctx context.Context, id string, file Upload) (*invoices.Invoice, error) {
+	setter, ok := s.repo.(originalSetter)
+	if !ok {
+		return nil, errors.New("attachExternalOriginal: the invoice store cannot keep originals")
+	}
+	stored, err := s.storeOriginal(ctx, &file)
+	if err != nil {
+		return nil, fmt.Errorf("attachExternalOriginal: %w", err)
+	}
+	var out invoices.Invoice
+	kept := false
+	err = tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
+		inv, err := s.repo.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if !inv.External {
+			return invoices.ErrNotExternal
+		}
+		if inv.File != nil {
+			out = *inv
+			return nil
+		}
+		if err := setter.SetExternalFile(ctx, id, stored); err != nil {
+			return err
+		}
+		inv.File, kept = stored, true
+		out = *inv
+		return eventrecord.Record(ctx, s.outbox, events.InvoiceExternalUpdated, inv.ID, eventrecord.NewChanges().
+			Set("has_file", false, true))
+	})
+	if err != nil || !kept {
+		s.dropOriginal(ctx, stored)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("attachExternalOriginal: %w", err)
+	}
+	return &out, nil
+}

@@ -249,6 +249,21 @@ func (r *MoneybirdImportRepo) Due(ctx context.Context, now time.Time) ([]mbimpor
 	return out, nil
 }
 
+func (r *MoneybirdImportRepo) Claim(ctx context.Context, id string, now time.Time) (bool, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return false, err
+	}
+	res := tx.Model(&moneybirdImportModel{}).
+		Where("id = ? AND ((state = ? AND next_run_at <= ?) OR (state = ? AND updated_at < ?))",
+			id, string(mbimport.Queued), now, string(mbimport.Running), now.Add(-mbimport.StaleAfter)).
+		Updates(map[string]any{"state": string(mbimport.Running), "updated_at": now})
+	if res.Error != nil {
+		return false, fmt.Errorf("moneybirdImportRepo.Claim: %w", res.Error)
+	}
+	return res.RowsAffected == 1, nil
+}
+
 func (r *MoneybirdImportRepo) Target(ctx context.Context, administrationID, kind string, source mbimport.ID) (string, bool, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {
@@ -262,6 +277,22 @@ func (r *MoneybirdImportRepo) Target(ctx context.Context, administrationID, kind
 		return "", false, nil
 	}
 	return rows[0].TargetID, true, nil
+}
+
+func (r *MoneybirdImportRepo) Links(ctx context.Context, administrationID, kind string) ([]mbimport.Link, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []moneybirdImportLinkModel
+	if err := tx.Where("administration_id = ? AND kind = ?", administrationID, kind).Order("source_id").Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("moneybirdImportRepo.Links: %w", err)
+	}
+	out := make([]mbimport.Link, len(rows))
+	for i, m := range rows {
+		out[i] = mbimport.Link{Kind: m.Kind, SourceID: mbimport.ID(m.SourceID), TargetID: m.TargetID, Merged: m.Merged}
+	}
+	return out, nil
 }
 
 func (r *MoneybirdImportRepo) SaveLink(ctx context.Context, administrationID string, l mbimport.Link) error {
@@ -407,4 +438,50 @@ func (r *MoneybirdImportRepo) Summary(ctx context.Context, administrationID stri
 		return out, fmt.Errorf("moneybirdImportRepo.Summary: %w", err)
 	}
 	return out, nil
+}
+
+type moneybirdImportSettingsModel struct {
+	TenantID       string `gorm:"primaryKey;type:uuid"`
+	TokenEncrypted string
+	SetAt          time.Time
+}
+
+func (moneybirdImportSettingsModel) TableName() string { return "moneybird_import_settings" }
+
+func (r *MoneybirdImportRepo) StoredToken(ctx context.Context) (*mbimport.SavedToken, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []moneybirdImportSettingsModel
+	if err := tx.Limit(1).Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("moneybirdImportRepo.StoredToken: %w", err)
+	}
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	return &mbimport.SavedToken{Sealed: []byte(rows[0].TokenEncrypted), SetAt: rows[0].SetAt}, nil
+}
+
+func (r *MoneybirdImportRepo) SaveToken(ctx context.Context, t mbimport.SavedToken) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	m := moneybirdImportSettingsModel{TenantID: tenant.IDFromContext(ctx), TokenEncrypted: string(t.Sealed), SetAt: t.SetAt}
+	if err := tx.Clauses(clause.OnConflict{UpdateAll: true}).Create(&m).Error; err != nil {
+		return fmt.Errorf("moneybirdImportRepo.SaveToken: %w", err)
+	}
+	return nil
+}
+
+func (r *MoneybirdImportRepo) DeleteToken(ctx context.Context) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	if err := tx.Where("tenant_id = ?", tenant.IDFromContext(ctx)).Delete(&moneybirdImportSettingsModel{}).Error; err != nil {
+		return fmt.Errorf("moneybirdImportRepo.DeleteToken: %w", err)
+	}
+	return nil
 }

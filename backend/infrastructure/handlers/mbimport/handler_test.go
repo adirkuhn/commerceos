@@ -36,6 +36,19 @@ type fake struct {
 	reviews []mbimport.Review
 	known   map[string]mbimport.Known
 	summary mbimport.Summary
+	setup   appmb.Setup
+}
+
+func (f *fake) Setup(context.Context) (*appmb.Setup, error) { return &f.setup, f.err }
+func (f *fake) SaveToken(_ context.Context, token string) (*appmb.Setup, error) {
+	f.token = token
+	at := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	f.setup.TokenSaved, f.setup.TokenSetAt = true, &at
+	return &f.setup, f.err
+}
+func (f *fake) RemoveToken(context.Context) (*appmb.Setup, error) {
+	f.setup.TokenSaved, f.setup.TokenSetAt = false, nil
+	return &f.setup, f.err
 }
 
 func (f *fake) Decide(_ context.Context, kind string, source mbimport.ID, d mbimport.Decision) (*mbimport.Review, error) {
@@ -187,4 +200,25 @@ func TestDecide(t *testing.T) {
 		w = do(t, &fake{err: err}, http.MethodPost, "/api/v1/moneybird-import/reviews/supplier/31/decision", `{"decision":"create"}`, middleware.RoleCustomerOwner)
 		assert.Equal(t, status, w.Code, err.Error())
 	}
+}
+
+func TestSetup_and_the_saved_token(t *testing.T) {
+	f := &fake{setup: appmb.Setup{ChartFromMoneybird: true}}
+	w := do(t, f, http.MethodGet, "/api/v1/moneybird-import/setup", "", middleware.RoleCustomerAdmin)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.JSONEq(t, `{"data":{"token_saved":false,"token_set_at":null,"chart_from_moneybird":true}}`, w.Body.String())
+
+	w = do(t, f, http.MethodPut, "/api/v1/moneybird-import/token", `{"token":"mb-secret-123"}`, middleware.RoleCustomerOwner)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "mb-secret-123", f.token)
+	assert.NotContains(t, w.Body.String(), "mb-secret-123", "the token never comes back")
+	assert.Contains(t, w.Body.String(), `"token_saved":true`)
+
+	w = do(t, f, http.MethodDelete, "/api/v1/moneybird-import/token", "", middleware.RoleCustomerOwner)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"token_saved":false`)
+
+	f.err = mbimport.ErrTokenRejected
+	w = do(t, f, http.MethodPut, "/api/v1/moneybird-import/token", `{"token":"bad"}`, middleware.RoleCustomerOwner)
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code, w.Body.String())
 }

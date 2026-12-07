@@ -8,6 +8,7 @@ package mbimporttargets
 import (
 	"context"
 	"strings"
+	"time"
 
 	"gorm.io/gorm"
 
@@ -21,6 +22,7 @@ import (
 	appsuppliers "github.com/adirkuhn/commerceos/application/suppliers"
 	"github.com/adirkuhn/commerceos/domain/banking"
 	"github.com/adirkuhn/commerceos/domain/customers"
+	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/incoming"
 	"github.com/adirkuhn/commerceos/domain/ledger"
 	"github.com/adirkuhn/commerceos/domain/mbimport"
@@ -52,6 +54,7 @@ type Targets struct {
 	incoming    *appincoming.Service
 	banking     *appbanking.Service
 	assets      *appassets.Service
+	outbox      eventrecord.Enqueuer
 }
 
 var _ appmb.Targets = (*Targets)(nil)
@@ -76,6 +79,7 @@ func New(db *gorm.DB, outbox eventrecord.Enqueuer, files pms.FileStorage) *Targe
 			WithRates(repositories.NewExchangeRateRepo(db)),
 		banking: appbanking.NewService(db, bankRepo, outbox).WithShop(settings),
 		assets:  statementshandler.NewAssetService(db, outbox),
+		outbox:  outbox,
 	}
 }
 
@@ -120,6 +124,39 @@ func (t *Targets) AddAccount(ctx context.Context, a ledger.Account) (string, err
 	return a.ID, err
 }
 
+// SetUpChart starts the chart of a shop that has none with an account per
+// role (ledger.ImportPlan), raised as a chart set up by hand is.
+func (t *Targets) SetUpChart(ctx context.Context) (bool, error) {
+	created := false
+	err := t.in(ctx, func(ctx context.Context) error {
+		existing, err := t.setups.Get(ctx)
+		if err != nil || existing != nil {
+			return err
+		}
+		language := "en"
+		if s, err := t.settings.Get(ctx); err != nil {
+			return err
+		} else if s != nil && s.Language != "" {
+			language = string(s.Language)
+		}
+		plan := ledger.ImportPlan(language)
+		tenantID := tenant.IDFromContext(ctx)
+		for i := range plan {
+			plan[i].TenantID = tenantID
+		}
+		if err := t.chart.CreateAll(ctx, plan); err != nil {
+			return err
+		}
+		if err := t.setups.Save(ctx, ledger.Setup{TenantID: tenantID, SetUpAt: time.Now().UTC()}); err != nil {
+			return err
+		}
+		created = true
+		return eventrecord.Record(ctx, t.outbox, events.ChartSetUp, tenantID,
+			eventrecord.Data{"scheme": "", "sections": []string{}, "accounts": len(plan)})
+	})
+	return created, err
+}
+
 func (t *Targets) VATCodes(ctx context.Context) ([]vat.Code, string, error) {
 	var codes []vat.Code
 	home := ""
@@ -138,6 +175,33 @@ func (t *Targets) VATCodes(ctx context.Context) ([]vat.Code, string, error) {
 		return nil
 	})
 	return codes, home, err
+}
+
+// AddVATCode adds a code a Moneybird rate needs, after the shop's others,
+// raised as any added code is.
+func (t *Targets) AddVATCode(ctx context.Context, c vat.Code) (string, error) {
+	err := t.in(ctx, func(ctx context.Context) error {
+		existing, err := t.vat.List(ctx)
+		if err != nil {
+			return err
+		}
+		c.TenantID, c.Position, c.IsDefault, c.Key = tenant.IDFromContext(ctx), 0, false, ""
+		for _, x := range existing {
+			if x.Position >= c.Position {
+				c.Position = x.Position + 1
+			}
+		}
+		if err := c.Validate(); err != nil {
+			return err
+		}
+		created := []vat.Code{c}
+		if err := t.vat.CreateAll(ctx, created); err != nil {
+			return err
+		}
+		c = created[0]
+		return eventrecord.Record(ctx, t.outbox, events.VATCodeCreated, c.ID, eventrecord.Data{"rate_basis_points": c.RateBasisPoints})
+	})
+	return c.ID, err
 }
 
 type knownRow struct {
@@ -273,6 +337,21 @@ func (t *Targets) RecordSalesInvoice(ctx context.Context, in appmb.SalesInvoice)
 		return "", err
 	}
 	return inv.ID, nil
+}
+
+// AttachInvoiceOriginal adds an invoice's PDF from Moneybird, named after
+// its number.
+func (t *Targets) AttachInvoiceOriginal(ctx context.Context, invoiceID string, pdf []byte) error {
+	inv, err := t.invoices.Get(ctx, invoiceID)
+	if err != nil {
+		return err
+	}
+	name := "original.pdf"
+	if inv.Number != "" {
+		name = inv.Number + ".pdf"
+	}
+	_, err = t.invoices.AttachExternalOriginal(ctx, invoiceID, appinvoices.Upload{Name: name, Data: pdf})
+	return err
 }
 
 func (t *Targets) RecordInvoicePayment(ctx context.Context, id string, p appmb.Payment) error {

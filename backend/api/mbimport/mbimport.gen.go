@@ -108,6 +108,7 @@ const (
 	FinancialAccounts  MoneybirdImportStepKind = "financial_accounts"
 	FinancialMutations MoneybirdImportStepKind = "financial_mutations"
 	LedgerAccounts     MoneybirdImportStepKind = "ledger_accounts"
+	Originals          MoneybirdImportStepKind = "originals"
 	PurchaseInvoices   MoneybirdImportStepKind = "purchase_invoices"
 	Receipts           MoneybirdImportStepKind = "receipts"
 	SalesInvoices      MoneybirdImportStepKind = "sales_invoices"
@@ -126,6 +127,8 @@ func (e MoneybirdImportStepKind) Valid() bool {
 	case FinancialMutations:
 		return true
 	case LedgerAccounts:
+		return true
+	case Originals:
 		return true
 	case PurchaseInvoices:
 		return true
@@ -276,6 +279,19 @@ type MoneybirdImportResponse struct {
 	Data MoneybirdImport `json:"data"`
 }
 
+// MoneybirdImportSetup defines model for MoneybirdImportSetup.
+type MoneybirdImportSetup struct {
+	// ChartFromMoneybird The shop has no chart of accounts yet; the import sets it up from Moneybird's ledger accounts. Otherwise they are linked to the shop's.
+	ChartFromMoneybird bool       `json:"chart_from_moneybird"`
+	TokenSaved         bool       `json:"token_saved"`
+	TokenSetAt         *time.Time `json:"token_set_at"`
+}
+
+// MoneybirdImportSetupResponse defines model for MoneybirdImportSetupResponse.
+type MoneybirdImportSetupResponse struct {
+	Data MoneybirdImportSetup `json:"data"`
+}
+
 // MoneybirdImportStep defines model for MoneybirdImportStep.
 type MoneybirdImportStep struct {
 	// Done Records taken in
@@ -306,14 +322,16 @@ type MoneybirdImportSummary struct {
 
 // MoneybirdToken defines model for MoneybirdToken.
 type MoneybirdToken struct {
-	// Token A Moneybird API token; never returned or stored after the import.
+	// Token A Moneybird API token; empty uses the saved one. One Moneybird accepts is saved, encrypted, and never returned.
 	Token string `json:"token"`
 }
 
 // StartMoneybirdImport defines model for StartMoneybirdImport.
 type StartMoneybirdImport struct {
 	AdministrationId string `json:"administration_id"`
-	Token            string `json:"token"`
+
+	// Token Empty uses the saved token.
+	Token string `json:"token"`
 }
 
 // Error defines model for Error.
@@ -334,6 +352,9 @@ type ResumeMoneybirdImportJSONRequestBody = MoneybirdToken
 // DecideMoneybirdContactJSONRequestBody defines body for DecideMoneybirdContact for application/json ContentType.
 type DecideMoneybirdContactJSONRequestBody = MoneybirdContactDecision
 
+// SaveMoneybirdTokenJSONRequestBody defines body for SaveMoneybirdToken for application/json ContentType.
+type SaveMoneybirdTokenJSONRequestBody = MoneybirdToken
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetMoneybirdImport The shop's latest import, with its progress and problems
@@ -342,18 +363,27 @@ type ServerInterface interface {
 	// StartMoneybirdImport Start importing an administration (owner only)
 	// (POST /moneybird-import)
 	StartMoneybirdImport(c *gin.Context)
-	// ListMoneybirdAdministrations The administrations a token can read (owner only)
+	// ListMoneybirdAdministrations The administrations a token (or the saved one, when token is empty) can read (owner only)
 	// (POST /moneybird-import/administrations)
 	ListMoneybirdAdministrations(c *gin.Context)
 	// CancelMoneybirdImport Stop the import under way and forget its token (owner only)
 	// (POST /moneybird-import/cancel)
 	CancelMoneybirdImport(c *gin.Context)
-	// ResumeMoneybirdImport Go on with a stopped or failed import, with the token again (owner only)
+	// ResumeMoneybirdImport Go on with a stopped or failed import, with the token again or the saved one (owner only)
 	// (POST /moneybird-import/resume)
 	ResumeMoneybirdImport(c *gin.Context)
 	// DecideMoneybirdContact Merge a held contact into the record it was held against, or add it new (owner only)
 	// (POST /moneybird-import/reviews/{kind}/{source_id}/decision)
 	DecideMoneybirdContact(c *gin.Context, kind DecideMoneybirdContactParamsKind, sourceId string)
+	// GetMoneybirdImportSetup What an import starts from - a saved token, and whether the chart comes from Moneybird
+	// (GET /moneybird-import/setup)
+	GetMoneybirdImportSetup(c *gin.Context)
+	// RemoveMoneybirdToken Remove the saved token (owner only); an import under way keeps its own copy until it ends
+	// (DELETE /moneybird-import/token)
+	RemoveMoneybirdToken(c *gin.Context)
+	// SaveMoneybirdToken Save the Moneybird API token, encrypted, once Moneybird accepts it (owner only)
+	// (PUT /moneybird-import/token)
+	SaveMoneybirdToken(c *gin.Context)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -464,6 +494,45 @@ func (siw *ServerInterfaceWrapper) DecideMoneybirdContact(c *gin.Context) {
 	siw.Handler.DecideMoneybirdContact(c, kind, sourceId)
 }
 
+// GetMoneybirdImportSetup operation middleware
+func (siw *ServerInterfaceWrapper) GetMoneybirdImportSetup(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetMoneybirdImportSetup(c)
+}
+
+// RemoveMoneybirdToken operation middleware
+func (siw *ServerInterfaceWrapper) RemoveMoneybirdToken(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.RemoveMoneybirdToken(c)
+}
+
+// SaveMoneybirdToken operation middleware
+func (siw *ServerInterfaceWrapper) SaveMoneybirdToken(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SaveMoneybirdToken(c)
+}
+
 // GinServerOptions provides options for the Gin server.
 type GinServerOptions struct {
 	BaseURL      string
@@ -493,6 +562,9 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 
 	router.GET(options.BaseURL+"/moneybird-import", wrapper.GetMoneybirdImport)
 	router.POST(options.BaseURL+"/moneybird-import", wrapper.StartMoneybirdImport)
+	router.GET(options.BaseURL+"/moneybird-import/setup", wrapper.GetMoneybirdImportSetup)
+	router.DELETE(options.BaseURL+"/moneybird-import/token", wrapper.RemoveMoneybirdToken)
+	router.PUT(options.BaseURL+"/moneybird-import/token", wrapper.SaveMoneybirdToken)
 	router.POST(options.BaseURL+"/moneybird-import/administrations", wrapper.ListMoneybirdAdministrations)
 	router.POST(options.BaseURL+"/moneybird-import/cancel", wrapper.CancelMoneybirdImport)
 	router.POST(options.BaseURL+"/moneybird-import/resume", wrapper.ResumeMoneybirdImport)
@@ -504,41 +576,46 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"9x0uGyqTZbJQtV7cv0oOnw7/DgAA//8=",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

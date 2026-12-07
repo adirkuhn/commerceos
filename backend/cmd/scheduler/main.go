@@ -481,8 +481,9 @@ func main() {
 	// on the Bookkeeping page.
 	postingSvc := journalhandler.NewPostingService(db, outboxRepo)
 	jobRunners[schedulerDomain.JobJournalPosting] = postingSvc.Runner()
-	// Imports from Moneybird, a few minutes at a time.
-	jobRunners[schedulerDomain.JobMoneybirdImport] = mbimporthandler.NewService(db, outboxRepo, fileStorage, cfg.IntegrationsEncryptionSecret)
+	// Imports from Moneybird run in a lane of their own (runMoneybirdImports):
+	// a run works for minutes, and the jobs above must not wait for it.
+	moneybirdImports := mbimporthandler.NewService(db, outboxRepo, fileStorage, cfg.IntegrationsEncryptionSecret)
 	// ECB reference rates, for the shops that switched them on.
 	jobRunners[schedulerDomain.JobECBRates] = fxapp.NewService(fxapp.Deps{
 		DB: db, Rates: repositories.NewExchangeRateRepo(db), Settings: repositories.NewFXSettingsRepo(),
@@ -637,6 +638,7 @@ func main() {
 		Tools:  assistanttools.ReadTools(db), Actions: assistanttools.ProposalActions(db, outboxRepo, cfg.IntegrationsEncryptionSecret),
 		Outbox: outboxRepo, Now: time.Now,
 	})
+	go runMoneybirdImports(ctx, moneybirdImports, moneybirdImportPollInterval)
 	go runAssistantWorker(ctx,
 		appassistant.NewProcessDueRequestsUseCase(db, assistantRequests, processAssistantRequestUC, time.Now, assistantBatchSize),
 		appassistant.NewRequeueStaleRequestsUseCase(db, assistantRequests, time.Now), assistantPollInterval)

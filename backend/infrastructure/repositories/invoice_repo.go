@@ -545,3 +545,23 @@ func invoiceConstraintError(op string, err error) error {
 	}
 	return fmt.Errorf("invoiceRepo.%s: %w", op, err)
 }
+
+// SetExternalFile stores an external invoice's original and nothing else.
+func (r *InvoiceRepo) SetExternalFile(ctx context.Context, id string, file *invoices.ExternalFile) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	var url, name *string
+	if file != nil {
+		url, name = &file.URL, &file.Name
+	}
+	res := tx.Model(&invoiceModel{}).Where("id = ? AND external", id).Updates(map[string]any{"file_url": url, "file_name": name})
+	if res.Error != nil {
+		return invoiceConstraintError("set file", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return invoices.ErrNotFound
+	}
+	return nil
+}

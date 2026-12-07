@@ -120,3 +120,15 @@ func TestType_ProfitAndLoss(t *testing.T) {
 		assert.False(t, ty.ProfitAndLoss(), ty)
 	}
 }
+
+func TestImportPlan_HasEveryRoleWithItsRGSCode(t *testing.T) {
+	accounts := ledger.ImportPlan("nl")
+	roles := byRole(accounts)
+	for _, r := range ledger.Roles() {
+		a, ok := roles[r]
+		require.True(t, ok, r)
+		assert.NotEmpty(t, a.Taxonomy, r)
+	}
+	assert.Equal(t, "BVorDebHad", roles[ledger.RoleDebtors].Taxonomy)
+	assert.Equal(t, "Debiteuren", roles[ledger.RoleDebtors].Name)
+}

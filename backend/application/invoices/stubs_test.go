@@ -201,3 +201,13 @@ func (s stubShop) Upsert(context.Context, *settingsDomain.TenantSettings) error 
 func dutchShop() stubShop {
 	return stubShop{s: settingsDomain.TenantSettings{DefaultCurrency: "EUR", Language: locale.Dutch, DefaultTaxCountry: "NL"}}
 }
+
+func (m *memInvoices) SetExternalFile(_ context.Context, id string, file *invoices.ExternalFile) error {
+	inv, ok := m.byID[id]
+	if !ok || !inv.External {
+		return invoices.ErrNotFound
+	}
+	inv.File = file
+	m.byID[id] = inv
+	return nil
+}

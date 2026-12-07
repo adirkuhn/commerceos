@@ -4,14 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"strings"
 	"time"
 
 	"gorm.io/gorm"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
-	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/mbimport"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -80,8 +78,44 @@ func token(s string) (string, error) {
 	return s, nil
 }
 
-// Administrations lists what the token can read, for the owner to pick.
-func (s *Service) Administrations(ctx context.Context, apiToken string) ([]mbimport.Administration, error) {
+// Setup is what the owner sees before an import: whether a token is
+// saved, and whether Moneybird's ledger accounts become the chart (none is
+// set up) or are linked to the shop's.
+type Setup struct {
+	TokenSaved bool
+	TokenSetAt *time.Time
+	// ChartFromMoneybird is true when the shop has no chart of accounts
+	// yet: the import sets one up from Moneybird's ledger accounts.
+	ChartFromMoneybird bool
+}
+
+// Setup reads what an import would start from.
+func (s *Service) Setup(ctx context.Context) (*Setup, error) {
+	var out Setup
+	err := tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
+		saved, err := s.d.Store.StoredToken(ctx)
+		if err != nil {
+			return err
+		}
+		if saved != nil {
+			at := saved.SetAt
+			out.TokenSaved, out.TokenSetAt = true, &at
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("getMoneybirdImportSetup: %w", err)
+	}
+	_, set, err := s.d.Targets.Chart(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("getMoneybirdImportSetup: %w", err)
+	}
+	out.ChartFromMoneybird = !set
+	return &out, nil
+}
+
+// SaveToken keeps the token, encrypted, once Moneybird accepts it.
+func (s *Service) SaveToken(ctx context.Context, apiToken string) (*Setup, error) {
 	if err := ownerOnly(ctx); err != nil {
 		return nil, err
 	}
@@ -89,9 +123,99 @@ func (s *Service) Administrations(ctx context.Context, apiToken string) ([]mbimp
 	if err != nil {
 		return nil, err
 	}
+	if _, err := s.d.Source.Open(t).Administrations(ctx); err != nil {
+		return nil, fmt.Errorf("saveMoneybirdToken: %w", err)
+	}
+	if err := s.remember(ctx, t); err != nil {
+		return nil, fmt.Errorf("saveMoneybirdToken: %w", err)
+	}
+	return s.Setup(ctx)
+}
+
+// RemoveToken forgets the saved token. An import under way keeps its own
+// copy until it ends.
+func (s *Service) RemoveToken(ctx context.Context) (*Setup, error) {
+	if err := ownerOnly(ctx); err != nil {
+		return nil, err
+	}
+	err := tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
+		saved, err := s.d.Store.StoredToken(ctx)
+		if err != nil || saved == nil {
+			return err
+		}
+		if err := s.d.Store.DeleteToken(ctx); err != nil {
+			return err
+		}
+		return eventrecord.Record(ctx, s.d.Outbox, events.MoneybirdImportTokenRemoved, tenant.IDFromContext(ctx), eventrecord.Data{})
+	})
+	if err != nil {
+		return nil, fmt.Errorf("removeMoneybirdToken: %w", err)
+	}
+	return s.Setup(ctx)
+}
+
+// tokenFor is the token given, else the saved one.
+func (s *Service) tokenFor(ctx context.Context, given string) (t string, wasGiven bool, err error) {
+	if t = strings.TrimSpace(given); t != "" {
+		return t, true, nil
+	}
+	var saved *mbimport.SavedToken
+	if err := tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
+		saved, err = s.d.Store.StoredToken(ctx)
+		return err
+	}); err != nil {
+		return "", false, err
+	}
+	if saved == nil {
+		return "", false, mbimport.ErrTokenRequired
+	}
+	if t, err = s.d.Sealer.Open(saved.Sealed); err != nil || t == "" {
+		return "", false, mbimport.ErrTokenRequired
+	}
+	return t, false, nil
+}
+
+// remember saves a token Moneybird accepted, unless it is the one saved.
+func (s *Service) remember(ctx context.Context, t string) error {
+	return tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
+		saved, err := s.d.Store.StoredToken(ctx)
+		if err != nil {
+			return err
+		}
+		if saved != nil {
+			if same, err := s.d.Sealer.Open(saved.Sealed); err == nil && same == t {
+				return nil
+			}
+		}
+		sealed, err := s.d.Sealer.Seal(t)
+		if err != nil {
+			return err
+		}
+		if err := s.d.Store.SaveToken(ctx, mbimport.SavedToken{Sealed: sealed, SetAt: s.d.Now().UTC()}); err != nil {
+			return err
+		}
+		return eventrecord.Record(ctx, s.d.Outbox, events.MoneybirdImportTokenSaved, tenant.IDFromContext(ctx), eventrecord.Data{})
+	})
+}
+
+// Administrations lists what the token (or the saved one) can read, for
+// the owner to pick; a token given and accepted is saved.
+func (s *Service) Administrations(ctx context.Context, apiToken string) ([]mbimport.Administration, error) {
+	if err := ownerOnly(ctx); err != nil {
+		return nil, err
+	}
+	t, given, err := s.tokenFor(ctx, apiToken)
+	if err != nil {
+		return nil, err
+	}
 	list, err := s.d.Source.Open(t).Administrations(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("listMoneybirdAdministrations: %w", err)
+	}
+	if given {
+		if err := s.remember(ctx, t); err != nil {
+			return nil, fmt.Errorf("listMoneybirdAdministrations: %w", err)
+		}
 	}
 	return list, nil
 }
@@ -109,24 +233,25 @@ func (s *Service) administration(ctx context.Context, t, id string) (mbimport.Ad
 	return mbimport.Administration{}, mbimport.ErrUnknownAdministration
 }
 
-// Start queues an import of the administration. The shop needs its chart
-// of accounts, and one import at a time.
+// Start queues an import of the administration with the token given (or
+// the saved one), one import at a time. A shop with no chart of accounts
+// gets one from Moneybird's ledger accounts.
 func (s *Service) Start(ctx context.Context, apiToken, administrationID string) (*mbimport.Job, error) {
 	if err := ownerOnly(ctx); err != nil {
 		return nil, err
 	}
-	t, err := token(apiToken)
+	t, given, err := s.tokenFor(ctx, apiToken)
 	if err != nil {
 		return nil, err
-	}
-	if _, set, err := s.d.Targets.Chart(ctx); err != nil {
-		return nil, fmt.Errorf("startMoneybirdImport: %w", err)
-	} else if !set {
-		return nil, mbimport.ErrNeedsChart
 	}
 	admin, err := s.administration(ctx, t, administrationID)
 	if err != nil {
 		return nil, fmt.Errorf("startMoneybirdImport: %w", err)
+	}
+	if given {
+		if err := s.remember(ctx, t); err != nil {
+			return nil, fmt.Errorf("startMoneybirdImport: %w", err)
+		}
 	}
 	sealed, err := s.d.Sealer.Seal(t)
 	if err != nil {
@@ -207,12 +332,12 @@ func (s *Service) Cancel(ctx context.Context) (*mbimport.Job, error) {
 }
 
 // Resume goes on with a stopped or failed import, with the token given
-// again; records already taken in are skipped.
+// again (or the saved one); records already taken in are skipped.
 func (s *Service) Resume(ctx context.Context, apiToken string) (*mbimport.Job, error) {
 	if err := ownerOnly(ctx); err != nil {
 		return nil, err
 	}
-	t, err := token(apiToken)
+	t, given, err := s.tokenFor(ctx, apiToken)
 	if err != nil {
 		return nil, err
 	}
@@ -243,6 +368,11 @@ func (s *Service) Resume(ctx context.Context, apiToken string) (*mbimport.Job, e
 	})
 	if err != nil {
 		return nil, fmt.Errorf("resumeMoneybirdImport: %w", err)
+	}
+	if given {
+		if err := s.remember(ctx, t); err != nil {
+			return nil, fmt.Errorf("resumeMoneybirdImport: %w", err)
+		}
 	}
 	return out, nil
 }
@@ -281,7 +411,9 @@ func (s *Service) Decide(ctx context.Context, kind string, source mbimport.ID, d
 	if !mbimport.ValidPartyKind(kind) {
 		return nil, mbimport.ErrNotFound
 	}
-	in := func(ctx context.Context, f func(ctx context.Context) error) error { return tenant.WithTenant(ctx, s.d.DB, f) }
+	in := func(ctx context.Context, f func(ctx context.Context) error) error {
+		return tenant.WithTenant(ctx, s.d.DB, f)
+	}
 	var admin string
 	var rv *mbimport.Review
 	err := in(ctx, func(ctx context.Context) error {
@@ -323,108 +455,4 @@ func progressData(j *mbimport.Job) eventrecord.Data {
 		failed += p.Failed
 	}
 	return eventrecord.Data{"state": string(j.State), "step": j.Step, "records": done, "problems": failed}
-}
-
-// Run is the scheduler's job (moneybird_import): RunDue.
-func (s *Service) Run(ctx context.Context) error { return s.RunDue(ctx) }
-
-// RunDue works on every shop's due import, one after the other (the
-// scheduler runs it as super admin).
-func (s *Service) RunDue(ctx context.Context) error {
-	var due []mbimport.Job
-	err := tenant.WithTenant(tenant.WithSuperAdmin(ctx), s.d.DB, func(ctx context.Context) error {
-		var err error
-		due, err = s.d.Store.Due(ctx, s.d.Now().UTC())
-		return err
-	})
-	if err != nil {
-		return fmt.Errorf("runMoneybirdImports: %w", err)
-	}
-	for i := range due {
-		shop := tenant.AsTenant(ctx, due[i].TenantID)
-		if err := s.run(shop, &due[i]); err != nil {
-			log.Printf("moneybird import %s: %v", due[i].ID, err)
-		}
-	}
-	return nil
-}
-
-// save writes the job in its own transaction, unless the owner cancelled
-// it meanwhile: then errCancelled stops the run.
-var errCancelled = errors.New("the import was cancelled")
-
-func (s *Service) save(ctx context.Context, j *mbimport.Job, finished bool) error {
-	return tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
-		now, err := s.d.Store.Latest(ctx)
-		if err != nil {
-			return err
-		}
-		if now.ID == j.ID && now.State == mbimport.Cancelled {
-			return errCancelled
-		}
-		if err := s.d.Store.Save(ctx, j); err != nil {
-			return err
-		}
-		if !finished {
-			return nil
-		}
-		subject := events.MoneybirdImportFinished
-		if j.State == mbimport.Failed {
-			subject = events.MoneybirdImportFailed
-		}
-		return eventrecord.Record(ctx, s.d.Outbox, subject, j.ID, progressData(j))
-	})
-}
-
-func (s *Service) run(ctx context.Context, j *mbimport.Job) error {
-	tok, err := s.d.Sealer.Open(j.SealedToken)
-	if err != nil {
-		j.Stop("the token could not be read", s.d.Now().UTC())
-		return s.save(ctx, j, true)
-	}
-	start := s.d.Now()
-	r := &run{s: s, job: j, reader: s.d.Source.Open(tok), deadline: start.Add(runBudget)}
-	j.Start(start.UTC())
-	if err := s.save(ctx, j, false); err != nil {
-		return ignoreCancel(err)
-	}
-	for j.State == mbimport.Running {
-		err := r.step(ctx)
-		now := s.d.Now().UTC()
-		switch {
-		case errors.Is(err, errCancelled):
-			return nil
-		case errors.Is(err, errOutOfTime):
-			j.Pause(now)
-			return ignoreCancel(s.save(ctx, j, false))
-		case errors.Is(err, mbimport.ErrTokenRejected):
-			j.Stop(describe(err), now)
-		case err != nil:
-			log.Printf("moneybird import %s, step %s: %v", j.ID, j.Current().Kind, err)
-			j.Fail(describe(err), now)
-		default:
-			j.Next(now)
-		}
-		if err := s.save(ctx, j, !j.State.Active()); err != nil {
-			return ignoreCancel(err)
-		}
-	}
-	return nil
-}
-
-func ignoreCancel(err error) error {
-	if errors.Is(err, errCancelled) {
-		return nil
-	}
-	return err
-}
-
-// describe is what the owner reads of a run that failed: the error code's
-// message when it has one, else a general line. It never carries a token.
-func describe(err error) string {
-	var coded *errs.Coded
-	if errors.As(err, &coded) {
-		return coded.Error()
-	}
-	return "Moneybird could not be read; the import tries again later"
 }

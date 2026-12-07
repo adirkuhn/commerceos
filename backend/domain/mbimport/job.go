@@ -14,7 +14,6 @@ var (
 	ErrTokenRequired         = errs.New("MONEYBIRD_IMPORT_TOKEN_REQUIRED", "paste a Moneybird API token")
 	ErrTokenRejected         = errs.New("MONEYBIRD_IMPORT_TOKEN_REJECTED", "Moneybird did not accept the API token")
 	ErrUnknownAdministration = errs.New("MONEYBIRD_IMPORT_UNKNOWN_ADMINISTRATION", "the token cannot read this Moneybird administration")
-	ErrNeedsChart            = errs.New("MONEYBIRD_IMPORT_NEEDS_CHART", "set up the chart of accounts before importing")
 	ErrOwnerOnly             = errs.New("MONEYBIRD_IMPORT_OWNER_ONLY", "only the shop's owner can import from Moneybird")
 	ErrNotResumable          = errs.New("MONEYBIRD_IMPORT_NOT_RESUMABLE", "only a stopped or failed import can be resumed")
 	ErrNotCancellable        = errs.New("MONEYBIRD_IMPORT_NOT_CANCELLABLE", "only an import under way can be cancelled")
@@ -37,11 +36,14 @@ const (
 	StepFinancialAccounts  = "financial_accounts"
 	StepFinancialMutations = "financial_mutations"
 	StepAssets             = "assets"
+	// StepOriginals takes in the sales invoices' PDFs, last: one request
+	// each, so the books are in long before.
+	StepOriginals = "originals"
 )
 
 // Steps is every step in order.
 var Steps = []string{StepLedgerAccounts, StepTaxRates, StepSalesInvoices, StepPurchaseInvoices, StepReceipts,
-	StepContacts, StepFinancialAccounts, StepFinancialMutations, StepAssets}
+	StepContacts, StepFinancialAccounts, StepFinancialMutations, StepAssets, StepOriginals}
 
 // State is where an import is.
 type State string
@@ -220,7 +222,12 @@ type Store interface {
 	// Due lists every shop's queued imports due at now, and running ones
 	// not saved for StaleAfter (RLS bypassed).
 	Due(ctx context.Context, now time.Time) ([]Job, error)
+	// Claim marks a due import running at now, unless another scheduler
+	// took it first (claimed false).
+	Claim(ctx context.Context, id string, now time.Time) (claimed bool, err error)
 	Target(ctx context.Context, administrationID, kind string, source ID) (string, bool, error)
+	// Links lists the administration's links of a kind.
+	Links(ctx context.Context, administrationID, kind string) ([]Link, error)
 	SaveLink(ctx context.Context, administrationID string, l Link) error
 	AddProblem(ctx context.Context, jobID string, p Problem) error
 	Problems(ctx context.Context, jobID string, limit int) ([]Problem, int, error)
@@ -236,4 +243,15 @@ type Store interface {
 	// Summary counts the administration's contacts merged, added and
 	// waiting.
 	Summary(ctx context.Context, administrationID string) (Summary, error)
+	// StoredToken is the shop's saved API token, sealed; nil when none.
+	StoredToken(ctx context.Context) (*SavedToken, error)
+	SaveToken(ctx context.Context, t SavedToken) error
+	DeleteToken(ctx context.Context) error
+}
+
+// SavedToken is a shop's Moneybird API token kept, sealed, in its
+// settings, so imports start and resume without it pasted again.
+type SavedToken struct {
+	Sealed []byte
+	SetAt  time.Time
 }

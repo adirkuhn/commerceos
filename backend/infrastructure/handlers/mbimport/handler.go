@@ -33,6 +33,9 @@ type Service interface {
 	Cancel(ctx context.Context) (*mbimport.Job, error)
 	Resume(ctx context.Context, token string) (*mbimport.Job, error)
 	Decide(ctx context.Context, kind string, source mbimport.ID, d mbimport.Decision) (*mbimport.Review, error)
+	Setup(ctx context.Context) (*appmb.Setup, error)
+	SaveToken(ctx context.Context, token string) (*appmb.Setup, error)
+	RemoveToken(ctx context.Context) (*appmb.Setup, error)
 }
 
 type Handler struct{ svc Service }
@@ -192,6 +195,43 @@ func (h *Handler) ListMoneybirdAdministrations(c *gin.Context) {
 		out.Data = append(out.Data, genmb.MoneybirdAdministration{Id: a.ID, Name: a.Name, Country: a.Country, Currency: a.Currency})
 	}
 	c.JSON(http.StatusOK, out)
+}
+
+func toSetup(s *appmb.Setup) genmb.MoneybirdImportSetupResponse {
+	return genmb.MoneybirdImportSetupResponse{Data: genmb.MoneybirdImportSetup{TokenSaved: s.TokenSaved, TokenSetAt: s.TokenSetAt,
+		ChartFromMoneybird: s.ChartFromMoneybird}}
+}
+
+func (h *Handler) GetMoneybirdImportSetup(c *gin.Context) {
+	s, err := h.svc.Setup(c.Request.Context())
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, toSetup(s))
+}
+
+func (h *Handler) SaveMoneybirdToken(c *gin.Context) {
+	var in genmb.MoneybirdToken
+	if err := c.ShouldBindJSON(&in); err != nil {
+		middleware.FailErr(c, http.StatusBadRequest, "BAD_REQUEST", err)
+		return
+	}
+	s, err := h.svc.SaveToken(c.Request.Context(), in.Token)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, toSetup(s))
+}
+
+func (h *Handler) RemoveMoneybirdToken(c *gin.Context) {
+	s, err := h.svc.RemoveToken(c.Request.Context())
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, toSetup(s))
 }
 
 func (h *Handler) CancelMoneybirdImport(c *gin.Context) {

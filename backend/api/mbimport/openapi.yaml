@@ -6,11 +6,13 @@ info:
     Admin-only (JWT). A one-off import of a Moneybird administration into
     the shop: ledger accounts, VAT rates, sales invoices with their
     payments and PDFs, purchase invoices and receipts with their files,
-    contacts, bank accounts and transactions, and fixed assets. The owner
-    starts it with a Moneybird API token; it runs in the background a few
-    minutes at a time and goes on where it was after a failure. The token
-    is kept encrypted only while the import may run. Moneybird is a
-    trademark of its owner; CommerceOS is not affiliated with Moneybird.
+    contacts, bank accounts and transactions, and fixed assets; the sales
+    invoices' PDFs come in last. The owner starts it with a Moneybird API
+    token, which is saved encrypted in the settings until removed; it runs
+    in the background a few minutes at a time and goes on where it was
+    after a failure. A shop with no chart of accounts gets one from
+    Moneybird's ledger accounts. Moneybird is a trademark of its owner;
+    CommerceOS is not affiliated with Moneybird.
 servers:
   - url: /api/v1
 
@@ -41,10 +43,47 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MoneybirdImportResponse' }
+  /moneybird-import/setup:
+    get:
+      operationId: getMoneybirdImportSetup
+      summary: What an import starts from - a saved token, and whether the chart comes from Moneybird
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoneybirdImportSetupResponse' }
+  /moneybird-import/token:
+    put:
+      operationId: saveMoneybirdToken
+      summary: Save the Moneybird API token, encrypted, once Moneybird accepts it (owner only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MoneybirdToken' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoneybirdImportSetupResponse' }
+    delete:
+      operationId: removeMoneybirdToken
+      summary: Remove the saved token (owner only); an import under way keeps its own copy until it ends
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoneybirdImportSetupResponse' }
   /moneybird-import/administrations:
     post:
       operationId: listMoneybirdAdministrations
-      summary: The administrations a token can read (owner only)
+      summary: The administrations a token (or the saved one, when token is empty) can read (owner only)
       requestBody:
         required: true
         content:
@@ -71,7 +110,7 @@ paths:
   /moneybird-import/resume:
     post:
       operationId: resumeMoneybirdImport
-      summary: Go on with a stopped or failed import, with the token again (owner only)
+      summary: Go on with a stopped or failed import, with the token again or the saved one (owner only)
       requestBody:
         required: true
         content:
@@ -120,13 +159,13 @@ components:
       type: object
       required: [token]
       properties:
-        token: { type: string, description: A Moneybird API token; never returned or stored after the import. }
+        token: { type: string, description: "A Moneybird API token; empty uses the saved one. One Moneybird accepts is saved, encrypted, and never returned." }
 
     StartMoneybirdImport:
       type: object
       required: [token, administration_id]
       properties:
-        token: { type: string }
+        token: { type: string, description: Empty uses the saved token. }
         administration_id: { type: string }
 
     MoneybirdAdministration:
@@ -152,7 +191,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [ledger_accounts, tax_rates, sales_invoices, purchase_invoices, receipts, contacts, financial_accounts, financial_mutations, assets]
+          enum: [ledger_accounts, tax_rates, sales_invoices, purchase_invoices, receipts, contacts, financial_accounts, financial_mutations, assets, originals]
         total: { type: integer, description: Records found in Moneybird. }
         done: { type: integer, description: Records taken in, or here already. }
         failed: { type: integer, description: Records the shop refused; see problems. }
@@ -243,6 +282,22 @@ components:
       required: [data]
       properties:
         data: { $ref: '#/components/schemas/MoneybirdContactReview' }
+
+    MoneybirdImportSetup:
+      type: object
+      required: [token_saved, token_set_at, chart_from_moneybird]
+      properties:
+        token_saved: { type: boolean }
+        token_set_at: { type: string, format: date-time, nullable: true }
+        chart_from_moneybird:
+          type: boolean
+          description: The shop has no chart of accounts yet; the import sets it up from Moneybird's ledger accounts. Otherwise they are linked to the shop's.
+
+    MoneybirdImportSetupResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/MoneybirdImportSetup' }
 
     MoneybirdImportResponse:
       type: object

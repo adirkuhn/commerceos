@@ -156,35 +156,3 @@ func VATKind(taxRateType string) vat.Kind {
 	}
 	return vat.Sales
 }
-
-// MatchVATCode finds the shop's VAT code for a Moneybird tax rate: the
-// same kind and rate, an OSS code of the rate's country when it names a
-// country other than the shop's own. ambiguous is true when more than one
-// code fits (such as the 0% codes): the first by position is taken.
-func MatchVATCode(codes []vat.Code, r TaxRate, home string) (id string, ambiguous, ok bool) {
-	rate, err := BasisPoints(r.Percentage)
-	if err != nil {
-		return "", false, false
-	}
-	kind := VATKind(r.TaxRateType)
-	country := strings.ToUpper(Text(r.Country))
-	if strings.EqualFold(country, home) {
-		country = ""
-	}
-	var fits []vat.Code
-	for _, c := range codes {
-		if c.Active && c.Kind == kind && c.RateBasisPoints == rate && strings.EqualFold(c.Country, country) {
-			fits = append(fits, c)
-		}
-	}
-	if len(fits) == 0 {
-		return "", false, false
-	}
-	best := fits[0]
-	for _, c := range fits[1:] {
-		if c.Position < best.Position {
-			best = c
-		}
-	}
-	return best.ID, len(fits) > 1, true
-}

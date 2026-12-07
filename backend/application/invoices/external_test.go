@@ -214,3 +214,47 @@ func TestExternal_NoLayoutChange(t *testing.T) {
 func pngBytes() []byte {
 	return []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89")
 }
+
+func TestAttachExternalOriginal_AddsThePDFEvenWhenPaid(t *testing.T) {
+	d, files := newDeps(), newMemFiles()
+	inv, err := d.external(t, files).RecordExternal(shopCtx(), externalInput(), nil)
+	require.NoError(t, err)
+	_, err = d.external(t, files).RecordPayment(shopCtx(), inv.ID, appinvoices.PaymentInput{PaidOn: today, AmountMinor: 100})
+	require.NoError(t, err)
+	before := len(d.outbox.Events)
+
+	got, err := d.external(t, files).AttachExternalOriginal(shopCtx(), inv.ID, appinvoices.Upload{Name: "OLD-17.pdf", Data: pdfBytes})
+
+	require.NoError(t, err)
+	require.NotNil(t, got.File)
+	assert.Equal(t, "OLD-17.pdf", got.File.Name)
+	assert.Equal(t, pdfBytes, files.files[got.File.URL])
+	assert.Equal(t, got.File, d.repo.byID[inv.ID].File)
+	events := d.outbox.Events[before:]
+	require.Len(t, events, 1)
+	assert.Equal(t, "invoices.external_invoice.updated", events[0].Subject)
+	assert.NotContains(t, fmt.Sprint(events[0].Payload), "OLD-17")
+}
+
+func TestAttachExternalOriginal_KeepsTheOneItHas(t *testing.T) {
+	d, files := newDeps(), newMemFiles()
+	inv, err := d.external(t, files).RecordExternal(shopCtx(), externalInput(), &appinvoices.Upload{Name: "first.pdf", Data: pdfBytes})
+	require.NoError(t, err)
+
+	got, err := d.external(t, files).AttachExternalOriginal(shopCtx(), inv.ID, appinvoices.Upload{Name: "second.pdf", Data: pdfBytes})
+
+	require.NoError(t, err)
+	assert.Equal(t, "first.pdf", got.File.Name)
+	assert.Len(t, files.files, 1, "the second file is not left behind")
+}
+
+func TestAttachExternalOriginal_OnlyOnAnExternalInvoice(t *testing.T) {
+	d, files := newDeps(), newMemFiles()
+	draft, err := d.external(t, files).CreateDraft(shopCtx(), appinvoices.DraftInput{CustomerID: str("cust-1"), Lines: []appinvoices.LineInput{coffee()}})
+	require.NoError(t, err)
+
+	_, err = d.external(t, files).AttachExternalOriginal(shopCtx(), draft.ID, appinvoices.Upload{Name: "x.pdf", Data: pdfBytes})
+
+	assert.ErrorIs(t, err, invoices.ErrNotExternal)
+	assert.Empty(t, files.files)
+}

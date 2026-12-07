@@ -125,8 +125,15 @@ type Targets interface {
 	// set up.
 	Chart(ctx context.Context) (accounts []ledger.Account, set bool, err error)
 	AddAccount(ctx context.Context, a ledger.Account) (string, error)
+	// SetUpChart starts the chart of a shop that has none, for Moneybird's
+	// ledger accounts to come in on: an account per role. created is false
+	// when the shop has a chart already.
+	SetUpChart(ctx context.Context) (created bool, err error)
 	// VATCodes are the shop's VAT codes and its own country.
 	VATCodes(ctx context.Context) (codes []vat.Code, home string, err error)
+	// AddVATCode adds a code a Moneybird rate needs, after the shop's
+	// others.
+	AddVATCode(ctx context.Context, c vat.Code) (string, error)
 	Customers(ctx context.Context) ([]mbimport.Known, error)
 	CreateCustomer(ctx context.Context, p mbimport.Party) (string, error)
 	// MergeCustomer fills the customer's empty fields from the contact;
@@ -138,6 +145,9 @@ type Targets interface {
 	MergeSupplier(ctx context.Context, id string, p mbimport.Party) error
 	RecordSalesInvoice(ctx context.Context, in SalesInvoice) (string, error)
 	RecordInvoicePayment(ctx context.Context, invoiceID string, p Payment) error
+	// AttachInvoiceOriginal adds the PDF to an invoice taken in before;
+	// one that has an original keeps it.
+	AttachInvoiceOriginal(ctx context.Context, invoiceID string, pdf []byte) error
 	RecordPurchase(ctx context.Context, in Purchase) (string, error)
 	RecordPurchasePayment(ctx context.Context, documentID string, p Payment) error
 	// FinancialAccount finds the bank account with the IBAN, or adds it.

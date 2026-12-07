@@ -149,3 +149,15 @@ func positioned(accounts []Account) []Account {
 	}
 	return accounts
 }
+
+// ImportPlan is the chart a shop starts with when its ledger accounts come
+// in from another bookkeeping program: one account per role, each with its
+// RGS code, so an imported account with the same code (or number, or
+// name) is taken as it rather than added beside it.
+func ImportPlan(language string) []Account {
+	out := make([]Account, 0, len(requiredAccounts))
+	for _, r := range requiredAccounts {
+		out = append(out, Account{Code: r.code, Name: r.name.in(language), Type: r.typ, Role: r.role, Taxonomy: r.rgs})
+	}
+	return positioned(out)
+}
