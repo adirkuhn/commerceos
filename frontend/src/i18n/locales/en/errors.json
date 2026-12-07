@@ -867,7 +867,6 @@
   "MONEYBIRD_IMPORT_TOKEN_REQUIRED": "Paste a Moneybird API token.",
   "MONEYBIRD_IMPORT_TOKEN_REJECTED": "Moneybird didn't accept the API token.",
   "MONEYBIRD_IMPORT_UNKNOWN_ADMINISTRATION": "The token can't read this Moneybird administration.",
-  "MONEYBIRD_IMPORT_NEEDS_CHART": "Set up the chart of accounts before importing.",
   "MONEYBIRD_IMPORT_OWNER_ONLY": "Only the shop's owner can import from Moneybird.",
   "MONEYBIRD_IMPORT_NOT_RESUMABLE": "Only a stopped or failed import can be resumed.",
   "MONEYBIRD_IMPORT_BAD_DECISION": "Choose merge or add new.",

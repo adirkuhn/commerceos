@@ -1,13 +1,12 @@
 {
   "title": "Import from Moneybird",
-  "intro": "Bring a Moneybird administration into your books once: categories, VAT rates, sent invoices with their payments and PDFs, purchase invoices and receipts with their files, contacts, bank transactions and fixed assets. It runs in the background; you can leave this page.",
+  "intro": "Bring a Moneybird administration into your books once: categories, VAT rates, sent invoices with their payments, purchase invoices and receipts with their files, contacts, bank transactions and fixed assets; the invoices' PDFs come in last. It runs in the background; you can leave this page.",
   "token": "Moneybird API token",
-  "tokenHelp": "Make a personal API token in Moneybird (your user settings, Developers). It is kept encrypted only while the import runs, then forgotten.",
+  "tokenHelp": "Make a personal API token in Moneybird (your user settings, Developers). Once Moneybird accepts it, it is saved encrypted here until you remove it, and never shown again.",
   "startTitle": "Start an import",
   "startAgainTitle": "Import again",
-  "step1": "Make sure your chart of accounts and VAT codes are set up here.",
-  "step2": "Paste the token and find the administrations it can read.",
-  "step3": "Pick the administration and start. Records that came in before are skipped.",
+  "step1": "Paste the token and find the administrations it can read.",
+  "step2": "Pick the administration and start. Records that came in before are skipped.",
   "find": "Find administrations",
   "finding": "Looking…",
   "administration": "Administration",
@@ -19,7 +18,7 @@
   "cancel": "Stop import",
   "cancelling": "Stopping…",
   "cancelTitle": "Stop the import?",
-  "cancelText": "What came in so far stays. The token is forgotten; you can go on later with it again.",
+  "cancelText": "What came in so far stays. You can go on later where it stopped.",
   "resumeTitle": "Go on with the import",
   "resumeText": "The import stopped. Paste the token again to go on where it was.",
   "resume": "Go on",
@@ -54,7 +53,8 @@
     "contacts": "Other contacts",
     "financial_accounts": "Bank accounts",
     "financial_mutations": "Bank transactions",
-    "assets": "Fixed assets"
+    "assets": "Fixed assets",
+    "originals": "Invoice PDFs"
   },
   "loadFailed": "Couldn't load the import.",
   "failed": "That didn't work.",
@@ -89,5 +89,14 @@
     },
     "gone": "This record was deleted.",
     "runAgain": "The documents for these contacts come in when you run the import again. Records already imported are skipped."
-  }
+  },
+  "tokenSaved": "Moneybird token saved",
+  "tokenReplace": "New Moneybird API token (leave empty to use the saved one)",
+  "removeToken": "Remove token",
+  "removingToken": "Removing…",
+  "step1Saved": "Find the administrations the saved token can read, or paste a new token.",
+  "chartFromMoneybird": "You have no chart of accounts yet: it is set up from Moneybird's categories, with an account for each use (debtors, creditors, VAT, bank).",
+  "chartLinked": "Moneybird's categories are linked to your chart of accounts by RGS code, number or name; the ones it lacks are added.",
+  "resumeTextSaved": "The import stopped. Go on where it was with the saved token, or paste a new one.",
+  "startingSoon": "Starting within a minute…"
 }

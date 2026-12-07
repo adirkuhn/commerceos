@@ -1,13 +1,12 @@
 {
   "title": "Importar do Moneybird",
-  "intro": "Traga uma administração do Moneybird para a sua contabilidade uma única vez: categorias, taxas de IVA, faturas enviadas com pagamentos e PDFs, faturas de compra e recibos com seus arquivos, contatos, transações bancárias e ativos fixos. Roda em segundo plano; você pode sair desta página.",
+  "intro": "Traga uma administração do Moneybird para a sua contabilidade uma vez: categorias, alíquotas de IVA, faturas enviadas com seus pagamentos, faturas de compra e recibos com seus arquivos, contatos, transações bancárias e ativos fixos; os PDFs das faturas vêm por último. Roda em segundo plano; você pode sair desta página.",
   "token": "Token de API do Moneybird",
-  "tokenHelp": "Crie um token de API pessoal no Moneybird (suas configurações de usuário, Desenvolvedores). Ele fica guardado criptografado só enquanto a importação roda e depois é esquecido.",
+  "tokenHelp": "Crie um token de API pessoal no Moneybird (configurações do usuário, Desenvolvedores). Quando o Moneybird o aceita, ele fica salvo aqui criptografado até você removê-lo, e nunca é mostrado de novo.",
   "startTitle": "Iniciar uma importação",
   "startAgainTitle": "Importar novamente",
-  "step1": "Confira se o plano de contas e os códigos de IVA estão configurados aqui.",
-  "step2": "Cole o token e busque as administrações que ele consegue ler.",
-  "step3": "Escolha a administração e inicie. O que já foi importado antes é pulado.",
+  "step1": "Cole o token e busque as administrações que ele pode ler.",
+  "step2": "Escolha a administração e inicie. Registros que já vieram antes são pulados.",
   "find": "Buscar administrações",
   "finding": "Buscando…",
   "administration": "Administração",
@@ -19,7 +18,7 @@
   "cancel": "Parar importação",
   "cancelling": "Parando…",
   "cancelTitle": "Parar a importação?",
-  "cancelText": "O que já foi importado fica. O token é esquecido; você pode continuar depois com ele de novo.",
+  "cancelText": "O que já entrou fica. Você pode continuar depois de onde parou.",
   "resumeTitle": "Continuar a importação",
   "resumeText": "A importação parou. Cole o token de novo para continuar de onde estava.",
   "resume": "Continuar",
@@ -54,7 +53,8 @@
     "contacts": "Outros contatos",
     "financial_accounts": "Contas bancárias",
     "financial_mutations": "Transações bancárias",
-    "assets": "Ativos fixos"
+    "assets": "Ativos fixos",
+    "originals": "PDFs das faturas"
   },
   "loadFailed": "Não foi possível carregar a importação.",
   "failed": "Não deu certo.",
@@ -89,5 +89,14 @@
     },
     "gone": "Este cadastro foi excluído.",
     "runAgain": "Os documentos desses contatos entram quando você executar a importação de novo. O que já foi importado é ignorado."
-  }
+  },
+  "tokenSaved": "Token do Moneybird salvo",
+  "tokenReplace": "Novo token de API do Moneybird (deixe vazio para usar o salvo)",
+  "removeToken": "Remover token",
+  "removingToken": "Removendo…",
+  "step1Saved": "Busque as administrações que o token salvo pode ler, ou cole um token novo.",
+  "chartFromMoneybird": "Você ainda não tem plano de contas: ele é criado a partir das categorias do Moneybird, com uma conta para cada uso (clientes, fornecedores, IVA, banco).",
+  "chartLinked": "As categorias do Moneybird são ligadas ao seu plano de contas por código RGS, número ou nome; as que faltam são adicionadas.",
+  "resumeTextSaved": "A importação parou. Continue de onde estava com o token salvo, ou cole um novo.",
+  "startingSoon": "Começa em até um minuto…"
 }

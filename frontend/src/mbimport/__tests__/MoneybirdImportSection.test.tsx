@@ -10,13 +10,13 @@ const auth = vi.hoisted(() => ({ role: 'customer_owner' }))
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 'tok', user: { role: auth.role } }) }))
 vi.mock('../api', () => ({
   getImport: vi.fn(), listAdministrations: vi.fn(), startImport: vi.fn(), cancelImport: vi.fn(), resumeImport: vi.fn(),
-  decideContact: vi.fn(),
+  decideContact: vi.fn(), getSetup: vi.fn(), removeToken: vi.fn(),
 }))
 import * as api from '../api'
 import { MoneybirdImportSection } from '../MoneybirdImportSection'
 
 const KINDS = ['ledger_accounts', 'tax_rates', 'sales_invoices', 'purchase_invoices', 'receipts', 'contacts',
-  'financial_accounts', 'financial_mutations', 'assets'] as const
+  'financial_accounts', 'financial_mutations', 'assets', 'originals'] as const
 
 function job(over: Partial<MoneybirdImport> = {}): MoneybirdImport {
   return {
@@ -27,9 +27,12 @@ function job(over: Partial<MoneybirdImport> = {}): MoneybirdImport {
   }
 }
 
+const noSetup = { token_saved: false, token_set_at: null, chart_from_moneybird: false }
+
 beforeEach(() => {
   vi.clearAllMocks()
   auth.role = 'customer_owner'
+  vi.mocked(api.getSetup).mockResolvedValue(noSetup)
 })
 
 describe('MoneybirdImportSection', () => {
@@ -44,13 +47,16 @@ describe('MoneybirdImportSection', () => {
     const find = within(form).getByRole('button', { name: 'Find administrations' })
     expect(find).toBeDisabled()
     await userEvent.type(screen.getByLabelText('Moneybird API token'), 'secret-token')
+    vi.mocked(api.getSetup).mockResolvedValue({ ...noSetup, token_saved: true, token_set_at: '2026-12-07T09:00:00Z' })
     await userEvent.click(find)
 
     await waitFor(() => expect(api.listAdministrations).toHaveBeenCalledWith('tok', 'secret-token'))
     expect(await screen.findByLabelText('Administration')).toHaveValue('100')
+    expect(await screen.findByTestId('mb-token-saved')).toBeInTheDocument()
+    expect(screen.getByLabelText(/New Moneybird API token/)).toHaveValue('')
     await userEvent.click(screen.getByRole('button', { name: 'Start import' }))
 
-    await waitFor(() => expect(api.startImport).toHaveBeenCalledWith('tok', 'secret-token', '100'))
+    await waitFor(() => expect(api.startImport).toHaveBeenCalledWith('tok', '', '100'))
     expect(await screen.findByRole('progressbar', { name: 'Import progress' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Moneybird API token')).not.toBeInTheDocument()
   })
@@ -61,7 +67,7 @@ describe('MoneybirdImportSection', () => {
     renderAt(<MoneybirdImportSection />, '/settings/moneybird-import')
 
     const progress = await screen.findByRole('progressbar', { name: 'Import progress' })
-    expect(progress).toHaveAttribute('aria-valuenow', '28')
+    expect(progress).toHaveAttribute('aria-valuenow', '25')
     const steps = screen.getByRole('list', { name: 'Steps' })
     expect(within(steps).getByText('Sales invoices').parentElement).toHaveTextContent('5 of 10')
     expect(within(steps).getByText('Fixed assets').parentElement).toHaveTextContent('Waiting')
@@ -153,5 +159,49 @@ describe('MoneybirdImportSection', () => {
     renderAt(<MoneybirdImportSection />, '/settings/moneybird-import')
     expect(await screen.findByRole('heading', { name: '1 contact to check' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Merge into/ })).not.toBeInTheDocument()
+  })
+
+  it('uses the saved token without asking for it, and removes it', async () => {
+    vi.mocked(api.getImport).mockResolvedValue(null)
+    vi.mocked(api.getSetup).mockResolvedValue({ token_saved: true, token_set_at: '2026-12-07T09:00:00Z', chart_from_moneybird: false })
+    vi.mocked(api.listAdministrations).mockResolvedValue([{ id: '100', name: 'Example Shop B.V.', country: 'NL', currency: 'EUR' }])
+    vi.mocked(api.removeToken).mockResolvedValue(noSetup)
+    renderAt(<MoneybirdImportSection />, '/settings/moneybird-import')
+
+    const saved = await screen.findByTestId('mb-token-saved')
+    expect(saved).toHaveTextContent('Moneybird token saved')
+    expect(saved).not.toHaveTextContent('2026')
+    const find = screen.getByRole('button', { name: 'Find administrations' })
+    expect(find).toBeEnabled()
+    await userEvent.click(find)
+    await waitFor(() => expect(api.listAdministrations).toHaveBeenCalledWith('tok', ''))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove token' }))
+    await waitFor(() => expect(api.removeToken).toHaveBeenCalledWith('tok'))
+    expect(await screen.findByLabelText('Moneybird API token')).toBeInTheDocument()
+    expect(screen.queryByTestId('mb-token-saved')).not.toBeInTheDocument()
+  })
+
+  it('says beforehand whether the chart comes from Moneybird', async () => {
+    vi.mocked(api.getImport).mockResolvedValue(null)
+    vi.mocked(api.getSetup).mockResolvedValue({ ...noSetup, chart_from_moneybird: true })
+    renderAt(<MoneybirdImportSection />, '/settings/moneybird-import')
+    expect(await screen.findByTestId('mb-chart')).toHaveTextContent('set up from Moneybird')
+  })
+
+  it('links the categories to a chart already set up', async () => {
+    vi.mocked(api.getImport).mockResolvedValue(null)
+    renderAt(<MoneybirdImportSection />, '/settings/moneybird-import')
+    expect(await screen.findByTestId('mb-chart')).toHaveTextContent('linked to your chart of accounts')
+  })
+
+  it('says a queued import starts soon rather than showing a step as stuck', async () => {
+    vi.mocked(api.getImport).mockResolvedValue(job({ state: 'queued', step: 0,
+      steps: KINDS.map(kind => ({ kind, total: 0, done: 0, failed: 0 })) }))
+    renderAt(<MoneybirdImportSection />, '/settings/moneybird-import')
+    expect(await screen.findByTestId('mb-starting')).toHaveTextContent('Starting within a minute')
+    const steps = screen.getByRole('list', { name: 'Steps' })
+    expect(within(steps).getByText('Categories').parentElement).toHaveTextContent('Waiting')
+    expect(within(steps).getByText('Invoice PDFs')).toBeInTheDocument()
   })
 })

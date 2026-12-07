@@ -1,6 +1,6 @@
 import { codedRequest, CodedApiError } from '../settings/codedRequest'
 import { appEnv } from '../config/appEnv'
-import type { Administration, ContactReview, Decision, MoneybirdImport, PartyKind } from './types'
+import type { Administration, ContactReview, Decision, ImportSetup, MoneybirdImport, PartyKind } from './types'
 
 const url = (path = '') => `${appEnv().VITE_API_BASE_URL}/moneybird-import${path}`
 
@@ -14,7 +14,22 @@ export async function getImport(token: string): Promise<MoneybirdImport | null> 
   }
 }
 
-/** The administrations an API token can read. The token is not kept. */
+/** Whether a token is saved, and whether the chart comes from Moneybird. */
+export function getSetup(token: string): Promise<ImportSetup> {
+  return codedRequest<ImportSetup>('GET', url('/setup'), token)
+}
+
+/** Saves the API token, encrypted, once Moneybird accepts it. */
+export function saveToken(token: string, apiToken: string): Promise<ImportSetup> {
+  return codedRequest<ImportSetup>('PUT', url('/token'), token, { token: apiToken })
+}
+
+export function removeToken(token: string): Promise<ImportSetup> {
+  return codedRequest<ImportSetup>('DELETE', url('/token'), token)
+}
+
+/** The administrations an API token can read; '' uses the saved token. A
+ * token Moneybird accepts is saved, encrypted. */
 export function listAdministrations(token: string, apiToken: string): Promise<Administration[]> {
   return codedRequest<Administration[]>('POST', url('/administrations'), token, { token: apiToken })
 }

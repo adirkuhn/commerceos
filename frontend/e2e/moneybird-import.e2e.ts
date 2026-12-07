@@ -9,7 +9,7 @@ type Mod = { id: string; enabled: boolean }
 
 const API_ORIGIN = new URL(API_BASE_URL).origin
 const KINDS = ['ledger_accounts', 'tax_rates', 'sales_invoices', 'purchase_invoices', 'receipts', 'contacts',
-  'financial_accounts', 'financial_mutations', 'assets']
+  'financial_accounts', 'financial_mutations', 'assets', 'originals']
 
 const json = (route: Route, status: number, body: unknown) => route.fulfill({
   status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' }, body: JSON.stringify(body),
@@ -33,7 +33,7 @@ function job(state: string, step: number) {
 }
 
 async function standIn(page: Page) {
-  const state = { started: false, cancelled: false, tokens: [] as string[], decisions: [] as string[] }
+  const state = { started: false, cancelled: false, saved: false, tokens: [] as string[], decisions: [] as string[] }
   await page.route(url => url.origin === API_ORIGIN && url.pathname.endsWith('/settings/modules'), async route => {
     if (route.request().method() !== 'GET') return route.continue()
     const response = await route.fetch()
@@ -45,8 +45,12 @@ async function standIn(page: Page) {
     const req = route.request()
     const path = new URL(req.url()).pathname
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } })
+    if (path.endsWith('/setup')) {
+      return json(route, 200, { data: { token_saved: state.saved, token_set_at: state.saved ? '2026-12-07T09:00:00Z' : null, chart_from_moneybird: true }, error: null })
+    }
     if (path.endsWith('/administrations')) {
       state.tokens.push(req.postDataJSON().token)
+      state.saved = state.saved || req.postDataJSON().token.trim() !== ''
       return json(route, 200, { data: [{ id: '100', name: 'Example Shop B.V.', country: 'NL', currency: 'EUR' }], error: null })
     }
     if (path.endsWith('/decision')) {
@@ -76,9 +80,11 @@ test.describe('Import from Moneybird', () => {
 
     await expect(page.getByRole('heading', { name: 'Import from Moneybird' })).toBeVisible()
     await expect(page.getByText(/not affiliated with Moneybird/)).toBeVisible()
+    await expect(page.getByTestId('mb-chart')).toContainText('set up from Moneybird')
     await page.getByLabel('Moneybird API token').fill('placeholder-token')
     await page.getByRole('button', { name: 'Find administrations' }).click()
     await expect(page.getByLabel('Administration')).toHaveValue('100')
+    await expect(page.getByTestId('mb-token-saved')).toBeVisible()
     await page.getByRole('button', { name: 'Start import' }).click()
 
     const steps = page.getByRole('list', { name: 'Steps' })
@@ -86,7 +92,7 @@ test.describe('Import from Moneybird', () => {
     await expect(page.getByRole('progressbar', { name: 'Import progress' })).toBeVisible()
     await expect(page.getByText('1 record needs a look')).toBeVisible()
     await expect(page.getByLabel('Moneybird API token')).toHaveCount(0)
-    expect(state.tokens).toEqual(['placeholder-token', 'placeholder-token'])
+    expect(state.tokens).toEqual(['placeholder-token', ''], 'the start uses the token saved by then')
     await expect(page.getByText('Contacts: 2 merged into records here, 4 added, 1 to review')).toBeVisible()
     const held = page.getByRole('listitem', { name: 'Example Bakery B.V.' })
     await expect(held.getByText('Customer here')).toBeVisible()
@@ -107,10 +113,22 @@ test.describe('Import from Moneybird', () => {
     if (!wasOn) await api(request, token, '/settings/modules/financial', { method: 'PUT', body: { enabled: true } })
     try {
       const before = await request.fetch(`${API_BASE_URL}/moneybird-import`, { headers: { Authorization: `Bearer ${token}` } })
-      const empty = await request.fetch(`${API_BASE_URL}/moneybird-import/administrations`, {
-        method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, data: { token: '  ' } })
-      expect(empty.status()).toBe(422)
-      expect(await empty.text()).toContain('MONEYBIRD_IMPORT_TOKEN_REQUIRED')
+      // A blank token falls back to the saved one: only asked when none is
+      // saved, so Moneybird itself is never called.
+      const setup = await api<{ token_saved: boolean }>(request, token, '/moneybird-import/setup', { method: 'GET' })
+      if (!setup.token_saved) {
+        const empty = await request.fetch(`${API_BASE_URL}/moneybird-import/administrations`, {
+          method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, data: { token: '  ' } })
+        expect(empty.status()).toBe(422)
+        expect(await empty.text()).toContain('MONEYBIRD_IMPORT_TOKEN_REQUIRED')
+      }
+      const blank = await request.fetch(`${API_BASE_URL}/moneybird-import/token`, {
+        method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, data: { token: '  ' } })
+      expect(blank.status()).toBe(422)
+      expect(await blank.text()).toContain('MONEYBIRD_IMPORT_TOKEN_REQUIRED')
+      const staffSave = await request.fetch(`${API_BASE_URL}/moneybird-import/token`, {
+        method: 'PUT', headers: { Authorization: `Bearer ${mintToken('customer_admin')}`, 'Content-Type': 'application/json' }, data: { token: 'x' } })
+      expect(staffSave.status()).toBe(403)
 
       const staff = await request.fetch(`${API_BASE_URL}/moneybird-import`, { headers: { Authorization: `Bearer ${mintToken('customer_user')}` } })
       expect(staff.status()).toBe(403)
