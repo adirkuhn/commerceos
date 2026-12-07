@@ -307,8 +307,10 @@ func (s *Service) sync(ctx context.Context, acc posting.Accounts, t posting.Sour
 		}
 	}
 	if a.Post {
-		if _, err := s.d.Poster.Post(ctx, journal.Draft{Kind: journal.KindAuto, Date: a.PostOn, Description: plan.Description,
-			Source: &journal.Source{Type: string(t), ID: id, Version: a.Version}, Lines: plan.Lines}); err != nil {
+		// DocumentDate: an entry moved past the lock keeps the date it
+		// belongs to, so the filed VAT period shows it as a correction.
+		if _, err := s.d.Poster.Post(ctx, journal.Draft{Kind: journal.KindAuto, Date: a.PostOn, DocumentDate: plan.Date,
+			Description: plan.Description, Source: &journal.Source{Type: string(t), ID: id, Version: a.Version}, Lines: plan.Lines}); err != nil {
 			return err
 		}
 	}

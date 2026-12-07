@@ -41,6 +41,13 @@ export function BookedAs({ token, sourceType, sourceId, currency, version }: {
         {t('bookedAs.entry', { date: formatDate(current.entry_date) })}
       </Link>
       <span className="tabular-nums text-ink-4"><Money minor={current.total_minor} currency={currency} static /></span>
+      {current.corrects_vat_period && (
+        <span className="text-warning" data-testid="booked-as-correction">
+          {t('bookedAs.correction', {
+            from: formatDate(current.corrects_vat_period.start_date), to: formatDate(current.corrects_vat_period.end_date),
+          })}
+        </span>
+      )}
     </p>
   )
 }

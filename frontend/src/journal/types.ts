@@ -49,10 +49,21 @@ export interface PostingProblem {
   last_seen_at: string
 }
 
+/** A VAT period an entry corrects. */
+export interface VATPeriodRef {
+  id: string
+  start_date: string
+  end_date: string
+}
+
 export interface JournalEntry {
   id: string
   kind: EntryKind
   entry_date: string
+  /** The document's own date, when the entry was booked later because that date was locked. */
+  document_date: string | null
+  /** The filed VAT period the document date falls in: this entry corrects that return. */
+  corrects_vat_period: VATPeriodRef | null
   description: string
   source: JournalSource | null
   reverses_entry_id: string | null

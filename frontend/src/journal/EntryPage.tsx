@@ -70,6 +70,16 @@ export function EntryPage({ token, id, accounts, currency, canPost, onBack, onOp
             <div><dt className="text-2xs text-ink-4 caps-label">{t('entry.posted')}</dt><dd className="text-ink">{formatDateTime(entry.created_at)}</dd></div>
           </dl>
           {entry.source && <SourceLine source={entry.source} />}
+          {entry.document_date && (
+            <p className="text-xs text-ink-3" data-testid="entry-document-date">
+              {entry.corrects_vat_period
+                ? t('entry.correction', {
+                  date: formatDate(entry.document_date),
+                  from: formatDate(entry.corrects_vat_period.start_date), to: formatDate(entry.corrects_vat_period.end_date),
+                })
+                : t('entry.moved', { date: formatDate(entry.document_date) })}
+            </p>
+          )}
           {entry.reverses_entry_id && (
             <p className="text-xs text-ink-3">{t('entry.reverses')}{' '}
               <button type="button" onClick={() => onOpen(entry.reverses_entry_id!)} className="text-accent hover:underline">{t('entry.openReversed')}</button>

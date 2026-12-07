@@ -10,7 +10,7 @@ export const ledger: LedgerAccount[] = [
 
 export function entry(over: Partial<JournalEntry> = {}): JournalEntry {
   return {
-    id: 'e1', kind: 'manual', entry_date: '2026-03-31', description: 'Cash sale', source: null,
+    id: 'e1', kind: 'manual', entry_date: '2026-03-31', document_date: null, corrects_vat_period: null, description: 'Cash sale', source: null,
     reverses_entry_id: null, reversed_by_entry_id: null, total_minor: 12100, created_at: '2026-04-01T09:00:00Z',
     lines: [
       { id: 'l1', position: 0, ledger_account_id: 'bank', debit_minor: 12100, credit_minor: 0, description: 'till' },

@@ -29,6 +29,9 @@ var (
 	ErrReversalBeforeEntry = errs.New("JOURNAL_REVERSAL_BEFORE_ENTRY", "a reversal cannot be dated before the entry it reverses")
 	ErrTwoParties          = errs.New("JOURNAL_LINE_TWO_PARTIES", "a line names a customer or a supplier, not both")
 	ErrNotReversible       = errs.New("JOURNAL_ENTRY_NOT_REVERSIBLE", "only entries made by hand can be reversed here; automatic entries follow their document")
+	// ErrDocumentDateAfterEntry: a document date is kept only on an entry
+	// posted from a document and moved past the lock, so after it.
+	ErrDocumentDateAfterEntry = errs.New("JOURNAL_ENTRY_DOCUMENT_DATE", "a document date is only kept on an automatic entry booked after it")
 	// ErrAppendOnly: the database refused to change or delete a posted
 	// entry.
 	ErrAppendOnly = errs.New("JOURNAL_APPEND_ONLY", "posted journal entries cannot be changed or deleted")
@@ -156,6 +159,10 @@ type Entry struct {
 	Date        time.Time
 	Description string
 	Source      *Source
+	// DocumentDate is the date of the document an automatic entry is
+	// posted from, kept when the entry is booked later because that date
+	// was locked (zero otherwise): the period the entry belongs to.
+	DocumentDate time.Time
 	// ReversesID is the entry a reversal cancels.
 	ReversesID string
 	CreatedAt  time.Time
@@ -163,6 +170,16 @@ type Entry struct {
 
 	// ReversedByID is the reversal of this entry, if any; read, not stored.
 	ReversedByID string
+	// CorrectsVATPeriod is the filed VAT period an entry moved past the
+	// lock belongs to, if any: the entry corrects that return. Read, not
+	// stored.
+	CorrectsVATPeriod *PeriodRef
+}
+
+// PeriodRef names a VAT period.
+type PeriodRef struct {
+	ID         string
+	Start, End time.Time
 }
 
 // Total is what the entry's debits (and so its credits) come to.
@@ -180,7 +197,10 @@ type Draft struct {
 	Date        time.Time
 	Description string
 	Source      *Source
-	Lines       []Line
+	// DocumentDate is the document's own date when Date is later, the
+	// document's date being locked; zero when they are the same.
+	DocumentDate time.Time
+	Lines        []Line
 }
 
 // day keeps the calendar day of t, as the poster meant it.
@@ -206,6 +226,12 @@ func NewEntry(tenantID string, d Draft, now time.Time) (*Entry, error) {
 	}
 	e := &Entry{TenantID: tenantID, Kind: d.Kind, Date: day(d.Date), Description: strings.TrimSpace(d.Description),
 		CreatedAt: now, Lines: ls}
+	if !d.DocumentDate.IsZero() && !day(d.DocumentDate).Equal(e.Date) {
+		if d.Kind != KindAuto || day(d.DocumentDate).After(e.Date) {
+			return nil, ErrDocumentDateAfterEntry
+		}
+		e.DocumentDate = day(d.DocumentDate)
+	}
 	if d.Source != nil {
 		src := *d.Source
 		e.Source = &src

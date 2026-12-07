@@ -95,7 +95,9 @@
     "reverseConfirm": "Lançar estorno",
     "reverseFailed": "Não foi possível estornar o lançamento",
     "openSource": "Abrir o documento",
-    "reverseLocked": "Os livros estão encerrados até {{date}}, inclusive, então o estorno fica em {{first}} ou depois."
+    "reverseLocked": "Os livros estão encerrados até {{date}}, inclusive, então o estorno fica em {{first}} ou depois.",
+    "correction": "O documento é de {{date}}, no período de IVA {{from}} – {{to}} que já foi entregue. Por isso foi lançado aqui, no primeiro período aberto, como correção dessa declaração: ele aparece na próxima correção do período, e a declaração entregue fica como foi entregue.",
+    "moved": "O documento é de {{date}}, uma data já fechada. Por isso foi lançado aqui, no primeiro período aberto."
   },
   "trial": {
     "intro": "O saldo de cada conta com movimento. Positivo é saldo devedor, negativo é saldo credor.",
@@ -137,7 +139,8 @@
   },
   "bookedAs": {
     "label": "Lançado como",
-    "entry": "lançamento de {{date}}"
+    "entry": "lançamento de {{date}}",
+    "correction": "· uma correção da declaração de IVA já entregue de {{from}} – {{to}}"
   },
   "posting": {
     "catchUp": "Lançar documentos pendentes",

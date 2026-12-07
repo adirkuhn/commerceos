@@ -797,6 +797,7 @@
   "JOURNAL_ENTRY_IS_REVERSAL": "Een tegenboeking kan niet worden tegengeboekt. Boek de post opnieuw.",
   "JOURNAL_REVERSAL_BEFORE_ENTRY": "Een tegenboeking kan niet vóór de oorspronkelijke boeking liggen.",
   "JOURNAL_ENTRY_NOT_REVERSIBLE": "Alleen handmatige boekingen kun je hier tegenboeken. De beginbalans wijzig je op haar eigen pagina; boekingen uit documenten volgen hun document.",
+  "JOURNAL_ENTRY_DOCUMENT_DATE": "Een documentdatum hoort alleen bij een boeking uit een document die na die datum is geboekt.",
   "JOURNAL_APPEND_ONLY": "Geboekte posten kun je niet wijzigen of verwijderen. Boek ze tegen.",
   "JOURNAL_LINE_TWO_PARTIES": "Een regel noemt een klant of een leverancier, niet allebei.",
   "POSTING_EXCHANGE_RATE_MISSING": "Dit document is in een andere valuta dan die van je winkel en heeft geen wisselkoers. Voeg er een toe onder Instellingen → Wisselkoersen.",

@@ -50,14 +50,21 @@ const inPeriod = `e.entry_date BETWEEN ? AND ?
 	AND NOT EXISTS (SELECT 1 FROM vat_correction_entries x WHERE x.journal_entry_id = e.id)`
 
 // changesPeriod: open entries, not yet in a correction, that change the
-// filed period from..to -- reversals of its entries, and later versions of
-// a document posted in it.
+// filed period from..to -- reversals of its entries, later versions of a
+// document posted in it, and entries of documents dated in it but booked
+// after it was filed (their document_date). Takes from, to three times
+// (changesArgs).
 const changesPeriod = `e.entry_date > COALESCE(journal_lock_date(e.tenant_id, false), DATE '0001-01-01')
 	AND NOT EXISTS (SELECT 1 FROM vat_correction_entries x WHERE x.journal_entry_id = e.id)
-	AND ((rv.id IS NOT NULL AND rv.entry_date BETWEEN ? AND ?)
+	AND ((rv.id IS NOT NULL AND COALESCE(rv.document_date, rv.entry_date) BETWEEN ? AND ?)
 		OR (e.source_type IS NOT NULL AND EXISTS (SELECT 1 FROM journal_entries o
 			WHERE o.source_type = e.source_type AND o.source_id = e.source_id AND o.source_version < e.source_version
-				AND o.entry_date BETWEEN ? AND ?)))`
+				AND COALESCE(o.document_date, o.entry_date) BETWEEN ? AND ?))
+		OR e.document_date BETWEEN ? AND ?)`
+
+func changesArgs(p vatreturn.Period) []any {
+	return []any{p.Start, p.End, p.Start, p.End, p.Start, p.End}
+}
 
 type vatRowModel struct {
 	Boxes  jsonbValue[[]string]
@@ -97,11 +104,11 @@ func (r *VATReturnRepo) CorrectionRows(ctx context.Context, p vatreturn.Period) 
 		return nil, nil, err
 	}
 	var ms []vatRowModel
-	if err := tx.Raw(rowsSelect+changesPeriod+rowsGroup, p.Start, p.End, p.Start, p.End).Scan(&ms).Error; err != nil {
+	if err := tx.Raw(rowsSelect+changesPeriod+rowsGroup, changesArgs(p)...).Scan(&ms).Error; err != nil {
 		return nil, nil, vatErr("CorrectionRows", err)
 	}
 	var ids []string
-	if err := tx.Raw(`SELECT DISTINCT e.id `+vatLinesFrom+` WHERE c.country IS NULL AND `+changesPeriod, p.Start, p.End, p.Start, p.End).
+	if err := tx.Raw(`SELECT DISTINCT e.id `+vatLinesFrom+` WHERE c.country IS NULL AND `+changesPeriod, changesArgs(p)...).
 		Scan(&ids).Error; err != nil {
 		return nil, nil, vatErr("CorrectionRows", err)
 	}
@@ -133,7 +140,7 @@ func (r *VATReturnRepo) Lines(ctx context.Context, p vatreturn.Period, correctio
 	args := []any{string(b)}
 	if correction {
 		q += changesPeriod
-		args = append(args, p.Start, p.End, p.Start, p.End)
+		args = append(args, changesArgs(p)...)
 	} else {
 		q += inPeriod
 		args = append(args, p.Start, p.End)

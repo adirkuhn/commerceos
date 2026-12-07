@@ -797,6 +797,7 @@
   "JOURNAL_ENTRY_IS_REVERSAL": "A reversal can't be reversed. Post the entry again instead.",
   "JOURNAL_REVERSAL_BEFORE_ENTRY": "A reversal can't be dated before the entry it reverses.",
   "JOURNAL_ENTRY_NOT_REVERSIBLE": "Only entries made by hand can be reversed here. Change the opening balance on its own page; entries from documents follow their document.",
+  "JOURNAL_ENTRY_DOCUMENT_DATE": "A document date is only kept on an entry posted from a document and booked after that date.",
   "JOURNAL_APPEND_ONLY": "Posted entries can't be changed or deleted. Reverse the entry instead.",
   "JOURNAL_LINE_TWO_PARTIES": "A line names a customer or a supplier, not both.",
   "POSTING_EXCHANGE_RATE_MISSING": "This document is in another currency than your shop's and has no exchange rate. Add one under Settings → Exchange rates.",

@@ -27,7 +27,8 @@ type journalEntryModel struct {
 	SourceType      *string
 	SourceID        *string `gorm:"type:uuid"`
 	SourceVersion   *int
-	ReversesEntryID *string `gorm:"type:uuid"`
+	DocumentDate    *time.Time `gorm:"type:date"`
+	ReversesEntryID *string    `gorm:"type:uuid"`
 	CreatedAt       time.Time
 }
 
@@ -63,10 +64,15 @@ type journalEntryRow struct {
 	SourceType      *string
 	SourceID        *string
 	SourceVersion   *int
+	DocumentDate    *time.Time
 	ReversesEntryID *string
 	CreatedAt       time.Time
 	ReversedBy      *string
 	SourceParent    *string
+	// The filed VAT period the document date falls in, if any.
+	CorrectsPeriodID    *string
+	CorrectsPeriodStart *time.Time
+	CorrectsPeriodEnd   *time.Time
 }
 
 // JournalRepo stores journal entries and answers the journal's reports;
@@ -118,6 +124,10 @@ func (r *JournalRepo) Insert(ctx context.Context, e *journal.Entry) error {
 	if e.ReversesID != "" {
 		m.ReversesEntryID = &e.ReversesID
 	}
+	if !e.DocumentDate.IsZero() {
+		d := e.DocumentDate
+		m.DocumentDate = &d
+	}
 	if err := tx.Create(&m).Error; err != nil {
 		return journalWriteErr("Insert", err)
 	}
@@ -154,7 +164,13 @@ const reversedBySQL = `(SELECT r.id FROM journal_entries r WHERE r.reverses_entr
 		WHEN 'incoming_payment' THEN (SELECT p.document_id::text FROM incoming_document_payments p WHERE p.id = journal_entries.source_id)
 		WHEN 'bank_transaction' THEN (SELECT t.account_id::text FROM bank_transactions t WHERE t.id = journal_entries.source_id)
 		WHEN 'asset_depreciation' THEN (SELECT m.asset_id::text FROM fixed_asset_months m WHERE m.id = journal_entries.source_id)
-	END AS source_parent`
+	END AS source_parent,
+	(SELECT v.id::text FROM vat_periods v WHERE v.tenant_id = journal_entries.tenant_id AND v.filed_at IS NOT NULL
+		AND journal_entries.document_date BETWEEN v.start_date AND v.end_date LIMIT 1) AS corrects_period_id,
+	(SELECT v.start_date FROM vat_periods v WHERE v.tenant_id = journal_entries.tenant_id AND v.filed_at IS NOT NULL
+		AND journal_entries.document_date BETWEEN v.start_date AND v.end_date LIMIT 1) AS corrects_period_start,
+	(SELECT v.end_date FROM vat_periods v WHERE v.tenant_id = journal_entries.tenant_id AND v.filed_at IS NOT NULL
+		AND journal_entries.document_date BETWEEN v.start_date AND v.end_date LIMIT 1) AS corrects_period_end`
 
 func notFoundOr(op string, err error) error {
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -208,6 +224,12 @@ func (r *JournalRepo) withLines(tx *gorm.DB, rows []journalEntryRow) ([]journal.
 		}
 		if m.ReversedBy != nil {
 			e.ReversedByID = *m.ReversedBy
+		}
+		if m.DocumentDate != nil {
+			e.DocumentDate = calendarDay(*m.DocumentDate)
+		}
+		if m.CorrectsPeriodID != nil && m.CorrectsPeriodStart != nil && m.CorrectsPeriodEnd != nil {
+			e.CorrectsVATPeriod = &journal.PeriodRef{ID: *m.CorrectsPeriodID, Start: calendarDay(*m.CorrectsPeriodStart), End: calendarDay(*m.CorrectsPeriodEnd)}
 		}
 		out[i] = e
 	}

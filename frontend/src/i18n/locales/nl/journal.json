@@ -95,7 +95,9 @@
     "reverseConfirm": "Tegenboeking boeken",
     "reverseFailed": "Tegenboeken mislukt",
     "openSource": "Document openen",
-    "reverseLocked": "De boeken zijn afgesloten tot en met {{date}}, dus de tegenboeking komt op {{first}} of later."
+    "reverseLocked": "De boeken zijn afgesloten tot en met {{date}}, dus de tegenboeking komt op {{first}} of later.",
+    "correction": "Het document is gedateerd {{date}}, in het btw-tijdvak {{from}} – {{to}} dat al is ingediend. Daarom is het hier geboekt, in het eerste open tijdvak, als correctie op die aangifte: het staat in de volgende correctie van dat tijdvak, en de ingediende aangifte blijft zoals ingediend.",
+    "moved": "Het document is gedateerd {{date}}, een datum die al is afgesloten. Daarom is het hier geboekt, in het eerste open tijdvak."
   },
   "trial": {
     "intro": "Het saldo van elke rekening waarop iets staat. Positief is een debetsaldo, negatief een creditsaldo.",
@@ -137,7 +139,8 @@
   },
   "bookedAs": {
     "label": "Geboekt als",
-    "entry": "journaalpost van {{date}}"
+    "entry": "journaalpost van {{date}}",
+    "correction": "· een correctie op de ingediende btw-aangifte {{from}} – {{to}}"
   },
   "posting": {
     "catchUp": "Ontbrekende documenten boeken",

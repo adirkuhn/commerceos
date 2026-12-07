@@ -50,6 +50,7 @@ type fakeSvc struct {
 	reversedOn  time.Time
 	reversedID  string
 	setOpenings int
+	listed      *journal.Entry
 }
 
 func sample() *journal.Entry {
@@ -86,6 +87,9 @@ func (f *fakeSvc) Get(_ context.Context, id string) (*journal.Entry, error) {
 
 func (f *fakeSvc) List(_ context.Context, fl journal.Filter) ([]journal.Entry, int, error) {
 	f.gotFilter = fl
+	if f.listed != nil {
+		return []journal.Entry{*f.listed}, 1, f.err
+	}
 	return []journal.Entry{*sample()}, 7, f.err
 }
 
@@ -374,10 +378,30 @@ func TestGet(t *testing.T) {
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &got))
 	require.NotNil(t, got.Data.ReversedByEntryId)
 	assert.Equal(t, "r1", *got.Data.ReversedByEntryId)
+	assert.Nil(t, got.Data.DocumentDate)
+	assert.Nil(t, got.Data.CorrectsVatPeriod)
 
 	w = do(t, r, http.MethodGet, "/api/v1/journal-entries/nope", nil, middleware.RoleCustomerAdmin)
 	assert.Equal(t, http.StatusNotFound, w.Code)
 	assert.Equal(t, "JOURNAL_ENTRY_NOT_FOUND", errorCode(t, w))
+}
+
+func TestList_aLateEntryNamesThePeriodItCorrects(t *testing.T) {
+	q1 := journal.PeriodRef{ID: "vp-1", Start: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), End: time.Date(2026, 3, 31, 0, 0, 0, 0, time.UTC)}
+	e := *sample()
+	e.DocumentDate, e.CorrectsVATPeriod = time.Date(2026, 3, 20, 0, 0, 0, 0, time.UTC), &q1
+	w := do(t, newRouter(&fakeSvc{listed: &e}), http.MethodGet, "/api/v1/journal-entries", nil, middleware.RoleCustomerAdmin)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var got genjournal.JournalEntryListResponse
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &got))
+	require.Len(t, got.Data, 1)
+	out := got.Data[0]
+	require.NotNil(t, out.DocumentDate)
+	assert.Equal(t, "2026-03-20", out.DocumentDate.String())
+	require.NotNil(t, out.CorrectsVatPeriod)
+	assert.Equal(t, "vp-1", out.CorrectsVatPeriod.Id)
+	assert.Equal(t, "2026-01-01", out.CorrectsVatPeriod.StartDate.String())
+	assert.Equal(t, "2026-03-31", out.CorrectsVatPeriod.EndDate.String())
 }
 
 func TestReverse(t *testing.T) {

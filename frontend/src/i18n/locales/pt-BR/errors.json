@@ -797,6 +797,7 @@
   "JOURNAL_ENTRY_IS_REVERSAL": "Um estorno não pode ser estornado. Faça o lançamento de novo.",
   "JOURNAL_REVERSAL_BEFORE_ENTRY": "Um estorno não pode ter data anterior ao lançamento que estorna.",
   "JOURNAL_ENTRY_NOT_REVERSIBLE": "Só lançamentos manuais podem ser estornados aqui. Altere o saldo de abertura na página dele; lançamentos de documentos seguem o documento.",
+  "JOURNAL_ENTRY_DOCUMENT_DATE": "Uma data de documento só fica num lançamento feito a partir de um documento e lançado depois dessa data.",
   "JOURNAL_APPEND_ONLY": "Lançamentos feitos não podem ser alterados nem excluídos. Estorne o lançamento.",
   "JOURNAL_LINE_TWO_PARTIES": "Uma linha indica um cliente ou um fornecedor, não os dois.",
   "POSTING_EXCHANGE_RATE_MISSING": "Este documento está em outra moeda que a da sua loja e não tem taxa de câmbio. Adicione uma em Configurações → Taxas de câmbio.",

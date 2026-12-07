@@ -158,6 +158,12 @@ func toEntry(e journal.Entry) genjournal.JournalEntry {
 	if e.ReversedByID != "" {
 		out.ReversedByEntryId = &e.ReversedByID
 	}
+	if !e.DocumentDate.IsZero() {
+		out.DocumentDate = &openapi_types.Date{Time: e.DocumentDate}
+	}
+	if p := e.CorrectsVATPeriod; p != nil {
+		out.CorrectsVatPeriod = &genjournal.VATPeriodRef{Id: p.ID, StartDate: openapi_types.Date{Time: p.Start}, EndDate: openapi_types.Date{Time: p.End}}
+	}
 	for i, l := range e.Lines {
 		out.Lines[i] = genjournal.JournalLine{Id: l.ID, Position: l.Position, LedgerAccountId: l.AccountID,
 			DebitMinor: l.Debit(), CreditMinor: l.Credit(), Description: l.Description,

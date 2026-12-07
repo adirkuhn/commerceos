@@ -71,6 +71,21 @@ describe('EntryPage', () => {
     expect(props.onOpen).toHaveBeenCalledWith('rev')
   })
 
+  it('says a late document in a filed VAT period is booked as a correction of that return', async () => {
+    show(entry({ kind: 'auto', entry_date: '2026-04-01', document_date: '2026-03-20',
+      corrects_vat_period: { id: 'vp1', start_date: '2026-01-01', end_date: '2026-03-31' },
+      source: { type: 'sales_invoice', id: 'i', version: 1, parent_id: null } }))
+    const note = await screen.findByTestId('entry-document-date')
+    expect(note).toHaveTextContent(/already filed/)
+    expect(note).toHaveTextContent(/as a correction of that return/)
+  })
+
+  it('says why an entry is booked after its document date when no VAT return is involved', async () => {
+    show(entry({ kind: 'auto', entry_date: '2026-04-01', document_date: '2026-03-20',
+      source: { type: 'sales_invoice', id: 'i', version: 1, parent_id: null } }))
+    expect(await screen.findByTestId('entry-document-date')).toHaveTextContent(/a date already closed/)
+  })
+
   it('names the document an automatic entry comes from, with a way to it', async () => {
     show(entry({ kind: 'auto', source: { type: 'sales_invoice', id: 'i', version: 2, parent_id: null } }))
     expect(await screen.findByText(/Posted from a Sales invoice \(version 2\)/)).toBeInTheDocument()

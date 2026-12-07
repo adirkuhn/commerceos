@@ -275,5 +275,34 @@ test.describe('a fresh shop keeps its books for a year', () => {
       expect(box('5b').vat).toBe(Math.ceil(purchase.totals.vat_minor / 100))
       expect(q4!.boxes.payable).toBe(q4!.boxes.owed - q4!.boxes.reclaim)
     })
+
+    await test.step('11. a late invoice dated in the filed quarter becomes a correction', async () => {
+      await page.goto('/invoices/new')
+      await page.getByLabel('Name', { exact: true }).fill(CUSTOMER)
+      await page.getByLabel('Description 1').fill('Late catering')
+      await page.getByLabel('Quantity 1').fill('1')
+      await page.getByLabel('Unit price 1').fill('50')
+      await page.getByRole('combobox', { name: 'VAT 1' }).click()
+      // The code used before is offered again at the top, and in the full list.
+      await page.getByRole('listbox', { name: 'VAT 1' }).getByRole('option', { name: '21% VAT', exact: true }).first().click()
+      await page.locator('#invoice-date').fill('2025-12-15')
+      await expect(page.getByTestId('save-status')).toHaveText('Draft saved')
+      await page.getByRole('button', { name: 'Issue invoice' }).click()
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Issue invoice' }).click()
+      await expect(page.getByRole('button', { name: 'Issue invoice' })).toHaveCount(0)
+
+      // Booked in the first open period, as a correction of the filed return.
+      await expect(async () => {
+        await page.reload()
+        await expect(page.getByTestId('booked-as-correction')).toContainText('a correction of the filed VAT return', { timeout: 3_000 })
+      }).toPass({ timeout: 30_000 })
+      type Box = { box: string; turnover: number; vat: number }
+      type Return = { period: { start_date: string }; boxes: { boxes: Box[] }; correction?: { entries: number; boxes: { boxes: Box[] } } }
+      const q4 = (await call<Return[]>('/vat-returns')).find(r => r.period.start_date.startsWith('2025'))!
+      expect(q4.boxes.boxes.find(b => b.box === '1a')!.vat, 'the filed return stays as filed').toBe(21)
+      expect(q4.correction?.entries).toBe(1)
+      expect(q4.correction!.boxes.boxes.find(b => b.box === '1a')).toMatchObject({ turnover: 50, vat: 10 })
+      await page.screenshot({ path: 'e2e-screenshots/bookkeeping-late-invoice.png', fullPage: true })
+    })
   })
 })

@@ -68,3 +68,36 @@ func TestMigration315_Integration_postedDocumentsCountAsChecked(t *testing.T) {
 	assert.False(t, exists)
 	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 315))
 }
+
+// Migration 317 adds journal_entries.document_date, kept only on an
+// automatic entry booked after its document's date; down drops it.
+func TestMigration317_Integration_documentDate(t *testing.T) {
+	db, dsn := newIntegrationDBAndDSN(t)
+	tid, _ := newTestTenant()
+	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = sqlDB.Close() })
+
+	insert := func(kind, entry, document string) error {
+		tx := db.Begin()
+		defer tx.Rollback()
+		if err := tx.Exec(`SELECT set_config('app.current_tenant', 'bypass_rls', true)`).Error; err != nil {
+			return err
+		}
+		q := `INSERT INTO journal_entries (tenant_id, kind, entry_date, description, document_date, source_type, source_id, source_version)
+			VALUES (?, ?, ?::date, 'x', ?::date, 'sales_invoice', gen_random_uuid(), 1)`
+		if kind != "auto" {
+			q = `INSERT INTO journal_entries (tenant_id, kind, entry_date, description, document_date) VALUES (?, ?, ?::date, 'x', ?::date)`
+		}
+		return tx.Exec(q, tid, kind, entry, document).Error
+	}
+	assert.NoError(t, insert("auto", "2026-04-01", "2026-03-20"))
+	assert.Error(t, insert("auto", "2026-04-01", "2026-04-01"), "only when the entry is booked after it")
+	assert.Error(t, insert("manual", "2026-04-01", "2026-03-20"), "only on an automatic entry")
+
+	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 316))
+	var has bool
+	require.NoError(t, db.Raw(`SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'journal_entries' AND column_name = 'document_date')`).Scan(&has).Error)
+	assert.False(t, has)
+	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 317))
+}

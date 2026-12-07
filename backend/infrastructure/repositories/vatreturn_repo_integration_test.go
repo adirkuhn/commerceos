@@ -4,6 +4,7 @@ package repositories_test
 
 import (
 	"context"
+	"github.com/google/uuid"
 	"testing"
 	"time"
 
@@ -194,6 +195,34 @@ func TestVATReturn_boxesFilingLockAndCorrection(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, r.Correction)
 	require.Len(t, r.Period.Corrects, 1)
+
+	// A late invoice dated in Q1, first posted after Q1 was filed: booked
+	// in Q2 with its own date, so it corrects Q1 and leaves the filing be.
+	late := post(journal.Draft{Kind: journal.KindAuto, Date: jday(4, 3), DocumentDate: jday(3, 20), Source: src(uuid.NewString(), 1),
+		Lines: []journal.Line{{AccountID: debtors, AmountMinor: 12100}, {AccountID: c.sales, AmountMinor: -10000, VATCodeID: code("sales_high")},
+			{AccountID: payable, AmountMinor: -2100, VATCodeID: code("sales_high")}}})
+	r, err = svc.Return(ctx, q1.Period.ID)
+	require.NoError(t, err)
+	assert.Equal(t, int64(210), r.Boxes[vatreturn.Box1a].VAT, "the filed return stays as filed")
+	require.NotNil(t, r.Correction, "the late invoice corrects Q1")
+	assert.Equal(t, 1, r.Correction.Entries)
+	assert.Equal(t, vatreturn.Amounts{Turnover: 100, VAT: 21}, r.Correction.Boxes[vatreturn.Box1a])
+	lines, err = svc.BoxLines(ctx, q1.Period.ID, vatreturn.Box1a, true)
+	require.NoError(t, err)
+	require.Len(t, lines, 2)
+	assert.Equal(t, late.ID, lines[0].EntryID)
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		got, err := journalRepo.Get(ctx, late.ID)
+		require.NoError(t, err)
+		assert.Equal(t, jday(3, 20), got.DocumentDate)
+		require.NotNil(t, got.CorrectsVATPeriod)
+		assert.Equal(t, q1.Period.ID, got.CorrectsVATPeriod.ID)
+		assert.Equal(t, jday(1, 1), got.CorrectsVATPeriod.Start)
+		assert.Equal(t, jday(3, 31), got.CorrectsVATPeriod.End)
+		return nil
+	}))
+	_, err = svc.FileCorrection(ctx, q1.Period.ID)
+	require.NoError(t, err)
 
 	// Filings are kept as filed.
 	assert.Error(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {

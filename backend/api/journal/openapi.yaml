@@ -727,11 +727,25 @@ components:
 
     JournalEntry:
       type: object
-      required: [id, kind, entry_date, description, source, reverses_entry_id, reversed_by_entry_id, total_minor, created_at, lines]
+      required: [id, kind, entry_date, document_date, corrects_vat_period, description, source, reverses_entry_id, reversed_by_entry_id, total_minor, created_at, lines]
       properties:
         id: { type: string }
         kind: { $ref: '#/components/schemas/JournalEntryKind' }
         entry_date: { type: string, format: date }
+        document_date:
+          type: string
+          format: date
+          nullable: true
+          description: >
+            The date of the document an automatic entry is posted from, when
+            the entry is booked later because that date was locked (a filed
+            VAT period, a closed year); null otherwise.
+        corrects_vat_period:
+          allOf: [{ $ref: '#/components/schemas/VATPeriodRef' }]
+          nullable: true
+          description: >
+            The filed VAT period the document date falls in: the entry is a
+            correction of that return, shown on its next correction.
         description: { type: string }
         source:
           allOf: [{ $ref: '#/components/schemas/JournalSource' }]
@@ -743,6 +757,14 @@ components:
         lines:
           type: array
           items: { $ref: '#/components/schemas/JournalLine' }
+
+    VATPeriodRef:
+      type: object
+      required: [id, start_date, end_date]
+      properties:
+        id: { type: string }
+        start_date: { type: string, format: date }
+        end_date: { type: string, format: date }
 
     JournalEntryResponse:
       type: object

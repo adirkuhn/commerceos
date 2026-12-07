@@ -115,6 +115,15 @@ describe('BookedAs', () => {
     expect(api.listEntries).toHaveBeenCalledWith('t', expect.objectContaining({ source_type: 'sales_invoice', source_id: 'inv1' }))
   })
 
+  it('says when the entry is a correction of a filed VAT return', async () => {
+    vi.mocked(api.listEntries).mockResolvedValue({ data: [
+      entry({ id: 'late', kind: 'auto', entry_date: '2026-04-01', document_date: '2026-03-20',
+        corrects_vat_period: { id: 'vp1', start_date: '2026-01-01', end_date: '2026-03-31' } }),
+    ], meta: { total: 1, page: 1, per_page: 20 } })
+    renderAt(<BookedAs token="t" sourceType="sales_invoice" sourceId="inv1" currency="EUR" />, '/invoices')
+    expect(await screen.findByTestId('booked-as-correction')).toHaveTextContent('a correction of the filed VAT return')
+  })
+
   it('shows nothing when the document is not posted or there are no books', async () => {
     vi.mocked(api.listEntries).mockRejectedValue(new CodedApiError('MODULE_OFF', 'off'))
     const { container } = renderAt(<BookedAs token="t" sourceType="incoming_document" sourceId="d1" currency="EUR" />, '/incoming')

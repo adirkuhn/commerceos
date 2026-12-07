@@ -197,3 +197,22 @@ func TestReverse_turnsTheForeignAmountToo(t *testing.T) {
 		t.Fatalf("reversal line %+v", r.Lines[0])
 	}
 }
+
+// An automatic entry booked on the first open day because its document's
+// date is locked keeps the document's date: the period it belongs to.
+func TestNewEntry_keepsTheDocumentDateOfAnEntryMovedPastTheLock(t *testing.T) {
+	src := journal.Source{Type: "sales_invoice", ID: "inv-1", Version: 1}
+	doc := time.Date(2026, 2, 14, 9, 0, 0, 0, time.UTC)
+	e, err := journal.NewEntry("t1", journal.Draft{Kind: journal.KindAuto, Date: day, DocumentDate: doc, Source: &src, Lines: lines(500, -500)}, now)
+	require.NoError(t, err)
+	assert.Equal(t, time.Date(2026, 2, 14, 0, 0, 0, 0, time.UTC), e.DocumentDate)
+
+	same, err := journal.NewEntry("t1", journal.Draft{Kind: journal.KindAuto, Date: day, DocumentDate: day, Source: &src, Lines: lines(500, -500)}, now)
+	require.NoError(t, err)
+	assert.True(t, same.DocumentDate.IsZero(), "kept only when it differs from the entry's date")
+
+	_, err = journal.NewEntry("t1", journal.Draft{Kind: journal.KindAuto, Date: day, DocumentDate: day.AddDate(0, 0, 1), Source: &src, Lines: lines(500, -500)}, now)
+	assert.ErrorIs(t, err, journal.ErrDocumentDateAfterEntry)
+	_, err = journal.NewEntry("t1", journal.Draft{Kind: journal.KindManual, Date: day, DocumentDate: doc, Lines: lines(500, -500)}, now)
+	assert.ErrorIs(t, err, journal.ErrDocumentDateAfterEntry, "only an entry posted from a document has one")
+}

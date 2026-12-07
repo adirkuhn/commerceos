@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	postingapp "github.com/adirkuhn/commerceos/application/posting"
+	"github.com/adirkuhn/commerceos/domain/periods"
 	"github.com/adirkuhn/commerceos/domain/posting"
 )
 
@@ -95,4 +96,30 @@ func TestRequestCatchUp_asksForChangedDocumentsOrEverything(t *testing.T) {
 	require.Len(t, ev, 2)
 	assert.Equal(t, false, ev[0].Data()["full"])
 	assert.Equal(t, true, ev[1].Data()["full"])
+}
+
+// A document first posted after its VAT period was filed is booked on the
+// first open day and keeps its own date, so the filed period's next
+// correction shows it and the filed return stays as filed.
+func TestSync_aLateDocumentInAFiledPeriodKeepsItsDate(t *testing.T) {
+	f := setUp(t)
+	lockTo := day.AddDate(0, 0, 2)
+	f.books.lock = periods.Lock{VATTo: &lockTo}
+	f.docs.invoices["inv-1"] = issued("inv-1", 10000)
+
+	require.NoError(t, f.svc.Sync(shopCtx(), posting.SalesInvoice, "inv-1"))
+
+	require.Len(t, f.books.entries, 1)
+	assert.Equal(t, lockTo.AddDate(0, 0, 1), f.books.entries[0].Date)
+	assert.Equal(t, day, f.books.entries[0].DocumentDate)
+
+	require.NoError(t, f.svc.Sync(shopCtx(), posting.SalesInvoice, "inv-1"))
+	assert.Len(t, f.books.entries, 1, "the moved entry stands")
+}
+
+func TestSync_anOpenDocumentDateIsNotKept(t *testing.T) {
+	f := setUp(t)
+	f.docs.invoices["inv-1"] = issued("inv-1", 10000)
+	require.NoError(t, f.svc.Sync(shopCtx(), posting.SalesInvoice, "inv-1"))
+	assert.True(t, f.books.entries[0].DocumentDate.IsZero())
 }
