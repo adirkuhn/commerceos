@@ -290,7 +290,10 @@ export type ColumnRole = typeof COLUMN_ROLES[number]
 
 /** Live bank connections (/bank/connections). */
 export type BankConnectionProvider = 'enablebanking' | 'revolut'
-export type BankConnectionStatus = 'pending' | 'no_accounts' | 'linked' | 'failing' | 'expired'
+export type BankConnectionStatus = 'pending' | 'choose_accounts' | 'no_accounts' | 'linked' | 'failing' | 'expired'
+
+/** An account the bank gave access to, waiting for the shop to choose whether to read it. */
+export interface BankConnectionOffer { external_id: string; name: string; iban: string; currency: string }
 
 export interface BankConnection {
   id: string
@@ -303,6 +306,7 @@ export interface BankConnection {
   last_error_code: string
   next_attempt_at: string | null
   accounts: { account_id: string; synced_at: string | null }[]
+  offers: BankConnectionOffer[]
   created_at: string
 }
 
@@ -331,4 +335,6 @@ export interface BankConnectionSettings {
   redirect_url: string
   enable_banking_offered: boolean
   revolut_offered: boolean
+  /** How many days a consent never given, or ended, stays before it is cleared away. */
+  cleanup_after_days: number
 }

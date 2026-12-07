@@ -9,13 +9,13 @@ import { test, expect, api, mintToken, API_BASE_URL } from './fixtures'
 // runs the page against a stand-in for the connection API. The modules
 // the test switched on are switched off again.
 type Mod = { id: string; enabled: boolean }
-type Settings = { enabled: boolean; enable_banking_app_id: string; key_set_at: string | null }
+type Settings = { enabled: boolean; enable_banking_app_id: string; key_set_at: string | null; cleanup_after_days: number }
 
 const APP_ID = '00000000-0000-4000-8000-000000000000'
 
 const connection = {
   id: 'conn-e2e', provider: 'revolut', bank_name: 'Revolut Business', country: '', status: 'linked', valid_until: null,
-  last_synced_at: null, last_error_code: '', next_attempt_at: null, accounts: [], created_at: '2026-12-04T09:00:00Z',
+  last_synced_at: null, last_error_code: '', next_attempt_at: null, accounts: [], offers: [], created_at: '2026-12-04T09:00:00Z',
 }
 
 test.describe('bank connections', () => {
@@ -63,8 +63,10 @@ test.describe('bank connections', () => {
       await expect(page.getByLabel('Redirect URL')).toHaveValue(/\/bank\/connections\/callback$/)
       await page.getByRole('checkbox', { name: 'Fetch transactions from banks' }).check()
       await page.getByLabel('Application ID').fill(APP_ID)
+      await page.getByLabel('Clear away unfinished or ended bank logins after (days)').fill('14')
       await page.getByRole('button', { name: 'Save' }).click()
       await expect(page.getByRole('status')).toHaveText('Saved.')
+      expect((await api<Settings>(request, token, '/bank-connection-settings', { method: 'GET' })).cleanup_after_days).toBe(14)
 
       const upload = page.getByLabel('Upload private key (.pem)')
       await upload.setInputFiles({ name: 'not-a-key.pem', mimeType: 'application/x-pem-file', buffer: Buffer.from('hello') })
@@ -95,13 +97,14 @@ test.describe('bank connections', () => {
       await refuseKey()
     } finally {
       await api(request, token, '/bank-connection-settings/key', { method: 'DELETE' })
-      await api(request, token, '/bank-connection-settings', { method: 'PUT', body: { enabled: false, enable_banking_app_id: '' } })
+      await api(request, token, '/bank-connection-settings', { method: 'PUT', body: { enabled: false, enable_banking_app_id: '', cleanup_after_days: before.cleanup_after_days } })
     }
   })
 
   test('switched on: connect a bank and a Revolut key (stand-in)', async ({ page }) => {
     let connections: unknown[] = []
     let consent: unknown = null
+    let chosen: unknown = null
     await page.route(url => url.pathname.includes('/bank-connections'), async route => {
       const req = route.request()
       const url = new URL(req.url())
@@ -118,9 +121,18 @@ test.describe('bank connections', () => {
       }
       if (url.pathname.endsWith('/bank-connections/consents/complete')) {
         expect(req.postDataJSON()).toEqual({ state: 's-e2e', code: 'c-e2e' })
-        const made = { ...connection, id: 'conn-eb', provider: 'enablebanking', bank_name: 'Example Bank', country: 'NL', accounts: [{ account_id: 'acc-x', synced_at: null }] }
+        // The bank gave access to two accounts: nothing is read until the
+        // shop chooses.
+        const made = { ...connection, id: 'conn-eb', provider: 'enablebanking', bank_name: 'Example Bank', country: 'NL', status: 'choose_accounts',
+          offers: [{ external_id: 'ext-1', name: 'Current account', iban: '', currency: 'EUR' }, { external_id: 'ext-2', name: 'Savings', iban: '', currency: 'EUR' }] }
         connections = [made]
         return json(made)
+      }
+      if (url.pathname.endsWith('/bank-connections/conn-eb/accounts') && req.method() === 'POST') {
+        chosen = req.postDataJSON()
+        const linked = { ...connection, id: 'conn-eb', provider: 'enablebanking', bank_name: 'Example Bank', country: 'NL', accounts: [{ account_id: 'acc-x', synced_at: null }] }
+        connections = [linked]
+        return json(linked)
       }
       if (url.pathname.endsWith('/bank-connections/keys')) {
         expect(req.postDataJSON()).toEqual({ key: 'read-only-e2e' })
@@ -142,8 +154,14 @@ test.describe('bank connections', () => {
     await completed
     await expect(page).toHaveURL(/\/bank\/connections$/)
     expect(consent).toEqual({ country: 'NL', bank: 'Example Bank' })
-    await expect(page.getByText('Example Bank is connected with 1 account.')).toBeVisible()
-    await expect(page.getByTestId('bank-connection').filter({ hasText: 'Example Bank' }).getByText('Connected')).toBeVisible()
+    await expect(page.getByText('Example Bank gave access to 2 accounts. Choose which to fetch.')).toBeVisible()
+    const eb = page.getByTestId('bank-connection').filter({ hasText: 'Example Bank' })
+    await expect(eb.getByText('Choose accounts')).toBeVisible()
+    await eb.getByRole('checkbox', { name: /Current account/ }).check()
+    await eb.getByRole('button', { name: 'Fetch the ticked accounts' }).click()
+    await expect(page.getByText('1 account will be fetched.')).toBeVisible()
+    expect(chosen).toEqual({ external_ids: ['ext-1'] })
+    await expect(eb.getByText('Connected')).toBeVisible()
 
     await page.getByRole('button', { name: 'Paste an API key' }).click()
     await page.getByLabel('Read-only API key').fill('read-only-e2e')

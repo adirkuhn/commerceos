@@ -26,7 +26,9 @@ export function ConsentCallback({ token, search, onDone }: {
       return
     }
     completeConsent(token, state, code)
-      .then(c => onDone(t('connections.connectedAccounts', { bank: c.bank_name, count: c.accounts.length })))
+      .then(c => onDone(c.offers.length > 0
+        ? t('connections.connectedChoose', { bank: c.bank_name, count: c.offers.length })
+        : t('connections.connectedAccounts', { bank: c.bank_name, count: c.accounts.length })))
       .catch(e => setError(apiErrorText(e) ?? t('connections.failed')))
   }, [token, search, onDone, t])
 

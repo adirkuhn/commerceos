@@ -726,6 +726,34 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /bank-connections/{id}/accounts:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: chooseBankConnectionAccounts
+      summary: Choose which of the accounts the bank gave access to are read (owner/admin)
+      description: >
+        After a consent or a Revolut key, the accounts the bank gave access
+        to wait as offers (status choose_accounts) and nothing new is read.
+        The ones named are linked -- into the shop's account with the same
+        IBAN, or a new bank account -- and the offer is forgotten: the ones
+        left out are not read. Naming none is allowed. 422
+        BANK_CONNECTION_NOT_OFFERED.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankConnectionChoiceInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankConnectionResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /bank-connections/{id}/accounts/{accountId}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -758,7 +786,9 @@ paths:
       description: >
         Off stops every connection, Revolut keys included; nothing is
         fetched until it is on again. An empty application id leaves
-        Enable Banking out. 422 BANK_CONNECTION_INVALID_APP_ID.
+        Enable Banking out. cleanup_after_days is how long abandoned
+        consents stay (1-365). 422 BANK_CONNECTION_INVALID_APP_ID,
+        BANK_CONNECTION_CLEANUP_DAYS.
       requestBody:
         required: true
         content:
@@ -1353,7 +1383,7 @@ components:
 
     BankConnectionSettings:
       type: object
-      required: [enabled, enable_banking_app_id, key_set_at, key_fingerprint, redirect_url, enable_banking_offered, revolut_offered]
+      required: [enabled, enable_banking_app_id, key_set_at, key_fingerprint, redirect_url, enable_banking_offered, revolut_offered, cleanup_after_days]
       properties:
         enabled: { type: boolean }
         enable_banking_app_id: { type: string }
@@ -1362,6 +1392,7 @@ components:
         redirect_url: { type: string, description: the URL to register as the Enable Banking application's redirect }
         enable_banking_offered: { type: boolean }
         revolut_offered: { type: boolean }
+        cleanup_after_days: { type: integer, description: "how many days a consent never given at the bank, or one that ended, stays before it is cleared away" }
     BankConnectionSettingsResponse:
       type: object
       required: [data]
@@ -1369,10 +1400,11 @@ components:
         data: { $ref: '#/components/schemas/BankConnectionSettings' }
     BankConnectionSettingsInput:
       type: object
-      required: [enabled, enable_banking_app_id]
+      required: [enabled, enable_banking_app_id, cleanup_after_days]
       properties:
         enabled: { type: boolean }
         enable_banking_app_id: { type: string, maxLength: 100 }
+        cleanup_after_days: { type: integer, minimum: 1, maximum: 365, description: "how many days a consent never given at the bank, or one that ended, stays before it is cleared away" }
     EnableBankingKeyInput:
       type: object
       required: [key]
@@ -1393,13 +1425,13 @@ components:
         synced_at: { type: string, format: date-time, nullable: true }
     BankConnection:
       type: object
-      required: [id, provider, bank_name, country, status, valid_until, last_synced_at, last_error_code, next_attempt_at, accounts, created_at]
+      required: [id, provider, bank_name, country, status, valid_until, last_synced_at, last_error_code, next_attempt_at, accounts, offers, created_at]
       properties:
         id: { type: string }
         provider: { type: string, enum: [enablebanking, revolut] }
         bank_name: { type: string }
         country: { type: string }
-        status: { type: string, enum: [pending, no_accounts, linked, failing, expired] }
+        status: { type: string, enum: [pending, choose_accounts, no_accounts, linked, failing, expired] }
         valid_until: { type: string, format: date-time, nullable: true }
         last_synced_at: { type: string, format: date-time, nullable: true }
         last_error_code: { type: string }
@@ -1407,7 +1439,27 @@ components:
         accounts:
           type: array
           items: { $ref: '#/components/schemas/BankConnectionAccount' }
+        offers:
+          type: array
+          description: accounts the bank gave access to that the shop has not chosen from yet
+          items: { $ref: '#/components/schemas/BankConnectionOffer' }
         created_at: { type: string, format: date-time }
+    BankConnectionOffer:
+      type: object
+      required: [external_id, name, iban, currency]
+      properties:
+        external_id: { type: string }
+        name: { type: string }
+        iban: { type: string }
+        currency: { type: string }
+    BankConnectionChoiceInput:
+      type: object
+      required: [external_ids]
+      properties:
+        external_ids:
+          type: array
+          maxItems: 100
+          items: { type: string }
     BankConnectionResponse:
       type: object
       required: [data]

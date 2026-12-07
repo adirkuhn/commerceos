@@ -27,6 +27,8 @@ type SettingsView struct {
 	// What this installation can connect with at all.
 	EnableBankingOffered bool
 	RevolutOffered       bool
+	// CleanupAfterDays is how long a consent never given, or ended, stays.
+	CleanupAfterDays int
 }
 
 // What changed, for the settings event.
@@ -47,6 +49,7 @@ func (s *Service) view(st *banking.ConnectionSettings) *SettingsView {
 	v := &SettingsView{
 		Enabled: st.Enabled, EnableBankingAppID: st.EnableBankingAppID, KeySetAt: st.EnableBankingKeySetAt,
 		RedirectURL: s.feeds.RedirectURL, EnableBankingOffered: s.feeds.Consent != nil, RevolutOffered: s.feeds.Keys != nil,
+		CleanupAfterDays: st.CleanupAfterDays,
 	}
 	if st.EnableBankingKeyEncrypted != "" {
 		if key, err := crypto.Decrypt(s.feeds.Secret, st.EnableBankingKeyEncrypted); err == nil {
@@ -95,11 +98,12 @@ func (s *Service) changeSettings(ctx context.Context, op, what string, change fu
 	return s.view(st), nil
 }
 
-// UpdateConnectionSettings switches the shop's connections on or off and
-// sets its Enable Banking application id ("" leaves Enable Banking out).
-func (s *Service) UpdateConnectionSettings(ctx context.Context, enabled bool, appID string) (*SettingsView, error) {
+// UpdateConnectionSettings switches the shop's connections on or off,
+// sets its Enable Banking application id ("" leaves Enable Banking out)
+// and how many days abandoned consents stay.
+func (s *Service) UpdateConnectionSettings(ctx context.Context, enabled bool, appID string, cleanupDays int) (*SettingsView, error) {
 	return s.changeSettings(ctx, "updateBankConnectionSettings", settingsChanged, func(st *banking.ConnectionSettings) error {
-		return st.Update(enabled, appID, s.now().UTC())
+		return st.Update(enabled, appID, cleanupDays, s.now().UTC())
 	})
 }
 

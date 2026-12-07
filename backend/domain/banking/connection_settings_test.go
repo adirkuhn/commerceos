@@ -41,7 +41,7 @@ func TestConnectionSettings_OffByDefault(t *testing.T) {
 func TestConnectionSettings_Update(t *testing.T) {
 	s := banking.DefaultConnectionSettings("t1")
 
-	require.NoError(t, s.Update(true, "  "+appID+" ", now))
+	require.NoError(t, s.Update(true, "  "+appID+" ", 30, now))
 
 	assert.True(t, s.Enabled)
 	assert.Equal(t, appID, s.EnableBankingAppID)
@@ -52,20 +52,20 @@ func TestConnectionSettings_Update(t *testing.T) {
 func TestConnectionSettings_Update_AppIDMayBeEmpty(t *testing.T) {
 	s := banking.DefaultConnectionSettings("t1")
 
-	require.NoError(t, s.Update(true, "", now))
+	require.NoError(t, s.Update(true, "", 30, now))
 	assert.Equal(t, "", s.EnableBankingAppID)
 }
 
 func TestConnectionSettings_Update_RefusesABadAppID(t *testing.T) {
 	for _, id := range []string{"not-an-id", strings.Repeat("a", 101), "0b1f6c1e2f0a4c559a7e3d1c2b4a5e6f-x"} {
 		s := banking.DefaultConnectionSettings("t1")
-		assert.ErrorIs(t, s.Update(true, id, now), banking.ErrConnectionAppID, id)
+		assert.ErrorIs(t, s.Update(true, id, 30, now), banking.ErrConnectionAppID, id)
 	}
 }
 
 func TestConnectionSettings_KeyMakesReadyForEnableBanking(t *testing.T) {
 	s := banking.DefaultConnectionSettings("t1")
-	require.NoError(t, s.Update(true, appID, now))
+	require.NoError(t, s.Update(true, appID, 30, now))
 
 	s.SetEnableBankingKey("sealed", now)
 

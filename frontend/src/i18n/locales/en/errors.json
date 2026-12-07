@@ -726,6 +726,8 @@
   "BANK_LINK_ZERO": "A match needs an amount other than zero.",
   "BANK_LINK_SIGN": "This goes the other way: money in pays a sales invoice or is a supplier's refund; money out pays an incoming document or refunds a customer.",
   "BANK_LINK_TOO_MUCH": "The matches would add up to more than the transaction.",
+  "BANK_CONNECTION_NOT_OFFERED": "Choose from the accounts the bank gave access to.",
+  "BANK_CONNECTION_CLEANUP_DAYS": "Abandoned bank logins are cleared after 1 to 365 days.",
   "BANK_PAYOUT_NOT_INCOMING": "A payout is money coming in from a payment provider.",
   "BANK_PAYOUT_FEE": "The fee kept is zero or more.",
   "BANK_PAYOUT_FEE_ACCOUNT_MISSING": "The chart has no account for payment fees; pick one in Settings > Bookkeeping.",

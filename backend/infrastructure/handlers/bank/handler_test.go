@@ -37,10 +37,12 @@ type fakeSvc struct {
 	feedsOn    bool
 	appID      string
 	keyPEM     string
+	cleanup    int
 }
 
 func newFake() *fakeSvc {
 	return &fakeSvc{
+		cleanup: 30,
 		accounts: map[string]banking.Summary{"acc-1": {Account: banking.Account{ID: "acc-1", Name: "Main", Kind: banking.KindBank, IBAN: "NL91ABNA0417164300", Currency: "EUR", Active: true}, BalanceMinor: 1250, Transactions: 2}},
 		txs: map[string]banking.Transaction{
 			"tx-1": {ID: "tx-1", AccountID: "acc-1", BookingDate: day, AmountMinor: -450, Description: "coffee", Source: banking.SourceManual},

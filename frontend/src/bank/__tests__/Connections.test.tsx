@@ -9,6 +9,7 @@ import type { BankConnection } from '../types'
 vi.mock('../api', () => ({
   listAccounts: vi.fn(), listConnections: vi.fn(), listConnectableBanks: vi.fn(), startConsent: vi.fn(), completeConsent: vi.fn(),
   connectKey: vi.fn(), replaceKey: vi.fn(), syncConnection: vi.fn(), deleteConnection: vi.fn(), unlinkConnectionAccount: vi.fn(),
+  chooseConnectionAccounts: vi.fn(),
 }))
 import * as api from '../api'
 import { BankConnections } from '../BankConnections'
@@ -21,7 +22,7 @@ function connection(over: Partial<BankConnection> = {}): BankConnection {
   return {
     id: 'conn-1', provider: 'enablebanking', bank_name: 'Example Bank', country: 'NL', status: 'linked',
     valid_until: '2027-06-01T10:00:00Z', last_synced_at: '2026-12-03T06:00:00Z', last_error_code: '', next_attempt_at: null,
-    accounts: [{ account_id: 'acc-1', synced_at: '2026-12-03T06:00:00Z' }], created_at: '2026-12-01T10:00:00Z',
+    accounts: [{ account_id: 'acc-1', synced_at: '2026-12-03T06:00:00Z' }], offers: [], created_at: '2026-12-01T10:00:00Z',
     ...over,
   }
 }
@@ -41,6 +42,25 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('BankConnections', () => {
+  it('lets the shop choose which of the offered accounts are read', async () => {
+    const offered = connection({ status: 'choose_accounts', accounts: [], last_synced_at: null, offers: [
+      { external_id: 'ext-1', name: 'Current account', iban: 'NL91ABNA0417164300', currency: 'EUR' },
+      { external_id: 'ext-2', name: '', iban: '', currency: 'USD' },
+    ] })
+    vi.mocked(api.listConnections).mockResolvedValue({ availability: ON, connections: [offered] })
+    vi.mocked(api.chooseConnectionAccounts).mockResolvedValue(connection())
+    renderAt(<BankConnections token="t" onBack={vi.fn()} />, '/bank/connections')
+
+    expect(await screen.findByText('Choose accounts')).toBeInTheDocument()
+    const first = screen.getByRole('checkbox', { name: /Current account/ })
+    expect(first).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /USD account/ })).not.toBeChecked()
+    expect(screen.queryByRole('button', { name: 'Fetch now' })).not.toBeInTheDocument()
+    await userEvent.click(first)
+    await userEvent.click(screen.getByRole('button', { name: 'Fetch the ticked accounts' }))
+    await waitFor(() => expect(api.chooseConnectionAccounts).toHaveBeenCalledWith('t', 'conn-1', ['ext-1']))
+  })
+
   it('only says connections are off when the shop has them off, with the way to the settings', async () => {
     vi.mocked(api.listConnections).mockResolvedValue({ availability: OFF, connections: [] })
     renderAt(<BankConnections token="t" onBack={vi.fn()} />, '/bank/connections')
@@ -128,6 +148,15 @@ describe('ConsentCallback', () => {
     await waitFor(() => expect(onDone).toHaveBeenCalledWith('Example Bank is connected with 2 accounts.'))
     expect(api.completeConsent).toHaveBeenCalledTimes(1)
     expect(api.completeConsent).toHaveBeenCalledWith('t', 's1', 'c1')
+  })
+
+  it('asks to choose the accounts the bank gave access to', async () => {
+    vi.mocked(api.completeConsent).mockResolvedValue(connection({ status: 'choose_accounts', accounts: [],
+      offers: [{ external_id: 'e1', name: 'Main', iban: '', currency: 'EUR' }, { external_id: 'e2', name: 'Savings', iban: '', currency: 'EUR' }] }))
+    const onDone = vi.fn()
+    renderAt(<ConsentCallback token="t" search="?state=s1&code=c1" onDone={onDone} />, '/bank/connections/callback')
+
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith('Example Bank gave access to 2 accounts. Choose which to fetch.'))
   })
 
   it('says the bank refused', async () => {

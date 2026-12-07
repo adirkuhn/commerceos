@@ -347,6 +347,8 @@
     "connected": "Conectado.",
     "connectedAccounts_one": "{{bank}} está conectado com 1 conta.",
     "connectedAccounts_other": "{{bank}} está conectado com {{count}} contas.",
+    "connectedChoose_one": "{{bank}} deu acesso a 1 conta. Escolha se deve ser buscada.",
+    "connectedChoose_other": "{{bank}} deu acesso a {{count}} contas. Escolha quais buscar.",
     "finishing": "Concluindo a conexão…",
     "refused": "O banco não deu acesso.",
     "backToConnections": "Voltar às conexões",
@@ -366,13 +368,23 @@
     "unlinkAccount": "Parar de buscar {{account}}",
     "status": {
       "pending": "Aguardando o banco",
+      "choose_accounts": "Escolher contas",
       "no_accounts": "Nenhuma conta",
       "linked": "Conectado",
       "failing": "Não lido",
       "expired": "Acesso encerrado"
     },
     "openSettings": "Abrir as configurações das conexões bancárias",
-    "ebNotSetUp": "Para conectar um banco pela Enable Banking, configure primeiro o aplicativo em Configurações."
+    "ebNotSetUp": "Para conectar um banco pela Enable Banking, configure primeiro o aplicativo em Configurações.",
+    "choose": {
+      "title": "Quais contas devem ser buscadas?",
+      "text": "O banco deu acesso a estas contas. Só as que você marcar são buscadas; as outras você pode adicionar depois conectando de novo.",
+      "unnamed": "Conta em {{currency}}",
+      "submit": "Buscar as contas marcadas",
+      "none": "Não buscar nenhuma",
+      "done_one": "{{count}} conta será buscada.",
+      "done_other": "{{count}} contas serão buscadas."
+    }
   },
   "settings": {
     "title": "Conexões bancárias",
@@ -381,6 +393,8 @@
     "failed": "Não deu certo. Tente de novo.",
     "enabled": "Buscar transações nos bancos",
     "enabledHelp": "Desligado, nenhuma conexão é lida, nem o Revolut Business. As conexões feitas continuam e voltam a ser lidas quando você ligar de novo.",
+    "cleanupDays": "Remover logins bancários não concluídos ou expirados após (dias)",
+    "cleanupHelp": "Um login bancário iniciado mas nunca concluído, ou cujo acesso expirou, é removido após este número de dias. As transações já buscadas ficam.",
     "ebTitle": "Enable Banking (a maioria dos bancos da Europa)",
     "ebIntro": "Os bancos são conectados pelo seu próprio aplicativo da Enable Banking. Você dá o consentimento no banco; o CommerceOS só lê.",
     "ebStep1": "Crie um aplicativo em enablebanking.com e escolha o ambiente de produção quando estiver pronto para usar de verdade.",

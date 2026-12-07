@@ -25,7 +25,7 @@ func (f *fakeSvc) Availability(context.Context) (appbanking.Availability, error)
 
 func (f *fakeSvc) settingsView() *appbanking.SettingsView {
 	v := &appbanking.SettingsView{Enabled: f.feedsOn, EnableBankingAppID: f.appID, RedirectURL: "https://app.example.com/bank/connections/callback",
-		EnableBankingOffered: true, RevolutOffered: true}
+		EnableBankingOffered: true, RevolutOffered: true, CleanupAfterDays: f.cleanup}
 	if f.keyPEM != "" {
 		at := day
 		v.KeySetAt, v.KeyFingerprint = &at, "ab:cd"
@@ -40,14 +40,17 @@ func (f *fakeSvc) ConnectionSettings(context.Context) (*appbanking.SettingsView,
 	return f.settingsView(), nil
 }
 
-func (f *fakeSvc) UpdateConnectionSettings(_ context.Context, enabled bool, appID string) (*appbanking.SettingsView, error) {
+func (f *fakeSvc) UpdateConnectionSettings(_ context.Context, enabled bool, appID string, cleanupDays int) (*appbanking.SettingsView, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
 	if appID == "bad" {
 		return nil, banking.ErrConnectionAppID
 	}
-	f.feedsOn, f.appID = enabled, appID
+	if cleanupDays < 1 {
+		return nil, banking.ErrConnectionCleanupDays
+	}
+	f.feedsOn, f.appID, f.cleanup = enabled, appID, cleanupDays
 	return f.settingsView(), nil
 }
 
@@ -139,6 +142,22 @@ func (f *fakeSvc) Disconnect(_ context.Context, id string) error {
 }
 
 func (f *fakeSvc) UnlinkAccount(context.Context, string, string) error { return f.err }
+
+var lastChosen []string
+
+func (f *fakeSvc) ChooseAccounts(_ context.Context, id string, ids []string) (*banking.Connection, error) {
+	if id != "conn-1" {
+		return nil, banking.ErrConnectionNotFound
+	}
+	for _, x := range ids {
+		if x != "ext-1" {
+			return nil, banking.ErrConnectionNotOffered
+		}
+	}
+	lastChosen = ids
+	return &banking.Connection{ID: id, Provider: banking.FeedEnableBanking, SessionID: "s", BankName: "Example Bank", Country: "NL",
+		Accounts: []banking.LinkedAccount{{AccountID: "acc-1", ExternalID: "ext-1"}}}, nil
+}
 
 func (f *fakeSvc) SyncNow(context.Context, string) (*appbanking.SyncResult, error) {
 	if err := f.off(); err != nil {
@@ -235,6 +254,14 @@ func TestConnections_ConnectFlow(t *testing.T) {
 	assert.Equal(t, http.StatusNoContent, do(t, r, http.MethodDelete, "/api/v1/bank-connections/conn-1", "").Code)
 	assert.Equal(t, http.StatusNotFound, do(t, r, http.MethodDelete, "/api/v1/bank-connections/nope", "").Code)
 	assert.Equal(t, http.StatusNoContent, do(t, r, http.MethodDelete, "/api/v1/bank-connections/conn-1/accounts/acc-1", "").Code)
+
+	w = do(t, r, http.MethodPost, "/api/v1/bank-connections/conn-1/accounts", `{"external_ids":["ext-1"]}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, []string{"ext-1"}, lastChosen)
+	assert.Contains(t, w.Body.String(), `"offers":[]`)
+	w = do(t, r, http.MethodPost, "/api/v1/bank-connections/conn-1/accounts", `{"external_ids":["other"]}`)
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Equal(t, "BANK_CONNECTION_NOT_OFFERED", errorCode(t, w.Body.Bytes()))
 }
 
 func TestConnections_MembersAreRefused(t *testing.T) {
@@ -255,15 +282,16 @@ func TestConnectionSettings_SetUpFromTheScreen(t *testing.T) {
 	w := do(t, r, http.MethodGet, "/api/v1/bank-connection-settings", "")
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.JSONEq(t, `{"data":{"enabled":false,"enable_banking_app_id":"","key_set_at":null,"key_fingerprint":"",
-		"redirect_url":"https://app.example.com/bank/connections/callback","enable_banking_offered":true,"revolut_offered":true}}`, w.Body.String())
+		"redirect_url":"https://app.example.com/bank/connections/callback","enable_banking_offered":true,"revolut_offered":true,"cleanup_after_days":30}}`, w.Body.String())
 
 	w = do(t, r, http.MethodPost, "/api/v1/bank-connection-settings/check", "")
 	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
 	assert.Equal(t, "BANK_CONNECTION_NOT_SET_UP", errorCode(t, w.Body.Bytes()))
 
-	w = do(t, r, http.MethodPut, "/api/v1/bank-connection-settings", `{"enabled":true,"enable_banking_app_id":"app-1"}`)
+	w = do(t, r, http.MethodPut, "/api/v1/bank-connection-settings", `{"enabled":true,"enable_banking_app_id":"app-1","cleanup_after_days":14}`)
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Body.String(), `"enabled":true`)
+	assert.Contains(t, w.Body.String(), `"cleanup_after_days":14`)
 
 	w = do(t, r, http.MethodPut, "/api/v1/bank-connection-settings/key", `{"key":"-----BEGIN PRIVATE KEY-----"}`)
 	require.Equal(t, http.StatusOK, w.Code)
@@ -280,7 +308,7 @@ func TestConnectionSettings_SetUpFromTheScreen(t *testing.T) {
 func TestConnectionSettings_Refused(t *testing.T) {
 	r := router(newFake())
 
-	w := do(t, r, http.MethodPut, "/api/v1/bank-connection-settings", `{"enabled":true,"enable_banking_app_id":"bad"}`)
+	w := do(t, r, http.MethodPut, "/api/v1/bank-connection-settings", `{"enabled":true,"enable_banking_app_id":"bad","cleanup_after_days":30}`)
 	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
 	assert.Equal(t, "BANK_CONNECTION_INVALID_APP_ID", errorCode(t, w.Body.Bytes()))
 

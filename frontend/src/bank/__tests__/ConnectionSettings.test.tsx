@@ -20,6 +20,7 @@ function settings(over: Partial<BankConnectionSettings> = {}): BankConnectionSet
   return {
     enabled: false, enable_banking_app_id: '', key_set_at: null, key_fingerprint: '',
     redirect_url: 'https://app.example.com/bank/connections/callback', enable_banking_offered: true, revolut_offered: true,
+    cleanup_after_days: 30,
     ...over,
   }
 }
@@ -41,8 +42,21 @@ describe('BankConnectionSettingsSection', () => {
     await userEvent.type(screen.getByLabelText('Application ID'), APP_ID)
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    await waitFor(() => expect(api.saveConnectionSettings).toHaveBeenCalledWith('tok', { enabled: true, enable_banking_app_id: APP_ID }))
+    await waitFor(() => expect(api.saveConnectionSettings).toHaveBeenCalledWith('tok', { enabled: true, enable_banking_app_id: APP_ID, cleanup_after_days: 30 }))
     expect(await screen.findByRole('status')).toHaveTextContent('Saved.')
+  })
+
+  it('sets how long abandoned bank logins stay', async () => {
+    vi.mocked(api.getConnectionSettings).mockResolvedValue(settings({ enabled: true }))
+    vi.mocked(api.saveConnectionSettings).mockResolvedValue(settings({ enabled: true, cleanup_after_days: 7 }))
+    renderAt(<BankConnectionSettingsSection />, '/settings/bank-connections')
+
+    const days = await screen.findByLabelText('Clear away unfinished or ended bank logins after (days)')
+    expect(days).toHaveValue(30)
+    await userEvent.clear(days)
+    await userEvent.type(days, '7')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.saveConnectionSettings).toHaveBeenCalledWith('tok', { enabled: true, enable_banking_app_id: '', cleanup_after_days: 7 }))
   })
 
   it('uploads the private key and only shows its fingerprint', async () => {

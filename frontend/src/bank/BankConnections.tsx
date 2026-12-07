@@ -6,10 +6,10 @@ import { apiErrorText } from '../api/apiErrorText'
 import { useConfirm } from '../components/common/useConfirm'
 import { useDateFormat } from '../format/DateFormatProvider'
 import {
-  connectKey, deleteConnection, listAccounts, listConnectableBanks, listConnections, replaceKey, startConsent,
+  chooseConnectionAccounts, connectKey, deleteConnection, listAccounts, listConnectableBanks, listConnections, replaceKey, startConsent,
   syncConnection, unlinkConnectionAccount,
 } from './api'
-import type { BankAccount, BankConnection, ConnectableBank, ConnectionAvailability, BankConnectionStatus } from './types'
+import type { BankAccount, BankConnection, BankConnectionOffer, ConnectableBank, ConnectionAvailability, BankConnectionStatus } from './types'
 import { errorCodeText, input, label, primary, secondary } from './ui'
 
 // Countries a PSD2 consent is most often given in; the bank list is the
@@ -21,6 +21,7 @@ const BANK_SETTINGS_PATH = '/settings/bank-connections'
 
 const STATUS_TONE: Record<BankConnectionStatus, string> = {
   linked: 'bg-success/10 text-success',
+  choose_accounts: 'bg-accent/10 text-accent',
   no_accounts: 'bg-sunken text-ink-3',
   pending: 'bg-sunken text-ink-3',
   failing: 'bg-warning/10 text-warning',
@@ -177,6 +178,13 @@ export function BankConnections({ token, onBack, notice }: { token: string; onBa
                   {c.next_attempt_at && <> {t('connections.nextTry', { when: formatDateTime(c.next_attempt_at) })}</>}
                 </p>
               )}
+              {c.offers.length > 0 && (
+                <ChooseAccounts offers={c.offers} busy={busy === c.id}
+                  onChoose={ids => act(c.id, async () => {
+                    await chooseConnectionAccounts(token, c.id, ids)
+                    setMessage(t('connections.choose.done', { count: ids.length }))
+                  })} />
+              )}
               {c.accounts.length > 0 && (
                 <ul className="mt-2 flex flex-wrap gap-2">
                   {c.accounts.map(a => (
@@ -194,6 +202,41 @@ export function BankConnections({ token, onBack, notice }: { token: string; onBa
       )}
       {availability?.enabled && connections.length === 0 && <p className="px-5 pb-8 text-center text-xs text-ink-3">{t('connections.empty')}</p>}
     </div>
+  )
+}
+
+// ChooseAccounts lists the accounts a bank gave access to: only the ones
+// ticked are read; the others are left alone.
+function ChooseAccounts({ offers, busy, onChoose }: { offers: BankConnectionOffer[]; busy: boolean; onChoose: (ids: string[]) => Promise<void> }) {
+  const { t } = useTranslation('bank')
+  const [ticked, setTicked] = useState<Set<string>>(new Set())
+  const toggle = (id: string) => setTicked(prev => {
+    const next = new Set(prev)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    return next
+  })
+  return (
+    <fieldset className="mt-2 rounded-md border border-line p-3">
+      <legend className="px-1 text-xs font-medium text-ink">{t('connections.choose.title')}</legend>
+      <p className="text-ink-4">{t('connections.choose.text')}</p>
+      <ul className="mt-2 space-y-1">
+        {offers.map(o => (
+          <li key={o.external_id}>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={ticked.has(o.external_id)} onChange={() => toggle(o.external_id)} />
+              <span className="text-ink-2">{o.name || t('connections.choose.unnamed', { currency: o.currency })}</span>
+              {o.iban && <span className="font-mono text-ink-4">{o.iban}</span>}
+              {o.currency && <span className="text-ink-4">{o.currency}</span>}
+            </label>
+          </li>
+        ))}
+      </ul>
+      <button type="button" disabled={busy} onClick={() => { void onChoose(offers.filter(o => ticked.has(o.external_id)).map(o => o.external_id)) }}
+        className={`${primary} mt-3`}>
+        {ticked.size === 0 ? t('connections.choose.none') : t('connections.choose.submit')}
+      </button>
+    </fieldset>
   )
 }
 

@@ -726,6 +726,8 @@
   "BANK_LINK_ZERO": "Een koppeling heeft een bedrag nodig dat niet nul is.",
   "BANK_LINK_SIGN": "Dit gaat de andere kant op: ontvangen geld betaalt een verkoopfactuur of is een terugbetaling van een leverancier; uitgaand geld betaalt een inkomend document of betaalt een klant terug.",
   "BANK_LINK_TOO_MUCH": "De koppelingen zouden samen meer zijn dan de transactie.",
+  "BANK_CONNECTION_NOT_OFFERED": "Kies uit de rekeningen waartoe de bank toegang gaf.",
+  "BANK_CONNECTION_CLEANUP_DAYS": "Onafgemaakte bankkoppelingen worden na 1 tot 365 dagen opgeruimd.",
   "BANK_PAYOUT_NOT_INCOMING": "Een uitbetaling is geld dat binnenkomt van een betaalprovider.",
   "BANK_PAYOUT_FEE": "De ingehouden kosten zijn nul of meer.",
   "BANK_PAYOUT_FEE_ACCOUNT_MISSING": "Het rekeningschema heeft geen rekening voor betaalkosten; kies er een in Instellingen > Boekhouding.",

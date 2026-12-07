@@ -41,6 +41,7 @@ export function BankConnectionSettingsSection() {
   const [saved, setSaved] = useState<BankConnectionSettings | null>(null)
   const [enabled, setEnabled] = useState(false)
   const [appId, setAppId] = useState('')
+  const [cleanupDays, setCleanupDays] = useState('30')
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [busy, setBusy] = useState<Busy>('')
@@ -52,6 +53,7 @@ export function BankConnectionSettingsSection() {
     setSaved(s)
     setEnabled(s.enabled)
     setAppId(s.enable_banking_app_id)
+    setCleanupDays(String(s.cleanup_after_days))
   }
 
   useEffect(() => {
@@ -77,7 +79,9 @@ export function BankConnectionSettingsSection() {
     }
   }
 
-  const save = () => run('save', () => saveConnectionSettings(token ?? '', { enabled, enable_banking_app_id: appId.trim() }), t('settings.saved'))
+  const days = Number(cleanupDays)
+  const daysValid = Number.isInteger(days) && days >= 1 && days <= 365
+  const save = () => run('save', () => saveConnectionSettings(token ?? '', { enabled, enable_banking_app_id: appId.trim(), cleanup_after_days: days }), t('settings.saved'))
 
   async function upload(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -124,7 +128,7 @@ export function BankConnectionSettingsSection() {
     )
   }
 
-  const dirty = enabled !== saved.enabled || appId.trim() !== saved.enable_banking_app_id
+  const dirty = enabled !== saved.enabled || appId.trim() !== saved.enable_banking_app_id || days !== saved.cleanup_after_days
   const keySet = saved.key_set_at !== null
   return (
     <div className="max-w-2xl space-y-4">
@@ -139,6 +143,14 @@ export function BankConnectionSettingsSection() {
             {t('settings.enabled')}
           </label>
           <p id="bank-settings-enabled-help" className="text-2xs text-ink-4 mt-1 pl-[22px]">{t('settings.enabledHelp')}</p>
+        </div>
+
+        <div>
+          <label htmlFor="bank-settings-cleanup" className={label}>{t('settings.cleanupDays')}</label>
+          <input id="bank-settings-cleanup" type="number" min={1} max={365} inputMode="numeric" value={cleanupDays}
+            onChange={e => { setCleanupDays(e.target.value); setMessage(null) }} aria-invalid={!daysValid || undefined}
+            aria-describedby="bank-settings-cleanup-help" className={`${field} w-24`} />
+          <p id="bank-settings-cleanup-help" className="text-2xs text-ink-4 mt-1">{t('settings.cleanupHelp')}</p>
         </div>
 
         {saved.enable_banking_offered && (
@@ -212,7 +224,7 @@ export function BankConnectionSettingsSection() {
 
         {message && <p role={message.ok ? 'status' : 'alert'} className={message.ok ? 'text-xs text-success' : 'text-xs text-danger'}>{message.text}</p>}
         <div className="flex items-center gap-2">
-          <button type="submit" disabled={busy !== '' || !dirty} className="px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs font-medium hover:bg-accent-solid-hover disabled:opacity-50">
+          <button type="submit" disabled={busy !== '' || !dirty || !daysValid} className="px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs font-medium hover:bg-accent-solid-hover disabled:opacity-50">
             {busy === 'save' ? t('common:actions.saving') : t('settings.save')}
           </button>
         </div>

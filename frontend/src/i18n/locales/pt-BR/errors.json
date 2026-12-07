@@ -726,6 +726,8 @@
   "BANK_LINK_ZERO": "Uma conciliação precisa de um valor diferente de zero.",
   "BANK_LINK_SIGN": "Isto vai no sentido contrário: dinheiro recebido paga uma fatura de venda ou é um reembolso de fornecedor; dinheiro enviado paga um documento recebido ou reembolsa um cliente.",
   "BANK_LINK_TOO_MUCH": "As conciliações somariam mais do que a transação.",
+  "BANK_CONNECTION_NOT_OFFERED": "Escolha entre as contas a que o banco deu acesso.",
+  "BANK_CONNECTION_CLEANUP_DAYS": "Logins bancários abandonados são removidos após 1 a 365 dias.",
   "BANK_PAYOUT_NOT_INCOMING": "Um repasse é dinheiro que entra de um provedor de pagamento.",
   "BANK_PAYOUT_FEE": "A taxa retida é zero ou mais.",
   "BANK_PAYOUT_FEE_ACCOUNT_MISSING": "O plano de contas não tem conta para tarifas de pagamento; escolha uma em Configurações > Contabilidade.",

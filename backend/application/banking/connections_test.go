@@ -68,8 +68,18 @@ func (m *memConns) SaveConnection(_ context.Context, c *banking.Connection) erro
 		return banking.ErrConnectionNotFound
 	}
 	c2 := *c
-	c2.Accounts = old.Accounts
+	c2.Accounts, c2.Offers = old.Accounts, old.Offers
 	m.byID[c.ID] = c2
+	return nil
+}
+
+func (m *memConns) SaveOffers(_ context.Context, id string, offers []banking.OfferedAccount) error {
+	c, ok := m.byID[id]
+	if !ok {
+		return banking.ErrConnectionNotFound
+	}
+	c.Offers = append([]banking.OfferedAccount(nil), offers...)
+	m.byID[id] = c
 	return nil
 }
 
@@ -121,9 +131,7 @@ func (m *memConns) MarkSynced(_ context.Context, id, accountID string, at time.T
 func (m *memConns) ListAll(context.Context) ([]banking.Connection, error) {
 	var out []banking.Connection
 	for _, c := range m.byID {
-		if c.SessionID != "" || c.KeyEncrypted != "" {
-			out = append(out, c)
-		}
+		out = append(out, c)
 	}
 	return out, nil
 }
@@ -248,7 +256,7 @@ const ebAppID = "0b1f6c1e-2f0a-4c55-9a7e-3d1c2b4a5e6f"
 func shopSettings(t *testing.T, settings *memSettings, enabled bool) {
 	t.Helper()
 	s := banking.DefaultConnectionSettings(tenantID)
-	require.NoError(t, s.Update(enabled, ebAppID, now))
+	require.NoError(t, s.Update(enabled, ebAppID, banking.DefaultCleanupDays, now))
 	sealed, err := crypto.Encrypt(secret, "app-key-pem")
 	require.NoError(t, err)
 	s.SetEnableBankingKey(sealed, now)
@@ -277,13 +285,25 @@ func setupFeeds(t *testing.T, enabled bool) (*bankingapp.Service, feedDeps) {
 
 func adminCtx() context.Context { return tenant.WithRole(shopCtx(), tenant.RoleCustomerAdmin) }
 
+// connect gives a consent and links every account the bank offers.
 func connect(t *testing.T, svc *bankingapp.Service, fd feedDeps) *banking.Connection {
 	t.Helper()
 	_, err := svc.StartConsent(adminCtx(), "nl", "Example Bank", "")
 	require.NoError(t, err)
 	c, err := svc.CompleteConsent(adminCtx(), fd.bank.state, "code-1")
 	require.NoError(t, err)
-	return c
+	return chooseAll(t, svc, c)
+}
+
+func chooseAll(t *testing.T, svc *bankingapp.Service, c *banking.Connection) *banking.Connection {
+	t.Helper()
+	var ids []string
+	for _, o := range c.Offers {
+		ids = append(ids, o.ExternalID)
+	}
+	chosen, err := svc.ChooseAccounts(adminCtx(), c.ID, ids)
+	require.NoError(t, err)
+	return chosen
 }
 
 func TestConnections_OffRefusesEverything(t *testing.T) {
@@ -358,7 +378,12 @@ func TestConsent_LinksTheAccountWithItsIBANAndMakesTheOther(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "session-code-1", c.SessionID)
 	assert.Equal(t, now.AddDate(0, 0, 180), *c.ValidUntil)
+	assert.Empty(t, c.Accounts, "nothing is linked before the shop chooses")
+	require.Len(t, c.Offers, 2)
+	assert.Equal(t, banking.ConnectionChooseAccounts, c.Status(now))
+	c = chooseAll(t, svc, c)
 	require.Len(t, c.Accounts, 2)
+	assert.Empty(t, fd.conns.byID[c.ID].Offers, "the offer is forgotten")
 	assert.Equal(t, existing.ID, c.Accounts[0].AccountID, "the account with the IBAN is read into")
 	made := fd.repo.accounts[c.Accounts[1].AccountID]
 	assert.Equal(t, "NL20INGB0001234567", made.IBAN)
@@ -408,7 +433,8 @@ func TestConnectKey_SealsTheKey(t *testing.T) {
 	plain, err := crypto.Decrypt(secret, c.KeyEncrypted)
 	require.NoError(t, err)
 	assert.Equal(t, "read-only-key", plain)
-	assert.Len(t, c.Accounts, 2)
+	assert.Empty(t, c.Accounts)
+	assert.Len(t, c.Offers, 2)
 	for _, e := range fd.outbox.Events {
 		assert.NotContains(t, fmt.Sprint(e.Payload), "read-only-key")
 	}
@@ -530,6 +556,87 @@ func TestDisconnect_ClosesTheConsentAndKeepsTheTransactions(t *testing.T) {
 	assert.Equal(t, []string{"session-code-1"}, fd.bank.closed)
 	assert.Len(t, fd.repo.txs, 1)
 	assert.True(t, strings.HasPrefix(fd.outbox.Subjects()[len(fd.outbox.Subjects())-1], "bank.connection.deleted"))
+}
+
+func TestChooseAccounts_LinksOnlyTheTickedOnes(t *testing.T) {
+	svc, fd := setupFeeds(t, true)
+	_, err := svc.StartConsent(adminCtx(), "nl", "Example Bank", "")
+	require.NoError(t, err)
+	c, err := svc.CompleteConsent(adminCtx(), fd.bank.state, "code-1")
+	require.NoError(t, err)
+
+	_, err = svc.ChooseAccounts(adminCtx(), c.ID, []string{"nope"})
+	assert.ErrorIs(t, err, banking.ErrConnectionNotOffered)
+	_, err = svc.ChooseAccounts(shopCtx(), c.ID, []string{"ext-main"})
+	assert.ErrorIs(t, err, banking.ErrConnectionForbidden)
+
+	got, err := svc.ChooseAccounts(adminCtx(), c.ID, []string{"ext-main"})
+	require.NoError(t, err)
+	require.Len(t, got.Accounts, 1)
+	assert.Equal(t, "ext-main", got.Accounts[0].ExternalID)
+	assert.Empty(t, got.Offers)
+	assert.Len(t, fd.repo.accounts, 1, "no account is made for the one left out")
+	assert.Contains(t, fd.outbox.Subjects(), "bank.connection.accounts_chosen")
+
+	res, err := svc.SyncNow(adminCtx(), c.ID)
+	require.NoError(t, err)
+	assert.Equal(t, 1, res.Added)
+	_, read := fd.bank.since["ext-savings"]
+	assert.False(t, read, "the account left out is not read")
+
+	// Renewing the consent offers only what is not linked yet.
+	_, err = svc.StartConsent(adminCtx(), "NL", "Example Bank", c.ID)
+	require.NoError(t, err)
+	renewed, err := svc.CompleteConsent(adminCtx(), fd.bank.state, "code-2")
+	require.NoError(t, err)
+	require.Len(t, renewed.Offers, 1)
+	assert.Equal(t, "ext-savings", renewed.Offers[0].ExternalID)
+	assert.Len(t, renewed.Accounts, 1, "what was linked stays linked")
+}
+
+func TestSyncer_ClearsAbandonedConnections(t *testing.T) {
+	svc, fd := setupFeeds(t, true)
+	working := connect(t, svc, fd)
+	_, err := svc.StartConsent(adminCtx(), "NL", "Example Bank", "")
+	require.NoError(t, err)
+	var pending string
+	for id, c := range fd.conns.byID {
+		if id != working.ID {
+			pending = c.ID
+		}
+	}
+	ended := fd.conns.byID[working.ID]
+	gone := now.AddDate(0, 0, -banking.DefaultCleanupDays)
+	ended.ValidUntil = &gone
+	fd.conns.byID[working.ID] = ended
+
+	require.NoError(t, svc.Syncer().Run(context.Background()))
+	assert.NotContains(t, fd.conns.byID, working.ID, "ended 30 days ago")
+	assert.Contains(t, fd.conns.byID, pending, "started today")
+	assert.Equal(t, []string{"session-code-1"}, fd.bank.closed)
+
+	later := now.AddDate(0, 0, banking.DefaultCleanupDays)
+	svc.WithClock(func() time.Time { return later })
+	shopSettings(t, fd.settings, false)
+	require.NoError(t, svc.Syncer().Run(context.Background()))
+	assert.Empty(t, fd.conns.byID, "also while connections are off")
+	assert.Contains(t, fd.outbox.Subjects(), "bank.connection.deleted")
+}
+
+func TestSyncer_CleanupFollowsTheShopsDays(t *testing.T) {
+	svc, fd := setupFeeds(t, true)
+	_, err := svc.StartConsent(adminCtx(), "NL", "Example Bank", "")
+	require.NoError(t, err)
+	st := fd.settings.byTenant[tenantID]
+	require.NoError(t, st.Update(true, ebAppID, 2, now))
+	fd.settings.byTenant[tenantID] = st
+
+	svc.WithClock(func() time.Time { return now.AddDate(0, 0, 1) })
+	require.NoError(t, svc.Syncer().Run(context.Background()))
+	assert.Len(t, fd.conns.byID, 1)
+	svc.WithClock(func() time.Time { return now.AddDate(0, 0, 2) })
+	require.NoError(t, svc.Syncer().Run(context.Background()))
+	assert.Empty(t, fd.conns.byID)
 }
 
 func TestConnections_OnlyOwnersAndAdmins(t *testing.T) {

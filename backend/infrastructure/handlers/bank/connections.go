@@ -25,10 +25,11 @@ type connectionService interface {
 	ReplaceKey(ctx context.Context, id, key string) (*banking.Connection, error)
 	Disconnect(ctx context.Context, id string) error
 	UnlinkAccount(ctx context.Context, id, accountID string) error
+	ChooseAccounts(ctx context.Context, id string, externalIDs []string) (*banking.Connection, error)
 	SyncNow(ctx context.Context, id string) (*appbanking.SyncResult, error)
 
 	ConnectionSettings(ctx context.Context) (*appbanking.SettingsView, error)
-	UpdateConnectionSettings(ctx context.Context, enabled bool, appID string) (*appbanking.SettingsView, error)
+	UpdateConnectionSettings(ctx context.Context, enabled bool, appID string, cleanupDays int) (*appbanking.SettingsView, error)
 	SetEnableBankingKey(ctx context.Context, keyPEM string) (*appbanking.SettingsView, error)
 	RemoveEnableBankingKey(ctx context.Context) (*appbanking.SettingsView, error)
 	CheckEnableBanking(ctx context.Context) error
@@ -52,10 +53,14 @@ func toConnection(c banking.Connection, now time.Time) genbank.BankConnection {
 	for i, a := range c.Accounts {
 		accounts[i] = genbank.BankConnectionAccount{AccountId: a.AccountID, SyncedAt: a.SyncedAt}
 	}
+	offers := make([]genbank.BankConnectionOffer, len(c.Offers))
+	for i, o := range c.Offers {
+		offers[i] = genbank.BankConnectionOffer{ExternalId: o.ExternalID, Name: o.Name, Iban: o.IBAN, Currency: o.Currency}
+	}
 	return genbank.BankConnection{
 		Id: c.ID, Provider: genbank.BankConnectionProvider(c.Provider), BankName: c.BankName, Country: c.Country,
 		Status: genbank.BankConnectionStatus(c.Status(now)), ValidUntil: c.ValidUntil, LastSyncedAt: c.LastSyncedAt,
-		LastErrorCode: c.LastErrorCode, NextAttemptAt: c.NextAttemptAt, Accounts: accounts, CreatedAt: c.CreatedAt,
+		LastErrorCode: c.LastErrorCode, NextAttemptAt: c.NextAttemptAt, Accounts: accounts, Offers: offers, CreatedAt: c.CreatedAt,
 	}
 }
 
@@ -160,6 +165,15 @@ func (h *Handler) UnlinkBankConnectionAccount(c *gin.Context, id string, account
 	c.Status(http.StatusNoContent)
 }
 
+func (h *Handler) ChooseBankConnectionAccounts(c *gin.Context, id string) {
+	var body genbank.BankConnectionChoiceInput
+	if !bind(c, &body) {
+		return
+	}
+	conn, err := h.conn.ChooseAccounts(c.Request.Context(), id, body.ExternalIds)
+	h.connection(c, http.StatusOK, conn, err)
+}
+
 func (h *Handler) SyncBankConnection(c *gin.Context, id string) {
 	res, err := h.conn.SyncNow(c.Request.Context(), id)
 	if err != nil {
@@ -179,6 +193,7 @@ func (h *Handler) settings(c *gin.Context, v *appbanking.SettingsView, err error
 	c.JSON(http.StatusOK, genbank.BankConnectionSettingsResponse{Data: genbank.BankConnectionSettings{
 		Enabled: v.Enabled, EnableBankingAppId: v.EnableBankingAppID, KeySetAt: v.KeySetAt, KeyFingerprint: v.KeyFingerprint,
 		RedirectUrl: v.RedirectURL, EnableBankingOffered: v.EnableBankingOffered, RevolutOffered: v.RevolutOffered,
+		CleanupAfterDays: v.CleanupAfterDays,
 	}})
 }
 
@@ -192,7 +207,7 @@ func (h *Handler) UpdateBankConnectionSettings(c *gin.Context) {
 	if !bind(c, &body) {
 		return
 	}
-	v, err := h.conn.UpdateConnectionSettings(c.Request.Context(), body.Enabled, body.EnableBankingAppId)
+	v, err := h.conn.UpdateConnectionSettings(c.Request.Context(), body.Enabled, body.EnableBankingAppId, body.CleanupAfterDays)
 	h.settings(c, v, err)
 }
 

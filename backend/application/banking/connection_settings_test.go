@@ -50,10 +50,11 @@ func TestConnectionSettings_OffUntilTurnedOn(t *testing.T) {
 func TestConnectionSettings_TurnOnWithAnApplication(t *testing.T) {
 	d, fd := freshFeeds(t)
 
-	v, err := d.UpdateConnectionSettings(adminCtx(), true, ebAppID)
+	v, err := d.UpdateConnectionSettings(adminCtx(), true, ebAppID, 14)
 	require.NoError(t, err)
 	assert.True(t, v.Enabled)
 	assert.Equal(t, ebAppID, v.EnableBankingAppID)
+	assert.Equal(t, 14, v.CleanupAfterDays)
 
 	key := appKeyPEM(t)
 	v, err = d.SetEnableBankingKey(adminCtx(), key)
@@ -89,7 +90,7 @@ func TestConnectionSettings_RefusesABadKeyOrAppID(t *testing.T) {
 
 	_, err := d.SetEnableBankingKey(adminCtx(), "-----BEGIN NOTHING-----")
 	assert.ErrorIs(t, err, banking.ErrConnectionKeyInvalid)
-	_, err = d.UpdateConnectionSettings(adminCtx(), true, "my-app")
+	_, err = d.UpdateConnectionSettings(adminCtx(), true, "my-app", 30)
 	assert.ErrorIs(t, err, banking.ErrConnectionAppID)
 	assert.Empty(t, fd.settings.byTenant)
 	assert.Empty(t, fd.outbox.Events)
@@ -139,7 +140,7 @@ func TestConnectionSettings_OnlyOwnersAndAdmins(t *testing.T) {
 
 	_, err := d.ConnectionSettings(member)
 	assert.ErrorIs(t, err, banking.ErrConnectionForbidden)
-	_, err = d.UpdateConnectionSettings(member, false, "")
+	_, err = d.UpdateConnectionSettings(member, false, "", 30)
 	assert.ErrorIs(t, err, banking.ErrConnectionForbidden)
 	_, err = d.SetEnableBankingKey(member, appKeyPEM(t))
 	assert.ErrorIs(t, err, banking.ErrConnectionForbidden)

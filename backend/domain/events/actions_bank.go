@@ -43,9 +43,11 @@ var (
 	BankConnectionCreated = defineAction("bank.connection.created",
 		"A live bank connection was started; entity_id is the connection (data: provider).")
 	BankConnectionAuthorised = defineAction("bank.connection.authorised",
-		"A live bank connection was given access (a consent at the bank or an API key); entity_id is the connection (data: provider, accounts).")
+		"A live bank connection was given access (a consent at the bank or an API key); entity_id is the connection (data: provider, accounts linked, offered: accounts waiting for the shop to choose).")
+	BankConnectionAccountsChosen = defineAction("bank.connection.accounts_chosen",
+		"A shop chose which of the accounts a bank gave access to are read; entity_id is the connection (data: linked, left_out).")
 	BankConnectionDeleted = defineAction("bank.connection.deleted",
-		"A live bank connection was removed; entity_id is the connection (data: provider).")
+		"A live bank connection was removed; entity_id is the connection (data: provider; reason abandoned when the hourly job cleared a consent never given or ended).")
 	BankConnectionAccountUnlinked = defineAction("bank.connection.account_unlinked",
 		"An account is no longer read through a live connection; entity_id is the connection (data: account_id).")
 	BankConnectionSynced = defineAction("bank.connection.synced",

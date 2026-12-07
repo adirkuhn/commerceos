@@ -351,11 +351,7 @@ func (s *Service) CompleteConsent(ctx context.Context, state, code string) (*ban
 		if err := s.conns.SaveConnection(ctx, c); err != nil {
 			return err
 		}
-		if err := s.linkAccounts(ctx, c, session.Accounts); err != nil {
-			return err
-		}
-		return eventrecord.Record(ctx, s.outbox, events.BankConnectionAuthorised, c.ID, eventrecord.Data{
-			"provider": string(c.Provider), "accounts": len(c.Accounts)})
+		return s.offer(ctx, c, session.Accounts)
 	}); err != nil {
 		return nil, err
 	}
@@ -398,14 +394,10 @@ func (s *Service) ConnectKey(ctx context.Context, key string) (*banking.Connecti
 			return err
 		}
 		c = made
-		if err := s.linkAccounts(ctx, c, accounts); err != nil {
-			return err
-		}
 		if err := eventrecord.Record(ctx, s.outbox, events.BankConnectionCreated, c.ID, eventrecord.Data{"provider": string(c.Provider)}); err != nil {
 			return err
 		}
-		return eventrecord.Record(ctx, s.outbox, events.BankConnectionAuthorised, c.ID, eventrecord.Data{
-			"provider": string(c.Provider), "accounts": len(c.Accounts)})
+		return s.offer(ctx, c, accounts)
 	})
 	return c, err
 }
@@ -439,11 +431,54 @@ func (s *Service) ReplaceKey(ctx context.Context, id, key string) (*banking.Conn
 		if err := s.conns.SaveConnection(ctx, c); err != nil {
 			return err
 		}
+		return s.offer(ctx, c, accounts)
+	})
+	return c, err
+}
+
+// offer keeps the accounts the bank gave access to that the connection
+// does not read yet, for the shop to choose from, and records the access.
+func (s *Service) offer(ctx context.Context, c *banking.Connection, accounts []bankfeed.Account) error {
+	offers := c.Offer(accounts)
+	if err := s.conns.SaveOffers(ctx, c.ID, offers); err != nil {
+		return err
+	}
+	return eventrecord.Record(ctx, s.outbox, events.BankConnectionAuthorised, c.ID, eventrecord.Data{
+		"provider": string(c.Provider), "accounts": len(c.Accounts), "offered": len(offers)})
+}
+
+// ChooseAccounts links the offered accounts the shop ticked; the others
+// are not read. Ticking none is allowed.
+func (s *Service) ChooseAccounts(ctx context.Context, id string, externalIDs []string) (*banking.Connection, error) {
+	if s.conns == nil {
+		return nil, banking.ErrConnectionNotFound
+	}
+	if err := admin(ctx); err != nil {
+		return nil, err
+	}
+	var c *banking.Connection
+	err := s.run(ctx, "chooseBankAccounts", func(ctx context.Context) error {
+		var err error
+		if c, err = s.conns.GetConnection(ctx, id); err != nil {
+			return err
+		}
+		offered := len(c.Offers)
+		chosen, err := c.Choose(externalIDs)
+		if err != nil {
+			return err
+		}
+		accounts := make([]bankfeed.Account, len(chosen))
+		for i, o := range chosen {
+			accounts[i] = bankfeed.Account{ExternalID: o.ExternalID, Name: o.Name, IBAN: o.IBAN, Currency: o.Currency}
+		}
 		if err := s.linkAccounts(ctx, c, accounts); err != nil {
 			return err
 		}
-		return eventrecord.Record(ctx, s.outbox, events.BankConnectionAuthorised, c.ID, eventrecord.Data{
-			"provider": string(c.Provider), "accounts": len(c.Accounts)})
+		if err := s.conns.SaveOffers(ctx, c.ID, nil); err != nil {
+			return err
+		}
+		return eventrecord.Record(ctx, s.outbox, events.BankConnectionAccountsChosen, c.ID, eventrecord.Data{
+			"linked": len(chosen), "left_out": offered - len(chosen)})
 	})
 	return c, err
 }
@@ -747,24 +782,27 @@ func (j *Syncer) Run(ctx context.Context) error {
 	}); err != nil {
 		return fmt.Errorf("syncBankConnections: %w", err)
 	}
-	on := map[string]bool{}
+	shops := map[string]*banking.ConnectionSettings{}
 	for i := range all {
 		c := &all[i]
 		tctx := tenant.AsTenant(ctx, c.TenantID)
-		enabled, seen := on[c.TenantID]
+		st, seen := shops[c.TenantID]
 		if !seen {
-			st, err := s.loadSettings(tctx)
-			if err != nil {
+			var err error
+			if st, err = s.loadSettings(tctx); err != nil {
 				log.Printf("bank connection %s: settings: %v", c.ID, err)
 				continue
 			}
-			enabled = st.Enabled
-			on[c.TenantID] = enabled
-		}
-		if !enabled {
-			continue
+			shops[c.TenantID] = st
 		}
 		now := s.now().UTC()
+		if c.Abandoned(now, st.CleanupAfter()) {
+			s.clearAbandoned(tctx, c)
+			continue
+		}
+		if !st.Enabled {
+			continue
+		}
 		if c.NeedsExpiryWarning(now) {
 			s.warnExpiry(tctx, c, now)
 		}
@@ -775,6 +813,31 @@ func (j *Syncer) Run(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// clearAbandoned removes a consent never given at the bank, or one that
+// ended long enough ago, also while the shop has connections off. The
+// transactions it brought in stay; the consent is closed at the bank
+// where that can still be done.
+func (s *Service) clearAbandoned(ctx context.Context, c *banking.Connection) {
+	if err := s.run(ctx, "clearAbandonedConnection", func(ctx context.Context) error {
+		if err := s.conns.DeleteConnection(ctx, c.ID); err != nil {
+			return err
+		}
+		return eventrecord.Record(ctx, s.outbox, events.BankConnectionDeleted, c.ID, eventrecord.Data{
+			"provider": string(c.Provider), "reason": "abandoned"})
+	}); err != nil {
+		log.Printf("bank connection %s: clear away: %v", c.ID, err)
+		return
+	}
+	if c.SessionID == "" {
+		return
+	}
+	if l, err := s.consentLink(ctx); err == nil {
+		if err := l.Close(ctx, c.SessionID); err != nil {
+			log.Printf("bank connection %s: close the ended consent: %v", c.ID, err)
+		}
+	}
 }
 
 func (s *Service) warnExpiry(ctx context.Context, c *banking.Connection, now time.Time) {

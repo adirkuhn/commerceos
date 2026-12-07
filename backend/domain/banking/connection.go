@@ -30,6 +30,7 @@ var (
 	ErrConnectionWrongKind     = errs.New("BANK_CONNECTION_WRONG_KIND", "this connection is not made that way")
 	ErrConnectionAccountTaken  = errs.New("BANK_CONNECTION_ACCOUNT_TAKEN", "the account is already read through another connection")
 	ErrConnectionNoAccounts    = errs.New("BANK_CONNECTION_NO_ACCOUNTS", "the bank gave access to no account")
+	ErrConnectionNotOffered    = errs.New("BANK_CONNECTION_NOT_OFFERED", "choose from the accounts the bank gave access to")
 	ErrConnectionForbidden     = errs.New("BANK_CONNECTION_FORBIDDEN", "only an owner or admin can connect, read or remove a bank connection")
 )
 
@@ -47,11 +48,14 @@ const (
 type ConnectionStatus string
 
 const (
-	ConnectionPending    ConnectionStatus = "pending"
-	ConnectionNoAccounts ConnectionStatus = "no_accounts"
-	ConnectionLinked     ConnectionStatus = "linked"
-	ConnectionFailing    ConnectionStatus = "failing"
-	ConnectionExpired    ConnectionStatus = "expired"
+	ConnectionPending ConnectionStatus = "pending"
+	// ConnectionChooseAccounts: the bank gave access to accounts the shop
+	// has not chosen from yet; nothing new is read until it has.
+	ConnectionChooseAccounts ConnectionStatus = "choose_accounts"
+	ConnectionNoAccounts     ConnectionStatus = "no_accounts"
+	ConnectionLinked         ConnectionStatus = "linked"
+	ConnectionFailing        ConnectionStatus = "failing"
+	ConnectionExpired        ConnectionStatus = "expired"
 )
 
 const (
@@ -80,6 +84,15 @@ type LinkedAccount struct {
 	SyncedAt *time.Time
 }
 
+// OfferedAccount is an account the bank gave access to, waiting for the
+// shop to choose whether to read it.
+type OfferedAccount struct {
+	ExternalID string
+	Name       string
+	IBAN       string
+	Currency   string
+}
+
 // Connection is a live link to a bank: a consent given at the bank, or an
 // API key the account holder made.
 type Connection struct {
@@ -96,6 +109,9 @@ type Connection struct {
 	StateHash  string
 	ValidUntil *time.Time
 	Accounts   []LinkedAccount
+	// Offers are accounts the bank gave access to that the shop has not
+	// chosen from yet.
+	Offers []OfferedAccount
 
 	LastSyncedAt   *time.Time
 	LastErrorCode  string
@@ -180,6 +196,8 @@ func (c Connection) Status(now time.Time) ConnectionStatus {
 		return ConnectionPending
 	case c.expired(now):
 		return ConnectionExpired
+	case len(c.Offers) > 0:
+		return ConnectionChooseAccounts
 	case c.Failures > 0:
 		return ConnectionFailing
 	case len(c.Accounts) == 0:
@@ -188,9 +206,64 @@ func (c Connection) Status(now time.Time) ConnectionStatus {
 	return ConnectionLinked
 }
 
+// Offer keeps the accounts the bank gave access to that the connection
+// does not read yet, for the shop to choose from, and returns them.
+func (c *Connection) Offer(accounts []bankfeed.Account) []OfferedAccount {
+	linked := map[string]bool{}
+	for _, a := range c.Accounts {
+		linked[a.ExternalID] = true
+	}
+	c.Offers = nil
+	for _, a := range accounts {
+		id := strings.TrimSpace(a.ExternalID)
+		if id == "" || linked[id] {
+			continue
+		}
+		linked[id] = true
+		c.Offers = append(c.Offers, OfferedAccount{ExternalID: id, Name: strings.TrimSpace(a.Name),
+			IBAN: strings.TrimSpace(a.IBAN), Currency: strings.ToUpper(strings.TrimSpace(a.Currency))})
+	}
+	return c.Offers
+}
+
+// Choose takes the offered accounts named, in the order offered, and
+// forgets the offer: the ones left out are not read.
+func (c *Connection) Choose(externalIDs []string) ([]OfferedAccount, error) {
+	want := map[string]bool{}
+	for _, id := range externalIDs {
+		want[id] = true
+	}
+	var out []OfferedAccount
+	for _, o := range c.Offers {
+		if want[o.ExternalID] {
+			out = append(out, o)
+			delete(want, o.ExternalID)
+		}
+	}
+	if len(want) > 0 {
+		return nil, ErrConnectionNotOffered
+	}
+	c.Offers = nil
+	return out, nil
+}
+
+// Abandoned reports a connection to clear away: a consent started at the
+// bank and never given, or one that ended, for at least after. A working
+// consent being renewed, and a key without an end date, are kept.
+func (c Connection) Abandoned(now time.Time, after time.Duration) bool {
+	if !c.authorised() {
+		started := c.UpdatedAt
+		if started.IsZero() {
+			started = c.CreatedAt
+		}
+		return !now.Before(started.Add(after))
+	}
+	return c.ValidUntil != nil && !now.Before(c.ValidUntil.Add(after))
+}
+
 // Due reports whether the scheduled sync should read the connection now.
 func (c Connection) Due(now time.Time) bool {
-	if !c.authorised() || c.expired(now) || len(c.Accounts) == 0 {
+	if !c.authorised() || c.expired(now) || len(c.Accounts) == 0 || len(c.Offers) > 0 {
 		return false
 	}
 	if c.NextAttemptAt != nil {
@@ -300,6 +373,9 @@ type ConnectionRepository interface {
 	UnlinkAccount(ctx context.Context, connectionID, accountID string) error
 	// MarkSynced records when an account was last read.
 	MarkSynced(ctx context.Context, connectionID, accountID string, at time.Time) error
-	// ListAll lists every shop's connections that are authorised.
+	// SaveOffers replaces the accounts the connection offers to choose
+	// from (none clears them).
+	SaveOffers(ctx context.Context, connectionID string, offers []OfferedAccount) error
+	// ListAll lists every shop's connections, authorised or not.
 	ListAll(ctx context.Context) ([]Connection, error)
 }

@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-385 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+386 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -81,9 +81,10 @@ Payload (`events.EntityAction`):
 | `bank.account.deleted` | action | A financial account without transactions was deleted; entity_id is the account (data: kind). | envelope |
 | `bank.account.updated` | action | A financial account's details were changed; entity_id is the account (data: kind, active). | envelope |
 | `bank.connection.account_unlinked` | action | An account is no longer read through a live connection; entity_id is the connection (data: account_id). | envelope |
-| `bank.connection.authorised` | action | A live bank connection was given access (a consent at the bank or an API key); entity_id is the connection (data: provider, accounts). | envelope |
+| `bank.connection.accounts_chosen` | action | A shop chose which of the accounts a bank gave access to are read; entity_id is the connection (data: linked, left_out). | envelope |
+| `bank.connection.authorised` | action | A live bank connection was given access (a consent at the bank or an API key); entity_id is the connection (data: provider, accounts linked, offered: accounts waiting for the shop to choose). | envelope |
 | `bank.connection.created` | action | A live bank connection was started; entity_id is the connection (data: provider). | envelope |
-| `bank.connection.deleted` | action | A live bank connection was removed; entity_id is the connection (data: provider). | envelope |
+| `bank.connection.deleted` | action | A live bank connection was removed; entity_id is the connection (data: provider; reason abandoned when the hourly job cleared a consent never given or ended). | envelope |
 | `bank.connection.synced` | action | A live bank connection was read; entity_id is the connection (data: provider, ok, added, skipped, error_code). | envelope |
 | `bank.connection_settings.updated` | action | A shop's live bank connection settings were changed; entity_id is the tenant (data: enabled, enable_banking, change: settings, key_set or key_removed). Never the application id or the key. | envelope |
 | `bank.csv_mapping.updated` | action | How an account's own CSV exports read was set; entity_id is the account (data: format). | envelope |

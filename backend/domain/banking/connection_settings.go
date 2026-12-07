@@ -15,8 +15,9 @@ import (
 )
 
 var (
-	ErrConnectionAppID      = errs.New("BANK_CONNECTION_INVALID_APP_ID", "the Enable Banking application id is the id Enable Banking shows for the application")
-	ErrConnectionKeyInvalid = errs.New("BANK_CONNECTION_INVALID_KEY", "the key is not a PEM-encoded RSA private key of at least 2048 bits")
+	ErrConnectionAppID       = errs.New("BANK_CONNECTION_INVALID_APP_ID", "the Enable Banking application id is the id Enable Banking shows for the application")
+	ErrConnectionCleanupDays = errs.New("BANK_CONNECTION_CLEANUP_DAYS", "abandoned connections are cleared after 1 to 365 days")
+	ErrConnectionKeyInvalid  = errs.New("BANK_CONNECTION_INVALID_KEY", "the key is not a PEM-encoded RSA private key of at least 2048 bits")
 )
 
 // maxKeyPEM bounds an uploaded key file; an RSA key of 4096 bits is
@@ -38,22 +39,36 @@ type ConnectionSettings struct {
 	EnableBankingAppID        string
 	EnableBankingKeyEncrypted string
 	EnableBankingKeySetAt     *time.Time
-	UpdatedAt                 time.Time
+	// CleanupAfterDays is how long a consent never finished, or ended,
+	// stays before it is cleared away.
+	CleanupAfterDays int
+	UpdatedAt        time.Time
+}
+
+// DefaultCleanupDays is how long abandoned connections stay by default.
+const DefaultCleanupDays = 30
+
+// CleanupAfter is CleanupAfterDays as a duration.
+func (s ConnectionSettings) CleanupAfter() time.Duration {
+	return time.Duration(s.CleanupAfterDays) * 24 * time.Hour
 }
 
 // DefaultConnectionSettings is a shop that set nothing up: switched off.
 func DefaultConnectionSettings(tenantID string) *ConnectionSettings {
-	return &ConnectionSettings{TenantID: tenantID}
+	return &ConnectionSettings{TenantID: tenantID, CleanupAfterDays: DefaultCleanupDays}
 }
 
 // Update switches connections on or off and sets the Enable Banking
 // application id; an empty id leaves Enable Banking out.
-func (s *ConnectionSettings) Update(enabled bool, appID string, now time.Time) error {
+func (s *ConnectionSettings) Update(enabled bool, appID string, cleanupDays int, now time.Time) error {
+	if cleanupDays < 1 || cleanupDays > 365 {
+		return ErrConnectionCleanupDays
+	}
 	appID = strings.TrimSpace(appID)
 	if appID != "" && !appIDPattern.MatchString(appID) {
 		return ErrConnectionAppID
 	}
-	s.Enabled, s.EnableBankingAppID, s.UpdatedAt = enabled, strings.ToLower(appID), now
+	s.Enabled, s.EnableBankingAppID, s.CleanupAfterDays, s.UpdatedAt = enabled, strings.ToLower(appID), cleanupDays, now
 	return nil
 }
 

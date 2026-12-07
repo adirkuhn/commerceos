@@ -231,6 +231,11 @@ export function deleteConnection(token: string, id: string): Promise<void> {
   return codedRequest<void>('DELETE', connection(id), token)
 }
 
+/** Links the offered accounts named; the others are not read. */
+export function chooseConnectionAccounts(token: string, id: string, externalIds: string[]): Promise<BankConnection> {
+  return codedRequest<BankConnection>('POST', `${connection(id)}/accounts`, token, { external_ids: externalIds })
+}
+
 export function unlinkConnectionAccount(token: string, id: string, accountId: string): Promise<void> {
   return codedRequest<void>('DELETE', `${connection(id)}/accounts/${encodeURIComponent(accountId)}`, token)
 }
@@ -242,7 +247,7 @@ export function getConnectionSettings(token: string): Promise<BankConnectionSett
   return codedRequest<BankConnectionSettings>('GET', settingsURL(), token)
 }
 
-export function saveConnectionSettings(token: string, input: { enabled: boolean; enable_banking_app_id: string }): Promise<BankConnectionSettings> {
+export function saveConnectionSettings(token: string, input: { enabled: boolean; enable_banking_app_id: string; cleanup_after_days: number }): Promise<BankConnectionSettings> {
   return codedRequest<BankConnectionSettings>('PUT', settingsURL(), token, input)
 }
 

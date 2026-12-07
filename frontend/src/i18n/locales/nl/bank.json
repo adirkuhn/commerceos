@@ -347,6 +347,8 @@
     "connected": "Gekoppeld.",
     "connectedAccounts_one": "{{bank}} is gekoppeld met 1 rekening.",
     "connectedAccounts_other": "{{bank}} is gekoppeld met {{count}} rekeningen.",
+    "connectedChoose_one": "{{bank}} gaf toegang tot 1 rekening. Kies of die moet worden opgehaald.",
+    "connectedChoose_other": "{{bank}} gaf toegang tot {{count}} rekeningen. Kies welke moeten worden opgehaald.",
     "finishing": "Koppeling afronden…",
     "refused": "De bank gaf geen toegang.",
     "backToConnections": "Terug naar de koppelingen",
@@ -366,13 +368,23 @@
     "unlinkAccount": "{{account}} niet meer ophalen",
     "status": {
       "pending": "Wacht op de bank",
+      "choose_accounts": "Rekeningen kiezen",
       "no_accounts": "Geen rekeningen",
       "linked": "Gekoppeld",
       "failing": "Niet gelezen",
       "expired": "Toegang verlopen"
     },
     "openSettings": "Instellingen voor bankkoppelingen openen",
-    "ebNotSetUp": "Om een bank via Enable Banking te koppelen, stel je eerst de applicatie in bij Instellingen."
+    "ebNotSetUp": "Om een bank via Enable Banking te koppelen, stel je eerst de applicatie in bij Instellingen.",
+    "choose": {
+      "title": "Welke rekeningen moeten worden opgehaald?",
+      "text": "De bank gaf toegang tot deze rekeningen. Alleen de rekeningen die je aanvinkt worden opgehaald; de andere kun je later toevoegen door opnieuw te koppelen.",
+      "unnamed": "{{currency}}-rekening",
+      "submit": "Aangevinkte rekeningen ophalen",
+      "none": "Geen ervan ophalen",
+      "done_one": "{{count}} rekening wordt opgehaald.",
+      "done_other": "{{count}} rekeningen worden opgehaald."
+    }
   },
   "settings": {
     "title": "Bankkoppelingen",
@@ -381,6 +393,8 @@
     "failed": "Dat lukte niet. Probeer het opnieuw.",
     "enabled": "Transacties bij banken ophalen",
     "enabledHelp": "Uit betekent dat geen enkele koppeling wordt gelezen, ook Revolut Business niet. Gemaakte koppelingen blijven bestaan en worden weer gelezen zodra je dit aanzet.",
+    "cleanupDays": "Onafgemaakte of verlopen bankkoppelingen opruimen na (dagen)",
+    "cleanupHelp": "Een bankkoppeling die is gestart maar nooit afgerond, of waarvan de toegang is verlopen, wordt na dit aantal dagen verwijderd. De opgehaalde transacties blijven.",
     "ebTitle": "Enable Banking (de meeste banken in Europa)",
     "ebIntro": "Banken worden gekoppeld via je eigen Enable Banking-applicatie. Je geeft toestemming bij je bank; CommerceOS leest alleen.",
     "ebStep1": "Maak een applicatie aan op enablebanking.com en kies de productieomgeving zodra je live wilt.",

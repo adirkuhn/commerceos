@@ -75,7 +75,7 @@ func TestBankConnectionRepo_ConsentLinkSyncAndDelete(t *testing.T) {
 	}))
 }
 
-func TestBankConnectionRepo_ListAllCrossesShopsAndSkipsPending(t *testing.T) {
+func TestBankConnectionRepo_ListAllCrossesShopsWithPending(t *testing.T) {
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewBankConnectionRepo()
 	tid, ctx := newTestTenant()
@@ -100,8 +100,37 @@ func TestBankConnectionRepo_ListAllCrossesShopsAndSkipsPending(t *testing.T) {
 			mine = append(mine, c)
 		}
 	}
-	require.Len(t, mine, 1, "a consent still being given is not synced")
-	assert.Equal(t, banking.FeedRevolut, mine[0].Provider)
+	require.Len(t, mine, 2, "a consent still being given is listed too, so it can be cleared away")
+	assert.Equal(t, banking.ConnectionPending, mine[0].Status(now))
+	assert.False(t, mine[0].Due(now), "but not synced")
+}
+
+func TestBankConnectionRepo_Offers(t *testing.T) {
+	gdb := newIntegrationDB(t)
+	repo := repositories.NewBankConnectionRepo()
+	tid, ctx := newTestTenant()
+	now := time.Now().UTC()
+
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		c, _ := banking.NewKeyConnection(tid, "sealed", now)
+		require.NoError(t, repo.CreateConnection(ctx, c))
+		offers := c.Offer([]bankfeed.Account{{ExternalID: "b", Name: "Savings", IBAN: "NL91ABNA0417164300", Currency: "EUR"}, {ExternalID: "a", Name: "Current", Currency: "USD"}})
+		require.NoError(t, repo.SaveOffers(ctx, c.ID, offers))
+
+		got, err := repo.GetConnection(ctx, c.ID)
+		require.NoError(t, err)
+		require.Len(t, got.Offers, 2)
+		assert.Equal(t, banking.OfferedAccount{ExternalID: "a", Name: "Current", Currency: "USD"}, got.Offers[0])
+		assert.Equal(t, banking.ConnectionChooseAccounts, got.Status(now))
+
+		require.NoError(t, repo.SaveOffers(ctx, c.ID, nil))
+		got, err = repo.GetConnection(ctx, c.ID)
+		require.NoError(t, err)
+		assert.Empty(t, got.Offers)
+		require.NoError(t, repo.SaveOffers(ctx, c.ID, offers[:1]))
+		require.NoError(t, repo.DeleteConnection(ctx, c.ID), "offers go with their connection")
+		return nil
+	}))
 }
 
 func TestBankConnectionRepo_SettingsPerShop(t *testing.T) {
@@ -117,13 +146,15 @@ func TestBankConnectionRepo_SettingsPerShop(t *testing.T) {
 		assert.Equal(t, tid, s.TenantID)
 		assert.False(t, s.Enabled, "off until the shop saves its settings")
 
-		require.NoError(t, s.Update(true, "0b1f6c1e-2f0a-4c55-9a7e-3d1c2b4a5e6f", now))
+		assert.Equal(t, banking.DefaultCleanupDays, s.CleanupAfterDays)
+		require.NoError(t, s.Update(true, "0b1f6c1e-2f0a-4c55-9a7e-3d1c2b4a5e6f", 12, now))
 		s.SetEnableBankingKey("sealed", now)
 		require.NoError(t, repo.SaveSettings(ctx, s))
 
 		got, err := repo.GetSettings(ctx)
 		require.NoError(t, err)
 		assert.True(t, got.Enabled)
+		assert.Equal(t, 12, got.CleanupAfterDays)
 		assert.True(t, got.ReadyForEnableBanking())
 		require.NotNil(t, got.EnableBankingKeySetAt)
 		assert.True(t, got.EnableBankingKeySetAt.Equal(now))

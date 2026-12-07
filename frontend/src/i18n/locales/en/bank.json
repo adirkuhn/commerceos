@@ -347,6 +347,8 @@
     "connected": "Connected.",
     "connectedAccounts_one": "{{bank}} is connected with 1 account.",
     "connectedAccounts_other": "{{bank}} is connected with {{count}} accounts.",
+    "connectedChoose_one": "{{bank}} gave access to 1 account. Choose whether to fetch it.",
+    "connectedChoose_other": "{{bank}} gave access to {{count}} accounts. Choose which to fetch.",
     "finishing": "Finishing the connection…",
     "refused": "The bank did not give access.",
     "backToConnections": "Back to the connections",
@@ -366,13 +368,23 @@
     "unlinkAccount": "Stop fetching {{account}}",
     "status": {
       "pending": "Waiting for the bank",
+      "choose_accounts": "Choose accounts",
       "no_accounts": "No accounts",
       "linked": "Connected",
       "failing": "Not read",
       "expired": "Access ended"
     },
     "openSettings": "Open bank connection settings",
-    "ebNotSetUp": "To connect a bank through Enable Banking, set up the application in Settings first."
+    "ebNotSetUp": "To connect a bank through Enable Banking, set up the application in Settings first.",
+    "choose": {
+      "title": "Which accounts should be fetched?",
+      "text": "The bank gave access to these accounts. Only the ones you tick are fetched; you can add the others later by connecting again.",
+      "unnamed": "{{currency}} account",
+      "submit": "Fetch the ticked accounts",
+      "none": "Fetch none of them",
+      "done_one": "{{count}} account will be fetched.",
+      "done_other": "{{count}} accounts will be fetched."
+    }
   },
   "settings": {
     "title": "Bank connections",
@@ -381,6 +393,8 @@
     "failed": "That did not work. Try again.",
     "enabled": "Fetch transactions from banks",
     "enabledHelp": "When off, no connection is read, Revolut Business included. Connections you made stay and are read again once you switch this back on.",
+    "cleanupDays": "Clear away unfinished or ended bank logins after (days)",
+    "cleanupHelp": "A bank login that was started but never finished, or whose access ended, is removed after this many days. The transactions it fetched stay.",
     "ebTitle": "Enable Banking (most banks in Europe)",
     "ebIntro": "Banks are connected through your own Enable Banking application. You give consent at your bank; CommerceOS only reads.",
     "ebStep1": "Create an application at enablebanking.com and choose the production environment when you are ready to go live.",

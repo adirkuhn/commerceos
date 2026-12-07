@@ -47,6 +47,17 @@ type bankConnectionAccountModel struct {
 
 func (bankConnectionAccountModel) TableName() string { return "bank_connection_accounts" }
 
+type bankConnectionOfferModel struct {
+	TenantID     string `gorm:"type:uuid"`
+	ConnectionID string `gorm:"primaryKey;type:uuid"`
+	ExternalID   string `gorm:"primaryKey"`
+	Name         string
+	IBAN         string `gorm:"column:iban"`
+	Currency     string
+}
+
+func (bankConnectionOfferModel) TableName() string { return "bank_connection_offers" }
+
 var connectionUUID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 // BankConnectionRepo keeps live bank connections (banking.ConnectionRepository).
@@ -105,7 +116,52 @@ func withAccounts(tx *gorm.DB, rows []bankConnectionModel) ([]banking.Connection
 		i := at[l.ConnectionID]
 		out[i].Accounts = append(out[i].Accounts, banking.LinkedAccount{AccountID: l.AccountID, ExternalID: l.ExternalID, SyncedAt: utcPtr(l.SyncedAt)})
 	}
+	var offers []bankConnectionOfferModel
+	if err := tx.Where("connection_id IN ?", ids).Order("name, external_id").Find(&offers).Error; err != nil {
+		return nil, fmt.Errorf("bankConnectionRepo offers: %w", err)
+	}
+	for _, o := range offers {
+		i := at[o.ConnectionID]
+		out[i].Offers = append(out[i].Offers, banking.OfferedAccount{ExternalID: o.ExternalID, Name: o.Name, IBAN: o.IBAN, Currency: o.Currency})
+	}
 	return out, nil
+}
+
+// SaveOffers replaces the accounts a connection offers to choose from.
+func (r *BankConnectionRepo) SaveOffers(ctx context.Context, connectionID string, offers []banking.OfferedAccount) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	if err := tx.Where("connection_id = ?", connectionID).Delete(&bankConnectionOfferModel{}).Error; err != nil {
+		return fmt.Errorf("bankConnectionRepo.SaveOffers: %w", err)
+	}
+	if len(offers) == 0 {
+		return nil
+	}
+	var tenantID string
+	if err := tx.Model(&bankConnectionModel{}).Where("id = ?", connectionID).Pluck("tenant_id", &tenantID).Error; err != nil {
+		return fmt.Errorf("bankConnectionRepo.SaveOffers: %w", err)
+	}
+	if tenantID == "" {
+		return banking.ErrConnectionNotFound
+	}
+	rows := make([]bankConnectionOfferModel, len(offers))
+	for i, o := range offers {
+		rows[i] = bankConnectionOfferModel{TenantID: tenantID, ConnectionID: connectionID, ExternalID: o.ExternalID,
+			Name: clipText(o.Name, 200), IBAN: clipText(o.IBAN, 34), Currency: o.Currency}
+	}
+	if err := tx.Create(&rows).Error; err != nil {
+		return fmt.Errorf("bankConnectionRepo.SaveOffers: %w", err)
+	}
+	return nil
+}
+
+func clipText(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n])
+	}
+	return s
 }
 
 func (r *BankConnectionRepo) ListConnections(ctx context.Context) ([]banking.Connection, error) {
@@ -273,7 +329,7 @@ func (r *BankConnectionRepo) ListAll(ctx context.Context) ([]banking.Connection,
 		return nil, err
 	}
 	var rows []bankConnectionModel
-	if err := tx.Where("session_id <> '' OR key_encrypted <> ''").Order("tenant_id, created_at, id").Find(&rows).Error; err != nil {
+	if err := tx.Order("tenant_id, created_at, id").Find(&rows).Error; err != nil {
 		return nil, fmt.Errorf("bankConnectionRepo.ListAll: %w", err)
 	}
 	return withAccounts(tx, rows)
@@ -285,6 +341,7 @@ type bankConnectionSettingsModel struct {
 	EnablebankingAppID        string     `gorm:"column:enablebanking_app_id"`
 	EnablebankingKeyEncrypted string     `gorm:"column:enablebanking_key_encrypted"`
 	EnablebankingKeySetAt     *time.Time `gorm:"column:enablebanking_key_set_at"`
+	CleanupAfterDays          int
 	UpdatedAt                 time.Time
 }
 
@@ -311,7 +368,7 @@ func (r *BankConnectionRepo) GetSettings(ctx context.Context) (*banking.Connecti
 	return &banking.ConnectionSettings{
 		TenantID: m.TenantID, Enabled: m.Enabled, EnableBankingAppID: m.EnablebankingAppID,
 		EnableBankingKeyEncrypted: m.EnablebankingKeyEncrypted, EnableBankingKeySetAt: utcPtr(m.EnablebankingKeySetAt),
-		UpdatedAt: m.UpdatedAt.UTC(),
+		CleanupAfterDays: m.CleanupAfterDays, UpdatedAt: m.UpdatedAt.UTC(),
 	}, nil
 }
 
@@ -330,7 +387,7 @@ func (r *BankConnectionRepo) SaveSettings(ctx context.Context, s *banking.Connec
 	m := bankConnectionSettingsModel{
 		TenantID: s.TenantID, Enabled: s.Enabled, EnablebankingAppID: s.EnableBankingAppID,
 		EnablebankingKeyEncrypted: s.EnableBankingKeyEncrypted, EnablebankingKeySetAt: utcPtr(s.EnableBankingKeySetAt),
-		UpdatedAt: s.UpdatedAt.UTC(),
+		CleanupAfterDays: s.CleanupAfterDays, UpdatedAt: s.UpdatedAt.UTC(),
 	}
 	if err := tx.Save(&m).Error; err != nil {
 		return fmt.Errorf("bankConnectionRepo save settings: %w", err)
