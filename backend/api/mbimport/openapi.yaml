@@ -84,6 +84,28 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MoneybirdImportResponse' }
+  /moneybird-import/reviews/{kind}/{source_id}/decision:
+    post:
+      operationId: decideMoneybirdContact
+      summary: Merge a held contact into the record it was held against, or add it new (owner only)
+      description: >
+        A contact whose company name alone matched a customer or supplier here is held, with the documents that
+        name it. The decision is carried out at once; the waiting documents come in when the import runs again.
+      parameters:
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [customer, supplier] } }
+        - { name: source_id, in: path, required: true, schema: { type: string }, description: The contact's id in Moneybird. }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MoneybirdContactDecision' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoneybirdContactReviewResponse' }
 
 components:
   responses:
@@ -146,7 +168,7 @@ components:
 
     MoneybirdImport:
       type: object
-      required: [id, administration_id, administration_name, state, step, steps, failures, last_error, next_run_at, created_at, problems, problem_count]
+      required: [id, administration_id, administration_name, state, step, steps, failures, last_error, next_run_at, created_at, problems, problem_count, summary, reviews, review_count]
       properties:
         id: { type: string, format: uuid }
         administration_id: { type: string }
@@ -165,6 +187,62 @@ components:
           type: array
           items: { $ref: '#/components/schemas/MoneybirdImportProblem' }
         problem_count: { type: integer, description: Every problem; problems lists the first 200. }
+        summary: { $ref: '#/components/schemas/MoneybirdImportSummary' }
+        reviews:
+          type: array
+          description: Contacts waiting for the owner's decision; the first 200.
+          items: { $ref: '#/components/schemas/MoneybirdContactReview' }
+        review_count: { type: integer }
+
+    MoneybirdImportSummary:
+      type: object
+      description: What the administration's contacts became.
+      required: [merged, created, to_review]
+      properties:
+        merged: { type: integer, description: Taken in as a customer or supplier already here. }
+        created: { type: integer, description: Added as a new customer or supplier. }
+        to_review: { type: integer, description: Held until the owner decides. }
+
+    MoneybirdContactParty:
+      type: object
+      required: [name, email, phone, vat_number, kvk_number, street, postal_code, city, country]
+      properties:
+        name: { type: string }
+        email: { type: string }
+        phone: { type: string }
+        vat_number: { type: string }
+        kvk_number: { type: string }
+        street: { type: string }
+        postal_code: { type: string }
+        city: { type: string }
+        country: { type: string }
+
+    MoneybirdContactReview:
+      type: object
+      required: [kind, source_id, candidate_id, candidate, contact, decision, created_at]
+      properties:
+        kind: { type: string, enum: [customer, supplier] }
+        source_id: { type: string, description: The contact's id in Moneybird. }
+        candidate_id: { type: string, format: uuid, description: The customer or supplier here with the same name. }
+        candidate:
+          description: The record here, side by side with the contact; null when it was deleted since.
+          nullable: true
+          allOf: [{ $ref: '#/components/schemas/MoneybirdContactParty' }]
+        contact: { $ref: '#/components/schemas/MoneybirdContactParty' }
+        decision: { type: string, enum: [merge, create], nullable: true }
+        created_at: { type: string, format: date-time }
+
+    MoneybirdContactDecision:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [merge, create] }
+
+    MoneybirdContactReviewResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/MoneybirdContactReview' }
 
     MoneybirdImportResponse:
       type: object

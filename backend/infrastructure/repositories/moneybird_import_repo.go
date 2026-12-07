@@ -2,6 +2,7 @@ package repositories
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -58,6 +59,7 @@ type moneybirdImportLinkModel struct {
 	Kind             string `gorm:"primaryKey"`
 	SourceID         string `gorm:"primaryKey"`
 	TargetID         string
+	Merged           bool
 }
 
 func (moneybirdImportLinkModel) TableName() string { return "moneybird_import_links" }
@@ -72,6 +74,33 @@ type moneybirdImportProblemModel struct {
 }
 
 func (moneybirdImportProblemModel) TableName() string { return "moneybird_import_problems" }
+
+type moneybirdImportReviewModel struct {
+	TenantID         string `gorm:"primaryKey;type:uuid"`
+	AdministrationID string `gorm:"primaryKey"`
+	Kind             string `gorm:"primaryKey"`
+	SourceID         string `gorm:"primaryKey"`
+	CandidateID      string `gorm:"type:uuid"`
+	Contact          []byte `gorm:"type:jsonb"`
+	Decision         *string
+	CreatedAt        time.Time
+	DecidedAt        *time.Time
+}
+
+func (moneybirdImportReviewModel) TableName() string { return "moneybird_import_reviews" }
+
+func reviewFromModel(m moneybirdImportReviewModel) (mbimport.Review, error) {
+	r := mbimport.Review{Kind: m.Kind, SourceID: mbimport.ID(m.SourceID), CandidateID: m.CandidateID, CreatedAt: m.CreatedAt, DecidedAt: m.DecidedAt}
+	if m.Decision != nil {
+		r.Decision = mbimport.Decision(*m.Decision)
+	}
+	if len(m.Contact) > 0 {
+		if err := json.Unmarshal(m.Contact, &r.Party); err != nil {
+			return r, err
+		}
+	}
+	return r, nil
+}
 
 func (r *MoneybirdImportRepo) tx(ctx context.Context) (*gorm.DB, error) {
 	tx, ok := txctx.FromContext(ctx)
@@ -240,7 +269,7 @@ func (r *MoneybirdImportRepo) SaveLink(ctx context.Context, administrationID str
 	if err != nil {
 		return err
 	}
-	m := moneybirdImportLinkModel{TenantID: tenant.IDFromContext(ctx), AdministrationID: administrationID, Kind: l.Kind, SourceID: string(l.SourceID), TargetID: l.TargetID}
+	m := moneybirdImportLinkModel{TenantID: tenant.IDFromContext(ctx), AdministrationID: administrationID, Kind: l.Kind, SourceID: string(l.SourceID), TargetID: l.TargetID, Merged: l.Merged}
 	if err := tx.Clauses(clause.OnConflict{UpdateAll: true}).Create(&m).Error; err != nil {
 		return fmt.Errorf("moneybirdImportRepo.SaveLink: %w", err)
 	}
@@ -280,4 +309,102 @@ func (r *MoneybirdImportRepo) Problems(ctx context.Context, jobID string, limit 
 		out[i] = mbimport.Problem{Step: m.Step, SourceID: mbimport.ID(m.SourceID), Message: m.Message, At: m.At}
 	}
 	return out, int(total), nil
+}
+
+func (r *MoneybirdImportRepo) AddReview(ctx context.Context, administrationID string, rv mbimport.Review) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	contact, err := json.Marshal(rv.Party)
+	if err != nil {
+		return err
+	}
+	m := moneybirdImportReviewModel{TenantID: tenant.IDFromContext(ctx), AdministrationID: administrationID, Kind: rv.Kind,
+		SourceID: string(rv.SourceID), CandidateID: rv.CandidateID, Contact: contact, CreatedAt: rv.CreatedAt}
+	if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&m).Error; err != nil {
+		return fmt.Errorf("moneybirdImportRepo.AddReview: %w", err)
+	}
+	return nil
+}
+
+func (r *MoneybirdImportRepo) Review(ctx context.Context, administrationID, kind string, source mbimport.ID) (*mbimport.Review, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []moneybirdImportReviewModel
+	if err := tx.Where("administration_id = ? AND kind = ? AND source_id = ?", administrationID, kind, string(source)).Limit(1).Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("moneybirdImportRepo.Review: %w", err)
+	}
+	if len(rows) == 0 {
+		return nil, mbimport.ErrNotFound
+	}
+	rv, err := reviewFromModel(rows[0])
+	if err != nil {
+		return nil, fmt.Errorf("moneybirdImportRepo.Review: %w", err)
+	}
+	return &rv, nil
+}
+
+// SaveReview writes the decision. A decided contact's details are dropped:
+// it is a customer or supplier here now.
+func (r *MoneybirdImportRepo) SaveReview(ctx context.Context, administrationID string, rv mbimport.Review) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	updates := map[string]any{"decision": nil, "decided_at": nil}
+	if !rv.Pending() {
+		updates = map[string]any{"decision": string(rv.Decision), "decided_at": rv.DecidedAt, "contact": gorm.Expr("'{}'::jsonb")}
+	}
+	if err := tx.Model(&moneybirdImportReviewModel{}).
+		Where("administration_id = ? AND kind = ? AND source_id = ?", administrationID, rv.Kind, string(rv.SourceID)).
+		Updates(updates).Error; err != nil {
+		return fmt.Errorf("moneybirdImportRepo.SaveReview: %w", err)
+	}
+	return nil
+}
+
+func (r *MoneybirdImportRepo) PendingReviews(ctx context.Context, administrationID string, limit int) ([]mbimport.Review, int, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	q := tx.Model(&moneybirdImportReviewModel{}).Where("administration_id = ? AND decision IS NULL", administrationID)
+	var total int64
+	if err := q.Count(&total).Error; err != nil {
+		return nil, 0, fmt.Errorf("moneybirdImportRepo.PendingReviews: %w", err)
+	}
+	var rows []moneybirdImportReviewModel
+	if err := tx.Where("administration_id = ? AND decision IS NULL", administrationID).Order("created_at, kind, source_id").
+		Limit(limit).Find(&rows).Error; err != nil {
+		return nil, 0, fmt.Errorf("moneybirdImportRepo.PendingReviews: %w", err)
+	}
+	out := make([]mbimport.Review, 0, len(rows))
+	for _, m := range rows {
+		rv, err := reviewFromModel(m)
+		if err != nil {
+			return nil, 0, fmt.Errorf("moneybirdImportRepo.PendingReviews: %w", err)
+		}
+		out = append(out, rv)
+	}
+	return out, int(total), nil
+}
+
+func (r *MoneybirdImportRepo) Summary(ctx context.Context, administrationID string) (mbimport.Summary, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return mbimport.Summary{}, err
+	}
+	var out mbimport.Summary
+	err = tx.Raw(`SELECT
+		(SELECT count(*) FROM moneybird_import_links WHERE administration_id = ? AND kind IN ('customer', 'supplier') AND merged) AS merged,
+		(SELECT count(*) FROM moneybird_import_links WHERE administration_id = ? AND kind IN ('customer', 'supplier') AND NOT merged) AS created,
+		(SELECT count(*) FROM moneybird_import_reviews WHERE administration_id = ? AND decision IS NULL) AS to_review`,
+		administrationID, administrationID, administrationID).Row().Scan(&out.Merged, &out.Created, &out.ToReview)
+	if err != nil {
+		return out, fmt.Errorf("moneybirdImportRepo.Summary: %w", err)
+	}
+	return out, nil
 }

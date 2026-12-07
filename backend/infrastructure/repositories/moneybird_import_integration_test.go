@@ -96,13 +96,12 @@ func standInMoneybird(t *testing.T) *httptest.Server {
 	}))
 }
 
-func TestMoneybirdImport_TakesAnAdministrationInThroughTheShop(t *testing.T) {
+// importShop is a shop with a chart, VAT codes and fixed asset accounts,
+// and an importer reading the stand-in Moneybird.
+func importShop(t *testing.T, srv *httptest.Server, now time.Time) (context.Context, *appmb.Service, *eventrecordtest.Outbox, func(string, ...any) int, func(string, ...any) string) {
 	gdb := newIntegrationDB(t)
 	tid, base := newTestTenant()
 	ctx := tenant.WithRole(base, tenant.RoleCustomerOwner)
-	srv := standInMoneybird(t)
-	defer srv.Close()
-	now := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
 
 	ledgerRepo, setups := repositories.NewLedgerRepo(gdb), repositories.NewLedgerSetupRepo(gdb)
 	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
@@ -128,8 +127,30 @@ func TestMoneybirdImport_TakesAnAdministrationInThroughTheShop(t *testing.T) {
 		Source: moneybirdapi.Source{BaseURL: srv.URL + "/api/v2"}, Sealer: mbhandler.Sealer{Secret: "integration-secret"},
 		Targets: mbimporttargets.New(gdb, outbox, storage.NewLocalStorage(t.TempDir(), "http://files.example.com")), Outbox: outbox,
 		Now: func() time.Time { return now }})
+	count := func(q string, args ...any) int {
+		var n int
+		require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+			return tx(ctx).Raw(q, args...).Scan(&n).Error
+		}))
+		return n
+	}
+	value := func(q string, args ...any) string {
+		var v string
+		require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+			return tx(ctx).Raw(q, args...).Scan(&v).Error
+		}))
+		return v
+	}
+	return ctx, svc, outbox, count, value
+}
 
-	_, err = svc.Start(ctx, "wrong", "100")
+func TestMoneybirdImport_TakesAnAdministrationInThroughTheShop(t *testing.T) {
+	srv := standInMoneybird(t)
+	defer srv.Close()
+	now := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
+	ctx, svc, outbox, count, _ := importShop(t, srv, now)
+
+	_, err := svc.Start(ctx, "wrong", "100")
 	assert.ErrorIs(t, err, mbimport.ErrTokenRejected)
 	j, err := svc.Start(ctx, "good-token", "100")
 	require.NoError(t, err)
@@ -145,13 +166,6 @@ func TestMoneybirdImport_TakesAnAdministrationInThroughTheShop(t *testing.T) {
 	assert.Empty(t, st.Problems)
 	assert.Nil(t, st.Job.SealedToken, "the token is forgotten")
 
-	count := func(q string, args ...any) int {
-		var n int
-		require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
-			return tx(ctx).Raw(q, args...).Scan(&n).Error
-		}))
-		return n
-	}
 	assert.Equal(t, 1, count(`SELECT count(*) FROM invoices WHERE number = 'MB-0001' AND file_url IS NOT NULL`), "kept with its number and PDF")
 	assert.Equal(t, 1, count(`SELECT count(*) FROM invoice_payments`))
 	assert.Equal(t, 1, count(`SELECT count(*) FROM incoming_documents WHERE reference = 'INV-9' AND status = 'booked'`))
@@ -173,4 +187,51 @@ func TestMoneybirdImport_TakesAnAdministrationInThroughTheShop(t *testing.T) {
 	assert.Equal(t, 1, count(`SELECT count(*) FROM incoming_documents`))
 	assert.Equal(t, 2, count(`SELECT count(*) FROM customers`))
 	assert.Equal(t, 1, count(`SELECT count(*) FROM bank_transactions`))
+}
+
+func TestMoneybirdImport_MergesContactsAndHoldsSameNames(t *testing.T) {
+	srv := standInMoneybird(t)
+	defer srv.Close()
+	now := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+	ctx, svc, outbox, count, exec := importShop(t, srv, now)
+
+	// Here already: the invoiced contact by its VAT number, written
+	// otherwise and with no address; a supplier with only the same name.
+	customerID := exec(`INSERT INTO customers (tenant_id, customer_type, company_name, vat_number, email, client_number)
+		VALUES (current_setting('app.current_tenant')::uuid, 'company', 'Example Shop', 'nl 1234.56782.b01', 'orders@example.com', 'K-1') RETURNING id`)
+	supplierID := exec(`INSERT INTO suppliers (tenant_id, name, status) VALUES (current_setting('app.current_tenant')::uuid, 'Beispiel', 'active') RETURNING id`)
+
+	_, err := svc.Start(ctx, "good-token", "100")
+	require.NoError(t, err)
+	require.NoError(t, svc.RunDue(context.Background()))
+
+	assert.Equal(t, 2, count(`SELECT count(*) FROM customers`), "merged, plus the contact no document named")
+	assert.Equal(t, 1, count(`SELECT count(*) FROM customers WHERE id = ? AND company_name = 'Example Shop'
+		AND email = 'orders@example.com' AND billing_address_1 = 'Voorbeeldstraat 1' AND billing_city = 'Amsterdam'`, customerID),
+		"empty fields filled, filled ones kept")
+	assert.Equal(t, 1, count(`SELECT count(*) FROM invoices WHERE customer_id = ?`, customerID))
+	assert.Equal(t, 1, count(`SELECT count(*) FROM suppliers`), "the same name is held, not added")
+	assert.Equal(t, 0, count(`SELECT count(*) FROM incoming_documents`), "its document waits")
+
+	st, err := svc.Status(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, mbimport.Summary{Merged: 1, Created: 1, ToReview: 1}, st.Summary)
+	require.Len(t, st.Reviews, 1)
+	assert.Equal(t, supplierID, st.Reviews[0].CandidateID)
+	assert.Equal(t, "Beispiel GmbH", st.Reviews[0].Party.CompanyName)
+	assert.Equal(t, "Beispiel", st.Candidates[appmb.CandidateKey("supplier", supplierID)].Name)
+
+	_, err = svc.Decide(ctx, mbimport.PartySupplier, "31", mbimport.DecideMerge)
+	require.NoError(t, err)
+	assert.Equal(t, 1, count(`SELECT count(*) FROM suppliers WHERE id = ? AND name = 'Beispiel' AND email = 'info@example.com'`, supplierID))
+	assert.Equal(t, 0, count(`SELECT count(*) FROM moneybird_import_reviews WHERE contact <> '{}'::jsonb`), "a decided contact's details are dropped")
+	assert.Contains(t, outbox.Subjects(), "integrations.moneybird_import.contact_decided")
+
+	_, err = svc.Start(ctx, "good-token", "100")
+	require.NoError(t, err)
+	require.NoError(t, svc.RunDue(context.Background()))
+	assert.Equal(t, 1, count(`SELECT count(*) FROM incoming_documents WHERE supplier_id = ?`, supplierID), "the waiting document came in")
+	st, err = svc.Status(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, mbimport.Summary{Merged: 2, Created: 1, ToReview: 0}, st.Summary)
 }

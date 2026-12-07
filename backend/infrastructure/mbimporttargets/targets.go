@@ -30,23 +30,28 @@ import (
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
 	statementshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/statements"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
+	"github.com/adirkuhn/commerceos/internal/patch"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 	"github.com/adirkuhn/commerceos/internal/txctx"
 )
 
 // Targets implements application/mbimport.Targets.
 type Targets struct {
-	db        *gorm.DB
-	chart     *repositories.LedgerRepo
-	setups    *repositories.LedgerSetupRepo
-	vat       *repositories.VATCodeRepo
-	settings  *repositories.TenantSettingsRepo
-	customers *appcustomers.CreateCustomerUseCase
-	suppliers *appsuppliers.CreateSupplierUseCase
-	invoices  *appinvoices.Service
-	incoming  *appincoming.Service
-	banking   *appbanking.Service
-	assets    *appassets.Service
+	db          *gorm.DB
+	chart       *repositories.LedgerRepo
+	setups      *repositories.LedgerSetupRepo
+	vat         *repositories.VATCodeRepo
+	settings    *repositories.TenantSettingsRepo
+	customers   *appcustomers.CreateCustomerUseCase
+	suppliers   *appsuppliers.CreateSupplierUseCase
+	getCustomer *appcustomers.GetCustomerUseCase
+	setCustomer *appcustomers.UpdateCustomerUseCase
+	getSupplier *appsuppliers.GetSupplierUseCase
+	setSupplier *appsuppliers.UpdateSupplierUseCase
+	invoices    *appinvoices.Service
+	incoming    *appincoming.Service
+	banking     *appbanking.Service
+	assets      *appassets.Service
 }
 
 var _ appmb.Targets = (*Targets)(nil)
@@ -55,12 +60,17 @@ var _ appmb.Targets = (*Targets)(nil)
 func New(db *gorm.DB, outbox eventrecord.Enqueuer, files pms.FileStorage) *Targets {
 	settings := repositories.NewTenantSettingsRepo(db)
 	bankRepo := repositories.NewBankingRepo(db)
+	customerRepo, supplierRepo := repositories.NewCustomerRepo(db), repositories.NewSupplierRepo(db)
 	return &Targets{
 		db: db, chart: repositories.NewLedgerRepo(db), setups: repositories.NewLedgerSetupRepo(db),
 		vat: repositories.NewVATCodeRepo(db), settings: settings,
-		customers: appcustomers.NewCreateCustomerUseCase(db, repositories.NewCustomerRepo(db), outbox),
-		suppliers: appsuppliers.NewCreateSupplierUseCase(db, repositories.NewSupplierRepo(db), outbox),
-		invoices:  invoicehandler.NewService(db, outbox).WithFiles(files),
+		customers:   appcustomers.NewCreateCustomerUseCase(db, customerRepo, outbox),
+		suppliers:   appsuppliers.NewCreateSupplierUseCase(db, supplierRepo, outbox),
+		getCustomer: appcustomers.NewGetCustomerUseCase(db, customerRepo),
+		setCustomer: appcustomers.NewUpdateCustomerUseCase(db, customerRepo, repositories.NewCustomerShippingAddressRepo(db), outbox),
+		getSupplier: appsuppliers.NewGetSupplierUseCase(db, supplierRepo),
+		setSupplier: appsuppliers.NewUpdateSupplierUseCase(db, supplierRepo, outbox),
+		invoices:    invoicehandler.NewService(db, outbox).WithFiles(files),
 		// No reading: the records come with their lines.
 		incoming: appincoming.NewService(db, repositories.NewIncomingDocumentRepo(db), repositories.NewVATCodeRepo(db), settings, files, outbox).
 			WithRates(repositories.NewExchangeRateRepo(db)),
@@ -131,11 +141,14 @@ func (t *Targets) VATCodes(ctx context.Context) ([]vat.Code, string, error) {
 }
 
 type knownRow struct {
-	ID        string
-	Name      string
-	Email     string
-	VATNumber string
-	KVKNumber string
+	ID         string
+	Name       string
+	Email      string
+	Phone      string
+	VATNumber  string
+	KVKNumber  string
+	PostalCode string
+	City       string
 }
 
 func (t *Targets) known(ctx context.Context, query string) ([]mbimport.Known, error) {
@@ -152,11 +165,17 @@ func (t *Targets) known(ctx context.Context, query string) ([]mbimport.Known, er
 }
 
 func (t *Targets) Customers(ctx context.Context) ([]mbimport.Known, error) {
-	return t.known(ctx, `SELECT id, company_name AS name, email, vat_number, kvk_number FROM customers`)
+	return t.known(ctx, `SELECT id, COALESCE(NULLIF(company_name, ''), billing_company, '') AS name,
+		COALESCE(NULLIF(email, ''), billing_email, '') AS email,
+		COALESCE(NULLIF(phone_e164, ''), NULLIF(billing_phone, ''), shipping_phone, '') AS phone,
+		COALESCE(vat_number, '') AS vat_number, COALESCE(kvk_number, '') AS kvk_number,
+		COALESCE(billing_postcode, '') AS postal_code, COALESCE(billing_city, '') AS city FROM customers`)
 }
 
 func (t *Targets) Suppliers(ctx context.Context) ([]mbimport.Known, error) {
-	return t.known(ctx, `SELECT id, name, email, vat_number, kvk_number FROM suppliers`)
+	return t.known(ctx, `SELECT id, name, COALESCE(email, '') AS email, COALESCE(phone, '') AS phone,
+		COALESCE(vat_number, '') AS vat_number, COALESCE(kvk_number, '') AS kvk_number,
+		COALESCE(postcode, '') AS postal_code, COALESCE(city, '') AS city FROM suppliers`)
 }
 
 func (t *Targets) CreateCustomer(ctx context.Context, p mbimport.Party) (string, error) {
@@ -191,6 +210,45 @@ func (t *Targets) CreateSupplier(ctx context.Context, p mbimport.Party) (string,
 		return "", err
 	}
 	return s.ID, nil
+}
+
+// MergeCustomer fills the customer's empty fields from the contact and
+// saves the whole record through the customer update; nothing is saved
+// when there is nothing new.
+func (t *Targets) MergeCustomer(ctx context.Context, id string, p mbimport.Party) error {
+	c, err := t.getCustomer.Execute(ctx, id)
+	if err != nil {
+		return err
+	}
+	m, changed := fillCustomer(*c, p)
+	if !changed {
+		return nil
+	}
+	inv := m.Invoicing
+	_, err = t.setCustomer.Execute(ctx, appcustomers.UpdateCustomerInput{ID: id, Type: &m.Type, CompanyName: &m.CompanyName,
+		ClientNumber: &m.ClientNumber, KVKNumber: &m.KVKNumber, VATNumber: &m.VATNumber, Email: patch.Of(m.Email),
+		FirstName: patch.Of(m.FirstName), LastName: patch.Of(m.LastName), Username: patch.Of(m.Username), Role: patch.Of(m.Role),
+		Billing: patch.Of(m.Billing), ShipToBilling: &m.ShipToBilling, AvatarURL: patch.Of(m.AvatarURL),
+		CustomerNote: patch.Of(m.CustomerNote), Invoicing: &inv})
+	return err
+}
+
+// MergeSupplier fills the supplier's empty fields from the contact and
+// saves the whole record through the supplier update.
+func (t *Targets) MergeSupplier(ctx context.Context, id string, p mbimport.Party) error {
+	s, err := t.getSupplier.Execute(ctx, id)
+	if err != nil {
+		return err
+	}
+	m, changed := fillSupplier(*s, p)
+	if !changed {
+		return nil
+	}
+	_, err = t.setSupplier.Execute(ctx, appsuppliers.UpdateSupplierInput{ID: id, Name: patch.Of(m.Name), Email: patch.Of(m.Email),
+		Phone: patch.Of(m.Phone), Country: patch.Of(m.Country), LeadTimeDays: patch.Of(m.LeadTimeDays),
+		PaymentTermDays: patch.Of(m.PaymentTermDays), DefaultLedgerAccountID: patch.Of(m.DefaultLedgerAccountID),
+		Status: patch.Of(m.Status), Notes: patch.Of(m.Notes), Details: patch.Of(m.Details)})
+	return err
 }
 
 func invoiceLines(lines []appmb.Line) []appinvoices.LineInput {

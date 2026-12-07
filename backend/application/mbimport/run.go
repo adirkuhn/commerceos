@@ -26,8 +26,8 @@ const batch = 100
 const (
 	linkLedgerAccount = "ledger_account"
 	linkTaxRate       = "tax_rate"
-	linkCustomer      = "customer"
-	linkSupplier      = "supplier"
+	linkCustomer      = mbimport.PartyCustomer
+	linkSupplier      = mbimport.PartySupplier
 	linkSalesInvoice  = "sales_invoice"
 	linkPurchase      = "purchase"
 	linkFinancial     = "financial_account"
@@ -71,6 +71,14 @@ func (r *run) target(ctx context.Context, kind string, source mbimport.ID) (stri
 func (r *run) link(ctx context.Context, kind string, source mbimport.ID, target string) error {
 	return r.in(ctx, func(ctx context.Context) error {
 		return r.s.d.Store.SaveLink(ctx, r.admin(), mbimport.Link{Kind: kind, SourceID: source, TargetID: target})
+	})
+}
+
+// linkParty ties a contact to its customer or supplier, saying whether it
+// was merged into one already here.
+func (r *run) linkParty(ctx context.Context, kind string, source mbimport.ID, target string, merged bool) error {
+	return r.in(ctx, func(ctx context.Context) error {
+		return r.s.d.Store.SaveLink(ctx, r.admin(), mbimport.Link{Kind: kind, SourceID: source, TargetID: target, Merged: merged})
 	})
 }
 
@@ -362,29 +370,102 @@ func (r *run) party(ctx context.Context, contact mbimport.ID, kind string) (*str
 	if err := json.Unmarshal(raw, &c); err != nil {
 		return nil, errNotReadable
 	}
-	id, err := r.partyOf(ctx, mbimport.PartyOf(c), kind)
+	id, err := r.partyOf(ctx, contact, mbimport.PartyOf(c), kind)
 	if err != nil {
-		return nil, err
-	}
-	if err := r.link(ctx, kind, contact, id); err != nil {
 		return nil, err
 	}
 	return &id, nil
 }
 
-func (r *run) partyOf(ctx context.Context, p mbimport.Party, kind string) (string, error) {
-	known, create := r.s.d.Targets.Customers, r.s.d.Targets.CreateCustomer
+// partyOf takes a contact in as a customer or supplier and links it: merged
+// into the record here with the same VAT, KVK, email or phone, held for
+// review when only the company name is the same, else added.
+func (r *run) partyOf(ctx context.Context, source mbimport.ID, p mbimport.Party, kind string) (string, error) {
+	held, err := r.held(ctx, kind, source)
+	if err != nil {
+		return "", err
+	}
+	if held != nil {
+		if held.Pending() {
+			return "", mbimport.ErrNeedsReview
+		}
+		return carryOut(ctx, r.s.d.Targets, r.s.d.Store, r.in, r.admin(), *held)
+	}
+	known := r.s.d.Targets.Customers
 	if kind == linkSupplier {
-		known, create = r.s.d.Targets.Suppliers, r.s.d.Targets.CreateSupplier
+		known = r.s.d.Targets.Suppliers
 	}
 	list, err := known(ctx)
 	if err != nil {
 		return "", err
 	}
-	if id, ok := p.SameAs(list); ok {
-		return id, nil
+	m, ok := p.Match(list)
+	switch {
+	case ok && m.By.Automatic():
+		if err := merge(ctx, r.s.d.Targets, kind, m.ID, p); err != nil {
+			return "", err
+		}
+		return m.ID, r.linkParty(ctx, kind, source, m.ID, true)
+	case ok:
+		rv := mbimport.NewReview(kind, source, m.ID, p, r.s.d.Now().UTC())
+		if err := r.in(ctx, func(ctx context.Context) error { return r.s.d.Store.AddReview(ctx, r.admin(), rv) }); err != nil {
+			return "", err
+		}
+		return "", mbimport.ErrNeedsReview
 	}
-	return create(ctx, p)
+	id, err := create(ctx, r.s.d.Targets, kind, p)
+	if err != nil {
+		return "", err
+	}
+	return id, r.linkParty(ctx, kind, source, id, false)
+}
+
+// held is the contact's review as kind; nil when none.
+func (r *run) held(ctx context.Context, kind string, source mbimport.ID) (*mbimport.Review, error) {
+	var out *mbimport.Review
+	err := r.in(ctx, func(ctx context.Context) error {
+		rv, err := r.s.d.Store.Review(ctx, r.admin(), kind, source)
+		switch {
+		case err == nil:
+			out = rv
+		case !errors.Is(err, mbimport.ErrNotFound):
+			return err
+		}
+		return nil
+	})
+	return out, err
+}
+
+func merge(ctx context.Context, t Targets, kind, id string, p mbimport.Party) error {
+	if kind == linkSupplier {
+		return t.MergeSupplier(ctx, id, p)
+	}
+	return t.MergeCustomer(ctx, id, p)
+}
+
+func create(ctx context.Context, t Targets, kind string, p mbimport.Party) (string, error) {
+	if kind == linkSupplier {
+		return t.CreateSupplier(ctx, p)
+	}
+	return t.CreateCustomer(ctx, p)
+}
+
+// carryOut takes a decided contact in as the owner chose, and links it.
+func carryOut(ctx context.Context, t Targets, store mbimport.Store, in func(context.Context, func(context.Context) error) error,
+	admin string, rv mbimport.Review) (string, error) {
+	id, merged := rv.CandidateID, rv.Decision == mbimport.DecideMerge
+	var err error
+	if merged {
+		err = merge(ctx, t, rv.Kind, id, rv.Party)
+	} else {
+		id, err = create(ctx, t, rv.Kind, rv.Party)
+	}
+	if err != nil {
+		return "", err
+	}
+	return id, in(ctx, func(ctx context.Context) error {
+		return store.SaveLink(ctx, admin, mbimport.Link{Kind: rv.Kind, SourceID: rv.SourceID, TargetID: id, Merged: merged})
+	})
 }
 
 func optDate(s *string) (*time.Time, error) {
@@ -535,11 +616,12 @@ func (r *run) contact(ctx context.Context, raw json.RawMessage) (string, error) 
 			return "", err
 		}
 	}
-	id, err := r.partyOf(ctx, mbimport.PartyOf(c), linkCustomer)
-	if err != nil {
+	// Held as a supplier: the owner's decision takes it in.
+	if rv, err := r.held(ctx, linkSupplier, c.ID); err != nil || rv != nil {
 		return "", err
 	}
-	return "", r.link(ctx, linkCustomer, c.ID, id)
+	_, err := r.partyOf(ctx, c.ID, mbimport.PartyOf(c), linkCustomer)
+	return "", err
 }
 
 func (r *run) financialAccount(ctx context.Context, raw json.RawMessage) (string, error) {

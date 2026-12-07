@@ -204,6 +204,9 @@ type Link struct {
 	Kind     string
 	SourceID ID
 	TargetID string
+	// Merged is true when a contact was taken in as a customer or
+	// supplier already here rather than a new one.
+	Merged bool
 }
 
 // Store keeps the shop's import, its links and problems, scoped to the
@@ -221,4 +224,16 @@ type Store interface {
 	SaveLink(ctx context.Context, administrationID string, l Link) error
 	AddProblem(ctx context.Context, jobID string, p Problem) error
 	Problems(ctx context.Context, jobID string, limit int) ([]Problem, int, error)
+	// AddReview holds a contact for review; one already held is kept as
+	// it is.
+	AddReview(ctx context.Context, administrationID string, r Review) error
+	// Review is a held contact; ErrNotFound when none.
+	Review(ctx context.Context, administrationID, kind string, source ID) (*Review, error)
+	SaveReview(ctx context.Context, administrationID string, r Review) error
+	// PendingReviews are the contacts still waiting, oldest first, and
+	// how many there are.
+	PendingReviews(ctx context.Context, administrationID string, limit int) ([]Review, int, error)
+	// Summary counts the administration's contacts merged, added and
+	// waiting.
+	Summary(ctx context.Context, administrationID string) (Summary, error)
 }

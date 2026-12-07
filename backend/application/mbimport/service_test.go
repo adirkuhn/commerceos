@@ -72,12 +72,64 @@ func (sealer) Open(b []byte) (string, error) { return strings.TrimPrefix(string(
 type store struct {
 	jobs     []*mbimport.Job
 	links    map[string]string
+	merged   map[string]bool
 	problems map[string]mbimport.Problem
 	order    []string
+	reviews  map[string]mbimport.Review
+	rorder   []string
 }
 
 func newStore() *store {
-	return &store{links: map[string]string{}, problems: map[string]mbimport.Problem{}}
+	return &store{links: map[string]string{}, merged: map[string]bool{}, problems: map[string]mbimport.Problem{},
+		reviews: map[string]mbimport.Review{}}
+}
+
+func (s *store) AddReview(_ context.Context, admin string, r mbimport.Review) error {
+	key := admin + "/" + r.Kind + "/" + string(r.SourceID)
+	if _, ok := s.reviews[key]; !ok {
+		s.reviews[key] = r
+		s.rorder = append(s.rorder, key)
+	}
+	return nil
+}
+func (s *store) Review(_ context.Context, admin, kind string, source mbimport.ID) (*mbimport.Review, error) {
+	r, ok := s.reviews[admin+"/"+kind+"/"+string(source)]
+	if !ok {
+		return nil, mbimport.ErrNotFound
+	}
+	return &r, nil
+}
+func (s *store) SaveReview(_ context.Context, admin string, r mbimport.Review) error {
+	s.reviews[admin+"/"+r.Kind+"/"+string(r.SourceID)] = r
+	return nil
+}
+func (s *store) PendingReviews(_ context.Context, admin string, limit int) ([]mbimport.Review, int, error) {
+	var out []mbimport.Review
+	for _, k := range s.rorder {
+		if r := s.reviews[k]; strings.HasPrefix(k, admin+"/") && r.Pending() {
+			out = append(out, r)
+		}
+	}
+	n := len(out)
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out, n, nil
+}
+func (s *store) Summary(_ context.Context, admin string) (mbimport.Summary, error) {
+	var out mbimport.Summary
+	for k := range s.links {
+		if !strings.HasPrefix(k, admin+"/customer/") && !strings.HasPrefix(k, admin+"/supplier/") {
+			continue
+		}
+		if s.merged[k] {
+			out.Merged++
+		} else {
+			out.Created++
+		}
+	}
+	_, out.ToReview, _ = s.PendingReviews(context.Background(), admin, 0)
+	return out, nil
 }
 
 func (s *store) Latest(context.Context) (*mbimport.Job, error) {
@@ -121,6 +173,7 @@ func (s *store) Target(_ context.Context, admin, kind string, source mbimport.ID
 }
 func (s *store) SaveLink(_ context.Context, admin string, l mbimport.Link) error {
 	s.links[admin+"/"+l.Kind+"/"+string(l.SourceID)] = l.TargetID
+	s.merged[admin+"/"+l.Kind+"/"+string(l.SourceID)] = l.Merged
 	return nil
 }
 func (s *store) AddProblem(_ context.Context, jobID string, p mbimport.Problem) error {
@@ -241,7 +294,17 @@ type targets struct {
 	accounts  []appmb.FinancialAccount
 	txs       []appmb.Transaction
 	assets    []appmb.Asset
+	merges    []string
 	refuse    map[string]error
+}
+
+func (t *targets) MergeCustomer(_ context.Context, id string, p mbimport.Party) error {
+	t.merges = append(t.merges, "customer:"+id+":"+p.Name())
+	return nil
+}
+func (t *targets) MergeSupplier(_ context.Context, id string, p mbimport.Party) error {
+	t.merges = append(t.merges, "supplier:"+id+":"+p.Name())
+	return nil
 }
 
 func (t *targets) Chart(context.Context) ([]ledger.Account, bool, error) {
@@ -256,13 +319,13 @@ func (t *targets) VATCodes(context.Context) ([]vat.Code, string, error) { return
 func (t *targets) Customers(context.Context) ([]mbimport.Known, error)  { return t.customers, nil }
 func (t *targets) CreateCustomer(_ context.Context, p mbimport.Party) (string, error) {
 	id := fmt.Sprintf("cust-%d", len(t.customers)+1)
-	t.customers = append(t.customers, mbimport.Known{ID: id, Name: p.Name(), Email: p.Email, VATNumber: p.VATNumber})
+	t.customers = append(t.customers, mbimport.Known{ID: id, Name: p.Name(), Email: p.Email, Phone: p.Phone, VATNumber: p.VATNumber, KVKNumber: p.KVKNumber})
 	return id, nil
 }
 func (t *targets) Suppliers(context.Context) ([]mbimport.Known, error) { return t.suppliers, nil }
 func (t *targets) CreateSupplier(_ context.Context, p mbimport.Party) (string, error) {
 	id := fmt.Sprintf("sup-%d", len(t.suppliers)+1)
-	t.suppliers = append(t.suppliers, mbimport.Known{ID: id, Name: p.Name(), Email: p.Email, VATNumber: p.VATNumber})
+	t.suppliers = append(t.suppliers, mbimport.Known{ID: id, Name: p.Name(), Email: p.Email, Phone: p.Phone, VATNumber: p.VATNumber, KVKNumber: p.KVKNumber})
 	return id, nil
 }
 func (t *targets) RecordSalesInvoice(_ context.Context, in appmb.SalesInvoice) (string, error) {
@@ -596,4 +659,110 @@ func TestStatus_before_any_import(t *testing.T) {
 	list, err := f.svc.Administrations(ownerCtx(), "good")
 	require.NoError(t, err)
 	assert.Equal(t, "100", list[0].ID)
+}
+
+// --- merging contacts ---
+
+func TestRunDue_merges_contacts_into_records_already_here(t *testing.T) {
+	f := setUp(t)
+	// Here already: a customer with the shop's phone written otherwise.
+	f.shop.customers = []mbimport.Known{{ID: "here-1", Name: "Example Bakery", Phone: "+31 (0)20 123 4567"}}
+	f.reader.records["sales_invoices"] = nil
+	f.reader.records["documents/purchase_invoices"] = nil
+	f.reader.records["financial_mutations"] = nil
+	f.reader.records["contacts"] = []string{
+		`{"id": 33, "company_name": "Example Bakery B.V.", "phone": "020-1234567", "address1": "Voorbeeldstraat 1"}`,
+		// Twice in Moneybird: the same email.
+		`{"id": 34, "firstname": "Jan", "lastname": "Voorbeeld", "email": "jan@example.com"}`,
+		`{"id": 35, "firstname": "J.", "lastname": "Voorbeeld", "email": " JAN@example.com"}`,
+	}
+	_, err := f.svc.Start(ownerCtx(), "good", "100")
+	require.NoError(t, err)
+	require.NoError(t, f.svc.RunDue(context.Background()))
+	assert.Equal(t, mbimport.Done, f.job().State, f.job().LastError)
+
+	require.Len(t, f.shop.customers, 2, "one new customer for the two Moneybird contacts")
+	assert.Equal(t, []string{"customer:here-1:Example Bakery B.V.", "customer:cust-2:J. Voorbeeld"}, f.shop.merges)
+	assert.Equal(t, "here-1", f.store.links["100/customer/33"])
+	assert.Equal(t, "cust-2", f.store.links["100/customer/35"])
+
+	st, err := f.svc.Status(ownerCtx())
+	require.NoError(t, err)
+	assert.Equal(t, mbimport.Summary{Merged: 2, Created: 1}, st.Summary)
+}
+
+func TestRunDue_holds_a_contact_with_only_the_same_company_name(t *testing.T) {
+	f := setUp(t)
+	f.shop.customers = []mbimport.Known{{ID: "here-1", Name: "Example Shop BV"}}
+	// The invoice's contact has no VAT number this time: only the name.
+	f.reader.gets["contacts/30"] = `{"id": 30, "company_name": "example shop b.v.", "city": "Amsterdam"}`
+	f.reader.records["contacts"] = f.reader.records["contacts"][1:]
+	_, err := f.svc.Start(ownerCtx(), "good", "100")
+	require.NoError(t, err)
+	require.NoError(t, f.svc.RunDue(context.Background()))
+
+	assert.Empty(t, f.shop.invoices, "the invoices wait for the decision")
+	assert.Len(t, f.shop.customers, 2, "nothing made for the held contact")
+	st, err := f.svc.Status(ownerCtx())
+	require.NoError(t, err)
+	assert.Equal(t, 1, st.Summary.ToReview)
+	require.Len(t, st.Reviews, 1)
+	assert.Equal(t, "here-1", st.Reviews[0].CandidateID)
+	assert.Equal(t, "Amsterdam", st.Reviews[0].Party.City)
+	assert.Equal(t, 1, st.ReviewCount)
+	assert.Equal(t, "Example Shop BV", st.Candidates[appmb.CandidateKey("customer", "here-1")].Name, "shown side by side")
+	held := 0
+	for _, pr := range st.Problems {
+		if strings.Contains(pr.Message, "same name") {
+			held++
+		}
+	}
+	assert.Equal(t, 2, held, "both invoices name the held contact")
+
+	staff := tenant.WithRole(tenant.WithTenantID(context.Background(), tenantID), tenant.RoleCustomerAdmin)
+	_, err = f.svc.Decide(staff, mbimport.PartyCustomer, "30", mbimport.DecideMerge)
+	assert.ErrorIs(t, err, mbimport.ErrOwnerOnly)
+	_, err = f.svc.Decide(ownerCtx(), mbimport.PartyCustomer, "99", mbimport.DecideMerge)
+	assert.ErrorIs(t, err, mbimport.ErrNotFound)
+
+	rv, err := f.svc.Decide(ownerCtx(), mbimport.PartyCustomer, "30", mbimport.DecideMerge)
+	require.NoError(t, err)
+	assert.Equal(t, mbimport.DecideMerge, rv.Decision)
+	assert.Equal(t, []string{"customer:here-1:example shop b.v."}, f.shop.merges)
+	assert.Equal(t, "here-1", f.store.links["100/customer/30"])
+	_, err = f.svc.Decide(ownerCtx(), mbimport.PartyCustomer, "30", mbimport.DecideCreate)
+	assert.ErrorIs(t, err, mbimport.ErrReviewDecided)
+	assert.Contains(t, f.outbox.subjects, "integrations.moneybird_import.contact_decided")
+	for _, pl := range f.outbox.payloads {
+		assert.NotContains(t, pl, "example shop", "no contact data in events")
+	}
+
+	// Run again: the waiting invoices come in for the merged customer.
+	_, err = f.svc.Start(ownerCtx(), "good", "100")
+	require.NoError(t, err)
+	require.NoError(t, f.svc.RunDue(context.Background()))
+	require.Len(t, f.shop.invoices, 2)
+	assert.Equal(t, "here-1", *f.shop.invoices[0].CustomerID)
+	st, err = f.svc.Status(ownerCtx())
+	require.NoError(t, err)
+	assert.Equal(t, 0, st.Summary.ToReview)
+}
+
+func TestDecide_create_adds_the_contact_as_new(t *testing.T) {
+	f := setUp(t)
+	f.shop.suppliers = []mbimport.Known{{ID: "sup-here", Name: "Beispiel"}}
+	f.reader.gets["contacts/31"] = `{"id": 31, "company_name": "Beispiel GmbH"}`
+	f.reader.records["contacts"] = nil
+	_, err := f.svc.Start(ownerCtx(), "good", "100")
+	require.NoError(t, err)
+	require.NoError(t, f.svc.RunDue(context.Background()))
+	assert.Empty(t, f.shop.purchases)
+
+	_, err = f.svc.Decide(ownerCtx(), mbimport.PartySupplier, "31", "maybe")
+	assert.ErrorIs(t, err, mbimport.ErrBadDecision)
+	_, err = f.svc.Decide(ownerCtx(), mbimport.PartySupplier, "31", mbimport.DecideCreate)
+	require.NoError(t, err)
+	assert.Empty(t, f.shop.merges)
+	require.Len(t, f.shop.suppliers, 2)
+	assert.Equal(t, "sup-2", f.store.links["100/supplier/31"])
 }

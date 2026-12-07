@@ -48,7 +48,19 @@ type Status struct {
 	Problems []mbimport.Problem
 	// ProblemCount is every problem, Problems the first of them.
 	ProblemCount int
+	// Summary counts what the administration's contacts became.
+	Summary mbimport.Summary
+	// Reviews are the first contacts waiting for the owner's decision,
+	// ReviewCount all of them.
+	Reviews     []mbimport.Review
+	ReviewCount int
+	// Candidates are the records here the reviews were held against, by
+	// kind and id.
+	Candidates map[string]mbimport.Known
 }
+
+// CandidateKey is how Status.Candidates is keyed.
+func CandidateKey(kind, id string) string { return kind + "/" + id }
 
 const listedProblems = 200
 
@@ -150,10 +162,19 @@ func (s *Service) Status(ctx context.Context) (*Status, error) {
 			return err
 		}
 		out.Job = j
-		out.Problems, out.ProblemCount, err = s.d.Store.Problems(ctx, j.ID, listedProblems)
+		if out.Problems, out.ProblemCount, err = s.d.Store.Problems(ctx, j.ID, listedProblems); err != nil {
+			return err
+		}
+		if out.Summary, err = s.d.Store.Summary(ctx, j.AdministrationID); err != nil {
+			return err
+		}
+		out.Reviews, out.ReviewCount, err = s.d.Store.PendingReviews(ctx, j.AdministrationID, listedProblems)
 		return err
 	})
 	if err != nil {
+		return nil, fmt.Errorf("getMoneybirdImport: %w", err)
+	}
+	if out.Candidates, err = s.candidates(ctx, out.Reviews); err != nil {
 		return nil, fmt.Errorf("getMoneybirdImport: %w", err)
 	}
 	return &out, nil
@@ -224,6 +245,73 @@ func (s *Service) Resume(ctx context.Context, apiToken string) (*mbimport.Job, e
 		return nil, fmt.Errorf("resumeMoneybirdImport: %w", err)
 	}
 	return out, nil
+}
+
+// candidates reads the records the reviews were held against.
+func (s *Service) candidates(ctx context.Context, reviews []mbimport.Review) (map[string]mbimport.Known, error) {
+	out := map[string]mbimport.Known{}
+	read := map[string]func(context.Context) ([]mbimport.Known, error){
+		mbimport.PartyCustomer: s.d.Targets.Customers, mbimport.PartySupplier: s.d.Targets.Suppliers}
+	for kind, list := range read {
+		need := false
+		for _, rv := range reviews {
+			need = need || rv.Kind == kind
+		}
+		if !need {
+			continue
+		}
+		known, err := list(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, k := range known {
+			out[CandidateKey(kind, k.ID)] = k
+		}
+	}
+	return out, nil
+}
+
+// Decide carries out the owner's choice for a contact held for review:
+// merged into the record it was held against, or added new. Documents
+// that wait for it come in when the import runs again.
+func (s *Service) Decide(ctx context.Context, kind string, source mbimport.ID, d mbimport.Decision) (*mbimport.Review, error) {
+	if err := ownerOnly(ctx); err != nil {
+		return nil, err
+	}
+	if !mbimport.ValidPartyKind(kind) {
+		return nil, mbimport.ErrNotFound
+	}
+	in := func(ctx context.Context, f func(ctx context.Context) error) error { return tenant.WithTenant(ctx, s.d.DB, f) }
+	var admin string
+	var rv *mbimport.Review
+	err := in(ctx, func(ctx context.Context) error {
+		j, err := s.d.Store.Latest(ctx)
+		if err != nil {
+			return err
+		}
+		admin = j.AdministrationID
+		if rv, err = s.d.Store.Review(ctx, admin, kind, source); err != nil {
+			return err
+		}
+		return rv.Decide(d, s.d.Now().UTC())
+	})
+	if err != nil {
+		return nil, fmt.Errorf("decideMoneybirdContact: %w", err)
+	}
+	if _, err := carryOut(ctx, s.d.Targets, s.d.Store, in, admin, *rv); err != nil {
+		return nil, fmt.Errorf("decideMoneybirdContact: %w", err)
+	}
+	err = in(ctx, func(ctx context.Context) error {
+		if err := s.d.Store.SaveReview(ctx, admin, *rv); err != nil {
+			return err
+		}
+		return eventrecord.Record(ctx, s.d.Outbox, events.MoneybirdImportContactDecided, string(rv.SourceID),
+			eventrecord.Data{"kind": rv.Kind, "decision": string(rv.Decision)})
+	})
+	if err != nil {
+		return nil, fmt.Errorf("decideMoneybirdContact: %w", err)
+	}
+	return rv, nil
 }
 
 // progressData is what an event says of an import: counts only, never a

@@ -121,7 +121,7 @@ func TestMatchVATCode(t *testing.T) {
 	assert.False(t, ok)
 }
 
-func TestPartyOf_and_SameAs(t *testing.T) {
+func TestPartyOf_and_Match(t *testing.T) {
 	company, vatNo, inv := "Example Shop B.V.", "nl123456782b01", "billing@example.com, other@example.com"
 	p := mbimport.PartyOf(mbimport.Contact{CompanyName: &company, TaxNumber: &vatNo, SendInvoicesToEmail: &inv})
 	assert.Equal(t, "Example Shop B.V.", p.Name())
@@ -132,14 +132,14 @@ func TestPartyOf_and_SameAs(t *testing.T) {
 		{ID: "c1", Email: "billing@example.com"},
 		{ID: "c2", VATNumber: "NL 1234.56782 B01"},
 	}
-	id, ok := p.SameAs(known)
+	m, ok := p.Match(known)
 	assert.True(t, ok)
-	assert.Equal(t, "c2", id, "the VAT number before the email")
+	assert.Equal(t, "c2", m.ID, "the VAT number before the email")
 
 	first, last := "Jan", "Voorbeeld"
 	person := mbimport.PartyOf(mbimport.Contact{Firstname: &first, Lastname: &last})
 	assert.Equal(t, "Jan Voorbeeld", person.Name())
-	_, ok = person.SameAs(known)
+	_, ok = person.Match(known)
 	assert.False(t, ok, "nothing to compare by")
 }
 

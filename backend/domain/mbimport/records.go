@@ -108,6 +108,7 @@ type Contact struct {
 	CustomerID          *string `json:"customer_id"`
 	TaxNumber           *string `json:"tax_number"`
 	ChamberOfCommerce   *string `json:"chamber_of_commerce"`
+	SepaIBAN            *string `json:"sepa_iban"`
 }
 
 // Detail is a line of an invoice or purchase document.

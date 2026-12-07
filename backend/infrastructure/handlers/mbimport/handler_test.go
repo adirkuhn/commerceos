@@ -29,9 +29,24 @@ import (
 const secret = "test-secret"
 
 type fake struct {
-	job   *mbimport.Job
-	token string
-	err   error
+	job     *mbimport.Job
+	token   string
+	err     error
+	decided string
+	reviews []mbimport.Review
+	known   map[string]mbimport.Known
+	summary mbimport.Summary
+}
+
+func (f *fake) Decide(_ context.Context, kind string, source mbimport.ID, d mbimport.Decision) (*mbimport.Review, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	f.decided = kind + "/" + string(source) + "/" + string(d)
+	now := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	rv := mbimport.NewReview(kind, source, "0b6c2a52-6b0c-4a63-9d1f-0c7f6b3d8a22", mbimport.Party{}, now)
+	_ = rv.Decide(d, now)
+	return &rv, nil
 }
 
 func job() *mbimport.Job {
@@ -54,7 +69,8 @@ func (f *fake) Status(context.Context) (*appmb.Status, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
-	return &appmb.Status{Job: f.job, ProblemCount: 1, Problems: []mbimport.Problem{{Step: "ledger_accounts", SourceID: "7", Message: "the record could not be read", At: f.job.CreatedAt}}}, nil
+	return &appmb.Status{Job: f.job, ProblemCount: 1, Problems: []mbimport.Problem{{Step: "ledger_accounts", SourceID: "7", Message: "the record could not be read", At: f.job.CreatedAt}},
+		Summary: f.summary, Reviews: f.reviews, ReviewCount: len(f.reviews), Candidates: f.known}, nil
 }
 func (f *fake) Cancel(context.Context) (*mbimport.Job, error) { return f.job, f.err }
 func (f *fake) Resume(_ context.Context, token string) (*mbimport.Job, error) {
@@ -143,4 +159,32 @@ func TestCancel_and_resume(t *testing.T) {
 func TestStaff_cannot_see_the_import(t *testing.T) {
 	w := do(t, &fake{job: job()}, http.MethodGet, "/api/v1/moneybird-import", "", middleware.RoleCustomerUser)
 	assert.Equal(t, http.StatusForbidden, w.Code)
+}
+
+func TestStatus_shows_the_summary_and_the_contacts_to_review(t *testing.T) {
+	cand := "0b6c2a52-6b0c-4a63-9d1f-0c7f6b3d8a22"
+	f := &fake{job: job(), summary: mbimport.Summary{Merged: 3, Created: 5, ToReview: 1},
+		reviews: []mbimport.Review{mbimport.NewReview("customer", "30", cand,
+			mbimport.Party{CompanyName: "Example Bakery B.V.", City: "Amsterdam"}, time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC))},
+		known: map[string]mbimport.Known{appmb.CandidateKey("customer", cand): {ID: cand, Name: "Example Bakery BV", City: "Utrecht"}}}
+	w := do(t, f, http.MethodGet, "/api/v1/moneybird-import", "", middleware.RoleCustomerOwner)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"summary":{"created":5,"merged":3,"to_review":1}`)
+	assert.Contains(t, w.Body.String(), `"review_count":1`)
+	assert.Contains(t, w.Body.String(), `"name":"Example Bakery B.V."`)
+	assert.Contains(t, w.Body.String(), `"city":"Utrecht"`, "the record here, side by side")
+}
+
+func TestDecide(t *testing.T) {
+	f := &fake{job: job()}
+	w := do(t, f, http.MethodPost, "/api/v1/moneybird-import/reviews/customer/30/decision", `{"decision":"merge"}`, middleware.RoleCustomerOwner)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "customer/30/merge", f.decided)
+	assert.Contains(t, w.Body.String(), `"decision":"merge"`)
+
+	for err, status := range map[error]int{mbimport.ErrReviewDecided: http.StatusConflict, mbimport.ErrOwnerOnly: http.StatusForbidden,
+		mbimport.ErrNotFound: http.StatusNotFound} {
+		w = do(t, &fake{err: err}, http.MethodPost, "/api/v1/moneybird-import/reviews/supplier/31/decision", `{"decision":"create"}`, middleware.RoleCustomerOwner)
+		assert.Equal(t, status, w.Code, err.Error())
+	}
 }

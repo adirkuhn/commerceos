@@ -8,6 +8,7 @@ import (
 	"compress/flate"
 	"encoding/base64"
 	"fmt"
+	"net/http"
 	"net/url"
 	"path"
 	"strings"
@@ -15,8 +16,63 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/gin-gonic/gin"
+	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for MoneybirdContactDecisionDecision.
+const (
+	MoneybirdContactDecisionDecisionCreate MoneybirdContactDecisionDecision = "create"
+	MoneybirdContactDecisionDecisionMerge  MoneybirdContactDecisionDecision = "merge"
+)
+
+// Valid indicates whether the value is a known member of the MoneybirdContactDecisionDecision enum.
+func (e MoneybirdContactDecisionDecision) Valid() bool {
+	switch e {
+	case MoneybirdContactDecisionDecisionCreate:
+		return true
+	case MoneybirdContactDecisionDecisionMerge:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MoneybirdContactReviewDecision.
+const (
+	MoneybirdContactReviewDecisionCreate MoneybirdContactReviewDecision = "create"
+	MoneybirdContactReviewDecisionMerge  MoneybirdContactReviewDecision = "merge"
+)
+
+// Valid indicates whether the value is a known member of the MoneybirdContactReviewDecision enum.
+func (e MoneybirdContactReviewDecision) Valid() bool {
+	switch e {
+	case MoneybirdContactReviewDecisionCreate:
+		return true
+	case MoneybirdContactReviewDecisionMerge:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MoneybirdContactReviewKind.
+const (
+	MoneybirdContactReviewKindCustomer MoneybirdContactReviewKind = "customer"
+	MoneybirdContactReviewKindSupplier MoneybirdContactReviewKind = "supplier"
+)
+
+// Valid indicates whether the value is a known member of the MoneybirdContactReviewKind enum.
+func (e MoneybirdContactReviewKind) Valid() bool {
+	switch e {
+	case MoneybirdContactReviewKindCustomer:
+		return true
+	case MoneybirdContactReviewKindSupplier:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for MoneybirdImportState.
 const (
@@ -84,6 +140,24 @@ func (e MoneybirdImportStepKind) Valid() bool {
 	}
 }
 
+// Defines values for DecideMoneybirdContactParamsKind.
+const (
+	DecideMoneybirdContactParamsKindCustomer DecideMoneybirdContactParamsKind = "customer"
+	DecideMoneybirdContactParamsKindSupplier DecideMoneybirdContactParamsKind = "supplier"
+)
+
+// Valid indicates whether the value is a known member of the DecideMoneybirdContactParamsKind enum.
+func (e DecideMoneybirdContactParamsKind) Valid() bool {
+	switch e {
+	case DecideMoneybirdContactParamsKindCustomer:
+		return true
+	case DecideMoneybirdContactParamsKindSupplier:
+		return true
+	default:
+		return false
+	}
+}
+
 // ErrorResponse defines model for ErrorResponse.
 type ErrorResponse struct {
 	Data  interface{} `json:"data,omitempty"`
@@ -106,6 +180,54 @@ type MoneybirdAdministrationsResponse struct {
 	Data []MoneybirdAdministration `json:"data"`
 }
 
+// MoneybirdContactDecision defines model for MoneybirdContactDecision.
+type MoneybirdContactDecision struct {
+	Decision MoneybirdContactDecisionDecision `json:"decision"`
+}
+
+// MoneybirdContactDecisionDecision defines model for MoneybirdContactDecision.Decision.
+type MoneybirdContactDecisionDecision string
+
+// MoneybirdContactParty defines model for MoneybirdContactParty.
+type MoneybirdContactParty struct {
+	City       string `json:"city"`
+	Country    string `json:"country"`
+	Email      string `json:"email"`
+	KvkNumber  string `json:"kvk_number"`
+	Name       string `json:"name"`
+	Phone      string `json:"phone"`
+	PostalCode string `json:"postal_code"`
+	Street     string `json:"street"`
+	VatNumber  string `json:"vat_number"`
+}
+
+// MoneybirdContactReview defines model for MoneybirdContactReview.
+type MoneybirdContactReview struct {
+	// Candidate The record here, side by side with the contact; null when it was deleted since.
+	Candidate *MoneybirdContactParty `json:"candidate"`
+
+	// CandidateId The customer or supplier here with the same name.
+	CandidateId openapi_types.UUID              `json:"candidate_id"`
+	Contact     MoneybirdContactParty           `json:"contact"`
+	CreatedAt   time.Time                       `json:"created_at"`
+	Decision    *MoneybirdContactReviewDecision `json:"decision"`
+	Kind        MoneybirdContactReviewKind      `json:"kind"`
+
+	// SourceId The contact's id in Moneybird.
+	SourceId string `json:"source_id"`
+}
+
+// MoneybirdContactReviewDecision defines model for MoneybirdContactReview.Decision.
+type MoneybirdContactReviewDecision string
+
+// MoneybirdContactReviewKind defines model for MoneybirdContactReview.Kind.
+type MoneybirdContactReviewKind string
+
+// MoneybirdContactReviewResponse defines model for MoneybirdContactReviewResponse.
+type MoneybirdContactReviewResponse struct {
+	Data MoneybirdContactReview `json:"data"`
+}
+
 // MoneybirdImport defines model for MoneybirdImport.
 type MoneybirdImport struct {
 	AdministrationId   string    `json:"administration_id"`
@@ -122,11 +244,18 @@ type MoneybirdImport struct {
 	// ProblemCount Every problem; problems lists the first 200.
 	ProblemCount int                      `json:"problem_count"`
 	Problems     []MoneybirdImportProblem `json:"problems"`
-	State        MoneybirdImportState     `json:"state"`
+	ReviewCount  int                      `json:"review_count"`
+
+	// Reviews Contacts waiting for the owner's decision; the first 200.
+	Reviews []MoneybirdContactReview `json:"reviews"`
+	State   MoneybirdImportState     `json:"state"`
 
 	// Step Index of the step under way in steps.
 	Step  int                   `json:"step"`
 	Steps []MoneybirdImportStep `json:"steps"`
+
+	// Summary What the administration's contacts became.
+	Summary MoneybirdImportSummary `json:"summary"`
 }
 
 // MoneybirdImportState defines model for MoneybirdImport.State.
@@ -163,6 +292,18 @@ type MoneybirdImportStep struct {
 // MoneybirdImportStepKind defines model for MoneybirdImportStep.Kind.
 type MoneybirdImportStepKind string
 
+// MoneybirdImportSummary What the administration's contacts became.
+type MoneybirdImportSummary struct {
+	// Created Added as a new customer or supplier.
+	Created int `json:"created"`
+
+	// Merged Taken in as a customer or supplier already here.
+	Merged int `json:"merged"`
+
+	// ToReview Held until the owner decides.
+	ToReview int `json:"to_review"`
+}
+
 // MoneybirdToken defines model for MoneybirdToken.
 type MoneybirdToken struct {
 	// Token A Moneybird API token; never returned or stored after the import.
@@ -178,6 +319,9 @@ type StartMoneybirdImport struct {
 // Error defines model for Error.
 type Error = ErrorResponse
 
+// DecideMoneybirdContactParamsKind defines parameters for DecideMoneybirdContact.
+type DecideMoneybirdContactParamsKind string
+
 // StartMoneybirdImportJSONRequestBody defines body for StartMoneybirdImport for application/json ContentType.
 type StartMoneybirdImportJSONRequestBody = StartMoneybirdImport
 
@@ -186,6 +330,9 @@ type ListMoneybirdAdministrationsJSONRequestBody = MoneybirdToken
 
 // ResumeMoneybirdImportJSONRequestBody defines body for ResumeMoneybirdImport for application/json ContentType.
 type ResumeMoneybirdImportJSONRequestBody = MoneybirdToken
+
+// DecideMoneybirdContactJSONRequestBody defines body for DecideMoneybirdContact for application/json ContentType.
+type DecideMoneybirdContactJSONRequestBody = MoneybirdContactDecision
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -204,6 +351,9 @@ type ServerInterface interface {
 	// ResumeMoneybirdImport Go on with a stopped or failed import, with the token again (owner only)
 	// (POST /moneybird-import/resume)
 	ResumeMoneybirdImport(c *gin.Context)
+	// DecideMoneybirdContact Merge a held contact into the record it was held against, or add it new (owner only)
+	// (POST /moneybird-import/reviews/{kind}/{source_id}/decision)
+	DecideMoneybirdContact(c *gin.Context, kind DecideMoneybirdContactParamsKind, sourceId string)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -280,6 +430,40 @@ func (siw *ServerInterfaceWrapper) ResumeMoneybirdImport(c *gin.Context) {
 	siw.Handler.ResumeMoneybirdImport(c)
 }
 
+// DecideMoneybirdContact operation middleware
+func (siw *ServerInterfaceWrapper) DecideMoneybirdContact(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "kind" -------------
+	var kind DecideMoneybirdContactParamsKind
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", c.Param("kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter kind: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "source_id" -------------
+	var sourceId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "source_id", c.Param("source_id"), &sourceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter source_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DecideMoneybirdContact(c, kind, sourceId)
+}
+
 // GinServerOptions provides options for the Gin server.
 type GinServerOptions struct {
 	BaseURL      string
@@ -312,6 +496,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/moneybird-import/administrations", wrapper.ListMoneybirdAdministrations)
 	router.POST(options.BaseURL+"/moneybird-import/cancel", wrapper.CancelMoneybirdImport)
 	router.POST(options.BaseURL+"/moneybird-import/resume", wrapper.ResumeMoneybirdImport)
+	router.POST(options.BaseURL+"/moneybird-import/reviews/:kind/:source_id/decision", wrapper.DecideMoneybirdContact)
 }
 
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
@@ -319,30 +504,41 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"9x0uGyqTZbJQtV7cv0oOnw7/DgAA//8=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

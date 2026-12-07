@@ -129,8 +129,13 @@ type Targets interface {
 	VATCodes(ctx context.Context) (codes []vat.Code, home string, err error)
 	Customers(ctx context.Context) ([]mbimport.Known, error)
 	CreateCustomer(ctx context.Context, p mbimport.Party) (string, error)
+	// MergeCustomer fills the customer's empty fields from the contact;
+	// a field already filled here is never changed.
+	MergeCustomer(ctx context.Context, id string, p mbimport.Party) error
 	Suppliers(ctx context.Context) ([]mbimport.Known, error)
 	CreateSupplier(ctx context.Context, p mbimport.Party) (string, error)
+	// MergeSupplier fills the supplier's empty fields from the contact.
+	MergeSupplier(ctx context.Context, id string, p mbimport.Party) error
 	RecordSalesInvoice(ctx context.Context, in SalesInvoice) (string, error)
 	RecordInvoicePayment(ctx context.Context, invoiceID string, p Payment) error
 	RecordPurchase(ctx context.Context, in Purchase) (string, error)

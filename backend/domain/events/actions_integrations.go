@@ -32,6 +32,8 @@ var (
 		"The owner stopped a Moneybird import; its token is forgotten. entity_id is the import. data: state, step, records, problems (counts).")
 	MoneybirdImportFinished = defineAction("integrations.moneybird_import.finished",
 		"A Moneybird import went through every step; its token is forgotten. entity_id is the import. data: state, step, records, problems (counts).")
+	MoneybirdImportContactDecided = defineAction("integrations.moneybird_import.contact_decided",
+		"The owner decided a Moneybird contact held because only its company name matched a customer or supplier here: merged into that one or added new. entity_id is the Moneybird contact id. data: kind (customer|supplier), decision (merge|create). Never the contact's name or details.")
 	MoneybirdImportFailed = defineAction("integrations.moneybird_import.failed",
 		"A Moneybird import stopped after failing too often or its token was refused; the token is forgotten and it can be resumed. entity_id is the import. data: state, step, records, problems (counts).")
 )

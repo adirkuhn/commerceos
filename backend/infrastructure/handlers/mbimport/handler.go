@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -31,6 +32,7 @@ type Service interface {
 	Status(ctx context.Context) (*appmb.Status, error)
 	Cancel(ctx context.Context) (*mbimport.Job, error)
 	Resume(ctx context.Context, token string) (*mbimport.Job, error)
+	Decide(ctx context.Context, kind string, source mbimport.ID, d mbimport.Decision) (*mbimport.Review, error)
 }
 
 type Handler struct{ svc Service }
@@ -64,7 +66,7 @@ func Mount(rg gin.IRouter, h *Handler) {
 	genmb.RegisterHandlers(rg, h)
 }
 
-var conflict = []error{mbimport.ErrRunning, mbimport.ErrNotResumable, mbimport.ErrNotCancellable}
+var conflict = []error{mbimport.ErrRunning, mbimport.ErrNotResumable, mbimport.ErrNotCancellable, mbimport.ErrReviewDecided}
 
 func fail(c *gin.Context, err error) {
 	var coded *errs.Coded
@@ -91,12 +93,37 @@ func fail(c *gin.Context, err error) {
 	}
 }
 
+func partyOf(p mbimport.Party) genmb.MoneybirdContactParty {
+	return genmb.MoneybirdContactParty{Name: p.Name(), Email: p.Email, Phone: p.Phone, VatNumber: p.VATNumber, KvkNumber: p.KVKNumber,
+		Street: strings.TrimSpace(p.Street + " " + p.Street2), PostalCode: p.PostalCode, City: p.City, Country: p.Country}
+}
+
+func knownOf(k mbimport.Known) genmb.MoneybirdContactParty {
+	return genmb.MoneybirdContactParty{Name: k.Name, Email: k.Email, Phone: k.Phone, VatNumber: k.VATNumber, KvkNumber: k.KVKNumber,
+		PostalCode: k.PostalCode, City: k.City}
+}
+
+func toReview(rv mbimport.Review, candidates map[string]mbimport.Known) genmb.MoneybirdContactReview {
+	id, _ := uuid.Parse(rv.CandidateID)
+	out := genmb.MoneybirdContactReview{Kind: genmb.MoneybirdContactReviewKind(rv.Kind), SourceId: string(rv.SourceID), CandidateId: id,
+		Contact: partyOf(rv.Party), CreatedAt: rv.CreatedAt}
+	if k, ok := candidates[appmb.CandidateKey(rv.Kind, rv.CandidateID)]; ok {
+		c := knownOf(k)
+		out.Candidate = &c
+	}
+	if !rv.Pending() {
+		d := genmb.MoneybirdContactReviewDecision(rv.Decision)
+		out.Decision = &d
+	}
+	return out
+}
+
 func toImport(j *mbimport.Job, problems []mbimport.Problem, count int) genmb.MoneybirdImport {
 	id, _ := uuid.Parse(j.ID)
 	out := genmb.MoneybirdImport{Id: id, AdministrationId: j.AdministrationID, AdministrationName: j.AdministrationName,
 		State: genmb.MoneybirdImportState(j.State), Step: j.Step, Failures: j.Failures, LastError: j.LastError,
 		NextRunAt: j.NextRunAt, CreatedAt: j.CreatedAt, FinishedAt: j.FinishedAt, ProblemCount: count,
-		Steps: []genmb.MoneybirdImportStep{}, Problems: []genmb.MoneybirdImportProblem{}}
+		Steps: []genmb.MoneybirdImportStep{}, Problems: []genmb.MoneybirdImportProblem{}, Reviews: []genmb.MoneybirdContactReview{}}
 	for _, p := range j.Progress {
 		out.Steps = append(out.Steps, genmb.MoneybirdImportStep{Kind: genmb.MoneybirdImportStepKind(p.Kind), Total: p.Total, Done: p.Done, Failed: p.Failed})
 	}
@@ -112,7 +139,27 @@ func (h *Handler) GetMoneybirdImport(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, genmb.MoneybirdImportResponse{Data: toImport(st.Job, st.Problems, st.ProblemCount)})
+	out := toImport(st.Job, st.Problems, st.ProblemCount)
+	out.Summary = genmb.MoneybirdImportSummary{Merged: st.Summary.Merged, Created: st.Summary.Created, ToReview: st.Summary.ToReview}
+	out.ReviewCount = st.ReviewCount
+	for _, rv := range st.Reviews {
+		out.Reviews = append(out.Reviews, toReview(rv, st.Candidates))
+	}
+	c.JSON(http.StatusOK, genmb.MoneybirdImportResponse{Data: out})
+}
+
+func (h *Handler) DecideMoneybirdContact(c *gin.Context, kind genmb.DecideMoneybirdContactParamsKind, sourceID string) {
+	var in genmb.MoneybirdContactDecision
+	if err := c.ShouldBindJSON(&in); err != nil {
+		middleware.FailErr(c, http.StatusBadRequest, "BAD_REQUEST", err)
+		return
+	}
+	rv, err := h.svc.Decide(c.Request.Context(), string(kind), mbimport.ID(sourceID), mbimport.Decision(in.Decision))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, genmb.MoneybirdContactReviewResponse{Data: toReview(*rv, nil)})
 }
 
 func (h *Handler) StartMoneybirdImport(c *gin.Context) {
