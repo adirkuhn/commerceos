@@ -150,11 +150,20 @@ paths:
   /posting-catch-up:
     post:
       operationId: requestPostingCatchUp
-      summary: Post every document that is not posted yet, in the background
+      summary: Post the documents that changed since they were last looked at, in the background
       description: >
-        Also reverses postings of documents that no longer post. Runs by
-        itself once a day too. 409 CHART_NOT_SET_UP before the chart of
-        accounts is set up.
+        Looks at documents never posted, changed since they were last
+        looked at, or with a posting problem, and reverses postings of
+        documents that no longer post. With full=true every document is
+        looked at again. Runs by itself once a day too (in full on
+        Sundays). 409 CHART_NOT_SET_UP before the chart of accounts is set
+        up.
+      parameters:
+        - name: full
+          in: query
+          required: false
+          schema: { type: boolean }
+          description: Look at every document again, not only those changed.
       responses:
         default: { $ref: '#/components/responses/Error' }
         '202': { description: asked }

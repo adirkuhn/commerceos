@@ -49,11 +49,11 @@ export function JournalList({ token, accounts, currency, canPost, onTab, onOpen 
   const [adding, setAdding] = useState(false)
   const [catchUp, setCatchUp] = useState<'' | 'asking' | 'asked'>('')
 
-  async function askCatchUp() {
+  async function askCatchUp(full: boolean) {
     setCatchUp('asking')
     setError('')
     try {
-      await requestPostingCatchUp(token)
+      await requestPostingCatchUp(token, full)
       setCatchUp('asked')
     } catch (e) {
       setCatchUp('')
@@ -80,9 +80,15 @@ export function JournalList({ token, accounts, currency, canPost, onTab, onOpen 
       )}
       <BooksHeader tab="journal" onTab={onTab}>
         {canPost && (
-          <button type="button" onClick={() => void askCatchUp()} disabled={catchUp !== ''} className={secondary}
+          <button type="button" onClick={() => void askCatchUp(false)} disabled={catchUp !== ''} className={secondary}
             title={t('posting.catchUpHint')}>
             <RefreshCw size={13} /> {t('posting.catchUp')}
+          </button>
+        )}
+        {canPost && (
+          <button type="button" onClick={() => void askCatchUp(true)} disabled={catchUp !== ''} className={secondary}
+            title={t('posting.catchUpAllHint')}>
+            {t('posting.catchUpAll')}
           </button>
         )}
         {canPost && <button type="button" onClick={() => setAdding(true)} className={primary}><Plus size={13} /> {t('list.new')}</button>}

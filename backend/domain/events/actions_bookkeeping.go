@@ -27,7 +27,7 @@ var (
 	LedgerRoleAssigned = defineAction("bookkeeping.ledger_role.assigned",
 		"A shop gave one of the uses the books rely on (debtors, VAT to pay, stock, ...) to another ledger account; entity_id is the account (data: role, previous_account_id when it moved).")
 	PostingCatchUpRequested = defineAction("bookkeeping.posting.catch_up_requested",
-		"The shop asked for every document to be posted that was not yet; entity_id is the tenant.")
+		"The shop asked for the documents not posted yet, or changed since they were last looked at, to be posted -- every document when full; entity_id is the tenant (data: full).")
 	VATReturnFiled = defineAction("bookkeeping.vat_return.filed",
 		"A shop marked a VAT return filed and its period locked; entity_id is the VAT period (data: start_date, end_date, payable_euros).")
 	VATCorrectionFiled = defineAction("bookkeeping.vat_correction.filed",

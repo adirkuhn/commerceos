@@ -19,7 +19,7 @@ type Posting interface {
 	Status(ctx context.Context) (apposting.Status, error)
 	Problems(ctx context.Context) ([]apposting.Problem, error)
 	Retry(ctx context.Context, problemID string) (*apposting.Problem, error)
-	RequestCatchUp(ctx context.Context) error
+	RequestCatchUp(ctx context.Context, full bool) error
 }
 
 // NewPostingService wires application/posting to its repositories; the
@@ -84,8 +84,8 @@ func (h *Handler) RetryPostingProblem(c *gin.Context, id string) {
 	c.JSON(http.StatusOK, out)
 }
 
-func (h *Handler) RequestPostingCatchUp(c *gin.Context) {
-	if err := h.posting.RequestCatchUp(c.Request.Context()); err != nil {
+func (h *Handler) RequestPostingCatchUp(c *gin.Context, params genjournal.RequestPostingCatchUpParams) {
+	if err := h.posting.RequestCatchUp(c.Request.Context(), params.Full != nil && *params.Full); err != nil {
 		fail(c, err)
 		return
 	}

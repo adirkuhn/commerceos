@@ -16,7 +16,7 @@ import (
 // journalPoster is application/posting.Service (ISP).
 type journalPoster interface {
 	Sync(ctx context.Context, t posting.SourceType, id string) error
-	SyncAll(ctx context.Context, unposted bool, types ...posting.SourceType) (int, error)
+	SyncAll(ctx context.Context, changed bool, types ...posting.SourceType) (int, error)
 }
 
 // postingWork is what one event asks of the poster: documents to sync,
@@ -24,10 +24,11 @@ type journalPoster interface {
 type postingWork struct {
 	docs []postingDoc
 	// sweep, when set, syncs every document of these kinds (all kinds when
-	// empty and all is true).
-	sweep    []posting.SourceType
-	all      bool
-	unposted bool
+	// empty and all is true); changed narrows it to the documents changed
+	// since they were last looked at.
+	sweep   []posting.SourceType
+	all     bool
+	changed bool
 }
 
 type postingDoc struct {
@@ -64,10 +65,17 @@ func syncDataTransaction(e events.EntityAction) postingWork {
 }
 
 func sweepUnpostedTransactions(events.EntityAction) postingWork {
-	return postingWork{sweep: []posting.SourceType{posting.BankTransaction}, unposted: true}
+	return postingWork{sweep: []posting.SourceType{posting.BankTransaction}, changed: true}
 }
 
 func sweepEverything(events.EntityAction) postingWork { return postingWork{all: true} }
+
+// sweepCatchUp syncs the documents changed since they were last looked
+// at, or every document when the shop asked for a full catch-up.
+func sweepCatchUp(e events.EntityAction) postingWork {
+	full, _ := e.Data["full"].(bool)
+	return postingWork{all: true, changed: !full}
+}
 
 // sweepAssets posts every fixed asset entry again: an asset's change
 // can move any of its months.
@@ -89,7 +97,7 @@ func syncReposted(e events.EntityAction) postingWork {
 
 // sweepStockDays posts the days whose stock moved since they were posted.
 func sweepStockDays(events.EntityAction) postingWork {
-	return postingWork{sweep: []posting.SourceType{posting.StockDay}, unposted: true}
+	return postingWork{sweep: []posting.SourceType{posting.StockDay}, changed: true}
 }
 
 // JournalPostingRoutes are the events that post documents to the journal.
@@ -110,7 +118,7 @@ var JournalPostingRoutes = map[string]postingRoute{
 	events.AssetUpdated.Subject:                sweepAssets,
 	events.AssetDeleted.Subject:                sweepAssets,
 	events.AssetDisposed.Subject:               sweepAssets,
-	events.AssetRestored.Subject:         sweepAssets,
+	events.AssetRestored.Subject:               sweepAssets,
 	events.AssetAccountsSetUp.Subject:          sweepAssets,
 	events.IncomingPaymentRecorded.Subject:     syncPayment(posting.IncomingPayment),
 	events.IncomingPaymentDeleted.Subject:      syncPayment(posting.IncomingPayment),
@@ -124,7 +132,7 @@ var JournalPostingRoutes = map[string]postingRoute{
 	events.BankImportDeleted.Subject:           sweepUnpostedTransactions,
 	events.BankConnectionSynced.Subject:        sweepUnpostedTransactions,
 	events.ChartSetUp.Subject:                  sweepEverything,
-	events.PostingCatchUpRequested.Subject:     sweepEverything,
+	events.PostingCatchUpRequested.Subject:     sweepCatchUp,
 	// A stock movement carries no day, so the days moved since their entry
 	// post again; cost frozen on a sale later is caught by the daily run.
 	events.InventoryStockChanged{}.EventName(): sweepStockDays,
@@ -195,7 +203,7 @@ func (c *JournalPostingConsumer) run(ctx context.Context, w postingWork) error {
 		}
 	}
 	if w.all || len(w.sweep) > 0 {
-		if n, err := c.poster.SyncAll(ctx, w.unposted, w.sweep...); err != nil {
+		if n, err := c.poster.SyncAll(ctx, w.changed, w.sweep...); err != nil {
 			return err
 		} else if n > 0 {
 			log.Printf("%s: %d documents could not be posted; see the shop's posting problems", c.name, n)

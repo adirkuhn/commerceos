@@ -41,22 +41,37 @@ func (r *PostingRepo) Lock(ctx context.Context, t posting.SourceType, id string)
 }
 
 // postable is, per kind, the documents that should be posted, oldest
-// first: table alias d.
-var postable = map[posting.SourceType]struct{ from, where, order string }{
-	posting.SalesInvoice:     {"invoices d", "d.status = 'issued'", "d.issue_date, d.created_at, d.id"},
-	posting.IncomingDocument: {"incoming_documents d", "d.status = 'booked' AND d.kind IN ('purchase_invoice', 'receipt')", "d.document_date, d.created_at, d.id"},
-	posting.InvoicePayment:   {"invoice_payments d", "d.bank_transaction_id IS NULL", "d.paid_on, d.created_at, d.id"},
-	posting.IncomingPayment:  {"incoming_document_payments d", "d.bank_transaction_id IS NULL", "d.paid_on, d.created_at, d.id"},
-	posting.BankTransaction:  {"bank_transactions d", "TRUE", "d.booking_date, d.created_at, d.id"},
-	posting.FixedAsset:       {"fixed_assets d", "d.deleted_at IS NULL AND d.incoming_document_id IS NOT NULL", "d.purchase_date, d.created_at, d.id"},
-	posting.AssetDisposal:    {"fixed_assets d", "d.deleted_at IS NULL AND d.disposed_on IS NOT NULL", "d.disposed_on, d.created_at, d.id"},
+// first: table alias d. touched is when the document, or what its entry
+// is made from, last changed: a catch-up of changed documents looks at
+// those touched after their last check.
+var postable = map[posting.SourceType]struct{ from, where, order, touched string }{
+	posting.SalesInvoice:     {"invoices d", "d.status = 'issued'", "d.issue_date, d.created_at, d.id", "d.updated_at"},
+	posting.IncomingDocument: {"incoming_documents d", "d.status = 'booked' AND d.kind IN ('purchase_invoice', 'receipt')", "d.document_date, d.created_at, d.id", "d.updated_at"},
+	// A payment clears what is left of its document at the document's
+	// rate: the document's change, and its other payments, move it.
+	posting.InvoicePayment: {"invoice_payments d", "d.bank_transaction_id IS NULL", "d.paid_on, d.created_at, d.id",
+		`GREATEST(d.created_at, (SELECT i.updated_at FROM invoices i WHERE i.id = d.invoice_id),
+			(SELECT max(o.created_at) FROM invoice_payments o WHERE o.invoice_id = d.invoice_id))`},
+	posting.IncomingPayment: {"incoming_document_payments d", "d.bank_transaction_id IS NULL", "d.paid_on, d.created_at, d.id",
+		`GREATEST(d.created_at, (SELECT i.updated_at FROM incoming_documents i WHERE i.id = d.document_id),
+			(SELECT max(o.created_at) FROM incoming_document_payments o WHERE o.document_id = d.document_id))`},
+	// A transaction is made from its matches and allocations, and the
+	// documents those pay.
+	posting.BankTransaction: {"bank_transactions d", "TRUE", "d.booking_date, d.created_at, d.id",
+		`GREATEST(d.updated_at,
+			(SELECT max(a.created_at) FROM bank_allocations a WHERE a.transaction_id = d.id),
+			(SELECT max(GREATEST(p.created_at, i.updated_at)) FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id WHERE p.bank_transaction_id = d.id),
+			(SELECT max(GREATEST(p.created_at, i.updated_at)) FROM incoming_document_payments p JOIN incoming_documents i ON i.id = p.document_id
+				WHERE p.bank_transaction_id = d.id))`},
+	posting.FixedAsset:    {"fixed_assets d", "d.deleted_at IS NULL AND d.incoming_document_id IS NOT NULL", "d.purchase_date, d.created_at, d.id", "d.updated_at"},
+	posting.AssetDisposal: {"fixed_assets d", "d.deleted_at IS NULL AND d.disposed_on IS NOT NULL", "d.disposed_on, d.created_at, d.id", "d.updated_at"},
 	// The months recorded so far; the posting service records those that
 	// came due (FixedAssetRepo.DueMonthIDs) and asks that instead.
-	posting.AssetDepreciation: {"fixed_asset_months d JOIN fixed_assets a ON a.id = d.asset_id", "a.deleted_at IS NULL", "d.month, d.id"},
+	posting.AssetDepreciation: {"fixed_asset_months d JOIN fixed_assets a ON a.id = d.asset_id", "a.deleted_at IS NULL", "d.month, d.id", "a.updated_at"},
 }
 
 // stockDays are the days with stock movements since the shop keeps stock
-// in the books, as posting.DayID; unposted narrows to days never posted or
+// in the books, as posting.DayID; changed narrows to days never posted or
 // moved since their latest entry.
 const stockDays = `SELECT to_char(m.day, 'YYYYMMDD') || '-0000-0000-0000-000000000000' FROM (
 	SELECT (m.occurred_at AT TIME ZONE 'UTC')::date AS day, max(m.created_at) AS moved
@@ -64,15 +79,17 @@ const stockDays = `SELECT to_char(m.day, 'YYYYMMDD') || '-0000-0000-0000-0000000
 	WHERE s.stock_from IS NOT NULL AND m.occurred_at >= s.stock_from AND m.type NOT IN ('transfer_in', 'transfer_out')
 	GROUP BY 1) m`
 
-func (r *PostingRepo) stockDayIDs(ctx context.Context, unposted bool) ([]string, error) {
+func (r *PostingRepo) stockDayIDs(ctx context.Context, changed bool) ([]string, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {
 		return nil, err
 	}
 	q := stockDays
-	if unposted {
+	if changed {
 		q += ` WHERE NOT EXISTS (SELECT 1 FROM journal_entries j WHERE j.source_type = 'stock_day'
-			AND j.source_id = (to_char(m.day, 'YYYYMMDD') || '-0000-0000-0000-000000000000')::uuid AND j.created_at >= m.moved)`
+			AND j.source_id = (to_char(m.day, 'YYYYMMDD') || '-0000-0000-0000-000000000000')::uuid AND j.created_at >= m.moved)
+			OR EXISTS (SELECT 1 FROM posting_problems p WHERE p.source_type = 'stock_day'
+			AND p.source_id = (to_char(m.day, 'YYYYMMDD') || '-0000-0000-0000-000000000000')::uuid)`
 	}
 	var ids []string
 	if err := tx.Raw(q + " ORDER BY m.day").Scan(&ids).Error; err != nil {
@@ -81,9 +98,15 @@ func (r *PostingRepo) stockDayIDs(ctx context.Context, unposted bool) ([]string,
 	return ids, nil
 }
 
-func (r *PostingRepo) IDs(ctx context.Context, t posting.SourceType, unposted bool) ([]string, error) {
+// changedSQL: never checked, touched since the check, or with a posting
+// problem. Takes the source type twice.
+const changedSQL = ` AND (NOT EXISTS (SELECT 1 FROM posting_checks c WHERE c.tenant_id = d.tenant_id AND c.source_type = ? AND c.source_id = d.id
+		AND c.checked_at >= %s)
+	OR EXISTS (SELECT 1 FROM posting_problems p WHERE p.tenant_id = d.tenant_id AND p.source_type = ? AND p.source_id = d.id))`
+
+func (r *PostingRepo) IDs(ctx context.Context, t posting.SourceType, changed bool) ([]string, error) {
 	if t == posting.StockDay {
-		return r.stockDayIDs(ctx, unposted)
+		return r.stockDayIDs(ctx, changed)
 	}
 	q, ok := postable[t]
 	if !ok {
@@ -95,15 +118,31 @@ func (r *PostingRepo) IDs(ctx context.Context, t posting.SourceType, unposted bo
 	}
 	where := q.where
 	args := []any{}
-	if unposted {
-		where += " AND NOT EXISTS (SELECT 1 FROM journal_entries j WHERE j.tenant_id = d.tenant_id AND j.source_type = ? AND j.source_id = d.id)"
-		args = append(args, string(t))
+	if changed {
+		where += fmt.Sprintf(changedSQL, q.touched)
+		args = append(args, string(t), string(t))
 	}
 	var ids []string
 	if err := tx.Raw("SELECT d.id FROM "+q.from+" WHERE "+where+" ORDER BY "+q.order, args...).Scan(&ids).Error; err != nil {
 		return nil, fmt.Errorf("postingRepo.IDs: %w", err)
 	}
 	return ids, nil
+}
+
+// MarkChecked notes the document as checked now (the transaction's
+// start, so a change made while it ran is still seen as later).
+func (r *PostingRepo) MarkChecked(ctx context.Context, t posting.SourceType, id string) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	if err := tx.Exec(`INSERT INTO posting_checks (tenant_id, source_type, source_id, checked_at)
+		VALUES (?, ?, ?, NOW())
+		ON CONFLICT (tenant_id, source_type, source_id) DO UPDATE SET checked_at = EXCLUDED.checked_at`,
+		tenant.IDFromContext(ctx), string(t), id).Error; err != nil {
+		return fmt.Errorf("postingRepo.MarkChecked: %w", err)
+	}
+	return nil
 }
 
 func (r *PostingRepo) Posted(ctx context.Context, t posting.SourceType) ([]string, error) {
@@ -254,7 +293,6 @@ func (r *PostingRepo) GetProblem(ctx context.Context, id string) (*postingapp.Pr
 	p := rows[0].problem()
 	return &p, nil
 }
-
 
 func (r *PostingRepo) Tenants(ctx context.Context) ([]string, error) {
 	tx, err := r.tx(ctx)

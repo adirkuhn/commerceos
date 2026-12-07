@@ -19,9 +19,12 @@ export function retryPostingProblem(token: string, id: string): Promise<PostingP
   return codedRequest<PostingProblem | null>('POST', `${api()}/posting-problems/${encodeURIComponent(id)}/retry`, token)
 }
 
-/** Asks for every document not posted yet to be posted, in the background. */
-export async function requestPostingCatchUp(token: string): Promise<void> {
-  const res = await fetch(`${api()}/posting-catch-up`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
+/**
+ * Asks for the documents not posted yet, or changed since they were last
+ * looked at, to be posted in the background; full looks at every document.
+ */
+export async function requestPostingCatchUp(token: string, full = false): Promise<void> {
+  const res = await fetch(`${api()}/posting-catch-up${full ? '?full=true' : ''}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
   if (res.ok) return
   const envelope = await res.json().catch(() => null)
   throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)

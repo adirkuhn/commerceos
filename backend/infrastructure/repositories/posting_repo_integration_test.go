@@ -207,6 +207,33 @@ func TestPosting_DocumentsPostAndFollowTheirChanges(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, postingapp.Status{Ledger: true}, st)
 
+	// A catch-up of changed documents looks only at what changed since it
+	// was last looked at -- a sync that changed nothing counts too.
+	changed := func(typ posting.SourceType) []string {
+		var ids []string
+		require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+			var err error
+			ids, err = index.IDs(ctx, typ, true)
+			return err
+		}))
+		return ids
+	}
+	assert.Empty(t, changed(posting.SalesInvoice))
+	assert.Empty(t, changed(posting.BankTransaction))
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		return tx(ctx).Exec(`UPDATE invoices SET updated_at = NOW() + interval '1 minute' WHERE id = ?`, invoiceID).Error
+	}))
+	assert.Equal(t, []string{invoiceID}, changed(posting.SalesInvoice), "touched since its check")
+	assert.Equal(t, []string{txID}, changed(posting.BankTransaction), "it pays the invoice touched")
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		return tx(ctx).Exec(`UPDATE posting_checks SET checked_at = NOW() + interval '2 minutes'`).Error
+	}))
+	assert.Empty(t, changed(posting.SalesInvoice), "looked at again")
+	before := len(outbox.Events)
+	_, err = svc.SyncAll(ctx, true)
+	require.NoError(t, err)
+	assert.Equal(t, before, len(outbox.Events), "nothing changed, nothing posted")
+
 	require.NoError(t, tenant.WithTenant(tenant.WithSuperAdmin(context.Background()), gdb, func(ctx context.Context) error {
 		ids, err := index.Tenants(ctx)
 		require.NoError(t, err)

@@ -124,7 +124,7 @@ Payload (`events.EntityAction`):
 | `bookkeeping.ledger_role.assigned` | action | A shop gave one of the uses the books rely on (debtors, VAT to pay, stock, ...) to another ledger account; entity_id is the account (data: role, previous_account_id when it moved). | envelope |
 | `bookkeeping.oss.settings_changed` | action | A shop turned its one-stop-shop registration on or off, or changed an EU country's VAT rate; entity_id is the tenant (data: registered; or country, rate_basis_points). | envelope |
 | `bookkeeping.oss_return.filed` | action | A shop marked a quarter's OSS return filed; entity_id is the tenant (data: start_date, end_date, countries, vat_minor_units). | envelope |
-| `bookkeeping.posting.catch_up_requested` | action | The shop asked for every document to be posted that was not yet; entity_id is the tenant. | envelope |
+| `bookkeeping.posting.catch_up_requested` | action | The shop asked for the documents not posted yet, or changed since they were last looked at, to be posted -- every document when full; entity_id is the tenant (data: full). | envelope |
 | `bookkeeping.posting.failed` | action | A document could not be posted to the journal and waits in the shop's list of posting problems; entity_id is the document (data: source_type, code, attempts). | envelope |
 | `bookkeeping.stock_books.changed` | action | A shop started or stopped keeping its stock value in the books; its stock days are posted again; entity_id is the tenant (data: enabled, from, accounts_created). | envelope |
 | `bookkeeping.stock_opening.posted` | action | A shop posted the value of its stock on hand when it started keeping stock in the books; entity_id is the journal entry (data: date, value_minor_units, skus). | envelope |

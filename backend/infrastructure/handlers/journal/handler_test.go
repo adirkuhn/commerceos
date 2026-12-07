@@ -130,6 +130,7 @@ type fakePosting struct {
 	retried  string
 	after    *apposting.Problem
 	asked    int
+	full     bool
 	err      error
 }
 
@@ -144,8 +145,9 @@ func (p *fakePosting) Retry(_ context.Context, id string) (*apposting.Problem, e
 	}
 	return p.after, p.err
 }
-func (p *fakePosting) RequestCatchUp(context.Context) error {
+func (p *fakePosting) RequestCatchUp(_ context.Context, full bool) error {
 	p.asked++
+	p.full = full
 	return p.err
 }
 
@@ -355,6 +357,10 @@ func TestPosting(t *testing.T) {
 	w = do(t, r, http.MethodPost, "/api/v1/posting-catch-up", nil, middleware.RoleCustomerOwner)
 	assert.Equal(t, http.StatusAccepted, w.Code, w.Body.String())
 	assert.Equal(t, 1, p.asked)
+	assert.False(t, p.full, "by default only the documents changed since they were looked at")
+	w = do(t, r, http.MethodPost, "/api/v1/posting-catch-up?full=true", nil, middleware.RoleCustomerOwner)
+	assert.Equal(t, http.StatusAccepted, w.Code, w.Body.String())
+	assert.True(t, p.full)
 	p.err = ledger.ErrNotSetUp
 	w = do(t, r, http.MethodPost, "/api/v1/posting-catch-up", nil, middleware.RoleCustomerOwner)
 	assert.Equal(t, http.StatusConflict, w.Code)

@@ -74,9 +74,17 @@ describe('JournalList catch-up', () => {
     vi.mocked(posting.requestPostingCatchUp).mockResolvedValue()
     renderAt(<JournalList token="t" accounts={ledger} currency="EUR" canPost onTab={vi.fn()} onOpen={vi.fn()} />, '/bookkeeping')
     await userEvent.click(await screen.findByRole('button', { name: 'Post missing documents' }))
-    expect(posting.requestPostingCatchUp).toHaveBeenCalledWith('t')
+    expect(posting.requestPostingCatchUp).toHaveBeenCalledWith('t', false)
     expect(await screen.findByRole('status')).toHaveTextContent('Posting in the background.')
     expect(screen.getByRole('button', { name: 'Post missing documents' })).toBeDisabled()
+  })
+
+  it('can look at every document again', async () => {
+    vi.mocked(posting.requestPostingCatchUp).mockResolvedValue()
+    renderAt(<JournalList token="t" accounts={ledger} currency="EUR" canPost onTab={vi.fn()} onOpen={vi.fn()} />, '/bookkeeping')
+    await userEvent.click(await screen.findByRole('button', { name: 'Check all documents' }))
+    expect(posting.requestPostingCatchUp).toHaveBeenCalledWith('t', true)
+    expect(await screen.findByRole('status')).toHaveTextContent('Posting in the background.')
   })
 
   it('says why it could not start', async () => {

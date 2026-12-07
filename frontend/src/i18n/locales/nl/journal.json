@@ -141,7 +141,9 @@
   },
   "posting": {
     "catchUp": "Ontbrekende documenten boeken",
-    "catchUpHint": "Boekt elke factuur, inkoop, betaling en banktransactie die nog niet in het journaal staat. Dit gebeurt ook vanzelf één keer per dag.",
+    "catchUpHint": "Boekt elke factuur, inkoop, betaling en banktransactie die nog niet in het journaal staat of sinds de laatste controle is gewijzigd. Dit gebeurt ook vanzelf één keer per dag.",
+    "catchUpAll": "Alle documenten controleren",
+    "catchUpAllHint": "Controleert elk document opnieuw tegen het journaal, gewijzigd of niet, en boekt wat afwijkt. Dit gebeurt ook vanzelf elke zondag.",
     "catchUpAsked": "Wordt op de achtergrond geboekt. De documenten staan zo in het journaal.",
     "catchUpFailed": "Boeken kon niet starten",
     "attention": "Vraagt aandacht",

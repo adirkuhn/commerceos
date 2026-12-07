@@ -141,7 +141,9 @@
   },
   "posting": {
     "catchUp": "Post missing documents",
-    "catchUpHint": "Posts every invoice, purchase, payment and bank transaction not in the journal yet. This also runs by itself once a day.",
+    "catchUpHint": "Posts every invoice, purchase, payment and bank transaction not in the journal yet, or changed since it was last checked. This also runs by itself once a day.",
+    "catchUpAll": "Check all documents",
+    "catchUpAllHint": "Checks every document against the journal again, changed or not, and posts what differs. This also runs by itself every Sunday.",
     "catchUpAsked": "Posting in the background. The documents show up in the journal in a moment.",
     "catchUpFailed": "Could not start posting",
     "attention": "Needs attention",

@@ -33,7 +33,7 @@ const json = (route: Route, status: number, body: unknown) => route.fulfill({
 })
 
 async function standIn(page: Page) {
-  const state = { problems: 1, catchUps: 0, retries: 0 }
+  const state = { problems: 1, catchUps: 0, fullCatchUps: 0, retries: 0 }
   const problem = () => ({
     id: 'p-e2e', source_type: 'bank_transaction', source_id: randomUUID(), parent_id: randomUUID(), label: 'Jan Voorbeeld',
     code: 'POSTING_ACCOUNT_WITHOUT_LEDGER', attempts: 2 + state.retries, first_seen_at: '2026-05-04T09:00:00Z', last_seen_at: '2026-05-06T09:00:00Z',
@@ -60,6 +60,7 @@ async function standIn(page: Page) {
     }
     if (path.endsWith('/posting-catch-up')) {
       state.catchUps++
+      if (new URL(route.request().url()).searchParams.get('full') === 'true') state.fullCatchUps++
       return route.fulfill({ status: 202, headers: { 'access-control-allow-origin': '*' }, body: '' })
     }
     if (path.endsWith('/journal-entries')) return json(route, 200, { data: [ENTRY], meta: { total: 1, page: 1, per_page: 50 }, error: null })
@@ -90,6 +91,7 @@ test.describe('posting', () => {
     await page.getByRole('button', { name: 'Post missing documents' }).click()
     await expect(page.getByRole('status').filter({ hasText: 'Posting in the background' })).toBeVisible()
     expect(state.catchUps).toBe(1)
+    expect(state.fullCatchUps).toBe(0)
 
     await page.getByRole('button', { name: '2026-0001 (e2e)' }).click()
     await expect(page.getByText('Posted from a Sales invoice (version 1)', { exact: false })).toBeVisible()
@@ -117,9 +119,11 @@ test.describe('posting', () => {
       expect((await missing.json()).error.code).toBe('POSTING_PROBLEM_NOT_FOUND')
 
       if (!status.ledger) {
-        const res = await request.fetch(`${API_BASE_URL}/posting-catch-up`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
-        expect(res.status()).toBe(409)
-        expect((await res.json()).error.code).toBe('CHART_NOT_SET_UP')
+        for (const query of ['', '?full=true']) {
+          const res = await request.fetch(`${API_BASE_URL}/posting-catch-up${query}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
+          expect(res.status()).toBe(409)
+          expect((await res.json()).error.code).toBe('CHART_NOT_SET_UP')
+        }
       }
     } finally {
       if (!wasOn) await api(request, mintToken(), '/settings/modules/financial', { method: 'PUT', body: { enabled: false } })

@@ -75,8 +75,13 @@ type Index interface {
 	// it cannot both post.
 	Lock(ctx context.Context, t posting.SourceType, id string) error
 	// IDs lists the documents of a kind that should be posted, oldest
-	// first; unposted narrows to those never posted.
-	IDs(ctx context.Context, t posting.SourceType, unposted bool) ([]string, error)
+	// first; changed narrows to those not looked at since they last
+	// changed: never synced, touched since, or with a posting problem.
+	IDs(ctx context.Context, t posting.SourceType, changed bool) ([]string, error)
+	// MarkChecked notes that the document was just brought in line with
+	// its postings, so a catch-up of changed documents skips it until it
+	// changes again.
+	MarkChecked(ctx context.Context, t posting.SourceType, id string) error
 	// Posted lists the documents of a kind whose latest posting stands.
 	Posted(ctx context.Context, t posting.SourceType) ([]string, error)
 	// PaymentOwner is the invoice (or incoming document) a payment is on;
@@ -308,6 +313,9 @@ func (s *Service) sync(ctx context.Context, acc posting.Accounts, t posting.Sour
 		}
 	}
 	//events:delegated the journal poster records each posting and reversal
+	if err := s.d.Index.MarkChecked(ctx, t, id); err != nil {
+		return err
+	}
 	return s.d.Index.ClearProblem(ctx, t, id)
 }
 
@@ -639,16 +647,17 @@ func documentPlan(doc *incoming.Document, self map[string]bool) posting.Document
 
 // SyncAll posts every document of the kinds given (all kinds when none):
 // those that should be posted, and those posted before that no longer
-// should be. unposted narrows to documents never posted -- plus postings
-// of documents that are gone. A problem with one document does not stop
-// the others; it returns how many had one.
-func (s *Service) SyncAll(ctx context.Context, unposted bool, types ...posting.SourceType) (int, error) {
+// should be. changed narrows to documents that changed since they were
+// last looked at (or never were, or have a problem) -- plus postings of
+// documents that are gone. A problem with one document does not stop the
+// others; it returns how many had one.
+func (s *Service) SyncAll(ctx context.Context, changed bool, types ...posting.SourceType) (int, error) {
 	if len(types) == 0 {
 		types = posting.SourceTypes()
 	}
 	problems := 0
 	for _, t := range types {
-		ids, err := s.targets(ctx, t, unposted)
+		ids, err := s.targets(ctx, t, changed)
 		if err != nil {
 			return problems, err
 		}
@@ -665,7 +674,7 @@ func (s *Service) SyncAll(ctx context.Context, unposted bool, types ...posting.S
 	return problems, nil
 }
 
-func (s *Service) targets(ctx context.Context, t posting.SourceType, unposted bool) ([]string, error) {
+func (s *Service) targets(ctx context.Context, t posting.SourceType, changed bool) ([]string, error) {
 	var out []string
 	err := tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
 		setup, err := s.d.Setups.Get(ctx)
@@ -681,8 +690,8 @@ func (s *Service) targets(ctx context.Context, t posting.SourceType, unposted bo
 			return err
 		}
 		want := all
-		if unposted {
-			if want, err = s.ids(ctx, t, true); err != nil {
+		if changed {
+			if want, err = s.d.Index.IDs(ctx, t, true); err != nil {
 				return err
 			}
 		}
@@ -696,7 +705,7 @@ func (s *Service) targets(ctx context.Context, t posting.SourceType, unposted bo
 			should[id] = true
 		}
 		for _, id := range posted {
-			if !seen[id] && (!unposted || !should[id]) {
+			if !seen[id] && (!changed || !should[id]) {
 				seen[id] = true
 				out = append(out, id)
 			}
@@ -708,9 +717,9 @@ func (s *Service) targets(ctx context.Context, t posting.SourceType, unposted bo
 
 // ids are the documents of a kind that should be posted; a fixed asset's
 // months are recorded as they come due.
-func (s *Service) ids(ctx context.Context, t posting.SourceType, unposted bool) ([]string, error) {
+func (s *Service) ids(ctx context.Context, t posting.SourceType, changed bool) ([]string, error) {
 	if t != posting.AssetDepreciation {
-		return s.d.Index.IDs(ctx, t, unposted)
+		return s.d.Index.IDs(ctx, t, changed)
 	}
 	if s.d.Assets == nil {
 		return nil, nil
@@ -718,9 +727,10 @@ func (s *Service) ids(ctx context.Context, t posting.SourceType, unposted bool) 
 	return s.d.Assets.DueMonthIDs(ctx, tenant.IDFromContext(ctx), s.d.Now().UTC())
 }
 
-// RequestCatchUp asks for every document to be posted again, in the
+// RequestCatchUp asks for the documents changed since they were last
+// looked at -- every document when full -- to be posted again, in the
 // background (the event's consumer runs SyncAll).
-func (s *Service) RequestCatchUp(ctx context.Context) error {
+func (s *Service) RequestCatchUp(ctx context.Context, full bool) error {
 	return tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
 		setup, err := s.d.Setups.Get(ctx)
 		if err != nil {
@@ -729,7 +739,7 @@ func (s *Service) RequestCatchUp(ctx context.Context) error {
 		if setup == nil {
 			return ledger.ErrNotSetUp
 		}
-		return eventrecord.Record(ctx, s.d.Outbox, events.PostingCatchUpRequested, tenant.IDFromContext(ctx), eventrecord.Data{})
+		return eventrecord.Record(ctx, s.d.Outbox, events.PostingCatchUpRequested, tenant.IDFromContext(ctx), eventrecord.Data{"full": full})
 	})
 }
 
@@ -793,8 +803,10 @@ func (s *Service) Retry(ctx context.Context, problemID string) (*Problem, error)
 	return after, err
 }
 
-// Runner is the daily catch-up job: every shop with a chart has every
-// document posted that should be.
+// Runner is the daily catch-up job: every shop with a chart has the
+// documents posted that changed since they were last looked at, and on
+// Sundays every document looked at again -- the net for a change no
+// timestamp shows, such as a match removed from a bank transaction.
 type Runner struct{ s *Service }
 
 func (s *Service) Runner() *Runner { return &Runner{s: s} }
@@ -808,8 +820,9 @@ func (r *Runner) Run(ctx context.Context) error {
 	}); err != nil {
 		return fmt.Errorf("journalPosting: %w", err)
 	}
+	changed := r.s.d.Now().UTC().Weekday() != time.Sunday
 	for _, id := range ids {
-		if n, err := r.s.SyncAll(tenant.AsTenant(ctx, id), false); err != nil {
+		if n, err := r.s.SyncAll(tenant.AsTenant(ctx, id), changed); err != nil {
 			log.Printf("journal posting: tenant %s: %v", id, err)
 		} else if n > 0 {
 			log.Printf("journal posting: tenant %s: %d documents could not be posted", id, n)

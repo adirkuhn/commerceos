@@ -112,18 +112,33 @@ type index struct {
 	owners   map[string]string
 	problems map[string]*postingapp.Problem
 	books    *books
+	// checked are the documents synced, as type/id; touched are those
+	// changed since.
+	checked, touched map[string]bool
+	// scans are the IDs calls, as "type changed".
+	scans []string
 }
 
 func (x *index) Lock(context.Context, posting.SourceType, string) error { return nil }
-func (x *index) IDs(_ context.Context, t posting.SourceType, unposted bool) ([]string, error) {
+func (x *index) IDs(_ context.Context, t posting.SourceType, changed bool) ([]string, error) {
+	x.scans = append(x.scans, fmt.Sprintf("%s %v", t, changed))
 	var out []string
 	for _, id := range x.ids[t] {
-		if latest, _ := x.books.LatestBySource(context.Background(), string(t), id); unposted && latest != nil {
+		key := string(t) + "/" + id
+		if changed && x.checked[key] && !x.touched[key] && x.problems[key] == nil {
 			continue
 		}
 		out = append(out, id)
 	}
 	return out, nil
+}
+func (x *index) MarkChecked(_ context.Context, t posting.SourceType, id string) error {
+	if x.checked == nil {
+		x.checked = map[string]bool{}
+	}
+	x.checked[string(t)+"/"+id] = true
+	delete(x.touched, string(t)+"/"+id)
+	return nil
 }
 func (x *index) Posted(_ context.Context, t posting.SourceType) ([]string, error) {
 	var out []string
@@ -438,7 +453,7 @@ func TestSyncAll_postsWhatIsMissingAndReversesWhatIsGone(t *testing.T) {
 
 func TestRequestCatchUpAndStatus(t *testing.T) {
 	f := setUp(t)
-	require.NoError(t, f.svc.RequestCatchUp(shopCtx()))
+	require.NoError(t, f.svc.RequestCatchUp(shopCtx(), false))
 	assert.Contains(t, f.outbox.Subjects(), "bookkeeping.posting.catch_up_requested")
 
 	st, err := f.svc.Status(shopCtx())
@@ -446,7 +461,7 @@ func TestRequestCatchUpAndStatus(t *testing.T) {
 	assert.Equal(t, postingapp.Status{Ledger: true}, st)
 
 	f.chart.setup = nil
-	assert.ErrorIs(t, f.svc.RequestCatchUp(shopCtx()), ledger.ErrNotSetUp)
+	assert.ErrorIs(t, f.svc.RequestCatchUp(shopCtx(), false), ledger.ErrNotSetUp)
 }
 
 func TestRunner_catchesUpEveryShop(t *testing.T) {

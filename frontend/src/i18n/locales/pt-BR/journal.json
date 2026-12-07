@@ -141,7 +141,9 @@
   },
   "posting": {
     "catchUp": "Lançar documentos pendentes",
-    "catchUpHint": "Lança cada fatura, compra, pagamento e transação bancária que ainda não está no diário. Isso também acontece sozinho uma vez por dia.",
+    "catchUpHint": "Lança cada fatura, compra, pagamento e transação bancária que ainda não está no diário ou que mudou desde a última verificação. Isso também acontece sozinho uma vez por dia.",
+    "catchUpAll": "Verificar todos os documentos",
+    "catchUpAllHint": "Verifica de novo cada documento contra o diário, mudado ou não, e lança o que estiver diferente. Isso também acontece sozinho todo domingo.",
     "catchUpAsked": "Lançando em segundo plano. Os documentos aparecem no diário em instantes.",
     "catchUpFailed": "Não foi possível iniciar os lançamentos",
     "attention": "Precisa de atenção",
