@@ -165,7 +165,7 @@ func (r *FixedAssetRepo) List(ctx context.Context, f assets.Filter) ([]assets.As
 		}
 	}
 	var rows []fixedAssetModel
-	if err := q.Order("purchase_date, created_at, id").Find(&rows).Error; err != nil {
+	if err := q.Order("purchase_date DESC, created_at DESC, id DESC").Find(&rows).Error; err != nil {
 		return nil, fmt.Errorf("fixedAssetRepo.List: %w", err)
 	}
 	out := make([]assets.Asset, len(rows))

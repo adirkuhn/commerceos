@@ -252,7 +252,7 @@ func (r *IncomingDocumentRepo) List(ctx context.Context, f incoming.Filter) ([]i
 		q = q.Limit(incomingListLimit)
 	}
 	var rows []incomingDocumentModel
-	if err := q.Order("created_at DESC, id").Find(&rows).Error; err != nil {
+	if err := q.Order("document_date DESC NULLS FIRST, created_at DESC, id DESC").Find(&rows).Error; err != nil {
 		return nil, fmt.Errorf("incomingDocumentRepo.List: %w", err)
 	}
 	return r.load(tx, rows)

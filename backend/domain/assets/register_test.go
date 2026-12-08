@@ -51,3 +51,16 @@ func TestRegister_AdditionWithinThePeriod(t *testing.T) {
 	assert.Equal(t, int64(1000000), r.Rows[0].Additions)
 	assert.Equal(t, int64(225000), r.Rows[0].Depreciation)
 }
+
+func TestRegister_OldestPurchaseFirst(t *testing.T) {
+	newer := van()
+	newer.ID, newer.PurchaseDate = "newer", date(2026, 6, 1)
+	older := van()
+	older.ID, older.PurchaseDate = "older", date(2026, 2, 1)
+
+	r := assets.NewRegister([]assets.Asset{newer, older}, date(2026, 1, 1), date(2026, 12, 31))
+
+	require.Len(t, r.Rows, 2)
+	assert.Equal(t, []string{"older", "newer"}, []string{r.Rows[0].Asset.ID, r.Rows[1].Asset.ID},
+		"the register runs in purchase order whatever order the list came in")
+}

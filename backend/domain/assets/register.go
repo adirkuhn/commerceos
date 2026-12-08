@@ -1,6 +1,9 @@
 package assets
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // RegisterRow is one asset in the register over a period.
 type RegisterRow struct {
@@ -31,9 +34,12 @@ type Register struct {
 
 func (a Asset) disposedBy(t time.Time) bool { return a.DisposedOn != nil && !a.DisposedOn.After(t) }
 
-// NewRegister builds the register of list over from to to: assets bought
-// after the period or gone before it are left out.
+// NewRegister builds the register of list over from to to, oldest
+// purchase first: assets bought after the period or gone before it are
+// left out.
 func NewRegister(list []Asset, from, to time.Time) Register {
+	list = slices.Clone(list)
+	slices.SortStableFunc(list, func(a, b Asset) int { return a.PurchaseDate.Compare(b.PurchaseDate) })
 	from, to = day(from), day(to)
 	before := from.AddDate(0, 0, -1)
 	out := Register{From: from, To: to}

@@ -312,7 +312,7 @@ func (r *CustomerRepo) List(ctx context.Context) ([]customersDomain.Customer, er
 		return nil, err
 	}
 	var rows []customerModel
-	if err := tx.Order("date_created desc").Find(&rows).Error; err != nil {
+	if err := tx.Order("date_created DESC, id DESC").Find(&rows).Error; err != nil {
 		return nil, fmt.Errorf("customerRepo.List: %w", err)
 	}
 	out := make([]customersDomain.Customer, len(rows))
