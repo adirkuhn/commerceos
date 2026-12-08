@@ -80,10 +80,12 @@ func TestBankConnectionRepo_ListAllCrossesShopsWithPending(t *testing.T) {
 	repo := repositories.NewBankConnectionRepo()
 	tid, ctx := newTestTenant()
 	now := time.Now().UTC()
+	var pendingID string
 
 	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
 		pending, _ := banking.NewConsentConnection(tid, "NL", "Example Bank", "hash-2", now)
 		require.NoError(t, repo.CreateConnection(ctx, pending))
+		pendingID = pending.ID
 		key, _ := banking.NewKeyConnection(tid, "sealed", now)
 		return repo.CreateConnection(ctx, key)
 	}))
@@ -95,14 +97,21 @@ func TestBankConnectionRepo_ListAllCrossesShopsWithPending(t *testing.T) {
 		return err
 	}))
 	var mine []banking.Connection
-	for _, c := range all {
+	var pending *banking.Connection
+	for i, c := range all {
 		if c.TenantID == tid {
 			mine = append(mine, c)
 		}
+		if c.ID == pendingID {
+			pending = &all[i]
+		}
 	}
-	require.Len(t, mine, 2, "a consent still being given is listed too, so it can be cleared away")
-	assert.Equal(t, banking.ConnectionPending, mine[0].Status(now))
-	assert.False(t, mine[0].Due(now), "but not synced")
+	require.Len(t, mine, 2)
+	// Both were made at the same instant, so their order is the ids':
+	// find the pending one by its id, not by its place.
+	require.NotNil(t, pending, "a consent still being given is listed too, so it can be cleared away")
+	assert.Equal(t, banking.ConnectionPending, pending.Status(now))
+	assert.False(t, pending.Due(now), "but not synced")
 }
 
 func TestBankConnectionRepo_Offers(t *testing.T) {
