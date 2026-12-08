@@ -38,3 +38,35 @@ func TestRunMoneybirdImports_RunsOnItsOwnTickerUntilStopped(t *testing.T) {
 func TestMoneybirdImportIsNoScheduledJob(t *testing.T) {
 	assert.NotContains(t, schedulerDomain.JobKeys(), "moneybird_import", "a run takes minutes; it has a lane of its own")
 }
+
+// slowImports is a run that needs a moment after the stop to hand its
+// import back.
+type slowImports struct {
+	handedBack atomic.Bool
+	took       time.Duration
+}
+
+func (s *slowImports) RunDue(ctx context.Context) error {
+	<-ctx.Done()
+	time.Sleep(s.took)
+	s.handedBack.Store(true)
+	return nil
+}
+
+func TestStartMoneybirdImports_ShutdownWaitsForTheRunToHandBack(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	imports := &slowImports{took: 20 * time.Millisecond}
+	wait := startMoneybirdImports(ctx, imports, time.Millisecond)
+	time.Sleep(5 * time.Millisecond)
+	cancel()
+	assert.True(t, wait(time.Second), "finished within the grace")
+	assert.True(t, imports.handedBack.Load())
+}
+
+func TestStartMoneybirdImports_ShutdownGivesUpAfterTheGrace(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	wait := startMoneybirdImports(ctx, &slowImports{took: time.Second}, time.Millisecond)
+	time.Sleep(5 * time.Millisecond)
+	cancel()
+	assert.False(t, wait(10*time.Millisecond))
+}

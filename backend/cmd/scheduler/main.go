@@ -638,7 +638,7 @@ func main() {
 		Tools:  assistanttools.ReadTools(db), Actions: assistanttools.ProposalActions(db, outboxRepo, cfg.IntegrationsEncryptionSecret),
 		Outbox: outboxRepo, Now: time.Now,
 	})
-	go runMoneybirdImports(ctx, moneybirdImports, moneybirdImportPollInterval)
+	waitMoneybirdImports := startMoneybirdImports(ctx, moneybirdImports, moneybirdImportPollInterval)
 	go runAssistantWorker(ctx,
 		appassistant.NewProcessDueRequestsUseCase(db, assistantRequests, processAssistantRequestUC, time.Now, assistantBatchSize),
 		appassistant.NewRequeueStaleRequestsUseCase(db, assistantRequests, time.Now), assistantPollInterval)
@@ -662,6 +662,9 @@ func main() {
 		select {
 		case <-ctx.Done():
 			log.Println("scheduler shutting down")
+			if !waitMoneybirdImports(moneybirdImportShutdownGrace) {
+				log.Println("moneybird import: still running at exit; it is taken up again later")
+			}
 			return
 		case <-ticker.C:
 			runDue(ctx, db, scheduleRepo, recordSyncRunUC, rs)

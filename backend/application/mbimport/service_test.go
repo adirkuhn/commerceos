@@ -149,7 +149,10 @@ func (s *store) Create(_ context.Context, j *mbimport.Job) error {
 	s.jobs = append(s.jobs, &c)
 	return nil
 }
-func (s *store) Save(_ context.Context, j *mbimport.Job) error {
+func (s *store) Save(ctx context.Context, j *mbimport.Job) error {
+	if err := ctx.Err(); err != nil {
+		return err // as a database would
+	}
 	for i, x := range s.jobs {
 		if x.ID == j.ID {
 			c := *j
@@ -250,6 +253,7 @@ type reader struct {
 	gets     map[string]string
 	files    map[string]string
 	fail     error
+	onList   func() error
 	requests int
 	// calls counts requests by what they read: "get:<path>", "fetch:<kind>",
 	// "download".
@@ -280,6 +284,11 @@ func raws(list []string) []json.RawMessage {
 }
 func (r *reader) List(_ context.Context, _, path string) ([]json.RawMessage, error) {
 	r.requests++
+	if r.onList != nil {
+		if err := r.onList(); err != nil {
+			return nil, err
+		}
+	}
 	if r.fail != nil {
 		return nil, r.fail
 	}
@@ -908,4 +917,20 @@ func TestRunDue_a_refused_file_leaves_the_purchase_in(t *testing.T) {
 		}
 	}
 	assert.Equal(t, `file "logo.gif" (image/gif) not taken: a document's file is a PDF, PNG, JPEG or XML file`, msg)
+}
+
+func TestRunDue_a_scheduler_stopping_hands_the_import_back(t *testing.T) {
+	f := setUp(t)
+	_, err := f.svc.Start(ownerCtx(), "good", "100")
+	require.NoError(t, err)
+	ctx, stop := context.WithCancel(context.Background())
+	f.reader.onList = func() error { stop(); return ctx.Err() }
+
+	require.NoError(t, f.svc.RunDue(ctx))
+
+	j := f.job()
+	assert.Equal(t, mbimport.Queued, j.State, "not left running: the next scheduler takes it up at once")
+	assert.Equal(t, *f.now, j.NextRunAt)
+	assert.Zero(t, j.Failures, "a stop is not a failure")
+	assert.Empty(t, j.LastError)
 }

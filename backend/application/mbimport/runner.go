@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"time"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/domain/errs"
@@ -62,6 +63,14 @@ func (s *Service) run(ctx context.Context, j *mbimport.Job) error {
 		switch {
 		case errors.Is(err, errCancelled):
 			return nil
+		case ctx.Err() != nil:
+			// The scheduler is stopping: hand the import back as due now,
+			// saved past the stop, so the next scheduler goes on at once
+			// instead of waiting StaleAfter.
+			j.Pause(now)
+			saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), handBackTimeout)
+			defer cancel()
+			return ignoreCancel(s.save(saveCtx, j, false))
 		case errors.Is(err, errOutOfTime):
 			j.Pause(now)
 			return ignoreCancel(s.save(ctx, j, false))
@@ -109,6 +118,9 @@ func (s *Service) save(ctx context.Context, j *mbimport.Job, finished bool) erro
 		return eventrecord.Record(ctx, s.d.Outbox, subject, j.ID, progressData(j))
 	})
 }
+
+// handBackTimeout bounds the save of an import handed back on a stop.
+const handBackTimeout = 5 * time.Second
 
 func ignoreCancel(err error) error {
 	if errors.Is(err, errCancelled) {
