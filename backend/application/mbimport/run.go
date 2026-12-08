@@ -53,6 +53,44 @@ type run struct {
 	// contacts read along with the documents of a batch, by id, so a
 	// document's contact needs no request of its own.
 	contacts map[mbimport.ID]mbimport.Contact
+	// shopCurrency is the shop's own currency, read once.
+	shopCurrency string
+}
+
+// foreign says a currency is not the shop's own.
+func (r *run) foreign(ctx context.Context, currency string) (bool, error) {
+	if r.shopCurrency == "" {
+		c, err := r.s.d.Targets.ShopCurrency(ctx)
+		if err != nil {
+			return false, err
+		}
+		r.shopCurrency = strings.ToUpper(c)
+	}
+	return !strings.EqualFold(currency, r.shopCurrency), nil
+}
+
+// bookedRate is the rate Moneybird booked a document in another currency
+// at, read from its total in both currencies; nil in the shop's own.
+func (r *run) bookedRate(ctx context.Context, currency string, total, base mbimport.Decimal) (*int64, error) {
+	if foreign, err := r.foreign(ctx, currency); err != nil || !foreign {
+		return nil, err
+	}
+	if m, ok := mbimport.RateMicros(total, base); ok {
+		return &m, nil
+	}
+	return nil, nil
+}
+
+// keepPaymentRate keeps the rate of a payment in another currency on its
+// day, as Moneybird booked it, so the payment books here too.
+func (r *run) keepPaymentRate(ctx context.Context, currency string, p mbimport.Payment, on time.Time) error {
+	if foreign, err := r.foreign(ctx, currency); err != nil || !foreign {
+		return err
+	}
+	if m, ok := mbimport.RateMicros(p.Price, p.PriceBase); ok {
+		return r.s.d.Targets.KeepRate(ctx, currency, on, m)
+	}
+	return nil
 }
 
 func (r *run) admin() string { return r.job.AdministrationID }
@@ -630,6 +668,9 @@ func (r *run) salesInvoice(ctx context.Context, raw json.RawMessage) (string, er
 	in := SalesInvoice{CustomerID: customer, Number: mbimport.Text(inv.InvoiceID), Date: date, DueDate: due,
 		Reference: mbimport.Text(inv.Reference), Currency: currency(inv.Currency), Lines: lines,
 		PricesIncludeTax: inv.PricesAreInclTax != nil && *inv.PricesAreInclTax}
+	if in.FXRateMicros, err = r.bookedRate(ctx, in.Currency, inv.Total, inv.TotalBase); err != nil {
+		return "", err
+	}
 	// The PDF comes in at the end (StepOriginals): one request per
 	// invoice would hold the books up for hours.
 	id, err := r.s.d.Targets.RecordSalesInvoice(ctx, in)
@@ -642,6 +683,9 @@ func (r *run) salesInvoice(ctx context.Context, raw json.RawMessage) (string, er
 			continue
 		}
 		pay, err := payment(p)
+		if err == nil {
+			err = r.keepPaymentRate(ctx, in.Currency, p, pay.Date)
+		}
 		if err == nil {
 			err = r.s.d.Targets.RecordInvoicePayment(ctx, id, pay)
 		}
@@ -694,6 +738,9 @@ func (r *run) purchase(kind, path string) importOne {
 		}
 		in := Purchase{Kind: kind, SupplierID: supplier, Reference: mbimport.Text(doc.Reference), Date: date, DueDate: due,
 			Currency: currency(doc.Currency), Lines: lines, PricesIncludeTax: doc.PricesAreInclTax != nil && *doc.PricesAreInclTax}
+		if in.FXRateMicros, err = r.bookedRate(ctx, in.Currency, doc.Total, doc.TotalBase); err != nil {
+			return "", err
+		}
 		for _, a := range doc.Attachments {
 			data, _, err := r.reader.Download(ctx, r.admin(), path+"/"+string(doc.ID)+"/attachments/"+string(a.ID)+"/download")
 			if errors.Is(err, mbimport.ErrNotInMoneybird) {
@@ -723,6 +770,9 @@ func (r *run) purchase(kind, path string) importOne {
 				continue
 			}
 			pay, err := payment(p)
+			if err == nil {
+				err = r.keepPaymentRate(ctx, in.Currency, p, pay.Date)
+			}
 			if err == nil {
 				err = r.s.d.Targets.RecordPurchasePayment(ctx, id, pay)
 			}

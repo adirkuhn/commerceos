@@ -59,12 +59,16 @@ type File struct {
 
 // SalesInvoice is an invoice sent from Moneybird, kept with its number.
 type SalesInvoice struct {
-	CustomerID       *string
-	Number           string
-	Date             time.Time
-	DueDate          *time.Time
-	Reference        string
-	Currency         string
+	CustomerID *string
+	Number     string
+	Date       time.Time
+	DueDate    *time.Time
+	Reference  string
+	Currency   string
+	// FXRateMicros is the rate Moneybird booked a document in another
+	// currency at (fx: units of Currency per unit of the shop's); nil in
+	// the shop's own currency.
+	FXRateMicros     *int64
 	PricesIncludeTax bool
 	Lines            []Line
 	Original         *File
@@ -79,6 +83,7 @@ type Purchase struct {
 	Date             time.Time
 	DueDate          *time.Time
 	Currency         string
+	FXRateMicros     *int64 // see SalesInvoice
 	PricesIncludeTax bool
 	Lines            []Line
 	Files            []File
@@ -148,6 +153,11 @@ type Targets interface {
 	// AttachInvoiceOriginal adds the PDF to an invoice taken in before;
 	// one that has an original keeps it.
 	AttachInvoiceOriginal(ctx context.Context, invoiceID string, pdf []byte) error
+	// ShopCurrency is the shop's own currency.
+	ShopCurrency(ctx context.Context) (string, error)
+	// KeepRate keeps the rate of currency on date (fx: per unit of the
+	// shop's), so a payment in it books; a day that has a rate keeps it.
+	KeepRate(ctx context.Context, currency string, date time.Time, rateMicros int64) error
 	// Unpack is what of a document's attachment the shop keeps: the file,
 	// the documents in a mail, or none; the error says why a file can't be
 	// kept, kind what it is.

@@ -93,3 +93,21 @@ func TestSetExchangeRate_RefusesANonPositiveRate(t *testing.T) {
 	_, err := svc.SetExchangeRate(shopCtx(), inv.ID, &zero)
 	assert.ErrorIs(t, err, fx.ErrInvalidRate)
 }
+
+func TestRecordExternal_KeepsTheRateItWasBookedAt(t *testing.T) {
+	d := newDeps()
+	svc := d.fxService(t, fixedRates{}) // no rate of its own for the date
+	in := externalInput()
+	in.Draft.Currency = "USD"
+	rate := int64(1_086_957)
+	in.FXRateMicros = &rate
+	inv, err := svc.RecordExternal(shopCtx(), in, nil)
+	require.NoError(t, err)
+	require.NotNil(t, inv.FXRateMicros)
+	assert.Equal(t, rate, *inv.FXRateMicros)
+
+	bad := int64(0)
+	in.Number, in.FXRateMicros = "OLD-18", &bad
+	_, err = svc.RecordExternal(shopCtx(), in, nil)
+	assert.ErrorIs(t, err, fx.ErrInvalidRate)
+}

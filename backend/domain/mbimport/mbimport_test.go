@@ -35,6 +35,19 @@ func TestMinor_rounds_half_away_from_zero(t *testing.T) {
 	assert.ErrorIs(t, err, mbimport.ErrNotAnAmount)
 }
 
+func TestRateMicros(t *testing.T) {
+	r, ok := mbimport.RateMicros("121.0", "111.32")
+	assert.True(t, ok)
+	assert.Equal(t, int64(1_086_957), r, "121 USD for 111.32 EUR")
+	r, ok = mbimport.RateMicros("-50", "-40")
+	assert.True(t, ok, "a credit note")
+	assert.Equal(t, int64(1_250_000), r)
+	for _, c := range [][2]mbimport.Decimal{{"", "10"}, {"10", ""}, {"0", "0"}, {"ten", "10"}} {
+		_, ok := mbimport.RateMicros(c[0], c[1])
+		assert.False(t, ok, c)
+	}
+}
+
 func TestDecimal_IsZero(t *testing.T) {
 	for in, want := range map[mbimport.Decimal]bool{"0": true, "0.0": true, "": true, "0.004": true, "-0.0": true, "0.01": false, "-5": false, "ten": false} {
 		assert.Equal(t, want, in.IsZero(), in)

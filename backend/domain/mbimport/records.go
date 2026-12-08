@@ -125,6 +125,8 @@ type Payment struct {
 	ID          ID      `json:"id"`
 	PaymentDate string  `json:"payment_date"`
 	Price       Decimal `json:"price"`
+	// PriceBase is Price in the administration's currency.
+	PriceBase Decimal `json:"price_base"`
 }
 
 // Attachment is a file kept with a document.
@@ -146,6 +148,10 @@ type SalesInvoice struct {
 	Currency               *string `json:"currency"`
 	PricesAreInclTax       *bool   `json:"prices_are_incl_tax"`
 	OriginalSalesInvoiceID *ID     `json:"original_sales_invoice_id"`
+	// Total and TotalBase are the total in the invoice's currency and in
+	// the administration's: together they are the rate it was booked at.
+	Total     Decimal `json:"total_price_incl_tax"`
+	TotalBase Decimal `json:"total_price_incl_tax_base"`
 	// Contact is the contact Moneybird writes into the invoice.
 	Contact  *Contact  `json:"contact"`
 	Details  []Detail  `json:"details"`
@@ -165,6 +171,9 @@ type PurchaseDocument struct {
 	Currency         *string `json:"currency"`
 	PricesAreInclTax *bool   `json:"prices_are_incl_tax"`
 	State            string  `json:"state"`
+	// Total and TotalBase: see SalesInvoice.
+	Total     Decimal `json:"total_price_incl_tax"`
+	TotalBase Decimal `json:"total_price_incl_tax_base"`
 	// Contact is the contact Moneybird writes into the document.
 	Contact     *Contact     `json:"contact"`
 	Details     []Detail     `json:"details"`

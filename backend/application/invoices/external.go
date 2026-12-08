@@ -13,6 +13,7 @@ import (
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/domain/events"
+	"github.com/adirkuhn/commerceos/domain/fx"
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/pms"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -32,6 +33,9 @@ type ExternalInput struct {
 	Number  string
 	Date    time.Time
 	DueDate *time.Time
+	// FXRateMicros is the rate it was booked at elsewhere, in another
+	// currency than the shop's (nil: the rate of its date).
+	FXRateMicros *int64
 }
 
 // Upload is an original as uploaded.
@@ -192,6 +196,12 @@ func (s *Service) fillExternal(ctx context.Context, inv *invoices.Invoice, in Ex
 	inv.LayoutID, inv.SalesOrderID, inv.RecurringID, inv.CreditsInvoiceID = nil, nil, nil, nil
 	if err := inv.RecordExternal(in.Number, in.Date, in.DueDate); err != nil {
 		return err
+	}
+	if in.FXRateMicros != nil {
+		if err := fx.CheckChosenRate(in.FXRateMicros); err != nil {
+			return err
+		}
+		inv.FXRateMicros = in.FXRateMicros
 	}
 	return s.fixRate(ctx, inv, *inv.IssueDate)
 }

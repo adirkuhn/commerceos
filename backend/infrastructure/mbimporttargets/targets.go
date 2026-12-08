@@ -7,6 +7,7 @@ package mbimporttargets
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"strings"
 	"time"
@@ -17,6 +18,7 @@ import (
 	appbanking "github.com/adirkuhn/commerceos/application/banking"
 	appcustomers "github.com/adirkuhn/commerceos/application/customers"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
+	appfx "github.com/adirkuhn/commerceos/application/fx"
 	appincoming "github.com/adirkuhn/commerceos/application/incoming"
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	appmb "github.com/adirkuhn/commerceos/application/mbimport"
@@ -24,6 +26,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/banking"
 	"github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/events"
+	"github.com/adirkuhn/commerceos/domain/fx"
 	"github.com/adirkuhn/commerceos/domain/incoming"
 	"github.com/adirkuhn/commerceos/domain/ledger"
 	"github.com/adirkuhn/commerceos/domain/mbimport"
@@ -31,6 +34,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/suppliers"
 	"github.com/adirkuhn/commerceos/domain/vat"
 	"github.com/adirkuhn/commerceos/infrastructure/emailin"
+	fxhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/fx"
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
 	statementshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/statements"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
@@ -56,6 +60,7 @@ type Targets struct {
 	incoming    *appincoming.Service
 	banking     *appbanking.Service
 	assets      *appassets.Service
+	rates       *appfx.Service
 	outbox      eventrecord.Enqueuer
 }
 
@@ -81,6 +86,7 @@ func New(db *gorm.DB, outbox eventrecord.Enqueuer, files pms.FileStorage) *Targe
 			WithRates(repositories.NewExchangeRateRepo(db)),
 		banking: appbanking.NewService(db, bankRepo, outbox).WithShop(settings),
 		assets:  statementshandler.NewAssetService(db, outbox),
+		rates:   fxhandler.NewService(db, outbox),
 		outbox:  outbox,
 	}
 }
@@ -334,7 +340,7 @@ func (t *Targets) RecordSalesInvoice(ctx context.Context, in appmb.SalesInvoice)
 	inv, err := t.invoices.RecordExternal(ctx, appinvoices.ExternalInput{
 		Draft: appinvoices.DraftInput{CustomerID: in.CustomerID, Reference: in.Reference, Currency: in.Currency,
 			PricesIncludeTax: in.PricesIncludeTax, Lines: invoiceLines(in.Lines)},
-		Number: in.Number, Date: in.Date, DueDate: in.DueDate}, file)
+		Number: in.Number, Date: in.Date, DueDate: in.DueDate, FXRateMicros: in.FXRateMicros}, file)
 	if err != nil {
 		return "", err
 	}
@@ -421,11 +427,54 @@ func (t *Targets) RecordPurchase(ctx context.Context, in appmb.Purchase) (string
 		_ = t.incoming.Delete(ctx, d.ID)
 		return "", err
 	}
+	if in.FXRateMicros != nil {
+		if _, err := t.incoming.SetExchangeRate(ctx, d.ID, in.FXRateMicros); err != nil {
+			_ = t.incoming.Delete(ctx, d.ID)
+			return "", err
+		}
+	}
 	if _, err := t.incoming.Book(ctx, d.ID); err != nil {
 		_ = t.incoming.Delete(ctx, d.ID)
 		return "", err
 	}
 	return d.ID, nil
+}
+
+// ShopCurrency is the shop's own currency (EUR when none is set).
+func (t *Targets) ShopCurrency(ctx context.Context) (string, error) {
+	var out string
+	err := t.in(ctx, func(ctx context.Context) error {
+		s, err := t.settings.Get(ctx)
+		if err != nil {
+			return err
+		}
+		if s != nil {
+			out = s.DefaultCurrency
+		}
+		return nil
+	})
+	if out == "" {
+		out = "EUR"
+	}
+	return out, err
+}
+
+// KeepRate keeps a rate Moneybird booked a payment at as the day's manual
+// rate, unless the day has a rate already (typed in, from ECB, or kept
+// for an earlier payment).
+func (t *Targets) KeepRate(ctx context.Context, currency string, date time.Time, rateMicros int64) error {
+	have, err := t.rates.RateOn(ctx, currency, date)
+	if errors.Is(err, fx.ErrExchangeRateNotFound) {
+		have, err = nil, nil
+	}
+	if err != nil {
+		return err
+	}
+	if have != nil && have.RateDate.Equal(fx.Day(date)) {
+		return nil
+	}
+	_, err = t.rates.SetManual(ctx, currency, date, rateMicros)
+	return err
 }
 
 func (t *Targets) RecordPurchasePayment(ctx context.Context, id string, p appmb.Payment) error {

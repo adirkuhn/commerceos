@@ -353,6 +353,7 @@ func (s source) Open(token string) appmb.Reader { s.r.token = token; return s.r 
 
 // targets records what the shop was asked to take in.
 type targets struct {
+	rates     []string
 	chartSet  bool
 	chart     []ledger.Account
 	codes     []vat.Code
@@ -433,6 +434,12 @@ func (t *targets) RecordInvoicePayment(_ context.Context, id string, p appmb.Pay
 	t.payments = append(t.payments, fmt.Sprintf("%s:%s:%d", id, p.Date.Format(time.DateOnly), p.AmountMinor))
 	return nil
 }
+func (t *targets) ShopCurrency(context.Context) (string, error) { return "EUR", nil }
+func (t *targets) KeepRate(_ context.Context, currency string, date time.Time, micros int64) error {
+	t.rates = append(t.rates, fmt.Sprintf("%s:%s:%d", currency, date.Format(time.DateOnly), micros))
+	return nil
+}
+
 // Unpack keeps PDFs, opens a mail ("EML:" then the files it carries, cut
 // by "|") and refuses a GIF.
 func (t *targets) Unpack(name, _ string, data []byte) ([]appmb.File, string, error) {
@@ -963,6 +970,26 @@ func TestRunDue_takes_the_files_out_of_a_kept_mail(t *testing.T) {
 	require.Len(t, f.shop.purchases, 1)
 	assert.Equal(t, []appmb.File{{Name: "inv-9.pdf", Data: []byte("%PDF-40")}, {Name: "mail-1.pdf", Data: []byte("%PDF-note")}},
 		f.shop.purchases[0].Files, "the mail's files, the invoice not twice")
+	st, err := f.svc.Status(ownerCtx())
+	require.NoError(t, err)
+	assert.Zero(t, st.ProblemCount, "%+v", st.Problems)
+}
+
+func TestRunDue_books_a_foreign_document_at_Moneybirds_rate(t *testing.T) {
+	f := setUp(t)
+	f.reader.records["documents/purchase_invoices"][0] = strings.Replace(strings.Replace(f.reader.records["documents/purchase_invoices"][0],
+		`"currency": "EUR",`, `"currency": "USD", "total_price_incl_tax": "121.0", "total_price_incl_tax_base": "111.32",`, 1),
+		`"payments": []`, `"payments": [{"id": 5, "payment_date": "2026-02-20", "price": "121.0", "price_base": "110.0"}]`, 1)
+	_, err := f.svc.Start(ownerCtx(), "good", "100")
+	require.NoError(t, err)
+	require.NoError(t, f.svc.RunDue(context.Background()))
+
+	require.Len(t, f.shop.purchases, 1)
+	p := f.shop.purchases[0]
+	require.NotNil(t, p.FXRateMicros, "booked at the rate Moneybird booked it at")
+	assert.Equal(t, int64(1_086_957), *p.FXRateMicros, "121.00 USD = 111.32 EUR")
+	assert.Equal(t, []string{"USD:2026-02-20:1100000"}, f.shop.rates, "the payment day's rate, for the payment's booking")
+	assert.Nil(t, f.shop.invoices[0].FXRateMicros, "a document in the shop's currency has none")
 	st, err := f.svc.Status(ownerCtx())
 	require.NoError(t, err)
 	assert.Zero(t, st.ProblemCount, "%+v", st.Problems)

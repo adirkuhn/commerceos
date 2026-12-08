@@ -47,6 +47,25 @@ func scaled(d Decimal, scale int64) (int64, error) {
 // decimals; they are rounded to cents.
 func Minor(d Decimal) (int64, error) { return scaled(d, 100) }
 
+// RateMicros is the exchange rate Moneybird used for an amount it also
+// keeps in the administration's currency (base): units of the amount's
+// currency per one unit of base, in millionths, as fx keeps rates. False
+// when either is missing or zero.
+func RateMicros(amount, base Decimal) (int64, bool) {
+	a, errA := Minor(amount)
+	b, errB := Minor(base)
+	if errA != nil || errB != nil || a == 0 || b == 0 {
+		return 0, false
+	}
+	if a < 0 {
+		a = -a
+	}
+	if b < 0 {
+		b = -b
+	}
+	return (a*1_000_000 + b/2) / b, true
+}
+
 // IsZero says the amount is nothing in cents (an unreadable one is not).
 func (d Decimal) IsZero() bool {
 	n, err := Minor(d)

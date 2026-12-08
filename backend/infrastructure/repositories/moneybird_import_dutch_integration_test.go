@@ -114,7 +114,14 @@ func newDutchStandIn(t *testing.T) *dutchStandIn {
 	purchaseRates := []int{211, 212, 214, 215}
 	for i := 0; i < 8; i++ {
 		c := (i % 4) + 1
-		purchases = append(purchases, fmt.Sprintf(`{"id": %d, "contact_id": %d, "reference": "IN-%d", "date": "2026-02-03", "due_date": "2026-03-03", "state": "open", "currency": "EUR",
+		// The last is in dollars and paid: Moneybird booked 60.50 USD as
+		// 55.66 EUR, and the payment of 60.50 USD as 55.00 EUR.
+		money := `"currency": "EUR",`
+		if i == 7 {
+			money = `"currency": "USD", "total_price_incl_tax": "60.5", "total_price_incl_tax_base": "55.66",
+				"payments": [{"id": 9901, "payment_date": "2026-02-20", "price": "60.5", "price_base": "55.0"}],`
+		}
+		purchases = append(purchases, fmt.Sprintf(`{"id": %d, "contact_id": %d, "reference": "IN-%d", "date": "2026-02-03", "due_date": "2026-03-03", "state": "open", `+money+`
 			"details": [{"ledger_account_id": 2, "tax_rate_id": %d, "amount_decimal": "1", "description": "Inkoop", "price": "50"}],
 			"attachments": [{"id": %d, "filename": "factuur.pdf", "content_type": "application/pdf"}, {"id": %d, "filename": "bericht.eml", "content_type": "message/rfc822"}]}`,
 			8000+i, 1000+c, i, purchaseRates[i%len(purchaseRates)], 7000+i, 7100+i))
@@ -297,6 +304,10 @@ func TestMoneybirdImport_ADutchShopWithNoChartYet(t *testing.T) {
 	assert.Equal(t, 4, count(`SELECT count(*) FROM suppliers`))
 	assert.Equal(t, 8, count(`SELECT count(*) FROM incoming_documents WHERE status = 'booked'`))
 	assert.Equal(t, 8, count(`SELECT count(*) FROM incoming_document_attachments`), "each purchase's PDF once, not again from its mail")
+	assert.Equal(t, 1, count(`SELECT count(*) FROM incoming_documents WHERE currency = 'USD' AND fx_rate_micros = 1086957`), "at Moneybird's rate")
+	assert.Equal(t, 1, count(`SELECT count(*) FROM incoming_document_payments`))
+	assert.Equal(t, 1, count(`SELECT count(*) FROM exchange_rates_daily WHERE currency_code = 'USD' AND rate_date = '2026-02-20' AND rate_micros = 1100000 AND source = 'manual'`),
+		"the payment day's rate, so the payment books")
 	for path := range srv.contactCalls() {
 		assert.Contains(t, path, "/contacts/synchronization.json", "no contact read on its own")
 	}
