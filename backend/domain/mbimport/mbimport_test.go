@@ -209,3 +209,27 @@ func TestJob_cancel_forgets_the_token(t *testing.T) {
 	assert.Nil(t, j.SealedToken)
 	assert.NotNil(t, j.FinishedAt)
 }
+
+func TestJob_keeps_the_steps_it_started_with(t *testing.T) {
+	now := time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
+	// A job saved before a step was added: fewer steps than Steps.
+	j := &mbimport.Job{State: mbimport.Running, Progress: []mbimport.StepProgress{{Kind: mbimport.StepLedgerAccounts}, {Kind: mbimport.StepOriginals}}}
+	j.Next(now)
+	assert.Equal(t, mbimport.StepOriginals, j.Current().Kind)
+	j.Next(now)
+	assert.Equal(t, mbimport.Done, j.State, "done after its own last step")
+	assert.Nil(t, j.Current())
+}
+
+func TestExternalSalesInvoice_reads_Moneybirds_record(t *testing.T) {
+	var e mbimport.ExternalSalesInvoice
+	require.NoError(t, json.Unmarshal([]byte(`{"id": 7, "contact_id": "30", "reference": "POS-1", "date": "2026-07-01", "state": "paid",
+		"currency": "EUR", "prices_are_incl_tax": true, "total_price_incl_tax": "10.9", "total_price_incl_tax_base": "10.9",
+		"details": [{"tax_rate_id": 23, "amount_decimal": "1", "price": "10.9"}], "payments": [{"id": 1, "payment_date": "2026-07-01", "price": "10.9"}],
+		"attachments": []}`), &e))
+	assert.Equal(t, mbimport.ID("7"), e.ID)
+	assert.Equal(t, "POS-1", mbimport.Text(e.Reference))
+	assert.True(t, e.Booked())
+	assert.Len(t, e.Details, 1)
+	assert.False(t, mbimport.ExternalSalesInvoice{State: "new"}.Booked(), "not finished in Moneybird")
+}

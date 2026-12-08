@@ -112,9 +112,39 @@ func newDutchStandIn(t *testing.T) *dutchStandIn {
 		if i%40 == 39 {
 			price, payments = "0.0", fmt.Sprintf(`[{"id": %d, "payment_date": "2026-02-01", "price": "0.0"}]`, 9000+i)
 		}
-		sales = append(sales, fmt.Sprintf(`{"id": %d, "contact_id": %d, "contact": %s, "invoice_id": "2026-%04d", "state": "open", "invoice_date": "2026-02-01", "due_date": "2026-03-01", "currency": "EUR",
+		// The second invoices a webshop order that is in the shop too.
+		reference := ""
+		if i == 1 {
+			reference = `"reference": "Order #1234", `
+		}
+		sales = append(sales, fmt.Sprintf(`{"id": %d, "contact_id": %d, "contact": %s, "invoice_id": "2026-%04d", "state": "open", "invoice_date": "2026-02-01", "due_date": "2026-03-01", "currency": "EUR", %s
 			"details": [{"ledger_account_id": 1, "tax_rate_id": %d, "amount_decimal": "1.0", "description": "Carne Seca", "price": "%s"}], "payments": %s}`,
-			5000+i, 1000+c, contact(c), i+1, salesRates[i%len(salesRates)], price, payments))
+			5000+i, 1000+c, contact(c), i+1, reference, salesRates[i%len(salesRates)], price, payments))
+	}
+	// A till's sales, booked in Moneybird as invoiced elsewhere: prices with
+	// VAT, paid at once. The first's order is in the shop, the second's is
+	// invoiced here already; the third has prices without VAT, the fourth is
+	// in dollars, the fifth not finished in Moneybird, the sixth has a file.
+	var tillSales []string
+	for i := 0; i < 60; i++ {
+		c := i % contacts
+		state, incl, money, files := "paid", "true", `"currency": "EUR",`, "[]"
+		pay := `{"id": %d, "payment_date": "2026-07-01", "price": "12.1"}`
+		switch i {
+		case 2:
+			incl = "false"
+		case 3:
+			incl, money = "false", `"currency": "USD", "total_price_incl_tax": "14.64", "total_price_incl_tax_base": "13.47",`
+			pay = `{"id": %d, "payment_date": "2026-07-01", "price": "14.64", "price_base": "13.31"}`
+		case 4:
+			state = "new"
+		case 5:
+			files = `[{"id": 7200, "filename": "bon.pdf", "content_type": "application/pdf"}]`
+		}
+		tillSales = append(tillSales, fmt.Sprintf(`{"id": %d, "contact_id": %d, "reference": "POS-17000000%05d", "date": "2026-07-01", "due_date": "2026-07-01",
+			"state": "%s", "prices_are_incl_tax": %s, `+money+`
+			"details": [{"ledger_account_id": 1, "tax_rate_id": 201, "amount_decimal": "1", "description": "Carne Seca", "price": "12.1"}],
+			"payments": [`+pay+`], "attachments": %s}`, 6000+i, 1000+c, i, state, incl, 9500+i, files))
 	}
 	purchaseRates := []int{211, 212, 214, 215}
 	for i := 0; i < 8; i++ {
@@ -144,7 +174,10 @@ func newDutchStandIn(t *testing.T) *dutchStandIn {
 			"value_change_plan": {"active": true, "lifespan_in_years": "3.0", "residual_value": "0.0"}, "disposal": null}]`,
 	}
 	synced := map[string][]string{
-		"sales_invoices": sales, "documents/purchase_invoices": purchases, "documents/receipts": {},
+		"sales_invoices": sales, "external_sales_invoices": tillSales, "documents/purchase_invoices": purchases,
+		// A receipt not processed in Moneybird yet.
+		"documents/receipts": {`{"id": 8100, "contact_id": 1001, "reference": "B-1", "date": "2026-10-05", "state": "new", "currency": "EUR",
+			"details": [{"ledger_account_id": 2, "tax_rate_id": 211, "amount_decimal": "1", "description": "Inkoop", "price": "5"}], "attachments": []}`},
 		"contacts": cs, "financial_mutations": {},
 	}
 	s := &dutchStandIn{calls: map[string]int{}}
@@ -234,7 +267,28 @@ func TestMoneybirdImport_ADutchShopWithNoChartYet(t *testing.T) {
 		for i := range codes {
 			codes[i].TenantID = tid
 		}
-		return repositories.NewVATCodeRepo(gdb).CreateAll(ctx, codes)
+		if err := repositories.NewVATCodeRepo(gdb).CreateAll(ctx, codes); err != nil {
+			return err
+		}
+		return nil
+	}))
+	// Orders in the shop already: the till's first sale's, and the second's
+	// with its invoice made here; a webshop order a Moneybird invoice names.
+	var tillOrder, invoicedOrder, webOrder, ownInvoice string
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		_, warehouseID := seedProductSKUWarehouse(t, gdb, ctx)
+		order := func(source, ext, number string) string {
+			var id string
+			require.NoError(t, tx(ctx).Raw(`INSERT INTO sales_orders (tenant_id, source, external_order_id, number, warehouse_id, currency_code,
+				occurred_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'EUR', now(), now(), now()) RETURNING id`,
+				tid, source, ext, number, warehouseID).Scan(&id).Error)
+			return id
+		}
+		tillOrder = order("pos", "POS-1700000000000", "POS-1700000000000")
+		invoicedOrder = order("pos", "POS-1700000000001", "POS-1700000000001")
+		webOrder = order("woocommerce", "991", "1234")
+		return tx(ctx).Raw(`INSERT INTO invoices (tenant_id, status, currency, language, sales_order_id) VALUES (?, 'draft', 'EUR', 'nl', ?) RETURNING id`,
+			tid, invoicedOrder).Scan(&ownInvoice).Error
 	}))
 	outbox := &eventrecordtest.Outbox{}
 	svc := appmb.NewService(appmb.Deps{DB: gdb, Store: repositories.NewMoneybirdImportRepo(gdb),
@@ -275,8 +329,39 @@ func TestMoneybirdImport_ADutchShopWithNoChartYet(t *testing.T) {
 		assert.True(t, p.Note, p.Message)
 		notes = append(notes, p.Message)
 	}
-	assert.Equal(t, []string{`created VAT code 6% "6% btw", sales`}, notes, "no rate is unclear")
-	assert.Zero(t, count(`SELECT count(*) FROM invoice_payments`), "a 0.00 payment is no payment")
+	assert.ElementsMatch(t, []string{`created VAT code 6% "6% btw", sales`,
+		`order "POS-1700000000001" is invoiced here already; linked to that invoice, not booked again`,
+		`not finished in Moneybird (new), so not in its books: left out`,
+		`not processed in Moneybird yet, so not in its books: it came in unbooked; check it and book it here`,
+	}, notes, "no rate is unclear; every sale and purchase left out or linked is told")
+	assert.Zero(t, count(`SELECT count(*) FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id WHERE i.number LIKE '2026-%'`),
+		"a 0.00 payment is no payment")
+
+	// The till's sales: each an invoice recorded from elsewhere, numbered
+	// by its reference, paid, at 21% included.
+	assert.Equal(t, 58, count(`SELECT count(*) FROM invoices WHERE external AND number LIKE 'POS-%'`), "less the one invoiced here and the unfinished one")
+	assert.Equal(t, 58, count(`SELECT count(*) FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id WHERE i.number LIKE 'POS-%'`))
+	assert.Equal(t, 58, count(`SELECT count(*) FROM invoice_lines l JOIN invoices i ON i.id = l.invoice_id JOIN vat_codes c ON c.id = l.vat_code_id
+		WHERE i.number LIKE 'POS-%' AND c.key = 'sales_high'`))
+	assert.Equal(t, 56, count(`SELECT count(*) FROM invoices WHERE number LIKE 'POS-%' AND prices_include_tax`))
+	recorded := 0
+	for _, e := range outbox.Events {
+		if e.Subject == "invoices.external_invoice.recorded" {
+			recorded++
+		}
+	}
+	assert.Equal(t, 320+58, recorded, "each raised for the journal to book, so it is in the VAT return")
+	assert.Equal(t, 1, count(`SELECT count(*) FROM invoices WHERE number = 'POS-1700000000003' AND currency = 'USD' AND fx_rate_micros = 1086860`),
+		"at Moneybird's rate")
+	assert.Equal(t, 1, count(`SELECT count(*) FROM invoices WHERE number = 'POS-1700000000000' AND sales_order_id = ?`, tillOrder),
+		"the order's invoice")
+	assert.Equal(t, 1, count(`SELECT count(*) FROM invoices WHERE sales_order_id = ?`, invoicedOrder), "invoiced once")
+	assert.Equal(t, 1, count(`SELECT count(*) FROM moneybird_import_links WHERE kind = 'external_sales_invoice' AND source_id = '6001' AND target_id = ?`, ownInvoice),
+		"linked to the invoice made here")
+	assert.Equal(t, 1, count(`SELECT count(*) FROM invoices WHERE number = '2026-0002' AND sales_order_id = ?`, webOrder),
+		"a Moneybird invoice naming a webshop order is that order's")
+	assert.Equal(t, 1, count(`SELECT count(*) FROM invoices WHERE number = 'POS-1700000000005' AND file_url IS NOT NULL`), "its file is its original")
+	assert.Equal(t, 1, count(`SELECT count(*) FROM incoming_documents WHERE status = 'draft' AND kind = 'receipt'`), "the unprocessed receipt, to book by hand")
 
 	// The chart: the role accounts, Moneybird's debtors and creditors taken
 	// as them by their RGS code, its other accounts added.
@@ -306,7 +391,7 @@ func TestMoneybirdImport_ADutchShopWithNoChartYet(t *testing.T) {
 	assert.Equal(t, 40, count(`SELECT count(*) FROM invoice_lines l JOIN vat_codes c ON c.id = l.vat_code_id WHERE c.rate_basis_points = 600`))
 	assert.Equal(t, 2, count(`SELECT count(*) FROM incoming_document_lines l JOIN vat_codes c ON c.id = l.vat_code_id WHERE c.key = 'purchase_reverse_high'`))
 
-	assert.Equal(t, 320, count(`SELECT count(*) FROM invoices WHERE file_url IS NOT NULL`), "every PDF, at the end")
+	assert.Equal(t, 320, count(`SELECT count(*) FROM invoices WHERE file_url IS NOT NULL AND number LIKE '2026-%'`), "every PDF, at the end")
 	assert.Equal(t, 50, count(`SELECT count(*) FROM customers`))
 	assert.Equal(t, 4, count(`SELECT count(*) FROM suppliers`))
 	assert.Equal(t, 50, count(`SELECT count(*) FROM customers WHERE date_created < '2019-05-01' AND date_modified > '2026-01-01'`),

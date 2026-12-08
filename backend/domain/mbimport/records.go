@@ -164,6 +164,31 @@ type SalesInvoice struct {
 // Sent is false for a draft or a planned invoice, which never left.
 func (i SalesInvoice) Sent() bool { return i.State != "draft" && i.State != "scheduled" }
 
+// ExternalSalesInvoice is a sale invoiced elsewhere (a till, a webshop)
+// and booked in Moneybird; its reference is the number it was given there.
+type ExternalSalesInvoice struct {
+	ID               ID      `json:"id"`
+	ContactID        *ID     `json:"contact_id"`
+	Reference        *string `json:"reference"`
+	Date             *string `json:"date"`
+	DueDate          *string `json:"due_date"`
+	State            string  `json:"state"`
+	Currency         *string `json:"currency"`
+	PricesAreInclTax *bool   `json:"prices_are_incl_tax"`
+	// Total and TotalBase: see SalesInvoice.
+	Total     Decimal `json:"total_price_incl_tax"`
+	TotalBase Decimal `json:"total_price_incl_tax_base"`
+	// Contact is the contact Moneybird writes into the invoice.
+	Contact     *Contact     `json:"contact"`
+	Details     []Detail     `json:"details"`
+	Payments    []Payment    `json:"payments"`
+	Attachments []Attachment `json:"attachments"`
+}
+
+// Booked is false for one not finished in Moneybird yet, which its books
+// leave out.
+func (i ExternalSalesInvoice) Booked() bool { return i.State != "new" && i.State != "draft" }
+
 // PurchaseDocument is a purchase invoice or a receipt.
 type PurchaseDocument struct {
 	ID               ID      `json:"id"`

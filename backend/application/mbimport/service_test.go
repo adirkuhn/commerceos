@@ -19,6 +19,7 @@ import (
 
 	appmb "github.com/adirkuhn/commerceos/application/mbimport"
 	"github.com/adirkuhn/commerceos/domain/errs"
+	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/ledger"
 	"github.com/adirkuhn/commerceos/domain/mbimport"
 	"github.com/adirkuhn/commerceos/domain/vat"
@@ -369,6 +370,21 @@ type targets struct {
 	refuse    map[string]error
 	added     []vat.Code
 	originals map[string]string
+	// orders are the shop's orders by number; orderQueries the keys each
+	// OrdersByKeys call asked for.
+	orders       map[string]appmb.OrderMatch
+	orderQueries [][]string
+}
+
+func (t *targets) OrdersByKeys(_ context.Context, keys []string) (map[string]appmb.OrderMatch, error) {
+	t.orderQueries = append(t.orderQueries, keys)
+	out := map[string]appmb.OrderMatch{}
+	for _, k := range keys {
+		if m, ok := t.orders[k]; ok {
+			out[k] = m
+		}
+	}
+	return out, nil
 }
 
 func (t *targets) AddVATCode(_ context.Context, c vat.Code) (string, error) {
@@ -426,6 +442,11 @@ func (t *targets) CreateSupplier(_ context.Context, p mbimport.Party) (string, e
 func (t *targets) RecordSalesInvoice(_ context.Context, in appmb.SalesInvoice) (string, error) {
 	if err := t.refuse[in.Number]; err != nil {
 		return "", err
+	}
+	for _, have := range t.invoices {
+		if have.Number == in.Number {
+			return "", fmt.Errorf("recordExternalInvoice: %w", invoices.ErrExternalNumberTaken)
+		}
 	}
 	t.invoices = append(t.invoices, in)
 	return fmt.Sprintf("inv-%d", len(t.invoices)), nil
@@ -699,7 +720,7 @@ func TestRunDue_again_skips_what_came_in(t *testing.T) {
 
 func TestRunDue_a_refused_record_is_a_problem_not_a_failure(t *testing.T) {
 	f := setUp(t)
-	f.shop.refuse = map[string]error{"2026-0002": errs.New("INVOICE_NUMBER_TAKEN", "the number is taken")}
+	f.shop.refuse = map[string]error{"2026-0002": invoices.ErrNumberTaken}
 	_, err := f.svc.Start(ownerCtx(), "good", "100")
 	require.NoError(t, err)
 	require.NoError(t, f.svc.RunDue(context.Background()))
@@ -712,7 +733,7 @@ func TestRunDue_a_refused_record_is_a_problem_not_a_failure(t *testing.T) {
 		msgs = append(msgs, p.Step+":"+string(p.SourceID)+":"+p.Message)
 	}
 	sort.Strings(msgs)
-	assert.Contains(t, msgs, "sales_invoices:12:the number is taken")
+	assert.Contains(t, msgs, "sales_invoices:12:"+invoices.ErrNumberTaken.Error())
 }
 
 func TestRunDue_waits_and_tries_again_then_gives_up_on_a_refused_token(t *testing.T) {

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/adirkuhn/commerceos/domain/errs"
+	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/ledger"
 	"github.com/adirkuhn/commerceos/domain/mbimport"
 	"github.com/adirkuhn/commerceos/domain/vat"
@@ -31,6 +32,7 @@ const (
 	linkCustomer      = mbimport.PartyCustomer
 	linkSupplier      = mbimport.PartySupplier
 	linkSalesInvoice  = "sales_invoice"
+	linkExternalSale  = "external_sales_invoice"
 	linkPurchase      = "purchase"
 	linkFinancial     = "financial_account"
 	linkMutation      = "financial_mutation"
@@ -55,6 +57,9 @@ type run struct {
 	contacts map[mbimport.ID]mbimport.Contact
 	// shopCurrency is the shop's own currency, read once.
 	shopCurrency string
+	// orders are the shop's orders invoices' references name, by key
+	// (invoices.OrderKeyOf), read a batch at a time.
+	orders map[string]OrderMatch
 }
 
 // foreign says a currency is not the shop's own.
@@ -167,7 +172,9 @@ func (r *run) step(ctx context.Context) error {
 	case mbimport.StepTaxRates:
 		return r.listed(ctx, "tax_rates", linkTaxRate, r.taxRate)
 	case mbimport.StepSalesInvoices:
-		return r.synced(ctx, "sales_invoices", linkSalesInvoice, r.withContacts(linkCustomer, r.salesInvoice))
+		return r.synced(ctx, "sales_invoices", linkSalesInvoice, r.withOrders(r.withContacts(linkCustomer, r.salesInvoice)))
+	case mbimport.StepExternalSalesInvoices:
+		return r.synced(ctx, "external_sales_invoices", linkExternalSale, r.withOrders(r.withContacts(linkCustomer, r.externalSale)))
 	case mbimport.StepPurchaseInvoices:
 		return r.synced(ctx, "documents/purchase_invoices", linkPurchase,
 			r.withContacts(linkSupplier, r.purchase("purchase_invoice", "documents/purchase_invoices")))
@@ -268,6 +275,75 @@ func (r *run) withContacts(kind string, one importOne) stepOne {
 		}
 		return nil
 	}}
+}
+
+// withOrders reads, before each batch of invoices, the shop's orders their
+// references name: one query for the batch, rather than one per invoice.
+func (r *run) withOrders(s stepOne) stepOne {
+	return stepOne{one: s.one, before: func(ctx context.Context, raws []json.RawMessage) error {
+		var keys []string
+		for _, raw := range raws {
+			var d struct {
+				Reference *string `json:"reference"`
+			}
+			if err := json.Unmarshal(raw, &d); err != nil {
+				continue
+			}
+			if k, ok := invoices.OrderKeyOf(mbimport.Text(d.Reference)); ok {
+				if _, known := r.orders[k]; !known && !slices.Contains(keys, k) {
+					keys = append(keys, k)
+				}
+			}
+		}
+		if len(keys) > 0 {
+			found, err := r.s.d.Targets.OrdersByKeys(ctx, keys)
+			if err != nil {
+				return err
+			}
+			if r.orders == nil {
+				r.orders = map[string]OrderMatch{}
+			}
+			for k, m := range found {
+				r.orders[k] = m
+			}
+		}
+		if s.before != nil {
+			return s.before(ctx, raws)
+		}
+		return nil
+	}}
+}
+
+// orderOf is the shop's order an invoice's reference names (nil for none),
+// or the invoice that order has already: the invoice is then linked to it
+// and not booked again. A number several orders have links none; both are
+// noted.
+func (r *run) orderOf(ctx context.Context, step string, source mbimport.ID, reference string) (*string, string, error) {
+	key, ok := invoices.OrderKeyOf(reference)
+	if !ok {
+		return nil, "", nil
+	}
+	m, ok := r.orders[key]
+	switch {
+	case !ok:
+		return nil, "", nil
+	case m.Several:
+		return nil, "", r.note(ctx, step, source, fmt.Sprintf("several orders here have the number %q; recorded without linking it to one", key))
+	case m.InvoiceID != "":
+		return nil, m.InvoiceID, r.note(ctx, step, source, fmt.Sprintf("order %q is invoiced here already; linked to that invoice, not booked again", key))
+	}
+	return &m.OrderID, "", nil
+}
+
+// invoiced marks an order invoiced by an invoice just taken in, so a second
+// invoice in Moneybird for it is linked, not booked again.
+func (r *run) invoiced(reference, invoiceID string, order *string) {
+	if order == nil {
+		return
+	}
+	if key, ok := invoices.OrderKeyOf(reference); ok {
+		r.orders[key] = OrderMatch{OrderID: *order, InvoiceID: invoiceID}
+	}
 }
 
 func (r *run) keepContact(c mbimport.Contact) {
@@ -668,6 +744,15 @@ func (r *run) salesInvoice(ctx context.Context, raw json.RawMessage) (string, er
 	in := SalesInvoice{CustomerID: customer, Number: mbimport.Text(inv.InvoiceID), Date: date, DueDate: due,
 		Reference: mbimport.Text(inv.Reference), Currency: currency(inv.Currency), Lines: lines,
 		PricesIncludeTax: inv.PricesAreInclTax != nil && *inv.PricesAreInclTax}
+	order, existing, err := r.orderOf(ctx, mbimport.StepSalesInvoices, inv.ID, in.Reference)
+	if err != nil {
+		return "", err
+	}
+	if existing != "" {
+		// Its PDF stays out too: the invoice here is the shop's own.
+		return existing, r.link(ctx, linkOriginal, inv.ID, existing)
+	}
+	in.SalesOrderID = order
 	if in.FXRateMicros, err = r.bookedRate(ctx, in.Currency, inv.Total, inv.TotalBase); err != nil {
 		return "", err
 	}
@@ -677,28 +762,132 @@ func (r *run) salesInvoice(ctx context.Context, raw json.RawMessage) (string, er
 	if err != nil {
 		return "", err
 	}
-	for _, p := range inv.Payments {
+	r.invoiced(in.Reference, id, order)
+	return id, r.salePayments(ctx, mbimport.StepSalesInvoices, inv.ID, in.Currency, id, inv.Payments)
+}
+
+// salePayments records the payments Moneybird has on a sales invoice taken
+// in; one that is refused is a problem, the invoice stays.
+func (r *run) salePayments(ctx context.Context, step string, source mbimport.ID, cur, invoiceID string, payments []mbimport.Payment) error {
+	for _, p := range payments {
 		if p.Price.IsZero() {
 			// Moneybird's mark on a 0.00 invoice; one here is paid as is.
 			continue
 		}
 		pay, err := payment(p)
 		if err == nil {
-			err = r.keepPaymentRate(ctx, in.Currency, p, pay.Date)
+			err = r.keepPaymentRate(ctx, cur, p, pay.Date)
 		}
 		if err == nil {
-			err = r.s.d.Targets.RecordInvoicePayment(ctx, id, pay)
+			err = r.s.d.Targets.RecordInvoicePayment(ctx, invoiceID, pay)
 		}
 		if err != nil {
 			if !recordError(err) {
-				return "", err
+				return err
 			}
-			if err := r.problem(ctx, mbimport.StepSalesInvoices, inv.ID, "a payment did not come in: "+err.Error()); err != nil {
-				return "", err
+			if err := r.problem(ctx, step, source, "a payment did not come in: "+err.Error()); err != nil {
+				return err
 			}
 		}
 	}
-	return id, nil
+	return nil
+}
+
+// externalSale takes in a sale invoiced elsewhere (a till, a webshop) as an
+// invoice recorded from elsewhere, numbered by its reference there.
+func (r *run) externalSale(ctx context.Context, raw json.RawMessage) (string, error) {
+	const step = mbimport.StepExternalSalesInvoices
+	var e mbimport.ExternalSalesInvoice
+	if err := json.Unmarshal(raw, &e); err != nil {
+		return "", errNotReadable
+	}
+	if !e.Booked() {
+		return "", r.note(ctx, step, e.ID, fmt.Sprintf("not finished in Moneybird (%s), so not in its books: left out", e.State))
+	}
+	date, err := mbimport.Date(mbimport.Text(e.Date))
+	if err != nil {
+		return "", err
+	}
+	due, err := optDate(e.DueDate)
+	if err != nil {
+		return "", err
+	}
+	if due != nil && due.Before(date) {
+		due = nil
+	}
+	ref := mbimport.Text(e.Reference)
+	order, existing, err := r.orderOf(ctx, step, e.ID, ref)
+	if err != nil || existing != "" {
+		return existing, err
+	}
+	customer, err := r.party(ctx, mbimport.Ref(e.ContactID), linkCustomer)
+	if err != nil {
+		return "", err
+	}
+	lines, err := r.lines(ctx, e.Details, ledger.Revenue)
+	if err != nil {
+		return "", err
+	}
+	number := ref
+	if number == "" {
+		number = string(e.ID)
+	}
+	in := SalesInvoice{CustomerID: customer, Number: number, Date: date, DueDate: due, Reference: ref, Currency: currency(e.Currency),
+		Lines: lines, PricesIncludeTax: e.PricesAreInclTax != nil && *e.PricesAreInclTax, SalesOrderID: order}
+	if in.FXRateMicros, err = r.bookedRate(ctx, in.Currency, e.Total, e.TotalBase); err != nil {
+		return "", err
+	}
+	if in.Original, err = r.externalOriginal(ctx, e); err != nil {
+		return "", err
+	}
+	id, err := r.s.d.Targets.RecordSalesInvoice(ctx, in)
+	if errors.Is(err, invoices.ErrExternalNumberTaken) {
+		// Two sales with one reference (a till that sent it twice): both
+		// are in Moneybird's books, so both come in, told apart by id.
+		in.Number = fmt.Sprintf("%s (%s)", number, e.ID)
+		if id, err = r.s.d.Targets.RecordSalesInvoice(ctx, in); err == nil {
+			err = r.note(ctx, step, e.ID, fmt.Sprintf("another invoice has the number %q; this one is %q", number, in.Number))
+		}
+	}
+	if err != nil {
+		return "", err
+	}
+	r.invoiced(ref, id, order)
+	return id, r.salePayments(ctx, step, e.ID, in.Currency, id, e.Payments)
+}
+
+// externalOriginal is the file kept with a sale invoiced elsewhere, as its
+// original; nil for none. A file the shop can't keep, or more than one, is
+// noted.
+func (r *run) externalOriginal(ctx context.Context, e mbimport.ExternalSalesInvoice) (*File, error) {
+	const step = mbimport.StepExternalSalesInvoices
+	var files []File
+	for _, a := range e.Attachments {
+		data, _, err := r.reader.Download(ctx, r.admin(), "external_sales_invoices/"+string(e.ID)+"/attachments/"+string(a.ID)+"/download")
+		if errors.Is(err, mbimport.ErrNotInMoneybird) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		got, kind, err := r.s.d.Targets.Unpack(a.Filename, a.ContentType, data)
+		if err != nil {
+			if err := r.problem(ctx, step, e.ID, fmt.Sprintf("file %q (%s) not taken: %s", a.Filename, kind, err.Error())); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		files = appendNew(files, got)
+	}
+	if len(files) == 0 {
+		return nil, nil
+	}
+	if len(files) > 1 {
+		if err := r.note(ctx, step, e.ID, fmt.Sprintf("%d files in Moneybird; the first is kept as the original", len(files))); err != nil {
+			return nil, err
+		}
+	}
+	return &files[0], nil
 }
 
 func payment(p mbimport.Payment) (Payment, error) {
@@ -716,10 +905,6 @@ func (r *run) purchase(kind, path string) importOne {
 		if err := json.Unmarshal(raw, &doc); err != nil {
 			return "", errNotReadable
 		}
-		if doc.State == "new" {
-			// Not looked at in Moneybird yet: no lines to book.
-			return "", nil
-		}
 		date, err := mbimport.Date(mbimport.Text(doc.Date))
 		if err != nil {
 			return "", err
@@ -736,8 +921,11 @@ func (r *run) purchase(kind, path string) importOne {
 		if err != nil {
 			return "", err
 		}
+		// Not processed in Moneybird yet ("new"), so not in its books: it
+		// comes in to book here by hand.
 		in := Purchase{Kind: kind, SupplierID: supplier, Reference: mbimport.Text(doc.Reference), Date: date, DueDate: due,
-			Currency: currency(doc.Currency), Lines: lines, PricesIncludeTax: doc.PricesAreInclTax != nil && *doc.PricesAreInclTax}
+			Currency: currency(doc.Currency), Lines: lines, PricesIncludeTax: doc.PricesAreInclTax != nil && *doc.PricesAreInclTax,
+			Unbooked: doc.State == "new"}
 		if in.FXRateMicros, err = r.bookedRate(ctx, in.Currency, doc.Total, doc.TotalBase); err != nil {
 			return "", err
 		}
@@ -764,6 +952,13 @@ func (r *run) purchase(kind, path string) importOne {
 		id, err := r.s.d.Targets.RecordPurchase(ctx, in)
 		if err != nil {
 			return "", err
+		}
+		if in.Unbooked {
+			msg := "not processed in Moneybird yet, so not in its books: it came in unbooked; check it and book it here"
+			if hasPayment(doc.Payments) {
+				msg += "; its payments did not come in"
+			}
+			return id, r.note(ctx, r.job.Current().Kind, doc.ID, msg)
 		}
 		for _, p := range doc.Payments {
 			if p.Price.IsZero() {
@@ -956,6 +1151,16 @@ func (r *run) asset(ctx context.Context, raw json.RawMessage) (string, error) {
 		}
 	}
 	return id, nil
+}
+
+// hasPayment says whether any payment has an amount.
+func hasPayment(ps []mbimport.Payment) bool {
+	for _, p := range ps {
+		if !p.Price.IsZero() {
+			return true
+		}
+	}
+	return false
 }
 
 // appendNew adds the files not there yet: a mail Moneybird kept carries

@@ -341,11 +341,25 @@ func (t *Targets) RecordSalesInvoice(ctx context.Context, in appmb.SalesInvoice)
 	inv, err := t.invoices.RecordExternal(ctx, appinvoices.ExternalInput{
 		Draft: appinvoices.DraftInput{CustomerID: in.CustomerID, Reference: in.Reference, Currency: in.Currency,
 			PricesIncludeTax: in.PricesIncludeTax, Lines: invoiceLines(in.Lines)},
-		Number: in.Number, Date: in.Date, DueDate: in.DueDate, FXRateMicros: in.FXRateMicros}, file)
+		Number: in.Number, Date: in.Date, DueDate: in.DueDate, FXRateMicros: in.FXRateMicros, SalesOrderID: in.SalesOrderID}, file)
 	if err != nil {
 		return "", err
 	}
 	return inv.ID, nil
+}
+
+// OrdersByKeys finds the shop's orders by number or by their id where they
+// came from, with the invoice each has.
+func (t *Targets) OrdersByKeys(ctx context.Context, keys []string) (map[string]appmb.OrderMatch, error) {
+	found, err := t.invoices.OrdersByKeys(ctx, keys)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]appmb.OrderMatch, len(found))
+	for k, m := range found {
+		out[k] = appmb.OrderMatch{OrderID: m.OrderID, InvoiceID: m.InvoiceID, Several: m.Several}
+	}
+	return out, nil
 }
 
 // AttachInvoiceOriginal adds an invoice's PDF from Moneybird, named after
@@ -433,6 +447,9 @@ func (t *Targets) RecordPurchase(ctx context.Context, in appmb.Purchase) (string
 			_ = t.incoming.Delete(ctx, d.ID)
 			return "", err
 		}
+	}
+	if in.Unbooked {
+		return d.ID, nil
 	}
 	if _, err := t.incoming.Book(ctx, d.ID); err != nil {
 		_ = t.incoming.Delete(ctx, d.ID)

@@ -27,22 +27,25 @@ var (
 // when an invoice names it and a supplier when a purchase does; the
 // contacts step then takes in the ones no document named, as customers.
 const (
-	StepLedgerAccounts     = "ledger_accounts"
-	StepTaxRates           = "tax_rates"
-	StepContacts           = "contacts"
-	StepSalesInvoices      = "sales_invoices"
-	StepPurchaseInvoices   = "purchase_invoices"
-	StepReceipts           = "receipts"
-	StepFinancialAccounts  = "financial_accounts"
-	StepFinancialMutations = "financial_mutations"
-	StepAssets             = "assets"
+	StepLedgerAccounts = "ledger_accounts"
+	StepTaxRates       = "tax_rates"
+	StepContacts       = "contacts"
+	StepSalesInvoices  = "sales_invoices"
+	// StepExternalSalesInvoices takes in the sales invoiced elsewhere (a
+	// till, a webshop) that Moneybird booked.
+	StepExternalSalesInvoices = "external_sales_invoices"
+	StepPurchaseInvoices      = "purchase_invoices"
+	StepReceipts              = "receipts"
+	StepFinancialAccounts     = "financial_accounts"
+	StepFinancialMutations    = "financial_mutations"
+	StepAssets                = "assets"
 	// StepOriginals takes in the sales invoices' PDFs, last: one request
 	// each, so the books are in long before.
 	StepOriginals = "originals"
 )
 
 // Steps is every step in order.
-var Steps = []string{StepLedgerAccounts, StepTaxRates, StepSalesInvoices, StepPurchaseInvoices, StepReceipts,
+var Steps = []string{StepLedgerAccounts, StepTaxRates, StepSalesInvoices, StepExternalSalesInvoices, StepPurchaseInvoices, StepReceipts,
 	StepContacts, StepFinancialAccounts, StepFinancialMutations, StepAssets, StepOriginals}
 
 // State is where an import is.
@@ -127,7 +130,9 @@ func (j *Job) Start(now time.Time) {
 func (j *Job) Next(now time.Time) {
 	j.Step++
 	j.Failures, j.LastError, j.UpdatedAt = 0, "", now
-	if j.Step >= len(Steps) {
+	// The job's own steps: one started before a step was added keeps its
+	// list.
+	if j.Step >= len(j.Progress) {
 		j.finish(Done, now)
 	}
 }

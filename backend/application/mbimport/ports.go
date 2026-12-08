@@ -72,6 +72,18 @@ type SalesInvoice struct {
 	PricesIncludeTax bool
 	Lines            []Line
 	Original         *File
+	// SalesOrderID is the shop's order the invoice is for, when that order
+	// is here too (OrdersByKeys); nil for none.
+	SalesOrderID *string
+}
+
+// OrderMatch is the shop's order an invoice's reference names, with the
+// invoice that order has ("" for none).
+type OrderMatch struct {
+	OrderID   string
+	InvoiceID string
+	// Several is true when more than one order has that number.
+	Several bool
 }
 
 // Purchase is a purchase invoice or receipt, booked.
@@ -87,6 +99,9 @@ type Purchase struct {
 	PricesIncludeTax bool
 	Lines            []Line
 	Files            []File
+	// Unbooked keeps the document to book by hand: Moneybird had not
+	// processed it yet, so its books left it out.
+	Unbooked bool
 }
 
 // Payment is money received or paid on a document.
@@ -148,6 +163,9 @@ type Targets interface {
 	CreateSupplier(ctx context.Context, p mbimport.Party) (string, error)
 	// MergeSupplier fills the supplier's empty fields from the contact.
 	MergeSupplier(ctx context.Context, id string, p mbimport.Party) error
+	// OrdersByKeys finds the shop's orders by number or by their id where
+	// they came from, for a batch of keys at once.
+	OrdersByKeys(ctx context.Context, keys []string) (map[string]OrderMatch, error)
 	RecordSalesInvoice(ctx context.Context, in SalesInvoice) (string, error)
 	RecordInvoicePayment(ctx context.Context, invoiceID string, p Payment) error
 	// AttachInvoiceOriginal adds the PDF to an invoice taken in before;
