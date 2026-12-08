@@ -81,10 +81,22 @@ describe('MoneybirdImportSection', () => {
     await waitFor(() => expect(api.cancelImport).toHaveBeenCalledWith('tok'))
   })
 
+  it('shows what the import set up apart from problems', async () => {
+    vi.mocked(api.getImport).mockResolvedValue(job({
+      state: 'done', problem_count: 0,
+      problems: [{ step: 'tax_rates', source_id: '217', message: 'created VAT code 6% "6% btw", sales', at: '2026-12-05T09:01:00Z', note: true }],
+    }))
+    renderAt(<MoneybirdImportSection />, '/settings/moneybird-import')
+
+    expect(await screen.findByText('1 thing set up for the shop')).toBeInTheDocument()
+    expect(screen.getByText(/created VAT code 6%/)).toBeInTheDocument()
+    expect(screen.queryByText(/needs? a look/)).not.toBeInTheDocument()
+  })
+
   it('lists what could not come in, and goes on after a stop with the token again', async () => {
     vi.mocked(api.getImport).mockResolvedValue(job({
       state: 'failed', last_error: 'Moneybird did not accept the API token', problem_count: 1,
-      problems: [{ step: 'tax_rates', source_id: '23', message: 'the shop has no VAT code with this rate; add one and resume', at: '2026-12-05T09:01:00Z' }],
+      problems: [{ step: 'tax_rates', source_id: '23', message: 'the shop has no VAT code with this rate; add one and resume', at: '2026-12-05T09:01:00Z', note: false }],
     }))
     vi.mocked(api.resumeImport).mockResolvedValue(job({ state: 'queued' }))
     renderAt(<MoneybirdImportSection />, '/settings/moneybird-import')

@@ -44,7 +44,8 @@ func NewService(d Deps) *Service {
 type Status struct {
 	Job      *mbimport.Job
 	Problems []mbimport.Problem
-	// ProblemCount is every problem, Problems the first of them.
+	// ProblemCount is every problem (notes left out), Problems the first
+	// of them, notes first.
 	ProblemCount int
 	// Summary counts what the administration's contacts became.
 	Summary mbimport.Summary

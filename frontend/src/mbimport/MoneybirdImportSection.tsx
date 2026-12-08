@@ -235,6 +235,8 @@ function Progress({ job, formatDateTime }: { job: MoneybirdImport; formatDateTim
   const { t } = useTranslation('mbimport')
   const done = job.state === 'done'
   const pct = percent(job.steps, job.step, done)
+  const notes = job.problems.filter(p => p.note)
+  const problems = job.problems.filter(p => !p.note)
   return (
     <section className="bg-raised rounded-xl border border-line p-4 space-y-3" aria-labelledby="mb-progress">
       <div className="flex items-start justify-between gap-3">
@@ -285,18 +287,31 @@ function Progress({ job, formatDateTime }: { job: MoneybirdImport; formatDateTim
           )
         })}
       </ul>
-      {job.problem_count > 0 && (
+      {notes.length > 0 && (
         <details className="text-xs">
-          <summary className="cursor-pointer text-ink-2">{t('problems', { count: job.problem_count })}</summary>
+          <summary className="cursor-pointer text-ink-2">{t('notes', { count: notes.length })}</summary>
           <ul className="mt-2 space-y-1">
-            {job.problems.map(p => (
+            {notes.map(p => (
               <li key={`${p.step}-${p.source_id}`} className="text-ink-3">
                 <span className="text-ink-2">{t(`kinds.${p.step}`, { defaultValue: p.step })}</span>
                 {p.source_id && <span className="font-mono text-ink-4"> #{p.source_id}</span>}: {p.message}
               </li>
             ))}
           </ul>
-          {job.problem_count > job.problems.length && <p className="text-2xs text-ink-4 mt-1">{t('moreProblems', { count: job.problem_count - job.problems.length })}</p>}
+        </details>
+      )}
+      {job.problem_count > 0 && (
+        <details className="text-xs">
+          <summary className="cursor-pointer text-ink-2">{t('problems', { count: job.problem_count })}</summary>
+          <ul className="mt-2 space-y-1">
+            {problems.map(p => (
+              <li key={`${p.step}-${p.source_id}`} className="text-ink-3">
+                <span className="text-ink-2">{t(`kinds.${p.step}`, { defaultValue: p.step })}</span>
+                {p.source_id && <span className="font-mono text-ink-4"> #{p.source_id}</span>}: {p.message}
+              </li>
+            ))}
+          </ul>
+          {job.problem_count > problems.length && <p className="text-2xs text-ink-4 mt-1">{t('moreProblems', { count: job.problem_count - problems.length })}</p>}
         </details>
       )}
     </section>

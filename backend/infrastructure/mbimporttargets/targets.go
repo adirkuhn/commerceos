@@ -359,6 +359,12 @@ func (t *Targets) RecordInvoicePayment(ctx context.Context, id string, p appmb.P
 	return err
 }
 
+// FileRefused checks a file as an incoming document's upload is checked.
+func (t *Targets) FileRefused(data []byte) (string, error) {
+	kind := appincoming.Sniff(data)
+	return kind, incoming.CheckFile(kind, int64(len(data)))
+}
+
 // RecordPurchase adds the document with its files, fills it in and books it.
 func (t *Targets) RecordPurchase(ctx context.Context, in appmb.Purchase) (string, error) {
 	var uploads []appincoming.Upload

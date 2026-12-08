@@ -148,6 +148,9 @@ type Targets interface {
 	// AttachInvoiceOriginal adds the PDF to an invoice taken in before;
 	// one that has an original keeps it.
 	AttachInvoiceOriginal(ctx context.Context, invoiceID string, pdf []byte) error
+	// FileRefused says why a document's file can't be kept (nil: it can),
+	// with the kind of file it is.
+	FileRefused(data []byte) (kind string, err error)
 	RecordPurchase(ctx context.Context, in Purchase) (string, error)
 	RecordPurchasePayment(ctx context.Context, documentID string, p Payment) error
 	// FinancialAccount finds the bank account with the IBAN, or adds it.

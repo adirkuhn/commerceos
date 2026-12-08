@@ -35,6 +35,8 @@
   "failedCount_other": "{{count}} geweigerd",
   "problems_one": "{{count}} record vraagt aandacht",
   "problems_other": "{{count}} records vragen aandacht",
+  "notes_one": "{{count}} ding ingesteld voor de winkel",
+  "notes_other": "{{count}} dingen ingesteld voor de winkel",
   "moreProblems_one": "En nog {{count}}.",
   "moreProblems_other": "En nog {{count}}.",
   "state": {

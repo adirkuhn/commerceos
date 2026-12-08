@@ -35,6 +35,8 @@
   "failedCount_other": "{{count}} refused",
   "problems_one": "{{count}} record needs a look",
   "problems_other": "{{count}} records need a look",
+  "notes_one": "{{count}} thing set up for the shop",
+  "notes_other": "{{count}} things set up for the shop",
   "moreProblems_one": "And {{count}} more.",
   "moreProblems_other": "And {{count}} more.",
   "state": {

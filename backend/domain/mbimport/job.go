@@ -198,6 +198,9 @@ type Problem struct {
 	SourceID ID
 	Message  string
 	At       time.Time
+	// Note: something the import set up (a VAT code it added), not
+	// something that failed to come in. Notes do not count as problems.
+	Note bool
 }
 
 // Link ties a Moneybird record to what it became here, so an import run

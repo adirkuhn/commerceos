@@ -94,6 +94,13 @@ func (r *run) problem(ctx context.Context, step string, source mbimport.ID, msg 
 	})
 }
 
+// note records what the import set up for the shop; it is not a problem.
+func (r *run) note(ctx context.Context, step string, source mbimport.ID, msg string) error {
+	return r.in(ctx, func(ctx context.Context) error {
+		return r.s.d.Store.AddProblem(ctx, r.job.ID, mbimport.Problem{Step: step, SourceID: source, Message: msg, At: r.s.d.Now().UTC(), Note: true})
+	})
+}
+
 // checkpoint saves the progress so far and ends the run once its budget
 // is spent.
 func (r *run) checkpoint(ctx context.Context) error {
@@ -410,7 +417,7 @@ func (r *run) addVATCode(ctx context.Context, t mbimport.TaxRate) (string, error
 	}
 	code.ID = id
 	r.codes = append(r.codes, code)
-	return id, r.problem(ctx, mbimport.StepTaxRates, t.ID, "created VAT code "+mbimport.DescribeRate(t))
+	return id, r.note(ctx, mbimport.StepTaxRates, t.ID, "created VAT code "+mbimport.DescribeRate(t))
 }
 
 // accountOfKind is the mapped account when it is one of the types a line
@@ -628,6 +635,10 @@ func (r *run) salesInvoice(ctx context.Context, raw json.RawMessage) (string, er
 		return "", err
 	}
 	for _, p := range inv.Payments {
+		if p.Price.IsZero() {
+			// Moneybird's mark on a 0.00 invoice; one here is paid as is.
+			continue
+		}
 		pay, err := payment(p)
 		if err == nil {
 			err = r.s.d.Targets.RecordInvoicePayment(ctx, id, pay)
@@ -689,6 +700,15 @@ func (r *run) purchase(kind, path string) importOne {
 			if err != nil {
 				return "", err
 			}
+			// A file the shop can't keep stays out; the document still
+			// comes in, and the problem names the file.
+			if kind, err := r.s.d.Targets.FileRefused(data); err != nil {
+				msg := fmt.Sprintf("file %q (%s) not taken: %s", a.Filename, kind, err.Error())
+				if err := r.problem(ctx, r.job.Current().Kind, doc.ID, msg); err != nil {
+					return "", err
+				}
+				continue
+			}
 			in.Files = append(in.Files, File{Name: a.Filename, Data: data})
 		}
 		id, err := r.s.d.Targets.RecordPurchase(ctx, in)
@@ -696,6 +716,9 @@ func (r *run) purchase(kind, path string) importOne {
 			return "", err
 		}
 		for _, p := range doc.Payments {
+			if p.Price.IsZero() {
+				continue
+			}
 			pay, err := payment(p)
 			if err == nil {
 				err = r.s.d.Targets.RecordPurchasePayment(ctx, id, pay)

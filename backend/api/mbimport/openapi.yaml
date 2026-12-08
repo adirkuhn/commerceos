@@ -198,12 +198,13 @@ components:
 
     MoneybirdImportProblem:
       type: object
-      required: [step, source_id, message, at]
+      required: [step, source_id, message, at, note]
       properties:
         step: { type: string }
         source_id: { type: string, description: The record's id in Moneybird. }
         message: { type: string }
         at: { type: string, format: date-time }
+        note: { type: boolean, description: "Something the import set up (a VAT code it added), not a failure. Not counted in problem_count." }
 
     MoneybirdImport:
       type: object
@@ -225,7 +226,7 @@ components:
         problems:
           type: array
           items: { $ref: '#/components/schemas/MoneybirdImportProblem' }
-        problem_count: { type: integer, description: Every problem; problems lists the first 200. }
+        problem_count: { type: integer, description: "Every problem, notes left out; problems lists the first 200, notes first." }
         summary: { $ref: '#/components/schemas/MoneybirdImportSummary' }
         reviews:
           type: array

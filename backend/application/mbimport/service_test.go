@@ -222,13 +222,19 @@ func (s *store) AddProblem(_ context.Context, jobID string, p mbimport.Problem) 
 	return nil
 }
 func (s *store) Problems(_ context.Context, jobID string, limit int) ([]mbimport.Problem, int, error) {
-	var out []mbimport.Problem
+	var notes, problems []mbimport.Problem
 	for _, k := range s.order {
-		if strings.HasPrefix(k, jobID+"/") {
-			out = append(out, s.problems[k])
+		if !strings.HasPrefix(k, jobID+"/") {
+			continue
+		}
+		if p := s.problems[k]; p.Note {
+			notes = append(notes, p)
+		} else {
+			problems = append(problems, p)
 		}
 	}
-	n := len(out)
+	n := len(problems)
+	out := append(notes, problems...)
 	if len(out) > limit {
 		out = out[:limit]
 	}
@@ -417,6 +423,12 @@ func (t *targets) RecordSalesInvoice(_ context.Context, in appmb.SalesInvoice) (
 func (t *targets) RecordInvoicePayment(_ context.Context, id string, p appmb.Payment) error {
 	t.payments = append(t.payments, fmt.Sprintf("%s:%s:%d", id, p.Date.Format(time.DateOnly), p.AmountMinor))
 	return nil
+}
+func (t *targets) FileRefused(data []byte) (string, error) {
+	if strings.HasPrefix(string(data), "GIF") {
+		return "image/gif", errs.New("INCOMING_FILE_TYPE", "a document's file is a PDF, PNG, JPEG or XML file")
+	}
+	return "application/pdf", nil
 }
 func (t *targets) RecordPurchase(_ context.Context, in appmb.Purchase) (string, error) {
 	t.purchases = append(t.purchases, in)
@@ -625,9 +637,11 @@ func TestRunDue_imports_the_whole_administration(t *testing.T) {
 	assert.Equal(t, mbimport.StepProgress{Kind: mbimport.StepSalesInvoices, Total: 3, Done: 3}, byKind[mbimport.StepSalesInvoices])
 	assert.Equal(t, mbimport.StepProgress{Kind: mbimport.StepTaxRates, Total: 3, Done: 3}, byKind[mbimport.StepTaxRates])
 	assert.Equal(t, mbimport.StepProgress{Kind: mbimport.StepOriginals, Total: 2, Done: 2}, byKind[mbimport.StepOriginals])
-	require.Equal(t, 1, st.ProblemCount)
+	assert.Zero(t, st.ProblemCount, "a clean import has no problems")
+	require.Len(t, st.Problems, 1)
 	assert.Equal(t, mbimport.ID("23"), st.Problems[0].SourceID)
 	assert.Equal(t, `created VAT code 6% "6% btw", sales`, st.Problems[0].Message)
+	assert.True(t, st.Problems[0].Note, "adding a VAT code is a note, not a problem")
 
 	assert.Contains(t, f.outbox.subjects, "integrations.moneybird_import.finished")
 	for _, p := range f.outbox.payloads {
@@ -853,4 +867,45 @@ func TestDecide_create_adds_the_contact_as_new(t *testing.T) {
 	assert.Empty(t, f.shop.merges)
 	require.Len(t, f.shop.suppliers, 2)
 	assert.Equal(t, "sup-2", f.store.links["100/supplier/31"])
+}
+
+func TestRunDue_skips_zero_payments(t *testing.T) {
+	f := setUp(t)
+	f.reader.records["sales_invoices"][0] = strings.Replace(f.reader.records["sales_invoices"][0],
+		`"payments": [{"id": 1, "payment_date": "2026-02-10", "price": "30.25"}]`,
+		`"payments": [{"id": 1, "payment_date": "2026-02-10", "price": "30.25"}, {"id": 2, "payment_date": "2026-02-10", "price": "0.0"}]`, 1)
+	f.reader.records["documents/purchase_invoices"][0] = strings.Replace(f.reader.records["documents/purchase_invoices"][0],
+		`"payments": []`, `"payments": [{"id": 3, "payment_date": "2026-02-04", "price": "0"}]`, 1)
+	_, err := f.svc.Start(ownerCtx(), "good", "100")
+	require.NoError(t, err)
+	require.NoError(t, f.svc.RunDue(context.Background()))
+
+	assert.Equal(t, []string{"inv-1:2026-02-10:3025"}, f.shop.payments, "a zero payment (Moneybird's mark on a 0.00 invoice) is no payment")
+	st, err := f.svc.Status(ownerCtx())
+	require.NoError(t, err)
+	assert.Zero(t, st.ProblemCount)
+}
+
+func TestRunDue_a_refused_file_leaves_the_purchase_in(t *testing.T) {
+	f := setUp(t)
+	f.reader.records["documents/purchase_invoices"][0] = strings.Replace(f.reader.records["documents/purchase_invoices"][0],
+		`"attachments": [{"id": 90, "filename": "inv-9.pdf", "content_type": "application/pdf"}]`,
+		`"attachments": [{"id": 90, "filename": "inv-9.pdf", "content_type": "application/pdf"}, {"id": 91, "filename": "logo.gif", "content_type": "image/gif"}]`, 1)
+	f.reader.files["documents/purchase_invoices/40/attachments/91/download"] = "GIF89a"
+	_, err := f.svc.Start(ownerCtx(), "good", "100")
+	require.NoError(t, err)
+	require.NoError(t, f.svc.RunDue(context.Background()))
+
+	require.Len(t, f.shop.purchases, 1, "the purchase comes in")
+	assert.Equal(t, []appmb.File{{Name: "inv-9.pdf", Data: []byte("%PDF-40")}}, f.shop.purchases[0].Files, "without the refused file")
+	st, err := f.svc.Status(ownerCtx())
+	require.NoError(t, err)
+	require.Equal(t, 1, st.ProblemCount)
+	var msg string
+	for _, p := range st.Problems {
+		if !p.Note {
+			msg = p.Message
+		}
+	}
+	assert.Equal(t, `file "logo.gif" (image/gif) not taken: a document's file is a PDF, PNG, JPEG or XML file`, msg)
 }

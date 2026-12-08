@@ -102,9 +102,14 @@ func newDutchStandIn(t *testing.T) *dutchStandIn {
 	}
 	for i := 0; i < invoices; i++ {
 		c := i % contacts
+		// Every 40th is a 0.00 invoice Moneybird marks paid with a 0.00 payment.
+		price, payments := "10.0", "[]"
+		if i%40 == 39 {
+			price, payments = "0.0", fmt.Sprintf(`[{"id": %d, "payment_date": "2026-02-01", "price": "0.0"}]`, 9000+i)
+		}
 		sales = append(sales, fmt.Sprintf(`{"id": %d, "contact_id": %d, "contact": %s, "invoice_id": "2026-%04d", "state": "open", "invoice_date": "2026-02-01", "due_date": "2026-03-01", "currency": "EUR",
-			"details": [{"ledger_account_id": 1, "tax_rate_id": %d, "amount_decimal": "1.0", "description": "Carne Seca", "price": "10.0"}], "payments": []}`,
-			5000+i, 1000+c, contact(c), i+1, salesRates[i%len(salesRates)]))
+			"details": [{"ledger_account_id": 1, "tax_rate_id": %d, "amount_decimal": "1.0", "description": "Carne Seca", "price": "%s"}], "payments": %s}`,
+			5000+i, 1000+c, contact(c), i+1, salesRates[i%len(salesRates)], price, payments))
 	}
 	purchaseRates := []int{211, 212, 214, 215}
 	for i := 0; i < 8; i++ {
@@ -237,11 +242,14 @@ func TestMoneybirdImport_ADutchShopWithNoChartYet(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, mbimport.Done, st.Job.State, "%s %+v", st.Job.LastError, st.Problems)
 
+	assert.Zero(t, st.ProblemCount, "a clean import: %+v", st.Problems)
 	var notes []string
 	for _, p := range st.Problems {
+		assert.True(t, p.Note, p.Message)
 		notes = append(notes, p.Message)
 	}
 	assert.Equal(t, []string{`created VAT code 6% "6% btw", sales`}, notes, "no rate is unclear")
+	assert.Zero(t, count(`SELECT count(*) FROM invoice_payments`), "a 0.00 payment is no payment")
 
 	// The chart: the role accounts, Moneybird's debtors and creditors taken
 	// as them by their RGS code, its other accounts added.
@@ -263,9 +271,9 @@ func TestMoneybirdImport_ADutchShopWithNoChartYet(t *testing.T) {
 	assert.Equal(t, map[string]string{"201": "sales_high", "202": "sales_low", "203": "sales_zero", "204": "sales_reverse",
 		"205": "sales_eu", "206": "sales_export", "208": "oss_be_standard", "211": "purchase_high", "212": "purchase_low",
 		"214": "purchase_reverse_high", "215": "purchase_eu_high", "217": ""}, rates, "217 is the 6% code added")
-	// The lines carry them; an OSS rate on a sale to a customer at home is
-	// charged as home VAT by the invoice itself.
-	for _, k := range []string{"sales_low", "sales_zero", "sales_reverse", "sales_eu", "sales_export"} {
+	// The lines carry them as Moneybird had them: an imported invoice keeps
+	// its VAT, an OSS rate included.
+	for _, k := range []string{"sales_low", "sales_zero", "sales_reverse", "sales_eu", "sales_export", "oss_be_standard"} {
 		assert.Equal(t, 40, count(`SELECT count(*) FROM invoice_lines l JOIN vat_codes c ON c.id = l.vat_code_id WHERE c.key = ?`, k), k)
 	}
 	assert.Equal(t, 40, count(`SELECT count(*) FROM invoice_lines l JOIN vat_codes c ON c.id = l.vat_code_id WHERE c.rate_basis_points = 600`))

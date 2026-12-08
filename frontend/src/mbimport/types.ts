@@ -23,6 +23,8 @@ export interface ImportProblem {
   source_id: string
   message: string
   at: string
+  // note: something the import set up (a VAT code it added), not a problem.
+  note: boolean
 }
 
 export interface MoneybirdImport {

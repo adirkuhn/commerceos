@@ -71,6 +71,7 @@ type moneybirdImportProblemModel struct {
 	SourceID string `gorm:"primaryKey"`
 	Message  string
 	At       time.Time
+	Note     bool
 }
 
 func (moneybirdImportProblemModel) TableName() string { return "moneybird_import_problems" }
@@ -312,10 +313,10 @@ func (r *MoneybirdImportRepo) AddProblem(ctx context.Context, jobID string, p mb
 	if err != nil {
 		return err
 	}
-	m := moneybirdImportProblemModel{TenantID: tenant.IDFromContext(ctx), ImportID: jobID, Step: p.Step, SourceID: string(p.SourceID), Message: p.Message, At: p.At}
+	m := moneybirdImportProblemModel{TenantID: tenant.IDFromContext(ctx), ImportID: jobID, Step: p.Step, SourceID: string(p.SourceID), Message: p.Message, At: p.At, Note: p.Note}
 	if err := tx.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "import_id"}, {Name: "step"}, {Name: "source_id"}},
-		DoUpdates: clause.AssignmentColumns([]string{"message", "at"}),
+		DoUpdates: clause.AssignmentColumns([]string{"message", "at", "note"}),
 	}).Create(&m).Error; err != nil {
 		return fmt.Errorf("moneybirdImportRepo.AddProblem: %w", err)
 	}
@@ -328,16 +329,16 @@ func (r *MoneybirdImportRepo) Problems(ctx context.Context, jobID string, limit 
 		return nil, 0, err
 	}
 	var total int64
-	if err := tx.Model(&moneybirdImportProblemModel{}).Where("import_id = ?", jobID).Count(&total).Error; err != nil {
+	if err := tx.Model(&moneybirdImportProblemModel{}).Where("import_id = ? AND NOT note", jobID).Count(&total).Error; err != nil {
 		return nil, 0, fmt.Errorf("moneybirdImportRepo.Problems: %w", err)
 	}
 	var rows []moneybirdImportProblemModel
-	if err := tx.Where("import_id = ?", jobID).Order("at, step, source_id").Limit(limit).Find(&rows).Error; err != nil {
+	if err := tx.Where("import_id = ?", jobID).Order("note DESC, at, step, source_id").Limit(limit).Find(&rows).Error; err != nil {
 		return nil, 0, fmt.Errorf("moneybirdImportRepo.Problems: %w", err)
 	}
 	out := make([]mbimport.Problem, len(rows))
 	for i, m := range rows {
-		out[i] = mbimport.Problem{Step: m.Step, SourceID: mbimport.ID(m.SourceID), Message: m.Message, At: m.At}
+		out[i] = mbimport.Problem{Step: m.Step, SourceID: mbimport.ID(m.SourceID), Message: m.Message, At: m.At, Note: m.Note}
 	}
 	return out, int(total), nil
 }

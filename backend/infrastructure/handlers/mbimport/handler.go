@@ -131,7 +131,7 @@ func toImport(j *mbimport.Job, problems []mbimport.Problem, count int) genmb.Mon
 		out.Steps = append(out.Steps, genmb.MoneybirdImportStep{Kind: genmb.MoneybirdImportStepKind(p.Kind), Total: p.Total, Done: p.Done, Failed: p.Failed})
 	}
 	for _, p := range problems {
-		out.Problems = append(out.Problems, genmb.MoneybirdImportProblem{Step: p.Step, SourceId: string(p.SourceID), Message: p.Message, At: p.At})
+		out.Problems = append(out.Problems, genmb.MoneybirdImportProblem{Step: p.Step, SourceId: string(p.SourceID), Message: p.Message, At: p.At, Note: p.Note})
 	}
 	return out
 }

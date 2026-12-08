@@ -35,6 +35,12 @@ func TestMinor_rounds_half_away_from_zero(t *testing.T) {
 	assert.ErrorIs(t, err, mbimport.ErrNotAnAmount)
 }
 
+func TestDecimal_IsZero(t *testing.T) {
+	for in, want := range map[mbimport.Decimal]bool{"0": true, "0.0": true, "": true, "0.004": true, "-0.0": true, "0.01": false, "-5": false, "ten": false} {
+		assert.Equal(t, want, in.IsZero(), in)
+	}
+}
+
 func TestMilli_and_BasisPoints(t *testing.T) {
 	q, err := mbimport.Milli("2.5")
 	require.NoError(t, err)

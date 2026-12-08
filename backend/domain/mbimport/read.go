@@ -47,6 +47,12 @@ func scaled(d Decimal, scale int64) (int64, error) {
 // decimals; they are rounded to cents.
 func Minor(d Decimal) (int64, error) { return scaled(d, 100) }
 
+// IsZero says the amount is nothing in cents (an unreadable one is not).
+func (d Decimal) IsZero() bool {
+	n, err := Minor(d)
+	return err == nil && n == 0
+}
+
 // Milli reads a quantity in thousandths; an empty quantity is one.
 func Milli(d Decimal) (int64, error) {
 	if strings.TrimSpace(string(d)) == "" {

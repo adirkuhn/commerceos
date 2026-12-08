@@ -35,6 +35,8 @@
   "failedCount_other": "{{count}} recusados",
   "problems_one": "{{count}} registro precisa de atenção",
   "problems_other": "{{count}} registros precisam de atenção",
+  "notes_one": "{{count}} item configurado para a loja",
+  "notes_other": "{{count}} itens configurados para a loja",
   "moreProblems_one": "E mais {{count}}.",
   "moreProblems_other": "E mais {{count}}.",
   "state": {
