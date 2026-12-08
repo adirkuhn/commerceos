@@ -186,7 +186,7 @@ func (s *Service) ExternalOriginal(ctx context.Context, id string) (*Original, e
 func (s *Service) fillExternal(ctx context.Context, inv *invoices.Invoice, in ExternalInput) error {
 	draft := in.Draft
 	draft.IssueDate, draft.LayoutID = nil, nil
-	if err := s.fill(ctx, inv, draft); err != nil {
+	if err := s.fillFields(ctx, inv, draft); err != nil {
 		return err
 	}
 	inv.LayoutID, inv.SalesOrderID, inv.RecurringID, inv.CreditsInvoiceID = nil, nil, nil, nil

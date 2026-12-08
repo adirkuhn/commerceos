@@ -428,8 +428,18 @@ func (s *Service) FindBySalesOrder(ctx context.Context, salesOrderID string) (*i
 	return out, nil
 }
 
-// fill applies a draft input over inv: customer defaults, then the shop's.
+// fill applies a draft input over inv: customer defaults, then the shop's,
+// then moves the lines to the VAT of the country sold to.
 func (s *Service) fill(ctx context.Context, inv *invoices.Invoice, in DraftInput) error {
+	if err := s.fillFields(ctx, inv, in); err != nil {
+		return err
+	}
+	return s.destination(ctx, inv)
+}
+
+// fillFields is fill without the destination VAT: an invoice recorded
+// from elsewhere keeps the VAT it was sent with.
+func (s *Service) fillFields(ctx context.Context, inv *invoices.Invoice, in DraftInput) error {
 	shop, err := s.shop.Get(ctx)
 	if err != nil {
 		return err
@@ -477,9 +487,6 @@ func (s *Service) fill(ctx context.Context, inv *invoices.Invoice, in DraftInput
 		inv.PaymentTermDays = workflow.PaymentTermDays
 	}
 	if inv.Lines, err = s.lines(ctx, in.Lines); err != nil {
-		return err
-	}
-	if err := s.destination(ctx, inv); err != nil {
 		return err
 	}
 	inv.UpdatedAt = s.now().UTC()

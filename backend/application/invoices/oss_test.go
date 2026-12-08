@@ -54,3 +54,27 @@ func TestOSS_lines_move_back_when_the_customer_does(t *testing.T) {
 	assert.Equal(t, "sales_high", *inv.Lines[0].VATCodeID)
 	assert.Equal(t, 2100, inv.Lines[0].VATRateBasisPoints)
 }
+
+// ossCounted fails the test when asked: a recorded (external) invoice
+// keeps the VAT it was sent with, so it never needs the OSS state.
+type ossCounted struct{ calls *int }
+
+func (o ossCounted) OSSFor(context.Context) (string, bool, error) {
+	*o.calls++
+	return "NL", true, nil
+}
+
+func TestOSS_external_invoices_keep_their_VAT(t *testing.T) {
+	d := newDeps()
+	calls := 0
+	svc := d.service(t).WithOSS(ossCounted{&calls})
+	in := externalInput()
+	in.Draft.CustomerID = nil
+	in.Draft.BillTo = &invoices.BillTo{Name: "Jan Voorbeeld", Country: "DE"}
+	in.Draft.Lines = []appinvoices.LineInput{{Description: "Mug", QuantityMilli: 1000, UnitPriceMinor: 900, VATCodeID: str("sales_high")}}
+	inv, err := svc.RecordExternal(shopCtx(), in, nil)
+	require.NoError(t, err)
+	assert.Equal(t, "sales_high", *inv.Lines[0].VATCodeID, "an imported invoice keeps its VAT")
+	assert.Equal(t, 2100, inv.Lines[0].VATRateBasisPoints)
+	assert.Zero(t, calls, "recording an external invoice must not ask for the OSS state")
+}

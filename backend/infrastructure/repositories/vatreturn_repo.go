@@ -325,11 +325,24 @@ func (r *VATReturnRepo) DistanceSales(ctx context.Context, home string, eu []str
 		return 0, err
 	}
 	var out int64
-	if err := tx.Raw(`SELECT COALESCE(-SUM(l.amount_minor), 0) `+vatLinesFrom+`
-		JOIN invoices i ON i.id = COALESCE(e.source_id, rv.source_id) AND COALESCE(e.source_type, rv.source_type) = 'sales_invoice'
-		WHERE c.kind = 'sales' AND a.role IS DISTINCT FROM 'vat_payable' AND e.entry_date BETWEEN ? AND ?
-			AND upper(i.bill_to_country) IN ? AND upper(i.bill_to_country) <> ? AND btrim(i.bill_to_vat_number) = ''`,
-		from, to, eu, strings.ToUpper(home)).Scan(&out).Error; err != nil {
+	// From the matching invoices to their bookings and those bookings'
+	// reversals, each step by index; joining on COALESCE(source,
+	// reversed source) can't use one and grows with invoices x entries.
+	if err := tx.Raw(`WITH booked AS (
+			SELECT e.id, e.entry_date FROM invoices i
+			JOIN journal_entries e ON e.tenant_id = i.tenant_id AND e.source_type = 'sales_invoice' AND e.source_id = i.id
+			WHERE upper(i.bill_to_country) IN ? AND upper(i.bill_to_country) <> ? AND btrim(i.bill_to_vat_number) = ''
+		), entries AS (
+			SELECT id, entry_date FROM booked
+			UNION ALL
+			SELECT r.id, r.entry_date FROM booked b JOIN journal_entries r ON r.reverses_entry_id = b.id
+		)
+		SELECT COALESCE(-SUM(l.amount_minor), 0) FROM entries e
+		JOIN journal_lines l ON l.entry_id = e.id
+		JOIN vat_codes c ON c.id = l.vat_code_id
+		JOIN ledger_accounts a ON a.id = l.ledger_account_id
+		WHERE c.kind = 'sales' AND a.role IS DISTINCT FROM 'vat_payable' AND e.entry_date BETWEEN ? AND ?`,
+		eu, strings.ToUpper(home), from, to).Scan(&out).Error; err != nil {
 		return 0, vatErr("DistanceSales", err)
 	}
 	return out, nil
