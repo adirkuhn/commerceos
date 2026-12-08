@@ -23,6 +23,7 @@ import (
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	appmb "github.com/adirkuhn/commerceos/application/mbimport"
 	appsuppliers "github.com/adirkuhn/commerceos/application/suppliers"
+	"github.com/adirkuhn/commerceos/domain/assets"
 	"github.com/adirkuhn/commerceos/domain/banking"
 	"github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/events"
@@ -510,11 +511,33 @@ func (t *Targets) RecordTransaction(ctx context.Context, accountID string, in ap
 	return tx.ID, nil
 }
 
+// CreateAsset adds an asset. A chart without fixed asset accounts (one
+// made from Moneybird has none) gets them first, as Settings would set
+// them up: the asset's own account holds the cost when it has no other
+// use, the rest are found by their RGS code or added.
 func (t *Targets) CreateAsset(ctx context.Context, in appmb.Asset) (string, error) {
-	a, err := t.assets.Create(ctx, appassets.Input{Name: in.Name, AssetAccountID: in.AssetAccountID, PurchaseDate: in.PurchaseDate,
-		Cost: in.CostMinor, Residual: in.ResidualMinor, LifeMonths: in.LifeMonths})
+	input := appassets.Input{Name: in.Name, AssetAccountID: in.AssetAccountID, PurchaseDate: in.PurchaseDate,
+		Cost: in.CostMinor, Residual: in.ResidualMinor, LifeMonths: in.LifeMonths}
+	a, err := t.assets.Create(ctx, input)
+	if errors.Is(err, assets.ErrAccountsMissing) {
+		if err = t.setUpAssetAccounts(ctx, in.AssetAccountID); err == nil {
+			a, err = t.assets.Create(ctx, input)
+		}
+	}
 	if err != nil {
 		return "", err
 	}
 	return a.ID, nil
+}
+
+func (t *Targets) setUpAssetAccounts(ctx context.Context, costAccountID string) error {
+	var picks map[ledger.Role]string
+	if costAccountID != "" {
+		picks = map[ledger.Role]string{ledger.RoleFixedAssets: costAccountID}
+	}
+	_, err := t.assets.SetUpAccounts(ctx, picks)
+	if errors.Is(err, ledger.ErrAssetAccountTaken) {
+		_, err = t.assets.SetUpAccounts(ctx, nil)
+	}
+	return err
 }

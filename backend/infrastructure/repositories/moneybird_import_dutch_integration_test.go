@@ -131,10 +131,12 @@ func newDutchStandIn(t *testing.T) *dutchStandIn {
 		"/100/ledger_accounts.json": `[{"id": 1, "name": "Omzet", "account_type": "revenue", "account_id": "8000", "taxonomy_item": {"code": "WOmzNohOlh"}},
 			{"id": 2, "name": "Inkoopkosten", "account_type": "direct_costs", "account_id": "7000"},
 			{"id": 3, "name": "Debiteuren", "account_type": "current_assets", "account_id": "1300", "taxonomy_item": {"code": "BVorDebHad"}},
-			{"id": 4, "name": "Crediteuren", "account_type": "current_liabilities", "account_id": "1600", "taxonomy_item": {"code": "BSchCreHac"}}]`,
+			{"id": 4, "name": "Crediteuren", "account_type": "current_liabilities", "account_id": "1600", "taxonomy_item": {"code": "BSchCreHac"}},
+			{"id": 5, "name": "Inventaris", "account_type": "non_current_assets", "account_id": "0100"}]`,
 		"/100/tax_rates.json":          rates,
 		"/100/financial_accounts.json": `[]`,
-		"/100/assets.json":             `[]`,
+		"/100/assets.json": `[{"id": 70, "name": "Laptop", "ledger_account_id": 5, "purchase_date": "2026-01-15", "purchase_value": "1200.0",
+			"value_change_plan": {"active": true, "lifespan_in_years": "3.0", "residual_value": "0.0"}, "disposal": null}]`,
 	}
 	synced := map[string][]string{
 		"sales_invoices": sales, "documents/purchase_invoices": purchases, "documents/receipts": {},
@@ -304,6 +306,12 @@ func TestMoneybirdImport_ADutchShopWithNoChartYet(t *testing.T) {
 	assert.Equal(t, 4, count(`SELECT count(*) FROM suppliers`))
 	assert.Equal(t, 8, count(`SELECT count(*) FROM incoming_documents WHERE status = 'booked'`))
 	assert.Equal(t, 8, count(`SELECT count(*) FROM incoming_document_attachments`), "each purchase's PDF once, not again from its mail")
+	// The asset: a chart made from Moneybird had no fixed asset accounts;
+	// they are set up, Moneybird's own asset account holding the cost.
+	assert.Equal(t, 1, count(`SELECT count(*) FROM fixed_assets`))
+	assert.Equal(t, 1, count(`SELECT count(*) FROM ledger_accounts WHERE code = '0100' AND role = 'fixed_assets'`))
+	assert.Equal(t, 1, count(`SELECT count(*) FROM ledger_accounts WHERE role = 'accumulated_depreciation'`))
+	assert.Equal(t, 1, count(`SELECT count(*) FROM ledger_accounts WHERE role = 'depreciation'`))
 	assert.Equal(t, 1, count(`SELECT count(*) FROM incoming_documents WHERE currency = 'USD' AND fx_rate_micros = 1086957`), "at Moneybird's rate")
 	assert.Equal(t, 1, count(`SELECT count(*) FROM incoming_document_payments`))
 	assert.Equal(t, 1, count(`SELECT count(*) FROM exchange_rates_daily WHERE currency_code = 'USD' AND rate_date = '2026-02-20' AND rate_micros = 1100000 AND source = 'manual'`),
