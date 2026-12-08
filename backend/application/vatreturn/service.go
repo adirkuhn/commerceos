@@ -13,6 +13,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
+	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/lookups"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
@@ -20,6 +21,9 @@ import (
 	"github.com/adirkuhn/commerceos/domain/vatreturn"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
+
+// ErrOwnerOnly: only the shop's owner says returns were filed elsewhere.
+var ErrOwnerOnly = errs.New("VAT_RETURN_OWNER_ONLY", "only the shop's owner can mark VAT returns as filed elsewhere")
 
 // Layout lays out the shop's VAT periods through today
 // (application/periods); it runs its own transaction.
@@ -166,18 +170,73 @@ func (s *Service) Returns(ctx context.Context) ([]Summary, error) {
 	}
 	var out []Summary
 	err := s.run(ctx, "vatReturns", func(ctx context.Context) error {
+		var err error
+		out, err = s.returns(ctx)
+		return err
+	})
+	return out, err
+}
+
+func (s *Service) returns(ctx context.Context) ([]Summary, error) {
+	ps, err := s.d.Store.Periods(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []Summary
+	for i := len(ps) - 1; i >= 0; i-- {
+		sum, _, err := s.summary(ctx, ps[i])
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, sum)
+	}
+	return out, nil
+}
+
+// FileElsewhere marks, for the shop's owner, period throughID and every
+// earlier period not filed yet as filed outside CommerceOS: returns the
+// shop filed with the bookkeeping app it used before. They are locked
+// like filed periods and keep their boxes as the journal has them now, so
+// later changes show as corrections. It returns the list of returns.
+func (s *Service) FileElsewhere(ctx context.Context, throughID string) ([]Summary, error) {
+	switch tenant.RoleFromContext(ctx) {
+	case tenant.RoleCustomerOwner, tenant.RoleSuperAdmin:
+	default:
+		return nil, ErrOwnerOnly
+	}
+	if err := s.layOut(ctx); err != nil {
+		return nil, err
+	}
+	var out []Summary
+	err := s.run(ctx, "fileVATReturnsElsewhere", func(ctx context.Context) error {
 		ps, err := s.d.Store.Periods(ctx)
 		if err != nil {
 			return err
 		}
-		for i := len(ps) - 1; i >= 0; i-- {
-			sum, _, err := s.summary(ctx, ps[i])
-			if err != nil {
+		marked, err := vatreturn.FiledElsewhere(ps, throughID, s.today())
+		if err != nil {
+			return err
+		}
+		rows, err := s.d.Store.RowsPerPeriod(ctx, marked)
+		if err != nil {
+			return err
+		}
+		at, by := s.d.Now().UTC(), tenant.UserIDFromContext(ctx)
+		filings := make(map[string]vatreturn.Filing, len(marked))
+		for _, p := range marked {
+			filings[p.ID] = vatreturn.Filing{FiledAt: at, FiledBy: by, Boxes: vatreturn.Compute(rows[p.ID]).Round(), Elsewhere: true}
+		}
+		if err := s.d.Store.FileAll(ctx, filings); err != nil {
+			return err
+		}
+		for _, p := range marked {
+			if err := eventrecord.Record(ctx, s.d.Outbox, events.VATReturnFiledElsewhere, p.ID, eventrecord.Data{
+				"start_date": p.Start.Format(time.DateOnly), "end_date": p.End.Format(time.DateOnly)}); err != nil {
 				return err
 			}
-			out = append(out, sum)
 		}
-		return nil
+		out, err = s.returns(ctx)
+		return err
 	})
 	return out, err
 }

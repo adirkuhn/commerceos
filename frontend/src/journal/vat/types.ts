@@ -48,6 +48,9 @@ export interface VatReturnSummary {
   boxes: VatBoxes
   filed_at?: string
   filed_by?: string
+  // Filed outside CommerceOS before the shop moved here (status filed):
+  // the boxes are the journal's when it was marked, not what was paid.
+  filed_elsewhere: boolean
   correction?: VatPendingCorrection
 }
 

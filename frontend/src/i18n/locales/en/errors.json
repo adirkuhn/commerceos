@@ -824,6 +824,7 @@
   "VAT_CORRECTION_EMPTY": "Nothing has changed in this filed period.",
   "VAT_RETURN_UNKNOWN_BOX": "Unknown VAT return box.",
   "VAT_RETURN_NO_BOOKS": "Set up the chart of accounts first.",
+  "VAT_RETURN_OWNER_ONLY": "Only the shop's owner can mark VAT returns as filed elsewhere.",
   "OSS_RETURN_NOT_OVER": "An OSS return can be filed once its quarter has ended.",
   "OSS_RETURN_ALREADY_FILED": "This quarter's OSS return has been filed already.",
   "OSS_INVALID_QUARTER": "An OSS quarter starts on 1 January, April, July or October.",

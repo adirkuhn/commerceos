@@ -30,6 +30,7 @@ import (
 // Service is what the API needs of application/vatreturn.
 type Service interface {
 	Returns(ctx context.Context) ([]appvat.Summary, error)
+	FileElsewhere(ctx context.Context, throughID string) ([]appvat.Summary, error)
 	Return(ctx context.Context, id string) (appvat.Detail, error)
 	File(ctx context.Context, id string) (appvat.Detail, error)
 	FileCorrection(ctx context.Context, id string) (appvat.Detail, error)
@@ -71,15 +72,17 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer) {
 	Mount(rg, NewHandler(NewService(db, outbox)))
 }
 
-// Mount registers h on rg: every role reads, only owners and admins file.
+// Mount registers h on rg: every role reads, only owners and admins file
+// (and only owners mark returns filed elsewhere, checked by the service).
 func Mount(rg gin.IRouter, h *Handler) {
 	rg.Use(middleware.RequireRoleForWrites(middleware.RoleCustomerOwner, middleware.RoleCustomerAdmin, middleware.RoleSuperAdmin))
 	genvat.RegisterHandlers(rg, h)
 }
 
 var (
-	notFound = []error{vatreturn.ErrPeriodNotFound, vat.ErrCodeNotFound}
-	conflict = []error{vatreturn.ErrPeriodNotOver, vatreturn.ErrAlreadyFiled, vatreturn.ErrEarlierOpen, vatreturn.ErrNotFiled,
+	forbidden = []error{appvat.ErrOwnerOnly}
+	notFound  = []error{vatreturn.ErrPeriodNotFound, vat.ErrCodeNotFound}
+	conflict  = []error{vatreturn.ErrPeriodNotOver, vatreturn.ErrAlreadyFiled, vatreturn.ErrEarlierOpen, vatreturn.ErrNotFiled,
 		vatreturn.ErrNothingToCorrect, vatreturn.ErrOSSNotOver, vatreturn.ErrOSSFiled}
 )
 
@@ -94,6 +97,8 @@ func fail(c *gin.Context, err error) {
 	}
 	var coded *errs.Coded
 	switch {
+	case is(forbidden):
+		middleware.FailErr(c, http.StatusForbidden, "FORBIDDEN", err)
 	case is(notFound):
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
 	case is(conflict):
@@ -132,7 +137,7 @@ func toSummary(s appvat.Summary) genvat.VatReturnSummary {
 	out := genvat.VatReturnSummary{Period: ref(s.Period), Status: genvat.VatReturnStatus(s.Status), Boxes: toBoxes(s.Boxes)}
 	if f := s.Period.Filed; f != nil {
 		at := f.FiledAt
-		out.FiledAt, out.FiledBy = &at, strRef(f.FiledBy)
+		out.FiledAt, out.FiledBy, out.FiledElsewhere = &at, strRef(f.FiledBy), f.Elsewhere
 	}
 	if c := s.Correction; c != nil {
 		out.Correction = &genvat.VatPendingCorrection{Boxes: toBoxes(c.Boxes), Entries: c.Entries, NeedsSuppletie: c.NeedsSuppletie}
@@ -142,7 +147,8 @@ func toSummary(s appvat.Summary) genvat.VatReturnSummary {
 
 func toDetail(d appvat.Detail) genvat.VatReturn {
 	s := toSummary(d.Summary)
-	out := genvat.VatReturn{Period: s.Period, Status: s.Status, Boxes: s.Boxes, FiledAt: s.FiledAt, FiledBy: s.FiledBy, Correction: s.Correction,
+	out := genvat.VatReturn{Period: s.Period, Status: s.Status, Boxes: s.Boxes, FiledAt: s.FiledAt, FiledBy: s.FiledBy,
+		FiledElsewhere: s.FiledElsewhere, Correction: s.Correction,
 		Now: toBoxes(d.Now), CanFile: d.CanFile == nil, Corrections: []genvat.VatFiledCorrection{}}
 	var coded *errs.Coded
 	if errors.As(d.CanFile, &coded) {
@@ -158,6 +164,20 @@ func toDetail(d appvat.Detail) genvat.VatReturn {
 
 func (h *Handler) ListVatReturns(c *gin.Context) {
 	list, err := h.svc.Returns(c.Request.Context())
+	h.list(c, list, err)
+}
+
+func (h *Handler) FileVatReturnsElsewhere(c *gin.Context) {
+	var body genvat.FileVatReturnsElsewhereJSONRequestBody
+	if err := c.ShouldBindJSON(&body); err != nil || body.ThroughPeriodId == (openapi_types.UUID{}) {
+		middleware.Fail(c, http.StatusBadRequest, "INVALID_BODY", "through_period_id is required")
+		return
+	}
+	list, err := h.svc.FileElsewhere(c.Request.Context(), body.ThroughPeriodId.String())
+	h.list(c, list, err)
+}
+
+func (h *Handler) list(c *gin.Context, list []appvat.Summary, err error) {
 	if err != nil {
 		fail(c, err)
 		return

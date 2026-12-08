@@ -80,6 +80,28 @@ func TestCanFile(t *testing.T) {
 	assert.ErrorIs(t, vatreturn.CanFile(ps, "x", day("2026-10-01")), vatreturn.ErrPeriodNotFound)
 }
 
+func TestFiledElsewhere_marks_through_the_chosen_period_oldest_first(t *testing.T) {
+	filed := &vatreturn.Filing{}
+	ps := []vatreturn.Period{
+		{ID: "q4", Start: day("2025-10-01"), End: day("2025-12-31"), Filed: filed},
+		{ID: "q1", Start: day("2026-01-01"), End: day("2026-03-31")},
+		{ID: "q2", Start: day("2026-04-01"), End: day("2026-06-30")},
+		{ID: "q3", Start: day("2026-07-01"), End: day("2026-09-30")},
+	}
+	got, err := vatreturn.FiledElsewhere(ps, "q2", day("2026-07-01"))
+	require.NoError(t, err)
+	require.Len(t, got, 2)
+	assert.Equal(t, "q1", got[0].ID)
+	assert.Equal(t, "q2", got[1].ID)
+
+	_, err = vatreturn.FiledElsewhere(ps, "q3", day("2026-09-30"))
+	assert.ErrorIs(t, err, vatreturn.ErrPeriodNotOver)
+	_, err = vatreturn.FiledElsewhere(ps, "q4", day("2026-10-01"))
+	assert.ErrorIs(t, err, vatreturn.ErrAlreadyFiled)
+	_, err = vatreturn.FiledElsewhere(ps, "x", day("2026-10-01"))
+	assert.ErrorIs(t, err, vatreturn.ErrPeriodNotFound)
+}
+
 func TestSelfAssessed(t *testing.T) {
 	assert.True(t, vatreturn.SelfAssessed([]string{"2a", "5b"}))
 	assert.True(t, vatreturn.SelfAssessed([]string{"4a", "5b"}))

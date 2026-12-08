@@ -62,6 +62,9 @@ type store struct {
 	corrections map[string][]string
 	icp         []vatreturn.ICPRow
 
+	rowsPerPeriodCalls int
+	fileAllCalls       int
+
 	registered bool
 	sales      map[int]int64
 	ossRows    []vatreturn.OSSRow
@@ -87,6 +90,27 @@ func (s *store) ICPRows(context.Context, time.Time, time.Time) ([]vatreturn.ICPR
 func (s *store) File(_ context.Context, id string, f vatreturn.Filing) error {
 	for i := range s.periods {
 		if s.periods[i].ID == id {
+			f := f
+			s.periods[i].Filed = &f
+		}
+	}
+	return nil
+}
+func (s *store) RowsPerPeriod(_ context.Context, ps []vatreturn.Period) (map[string][]vatreturn.Row, error) {
+	s.rowsPerPeriodCalls++
+	out := map[string][]vatreturn.Row{}
+	for _, p := range ps {
+		out[p.ID] = s.rows[p.Start]
+	}
+	return out, nil
+}
+func (s *store) FileAll(_ context.Context, fs map[string]vatreturn.Filing) error {
+	s.fileAllCalls++
+	for i := range s.periods {
+		if f, ok := fs[s.periods[i].ID]; ok {
+			if s.periods[i].Filed != nil {
+				return vatreturn.ErrAlreadyFiled
+			}
 			f := f
 			s.periods[i].Filed = &f
 		}
@@ -194,6 +218,62 @@ func TestFile_keeps_the_boxes_locks_and_records(t *testing.T) {
 
 	_, err = svc.File(ctx(), "q1")
 	assert.ErrorIs(t, err, vatreturn.ErrAlreadyFiled)
+}
+
+func TestFileElsewhere_marks_every_earlier_period_in_one_pass(t *testing.T) {
+	svc, st, _, out := setUp(t, "2026-07-10")
+	st.periods = append([]vatreturn.Period{{ID: "q4", Start: d("2025-10-01"), End: d("2025-12-31")}}, st.periods...)
+	st.periods = append(st.periods, vatreturn.Period{ID: "q3", Start: d("2026-07-01"), End: d("2026-09-30")})
+
+	list, err := svc.FileElsewhere(ctx(), "q1")
+	require.NoError(t, err)
+	assert.Equal(t, 1, st.rowsPerPeriodCalls, "the boxes of every period in one read")
+	assert.Equal(t, 1, st.fileAllCalls, "every period marked in one write")
+	for _, id := range []string{"q4", "q1"} {
+		p, _ := find(st.periods, id)
+		require.NotNil(t, p.Filed, id)
+		assert.True(t, p.Filed.Elsewhere, id)
+		assert.Equal(t, "user-1", p.Filed.FiledBy)
+	}
+	q1, _ := find(st.periods, "q1")
+	assert.Equal(t, int64(210), q1.Filed.Boxes[vatreturn.Box1a].VAT, "the journal's boxes are kept")
+	q2, _ := find(st.periods, "q2")
+	assert.Nil(t, q2.Filed, "later periods stay open")
+
+	require.Len(t, list, 4)
+	assert.Equal(t, app.Filed, list[2].Status)
+	assert.True(t, list[2].Period.Filed.Elsewhere)
+
+	require.Len(t, out.Events, 2, "one event per marked period")
+	for i, want := range []string{"2025-10-01", "2026-01-01"} {
+		e := out.Events[i]
+		assert.Equal(t, "bookkeeping.vat_return.filed_elsewhere", e.Subject)
+		data := e.Payload["data"].(map[string]any)
+		assert.Equal(t, want, data["start_date"], "oldest first")
+		assert.NotContains(t, data, "payable_euros", "no amounts")
+	}
+
+	_, err = svc.FileElsewhere(ctx(), "q1")
+	assert.ErrorIs(t, err, vatreturn.ErrAlreadyFiled)
+	_, err = svc.FileElsewhere(ctx(), "q3")
+	assert.ErrorIs(t, err, vatreturn.ErrPeriodNotOver)
+}
+
+func TestFileElsewhere_owner_only(t *testing.T) {
+	svc, st, _, out := setUp(t, "2026-07-10")
+	_, err := svc.FileElsewhere(tenant.WithRole(ctx(), tenant.RoleCustomerAdmin), "q1")
+	assert.ErrorIs(t, err, app.ErrOwnerOnly)
+	assert.Nil(t, st.periods[0].Filed)
+	assert.Empty(t, out.Events)
+}
+
+func find(ps []vatreturn.Period, id string) (vatreturn.Period, bool) {
+	for _, p := range ps {
+		if p.ID == id {
+			return p, true
+		}
+	}
+	return vatreturn.Period{}, false
 }
 
 func TestCorrection_shows_and_files_with_its_entries(t *testing.T) {

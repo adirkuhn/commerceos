@@ -228,7 +228,8 @@
     "status": {
       "open": "Open",
       "due": "To file",
-      "filed": "Filed"
+      "filed": "Filed",
+      "filedElsewhere": "Filed elsewhere"
     },
     "payable": "To pay",
     "correction": "Correction",
@@ -277,6 +278,20 @@
     "fileCorrection": "Mark correction as filed",
     "fileCorrectionIntro": "The correction's amounts are kept as filed, and its bookings no longer count in the return of the period they are dated in.",
     "filedCorrections": "Filed corrections",
+    "elsewhere": {
+      "action": "Filed before CommerceOS…",
+      "title": "VAT returns filed before CommerceOS",
+      "intro": "Moved here from another bookkeeping app? Mark the VAT returns you already filed there, so they no longer show as to file.",
+      "through": "Last return you filed elsewhere",
+      "count_one": "{{count}} period will be marked as filed elsewhere: {{from}} up to and including {{to}}.",
+      "count_other": "{{count}} periods will be marked as filed elsewhere: {{from}} up to and including {{to}}.",
+      "lock": "This locks those periods like a filed return: nothing can be booked on or before {{date}} any more. It can’t be undone.",
+      "confirm": "Mark as filed elsewhere",
+      "failed": "Could not mark the returns as filed elsewhere.",
+      "markedOn": "Marked on {{date}}",
+      "hint": "Filed outside CommerceOS, before you moved here. The amounts are what the journal held when it was marked, not what you paid. Later changes to this period show below as a correction.",
+      "notPayable": "Filed elsewhere, nothing to pay here"
+    },
     "fileTitle": "File the VAT return {{period}}?",
     "fileIntro": "File the return with the tax office first. Marking it filed keeps these amounts and locks the period: nothing can be booked on or before its last day any more.",
     "fileConfirm": "Mark as filed",

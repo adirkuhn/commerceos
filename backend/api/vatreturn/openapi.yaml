@@ -28,6 +28,36 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/VatReturnListResponse' }
 
+  /vat-returns/filed-elsewhere:
+    post:
+      operationId: fileVatReturnsElsewhere
+      summary: Mark the returns filed before CommerceOS, through a period
+      description: >
+        For a shop that moved from another bookkeeping app: the period
+        through_period_id and every earlier period not filed yet are marked
+        filed elsewhere, oldest first, in one go. They are locked like filed
+        periods and keep their boxes as the journal has them now, so later
+        changes show as corrections. Owner only (403
+        VAT_RETURN_OWNER_ONLY). The period must have ended and not be filed
+        (409 VAT_PERIOD_NOT_OVER, VAT_RETURN_ALREADY_FILED). Returns the
+        list of returns.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FileVatReturnsElsewhereRequest' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: marked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VatReturnListResponse' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
   /vat-returns/{periodId}:
     parameters:
       - { name: periodId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -313,14 +343,29 @@ components:
 
     VatReturnSummary:
       type: object
-      required: [period, status, boxes]
+      required: [period, status, boxes, filed_elsewhere]
       properties:
         period: { $ref: '#/components/schemas/VatPeriodRef' }
         status: { $ref: '#/components/schemas/VatReturnStatus' }
         boxes: { $ref: '#/components/schemas/VatBoxes' }
         filed_at: { type: string, format: date-time }
         filed_by: { type: string }
+        filed_elsewhere:
+          type: boolean
+          description: >
+            The return was filed outside CommerceOS, before the shop moved
+            here (status filed); its boxes are the journal's amounts when
+            it was marked, not what was paid.
         correction: { $ref: '#/components/schemas/VatPendingCorrection' }
+
+    FileVatReturnsElsewhereRequest:
+      type: object
+      required: [through_period_id]
+      properties:
+        through_period_id:
+          type: string
+          format: uuid
+          description: the last period filed elsewhere; it and every earlier unfiled period are marked
 
     VatReturn:
       allOf:

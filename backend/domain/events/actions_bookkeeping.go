@@ -30,6 +30,8 @@ var (
 		"The shop asked for the documents not posted yet, or changed since they were last looked at, to be posted -- every document when full; entity_id is the tenant (data: full).")
 	VATReturnFiled = defineAction("bookkeeping.vat_return.filed",
 		"A shop marked a VAT return filed and its period locked; entity_id is the VAT period (data: start_date, end_date, payable_euros).")
+	VATReturnFiledElsewhere = defineAction("bookkeeping.vat_return.filed_elsewhere",
+		"A shop's owner said a VAT return was filed outside CommerceOS (before the shop moved here); the period is locked like a filed one; entity_id is the VAT period (data: start_date, end_date).")
 	VATCorrectionFiled = defineAction("bookkeeping.vat_correction.filed",
 		"A shop filed a correction (suppletie) of a filed VAT period; its entries leave the open return; entity_id is the correction (data: vat_period_id, entries, payable_euros).")
 	OSSReturnFiled = defineAction("bookkeeping.oss_return.filed",

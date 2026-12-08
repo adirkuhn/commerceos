@@ -75,7 +75,7 @@ export default function Bookkeeping() {
   if (sub === 'trial-balance') return <TrialBalanceView token={shared.token} currency={shared.currency} onTab={onTab} onAccount={openAccount} />
   if (sub === 'opening-balance') return <OpeningBalanceView {...shared} canPost={canPost} onTab={onTab} />
   if (sub === 'vat' || sub.startsWith('vat/')) {
-    return <VatView token={shared.token} canPost={canPost} path={sub === 'vat' ? '' : sub.slice('vat/'.length)} onTab={onTab} navigate={navigate} />
+    return <VatView token={shared.token} canPost={canPost} isOwner={isOwner} path={sub === 'vat' ? '' : sub.slice('vat/'.length)} onTab={onTab} navigate={navigate} />
   }
   if (sub === 'reports' || sub.startsWith('reports/')) {
     return <ReportsView token={shared.token} currency={shared.currency} path={sub === 'reports' ? '' : sub.slice('reports/'.length)} onTab={onTab}

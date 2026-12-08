@@ -253,6 +253,10 @@ type Filing struct {
 	FiledAt time.Time
 	FiledBy string
 	Boxes   Whole
+	// Elsewhere says the return was filed outside CommerceOS (with the
+	// bookkeeping app the shop used before); Boxes are then the journal's
+	// amounts when it was marked, kept so later corrections show.
+	Elsewhere bool
 }
 
 // Period is a VAT period as the return sees it.
@@ -288,6 +292,36 @@ func CanFile(ps []Period, id string, today time.Time) error {
 		}
 	}
 	return nil
+}
+
+// FiledElsewhere lists, oldest first, the periods to mark filed elsewhere
+// when the shop says it filed every return through period id outside
+// CommerceOS: id and every earlier period not filed yet. Period id must
+// have ended on today and not be filed.
+func FiledElsewhere(ps []Period, id string, today time.Time) ([]Period, error) {
+	var through *Period
+	for i := range ps {
+		if ps[i].ID == id {
+			through = &ps[i]
+		}
+	}
+	if through == nil {
+		return nil, ErrPeriodNotFound
+	}
+	if through.Filed != nil {
+		return nil, ErrAlreadyFiled
+	}
+	if !today.After(through.End) {
+		return nil, ErrPeriodNotOver
+	}
+	var out []Period
+	for _, p := range ps {
+		if p.Filed == nil && !p.Start.After(through.Start) {
+			out = append(out, p)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Start.Before(out[j].Start) })
+	return out, nil
 }
 
 // Line is a journal line counted in a box, for a box's drill-down.
@@ -418,6 +452,12 @@ type Store interface {
 	ICPRows(ctx context.Context, from, to time.Time) ([]ICPRow, error)
 	// File marks period id filed with its boxes.
 	File(ctx context.Context, id string, f Filing) error
+	// RowsPerPeriod is Rows of each of periods ps, by period id, read in
+	// one pass.
+	RowsPerPeriod(ctx context.Context, ps []Period) (map[string][]Row, error)
+	// FileAll marks every period in filings (by id) filed at once; none
+	// of them may be filed yet (ErrAlreadyFiled).
+	FileAll(ctx context.Context, filings map[string]Filing) error
 	// AddCorrection keeps a filed correction of period id and the entries
 	// it took.
 	AddCorrection(ctx context.Context, id string, f Filing, entryIDs []string) (string, error)

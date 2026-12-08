@@ -228,7 +228,8 @@
     "status": {
       "open": "Open",
       "due": "Indienen",
-      "filed": "Ingediend"
+      "filed": "Ingediend",
+      "filedElsewhere": "Elders ingediend"
     },
     "payable": "Te betalen",
     "correction": "Correctie",
@@ -277,6 +278,20 @@
     "fileCorrection": "Correctie markeren als ingediend",
     "fileCorrectionIntro": "De bedragen van de correctie worden bewaard zoals ingediend en de boekingen tellen niet meer mee in de aangifte van het tijdvak waarin ze vallen.",
     "filedCorrections": "Ingediende correcties",
+    "elsewhere": {
+      "action": "Ingediend vóór CommerceOS…",
+      "title": "Btw-aangiftes ingediend vóór CommerceOS",
+      "intro": "Kom je over van een ander boekhoudpakket? Markeer de btw-aangiftes die je daar al hebt ingediend, dan staan ze hier niet meer als in te dienen.",
+      "through": "Laatste aangifte die je elders hebt ingediend",
+      "count_one": "{{count}} tijdvak wordt gemarkeerd als elders ingediend: {{from}} tot en met {{to}}.",
+      "count_other": "{{count}} tijdvakken worden gemarkeerd als elders ingediend: {{from}} tot en met {{to}}.",
+      "lock": "Deze tijdvakken worden vergrendeld zoals een ingediende aangifte: op of vóór {{date}} kan niets meer geboekt worden. Dit kan niet ongedaan worden gemaakt.",
+      "confirm": "Markeren als elders ingediend",
+      "failed": "Kon de aangiftes niet als elders ingediend markeren.",
+      "markedOn": "Gemarkeerd op {{date}}",
+      "hint": "Buiten CommerceOS ingediend, voordat je hierheen overstapte. De bedragen zijn wat het journaal bevatte bij het markeren, niet wat je hebt betaald. Latere wijzigingen in dit tijdvak staan hieronder als correctie.",
+      "notPayable": "Elders ingediend, hier niets te betalen"
+    },
     "fileTitle": "Btw-aangifte {{period}} indienen?",
     "fileIntro": "Dien de aangifte eerst in bij de Belastingdienst. Markeren als ingediend bewaart deze bedragen en sluit het tijdvak af: tot en met de laatste dag kan niets meer worden geboekt.",
     "fileConfirm": "Markeren als ingediend",

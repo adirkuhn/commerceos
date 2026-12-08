@@ -10,10 +10,10 @@ import { backdrop, errorCodeText, input, overlay, panel, primary, secondary } fr
 import { BooksHeader, type BooksTab } from '../BooksHeader'
 import { sourcePath } from '../posting'
 import type { PostingSourceType } from '../types'
-import { exportIcp, exportVatReturn, fileVatCorrection, fileVatReturn, getIcp, getVatReturn, listBoxLines, listVatReturns } from './api'
+import { exportIcp, exportVatReturn, fileVatCorrection, fileVatReturn, fileVatReturnsElsewhere, getIcp, getVatReturn, listBoxLines, listVatReturns } from './api'
 import { OssView } from './OssView'
 import { useLookupAvailability } from '../../lookups/useLookupAvailability'
-import { TURNOVER_ONLY, VAT_ONLY, type IcpLine, type IcpListing, type VatBoxes, type VatBoxLine, type VatBoxName, type VatReturn, type VatReturnStatus, type VatReturnSummary } from './types'
+import { TURNOVER_ONLY, VAT_ONLY, type IcpLine, type IcpListing, type VatBoxes, type VatBoxLine, type VatBoxName, type VatPeriodRef, type VatReturn, type VatReturnStatus, type VatReturnSummary } from './types'
 
 const TH = 'px-3 py-2.5 font-medium text-ink-4 caps-label text-left'
 const DOC_LANGS = ['nl', 'en', 'pt-BR'] as const
@@ -23,12 +23,13 @@ function Euros({ n }: { n: number }) {
   return <Money minor={n * 100} currency="EUR" />
 }
 
-export function StatusBadge({ status }: { status: VatReturnStatus }) {
+// StatusBadge: elsewhere marks a filed return filed outside CommerceOS.
+export function StatusBadge({ status, elsewhere = false }: { status: VatReturnStatus; elsewhere?: boolean }) {
   const { t } = useTranslation('journal')
   return (
     <span className={clsx('inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-2xs font-medium whitespace-nowrap',
       status === 'filed' ? 'bg-hover text-ink-3' : status === 'due' ? 'bg-warning/10 text-warning' : 'bg-success/10 text-success')}>
-      {status === 'filed' ? <Lock size={11} /> : <LockOpen size={11} />} {t(`vat.status.${status}`)}
+      {status === 'filed' ? <Lock size={11} /> : <LockOpen size={11} />} {status === 'filed' && elsewhere ? t('vat.status.filedElsewhere') : t(`vat.status.${status}`)}
     </span>
   )
 }
@@ -51,10 +52,12 @@ function SubNav({ sub, onSub }: { sub: VatSub; onSub: (s: VatSub) => void }) {
 
 // VAT (/bookkeeping/vat): the VAT returns per period, newest first, and
 // the one-stop shop (/bookkeeping/vat/oss); a period's return at
-// /bookkeeping/vat/<id>. Owners and admins file; everyone reads.
-export function VatView({ token, canPost, path, onTab, navigate }: {
+// /bookkeeping/vat/<id>. Owners and admins file; everyone reads. Only the
+// owner marks the returns filed before CommerceOS.
+export function VatView({ token, canPost, isOwner, path, onTab, navigate }: {
   token: string
   canPost: boolean
+  isOwner: boolean
   // path is what follows /bookkeeping/vat: '', 'oss' or a period id.
   path: string
   onTab: (tab: BooksTab) => void
@@ -67,7 +70,9 @@ export function VatView({ token, canPost, path, onTab, navigate }: {
       <BooksHeader tab="vat" onTab={onTab} />
       <SubNav sub={sub} onSub={onSub} />
       {sub === 'oss' && <OssView token={token} canPost={canPost} />}
-      {sub === 'returns' && path === '' && <ReturnsList token={token} onOpen={id => navigate(`/bookkeeping/vat/${encodeURIComponent(id)}`)} />}
+      {sub === 'returns' && path === '' && (
+        <ReturnsList token={token} isOwner={isOwner} onOpen={id => navigate(`/bookkeeping/vat/${encodeURIComponent(id)}`)} />
+      )}
       {sub === 'returns' && path !== '' && (
         <ReturnPage key={path} token={token} id={path} canPost={canPost} onBack={() => navigate('/bookkeeping/vat')} navigate={navigate} />
       )}
@@ -75,11 +80,14 @@ export function VatView({ token, canPost, path, onTab, navigate }: {
   )
 }
 
-function ReturnsList({ token, onOpen }: { token: string; onOpen: (id: string) => void }) {
+function ReturnsList({ token, isOwner, onOpen }: { token: string; isOwner: boolean; onOpen: (id: string) => void }) {
   const { t } = useTranslation('journal')
   const { formatDate } = useDateFormat()
   const [list, setList] = useState<VatReturnSummary[] | null>(null)
   const [error, setError] = useState('')
+  const [elsewhere, setElsewhere] = useState(false)
+  // due: the ended, unfiled periods, newest first -- what can be marked.
+  const due = list?.filter(r => r.status === 'due') ?? []
   useEffect(() => {
     let live = true
     listVatReturns(token)
@@ -90,7 +98,12 @@ function ReturnsList({ token, onOpen }: { token: string; onOpen: (id: string) =>
 
   return (
     <div className="p-5 space-y-3">
-      <p className="text-xs text-ink-4">{t('vat.intro')}</p>
+      <div className="flex flex-wrap items-start gap-3">
+        <p className="text-xs text-ink-4 flex-1 min-w-0">{t('vat.intro')}</p>
+        {isOwner && due.length > 0 && (
+          <button type="button" className={secondary} onClick={() => setElsewhere(true)}>{t('vat.elsewhere.action')}</button>
+        )}
+      </div>
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
       {list && list.length === 0 && <p className="py-8 text-center text-xs text-ink-3">{t('vat.none')}</p>}
       {list && list.length > 0 && (
@@ -112,8 +125,12 @@ function ReturnsList({ token, onOpen }: { token: string; onOpen: (id: string) =>
                       {formatDate(r.period.start_date)} – {formatDate(r.period.end_date)}
                     </button>
                   </td>
-                  <td className="px-3 py-2"><StatusBadge status={r.status} /></td>
-                  <td className="px-3 py-2 text-right tabular-nums"><Euros n={r.boxes.payable} /></td>
+                  <td className="px-3 py-2"><StatusBadge status={r.status} elsewhere={r.filed_elsewhere} /></td>
+                  <td className="px-3 py-2 text-right tabular-nums">
+                    {r.filed_elsewhere
+                      ? <span className="text-ink-4" title={t('vat.elsewhere.notPayable')}>—<span className="sr-only">{t('vat.elsewhere.notPayable')}</span></span>
+                      : <Euros n={r.boxes.payable} />}
+                  </td>
                   <td className="px-3 py-2">
                     {r.correction && (
                       <span className={clsx('inline-flex items-center gap-1 text-2xs', r.correction.needs_suppletie ? 'text-warning' : 'text-ink-4')}>
@@ -127,7 +144,70 @@ function ReturnsList({ token, onOpen }: { token: string; onOpen: (id: string) =>
           </table>
         </div>
       )}
+      {elsewhere && due.length > 0 && (
+        <FiledElsewhereDialog due={due} onClose={() => setElsewhere(false)}
+          onConfirm={async through => {
+            setList(await fileVatReturnsElsewhere(token, through))
+            setElsewhere(false)
+          }} />
+      )}
     </div>
+  )
+}
+
+// FiledElsewhereDialog asks for the last return the shop filed with its
+// previous bookkeeping app; that period and every earlier one in due
+// (newest first) are marked filed elsewhere and locked.
+function FiledElsewhereDialog({ due, onClose, onConfirm }: {
+  due: VatReturnSummary[]
+  onClose: () => void
+  onConfirm: (throughPeriodId: string) => Promise<void>
+}) {
+  const { t } = useTranslation('journal')
+  const { formatDate } = useDateFormat()
+  const [through, setThrough] = useState(due[0].period.id)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const at = Math.max(0, due.findIndex(r => r.period.id === through))
+  const marked = due.slice(at)
+  const chosen = marked[0].period
+  const oldest = marked[marked.length - 1].period
+  const range = (p: VatPeriodRef) => `${formatDate(p.start_date)} – ${formatDate(p.end_date)}`
+  async function go() {
+    setSaving(true)
+    setError('')
+    try {
+      await onConfirm(through)
+    } catch (e) {
+      setError(apiErrorText(e) ?? t('vat.elsewhere.failed'))
+      setSaving(false)
+    }
+  }
+  return (
+    <Dialog onClose={onClose} className={overlay} dismissible={!saving} label={t('vat.elsewhere.title')}>
+      <div className={backdrop} onClick={onClose} />
+      <div className={`${panel} max-w-md space-y-3`}>
+        <h3 className="text-sm font-semibold text-ink">{t('vat.elsewhere.title')}</h3>
+        <p className="text-xs text-ink-3">{t('vat.elsewhere.intro')}</p>
+        <label className="block space-y-1 text-xs text-ink-3">
+          <span>{t('vat.elsewhere.through')}</span>
+          <select value={through} onChange={e => setThrough(e.target.value)} className={`${input} w-full`} disabled={saving}>
+            {due.map(r => <option key={r.period.id} value={r.period.id}>{range(r.period)}</option>)}
+          </select>
+        </label>
+        <p className="text-xs text-ink">
+          {t('vat.elsewhere.count', { count: marked.length, from: formatDate(oldest.start_date), to: formatDate(chosen.end_date) })}
+        </p>
+        <p className="flex gap-1.5 rounded-lg border border-warning/50 bg-warning/5 p-2 text-xs text-ink-2">
+          <Lock size={13} className="mt-0.5 shrink-0 text-warning" /> {t('vat.elsewhere.lock', { date: formatDate(chosen.end_date) })}
+        </p>
+        {error && <p role="alert" className="text-xs text-danger">{error}</p>}
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" onClick={onClose} className={secondary}>{t('periods.cancel')}</button>
+          <button type="button" onClick={go} disabled={saving} className={primary}><Lock size={13} /> {t('vat.elsewhere.confirm')}</button>
+        </div>
+      </div>
+    </Dialog>
   )
 }
 
@@ -170,8 +250,12 @@ function ReturnPage({ token, id, canPost, onBack, navigate }: {
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" onClick={onBack} className="text-xs text-accent hover:underline">← {t('vat.back')}</button>
         <h2 className="text-sm font-semibold text-ink">{t('vat.returnTitle', { period: title })}</h2>
-        <StatusBadge status={ret.status} />
-        {ret.filed_at && <span className="text-2xs text-ink-4">{t('vat.filedOn', { date: formatDate(ret.filed_at.slice(0, 10)) })}</span>}
+        <StatusBadge status={ret.status} elsewhere={ret.filed_elsewhere} />
+        {ret.filed_at && (
+          <span className="text-2xs text-ink-4">
+            {t(ret.filed_elsewhere ? 'vat.elsewhere.markedOn' : 'vat.filedOn', { date: formatDate(ret.filed_at.slice(0, 10)) })}
+          </span>
+        )}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <label className="text-2xs text-ink-4 flex items-center gap-1 whitespace-nowrap">{t('vat.docLang')}
             <select value={lang} onChange={e => setLang(e.target.value)} className={`${input} w-24`}>
@@ -187,9 +271,11 @@ function ReturnPage({ token, id, canPost, onBack, navigate }: {
       </div>
       {ret.blocked_code && ret.status !== 'filed' && <p className="text-xs text-ink-4">{errorCodeText(ret.blocked_code)}</p>}
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
-      <p className="text-xs text-ink-4">{ret.status === 'filed' ? t('vat.filedHint') : t('vat.fileHint')}</p>
+      <p className="text-xs text-ink-4">
+        {ret.filed_elsewhere ? t('vat.elsewhere.hint') : ret.status === 'filed' ? t('vat.filedHint') : t('vat.fileHint')}
+      </p>
 
-      <BoxesTable token={token} id={id} boxes={ret.boxes} navigate={navigate} />
+      <BoxesTable token={token} id={id} boxes={ret.boxes} payable={!ret.filed_elsewhere} navigate={navigate} />
 
       {ret.correction && (
         <section className={clsx('rounded-xl border p-3 space-y-2', ret.correction.needs_suppletie ? 'border-warning/50 bg-warning/5' : 'border-line bg-raised')}>
@@ -237,11 +323,14 @@ function boxCells(box: VatBoxName) {
   return { turnover: !VAT_ONLY.includes(box), vat: !TURNOVER_ONLY.includes(box) }
 }
 
-function BoxesTable({ token, id, boxes, correction = false, navigate }: {
+// BoxesTable: payable off leaves out the total to pay (5g), for a return
+// filed elsewhere, whose amounts were not paid from here.
+function BoxesTable({ token, id, boxes, correction = false, payable = true, navigate }: {
   token: string
   id: string
   boxes: VatBoxes
   correction?: boolean
+  payable?: boolean
   navigate: (to: string) => void
 }) {
   const { t } = useTranslation('journal')
@@ -305,7 +394,7 @@ function BoxesTable({ token, id, boxes, correction = false, navigate }: {
               </Fragment>
             )
           })}
-          {total(t('vat.box5g'), '5g', boxes.payable, true)}
+          {payable && total(t('vat.box5g'), '5g', boxes.payable, true)}
         </tbody>
       </table>
     </div>

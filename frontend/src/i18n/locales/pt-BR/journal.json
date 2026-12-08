@@ -228,7 +228,8 @@
     "status": {
       "open": "Aberto",
       "due": "A enviar",
-      "filed": "Enviada"
+      "filed": "Enviada",
+      "filedElsewhere": "Enviada em outro lugar"
     },
     "payable": "A pagar",
     "correction": "Correção",
@@ -277,6 +278,20 @@
     "fileCorrection": "Marcar correção como enviada",
     "fileCorrectionIntro": "Os valores da correção ficam guardados como enviados e os lançamentos deixam de contar na declaração do período em que estão datados.",
     "filedCorrections": "Correções enviadas",
+    "elsewhere": {
+      "action": "Enviadas antes do CommerceOS…",
+      "title": "Declarações de IVA enviadas antes do CommerceOS",
+      "intro": "Veio de outro programa de contabilidade? Marque as declarações de IVA que você já enviou por lá, para que não apareçam mais como a enviar.",
+      "through": "Última declaração enviada em outro lugar",
+      "count_one": "{{count}} período será marcado como enviado em outro lugar: de {{from}} até {{to}}, inclusive.",
+      "count_other": "{{count}} períodos serão marcados como enviados em outro lugar: de {{from}} até {{to}}, inclusive.",
+      "lock": "Esses períodos ficam bloqueados como uma declaração enviada: nada mais pode ser lançado até {{date}}, inclusive. Não é possível desfazer.",
+      "confirm": "Marcar como enviadas em outro lugar",
+      "failed": "Não foi possível marcar as declarações como enviadas em outro lugar.",
+      "markedOn": "Marcada em {{date}}",
+      "hint": "Enviada fora do CommerceOS, antes de você vir para cá. Os valores são os que o diário tinha quando ela foi marcada, não o que você pagou. Alterações posteriores neste período aparecem abaixo como correção.",
+      "notPayable": "Enviada em outro lugar, nada a pagar aqui"
+    },
     "fileTitle": "Enviar a declaração de IVA {{period}}?",
     "fileIntro": "Envie primeiro a declaração à Receita. Marcá-la como enviada guarda estes valores e bloqueia o período: nada mais pode ser lançado até o último dia dele.",
     "fileConfirm": "Marcar como enviada",

@@ -197,12 +197,13 @@ func (r *VATReturnRepo) ICPRows(ctx context.Context, from, to time.Time) ([]vatr
 }
 
 type vatPeriodFilingModel struct {
-	ID         string
-	StartDate  time.Time
-	EndDate    time.Time
-	FiledAt    *time.Time
-	FiledBy    *string
-	FiledBoxes jsonbValue[vatreturn.Whole]
+	ID             string
+	StartDate      time.Time
+	EndDate        time.Time
+	FiledAt        *time.Time
+	FiledBy        *string
+	FiledBoxes     jsonbValue[vatreturn.Whole]
+	FiledElsewhere bool
 }
 
 type vatCorrectionModel struct {
@@ -219,7 +220,7 @@ func (r *VATReturnRepo) Periods(ctx context.Context) ([]vatreturn.Period, error)
 		return nil, err
 	}
 	var ps []vatPeriodFilingModel
-	if err := tx.Raw(`SELECT id, start_date, end_date, filed_at, filed_by, filed_boxes FROM vat_periods ORDER BY start_date`).
+	if err := tx.Raw(`SELECT id, start_date, end_date, filed_at, filed_by, filed_boxes, filed_elsewhere FROM vat_periods ORDER BY start_date`).
 		Scan(&ps).Error; err != nil {
 		return nil, vatErr("Periods", err)
 	}
@@ -232,7 +233,8 @@ func (r *VATReturnRepo) Periods(ctx context.Context) ([]vatreturn.Period, error)
 	for i, m := range ps {
 		out[i] = vatreturn.Period{ID: m.ID, Start: calendarDay(m.StartDate), End: calendarDay(m.EndDate)}
 		if m.FiledAt != nil {
-			out[i].Filed = &vatreturn.Filing{FiledAt: *m.FiledAt, FiledBy: derefString(m.FiledBy), Boxes: wholeOf(m.FiledBoxes.V)}
+			out[i].Filed = &vatreturn.Filing{FiledAt: *m.FiledAt, FiledBy: derefString(m.FiledBy), Boxes: wholeOf(m.FiledBoxes.V),
+				Elsewhere: m.FiledElsewhere}
 		}
 		at[m.ID] = i
 	}
@@ -264,8 +266,8 @@ func (r *VATReturnRepo) File(ctx context.Context, id string, f vatreturn.Filing)
 	if err != nil {
 		return err
 	}
-	res := tx.Exec(`UPDATE vat_periods SET filed_at = ?, filed_by = ?, filed_boxes = ? WHERE id = ? AND filed_at IS NULL`,
-		f.FiledAt, byOf(f.FiledBy), jsonbValue[vatreturn.Whole]{V: f.Boxes}, id)
+	res := tx.Exec(`UPDATE vat_periods SET filed_at = ?, filed_by = ?, filed_boxes = ?, filed_elsewhere = ? WHERE id = ? AND filed_at IS NULL`,
+		f.FiledAt, byOf(f.FiledBy), jsonbValue[vatreturn.Whole]{V: f.Boxes}, f.Elsewhere, id)
 	if res.Error != nil {
 		return vatErr("File", res.Error)
 	}
@@ -273,6 +275,78 @@ func (r *VATReturnRepo) File(ctx context.Context, id string, f vatreturn.Filing)
 		return vatreturn.ErrAlreadyFiled
 	}
 	return nil
+}
+
+// FileAll marks the periods filed in one UPDATE over a VALUES list.
+func (r *VATReturnRepo) FileAll(ctx context.Context, filings map[string]vatreturn.Filing) error {
+	if len(filings) == 0 {
+		return nil
+	}
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	rows := make([]string, 0, len(filings))
+	args := make([]any, 0, 5*len(filings))
+	for id, f := range filings {
+		rows = append(rows, `(?::uuid, ?::timestamptz, ?::uuid, ?::jsonb, ?::boolean)`)
+		args = append(args, id, f.FiledAt, byOf(f.FiledBy), jsonbValue[vatreturn.Whole]{V: f.Boxes}, f.Elsewhere)
+	}
+	res := tx.Exec(`UPDATE vat_periods p SET filed_at = v.filed_at, filed_by = v.filed_by, filed_boxes = v.boxes, filed_elsewhere = v.elsewhere
+		FROM (VALUES `+strings.Join(rows, ", ")+`) AS v (id, filed_at, filed_by, boxes, elsewhere)
+		WHERE p.id = v.id AND p.filed_at IS NULL`, args...)
+	if res.Error != nil {
+		return vatErr("FileAll", res.Error)
+	}
+	if res.RowsAffected != int64(len(filings)) {
+		return vatreturn.ErrAlreadyFiled
+	}
+	return nil
+}
+
+type vatPeriodRowModel struct {
+	PeriodID string `gorm:"column:period_id"`
+	Boxes    jsonbValue[[]string]
+	Kind     string
+	Side     string
+	Amount   int64
+}
+
+// RowsPerPeriod sums the VAT lines of every period in ps in one query:
+// each entry joins the period its date falls in, less what a filed
+// correction took (as Rows).
+func (r *VATReturnRepo) RowsPerPeriod(ctx context.Context, ps []vatreturn.Period) (map[string][]vatreturn.Row, error) {
+	out := map[string][]vatreturn.Row{}
+	if len(ps) == 0 {
+		return out, nil
+	}
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, len(ps))
+	from, to := ps[0].Start, ps[0].End
+	for i, p := range ps {
+		ids[i] = p.ID
+		if p.Start.Before(from) {
+			from = p.Start
+		}
+		if p.End.After(to) {
+			to = p.End
+		}
+	}
+	var ms []vatPeriodRowModel
+	if err := tx.Raw(`SELECT p.id AS period_id, c.boxes, c.kind, `+sideSQL+` AS side, SUM(l.amount_minor) AS amount `+vatLinesFrom+`
+		JOIN vat_periods p ON p.tenant_id = e.tenant_id AND e.entry_date BETWEEN p.start_date AND p.end_date
+		WHERE p.id IN ? AND c.country IS NULL AND `+inPeriod+`
+		GROUP BY p.id, c.id, c.boxes, c.kind, side`, ids, from, to).Scan(&ms).Error; err != nil {
+		return nil, vatErr("RowsPerPeriod", err)
+	}
+	for _, m := range ms {
+		out[m.PeriodID] = append(out[m.PeriodID], vatreturn.Row{Boxes: m.Boxes.V, Kind: vat.Kind(m.Kind), Side: vatreturn.Side(m.Side),
+			AmountMinor: m.Amount})
+	}
+	return out, nil
 }
 
 func (r *VATReturnRepo) AddCorrection(ctx context.Context, id string, f vatreturn.Filing, entryIDs []string) (string, error) {

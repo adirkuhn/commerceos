@@ -824,6 +824,7 @@
   "VAT_CORRECTION_EMPTY": "Nada mudou neste período enviado.",
   "VAT_RETURN_UNKNOWN_BOX": "Quadro da declaração de IVA desconhecido.",
   "VAT_RETURN_NO_BOOKS": "Configure primeiro o plano de contas.",
+  "VAT_RETURN_OWNER_ONLY": "Só o proprietário da loja pode marcar declarações de IVA como enviadas em outro lugar.",
   "OSS_RETURN_NOT_OVER": "Uma declaração OSS pode ser enviada quando o trimestre terminar.",
   "OSS_RETURN_ALREADY_FILED": "A declaração OSS deste trimestre já foi enviada.",
   "OSS_INVALID_QUARTER": "Um trimestre OSS começa em 1º de janeiro, abril, julho ou outubro.",

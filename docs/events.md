@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-389 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+390 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -133,6 +133,7 @@ Payload (`events.EntityAction`):
 | `bookkeeping.vat_correction.filed` | action | A shop filed a correction (suppletie) of a filed VAT period; its entries leave the open return; entity_id is the correction (data: vat_period_id, entries, payable_euros). | envelope |
 | `bookkeeping.vat_frequency.changed` | action | A shop changed how often it files its VAT return and its open VAT periods were laid out again; entity_id is the tenant (data: frequency, previous). | envelope |
 | `bookkeeping.vat_return.filed` | action | A shop marked a VAT return filed and its period locked; entity_id is the VAT period (data: start_date, end_date, payable_euros). | envelope |
+| `bookkeeping.vat_return.filed_elsewhere` | action | A shop's owner said a VAT return was filed outside CommerceOS (before the shop moved here); the period is locked like a filed one; entity_id is the VAT period (data: start_date, end_date). | envelope |
 
 ### channels
 

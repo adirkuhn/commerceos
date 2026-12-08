@@ -11,6 +11,14 @@ export function listVatReturns(token: string): Promise<VatReturnSummary[]> {
   return codedRequest<VatReturnSummary[]>('GET', `${api()}/vat-returns`, token)
 }
 
+/**
+ * Marks period throughPeriodId and every earlier unfiled period as filed
+ * outside CommerceOS (owner only); they are locked. Returns the list.
+ */
+export function fileVatReturnsElsewhere(token: string, throughPeriodId: string): Promise<VatReturnSummary[]> {
+  return codedRequest<VatReturnSummary[]>('POST', `${api()}/vat-returns/filed-elsewhere`, token, { through_period_id: throughPeriodId })
+}
+
 export function getVatReturn(token: string, id: string): Promise<VatReturn> {
   return codedRequest<VatReturn>('GET', period(id), token)
 }

@@ -824,6 +824,7 @@
   "VAT_CORRECTION_EMPTY": "Er is niets gewijzigd in dit ingediende tijdvak.",
   "VAT_RETURN_UNKNOWN_BOX": "Onbekende rubriek van de btw-aangifte.",
   "VAT_RETURN_NO_BOOKS": "Richt eerst het rekeningschema in.",
+  "VAT_RETURN_OWNER_ONLY": "Alleen de eigenaar van de winkel kan btw-aangiftes als elders ingediend markeren.",
   "OSS_RETURN_NOT_OVER": "Een OSS-aangifte kan worden ingediend zodra het kwartaal voorbij is.",
   "OSS_RETURN_ALREADY_FILED": "De OSS-aangifte van dit kwartaal is al ingediend.",
   "OSS_INVALID_QUARTER": "Een OSS-kwartaal begint op 1 januari, april, juli of oktober.",

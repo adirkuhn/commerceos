@@ -63,17 +63,26 @@ type fake struct {
 	rate      int
 	ossFiled  time.Time
 	registers []bool
+	elsewhere string
 }
 
 func (f *fake) Returns(context.Context) ([]appvat.Summary, error) {
 	return []appvat.Summary{detail(true).Summary}, f.err
+}
+func (f *fake) FileElsewhere(_ context.Context, through string) ([]appvat.Summary, error) {
+	f.elsewhere = through
+	s := detail(true).Summary
+	s.Period.Filed.Elsewhere = true
+	return []appvat.Summary{s}, f.err
 }
 func (f *fake) Return(context.Context, string) (appvat.Detail, error) { return detail(false), f.err }
 func (f *fake) File(_ context.Context, id string) (appvat.Detail, error) {
 	f.filed = id
 	return detail(true), f.err
 }
-func (f *fake) FileCorrection(context.Context, string) (appvat.Detail, error) { return detail(true), f.err }
+func (f *fake) FileCorrection(context.Context, string) (appvat.Detail, error) {
+	return detail(true), f.err
+}
 func (f *fake) BoxLines(_ context.Context, _ string, b vatreturn.Box, c bool) ([]vatreturn.Line, error) {
 	f.box, f.corr = b, c
 	return []vatreturn.Line{{EntryID: "e1", EntryDate: day("2026-02-01"), Description: "2026-0001", SourceType: "invoice", SourceID: "i1",
@@ -81,7 +90,7 @@ func (f *fake) BoxLines(_ context.Context, _ string, b vatreturn.Box, c bool) ([
 }
 func (f *fake) ICP(context.Context, string) (appvat.ICPListing, error) {
 	return appvat.ICPListing{Period: detail(false).Period,
-		Lines: []vatreturn.ICPLine{{Country: "DE", VATNumber: "DE123456789", Goods: 500}, {Country: "BE", VATNumber: "BE0123456789", Goods: 10}},
+		Lines:   []vatreturn.ICPLine{{Country: "DE", VATNumber: "DE123456789", Goods: 500}, {Country: "BE", VATNumber: "BE0123456789", Goods: 10}},
 		Missing: []vatreturn.ICPMissing{{EntryID: "e2", Description: "2026-0002", AmountMinor: 100}},
 		Checks:  map[string]lookups.VATCheck{"DE123456789": {VATNumber: "DE123456789", Valid: true, CheckedAt: day("2026-04-02")}}}, f.err
 }
@@ -193,6 +202,42 @@ func TestFile_owner_and_admin_only(t *testing.T) {
 	assert.Equal(t, q1, f.filed)
 	assert.Contains(t, w.Body.String(), `"blocked_code":"VAT_RETURN_ALREADY_FILED"`)
 	assert.Contains(t, w.Body.String(), `"corrections":[{`)
+}
+
+func TestFileElsewhere(t *testing.T) {
+	const path = "/api/v1/vat-returns/filed-elsewhere"
+	body := map[string]any{"through_period_id": q1}
+	f := &fake{}
+	w := do(t, f, http.MethodPost, path, body, middleware.RoleCustomerUser)
+	assert.Equal(t, http.StatusForbidden, w.Code, "readers cannot")
+	assert.Empty(t, f.elsewhere)
+
+	w = do(t, f, http.MethodPost, path, body, middleware.RoleCustomerOwner)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, q1, f.elsewhere)
+	assert.Contains(t, w.Body.String(), `"filed_elsewhere":true`)
+
+	w = do(t, &fake{err: appvat.ErrOwnerOnly}, http.MethodPost, path, body, middleware.RoleCustomerAdmin)
+	assert.Equal(t, http.StatusForbidden, w.Code)
+	assert.Equal(t, "VAT_RETURN_OWNER_ONLY", code(t, w))
+
+	for _, err := range []error{vatreturn.ErrPeriodNotOver, vatreturn.ErrAlreadyFiled} {
+		w = do(t, &fake{err: err}, http.MethodPost, path, body, middleware.RoleCustomerOwner)
+		assert.Equal(t, http.StatusConflict, w.Code)
+	}
+	w = do(t, &fake{err: vatreturn.ErrPeriodNotFound}, http.MethodPost, path, body, middleware.RoleCustomerOwner)
+	assert.Equal(t, http.StatusNotFound, w.Code)
+
+	w = do(t, &fake{}, http.MethodPost, path, map[string]any{"through_period_id": "not-a-uuid"}, middleware.RoleCustomerOwner)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+	w = do(t, &fake{}, http.MethodPost, path, map[string]any{}, middleware.RoleCustomerOwner)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+}
+
+func TestList_says_filed_elsewhere(t *testing.T) {
+	w := do(t, &fake{}, http.MethodGet, "/api/v1/vat-returns", nil, middleware.RoleCustomerUser)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"filed_elsewhere":false`)
 }
 
 func TestFile_conflicts(t *testing.T) {

@@ -8,6 +8,7 @@ import { VAT_BOXES } from '../types'
 
 vi.mock('../api', () => ({
   listVatReturns: vi.fn(), getVatReturn: vi.fn(), fileVatReturn: vi.fn(), fileVatCorrection: vi.fn(), listBoxLines: vi.fn(),
+  fileVatReturnsElsewhere: vi.fn(),
   getIcp: vi.fn(), getOss: vi.fn(), setOssRegistration: vi.fn(), setOssRate: vi.fn(), fileOssReturn: vi.fn(),
   exportVatReturn: vi.fn(), exportIcp: vi.fn(), exportOss: vi.fn(),
 }))
@@ -27,7 +28,7 @@ function boxes(payable = 167): VatBoxes {
 const period = { id: ID, start_date: '2026-01-01', end_date: '2026-03-31' }
 
 function summary(over: Partial<VatReturnSummary> = {}): VatReturnSummary {
-  return { period, status: 'due', boxes: boxes(), ...over }
+  return { period, status: 'due', boxes: boxes(), filed_elsewhere: false, ...over }
 }
 
 function ret(over: Partial<VatReturn> = {}): VatReturn {
@@ -65,9 +66,73 @@ beforeEach(() => {
     source_id: 'inv-1', account_code: '8000', account_name: 'Sales', vat_code_name: '21% VAT', side: 'base', amount_minor: -100000 }])
 })
 
-function show(path: string, canPost = true) {
-  renderAt(<VatView token="t" canPost={canPost} path={path} onTab={vi.fn()} navigate={navigate} />, '/bookkeeping/vat')
+function show(path: string, canPost = true, isOwner = true) {
+  renderAt(<VatView token="t" canPost={canPost} isOwner={isOwner} path={path} onTab={vi.fn()} navigate={navigate} />, '/bookkeeping/vat')
 }
+
+const Q3 = { id: '33333333-3333-4333-8333-333333333333', start_date: '2025-07-01', end_date: '2025-09-30' }
+const Q4 = { id: '44444444-4444-4444-8444-444444444444', start_date: '2025-10-01', end_date: '2025-12-31' }
+const Q2 = { id: '22222222-2222-4222-8222-222222222222', start_date: '2026-04-01', end_date: '2026-06-30' }
+
+describe('VAT returns filed before CommerceOS', () => {
+  beforeEach(() => {
+    vi.mocked(api.listVatReturns).mockResolvedValue([
+      summary({ period: Q2, status: 'open' }), summary(), summary({ period: Q4 }), summary({ period: Q3 }),
+    ])
+  })
+
+  it('lets the owner mark every return through the chosen one as filed elsewhere', async () => {
+    const marked = (p: typeof period) => summary({ period: p, status: 'filed', filed_elsewhere: true, filed_at: '2026-07-01T10:00:00Z' })
+    vi.mocked(api.fileVatReturnsElsewhere).mockResolvedValue([summary({ period: Q2, status: 'open' }), summary(), marked(Q4), marked(Q3)])
+    show('')
+    await userEvent.click(await screen.findByRole('button', { name: 'Filed before CommerceOS…' }))
+    const dialog = await screen.findByRole('dialog')
+    const pick = within(dialog).getByLabelText('Last return you filed elsewhere')
+    expect(pick).toHaveValue(ID)
+    expect(within(dialog).getAllByRole('option').map(o => o.getAttribute('value'))).toEqual([ID, Q4.id, Q3.id])
+    expect(within(dialog).getByText(/3 periods will be marked/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/It can’t be undone/)).toBeInTheDocument()
+
+    await userEvent.selectOptions(pick, Q4.id)
+    expect(within(dialog).getByText(/2 periods will be marked/)).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Mark as filed elsewhere' }))
+    await waitFor(() => expect(api.fileVatReturnsElsewhere).toHaveBeenCalledWith('t', Q4.id))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getAllByText('Filed elsewhere')).toHaveLength(2)
+    expect(screen.getAllByText('Filed elsewhere, nothing to pay here')).toHaveLength(2)
+  })
+
+  it('shows the error when marking fails', async () => {
+    vi.mocked(api.fileVatReturnsElsewhere).mockRejectedValue(new Error('boom'))
+    show('')
+    await userEvent.click(await screen.findByRole('button', { name: 'Filed before CommerceOS…' }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Mark as filed elsewhere' }))
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument()
+  })
+
+  it('is for the owner only, and only while a return is due', async () => {
+    show('', true, false)
+    await screen.findAllByText('To file')
+    expect(screen.queryByRole('button', { name: 'Filed before CommerceOS…' })).not.toBeInTheDocument()
+  })
+
+  it('hides the action when nothing is due', async () => {
+    vi.mocked(api.listVatReturns).mockResolvedValue([summary({ period: Q2, status: 'open' })])
+    show('')
+    await screen.findByText('Open')
+    expect(screen.queryByRole('button', { name: 'Filed before CommerceOS…' })).not.toBeInTheDocument()
+  })
+
+  it('shows a return filed elsewhere without an amount to pay', async () => {
+    vi.mocked(api.getVatReturn).mockResolvedValue(ret({ status: 'filed', filed_elsewhere: true, can_file: false, filed_at: '2026-07-01T10:00:00Z' }))
+    show(ID)
+    expect(await screen.findByText('Filed elsewhere')).toBeInTheDocument()
+    expect(screen.getByText(/Filed outside CommerceOS/)).toBeInTheDocument()
+    expect(screen.queryByText('Total to pay / to reclaim')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mark as filed' })).not.toBeInTheDocument()
+  })
+})
 
 describe('VatView', () => {
   it('lists the returns with their status and a suppletie warning', async () => {
