@@ -1,4 +1,4 @@
-import type { Invoice } from '../types'
+import type { Invoice, InvoicePage } from '../types'
 
 export function invoice(over: Partial<Invoice> = {}): Invoice {
   return {
@@ -23,3 +23,6 @@ export const creditNote = () => invoice({
   lines: [{ id: 'l2', description: 'Coffee beans', quantity_milli: -2000, unit_price_minor: 1250, vat_code_id: 'v9', vat_rate_basis_points: 900, product_id: null, sku_id: null, ledger_account_id: null, amount_minor: -2500 }],
   totals: { net_minor: -2500, vat_minor: -225, gross_minor: -2725, by_rate: [{ rate_basis_points: 900, net_minor: -2500, vat_minor: -225 }] },
 })
+
+/** A list response holding list, of total matches in all. */
+export const page = (list: Invoice[], total = list.length): InvoicePage => ({ data: list, meta: { total, page: 1, per_page: 50 } })

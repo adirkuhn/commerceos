@@ -331,8 +331,10 @@ type Filter struct {
 	External *bool
 	// WithoutCreditNotes leaves credit notes out.
 	WithoutCreditNotes bool
-	// Unlimited lists every match instead of the newest 500.
-	Unlimited bool
+	// Page (from 1) and PerPage pick one page of the list; PerPage 0
+	// means 500. Unlimited lists every match instead.
+	Page, PerPage int
+	Unlimited     bool
 }
 
 // Repository stores invoices, scoped to the tenant in ctx by RLS.
@@ -342,7 +344,11 @@ type Repository interface {
 	// Update replaces the invoice's fields and lines.
 	Update(ctx context.Context, inv *Invoice) error
 	Delete(ctx context.Context, id string) error
+	// List lists the matches newest first: drafts, then by issue date
+	// and number.
 	List(ctx context.Context, f Filter) ([]Invoice, error)
+	// Count counts the matches of f, ignoring its page.
+	Count(ctx context.Context, f Filter) (int, error)
 	FindBySalesOrder(ctx context.Context, salesOrderID string) (*Invoice, error)
 	// NextNumber takes the next number of a series: the one numbered by
 	// format (workflows.NumberFormat), in year (0 for a series that runs

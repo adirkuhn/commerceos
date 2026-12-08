@@ -2,17 +2,34 @@ import { codedRequest } from '../settings/codedRequest'
 import { fetchPdf } from '../documents/pdf'
 import { appEnv } from '../config/appEnv'
 import { CodedApiError } from '../api/codedApiError'
-import type { BulkAction, BulkInput, BulkOutcome, DraftInput, ExternalInput, Invoice, InvoiceEmail, InvoiceListFilter, InvoicePayment, InvoiceSend, PaymentInput, Reminder, SendRequest } from './types'
+import type { BulkAction, BulkInput, BulkOutcome, DraftInput, ExternalInput, Invoice, InvoiceEmail, InvoiceListFilter, InvoicePage, InvoicePayment, InvoiceSend, PaymentInput, Reminder, SendRequest } from './types'
 import { saved } from '../entities/entityCache'
 import { newSendKey, sentOrThrow } from '../documents/sendOnce'
 
 const base = () => `${appEnv().VITE_API_BASE_URL}/invoices`
 
-export function listInvoices(token: string, filter: InvoiceListFilter = {}): Promise<Invoice[]> {
+function listQuery(filter: InvoiceListFilter, page: number, perPage: number): string {
   const params = new URLSearchParams()
   for (const [k, v] of Object.entries(filter)) if (v) params.set(k, v)
-  const qs = params.toString()
-  return codedRequest<Invoice[]>('GET', qs ? `${base()}?${qs}` : base(), token)
+  params.set('page', String(page))
+  params.set('per_page', String(perPage))
+  return `${base()}?${params}`
+}
+
+/** The newest invoices that match, as many as one request returns (200). */
+export function listInvoices(token: string, filter: InvoiceListFilter = {}): Promise<Invoice[]> {
+  return codedRequest<Invoice[]>('GET', listQuery(filter, 1, INVOICE_MAX_PER_PAGE), token)
+}
+
+export const INVOICE_MAX_PER_PAGE = 200
+export const INVOICE_PAGE_SIZE = 50
+
+/** One page of the invoices that match, newest first, with their total. */
+export async function listInvoicePage(token: string, filter: InvoiceListFilter, page: number): Promise<InvoicePage> {
+  const res = await fetch(listQuery(filter, page, INVOICE_PAGE_SIZE), { headers: { Authorization: `Bearer ${token}` } })
+  const envelope = await res.json().catch(() => null)
+  if (!res.ok || envelope?.error) throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)
+  return { data: envelope.data, meta: envelope.meta }
 }
 
 export function getInvoice(token: string, id: string): Promise<Invoice> {

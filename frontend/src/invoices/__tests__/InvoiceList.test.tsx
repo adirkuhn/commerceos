@@ -3,9 +3,9 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderAt } from '../../test/renderAt'
-import { invoice, issued } from './fixtures'
+import { invoice, issued, page } from './fixtures'
 
-vi.mock('../api', () => ({ listInvoices: vi.fn() }))
+vi.mock('../api', () => ({ INVOICE_PAGE_SIZE: 50, listInvoicePage: vi.fn() }))
 import * as api from '../api'
 import { InvoiceList } from '../InvoiceList'
 
@@ -13,7 +13,7 @@ beforeEach(() => vi.clearAllMocks())
 
 describe('InvoiceList', () => {
   it('lists drafts and issued invoices with amount and status', async () => {
-    vi.mocked(api.listInvoices).mockResolvedValue([invoice(), { ...issued(), id: 'inv-2', overdue: true, settlement: { credited_minor: 0, paid_minor: 0, balance_minor: 2725, state: 'overdue' } }])
+    vi.mocked(api.listInvoicePage).mockResolvedValue(page([invoice(), { ...issued(), id: 'inv-2', overdue: true, settlement: { credited_minor: 0, paid_minor: 0, balance_minor: 2725, state: 'overdue' } }]))
     const onOpen = vi.fn()
 
     renderAt(<InvoiceList token="t" onOpen={onOpen} onNew={vi.fn()} onRecordExternal={vi.fn()} />, '/invoices')
@@ -29,7 +29,7 @@ describe('InvoiceList', () => {
   })
 
   it('shows how many payment reminders an invoice got', async () => {
-    vi.mocked(api.listInvoices).mockResolvedValue([{ ...issued(), overdue: true, reminders_sent: 2 }])
+    vi.mocked(api.listInvoicePage).mockResolvedValue(page([{ ...issued(), overdue: true, reminders_sent: 2 }]))
 
     renderAt(<InvoiceList token="t" onOpen={vi.fn()} onNew={vi.fn()} onRecordExternal={vi.fn()} />, '/invoices')
 
@@ -38,22 +38,22 @@ describe('InvoiceList', () => {
   })
 
   it('filters drafts by status and issued invoices by payment state', async () => {
-    vi.mocked(api.listInvoices).mockResolvedValue([])
+    vi.mocked(api.listInvoicePage).mockResolvedValue(page([]))
     renderAt(<InvoiceList token="t" onOpen={vi.fn()} onNew={vi.fn()} onRecordExternal={vi.fn()} />, '/invoices')
     const group = await screen.findByRole('group', { name: 'Show' })
 
     await userEvent.click(within(group).getByRole('button', { name: 'Drafts' }))
-    await waitFor(() => expect(api.listInvoices).toHaveBeenLastCalledWith('t', { status: 'draft', q: undefined }))
+    await waitFor(() => expect(api.listInvoicePage).toHaveBeenLastCalledWith('t', { status: 'draft', q: undefined }, 1))
     await userEvent.click(within(group).getByRole('button', { name: 'Overdue' }))
-    await waitFor(() => expect(api.listInvoices).toHaveBeenLastCalledWith('t', { state: 'overdue', q: undefined }))
+    await waitFor(() => expect(api.listInvoicePage).toHaveBeenLastCalledWith('t', { state: 'overdue', q: undefined }, 1))
     await userEvent.click(within(group).getByRole('button', { name: 'Paid' }))
-    await waitFor(() => expect(api.listInvoices).toHaveBeenLastCalledWith('t', { state: 'paid', q: undefined }))
+    await waitFor(() => expect(api.listInvoicePage).toHaveBeenLastCalledWith('t', { state: 'paid', q: undefined }, 1))
     await userEvent.click(within(group).getByRole('button', { name: 'Open' }))
-    await waitFor(() => expect(api.listInvoices).toHaveBeenLastCalledWith('t', { state: 'open', q: undefined }))
+    await waitFor(() => expect(api.listInvoicePage).toHaveBeenLastCalledWith('t', { state: 'open', q: undefined }, 1))
   })
 
   it('shows what is left to pay', async () => {
-    vi.mocked(api.listInvoices).mockResolvedValue([{ ...issued(), settlement: { credited_minor: 0, paid_minor: 1000, balance_minor: 1725, state: 'open' } }])
+    vi.mocked(api.listInvoicePage).mockResolvedValue(page([{ ...issued(), settlement: { credited_minor: 0, paid_minor: 1000, balance_minor: 1725, state: 'open' } }]))
     renderAt(<InvoiceList token="t" onOpen={vi.fn()} onNew={vi.fn()} onRecordExternal={vi.fn()} />, '/invoices')
 
     const row = (await screen.findByRole('button', { name: '2026-0001' })).closest('tr')!
@@ -62,25 +62,40 @@ describe('InvoiceList', () => {
   })
 
   it('searches after a pause', async () => {
-    vi.mocked(api.listInvoices).mockResolvedValue([])
+    vi.mocked(api.listInvoicePage).mockResolvedValue(page([]))
     renderAt(<InvoiceList token="t" onOpen={vi.fn()} onNew={vi.fn()} onRecordExternal={vi.fn()} />, '/invoices')
 
     await userEvent.type(screen.getByLabelText('Search number, customer or reference'), 'jan')
 
-    await waitFor(() => expect(api.listInvoices).toHaveBeenLastCalledWith('t', { status: undefined, q: 'jan' }))
+    await waitFor(() => expect(api.listInvoicePage).toHaveBeenLastCalledWith('t', { status: undefined, q: 'jan' }, 1))
     expect(await screen.findByText('No invoices match.')).toBeInTheDocument()
   })
 
   it('marks external invoices, lists only them on request, and offers to record one', async () => {
-    vi.mocked(api.listInvoices).mockResolvedValue([{ ...issued(), external: true, number: 'OLD-17' }])
+    vi.mocked(api.listInvoicePage).mockResolvedValue(page([{ ...issued(), external: true, number: 'OLD-17' }]))
     const onRecordExternal = vi.fn()
     renderAt(<InvoiceList token="t" onOpen={vi.fn()} onNew={vi.fn()} onRecordExternal={onRecordExternal} />, '/invoices')
 
     const row = (await screen.findByRole('button', { name: 'OLD-17' })).closest('tr')!
     expect(within(row).getByText('External')).toBeInTheDocument()
     await userEvent.click(within(screen.getByRole('group', { name: 'Show' })).getByRole('button', { name: 'External' }))
-    await waitFor(() => expect(api.listInvoices).toHaveBeenLastCalledWith('t', { external: 'true', q: undefined }))
+    await waitFor(() => expect(api.listInvoicePage).toHaveBeenLastCalledWith('t', { external: 'true', q: undefined }, 1))
     await userEvent.click(screen.getByRole('button', { name: 'Record external invoice' }))
     expect(onRecordExternal).toHaveBeenCalled()
+  })
+
+  it('pages through every invoice, counting them all, and starts over on a new filter', async () => {
+    vi.mocked(api.listInvoicePage).mockResolvedValue(page([issued()], 120))
+    renderAt(<InvoiceList token="t" onOpen={vi.fn()} onNew={vi.fn()} onRecordExternal={vi.fn()} />, '/invoices')
+
+    expect(await screen.findByText('1–50 of 120')).toBeInTheDocument()
+    expect(screen.getByText('120 invoices')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }))
+    await waitFor(() => expect(api.listInvoicePage).toHaveBeenLastCalledWith('t', { status: undefined, q: undefined }, 2))
+    expect(await screen.findByText('51–100 of 120')).toBeInTheDocument()
+
+    await userEvent.click(within(screen.getByRole('group', { name: 'Show' })).getByRole('button', { name: 'Drafts' }))
+    await waitFor(() => expect(api.listInvoicePage).toHaveBeenLastCalledWith('t', { status: 'draft', q: undefined }, 1))
+    expect(vi.mocked(api.listInvoicePage).mock.calls.filter(c => c[2] === 2)).toHaveLength(1)
   })
 })

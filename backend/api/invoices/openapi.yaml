@@ -15,7 +15,8 @@ paths:
   /invoices:
     get:
       operationId: listInvoices
-      summary: The shop's invoices, newest first (at most 500)
+      summary: A page of the shop's invoices, newest first
+      description: Drafts first, then by issue date and number, newest first. meta.total counts every match.
       parameters:
         - { name: status, in: query, schema: { $ref: '#/components/schemas/InvoiceStatus' } }
         - name: state
@@ -27,6 +28,8 @@ paths:
         - { name: recurring_invoice_id, in: query, description: The invoices a recurring invoice made., schema: { type: string } }
         - { name: sales_order_id, in: query, description: The order's invoice, if any (zero or one result)., schema: { type: string } }
         - { name: external, in: query, description: Only invoices recorded from elsewhere (true) or only the shop's own (false)., schema: { type: boolean } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
       responses:
         '200':
           description: ok
@@ -1023,10 +1026,18 @@ components:
 
     InvoiceListResponse:
       type: object
+      required: [data, meta]
       properties:
         data:
           type: array
           items: { $ref: '#/components/schemas/Invoice' }
+        meta:
+          type: object
+          required: [total, page, per_page]
+          properties:
+            total: { type: integer, description: 'Every match, not only this page.' }
+            page: { type: integer }
+            per_page: { type: integer }
         error: { nullable: true }
 
     RecurringLine:

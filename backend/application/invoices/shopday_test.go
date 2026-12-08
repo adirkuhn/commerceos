@@ -44,11 +44,11 @@ func TestList_OverdueByTheShopsDay(t *testing.T) {
 	inv := issuedInvoice(t, d)
 	due := *inv.DueDate
 
-	utc, err := d.service(t).WithClock(func() time.Time { return lateOn(due) }).List(shopCtx(), invoices.Filter{}, invoices.StateOverdue)
+	utc, _, err := d.service(t).WithClock(func() time.Time { return lateOn(due) }).List(shopCtx(), invoices.Filter{}, invoices.StateOverdue)
 	require.NoError(t, err)
 	assert.Empty(t, utc, "still the due date in UTC")
 
-	shop, err := amsterdamService(t, d, lateOn(due)).List(shopCtx(), invoices.Filter{}, invoices.StateOverdue)
+	shop, _, err := amsterdamService(t, d, lateOn(due)).List(shopCtx(), invoices.Filter{}, invoices.StateOverdue)
 	require.NoError(t, err)
 	require.Len(t, shop, 1, "the day after the due date in Amsterdam")
 }

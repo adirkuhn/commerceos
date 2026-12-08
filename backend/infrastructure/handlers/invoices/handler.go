@@ -47,7 +47,7 @@ type service interface {
 	Issue(ctx context.Context, id string) (*invoices.Invoice, error)
 	DeleteDraft(ctx context.Context, id string) error
 	Get(ctx context.Context, id string) (*invoices.Invoice, error)
-	List(ctx context.Context, f invoices.Filter, state invoices.PaymentState) ([]invoices.Invoice, error)
+	List(ctx context.Context, f invoices.Filter, state invoices.PaymentState) ([]invoices.Invoice, int, error)
 	RecordPayment(ctx context.Context, invoiceID string, in appinvoices.PaymentInput) (*invoices.Invoice, error)
 	DeletePayment(ctx context.Context, invoiceID, paymentID string) (*invoices.Invoice, error)
 	CreateCreditNote(ctx context.Context, invoiceID string) (*invoices.Invoice, error)
@@ -135,15 +135,22 @@ func (h *Handler) ListInvoices(c *gin.Context, p geninvoices.ListInvoicesParams)
 		inv, err := h.svc.FindBySalesOrder(ctx, *p.SalesOrderId)
 		switch {
 		case errors.Is(err, invoices.ErrNotFound):
-			h.list(c, nil)
+			h.list(c, nil, 0, 1, invoicePerPage)
 		case err != nil:
 			fail(c, err)
 		default:
-			h.list(c, []invoices.Invoice{*inv})
+			h.list(c, []invoices.Invoice{*inv}, 1, 1, invoicePerPage)
 		}
 		return
 	}
-	f := invoices.Filter{Query: deref(p.Q), CustomerID: deref(p.CustomerId), RecurringID: deref(p.RecurringInvoiceId), External: p.External}
+	f := invoices.Filter{Query: deref(p.Q), CustomerID: deref(p.CustomerId), RecurringID: deref(p.RecurringInvoiceId), External: p.External,
+		Page: 1, PerPage: invoicePerPage}
+	if p.Page != nil && *p.Page > 0 {
+		f.Page = *p.Page
+	}
+	if p.PerPage != nil && *p.PerPage > 0 {
+		f.PerPage = min(*p.PerPage, invoiceMaxPerPage)
+	}
 	if p.Status != nil {
 		f.Status = invoices.Status(*p.Status)
 	}
@@ -151,20 +158,28 @@ func (h *Handler) ListInvoices(c *gin.Context, p geninvoices.ListInvoicesParams)
 	if p.State != nil {
 		state = invoices.PaymentState(*p.State)
 	}
-	list, err := h.svc.List(ctx, f, state)
+	list, total, err := h.svc.List(ctx, f, state)
 	if err != nil {
 		fail(c, err)
 		return
 	}
-	h.list(c, list)
+	h.list(c, list, total, f.Page, f.PerPage)
 }
 
-func (h *Handler) list(c *gin.Context, list []invoices.Invoice) {
-	out := make([]geninvoices.Invoice, 0, len(list))
+// invoicePerPage and invoiceMaxPerPage are the contract's per_page
+// default and maximum.
+const (
+	invoicePerPage    = 50
+	invoiceMaxPerPage = 200
+)
+
+func (h *Handler) list(c *gin.Context, list []invoices.Invoice, total, page, perPage int) {
+	resp := geninvoices.InvoiceListResponse{Data: make([]geninvoices.Invoice, 0, len(list))}
 	for _, inv := range list {
-		out = append(out, h.toGen(inv))
+		resp.Data = append(resp.Data, h.toGen(inv))
 	}
-	c.JSON(http.StatusOK, geninvoices.InvoiceListResponse{Data: &out})
+	resp.Meta.Total, resp.Meta.Page, resp.Meta.PerPage = total, page, perPage
+	c.JSON(http.StatusOK, resp)
 }
 
 func (h *Handler) CreateInvoice(c *gin.Context) {

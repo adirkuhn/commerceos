@@ -131,6 +131,10 @@ func (m *memInvoices) List(_ context.Context, f invoices.Filter) ([]invoices.Inv
 	sort.Slice(out, func(a, b int) bool { return out[a].ID < out[b].ID })
 	return out, nil
 }
+func (m *memInvoices) Count(ctx context.Context, f invoices.Filter) (int, error) {
+	list, err := m.List(ctx, f)
+	return len(list), err
+}
 func (m *memInvoices) FindBySalesOrder(_ context.Context, id string) (*invoices.Invoice, error) {
 	for _, v := range m.byID {
 		if v.SalesOrderID != nil && *v.SalesOrderID == id {

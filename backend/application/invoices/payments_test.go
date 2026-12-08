@@ -173,26 +173,55 @@ func TestList_ByPaymentState(t *testing.T) {
 	_, err = d.service(t).CreateDraft(shopCtx(), appinvoices.DraftInput{CustomerID: str("cust-1")})
 	require.NoError(t, err)
 
-	list, err := d.service(t).List(shopCtx(), invoices.Filter{}, invoices.StatePaid)
+	list, total, err := d.service(t).List(shopCtx(), invoices.Filter{}, invoices.StatePaid)
 	require.NoError(t, err)
 	require.Len(t, list, 1)
+	assert.Equal(t, 1, total)
 	assert.Equal(t, paidOne.ID, list[0].ID)
 	assert.Equal(t, invoices.Filter{Status: invoices.Issued, WithoutCreditNotes: true, Unlimited: true}, d.repo.lastFilter)
 
 	later := d.service(t).WithClock(func() time.Time { return today.AddDate(0, 2, 0) })
-	list, err = later.List(shopCtx(), invoices.Filter{}, invoices.StateOverdue)
+	list, _, err = later.List(shopCtx(), invoices.Filter{}, invoices.StateOverdue)
 	require.NoError(t, err)
 	require.Len(t, list, 1)
 	assert.Equal(t, open.ID, list[0].ID)
 
-	list, err = d.service(t).List(shopCtx(), invoices.Filter{}, invoices.StateOverdue)
+	list, _, err = d.service(t).List(shopCtx(), invoices.Filter{}, invoices.StateOverdue)
 	require.NoError(t, err)
 	assert.Empty(t, list, "not due yet")
 
-	list, err = d.service(t).List(shopCtx(), invoices.Filter{}, invoices.StateNone)
+	list, total, err = d.service(t).List(shopCtx(), invoices.Filter{}, invoices.StateNone)
 	require.NoError(t, err)
 	assert.Len(t, list, 3)
+	assert.Equal(t, 3, total)
 	assert.Equal(t, invoices.Filter{}, d.repo.lastFilter)
+}
+
+func TestList_PagesAStateInTheService(t *testing.T) {
+	d := newDeps()
+	for range 3 {
+		inv := issuedInvoice(t, d)
+		_, err := d.service(t).RecordPayment(shopCtx(), inv.ID, appinvoices.PaymentInput{PaidOn: today, AmountMinor: 3025})
+		require.NoError(t, err)
+	}
+
+	all, total, err := d.service(t).List(shopCtx(), invoices.Filter{}, invoices.StatePaid)
+	require.NoError(t, err)
+	require.Len(t, all, 3)
+	assert.Equal(t, 3, total)
+
+	page, total, err := d.service(t).List(shopCtx(), invoices.Filter{Page: 2, PerPage: 2}, invoices.StatePaid)
+	require.NoError(t, err)
+	assert.Equal(t, 3, total, "the count of every match, not of the page")
+	require.Len(t, page, 1)
+	assert.Equal(t, all[2].ID, page[0].ID)
+	assert.Equal(t, invoices.Filter{Status: invoices.Issued, WithoutCreditNotes: true, Unlimited: true}, d.repo.lastFilter,
+		"the state is worked out over every issued invoice, then paged")
+
+	past, total, err := d.service(t).List(shopCtx(), invoices.Filter{Page: 3, PerPage: 2}, invoices.StatePaid)
+	require.NoError(t, err)
+	assert.Empty(t, past)
+	assert.Equal(t, 3, total)
 }
 
 func lastEvent(t *testing.T, d deps) eventrecordtest.Event {

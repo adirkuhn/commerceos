@@ -7,7 +7,8 @@ import { Money } from '../format/amountVisibility'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { useQueryString } from '../routing/useQueryState'
 import { SearchField } from '../pricelist/SearchField'
-import { listInvoices } from './api'
+import Pagination from '../components/common/Pagination'
+import { INVOICE_PAGE_SIZE, listInvoicePage } from './api'
 import { StatusBadge } from './StatusBadge'
 import type { Invoice, InvoiceListFilter } from './types'
 import { EntityHoverCard } from '../entities/EntityHoverCard'
@@ -17,10 +18,11 @@ const FILTERS = ['all', 'draft', 'open', 'overdue', 'paid', 'external'] as const
 type ListFilter = typeof FILTERS[number]
 const TH = 'px-3 py-2.5 font-medium text-ink-4 caps-label'
 
-// Sales invoices (/invoices): newest first, filtered (?show=) to drafts or
-// to issued invoices by how far they are paid, and searched by number,
-// customer or reference (?q=). Invoices can be selected to act on
-// together (send, download, record paid, delete drafts).
+// Sales invoices (/invoices): drafts, then newest invoice date first, a
+// page at a time, filtered (?show=) to drafts or to issued invoices by how
+// far they are paid, and searched by number, customer or reference (?q=).
+// The invoices shown can be selected to act on together (send, download,
+// record paid, delete drafts).
 export function InvoiceList({ token, onOpen, onNew, onRecordExternal }: { token: string; onOpen: (id: string) => void; onNew: () => void; onRecordExternal: () => void }) {
   const { t } = useTranslation(['invoices', 'common'])
   const { formatDate } = useDateFormat()
@@ -29,6 +31,12 @@ export function InvoiceList({ token, onOpen, onNew, onRecordExternal }: { token:
   const [query, setQuery] = useQueryString('q')
   const [input, setInput] = useState(query ?? '')
   const [invoices, setInvoices] = useState<Invoice[] | null>(null)
+  const [total, setTotal] = useState(0)
+  // The page belongs to one filter and search: another starts at page 1.
+  const listKey = `${filter}|${query ?? ''}`
+  const [paging, setPaging] = useState({ key: listKey, page: 1 })
+  const page = paging.key === listKey ? paging.page : 1
+  const setPage = (p: number) => setPaging({ key: listKey, page: p })
   const [error, setError] = useState('')
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [reload, setReload] = useState(0)
@@ -45,14 +53,14 @@ export function InvoiceList({ token, onOpen, onNew, onRecordExternal }: { token:
   useEffect(() => {
     let live = true
     const narrow: InvoiceListFilter = filter === 'all' ? { status: undefined } : filter === 'draft' ? { status: 'draft' } : filter === 'external' ? { external: 'true' } : { state: filter }
-    listInvoices(token, { ...narrow, q: query ?? undefined })
-      .then(list => { if (live) { setInvoices(list); setError('') } })
+    listInvoicePage(token, { ...narrow, q: query ?? undefined }, page)
+      .then(res => { if (live) { setInvoices(res.data); setTotal(res.meta.total); setError('') } })
       .catch(e => { if (live) setError(apiErrorText(e) ?? t('list.loadFailed')) })
     return () => { live = false }
-  }, [token, filter, query, t, reload])
+  }, [token, filter, query, page, t, reload])
 
-  // A new filter or search starts a new selection.
-  useEffect(() => { setSelected(new Set()) }, [filter, query])
+  // A new filter, search or page starts a new selection.
+  useEffect(() => { setSelected(new Set()) }, [filter, query, page])
 
   const shown = invoices ?? []
   const picked = shown.filter(i => selected.has(i.id))
@@ -81,7 +89,7 @@ export function InvoiceList({ token, onOpen, onNew, onRecordExternal }: { token:
         <div className="flex-1 min-w-48 max-w-sm">
           <SearchField label={t('list.search')} value={input} onChange={setInput} />
         </div>
-        {invoices && <span className="text-xs text-ink-4">{t('list.count', { count: invoices.length })}</span>}
+        {invoices && <span className="text-xs text-ink-4">{t('list.count', { count: total })}</span>}
         {error && <span role="alert" className="text-xs text-danger">{error}</span>}
         <button onClick={onRecordExternal}
           className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line bg-raised text-xs font-medium text-ink-2 hover:bg-hover">
@@ -162,6 +170,7 @@ export function InvoiceList({ token, onOpen, onNew, onRecordExternal }: { token:
           </tbody>
         </table>
       </div>
+      <Pagination page={page} pageSize={INVOICE_PAGE_SIZE} totalItems={total} onPageChange={setPage} />
     </>
   )
 }

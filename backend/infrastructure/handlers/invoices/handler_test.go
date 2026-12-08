@@ -115,12 +115,12 @@ func (s *stubService) CreateCreditNote(_ context.Context, id string) (*invoices.
 	s.gotID = id
 	return s.result("creditNote")
 }
-func (s *stubService) List(_ context.Context, f invoices.Filter, state invoices.PaymentState) ([]invoices.Invoice, error) {
+func (s *stubService) List(_ context.Context, f invoices.Filter, state invoices.PaymentState) ([]invoices.Invoice, int, error) {
 	s.filter, s.state = f, state
 	if s.err != nil {
-		return nil, s.err
+		return nil, 0, s.err
 	}
-	return []invoices.Invoice{s.inv}, nil
+	return []invoices.Invoice{s.inv}, 120, nil
 }
 func (s *stubService) FindBySalesOrder(_ context.Context, id string) (*invoices.Invoice, error) {
 	s.gotID = id
@@ -311,12 +311,31 @@ func TestListInvoices_Filters(t *testing.T) {
 	w := serve(s, http.MethodGet, "/api/v1/invoices?status=issued&q=jan&customer_id=cust-1", nil)
 
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.Equal(t, invoices.Filter{Status: invoices.Issued, Query: "jan", CustomerID: "cust-1"}, s.filter)
+	assert.Equal(t, invoices.Filter{Status: invoices.Issued, Query: "jan", CustomerID: "cust-1", Page: 1, PerPage: 50}, s.filter)
 	assert.Equal(t, invoices.StateNone, s.state)
 
 	w = serve(s, http.MethodGet, "/api/v1/invoices?state=overdue", nil)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.Equal(t, invoices.StateOverdue, s.state)
+}
+
+func TestListInvoices_Pages(t *testing.T) {
+	s := &stubService{inv: issued()}
+
+	w := serve(s, http.MethodGet, "/api/v1/invoices?page=3&per_page=20", nil)
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, 3, s.filter.Page)
+	assert.Equal(t, 20, s.filter.PerPage)
+	var body geninvoices.InvoiceListResponse
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	assert.Equal(t, 120, body.Meta.Total)
+	assert.Equal(t, 3, body.Meta.Page)
+	assert.Equal(t, 20, body.Meta.PerPage)
+	assert.Len(t, body.Data, 1)
+
+	serve(s, http.MethodGet, "/api/v1/invoices?per_page=500", nil)
+	assert.Equal(t, 200, s.filter.PerPage, "held to the contract's maximum")
 }
 
 func TestGetInvoice_ShowsSettlementPaymentsAndCreditNotes(t *testing.T) {
@@ -380,7 +399,7 @@ func TestListInvoices_ByOrderIsZeroOrOne(t *testing.T) {
 	none := &stubService{err: fmt.Errorf("findOrderInvoice: %w", invoices.ErrNotFound)}
 	w = serve(none, http.MethodGet, "/api/v1/invoices?sales_order_id=order-2", nil)
 	require.Equal(t, http.StatusOK, w.Code)
-	assert.JSONEq(t, `{"data":[]}`, w.Body.String())
+	assert.JSONEq(t, `{"data":[],"meta":{"total":0,"page":1,"per_page":50}}`, w.Body.String())
 }
 
 func TestActions_RouteToTheService(t *testing.T) {

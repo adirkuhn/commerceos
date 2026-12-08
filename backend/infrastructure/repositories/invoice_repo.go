@@ -189,12 +189,44 @@ func (r *InvoiceRepo) FindBySalesOrder(ctx context.Context, salesOrderID string)
 	return &out[0], nil
 }
 
+// invoicePageSize is the page an unpaged, limited list gets.
+const invoicePageSize = 500
+
 func (r *InvoiceRepo) List(ctx context.Context, f invoices.Filter) ([]invoices.Invoice, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {
 		return nil, err
 	}
-	q := tx.Model(&invoiceModel{})
+	q := invoiceFilter(tx.Model(&invoiceModel{}), f).
+		Order("issue_date DESC NULLS FIRST, number DESC NULLS FIRST, created_at DESC, id DESC")
+	if !f.Unlimited {
+		per := f.PerPage
+		if per <= 0 {
+			per = invoicePageSize
+		}
+		q = q.Limit(per).Offset(max(f.Page-1, 0) * per)
+	}
+	var rows []invoiceModel
+	if err := q.Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("invoiceRepo.List: %w", err)
+	}
+	return r.withLines(tx, rows)
+}
+
+func (r *InvoiceRepo) Count(ctx context.Context, f invoices.Filter) (int, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var n int64
+	if err := invoiceFilter(tx.Model(&invoiceModel{}), f).Count(&n).Error; err != nil {
+		return 0, fmt.Errorf("invoiceRepo.Count: %w", err)
+	}
+	return int(n), nil
+}
+
+// invoiceFilter narrows q to the invoices f matches.
+func invoiceFilter(q *gorm.DB, f invoices.Filter) *gorm.DB {
 	if f.Status != "" {
 		q = q.Where("status = ?", string(f.Status))
 	}
@@ -214,15 +246,7 @@ func (r *InvoiceRepo) List(ctx context.Context, f invoices.Filter) ([]invoices.I
 		like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(s) + "%"
 		q = q.Where("number ILIKE ? OR bill_to_name ILIKE ? OR reference ILIKE ?", like, like, like)
 	}
-	q = q.Order("created_at DESC")
-	if !f.Unlimited {
-		q = q.Limit(500)
-	}
-	var rows []invoiceModel
-	if err := q.Find(&rows).Error; err != nil {
-		return nil, fmt.Errorf("invoiceRepo.List: %w", err)
-	}
-	return r.withLines(tx, rows)
+	return q
 }
 
 func (r *InvoiceRepo) Delete(ctx context.Context, id string) error {

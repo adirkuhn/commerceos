@@ -9,7 +9,7 @@ vi.mock('../../settings/company/api', () => ({ getCompanyProfile: vi.fn(async ()
 vi.mock('../../customers/api', async importOriginal => ({ ...await importOriginal<object>(), getCustomer: vi.fn(async () => ({ id: 'cust-1', billing: {} })) }))
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 't' }) }))
 vi.mock('../../invoices/api', () => ({
-  listInvoices: vi.fn().mockResolvedValue([]), getInvoice: vi.fn(), createInvoice: vi.fn(), updateInvoice: vi.fn(),
+  listInvoices: vi.fn().mockResolvedValue([]), INVOICE_PAGE_SIZE: 50, listInvoicePage: vi.fn().mockResolvedValue({ data: [], meta: { total: 0, page: 1, per_page: 50 } }), getInvoice: vi.fn(), createInvoice: vi.fn(), updateInvoice: vi.fn(),
   deleteInvoice: vi.fn(), issueInvoice: vi.fn(), invoicePayment: vi.fn(async () => ({ text: '', reference: '', workflow_id: null, workflow_name: 'Standard' })),
   listInvoiceReminders: vi.fn(async () => []), listInvoiceSends: vi.fn(async () => []),
   previewInvoicePayment: vi.fn(async () => ({ text: '', reference: '', workflow_id: null, workflow_name: 'Standard' })),

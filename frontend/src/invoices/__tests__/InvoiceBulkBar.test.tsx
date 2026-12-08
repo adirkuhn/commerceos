@@ -3,9 +3,9 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderAt } from '../../test/renderAt'
-import { invoice, issued } from './fixtures'
+import { invoice, issued, page } from './fixtures'
 
-vi.mock('../api', () => ({ listInvoices: vi.fn(), bulkInvoices: vi.fn(), bulkInvoicePdfs: vi.fn() }))
+vi.mock('../api', () => ({ INVOICE_PAGE_SIZE: 50, listInvoicePage: vi.fn(), bulkInvoices: vi.fn(), bulkInvoicePdfs: vi.fn() }))
 vi.mock('../../newsletter/download', () => ({ downloadBlob: vi.fn() }))
 import * as api from '../api'
 import * as download from '../../newsletter/download'
@@ -21,7 +21,7 @@ function renderList(onOpen = vi.fn()) {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(api.listInvoices).mockResolvedValue([draft, open, other])
+  vi.mocked(api.listInvoicePage).mockResolvedValue(page([draft, open, other]))
 })
 
 describe('invoice list selection', () => {
@@ -64,7 +64,7 @@ describe('invoice list selection', () => {
     expect(api.bulkInvoices).toHaveBeenCalledWith('t', 'send', { ids: ['inv-1', 'inv-2', 'inv-3'], attach_ubl: true, issue_drafts: true })
     const summary = await screen.findByRole('dialog', { name: '2 invoices sent' })
     expect(within(summary).getByText('No email address to send it to.')).toBeInTheDocument()
-    await waitFor(() => expect(api.listInvoices).toHaveBeenCalledTimes(2), { timeout: 2000 })
+    await waitFor(() => expect(api.listInvoicePage).toHaveBeenCalledTimes(2), { timeout: 2000 })
 
     await userEvent.click(within(summary).getByRole('button', { name: /2026-0001/ }))
     expect(onOpen).toHaveBeenCalledWith('inv-2')

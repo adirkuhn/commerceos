@@ -378,19 +378,26 @@ func (s *Service) Get(ctx context.Context, id string) (*invoices.Invoice, error)
 	return out, nil
 }
 
-// maxListed bounds a list narrowed by payment state.
+// maxListed is the page a list gets when f names no page size.
 const maxListed = 500
 
-// List lists the shop's invoices; a payment state other than StateNone
-// keeps the issued invoices (not credit notes) in that state today.
-func (s *Service) List(ctx context.Context, f invoices.Filter, state invoices.PaymentState) ([]invoices.Invoice, error) {
+// List lists a page of the shop's invoices, newest first, with the number
+// of every match; a payment state other than StateNone keeps the issued
+// invoices (not credit notes) in that state today.
+func (s *Service) List(ctx context.Context, f invoices.Filter, state invoices.PaymentState) ([]invoices.Invoice, int, error) {
 	var out []invoices.Invoice
+	var total int
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
 		if state == invoices.StateNone {
 			var err error
-			out, err = s.repo.List(ctx, f)
+			if out, err = s.repo.List(ctx, f); err != nil {
+				return err
+			}
+			total, err = s.repo.Count(ctx, f)
 			return err
 		}
+		page, per := f.Page, f.PerPage
+		f.Page, f.PerPage = 0, 0
 		f.Status, f.WithoutCreditNotes, f.Unlimited = invoices.Issued, true, true
 		all, err := s.repo.List(ctx, f)
 		if err != nil {
@@ -400,18 +407,28 @@ func (s *Service) List(ctx context.Context, f invoices.Filter, state invoices.Pa
 		if err != nil {
 			return err
 		}
-		out = []invoices.Invoice{}
+		var matches []invoices.Invoice
 		for _, inv := range all {
-			if inv.Settlement(today).State == state && len(out) < maxListed {
-				out = append(out, inv)
+			if inv.Settlement(today).State == state {
+				matches = append(matches, inv)
 			}
 		}
+		total, out = len(matches), pageOf(matches, page, per)
 		return nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("listInvoices: %w", err)
+		return nil, 0, fmt.Errorf("listInvoices: %w", err)
 	}
-	return out, nil
+	return out, total, nil
+}
+
+// pageOf is page (from 1) of list in pages of per (maxListed when 0).
+func pageOf(list []invoices.Invoice, page, per int) []invoices.Invoice {
+	if per <= 0 {
+		per = maxListed
+	}
+	from := min(max(page-1, 0)*per, len(list))
+	return append([]invoices.Invoice{}, list[from:min(from+per, len(list))]...)
 }
 
 // FindBySalesOrder returns the order's invoice, or ErrNotFound.

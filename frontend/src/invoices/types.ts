@@ -225,6 +225,9 @@ export interface InvoicePayment {
 
 export interface PaymentInput { paid_on: string; amount_minor: number; note?: string }
 
+/** One page of invoices, newest first; total counts every match. */
+export interface InvoicePage { data: Invoice[]; meta: { total: number; page: number; per_page: number } }
+
 export type InvoiceListFilter = { status?: InvoiceStatus; state?: PaymentState; q?: string; customer_id?: string; sales_order_id?: string; recurring_invoice_id?: string; external?: 'true' | 'false' }
 
 // An invoice made elsewhere, as the API takes it: who was billed and the
