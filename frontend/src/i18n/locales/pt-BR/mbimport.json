@@ -50,6 +50,7 @@
     "ledger_accounts": "Categorias",
     "tax_rates": "Taxas de IVA",
     "sales_invoices": "Faturas de venda",
+    "external_sales_invoices": "Vendas faturadas em outro sistema (caixa, loja online)",
     "purchase_invoices": "Faturas de compra",
     "receipts": "Recibos",
     "contacts": "Outros contatos",

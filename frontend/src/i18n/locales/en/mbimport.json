@@ -50,6 +50,7 @@
     "ledger_accounts": "Categories",
     "tax_rates": "VAT rates",
     "sales_invoices": "Sales invoices",
+    "external_sales_invoices": "Sales invoiced elsewhere (till, webshop)",
     "purchase_invoices": "Purchase invoices",
     "receipts": "Receipts",
     "contacts": "Other contacts",

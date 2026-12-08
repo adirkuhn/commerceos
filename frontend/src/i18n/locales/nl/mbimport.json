@@ -50,6 +50,7 @@
     "ledger_accounts": "Categorieën",
     "tax_rates": "Btw-tarieven",
     "sales_invoices": "Verkoopfacturen",
+    "external_sales_invoices": "Elders gefactureerde verkopen (kassa, webshop)",
     "purchase_invoices": "Inkoopfacturen",
     "receipts": "Bonnetjes",
     "contacts": "Overige contacten",

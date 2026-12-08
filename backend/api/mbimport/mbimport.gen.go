@@ -103,16 +103,17 @@ func (e MoneybirdImportState) Valid() bool {
 
 // Defines values for MoneybirdImportStepKind.
 const (
-	Assets             MoneybirdImportStepKind = "assets"
-	Contacts           MoneybirdImportStepKind = "contacts"
-	FinancialAccounts  MoneybirdImportStepKind = "financial_accounts"
-	FinancialMutations MoneybirdImportStepKind = "financial_mutations"
-	LedgerAccounts     MoneybirdImportStepKind = "ledger_accounts"
-	Originals          MoneybirdImportStepKind = "originals"
-	PurchaseInvoices   MoneybirdImportStepKind = "purchase_invoices"
-	Receipts           MoneybirdImportStepKind = "receipts"
-	SalesInvoices      MoneybirdImportStepKind = "sales_invoices"
-	TaxRates           MoneybirdImportStepKind = "tax_rates"
+	Assets                MoneybirdImportStepKind = "assets"
+	Contacts              MoneybirdImportStepKind = "contacts"
+	ExternalSalesInvoices MoneybirdImportStepKind = "external_sales_invoices"
+	FinancialAccounts     MoneybirdImportStepKind = "financial_accounts"
+	FinancialMutations    MoneybirdImportStepKind = "financial_mutations"
+	LedgerAccounts        MoneybirdImportStepKind = "ledger_accounts"
+	Originals             MoneybirdImportStepKind = "originals"
+	PurchaseInvoices      MoneybirdImportStepKind = "purchase_invoices"
+	Receipts              MoneybirdImportStepKind = "receipts"
+	SalesInvoices         MoneybirdImportStepKind = "sales_invoices"
+	TaxRates              MoneybirdImportStepKind = "tax_rates"
 )
 
 // Valid indicates whether the value is a known member of the MoneybirdImportStepKind enum.
@@ -121,6 +122,8 @@ func (e MoneybirdImportStepKind) Valid() bool {
 	case Assets:
 		return true
 	case Contacts:
+		return true
+	case ExternalSalesInvoices:
 		return true
 	case FinancialAccounts:
 		return true
@@ -599,27 +602,28 @@ var swaggerSpec = []string{
 	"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",
-	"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",
+	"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",
+	"AQAA//8=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,
