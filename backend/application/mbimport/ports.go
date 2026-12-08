@@ -148,9 +148,10 @@ type Targets interface {
 	// AttachInvoiceOriginal adds the PDF to an invoice taken in before;
 	// one that has an original keeps it.
 	AttachInvoiceOriginal(ctx context.Context, invoiceID string, pdf []byte) error
-	// FileRefused says why a document's file can't be kept (nil: it can),
-	// with the kind of file it is.
-	FileRefused(data []byte) (kind string, err error)
+	// Unpack is what of a document's attachment the shop keeps: the file,
+	// the documents in a mail, or none; the error says why a file can't be
+	// kept, kind what it is.
+	Unpack(name, contentType string, data []byte) (files []File, kind string, err error)
 	RecordPurchase(ctx context.Context, in Purchase) (string, error)
 	RecordPurchasePayment(ctx context.Context, documentID string, p Payment) error
 	// FinancialAccount finds the bank account with the IBAN, or adds it.

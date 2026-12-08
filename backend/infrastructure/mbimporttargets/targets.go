@@ -7,6 +7,7 @@ package mbimporttargets
 
 import (
 	"context"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -29,6 +30,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/pms"
 	"github.com/adirkuhn/commerceos/domain/suppliers"
 	"github.com/adirkuhn/commerceos/domain/vat"
+	"github.com/adirkuhn/commerceos/infrastructure/emailin"
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
 	statementshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/statements"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
@@ -359,10 +361,35 @@ func (t *Targets) RecordInvoicePayment(ctx context.Context, id string, p appmb.P
 	return err
 }
 
-// FileRefused checks a file as an incoming document's upload is checked.
-func (t *Targets) FileRefused(data []byte) (string, error) {
+// Unpack is what of a Moneybird attachment the shop keeps: a file that
+// passes an upload's check as it is; a mail Moneybird kept with the
+// document (.eml) as the documents in it, none when it has none. Any other
+// file is refused, with its kind.
+func (t *Targets) Unpack(name, contentType string, data []byte) ([]appmb.File, string, error) {
+	if isMail(name, contentType) {
+		m, err := emailin.Parse(data)
+		if err != nil {
+			return nil, mailType, err
+		}
+		out := make([]appmb.File, 0, len(m.Files))
+		for _, f := range m.Files {
+			if appincoming.Usable(f.Data) {
+				out = append(out, appmb.File{Name: f.Name, Data: f.Data})
+			}
+		}
+		return out, mailType, nil
+	}
 	kind := appincoming.Sniff(data)
-	return kind, incoming.CheckFile(kind, int64(len(data)))
+	if err := incoming.CheckFile(kind, int64(len(data))); err != nil {
+		return nil, kind, err
+	}
+	return []appmb.File{{Name: name, Data: data}}, kind, nil
+}
+
+const mailType = "message/rfc822"
+
+func isMail(name, contentType string) bool {
+	return strings.EqualFold(filepath.Ext(name), ".eml") || strings.EqualFold(strings.TrimSpace(strings.Split(contentType, ";")[0]), mailType)
 }
 
 // RecordPurchase adds the document with its files, fills it in and books it.

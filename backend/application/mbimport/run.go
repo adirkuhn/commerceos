@@ -1,10 +1,12 @@
 package mbimport
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -702,14 +704,15 @@ func (r *run) purchase(kind, path string) importOne {
 			}
 			// A file the shop can't keep stays out; the document still
 			// comes in, and the problem names the file.
-			if kind, err := r.s.d.Targets.FileRefused(data); err != nil {
+			files, kind, err := r.s.d.Targets.Unpack(a.Filename, a.ContentType, data)
+			if err != nil {
 				msg := fmt.Sprintf("file %q (%s) not taken: %s", a.Filename, kind, err.Error())
 				if err := r.problem(ctx, r.job.Current().Kind, doc.ID, msg); err != nil {
 					return "", err
 				}
 				continue
 			}
-			in.Files = append(in.Files, File{Name: a.Filename, Data: data})
+			in.Files = appendNew(in.Files, files)
 		}
 		id, err := r.s.d.Targets.RecordPurchase(ctx, in)
 		if err != nil {
@@ -903,4 +906,15 @@ func (r *run) asset(ctx context.Context, raw json.RawMessage) (string, error) {
 		}
 	}
 	return id, nil
+}
+
+// appendNew adds the files not there yet: a mail Moneybird kept carries
+// the invoice it also has on its own.
+func appendNew(have, files []File) []File {
+	for _, f := range files {
+		if !slices.ContainsFunc(have, func(h File) bool { return bytes.Equal(h.Data, f.Data) }) {
+			have = append(have, f)
+		}
+	}
+	return have
 }

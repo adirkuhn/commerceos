@@ -433,11 +433,23 @@ func (t *targets) RecordInvoicePayment(_ context.Context, id string, p appmb.Pay
 	t.payments = append(t.payments, fmt.Sprintf("%s:%s:%d", id, p.Date.Format(time.DateOnly), p.AmountMinor))
 	return nil
 }
-func (t *targets) FileRefused(data []byte) (string, error) {
-	if strings.HasPrefix(string(data), "GIF") {
-		return "image/gif", errs.New("INCOMING_FILE_TYPE", "a document's file is a PDF, PNG, JPEG or XML file")
+// Unpack keeps PDFs, opens a mail ("EML:" then the files it carries, cut
+// by "|") and refuses a GIF.
+func (t *targets) Unpack(name, _ string, data []byte) ([]appmb.File, string, error) {
+	s := string(data)
+	switch {
+	case strings.HasPrefix(s, "GIF"):
+		return nil, "image/gif", errs.New("INCOMING_FILE_TYPE", "a document's file is a PDF, PNG, JPEG or XML file")
+	case strings.HasPrefix(s, "EML:"):
+		var out []appmb.File
+		for i, part := range strings.Split(strings.TrimPrefix(s, "EML:"), "|") {
+			if part != "" {
+				out = append(out, appmb.File{Name: fmt.Sprintf("mail-%d.pdf", i), Data: []byte(part)})
+			}
+		}
+		return out, "message/rfc822", nil
 	}
-	return "application/pdf", nil
+	return []appmb.File{{Name: name, Data: data}}, "application/pdf", nil
 }
 func (t *targets) RecordPurchase(_ context.Context, in appmb.Purchase) (string, error) {
 	t.purchases = append(t.purchases, in)
@@ -933,4 +945,25 @@ func TestRunDue_a_scheduler_stopping_hands_the_import_back(t *testing.T) {
 	assert.Equal(t, *f.now, j.NextRunAt)
 	assert.Zero(t, j.Failures, "a stop is not a failure")
 	assert.Empty(t, j.LastError)
+}
+
+func TestRunDue_takes_the_files_out_of_a_kept_mail(t *testing.T) {
+	f := setUp(t)
+	f.reader.records["documents/purchase_invoices"][0] = strings.Replace(f.reader.records["documents/purchase_invoices"][0],
+		`"attachments": [{"id": 90, "filename": "inv-9.pdf", "content_type": "application/pdf"}]`,
+		`"attachments": [{"id": 90, "filename": "inv-9.pdf", "content_type": "application/pdf"},
+			{"id": 91, "filename": "mail.eml", "content_type": "message/rfc822"}, {"id": 92, "filename": "empty.eml", "content_type": "message/rfc822"}]`, 1)
+	// The mail carries the invoice again and a delivery note.
+	f.reader.files["documents/purchase_invoices/40/attachments/91/download"] = "EML:%PDF-40|%PDF-note"
+	f.reader.files["documents/purchase_invoices/40/attachments/92/download"] = "EML:"
+	_, err := f.svc.Start(ownerCtx(), "good", "100")
+	require.NoError(t, err)
+	require.NoError(t, f.svc.RunDue(context.Background()))
+
+	require.Len(t, f.shop.purchases, 1)
+	assert.Equal(t, []appmb.File{{Name: "inv-9.pdf", Data: []byte("%PDF-40")}, {Name: "mail-1.pdf", Data: []byte("%PDF-note")}},
+		f.shop.purchases[0].Files, "the mail's files, the invoice not twice")
+	st, err := f.svc.Status(ownerCtx())
+	require.NoError(t, err)
+	assert.Zero(t, st.ProblemCount, "%+v", st.Problems)
 }

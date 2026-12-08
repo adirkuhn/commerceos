@@ -115,8 +115,9 @@ func newDutchStandIn(t *testing.T) *dutchStandIn {
 	for i := 0; i < 8; i++ {
 		c := (i % 4) + 1
 		purchases = append(purchases, fmt.Sprintf(`{"id": %d, "contact_id": %d, "reference": "IN-%d", "date": "2026-02-03", "due_date": "2026-03-03", "state": "open", "currency": "EUR",
-			"details": [{"ledger_account_id": 2, "tax_rate_id": %d, "amount_decimal": "1", "description": "Inkoop", "price": "50"}], "attachments": []}`,
-			8000+i, 1000+c, i, purchaseRates[i%len(purchaseRates)]))
+			"details": [{"ledger_account_id": 2, "tax_rate_id": %d, "amount_decimal": "1", "description": "Inkoop", "price": "50"}],
+			"attachments": [{"id": %d, "filename": "factuur.pdf", "content_type": "application/pdf"}, {"id": %d, "filename": "bericht.eml", "content_type": "message/rfc822"}]}`,
+			8000+i, 1000+c, i, purchaseRates[i%len(purchaseRates)], 7000+i, 7100+i))
 	}
 	lists := map[string]string{
 		"/administrations.json": `[{"id": 100, "name": "Example Shop B.V.", "country": "NL", "currency": "EUR"}]`,
@@ -140,6 +141,18 @@ func newDutchStandIn(t *testing.T) *dutchStandIn {
 		}
 		p := strings.TrimPrefix(r.URL.Path, "/api/v2")
 		s.count(r.Method + " " + p)
+		// A purchase's attachments: its PDF, and the mail it came in by
+		// (Moneybird keeps it as .eml), carrying the same PDF.
+		if strings.Contains(p, "/attachments/") {
+			if strings.Contains(p, "/attachments/71") {
+				_, _ = io.WriteString(w, "From: Jan Voorbeeld <jan@example.com>\r\nSubject: Factuur\r\nMIME-Version: 1.0\r\n"+
+					"Content-Type: multipart/mixed; boundary=XX\r\n\r\n--XX\r\nContent-Type: text/plain\r\n\r\nZie bijlage.\r\n"+
+					"--XX\r\nContent-Type: application/pdf\r\nContent-Disposition: attachment; filename=\"factuur.pdf\"\r\n\r\n%PDF-1.4 purchase\r\n--XX--\r\n")
+				return
+			}
+			_, _ = io.WriteString(w, "%PDF-1.4 purchase")
+			return
+		}
 		if strings.HasSuffix(p, "/download_pdf") {
 			w.Header().Set("Content-Type", "application/pdf")
 			_, _ = io.WriteString(w, "%PDF-1.4 invoice")
@@ -283,6 +296,7 @@ func TestMoneybirdImport_ADutchShopWithNoChartYet(t *testing.T) {
 	assert.Equal(t, 50, count(`SELECT count(*) FROM customers`))
 	assert.Equal(t, 4, count(`SELECT count(*) FROM suppliers`))
 	assert.Equal(t, 8, count(`SELECT count(*) FROM incoming_documents WHERE status = 'booked'`))
+	assert.Equal(t, 8, count(`SELECT count(*) FROM incoming_document_attachments`), "each purchase's PDF once, not again from its mail")
 	for path := range srv.contactCalls() {
 		assert.Contains(t, path, "/contacts/synchronization.json", "no contact read on its own")
 	}
