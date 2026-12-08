@@ -73,7 +73,12 @@ func (s *dutchStandIn) contactCalls() map[string]int {
 
 func newDutchStandIn(t *testing.T) *dutchStandIn {
 	const contacts, invoices = 50, 320
+	var contactFields func(int) string
+	// Moneybird's contacts were made long before the import.
 	contact := func(i int) string {
+		return strings.Replace(contactFields(i), "{", fmt.Sprintf(`{"created_at": "2019-04-%02dT09:30:00.000Z", `, 1+i%28), 1)
+	}
+	contactFields = func(i int) string {
 		switch {
 		case i == 0:
 			return fmt.Sprintf(`{"id": %d, "firstname": "Jan", "lastname": "Voorbeeld"}`, 1000+i)
@@ -304,6 +309,9 @@ func TestMoneybirdImport_ADutchShopWithNoChartYet(t *testing.T) {
 	assert.Equal(t, 320, count(`SELECT count(*) FROM invoices WHERE file_url IS NOT NULL`), "every PDF, at the end")
 	assert.Equal(t, 50, count(`SELECT count(*) FROM customers`))
 	assert.Equal(t, 4, count(`SELECT count(*) FROM suppliers`))
+	assert.Equal(t, 50, count(`SELECT count(*) FROM customers WHERE date_created < '2019-05-01' AND date_modified > '2026-01-01'`),
+		"each customer keeps the date it was made in Moneybird, so it lists by that")
+	assert.Equal(t, 4, count(`SELECT count(*) FROM suppliers WHERE created_at < '2019-05-01'`))
 	assert.Equal(t, 8, count(`SELECT count(*) FROM incoming_documents WHERE status = 'booked'`))
 	assert.Equal(t, 8, count(`SELECT count(*) FROM incoming_document_attachments`), "each purchase's PDF once, not again from its mail")
 	// The asset: a chart made from Moneybird had no fixed asset accounts;

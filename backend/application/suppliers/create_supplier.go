@@ -25,6 +25,9 @@ type CreateSupplierInput struct {
 	Notes                  string
 	// Details are normalized before they are checked and saved.
 	Details suppliersDomain.Details
+	// CreatedAt is when the supplier was first made elsewhere (an import
+	// keeps Moneybird's date); now when nil.
+	CreatedAt *time.Time
 }
 
 type CreateSupplierUseCase struct {
@@ -54,6 +57,9 @@ func (uc *CreateSupplierUseCase) Execute(ctx context.Context, in CreateSupplierI
 			LeadTimeDays: in.LeadTimeDays, Status: in.Status, Notes: in.Notes, Details: details,
 			PaymentTermDays: in.PaymentTermDays, DefaultLedgerAccountID: nonEmptyID(in.DefaultLedgerAccountID),
 			CreatedAt: now, UpdatedAt: now,
+		}
+		if in.CreatedAt != nil {
+			supplier.CreatedAt = *in.CreatedAt
 		}
 		if err := uc.supplierRepo.Create(ctx, &supplier); err != nil {
 			return err

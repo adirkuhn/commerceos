@@ -2,6 +2,7 @@ package mbimport
 
 import (
 	"strings"
+	"time"
 )
 
 // Party is a Moneybird contact as a customer or supplier here.
@@ -20,6 +21,9 @@ type Party struct {
 	PostalCode   string `json:"postal_code"`
 	City         string `json:"city"`
 	Country      string `json:"country"`
+	// CreatedAt is when the contact was made in Moneybird; the customer
+	// or supplier made from it keeps it as its own creation date.
+	CreatedAt *time.Time `json:"created_at,omitempty"`
 }
 
 // PartyOf reads a contact. The invoices address is the email when the
@@ -35,7 +39,7 @@ func PartyOf(c Contact) Party {
 		Email: email, Phone: Text(c.Phone), VATNumber: Text(c.TaxNumber), KVKNumber: Text(c.ChamberOfCommerce),
 		IBAN:         strings.ToUpper(strings.Join(strings.Fields(Text(c.SepaIBAN)), "")),
 		ClientNumber: Text(c.CustomerID), Street: Text(c.Address1), Street2: Text(c.Address2),
-		PostalCode: Text(c.Zipcode), City: Text(c.City), Country: strings.ToUpper(Text(c.Country)),
+		PostalCode: Text(c.Zipcode), City: Text(c.City), Country: strings.ToUpper(Text(c.Country)), CreatedAt: c.CreatedAt,
 	}
 }
 

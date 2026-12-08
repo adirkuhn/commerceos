@@ -1,9 +1,12 @@
 package mbimport_test
 
 import (
+	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/adirkuhn/commerceos/domain/mbimport"
 )
@@ -57,4 +60,15 @@ func TestPartyOf_reads_the_IBAN(t *testing.T) {
 	iban := "NL91 ABNA 0417 1643 00"
 	p := mbimport.PartyOf(mbimport.Contact{SepaIBAN: &iban})
 	assert.Equal(t, "NL91ABNA0417164300", p.IBAN)
+}
+
+func TestPartyOf_keeps_when_the_contact_was_made(t *testing.T) {
+	var c mbimport.Contact
+	require.NoError(t, json.Unmarshal([]byte(`{"id": "1", "company_name": "Example Shop B.V.", "created_at": "2019-04-02T09:30:00.000Z"}`), &c))
+
+	p := mbimport.PartyOf(c)
+
+	require.NotNil(t, p.CreatedAt)
+	assert.Equal(t, time.Date(2019, 4, 2, 9, 30, 0, 0, time.UTC), p.CreatedAt.UTC())
+	assert.Nil(t, mbimport.PartyOf(mbimport.Contact{}).CreatedAt, "unknown when Moneybird gave none")
 }

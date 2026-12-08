@@ -43,6 +43,10 @@ type CreateCustomerInput struct {
 	// ContactPersons are added with the customer, in the same
 	// transaction; the first is the main one. Needs WithContactPersons.
 	ContactPersons []ContactPersonInput
+	// CreatedAt is when the customer was first made elsewhere (an import
+	// keeps Moneybird's date), so lists newest first place it there; now
+	// when nil.
+	CreatedAt *time.Time
 }
 
 type CreateCustomerUseCase struct {
@@ -82,6 +86,9 @@ func (uc *CreateCustomerUseCase) Execute(ctx context.Context, in CreateCustomerI
 			Username: in.Username, Role: in.Role, Billing: in.Billing, Shipping: in.Shipping, ShipToBilling: in.ShipToBilling,
 			AvatarURL: in.AvatarURL, CustomerNote: in.CustomerNote, Invoicing: probe.Invoicing,
 			DateCreated: now, DateModified: now,
+		}
+		if in.CreatedAt != nil {
+			customer.DateCreated = *in.CreatedAt
 		}
 		if customer.ShipToBilling {
 			customer.Shipping = customer.EffectiveShipping(nil)

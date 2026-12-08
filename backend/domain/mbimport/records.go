@@ -12,6 +12,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"strings"
+	"time"
 )
 
 // ID is a Moneybird id, which its API writes as a string or a number (18
@@ -109,6 +110,8 @@ type Contact struct {
 	TaxNumber           *string `json:"tax_number"`
 	ChamberOfCommerce   *string `json:"chamber_of_commerce"`
 	SepaIBAN            *string `json:"sepa_iban"`
+	// CreatedAt is when the contact was made in Moneybird.
+	CreatedAt *time.Time `json:"created_at"`
 }
 
 // Detail is a line of an invoice or purchase document.

@@ -256,7 +256,7 @@ func (t *Targets) CreateCustomer(ctx context.Context, p mbimport.Party) (string,
 		KVKNumber: p.KVKNumber, VATNumber: p.VATNumber, Email: p.Email, FirstName: p.FirstName, LastName: p.LastName,
 		Billing: customers.Address{FirstName: p.FirstName, LastName: p.LastName, Company: p.CompanyName, Address1: p.Street,
 			Address2: p.Street2, City: p.City, Postcode: p.PostalCode, Country: p.Country, Email: p.Email, Phone: p.Phone},
-		ShipToBilling: true}
+		ShipToBilling: true, CreatedAt: p.CreatedAt}
 	if p.IsCompany() {
 		in.Type = customers.TypeCompany
 	}
@@ -276,7 +276,7 @@ func (t *Targets) CreateCustomer(ctx context.Context, p mbimport.Party) (string,
 
 func (t *Targets) CreateSupplier(ctx context.Context, p mbimport.Party) (string, error) {
 	s, err := t.suppliers.Execute(ctx, appsuppliers.CreateSupplierInput{Name: p.Name(), Email: p.Email, Phone: p.Phone,
-		Country: p.Country, Status: suppliers.SupplierStatusActive,
+		Country: p.Country, Status: suppliers.SupplierStatusActive, CreatedAt: p.CreatedAt,
 		Details: suppliers.Details{Address1: p.Street, Address2: p.Street2, Postcode: p.PostalCode, City: p.City,
 			VATNumber: p.VATNumber, KVKNumber: p.KVKNumber}})
 	if err != nil {
