@@ -92,7 +92,9 @@ func (a *activities) ListByUser(context.Context, string) ([]oms.SalesOrderActivi
 }
 
 type fakeInvoices struct {
-	byOrder    map[string]*invoices.Invoice
+	byOrder map[string]*invoices.Invoice
+	// looked lists the orders whose invoice was asked for.
+	looked     []string
 	createErr  error
 	issueErr   error
 	workflowID string
@@ -100,6 +102,7 @@ type fakeInvoices struct {
 }
 
 func (f *fakeInvoices) FindBySalesOrder(_ context.Context, id string) (*invoices.Invoice, error) {
+	f.looked = append(f.looked, id)
 	if x, ok := f.byOrder[id]; ok {
 		return x, nil
 	}
@@ -225,6 +228,8 @@ func TestApply_LeavesOrdersNoRuleMatches(t *testing.T) {
 			require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
 			assert.Empty(t, w.inv.byOrder)
 			assert.Empty(t, w.acts.list)
+			assert.Equal(t, []string{"o-1"}, w.inv.looked,
+				"its invoice is looked for whatever the rules, so one recorded from elsewhere is linked")
 		})
 	}
 }

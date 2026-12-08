@@ -88,8 +88,15 @@ const (
 // matching rules never make a second invoice. An error is returned only
 // when nothing was made yet and trying again may work; a rule that cannot
 // finish tells the shop and the order's activity instead, and is not tried
-// again.
+// again. Its invoice is looked for first, whatever the rules: that links an
+// order that came in after its sale was recorded from elsewhere (an import,
+// a till) to that invoice as soon as the order is here.
 func (a *Applier) Apply(ctx context.Context, salesOrderID string) error {
+	if _, err := a.d.Invoices.FindBySalesOrder(ctx, salesOrderID); err == nil {
+		return nil
+	} else if !errors.Is(err, invoices.ErrNotFound) {
+		return fmt.Errorf("applyOrderRule: %w", err)
+	}
 	rule, order, ok, err := a.match(ctx, salesOrderID)
 	if err != nil || !ok {
 		return err
@@ -154,11 +161,6 @@ func (a *Applier) match(ctx context.Context, salesOrderID string) (workflows.Ord
 	}
 	if !found {
 		return rule, nil, false, nil
-	}
-	if _, err := a.d.Invoices.FindBySalesOrder(ctx, salesOrderID); err == nil {
-		return rule, nil, false, nil
-	} else if !errors.Is(err, invoices.ErrNotFound) {
-		return rule, nil, false, fmt.Errorf("applyOrderRule: %w", err)
 	}
 	return rule, order, true, nil
 }

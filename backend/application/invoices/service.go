@@ -53,6 +53,7 @@ type Service struct {
 	repo      invoices.Repository
 	customers customerFinder
 	orders    orderSource
+	links     orderLinks
 	vat       vat.Repository
 	shop      settingsDomain.Repository
 	outbox    eventrecord.Enqueuer
@@ -436,7 +437,7 @@ func (s *Service) FindBySalesOrder(ctx context.Context, salesOrderID string) (*i
 	var out *invoices.Invoice
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
 		var err error
-		out, err = s.repo.FindBySalesOrder(ctx, salesOrderID)
+		out, err = s.invoiceOfOrder(ctx, salesOrderID)
 		return err
 	})
 	if err != nil {
@@ -614,7 +615,7 @@ func (s *Service) FromOrder(ctx context.Context, salesOrderID string) (*invoices
 func (s *Service) FromOrderUnder(ctx context.Context, salesOrderID string, workflowID *string) (*invoices.Invoice, error) {
 	var out invoices.Invoice
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
-		if _, err := s.repo.FindBySalesOrder(ctx, salesOrderID); err == nil {
+		if _, err := s.invoiceOfOrder(ctx, salesOrderID); err == nil {
 			return invoices.ErrOrderAlreadyInvoiced
 		} else if !errors.Is(err, invoices.ErrNotFound) {
 			return err

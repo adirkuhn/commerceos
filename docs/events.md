@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-390 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+391 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -299,6 +299,7 @@ Payload (`events.EntityAction`):
 | Subject | Kind | Description | Payload |
 |---|---|---|---|
 | `invoices.external_invoice.deleted` | action | An external invoice was deleted before any payment, with its original. | envelope |
+| `invoices.external_invoice.order_linked` | action | An external invoice was found to be an order's invoice (its reference names the order) and linked to it, so the order is not invoiced twice. data: sales_order_id. | envelope |
 | `invoices.external_invoice.recorded` | action | An invoice made elsewhere was recorded (issued at once). data: number, gross_minor_units, currency, has_file. | envelope |
 | `invoices.external_invoice.updated` | action | An external invoice was changed before any payment (changes: number, issue_date, due_date, currency, line_count, has_file). | envelope |
 | `invoices.invoice.created` | action | A draft sales invoice or credit note was made. data: sales_order_id (empty when not from an order), customer_id, credits_invoice_id (empty unless a credit note), line_count. | envelope |

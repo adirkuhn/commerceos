@@ -108,7 +108,8 @@ func (o orderLines) ListBySalesOrder(ctx context.Context, id string) ([]oms.Sale
 // included (also the scheduler's). Issued invoices keep their payment text
 // as printed (documents fills it in; it sends no mail for this).
 func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appinvoices.Service {
-	return appinvoices.NewService(db, repositories.NewInvoiceRepo(db), repositories.NewCustomerRepo(db),
+	repo := repositories.NewInvoiceRepo(db)
+	return appinvoices.NewService(db, repo, repositories.NewCustomerRepo(db),
 		orderLines{repositories.NewSalesOrderRepo(db), repositories.NewSalesOrderLineItemRepo(db)},
 		repositories.NewVATCodeRepo(db), repositories.NewTenantSettingsRepo(db), outbox).
 		WithRecurring(repositories.NewRecurringInvoiceRepo(db)).
@@ -118,7 +119,8 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appinvoices.Service {
 		WithSends(repositories.NewInvoiceSendRepo(db)).
 		WithOSS(vatreturnhandler.NewService(db, outbox)).
 		WithSenders(appsenders.NewChecker(repositories.NewSenderIdentityRepo(db))).
-		WithRates(repositories.NewExchangeRateRepo(db))
+		WithRates(repositories.NewExchangeRateRepo(db)).
+		WithOrderLinks(repo)
 }
 
 // Register mounts the invoice routes on rg; files keeps external

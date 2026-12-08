@@ -36,6 +36,9 @@ type ExternalInput struct {
 	// FXRateMicros is the rate it was booked at elsewhere, in another
 	// currency than the shop's (nil: the rate of its date).
 	FXRateMicros *int64
+	// SalesOrderID is the shop's order it invoices, when that order is
+	// here too; nil for none.
+	SalesOrderID *string
 }
 
 // Upload is an original as uploaded.
@@ -102,6 +105,10 @@ func (s *Service) UpdateExternal(ctx context.Context, id string, in ExternalInpu
 		inv.Status, inv.Number = invoices.Draft, ""
 		if err := s.fillExternal(ctx, inv, in); err != nil {
 			return err
+		}
+		if in.SalesOrderID == nil {
+			// A change by hand keeps the order it invoices.
+			inv.SalesOrderID = before.SalesOrderID
 		}
 		switch {
 		case stored != nil:
@@ -193,7 +200,7 @@ func (s *Service) fillExternal(ctx context.Context, inv *invoices.Invoice, in Ex
 	if err := s.fillFields(ctx, inv, draft); err != nil {
 		return err
 	}
-	inv.LayoutID, inv.SalesOrderID, inv.RecurringID, inv.CreditsInvoiceID = nil, nil, nil, nil
+	inv.LayoutID, inv.SalesOrderID, inv.RecurringID, inv.CreditsInvoiceID = nil, in.SalesOrderID, nil, nil
 	if err := inv.RecordExternal(in.Number, in.Date, in.DueDate); err != nil {
 		return err
 	}

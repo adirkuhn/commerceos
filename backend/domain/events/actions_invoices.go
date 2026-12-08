@@ -56,4 +56,6 @@ var (
 		"An external invoice was changed before any payment (changes: number, issue_date, due_date, currency, line_count, has_file).")
 	InvoiceExternalDeleted = defineAction("invoices.external_invoice.deleted",
 		"An external invoice was deleted before any payment, with its original.")
+	InvoiceExternalOrderLinked = defineAction("invoices.external_invoice.order_linked",
+		"An external invoice was found to be an order's invoice (its reference names the order) and linked to it, so the order is not invoiced twice. data: sales_order_id.")
 )
