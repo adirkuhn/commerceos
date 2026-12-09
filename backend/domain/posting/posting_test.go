@@ -184,6 +184,18 @@ func TestForPayments_typedInGoThroughSuspense(t *testing.T) {
 	assert.Equal(t, []got{{"cred", 5930, "", "s:sup"}, {"susp", -5930, "", ""}}, flat(out))
 }
 
+func TestForPayments_paidElsewherePostOnTheirAccount(t *testing.T) {
+	out, err := posting.ForIncomingPayment(posting.Payment{PaidOn: day, Amount: 5930, Currency: "EUR", Number: "F-77", PartyID: ptr("sup"),
+		Account: "lease"}, "EUR", acc)
+	require.NoError(t, err)
+	assert.Equal(t, []got{{"cred", 5930, "", "s:sup"}, {"lease", -5930, "", ""}}, flat(out), "paid from the lease: no bank transaction to wait for")
+
+	in, err := posting.ForInvoicePayment(posting.Payment{PaidOn: day, Amount: 3, Currency: "EUR", Number: "2026-0001", PartyID: ptr("cust"),
+		Account: "rounding"}, "EUR", acc)
+	require.NoError(t, err)
+	assert.Equal(t, []got{{"rounding", 3, "", ""}, {"deb", -3, "", "c:cust"}}, flat(in), "a difference written off")
+}
+
 func TestForTransaction_matchesAndTheRestOnSuspense(t *testing.T) {
 	p, err := posting.ForTransaction(posting.Transaction{
 		BookingDate: day, Amount: 20000, Description: "payout", Currency: "EUR", LedgerAccountID: ptr("bank"),

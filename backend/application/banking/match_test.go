@@ -201,6 +201,23 @@ func (f *memInvoices) DeletePayment(_ context.Context, invoiceID, paymentID stri
 	return invoices.ErrPaymentNotFound
 }
 
+func (f *memInvoices) BookPayment(_ context.Context, p invoices.Payment) error {
+	inv := f.byID[p.InvoiceID]
+	for i, x := range inv.Payments {
+		if x.ID == p.ID {
+			inv.Payments[i] = p
+			if p.BankTransactionID != nil {
+				f.m.payments[p.ID] = banking.LinkedPayment{Kind: banking.TargetInvoice, PaymentID: p.ID, TargetID: inv.ID, Label: inv.Number,
+					AmountMinor: p.AmountMinor, Via: banking.Via(p.BankLink)}
+				f.m.payTx[p.ID] = *p.BankTransactionID
+				f.m.bump(*p.BankTransactionID, p.AmountMinor)
+			}
+			return nil
+		}
+	}
+	return invoices.ErrPaymentNotFound
+}
+
 // memIncoming holds incoming documents.
 type memIncoming struct {
 	m    *memMatch
@@ -246,6 +263,23 @@ func (f *memIncoming) DeletePayment(_ context.Context, docID, paymentID string) 
 				f.m.bump(tx, p.AmountMinor)
 				delete(f.m.payTx, paymentID)
 				delete(f.m.payments, paymentID)
+			}
+			return nil
+		}
+	}
+	return incoming.ErrPaymentNotFound
+}
+
+func (f *memIncoming) BookPayment(_ context.Context, p incoming.Payment) error {
+	d := f.byID[p.DocumentID]
+	for i, x := range d.Payments {
+		if x.ID == p.ID {
+			d.Payments[i] = p
+			if p.BankTransactionID != nil {
+				f.m.payments[p.ID] = banking.LinkedPayment{Kind: banking.TargetIncoming, PaymentID: p.ID, TargetID: d.ID, Label: d.Reference,
+					AmountMinor: -p.AmountMinor, Via: banking.Via(p.BankLink)}
+				f.m.payTx[p.ID] = *p.BankTransactionID
+				f.m.bump(*p.BankTransactionID, -p.AmountMinor)
 			}
 			return nil
 		}
@@ -535,3 +569,48 @@ const camtWithRF = `<?xml version="1.0" encoding="UTF-8"?>
 <RmtInf><Strd><CdtrRefInf><Ref>%s</Ref></CdtrRefInf></Strd></RmtInf>
 </TxDtls></NtryDtls></Ntry>
 </Stmt></BkToCstmrStmt></Document>`
+
+func TestMatchRecorded_aPaymentRecordedBeforeComesWithItsTransaction(t *testing.T) {
+	svc, d := setupMatch(t)
+	a, err := svc.CreateAccount(shopCtx(), mainAccount())
+	require.NoError(t, err)
+	bill := d.bookedBill("doc-1", "F-1")
+	bill.Payments = []incoming.Payment{{ID: "dpay-1", DocumentID: "doc-1", PaidOn: now, AmountMinor: 6050}}
+	tx := manualTx(t, svc, a.ID, -6050, "hosting")
+
+	ok, err := svc.MatchRecorded(shopCtx(), tx.ID, banking.TargetIncoming, "doc-1", now, 6050)
+	require.NoError(t, err)
+	assert.True(t, ok)
+	assert.Equal(t, &tx.ID, d.inc.byID["doc-1"].Payments[0].BankTransactionID)
+	assert.Equal(t, banking.Matched, d.repo.txs[tx.ID].State())
+	assert.Contains(t, d.outbox.Subjects(), "incoming.payment.booked")
+	assert.Contains(t, d.outbox.Subjects(), "bank.transaction.matched")
+	assert.Len(t, d.inc.byID["doc-1"].Payments, 1, "no second payment")
+
+	ok, err = svc.MatchRecorded(shopCtx(), tx.ID, banking.TargetIncoming, "doc-1", now, 6050)
+	require.NoError(t, err)
+	assert.False(t, ok, "matched once: no payment waits any more")
+}
+
+func TestMatchRecorded_salesInvoiceAndRefusals(t *testing.T) {
+	svc, d := setupMatch(t)
+	a, err := svc.CreateAccount(shopCtx(), mainAccount())
+	require.NoError(t, err)
+	inv := d.issuedInvoice("inv-1", "2026-0001")
+	inv.Payments = []invoices.Payment{{ID: "pay-1", InvoiceID: "inv-1", PaidOn: now, AmountMinor: 12100}}
+	small := manualTx(t, svc, a.ID, 5000, "part")
+
+	_, err = svc.MatchRecorded(shopCtx(), small.ID, banking.TargetInvoice, "inv-1", now, 12100)
+	assert.Error(t, err, "more than the transaction holds")
+
+	ok, err := svc.MatchRecorded(shopCtx(), small.ID, banking.TargetInvoice, "inv-1", now.AddDate(0, 0, -1), 5000)
+	require.NoError(t, err)
+	assert.False(t, ok, "no payment of that day and amount")
+
+	tx := manualTx(t, svc, a.ID, 12100, "in full")
+	ok, err = svc.MatchRecorded(shopCtx(), tx.ID, banking.TargetInvoice, "inv-1", now, 12100)
+	require.NoError(t, err)
+	assert.True(t, ok)
+	assert.Equal(t, &tx.ID, d.inv.byID["inv-1"].Payments[0].BankTransactionID)
+	assert.Equal(t, "auto", d.inv.byID["inv-1"].Payments[0].BankLink)
+}

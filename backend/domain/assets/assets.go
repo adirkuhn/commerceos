@@ -67,7 +67,11 @@ type Asset struct {
 	LifeMonths       int
 	// StartMonth is the first month written off (its first day).
 	StartMonth time.Time
-	From       *FromLine
+	// ProrateFirstMonth writes off only the days the asset was had in the
+	// month it was bought, when that is StartMonth; what that leaves goes
+	// in one month more at the end. Off: each month is a whole one.
+	ProrateFirstMonth bool
+	From              *FromLine
 	// DisposedOn is the day the asset was sold or scrapped; nil while the
 	// shop has it.
 	DisposedOn *time.Time
@@ -132,7 +136,9 @@ func (m Month) End() time.Time { return MonthEnd(m.Month) }
 
 // Schedule is every month of the useful life with what it writes off:
 // (cost - residual) / life rounded half up, the last month taking the
-// rest so the months add up to exactly cost - residual.
+// rest so the months add up to exactly cost - residual. A prorated first
+// month (partFirst) writes off its share of days, rounded half up, and
+// the life gets one month more for the rest.
 func (a Asset) Schedule() []Month {
 	if a.LifeMonths < 1 {
 		return nil
@@ -140,17 +146,37 @@ func (a Asset) Schedule() []Month {
 	total := a.Cost - a.Residual
 	n := int64(a.LifeMonths)
 	each := (2*total + n) / (2 * n)
-	out := make([]Month, a.LifeMonths)
+	months := a.LifeMonths
+	first, part := a.partFirst(each)
+	if part {
+		months++
+	}
+	out := make([]Month, months)
 	var sum int64
 	for i := range out {
 		amount := each
-		if i == len(out)-1 {
+		switch {
+		case i == len(out)-1:
 			amount = total - sum
+		case i == 0 && part:
+			amount = first
 		}
 		out[i] = Month{Month: a.StartMonth.AddDate(0, i, 0), Amount: amount}
 		sum += amount
 	}
 	return out
+}
+
+// partFirst is what a prorated first month writes off: each for the days
+// from the purchase to the month's end; ok is false when the first month
+// is a whole one.
+func (a Asset) partFirst(each int64) (int64, bool) {
+	if !a.ProrateFirstMonth || a.PurchaseDate.Day() == 1 || !MonthOf(a.PurchaseDate).Equal(MonthOf(a.StartMonth)) {
+		return 0, false
+	}
+	days := int64(MonthEnd(a.PurchaseDate).Day())
+	had := days - int64(a.PurchaseDate.Day()) + 1
+	return (2*each*had + days) / (2 * days), true
 }
 
 // Written reports whether month m is written off by day asOf: its last

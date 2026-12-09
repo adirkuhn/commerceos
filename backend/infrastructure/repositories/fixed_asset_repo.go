@@ -34,7 +34,8 @@ type fixedAssetModel struct {
 	ResidualMinor         int64
 	LifeMonths            int
 	StartMonth            time.Time `gorm:"type:date"`
-	IncomingDocumentID    *string   `gorm:"type:uuid"`
+	ProrateFirstMonth     bool
+	IncomingDocumentID    *string `gorm:"type:uuid"`
 	IncomingLinePosition  *int
 	DisposedOn            *time.Time `gorm:"type:date"`
 	ProceedsMinor         int64
@@ -58,7 +59,7 @@ func assetToModel(a *assets.Asset) fixedAssetModel {
 	m := fixedAssetModel{ID: a.ID, TenantID: a.TenantID, Name: a.Name, Description: a.Description,
 		AssetAccountID: a.AssetAccountID, DepreciationAccountID: a.DepreciationAccountID, ExpenseAccountID: a.ExpenseAccountID,
 		PurchaseDate: a.PurchaseDate, CostMinor: a.Cost, ResidualMinor: a.Residual, LifeMonths: a.LifeMonths, StartMonth: a.StartMonth,
-		DisposedOn: a.DisposedOn, ProceedsMinor: a.Proceeds, ProceedsAccountID: a.ProceedsAccountID,
+		ProrateFirstMonth: a.ProrateFirstMonth, DisposedOn: a.DisposedOn, ProceedsMinor: a.Proceeds, ProceedsAccountID: a.ProceedsAccountID,
 		CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt}
 	if a.From != nil {
 		doc, pos := a.From.DocumentID, a.From.Position
@@ -71,7 +72,7 @@ func modelToAsset(m fixedAssetModel) assets.Asset {
 	a := assets.Asset{ID: m.ID, TenantID: m.TenantID, Name: m.Name, Description: m.Description,
 		AssetAccountID: m.AssetAccountID, DepreciationAccountID: m.DepreciationAccountID, ExpenseAccountID: m.ExpenseAccountID,
 		PurchaseDate: *utcDate(&m.PurchaseDate), Cost: m.CostMinor, Residual: m.ResidualMinor, LifeMonths: m.LifeMonths,
-		StartMonth: *utcDate(&m.StartMonth), DisposedOn: utcDate(m.DisposedOn), Proceeds: m.ProceedsMinor,
+		StartMonth: *utcDate(&m.StartMonth), ProrateFirstMonth: m.ProrateFirstMonth, DisposedOn: utcDate(m.DisposedOn), Proceeds: m.ProceedsMinor,
 		ProceedsAccountID: m.ProceedsAccountID, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt}
 	if m.IncomingDocumentID != nil && m.IncomingLinePosition != nil {
 		a.From = &assets.FromLine{DocumentID: *m.IncomingDocumentID, Position: *m.IncomingLinePosition}

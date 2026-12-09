@@ -8,11 +8,14 @@ import (
 )
 
 var (
-	ErrNotIssued            = errs.New("INVOICE_NOT_ISSUED", "only an issued invoice can take this")
-	ErrPaymentZero          = errs.New("INVOICE_PAYMENT_ZERO", "a payment's amount cannot be zero")
-	ErrPaymentInFuture      = errs.New("INVOICE_PAYMENT_IN_FUTURE", "a payment cannot be dated in the future")
-	ErrPaymentOnCreditNote  = errs.New("INVOICE_PAYMENT_ON_CREDIT_NOTE", "record a refund on the credited invoice")
-	ErrPaymentNotFound      = errs.New("INVOICE_PAYMENT_NOT_FOUND", "payment not found")
+	ErrNotIssued           = errs.New("INVOICE_NOT_ISSUED", "only an issued invoice can take this")
+	ErrPaymentZero         = errs.New("INVOICE_PAYMENT_ZERO", "a payment's amount cannot be zero")
+	ErrPaymentInFuture     = errs.New("INVOICE_PAYMENT_IN_FUTURE", "a payment cannot be dated in the future")
+	ErrPaymentOnCreditNote = errs.New("INVOICE_PAYMENT_ON_CREDIT_NOTE", "record a refund on the credited invoice")
+	ErrPaymentNotFound     = errs.New("INVOICE_PAYMENT_NOT_FOUND", "payment not found")
+	// ErrPaymentBooked: the payment is matched with a bank transaction or
+	// booked on an account already.
+	ErrPaymentBooked        = errs.New("INVOICE_PAYMENT_BOOKED", "the payment is matched with a bank transaction or booked on an account already")
 	ErrCreditOfCreditNote   = errs.New("INVOICE_CREDIT_OF_CREDIT_NOTE", "a credit note cannot be credited")
 	ErrNothingToCredit      = errs.New("INVOICE_NOTHING_TO_CREDIT", "this invoice is fully credited")
 	ErrCreditNotNegative    = errs.New("INVOICE_CREDIT_NOT_NEGATIVE", "a credit note's total must be below zero")
@@ -31,7 +34,26 @@ type Payment struct {
 	// "rule".
 	BankTransactionID *string
 	BankLink          string
-	CreatedAt         time.Time
+	// LedgerAccountID is the account a payment that did not pass the bank
+	// was booked on (paid from a loan, a difference written off); nil
+	// waits on the suspense account for its bank transaction.
+	LedgerAccountID *string
+	CreatedAt       time.Time
+}
+
+// Waiting says the payment waits on the suspense account for its bank
+// transaction: neither matched with one nor booked on an account.
+func (p Payment) Waiting() bool { return p.BankTransactionID == nil && p.LedgerAccountID == nil }
+
+// WaitingPayment is the first payment of amount on paidOn that waits for
+// its bank transaction.
+func (i Invoice) WaitingPayment(paidOn time.Time, amount int64) (Payment, bool) {
+	for _, p := range i.Payments {
+		if p.Waiting() && p.AmountMinor == amount && dateOf(p.PaidOn).Equal(dateOf(paidOn)) {
+			return p, true
+		}
+	}
+	return Payment{}, false
 }
 
 // CreditNoteRef is an issued credit note as seen from the invoice it
