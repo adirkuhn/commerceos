@@ -3,6 +3,7 @@ package ledger_test
 import (
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -64,10 +65,14 @@ func TestPlanRevenueAccounts_KeepsAPickAndSkipsBoxesWithoutAnAccount(t *testing.
 		{ID: "high", Kind: vat.Sales, Boxes: []string{"1a"}, RevenueAccountID: &picked},
 		{ID: "low", Kind: vat.Sales, Boxes: []string{"1b"}},
 	}
+	archived := time.Now()
+	codes = append(codes, vat.Code{ID: "zero", Kind: vat.Sales, Boxes: []string{"1e"}})
 	chart := []ledger.Account{
 		{ID: "acc-1a", Taxonomy: "WOmzNohOlh", Type: ledger.Revenue},
 		{ID: "acc-1b", Taxonomy: "WOmzNohOlv", Type: ledger.Expenses},
+		{ID: "acc-1e", Taxonomy: "WOmzNohOlg", Type: ledger.Revenue, ArchivedAt: &archived},
 	}
-	assert.Empty(t, ledger.PlanRevenueAccounts(chart, codes), "a code with its account keeps it; only a revenue account takes turnover")
+	assert.Empty(t, ledger.PlanRevenueAccounts(chart, codes),
+		"a code with its account keeps it; only a revenue account takes turnover, and not an archived one")
 	assert.Empty(t, ledger.PlanRevenueAccounts(nil, dutchCodes()), "an empty chart has none to give")
 }

@@ -5,7 +5,7 @@ import { apiErrorText } from '../api/apiErrorText'
 import { useTenantSettings } from '../settings/hooks/useTenantSettings'
 import { importVatCodes, listLedgerAccounts, listTaxCountries, listVatCodes, setVatCodeRevenueAccount } from './api'
 import { formatRate } from './format'
-import type { LedgerAccount, TaxCountry, VatCode, VatCodeKind } from './types'
+import { offered, type LedgerAccount, type TaxCountry, type VatCode, type VatCodeKind } from './types'
 
 const KINDS: VatCodeKind[] = ['sales', 'purchase', 'journal']
 
@@ -166,7 +166,7 @@ export function VatCodesSection() {
                             disabled={savingRevenue === c.id} onChange={e => void onRevenue(c, e.target.value)}
                             className="w-full max-w-64 px-2 py-1 text-sm rounded-lg bg-raised border border-line text-ink-2 outline-none focus:ring-1 focus:ring-focus disabled:opacity-50">
                             <option value="">{t('vatCodes.salesAccount')}</option>
-                            {revenue.map(a => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+                            {offered(revenue, c.revenue_account_id).map(a => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
                           </select>
                         )
                         : accountLabel(c.revenue_account_id)}

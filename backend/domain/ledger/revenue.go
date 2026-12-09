@@ -16,13 +16,14 @@ var revenueByBox = map[string]string{
 }
 
 // PlanRevenueAccounts picks a revenue account for each sales code that has
-// none yet: the chart's RGS account for the code's turnover box. Codes
+// none yet: the chart's RGS account for the code's turnover box, unless
+// archived. Codes
 // whose box has no such account in the chart are left out; they keep
 // booking on the sales account. It returns account ids by code id.
 func PlanRevenueAccounts(chart []Account, codes []vat.Code) map[string]string {
 	byTaxonomy := map[string]string{}
 	for _, a := range chart {
-		if a.Taxonomy != "" && a.Type == Revenue {
+		if a.Taxonomy != "" && a.Type == Revenue && !a.Archived() {
 			if _, ok := byTaxonomy[a.Taxonomy]; !ok {
 				byTaxonomy[a.Taxonomy] = a.ID
 			}

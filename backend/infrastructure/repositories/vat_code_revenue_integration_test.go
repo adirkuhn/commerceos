@@ -136,3 +136,27 @@ func TestPostingRepo_Integration_forgetSalesInvoicesAtACode(t *testing.T) {
 		return nil
 	}))
 }
+
+// A VAT code's revenue account is in use: it can be archived, not
+// deleted.
+func TestLedgerRepo_Integration_aVATCodesRevenueAccountIsUsed(t *testing.T) {
+	db := newIntegrationDB(t)
+	repo, codes := repositories.NewLedgerRepo(db), repositories.NewVATCodeRepo(db)
+	tid, ctx := newTestTenant()
+	var account string
+	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		list := []ledger.Account{{TenantID: tid, Code: "8002020", Name: "1b", Type: ledger.Revenue}}
+		require.NoError(t, repo.CreateAll(ctx, list))
+		account = list[0].ID
+		code := []vat.Code{{TenantID: tid, Key: "sales_low", Name: "9%", Kind: vat.Sales, RateBasisPoints: 900, Boxes: []string{"1b"}, Active: true}}
+		require.NoError(t, codes.CreateAll(ctx, code))
+		require.NoError(t, codes.SetRevenueAccounts(ctx, map[string]string{code[0].ID: account}))
+
+		u, err := repo.Usage(ctx, []string{account})
+		require.NoError(t, err)
+		assert.Equal(t, ledger.Usage{Used: true}, u[account])
+		return nil
+	}))
+	err := tenant.WithTenant(ctx, db, func(ctx context.Context) error { return repo.Delete(ctx, account) })
+	assert.ErrorIs(t, err, ledger.ErrAccountInUse)
+}

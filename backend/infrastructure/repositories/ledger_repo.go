@@ -163,6 +163,7 @@ var accountRefs = [][2]string{
 	{"fixed_assets", "depreciation_account_id"},
 	{"fixed_assets", "expense_account_id"},
 	{"fixed_assets", "proceeds_account_id"},
+	{"vat_codes", "revenue_account_id"},
 }
 
 // usageSQL is one semi-join per referring column: each is planned on its

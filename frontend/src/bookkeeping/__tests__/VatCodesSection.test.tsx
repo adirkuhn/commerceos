@@ -31,7 +31,7 @@ beforeEach(() => {
 })
 
 const account = (id: string, code: string, name: string, type: LedgerAccount['type'] = 'revenue'): LedgerAccount =>
-  ({ id, code, name, type, taxonomy: '', role: '' })
+  ({ id, code, name, type, taxonomy: '', role: '', archived: false })
 
 describe('VatCodesSection', () => {
   it('lists the codes by the documents they are for, with rate and return boxes', async () => {
@@ -96,6 +96,7 @@ describe('VatCodesSection', () => {
     vi.mocked(api.listLedgerAccounts).mockResolvedValue([
       account('r-1a', '8002010', 'Turnover high rate'), account('r-1b', '8002020', 'Turnover low rate'),
       account('rent', '4201040', 'Rent', 'expenses'),
+      { ...account('old', '8002030', 'Old turnover'), archived: true },
     ])
     vi.mocked(api.setVatCodeRevenueAccount).mockResolvedValue(code({ id: 'low', revenue_account_id: 'r-1b' }))
 
@@ -105,6 +106,7 @@ describe('VatCodesSection', () => {
     expect(low).toHaveValue('')
     expect(screen.getByLabelText('Revenue account for 21% VAT')).toHaveValue('r-1a')
     expect(within(low).queryByRole('option', { name: /Rent/ })).not.toBeInTheDocument()
+    expect(within(low).queryByRole('option', { name: /Old turnover/ })).not.toBeInTheDocument()
     expect(within(screen.getByRole('table', { name: 'Purchases' })).queryByRole('combobox')).not.toBeInTheDocument()
 
     await userEvent.selectOptions(low, 'r-1b')
