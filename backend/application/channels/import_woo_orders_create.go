@@ -36,6 +36,7 @@ func (uc *ImportWooOrdersUseCase) createOne(ctx context.Context, in ImportWooOrd
 	shippingMinorUnits, _ := ParseWooPriceToMinorUnits(wo.ShippingTotal)
 	taxMinorUnits, _ := ParseWooPriceToMinorUnits(wo.TotalTax)
 	stockReducing := status.ReducesStock() && !in.SkipStockMovements
+	localDelivery := wooLocalDelivery(wo, externalOrderID)
 
 	var order omsDomain.SalesOrder
 	var createdLineItems []omsDomain.SalesOrderLineItem
@@ -61,6 +62,7 @@ func (uc *ImportWooOrdersUseCase) createOne(ctx context.Context, in ImportWooOrd
 			// unfulfilled with no special-casing needed.
 			Fulfilled: status == omsDomain.SalesOrderStatusCompleted,
 		}
+		order.BookLocalDelivery(localDelivery)
 		if err := uc.salesOrderRepo.Create(ctx, &order); err != nil {
 			return err
 		}
