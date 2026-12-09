@@ -360,8 +360,6 @@
   "reports": {
     "docLang": "File language",
     "compare": "Compare",
-    "compareDate": "Compare with",
-    "asOf": "On",
     "balanceIntro": "What the business owns and owes on a date. The result not yet closed into equity shows on its own line.",
     "profitIntro": "What the business earned and spent in a period. A year's closing entry is left out.",
     "debtorsIntro": "What customers still owe on a date, by how old the invoice is.",
@@ -428,7 +426,30 @@
     "unvalued_one": "{{count}} product has no cost price and is not valued.",
     "unvalued_other": "{{count}} products have no cost price and are not valued.",
     "noStock": "Nothing on hand on this date.",
-    "stockOff": "The shop does not keep its stock value in the books, so there is no stock account to compare with. Switch it on under Settings › Chart of accounts."
+    "stockOff": "The shop does not keep its stock value in the books, so there is no stock account to compare with. Switch it on under Settings › Chart of accounts.",
+    "picker": {
+      "label": "Report period",
+      "kind": "Period",
+      "kinds": {
+        "month": "Month",
+        "quarter": "Quarter",
+        "year": "Year",
+        "custom": "Custom"
+      },
+      "previous": "Previous period",
+      "next": "Next period",
+      "quarterName": "Q{{q}} {{year}}",
+      "perMonth": "A column per month",
+      "perMonthHint": "Month columns are for periods of 2 to {{max}} months.",
+      "compareWith": "Compare with",
+      "compare": {
+        "none": "Nothing",
+        "previous": "The period before",
+        "lastYear": "The same period last year"
+      },
+      "totalOf": "Total {{period}}",
+      "asOf": "Taken on {{date}}: the end of the period, or today while it runs."
+    }
   },
   "fin": {
     "cashFlow": {

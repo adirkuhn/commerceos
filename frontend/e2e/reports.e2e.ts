@@ -3,8 +3,8 @@ import type { Page, Route } from '@playwright/test'
 import { test, expect, api, mintToken, API_BASE_URL } from './fixtures'
 
 // Bookkeeping reports. The local shop keeps no chart of accounts or
-// entries, so the screens run against a stand-in: a balance sheet with a
-// comparison, a profit and loss account, the debtors' ageing and the
+// entries, so the screens run against a stand-in: a balance sheet by
+// month next to last year, a profit and loss account keeping the period, the debtors' ageing and the
 // audit file download. The real backend is then asked, without writing
 // anything, that its report routes answer and tie up.
 type Mod = { id: string; enabled: boolean }
@@ -27,7 +27,7 @@ const section = (type: string, id: string, code: string, name: string, amounts: 
 })
 
 async function standIn(page: Page) {
-  const seen = { compare: '', exports: [] as string[] }
+  const seen = { dates: [] as string[], ranges: [] as string[], exports: [] as string[] }
   await page.route(url => url.origin === API_ORIGIN && url.pathname.endsWith('/settings/modules'), async route => {
     if (route.request().method() !== 'GET') return route.continue()
     const response = await route.fetch()
@@ -47,17 +47,19 @@ async function standIn(page: Page) {
     if (path.endsWith('/export')) return file('report.csv', 'text/csv')
     if (path.endsWith('/auditfile')) return file('auditfile.xaf', 'application/xml')
     if (path.endsWith('/balance-sheet')) {
-      const compare = url.searchParams.get('compare')
-      seen.compare = compare ?? ''
-      const cols = compare ? [url.searchParams.get('date')!, compare] : [url.searchParams.get('date')!]
-      const v = (a: number, b: number) => (compare ? [a, b] : [a])
-      return json(route, 200, { data: { dates: cols, assets: [section('liquid_assets', BANK, '1100', 'Bank', v(150000, 100000))],
-        liabilities: [section('equity', CAP, '0500', 'Capital', v(100000, 100000))], result: v(50000, 0),
-        total_assets: v(150000, 100000), total_liabilities: v(150000, 100000), balanced: true }, error: null })
+      const cols = url.searchParams.getAll('date')
+      seen.dates = cols
+      const v = (a: number) => cols.map(() => a)
+      return json(route, 200, { data: { dates: cols, assets: [section('liquid_assets', BANK, '1100', 'Bank', v(150000))],
+        liabilities: [section('equity', CAP, '0500', 'Capital', v(100000))], result: v(50000),
+        total_assets: v(150000), total_liabilities: v(150000), balanced: true }, error: null })
     }
     if (path.endsWith('/profit-and-loss')) {
-      return json(route, 200, { data: { ranges: [{ from: url.searchParams.get('from'), to: url.searchParams.get('to') }],
-        sections: [section('revenue', CAP, '8000', 'Sales', [80000])], gross_margin: [80000], result: [80000] }, error: null })
+      const tos = url.searchParams.getAll('to')
+      const ranges = url.searchParams.getAll('from').map((from, i) => ({ from, to: tos[i] }))
+      seen.ranges = ranges.map(r => `${r.from}..${r.to}`)
+      const v = ranges.map(() => 80000)
+      return json(route, 200, { data: { ranges, sections: [section('revenue', CAP, '8000', 'Sales', v)], gross_margin: v, result: v }, error: null })
     }
     if (path.endsWith('/ageing')) {
       return json(route, 200, { data: { side: 'debtors', date: url.searchParams.get('date'), total: 12100, totals: [0, 12100, 0, 0],
@@ -86,18 +88,29 @@ test.describe('reports', () => {
     await expect(page.getByRole('cell', { name: 'Result not yet closed' })).toBeVisible()
     await expect(page.getByRole('status')).toContainText('Assets equal equity and liabilities.')
 
-    await page.getByLabel('Compare').check()
-    await expect.poll(() => seen.compare).toMatch(/-12-31$/)
-    await expect(page.locator('thead th')).toHaveCount(4)
+    // A quarter by month next to the same months last year, then the period before.
+    await page.goto('/bookkeeping/reports?period=2026-Q1')
+    await expect(page.getByTestId('report-period')).toHaveText('Q1 2026')
+    await page.getByLabel('A column per month').check()
+    await page.getByLabel('Compare with').selectOption('lastYear')
+    await expect.poll(() => seen.dates).toEqual(['2026-01-31', '2025-01-31', '2026-02-28', '2025-02-28', '2026-03-31', '2025-03-31'])
+    await expect(page.locator('thead th')).toHaveCount(8)
+    await page.getByRole('button', { name: 'Previous period' }).click()
+    await expect(page.getByTestId('report-period')).toHaveText('Q4 2025')
+    await expect(page).toHaveURL(/period=2025-Q4&months=1&compare=lastYear/)
     await page.screenshot({ path: 'e2e-screenshots/reports-balance.png', fullPage: true })
     await page.getByLabel('File language').selectOption('en')
     await page.getByRole('button', { name: 'CSV' }).click()
     await expect.poll(() => seen.exports.at(-1)).toContain('format=csv')
     expect(seen.exports.at(-1)).toContain('lang=en')
 
+    // The next report keeps the period: three months, a total, each next to last year.
     await page.getByRole('button', { name: 'Profit and loss' }).click()
-    await expect(page).toHaveURL(/\/bookkeeping\/reports\/profit$/)
+    await expect(page).toHaveURL(/\/bookkeeping\/reports\/profit\?period=2025-Q4&months=1&compare=lastYear$/)
+    await expect.poll(() => seen.ranges).toHaveLength(8)
+    expect(seen.ranges.slice(-2)).toEqual(['2025-10-01..2025-12-31', '2024-10-01..2024-12-31'])
     await expect(page.getByTestId('report-net-result')).toContainText('800.00')
+    await page.screenshot({ path: 'e2e-screenshots/reports-profit-by-month.png', fullPage: true })
 
     await page.getByRole('button', { name: 'Debtors' }).click()
     await page.getByRole('button', { name: /Jan Voorbeeld/ }).click()
@@ -117,11 +130,18 @@ test.describe('reports', () => {
     if (!wasOn) await api(request, token, '/settings/modules/financial', { method: 'PUT', body: { enabled: true } })
     try {
       const reader = mintToken('customer_user')
-      const bs = await api<{ balanced: boolean; dates: string[] }>(request, reader, '/balance-sheet?date=2026-12-31&compare=2025-12-31', { method: 'GET' })
+      const bs = await api<{ balanced: boolean; dates: string[] }>(request, reader, '/balance-sheet?date=2026-12-31&date=2025-12-31', { method: 'GET' })
       expect(bs.balanced).toBe(true)
       expect(bs.dates).toEqual(['2026-12-31', '2025-12-31'])
       const pl = await api<{ result: number[] }>(request, reader, '/profit-and-loss?from=2026-01-01&to=2026-12-31', { method: 'GET' })
       expect(pl.result).toHaveLength(1)
+      // Months of a quarter and the quarter: the months add up to it.
+      const months = await api<{ result: number[] }>(request, reader,
+        '/profit-and-loss?from=2026-01-01&to=2026-01-31&from=2026-02-01&to=2026-02-28&from=2026-03-01&to=2026-03-31&from=2026-01-01&to=2026-03-31', { method: 'GET' })
+      expect(months.result[0] + months.result[1] + months.result[2]).toBe(months.result[3])
+      const unpaired = await request.fetch(`${API_BASE_URL}/profit-and-loss?from=2026-01-01&from=2026-02-01&to=2026-01-31`, { headers: { Authorization: `Bearer ${reader}` } })
+      expect(unpaired.status()).toBe(422)
+      expect((await unpaired.json()).error.code).toBe('REPORT_RANGES_UNPAIRED')
       for (const side of ['debtors', 'creditors']) {
         const a = await api<{ totals: number[]; total: number }>(request, reader, `/ageing?side=${side}&date=2026-12-31`, { method: 'GET' })
         expect(a.totals.reduce((s, v) => s + v, 0)).toBe(a.total)

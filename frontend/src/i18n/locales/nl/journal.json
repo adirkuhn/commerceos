@@ -360,8 +360,6 @@
   "reports": {
     "docLang": "Taal van het bestand",
     "compare": "Vergelijken",
-    "compareDate": "Vergelijken met",
-    "asOf": "Per",
     "balanceIntro": "Wat het bedrijf bezit en verschuldigd is op een datum. Het resultaat dat nog niet naar het eigen vermogen is geboekt, staat op een eigen regel.",
     "profitIntro": "Wat het bedrijf in een periode verdiende en uitgaf. De afsluitboeking van een jaar telt niet mee.",
     "debtorsIntro": "Wat klanten op een datum nog moeten betalen, naar ouderdom van de factuur.",
@@ -428,7 +426,30 @@
     "unvalued_one": "{{count}} product heeft geen kostprijs en is niet gewaardeerd.",
     "unvalued_other": "{{count}} producten hebben geen kostprijs en zijn niet gewaardeerd.",
     "noStock": "Geen voorraad op deze datum.",
-    "stockOff": "De winkel houdt de voorraadwaarde niet bij in de boekhouding, dus er is geen voorraadrekening om mee te vergelijken. Zet het aan onder Instellingen › Rekeningschema."
+    "stockOff": "De winkel houdt de voorraadwaarde niet bij in de boekhouding, dus er is geen voorraadrekening om mee te vergelijken. Zet het aan onder Instellingen › Rekeningschema.",
+    "picker": {
+      "label": "Rapportperiode",
+      "kind": "Periode",
+      "kinds": {
+        "month": "Maand",
+        "quarter": "Kwartaal",
+        "year": "Jaar",
+        "custom": "Eigen periode"
+      },
+      "previous": "Vorige periode",
+      "next": "Volgende periode",
+      "quarterName": "K{{q}} {{year}}",
+      "perMonth": "Een kolom per maand",
+      "perMonthHint": "Maandkolommen zijn er voor periodes van 2 tot {{max}} maanden.",
+      "compareWith": "Vergelijken met",
+      "compare": {
+        "none": "Niets",
+        "previous": "De periode ervoor",
+        "lastYear": "Dezelfde periode vorig jaar"
+      },
+      "totalOf": "Totaal {{period}}",
+      "asOf": "Stand op {{date}}: het einde van de periode, of vandaag zolang die loopt."
+    }
   },
   "fin": {
     "cashFlow": {

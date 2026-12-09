@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthContext'
 import { idFromPath } from '../routes'
 import { AccountPage } from '../journal/AccountPage'
 import { BooksNav } from '../journal/BooksNav'
-import { booksPath, pageOf } from '../journal/booksNav'
+import { booksLink, booksPath, pageOf } from '../journal/booksNav'
 import { EntryPage } from '../journal/EntryPage'
 import { JournalList } from '../journal/JournalList'
 import { OpeningBalanceView } from '../journal/OpeningBalanceView'
@@ -82,7 +82,7 @@ export default function Bookkeeping() {
 
   return (
     <div className="flex flex-col md:flex-row h-full overflow-hidden">
-      <BooksNav active={page} onSelect={p => navigate(booksPath(p))} />
+      <BooksNav active={page} onSelect={p => navigate(booksLink(p, page, location.search))} />
       <div className="flex-1 min-w-0 min-h-0 overflow-hidden">{view()}</div>
     </div>
   )

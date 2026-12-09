@@ -360,8 +360,6 @@
   "reports": {
     "docLang": "Idioma do arquivo",
     "compare": "Comparar",
-    "compareDate": "Comparar com",
-    "asOf": "Em",
     "balanceIntro": "O que a empresa tem e deve em uma data. O resultado ainda não encerrado no patrimônio líquido aparece em uma linha própria.",
     "profitIntro": "O que a empresa ganhou e gastou em um período. O lançamento de encerramento do exercício não entra.",
     "debtorsIntro": "O que os clientes ainda devem em uma data, pela idade da fatura.",
@@ -428,7 +426,30 @@
     "unvalued_one": "{{count}} produto não tem preço de custo e não foi avaliado.",
     "unvalued_other": "{{count}} produtos não têm preço de custo e não foram avaliados.",
     "noStock": "Nenhum estoque nesta data.",
-    "stockOff": "A loja não mantém o valor do estoque na contabilidade, então não há conta de estoque para comparar. Ative em Configurações › Plano de contas."
+    "stockOff": "A loja não mantém o valor do estoque na contabilidade, então não há conta de estoque para comparar. Ative em Configurações › Plano de contas.",
+    "picker": {
+      "label": "Período do relatório",
+      "kind": "Período",
+      "kinds": {
+        "month": "Mês",
+        "quarter": "Trimestre",
+        "year": "Ano",
+        "custom": "Personalizado"
+      },
+      "previous": "Período anterior",
+      "next": "Próximo período",
+      "quarterName": "{{q}}º tri {{year}}",
+      "perMonth": "Uma coluna por mês",
+      "perMonthHint": "Colunas por mês valem para períodos de 2 a {{max}} meses.",
+      "compareWith": "Comparar com",
+      "compare": {
+        "none": "Nada",
+        "previous": "O período anterior",
+        "lastYear": "O mesmo período do ano passado"
+      },
+      "totalOf": "Total {{period}}",
+      "asOf": "Posição em {{date}}: o fim do período, ou hoje enquanto ele está em andamento."
+    }
   },
   "fin": {
     "cashFlow": {

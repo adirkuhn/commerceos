@@ -4,6 +4,8 @@
 // deep paths (a VAT return, an entry, an account) belong to the page
 // they were opened from.
 
+import { carryPeriod } from './reports/reportPeriod'
+
 export type BooksPage =
   | 'vatReturns' | 'oss'
   | 'balance' | 'profit' | 'debtors' | 'creditors' | 'stock' | 'auditfile'
@@ -41,6 +43,13 @@ const REPORTS: BooksPage[] = ['profit', 'debtors', 'creditors', 'stock', 'auditf
 
 export function booksPath(page: BooksPage): string {
   return PATHS[page]
+}
+
+// booksLink is where the navigation goes from one page to another: going
+// from report to report keeps the period picked (its query keys).
+export function booksLink(to: BooksPage, from: BooksPage, search: string): string {
+  if (groupOf(to) !== 'reports' || groupOf(from) !== 'reports') return PATHS[to]
+  return PATHS[to] + carryPeriod(search)
 }
 
 export function groupOf(page: BooksPage): BooksGroupId {

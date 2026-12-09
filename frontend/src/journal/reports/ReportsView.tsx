@@ -8,8 +8,10 @@ import { useDateFormat } from '../../format/DateFormatProvider'
 import { input, secondary } from '../../bank/ui'
 import { getPeriods } from '../api'
 import { BooksHeader } from '../BooksHeader'
-import { today, yearOf } from '../lines'
+import { today } from '../lines'
 import type { FinancialYear } from '../types'
+import { PeriodPicker, usePeriodNames, usePeriodState } from './PeriodPicker'
+import { asOf, balanceColumns, comparePeriod, profitColumns, type PeriodState } from './reportPeriod'
 import {
   exportAgeing, exportAuditFile, exportBalanceSheet, exportProfitAndLoss, exportStockValuation, getAgeing, getBalanceSheet, getProfitAndLoss,
   getStockValuation,
@@ -20,14 +22,6 @@ export type ReportSub = 'balance' | 'profit' | 'debtors' | 'creditors' | 'stock'
 const SUBS: ReportSub[] = ['balance', 'profit', 'debtors', 'creditors', 'stock', 'auditfile']
 export const DOC_LANGS: DocLang[] = ['nl', 'en', 'pt-BR']
 export const TH = 'px-3 py-2.5 font-medium text-ink-4 caps-label'
-
-// lastYear is the same day a year earlier.
-export function lastYear(day: string): string {
-  const [y, m, d] = day.split('-').map(Number)
-  const date = new Date(Date.UTC(y - 1, m - 1, d))
-  if (date.getUTCMonth() !== m - 1) date.setUTCDate(0)
-  return date.toISOString().slice(0, 10)
-}
 
 // Toolbar is a report's controls with the file language and downloads.
 export function Toolbar({ children, onExport, lang, setLang }: {
@@ -125,14 +119,16 @@ export function TotalRow({ label, amounts, currency, grand = false, testId }: { 
   )
 }
 
-export function StatementTable({ columns, children }: { columns: string[]; children: ReactNode }) {
+// StatementTable is a statement with a column per amount; muted marks
+// the columns of the period compared with.
+export function StatementTable({ columns, muted = [], children }: { columns: string[]; muted?: boolean[]; children: ReactNode }) {
   return (
     <table className="w-full text-xs">
       <thead className="sticky top-0 z-10 bg-sunken border-b border-line">
         <tr>
           <th className={`${TH} text-left w-24`} />
           <th className={`${TH} text-left`} />
-          {columns.map(c => <th key={c} className={`${TH} text-right w-36`}>{c}</th>)}
+          {columns.map((c, i) => <th key={`${i}-${c}`} className={clsx(TH, 'text-right w-36 whitespace-nowrap', muted[i] && 'italic')}>{c}</th>)}
         </tr>
       </thead>
       <tbody>{children}</tbody>
@@ -153,36 +149,36 @@ export function useReport<T>(load: () => Promise<T>, deps: unknown[]) {
   return { data, error, setError }
 }
 
-function BalanceSheetReport({ token, currency, lang, setLang, onAccount }: ReportProps) {
+function BalanceSheetReport({ token, currency, lang, setLang, onAccount, period, setPeriod }: ReportProps) {
   const { t } = useTranslation('journal')
-  const { formatDate } = useDateFormat()
-  const [date, setDate] = useState(today())
-  const [compareOn, setCompareOn] = useState(false)
-  const [compare, setCompare] = useState(() => `${Number(today().slice(0, 4)) - 1}-12-31`)
-  const cmp = compareOn ? compare : undefined
-  const { data, error, setError } = useReport<BalanceSheet>(() => getBalanceSheet(token, date, cmp), [token, date, cmp])
-  const onExport = (f: FileFormat) => exportBalanceSheet(token, date, cmp, f, lang).catch(e => setError(apiErrorText(e) ?? t('reports.exportFailed')))
+  const names = usePeriodNames()
+  const cols = balanceColumns(period)
+  const dates = cols.map(c => c.date)
+  const key = dates.join(',')
+  const { data, error, setError } = useReport<BalanceSheet>(() => getBalanceSheet(token, dates), [token, key])
+  const onExport = (f: FileFormat) => exportBalanceSheet(token, dates, f, lang).catch(e => setError(apiErrorText(e) ?? t('reports.exportFailed')))
+  const shown = data && data.dates.length === dates.length
   return (
     <>
       <Toolbar lang={lang} setLang={setLang} onExport={onExport}>
         <p className="text-xs text-ink-4 basis-full">{t('reports.balanceIntro')}</p>
-        <DateField label={t('reports.asOf')} value={date} onChange={setDate} />
-        <Compare on={compareOn} setOn={setCompareOn} />
-        {compareOn && <DateField label={t('reports.compareDate')} value={compare} onChange={setCompare} />}
+        <PeriodPicker state={period} onChange={setPeriod} columns />
       </Toolbar>
       {error && <p role="alert" className="px-5 py-2 text-xs text-danger">{error}</p>}
-      {data && (
-        <StatementTable columns={data.dates.map(d => formatDate(d))}>
-          <tr><td colSpan={2 + data.dates.length} className="px-3 pt-3 text-2xs caps-label text-ink-4">{t('reports.assets')}</td></tr>
-          <Sections sections={data.assets} currency={currency} onAccount={onAccount} />
-          <TotalRow label={t('reports.totalAssets')} amounts={data.total_assets} currency={currency} grand testId="report-total-assets" />
-          <tr><td colSpan={2 + data.dates.length} className="px-3 pt-5 text-2xs caps-label text-ink-4">{t('reports.liabilities')}</td></tr>
-          <Sections sections={data.liabilities} currency={currency} onAccount={onAccount} />
-          <TotalRow label={t('reports.result')} amounts={data.result} currency={currency} />
-          <TotalRow label={t('reports.totalLiabilities')} amounts={data.total_liabilities} currency={currency} grand />
-        </StatementTable>
+      {data && shown && (
+        <div className="overflow-x-auto">
+          <StatementTable columns={cols.map(c => names.date(c.date))} muted={cols.map(c => c.compared)}>
+            <tr><td colSpan={2 + data.dates.length} className="px-3 pt-3 text-2xs caps-label text-ink-4">{t('reports.assets')}</td></tr>
+            <Sections sections={data.assets} currency={currency} onAccount={onAccount} />
+            <TotalRow label={t('reports.totalAssets')} amounts={data.total_assets} currency={currency} grand testId="report-total-assets" />
+            <tr><td colSpan={2 + data.dates.length} className="px-3 pt-5 text-2xs caps-label text-ink-4">{t('reports.liabilities')}</td></tr>
+            <Sections sections={data.liabilities} currency={currency} onAccount={onAccount} />
+            <TotalRow label={t('reports.result')} amounts={data.result} currency={currency} />
+            <TotalRow label={t('reports.totalLiabilities')} amounts={data.total_liabilities} currency={currency} grand />
+          </StatementTable>
+        </div>
       )}
-      {data && (
+      {data && shown && (
         <p role="status" className={clsx('px-5 py-3 text-xs', data.balanced ? 'text-success' : 'text-danger')}>
           {data.balanced ? t('reports.balanced') : t('reports.unbalanced')}
         </p>
@@ -191,39 +187,46 @@ function BalanceSheetReport({ token, currency, lang, setLang, onAccount }: Repor
   )
 }
 
-function ProfitAndLossReport({ token, currency, lang, setLang, onAccount }: ReportProps) {
+function ProfitAndLossReport({ token, currency, lang, setLang, onAccount, period, setPeriod }: ReportProps) {
   const { t } = useTranslation('journal')
-  const { formatDate } = useDateFormat()
-  const [range, setRange] = useState<DateRange>(() => ({ from: yearOf(today()).from, to: today() }))
-  const [compareOn, setCompareOn] = useState(false)
-  const cmp = compareOn ? { from: lastYear(range.from), to: lastYear(range.to) } : undefined
-  const { data, error, setError } = useReport<ProfitAndLoss>(() => getProfitAndLoss(token, range, cmp), [token, range.from, range.to, compareOn])
-  const onExport = (f: FileFormat) => exportProfitAndLoss(token, range, cmp, f, lang).catch(e => setError(apiErrorText(e) ?? t('reports.exportFailed')))
+  const names = usePeriodNames()
+  const cols = profitColumns(period)
+  const ranges: DateRange[] = cols.map(c => ({ from: c.from, to: c.to }))
+  const key = ranges.map(r => `${r.from}..${r.to}`).join(',')
+  const { data, error, setError } = useReport<ProfitAndLoss>(() => getProfitAndLoss(token, ranges), [token, key])
+  const onExport = (f: FileFormat) => exportProfitAndLoss(token, ranges, f, lang).catch(e => setError(apiErrorText(e) ?? t('reports.exportFailed')))
+  const shown = data && data.ranges.length === ranges.length
+  const compared = period.compare === 'none' ? null : comparePeriod(period.period, period.compare)
+  const label = (c: (typeof cols)[number]) => {
+    const whole = c.compared && compared ? compared : period.period
+    if (c.total) return t('reports.picker.totalOf', { period: names.period(whole) })
+    return c.from === whole.from && c.to === whole.to ? names.period(whole) : names.column(c)
+  }
   return (
     <>
       <Toolbar lang={lang} setLang={setLang} onExport={onExport}>
         <p className="text-xs text-ink-4 basis-full">{t('reports.profitIntro')}</p>
-        <DateField label={t('period.from')} value={range.from} onChange={from => setRange(r => ({ ...r, from }))} />
-        <DateField label={t('period.to')} value={range.to} onChange={to => setRange(r => ({ ...r, to }))} />
-        <Compare on={compareOn} setOn={setCompareOn} />
+        <PeriodPicker state={period} onChange={setPeriod} columns />
       </Toolbar>
       {error && <p role="alert" className="px-5 py-2 text-xs text-danger">{error}</p>}
-      {data && (
-        <StatementTable columns={data.ranges.map(r => `${formatDate(r.from)} – ${formatDate(r.to)}`)}>
-          {data.sections.length === 0 && <tr><td colSpan={4} className="px-5 py-8 text-center text-ink-3">{t('reports.empty')}</td></tr>}
-          <Sections sections={data.sections} currency={currency} onAccount={onAccount} />
-          <TotalRow label={t('reports.grossMargin')} amounts={data.gross_margin} currency={currency} />
-          <TotalRow label={t('reports.netResult')} amounts={data.result} currency={currency} grand testId="report-net-result" />
-        </StatementTable>
+      {data && shown && (
+        <div className="overflow-x-auto">
+          <StatementTable columns={cols.map(label)} muted={cols.map(c => c.compared)}>
+            {data.sections.length === 0 && <tr><td colSpan={2 + cols.length} className="px-5 py-8 text-center text-ink-3">{t('reports.empty')}</td></tr>}
+            <Sections sections={data.sections} currency={currency} onAccount={onAccount} />
+            <TotalRow label={t('reports.grossMargin')} amounts={data.gross_margin} currency={currency} />
+            <TotalRow label={t('reports.netResult')} amounts={data.result} currency={currency} grand testId="report-net-result" />
+          </StatementTable>
+        </div>
       )}
     </>
   )
 }
 
-function AgeingReport({ token, currency, lang, setLang, side, navigate }: ReportProps & { side: AgeingSide }) {
+function AgeingReport({ token, currency, lang, setLang, side, navigate, period, setPeriod }: ReportProps & { side: AgeingSide }) {
   const { t } = useTranslation('journal')
   const { formatDate } = useDateFormat()
-  const [date, setDate] = useState(today())
+  const date = asOf(period.period, today())
   const [open, setOpen] = useState<Set<string>>(new Set())
   const { data, error, setError } = useReport<Ageing>(() => getAgeing(token, side, date), [token, side, date])
   const onExport = (f: FileFormat) => exportAgeing(token, side, date, f, lang).catch(e => setError(apiErrorText(e) ?? t('reports.exportFailed')))
@@ -234,7 +237,7 @@ function AgeingReport({ token, currency, lang, setLang, side, navigate }: Report
     <>
       <Toolbar lang={lang} setLang={setLang} onExport={onExport}>
         <p className="text-xs text-ink-4 basis-full">{t(`reports.${side}Intro`)}</p>
-        <DateField label={t('reports.asOf')} value={date} onChange={setDate} />
+        <PeriodPicker state={period} onChange={setPeriod} columns={false} asOfDay={date} />
       </Toolbar>
       {error && <p role="alert" className="px-5 py-2 text-xs text-danger">{error}</p>}
       {data && (
@@ -300,16 +303,16 @@ function AgeingReport({ token, currency, lang, setLang, side, navigate }: Report
 
 // StockValuationReport: the stock on hand on a date at cost, per product,
 // against the stock account while the shop keeps stock in the books.
-function StockValuationReport({ token, currency, lang, setLang }: ReportProps) {
+function StockValuationReport({ token, currency, lang, setLang, period, setPeriod }: ReportProps) {
   const { t } = useTranslation('journal')
-  const [date, setDate] = useState(today())
+  const date = asOf(period.period, today())
   const { data, error, setError } = useReport<StockValuation>(() => getStockValuation(token, date), [token, date])
   const onExport = (f: FileFormat) => exportStockValuation(token, date, f, lang).catch(e => setError(apiErrorText(e) ?? t('reports.exportFailed')))
   return (
     <>
       <Toolbar lang={lang} setLang={setLang} onExport={onExport}>
         <p className="text-xs text-ink-4 basis-full">{t('reports.stockIntro')}</p>
-        <DateField label={t('reports.asOf')} value={date} onChange={setDate} />
+        <PeriodPicker state={period} onChange={setPeriod} columns={false} asOfDay={date} />
       </Toolbar>
       {error && <p role="alert" className="px-5 py-2 text-xs text-danger">{error}</p>}
       {data && (
@@ -412,6 +415,10 @@ interface ReportProps {
   setLang: (l: DocLang) => void
   onAccount: (id: string) => void
   navigate: (to: string) => void
+  // period is the reports' period, shared by every report and kept in
+  // the query string.
+  period: PeriodState
+  setPeriod: (s: PeriodState) => void
 }
 
 // Reports (/bookkeeping/reports): the balance sheet, the profit and
@@ -428,7 +435,8 @@ export function ReportsView({ token, currency, path, onAccount, navigate }: {
 }) {
   const sub: ReportSub = (SUBS as string[]).includes(path) ? (path as ReportSub) : 'balance'
   const [lang, setLang] = useState<DocLang>('nl')
-  const props: ReportProps = { token, currency, lang, setLang, onAccount, navigate }
+  const [period, setPeriod] = usePeriodState()
+  const props: ReportProps = { token, currency, lang, setLang, onAccount, navigate, period, setPeriod }
   return (
     <div className="flex flex-col h-full overflow-auto">
       <BooksHeader page={sub} />

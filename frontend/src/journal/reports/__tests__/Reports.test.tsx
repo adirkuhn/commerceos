@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderAt } from '../../../test/renderAt'
@@ -13,7 +13,9 @@ vi.mock('../api', () => ({
 vi.mock('../../api', () => ({ getPeriods: vi.fn() }))
 import * as api from '../api'
 import * as journalApi from '../../api'
-import { lastYear, ReportsView } from '../ReportsView'
+import { ReportsView } from '../ReportsView'
+import { today } from '../../lines'
+import { asOf, currentQuarter } from '../reportPeriod'
 
 const BANK = '11111111-1111-4111-8111-111111111111'
 const YEAR = '22222222-2222-4222-8222-222222222222'
@@ -59,8 +61,9 @@ beforeEach(() => {
   } as never)
 })
 
-function show(path: string) {
-  renderAt(<ReportsView token="t" currency="EUR" path={path} onAccount={onAccount} navigate={navigate} />, '/bookkeeping/reports')
+function show(path: string, query = '') {
+  return renderAt(<ReportsView token="t" currency="EUR" path={path} onAccount={onAccount} navigate={navigate} />, '/bookkeeping/reports',
+    `/bookkeeping/reports${path ? `/${path}` : ''}${query}`)
 }
 
 describe('ReportsView', () => {
@@ -73,38 +76,99 @@ describe('ReportsView', () => {
     expect(onAccount).toHaveBeenCalledWith(BANK)
   })
 
-  it('compares the balance sheet with a second date and downloads it in the chosen language', async () => {
+  it('opens on the current quarter, a column at its end', async () => {
     show('')
     await screen.findByText('Cash and bank')
-    await userEvent.click(screen.getByLabelText('Compare'))
-    await waitFor(() => expect(api.getBalanceSheet).toHaveBeenLastCalledWith('t', expect.any(String), expect.stringMatching(/-12-31$/)))
-    await userEvent.selectOptions(screen.getByLabelText('File language'), 'en')
-    await userEvent.click(screen.getByRole('button', { name: 'CSV' }))
-    expect(api.exportBalanceSheet).toHaveBeenCalledWith('t', expect.any(String), expect.stringMatching(/-12-31$/), 'csv', 'en')
+    expect(api.getBalanceSheet).toHaveBeenLastCalledWith('t', [currentQuarter(today()).to])
   })
 
-  it('shows the profit and loss with the gross margin and net result, compared with last year', async () => {
-    show('profit')
+  it('shows the balance at each month end next to last year and downloads the same columns', async () => {
+    vi.mocked(api.getBalanceSheet).mockImplementation(async (_t, dates) => ({ ...bs, dates,
+      assets: [section('liquid_assets', dates.map(() => 150000))], liabilities: [section('equity', dates.map(() => 100000), 'Capital')],
+      result: dates.map(() => 50000), total_assets: dates.map(() => 150000), total_liabilities: dates.map(() => 150000) }))
+    const { router } = show('', '?period=2026-Q1')
+    await screen.findByText('Cash and bank')
+    expect(screen.getByTestId('report-period')).toHaveTextContent('Q1 2026')
+    await userEvent.click(screen.getByLabelText('A column per month'))
+    await userEvent.selectOptions(screen.getByLabelText('Compare with'), 'lastYear')
+    const dates = ['2026-01-31', '2025-01-31', '2026-02-28', '2025-02-28', '2026-03-31', '2025-03-31']
+    await waitFor(() => expect(api.getBalanceSheet).toHaveBeenLastCalledWith('t', dates))
+    await waitFor(() => expect(screen.getAllByRole('columnheader')).toHaveLength(2 + 6))
+    expect(router.state.location.search).toBe('?period=2026-Q1&months=1&compare=lastYear')
+    await userEvent.selectOptions(screen.getByLabelText('File language'), 'en')
+    await userEvent.click(screen.getByRole('button', { name: 'CSV' }))
+    expect(api.exportBalanceSheet).toHaveBeenCalledWith('t', dates, 'csv', 'en')
+  })
+
+  it('steps the period back and forward, and Back undoes it', async () => {
+    const { router } = show('', '?period=2026-Q1')
+    await screen.findByText('Cash and bank')
+    await userEvent.click(screen.getByRole('button', { name: 'Previous period' }))
+    expect(screen.getByTestId('report-period')).toHaveTextContent('Q4 2025')
+    await waitFor(() => expect(api.getBalanceSheet).toHaveBeenLastCalledWith('t', ['2025-12-31']))
+    await userEvent.selectOptions(screen.getByLabelText('Period'), 'year')
+    expect(screen.getByTestId('report-period')).toHaveTextContent('2025')
+    await act(() => router.navigate(-1))
+    expect(screen.getByTestId('report-period')).toHaveTextContent('Q4 2025')
+  })
+
+  it('offers month columns only for 2 to 12 months', async () => {
+    show('', '?period=2026-03')
+    await screen.findByText('Cash and bank')
+    expect(screen.getByLabelText('A column per month')).toBeDisabled()
+  })
+
+  it('shows the profit and loss with the gross margin and net result', async () => {
+    vi.mocked(api.getProfitAndLoss).mockImplementation(async (_t, ranges) => ({ ...pl, ranges }))
+    show('profit', '?period=2026-Q1')
     expect(await screen.findByText('Revenue')).toBeInTheDocument()
+    expect(api.getProfitAndLoss).toHaveBeenLastCalledWith('t', [{ from: '2026-01-01', to: '2026-03-31' }])
     expect(screen.getByText('Gross margin')).toBeInTheDocument()
     expect(screen.getByTestId('report-net-result')).toHaveTextContent('500.00')
-    await userEvent.click(screen.getByLabelText('Compare'))
-    const last = () => vi.mocked(api.getProfitAndLoss).mock.lastCall
-    await waitFor(() => expect(last()?.[2]).toBeDefined())
-    const [, r, cmp] = last()!
-    expect(cmp).toEqual({ from: lastYear(r.from), to: lastYear(r.to) })
+  })
+
+  it('shows the profit and loss per month with a total, next to the period before', async () => {
+    vi.mocked(api.getProfitAndLoss).mockImplementation(async (_t, ranges) => ({ ...pl, ranges,
+      sections: [section('revenue', ranges.map(() => 80000), 'Sales')], gross_margin: ranges.map(() => 80000), result: ranges.map(() => 80000) }))
+    show('profit', '?period=2026-Q2&months=1&compare=previous')
+    await screen.findByText('Revenue')
+    const ranges = [
+      { from: '2026-04-01', to: '2026-04-30' }, { from: '2026-01-01', to: '2026-01-31' },
+      { from: '2026-05-01', to: '2026-05-31' }, { from: '2026-02-01', to: '2026-02-28' },
+      { from: '2026-06-01', to: '2026-06-30' }, { from: '2026-03-01', to: '2026-03-31' },
+      { from: '2026-04-01', to: '2026-06-30' }, { from: '2026-01-01', to: '2026-03-31' },
+    ]
+    expect(api.getProfitAndLoss).toHaveBeenLastCalledWith('t', ranges)
+    const heads = screen.getAllByRole('columnheader').map(h => h.textContent)
+    expect(heads.slice(2)).toEqual(['Apr 2026', 'Jan 2026', 'May 2026', 'Feb 2026', 'Jun 2026', 'Mar 2026', 'Total Q2 2026', 'Total Q1 2026'])
     await userEvent.click(screen.getByRole('button', { name: 'PDF' }))
-    expect(api.exportProfitAndLoss).toHaveBeenCalledWith('t', r, cmp, 'pdf', 'nl')
+    expect(api.exportProfitAndLoss).toHaveBeenCalledWith('t', ranges, 'pdf', 'nl')
+  })
+
+  it('takes a custom range of days', async () => {
+    show('profit', '?period=2026-01-15..2026-02-10')
+    await screen.findByText('Revenue')
+    expect(api.getProfitAndLoss).toHaveBeenLastCalledWith('t', [{ from: '2026-01-15', to: '2026-02-10' }])
+    expect(screen.getByLabelText('From')).toHaveValue('2026-01-15')
+    expect(screen.queryByRole('button', { name: 'Next period' })).not.toBeInTheDocument()
   })
 
   it('ages the debtors per customer and opens a document', async () => {
     show('debtors')
     const row = await screen.findByRole('button', { name: /Jan Voorbeeld/ })
-    expect(api.getAgeing).toHaveBeenCalledWith('t', 'debtors', expect.any(String))
+    expect(api.getAgeing).toHaveBeenCalledWith('t', 'debtors', asOf(currentQuarter(today()), today()))
+    expect(screen.queryByLabelText('A column per month')).not.toBeInTheDocument()
     expect(screen.getByTestId('ageing-totals')).toHaveTextContent('121.00')
     await userEvent.click(row)
     await userEvent.click(await screen.findByRole('button', { name: '2026-0001' }))
     expect(navigate).toHaveBeenCalledWith('/invoices/inv-1')
+  })
+
+  it('takes a past period position at its end', async () => {
+    show('debtors', '?period=2025-Q2')
+    await screen.findByRole('button', { name: /Jan Voorbeeld/ })
+    expect(api.getAgeing).toHaveBeenLastCalledWith('t', 'debtors', '2025-06-30')
+    expect(screen.getByTestId('report-as-of')).toHaveTextContent('Taken on')
   })
 
   it('ages the creditors and links purchases', async () => {
@@ -163,12 +227,5 @@ describe('stock valuation', () => {
     expect(await screen.findByText('Nothing on hand on this date.')).toBeInTheDocument()
     expect(screen.getByText(/does not keep its stock value in the books/)).toBeInTheDocument()
     expect(screen.queryByTestId('stock-difference')).not.toBeInTheDocument()
-  })
-})
-
-describe('lastYear', () => {
-  it('goes back a year and keeps the end of February', () => {
-    expect(lastYear('2026-06-30')).toBe('2025-06-30')
-    expect(lastYear('2024-02-29')).toBe('2023-02-28')
   })
 })

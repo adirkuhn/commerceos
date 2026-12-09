@@ -15,16 +15,30 @@ function query(params: Record<string, string | undefined>): string {
   return `?${out}`
 }
 
-const bsQuery = (date: string, compare?: string) => query({ date, compare })
-const plQuery = (r: DateRange, compare?: DateRange) => query({ from: r.from, to: r.to, compare_from: compare?.from, compare_to: compare?.to })
-const ageQuery = (side: AgeingSide, date: string) => query({ side, date })
-
-export function getBalanceSheet(token: string, date: string, compare?: string): Promise<BalanceSheet> {
-  return codedRequest<BalanceSheet>('GET', `${api()}/balance-sheet${bsQuery(date, compare)}`, token)
+// bsQuery asks for a balance sheet column per date, plQuery for a profit
+// and loss column per period, in the order given.
+function bsQuery(dates: string[]): string {
+  const out = new URLSearchParams()
+  for (const d of dates) out.append('date', d)
+  return `?${out}`
 }
 
-export function getProfitAndLoss(token: string, r: DateRange, compare?: DateRange): Promise<ProfitAndLoss> {
-  return codedRequest<ProfitAndLoss>('GET', `${api()}/profit-and-loss${plQuery(r, compare)}`, token)
+function plQuery(ranges: DateRange[]): string {
+  const out = new URLSearchParams()
+  for (const r of ranges) {
+    out.append('from', r.from)
+    out.append('to', r.to)
+  }
+  return `?${out}`
+}
+const ageQuery = (side: AgeingSide, date: string) => query({ side, date })
+
+export function getBalanceSheet(token: string, dates: string[]): Promise<BalanceSheet> {
+  return codedRequest<BalanceSheet>('GET', `${api()}/balance-sheet${bsQuery(dates)}`, token)
+}
+
+export function getProfitAndLoss(token: string, ranges: DateRange[]): Promise<ProfitAndLoss> {
+  return codedRequest<ProfitAndLoss>('GET', `${api()}/profit-and-loss${plQuery(ranges)}`, token)
 }
 
 export function getAgeing(token: string, side: AgeingSide, date: string): Promise<Ageing> {
@@ -44,12 +58,12 @@ async function download(token: string, url: string, fallback: string): Promise<v
 
 const file = (format: FileFormat, lang: DocLang) => `&format=${format}&lang=${encodeURIComponent(lang)}`
 
-export function exportBalanceSheet(token: string, date: string, compare: string | undefined, format: FileFormat, lang: DocLang): Promise<void> {
-  return download(token, `${api()}/balance-sheet/export${bsQuery(date, compare)}${file(format, lang)}`, `balance-sheet.${format}`)
+export function exportBalanceSheet(token: string, dates: string[], format: FileFormat, lang: DocLang): Promise<void> {
+  return download(token, `${api()}/balance-sheet/export${bsQuery(dates)}${file(format, lang)}`, `balance-sheet.${format}`)
 }
 
-export function exportProfitAndLoss(token: string, r: DateRange, compare: DateRange | undefined, format: FileFormat, lang: DocLang): Promise<void> {
-  return download(token, `${api()}/profit-and-loss/export${plQuery(r, compare)}${file(format, lang)}`, `profit-and-loss.${format}`)
+export function exportProfitAndLoss(token: string, ranges: DateRange[], format: FileFormat, lang: DocLang): Promise<void> {
+  return download(token, `${api()}/profit-and-loss/export${plQuery(ranges)}${file(format, lang)}`, `profit-and-loss.${format}`)
 }
 
 export function exportAgeing(token: string, side: AgeingSide, date: string, format: FileFormat, lang: DocLang): Promise<void> {
