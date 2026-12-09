@@ -187,8 +187,10 @@ function BalanceSheetReport({ token, currency, lang, setLang, onAccount }: Repor
       {sides && !empty && (
         <ReportCard note={t('reports.amountsIn', { currency })}>
           <CollapseProvider value={collapse.context}>
-            {/* The sides stand next to each other where there is room for their columns. */}
-            <div className={clsx('grid gap-x-6 overflow-x-auto', columns.length <= 2 ? 'xl:grid-cols-2' : '2xl:grid-cols-2')}>
+            {/* The sides stand next to each other only where both fit whole
+                (a name column and an amount column each take a fixed room);
+                otherwise one under the other, each scrolling on its own. */}
+            <div className={clsx('grid gap-x-6', columns.length === 1 && 'xl:grid-cols-2', columns.length === 2 && '2xl:grid-cols-2')}>
               {(['debit', 'credit'] as const).map(side => {
                 const name = t(side === 'debit' ? 'reports.debitSide' : 'reports.creditSide')
                 return (
@@ -335,7 +337,7 @@ function AgeingReport({ token, currency, lang, setLang, side, navigate }: Report
       {data && data.parties.length > 0 && (
         <ReportCard note={t('reports.amountsIn', { currency })}>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-ink" aria-label={t(`reports.names.${side}`)}>
+            <table className="w-full min-w-[46rem] text-xs text-ink" aria-label={t(`reports.names.${side}`)}>
               <thead className="bg-sunken">
                 <tr>
                   <th scope="col" className="px-4 py-2.5 text-left font-semibold">{t(`reports.party.${side}`)}</th>
@@ -410,7 +412,7 @@ function StockValuationReport({ token, currency, lang, setLang }: ReportProps) {
       {data && (
         <ReportCard note={t('reports.amountsIn', { currency })}>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-ink" aria-label={t('reports.names.stock')}>
+            <table className="w-full min-w-[40rem] text-xs text-ink" aria-label={t('reports.names.stock')}>
               <thead className="bg-sunken">
                 <tr>
                   <th scope="col" className="px-4 py-2.5 text-left font-semibold w-32">{t('reports.sku')}</th>

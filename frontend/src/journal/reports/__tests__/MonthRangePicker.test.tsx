@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MonthRangePicker } from '../MonthRangePicker'
 import { monthOf, type MonthRange } from '../reportFilter'
 
@@ -46,5 +46,44 @@ describe('MonthRangePicker', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Earlier years' }))
     expect(screen.getByRole('button', { name: '2024' })).toBeInTheDocument()
     expect(screen.queryByRole('slider')).not.toBeInTheDocument()
+  })
+
+  describe('in a narrow panel', () => {
+    // jsdom has no layout: the picker learns its width from a ResizeObserver.
+    function narrow(width: number) {
+      vi.stubGlobal('ResizeObserver', class {
+        constructor(private cb: ResizeObserverCallback) {}
+        observe(el: Element) { this.cb([{ contentRect: { width }, target: el } as unknown as ResizeObserverEntry], this as unknown as ResizeObserver) }
+        unobserve() {}
+        disconnect() {}
+      })
+    }
+    afterEach(() => { vi.unstubAllGlobals() })
+
+    it('shows one year, so every month keeps room for its name', () => {
+      narrow(600)
+      render(<Picker initial={Q2} onChange={vi.fn()} />)
+      expect(screen.getByRole('group', { name: 'Months' }).querySelectorAll('button')).toHaveLength(12)
+      expect(screen.getByRole('button', { name: 'January 2026' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'January 2025' })).not.toBeInTheDocument()
+      expect(screen.getByRole('group', { name: 'Quarters' }).querySelectorAll('button')).toHaveLength(4)
+    })
+
+    it('steps a year at a time and not past this year', async () => {
+      narrow(600)
+      render(<Picker initial={Q2} onChange={vi.fn()} />)
+      expect(screen.getByRole('button', { name: 'Later years' })).toBeDisabled()
+      await userEvent.click(screen.getByRole('button', { name: 'Earlier years' }))
+      expect(screen.getByRole('button', { name: '2025' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: '2026' })).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Later years' }))
+      expect(screen.getByRole('button', { name: '2026' })).toBeInTheDocument()
+    })
+
+    it('keeps two years where the panel is wide enough', () => {
+      narrow(1100)
+      render(<Picker initial={Q2} onChange={vi.fn()} />)
+      expect(screen.getByRole('group', { name: 'Months' }).querySelectorAll('button')).toHaveLength(24)
+    })
   })
 })

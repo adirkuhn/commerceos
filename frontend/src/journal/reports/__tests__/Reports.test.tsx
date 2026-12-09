@@ -108,6 +108,28 @@ describe('balance sheet', () => {
     expect(screen.getByText('All amounts are in EUR.')).toBeInTheDocument()
   })
 
+  it('lines the credit amounts up under the debit ones and keeps long names out of them', async () => {
+    show('', Q1)
+    const debit = await screen.findByTestId('balance-debit')
+    const credit = screen.getByTestId('balance-credit')
+    const widths = (side: HTMLElement) => [...side.querySelectorAll('table > colgroup > col')].map(c => (c as HTMLElement).style.width)
+    // Both sides: the name takes what is left, each amount column the same fixed width.
+    expect(widths(debit)).toEqual(['', ...Array(4).fill(widths(debit)[1])])
+    expect(widths(debit)[1]).not.toBe('')
+    expect(widths(credit)).toEqual(widths(debit))
+    for (const side of [debit, credit]) {
+      const table = side.querySelector('table')!
+      expect(table).toHaveClass('table-fixed')
+      // Too many columns for the screen: the table scrolls inside its card, the names stay.
+      expect(table.parentElement).toHaveClass('overflow-x-auto')
+      side.querySelectorAll('th[scope="row"]').forEach(th => expect(th).toHaveClass('sticky'))
+      expect(side.querySelectorAll('th[scope="row"]').length).toBeGreaterThan(0)
+    }
+    const name = within(debit).getByRole('button', { name: 'Bank' })
+    expect(name).toHaveClass('truncate')
+    expect(name).toHaveAttribute('title', 'Bank')
+  })
+
   it('opens an account over the period, or over the part a column closes', async () => {
     show('', Q1)
     const debit = within(await screen.findByTestId('balance-debit'))
@@ -246,6 +268,12 @@ describe('debtors and creditors', () => {
     await screen.findByRole('button', { name: /Jan Voorbeeld/ })
     expect(api.getAgeing).toHaveBeenLastCalledWith('t', 'debtors', '2025-06-30')
     expect(screen.getByTestId('report-filter')).toHaveTextContent('Debtors up to and including June 2025')
+  })
+
+  it('scrolls a wide ageing table inside its card', async () => {
+    show('debtors')
+    const table = await screen.findByRole('table', { name: 'Debtors' })
+    expect(table.parentElement).toHaveClass('overflow-x-auto')
   })
 
   it('ages the creditors and links purchases', async () => {

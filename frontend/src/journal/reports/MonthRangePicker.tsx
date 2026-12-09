@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
 import clsx from 'clsx'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -9,8 +9,24 @@ import { useRangeName } from './periodNames'
 type Cell = MonthRange & { key: string; text: string; label: string }
 type End = 'start' | 'end'
 
-// SHOWN is the months on the picker: two years.
-const SHOWN = 24
+// A month needs this many pixels to show its short name clear of its
+// neighbours and of a handle on its edge; with less room for two years
+// the picker shows one.
+const MONTH_ROOM = 40
+
+// useYearsShown is how many years fit: two where the panel is wide enough
+// (or not measured, as in tests without layout), else one.
+function useYearsShown(ref: RefObject<HTMLElement | null>): 1 | 2 {
+  const [width, setWidth] = useState<number | null>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(entries => setWidth(entries[0]?.contentRect.width ?? null))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [ref])
+  return width !== null && width < 24 * MONTH_ROOM ? 1 : 2
+}
 
 const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min), max)
 
@@ -28,7 +44,13 @@ export function MonthRangePicker({ value, onChange, thisYear }: {
   const { t } = useTranslation('journal')
   const names = useRangeName()
   const hint = useId()
-  const [first, setFirst] = useState(() => Math.min(yearOfMonth(value.to), thisYear) - 1)
+  const box = useRef<HTMLFieldSetElement>(null)
+  const yearsShown = useYearsShown(box)
+  const SHOWN = yearsShown * 12
+  // The first year shown: the period's last year is the last one shown.
+  const firstFor = (years: number) => Math.min(yearOfMonth(value.to), thisYear) - (years - 1)
+  const [first, setFirst] = useState(() => firstFor(yearsShown))
+  useEffect(() => { setFirst(firstFor(yearsShown)) }, [yearsShown]) // eslint-disable-line react-hooks/exhaustive-deps
   const [anchor, setAnchor] = useState<MonthRange | null>(null)
   const track = useRef<HTMLDivElement>(null)
   const dragging = useRef<End | null>(null)
@@ -42,7 +64,7 @@ export function MonthRangePicker({ value, onChange, thisYear }: {
     text: t('reports.filter.quarterCell', { n: (i % 4) + 1 }),
     label: t('reports.filter.quarterColumn', { n: (i % 4) + 1, year: first + Math.floor(i / 4) }),
   }))
-  const years: Cell[] = [0, 1].map(i => ({ key: `y${i}`, from: start + 12 * i, to: start + 12 * i + 11, text: String(first + i), label: String(first + i) }))
+  const years: Cell[] = Array.from({ length: yearsShown }, (_, i) => i).map(i => ({ key: `y${i}`, from: start + 12 * i, to: start + 12 * i + 11, text: String(first + i), label: String(first + i) }))
 
   const choose = (cell: Cell) => {
     if (anchor) {
@@ -95,7 +117,7 @@ export function MonthRangePicker({ value, onChange, thisYear }: {
     <span
       role="slider"
       tabIndex={0}
-      className="absolute top-0 bottom-0 z-10 -ml-1 w-2 cursor-ew-resize rounded-full bg-accent-solid focus:outline-none focus:ring-2 focus:ring-focus"
+      className="absolute top-0 bottom-0 z-10 -ml-[3px] w-1.5 cursor-ew-resize rounded-full bg-accent-solid focus:outline-none focus:ring-2 focus:ring-focus"
       style={{ left: `${((end === 'start' ? at : at + 1) / SHOWN) * 100}%` }}
       aria-label={t(end === 'start' ? 'reports.filter.picker.start' : 'reports.filter.picker.end')}
       aria-valuemin={min}
@@ -114,7 +136,7 @@ export function MonthRangePicker({ value, onChange, thisYear }: {
     <button
       key={cell.key}
       type="button"
-      className={clsx('relative z-[1] min-w-0 flex-1 px-1 py-1.5 text-2xs rounded-md hover:bg-hover', chosen(cell) ? 'font-semibold text-accent' : 'text-ink-3')}
+      className={clsx('relative z-[1] min-w-0 flex-1 px-0.5 py-1.5 text-2xs whitespace-nowrap rounded-md hover:bg-hover', chosen(cell) ? 'font-semibold text-accent' : 'text-ink-3')}
       aria-label={cell.label}
       aria-pressed={chosen(cell)}
       onClick={() => choose(cell)}
@@ -124,11 +146,11 @@ export function MonthRangePicker({ value, onChange, thisYear }: {
   )
 
   return (
-    <fieldset className="min-w-0" aria-describedby={hint}>
+    <fieldset ref={box} className="min-w-0" aria-describedby={hint}>
       <legend className="sr-only">{t('reports.filter.picker.period')}</legend>
       <p id={hint} className="sr-only">{t('reports.filter.picker.help')}</p>
       <div className="overflow-x-auto">
-        <div className="relative min-w-[40rem]" ref={track}>
+        <div className="relative min-w-[18rem]" ref={track}>
           <div className="flex" role="group" aria-label={t('reports.filter.picker.months')}>{months.map(cellButton)}</div>
           <div className="flex border-t border-line/60" role="group" aria-label={t('reports.filter.picker.quarters')}>{quarters.map(cellButton)}</div>
           <div className="flex border-t border-line/60" role="group" aria-label={t('reports.filter.picker.years')}>
@@ -141,9 +163,9 @@ export function MonthRangePicker({ value, onChange, thisYear }: {
                   </button>
                 )}
                 {cellButton(cell)}
-                {i === 1 && (
+                {i === yearsShown - 1 && (
                   <button type="button" className="z-[1] p-1 text-ink-4 hover:text-ink disabled:opacity-40" aria-label={t('reports.filter.picker.later')}
-                    title={t('reports.filter.picker.later')} disabled={first + 1 >= thisYear} onClick={() => setFirst(first + 1)}>
+                    title={t('reports.filter.picker.later')} disabled={first + yearsShown - 1 >= thisYear} onClick={() => setFirst(first + 1)}>
                     <ChevronRight size={13} />
                   </button>
                 )}
