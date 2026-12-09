@@ -42,8 +42,7 @@ import { apiErrorText } from '../api/apiErrorText'
 import { channelLabel } from '../dashboard/widgets'
 import { FulfilmentLegs } from './FulfilmentLegs'
 import { LocalDeliveryCard } from '../deliveries/LocalDeliveryCard'
-import { isOwnDelivery } from '../deliveries/localDelivery'
-import { useDeliverySettings } from '../deliveries/useDeliverySettings'
+import { useOwnDelivery } from '../deliveries/useOwnDelivery'
 
 // ── Sales Order Detail Page ──────────────────────────────────────────────────
 
@@ -57,8 +56,7 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
   const { confirm, confirmDialog } = useConfirm()
   const { token } = useAuth()
   const { detail, loading, error, update, remove } = useSalesOrderDetail(token ?? '', salesOrderId)
-  const { settings: deliverySettings } = useDeliverySettings(token ?? '')
-  const ownDelivery = detail ? isOwnDelivery(detail.sales_order, deliverySettings.own_delivery_methods) : false
+  const ownDelivery = useOwnDelivery(token ?? '', detail?.sales_order)
   // Bumped when the confirmation is sent, so its sends load again.
   const [sendsVersion, setSendsVersion] = useState(0)
   const { activities, refresh: refreshActivities } = useSalesOrderActivities(token ?? '', salesOrderId)
