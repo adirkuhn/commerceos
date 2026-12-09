@@ -21,7 +21,8 @@
     "contacts": "Contatos",
     "sales": "Vendas",
     "financial": "Financeiro",
-    "reportsFinancial": "Financeiro"
+    "reportsFinancial": "Financeiro",
+    "deliveries": "Entregas"
   },
   "nav": {
     "assistant": "Assistente",
@@ -35,7 +36,7 @@
     "newsletter": "Newsletter",
     "orders": "Pedidos",
     "couriers": "Entregadores",
-    "deliveries": "Entregas",
+    "deliveries": "Dias de entrega",
     "packing": "Embalagem",
     "picking": "Separação",
     "procurement": "Compras",

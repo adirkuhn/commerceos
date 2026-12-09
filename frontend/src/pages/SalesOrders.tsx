@@ -30,6 +30,7 @@ import { DeliveryDayFilter } from '../deliveries/DeliveryDayFilter'
 import { OwnDeliveryBadge } from '../deliveries/OwnDeliveryBadge'
 import { useOwnDeliveryCheck } from '../deliveries/useOwnDelivery'
 import { useOrderCouriers } from '../deliveries/couriers/useOrderCouriers'
+import { useModules } from '../modules/ModulesProvider'
 import { AssignCourierBar } from '../deliveries/couriers/AssignCourierBar'
 import { CourierTag } from '../deliveries/couriers/CourierTag'
 
@@ -185,7 +186,8 @@ export default function SalesOrders() {
     deliveryTo: deliveryDay || undefined,
   })
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set())
-  const orderCouriers = useOrderCouriers(token ?? '', salesOrders.map(o => o.id))
+  const { isOn: isModuleOn } = useModules()
+  const orderCouriers = useOrderCouriers(token ?? '', salesOrders.map(o => o.id), isModuleOn('deliveries'))
   const [bulkStatus, setBulkStatus] = useState('')
   const [bulkFulfilled, setBulkFulfilled] = useState('')
   const [bulkApplying, setBulkApplying] = useState(false)

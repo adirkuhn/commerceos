@@ -1,4 +1,4 @@
-import type { SalesOrder, SalesOrderDetail, SalesOrderStatus, SalesOrderSource, CreateSalesOrderInput, EditSalesOrderInput, UpdateSalesOrderInput, APIResponse, SalesOrderSortField, SortDirection, LinkLineItemSKUInput, RetryStockDecrementResult, ForceAcceptStockResult, SalesOrderActivity, SalesOrderLineChange, PickList, OrderQueue } from './types'
+import type { SalesOrder, SalesOrderDetail, SalesOrderStatus, SalesOrderSource, CreateSalesOrderInput, EditSalesOrderInput, UpdateSalesOrderInput, APIResponse, SalesOrderSortField, SortDirection, LinkLineItemSKUInput, RetryStockDecrementResult, ForceAcceptStockResult, SalesOrderActivity, SalesOrderLineChange, PickList, OrderQueue, UsedShippingMethod } from './types'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import { fetchPdf } from '../documents/pdf'
@@ -130,6 +130,11 @@ export function getPickList(token: string, salesOrderIds: string[]): Promise<Pic
   const qs = new URLSearchParams()
   for (const id of salesOrderIds) qs.append('sales_order_id', id)
   return request<PickList>(`${base()}/pick-list?${qs.toString()}`, token)
+}
+
+// The shipping methods the shop's orders came in with, most used first.
+export function listUsedShippingMethods(token: string): Promise<UsedShippingMethod[]> {
+  return request<UsedShippingMethod[]>(`${base()}/shipping-methods`, token)
 }
 
 export function getSalesOrder(token: string, id: string): Promise<SalesOrderDetail> {

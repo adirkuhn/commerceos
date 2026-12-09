@@ -9,6 +9,8 @@ describe('moduleOfPage', () => {
     expect(moduleOfPage('procurement')).toBe('buying')
     expect(moduleOfPage('reports-customer-rfm')).toBe('reports')
     expect(moduleOfPage('customers')).toBe('contacts')
+    expect(moduleOfPage('deliveries')).toBe('deliveries')
+    expect(moduleOfPage('couriers')).toBe('deliveries')
   })
 
   it('leaves always-there pages without a module', () => {
@@ -29,6 +31,10 @@ describe('isOnFor', () => {
     const isOn = isOnFor(null)
     expect(isOn('invoices')).toBe(false)
     expect(isOn('financial')).toBe(false)
+  })
+
+  it('keeps deliveries off until a shop turns it on', () => {
+    expect(isOnFor(null)('deliveries')).toBe(false)
   })
 
   it('follows the loaded list', () => {

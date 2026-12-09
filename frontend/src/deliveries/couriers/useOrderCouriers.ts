@@ -11,15 +11,16 @@ export interface OrderCouriers {
 }
 
 // The couriers, and which one each listed order is given to. A failed read
-// leaves the names out; the order list still works without them.
-export function useOrderCouriers(token: string, orderIds: string[]): OrderCouriers {
-  const couriers = useCouriers(token).data
+// leaves the names out; the order list still works without them. Reads
+// nothing while the shop has the Deliveries module off (enabled false).
+export function useOrderCouriers(token: string, orderIds: string[], enabled: boolean): OrderCouriers {
+  const couriers = useCouriers(enabled ? token : '').data
   const [byOrder, setByOrder] = useState<Map<string, string>>(new Map())
   const [version, setVersion] = useState(0)
   const key = orderIds.join(',')
 
   useEffect(() => {
-    if (!token || !key) {
+    if (!enabled || !token || !key) {
       setByOrder(new Map())
       return
     }
@@ -28,7 +29,7 @@ export function useOrderCouriers(token: string, orderIds: string[]): OrderCourie
       .then(list => { if (live) setByOrder(new Map(list.map(a => [a.sales_order_id, a.courier_id]))) })
       .catch(() => { if (live) setByOrder(new Map()) })
     return () => { live = false }
-  }, [token, key, version])
+  }, [enabled, token, key, version])
 
   const names = useMemo(() => {
     const nameOf = new Map(couriers.map(c => [c.id, c.name]))

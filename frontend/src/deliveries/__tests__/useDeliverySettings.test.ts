@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { useDeliverySettings } from '../useDeliverySettings'
 import * as api from '../api'
+import { CodedApiError } from '../../api/codedApiError'
 
 vi.unmock('../useDeliverySettings')
 vi.mock('../api')
@@ -18,6 +19,17 @@ describe('useDeliverySettings', () => {
     await waitFor(() => expect(result.current.loading).toBe(false))
     expect(result.current.settings.own_delivery_methods).toEqual(['cb_frozen_delivery'])
     expect(result.current.error).toBeNull()
+    expect(result.current.enabled).toBe(true)
+  })
+
+  it('is off, without an error, while the shop has the Deliveries module off', async () => {
+    vi.mocked(api.getDeliverySettings).mockRejectedValue(new CodedApiError('MODULE_OFF', 'off'))
+
+    const { result } = renderHook(() => useDeliverySettings('tok'))
+
+    await waitFor(() => expect(result.current.enabled).toBe(false))
+    expect(result.current.error).toBeNull()
+    expect(result.current.settings.own_delivery_methods).toEqual([])
   })
 
   it('shows a load failure', async () => {

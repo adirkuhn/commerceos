@@ -21,7 +21,8 @@
     "contacts": "Contacten",
     "sales": "Verkoop",
     "financial": "Financieel",
-    "reportsFinancial": "Financieel"
+    "reportsFinancial": "Financieel",
+    "deliveries": "Bezorging"
   },
   "nav": {
     "assistant": "Assistent",
@@ -35,7 +36,7 @@
     "newsletter": "Nieuwsbrief",
     "orders": "Orders",
     "couriers": "Bezorgers",
-    "deliveries": "Bezorgingen",
+    "deliveries": "Bezorgdagen",
     "packing": "Inpakken",
     "picking": "Orderpicken",
     "procurement": "Inkoop",

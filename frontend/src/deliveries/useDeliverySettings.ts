@@ -3,11 +3,15 @@ import { useCallback, useEffect, useState } from 'react'
 import * as deliveriesApi from './api'
 import type { DeliverySettings } from './types'
 import { apiErrorText } from '../api/apiErrorText'
+import { isModuleOff } from '../modules/moduleOff'
 
 const EMPTY: DeliverySettings = { own_delivery_methods: [], cold_chain_category_ids: [] }
 
 export interface UseDeliverySettings {
   settings: DeliverySettings
+  // False once the backend says the shop has the Deliveries module off:
+  // then no order is an own delivery. True until then.
+  enabled: boolean
   loading: boolean
   error: string | null
   // Saves both lists; rejects on failure so the form can show why.
@@ -20,6 +24,7 @@ export function useDeliverySettings(token: string): UseDeliverySettings {
   const [settings, setSettings] = useState<DeliverySettings>(EMPTY)
   const [loading, setLoading] = useState(Boolean(token))
   const [error, setError] = useState<string | null>(null)
+  const [enabled, setEnabled] = useState(true)
 
   useEffect(() => {
     if (!token) return
@@ -27,8 +32,12 @@ export function useDeliverySettings(token: string): UseDeliverySettings {
     setLoading(true)
     setError(null)
     deliveriesApi.getDeliverySettings(token)
-      .then(result => { if (!cancelled) setSettings(result) })
-      .catch(err => { if (!cancelled) setError(apiErrorText(err) ?? i18next.t('deliveries:settings.loadFailed')) })
+      .then(result => { if (!cancelled) { setSettings(result); setEnabled(true) } })
+      .catch(err => {
+        if (cancelled) return
+        if (isModuleOff(err)) setEnabled(false)
+        else setError(apiErrorText(err) ?? i18next.t('deliveries:settings.loadFailed'))
+      })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
   }, [token])
@@ -37,5 +46,5 @@ export function useDeliverySettings(token: string): UseDeliverySettings {
     setSettings(await deliveriesApi.updateDeliverySettings(token, next))
   }, [token])
 
-  return { settings, loading, error, save }
+  return { settings, enabled, loading, error, save }
 }

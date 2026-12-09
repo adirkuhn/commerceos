@@ -1,21 +1,25 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Snowflake, X } from 'lucide-react'
 import { useDeliverySettings } from './useDeliverySettings'
 import { useCategories } from '../pms/hooks/useCategories'
 import { sortCategoriesHierarchically } from '../pms/categoryTree'
 import { apiErrorText } from '../api/apiErrorText'
+import { useUsedShippingMethods } from '../shipping/methods/useUsedShippingMethods'
+import { ShippingMethodSelect } from '../shipping/methods/ShippingMethodSelect'
+import { methodTitle } from '../shipping/methods/shippingMethods'
 
 // Settings -> Shipping: which shipping methods the shop delivers itself
 // (those orders never get a carrier label) and which categories travel
 // cold (marked on the deliveries page). Owners and admins change it.
+// Shown only while the shop has the Deliveries module on.
 export function OwnDeliverySetting({ token, canEdit }: { token: string; canEdit: boolean }) {
   const { t } = useTranslation('deliveries')
-  const { settings, loading, error: loadError, save } = useDeliverySettings(token)
+  const { settings, enabled, loading, error: loadError, save } = useDeliverySettings(token)
+  const { methods: used } = useUsedShippingMethods(token)
   const { categories } = useCategories(token)
   const [methods, setMethods] = useState<string[]>([])
   const [coldChain, setColdChain] = useState<string[]>([])
-  const [newMethod, setNewMethod] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
@@ -25,11 +29,8 @@ export function OwnDeliverySetting({ token, canEdit }: { token: string; canEdit:
     setColdChain(settings.cold_chain_category_ids)
   }, [settings])
 
-  function addMethod(e: FormEvent) {
-    e.preventDefault()
-    const method = newMethod.trim()
-    if (method && !methods.includes(method)) setMethods([...methods, method])
-    setNewMethod('')
+  function addMethod(method: string) {
+    if (!methods.includes(method)) setMethods([...methods, method])
   }
 
   function toggleCategory(id: string) {
@@ -50,7 +51,7 @@ export function OwnDeliverySetting({ token, canEdit }: { token: string; canEdit:
     }
   }
 
-  if (loading) return null
+  if (loading || !enabled) return null
   return (
     <section className="px-4 py-3 rounded-xl bg-raised border border-line space-y-4 text-xs">
       <div>
@@ -65,26 +66,18 @@ export function OwnDeliverySetting({ token, canEdit }: { token: string; canEdit:
         {methods.length === 0 && <p className="text-ink-4">{t('settings.noMethods')}</p>}
         <ul className="flex flex-wrap gap-1.5">
           {methods.map(m => (
-            <li key={m} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-fill font-mono text-ink">
-              <span>{m}</span>
+            <li key={m} className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-full bg-fill text-ink" title={m}>
+              <span className="font-medium">{methodTitle(used, m)}</span>
+              {methodTitle(used, m) !== m && <span className="font-mono text-2xs text-ink-4">{m}</span>}
               {canEdit && (
-                <button type="button" onClick={() => setMethods(methods.filter(x => x !== m))} aria-label={t('settings.removeMethod', { method: m })} className="text-ink-4 hover:text-ink">
+                <button type="button" onClick={() => setMethods(methods.filter(x => x !== m))} aria-label={t('settings.removeMethod', { method: methodTitle(used, m) })} className="text-ink-4 hover:text-ink">
                   <X size={11} />
                 </button>
               )}
             </li>
           ))}
         </ul>
-        {canEdit && (
-          <form onSubmit={addMethod} className="flex gap-2">
-            <input
-              aria-label={t('settings.methodPlaceholder')} placeholder={t('settings.methodPlaceholder')} value={newMethod}
-              onChange={e => setNewMethod(e.target.value)}
-              className="flex-1 max-w-xs px-2.5 py-1.5 rounded-lg bg-surface border border-line text-ink font-mono"
-            />
-            <button type="submit" className="px-3 py-1.5 rounded-lg border border-line bg-surface font-semibold text-ink-2 hover:bg-hover">{t('settings.addMethod')}</button>
-          </form>
-        )}
+        <ShippingMethodSelect methods={used} taken={methods} onPick={addMethod} label={t('settings.addMethod')} disabled={!canEdit} />
       </div>
 
       <fieldset className="space-y-1.5">

@@ -83,7 +83,7 @@ describe('navGroupsForRole', () => {
 
   it('orders the work groups contacts, sales, warehouse, catalog, buying, financial, marketing', () => {
     const order = navGroupsForRole('customer_owner', allOn).map(g => g.id)
-    expect(order).toEqual(['assistant', 'contacts', 'sales', 'warehouse', 'catalog', 'buying', 'financial', 'marketing', 'insight', 'setup'])
+    expect(order).toEqual(['assistant', 'contacts', 'sales', 'warehouse', 'deliveries', 'catalog', 'buying', 'financial', 'marketing', 'insight', 'setup'])
     const sales = navGroupsForRole('customer_owner', allOn).find(g => g.id === 'sales')
     expect(sales?.items.map(i => i.id)).toEqual(['quotes', 'sales-orders', 'invoices', 'sales-channels'])
   })
@@ -127,7 +127,7 @@ describe('navGroupsForRole', () => {
 
   it('groups daily warehouse work together', () => {
     const warehouse = navGroupsForRole('customer_user').find(g => g.id === 'warehouse')
-    expect(warehouse?.items.map(i => i.id)).toEqual(['picking', 'packing', 'deliveries', 'couriers', 'stock-issues', 'inventory', 'warehouses'])
+    expect(warehouse?.items.map(i => i.id)).toEqual(['picking', 'packing', 'stock-issues', 'inventory', 'warehouses'])
   })
 
   it('highlights the one reports link on every report page', () => {

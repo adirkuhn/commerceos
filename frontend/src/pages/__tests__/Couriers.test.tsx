@@ -13,9 +13,14 @@ vi.mock('../../auth/AuthContext', () => ({
 }))
 vi.mock('../../deliveries/courierApi')
 vi.mock('../../settings/api', () => ({ getTenantSettings: vi.fn() }))
+vi.mock('../../oms/api', () => ({ listUsedShippingMethods: vi.fn() }))
+vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn() }))
 
 import * as api from '../../deliveries/courierApi'
 import * as settingsApi from '../../settings/api'
+import * as omsApi from '../../oms/api'
+import * as bookkeepingApi from '../../bookkeeping/api'
+import type { VatCode } from '../../bookkeeping/types'
 import type { TenantSettings } from '../../settings/types'
 
 const jan: Courier = {
@@ -46,6 +51,14 @@ beforeEach(() => {
   vi.resetAllMocks()
   role = 'customer_owner'
   vi.mocked(settingsApi.getTenantSettings).mockResolvedValue({ default_currency: 'EUR' } as TenantSettings)
+  vi.mocked(omsApi.listUsedShippingMethods).mockResolvedValue([
+    { method: 'cb_frozen_delivery', title: 'Entrega de congelados', orders: 12, last_used_at: '2026-12-05T10:00:00Z' },
+    { method: 'flat_rate', title: 'PostNL', orders: 40, last_used_at: '2026-12-06T10:00:00Z' },
+  ])
+  vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([
+    { kind: 'purchase', active: true, rate_basis_points: 2100 }, { kind: 'purchase', active: true, rate_basis_points: 900 },
+    { kind: 'sales', active: true, rate_basis_points: 600 },
+  ] as VatCode[])
   vi.mocked(api.listCouriers).mockResolvedValue([jan])
   vi.mocked(api.getCourier).mockResolvedValue(jan)
   vi.mocked(api.listCourierPayouts).mockResolvedValue([payout])
@@ -65,27 +78,47 @@ describe('Couriers page', () => {
     expect(screen.getByRole('link', { name: /New courier/ })).toBeInTheDocument()
   })
 
-  it('adds a courier with a rate per shipping method', async () => {
+  it('adds a courier, picking a shipping method by name for its own rate', async () => {
     vi.mocked(api.createCourier).mockResolvedValue({ ...jan, id: 'c-9' })
     const { router } = renderAt(<Couriers />, '/couriers', '/couriers/new')
 
     await waitFor(() => expect(screen.getByLabelText('Currency')).toHaveValue('EUR'))
-    await userEvent.type(screen.getByLabelText('Name'), 'Snel Koeriers')
-    await userEvent.selectOptions(screen.getByLabelText('Who'), 'company')
-    await userEvent.clear(screen.getByLabelText('VAT on their pay (%)'))
-    await userEvent.type(screen.getByLabelText('VAT on their pay (%)'), '21')
-    await userEvent.click(screen.getByRole('button', { name: 'Add a rate' }))
-    await userEvent.type(screen.getByLabelText('Shipping method id'), 'cb_frozen_delivery')
-    const perKm = screen.getAllByLabelText('Per km')
-    await userEvent.clear(perKm[1])
-    await userEvent.type(perKm[1], '0,45')
+    await userEvent.click(screen.getByRole('radio', { name: 'Company' }))
+    await userEvent.type(screen.getByLabelText('Company name'), 'Snel Koeriers')
+    // VAT quick choices come from the shop's purchase VAT codes.
+    expect(screen.queryByRole('button', { name: '6%' })).not.toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: '21%' }))
+    await userEvent.clear(screen.getByLabelText('Per delivery'))
+    await userEvent.type(screen.getByLabelText('Per delivery'), '3')
+    await userEvent.clear(screen.getByLabelText('Per km'))
+    await userEvent.type(screen.getByLabelText('Per km'), '0,40')
+    expect(screen.getByTestId('rate-example')).toHaveTextContent('A 10 km delivery pays €7.00 + €1.47 VAT.')
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Add a shipping method' }))
+    await userEvent.click(screen.getByRole('option', { name: 'Entrega de congelados · cb_frozen_delivery' }))
+    const row = screen.getByTestId('method-rate')
+    expect(row).toHaveTextContent('Entrega de congelados')
+    const perKm = within(row).getByLabelText('Per km for Entrega de congelados')
+    await userEvent.clear(perKm)
+    await userEvent.type(perKm, '0,45')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(api.createCourier).toHaveBeenCalledWith('tok', expect.objectContaining({
       name: 'Snel Koeriers', kind: 'company', currency_code: 'EUR', vat_rate_basis_points: 2100,
-      method_rates: [{ shipping_method: 'cb_frozen_delivery', fixed_minor: 0, per_km_minor: 45 }],
+      default_rate: { fixed_minor: 300, per_km_minor: 40 },
+      method_rates: [{ shipping_method: 'cb_frozen_delivery', fixed_minor: 300, per_km_minor: 45 }],
     })))
     await waitFor(() => expect(router.state.location.pathname).toBe('/couriers/c-9'))
+  })
+
+  it('takes a method no order used yet by its id', async () => {
+    renderAt(<Couriers />, '/couriers', '/couriers/new')
+
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Add a shipping method' }))
+    await userEvent.click(screen.getByRole('option', { name: 'Type a method id' }))
+    await userEvent.type(screen.getByLabelText('Type a method id'), 'new_bike{Enter}')
+
+    expect(screen.getByTestId('method-rate')).toHaveTextContent('new_bike')
   })
 
   it("shows the courier's deliveries, takes km, and marks the chosen ones paid", async () => {

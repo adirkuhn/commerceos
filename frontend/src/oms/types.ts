@@ -360,3 +360,12 @@ export interface SalesOrderLineChange {
   by: string
   at: string
 }
+
+// A shipping method the shop's orders came in with: the channel's method
+// id, the title of its latest order, how many orders used it and when.
+export interface UsedShippingMethod {
+  method: string
+  title: string
+  orders: number
+  last_used_at: string
+}
