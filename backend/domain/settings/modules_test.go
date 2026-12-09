@@ -42,17 +42,18 @@ func turnOffDependants(set settings.ModuleSet, id settings.Module) error {
 
 func TestModuleCatalog_Requirements(t *testing.T) {
 	cases := map[settings.Module][]settings.Module{
-		settings.ModuleContacts:  nil,
-		settings.ModuleCatalog:   nil,
-		settings.ModuleSales:     {settings.ModuleContacts, settings.ModuleCatalog},
-		settings.ModuleInvoices:  {settings.ModuleContacts},
-		settings.ModuleChannels:  {settings.ModuleSales},
-		settings.ModuleWarehouse: {settings.ModuleSales},
-		settings.ModuleBuying:    {settings.ModuleWarehouse, settings.ModuleContacts},
-		settings.ModuleFinancial: {settings.ModuleInvoices},
-		settings.ModuleMarketing: {settings.ModuleSales},
-		settings.ModuleReports:   {settings.ModuleSales},
-		settings.ModuleAssistant: nil,
+		settings.ModuleContacts:   nil,
+		settings.ModuleCatalog:    nil,
+		settings.ModuleSales:      {settings.ModuleContacts, settings.ModuleCatalog},
+		settings.ModuleInvoices:   {settings.ModuleContacts},
+		settings.ModuleChannels:   {settings.ModuleSales},
+		settings.ModuleWarehouse:  {settings.ModuleSales},
+		settings.ModuleBuying:     {settings.ModuleWarehouse, settings.ModuleContacts},
+		settings.ModuleDeliveries: {settings.ModuleWarehouse},
+		settings.ModuleFinancial:  {settings.ModuleInvoices},
+		settings.ModuleMarketing:  {settings.ModuleSales},
+		settings.ModuleReports:    {settings.ModuleSales},
+		settings.ModuleAssistant:  nil,
 	}
 	for id, want := range cases {
 		assert.Equal(t, want, settings.ModuleInfo(id).Requires, id)
@@ -154,4 +155,19 @@ func TestModuleSet_List_InCatalogOrder(t *testing.T) {
 			assert.Equal(t, []settings.Module{settings.ModuleWarehouse, settings.ModuleContacts}, s.Requires)
 		}
 	}
+}
+
+func TestNewModuleSet_DeliveriesStartsOff(t *testing.T) {
+	set := settings.NewModuleSet(nil)
+
+	assert.False(t, set.Enabled(settings.ModuleDeliveries))
+	require.NoError(t, set.Change(settings.ModuleDeliveries, true))
+	assert.True(t, set.Enabled(settings.ModuleDeliveries))
+}
+
+func TestModuleSet_DeliveriesBuildsOnWarehouse(t *testing.T) {
+	set := settings.NewModuleSet(nil)
+	require.NoError(t, set.Change(settings.ModuleDeliveries, true))
+
+	assert.ErrorIs(t, set.Change(settings.ModuleWarehouse, false), settings.ErrModuleInUse)
 }

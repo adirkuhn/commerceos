@@ -10,9 +10,10 @@ import (
 	"gorm.io/gorm"
 
 	genshipping "github.com/adirkuhn/commerceos/api/shipping"
+	appdeliveries "github.com/adirkuhn/commerceos/application/deliveries"
 	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
 	appoms "github.com/adirkuhn/commerceos/application/oms"
-	appdeliveries "github.com/adirkuhn/commerceos/application/deliveries"
+	appsettings "github.com/adirkuhn/commerceos/application/settings"
 	appshipping "github.com/adirkuhn/commerceos/application/shipping"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	shippingDomain "github.com/adirkuhn/commerceos/domain/shipping"
@@ -135,6 +136,9 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret, publicAPIBaseURL st
 	skuRepo := repositories.NewSKURepo(db)
 	recordActivity := appoms.NewRecordSalesOrderActivityUseCase(db, salesOrderRepo, repositories.NewSalesOrderActivityRepo(db), outboxRepo)
 	exportMyParcelOrderUC := appshipping.NewExportMyParcelOrderUseCase(db, connRepo, settingsRepo, fulfilmentOrderRepo, salesOrderRepo, lineItemRepo, myParcelFactory, encryptionSecret, recordActivity, outboxRepo)
+	ownDeliveryCheck := appshipping.NewOwnDeliveryCheck(db, salesOrderRepo,
+		appdeliveries.NewGetSettingsUseCase(db, repositories.NewDeliverySettingsRepo(db)),
+		appsettings.NewModuleGate(db, repositories.NewModuleRepo(db)))
 
 	h := NewHandler(
 		appintegrations.NewConnectMyParcelUseCase(db, connRepo, settingsRepo, outboxRepo, encryptionSecret),
@@ -144,11 +148,11 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret, publicAPIBaseURL st
 		appshipping.NewUpsertCarrierOverrideUseCase(db, overrideRepo, outboxRepo),
 		appshipping.NewOwnDeliveryLabelGuard(
 			appshipping.NewCreateShipmentUseCase(db, connRepo, settingsRepo, overrideRepo, shipmentRepo, carrierFactory, encryptionSecret, recordActivity, tenantSettingsRepo, salesOrderRepo, exportMyParcelOrderUC, lineItemRepo, skuRepo, outboxRepo, addressResolver, labelRepo),
-			db, salesOrderRepo, appdeliveries.NewGetSettingsUseCase(db, repositories.NewDeliverySettingsRepo(db)),
+			ownDeliveryCheck,
 		),
 		appshipping.NewGetShipmentLabelUseCase(db, shipmentRepo, connRepo, settingsRepo, carrierFactory, encryptionSecret, labelRepo),
 		appshipping.NewListShipmentsForOrderUseCase(db, shipmentRepo, overrideRepo),
-		exportMyParcelOrderUC,
+		appshipping.NewOwnDeliveryExportGuard(exportMyParcelOrderUC, ownDeliveryCheck),
 		appshipping.NewListShipmentTrackingEventsUseCase(db, statusEventRepo),
 		appshipping.NewRefreshShipmentTrackingUseCase(db, shipmentRepo, statusEventRepo, connRepo, salesOrderRepo, carrierFactory, encryptionSecret),
 		appshipping.NewLookupAddressUseCase(pdok.NewClient(pdok.Config{})),

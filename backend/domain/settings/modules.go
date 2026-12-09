@@ -23,6 +23,9 @@ const (
 	ModuleAssistant Module = "assistant"
 	ModuleInvoices  Module = "invoices"
 	ModuleFinancial Module = "financial"
+	// ModuleDeliveries is the shop's own deliveries: the day's delivery
+	// list, couriers and what they are paid.
+	ModuleDeliveries Module = "deliveries"
 )
 
 var (
@@ -40,8 +43,8 @@ type ModuleDefinition struct {
 	Requires []Module
 }
 
-// The modules in menu order, with what each builds on. AI, invoices and
-// financial are off until a shop turns them on; the rest start on, as
+// The modules in menu order, with what each builds on. AI, invoices,
+// financial and deliveries are off until a shop turns them on; the rest start on, as
 // every shop had them before modules could be turned off.
 var catalog = []ModuleDefinition{
 	{ID: ModuleContacts, DefaultOn: true},
@@ -51,6 +54,7 @@ var catalog = []ModuleDefinition{
 	{ID: ModuleChannels, DefaultOn: true, Requires: []Module{ModuleSales}},
 	{ID: ModuleWarehouse, DefaultOn: true, Requires: []Module{ModuleSales}},
 	{ID: ModuleBuying, DefaultOn: true, Requires: []Module{ModuleWarehouse, ModuleContacts}},
+	{ID: ModuleDeliveries, Requires: []Module{ModuleWarehouse}},
 	{ID: ModuleFinancial, Requires: []Module{ModuleInvoices}},
 	{ID: ModuleMarketing, DefaultOn: true, Requires: []Module{ModuleSales}},
 	{ID: ModuleReports, DefaultOn: true, Requires: []Module{ModuleSales}},

@@ -909,7 +909,7 @@ func main() {
 	// the other modules' routes. Any authenticated role reads; the use
 	// cases guard what only an owner or admin may change.
 	deliveriesGroup := v1.Group("")
-	deliveriesGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleWarehouse))
+	deliveriesGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleDeliveries))
 	deliveriesGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(deliveriesSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
