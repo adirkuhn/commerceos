@@ -50,11 +50,14 @@ func Roles() []Role {
 }
 
 // The sections ticked when a Dutch shop sets up its chart: what a small
-// shop selling goods and services commonly books to.
+// shop selling goods and services, in a shop and online, commonly books
+// to -- its till and card payments, stock, fittings and their
+// depreciation, staff, interest and bank costs.
 var suggested = map[string][]string{
 	chartscheme.DutchRGS: {
-		"BLimBan", "BVorDeb", "BSchCre", "BSchBep", "BEivKap",
-		"WOmzNoh", "WOmzNod", "WKprInh", "WBedHui", "WBedAut", "WBedKan", "WBedVkk", "WBedAea", "WBedAss", "WBedAlk",
+		"BMvaBei", "BVrdHan", "BLimKas", "BLimBan", "BLimKru", "BVorDeb", "BSchCre", "BSchBep", "BSchOpa", "BSchOvs", "BEivKap",
+		"WOmzNoh", "WOmzNod", "WKprInh", "WPerLes", "WPerSol", "WPerPen", "WAfsAmv", "WAfsRvm",
+		"WBedHui", "WBedAut", "WBedKan", "WBedVkk", "WBedAea", "WBedAss", "WBedAdl", "WBedAlk", "WFbeRlm", "WFbeRls",
 	},
 }
 
@@ -84,7 +87,8 @@ var headingTypes = map[string]Type{
 // TypeOfHeading returns the account type of an RGS heading.
 func TypeOfHeading(code string) Type { return headingTypes[code] }
 
-// Plan returns the accounts a shop starts with: one per role, plus the
+// Plan returns the accounts a shop starts with: one per role (every role
+// of AllRoles for a scheme, the core Roles for an empty chart), plus the
 // basic accounts of each chosen section of scheme. scheme "" is an empty
 // chart, which has no sections. Names of the role accounts in an empty
 // chart follow language; a scheme's accounts keep the scheme's names.
@@ -112,12 +116,16 @@ func Plan(scheme string, sections []string, language string) ([]Account, error) 
 		taken[it.Code] = true
 		out = append(out, Account{Code: it.Reference, Name: it.Name, Type: typeOf(s, it), Taxonomy: it.Code, Role: role})
 	}
-	for _, r := range requiredAccounts {
-		it, ok := s.Item(r.rgs)
-		if !ok {
-			return nil, ErrUnknownSection
+	// A scheme has an account for every role, the stock and fixed asset
+	// ones too: none of the books' uses starts empty.
+	for _, set := range [][]required{requiredAccounts, stockAccounts, assetAccounts} {
+		for _, r := range set {
+			it, ok := s.Item(r.rgs)
+			if !ok {
+				return nil, ErrUnknownSection
+			}
+			add(it, r.role)
 		}
-		add(it, r.role)
 	}
 	for _, code := range sections {
 		sec, ok := s.Item(code)

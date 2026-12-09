@@ -55,7 +55,35 @@ func TestPlan_DutchRGSTakesTheRequiredAccountsFromTheScheme(t *testing.T) {
 	assert.Equal(t, "Handelsdebiteuren nominaal", roles[ledger.RoleDebtors].Name)
 	assert.Equal(t, "BSchBepBoo", roles[ledger.RoleInputVAT].Taxonomy)
 	assert.Equal(t, ledger.LiquidAssets, roles[ledger.RoleBank].Type)
-	assert.Len(t, accounts, len(ledger.Roles()))
+	assert.Len(t, accounts, len(ledger.AllRoles()))
+}
+
+func TestPlan_DutchRGSWithTheSuggestedSectionsLeavesNoUseEmpty(t *testing.T) {
+	accounts, err := ledger.Plan(chartscheme.DutchRGS, ledger.SuggestedSections(chartscheme.DutchRGS), "nl")
+
+	require.NoError(t, err)
+	accounts = withIDs(accounts)
+	roles := byRole(accounts)
+	for _, r := range ledger.AllRoles() {
+		a, ok := roles[r.Role]
+		require.True(t, ok, r.Role)
+		assert.Equal(t, r.Role.ProfitAndLoss(), a.Type.ProfitAndLoss(), "%s on %s %s", r.Role, a.Code, a.Name)
+		assert.NoError(t, ledger.CheckRolePick(accounts, r.Role, a.ID, false), r.Role)
+	}
+	assert.Equal(t, "3001010", roles[ledger.RoleStock].Code)
+	assert.Equal(t, "1210010", roles[ledger.RoleGoodsReceived].Code)
+	assert.Equal(t, "0215010", roles[ledger.RoleFixedAssets].Code)
+	assert.Equal(t, "0215020", roles[ledger.RoleAccumulatedDepreciation].Code)
+	assert.Equal(t, "4102090", roles[ledger.RoleDepreciation].Code)
+	assert.Equal(t, "4106090", roles[ledger.RoleDisposalResult].Code)
+	codes := map[string]bool{}
+	for _, a := range accounts {
+		codes[a.Code] = true
+	}
+	assert.Len(t, codes, len(accounts), "numbers are unique in a chart")
+	for _, code := range []string{"1003020", "1003010", "4210030", "4001010", "8002020"} {
+		assert.True(t, codes[code], "a retail shop's %s is there", code)
+	}
 }
 
 func TestPlan_AddsTheBasicAccountsOfEachChosenSectionOnce(t *testing.T) {
