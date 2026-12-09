@@ -44,6 +44,30 @@ paths:
         '422':
           $ref: '#/components/responses/Error'
 
+  /deliveries/days/{date}:
+    get:
+      operationId: getDeliveryDay
+      summary: One day's own deliveries -- the driver's list and the packing list
+      description: >-
+        Every order with a booked delivery on that day that is still to be
+        delivered (not cancelled, failed or refunded), in driving order: by
+        time range start, then order number. Items in a cold-chain category
+        (or below one) are marked.
+      parameters:
+        - name: date
+          in: path
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryDayResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+
 components:
   responses:
     Error:
@@ -86,6 +110,65 @@ components:
           type: array
           maxItems: 200
           items: { type: string, format: uuid }
+
+    DeliveryDay:
+      type: object
+      required: [date, stops]
+      properties:
+        date: { type: string, format: date }
+        stops:
+          type: array
+          items: { $ref: '#/components/schemas/DeliveryStop' }
+
+    DeliveryStop:
+      type: object
+      required: [sales_order_id, number, status, slot_start, slot_end, recipient, customer_note, has_cold_chain, lines]
+      properties:
+        sales_order_id: { type: string, format: uuid }
+        number: { type: string }
+        status: { type: string, description: The order's status (pending, processing, ...). }
+        slot_start: { type: string, description: '"HH:MM"; empty when no time range was booked.' }
+        slot_end: { type: string }
+        presence_confirmed_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the customer confirmed someone will be home; null when not confirmed -- no one home means no delivery.
+        recipient: { $ref: '#/components/schemas/DeliveryRecipient' }
+        customer_note: { type: string }
+        has_cold_chain: { type: boolean, description: At least one item travels cold. }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/DeliveryStopLine' }
+
+    DeliveryRecipient:
+      type: object
+      required: [name, company, address_1, address_2, postcode, city, country, phone, email]
+      properties:
+        name: { type: string }
+        company: { type: string }
+        address_1: { type: string }
+        address_2: { type: string }
+        postcode: { type: string }
+        city: { type: string }
+        country: { type: string }
+        phone: { type: string, description: The shipping phone, else the billing phone. }
+        email: { type: string }
+
+    DeliveryStopLine:
+      type: object
+      required: [name, sku_code, quantity, cold_chain]
+      properties:
+        name: { type: string }
+        sku_code: { type: string }
+        quantity: { type: integer, format: int64 }
+        cold_chain: { type: boolean }
+
+    DeliveryDayResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/DeliveryDay' }
 
     ErrorResponse:
       type: object

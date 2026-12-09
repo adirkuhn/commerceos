@@ -8,14 +8,43 @@ import (
 	"compress/flate"
 	"encoding/base64"
 	"fmt"
+	"net/http"
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/gin-gonic/gin"
+	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// DeliveryDay defines model for DeliveryDay.
+type DeliveryDay struct {
+	Date  openapi_types.Date `json:"date"`
+	Stops []DeliveryStop     `json:"stops"`
+}
+
+// DeliveryDayResponse defines model for DeliveryDayResponse.
+type DeliveryDayResponse struct {
+	Data DeliveryDay `json:"data"`
+}
+
+// DeliveryRecipient defines model for DeliveryRecipient.
+type DeliveryRecipient struct {
+	Address1 string `json:"address_1"`
+	Address2 string `json:"address_2"`
+	City     string `json:"city"`
+	Company  string `json:"company"`
+	Country  string `json:"country"`
+	Email    string `json:"email"`
+	Name     string `json:"name"`
+
+	// Phone The shipping phone
+	Phone    string `json:"phone"`
+	Postcode string `json:"postcode"`
+}
 
 // DeliverySettings defines model for DeliverySettings.
 type DeliverySettings struct {
@@ -29,6 +58,36 @@ type DeliverySettings struct {
 // DeliverySettingsResponse defines model for DeliverySettingsResponse.
 type DeliverySettingsResponse struct {
 	Data DeliverySettings `json:"data"`
+}
+
+// DeliveryStop defines model for DeliveryStop.
+type DeliveryStop struct {
+	CustomerNote string `json:"customer_note"`
+
+	// HasColdChain At least one item travels cold.
+	HasColdChain bool               `json:"has_cold_chain"`
+	Lines        []DeliveryStopLine `json:"lines"`
+	Number       string             `json:"number"`
+
+	// PresenceConfirmedAt When the customer confirmed someone will be home; null when not confirmed -- no one home means no delivery.
+	PresenceConfirmedAt *time.Time         `json:"presence_confirmed_at,omitempty"`
+	Recipient           DeliveryRecipient  `json:"recipient"`
+	SalesOrderId        openapi_types.UUID `json:"sales_order_id"`
+	SlotEnd             string             `json:"slot_end"`
+
+	// SlotStart "HH:MM"; empty when no time range was booked.
+	SlotStart string `json:"slot_start"`
+
+	// Status The order's status (pending
+	Status string `json:"status"`
+}
+
+// DeliveryStopLine defines model for DeliveryStopLine.
+type DeliveryStopLine struct {
+	ColdChain bool   `json:"cold_chain"`
+	Name      string `json:"name"`
+	Quantity  int64  `json:"quantity"`
+	SkuCode   string `json:"sku_code"`
 }
 
 // ErrorResponse defines model for ErrorResponse.
@@ -54,6 +113,9 @@ type UpdateDeliverySettingsJSONRequestBody = UpdateDeliverySettingsRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetDeliveryDay One day's own deliveries -- the driver's list and the packing list
+	// (GET /deliveries/days/{date})
+	GetDeliveryDay(c *gin.Context, date openapi_types.Date)
 	// GetDeliverySettings The shop's own-delivery settings
 	// (GET /deliveries/settings)
 	GetDeliverySettings(c *gin.Context)
@@ -70,6 +132,31 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(c *gin.Context)
+
+// GetDeliveryDay operation middleware
+func (siw *ServerInterfaceWrapper) GetDeliveryDay(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "date" -------------
+	var date openapi_types.Date
+
+	err = runtime.BindStyledParameterWithOptions("simple", "date", c.Param("date"), &date, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "date", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter date: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetDeliveryDay(c, date)
+}
 
 // GetDeliverySettings operation middleware
 func (siw *ServerInterfaceWrapper) GetDeliverySettings(c *gin.Context) {
@@ -126,6 +213,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 
 	router.GET(options.BaseURL+"/deliveries/settings", wrapper.GetDeliverySettings)
 	router.PUT(options.BaseURL+"/deliveries/settings", wrapper.UpdateDeliverySettings)
+	router.GET(options.BaseURL+"/deliveries/days/:date", wrapper.GetDeliveryDay)
 }
 
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
@@ -133,20 +221,31 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,
