@@ -32,7 +32,16 @@ export interface Column {
 }
 
 const cell = 'px-4 py-1.5'
-const amountCell = `${cell} w-36 text-right whitespace-nowrap tabular-nums`
+const amountCell = `${cell} text-right whitespace-nowrap tabular-nums`
+// The row names stay in view while the amounts scroll under them.
+const nameCell = 'sticky left-0 z-[1] bg-raised'
+
+// Column widths in rem. Every report table of a page uses the same ones,
+// so the debit and credit sides line up; the names take what is left,
+// never less than NAME_MIN, and past that the table scrolls.
+const NAME_MIN = 14
+const AMOUNT_WIDTH = 8
+const PERCENT_WIDTH = 4
 
 // ReportCard is the frame a report sits in, with its note under it.
 export function ReportCard({ children, note }: { children: ReactNode; note?: string }) {
@@ -49,21 +58,33 @@ export function ReportCard({ children, note }: { children: ReactNode; note?: str
 export function ReportTable({ label, columns, tools, children }: { label: string; columns: Column[]; tools?: ReactNode; children: ReactNode }) {
   const { t } = useTranslation('journal')
   const percent = useContext(PercentContext)
+  const minWidth = NAME_MIN + columns.length * (AMOUNT_WIDTH + (percent ? PERCENT_WIDTH : 0))
   return (
-    <table className="w-full text-xs text-ink" aria-label={label}>
+    <div className="overflow-x-auto">
+    <table className="w-full table-fixed text-xs text-ink" style={{ minWidth: `${minWidth}rem` }} aria-label={label}>
+      <colgroup>
+        <col />
+        {columns.map(c => (
+          <Fragment key={c.key}>
+            <col style={{ width: `${AMOUNT_WIDTH}rem` }} />
+            {percent && <col style={{ width: `${PERCENT_WIDTH}rem` }} />}
+          </Fragment>
+        ))}
+      </colgroup>
       <thead className="bg-sunken">
         <tr>
-          <th scope="col" className={`${cell} py-2.5 text-left font-normal whitespace-nowrap`}>{tools}</th>
+          <th scope="col" className={`${cell} sticky left-0 z-[1] bg-sunken py-2.5 text-left font-normal whitespace-nowrap`}>{tools}</th>
           {columns.map(c => (
             <Fragment key={c.key}>
               <th scope="col" className={`${amountCell} py-2.5 font-semibold`}>{c.label}</th>
-              {percent && <th scope="col" className={`${cell} w-16 text-right font-normal text-ink-4`}><abbr title={t('reports.percentOfRevenue')} className="no-underline">%</abbr></th>}
+              {percent && <th scope="col" className={`${cell} text-right font-normal text-ink-4`}><abbr title={t('reports.percentOfRevenue')} className="no-underline">%</abbr></th>}
             </Fragment>
           ))}
         </tr>
       </thead>
       {children}
     </table>
+    </div>
   )
 }
 
@@ -73,7 +94,7 @@ export function Section({ title, span, children }: { title?: string; span: numbe
     <tbody>
       {title && (
         <tr>
-          <th scope="rowgroup" colSpan={span} className={`${cell} pt-6 text-left font-semibold`}>{title}</th>
+          <th scope="rowgroup" colSpan={span} className={`${cell} pt-6 text-left font-semibold`}><span className="sticky left-4">{title}</span></th>
         </tr>
       )}
       {children}
@@ -99,7 +120,7 @@ export function Amounts({ values, onOpen }: { values: number[]; onOpen?: (column
               ? <button type="button" className="text-accent hover:underline tabular-nums" onClick={() => onOpen(i)}>{amount(v)}</button>
               : amount(v)}
           </td>
-          {revenue && <td className={`${cell} w-16 text-right text-ink-4 whitespace-nowrap`}>{share(v, i)}</td>}
+          {revenue && <td className={`${cell} text-right text-ink-4 whitespace-nowrap`}>{share(v, i)}</td>}
         </Fragment>
       ))}
     </>
@@ -110,7 +131,7 @@ export function Amounts({ values, onOpen }: { values: number[]; onOpen?: (column
 export function TotalRow({ label, values, grand = false, testId }: { label: ReactNode; values: number[]; grand?: boolean; testId?: string }) {
   return (
     <tr className={clsx(grand ? 'font-semibold [&>*]:pt-6' : '[&>*]:border-t [&>*]:border-line')} data-testid={testId}>
-      <th scope="row" className={`${cell} text-left font-normal`}>{label}</th>
+      <th scope="row" className={`${cell} ${nameCell} text-left font-normal truncate`}>{label}</th>
       <Amounts values={values} />
     </tr>
   )
@@ -231,18 +252,18 @@ export function CategoryRows({ nodes, depth = 0 }: { nodes: TreeNode[]; depth?: 
         return (
           <Fragment key={n.key}>
             <tr className="hover:bg-hover/40">
-              <th scope="row" className={clsx(cell, indent[Math.min(depth, 3)], 'text-left font-normal')}>
-                <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
+              <th scope="row" className={clsx(cell, nameCell, indent[Math.min(depth, 3)], 'text-left font-normal')}>
+                <span className="flex min-w-0 items-baseline gap-1.5">
                   {n.children.length > 0 && (
                     <button type="button" aria-expanded={open} aria-label={t(open ? 'reports.collapse' : 'reports.expand', { name: n.name })}
-                      onClick={() => toggle(n.key)} className="-ml-6 grid h-5 w-5 place-items-center self-center rounded text-ink-4 hover:bg-hover hover:text-ink">
+                      onClick={() => toggle(n.key)} className="-ml-6 grid h-5 w-5 shrink-0 place-items-center self-center rounded text-ink-4 hover:bg-hover hover:text-ink">
                       <ChevronDown size={13} className={clsx('transition-transform', !open && '-rotate-90')} />
                     </button>
                   )}
                   {n.open
-                    ? <button type="button" onClick={() => n.open?.()} className="text-left text-accent hover:underline">{n.name}</button>
-                    : <span>{n.name}</span>}
-                  {n.code && <span className="text-2xs text-ink-4">{n.code}</span>}
+                    ? <button type="button" title={n.name} onClick={() => n.open?.()} className="min-w-0 truncate text-left text-accent hover:underline">{n.name}</button>
+                    : <span title={n.name} className="min-w-0 truncate">{n.name}</span>}
+                  {n.code && <span className="shrink-0 text-2xs text-ink-4">{n.code}</span>}
                 </span>
               </th>
               <Amounts values={n.values} onOpen={n.children.length > 0 || !n.open ? undefined : i => n.open?.(i)} />
