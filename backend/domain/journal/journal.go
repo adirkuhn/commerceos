@@ -342,6 +342,9 @@ type AccountLedger struct {
 	Total        int
 }
 
+// Span is a period of days, From through To.
+type Span struct{ From, To time.Time }
+
 // Balance is one account's line in a trial balance.
 type Balance struct {
 	AccountID    string

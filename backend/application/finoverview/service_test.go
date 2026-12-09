@@ -89,8 +89,8 @@ func (r *reports) Ageing(_ context.Context, side appstatements.Side, date time.T
 	}}}}, nil
 }
 
-func (r *reports) ProfitAndLoss(_ context.Context, rg statements.Range, cmp *statements.Range) (statements.ProfitAndLoss, error) {
-	r.plRanges = []statements.Range{rg, *cmp}
+func (r *reports) ProfitAndLoss(_ context.Context, ranges []statements.Range) (statements.ProfitAndLoss, error) {
+	r.plRanges = ranges
 	return statements.ProfitAndLoss{Ranges: r.plRanges, Result: []int64{40000, 30000}, Sections: []statements.Section{
 		{Type: ledger.Revenue, Totals: []int64{90000, 70000}},
 		{Type: ledger.Expenses, Totals: []int64{50000, 40000}},

@@ -564,3 +564,113 @@ func (r *JournalRepo) Between(ctx context.Context, from, to time.Time) ([]journa
 	}
 	return r.withLines(tx, rows)
 }
+
+// BalancesOn is each date's balance per account -- every line up to and
+// including the date -- one column per date in the order given, read in
+// one pass over the journal. A column lists the accounts with a balance
+// on its date, in chart order, the balance on its side (debit or credit).
+func (r *JournalRepo) BalancesOn(ctx context.Context, dates []time.Time) ([][]journal.Balance, error) {
+	if len(dates) == 0 {
+		return nil, nil
+	}
+	last := dates[0]
+	sums := make([]string, len(dates))
+	args := make([]any, 0, len(dates)+1)
+	for i, d := range dates {
+		if d.After(last) {
+			last = d
+		}
+		sums[i] = fmt.Sprintf("COALESCE(SUM(l.amount_minor) FILTER (WHERE e.entry_date <= ?), 0) AS c%d", i)
+		args = append(args, d)
+	}
+	args = append(args, last)
+	q := `WITH s AS (
+			SELECT l.ledger_account_id AS id, ` + strings.Join(sums, ", ") + `
+			FROM journal_lines l
+			JOIN journal_entries e ON e.id = l.entry_id
+			WHERE e.entry_date <= ?
+			GROUP BY l.ledger_account_id)
+		SELECT a.id, a.code, a.name, a.type, s.*
+		FROM s JOIN ledger_accounts a ON a.id = s.id
+		ORDER BY a.position, a.code`
+	return r.columns(ctx, "journalRepo.BalancesOn", q, args, len(dates))
+}
+
+// MovementsIn is each span's movements per account -- the debits less
+// the credits dated within it, a financial year's closing entry left
+// out -- one column per span in the order given, read in one pass over
+// the journal. A column lists the accounts that moved, the net on its
+// side (debit or credit).
+func (r *JournalRepo) MovementsIn(ctx context.Context, spans []journal.Span) ([][]journal.Balance, error) {
+	if len(spans) == 0 {
+		return nil, nil
+	}
+	first, last := spans[0].From, spans[0].To
+	sums := make([]string, len(spans))
+	args := make([]any, 0, 2*len(spans)+2)
+	for i, sp := range spans {
+		if sp.From.Before(first) {
+			first = sp.From
+		}
+		if sp.To.After(last) {
+			last = sp.To
+		}
+		sums[i] = fmt.Sprintf("COALESCE(SUM(l.amount_minor) FILTER (WHERE e.entry_date BETWEEN ? AND ?), 0) AS c%d", i)
+		args = append(args, sp.From, sp.To)
+	}
+	args = append(args, first, last)
+	q := `WITH s AS (
+			SELECT l.ledger_account_id AS id, ` + strings.Join(sums, ", ") + `
+			FROM journal_lines l
+			JOIN journal_entries e ON e.id = l.entry_id
+			WHERE e.entry_date BETWEEN ? AND ?
+				AND e.kind <> 'closing'
+				AND NOT EXISTS (SELECT 1 FROM journal_entries c WHERE c.id = e.reverses_entry_id AND c.kind = 'closing')
+			GROUP BY l.ledger_account_id)
+		SELECT a.id, a.code, a.name, a.type, s.*
+		FROM s JOIN ledger_accounts a ON a.id = s.id
+		ORDER BY a.position, a.code`
+	return r.columns(ctx, "journalRepo.MovementsIn", q, args, len(spans))
+}
+
+// columns runs a query whose rows are an account (id, code, name, type),
+// its id again and n amounts, and turns them into n columns of balances.
+func (r *JournalRepo) columns(ctx context.Context, op, q string, args []any, n int) ([][]journal.Balance, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := tx.Raw(q, args...).Rows()
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", op, err)
+	}
+	defer rows.Close()
+	out := make([][]journal.Balance, n)
+	amounts := make([]int64, n)
+	for rows.Next() {
+		var id, code, name, typ, again string
+		dest := []any{&id, &code, &name, &typ, &again}
+		for i := range amounts {
+			dest = append(dest, &amounts[i])
+		}
+		if err := rows.Scan(dest...); err != nil {
+			return nil, fmt.Errorf("%s: %w", op, err)
+		}
+		for i, v := range amounts {
+			if v == 0 {
+				continue
+			}
+			b := journal.Balance{AccountID: id, Code: code, Name: name, Type: typ}
+			if v > 0 {
+				b.DebitMinor = v
+			} else {
+				b.CreditMinor = -v
+			}
+			out[i] = append(out[i], b)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("%s: %w", op, err)
+	}
+	return out, nil
+}
