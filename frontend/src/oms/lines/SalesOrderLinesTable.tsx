@@ -4,7 +4,7 @@ import { Money } from '../../format/amountVisibility'
 import { LineChangeNotes } from '../lineChanges/LineChangeNotes'
 import { SoldExpiryNote } from '../SoldExpiryNote'
 import type { SalesOrderLineChange, SalesOrderLineItem } from '../types'
-import { lineMoney } from './lineMoney'
+import { lineMoney, linesIncludeTax } from './lineMoney'
 
 interface SalesOrderLinesTableProps {
   lines: SalesOrderLineItem[]
@@ -21,11 +21,13 @@ export function lineRate(exclTax: number, tax: number): number | null {
 }
 
 // The order's lines as on its confirmation: what was sold, quantity, unit
-// price and amount without VAT, and the VAT rate -- with what picking and
-// packing changed under each line.
+// price and amount, and the VAT rate -- with what picking and packing
+// changed under each line. Prices show as the order was entered: with VAT
+// when its prices include VAT, else without.
 export function SalesOrderLinesTable({ lines, changesByLine, currency }: SalesOrderLinesTableProps) {
   const { t, i18n } = useTranslation(['orders', 'common', 'documents'])
   const th = 'text-right pb-2 pl-2 text-2xs font-semibold text-ink'
+  const inclusive = linesIncludeTax(lines)
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
@@ -33,15 +35,16 @@ export function SalesOrderLinesTable({ lines, changesByLine, currency }: SalesOr
           <tr className="border-b-2 border-ink">
             <th className="text-left pb-2 text-2xs font-semibold text-ink">{t('detail.description')}</th>
             <th className={th}>{t('detail.qty')}</th>
-            <th className={th}>{t('detail.unitPrice')}</th>
+            <th className={th}>{t(inclusive ? 'detail.unitPriceInclVat' : 'detail.unitPrice')}</th>
             <th className={th}>{t('detail.vat')}</th>
-            <th className={th}>{t('detail.amount')}</th>
+            <th className={th}>{t(inclusive ? 'detail.amountInclVat' : 'detail.amount')}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-line/60">
           {lines.map(li => {
             const money = lineMoney(li)
             const rate = lineRate(money.exclTax, money.tax)
+            const amount = inclusive ? money.inclTax : money.exclTax
             return (
               <tr key={li.id}>
                 <td className="py-2">
@@ -56,10 +59,10 @@ export function SalesOrderLinesTable({ lines, changesByLine, currency }: SalesOr
                 </td>
                 <td className="py-2 pl-2 text-right tabular-nums text-ink-2 align-top">{li.quantity}</td>
                 <td className="py-2 pl-2 text-right tabular-nums text-ink-2 align-top">
-                  <Money minor={li.quantity > 0 ? Math.round(money.exclTax / li.quantity) : 0} currency={currency} />
+                  <Money minor={li.quantity > 0 ? Math.round(amount / li.quantity) : 0} currency={currency} />
                 </td>
                 <td className="py-2 pl-2 text-right tabular-nums text-ink-3 align-top">{rate === null ? '—' : formatRate(rate, i18n.language)}</td>
-                <td className="py-2 pl-2 text-right tabular-nums text-ink align-top"><Money minor={money.exclTax} currency={currency} /></td>
+                <td className="py-2 pl-2 text-right tabular-nums text-ink align-top"><Money minor={amount} currency={currency} /></td>
               </tr>
             )
           })}

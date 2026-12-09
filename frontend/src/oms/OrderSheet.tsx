@@ -7,6 +7,7 @@ import { MetaRow, Sheet, SheetCaption, SheetHead, SheetTotals, TotalRow } from '
 import { channelLabel } from '../dashboard/widgets'
 import { PaymentStatusBadge } from './PaymentStatusBadge'
 import { SalesOrderLinesTable } from './lines/SalesOrderLinesTable'
+import { linesIncludeTax } from './lines/lineMoney'
 import { addressesEqual } from './salesOrderDisplay'
 import type { SalesOrder, SalesOrderLineChange, SalesOrderLineItem } from './types'
 import { OrderAddress, OrderBillTo } from './OrderBillTo'
@@ -30,6 +31,9 @@ export function OrderSheet({ token, order, lines, changesByLine, onChangeCustome
   const currency = order.currency_code
   const shipElsewhere = !!order.shipping && !addressesEqual(order.billing, order.shipping)
   const title = `${t('documents:kind.order')} ${order.number}`
+  // An order entered with prices including VAT totals that way too: the
+  // total with VAT, then the VAT in it.
+  const inclusive = linesIncludeTax(lines)
 
   return (
     <Sheet label={t('documents:kind.order')}>
@@ -64,8 +68,9 @@ export function OrderSheet({ token, order, lines, changesByLine, onChangeCustome
         {(order.fee_total_minor_units ?? 0) > 0 && (
           <TotalRow label={order.fee_label || t('form.feeLabel')}><Money minor={order.fee_total_minor_units ?? 0} currency={currency} /></TotalRow>
         )}
-        <TotalRow label={t('detail.vat')}><Money minor={order.tax_total_minor_units} currency={currency} /></TotalRow>
-        <TotalRow label={t('common:fields.total')} grand testId="order-total"><Money minor={order.total_minor_units} currency={currency} /></TotalRow>
+        {!inclusive && <TotalRow label={t('detail.vat')} testId="order-vat"><Money minor={order.tax_total_minor_units} currency={currency} /></TotalRow>}
+        <TotalRow label={t(inclusive ? 'detail.totalInclVat' : 'common:fields.total')} grand testId="order-total"><Money minor={order.total_minor_units} currency={currency} /></TotalRow>
+        {inclusive && <TotalRow label={t('detail.ofWhichVat')} testId="order-vat"><Money minor={order.tax_total_minor_units} currency={currency} /></TotalRow>}
       </SheetTotals>
       {order.customer_note && <p className="text-sm text-ink-2 whitespace-pre-line border-t border-line pt-4">{order.customer_note}</p>}
     </Sheet>

@@ -16,3 +16,9 @@ export function lineMoney(li: SalesOrderLineItem): LineMoney {
   const inclTax = li.total_incl_tax_minor_units ?? exclTax + tax
   return { exclTax, tax, inclTax, unitInclTax: li.quantity > 0 ? Math.round(inclTax / li.quantity) : 0 }
 }
+
+// Whether the order was entered with prices including VAT, read the way
+// its PDF reads it: from its first line. Woo and Bol lines carry VAT on top.
+export function linesIncludeTax(lines: SalesOrderLineItem[]): boolean {
+  return lines[0]?.total_includes_tax ?? false
+}
