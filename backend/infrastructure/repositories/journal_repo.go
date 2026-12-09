@@ -633,6 +633,64 @@ func (r *JournalRepo) MovementsIn(ctx context.Context, spans []journal.Span) ([]
 	return r.columns(ctx, "journalRepo.MovementsIn", q, args, len(spans))
 }
 
+// ResultsByYear is what the profit-and-loss accounts add up to per
+// financial year -- a calendar year where none is set up -- up to and
+// including each date, one amount per date in the order given, debit
+// positive, read in one pass. A closed year's closing entry is counted,
+// so a closed year comes back as zero.
+func (r *JournalRepo) ResultsByYear(ctx context.Context, dates []time.Time) ([]journal.YearResult, error) {
+	if len(dates) == 0 {
+		return nil, nil
+	}
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	last := dates[0]
+	sums := make([]string, len(dates))
+	args := make([]any, 0, len(dates)+2)
+	for i, d := range dates {
+		if d.After(last) {
+			last = d
+		}
+		sums[i] = fmt.Sprintf("COALESCE(SUM(l.amount_minor) FILTER (WHERE e.entry_date <= ?), 0) AS c%d", i)
+		args = append(args, d)
+	}
+	args = append(args, plTypes(), last)
+	q := `SELECT COALESCE(y.start_date, date_trunc('year', e.entry_date)::date) AS ys,
+			COALESCE(y.end_date, (date_trunc('year', e.entry_date) + interval '1 year - 1 day')::date) AS ye,
+			` + strings.Join(sums, ", ") + `
+		FROM journal_lines l
+		JOIN journal_entries e ON e.id = l.entry_id
+		JOIN ledger_accounts a ON a.id = l.ledger_account_id
+		LEFT JOIN financial_years y ON e.entry_date BETWEEN y.start_date AND y.end_date
+		WHERE a.type IN ? AND e.entry_date <= ?
+		GROUP BY 1, 2
+		ORDER BY 1`
+	rows, err := tx.Raw(q, args...).Rows()
+	if err != nil {
+		return nil, fmt.Errorf("journalRepo.ResultsByYear: %w", err)
+	}
+	defer rows.Close()
+	var out []journal.YearResult
+	for rows.Next() {
+		y := journal.YearResult{Amounts: make([]int64, len(dates))}
+		dest := []any{&y.Start, &y.End}
+		for i := range y.Amounts {
+			dest = append(dest, &y.Amounts[i])
+		}
+		if err := rows.Scan(dest...); err != nil {
+			return nil, fmt.Errorf("journalRepo.ResultsByYear: %w", err)
+		}
+		y.Start, y.End = y.Start.UTC(), y.End.UTC()
+		out = append(out, y)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("journalRepo.ResultsByYear: %w", err)
+	}
+	return out, nil
+}
+
 // columns runs a query whose rows are an account (id, code, name, type),
 // its id again and n amounts, and turns them into n columns of balances.
 func (r *JournalRepo) columns(ctx context.Context, op, q string, args []any, n int) ([][]journal.Balance, error) {

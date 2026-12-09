@@ -120,7 +120,7 @@ func toSections(in []statements.Section) []genstatements.StatementSection {
 		for j, g := range s.Groups {
 			rows := make([]genstatements.StatementRow, len(g.Rows))
 			for k, r := range g.Rows {
-				rows[k] = genstatements.StatementRow{AccountId: uuid(r.AccountID), Code: r.Code, Name: r.Name, Amounts: amounts(r.Amounts)}
+				rows[k] = genstatements.StatementRow{AccountId: uuid(r.AccountID), Code: r.Code, Name: r.Name, Taxonomy: r.Taxonomy, Amounts: amounts(r.Amounts)}
 			}
 			gs[j] = genstatements.StatementGroup{HeadingCode: g.Heading.Code, HeadingName: g.Heading.Name, Rows: rows, Totals: amounts(g.Totals)}
 		}
@@ -130,8 +130,12 @@ func toSections(in []statements.Section) []genstatements.StatementSection {
 }
 
 func toBalanceSheet(b statements.BalanceSheet) genstatements.BalanceSheet {
+	years := make([]genstatements.OpenYear, len(b.OpenYears))
+	for i, y := range b.OpenYears {
+		years[i] = genstatements.OpenYear{Year: y.Label, From: date(y.Start), To: date(y.End), Amounts: amounts(y.Amounts)}
+	}
 	return genstatements.BalanceSheet{Dates: dates(b.Dates), Assets: toSections(b.Assets), Liabilities: toSections(b.Liabilities),
-		Result: amounts(b.Result), TotalAssets: amounts(b.TotalAssets), TotalLiabilities: amounts(b.TotalLiabilities), Balanced: b.Balanced()}
+		Result: amounts(b.Result), OpenYears: years, TotalAssets: amounts(b.TotalAssets), TotalLiabilities: amounts(b.TotalLiabilities), Balanced: b.Balanced()}
 }
 
 func toProfitAndLoss(p statements.ProfitAndLoss) genstatements.ProfitAndLoss {

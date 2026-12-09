@@ -405,17 +405,30 @@ func TestJournal_StatementColumnsFastAtVolume(t *testing.T) {
 	spans = append(spans, journal.Span{From: jday(1, 1), To: jday(12, 31)}, journal.Span{From: jday(1, 1).AddDate(-1, 0, 0), To: jday(12, 31).AddDate(-1, 0, 0)})
 
 	var cols, mv [][]journal.Balance
+	var years []journal.YearResult
 	start := time.Now()
 	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
 		var err error
 		if cols, err = repo.BalancesOn(ctx, dates); err != nil {
 			return err
 		}
-		mv, err = repo.MovementsIn(ctx, spans)
+		if mv, err = repo.MovementsIn(ctx, spans); err != nil {
+			return err
+		}
+		years, err = repo.ResultsByYear(ctx, dates)
 		return err
 	}))
 	elapsed := time.Since(start)
-	assert.Less(t, elapsed, 1500*time.Millisecond, "24 balance sheet and 26 profit and loss columns over %d entries", n)
+	assert.Less(t, elapsed, 1500*time.Millisecond, "24 balance sheet and 26 profit and loss columns, and the result per year, over %d entries", n)
+	var split int64
+	for _, y := range years {
+		split += y.Amounts[0]
+	}
+	for _, b := range cols[0] {
+		if b.AccountID == c.sales {
+			assert.Equal(t, b.ClosingMinor(), split, "the years add up to the result on the date")
+		}
+	}
 
 	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
 		for _, i := range []int{0, 7, 23} {

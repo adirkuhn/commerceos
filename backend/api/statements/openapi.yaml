@@ -421,11 +421,12 @@ components:
 
     StatementRow:
       type: object
-      required: [account_id, code, name, amounts]
+      required: [account_id, code, name, taxonomy, amounts]
       properties:
         account_id: { type: string, format: uuid }
         code: { type: string }
         name: { type: string }
+        taxonomy: { type: string, description: the account's code in the chart scheme (RGS); empty without one }
         amounts: { type: array, description: one per column, items: { type: integer, format: int64 } }
 
     StatementGroup:
@@ -447,15 +448,28 @@ components:
 
     BalanceSheet:
       type: object
-      required: [dates, assets, liabilities, result, total_assets, total_liabilities, balanced]
+      required: [dates, assets, liabilities, result, open_years, total_assets, total_liabilities, balanced]
       properties:
         dates: { type: array, items: { type: string, format: date } }
         assets: { type: array, description: debit balances as positive, items: { $ref: '#/components/schemas/StatementSection' } }
         liabilities: { type: array, description: equity and liabilities, credit balances as positive, items: { $ref: '#/components/schemas/StatementSection' } }
         result: { type: array, description: the profit not yet closed into equity, items: { type: integer, format: int64 } }
+        open_years:
+          type: array
+          description: the result per financial year not closed yet, newest first; together they make result
+          items: { $ref: '#/components/schemas/OpenYear' }
         total_assets: { type: array, items: { type: integer, format: int64 } }
         total_liabilities: { type: array, description: equity, liabilities and result, items: { type: integer, format: int64 } }
         balanced: { type: boolean }
+
+    OpenYear:
+      type: object
+      required: [year, from, to, amounts]
+      properties:
+        year: { type: string, description: '"2026", or "2025/2026" for a year across two calendar years' }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        amounts: { type: array, description: one per column, a profit as positive, items: { type: integer, format: int64 } }
 
     BalanceSheetResponse:
       type: object

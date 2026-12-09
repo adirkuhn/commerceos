@@ -57,6 +57,13 @@ type fakeJournal struct {
 	entries   []journal.Entry
 	onCalls   int
 	inCalls   int
+	years     []journal.YearResult
+	yearDates []time.Time
+}
+
+func (f *fakeJournal) ResultsByYear(_ context.Context, dates []time.Time) ([]journal.YearResult, error) {
+	f.yearDates = dates
+	return f.years, nil
 }
 
 func (f *fakeJournal) TrialBalance(_ context.Context, from, to, ys *time.Time) ([]journal.Balance, error) {
@@ -192,6 +199,19 @@ func TestBalanceSheet_readsEveryLineUpToEachDate(t *testing.T) {
 	assert.True(t, bs.Balanced())
 	assert.Equal(t, "BLim", bs.Assets[0].Groups[0].Heading.Code, "grouped under the chart scheme's heading")
 	assert.Equal(t, "Liquide middelen", bs.Assets[0].Groups[0].Heading.Name)
+}
+
+func TestBalanceSheet_splitsTheResultPerOpenYear(t *testing.T) {
+	svc, b := newService(t, appstatements.Deps{})
+	b.j.balances[day(6, 30)] = []journal.Balance{{AccountID: "bank", DebitMinor: 500}, {AccountID: "sales", CreditMinor: 500}}
+	b.j.years = []journal.YearResult{{Start: day(1, 1), End: day(12, 31), Amounts: []int64{-500}}}
+
+	bs, err := svc.BalanceSheet(shopCtx(), []time.Time{day(6, 30)})
+	require.NoError(t, err)
+	assert.Equal(t, []time.Time{day(6, 30)}, b.j.yearDates, "the years on the same dates")
+	require.Len(t, bs.OpenYears, 1)
+	assert.Equal(t, "2026", bs.OpenYears[0].Label)
+	assert.Equal(t, bs.Result, bs.OpenYears[0].Amounts)
 }
 
 func TestBalanceSheet_withoutSchemeHasNoHeadings(t *testing.T) {

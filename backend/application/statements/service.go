@@ -53,6 +53,9 @@ type Journal interface {
 	// BalancesOn and MovementsIn read every column of a statement in
 	// one pass: a column per date, or per span.
 	BalancesOn(ctx context.Context, dates []time.Time) ([][]journal.Balance, error)
+	// ResultsByYear is the result per financial year up to each date,
+	// for the result not closed yet per year.
+	ResultsByYear(ctx context.Context, dates []time.Time) ([]journal.YearResult, error)
 	MovementsIn(ctx context.Context, spans []journal.Span) ([][]journal.Balance, error)
 	Between(ctx context.Context, from, to time.Time) ([]journal.Entry, error)
 }
@@ -164,7 +167,12 @@ func (s *Service) BalanceSheet(ctx context.Context, dates []time.Time) (statemen
 		if err != nil {
 			return err
 		}
+		years, err := s.d.Journal.ResultsByYear(ctx, dates)
+		if err != nil {
+			return err
+		}
 		out = statements.NewBalanceSheet(dates, accounts, h, cols...)
+		out.SplitResult(years)
 		return nil
 	})
 	return out, err

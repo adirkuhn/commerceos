@@ -387,3 +387,12 @@ type Reader interface {
 	// the result account instead.
 	TrialBalance(ctx context.Context, from, to, yearStart *time.Time) ([]Balance, error)
 }
+
+// YearResult is what the profit-and-loss accounts add up to in one
+// financial year (a calendar year where none is set up), up to each of a
+// report's dates, debit positive. A closed year's closing entry brings it
+// back to zero.
+type YearResult struct {
+	Start, End time.Time
+	Amounts    []int64
+}

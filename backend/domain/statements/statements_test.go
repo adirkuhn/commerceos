@@ -57,6 +57,7 @@ func TestBalanceSheet_balancesWithTheResult(t *testing.T) {
 	require.Len(t, bs.Assets[1].Groups, 1)
 	assert.Equal(t, "BLim", bs.Assets[1].Groups[0].Heading.Code)
 	assert.Equal(t, []int64{1215}, bs.Assets[1].Groups[0].Rows[0].Amounts)
+	assert.Equal(t, "BLimBan", bs.Assets[1].Groups[0].Rows[0].Taxonomy, "the scheme code, to sort by")
 
 	require.Len(t, bs.Liabilities, 2)
 	assert.Equal(t, ledger.Equity, bs.Liabilities[0].Type)

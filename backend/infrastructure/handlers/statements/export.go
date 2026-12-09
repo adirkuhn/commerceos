@@ -173,6 +173,10 @@ func balanceSheetReport(b statements.BalanceSheet, lang string) report {
 	r.lines = append(r.lines, line{label: l["liabilities"], kind: "heading"})
 	r.lines = append(r.lines, sectionLines(l, b.Liabilities)...)
 	r.lines = append(r.lines, line{label: l["result"], amounts: b.Result, kind: "total"})
+	// The result per year not closed yet, under the result it makes up.
+	for _, y := range b.OpenYears {
+		r.lines = append(r.lines, line{label: y.Label, amounts: y.Amounts})
+	}
 	r.lines = append(r.lines, line{label: l["totalLiabilities"], amounts: b.TotalLiabilities, kind: "grand"})
 	return r
 }

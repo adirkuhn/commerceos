@@ -61,7 +61,8 @@ func (f *fake) BalanceSheet(_ context.Context, dates []time.Time) (statements.Ba
 		v[i] = 1000
 	}
 	return statements.BalanceSheet{Dates: dates, Assets: []statements.Section{section(ledger.LiquidAssets, n, 1000)},
-		Liabilities: []statements.Section{section(ledger.Equity, n, 1000)}, Result: z, TotalAssets: v, TotalLiabilities: v}, f.err
+		Liabilities: []statements.Section{section(ledger.Equity, n, 1000)}, Result: z, TotalAssets: v, TotalLiabilities: v,
+		OpenYears: []statements.OpenYear{{Label: "2025/2026", Start: time.Date(2025, 7, 1, 0, 0, 0, 0, time.UTC), End: day(6, 30), Amounts: z}}}, f.err
 }
 
 func (f *fake) ProfitAndLoss(_ context.Context, ranges []statements.Range) (statements.ProfitAndLoss, error) {
@@ -144,6 +145,10 @@ func TestGetBalanceSheet_aColumnPerDate(t *testing.T) {
 	assert.True(t, resp.Data.Balanced)
 	assert.Equal(t, "Liquide middelen", resp.Data.Assets[0].Groups[0].HeadingName)
 	assert.Equal(t, []int64{1000, 1000}, resp.Data.Assets[0].Groups[0].Rows[0].Amounts)
+	require.Len(t, resp.Data.OpenYears, 1, "the result per year not closed")
+	assert.Equal(t, "2025/2026", resp.Data.OpenYears[0].Year)
+	assert.Equal(t, "2025-07-01", resp.Data.OpenYears[0].From.String())
+	assert.Len(t, resp.Data.OpenYears[0].Amounts, 2)
 }
 
 func TestGetProfitAndLoss_aColumnPerPeriod(t *testing.T) {
@@ -241,6 +246,7 @@ func TestExports_pdfAndCSVInTheChosenLanguage(t *testing.T) {
 	assert.Contains(t, body, "Balance sheet")
 	assert.Contains(t, body, "Cash and bank")
 	assert.Contains(t, body, "1100,Bank,10.00")
+	assert.Contains(t, body, ",2025/2026,0.00", "the result per year not closed")
 	assert.Contains(t, w.Header().Get("Content-Disposition"), "balance-sheet-2026-06-30.csv")
 
 	w = do(t, &fake{}, "/api/v1/ageing/export?side=debtors&date=2026-06-30&format=csv")
