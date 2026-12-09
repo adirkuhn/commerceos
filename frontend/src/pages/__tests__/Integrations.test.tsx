@@ -470,7 +470,7 @@ describe('Connect WhatsApp/Stripe/Revolut', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Connect' }))
 
     await waitFor(() => expect(integrationsApi.connectStripe).toHaveBeenCalledWith('test-token', 'sk_test_secret', 'pk_test_publishable'))
-    expect(screen.queryByLabelText('Secret key')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByLabelText('Secret key')).not.toBeInTheDocument())
     expect(await screen.findByText(/tenant-1\/stripe/)).toBeInTheDocument()
   })
 
@@ -507,7 +507,7 @@ describe('Connect WhatsApp/Stripe/Revolut', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Connect' }))
 
     await waitFor(() => expect(integrationsApi.connectRevolut).toHaveBeenCalledWith('test-token', 'revolut-secret'))
-    expect(screen.queryByLabelText(/merchant api secret key/i)).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByLabelText(/merchant api secret key/i)).not.toBeInTheDocument())
     expect(await screen.findByText(/tenant-1\/revolut/)).toBeInTheDocument()
   })
 
@@ -557,8 +557,8 @@ describe('Connect WhatsApp/Stripe/Revolut', () => {
     await waitFor(() => expect(integrationsApi.connectEmail).toHaveBeenCalledWith('test-token', {
       host: 'smtp.mystore.com', port: '587', username: '', password: '', from: 'orders@mystore.com',
     }))
-    expect(screen.queryByLabelText('SMTP host')).not.toBeInTheDocument()
-    expect(integrationsApi.listConnections).toHaveBeenCalledTimes(2) // initial load + refresh after connect
+    await waitFor(() => expect(screen.queryByLabelText('SMTP host')).not.toBeInTheDocument())
+    await waitFor(() => expect(integrationsApi.listConnections).toHaveBeenCalledTimes(2)) // initial load + refresh after connect
   })
 
   it('connecting PostNL submits the account and closes the modal', async () => {
@@ -576,8 +576,8 @@ describe('Connect WhatsApp/Stripe/Revolut', () => {
     await waitFor(() => expect(shippingApi.connectPostNL).toHaveBeenCalledWith('test-token', {
       api_key: 'key-1', customer_code: 'SLTQ', customer_number: '10979997', sandbox: true,
     }))
-    expect(screen.queryByLabelText('Customer code')).not.toBeInTheDocument()
-    expect(integrationsApi.listConnections).toHaveBeenCalledTimes(2) // initial load + refresh after connect
+    await waitFor(() => expect(screen.queryByLabelText('Customer code')).not.toBeInTheDocument())
+    await waitFor(() => expect(integrationsApi.listConnections).toHaveBeenCalledTimes(2)) // initial load + refresh after connect
   })
 
   it('shows an error if connecting PostNL fails', async () => {
@@ -632,7 +632,7 @@ describe('WhatsApp test mode', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(integrationsApi.setWhatsAppTestMode).toHaveBeenCalledWith('test-token', 'conn-wa-1', true, '31612345678'))
-    expect(screen.queryByText('WhatsApp test mode')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('WhatsApp test mode')).not.toBeInTheDocument())
     expect(integrationsApi.listConnections).toHaveBeenCalledTimes(2) // initial load + refresh after save
   })
 
@@ -704,7 +704,7 @@ describe('WhatsApp AI-assisted parsing', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(integrationsApi.setWhatsAppAIParsing).toHaveBeenCalledWith('test-token', 'conn-wa-1', true))
-    expect(screen.queryByText('WhatsApp AI-assisted parsing')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('WhatsApp AI-assisted parsing')).not.toBeInTheDocument())
     expect(integrationsApi.listConnections).toHaveBeenCalledTimes(2) // initial load + refresh after save
   })
 

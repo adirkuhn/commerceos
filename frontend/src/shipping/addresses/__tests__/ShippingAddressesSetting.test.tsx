@@ -75,7 +75,8 @@ describe('ShippingAddressesSetting', () => {
       sender_address: warehouse,
       return_address: { company: 'Returns', street: 'Kade', number: '9', postal_code: '3011AA', city: 'Rotterdam', cc: 'NL' },
     })
-  })
+    // Types two whole addresses; on a busy runner that outlasts the 5 s default.
+  }, 20_000)
 
   it('loads saved addresses into the forms', async () => {
     vi.mocked(shippingApi.getShippingAddresses).mockResolvedValue(addresses({ sender_address: warehouse, return_address: null }))
