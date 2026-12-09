@@ -20,6 +20,172 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for CourierKind.
+const (
+	CourierKindCompany CourierKind = "company"
+	CourierKindPerson  CourierKind = "person"
+)
+
+// Valid indicates whether the value is a known member of the CourierKind enum.
+func (e CourierKind) Valid() bool {
+	switch e {
+	case CourierKindCompany:
+		return true
+	case CourierKindPerson:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CourierInputKind.
+const (
+	CourierInputKindCompany CourierInputKind = "company"
+	CourierInputKindPerson  CourierInputKind = "person"
+)
+
+// Valid indicates whether the value is a known member of the CourierInputKind enum.
+func (e CourierInputKind) Valid() bool {
+	switch e {
+	case CourierInputKindCompany:
+		return true
+	case CourierInputKindPerson:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PayoutStatus.
+const (
+	Paid   PayoutStatus = "paid"
+	Voided PayoutStatus = "voided"
+)
+
+// Valid indicates whether the value is a known member of the PayoutStatus enum.
+func (e PayoutStatus) Valid() bool {
+	switch e {
+	case Paid:
+		return true
+	case Voided:
+		return true
+	default:
+		return false
+	}
+}
+
+// AssignDeliveriesRequest defines model for AssignDeliveriesRequest.
+type AssignDeliveriesRequest struct {
+	CourierId     openapi_types.UUID   `json:"courier_id"`
+	DeliveryDate  *openapi_types.Date  `json:"delivery_date,omitempty"`
+	SalesOrderIds []openapi_types.UUID `json:"sales_order_ids"`
+}
+
+// AssignDeliveriesResponse defines model for AssignDeliveriesResponse.
+type AssignDeliveriesResponse struct {
+	Data struct {
+		Assigned []DeliveryAssignment `json:"assigned"`
+		Skipped  []SkippedOrder       `json:"skipped"`
+	} `json:"data"`
+}
+
+// Courier defines model for Courier.
+type Courier struct {
+	// Active Only active couriers can be given orders.
+	Active       bool      `json:"active"`
+	CreatedAt    time.Time `json:"created_at"`
+	CurrencyCode string    `json:"currency_code"`
+
+	// DefaultRate Pay for one delivery, excluding VAT, in minor units -- a fixed amount, an amount per km, or both.
+	DefaultRate Rate               `json:"default_rate"`
+	Email       string             `json:"email"`
+	Id          openapi_types.UUID `json:"id"`
+	Kind        CourierKind        `json:"kind"`
+
+	// MethodRates Rates for specific shipping methods, sorted by method; any other method is paid the default rate.
+	MethodRates []MethodRate `json:"method_rates"`
+	Name        string       `json:"name"`
+	Phone       string       `json:"phone"`
+	UpdatedAt   time.Time    `json:"updated_at"`
+
+	// VatRateBasisPoints VAT on the courier's pay
+	VatRateBasisPoints int `json:"vat_rate_basis_points"`
+}
+
+// CourierKind defines model for Courier.Kind.
+type CourierKind string
+
+// CourierInput defines model for CourierInput.
+type CourierInput struct {
+	Active       *bool  `json:"active,omitempty"`
+	CurrencyCode string `json:"currency_code"`
+
+	// DefaultRate Pay for one delivery, excluding VAT, in minor units -- a fixed amount, an amount per km, or both.
+	DefaultRate        Rate             `json:"default_rate"`
+	Email              *string          `json:"email,omitempty"`
+	Kind               CourierInputKind `json:"kind"`
+	MethodRates        []MethodRate     `json:"method_rates"`
+	Name               string           `json:"name"`
+	Phone              *string          `json:"phone,omitempty"`
+	VatRateBasisPoints int              `json:"vat_rate_basis_points"`
+}
+
+// CourierInputKind defines model for CourierInput.Kind.
+type CourierInputKind string
+
+// CourierListResponse defines model for CourierListResponse.
+type CourierListResponse struct {
+	Data []Courier `json:"data"`
+}
+
+// CourierResponse defines model for CourierResponse.
+type CourierResponse struct {
+	Data Courier `json:"data"`
+}
+
+// CourierStatement defines model for CourierStatement.
+type CourierStatement struct {
+	Courier Courier            `json:"courier"`
+	From    openapi_types.Date `json:"from"`
+	Lines   []StatementLine    `json:"lines"`
+
+	// NeedsKm Unpaid deliveries still missing their km.
+	NeedsKm int                `json:"needs_km"`
+	To      openapi_types.Date `json:"to"`
+	Unpaid  Totals             `json:"unpaid"`
+}
+
+// CourierStatementResponse defines model for CourierStatementResponse.
+type CourierStatementResponse struct {
+	Data CourierStatement `json:"data"`
+}
+
+// DeliveryAssignment defines model for DeliveryAssignment.
+type DeliveryAssignment struct {
+	AssignedAt   time.Time          `json:"assigned_at"`
+	CourierId    openapi_types.UUID `json:"courier_id"`
+	DeliveryDate openapi_types.Date `json:"delivery_date"`
+
+	// DistanceKm Km driven for this delivery; null when not known.
+	DistanceKm          *float64           `json:"distance_km,omitempty"`
+	OrderNumber         string             `json:"order_number"`
+	RecipientCity       string             `json:"recipient_city"`
+	RecipientName       string             `json:"recipient_name"`
+	SalesOrderId        openapi_types.UUID `json:"sales_order_id"`
+	ShippingMethod      string             `json:"shipping_method"`
+	ShippingMethodTitle string             `json:"shipping_method_title"`
+}
+
+// DeliveryAssignmentListResponse defines model for DeliveryAssignmentListResponse.
+type DeliveryAssignmentListResponse struct {
+	Data []DeliveryAssignment `json:"data"`
+}
+
+// DeliveryAssignmentResponse defines model for DeliveryAssignmentResponse.
+type DeliveryAssignmentResponse struct {
+	Data DeliveryAssignment `json:"data"`
+}
+
 // DeliveryDay defines model for DeliveryDay.
 type DeliveryDay struct {
 	Date  openapi_types.Date `json:"date"`
@@ -99,6 +265,134 @@ type ErrorResponse struct {
 	} `json:"error,omitempty"`
 }
 
+// MethodRate defines model for MethodRate.
+type MethodRate struct {
+	FixedMinor     int64  `json:"fixed_minor"`
+	PerKmMinor     int64  `json:"per_km_minor"`
+	ShippingMethod string `json:"shipping_method"`
+}
+
+// PayCourierRequest defines model for PayCourierRequest.
+type PayCourierRequest struct {
+	CourierId openapi_types.UUID `json:"courier_id"`
+	From      openapi_types.Date `json:"from"`
+
+	// InvoiceReference The courier's invoice number for the period.
+	InvoiceReference *string              `json:"invoice_reference,omitempty"`
+	Note             *string              `json:"note,omitempty"`
+	SalesOrderIds    []openapi_types.UUID `json:"sales_order_ids"`
+	To               openapi_types.Date   `json:"to"`
+}
+
+// Payout defines model for Payout.
+type Payout struct {
+	CourierId        openapi_types.UUID `json:"courier_id"`
+	CourierName      string             `json:"courier_name"`
+	CurrencyCode     string             `json:"currency_code"`
+	Id               openapi_types.UUID `json:"id"`
+	InvoiceReference string             `json:"invoice_reference"`
+
+	// Lines Empty in a list of payouts.
+	Lines              []PayoutLine       `json:"lines"`
+	Note               string             `json:"note"`
+	PaidAt             time.Time          `json:"paid_at"`
+	PeriodFrom         openapi_types.Date `json:"period_from"`
+	PeriodTo           openapi_types.Date `json:"period_to"`
+	Status             PayoutStatus       `json:"status"`
+	Totals             Totals             `json:"totals"`
+	VatRateBasisPoints int                `json:"vat_rate_basis_points"`
+	VoidedAt           *time.Time         `json:"voided_at,omitempty"`
+}
+
+// PayoutStatus defines model for Payout.Status.
+type PayoutStatus string
+
+// PayoutLine defines model for PayoutLine.
+type PayoutLine struct {
+	AmountMinor  int64              `json:"amount_minor"`
+	DeliveryDate openapi_types.Date `json:"delivery_date"`
+	DistanceKm   *float64           `json:"distance_km,omitempty"`
+	OrderNumber  string             `json:"order_number"`
+
+	// Rate Pay for one delivery, excluding VAT, in minor units -- a fixed amount, an amount per km, or both.
+	Rate           Rate               `json:"rate"`
+	SalesOrderId   openapi_types.UUID `json:"sales_order_id"`
+	ShippingMethod string             `json:"shipping_method"`
+}
+
+// PayoutListResponse defines model for PayoutListResponse.
+type PayoutListResponse struct {
+	Data []Payout `json:"data"`
+}
+
+// PayoutResponse defines model for PayoutResponse.
+type PayoutResponse struct {
+	Data Payout `json:"data"`
+}
+
+// Rate Pay for one delivery, excluding VAT, in minor units -- a fixed amount, an amount per km, or both.
+type Rate struct {
+	FixedMinor int64 `json:"fixed_minor"`
+	PerKmMinor int64 `json:"per_km_minor"`
+}
+
+// SkippedOrder defines model for SkippedOrder.
+type SkippedOrder struct {
+	// Code Why it was skipped
+	Code         string             `json:"code"`
+	SalesOrderId openapi_types.UUID `json:"sales_order_id"`
+}
+
+// StatementLine defines model for StatementLine.
+type StatementLine struct {
+	// AmountMinor Excluding VAT.
+	AmountMinor  int64              `json:"amount_minor"`
+	DeliveryDate openapi_types.Date `json:"delivery_date"`
+	DistanceKm   *float64           `json:"distance_km,omitempty"`
+
+	// NeedsKm Paid per km with no km yet; amount_minor is the fixed part only.
+	NeedsKm     bool   `json:"needs_km"`
+	OrderNumber string `json:"order_number"`
+
+	// PayoutId The payout that paid it; null while unpaid.
+	PayoutId *openapi_types.UUID `json:"payout_id,omitempty"`
+
+	// Rate Pay for one delivery, excluding VAT, in minor units -- a fixed amount, an amount per km, or both.
+	Rate                Rate               `json:"rate"`
+	RecipientCity       string             `json:"recipient_city"`
+	RecipientName       string             `json:"recipient_name"`
+	SalesOrderId        openapi_types.UUID `json:"sales_order_id"`
+	ShippingMethod      string             `json:"shipping_method"`
+	ShippingMethodTitle string             `json:"shipping_method_title"`
+}
+
+// Totals defines model for Totals.
+type Totals struct {
+	SubtotalMinor int64 `json:"subtotal_minor"`
+	TotalMinor    int64 `json:"total_minor"`
+	VatMinor      int64 `json:"vat_minor"`
+}
+
+// UnassignDeliveriesRequest defines model for UnassignDeliveriesRequest.
+type UnassignDeliveriesRequest struct {
+	SalesOrderIds []openapi_types.UUID `json:"sales_order_ids"`
+}
+
+// UnassignDeliveriesResponse defines model for UnassignDeliveriesResponse.
+type UnassignDeliveriesResponse struct {
+	Data struct {
+		Skipped []SkippedOrder `json:"skipped"`
+	} `json:"data"`
+}
+
+// UpdateDeliveryAssignmentRequest defines model for UpdateDeliveryAssignmentRequest.
+type UpdateDeliveryAssignmentRequest struct {
+	// ClearDistance Unset the km.
+	ClearDistance *bool               `json:"clear_distance,omitempty"`
+	DeliveryDate  *openapi_types.Date `json:"delivery_date,omitempty"`
+	DistanceKm    *float64            `json:"distance_km,omitempty"`
+}
+
 // UpdateDeliverySettingsRequest defines model for UpdateDeliverySettingsRequest.
 type UpdateDeliverySettingsRequest struct {
 	ColdChainCategoryIds []openapi_types.UUID `json:"cold_chain_category_ids"`
@@ -108,14 +402,85 @@ type UpdateDeliverySettingsRequest struct {
 // Error defines model for Error.
 type Error = ErrorResponse
 
+// ListDeliveryAssignmentsParams defines parameters for ListDeliveryAssignments.
+type ListDeliveryAssignmentsParams struct {
+	SalesOrderId []openapi_types.UUID `form:"sales_order_id" json:"sales_order_id"`
+}
+
+// GetCourierStatementParams defines parameters for GetCourierStatement.
+type GetCourierStatementParams struct {
+	From openapi_types.Date `form:"from" json:"from"`
+	To   openapi_types.Date `form:"to" json:"to"`
+}
+
+// AssignDeliveriesJSONRequestBody defines body for AssignDeliveries for application/json ContentType.
+type AssignDeliveriesJSONRequestBody = AssignDeliveriesRequest
+
+// UnassignDeliveriesJSONRequestBody defines body for UnassignDeliveries for application/json ContentType.
+type UnassignDeliveriesJSONRequestBody = UnassignDeliveriesRequest
+
+// UpdateDeliveryAssignmentJSONRequestBody defines body for UpdateDeliveryAssignment for application/json ContentType.
+type UpdateDeliveryAssignmentJSONRequestBody = UpdateDeliveryAssignmentRequest
+
+// CreateCourierJSONRequestBody defines body for CreateCourier for application/json ContentType.
+type CreateCourierJSONRequestBody = CourierInput
+
+// UpdateCourierJSONRequestBody defines body for UpdateCourier for application/json ContentType.
+type UpdateCourierJSONRequestBody = CourierInput
+
+// PayCourierJSONRequestBody defines body for PayCourier for application/json ContentType.
+type PayCourierJSONRequestBody = PayCourierRequest
+
 // UpdateDeliverySettingsJSONRequestBody defines body for UpdateDeliverySettings for application/json ContentType.
 type UpdateDeliverySettingsJSONRequestBody = UpdateDeliverySettingsRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListDeliveryAssignments Which courier has each of the given orders
+	// (GET /deliveries/assignments)
+	ListDeliveryAssignments(c *gin.Context, params ListDeliveryAssignmentsParams)
+	// AssignDeliveries Give orders to a courier
+	// (POST /deliveries/assignments)
+	AssignDeliveries(c *gin.Context)
+	// UnassignDeliveries Take orders off their courier; paid or unassigned ones are skipped
+	// (POST /deliveries/assignments/remove)
+	UnassignDeliveries(c *gin.Context)
+	// UpdateDeliveryAssignment Change an assigned delivery's day or km
+	// (PATCH /deliveries/assignments/{sales_order_id})
+	UpdateDeliveryAssignment(c *gin.Context, salesOrderId openapi_types.UUID)
+	// ListCouriers The shop's couriers, active first
+	// (GET /deliveries/couriers)
+	ListCouriers(c *gin.Context)
+	// CreateCourier Add a courier (owner or admin)
+	// (POST /deliveries/couriers)
+	CreateCourier(c *gin.Context)
+	// DeleteCourier Delete a courier that never had a delivery (owner or admin); 409 when it has -- archive it instead
+	// (DELETE /deliveries/couriers/{id})
+	DeleteCourier(c *gin.Context, id openapi_types.UUID)
+	// GetCourier One courier with its rates
+	// (GET /deliveries/couriers/{id})
+	GetCourier(c *gin.Context, id openapi_types.UUID)
+	// UpdateCourier Replace a courier's details and rates (owner or admin); active false archives it
+	// (PUT /deliveries/couriers/{id})
+	UpdateCourier(c *gin.Context, id openapi_types.UUID)
+	// ListCourierPayouts A courier's payouts, newest first (without their lines)
+	// (GET /deliveries/couriers/{id}/payouts)
+	ListCourierPayouts(c *gin.Context, id openapi_types.UUID)
+	// GetCourierStatement What a courier delivered in a period and what is still owed
+	// (GET /deliveries/couriers/{id}/statement)
+	GetCourierStatement(c *gin.Context, id openapi_types.UUID, params GetCourierStatementParams)
 	// GetDeliveryDay One day's own deliveries -- the driver's list and the packing list
 	// (GET /deliveries/days/{date})
 	GetDeliveryDay(c *gin.Context, date openapi_types.Date)
+	// PayCourier Mark a courier's chosen deliveries of a period paid (owner or admin)
+	// (POST /deliveries/payouts)
+	PayCourier(c *gin.Context)
+	// GetPayout One payout with its deliveries
+	// (GET /deliveries/payouts/{id})
+	GetPayout(c *gin.Context, id openapi_types.UUID)
+	// VoidPayout Void a payout (owner or admin); its deliveries can be paid again
+	// (POST /deliveries/payouts/{id}/void)
+	VoidPayout(c *gin.Context, id openapi_types.UUID)
 	// GetDeliverySettings The shop's own-delivery settings
 	// (GET /deliveries/settings)
 	GetDeliverySettings(c *gin.Context)
@@ -132,6 +497,254 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(c *gin.Context)
+
+// ListDeliveryAssignments operation middleware
+func (siw *ServerInterfaceWrapper) ListDeliveryAssignments(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDeliveryAssignmentsParams
+
+	// ------------- Required query parameter "sales_order_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "sales_order_id", c.Request.URL.Query(), &params.SalesOrderId, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter sales_order_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListDeliveryAssignments(c, params)
+}
+
+// AssignDeliveries operation middleware
+func (siw *ServerInterfaceWrapper) AssignDeliveries(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AssignDeliveries(c)
+}
+
+// UnassignDeliveries operation middleware
+func (siw *ServerInterfaceWrapper) UnassignDeliveries(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.UnassignDeliveries(c)
+}
+
+// UpdateDeliveryAssignment operation middleware
+func (siw *ServerInterfaceWrapper) UpdateDeliveryAssignment(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sales_order_id" -------------
+	var salesOrderId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sales_order_id", c.Param("sales_order_id"), &salesOrderId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter sales_order_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.UpdateDeliveryAssignment(c, salesOrderId)
+}
+
+// ListCouriers operation middleware
+func (siw *ServerInterfaceWrapper) ListCouriers(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListCouriers(c)
+}
+
+// CreateCourier operation middleware
+func (siw *ServerInterfaceWrapper) CreateCourier(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CreateCourier(c)
+}
+
+// DeleteCourier operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCourier(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeleteCourier(c, id)
+}
+
+// GetCourier operation middleware
+func (siw *ServerInterfaceWrapper) GetCourier(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetCourier(c, id)
+}
+
+// UpdateCourier operation middleware
+func (siw *ServerInterfaceWrapper) UpdateCourier(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.UpdateCourier(c, id)
+}
+
+// ListCourierPayouts operation middleware
+func (siw *ServerInterfaceWrapper) ListCourierPayouts(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListCourierPayouts(c, id)
+}
+
+// GetCourierStatement operation middleware
+func (siw *ServerInterfaceWrapper) GetCourierStatement(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetCourierStatementParams
+
+	// ------------- Required query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "from", c.Request.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter from: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Required query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "to", c.Request.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter to: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetCourierStatement(c, id, params)
+}
 
 // GetDeliveryDay operation middleware
 func (siw *ServerInterfaceWrapper) GetDeliveryDay(c *gin.Context) {
@@ -156,6 +769,69 @@ func (siw *ServerInterfaceWrapper) GetDeliveryDay(c *gin.Context) {
 	}
 
 	siw.Handler.GetDeliveryDay(c, date)
+}
+
+// PayCourier operation middleware
+func (siw *ServerInterfaceWrapper) PayCourier(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PayCourier(c)
+}
+
+// GetPayout operation middleware
+func (siw *ServerInterfaceWrapper) GetPayout(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetPayout(c, id)
+}
+
+// VoidPayout operation middleware
+func (siw *ServerInterfaceWrapper) VoidPayout(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.VoidPayout(c, id)
 }
 
 // GetDeliverySettings operation middleware
@@ -214,6 +890,20 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/deliveries/settings", wrapper.GetDeliverySettings)
 	router.PUT(options.BaseURL+"/deliveries/settings", wrapper.UpdateDeliverySettings)
 	router.GET(options.BaseURL+"/deliveries/days/:date", wrapper.GetDeliveryDay)
+	router.GET(options.BaseURL+"/deliveries/couriers", wrapper.ListCouriers)
+	router.POST(options.BaseURL+"/deliveries/couriers", wrapper.CreateCourier)
+	router.DELETE(options.BaseURL+"/deliveries/couriers/:id", wrapper.DeleteCourier)
+	router.GET(options.BaseURL+"/deliveries/couriers/:id", wrapper.GetCourier)
+	router.PUT(options.BaseURL+"/deliveries/couriers/:id", wrapper.UpdateCourier)
+	router.GET(options.BaseURL+"/deliveries/couriers/:id/statement", wrapper.GetCourierStatement)
+	router.GET(options.BaseURL+"/deliveries/couriers/:id/payouts", wrapper.ListCourierPayouts)
+	router.POST(options.BaseURL+"/deliveries/payouts", wrapper.PayCourier)
+	router.GET(options.BaseURL+"/deliveries/payouts/:id", wrapper.GetPayout)
+	router.POST(options.BaseURL+"/deliveries/payouts/:id/void", wrapper.VoidPayout)
+	router.GET(options.BaseURL+"/deliveries/assignments", wrapper.ListDeliveryAssignments)
+	router.POST(options.BaseURL+"/deliveries/assignments", wrapper.AssignDeliveries)
+	router.POST(options.BaseURL+"/deliveries/assignments/remove", wrapper.UnassignDeliveries)
+	router.PATCH(options.BaseURL+"/deliveries/assignments/:sales_order_id", wrapper.UpdateDeliveryAssignment)
 }
 
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
@@ -221,31 +911,68 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,
