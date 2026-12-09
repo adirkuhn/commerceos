@@ -149,6 +149,8 @@ type Handler struct {
 	layout    orderLayoutUC
 	sender    orderSenderUC
 	markPaid  MarkPaidUC
+	// usedShippingMethods lists the methods the shop's orders came in with.
+	usedShippingMethods UsedShippingMethodsUC
 }
 
 func NewHandler(
@@ -336,6 +338,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 		WithDocuments(documents).
 		WithLayout(appoms.NewSetOrderLayoutUseCase(db, salesOrderRepo, outboxRepo)).
 		WithSender(appoms.NewSetOrderSenderUseCase(db, salesOrderRepo, outboxRepo, appsenders.NewChecker(repositories.NewSenderIdentityRepo(db)))).
-		WithMarkPaid(appoms.NewSalesOrderPaymentUseCase(db, salesOrderRepo, updateSalesOrder, repositories.NewSalesOrderActivityRepo(db), outboxRepo))
+		WithMarkPaid(appoms.NewSalesOrderPaymentUseCase(db, salesOrderRepo, updateSalesOrder, repositories.NewSalesOrderActivityRepo(db), outboxRepo)).
+		WithUsedShippingMethods(appoms.NewListUsedShippingMethodsUseCase(db, salesOrderRepo))
 	genoms.RegisterHandlers(rg, h)
 }

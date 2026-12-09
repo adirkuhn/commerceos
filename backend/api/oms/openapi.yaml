@@ -508,6 +508,24 @@ paths:
               schema:
                 $ref: '#/components/schemas/OrderQueueResponse'
 
+  /sales-orders/shipping-methods:
+    get:
+      operationId: listUsedShippingMethods
+      summary: >
+        The shipping methods the shop's orders came in with, most used
+        first: the channel's method id, the title of its latest order, how
+        many orders used it and when the last one did. Lets the shop pick a
+        method by name (couriers' rates, own delivery). Read only.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsedShippingMethodsResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+
   /sales-orders/pick-list:
     get:
       operationId: getPickList
@@ -1775,6 +1793,21 @@ components:
           description: Sorted by sku_code, then name; lines without a sku_code last.
           items: { $ref: '#/components/schemas/PickListItem' }
 
+    UsedShippingMethod:
+      type: object
+      required: [method, title, orders, last_used_at]
+      properties:
+        method: { type: string }
+        title: { type: string }
+        orders: { type: integer }
+        last_used_at: { type: string, format: date-time }
+    UsedShippingMethodsResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/UsedShippingMethod' }
     PickListResponse:
       type: object
       properties:
