@@ -949,5 +949,9 @@
   "EXCHANGE_RATE_FORBIDDEN": "Somente um proprietário ou administrador pode alterar as configurações de câmbio.",
   "ECB_RATES_OFF": "Ative primeiro as taxas do BCE.",
   "ECB_UNAVAILABLE": "Não foi possível buscar as taxas do BCE. Tente novamente mais tarde.",
-  "ECB_INVALID_FEED": "O BCE enviou algo que não é uma lista de taxas. Tente novamente mais tarde."
+  "ECB_INVALID_FEED": "O BCE enviou algo que não é uma lista de taxas. Tente novamente mais tarde.",
+  "LOCAL_DELIVERY_INVALID_DATE": "A data de entrega agendada não é uma data válida.",
+  "LOCAL_DELIVERY_INVALID_SLOT": "A faixa de horário de entrega agendada não é válida.",
+  "LOCAL_DELIVERY_INVALID_PRESENCE": "A confirmação de presença não é um horário válido.",
+  "OWN_DELIVERY_NO_CARRIER_LABEL": "Você mesmo entrega este pedido, então ele não pode ter etiqueta de transportadora."
 }
