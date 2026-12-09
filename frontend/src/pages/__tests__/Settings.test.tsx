@@ -90,6 +90,7 @@ import * as taxApi from '../../tax/api'
 import * as bookkeepingApi from '../../bookkeeping/api'
 import * as pmsApi from '../../pms/api'
 import { subscribeProductsChanged } from '../../pms/productsBus'
+import { browserTimeZone } from '../../setup/timezone'
 
 function wooConnection(overrides: Partial<Connection> = {}): Connection {
   return { id: 'conn-1', provider: 'woocommerce', store_url: 'https://mystore.com', status: 'connected', created_at: '', ...overrides }
@@ -906,7 +907,8 @@ describe('Settings > Localization', () => {
     await waitFor(() => expect(tenantSettingsApi.getTenantSettings).toHaveBeenCalled())
     // The form fills once the settings call settles, not when it starts.
     await waitFor(() => expect(screen.getByLabelText('Default currency')).toHaveValue('EUR'))
-    expect(screen.getByLabelText('Timezone')).toHaveValue('Europe/Amsterdam')
+    // A shop without a timezone gets the browser's own preselected.
+    expect(screen.getByLabelText('Timezone')).toHaveValue(browserTimeZone())
   })
 
   it('prefills fields from saved settings', async () => {
