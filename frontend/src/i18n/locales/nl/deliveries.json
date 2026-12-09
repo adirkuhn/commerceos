@@ -1,0 +1,59 @@
+{
+  "badge": {
+    "ownDelivery": "Eigen bezorging",
+    "ownDeliveryOn": "Eigen bezorging: {{when}}"
+  },
+  "card": {
+    "title": "Eigen bezorging",
+    "day": "Dag",
+    "timeRange": "Tijdvak",
+    "anyTime": "Op elk moment die dag",
+    "presence": "Iemand thuis",
+    "presenceConfirmed": "Bevestigd {{when}}",
+    "presenceNotConfirmed": "Nog niet bevestigd — niemand thuis betekent geen bezorging",
+    "noCarrierLabel": "Je bezorgt deze bestelling zelf, dus er komt geen vervoerderslabel."
+  },
+  "filter": {
+    "deliveryDay": "Bezorgdag",
+    "deliveryOn": "Bezorging {{day}}",
+    "clear": "Bezorgdag wissen"
+  },
+  "day": {
+    "title": "Bezorgingen",
+    "subtitle": "De rittenlijst en paklijst voor één dag.",
+    "pick": "Dag",
+    "previous": "Vorige dag",
+    "next": "Volgende dag",
+    "today": "Vandaag",
+    "print": "Afdrukken",
+    "empty": "Geen bezorgingen geboekt voor deze dag.",
+    "loadFailed": "De bezorgingen konden niet worden geladen.",
+    "stops_one": "{{count}} stop",
+    "stops_other": "{{count}} stops",
+    "coldChain": "Koud",
+    "coldChainStop": "Bevat koude artikelen",
+    "presenceMissing": "Aanwezigheid niet bevestigd",
+    "presenceConfirmed": "Iemand thuis",
+    "anyTime": "Elk moment",
+    "note": "Opmerking",
+    "phone": "Telefoon",
+    "items": "Artikelen",
+    "openOrder": "Bestelling {{number}} openen"
+  },
+  "settings": {
+    "title": "Eigen bezorging",
+    "description": "Bestellingen die je zelf bij de klant brengt krijgen nooit een vervoerderslabel. Een bestelling met een geboekte bezorgdag telt altijd mee.",
+    "methods": "Verzendmethoden die je zelf bezorgt",
+    "methodsHint": "Het id van de verzendmethode in je winkel, bijv. cb_frozen_delivery.",
+    "methodPlaceholder": "Id van de verzendmethode",
+    "addMethod": "Toevoegen",
+    "removeMethod": "{{method}} verwijderen",
+    "noMethods": "Nog geen.",
+    "coldChain": "Koelketencategorieën",
+    "coldChainHint": "Artikelen in deze categorieën, en in de categorieën eronder, worden gemarkeerd om koud te verpakken en te laden.",
+    "save": "Opslaan",
+    "saved": "Bezorginstellingen opgeslagen.",
+    "saveFailed": "De bezorginstellingen konden niet worden opgeslagen.",
+    "loadFailed": "De bezorginstellingen konden niet worden geladen."
+  }
+}

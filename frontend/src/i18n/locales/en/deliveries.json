@@ -1,0 +1,59 @@
+{
+  "badge": {
+    "ownDelivery": "Own delivery",
+    "ownDeliveryOn": "Own delivery: {{when}}"
+  },
+  "card": {
+    "title": "Own delivery",
+    "day": "Day",
+    "timeRange": "Time range",
+    "anyTime": "Any time that day",
+    "presence": "Someone home",
+    "presenceConfirmed": "Confirmed {{when}}",
+    "presenceNotConfirmed": "Not confirmed yet — no one home means no delivery",
+    "noCarrierLabel": "You deliver this order yourself, so it gets no carrier label."
+  },
+  "filter": {
+    "deliveryDay": "Delivery day",
+    "deliveryOn": "Delivery {{day}}",
+    "clear": "Clear delivery day"
+  },
+  "day": {
+    "title": "Deliveries",
+    "subtitle": "The driver's list and the packing list for one day.",
+    "pick": "Day",
+    "previous": "Previous day",
+    "next": "Next day",
+    "today": "Today",
+    "print": "Print",
+    "empty": "No deliveries booked for this day.",
+    "loadFailed": "Couldn't load the deliveries.",
+    "stops_one": "{{count}} stop",
+    "stops_other": "{{count}} stops",
+    "coldChain": "Cold",
+    "coldChainStop": "Has cold items",
+    "presenceMissing": "Presence not confirmed",
+    "presenceConfirmed": "Someone home",
+    "anyTime": "Any time",
+    "note": "Note",
+    "phone": "Phone",
+    "items": "Items",
+    "openOrder": "Open order {{number}}"
+  },
+  "settings": {
+    "title": "Own delivery",
+    "description": "Orders you bring to the customer yourself never get a carrier label. An order with a booked delivery day always counts.",
+    "methods": "Shipping methods you deliver yourself",
+    "methodsHint": "The shipping method id from your shop, e.g. cb_frozen_delivery.",
+    "methodPlaceholder": "Shipping method id",
+    "addMethod": "Add",
+    "removeMethod": "Remove {{method}}",
+    "noMethods": "None yet.",
+    "coldChain": "Cold-chain categories",
+    "coldChainHint": "Items in these categories, and in the categories below them, are marked to pack and load cold.",
+    "save": "Save",
+    "saved": "Delivery settings saved.",
+    "saveFailed": "Couldn't save the delivery settings.",
+    "loadFailed": "Couldn't load the delivery settings."
+  }
+}

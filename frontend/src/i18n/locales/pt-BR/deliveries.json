@@ -1,0 +1,59 @@
+{
+  "badge": {
+    "ownDelivery": "Entrega própria",
+    "ownDeliveryOn": "Entrega própria: {{when}}"
+  },
+  "card": {
+    "title": "Entrega própria",
+    "day": "Dia",
+    "timeRange": "Faixa de horário",
+    "anyTime": "A qualquer hora do dia",
+    "presence": "Alguém em casa",
+    "presenceConfirmed": "Confirmado em {{when}}",
+    "presenceNotConfirmed": "Ainda não confirmado — sem ninguém em casa, não há entrega",
+    "noCarrierLabel": "Você mesmo entrega este pedido, então ele não recebe etiqueta de transportadora."
+  },
+  "filter": {
+    "deliveryDay": "Dia de entrega",
+    "deliveryOn": "Entrega {{day}}",
+    "clear": "Limpar dia de entrega"
+  },
+  "day": {
+    "title": "Entregas",
+    "subtitle": "A lista do motorista e a lista de embalagem de um dia.",
+    "pick": "Dia",
+    "previous": "Dia anterior",
+    "next": "Próximo dia",
+    "today": "Hoje",
+    "print": "Imprimir",
+    "empty": "Nenhuma entrega agendada para este dia.",
+    "loadFailed": "Não foi possível carregar as entregas.",
+    "stops_one": "{{count}} parada",
+    "stops_other": "{{count}} paradas",
+    "coldChain": "Frio",
+    "coldChainStop": "Tem itens refrigerados",
+    "presenceMissing": "Presença não confirmada",
+    "presenceConfirmed": "Alguém em casa",
+    "anyTime": "Qualquer hora",
+    "note": "Observação",
+    "phone": "Telefone",
+    "items": "Itens",
+    "openOrder": "Abrir pedido {{number}}"
+  },
+  "settings": {
+    "title": "Entrega própria",
+    "description": "Pedidos que você mesmo leva ao cliente nunca recebem etiqueta de transportadora. Um pedido com dia de entrega agendado sempre conta.",
+    "methods": "Métodos de envio que você mesmo entrega",
+    "methodsHint": "O id do método de envio na sua loja, ex.: cb_frozen_delivery.",
+    "methodPlaceholder": "Id do método de envio",
+    "addMethod": "Adicionar",
+    "removeMethod": "Remover {{method}}",
+    "noMethods": "Nenhum ainda.",
+    "coldChain": "Categorias de cadeia fria",
+    "coldChainHint": "Itens nessas categorias, e nas categorias abaixo delas, são marcados para embalar e carregar refrigerados.",
+    "save": "Salvar",
+    "saved": "Configurações de entrega salvas.",
+    "saveFailed": "Não foi possível salvar as configurações de entrega.",
+    "loadFailed": "Não foi possível carregar as configurações de entrega."
+  }
+}
