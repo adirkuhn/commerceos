@@ -23,6 +23,7 @@ import Orders from './pages/Orders'
 import Picking from './pages/Picking'
 import Packing from './pages/Packing'
 import Deliveries from './pages/Deliveries'
+import Couriers from './pages/Couriers'
 import Integrations from './pages/Integrations'
 import Webhooks from './pages/Webhooks'
 import SalesChannels from './pages/SalesChannels'
@@ -103,6 +104,7 @@ export const PAGE_ROUTES: PageRoute[] = [
   { nav: 'picking', path: '/picking', Component: Picking },
   { nav: 'packing', path: '/packing', Component: Packing },
   { nav: 'deliveries', path: '/deliveries', Component: Deliveries },
+  { nav: 'couriers', path: '/couriers', Component: Couriers },
   { nav: 'suppliers', path: '/suppliers', Component: Suppliers },
   { nav: 'procurement', path: '/procurement', Component: Procurement },
   { nav: 'purchase-planner', path: '/purchase-planner', Component: PurchasePlanner },
