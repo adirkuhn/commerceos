@@ -58,12 +58,14 @@ vi.mock('../customfields/CustomFieldsPanel', () => ({ CustomFieldsPanel: () => n
 // The shop's own-delivery settings load on their own wherever a label or
 // an order is shown: empty in every test unless the test unmocks them
 // (deliveries/__tests__) or mocks this hook with its own settings.
-vi.mock('../deliveries/useDeliverySettings', () => ({
-  useDeliverySettings: () => ({
+// One object for every render, like the real hook's state.
+vi.mock('../deliveries/useDeliverySettings', () => {
+  const quiet = {
     settings: { own_delivery_methods: [], cold_chain_category_ids: [] },
     loading: false, error: null, save: async () => {},
-  }),
-}))
+  }
+  return { useDeliverySettings: () => quiet }
+})
 
 // Unit and component tests must never reach the network: a real request is
 // slow, flaky and depends on whatever answers at VITE_API_BASE_URL. Any fetch
