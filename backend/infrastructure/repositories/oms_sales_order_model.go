@@ -56,17 +56,21 @@ type salesOrderModel struct {
 	TaxTotalMinorUnits      int64  `gorm:"not null;default:0"`
 	TotalMinorUnits         int64  `gorm:"not null;default:0"`
 
-	PaymentMethod       string
-	PaymentMethodTitle  string
-	ShippingMethod      string `gorm:"column:shipping_method;not null;default:''"`
-	ShippingMethodTitle string `gorm:"column:shipping_method_title;not null;default:''"`
-	CouponCode          string `gorm:"column:coupon_code;not null;default:''"`
-	TransactionID       string
-	PaymentProvider     string `gorm:"column:payment_provider;not null;default:''"`
-	PaymentExternalID   string `gorm:"column:payment_external_id;not null;default:''"`
-	DatePaid            *time.Time
-	DateCompleted       *time.Time
-	ShipByDate          *time.Time `gorm:"column:ship_by_date;type:date"`
+	PaymentMethod               string
+	PaymentMethodTitle          string
+	ShippingMethod              string `gorm:"column:shipping_method;not null;default:''"`
+	ShippingMethodTitle         string `gorm:"column:shipping_method_title;not null;default:''"`
+	CouponCode                  string `gorm:"column:coupon_code;not null;default:''"`
+	TransactionID               string
+	PaymentProvider             string `gorm:"column:payment_provider;not null;default:''"`
+	PaymentExternalID           string `gorm:"column:payment_external_id;not null;default:''"`
+	DatePaid                    *time.Time
+	DateCompleted               *time.Time
+	ShipByDate                  *time.Time `gorm:"column:ship_by_date;type:date"`
+	DeliveryDate                *time.Time `gorm:"column:delivery_date;type:date"`
+	DeliverySlotStart           string     `gorm:"column:delivery_slot_start;not null;default:''"`
+	DeliverySlotEnd             string     `gorm:"column:delivery_slot_end;not null;default:''"`
+	DeliveryPresenceConfirmedAt *time.Time `gorm:"column:delivery_presence_confirmed_at"`
 
 	OccurredAt time.Time
 	CreatedAt  time.Time
@@ -89,7 +93,7 @@ func fromAddressDomain(a omsDomain.Address) (firstName, lastName, company, addre
 func salesOrderModelFromDomain(o *omsDomain.SalesOrder) salesOrderModel {
 	bFirst, bLast, bCompany, bAddr1, bAddr2, bCity, bState, bPostcode, bCountry, bEmail, bPhone := fromAddressDomain(o.Billing)
 	sFirst, sLast, sCompany, sAddr1, sAddr2, sCity, sState, sPostcode, sCountry, _, sPhone := fromAddressDomain(o.Shipping)
-	return salesOrderModel{
+	m := salesOrderModel{
 		ID: o.ID, TenantID: o.TenantID, SalesChannelID: o.SalesChannelID, Number: o.Number, Status: string(o.Status),
 		WarehouseID: o.WarehouseID, CustomerID: o.CustomerID, QuoteID: o.QuoteID,
 		BillingFirstName: bFirst, BillingLastName: bLast, BillingCompany: bCompany,
@@ -113,6 +117,8 @@ func salesOrderModelFromDomain(o *omsDomain.SalesOrder) salesOrderModel {
 		Fulfilled:               o.Fulfilled,
 		Packed:                  o.Packed,
 	}
+	m.setLocalDelivery(o.LocalDelivery)
+	return m
 }
 
 func toSalesOrderDomain(m salesOrderModel) *omsDomain.SalesOrder {
@@ -136,7 +142,7 @@ func toSalesOrderDomain(m salesOrderModel) *omsDomain.SalesOrder {
 		PaymentMethod: m.PaymentMethod, PaymentMethodTitle: m.PaymentMethodTitle,
 		ShippingMethod: m.ShippingMethod, ShippingMethodTitle: m.ShippingMethodTitle, CouponCode: m.CouponCode, TransactionID: m.TransactionID,
 		PaymentProvider: m.PaymentProvider, PaymentExternalID: m.PaymentExternalID,
-		DatePaid: m.DatePaid, DateCompleted: m.DateCompleted, ShipByDate: m.ShipByDate,
+		DatePaid: m.DatePaid, DateCompleted: m.DateCompleted, ShipByDate: m.ShipByDate, LocalDelivery: m.localDelivery(),
 		OccurredAt: m.OccurredAt, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
 		StockDecremented: m.StockDecremented,
 		NeedsStockReview: m.NeedsStockReview, NeedsSKUReview: m.NeedsSKUReview,
