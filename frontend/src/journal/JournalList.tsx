@@ -10,7 +10,7 @@ import { useDateFormat } from '../format/DateFormatProvider'
 import { input, primary, secondary } from '../bank/ui'
 import { AccountSelect, accountLabel } from './AccountSelect'
 import { listEntries } from './api'
-import { BooksHeader, type BooksTab } from './BooksHeader'
+import { BooksHeader } from './BooksHeader'
 import { EntryDialog } from './EntryDialog'
 import { PostingPanel } from './PostingPanel'
 import { requestPostingCatchUp } from './posting'
@@ -31,12 +31,11 @@ export function KindBadge({ kind }: { kind: EntryKind }) {
 
 // Journal (/bookkeeping): every entry, newest first, filtered by period,
 // kind, account or text. Owners and admins post entries by hand here.
-export function JournalList({ token, accounts, currency, canPost, onTab, onOpen }: {
+export function JournalList({ token, accounts, currency, canPost, onOpen }: {
   token: string
   accounts: LedgerAccount[]
   currency: string
   canPost: boolean
-  onTab: (tab: BooksTab) => void
   onOpen: (id: string) => void
 }) {
   const { t } = useTranslation('journal')
@@ -78,7 +77,7 @@ export function JournalList({ token, accounts, currency, canPost, onTab, onOpen 
         <EntryDialog token={token} accounts={accounts} currency={currency} onClose={() => setAdding(false)}
           onPosted={e => { setAdding(false); onOpen(e.id) }} />
       )}
-      <BooksHeader tab="journal" onTab={onTab}>
+      <BooksHeader page="journal" intro={t('intro')}>
         {canPost && (
           <button type="button" onClick={() => void askCatchUp(false)} disabled={catchUp !== ''} className={secondary}
             title={t('posting.catchUpHint')}>

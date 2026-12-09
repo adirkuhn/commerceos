@@ -6,7 +6,7 @@ import { useConfirm } from '../components/common/useConfirm'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { input, label, primary, secondary } from '../bank/ui'
 import { getOpening, setOpening } from './api'
-import { BooksHeader, type BooksTab } from './BooksHeader'
+import { BooksHeader } from './BooksHeader'
 import { LinesEditor } from './LinesEditor'
 import { draftFrom, emptyLine, today, toInput, yearOf, type DraftLine } from './lines'
 import type { JournalEntry } from './types'
@@ -15,12 +15,11 @@ const startLines = (e: JournalEntry | null): DraftLine[] => (e ? [...draftFrom(e
 
 // Opening balance (/bookkeeping/opening-balance): the balances the books
 // start from. Saving replaces it -- the old one is reversed, never changed.
-export function OpeningBalanceView({ token, accounts, currency, canPost, onTab }: {
+export function OpeningBalanceView({ token, accounts, currency, canPost }: {
   token: string
   accounts: LedgerAccount[]
   currency: string
   canPost: boolean
-  onTab: (tab: BooksTab) => void
 }) {
   const { t } = useTranslation('journal')
   const { formatDate } = useDateFormat()
@@ -80,7 +79,7 @@ export function OpeningBalanceView({ token, accounts, currency, canPost, onTab }
   return (
     <div className="flex flex-col h-full overflow-auto">
       {confirmDialog}
-      <BooksHeader tab="opening" onTab={onTab} />
+      <BooksHeader page="opening" />
       <form onSubmit={submit} className="p-5 space-y-4 max-w-4xl">
         <p className="text-xs text-ink-3">{t('opening.intro')}</p>
         {current !== undefined && (

@@ -10,7 +10,7 @@ import { useDateFormat } from '../format/DateFormatProvider'
 import { Link } from 'react-router-dom'
 import { backdrop, overlay, panel, primary, secondary } from '../bank/ui'
 import { closeYear, closingPreview, getPeriods, reopenYear } from './api'
-import { BooksHeader, type BooksTab } from './BooksHeader'
+import { BooksHeader } from './BooksHeader'
 import type { ClosingPreview, FinancialYear, Periods } from './types'
 
 const TH = 'px-3 py-2.5 font-medium text-ink-4 caps-label text-left'
@@ -28,12 +28,11 @@ function StatusBadge({ locked, text }: { locked: boolean; text: string }) {
 // reopen, the VAT periods, and how far the books are locked. Owners and
 // admins close years; only the owner reopens a year. When the year starts
 // and how often VAT is filed are set in Settings > Bookkeeping.
-export function PeriodsView({ token, currency, canPost, isOwner, onTab }: {
+export function PeriodsView({ token, currency, canPost, isOwner }: {
   token: string
   currency: string
   canPost: boolean
   isOwner: boolean
-  onTab: (tab: BooksTab) => void
 }) {
   const { t } = useTranslation('journal')
   const { formatDate } = useDateFormat()
@@ -54,7 +53,7 @@ export function PeriodsView({ token, currency, canPost, isOwner, onTab }: {
   const lock = data?.lock
   return (
     <div className="flex flex-col h-full overflow-auto">
-      <BooksHeader tab="periods" onTab={onTab} />
+      <BooksHeader page="periods" />
       <div className="px-5 py-3 border-b border-line space-y-1">
         <p className="text-xs text-ink-4">{t('periods.intro')}</p>
         {lock && (

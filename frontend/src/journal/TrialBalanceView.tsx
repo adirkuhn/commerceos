@@ -5,7 +5,7 @@ import { apiErrorText } from '../api/apiErrorText'
 import { Money, useMoneyFormat } from '../format/amountVisibility'
 import { input } from '../bank/ui'
 import { trialBalance } from './api'
-import { BooksHeader, type BooksTab } from './BooksHeader'
+import { BooksHeader } from './BooksHeader'
 import { today, yearOf } from './lines'
 import type { Period, TrialBalance } from './types'
 
@@ -18,10 +18,9 @@ function Amount({ minor, currency }: { minor: number; currency: string }) {
 // Trial balance (/bookkeeping/trial-balance): every account with
 // something on it, its balance before the period, what moved in it and
 // its balance at the end. Debits always equal credits.
-export function TrialBalanceView({ token, currency, onTab, onAccount }: {
+export function TrialBalanceView({ token, currency, onAccount }: {
   token: string
   currency: string
-  onTab: (tab: BooksTab) => void
   onAccount: (id: string, period: Period) => void
 }) {
   const { t } = useTranslation('journal')
@@ -42,7 +41,7 @@ export function TrialBalanceView({ token, currency, onTab, onAccount }: {
 
   return (
     <div className="flex flex-col h-full overflow-auto">
-      <BooksHeader tab="trialBalance" onTab={onTab} />
+      <BooksHeader page="trialBalance" />
       <div className="flex flex-wrap items-end gap-3 px-5 py-3 border-b border-line">
         <p className="text-xs text-ink-4 basis-full">{t('trial.intro')}</p>
         <label className="text-2xs text-ink-4">{t('period.from')}

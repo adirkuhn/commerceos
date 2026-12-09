@@ -1,14 +1,35 @@
 {
   "title": "Bookkeeping",
   "intro": "Your books: every entry on your ledger accounts. Entries are never changed; a mistake is cancelled with a reversal.",
-  "tabs": {
-    "label": "Bookkeeping views",
-    "journal": "Journal",
-    "trialBalance": "Trial balance",
-    "opening": "Opening balance",
-    "periods": "Periods",
-    "vat": "VAT",
-    "reports": "Reports"
+  "nav": {
+    "label": "Bookkeeping sections",
+    "menu": "Go to",
+    "groups": {
+      "vat": "VAT",
+      "reports": "Reports",
+      "advanced": "Advanced"
+    },
+    "advancedHint": "For your accountant",
+    "items": {
+      "vatReturns": "VAT returns",
+      "oss": "One-stop shop (OSS)",
+      "balance": "Balance sheet",
+      "profit": "Profit and loss",
+      "debtors": "Debtors",
+      "creditors": "Creditors",
+      "stock": "Stock",
+      "auditfile": "Audit file",
+      "journal": "Journal",
+      "trialBalance": "Trial balance",
+      "opening": "Opening balance",
+      "periods": "Years & periods"
+    },
+    "hints": {
+      "journal": "Every booking, line by line",
+      "trialBalance": "The balance of every account",
+      "opening": "The balances your books start from",
+      "periods": "Financial years and VAT periods; close a year"
+    }
   },
   "loadFailed": "Could not load the bookkeeping",
   "noChart": "Your bookkeeping posts to the ledger accounts of your chart of accounts. Set it up first.",
@@ -219,10 +240,6 @@
     "settingsLink": "Change when the year starts and how often VAT is filed in Bookkeeping settings."
   },
   "vat": {
-    "sub": {
-      "returns": "VAT returns",
-      "oss": "One-stop shop (OSS)"
-    },
     "intro": "Each VAT period's return, worked out from the journal. File it yourself with the tax office, then mark it filed here: the period is locked from then on.",
     "none": "No VAT periods yet. They appear once the chart of accounts is set up.",
     "status": {
@@ -341,14 +358,6 @@
     }
   },
   "reports": {
-    "sub": {
-      "balance": "Balance sheet",
-      "profit": "Profit and loss",
-      "debtors": "Debtors",
-      "creditors": "Creditors",
-      "auditfile": "Audit file",
-      "stock": "Stock"
-    },
     "docLang": "File language",
     "compare": "Compare",
     "compareDate": "Compare with",

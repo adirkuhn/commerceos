@@ -177,7 +177,7 @@ test.describe('a fresh shop keeps its books for a year', () => {
 
     await test.step('6. the journal holds the entries and the trial balance balances', async () => {
       await expect.poll(async () => (await call<unknown[]>('/journal-entries')).length, { timeout: 30_000 }).toBeGreaterThanOrEqual(4)
-      await page.goto('/bookkeeping')
+      await page.goto('/bookkeeping/journal')
       await expect(page.getByRole('row').filter({ hasText: invoice.number }).first()).toBeVisible()
       await page.goto('/bookkeeping/trial-balance')
       await page.getByLabel('From', { exact: true }).first().fill('2025-01-01')

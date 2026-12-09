@@ -60,7 +60,7 @@ beforeEach(() => {
 })
 
 function show(path: string) {
-  renderAt(<ReportsView token="t" currency="EUR" path={path} onTab={vi.fn()} onAccount={onAccount} navigate={navigate} />, '/bookkeeping/reports')
+  renderAt(<ReportsView token="t" currency="EUR" path={path} onAccount={onAccount} navigate={navigate} />, '/bookkeeping/reports')
 }
 
 describe('ReportsView', () => {
@@ -124,11 +124,10 @@ describe('ReportsView', () => {
     expect(api.exportAuditFile).toHaveBeenCalledWith('t', YEAR, 'nl')
   })
 
-  it('switches report with the sub-navigation', async () => {
-    show('')
-    await screen.findByText('Cash and bank')
-    await userEvent.click(screen.getByRole('button', { name: 'Creditors' }))
-    expect(navigate).toHaveBeenCalledWith('/bookkeeping/reports/creditors')
+  it('heads the page with the report shown', async () => {
+    show('creditors')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Creditors' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Debtors' })).not.toBeInTheDocument()
   })
 
   it('shows a load error', async () => {

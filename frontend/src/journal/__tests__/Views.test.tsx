@@ -115,7 +115,7 @@ describe('TrialBalanceView', () => {
       totals: { opening_minor: 0, debit_minor: 12100, credit_minor: 12100, closing_minor: 0 },
     })
     const onAccount = vi.fn()
-    renderAt(<TrialBalanceView token="t" currency="EUR" onTab={vi.fn()} onAccount={onAccount} />, '/bookkeeping')
+    renderAt(<TrialBalanceView token="t" currency="EUR" onAccount={onAccount} />, '/bookkeeping')
     const year = new Date().getFullYear()
     await waitFor(() => expect(api.trialBalance).toHaveBeenCalledWith('t', { from: `${year}-01-01`, to: `${year}-12-31` }))
     const bank = (await screen.findByRole('button', { name: 'Bank' })).closest('tr')!
@@ -127,7 +127,7 @@ describe('TrialBalanceView', () => {
 
   it('says when nothing is posted', async () => {
     vi.mocked(api.trialBalance).mockResolvedValue({ rows: [], totals: { opening_minor: 0, debit_minor: 0, credit_minor: 0, closing_minor: 0 } })
-    renderAt(<TrialBalanceView token="t" currency="EUR" onTab={vi.fn()} onAccount={vi.fn()} />, '/bookkeeping')
+    renderAt(<TrialBalanceView token="t" currency="EUR" onAccount={vi.fn()} />, '/bookkeeping')
     expect(await screen.findByText('Nothing posted up to the end of this period.')).toBeInTheDocument()
   })
 })
@@ -160,7 +160,7 @@ describe('OpeningBalanceView', () => {
   it('starts from the current opening balance and replaces it', async () => {
     vi.mocked(api.getOpening).mockResolvedValue(entry({ id: 'o1', kind: 'opening', entry_date: '2026-01-01' }))
     vi.mocked(api.setOpening).mockResolvedValue(entry({ id: 'o2', kind: 'opening', entry_date: '2026-01-01' }))
-    renderAt(<OpeningBalanceView token="t" accounts={ledger} currency="EUR" canPost onTab={vi.fn()} />, '/bookkeeping')
+    renderAt(<OpeningBalanceView token="t" accounts={ledger} currency="EUR" canPost />, '/bookkeeping')
     expect(await screen.findByText(/Current opening balance, posted/)).toBeInTheDocument()
     expect(screen.getByLabelText('Account of line 1')).toHaveValue('bank')
     expect(screen.getByLabelText('Debit of line 1')).toHaveValue('121.00')
@@ -180,7 +180,7 @@ describe('OpeningBalanceView', () => {
   it('clears it after asking', async () => {
     vi.mocked(api.getOpening).mockResolvedValue(entry({ id: 'o1', kind: 'opening', entry_date: '2026-01-01' }))
     vi.mocked(api.setOpening).mockResolvedValue(null)
-    renderAt(<OpeningBalanceView token="t" accounts={ledger} currency="EUR" canPost onTab={vi.fn()} />, '/bookkeeping')
+    renderAt(<OpeningBalanceView token="t" accounts={ledger} currency="EUR" canPost />, '/bookkeeping')
     await userEvent.click(await screen.findByRole('button', { name: 'Clear opening balance' }))
     const confirm = screen.getByRole('alertdialog')
     await userEvent.click(within(confirm).getByRole('button', { name: 'Clear opening balance' }))
@@ -191,7 +191,7 @@ describe('OpeningBalanceView', () => {
 
   it('is read-only without rights', async () => {
     vi.mocked(api.getOpening).mockResolvedValue(null)
-    renderAt(<OpeningBalanceView token="t" accounts={ledger} currency="EUR" canPost={false} onTab={vi.fn()} />, '/bookkeeping')
+    renderAt(<OpeningBalanceView token="t" accounts={ledger} currency="EUR" canPost={false} />, '/bookkeeping')
     expect(await screen.findByText('Only owners and admins can post entries.')).toBeInTheDocument()
     expect(screen.getByLabelText('Account of line 1')).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Save opening balance' })).not.toBeInTheDocument()

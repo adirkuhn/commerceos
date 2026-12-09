@@ -85,7 +85,7 @@ test.describe('vat returns', () => {
     await page.addInitScript(() => localStorage.setItem('commerceos.amounts', 'visible'))
     const state = await standIn(page)
     await page.goto('/bookkeeping/vat')
-    await expect(page.getByRole('heading', { name: 'Bookkeeping' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'VAT returns' })).toBeVisible()
     await expect(page.getByText('Supplementary return needed')).toBeVisible()
     await page.screenshot({ path: 'e2e-screenshots/vat-returns.png', fullPage: true })
 

@@ -7,7 +7,8 @@ import { Dialog } from '../../components/common/Dialog'
 import { Money } from '../../format/amountVisibility'
 import { useDateFormat } from '../../format/DateFormatProvider'
 import { backdrop, errorCodeText, input, overlay, panel, primary, secondary } from '../../bank/ui'
-import { BooksHeader, type BooksTab } from '../BooksHeader'
+import { BooksHeader } from '../BooksHeader'
+import { booksPath } from '../booksNav'
 import { sourcePath } from '../posting'
 import type { PostingSourceType } from '../types'
 import { exportIcp, exportVatReturn, fileVatCorrection, fileVatReturn, fileVatReturnsElsewhere, getIcp, getVatReturn, listBoxLines, listVatReturns } from './api'
@@ -34,47 +35,28 @@ export function StatusBadge({ status, elsewhere = false }: { status: VatReturnSt
   )
 }
 
-export type VatSub = 'returns' | 'oss'
-
-function SubNav({ sub, onSub }: { sub: VatSub; onSub: (s: VatSub) => void }) {
-  const { t } = useTranslation('journal')
-  return (
-    <div className="flex gap-2 px-5 py-2 border-b border-line">
-      {(['returns', 'oss'] as const).map(s => (
-        <button key={s} type="button" aria-current={s === sub ? 'page' : undefined} onClick={() => onSub(s)}
-          className={clsx('px-2.5 py-1 rounded-md text-xs font-medium', s === sub ? 'bg-hover text-ink' : 'text-ink-4 hover:text-ink-2')}>
-          {t(`vat.sub.${s}`)}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 // VAT (/bookkeeping/vat): the VAT returns per period, newest first, and
 // the one-stop shop (/bookkeeping/vat/oss); a period's return at
 // /bookkeeping/vat/<id>. Owners and admins file; everyone reads. Only the
 // owner marks the returns filed before CommerceOS.
-export function VatView({ token, canPost, isOwner, path, onTab, navigate }: {
+export function VatView({ token, canPost, isOwner, path, navigate }: {
   token: string
   canPost: boolean
   isOwner: boolean
   // path is what follows /bookkeeping/vat: '', 'oss' or a period id.
   path: string
-  onTab: (tab: BooksTab) => void
   navigate: (to: string) => void
 }) {
-  const sub: VatSub = path === 'oss' ? 'oss' : 'returns'
-  const onSub = (s: VatSub) => navigate(s === 'oss' ? '/bookkeeping/vat/oss' : '/bookkeeping/vat')
+  const sub = path === 'oss' ? 'oss' : 'returns'
   return (
     <div className="flex flex-col h-full overflow-auto">
-      <BooksHeader tab="vat" onTab={onTab} />
-      <SubNav sub={sub} onSub={onSub} />
+      <BooksHeader page={sub === 'oss' ? 'oss' : 'vatReturns'} />
       {sub === 'oss' && <OssView token={token} canPost={canPost} />}
       {sub === 'returns' && path === '' && (
         <ReturnsList token={token} isOwner={isOwner} onOpen={id => navigate(`/bookkeeping/vat/${encodeURIComponent(id)}`)} />
       )}
       {sub === 'returns' && path !== '' && (
-        <ReturnPage key={path} token={token} id={path} canPost={canPost} onBack={() => navigate('/bookkeeping/vat')} navigate={navigate} />
+        <ReturnPage key={path} token={token} id={path} canPost={canPost} onBack={() => navigate(booksPath('vatReturns'))} navigate={navigate} />
       )}
     </div>
   )

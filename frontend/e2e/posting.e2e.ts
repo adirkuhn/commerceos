@@ -74,8 +74,8 @@ test.describe('posting', () => {
   test('documents post by themselves; what could not is listed to fix and try again', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('commerceos.amounts', 'visible'))
     const state = await standIn(page)
-    await page.goto('/bookkeeping')
-    await expect(page.getByRole('heading', { name: 'Bookkeeping' })).toBeVisible()
+    await page.goto('/bookkeeping/journal')
+    await expect(page.getByRole('heading', { level: 1, name: 'Journal' })).toBeVisible()
 
     const attention = page.getByRole('region', { name: 'Needs attention' })
     await expect(attention).toContainText('Needs attention (1 document)')

@@ -1,14 +1,35 @@
 {
   "title": "Boekhouding",
   "intro": "Je boeken: elke boeking op je grootboekrekeningen. Boekingen worden nooit gewijzigd; een fout herstel je met een tegenboeking.",
-  "tabs": {
-    "label": "Boekhoudoverzichten",
-    "journal": "Journaal",
-    "trialBalance": "Proefbalans",
-    "opening": "Beginbalans",
-    "periods": "Perioden",
-    "vat": "Btw",
-    "reports": "Rapporten"
+  "nav": {
+    "label": "Onderdelen van de boekhouding",
+    "menu": "Ga naar",
+    "groups": {
+      "vat": "Btw",
+      "reports": "Rapporten",
+      "advanced": "Geavanceerd"
+    },
+    "advancedHint": "Voor je boekhouder",
+    "items": {
+      "vatReturns": "Btw-aangiftes",
+      "oss": "Eén-loketsysteem (OSS)",
+      "balance": "Balans",
+      "profit": "Winst en verlies",
+      "debtors": "Debiteuren",
+      "creditors": "Crediteuren",
+      "stock": "Voorraad",
+      "auditfile": "Auditfile",
+      "journal": "Journaal",
+      "trialBalance": "Proefbalans",
+      "opening": "Beginbalans",
+      "periods": "Boekjaren en perioden"
+    },
+    "hints": {
+      "journal": "Elke boeking, regel voor regel",
+      "trialBalance": "Het saldo van elke rekening",
+      "opening": "De saldi waarmee je boekhouding begint",
+      "periods": "Boekjaren en btw-perioden; een jaar afsluiten"
+    }
   },
   "loadFailed": "Boekhouding laden mislukt",
   "noChart": "Je boekhouding boekt op de grootboekrekeningen van je rekeningschema. Richt dat eerst in.",
@@ -219,10 +240,6 @@
     "settingsLink": "Wanneer het boekjaar begint en hoe vaak je btw aangeeft, stel je in bij Boekhouding."
   },
   "vat": {
-    "sub": {
-      "returns": "Btw-aangiftes",
-      "oss": "Eén-loketsysteem (OSS)"
-    },
     "intro": "De aangifte van elk btw-tijdvak, opgemaakt uit het journaal. Dien hem zelf in bij de Belastingdienst en markeer hem hier als ingediend: het tijdvak is dan afgesloten.",
     "none": "Nog geen btw-tijdvakken. Ze verschijnen zodra het rekeningschema is ingericht.",
     "status": {
@@ -341,14 +358,6 @@
     }
   },
   "reports": {
-    "sub": {
-      "balance": "Balans",
-      "profit": "Winst en verlies",
-      "debtors": "Debiteuren",
-      "creditors": "Crediteuren",
-      "auditfile": "Auditfile",
-      "stock": "Voorraad"
-    },
     "docLang": "Taal van het bestand",
     "compare": "Vergelijken",
     "compareDate": "Vergelijken met",

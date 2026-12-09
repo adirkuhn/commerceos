@@ -72,7 +72,7 @@ describe('PostingPanel', () => {
 describe('JournalList catch-up', () => {
   it('asks for missing documents to be posted', async () => {
     vi.mocked(posting.requestPostingCatchUp).mockResolvedValue()
-    renderAt(<JournalList token="t" accounts={ledger} currency="EUR" canPost onTab={vi.fn()} onOpen={vi.fn()} />, '/bookkeeping')
+    renderAt(<JournalList token="t" accounts={ledger} currency="EUR" canPost onOpen={vi.fn()} />, '/bookkeeping')
     await userEvent.click(await screen.findByRole('button', { name: 'Post missing documents' }))
     expect(posting.requestPostingCatchUp).toHaveBeenCalledWith('t', false)
     expect(await screen.findByRole('status')).toHaveTextContent('Posting in the background.')
@@ -81,7 +81,7 @@ describe('JournalList catch-up', () => {
 
   it('can look at every document again', async () => {
     vi.mocked(posting.requestPostingCatchUp).mockResolvedValue()
-    renderAt(<JournalList token="t" accounts={ledger} currency="EUR" canPost onTab={vi.fn()} onOpen={vi.fn()} />, '/bookkeeping')
+    renderAt(<JournalList token="t" accounts={ledger} currency="EUR" canPost onOpen={vi.fn()} />, '/bookkeeping')
     await userEvent.click(await screen.findByRole('button', { name: 'Check all documents' }))
     expect(posting.requestPostingCatchUp).toHaveBeenCalledWith('t', true)
     expect(await screen.findByRole('status')).toHaveTextContent('Posting in the background.')
@@ -89,14 +89,14 @@ describe('JournalList catch-up', () => {
 
   it('says why it could not start', async () => {
     vi.mocked(posting.requestPostingCatchUp).mockRejectedValue(new CodedApiError('CHART_NOT_SET_UP', 'set up the chart of accounts first'))
-    renderAt(<JournalList token="t" accounts={ledger} currency="EUR" canPost onTab={vi.fn()} onOpen={vi.fn()} />, '/bookkeeping')
+    renderAt(<JournalList token="t" accounts={ledger} currency="EUR" canPost onOpen={vi.fn()} />, '/bookkeeping')
     await userEvent.click(await screen.findByRole('button', { name: 'Post missing documents' }))
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Post missing documents' })).toBeEnabled()
   })
 
   it('is not offered to read-only users', async () => {
-    renderAt(<JournalList token="t" accounts={ledger} currency="EUR" canPost={false} onTab={vi.fn()} onOpen={vi.fn()} />, '/bookkeeping')
+    renderAt(<JournalList token="t" accounts={ledger} currency="EUR" canPost={false} onOpen={vi.fn()} />, '/bookkeeping')
     await waitFor(() => expect(api.listEntries).toHaveBeenCalled())
     expect(screen.queryByRole('button', { name: 'Post missing documents' })).not.toBeInTheDocument()
   })

@@ -1,14 +1,35 @@
 {
   "title": "Contabilidade",
   "intro": "Seus livros: cada lançamento nas suas contas contábeis. Lançamentos nunca são alterados; um erro é cancelado com um estorno.",
-  "tabs": {
-    "label": "Visões da contabilidade",
-    "journal": "Diário",
-    "trialBalance": "Balancete",
-    "opening": "Saldo de abertura",
-    "periods": "Períodos",
-    "vat": "IVA",
-    "reports": "Relatórios"
+  "nav": {
+    "label": "Seções da contabilidade",
+    "menu": "Ir para",
+    "groups": {
+      "vat": "IVA",
+      "reports": "Relatórios",
+      "advanced": "Avançado"
+    },
+    "advancedHint": "Para o seu contador",
+    "items": {
+      "vatReturns": "Declarações de IVA",
+      "oss": "Balcão único (OSS)",
+      "balance": "Balanço",
+      "profit": "Resultado",
+      "debtors": "Contas a receber",
+      "creditors": "Contas a pagar",
+      "stock": "Estoque",
+      "auditfile": "Arquivo de auditoria",
+      "journal": "Diário",
+      "trialBalance": "Balancete",
+      "opening": "Saldo de abertura",
+      "periods": "Exercícios e períodos"
+    },
+    "hints": {
+      "journal": "Cada lançamento, linha por linha",
+      "trialBalance": "O saldo de cada conta",
+      "opening": "Os saldos com que sua contabilidade começa",
+      "periods": "Exercícios e períodos de IVA; fechar um ano"
+    }
   },
   "loadFailed": "Não foi possível carregar a contabilidade",
   "noChart": "Sua contabilidade lança nas contas do seu plano de contas. Configure-o primeiro.",
@@ -219,10 +240,6 @@
     "settingsLink": "Quando o exercício começa e com que frequência o IVA é declarado ficam nas configurações de Contabilidade."
   },
   "vat": {
-    "sub": {
-      "returns": "Declarações de IVA",
-      "oss": "Balcão único (OSS)"
-    },
     "intro": "A declaração de cada período de IVA, calculada a partir do diário. Envie-a você mesmo à Receita e marque-a aqui como enviada: o período fica bloqueado a partir daí.",
     "none": "Ainda não há períodos de IVA. Eles aparecem quando o plano de contas estiver configurado.",
     "status": {
@@ -341,14 +358,6 @@
     }
   },
   "reports": {
-    "sub": {
-      "balance": "Balanço",
-      "profit": "Resultado",
-      "debtors": "Contas a receber",
-      "creditors": "Contas a pagar",
-      "auditfile": "Arquivo de auditoria",
-      "stock": "Estoque"
-    },
     "docLang": "Idioma do arquivo",
     "compare": "Comparar",
     "compareDate": "Comparar com",

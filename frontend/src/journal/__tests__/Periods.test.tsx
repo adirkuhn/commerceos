@@ -34,7 +34,7 @@ beforeEach(() => {
 })
 
 function show(canPost = true, isOwner = false) {
-  renderAt(<PeriodsView token="t" currency="EUR" canPost={canPost} isOwner={isOwner} onTab={vi.fn()} />, '/bookkeeping/periods')
+  renderAt(<PeriodsView token="t" currency="EUR" canPost={canPost} isOwner={isOwner} />, '/bookkeeping/periods')
 }
 
 describe('PeriodsView', () => {

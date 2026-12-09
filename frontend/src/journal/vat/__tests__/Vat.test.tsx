@@ -67,7 +67,7 @@ beforeEach(() => {
 })
 
 function show(path: string, canPost = true, isOwner = true) {
-  renderAt(<VatView token="t" canPost={canPost} isOwner={isOwner} path={path} onTab={vi.fn()} navigate={navigate} />, '/bookkeeping/vat')
+  renderAt(<VatView token="t" canPost={canPost} isOwner={isOwner} path={path} navigate={navigate} />, '/bookkeeping/vat')
 }
 
 const Q3 = { id: '33333333-3333-4333-8333-333333333333', start_date: '2025-07-01', end_date: '2025-09-30' }

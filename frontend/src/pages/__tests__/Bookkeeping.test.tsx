@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderAt } from '../../test/renderAt'
@@ -17,6 +17,11 @@ vi.mock('../../journal/api', () => ({
   getPeriodLock: vi.fn(async () => ({})), getPeriods: vi.fn(), setVATFrequency: vi.fn(), closingPreview: vi.fn(), closeYear: vi.fn(),
   reopenYear: vi.fn(),
 }))
+vi.mock('../../journal/vat/api', () => ({ listVatReturns: vi.fn(async () => []) }))
+vi.mock('../../journal/reports/api', async importOriginal => ({
+  ...await importOriginal<object>(),
+  getProfitAndLoss: vi.fn(() => new Promise(() => {})),
+}))
 vi.mock('../../journal/posting', async importOriginal => ({
   ...await importOriginal<object>(),
   getPostingStatus: vi.fn(async () => ({ ledger: true, problems: 0 })),
@@ -25,6 +30,7 @@ vi.mock('../../journal/posting', async importOriginal => ({
 import * as bookkeepingApi from '../../bookkeeping/api'
 import * as settingsApi from '../../settings/api'
 import * as journalApi from '../../journal/api'
+import * as vatApi from '../../journal/vat/api'
 import Bookkeeping from '../Bookkeeping'
 
 beforeEach(() => {
@@ -45,15 +51,39 @@ describe('Bookkeeping page', () => {
     expect(journalApi.listEntries).not.toHaveBeenCalled()
   })
 
-  it('opens the journal, an entry and the other views', async () => {
+  it('opens the VAT returns first, with Advanced folded', async () => {
+    renderAt(<Bookkeeping />, '/bookkeeping')
+    expect(await screen.findByRole('heading', { level: 1, name: 'VAT returns' })).toBeInTheDocument()
+    expect(vatApi.listVatReturns).toHaveBeenCalled()
+    const nav = screen.getByRole('navigation', { name: 'Bookkeeping sections' })
+    expect(within(nav).getByRole('button', { name: 'VAT returns' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByRole('button', { name: /Advanced/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(within(nav).queryByRole('button', { name: /^Journal/ })).not.toBeInTheDocument()
+    expect(journalApi.listEntries).not.toHaveBeenCalled()
+  })
+
+  it('switches pages from the side navigation', async () => {
     const { router } = renderAt(<Bookkeeping />, '/bookkeeping')
+    const nav = await screen.findByRole('navigation', { name: 'Bookkeeping sections' })
+    await userEvent.click(within(nav).getByRole('button', { name: 'Profit and loss' }))
+    expect(router.state.location.pathname).toBe('/bookkeeping/reports/profit')
+    await userEvent.click(within(nav).getByRole('button', { name: /Advanced/ }))
+    await userEvent.click(within(nav).getByRole('button', { name: /^Journal/ }))
+    expect(router.state.location.pathname).toBe('/bookkeeping/journal')
     expect(await screen.findByText('€121.00')).toBeInTheDocument()
+  })
+
+  it('opens the journal, an entry and the other views', async () => {
+    const { router } = renderAt(<Bookkeeping />, '/bookkeeping', '/bookkeeping/journal')
+    expect(await screen.findByText('€121.00')).toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: 'Bookkeeping sections' })
+    expect(within(nav).getByRole('button', { name: /Advanced/ })).toHaveAttribute('aria-expanded', 'true')
     await userEvent.click(screen.getByRole('button', { name: 'Cash sale' }))
     expect(router.state.location.pathname).toBe('/bookkeeping/entries/e1')
     await waitFor(() => expect(journalApi.getEntry).toHaveBeenCalledWith('tok', 'e1'))
+    expect(within(nav).getByRole('button', { name: /^Journal/ })).toHaveAttribute('aria-current', 'page')
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Journal' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Trial balance' }))
+    await userEvent.click(within(nav).getByRole('button', { name: /^Trial balance/ }))
     expect(router.state.location.pathname).toBe('/bookkeeping/trial-balance')
     expect(await screen.findByText('Nothing posted up to the end of this period.')).toBeInTheDocument()
   })
@@ -70,15 +100,14 @@ describe('Bookkeeping page', () => {
       years: [{ id: 'y25', start_date: '2025-01-01', end_date: '2025-12-31', status: 'closed', closable: false, reopenable: true }],
       vat_periods: [], vat_frequency: 'quarter', fiscal_year_start_month: 1, lock: { locked_until: '2025-12-31', first_open_date: '2026-01-01' },
     })
-    const { router } = renderAt(<Bookkeeping />, '/bookkeeping')
-    await userEvent.click(await screen.findByRole('button', { name: 'Periods' }))
-    expect(router.state.location.pathname).toBe('/bookkeeping/periods')
+    renderAt(<Bookkeeping />, '/bookkeeping', '/bookkeeping/periods')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Years & periods' })).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'Reopen' })).toBeInTheDocument()
   })
 
   it('reads only for users', async () => {
     auth.role = 'customer_user'
-    renderAt(<Bookkeeping />, '/bookkeeping')
+    renderAt(<Bookkeeping />, '/bookkeeping', '/bookkeeping/journal')
     await screen.findByText('€121.00')
     expect(screen.queryByRole('button', { name: 'New entry' })).not.toBeInTheDocument()
   })

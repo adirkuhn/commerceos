@@ -7,7 +7,7 @@ import { Money } from '../../format/amountVisibility'
 import { useDateFormat } from '../../format/DateFormatProvider'
 import { input, secondary } from '../../bank/ui'
 import { getPeriods } from '../api'
-import { BooksHeader, type BooksTab } from '../BooksHeader'
+import { BooksHeader } from '../BooksHeader'
 import { today, yearOf } from '../lines'
 import type { FinancialYear } from '../types'
 import {
@@ -27,20 +27,6 @@ export function lastYear(day: string): string {
   const date = new Date(Date.UTC(y - 1, m - 1, d))
   if (date.getUTCMonth() !== m - 1) date.setUTCDate(0)
   return date.toISOString().slice(0, 10)
-}
-
-function SubNav({ sub, onSub }: { sub: ReportSub; onSub: (s: ReportSub) => void }) {
-  const { t } = useTranslation('journal')
-  return (
-    <div className="flex flex-wrap gap-2 px-5 py-2 border-b border-line">
-      {SUBS.map(s => (
-        <button key={s} type="button" aria-current={s === sub ? 'page' : undefined} onClick={() => onSub(s)}
-          className={clsx('px-2.5 py-1 rounded-md text-xs font-medium', s === sub ? 'bg-hover text-ink' : 'text-ink-4 hover:text-ink-2')}>
-          {t(`reports.sub.${s}`)}
-        </button>
-      ))}
-    </div>
-  )
 }
 
 // Toolbar is a report's controls with the file language and downloads.
@@ -432,12 +418,11 @@ interface ReportProps {
 // loss account, the ageing of debtors and creditors (each at
 // /bookkeeping/reports/<sub>) and the audit file of a financial year.
 // Every report downloads as PDF or CSV in the language picked for files.
-export function ReportsView({ token, currency, path, onTab, onAccount, navigate }: {
+export function ReportsView({ token, currency, path, onAccount, navigate }: {
   token: string
   currency: string
   // path is what follows /bookkeeping/reports.
   path: string
-  onTab: (tab: BooksTab) => void
   onAccount: (id: string) => void
   navigate: (to: string) => void
 }) {
@@ -446,8 +431,7 @@ export function ReportsView({ token, currency, path, onTab, onAccount, navigate 
   const props: ReportProps = { token, currency, lang, setLang, onAccount, navigate }
   return (
     <div className="flex flex-col h-full overflow-auto">
-      <BooksHeader tab="reports" onTab={onTab} />
-      <SubNav sub={sub} onSub={s => navigate(s === 'balance' ? '/bookkeeping/reports' : `/bookkeeping/reports/${s}`)} />
+      <BooksHeader page={sub} />
       {sub === 'balance' && <BalanceSheetReport {...props} />}
       {sub === 'profit' && <ProfitAndLossReport {...props} />}
       {(sub === 'debtors' || sub === 'creditors') && <AgeingReport key={sub} {...props} side={sub} />}

@@ -23,7 +23,7 @@ export const financePaths = {
   oss: '/bookkeeping/vat/oss',
   bank: '/bank',
   account: (id: string) => `/bank/${encodeURIComponent(id)}`,
-  journal: '/bookkeeping',
+  journal: '/bookkeeping/journal',
   incoming: '/incoming?show=draft',
   assets: '/assets',
 }

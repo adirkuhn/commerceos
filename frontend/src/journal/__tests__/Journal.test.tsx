@@ -28,7 +28,7 @@ beforeEach(() => {
 
 function show(canPost = true) {
   const onOpen = vi.fn()
-  renderAt(<JournalList token="t" accounts={ledger} currency="EUR" canPost={canPost} onTab={vi.fn()} onOpen={onOpen} />, '/bookkeeping')
+  renderAt(<JournalList token="t" accounts={ledger} currency="EUR" canPost={canPost} onOpen={onOpen} />, '/bookkeeping')
   return onOpen
 }
 

@@ -84,7 +84,7 @@ test.describe('periods', () => {
     await page.addInitScript(() => localStorage.setItem('commerceos.amounts', 'visible'))
     const state = await standIn(page)
     await page.goto('/bookkeeping/periods')
-    await expect(page.getByRole('heading', { name: 'Bookkeeping' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Years & periods' })).toBeVisible()
     await expect(page.getByRole('status').filter({ hasText: 'Locked up to and including' })).toBeVisible()
 
     const years = page.getByRole('region', { name: 'Financial years' })

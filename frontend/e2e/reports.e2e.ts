@@ -81,7 +81,7 @@ test.describe('reports', () => {
     await page.addInitScript(() => localStorage.setItem('commerceos.amounts', 'visible'))
     const seen = await standIn(page)
     await page.goto('/bookkeeping/reports')
-    await expect(page.getByRole('heading', { name: 'Bookkeeping' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Balance sheet' })).toBeVisible()
     await expect(page.getByText('Cash and bank', { exact: true })).toBeVisible()
     await expect(page.getByRole('cell', { name: 'Result not yet closed' })).toBeVisible()
     await expect(page.getByRole('status')).toContainText('Assets equal equity and liabilities.')

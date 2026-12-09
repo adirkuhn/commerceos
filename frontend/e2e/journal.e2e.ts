@@ -86,8 +86,8 @@ test.describe('bookkeeping', () => {
   test('post an entry by hand, reverse it, and read the trial balance', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('commerceos.amounts', 'visible'))
     await standIn(page)
-    await page.goto('/bookkeeping')
-    await expect(page.getByRole('heading', { name: 'Bookkeeping' })).toBeVisible()
+    await page.goto('/bookkeeping/journal')
+    await expect(page.getByRole('heading', { level: 1, name: 'Journal' })).toBeVisible()
     await expect(page.getByText('No entries yet.', { exact: false })).toBeVisible()
 
     await page.getByRole('button', { name: 'New entry' }).click()
@@ -109,13 +109,14 @@ test.describe('bookkeeping', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Post reversal' }).click()
     await expect(page.getByText('This entry reverses another one.')).toBeVisible()
 
-    await page.getByRole('button', { name: 'Journal', exact: true }).click()
+    const books = page.getByRole('navigation', { name: 'Bookkeeping sections' })
+    await books.getByRole('button', { name: /^Journal/ }).click()
     const rows = page.getByRole('table').getByRole('row')
     await expect(rows).toHaveCount(3)
     await expect(page.getByText('Reversed', { exact: true })).toBeVisible()
     await page.screenshot({ path: 'e2e-screenshots/journal-list.png', fullPage: true })
 
-    await page.getByRole('button', { name: 'Trial balance' }).click()
+    await books.getByRole('button', { name: /^Trial balance/ }).click()
     await expect(page.getByRole('button', { name: 'Rent' })).toBeVisible()
     await expect(page.getByRole('status')).toHaveText('Debits equal credits.')
     await page.screenshot({ path: 'e2e-screenshots/trial-balance.png', fullPage: true })
