@@ -43,8 +43,8 @@ describe('bookkeeping navigation', () => {
   })
 
   it('keeps the picked period from report to report, and only there', () => {
-    const q = '?period=2026-Q3&months=1&compare=lastYear&x=1'
-    expect(booksLink('profit', 'balance', q)).toBe('/bookkeeping/reports/profit?period=2026-Q3&months=1&compare=lastYear')
+    const q = '?period=202607..202609&granularity=quarter&order=code&x=1'
+    expect(booksLink('profit', 'balance', q)).toBe('/bookkeeping/reports/profit?period=202607..202609&granularity=quarter&order=code')
     expect(booksLink('stock', 'debtors', '')).toBe('/bookkeeping/reports/stock')
     expect(booksLink('journal', 'balance', q)).toBe('/bookkeeping/journal')
     expect(booksLink('balance', 'journal', q)).toBe('/bookkeeping/reports')

@@ -3,9 +3,9 @@ import type { Page, Route } from '@playwright/test'
 import { test, expect, api, mintToken, API_BASE_URL } from './fixtures'
 
 // Bookkeeping reports. The local shop keeps no chart of accounts or
-// entries, so the screens run against a stand-in: a balance sheet by
-// month next to last year, a profit and loss account keeping the period, the debtors' ageing and the
-// audit file download. The real backend is then asked, without writing
+// entries, so the screens run against a stand-in: a balance sheet with a
+// debit and a credit side per quarter, a profit and loss account keeping
+// the filter, the debtors' ageing and the audit file download. The real backend is then asked, without writing
 // anything, that its report routes answer and tie up.
 type Mod = { id: string; enabled: boolean }
 
@@ -23,7 +23,7 @@ const json = (route: Route, status: number, body: unknown) => route.fulfill({
 })
 
 const section = (type: string, id: string, code: string, name: string, amounts: number[]) => ({
-  type, totals: amounts, groups: [{ heading_code: '', heading_name: '', totals: amounts, rows: [{ account_id: id, code, name, amounts }] }],
+  type, totals: amounts, groups: [{ heading_code: '', heading_name: '', totals: amounts, rows: [{ account_id: id, code, name, taxonomy: '', amounts }] }],
 })
 
 async function standIn(page: Page) {
@@ -52,6 +52,7 @@ async function standIn(page: Page) {
       const v = (a: number) => cols.map(() => a)
       return json(route, 200, { data: { dates: cols, assets: [section('liquid_assets', BANK, '1100', 'Bank', v(150000))],
         liabilities: [section('equity', CAP, '0500', 'Capital', v(100000))], result: v(50000),
+        open_years: [{ year: '2026', from: '2026-01-01', to: '2026-12-31', amounts: v(50000) }],
         total_assets: v(150000), total_liabilities: v(150000), balanced: true }, error: null })
     }
     if (path.endsWith('/profit-and-loss')) {
@@ -84,33 +85,38 @@ test.describe('reports', () => {
     const seen = await standIn(page)
     await page.goto('/bookkeeping/reports')
     await expect(page.getByRole('heading', { level: 1, name: 'Balance sheet' })).toBeVisible()
-    await expect(page.getByText('Cash and bank', { exact: true })).toBeVisible()
-    await expect(page.getByRole('cell', { name: 'Result not yet closed' })).toBeVisible()
-    await expect(page.getByRole('status')).toContainText('Assets equal equity and liabilities.')
+    const debit = page.getByTestId('balance-debit')
+    const credit = page.getByTestId('balance-credit')
+    await expect(debit.getByText('Cash and bank', { exact: true })).toBeVisible()
+    await expect(credit.getByText('Current year results')).toBeVisible()
+    await expect(page.getByTestId('report-filter')).toContainText(/^Balance sheet for quarter \d \d{4} per month/)
 
-    // A quarter by month next to the same months last year, then the period before.
-    await page.goto('/bookkeeping/reports?period=2026-Q1')
-    await expect(page.getByTestId('report-period')).toHaveText('Q1 2026')
-    await page.getByLabel('A column per month').check()
-    await page.getByLabel('Compare with').selectOption('lastYear')
-    await expect.poll(() => seen.dates).toEqual(['2026-01-31', '2025-01-31', '2026-02-28', '2025-02-28', '2026-03-31', '2025-03-31'])
-    await expect(page.locator('thead th')).toHaveCount(8)
-    await page.getByRole('button', { name: 'Previous period' }).click()
-    await expect(page.getByTestId('report-period')).toHaveText('Q4 2025')
-    await expect(page).toHaveURL(/period=2025-Q4&months=1&compare=lastYear/)
+    // The first half of 2026 per quarter: its start and each quarter's end; then the half before.
+    await page.goto('/bookkeeping/reports?period=202601..202603')
+    await page.getByTestId('report-filter').click()
+    const filter = page.getByRole('search', { name: 'Report filters' })
+    await filter.getByRole('button', { name: 'January 2026' }).click()
+    await filter.getByRole('button', { name: 'June 2026' }).click()
+    await filter.getByText('Quarter', { exact: true }).click()
+    await filter.getByRole('button', { name: 'Filter' }).click()
+    await expect.poll(() => seen.dates).toEqual(['2025-12-31', '2026-03-31', '2026-06-30'])
+    await expect(debit.locator('thead th')).toHaveCount(4)
+    await page.getByRole('button', { name: 'Go to Jul 2025 – Dec 2025' }).click()
+    await expect(page).toHaveURL(/period=202507\.\.202512&granularity=quarter/)
+    await expect.poll(() => seen.dates).toEqual(['2025-06-30', '2025-09-30', '2025-12-31'])
     await page.screenshot({ path: 'e2e-screenshots/reports-balance.png', fullPage: true })
     await page.getByLabel('File language').selectOption('en')
-    await page.getByRole('button', { name: 'CSV' }).click()
+    await page.getByRole('button', { name: 'Export' }).click()
+    await page.getByRole('menuitem', { name: 'CSV' }).click()
     await expect.poll(() => seen.exports.at(-1)).toContain('format=csv')
     expect(seen.exports.at(-1)).toContain('lang=en')
 
-    // The next report keeps the period: three months, a total, each next to last year.
+    // The next report keeps the filter: a column per quarter.
     await page.getByRole('button', { name: 'Profit and loss' }).click()
-    await expect(page).toHaveURL(/\/bookkeeping\/reports\/profit\?period=2025-Q4&months=1&compare=lastYear$/)
-    await expect.poll(() => seen.ranges).toHaveLength(8)
-    expect(seen.ranges.slice(-2)).toEqual(['2025-10-01..2025-12-31', '2024-10-01..2024-12-31'])
+    await expect(page).toHaveURL(/\/bookkeeping\/reports\/profit\?period=202507\.\.202512&granularity=quarter$/)
+    await expect.poll(() => seen.ranges).toEqual(['2025-07-01..2025-09-30', '2025-10-01..2025-12-31'])
     await expect(page.getByTestId('report-net-result')).toContainText('800.00')
-    await page.screenshot({ path: 'e2e-screenshots/reports-profit-by-month.png', fullPage: true })
+    await page.screenshot({ path: 'e2e-screenshots/reports-profit-by-quarter.png', fullPage: true })
 
     await page.getByRole('button', { name: 'Debtors' }).click()
     await page.getByRole('button', { name: /Jan Voorbeeld/ }).click()

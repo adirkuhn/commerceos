@@ -15,25 +15,34 @@ import * as api from '../api'
 import * as journalApi from '../../api'
 import { ReportsView } from '../ReportsView'
 import { today } from '../../lines'
-import { asOf, currentQuarter } from '../reportPeriod'
+import { balanceColumns, readFilter, untilDate } from '../reportFilter'
 
 const BANK = '11111111-1111-4111-8111-111111111111'
+const CAPITAL = '33333333-3333-4333-8333-333333333333'
 const YEAR = '22222222-2222-4222-8222-222222222222'
 
-function section(type: StatementSection['type'], amounts: number[], name = 'Bank'): StatementSection {
+function section(type: StatementSection['type'], amounts: number[], name = 'Bank', id = BANK, heading = 'Liquide middelen'): StatementSection {
   return { type, totals: amounts, groups: [
-    { heading_code: 'BLim', heading_name: 'Liquide middelen', rows: [{ account_id: BANK, code: '1100', name, amounts }], totals: amounts },
+    { heading_code: heading ? 'BLim' : '', heading_name: heading, rows: [{ account_id: id, code: '1100', name, taxonomy: 'BLimBan', amounts }], totals: amounts },
   ] }
 }
 
-const bs: BalanceSheet = {
-  dates: ['2026-06-30'], assets: [section('liquid_assets', [150000])], liabilities: [section('equity', [100000], 'Capital')],
-  result: [50000], total_assets: [150000], total_liabilities: [150000], balanced: true,
+// sheet answers for any dates, the same amounts on each.
+function sheet(dates: string[]): BalanceSheet {
+  const each = (v: number) => dates.map(() => v)
+  return {
+    dates, assets: [section('liquid_assets', each(150000))], liabilities: [section('equity', each(100000), 'Capital', CAPITAL, '')],
+    result: each(50000), open_years: [{ year: '2026', from: '2026-01-01', to: '2026-12-31', amounts: each(50000) }],
+    total_assets: each(150000), total_liabilities: each(150000), balanced: true,
+  }
 }
 
-const pl: ProfitAndLoss = {
-  ranges: [{ from: '2026-01-01', to: '2026-06-30' }], sections: [section('revenue', [80000], 'Sales'), section('expenses', [30000], 'Rent')],
-  gross_margin: [80000], result: [50000],
+function profit(ranges: { from: string; to: string }[]): ProfitAndLoss {
+  const each = (v: number) => ranges.map(() => v)
+  return {
+    ranges, sections: [section('revenue', each(80000), 'Sales', 'r1', ''), section('expenses', each(30000), 'Rent', 'e1', '')],
+    gross_margin: each(80000), result: each(50000),
+  }
 }
 
 const ageing: Ageing = {
@@ -48,8 +57,8 @@ const onAccount = vi.fn()
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(api.getBalanceSheet).mockResolvedValue(bs)
-  vi.mocked(api.getProfitAndLoss).mockResolvedValue(pl)
+  vi.mocked(api.getBalanceSheet).mockImplementation(async (_t, dates) => sheet(dates))
+  vi.mocked(api.getProfitAndLoss).mockImplementation(async (_t, ranges) => profit(ranges))
   vi.mocked(api.getAgeing).mockResolvedValue(ageing)
   vi.mocked(api.exportBalanceSheet).mockResolvedValue()
   vi.mocked(api.exportProfitAndLoss).mockResolvedValue()
@@ -66,109 +75,177 @@ function show(path: string, query = '') {
     `/bookkeeping/reports${path ? `/${path}` : ''}${query}`)
 }
 
-describe('ReportsView', () => {
-  it('shows the balance sheet grouped by type, with the result and a balance check', async () => {
-    show('')
-    expect(await screen.findByText('Cash and bank')).toBeInTheDocument()
-    expect(screen.getByText('Result not yet closed')).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('Assets equal equity and liabilities.')
-    await userEvent.click(screen.getByRole('button', { name: 'Bank' }))
-    expect(onAccount).toHaveBeenCalledWith(BANK)
-  })
+async function exportAs(format: 'PDF' | 'CSV') {
+  await userEvent.click(screen.getByRole('button', { name: 'Export' }))
+  await userEvent.click(await screen.findByRole('menuitem', { name: format }))
+}
 
-  it('opens on the current quarter, a column at its end', async () => {
+const Q1 = '?period=202601..202603'
+
+describe('balance sheet', () => {
+  it('opens on this quarter per month: the start and each month end', async () => {
     show('')
     await screen.findByText('Cash and bank')
-    expect(api.getBalanceSheet).toHaveBeenLastCalledWith('t', [currentQuarter(today()).to])
+    const dates = balanceColumns(readFilter(new URLSearchParams(''), 'granular', today())).map(c => c.date)
+    expect(dates).toHaveLength(4)
+    expect(api.getBalanceSheet).toHaveBeenLastCalledWith('t', dates)
+    expect(screen.getByTestId('report-filter')).toHaveTextContent(/^Balance sheet for quarter \d \d{4} per month$/)
   })
 
-  it('shows the balance at each month end next to last year and downloads the same columns', async () => {
-    vi.mocked(api.getBalanceSheet).mockImplementation(async (_t, dates) => ({ ...bs, dates,
-      assets: [section('liquid_assets', dates.map(() => 150000))], liabilities: [section('equity', dates.map(() => 100000), 'Capital')],
-      result: dates.map(() => 50000), total_assets: dates.map(() => 150000), total_liabilities: dates.map(() => 150000) }))
-    const { router } = show('', '?period=2026-Q1')
+  it('puts what is owned on the debit side and equity with the open years on the credit side', async () => {
+    show('', Q1)
+    const debit = within(await screen.findByTestId('balance-debit'))
+    const credit = within(screen.getByTestId('balance-credit'))
+    expect(debit.getByText('Cash and bank')).toBeInTheDocument()
+    expect(debit.getByText('Liquide middelen')).toBeInTheDocument()
+    expect(debit.getByRole('button', { name: 'Bank' })).toBeInTheDocument()
+    expect(debit.getByTestId('report-total-debit')).toHaveTextContent('Total debit')
+    expect(credit.getByText('Equity')).toBeInTheDocument()
+    expect(credit.getByText('Current year results')).toBeInTheDocument()
+    expect(credit.getByText('2026')).toBeInTheDocument()
+    expect(credit.getByTestId('report-total-credit')).toHaveTextContent('1,500.00')
+    expect(debit.getAllByRole('columnheader')).toHaveLength(1 + 4)
+    expect(screen.getByText('All amounts are in EUR.')).toBeInTheDocument()
+  })
+
+  it('opens an account over the period, or over the part a column closes', async () => {
+    show('', Q1)
+    const debit = within(await screen.findByTestId('balance-debit'))
+    await userEvent.click(debit.getByRole('button', { name: 'Bank' }))
+    expect(onAccount).toHaveBeenLastCalledWith(BANK, { from: '2026-01-01', to: '2026-03-31' })
+    const row = debit.getByRole('button', { name: 'Bank' }).closest('tr')!
+    await userEvent.click(within(row).getAllByRole('button', { name: '1,500.00' })[2])
+    expect(onAccount).toHaveBeenLastCalledWith(BANK, { from: '2026-02-01', to: '2026-02-28' })
+  })
+
+  it('folds a heading and everything at once', async () => {
+    show('', Q1)
+    const debit = within(await screen.findByTestId('balance-debit'))
+    await userEvent.click(debit.getByRole('button', { name: 'Collapse Liquide middelen' }))
+    expect(debit.queryByRole('button', { name: 'Bank' })).not.toBeInTheDocument()
+    await userEvent.click(debit.getByRole('button', { name: 'Expand Liquide middelen' }))
+    expect(debit.getByRole('button', { name: 'Bank' })).toBeInTheDocument()
+    await userEvent.click(debit.getByRole('button', { name: 'Collapse all' }))
+    expect(screen.queryByText('2026')).not.toBeInTheDocument()
+    await userEvent.click(debit.getByRole('button', { name: 'Expand all' }))
+    expect(screen.getByText('2026')).toBeInTheDocument()
+  })
+
+  it('filters on a range of months per quarter, kept in the address, and downloads the same columns', async () => {
+    const { router } = show('', Q1)
     await screen.findByText('Cash and bank')
-    expect(screen.getByTestId('report-period')).toHaveTextContent('Q1 2026')
-    await userEvent.click(screen.getByLabelText('A column per month'))
-    await userEvent.selectOptions(screen.getByLabelText('Compare with'), 'lastYear')
-    const dates = ['2026-01-31', '2025-01-31', '2026-02-28', '2025-02-28', '2026-03-31', '2025-03-31']
+    expect(screen.getByTestId('report-filter')).toHaveTextContent('Balance sheet for quarter 1 2026 per month')
+    await userEvent.click(screen.getByTestId('report-filter'))
+    const filter = within(screen.getByRole('search', { name: 'Report filters' }))
+    expect(filter.getByRole('button', { name: 'Filter' })).toBeDisabled()
+    await userEvent.click(filter.getByRole('button', { name: 'January 2026' }))
+    await userEvent.click(filter.getByRole('button', { name: 'June 2026' }))
+    await userEvent.click(filter.getByLabelText('Quarter'))
+    await userEvent.click(filter.getByRole('button', { name: 'Filter' }))
+    const dates = ['2025-12-31', '2026-03-31', '2026-06-30']
     await waitFor(() => expect(api.getBalanceSheet).toHaveBeenLastCalledWith('t', dates))
-    await waitFor(() => expect(screen.getAllByRole('columnheader')).toHaveLength(2 + 6))
-    expect(router.state.location.search).toBe('?period=2026-Q1&months=1&compare=lastYear')
+    expect(router.state.location.search).toBe('?period=202601..202606&granularity=quarter')
+    expect(screen.getByTestId('report-filter')).toHaveTextContent('Balance sheet for Jan 2026 – Jun 2026 per quarter')
     await userEvent.selectOptions(screen.getByLabelText('File language'), 'en')
-    await userEvent.click(screen.getByRole('button', { name: 'CSV' }))
+    await exportAs('CSV')
     expect(api.exportBalanceSheet).toHaveBeenCalledWith('t', dates, 'csv', 'en')
   })
 
+  it('shows one column at the end without comparison', async () => {
+    show('', `${Q1}&granularity=none`)
+    await screen.findByText('Cash and bank')
+    expect(api.getBalanceSheet).toHaveBeenLastCalledWith('t', ['2026-03-31'])
+    expect(screen.getByTestId('report-filter')).toHaveTextContent('Balance sheet for quarter 1 2026')
+  })
+
   it('steps the period back and forward, and Back undoes it', async () => {
-    const { router } = show('', '?period=2026-Q1')
+    const { router } = show('', Q1)
     await screen.findByText('Cash and bank')
-    await userEvent.click(screen.getByRole('button', { name: 'Previous period' }))
-    expect(screen.getByTestId('report-period')).toHaveTextContent('Q4 2025')
-    await waitFor(() => expect(api.getBalanceSheet).toHaveBeenLastCalledWith('t', ['2025-12-31']))
-    await userEvent.selectOptions(screen.getByLabelText('Period'), 'year')
-    expect(screen.getByTestId('report-period')).toHaveTextContent('2025')
+    await userEvent.click(screen.getByRole('button', { name: 'Go to quarter 4 2025' }))
+    expect(screen.getByTestId('report-filter')).toHaveTextContent('quarter 4 2025')
+    await waitFor(() => expect(api.getBalanceSheet).toHaveBeenLastCalledWith('t', ['2025-09-30', '2025-10-31', '2025-11-30', '2025-12-31']))
     await act(() => router.navigate(-1))
-    expect(screen.getByTestId('report-period')).toHaveTextContent('Q4 2025')
+    expect(screen.getByTestId('report-filter')).toHaveTextContent('quarter 1 2026')
   })
 
-  it('offers month columns only for 2 to 12 months', async () => {
-    show('', '?period=2026-03')
+  it('sorts the accounts by code', async () => {
+    const { router } = show('', `${Q1}&order=code`)
     await screen.findByText('Cash and bank')
-    expect(screen.getByLabelText('A column per month')).toBeDisabled()
+    await userEvent.click(screen.getByTestId('report-filter'))
+    expect(screen.getByLabelText('Account code')).toBeChecked()
+    expect(router.state.location.search).toContain('order=code')
   })
 
-  it('shows the profit and loss with the gross margin and net result', async () => {
-    vi.mocked(api.getProfitAndLoss).mockImplementation(async (_t, ranges) => ({ ...pl, ranges }))
-    show('profit', '?period=2026-Q1')
-    expect(await screen.findByText('Revenue')).toBeInTheDocument()
-    expect(api.getProfitAndLoss).toHaveBeenLastCalledWith('t', [{ from: '2026-01-01', to: '2026-03-31' }])
-    expect(screen.getByText('Gross margin')).toBeInTheDocument()
-    expect(screen.getByTestId('report-net-result')).toHaveTextContent('500.00')
+  it('explains itself behind More information', async () => {
+    show('', Q1)
+    await screen.findByText('Cash and bank')
+    await userEvent.click(screen.getByRole('button', { name: 'More information' }))
+    expect(screen.getByText('Both sides always add up to the same total.')).toBeInTheDocument()
   })
 
-  it('shows the profit and loss per month with a total, next to the period before', async () => {
-    vi.mocked(api.getProfitAndLoss).mockImplementation(async (_t, ranges) => ({ ...pl, ranges,
-      sections: [section('revenue', ranges.map(() => 80000), 'Sales')], gross_margin: ranges.map(() => 80000), result: ranges.map(() => 80000) }))
-    show('profit', '?period=2026-Q2&months=1&compare=previous')
-    await screen.findByText('Revenue')
-    const ranges = [
-      { from: '2026-04-01', to: '2026-04-30' }, { from: '2026-01-01', to: '2026-01-31' },
-      { from: '2026-05-01', to: '2026-05-31' }, { from: '2026-02-01', to: '2026-02-28' },
-      { from: '2026-06-01', to: '2026-06-30' }, { from: '2026-03-01', to: '2026-03-31' },
-      { from: '2026-04-01', to: '2026-06-30' }, { from: '2026-01-01', to: '2026-03-31' },
-    ]
-    expect(api.getProfitAndLoss).toHaveBeenLastCalledWith('t', ranges)
-    const heads = screen.getAllByRole('columnheader').map(h => h.textContent)
-    expect(heads.slice(2)).toEqual(['Apr 2026', 'Jan 2026', 'May 2026', 'Feb 2026', 'Jun 2026', 'Mar 2026', 'Total Q2 2026', 'Total Q1 2026'])
-    await userEvent.click(screen.getByRole('button', { name: 'PDF' }))
-    expect(api.exportProfitAndLoss).toHaveBeenCalledWith('t', ranges, 'pdf', 'nl')
+  it('says when there is nothing for the period', async () => {
+    vi.mocked(api.getBalanceSheet).mockImplementation(async (_t, dates) => ({ ...sheet(dates), assets: [], liabilities: [], open_years: [],
+      result: dates.map(() => 0) }))
+    show('', Q1)
+    expect(await screen.findByText('No information found for quarter 1 2026')).toBeInTheDocument()
   })
 
-  it('takes a custom range of days', async () => {
-    show('profit', '?period=2026-01-15..2026-02-10')
-    await screen.findByText('Revenue')
-    expect(api.getProfitAndLoss).toHaveBeenLastCalledWith('t', [{ from: '2026-01-15', to: '2026-02-10' }])
-    expect(screen.getByLabelText('From')).toHaveValue('2026-01-15')
-    expect(screen.queryByRole('button', { name: 'Next period' })).not.toBeInTheDocument()
+  it('shows a load error', async () => {
+    vi.mocked(api.getBalanceSheet).mockRejectedValue(new Error('boom'))
+    show('')
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+  })
+})
+
+describe('profit and loss', () => {
+  it('adds up revenue, gross profit, expenses, operating and net profit, a column per month', async () => {
+    show('profit', Q1)
+    expect(await screen.findByText('Total revenue')).toBeInTheDocument()
+    expect(api.getProfitAndLoss).toHaveBeenLastCalledWith('t', [
+      { from: '2026-01-01', to: '2026-01-31' }, { from: '2026-02-01', to: '2026-02-28' }, { from: '2026-03-01', to: '2026-03-31' },
+    ])
+    expect(screen.getAllByRole('columnheader').slice(1).map(h => h.textContent)).toEqual(['Jan 2026', 'Feb 2026', 'Mar 2026'])
+    expect(screen.getByText('Gross profit')).toBeInTheDocument()
+    expect(screen.getByText('Operating profit')).toBeInTheDocument()
+    expect(screen.getByTestId('report-net-result')).toHaveTextContent('Net profit500.00')
+    expect(screen.getByText('All amounts are in EUR and excluding VAT.')).toBeInTheDocument()
+    await exportAs('PDF')
+    expect(api.exportProfitAndLoss).toHaveBeenCalledWith('t', expect.any(Array), 'pdf', 'nl')
   })
 
-  it('ages the debtors per customer and opens a document', async () => {
+  it('shows per quarter without offering no comparison, and shares of revenue', async () => {
+    show('profit', '?period=this_year&granularity=quarter')
+    await screen.findByText('Total revenue')
+    expect(screen.getAllByRole('columnheader').slice(1).map(h => h.textContent)).toEqual([
+      expect.stringMatching(/^Q1 \d{4}$/), expect.stringMatching(/^Q2/), expect.stringMatching(/^Q3/), expect.stringMatching(/^Q4/),
+    ])
+    await userEvent.click(screen.getByTestId('report-filter'))
+    expect(screen.getByText('Show per')).toBeInTheDocument()
+    expect(screen.queryByLabelText('No comparison')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Show percentages of revenue' }))
+    const sales = screen.getByRole('button', { name: 'Sales' }).closest('tr')!
+    expect(within(sales).getAllByText('100%')).toHaveLength(4)
+  })
+})
+
+describe('debtors and creditors', () => {
+  it('ages the debtors per customer up to this month and opens a document', async () => {
     show('debtors')
     const row = await screen.findByRole('button', { name: /Jan Voorbeeld/ })
-    expect(api.getAgeing).toHaveBeenCalledWith('t', 'debtors', asOf(currentQuarter(today()), today()))
-    expect(screen.queryByLabelText('A column per month')).not.toBeInTheDocument()
+    expect(api.getAgeing).toHaveBeenCalledWith('t', 'debtors', untilDate(readFilter(new URLSearchParams(''), 'until', today()), today()))
+    expect(screen.getByTestId('report-filter')).toHaveTextContent(/^Debtors up to and including \w+ \d{4}$/)
+    expect(screen.queryByRole('button', { name: /^Go to/ })).not.toBeInTheDocument()
     expect(screen.getByTestId('ageing-totals')).toHaveTextContent('121.00')
     await userEvent.click(row)
     await userEvent.click(await screen.findByRole('button', { name: '2026-0001' }))
     expect(navigate).toHaveBeenCalledWith('/invoices/inv-1')
   })
 
-  it('takes a past period position at its end', async () => {
-    show('debtors', '?period=2025-Q2')
+  it('takes a past month at its end, the last of a range', async () => {
+    show('debtors', '?period=202504..202506')
     await screen.findByRole('button', { name: /Jan Voorbeeld/ })
     expect(api.getAgeing).toHaveBeenLastCalledWith('t', 'debtors', '2025-06-30')
-    expect(screen.getByTestId('report-as-of')).toHaveTextContent('Taken on')
+    expect(screen.getByTestId('report-filter')).toHaveTextContent('Debtors up to and including June 2025')
   })
 
   it('ages the creditors and links purchases', async () => {
@@ -181,23 +258,18 @@ describe('ReportsView', () => {
     expect(navigate).toHaveBeenCalledWith('/incoming/doc-1')
   })
 
+  it('heads the page with the report shown', async () => {
+    show('creditors')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Creditors' })).toBeInTheDocument()
+  })
+})
+
+describe('audit file', () => {
   it('downloads a financial year as an audit file', async () => {
     show('auditfile')
     const item = (await screen.findByText(/2026/)).closest('li')!
     await userEvent.click(within(item).getByRole('button', { name: 'Download XAF' }))
     expect(api.exportAuditFile).toHaveBeenCalledWith('t', YEAR, 'nl')
-  })
-
-  it('heads the page with the report shown', async () => {
-    show('creditors')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Creditors' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Debtors' })).not.toBeInTheDocument()
-  })
-
-  it('shows a load error', async () => {
-    vi.mocked(api.getBalanceSheet).mockRejectedValue(new Error('boom'))
-    show('')
-    expect(await screen.findByRole('alert')).toBeInTheDocument()
   })
 })
 
@@ -217,7 +289,7 @@ describe('stock valuation', () => {
     expect(screen.getByTestId('stock-total')).toHaveTextContent('10.00')
     expect(screen.getByTestId('stock-difference')).toHaveTextContent('1.00')
     expect(screen.getByText('1 product has no cost price and is not valued.')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'CSV' }))
+    await exportAs('CSV')
     expect(api.exportStockValuation).toHaveBeenCalledWith('t', expect.any(String), 'csv', 'nl')
   })
 

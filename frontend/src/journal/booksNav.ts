@@ -4,7 +4,7 @@
 // deep paths (a VAT return, an entry, an account) belong to the page
 // they were opened from.
 
-import { carryPeriod } from './reports/reportPeriod'
+import { carryPeriod } from './reports/reportFilter'
 
 export type BooksPage =
   | 'vatReturns' | 'oss'

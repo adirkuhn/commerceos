@@ -74,7 +74,7 @@ export default function Bookkeeping() {
       case 'periods': return <PeriodsView token={shared.token} currency={shared.currency} canPost={canPost} isOwner={isOwner} />
       case 'balance': case 'profit': case 'debtors': case 'creditors': case 'stock': case 'auditfile':
         return <ReportsView token={shared.token} currency={shared.currency} path={sub.startsWith('reports/') ? sub.slice('reports/'.length) : ''}
-          onAccount={id => openAccount(id)} navigate={navigate} />
+          onAccount={openAccount} navigate={navigate} />
       case 'vatReturns': case 'oss':
         return <VatView token={shared.token} canPost={canPost} isOwner={isOwner} path={sub.startsWith('vat/') ? sub.slice('vat/'.length) : ''} navigate={navigate} />
     }
