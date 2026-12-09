@@ -242,7 +242,8 @@ describe('Sales orders list', () => {
     render(<MemoryRouter><SalesOrders /></MemoryRouter>)
 
     expect(await screen.findByText('Paid')).toBeInTheDocument()
-    expect(screen.getByText('Awaiting payment')).toBeInTheDocument()
+    const unpaidRow = screen.getByText('#1002').closest('tr') as HTMLElement
+    expect(within(unpaidRow).getByText('Awaiting payment')).toBeInTheDocument()
   })
 
   it('paginates using the server page param', async () => {
@@ -1507,7 +1508,7 @@ describe('Create sales order', () => {
     await waitFor(() => expect(draftsApi.deleteOrderDraft).toHaveBeenCalledWith('test-token', 'draft-1'))
     expect(await screen.findByRole('button', { name: 'New sales order' })).toBeInTheDocument()
   })
-  it('adds products at their price, with shipping and a fee, as a processing order in the shop currency', async () => {
+  it('adds products at their price, with shipping and a fee, as an order awaiting payment in the shop currency', async () => {
     vi.mocked(tenantSettingsApi.getTenantSettings).mockResolvedValue({
       tenant_id: 'tenant-1', default_currency: 'EUR', timezone: '', date_format: '', language: '',
       prices_include_tax: true, default_tax_country: 'NL', inventory_sync_rules_enabled: false, batch_expiry_threshold_days: 0, default_target_markup_basis_points: 0, updated_at: '',
@@ -1547,7 +1548,7 @@ describe('Create sales order', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Create sales order' }))
     await waitFor(() => expect(omsApi.createSalesOrder).toHaveBeenCalledWith('test-token', expect.objectContaining({
-      warehouse_id: 'wh-1', status: 'processing', currency_code: 'EUR',
+      warehouse_id: 'wh-1', status: 'awaiting_payment', currency_code: 'EUR',
       shipping_total_minor_units: 695, fee_label: 'Pallet', fee_total_minor_units: 2500, total_minor_units: 5373,
       line_items: [expect.objectContaining({ sku_id: 'sku-1', name: 'Widget', quantity: 2, price_minor_units: 1089, total_minor_units: 2178 })],
     })))

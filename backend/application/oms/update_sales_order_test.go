@@ -444,3 +444,19 @@ func TestUpdateSalesOrder_theOrderKeyGoesToTheOrigin(t *testing.T) {
 	require.Len(t, repo.updateCalls, 1)
 	assert.NotContains(t, repo.updateCalls[0].Fields, "order_key")
 }
+
+func TestUpdateSalesOrder_clearDatePaid(t *testing.T) {
+	db := newMockGormDB(t)
+	paid := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	order := existingOrder(nil)
+	order.DatePaid = &paid
+	salesOrderRepo := &stubSalesOrderRepo{findByIDResult: order}
+	uc := appoms.NewUpdateSalesOrderUseCase(db, salesOrderRepo, &stubOrigins{}, &stubSalesOrderLineItemRepo{}, &stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, &stubReverseMovement{}, &stubOutboxRepo{})
+
+	got, err := uc.Execute(context.Background(), "sales-order-1", appoms.UpdateSalesOrderInput{ClearDatePaid: true})
+
+	require.NoError(t, err)
+	assert.Contains(t, salesOrderRepo.gotUpdateFields, "date_paid")
+	assert.Nil(t, salesOrderRepo.gotUpdateFields["date_paid"])
+	assert.Nil(t, got.DatePaid)
+}

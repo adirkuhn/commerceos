@@ -12,8 +12,14 @@ package oms
 // never moves back to pending/processing/on-hold from a channel. A
 // terminal outcome decided on the channel (cancelled, refunded, failed)
 // always wins.
+//
+// AwaitingPayment is pushed to Woo as on-hold, so on-hold read back for it
+// is that echo, not a change.
 func (current SalesOrderStatus) AcceptsChannelStatus(incoming SalesOrderStatus) bool {
 	if incoming == current {
+		return false
+	}
+	if current == SalesOrderStatusAwaitingPayment && incoming == SalesOrderStatusOnHold {
 		return false
 	}
 	if incoming.isChannelTerminalOutcome() {
@@ -35,7 +41,7 @@ func (s SalesOrderStatus) isBeyondChannelPreShipment() bool {
 
 func (s SalesOrderStatus) isPreShipment() bool {
 	switch s {
-	case SalesOrderStatusPending, SalesOrderStatusProcessing, SalesOrderStatusOnHold:
+	case SalesOrderStatusPending, SalesOrderStatusProcessing, SalesOrderStatusOnHold, SalesOrderStatusAwaitingPayment:
 		return true
 	default:
 		return false

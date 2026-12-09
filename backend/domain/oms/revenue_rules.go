@@ -7,6 +7,7 @@ func SalesOrderStatuses() []SalesOrderStatus {
 		SalesOrderStatusPending, SalesOrderStatusProcessing, SalesOrderStatusOnHold,
 		SalesOrderStatusShipped, SalesOrderStatusCompleted, SalesOrderStatusCancelled,
 		SalesOrderStatusRefunded, SalesOrderStatusFailed, SalesOrderStatusPartiallyRefunded,
+		SalesOrderStatusAwaitingPayment,
 	}
 }
 

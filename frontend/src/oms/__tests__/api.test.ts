@@ -141,3 +141,18 @@ describe('editSalesOrder', () => {
     expect(JSON.parse(init.body)).toMatchObject({ warehouse_id: 'wh-1' })
   })
 })
+
+describe('markSalesOrderPaid', () => {
+  it('posts to the order mark-paid endpoint and returns the order', async () => {
+    const order = { id: 'so-1', status: 'processing' }
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: () => Promise.resolve({ data: order }) })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await api.markSalesOrderPaid(TOKEN, 'so-1')
+
+    const [url, options] = fetchMock.mock.calls[0]
+    expect(url).toMatch(/\/sales-orders\/so-1\/mark-paid$/)
+    expect((options as RequestInit).method).toBe('POST')
+    expect(result).toEqual(order)
+  })
+})

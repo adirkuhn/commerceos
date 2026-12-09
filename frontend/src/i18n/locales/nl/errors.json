@@ -456,6 +456,8 @@
   "CONTACT_PERSON_NOT_FOUND": "Contactpersoon niet gevonden.",
   "CONTACT_PERSON_NAME_REQUIRED": "Geef de contactpersoon een voor- of achternaam.",
   "SALES_ORDER_NOT_EDITABLE": "Deze order kan niet meer worden bewerkt: hij komt van een verkoopkanaal, of is al gepickt, verzonden of afgesloten.",
+  "SALES_ORDER_ALREADY_PAID": "Deze order is al betaald.",
+  "SALES_ORDER_NOT_PAYABLE": "Een geannuleerde of mislukte order kan niet als betaald worden gemarkeerd.",
   "BOOKING_PENDING_LOT_INSUFFICIENT": "Er wordt meer uit deze partij gehaald dan deze boeking erin ontvangt.",
   "BOOKING_SCAN_HAS_DEPENDENTS": "Andere regels in deze boeking halen voorraad uit deze ontvangst. Verwijder die eerst.",
   "DEAD_LETTER_NOT_FOUND": "Dead letter niet gevonden. Mogelijk is die al opnieuw verwerkt of verwijderd.",

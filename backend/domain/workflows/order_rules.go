@@ -38,7 +38,7 @@ const (
 // RuleStatuses are the order statuses a rule can start on: the ones where
 // the sale stands.
 var RuleStatuses = []oms.SalesOrderStatus{
-	oms.SalesOrderStatusProcessing, oms.SalesOrderStatusOnHold,
+	oms.SalesOrderStatusProcessing, oms.SalesOrderStatusOnHold, oms.SalesOrderStatusAwaitingPayment,
 	oms.SalesOrderStatusShipped, oms.SalesOrderStatusCompleted,
 }
 

@@ -151,6 +151,12 @@ export function updateSalesOrder(token: string, id: string, input: UpdateSalesOr
   return saved('order', id)(request<SalesOrder>(`${base()}/${id}`, token, { method: 'PATCH', body: JSON.stringify(input) }))
 }
 
+// Marks an order that waits for its payment as paid: it gets a paid date
+// and moves to processing (a pending one takes its stock then).
+export function markSalesOrderPaid(token: string, id: string): Promise<SalesOrder> {
+  return saved('order', id)(request<SalesOrder>(`${base()}/${id}/mark-paid`, token, { method: 'POST' }))
+}
+
 export function deleteSalesOrder(token: string, id: string): Promise<null> {
   return request<null>(`${base()}/${id}`, token, { method: 'DELETE' })
 }

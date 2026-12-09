@@ -1,7 +1,7 @@
 import i18next from 'i18next'
 import type { SalesOrder, SalesOrderStatus, Address } from './types'
 
-export const STATUS_OPTIONS: SalesOrderStatus[] = ['pending', 'processing', 'on-hold', 'shipped', 'completed', 'cancelled', 'refunded', 'failed', 'partially_refunded']
+export const STATUS_OPTIONS: SalesOrderStatus[] = ['pending', 'awaiting_payment', 'processing', 'on-hold', 'shipped', 'completed', 'cancelled', 'refunded', 'failed', 'partially_refunded']
 
 // salesOrderSourceLabel is the channel an order came in through, as staff
 // name it: 'manual' (created here in the admin) reads "Internal",

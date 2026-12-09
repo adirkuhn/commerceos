@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { MarkPaidButton } from './MarkPaidButton'
 import { ArrowLeft, Trash2, Printer, Edit3, Pencil, FileText } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import clsx from 'clsx'
@@ -55,7 +56,7 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
   const { t } = useTranslation(['orders', 'common'])
   const { confirm, confirmDialog } = useConfirm()
   const { token } = useAuth()
-  const { detail, loading, error, update, remove } = useSalesOrderDetail(token ?? '', salesOrderId)
+  const { detail, loading, error, update, remove, markPaid } = useSalesOrderDetail(token ?? '', salesOrderId)
   // Bumped when the confirmation is sent, so its sends load again.
   const [sendsVersion, setSendsVersion] = useState(0)
   const { activities, refresh: refreshActivities } = useSalesOrderActivities(token ?? '', salesOrderId)
@@ -256,6 +257,7 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
                 <Pencil size={13} /> {t('detail.edit')}
               </Link>
             )}
+            <MarkPaidButton order={detail.sales_order} onMarkPaid={async () => { await markPaid(); refreshActivities() }} onError={setActionError} />
             <OrderInvoiceButton salesOrderId={detail.sales_order.id} />
             <OrderDocumentMenus token={token ?? ''} order={detail.sales_order} onPickingList={() => setPrintMode('picking-list')}
               onCancel={['cancelled', 'completed', 'refunded'].includes(detail.sales_order.status) ? undefined : async () => { await update({ status: 'cancelled' }) }}

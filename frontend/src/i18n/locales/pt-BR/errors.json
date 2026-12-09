@@ -456,6 +456,8 @@
   "CONTACT_PERSON_NOT_FOUND": "Pessoa de contato não encontrada.",
   "CONTACT_PERSON_NAME_REQUIRED": "Informe o nome ou sobrenome da pessoa de contato.",
   "SALES_ORDER_NOT_EDITABLE": "Este pedido não pode mais ser editado: veio de um canal de venda, ou já foi separado, enviado ou encerrado.",
+  "SALES_ORDER_ALREADY_PAID": "Este pedido já está pago.",
+  "SALES_ORDER_NOT_PAYABLE": "Um pedido cancelado ou com falha não pode ser marcado como pago.",
   "BOOKING_PENDING_LOT_INSUFFICIENT": "Está saindo mais deste lote do que este recebimento colocou nele.",
   "BOOKING_SCAN_HAS_DEPENDENTS": "Outros registros deste recebimento tiram estoque desta entrada. Apague-os primeiro.",
   "DEAD_LETTER_NOT_FOUND": "Dead letter não encontrada. Talvez já tenha sido reprocessada ou descartada.",

@@ -1,5 +1,8 @@
 {
   "activity": {
+    "markedPaid": "Marcado como pago",
+    "paidByInvoice": "Pago pela fatura {{number}}",
+    "unpaidByInvoice": "Pagamento da fatura {{number}} removido: aguardando pagamento novamente",
     "markedPicked": "Marcado como separado",
     "orderExportFailed": "Falha ao exportar o pedido para o MyParcel",
     "orderExportFailedLabelContinues": "Falha ao exportar o pedido para o MyParcel (a etiqueta continua sendo criada)",
@@ -33,6 +36,9 @@
     "reasonNoBolShipment": "O Bol não tem envio para este pedido a corrigir."
   },
   "create": {
+    "startAwaitingPayment": "Aguardando pagamento",
+    "startPaid": "Pago",
+    "startPending": "Pendente (estoque não reservado)",
     "addProduct": "Adicionar produto",
     "billing": {
       "city": "Cidade (cobrança)",
@@ -100,6 +106,7 @@
     "sync": "Sincronizar"
   },
   "detail": {
+    "markPaid": "Marcar como pago",
     "back": "Pedido de venda",
     "billingAddress": "Endereço de cobrança",
     "createLabel": "Criar etiqueta",
@@ -254,6 +261,7 @@
     "completed": "Concluído",
     "failed": "Falhou",
     "onHold": "Em espera",
+    "awaitingPayment": "Aguardando pagamento",
     "partiallyRefunded": "Parcialmente reembolsado",
     "pending": "Pendente",
     "processing": "Em processamento",

@@ -13,7 +13,7 @@ export interface Address {
   phone?: string
 }
 
-export type SalesOrderStatus = 'pending' | 'processing' | 'on-hold' | 'shipped' | 'completed' | 'cancelled' | 'refunded' | 'failed' | 'partially_refunded'
+export type SalesOrderStatus = 'pending' | 'processing' | 'on-hold' | 'shipped' | 'completed' | 'cancelled' | 'refunded' | 'failed' | 'partially_refunded' | 'awaiting_payment'
 export type SalesOrderSource = 'pos' | 'manual' | 'woocommerce' | 'bol' | 'whatsapp' | 'internal'
 
 export type SalesOrderSortField = 'occurred_at' | 'customer' | 'source' | 'status' | 'total'

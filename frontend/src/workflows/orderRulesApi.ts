@@ -4,7 +4,7 @@ import { codedRequest } from '../settings/codedRequest'
 // Order -> invoice rules (backend/api/workflows/openapi.yaml).
 
 export type OrderRuleSource = 'pos' | 'manual' | 'woocommerce' | 'bol' | 'whatsapp' | 'internal'
-export type OrderRuleStatus = 'processing' | 'on-hold' | 'shipped' | 'completed'
+export type OrderRuleStatus = 'processing' | 'on-hold' | 'awaiting_payment' | 'shipped' | 'completed'
 export type OrderRuleAction = 'draft' | 'issue'
 
 export interface OrderRuleInput {

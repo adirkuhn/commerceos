@@ -456,6 +456,8 @@
   "CONTACT_PERSON_NOT_FOUND": "Contact person not found.",
   "CONTACT_PERSON_NAME_REQUIRED": "Give the contact person a first or last name.",
   "SALES_ORDER_NOT_EDITABLE": "This order can no longer be edited: it is from a sales channel, or already picked, shipped or closed.",
+  "SALES_ORDER_ALREADY_PAID": "This order is already paid.",
+  "SALES_ORDER_NOT_PAYABLE": "A cancelled or failed order can't be marked as paid.",
   "BOOKING_PENDING_LOT_INSUFFICIENT": "More is taken from this lot than this booking received into it.",
   "BOOKING_SCAN_HAS_DEPENDENTS": "Other entries in this booking take stock from this receipt. Delete those first.",
   "DEAD_LETTER_NOT_FOUND": "Dead letter not found. It may have been retried or discarded already.",

@@ -1,5 +1,8 @@
 {
   "activity": {
+    "markedPaid": "Marked as paid",
+    "paidByInvoice": "Paid through invoice {{number}}",
+    "unpaidByInvoice": "Payment on invoice {{number}} removed: awaiting payment again",
     "markedPicked": "Marked as picked",
     "orderExportFailed": "Failed to export order to MyParcel",
     "orderExportFailedLabelContinues": "Failed to export order to MyParcel (label creation continues)",
@@ -33,6 +36,9 @@
     "reasonNoBolShipment": "Bol has no shipment for this order to correct."
   },
   "create": {
+    "startAwaitingPayment": "Awaiting payment",
+    "startPaid": "Paid",
+    "startPending": "Pending (stock not taken)",
     "addProduct": "Add product",
     "billing": {
       "city": "Billing city",
@@ -100,6 +106,7 @@
     "sync": "Sync"
   },
   "detail": {
+    "markPaid": "Mark as paid",
     "back": "Sales Order",
     "billingAddress": "Billing address",
     "createLabel": "Create label",
@@ -251,6 +258,7 @@
     "completed": "Completed",
     "failed": "Failed",
     "onHold": "On hold",
+    "awaitingPayment": "Awaiting payment",
     "partiallyRefunded": "Partially refunded",
     "pending": "Pending",
     "processing": "Processing",

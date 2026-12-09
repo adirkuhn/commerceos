@@ -1,5 +1,8 @@
 {
   "activity": {
+    "markedPaid": "Gemarkeerd als betaald",
+    "paidByInvoice": "Betaald via factuur {{number}}",
+    "unpaidByInvoice": "Betaling op factuur {{number}} verwijderd: wacht weer op betaling",
     "markedPicked": "Gemarkeerd als gepickt",
     "orderExportFailed": "Order exporteren naar MyParcel mislukt",
     "orderExportFailedLabelContinues": "Order exporteren naar MyParcel mislukt (label wordt wel aangemaakt)",
@@ -33,6 +36,9 @@
     "reasonNoBolShipment": "Bol heeft geen zending voor deze order om te corrigeren."
   },
   "create": {
+    "startAwaitingPayment": "Wacht op betaling",
+    "startPaid": "Betaald",
+    "startPending": "In afwachting (voorraad niet afgeboekt)",
     "addProduct": "Product toevoegen",
     "billing": {
       "city": "Plaats (factuur)",
@@ -100,6 +106,7 @@
     "sync": "Synchroniseren"
   },
   "detail": {
+    "markPaid": "Markeer als betaald",
     "back": "Verkooporder",
     "billingAddress": "Factuuradres",
     "createLabel": "Label maken",
@@ -251,6 +258,7 @@
     "completed": "Afgerond",
     "failed": "Mislukt",
     "onHold": "In de wacht",
+    "awaitingPayment": "Wacht op betaling",
     "partiallyRefunded": "Gedeeltelijk terugbetaald",
     "pending": "In afwachting",
     "processing": "In behandeling",
