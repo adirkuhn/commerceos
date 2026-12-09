@@ -26,6 +26,16 @@ var (
 		"A shop changed the month its financial years start in and its open years were laid out again; closed years stay; entity_id is the tenant (data: start_month, previous).")
 	LedgerRoleAssigned = defineAction("bookkeeping.ledger_role.assigned",
 		"A shop gave one of the uses the books rely on (debtors, VAT to pay, stock, ...) to another ledger account; entity_id is the account (data: role, previous_account_id when it moved).")
+	LedgerAccountCreated = defineAction("bookkeeping.ledger_account.created",
+		"A shop added a ledger account of its own to its chart; entity_id is the account (data: code, type).")
+	LedgerAccountUpdated = defineAction("bookkeeping.ledger_account.updated",
+		"A shop changed a ledger account's number, name or type (the type only while it has no entries); entity_id is the account (data: fields changed).")
+	LedgerAccountArchived = defineAction("bookkeeping.ledger_account.archived",
+		"A shop archived a used ledger account: kept for its history and reports, no longer offered for new bookings; entity_id is the account.")
+	LedgerAccountRestored = defineAction("bookkeeping.ledger_account.restored",
+		"A shop took a ledger account out of the archive; entity_id is the account.")
+	LedgerAccountDeleted = defineAction("bookkeeping.ledger_account.deleted",
+		"A shop deleted a ledger account nothing referred to; entity_id is the account (data: code, type).")
 	PostingCatchUpRequested = defineAction("bookkeeping.posting.catch_up_requested",
 		"The shop asked for the documents not posted yet, or changed since they were last looked at, to be posted -- every document when full; entity_id is the tenant (data: full).")
 	VATReturnFiled = defineAction("bookkeeping.vat_return.filed",

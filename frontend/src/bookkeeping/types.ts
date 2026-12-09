@@ -73,6 +73,23 @@ export interface LedgerAccount {
   type: LedgerAccountType
   taxonomy: string
   role: LedgerRole
+  /** Kept for history and reports, not offered for new bookings. */
+  archived: boolean
+  /** Only from listLedgerAccounts(token, { usage: true }). */
+  usage?: LedgerAccountUsage
+}
+
+export interface LedgerAccountUsage {
+  /** Has journal entries: its type stays. */
+  booked: boolean
+  /** Anything refers to it: it can be archived, not deleted. */
+  used: boolean
+}
+
+/** The accounts to offer for a booking: the ones not archived, and any of
+ * keep (what is picked already) so a picker still shows it. */
+export function offered(accounts: LedgerAccount[], ...keep: (string | null | undefined)[]): LedgerAccount[] {
+  return accounts.filter(a => !a.archived || keep.includes(a.id))
 }
 
 export const LEDGER_TYPES: LedgerAccountType[] = [

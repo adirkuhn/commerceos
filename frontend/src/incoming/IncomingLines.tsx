@@ -43,7 +43,12 @@ export function IncomingLines({ lines, onChange, codes, accounts, currency, read
 }) {
   const { t } = useTranslation('incoming')
   const set = (i: number, patch: Partial<LineDraft>) => onChange(lines.map((l, j) => j === i ? { ...l, ...patch } : l))
-  const categories = [{ id: '', label: t('lines.noCategory') }, ...accounts.map(a => ({ id: a.id, label: `${a.code} ${a.name}` }))]
+  const categories: { id: string; label: string; archived?: boolean }[] = [
+    { id: '', label: t('lines.noCategory') },
+    ...accounts.map(a => ({ id: a.id, label: `${a.code} ${a.name}`, archived: a.archived })),
+  ]
+  // An archived account is offered only to the line that has it already.
+  const categoriesFor = (current: string | null) => categories.filter(c => !c.archived || c.id === current)
   const field = 'w-full rounded-md border border-line bg-raised px-2 py-1 text-xs text-ink disabled:bg-transparent disabled:border-transparent'
 
   return (
@@ -74,7 +79,7 @@ export function IncomingLines({ lines, onChange, codes, accounts, currency, read
                       <span aria-hidden>{t('lines.category')}</span>
                       {readOnly
                         ? <span className="text-ink-3">{categories.find(c => c.id === (l.ledger_account_id ?? ''))?.label}</span>
-                        : <SearchSelect value={l.ledger_account_id ?? ''} options={categories} onChange={id => set(i, { ledger_account_id: id || null })}
+                        : <SearchSelect value={l.ledger_account_id ?? ''} options={categoriesFor(l.ledger_account_id)} onChange={id => set(i, { ledger_account_id: id || null })}
                             label={`${t('lines.category')} ${i + 1}`} searchLabel={t('lines.findCategory')} noMatches={t('doc.noMatches')}
                             className="rounded px-1 py-0.5 text-2xs text-ink-3 hover:bg-hover" />}
                     </div>

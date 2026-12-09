@@ -1,6 +1,6 @@
 import { codedRequest } from '../settings/codedRequest'
 import { appEnv } from '../config/appEnv'
-import type { Chart, LedgerAccount, LineUsage, TaxCountry, VatCode } from './types'
+import type { Chart, LedgerAccount, LedgerAccountType, LineUsage, TaxCountry, VatCode } from './types'
 
 const base = () => appEnv().VITE_API_BASE_URL
 
@@ -44,7 +44,43 @@ export function setUpChart(token: string, scheme: string, sections: string[]): P
   return codedRequest<LedgerAccount[]>('POST', `${base()}/chart`, token, { scheme, sections })
 }
 
-// GET /ledger-accounts (needs Financial).
-export function listLedgerAccounts(token: string): Promise<LedgerAccount[]> {
-  return codedRequest<LedgerAccount[]>('GET', `${base()}/ledger-accounts`, token)
+// GET /ledger-accounts (needs Financial): archived accounts included;
+// with usage, what refers to each account too.
+export function listLedgerAccounts(token: string, opts: { usage?: boolean } = {}): Promise<LedgerAccount[]> {
+  return codedRequest<LedgerAccount[]>('GET', `${base()}/ledger-accounts${opts.usage ? '?usage=true' : ''}`, token)
+}
+
+export interface LedgerAccountInput {
+  code: string
+  name: string
+  type: LedgerAccountType
+}
+
+// POST /ledger-accounts (owner/admin). 409 LEDGER_ACCOUNT_CODE_TAKEN;
+// 422 LEDGER_ACCOUNT_CODE_REQUIRED / _NAME_REQUIRED / _TYPE_INVALID.
+export function createLedgerAccount(token: string, input: LedgerAccountInput): Promise<LedgerAccount> {
+  return codedRequest<LedgerAccount>('POST', `${base()}/ledger-accounts`, token, input)
+}
+
+// PATCH /ledger-accounts/{id} (owner/admin): the type only while the
+// account has no entries (409 LEDGER_ACCOUNT_TYPE_BOOKED).
+export function updateLedgerAccount(token: string, id: string, patch: Partial<LedgerAccountInput>): Promise<LedgerAccount> {
+  return codedRequest<LedgerAccount>('PATCH', `${base()}/ledger-accounts/${id}`, token, patch)
+}
+
+// POST /ledger-accounts/{id}/archive (owner/admin). 409
+// LEDGER_ACCOUNT_HAS_ROLE.
+export function archiveLedgerAccount(token: string, id: string): Promise<LedgerAccount> {
+  return codedRequest<LedgerAccount>('POST', `${base()}/ledger-accounts/${id}/archive`, token)
+}
+
+// POST /ledger-accounts/{id}/restore (owner/admin).
+export function restoreLedgerAccount(token: string, id: string): Promise<LedgerAccount> {
+  return codedRequest<LedgerAccount>('POST', `${base()}/ledger-accounts/${id}/restore`, token)
+}
+
+// DELETE /ledger-accounts/{id} (owner/admin): only an account nothing
+// refers to. 409 LEDGER_ACCOUNT_IN_USE / LEDGER_ACCOUNT_HAS_ROLE.
+export function deleteLedgerAccount(token: string, id: string): Promise<void> {
+  return codedRequest<void>('DELETE', `${base()}/ledger-accounts/${id}`, token)
 }

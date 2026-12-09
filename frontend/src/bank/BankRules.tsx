@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { useConfirm } from '../components/common/useConfirm'
 import { listLedgerAccounts } from '../bookkeeping/api'
-import type { LedgerAccount } from '../bookkeeping/types'
+import { offered, type LedgerAccount } from '../bookkeeping/types'
 import { parseMinor } from '../invoices/numbers'
 import { createRule, deleteRule, listAccounts, listRules, updateRule } from './api'
 import type { BankAccount, BankRule, BankRuleInput, RuleDirection } from './types'
@@ -162,7 +162,7 @@ function RuleForm({ token, rule, ledger, accounts, onClose, onSaved }: {
           <label className={label}>{t('match.category')}
             <select value={v.ledger_account_id ?? ''} onChange={e => setV(o => ({ ...o, ledger_account_id: e.target.value || null, counter_account_id: e.target.value ? null : o.counter_account_id }))} className={input}>
               <option value="">—</option>
-              {ledger.filter(l => l.type !== 'liquid_assets').map(l => <option key={l.id} value={l.id}>{l.code} {l.name}</option>)}
+              {offered(ledger, v.ledger_account_id).filter(l => l.type !== 'liquid_assets').map(l => <option key={l.id} value={l.id}>{l.code} {l.name}</option>)}
             </select>
           </label>
           <label className={label}>{t('match.transfer')}

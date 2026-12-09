@@ -29,8 +29,8 @@ beforeEach(() => {
   vi.mocked(api.fetchIncomingFile).mockResolvedValue(new Blob(['%PDF'], { type: 'application/pdf' }))
   vi.mocked(bookkeeping.listVatCodes).mockResolvedValue([code('p21', 'purchase', 2100), code('s21', 'sales', 2100)])
   vi.mocked(bookkeeping.listLedgerAccounts).mockResolvedValue([
-    { id: 'acc-cost', code: '4100', name: 'Office', type: 'expenses', taxonomy: '', role: '' },
-    { id: 'acc-rev', code: '8000', name: 'Sales', type: 'revenue', taxonomy: '', role: 'sales' },
+    { id: 'acc-cost', code: '4100', name: 'Office', type: 'expenses', taxonomy: '', role: '', archived: false },
+    { id: 'acc-rev', code: '8000', name: 'Sales', type: 'revenue', taxonomy: '', role: 'sales', archived: false },
   ])
   vi.mocked(suppliers.listSuppliers).mockResolvedValue([])
   globalThis.URL.createObjectURL = vi.fn(() => 'blob:x')

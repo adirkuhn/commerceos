@@ -2,10 +2,10 @@ import type { LedgerAccount } from '../../bookkeeping/types'
 import type { JournalEntry } from '../types'
 
 export const ledger: LedgerAccount[] = [
-  { id: 'bank', code: '1100', name: 'Bank', type: 'liquid_assets', taxonomy: '', role: 'bank' },
-  { id: 'vat', code: '1600', name: 'VAT to pay', type: 'current_liabilities', taxonomy: '', role: 'vat_payable' },
-  { id: 'sales', code: '8000', name: 'Sales', type: 'revenue', taxonomy: '', role: 'sales' },
-  { id: 'rent', code: '4000', name: 'Rent', type: 'expenses', taxonomy: '', role: '' },
+  { id: 'bank', code: '1100', name: 'Bank', type: 'liquid_assets', taxonomy: '', role: 'bank', archived: false },
+  { id: 'vat', code: '1600', name: 'VAT to pay', type: 'current_liabilities', taxonomy: '', role: 'vat_payable', archived: false },
+  { id: 'sales', code: '8000', name: 'Sales', type: 'revenue', taxonomy: '', role: 'sales', archived: false },
+  { id: 'rent', code: '4000', name: 'Rent', type: 'expenses', taxonomy: '', role: '', archived: false },
 ]
 
 export function entry(over: Partial<JournalEntry> = {}): JournalEntry {

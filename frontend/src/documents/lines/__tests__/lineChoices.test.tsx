@@ -20,8 +20,8 @@ const code = (id: string, name: string, rate: number, is_default = false): VatCo
   ({ id, key: '', name, kind: 'sales', rate_basis_points: rate, boxes: [], active: true, position: 0, is_default })
 const codes = [code('v21', '21% VAT', 2100, true), code('v9', '9% VAT', 900), code('v0', '0% VAT', 0)]
 const accounts: LedgerAccount[] = [
-  { id: 'a-sales', code: '8000', name: 'Sales', type: 'revenue', taxonomy: '', role: 'sales' },
-  { id: 'a-food', code: '8100', name: 'Food sales', type: 'revenue', taxonomy: '', role: '' },
+  { id: 'a-sales', code: '8000', name: 'Sales', type: 'revenue', taxonomy: '', role: 'sales', archived: false },
+  { id: 'a-food', code: '8100', name: 'Food sales', type: 'revenue', taxonomy: '', role: '', archived: false },
 ]
 
 const shop = (canAddVat = true) => ({ children }: { children: ReactNode }) =>

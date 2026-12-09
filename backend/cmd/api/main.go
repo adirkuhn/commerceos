@@ -651,6 +651,8 @@ func main() {
 		SilenceServersWarning: true,
 	}))
 	ledgerGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
+	// Every role may read the chart; only owners/admins set it up or edit it.
+	ledgerGroup.Use(middleware.RequireRoleForWrites(middleware.RoleCustomerOwner, middleware.RoleCustomerAdmin, middleware.RoleSuperAdmin))
 	bookkeepinghandler.RegisterLedger(ledgerGroup, db, outboxRepo)
 
 	// The journal -- entries, the opening balance, account lines and the

@@ -58,7 +58,13 @@ paths:
   /ledger-accounts:
     get:
       operationId: listLedgerAccounts
-      summary: The shop's ledger accounts, in order
+      summary: The shop's ledger accounts, in order, archived ones included
+      parameters:
+        - name: usage
+          in: query
+          required: false
+          schema: { type: boolean, default: false }
+          description: Also say per account what refers to it (for editing the chart).
       responses:
         '200':
           description: ok
@@ -66,6 +72,156 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LedgerAccountListResponse'
+    post:
+      operationId: createLedgerAccount
+      summary: Add an account of the shop's own (owner/admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewLedgerAccount'
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerAccountResponse'
+        '409':
+          description: LEDGER_ACCOUNT_CODE_TAKEN or CHART_NOT_SET_UP
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: LEDGER_ACCOUNT_CODE_REQUIRED, LEDGER_ACCOUNT_NAME_REQUIRED or LEDGER_ACCOUNT_TYPE_INVALID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /ledger-accounts/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      operationId: updateLedgerAccount
+      summary: Change an account's number, name or type (owner/admin)
+      description: >
+        Number and name can always change. The type only while the account
+        has no journal entries: moving a booked account to another type
+        would move its past amounts in reports already made.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerAccountPatch'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerAccountResponse'
+        '404':
+          description: LEDGER_ACCOUNT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: LEDGER_ACCOUNT_CODE_TAKEN or LEDGER_ACCOUNT_TYPE_BOOKED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: LEDGER_ACCOUNT_CODE_REQUIRED, LEDGER_ACCOUNT_NAME_REQUIRED, LEDGER_ACCOUNT_TYPE_INVALID or LEDGER_ROLE_ACCOUNT_TYPE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      operationId: deleteLedgerAccount
+      summary: Delete an account nothing refers to (owner/admin)
+      description: >
+        Only an account without journal entries, document lines, payments,
+        bank rules, supplier defaults, assets or recognition memory, and
+        that the books do not rely on. A used account is archived instead.
+      responses:
+        '204':
+          description: deleted
+        '404':
+          description: LEDGER_ACCOUNT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: LEDGER_ACCOUNT_IN_USE or LEDGER_ACCOUNT_HAS_ROLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /ledger-accounts/{id}/archive:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      operationId: archiveLedgerAccount
+      summary: Archive an account (owner/admin)
+      description: >
+        Kept for its history and in reports, no longer offered for new
+        bookings. Not an account the books rely on.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerAccountResponse'
+        '404':
+          description: LEDGER_ACCOUNT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: LEDGER_ACCOUNT_HAS_ROLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /ledger-accounts/{id}/restore:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      operationId: restoreLedgerAccount
+      summary: Take an account out of the archive (owner/admin)
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerAccountResponse'
+        '404':
+          description: LEDGER_ACCOUNT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
 components:
   schemas:
@@ -142,7 +298,7 @@ components:
 
     LedgerAccount:
       type: object
-      required: [id, code, name, type, taxonomy, role]
+      required: [id, code, name, type, taxonomy, role, archived]
       properties:
         id: { type: string }
         code: { type: string, description: The account number. }
@@ -151,8 +307,43 @@ components:
         taxonomy: { type: string, description: The account's code in the scheme; empty without one. }
         role:
           type: string
-          enum: ['', debtors, creditors, vat_payable, input_vat, bank, cash, sales, result, suspense]
+          enum: ['', debtors, creditors, vat_payable, input_vat, bank, cash, sales, result, suspense,
+            stock, goods_received, cost_of_sales, stock_differences, price_differences,
+            fixed_assets, accumulated_depreciation, depreciation, disposal_result, exchange_result, payment_fees]
           description: Set on the accounts the books rely on.
+        archived: { type: boolean, description: Kept for history and reports, not offered for new bookings. }
+        usage:
+          $ref: '#/components/schemas/LedgerAccountUsage'
+
+    LedgerAccountUsage:
+      type: object
+      required: [booked, used]
+      description: Only with ?usage=true.
+      properties:
+        booked: { type: boolean, description: The account has journal entries, so its type stays. }
+        used: { type: boolean, description: Anything refers to it, so it can be archived but not deleted. }
+
+    NewLedgerAccount:
+      type: object
+      required: [code, name, type]
+      properties:
+        code: { type: string, maxLength: 20 }
+        name: { type: string, maxLength: 200 }
+        type: { $ref: '#/components/schemas/LedgerAccountType' }
+
+    LedgerAccountPatch:
+      type: object
+      minProperties: 1
+      properties:
+        code: { type: string, maxLength: 20 }
+        name: { type: string, maxLength: 200 }
+        type: { $ref: '#/components/schemas/LedgerAccountType' }
+
+    LedgerAccountResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/LedgerAccount' }
+        error: { nullable: true }
 
     LedgerAccountListResponse:
       type: object

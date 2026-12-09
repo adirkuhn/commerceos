@@ -11,7 +11,7 @@ interface Envelope<T> {
   error: { code: string; message: string } | null
 }
 
-export async function codedRequest<T>(method: 'GET' | 'PUT' | 'POST' | 'DELETE', url: string, token: string, body?: unknown): Promise<T> {
+export async function codedRequest<T>(method: 'GET' | 'PUT' | 'PATCH' | 'POST' | 'DELETE', url: string, token: string, body?: unknown): Promise<T> {
   const res = await fetch(url, {
     method,
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },

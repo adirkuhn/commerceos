@@ -100,7 +100,13 @@ type Account struct {
 	// Role is set on the accounts the books rely on.
 	Role     Role
 	Position int
+	// ArchivedAt is set once the account is archived: kept for its
+	// history and reports, no longer offered for new bookings.
+	ArchivedAt *time.Time
 }
+
+// Archived reports whether the account is archived.
+func (a Account) Archived() bool { return a.ArchivedAt != nil }
 
 // Setup records how a shop's chart was started.
 type Setup struct {

@@ -8,8 +8,8 @@ import type { LedgerAccount, VatCode } from '../../bookkeeping/types'
 
 const codes: VatCode[] = [{ id: 'v21', key: '', name: '21% VAT', kind: 'sales', rate_basis_points: 2100, boxes: [], active: true, position: 0, is_default: true }]
 const accounts: LedgerAccount[] = [
-  { id: 'a-sales', code: '8000', name: 'Sales', type: 'revenue', taxonomy: '', role: 'sales' },
-  { id: 'a-svc', code: '8200', name: 'Services', type: 'revenue', taxonomy: '', role: '' },
+  { id: 'a-sales', code: '8000', name: 'Sales', type: 'revenue', taxonomy: '', role: 'sales', archived: false },
+  { id: 'a-svc', code: '8200', name: 'Services', type: 'revenue', taxonomy: '', role: '', archived: false },
 ]
 const line: DraftLine = { key: 'l1', description: 'Consulting', quantity: '1', unitPrice: '50', vatCodeId: null, productId: null, skuId: null, ledgerAccountId: null }
 

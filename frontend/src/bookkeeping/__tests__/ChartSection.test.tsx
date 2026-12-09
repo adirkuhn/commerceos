@@ -29,9 +29,9 @@ const notSetUp: Chart = {
 }
 
 const accounts: LedgerAccount[] = [
-  { id: 'a1', code: '1100', name: 'Bank', type: 'liquid_assets', taxonomy: '', role: 'bank' },
-  { id: 'a2', code: '8000', name: 'Sales', type: 'revenue', taxonomy: '', role: 'sales' },
-  { id: 'a3', code: '4100', name: 'Office supplies', type: 'expenses', taxonomy: '', role: '' },
+  { id: 'a1', code: '1100', name: 'Bank', type: 'liquid_assets', taxonomy: '', role: 'bank', archived: false },
+  { id: 'a2', code: '8000', name: 'Sales', type: 'revenue', taxonomy: '', role: 'sales', archived: false },
+  { id: 'a3', code: '4100', name: 'Office supplies', type: 'expenses', taxonomy: '', role: '', archived: false },
 ]
 
 beforeEach(() => {
@@ -79,8 +79,9 @@ describe('ChartSection', () => {
   })
 
   it('lists the accounts by type once set up, marking the ones the books rely on', async () => {
+    auth.role = 'customer_user'
     vi.mocked(api.getChart).mockResolvedValue({ setup: { scheme: '', set_up_at: '2026-11-26T10:00:00Z' }, schemes: [] })
-    vi.mocked(api.listLedgerAccounts).mockResolvedValue(accounts)
+    vi.mocked(api.listLedgerAccounts).mockResolvedValue([...accounts, { id: 'a4', code: '4900', name: 'Old costs', type: 'expenses', taxonomy: '', role: '', archived: true }])
 
     render(<MemoryRouter><ChartSection /></MemoryRouter>)
 
@@ -88,6 +89,19 @@ describe('ChartSection', () => {
     expect(within(liquid).getByRole('row', { name: /1100 Bank Bank account/ })).toBeInTheDocument()
     expect(screen.getByRole('table', { name: 'Expenses' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Set up chart of accounts' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Old costs')).not.toBeInTheDocument()
+    expect(api.listLedgerAccounts).toHaveBeenCalledWith('t', { usage: false })
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('lets owners edit the chart, asking what refers to each account', async () => {
+    vi.mocked(api.getChart).mockResolvedValue({ setup: { scheme: '', set_up_at: '2026-11-26T10:00:00Z' }, schemes: [] })
+    vi.mocked(api.listLedgerAccounts).mockResolvedValue(accounts)
+
+    render(<MemoryRouter><ChartSection /></MemoryRouter>)
+
+    expect(await screen.findByRole('textbox', { name: 'Name of 4100 Office supplies' })).toHaveValue('Office supplies')
+    expect(api.listLedgerAccounts).toHaveBeenCalledWith('t', { usage: true })
   })
 
   it('shows a setup error and stays on the form', async () => {

@@ -98,6 +98,9 @@ func CheckRolePick(chart []Account, r Role, id string, currentInUse bool) error 
 	if picked.Role == r {
 		return nil
 	}
+	if picked.Archived() {
+		return ErrRoleAccountArchived
+	}
 	if picked.Role != "" {
 		return ErrRoleAccountTaken
 	}

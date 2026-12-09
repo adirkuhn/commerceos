@@ -23,10 +23,10 @@ import * as assetsApi from '../../fixedassets/api'
 import { BookkeepingSettingsSection } from '../settings/BookkeepingSettingsSection'
 
 const accounts: LedgerAccount[] = [
-  { id: 'deb', code: '1300', name: 'Debtors', type: 'current_assets', taxonomy: '', role: 'debtors' },
-  { id: 'deb2', code: '1310', name: 'Other receivables', type: 'current_assets', taxonomy: '', role: '' },
-  { id: 'rev', code: '8000', name: 'Sales', type: 'revenue', taxonomy: '', role: 'sales' },
-  { id: 'rev2', code: '8100', name: 'Services', type: 'revenue', taxonomy: '', role: '' },
+  { id: 'deb', code: '1300', name: 'Debtors', type: 'current_assets', taxonomy: '', role: 'debtors', archived: false },
+  { id: 'deb2', code: '1310', name: 'Other receivables', type: 'current_assets', taxonomy: '', role: '', archived: false },
+  { id: 'rev', code: '8000', name: 'Sales', type: 'revenue', taxonomy: '', role: 'sales', archived: false },
+  { id: 'rev2', code: '8100', name: 'Services', type: 'revenue', taxonomy: '', role: '', archived: false },
 ]
 
 function roles(): LedgerRoleStatus[] {
