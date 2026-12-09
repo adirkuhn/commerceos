@@ -541,7 +541,12 @@
     "default": "Padrão",
     "pricesIncludeTax": "Preços dos produtos incluem IVA",
     "pricesIncludeTaxHelp": "Como você digita os preços dos produtos; cada orçamento, pedido e fatura ainda pode escolher.",
-    "pricesFailed": "Não foi possível salvar a configuração"
+    "pricesFailed": "Não foi possível salvar a configuração",
+    "revenueAccount": "Conta de receita",
+    "revenueAccountFor": "Conta de receita de {{name}}",
+    "salesAccount": "Conta de vendas",
+    "revenueHelp": "Uma linha de venda sem categoria própria lança a receita na conta de receita do seu código de IVA. Ao mudar uma, as faturas com esse código são lançadas de novo: os lançamentos são estornados e feitos na nova conta.",
+    "revenueFailed": "Não foi possível salvar a conta de receita"
   },
   "chart": {
     "title": "Plano de contas",

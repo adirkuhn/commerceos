@@ -833,6 +833,8 @@
   "OSS_RETURN_ALREADY_FILED": "A declaração OSS deste trimestre já foi enviada.",
   "OSS_INVALID_QUARTER": "Um trimestre OSS começa em 1º de janeiro, abril, julho ou outubro.",
   "VAT_CODE_NOT_FOUND": "Código de IVA não encontrado.",
+  "VAT_CODE_REVENUE_ACCOUNT": "Escolha uma das suas contas de receita para este código de IVA.",
+  "VAT_CODE_REVENUE_NOT_SALES": "Só um código de IVA de vendas lança receita numa conta de receita.",
   "REPORT_RANGE_INVALID": "A data inicial de um relatório não pode ser depois da data final.",
   "REPORT_NO_COLUMNS": "Escolha uma data ou um período para o relatório.",
   "REPORT_TOO_MANY_COLUMNS": "Um relatório mostra no máximo 30 colunas. Escolha um período menor ou desligue as colunas por mês.",

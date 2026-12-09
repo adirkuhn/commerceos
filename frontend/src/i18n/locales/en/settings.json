@@ -539,7 +539,12 @@
     "default": "Default",
     "pricesIncludeTax": "Product prices include VAT",
     "pricesIncludeTaxHelp": "How you type product prices; each quote, order and invoice can still choose for itself.",
-    "pricesFailed": "Could not save the setting"
+    "pricesFailed": "Could not save the setting",
+    "revenueAccount": "Revenue account",
+    "revenueAccountFor": "Revenue account for {{name}}",
+    "salesAccount": "Sales account",
+    "revenueHelp": "A sales line without a category of its own books its turnover on its VAT code’s revenue account. Changing one posts the invoices at that code again: their entries are reversed and booked on the new account.",
+    "revenueFailed": "Could not save the revenue account"
   },
   "chart": {
     "title": "Chart of accounts",

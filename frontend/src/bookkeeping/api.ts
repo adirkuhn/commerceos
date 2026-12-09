@@ -26,6 +26,14 @@ export function listTaxCountries(token: string): Promise<TaxCountry[]> {
   return codedRequest<TaxCountry[]>('GET', `${base()}/tax-countries`, token)
 }
 
+// PUT /vat-codes/{id}/revenue-account (owner/admin): the revenue account a
+// sales code books its turnover on; null books it on the sales account.
+// The code's invoices are posted again in the background.
+export function setVatCodeRevenueAccount(token: string, id: string, revenueAccountId: string | null): Promise<VatCode> {
+  return codedRequest<VatCode>('PUT', `${base()}/vat-codes/${encodeURIComponent(id)}/revenue-account`, token,
+    { revenue_account_id: revenueAccountId })
+}
+
 // POST /vat-codes/import: adds the country's VAT codes the shop lacks and
 // makes it the shop's tax country; returns all codes. 422
 // VAT_CODE_UNSUPPORTED_COUNTRY.

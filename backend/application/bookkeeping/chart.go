@@ -69,6 +69,14 @@ type SetUpChartUseCase struct {
 	setups   ledger.SetupRepository
 	settings settingsDomain.Repository
 	outbox   eventrecord.Enqueuer
+	revenue  *RevenueLinker
+}
+
+// WithRevenue links the shop's sales codes to the new chart's turnover
+// accounts.
+func (uc *SetUpChartUseCase) WithRevenue(l *RevenueLinker) *SetUpChartUseCase {
+	uc.revenue = l
+	return uc
 }
 
 func NewSetUpChartUseCase(db *gorm.DB, accounts ledger.Repository, setups ledger.SetupRepository, settings settingsDomain.Repository, outbox eventrecord.Enqueuer) *SetUpChartUseCase {
@@ -101,6 +109,9 @@ func (uc *SetUpChartUseCase) Execute(ctx context.Context, scheme string, section
 			return err
 		}
 		if err := uc.setups.Save(ctx, ledger.Setup{TenantID: tenantID, Scheme: scheme, SetUpAt: time.Now().UTC()}); err != nil {
+			return err
+		}
+		if err := uc.revenue.Link(ctx); err != nil {
 			return err
 		}
 		out = plan

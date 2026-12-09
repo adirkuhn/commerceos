@@ -16,6 +16,7 @@ import (
 	"gorm.io/gorm"
 
 	genvat "github.com/adirkuhn/commerceos/api/vatreturn"
+	appbookkeeping "github.com/adirkuhn/commerceos/application/bookkeeping"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	appjournal "github.com/adirkuhn/commerceos/application/journal"
 	appperiods "github.com/adirkuhn/commerceos/application/periods"
@@ -63,8 +64,10 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appvat.Service {
 	ledgerRepo := repositories.NewLedgerRepo(db)
 	periodsSvc := appperiods.NewService(appperiods.Deps{DB: db, Store: periodsRepo,
 		Poster: appjournal.NewPoster(journalRepo, ledgerRepo, periodsRepo, outbox), Entries: journalRepo, Chart: ledgerRepo, Outbox: outbox})
-	return appvat.NewService(appvat.Deps{DB: db, Store: store, OSS: store, Layout: layout{periodsSvc}, Codes: repositories.NewVATCodeRepo(db),
-		Profile: repositories.NewCompanyProfileRepo(db), Checks: repositories.NewLookupRepo(), Outbox: outbox})
+	codes := repositories.NewVATCodeRepo(db)
+	return appvat.NewService(appvat.Deps{DB: db, Store: store, OSS: store, Layout: layout{periodsSvc}, Codes: codes,
+		Profile: repositories.NewCompanyProfileRepo(db), Checks: repositories.NewLookupRepo(),
+		Revenue: appbookkeeping.NewRevenueLinker(ledgerRepo, codes), Outbox: outbox})
 }
 
 // Register mounts the VAT return API on rg.

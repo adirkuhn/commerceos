@@ -833,6 +833,8 @@
   "OSS_RETURN_ALREADY_FILED": "De OSS-aangifte van dit kwartaal is al ingediend.",
   "OSS_INVALID_QUARTER": "Een OSS-kwartaal begint op 1 januari, april, juli of oktober.",
   "VAT_CODE_NOT_FOUND": "Btw-code niet gevonden.",
+  "VAT_CODE_REVENUE_ACCOUNT": "Kies een van je omzetrekeningen voor deze btw-code.",
+  "VAT_CODE_REVENUE_NOT_SALES": "Alleen een btw-code voor verkoop boekt omzet op een omzetrekening.",
   "REPORT_RANGE_INVALID": "De begindatum van een rapport kan niet na de einddatum liggen.",
   "REPORT_NO_COLUMNS": "Kies een datum of periode voor het rapport.",
   "REPORT_TOO_MANY_COLUMNS": "Een rapport toont hoogstens 30 kolommen. Kies een kortere periode of zet de maandkolommen uit.",

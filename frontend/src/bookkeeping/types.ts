@@ -20,6 +20,9 @@ export interface VatCode {
   country?: string | null
   // The sales code a product without its own is sold at.
   is_default: boolean
+  // Sales codes: the revenue account a line without a category books its
+  // turnover on; null books it on the sales account.
+  revenue_account_id?: string | null
 }
 
 export interface TaxCountry {

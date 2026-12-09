@@ -833,6 +833,8 @@
   "OSS_RETURN_ALREADY_FILED": "This quarter's OSS return has been filed already.",
   "OSS_INVALID_QUARTER": "An OSS quarter starts on 1 January, April, July or October.",
   "VAT_CODE_NOT_FOUND": "VAT code not found.",
+  "VAT_CODE_REVENUE_ACCOUNT": "Pick one of your revenue accounts for this VAT code.",
+  "VAT_CODE_REVENUE_NOT_SALES": "Only a sales VAT code books turnover on a revenue account.",
   "REPORT_RANGE_INVALID": "A report's start date can't be after its end date.",
   "REPORT_NO_COLUMNS": "Pick a date or period for the report.",
   "REPORT_TOO_MANY_COLUMNS": "A report shows at most 30 columns. Pick a shorter period or switch off the month columns.",

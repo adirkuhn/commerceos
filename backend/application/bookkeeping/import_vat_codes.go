@@ -45,6 +45,13 @@ type ImportVATCodesUseCase struct {
 	repo     vat.Repository
 	settings settingsDomain.Repository
 	outbox   eventrecord.Enqueuer
+	revenue  *RevenueLinker
+}
+
+// WithRevenue links the new codes to the chart's turnover accounts.
+func (uc *ImportVATCodesUseCase) WithRevenue(l *RevenueLinker) *ImportVATCodesUseCase {
+	uc.revenue = l
+	return uc
 }
 
 func NewImportVATCodesUseCase(db *gorm.DB, repo vat.Repository, settings settingsDomain.Repository, outbox eventrecord.Enqueuer) *ImportVATCodesUseCase {
@@ -70,6 +77,9 @@ func (uc *ImportVATCodesUseCase) Execute(ctx context.Context, country string) ([
 		missing := missingCodes(seed, existing, tenant.IDFromContext(ctx))
 		if len(missing) > 0 {
 			if err := uc.repo.CreateAll(ctx, missing); err != nil {
+				return err
+			}
+			if err := uc.revenue.Link(ctx); err != nil {
 				return err
 			}
 		}

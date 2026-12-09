@@ -539,7 +539,12 @@
     "default": "Standaard",
     "pricesIncludeTax": "Productprijzen zijn inclusief btw",
     "pricesIncludeTaxHelp": "Hoe je productprijzen invoert; elke offerte, order en factuur kan dat zelf nog kiezen.",
-    "pricesFailed": "Kon de instelling niet opslaan"
+    "pricesFailed": "Kon de instelling niet opslaan",
+    "revenueAccount": "Omzetrekening",
+    "revenueAccountFor": "Omzetrekening voor {{name}}",
+    "salesAccount": "Rekening omzet",
+    "revenueHelp": "Een verkoopregel zonder eigen categorie boekt de omzet op de omzetrekening van zijn btw-code. Als je er een wijzigt, worden de facturen met die code opnieuw geboekt: hun boekingen worden teruggedraaid en op de nieuwe rekening geboekt.",
+    "revenueFailed": "Kon de omzetrekening niet opslaan"
   },
   "chart": {
     "title": "Rekeningschema",

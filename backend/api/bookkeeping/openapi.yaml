@@ -51,6 +51,45 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /vat-codes/{id}/revenue-account:
+    put:
+      operationId: setVatCodeRevenueAccount
+      summary: Pick the revenue account a sales code books its turnover on
+      description: >
+        A sales line without a category of its own books its turnover on its
+        VAT code's revenue account (set from the chart's turnover account of
+        the code's VAT return box when the chart is set up), or on the sales
+        account when the code has none (null). The issued invoices with lines
+        at the code are posted again in the background: their entries are
+        reversed and posted on the new account. Owners and admins only.
+        404 VAT_CODE_NOT_FOUND; 422 VAT_CODE_REVENUE_NOT_SALES for a purchase
+        or journal code, VAT_CODE_REVENUE_ACCOUNT for an account that is not
+        one of the shop's revenue accounts.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revenue_account_id]
+              properties:
+                revenue_account_id: { type: string, nullable: true, description: 'A revenue ledger account; null books on the sales account.' }
+      responses:
+        '200':
+          description: the code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VatCodeResponse'
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /line-usage:
     get:
       operationId: getLineUsage
@@ -139,6 +178,7 @@ components:
         position: { type: integer }
         is_default: { type: boolean, description: 'The sales code a product without its own is sold at.' }
         country: { type: string, description: 'Set on an OSS code: the EU country whose VAT it charges a consumer there. Absent for the shop''s own codes.' }
+        revenue_account_id: { type: string, nullable: true, description: 'Sales codes: the ledger account a line without a category books its turnover on; null books it on the sales account.' }
 
     TaxCountry:
       type: object

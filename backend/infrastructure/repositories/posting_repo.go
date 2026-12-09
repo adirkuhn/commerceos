@@ -129,6 +129,21 @@ func (r *PostingRepo) IDs(ctx context.Context, t posting.SourceType, changed boo
 	return ids, nil
 }
 
+// ForgetSalesInvoicesAt drops the checks of the invoices with lines at a
+// VAT code, so the next catch-up of changed documents posts them again.
+func (r *PostingRepo) ForgetSalesInvoicesAt(ctx context.Context, vatCodeID string) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	if err := tx.Exec(`DELETE FROM posting_checks c
+		WHERE c.source_type = 'sales_invoice'
+		  AND c.source_id IN (SELECT l.invoice_id FROM invoice_lines l WHERE l.vat_code_id = ?)`, vatCodeID).Error; err != nil {
+		return fmt.Errorf("postingRepo.ForgetSalesInvoicesAt: %w", err)
+	}
+	return nil
+}
+
 // MarkChecked notes the document as checked now (the transaction's
 // start, so a change made while it ran is still seen as later).
 func (r *PostingRepo) MarkChecked(ctx context.Context, t posting.SourceType, id string) error {
