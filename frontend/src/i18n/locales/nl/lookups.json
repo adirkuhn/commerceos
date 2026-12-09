@@ -1,0 +1,62 @@
+{
+  "settings": {
+    "title": "Opzoeken",
+    "intro": "Controleer EU-btw-nummers met VIES en zoek Nederlandse bedrijven op in het KVK-register, direct vanuit klant-, leverancier- en bedrijfsformulieren. Opzoeken gebeurt alleen als iemand erop klikt en stuurt alleen het ingevulde nummer of de naam.",
+    "loadFailed": "Kon de opzoekinstellingen niet laden.",
+    "failed": "Kon de opzoekinstellingen niet wijzigen.",
+    "saved": "Opzoekinstellingen opgeslagen.",
+    "viesTitle": "Btw-nummercontrole (VIES)",
+    "viesEnabled": "Btw-nummers controleren met VIES",
+    "viesHelp": "Toont een link Controleren naast btw-nummers. Het antwoord wordt per nummer bewaard en de ICP-opgaaf laat zien welke klanten gecontroleerd zijn. VIES is de gratis dienst van de Europese Commissie; er is geen sleutel nodig.",
+    "kvkTitle": "KVK-register",
+    "kvkEnabled": "Bedrijven zoeken in het KVK-register",
+    "kvkHelp": "Toont Zoeken in KVK op klant-, leverancier- en bedrijfsformulieren om naam, KVK-nummer en adres in te vullen. Vereist een eigen KVK API-sleutel; wat gevonden wordt, wordt pas bewaard als je het formulier opslaat.",
+    "environment": "KVK-omgeving",
+    "production": "Productie (het echte register)",
+    "test": "Test (verzonnen bedrijven van KVK)",
+    "keyTitle": "KVK API-sleutel",
+    "keyIntro": "Vraag bij KVK een API-sleutel aan voor de API's Zoeken en Basisprofiel en plak die hier. Hij wordt versleuteld bewaard en nooit meer getoond.",
+    "noKey": "Nog geen sleutel.",
+    "keySetAt": "Sleutel toegevoegd op {{date}}.",
+    "fingerprint": "Vingerafdruk {{fingerprint}}",
+    "apiKey": "API-sleutel",
+    "replaceKey": "Sleutel vervangen",
+    "saveKey": "Sleutel opslaan",
+    "keySaved": "KVK API-sleutel opgeslagen.",
+    "testKey": "Sleutel testen",
+    "testing": "Testen…",
+    "keyWorks": "KVK heeft de sleutel geaccepteerd.",
+    "removeKey": "Sleutel verwijderen",
+    "removeKeyConfirm": "KVK API-sleutel verwijderen?",
+    "removeKeyText": "KVK-opzoeken werkt niet meer tot er weer een sleutel is toegevoegd.",
+    "keyRemoved": "KVK API-sleutel verwijderd."
+  },
+  "vat": {
+    "check": "Controleren met VIES",
+    "checking": "Controleren…",
+    "valid": "Geldig btw-nummer (gecontroleerd op {{date}})",
+    "invalid": "Geen geldig btw-nummer (gecontroleerd op {{date}})",
+    "failed": "Kon het btw-nummer niet controleren."
+  },
+  "kvk": {
+    "find": "Zoeken in KVK",
+    "title": "Zoeken in het KVK-register",
+    "intro": "Zoek op KVK-nummer of naam en kies het bedrijf om de gegevens in te vullen.",
+    "query": "KVK-nummer of naam",
+    "placeholder": "KVK-nummer of naam",
+    "search": "Zoeken",
+    "results": "Gevonden bedrijven",
+    "none": "Geen bedrijf gevonden.",
+    "number": "KVK {{number}}",
+    "main": "hoofdvestiging",
+    "loading": "Gegevens laden",
+    "failed": "Kon niet zoeken in het KVK-register.",
+    "close": "Sluiten"
+  },
+  "icp": {
+    "checked": "VIES: geldig",
+    "invalid": "VIES: ongeldig",
+    "unchecked": "Niet gecontroleerd met VIES",
+    "checkedOn": "Gecontroleerd op {{date}}"
+  }
+}

@@ -1,14 +1,15 @@
 openapi: 3.0.3
 info:
   title: CommerceOS Exchange Rates API
-  version: "1.0"
-  description: >
-    Admin-only (JWT) CRUD over the tenant's fx conversion rates (see
-    domain/fx). A rate converts 1 minor-unit of the tenant's default
-    currency into rate_basis_points/10000 minor-units of currency_code
-    (10000 = 1:1 parity) -- the fallback a SalesChannel running in that
-    currency uses to price a SKU/coupon that has no explicit per-currency
-    override.
+  version: "2.0"
+  description: >-
+    The shop's exchange rates by day, against the shop's own currency (its
+    base). A rate says what 1 unit of the base was worth in another
+    currency on a day, in millionths (rate_micros: EUR to USD at 1.0876 is
+    1087600). Rates are typed in by hand or, once an owner or admin
+    switches it on, taken from the European Central Bank's reference rates
+    (off by default). On a day with both, the hand-typed one counts. The
+    rate that applies on a date is the latest one on or before it.
 servers:
   - url: /api/v1
 
@@ -16,45 +17,115 @@ paths:
   /fx/rates:
     get:
       operationId: listExchangeRates
-      summary: List every configured exchange rate for the tenant
+      summary: The rate history, newest first (at most 3000 rates)
+      parameters:
+        - { name: currency_code, in: query, required: false, schema: { type: string, pattern: '^[A-Z]{3}$' } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
       responses:
         '200':
           description: ok
           content:
             application/json:
-              schema:
-                $ref: '#/components/schemas/ExchangeRateListResponse'
+              schema: { $ref: '#/components/schemas/ExchangeRateListResponse' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /fx/rates/current:
+    get:
+      operationId: listCurrentExchangeRates
+      summary: Per currency, the rate that applies on the shop's today
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CurrentExchangeRatesResponse' }
+
+  /fx/rates/{currencyCode}/{date}:
+    parameters:
+      - { name: currencyCode, in: path, required: true, schema: { type: string, pattern: '^[A-Z]{3}$' } }
+      - { name: date, in: path, required: true, schema: { type: string, format: date } }
     put:
-      operationId: upsertExchangeRate
-      summary: Create or replace the tenant's rate for one currency
+      operationId: setExchangeRate
+      summary: Set the hand-typed rate for a currency on a day, replacing that day's
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              $ref: '#/components/schemas/UpsertExchangeRateRequest'
+            schema: { $ref: '#/components/schemas/SetExchangeRateRequest' }
       responses:
         '200':
           description: ok
           content:
             application/json:
-              schema:
-                $ref: '#/components/schemas/ExchangeRateResponse'
-        '422':
-          $ref: '#/components/responses/Error'
-
-  /fx/rates/{currencyCode}:
+              schema: { $ref: '#/components/schemas/ExchangeRateResponse' }
+        '422': { $ref: '#/components/responses/Error' }
     delete:
       operationId: deleteExchangeRate
-      summary: Remove the tenant's rate for one currency
-      parameters:
-        - name: currencyCode
-          in: path
-          required: true
-          schema: { type: string }
+      summary: Remove the hand-typed rate for a currency on a day (an ECB rate stays)
       responses:
         '200':
           description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmptyResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /fx/rate-on:
+    get:
+      operationId: getExchangeRateOn
+      summary: The rate for a currency that applies on a date
+      parameters:
+        - { name: currency_code, in: query, required: true, schema: { type: string, pattern: '^[A-Z]{3}$' } }
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExchangeRateResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /fx/settings:
+    get:
+      operationId: getExchangeRateSettings
+      summary: Whether the shop takes the ECB rates, and the newest ECB day it has
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExchangeRateSettingsResponse' }
+    put:
+      operationId: updateExchangeRateSettings
+      summary: Switch the ECB rates on or off (owners and admins)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExchangeRateSettingsInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExchangeRateSettingsResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /fx/ecb-fetch:
+    post:
+      operationId: fetchEcbRates
+      summary: Take the ECB rates the shop is missing now, instead of waiting for the hourly run (owners and admins)
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EcbFetchResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
 
 components:
   responses:
@@ -62,27 +133,61 @@ components:
       description: error
       content:
         application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
 
   schemas:
     ExchangeRate:
       type: object
-      required: [currency_code, rate_basis_points, updated_at]
+      required: [currency_code, base_currency, rate_date, rate_micros, source, updated_at]
       properties:
         currency_code: { type: string }
-        rate_basis_points:
+        base_currency: { type: string }
+        rate_date: { type: string, format: date }
+        rate_micros:
           type: integer
           format: int64
-          description: 10000 = 1:1 parity between the tenant's default currency and currency_code.
+          description: What 1 unit of base_currency was worth in currency_code, in millionths.
+        source: { type: string, enum: [manual, ecb] }
         updated_at: { type: string, format: date-time }
 
-    UpsertExchangeRateRequest:
+    SetExchangeRateRequest:
       type: object
-      required: [currency_code, rate_basis_points]
+      required: [rate_micros]
+      additionalProperties: false
       properties:
-        currency_code: { type: string, minLength: 3, maxLength: 3 }
-        rate_basis_points: { type: integer, format: int64 }
+        rate_micros: { type: integer, format: int64, minimum: 1 }
+
+    CurrentExchangeRates:
+      type: object
+      required: [base_currency, date, rates]
+      properties:
+        base_currency: { type: string }
+        date: { type: string, format: date }
+        rates:
+          type: array
+          items: { $ref: '#/components/schemas/ExchangeRate' }
+
+    ExchangeRateSettings:
+      type: object
+      required: [ecb_enabled, base_currency, last_ecb_date]
+      properties:
+        ecb_enabled: { type: boolean }
+        base_currency: { type: string }
+        last_ecb_date: { type: string, format: date, nullable: true }
+
+    ExchangeRateSettingsInput:
+      type: object
+      required: [ecb_enabled]
+      properties:
+        ecb_enabled: { type: boolean }
+
+    EcbFetch:
+      type: object
+      required: [days, rates, to_date]
+      properties:
+        days: { type: integer }
+        rates: { type: integer }
+        to_date: { type: string, format: date, nullable: true }
 
     ExchangeRateResponse:
       type: object
@@ -96,6 +201,30 @@ components:
         data:
           type: array
           items: { $ref: '#/components/schemas/ExchangeRate' }
+        error: { nullable: true }
+
+    CurrentExchangeRatesResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/CurrentExchangeRates' }
+        error: { nullable: true }
+
+    ExchangeRateSettingsResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/ExchangeRateSettings' }
+        error: { nullable: true }
+
+    EcbFetchResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/EcbFetch' }
+        error: { nullable: true }
+
+    EmptyResponse:
+      type: object
+      properties:
+        data: { nullable: true }
         error: { nullable: true }
 
     ErrorResponse:

@@ -8,14 +8,14 @@ export function slugify(name: string): string {
 }
 
 export function emptyInput(): CollectionInput {
-  return { name: '', slug: '', description: '', seo_title: '', seo_description: '', type: 'manual', match: 'all', rules: [], sort: 'manual', published: false }
+  return { name: '', slug: '', description: '', seo_title: '', seo_description: '', type: 'manual', match: 'all', rules: [], sort: 'manual', published: false, translations: null }
 }
 
 export function toInput(c: Collection): CollectionInput {
   return {
     name: c.name, slug: c.slug, description: c.description, seo_title: c.seo_title, seo_description: c.seo_description,
     type: c.type, match: c.match, rules: c.rules, sort: c.sort, published: c.published,
-    ...(c.translations ? { translations: c.translations } : {}),
+    translations: c.translations ?? null,
   }
 }
 

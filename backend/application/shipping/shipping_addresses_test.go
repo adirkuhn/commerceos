@@ -30,7 +30,7 @@ func TestGetShippingAddresses_returnsSavedOnesAndTheCompanyFallback(t *testing.T
 	assert.Nil(t, got.Return)
 	require.NotNil(t, got.CompanyAddress)
 	assert.Equal(t, shippingDomain.ShippingAddress{
-		Company: "Cantinho Brasileiro", Street: "Damrak", Number: "1A", PostalCode: "1012AB", City: "Amsterdam", CC: "NL",
+		Company: "Example Shop", Street: "Damrak", Number: "1A", PostalCode: "1012AB", City: "Amsterdam", CC: "NL",
 		Email: "shop@example.com", Phone: "+31612345678",
 	}, *got.CompanyAddress)
 }

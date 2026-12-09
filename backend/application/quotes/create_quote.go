@@ -44,7 +44,7 @@ func (uc *CreateQuoteUseCase) Execute(ctx context.Context, in quotes.Input) (*qu
 			return err
 		}
 		return eventrecord.Record(ctx, uc.outbox, events.QuoteCreated, q.ID, eventrecord.Data{
-			"number": q.Number, "name": q.Name, "line_count": len(q.Lines),
+			"reference_text": q.ReferenceText, "line_count": len(q.Lines),
 			"total_minor_units": q.Total(), "currency_code": q.CurrencyCode, "customer_id": q.CustomerID(),
 		})
 	})

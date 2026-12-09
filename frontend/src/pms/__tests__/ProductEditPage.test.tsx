@@ -53,10 +53,7 @@ vi.mock('../../settings/api', () => ({
   getTenantSettings: vi.fn(),
 }))
 
-vi.mock('../../tax/api', () => ({
-  listTaxClasses: vi.fn(() => Promise.resolve([])),
-  listTaxRates: vi.fn(() => Promise.resolve([])),
-}))
+vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn(() => Promise.resolve([])) }))
 
 // The Bol tab's own UI is covered by ProductBolTab.test.tsx -- here only
 // the page's onSaveBarcode wiring matters.
@@ -250,7 +247,7 @@ describe('Bol tab barcode write-back', () => {
     const fullSku: Partial<SKU> = {
       sale_price_minor_units: 1500, sale_end_date: '2026-12-31', weight_grams: 200, length_mm: 1, width_mm: 2, height_mm: 3,
       tracks_expiry: true, case_of_sku_id: null, units_per_case: null, unit_type: 'unit', portioned_from_sku_id: null,
-      scale_code: null, pricing_mode: 'fixed', price_per_kilo_minor_units: null, tax_class_id: 'tc-1',
+      scale_code: null, pricing_mode: 'fixed', price_per_kilo_minor_units: null, vat_code_id: 'tc-1',
     }
     vi.mocked(pmsApi.getProduct).mockResolvedValue(detailWith(fullSku))
     renderPage()
@@ -263,7 +260,7 @@ describe('Bol tab barcode write-back', () => {
       sale_price_minor_units: 1500, sale_end_date: '2026-12-31', currency_code: 'USD',
       weight_grams: 200, length_mm: 1, width_mm: 2, height_mm: 3, is_virtual: false, tracks_expiry: true,
       case_of_sku_id: null, units_per_case: null, unit_type: 'unit', portioned_from_sku_id: null,
-      scale_code: null, pricing_mode: 'fixed', price_per_kilo_minor_units: null, tax_class_id: 'tc-1', status: 'active',
+      scale_code: null, pricing_mode: 'fixed', price_per_kilo_minor_units: null, vat_code_id: 'tc-1', status: 'active',
     }))
   })
 })

@@ -261,11 +261,11 @@ type pushHarness struct {
 // fakeVATRates answers every tax class with the same rate.
 type fakeVATRates struct {
 	basisPoints int64
-	countries   []string
+	calls       int
 }
 
-func (f *fakeVATRates) RateBasisPoints(_ context.Context, _ *string, country string) (int64, error) {
-	f.countries = append(f.countries, country)
+func (f *fakeVATRates) RateBasisPoints(_ context.Context, _ *string) (int64, error) {
+	f.calls++
 	return f.basisPoints, nil
 }
 
@@ -983,7 +983,7 @@ func TestPushProductToBol_withoutCustomPrice_addsBolFeeVATAndShipping(t *testing
 
 	require.NoError(t, err)
 	assert.Equal(t, []integrationsDomain.BolPrice{{Quantity: 1, UnitPrice: 38.49}}, offer.Prices)
-	assert.Equal(t, []string{"NL"}, h.vatRates.countries, "Bol prices carry Dutch VAT")
+	assert.Equal(t, 1, h.vatRates.calls, "the SKU's VAT code prices the offer")
 }
 
 func TestPushProductToBol_bulkPricesEnabled_sendsEveryTier(t *testing.T) {

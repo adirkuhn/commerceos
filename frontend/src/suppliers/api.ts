@@ -1,6 +1,7 @@
 import type { Supplier, SupplierInput, APIResponse } from './types'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
+import { saved } from '../entities/entityCache'
 
 function base(): string {
   return `${appEnv().VITE_API_BASE_URL}/suppliers`
@@ -30,14 +31,18 @@ export function listSuppliers(token: string): Promise<Supplier[]> {
   return request<Supplier[]>(`${base()}`, { method: 'GET' }, token)
 }
 
+export function getSupplier(token: string, id: string): Promise<Supplier> {
+  return request<Supplier>(`${base()}/${encodeURIComponent(id)}`, { method: 'GET' }, token)
+}
+
 export function createSupplier(token: string, input: SupplierInput): Promise<Supplier> {
   return request<Supplier>(`${base()}`, { method: 'POST', body: JSON.stringify(input) }, token)
 }
 
 export function updateSupplier(token: string, id: string, input: SupplierInput): Promise<Supplier> {
-  return request<Supplier>(`${base()}/${id}`, { method: 'PATCH', body: JSON.stringify(input) }, token)
+  return saved('supplier', id)(request<Supplier>(`${base()}/${id}`, { method: 'PATCH', body: JSON.stringify(input) }, token))
 }
 
 export function deleteSupplier(token: string, id: string): Promise<null> {
-  return request<null>(`${base()}/${id}`, { method: 'DELETE' }, token)
+  return saved('supplier', id)(request<null>(`${base()}/${id}`, { method: 'DELETE' }, token))
 }

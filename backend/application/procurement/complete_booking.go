@@ -259,7 +259,7 @@ func (uc *CompleteBookingUseCase) replayRow(ctx context.Context, bookingID, ware
 		receipt, err := uc.receiveStock.Execute(ctx, invapp.ReceiveStockInput{
 			SKUID: s.SKUID, WarehouseID: warehouseID, Quantity: s.Quantity, BatchID: batchID,
 			LotNumber: s.LotNumber, ExpiryDate: s.ExpiryDate, Reason: fmt.Sprintf("scanner booking %s", bookingID),
-			PurchaseOrderLineItemID: lineItemID, UnitCostMinorUnits: unitCost,
+			PurchaseOrderLineItemID: lineItemID, UnitCostMinorUnits: unitCost, BookingID: &bookingID,
 		})
 		if err != nil {
 			return err

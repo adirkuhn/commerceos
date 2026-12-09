@@ -55,7 +55,13 @@ func (h *CompanyProfileHandler) UpdateCompanyProfile(c *gin.Context) {
 			Street: req.Address.Street, HouseNumber: req.Address.HouseNumber, PostalCode: req.Address.PostalCode,
 			City: req.Address.City, Country: req.Address.Country,
 		},
-		IBAN: req.Iban,
+		IBAN:                req.Iban,
+		BankAccountName:     req.BankAccountName,
+		BIC:                 req.Bic,
+		Website:             req.Website,
+		LegalForm:           req.LegalForm,
+		EstablishmentNumber: req.EstablishmentNumber,
+		SmallBusinessScheme: req.SmallBusinessScheme,
 	})
 	if err != nil {
 		failCompanyProfile(c, err)
@@ -73,6 +79,9 @@ var companyProfileValidationErrors = []error{
 	settingsDomain.ErrInvalidVATNumber,
 	settingsDomain.ErrInvalidIBAN,
 	settingsDomain.ErrInvalidCountryCode,
+	settingsDomain.ErrInvalidBIC,
+	settingsDomain.ErrInvalidWebsite,
+	settingsDomain.ErrInvalidEstablishmentNumber,
 }
 
 func failCompanyProfile(c *gin.Context, err error) {
@@ -95,5 +104,7 @@ func toGenCompanyProfile(p settingsDomain.CompanyProfile) gensettings.CompanyPro
 			City: p.Address.City, Country: p.Address.Country,
 		},
 		Iban: p.IBAN, UpdatedAt: p.UpdatedAt,
+		BankAccountName: p.BankAccountName, Bic: p.BIC, Website: p.Website, LegalForm: p.LegalForm, EstablishmentNumber: p.EstablishmentNumber,
+		SmallBusinessScheme: p.SmallBusinessScheme,
 	}
 }

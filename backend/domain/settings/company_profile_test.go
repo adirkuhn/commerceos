@@ -15,8 +15,8 @@ var now = time.Date(2026, 9, 24, 10, 0, 0, 0, time.UTC)
 
 func validInput() settings.CompanyProfileInput {
 	return settings.CompanyProfileInput{
-		LegalName:         "Cantinho Brasileiro B.V.",
-		TradingName:       "Cantinho",
+		LegalName:         "Example Shop B.V.",
+		TradingName:       "Example Shop",
 		VATNumber:         "NL123456789B01",
 		ChamberOfCommerce: "12345678",
 		Email:             "info@example.nl",
@@ -33,14 +33,14 @@ func TestNewCompanyProfile_ValidInput(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "tenant-1", p.TenantID)
-	assert.Equal(t, "Cantinho Brasileiro B.V.", p.LegalName)
+	assert.Equal(t, "Example Shop B.V.", p.LegalName)
 	assert.Equal(t, "NL", p.Address.Country)
 	assert.Equal(t, now, p.UpdatedAt)
 }
 
 func TestNewCompanyProfile_Normalizes(t *testing.T) {
 	in := validInput()
-	in.LegalName = "  Cantinho B.V.  "
+	in.LegalName = "  Example Shop B.V.  "
 	in.VATNumber = "nl 1234.5678.9b01"
 	in.IBAN = "nl91 abna 0417 1643 00"
 	in.Address.Country = "nl"
@@ -49,7 +49,7 @@ func TestNewCompanyProfile_Normalizes(t *testing.T) {
 	p, err := settings.NewCompanyProfile("tenant-1", in, now)
 
 	require.NoError(t, err)
-	assert.Equal(t, "Cantinho B.V.", p.LegalName)
+	assert.Equal(t, "Example Shop B.V.", p.LegalName)
 	assert.Equal(t, "NL123456789B01", p.VATNumber)
 	assert.Equal(t, "NL91ABNA0417164300", p.IBAN)
 	assert.Equal(t, "NL", p.Address.Country)
@@ -85,5 +85,72 @@ func TestNewCompanyProfile_Rejects(t *testing.T) {
 
 			assert.True(t, errors.Is(err, tc.want), "got %v, want %v", err, tc.want)
 		})
+	}
+}
+
+func TestNewCompanyProfile_BankAndCompanyDetails(t *testing.T) {
+	in := validInput()
+	in.BIC = " abnanl2a "
+	in.BankAccountName = "  Example Shop B.V. "
+	in.Website = " https://example.com "
+	in.LegalForm = " B.V. "
+	in.SmallBusinessScheme = true
+
+	p, err := settings.NewCompanyProfile("tenant-1", in, now)
+
+	require.NoError(t, err)
+	assert.Equal(t, "ABNANL2A", p.BIC)
+	assert.Equal(t, "Example Shop B.V.", p.BankAccountName)
+	assert.Equal(t, "https://example.com", p.Website)
+	assert.Equal(t, "B.V.", p.LegalForm)
+	assert.True(t, p.SmallBusinessScheme)
+}
+
+func TestNewCompanyProfile_WebsiteGetsAScheme(t *testing.T) {
+	in := validInput()
+	in.Website = "example.com/shop"
+
+	p, err := settings.NewCompanyProfile("tenant-1", in, now)
+
+	require.NoError(t, err)
+	assert.Equal(t, "https://example.com/shop", p.Website)
+}
+
+func TestNewCompanyProfile_RejectsBadBankOrWebsite(t *testing.T) {
+	cases := map[string]struct {
+		edit func(*settings.CompanyProfileInput)
+		want error
+	}{
+		"BIC too short":       {func(in *settings.CompanyProfileInput) { in.BIC = "ABNA" }, settings.ErrInvalidBIC},
+		"BIC with symbols":    {func(in *settings.CompanyProfileInput) { in.BIC = "ABNA@NL2A" }, settings.ErrInvalidBIC},
+		"website with spaces": {func(in *settings.CompanyProfileInput) { in.Website = "my shop.nl" }, settings.ErrInvalidWebsite},
+		"website not web":     {func(in *settings.CompanyProfileInput) { in.Website = "ftp://example.com" }, settings.ErrInvalidWebsite},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			in := validInput()
+			tc.edit(&in)
+			_, err := settings.NewCompanyProfile("tenant-1", in, now)
+			assert.ErrorIs(t, err, tc.want)
+		})
+	}
+}
+
+func TestNewCompanyProfile_EstablishmentNumber(t *testing.T) {
+	in := validInput()
+	in.EstablishmentNumber = " 0000 1234 5678 "
+	p, err := settings.NewCompanyProfile("t1", in, now)
+	require.NoError(t, err)
+	assert.Equal(t, "000012345678", p.EstablishmentNumber)
+
+	in.EstablishmentNumber = ""
+	p, err = settings.NewCompanyProfile("t1", in, now)
+	require.NoError(t, err)
+	assert.Empty(t, p.EstablishmentNumber)
+
+	for _, bad := range []string{"12345", "00001234567a", "0000123456789"} {
+		in.EstablishmentNumber = bad
+		_, err = settings.NewCompanyProfile("t1", in, now)
+		assert.ErrorIs(t, err, settings.ErrInvalidEstablishmentNumber, bad)
 	}
 }

@@ -1,0 +1,202 @@
+openapi: 3.0.3
+info:
+  title: CommerceOS Bookkeeping API
+  version: "1.0"
+  description: >
+    Admin-only (JWT). A shop's tax setup: the countries it can import, and
+    its VAT codes -- what products, orders and documents are taxed at.
+servers:
+  - url: /api/v1
+
+paths:
+  /vat-codes:
+    get:
+      operationId: listVatCodes
+      summary: The shop's VAT codes, in their order
+      description: >
+        Imported per country (POST /vat-codes/import), named in the shop's
+        language; one sales code is the default a product without its own
+        is sold at.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VatCodeListResponse'
+    post:
+      operationId: createVatCode
+      summary: Add a sales VAT code of the shop's own
+      description: >
+        A sales code with a name and rate, placed after the shop's other
+        codes; it reports to no VAT return box. Owners and admins only.
+        422 VAT_CODE_NAME_REQUIRED or VAT_CODE_INVALID_RATE.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, rate_basis_points]
+              properties:
+                name: { type: string, maxLength: 100 }
+                rate_basis_points: { type: integer, description: 2100 is 21%. }
+      responses:
+        '201':
+          description: the new code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VatCodeResponse'
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /line-usage:
+    get:
+      operationId: getLineUsage
+      summary: The VAT codes and categories the shop's lines use most
+      description: >
+        Counted over the lines of quotes, sales orders and invoices (not
+        credit notes) made in the last year, most used first, at most three
+        of each. Only active sales codes are listed. A category "" is the
+        sales account (a line without its own category).
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LineUsageResponse'
+
+  /vat-codes/import:
+    post:
+      operationId: importVatCodes
+      summary: Set the shop's tax up for a country
+      description: >
+        Adds the country's VAT codes the shop does not have yet (its own
+        codes stay; importing again is harmless) and makes the country the
+        shop's tax country. 422 VAT_CODE_UNSUPPORTED_COUNTRY for a country
+        not in GET /tax-countries.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [country]
+              properties:
+                country: { type: string, minLength: 2, maxLength: 2 }
+      responses:
+        '200':
+          description: the shop's VAT codes after the import
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VatCodeListResponse'
+        '422': { $ref: '#/components/responses/Error' }
+
+  /tax-countries:
+    get:
+      operationId: listTaxCountries
+      summary: The countries a shop can import its tax setup for
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaxCountryListResponse'
+
+components:
+  responses:
+    Error:
+      description: error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    VatCodeKind:
+      type: string
+      enum: [sales, purchase, journal]
+      description: The documents the code is for.
+
+    VatCode:
+      type: object
+      required: [id, key, name, kind, rate_basis_points, boxes, active, position, is_default]
+      properties:
+        id: { type: string }
+        key: { type: string, description: 'Names a seeded code (e.g. sales_high); empty for one the shop added.' }
+        name: { type: string }
+        kind: { $ref: '#/components/schemas/VatCodeKind' }
+        rate_basis_points: { type: integer, description: 2100 is 21%. }
+        boxes:
+          type: array
+          items: { type: string }
+          description: Boxes of the VAT return the code reports to, e.g. ["1a"].
+        active: { type: boolean }
+        position: { type: integer }
+        is_default: { type: boolean, description: 'The sales code a product without its own is sold at.' }
+        country: { type: string, description: 'Set on an OSS code: the EU country whose VAT it charges a consumer there. Absent for the shop''s own codes.' }
+
+    TaxCountry:
+      type: object
+      required: [country, vat_codes, chart_schemes]
+      properties:
+        country: { type: string, description: ISO 3166-1 alpha-2. }
+        vat_codes: { type: boolean }
+        chart_schemes:
+          type: array
+          items: { type: string }
+          description: Charts of accounts the shop can start from (see the ledger API).
+
+    VatCodeResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/VatCode' }
+        error: { nullable: true }
+
+    LineUsage:
+      type: object
+      required: [vat_code_ids, category_ids]
+      properties:
+        vat_code_ids:
+          type: array
+          items: { type: string }
+        category_ids:
+          type: array
+          items: { type: string }
+          description: Ledger account ids; "" is the sales account.
+
+    LineUsageResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/LineUsage' }
+        error: { nullable: true }
+
+    TaxCountryListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/TaxCountry' }
+        error: { nullable: true }
+
+    VatCodeListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/VatCode' }
+        error: { nullable: true }
+
+    ErrorResponse:
+      type: object
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }

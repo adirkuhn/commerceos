@@ -1,42 +1,37 @@
 import { describe, it, expect } from 'vitest'
-import { computeTaxPreview, resolveSkuTaxRate } from '../skuTax'
-import type { TaxClass, TaxRate } from '../../tax/types'
+import { computeTaxPreview, resolveSkuVatCode } from '../skuTax'
+import type { VatCode } from '../../bookkeeping/types'
 
-const classes: TaxClass[] = [
-  { id: 'std', name: 'Standard', is_default: true, created_at: '', updated_at: '' },
-  { id: 'low', name: 'Reduced', is_default: false, created_at: '', updated_at: '' },
-]
-const rate = (tax_class_id: string, country: string, rate_basis_points: number): TaxRate =>
-  ({ id: `${tax_class_id}-${country}`, tax_class_id, country, rate_basis_points, created_at: '', updated_at: '' })
-const rates = [rate('std', 'NL', 2100), rate('low', 'NL', 900), rate('std', 'BE', 2100)]
+const code = (id: string, rate_basis_points: number, is_default = false): VatCode =>
+  ({ id, key: '', name: `${rate_basis_points / 100}% btw`, kind: 'sales', rate_basis_points, boxes: [], active: true, position: 0, is_default })
+const codes = [code('high', 2100, true), code('low', 900)]
 
-describe('resolveSkuTaxRate', () => {
-  it('uses the SKU\'s own tax class in the given country', () => {
-    expect(resolveSkuTaxRate(rates, classes, 'low', 'NL')?.rate_basis_points).toBe(900)
+describe('resolveSkuVatCode', () => {
+  it("uses the SKU's own VAT code", () => {
+    expect(resolveSkuVatCode(codes, 'low')?.rate_basis_points).toBe(900)
   })
 
-  it('falls back to the tenant default class when the SKU has none', () => {
-    expect(resolveSkuTaxRate(rates, classes, null, 'NL')?.id).toBe('std-NL')
+  it('falls back to the default code when the SKU has none', () => {
+    expect(resolveSkuVatCode(codes, null)?.id).toBe('high')
   })
 
-  it('is undefined without a country, a default class, or a matching rate', () => {
-    expect(resolveSkuTaxRate(rates, classes, null, '')).toBeUndefined()
-    expect(resolveSkuTaxRate(rates, [classes[1]], null, 'NL')).toBeUndefined()
-    expect(resolveSkuTaxRate(rates, classes, 'low', 'BE')).toBeUndefined()
+  it('is undefined for an unknown code or without a default', () => {
+    expect(resolveSkuVatCode(codes, 'gone')).toBeUndefined()
+    expect(resolveSkuVatCode([codes[1]], null)).toBeUndefined()
   })
 })
 
 describe('computeTaxPreview', () => {
   it('treats the price as tax-inclusive when prices include tax', () => {
-    expect(computeTaxPreview(1210, rate('std', 'NL', 2100), true)).toEqual({ exclusive: 10, inclusive: 12.1, ratePercent: '21.00', country: 'NL' })
+    expect(computeTaxPreview(1210, code('high', 2100), true)).toEqual({ exclusive: 10, inclusive: 12.1, ratePercent: '21.00', name: '21% btw' })
   })
 
   it('treats the price as tax-exclusive otherwise', () => {
-    expect(computeTaxPreview(1000, rate('std', 'NL', 2100), false)).toEqual({ exclusive: 10, inclusive: 12.1, ratePercent: '21.00', country: 'NL' })
+    expect(computeTaxPreview(1000, code('high', 2100), false)).toEqual({ exclusive: 10, inclusive: 12.1, ratePercent: '21.00', name: '21% btw' })
   })
 
-  it('is null without a rate or a price', () => {
-    expect(computeTaxPreview(null, rate('std', 'NL', 2100), true)).toBeNull()
+  it('is null without a code or a price', () => {
+    expect(computeTaxPreview(null, code('high', 2100), true)).toBeNull()
     expect(computeTaxPreview(1000, undefined, true)).toBeNull()
   })
 })

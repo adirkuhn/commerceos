@@ -53,7 +53,7 @@ func (uc *BuildPickListUseCase) Execute(ctx context.Context, salesOrderIDs []str
 				return err
 			}
 			orders = append(orders, *order)
-			lineItems = append(lineItems, items...)
+			lineItems = append(lineItems, omsDomain.StockedLines(items)...)
 		}
 		return nil
 	})

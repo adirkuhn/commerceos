@@ -10,21 +10,30 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 	ginmiddleware "github.com/oapi-codegen/gin-middleware"
 
-	"github.com/minio/minio-go/v7"
-	"github.com/minio/minio-go/v7/pkg/credentials"
 
+	genassets "github.com/adirkuhn/commerceos/api/assets"
+	genbank "github.com/adirkuhn/commerceos/api/bank"
 	genbolconfirmations "github.com/adirkuhn/commerceos/api/bolconfirmations"
+	genbookkeeping "github.com/adirkuhn/commerceos/api/bookkeeping"
 	gencollections "github.com/adirkuhn/commerceos/api/collections"
 	gencoupons "github.com/adirkuhn/commerceos/api/coupons"
 	gencustomers "github.com/adirkuhn/commerceos/api/customers"
+	gencustomfields "github.com/adirkuhn/commerceos/api/customfields"
 	gendashboard "github.com/adirkuhn/commerceos/api/dashboard"
+	genemailin "github.com/adirkuhn/commerceos/api/emailin"
 	genemailintegration "github.com/adirkuhn/commerceos/api/emailintegration"
 	genfx "github.com/adirkuhn/commerceos/api/fx"
 	genia "github.com/adirkuhn/commerceos/api/iam"
+	genincoming "github.com/adirkuhn/commerceos/api/incoming"
 	genintegrations "github.com/adirkuhn/commerceos/api/integrations"
 	geninventory "github.com/adirkuhn/commerceos/api/inventory"
+	geninvoices "github.com/adirkuhn/commerceos/api/invoices"
+	genjournal "github.com/adirkuhn/commerceos/api/journal"
+	genlayouts "github.com/adirkuhn/commerceos/api/layouts"
+	genledger "github.com/adirkuhn/commerceos/api/ledger"
+	genlookups "github.com/adirkuhn/commerceos/api/lookups"
+	genmbimport "github.com/adirkuhn/commerceos/api/mbimport"
 	genmessagecenter "github.com/adirkuhn/commerceos/api/messagecenter"
-	genmoneybird "github.com/adirkuhn/commerceos/api/moneybird"
 	gennewsletter "github.com/adirkuhn/commerceos/api/newsletter"
 	gennotifications "github.com/adirkuhn/commerceos/api/notifications"
 	genoms "github.com/adirkuhn/commerceos/api/oms"
@@ -34,6 +43,7 @@ import (
 	genprocurement "github.com/adirkuhn/commerceos/api/procurement"
 	genpromotions "github.com/adirkuhn/commerceos/api/promotions"
 	genpurchaseplanning "github.com/adirkuhn/commerceos/api/purchaseplanning"
+	genquoteonline "github.com/adirkuhn/commerceos/api/quoteonline"
 	genquotes "github.com/adirkuhn/commerceos/api/quotes"
 	genreports "github.com/adirkuhn/commerceos/api/reports"
 	genreviews "github.com/adirkuhn/commerceos/api/reviews"
@@ -41,32 +51,52 @@ import (
 	genscanning "github.com/adirkuhn/commerceos/api/scanning"
 	genscheduler "github.com/adirkuhn/commerceos/api/scheduler"
 	gensearch "github.com/adirkuhn/commerceos/api/search"
+	gensenders "github.com/adirkuhn/commerceos/api/senders"
 	gensettings "github.com/adirkuhn/commerceos/api/settings"
+	gensetup "github.com/adirkuhn/commerceos/api/setup"
 	genshipping "github.com/adirkuhn/commerceos/api/shipping"
+	genstatements "github.com/adirkuhn/commerceos/api/statements"
 	genstockexpiry "github.com/adirkuhn/commerceos/api/stockexpiry"
 	genstorefront "github.com/adirkuhn/commerceos/api/storefront"
 	gensupplierissues "github.com/adirkuhn/commerceos/api/supplierissues"
 	gensuppliers "github.com/adirkuhn/commerceos/api/suppliers"
 	gentax "github.com/adirkuhn/commerceos/api/tax"
 	gentheme "github.com/adirkuhn/commerceos/api/theme"
+	genvatreturn "github.com/adirkuhn/commerceos/api/vatreturn"
 	genweightportions "github.com/adirkuhn/commerceos/api/weightportions"
 	genwhatsapp "github.com/adirkuhn/commerceos/api/whatsapp"
+	genworkflows "github.com/adirkuhn/commerceos/api/workflows"
+	appsettings "github.com/adirkuhn/commerceos/application/settings"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
+	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
+	"github.com/adirkuhn/commerceos/infrastructure/bankfeeds"
+	emailininfra "github.com/adirkuhn/commerceos/infrastructure/emailin"
+	assetshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/assets"
 	assistanthandler "github.com/adirkuhn/commerceos/infrastructure/handlers/assistant"
+	bankhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/bank"
 	bolconfirmationshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/bolconfirmations"
+	bookkeepinghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/bookkeeping"
 	collectionshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/collections"
 	couponshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/coupons"
 	customershandler "github.com/adirkuhn/commerceos/infrastructure/handlers/customers"
+	customfieldshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/customfields"
 	dashboardhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/dashboard"
 	deadlettershandler "github.com/adirkuhn/commerceos/infrastructure/handlers/deadletters"
+	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
+	emailinhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/emailin"
 	emailintegrationhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/emailintegration"
 	fxhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/fx"
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/iam"
+	incominghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/incoming"
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/integrations"
 	inventoryhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/inventory"
+	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
+	journalhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/journal"
+	layoutshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/layouts"
+	lookupshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/lookups"
+	mbimporthandler "github.com/adirkuhn/commerceos/infrastructure/handlers/mbimport"
 	messagecenterhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/messagecenter"
-	moneybirdhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/moneybird"
 	newsletterhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/newsletter"
 	notificationshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/notifications"
 	omshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/oms"
@@ -76,6 +106,7 @@ import (
 	procurementhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/procurement"
 	promotionshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/promotions"
 	purchaseplanninghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/purchaseplanning"
+	quoteonlinehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/quoteonline"
 	quoteshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/quotes"
 	reportshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/reports"
 	reviewshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/reviews"
@@ -83,17 +114,22 @@ import (
 	scanninghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/scanning"
 	schedulerhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/scheduler"
 	searchhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/search"
+	sendershandler "github.com/adirkuhn/commerceos/infrastructure/handlers/senders"
 	settingshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/settings"
+	setuphandler "github.com/adirkuhn/commerceos/infrastructure/handlers/setup"
 	shippinghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/shipping"
+	statementshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/statements"
 	stockexpiryhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/stockexpiry"
 	storefronthandler "github.com/adirkuhn/commerceos/infrastructure/handlers/storefront"
 	supplierissueshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/supplierissues"
 	supplierhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/suppliers"
 	taxhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/tax"
 	themehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/theme"
+	vatreturnhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/vatreturn"
 	webhookshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/webhooks"
 	weightportionshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/weightportions"
 	whatsapphandler "github.com/adirkuhn/commerceos/infrastructure/handlers/whatsapp"
+	workflowshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/workflows"
 	"github.com/adirkuhn/commerceos/infrastructure/lm2license"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/noop"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/smtp"
@@ -109,26 +145,17 @@ import (
 // buildFileStorage selects the pms.FileStorage adapter per cfg.StorageDriver.
 // Kept out of infrastructure/handlers/pms so that package stays storage-
 // implementation-agnostic (it only depends on the domain port).
+// quoteAnswerRequests is how many requests one IP may make to the public
+// quote answering page a minute: enough to read, download and answer,
+// too few to guess links.
+const quoteAnswerRequests = 30
+
 func buildFileStorage(cfg config.Config) pmsDomain.FileStorage {
-	switch cfg.StorageDriver {
-	case "s3":
-		if cfg.S3Endpoint == "" || cfg.S3AccessKeyID == "" || cfg.S3SecretAccessKey == "" || cfg.S3Bucket == "" || cfg.S3PublicBaseURL == "" {
-			log.Fatalf("storage: STORAGE_DRIVER=s3 requires S3_ENDPOINT, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, S3_BUCKET, S3_PUBLIC_BASE_URL")
-		}
-		client, err := minio.New(cfg.S3Endpoint, &minio.Options{
-			Creds:  credentials.NewStaticV4(cfg.S3AccessKeyID, cfg.S3SecretAccessKey, ""),
-			Secure: cfg.S3UseSSL,
-		})
-		if err != nil {
-			log.Fatalf("storage: minio client: %v", err)
-		}
-		return storage.NewS3Storage(client, cfg.S3Bucket, cfg.S3PublicBaseURL)
-	case "local":
-		return storage.NewLocalStorage(cfg.MediaUploadDir, cfg.PublicAPIBaseURL+"/api/v1/uploads")
-	default:
-		log.Fatalf("storage: unknown STORAGE_DRIVER %q (want \"local\" or \"s3\")", cfg.StorageDriver)
-		return nil
+	s, err := storage.FromConfig(cfg)
+	if err != nil {
+		log.Fatalf("%v", err)
 	}
+	return s
 }
 
 func main() {
@@ -171,6 +198,8 @@ func main() {
 	r.Use(middleware.ErrorHandler())
 
 	v1 := r.Group("/api/v1")
+	// Routes of a module the shop turned off answer 404 (RequireModule).
+	moduleGate := appsettings.NewModuleGate(db, repositories.NewModuleRepo(db))
 	v1.Use(middleware.JWT([]byte(cfg.JWTSecret)))
 
 	iamSpec, err := genia.GetSpec()
@@ -229,6 +258,7 @@ func main() {
 	// call would be affected), which is fragile and non-obvious to a future
 	// reader reordering these calls.
 	pmsGroup := v1.Group("")
+	pmsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleCatalog))
 	pmsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(pmsSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
@@ -267,6 +297,7 @@ func main() {
 		log.Fatalf("collections: load openapi spec: %v", err)
 	}
 	collectionsGroup := v1.Group("")
+	collectionsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleCatalog))
 	collectionsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(collectionsSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
 	collectionshandler.Register(collectionsGroup, collectionshandler.NewHandler(collectionshandler.NewUseCases(db)))
 
@@ -289,6 +320,7 @@ func main() {
 	// Own sub-group so the promotions-only spec validator never applies to
 	// the other modules' routes — same reasoning as pmsGroup above.
 	promotionsGroup := v1.Group("")
+	promotionsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleMarketing))
 	promotionsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(promotionsSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
@@ -301,6 +333,7 @@ func main() {
 	// Own sub-group so the coupons-only spec validator never applies to
 	// the other modules' routes — same reasoning as pmsGroup above.
 	couponsGroup := v1.Group("")
+	couponsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleMarketing))
 	couponsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(couponsSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
@@ -325,6 +358,7 @@ func main() {
 	// Own sub-group so the reviews-only spec validator never applies to
 	// the other modules' routes — same reasoning as pmsGroup above.
 	reviewsGroup := v1.Group("")
+	reviewsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleMarketing))
 	reviewsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(reviewsSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
@@ -381,18 +415,6 @@ func main() {
 	}))
 	weightportionshandler.Register(weightportionsGroup, db, outboxRepo)
 
-	moneybirdSpec, err := genmoneybird.GetSpec()
-	if err != nil {
-		log.Fatalf("moneybird: load openapi spec: %v", err)
-	}
-	// Own sub-group so the moneybird-only spec validator never applies to
-	// the other modules' routes. Role guard: see moneybirdhandler.RegisterRoutes.
-	moneybirdGroup := v1.Group("")
-	moneybirdGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(moneybirdSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
-	moneybirdhandler.Register(moneybirdGroup, db, outboxRepo, cfg.IntegrationsEncryptionSecret)
-
 	stockexpirySpec, err := genstockexpiry.GetSpec()
 	if err != nil {
 		log.Fatalf("stockexpiry: load openapi spec: %v", err)
@@ -442,6 +464,7 @@ func main() {
 	// Own sub-group so the reports-only spec validator never applies to
 	// the other modules' routes — same reasoning as pmsGroup above.
 	reportsGroup := v1.Group("")
+	reportsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleReports))
 	reportsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(reportsSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
@@ -487,7 +510,215 @@ func main() {
 	// Admin AI assistant: admin roles and the assistant-only spec validator
 	// are applied inside Register. The API only queues and reads requests;
 	// the scheduler process runs the model on them.
-	if err := assistanthandler.Register(v1, db, outboxRepo); err != nil {
+	// Bookkeeping: VAT codes come with Invoices.
+	bookkeepingSpec, err := genbookkeeping.GetSpec()
+	if err != nil {
+		log.Fatalf("bookkeeping: load openapi spec: %v", err)
+	}
+	bookkeepingGroup := v1.Group("")
+	bookkeepingGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(bookkeepingSpec, &ginmiddleware.Options{
+		SilenceServersWarning: true,
+	}))
+	bookkeepinghandler.Register(bookkeepingGroup, db)
+
+	// Sales invoices come with Invoices.
+	invoicesSpec, err := geninvoices.GetSpec()
+	if err != nil {
+		log.Fatalf("invoices: load openapi spec: %v", err)
+	}
+	invoicesGroup := v1.Group("")
+	invoicesGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(invoicesSpec, &ginmiddleware.Options{
+		SilenceServersWarning: true,
+	}))
+	invoicesGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleInvoices))
+	// Invoices and quotes print as PDFs and go out by email as the shop.
+	var documentsPlatformEmail messaging.Client = dochttp.NoEmail{}
+	if cfg.SMTPHost != "" {
+		documentsPlatformEmail = smtp.NewClient(smtp.Config{
+			Host: cfg.SMTPHost, Port: cfg.SMTPPort, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, From: cfg.SMTPFrom,
+		})
+	}
+	documentsService := dochttp.NewService(db, outboxRepo, dochttp.NewMailer(db, cfg.IntegrationsEncryptionSecret, documentsPlatformEmail), cfg.FrontendBaseURL).
+		WithQuoteOrders(quoteshandler.NewConvertUseCase(db, outboxRepo))
+	invoicehandler.Register(invoicesGroup, db, outboxRepo, documentsService, fileStorage)
+
+	// Incoming documents come with Financial.
+	incomingSpec, err := genincoming.GetSpec()
+	if err != nil {
+		log.Fatalf("incoming: load openapi spec: %v", err)
+	}
+	incomingGroup := v1.Group("")
+	incomingGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(incomingSpec, &ginmiddleware.Options{
+		SilenceServersWarning: true,
+	}))
+	incomingGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
+	incominghandler.Register(incomingGroup, db, outboxRepo, fileStorage)
+
+	// Financial accounts and their transactions come with Financial.
+	bankSpec, err := genbank.GetSpec()
+	if err != nil {
+		log.Fatalf("bank: load openapi spec: %v", err)
+	}
+	bankGroup := v1.Group("")
+	bankGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(bankSpec, &ginmiddleware.Options{
+		SilenceServersWarning: true,
+	}))
+	bankGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
+	bankhandler.Register(bankGroup, db, outboxRepo, bankfeeds.New(cfg.IntegrationsEncryptionSecret, cfg.FrontendBaseURL))
+
+	// The mailbox incoming documents come in by, with Financial too.
+	emailinSpec, err := genemailin.GetSpec()
+	if err != nil {
+		log.Fatalf("emailin: load openapi spec: %v", err)
+	}
+	emailinGroup := v1.Group("")
+	emailinGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(emailinSpec, &ginmiddleware.Options{
+		SilenceServersWarning: true,
+	}))
+	emailinGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
+	emailinhandler.Register(emailinGroup, db, outboxRepo, emailininfra.IMAP{}, cfg.IntegrationsEncryptionSecret)
+
+	// Document layouts: how invoices and quotes look; a setting, not gated.
+	layoutsSpec, err := genlayouts.GetSpec()
+	if err != nil {
+		log.Fatalf("layouts: load openapi spec: %v", err)
+	}
+	layoutsGroup := v1.Group("")
+	layoutsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(layoutsSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
+	layoutshandler.Register(layoutsGroup, db, outboxRepo, documentsService)
+
+	// Sender identities: the trading names documents go out as; a
+	// setting, not gated. Anyone reads them (to pick one); owners and
+	// admins change them.
+	sendersSpec, err := gensenders.GetSpec()
+	if err != nil {
+		log.Fatalf("senders: load openapi spec: %v", err)
+	}
+	sendersGroup := v1.Group("")
+	sendersGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(sendersSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
+	sendersGroup.Use(middleware.RequireRoleForWrites(middleware.RoleCustomerOwner, middleware.RoleCustomerAdmin, middleware.RoleSuperAdmin))
+	sendershandler.Register(sendersGroup, db, outboxRepo)
+
+	// Custom fields: a shop's own extra fields on its records; a setting,
+	// not gated as a whole. Owners and admins keep the fields (checked per
+	// use case); a record's values follow the module of its kind.
+	customFieldsSpec, err := gencustomfields.GetSpec()
+	if err != nil {
+		log.Fatalf("customfields: load openapi spec: %v", err)
+	}
+	customFieldsGroup := v1.Group("")
+	customFieldsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(customFieldsSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
+	customfieldshandler.Register(customFieldsGroup, db, outboxRepo, moduleGate)
+
+	// Company lookups: VIES VAT number checks and KVK searches, off until
+	// an owner or admin switches them on (who may is checked per use
+	// case: anyone signed in uses them once on).
+	lookupsSpec, err := genlookups.GetSpec()
+	if err != nil {
+		log.Fatalf("lookups: load openapi spec: %v", err)
+	}
+	lookupsGroup := v1.Group("")
+	lookupsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(lookupsSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
+	lookupshandler.Register(lookupsGroup, db, outboxRepo, cfg.IntegrationsEncryptionSecret)
+
+	// The first-run set-up checklist on Today, for owners and admins (the
+	// use case checks the role; no module gate: it spans them all).
+	setupSpec, err := gensetup.GetSpec()
+	if err != nil {
+		log.Fatalf("setup: load openapi spec: %v", err)
+	}
+	setupGroup := v1.Group("")
+	setupGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(setupSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
+	setuphandler.Register(setupGroup, db, outboxRepo)
+
+	// Invoice workflows: payment terms and texts, with Invoices.
+	workflowsSpec, err := genworkflows.GetSpec()
+	if err != nil {
+		log.Fatalf("workflows: load openapi spec: %v", err)
+	}
+	workflowsGroup := v1.Group("")
+	workflowsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(workflowsSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
+	workflowsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleInvoices))
+	workflowshandler.Register(workflowsGroup, db, outboxRepo, documentsService)
+
+	// The chart of accounts comes with Financial.
+	ledgerSpec, err := genledger.GetSpec()
+	if err != nil {
+		log.Fatalf("ledger: load openapi spec: %v", err)
+	}
+	ledgerGroup := v1.Group("")
+	ledgerGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(ledgerSpec, &ginmiddleware.Options{
+		SilenceServersWarning: true,
+	}))
+	ledgerGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
+	bookkeepinghandler.RegisterLedger(ledgerGroup, db, outboxRepo)
+
+	// The journal -- entries, the opening balance, account lines and the
+	// trial balance -- comes with Financial too.
+	journalSpec, err := genjournal.GetSpec()
+	if err != nil {
+		log.Fatalf("journal: load openapi spec: %v", err)
+	}
+	journalGroup := v1.Group("")
+	journalGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(journalSpec, &ginmiddleware.Options{
+		SilenceServersWarning: true,
+	}))
+	journalGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
+	journalhandler.Register(journalGroup, db, outboxRepo)
+
+	// VAT returns, the EU sales listing and OSS come with Financial too.
+	vatSpec, err := genvatreturn.GetSpec()
+	if err != nil {
+		log.Fatalf("vatreturn: load openapi spec: %v", err)
+	}
+	vatGroup := v1.Group("")
+	vatGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(vatSpec, &ginmiddleware.Options{
+		SilenceServersWarning: true,
+	}))
+	vatGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
+	vatreturnhandler.Register(vatGroup, db, outboxRepo)
+
+	// The bookkeeping reports -- balance sheet, profit and loss, ageing
+	// and the XAF audit file -- come with Financial too.
+	statementsSpec, err := genstatements.GetSpec()
+	if err != nil {
+		log.Fatalf("statements: load openapi spec: %v", err)
+	}
+	statementsGroup := v1.Group("")
+	statementsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(statementsSpec, &ginmiddleware.Options{
+		SilenceServersWarning: true,
+	}))
+	statementsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
+	statementshandler.Register(statementsGroup, db, outboxRepo)
+
+	// Fixed assets come with Financial too.
+	assetsSpec, err := genassets.GetSpec()
+	if err != nil {
+		log.Fatalf("assets: load openapi spec: %v", err)
+	}
+	assetsGroup := v1.Group("")
+	assetsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(assetsSpec, &ginmiddleware.Options{
+		SilenceServersWarning: true,
+	}))
+	assetsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
+	assetshandler.Register(assetsGroup, db, outboxRepo)
+
+	// The one-off import from Moneybird books into the shop's own books,
+	// so it comes with Financial too.
+	mbimportSpec, err := genmbimport.GetSpec()
+	if err != nil {
+		log.Fatalf("mbimport: load openapi spec: %v", err)
+	}
+	mbimportGroup := v1.Group("")
+	mbimportGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(mbimportSpec, &ginmiddleware.Options{
+		SilenceServersWarning: true,
+	}))
+	mbimportGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
+	mbimporthandler.Register(mbimportGroup, db, outboxRepo, fileStorage, cfg.IntegrationsEncryptionSecret)
+
+	assistantGroup := v1.Group("")
+	assistantGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleAssistant))
+	if err := assistanthandler.Register(assistantGroup, db, outboxRepo, cfg.IntegrationsEncryptionSecret); err != nil {
 		log.Fatalf("assistant: %v", err)
 	}
 
@@ -498,6 +729,7 @@ func main() {
 	// Own sub-group so the suppliers-only spec validator never applies to
 	// the other modules' routes — same reasoning as pmsGroup above.
 	suppliersGroup := v1.Group("")
+	suppliersGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleContacts))
 	suppliersGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(suppliersSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
@@ -510,6 +742,7 @@ func main() {
 	// Own sub-group so the customers-only spec validator never applies to
 	// the other modules' routes — same reasoning as pmsGroup above.
 	customersGroup := v1.Group("")
+	customersGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleContacts))
 	customersGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(customersSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
@@ -554,10 +787,11 @@ func main() {
 	// (list/get sales orders) -- the write side is api/pos, not here, see
 	// api/oms/generate.go's doc comment.
 	omsGroup := v1.Group("")
+	omsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleSales))
 	omsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(omsSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
-	omshandler.Register(omsGroup, db, cfg.IntegrationsEncryptionSecret)
+	omshandler.Register(omsGroup, db, cfg.IntegrationsEncryptionSecret, documentsService)
 
 	procurementSpec, err := genprocurement.GetSpec()
 	if err != nil {
@@ -566,6 +800,7 @@ func main() {
 	// Own sub-group so the procurement-only spec validator never applies to
 	// the other modules' routes — same reasoning as pmsGroup above.
 	procurementGroup := v1.Group("")
+	procurementGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleBuying))
 	procurementGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(procurementSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
@@ -578,6 +813,7 @@ func main() {
 	// Own sub-group so the purchaseplanning-only spec validator never
 	// applies to the other modules' routes — same reasoning as pmsGroup above.
 	purchaseplanningGroup := v1.Group("")
+	purchaseplanningGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleBuying))
 	// Every role may see the plan; only owners/admins turn it into POs.
 	purchaseplanningGroup.Use(middleware.RequireRoleForWrites(middleware.RoleCustomerOwner, middleware.RoleCustomerAdmin, middleware.RoleSuperAdmin))
 	purchaseplanningGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(purchaseplanningSpec, &ginmiddleware.Options{
@@ -643,6 +879,7 @@ func main() {
 		log.Fatalf("newsletter: load openapi spec: %v", err)
 	}
 	newsletterGroup := v1.Group("")
+	newsletterGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleMarketing))
 	newsletterGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(newsletterSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
 	newsletterhandler.Register(newsletterGroup, newsletterhandler.NewHandler(newsletterhandler.NewUseCases(
 		newsletterhandler.NewDeps(db, cfg.IntegrationsEncryptionSecret, emailClient, cfg.StorefrontPublicURL))))
@@ -656,6 +893,7 @@ func main() {
 	// RequireRole, like procurement: any authenticated role works purchase
 	// orders.
 	supplierissuesGroup := v1.Group("")
+	supplierissuesGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleBuying))
 	supplierissuesGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(supplierissuesSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
@@ -669,10 +907,22 @@ func main() {
 	// other modules' routes. No RequireRole: every authenticated role may
 	// work quotes for now (owner's call, 2026-10-23).
 	quotesGroup := v1.Group("")
+	quotesGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleSales))
 	quotesGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(quotesSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
-	quoteshandler.Register(quotesGroup, db, outboxRepo)
+	quoteshandler.Register(quotesGroup, db, outboxRepo, documentsService)
+
+	// The page where a customer answers a quote online is public, like
+	// the scanner claim: the link's token is its only credential, so it
+	// gets its own /api/v1 group without the JWT, rate limited per IP.
+	quoteonlineSpec, err := genquoteonline.GetSpec()
+	if err != nil {
+		log.Fatalf("quoteonline: load openapi spec: %v", err)
+	}
+	quoteonlineGroup := r.Group("/api/v1")
+	quoteonlineGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(quoteonlineSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
+	quoteonlinehandler.Register(quoteonlineGroup, documentsService, middleware.NewIPRateLimiter(quoteAnswerRequests, time.Minute))
 
 	themeSpec, err := gentheme.GetSpec()
 	if err != nil {

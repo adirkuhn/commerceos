@@ -8,13 +8,17 @@ import (
 
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/events"
+	"github.com/adirkuhn/commerceos/internal/patch"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 	"gorm.io/gorm"
 )
 
+// UpdateCustomerInput is a partial update: every field left unset (or
+// nil, for the pointer fields) keeps the saved value.
 type UpdateCustomerInput struct {
-	ID            string
-	WooCustomerID *int64
+	ID string
+	// WooCustomerID: set to nil to unlink the customer from the shop.
+	WooCustomerID patch.Field[*int64]
 	// Type/CompanyName/ClientNumber/KVKNumber/VATNumber: nil keeps the
 	// current value.
 	Type         *customersDomain.Type
@@ -22,20 +26,24 @@ type UpdateCustomerInput struct {
 	ClientNumber *string
 	KVKNumber    *string
 	VATNumber    *string
-	Email        string
-	FirstName    string
-	LastName     string
-	Username     string
-	Role         string
-	Billing      customersDomain.Address
+	Email        patch.Field[string]
+	FirstName    patch.Field[string]
+	LastName     patch.Field[string]
+	Username     patch.Field[string]
+	Role         patch.Field[string]
+	// Billing, when set, replaces the billing address as a whole.
+	Billing patch.Field[customersDomain.Address]
 	// Shipping, when sent, becomes the customer's default shipping
 	// address (edited, or added when they have none); nil keeps the book.
 	// Ignored while shipping to billing.
 	Shipping *customersDomain.Address
 	// ShipToBilling: nil keeps the current value.
 	ShipToBilling *bool
-	AvatarURL     string
-	CustomerNote  string
+	AvatarURL     patch.Field[string]
+	CustomerNote  patch.Field[string]
+	// Invoicing: nil keeps the current value; sent, it is normalized and
+	// replaces it whole.
+	Invoicing *customersDomain.Invoicing
 }
 
 type UpdateCustomerUseCase struct {
@@ -57,18 +65,21 @@ func (uc *UpdateCustomerUseCase) Execute(ctx context.Context, in UpdateCustomerI
 			return err
 		}
 		before := *existing
-		existing.WooCustomerID = in.WooCustomerID
-		existing.Email = in.Email
-		existing.FirstName = in.FirstName
-		existing.LastName = in.LastName
-		existing.Username = in.Username
-		existing.Role = in.Role
-		existing.Billing = in.Billing
+		in.WooCustomerID.Apply(&existing.WooCustomerID)
+		in.Email.Apply(&existing.Email)
+		in.FirstName.Apply(&existing.FirstName)
+		in.LastName.Apply(&existing.LastName)
+		in.Username.Apply(&existing.Username)
+		in.Role.Apply(&existing.Role)
+		in.Billing.Apply(&existing.Billing)
 		if in.ShipToBilling != nil {
 			existing.ShipToBilling = *in.ShipToBilling
 		}
-		existing.AvatarURL = in.AvatarURL
-		existing.CustomerNote = in.CustomerNote
+		in.AvatarURL.Apply(&existing.AvatarURL)
+		in.CustomerNote.Apply(&existing.CustomerNote)
+		if in.Invoicing != nil {
+			existing.Invoicing = in.Invoicing.Normalized()
+		}
 		applyCompanyFields(existing, in)
 		existing.DateModified = time.Now()
 		if err := existing.Validate(); err != nil {

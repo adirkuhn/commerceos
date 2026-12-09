@@ -20,6 +20,168 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for PublicQuoteAnswer.
+const (
+	PublicQuoteAnswerAccepted PublicQuoteAnswer = "accepted"
+	PublicQuoteAnswerRejected PublicQuoteAnswer = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the PublicQuoteAnswer enum.
+func (e PublicQuoteAnswer) Valid() bool {
+	switch e {
+	case PublicQuoteAnswerAccepted:
+		return true
+	case PublicQuoteAnswerRejected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PublicQuoteStatus.
+const (
+	PublicQuoteStatusAccepted PublicQuoteStatus = "accepted"
+	PublicQuoteStatusDraft    PublicQuoteStatus = "draft"
+	PublicQuoteStatusExpired  PublicQuoteStatus = "expired"
+	PublicQuoteStatusFinal    PublicQuoteStatus = "final"
+	PublicQuoteStatusRejected PublicQuoteStatus = "rejected"
+	PublicQuoteStatusSent     PublicQuoteStatus = "sent"
+)
+
+// Valid indicates whether the value is a known member of the PublicQuoteStatus enum.
+func (e PublicQuoteStatus) Valid() bool {
+	switch e {
+	case PublicQuoteStatusAccepted:
+		return true
+	case PublicQuoteStatusDraft:
+		return true
+	case PublicQuoteStatusExpired:
+		return true
+	case PublicQuoteStatusFinal:
+		return true
+	case PublicQuoteStatusRejected:
+		return true
+	case PublicQuoteStatusSent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QuoteAnsweringAnswer.
+const (
+	QuoteAnsweringAnswerAccepted QuoteAnsweringAnswer = "accepted"
+	QuoteAnsweringAnswerRejected QuoteAnsweringAnswer = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the QuoteAnsweringAnswer enum.
+func (e QuoteAnsweringAnswer) Valid() bool {
+	switch e {
+	case QuoteAnsweringAnswerAccepted:
+		return true
+	case QuoteAnsweringAnswerRejected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QuoteSendMethod.
+const (
+	QuoteSendMethodEmail  QuoteSendMethod = "email"
+	QuoteSendMethodManual QuoteSendMethod = "manual"
+)
+
+// Valid indicates whether the value is a known member of the QuoteSendMethod enum.
+func (e QuoteSendMethod) Valid() bool {
+	switch e {
+	case QuoteSendMethodEmail:
+		return true
+	case QuoteSendMethodManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QuoteSendState.
+const (
+	QuoteSendStateCancelled QuoteSendState = "cancelled"
+	QuoteSendStateFailed    QuoteSendState = "failed"
+	QuoteSendStatePlanned   QuoteSendState = "planned"
+	QuoteSendStateSending   QuoteSendState = "sending"
+	QuoteSendStateSent      QuoteSendState = "sent"
+	QuoteSendStateUnknown   QuoteSendState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the QuoteSendState enum.
+func (e QuoteSendState) Valid() bool {
+	switch e {
+	case QuoteSendStateCancelled:
+		return true
+	case QuoteSendStateFailed:
+		return true
+	case QuoteSendStatePlanned:
+		return true
+	case QuoteSendStateSending:
+		return true
+	case QuoteSendStateSent:
+		return true
+	case QuoteSendStateUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QuoteSendInputMethod.
+const (
+	QuoteSendInputMethodEmail  QuoteSendInputMethod = "email"
+	QuoteSendInputMethodManual QuoteSendInputMethod = "manual"
+)
+
+// Valid indicates whether the value is a known member of the QuoteSendInputMethod enum.
+func (e QuoteSendInputMethod) Valid() bool {
+	switch e {
+	case QuoteSendInputMethodEmail:
+		return true
+	case QuoteSendInputMethodManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QuoteStatus.
+const (
+	QuoteStatusAccepted QuoteStatus = "accepted"
+	QuoteStatusDraft    QuoteStatus = "draft"
+	QuoteStatusExpired  QuoteStatus = "expired"
+	QuoteStatusFinal    QuoteStatus = "final"
+	QuoteStatusRejected QuoteStatus = "rejected"
+	QuoteStatusSent     QuoteStatus = "sent"
+)
+
+// Valid indicates whether the value is a known member of the QuoteStatus enum.
+func (e QuoteStatus) Valid() bool {
+	switch e {
+	case QuoteStatusAccepted:
+		return true
+	case QuoteStatusDraft:
+		return true
+	case QuoteStatusExpired:
+		return true
+	case QuoteStatusFinal:
+		return true
+	case QuoteStatusRejected:
+		return true
+	case QuoteStatusSent:
+		return true
+	default:
+		return false
+	}
+}
+
 // ConvertQuoteRequest defines model for ConvertQuoteRequest.
 type ConvertQuoteRequest struct {
 	// Number The order's own number; omitted or empty for none.
@@ -41,6 +203,20 @@ type ConvertQuoteResponse struct {
 	Error interface{} `json:"error,omitempty"`
 }
 
+// DocumentEmail defines model for DocumentEmail.
+type DocumentEmail struct {
+	Body     string   `json:"body"`
+	Language string   `json:"language"`
+	Subject  string   `json:"subject"`
+	To       []string `json:"to"`
+}
+
+// DocumentEmailResponse defines model for DocumentEmailResponse.
+type DocumentEmailResponse struct {
+	Data  *DocumentEmail `json:"data,omitempty"`
+	Error interface{}    `json:"error,omitempty"`
+}
+
 // ErrorResponse defines model for ErrorResponse.
 type ErrorResponse struct {
 	Data  interface{} `json:"data,omitempty"`
@@ -48,6 +224,57 @@ type ErrorResponse struct {
 		Code    *string `json:"code,omitempty"`
 		Message *string `json:"message,omitempty"`
 	} `json:"error,omitempty"`
+}
+
+// PublicQuote defines model for PublicQuote.
+type PublicQuote struct {
+	Answer *PublicQuoteAnswer `json:"answer"`
+
+	// Answerable Not answered yet and not run out.
+	Answerable   bool       `json:"answerable"`
+	AnsweredAt   *time.Time `json:"answered_at"`
+	Currency     string     `json:"currency"`
+	CustomerName string     `json:"customer_name"`
+	GrossMinor   int64      `json:"gross_minor"`
+
+	// Language The quote's language; the page speaks it.
+	Language         string             `json:"language"`
+	Lines            []PublicQuoteLine  `json:"lines"`
+	NetMinor         int64              `json:"net_minor"`
+	Notes            string             `json:"notes"`
+	Number           string             `json:"number"`
+	PricesIncludeTax bool               `json:"prices_include_tax"`
+	QuoteDate        openapi_types.Date `json:"quote_date"`
+	Reference        string             `json:"reference"`
+	ShopEmail        string             `json:"shop_email"`
+	ShopName         string             `json:"shop_name"`
+
+	// SignerName Who accepted it; empty otherwise.
+	SignerName string              `json:"signer_name"`
+	Status     PublicQuoteStatus   `json:"status"`
+	ValidUntil *openapi_types.Date `json:"valid_until"`
+	VatMinor   int64               `json:"vat_minor"`
+}
+
+// PublicQuoteAnswer defines model for PublicQuote.Answer.
+type PublicQuoteAnswer string
+
+// PublicQuoteStatus defines model for PublicQuote.Status.
+type PublicQuoteStatus string
+
+// PublicQuoteLine defines model for PublicQuoteLine.
+type PublicQuoteLine struct {
+	AmountMinor        int64  `json:"amount_minor"`
+	Description        string `json:"description"`
+	QuantityMilli      int64  `json:"quantity_milli"`
+	UnitPriceMinor     int64  `json:"unit_price_minor"`
+	VatRateBasisPoints int    `json:"vat_rate_basis_points"`
+}
+
+// PublicQuoteResponse defines model for PublicQuoteResponse.
+type PublicQuoteResponse struct {
+	Data  *PublicQuote `json:"data,omitempty"`
+	Error interface{}  `json:"error,omitempty"`
 }
 
 // Quote defines model for Quote.
@@ -59,15 +286,83 @@ type Quote struct {
 	Customer            *QuoteCustomer `json:"customer"`
 	DiscountBasisPoints int            `json:"discount_basis_points"`
 	Id                  string         `json:"id"`
+	LayoutId            *string        `json:"layout_id"`
 	LineCount           int            `json:"line_count"`
 	Lines               []QuoteLine    `json:"lines"`
-	Name                string         `json:"name"`
-	Number              int64          `json:"number"`
 
-	// Reference Shown number, e.g. Q-0007.
-	Reference       string    `json:"reference"`
-	TotalMinorUnits int64     `json:"total_minor_units"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	// Number Null while the quote is a draft.
+	Number           *int64             `json:"number"`
+	PricesIncludeTax bool               `json:"prices_include_tax"`
+	QuoteDate        openapi_types.Date `json:"quote_date"`
+
+	// Reference Shown number, e.g. Q-0007; null for a draft.
+	Reference     *string `json:"reference"`
+	ReferenceText string  `json:"reference_text"`
+
+	// SenderIdentityId The sender identity it goes out as. On a draft null follows its workflow's; once final it is the one it went out with, and null is the company profile.
+	SenderIdentityId *string `json:"sender_identity_id"`
+
+	// SentAt When the quote last went to its customer; null when never.
+	SentAt *time.Time `json:"sent_at"`
+
+	// Status Where a quote stands, read from it and never stored: accepted or rejected once the customer answered online; expired once its offer (valid_until) or its unanswered link ran out; sent once it went to its customer.
+	Status          QuoteStatus         `json:"status"`
+	TotalMinorUnits int64               `json:"total_minor_units"`
+	UpdatedAt       time.Time           `json:"updated_at"`
+	ValidUntil      *openapi_types.Date `json:"valid_until"`
+}
+
+// QuoteAnswering defines model for QuoteAnswering.
+type QuoteAnswering struct {
+	Answer         *QuoteAnsweringAnswer `json:"answer"`
+	AnsweredAt     *time.Time            `json:"answered_at"`
+	CustomerSigner *QuoteSigner          `json:"customer_signer"`
+
+	// LinkExpiresAt When its latest link runs out; null without one.
+	LinkExpiresAt *time.Time   `json:"link_expires_at"`
+	RejectReason  string       `json:"reject_reason"`
+	ShopSigner    *QuoteSigner `json:"shop_signer"`
+
+	// ShopSignsFirst The shop may sign before sending.
+	ShopSignsFirst bool `json:"shop_signs_first"`
+
+	// Signing The quote's workflow answers quotes online.
+	Signing bool `json:"signing"`
+
+	// Status Where a quote stands, read from it and never stored: accepted or rejected once the customer answered online; expired once its offer (valid_until) or its unanswered link ran out; sent once it went to its customer.
+	Status QuoteStatus `json:"status"`
+}
+
+// QuoteAnsweringAnswer defines model for QuoteAnswering.Answer.
+type QuoteAnsweringAnswer string
+
+// QuoteAnsweringResponse defines model for QuoteAnsweringResponse.
+type QuoteAnsweringResponse struct {
+	Data  *QuoteAnswering `json:"data,omitempty"`
+	Error interface{}     `json:"error,omitempty"`
+}
+
+// QuoteBulkInput defines model for QuoteBulkInput.
+type QuoteBulkInput struct {
+	// FinaliseDrafts send and mark-sent: make the drafts among them final first
+	FinaliseDrafts *bool `json:"finalise_drafts,omitempty"`
+
+	// IdempotencyKey send and mark-sent: one bulk run sends each document once; a repeat with the same key reports the documents already handled as done.
+	IdempotencyKey *string  `json:"idempotency_key,omitempty"`
+	Ids            []string `json:"ids"`
+}
+
+// QuoteBulkOutcome defines model for QuoteBulkOutcome.
+type QuoteBulkOutcome struct {
+	// ErrorCode why the quote was not handled
+	ErrorCode *string `json:"error_code,omitempty"`
+	Id        string  `json:"id"`
+	Ok        bool    `json:"ok"`
+}
+
+// QuoteBulkResponse defines model for QuoteBulkResponse.
+type QuoteBulkResponse struct {
+	Data []QuoteBulkOutcome `json:"data"`
 }
 
 // QuoteCustomer defines model for QuoteCustomer.
@@ -88,28 +383,90 @@ type QuoteInput struct {
 	CustomerId *openapi_types.UUID `json:"customer_id,omitempty"`
 
 	// DiscountBasisPoints The discount the quote was built with (3000 = 30%).
-	DiscountBasisPoints int              `json:"discount_basis_points"`
-	Lines               []QuoteLineInput `json:"lines"`
-	Name                string           `json:"name"`
+	DiscountBasisPoints int `json:"discount_basis_points"`
+
+	// LayoutId The layout it prints in; null for the shop's default.
+	LayoutId *openapi_types.UUID `json:"layout_id,omitempty"`
+	Lines    []QuoteLineInput    `json:"lines"`
+
+	// PricesIncludeTax The lines' prices include VAT.
+	PricesIncludeTax bool `json:"prices_include_tax"`
+
+	// QuoteDate null keeps the quote's date (today for a new one).
+	QuoteDate *openapi_types.Date `json:"quote_date,omitempty"`
+
+	// ReferenceText What the quote is about
+	ReferenceText *string `json:"reference_text,omitempty"`
+
+	// ValidUntil The last day the offer stands; not before the quote date.
+	ValidUntil *openapi_types.Date `json:"valid_until,omitempty"`
+}
+
+// QuoteInputReplace The whole record for a PUT; every property is sent, null where empty.
+type QuoteInputReplace struct {
+	// CurrencyCode Required once the quote has lines.
+	CurrencyCode *string `json:"currency_code"`
+
+	// CustomerId The customer the quote is for; null or omitted for none. 422 CUSTOMER_NOT_FOUND when unknown.
+	CustomerId *openapi_types.UUID `json:"customer_id"`
+
+	// DiscountBasisPoints The discount the quote was built with (3000 = 30%).
+	DiscountBasisPoints int `json:"discount_basis_points"`
+
+	// LayoutId The layout it prints in; null for the shop's default.
+	LayoutId *openapi_types.UUID `json:"layout_id"`
+	Lines    []QuoteLineInput    `json:"lines"`
+
+	// PricesIncludeTax The lines' prices include VAT.
+	PricesIncludeTax bool `json:"prices_include_tax"`
+
+	// QuoteDate null keeps the quote's date (today for a new one).
+	QuoteDate *openapi_types.Date `json:"quote_date"`
+
+	// ReferenceText What the quote is about
+	ReferenceText *string `json:"reference_text"`
+
+	// ValidUntil The last day the offer stands; not before the quote date.
+	ValidUntil *openapi_types.Date `json:"valid_until"`
 }
 
 // QuoteLine defines model for QuoteLine.
 type QuoteLine struct {
-	LineTotalMinorUnits int64  `json:"line_total_minor_units"`
-	ProductId           string `json:"product_id"`
-	Quantity            int64  `json:"quantity"`
+	// Description A free line's text; empty for a product line.
+	Description string `json:"description"`
+
+	// LedgerAccountId The line's category (revenue account); null: the sales account.
+	LedgerAccountId     *string `json:"ledger_account_id,omitempty"`
+	LineTotalMinorUnits int64   `json:"line_total_minor_units"`
+
+	// ProductId Empty for a free line.
+	ProductId string `json:"product_id"`
+	Quantity  int64  `json:"quantity"`
+
+	// SkuId Empty for a free line.
 	SkuId               string `json:"sku_id"`
 	UnitPriceMinorUnits int64  `json:"unit_price_minor_units"`
+
+	// VatCodeId A free line's VAT code, or a product line's own (null: the product's).
+	VatCodeId *string `json:"vat_code_id"`
 }
 
-// QuoteLineInput defines model for QuoteLineInput.
+// QuoteLineInput A product line (product_id and sku_id), or a free line (description and vat_code_id, no product).
 type QuoteLineInput struct {
-	ProductId openapi_types.UUID `json:"product_id"`
-	Quantity  int64              `json:"quantity"`
-	SkuId     openapi_types.UUID `json:"sku_id"`
+	// Description A free line's text
+	Description *string `json:"description,omitempty"`
+
+	// LedgerAccountId The line's category: one of the shop's revenue accounts (left out: the sales account). 422 LINE_CATEGORY_NOT_REVENUE otherwise.
+	LedgerAccountId *openapi_types.UUID `json:"ledger_account_id,omitempty"`
+	ProductId       *openapi_types.UUID `json:"product_id,omitempty"`
+	Quantity        int64               `json:"quantity"`
+	SkuId           *openapi_types.UUID `json:"sku_id,omitempty"`
 
 	// UnitPriceMinorUnits The price offered for one unit, as shown on the quote (tax basis as the shop's prices).
 	UnitPriceMinorUnits int64 `json:"unit_price_minor_units"`
+
+	// VatCodeId A free line's sales VAT code; on a product line, another VAT code than the product's (left out: the product's).
+	VatCodeId *openapi_types.UUID `json:"vat_code_id,omitempty"`
 }
 
 // QuoteListResponse defines model for QuoteListResponse.
@@ -126,6 +483,92 @@ type QuoteResponse struct {
 	Data  *Quote      `json:"data,omitempty"`
 	Error interface{} `json:"error,omitempty"`
 }
+
+// QuoteSend defines model for QuoteSend.
+type QuoteSend struct {
+	CancelledAt *time.Time `json:"cancelled_at"`
+	CreatedAt   time.Time  `json:"created_at"`
+
+	// FailedAt When the email could not go out.
+	FailedAt *time.Time      `json:"failed_at"`
+	Id       string          `json:"id"`
+	Method   QuoteSendMethod `json:"method"`
+
+	// Online The email carries a link to answer the quote online.
+	Online *bool `json:"online,omitempty"`
+
+	// Recipients Kept only while a planned email waits.
+	Recipients   *[]string  `json:"recipients,omitempty"`
+	ScheduledFor *time.Time `json:"scheduled_for"`
+	SentAt       *time.Time `json:"sent_at"`
+
+	// State planned waits for its time; sending is going out now; unknown was taken for sending 15 minutes ago and never ended -- it may or may not have gone, and is never sent again by itself (check before sending again); failed did not go; sent; cancelled.
+	State QuoteSendState `json:"state"`
+
+	// Waiting A planned email nobody has taken
+	Waiting bool `json:"waiting"`
+}
+
+// QuoteSendMethod defines model for QuoteSend.Method.
+type QuoteSendMethod string
+
+// QuoteSendState planned waits for its time; sending is going out now; unknown was taken for sending 15 minutes ago and never ended -- it may or may not have gone, and is never sent again by itself (check before sending again); failed did not go; sent; cancelled.
+type QuoteSendState string
+
+// QuoteSendInput defines model for QuoteSendInput.
+type QuoteSendInput struct {
+	// Body Plain text; blank lines start a new paragraph.
+	Body *string `json:"body,omitempty"`
+
+	// IdempotencyKey One user action (a click, a bulk run) sends once: a repeat with the same key gets the first send back instead of a second email; the key used for something else is 409 DOCUMENT_SEND_KEY_REUSED. Printable characters without spaces.
+	IdempotencyKey *string              `json:"idempotency_key,omitempty"`
+	Method         QuoteSendInputMethod `json:"method"`
+
+	// Online Add a link where the customer accepts (with a signature) or declines the quote; by email only, when its workflow answers quotes online. Each such email makes a new link, replacing the last; a planned one makes it when it goes out.
+	Online *bool `json:"online,omitempty"`
+
+	// Recipients For email, one or more plain addresses.
+	Recipients *[]string `json:"recipients,omitempty"`
+
+	// ScheduledFor Send the email then instead of now (within a year).
+	ScheduledFor *time.Time `json:"scheduled_for,omitempty"`
+	Subject      *string    `json:"subject,omitempty"`
+}
+
+// QuoteSendInputMethod defines model for QuoteSendInput.Method.
+type QuoteSendInputMethod string
+
+// QuoteSendListResponse defines model for QuoteSendListResponse.
+type QuoteSendListResponse struct {
+	Data  *[]QuoteSend `json:"data,omitempty"`
+	Error interface{}  `json:"error,omitempty"`
+}
+
+// QuoteSendResponse defines model for QuoteSendResponse.
+type QuoteSendResponse struct {
+	Data  *QuoteSend  `json:"data,omitempty"`
+	Error interface{} `json:"error,omitempty"`
+}
+
+// QuoteShopSignatureInput defines model for QuoteShopSignatureInput.
+type QuoteShopSignatureInput struct {
+	Name string `json:"name"`
+
+	// Signature The drawing, as a data:image/png;base64 URL.
+	Signature string `json:"signature"`
+}
+
+// QuoteSigner defines model for QuoteSigner.
+type QuoteSigner struct {
+	Email     *string   `json:"email,omitempty"`
+	Ip        *string   `json:"ip,omitempty"`
+	Name      string    `json:"name"`
+	SignedAt  time.Time `json:"signed_at"`
+	UserAgent *string   `json:"user_agent,omitempty"`
+}
+
+// QuoteStatus Where a quote stands, read from it and never stored: accepted or rejected once the customer answered online; expired once its offer (valid_until) or its unanswered link ran out; sent once it went to its customer.
+type QuoteStatus string
 
 // QuoteStockCheckLine defines model for QuoteStockCheckLine.
 type QuoteStockCheckLine struct {
@@ -156,13 +599,23 @@ type QuoteSummary struct {
 	DiscountBasisPoints int            `json:"discount_basis_points"`
 	Id                  string         `json:"id"`
 	LineCount           int            `json:"line_count"`
-	Name                string         `json:"name"`
-	Number              int64          `json:"number"`
 
-	// Reference Shown number, e.g. Q-0007.
-	Reference       string    `json:"reference"`
-	TotalMinorUnits int64     `json:"total_minor_units"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	// Number Null while the quote is a draft.
+	Number    *int64             `json:"number"`
+	QuoteDate openapi_types.Date `json:"quote_date"`
+
+	// Reference Shown number, e.g. Q-0007; null for a draft.
+	Reference     *string `json:"reference"`
+	ReferenceText string  `json:"reference_text"`
+
+	// SentAt When the quote last went to its customer; null when never.
+	SentAt *time.Time `json:"sent_at"`
+
+	// Status Where a quote stands, read from it and never stored: accepted or rejected once the customer answered online; expired once its offer (valid_until) or its unanswered link ran out; sent once it went to its customer.
+	Status          QuoteStatus         `json:"status"`
+	TotalMinorUnits int64               `json:"total_minor_units"`
+	UpdatedAt       time.Time           `json:"updated_at"`
+	ValidUntil      *openapi_types.Date `json:"valid_until"`
 }
 
 // Id defines model for id.
@@ -176,8 +629,24 @@ type ListQuotesParams struct {
 	Page    *int `form:"page,omitempty" json:"page,omitempty"`
 	PerPage *int `form:"per_page,omitempty" json:"per_page,omitempty"`
 
-	// Search Matches the name, or the number (Q-0007 or 7).
+	// Search Matches the reference text, the customer, or the number (Q-0007 or 7).
 	Search *string `form:"search,omitempty" json:"search,omitempty"`
+
+	// Drafts true lists only drafts, false only final quotes; omitted lists both.
+	Drafts *bool `form:"drafts,omitempty" json:"drafts,omitempty"`
+
+	// Status Lists only the quotes standing at this status today.
+	Status *QuoteStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// GetQuoteEmailParams defines parameters for GetQuoteEmail.
+type GetQuoteEmailParams struct {
+	Online *bool `form:"online,omitempty" json:"online,omitempty"`
+}
+
+// SetQuoteSenderIdentityJSONBody defines parameters for SetQuoteSenderIdentity.
+type SetQuoteSenderIdentityJSONBody struct {
+	SenderIdentityId *openapi_types.UUID `json:"sender_identity_id"`
 }
 
 // CheckQuoteStockParams defines parameters for CheckQuoteStock.
@@ -188,32 +657,101 @@ type CheckQuoteStockParams struct {
 // CreateQuoteJSONRequestBody defines body for CreateQuote for application/json ContentType.
 type CreateQuoteJSONRequestBody = QuoteInput
 
+// BulkDeleteQuotesJSONRequestBody defines body for BulkDeleteQuotes for application/json ContentType.
+type BulkDeleteQuotesJSONRequestBody = QuoteBulkInput
+
+// BulkFinaliseQuotesJSONRequestBody defines body for BulkFinaliseQuotes for application/json ContentType.
+type BulkFinaliseQuotesJSONRequestBody = QuoteBulkInput
+
+// BulkMarkQuotesSentJSONRequestBody defines body for BulkMarkQuotesSent for application/json ContentType.
+type BulkMarkQuotesSentJSONRequestBody = QuoteBulkInput
+
+// BulkQuotePdfsJSONRequestBody defines body for BulkQuotePdfs for application/json ContentType.
+type BulkQuotePdfsJSONRequestBody = QuoteBulkInput
+
+// BulkSendQuotesJSONRequestBody defines body for BulkSendQuotes for application/json ContentType.
+type BulkSendQuotesJSONRequestBody = QuoteBulkInput
+
 // UpdateQuoteJSONRequestBody defines body for UpdateQuote for application/json ContentType.
-type UpdateQuoteJSONRequestBody = QuoteInput
+type UpdateQuoteJSONRequestBody = QuoteInputReplace
 
 // ConvertQuoteToSalesOrderJSONRequestBody defines body for ConvertQuoteToSalesOrder for application/json ContentType.
 type ConvertQuoteToSalesOrderJSONRequestBody = ConvertQuoteRequest
+
+// SendQuoteJSONRequestBody defines body for SendQuote for application/json ContentType.
+type SendQuoteJSONRequestBody = QuoteSendInput
+
+// SetQuoteSenderIdentityJSONRequestBody defines body for SetQuoteSenderIdentity for application/json ContentType.
+type SetQuoteSenderIdentityJSONRequestBody SetQuoteSenderIdentityJSONBody
+
+// SignQuoteAsShopJSONRequestBody defines body for SignQuoteAsShop for application/json ContentType.
+type SignQuoteAsShopJSONRequestBody = QuoteShopSignatureInput
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// ListQuotes Saved quotes, most recently saved first
 	// (GET /quotes)
 	ListQuotes(c *gin.Context, params ListQuotesParams)
-	// CreateQuote Save a new quote
+	// CreateQuote Save a new quote, as a draft
 	// (POST /quotes)
 	CreateQuote(c *gin.Context)
+	// BulkDeleteQuotes Delete the selected drafts
+	// (POST /quotes/bulk/delete)
+	BulkDeleteQuotes(c *gin.Context)
+	// BulkFinaliseQuotes Make the selected drafts final
+	// (POST /quotes/bulk/finalise)
+	BulkFinaliseQuotes(c *gin.Context)
+	// BulkMarkQuotesSent Record the selected quotes as sent by the shop itself
+	// (POST /quotes/bulk/mark-sent)
+	BulkMarkQuotesSent(c *gin.Context)
+	// BulkQuotePdfs The selected quotes' PDFs in one zip file
+	// (POST /quotes/bulk/pdf)
+	BulkQuotePdfs(c *gin.Context)
+	// BulkSendQuotes Email the selected quotes to their customers
+	// (POST /quotes/bulk/send)
+	BulkSendQuotes(c *gin.Context)
 	// DeleteQuote Delete a quote (its number is not reused)
 	// (DELETE /quotes/{id})
 	DeleteQuote(c *gin.Context, id Id)
 	// GetQuote One saved quote with its lines
 	// (GET /quotes/{id})
 	GetQuote(c *gin.Context, id Id)
-	// UpdateQuote Save over a quote -- name, discount and every line are replaced
+	// UpdateQuote Save over a quote -- its details, discount and every line are replaced
 	// (PUT /quotes/{id})
 	UpdateQuote(c *gin.Context, id Id)
+	// GetQuoteAnswering Where the quote stands online -- its link, the shop's signature and the customer's answer
+	// (GET /quotes/{id}/answering)
+	GetQuoteAnswering(c *gin.Context, id Id)
+	// GetQuoteEmail The email the quote is sent with unless changed
+	// (GET /quotes/{id}/email)
+	GetQuoteEmail(c *gin.Context, id Id, params GetQuoteEmailParams)
+	// FinaliseQuote Make a draft quote final -- it takes the shop's next number
+	// (POST /quotes/{id}/finalise)
+	FinaliseQuote(c *gin.Context, id Id)
+	// PreviewQuoteOnline The quote as its customer sees it online (the page its link opens), for the shop
+	// (GET /quotes/{id}/online-view)
+	PreviewQuoteOnline(c *gin.Context, id Id)
+	// GetQuotePdf The quote as a PDF, in its layout and the customer's language
+	// (GET /quotes/{id}/pdf)
+	GetQuotePdf(c *gin.Context, id Id)
 	// ConvertQuoteToSalesOrder Create a processing sales order from the quote
 	// (POST /quotes/{id}/sales-orders)
 	ConvertQuoteToSalesOrder(c *gin.Context, id Id)
+	// SendQuote Send a final quote, now or later, or mark it as sent
+	// (POST /quotes/{id}/send)
+	SendQuote(c *gin.Context, id Id)
+	// SetQuoteSenderIdentity Pick the sender identity a draft quote goes out as; making it final fixes it
+	// (PUT /quotes/{id}/sender-identity)
+	SetQuoteSenderIdentity(c *gin.Context, id Id)
+	// ListQuoteSends How the quote was (or will be) sent, oldest first
+	// (GET /quotes/{id}/sends)
+	ListQuoteSends(c *gin.Context, id Id)
+	// CancelQuoteSend Cancel a planned email before it goes out
+	// (DELETE /quotes/{id}/sends/{sendId})
+	CancelQuoteSend(c *gin.Context, id Id, sendId string)
+	// SignQuoteAsShop Sign a final quote for the shop before sending it
+	// (POST /quotes/{id}/shop-signature)
+	SignQuoteAsShop(c *gin.Context, id Id)
 	// CheckQuoteStock Which quote lines a warehouse can't fully cover right now
 	// (GET /quotes/{id}/stock-check)
 	CheckQuoteStock(c *gin.Context, id Id, params CheckQuoteStockParams)
@@ -261,6 +799,22 @@ func (siw *ServerInterfaceWrapper) ListQuotes(c *gin.Context) {
 		return
 	}
 
+	// ------------- Optional query parameter "drafts" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "drafts", c.Request.URL.Query(), &params.Drafts, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter drafts: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", c.Request.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter status: %w", err), http.StatusBadRequest)
+		return
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -282,6 +836,71 @@ func (siw *ServerInterfaceWrapper) CreateQuote(c *gin.Context) {
 	}
 
 	siw.Handler.CreateQuote(c)
+}
+
+// BulkDeleteQuotes operation middleware
+func (siw *ServerInterfaceWrapper) BulkDeleteQuotes(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.BulkDeleteQuotes(c)
+}
+
+// BulkFinaliseQuotes operation middleware
+func (siw *ServerInterfaceWrapper) BulkFinaliseQuotes(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.BulkFinaliseQuotes(c)
+}
+
+// BulkMarkQuotesSent operation middleware
+func (siw *ServerInterfaceWrapper) BulkMarkQuotesSent(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.BulkMarkQuotesSent(c)
+}
+
+// BulkQuotePdfs operation middleware
+func (siw *ServerInterfaceWrapper) BulkQuotePdfs(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.BulkQuotePdfs(c)
+}
+
+// BulkSendQuotes operation middleware
+func (siw *ServerInterfaceWrapper) BulkSendQuotes(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.BulkSendQuotes(c)
 }
 
 // DeleteQuote operation middleware
@@ -359,6 +978,142 @@ func (siw *ServerInterfaceWrapper) UpdateQuote(c *gin.Context) {
 	siw.Handler.UpdateQuote(c, id)
 }
 
+// GetQuoteAnswering operation middleware
+func (siw *ServerInterfaceWrapper) GetQuoteAnswering(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetQuoteAnswering(c, id)
+}
+
+// GetQuoteEmail operation middleware
+func (siw *ServerInterfaceWrapper) GetQuoteEmail(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetQuoteEmailParams
+
+	// ------------- Optional query parameter "online" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "online", c.Request.URL.Query(), &params.Online, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter online: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetQuoteEmail(c, id, params)
+}
+
+// FinaliseQuote operation middleware
+func (siw *ServerInterfaceWrapper) FinaliseQuote(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.FinaliseQuote(c, id)
+}
+
+// PreviewQuoteOnline operation middleware
+func (siw *ServerInterfaceWrapper) PreviewQuoteOnline(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PreviewQuoteOnline(c, id)
+}
+
+// GetQuotePdf operation middleware
+func (siw *ServerInterfaceWrapper) GetQuotePdf(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetQuotePdf(c, id)
+}
+
 // ConvertQuoteToSalesOrder operation middleware
 func (siw *ServerInterfaceWrapper) ConvertQuoteToSalesOrder(c *gin.Context) {
 
@@ -382,6 +1137,140 @@ func (siw *ServerInterfaceWrapper) ConvertQuoteToSalesOrder(c *gin.Context) {
 	}
 
 	siw.Handler.ConvertQuoteToSalesOrder(c, id)
+}
+
+// SendQuote operation middleware
+func (siw *ServerInterfaceWrapper) SendQuote(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SendQuote(c, id)
+}
+
+// SetQuoteSenderIdentity operation middleware
+func (siw *ServerInterfaceWrapper) SetQuoteSenderIdentity(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SetQuoteSenderIdentity(c, id)
+}
+
+// ListQuoteSends operation middleware
+func (siw *ServerInterfaceWrapper) ListQuoteSends(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListQuoteSends(c, id)
+}
+
+// CancelQuoteSend operation middleware
+func (siw *ServerInterfaceWrapper) CancelQuoteSend(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "sendId" -------------
+	var sendId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sendId", c.Param("sendId"), &sendId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter sendId: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CancelQuoteSend(c, id, sendId)
+}
+
+// SignQuoteAsShop operation middleware
+func (siw *ServerInterfaceWrapper) SignQuoteAsShop(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SignQuoteAsShop(c, id)
 }
 
 // CheckQuoteStock operation middleware
@@ -449,9 +1338,24 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 
 	router.GET(options.BaseURL+"/quotes", wrapper.ListQuotes)
 	router.POST(options.BaseURL+"/quotes", wrapper.CreateQuote)
+	router.POST(options.BaseURL+"/quotes/bulk/send", wrapper.BulkSendQuotes)
+	router.POST(options.BaseURL+"/quotes/bulk/mark-sent", wrapper.BulkMarkQuotesSent)
+	router.POST(options.BaseURL+"/quotes/bulk/finalise", wrapper.BulkFinaliseQuotes)
+	router.POST(options.BaseURL+"/quotes/bulk/delete", wrapper.BulkDeleteQuotes)
+	router.POST(options.BaseURL+"/quotes/bulk/pdf", wrapper.BulkQuotePdfs)
 	router.DELETE(options.BaseURL+"/quotes/:id", wrapper.DeleteQuote)
 	router.GET(options.BaseURL+"/quotes/:id", wrapper.GetQuote)
 	router.PUT(options.BaseURL+"/quotes/:id", wrapper.UpdateQuote)
+	router.POST(options.BaseURL+"/quotes/:id/finalise", wrapper.FinaliseQuote)
+	router.PUT(options.BaseURL+"/quotes/:id/sender-identity", wrapper.SetQuoteSenderIdentity)
+	router.GET(options.BaseURL+"/quotes/:id/pdf", wrapper.GetQuotePdf)
+	router.POST(options.BaseURL+"/quotes/:id/send", wrapper.SendQuote)
+	router.GET(options.BaseURL+"/quotes/:id/sends", wrapper.ListQuoteSends)
+	router.DELETE(options.BaseURL+"/quotes/:id/sends/:sendId", wrapper.CancelQuoteSend)
+	router.GET(options.BaseURL+"/quotes/:id/email", wrapper.GetQuoteEmail)
+	router.GET(options.BaseURL+"/quotes/:id/answering", wrapper.GetQuoteAnswering)
+	router.GET(options.BaseURL+"/quotes/:id/online-view", wrapper.PreviewQuoteOnline)
+	router.POST(options.BaseURL+"/quotes/:id/shop-signature", wrapper.SignQuoteAsShop)
 	router.GET(options.BaseURL+"/quotes/:id/stock-check", wrapper.CheckQuoteStock)
 	router.POST(options.BaseURL+"/quotes/:id/sales-orders", wrapper.ConvertQuoteToSalesOrder)
 }
@@ -461,45 +1365,110 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"/vr+fwEAAP//",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

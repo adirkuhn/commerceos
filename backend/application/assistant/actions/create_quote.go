@@ -46,13 +46,6 @@ var _ appassistant.ProposalAction = (*CreateQuoteAction)(nil)
 func (a *CreateQuoteAction) Kind() assistant.ProposalKind { return assistant.KindCreateQuote }
 
 func (a *CreateQuoteAction) Tool() assistant.ToolDefinition {
-	line := object(map[string]any{
-		"product_id": str("The product's id (from search or get_product)."),
-		"sku_id":     str("The SKU's id (from get_product)."),
-		"quantity":   map[string]any{"type": "integer", "minimum": 1, "description": "How many units."},
-		"unit_price_minor_units": map[string]any{"type": "integer", "minimum": 0,
-			"description": "Only when the user stated a price per unit, in cents. Leave out to use the shop's price with the discount."},
-	}, "product_id", "sku_id", "quantity")
 	return assistant.ToolDefinition{
 		Name: "propose_quote",
 		Description: "Propose a new B2B quote for the user to confirm. Look the products up first (search, get_product) " +
@@ -62,7 +55,7 @@ func (a *CreateQuoteAction) Tool() assistant.ToolDefinition {
 			"name":             str("What the quote is called, usually the customer's or the request's name."),
 			"customer_id":      str("The customer's id, when the quote is for a known customer."),
 			"discount_percent": map[string]any{"type": "number", "minimum": 0, "maximum": 100, "description": "Discount off the shop's prices, in percent."},
-			"lines":            map[string]any{"type": "array", "minItems": 1, "maxItems": maxQuoteLines, "items": line},
+			"lines":            map[string]any{"type": "array", "minItems": 1, "maxItems": maxQuoteLines, "items": lineSchema()},
 		}, "name", "lines"),
 	}
 }
@@ -87,6 +80,7 @@ type quotePayload struct {
 	Name                string             `json:"name"`
 	DiscountBasisPoints int                `json:"discount_basis_points"`
 	CurrencyCode        string             `json:"currency_code"`
+	PricesIncludeTax    bool               `json:"prices_include_tax"`
 	Lines               []quotePayloadLine `json:"lines"`
 }
 
@@ -135,41 +129,16 @@ func (a *CreateQuoteAction) Prepare(ctx context.Context, args json.RawMessage) (
 	}
 	bp := discountBasisPoints(in.DiscountPercent)
 
-	priced, err := a.prices.Execute(ctx, apppms.ListPriceListInput{Page: 1, PerPage: maxQuoteLines, ProductIDs: productIDs(in.Lines)})
+	lines, currency, inclTax, err := priceLines(ctx, a.prices, in.Lines, bp)
 	if err != nil {
-		return nil, nil, fmt.Errorf("load prices: %w", err)
+		return nil, nil, err
 	}
-	rows := make(map[string]apppms.PriceListRow, len(priced.Rows))
-	for _, r := range priced.Rows {
-		rows[r.SKUID] = r
-	}
-
-	payload := quotePayload{Name: in.Name, DiscountBasisPoints: bp}
-	preview := quotePreview{Name: in.Name, DiscountBasisPoints: bp, PricesIncludeTax: priced.PricesIncludeTax}
-	for i, l := range in.Lines {
-		row, ok := rows[l.SKUID]
-		if !ok || row.ProductID != l.ProductID {
-			return nil, nil, fmt.Errorf("line %d: sku %s is not an active SKU of product %s -- check it with get_product", i+1, l.SKUID, l.ProductID)
-		}
-		if payload.CurrencyCode == "" {
-			payload.CurrencyCode = row.CurrencyCode
-		} else if row.CurrencyCode != payload.CurrencyCode {
-			return nil, nil, fmt.Errorf("line %d: priced in %s while earlier lines are in %s -- a quote has one currency", i+1, row.CurrencyCode, payload.CurrencyCode)
-		}
-		list := row.PriceMinorUnits
-		if row.SalePriceMinorUnits != nil {
-			list = *row.SalePriceMinorUnits
-		}
-		unit := applyDiscount(list, bp)
-		if l.UnitPriceMinorUnits != nil {
-			unit = *l.UnitPriceMinorUnits
-		}
-		payload.Lines = append(payload.Lines, quotePayloadLine{ProductID: l.ProductID, SKUID: l.SKUID, Quantity: l.Quantity, UnitPriceMinorUnits: unit})
-		preview.Lines = append(preview.Lines, quoteLinePreview{
-			ProductID: l.ProductID, SKUID: l.SKUID, ProductName: row.ProductName, VariantName: row.VariantName, SKUCode: row.SKUCode,
-			Quantity: l.Quantity, ListPriceMinorUnits: list, UnitPriceMinorUnits: unit, LineTotalMinorUnits: unit * l.Quantity,
-		})
-		preview.TotalMinorUnits += unit * l.Quantity
+	payload := quotePayload{Name: in.Name, DiscountBasisPoints: bp, PricesIncludeTax: inclTax, CurrencyCode: currency}
+	preview := quotePreview{Name: in.Name, DiscountBasisPoints: bp, PricesIncludeTax: inclTax}
+	for _, l := range lines {
+		payload.Lines = append(payload.Lines, quotePayloadLine{ProductID: l.ProductID, SKUID: l.SKUID, Quantity: l.Quantity, UnitPriceMinorUnits: l.Unit})
+		preview.Lines = append(preview.Lines, l.preview())
+		preview.TotalMinorUnits += l.Unit * l.Quantity
 	}
 	preview.CurrencyCode = payload.CurrencyCode
 
@@ -201,28 +170,10 @@ func (a *CreateQuoteAction) Prepare(ctx context.Context, args json.RawMessage) (
 }
 
 func checkQuoteArgs(in quoteArgs) error {
-	switch {
-	case in.Name == "":
+	if in.Name == "" {
 		return fmt.Errorf("%w: name is required", ErrInvalidArguments)
-	case len(in.Lines) == 0:
-		return fmt.Errorf("%w: at least one line is required", ErrInvalidArguments)
-	case len(in.Lines) > maxQuoteLines:
-		return fmt.Errorf("%w: at most %d lines", ErrInvalidArguments, maxQuoteLines)
-	case in.DiscountPercent < 0 || in.DiscountPercent > 100:
-		return fmt.Errorf("%w: discount_percent must be between 0 and 100", ErrInvalidArguments)
 	}
-	for i, l := range in.Lines {
-		if l.ProductID == "" || l.SKUID == "" {
-			return fmt.Errorf("%w: line %d needs product_id and sku_id", ErrInvalidArguments, i+1)
-		}
-		if l.Quantity < 1 {
-			return fmt.Errorf("%w: line %d quantity must be at least 1", ErrInvalidArguments, i+1)
-		}
-		if l.UnitPriceMinorUnits != nil && *l.UnitPriceMinorUnits < 0 {
-			return fmt.Errorf("%w: line %d price can't be negative", ErrInvalidArguments, i+1)
-		}
-	}
-	return nil
+	return checkLines(in.Lines, in.DiscountPercent)
 }
 
 func productIDs(lines []quoteLineArgs) []string {
@@ -238,7 +189,7 @@ func productIDs(lines []quoteLineArgs) []string {
 }
 
 func (p quotePayload) input() quotes.Input {
-	in := quotes.Input{CustomerID: p.CustomerID, Name: p.Name, DiscountBasisPoints: p.DiscountBasisPoints, CurrencyCode: p.CurrencyCode}
+	in := quotes.Input{CustomerID: p.CustomerID, ReferenceText: p.Name, DiscountBasisPoints: p.DiscountBasisPoints, CurrencyCode: p.CurrencyCode, PricesIncludeTax: p.PricesIncludeTax}
 	for _, l := range p.Lines {
 		in.Lines = append(in.Lines, quotes.Line{ProductID: l.ProductID, SKUID: l.SKUID, Quantity: l.Quantity, UnitPriceMinorUnits: l.UnitPriceMinorUnits})
 	}

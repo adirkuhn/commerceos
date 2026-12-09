@@ -55,7 +55,23 @@
       "title": "Shipping address"
     },
     "sameAsBilling": "Same as billing",
-    "shipsToBilling": "Goods go to the billing address."
+    "shipsToBilling": "Goods go to the billing address.",
+    "invoicing": {
+      "title": "Invoicing",
+      "attention": "Attention of",
+      "reminderEmail": "Reminder email",
+      "sameAsBillingEmail": "Same as the billing email",
+      "iban": "Customer IBAN",
+      "paymentTerm": "Payment term (days)",
+      "shopDefault": "Shop default",
+      "language": "Document language",
+      "languages": {
+        "shopLanguage": "Shop language",
+        "english": "English",
+        "dutch": "Dutch",
+        "portuguese": "Portuguese"
+      }
+    }
   },
   "errors": {
     "unknown": "Unknown error"

@@ -9,9 +9,6 @@ import type { TenantSettings } from '../types'
 
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 'tok' }) }))
 vi.mock('../api', () => ({ getTenantSettings: vi.fn(), updateTenantSettings: vi.fn() }))
-vi.mock('../../fx/hooks/useExchangeRates', () => ({
-  useExchangeRates: () => ({ rates: [], loading: false, error: '', upsert: vi.fn(), remove: vi.fn() }),
-}))
 import * as api from '../api'
 
 const settings = { tenant_id: 't', default_currency: 'EUR', timezone: 'Europe/Amsterdam', date_format: 'DD/MM/YYYY', language: 'nl',

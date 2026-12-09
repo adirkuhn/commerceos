@@ -1,0 +1,61 @@
+package events
+
+// Sales invoices (backend/application/invoices). Who is billed is personal
+// data and never part of these events.
+var (
+	InvoiceCreated = defineAction("invoices.invoice.created",
+		"A draft sales invoice or credit note was made. data: sales_order_id (empty when not from an order), customer_id, credits_invoice_id (empty unless a credit note), line_count.")
+	InvoiceUpdated = defineAction("invoices.invoice.updated",
+		"A draft sales invoice was saved (changes: customer_id, reference, currency, prices_include_tax, language, layout_id, payment_term_days, line_count, sender_identity_id).")
+	InvoiceIssued = defineAction("invoices.invoice.issued",
+		"A draft was issued: numbered, dated and fixed. data: number, gross_minor_units, currency.")
+	InvoiceDeleted = defineAction("invoices.invoice.deleted",
+		"A draft sales invoice was deleted.")
+	InvoicePaymentRecorded = defineAction("invoices.payment.recorded",
+		"A payment (negative for a refund) was recorded on an issued invoice; entity_id is the payment. data: invoice_id, amount_minor_units, currency, paid_on, balance_minor_units (left to pay after it).")
+	InvoicePaymentDeleted = defineAction("invoices.payment.deleted",
+		"A payment recorded by mistake was removed; entity_id is the payment. data: invoice_id, amount_minor_units, balance_minor_units (left to pay after it); bank_transaction_id when it was paid from the bank.")
+	InvoiceSent = defineAction("invoices.invoice.sent",
+		"An issued invoice or credit note was sent: emailed with its PDF (to whom is not recorded), or marked as sent by the shop. data: number, method (email, manual), attach_ubl, planned (it waited for its time).")
+	InvoiceSendScheduled = defineAction("invoices.invoice.send_scheduled",
+		"An invoice's email was planned for later (to whom is not recorded). data: number, attach_ubl.")
+	InvoiceSendCancelled = defineAction("invoices.invoice.send_cancelled",
+		"A planned email of an invoice was cancelled before it went out. data: number.")
+	InvoiceReminderSent = defineAction("invoices.reminder.sent",
+		"A payment reminder for an overdue invoice was emailed with its PDF (to whom is not recorded). data: invoice_number, reminder (1 for the first), manual (sent by hand, not by its workflow's schedule).")
+)
+
+// InvoiceExchangeRateSet: a rate typed in (or cleared) on a draft in
+// another currency than the shop's.
+var InvoiceExchangeRateSet = defineAction("invoices.invoice.exchange_rate_set",
+	"An exchange rate was typed in on a draft invoice in another currency than the shop's, or cleared to take the rate of its issue date. data: currency, typed_in.")
+
+// InvoiceLayoutChanged: the layout an invoice prints in, which may change
+// after it is issued (it changes nothing but its look).
+var InvoiceLayoutChanged = defineAction("invoices.invoice.layout_changed",
+	"The layout an invoice or credit note prints in was changed (changes: layout_id).")
+
+// Recurring invoices (application/invoices/recurring.go). Who is billed is
+// personal data and never part of these events.
+var (
+	RecurringInvoiceCreated = defineAction("invoices.recurring_invoice.created",
+		"A recurring invoice was set up. data: customer_id, every, unit, start_date, auto_send.")
+	RecurringInvoiceUpdated = defineAction("invoices.recurring_invoice.updated",
+		"A recurring invoice was changed, paused or resumed (changes: customer_id, every, unit, next_date, auto_send, line_count, active).")
+	RecurringInvoiceDeleted = defineAction("invoices.recurring_invoice.deleted",
+		"A recurring invoice was stopped for good; the invoices it made stay.")
+)
+
+// External invoices (application/invoices/external.go): made outside the
+// shop and recorded here. Who is billed is personal data and never part of
+// these events; nor is the original's name.
+var (
+	InvoiceExternalRecorded = defineAction("invoices.external_invoice.recorded",
+		"An invoice made elsewhere was recorded (issued at once). data: number, gross_minor_units, currency, has_file.")
+	InvoiceExternalUpdated = defineAction("invoices.external_invoice.updated",
+		"An external invoice was changed before any payment (changes: number, issue_date, due_date, currency, line_count, has_file).")
+	InvoiceExternalDeleted = defineAction("invoices.external_invoice.deleted",
+		"An external invoice was deleted before any payment, with its original.")
+	InvoiceExternalOrderLinked = defineAction("invoices.external_invoice.order_linked",
+		"An external invoice was found to be an order's invoice (its reference names the order) and linked to it, so the order is not invoiced twice. data: sales_order_id.")
+)

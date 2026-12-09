@@ -13,6 +13,10 @@ var Types = []Type{
 	TypeBolNotForSale, TypeStockCloseToExpiry,
 	TypeChannelSyncFailing, TypeChannelSyncRecovered,
 	TypeDeadLettersWaiting, TypeDeadLettersStale,
+	TypeQuoteAccepted, TypeQuoteRejected, TypeQuoteOrderFailed,
+	TypeOrderRuleFailed,
+	TypeIncomingEmailFailing,
+	TypeBankConnectionFailing, TypeBankConsentExpiring,
 }
 
 // Text is a notification's title and message in one language.
@@ -205,6 +209,41 @@ var typeTexts = map[Type]map[locale.Locale]TypeText{
 		locale.Dutch: {Title: "Mislukte automatische acties wachten nog steeds",
 			Message:    "{{count}} events zijn al {{hours}} uur niet verwerkt. Neem contact op met support als dit blijft gebeuren.",
 			MessageOne: "1 event is al {{hours}} uur niet verwerkt. Neem contact op met support als dit blijft gebeuren."},
+	},
+	TypeQuoteAccepted: {
+		locale.English:    {Title: "Quote {{number}} accepted", Message: "The customer accepted the quote online and signed it."},
+		locale.Portuguese: {Title: "Orçamento {{number}} aceito", Message: "O cliente aceitou o orçamento online e o assinou."},
+		locale.Dutch:      {Title: "Offerte {{number}} geaccepteerd", Message: "De klant heeft de offerte online geaccepteerd en ondertekend."},
+	},
+	TypeQuoteRejected: {
+		locale.English:    {Title: "Quote {{number}} declined", Message: "The customer declined the quote online."},
+		locale.Portuguese: {Title: "Orçamento {{number}} recusado", Message: "O cliente recusou o orçamento online."},
+		locale.Dutch:      {Title: "Offerte {{number}} afgewezen", Message: "De klant heeft de offerte online afgewezen."},
+	},
+	TypeQuoteOrderFailed: {
+		locale.English:    {Title: "No order made of quote {{number}}", Message: "The quote was accepted, but its sales order could not be made: {{error}}"},
+		locale.Portuguese: {Title: "Nenhum pedido criado do orçamento {{number}}", Message: "O orçamento foi aceito, mas o pedido de venda não pôde ser criado: {{error}}"},
+		locale.Dutch:      {Title: "Geen order gemaakt van offerte {{number}}", Message: "De offerte is geaccepteerd, maar de verkooporder kon niet worden gemaakt: {{error}}"},
+	},
+	TypeOrderRuleFailed: {
+		locale.English:    {Title: "Invoice for order {{number}} not finished", Message: "Rule “{{rule}}” could not finish the invoice: {{error}}"},
+		locale.Portuguese: {Title: "Fatura do pedido {{number}} não concluída", Message: "A regra “{{rule}}” não conseguiu concluir a fatura: {{error}}"},
+		locale.Dutch:      {Title: "Factuur voor order {{number}} niet afgerond", Message: "Regel “{{rule}}” kon de factuur niet afronden: {{error}}"},
+	},
+	TypeIncomingEmailFailing: {
+		locale.English:    {Title: "Mailbox for documents not read", Message: "The mailbox for incoming documents could not be read. Its settings say why; it is tried again later."},
+		locale.Portuguese: {Title: "Caixa de e-mail de documentos não lida", Message: "Não foi possível ler a caixa de e-mail de documentos recebidos. As configurações dela mostram o motivo; uma nova tentativa será feita mais tarde."},
+		locale.Dutch:      {Title: "Mailbox voor documenten niet gelezen", Message: "De mailbox voor inkomende documenten kon niet worden gelezen. De instellingen ervan laten zien waarom; het wordt later opnieuw geprobeerd."},
+	},
+	TypeBankConnectionFailing: {
+		locale.English:    {Title: "Bank connection with {{bank}} not read", Message: "Transactions could not be fetched from {{bank}}. The connection says why; it is tried again later."},
+		locale.Portuguese: {Title: "Conexão bancária com {{bank}} não lida", Message: "Não foi possível buscar as transações de {{bank}}. A conexão mostra o motivo; uma nova tentativa será feita mais tarde."},
+		locale.Dutch:      {Title: "Bankkoppeling met {{bank}} niet gelezen", Message: "Transacties van {{bank}} konden niet worden opgehaald. De koppeling laat zien waarom; het wordt later opnieuw geprobeerd."},
+	},
+	TypeBankConsentExpiring: {
+		locale.English:    {Title: "Bank connection with {{bank}} ends soon", Message: "The access {{bank}} gave ends on {{date}}. Connect again before then to keep fetching transactions."},
+		locale.Portuguese: {Title: "Conexão bancária com {{bank}} termina em breve", Message: "O acesso dado por {{bank}} termina em {{date}}. Conecte novamente antes disso para continuar buscando transações."},
+		locale.Dutch:      {Title: "Bankkoppeling met {{bank}} loopt binnenkort af", Message: "De toegang die {{bank}} gaf, loopt af op {{date}}. Koppel opnieuw voor die datum om transacties te blijven ophalen."},
 	},
 	TypeStockCloseToExpiry: {
 		locale.English: {Title: "Stock close to expiry", Message: "{{count}} products expire within {{window_days}} days",

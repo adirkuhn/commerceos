@@ -1,0 +1,62 @@
+{
+  "settings": {
+    "title": "Lookups",
+    "intro": "Check EU VAT numbers with VIES and find Dutch businesses in the KVK register, right from customer, supplier and company forms. A lookup only runs when someone clicks it, and sends only the number or name typed.",
+    "loadFailed": "Could not load the lookup settings.",
+    "failed": "Could not change the lookup settings.",
+    "saved": "Lookup settings saved.",
+    "viesTitle": "VAT number check (VIES)",
+    "viesEnabled": "Check VAT numbers with VIES",
+    "viesHelp": "Shows a Check link next to VAT numbers. The answer is kept per number, and the EU sales listing shows which customers were checked. VIES is the European Commission's free service; no key needed.",
+    "kvkTitle": "KVK register",
+    "kvkEnabled": "Find businesses in the KVK register",
+    "kvkHelp": "Shows Find in KVK on customer, supplier and company forms to fill in the name, KVK number and address. Needs your own KVK API key; nothing found is kept unless you save the form.",
+    "environment": "KVK environment",
+    "production": "Production (the real register)",
+    "test": "Test (KVK's made-up businesses)",
+    "keyTitle": "KVK API key",
+    "keyIntro": "Request an API key from KVK for the Zoeken and Basisprofiel APIs and paste it here. It is stored encrypted and never shown again.",
+    "noKey": "No key yet.",
+    "keySetAt": "Key added on {{date}}.",
+    "fingerprint": "Fingerprint {{fingerprint}}",
+    "apiKey": "API key",
+    "replaceKey": "Replace the key",
+    "saveKey": "Save key",
+    "keySaved": "KVK API key saved.",
+    "testKey": "Test key",
+    "testing": "Testing…",
+    "keyWorks": "KVK accepted the key.",
+    "removeKey": "Remove key",
+    "removeKeyConfirm": "Remove the KVK API key?",
+    "removeKeyText": "KVK lookups stop working until a key is added again.",
+    "keyRemoved": "KVK API key removed."
+  },
+  "vat": {
+    "check": "Check with VIES",
+    "checking": "Checking…",
+    "valid": "Valid VAT number (checked {{date}})",
+    "invalid": "Not a valid VAT number (checked {{date}})",
+    "failed": "Could not check the VAT number."
+  },
+  "kvk": {
+    "find": "Find in KVK",
+    "title": "Find in the KVK register",
+    "intro": "Search by KVK number or name, then pick the business to fill in its details.",
+    "query": "KVK number or name",
+    "placeholder": "KVK number or name",
+    "search": "Search",
+    "results": "Businesses found",
+    "none": "No business found.",
+    "number": "KVK {{number}}",
+    "main": "main establishment",
+    "loading": "Loading details",
+    "failed": "Could not search the KVK register.",
+    "close": "Close"
+  },
+  "icp": {
+    "checked": "VIES: valid",
+    "invalid": "VIES: not valid",
+    "unchecked": "Not checked with VIES",
+    "checkedOn": "Checked {{date}}"
+  }
+}

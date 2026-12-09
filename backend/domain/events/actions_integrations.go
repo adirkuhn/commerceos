@@ -24,12 +24,20 @@ var (
 		"An AI connection was removed from the tenant's list. data: provider.")
 	AIConnectionsReordered = defineAction("integrations.ai_connection.reordered",
 		"The order AI features try the tenant's AI connections in changed. entity_id is the tenant. data: order (connection ids, first tried first).")
-	MoneybirdSettingsUpdated = defineAction("integrations.moneybird_settings.updated",
-		"A Moneybird connection's settings changed (changes: administration_id, default_ledger_account_id, auto_sync, tax_rates, payment_methods, guest_contact_id). entity_id is the connection.")
-	MoneybirdDocumentSynced = defineAction("integrations.moneybird_document.synced",
-		"A quote (as an estimate) or sales order (as an external sales invoice) was booked in Moneybird. entity_id is the quote/order. data: source_type, moneybird_id, reference, payment_registered.")
-	MoneybirdDocumentDeleted = defineAction("integrations.moneybird_document.deleted",
-		"A quote's estimate or an order's invoice was deleted from Moneybird and unlinked, so it can be sent again. entity_id is the quote/order. data: source_type, moneybird_id, reference.")
-	MoneybirdDocumentSyncFailed = defineAction("integrations.moneybird_document.sync_failed",
-		"Booking a quote or sales order in Moneybird failed. entity_id is the quote/order. data: source_type, moneybird_id (when the document itself was created), reference, error.")
+	MoneybirdImportStarted = defineAction("integrations.moneybird_import.started",
+		"The owner started importing a Moneybird administration. entity_id is the import. data: steps. Never the token, the administration's name or any of its records.")
+	MoneybirdImportResumed = defineAction("integrations.moneybird_import.resumed",
+		"A stopped or failed Moneybird import goes on where it was. entity_id is the import. data: state, step, records, problems (counts).")
+	MoneybirdImportCancelled = defineAction("integrations.moneybird_import.cancelled",
+		"The owner stopped a Moneybird import; its token is forgotten. entity_id is the import. data: state, step, records, problems (counts).")
+	MoneybirdImportFinished = defineAction("integrations.moneybird_import.finished",
+		"A Moneybird import went through every step; its own copy of the token is forgotten (a token saved in the settings stays). entity_id is the import. data: state, step, records, problems (counts).")
+	MoneybirdImportContactDecided = defineAction("integrations.moneybird_import.contact_decided",
+		"The owner decided a Moneybird contact held because only its company name matched a customer or supplier here: merged into that one or added new. entity_id is the Moneybird contact id. data: kind (customer|supplier), decision (merge|create). Never the contact's name or details.")
+	MoneybirdImportFailed = defineAction("integrations.moneybird_import.failed",
+		"A Moneybird import stopped after failing too often or its token was refused; the token is forgotten and it can be resumed. entity_id is the import. data: state, step, records, problems (counts).")
+	MoneybirdImportTokenSaved = defineAction("integrations.moneybird_import.token_saved",
+		"The shop's Moneybird API token was saved, encrypted, for imports to start or resume without pasting it again. entity_id is the tenant. No data: never the token.")
+	MoneybirdImportTokenRemoved = defineAction("integrations.moneybird_import.token_removed",
+		"The owner removed the saved Moneybird API token. entity_id is the tenant. No data.")
 )

@@ -17,6 +17,7 @@ import (
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	whatsappDomain "github.com/adirkuhn/commerceos/domain/whatsapp"
 	customerhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/customers"
+	"github.com/adirkuhn/commerceos/internal/patch"
 )
 
 func init() { gin.SetMode(gin.TestMode) }
@@ -61,7 +62,7 @@ func (s *stubUpdateCustomer) Execute(_ context.Context, in appcustomers.UpdateCu
 	if s.out != nil {
 		return s.out, nil
 	}
-	return &customersDomain.Customer{ID: in.ID, Email: in.Email}, nil
+	return &customersDomain.Customer{ID: in.ID, Email: in.Email.Value}, nil
 }
 
 type stubDeleteCustomer struct {
@@ -154,7 +155,31 @@ func TestUpdateCustomer_success(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Equal(t, "c1", update.gotInput.ID)
-	assert.Equal(t, "new@example.com", update.gotInput.Email)
+	assert.Equal(t, patch.Of("new@example.com"), update.gotInput.Email)
+}
+
+// Only the properties the body names are changed; null unlinks the shop id.
+func TestUpdateCustomer_leftOutKeepsNullClears(t *testing.T) {
+	update := &stubUpdateCustomer{}
+	body := map[string]any{"customer_note": "front door", "woo_customer_id": nil}
+	w := doRequest(newTestRouter(&stubListCustomers{}, &stubCreateCustomer{}, update, &stubDeleteCustomer{}), "PATCH", "/api/v1/customers/c1", body)
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	in := update.gotInput
+	assert.Equal(t, patch.Of("front door"), in.CustomerNote)
+	assert.True(t, in.WooCustomerID.Set)
+	assert.Nil(t, in.WooCustomerID.Value)
+	for name, set := range map[string]bool{
+		"email": in.Email.Set, "first_name": in.FirstName.Set, "last_name": in.LastName.Set, "username": in.Username.Set,
+		"role": in.Role.Set, "billing": in.Billing.Set, "avatar_url": in.AvatarURL.Set,
+	} {
+		assert.False(t, set, name)
+	}
+	assert.Nil(t, in.Type)
+	assert.Nil(t, in.CompanyName)
+	assert.Nil(t, in.Shipping)
+	assert.Nil(t, in.ShipToBilling)
+	assert.Nil(t, in.Invoicing)
 }
 
 func TestUpdateCustomer_notFound(t *testing.T) {

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Plus, Search, Truck, Trash2, Edit3, ArrowLeft } from 'lucide-react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
@@ -7,11 +7,21 @@ import Pagination from '../components/common/Pagination'
 import { LIST_TOOLBAR, LIST_TOOLBAR_ACTION, LIST_TOOLBAR_INLINE, LIST_TOOLBAR_LEAD, LIST_TOOLBAR_ROW } from '../components/common/listToolbar'
 import { useSuppliers } from '../suppliers/hooks/useSuppliers'
 import type { Supplier, SupplierInput, SupplierStatus } from '../suppliers/types'
+import { SupplierDetailsFields } from '../suppliers/details/SupplierDetailsFields'
+import { CustomFieldsPanel } from '../customfields/CustomFieldsPanel'
+import { detailsOf } from '../suppliers/details/details'
 import { useQueryPage, useQueryString } from '../routing/useQueryState'
 import { useRoutedEditor, NEW_RECORD } from '../routing/useRoutedEditor'
 import { RecordLoading, RecordNotFound } from '../components/common/RecordStatus'
 import { useConfirm } from '../components/common/useConfirm'
 import { apiErrorText } from '../api/apiErrorText'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
+import { listLedgerAccounts } from '../bookkeeping/api'
+import type { LedgerAccount } from '../bookkeeping/types'
+import { useModules } from '../modules/ModulesProvider'
+
+// The accounts a supplier's documents may be booked to by default.
+const COST_TYPES = new Set(['expenses', 'cost_of_sales', 'fixed_assets'])
 
 const PAGE_SIZE = 20
 
@@ -135,7 +145,7 @@ export default function Suppliers() {
                   </div>
                 </td>
                 <td className="px-3 py-2.5 max-w-[280px]">
-                  <p className="font-medium text-ink truncate">{s.name}</p>
+                  <p className="font-medium text-ink truncate"><EntityHoverCard type="supplier" id={s.id}>{s.name}</EntityHoverCard></p>
                   {s.email && <p className="text-2xs text-ink-4 truncate">{s.email}</p>}
                 </td>
                 <td className="px-3 py-2.5 text-ink-3">{s.country || '—'}</td>
@@ -190,11 +200,26 @@ function SupplierEditPage({ supplier, onCreate, onUpdate, onClose }: SupplierEdi
   const [phone, setPhone] = useState(supplier?.phone ?? '')
   const [country, setCountry] = useState(supplier?.country ?? '')
   const [leadTimeDays, setLeadTimeDays] = useState(supplier?.lead_time_days != null ? String(supplier.lead_time_days) : '')
+  const [paymentTerm, setPaymentTerm] = useState(supplier?.payment_term_days != null ? String(supplier.payment_term_days) : '')
+  const [defaultCategory, setDefaultCategory] = useState(supplier?.default_ledger_account_id ?? '')
+  const [costAccounts, setCostAccounts] = useState<LedgerAccount[]>([])
+  const { token } = useAuth()
+  const { isOn } = useModules()
+  const financial = isOn('financial')
   const [status, setStatus] = useState<SupplierStatus>(supplier?.status ?? 'active')
   const [notes, setNotes] = useState(supplier?.notes ?? '')
+  const [details, setDetails] = useState(() => detailsOf(supplier))
   const [saving, setSaving] = useState(false)
   const { t } = useTranslation(['suppliers', 'common'])
   const [formError, setFormError] = useState('')
+
+  // Incoming documents (Financial) take a supplier's default category.
+  useEffect(() => {
+    if (!financial || !token) return
+    let live = true
+    listLedgerAccounts(token).then(l => { if (live) setCostAccounts(l.filter(a => COST_TYPES.has(a.type))) }).catch(() => {})
+    return () => { live = false }
+  }, [financial, token])
 
   // A deep link (Cmd+K search, direct URL, hard refresh) mounts this page
   // before useSuppliers' list fetch resolves, so the useState initializers
@@ -208,8 +233,11 @@ function SupplierEditPage({ supplier, onCreate, onUpdate, onClose }: SupplierEdi
     setPhone(supplier.phone ?? '')
     setCountry(supplier.country ?? '')
     setLeadTimeDays(supplier.lead_time_days != null ? String(supplier.lead_time_days) : '')
+    setPaymentTerm(supplier.payment_term_days != null ? String(supplier.payment_term_days) : '')
+    setDefaultCategory(supplier.default_ledger_account_id ?? '')
     setStatus(supplier.status ?? 'active')
     setNotes(supplier.notes ?? '')
+    setDetails(detailsOf(supplier))
     setHydrated(true)
   }
 
@@ -221,7 +249,9 @@ function SupplierEditPage({ supplier, onCreate, onUpdate, onClose }: SupplierEdi
       const input: SupplierInput = {
         name, email, phone, country,
         lead_time_days: leadTimeDays.trim() === '' ? null : parseInt(leadTimeDays, 10),
-        status, notes,
+        payment_term_days: paymentTerm.trim() === '' ? null : parseInt(paymentTerm, 10),
+        default_ledger_account_id: defaultCategory || null,
+        status, notes, details,
       }
       if (supplier) {
         await onUpdate(supplier.id, input)
@@ -326,6 +356,24 @@ function SupplierEditPage({ supplier, onCreate, onUpdate, onClose }: SupplierEdi
                     className={inputClass}
                   />
                 </div>
+                <div>
+                  <label htmlFor="supplier-payment-term" className={labelClass}>{t('paymentTerm')}</label>
+                  <input
+                    id="supplier-payment-term"
+                    type="number" min="0" max="365" value={paymentTerm} onChange={e => setPaymentTerm(e.target.value)}
+                    className={inputClass} title={t('paymentTermHint')}
+                  />
+                </div>
+                {financial && (
+                  <div>
+                    <label htmlFor="supplier-default-category" className={labelClass}>{t('defaultCategory')}</label>
+                    <select id="supplier-default-category" value={defaultCategory} onChange={e => setDefaultCategory(e.target.value)}
+                      className={inputClass} title={t('defaultCategoryHint')}>
+                      <option value="">{t('noDefaultCategory')}</option>
+                      {costAccounts.map(a => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+                    </select>
+                  </div>
+                )}
               </div>
               <div>
                 <label htmlFor="supplier-notes" className={labelClass}>{t('notes')}</label>
@@ -339,7 +387,9 @@ function SupplierEditPage({ supplier, onCreate, onUpdate, onClose }: SupplierEdi
                 <p className="text-xs text-danger bg-red-50 dark:bg-red-500/10 rounded-lg px-2 py-1.5">{formError}</p>
               )}
             </div>
+            <SupplierDetailsFields value={details} onChange={setDetails} />
           </form>
+          {supplier && <CustomFieldsPanel token={token ?? ''} entity="supplier" entityId={supplier.id} className="mt-6" />}
         </div>
       </div>
     </div>

@@ -18,6 +18,9 @@ async function request<T>(path: string, options: RequestInit, token: string): Pr
   return body.data as T
 }
 
-export function globalSearch(token: string, query: string): Promise<GlobalSearchResult> {
-  return request<GlobalSearchResult>(`${base()}?q=${encodeURIComponent(query)}`, { method: 'GET' }, token)
+// limit: how many of each kind (the API's default is 5, its maximum 50).
+export function globalSearch(token: string, query: string, limit?: number): Promise<GlobalSearchResult> {
+  const params = new URLSearchParams({ q: query })
+  if (limit !== undefined) params.set('limit', String(limit))
+  return request<GlobalSearchResult>(`${base()}?${params}`, { method: 'GET' }, token)
 }

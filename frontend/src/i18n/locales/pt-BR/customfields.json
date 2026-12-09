@@ -1,0 +1,74 @@
+{
+  "section": {
+    "subtitle": "Seus próprios campos extras em clientes, fornecedores e documentos. Campos arquivados somem de formulários e PDFs; o que foi preenchido fica.",
+    "readOnly": "Só proprietários e administradores alteram campos personalizados.",
+    "add": "Adicionar campo",
+    "loading": "Carregando campos personalizados…",
+    "loadFailed": "Não foi possível carregar os campos personalizados.",
+    "failed": "Não deu certo. Tente de novo.",
+    "empty": "Ainda não há campos em {{entity}}.",
+    "archived": "Arquivados",
+    "moveUp": "Mover {{name}} para cima",
+    "moveDown": "Mover {{name}} para baixo",
+    "edit": "Editar",
+    "archive": "Arquivar",
+    "restore": "Restaurar",
+    "required": "Obrigatório",
+    "onPdf": "No PDF"
+  },
+  "entities": {
+    "customer": "Clientes",
+    "supplier": "Fornecedores",
+    "quote": "Orçamentos",
+    "sales_order": "Pedidos de venda",
+    "invoice": "Faturas",
+    "incoming_document": "Documentos recebidos"
+  },
+  "types": {
+    "text": "Texto",
+    "long_text": "Texto longo",
+    "number": "Número",
+    "date": "Data",
+    "boolean": "Sim / não",
+    "select": "Escolha",
+    "url": "Endereço web",
+    "email": "E-mail"
+  },
+  "editor": {
+    "newTitle": "Novo campo em {{entity}}",
+    "editTitle": "Editar {{name}}",
+    "labels": "Nome",
+    "labelIn": "Nome em {{language}}",
+    "languages": {
+      "en": "inglês",
+      "nl": "holandês",
+      "pt-BR": "português"
+    },
+    "key": "Chave",
+    "keyHint": "Usada na API e em exportações. Letras minúsculas, dígitos e _; não pode mudar depois.",
+    "type": "Tipo",
+    "typeFixed": "Este campo já foi preenchido, então o tipo não muda.",
+    "options": "Opções",
+    "optionLabel": "Opção {{n}}",
+    "addOption": "Adicionar opção",
+    "removeOption": "Remover opção {{n}}",
+    "required": "Obrigatório antes de emitir, finalizar ou lançar um documento",
+    "showOnPdf": "Imprimir no PDF",
+    "save": "Salvar campo",
+    "saving": "Salvando…",
+    "cancel": "Cancelar"
+  },
+  "panel": {
+    "title": "Campos personalizados",
+    "manage": "Gerenciar campos",
+    "fixed": "Este documento já foi emitido, finalizado ou lançado, então estes não mudam.",
+    "required": "obrigatório",
+    "yes": "Sim",
+    "no": "Não",
+    "none": "—",
+    "choose": "Escolha…",
+    "saving": "Salvando…",
+    "saved": "Salvo",
+    "failed": "Não salvo"
+  }
+}

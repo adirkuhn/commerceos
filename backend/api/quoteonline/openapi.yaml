@@ -1,0 +1,176 @@
+openapi: 3.0.3
+info:
+  title: CommerceOS Quote Answering API
+  version: "1.0"
+  description: >
+    Public, unauthenticated: the page a customer opens from a quote's email
+    to read the quote, download its PDF, and accept it with a drawn
+    signature or decline it. The link's token is the only credential; a
+    wrong or expired token, or a quote whose workflow no longer answers
+    quotes online, is 404 QUOTE_LINK_NOT_FOUND. Rate limited per IP (429
+    RATE_LIMITED).
+servers:
+  - url: /api/v1
+
+paths:
+  /public/quotes/{token}:
+    get:
+      operationId: openQuote
+      summary: The quote a link opens, and whether it can still be answered
+      parameters:
+        - $ref: '#/components/parameters/token'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicQuoteResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /public/quotes/{token}/pdf:
+    get:
+      operationId: openQuotePdf
+      summary: The quote as a PDF; once accepted, with its signatures page
+      parameters:
+        - $ref: '#/components/parameters/token'
+      responses:
+        '200':
+          description: The PDF; Content-Disposition names the file.
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /public/quotes/{token}/accept:
+    post:
+      operationId: acceptQuote
+      summary: Accept the quote with a name, an email address and a drawn signature
+      description: >
+        Once only: 422 QUOTE_ANSWERED after an answer, QUOTE_SIGNER_NAME,
+        QUOTE_SIGNER_EMAIL, QUOTE_SIGNATURE. The IP address and browser are
+        kept with the signature. The shop is told and both get the signed
+        PDF by email.
+      parameters:
+        - $ref: '#/components/parameters/token'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AcceptInput' }
+      responses:
+        '200':
+          description: accepted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicQuoteResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /public/quotes/{token}/reject:
+    post:
+      operationId: rejectQuote
+      summary: Decline the quote, with an optional reason
+      description: Once only (422 QUOTE_ANSWERED); 422 QUOTE_REJECT_REASON for a reason over 2000 characters.
+      parameters:
+        - $ref: '#/components/parameters/token'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RejectInput' }
+      responses:
+        '200':
+          description: declined
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicQuoteResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+components:
+  parameters:
+    token:
+      name: token
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[A-Za-z0-9_-]{20,100}$' }
+
+  responses:
+    Error:
+      description: error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    AcceptInput:
+      type: object
+      required: [name, email, signature]
+      properties:
+        name: { type: string, maxLength: 120 }
+        email: { type: string, maxLength: 320 }
+        signature: { type: string, maxLength: 420000, description: 'The drawing, as a data:image/png;base64 URL.' }
+
+    RejectInput:
+      type: object
+      properties:
+        reason: { type: string, maxLength: 2000 }
+
+    PublicQuoteLine:
+      type: object
+      required: [description, quantity_milli, unit_price_minor, vat_rate_basis_points, amount_minor]
+      properties:
+        description: { type: string }
+        quantity_milli: { type: integer, format: int64 }
+        unit_price_minor: { type: integer, format: int64 }
+        vat_rate_basis_points: { type: integer }
+        amount_minor: { type: integer, format: int64 }
+
+    PublicQuote:
+      type: object
+      required: [number, language, quote_date, valid_until, reference, shop_name, shop_email, customer_name, currency, prices_include_tax,
+        lines, net_minor, vat_minor, gross_minor, notes, status, answerable, answer, answered_at, signer_name]
+      properties:
+        number: { type: string }
+        language: { type: string, description: The quote's language; the page speaks it. }
+        quote_date: { type: string, format: date }
+        valid_until: { type: string, format: date, nullable: true }
+        reference: { type: string }
+        shop_name: { type: string }
+        shop_email: { type: string }
+        customer_name: { type: string }
+        currency: { type: string }
+        prices_include_tax: { type: boolean }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/PublicQuoteLine' }
+        net_minor: { type: integer, format: int64 }
+        vat_minor: { type: integer, format: int64 }
+        gross_minor: { type: integer, format: int64 }
+        notes: { type: string }
+        status: { type: string, enum: [draft, final, sent, accepted, rejected, expired] }
+        answerable: { type: boolean, description: Not answered yet and not run out. }
+        answer: { type: string, enum: [accepted, rejected], nullable: true }
+        answered_at: { type: string, format: date-time, nullable: true }
+        signer_name: { type: string, description: Who accepted it; empty otherwise. }
+
+    PublicQuoteResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/PublicQuote' }
+        error: { nullable: true }
+
+    ErrorResponse:
+      type: object
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }

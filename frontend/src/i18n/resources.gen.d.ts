@@ -2,17 +2,27 @@
 import 'i18next'
 import type ns_assistant from './locales/en/assistant.json'
 import type ns_auth from './locales/en/auth.json'
+import type ns_bank from './locales/en/bank.json'
 import type ns_channels from './locales/en/channels.json'
 import type ns_collections from './locales/en/collections.json'
 import type ns_common from './locales/en/common.json'
 import type ns_coupons from './locales/en/coupons.json'
 import type ns_customers from './locales/en/customers.json'
+import type ns_customfields from './locales/en/customfields.json'
 import type ns_dashboard from './locales/en/dashboard.json'
+import type ns_documents from './locales/en/documents.json'
+import type ns_entities from './locales/en/entities.json'
 import type ns_errors from './locales/en/errors.json'
 import type ns_iam from './locales/en/iam.json'
+import type ns_incoming from './locales/en/incoming.json'
 import type ns_integrations from './locales/en/integrations.json'
 import type ns_inventory from './locales/en/inventory.json'
+import type ns_invoices from './locales/en/invoices.json'
+import type ns_journal from './locales/en/journal.json'
 import type ns_layout from './locales/en/layout.json'
+import type ns_layouts from './locales/en/layouts.json'
+import type ns_lookups from './locales/en/lookups.json'
+import type ns_mbimport from './locales/en/mbimport.json'
 import type ns_messages from './locales/en/messages.json'
 import type ns_newsletter from './locales/en/newsletter.json'
 import type ns_notifications from './locales/en/notifications.json'
@@ -24,11 +34,14 @@ import type ns_priceList from './locales/en/priceList.json'
 import type ns_procurement from './locales/en/procurement.json'
 import type ns_promotions from './locales/en/promotions.json'
 import type ns_purchasePlanning from './locales/en/purchasePlanning.json'
+import type ns_quoteOnline from './locales/en/quoteOnline.json'
 import type ns_quotes from './locales/en/quotes.json'
 import type ns_reports from './locales/en/reports.json'
 import type ns_reviews from './locales/en/reviews.json'
 import type ns_scanner from './locales/en/scanner.json'
+import type ns_senders from './locales/en/senders.json'
 import type ns_settings from './locales/en/settings.json'
+import type ns_setup from './locales/en/setup.json'
 import type ns_shipping from './locales/en/shipping.json'
 import type ns_stockIssues from './locales/en/stockIssues.json'
 import type ns_suppliers from './locales/en/suppliers.json'
@@ -36,6 +49,7 @@ import type ns_themes from './locales/en/themes.json'
 import type ns_ui from './locales/en/ui.json'
 import type ns_warehouses from './locales/en/warehouses.json'
 import type ns_webhooks from './locales/en/webhooks.json'
+import type ns_workflows from './locales/en/workflows.json'
 
 declare module 'i18next' {
   interface CustomTypeOptions {
@@ -43,17 +57,27 @@ declare module 'i18next' {
     resources: {
       assistant: typeof ns_assistant
       auth: typeof ns_auth
+      bank: typeof ns_bank
       channels: typeof ns_channels
       collections: typeof ns_collections
       common: typeof ns_common
       coupons: typeof ns_coupons
       customers: typeof ns_customers
+      customfields: typeof ns_customfields
       dashboard: typeof ns_dashboard
+      documents: typeof ns_documents
+      entities: typeof ns_entities
       errors: typeof ns_errors
       iam: typeof ns_iam
+      incoming: typeof ns_incoming
       integrations: typeof ns_integrations
       inventory: typeof ns_inventory
+      invoices: typeof ns_invoices
+      journal: typeof ns_journal
       layout: typeof ns_layout
+      layouts: typeof ns_layouts
+      lookups: typeof ns_lookups
+      mbimport: typeof ns_mbimport
       messages: typeof ns_messages
       newsletter: typeof ns_newsletter
       notifications: typeof ns_notifications
@@ -65,11 +89,14 @@ declare module 'i18next' {
       procurement: typeof ns_procurement
       promotions: typeof ns_promotions
       purchasePlanning: typeof ns_purchasePlanning
+      quoteOnline: typeof ns_quoteOnline
       quotes: typeof ns_quotes
       reports: typeof ns_reports
       reviews: typeof ns_reviews
       scanner: typeof ns_scanner
+      senders: typeof ns_senders
       settings: typeof ns_settings
+      setup: typeof ns_setup
       shipping: typeof ns_shipping
       stockIssues: typeof ns_stockIssues
       suppliers: typeof ns_suppliers
@@ -77,6 +104,7 @@ declare module 'i18next' {
       ui: typeof ns_ui
       warehouses: typeof ns_warehouses
       webhooks: typeof ns_webhooks
+      workflows: typeof ns_workflows
     }
   }
 }

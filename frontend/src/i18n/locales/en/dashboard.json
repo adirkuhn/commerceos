@@ -101,5 +101,73 @@
       "this_week": "No sales yet this week.",
       "this_month": "No sales yet this month."
     }
+  },
+  "finance": {
+    "title": "Money",
+    "unavailable": "This figure could not be worked out just now.",
+    "noChart": "Set up the chart of accounts to see the shop's money here: cash, what customers owe, the VAT to file and the result so far this year.",
+    "noChartLink": "Set up the chart of accounts",
+    "cash": {
+      "title": "Cash and bank",
+      "link": "Bank accounts",
+      "none": "No cash or bank accounts in the books yet.",
+      "lastImport": "Transactions up to {{date}}",
+      "noImport": "No transactions imported yet"
+    },
+    "open": {
+      "documents_one": "{{count}} open document",
+      "documents_other": "{{count}} open documents",
+      "overdue_one": "{{count}} overdue",
+      "overdue_other": "{{count}} overdue",
+      "noneOverdue": "Nothing overdue"
+    },
+    "receivables": {
+      "title": "Customers owe you",
+      "link": "Debtors by age"
+    },
+    "payables": {
+      "title": "You owe suppliers",
+      "link": "Creditors by age"
+    },
+    "vat": {
+      "title": "VAT",
+      "link": "Open the VAT return",
+      "none": "No VAT period yet.",
+      "status": {
+        "open": "Running period {{from}} – {{to}}, so far",
+        "due": "To file: {{from}} – {{to}}",
+        "filed": "Filed: {{from}} – {{to}}"
+      },
+      "toPay": "to pay",
+      "refund": "to get back",
+      "deadline": "File and pay by {{date}}",
+      "late": "Late: due {{date}}"
+    },
+    "oss": {
+      "running": "OSS {{from}} – {{to}}",
+      "due": "OSS to file: {{from}} – {{to}}"
+    },
+    "profit": {
+      "title": "Result this year",
+      "link": "Profit and loss",
+      "range": "{{from}} – {{to}}",
+      "revenue": "Revenue",
+      "lastYearResult": "Result, same days last year",
+      "lastYearRevenue": "Revenue, same days last year"
+    },
+    "attention": {
+      "posting_one": "{{count}} document could not be booked",
+      "posting_other": "{{count}} documents could not be booked",
+      "postingAction": "See the problems",
+      "stockRoles": "Stock is kept in the books without all its ledger accounts",
+      "assetRoles": "Fixed assets are missing their ledger accounts",
+      "rolesAction": "Set up the accounts",
+      "bank_one": "{{count}} bank transaction to match",
+      "bank_other": "{{count}} bank transactions to match",
+      "bankAction": "Match transactions",
+      "drafts_one": "{{count}} purchase document to book",
+      "drafts_other": "{{count}} purchase documents to book",
+      "draftsAction": "Book documents"
+    }
   }
 }

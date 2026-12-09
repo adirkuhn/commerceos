@@ -34,7 +34,7 @@ type CartResult struct {
 // wrong.
 func resolveDisplayDiscount(
 	ctx context.Context, db *gorm.DB, couponRepo couponsDomain.Repository,
-	couponCurrencyRepo couponsDomain.CouponCurrencyAmountRepository, fxRepo fxDomain.ExchangeRateRepository,
+	couponCurrencyRepo couponsDomain.CouponCurrencyAmountRepository, fxRepo fxDomain.CurrentRates,
 	cart *storefrontDomain.Cart,
 ) int64 {
 	if cart.CouponCode == nil || couponRepo == nil {
@@ -74,12 +74,12 @@ type GetCartUseCase struct {
 	cartRepo           storefrontDomain.CartRepository
 	couponRepo         couponsDomain.Repository
 	couponCurrencyRepo couponsDomain.CouponCurrencyAmountRepository
-	fxRepo             fxDomain.ExchangeRateRepository
+	fxRepo             fxDomain.CurrentRates
 }
 
 func NewGetCartUseCase(
 	db *gorm.DB, cartRepo storefrontDomain.CartRepository, couponRepo couponsDomain.Repository,
-	couponCurrencyRepo couponsDomain.CouponCurrencyAmountRepository, fxRepo fxDomain.ExchangeRateRepository,
+	couponCurrencyRepo couponsDomain.CouponCurrencyAmountRepository, fxRepo fxDomain.CurrentRates,
 ) *GetCartUseCase {
 	return &GetCartUseCase{db: db, cartRepo: cartRepo, couponRepo: couponRepo, couponCurrencyRepo: couponCurrencyRepo, fxRepo: fxRepo}
 }

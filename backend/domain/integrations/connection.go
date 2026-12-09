@@ -45,11 +45,6 @@ const (
 	// PostNLCustomerCode/PostNLCustomerNumber/PostNLSandbox (below) the
 	// account identifiers every PostNL call needs.
 	ProviderPostNL Provider = "postnl"
-	// ProviderMoneybird is the Moneybird bookkeeping integration.
-	// ConsumerSecretEncrypted holds the encrypted personal API token; the
-	// administration, mappings and auto-sync flag are its
-	// domain/moneybird.Settings.
-	ProviderMoneybird Provider = "moneybird"
 )
 
 // RequiresSenderAddress reports whether p's labels need the tenant's own
@@ -100,7 +95,7 @@ func (s StoreURL) Validate() error {
 
 func (s StoreURL) String() string { return string(s) }
 
-// Host is the store's host name (e.g. "cantinhobrasileiro.nl") -- how
+// Host is the store's host name (e.g. "shop.example.com") -- how
 // staff recognise the store in a message; the raw value if unparseable.
 func (s StoreURL) Host() string {
 	if u, err := url.Parse(strings.TrimSpace(string(s))); err == nil && u.Host != "" {

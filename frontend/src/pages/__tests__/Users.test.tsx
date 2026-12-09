@@ -42,7 +42,7 @@ import { acceptConfirm } from '../../test/confirm'
 
 function member(overrides: Partial<CompanyMember> = {}): CompanyMember {
   return {
-    membership_id: 'm-1', user_id: 'u-1', email: 'alex@example.com', first_name: 'Alex', last_name: 'Kuhn',
+    membership_id: 'm-1', user_id: 'u-1', email: 'alex@example.com', first_name: 'Alex', last_name: 'Voorbeeld',
     role: 'customer_owner', status: 'active', last_login_at: '2026-08-20T00:00:00Z',
     ...overrides,
   }
@@ -78,7 +78,7 @@ describe('Users page — real member data', () => {
   it('renders real members from lm2, not mock data', async () => {
     vi.mocked(teamApi.listMembers).mockResolvedValue([member()])
     renderAt(<Users />, '/users')
-    expect(await screen.findByText('Alex Kuhn')).toBeInTheDocument()
+    expect(await screen.findByText('Alex Voorbeeld')).toBeInTheDocument()
     expect(screen.getByText('alex@example.com')).toBeInTheDocument()
     expect(teamApi.listMembers).toHaveBeenCalledWith('test-token')
   })
@@ -92,9 +92,9 @@ describe('Users page — real member data', () => {
       }],
     })
     renderAt(<Users />, '/users')
-    await screen.findByText('Alex Kuhn')
+    await screen.findByText('Alex Voorbeeld')
 
-    fireEvent.click(screen.getByTitle("View Alex Kuhn's activity"))
+    fireEvent.click(screen.getByTitle("View Alex Voorbeeld's activity"))
 
     expect(await screen.findByText('Shipment created via MyParcel')).toBeInTheDocument()
     expect(iamApi.getUserActivities).toHaveBeenCalledWith('test-token', 'u-1')
@@ -104,9 +104,9 @@ describe('Users page — real member data', () => {
     vi.mocked(teamApi.listMembers).mockResolvedValue([member()])
     vi.mocked(teamApi.updateMemberRole).mockResolvedValue(null)
     renderAt(<Users />, '/users')
-    await screen.findByText('Alex Kuhn')
+    await screen.findByText('Alex Voorbeeld')
 
-    fireEvent.change(screen.getByLabelText(/role for alex kuhn/i), { target: { value: 'customer_user' } })
+    fireEvent.change(screen.getByLabelText(/role for alex voorbeeld/i), { target: { value: 'customer_user' } })
 
     await waitFor(() => expect(teamApi.updateMemberRole).toHaveBeenCalledWith('test-token', 'm-1', 'customer_user'))
   })
@@ -115,9 +115,9 @@ describe('Users page — real member data', () => {
     vi.mocked(teamApi.listMembers).mockResolvedValue([member()])
     vi.mocked(teamApi.removeMember).mockResolvedValue(null)
     renderAt(<Users />, '/users')
-    await screen.findByText('Alex Kuhn')
+    await screen.findByText('Alex Voorbeeld')
 
-    fireEvent.click(screen.getByLabelText(/remove alex kuhn/i))
+    fireEvent.click(screen.getByLabelText(/remove alex voorbeeld/i))
 
     await acceptConfirm()
     await waitFor(() => expect(teamApi.removeMember).toHaveBeenCalledWith('test-token', 'm-1'))
@@ -127,18 +127,18 @@ describe('Users page — real member data', () => {
     mockUserId = 'u-1'
     vi.mocked(teamApi.listMembers).mockResolvedValue([member()])
     renderAt(<Users />, '/users')
-    await screen.findByText('Alex Kuhn')
+    await screen.findByText('Alex Voorbeeld')
 
-    expect(screen.queryByLabelText(/remove alex kuhn/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/remove alex voorbeeld/i)).not.toBeInTheDocument()
   })
 
   it('surfaces an error removing the last owner', async () => {
     vi.mocked(teamApi.listMembers).mockResolvedValue([member()])
     vi.mocked(teamApi.removeMember).mockRejectedValue(new Error('company must have at least one owner'))
     renderAt(<Users />, '/users')
-    await screen.findByText('Alex Kuhn')
+    await screen.findByText('Alex Voorbeeld')
 
-    fireEvent.click(screen.getByLabelText(/remove alex kuhn/i))
+    fireEvent.click(screen.getByLabelText(/remove alex voorbeeld/i))
 
     await acceptConfirm()
     expect(await screen.findByText('company must have at least one owner')).toBeInTheDocument()
@@ -177,7 +177,7 @@ describe('Users page — groups panel', () => {
     vi.mocked(iamApi.listMembers).mockResolvedValue({ members: [] })
     vi.mocked(iamApi.addMember).mockResolvedValue(null)
     renderAt(<Users />, '/users')
-    await screen.findByText('Alex Kuhn')
+    await screen.findByText('Alex Voorbeeld')
 
     fireEvent.click(screen.getByRole('button', { name: /groups/i }))
     fireEvent.click(await screen.findByText('Warehouse Staff'))
@@ -208,7 +208,7 @@ describe('Users URLs (refresh + Back)', () => {
   it('clicking a member pushes /users/:userId; that URL reopens the panel on load', async () => {
     vi.mocked(teamApi.listMembers).mockResolvedValue([member()])
     const { router, unmount } = renderAt(<Users />, '/users')
-    fireEvent.click(await screen.findByTitle("View Alex Kuhn's activity"))
+    fireEvent.click(await screen.findByTitle("View Alex Voorbeeld's activity"))
     expect(router.state.location.pathname).toBe('/users/u-1')
     unmount()
 
@@ -219,7 +219,7 @@ describe('Users URLs (refresh + Back)', () => {
   it('Back closes the member panel', async () => {
     vi.mocked(teamApi.listMembers).mockResolvedValue([member()])
     const { router } = renderAt(<Users />, '/users')
-    fireEvent.click(await screen.findByTitle("View Alex Kuhn's activity"))
+    fireEvent.click(await screen.findByTitle("View Alex Voorbeeld's activity"))
     await waitFor(() => expect(iamApi.getUserActivities).toHaveBeenCalled())
 
     await act(() => router.navigate(-1))
@@ -250,6 +250,6 @@ describe('Users URLs (refresh + Back)', () => {
     vi.mocked(teamApi.listMembers).mockResolvedValue([member(), member({ membership_id: 'm-2', user_id: 'u-2', first_name: 'Bo', last_name: 'Li', email: 'bo@example.com' })])
     renderAt(<Users />, '/users', '/users?q=bo')
     expect(await screen.findByText('Bo Li')).toBeInTheDocument()
-    expect(screen.queryByText('Alex Kuhn')).not.toBeInTheDocument()
+    expect(screen.queryByText('Alex Voorbeeld')).not.toBeInTheDocument()
   })
 })

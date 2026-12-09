@@ -40,8 +40,11 @@ func TestCompanyProfileRepo_UpsertThenGet(t *testing.T) {
 		TenantID: tenantID, LegalName: "First B.V.", VATNumber: "NL123456789B01",
 		Address: settingsDomain.CompanyAddress{Street: "Damrak", HouseNumber: "1", PostalCode: "1012 LG", City: "Amsterdam", Country: "NL"},
 		IBAN:    "NL91ABNA0417164300", UpdatedAt: now,
+		BIC: "ABNANL2A", BankAccountName: "First B.V.", Website: "https://example.com",
+		LegalForm: "B.V.", SmallBusinessScheme: true,
 	}
 	second := *first
+	second.EstablishmentNumber = "000012345678"
 	second.LegalName = "Second B.V."
 	second.Email = "info@example.nl"
 

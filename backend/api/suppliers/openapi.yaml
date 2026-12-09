@@ -37,6 +37,20 @@ paths:
           $ref: '#/components/responses/Error'
 
   /suppliers/{id}:
+    get:
+      operationId: getSupplier
+      summary: One supplier of the current tenant
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplierResponse'
+        '404':
+          $ref: '#/components/responses/Error'
     patch:
       operationId: updateSupplier
       summary: Update a supplier
@@ -98,7 +112,7 @@ components:
 
     Supplier:
       type: object
-      required: [id, tenant_id, name, email, phone, country, status, notes, created_at, updated_at]
+      required: [id, tenant_id, name, email, phone, country, status, notes, details, created_at, updated_at]
       properties:
         id: { type: string }
         tenant_id: { type: string }
@@ -107,8 +121,11 @@ components:
         phone: { type: string }
         country: { type: string }
         lead_time_days: { type: integer, format: int32, nullable: true }
+        payment_term_days: { type: integer, format: int32, nullable: true, description: days the supplier gives to pay; an incoming document without a due date is due this long after its date }
+        default_ledger_account_id: { type: string, nullable: true, description: the cost category its incoming documents' lines get when nothing else says }
         status: { $ref: '#/components/schemas/SupplierStatus' }
         notes: { type: string }
+        details: { $ref: '#/components/schemas/SupplierDetails' }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
 
@@ -121,20 +138,49 @@ components:
         phone: { type: string }
         country: { type: string }
         lead_time_days: { type: integer, format: int32, minimum: 0, nullable: true }
+        payment_term_days: { type: integer, format: int32, minimum: 0, maximum: 365, nullable: true }
+        default_ledger_account_id: { type: string, nullable: true, description: "a cost, expense or asset account; 422 SUPPLIER_CATEGORY_NOT_COST otherwise" }
         status: { $ref: '#/components/schemas/SupplierStatus' }
         notes: { type: string }
+        details: { $ref: '#/components/schemas/SupplierDetails' }
 
     UpdateSupplierRequest:
       type: object
-      required: [name, status]
+      description: >-
+        A partial update: a property left out keeps its saved value. The
+        nullable ones are cleared by sending null.
+      minProperties: 1
       properties:
         name: { type: string, minLength: 1 }
         email: { type: string }
         phone: { type: string }
         country: { type: string }
         lead_time_days: { type: integer, format: int32, minimum: 0, nullable: true }
+        payment_term_days: { type: integer, format: int32, minimum: 0, maximum: 365, nullable: true }
+        default_ledger_account_id: { type: string, nullable: true, description: "a cost, expense or asset account; 422 SUPPLIER_CATEGORY_NOT_COST otherwise" }
         status: { $ref: '#/components/schemas/SupplierStatus' }
         notes: { type: string }
+        details:
+          allOf: [{ $ref: '#/components/schemas/SupplierDetails' }]
+          description: Replaces the details as a whole; left out, they stay as they are.
+
+    SupplierDetails:
+      type: object
+      description: >-
+        What incoming invoices and payments need from a supplier. All
+        optional; the country is the supplier's country. VAT number, IBAN
+        and BIC are normalized (spaces and dots dropped, upper case). 422
+        SUPPLIER_INVALID_IBAN or SUPPLIER_INVALID_BIC when one is wrong.
+      required: [address_1, address_2, postcode, city, vat_number, kvk_number, iban, bic]
+      properties:
+        address_1: { type: string, maxLength: 200 }
+        address_2: { type: string, maxLength: 200 }
+        postcode: { type: string, maxLength: 20 }
+        city: { type: string, maxLength: 100 }
+        vat_number: { type: string, maxLength: 30 }
+        kvk_number: { type: string, maxLength: 40, description: Chamber of Commerce number. }
+        iban: { type: string, maxLength: 42 }
+        bic: { type: string, maxLength: 11 }
 
     SupplierResponse:
       type: object

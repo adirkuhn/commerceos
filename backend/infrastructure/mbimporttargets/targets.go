@@ -1,0 +1,560 @@
+// Package mbimporttargets takes a Moneybird import's records in through
+// the shop's own use cases (application/mbimport.Targets): customers,
+// suppliers, external invoices, incoming documents, bank transactions and
+// fixed assets are checked, stored, raised as events and posted exactly
+// as when made by hand.
+package mbimporttargets
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"gorm.io/gorm"
+
+	appassets "github.com/adirkuhn/commerceos/application/assets"
+	appbanking "github.com/adirkuhn/commerceos/application/banking"
+	appcustomers "github.com/adirkuhn/commerceos/application/customers"
+	"github.com/adirkuhn/commerceos/application/eventrecord"
+	appfx "github.com/adirkuhn/commerceos/application/fx"
+	appincoming "github.com/adirkuhn/commerceos/application/incoming"
+	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
+	appmb "github.com/adirkuhn/commerceos/application/mbimport"
+	appsuppliers "github.com/adirkuhn/commerceos/application/suppliers"
+	"github.com/adirkuhn/commerceos/domain/assets"
+	"github.com/adirkuhn/commerceos/domain/banking"
+	"github.com/adirkuhn/commerceos/domain/customers"
+	"github.com/adirkuhn/commerceos/domain/events"
+	"github.com/adirkuhn/commerceos/domain/fx"
+	"github.com/adirkuhn/commerceos/domain/incoming"
+	"github.com/adirkuhn/commerceos/domain/ledger"
+	"github.com/adirkuhn/commerceos/domain/mbimport"
+	"github.com/adirkuhn/commerceos/domain/pms"
+	"github.com/adirkuhn/commerceos/domain/suppliers"
+	"github.com/adirkuhn/commerceos/domain/vat"
+	"github.com/adirkuhn/commerceos/infrastructure/emailin"
+	fxhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/fx"
+	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
+	statementshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/statements"
+	"github.com/adirkuhn/commerceos/infrastructure/repositories"
+	"github.com/adirkuhn/commerceos/internal/patch"
+	"github.com/adirkuhn/commerceos/internal/tenant"
+	"github.com/adirkuhn/commerceos/internal/txctx"
+)
+
+// Targets implements application/mbimport.Targets.
+type Targets struct {
+	db          *gorm.DB
+	chart       *repositories.LedgerRepo
+	setups      *repositories.LedgerSetupRepo
+	vat         *repositories.VATCodeRepo
+	settings    *repositories.TenantSettingsRepo
+	customers   *appcustomers.CreateCustomerUseCase
+	suppliers   *appsuppliers.CreateSupplierUseCase
+	getCustomer *appcustomers.GetCustomerUseCase
+	setCustomer *appcustomers.UpdateCustomerUseCase
+	getSupplier *appsuppliers.GetSupplierUseCase
+	setSupplier *appsuppliers.UpdateSupplierUseCase
+	invoices    *appinvoices.Service
+	incoming    *appincoming.Service
+	banking     *appbanking.Service
+	assets      *appassets.Service
+	rates       *appfx.Service
+	outbox      eventrecord.Enqueuer
+}
+
+var _ appmb.Targets = (*Targets)(nil)
+
+// New wires the shop's use cases; files keeps originals and attachments.
+func New(db *gorm.DB, outbox eventrecord.Enqueuer, files pms.FileStorage) *Targets {
+	settings := repositories.NewTenantSettingsRepo(db)
+	bankRepo := repositories.NewBankingRepo(db)
+	customerRepo, supplierRepo := repositories.NewCustomerRepo(db), repositories.NewSupplierRepo(db)
+	return &Targets{
+		db: db, chart: repositories.NewLedgerRepo(db), setups: repositories.NewLedgerSetupRepo(db),
+		vat: repositories.NewVATCodeRepo(db), settings: settings,
+		customers:   appcustomers.NewCreateCustomerUseCase(db, customerRepo, outbox),
+		suppliers:   appsuppliers.NewCreateSupplierUseCase(db, supplierRepo, outbox),
+		getCustomer: appcustomers.NewGetCustomerUseCase(db, customerRepo),
+		setCustomer: appcustomers.NewUpdateCustomerUseCase(db, customerRepo, repositories.NewCustomerShippingAddressRepo(db), outbox),
+		getSupplier: appsuppliers.NewGetSupplierUseCase(db, supplierRepo),
+		setSupplier: appsuppliers.NewUpdateSupplierUseCase(db, supplierRepo, outbox),
+		invoices:    invoicehandler.NewService(db, outbox).WithFiles(files),
+		// No reading: the records come with their lines.
+		incoming: appincoming.NewService(db, repositories.NewIncomingDocumentRepo(db), repositories.NewVATCodeRepo(db), settings, files, outbox).
+			WithRates(repositories.NewExchangeRateRepo(db)),
+		banking: appbanking.NewService(db, bankRepo, outbox).WithShop(settings),
+		assets:  statementshandler.NewAssetService(db, outbox),
+		rates:   fxhandler.NewService(db, outbox),
+		outbox:  outbox,
+	}
+}
+
+func (t *Targets) in(ctx context.Context, f func(ctx context.Context) error) error {
+	return tenant.WithTenant(ctx, t.db, f)
+}
+
+func (t *Targets) Chart(ctx context.Context) ([]ledger.Account, bool, error) {
+	var list []ledger.Account
+	var set bool
+	err := t.in(ctx, func(ctx context.Context) error {
+		s, err := t.setups.Get(ctx)
+		if err != nil {
+			return err
+		}
+		set = s != nil
+		list, err = t.chart.List(ctx)
+		return err
+	})
+	return list, set, err
+}
+
+// AddAccount adds a category the chart lacks.
+func (t *Targets) AddAccount(ctx context.Context, a ledger.Account) (string, error) {
+	err := t.in(ctx, func(ctx context.Context) error {
+		a.TenantID = tenant.IDFromContext(ctx)
+		list := []ledger.Account{a}
+		if err := t.chart.CreateAll(ctx, list); err != nil {
+			return err
+		}
+		all, err := t.chart.List(ctx)
+		if err != nil {
+			return err
+		}
+		for _, x := range all {
+			if x.Code == a.Code {
+				a.ID = x.ID
+			}
+		}
+		return nil
+	})
+	return a.ID, err
+}
+
+// SetUpChart starts the chart of a shop that has none with an account per
+// role (ledger.ImportPlan), raised as a chart set up by hand is.
+func (t *Targets) SetUpChart(ctx context.Context) (bool, error) {
+	created := false
+	err := t.in(ctx, func(ctx context.Context) error {
+		existing, err := t.setups.Get(ctx)
+		if err != nil || existing != nil {
+			return err
+		}
+		language := "en"
+		if s, err := t.settings.Get(ctx); err != nil {
+			return err
+		} else if s != nil && s.Language != "" {
+			language = string(s.Language)
+		}
+		plan := ledger.ImportPlan(language)
+		tenantID := tenant.IDFromContext(ctx)
+		for i := range plan {
+			plan[i].TenantID = tenantID
+		}
+		if err := t.chart.CreateAll(ctx, plan); err != nil {
+			return err
+		}
+		if err := t.setups.Save(ctx, ledger.Setup{TenantID: tenantID, SetUpAt: time.Now().UTC()}); err != nil {
+			return err
+		}
+		created = true
+		return eventrecord.Record(ctx, t.outbox, events.ChartSetUp, tenantID,
+			eventrecord.Data{"scheme": "", "sections": []string{}, "accounts": len(plan)})
+	})
+	return created, err
+}
+
+func (t *Targets) VATCodes(ctx context.Context) ([]vat.Code, string, error) {
+	var codes []vat.Code
+	home := ""
+	err := t.in(ctx, func(ctx context.Context) error {
+		var err error
+		if codes, err = t.vat.List(ctx); err != nil {
+			return err
+		}
+		s, err := t.settings.Get(ctx)
+		if err != nil {
+			return err
+		}
+		if s != nil {
+			home = s.DefaultTaxCountry
+		}
+		return nil
+	})
+	return codes, home, err
+}
+
+// AddVATCode adds a code a Moneybird rate needs, after the shop's others,
+// raised as any added code is.
+func (t *Targets) AddVATCode(ctx context.Context, c vat.Code) (string, error) {
+	err := t.in(ctx, func(ctx context.Context) error {
+		existing, err := t.vat.List(ctx)
+		if err != nil {
+			return err
+		}
+		c.TenantID, c.Position, c.IsDefault, c.Key = tenant.IDFromContext(ctx), 0, false, ""
+		for _, x := range existing {
+			if x.Position >= c.Position {
+				c.Position = x.Position + 1
+			}
+		}
+		if err := c.Validate(); err != nil {
+			return err
+		}
+		created := []vat.Code{c}
+		if err := t.vat.CreateAll(ctx, created); err != nil {
+			return err
+		}
+		c = created[0]
+		return eventrecord.Record(ctx, t.outbox, events.VATCodeCreated, c.ID, eventrecord.Data{"rate_basis_points": c.RateBasisPoints})
+	})
+	return c.ID, err
+}
+
+type knownRow struct {
+	ID         string
+	Name       string
+	Email      string
+	Phone      string
+	VATNumber  string
+	KVKNumber  string
+	PostalCode string
+	City       string
+}
+
+func (t *Targets) known(ctx context.Context, query string) ([]mbimport.Known, error) {
+	var rows []knownRow
+	err := t.in(ctx, func(ctx context.Context) error {
+		tx, _ := txctx.FromContext(ctx)
+		return tx.WithContext(ctx).Raw(query).Scan(&rows).Error
+	})
+	out := make([]mbimport.Known, len(rows))
+	for i, r := range rows {
+		out[i] = mbimport.Known(r)
+	}
+	return out, err
+}
+
+func (t *Targets) Customers(ctx context.Context) ([]mbimport.Known, error) {
+	return t.known(ctx, `SELECT id, COALESCE(NULLIF(company_name, ''), billing_company, '') AS name,
+		COALESCE(NULLIF(email, ''), billing_email, '') AS email,
+		COALESCE(NULLIF(phone_e164, ''), NULLIF(billing_phone, ''), shipping_phone, '') AS phone,
+		COALESCE(vat_number, '') AS vat_number, COALESCE(kvk_number, '') AS kvk_number,
+		COALESCE(billing_postcode, '') AS postal_code, COALESCE(billing_city, '') AS city FROM customers`)
+}
+
+func (t *Targets) Suppliers(ctx context.Context) ([]mbimport.Known, error) {
+	return t.known(ctx, `SELECT id, name, COALESCE(email, '') AS email, COALESCE(phone, '') AS phone,
+		COALESCE(vat_number, '') AS vat_number, COALESCE(kvk_number, '') AS kvk_number,
+		COALESCE(postcode, '') AS postal_code, COALESCE(city, '') AS city FROM suppliers`)
+}
+
+func (t *Targets) CreateCustomer(ctx context.Context, p mbimport.Party) (string, error) {
+	in := appcustomers.CreateCustomerInput{Type: customers.TypePrivate, CompanyName: p.CompanyName, ClientNumber: p.ClientNumber,
+		KVKNumber: p.KVKNumber, VATNumber: p.VATNumber, Email: p.Email, FirstName: p.FirstName, LastName: p.LastName,
+		Billing: customers.Address{FirstName: p.FirstName, LastName: p.LastName, Company: p.CompanyName, Address1: p.Street,
+			Address2: p.Street2, City: p.City, Postcode: p.PostalCode, Country: p.Country, Email: p.Email, Phone: p.Phone},
+		ShipToBilling: true, CreatedAt: p.CreatedAt}
+	if p.IsCompany() {
+		in.Type = customers.TypeCompany
+	}
+	if in.FirstName == "" && in.LastName == "" && !p.IsCompany() {
+		in.LastName = p.Name()
+	}
+	c, err := t.customers.Execute(ctx, in)
+	if err != nil {
+		// A client number already taken here gets a new one.
+		in.ClientNumber = ""
+		if c, err = t.customers.Execute(ctx, in); err != nil {
+			return "", err
+		}
+	}
+	return c.ID, nil
+}
+
+func (t *Targets) CreateSupplier(ctx context.Context, p mbimport.Party) (string, error) {
+	s, err := t.suppliers.Execute(ctx, appsuppliers.CreateSupplierInput{Name: p.Name(), Email: p.Email, Phone: p.Phone,
+		Country: p.Country, Status: suppliers.SupplierStatusActive, CreatedAt: p.CreatedAt,
+		Details: suppliers.Details{Address1: p.Street, Address2: p.Street2, Postcode: p.PostalCode, City: p.City,
+			VATNumber: p.VATNumber, KVKNumber: p.KVKNumber}})
+	if err != nil {
+		return "", err
+	}
+	return s.ID, nil
+}
+
+// MergeCustomer fills the customer's empty fields from the contact and
+// saves the whole record through the customer update; nothing is saved
+// when there is nothing new.
+func (t *Targets) MergeCustomer(ctx context.Context, id string, p mbimport.Party) error {
+	c, err := t.getCustomer.Execute(ctx, id)
+	if err != nil {
+		return err
+	}
+	m, changed := fillCustomer(*c, p)
+	if !changed {
+		return nil
+	}
+	inv := m.Invoicing
+	_, err = t.setCustomer.Execute(ctx, appcustomers.UpdateCustomerInput{ID: id, Type: &m.Type, CompanyName: &m.CompanyName,
+		ClientNumber: &m.ClientNumber, KVKNumber: &m.KVKNumber, VATNumber: &m.VATNumber, Email: patch.Of(m.Email),
+		FirstName: patch.Of(m.FirstName), LastName: patch.Of(m.LastName), Username: patch.Of(m.Username), Role: patch.Of(m.Role),
+		Billing: patch.Of(m.Billing), ShipToBilling: &m.ShipToBilling, AvatarURL: patch.Of(m.AvatarURL),
+		CustomerNote: patch.Of(m.CustomerNote), Invoicing: &inv})
+	return err
+}
+
+// MergeSupplier fills the supplier's empty fields from the contact and
+// saves the whole record through the supplier update.
+func (t *Targets) MergeSupplier(ctx context.Context, id string, p mbimport.Party) error {
+	s, err := t.getSupplier.Execute(ctx, id)
+	if err != nil {
+		return err
+	}
+	m, changed := fillSupplier(*s, p)
+	if !changed {
+		return nil
+	}
+	_, err = t.setSupplier.Execute(ctx, appsuppliers.UpdateSupplierInput{ID: id, Name: patch.Of(m.Name), Email: patch.Of(m.Email),
+		Phone: patch.Of(m.Phone), Country: patch.Of(m.Country), LeadTimeDays: patch.Of(m.LeadTimeDays),
+		PaymentTermDays: patch.Of(m.PaymentTermDays), DefaultLedgerAccountID: patch.Of(m.DefaultLedgerAccountID),
+		Status: patch.Of(m.Status), Notes: patch.Of(m.Notes), Details: patch.Of(m.Details)})
+	return err
+}
+
+func invoiceLines(lines []appmb.Line) []appinvoices.LineInput {
+	out := make([]appinvoices.LineInput, len(lines))
+	for i, l := range lines {
+		out[i] = appinvoices.LineInput{Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor,
+			VATCodeID: l.VATCodeID, LedgerAccountID: l.LedgerAccountID}
+	}
+	return out
+}
+
+func (t *Targets) RecordSalesInvoice(ctx context.Context, in appmb.SalesInvoice) (string, error) {
+	var file *appinvoices.Upload
+	if in.Original != nil {
+		file = &appinvoices.Upload{Name: in.Original.Name, Data: in.Original.Data}
+	}
+	inv, err := t.invoices.RecordExternal(ctx, appinvoices.ExternalInput{
+		Draft: appinvoices.DraftInput{CustomerID: in.CustomerID, Reference: in.Reference, Currency: in.Currency,
+			PricesIncludeTax: in.PricesIncludeTax, Lines: invoiceLines(in.Lines)},
+		Number: in.Number, Date: in.Date, DueDate: in.DueDate, FXRateMicros: in.FXRateMicros, SalesOrderID: in.SalesOrderID}, file)
+	if err != nil {
+		return "", err
+	}
+	return inv.ID, nil
+}
+
+// OrdersByKeys finds the shop's orders by number or by their id where they
+// came from, with the invoice each has.
+func (t *Targets) OrdersByKeys(ctx context.Context, keys []string) (map[string]appmb.OrderMatch, error) {
+	found, err := t.invoices.OrdersByKeys(ctx, keys)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]appmb.OrderMatch, len(found))
+	for k, m := range found {
+		out[k] = appmb.OrderMatch{OrderID: m.OrderID, InvoiceID: m.InvoiceID, Several: m.Several}
+	}
+	return out, nil
+}
+
+// AttachInvoiceOriginal adds an invoice's PDF from Moneybird, named after
+// its number.
+func (t *Targets) AttachInvoiceOriginal(ctx context.Context, invoiceID string, pdf []byte) error {
+	inv, err := t.invoices.Get(ctx, invoiceID)
+	if err != nil {
+		return err
+	}
+	name := "original.pdf"
+	if inv.Number != "" {
+		name = inv.Number + ".pdf"
+	}
+	_, err = t.invoices.AttachExternalOriginal(ctx, invoiceID, appinvoices.Upload{Name: name, Data: pdf})
+	return err
+}
+
+func (t *Targets) RecordInvoicePayment(ctx context.Context, id string, p appmb.Payment) error {
+	_, err := t.invoices.RecordPayment(ctx, id, appinvoices.PaymentInput{PaidOn: p.Date, AmountMinor: p.AmountMinor, Note: "Moneybird"})
+	return err
+}
+
+// Unpack is what of a Moneybird attachment the shop keeps: a file that
+// passes an upload's check as it is; a mail Moneybird kept with the
+// document (.eml) as the documents in it, none when it has none. Any other
+// file is refused, with its kind.
+func (t *Targets) Unpack(name, contentType string, data []byte) ([]appmb.File, string, error) {
+	if isMail(name, contentType) {
+		m, err := emailin.Parse(data)
+		if err != nil {
+			return nil, mailType, err
+		}
+		out := make([]appmb.File, 0, len(m.Files))
+		for _, f := range m.Files {
+			if appincoming.Usable(f.Data) {
+				out = append(out, appmb.File{Name: f.Name, Data: f.Data})
+			}
+		}
+		return out, mailType, nil
+	}
+	kind := appincoming.Sniff(data)
+	if err := incoming.CheckFile(kind, int64(len(data))); err != nil {
+		return nil, kind, err
+	}
+	return []appmb.File{{Name: name, Data: data}}, kind, nil
+}
+
+const mailType = "message/rfc822"
+
+func isMail(name, contentType string) bool {
+	return strings.EqualFold(filepath.Ext(name), ".eml") || strings.EqualFold(strings.TrimSpace(strings.Split(contentType, ";")[0]), mailType)
+}
+
+// RecordPurchase adds the document with its files, fills it in and books it.
+func (t *Targets) RecordPurchase(ctx context.Context, in appmb.Purchase) (string, error) {
+	var uploads []appincoming.Upload
+	for _, f := range in.Files {
+		uploads = append(uploads, appincoming.Upload{Name: f.Name, Data: f.Data})
+	}
+	kind := incoming.PurchaseInvoice
+	if in.Kind == "receipt" {
+		kind = incoming.Receipt
+	}
+	d, err := t.incoming.Create(ctx, kind, in.Currency, uploads)
+	if err != nil {
+		return "", err
+	}
+	lines := make([]appincoming.LineInput, len(in.Lines))
+	for i, l := range in.Lines {
+		lines[i] = appincoming.LineInput{Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor,
+			VATCodeID: l.VATCodeID, LedgerAccountID: l.LedgerAccountID}
+	}
+	date := in.Date
+	due := in.DueDate
+	if due == nil {
+		due = &date
+	}
+	if _, err := t.incoming.Update(ctx, d.ID, appincoming.UpdateInput{SupplierID: in.SupplierID, Reference: in.Reference,
+		DocumentDate: &date, DueDate: due, Currency: in.Currency, PricesIncludeTax: in.PricesIncludeTax, Lines: lines}); err != nil {
+		_ = t.incoming.Delete(ctx, d.ID)
+		return "", err
+	}
+	if in.FXRateMicros != nil {
+		if _, err := t.incoming.SetExchangeRate(ctx, d.ID, in.FXRateMicros); err != nil {
+			_ = t.incoming.Delete(ctx, d.ID)
+			return "", err
+		}
+	}
+	if in.Unbooked {
+		return d.ID, nil
+	}
+	if _, err := t.incoming.Book(ctx, d.ID); err != nil {
+		_ = t.incoming.Delete(ctx, d.ID)
+		return "", err
+	}
+	return d.ID, nil
+}
+
+// ShopCurrency is the shop's own currency (EUR when none is set).
+func (t *Targets) ShopCurrency(ctx context.Context) (string, error) {
+	var out string
+	err := t.in(ctx, func(ctx context.Context) error {
+		s, err := t.settings.Get(ctx)
+		if err != nil {
+			return err
+		}
+		if s != nil {
+			out = s.DefaultCurrency
+		}
+		return nil
+	})
+	if out == "" {
+		out = "EUR"
+	}
+	return out, err
+}
+
+// KeepRate keeps a rate Moneybird booked a payment at as the day's manual
+// rate, unless the day has a rate already (typed in, from ECB, or kept
+// for an earlier payment).
+func (t *Targets) KeepRate(ctx context.Context, currency string, date time.Time, rateMicros int64) error {
+	have, err := t.rates.RateOn(ctx, currency, date)
+	if errors.Is(err, fx.ErrExchangeRateNotFound) {
+		have, err = nil, nil
+	}
+	if err != nil {
+		return err
+	}
+	if have != nil && have.RateDate.Equal(fx.Day(date)) {
+		return nil
+	}
+	_, err = t.rates.SetManual(ctx, currency, date, rateMicros)
+	return err
+}
+
+func (t *Targets) RecordPurchasePayment(ctx context.Context, id string, p appmb.Payment) error {
+	_, err := t.incoming.RecordPayment(ctx, id, appincoming.PaymentInput{PaidOn: p.Date, AmountMinor: p.AmountMinor, Note: "Moneybird"})
+	return err
+}
+
+// FinancialAccount finds the bank account with the IBAN, else adds it.
+func (t *Targets) FinancialAccount(ctx context.Context, in appmb.FinancialAccount) (string, error) {
+	list, err := t.banking.ListAccounts(ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, a := range list {
+		if in.IBAN != "" && strings.EqualFold(strings.ReplaceAll(a.IBAN, " ", ""), in.IBAN) {
+			return a.ID, nil
+		}
+	}
+	a, err := t.banking.CreateAccount(ctx, banking.AccountInput{Name: in.Name, Kind: banking.KindBank,
+		IBAN: in.IBAN, Currency: in.Currency, Active: true})
+	if err != nil {
+		return "", err
+	}
+	return a.ID, nil
+}
+
+func (t *Targets) RecordTransaction(ctx context.Context, accountID string, in appmb.Transaction) (string, error) {
+	tx, err := t.banking.CreateTransaction(ctx, accountID, banking.TransactionInput{BookingDate: in.Date, AmountMinor: in.AmountMinor,
+		CounterpartyName: in.CounterpartyName, CounterpartyIBAN: in.CounterpartyIBAN, Description: in.Description})
+	if err != nil {
+		return "", err
+	}
+	return tx.ID, nil
+}
+
+// CreateAsset adds an asset. A chart without fixed asset accounts (one
+// made from Moneybird has none) gets them first, as Settings would set
+// them up: the asset's own account holds the cost when it has no other
+// use, the rest are found by their RGS code or added.
+func (t *Targets) CreateAsset(ctx context.Context, in appmb.Asset) (string, error) {
+	input := appassets.Input{Name: in.Name, AssetAccountID: in.AssetAccountID, PurchaseDate: in.PurchaseDate,
+		Cost: in.CostMinor, Residual: in.ResidualMinor, LifeMonths: in.LifeMonths}
+	a, err := t.assets.Create(ctx, input)
+	if errors.Is(err, assets.ErrAccountsMissing) {
+		if err = t.setUpAssetAccounts(ctx, in.AssetAccountID); err == nil {
+			a, err = t.assets.Create(ctx, input)
+		}
+	}
+	if err != nil {
+		return "", err
+	}
+	return a.ID, nil
+}
+
+func (t *Targets) setUpAssetAccounts(ctx context.Context, costAccountID string) error {
+	var picks map[ledger.Role]string
+	if costAccountID != "" {
+		picks = map[ledger.Role]string{ledger.RoleFixedAssets: costAccountID}
+	}
+	_, err := t.assets.SetUpAccounts(ctx, picks)
+	if errors.Is(err, ledger.ErrAssetAccountTaken) {
+		_, err = t.assets.SetUpAccounts(ctx, nil)
+	}
+	return err
+}

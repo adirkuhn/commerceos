@@ -17,6 +17,7 @@ import (
 	invDomain "github.com/adirkuhn/commerceos/domain/inventory"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	taxDomain "github.com/adirkuhn/commerceos/domain/tax"
+	"github.com/adirkuhn/commerceos/domain/vat"
 	"github.com/adirkuhn/commerceos/internal/crypto"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
@@ -72,8 +73,7 @@ type ImportWooProductsUseCase struct {
 	syncLogRepo      channelsDomain.SyncLogRepository
 	stock            stockRecorder
 	media            mediaUploader
-	taxClassRepo     taxDomain.TaxClassRepository
-	taxRateRepo      taxDomain.TaxRateRepository
+	vatCodes         vat.Repository
 	taxLinkRepo      taxDomain.ExternalTaxClassLinkRepository
 	outbox           eventrecord.Enqueuer
 }
@@ -91,8 +91,7 @@ func NewImportWooProductsUseCase(
 	syncLogRepo channelsDomain.SyncLogRepository,
 	stock stockRecorder,
 	media mediaUploader,
-	taxClassRepo taxDomain.TaxClassRepository,
-	taxRateRepo taxDomain.TaxRateRepository,
+	vatCodes vat.Repository,
 	taxLinkRepo taxDomain.ExternalTaxClassLinkRepository,
 	outbox eventrecord.Enqueuer,
 ) *ImportWooProductsUseCase {
@@ -100,7 +99,7 @@ func NewImportWooProductsUseCase(
 		db: db, connRepo: connRepo, wooFactory: wooFactory, encryptionSecret: encryptionSecret,
 		categoryRepo: categoryRepo, productRepo: productRepo, variantRepo: variantRepo,
 		skuRepo: skuRepo, listingRepo: listingRepo, syncLogRepo: syncLogRepo, stock: stock, media: media,
-		taxClassRepo: taxClassRepo, taxRateRepo: taxRateRepo, taxLinkRepo: taxLinkRepo,
+		vatCodes: vatCodes, taxLinkRepo: taxLinkRepo,
 		outbox: outbox,
 	}
 }
@@ -310,7 +309,7 @@ func (uc *ImportWooProductsUseCase) importOne(
 			PriceMinorUnits: priceMinorUnits, CurrencyCode: in.DefaultCurrency,
 			SalePriceMinorUnits: salePriceMinorUnits, SaleEndDate: saleEndDate,
 			IsVirtual:       wp.Virtual,
-			TaxClassID:      uc.resolveProductTaxClassID(ctx, slugToClassID, wp.TaxClass),
+			VATCodeID:       uc.resolveProductVATCodeID(ctx, slugToClassID, wp.TaxClass),
 			WooTaxClassSlug: &wooTaxClass,
 			WooTaxStatus:    &wooTaxStatus,
 			Status:          pmsDomain.SKUStatusActive, CreatedAt: now, UpdatedAt: now,

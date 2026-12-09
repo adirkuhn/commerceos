@@ -19,8 +19,6 @@ interface AppContextValue {
   theme: ResolvedTheme
   themePreference: ThemePreference
   cycleThemePreference: () => void
-  commandOpen: boolean
-  setCommandOpen: (open: boolean) => void
   // The sidebar as a drawer on small screens (always shown from lg up).
   navOpen: boolean
   setNavOpen: (open: boolean) => void
@@ -33,7 +31,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
   const activeNav = pathToNavItem(location.pathname)
   const { theme, preference: themePreference, cyclePreference: cycleThemePreference } = useTheme()
-  const [commandOpen, setCommandOpen] = useState(false)
   const [navOpen, setNavOpen] = useState(false)
 
   // Any navigation (a link, Back, the palette) closes the drawer.
@@ -44,7 +41,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [navigate])
 
   return (
-    <AppContext.Provider value={{ activeNav, setActiveNav, navSignal: location.key, theme, themePreference, cycleThemePreference, commandOpen, setCommandOpen, navOpen, setNavOpen }}>
+    <AppContext.Provider value={{ activeNav, setActiveNav, navSignal: location.key, theme, themePreference, cycleThemePreference, navOpen, setNavOpen }}>
       {children}
     </AppContext.Provider>
   )

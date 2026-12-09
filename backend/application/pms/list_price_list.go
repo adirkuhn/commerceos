@@ -29,7 +29,7 @@ type priceListCategories interface {
 }
 
 type priceListTaxRates interface {
-	Rate(ctx context.Context, taxClassID *string, country string) (rateBasisPoints int64, configured bool, err error)
+	Rate(ctx context.Context, vatCodeID *string) (rateBasisPoints int64, configured bool, err error)
 }
 
 // PriceListRow is one sellable SKU with everything needed to price it for
@@ -54,9 +54,9 @@ type PriceListRow struct {
 	AvailableQuantity   int64
 	EarliestExpiry      *time.Time
 	TaxRateBasisPoints  int64
-	// TaxRateConfigured is false when the SKU's VAT class (or, without one,
-	// the shop's default class) has no rate for the tax country -- then
-	// TaxRateBasisPoints is a 0 nobody chose, worth a warning.
+	// TaxRateConfigured is false when the SKU's VAT code (or, without one,
+	// the shop's default code) is not found -- then TaxRateBasisPoints is a
+	// 0 nobody chose, worth a warning.
 	TaxRateConfigured bool
 	// TargetMarkupBasisPoints is the markup (profit / cost) below which a
 	// price is too low -- the category override, else the tenant default.
@@ -137,7 +137,7 @@ func (uc *ListPriceListUseCase) Execute(ctx context.Context, in ListPriceListInp
 		for i := range categories {
 			categoryByID[categories[i].ID] = &categories[i]
 		}
-		rates := taxRateCache{resolver: uc.taxRates, country: settings.DefaultTaxCountry, byClass: map[string]resolvedRate{}}
+		rates := taxRateCache{resolver: uc.taxRates, byClass: map[string]resolvedRate{}}
 
 		// A never-saved tenant reads as all zero values, but its default is
 		// tax-inclusive prices (the column defaults to true).
@@ -146,7 +146,7 @@ func (uc *ListPriceListUseCase) Execute(ctx context.Context, in ListPriceListInp
 			row := r.row
 			stock := availability[row.SKUID]
 			row.AvailableQuantity, row.EarliestExpiry = stock.Available, stock.EarliestExpiry
-			if row.TaxRateBasisPoints, row.TaxRateConfigured, err = rates.get(ctx, r.taxClassID); err != nil {
+			if row.TaxRateBasisPoints, row.TaxRateConfigured, err = rates.get(ctx, r.vatCodeID); err != nil {
 				return err
 			}
 			var category *pmsDomain.Category
@@ -167,7 +167,7 @@ func (uc *ListPriceListUseCase) Execute(ctx context.Context, in ListPriceListInp
 // pendingPriceListRow carries the lookup keys a row still needs resolved.
 type pendingPriceListRow struct {
 	row        PriceListRow
-	taxClassID *string
+	vatCodeID  *string
 	categoryID *string
 }
 
@@ -185,7 +185,7 @@ func activeSKURows(products []POSProductWithSKUs, today time.Time) []pendingPric
 					PriceMinorUnits: s.PriceMinorUnits, SalePriceMinorUnits: s.ActiveSalePrice(today),
 					CostPriceMinorUnits: s.CostPriceMinorUnits,
 				},
-				taxClassID: s.TaxClassID,
+				vatCodeID:  s.VATCodeID,
 				categoryID: p.CategoryID,
 			})
 		}
@@ -193,11 +193,10 @@ func activeSKURows(products []POSProductWithSKUs, today time.Time) []pendingPric
 	return rows
 }
 
-// taxRateCache resolves each tax class once per request -- the resolver
-// reloads every class and rate on each call.
+// taxRateCache resolves each VAT code once per request -- the resolver
+// reloads every code on each call.
 type taxRateCache struct {
 	resolver priceListTaxRates
-	country  string
 	byClass  map[string]resolvedRate
 }
 
@@ -206,15 +205,15 @@ type resolvedRate struct {
 	configured  bool
 }
 
-func (c *taxRateCache) get(ctx context.Context, taxClassID *string) (int64, bool, error) {
+func (c *taxRateCache) get(ctx context.Context, vatCodeID *string) (int64, bool, error) {
 	key := ""
-	if taxClassID != nil {
-		key = *taxClassID
+	if vatCodeID != nil {
+		key = *vatCodeID
 	}
 	if r, ok := c.byClass[key]; ok {
 		return r.basisPoints, r.configured, nil
 	}
-	bp, configured, err := c.resolver.Rate(ctx, taxClassID, c.country)
+	bp, configured, err := c.resolver.Rate(ctx, vatCodeID)
 	if err != nil {
 		return 0, false, err
 	}

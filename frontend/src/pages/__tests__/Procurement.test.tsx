@@ -1086,7 +1086,7 @@ describe('Missing supplier review', () => {
 
   it('pre-fills the supplier name from the document extraction suggestion, still editable', async () => {
     vi.mocked(procurementApi.getPurchaseOrder).mockResolvedValue(detail({
-      purchase_order: po({ supplier_id: null, status: 'needs_review', suggested_supplier_name: 'Pedaços do Brasil, Lda.' }),
+      purchase_order: po({ supplier_id: null, status: 'needs_review', suggested_supplier_name: 'Sabores do Café, Lda.' }),
       line_items: [],
     }))
     vi.mocked(procurementApi.createSupplierAndAssignToPurchaseOrder).mockResolvedValue(
@@ -1097,7 +1097,7 @@ describe('Missing supplier review', () => {
     await userEvent.click(await screen.findByText('Missing supplier'))
 
     const nameInput = await screen.findByLabelText('New supplier name')
-    expect(nameInput).toHaveValue('Pedaços do Brasil, Lda.')
+    expect(nameInput).toHaveValue('Sabores do Café, Lda.')
 
     await userEvent.clear(nameInput)
     await userEvent.type(nameInput, 'Corrected Name')
@@ -1109,9 +1109,9 @@ describe('Missing supplier review', () => {
   })
 
   it('pre-selects the matching supplier and collapses the create-new box, when the suggestion matches an existing supplier', async () => {
-    vi.mocked(suppliersApi.listSuppliers).mockResolvedValue([supplier({ id: 'supplier-9', name: 'Pedaços do Brasil, Lda.' })])
+    vi.mocked(suppliersApi.listSuppliers).mockResolvedValue([supplier({ id: 'supplier-9', name: 'Sabores do Café, Lda.' })])
     vi.mocked(procurementApi.getPurchaseOrder).mockResolvedValue(detail({
-      purchase_order: po({ supplier_id: null, status: 'needs_review', suggested_supplier_name: 'PEDAÇOS DO BRASIL, LDA.' }),
+      purchase_order: po({ supplier_id: null, status: 'needs_review', suggested_supplier_name: 'SABORES DO CAFÉ, LDA.' }),
       line_items: [],
     }))
     vi.mocked(procurementApi.createSupplierAndAssignToPurchaseOrder).mockResolvedValue(
@@ -1129,16 +1129,16 @@ describe('Missing supplier review', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Confirm' }))
 
     await waitFor(() => expect(procurementApi.createSupplierAndAssignToPurchaseOrder).toHaveBeenCalledWith(
-      'test-token', 'po-1', { name: 'Pedaços do Brasil, Lda.' },
+      'test-token', 'po-1', { name: 'Sabores do Café, Lda.' },
     ))
   })
 
   it('still matches when the suggestion has trailing punctuation the stored supplier name lacks', async () => {
     // Reproduces a real report: AI extraction produced "LDA." while the
     // supplier was manually saved as "LDA" (no period).
-    vi.mocked(suppliersApi.listSuppliers).mockResolvedValue([supplier({ id: 'supplier-9', name: 'PEDAÇOS DO BRASIL, LDA' })])
+    vi.mocked(suppliersApi.listSuppliers).mockResolvedValue([supplier({ id: 'supplier-9', name: 'SABORES DO CAFÉ, LDA' })])
     vi.mocked(procurementApi.getPurchaseOrder).mockResolvedValue(detail({
-      purchase_order: po({ supplier_id: null, status: 'needs_review', suggested_supplier_name: 'PEDAÇOS DO BRASIL, LDA.' }),
+      purchase_order: po({ supplier_id: null, status: 'needs_review', suggested_supplier_name: 'SABORES DO CAFÉ, LDA.' }),
       line_items: [],
     }))
 

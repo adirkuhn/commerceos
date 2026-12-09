@@ -25,16 +25,16 @@ export interface CollectionTexts {
 export interface CollectionInput {
   name: string
   slug: string
-  description?: string
-  seo_title?: string
-  seo_description?: string
+  description: string | null
+  seo_title: string | null
+  seo_description: string | null
   type: CollectionType
-  match?: CollectionMatch
-  rules?: CollectionRule[]
+  match: CollectionMatch | null
+  rules: CollectionRule[] | null
   sort: CollectionSort
-  published?: boolean
+  published: boolean | null
   /** Texts per language other than the company one. */
-  translations?: Record<string, CollectionTexts>
+  translations: Record<string, CollectionTexts> | null
 }
 
 export interface Collection extends Required<Omit<CollectionInput, 'match' | 'rules' | 'published' | 'translations'>> {

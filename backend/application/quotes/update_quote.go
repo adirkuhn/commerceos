@@ -52,10 +52,14 @@ func (uc *UpdateQuoteUseCase) Execute(ctx context.Context, id string, in quotes.
 			return err
 		}
 		return eventrecord.Record(ctx, uc.outbox, events.QuoteUpdated, q.ID, eventrecord.NewChanges().
-			Set("name", before.Name, q.Name).
+			Set("reference_text", before.ReferenceText, q.ReferenceText).
+			Set("quote_date", before.QuoteDate, q.QuoteDate).
+			Set("valid_until", before.ValidUntil, q.ValidUntil).
+			Set("prices_include_tax", before.PricesIncludeTax, q.PricesIncludeTax).
 			Set("customer_id", before.CustomerID(), q.CustomerID()).
 			Set("discount_basis_points", before.DiscountBasisPoints, q.DiscountBasisPoints).
 			Set("currency_code", before.CurrencyCode, q.CurrencyCode).
+			Set("layout_id", before.LayoutID, q.LayoutID).
 			Set("line_count", len(before.Lines), len(q.Lines)).
 			Set("total_minor_units", before.Total(), q.Total()))
 	})

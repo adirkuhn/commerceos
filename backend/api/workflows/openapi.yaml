@@ -1,0 +1,574 @@
+openapi: 3.0.3
+info:
+  title: CommerceOS Invoice Workflows API
+  version: "1.0"
+  description: >-
+    How a shop invoices. An invoice workflow sets the payment term, the
+    payment text printed under an invoice and the payment reminders sent
+    when it is late, in each document language. One
+    workflow is the shop's default; a customer, an invoice or a recurring
+    invoice may follow another. A shop that has none gets the standard
+    workflow stored as its default the first time it lists them.
+servers:
+  - url: /api/v1
+
+paths:
+  /invoice-workflows:
+    get:
+      operationId: listWorkflows
+      summary: The shop's workflows by name
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkflowListResponse' }
+    post:
+      operationId: createWorkflow
+      summary: Add a workflow
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WorkflowInput' }
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkflowResponse' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoice-workflows/sample:
+    post:
+      operationId: sampleWorkflowText
+      summary: A text filled in with a made-up invoice of the shop's, to preview it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SampleTextInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SampleTextResponse' }
+
+  /invoice-workflows/next-number:
+    get:
+      operationId: nextWorkflowNumber
+      summary: The number an invoice numbered by a format would get if issued today
+      parameters:
+        - name: format
+          in: query
+          required: true
+          schema: { type: string, maxLength: 40 }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NextNumberResponse' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoice-workflows/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      operationId: getWorkflow
+      summary: One workflow
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkflowResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: updateWorkflow
+      summary: Change a workflow
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WorkflowInputReplace' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkflowResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteWorkflow
+      summary: Delete a workflow other than the default; what followed it follows the default
+      responses:
+        '204': { description: deleted }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /invoice-workflows/{id}/default:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    put:
+      operationId: setDefaultWorkflow
+      summary: Make a workflow the shop's default
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkflowResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /invoice-workflows/{id}/sender-identity:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    put:
+      operationId: setWorkflowSenderIdentity
+      summary: Pick the sender identity the workflow's documents go out as unless they pick their own
+      description: >-
+        null is the company profile. Drafts follow it; issued invoices and final quotes keep
+        the sender they went out with. 422 SENDER_IDENTITY_NOT_FOUND or SENDER_IDENTITY_ARCHIVED.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SenderIdentityPick' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkflowResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoice-workflows/{id}/payment-texts/{language}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+      - name: language
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/WorkflowLanguage' }
+    put:
+      operationId: setWorkflowPaymentText
+      summary: Change a workflow's payment text in one language, as typed on an invoice's sheet
+      description: >-
+        Every invoice following the workflow prints the new text from then
+        on; issued invoices keep the text they were issued with. An empty
+        text, or the standard one, makes the language follow the standard
+        text again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentTextInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkflowResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoice-workflows/{id}/order-rules:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      operationId: listOrderRules
+      summary: A workflow's order -> invoice rules, oldest first
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderRuleListResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createOrderRule
+      summary: Add an order -> invoice rule to a workflow
+      description: >-
+        When an order from one of the channels, paid one of the ways (either
+        list empty is any), reaches the rule's status, it gets an invoice
+        under this workflow -- a draft, or issued and, with send_email,
+        emailed to the customer. Only orders made on or after the day the
+        rule was turned on (active_from) are invoiced, and an order gets one
+        invoice at most. 409 ORDER_RULE_NAME_TAKEN; 422 for an unknown
+        channel or status, ORDER_RULE_EMAIL_NEEDS_ISSUE.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderRuleInput' }
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderRuleResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /order-invoice-rules/{ruleId}:
+    parameters:
+      - name: ruleId
+        in: path
+        required: true
+        schema: { type: string }
+    put:
+      operationId: updateOrderRule
+      summary: Change an order -> invoice rule; turning it on starts it today
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderRuleInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderRuleResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteOrderRule
+      summary: Delete an order -> invoice rule; the invoices it made stay
+      responses:
+        '204': { description: deleted }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /order-invoice-rule-options:
+    get:
+      operationId: getOrderRuleOptions
+      summary: What a rule can pick from -- channels, statuses, and the payment methods the shop's orders carry
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderRuleOptionsResponse' }
+
+components:
+  parameters:
+    id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+
+  responses:
+    Error:
+      description: error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    WorkflowLanguage:
+      type: string
+      enum: [en, nl, pt-BR]
+    PaymentTexts:
+      type: object
+      description: >-
+        The payment text by document language. A language left out prints
+        the standard text (standard_payment_texts). Texts name values in
+        braces: {amount}, {unpaid}, {due_date}, {invoice_date},
+        {invoice_number}, {payment_reference}, {iban}, {account_holder},
+        {company}, {customer}.
+      properties:
+        en: { type: string, maxLength: 1000 }
+        nl: { type: string, maxLength: 1000 }
+        pt-BR: { type: string, maxLength: 1000 }
+    PaymentTextInput:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string, maxLength: 1000 }
+    ReminderTexts:
+      type: object
+      description: >-
+        A reminder's subject (one line, at most 200 characters) or text by
+        document language; a language left out sends the standard one.
+        They name the payment text's values and {reminder_count} (1 for the
+        first reminder) and {days_overdue}.
+      properties:
+        en: { type: string, maxLength: 1000 }
+        nl: { type: string, maxLength: 1000 }
+        pt-BR: { type: string, maxLength: 1000 }
+    EmailTexts:
+      type: object
+      description: >-
+        The subject (one line, at most 200 characters) or message an
+        invoice is emailed with, by document language; a language left out
+        sends the standard one. They name the payment text's values.
+      properties:
+        en: { type: string, maxLength: 1000 }
+        nl: { type: string, maxLength: 1000 }
+        pt-BR: { type: string, maxLength: 1000 }
+    Reminders:
+      type: object
+      description: >-
+        Whether the workflow emails payment reminders for its late invoices
+        by itself, and when: the first first_after_days after the due date,
+        then every repeat_days, max in all. Reminders can be sent by hand
+        either way.
+      required: [on, first_after_days, repeat_days, max]
+      properties:
+        on: { type: boolean }
+        first_after_days: { type: integer, minimum: 1, maximum: 365 }
+        repeat_days: { type: integer, minimum: 1, maximum: 365 }
+        max: { type: integer, minimum: 1, maximum: 10 }
+    QuoteSettings:
+      type: object
+      description: >-
+        How the workflow's quotes are answered online. signing lets the
+        customer accept a quote (with a drawn signature) or decline it
+        through a link in its email, valid link_days; shop_signs_first lets
+        the shop sign before sending; auto_order makes a sales order of an
+        accepted quote, taking its stock from order_warehouse_id.
+      required: [signing, link_days, shop_signs_first, auto_order, order_warehouse_id]
+      properties:
+        signing: { type: boolean }
+        link_days: { type: integer, minimum: 1, maximum: 365 }
+        shop_signs_first: { type: boolean }
+        auto_order: { type: boolean }
+        order_warehouse_id: { type: string, nullable: true }
+    QuoteEmailTexts:
+      type: object
+      description: >-
+        The subject (one line, at most 200 characters) or message a quote
+        is emailed with to be answered online, by document language; a
+        language left out sends the standard one. They name
+        {quote_number}, {quote_date}, {valid_until}, {amount}, {company},
+        {customer} and {link}; the link also goes under the message as a
+        button.
+      properties:
+        en: { type: string, maxLength: 1000 }
+        nl: { type: string, maxLength: 1000 }
+        pt-BR: { type: string, maxLength: 1000 }
+    WorkflowInput:
+      type: object
+      required: [name, payment_term_days, payment_texts]
+      properties:
+        name: { type: string, maxLength: 80 }
+        payment_term_days: { type: integer, minimum: 0, maximum: 365 }
+        number_format:
+          nullable: true
+          type: string
+          maxLength: 40
+          description: >-
+            How its invoices are numbered: letters, digits and - / . _ as
+            they are, {year} for the year and {number} (or {number:4},
+            padded to four digits) once. Each format is its own series; one
+            with {year} starts again every year. null or empty:
+            {year}-{number:4}.
+        payment_texts: { $ref: '#/components/schemas/PaymentTexts' }
+        reminders:
+          nullable: true
+          description: "null: the standard schedule, switched off."
+          allOf: [{ $ref: '#/components/schemas/Reminders' }]
+        reminder_subjects: { allOf: [{ $ref: '#/components/schemas/ReminderTexts' }], nullable: true }
+        reminder_texts: { allOf: [{ $ref: '#/components/schemas/ReminderTexts' }], nullable: true }
+        email_subjects: { allOf: [{ $ref: '#/components/schemas/EmailTexts' }], nullable: true }
+        email_texts: { allOf: [{ $ref: '#/components/schemas/EmailTexts' }], nullable: true }
+        quotes:
+          nullable: true
+          description: "null: quotes are not answered online."
+          allOf: [{ $ref: '#/components/schemas/QuoteSettings' }]
+        quote_email_subjects: { allOf: [{ $ref: '#/components/schemas/QuoteEmailTexts' }], nullable: true }
+        quote_email_texts: { allOf: [{ $ref: '#/components/schemas/QuoteEmailTexts' }], nullable: true }
+
+    WorkflowInputReplace:
+      description: The whole record for a PUT; every property is sent, null where empty.
+      allOf:
+        - $ref: '#/components/schemas/WorkflowInput'
+        - type: object
+          required: [name, payment_term_days, payment_texts, number_format, reminders, reminder_subjects, reminder_texts, email_subjects, email_texts, quotes, quote_email_subjects, quote_email_texts]
+    SenderIdentityPick:
+      type: object
+      required: [sender_identity_id]
+      properties:
+        sender_identity_id: { type: string, format: uuid, nullable: true, description: null is the company profile. }
+
+    Workflow:
+      type: object
+      required: [id, name, payment_term_days, number_format, payment_texts, standard_payment_texts, reminders, reminder_subjects, reminder_texts,
+        standard_reminder_subjects, standard_reminder_texts, email_subjects, email_texts, standard_email_subjects, standard_email_texts,
+        quotes, quote_email_subjects, quote_email_texts, standard_quote_email_subjects, standard_quote_email_texts,
+        is_default, sender_identity_id, created_at, updated_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        sender_identity_id: { type: string, nullable: true, description: The sender identity its documents go out as; null is the company profile. }
+        payment_term_days: { type: integer }
+        number_format: { type: string }
+        payment_texts: { $ref: '#/components/schemas/PaymentTexts' }
+        standard_payment_texts:
+          description: What a language without a text of its own prints.
+          allOf: [{ $ref: '#/components/schemas/PaymentTexts' }]
+        reminders: { $ref: '#/components/schemas/Reminders' }
+        reminder_subjects: { $ref: '#/components/schemas/ReminderTexts' }
+        reminder_texts: { $ref: '#/components/schemas/ReminderTexts' }
+        standard_reminder_subjects:
+          description: What a language without a reminder subject of its own sends.
+          allOf: [{ $ref: '#/components/schemas/ReminderTexts' }]
+        standard_reminder_texts:
+          description: What a language without a reminder text of its own sends.
+          allOf: [{ $ref: '#/components/schemas/ReminderTexts' }]
+        email_subjects: { $ref: '#/components/schemas/EmailTexts' }
+        email_texts: { $ref: '#/components/schemas/EmailTexts' }
+        standard_email_subjects:
+          description: What a language without an email subject of its own sends.
+          allOf: [{ $ref: '#/components/schemas/EmailTexts' }]
+        standard_email_texts:
+          description: What a language without an email message of its own sends.
+          allOf: [{ $ref: '#/components/schemas/EmailTexts' }]
+        quotes: { $ref: '#/components/schemas/QuoteSettings' }
+        quote_email_subjects: { $ref: '#/components/schemas/QuoteEmailTexts' }
+        quote_email_texts: { $ref: '#/components/schemas/QuoteEmailTexts' }
+        standard_quote_email_subjects:
+          description: What a language without a quote email subject of its own sends.
+          allOf: [{ $ref: '#/components/schemas/QuoteEmailTexts' }]
+        standard_quote_email_texts:
+          description: What a language without a quote email message of its own sends.
+          allOf: [{ $ref: '#/components/schemas/QuoteEmailTexts' }]
+        is_default: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    WorkflowResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/Workflow' }
+        error: { nullable: true }
+    WorkflowListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Workflow' }
+        error: { nullable: true }
+    SampleTextInput:
+      type: object
+      required: [text, language]
+      properties:
+        text: { type: string, maxLength: 1000 }
+        language: { $ref: '#/components/schemas/WorkflowLanguage' }
+        kind:
+          type: string
+          enum: [payment, reminder]
+          description: >-
+            payment (the default) fills a payment text; reminder also fills
+            {reminder_count} (as the first) and {days_overdue} (a week).
+    NextNumberResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          required: [number]
+          properties:
+            number: { type: string }
+        error: { nullable: true }
+    SampleTextResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          required: [text]
+          properties:
+            text: { type: string }
+        error: { nullable: true }
+
+    OrderRuleSource:
+      type: string
+      enum: [pos, manual, woocommerce, bol, whatsapp, internal]
+    OrderRuleStatus:
+      type: string
+      enum: [processing, on-hold, shipped, completed]
+    OrderRuleAction:
+      type: string
+      enum: [draft, issue]
+    OrderRuleInput:
+      type: object
+      required: [name, enabled, sources, payment_methods, trigger_status, action, send_email]
+      properties:
+        name: { type: string, maxLength: 80 }
+        enabled: { type: boolean }
+        sources:
+          type: array
+          description: The channels whose orders it invoices; empty is any.
+          items: { $ref: '#/components/schemas/OrderRuleSource' }
+        payment_methods:
+          type: array
+          description: The payment methods (as orders store them) it invoices; empty is any.
+          items: { type: string, maxLength: 100 }
+        trigger_status: { $ref: '#/components/schemas/OrderRuleStatus' }
+        action: { $ref: '#/components/schemas/OrderRuleAction' }
+        send_email:
+          type: boolean
+          description: Email the issued invoice to the customer with the workflow's email; only with action issue.
+    OrderRule:
+      allOf:
+        - $ref: '#/components/schemas/OrderRuleInput'
+        - type: object
+          required: [id, workflow_id, created_at, updated_at]
+          properties:
+            id: { type: string }
+            workflow_id: { type: string }
+            active_from:
+              type: string
+              format: date
+              nullable: true
+              description: The day it was last turned on; older orders are left alone.
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+    OrderRuleResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/OrderRule' }
+    OrderRuleListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/OrderRule' }
+    OrderRulePaymentMethod:
+      type: object
+      required: [code, title]
+      properties:
+        code: { type: string }
+        title: { type: string }
+    OrderRuleOptions:
+      type: object
+      required: [sources, statuses, payment_methods]
+      properties:
+        sources:
+          type: array
+          items: { $ref: '#/components/schemas/OrderRuleSource' }
+        statuses:
+          type: array
+          items: { $ref: '#/components/schemas/OrderRuleStatus' }
+        payment_methods:
+          type: array
+          items: { $ref: '#/components/schemas/OrderRulePaymentMethod' }
+    OrderRuleOptionsResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/OrderRuleOptions' }
+    ErrorResponse:
+      type: object
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }

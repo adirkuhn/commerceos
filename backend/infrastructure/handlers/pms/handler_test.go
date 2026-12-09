@@ -764,27 +764,27 @@ func TestUpdateSKU_success(t *testing.T) {
 	assert.Contains(t, w.Body.String(), "2499")
 }
 
-func TestCreateSKU_passesTaxClassIdThrough(t *testing.T) {
-	taxClassID := "class-1"
-	s := &stubs{createSKU: stubCreateSKU{out: &pmsDomain.SKU{ID: "s1", SKUCode: "WID-L", PriceMinorUnits: 1999, CurrencyCode: "USD", Status: pmsDomain.SKUStatusActive, TaxClassID: &taxClassID}}}
+func TestCreateSKU_passesVatCodeIdThrough(t *testing.T) {
+	vatCodeID := "class-1"
+	s := &stubs{createSKU: stubCreateSKU{out: &pmsDomain.SKU{ID: "s1", SKUCode: "WID-L", PriceMinorUnits: 1999, CurrencyCode: "USD", Status: pmsDomain.SKUStatusActive, VATCodeID: &vatCodeID}}}
 	w := doRequest(newTestRouter(s), http.MethodPost, "/api/v1/pms/variants/v1/skus", map[string]any{
-		"sku_code": "WID-L", "price_minor_units": 1999, "currency_code": "USD", "status": "active", "tax_class_id": "class-1",
+		"sku_code": "WID-L", "price_minor_units": 1999, "currency_code": "USD", "status": "active", "vat_code_id": "class-1",
 	})
 	require.Equal(t, http.StatusCreated, w.Code)
-	require.NotNil(t, s.createSKU.gotInput.TaxClassID)
-	assert.Equal(t, "class-1", *s.createSKU.gotInput.TaxClassID)
+	require.NotNil(t, s.createSKU.gotInput.VATCodeID)
+	assert.Equal(t, "class-1", *s.createSKU.gotInput.VATCodeID)
 	assert.Contains(t, w.Body.String(), "class-1")
 }
 
-func TestUpdateSKU_passesTaxClassIdThrough(t *testing.T) {
-	taxClassID := "class-2"
-	s := &stubs{updateSKU: stubUpdateSKU{out: &pmsDomain.SKU{ID: "s1", SKUCode: "WID-L", PriceMinorUnits: 2499, CurrencyCode: "USD", Status: pmsDomain.SKUStatusActive, TaxClassID: &taxClassID}}}
+func TestUpdateSKU_passesVatCodeIdThrough(t *testing.T) {
+	vatCodeID := "class-2"
+	s := &stubs{updateSKU: stubUpdateSKU{out: &pmsDomain.SKU{ID: "s1", SKUCode: "WID-L", PriceMinorUnits: 2499, CurrencyCode: "USD", Status: pmsDomain.SKUStatusActive, VATCodeID: &vatCodeID}}}
 	w := doRequest(newTestRouter(s), http.MethodPatch, "/api/v1/pms/skus/s1", map[string]any{
-		"price_minor_units": 2499, "currency_code": "USD", "status": "active", "tax_class_id": "class-2",
+		"price_minor_units": 2499, "currency_code": "USD", "status": "active", "vat_code_id": "class-2",
 	})
 	require.Equal(t, http.StatusOK, w.Code)
-	require.NotNil(t, s.updateSKU.gotInput.TaxClassID)
-	assert.Equal(t, "class-2", *s.updateSKU.gotInput.TaxClassID)
+	require.NotNil(t, s.updateSKU.gotInput.VATCodeID)
+	assert.Equal(t, "class-2", *s.updateSKU.gotInput.VATCodeID)
 	assert.Contains(t, w.Body.String(), "class-2")
 }
 

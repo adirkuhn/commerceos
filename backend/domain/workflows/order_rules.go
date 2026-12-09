@@ -1,0 +1,201 @@
+package workflows
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/adirkuhn/commerceos/domain/errs"
+	"github.com/adirkuhn/commerceos/domain/oms"
+)
+
+var (
+	ErrRuleNotFound        = errs.New("ORDER_RULE_NOT_FOUND", "order rule not found")
+	ErrRuleNameRequired    = errs.New("ORDER_RULE_NAME_REQUIRED", "a rule needs a name")
+	ErrRuleNameTooLong     = errs.New("ORDER_RULE_NAME_TOO_LONG", "a rule's name can be at most 80 characters")
+	ErrRuleNameTaken       = errs.New("ORDER_RULE_NAME_TAKEN", "another rule already has this name")
+	ErrRuleUnknownSource   = errs.New("ORDER_RULE_UNKNOWN_CHANNEL", "a rule names a channel that does not exist")
+	ErrRuleInvalidStatus   = errs.New("ORDER_RULE_INVALID_STATUS", "a rule starts when an order is processing, on hold, shipped or completed")
+	ErrRuleInvalidAction   = errs.New("ORDER_RULE_INVALID_ACTION", "a rule makes a draft or issues the invoice")
+	ErrRuleEmailNeedsIssue = errs.New("ORDER_RULE_EMAIL_NEEDS_ISSUE", "only an issued invoice can be emailed")
+	ErrRuleBadPayment      = errs.New("ORDER_RULE_INVALID_PAYMENT_METHOD", "a payment method is one line of at most 100 characters")
+)
+
+const maxRuleName = 80
+
+// RuleAction is what an order rule does with the invoice it makes.
+type RuleAction string
+
+const (
+	// RuleDraft leaves the invoice a draft for the shop to check.
+	RuleDraft RuleAction = "draft"
+	// RuleIssue issues it under the workflow's number series.
+	RuleIssue RuleAction = "issue"
+)
+
+// RuleStatuses are the order statuses a rule can start on: the ones where
+// the sale stands.
+var RuleStatuses = []oms.SalesOrderStatus{
+	oms.SalesOrderStatusProcessing, oms.SalesOrderStatusOnHold,
+	oms.SalesOrderStatusShipped, oms.SalesOrderStatusCompleted,
+}
+
+// RuleSources are the channels an order can come in through.
+var RuleSources = []oms.SalesOrderSource{
+	oms.SalesOrderSourcePOS, oms.SalesOrderSourceManual, oms.SalesOrderSourceWooCommerce,
+	oms.SalesOrderSourceBol, oms.SalesOrderSourceWhatsApp, oms.SalesOrderSourceInternal,
+}
+
+// OrderRule turns orders into invoices under its workflow: an order from
+// one of Sources, paid one of PaymentMethods (either empty is any), that
+// reaches TriggerStatus gets an invoice -- a draft, or issued and, when
+// SendEmail, emailed to the customer.
+type OrderRule struct {
+	ID             string
+	TenantID       string
+	WorkflowID     string
+	Name           string
+	Enabled        bool
+	Sources        []oms.SalesOrderSource
+	PaymentMethods []string
+	TriggerStatus  oms.SalesOrderStatus
+	Action         RuleAction
+	SendEmail      bool
+	// ActiveFrom is the day the rule was last turned on; orders made
+	// before it are left alone, so turning a rule on never invoices the
+	// past.
+	ActiveFrom *time.Time
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+// RuleInput is a rule's editable content.
+type RuleInput struct {
+	Name           string
+	Enabled        bool
+	Sources        []string
+	PaymentMethods []string
+	TriggerStatus  string
+	Action         string
+	SendEmail      bool
+}
+
+// NewOrderRule makes a rule for a workflow.
+func NewOrderRule(tenantID, workflowID string, in RuleInput, now time.Time) (*OrderRule, error) {
+	r := &OrderRule{TenantID: tenantID, WorkflowID: workflowID, CreatedAt: now}
+	if err := r.Revise(in, now); err != nil {
+		return nil, err
+	}
+	return r, nil
+}
+
+// Revise replaces the rule's content; turning it on starts it today. On an
+// invalid input the rule is left as it was.
+func (r *OrderRule) Revise(in RuleInput, now time.Time) error {
+	name := strings.TrimSpace(in.Name)
+	switch {
+	case name == "":
+		return ErrRuleNameRequired
+	case utf8.RuneCountInString(name) > maxRuleName:
+		return ErrRuleNameTooLong
+	}
+	sources := []oms.SalesOrderSource{}
+	for _, s := range in.Sources {
+		src := oms.SalesOrderSource(strings.TrimSpace(s))
+		if !slices.Contains(RuleSources, src) {
+			return ErrRuleUnknownSource
+		}
+		if !slices.Contains(sources, src) {
+			sources = append(sources, src)
+		}
+	}
+	methods := []string{}
+	for _, m := range in.PaymentMethods {
+		m = strings.TrimSpace(m)
+		if m == "" || utf8.RuneCountInString(m) > 100 || strings.ContainsAny(m, "\r\n") {
+			return ErrRuleBadPayment
+		}
+		if !slices.Contains(methods, m) {
+			methods = append(methods, m)
+		}
+	}
+	status := oms.SalesOrderStatus(in.TriggerStatus)
+	if !slices.Contains(RuleStatuses, status) {
+		return ErrRuleInvalidStatus
+	}
+	action := RuleAction(in.Action)
+	if action != RuleDraft && action != RuleIssue {
+		return ErrRuleInvalidAction
+	}
+	if in.SendEmail && action != RuleIssue {
+		return ErrRuleEmailNeedsIssue
+	}
+	if in.Enabled && (!r.Enabled || r.ActiveFrom == nil) {
+		day := dayOf(now)
+		r.ActiveFrom = &day
+	}
+	r.Name, r.Enabled, r.Sources, r.PaymentMethods = name, in.Enabled, sources, methods
+	r.TriggerStatus, r.Action, r.SendEmail, r.UpdatedAt = status, action, in.SendEmail, now
+	return nil
+}
+
+// OrderFacts is what a rule looks at on an order.
+type OrderFacts struct {
+	Source        oms.SalesOrderSource
+	PaymentMethod string
+	Status        oms.SalesOrderStatus
+	CreatedAt     time.Time
+}
+
+// Matches reports whether the rule invoices the order now.
+func (r OrderRule) Matches(o OrderFacts) bool {
+	if !r.Enabled || r.ActiveFrom == nil || o.Status != r.TriggerStatus {
+		return false
+	}
+	if dayOf(o.CreatedAt).Before(*r.ActiveFrom) {
+		return false
+	}
+	if len(r.Sources) > 0 && !slices.Contains(r.Sources, o.Source) {
+		return false
+	}
+	return len(r.PaymentMethods) == 0 || slices.ContainsFunc(r.PaymentMethods, func(m string) bool {
+		return strings.EqualFold(m, strings.TrimSpace(o.PaymentMethod))
+	})
+}
+
+// FirstMatch is the first of rules (oldest first) that invoices the order.
+func FirstMatch(rules []OrderRule, o OrderFacts) (OrderRule, bool) {
+	for _, r := range rules {
+		if r.Matches(o) {
+			return r, true
+		}
+	}
+	return OrderRule{}, false
+}
+
+func dayOf(t time.Time) time.Time {
+	y, m, d := t.UTC().Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+}
+
+// RuleRepository stores order rules, in the tenant's transaction.
+type RuleRepository interface {
+	// ListRules is a workflow's rules, oldest first; "" lists every
+	// workflow's.
+	ListRules(ctx context.Context, workflowID string) ([]OrderRule, error)
+	// EnabledRules is the shop's rules that are on, oldest first.
+	EnabledRules(ctx context.Context) ([]OrderRule, error)
+	GetRule(ctx context.Context, id string) (*OrderRule, error)
+	CreateRule(ctx context.Context, r *OrderRule) error
+	UpdateRule(ctx context.Context, r *OrderRule) error
+	DeleteRule(ctx context.Context, id string) error
+}
+
+// PaymentMethod is one way the shop's orders were paid, as orders store it
+// (Code) and name it (Title): what a rule can pick from.
+type PaymentMethod struct {
+	Code  string
+	Title string
+}

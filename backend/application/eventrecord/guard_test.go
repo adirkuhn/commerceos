@@ -52,7 +52,7 @@ func TestEveryWriteRaisesAnEvent(t *testing.T) {
 // write-looking names of non-persistence calls (time, maps, URLs, slices).
 var (
 	writeMethod = regexp.MustCompile(`^(Create|Update|Delete|Save|Upsert|Insert|Replace|Remove|Add|Set|Mark|Clear|Attach|Link|Unlink|Increment|Decrement|Append|Archive|Restore|Assign|Complete|Cancel|Reset|Move|Bulk|Revoke|Grant|Claim|Toggle|Approve|Reject|Publish|Unpublish|Activate|Deactivate|Enable|Disable|Expire|Confirm|Adjust|Transfer|Reserve|Release|Rename|Merge|Record|Touch|Purge|Prune|Dismiss|Acknowledge)`)
-	notWrites  = []string{"Add", "AddDate", "Set", "SetString", "Record", "Replace"}
+	notWrites   = []string{"Add", "AddDate", "Set", "SetString", "Record", "Replace", "Enabled", "Disabled", "Settlement"}
 )
 
 // pkgFuncs is one application package: every function/method body by

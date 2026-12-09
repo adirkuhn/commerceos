@@ -95,6 +95,50 @@
           "messageOne": "1 evento não foi processado há {{hours}} horas. Fale com o suporte se isso continuar acontecendo."
         }
       }
+    },
+    "quotes": {
+      "quote": {
+        "accepted": {
+          "title": "Orçamento {{number}} aceito",
+          "message": "O cliente aceitou o orçamento online e o assinou."
+        },
+        "rejected": {
+          "title": "Orçamento {{number}} recusado",
+          "message": "O cliente recusou o orçamento online."
+        },
+        "order_failed": {
+          "title": "Nenhum pedido criado do orçamento {{number}}",
+          "message": "O orçamento foi aceito, mas o pedido de venda não pôde ser criado: {{error}}"
+        }
+      }
+    },
+    "invoices": {
+      "order_rule": {
+        "failed": {
+          "title": "Fatura do pedido {{number}} não concluída",
+          "message": "A regra “{{rule}}” não conseguiu concluir a fatura: {{error}}"
+        }
+      }
+    },
+    "incoming": {
+      "email": {
+        "failing": {
+          "title": "Caixa de e-mail de documentos não lida",
+          "message": "Não foi possível ler a caixa de e-mail de documentos recebidos. As configurações dela mostram o motivo; uma nova tentativa será feita mais tarde."
+        }
+      }
+    },
+    "bank": {
+      "connection": {
+        "failing": {
+          "title": "Conexão bancária com {{bank}} não lida",
+          "message": "Não foi possível buscar as transações de {{bank}}. A conexão mostra o motivo; uma nova tentativa será feita mais tarde."
+        },
+        "expiring": {
+          "title": "Conexão bancária com {{bank}} termina em breve",
+          "message": "O acesso dado por {{bank}} termina em {{date}}. Conecte novamente antes disso para continuar buscando transações."
+        }
+      }
     }
   }
 }

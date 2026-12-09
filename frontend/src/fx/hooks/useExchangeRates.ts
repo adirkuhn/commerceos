@@ -1,23 +1,23 @@
 import i18next from 'i18next'
 import { useState, useEffect, useCallback } from 'react'
-import type { ExchangeRate, UpsertExchangeRateInput } from '../types'
+import type { ExchangeRate } from '../types'
 import * as api from '../api'
 import { apiErrorText } from '../../api/apiErrorText'
 
-interface UseExchangeRatesState {
+interface UseExchangeRates {
+  // Per currency, the rate that applies today.
   rates: ExchangeRate[]
+  baseCurrency: string
+  date: string
   loading: boolean
   error: string | null
+  refresh: () => Promise<void>
 }
 
-interface UseExchangeRatesActions {
-  refresh: () => void
-  upsert: (input: UpsertExchangeRateInput) => Promise<ExchangeRate>
-  remove: (currencyCode: string) => Promise<void>
-}
-
-export function useExchangeRates(token: string): UseExchangeRatesState & UseExchangeRatesActions {
+export function useExchangeRates(token: string): UseExchangeRates {
   const [rates, setRates] = useState<ExchangeRate[]>([])
+  const [baseCurrency, setBaseCurrency] = useState('')
+  const [date, setDate] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -26,8 +26,10 @@ export function useExchangeRates(token: string): UseExchangeRatesState & UseExch
     setLoading(true)
     setError(null)
     try {
-      const data = await api.listExchangeRates(token)
-      setRates(data)
+      const data = await api.listCurrentExchangeRates(token)
+      setRates(data.rates)
+      setBaseCurrency(data.base_currency)
+      setDate(data.date)
     } catch (e) {
       setError(apiErrorText(e) ?? i18next.t('settings:unknownError'))
     } finally {
@@ -35,18 +37,7 @@ export function useExchangeRates(token: string): UseExchangeRatesState & UseExch
     }
   }, [token])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => { void load() }, [load])
 
-  const upsert = useCallback(async (input: UpsertExchangeRateInput): Promise<ExchangeRate> => {
-    const result = await api.upsertExchangeRate(token, input)
-    setRates(prev => (prev.some(r => r.currency_code === result.currency_code) ? prev.map(r => (r.currency_code === result.currency_code ? result : r)) : [...prev, result]))
-    return result
-  }, [token])
-
-  const remove = useCallback(async (currencyCode: string): Promise<void> => {
-    await api.deleteExchangeRate(token, currencyCode)
-    setRates(prev => prev.filter(r => r.currency_code !== currencyCode))
-  }, [token])
-
-  return { rates, loading, error, refresh: load, upsert, remove }
+  return { rates, baseCurrency, date, loading, error, refresh: load }
 }

@@ -1,0 +1,228 @@
+// Package orderrules turns sales orders into invoices by the shop's order
+// -> invoice rules (domain/workflows OrderRule), as their status changes.
+package orderrules
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"gorm.io/gorm"
+
+	"github.com/adirkuhn/commerceos/application/eventrecord"
+	appnotifications "github.com/adirkuhn/commerceos/application/notifications"
+	"github.com/adirkuhn/commerceos/domain/errs"
+	"github.com/adirkuhn/commerceos/domain/events"
+	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
+	"github.com/adirkuhn/commerceos/domain/invoices"
+	notificationsDomain "github.com/adirkuhn/commerceos/domain/notifications"
+	"github.com/adirkuhn/commerceos/domain/oms"
+	"github.com/adirkuhn/commerceos/domain/workflows"
+	"github.com/adirkuhn/commerceos/internal/idgen"
+	"github.com/adirkuhn/commerceos/internal/tenant"
+)
+
+type (
+	// orderReader reads the order a rule looks at (domain/oms).
+	orderReader interface {
+		FindByID(ctx context.Context, id string) (*oms.SalesOrder, error)
+	}
+	// originReader is where an order came from (application/integrations).
+	originReader interface {
+		Of(ctx context.Context, salesOrderID string) (*integrationsDomain.SalesOrderOrigin, error)
+	}
+	// invoicer makes and issues the invoice (application/invoices).
+	invoicer interface {
+		FindBySalesOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error)
+		FromOrderUnder(ctx context.Context, salesOrderID string, workflowID *string) (*invoices.Invoice, error)
+		Issue(ctx context.Context, id string) (*invoices.Invoice, error)
+	}
+	// mailer emails an issued invoice with its workflow's email
+	// (application/documents).
+	mailer interface {
+		SendInvoiceByItself(ctx context.Context, id string) error
+	}
+	// notifier tells the shop (application/notifications).
+	notifier interface {
+		Execute(ctx context.Context, in appnotifications.CreateNotificationInput) (*notificationsDomain.Notification, error)
+	}
+)
+
+// Deps is what Applier works with.
+type Deps struct {
+	DB         *gorm.DB
+	Rules      workflows.RuleRepository
+	Orders     orderReader
+	Origins    originReader
+	Activities oms.SalesOrderActivityRepository
+	Invoices   invoicer
+	Mailer     mailer
+	Notifier   notifier
+	Outbox     eventrecord.Enqueuer
+	Now        func() time.Time
+}
+
+// Applier invoices an order by the first rule it matches.
+type Applier struct{ d Deps }
+
+func NewApplier(d Deps) *Applier {
+	if d.Now == nil {
+		d.Now = time.Now
+	}
+	return &Applier{d: d}
+}
+
+// The steps a rule takes, named when one fails.
+const (
+	stepCreate = "create"
+	stepIssue  = "issue"
+	stepEmail  = "email"
+)
+
+// Apply invoices the order when one of the shop's rules matches it as it is
+// now. An order already invoiced is left alone, so a repeated event or two
+// matching rules never make a second invoice. An error is returned only
+// when nothing was made yet and trying again may work; a rule that cannot
+// finish tells the shop and the order's activity instead, and is not tried
+// again. Its invoice is looked for first, whatever the rules: that links an
+// order that came in after its sale was recorded from elsewhere (an import,
+// a till) to that invoice as soon as the order is here.
+func (a *Applier) Apply(ctx context.Context, salesOrderID string) error {
+	if _, err := a.d.Invoices.FindBySalesOrder(ctx, salesOrderID); err == nil {
+		return nil
+	} else if !errors.Is(err, invoices.ErrNotFound) {
+		return fmt.Errorf("applyOrderRule: %w", err)
+	}
+	rule, order, ok, err := a.match(ctx, salesOrderID)
+	if err != nil || !ok {
+		return err
+	}
+	inv, err := a.d.Invoices.FromOrderUnder(ctx, salesOrderID, &rule.WorkflowID)
+	switch {
+	case errors.Is(err, invoices.ErrOrderAlreadyInvoiced):
+		return nil
+	case err != nil && !coded(err):
+		return fmt.Errorf("applyOrderRule: %w", err)
+	case err != nil:
+		a.failed(ctx, rule, order, "", stepCreate, err)
+		return nil
+	}
+	if rule.Action == workflows.RuleIssue {
+		if _, err := a.d.Invoices.Issue(ctx, inv.ID); err != nil {
+			a.failed(ctx, rule, order, inv.ID, stepIssue, err)
+			return nil
+		}
+	}
+	emailed := false
+	if rule.SendEmail {
+		if err := a.d.Mailer.SendInvoiceByItself(ctx, inv.ID); err != nil {
+			a.failed(ctx, rule, order, inv.ID, stepEmail, err)
+			return nil
+		}
+		emailed = true
+	}
+	a.done(ctx, rule, order, inv.ID, emailed)
+	return nil
+}
+
+// match finds the rule for the order, if any, and whether it still needs
+// an invoice.
+func (a *Applier) match(ctx context.Context, salesOrderID string) (workflows.OrderRule, *oms.SalesOrder, bool, error) {
+	var rule workflows.OrderRule
+	var order *oms.SalesOrder
+	found := false
+	err := tenant.WithTenant(ctx, a.d.DB, func(ctx context.Context) error {
+		rules, err := a.d.Rules.EnabledRules(ctx)
+		if err != nil || len(rules) == 0 {
+			return err
+		}
+		order, err = a.d.Orders.FindByID(ctx, salesOrderID)
+		if errors.Is(err, oms.ErrSalesOrderNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		facts := workflows.OrderFacts{Status: order.Status, PaymentMethod: order.PaymentMethod, CreatedAt: order.CreatedAt}
+		if origin, err := a.d.Origins.Of(ctx, salesOrderID); err == nil {
+			facts.Source = oms.SalesOrderSource(origin.Origin)
+		} else if !errors.Is(err, integrationsDomain.ErrSalesOrderOriginNotFound) {
+			return err
+		}
+		rule, found = workflows.FirstMatch(rules, facts)
+		return nil
+	})
+	if err != nil {
+		return rule, nil, false, fmt.Errorf("applyOrderRule: %w", err)
+	}
+	if !found {
+		return rule, nil, false, nil
+	}
+	return rule, order, true, nil
+}
+
+// coded reports an error the shop can act on (a domain refusal), as
+// against a failure worth trying again.
+func coded(err error) bool {
+	_, _, ok := errs.CodeOf(err)
+	return ok
+}
+
+func (a *Applier) done(ctx context.Context, rule workflows.OrderRule, order *oms.SalesOrder, invoiceID string, emailed bool) {
+	a.record(ctx, order.ID, oms.ActivityTypeInvoiceByRule, "Invoice made by rule "+rule.Name,
+		map[string]any{"rule_name": rule.Name, "invoice_id": invoiceID, "action": rule.Action, "emailed": emailed},
+		events.OrderRuleApplied, eventrecord.Data{"rule_id": rule.ID, "invoice_id": invoiceID, "action": string(rule.Action), "emailed": emailed})
+}
+
+// failed tells the shop and the order's activity that the rule could not
+// finish; what it made stays for the shop to finish by hand.
+func (a *Applier) failed(ctx context.Context, rule workflows.OrderRule, order *oms.SalesOrder, invoiceID, step string, cause error) {
+	code, message, ok := errs.CodeOf(cause)
+	if !ok {
+		code, message = "INTERNAL", lastPart(cause)
+	}
+	a.record(ctx, order.ID, oms.ActivityTypeInvoiceRuleFailed, "Rule "+rule.Name+" could not finish the invoice: "+message,
+		map[string]any{"rule_name": rule.Name, "invoice_id": invoiceID, "step": step, "code": code, "error": message},
+		events.OrderRuleFailed, eventrecord.Data{"rule_id": rule.ID, "invoice_id": invoiceID, "step": step, "code": code})
+	if a.d.Notifier == nil {
+		return
+	}
+	link := "/sales-orders/" + order.ID
+	if invoiceID != "" {
+		link = "/invoices/" + invoiceID
+	}
+	if _, err := a.d.Notifier.Execute(ctx, appnotifications.CreateNotificationInput{Type: notificationsDomain.TypeOrderRuleFailed,
+		Params: map[string]any{"number": order.Number, "rule": rule.Name, "error": message}, Link: link}); err != nil {
+		log.Printf("order %s: notify rule failure: %v", order.ID, err)
+	}
+}
+
+// record writes the order's activity and the event together; a failure is
+// logged -- the invoice stands either way.
+func (a *Applier) record(ctx context.Context, orderID, activityType, summary string, meta map[string]any, action events.ActionType, data eventrecord.Data) {
+	metadata, _ := json.Marshal(meta)
+	err := tenant.WithTenant(ctx, a.d.DB, func(ctx context.Context) error {
+		if err := a.d.Activities.Create(ctx, &oms.SalesOrderActivity{
+			ID: idgen.NewV4(), TenantID: tenant.IDFromContext(ctx), SalesOrderID: orderID, UserID: oms.SystemUserID,
+			ActivityType: activityType, Summary: summary, Metadata: metadata, CreatedAt: a.d.Now().UTC(),
+		}); err != nil {
+			return err
+		}
+		return eventrecord.Record(ctx, a.d.Outbox, action, orderID, data)
+	})
+	if err != nil {
+		log.Printf("order %s: record rule outcome: %v", orderID, err)
+	}
+}
+
+func lastPart(err error) string {
+	msg := err.Error()
+	if i := strings.LastIndex(msg, ": "); i >= 0 {
+		return msg[i+2:]
+	}
+	return msg
+}

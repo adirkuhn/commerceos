@@ -1,0 +1,81 @@
+{
+  "title": "Set up your shop",
+  "intro": "A few things to set up before CommerceOS works for you. Each step checks itself once it is done.",
+  "allDone": "Everything is set up.",
+  "progress": "{{done}} of {{total}} done",
+  "hide": "Hide",
+  "showOnToday": "Show on Today again",
+  "review": "Review",
+  "setUp": "Set up",
+  "chooseOther": "Choose another",
+  "adminOnly": "Only owners and admins set the shop up.",
+  "status": {
+    "done": "done",
+    "todo": "to do",
+    "attention": "needs attention"
+  },
+  "errors": {
+    "load": "The set-up checklist could not be loaded.",
+    "save": "That did not work. Try again."
+  },
+  "banner": {
+    "text": "Your shop has no timezone yet, so dates follow UTC: a payment made late in the evening can land on the wrong day."
+  },
+  "steps": {
+    "company": {
+      "title": "Company details",
+      "todo": "Your business name and address, as printed on documents."
+    },
+    "timezone": {
+      "title": "Timezone",
+      "todo": "The day every payment, invoice and report follows.",
+      "use": "Use {{zone}}"
+    },
+    "modules": {
+      "title": "Modules",
+      "todo": "Turn on what your shop uses, or keep the standard set.",
+      "keep": "Keep as they are"
+    },
+    "email": {
+      "title": "Email connection",
+      "todo": "Your own mail server, so invoices and quotes go out from your address.",
+      "attention": "The connection fails to send. Check its settings."
+    },
+    "layout": {
+      "title": "Document layout",
+      "todo": "How quotes, orders and invoices look, with your logo."
+    },
+    "chart": {
+      "title": "Chart of accounts",
+      "todo": "The ledger accounts your books use."
+    },
+    "periods": {
+      "title": "VAT and financial year",
+      "todo": "How often you file VAT and when your financial year starts."
+    },
+    "bank": {
+      "title": "Bank",
+      "todo": "A bank account with statements or a live connection."
+    },
+    "workflow": {
+      "title": "Invoice workflow",
+      "todo": "Check the invoice numbering and payment terms."
+    }
+  },
+  "missing": {
+    "company": {
+      "legal_name": "Legal name missing",
+      "address": "Address incomplete",
+      "vat_number": "VAT number missing",
+      "kvk_number": "KVK number missing"
+    },
+    "layout": {
+      "layout": "No layout yet",
+      "logo": "No logo yet"
+    },
+    "bank": {
+      "account": "No bank account yet",
+      "transactions": "No statements or connection yet"
+    }
+  }
+}

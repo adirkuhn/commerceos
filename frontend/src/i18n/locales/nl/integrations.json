@@ -320,11 +320,11 @@
     "addFailed": "Belastingkoppeling toevoegen mislukt",
     "deleteFailed": "Belastingkoppeling verwijderen mislukt",
     "empty": "Nog geen WooCommerce-belastingen — voer een import uit om ze op te halen, of voeg er hieronder een toe.",
-    "intro": "Elke WooCommerce-belastingklasse die bij een import is gezien, staat hier, gekoppeld aan een CommerceOS-belastingklasse. Wijzig of verwijder een koppeling, of voeg er handmatig een toe voor een Woo-belastingklasse die nog niet is geïmporteerd.",
-    "linkedClass": "Gekoppelde belastingklasse",
+    "intro": "Elke WooCommerce-belastingklasse uit een import staat hier, gekoppeld aan een van je btw-codes voor verkoop. Koppel opnieuw, verwijder een koppeling of voeg er een toe voor een Woo-belastingklasse die nog niet is geïmporteerd.",
+    "linkedClass": "Gekoppelde btw-code",
     "loadFailed": "WooCommerce-belastingen laden mislukt",
     "standard": "Standaard",
-    "taxClass": "Belastingklasse",
+    "taxClass": "Btw-code",
     "title": "WooCommerce-belastingen",
     "updateFailed": "Belastingkoppeling bijwerken mislukt",
     "wooClass": "Woo-belastingklasse"
@@ -338,80 +338,6 @@
     "regenerate": "Nieuw geheim genereren",
     "secretOnce": "Geheim (eenmalig getoond — kopieer het nu)",
     "title": "Ondertekeningsgeheim van webhook"
-  },
-  "moneybird": {
-    "name": "Moneybird",
-    "tokenLabel": "Persoonlijk API-token",
-    "tokenHint": "Maak in Moneybird een persoonlijk API-token aan bij je gebruikersinstellingen (Ontwikkelaars). CommerceOS bewaart het versleuteld.",
-    "loadFailed": "Moneybird kon niet worden geladen.",
-    "sendFailed": "Versturen naar Moneybird is mislukt.",
-    "saveFailed": "Opslaan is mislukt.",
-    "saved": "Opgeslagen",
-    "save": "Opslaan",
-    "card": {
-      "notSent": "Nog niet naar Moneybird verstuurd.",
-      "failed": "Laatste verzending mislukt: {{error}}",
-      "estimateSent": "Als offerte naar Moneybird verstuurd.",
-      "booked": "Geboekt in Moneybird.",
-      "bookedPaid": "Geboekt in Moneybird, betaling geregistreerd.",
-      "open": "Openen in Moneybird",
-      "autoSyncOn": "Automatisch versturen staat aan.",
-      "send": "Naar Moneybird versturen",
-      "retry": "Opnieuw proberen",
-      "update": "Bijwerken in Moneybird",
-      "registerPayment": "Betaling registreren in Moneybird",
-      "sending": "Versturen…",
-      "bookedNoMethod": "Geboekt in Moneybird. Betaling niet geregistreerd: de bestelling heeft geen betaalmethode.",
-      "delete": "Verwijderen uit Moneybird",
-      "deleteTitle": "{{reference}} verwijderen uit Moneybird?",
-      "deleteMessage": "Het verdwijnt uit je boekhouding in Moneybird. Daarna kun je het opnieuw versturen, bijvoorbeeld met de juiste btw.",
-      "deleteContinue": "Doorgaan",
-      "deleteSureTitle": "{{reference}} definitief verwijderen?",
-      "deleteSureMessage": "Dit kan niet ongedaan worden gemaakt.",
-      "deleteConfirm": "Verwijderen"
-    },
-    "admin": {
-      "title": "Administratie",
-      "body": "De Moneybird-administratie waarin offertes en bestellingen worden geboekt, en de omzetrekening voor de regels.",
-      "administration": "Administratie",
-      "ledger": "Grootboekrekening",
-      "choose": "Kies…",
-      "switchWarning": "Een andere administratie kiezen wist de grootboekrekening en btw-tarieven: die horen bij één administratie."
-    },
-    "vat": {
-      "title": "Btw-tarieven",
-      "body": "Het Moneybird-btw-tarief waarmee elk btw-tarief wordt geboekt. Een offerte of bestelling met een tarief dat niet is gekoppeld, wordt niet verstuurd.",
-      "needsAdministration": "Kies eerst een administratie.",
-      "rate": "Btw {{rate}}%",
-      "notMapped": "Niet gekoppeld",
-      "addRate": "Btw-tarief toevoegen (%)",
-      "add": "Toevoegen"
-    },
-    "payments": {
-      "title": "Betaalmethodes",
-      "body": "De Moneybird-betaalmethode waarmee de betaling van een betaalde bestelling wordt geregistreerd. Een betaalde bestelling met een methode die niet is gekoppeld, wordt niet verstuurd.",
-      "method": "Betaalmethode van de bestelling",
-      "moneybirdMethod": "Moneybird-betaalmethode",
-      "add": "Betaalmethode toevoegen",
-      "remove": "Verwijderen",
-      "methods": {
-        "cash": "Contant",
-        "credit_card": "Creditcard",
-        "debit_card": "Debitcard",
-        "bank_transfer": "Bankoverschrijving",
-        "ideal": "iDEAL",
-        "paypal": "PayPal",
-        "pin": "Pin"
-      },
-      "noMethod": "Bestellingen zonder betaalmethode",
-      "noMethodNone": "Geen betaling registreren",
-      "noMethodHint": "Met de hand gemaakte bestellingen hebben geen betaalmethode. Zonder registratie blijft de factuur open in Moneybird, om met de bank te matchen."
-    },
-    "auto": {
-      "title": "Automatisch versturen",
-      "body": "Verstuur offertes en bestellingen naar Moneybird zodra ze worden aangemaakt of veranderen. Laat dit uit als een andere dienst je bestellingen al boekt, en verstuur ze met de hand vanaf de bestelling of offerte.",
-      "label": "Automatisch versturen"
-    }
   },
   "shippingMoved": {
     "text": "Verzendprovider en adressen staan in Instellingen → Verzending.",

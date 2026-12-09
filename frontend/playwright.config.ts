@@ -14,6 +14,8 @@ export const API_BASE_URL = process.env.E2E_API_BASE_URL ?? 'https://api-commerc
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.e2e.ts',
+  // Purges any throwaway test shop a run left behind (e2e/test-shop.ts).
+  globalTeardown: './e2e/global-teardown.ts',
   timeout: 30_000,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
@@ -35,7 +37,7 @@ export default defineConfig({
     timeout: 60_000,
     env: {
       VITE_API_BASE_URL: API_BASE_URL,
-      VITE_LM2_LOGIN_URL: 'https://lm2.dev.localhost/akantio-pos/app-login',
+      VITE_LM2_LOGIN_URL: process.env.VITE_LM2_LOGIN_URL ?? 'https://lm2.dev.localhost/app/app-login',
     },
   },
 })

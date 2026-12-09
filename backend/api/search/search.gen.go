@@ -16,6 +16,7 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/gin-gonic/gin"
 	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
 // Defines values for SearchCustomerResultCustomerType.
@@ -44,10 +45,29 @@ type GlobalSearchResponse struct {
 
 // GlobalSearchResult defines model for GlobalSearchResult.
 type GlobalSearchResult struct {
-	Customers   []SearchCustomerResult   `json:"customers"`
-	Products    []SearchProductResult    `json:"products"`
-	SalesOrders []SearchSalesOrderResult `json:"sales_orders"`
-	Suppliers   []SearchSupplierResult   `json:"suppliers"`
+	// BankTransactions empty while the Financial module is off
+	BankTransactions []SearchBankTransactionResult `json:"bank_transactions"`
+	Customers        []SearchCustomerResult        `json:"customers"`
+
+	// IncomingDocuments empty while the Financial module is off
+	IncomingDocuments []SearchIncomingDocumentResult `json:"incoming_documents"`
+
+	// JournalEntries empty while the Financial module is off
+	JournalEntries []SearchJournalEntryResult `json:"journal_entries"`
+	Products       []SearchProductResult      `json:"products"`
+	SalesOrders    []SearchSalesOrderResult   `json:"sales_orders"`
+	Suppliers      []SearchSupplierResult     `json:"suppliers"`
+}
+
+// SearchBankTransactionResult defines model for SearchBankTransactionResult.
+type SearchBankTransactionResult struct {
+	// AccountId the financial account the transaction is on
+	AccountId        string             `json:"account_id"`
+	AmountMinor      int64              `json:"amount_minor"`
+	BookingDate      openapi_types.Date `json:"booking_date"`
+	CounterpartyName string             `json:"counterparty_name"`
+	Description      string             `json:"description"`
+	Id               string             `json:"id"`
 }
 
 // SearchCustomerResult defines model for SearchCustomerResult.
@@ -66,6 +86,26 @@ type SearchCustomerResult struct {
 
 // SearchCustomerResultCustomerType defines model for SearchCustomerResult.CustomerType.
 type SearchCustomerResultCustomerType string
+
+// SearchIncomingDocumentResult defines model for SearchIncomingDocumentResult.
+type SearchIncomingDocumentResult struct {
+	DocumentDate *openapi_types.Date `json:"document_date,omitempty"`
+	Id           string              `json:"id"`
+
+	// Kind purchase_invoice, receipt or general
+	Kind         string `json:"kind"`
+	Reference    string `json:"reference"`
+	Status       string `json:"status"`
+	SupplierName string `json:"supplier_name"`
+}
+
+// SearchJournalEntryResult defines model for SearchJournalEntryResult.
+type SearchJournalEntryResult struct {
+	Date        openapi_types.Date `json:"date"`
+	Description string             `json:"description"`
+	Id          string             `json:"id"`
+	Kind        string             `json:"kind"`
+}
 
 // SearchProductResult defines model for SearchProductResult.
 type SearchProductResult struct {
@@ -94,11 +134,14 @@ type SearchSupplierResult struct {
 type GlobalSearchParams struct {
 	// Q Empty/whitespace-only returns every section empty, not an error.
 	Q string `form:"q" json:"q"`
+
+	// Limit How many results of each kind to return; 5 when absent. The search box shows a few per kind, the all-results page asks for more.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
-	// GlobalSearch Search across Products, Suppliers, Customers, and Sales Orders
+	// GlobalSearch Search across Products, Suppliers, Customers, Sales Orders and, with Financial on, journal entries, incoming documents and bank transactions
 	// (GET /search)
 	GlobalSearch(c *gin.Context, params GlobalSearchParams)
 }
@@ -126,6 +169,14 @@ func (siw *ServerInterfaceWrapper) GlobalSearch(c *gin.Context) {
 	err = runtime.BindQueryParameterWithOptions("form", true, true, "q", c.Request.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter q: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", c.Request.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
 		return
 	}
 
@@ -174,23 +225,30 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"vFjdbtvKEX6VwbZAbZSW7KRpAeWqddM27UWCJucqDoQRORI33h96ZimZCPTuB7ukJEoiHTvAOVe2yJ2f",
+	"b+ab2Rl+V7m3lXfkgqjZdyV5SRbTv/82foHmEyHn5f9JKu+E4vOKfUUcNKVTBQaMf//ItFQz9YfpQd+0",
+	"UzY90VSboLaZImbPUdTVxuDCkJoFrmm7zVRoKlIz5RffKE9nBzScebJAdz8PjE4wD9q71j2SnHUVf6uZ",
+	"IluFBjalNgShJPiXduhyjQasL2pDoAX8cqkypQNZ+RGu1p9/oLv/fDB7ANihQGZs4u+8luAtcdL7AgO3",
+	"ndy4Zu1yb7VbzQuf13aXy98B+/vO8D87u+MufvM1OzRzcoF31Pnt/ftva/WdC9yM+1axL+o8vDQvH1ux",
+	"cb2ChmTuuXh5zj9F0Q9R8gn1dVUZ/RO6O7kxzdtMMT3UmqlQsy+H6PQt9tl8AvQ814MEzQYK9utA6T9V",
+	"ZGc9APPc1y7MdXFOsEiq5Z5U3clEtZ4PiWVO7f2QwNqtoh9ok2arXdu1lp4tBjVT2oW//uUgoV2gFXEU",
+	"WXh/n0BjoCOR9GDARnKJuEIOzdyhTVJnp45gDbxvwZ88PkmqLlTWj9aJsydwhzw79mM8cyfd6yxludHk",
+	"wtzVdkE8iCcSGd0TAdlRcd6++a7I1balrl63cDodPT978dRSGTzoP6bN55Kgk4Z4ApaeAXeP3gIZaRtW",
+	"RSzeZbDQxmi32gt5BrKozWQo4+nNIKilZgnjmAeTnCmD40JDFOhZ6QufBOU0xCc5yU6SOE6GkfvifKro",
+	"3o+WzvHMkD07PvfaDbSGqua8RKG5dmuvc8qAKSddhZi8FTliNEPZY1oSk8uHUyQBQy3Dr7pG+pJUJdf3",
+	"WvvGT/WNx3/gPhya6J7XrX6qDx1S8AzIneW+oU5+HOLxrXyGbsSp0ToTU6+e6W1XC0li3L+zm/18kG0b",
+	"yPwHHWB37KmSH03CE+12lLaDmFs9e6kncB9PHWeoxzvhy1I2mplz17ZpdF7684Zwa4s//w/ulCTXgdbE",
+	"TSi1W90puLoC7whyNAaW6AR8HQBz9iLQkU8y2MGVDHY3oGSAroBEAEgMELgQIsB4NMdoe9panPQXnl+E",
+	"blHoMgPCvIyTC7lwpZ2QEx30mpLa0FT+KnhDjC7ARe3acxeX02o1D7yyGUi8viyGPCLZ+/on8BsHRkuA",
+	"Di4aJiwaqIWKCDf6ePPqb/P29TywXjHauXYFPZJM5MFcTqDNqwAywYp9XVEBi2Y3vItPd+SSvQvkCsjR",
+	"AZMriFMwhdrpqyLuJDLwzjTpsm0fCIQSY6BDjcY0LQ4qJvC5JE7bgfNgfI4m+s1QaKY8eG5AOwilFlhg",
+	"fh9tX2AdyihAj4FiO8xgrRGMfXWZRUcR7lRUIXeqt3sUZPSCGAOZBnAh5MIuNoW3qN10PxEnryPc3Hgh",
+	"CZAq+So3KALkgg4N3HpriXP68OkASYJnkjQn6BDvNtU71TICWkrA3z++V5laE0tL2JvJdawJX5HDSquZ",
+	"ej25nrxWmaowlKm+OmbFf1eU6i9WXyLd+0LNjlbsJMdoKaTt4stpebyLu9p0U+pAUmFOVylXTKFmJ221",
+	"7FOa9roMnA+ADtLSP0kbgZqph5q42dXnTD2ofu22F3u7ugzW+alX//EbsHHi4o6KftlWTLwxIPjOwbfw",
+	"BjYluS6JiUA75i/8I0jpNwIIS9okPkbpLKUTjbna6a5wRYByLx1FmSZ3bgSX0VYH1cdi8VHbOKO+uc6U",
+	"1a79cXO+RGy/xpC0H19SGl9dX6epOdVRSmO/e3yT9i4+WHrBd5n2C0/qiseB9feprUptLXKjZl1Hf27T",
+	"O2p4GIO50aHsLfhxau52Ruh2xgx2KyPsV8bU5uLSCEdLY3JYiNc7rtZs1ExNsdLT9Y3aft3+GgAA//8=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

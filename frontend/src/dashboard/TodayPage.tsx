@@ -4,6 +4,10 @@ import { useTranslation } from 'react-i18next'
 import { AlertTriangle, CalendarClock, CalendarX, CheckCircle2, PackageCheck, PackageSearch, ScanBarcode, Truck } from 'lucide-react'
 import clsx from 'clsx'
 import { useAuth } from '../auth/AuthContext'
+import { isTenantAdmin } from '../auth/roles'
+import { useModules } from '../modules/ModulesProvider'
+import { FinancePanel, financeAttentionItems } from './finance/FinancePanel'
+import { useFinancialOverview } from './finance/useFinancialOverview'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { formatLongDay } from '../format/date'
 import { inventoryPaths } from '../inventory/inventoryRoutes'
@@ -13,11 +17,14 @@ import type { TodayQueue } from './types'
 import { SalesPeriodCard } from './SalesPeriodCard'
 import { StockFlowPanel, TopProductsPanel } from './widgets'
 import { Coupon, CouponHead } from '../components/common/Coupon'
+import { SetupChecklistToday } from '../setup/SetupChecklistToday'
 
-// Home ("/"): what the shop has to do now. A dispatch board
+// Home ("/"): what the shop has to do now. A new shop's set-up checklist
+// first (owners and admins, until done or hidden), then a dispatch board
 // with the three daily queues (pick, pack, ship today), then only the problems that exist right now
 // -- each with the action that clears it -- then sales (today, this week or
-// this month against the previous one) and this month's figures.
+// this month against the previous one), the shop's money (with Financial
+// on, for owners and admins) and this month's figures.
 
 interface QueueCounterProps {
   count: number | undefined
@@ -80,13 +87,20 @@ function attentionItems(q: TodayQueue, t: (key: string, opts?: Record<string, un
 }
 
 export default function TodayPage() {
-  const { token } = useAuth()
+  const { token, user } = useAuth()
   const { queue, report, error } = useToday(token ?? '')
+  const { isOn } = useModules()
+  const showMoney = isOn('financial') && isTenantAdmin(user?.role)
+  const money = useFinancialOverview(token ?? '', showMoney)
   const { t, i18n } = useTranslation('dashboard')
   const { settings } = useDateFormat()
   const navigate = useNavigate()
   const currency = report?.currency_code ?? 'USD'
-  const items = queue ? attentionItems(queue, t as (key: string, opts?: Record<string, unknown>) => string) : []
+  const tr = t as (key: string, opts?: Record<string, unknown>) => string
+  const items = [
+    ...(queue ? attentionItems(queue, tr) : []),
+    ...(showMoney ? financeAttentionItems(money.data?.attention, tr) : []),
+  ]
 
   return (
     <div className="p-6 space-y-6 max-w-6xl">
@@ -95,6 +109,8 @@ export default function TodayPage() {
       </h2>
 
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+
+      <SetupChecklistToday />
 
       <section aria-label={t('today.workQueue')} className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <QueueCounter
@@ -153,6 +169,8 @@ export default function TodayPage() {
       </section>
 
       <SalesPeriodCard />
+
+      {showMoney && <FinancePanel data={money.data} error={money.error} />}
 
       <section aria-labelledby="today-month" className="space-y-4">
         <h3 id="today-month" className="caps-label-widest text-2xs font-bold text-ink">{t('today.thisMonth')}</h3>

@@ -22,7 +22,7 @@ const plan: ReorderRecommendations = {
     supplier_id: 'sup-1', supplier_name: 'Bauducco NL', lead_time_days: 21, lead_time_assumed: false,
     estimated_cost_minor_units: 77400, currency_code: 'EUR', earliest_order_by_date: '2026-10-09',
     lines: [{
-      sku_id: 'sku-1', sku_code: 'PAN-1', product_name: 'Panettone', variant_name: 'Default', is_weight_pool: false,
+      sku_id: 'sku-1', sku_code: 'PAN-1', product_name: 'Kerststol', variant_name: 'Default', is_weight_pool: false,
       on_hand: 12, on_order: { sent: 0, draft: 0 },
       forecast: { units: 968, method: 'seasonal', growth_factor: 1.18, days: 51, recent_units: 118, last_year_units: 820 },
       daily_demand: 19, safety_stock: 133, needed_units: 1031, purchase_quantity: 172, units_per_purchased_item: 6,
@@ -55,13 +55,13 @@ describe('PurchasePlanner', () => {
     renderAt(<PurchasePlanner />, '/purchase-planner')
 
     expect(await screen.findByRole('heading', { name: 'Bauducco NL' })).toBeInTheDocument()
-    expect(screen.getByText('Panettone')).toBeInTheDocument()
+    expect(screen.getByText('Kerststol')).toBeInTheDocument()
     expect(api.getReorderRecommendations).toHaveBeenCalledWith('test-token', { coverage_days: 30, safety_days: 7, supplier_id: null })
   })
 
   it('reads the window from the URL and writes changes back to it', async () => {
     const { router } = renderAt(<PurchasePlanner />, '/purchase-planner', '/purchase-planner?coverage=60&safety=0')
-    await screen.findByText('Panettone')
+    await screen.findByText('Kerststol')
     expect(api.getReorderRecommendations).toHaveBeenLastCalledWith('test-token', { coverage_days: 60, safety_days: 0, supplier_id: null })
 
     await userEvent.selectOptions(screen.getByLabelText('Cover'), '90')
@@ -72,7 +72,7 @@ describe('PurchasePlanner', () => {
 
   it('filters by supplier', async () => {
     const { router } = renderAt(<PurchasePlanner />, '/purchase-planner')
-    await screen.findByText('Panettone')
+    await screen.findByText('Kerststol')
     await screen.findByRole('option', { name: 'Bauducco NL' })
 
     await userEvent.selectOptions(screen.getByLabelText('Supplier'), 'sup-1')
@@ -84,7 +84,7 @@ describe('PurchasePlanner', () => {
   it('turns a supplier\'s recommendations into a draft PO and opens it', async () => {
     vi.mocked(api.createPurchaseOrderFromPlan).mockResolvedValue({ purchase_order_id: 'po-9' })
     const { router } = renderAt(<PurchasePlanner />, '/purchase-planner')
-    await screen.findByText('Panettone')
+    await screen.findByText('Kerststol')
 
     await userEvent.click(screen.getByRole('button', { name: 'Create draft PO' }))
 
@@ -111,7 +111,7 @@ describe('PurchasePlanner season tab', () => {
   it('plans the next upcoming holiday by default', async () => {
     renderAt(<PurchasePlanner />, '/purchase-planner', '/purchase-planner?tab=season')
 
-    expect(await screen.findByText('Panettone')).toBeInTheDocument()
+    expect(await screen.findByText('Kerststol')).toBeInTheDocument()
     expect(api.getSeasonPlan).toHaveBeenLastCalledWith('test-token', {
       event: 'black_friday', from: null, to: null, safety_days: 7, supplier_id: null, all_products: false,
     })
@@ -128,7 +128,7 @@ describe('PurchasePlanner season tab', () => {
 
   it('switches tabs through the URL', async () => {
     const { router } = renderAt(<PurchasePlanner />, '/purchase-planner')
-    await screen.findByText('Panettone')
+    await screen.findByText('Kerststol')
 
     await userEvent.click(screen.getByRole('tab', { name: 'Season plan' }))
 

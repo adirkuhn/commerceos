@@ -31,7 +31,9 @@ type salesOrderLineItemModel struct {
 	SubtotalTaxMinorUnits int64   `gorm:"not null;default:0"`
 	TotalMinorUnits       int64   `gorm:"not null;default:0"`
 	TotalTaxMinorUnits    int64   `gorm:"not null;default:0"`
-	TaxClassID            *string `gorm:"column:tax_class_id;type:uuid"`
+	VATCodeID             *string `gorm:"column:vat_code_id;type:uuid"`
+	LedgerAccountID       *string `gorm:"column:ledger_account_id;type:uuid"`
+	FreeLine              bool    `gorm:"column:free_line;not null;default:false"`
 	TotalIncludesTax      bool    `gorm:"column:total_includes_tax;not null;default:false"`
 
 	RefundedQuantity         int64 `gorm:"column:refunded_quantity;not null;default:0"`
@@ -79,12 +81,12 @@ func (r *SalesOrderLineItemRepo) Create(ctx context.Context, li *omsDomain.Sales
 		StockStatus:      string(stockStatus),
 		PriceMinorUnits: li.PriceMinorUnits, SubtotalMinorUnits: li.SubtotalMinorUnits,
 		SubtotalTaxMinorUnits: li.SubtotalTaxMinorUnits, TotalMinorUnits: li.TotalMinorUnits,
-		TotalTaxMinorUnits: li.TotalTaxMinorUnits, TaxClassID: li.TaxClassID, TotalIncludesTax: li.TotalIncludesTax, CreatedAt: li.CreatedAt,
+		TotalTaxMinorUnits: li.TotalTaxMinorUnits, VATCodeID: li.VATCodeID, LedgerAccountID: li.LedgerAccountID, FreeLine: li.FreeLine, TotalIncludesTax: li.TotalIncludesTax, CreatedAt: li.CreatedAt,
 		RefundedQuantity: li.RefundedQuantity, RefundedAmountMinorUnits: li.RefundedAmountMinorUnits,
 		SoldExpiryDate: li.SoldExpiryDate,
 	}
 	if err := tx.Create(&m).Error; err != nil {
-		return fmt.Errorf("salesOrderLineItemRepo.Create: %w", err)
+		return fmt.Errorf("salesOrderLineItemRepo.Create: %w", lineCategoryError(err))
 	}
 	li.ID = m.ID
 	return nil
@@ -128,7 +130,7 @@ func toSalesOrderLineItemDomain(m salesOrderLineItemModel) *omsDomain.SalesOrder
 		StockStatus:      omsDomain.StockStatus(m.StockStatus),
 		PriceMinorUnits: m.PriceMinorUnits, SubtotalMinorUnits: m.SubtotalMinorUnits,
 		SubtotalTaxMinorUnits: m.SubtotalTaxMinorUnits, TotalMinorUnits: m.TotalMinorUnits,
-		TotalTaxMinorUnits: m.TotalTaxMinorUnits, TaxClassID: m.TaxClassID, TotalIncludesTax: m.TotalIncludesTax, CreatedAt: m.CreatedAt,
+		TotalTaxMinorUnits: m.TotalTaxMinorUnits, VATCodeID: m.VATCodeID, LedgerAccountID: m.LedgerAccountID, FreeLine: m.FreeLine, TotalIncludesTax: m.TotalIncludesTax, CreatedAt: m.CreatedAt,
 		RefundedQuantity: m.RefundedQuantity, RefundedAmountMinorUnits: m.RefundedAmountMinorUnits,
 		SoldExpiryDate:       m.SoldExpiryDate,
 		CostAtSaleMinorUnits: m.CostAtSaleMinorUnits, CogsMinorUnits: m.CogsMinorUnits,

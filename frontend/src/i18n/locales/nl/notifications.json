@@ -95,6 +95,50 @@
           "messageOne": "1 event is al {{hours}} uur niet verwerkt. Neem contact op met support als dit blijft gebeuren."
         }
       }
+    },
+    "quotes": {
+      "quote": {
+        "accepted": {
+          "title": "Offerte {{number}} geaccepteerd",
+          "message": "De klant heeft de offerte online geaccepteerd en ondertekend."
+        },
+        "rejected": {
+          "title": "Offerte {{number}} afgewezen",
+          "message": "De klant heeft de offerte online afgewezen."
+        },
+        "order_failed": {
+          "title": "Geen order gemaakt van offerte {{number}}",
+          "message": "De offerte is geaccepteerd, maar de verkooporder kon niet worden gemaakt: {{error}}"
+        }
+      }
+    },
+    "invoices": {
+      "order_rule": {
+        "failed": {
+          "title": "Factuur voor order {{number}} niet afgerond",
+          "message": "Regel “{{rule}}” kon de factuur niet afronden: {{error}}"
+        }
+      }
+    },
+    "incoming": {
+      "email": {
+        "failing": {
+          "title": "Mailbox voor documenten niet gelezen",
+          "message": "De mailbox voor inkomende documenten kon niet worden gelezen. De instellingen ervan laten zien waarom; het wordt later opnieuw geprobeerd."
+        }
+      }
+    },
+    "bank": {
+      "connection": {
+        "failing": {
+          "title": "Bankkoppeling met {{bank}} niet gelezen",
+          "message": "Transacties van {{bank}} konden niet worden opgehaald. De koppeling laat zien waarom; het wordt later opnieuw geprobeerd."
+        },
+        "expiring": {
+          "title": "Bankkoppeling met {{bank}} loopt binnenkort af",
+          "message": "De toegang die {{bank}} gaf, loopt af op {{date}}. Koppel opnieuw voor die datum om transacties te blijven ophalen."
+        }
+      }
     }
   }
 }

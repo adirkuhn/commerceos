@@ -8,7 +8,7 @@ import "github.com/adirkuhn/commerceos/domain/webhooks"
 // and remove it from this list when it's implemented -- see
 // StubVerifier's doc comment for why these aren't guessed at.
 var stubProviders = []string{
-	"bol", "moneybird", "shopify", "lightspeed", "sendcloud",
+	"bol", "shopify", "lightspeed", "sendcloud",
 }
 
 // NewRegistry wires every known provider name to its ProviderVerifier.

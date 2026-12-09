@@ -1,0 +1,191 @@
+openapi: 3.0.3
+info:
+  title: CommerceOS Sender Identities API
+  version: "1.0"
+  description: >-
+    The trading names a shop's documents can go out as: each with its own
+    address, email, bank account and logo, as the same business. The company
+    profile stays the shop's own identity; a workflow or document that picks
+    no sender identity goes out as the company. Every detail but the trading
+    name is optional: one left empty prints the company profile's (the bank
+    account and the address as a whole). Identities are archived, never
+    deleted, so documents keep the sender they went out with. Anyone signed
+    in reads them; owners and admins change them.
+servers:
+  - url: /api/v1
+
+paths:
+  /sender-identities:
+    get:
+      operationId: listSenderIdentities
+      summary: The shop's sender identities by trading name, archived ones too
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SenderIdentityListResponse' }
+    post:
+      operationId: createSenderIdentity
+      summary: Add a sender identity
+      description: 409 SENDER_IDENTITY_NAME_TAKEN when another identity in use has the trading name; 422 for an invalid detail or logo.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SenderIdentityInput' }
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SenderIdentityResponse' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /sender-identities/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getSenderIdentity
+      summary: One sender identity
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SenderIdentityResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: updateSenderIdentity
+      summary: Replace a sender identity's details; documents going out as it show them from then on
+      description: Send the logo again to keep it; null removes it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SenderIdentityInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SenderIdentityResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /sender-identities/{id}/archive:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: archiveSenderIdentity
+      summary: Put a sender identity away; nothing new picks it, documents and workflows that did keep it
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SenderIdentityResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /sender-identities/{id}/restore:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: restoreSenderIdentity
+      summary: Bring an archived sender identity back
+      description: 409 SENDER_IDENTITY_NAME_TAKEN when an identity in use took its trading name meanwhile.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SenderIdentityResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+components:
+  responses:
+    Error:
+      description: error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    SenderLogo:
+      type: object
+      required: [content_type, data]
+      properties:
+        content_type:
+          type: string
+          enum: [image/png, image/jpeg]
+          description: Read from the image itself when saved; what is sent is not trusted.
+        data: { type: string, format: byte, description: Base64; at most 512 KB once decoded. }
+
+    SenderAddress:
+      type: object
+      properties:
+        street: { type: string, maxLength: 200 }
+        house_number: { type: string, maxLength: 200 }
+        postal_code: { type: string, maxLength: 200 }
+        city: { type: string, maxLength: 200 }
+        country: { type: string, maxLength: 2, description: ISO 3166-1 alpha-2. }
+
+    SenderIdentityInput:
+      type: object
+      required: [trading_name, legal_name, vat_number, chamber_of_commerce, address, email, reply_to, phone, website, iban, bic, bank_account_name, logo]
+      properties:
+        trading_name: { type: string, minLength: 1, maxLength: 120, description: Unique among the identities in use. }
+        legal_name: { type: string, maxLength: 200, description: Empty is the company's legal name. }
+        vat_number: { type: string, maxLength: 200, description: Empty is the company's. }
+        chamber_of_commerce: { type: string, maxLength: 200, description: Empty is the company's. }
+        address: { $ref: '#/components/schemas/SenderAddress' }
+        email: { type: string, maxLength: 200, description: What its emails are sent as where the shop's email connection allows; empty is the company's. }
+        reply_to: { type: string, maxLength: 200, description: Where answers to its emails go, when not to email. }
+        phone: { type: string, maxLength: 200 }
+        website: { type: string, maxLength: 200 }
+        iban: { type: string, maxLength: 200, description: Its own bank account; empty is the company's account (with its BIC and holder). }
+        bic: { type: string, maxLength: 200 }
+        bank_account_name: { type: string, maxLength: 200 }
+        logo:
+          allOf: [{ $ref: '#/components/schemas/SenderLogo' }]
+          nullable: true
+          description: Printed in place of the layout's logo; null prints the layout's.
+
+    SenderIdentity:
+      allOf:
+        - $ref: '#/components/schemas/SenderIdentityInput'
+        - type: object
+          required: [id, trading_name, legal_name, vat_number, chamber_of_commerce, address, email, reply_to, phone, website, iban, bic,
+            bank_account_name, logo, archived_at, created_at, updated_at]
+          properties:
+            id: { type: string }
+            archived_at: { type: string, format: date-time, nullable: true }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+
+    SenderIdentityResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/SenderIdentity' }
+        error: { nullable: true }
+
+    SenderIdentityListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/SenderIdentity' }
+        error: { nullable: true }
+
+    ErrorResponse:
+      type: object
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }

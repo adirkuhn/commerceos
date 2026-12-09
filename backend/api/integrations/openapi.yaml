@@ -2236,6 +2236,7 @@ components:
 
     SaveBolVariantOverrideRequest:
       type: object
+      required: [ean_override, name_override, custom_price_minor_units, reference_override]
       properties:
         ean_override: { type: string, nullable: true }
         name_override: { type: string, nullable: true }
@@ -2244,19 +2245,22 @@ components:
 
     UpsertBolProductOverrideRequest:
       type: object
+      required: [ean_override, gpc_code, condition_category, fulfilment_method, commission_override_basis_points, reference_override, custom_price_minor_units, name_override, bundle_pricing_enabled, bundle_tiers]
       properties:
         ean_override: { type: string, nullable: true }
         gpc_code: { type: string, nullable: true }
-        condition_category: { type: string, enum: [NEW, SECONDHAND, REFURBISHED] }
-        fulfilment_method: { type: string, enum: [FBR, FBB, SHIPPING_VIA_BOL, BOL_DELIVERY_PROMISE] }
+        condition_category: { type: string, enum: [NEW, SECONDHAND, REFURBISHED], nullable: true }
+        fulfilment_method: { type: string, enum: [FBR, FBB, SHIPPING_VIA_BOL, BOL_DELIVERY_PROMISE], nullable: true }
         commission_override_basis_points: { type: integer, nullable: true }
         reference_override: { type: string, nullable: true }
         custom_price_minor_units: { type: integer, format: int64, nullable: true }
         name_override: { type: string, nullable: true, description: "Bol-only product title override -- falls back to the product's real name when unset." }
         bundle_pricing_enabled:
+          nullable: true
           type: boolean
           description: Switch Bol bulk prices on. On with no bundle_tiers starts with automatic 2/4/6 tiers.
         bundle_tiers:
+          nullable: true
           type: array
           maxItems: 3
           items: { $ref: '#/components/schemas/BolBundleTier' }

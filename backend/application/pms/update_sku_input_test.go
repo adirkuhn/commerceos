@@ -19,7 +19,7 @@ func TestUpdateSKUInputFrom_carriesEverySKUFieldThrough(t *testing.T) {
 		ID: "sku-1", SKUCode: "CS-380G", Barcode: "2994721003809", PriceMinorUnits: 1139, SalePriceMinorUnits: &sale, SaleEndDate: &end,
 		CurrencyCode: "EUR", WeightGrams: &w, LengthMM: &l, WidthMM: &wd, HeightMM: &h, IsVirtual: true, TracksExpiry: true,
 		CaseOfSKUID: &caseOf, UnitsPerCase: &units, UnitType: pmsDomain.SKUUnitTypeUnit, PortionedFromSKUID: &portioned,
-		ScaleCode: &scale, PricingMode: pmsDomain.SKUPricingModePerWeight, PricePerKiloMinorUnits: &perKilo, TaxClassID: &tax,
+		ScaleCode: &scale, PricingMode: pmsDomain.SKUPricingModePerWeight, PricePerKiloMinorUnits: &perKilo, VATCodeID: &tax,
 		Status: pmsDomain.SKUStatusActive,
 	}
 
@@ -27,7 +27,7 @@ func TestUpdateSKUInputFrom_carriesEverySKUFieldThrough(t *testing.T) {
 		ID: "sku-1", SKUCode: "CS-380G", Barcode: "2994721003809", PriceMinorUnits: 1139, SalePriceMinorUnits: &sale, SaleEndDate: &end,
 		CurrencyCode: "EUR", WeightGrams: &w, LengthMM: &l, WidthMM: &wd, HeightMM: &h, IsVirtual: true, TracksExpiry: true,
 		CaseOfSKUID: &caseOf, UnitsPerCase: &units, UnitType: pmsDomain.SKUUnitTypeUnit, PortionedFromSKUID: &portioned,
-		ScaleCode: &scale, PricingMode: pmsDomain.SKUPricingModePerWeight, PricePerKiloMinorUnits: &perKilo, TaxClassID: &tax,
+		ScaleCode: &scale, PricingMode: pmsDomain.SKUPricingModePerWeight, PricePerKiloMinorUnits: &perKilo, VATCodeID: &tax,
 		Status: pmsDomain.SKUStatusActive,
 	}, apppms.UpdateSKUInputFrom(s))
 }

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import { useAuth } from '../auth/AuthContext'
@@ -9,6 +8,7 @@ import { useDateFormat } from '../format/DateFormatProvider'
 import { FormCard } from './FormCard'
 import * as pmsApi from './api'
 import type { SKUSupplierCosts, SupplierCostEntry, SupplierCostKind } from './types'
+import { EntityLink } from '../entities/EntityLink'
 
 const PAGE_SIZE = 20
 
@@ -84,7 +84,7 @@ export function SupplierCostsCard({ skuId, inventoryCostMinorUnits }: { skuId: s
                   <div className="font-medium text-ink">{money(data.last.landed_unit_cost_minor_units)}</div>
                   <div className="text-2xs text-ink-4 mt-0.5">
                     {supplierLabel(data.last.supplier_name, data.last.supplier_id)} · {formatDate(data.last.received_at)} ·{' '}
-                    <Link to={`/procurement/${data.last.purchase_order_id}`} className="text-accent hover:underline">{t('supplierCosts.purchaseOrder')}</Link>
+                    <EntityLink type="purchase-order" id={data.last.purchase_order_id} className="text-accent hover:underline">{t('supplierCosts.purchaseOrder')}</EntityLink>
                   </div>
                 </>
               ) : <div className="text-ink-4">—</div>}
@@ -181,7 +181,7 @@ export function SupplierCostsCard({ skuId, inventoryCostMinorUnits }: { skuId: s
                         {e.currency_code === currency ? money(e.landed_unit_cost_minor_units) : <Money minor={e.landed_unit_cost_minor_units} currency={e.currency_code} />}
                       </td>
                       <td className="py-1.5">
-                        <Link to={`/procurement/${e.purchase_order_id}`} className="text-accent hover:underline">{t('supplierCosts.purchaseOrder')}</Link>
+                        <EntityLink type="purchase-order" id={e.purchase_order_id} className="text-accent hover:underline">{t('supplierCosts.purchaseOrder')}</EntityLink>
                       </td>
                     </tr>
                   ))}

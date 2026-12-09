@@ -56,6 +56,28 @@ const (
 	// deadletter.StaleAfter (see application/deadletters.CheckDeadLettersUseCase).
 	TypeDeadLettersWaiting Type = "deadletters.dead_letter.waiting"
 	TypeDeadLettersStale   Type = "deadletters.dead_letter.stale"
+
+	// TypeQuoteAccepted/Rejected: a customer answered a quote online (see
+	// application/documents' quote answering); TypeQuoteOrderFailed: the
+	// order its workflow makes of an accepted quote could not be made.
+	TypeQuoteAccepted    Type = "quotes.quote.accepted"
+	TypeQuoteRejected    Type = "quotes.quote.rejected"
+	TypeQuoteOrderFailed Type = "quotes.quote.order_failed"
+
+	// TypeOrderRuleFailed: an order -> invoice rule could not make, issue
+	// or email an order's invoice (see application/orderrules).
+	TypeOrderRuleFailed Type = "invoices.order_rule.failed"
+
+	// TypeIncomingEmailFailing: the shop's mailbox for incoming documents
+	// could not be read (see application/emailin); told once per run of
+	// failures.
+	TypeIncomingEmailFailing Type = "incoming.email.failing"
+
+	// TypeBankConnectionFailing: a live bank connection could not be read
+	// (see application/banking.Syncer); told once per run of failures.
+	// TypeBankConsentExpiring: a bank consent ends within a week.
+	TypeBankConnectionFailing Type = "bank.connection.failing"
+	TypeBankConsentExpiring   Type = "bank.connection.expiring"
 )
 
 // messageCenterEmailTypes are the types whose email a Message Center rule

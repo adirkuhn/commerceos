@@ -1,0 +1,142 @@
+package incoming_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/adirkuhn/commerceos/domain/incoming"
+)
+
+func emptyDraft(t *testing.T, kind incoming.Kind) *incoming.Document {
+	t.Helper()
+	d, err := incoming.New("tenant-1", kind, "EUR", day)
+	require.NoError(t, err)
+	d.ID = "doc-1"
+	return d
+}
+
+func fullProposal() incoming.Proposal {
+	return incoming.Proposal{
+		Kind:             incoming.Propose(incoming.Receipt, incoming.MarkUnsure),
+		SupplierID:       incoming.Propose("sup-9", incoming.MarkRead),
+		Reference:        incoming.Propose("F-17", incoming.MarkRead),
+		DocumentDate:     incoming.Propose(day, incoming.MarkRead),
+		DueDate:          incoming.Propose(day.AddDate(0, 0, 30), incoming.MarkMemory),
+		Currency:         incoming.Propose("USD", incoming.MarkRead),
+		PricesIncludeTax: incoming.Propose(true, incoming.MarkUnsure),
+		Lines:            incoming.Propose([]incoming.Line{line("Paper", 1000, 1210, 2100)}, incoming.MarkRead),
+		Categories:       incoming.MarkMemory,
+	}
+}
+
+func TestApply_FillsAnUntouchedDraft(t *testing.T) {
+	d := emptyDraft(t, incoming.PurchaseInvoice)
+	r := incoming.NewRecognition(*d, day)
+
+	filled, err := r.Apply(d, fullProposal(), day)
+
+	require.NoError(t, err)
+	assert.Len(t, filled, 9)
+	assert.Equal(t, incoming.Receipt, d.Kind)
+	assert.Equal(t, "sup-9", *d.SupplierID)
+	assert.Equal(t, "F-17", d.Reference)
+	assert.Equal(t, day.AddDate(0, 0, 30), *d.DueDate)
+	assert.Equal(t, "USD", d.Currency)
+	assert.True(t, d.PricesIncludeTax)
+	assert.Len(t, d.Lines, 1)
+	assert.Equal(t, incoming.MarkUnsure, r.Marks[incoming.FieldKind])
+	assert.Equal(t, incoming.MarkMemory, r.Marks[incoming.FieldCategories])
+}
+
+func TestApply_NeverOverwritesWhatTheUserChanged(t *testing.T) {
+	d := emptyDraft(t, incoming.PurchaseInvoice)
+	r := incoming.NewRecognition(*d, day)
+	_, err := r.Apply(d, fullProposal(), day)
+	require.NoError(t, err)
+
+	before := *d
+	require.NoError(t, d.Revise(incoming.Input{SupplierID: d.SupplierID, Reference: "MINE", DocumentDate: d.DocumentDate, DueDate: d.DueDate,
+		Currency: d.Currency, PricesIncludeTax: d.PricesIncludeTax, Lines: d.Lines}, day))
+	r.NoteEdits(before, *d)
+
+	p := fullProposal()
+	p.Reference = incoming.Propose("F-18", incoming.MarkRead)
+	p.SupplierID = incoming.Propose("sup-10", incoming.MarkRead)
+	filled, err := r.Apply(d, p, day)
+
+	require.NoError(t, err)
+	assert.Equal(t, "MINE", d.Reference, "the user's reference stays")
+	assert.NotContains(t, filled, incoming.FieldReference)
+	assert.NotContains(t, r.Marks, incoming.FieldReference)
+	assert.Equal(t, "sup-10", *d.SupplierID, "a value the reader filled may be read again")
+}
+
+func TestApply_LeavesFilledInFieldsAlone(t *testing.T) {
+	d := draft(t, incoming.PurchaseInvoice, line("Mine", 1000, 500, 2100))
+	r := incoming.NewRecognition(*d, day)
+
+	filled, err := r.Apply(d, fullProposal(), day)
+
+	require.NoError(t, err)
+	assert.Equal(t, "sup-1", *d.SupplierID)
+	assert.Equal(t, "INV-17", d.Reference)
+	assert.Equal(t, "Mine", d.Lines[0].Description)
+	assert.NotContains(t, filled, incoming.FieldLines)
+	assert.NotContains(t, filled, incoming.FieldCategories)
+}
+
+func TestApply_GeneralDocumentGetsNoLinesAndKeepsItsKind(t *testing.T) {
+	d := emptyDraft(t, incoming.General)
+	r := incoming.NewRecognition(*d, day)
+
+	_, err := r.Apply(d, fullProposal(), day)
+
+	require.NoError(t, err)
+	assert.Equal(t, incoming.General, d.Kind)
+	assert.Empty(t, d.Lines)
+}
+
+func TestApply_DropsADueDateBeforeTheDate(t *testing.T) {
+	d := emptyDraft(t, incoming.PurchaseInvoice)
+	r := incoming.NewRecognition(*d, day)
+	p := incoming.Proposal{DocumentDate: incoming.Propose(day, incoming.MarkRead), DueDate: incoming.Propose(day.AddDate(0, 0, -3), incoming.MarkRead)}
+
+	_, err := r.Apply(d, p, day)
+
+	require.NoError(t, err)
+	assert.Nil(t, d.DueDate)
+	assert.NotContains(t, r.Marks, incoming.FieldDueDate)
+}
+
+func TestApply_RefusesABookedDocument(t *testing.T) {
+	d := booked(t, line("a", 1000, 100, 2100))
+	r := incoming.NewRecognition(*d, day)
+	_, err := r.Apply(d, fullProposal(), day)
+	assert.ErrorIs(t, err, incoming.ErrNotDraft)
+}
+
+func TestNoteEdits_CategoriesAreTheirOwnField(t *testing.T) {
+	d := draft(t, incoming.PurchaseInvoice, line("Paper", 1000, 100, 2100))
+	before := *d
+	after := *d
+	after.Lines = []incoming.Line{d.Lines[0]}
+	after.Lines[0].LedgerAccountID = str("acc-1")
+	r := incoming.NewRecognition(*d, day)
+
+	r.NoteEdits(before, after)
+
+	assert.True(t, r.IsTouched(incoming.FieldCategories))
+	assert.False(t, r.IsTouched(incoming.FieldLines))
+	assert.False(t, r.IsTouched(incoming.FieldReference))
+}
+
+func TestRestart_KeepsTheUsersFields(t *testing.T) {
+	r := &incoming.Recognition{Status: incoming.ReadDone, Touched: []incoming.Field{incoming.FieldReference}, ErrorCode: "x"}
+	r.Restart(time.Now())
+	assert.Equal(t, incoming.ReadPending, r.Status)
+	assert.Empty(t, r.ErrorCode)
+	assert.True(t, r.IsTouched(incoming.FieldReference))
+}

@@ -16,7 +16,7 @@ A small team running one specialty food webshop (the owner's own shop; CommerceO
 
 ## Product Purpose
 
-One back office for a multi-channel shop: orders from WooCommerce, Bol, the own storefront, POS and WhatsApp land in one place; stock is tracked per lot with expiry dates; buying, fulfilment, shipping labels (PostNL, MyParcel), invoicing (Moneybird) and customer messaging run from it. Success means the daily work (pick, pack, ship, restock, sell off expiring stock) gets done fast and without mistakes.
+One back office for a multi-channel shop: orders from WooCommerce, Bol, the own storefront, POS and WhatsApp land in one place; stock is tracked per lot with expiry dates; buying, fulfilment, shipping labels (PostNL, MyParcel), invoicing and bookkeeping, and customer messaging run from it. Success means the daily work (pick, pack, ship, restock, sell off expiring stock) gets done fast and without mistakes.
 
 ## Positioning
 

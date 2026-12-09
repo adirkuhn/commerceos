@@ -1,0 +1,340 @@
+export const ACCOUNT_KINDS = ['bank', 'cash', 'card', 'payment_provider'] as const
+export type AccountKind = typeof ACCOUNT_KINDS[number]
+
+export const PROVIDERS = ['stripe', 'revolut', 'woo', 'other'] as const
+export type Provider = typeof PROVIDERS[number] | ''
+
+export interface BankAccount {
+  id: string
+  name: string
+  kind: AccountKind
+  provider: Provider
+  iban: string
+  currency: string
+  active: boolean
+  opening_balance_minor: number
+  opening_date: string | null
+  ledger_account_id: string | null
+  balance_minor: number
+  transactions: number
+  last_import_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface BankAccountInput {
+  name: string
+  kind: AccountKind
+  provider: Provider
+  iban: string
+  currency: string
+  active: boolean
+  opening_balance_minor: number
+  opening_date: string | null
+}
+
+export type Source = 'file' | 'manual' | 'api'
+
+export interface BankTransaction {
+  id: string
+  account_id: string
+  booking_date: string
+  value_date: string | null
+  amount_minor: number
+  currency: string
+  counterparty_name: string
+  counterparty_iban: string
+  description: string
+  bank_reference: string
+  source: Source
+  import_id: string | null
+  /** On a fee a payment provider kept: the payout transaction it was booked with. */
+  payout_of: string | null
+  // How much is matched, with the amount's sign, and what that makes it.
+  linked_minor: number
+  state: MatchState
+  created_at: string
+}
+
+export type MatchState = 'unmatched' | 'partly' | 'matched'
+export type LinkVia = 'manual' | 'auto' | 'rule'
+
+export interface LinkedPayment {
+  kind: 'invoice' | 'incoming'
+  payment_id: string
+  target_id: string
+  label: string
+  amount_minor: number
+  via: LinkVia
+}
+
+export interface Allocation {
+  id: string
+  amount_minor: number
+  ledger_account_id: string | null
+  counter_account_id: string | null
+  note: string
+  via: LinkVia
+  rule_id: string | null
+  created_at: string
+}
+
+export interface Matches {
+  transaction: BankTransaction
+  payments: LinkedPayment[]
+  allocations: Allocation[]
+}
+
+export type Reason = 'rf' | 'number' | 'amount' | 'iban' | 'name' | 'date' | 'batch'
+
+export interface DocumentSuggestion {
+  kind: 'invoice' | 'incoming'
+  id: string
+  number: string
+  reference: string
+  open_minor: number
+  currency: string
+  due_date: string | null
+  party_name: string
+  score: number
+  reasons: Reason[]
+  /** Money going back: a refund to a customer, or a supplier's refund. */
+  refund: boolean
+  /** The downloaded payment batch the document is paid in. */
+  batch_id: string | null
+}
+
+export interface Suggestions {
+  documents: DocumentSuggestion[]
+  categories: { ledger_account_id: string; times: number }[]
+  rule: BankRule | null
+  providers: BankAccount[]
+  /** Downloaded payment batches one debit could pay at once. */
+  batches: PaymentBatch[]
+}
+
+/** A booked purchase invoice or receipt with money still to pay. */
+export interface Payee {
+  document_id: string
+  reference: string
+  supplier_name: string
+  iban: string
+  bic: string
+  open_minor: number
+  currency: string
+  due_date: string | null
+  in_open_batch: boolean
+  /** Error code why it cannot be paid in full in a batch; "" when it can. */
+  problem: string
+}
+
+export type BatchStatus = 'draft' | 'exported' | 'done'
+
+export interface PaymentBatchItem {
+  id: string
+  document_id: string
+  amount_minor: number
+  paid_minor: number
+  creditor_name: string
+  creditor_iban: string
+  creditor_bic: string
+  remittance: string
+  creditor_reference: string
+}
+
+export interface PaymentBatch {
+  id: string
+  account_id: string
+  execution_date: string
+  status: BatchStatus
+  exported_at: string | null
+  total_minor: number
+  open_minor: number
+  items: PaymentBatchItem[]
+  created_at: string
+}
+
+export interface PaymentBatchInput {
+  account_id: string
+  execution_date: string
+  items: { document_id: string; amount_minor?: number }[]
+}
+
+export interface BatchProblem { document_id: string; code: string; message: string }
+
+export interface LinkInput {
+  invoice_id?: string
+  incoming_document_id?: string
+  ledger_account_id?: string
+  counter_account_id?: string
+  amount_minor?: number
+  note?: string
+}
+
+export interface ProviderOrder { order_id: string; number: string; paid_at: string; total_minor: number; currency: string }
+
+/** estimated: orders less the payout; typed: from the provider's statement; unknown: no orders explain it. */
+export type FeeDetail = 'estimated' | 'typed' | 'unknown'
+
+export interface Payout {
+  from: string | null
+  to: string
+  orders: ProviderOrder[]
+  gross_minor: number
+  fee_minor: number
+  fee_detail: FeeDetail
+}
+
+export interface PayoutBookingInput {
+  provider_account_id: string
+  /** null estimates the fee from the orders. */
+  fee_minor: number | null
+}
+
+export interface PayoutBooking {
+  split: { gross_minor: number; fee_minor: number; net_minor: number; fee_detail: FeeDetail }
+  matches: Matches
+}
+
+export interface PaidLink { payment_id: string; transaction_id: string; account_id: string; account_name: string; booking_date: string }
+
+export type RuleDirection = '' | 'in' | 'out'
+
+export interface BankRuleInput {
+  name: string
+  position: number | null
+  active: boolean
+  direction: RuleDirection
+  counterparty_contains: string
+  counterparty_iban: string
+  description_contains: string
+  min_amount_minor: number | null
+  max_amount_minor: number | null
+  ledger_account_id: string | null
+  counter_account_id: string | null
+  auto: boolean
+}
+
+export interface BankRule extends BankRuleInput {
+  id: string
+  position: number
+}
+
+export interface BankTransactionInput {
+  booking_date: string
+  amount_minor: number
+  counterparty_name: string
+  counterparty_iban: string
+  description: string
+}
+
+export interface TransactionFilter {
+  account_id?: string
+  from?: string
+  to?: string
+  direction?: 'in' | 'out'
+  state?: 'open' | MatchState
+  q?: string
+  page?: number
+  per_page?: number
+}
+
+export interface TransactionPage {
+  data: BankTransaction[]
+  meta: { total: number; page: number; per_page: number }
+}
+
+export type ImportFormat = 'camt' | 'mt940' | 'revolut' | 'csv'
+
+export interface BankImport {
+  id: string
+  account_id: string
+  format: ImportFormat
+  file_name: string
+  added: number
+  skipped: number
+  created_at: string
+}
+
+export const DELIMITERS = ['comma', 'semicolon', 'tab', 'pipe'] as const
+export type Delimiter = typeof DELIMITERS[number]
+
+export const DATE_FORMATS = ['yyyy-mm-dd', 'dd-mm-yyyy', 'dd/mm/yyyy', 'mm/dd/yyyy', 'dd.mm.yyyy', 'yyyymmdd'] as const
+export type DateFormat = typeof DATE_FORMATS[number]
+
+export interface ImportPreview {
+  format: ImportFormat
+  delimiter: Delimiter | ''
+  rows: string[][]
+  mapped: boolean
+}
+
+export interface CsvMapping {
+  delimiter: Delimiter
+  decimal_comma: boolean
+  date_format: DateFormat
+  skip_rows: number
+  date_column: number
+  amount_column: number | null
+  debit_column: number | null
+  credit_column: number | null
+  counterparty_column: number | null
+  iban_column: number | null
+  description_column: number | null
+  reference_column: number | null
+}
+
+// What a column of a CSV to map can hold.
+export const COLUMN_ROLES = ['date', 'amount', 'debit', 'credit', 'counterparty', 'iban', 'description', 'reference'] as const
+export type ColumnRole = typeof COLUMN_ROLES[number]
+
+/** Live bank connections (/bank/connections). */
+export type BankConnectionProvider = 'enablebanking' | 'revolut'
+export type BankConnectionStatus = 'pending' | 'choose_accounts' | 'no_accounts' | 'linked' | 'failing' | 'expired'
+
+/** An account the bank gave access to, waiting for the shop to choose whether to read it. */
+export interface BankConnectionOffer { external_id: string; name: string; iban: string; currency: string }
+
+export interface BankConnection {
+  id: string
+  provider: BankConnectionProvider
+  bank_name: string
+  country: string
+  status: BankConnectionStatus
+  valid_until: string | null
+  last_synced_at: string | null
+  last_error_code: string
+  next_attempt_at: string | null
+  accounts: { account_id: string; synced_at: string | null }[]
+  offers: BankConnectionOffer[]
+  created_at: string
+}
+
+/** Which ways to connect the shop has on; all false while off. */
+export interface ConnectionAvailability {
+  enabled: boolean
+  enable_banking: boolean
+  revolut: boolean
+}
+
+export interface ConnectableBank {
+  name: string
+  country: string
+  logo: string
+  max_consent_days: number
+}
+
+/** A shop's live bank connection settings; never the key itself. */
+export interface BankConnectionSettings {
+  enabled: boolean
+  enable_banking_app_id: string
+  key_set_at: string | null
+  /** Identifies the key; empty without one. */
+  key_fingerprint: string
+  /** What to register as the Enable Banking application's redirect. */
+  redirect_url: string
+  enable_banking_offered: boolean
+  revolut_offered: boolean
+  /** How many days a consent never given, or ended, stays before it is cleared away. */
+  cleanup_after_days: number
+}

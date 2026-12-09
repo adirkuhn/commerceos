@@ -11,6 +11,7 @@ import (
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/domain/events"
+	incomingDomain "github.com/adirkuhn/commerceos/domain/incoming"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	procurementDomain "github.com/adirkuhn/commerceos/domain/procurement"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -36,6 +37,27 @@ type UploadInvoiceUseCase struct {
 	jobRepo procurementDomain.ReceivingParsingJobRepository
 	storage pmsDomain.FileStorage
 	outbox  eventrecord.Enqueuer
+	// incoming, when set, makes the upload the order's purchase invoice
+	// in Incoming too: one record, linked to the receiving.
+	incoming incomingDomain.Repository
+	// deliveries, when set, preselect the order's only delivery no
+	// invoice names yet.
+	deliveries incomingDomain.Deliveries
+}
+
+// WithDeliveries preselects the delivery a new invoice is for when only
+// one of the order's deliveries is not invoiced yet; the user can change
+// it on the purchase invoice.
+func (uc *UploadInvoiceUseCase) WithDeliveries(d incomingDomain.Deliveries) *UploadInvoiceUseCase {
+	uc.deliveries = d
+	return uc
+}
+
+// WithIncoming makes every uploaded supplier invoice a draft purchase
+// invoice in Incoming, linked to its receiving (the file stays there).
+func (uc *UploadInvoiceUseCase) WithIncoming(repo incomingDomain.Repository) *UploadInvoiceUseCase {
+	uc.incoming = repo
+	return uc
 }
 
 func NewUploadInvoiceUseCase(
@@ -52,12 +74,13 @@ func NewUploadInvoiceUseCase(
 func (uc *UploadInvoiceUseCase) Execute(ctx context.Context, in UploadInvoiceInput) (*procurementDomain.ReceivingParsingJob, error) {
 	var tenantID string
 	var supplierID *string
+	var currency string
 	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
 		po, err := uc.poRepo.FindByID(ctx, in.PurchaseOrderID)
 		if err != nil {
 			return err
 		}
-		supplierID = po.SupplierID
+		supplierID, currency = po.SupplierID, po.CurrencyCode
 		tenantID = tenant.IDFromContext(ctx)
 		return nil
 	})
@@ -104,8 +127,11 @@ func (uc *UploadInvoiceUseCase) Execute(ctx context.Context, in UploadInvoiceInp
 		if err := uc.jobRepo.Create(ctx, &job); err != nil {
 			return err
 		}
+		if err := uc.linkIncoming(ctx, rec, supplierID, currency, now); err != nil {
+			return err
+		}
 		return eventrecord.Record(ctx, uc.outbox, events.ReceivingRecordCreated, rec.ID, eventrecord.Data{
-			"purchase_order_id": in.PurchaseOrderID, "file_name": rec.InvoiceFileName, "content_type": rec.ContentType,
+			"purchase_order_id": in.PurchaseOrderID, "content_type": rec.ContentType,
 			"parsing_job_id": job.ID, "potential_duplicate": rec.IsPotentialDuplicate,
 		})
 	})
@@ -113,4 +139,34 @@ func (uc *UploadInvoiceUseCase) Execute(ctx context.Context, in UploadInvoiceInp
 		return nil, fmt.Errorf("uploadInvoice: %w", err)
 	}
 	return &job, nil
+}
+
+// linkIncoming starts the receiving's purchase invoice in Incoming, for
+// the supplier of the order, in the order's currency.
+func (uc *UploadInvoiceUseCase) linkIncoming(ctx context.Context, rec procurementDomain.ReceivingRecord, supplierID *string, currency string, now time.Time) error {
+	if uc.incoming == nil {
+		return nil
+	}
+	if currency == "" {
+		currency = "EUR"
+	}
+	doc, err := incomingDomain.New(rec.TenantID, incomingDomain.PurchaseInvoice, currency, now)
+	if err != nil {
+		return err
+	}
+	doc.SupplierID, doc.ReceivingRecordID = supplierID, &rec.ID
+	if uc.deliveries != nil {
+		all, err := uc.deliveries.ForOrder(ctx, rec.PurchaseOrderID)
+		if err != nil {
+			return err
+		}
+		doc.DeliveryID = incomingDomain.OpenDelivery(all)
+	}
+	if err := uc.incoming.Create(ctx, doc); err != nil {
+		return err
+	}
+	return eventrecord.Record(ctx, uc.outbox, events.IncomingDocumentCreated, doc.ID, eventrecord.Data{
+		"kind": string(doc.Kind), "files": 1, "purchase_order_id": rec.PurchaseOrderID,
+		"delivery_preselected": doc.DeliveryID != nil,
+	})
 }

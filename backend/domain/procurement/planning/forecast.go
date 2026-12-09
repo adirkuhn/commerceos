@@ -10,7 +10,7 @@ type ForecastMethod string
 
 const (
 	// ForecastMethodSeasonal: units sold in the same window last year,
-	// scaled by GrowthFactor -- what makes Panettone show up before
+	// scaled by GrowthFactor -- what makes Kerststol show up before
 	// Christmas although it barely sells in October.
 	ForecastMethodSeasonal ForecastMethod = "seasonal"
 	// ForecastMethodRecentVelocity: the last RecentWindowDays' average

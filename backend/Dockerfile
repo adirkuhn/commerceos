@@ -1,5 +1,5 @@
 # The builder runs on the build machine's own platform and cross-compiles for
-# the target (TARGETOS/TARGETARCH, set by buildx: linux/arm64 for the Ampere
+# the target (TARGETOS/TARGETARCH, set by buildx: linux/arm64 for an ARM64
 # server) -- no emulation needed, the binaries are pure Go (CGO off).
 FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS builder
 ARG TARGETOS=linux
@@ -21,7 +21,9 @@ RUN go build -o /api ./cmd/api && go build -o /relay ./cmd/relay && go build -o 
     go build -o /repair-partially-received-pos ./cmd/repair-partially-received-pos && \
     go build -o /repair-unmanaged-woo-stock ./cmd/repair-unmanaged-woo-stock && \
     go build -o /webhook-processor ./cmd/webhook-processor && \
-    go build -o /webhook-forwarder ./cmd/webhook-forwarder
+    go build -o /webhook-forwarder ./cmd/webhook-forwarder && \
+    go build -o /e2etenant ./cmd/e2etenant && \
+    go build -o /purgetenant ./cmd/purgetenant
 
 FROM alpine:3.19
 # postgresql-client (psql) is only used by the migrate service, to rotate
@@ -39,6 +41,8 @@ COPY --from=builder /repair-partially-received-pos /repair-partially-received-po
 COPY --from=builder /repair-unmanaged-woo-stock /repair-unmanaged-woo-stock
 COPY --from=builder /webhook-processor /webhook-processor
 COPY --from=builder /webhook-forwarder /webhook-forwarder
+COPY --from=builder /e2etenant /e2etenant
+COPY --from=builder /purgetenant /purgetenant
 COPY --from=builder /goose /goose
 # Baked in so a published image migrates by itself (deploy/prod has no
 # source checkout); the dev compose still mounts the live folder over it.

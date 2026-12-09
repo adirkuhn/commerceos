@@ -1,6 +1,7 @@
 import { CodedApiError, codedRequest } from '../codedRequest'
 import type { CompanyProfile, CompanyProfileField, CompanyProfileInput } from './types'
 import { appEnv } from '../../config/appEnv'
+import { saved } from '../../entities/entityCache'
 
 function url(): string {
   return `${appEnv().VITE_API_BASE_URL}/settings/company-profile`
@@ -14,6 +15,9 @@ const FIELD_BY_CODE: Readonly<Record<string, CompanyProfileField>> = {
   COMPANY_INVALID_VAT_NUMBER: 'vat_number',
   COMPANY_INVALID_IBAN: 'iban',
   COMPANY_INVALID_COUNTRY: 'address.country',
+  COMPANY_INVALID_BIC: 'bic',
+  COMPANY_INVALID_WEBSITE: 'website',
+  COMPANY_INVALID_ESTABLISHMENT_NUMBER: 'establishment_number',
 }
 
 export class CompanyProfileError extends CodedApiError {
@@ -40,5 +44,5 @@ export function getCompanyProfile(token: string): Promise<CompanyProfile> {
 }
 
 export function updateCompanyProfile(token: string, input: CompanyProfileInput): Promise<CompanyProfile> {
-  return send<CompanyProfile>('PUT', token, input)
+  return saved('company')(send<CompanyProfile>('PUT', token, input))
 }

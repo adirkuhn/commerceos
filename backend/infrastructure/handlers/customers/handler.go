@@ -2,6 +2,7 @@ package customers
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	whatsappDomain "github.com/adirkuhn/commerceos/domain/whatsapp"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
+	"github.com/adirkuhn/commerceos/internal/patch"
 )
 
 // ── Use-case interfaces (defined at point of use — ISP) ───────────────────────
@@ -127,6 +129,7 @@ func (h *Handler) CreateCustomer(c *gin.Context) {
 		ContactPersons: toContactPersonInputs(req.ContactPersons), Email: strPtrOr(req.Email), FirstName: strPtrOr(req.FirstName), LastName: strPtrOr(req.LastName),
 		Username: strPtrOr(req.Username), Role: strPtrOr(req.Role), Billing: toDomainAddress(req.Billing), Shipping: toDomainAddress(req.Shipping),
 		ShipToBilling: boolPtrOr(req.ShipToBilling), AvatarURL: strPtrOr(req.AvatarUrl), CustomerNote: strPtrOr(req.CustomerNote),
+		Invoicing: valueOr(toDomainInvoicing(req.Invoicing)),
 	})
 	if err := mapError(c, err); err != nil {
 		return
@@ -135,9 +138,21 @@ func (h *Handler) CreateCustomer(c *gin.Context) {
 	c.JSON(http.StatusCreated, gencustomers.CustomerResponse{Data: &resp})
 }
 
+// UpdateCustomer is a partial update: a property the body leaves out keeps
+// its saved value; null clears woo_customer_id.
 func (h *Handler) UpdateCustomer(c *gin.Context, id gencustomers.Id) {
+	raw, err := c.GetRawData()
+	if err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
 	var req gencustomers.UpdateCustomerRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := json.Unmarshal(raw, &req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	keys, err := patch.Keys(raw)
+	if err != nil {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 		return
 	}
@@ -147,10 +162,19 @@ func (h *Handler) UpdateCustomer(c *gin.Context, id gencustomers.Id) {
 		return
 	}
 	cust, err := h.updateCustomer.Execute(c.Request.Context(), appcustomers.UpdateCustomerInput{
-		ID: id, WooCustomerID: req.WooCustomerId, Type: customerType, CompanyName: req.CompanyName, ClientNumber: req.ClientNumber,
-		KVKNumber: req.KvkNumber, VATNumber: req.VatNumber, Email: strPtrOr(req.Email), FirstName: strPtrOr(req.FirstName), LastName: strPtrOr(req.LastName),
-		Username: strPtrOr(req.Username), Role: strPtrOr(req.Role), Billing: toDomainAddress(req.Billing), Shipping: toDomainAddressPtr(req.Shipping),
-		ShipToBilling: req.ShipToBilling, AvatarURL: strPtrOr(req.AvatarUrl), CustomerNote: strPtrOr(req.CustomerNote),
+		ID: id, WooCustomerID: patch.From(keys, "woo_customer_id", req.WooCustomerId), Type: customerType,
+		CompanyName: req.CompanyName, ClientNumber: req.ClientNumber, KVKNumber: req.KvkNumber, VATNumber: req.VatNumber,
+		Email:         patch.From(keys, "email", strPtrOr(req.Email)),
+		FirstName:     patch.From(keys, "first_name", strPtrOr(req.FirstName)),
+		LastName:      patch.From(keys, "last_name", strPtrOr(req.LastName)),
+		Username:      patch.From(keys, "username", strPtrOr(req.Username)),
+		Role:          patch.From(keys, "role", strPtrOr(req.Role)),
+		Billing:       patch.From(keys, "billing", toDomainAddress(req.Billing)),
+		Shipping:      toDomainAddressPtr(req.Shipping),
+		ShipToBilling: req.ShipToBilling,
+		AvatarURL:     patch.From(keys, "avatar_url", strPtrOr(req.AvatarUrl)),
+		CustomerNote:  patch.From(keys, "customer_note", strPtrOr(req.CustomerNote)),
+		Invoicing:     toDomainInvoicing(req.Invoicing),
 	})
 	if err := mapError(c, err); err != nil {
 		return
@@ -247,7 +271,25 @@ func toGenCustomer(cust customersDomain.Customer) gencustomers.Customer {
 		Email: cust.Email, FirstName: cust.FirstName, LastName: cust.LastName,
 		Username: &cust.Username, Role: &cust.Role, Billing: &billing, Shipping: &shipping,
 		ShipToBilling: cust.ShipToBilling, IsPayingCustomer: cust.IsPayingCustomer, AvatarUrl: &cust.AvatarURL, CustomerNote: &cust.CustomerNote,
+		Invoicing:   toGenInvoicing(cust.Invoicing),
 		DateCreated: cust.DateCreated, DateModified: cust.DateModified,
+	}
+}
+
+func toDomainInvoicing(in *gencustomers.CustomerInvoicing) *customersDomain.Invoicing {
+	if in == nil {
+		return nil
+	}
+	return &customersDomain.Invoicing{
+		Attention: in.Attention, ReminderEmail: in.ReminderEmail, IBAN: in.Iban,
+		PaymentTermDays: in.PaymentTermDays, Language: string(in.Language), WorkflowID: in.WorkflowId,
+	}
+}
+
+func toGenInvoicing(i customersDomain.Invoicing) gencustomers.CustomerInvoicing {
+	return gencustomers.CustomerInvoicing{
+		Attention: i.Attention, ReminderEmail: i.ReminderEmail, Iban: i.IBAN,
+		PaymentTermDays: i.PaymentTermDays, Language: gencustomers.CustomerInvoicingLanguage(i.Language), WorkflowId: i.WorkflowID,
 	}
 }
 
@@ -262,7 +304,10 @@ func mapError(c *gin.Context, err error) error {
 	case errors.Is(err, customersDomain.ErrCustomerUnidentified), errors.Is(err, customersDomain.ErrCompanyNameRequired),
 		errors.Is(err, customersDomain.ErrInvalidCustomerType), errors.Is(err, customersDomain.ErrContactPersonNameRequired),
 		errors.Is(err, customersDomain.ErrShippingAddressLineRequired), errors.Is(err, customersDomain.ErrShippingLabelTooLong),
-		errors.Is(err, customersDomain.ErrTooManyShippingAddresses):
+		errors.Is(err, customersDomain.ErrTooManyShippingAddresses),
+		errors.Is(err, customersDomain.ErrInvalidIBAN), errors.Is(err, customersDomain.ErrInvalidReminderEmail),
+		errors.Is(err, customersDomain.ErrInvalidPaymentTerm), errors.Is(err, customersDomain.ErrInvalidDocumentLanguage),
+		errors.Is(err, customersDomain.ErrUnknownWorkflow):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	case errors.Is(err, customersDomain.ErrDuplicateWooCustomerID), errors.Is(err, customersDomain.ErrDuplicateClientNumber):
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)

@@ -1,0 +1,317 @@
+openapi: 3.0.3
+info:
+  title: CommerceOS Moneybird Import API
+  version: "1.0"
+  description: >
+    Admin-only (JWT). A one-off import of a Moneybird administration into
+    the shop: ledger accounts, VAT rates, sales invoices with their
+    payments and PDFs, purchase invoices and receipts with their files,
+    contacts, bank accounts and transactions, and fixed assets; the sales
+    invoices' PDFs come in last. The owner starts it with a Moneybird API
+    token, which is saved encrypted in the settings until removed; it runs
+    in the background a few minutes at a time and goes on where it was
+    after a failure. A shop with no chart of accounts gets one from
+    Moneybird's ledger accounts. Moneybird is a trademark of its owner;
+    CommerceOS is not affiliated with Moneybird.
+servers:
+  - url: /api/v1
+
+paths:
+  /moneybird-import:
+    get:
+      operationId: getMoneybirdImport
+      summary: The shop's latest import, with its progress and problems
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoneybirdImportResponse' }
+    post:
+      operationId: startMoneybirdImport
+      summary: Start importing an administration (owner only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StartMoneybirdImport' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '201':
+          description: queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoneybirdImportResponse' }
+  /moneybird-import/setup:
+    get:
+      operationId: getMoneybirdImportSetup
+      summary: What an import starts from - a saved token, and whether the chart comes from Moneybird
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoneybirdImportSetupResponse' }
+  /moneybird-import/token:
+    put:
+      operationId: saveMoneybirdToken
+      summary: Save the Moneybird API token, encrypted, once Moneybird accepts it (owner only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MoneybirdToken' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoneybirdImportSetupResponse' }
+    delete:
+      operationId: removeMoneybirdToken
+      summary: Remove the saved token (owner only); an import under way keeps its own copy until it ends
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoneybirdImportSetupResponse' }
+  /moneybird-import/administrations:
+    post:
+      operationId: listMoneybirdAdministrations
+      summary: The administrations a token (or the saved one, when token is empty) can read (owner only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MoneybirdToken' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoneybirdAdministrationsResponse' }
+  /moneybird-import/cancel:
+    post:
+      operationId: cancelMoneybirdImport
+      summary: Stop the import under way and forget its token (owner only)
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoneybirdImportResponse' }
+  /moneybird-import/resume:
+    post:
+      operationId: resumeMoneybirdImport
+      summary: Go on with a stopped or failed import, with the token again or the saved one (owner only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MoneybirdToken' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoneybirdImportResponse' }
+  /moneybird-import/reviews/{kind}/{source_id}/decision:
+    post:
+      operationId: decideMoneybirdContact
+      summary: Merge a held contact into the record it was held against, or add it new (owner only)
+      description: >
+        A contact whose company name alone matched a customer or supplier here is held, with the documents that
+        name it. The decision is carried out at once; the waiting documents come in when the import runs again.
+      parameters:
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [customer, supplier] } }
+        - { name: source_id, in: path, required: true, schema: { type: string }, description: The contact's id in Moneybird. }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MoneybirdContactDecision' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoneybirdContactReviewResponse' }
+
+components:
+  responses:
+    Error:
+      description: error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    MoneybirdToken:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, description: "A Moneybird API token; empty uses the saved one. One Moneybird accepts is saved, encrypted, and never returned." }
+
+    StartMoneybirdImport:
+      type: object
+      required: [token, administration_id]
+      properties:
+        token: { type: string, description: Empty uses the saved token. }
+        administration_id: { type: string }
+
+    MoneybirdAdministration:
+      type: object
+      required: [id, name, country, currency]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        country: { type: string }
+        currency: { type: string }
+
+    MoneybirdAdministrationsResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/MoneybirdAdministration' }
+
+    MoneybirdImportStep:
+      type: object
+      required: [kind, total, done, failed]
+      properties:
+        kind:
+          type: string
+          enum: [ledger_accounts, tax_rates, sales_invoices, external_sales_invoices, purchase_invoices, receipts, contacts, financial_accounts, financial_mutations, assets, originals]
+        total: { type: integer, description: Records found in Moneybird. }
+        done: { type: integer, description: Records taken in, or here already. }
+        failed: { type: integer, description: Records the shop refused; see problems. }
+
+    MoneybirdImportProblem:
+      type: object
+      required: [step, source_id, message, at, note]
+      properties:
+        step: { type: string }
+        source_id: { type: string, description: The record's id in Moneybird. }
+        message: { type: string }
+        at: { type: string, format: date-time }
+        note: { type: boolean, description: "Something the import set up (a VAT code it added), not a failure. Not counted in problem_count." }
+
+    MoneybirdImport:
+      type: object
+      required: [id, administration_id, administration_name, state, step, steps, failures, last_error, next_run_at, created_at, problems, problem_count, summary, reviews, review_count]
+      properties:
+        id: { type: string, format: uuid }
+        administration_id: { type: string }
+        administration_name: { type: string }
+        state: { type: string, enum: [queued, running, done, failed, cancelled] }
+        step: { type: integer, description: Index of the step under way in steps. }
+        steps:
+          type: array
+          items: { $ref: '#/components/schemas/MoneybirdImportStep' }
+        failures: { type: integer, description: Runs in a row that failed; the import waits longer after each. }
+        last_error: { type: string }
+        next_run_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time, nullable: true }
+        problems:
+          type: array
+          items: { $ref: '#/components/schemas/MoneybirdImportProblem' }
+        problem_count: { type: integer, description: "Every problem, notes left out; problems lists the first 200, notes first." }
+        summary: { $ref: '#/components/schemas/MoneybirdImportSummary' }
+        reviews:
+          type: array
+          description: Contacts waiting for the owner's decision; the first 200.
+          items: { $ref: '#/components/schemas/MoneybirdContactReview' }
+        review_count: { type: integer }
+
+    MoneybirdImportSummary:
+      type: object
+      description: What the administration's contacts became.
+      required: [merged, created, to_review]
+      properties:
+        merged: { type: integer, description: Taken in as a customer or supplier already here. }
+        created: { type: integer, description: Added as a new customer or supplier. }
+        to_review: { type: integer, description: Held until the owner decides. }
+
+    MoneybirdContactParty:
+      type: object
+      required: [name, email, phone, vat_number, kvk_number, street, postal_code, city, country]
+      properties:
+        name: { type: string }
+        email: { type: string }
+        phone: { type: string }
+        vat_number: { type: string }
+        kvk_number: { type: string }
+        street: { type: string }
+        postal_code: { type: string }
+        city: { type: string }
+        country: { type: string }
+
+    MoneybirdContactReview:
+      type: object
+      required: [kind, source_id, candidate_id, candidate, contact, decision, created_at]
+      properties:
+        kind: { type: string, enum: [customer, supplier] }
+        source_id: { type: string, description: The contact's id in Moneybird. }
+        candidate_id: { type: string, format: uuid, description: The customer or supplier here with the same name. }
+        candidate:
+          description: The record here, side by side with the contact; null when it was deleted since.
+          nullable: true
+          allOf: [{ $ref: '#/components/schemas/MoneybirdContactParty' }]
+        contact: { $ref: '#/components/schemas/MoneybirdContactParty' }
+        decision: { type: string, enum: [merge, create], nullable: true }
+        created_at: { type: string, format: date-time }
+
+    MoneybirdContactDecision:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [merge, create] }
+
+    MoneybirdContactReviewResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/MoneybirdContactReview' }
+
+    MoneybirdImportSetup:
+      type: object
+      required: [token_saved, token_set_at, chart_from_moneybird]
+      properties:
+        token_saved: { type: boolean }
+        token_set_at: { type: string, format: date-time, nullable: true }
+        chart_from_moneybird:
+          type: boolean
+          description: The shop has no chart of accounts yet; the import sets it up from Moneybird's ledger accounts. Otherwise they are linked to the shop's.
+
+    MoneybirdImportSetupResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/MoneybirdImportSetup' }
+
+    MoneybirdImportResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/MoneybirdImport' }
+
+    ErrorResponse:
+      type: object
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }

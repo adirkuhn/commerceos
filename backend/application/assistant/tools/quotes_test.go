@@ -37,7 +37,7 @@ func (s *stubListQuotes) Execute(_ context.Context, in appquotes.ListQuotesInput
 }
 
 func TestGetQuoteTool(t *testing.T) {
-	q := &quotes.Quote{ID: "q-1", Number: 3, Name: "Restaurant Sabor", CurrencyCode: "EUR", DiscountBasisPoints: 1000,
+	q := &quotes.Quote{ID: "q-1", Number: 3, ReferenceText: "Restaurant Sabor", CurrencyCode: "EUR", DiscountBasisPoints: 1000,
 		Customer:  &quotes.CustomerRef{ID: "c-1", Name: "Sabor BV", Email: "inkoop@sabor.test"},
 		Lines:     []quotes.Line{{ProductID: "p-1", SKUID: "s-1", Quantity: 10, UnitPriceMinorUnits: 900}},
 		UpdatedAt: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)}
@@ -94,7 +94,7 @@ func TestGetQuoteTool_errors(t *testing.T) {
 
 func TestListQuotesTool(t *testing.T) {
 	list := &stubListQuotes{out: &appquotes.ListQuotesResult{Total: 1, Quotes: []quotes.Summary{
-		{ID: "q-1", Number: 3, Name: "Sabor", CurrencyCode: "EUR", LineCount: 2, TotalMinorUnits: 9000, Customer: &quotes.CustomerRef{Name: "Sabor BV"}},
+		{ID: "q-1", Number: 3, ReferenceText: "Sabor", CurrencyCode: "EUR", LineCount: 2, TotalMinorUnits: 9000, Customer: &quotes.CustomerRef{Name: "Sabor BV"}},
 	}}}
 	tool := tools.NewListQuotesTool(list)
 	assertStrictDefinition(t, tool, "list_quotes")

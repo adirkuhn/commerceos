@@ -5,19 +5,29 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import type { PriceListQuery, PriceListRow } from '../../pricelist/types'
 import type { QuoteInput, SavedQuote } from '../types'
 
-// Moneybird has its own tests (src/moneybird); a shop without it shows no card.
-vi.mock('../../moneybird/MoneybirdDocumentCard', () => ({ MoneybirdDocumentCard: () => null }))
+vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn(async () => [
+  { id: 'vat-21', key: 'sales_high', name: '21% VAT', kind: 'sales', rate_basis_points: 2100, boxes: ['1a'], active: true, position: 0, is_default: true },
+]) }))
+vi.mock('../../settings/api', () => ({ getTenantSettings: vi.fn(async () => ({ tenant_id: 't', default_currency: 'EUR', prices_include_tax: true })) }))
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 'tok' }) }))
+vi.mock('../../settings/company/api', () => ({ getCompanyProfile: vi.fn(async () => ({ legal_name: 'Example Shop B.V.', address: {} })) }))
+vi.mock('../../customers/api', () => ({
+  getCustomer: vi.fn(async () => ({ id: 'c-1', first_name: 'Ana', last_name: 'Souza', billing: { address_1: 'Hoofdstraat 1', postcode: '1234 AB', city: 'Utrecht' } })),
+  listShippingAddresses: vi.fn(async () => []),
+}))
 vi.mock('../../inventory/api', () => ({ listWarehouses: vi.fn(async () => [{ id: 'wh-1', name: 'Amsterdam' }]) }))
 vi.mock('../../oms/api', () => ({ listSalesOrders: vi.fn(async () => ({ salesOrders: [], total: 0 })) }))
 vi.mock('../../pricelist/api', () => ({ listPriceList: vi.fn(), setAutomaticCostPrice: vi.fn() }))
 vi.mock('../quotesApi', () => ({
-  listQuotes: vi.fn(), getQuote: vi.fn(), createQuote: vi.fn(), updateQuote: vi.fn(), deleteQuote: vi.fn(),
-  checkQuoteStock: vi.fn(), convertQuote: vi.fn(),
+  listQuotes: vi.fn(), getQuote: vi.fn(), createQuote: vi.fn(), updateQuote: vi.fn(), deleteQuote: vi.fn(), finaliseQuote: vi.fn(),
+  checkQuoteStock: vi.fn(), convertQuote: vi.fn(), listQuoteSends: vi.fn(async () => []), bulkQuotes: vi.fn(), bulkQuotePdfs: vi.fn(),
+  quoteAnswering: vi.fn(async () => ({ status: 'final', signing: false, shop_signs_first: false, link_expires_at: null, answer: null, answered_at: null, shop_signer: null, customer_signer: null, reject_reason: '' })),
 }))
 vi.mock('../../search/api', () => ({ globalSearch: vi.fn(async () => ({
   products: [], suppliers: [], sales_orders: [], customers: [{ id: 'c-1', first_name: 'Ana', last_name: 'Souza', email: 'ana@sabor.nl' }],
 })) }))
+vi.mock('../../layouts/api', () => ({ listLayouts: vi.fn(async () => []) }))
+vi.mock('../../senders/api', () => ({ listSenderIdentities: vi.fn(async () => []), setInvoiceSender: vi.fn(), setQuoteSender: vi.fn(), setSalesOrderSender: vi.fn(), setWorkflowSender: vi.fn() }))
 import * as api from '../../pricelist/api'
 import * as quotesApi from '../quotesApi'
 import * as omsApi from '../../oms/api'
@@ -33,13 +43,14 @@ const feijao: PriceListRow = {
 // A tiny in-memory backend for the quote endpoints.
 let store: Record<string, SavedQuote>
 let nextNumber: number
-function toSaved(id: string, number: number, input: QuoteInput): SavedQuote {
-  const lines = input.lines.map(l => ({ ...l, line_total_minor_units: l.quantity * l.unit_price_minor_units }))
+function toSaved(id: string, number: number | null, input: QuoteInput): SavedQuote {
+  const lines = input.lines.map(l => ({ product_id: '', sku_id: '', ...l, line_total_minor_units: l.quantity * l.unit_price_minor_units }))
   return {
-    id, number, reference: `Q-${String(number).padStart(4, '0')}`, name: input.name,
+    id, number, reference: number === null ? null : `Q-${String(number).padStart(4, '0')}`, reference_text: input.reference_text, layout_id: input.layout_id ?? null,
+    quote_date: input.quote_date ?? '2026-10-23', valid_until: input.valid_until, prices_include_tax: input.prices_include_tax,
     customer: input.customer_id ? { id: input.customer_id, name: 'Ana Souza', email: '' } : null, currency_code: input.currency_code ?? '',
     discount_basis_points: input.discount_basis_points, line_count: lines.length,
-    total_minor_units: lines.reduce((s, l) => s + l.line_total_minor_units, 0), created_at: '2026-10-23T10:00:00Z', updated_at: '2026-10-23T10:00:00Z', lines,
+    total_minor_units: lines.reduce((s, l) => s + l.line_total_minor_units, 0), sent_at: null, status: 'final', created_at: '2026-10-23T10:00:00Z', updated_at: '2026-10-23T10:00:00Z', lines,
   }
 }
 
@@ -51,11 +62,16 @@ beforeEach(() => {
     const rows = [feijao].filter(r => (q.productIds ? q.productIds.includes(r.product_id) : true))
     return { rows, total: rows.length, pricesIncludeTax: false }
   })
+  let nextId = 1
   vi.mocked(quotesApi.createQuote).mockImplementation(async (_t, input) => {
-    const q = toSaved(`q-${nextNumber}`, nextNumber, input)
-    nextNumber++
+    const q = toSaved(`q-${nextId++}`, null, input)
     store[q.id] = q
     return q
+  })
+  vi.mocked(quotesApi.finaliseQuote).mockImplementation(async (_t, id) => {
+    store[id] = { ...store[id], number: nextNumber, reference: `Q-${String(nextNumber).padStart(4, '0')}` }
+    nextNumber++
+    return store[id]
   })
   vi.mocked(quotesApi.updateQuote).mockImplementation(async (_t, id, input) => {
     store[id] = toSaved(id, store[id].number, input)
@@ -80,104 +96,134 @@ function renderPage(url: string) {
   return render(<MemoryRouter initialEntries={[url]}><Quotes /><LocationProbe /></MemoryRouter>)
 }
 
+const SAVED = { timeout: 3000 }
+
 describe('saving a quote', () => {
-  it('needs a name, then saves the lines at the shown prices and gets a number', async () => {
+  it('saves a new quote as a draft by itself, then makes it final under a number', async () => {
     renderPage(`/quotes/new?discount=20&lines=${P1}.s-fei.10`)
     await screen.findByTestId('quote-line-s-fei')
-    const save = screen.getByRole('button', { name: 'Save' })
-    expect(save).toBeDisabled()
-    expect(screen.getByTestId('quote-unsaved')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Quote name' }), { target: { value: 'Restaurant Sabor' } })
-    fireEvent.click(save)
+    fireEvent.change(screen.getByRole('textbox', { name: 'Reference' }), { target: { value: 'Restaurant Sabor' } })
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-02' } })
+    fireEvent.change(screen.getByLabelText('Valid until'), { target: { value: '2026-11-30' } })
 
-    await waitFor(() => expect(screen.getByTestId('quote-reference')).toHaveTextContent('Q-0001'))
+    await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Draft saved'), SAVED)
+    expect(quotesApi.createQuote).toHaveBeenCalledTimes(1)
     expect(quotesApi.createQuote).toHaveBeenCalledWith('tok', {
-      name: 'Restaurant Sabor', customer_id: null, discount_basis_points: 2000, currency_code: 'EUR',
+      reference_text: 'Restaurant Sabor', customer_id: null, quote_date: '2026-11-02', valid_until: '2026-11-30', prices_include_tax: false,
+      discount_basis_points: 2000, currency_code: 'EUR', layout_id: null,
       lines: [{ product_id: P1, sku_id: 's-fei', quantity: 10, unit_price_minor_units: 800 }],
     })
-    expect(search).toMatch(/^\/quotes\/q-1\?/)
+    await waitFor(() => expect(search).toMatch(/^\/quotes\/q-1\?/))
     expect(search).toContain(`lines=${P1}.s-fei.10.800`)
-    await waitFor(() => expect(screen.queryByTestId('quote-unsaved')).not.toBeInTheDocument())
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('heading', { name: /Draft quote/ })).toBeInTheDocument()
+    expect(screen.queryByTestId('quote-reference')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Make final' }))
+
+    await waitFor(() => expect(screen.getByTestId('quote-reference')).toHaveTextContent('Q-0001'))
+    expect(quotesApi.finaliseQuote).toHaveBeenCalledWith('tok', 'q-1')
+    expect(screen.queryByRole('button', { name: 'Make final' })).not.toBeInTheDocument()
   })
 
-  it('saves the quote for a picked customer and shows it in the list', async () => {
+  it('waits for a free line to be complete, then saves it after the product lines', async () => {
     renderPage(`/quotes/new?lines=${P1}.s-fei.1`)
     await screen.findByTestId('quote-line-s-fei')
-    fireEvent.change(screen.getByRole('textbox', { name: 'Quote name' }), { target: { value: 'Sabor' } })
-    fireEvent.change(screen.getByRole('textbox', { name: 'Customer' }), { target: { value: 'ana' } })
-    fireEvent.click(await screen.findByRole('button', { name: /Ana Souza/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(quotesApi.createQuote).toHaveBeenCalledTimes(1), SAVED)
 
-    await waitFor(() => expect(quotesApi.createQuote).toHaveBeenCalledWith('tok', expect.objectContaining({ customer_id: 'c-1' })))
-    await waitFor(() => expect(screen.getByTestId('quote-reference')).toHaveTextContent('Q-0001'))
-    fireEvent.click(screen.getByRole('button', { name: 'All quotes' }))
-    expect(await screen.findByTestId('saved-quote-Q-0001')).toHaveTextContent('Ana Souza')
+    fireEvent.click(screen.getByRole('button', { name: 'Add free line' }))
+    expect(await screen.findByText(/a free line needs a description/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Free line 1'), { target: { value: 'Installation' } })
+    const price = screen.getByLabelText('Price of free line 1')
+    fireEvent.change(price, { target: { value: '50' } })
+    fireEvent.blur(price)
+
+    await waitFor(() => expect(quotesApi.updateQuote).toHaveBeenCalled(), SAVED)
+    const calls = vi.mocked(quotesApi.updateQuote).mock.calls
+    const lines = calls[calls.length - 1][2].lines
+    expect(lines).toHaveLength(2)
+    expect(lines[1]).toEqual({ description: 'Installation', vat_code_id: 'vat-21', quantity: 1, unit_price_minor_units: 5000 })
   })
 
-  it('saves changes over the open quote, or as a new one', async () => {
-    store['q-1'] = toSaved('q-1', 1, { name: 'Sabor', discount_basis_points: 0, currency_code: 'EUR',
+  it('saves the quote for a picked customer and lists it as a draft', async () => {
+    renderPage(`/quotes/new?lines=${P1}.s-fei.1`)
+    await screen.findByTestId('quote-line-s-fei')
+    fireEvent.change(screen.getByRole('textbox', { name: 'Reference' }), { target: { value: 'Sabor' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Customer' }), { target: { value: 'ana' } })
+    fireEvent.click(await screen.findByRole('button', { name: /Ana Souza/ }))
+
+    await waitFor(() => expect(store['q-1']?.customer?.id).toBe('c-1'), SAVED)
+    await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Draft saved'), SAVED)
+    fireEvent.click(screen.getByRole('button', { name: 'All quotes' }))
+    const row = await screen.findByTestId('saved-quote-q-1')
+    expect(row).toHaveTextContent('Ana Souza')
+    expect(row).toHaveTextContent('Draft')
+  })
+
+  it('saves changes over the open quote, or copies it as a new draft', async () => {
+    store['q-1'] = toSaved('q-1', 1, { reference_text: 'Sabor', valid_until: null, quote_date: null, customer_id: null, layout_id: null, prices_include_tax: true, discount_basis_points: 0, currency_code: 'EUR',
       lines: [{ product_id: P1, sku_id: 's-fei', quantity: 10, unit_price_minor_units: 950 }] })
-    nextNumber = 2
     renderPage(`/quotes/q-1?lines=${P1}.s-fei.10.950`)
-    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Quote name' })).toHaveValue('Sabor'))
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Reference' })).toHaveValue('Sabor'))
     const line = await screen.findByTestId('quote-line-s-fei')
-    expect(screen.queryByTestId('quote-unsaved')).not.toBeInTheDocument()
     // The saved price differs from today's price, so today's is shown next to it.
     expect(within(line).getByText('Now')).toBeInTheDocument()
 
     fireEvent.change(within(line).getByRole('spinbutton', { name: 'Qty FEI-1' }), { target: { value: '12' } })
-    await screen.findByTestId('quote-unsaved')
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(quotesApi.updateQuote).toHaveBeenCalledWith('tok', 'q-1', expect.objectContaining({
       lines: [{ product_id: P1, sku_id: 's-fei', quantity: 12, unit_price_minor_units: 950 }],
-    })))
-    await waitFor(() => expect(screen.queryByTestId('quote-unsaved')).not.toBeInTheDocument())
+    })), SAVED)
+    await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Saved'))
+    expect(quotesApi.createQuote).not.toHaveBeenCalled()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save as new' }))
-    await waitFor(() => expect(screen.getByTestId('quote-reference')).toHaveTextContent('Q-0002'))
-    expect(search).toMatch(/^\/quotes\/q-2/)
+    fireEvent.click(screen.getByRole('button', { name: 'More' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy as new draft' }))
+    await waitFor(() => expect(search).toMatch(/^\/quotes\/q-1\b/))
+    await waitFor(() => expect(quotesApi.createQuote).toHaveBeenCalledTimes(1))
+    expect(screen.queryByTestId('quote-reference')).not.toBeInTheDocument()
   })
 
-  it('a bare /quotes/<id> link (e.g. from its sales order) opens the saved lines', async () => {
-    store['q-1'] = toSaved('q-1', 1, { name: 'Sabor', discount_basis_points: 1000, currency_code: 'EUR',
+  it('opening a saved quote saves nothing', async () => {
+    store['q-1'] = toSaved('q-1', 1, { reference_text: 'Sabor', valid_until: null, quote_date: null, customer_id: null, layout_id: null, prices_include_tax: true, discount_basis_points: 1000, currency_code: 'EUR',
       lines: [{ product_id: P1, sku_id: 's-fei', quantity: 4, unit_price_minor_units: 950 }] })
     renderPage('/quotes/q-1')
 
     const line = await screen.findByTestId('quote-line-s-fei')
     expect(within(line).getByRole('spinbutton', { name: 'Qty FEI-1' })).toHaveValue(4)
     expect(search).toContain('discount=10')
-    expect(screen.queryByTestId('quote-unsaved')).not.toBeInTheDocument()
+    await new Promise(r => setTimeout(r, 1200))
+    expect(quotesApi.updateQuote).not.toHaveBeenCalled()
+    expect(quotesApi.createQuote).not.toHaveBeenCalled()
   })
 
   it('New quote empties the editor', async () => {
-    store['q-1'] = toSaved('q-1', 1, { name: 'Sabor', discount_basis_points: 0, currency_code: 'EUR', lines: [] })
+    store['q-1'] = toSaved('q-1', 1, { reference_text: 'Sabor', valid_until: null, quote_date: null, customer_id: null, layout_id: null, prices_include_tax: true, discount_basis_points: 0, currency_code: 'EUR', lines: [] })
     renderPage(`/quotes/q-1?lines=${P1}.s-fei.10.950`)
     await screen.findByTestId('quote-reference')
 
     fireEvent.click(screen.getByRole('button', { name: 'New quote' }))
 
     await waitFor(() => expect(screen.queryByTestId('quote-reference')).not.toBeInTheDocument())
-    expect(screen.getByRole('textbox', { name: 'Quote name' })).toHaveValue('')
+    expect(screen.getByRole('textbox', { name: 'Reference' })).toHaveValue('')
+    await waitFor(() => expect(search).toMatch(/^\/quotes\/new/))
     expect(search).not.toContain('lines=')
-    expect(search).toMatch(/^\/quotes\/new/)
   })
 
   it('shows a failed save', async () => {
     vi.mocked(quotesApi.createQuote).mockRejectedValue(new Error('boom'))
     renderPage(`/quotes/new?lines=${P1}.s-fei.1`)
     await screen.findByTestId('quote-line-s-fei')
-    fireEvent.change(screen.getByRole('textbox', { name: 'Quote name' }), { target: { value: 'x' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Reference' }), { target: { value: 'x' } })
 
-    expect(await screen.findByText('boom')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Not saved'), SAVED)
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
 })
 
 describe('saved quotes tab', () => {
   beforeEach(() => {
-    store['q-1'] = toSaved('q-1', 1, { name: 'Restaurant Sabor', discount_basis_points: 1500, currency_code: 'EUR',
+    store['q-1'] = toSaved('q-1', 1, { reference_text: 'Restaurant Sabor', valid_until: null, quote_date: null, customer_id: null, layout_id: null, prices_include_tax: true, discount_basis_points: 1500, currency_code: 'EUR',
       lines: [{ product_id: P1, sku_id: 's-fei', quantity: 10, unit_price_minor_units: 850 }] })
   })
 
@@ -219,14 +265,22 @@ describe('saved quotes tab', () => {
 
 describe('creating a sales order from a quote', () => {
   beforeEach(() => {
-    store['q-1'] = toSaved('q-1', 1, { name: 'Sabor', discount_basis_points: 0, currency_code: 'EUR',
+    store['q-1'] = toSaved('q-1', 1, { reference_text: 'Sabor', valid_until: null, quote_date: null, customer_id: null, layout_id: null, prices_include_tax: true, discount_basis_points: 0, currency_code: 'EUR',
       lines: [{ product_id: P1, sku_id: 's-fei', quantity: 50, unit_price_minor_units: 950 }] })
   })
 
-  it('is only possible for a saved quote without unsaved changes', async () => {
-    renderPage(`/quotes/new?lines=${P1}.s-fei.1`)
-    await screen.findByTestId('quote-line-s-fei')
-    expect(screen.getByRole('button', { name: 'Create sales order' })).toBeDisabled()
+  it('makes a draft final first', async () => {
+    store['q-1'] = { ...store['q-1'], number: null, reference: null }
+    vi.mocked(quotesApi.checkQuoteStock).mockResolvedValue({ has_shortfall: false, lines: [] })
+    renderPage(`/quotes/q-1?lines=${P1}.s-fei.50.950`)
+    expect(await screen.findByText('Making an order makes the quote final first.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Create sales order' })).toBeEnabled())
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create sales order' }))
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(quotesApi.finaliseQuote).toHaveBeenCalledWith('tok', 'q-1')
+    expect(screen.getByTestId('quote-reference')).toHaveTextContent('Q-0001')
   })
 
   it('shows earlier orders and sends a short order to Stock issues', async () => {
@@ -247,5 +301,21 @@ describe('creating a sales order from a quote', () => {
 
     await waitFor(() => expect(search).toBe('/stock-issues'))
     expect(quotesApi.convertQuote).toHaveBeenCalledWith('tok', 'q-1', { warehouse_id: 'wh-1', number: undefined })
+  })
+})
+
+describe('a new quote, saved, then opened again from the list', () => {
+  it('opens as saved', async () => {
+    renderPage(`/quotes/new?lines=${P1}.s-fei.3`)
+    await screen.findByTestId('quote-line-s-fei')
+    fireEvent.change(screen.getByRole('textbox', { name: 'Reference' }), { target: { value: 'Sabor' } })
+    await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Draft saved'), SAVED)
+
+    fireEvent.click(screen.getByRole('button', { name: 'All quotes' }))
+    const row = await screen.findByTestId('saved-quote-q-1')
+    fireEvent.click(within(row).getByRole('button', { name: 'Open Draft Sabor' }))
+
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Reference' })).toHaveValue('Sabor'))
+    expect(within(await screen.findByTestId('quote-line-s-fei')).getByRole('spinbutton', { name: 'Qty FEI-1' })).toHaveValue(3)
   })
 })

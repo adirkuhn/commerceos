@@ -1,0 +1,266 @@
+import { codedRequest } from '../settings/codedRequest'
+import { CodedApiError } from '../api/codedApiError'
+import { appEnv } from '../config/appEnv'
+import type {
+  BankAccount, BankAccountInput, BankConnection, BankConnectionSettings, ConnectableBank, ConnectionAvailability, BankImport, BankRule, BankRuleInput, BankTransaction, BankTransactionInput, CsvMapping,
+  BatchProblem, ImportPreview, LinkInput, Matches, PaidLink, Payee, PaymentBatch, PaymentBatchInput, Payout, PayoutBooking, PayoutBookingInput, Suggestions,
+  TransactionFilter, TransactionPage,
+} from './types'
+
+const api = () => appEnv().VITE_API_BASE_URL
+const account = (id: string) => `${api()}/bank-accounts/${encodeURIComponent(id)}`
+const transaction = (id: string) => `${api()}/bank-transactions/${encodeURIComponent(id)}`
+
+export function listAccounts(token: string): Promise<BankAccount[]> {
+  return codedRequest<BankAccount[]>('GET', `${api()}/bank-accounts`, token)
+}
+
+export function getAccount(token: string, id: string): Promise<BankAccount> {
+  return codedRequest<BankAccount>('GET', account(id), token)
+}
+
+export function createAccount(token: string, input: BankAccountInput): Promise<BankAccount> {
+  return codedRequest<BankAccount>('POST', `${api()}/bank-accounts`, token, input)
+}
+
+export function updateAccount(token: string, id: string, input: BankAccountInput): Promise<BankAccount> {
+  return codedRequest<BankAccount>('PUT', account(id), token, input)
+}
+
+export function deleteAccount(token: string, id: string): Promise<void> {
+  return codedRequest<void>('DELETE', account(id), token)
+}
+
+/** A page of transactions with the total, newest first. */
+export async function listTransactions(token: string, filter: TransactionFilter): Promise<TransactionPage> {
+  const params = new URLSearchParams()
+  for (const [k, v] of Object.entries(filter)) if (v !== undefined && v !== '') params.set(k, String(v))
+  const res = await fetch(`${api()}/bank-transactions?${params}`, { headers: { Authorization: `Bearer ${token}` } })
+  const envelope = await res.json().catch(() => null)
+  if (!res.ok || envelope?.error) throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)
+  return { data: envelope.data, meta: envelope.meta }
+}
+
+export function createTransaction(token: string, accountId: string, input: BankTransactionInput): Promise<BankTransaction> {
+  return codedRequest<BankTransaction>('POST', `${account(accountId)}/transactions`, token, input)
+}
+
+export function updateTransaction(token: string, id: string, input: BankTransactionInput): Promise<BankTransaction> {
+  return codedRequest<BankTransaction>('PUT', transaction(id), token, input)
+}
+
+export function deleteTransaction(token: string, id: string): Promise<void> {
+  return codedRequest<void>('DELETE', transaction(id), token)
+}
+
+export function listImports(token: string, accountId: string): Promise<BankImport[]> {
+  return codedRequest<BankImport[]>('GET', `${account(accountId)}/imports`, token)
+}
+
+/** Removes an import and the transactions it brought in. */
+export function undoImport(token: string, id: string): Promise<void> {
+  return codedRequest<void>('DELETE', `${api()}/bank-imports/${encodeURIComponent(id)}`, token)
+}
+
+export function getMapping(token: string, accountId: string): Promise<CsvMapping | null> {
+  return codedRequest<CsvMapping | null>('GET', `${account(accountId)}/csv-mapping`, token)
+}
+
+export function saveMapping(token: string, accountId: string, mapping: CsvMapping): Promise<CsvMapping> {
+  return codedRequest<CsvMapping>('PUT', `${account(accountId)}/csv-mapping`, token, mapping)
+}
+
+async function formRequest<T>(url: string, token: string, file: File, accountId: string): Promise<T> {
+  const form = new FormData()
+  form.set('file', file)
+  if (accountId) form.set('account_id', accountId)
+  const res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form })
+  const envelope = await res.json().catch(() => null)
+  if (!res.ok || envelope?.error) throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)
+  return envelope.data as T
+}
+
+/** Says what a file is; a CSV to map comes with its first rows. */
+export function previewStatement(token: string, file: File, accountId: string): Promise<ImportPreview> {
+  return formRequest<ImportPreview>(`${api()}/bank-imports/preview`, token, file, accountId)
+}
+
+/** Reads a statement into the account it names, or into accountId. */
+export function importStatement(token: string, file: File, accountId: string): Promise<BankImport[]> {
+  return formRequest<BankImport[]>(`${api()}/bank-imports`, token, file, accountId)
+}
+
+export function getTransaction(token: string, id: string): Promise<BankTransaction> {
+  return codedRequest<BankTransaction>('GET', transaction(id), token)
+}
+
+export function getMatches(token: string, id: string): Promise<Matches> {
+  return codedRequest<Matches>('GET', `${transaction(id)}/matches`, token)
+}
+
+/** Matches (part of) a transaction; without an amount as much as fits. */
+export function linkTransaction(token: string, id: string, input: LinkInput): Promise<Matches> {
+  return codedRequest<Matches>('POST', `${transaction(id)}/matches`, token, input)
+}
+
+/** Undoes a match with an invoice or document: the payment it made goes. */
+export function unlinkPayment(token: string, id: string, paymentId: string): Promise<Matches> {
+  return codedRequest<Matches>('DELETE', `${transaction(id)}/matches/payments/${encodeURIComponent(paymentId)}`, token)
+}
+
+export function unlinkAllocation(token: string, id: string, allocationId: string): Promise<Matches> {
+  return codedRequest<Matches>('DELETE', `${transaction(id)}/matches/allocations/${encodeURIComponent(allocationId)}`, token)
+}
+
+export function getSuggestions(token: string, id: string): Promise<Suggestions> {
+  return codedRequest<Suggestions>('GET', `${transaction(id)}/suggestions`, token)
+}
+
+export function getPayout(token: string, id: string, providerAccountId: string): Promise<Payout> {
+  return codedRequest<Payout>('GET', `${transaction(id)}/payout?account_id=${encodeURIComponent(providerAccountId)}`, token)
+}
+
+/**
+ * Books money in as a payout from a payment provider: the net moves from the
+ * provider account and the fee it kept goes on the payment fees account.
+ */
+export function bookPayout(token: string, id: string, input: PayoutBookingInput): Promise<PayoutBooking> {
+  return codedRequest<PayoutBooking>('POST', `${transaction(id)}/payout-booking`, token, input)
+}
+
+/** Which bank transaction made each payment; payments typed in are left out. */
+export function listPaidLinks(token: string, paymentIds: string[]): Promise<PaidLink[]> {
+  if (paymentIds.length === 0) return Promise.resolve([])
+  return codedRequest<PaidLink[]>('GET', `${api()}/bank-paid-links?payment_ids=${encodeURIComponent(paymentIds.join(','))}`, token)
+}
+
+export function listRules(token: string): Promise<BankRule[]> {
+  return codedRequest<BankRule[]>('GET', `${api()}/bank-rules`, token)
+}
+
+export function createRule(token: string, input: BankRuleInput): Promise<BankRule> {
+  return codedRequest<BankRule>('POST', `${api()}/bank-rules`, token, input)
+}
+
+export function updateRule(token: string, id: string, input: BankRuleInput): Promise<BankRule> {
+  return codedRequest<BankRule>('PUT', `${api()}/bank-rules/${encodeURIComponent(id)}`, token, input)
+}
+
+export function deleteRule(token: string, id: string): Promise<void> {
+  return codedRequest<void>('DELETE', `${api()}/bank-rules/${encodeURIComponent(id)}`, token)
+}
+
+/** Booked purchase invoices and receipts with money still to pay; ids narrows them down. */
+export function listPayables(token: string, ids?: string[]): Promise<Payee[]> {
+  const q = ids && ids.length > 0 ? `?ids=${encodeURIComponent(ids.join(','))}` : ''
+  return codedRequest<Payee[]>('GET', `${api()}/bank-payables${q}`, token)
+}
+
+const batch = (id: string) => `${api()}/payment-batches/${encodeURIComponent(id)}`
+
+export function listBatches(token: string): Promise<PaymentBatch[]> {
+  return codedRequest<PaymentBatch[]>('GET', `${api()}/payment-batches`, token)
+}
+
+/** Which documents could not be paid in the batch, and why; nothing is saved. */
+export async function checkBatch(token: string, input: PaymentBatchInput): Promise<BatchProblem[]> {
+  const out = await codedRequest<{ problems: BatchProblem[] }>('POST', `${api()}/payment-batches/check`, token, input)
+  return out.problems
+}
+
+export function createBatch(token: string, input: PaymentBatchInput): Promise<PaymentBatch> {
+  return codedRequest<PaymentBatch>('POST', `${api()}/payment-batches`, token, input)
+}
+
+export function deleteBatch(token: string, id: string): Promise<void> {
+  return codedRequest<void>('DELETE', batch(id), token)
+}
+
+/** The batch's SEPA file; the first download makes it no longer a draft. */
+export async function exportBatch(token: string, id: string): Promise<{ blob: Blob; name: string }> {
+  const res = await fetch(`${batch(id)}/export`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
+  if (!res.ok) {
+    const envelope = await res.json().catch(() => null)
+    throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)
+  }
+  const disposition = res.headers.get('Content-Disposition') ?? ''
+  const name = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? 'payments.xml'
+  return { blob: await res.blob(), name }
+}
+
+/** Matches one debit with every open payment of a downloaded batch. */
+export function matchBatch(token: string, transactionId: string, batchId: string): Promise<Matches> {
+  return codedRequest<Matches>('POST', `${transaction(transactionId)}/matches/batch`, token, { batch_id: batchId })
+}
+
+const connection = (id: string) => `${api()}/bank-connections/${encodeURIComponent(id)}`
+
+/** The shop's live connections and which ways to connect it has on. */
+export function listConnections(token: string): Promise<{ availability: ConnectionAvailability; connections: BankConnection[] }> {
+  return codedRequest('GET', `${api()}/bank-connections`, token)
+}
+
+export function listConnectableBanks(token: string, country: string): Promise<ConnectableBank[]> {
+  return codedRequest<ConnectableBank[]>('GET', `${api()}/bank-connections/banks?country=${encodeURIComponent(country)}`, token)
+}
+
+/** Asks the bank for access; resolves to where to send the user. */
+export async function startConsent(token: string, country: string, bank: string, connectionId?: string): Promise<string> {
+  const out = await codedRequest<{ url: string }>('POST', `${api()}/bank-connections/consents`, token,
+    { country, bank, ...(connectionId ? { connection_id: connectionId } : {}) })
+  return out.url
+}
+
+export function completeConsent(token: string, state: string, code: string): Promise<BankConnection> {
+  return codedRequest<BankConnection>('POST', `${api()}/bank-connections/consents/complete`, token, { state, code })
+}
+
+export function connectKey(token: string, key: string): Promise<BankConnection> {
+  return codedRequest<BankConnection>('POST', `${api()}/bank-connections/keys`, token, { key })
+}
+
+export function replaceKey(token: string, id: string, key: string): Promise<BankConnection> {
+  return codedRequest<BankConnection>('PUT', `${connection(id)}/key`, token, { key })
+}
+
+export function syncConnection(token: string, id: string): Promise<{ added: number; skipped: number }> {
+  return codedRequest('POST', `${connection(id)}/sync`, token)
+}
+
+export function deleteConnection(token: string, id: string): Promise<void> {
+  return codedRequest<void>('DELETE', connection(id), token)
+}
+
+/** Links the offered accounts named; the others are not read. */
+export function chooseConnectionAccounts(token: string, id: string, externalIds: string[]): Promise<BankConnection> {
+  return codedRequest<BankConnection>('POST', `${connection(id)}/accounts`, token, { external_ids: externalIds })
+}
+
+export function unlinkConnectionAccount(token: string, id: string, accountId: string): Promise<void> {
+  return codedRequest<void>('DELETE', `${connection(id)}/accounts/${encodeURIComponent(accountId)}`, token)
+}
+
+const settingsURL = () => `${api()}/bank-connection-settings`
+
+/** The shop's live bank connection settings (owners and admins). */
+export function getConnectionSettings(token: string): Promise<BankConnectionSettings> {
+  return codedRequest<BankConnectionSettings>('GET', settingsURL(), token)
+}
+
+export function saveConnectionSettings(token: string, input: { enabled: boolean; enable_banking_app_id: string; cleanup_after_days: number }): Promise<BankConnectionSettings> {
+  return codedRequest<BankConnectionSettings>('PUT', settingsURL(), token, input)
+}
+
+/** Sets the Enable Banking application's private key (PEM); it is never returned. */
+export function setEnableBankingKey(token: string, key: string): Promise<BankConnectionSettings> {
+  return codedRequest<BankConnectionSettings>('PUT', `${settingsURL()}/key`, token, { key })
+}
+
+export function removeEnableBankingKey(token: string): Promise<BankConnectionSettings> {
+  return codedRequest<BankConnectionSettings>('DELETE', `${settingsURL()}/key`, token)
+}
+
+/** Tries the application with Enable Banking; no bank is asked for access. */
+export function checkEnableBanking(token: string): Promise<void> {
+  return codedRequest<void>('POST', `${settingsURL()}/check`, token)
+}

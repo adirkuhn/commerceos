@@ -13,8 +13,8 @@ const ORDER = {
     id: ORDER_ID, tenant_id: 't', source: 'manual', external_order_id: ORDER_ID, number: 'CO-1001', status: 'processing', payment_status: 'paid',
     currency_code: 'EUR', warehouse_id: 'wh-e2e', customer_note: '', discount_total_minor_units: 0, shipping_total_minor_units: 799,
     tax_total_minor_units: 0, total_minor_units: 5882, occurred_at: '2026-10-26T11:40:00Z', created_at: '2026-10-26T11:40:00Z', fulfilled: false,
-    billing: { first_name: 'Kylian', last_name: 'Klockenbrink', company: 'Claus Hoofddorp B.V.', address_1: 'Bosweg 19', postcode: '2131LX', city: 'Hoofddorp', country: 'NL' },
-    shipping: { first_name: 'Kylian', last_name: 'Klockenbrink', company: 'Claus Hoofddorp B.V.', address_1: 'Bosweg 19', postcode: '2131LX', city: 'Hoofddorp', country: 'NL' },
+    billing: { first_name: 'Jan', last_name: 'Voorbeeld', company: 'Example Shop B.V.', address_1: 'Hoofdstraat 1', postcode: '1234 AB', city: 'Utrecht', country: 'NL' },
+    shipping: { first_name: 'Jan', last_name: 'Voorbeeld', company: 'Example Shop B.V.', address_1: 'Hoofdstraat 1', postcode: '1234 AB', city: 'Utrecht', country: 'NL' },
   },
   line_items: [{ id: 'li-mate', sku_id: 'sku-mate', name: 'Chá Mate Leão - Granel - 100g', sku_code: '7891098000026', barcode: '7891098000026',
     quantity: 17, price_minor_units: 299, subtotal_minor_units: 5083, subtotal_tax_minor_units: 0, total_minor_units: 5083, total_tax_minor_units: 0,
@@ -33,7 +33,7 @@ test.beforeEach(async ({ page }) => {
   await page.route(order('/line-changes'), route => route.fulfill(json({ changes: [] })))
   await page.route(order('/bol-shipment-confirmations'), route => route.fulfill(json([])))
   await page.route(url => url.origin === API_ORIGIN && url.pathname.includes(`/shipping/sales-orders/${ORDER_ID}`), route => route.fulfill(json([])))
-  await page.route(url => url.origin === API_ORIGIN && url.pathname.endsWith('/inventory/warehouses'), route => route.fulfill(json([{ id: 'wh-e2e', name: 'Hoofddorp', created_at: '', updated_at: '' }])))
+  await page.route(url => url.origin === API_ORIGIN && url.pathname.endsWith('/inventory/warehouses'), route => route.fulfill(json([{ id: 'wh-e2e', name: 'Utrecht', created_at: '', updated_at: '' }])))
   await page.route(url => url.origin === API_ORIGIN && url.pathname.endsWith('/pms/price-list'), route => route.fulfill({
     status: 200, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' },
     body: JSON.stringify({ data: [MATE_ROW], error: null, meta: { total: 1, prices_include_tax: true } }),
@@ -54,7 +54,7 @@ test('a manual order is edited in the order form and saved in place', async ({ p
   await expect(page.getByRole('heading', { name: 'Edit order #CO-1001' })).toBeVisible()
   const qty = page.getByLabel('Qty 7891098000026')
   await expect(qty).toHaveValue('17')
-  await expect(page.locator('#billing-company')).toHaveValue('Claus Hoofddorp B.V.')
+  await expect(page.locator('#billing-company')).toHaveValue('Example Shop B.V.')
   await page.screenshot({ path: 'e2e-screenshots/sales-order-edit.png', fullPage: true })
 
   await qty.fill('12')

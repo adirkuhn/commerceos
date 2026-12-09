@@ -6,7 +6,9 @@
     "orderExported": "Pedido exportado para o MyParcel",
     "shipmentCancelled": "Envio cancelado",
     "shipmentCreated": "Envio criado via {{provider}}",
-    "shipmentFailed": "Falha ao criar envio no {{provider}}"
+    "shipmentFailed": "Falha ao criar envio no {{provider}}",
+    "invoiceByRule": "Fatura criada pela regra “{{rule}}”",
+    "invoiceRuleFailed": "A regra “{{rule}}” não conseguiu concluir a fatura: {{error}}"
   },
   "backToOrders": "Voltar aos pedidos",
   "bolConfirmation": {
@@ -114,7 +116,6 @@
     "failedLoadLabel": "Não foi possível carregar a etiqueta",
     "failedSaveNote": "Não foi possível salvar a observação",
     "failedUpdateStatus": "Não foi possível atualizar o status",
-    "invoice": "Fatura",
     "lineItems": "Itens",
     "noNotes": "Sem observações",
     "notes": "Observações",
@@ -127,7 +128,6 @@
     "paymentLabel": "Pagamento:",
     "payments": "Pagamentos",
     "pickingList": "Lista de separação",
-    "printInvoice": "Imprimir fatura",
     "printLabel": "Imprimir etiqueta",
     "printLabelTitle": "Imprimir etiqueta de envio",
     "printPickingList": "Imprimir lista de separação",
@@ -155,7 +155,16 @@
     "customerChangeFailed": "Não foi possível trocar o cliente.",
     "fromQuote": "Do orçamento",
     "editCustomer": "Editar cliente",
-    "edit": "Editar"
+    "edit": "Editar",
+    "description": "Descrição",
+    "unitPrice": "Preço unitário",
+    "amount": "Valor",
+    "billTo": "Faturar para",
+    "shipTo": "Entregar em",
+    "orderDate": "Data do pedido",
+    "yourReference": "Sua referência",
+    "channel": "Canal",
+    "paymentFact": "Pagamento"
   },
   "errors": {
     "loadOrders": "Não foi possível carregar os pedidos",
@@ -293,7 +302,7 @@
     "unitPrice": "Preço unitário",
     "lineTotal": "Total",
     "remove": "Remover {{name}}",
-    "noItems": "Busque acima para adicionar produtos.",
+    "noItems": "Adicione produtos pela busca abaixo.",
     "overStock": "Apenas {{available}} em estoque",
     "order": "Pedido",
     "warehouse": "Depósito",
@@ -327,12 +336,15 @@
     "phone": "Telefone",
     "needItems": "Adicione ao menos um produto.",
     "needWarehouse": "Escolha um depósito.",
-    "taxGap": {
-      "country": "Nenhum país fiscal padrão definido, então este pedido fica sem IVA.",
-      "defaultClass": "Nenhuma classe de imposto está marcada como padrão, então produtos no padrão da empresa e o frete ficam sem IVA.",
-      "rate": "A classe de imposto padrão não tem alíquota para {{country}}, então produtos nela e o frete ficam sem IVA.",
-      "fix": "Configure em Configurações → Impostos"
-    }
+    "billTo": "Cobrar de",
+    "sheet": "Pedido de venda",
+    "inStock_one": "{{count}} em estoque",
+    "inStock_other": "{{count}} em estoque",
+    "noVat": "Ainda não há IVA configurado, então este pedido fica sem IVA.",
+    "noVatFix": "Importe o IVA do seu país em Configurações → IVA",
+    "customerReference": "Sua referência",
+    "customerReferencePlaceholder": "Nº do pedido, projeto…",
+    "freeLineIncomplete": "Cada linha livre precisa de descrição e IVA."
   },
   "lineChanges": {
     "replacedBy": "Substituído por {{product}} × {{quantity}}",
@@ -367,5 +379,66 @@
     "voidHint": "Este pedido foi cancelado, falhou ou foi reembolsado.",
     "legUpNext": "{{leg}} é o próximo",
     "summary": "Percurso do pedido: {{state}}"
+  },
+  "draft": {
+    "discard": "Descartar rascunho",
+    "discardTitle": "Descartar este rascunho?",
+    "discardMessage": "O rascunho do pedido é apagado. Nada mais muda.",
+    "discardConfirm": "Descartar rascunho",
+    "discardFailed": "Não foi possível apagar o rascunho.",
+    "loadFailed": "Não foi possível abrir o rascunho do pedido.",
+    "inert": "Salvo como rascunho enquanto você digita. Um rascunho não tem número e não usa estoque até você criar o pedido.",
+    "listTitle": "Rascunhos",
+    "noCustomer": "Sem cliente ainda",
+    "lines_one": "{{count}} linha",
+    "lines_other": "{{count}} linhas",
+    "open": "Abrir rascunho"
+  },
+  "menu": {
+    "send": "Enviar",
+    "email": "Enviar a confirmação por e-mail…",
+    "emailHint": "Com o PDF em anexo, agora ou depois",
+    "markSent": "Marcar como enviada…",
+    "markSentHint": "Você mesmo enviou",
+    "download": "Baixar",
+    "pdf": "Confirmação do pedido (PDF)",
+    "pdfFailed": "Não foi possível gerar o PDF.",
+    "more": "Mais",
+    "invoice": "Converter em fatura",
+    "pickingList": "Imprimir lista de separação",
+    "cancelOrder": "Cancelar pedido",
+    "cancelTitle": "Cancelar o pedido {{number}}?",
+    "cancelMessage": "O pedido fica com o status Cancelado.",
+    "sent": "Enviada",
+    "planned": "E-mail agendado",
+    "marked": "Marcada como enviada"
+  },
+  "send": {
+    "title": "Enviar confirmação do pedido {{number}}",
+    "manualText": "A confirmação fica registrada como enviada hoje; nada é enviado por e-mail.",
+    "failed": "Não foi possível enviar a confirmação do pedido."
+  },
+  "bulkDocs": {
+    "send": "Enviar confirmações",
+    "markSent": "Marcar como enviadas",
+    "download": "Baixar PDFs",
+    "failed": "Não foi possível realizar a ação",
+    "sendTitle_one": "Enviar {{count}} confirmação de pedido por e-mail?",
+    "sendTitle_other": "Enviar {{count}} confirmações de pedido por e-mail?",
+    "sendMessage": "Cada uma vai para o endereço de cobrança do pedido, com o e-mail padrão e o PDF em anexo.",
+    "sendConfirm": "Enviar",
+    "markSentTitle_one": "Marcar {{count}} confirmação como enviada?",
+    "markSentTitle_other": "Marcar {{count}} confirmações como enviadas?",
+    "notPrinted": "Não pôde ser impressa.",
+    "skipped_one": "{{count}} pedido ficou de fora:",
+    "skipped_other": "{{count}} pedidos ficaram de fora:",
+    "done": {
+      "send_one": "{{count}} confirmação enviada",
+      "send_other": "{{count}} confirmações enviadas",
+      "mark-sent_one": "{{count}} confirmação marcada como enviada",
+      "mark-sent_other": "{{count}} confirmações marcadas como enviadas",
+      "pdf_one": "{{count}} PDF baixado",
+      "pdf_other": "{{count}} PDFs baixados"
+    }
   }
 }

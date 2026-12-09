@@ -1,0 +1,74 @@
+{
+  "section": {
+    "subtitle": "Your own extra fields on customers, suppliers and documents. Archived fields disappear from forms and PDFs; what was filled in stays.",
+    "readOnly": "Only owners and admins change custom fields.",
+    "add": "Add field",
+    "loading": "Loading custom fields…",
+    "loadFailed": "Custom fields could not be loaded.",
+    "failed": "That didn't work. Try again.",
+    "empty": "No fields on {{entity}} yet.",
+    "archived": "Archived",
+    "moveUp": "Move {{name}} up",
+    "moveDown": "Move {{name}} down",
+    "edit": "Edit",
+    "archive": "Archive",
+    "restore": "Restore",
+    "required": "Required",
+    "onPdf": "On PDF"
+  },
+  "entities": {
+    "customer": "Customers",
+    "supplier": "Suppliers",
+    "quote": "Quotes",
+    "sales_order": "Sales orders",
+    "invoice": "Invoices",
+    "incoming_document": "Incoming documents"
+  },
+  "types": {
+    "text": "Text",
+    "long_text": "Long text",
+    "number": "Number",
+    "date": "Date",
+    "boolean": "Yes / no",
+    "select": "Choice",
+    "url": "Web address",
+    "email": "Email address"
+  },
+  "editor": {
+    "newTitle": "New field on {{entity}}",
+    "editTitle": "Edit {{name}}",
+    "labels": "Name",
+    "labelIn": "Name in {{language}}",
+    "languages": {
+      "en": "English",
+      "nl": "Dutch",
+      "pt-BR": "Portuguese"
+    },
+    "key": "Key",
+    "keyHint": "Used in the API and exports. Lower-case letters, digits and _; it can't change later.",
+    "type": "Type",
+    "typeFixed": "Records filled this field in, so its type stays.",
+    "options": "Options",
+    "optionLabel": "Option {{n}}",
+    "addOption": "Add option",
+    "removeOption": "Remove option {{n}}",
+    "required": "Required before a document is issued, made final or booked",
+    "showOnPdf": "Print on the PDF",
+    "save": "Save field",
+    "saving": "Saving…",
+    "cancel": "Cancel"
+  },
+  "panel": {
+    "title": "Custom fields",
+    "manage": "Manage fields",
+    "fixed": "This document is issued, final or booked, so these stay as they are.",
+    "required": "required",
+    "yes": "Yes",
+    "no": "No",
+    "none": "—",
+    "choose": "Choose…",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "failed": "Not saved"
+  }
+}

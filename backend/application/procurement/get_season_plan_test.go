@@ -33,30 +33,30 @@ var (
 	xmasLastYearBefore = window{utcDate(2025, time.September, 18), utcDate(2025, time.November, 13)}
 )
 
-func panettoneDemand() *stubDemandReader {
+func kerststolDemand() *stubDemandReader {
 	return &stubDemandReader{
 		sold: map[window]map[string]int64{
-			recentWindow:         {"panettone": 118, "rice": 560},
-			lastYearRecentWindow: {"panettone": 100, "rice": 560},
-			xmasLastYear:         {"panettone": 820, "rice": 440},
-			xmasLastYearPre:      {"panettone": 40, "rice": 380},
-			xmasLastYearBefore:   {"panettone": 56, "rice": 560},
+			recentWindow:         {"kerststol": 118, "rice": 560},
+			lastYearRecentWindow: {"kerststol": 100, "rice": 560},
+			xmasLastYear:         {"kerststol": 820, "rice": 440},
+			xmasLastYearPre:      {"kerststol": 40, "rice": 380},
+			xmasLastYearBefore:   {"kerststol": 56, "rice": 560},
 		},
-		firstSale: map[string]time.Time{"panettone": utcDate(2023, 11, 1), "rice": utcDate(2023, 1, 1)},
+		firstSale: map[string]time.Time{"kerststol": utcDate(2023, 11, 1), "rice": utcDate(2023, 1, 1)},
 	}
 }
 
 func TestGetSeasonPlan_ChristmasOrdersSeasonalProductsBeforeTheSeason(t *testing.T) {
 	catalog := &stubCatalogReader{skus: []planning.PlanningSKU{
-		{SKUID: "panettone", SKUCode: "PAN-1", ProductName: "Panettone", Active: true, OnHand: 60},
+		{SKUID: "kerststol", SKUCode: "PAN-1", ProductName: "Kerststol", Active: true, OnHand: 60},
 		{SKUID: "rice", SKUCode: "RICE", ProductName: "Rice", Active: true},
 	}}
-	supply := &stubSupplyReader{sourcing: map[string]planning.Sourcing{"panettone": {
+	supply := &stubSupplyReader{sourcing: map[string]planning.Sourcing{"kerststol": {
 		SupplierID: "sup-1", SupplierName: "Bauducco NL", LeadTimeDays: intPtr(21), UnitsPerPurchasedItem: 6,
 		UnitCostMinorUnits: 450, CurrencyCode: "EUR",
 	}}}
 
-	out, err := newSeasonUC(t, catalog, panettoneDemand(), supply).Execute(context.Background(), appprocurement.SeasonPlanInput{Event: christmas(), SafetyDays: 0})
+	out, err := newSeasonUC(t, catalog, kerststolDemand(), supply).Execute(context.Background(), appprocurement.SeasonPlanInput{Event: christmas(), SafetyDays: 0})
 
 	require.NoError(t, err)
 	assert.Equal(t, planning.SeasonChristmas, *out.Event)
@@ -69,7 +69,7 @@ func TestGetSeasonPlan_ChristmasOrdersSeasonalProductsBeforeTheSeason(t *testing
 	require.Len(t, out.Suppliers, 1)
 	require.Len(t, out.Suppliers[0].Lines, 1)
 	line := out.Suppliers[0].Lines[0]
-	assert.Equal(t, "panettone", line.SKUID)
+	assert.Equal(t, "kerststol", line.SKUID)
 	assert.Equal(t, planning.ForecastMethodSeasonal, line.Forecast.Method)
 	assert.Equal(t, int64(968), line.Forecast.Units) // ceil(820 * 1.18)
 	assert.Equal(t, 44, line.ForecastDays)
@@ -86,10 +86,10 @@ func TestGetSeasonPlan_ChristmasOrdersSeasonalProductsBeforeTheSeason(t *testing
 
 func TestGetSeasonPlan_AllProductsIncludesNonSeasonal(t *testing.T) {
 	catalog := &stubCatalogReader{skus: []planning.PlanningSKU{
-		{SKUID: "panettone", Active: true}, {SKUID: "rice", Active: true},
+		{SKUID: "kerststol", Active: true}, {SKUID: "rice", Active: true},
 	}}
 
-	out, err := newSeasonUC(t, catalog, panettoneDemand(), &stubSupplyReader{}).Execute(context.Background(), appprocurement.SeasonPlanInput{Event: christmas(), AllProducts: true})
+	out, err := newSeasonUC(t, catalog, kerststolDemand(), &stubSupplyReader{}).Execute(context.Background(), appprocurement.SeasonPlanInput{Event: christmas(), AllProducts: true})
 
 	require.NoError(t, err)
 	require.Len(t, out.Suppliers, 1)

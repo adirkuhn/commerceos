@@ -37,5 +37,20 @@
     "inactive": "Inactief"
   },
   "subject": "Leverancier",
-  "unknownError": "Onbekende fout"
+  "unknownError": "Onbekende fout",
+  "details": {
+    "address": "Adres",
+    "address1": "Adresregel 1",
+    "address2": "Adresregel 2",
+    "postcode": "Postcode",
+    "city": "Plaats",
+    "taxAndBank": "Belasting en bank",
+    "vatNumber": "Btw-nummer",
+    "kvkNumber": "KVK-nummer"
+  },
+  "paymentTerm": "Betaaltermijn (dagen)",
+  "paymentTermHint": "Inkomende documenten van deze leverancier vervallen zoveel dagen na hun datum",
+  "defaultCategory": "Standaardcategorie",
+  "defaultCategoryHint": "Waarop de regels van zijn inkomende documenten geboekt worden als niets anders het zegt",
+  "noDefaultCategory": "Geen"
 }

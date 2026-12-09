@@ -11,15 +11,22 @@ import { AppProvider } from './context/AppContext'
 import { DateFormatProvider } from './format/DateFormatProvider'
 import { AmountVisibilityProvider } from './format/amountVisibility'
 import { AppearanceProvider } from './theme/AppearanceProvider'
+import { ModulesProvider, useModules } from './modules/ModulesProvider'
+import { belongsToModule, pageAllowed } from './modules/modules'
+import type { ComponentType } from 'react'
+import type { NavItem } from './types'
 import { CompanyLanguage } from './i18n/CompanyLanguage'
 import Sidebar from './components/layout/Sidebar'
 import Topbar from './components/layout/Topbar'
-import CommandPalette from './components/layout/CommandPalette'
 import { PAGE_ROUTES, SUB_PAGE_ROUTES } from './routes'
 import { useApp } from './context/AppContext'
-import { GO_TO_SHORTCUTS } from './components/layout/navConfig'
-import { useGoToShortcuts } from './shortcuts/useGoToShortcuts'
+import { usePageShortcuts } from './shortcuts/usePageShortcuts'
+import { useShortcutsOn } from './shortcuts/useShortcutsOn'
 import { appEnv } from './config/appEnv'
+import { LineChoicesProvider } from './documents/lines/LineChoices'
+import { isTenantAdmin } from './auth/roles'
+import { QuoteAnswerPage, quoteToken } from './quoteonline/QuoteAnswerPage'
+import { TimezoneBanner } from './setup/TimezoneBanner'
 
 const CALLBACK_PATH = (appEnv().VITE_LM2_CALLBACK_PATH as string) ?? '/auth/callback'
 const SCANNER_CALLBACK_PATH = '/scanner/auth/callback'
@@ -37,38 +44,45 @@ function NotFoundPage() {
   )
 }
 
-function GoToShortcuts() {
+function PageShortcuts() {
   const { setActiveNav } = useApp()
-  useGoToShortcuts(GO_TO_SHORTCUTS, setActiveNav)
+  const { isOn } = useModules()
+  const [enabled] = useShortcutsOn()
+  usePageShortcuts({ enabled, isOn, onGo: setActiveNav })
   return null
 }
 
 function AppContent() {
+  // A page of a module the shop turned off is not there. Pages of optional
+  // modules wait for the list, so they never load (and call an API that
+  // answers 404) only to vanish.
+  const { isOn, ready } = useModules()
+  const page = (nav: NavItem, Component: ComponentType) => {
+    if (!ready && belongsToModule(nav)) return null
+    return pageAllowed(nav, isOn) ? <Component /> : <NotFoundPage />
+  }
   return (
     <div className="flex h-screen bg-canvas overflow-hidden">
       <Sidebar />
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
         <Topbar />
+        <TimezoneBanner />
         <main className="flex-1 overflow-y-auto bg-canvas">
           <Routes>
-            {PAGE_ROUTES.map(({ path, Component }) => (
-              <Route key={path} path={path} element={<Component />} />
-            ))}
-            {SUB_PAGE_ROUTES.map(({ path, Component }) => (
-              <Route key={path} path={path} element={<Component />} />
+            {[...PAGE_ROUTES, ...SUB_PAGE_ROUTES].map(({ nav, path, Component }) => (
+              <Route key={path} path={path} element={page(nav, Component)} />
             ))}
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </main>
       </div>
-      <CommandPalette />
-      <GoToShortcuts />
+      <PageShortcuts />
     </div>
   )
 }
 
 export function AppShell() {
-  const { isAuthenticated, token } = useAuth()
+  const { isAuthenticated, token, user } = useAuth()
   const location = useLocation()
   const isCallback = location.pathname === CALLBACK_PATH
   const isScanner = isScannerPath(location.pathname)
@@ -93,6 +107,9 @@ export function AppShell() {
   // An invitee following an email link has no session yet -- same reasoning
   // as isCallback/isScanner, checked before the isAuthenticated gate below.
   if (isAcceptInvite) return <AcceptInvite />
+  // A customer answering a quote has no account: the link is the key.
+  const answering = quoteToken(location.pathname)
+  if (answering) return <QuoteAnswerPage token={answering} />
   if (!isAuthenticated) return <LoginPage />
 
   return (
@@ -101,7 +118,11 @@ export function AppShell() {
       <DateFormatProvider token={token ?? ''}>
         <AppearanceProvider token={token ?? ''}>
           <AmountVisibilityProvider>
-            <AppContent />
+            <ModulesProvider token={token ?? ''}>
+              <LineChoicesProvider token={token ?? ''} canAddVat={isTenantAdmin(user?.role)}>
+                <AppContent />
+              </LineChoicesProvider>
+            </ModulesProvider>
           </AmountVisibilityProvider>
         </AppearanceProvider>
       </DateFormatProvider>

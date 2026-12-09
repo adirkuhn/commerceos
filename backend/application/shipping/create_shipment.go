@@ -338,6 +338,9 @@ func (uc *CreateShipmentUseCase) computeWeightGrams(ctx context.Context, salesOr
 			return err
 		}
 		for _, li := range lineItems {
+			if li.FreeLine {
+				continue // weighs nothing
+			}
 			if li.SKUID == nil {
 				return errWeightUnknown
 			}

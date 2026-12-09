@@ -54,7 +54,7 @@ func TestEditSalesOrder_Integration_replacesLinesAndRetakesStock(t *testing.T) {
 		repositories.NewPickingSessionRepo(db), repositories.NewPackingSessionRepo(db), outbox)
 	_, err = edit.Execute(ctx, appoms.EditSalesOrderInput{
 		ID: created.SalesOrder.ID, WarehouseID: warehouseID, OccurredAt: time.Now(), CustomerNote: "Back door",
-		Billing:            omsDomain.Address{Company: "Claus Hoofddorp B.V."},
+		Billing:            omsDomain.Address{Company: "Example Shop B.V."},
 		TaxTotalMinorUnits: 99, TotalMinorUnits: 1196,
 		LineItems: []appoms.CreateSalesOrderLineItemInput{{SKUID: skuID, Name: "Mate", Quantity: 4, PriceMinorUnits: 299,
 			TotalMinorUnits: 1196, TotalTaxMinorUnits: 99, TotalIncludesTax: true}},
@@ -75,7 +75,7 @@ func TestEditSalesOrder_Integration_replacesLinesAndRetakesStock(t *testing.T) {
 	assert.Equal(t, int64(1196), order.TotalMinorUnits)
 	assert.Equal(t, int64(99), order.TaxTotalMinorUnits)
 	assert.Equal(t, "Back door", order.CustomerNote)
-	assert.Equal(t, "Claus Hoofddorp B.V.", order.Billing.Company)
+	assert.Equal(t, "Example Shop B.V.", order.Billing.Company)
 	assert.False(t, order.NeedsStockReview)
 	require.Len(t, got, 1)
 	assert.Equal(t, int64(4), got[0].Quantity)

@@ -3,6 +3,7 @@ package oms
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
@@ -26,6 +27,16 @@ type CreateSalesOrderLineItemInput struct {
 	// TotalIncludesTax: TotalMinorUnits already holds TotalTaxMinorUnits
 	// (see SalesOrderLineItem.TotalIncludesTax).
 	TotalIncludesTax bool
+	// FreeLine is a line with no product, billed under Name and taxed at
+	// VATCodeID (see SalesOrderLineItem.FreeLine); SKUID stays empty.
+	FreeLine bool
+	// VATCodeID is a free line's VAT code; on a product line it is the
+	// code chosen over the SKU's (nil: the SKU's). The amounts above are
+	// already priced at it.
+	VATCodeID *string
+	// LedgerAccountID is the line's category (a revenue account); nil
+	// books it to the sales account.
+	LedgerAccountID *string
 }
 
 // CreateSalesOrderInput is what staff fill in from the admin UI for a
@@ -45,13 +56,22 @@ type CreateSalesOrderInput struct {
 	CustomerID  *string
 	// QuoteID links the order to the quote it was created from.
 	QuoteID *string
+	// DraftID confirms a draft order (OrderDraft): it is removed in the
+	// order's own transaction, so a draft becomes one order at most.
+	DraftID *string
+	// LayoutID is the layout its confirmation prints in; nil the default.
+	LayoutID *string
+	// SenderIdentityID is the sender identity its confirmation goes out
+	// as; nil follows its workflow's.
+	SenderIdentityID *string
 	// SalesChannelID is set only by application/storefront's checkout
 	// (SalesOrderSourceInternal) -- see SalesOrder.SalesChannelID's doc
 	// comment. Nil for every other caller of this use case.
-	SalesChannelID *string
-	Billing        omsDomain.Address
-	Shipping       omsDomain.Address
-	CustomerNote   string
+	SalesChannelID    *string
+	Billing           omsDomain.Address
+	Shipping          omsDomain.Address
+	CustomerNote      string
+	CustomerReference string
 
 	CurrencyCode            string
 	DiscountTotalMinorUnits int64
@@ -104,6 +124,13 @@ type CreateSalesOrderUseCase struct {
 	skuRepo        skuLookupRepo
 	recordMovement recordSaleMovementUC
 	numbers        omsDomain.OrderNumbers
+	drafts         omsDomain.OrderDraftRepository
+}
+
+// WithDrafts lets an order confirm a draft (CreateSalesOrderInput.DraftID).
+func (uc *CreateSalesOrderUseCase) WithDrafts(drafts omsDomain.OrderDraftRepository) *CreateSalesOrderUseCase {
+	uc.drafts = drafts
+	return uc
 }
 
 // WithNumbers gives an order sent without a number the tenant's next one
@@ -121,6 +148,9 @@ func (uc *CreateSalesOrderUseCase) Execute(ctx context.Context, in CreateSalesOr
 	if len(in.LineItems) == 0 {
 		return nil, fmt.Errorf("createSalesOrder: %w", omsDomain.ErrEmptyLineItems)
 	}
+	if err := validateLineInputs(in.LineItems); err != nil {
+		return nil, fmt.Errorf("createSalesOrder: %w", err)
+	}
 	status := in.Status
 	if status == "" {
 		status = omsDomain.SalesOrderStatusPending
@@ -133,7 +163,15 @@ func (uc *CreateSalesOrderUseCase) Execute(ctx context.Context, in CreateSalesOr
 
 	var order *omsDomain.SalesOrder
 	var createdLineItems []omsDomain.SalesOrderLineItem
+	if in.DraftID != nil && uc.drafts == nil {
+		return nil, fmt.Errorf("createSalesOrder: %w", omsDomain.ErrDraftNotFound)
+	}
 	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
+		if in.DraftID != nil {
+			if err := uc.drafts.Delete(ctx, *in.DraftID); err != nil {
+				return err
+			}
+		}
 		now := time.Now()
 		number := in.Number
 		if number == "" && uc.numbers != nil {
@@ -145,7 +183,7 @@ func (uc *CreateSalesOrderUseCase) Execute(ctx context.Context, in CreateSalesOr
 		newOrder := omsDomain.SalesOrder{
 			TenantID: tenant.IDFromContext(ctx), Number: number, Status: status,
 			WarehouseID: in.WarehouseID, CustomerID: in.CustomerID, QuoteID: in.QuoteID, SalesChannelID: in.SalesChannelID, Billing: in.Billing, Shipping: in.Shipping,
-			CustomerNote: in.CustomerNote, CurrencyCode: in.CurrencyCode,
+			CustomerNote: in.CustomerNote, CustomerReference: strings.TrimSpace(in.CustomerReference), LayoutID: in.LayoutID, SenderIdentityID: in.SenderIdentityID, CurrencyCode: in.CurrencyCode,
 			DiscountTotalMinorUnits: in.DiscountTotalMinorUnits, ShippingTotalMinorUnits: in.ShippingTotalMinorUnits,
 			FeeLabel: in.FeeLabel, FeeTotalMinorUnits: in.FeeTotalMinorUnits,
 			TaxTotalMinorUnits: in.TaxTotalMinorUnits, TotalMinorUnits: in.TotalMinorUnits,
@@ -212,15 +250,26 @@ func (uc *CreateSalesOrderUseCase) Execute(ctx context.Context, in CreateSalesOr
 }
 
 // newOrderLineItem is a line as the admin form sent it, with the SKU's tax
-// class snapshotted. Best-effort only: unlike the POS/Woo paths, this has
+// class snapshotted unless the line chose its own VAT code. Best-effort only: unlike the POS/Woo paths, this has
 // never validated SKUID against the skus table (the FK constraint is the
 // only thing that ever has) -- a lookup failure here must not turn into a
-// new way for an order write to fail. TaxClassID just stays nil (see its
+// new way for an order write to fail. VATCodeID just stays nil (see its
 // doc comment).
 func newOrderLineItem(ctx context.Context, skuRepo skuLookupRepo, orderID string, li CreateSalesOrderLineItemInput, now time.Time) omsDomain.SalesOrderLineItem {
-	var taxClassID *string
-	if sku, err := skuRepo.FindByID(ctx, li.SKUID); err == nil {
-		taxClassID = sku.TaxClassID
+	if li.FreeLine {
+		return omsDomain.SalesOrderLineItem{
+			TenantID: tenant.IDFromContext(ctx), SalesOrderID: orderID, Name: strings.TrimSpace(li.Name), Quantity: li.Quantity,
+			PriceMinorUnits: li.PriceMinorUnits, SubtotalMinorUnits: li.SubtotalMinorUnits,
+			SubtotalTaxMinorUnits: li.SubtotalTaxMinorUnits, TotalMinorUnits: li.TotalMinorUnits,
+			TotalTaxMinorUnits: li.TotalTaxMinorUnits, TotalIncludesTax: li.TotalIncludesTax, VATCodeID: li.VATCodeID,
+			LedgerAccountID: li.LedgerAccountID, FreeLine: true, CreatedAt: now,
+		}
+	}
+	vatCodeID := li.VATCodeID
+	if vatCodeID == nil {
+		if sku, err := skuRepo.FindByID(ctx, li.SKUID); err == nil {
+			vatCodeID = sku.VATCodeID
+		}
 	}
 	skuID := li.SKUID
 	return omsDomain.SalesOrderLineItem{
@@ -228,6 +277,21 @@ func newOrderLineItem(ctx context.Context, skuRepo skuLookupRepo, orderID string
 		Name: li.Name, SKUCode: li.SKUCode, Quantity: li.Quantity,
 		PriceMinorUnits: li.PriceMinorUnits, SubtotalMinorUnits: li.SubtotalMinorUnits,
 		SubtotalTaxMinorUnits: li.SubtotalTaxMinorUnits, TotalMinorUnits: li.TotalMinorUnits,
-		TotalTaxMinorUnits: li.TotalTaxMinorUnits, TotalIncludesTax: li.TotalIncludesTax, TaxClassID: taxClassID, CreatedAt: now,
+		TotalTaxMinorUnits: li.TotalTaxMinorUnits, TotalIncludesTax: li.TotalIncludesTax, VATCodeID: vatCodeID,
+		LedgerAccountID: li.LedgerAccountID, CreatedAt: now,
 	}
+}
+
+// validateLineInputs: a product line names its SKU; a free line has a
+// description to bill under.
+func validateLineInputs(lines []CreateSalesOrderLineItemInput) error {
+	for _, li := range lines {
+		switch {
+		case li.FreeLine && strings.TrimSpace(li.Name) == "":
+			return omsDomain.ErrFreeLineNeedsName
+		case !li.FreeLine && li.SKUID == "":
+			return omsDomain.ErrLineNeedsSKU
+		}
+	}
+	return nil
 }

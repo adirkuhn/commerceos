@@ -65,6 +65,10 @@ type Config struct {
 	SMTPUsername string
 	SMTPPassword string
 	SMTPFrom     string
+	// OCRURL is the OCR service (cmd/ocrd), e.g. http://ocrd:8090, that
+	// reads scans and photos of incoming documents. Optional: without it
+	// documents are read only from e-invoices and the text layer of PDFs.
+	OCRURL string
 }
 
 func Load() Config {
@@ -93,6 +97,7 @@ func Load() Config {
 		SMTPUsername:                 os.Getenv("SMTP_USERNAME"),
 		SMTPPassword:                 os.Getenv("SMTP_PASSWORD"),
 		SMTPFrom:                     os.Getenv("SMTP_FROM"),
+		OCRURL:                       os.Getenv("OCR_URL"),
 	}
 }
 

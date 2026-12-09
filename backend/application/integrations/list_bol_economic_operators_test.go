@@ -94,7 +94,7 @@ func TestListBolEconomicOperators_returnsOperatorsFromBol(t *testing.T) {
 		},
 	}
 	client := &stubBolClient{operators: []integrationsDomain.BolEconomicOperator{
-		{ID: "3fa85f64-5717-4562-b3fc-2c963f66afa6", Name: "Cantinho Brasileiro", Status: "VALID"},
+		{ID: "3fa85f64-5717-4562-b3fc-2c963f66afa6", Name: "Example Shop", Status: "VALID"},
 	}}
 	uc := appintegrations.NewListBolEconomicOperatorsUseCase(newMockGormDB(t), connRepo, &stubBolClientFactory{client: client}, testEncryptionSecret)
 

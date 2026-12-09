@@ -173,6 +173,9 @@ func missingPackItems(lineItems []omsDomain.SalesOrderLineItem, scans []omsDomai
 	}
 	var missing []MissingPackItem
 	for _, li := range lineItems {
+		if li.FreeLine {
+			continue // nothing to pack
+		}
 		packed := packedByLineItem[li.ID]
 		if packed < li.Quantity {
 			missing = append(missing, MissingPackItem{LineItemID: li.ID, Name: li.Name, ExpectedQty: li.Quantity, PackedQty: packed})

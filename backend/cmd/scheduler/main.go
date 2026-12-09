@@ -3,8 +3,19 @@ package main
 import (
 	"context"
 	appassistant "github.com/adirkuhn/commerceos/application/assistant"
+	bankingapp "github.com/adirkuhn/commerceos/application/banking"
+	appdocuments "github.com/adirkuhn/commerceos/application/documents"
+	emailinapp "github.com/adirkuhn/commerceos/application/emailin"
+	fxapp "github.com/adirkuhn/commerceos/application/fx"
+	incomingapp "github.com/adirkuhn/commerceos/application/incoming"
+	incomingreadapp "github.com/adirkuhn/commerceos/application/incomingread"
 	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
+	orderrulesapp "github.com/adirkuhn/commerceos/application/orderrules"
+	suppliersapp "github.com/adirkuhn/commerceos/application/suppliers"
 	"github.com/adirkuhn/commerceos/infrastructure/assistanttools"
+	"github.com/adirkuhn/commerceos/infrastructure/bankfeeds"
+	"github.com/adirkuhn/commerceos/infrastructure/ecb"
+	emailininfra "github.com/adirkuhn/commerceos/infrastructure/emailin"
 	"log"
 	"os/signal"
 	"strings"
@@ -39,9 +50,13 @@ import (
 	"github.com/adirkuhn/commerceos/infrastructure/costhistory"
 	"github.com/adirkuhn/commerceos/infrastructure/dlq"
 	"github.com/adirkuhn/commerceos/infrastructure/evolutionapi"
-	moneybirdhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/moneybird"
+	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
+	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
+	journalhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/journal"
+	mbimporthandler "github.com/adirkuhn/commerceos/infrastructure/handlers/mbimport"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/noop"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/smtp"
+	ocrclient "github.com/adirkuhn/commerceos/infrastructure/ocr"
 	"github.com/adirkuhn/commerceos/infrastructure/pdf"
 	"github.com/adirkuhn/commerceos/infrastructure/publishers"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
@@ -164,13 +179,12 @@ func main() {
 		db, connRepo, wooFactory, cfg.IntegrationsEncryptionSecret,
 		productRepo, variantRepo, skuRepo, listingRepo, syncLogRepo, stockLevelUC, mediaRepo, resolveCategoryLinkUC, repositories.NewOutboxRepository(db),
 	)
-	taxClassRepo := repositories.NewTaxClassRepo(db)
-	taxRateRepo := repositories.NewTaxRateRepo(db)
+	vatCodes := repositories.NewVATCodeRepo(db)
 	taxLinkRepo := repositories.NewExternalTaxClassLinkRepo(db)
 	importUC := channelsapp.NewImportWooProductsUseCase(
 		db, connRepo, wooFactory, cfg.IntegrationsEncryptionSecret,
 		categoryRepo, productRepo, variantRepo, skuRepo, listingRepo, syncLogRepo, stockRecorderUC, uploadMediaUC,
-		taxClassRepo, taxRateRepo, taxLinkRepo, repositories.NewOutboxRepository(db),
+		vatCodes, taxLinkRepo, repositories.NewOutboxRepository(db),
 	)
 	// Notifications honour each tenant's delivery preferences (bell and/or
 	// email); the email half is sent by NotificationEmailConsumer below.
@@ -182,6 +196,9 @@ func main() {
 	aliasRepo := repositories.NewSupplierProductAliasRepo(db)
 	matchUC := procurementapp.NewMatchExtractedLineItemsUseCase(skuRepo, productRepo, variantRepo, aliasRepo)
 	pdfExtractor := pdf.NewGxPDFExtractor()
+	// ocrService reads scans and photos (cmd/ocrd); without OCR_URL it is
+	// unavailable and only e-invoices and PDF text are read.
+	ocrService := ocrclient.New(cfg.OCRURL)
 	// aiParserResolver looks up each job's own tenant's AIConnection (see
 	// integrations.AIConnection) and builds the matching adapter -- resolves
 	// to nil when the tenant hasn't configured a provider, so PDFs then fail
@@ -192,21 +209,21 @@ func main() {
 	aiParserResolver := ai.NewParserResolver(db, aiConnRepo, cfg.IntegrationsEncryptionSecret)
 	runDocumentParsingJobUC := procurementapp.NewRunDocumentParsingJobUseCase(
 		db, poRepo, lineItemRepo, documentRepo, matchUC, fileStorage, pdfExtractor, aiParserResolver, outboxRepo,
-	)
+	).WithOCR(ocrService)
 
 	receivingRecordRepo := repositories.NewReceivingRecordRepo(db)
 	receivingJobRepo := repositories.NewReceivingParsingJobRepo(db)
 	discrepancyRepo := repositories.NewReceivingDiscrepancyRepo(db)
 	runReceivingParsingJobUC := procurementapp.NewRunReceivingParsingJobUseCase(
 		db, receivingRecordRepo, lineItemRepo, discrepancyRepo, fileStorage, pdfExtractor, aiParserResolver, outboxRepo,
-	)
+	).WithOCR(ocrService)
 
 	processedEventRepo := repositories.NewProcessedEventRepo(db)
 	bolOverrideRepo := repositories.NewBolProductOverrideRepo(db)
 	bolContentRepo := repositories.NewBolProductContentRepo(db)
 	pushBolUC := channelsapp.NewPushProductToBolUseCase(
 		db, connRepo, bolinfra.NewClientFactory(), cfg.IntegrationsEncryptionSecret, productRepo, variantRepo, skuRepo, listingRepo, bolOverrideRepo, repositories.NewBolVariantOverrideRepo(db), bolContentRepo, syncLogRepo, stockLevelUC, notifyUC, repositories.NewOutboxRepository(db),
-		taxapp.NewTaxRateResolver(taxClassRepo, taxRateRepo),
+		taxapp.NewTaxRateResolver(vatCodes),
 	)
 	// syncStockUC is built here (moved up from its stockChangedConsumer
 	// wiring further below) so syncProductUC can use it as its stock
@@ -313,23 +330,6 @@ func main() {
 		defer sub.Unsubscribe()
 	}
 
-	// Moneybird auto sync: a no-op per tenant unless they turned it on.
-	moneybirdAutoSync := moneybirdhandler.NewAutoSync(db, outboxRepo, cfg.IntegrationsEncryptionSecret)
-	for _, c := range []struct {
-		subject  string
-		consumer *consumers.MoneybirdAutoSyncConsumer
-	}{
-		{events.SalesOrderCreated.Subject, consumers.NewMoneybirdSalesOrderCreatedConsumer(processedEventRepo, moneybirdAutoSync, js)},
-		{events.SalesOrderStatusChanged{}.EventName(), consumers.NewMoneybirdSalesOrderStatusChangedConsumer(processedEventRepo, moneybirdAutoSync, js)},
-		{events.QuoteCreated.Subject, consumers.NewMoneybirdQuoteChangedConsumer(events.QuoteCreated.Subject, processedEventRepo, moneybirdAutoSync, js)},
-		{events.QuoteUpdated.Subject, consumers.NewMoneybirdQuoteChangedConsumer(events.QuoteUpdated.Subject, processedEventRepo, moneybirdAutoSync, js)},
-	} {
-		if sub := subscribeConsumer(js, c.subject, c.consumer.Name(),
-			consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, c.consumer.Handle); sub != nil {
-			defer sub.Unsubscribe()
-		}
-	}
-
 	stockChangedConsumer := consumers.NewInventoryStockChangedConsumer(processedEventRepo, syncStockUC, js)
 	if sub := subscribeConsumer(js, events.InventoryStockChanged{}.EventName(), "inventory-stock-changed-scheduler",
 		consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, stockChangedConsumer.Handle); sub != nil {
@@ -399,6 +399,104 @@ func main() {
 	if err != nil {
 		log.Fatalf("scheduler: jetstream: %v", err)
 	}
+	// Recurring invoices: made on their date, sent when set to; as the shop.
+	var documentsEmail messaging.Client = dochttp.NoEmail{}
+	if cfg.SMTPHost != "" {
+		documentsEmail = smtp.NewClient(smtp.Config{Host: cfg.SMTPHost, Port: cfg.SMTPPort, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, From: cfg.SMTPFrom})
+	}
+	documentsUC := dochttp.NewService(db, outboxRepo, dochttp.NewMailer(db, cfg.IntegrationsEncryptionSecret, documentsEmail), cfg.FrontendBaseURL)
+	jobRunners[schedulerDomain.JobRecurringInvoices] = schedulerapp.NewRunRecurringInvoicesUseCase(invoicehandler.NewService(db, outboxRepo), documentsUC)
+	// Payment reminders: daily, as the shop, by each invoice's workflow.
+	jobRunners[schedulerDomain.JobInvoiceReminders] = schedulerapp.NewRunInvoiceRemindersUseCase(invoicehandler.NewService(db, outboxRepo), documentsUC)
+	// Planned invoice emails: every few minutes, as the shop.
+	jobRunners[schedulerDomain.JobInvoiceScheduledSends] = schedulerapp.NewRunInvoiceScheduledSendsUseCase(invoicehandler.NewService(db, outboxRepo), documentsUC, time.Now)
+	// Planned quote and order confirmation emails: every few minutes, as the shop.
+	jobRunners[schedulerDomain.JobDocumentScheduledSends] = schedulerapp.NewRunDocumentScheduledSendsUseCase(documentsUC, appdocuments.SendQuote, appdocuments.SendOrder)
+
+	// Order -> invoice rules: an order made or changing status is invoiced
+	// by the first of the shop's rules it matches.
+	orderRuleApplier := orderrulesapp.NewApplier(orderrulesapp.Deps{
+		DB: db, Rules: repositories.NewOrderRuleRepo(db), Orders: salesOrderRepo, Origins: orderOrigins,
+		Activities: repositories.NewSalesOrderActivityRepo(db), Invoices: invoicehandler.NewService(db, outboxRepo),
+		Mailer: documentsUC, Notifier: notifyUC, Outbox: outboxRepo,
+	})
+	for _, c := range []struct {
+		subject  string
+		consumer *consumers.OrderInvoiceRuleConsumer
+	}{
+		{events.SalesOrderCreated.Subject, consumers.NewOrderRuleSalesOrderCreatedConsumer(processedEventRepo, orderRuleApplier, js)},
+		{events.SalesOrderStatusChanged{}.EventName(), consumers.NewOrderRuleSalesOrderStatusChangedConsumer(processedEventRepo, orderRuleApplier, js)},
+	} {
+		if sub := subscribeConsumer(js, c.subject, c.consumer.Name(),
+			consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, c.consumer.Handle); sub != nil {
+			defer sub.Unsubscribe()
+		}
+	}
+
+	// Incoming documents: a new draft's file, or one asked to be read again,
+	// is read and the draft filled in (OCR when OCR_URL is set; the shop's
+	// AI connection only when it has one).
+	incomingRepo := repositories.NewIncomingDocumentRepo(db)
+	incomingReader := incomingreadapp.NewReader(incomingreadapp.Deps{
+		DB: db, Documents: incomingRepo, Recognitions: incomingRepo, Memory: incomingRepo,
+		Suppliers: repositories.NewSupplierRepo(db), VATCodes: vatCodes, Company: repositories.NewCompanyProfileRepo(db), Shop: settingsRepo,
+		Files: fileStorage, TextLayer: pdfExtractor, OCR: ocrService, AI: aiParserResolver, Outbox: outboxRepo,
+	})
+	for _, c := range []struct {
+		subject  string
+		consumer *consumers.IncomingReadConsumer
+	}{
+		{events.IncomingDocumentCreated.Subject, consumers.NewIncomingReadDocumentCreatedConsumer(processedEventRepo, incomingReader, js)},
+		{events.IncomingDocumentReadRequested.Subject, consumers.NewIncomingReadRequestedConsumer(processedEventRepo, incomingReader, js)},
+	} {
+		if sub := subscribeConsumer(js, c.subject, c.consumer.Name(),
+			consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, c.consumer.Handle); sub != nil {
+			defer sub.Unsubscribe()
+		}
+	}
+
+	// Mail for incoming documents: every shop's mailbox, every few
+	// minutes; each mail's files become drafts read like uploads.
+	incomingSupplierRepo := repositories.NewSupplierRepo(db)
+	incomingByMail := incomingapp.NewService(db, incomingRepo, repositories.NewVATCodeRepo(db), repositories.NewTenantSettingsRepo(db), fileStorage, outboxRepo).
+		WithReading(incomingRepo, incomingRepo, incomingSupplierRepo, suppliersapp.NewCreateSupplierUseCase(db, incomingSupplierRepo, outboxRepo)).
+		WithEmails(incomingRepo)
+	jobRunners[schedulerDomain.JobIncomingEmail] = emailinapp.NewPoller(emailinapp.PollDeps{
+		DB: db, Mailboxes: repositories.NewIncomingMailboxRepo(db), Dialer: emailininfra.IMAP{}, Secret: cfg.IntegrationsEncryptionSecret,
+		Parse: emailininfra.Parse, BodyPDF: emailininfra.BodyPDF, Documents: incomingByMail, Notifier: notifyUC, Outbox: outboxRepo,
+	})
+
+	// Live bank connections: read once a day, consents warned of a week
+	// before they end, for each shop that switched them on in its settings.
+	bankRepo := repositories.NewBankingRepo(db)
+	bankConns := repositories.NewBankConnectionRepo()
+	jobRunners[schedulerDomain.JobBankSync] = bankingapp.NewService(db, bankRepo, outboxRepo).
+		WithShop(repositories.NewTenantSettingsRepo(db)).
+		WithMatching(bankRepo, repositories.NewInvoiceRepo(db), repositories.NewIncomingDocumentRepo(db)).
+		WithFeeds(bankfeeds.New(cfg.IntegrationsEncryptionSecret, cfg.FrontendBaseURL), bankConns, bankConns, notifyUC).
+		Syncer()
+
+	// The journal: documents post as their events arrive, and once a day
+	// whatever was missed; a document that cannot post waits as a problem
+	// on the Bookkeeping page.
+	postingSvc := journalhandler.NewPostingService(db, outboxRepo)
+	jobRunners[schedulerDomain.JobJournalPosting] = postingSvc.Runner()
+	// Imports from Moneybird run in a lane of their own (runMoneybirdImports):
+	// a run works for minutes, and the jobs above must not wait for it.
+	moneybirdImports := mbimporthandler.NewService(db, outboxRepo, fileStorage, cfg.IntegrationsEncryptionSecret)
+	// ECB reference rates, for the shops that switched them on.
+	jobRunners[schedulerDomain.JobECBRates] = fxapp.NewService(fxapp.Deps{
+		DB: db, Rates: repositories.NewExchangeRateRepo(db), Settings: repositories.NewFXSettingsRepo(),
+		Shop: repositories.NewTenantSettingsRepo(db), Feed: ecb.New(), Outbox: outboxRepo,
+	}).ECBRunner()
+	for subject := range consumers.JournalPostingRoutes {
+		c := consumers.NewJournalPostingConsumer(subject, processedEventRepo, postingSvc, js)
+		if sub := subscribeConsumer(js, subject, c.Name(),
+			consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, c.Handle); sub != nil {
+			defer sub.Unsubscribe()
+		}
+	}
+
 	jobRunners[schedulerDomain.JobCheckDeadLetters] = deadlettersapp.NewCheckDeadLettersUseCase(dlq.NewStore(jsDLQ), notifyUC, time.Now)
 
 	// Bol orders: once the carrier has the parcel, tell Bol (transporter +
@@ -537,9 +635,10 @@ func main() {
 	processAssistantRequestUC := appassistant.NewProcessRequestUseCase(db, appassistant.ProcessDeps{
 		Requests: assistantRequests, Messages: assistantMessages, Proposals: repositories.NewAssistantProposalRepo(db),
 		Models: ai.NewAssistantModelResolver(db, aiConnRepo, cfg.IntegrationsEncryptionSecret),
-		Tools:  assistanttools.ReadTools(db), Actions: assistanttools.ProposalActions(db, outboxRepo),
+		Tools:  assistanttools.ReadTools(db), Actions: assistanttools.ProposalActions(db, outboxRepo, cfg.IntegrationsEncryptionSecret),
 		Outbox: outboxRepo, Now: time.Now,
 	})
+	waitMoneybirdImports := startMoneybirdImports(ctx, moneybirdImports, moneybirdImportPollInterval)
 	go runAssistantWorker(ctx,
 		appassistant.NewProcessDueRequestsUseCase(db, assistantRequests, processAssistantRequestUC, time.Now, assistantBatchSize),
 		appassistant.NewRequeueStaleRequestsUseCase(db, assistantRequests, time.Now), assistantPollInterval)
@@ -563,6 +662,9 @@ func main() {
 		select {
 		case <-ctx.Done():
 			log.Println("scheduler shutting down")
+			if !waitMoneybirdImports(moneybirdImportShutdownGrace) {
+				log.Println("moneybird import: still running at exit; it is taken up again later")
+			}
 			return
 		case <-ticker.C:
 			runDue(ctx, db, scheduleRepo, recordSyncRunUC, rs)

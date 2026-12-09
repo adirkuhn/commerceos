@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, it, expect, vi } from 'vitest'
 import { AppShell } from '../App'
+import { listModules } from '../modules/api'
 
 vi.mock('../auth/AuthContext', () => ({
   useAuth: () => ({ token: 'test-token', user: { role: 'customer_admin' }, login: vi.fn(), logout: vi.fn(), isAuthenticated: true }),
@@ -20,6 +21,12 @@ vi.mock('../settings/api', async importOriginal => ({
 vi.mock('../settings/appearance/api', () => ({
   getAppearance: vi.fn().mockRejectedValue(new Error('no appearance in tests')),
   updateAppearance: vi.fn(),
+}))
+
+// ModulesProvider loads the shop's modules on mount; the defaults stand.
+vi.mock('../modules/api', () => ({
+  listModules: vi.fn().mockRejectedValue(new Error('no modules in tests')),
+  updateModule: vi.fn(),
 }))
 
 vi.mock('../scanner/api', () => ({
@@ -49,14 +56,14 @@ vi.mock('../pages/SalesOrders', () => ({
 // a given URL (MemoryRouter's initialEntries) simulates a hard refresh on
 // that page -- the app must show that page, not fall back to Dashboard.
 describe('AppShell routing', () => {
-  it('shows the page matching the current URL on load (refresh-equivalent), not always Dashboard', () => {
+  it('shows the page matching the current URL on load (refresh-equivalent), not always Dashboard', async () => {
     render(
       <MemoryRouter initialEntries={['/sales-orders']}>
         <AppShell />
       </MemoryRouter>,
     )
 
-    expect(screen.getByText('SALES_ORDERS_PAGE')).toBeInTheDocument()
+    expect(await screen.findByText('SALES_ORDERS_PAGE')).toBeInTheDocument()
     expect(screen.queryByText('TODAY_PAGE')).not.toBeInTheDocument()
   })
 
@@ -92,17 +99,43 @@ describe('AppShell routing', () => {
 
     expect(screen.getByText(/page not found/i)).toBeInTheDocument()
   })
+
+  it('shows not-found for a page of a module the shop turned off', async () => {
+    vi.mocked(listModules).mockResolvedValueOnce([
+      { id: 'sales', enabled: true, requires: [], needed_by: [] },
+      { id: 'reports', enabled: false, requires: [], needed_by: [] },
+    ])
+    render(
+      <MemoryRouter initialEntries={['/sales-orders']}>
+        <AppShell />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('SALES_ORDERS_PAGE')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reports' })).not.toBeInTheDocument()
+  })
+
+  it('shows not-found on a report page when Reports is off', async () => {
+    vi.mocked(listModules).mockResolvedValueOnce([{ id: 'reports', enabled: false, requires: [], needed_by: [] }])
+    render(
+      <MemoryRouter initialEntries={['/reports/customer-rfm']}>
+        <AppShell />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText(/page not found/i)).toBeInTheDocument()
+  })
 })
 
 describe('AppShell keyboard shortcuts', () => {
-  it('jumps to a page with g then its letter', async () => {
+  it('jumps to a page with Shift and its letter', async () => {
     render(
       <MemoryRouter initialEntries={['/']}>
         <AppShell />
       </MemoryRouter>,
     )
 
-    await userEvent.keyboard('go')
+    await userEvent.keyboard('{Shift>}O{/Shift}')
 
     expect(await screen.findByText('SALES_ORDERS_PAGE')).toBeInTheDocument()
   })

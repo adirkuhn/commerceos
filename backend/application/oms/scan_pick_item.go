@@ -285,7 +285,7 @@ func (uc *ScanPickItemUseCase) autoLinkUnmatchedLine(ctx context.Context, salesO
 	var match *omsDomain.SalesOrderLineItem
 	for i := range lineItems {
 		li := &lineItems[i]
-		if li.SKUID != nil || normalizeCatalogName(li.Name) != targetName {
+		if li.SKUID != nil || li.FreeLine || normalizeCatalogName(li.Name) != targetName {
 			continue
 		}
 		if match != nil {
@@ -305,7 +305,7 @@ func (uc *ScanPickItemUseCase) autoLinkUnmatchedLine(ctx context.Context, salesO
 	}
 	stillUnlinked := false
 	for _, li := range lineItems {
-		if li.ID != match.ID && li.SKUID == nil {
+		if li.ID != match.ID && li.SKUID == nil && !li.FreeLine {
 			stillUnlinked = true
 			break
 		}

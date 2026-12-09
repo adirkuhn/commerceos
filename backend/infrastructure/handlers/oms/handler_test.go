@@ -1,11 +1,11 @@
 package oms_test
 
 import (
-	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -513,7 +513,7 @@ func newTestRouterWithPicking(
 		addLineItem, startPicking, getPicking, touchPicking, resetPicking, scan, substitute, refund, resolve, deleteScan, pause, complete, bulk,
 		&stubListSalesOrderActivities{},
 		&stubStartOrResumePacking{}, &stubGetPackingSession{}, &stubTouchPackingSession{}, &stubResetPackingSession{},
-		&stubScanPackItem{}, &stubDeletePackScan{}, &stubCompletePacking{}, &stubBuildPickList{}, &stubListPackingQueue{}, &stubMarkOrderPicked{}, &stubResolvePickScanCode{}, omshandler.SessionLockUseCases{}, &stubListPackingQueue{}, &stubListSalesOrderLineChanges{}).WithOrigins(testOrigins)
+		&stubScanPackItem{}, &stubDeletePackScan{}, &stubCompletePacking{}, &stubBuildPickList{}, &stubListPackingQueue{}, &stubMarkOrderPicked{}, &stubResolvePickScanCode{}, omshandler.SessionLockUseCases{}, &stubListPackingQueue{}, &stubListSalesOrderLineChanges{}).WithOrigins(testOrigins).WithDrafts(testDrafts).WithDocuments(testDocs).WithLayout(testLayout).WithSender(testSender)
 	r := gin.New()
 	genoms.RegisterHandlers(r.Group("/api/v1"), h)
 	return r

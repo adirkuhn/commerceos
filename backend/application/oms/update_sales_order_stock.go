@@ -40,6 +40,9 @@ func decrementLineItems(ctx context.Context, db *gorm.DB, lineItemRepo omsDomain
 // for the caller to flag the order; any other error stops it.
 func allocateLineItems(ctx context.Context, db *gorm.DB, lineItemRepo omsDomain.SalesOrderLineItemRepository, linkRepo omsDomain.SalesOrderLineItemStockMovementRepository, skuRepo skuLookupRepo, recordMovement recordSaleMovementUC, outbox eventrecord.Enqueuer, warehouseID string, lineItems []omsDomain.SalesOrderLineItem, reason string, occurredAt time.Time) (pending []int, err error) {
 	for i, li := range lineItems {
+		if li.FreeLine {
+			continue // billed only: no stock to take
+		}
 		if li.SKUID == nil {
 			// Never matched a catalog SKU -- NeedsSKUReview already
 			// reflects this from creation time; nothing to decrement
@@ -115,6 +118,7 @@ func restockLineItems(ctx context.Context, db *gorm.DB, lineItemRepo omsDomain.S
 			if _, err := reverseMovement.Execute(ctx, invapp.RecordStockMovementInput{
 				SKUID: *li.SKUID, WarehouseID: warehouseID, BatchID: l.BatchID, Type: invDomain.MovementTypeAdjustment,
 				QuantityDelta: -l.QuantityDelta, Reason: fmt.Sprintf("sales order %s restocked", orderID), OccurredAt: time.Now(),
+				ReversesMovementID: &l.StockMovementID,
 			}); err != nil {
 				return err
 			}

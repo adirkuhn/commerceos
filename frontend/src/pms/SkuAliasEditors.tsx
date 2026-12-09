@@ -47,6 +47,7 @@ export function SKUCurrencyPricesEditor({ skuId }: { skuId: string }) {
         currency_code: newCurrency,
         price_minor_units: Math.round(parseFloat(newPrice) * 100),
         sale_price_minor_units: newSalePrice ? Math.round(parseFloat(newSalePrice) * 100) : null,
+        sale_end_date: null,
       })
       setPrices(prev => (prev.some(p => p.currency_code === result.currency_code) ? prev.map(p => (p.currency_code === result.currency_code ? result : p)) : [...prev, result]))
       setNewPrice('')

@@ -1,9 +1,13 @@
 import { describe, it, expect } from 'vitest'
 import { PAGE_ROUTES } from '../../../routes'
-import { navGroupsForRole, navTitle, roleLabel, HOME_LINK, GO_TO_SHORTCUTS, sidebarActiveId, REPORT_SECTIONS } from '../navConfig'
+import i18next from 'i18next'
+import type { ModuleId } from '../../../modules/modules'
+import { navGroupsForRole, navTitle, roleLabel, HOME_LINK, sidebarActiveId, REPORT_SECTIONS } from '../navConfig'
 
-function ids(role?: string) {
-  return navGroupsForRole(role).flatMap(g => g.items.map(i => i.id))
+const allOn = () => true
+
+function ids(role?: string, isOn: (id: ModuleId) => boolean = allOn) {
+  return navGroupsForRole(role, isOn).flatMap(g => g.items.map(i => i.id))
 }
 
 describe('navTitle', () => {
@@ -57,7 +61,7 @@ describe('navGroupsForRole', () => {
 
   it('reaches every routed page from the sidebar or the reports list', () => {
     const reachable = new Set([HOME_LINK.id, ...ids('super_admin'), ...REPORT_SECTIONS.flatMap(s => s.items.map(i => i.id))])
-    const unlisted = ['orders', 'shipping']
+    const unlisted = ['orders', 'shipping', 'search']
     for (const { nav } of PAGE_ROUTES) {
       if (unlisted.includes(nav)) continue
       expect(reachable.has(nav), nav).toBe(true)
@@ -73,8 +77,52 @@ describe('navGroupsForRole', () => {
     expect(setup?.collapsedByDefault).toBe(true)
     expect(setup?.pinned).toBe(true)
     expect(setup?.items.map(i => i.id)).toEqual(
-      expect.arrayContaining(['sales-channels', 'integrations', 'webhooks', 'sync-log', 'users', 'scheduled-jobs', 'settings']),
+      expect.arrayContaining(['integrations', 'webhooks', 'sync-log', 'users', 'scheduled-jobs', 'settings']),
     )
+  })
+
+  it('orders the work groups contacts, sales, warehouse, catalog, buying, financial, marketing', () => {
+    const order = navGroupsForRole('customer_owner', allOn).map(g => g.id)
+    expect(order).toEqual(['assistant', 'contacts', 'sales', 'warehouse', 'catalog', 'buying', 'financial', 'marketing', 'insight', 'setup'])
+    const sales = navGroupsForRole('customer_owner', allOn).find(g => g.id === 'sales')
+    expect(sales?.items.map(i => i.id)).toEqual(['quotes', 'sales-orders', 'invoices', 'sales-channels'])
+  })
+
+  it('shows Financial > Incoming only with the Financial module', () => {
+    const groups = (isOn: (id: string) => boolean) => navGroupsForRole('customer_owner', isOn as never).map(g => g.id)
+    expect(groups(id => id !== 'financial')).not.toContain('financial')
+    expect(navGroupsForRole('customer_owner', allOn).find(g => g.id === 'financial')?.items.map(i => i.id)).toEqual(['incoming', 'bank', 'bookkeeping', 'assets'])
+  })
+
+  it('shows Invoices only with the Invoices module', () => {
+    const items = (isOn: (id: string) => boolean) =>
+      navGroupsForRole('customer_owner', isOn as never).find(g => g.id === 'sales')?.items.map(i => i.id)
+    expect(items(id => id !== 'invoices')).not.toContain('invoices')
+    expect(items(() => true)).toContain('invoices')
+  })
+
+  it('leaves out the pages of modules that are off, and groups left empty', () => {
+    const off = new Set<ModuleId>(['marketing', 'reports', 'channels'])
+    const shown = ids('customer_owner', id => !off.has(id))
+    expect(shown).not.toContain('promotions')
+    expect(shown).not.toContain('reports-overview')
+    expect(shown).not.toContain('sales-channels')
+    expect(shown).not.toContain('sync-log')
+    expect(shown).toContain('quotes')
+    expect(navGroupsForRole('customer_owner', id => !off.has(id)).map(g => g.id)).not.toContain('marketing')
+  })
+
+  it('hides the AI assistant until the shop turns it on', () => {
+    expect(ids('customer_owner', id => id !== 'assistant')).not.toContain('assistant')
+    expect(navGroupsForRole('customer_owner').map(g => g.id)).not.toContain('assistant')
+  })
+
+  it('keeps group labels following the language', async () => {
+    const sales = navGroupsForRole('customer_owner', allOn).find(g => g.id === 'sales')!
+    expect(sales.label).toBe('Sales')
+    await i18next.changeLanguage('nl')
+    expect(sales.label).toBe('Verkoop')
+    await i18next.changeLanguage('en')
   })
 
   it('groups daily warehouse work together', () => {
@@ -107,15 +155,6 @@ describe('roleLabel', () => {
   it('falls back to a generic label for unknown roles', () => {
     expect(roleLabel(undefined)).toBe('Signed in')
     expect(roleLabel('something_new')).toBe('Signed in')
-  })
-})
-
-describe('GO_TO_SHORTCUTS', () => {
-  it('keeps custom shortcuts few, and only for pages everyone can reach', () => {
-    const targets = Object.values(GO_TO_SHORTCUTS)
-    expect(targets.length).toBeLessThanOrEqual(6)
-    const reachable = [HOME_LINK.id, ...navGroupsForRole('customer_user').flatMap(g => g.items.map(i => i.id))]
-    for (const t of targets) expect(reachable).toContain(t)
   })
 })
 

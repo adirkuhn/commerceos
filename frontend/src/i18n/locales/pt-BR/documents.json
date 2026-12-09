@@ -1,0 +1,160 @@
+{
+  "sender": {
+    "kvk": "CoC",
+    "vat": "IVA",
+    "iban": "IBAN",
+    "missing": "Os dados da sua empresa aparecem aqui.",
+    "add": "Preencha em Configurações → Empresa"
+  },
+  "contact": {
+    "change": "Trocar",
+    "editAddress": "Editar endereço neste documento",
+    "doneEditing": "Pronto"
+  },
+  "summary": {
+    "subtotal": "Subtotal",
+    "vat": "IVA {{rate}}",
+    "total": "Total",
+    "pricesIncludeVat": "Preços com IVA",
+    "vatColumn": "IVA"
+  },
+  "freeLine": {
+    "add": "Adicionar linha livre",
+    "description": "Linha livre {{n}}",
+    "descriptionPlaceholder": "O que é, ex.: Instalação",
+    "vat": "IVA da linha livre {{n}}",
+    "pickVat": "Escolha o IVA",
+    "quantity": "Quantidade da linha livre {{n}}",
+    "price": "Preço da linha livre {{n}}",
+    "remove": "Remover linha livre {{n}}",
+    "notStocked": "Sem estoque, não separado",
+    "category": "Categoria da linha livre {{n}}"
+  },
+  "autosave": {
+    "pending": "Alterações ainda não salvas",
+    "saving": "Salvando…",
+    "saved": "Rascunho salvo",
+    "savedFinal": "Salvo",
+    "error": "Não salvo: {{reason}}",
+    "failed": "o servidor não respondeu",
+    "retry": "Tentar de novo",
+    "waiting": "Ainda não salvo: {{reason}}",
+    "freeLineIncomplete": "uma linha livre precisa de descrição e de código de IVA"
+  },
+  "draft": "Rascunho",
+  "pdf": {
+    "open": "PDF",
+    "view": "Ver PDF",
+    "failed": "Não foi possível gerar o PDF.",
+    "orderTitle": "A confirmação do pedido em PDF"
+  },
+  "send": {
+    "button": "Enviar por e-mail",
+    "title": "Enviar por e-mail",
+    "to": "Para",
+    "subject": "Assunto",
+    "message": "Mensagem",
+    "attached": "O PDF vai junto como anexo.",
+    "send": "Enviar",
+    "sending": "Enviando…",
+    "sent": "Enviado para {{to}}",
+    "failed": "Não foi possível enviar o e-mail."
+  },
+  "mail": {
+    "greeting": "Olá,",
+    "greetingNamed": "Prezado(a) {{name}},",
+    "closing": "Atenciosamente,\n{{shop}}",
+    "invoiceSubject": "Fatura {{number}} de {{shop}}",
+    "invoiceBody": "Segue em anexo a fatura {{number}} de {{total}}.",
+    "invoiceDue": "Segue em anexo a fatura {{number}} de {{total}}. Agradecemos o pagamento até {{due}}.",
+    "creditNoteSubject": "Nota de crédito {{number}} de {{shop}}",
+    "creditNoteBody": "Segue em anexo a nota de crédito {{number}} de {{total}}.",
+    "quoteSubject": "Orçamento {{number}} de {{shop}}",
+    "quoteBody": "Segue em anexo nosso orçamento {{number}} de {{total}}. Fale conosco se tiver alguma dúvida.",
+    "orderSubject": "Confirmação do pedido {{number}} de {{shop}}",
+    "orderBody": "Obrigado pelo seu pedido. Segue em anexo a confirmação do pedido {{number}} de {{total}}."
+  },
+  "layoutSection": "Layout",
+  "layoutFailed": "Não foi possível trocar o layout.",
+  "kind": {
+    "quote": "Orçamento",
+    "order": "Confirmação de pedido",
+    "invoice": "Fatura",
+    "creditNote": "Nota de crédito"
+  },
+  "linePicker": {
+    "category": "Categoria",
+    "findCategory": "Buscar categoria",
+    "salesDefault": "{{name}} (padrão)",
+    "standard": "Padrão",
+    "findVat": "Buscar alíquota de IVA",
+    "pickVat": "Escolha o IVA",
+    "productVat": "{{rate}} (do produto)",
+    "noMatches": "Nada encontrado",
+    "vatOf": "IVA da linha {{n}}",
+    "categoryOf": "Categoria da linha {{n}}",
+    "vatOfProduct": "IVA de {{name}}",
+    "categoryOfProduct": "Categoria de {{name}}",
+    "mostUsed": "Mais usados",
+    "addVat": "Adicionar alíquota de IVA…"
+  },
+  "addVat": {
+    "title": "Adicionar alíquota de IVA",
+    "rate": "Alíquota (%)",
+    "name": "Nome",
+    "suggestedName": "IVA {{rate}}%",
+    "help": "Uma alíquota de venda própria. Não é informada em nenhum campo da declaração de IVA.",
+    "badRate": "Informe uma alíquota de 0 a 100, como 21 ou 5,5.",
+    "failed": "Não foi possível adicionar a alíquota de IVA.",
+    "cancel": "Cancelar",
+    "add": "Adicionar"
+  },
+  "sendForm": {
+    "how": "Como enviar",
+    "notYet": "Ainda não disponível",
+    "to": "Para",
+    "address": "Endereço de e-mail {{n}}",
+    "addAddress": "Adicionar endereço",
+    "removeAddress": "Remover endereço {{n}}",
+    "subject": "Assunto",
+    "message": "Mensagem",
+    "placeholders": "Você pode usar {{names}}; são preenchidos quando o e-mail sai.",
+    "preview": "Como o cliente recebe",
+    "when": "Quando",
+    "now": "Agora",
+    "later": "Depois, em",
+    "at": "Enviar em",
+    "cancel": "Cancelar",
+    "busy": "Processando…",
+    "sendNow": "Enviar agora",
+    "plan": "Agendar o e-mail",
+    "markSent": "Marcar como enviada",
+    "loadFailed": "Não foi possível carregar o e-mail.",
+    "method": {
+      "email": "Enviar por e-mail",
+      "emailText": "O PDF vai em anexo.",
+      "peppol": "Enviar via Peppol",
+      "peppolText": "Direto no software de contabilidade do cliente.",
+      "manual": "Marcar como enviado",
+      "manualText": "Você mesmo envia; aqui só fica registrado."
+    },
+    "manualText": "Fica registrado como enviado hoje; nada é enviado por e-mail.",
+    "failed": "Não foi possível enviar.",
+    "sent": "Enviado",
+    "planned": "E-mail agendado",
+    "marked": "Marcado como enviado"
+  },
+  "sends": {
+    "title": "Envio",
+    "emailed": "Enviado por e-mail {{when}}",
+    "emailedUbl": "Enviado por e-mail com UBL {{when}}",
+    "marked": "Marcado como enviado {{when}}",
+    "planned": "Agendado para {{when}} para {{to}}",
+    "cancelled": "E-mail agendado cancelado {{when}}",
+    "cancel": "Cancelar",
+    "cancelFailed": "Não foi possível cancelar o e-mail agendado.",
+    "sending": "Enviando agora…",
+    "failed": "O e-mail falhou {{when}}. Envie de novo.",
+    "unknown": "Não é certo que foi enviado ({{when}}). Confirme com o cliente antes de enviar de novo."
+  }
+}

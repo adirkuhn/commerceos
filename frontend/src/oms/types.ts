@@ -40,6 +40,11 @@ export interface SalesOrder {
   billing?: Address
   shipping?: Address
   customer_note?: string
+  // The layout its confirmation prints in; null for the shop's default.
+  layout_id?: string | null
+  // The sender identity its confirmation goes out as; null follows its workflow's.
+  sender_identity_id?: string | null
+  customer_reference?: string
   currency_code: string
   discount_total_minor_units: number
   shipping_total_minor_units: number
@@ -91,6 +96,12 @@ export interface SalesOrderLineItem {
   // price/tax below are still populated from whatever the source
   // provided, so the line reads correctly even unlinked.
   sku_id?: string | null
+  // A free line: billed only, never stocked, picked or matched to a SKU.
+  free_line?: boolean
+  // The VAT code the line was taxed under.
+  vat_code_id?: string | null
+  // The line's category (a revenue account); null the sales account.
+  ledger_account_id?: string | null
   name: string
   sku_code: string
   barcode: string
@@ -139,7 +150,12 @@ export interface SalesOrderDetail {
 }
 
 export interface CreateSalesOrderLineItemInput {
-  sku_id: string
+  // Required unless free_line.
+  sku_id?: string
+  free_line?: boolean
+  vat_code_id?: string | null
+  // The line's category (a revenue account); left out: the sales account.
+  ledger_account_id?: string | null
   name?: string
   sku_code?: string
   quantity: number
@@ -154,6 +170,10 @@ export interface CreateSalesOrderLineItemInput {
 }
 
 export interface CreateSalesOrderInput {
+  // Confirms this draft order (/sales-order-drafts): it is removed with
+  // the order's creation.
+  draft_id?: string
+  layout_id?: string | null
   number?: string
   order_key?: string
   status?: SalesOrderStatus
@@ -162,6 +182,7 @@ export interface CreateSalesOrderInput {
   billing?: Address
   shipping?: Address
   customer_note?: string
+  customer_reference?: string
   currency_code: string
   discount_total_minor_units?: number
   shipping_total_minor_units?: number
@@ -183,9 +204,16 @@ export interface CreateSalesOrderInput {
 // The order form sent again for an existing manual order (PUT
 // /sales-orders/{id}): lines are replaced. An empty number keeps the
 // order's own.
+// A PUT replaces the whole header, so every field is sent; null clears one.
 export type EditSalesOrderInput = Pick<CreateSalesOrderInput,
-  'number' | 'warehouse_id' | 'customer_id' | 'billing' | 'shipping' | 'customer_note' | 'shipping_total_minor_units'
-  | 'fee_label' | 'fee_total_minor_units' | 'tax_total_minor_units' | 'total_minor_units' | 'occurred_at' | 'line_items'>
+  'warehouse_id' | 'billing' | 'shipping' | 'customer_note' | 'shipping_total_minor_units'
+  | 'tax_total_minor_units' | 'total_minor_units' | 'occurred_at' | 'line_items'> & {
+  number: string | null
+  customer_id: string | null
+  customer_reference: string | null
+  fee_label: string | null
+  fee_total_minor_units: number | null
+}
 
 // Header-only edit -- line items are immutable once a sales order is
 // created, see backend's UpdateSalesOrderUseCase doc.
@@ -197,6 +225,7 @@ export interface UpdateSalesOrderInput {
   billing?: Address
   shipping?: Address
   customer_note?: string
+  customer_reference?: string
   payment_method?: string
   payment_method_title?: string
   shipping_method?: string

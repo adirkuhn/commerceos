@@ -1,0 +1,212 @@
+{
+  "title": "Inkomend",
+  "kind": {
+    "purchase_invoice": "Inkoopfactuur",
+    "receipt": "Bon",
+    "general": "Algemeen document"
+  },
+  "kindShort": {
+    "purchase_invoice": "Factuur",
+    "receipt": "Bon",
+    "general": "Algemeen"
+  },
+  "status": {
+    "draft": "In te vullen",
+    "booked": "Geboekt"
+  },
+  "state": {
+    "open": "Open",
+    "overdue": "Te laat",
+    "partly_paid": "Deels betaald",
+    "paid": "Betaald",
+    "overpaid": "Te veel betaald"
+  },
+  "list": {
+    "filter": {
+      "label": "Toon",
+      "all": "Alles",
+      "draft": "In te vullen",
+      "open": "Te betalen",
+      "overdue": "Te laat",
+      "paid": "Betaald",
+      "general": "Algemeen"
+    },
+    "search": "Zoek op referentie, leverancier, regel of bestand",
+    "count_one": "{{count}} document",
+    "count_other": "{{count}} documenten",
+    "loadFailed": "De documenten konden niet worden geladen.",
+    "empty": "Er is nog niets binnengekomen. Sleep een factuur van een leverancier of een bon hierheen.",
+    "emptyFiltered": "Geen documenten gevonden.",
+    "new": "Nieuw",
+    "col": {
+      "document": "Document",
+      "supplier": "Leverancier",
+      "date": "Datum",
+      "due": "Vervalt",
+      "amount": "Bedrag",
+      "state": "Stand"
+    },
+    "untitled": "Zonder titel",
+    "duplicate": "Mogelijk dubbel",
+    "fromOrder": "Van een inkooporder"
+  },
+  "drop": {
+    "title": "Sleep bestanden hierheen om ze toe te voegen",
+    "hint": "PDF, PNG, JPEG of XML, tot 10 MB per bestand. Elk bestand wordt een eigen concept.",
+    "pick": "Kies bestanden",
+    "as": "Toevoegen als",
+    "uploading_one": "{{count}} bestand toevoegen…",
+    "uploading_other": "{{count}} bestanden toevoegen…",
+    "failed": "{{name}} is niet toegevoegd: {{error}}"
+  },
+  "bulk": {
+    "selectAll": "Alle documenten kiezen",
+    "select": "{{name}} kiezen",
+    "selected_one": "{{count}} gekozen",
+    "selected_other": "{{count}} gekozen",
+    "book": "Boeken",
+    "delete": "Concepten verwijderen",
+    "pay": "Betalen ({{count}})",
+    "clear": "Keuze wissen",
+    "confirmDelete_one": "{{count}} concept en zijn bestanden verwijderen?",
+    "confirmDelete_other": "{{count}} concepten en hun bestanden verwijderen?",
+    "done": "{{ok}} gedaan, {{failed}} ongewijzigd.",
+    "failed": "De actie is mislukt."
+  },
+  "doc": {
+    "back": "Inkomend",
+    "kind": "Soort",
+    "supplier": "Leverancier",
+    "noSupplier": "Geen leverancier",
+    "findSupplier": "Zoek een leverancier",
+    "noMatches": "Niets gevonden",
+    "reference": "Nummer van leverancier",
+    "referenceHint": "Het factuurnummer dat de leverancier gaf",
+    "date": "Datum",
+    "due": "Vervaldatum",
+    "currency": "Valuta",
+    "includesVat": "Prijzen inclusief btw",
+    "notes": "Notities",
+    "saving": "Opslaan…",
+    "saved": "Opgeslagen",
+    "saveFailed": "Niet opgeslagen: {{error}}",
+    "book": "Boeken",
+    "booked": "Geboekt op {{date}}",
+    "reopen": "Heropenen",
+    "delete": "Concept verwijderen",
+    "confirmDelete": "Dit concept en zijn bestanden verwijderen?",
+    "confirmReopen": "Dit document heropenen om het te wijzigen?",
+    "fixed": "Geboekte documenten liggen vast. Heropen er een om het te wijzigen.",
+    "purchaseOrder": "Inkooporder",
+    "delivery": "Levering",
+    "deliveryNone": "Niet gekozen: vergeleken met de hele order",
+    "deliveryOption": "{{date}} · {{count}} stuks · {{value}}",
+    "deliveryTaken": "ook op een andere factuur",
+    "deliveryHint": "Kies de levering waar deze factuur bij hoort. De boekhouding vergelijkt de factuur dan met de waarde waarmee die levering binnenkwam; het verschil is een prijsverschil.",
+    "deliveryNoneYet": "Nog geen afgeronde leveringen",
+    "loadFailed": "Het document kon niet worden geladen."
+  },
+  "lines": {
+    "title": "Regels",
+    "description": "Omschrijving",
+    "quantity": "Aantal",
+    "price": "Prijs",
+    "vat": "Btw",
+    "category": "Categorie",
+    "amount": "Bedrag",
+    "add": "Regel toevoegen",
+    "remove": "Regel {{n}} verwijderen",
+    "noCategory": "Geen categorie",
+    "findCategory": "Zoek een categorie",
+    "pickVat": "Kies een tarief",
+    "net": "Netto",
+    "vatTotal": "Btw {{rate}}",
+    "selfAssessedVat": "Btw {{rate}} verlegd",
+    "selfAssessedHint": "Verlegde btw: de leverancier rekende geen btw. Je geeft die zelf aan en trekt hem af in je btw-aangifte; hij hoort niet bij het te betalen bedrag.",
+    "gross": "Totaal",
+    "invalidNumber": "Typ een getal",
+    "makeAsset": "Maak regel {{n}} een vast activum",
+    "makeAssetHint": "Maak er een vast activum van"
+  },
+  "files": {
+    "title": "Bestanden",
+    "add": "Bestand toevoegen",
+    "remove": "{{name}} verwijderen",
+    "download": "{{name}} downloaden",
+    "fromOrder": "Van de inkooporder",
+    "none": "Nog geen bestand. Voeg het origineel toe om het bij het document te bewaren.",
+    "previewFailed": "Het bestand kan hier niet worden getoond.",
+    "noPreview": "Dit bestand kan hier niet worden getoond; download het om het te openen."
+  },
+  "payments": {
+    "title": "Betalingen",
+    "none": "Nog niets betaald.",
+    "record": "Betaling vastleggen",
+    "date": "Betaald op",
+    "amount": "Bedrag",
+    "note": "Notitie",
+    "save": "Vastleggen",
+    "cancel": "Annuleren",
+    "remove": "Betaling van {{amount}} verwijderen",
+    "balance": "Nog te betalen",
+    "paid": "Betaald",
+    "bookFirst": "Boek het document om betalingen vast te leggen."
+  },
+  "duplicate": {
+    "title": "Dit is misschien een document dat je al hebt",
+    "same_file": "zelfde bestand",
+    "same_reference": "zelfde leverancier en nummer",
+    "same_amount": "zelfde leverancier en bedrag binnen een week",
+    "open": "Openen"
+  },
+  "reading": {
+    "title": "Het bestand lezen",
+    "pending": "Het bestand wordt gelezen…",
+    "nothingNew": "Het bestand is gelezen; niets nieuws om in te vullen.",
+    "again": "Opnieuw lezen",
+    "source": {
+      "e_invoice": "e-factuur",
+      "text": "PDF-tekst",
+      "ocr": "scan",
+      "ai": "AI-koppeling"
+    },
+    "legend": {
+      "read": "uit het bestand gelezen",
+      "unsure": "te controleren",
+      "memory": "uit eerdere documenten"
+    },
+    "mark": {
+      "read": "gelezen",
+      "unsure": "controleer",
+      "memory": "eerder"
+    },
+    "markHint": {
+      "read": "Uit het bestand gelezen",
+      "unsure": "Uit het bestand gelezen, maar niet zeker: controleer het",
+      "memory": "Uit eerdere documenten of de betaaltermijn van deze leverancier"
+    },
+    "error": {
+      "NO_READABLE_FILE": "Er is geen PDF, afbeelding of e-factuur om te lezen.",
+      "NEEDS_OCR": "Dit is een scan of foto; om die te lezen is de OCR-dienst nodig.",
+      "NOT_AN_E_INVOICE": "Het XML-bestand is geen e-factuur die deze app kan lezen.",
+      "NOTHING_READ": "Er kon niets uit het bestand gelezen worden.",
+      "FILE_UNAVAILABLE": "Het bestand kon niet geopend worden. Lees het opnieuw.",
+      "OCR_FAILED": "De OCR-dienst kon het bestand niet lezen. Probeer het later opnieuw."
+    },
+    "totalDiffers": "De regels komen niet uit op het totaal op het bestand:",
+    "fromEarlier": "Categorieën kwamen uit een",
+    "earlierDocument": "eerder document van deze leverancier",
+    "sender": "Afzender op het bestand:",
+    "makeSupplier": "Leverancier maken",
+    "lines": "Regels",
+    "categories": "Categorieën",
+    "done_one": "1 veld ingevuld uit de {{source}}.",
+    "done_other": "{{count}} velden ingevuld uit de {{source}}."
+  },
+  "email": {
+    "title": "Per e-mail ontvangen",
+    "from": "Van",
+    "subject": "Onderwerp",
+    "received": "Ontvangen"
+  }
+}

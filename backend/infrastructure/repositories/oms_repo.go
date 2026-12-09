@@ -34,7 +34,7 @@ func (r *SalesOrderRepo) Create(ctx context.Context, o *omsDomain.SalesOrder) er
 	}
 	m := salesOrderModelFromDomain(o)
 	if err := tx.Create(&m).Error; err != nil {
-		return fmt.Errorf("salesOrderRepo.Create: %w", err)
+		return salesOrderLayoutError("Create", err)
 	}
 	o.ID = m.ID
 	return nil
@@ -312,7 +312,7 @@ func (r *SalesOrderRepo) Update(ctx context.Context, id string, fields map[strin
 	}
 	res := tx.Model(&salesOrderModel{}).Where("id = ?", id).Updates(fields)
 	if res.Error != nil {
-		return fmt.Errorf("salesOrderRepo.Update: %w", res.Error)
+		return salesOrderLayoutError("Update", res.Error)
 	}
 	if res.RowsAffected == 0 {
 		return omsDomain.ErrSalesOrderNotFound
@@ -333,4 +333,15 @@ func (r *SalesOrderRepo) Delete(ctx context.Context, id string) error {
 		return omsDomain.ErrSalesOrderNotFound
 	}
 	return nil
+}
+
+// salesOrderLayoutError reads a refused layout pick.
+func salesOrderLayoutError(op string, err error) error {
+	if e := layoutPickError("sales_orders", err); e != nil {
+		return e
+	}
+	if e := senderPickError("sales_orders", err); e != nil {
+		return e
+	}
+	return fmt.Errorf("salesOrderRepo.%s: %w", op, err)
 }

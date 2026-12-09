@@ -10,12 +10,13 @@ import (
 
 	gensearch "github.com/adirkuhn/commerceos/api/search"
 	appsearch "github.com/adirkuhn/commerceos/application/search"
+	appsettings "github.com/adirkuhn/commerceos/application/settings"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 )
 
 type globalSearchUC interface {
-	Execute(ctx context.Context, query string) (*appsearch.GlobalSearchResult, error)
+	Execute(ctx context.Context, query string, limit int) (*appsearch.GlobalSearchResult, error)
 }
 
 type Handler struct {
@@ -35,13 +36,19 @@ func Register(rg gin.IRouter, db *gorm.DB) {
 		repositories.NewSupplierRepo(db),
 		repositories.NewCustomerRepo(db),
 		repositories.NewSalesOrderRepo(db),
-	)
+	).WithFinancial(appsettings.NewModuleGate(db, repositories.NewModuleRepo(db)), repositories.NewJournalRepo(db),
+		repositories.NewIncomingDocumentRepo(db), repositories.NewBankingRepo(db)).
+		WithCustomFields(repositories.NewCustomFieldRepo(db))
 	h := NewHandler(uc)
 	gensearch.RegisterHandlers(rg, h)
 }
 
 func (h *Handler) GlobalSearch(c *gin.Context, params gensearch.GlobalSearchParams) {
-	result, err := h.globalSearch.Execute(c.Request.Context(), params.Q)
+	limit := 0
+	if params.Limit != nil {
+		limit = *params.Limit
+	}
+	result, err := h.globalSearch.Execute(c.Request.Context(), params.Q, limit)
 	if err != nil {
 		log.Printf("search: unhandled error: %v", err)
 		middleware.Fail(c, http.StatusInternalServerError, "INTERNAL", "internal server error")
@@ -77,5 +84,7 @@ func toGenResult(r appsearch.GlobalSearchResult) *gensearch.GlobalSearchResult {
 	}
 	return &gensearch.GlobalSearchResult{
 		Products: products, Suppliers: suppliers, Customers: customers, SalesOrders: salesOrders,
+		JournalEntries: journalResults(r.JournalEntries), IncomingDocuments: incomingResults(r.IncomingDocuments),
+		BankTransactions: bankResults(r.BankTransactions),
 	}
 }

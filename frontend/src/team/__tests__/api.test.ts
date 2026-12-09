@@ -22,7 +22,7 @@ function mockFetchError(message: string, status = 400) {
 }
 
 const sampleMember: CompanyMember = {
-  membership_id: 'm-1', user_id: 'u-1', email: 'alex@example.com', first_name: 'Alex', last_name: 'Kuhn',
+  membership_id: 'm-1', user_id: 'u-1', email: 'alex@example.com', first_name: 'Alex', last_name: 'Voorbeeld',
   role: 'customer_owner', status: 'active', last_login_at: '2026-08-20T00:00:00Z',
 }
 

@@ -1,0 +1,1175 @@
+package mbimport
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/adirkuhn/commerceos/domain/errs"
+	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/domain/ledger"
+	"github.com/adirkuhn/commerceos/domain/mbimport"
+	"github.com/adirkuhn/commerceos/domain/vat"
+	"github.com/adirkuhn/commerceos/internal/tenant"
+)
+
+// errOutOfTime ends a run whose budget is spent; the step goes on next run.
+var errOutOfTime = errors.New("out of time for this run")
+
+// batch is how many records a step takes in before it saves its progress:
+// the most one synchronization request returns.
+const batch = 100
+
+// Link kinds: what a Moneybird record became here.
+const (
+	linkLedgerAccount = "ledger_account"
+	linkTaxRate       = "tax_rate"
+	linkCustomer      = mbimport.PartyCustomer
+	linkSupplier      = mbimport.PartySupplier
+	linkSalesInvoice  = "sales_invoice"
+	linkExternalSale  = "external_sales_invoice"
+	linkPurchase      = "purchase"
+	linkFinancial     = "financial_account"
+	linkMutation      = "financial_mutation"
+	linkAsset         = "asset"
+	// linkOriginal marks a sales invoice whose PDF came in (or that
+	// Moneybird has none for).
+	linkOriginal = "original"
+)
+
+// run is one scheduler run on a job.
+type run struct {
+	s        *Service
+	job      *mbimport.Job
+	reader   Reader
+	deadline time.Time
+
+	chart []ledger.Account
+	codes []vat.Code
+	home  string
+	// contacts read along with the documents of a batch, by id, so a
+	// document's contact needs no request of its own.
+	contacts map[mbimport.ID]mbimport.Contact
+	// shopCurrency is the shop's own currency, read once.
+	shopCurrency string
+	// orders are the shop's orders invoices' references name, by key
+	// (invoices.OrderKeyOf), read a batch at a time.
+	orders map[string]OrderMatch
+}
+
+// foreign says a currency is not the shop's own.
+func (r *run) foreign(ctx context.Context, currency string) (bool, error) {
+	if r.shopCurrency == "" {
+		c, err := r.s.d.Targets.ShopCurrency(ctx)
+		if err != nil {
+			return false, err
+		}
+		r.shopCurrency = strings.ToUpper(c)
+	}
+	return !strings.EqualFold(currency, r.shopCurrency), nil
+}
+
+// bookedRate is the rate Moneybird booked a document in another currency
+// at, read from its total in both currencies; nil in the shop's own.
+func (r *run) bookedRate(ctx context.Context, currency string, total, base mbimport.Decimal) (*int64, error) {
+	if foreign, err := r.foreign(ctx, currency); err != nil || !foreign {
+		return nil, err
+	}
+	if m, ok := mbimport.RateMicros(total, base); ok {
+		return &m, nil
+	}
+	return nil, nil
+}
+
+// keepPaymentRate keeps the rate of a payment in another currency on its
+// day, as Moneybird booked it, so the payment books here too.
+func (r *run) keepPaymentRate(ctx context.Context, currency string, p mbimport.Payment, on time.Time) error {
+	if foreign, err := r.foreign(ctx, currency); err != nil || !foreign {
+		return err
+	}
+	if m, ok := mbimport.RateMicros(p.Price, p.PriceBase); ok {
+		return r.s.d.Targets.KeepRate(ctx, currency, on, m)
+	}
+	return nil
+}
+
+func (r *run) admin() string { return r.job.AdministrationID }
+
+// in runs f in the shop's transaction (for the store, which needs RLS).
+func (r *run) in(ctx context.Context, f func(ctx context.Context) error) error {
+	return tenant.WithTenant(ctx, r.s.d.DB, f)
+}
+
+func (r *run) target(ctx context.Context, kind string, source mbimport.ID) (string, bool, error) {
+	if source == "" {
+		return "", false, nil
+	}
+	var id string
+	var ok bool
+	err := r.in(ctx, func(ctx context.Context) error {
+		var err error
+		id, ok, err = r.s.d.Store.Target(ctx, r.admin(), kind, source)
+		return err
+	})
+	return id, ok, err
+}
+
+func (r *run) link(ctx context.Context, kind string, source mbimport.ID, target string) error {
+	return r.in(ctx, func(ctx context.Context) error {
+		return r.s.d.Store.SaveLink(ctx, r.admin(), mbimport.Link{Kind: kind, SourceID: source, TargetID: target})
+	})
+}
+
+// linkParty ties a contact to its customer or supplier, saying whether it
+// was merged into one already here.
+func (r *run) linkParty(ctx context.Context, kind string, source mbimport.ID, target string, merged bool) error {
+	return r.in(ctx, func(ctx context.Context) error {
+		return r.s.d.Store.SaveLink(ctx, r.admin(), mbimport.Link{Kind: kind, SourceID: source, TargetID: target, Merged: merged})
+	})
+}
+
+func (r *run) problem(ctx context.Context, step string, source mbimport.ID, msg string) error {
+	return r.in(ctx, func(ctx context.Context) error {
+		return r.s.d.Store.AddProblem(ctx, r.job.ID, mbimport.Problem{Step: step, SourceID: source, Message: msg, At: r.s.d.Now().UTC()})
+	})
+}
+
+// note records what the import set up for the shop; it is not a problem.
+func (r *run) note(ctx context.Context, step string, source mbimport.ID, msg string) error {
+	return r.in(ctx, func(ctx context.Context) error {
+		return r.s.d.Store.AddProblem(ctx, r.job.ID, mbimport.Problem{Step: step, SourceID: source, Message: msg, At: r.s.d.Now().UTC(), Note: true})
+	})
+}
+
+// checkpoint saves the progress so far and ends the run once its budget
+// is spent.
+func (r *run) checkpoint(ctx context.Context) error {
+	if err := r.s.save(ctx, r.job, false); err != nil {
+		return err
+	}
+	if !r.s.d.Now().Before(r.deadline) {
+		return errOutOfTime
+	}
+	return nil
+}
+
+// step runs the step under way to its end.
+func (r *run) step(ctx context.Context) error {
+	if err := r.load(ctx); err != nil {
+		return err
+	}
+	switch r.job.Current().Kind {
+	case mbimport.StepLedgerAccounts:
+		if err := r.ensureChart(ctx); err != nil {
+			return err
+		}
+		return r.listed(ctx, "ledger_accounts", linkLedgerAccount, r.ledgerAccount)
+	case mbimport.StepTaxRates:
+		return r.listed(ctx, "tax_rates", linkTaxRate, r.taxRate)
+	case mbimport.StepSalesInvoices:
+		return r.synced(ctx, "sales_invoices", linkSalesInvoice, r.withOrders(r.withContacts(linkCustomer, r.salesInvoice)))
+	case mbimport.StepExternalSalesInvoices:
+		return r.synced(ctx, "external_sales_invoices", linkExternalSale, r.withOrders(r.withContacts(linkCustomer, r.externalSale)))
+	case mbimport.StepPurchaseInvoices:
+		return r.synced(ctx, "documents/purchase_invoices", linkPurchase,
+			r.withContacts(linkSupplier, r.purchase("purchase_invoice", "documents/purchase_invoices")))
+	case mbimport.StepReceipts:
+		return r.synced(ctx, "documents/receipts", linkPurchase, r.withContacts(linkSupplier, r.purchase("receipt", "documents/receipts")))
+	case mbimport.StepContacts:
+		return r.synced(ctx, "contacts", "", stepOne{one: r.contact})
+	case mbimport.StepFinancialAccounts:
+		return r.listed(ctx, "financial_accounts", linkFinancial, r.financialAccount)
+	case mbimport.StepFinancialMutations:
+		return r.synced(ctx, "financial_mutations", linkMutation, stepOne{one: r.mutation})
+	case mbimport.StepAssets:
+		return r.listed(ctx, "assets", linkAsset, r.asset)
+	case mbimport.StepOriginals:
+		return r.originals(ctx)
+	}
+	return nil
+}
+
+// ensureChart sets up the chart of a shop that has none: Moneybird's
+// ledger accounts then come in as its accounts, linked to the role
+// accounts where they are the same.
+func (r *run) ensureChart(ctx context.Context) error {
+	created, err := r.s.d.Targets.SetUpChart(ctx)
+	if err != nil || !created {
+		return err
+	}
+	r.chart, _, err = r.s.d.Targets.Chart(ctx)
+	return err
+}
+
+// load reads the shop's chart and VAT codes, which steps map to.
+func (r *run) load(ctx context.Context) error {
+	var err error
+	if r.chart, _, err = r.s.d.Targets.Chart(ctx); err != nil {
+		return err
+	}
+	r.codes, r.home, err = r.s.d.Targets.VATCodes(ctx)
+	return err
+}
+
+// importOne takes one record in and returns what it became; "" when it is
+// skipped on purpose (a draft invoice).
+type importOne func(ctx context.Context, raw json.RawMessage) (string, error)
+
+// stepOne is how a synced step takes in its records: before is called
+// with each batch first (nil for none).
+type stepOne struct {
+	before func(ctx context.Context, raws []json.RawMessage) error
+	one    importOne
+}
+
+// withContacts reads, before each batch of documents, the contacts they
+// name that are neither written into them nor taken in yet: one request
+// for up to a batch of them, rather than one per document.
+func (r *run) withContacts(kind string, one importOne) stepOne {
+	return stepOne{one: one, before: func(ctx context.Context, raws []json.RawMessage) error {
+		var want []mbimport.ID
+		seen := map[mbimport.ID]bool{}
+		for _, raw := range raws {
+			var d struct {
+				ContactID *mbimport.ID      `json:"contact_id"`
+				Contact   *mbimport.Contact `json:"contact"`
+			}
+			if err := json.Unmarshal(raw, &d); err != nil {
+				continue
+			}
+			id := mbimport.Ref(d.ContactID)
+			if id == "" || seen[id] {
+				continue
+			}
+			seen[id] = true
+			if d.Contact != nil && d.Contact.ID == id {
+				r.keepContact(*d.Contact)
+				continue
+			}
+			if _, ok := r.contacts[id]; ok {
+				continue
+			}
+			if _, ok, err := r.target(ctx, kind, id); err != nil {
+				return err
+			} else if !ok {
+				want = append(want, id)
+			}
+		}
+		if len(want) == 0 {
+			return nil
+		}
+		got, err := r.reader.FetchByIDs(ctx, r.admin(), "contacts", want)
+		if err != nil {
+			return err
+		}
+		for _, raw := range got {
+			var c mbimport.Contact
+			if err := json.Unmarshal(raw, &c); err == nil && c.ID != "" {
+				r.keepContact(c)
+			}
+		}
+		return nil
+	}}
+}
+
+// withOrders reads, before each batch of invoices, the shop's orders their
+// references name: one query for the batch, rather than one per invoice.
+func (r *run) withOrders(s stepOne) stepOne {
+	return stepOne{one: s.one, before: func(ctx context.Context, raws []json.RawMessage) error {
+		var keys []string
+		for _, raw := range raws {
+			var d struct {
+				Reference *string `json:"reference"`
+			}
+			if err := json.Unmarshal(raw, &d); err != nil {
+				continue
+			}
+			if k, ok := invoices.OrderKeyOf(mbimport.Text(d.Reference)); ok {
+				if _, known := r.orders[k]; !known && !slices.Contains(keys, k) {
+					keys = append(keys, k)
+				}
+			}
+		}
+		if len(keys) > 0 {
+			found, err := r.s.d.Targets.OrdersByKeys(ctx, keys)
+			if err != nil {
+				return err
+			}
+			if r.orders == nil {
+				r.orders = map[string]OrderMatch{}
+			}
+			for k, m := range found {
+				r.orders[k] = m
+			}
+		}
+		if s.before != nil {
+			return s.before(ctx, raws)
+		}
+		return nil
+	}}
+}
+
+// orderOf is the shop's order an invoice's reference names (nil for none),
+// or the invoice that order has already: the invoice is then linked to it
+// and not booked again. A number several orders have links none; both are
+// noted.
+func (r *run) orderOf(ctx context.Context, step string, source mbimport.ID, reference string) (*string, string, error) {
+	key, ok := invoices.OrderKeyOf(reference)
+	if !ok {
+		return nil, "", nil
+	}
+	m, ok := r.orders[key]
+	switch {
+	case !ok:
+		return nil, "", nil
+	case m.Several:
+		return nil, "", r.note(ctx, step, source, fmt.Sprintf("several orders here have the number %q; recorded without linking it to one", key))
+	case m.InvoiceID != "":
+		return nil, m.InvoiceID, r.note(ctx, step, source, fmt.Sprintf("order %q is invoiced here already; linked to that invoice, not booked again", key))
+	}
+	return &m.OrderID, "", nil
+}
+
+// invoiced marks an order invoiced by an invoice just taken in, so a second
+// invoice in Moneybird for it is linked, not booked again.
+func (r *run) invoiced(reference, invoiceID string, order *string) {
+	if order == nil {
+		return
+	}
+	if key, ok := invoices.OrderKeyOf(reference); ok {
+		r.orders[key] = OrderMatch{OrderID: *order, InvoiceID: invoiceID}
+	}
+}
+
+func (r *run) keepContact(c mbimport.Contact) {
+	if r.contacts == nil {
+		r.contacts = map[mbimport.ID]mbimport.Contact{}
+	}
+	r.contacts[c.ID] = c
+}
+
+func idOf(raw json.RawMessage) mbimport.ID {
+	var v struct {
+		ID mbimport.ID `json:"id"`
+	}
+	_ = json.Unmarshal(raw, &v)
+	return v.ID
+}
+
+// recordError tells a record Moneybird has but the shop refuses (a
+// checked rule, an amount that cannot be read) from a failure of the run.
+func recordError(err error) bool {
+	var coded *errs.Coded
+	return errors.As(err, &coded) && !errors.Is(err, mbimport.ErrTokenRejected)
+}
+
+// take imports raws one by one. A record the shop refuses is kept as a
+// problem and counted as failed; any other error ends the run.
+func (r *run) take(ctx context.Context, kind string, raws []json.RawMessage, one importOne) error {
+	p := r.job.Current()
+	for _, raw := range raws {
+		id := idOf(raw)
+		target, err := one(ctx, raw)
+		switch {
+		case err != nil && recordError(err):
+			p.Failed++
+			if err := r.problem(ctx, p.Kind, id, err.Error()); err != nil {
+				return err
+			}
+			continue
+		case err != nil:
+			return err
+		}
+		if target != "" && kind != "" {
+			if err := r.link(ctx, kind, id, target); err != nil {
+				return err
+			}
+		}
+		p.Done++
+	}
+	return nil
+}
+
+// listed imports a list Moneybird pages through.
+func (r *run) listed(ctx context.Context, path, kind string, one importOne) error {
+	raws, err := r.reader.List(ctx, r.admin(), path)
+	if err != nil {
+		return err
+	}
+	p := r.job.Current()
+	p.Total, p.Done, p.Failed = len(raws), 0, 0
+	var todo []json.RawMessage
+	for _, raw := range raws {
+		if _, ok, err := r.target(ctx, kind, idOf(raw)); err != nil {
+			return err
+		} else if ok {
+			p.Done++
+			continue
+		}
+		todo = append(todo, raw)
+	}
+	for start := 0; start < len(todo); start += batch {
+		if err := r.take(ctx, kind, todo[start:min(start+batch, len(todo))], one); err != nil {
+			return err
+		}
+		if err := r.checkpoint(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// synced imports a kind through Moneybird's synchronization: every id
+// first, then the records not taken in yet, a batch at a time. With kind
+// "" (contacts) one decides itself what is new.
+func (r *run) synced(ctx context.Context, path, kind string, s stepOne) error {
+	versions, err := r.reader.SyncIDs(ctx, r.admin(), path)
+	if err != nil {
+		return err
+	}
+	p := r.job.Current()
+	p.Total, p.Done, p.Failed = len(versions), 0, 0
+	var todo []mbimport.ID
+	for _, v := range versions {
+		if _, ok, err := r.target(ctx, kind, v.ID); err != nil {
+			return err
+		} else if ok && kind != "" {
+			p.Done++
+			continue
+		}
+		todo = append(todo, v.ID)
+	}
+	if err := r.checkpoint(ctx); err != nil {
+		return err
+	}
+	for start := 0; start < len(todo); start += batch {
+		raws, err := r.reader.FetchByIDs(ctx, r.admin(), path, todo[start:min(start+batch, len(todo))])
+		if err != nil {
+			return err
+		}
+		if s.before != nil {
+			if err := s.before(ctx, raws); err != nil {
+				return err
+			}
+		}
+		if err := r.take(ctx, kind, raws, s.one); err != nil {
+			return err
+		}
+		if err := r.checkpoint(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *run) ledgerAccount(ctx context.Context, raw json.RawMessage) (string, error) {
+	var a mbimport.LedgerAccount
+	if err := json.Unmarshal(raw, &a); err != nil {
+		return "", errNotReadable
+	}
+	if id, ok := mbimport.MatchAccount(r.chart, a); ok {
+		return id, nil
+	}
+	t, ok := mbimport.LedgerType(a.AccountType)
+	if !ok {
+		// A bank account's own ledger account: the financial account step
+		// gives the bank account one.
+		return "", nil
+	}
+	acc := mbimport.NewAccount(r.chart, a, t)
+	id, err := r.s.d.Targets.AddAccount(ctx, acc)
+	if err != nil {
+		return "", err
+	}
+	acc.ID = id
+	r.chart = append(r.chart, acc)
+	return id, nil
+}
+
+var (
+	errNotReadable   = errs.New("MONEYBIRD_IMPORT_NOT_READABLE", "the record could not be read")
+	errNoVATCode     = errs.New("MONEYBIRD_IMPORT_NO_VAT_CODE", "the shop has no VAT code with this rate; add one and resume")
+	errNoAssetLedger = errs.New("MONEYBIRD_IMPORT_NO_ASSET_ACCOUNT", "the asset's ledger account did not come in")
+	errNoPlan        = errs.New("MONEYBIRD_IMPORT_NO_DEPRECIATION_PLAN", "the asset has no depreciation plan; add it by hand")
+)
+
+func (r *run) taxRate(ctx context.Context, raw json.RawMessage) (string, error) {
+	var t mbimport.TaxRate
+	if err := json.Unmarshal(raw, &t); err != nil {
+		return "", errNotReadable
+	}
+	id, ambiguous, ok := mbimport.MatchVATCode(r.codes, t, r.home)
+	if !ok {
+		return r.addVATCode(ctx, t)
+	}
+	if ambiguous {
+		for _, c := range r.codes {
+			if c.ID == id {
+				msg := fmt.Sprintf("several VAT codes fit %s; %q was taken, check its lines", mbimport.DescribeRate(t), c.Name)
+				if err := r.problem(ctx, mbimport.StepTaxRates, t.ID, msg); err != nil {
+					return "", err
+				}
+			}
+		}
+	}
+	return id, nil
+}
+
+// addVATCode adds the code a Moneybird rate needs and the shop lacks, and
+// notes it for the owner.
+func (r *run) addVATCode(ctx context.Context, t mbimport.TaxRate) (string, error) {
+	code, ok := mbimport.MissingCode(t, r.home)
+	if !ok {
+		return "", errs.New(errNoVATCode.Code(), fmt.Sprintf("the shop has no VAT code for %s and it could not be added; add one and resume", mbimport.DescribeRate(t)))
+	}
+	id, err := r.s.d.Targets.AddVATCode(ctx, code)
+	if err != nil {
+		return "", err
+	}
+	code.ID = id
+	r.codes = append(r.codes, code)
+	return id, r.note(ctx, mbimport.StepTaxRates, t.ID, "created VAT code "+mbimport.DescribeRate(t))
+}
+
+// accountOfKind is the mapped account when it is one of the types a line
+// may book to (revenue on sales, costs on purchases); nil takes the
+// document's default.
+func (r *run) accountOfKind(ctx context.Context, source *mbimport.ID, types ...ledger.Type) (*string, error) {
+	id, ok, err := r.target(ctx, linkLedgerAccount, mbimport.Ref(source))
+	if err != nil || !ok {
+		return nil, err
+	}
+	for _, a := range r.chart {
+		if a.ID == id {
+			for _, t := range types {
+				if a.Type == t {
+					return &id, nil
+				}
+			}
+		}
+	}
+	return nil, nil
+}
+
+func (r *run) lines(ctx context.Context, details []mbimport.Detail, types ...ledger.Type) ([]Line, error) {
+	var out []Line
+	for _, d := range details {
+		qty, err := mbimport.Milli(d.AmountDecimal)
+		if err != nil {
+			return nil, err
+		}
+		price, err := mbimport.Minor(d.Price)
+		if err != nil {
+			return nil, err
+		}
+		l := Line{Description: mbimport.Text(d.Description), QuantityMilli: qty, UnitPriceMinor: price}
+		if l.Description == "" {
+			l.Description = "-"
+		}
+		if code, ok, err := r.target(ctx, linkTaxRate, mbimport.Ref(d.TaxRateID)); err != nil {
+			return nil, err
+		} else if ok {
+			l.VATCodeID = &code
+		}
+		if l.LedgerAccountID, err = r.accountOfKind(ctx, d.LedgerAccountID, types...); err != nil {
+			return nil, err
+		}
+		out = append(out, l)
+	}
+	return out, nil
+}
+
+// party is the customer or supplier a contact is here, made when needed.
+func (r *run) party(ctx context.Context, contact mbimport.ID, kind string) (*string, error) {
+	if contact == "" {
+		return nil, nil
+	}
+	if id, ok, err := r.target(ctx, kind, contact); err != nil {
+		return nil, err
+	} else if ok {
+		return &id, nil
+	}
+	c, ok := r.contacts[contact]
+	if !ok {
+		raw, err := r.reader.Get(ctx, r.admin(), "contacts/"+string(contact))
+		if err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(raw, &c); err != nil {
+			return nil, errNotReadable
+		}
+	}
+	id, err := r.partyOf(ctx, contact, mbimport.PartyOf(c), kind)
+	if err != nil {
+		return nil, err
+	}
+	return &id, nil
+}
+
+// partyOf takes a contact in as a customer or supplier and links it: merged
+// into the record here with the same VAT, KVK, email or phone, held for
+// review when only the company name is the same, else added.
+func (r *run) partyOf(ctx context.Context, source mbimport.ID, p mbimport.Party, kind string) (string, error) {
+	held, err := r.held(ctx, kind, source)
+	if err != nil {
+		return "", err
+	}
+	if held != nil {
+		if held.Pending() {
+			return "", mbimport.ErrNeedsReview
+		}
+		return carryOut(ctx, r.s.d.Targets, r.s.d.Store, r.in, r.admin(), *held)
+	}
+	known := r.s.d.Targets.Customers
+	if kind == linkSupplier {
+		known = r.s.d.Targets.Suppliers
+	}
+	list, err := known(ctx)
+	if err != nil {
+		return "", err
+	}
+	m, ok := p.Match(list)
+	switch {
+	case ok && m.By.Automatic():
+		if err := merge(ctx, r.s.d.Targets, kind, m.ID, p); err != nil {
+			return "", err
+		}
+		return m.ID, r.linkParty(ctx, kind, source, m.ID, true)
+	case ok:
+		rv := mbimport.NewReview(kind, source, m.ID, p, r.s.d.Now().UTC())
+		if err := r.in(ctx, func(ctx context.Context) error { return r.s.d.Store.AddReview(ctx, r.admin(), rv) }); err != nil {
+			return "", err
+		}
+		return "", mbimport.ErrNeedsReview
+	}
+	id, err := create(ctx, r.s.d.Targets, kind, p)
+	if err != nil {
+		return "", err
+	}
+	return id, r.linkParty(ctx, kind, source, id, false)
+}
+
+// held is the contact's review as kind; nil when none.
+func (r *run) held(ctx context.Context, kind string, source mbimport.ID) (*mbimport.Review, error) {
+	var out *mbimport.Review
+	err := r.in(ctx, func(ctx context.Context) error {
+		rv, err := r.s.d.Store.Review(ctx, r.admin(), kind, source)
+		switch {
+		case err == nil:
+			out = rv
+		case !errors.Is(err, mbimport.ErrNotFound):
+			return err
+		}
+		return nil
+	})
+	return out, err
+}
+
+func merge(ctx context.Context, t Targets, kind, id string, p mbimport.Party) error {
+	if kind == linkSupplier {
+		return t.MergeSupplier(ctx, id, p)
+	}
+	return t.MergeCustomer(ctx, id, p)
+}
+
+func create(ctx context.Context, t Targets, kind string, p mbimport.Party) (string, error) {
+	if kind == linkSupplier {
+		return t.CreateSupplier(ctx, p)
+	}
+	return t.CreateCustomer(ctx, p)
+}
+
+// carryOut takes a decided contact in as the owner chose, and links it.
+func carryOut(ctx context.Context, t Targets, store mbimport.Store, in func(context.Context, func(context.Context) error) error,
+	admin string, rv mbimport.Review) (string, error) {
+	id, merged := rv.CandidateID, rv.Decision == mbimport.DecideMerge
+	var err error
+	if merged {
+		err = merge(ctx, t, rv.Kind, id, rv.Party)
+	} else {
+		id, err = create(ctx, t, rv.Kind, rv.Party)
+	}
+	if err != nil {
+		return "", err
+	}
+	return id, in(ctx, func(ctx context.Context) error {
+		return store.SaveLink(ctx, admin, mbimport.Link{Kind: rv.Kind, SourceID: rv.SourceID, TargetID: id, Merged: merged})
+	})
+}
+
+func optDate(s *string) (*time.Time, error) {
+	if mbimport.Text(s) == "" {
+		return nil, nil
+	}
+	d, err := mbimport.Date(*s)
+	return &d, err
+}
+
+func currency(s *string) string {
+	if c := strings.ToUpper(mbimport.Text(s)); c != "" {
+		return c
+	}
+	return "EUR"
+}
+
+func (r *run) salesInvoice(ctx context.Context, raw json.RawMessage) (string, error) {
+	var inv mbimport.SalesInvoice
+	if err := json.Unmarshal(raw, &inv); err != nil {
+		return "", errNotReadable
+	}
+	if !inv.Sent() {
+		return "", nil
+	}
+	date, err := mbimport.Date(mbimport.Text(inv.InvoiceDate))
+	if err != nil {
+		return "", err
+	}
+	due, err := optDate(inv.DueDate)
+	if err != nil {
+		return "", err
+	}
+	customer, err := r.party(ctx, mbimport.Ref(inv.ContactID), linkCustomer)
+	if err != nil {
+		return "", err
+	}
+	lines, err := r.lines(ctx, inv.Details, ledger.Revenue)
+	if err != nil {
+		return "", err
+	}
+	in := SalesInvoice{CustomerID: customer, Number: mbimport.Text(inv.InvoiceID), Date: date, DueDate: due,
+		Reference: mbimport.Text(inv.Reference), Currency: currency(inv.Currency), Lines: lines,
+		PricesIncludeTax: inv.PricesAreInclTax != nil && *inv.PricesAreInclTax}
+	order, existing, err := r.orderOf(ctx, mbimport.StepSalesInvoices, inv.ID, in.Reference)
+	if err != nil {
+		return "", err
+	}
+	if existing != "" {
+		// Its PDF stays out too: the invoice here is the shop's own.
+		return existing, r.link(ctx, linkOriginal, inv.ID, existing)
+	}
+	in.SalesOrderID = order
+	if in.FXRateMicros, err = r.bookedRate(ctx, in.Currency, inv.Total, inv.TotalBase); err != nil {
+		return "", err
+	}
+	// The PDF comes in at the end (StepOriginals): one request per
+	// invoice would hold the books up for hours.
+	id, err := r.s.d.Targets.RecordSalesInvoice(ctx, in)
+	if err != nil {
+		return "", err
+	}
+	r.invoiced(in.Reference, id, order)
+	return id, r.salePayments(ctx, mbimport.StepSalesInvoices, inv.ID, in.Currency, id, inv.Payments)
+}
+
+// salePayments records the payments Moneybird has on a sales invoice taken
+// in; one that is refused is a problem, the invoice stays.
+func (r *run) salePayments(ctx context.Context, step string, source mbimport.ID, cur, invoiceID string, payments []mbimport.Payment) error {
+	for _, p := range payments {
+		if p.Price.IsZero() {
+			// Moneybird's mark on a 0.00 invoice; one here is paid as is.
+			continue
+		}
+		pay, err := payment(p)
+		if err == nil {
+			err = r.keepPaymentRate(ctx, cur, p, pay.Date)
+		}
+		if err == nil {
+			err = r.s.d.Targets.RecordInvoicePayment(ctx, invoiceID, pay)
+		}
+		if err != nil {
+			if !recordError(err) {
+				return err
+			}
+			if err := r.problem(ctx, step, source, "a payment did not come in: "+err.Error()); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// externalSale takes in a sale invoiced elsewhere (a till, a webshop) as an
+// invoice recorded from elsewhere, numbered by its reference there.
+func (r *run) externalSale(ctx context.Context, raw json.RawMessage) (string, error) {
+	const step = mbimport.StepExternalSalesInvoices
+	var e mbimport.ExternalSalesInvoice
+	if err := json.Unmarshal(raw, &e); err != nil {
+		return "", errNotReadable
+	}
+	if !e.Booked() {
+		return "", r.note(ctx, step, e.ID, fmt.Sprintf("not finished in Moneybird (%s), so not in its books: left out", e.State))
+	}
+	date, err := mbimport.Date(mbimport.Text(e.Date))
+	if err != nil {
+		return "", err
+	}
+	due, err := optDate(e.DueDate)
+	if err != nil {
+		return "", err
+	}
+	if due != nil && due.Before(date) {
+		due = nil
+	}
+	ref := mbimport.Text(e.Reference)
+	order, existing, err := r.orderOf(ctx, step, e.ID, ref)
+	if err != nil || existing != "" {
+		return existing, err
+	}
+	customer, err := r.party(ctx, mbimport.Ref(e.ContactID), linkCustomer)
+	if err != nil {
+		return "", err
+	}
+	lines, err := r.lines(ctx, e.Details, ledger.Revenue)
+	if err != nil {
+		return "", err
+	}
+	number := ref
+	if number == "" {
+		number = string(e.ID)
+	}
+	in := SalesInvoice{CustomerID: customer, Number: number, Date: date, DueDate: due, Reference: ref, Currency: currency(e.Currency),
+		Lines: lines, PricesIncludeTax: e.PricesAreInclTax != nil && *e.PricesAreInclTax, SalesOrderID: order}
+	if in.FXRateMicros, err = r.bookedRate(ctx, in.Currency, e.Total, e.TotalBase); err != nil {
+		return "", err
+	}
+	if in.Original, err = r.externalOriginal(ctx, e); err != nil {
+		return "", err
+	}
+	id, err := r.s.d.Targets.RecordSalesInvoice(ctx, in)
+	if errors.Is(err, invoices.ErrExternalNumberTaken) {
+		// Two sales with one reference (a till that sent it twice): both
+		// are in Moneybird's books, so both come in, told apart by id.
+		in.Number = fmt.Sprintf("%s (%s)", number, e.ID)
+		if id, err = r.s.d.Targets.RecordSalesInvoice(ctx, in); err == nil {
+			err = r.note(ctx, step, e.ID, fmt.Sprintf("another invoice has the number %q; this one is %q", number, in.Number))
+		}
+	}
+	if err != nil {
+		return "", err
+	}
+	r.invoiced(ref, id, order)
+	return id, r.salePayments(ctx, step, e.ID, in.Currency, id, e.Payments)
+}
+
+// externalOriginal is the file kept with a sale invoiced elsewhere, as its
+// original; nil for none. A file the shop can't keep, or more than one, is
+// noted.
+func (r *run) externalOriginal(ctx context.Context, e mbimport.ExternalSalesInvoice) (*File, error) {
+	const step = mbimport.StepExternalSalesInvoices
+	var files []File
+	for _, a := range e.Attachments {
+		data, _, err := r.reader.Download(ctx, r.admin(), "external_sales_invoices/"+string(e.ID)+"/attachments/"+string(a.ID)+"/download")
+		if errors.Is(err, mbimport.ErrNotInMoneybird) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		got, kind, err := r.s.d.Targets.Unpack(a.Filename, a.ContentType, data)
+		if err != nil {
+			if err := r.problem(ctx, step, e.ID, fmt.Sprintf("file %q (%s) not taken: %s", a.Filename, kind, err.Error())); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		files = appendNew(files, got)
+	}
+	if len(files) == 0 {
+		return nil, nil
+	}
+	if len(files) > 1 {
+		if err := r.note(ctx, step, e.ID, fmt.Sprintf("%d files in Moneybird; the first is kept as the original", len(files))); err != nil {
+			return nil, err
+		}
+	}
+	return &files[0], nil
+}
+
+func payment(p mbimport.Payment) (Payment, error) {
+	d, err := mbimport.Date(p.PaymentDate)
+	if err != nil {
+		return Payment{}, err
+	}
+	amount, err := mbimport.Minor(p.Price)
+	return Payment{Date: d, AmountMinor: amount}, err
+}
+
+func (r *run) purchase(kind, path string) importOne {
+	return func(ctx context.Context, raw json.RawMessage) (string, error) {
+		var doc mbimport.PurchaseDocument
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			return "", errNotReadable
+		}
+		date, err := mbimport.Date(mbimport.Text(doc.Date))
+		if err != nil {
+			return "", err
+		}
+		due, err := optDate(doc.DueDate)
+		if err != nil {
+			return "", err
+		}
+		supplier, err := r.party(ctx, mbimport.Ref(doc.ContactID), linkSupplier)
+		if err != nil {
+			return "", err
+		}
+		lines, err := r.lines(ctx, doc.Details, ledger.Expenses, ledger.CostOfSales)
+		if err != nil {
+			return "", err
+		}
+		// Not processed in Moneybird yet ("new"), so not in its books: it
+		// comes in to book here by hand.
+		in := Purchase{Kind: kind, SupplierID: supplier, Reference: mbimport.Text(doc.Reference), Date: date, DueDate: due,
+			Currency: currency(doc.Currency), Lines: lines, PricesIncludeTax: doc.PricesAreInclTax != nil && *doc.PricesAreInclTax,
+			Unbooked: doc.State == "new"}
+		if in.FXRateMicros, err = r.bookedRate(ctx, in.Currency, doc.Total, doc.TotalBase); err != nil {
+			return "", err
+		}
+		for _, a := range doc.Attachments {
+			data, _, err := r.reader.Download(ctx, r.admin(), path+"/"+string(doc.ID)+"/attachments/"+string(a.ID)+"/download")
+			if errors.Is(err, mbimport.ErrNotInMoneybird) {
+				continue
+			}
+			if err != nil {
+				return "", err
+			}
+			// A file the shop can't keep stays out; the document still
+			// comes in, and the problem names the file.
+			files, kind, err := r.s.d.Targets.Unpack(a.Filename, a.ContentType, data)
+			if err != nil {
+				msg := fmt.Sprintf("file %q (%s) not taken: %s", a.Filename, kind, err.Error())
+				if err := r.problem(ctx, r.job.Current().Kind, doc.ID, msg); err != nil {
+					return "", err
+				}
+				continue
+			}
+			in.Files = appendNew(in.Files, files)
+		}
+		id, err := r.s.d.Targets.RecordPurchase(ctx, in)
+		if err != nil {
+			return "", err
+		}
+		if in.Unbooked {
+			msg := "not processed in Moneybird yet, so not in its books: it came in unbooked; check it and book it here"
+			if hasPayment(doc.Payments) {
+				msg += "; its payments did not come in"
+			}
+			return id, r.note(ctx, r.job.Current().Kind, doc.ID, msg)
+		}
+		for _, p := range doc.Payments {
+			if p.Price.IsZero() {
+				continue
+			}
+			pay, err := payment(p)
+			if err == nil {
+				err = r.keepPaymentRate(ctx, in.Currency, p, pay.Date)
+			}
+			if err == nil {
+				err = r.s.d.Targets.RecordPurchasePayment(ctx, id, pay)
+			}
+			if err != nil {
+				if !recordError(err) {
+					return "", err
+				}
+				if err := r.problem(ctx, r.job.Current().Kind, doc.ID, "a payment did not come in: "+err.Error()); err != nil {
+					return "", err
+				}
+			}
+		}
+		return id, nil
+	}
+}
+
+// originalsBatch is how many PDFs a run takes in before it saves its
+// progress.
+const originalsBatch = 20
+
+// originals takes in the PDF of every sales invoice taken in, one request
+// each; an invoice Moneybird has no PDF for is passed over.
+func (r *run) originals(ctx context.Context) error {
+	var links, done []mbimport.Link
+	if err := r.in(ctx, func(ctx context.Context) error {
+		var err error
+		if links, err = r.s.d.Store.Links(ctx, r.admin(), linkSalesInvoice); err != nil {
+			return err
+		}
+		done, err = r.s.d.Store.Links(ctx, r.admin(), linkOriginal)
+		return err
+	}); err != nil {
+		return err
+	}
+	have := map[mbimport.ID]bool{}
+	for _, l := range done {
+		have[l.SourceID] = true
+	}
+	p := r.job.Current()
+	p.Total, p.Done, p.Failed = len(links), 0, 0
+	var todo []mbimport.Link
+	for _, l := range links {
+		if have[l.SourceID] {
+			p.Done++
+			continue
+		}
+		todo = append(todo, l)
+	}
+	for i, l := range todo {
+		pdf, _, err := r.reader.Download(ctx, r.admin(), "sales_invoices/"+string(l.SourceID)+"/download_pdf")
+		switch {
+		case errors.Is(err, mbimport.ErrNotInMoneybird):
+		case err != nil:
+			return err
+		default:
+			if err := r.s.d.Targets.AttachInvoiceOriginal(ctx, l.TargetID, pdf); err != nil {
+				if !recordError(err) {
+					return err
+				}
+				p.Failed++
+				if err := r.problem(ctx, mbimport.StepOriginals, l.SourceID, "the PDF did not come in: "+err.Error()); err != nil {
+					return err
+				}
+				continue
+			}
+		}
+		if err := r.link(ctx, linkOriginal, l.SourceID, l.TargetID); err != nil {
+			return err
+		}
+		p.Done++
+		if (i+1)%originalsBatch == 0 {
+			if err := r.checkpoint(ctx); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// contact takes in, as a customer, a contact no document named.
+func (r *run) contact(ctx context.Context, raw json.RawMessage) (string, error) {
+	var c mbimport.Contact
+	if err := json.Unmarshal(raw, &c); err != nil {
+		return "", errNotReadable
+	}
+	for _, kind := range []string{linkCustomer, linkSupplier} {
+		if _, ok, err := r.target(ctx, kind, c.ID); err != nil || ok {
+			return "", err
+		}
+	}
+	// Held as a supplier: the owner's decision takes it in.
+	if rv, err := r.held(ctx, linkSupplier, c.ID); err != nil || rv != nil {
+		return "", err
+	}
+	_, err := r.partyOf(ctx, c.ID, mbimport.PartyOf(c), linkCustomer)
+	return "", err
+}
+
+func (r *run) financialAccount(ctx context.Context, raw json.RawMessage) (string, error) {
+	var a mbimport.FinancialAccount
+	if err := json.Unmarshal(raw, &a); err != nil {
+		return "", errNotReadable
+	}
+	if a.Type != "FinancialAccount::BankAccount" && a.Type != "BankAccount" {
+		// Cash, payment provider and credit card accounts: their
+		// transactions come in as a bank account's would not, so they
+		// are left out.
+		return "", nil
+	}
+	name := mbimport.Text(a.Name)
+	if name == "" {
+		name = mbimport.Text(a.Identifier)
+	}
+	return r.s.d.Targets.FinancialAccount(ctx, FinancialAccount{Name: name, IBAN: strings.ReplaceAll(mbimport.Text(a.Identifier), " ", ""),
+		Currency: currency(a.Currency)})
+}
+
+func (r *run) mutation(ctx context.Context, raw json.RawMessage) (string, error) {
+	var m mbimport.FinancialMutation
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return "", errNotReadable
+	}
+	account, ok, err := r.target(ctx, linkFinancial, m.FinancialAccountID)
+	if err != nil || !ok {
+		// Not a bank account here.
+		return "", err
+	}
+	date, err := mbimport.Date(m.Date)
+	if err != nil {
+		return "", err
+	}
+	amount, err := mbimport.Minor(m.Amount)
+	if err != nil {
+		return "", err
+	}
+	return r.s.d.Targets.RecordTransaction(ctx, account, Transaction{Date: date, AmountMinor: amount,
+		CounterpartyName: mbimport.Text(m.ContraAccountName), CounterpartyIBAN: strings.ReplaceAll(mbimport.Text(m.ContraAccountNumber), " ", ""),
+		Description: mbimport.Text(m.Message)})
+}
+
+func (r *run) asset(ctx context.Context, raw json.RawMessage) (string, error) {
+	var a mbimport.Asset
+	if err := json.Unmarshal(raw, &a); err != nil {
+		return "", errNotReadable
+	}
+	account, ok, err := r.target(ctx, linkLedgerAccount, mbimport.Ref(a.LedgerAccountID))
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		return "", errNoAssetLedger
+	}
+	if a.Plan == nil || !a.Plan.Active {
+		return "", errNoPlan
+	}
+	date, err := mbimport.Date(a.PurchaseDate)
+	if err != nil {
+		return "", err
+	}
+	cost, err := mbimport.Minor(a.PurchaseValue)
+	if err != nil {
+		return "", err
+	}
+	residual, err := mbimport.Minor(a.Plan.ResidualValue)
+	if err != nil {
+		return "", err
+	}
+	// Years as Moneybird writes them ("5.0"), in months.
+	months, err := mbimport.Milli(a.Plan.LifespanInYears)
+	if err != nil {
+		return "", err
+	}
+	id, err := r.s.d.Targets.CreateAsset(ctx, Asset{Name: a.Name, AssetAccountID: account, PurchaseDate: date, CostMinor: cost,
+		ResidualMinor: residual, LifeMonths: int(months * 12 / 1000)})
+	if err != nil {
+		return "", err
+	}
+	if a.Disposed() {
+		if err := r.problem(ctx, mbimport.StepAssets, a.ID, "the asset is sold or scrapped in Moneybird; record its disposal by hand"); err != nil {
+			return "", err
+		}
+	}
+	return id, nil
+}
+
+// hasPayment says whether any payment has an amount.
+func hasPayment(ps []mbimport.Payment) bool {
+	for _, p := range ps {
+		if !p.Price.IsZero() {
+			return true
+		}
+	}
+	return false
+}
+
+// appendNew adds the files not there yet: a mail Moneybird kept carries
+// the invoice it also has on its own.
+func appendNew(have, files []File) []File {
+	for _, f := range files {
+		if !slices.ContainsFunc(have, func(h File) bool { return bytes.Equal(h.Data, f.Data) }) {
+			have = append(have, f)
+		}
+	}
+	return have
+}

@@ -133,7 +133,7 @@ func toGenBatch(b invDomain.CloseToExpiryBatch, today time.Time) genstockexpiry.
 		source := genstockexpiry.CloseToExpiryBatchUnitCostSource(b.UnitCostSource)
 		out.UnitCostMinorUnits, out.UnitCostSource = &cost, &source
 	}
-	out.TaxClassId = b.TaxClassID
+	out.VatCodeId = b.VATCodeID
 	out.WeightPool = b.WeightPool
 	if b.Clearance != nil {
 		out.ClearancePromotion = &genstockexpiry.ClearancePromotion{Id: b.Clearance.PromotionID, Name: b.Clearance.PromotionName}

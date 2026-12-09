@@ -105,7 +105,7 @@ func newEvalUseCase(t *testing.T, d evalDeps) *appmc.EvaluateAutomationRulesUseC
 		d.customers = &fakeCustomerRepo{}
 	}
 	if d.profile == nil {
-		d.profile = &settingsDomain.CompanyProfile{TradingName: "Cantinho"}
+		d.profile = &settingsDomain.CompanyProfile{TradingName: "Example Shop"}
 	}
 	if d.settings == nil {
 		d.settings = &settingsDomain.TenantSettings{}

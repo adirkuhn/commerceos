@@ -17,7 +17,58 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/gin-gonic/gin"
 	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for ExchangeRateSource.
+const (
+	Ecb    ExchangeRateSource = "ecb"
+	Manual ExchangeRateSource = "manual"
+)
+
+// Valid indicates whether the value is a known member of the ExchangeRateSource enum.
+func (e ExchangeRateSource) Valid() bool {
+	switch e {
+	case Ecb:
+		return true
+	case Manual:
+		return true
+	default:
+		return false
+	}
+}
+
+// CurrentExchangeRates defines model for CurrentExchangeRates.
+type CurrentExchangeRates struct {
+	BaseCurrency string             `json:"base_currency"`
+	Date         openapi_types.Date `json:"date"`
+	Rates        []ExchangeRate     `json:"rates"`
+}
+
+// CurrentExchangeRatesResponse defines model for CurrentExchangeRatesResponse.
+type CurrentExchangeRatesResponse struct {
+	Data  *CurrentExchangeRates `json:"data,omitempty"`
+	Error interface{}           `json:"error,omitempty"`
+}
+
+// EcbFetch defines model for EcbFetch.
+type EcbFetch struct {
+	Days   int                 `json:"days"`
+	Rates  int                 `json:"rates"`
+	ToDate *openapi_types.Date `json:"to_date"`
+}
+
+// EcbFetchResponse defines model for EcbFetchResponse.
+type EcbFetchResponse struct {
+	Data  *EcbFetch   `json:"data,omitempty"`
+	Error interface{} `json:"error,omitempty"`
+}
+
+// EmptyResponse defines model for EmptyResponse.
+type EmptyResponse struct {
+	Data  interface{} `json:"data,omitempty"`
+	Error interface{} `json:"error,omitempty"`
+}
 
 // ErrorResponse defines model for ErrorResponse.
 type ErrorResponse struct {
@@ -30,12 +81,18 @@ type ErrorResponse struct {
 
 // ExchangeRate defines model for ExchangeRate.
 type ExchangeRate struct {
-	CurrencyCode string `json:"currency_code"`
+	BaseCurrency string             `json:"base_currency"`
+	CurrencyCode string             `json:"currency_code"`
+	RateDate     openapi_types.Date `json:"rate_date"`
 
-	// RateBasisPoints 10000 = 1:1 parity between the tenant's default currency and currency_code.
-	RateBasisPoints int64     `json:"rate_basis_points"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	// RateMicros What 1 unit of base_currency was worth in currency_code, in millionths.
+	RateMicros int64              `json:"rate_micros"`
+	Source     ExchangeRateSource `json:"source"`
+	UpdatedAt  time.Time          `json:"updated_at"`
 }
+
+// ExchangeRateSource defines model for ExchangeRate.Source.
+type ExchangeRateSource string
 
 // ExchangeRateListResponse defines model for ExchangeRateListResponse.
 type ExchangeRateListResponse struct {
@@ -49,29 +106,77 @@ type ExchangeRateResponse struct {
 	Error interface{}   `json:"error,omitempty"`
 }
 
-// UpsertExchangeRateRequest defines model for UpsertExchangeRateRequest.
-type UpsertExchangeRateRequest struct {
-	CurrencyCode    string `json:"currency_code"`
-	RateBasisPoints int64  `json:"rate_basis_points"`
+// ExchangeRateSettings defines model for ExchangeRateSettings.
+type ExchangeRateSettings struct {
+	BaseCurrency string              `json:"base_currency"`
+	EcbEnabled   bool                `json:"ecb_enabled"`
+	LastEcbDate  *openapi_types.Date `json:"last_ecb_date"`
+}
+
+// ExchangeRateSettingsInput defines model for ExchangeRateSettingsInput.
+type ExchangeRateSettingsInput struct {
+	EcbEnabled bool `json:"ecb_enabled"`
+}
+
+// ExchangeRateSettingsResponse defines model for ExchangeRateSettingsResponse.
+type ExchangeRateSettingsResponse struct {
+	Data  *ExchangeRateSettings `json:"data,omitempty"`
+	Error interface{}           `json:"error,omitempty"`
+}
+
+// SetExchangeRateRequest defines model for SetExchangeRateRequest.
+type SetExchangeRateRequest struct {
+	RateMicros int64 `json:"rate_micros"`
 }
 
 // Error defines model for Error.
 type Error = ErrorResponse
 
-// UpsertExchangeRateJSONRequestBody defines body for UpsertExchangeRate for application/json ContentType.
-type UpsertExchangeRateJSONRequestBody = UpsertExchangeRateRequest
+// GetExchangeRateOnParams defines parameters for GetExchangeRateOn.
+type GetExchangeRateOnParams struct {
+	CurrencyCode string             `form:"currency_code" json:"currency_code"`
+	Date         openapi_types.Date `form:"date" json:"date"`
+}
+
+// ListExchangeRatesParams defines parameters for ListExchangeRates.
+type ListExchangeRatesParams struct {
+	CurrencyCode *string             `form:"currency_code,omitempty" json:"currency_code,omitempty"`
+	From         *openapi_types.Date `form:"from,omitempty" json:"from,omitempty"`
+	To           *openapi_types.Date `form:"to,omitempty" json:"to,omitempty"`
+}
+
+// SetExchangeRateJSONRequestBody defines body for SetExchangeRate for application/json ContentType.
+type SetExchangeRateJSONRequestBody = SetExchangeRateRequest
+
+// UpdateExchangeRateSettingsJSONRequestBody defines body for UpdateExchangeRateSettings for application/json ContentType.
+type UpdateExchangeRateSettingsJSONRequestBody = ExchangeRateSettingsInput
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
-	// ListExchangeRates List every configured exchange rate for the tenant
+	// FetchEcbRates Take the ECB rates the shop is missing now, instead of waiting for the hourly run (owners and admins)
+	// (POST /fx/ecb-fetch)
+	FetchEcbRates(c *gin.Context)
+	// GetExchangeRateOn The rate for a currency that applies on a date
+	// (GET /fx/rate-on)
+	GetExchangeRateOn(c *gin.Context, params GetExchangeRateOnParams)
+	// ListExchangeRates The rate history, newest first (at most 3000 rates)
 	// (GET /fx/rates)
-	ListExchangeRates(c *gin.Context)
-	// UpsertExchangeRate Create or replace the tenant's rate for one currency
-	// (PUT /fx/rates)
-	UpsertExchangeRate(c *gin.Context)
-	// DeleteExchangeRate Remove the tenant's rate for one currency
-	// (DELETE /fx/rates/{currencyCode})
-	DeleteExchangeRate(c *gin.Context, currencyCode string)
+	ListExchangeRates(c *gin.Context, params ListExchangeRatesParams)
+	// ListCurrentExchangeRates Per currency, the rate that applies on the shop's today
+	// (GET /fx/rates/current)
+	ListCurrentExchangeRates(c *gin.Context)
+	// DeleteExchangeRate Remove the hand-typed rate for a currency on a day (an ECB rate stays)
+	// (DELETE /fx/rates/{currencyCode}/{date})
+	DeleteExchangeRate(c *gin.Context, currencyCode string, date openapi_types.Date)
+	// SetExchangeRate Set the hand-typed rate for a currency on a day, replacing that day's
+	// (PUT /fx/rates/{currencyCode}/{date})
+	SetExchangeRate(c *gin.Context, currencyCode string, date openapi_types.Date)
+	// GetExchangeRateSettings Whether the shop takes the ECB rates, and the newest ECB day it has
+	// (GET /fx/settings)
+	GetExchangeRateSettings(c *gin.Context)
+	// UpdateExchangeRateSettings Switch the ECB rates on or off (owners and admins)
+	// (PUT /fx/settings)
+	UpdateExchangeRateSettings(c *gin.Context)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -83,9 +188,87 @@ type ServerInterfaceWrapper struct {
 
 type MiddlewareFunc func(c *gin.Context)
 
+// FetchEcbRates operation middleware
+func (siw *ServerInterfaceWrapper) FetchEcbRates(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.FetchEcbRates(c)
+}
+
+// GetExchangeRateOn operation middleware
+func (siw *ServerInterfaceWrapper) GetExchangeRateOn(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetExchangeRateOnParams
+
+	// ------------- Required query parameter "currency_code" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "currency_code", c.Request.URL.Query(), &params.CurrencyCode, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter currency_code: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Required query parameter "date" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "date", c.Request.URL.Query(), &params.Date, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter date: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetExchangeRateOn(c, params)
+}
+
 // ListExchangeRates operation middleware
 func (siw *ServerInterfaceWrapper) ListExchangeRates(c *gin.Context) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListExchangeRatesParams
+
+	// ------------- Optional query parameter "currency_code" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "currency_code", c.Request.URL.Query(), &params.CurrencyCode, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter currency_code: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", c.Request.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter from: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", c.Request.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter to: %w", err), http.StatusBadRequest)
+		return
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -93,11 +276,11 @@ func (siw *ServerInterfaceWrapper) ListExchangeRates(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.ListExchangeRates(c)
+	siw.Handler.ListExchangeRates(c, params)
 }
 
-// UpsertExchangeRate operation middleware
-func (siw *ServerInterfaceWrapper) UpsertExchangeRate(c *gin.Context) {
+// ListCurrentExchangeRates operation middleware
+func (siw *ServerInterfaceWrapper) ListCurrentExchangeRates(c *gin.Context) {
 
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
@@ -106,7 +289,7 @@ func (siw *ServerInterfaceWrapper) UpsertExchangeRate(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.UpsertExchangeRate(c)
+	siw.Handler.ListCurrentExchangeRates(c)
 }
 
 // DeleteExchangeRate operation middleware
@@ -124,6 +307,15 @@ func (siw *ServerInterfaceWrapper) DeleteExchangeRate(c *gin.Context) {
 		return
 	}
 
+	// ------------- Path parameter "date" -------------
+	var date openapi_types.Date
+
+	err = runtime.BindStyledParameterWithOptions("simple", "date", c.Param("date"), &date, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "date", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter date: %w", err), http.StatusBadRequest)
+		return
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -131,7 +323,67 @@ func (siw *ServerInterfaceWrapper) DeleteExchangeRate(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.DeleteExchangeRate(c, currencyCode)
+	siw.Handler.DeleteExchangeRate(c, currencyCode, date)
+}
+
+// SetExchangeRate operation middleware
+func (siw *ServerInterfaceWrapper) SetExchangeRate(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "currencyCode" -------------
+	var currencyCode string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "currencyCode", c.Param("currencyCode"), &currencyCode, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter currencyCode: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "date" -------------
+	var date openapi_types.Date
+
+	err = runtime.BindStyledParameterWithOptions("simple", "date", c.Param("date"), &date, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "date", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter date: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SetExchangeRate(c, currencyCode, date)
+}
+
+// GetExchangeRateSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetExchangeRateSettings(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetExchangeRateSettings(c)
+}
+
+// UpdateExchangeRateSettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdateExchangeRateSettings(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.UpdateExchangeRateSettings(c)
 }
 
 // GinServerOptions provides options for the Gin server.
@@ -162,8 +414,13 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	}
 
 	router.GET(options.BaseURL+"/fx/rates", wrapper.ListExchangeRates)
-	router.PUT(options.BaseURL+"/fx/rates", wrapper.UpsertExchangeRate)
-	router.DELETE(options.BaseURL+"/fx/rates/:currencyCode", wrapper.DeleteExchangeRate)
+	router.GET(options.BaseURL+"/fx/rates/current", wrapper.ListCurrentExchangeRates)
+	router.DELETE(options.BaseURL+"/fx/rates/:currencyCode/:date", wrapper.DeleteExchangeRate)
+	router.PUT(options.BaseURL+"/fx/rates/:currencyCode/:date", wrapper.SetExchangeRate)
+	router.GET(options.BaseURL+"/fx/rate-on", wrapper.GetExchangeRateOn)
+	router.GET(options.BaseURL+"/fx/settings", wrapper.GetExchangeRateSettings)
+	router.PUT(options.BaseURL+"/fx/settings", wrapper.UpdateExchangeRateSettings)
+	router.POST(options.BaseURL+"/fx/ecb-fetch", wrapper.FetchEcbRates)
 }
 
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
@@ -171,21 +428,31 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"vFZdb9tWDP0rBDdgDSBbTlLsQcAeMrcP3QpscBfsoQuCa4mybyvx3vJSng1D/3248kcs24EToNibRYlf",
-	"h+eQXmPuau+YWANmaxQK3nGg7uG9iJP4I3esxBp/Gu8rmxu1jtMvwXG0hXxOtYm/fhQqMcMf0qeo6eZt",
-	"SLtok218bNs2wYJCLtbHYJghdemifeuyr2Hvla3Ri/MkajclFka7xNxUlZlWhJlKQ22yDXbyfe6KLoqu",
-	"PGGGQcXyDNsEawrBzM69a5OdxU2/UK7nLAm+X+ZzwzOaGD1TZt6IEOerx2fzi1F6nJpgw6N3djuNPj7X",
-	"o9FoBL/AdXYN3ojVFUxJ/yVi0DmBEhvWnwIUVJqmUtglBcMF9CoYYoKlk9ooZmhZf36L+5YsK81IYk2N",
-	"L4xS8Wi6ye8donGgtqYnpwOshL41VqjA7PNR2+ea7CV5uIDrRxv0MhWsUh0ukvFwXE/zNCJmhYf0OSLW",
-	"pdFfLu81Vb2minsfSLRfy7eGgr6AjbVZfiSe6Ryz2wRrywdPL2PqRTa9mhmnZIgxLJfuVBl3RW154Lha",
-	"wZvf/v7rCsaT+3fgFiR9ZZRLyB0vSIJ1DDFngDeBCApXG8tpubwawl33YvuhBriG2rKTQcNWwZUXtGZZ",
-	"HZx0k260+xQoxEg9EODNqb6vYDDo8pWmqqYm/woGPpmKwnhumKkCaZgtz8DGFWAOymgCBVAHXmxO0ev3",
-	"+zR3jXfbD+cmADugZdzmVsGTDPbOETixBQ3/4ThJq5F4OHZ1TZLTH59gxzKYdBDe/fkBE9zCGhfVcBSJ",
-	"4jyx8RYzvB2OhreYoDc67+iSlsu0gz8+zKjjaGRod1c+FJhh1PohmeOq6B2nm9Ho+52m55bMmSvlvm5O",
-	"VFPXRlbbSoEWJKvImdLOGqECaAdRR6bSHTIxguObM02fahg3sqGgv7pi9d0afn5ZtH2lbq/p/4L8JdQT",
-	"fHtz81zAfYWb/xlHMxoLxTE4ASFfmZz6Kt7PyDHtNdSF2BM1Xe/sY1dQu9lBFW2OfX+K7zr70RS9EVOT",
-	"kgTMPq/RxqaiHDBBNnXU12F8PJ5BcoDn8c19OD+fC7SdUO0WL8QhOpIsdsU3UmGGqfE2XVxj+9D+FwAA",
-	"//8=",
+	"zFhtb9s2EP4rB65AE0CxnaTrNn9r02woMKBFsqLAisygpZPFRiJV8hRXCPzfh6P8RktOYtfd+s2WqHt5",
+	"7uHDO96L2BSl0ajJieG9sOhKox36P5fWGss/YqMJNfFPWZa5iiUpo/ufndH8zMUZFpJ/PbOYiqH4qb+y",
+	"2m/eur63djW3L2azWSQSdLFVJRsTQ4HeHT+ff8IWLyprUdPl1ziTeoJXkprYSmtKtKSaf2PpcBT7pXHN",
+	"D6guUQyFI6v0RLArScgvUmMLSWLYPIjaC+3CgyIs3KNJrcXFX8/NSWtl7VOx+KVSFhMx/LQRZbQIofF4",
+	"s/zYjD9jTGytK/klgi0QEkmPFqETzlk0x354L3SV53KcoxiSrXA264jqMh7/jhRnXRHUbg19pQknaANU",
+	"26/IjLYVJwymVawNeL33hauV3ZsHUvg2MJdA7ApgUVL9uOsNSzv6CHbbHj7C9bFJsHNfFeicnHS9a0fV",
+	"Gef6BtpjXy9ejrZGyHwY7bT9R4WKrWlwChTqYyYJTqHSisCkEEQHU+lgaixloDQEYUX8pFB5roymzPVE",
+	"tIpDaXr5YhXI2r5wprKxDxp1VTDBC6krmYtIYDxeo/Uq+KrktJKRpFauJ6SKjoQ3tlCIZtRSrBWWIVLL",
+	"aIMYbh6p95/K0eMUPYAO77h11mx9o0BsRLVvFNdIpPRkr4MP4/EINTtL1t6PjclRal6QS0cjXnUYFV73",
+	"1yZQ6OzmiXm/1WVF7eQfSe2BwJ7q+HDlX5ZwRxpcI4V8/FKhazqxJFGsSzJ/vxZZKnOH0UawG6LWEp9C",
+	"aVWwxpy2hWgDxXVTbRR5tdKpaUvnXxmCy0z53AHO8wF/UsO4hkTWEciJVNoR0Gqlma6UFI4UOS+5xz14",
+	"5b8FJ2sH01CU+XNeFeqx1IYytCtrRoNs/AbaDEdrCQ7h8sMVkIEP12+AnfQGv/7yEpSDU/4xGBz3wHdQ",
+	"IC0CQ5GwtXENmdQJGBuB0TGC1JwJWjAWZFIoDW6qKM7QAcesIyB5ixpSawof/2XF5ZMaLlCTlTm8lvr2",
+	"uQOLKXL4C+iOTJp6/DCVVU7HPXg3TwumijIYG8oib5EDOmkiNBohNpUm1wOuikeSGETf26NbYEPIqfLX",
+	"OXsj/6XRnMUYU2MRFPFZRoqYwuLCFAXaGN9dw4Kyc3hevX8rInGH1jVkOOsNmNumRC1LJYbivDfonYtI",
+	"lJIyT9F++rWP8fgkXTaapmE909pPH28TMRS+/bqMx1fzni8YX84Gg8MNL5sNY8f8Ym45qReD823GltE1",
+	"s1Cz+rcdVv88OHvyau4gqqKQtubdJ2+xYdbF6zl3FtuMa1wo55SegDZT3g+OUCa8l6ZSsWhBamzDIlPZ",
+	"vAZbaTjyjHbARPecdsfeJxeOHZw06E6wo2p/hJr2TvvKW1kgoXVi+OleKAb0S4WWDw0tC+bXZnOykqXm",
+	"XFpVspREaNnEP59enfx9c38+e9bV+3T7WfQ3W80/0kTObr4nEbuakwfI+GIXMp7tS6+FjDBR5Epku1Ul",
+	"4InbyhLuDsM5dS+WHIoVLM5iFxZssUNG/IhcCnrx7Xz6ZoZkypGxdQQap3ympMo6giNJUBhHcD4YDBqB",
+	"CuXE9Zu60oN06bzd+I4APng/swXEAJb3ay1Jc1B3nsZrLRGZZH6ztILmfmHiwiQ4698zlWZNC5Zj09OH",
+	"WL3xz4Pp5HvSLLjuOIhWBSBeYWHucLPN6dKjRdMHR1Ivj0JwJGumW7e8cEvSVpeLAx9BoZdDnEDziSks",
+	"/MY0MfeBjl6bpD5YwbfMLLNwlphfOP0oJ+W+ynaNtAv1IrBY5jLmtspv80TWz91yQ7u1Sf8pvdNyrPyP",
+	"gGwNxk9RuY8Z+uFr2XLyuOPCfjTynSQ/mh8M/Ia3qiLIpB+bOxn9wV83bYXk8OTefj/xP/L7qWXZbTwJ",
+	"ee5H1o0hopkGeQrtngfYAtq7haBWNhdD0Zel6t+ditnN7N8AAAD//w==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

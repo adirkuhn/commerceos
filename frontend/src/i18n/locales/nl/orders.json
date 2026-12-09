@@ -6,7 +6,9 @@
     "orderExported": "Order geëxporteerd naar MyParcel",
     "shipmentCancelled": "Zending geannuleerd",
     "shipmentCreated": "Zending aangemaakt via {{provider}}",
-    "shipmentFailed": "Zending aanmaken bij {{provider}} mislukt"
+    "shipmentFailed": "Zending aanmaken bij {{provider}} mislukt",
+    "invoiceByRule": "Factuur gemaakt door regel “{{rule}}”",
+    "invoiceRuleFailed": "Regel “{{rule}}” kon de factuur niet afronden: {{error}}"
   },
   "backToOrders": "Terug naar orders",
   "bolConfirmation": {
@@ -114,7 +116,6 @@
     "failedLoadLabel": "Label laden mislukt",
     "failedSaveNote": "Notitie opslaan mislukt",
     "failedUpdateStatus": "Status bijwerken mislukt",
-    "invoice": "Factuur",
     "lineItems": "Orderregels",
     "noNotes": "Geen notities",
     "notes": "Notities",
@@ -127,7 +128,6 @@
     "paymentLabel": "Betaling:",
     "payments": "Betalingen",
     "pickingList": "Picklijst",
-    "printInvoice": "Factuur afdrukken",
     "printLabel": "Label afdrukken",
     "printLabelTitle": "Verzendlabel afdrukken",
     "printPickingList": "Picklijst afdrukken",
@@ -155,7 +155,16 @@
     "customerChangeFailed": "De klant kon niet worden gewijzigd.",
     "fromQuote": "Van offerte",
     "editCustomer": "Klant wijzigen",
-    "edit": "Bewerken"
+    "edit": "Bewerken",
+    "description": "Omschrijving",
+    "unitPrice": "Prijs per stuk",
+    "amount": "Bedrag",
+    "billTo": "Factuuradres",
+    "shipTo": "Afleveradres",
+    "orderDate": "Orderdatum",
+    "yourReference": "Uw referentie",
+    "channel": "Kanaal",
+    "paymentFact": "Betaling"
   },
   "errors": {
     "loadOrders": "Orders laden mislukt",
@@ -290,7 +299,7 @@
     "unitPrice": "Stukprijs",
     "lineTotal": "Totaal",
     "remove": "{{name}} verwijderen",
-    "noItems": "Zoek hierboven om producten toe te voegen.",
+    "noItems": "Voeg producten toe met het zoekveld hieronder.",
     "overStock": "Slechts {{available}} op voorraad",
     "order": "Order",
     "warehouse": "Magazijn",
@@ -324,12 +333,15 @@
     "phone": "Telefoon",
     "needItems": "Voeg minstens één product toe.",
     "needWarehouse": "Kies een magazijn.",
-    "taxGap": {
-      "country": "Er is geen standaard belastingland ingesteld, dus deze order krijgt geen btw.",
-      "defaultClass": "Geen belastingklasse is als standaard gemarkeerd, dus producten op de bedrijfsstandaard en verzending krijgen geen btw.",
-      "rate": "De standaard belastingklasse heeft geen tarief voor {{country}}, dus producten daarop en verzending krijgen geen btw.",
-      "fix": "Stel het in bij Instellingen → Belasting"
-    }
+    "billTo": "Factuur aan",
+    "sheet": "Verkooporder",
+    "inStock_one": "{{count}} op voorraad",
+    "inStock_other": "{{count}} op voorraad",
+    "noVat": "Er is nog geen btw ingesteld, dus deze order krijgt geen btw.",
+    "noVatFix": "Importeer de btw van je land via Instellingen → Btw",
+    "customerReference": "Uw kenmerk",
+    "customerReferencePlaceholder": "Ordernummer, project…",
+    "freeLineIncomplete": "Elke vrije regel heeft een omschrijving en btw nodig."
   },
   "lineChanges": {
     "replacedBy": "Vervangen door {{product}} × {{quantity}}",
@@ -364,5 +376,66 @@
     "voidHint": "Deze order is geannuleerd, mislukt of terugbetaald.",
     "legUpNext": "{{leg}} is volgende",
     "summary": "Orderverloop: {{state}}"
+  },
+  "draft": {
+    "discard": "Concept weggooien",
+    "discardTitle": "Dit concept weggooien?",
+    "discardMessage": "De conceptorder wordt verwijderd. Verder verandert er niets.",
+    "discardConfirm": "Concept weggooien",
+    "discardFailed": "Het concept kon niet worden verwijderd.",
+    "loadFailed": "De conceptorder kon niet worden geopend.",
+    "inert": "Wordt als concept opgeslagen terwijl je typt. Een concept heeft geen nummer en neemt geen voorraad tot je de order aanmaakt.",
+    "listTitle": "Concepten",
+    "noCustomer": "Nog geen klant",
+    "lines_one": "{{count}} regel",
+    "lines_other": "{{count}} regels",
+    "open": "Concept openen"
+  },
+  "menu": {
+    "send": "Versturen",
+    "email": "Bevestiging mailen…",
+    "emailHint": "Met de pdf als bijlage, nu of later",
+    "markSent": "Markeren als verstuurd…",
+    "markSentHint": "Je hebt hem zelf verstuurd",
+    "download": "Downloaden",
+    "pdf": "Orderbevestiging (pdf)",
+    "pdfFailed": "De pdf kon niet worden gemaakt.",
+    "more": "Meer",
+    "invoice": "Omzetten naar factuur",
+    "pickingList": "Picklijst afdrukken",
+    "cancelOrder": "Order annuleren",
+    "cancelTitle": "Order {{number}} annuleren?",
+    "cancelMessage": "De order krijgt de status Geannuleerd.",
+    "sent": "Verstuurd",
+    "planned": "E-mail ingepland",
+    "marked": "Gemarkeerd als verstuurd"
+  },
+  "send": {
+    "title": "Orderbevestiging {{number}} versturen",
+    "manualText": "De bevestiging wordt vandaag als verstuurd vastgelegd; er wordt niets gemaild.",
+    "failed": "De orderbevestiging kon niet worden verstuurd."
+  },
+  "bulkDocs": {
+    "send": "Bevestigingen mailen",
+    "markSent": "Markeren als verstuurd",
+    "download": "PDF's downloaden",
+    "failed": "De actie kon niet worden uitgevoerd",
+    "sendTitle_one": "{{count}} orderbevestiging mailen?",
+    "sendTitle_other": "{{count}} orderbevestigingen mailen?",
+    "sendMessage": "Elke bevestiging gaat naar het factuuradres van de order, met de standaard e-mail en de pdf als bijlage.",
+    "sendConfirm": "Versturen",
+    "markSentTitle_one": "{{count}} bevestiging markeren als verstuurd?",
+    "markSentTitle_other": "{{count}} bevestigingen markeren als verstuurd?",
+    "notPrinted": "Kon niet worden afgedrukt.",
+    "skipped_one": "{{count}} order is overgeslagen:",
+    "skipped_other": "{{count}} orders zijn overgeslagen:",
+    "done": {
+      "send_one": "{{count}} bevestiging verstuurd",
+      "send_other": "{{count}} bevestigingen verstuurd",
+      "mark-sent_one": "{{count}} bevestiging gemarkeerd als verstuurd",
+      "mark-sent_other": "{{count}} bevestigingen gemarkeerd als verstuurd",
+      "pdf_one": "{{count}} pdf gedownload",
+      "pdf_other": "{{count}} pdf's gedownload"
+    }
   }
 }

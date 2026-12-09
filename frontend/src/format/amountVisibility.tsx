@@ -114,15 +114,17 @@ interface MoneyProps {
   // text instead of its own reveal button -- a button may not contain
   // another. The topbar eye still reveals it.
   static?: boolean
+  // Intl locale to format in; the browser's when left out.
+  locale?: string
 }
 
 // An amount on screen. Hidden amounts render as a small button that
 // reveals just this one (or as plain masked text when static).
-export function Money({ minor, currency, fallbackCurrency, className, static: isStatic = false }: MoneyProps) {
+export function Money({ minor, currency, fallbackCurrency, className, static: isStatic = false, locale }: MoneyProps) {
   const { visible } = useAmountVisibility()
   const [revealed, setRevealed] = useState(false)
   const { t } = useTranslation('ui')
-  const text = formatMoney(minor, currency, fallbackCurrency)
+  const text = formatMoney(minor, currency, fallbackCurrency, locale)
 
   if (visible) return <span className={className}>{text}</span>
   if (isStatic) return <span className={clsx('text-ink-4 tracking-wider tabular-nums', className)}>{maskMoney(currency, fallbackCurrency)}</span>

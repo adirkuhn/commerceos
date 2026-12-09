@@ -37,7 +37,9 @@ type stubRepo struct {
 	listOut   []quotes.Summary
 	listTotal int64
 	gotFilter quotes.ListFilter
-	err       error
+	// numbered is the tenant of each NextNumber call; numbers start at 41.
+	numbered []string
+	err      error
 }
 
 func newStubRepo(qs ...*quotes.Quote) *stubRepo {
@@ -52,9 +54,14 @@ func (r *stubRepo) Create(_ context.Context, q *quotes.Quote) error {
 	if r.err != nil {
 		return r.err
 	}
-	q.ID, q.Number = "q-new", 12
+	q.ID = "q-new"
 	r.created = append(r.created, q)
 	return nil
+}
+
+func (r *stubRepo) NextNumber(_ context.Context, tenantID string) (int64, error) {
+	r.numbered = append(r.numbered, tenantID)
+	return int64(40 + len(r.numbered)), nil
 }
 
 func (r *stubRepo) FindByID(_ context.Context, id string) (*quotes.Quote, error) {

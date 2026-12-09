@@ -374,7 +374,7 @@ components:
 
     AssistantProposalKind:
       type: string
-      enum: [create_quote, convert_quote]
+      enum: [create_quote, convert_quote, create_customer, create_invoice, update_draft]
 
     AssistantProposalStatus:
       type: string
@@ -388,15 +388,21 @@ components:
     AssistantProposal:
       type: object
       required: [id, kind, status, created_at]
-      description: Exactly one of quote / conversion is set, matching kind.
+      description: >-
+        Exactly one preview is set, matching kind: quote (create_quote),
+        conversion (convert_quote), customer (create_customer), invoice
+        (create_invoice) or draft_update (update_draft).
       properties:
         id: { type: string, format: uuid }
         kind: { $ref: '#/components/schemas/AssistantProposalKind' }
         status: { $ref: '#/components/schemas/AssistantProposalStatus' }
         quote: { $ref: '#/components/schemas/QuoteProposalPreview' }
         conversion: { $ref: '#/components/schemas/ConversionProposalPreview' }
+        customer: { $ref: '#/components/schemas/CustomerProposalPreview' }
+        invoice: { $ref: '#/components/schemas/InvoiceProposalPreview' }
+        draft_update: { $ref: '#/components/schemas/DraftUpdateProposalPreview' }
         last_error: { type: string, nullable: true, description: Why the last confirm failed; it stays pending. }
-        result_id: { type: string, nullable: true, description: What a confirm created -- the quote's or the sales order's id. }
+        result_id: { type: string, nullable: true, description: "What a confirm created or changed -- the quote's, sales order's, customer's or invoice's id." }
         result_ref: { type: string, nullable: true, description: Its human reference, e.g. Q-0012 or the order number. }
         decided_by: { type: string, nullable: true }
         decided_at: { type: string, format: date-time, nullable: true }
@@ -484,6 +490,96 @@ components:
         lines:
           type: array
           items: { $ref: '#/components/schemas/ProposalLine' }
+
+    ProposalAddress:
+      type: object
+      required: [line1, line2, postcode, city, country]
+      properties:
+        line1: { type: string }
+        line2: { type: string }
+        postcode: { type: string }
+        city: { type: string }
+        country: { type: string, description: Two-letter country code, or empty. }
+
+    ProposalVATCheck:
+      type: object
+      required: [valid, name, error]
+      description: The VIES answer, when the shop switched VIES on.
+      properties:
+        valid: { type: boolean }
+        name: { type: string, description: The name VIES registers for the number. }
+        error: { type: string, description: Why the check couldn't be done; empty when it was. }
+
+    ProposalKVKCheck:
+      type: object
+      required: [found, name, error]
+      description: The KVK register's answer, when the shop switched KVK on.
+      properties:
+        found: { type: boolean }
+        name: { type: string }
+        error: { type: string, description: Why the check couldn't be done; empty when it was. }
+
+    CustomerProposalPreview:
+      type: object
+      required: [name, type, company_name, first_name, last_name, kvk_number, vat_number, email, phone, language, address]
+      properties:
+        name: { type: string, description: How the customer will be shown. }
+        type: { type: string, enum: [company, private] }
+        company_name: { type: string }
+        first_name: { type: string }
+        last_name: { type: string }
+        kvk_number: { type: string }
+        vat_number: { type: string }
+        email: { type: string }
+        phone: { type: string }
+        language: { type: string, description: Document language (en, nl, pt-BR), or empty for the shop's. }
+        address: { $ref: '#/components/schemas/ProposalAddress' }
+        vat_check:
+          allOf: [{ $ref: '#/components/schemas/ProposalVATCheck' }]
+          nullable: true
+        kvk_check:
+          allOf: [{ $ref: '#/components/schemas/ProposalKVKCheck' }]
+          nullable: true
+
+    InvoiceProposalPreview:
+      type: object
+      required: [reference, customer, discount_basis_points, currency_code, prices_include_tax, lines, total_minor_units]
+      description: A draft invoice; it is never issued by the assistant.
+      properties:
+        reference: { type: string }
+        customer: { $ref: '#/components/schemas/ProposalCustomer' }
+        discount_basis_points: { type: integer, description: The discount its prices were built with. }
+        currency_code: { type: string }
+        prices_include_tax: { type: boolean }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/ProposalLine' }
+        total_minor_units: { type: integer, format: int64 }
+
+    DraftState:
+      type: object
+      required: [name, discount_basis_points, currency_code, prices_include_tax, lines, total_minor_units]
+      properties:
+        name: { type: string, description: The draft's reference text. }
+        customer:
+          allOf: [{ $ref: '#/components/schemas/ProposalCustomer' }]
+          nullable: true
+        discount_basis_points: { type: integer }
+        currency_code: { type: string }
+        prices_include_tax: { type: boolean }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/ProposalLine' }
+        total_minor_units: { type: integer, format: int64 }
+
+    DraftUpdateProposalPreview:
+      type: object
+      required: [document, id, before, after]
+      properties:
+        document: { type: string, enum: [quote, invoice] }
+        id: { type: string }
+        before: { $ref: '#/components/schemas/DraftState' }
+        after: { $ref: '#/components/schemas/DraftState' }
 
     ConfirmProposalRequest:
       type: object

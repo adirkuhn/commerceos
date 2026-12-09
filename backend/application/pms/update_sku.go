@@ -34,7 +34,7 @@ type UpdateSKUInput struct {
 	ScaleCode              *string
 	PricingMode            pmsDomain.SKUPricingMode
 	PricePerKiloMinorUnits *int64
-	TaxClassID             *string
+	VATCodeID             *string
 	Status                 pmsDomain.SKUStatus
 }
 
@@ -133,7 +133,7 @@ func (uc *UpdateSKUUseCase) Execute(ctx context.Context, in UpdateSKUInput) (*pm
 		existing.ScaleCode = in.ScaleCode
 		existing.PricingMode = in.PricingMode
 		existing.PricePerKiloMinorUnits = in.PricePerKiloMinorUnits
-		existing.TaxClassID = in.TaxClassID
+		existing.VATCodeID = in.VATCodeID
 		existing.Status = in.Status
 		existing.UpdatedAt = time.Now()
 		if err := uc.skuRepo.Update(ctx, existing); err != nil {
@@ -171,7 +171,7 @@ func UpdateSKUInputFrom(s pmsDomain.SKU) UpdateSKUInput {
 		WeightGrams: s.WeightGrams, LengthMM: s.LengthMM, WidthMM: s.WidthMM, HeightMM: s.HeightMM,
 		IsVirtual: s.IsVirtual, TracksExpiry: s.TracksExpiry, CaseOfSKUID: s.CaseOfSKUID, UnitsPerCase: s.UnitsPerCase,
 		UnitType: s.UnitType, PortionedFromSKUID: s.PortionedFromSKUID, ScaleCode: s.ScaleCode,
-		PricingMode: s.PricingMode, PricePerKiloMinorUnits: s.PricePerKiloMinorUnits, TaxClassID: s.TaxClassID,
+		PricingMode: s.PricingMode, PricePerKiloMinorUnits: s.PricePerKiloMinorUnits, VATCodeID: s.VATCodeID,
 		Status: s.Status,
 	}
 }

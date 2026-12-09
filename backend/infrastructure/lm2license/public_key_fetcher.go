@@ -39,7 +39,7 @@ func NewHTTPPublicKeyFetcher(publicKeyURL string) *HTTPPublicKeyFetcher {
 	// A .dev.localhost lm2 instance's cert is signed by a local CA nothing
 	// but the developer's own machine trusts — same carve-out the POS
 	// desktop's own license.Client already applies for this exact host
-	// suffix (see akantio_pos/src/license/client.go). A real
+	// suffix (see the POS app's license client). A real
 	// LM2_LICENSE_PUBLIC_KEY_URL is always a public domain in production,
 	// so this never weakens a real deployment's TLS verification.
 	if u, err := url.Parse(publicKeyURL); err == nil && strings.HasSuffix(u.Hostname(), ".dev.localhost") {
@@ -86,7 +86,7 @@ func (f *HTTPPublicKeyFetcher) GetPublicKey() (string, error) {
 // extractPublicKey accepts lm2's actual response shape for
 // GET public-keys/current — {"data": {"public_key": "..."}} — confirmed
 // against the POS desktop's own already-working
-// license.Client.GetPublicKey (akantio_pos/src/license/client.go). A bare
+// license.Client.GetPublicKey in the POS app. A bare
 // PEM body or a flat {"public_key": "..."} without the data wrapper are
 // also accepted as harmless fallbacks, in case a future endpoint ever
 // responds differently.

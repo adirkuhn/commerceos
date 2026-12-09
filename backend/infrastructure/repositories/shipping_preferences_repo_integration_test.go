@@ -133,8 +133,8 @@ func TestShippingPreferencesRepo_Integration_RoundTripsAddresses(t *testing.T) {
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewShippingPreferencesRepo(db)
-	sender := &shippingDomain.ShippingAddress{Company: "Cantinho", Street: "Damrak", Number: "1", NumberSuffix: "A", PostalCode: "1012AB", City: "Amsterdam", CC: "NL", Email: "shop@example.com"}
-	ret := &shippingDomain.ShippingAddress{Company: "Cantinho Returns", Street: "Kade", Number: "9", PostalCode: "3011AA", City: "Rotterdam", CC: "NL"}
+	sender := &shippingDomain.ShippingAddress{Company: "Example Shop", Street: "Damrak", Number: "1", NumberSuffix: "A", PostalCode: "1012AB", City: "Amsterdam", CC: "NL", Email: "shop@example.com"}
+	ret := &shippingDomain.ShippingAddress{Company: "Example Shop Returns", Street: "Kade", Number: "9", PostalCode: "3011AA", City: "Rotterdam", CC: "NL"}
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		return repo.Upsert(ctx, &shippingDomain.ShippingPreferences{TenantID: tenant.IDFromContext(ctx), SenderAddress: sender, ReturnAddress: ret, UpdatedAt: time.Now()})
 	}))

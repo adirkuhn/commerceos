@@ -144,7 +144,7 @@ func TestSupplierRepo_Integration_FindByNameIsCaseInsensitiveAndTrimmed(t *testi
 	err := tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		now := time.Now()
 		s := suppliersDomain.Supplier{
-			TenantID: tenant.IDFromContext(ctx), Name: "Pedaços do Brasil, Lda.",
+			TenantID: tenant.IDFromContext(ctx), Name: "Sabores do Café, Lda.",
 			Status: suppliersDomain.SupplierStatusActive, CreatedAt: now, UpdatedAt: now,
 		}
 		return repo.Create(ctx, &s)
@@ -154,11 +154,11 @@ func TestSupplierRepo_Integration_FindByNameIsCaseInsensitiveAndTrimmed(t *testi
 	var found *suppliersDomain.Supplier
 	err = tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		var err error
-		found, err = repo.FindByName(ctx, "  PEDAÇOS DO BRASIL, LDA.  ")
+		found, err = repo.FindByName(ctx, "  SABORES DO CAFÉ, LDA.  ")
 		return err
 	})
 	require.NoError(t, err)
-	require.Equal(t, "Pedaços do Brasil, Lda.", found.Name)
+	require.Equal(t, "Sabores do Café, Lda.", found.Name)
 }
 
 // Reproduces a real report: AI-extracted text included a trailing period
@@ -172,7 +172,7 @@ func TestSupplierRepo_Integration_FindByNameTruncatesTrailingPunctuationDifferen
 	err := tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		now := time.Now()
 		s := suppliersDomain.Supplier{
-			TenantID: tenant.IDFromContext(ctx), Name: "PEDAÇOS DO BRASIL, LDA",
+			TenantID: tenant.IDFromContext(ctx), Name: "SABORES DO CAFÉ, LDA",
 			Status: suppliersDomain.SupplierStatusActive, CreatedAt: now, UpdatedAt: now,
 		}
 		return repo.Create(ctx, &s)
@@ -182,11 +182,11 @@ func TestSupplierRepo_Integration_FindByNameTruncatesTrailingPunctuationDifferen
 	var found *suppliersDomain.Supplier
 	err = tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		var err error
-		found, err = repo.FindByName(ctx, "PEDAÇOS DO BRASIL, LDA.")
+		found, err = repo.FindByName(ctx, "SABORES DO CAFÉ, LDA.")
 		return err
 	})
 	require.NoError(t, err)
-	require.Equal(t, "PEDAÇOS DO BRASIL, LDA", found.Name)
+	require.Equal(t, "SABORES DO CAFÉ, LDA", found.Name)
 }
 
 func TestSupplierRepo_Integration_FindByNameNotFound(t *testing.T) {

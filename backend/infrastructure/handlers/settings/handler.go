@@ -11,6 +11,7 @@ import (
 
 	gensettings "github.com/adirkuhn/commerceos/api/settings"
 	appapikeys "github.com/adirkuhn/commerceos/application/apikeys"
+	appbookkeeping "github.com/adirkuhn/commerceos/application/bookkeeping"
 	appnotifications "github.com/adirkuhn/commerceos/application/notifications"
 	appsettings "github.com/adirkuhn/commerceos/application/settings"
 	apikeysDomain "github.com/adirkuhn/commerceos/domain/apikeys"
@@ -45,6 +46,7 @@ type Handler struct {
 	*CompanyProfileHandler
 	*NotificationPreferencesHandler
 	*AppearanceHandler
+	*ModulesHandler
 }
 
 func NewHandler(
@@ -56,12 +58,13 @@ func NewHandler(
 	companyProfile *CompanyProfileHandler,
 	notificationPreferences *NotificationPreferencesHandler,
 	appearance *AppearanceHandler,
+	modules *ModulesHandler,
 ) *Handler {
 	return &Handler{
 		getTenantSettings: getTenantSettings, updateTenantSettings: updateTenantSettings,
 		listAPIKeys: listAPIKeys, createAPIKey: createAPIKey, revokeAPIKey: revokeAPIKey,
 		CompanyProfileHandler: companyProfile, NotificationPreferencesHandler: notificationPreferences,
-		AppearanceHandler: appearance,
+		AppearanceHandler: appearance, ModulesHandler: modules,
 	}
 }
 
@@ -75,6 +78,7 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox appsettings.EventEnqueuer) {
 	companyRepo := repositories.NewCompanyProfileRepo(db)
 	prefsRepo := repositories.NewNotificationPreferencesRepo(db)
 	appearanceRepo := repositories.NewAppearanceRepo(db)
+	moduleRepo := repositories.NewModuleRepo(db)
 	getSettings := appsettings.NewGetTenantSettingsUseCase(db, repo)
 	h := NewHandler(
 		getSettings,
@@ -93,6 +97,11 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox appsettings.EventEnqueuer) {
 		NewAppearanceHandler(
 			appsettings.NewGetAppearanceUseCase(db, appearanceRepo),
 			appsettings.NewUpdateAppearanceUseCase(db, appearanceRepo, outbox),
+		),
+		NewModulesHandler(
+			appsettings.NewListModulesUseCase(db, moduleRepo),
+			appsettings.NewUpdateModuleUseCase(db, moduleRepo, outbox).
+				WithStarter(settingsDomain.ModuleInvoices, appbookkeeping.NewVATCodeStarter(repositories.NewVATCodeRepo(db), repo, companyRepo, outbox)),
 		),
 	)
 	gensettings.RegisterHandlers(rg, h)

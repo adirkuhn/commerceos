@@ -5,7 +5,6 @@ import { useConnections } from '../../integrations/hooks/useConnections'
 import { useSalesChannels } from '../../integrations/hooks/useSalesChannels'
 import { useCoupons } from '../../coupons/hooks/useCoupons'
 import { useWarehouses } from '../../inventory/hooks/useWarehouses'
-import { useTaxClasses } from '../../tax/hooks/useTaxClasses'
 import { useCompanyMembers } from '../../team/hooks/useCompanyMembers'
 import { useGroups } from '../../iam/hooks/useGroups'
 import { useMessageTemplates } from '../../messagecenter/hooks/useMessageTemplates'
@@ -17,7 +16,6 @@ import { useSuppliers } from '../../suppliers/hooks/useSuppliers'
 vi.mock('../../integrations/api', () => ({ listConnections: vi.fn(() => new Promise(() => {})), listSalesChannels: vi.fn(() => new Promise(() => {})) }))
 vi.mock('../../coupons/api', () => ({ listCoupons: vi.fn(() => new Promise(() => {})) }))
 vi.mock('../../inventory/api', () => ({ listWarehouses: vi.fn(() => new Promise(() => {})) }))
-vi.mock('../../tax/api', () => ({ listTaxClasses: vi.fn(() => new Promise(() => {})) }))
 vi.mock('../../team/api', () => ({ listMembers: vi.fn(() => new Promise(() => {})) }))
 vi.mock('../../iam/api', () => ({ listGroups: vi.fn(() => new Promise(() => {})) }))
 vi.mock('../../messagecenter/api', () => ({ listMessageTemplates: vi.fn(() => new Promise(() => {})), listAutomationRules: vi.fn(() => new Promise(() => {})) }))
@@ -34,7 +32,6 @@ describe.each([
   ['useSalesChannels', useSalesChannels],
   ['useCoupons', useCoupons],
   ['useWarehouses', useWarehouses],
-  ['useTaxClasses', useTaxClasses],
   ['useCompanyMembers', useCompanyMembers],
   ['useGroups', useGroups],
   ['useMessageTemplates', useMessageTemplates],

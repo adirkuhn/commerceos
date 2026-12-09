@@ -4,9 +4,14 @@ backend/*.exe
 backend/*.test
 backend/vendor/
 backend/coverage.out
+# go build ./cmd/<name> output; the images build these themselves
+/backend/scheduler
+/backend/relay
 
 # --- Node / Frontend ---
 frontend/node_modules/
+# also a symlink to it (a worktree sharing the main checkout's packages)
+frontend/node_modules
 frontend/dist/
 frontend/.env.local
 frontend/.env.*.local
@@ -41,3 +46,9 @@ docker-compose.override.yml
 # --- Deploy (server-side state, see deploy/prod/deploy.sh) ---
 deploy/prod/.deploy.lock
 deploy/prod/.deploy-history
+
+# --- Local tool state and build caches ---
+.claude/
+.impeccable/
+*.tsbuildinfo
+__pycache__/

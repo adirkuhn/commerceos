@@ -1,12 +1,14 @@
 {
   "name": "commerceos-admin",
   "private": true,
+  "license": "AGPL-3.0-or-later",
   "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
+    "privacy:check": "../scripts/privacy-check.sh",
     "test": "vitest",
     "test:e2e": "playwright test",
     "i18n:extract": "i18next --config i18next-parser.config.js && node scripts/i18n.ts types",

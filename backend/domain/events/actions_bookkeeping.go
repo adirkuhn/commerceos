@@ -1,0 +1,47 @@
+package events
+
+// VAT codes and the chart of accounts (backend/application/bookkeeping),
+// and the journal (backend/application/journal). Journal data holds ids,
+// kinds, dates, counts and amounts only, never a description.
+var (
+	VATCodesSeeded = defineAction("bookkeeping.vat_codes.seeded",
+		"A shop got its country's VAT codes when Invoices was turned on; entity_id is the tenant (data: country, count).")
+	VATCodeCreated = defineAction("bookkeeping.vat_code.created",
+		"A shop added a sales VAT code of its own; entity_id is the code (data: rate_basis_points).")
+	ChartSetUp = defineAction("bookkeeping.chart.set_up",
+		"A shop set up its chart of accounts; entity_id is the tenant (data: scheme, empty for none; sections chosen; accounts created).")
+	JournalEntryPosted = defineAction("bookkeeping.journal_entry.posted",
+		"A journal entry was posted; entity_id is the entry (data: kind, entry_date, lines, total_minor_units; source_type when posted from a document).")
+	JournalEntryReversed = defineAction("bookkeeping.journal_entry.reversed",
+		"A journal entry was cancelled by a reversal; entity_id is the reversed entry (data: reversal_id, entry_date, kind of the reversed entry).")
+	PostingFailed = defineAction("bookkeeping.posting.failed",
+		"A document could not be posted to the journal and waits in the shop's list of posting problems; entity_id is the document (data: source_type, code, attempts).")
+	FinancialYearClosed = defineAction("bookkeeping.financial_year.closed",
+		"A shop closed a financial year: its result moved to the result account and nothing can be posted in it any more; entity_id is the year (data: start_date, end_date, result_minor_units; closing_entry_id when anything moved).")
+	FinancialYearReopened = defineAction("bookkeeping.financial_year.reopened",
+		"A shop's owner reopened its last closed financial year and its closing entry was reversed; entity_id is the year (data: start_date, end_date, reversed_entries).")
+	VATFrequencyChanged = defineAction("bookkeeping.vat_frequency.changed",
+		"A shop changed how often it files its VAT return and its open VAT periods were laid out again; entity_id is the tenant (data: frequency, previous).")
+	FiscalYearStartChanged = defineAction("bookkeeping.fiscal_year_start.changed",
+		"A shop changed the month its financial years start in and its open years were laid out again; closed years stay; entity_id is the tenant (data: start_month, previous).")
+	LedgerRoleAssigned = defineAction("bookkeeping.ledger_role.assigned",
+		"A shop gave one of the uses the books rely on (debtors, VAT to pay, stock, ...) to another ledger account; entity_id is the account (data: role, previous_account_id when it moved).")
+	PostingCatchUpRequested = defineAction("bookkeeping.posting.catch_up_requested",
+		"The shop asked for the documents not posted yet, or changed since they were last looked at, to be posted -- every document when full; entity_id is the tenant (data: full).")
+	VATReturnFiled = defineAction("bookkeeping.vat_return.filed",
+		"A shop marked a VAT return filed and its period locked; entity_id is the VAT period (data: start_date, end_date, payable_euros).")
+	VATReturnFiledElsewhere = defineAction("bookkeeping.vat_return.filed_elsewhere",
+		"A shop's owner said a VAT return was filed outside CommerceOS (before the shop moved here); the period is locked like a filed one; entity_id is the VAT period (data: start_date, end_date).")
+	VATCorrectionFiled = defineAction("bookkeeping.vat_correction.filed",
+		"A shop filed a correction (suppletie) of a filed VAT period; its entries leave the open return; entity_id is the correction (data: vat_period_id, entries, payable_euros).")
+	OSSReturnFiled = defineAction("bookkeeping.oss_return.filed",
+		"A shop marked a quarter's OSS return filed; entity_id is the tenant (data: start_date, end_date, countries, vat_minor_units).")
+	OSSSettingsChanged = defineAction("bookkeeping.oss.settings_changed",
+		"A shop turned its one-stop-shop registration on or off, or changed an EU country's VAT rate; entity_id is the tenant (data: registered; or country, rate_basis_points).")
+	StockBooksChanged = defineAction("bookkeeping.stock_books.changed",
+		"A shop started or stopped keeping its stock value in the books; its stock days are posted again; entity_id is the tenant (data: enabled, from, accounts_created).")
+	StockOpeningPosted = defineAction("bookkeeping.stock_opening.posted",
+		"A shop posted the value of its stock on hand when it started keeping stock in the books; entity_id is the journal entry (data: date, value_minor_units, skus).")
+	AuditFileExported = defineAction("bookkeeping.auditfile.exported",
+		"A shop downloaded a financial year as an XAF audit file; entity_id is the financial year (data: start_date, end_date, entries).")
+)

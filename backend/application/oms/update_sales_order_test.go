@@ -379,7 +379,7 @@ func TestUpdateSalesOrder_restockingSkipsUnlinkedAndResetsPendingLineItems(t *te
 		{ID: "li-unlinked", SKUID: nil, Quantity: 1, StockStatus: omsDomain.StockStatusPending},
 	}}
 	linkRepo := &stubSalesOrderLineItemStockMovementRepo{byLineItem: map[string][]omsDomain.SalesOrderLineItemStockMovement{
-		"li-decremented": {{SalesOrderLineItemID: "li-decremented", QuantityDelta: -2}},
+		"li-decremented": {{SalesOrderLineItemID: "li-decremented", StockMovementID: "mv-sale", QuantityDelta: -2}},
 	}}
 	reverseMovement := &stubReverseMovement{}
 	uc := appoms.NewUpdateSalesOrderUseCase(db, salesOrderRepo, &stubOrigins{}, lineItemRepo, linkRepo, &stubSKURepo{}, &stubRecordMovement{}, reverseMovement, &stubOutboxRepo{})
@@ -391,6 +391,8 @@ func TestUpdateSalesOrder_restockingSkipsUnlinkedAndResetsPendingLineItems(t *te
 	require.Len(t, reverseMovement.calls, 1, "only the genuinely-decremented item is restocked")
 	assert.Equal(t, "sku-1", reverseMovement.calls[0].SKUID)
 	assert.Equal(t, int64(2), reverseMovement.calls[0].QuantityDelta)
+	require.NotNil(t, reverseMovement.calls[0].ReversesMovementID, "the restock names the sale it puts back")
+	assert.Equal(t, "mv-sale", *reverseMovement.calls[0].ReversesMovementID)
 	require.Len(t, lineItemRepo.updateCalls, 1, "only li-pending is reset -- li-unlinked is skipped entirely")
 	assert.Equal(t, "li-pending", lineItemRepo.updateCalls[0].ID)
 	assert.Equal(t, string(omsDomain.StockStatusDecremented), lineItemRepo.updateCalls[0].Fields["stock_status"])

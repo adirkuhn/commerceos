@@ -1,0 +1,1030 @@
+openapi: 3.0.3
+info:
+  title: CommerceOS Journal API
+  version: "1.0"
+  description: >
+    Admin-only (JWT). The shop's books: journal entries on the ledger
+    accounts of its chart, each with debits equal to its credits. An entry
+    is never changed or deleted once posted; it is cancelled by a reversal,
+    an entry with every line the other way round. Entries are typed in by
+    hand, hold the opening balance, or are posted from documents. Every
+    role reads; owners and admins post. Needs the Financial module, else
+    404 MODULE_OFF. Amounts are minor units of the shop's currency.
+servers:
+  - url: /api/v1
+
+paths:
+  /journal-entries:
+    get:
+      operationId: listJournalEntries
+      summary: The journal, newest first
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: account_id, in: query, description: entries with a line on this ledger account, schema: { type: string, format: uuid } }
+        - { name: kind, in: query, schema: { $ref: '#/components/schemas/JournalEntryKind' } }
+        - { name: q, in: query, description: words in the entry's or a line's description, schema: { type: string, maxLength: 200 } }
+        - { name: source_type, in: query, description: with source_id, the entries posted from one document and their reversals, schema: { $ref: '#/components/schemas/PostingSourceType' } }
+        - { name: source_id, in: query, schema: { type: string, format: uuid } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JournalEntryListResponse' }
+    post:
+      operationId: createJournalEntry
+      summary: Post an entry typed in by hand
+      description: >
+        422 UNBALANCED_ENTRY when the debits and credits differ,
+        JOURNAL_ENTRY_TOO_FEW_LINES, JOURNAL_LINE_ZERO,
+        JOURNAL_LINE_BOTH_SIDES, JOURNAL_LINE_UNKNOWN_ACCOUNT; 409
+        CHART_NOT_SET_UP before the chart of accounts is set up.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JournalEntryInput' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '201':
+          description: posted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JournalEntryResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /journal-entries/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getJournalEntry
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JournalEntryResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /journal-entries/{id}/reverse:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: reverseJournalEntry
+      summary: Cancel an entry typed in by hand with a reversal
+      description: >
+        Posts the reversal on entry_date, which is not before the entry's
+        own date (422 JOURNAL_REVERSAL_BEFORE_ENTRY) nor in a locked period
+        (422 PERIOD_LOCKED; GET /period-lock has the first open day). 409
+        JOURNAL_ENTRY_ALREADY_REVERSED, JOURNAL_ENTRY_IS_REVERSAL, or
+        JOURNAL_ENTRY_NOT_REVERSIBLE for the opening balance (change it
+        with PUT /opening-balance) and entries posted from documents.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReverseInput' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '201':
+          description: the reversal
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JournalEntryResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /posting-status:
+    get:
+      operationId: getPostingStatus
+      summary: Whether documents post, and what needs attention
+      description: >
+        Documents post to the journal by themselves once the chart of
+        accounts is set up (ledger).
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PostingStatusResponse' }
+
+  /posting-problems:
+    get:
+      operationId: listPostingProblems
+      summary: Documents that could not be posted, oldest first
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PostingProblemListResponse' }
+
+  /posting-problems/{id}/retry:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: retryPostingProblem
+      summary: Try to post the document again
+      description: The problem as it stands after the try; null when the document posted.
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: tried
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PostingProblemResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /posting-catch-up:
+    post:
+      operationId: requestPostingCatchUp
+      summary: Post the documents that changed since they were last looked at, in the background
+      description: >
+        Looks at documents never posted, changed since they were last
+        looked at, or with a posting problem, and reverses postings of
+        documents that no longer post. With full=true every document is
+        looked at again. Runs by itself once a day too (in full on
+        Sundays). 409 CHART_NOT_SET_UP before the chart of accounts is set
+        up.
+      parameters:
+        - name: full
+          in: query
+          required: false
+          schema: { type: boolean }
+          description: Look at every document again, not only those changed.
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '202': { description: asked }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /opening-balance:
+    get:
+      operationId: getOpeningBalance
+      summary: The balances the books start from, or null
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OpeningBalanceResponse' }
+    put:
+      operationId: setOpeningBalance
+      summary: Replace the opening balance
+      description: >
+        The current opening balance, if any, is reversed on its own date
+        and the new one posted. No lines clears it. Same 409/422 errors as
+        posting an entry.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OpeningBalanceInput' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: the new opening balance, or null when cleared
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OpeningBalanceResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /ledger-accounts/{id}/lines:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: listLedgerAccountLines
+      summary: One account's lines, oldest first, with the balance after each
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountLinesResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /trial-balance:
+    get:
+      operationId: getTrialBalance
+      summary: Every account with a balance or movement, in chart order
+      description: >
+        opening is the balance before from, debit and credit what moved
+        from from to to, closing the balance at to. Without from, every
+        line counts as movement.
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrialBalanceResponse' }
+
+  /periods:
+    get:
+      operationId: getPeriods
+      summary: The financial years and VAT periods, and how far the books are locked
+      description: >
+        Years start on the first of fiscal_year_start_month (1, calendar
+        years, by default) from the books' first day (the earlier of the
+        first entry and the day the chart was set up) through this year;
+        the first may run short. VAT periods follow vat_frequency. Both are laid out as
+        needed when read. Empty before the chart of accounts is set up.
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PeriodsResponse' }
+
+  /period-lock:
+    get:
+      operationId: getPeriodLock
+      summary: How far the books are locked
+      description: >
+        Nothing can be posted on or before locked_until, the later of the
+        end of the last closed year and the end of the last filed VAT
+        period (422 PERIOD_LOCKED); first_open_date is the day after.
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PeriodLockResponse' }
+
+  /vat-frequency:
+    put:
+      operationId: setVATFrequency
+      summary: Choose how often the VAT return is filed
+      description: >
+        Filed VAT periods stay; the open ones after the last filed one are
+        laid out again. 422 VAT_FREQUENCY_INVALID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VATFrequencyInput' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PeriodsResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /fiscal-year-start:
+    put:
+      operationId: setFiscalYearStart
+      summary: Choose the month the financial years start in
+      description: >
+        Closed years stay as they are; the open years after them are laid
+        out again from the new month, the first of them possibly short.
+        422 FISCAL_YEAR_START_INVALID (not 1 to 12) or
+        FISCAL_YEAR_START_SPLITS_VAT (a new year would start inside a
+        filed VAT period).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FiscalYearStartInput' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PeriodsResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /ledger-roles:
+    get:
+      operationId: listLedgerRoles
+      summary: Every use the books rely on and the account that has it
+      description: >
+        One row per role (debtors, VAT to pay, stock, fixed assets, ...)
+        in the order shown, grouped. account is null when the chart has no
+        account for it yet; in_use tells whether that account has journal
+        lines, after which the role stays where it is. Empty before the
+        chart of accounts is set up.
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LedgerRoleListResponse' }
+
+  /ledger-roles/{role}:
+    parameters:
+      - { name: role, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: assignLedgerRole
+      summary: Give a role to another account
+      description: >
+        The account must be in the chart, have no other role, and be a
+        profit and loss account for sales, cost of sales, stock and price
+        differences, depreciation and the disposal result, a balance sheet
+        account for the others. 404 LEDGER_ROLE_UNKNOWN; 422
+        LEDGER_ROLE_ACCOUNT_UNKNOWN, LEDGER_ROLE_ACCOUNT_HAS_ROLE or
+        LEDGER_ROLE_ACCOUNT_TYPE; 409 LEDGER_ROLE_IN_USE when the account
+        that has it now already has entries; 409 CHART_NOT_SET_UP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LedgerRoleInput' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LedgerRoleResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /financial-years/{id}/closing-preview:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getFinancialYearClosingPreview
+      summary: What closing the year would post
+      description: >
+        Each profit-and-loss account's balance over the year and the
+        year's result (profit positive), which closing moves to the result
+        account. blocked_code says why the year cannot be closed yet.
+        409 CHART_NOT_SET_UP, FINANCIAL_YEAR_NO_RESULT_ACCOUNT.
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClosingPreviewResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /financial-years/{id}/close:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: closeFinancialYear
+      summary: Close a financial year
+      description: >
+        Posts the closing entry on the year's last day and locks the year.
+        409 FINANCIAL_YEAR_CLOSED, FINANCIAL_YEAR_NOT_OVER (its last day
+        has not passed), FINANCIAL_YEAR_EARLIER_OPEN,
+        FINANCIAL_YEAR_NO_RESULT_ACCOUNT.
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: closed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FinancialYearResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /financial-years/{id}/reopen:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: reopenFinancialYear
+      summary: Reopen the last closed financial year (owner only)
+      description: >
+        Reverses the closing entry on the year's last day. 403
+        FINANCIAL_YEAR_OWNER_ONLY; 409 FINANCIAL_YEAR_OPEN,
+        FINANCIAL_YEAR_LATER_CLOSED, FINANCIAL_YEAR_VAT_FILED (a VAT
+        return in the year is filed).
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: reopened
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FinancialYearResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /stock-books:
+    get:
+      operationId: getStockBooks
+      summary: Whether the shop keeps its stock value in the books, and the accounts it uses
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockBooksResponse' }
+    put:
+      operationId: updateStockBooks
+      summary: Start or stop keeping the stock value in the books
+      description: >
+        On: from the date given each day's stock movements post at cost --
+        sales and restocks against cost of sales, purchase order receipts
+        against goods received (cleared by the supplier's invoice, the rest
+        a price difference), write-offs and counts against stock
+        differences. The chart gets the accounts it lacks; accounts names
+        an existing account per role instead. Off: the stock days posted
+        are reversed. Owners and admins. 409 CHART_NOT_SET_UP; 422
+        STOCK_BOOKS_FROM_LOCKED, STOCK_ACCOUNT_UNKNOWN, STOCK_ACCOUNT_HAS_ROLE.
+        Recorded as bookkeeping.stock_books.changed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StockBooksInput' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockBooksResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /stock-books/opening:
+    get:
+      operationId: getStockOpening
+      summary: The stock on hand the day before the start, at cost
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockOpeningResponse' }
+        '409': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: postStockOpening
+      summary: Post the stock on hand at the start against another account
+      description: >
+        A manual entry on the start date: the stock account against
+        counter_account_id. Owners and admins. 409 STOCK_BOOKS_OFF; 422
+        STOCK_OPENING_NOTHING, STOCK_OPENING_COUNTER_ACCOUNT, PERIOD_LOCKED.
+        Recorded as bookkeeping.stock_opening.posted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StockOpeningInput' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '201':
+          description: posted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StockOpeningPosted' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+components:
+  responses:
+    Error:
+      description: error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    StockRole:
+      type: string
+      enum: [stock, goods_received, cost_of_sales, stock_differences, price_differences]
+
+    StockBooksAccount:
+      type: object
+      required: [role]
+      properties:
+        role: { $ref: '#/components/schemas/StockRole' }
+        account_id: { type: string, format: uuid, nullable: true, description: null while the chart has no account for the role }
+        code: { type: string }
+        name: { type: string }
+
+    StockBooks:
+      type: object
+      required: [ledger, enabled, accounts]
+      properties:
+        ledger: { type: boolean, description: false until the chart of accounts is set up }
+        enabled: { type: boolean }
+        from: { type: string, format: date, nullable: true }
+        accounts:
+          type: array
+          items: { $ref: '#/components/schemas/StockBooksAccount' }
+
+    StockBooksResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/StockBooks' }
+
+    StockBooksInput:
+      type: object
+      required: [enabled, from, accounts]
+      properties:
+        enabled: { type: boolean }
+        from: { type: string, format: date, description: required when enabled, nullable: true }
+        accounts:
+          nullable: true
+          type: object
+          required: [stock, goods_received, cost_of_sales, stock_differences, price_differences]
+          description: an existing account per role, instead of the one the chart has or gets
+          properties:
+            stock: { type: string, format: uuid, nullable: true }
+            goods_received: { type: string, format: uuid, nullable: true }
+            cost_of_sales: { type: string, format: uuid, nullable: true }
+            stock_differences: { type: string, format: uuid, nullable: true }
+            price_differences: { type: string, format: uuid, nullable: true }
+          additionalProperties: false
+
+    StockOpening:
+      type: object
+      required: [date, total, skus, unvalued]
+      properties:
+        date: { type: string, format: date, description: the day the stock is counted (the day before the start) }
+        total: { type: integer, format: int64 }
+        skus: { type: integer, description: SKUs on hand with a cost price }
+        unvalued: { type: integer, description: SKUs on hand without a cost price }
+
+    StockOpeningResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/StockOpening' }
+
+    StockOpeningInput:
+      type: object
+      required: [counter_account_id]
+      properties:
+        counter_account_id: { type: string, format: uuid }
+
+    StockOpeningPosted:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [entry_id]
+          properties:
+            entry_id: { type: string, format: uuid }
+
+    JournalEntryKind:
+      type: string
+      enum: [manual, opening, auto, reversal, closing]
+
+    JournalLineInput:
+      type: object
+      required: [ledger_account_id]
+      properties:
+        ledger_account_id: { type: string, format: uuid }
+        debit_minor: { type: integer, format: int64, minimum: 0, default: 0 }
+        credit_minor: { type: integer, format: int64, minimum: 0, default: 0 }
+        description: { type: string, maxLength: 500 }
+
+    JournalEntryInput:
+      type: object
+      required: [entry_date, lines]
+      properties:
+        entry_date: { type: string, format: date }
+        description: { type: string, maxLength: 500 }
+        lines:
+          type: array
+          minItems: 2
+          maxItems: 200
+          items: { $ref: '#/components/schemas/JournalLineInput' }
+
+    ReverseInput:
+      type: object
+      required: [entry_date]
+      properties:
+        entry_date: { type: string, format: date }
+
+    OpeningBalanceInput:
+      type: object
+      required: [entry_date, lines]
+      properties:
+        entry_date: { type: string, format: date, description: The day the books start. }
+        lines:
+          type: array
+          maxItems: 500
+          items: { $ref: '#/components/schemas/JournalLineInput' }
+
+    JournalLine:
+      type: object
+      required: [id, position, ledger_account_id, debit_minor, credit_minor, description, vat_code_id, customer_id, supplier_id, foreign_currency, foreign_amount_minor]
+      properties:
+        id: { type: string }
+        position: { type: integer }
+        ledger_account_id: { type: string }
+        debit_minor: { type: integer, format: int64 }
+        credit_minor: { type: integer, format: int64 }
+        description: { type: string }
+        vat_code_id: { type: string, nullable: true, description: 'The VAT code the line falls under: on the turnover or cost it is charged on, and on the VAT itself.' }
+        customer_id: { type: string, nullable: true }
+        supplier_id: { type: string, nullable: true }
+        foreign_currency: { type: string, nullable: true, description: "The document's or bank account's own currency when it is not the shop's; debit and credit are always in the shop's." }
+        foreign_amount_minor: { type: integer, format: int64, nullable: true, description: The line in foreign_currency (positive a debit, negative a credit); null in the shop's own currency. }
+
+    PostingSourceType:
+      type: string
+      enum: [sales_invoice, incoming_document, invoice_payment, incoming_payment, bank_transaction, stock_day, fixed_asset, asset_depreciation, asset_disposal]
+
+    PostingStatus:
+      type: object
+      required: [ledger, problems]
+      properties:
+        ledger: { type: boolean, description: The chart of accounts is set up; documents post. }
+        problems: { type: integer }
+
+    PostingStatusResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/PostingStatus' }
+
+    PostingProblem:
+      type: object
+      required: [id, source_type, source_id, parent_id, label, code, attempts, first_seen_at, last_seen_at]
+      properties:
+        id: { type: string }
+        source_type: { $ref: '#/components/schemas/PostingSourceType' }
+        source_id: { type: string }
+        parent_id: { type: string, nullable: true, description: 'The invoice or incoming document of a payment, the financial account of a bank transaction.' }
+        label: { type: string, description: "The document's number or reference, or a transaction's counterparty." }
+        code:
+          type: string
+          description: >
+            POSTING_EXCHANGE_RATE_MISSING (in another currency with no exchange rate),
+            POSTING_ACCOUNT_WITHOUT_LEDGER (a financial account without a
+            ledger account), POSTING_ROLE_ACCOUNT_MISSING,
+            JOURNAL_LINE_UNKNOWN_ACCOUNT.
+        attempts: { type: integer }
+        first_seen_at: { type: string, format: date-time }
+        last_seen_at: { type: string, format: date-time }
+
+    PostingProblemListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/PostingProblem' }
+
+    PostingProblemResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          allOf: [{ $ref: '#/components/schemas/PostingProblem' }]
+          nullable: true
+
+    JournalSource:
+      type: object
+      required: [type, id, version, parent_id]
+      properties:
+        type: { type: string, description: 'The kind of document, e.g. sales_invoice.' }
+        id: { type: string }
+        version: { type: integer, description: Counts the postings of the document. }
+        parent_id:
+          type: string
+          nullable: true
+          description: What the document belongs to -- the invoice or incoming document of a payment, the financial account of a bank transaction, the fixed asset of a depreciation month.
+
+    JournalEntry:
+      type: object
+      required: [id, kind, entry_date, document_date, corrects_vat_period, description, source, reverses_entry_id, reversed_by_entry_id, total_minor, created_at, lines]
+      properties:
+        id: { type: string }
+        kind: { $ref: '#/components/schemas/JournalEntryKind' }
+        entry_date: { type: string, format: date }
+        document_date:
+          type: string
+          format: date
+          nullable: true
+          description: >
+            The date of the document an automatic entry is posted from, when
+            the entry is booked later because that date was locked (a filed
+            VAT period, a closed year); null otherwise.
+        corrects_vat_period:
+          allOf: [{ $ref: '#/components/schemas/VATPeriodRef' }]
+          nullable: true
+          description: >
+            The filed VAT period the document date falls in: the entry is a
+            correction of that return, shown on its next correction.
+        description: { type: string }
+        source:
+          allOf: [{ $ref: '#/components/schemas/JournalSource' }]
+          nullable: true
+        reverses_entry_id: { type: string, nullable: true }
+        reversed_by_entry_id: { type: string, nullable: true }
+        total_minor: { type: integer, format: int64, description: What the debits (and so the credits) come to. }
+        created_at: { type: string, format: date-time }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/JournalLine' }
+
+    VATPeriodRef:
+      type: object
+      required: [id, start_date, end_date]
+      properties:
+        id: { type: string }
+        start_date: { type: string, format: date }
+        end_date: { type: string, format: date }
+
+    JournalEntryResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/JournalEntry' }
+
+    JournalEntryListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/JournalEntry' }
+        meta: { $ref: '#/components/schemas/PageMeta' }
+
+    OpeningBalanceResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          allOf: [{ $ref: '#/components/schemas/JournalEntry' }]
+          nullable: true
+
+    PageMeta:
+      type: object
+      required: [total, page, per_page]
+      properties:
+        total: { type: integer }
+        page: { type: integer }
+        per_page: { type: integer }
+
+    AccountLine:
+      type: object
+      required: [entry_id, entry_kind, entry_date, entry_description, description, debit_minor, credit_minor, balance_minor]
+      properties:
+        entry_id: { type: string }
+        entry_kind: { $ref: '#/components/schemas/JournalEntryKind' }
+        entry_date: { type: string, format: date }
+        entry_description: { type: string }
+        description: { type: string }
+        debit_minor: { type: integer, format: int64 }
+        credit_minor: { type: integer, format: int64 }
+        balance_minor: { type: integer, format: int64, description: The account's balance after this line; positive is a debit balance. }
+
+    AccountLines:
+      type: object
+      required: [opening_minor, debit_minor, credit_minor, closing_minor, lines]
+      properties:
+        opening_minor: { type: integer, format: int64, description: The balance before from. }
+        debit_minor: { type: integer, format: int64 }
+        credit_minor: { type: integer, format: int64 }
+        closing_minor: { type: integer, format: int64, description: The balance at to. }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/AccountLine' }
+
+    AccountLinesResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { $ref: '#/components/schemas/AccountLines' }
+        meta: { $ref: '#/components/schemas/PageMeta' }
+
+    TrialBalanceRow:
+      type: object
+      required: [ledger_account_id, code, name, type, opening_minor, debit_minor, credit_minor, closing_minor]
+      properties:
+        ledger_account_id: { type: string }
+        code: { type: string }
+        name: { type: string }
+        type: { type: string }
+        opening_minor: { type: integer, format: int64 }
+        debit_minor: { type: integer, format: int64 }
+        credit_minor: { type: integer, format: int64 }
+        closing_minor: { type: integer, format: int64 }
+
+    TrialBalanceTotals:
+      type: object
+      required: [opening_minor, debit_minor, credit_minor, closing_minor]
+      properties:
+        opening_minor: { type: integer, format: int64 }
+        debit_minor: { type: integer, format: int64 }
+        credit_minor: { type: integer, format: int64 }
+        closing_minor: { type: integer, format: int64 }
+
+    TrialBalance:
+      type: object
+      required: [rows, totals]
+      properties:
+        rows:
+          type: array
+          items: { $ref: '#/components/schemas/TrialBalanceRow' }
+        totals: { $ref: '#/components/schemas/TrialBalanceTotals' }
+
+    TrialBalanceResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/TrialBalance' }
+
+    VATFrequency:
+      type: string
+      enum: [month, quarter, year]
+
+    VATFrequencyInput:
+      type: object
+      required: [frequency]
+      properties:
+        frequency: { $ref: '#/components/schemas/VATFrequency' }
+
+    FiscalYearStartInput:
+      type: object
+      required: [month]
+      properties:
+        month: { type: integer, description: 1 (January) to 12. }
+
+    LedgerRoleAccount:
+      type: object
+      required: [id, code, name]
+      properties:
+        id: { type: string }
+        code: { type: string }
+        name: { type: string }
+
+    LedgerRole:
+      type: object
+      required: [role, group, profit_and_loss, account, in_use]
+      properties:
+        role: { type: string, description: 'debtors, creditors, vat_payable, input_vat, bank, cash, sales, result, suspense, stock, goods_received, cost_of_sales, stock_differences, price_differences, fixed_assets, accumulated_depreciation, depreciation, disposal_result, exchange_result or payment_fees.' }
+        group: { type: string, enum: [core, stock, assets] }
+        profit_and_loss: { type: boolean, description: The role takes a profit and loss account (else a balance sheet one). }
+        account:
+          allOf: [{ $ref: '#/components/schemas/LedgerRoleAccount' }]
+          nullable: true
+        in_use: { type: boolean, description: The account has journal lines; the role cannot move. }
+
+    LedgerRoleInput:
+      type: object
+      required: [account_id]
+      properties:
+        account_id: { type: string }
+
+    LedgerRoleListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/LedgerRole' }
+
+    LedgerRoleResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/LedgerRole' }
+
+    PeriodLock:
+      type: object
+      properties:
+        locked_until: { type: string, format: date, description: the last locked day }
+        years_locked_until: { type: string, format: date, description: the last day of the last closed year }
+        vat_locked_until: { type: string, format: date, description: the last day of the last filed VAT period }
+        first_open_date: { type: string, format: date }
+
+    PeriodLockResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/PeriodLock' }
+
+    FinancialYear:
+      type: object
+      required: [id, start_date, end_date, status, closable, reopenable]
+      properties:
+        id: { type: string }
+        start_date: { type: string, format: date }
+        end_date: { type: string, format: date }
+        status: { type: string, enum: [open, closed] }
+        closed_at: { type: string, format: date-time }
+        closed_by: { type: string }
+        closable: { type: boolean, description: the year can be closed now }
+        reopenable: { type: boolean, description: the year can be reopened (by the owner) }
+
+    FinancialYearResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/FinancialYear' }
+
+    VATPeriod:
+      type: object
+      required: [id, start_date, end_date, frequency, status]
+      properties:
+        id: { type: string }
+        start_date: { type: string, format: date }
+        end_date: { type: string, format: date }
+        frequency: { $ref: '#/components/schemas/VATFrequency' }
+        status: { type: string, enum: [open, filed] }
+        filed_at: { type: string, format: date-time }
+
+    Periods:
+      type: object
+      required: [years, vat_periods, vat_frequency, fiscal_year_start_month, lock]
+      properties:
+        fiscal_year_start_month: { type: integer, description: The month (1 to 12) financial years start in. }
+        years:
+          type: array
+          items: { $ref: '#/components/schemas/FinancialYear' }
+        vat_periods:
+          type: array
+          items: { $ref: '#/components/schemas/VATPeriod' }
+        vat_frequency: { $ref: '#/components/schemas/VATFrequency' }
+        lock: { $ref: '#/components/schemas/PeriodLock' }
+
+    PeriodsResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Periods' }
+
+    ClosingLine:
+      type: object
+      required: [ledger_account_id, code, name, balance_minor]
+      properties:
+        ledger_account_id: { type: string }
+        code: { type: string }
+        name: { type: string }
+        balance_minor: { type: integer, format: int64, description: debit positive }
+
+    ClosingPreview:
+      type: object
+      required: [year, lines, result_minor, result_account]
+      properties:
+        year: { $ref: '#/components/schemas/FinancialYear' }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/ClosingLine' }
+        result_minor: { type: integer, format: int64, description: the year's result, profit positive }
+        result_account:
+          type: object
+          required: [id, code, name]
+          properties:
+            id: { type: string }
+            code: { type: string }
+            name: { type: string }
+        blocked_code: { type: string, description: why the year cannot be closed yet }
+
+    ClosingPreviewResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/ClosingPreview' }
+
+    ErrorResponse:
+      type: object
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }

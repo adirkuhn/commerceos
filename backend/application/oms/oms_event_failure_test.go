@@ -55,7 +55,7 @@ func TestSalesOrderUseCases_FailWhenTheEventCantBeRecorded(t *testing.T) {
 			&stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, failingOutbox())
 		_, err := uc.Execute(ctx, appoms.CreateSalesOrderInput{
 			WarehouseID: "warehouse-1", CurrencyCode: "USD", OccurredAt: time.Now(), Status: omsDomain.SalesOrderStatusPending,
-			LineItems: []appoms.CreateSalesOrderLineItemInput{{Name: "Widget", Quantity: 1, PriceMinorUnits: 500, TotalMinorUnits: 500}},
+			LineItems: []appoms.CreateSalesOrderLineItemInput{{SKUID: "sku-1", Name: "Widget", Quantity: 1, PriceMinorUnits: 500, TotalMinorUnits: 500}},
 		})
 		assert.ErrorIs(t, err, errOMSOutboxDown)
 	})

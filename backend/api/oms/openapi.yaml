@@ -130,6 +130,296 @@ paths:
         '422':
           $ref: '#/components/responses/Error'
 
+  /sales-order-drafts:
+    get:
+      operationId: listSalesOrderDrafts
+      summary: >
+        Sales orders being written by hand, most recently changed first
+        (at most 100). A draft is not an order: no number, no stock, not
+        picked, not sent to a channel, not in reports.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrderDraftListResponse'
+    post:
+      operationId: createSalesOrderDraft
+      summary: Save a new draft order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalesOrderDraftInput'
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrderDraftResponse'
+        '422':
+          $ref: '#/components/responses/Error'
+
+  /sales-order-drafts/{id}:
+    get:
+      operationId: getSalesOrderDraft
+      summary: One draft order with its content
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrderDraftResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: updateSalesOrderDraft
+      summary: Save over a draft order's content
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalesOrderDraftInput'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrderDraftResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteSalesOrderDraft
+      summary: Throw a draft order away
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '204':
+          description: deleted
+        '404':
+          $ref: '#/components/responses/Error'
+
+  /sales-orders/{id}/pdf:
+    get:
+      operationId: getSalesOrderPdf
+      summary: The order confirmation as a PDF, in the shop's default layout and the customer's language
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: The PDF; Content-Disposition names the file.
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '404':
+          $ref: '#/components/responses/Error'
+
+  /sales-orders/{id}/layout:
+    put:
+      operationId: setSalesOrderLayout
+      summary: Pick the layout the order confirmation prints in, at any status
+      description: 422 LAYOUT_NOT_FOUND for a layout the shop does not have.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [layout_id]
+              properties:
+                layout_id: { type: string, format: uuid, nullable: true, description: null for the shop's default. }
+      responses:
+        '204': { description: set }
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+
+  /sales-orders/{id}/sender-identity:
+    put:
+      operationId: setSalesOrderSenderIdentity
+      summary: Pick the sender identity the order confirmation goes out as, at any status
+      description: null follows its workflow's (its customer's, else the shop's default). 422 SENDER_IDENTITY_NOT_FOUND or SENDER_IDENTITY_ARCHIVED.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sender_identity_id]
+              properties:
+                sender_identity_id: { type: string, format: uuid, nullable: true }
+      responses:
+        '204': { description: set }
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+
+  /sales-orders/{id}/send:
+    post:
+      operationId: sendSalesOrder
+      summary: Send the order confirmation, now or later, or mark it as sent
+      description: >
+        method email emails the PDF to each address, as the shop, through
+        its own email connection, else the platform's; with scheduled_for
+        it waits until then. method manual records that the shop sent it
+        itself. 422 DOCUMENT_SEND_* for a refused request, DOCUMENT_NO_EMAIL
+        without an email connection; 502 when the mail server refuses it.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderSendInput' }
+      responses:
+        '201':
+          description: sent, planned or marked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderSendResponse' }
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '502':
+          $ref: '#/components/responses/Error'
+
+  /sales-orders/{id}/sends:
+    get:
+      operationId: listSalesOrderSends
+      summary: How the order confirmation was (or will be) sent, oldest first
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderSendListResponse' }
+        '404':
+          $ref: '#/components/responses/Error'
+
+  /sales-orders/{id}/sends/{sendId}:
+    delete:
+      operationId: cancelSalesOrderSend
+      summary: Cancel a planned email before it goes out
+      description: 409 DOCUMENT_SEND_NOT_WAITING once it was sent or cancelled.
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - { name: sendId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: cancelled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderSendResponse' }
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+
+  /sales-orders/{id}/email:
+    get:
+      operationId: getSalesOrderEmail
+      summary: The email the order confirmation is sent with unless changed
+      description: The billing address and the standard subject and message in the customer's language.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderEmailResponse' }
+        '404':
+          $ref: '#/components/responses/Error'
+
+  /sales-orders/bulk/send:
+    post:
+      operationId: bulkSendSalesOrders
+      summary: Email the selected orders' confirmations to their billing addresses
+      description: >
+        Each goes with the standard email in the customer's language; one
+        without an address is BULK_NO_EMAIL. Each order is handled on its
+        own; one that cannot be is reported with its error code and the
+        rest go on. At most 200 orders (422 BULK_TOO_MANY); none is 422
+        BULK_EMPTY.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderBulkInput' }
+      responses:
+        '200':
+          description: what was done with each order, in the order given
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderBulkResponse' }
+        '422':
+          $ref: '#/components/responses/Error'
+
+  /sales-orders/bulk/mark-sent:
+    post:
+      operationId: bulkMarkSalesOrdersSent
+      summary: Record the selected orders' confirmations as sent by the shop itself
+      description: >
+        Each order is handled on its own; one that cannot be is reported
+        with its error code and the rest go on. At most 200 orders.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderBulkInput' }
+      responses:
+        '200':
+          description: what was done with each order, in the order given
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderBulkResponse' }
+        '422':
+          $ref: '#/components/responses/Error'
+
+  /sales-orders/bulk/pdf:
+    post:
+      operationId: bulkSalesOrderPdfs
+      summary: The selected orders' confirmations as PDFs in one zip file
+      description: >
+        Each PDF is named as it is on its own. Orders that could not be
+        printed are left out and named, comma-separated, in the
+        X-Sales-Orders-Left-Out header; 422 BULK_NO_PDF when none could
+        be. At most 200 orders.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderBulkInput' }
+      responses:
+        '200':
+          description: the zip file; Content-Disposition names it.
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        '422':
+          $ref: '#/components/responses/Error'
+
   /sales-orders/bulk-status:
     post:
       operationId: bulkUpdateSalesOrderStatus
@@ -1125,6 +1415,9 @@ components:
         billing: { $ref: '#/components/schemas/Address' }
         shipping: { $ref: '#/components/schemas/Address' }
         customer_note: { type: string }
+        customer_reference: { type: string, maxLength: 200, description: "The customer's own reference, such as their PO number." }
+        layout_id: { type: string, nullable: true, description: The layout its confirmation prints in; null for the shop's default. }
+        sender_identity_id: { type: string, nullable: true, description: "The sender identity its confirmation goes out as; null follows its workflow's." }
         currency_code: { type: string }
         discount_total_minor_units: { type: integer, format: int64 }
         shipping_total_minor_units: { type: integer, format: int64 }
@@ -1211,6 +1504,9 @@ components:
         # whatever the source provided, so the line reads correctly even
         # unlinked.
         sku_id: { type: string, nullable: true }
+        free_line: { type: boolean, description: Billed only; never stocked, picked or matched to a SKU. }
+        vat_code_id: { type: string, nullable: true, description: "The VAT code the line was taxed under (a free line's own; the one chosen on the line, else the product's at the time of sale)." }
+        ledger_account_id: { type: string, nullable: true, description: "The line's category: the revenue account it is booked to; null the sales account." }
         name: { type: string }
         sku_code: { type: string }
         barcode: { type: string }
@@ -1573,9 +1869,17 @@ components:
 
     CreateSalesOrderLineItem:
       type: object
-      required: [sku_id, quantity, price_minor_units]
+      required: [quantity, price_minor_units]
       properties:
-        sku_id: { type: string }
+        sku_id: { type: string, description: Required unless free_line. }
+        free_line:
+          type: boolean
+          default: false
+          description: >-
+            A line with no product (name is what is billed, such as
+            "Installation"): never stocked, picked or matched to a SKU.
+        vat_code_id: { type: string, nullable: true, description: "The sales VAT code of a free line; on a product line, the code chosen over the product's (null: the product's). The amounts are priced at it." }
+        ledger_account_id: { type: string, nullable: true, description: "The line's category: one of the shop's revenue accounts; null the sales account. 422 LINE_CATEGORY_NOT_REVENUE otherwise." }
         name: { type: string }
         sku_code: { type: string }
         quantity: { type: integer, format: int64 }
@@ -1595,6 +1899,14 @@ components:
       type: object
       required: [warehouse_id, currency_code, occurred_at, line_items]
       properties:
+        layout_id: { type: string, format: uuid, nullable: true, description: The layout its confirmation prints in; null for the shop's default. }
+        draft_id:
+          type: string
+          format: uuid
+          description: >
+            Confirms this draft order: the draft is removed with the order's
+            creation, so a draft becomes one order at most (404
+            SALES_ORDER_DRAFT_NOT_FOUND once it is gone).
         number:
           type: string
           description: Left empty, the order gets the tenant's next number (CO-1001, CO-1002, ...).
@@ -1605,6 +1917,7 @@ components:
         billing: { $ref: '#/components/schemas/Address' }
         shipping: { $ref: '#/components/schemas/Address' }
         customer_note: { type: string }
+        customer_reference: { type: string, maxLength: 200, description: "The customer's own reference, such as their PO number." }
         currency_code: { type: string }
         discount_total_minor_units: { type: integer, format: int64 }
         shipping_total_minor_units: { type: integer, format: int64 }
@@ -1627,21 +1940,23 @@ components:
 
     EditSalesOrderRequest:
       type: object
-      required: [warehouse_id, occurred_at, line_items]
+      required: [warehouse_id, occurred_at, line_items, number, customer_id, billing, shipping, customer_note, customer_reference, shipping_total_minor_units, fee_label, fee_total_minor_units, tax_total_minor_units, total_minor_units]
       properties:
         number:
+          nullable: true
           type: string
           description: Left empty, the order keeps its number.
         warehouse_id: { type: string }
         customer_id: { type: string, nullable: true }
-        billing: { $ref: '#/components/schemas/Address' }
-        shipping: { $ref: '#/components/schemas/Address' }
-        customer_note: { type: string }
-        shipping_total_minor_units: { type: integer, format: int64 }
-        fee_label: { type: string, maxLength: 100 }
-        fee_total_minor_units: { type: integer, format: int64, minimum: 0 }
-        tax_total_minor_units: { type: integer, format: int64 }
-        total_minor_units: { type: integer, format: int64 }
+        billing: { allOf: [{ $ref: '#/components/schemas/Address' }], nullable: true }
+        shipping: { allOf: [{ $ref: '#/components/schemas/Address' }], nullable: true }
+        customer_note: { type: string, nullable: true }
+        customer_reference: { type: string, maxLength: 200, description: "The customer's own reference, such as their PO number.", nullable: true }
+        shipping_total_minor_units: { type: integer, format: int64, nullable: true }
+        fee_label: { type: string, maxLength: 100, nullable: true }
+        fee_total_minor_units: { type: integer, format: int64, minimum: 0, nullable: true }
+        tax_total_minor_units: { type: integer, format: int64, nullable: true }
+        total_minor_units: { type: integer, format: int64, nullable: true }
         occurred_at: { type: string, format: date-time }
         line_items:
           type: array
@@ -1712,6 +2027,145 @@ components:
       type: object
       properties:
         data: { $ref: '#/components/schemas/ForceAcceptStockResult' }
+        error: { nullable: true }
+
+    OrderSendInput:
+      type: object
+      required: [method]
+      properties:
+        method: { type: string, enum: [email, manual] }
+        recipients:
+          type: array
+          maxItems: 10
+          items: { type: string, maxLength: 320 }
+          description: For email, one or more plain addresses.
+        subject: { type: string, maxLength: 200 }
+        body: { type: string, maxLength: 10000, description: Plain text; blank lines start a new paragraph. }
+        scheduled_for: { type: string, format: date-time, nullable: true, description: Send the email then instead of now (within a year). }
+        idempotency_key: { type: string, minLength: 1, maxLength: 100, description: "One user action (a click, a bulk run) sends once: a repeat with the same key gets the first send back instead of a second email; the key used for something else is 409 DOCUMENT_SEND_KEY_REUSED. Printable characters without spaces." }
+
+    OrderSend:
+      type: object
+      required: [id, method, scheduled_for, sent_at, failed_at, cancelled_at, waiting, state, created_at]
+      properties:
+        id: { type: string }
+        method: { type: string, enum: [email, manual] }
+        scheduled_for: { type: string, format: date-time, nullable: true }
+        sent_at: { type: string, format: date-time, nullable: true }
+        cancelled_at: { type: string, format: date-time, nullable: true }
+        waiting: { type: boolean, description: A planned email nobody has taken, sent or cancelled yet. }
+        state:
+          type: string
+          enum: [planned, sending, unknown, sent, failed, cancelled]
+          description: "planned waits for its time; sending is going out now; unknown was taken for sending 15 minutes ago and never ended -- it may or may not have gone, and is never sent again by itself (check before sending again); failed did not go; sent; cancelled."
+        failed_at: { type: string, format: date-time, nullable: true, description: When the email could not go out. }
+        recipients:
+          type: array
+          items: { type: string }
+          description: Kept only while a planned email waits.
+        created_at: { type: string, format: date-time }
+
+    OrderSendResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/OrderSend' }
+        error: { nullable: true }
+
+    OrderSendListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/OrderSend' }
+        error: { nullable: true }
+
+    OrderEmail:
+      type: object
+      required: [to, subject, body, language]
+      properties:
+        to:
+          type: array
+          items: { type: string }
+        subject: { type: string }
+        body: { type: string }
+        language: { type: string }
+
+    OrderEmailResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/OrderEmail' }
+        error: { nullable: true }
+
+    OrderBulkInput:
+      type: object
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          items: { type: string }
+        idempotency_key: { type: string, minLength: 1, maxLength: 100, description: "send and mark-sent: one bulk run sends each document once; a repeat with the same key reports the documents already handled as done." }
+
+    OrderBulkOutcome:
+      type: object
+      required: [id, ok]
+      properties:
+        id: { type: string }
+        ok: { type: boolean }
+        error_code: { type: string, description: why the order was not handled }
+
+    OrderBulkResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/OrderBulkOutcome' }
+
+    SalesOrderDraftInput:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: object
+          additionalProperties: true
+          description: >
+            The order form as it stands, in the shape of
+            CreateSalesOrderRequest; it may be incomplete. At most 256 KiB.
+
+    SalesOrderDraftSummary:
+      type: object
+      required: [id, customer_name, currency_code, total_minor_units, line_count, created_at, updated_at]
+      properties:
+        id: { type: string }
+        customer_name: { type: string, description: 'Billing company, else name, else email; empty when none is typed yet.' }
+        currency_code: { type: string }
+        total_minor_units: { type: integer, format: int64 }
+        line_count: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    SalesOrderDraft:
+      allOf:
+        - $ref: '#/components/schemas/SalesOrderDraftSummary'
+        - type: object
+          required: [content]
+          properties:
+            content:
+              type: object
+              additionalProperties: true
+
+    SalesOrderDraftResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/SalesOrderDraft' }
+        error: { nullable: true }
+
+    SalesOrderDraftListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/SalesOrderDraftSummary' }
         error: { nullable: true }
 
     ErrorResponse:

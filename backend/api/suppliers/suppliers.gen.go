@@ -39,13 +39,20 @@ func (e SupplierStatus) Valid() bool {
 
 // CreateSupplierRequest defines model for CreateSupplierRequest.
 type CreateSupplierRequest struct {
-	Country      *string        `json:"country,omitempty"`
-	Email        *string        `json:"email,omitempty"`
-	LeadTimeDays *int32         `json:"lead_time_days,omitempty"`
-	Name         string         `json:"name"`
-	Notes        *string        `json:"notes,omitempty"`
-	Phone        *string        `json:"phone,omitempty"`
-	Status       SupplierStatus `json:"status"`
+	Country *string `json:"country,omitempty"`
+
+	// DefaultLedgerAccountId a cost, expense or asset account; 422 SUPPLIER_CATEGORY_NOT_COST otherwise
+	DefaultLedgerAccountId *string `json:"default_ledger_account_id,omitempty"`
+
+	// Details What incoming invoices and payments need from a supplier. All optional; the country is the supplier's country. VAT number, IBAN and BIC are normalized (spaces and dots dropped, upper case). 422 SUPPLIER_INVALID_IBAN or SUPPLIER_INVALID_BIC when one is wrong.
+	Details         *SupplierDetails `json:"details,omitempty"`
+	Email           *string          `json:"email,omitempty"`
+	LeadTimeDays    *int32           `json:"lead_time_days,omitempty"`
+	Name            string           `json:"name"`
+	Notes           *string          `json:"notes,omitempty"`
+	PaymentTermDays *int32           `json:"payment_term_days,omitempty"`
+	Phone           *string          `json:"phone,omitempty"`
+	Status          SupplierStatus   `json:"status"`
 }
 
 // EmptyResponse defines model for EmptyResponse.
@@ -65,17 +72,40 @@ type ErrorResponse struct {
 
 // Supplier defines model for Supplier.
 type Supplier struct {
-	Country      string         `json:"country"`
-	CreatedAt    time.Time      `json:"created_at"`
-	Email        string         `json:"email"`
-	Id           string         `json:"id"`
-	LeadTimeDays *int32         `json:"lead_time_days,omitempty"`
-	Name         string         `json:"name"`
-	Notes        string         `json:"notes"`
-	Phone        string         `json:"phone"`
-	Status       SupplierStatus `json:"status"`
-	TenantId     string         `json:"tenant_id"`
-	UpdatedAt    time.Time      `json:"updated_at"`
+	Country   string    `json:"country"`
+	CreatedAt time.Time `json:"created_at"`
+
+	// DefaultLedgerAccountId the cost category its incoming documents' lines get when nothing else says
+	DefaultLedgerAccountId *string `json:"default_ledger_account_id,omitempty"`
+
+	// Details What incoming invoices and payments need from a supplier. All optional; the country is the supplier's country. VAT number, IBAN and BIC are normalized (spaces and dots dropped, upper case). 422 SUPPLIER_INVALID_IBAN or SUPPLIER_INVALID_BIC when one is wrong.
+	Details      SupplierDetails `json:"details"`
+	Email        string          `json:"email"`
+	Id           string          `json:"id"`
+	LeadTimeDays *int32          `json:"lead_time_days,omitempty"`
+	Name         string          `json:"name"`
+	Notes        string          `json:"notes"`
+
+	// PaymentTermDays days the supplier gives to pay; an incoming document without a due date is due this long after its date
+	PaymentTermDays *int32         `json:"payment_term_days,omitempty"`
+	Phone           string         `json:"phone"`
+	Status          SupplierStatus `json:"status"`
+	TenantId        string         `json:"tenant_id"`
+	UpdatedAt       time.Time      `json:"updated_at"`
+}
+
+// SupplierDetails What incoming invoices and payments need from a supplier. All optional; the country is the supplier's country. VAT number, IBAN and BIC are normalized (spaces and dots dropped, upper case). 422 SUPPLIER_INVALID_IBAN or SUPPLIER_INVALID_BIC when one is wrong.
+type SupplierDetails struct {
+	Address1 string `json:"address_1"`
+	Address2 string `json:"address_2"`
+	Bic      string `json:"bic"`
+	City     string `json:"city"`
+	Iban     string `json:"iban"`
+
+	// KvkNumber Chamber of Commerce number.
+	KvkNumber string `json:"kvk_number"`
+	Postcode  string `json:"postcode"`
+	VatNumber string `json:"vat_number"`
 }
 
 // SupplierListResponse defines model for SupplierListResponse.
@@ -93,15 +123,22 @@ type SupplierResponse struct {
 // SupplierStatus defines model for SupplierStatus.
 type SupplierStatus string
 
-// UpdateSupplierRequest defines model for UpdateSupplierRequest.
+// UpdateSupplierRequest A partial update: a property left out keeps its saved value. The nullable ones are cleared by sending null.
 type UpdateSupplierRequest struct {
-	Country      *string        `json:"country,omitempty"`
-	Email        *string        `json:"email,omitempty"`
-	LeadTimeDays *int32         `json:"lead_time_days,omitempty"`
-	Name         string         `json:"name"`
-	Notes        *string        `json:"notes,omitempty"`
-	Phone        *string        `json:"phone,omitempty"`
-	Status       SupplierStatus `json:"status"`
+	Country *string `json:"country,omitempty"`
+
+	// DefaultLedgerAccountId a cost, expense or asset account; 422 SUPPLIER_CATEGORY_NOT_COST otherwise
+	DefaultLedgerAccountId *string `json:"default_ledger_account_id,omitempty"`
+
+	// Details Replaces the details as a whole; left out, they stay as they are.
+	Details         *SupplierDetails `json:"details,omitempty"`
+	Email           *string          `json:"email,omitempty"`
+	LeadTimeDays    *int32           `json:"lead_time_days,omitempty"`
+	Name            *string          `json:"name,omitempty"`
+	Notes           *string          `json:"notes,omitempty"`
+	PaymentTermDays *int32           `json:"payment_term_days,omitempty"`
+	Phone           *string          `json:"phone,omitempty"`
+	Status          *SupplierStatus  `json:"status,omitempty"`
 }
 
 // Id defines model for id.
@@ -127,6 +164,9 @@ type ServerInterface interface {
 	// DeleteSupplier Delete a supplier
 	// (DELETE /suppliers/{id})
 	DeleteSupplier(c *gin.Context, id Id)
+	// GetSupplier One supplier of the current tenant
+	// (GET /suppliers/{id})
+	GetSupplier(c *gin.Context, id Id)
 	// UpdateSupplier Update a supplier
 	// (PATCH /suppliers/{id})
 	UpdateSupplier(c *gin.Context, id Id)
@@ -192,6 +232,31 @@ func (siw *ServerInterfaceWrapper) DeleteSupplier(c *gin.Context) {
 	siw.Handler.DeleteSupplier(c, id)
 }
 
+// GetSupplier operation middleware
+func (siw *ServerInterfaceWrapper) GetSupplier(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetSupplier(c, id)
+}
+
 // UpdateSupplier operation middleware
 func (siw *ServerInterfaceWrapper) UpdateSupplier(c *gin.Context) {
 
@@ -247,6 +312,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/suppliers", wrapper.ListSuppliers)
 	router.POST(options.BaseURL+"/suppliers", wrapper.CreateSupplier)
 	router.DELETE(options.BaseURL+"/suppliers/:id", wrapper.DeleteSupplier)
+	router.GET(options.BaseURL+"/suppliers/:id", wrapper.GetSupplier)
 	router.PATCH(options.BaseURL+"/suppliers/:id", wrapper.UpdateSupplier)
 }
 
@@ -255,20 +321,30 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"7FZJb/M2EP0rwrSHFlAt28lJtzbJIUCAFjFyCgyDkcY2U3EJOTJgGPrvBUktka0ktuuml+9iyBxylvfe",
-	"kLODTAmtJEqykO5AM8MEEhr/j+f+V0IKmtEaYpBMIKTOEIPBt5IbzCElU2IMNlujYO4EbbXbZclwuYKq",
-	"qtxmq5W06P3eGaOM+8iUJJTkPpnWBc8YcSWTV6ukW+s8/mxwCSn8lHTpJsFqE+/tsfYfouVoM8O1cwYp",
-	"oA/n1usjzuONQUY4K11YNI/4VqL1iWijNBriIdVMlZLMdqCqGFAwXgxaCmT5grjARc623s9SGcHIQSfp",
-	"agoxCC65KAWk4xhkWRTspcAGydofl4QrNM5hwH3nTj2gXNEa0kl8GFcqCmkfWPRaSRy0WGJU2q9AboCa",
-	"hd2B0ob/55Bf62vepqZeXjEjF+ZOaNq2LB3gnDPyRPehcCA3WtmzVEMxeko4I8Y+9/kwZAKtZash22FW",
-	"Q3k2YJ4mt8wrNl8w6gkqZ4S/Oa1BfIpEQ2+fo9zj1fo/6jMGQskkLT6os9T5iWDuKd5fgV2MuGmBgHhT",
-	"UNwy2hbSoNAjtJfQ/BPJPHBLXyucE4qjIYNOoswYtoUTu667Q79K69hszok+a2WC0l2rz8Ay4htHAZf1",
-	"53ygQ5487j/ege95B9x+LpfKq6L3SDeOo5vHp9vol1wJxmVi61X768i1GycHDtwoIdBk+Ocsao7Z6Pe/",
-	"7iGGDRobHE5GY1eW0iiZ5pDC1Wg8unKdyWjt6+y8u38r9LQ70v0Ucp9DCq7d2hCwN8ZMx+OLDTGD/T0w",
-	"y6i/wyBTCsGcHH2GUVtItFQmojVGWWkMSorCDeWZV3agwP4YVE91aOkPlW8vVtzwrFX1xVO/xXsITy6O",
-	"8Gfo1jeyg+t6Ov3IY5tiGD33CAnFRqwlxds7rSU7nldB/wUSHlJy69ffUfJ+KH8eTqnbkvAcqvl/qNT+",
-	"IPeBRGO4Hl+fh18ov4ef79lsfQhV//I+H6rLS374WTlK8uNvlfzpbP2L3gio9HvDbUCzaSgrTQEpJEzz",
-	"ZDOBal79EwAA//8=",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

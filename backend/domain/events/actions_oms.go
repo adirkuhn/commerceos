@@ -51,3 +51,24 @@ var (
 
 var SalesOrderLineItemSubstituted = defineAction("oms.sales_order_line_item.substituted",
 	"A different product was given for an order line while picking or packing (its stock movements raise inventory events). data: sales_order_id, substitute_sku_id, quantity, original_qty_covered, return_to_stock, source (picking or packing).")
+
+// Order documents (backend/application/documents).
+var SalesOrderSent = defineAction("oms.sales_order.sent",
+	"An order confirmation went to its customer: emailed with its PDF (now or as planned), or marked as sent by the shop (to whom is not recorded). data: number, method, planned.")
+
+// SalesOrderSendScheduled: an order confirmation's email was planned for later.
+var SalesOrderSendScheduled = defineAction("oms.sales_order.send_scheduled",
+	"An order confirmation's email was planned for later (to whom is not recorded). data: number.")
+
+// SalesOrderSendCancelled: a planned order confirmation email was cancelled.
+var SalesOrderSendCancelled = defineAction("oms.sales_order.send_cancelled",
+	"A planned email of an order confirmation was cancelled before it went out. data: number.")
+
+// SalesOrderLayoutChanged: the layout an order's confirmation prints in.
+var SalesOrderLayoutChanged = defineAction("oms.sales_order.layout_changed",
+	"The layout a sales order's confirmation prints in was changed (changes: layout_id).")
+
+// SalesOrderSenderChanged: the sender identity an order's confirmation
+// goes out as.
+var SalesOrderSenderChanged = defineAction("oms.sales_order.sender_identity_changed",
+	"The sender identity a sales order's confirmation goes out as was changed; null follows its workflow's (changes: sender_identity_id).")

@@ -149,6 +149,16 @@ type SalesOrder struct {
 	Billing      Address
 	Shipping     Address
 	CustomerNote string
+	// CustomerReference is the customer's own reference for the order,
+	// such as their PO number.
+	CustomerReference string
+	// LayoutID is the layout its confirmation prints in; nil is the
+	// shop's default.
+	LayoutID *string
+	// SenderIdentityID is the sender identity its confirmation goes out
+	// as (domain/senders); nil follows its workflow's -- its customer's,
+	// else the shop's default.
+	SenderIdentityID *string
 
 	CurrencyCode            string
 	DiscountTotalMinorUnits int64
@@ -301,14 +311,21 @@ type SalesOrderLineItem struct {
 	SubtotalTaxMinorUnits int64
 	TotalMinorUnits       int64 // post-discount, Woo's line_items.total
 	TotalTaxMinorUnits    int64
-	// TaxClassID snapshots the SKU's tax classification at sale time (same
+	// VATCodeID snapshots the SKU's tax classification at sale time (same
 	// snapshot reasoning as Name/SKUCode) -- SubtotalTaxMinorUnits/
 	// TotalTaxMinorUnits are the tax amount as computed by whoever sent the
 	// order (POS, Woo, or the amount typed into a manual order); this is
 	// what that amount was classified under, for audit purposes. Nil when
 	// the SKU had no tax class set, or for line items created before this
 	// field existed.
-	TaxClassID *string
+	VATCodeID *string
+	// FreeLine is a line typed on a manual order with no product, such as
+	// "Installation": billed only, never stocked, picked or matched to a
+	// SKU (SKUID stays nil). VATCodeID says what it is taxed at.
+	FreeLine bool
+	// LedgerAccountID is the line's category: the revenue account it is
+	// booked to. Nil books it to the shop's sales account.
+	LedgerAccountID *string
 	// TotalIncludesTax says whether TotalMinorUnits already contains
 	// TotalTaxMinorUnits (lines priced with a tax-inclusive shop price:
 	// manual, quote, POS, Bol, WhatsApp, extras added while working the
@@ -367,3 +384,14 @@ type SalesOrderLineItem struct {
 
 // DisplayNumber is the human-facing order reference.
 func (o SalesOrder) DisplayNumber() string { return o.Number }
+
+// StockedLines leaves out free lines: what picking and packing handle.
+func StockedLines(lines []SalesOrderLineItem) []SalesOrderLineItem {
+	out := make([]SalesOrderLineItem, 0, len(lines))
+	for _, l := range lines {
+		if !l.FreeLine {
+			out = append(out, l)
+		}
+	}
+	return out
+}

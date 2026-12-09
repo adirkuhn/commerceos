@@ -64,7 +64,7 @@ export function ProductEditPage({ productId, categories, onCreateCategory, onUpd
   // ?merge=choose while picking the existing product, then ?merge=<its id>.
   const [mergeParam, setMergeParam] = useQueryString('merge', { history: 'push' })
   const mergeTargetId = mergeParam && mergeParam !== MERGE_CHOOSING ? mergeParam : null
-  const { taxClasses, defaultTaxClass, tenantSettings, rateFor } = useSkuTaxContext()
+  const { vatCodes, defaultVatCode, tenantSettings, rateFor } = useSkuTaxContext()
   const form = useProductEditForm({ token, productId, tenantSettings, onCreate, onUpdate })
   const { savedProductId, detail, fields, setField, sku, setSkuField, patchSku, currentSku, showFlatSKU } = form
   const connections = useChannelConnections(token)
@@ -80,7 +80,7 @@ export function ProductEditPage({ productId, categories, onCreateCategory, onUpd
   // connections still loading) -- show General rather than an empty page.
   const activeTab: EditorTab = availableTabs.includes(requestedTab) ? requestedTab : 'general'
 
-  const taxRateForPreview = rateFor(sku.taxClassId)
+  const taxRateForPreview = rateFor(sku.vatCodeId)
   const taxPreview = computeTaxPreview(
     sku.price.trim() === '' ? null : parsePriceToMinorUnits(sku.price), taxRateForPreview, tenantSettings?.prices_include_tax,
   )
@@ -163,7 +163,7 @@ export function ProductEditPage({ productId, categories, onCreateCategory, onUpd
                 {showFlatSKU && (
                   <FlatSkuPricingCard
                     form={sku} setField={setSkuField} currentSkuId={currentSku?.id ?? null}
-                    taxClasses={taxClasses} defaultTaxClass={defaultTaxClass} taxPreview={taxPreview}
+                    vatCodes={vatCodes} defaultVatCode={defaultVatCode} taxPreview={taxPreview}
                   />
                 )}
 
@@ -238,7 +238,7 @@ export function ProductEditPage({ productId, categories, onCreateCategory, onUpd
                 await detail.updateSKU(skuId, {
                   ...skuPassThroughPayload(target),
                   barcode: newBarcode || undefined,
-                  tax_class_id: target.tax_class_id,
+                  vat_code_id: target.vat_code_id,
                 })
               }}
             />

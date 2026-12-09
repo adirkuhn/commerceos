@@ -3,7 +3,7 @@ import { ChevronRight } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { quotePath, salesOrderPath } from '../format'
+import { proposalOutcome } from '../outcome'
 import { Markdown } from '../markdown/Markdown'
 import type { AssistantMessage, AssistantProposal } from '../types'
 
@@ -115,12 +115,11 @@ function MessageItem({ message: m, proposals, renderProposal }: {
 // the translated line when there's nothing to link.
 function DecisionLine({ notice, proposal: p }: { notice: 'proposal_confirmed' | 'proposal_rejected'; proposal?: AssistantProposal }) {
   const { t } = useTranslation('assistant')
-  if (notice === 'proposal_confirmed' && p?.status === 'confirmed' && p.result_id) {
-    const order = p.kind === 'convert_quote'
-    const label = order ? t('proposal.createdOrder', { ref: p.result_ref ?? '' }) : t('proposal.createdQuote', { ref: p.result_ref ?? '' })
+  const outcome = notice === 'proposal_confirmed' && p ? proposalOutcome(p, t) : null
+  if (outcome?.to) {
     return (
-      <Link to={order ? salesOrderPath(p.result_id) : quotePath(p.result_id)} className="text-success hover:underline">
-        {`✓ ${label}`}
+      <Link to={outcome.to} className="text-success hover:underline">
+        {`✓ ${outcome.label}`}
       </Link>
     )
   }

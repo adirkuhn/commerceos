@@ -161,15 +161,15 @@ type SKU struct {
 	// ErrPricePerKiloOnlyForPerWeight). Same minor-unit convention as
 	// PriceMinorUnits, priced per whole kilo.
 	PricePerKiloMinorUnits *int64
-	// TaxClassID is nil unless this SKU has its own tax.TaxClass assigned
+	// VATCodeID is nil unless this SKU has its own tax.TaxClass assigned
 	// -- nil means "use the tenant's default class" (see
 	// tax.TaxClass.IsDefault), the common case, so most SKUs never set
 	// this at all.
-	TaxClassID *string
+	VATCodeID *string
 	// WooTaxClassSlug/WooTaxStatus are informational provenance only, set
 	// once by ImportWooProductsUseCase when this SKU came from a
 	// WooCommerce store -- never read by tax calculation (that always
-	// goes through TaxClassID). "" for WooTaxClassSlug means Woo's own
+	// goes through VATCodeID). "" for WooTaxClassSlug means Woo's own
 	// Standard rate. Both nil for a SKU never imported from Woo.
 	WooTaxClassSlug *string
 	WooTaxStatus    *string

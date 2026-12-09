@@ -6,7 +6,7 @@ import { parseIntOrUndefined } from './productFormat'
 // scale-barcode fields, the case/weight-pool links...). This is that
 // "everything as loaded" payload; callers spread their edits on top.
 //
-// tax_class_id is deliberately NOT included: the variant-row inline editors
+// vat_code_id is deliberately NOT included: the variant-row inline editors
 // have never sent it, and changing that is a behaviour change, not a
 // refactor. Callers that do send it add it explicitly.
 export function skuPassThroughPayload(sku: SKU): UpdateSKUPayload {

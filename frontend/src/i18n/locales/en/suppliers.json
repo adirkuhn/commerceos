@@ -37,5 +37,20 @@
     "inactive": "Inactive"
   },
   "subject": "Supplier",
-  "unknownError": "Unknown error"
+  "unknownError": "Unknown error",
+  "details": {
+    "address": "Address",
+    "address1": "Address line 1",
+    "address2": "Address line 2",
+    "postcode": "Postcode",
+    "city": "City",
+    "taxAndBank": "Tax and bank",
+    "vatNumber": "VAT number",
+    "kvkNumber": "KVK number"
+  },
+  "paymentTerm": "Payment term (days)",
+  "paymentTermHint": "Incoming documents from this supplier are due this many days after their date",
+  "defaultCategory": "Default category",
+  "defaultCategoryHint": "What its incoming documents' lines are booked to when nothing else says",
+  "noDefaultCategory": "None"
 }

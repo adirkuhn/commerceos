@@ -1,0 +1,133 @@
+import { getCustomer } from '../customers/api'
+import { getSupplier } from '../suppliers/api'
+import { getProduct } from '../pms/api'
+import { getSalesOrder } from '../oms/api'
+import { customerName } from '../oms/salesOrderDisplay'
+import { getQuote } from '../quotes/quotesApi'
+import { getInvoice } from '../invoices/api'
+import { getPurchaseOrder } from '../procurement/api'
+import { getCompanyProfile } from '../settings/company/api'
+import { getSKUStockLevel } from '../inventory/api'
+import { cached, forgetAll } from './entityCache'
+import type { EntityType } from './entityTypes'
+
+// A fact on a card: its label (a key under entities:facts), and its value,
+// formatted by the card (money in minor units, a date, or plain text).
+export type FactLabel =
+  | 'clientNumber' | 'email' | 'phone' | 'city' | 'country' | 'vatNumber' | 'sku' | 'price' | 'priceFrom' | 'variants'
+  | 'customer' | 'subject' | 'date' | 'due' | 'validUntil' | 'expected' | 'total' | 'legalName' | 'chamberOfCommerce'
+  | 'supplier' | 'inStock' | 'available'
+
+export type Fact =
+  | { label: FactLabel; kind: 'text'; value: string }
+  | { label: FactLabel; kind: 'money'; minor: number; currency: string }
+  | { label: FactLabel; kind: 'date'; value: string }
+
+// What a hover card shows about a record.
+export interface EntitySummary {
+  // '' when the record has no name or number of its own; the card then
+  // names its type.
+  title: string
+  // A status key, shown as a tag (translated under entities:status).
+  status?: string
+  facts: Fact[]
+}
+
+// What a card may add when the module behind it is on.
+export interface SummaryOptions {
+  // Stock levels (the warehouse module).
+  stock?: boolean
+}
+
+type Loader = (token: string, id: string, opts: SummaryOptions) => Promise<EntitySummary>
+
+const text = (label: FactLabel, value: string | null | undefined): Fact[] =>
+  value && value.trim() ? [{ label, kind: 'text', value: value.trim() }] : []
+const money = (label: FactLabel, minor: number | null | undefined, currency: string | null | undefined): Fact[] =>
+  minor == null || !currency ? [] : [{ label, kind: 'money', minor, currency }]
+const date = (label: FactLabel, value: string | null | undefined): Fact[] => (value ? [{ label, kind: 'date', value }] : [])
+const joined = (...parts: (string | null | undefined)[]) => parts.map(p => p?.trim()).filter(Boolean).join(' ')
+
+const loaders: Record<EntityType, Loader> = {
+  async customer(token, id) {
+    const c = await getCustomer(token, id)
+    const city = c.billing?.city || c.shipping?.city
+    return {
+      title: c.display_name || joined(c.first_name, c.last_name) || c.email,
+      facts: [...text('clientNumber', c.client_number), ...text('email', c.email), ...text('phone', c.billing?.phone), ...text('city', city),
+        ...text('vatNumber', c.vat_number)],
+    }
+  },
+  async supplier(token, id) {
+    const s = await getSupplier(token, id)
+    return { title: s.name, status: s.status, facts: [...text('email', s.email), ...text('phone', s.phone), ...text('country', s.country)] }
+  },
+  async product(token, id, opts) {
+    const { product, variants } = await getProduct(token, id)
+    const skus = variants.flatMap(v => v.skus ?? [])
+    const prices = skus.map(s => s.price_minor_units)
+    const facts: Fact[] = skus.length === 1
+      ? [...text('sku', skus[0].sku_code), ...money('price', skus[0].price_minor_units, skus[0].currency_code)]
+      : [...text('variants', skus.length ? String(skus.length) : ''), ...(prices.length ? money('priceFrom', Math.min(...prices), skus[0].currency_code) : [])]
+    // Stock counts units across warehouses; a weight pool (kilo) is not a
+    // count of things to sell, so it is left out.
+    const counted = skus.filter(s => s.unit_type !== 'kilo')
+    if (opts.stock && counted.length > 0) {
+      const levels = await Promise.all(counted.map(s => getSKUStockLevel(token, s.id)))
+      const sum = (pick: (l: { total: number; syncable: number }) => number) => String(levels.reduce((n, l) => n + pick(l), 0))
+      facts.push(...text('inStock', sum(l => l.total)), ...text('available', sum(l => l.syncable)))
+    }
+    return { title: product.name, status: product.status, facts }
+  },
+  async order(token, id) {
+    const { sales_order: o } = await getSalesOrder(token, id)
+    return {
+      title: `#${o.number}`, status: o.status,
+      facts: [...text('customer', customerName(o, '')), ...date('date', o.occurred_at), ...money('total', o.total_minor_units, o.currency_code)],
+    }
+  },
+  async quote(token, id) {
+    const q = await getQuote(token, id)
+    return {
+      title: q.reference ?? '', status: q.number == null ? 'draft' : undefined,
+      facts: [...text('customer', q.customer?.name), ...text('subject', q.reference_text), ...date('date', q.quote_date),
+        ...date('validUntil', q.valid_until), ...money('total', q.total_minor_units, q.currency_code)],
+    }
+  },
+  async invoice(token, id) {
+    const i = await getInvoice(token, id)
+    return {
+      title: i.number, status: i.status === 'draft' ? 'draft' : i.settlement?.state ?? i.status,
+      facts: [...text('customer', i.bill_to?.name), ...date('date', i.issue_date), ...date('due', i.due_date),
+        ...money('total', i.totals?.gross_minor, i.currency)],
+    }
+  },
+  async 'purchase-order'(token, id) {
+    const { purchase_order: p } = await getPurchaseOrder(token, id)
+    const supplier = p.supplier_id ? await getSupplier(token, p.supplier_id).then(s => s.name, () => '') : p.suggested_supplier_name
+    return {
+      title: '', status: p.status,
+      facts: [...text('supplier', supplier), ...date('date', p.created_at), ...date('expected', p.expected_date), ...money('total', p.total_minor_units, p.currency_code)],
+    }
+  },
+  async company(token) {
+    const c = await getCompanyProfile(token)
+    return {
+      title: c.trading_name || c.legal_name,
+      facts: [...text('legalName', c.legal_name), ...text('vatNumber', c.vat_number), ...text('chamberOfCommerce', c.chamber_of_commerce),
+        ...text('city', c.address?.city), ...text('email', c.email)],
+    }
+  },
+}
+
+// loadSummary loads a record's card once while fresh (see entityCache);
+// a save elsewhere forgets it, so the next card shows the change.
+export function loadSummary(token: string, type: EntityType, id: string, opts: SummaryOptions = {}): Promise<EntitySummary> {
+  const key = `${type}:${id}${opts.stock ? '|stock' : ''}`
+  return cached(key, () => loaders[type](token, id, opts))
+}
+
+// forgetSummaries empties the cache (tests).
+export function forgetSummaries(): void {
+  forgetAll()
+}

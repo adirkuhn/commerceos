@@ -58,7 +58,7 @@ type closeToExpiryRow struct {
 	PromotionName       string     `gorm:"column:promotion_name"`
 	LotCostMinorUnits   *int64     `gorm:"column:lot_cost_minor_units"`
 	SKUCostMinorUnits   *int64     `gorm:"column:sku_cost_minor_units"`
-	TaxClassID          *string    `gorm:"column:tax_class_id"`
+	VATCodeID          *string    `gorm:"column:vat_code_id"`
 	UnitType            string     `gorm:"column:unit_type"`
 }
 
@@ -77,7 +77,7 @@ func (r *CloseToExpiryRepo) ListCloseToExpiryBatches(ctx context.Context, q invD
 			s.price_minor_units, s.sale_price_minor_units, s.sale_end_date, s.currency_code,
 			bs.acknowledged_at, cl.promotion_id, COALESCE(cl.promotion_name, '') AS promotion_name,
 			bs.landed_cost_minor_units AS lot_cost_minor_units, COALESCE(s.inventory_cost_minor_units, s.cost_price_minor_units) AS sku_cost_minor_units,
-			s.tax_class_id, s.unit_type
+			s.vat_code_id, s.unit_type
 		FROM batch_stock bs
 		JOIN warehouses w ON w.id = bs.warehouse_id
 		JOIN skus s ON s.id = bs.sku_id
@@ -137,7 +137,7 @@ func toCloseToExpiryBatch(row closeToExpiryRow) invDomain.CloseToExpiryBatch {
 		CurrencyCode: row.CurrencyCode, AcknowledgedAt: row.AcknowledgedAt,
 	}
 	b.UnitCostMinorUnits, b.UnitCostSource = invDomain.ResolveUnitCost(row.LotCostMinorUnits, row.SKUCostMinorUnits)
-	b.TaxClassID = row.TaxClassID
+	b.VATCodeID = row.VATCodeID
 	b.WeightPool = row.UnitType == string(pmsDomain.SKUUnitTypeKilo)
 	if row.PromotionID != nil {
 		b.Clearance = &invDomain.ClearancePromotionRef{PromotionID: *row.PromotionID, PromotionName: row.PromotionName}

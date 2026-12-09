@@ -35,6 +35,10 @@ type ReceiveStockInput struct {
 	// fixed when it was created).
 	PurchaseOrderLineItemID *string
 	UnitCostMinorUnits      *int64
+	// BookingID is the purchase order delivery (scanner booking) this
+	// receipt comes in with, so the books can match a supplier invoice to
+	// its own delivery; nil outside a booking.
+	BookingID *string
 }
 
 type ReceiveStockResult struct {
@@ -118,7 +122,7 @@ func (uc *ReceiveStockUseCase) Execute(ctx context.Context, in ReceiveStockInput
 		movement := invDomain.StockMovement{
 			TenantID: tenantID, SKUID: in.SKUID, WarehouseID: in.WarehouseID, BatchID: batchID,
 			Type: invDomain.MovementTypeReceipt, QuantityDelta: in.Quantity,
-			Reason: in.Reason, OccurredAt: in.OccurredAt, CreatedAt: now,
+			Reason: in.Reason, OccurredAt: in.OccurredAt, CreatedAt: now, BookingID: in.BookingID,
 		}
 		if err := uc.movementRepo.Create(ctx, &movement); err != nil {
 			return err

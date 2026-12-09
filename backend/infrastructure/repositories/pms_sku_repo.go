@@ -36,7 +36,7 @@ type skuModel struct {
 	ScaleCode               *string `gorm:"column:scale_code"`
 	PricingMode             string  `gorm:"column:pricing_mode;not null;default:fixed"`
 	PricePerKiloMinorUnits  *int64  `gorm:"column:price_per_kilo_minor_units"`
-	TaxClassID              *string `gorm:"column:tax_class_id"`
+	VATCodeID              *string `gorm:"column:vat_code_id"`
 	WooTaxClassSlug         *string `gorm:"column:woo_tax_class_slug"`
 	WooTaxStatus            *string `gorm:"column:woo_tax_status"`
 	Status                  string  `gorm:"not null"`
@@ -90,7 +90,7 @@ func (r *SKURepo) Create(ctx context.Context, s *pmsDomain.SKU) error {
 		ScaleCode:              s.ScaleCode,
 		PricingMode:            string(s.PricingMode),
 		PricePerKiloMinorUnits: s.PricePerKiloMinorUnits,
-		TaxClassID:             s.TaxClassID,
+		VATCodeID:             s.VATCodeID,
 		WooTaxClassSlug:        s.WooTaxClassSlug,
 		WooTaxStatus:           s.WooTaxStatus,
 		Status:                 string(s.Status),
@@ -256,7 +256,7 @@ func (r *SKURepo) Update(ctx context.Context, s *pmsDomain.SKU) error {
 			"scale_code":                 s.ScaleCode,
 			"pricing_mode":               string(s.PricingMode),
 			"price_per_kilo_minor_units": s.PricePerKiloMinorUnits,
-			"tax_class_id":               s.TaxClassID,
+			"vat_code_id":               s.VATCodeID,
 			"woo_tax_class_slug":         s.WooTaxClassSlug,
 			"woo_tax_status":             s.WooTaxStatus,
 			"status":                     string(s.Status),
@@ -325,13 +325,13 @@ func (r *SKURepo) ListActive(ctx context.Context) ([]pmsDomain.SKU, error) {
 	return skus, nil
 }
 
-func (r *SKURepo) ExistsWithTaxClass(ctx context.Context, taxClassID string) (bool, error) {
+func (r *SKURepo) ExistsWithTaxClass(ctx context.Context, vatCodeID string) (bool, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {
 		return false, err
 	}
 	var count int64
-	if err := tx.Model(&skuModel{}).Where("tax_class_id = ?", taxClassID).Limit(1).Count(&count).Error; err != nil {
+	if err := tx.Model(&skuModel{}).Where("vat_code_id = ?", vatCodeID).Limit(1).Count(&count).Error; err != nil {
 		return false, fmt.Errorf("skuRepo.ExistsWithTaxClass: %w", err)
 	}
 	return count > 0, nil
@@ -361,7 +361,7 @@ func toSKUDomain(m skuModel) *pmsDomain.SKU {
 		ScaleCode:               m.ScaleCode,
 		PricingMode:             pmsDomain.SKUPricingMode(m.PricingMode),
 		PricePerKiloMinorUnits:  m.PricePerKiloMinorUnits,
-		TaxClassID:              m.TaxClassID,
+		VATCodeID:              m.VATCodeID,
 		WooTaxClassSlug:         m.WooTaxClassSlug,
 		WooTaxStatus:            m.WooTaxStatus,
 		Status:                  pmsDomain.SKUStatus(m.Status),

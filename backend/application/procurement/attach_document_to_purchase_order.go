@@ -119,7 +119,7 @@ func (uc *AttachDocumentToPurchaseOrderUseCase) Execute(ctx context.Context, in 
 			return err
 		}
 		return eventrecord.Record(ctx, uc.outbox, events.PurchaseOrderDocumentAttached, doc.ID, eventrecord.Data{
-			"purchase_order_id": in.PurchaseOrderID, "file_name": doc.FileName, "content_type": doc.ContentType,
+			"purchase_order_id": in.PurchaseOrderID, "content_type": doc.ContentType,
 			"parsing_job_id": job.ID, "duplicate_of_purchase_order_id": optionalString(duplicateOfPOID),
 		})
 	})

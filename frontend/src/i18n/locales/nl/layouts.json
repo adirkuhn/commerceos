@@ -1,0 +1,122 @@
+{
+  "title": "Documentopmaak",
+  "intro": "Hoe je offertes, orderbevestigingen en facturen eruitzien. Elke soort heeft eigen opmaken, waarvan één de standaard; een offerte, order of factuur kan een andere opmaak van zijn soort kiezen. Creditnota's worden als facturen afgedrukt. Een soort zonder opmaken gebruikt de standaardopmaak.",
+  "loadFailed": "De opmaak kon niet worden geladen.",
+  "saveFailed": "De opmaak kon niet worden opgeslagen.",
+  "back": "Documentopmaak",
+  "save": "Opmaak opslaan",
+  "saving": "Opslaan…",
+  "style": "Stijl",
+  "styles": {
+    "classic": "Klassiek",
+    "classicText": "Donkere koppen en lijnen; je kleur kleurt het totaal.",
+    "modern": "Modern",
+    "modernText": "Titel, koppen en lijnen in je kleur, met een strook bovenaan.",
+    "compact": "Compact",
+    "compactText": "Kleine letters en weinig witruimte, voor lange documenten."
+  },
+  "accent": "Kleur",
+  "font": "Lettertype",
+  "fonts": {
+    "sans": "Schreefloos",
+    "serif": "Met schreef"
+  },
+  "logo": "Logo",
+  "logoAlt": "Logo",
+  "noLogo": "Geen logo",
+  "addLogo": "Logo toevoegen",
+  "replaceLogo": "Vervangen",
+  "removeLogo": "Logo verwijderen",
+  "logoFile": "Logobestand",
+  "logoProblem": {
+    "type": "Kies een PNG- of JPEG-afbeelding.",
+    "size": "Het logo mag maximaal 512 KB zijn."
+  },
+  "logoSide": "Plaats van het logo",
+  "addressSide": "Adres van de klant",
+  "addressSideHelp": "Links valt het adres in het venster van een vensterenvelop.",
+  "side": {
+    "left": "Links",
+    "right": "Rechts",
+    "center": "Midden"
+  },
+  "footer": "Voettekst",
+  "footerPlaceholder": "Bijv. je leveringsvoorwaarden",
+  "footerHelp": "Staat onderaan elke pagina, naast het paginanummer.",
+  "preview": "Voorbeeld",
+  "previewLoading": "Voorbeeld maken…",
+  "previewFailed": "Het voorbeeld kon niet worden gemaakt.",
+  "sections": {
+    "look": "Uiterlijk",
+    "logo": "Logo",
+    "details": "Je gegevens",
+    "address": "Adres klant",
+    "facts": "Gegevensregel",
+    "footer": "Voettekst en betaling"
+  },
+  "textSize": "Tekstgrootte",
+  "logoSize": "Grootte logo",
+  "sizes": {
+    "small": "Klein",
+    "medium": "Middel",
+    "normal": "Normaal",
+    "large": "Groot"
+  },
+  "detailsHelp": "Aangevinkte gegevens staan onder je naam. Vul ze in bij Instellingen → Bedrijf.",
+  "details": {
+    "email": "E-mail",
+    "phone": "Telefoon",
+    "website": "Website",
+    "coc": "KvK-nummer",
+    "vat": "Btw-nummer",
+    "iban": "IBAN",
+    "bic": "BIC"
+  },
+  "factsHelp": "De regel onder de titel. De datum van het document staat er altijd.",
+  "facts": {
+    "due_date": "Vervaldatum",
+    "valid_until": "Geldig tot",
+    "credits": "Gecrediteerde factuur",
+    "reference": "Uw referentie"
+  },
+  "paymentText": "Facturen eindigen met hoe te betalen",
+  "paymentTextHelp": "De betaaltekst van de workflow, onder de notities. Schrijf hem bij Instellingen > Workflows.",
+  "openPdf": "Openen als PDF",
+  "paymentQr": "Betaal-QR-code",
+  "paymentQrHelp": "Klanten scannen hem met hun bankapp om te betalen: op facturen in euro, als je IBAN bij Bedrijf is ingevuld.",
+  "standard": "Standaardopmaak",
+  "editNamed": "{{name}} bewerken",
+  "samples": {
+    "quote": "Een voorbeeldofferte in deze opmaak",
+    "order": "Een voorbeeldorderbevestiging in deze opmaak",
+    "invoice": "Een voorbeeldfactuur in deze opmaak"
+  },
+  "kinds": {
+    "quote": "Offertes",
+    "order": "Verkooporders",
+    "invoice": "Verkoopfacturen"
+  },
+  "newTitles": {
+    "quote": "Nieuwe opmaak voor offertes",
+    "order": "Nieuwe opmaak voor verkooporders",
+    "invoice": "Nieuwe opmaak voor verkoopfacturen"
+  },
+  "none": "Nog geen opmaken: deze worden in de standaardopmaak afgedrukt.",
+  "default": "Standaard",
+  "makeDefault": "Maak standaard",
+  "makeDefaultNamed": "Maak {{name}} de standaard",
+  "deleteNamed": "{{name}} verwijderen",
+  "delete": "Verwijderen",
+  "deleteTitle": "{{name}} verwijderen?",
+  "deleteMessage": "Documenten die deze opmaak kozen, gebruiken de standaardopmaak van hun soort.",
+  "deleteFailed": "De opmaak kon niet worden verwijderd.",
+  "add": "Opmaak toevoegen",
+  "addNamed": "Een opmaak toevoegen voor {{kind}}",
+  "startFrom": "Beginnen met {{style}}",
+  "copyOf": "Kopie van {{name}}",
+  "name": "Naam",
+  "picker": "Opmaak",
+  "editLayouts": "Opmaken bewerken",
+  "makeLayout": "Opmaken toevoegen",
+  "defaultNamed": "Standaard ({{name}})"
+}

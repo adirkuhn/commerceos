@@ -38,9 +38,15 @@ type CreateCustomerInput struct {
 	ShipToBilling bool
 	AvatarURL     string
 	CustomerNote  string
+	// Invoicing is normalized before it is checked and saved.
+	Invoicing customersDomain.Invoicing
 	// ContactPersons are added with the customer, in the same
 	// transaction; the first is the main one. Needs WithContactPersons.
 	ContactPersons []ContactPersonInput
+	// CreatedAt is when the customer was first made elsewhere (an import
+	// keeps Moneybird's date), so lists newest first place it there; now
+	// when nil.
+	CreatedAt *time.Time
 }
 
 type CreateCustomerUseCase struct {
@@ -62,7 +68,7 @@ func NewCreateCustomerUseCase(db *gorm.DB, customerRepo customersDomain.Customer
 }
 
 func (uc *CreateCustomerUseCase) Execute(ctx context.Context, in CreateCustomerInput) (*customersDomain.Customer, error) {
-	probe := customersDomain.Customer{Type: in.Type, CompanyName: in.CompanyName, Email: in.Email, FirstName: in.FirstName, LastName: in.LastName, PhoneE164: in.PhoneE164, Billing: in.Billing}
+	probe := customersDomain.Customer{Type: in.Type, CompanyName: in.CompanyName, Email: in.Email, FirstName: in.FirstName, LastName: in.LastName, PhoneE164: in.PhoneE164, Billing: in.Billing, Invoicing: in.Invoicing.Normalized()}
 	if err := probe.Validate(); err != nil {
 		return nil, fmt.Errorf("createCustomer: %w", err)
 	}
@@ -78,8 +84,11 @@ func (uc *CreateCustomerUseCase) Execute(ctx context.Context, in CreateCustomerI
 			Type: probe.TypeOrPrivate(), CompanyName: in.CompanyName, ClientNumber: in.ClientNumber, KVKNumber: in.KVKNumber, VATNumber: in.VATNumber,
 			Email: in.Email, FirstName: in.FirstName, LastName: in.LastName, PhoneE164: in.PhoneE164,
 			Username: in.Username, Role: in.Role, Billing: in.Billing, Shipping: in.Shipping, ShipToBilling: in.ShipToBilling,
-			AvatarURL: in.AvatarURL, CustomerNote: in.CustomerNote,
+			AvatarURL: in.AvatarURL, CustomerNote: in.CustomerNote, Invoicing: probe.Invoicing,
 			DateCreated: now, DateModified: now,
+		}
+		if in.CreatedAt != nil {
+			customer.DateCreated = *in.CreatedAt
 		}
 		if customer.ShipToBilling {
 			customer.Shipping = customer.EffectiveShipping(nil)

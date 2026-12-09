@@ -78,6 +78,8 @@ type Customer struct {
 	// field on this struct), purely a CommerceOS addition.
 	CustomerNote string
 
+	Invoicing Invoicing
+
 	DateCreated  time.Time
 	DateModified time.Time
 }

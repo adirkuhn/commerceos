@@ -41,3 +41,11 @@ export const ASSISTANT_ROLES: readonly string[] = ['customer_owner', 'customer_a
 export function canUseAssistant(role: string | undefined): boolean {
   return role !== undefined && ASSISTANT_ROLES.includes(role)
 }
+
+export function customerPath(id: string): string {
+  return `/customers/${encodeURIComponent(id)}`
+}
+
+export function invoicePath(id: string): string {
+  return `/invoices/${encodeURIComponent(id)}`
+}

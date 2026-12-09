@@ -85,6 +85,64 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /settings/modules:
+    get:
+      operationId: listModules
+      summary: List the shop's modules and which are on
+      description: >
+        Every module in menu order with whether it is on for this shop.
+        Every module is optional; a module whose requirements are off
+        counts as off. Readable by every role, since the menu, search
+        and shortcuts follow it.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModuleListResponse'
+  /settings/modules/{module}:
+    put:
+      operationId: updateModule
+      summary: Turn a module on or off
+      description: >
+        Requires the customer_owner, customer_admin or super_admin role.
+        Returns the whole list, since one change can affect others.
+      parameters:
+        - name: module
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModuleInput'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModuleListResponse'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          description: Unknown module (MODULE_UNKNOWN).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: >
+            The change does not hold together. error.code is one of
+            MODULE_REQUIREMENT_OFF (turn on what it needs first) or
+            MODULE_IN_USE (turn off what needs it first).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /settings/appearance:
     get:
       operationId: getAppearance
@@ -417,7 +475,7 @@ components:
           description: ISO 3166-1 alpha-2 code (e.g. NL); empty when unknown.
     CompanyProfileInput:
       type: object
-      required: [legal_name, trading_name, vat_number, chamber_of_commerce, email, phone, address, iban]
+      required: [legal_name, trading_name, vat_number, chamber_of_commerce, email, phone, address, iban, bank_account_name, bic, website, legal_form, establishment_number, small_business_scheme]
       properties:
         legal_name:
           type: string
@@ -440,6 +498,29 @@ components:
           type: string
           maxLength: 42
           description: Bank account for payment on invoices; checked with the ISO 13616 mod-97 checksum. May be empty.
+        bank_account_name:
+          type: string
+          maxLength: 200
+          description: Holder name of the IBAN when it differs from the legal name. Empty when the same.
+        bic:
+          type: string
+          maxLength: 11
+          description: Bank identifier, 8 or 11 letters and digits (e.g. ABNANL2A). May be empty.
+        website:
+          type: string
+          maxLength: 300
+          description: http(s) address; "example.com" is saved as "https://example.com". May be empty.
+        legal_form:
+          type: string
+          maxLength: 60
+          description: How the business is registered, e.g. B.V. or eenmanszaak. Free text.
+        establishment_number:
+          type: string
+          maxLength: 20
+          description: The KVK establishment number (vestigingsnummer), 12 digits; spaces are dropped. May be empty.
+        small_business_scheme:
+          type: boolean
+          description: Registered for the Dutch small business scheme (KOR); invoices then carry no VAT.
     CompanyProfile:
       allOf:
         - $ref: '#/components/schemas/CompanyProfileInput'
@@ -495,6 +576,33 @@ components:
       type: object
       properties:
         data: { $ref: '#/components/schemas/Appearance' }
+        error: { nullable: true }
+
+    Module:
+      type: object
+      required: [id, enabled, requires, needed_by]
+      properties:
+        id: { type: string, enum: [contacts, sales, catalog, invoices, channels, warehouse, buying, financial, marketing, reports, assistant] }
+        enabled: { type: boolean }
+        requires:
+          type: array
+          description: Modules this one builds on; it is off while any of them is.
+          items: { type: string }
+        needed_by:
+          type: array
+          description: Modules that build on this one; turn them off before this one.
+          items: { type: string }
+    ModuleInput:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    ModuleListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Module' }
         error: { nullable: true }
 
     NotificationCategory:

@@ -17,6 +17,7 @@ import { STATUS_STYLES } from '../pms/productFormat'
 import { Money } from '../format/amountVisibility'
 import { ProductEditPage } from '../pms/ProductEditPage'
 import { apiErrorText } from '../api/apiErrorText'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 const PAGE_SIZE = 20
 
 // 409 codes for "can't delete, history references it" (backend
@@ -48,7 +49,7 @@ export default function Products() {
   //
   // Read from the URL on every render (useRoutedEditor uses useLocation,
   // not useParams) so this reflects navigation that doesn't remount the
-  // page -- e.g. global search's CommandPalette navigating straight to
+  // page -- e.g. the search box navigating straight to
   // "/products/<id>" while Products is already mounted.
   const [urlSearch, setUrlSearch] = useQueryString('q', { resets: ['page'] })
   const search = urlSearch ?? ''
@@ -210,7 +211,7 @@ export default function Products() {
                   )}
                 </td>
                 <td className="px-3 py-2.5 max-w-[220px]">
-                  <p className="font-medium text-ink truncate">{p.name}</p>
+                  <p className="font-medium text-ink truncate"><EntityHoverCard type="product" id={p.id}>{p.name}</EntityHoverCard></p>
                   <p className="text-2xs font-mono text-ink-4 truncate">{p.slug}</p>
                 </td>
                 <td className="px-3 py-2.5 text-ink-3">{categoryName(p.category_id)}</td>

@@ -44,7 +44,7 @@ type GetProductRecommendationsUseCase struct {
 	skuRepo                pmsDomain.SKURepository
 	mediaRepo              pmsDomain.MediaRepository
 	skuCurrencyPriceRepo   pmsDomain.SKUCurrencyPriceRepository
-	fxRepo                 fxDomain.ExchangeRateRepository
+	fxRepo                 fxDomain.CurrentRates
 	getCartRecommendations cartRecommendationsGetter
 }
 
@@ -57,7 +57,7 @@ func NewGetProductRecommendationsUseCase(
 	skuRepo pmsDomain.SKURepository,
 	mediaRepo pmsDomain.MediaRepository,
 	skuCurrencyPriceRepo pmsDomain.SKUCurrencyPriceRepository,
-	fxRepo fxDomain.ExchangeRateRepository,
+	fxRepo fxDomain.CurrentRates,
 	getCartRecommendations cartRecommendationsGetter,
 ) *GetProductRecommendationsUseCase {
 	return &GetProductRecommendationsUseCase{

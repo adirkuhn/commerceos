@@ -42,7 +42,7 @@ vi.mock('../../inventory/api', () => ({
 }))
 
 vi.mock('../../fx/api', () => ({
-  listExchangeRates: vi.fn(),
+  listCurrentExchangeRates: vi.fn(),
   upsertExchangeRate: vi.fn(),
   deleteExchangeRate: vi.fn(),
 }))
@@ -106,7 +106,7 @@ beforeEach(() => {
   vi.mocked(integrationsApi.listSalesChannelProducts).mockResolvedValue({ items: [enrollment()], total: 1 })
   vi.mocked(pmsApi.listCategories).mockResolvedValue([sampleCategory])
   vi.mocked(inventoryApi.listWarehouses).mockResolvedValue([warehouse()])
-  vi.mocked(fxApi.listExchangeRates).mockResolvedValue([])
+  vi.mocked(fxApi.listCurrentExchangeRates).mockResolvedValue({ base_currency: 'EUR', date: '2026-12-05', rates: [] })
 })
 
 describe('Sales channels list', () => {
@@ -225,7 +225,7 @@ describe('Create sales channel', () => {
   })
 
   it('warns when the selected currency has no configured exchange rate yet', async () => {
-    vi.mocked(fxApi.listExchangeRates).mockResolvedValue([{ currency_code: 'USD', rate_basis_points: 10876, updated_at: '' }])
+    vi.mocked(fxApi.listCurrentExchangeRates).mockResolvedValue({ base_currency: 'EUR', date: '2026-12-05', rates: [{ currency_code: 'USD', base_currency: 'EUR', rate_date: '2026-12-01', rate_micros: 1_087_600, source: 'manual', updated_at: '' }] })
     renderPage()
     await screen.findByText('My Woo Store')
 
@@ -240,7 +240,7 @@ describe('Create sales channel', () => {
   })
 
   it('creates an Internal channel with the selected non-default currency', async () => {
-    vi.mocked(fxApi.listExchangeRates).mockResolvedValue([{ currency_code: 'USD', rate_basis_points: 10876, updated_at: '' }])
+    vi.mocked(fxApi.listCurrentExchangeRates).mockResolvedValue({ base_currency: 'EUR', date: '2026-12-05', rates: [{ currency_code: 'USD', base_currency: 'EUR', rate_date: '2026-12-01', rate_micros: 1_087_600, source: 'manual', updated_at: '' }] })
     vi.mocked(integrationsApi.createSalesChannel).mockResolvedValue(sampleChannel({ id: 'chan-usd', name: 'US Store', type: 'internal', connection_id: null, currency_code: 'USD' }))
     renderPage()
     await screen.findByText('My Woo Store')

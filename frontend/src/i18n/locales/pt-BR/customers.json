@@ -55,7 +55,23 @@
       "title": "Endereço de entrega"
     },
     "sameAsBilling": "Igual ao de cobrança",
-    "shipsToBilling": "As mercadorias vão para o endereço de cobrança."
+    "shipsToBilling": "As mercadorias vão para o endereço de cobrança.",
+    "invoicing": {
+      "title": "Faturamento",
+      "attention": "Aos cuidados de",
+      "reminderEmail": "E-mail para lembretes",
+      "sameAsBillingEmail": "O mesmo e-mail de cobrança",
+      "iban": "IBAN do cliente",
+      "paymentTerm": "Prazo de pagamento (dias)",
+      "shopDefault": "Padrão da loja",
+      "language": "Idioma dos documentos",
+      "languages": {
+        "shopLanguage": "Idioma da loja",
+        "english": "Inglês",
+        "dutch": "Holandês",
+        "portuguese": "Português"
+      }
+    }
   },
   "errors": {
     "unknown": "Erro desconhecido"

@@ -56,6 +56,21 @@ func TestReceiveStock_targetsExistingBatchWithoutCreatingANewOne(t *testing.T) {
 	assert.Equal(t, existingBatchID, *movementRepo.created[0].BatchID)
 }
 
+func TestReceiveStock_recordsTheDeliveryOnTheMovement(t *testing.T) {
+	movementRepo := &stubStockMovementRepo{}
+	uc := appinventory.NewReceiveStockUseCase(newMockGormDB(t), &stubBatchRepo{}, movementRepo, &stubOutboxRepo{}, nil)
+	existingBatchID, booking := "existing-batch-1", "booking-1"
+
+	_, err := uc.Execute(context.Background(), appinventory.ReceiveStockInput{
+		SKUID: "sku-1", WarehouseID: "warehouse-1", Quantity: 5, BatchID: &existingBatchID, BookingID: &booking,
+	})
+
+	require.NoError(t, err)
+	require.Len(t, movementRepo.created, 1)
+	require.NotNil(t, movementRepo.created[0].BookingID)
+	assert.Equal(t, booking, *movementRepo.created[0].BookingID)
+}
+
 func TestReceiveStock_rejectsNonPositiveQuantity(t *testing.T) {
 	db := newMockGormDB(t)
 	uc := appinventory.NewReceiveStockUseCase(db, &stubBatchRepo{}, &stubStockMovementRepo{}, &stubOutboxRepo{}, nil)

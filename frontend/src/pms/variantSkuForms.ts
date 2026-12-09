@@ -36,7 +36,7 @@ export function emptyVariantSkuDraft(currency: string): VariantSkuDraft {
   }
 }
 
-// Adding a SKU to a variant. No tax_class_id: a variant SKU starts on the
+// Adding a SKU to a variant. No vat_code_id: a variant SKU starts on the
 // tenant default class.
 export function variantSkuAddPayload(d: VariantSkuDraft): CreateSKUPayload {
   return {

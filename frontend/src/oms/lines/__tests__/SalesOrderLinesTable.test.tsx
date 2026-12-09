@@ -12,17 +12,23 @@ const woo: SalesOrderLineItem = {
 }
 
 describe('SalesOrderLinesTable', () => {
-  it('shows each line without VAT, its VAT and with VAT', () => {
+  it('shows each line as on paper: quantity, unit price, VAT rate and amount without VAT', () => {
     render(<SalesOrderLinesTable lines={[woo]} changesByLine={new Map()} currency="EUR" />)
 
-    for (const header of ['Excl. VAT', 'VAT', 'Incl. VAT']) expect(screen.getByRole('columnheader', { name: header })).toBeInTheDocument()
+    for (const header of ['Description', 'Qty', 'Unit price', 'VAT', 'Amount']) expect(screen.getByRole('columnheader', { name: header })).toBeInTheDocument()
     const row = screen.getByRole('row', { name: /Caldo de Cana/ })
     const cells = within(row).getAllByRole('cell')
-    expect(cells[1]).toHaveTextContent(/^3/)
-    expect(cells[1]).toHaveTextContent(/4[.,]99 each/)
-    expect(cells[2]).toHaveTextContent(/13[.,]73/)
-    expect(cells[3]).toHaveTextContent(/1[.,]24/)
-    expect(cells[4]).toHaveTextContent(/14[.,]97/)
+    expect(cells[1]).toHaveTextContent(/^3$/)
+    expect(cells[2]).toHaveTextContent(/4[.,]58/)
+    expect(cells[3]).toHaveTextContent('9%')
+    expect(cells[4]).toHaveTextContent(/13[.,]73/)
+  })
+
+  it('shows no rate for a line without an amount', () => {
+    render(<SalesOrderLinesTable lines={[{ ...woo, total_excl_tax_minor_units: 0, total_incl_tax_minor_units: 0, total_tax_minor_units: 0 }]} changesByLine={new Map()} currency="EUR" />)
+
+    const cells = within(screen.getByRole('row', { name: /Caldo de Cana/ })).getAllByRole('cell')
+    expect(cells[3]).toHaveTextContent('—')
   })
 
   it('shows what picking and packing changed under the line', () => {

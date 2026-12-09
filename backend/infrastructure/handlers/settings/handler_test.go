@@ -126,6 +126,8 @@ func newTestHandler(get *stubGetTenantSettings, update *stubUpdateTenantSettings
 	updatePrefs := &stubUpdateNotificationPrefs{}
 	getAppearance := &stubGetAppearance{}
 	updateAppearance := &stubUpdateAppearance{}
+	listModules := &stubListModules{}
+	updateModule := &stubUpdateModule{}
 	for _, s := range apiKeyStubs {
 		switch v := s.(type) {
 		case *stubListAPIKeys:
@@ -146,9 +148,13 @@ func newTestHandler(get *stubGetTenantSettings, update *stubUpdateTenantSettings
 			getAppearance = v
 		case *stubUpdateAppearance:
 			updateAppearance = v
+		case *stubListModules:
+			listModules = v
+		case *stubUpdateModule:
+			updateModule = v
 		}
 	}
-	return settingshandler.NewHandler(get, update, list, create, revoke, settingshandler.NewCompanyProfileHandler(getCompany, updateCompany), settingshandler.NewNotificationPreferencesHandler(getPrefs, updatePrefs), settingshandler.NewAppearanceHandler(getAppearance, updateAppearance))
+	return settingshandler.NewHandler(get, update, list, create, revoke, settingshandler.NewCompanyProfileHandler(getCompany, updateCompany), settingshandler.NewNotificationPreferencesHandler(getPrefs, updatePrefs), settingshandler.NewAppearanceHandler(getAppearance, updateAppearance), settingshandler.NewModulesHandler(listModules, updateModule))
 }
 
 func newTestRouter(h *settingshandler.Handler) *gin.Engine {

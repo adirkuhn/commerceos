@@ -14,8 +14,16 @@ export function activityText(t: TFunction<'orders'>, a: { activity_type: string;
     case 'myparcel_order_exported': return t('activity.orderExported')
     case 'myparcel_order_export_failed': return t('activity.orderExportFailedLabelContinues')
     case 'myparcel_error': return t('activity.orderExportFailed')
+    case 'invoice_by_rule': return t('activity.invoiceByRule', { rule: metaText(a.metadata, 'rule_name') })
+    case 'invoice_rule_failed': return t('activity.invoiceRuleFailed', { rule: metaText(a.metadata, 'rule_name'), error: metaText(a.metadata, 'error') })
     default: return a.summary
   }
+}
+
+// metaText is a text the activity's metadata carries, or "".
+function metaText(metadata: Record<string, unknown> | undefined, key: string): string {
+  const v = metadata?.[key]
+  return typeof v === 'string' ? v : ''
 }
 
 // The provider a shipment activity was recorded for. Activities from

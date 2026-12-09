@@ -1,0 +1,217 @@
+package invoices_test
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"testing"
+
+	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/stretchr/testify/require"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+
+	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
+	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/domain/locale"
+	"github.com/adirkuhn/commerceos/domain/oms"
+	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
+	"github.com/adirkuhn/commerceos/domain/vat"
+	"github.com/adirkuhn/commerceos/domain/workflows"
+	"github.com/adirkuhn/commerceos/internal/tenant"
+)
+
+const tenantID = "11111111-1111-1111-1111-111111111111"
+
+func shopCtx() context.Context { return tenant.WithTenantID(context.Background(), tenantID) }
+
+// newMockGormDB answers one tenant transaction (begin, set_config, commit).
+func newMockGormDB(t *testing.T) *gorm.DB {
+	t.Helper()
+	sqlDB, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = sqlDB.Close() })
+	mock.ExpectBegin()
+	mock.MatchExpectationsInOrder(false)
+	mock.ExpectExec(`SELECT set_config`).WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectCommit()
+	db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{})
+	require.NoError(t, err)
+	return db
+}
+
+type memInvoices struct {
+	byID     map[string]invoices.Invoice
+	payments map[string][]invoices.Payment
+	counter  map[string]int
+	err      error
+	// lastFilter is what List was last asked for.
+	lastFilter invoices.Filter
+}
+
+func newMemInvoices() *memInvoices {
+	return &memInvoices{byID: map[string]invoices.Invoice{}, payments: map[string][]invoices.Payment{}, counter: map[string]int{}}
+}
+
+// read attaches what a real read joins in: payments, issued credit notes
+// and the credited invoice's number.
+func (m *memInvoices) read(inv invoices.Invoice) invoices.Invoice {
+	inv.Payments = append([]invoices.Payment(nil), m.payments[inv.ID]...)
+	inv.CreditNotes = nil
+	for _, x := range m.byID {
+		if x.CreditsInvoiceID != nil && *x.CreditsInvoiceID == inv.ID && x.Status == invoices.Issued {
+			inv.CreditNotes = append(inv.CreditNotes, invoices.CreditNoteRef{ID: x.ID, Number: x.Number, IssueDate: *x.IssueDate, GrossMinor: x.Totals().Gross})
+		}
+	}
+	if inv.CreditsInvoiceID != nil {
+		inv.CreditsNumber = m.byID[*inv.CreditsInvoiceID].Number
+	}
+	return inv
+}
+
+func (m *memInvoices) AddPayment(_ context.Context, p *invoices.Payment) error {
+	p.ID = fmt.Sprintf("pay-%d", len(m.payments[p.InvoiceID])+1)
+	m.payments[p.InvoiceID] = append(m.payments[p.InvoiceID], *p)
+	return nil
+}
+
+func (m *memInvoices) DeletePayment(_ context.Context, invoiceID, paymentID string) error {
+	for i, p := range m.payments[invoiceID] {
+		if p.ID == paymentID {
+			m.payments[invoiceID] = append(m.payments[invoiceID][:i], m.payments[invoiceID][i+1:]...)
+			return nil
+		}
+	}
+	return invoices.ErrPaymentNotFound
+}
+
+func (m *memInvoices) Create(_ context.Context, inv *invoices.Invoice) error {
+	if m.err != nil {
+		return m.err
+	}
+	if inv.SalesOrderID != nil {
+		for _, x := range m.byID {
+			if x.SalesOrderID != nil && *x.SalesOrderID == *inv.SalesOrderID {
+				return invoices.ErrOrderAlreadyInvoiced
+			}
+		}
+	}
+	inv.ID = "inv-" + string(rune('a'+len(m.byID)))
+	m.byID[inv.ID] = *inv
+	return nil
+}
+func (m *memInvoices) Get(_ context.Context, id string) (*invoices.Invoice, error) {
+	inv, ok := m.byID[id]
+	if !ok {
+		return nil, invoices.ErrNotFound
+	}
+	inv = m.read(inv)
+	return &inv, nil
+}
+func (m *memInvoices) Update(_ context.Context, inv *invoices.Invoice) error {
+	if _, ok := m.byID[inv.ID]; !ok {
+		return invoices.ErrNotFound
+	}
+	m.byID[inv.ID] = *inv
+	return nil
+}
+func (m *memInvoices) Delete(_ context.Context, id string) error {
+	delete(m.byID, id)
+	return nil
+}
+func (m *memInvoices) List(_ context.Context, f invoices.Filter) ([]invoices.Invoice, error) {
+	m.lastFilter = f
+	out := []invoices.Invoice{}
+	for _, v := range m.byID {
+		if (f.Status != "" && v.Status != f.Status) || (f.WithoutCreditNotes && v.IsCreditNote()) {
+			continue
+		}
+		out = append(out, m.read(v))
+	}
+	sort.Slice(out, func(a, b int) bool { return out[a].ID < out[b].ID })
+	return out, nil
+}
+func (m *memInvoices) Count(ctx context.Context, f invoices.Filter) (int, error) {
+	list, err := m.List(ctx, f)
+	return len(list), err
+}
+func (m *memInvoices) FindBySalesOrder(_ context.Context, id string) (*invoices.Invoice, error) {
+	for _, v := range m.byID {
+		if v.SalesOrderID != nil && *v.SalesOrderID == id {
+			return &v, nil
+		}
+	}
+	return nil, invoices.ErrNotFound
+}
+func (m *memInvoices) NextNumber(_ context.Context, format string, year int) (int, error) {
+	m.counter[series(format, year)]++
+	return m.counter[series(format, year)], nil
+}
+
+func (m *memInvoices) PeekNumber(_ context.Context, format string, year int) (int, error) {
+	return m.counter[series(format, year)] + 1, nil
+}
+
+// series names a number series in the counter.
+func series(format string, year int) string { return fmt.Sprintf("%s|%d", format, year) }
+
+// standard is year's series of the standard number format.
+func standard(year int) string { return series(workflows.StandardNumberFormat, year) }
+
+type stubCustomers map[string]customersDomain.Customer
+
+func (s stubCustomers) FindByID(_ context.Context, id string) (*customersDomain.Customer, error) {
+	c, ok := s[id]
+	if !ok {
+		return nil, customersDomain.ErrCustomerNotFound
+	}
+	return &c, nil
+}
+
+type stubOrders struct {
+	order oms.SalesOrder
+	lines []oms.SalesOrderLineItem
+}
+
+func (s stubOrders) FindByID(_ context.Context, id string) (*oms.SalesOrder, error) {
+	if id != s.order.ID {
+		return nil, oms.ErrSalesOrderNotFound
+	}
+	o := s.order
+	return &o, nil
+}
+func (s stubOrders) ListBySalesOrder(context.Context, string) ([]oms.SalesOrderLineItem, error) {
+	return s.lines, nil
+}
+
+type stubVAT struct{ codes []vat.Code }
+
+func (s stubVAT) List(context.Context) ([]vat.Code, error)    { return s.codes, nil }
+func (s stubVAT) CreateAll(context.Context, []vat.Code) error { return nil }
+
+func dutchCodes() stubVAT {
+	codes := vat.SeedFor("NL", "en")
+	for i := range codes {
+		codes[i].ID = codes[i].Key
+	}
+	return stubVAT{codes: codes}
+}
+
+type stubShop struct{ s settingsDomain.TenantSettings }
+
+func (s stubShop) Get(context.Context) (*settingsDomain.TenantSettings, error)  { return &s.s, nil }
+func (s stubShop) Upsert(context.Context, *settingsDomain.TenantSettings) error { return nil }
+
+func dutchShop() stubShop {
+	return stubShop{s: settingsDomain.TenantSettings{DefaultCurrency: "EUR", Language: locale.Dutch, DefaultTaxCountry: "NL"}}
+}
+
+func (m *memInvoices) SetExternalFile(_ context.Context, id string, file *invoices.ExternalFile) error {
+	inv, ok := m.byID[id]
+	if !ok || !inv.External {
+		return invoices.ErrNotFound
+	}
+	inv.File = file
+	m.byID[id] = inv
+	return nil
+}

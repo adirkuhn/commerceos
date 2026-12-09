@@ -7,6 +7,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/adirkuhn/commerceos/application/assistant/tools"
+	appbookkeeping "github.com/adirkuhn/commerceos/application/bookkeeping"
 	appchannels "github.com/adirkuhn/commerceos/application/channels"
 	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
 	appinventory "github.com/adirkuhn/commerceos/application/inventory"
@@ -15,7 +16,6 @@ import (
 	appquotes "github.com/adirkuhn/commerceos/application/quotes"
 	appsearch "github.com/adirkuhn/commerceos/application/search"
 	appsettings "github.com/adirkuhn/commerceos/application/settings"
-	apptax "github.com/adirkuhn/commerceos/application/tax"
 	"github.com/adirkuhn/commerceos/domain/assistant"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 )
@@ -50,9 +50,7 @@ func ReadTools(db *gorm.DB) []assistant.Tool {
 			appchannels.NewListProductChannelListingsUseCase(db, repositories.NewProductChannelListingRepo(db))),
 		tools.NewGetTenantSettingsTool(appsettings.NewGetTenantSettingsUseCase(db, settingsRepo)),
 		tools.NewGetCompanyProfileTool(appsettings.NewGetCompanyProfileUseCase(db, repositories.NewCompanyProfileRepo(db))),
-		tools.NewListTaxRatesTool(
-			apptax.NewListTaxClassesUseCase(db, repositories.NewTaxClassRepo(db)),
-			apptax.NewListTaxRatesUseCase(db, repositories.NewTaxRateRepo(db))),
+		tools.NewListTaxRatesTool(appbookkeeping.NewListVATCodesUseCase(db, repositories.NewVATCodeRepo(db))),
 	}
 	core = append(core, salesTools(db)...)
 	return append(core, operationsTools(db)...)

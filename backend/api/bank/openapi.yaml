@@ -1,0 +1,1542 @@
+openapi: 3.0.3
+info:
+  title: CommerceOS Bank API
+  version: "1.0"
+  description: >
+    Admin-only (JWT). Where a shop's money is: financial accounts (a bank
+    account, the cash till, a card, a payment provider's balance) and the
+    transactions on them, read from statement files (CAMT.052/053/054,
+    MT940, Revolut Business CSV, or any CSV once its columns are mapped)
+    or typed in by hand. A row already on an account is skipped when a file
+    is read again. Needs the Financial module, else 404 MODULE_OFF.
+    Amounts are minor units; a positive amount came in.
+servers:
+  - url: /api/v1
+
+paths:
+  /bank-accounts:
+    get:
+      operationId: listBankAccounts
+      summary: The shop's financial accounts with their balances
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankAccountListResponse' }
+    post:
+      operationId: createBankAccount
+      summary: Add a financial account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankAccountInput' }
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankAccountResponse' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-accounts/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getBankAccount
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankAccountResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: updateBankAccount
+      summary: Change an account; its kind and currency are fixed once it has transactions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankAccountInputReplace' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankAccountResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteBankAccount
+      summary: Delete an account without transactions (409 BANK_ACCOUNT_HAS_TRANSACTIONS otherwise)
+      responses:
+        '204': { description: deleted }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /bank-accounts/{id}/imports:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: listBankImports
+      summary: The account's last statement imports, newest first
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankImportListResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /bank-accounts/{id}/csv-mapping:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getBankCsvMapping
+      summary: How the account's own CSV exports read (data null when not set)
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CsvMappingResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: putBankCsvMapping
+      summary: Set how the account's own CSV exports read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CsvMapping' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CsvMappingResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-accounts/{id}/transactions:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: createBankTransaction
+      summary: Type in a transaction by hand
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankTransactionInput' }
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankTransactionResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-transactions:
+    get:
+      operationId: listBankTransactions
+      summary: Transactions, newest first
+      parameters:
+        - { name: account_id, in: query, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: direction, in: query, schema: { type: string, enum: [in, out] } }
+        - { name: q, in: query, description: words in the counterparty, its IBAN, the description or the bank's reference, schema: { type: string, maxLength: 200 } }
+        - { name: state, in: query, description: "open is any not fully matched", schema: { type: string, enum: [open, unmatched, partly, matched] } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankTransactionListResponse' }
+
+  /bank-transactions/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getBankTransaction
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankTransactionResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: updateBankTransaction
+      summary: Change a transaction typed in by hand (409 BANK_TRANSACTION_NOT_MANUAL for one read from a file)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankTransactionInputReplace' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankTransactionResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteBankTransaction
+      summary: Delete a transaction typed in by hand
+      responses:
+        '204': { description: deleted }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /bank-imports:
+    post:
+      operationId: importBankStatement
+      summary: Read a statement file into the account it names, or into account_id
+      description: >
+        The account is found by the IBAN in the file; account_id chooses it
+        (and must match the file's IBAN when both are there). A CSV that is
+        not a known format needs the account's column mapping first (422
+        BANK_IMPORT_NEEDS_MAPPING). Rows already on the account are skipped
+        and counted.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/ImportForm' }
+      responses:
+        '201':
+          description: one import per account the file was for
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankImportListResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-imports/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: undoBankImport
+      summary: Undo an import -- its transactions go (409 BANK_IMPORT_IN_USE once one is dealt with)
+      responses:
+        '204': { description: undone }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /bank-imports/preview:
+    post:
+      operationId: previewBankStatement
+      summary: Say what a file is before importing it; a CSV to map comes with its first rows
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/ImportForm' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportPreviewResponse' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-transactions/{id}/matches:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getBankMatches
+      summary: What a transaction is matched with
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankMatchesResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: linkBankTransaction
+      summary: Match (part of) a transaction with a sales invoice, an incoming document, a category or another account
+      description: >
+        Name exactly one of invoice_id, incoming_document_id,
+        ledger_account_id or counter_account_id. Without amount_minor it
+        takes as much as fits. A sales invoice or incoming document gets a
+        payment that points at the transaction; money out to a customer
+        owed money, or money in from a supplier that owes the shop, is a
+        refund (a negative payment). 422 BANK_LINK_SIGN (the document's
+        balance goes the other way),
+        BANK_LINK_TOO_MUCH, BANK_LINK_CURRENCY_DIFFERS, BANK_LINK_TARGET_NOT_OPEN.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankLinkInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankMatchesResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-transactions/{id}/matches/payments/{paymentId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: paymentId, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: unlinkBankPayment
+      summary: Undo a match with a sales invoice or incoming document; the payment it made is deleted
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankMatchesResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /bank-transactions/{id}/matches/allocations/{allocationId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: allocationId, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: unlinkBankAllocation
+      summary: Undo a match with a category or another account
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankMatchesResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /bank-transactions/{id}/suggestions:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: suggestBankMatches
+      summary: What the open part of a transaction might be matched with, best first, each with why
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankSuggestionsResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /bank-transactions/{id}/payout:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: account_id, in: query, required: true, description: the payment provider account it is paid out from, schema: { type: string } }
+    get:
+      operationId: getBankPayout
+      summary: The orders a payout covers -- those paid through the provider since its previous payout -- and the fee kept
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankPayoutResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-transactions/{id}/payout-booking:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: bookBankPayout
+      summary: Book money coming in as a payout from a payment provider, split into gross, fee and net
+      description: >
+        The net amount (the whole transaction) moves from the provider
+        account. The fee the provider kept -- typed in as fee_minor, or
+        estimated as the orders' gross less the payout when fee_minor is
+        null -- is booked as a transaction on the provider account, dated
+        the payout's day, on the account with the payment fees role. With
+        no orders and no fee typed in, only the net is booked (fee_detail
+        unknown). Undoing the payout's match removes its fee. 409
+        BANK_PAYOUT_ALREADY_BOOKED; 422 BANK_PAYOUT_NOT_INCOMING,
+        BANK_PAYOUT_FEE, BANK_PAYOUT_FEE_ACCOUNT_MISSING,
+        BANK_ACCOUNT_INVALID_PROVIDER.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankPayoutBookingInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankPayoutBookingResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-paid-links:
+    get:
+      operationId: listBankPaidLinks
+      summary: Which bank transaction made each of the given payments (of sales invoices or incoming documents)
+      parameters:
+        - { name: payment_ids, in: query, required: true, description: comma separated, schema: { type: string } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankPaidLinkListResponse' }
+
+  /bank-transactions/{id}/matches/batch:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: matchBankPaymentBatch
+      summary: Match one debit with every open payment of a downloaded payment batch
+      description: >
+        Each document of the batch still open gets a payment from the
+        transaction, pointing at its batch item. 422 BANK_BATCH_NOT_EXPORTED
+        (download the file first), BANK_BATCH_AMOUNT_DIFFERS (the
+        transaction's open amount is not what is still open of the batch).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [batch_id]
+              properties:
+                batch_id: { type: string }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankMatchesResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-payables:
+    get:
+      operationId: listBankPayables
+      summary: Booked purchase invoices and receipts with money still to pay, with the supplier's bank details
+      parameters:
+        - { name: ids, in: query, required: false, description: comma separated document ids; all when left out, schema: { type: string } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankPayeeListResponse' }
+
+  /payment-batches:
+    get:
+      operationId: listPaymentBatches
+      summary: The supplier payment batches, newest payment date first
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentBatchListResponse' }
+    post:
+      operationId: createPaymentBatch
+      summary: Make a payment batch paying booked incoming documents from a bank account
+      description: >
+        An item without amount_minor pays what is still open. 422
+        BANK_BATCH_ITEMS_INVALID when a document cannot be paid (check with
+        /payment-batches/check for the reason per document),
+        BANK_BATCH_ACCOUNT, BANK_BATCH_DATE, BANK_BATCH_EMPTY,
+        BANK_BATCH_DUPLICATE.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentBatchInput' }
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentBatchResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /payment-batches/check:
+    post:
+      operationId: checkPaymentBatch
+      summary: Which documents of a batch asked for could not be paid, and why; nothing is saved
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentBatchInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentBatchCheckResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /payment-batches/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getPaymentBatch
+      summary: A payment batch with its payments and what of each is seen on the bank
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentBatchResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deletePaymentBatch
+      summary: Delete a batch none of whose payments is matched; its documents can be paid again
+      responses:
+        '204': { description: deleted }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /payment-batches/{id}/export:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: exportPaymentBatch
+      summary: The batch as a SEPA credit transfer file (pain.001.001.09) to upload to the bank
+      description: >
+        The first download makes the batch no longer a draft. 422
+        BANK_BATCH_NO_COMPANY_NAME when the company has no name to pay in.
+      responses:
+        '200':
+          description: The XML file; Content-Disposition names it.
+          content:
+            application/xml:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-rules:
+    get:
+      operationId: listBankRules
+      summary: The shop's matching rules, in the order they are tried
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankRuleListResponse' }
+    post:
+      operationId: createBankRule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankRuleInput' }
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankRuleResponse' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-rules/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: updateBankRule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankRuleInputReplace' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankRuleResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteBankRule
+      responses:
+        '204': { description: deleted }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /bank-connections:
+    get:
+      operationId: listBankConnections
+      summary: The shop's live bank connections, and which ways to connect it has on
+      description: >
+        Live connections are off until an owner or admin switches them on
+        in the shop's settings (/bank-connection-settings); then
+        availability says whether Enable Banking (PSD2, with the shop's
+        application) and Revolut Business keys can be used. A key, a
+        consent session or its state is never returned.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankConnectionListResponse' }
+
+  /bank-connections/banks:
+    get:
+      operationId: listConnectableBanks
+      summary: The banks of a country a consent can be given at (owner/admin)
+      parameters:
+        - { name: country, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 2 } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectableBankListResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-connections/consents:
+    post:
+      operationId: startBankConsent
+      summary: Ask a bank for access; returns where to send the user (owner/admin)
+      description: >
+        With connection_id, renews that connection's consent; its accounts
+        stay linked. 422 BANK_CONNECTIONS_OFF while live connections are
+        switched off, BANK_CONNECTION_NOT_SET_UP while the shop's Enable
+        Banking application id or key is missing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankConsentInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankConsentStartResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-connections/consents/complete:
+    post:
+      operationId: completeBankConsent
+      summary: Finish a consent with what the bank sent back (owner/admin)
+      description: >
+        Each account the bank gave access to is read into the shop's
+        account with its IBAN, or into a new bank account. 422
+        BANK_CONNECTION_STATE_UNKNOWN when the state belongs to no consent
+        being given.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankConsentCompleteInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankConnectionResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-connections/keys:
+    post:
+      operationId: connectBankKey
+      summary: Connect Revolut Business with a read-only API key (owner/admin)
+      description: The key is stored sealed and never returned.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankKeyInput' }
+      responses:
+        '201':
+          description: connected
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankConnectionResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-connections/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: deleteBankConnection
+      summary: Remove a connection; the transactions it brought in stay (owner/admin)
+      responses:
+        '204': { description: deleted }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /bank-connections/{id}/key:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: replaceBankKey
+      summary: Put a new API key on a Revolut connection (owner/admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankKeyInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankConnectionResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-connections/{id}/sync:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: syncBankConnection
+      summary: Read a connection now (owner/admin); otherwise it is read once a day
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankSyncResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-connections/{id}/accounts:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: chooseBankConnectionAccounts
+      summary: Choose which of the accounts the bank gave access to are read (owner/admin)
+      description: >
+        After a consent or a Revolut key, the accounts the bank gave access
+        to wait as offers (status choose_accounts) and nothing new is read.
+        The ones named are linked -- into the shop's account with the same
+        IBAN, or a new bank account -- and the offer is forgotten: the ones
+        left out are not read. Naming none is allowed. 422
+        BANK_CONNECTION_NOT_OFFERED.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankConnectionChoiceInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankConnectionResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-connections/{id}/accounts/{accountId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: accountId, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: unlinkBankConnectionAccount
+      summary: Stop reading an account through the connection (owner/admin)
+      responses:
+        '204': { description: unlinked }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /bank-connection-settings:
+    get:
+      operationId: getBankConnectionSettings
+      summary: The shop's live bank connection settings (owner/admin)
+      description: >
+        Never the Enable Banking key itself: only when it was set and its
+        fingerprint (SHA-256 of the public key, first 16 bytes).
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankConnectionSettingsResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: updateBankConnectionSettings
+      summary: Switch live connections on or off and set the Enable Banking application id (owner/admin)
+      description: >
+        Off stops every connection, Revolut keys included; nothing is
+        fetched until it is on again. An empty application id leaves
+        Enable Banking out. cleanup_after_days is how long abandoned
+        consents stay (1-365). 422 BANK_CONNECTION_INVALID_APP_ID,
+        BANK_CONNECTION_CLEANUP_DAYS.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankConnectionSettingsInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankConnectionSettingsResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-connection-settings/key:
+    put:
+      operationId: setEnableBankingKey
+      summary: Set or replace the Enable Banking application's private key (owner/admin)
+      description: >
+        A PEM-encoded RSA private key (PKCS#1 or PKCS#8, at least 2048
+        bits); it is stored sealed and never returned. 422
+        BANK_CONNECTION_INVALID_KEY.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EnableBankingKeyInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankConnectionSettingsResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: removeEnableBankingKey
+      summary: Forget the Enable Banking key; consents can't be asked for or read until one is set (owner/admin)
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankConnectionSettingsResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /bank-connection-settings/check:
+    post:
+      operationId: checkEnableBanking
+      summary: Try the shop's Enable Banking application, also while connections are off (owner/admin)
+      description: >
+        Lists banks with the application; no bank is asked for access. 422
+        BANK_CONNECTION_NOT_SET_UP without an id and key,
+        BANK_CONNECTION_FAILED when Enable Banking refuses it.
+      responses:
+        '204': { description: the application works }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+components:
+  responses:
+    Error:
+      description: error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    AccountKind:
+      type: string
+      enum: [bank, cash, card, payment_provider]
+    Provider:
+      type: string
+      description: a payment provider account's provider; empty for the other kinds
+      enum: ['', stripe, revolut, woo, other]
+    Source:
+      type: string
+      enum: [file, manual, api]
+    ImportFormat:
+      type: string
+      enum: [camt, mt940, revolut, csv]
+    DateFormat:
+      type: string
+      enum: [yyyy-mm-dd, dd-mm-yyyy, dd/mm/yyyy, mm/dd/yyyy, dd.mm.yyyy, yyyymmdd]
+
+    BankAccountInput:
+      type: object
+      required: [name, kind, currency, active]
+      properties:
+        name: { type: string, maxLength: 80 }
+        kind: { $ref: '#/components/schemas/AccountKind' }
+        provider: { allOf: [{ $ref: '#/components/schemas/Provider' }], nullable: true }
+        iban: { type: string, description: "a bank account's IBAN; unique in the shop", nullable: true }
+        currency: { type: string, description: 3 letters }
+        active: { type: boolean }
+        opening_balance_minor: { type: integer, format: int64, nullable: true }
+        opening_date: { type: string, format: date, nullable: true }
+
+    BankAccountInputReplace:
+      description: The whole record for a PUT; every property is sent, null where empty.
+      allOf:
+        - $ref: '#/components/schemas/BankAccountInput'
+        - type: object
+          required: [name, kind, currency, active, provider, iban, opening_balance_minor, opening_date]
+    BankAccount:
+      type: object
+      required: [id, name, kind, provider, iban, currency, active, opening_balance_minor, opening_date, ledger_account_id, balance_minor, transactions, last_import_at, created_at, updated_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        kind: { $ref: '#/components/schemas/AccountKind' }
+        provider: { $ref: '#/components/schemas/Provider' }
+        iban: { type: string }
+        currency: { type: string }
+        active: { type: boolean }
+        opening_balance_minor: { type: integer, format: int64 }
+        opening_date: { type: string, format: date, nullable: true }
+        ledger_account_id: { type: string, nullable: true, description: the liquid-assets account it is booked on; null until the chart is set up }
+        balance_minor: { type: integer, format: int64, description: opening balance plus all transactions }
+        transactions: { type: integer }
+        last_import_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    BankAccountResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/BankAccount' }
+    BankAccountListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/BankAccount' }
+
+    BankTransactionInput:
+      type: object
+      required: [booking_date, amount_minor]
+      properties:
+        booking_date: { type: string, format: date }
+        amount_minor: { type: integer, format: int64, description: positive came in, negative went out }
+        counterparty_name: { type: string, maxLength: 500, nullable: true }
+        counterparty_iban: { type: string, nullable: true }
+        description: { type: string, maxLength: 500, nullable: true }
+
+    BankTransactionInputReplace:
+      description: The whole record for a PUT; every property is sent, null where empty.
+      allOf:
+        - $ref: '#/components/schemas/BankTransactionInput'
+        - type: object
+          required: [booking_date, amount_minor, counterparty_name, counterparty_iban, description]
+    BankTransaction:
+      type: object
+      required: [id, account_id, booking_date, value_date, amount_minor, currency, counterparty_name, counterparty_iban, description, bank_reference, source, import_id, payout_of, linked_minor, state, created_at]
+      properties:
+        id: { type: string }
+        account_id: { type: string }
+        booking_date: { type: string, format: date }
+        value_date: { type: string, format: date, nullable: true }
+        amount_minor: { type: integer, format: int64 }
+        currency: { type: string, description: the account's }
+        counterparty_name: { type: string }
+        counterparty_iban: { type: string }
+        description: { type: string }
+        bank_reference: { type: string }
+        source: { $ref: '#/components/schemas/Source' }
+        import_id: { type: string, nullable: true }
+        payout_of: { type: string, nullable: true, description: "on the fee a payment provider kept: the payout transaction it was booked with; undo that payout's match to remove it" }
+        linked_minor: { type: integer, format: int64, description: "how much is matched, with the amount's sign" }
+        state: { $ref: '#/components/schemas/MatchState' }
+        created_at: { type: string, format: date-time }
+    BankTransactionResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/BankTransaction' }
+    BankTransactionListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/BankTransaction' }
+        meta:
+          type: object
+          required: [total, page, per_page]
+          properties:
+            total: { type: integer }
+            page: { type: integer }
+            per_page: { type: integer }
+
+    ImportForm:
+      type: object
+      required: [file]
+      properties:
+        file: { type: string, format: binary, description: a statement file, at most 10 MB }
+        account_id: { type: string }
+    BankImport:
+      type: object
+      required: [id, account_id, format, file_name, added, skipped, created_at]
+      properties:
+        id: { type: string }
+        account_id: { type: string }
+        format: { $ref: '#/components/schemas/ImportFormat' }
+        file_name: { type: string }
+        added: { type: integer }
+        skipped: { type: integer, description: rows already on the account }
+        created_at: { type: string, format: date-time }
+    BankImportListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/BankImport' }
+    ImportPreview:
+      type: object
+      required: [format, delimiter, rows, mapped]
+      properties:
+        format: { $ref: '#/components/schemas/ImportFormat' }
+        delimiter: { type: string, enum: ['', comma, semicolon, tab, pipe], description: the CSV separator guessed; empty for a known format }
+        rows:
+          type: array
+          description: the first rows of a CSV to map; empty for a known format
+          items:
+            type: array
+            items: { type: string }
+        mapped: { type: boolean, description: the chosen account already has a CSV mapping }
+    ImportPreviewResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/ImportPreview' }
+
+    CsvMapping:
+      type: object
+      description: >
+        Columns are counted from 0; leave a column out when the file has
+        none. The amount is one signed column, or a debit and a credit
+        column.
+      required: [delimiter, decimal_comma, date_format, skip_rows, date_column, amount_column, debit_column, credit_column, counterparty_column, iban_column, description_column, reference_column]
+      properties:
+        delimiter: { type: string, enum: [comma, semicolon, tab, pipe] }
+        decimal_comma: { type: boolean }
+        date_format: { $ref: '#/components/schemas/DateFormat' }
+        skip_rows: { type: integer, minimum: 0, maximum: 20, description: header rows to leave out }
+        date_column: { type: integer, minimum: 0 }
+        amount_column: { type: integer, minimum: 0, nullable: true }
+        debit_column: { type: integer, minimum: 0, nullable: true }
+        credit_column: { type: integer, minimum: 0, nullable: true }
+        counterparty_column: { type: integer, minimum: 0, nullable: true }
+        iban_column: { type: integer, minimum: 0, nullable: true }
+        description_column: { type: integer, minimum: 0, nullable: true }
+        reference_column: { type: integer, minimum: 0, nullable: true }
+    CsvMappingResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          allOf: [{ $ref: '#/components/schemas/CsvMapping' }]
+          nullable: true
+
+    MatchState:
+      type: string
+      enum: [unmatched, partly, matched]
+    LinkVia:
+      type: string
+      description: how the match was made -- by hand, automatically by the RF reference, or by a rule
+      enum: [manual, auto, rule]
+    BankLinkInput:
+      type: object
+      properties:
+        invoice_id: { type: string }
+        incoming_document_id: { type: string }
+        ledger_account_id: { type: string }
+        counter_account_id: { type: string, description: another account of the shop the money moved from or to }
+        amount_minor: { type: integer, format: int64, description: "with the transaction's sign; for an invoice or document what it pays, positive; 0 or left out: as much as fits" }
+        note: { type: string, maxLength: 200 }
+    BankLinkedPayment:
+      type: object
+      required: [kind, payment_id, target_id, label, amount_minor, via]
+      properties:
+        kind: { type: string, enum: [invoice, incoming] }
+        payment_id: { type: string }
+        target_id: { type: string, description: the sales invoice or incoming document }
+        label: { type: string, description: "the invoice's number, the document's reference" }
+        amount_minor: { type: integer, format: int64, description: "with the transaction's sign" }
+        via: { $ref: '#/components/schemas/LinkVia' }
+    BankAllocation:
+      type: object
+      required: [id, amount_minor, ledger_account_id, counter_account_id, note, via, rule_id, created_at]
+      properties:
+        id: { type: string }
+        amount_minor: { type: integer, format: int64 }
+        ledger_account_id: { type: string, nullable: true }
+        counter_account_id: { type: string, nullable: true }
+        note: { type: string }
+        via: { $ref: '#/components/schemas/LinkVia' }
+        rule_id: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+    BankMatches:
+      type: object
+      required: [transaction, payments, allocations]
+      properties:
+        transaction: { $ref: '#/components/schemas/BankTransaction' }
+        payments:
+          type: array
+          items: { $ref: '#/components/schemas/BankLinkedPayment' }
+        allocations:
+          type: array
+          items: { $ref: '#/components/schemas/BankAllocation' }
+    BankMatchesResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/BankMatches' }
+    BankSuggestion:
+      type: object
+      required: [kind, id, number, reference, open_minor, currency, due_date, party_name, score, reasons, refund, batch_id]
+      properties:
+        kind: { type: string, enum: [invoice, incoming] }
+        refund: { type: boolean, description: 'money going back: a refund to a customer, or a supplier''s refund' }
+        batch_id: { type: string, nullable: true, description: the downloaded payment batch the document is paid in }
+        id: { type: string }
+        number: { type: string }
+        reference: { type: string }
+        open_minor: { type: integer, format: int64, description: still to be paid, positive }
+        currency: { type: string }
+        due_date: { type: string, format: date, nullable: true }
+        party_name: { type: string }
+        score: { type: integer }
+        reasons:
+          type: array
+          items: { type: string, enum: [rf, number, amount, iban, name, date, batch] }
+    BankCategoryUse:
+      type: object
+      required: [ledger_account_id, times]
+      properties:
+        ledger_account_id: { type: string }
+        times: { type: integer }
+    BankSuggestions:
+      type: object
+      required: [documents, categories, rule, providers, batches]
+      properties:
+        batches:
+          type: array
+          description: downloaded payment batches one debit could pay at once
+          items: { $ref: '#/components/schemas/PaymentBatch' }
+        documents:
+          type: array
+          items: { $ref: '#/components/schemas/BankSuggestion' }
+        categories:
+          type: array
+          description: categories earlier transactions of the same counterparty were booked on
+          items: { $ref: '#/components/schemas/BankCategoryUse' }
+        rule:
+          allOf: [{ $ref: '#/components/schemas/BankRule' }]
+          nullable: true
+          description: the shop's rule that fits
+        providers:
+          type: array
+          description: payment provider accounts money coming in might be a payout of
+          items: { $ref: '#/components/schemas/BankAccount' }
+    BankSuggestionsResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/BankSuggestions' }
+    BankPayee:
+      type: object
+      required: [document_id, reference, supplier_name, iban, bic, open_minor, currency, due_date, in_open_batch, problem]
+      properties:
+        document_id: { type: string }
+        reference: { type: string }
+        supplier_name: { type: string }
+        iban: { type: string }
+        bic: { type: string }
+        open_minor: { type: integer, format: int64 }
+        currency: { type: string }
+        due_date: { type: string, format: date, nullable: true }
+        in_open_batch: { type: boolean, description: another batch not paid yet holds it }
+        problem: { type: string, description: 'the error code why it cannot be paid in full in a batch, "" when it can' }
+    BankPayeeListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/BankPayee' }
+    PaymentBatchStatus:
+      type: string
+      enum: [draft, exported, done]
+    PaymentBatchItem:
+      type: object
+      required: [id, document_id, amount_minor, paid_minor, creditor_name, creditor_iban, creditor_bic, remittance, creditor_reference]
+      properties:
+        id: { type: string }
+        document_id: { type: string }
+        amount_minor: { type: integer, format: int64 }
+        paid_minor: { type: integer, format: int64, description: what bank payments matched to it came to }
+        creditor_name: { type: string }
+        creditor_iban: { type: string }
+        creditor_bic: { type: string }
+        remittance: { type: string }
+        creditor_reference: { type: string, description: a structured RF reference sent instead of the remittance }
+    PaymentBatch:
+      type: object
+      required: [id, account_id, execution_date, status, exported_at, total_minor, open_minor, items, created_at]
+      properties:
+        id: { type: string }
+        account_id: { type: string }
+        execution_date: { type: string, format: date }
+        status: { $ref: '#/components/schemas/PaymentBatchStatus' }
+        exported_at: { type: string, format: date-time, nullable: true }
+        total_minor: { type: integer, format: int64 }
+        open_minor: { type: integer, format: int64, description: not seen on the bank yet }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PaymentBatchItem' }
+        created_at: { type: string, format: date-time }
+    PaymentBatchResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/PaymentBatch' }
+    PaymentBatchListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/PaymentBatch' }
+    PaymentBatchInput:
+      type: object
+      required: [account_id, execution_date, items]
+      properties:
+        account_id: { type: string }
+        execution_date: { type: string, format: date }
+        items:
+          type: array
+          items:
+            type: object
+            required: [document_id]
+            properties:
+              document_id: { type: string }
+              amount_minor: { type: integer, format: int64, description: 0 or left out pays what is still open }
+    PaymentBatchCheck:
+      type: object
+      required: [problems]
+      properties:
+        problems:
+          type: array
+          items:
+            type: object
+            required: [document_id, code, message]
+            properties:
+              document_id: { type: string }
+              code: { type: string }
+              message: { type: string }
+    PaymentBatchCheckResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/PaymentBatchCheck' }
+    BankProviderOrder:
+      type: object
+      required: [order_id, number, paid_at, total_minor, currency]
+      properties:
+        order_id: { type: string }
+        number: { type: string }
+        paid_at: { type: string, format: date-time }
+        total_minor: { type: integer, format: int64 }
+        currency: { type: string }
+    BankPayout:
+      type: object
+      required: [from, to, orders, gross_minor, fee_minor, fee_detail]
+      properties:
+        from: { type: string, format: date, nullable: true, description: the previous payout's date; orders after it count }
+        to: { type: string, format: date }
+        orders:
+          type: array
+          items: { $ref: '#/components/schemas/BankProviderOrder' }
+        gross_minor: { type: integer, format: int64 }
+        fee_minor: { type: integer, format: int64, description: the orders' gross less the payout; what the provider likely kept }
+        fee_detail: { $ref: '#/components/schemas/BankFeeDetail' }
+    BankFeeDetail:
+      type: string
+      enum: [estimated, typed, unknown]
+      description: >
+        estimated: the orders paid through the provider less the payout;
+        typed: read off the provider's statement; unknown: no orders explain
+        the payout, so only the net amount is booked.
+    BankPayoutBookingInput:
+      type: object
+      required: [provider_account_id, fee_minor]
+      properties:
+        provider_account_id: { type: string, description: the payment provider account the payout comes from }
+        fee_minor: { type: integer, format: int64, minimum: 0, nullable: true, description: "the fee the provider kept, from its statement; null estimates it from the orders" }
+    BankPayoutSplit:
+      type: object
+      required: [gross_minor, fee_minor, net_minor, fee_detail]
+      properties:
+        gross_minor: { type: integer, format: int64 }
+        fee_minor: { type: integer, format: int64 }
+        net_minor: { type: integer, format: int64 }
+        fee_detail: { $ref: '#/components/schemas/BankFeeDetail' }
+    BankPayoutBooking:
+      type: object
+      required: [split, matches]
+      properties:
+        split: { $ref: '#/components/schemas/BankPayoutSplit' }
+        matches: { $ref: '#/components/schemas/BankMatches' }
+    BankPayoutBookingResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/BankPayoutBooking' }
+    BankPayoutResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/BankPayout' }
+    BankPaidLink:
+      type: object
+      required: [payment_id, transaction_id, account_id, account_name, booking_date]
+      properties:
+        payment_id: { type: string }
+        transaction_id: { type: string }
+        account_id: { type: string }
+        account_name: { type: string }
+        booking_date: { type: string, format: date }
+    BankPaidLinkListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/BankPaidLink' }
+    BankRuleInput:
+      type: object
+      required: [name, active, auto]
+      properties:
+        name: { type: string, maxLength: 80 }
+        position: { type: integer, nullable: true }
+        active: { type: boolean }
+        direction: { type: string, enum: ['', in, out], nullable: true }
+        counterparty_contains: { type: string, maxLength: 100, nullable: true }
+        counterparty_iban: { type: string, nullable: true }
+        description_contains: { type: string, maxLength: 100, nullable: true }
+        min_amount_minor: { type: integer, format: int64, minimum: 0, nullable: true }
+        max_amount_minor: { type: integer, format: int64, minimum: 0, nullable: true }
+        ledger_account_id: { type: string, nullable: true }
+        counter_account_id: { type: string, nullable: true }
+        auto: { type: boolean, description: book a fitting transaction by itself on import; else only suggest it }
+
+    BankRuleInputReplace:
+      description: The whole record for a PUT; every property is sent, null where empty.
+      allOf:
+        - $ref: '#/components/schemas/BankRuleInput'
+        - type: object
+          required: [name, active, auto, position, direction, counterparty_contains, counterparty_iban, description_contains, min_amount_minor, max_amount_minor, ledger_account_id, counter_account_id]
+    BankRule:
+      type: object
+      required: [id, name, position, active, direction, counterparty_contains, counterparty_iban, description_contains, min_amount_minor, max_amount_minor, ledger_account_id, counter_account_id, auto]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        position: { type: integer }
+        active: { type: boolean }
+        direction: { type: string, enum: ['', in, out] }
+        counterparty_contains: { type: string }
+        counterparty_iban: { type: string }
+        description_contains: { type: string }
+        min_amount_minor: { type: integer, format: int64, nullable: true }
+        max_amount_minor: { type: integer, format: int64, nullable: true }
+        ledger_account_id: { type: string, nullable: true }
+        counter_account_id: { type: string, nullable: true }
+        auto: { type: boolean }
+    BankRuleResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/BankRule' }
+    BankRuleListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/BankRule' }
+
+    BankConnectionSettings:
+      type: object
+      required: [enabled, enable_banking_app_id, key_set_at, key_fingerprint, redirect_url, enable_banking_offered, revolut_offered, cleanup_after_days]
+      properties:
+        enabled: { type: boolean }
+        enable_banking_app_id: { type: string }
+        key_set_at: { type: string, format: date-time, nullable: true }
+        key_fingerprint: { type: string, description: "empty without a key, or when the stored key no longer opens" }
+        redirect_url: { type: string, description: the URL to register as the Enable Banking application's redirect }
+        enable_banking_offered: { type: boolean }
+        revolut_offered: { type: boolean }
+        cleanup_after_days: { type: integer, description: "how many days a consent never given at the bank, or one that ended, stays before it is cleared away" }
+    BankConnectionSettingsResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/BankConnectionSettings' }
+    BankConnectionSettingsInput:
+      type: object
+      required: [enabled, enable_banking_app_id, cleanup_after_days]
+      properties:
+        enabled: { type: boolean }
+        enable_banking_app_id: { type: string, maxLength: 100 }
+        cleanup_after_days: { type: integer, minimum: 1, maximum: 365, description: "how many days a consent never given at the bank, or one that ended, stays before it is cleared away" }
+    EnableBankingKeyInput:
+      type: object
+      required: [key]
+      properties:
+        key: { type: string, maxLength: 16384, description: PEM-encoded RSA private key }
+    BankConnectionAvailability:
+      type: object
+      required: [enabled, enable_banking, revolut]
+      properties:
+        enabled: { type: boolean }
+        enable_banking: { type: boolean }
+        revolut: { type: boolean }
+    BankConnectionAccount:
+      type: object
+      required: [account_id, synced_at]
+      properties:
+        account_id: { type: string }
+        synced_at: { type: string, format: date-time, nullable: true }
+    BankConnection:
+      type: object
+      required: [id, provider, bank_name, country, status, valid_until, last_synced_at, last_error_code, next_attempt_at, accounts, offers, created_at]
+      properties:
+        id: { type: string }
+        provider: { type: string, enum: [enablebanking, revolut] }
+        bank_name: { type: string }
+        country: { type: string }
+        status: { type: string, enum: [pending, choose_accounts, no_accounts, linked, failing, expired] }
+        valid_until: { type: string, format: date-time, nullable: true }
+        last_synced_at: { type: string, format: date-time, nullable: true }
+        last_error_code: { type: string }
+        next_attempt_at: { type: string, format: date-time, nullable: true }
+        accounts:
+          type: array
+          items: { $ref: '#/components/schemas/BankConnectionAccount' }
+        offers:
+          type: array
+          description: accounts the bank gave access to that the shop has not chosen from yet
+          items: { $ref: '#/components/schemas/BankConnectionOffer' }
+        created_at: { type: string, format: date-time }
+    BankConnectionOffer:
+      type: object
+      required: [external_id, name, iban, currency]
+      properties:
+        external_id: { type: string }
+        name: { type: string }
+        iban: { type: string }
+        currency: { type: string }
+    BankConnectionChoiceInput:
+      type: object
+      required: [external_ids]
+      properties:
+        external_ids:
+          type: array
+          maxItems: 100
+          items: { type: string }
+    BankConnectionResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/BankConnection' }
+    BankConnectionList:
+      type: object
+      required: [availability, connections]
+      properties:
+        availability: { $ref: '#/components/schemas/BankConnectionAvailability' }
+        connections:
+          type: array
+          items: { $ref: '#/components/schemas/BankConnection' }
+    BankConnectionListResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/BankConnectionList' }
+    ConnectableBank:
+      type: object
+      required: [name, country, logo, max_consent_days]
+      properties:
+        name: { type: string }
+        country: { type: string }
+        logo: { type: string }
+        max_consent_days: { type: integer }
+    ConnectableBankListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/ConnectableBank' }
+    BankConsentInput:
+      type: object
+      required: [country, bank]
+      properties:
+        country: { type: string }
+        bank: { type: string }
+        connection_id: { type: string }
+    BankConsentStartResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [url]
+          properties:
+            url: { type: string }
+    BankConsentCompleteInput:
+      type: object
+      required: [state, code]
+      properties:
+        state: { type: string }
+        code: { type: string }
+    BankKeyInput:
+      type: object
+      required: [key]
+      properties:
+        key: { type: string }
+    BankSyncResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [added, skipped]
+          properties:
+            added: { type: integer }
+            skipped: { type: integer }
+
+    ErrorResponse:
+      type: object
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }

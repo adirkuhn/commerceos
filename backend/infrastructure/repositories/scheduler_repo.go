@@ -55,14 +55,17 @@ func (r *ScheduledJobRepo) ListAll(ctx context.Context) ([]schedulerDomain.Job, 
 	return out, nil
 }
 
-func (r *ScheduledJobRepo) ListDue(ctx context.Context, now time.Time) ([]schedulerDomain.Job, error) {
+func (r *ScheduledJobRepo) ClaimDue(ctx context.Context, now time.Time) ([]schedulerDomain.Job, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var rows []scheduledJobModel
-	if err := tx.Where("enabled = true AND next_run_at <= ?", now).Find(&rows).Error; err != nil {
-		return nil, fmt.Errorf("scheduledJobRepo.ListDue: %w", err)
+	err = tx.Raw(`UPDATE scheduled_jobs SET next_run_at = ?::timestamptz + make_interval(mins => GREATEST(interval_minutes, 1)), updated_at = ?
+		WHERE enabled AND next_run_at <= ?
+		RETURNING *`, now, now, now).Scan(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("scheduledJobRepo.ClaimDue: %w", err)
 	}
 	out := make([]schedulerDomain.Job, len(rows))
 	for i, row := range rows {

@@ -1263,14 +1263,14 @@ components:
           format: int64
           nullable: true
           description: Required (and positive) when pricing_mode is per_weight; must be null otherwise.
-        # tax_class_id is null unless this SKU has its own tax class
+        # vat_code_id is null unless this SKU has its own tax class
         # assigned -- null means "use the tenant's default class" (see
         # the tax module's TaxClass.is_default).
-        tax_class_id: { type: string, nullable: true }
+        vat_code_id: { type: string, nullable: true }
         # woo_tax_class_slug/woo_tax_status are informational provenance
         # only, set once by the WooCommerce product import when this SKU
         # came from a Woo store -- never affects tax calculation, which
-        # always goes through tax_class_id. Read-only: not present on
+        # always goes through vat_code_id. Read-only: not present on
         # CreateSKURequest/UpdateSKURequest, staff never sets these by
         # hand.
         woo_tax_class_slug: { type: string, nullable: true }
@@ -1570,7 +1570,7 @@ components:
 
     UpsertSKUCurrencyPriceRequest:
       type: object
-      required: [currency_code, price_minor_units]
+      required: [currency_code, price_minor_units, sale_price_minor_units, sale_end_date]
       properties:
         currency_code: { type: string, minLength: 3, maxLength: 3 }
         price_minor_units: { type: integer, format: int64 }
@@ -1844,7 +1844,7 @@ components:
         scale_code: { type: string, nullable: true }
         pricing_mode: { $ref: '#/components/schemas/SKUPricingMode' }
         price_per_kilo_minor_units: { type: integer, format: int64, minimum: 1, nullable: true }
-        tax_class_id: { type: string, nullable: true }
+        vat_code_id: { type: string, nullable: true }
         status: { $ref: '#/components/schemas/SKUStatus' }
 
     UpdateSKURequest:
@@ -1870,7 +1870,7 @@ components:
         scale_code: { type: string, nullable: true }
         pricing_mode: { $ref: '#/components/schemas/SKUPricingMode' }
         price_per_kilo_minor_units: { type: integer, format: int64, minimum: 1, nullable: true }
-        tax_class_id: { type: string, nullable: true }
+        vat_code_id: { type: string, nullable: true }
         status: { $ref: '#/components/schemas/SKUStatus' }
 
     CategoryResponse:

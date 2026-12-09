@@ -1,4 +1,6 @@
+import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
+import { paperInput } from '../../documents/DocumentSheet'
 import type { Address } from '../types'
 
 const ROWS: { field: keyof Address; key: string; span?: boolean; type?: string }[] = [
@@ -10,8 +12,25 @@ const ROWS: { field: keyof Address; key: string; span?: boolean; type?: string }
   { field: 'email', key: 'email', type: 'email', span: true },
 ]
 
-export function AddressFields({ prefix, value, onChange }: { prefix: string; value: Address; onChange: (a: Address) => void }) {
+// An order address as fields. "paper" writes it on the document sheet as
+// it will be printed -- each field named by its placeholder (the label is
+// there for screen readers).
+export function AddressFields({ prefix, value, onChange, paper }: { prefix: string; value: Address; onChange: (a: Address) => void; paper?: boolean }) {
   const { t } = useTranslation('orders')
+  if (paper) {
+    return (
+      <div className="grid grid-cols-2 gap-x-2 text-sm">
+        {ROWS.map(r => (
+          <div key={r.field} className={clsx(r.span && 'col-span-2', (r.field === 'phone' || r.field === 'email') && 'text-xs')}>
+            <label htmlFor={`${prefix}-${r.field}`} className="sr-only">{t(`form.${r.key}` as 'form.city')}</label>
+            <input id={`${prefix}-${r.field}`} type={r.type ?? 'text'} value={value[r.field] ?? ''} placeholder={t(`form.${r.key}` as 'form.city')}
+              onChange={e => onChange({ ...value, [r.field]: e.target.value })}
+              className={clsx(paperInput, r.field === 'company' && 'font-medium')} />
+          </div>
+        ))}
+      </div>
+    )
+  }
   return (
     <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
       {ROWS.map(r => (

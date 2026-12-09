@@ -7,7 +7,7 @@ import type { RecommendationLine, SupplierRecommendation } from '../types'
 
 function line(overrides: Partial<RecommendationLine> = {}): RecommendationLine {
   return {
-    sku_id: 'sku-1', sku_code: 'PAN-1', product_name: 'Panettone', variant_name: 'Default', is_weight_pool: false,
+    sku_id: 'sku-1', sku_code: 'PAN-1', product_name: 'Kerststol', variant_name: 'Default', is_weight_pool: false,
     on_hand: 12, on_order: { sent: 50, draft: 8 },
     forecast: { units: 968, method: 'seasonal', growth_factor: 1.18, days: 51, recent_units: 118, last_year_units: 820 },
     daily_demand: 18.98, safety_stock: 133, needed_units: 1031, purchase_quantity: 172, units_per_purchased_item: 6,
@@ -41,7 +41,7 @@ describe('SupplierRecommendationCard', () => {
     render(<SupplierRecommendationCard group={group()} asOf={AS_OF} />)
 
     const row = screen.getByTestId('recommendation-row')
-    expect(within(row).getByText('Panettone')).toBeInTheDocument()
+    expect(within(row).getByText('Kerststol')).toBeInTheDocument()
     expect(within(row).getByText('PAN-1')).toBeInTheDocument()
     expect(within(row).getByText('968')).toBeInTheDocument()
     expect(within(row).getByText('Last year 820 × 1.18')).toBeInTheDocument()
@@ -107,7 +107,7 @@ describe('SupplierRecommendationCard ordering', () => {
     const onCreateOrder = vi.fn().mockResolvedValue(undefined)
     render(<SupplierRecommendationCard group={twoLines} asOf={AS_OF} suppliers={suppliers} onCreateOrder={onCreateOrder} />)
 
-    const pan = screen.getByLabelText('Quantity for Panettone')
+    const pan = screen.getByLabelText('Quantity for Kerststol')
     expect(pan).toHaveValue(172)
     expect(screen.getByText('× 6')).toBeInTheDocument()
     await userEvent.clear(pan)
@@ -145,7 +145,7 @@ describe('SupplierRecommendationCard ordering', () => {
   it('can\'t create an order with nothing in it', async () => {
     render(<SupplierRecommendationCard group={group()} asOf={AS_OF} suppliers={suppliers} onCreateOrder={vi.fn()} />)
 
-    await userEvent.clear(screen.getByLabelText('Quantity for Panettone'))
+    await userEvent.clear(screen.getByLabelText('Quantity for Kerststol'))
 
     expect(screen.getByRole('button', { name: 'Create draft PO' })).toBeDisabled()
   })

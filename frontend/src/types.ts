@@ -4,6 +4,11 @@ export type NavItem =
   | 'products'
   | 'price-list'
   | 'quotes'
+  | 'invoices'
+  | 'incoming'
+  | 'bank'
+  | 'bookkeeping'
+  | 'assets'
   | 'promotions'
   | 'coupons'
   | 'collections'
@@ -41,10 +46,16 @@ export type NavItem =
   | 'reports-frequently-bought-together'
   | 'reports-stockout-risk'
   | 'reports-shipments'
+  | 'reports-cash-flow'
+  | 'reports-revenue-costs'
+  | 'reports-party-totals'
+  | 'reports-vat-by-code'
+  | 'reports-asset-register'
   | 'users'
   | 'settings'
   | 'scheduled-jobs'
   | 'dead-letters'
+  | 'search'
 
 export interface Product {
   id: string

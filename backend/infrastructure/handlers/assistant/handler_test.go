@@ -445,7 +445,7 @@ func TestConfirm_errors(t *testing.T) {
 	}{
 		{assistant.ErrProposalNotPending, http.StatusConflict, "ASSISTANT_PROPOSAL_NOT_PENDING"},
 		{assistant.ErrProposalNotFound, http.StatusNotFound, "ASSISTANT_PROPOSAL_NOT_FOUND"},
-		{fmt.Errorf("confirm: %w", quotes.ErrNameRequired), http.StatusUnprocessableEntity, "QUOTE_NAME_REQUIRED"},
+		{fmt.Errorf("confirm: %w", quotes.ErrReferenceTooLong), http.StatusUnprocessableEntity, "QUOTE_REFERENCE_TOO_LONG"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.want, func(t *testing.T) {
@@ -500,6 +500,40 @@ func TestGet_mapsProposalPreviewsByKind(t *testing.T) {
 	require.NotNil(t, ps[1].Conversion)
 	assert.Equal(t, int64(6), ps[1].Conversion.Shortfall[0].Short)
 	assert.Equal(t, "insufficient stock", *ps[1].LastError)
+}
+
+func TestGet_mapsTheCustomerInvoiceAndDraftPreviews(t *testing.T) {
+	s := newStubs()
+	line := `{"product_id":"p","sku_id":"s","product_name":"Carne Seca","variant_name":"500g","sku_code":"CS","quantity":2,"unit_price_minor_units":1299,"line_total_minor_units":2598}`
+	state := `{"name":"Order","customer":null,"discount_basis_points":0,"currency_code":"EUR","prices_include_tax":true,"lines":[` + line + `],"total_minor_units":2598}`
+	s.get.out = &appassistant.RequestDetail{Request: *sample(assistant.StatusAwaitingConfirmation), Proposals: []assistant.Proposal{
+		{ID: proposalID, Kind: assistant.KindCreateCustomer, Status: assistant.ProposalPending, CreatedAt: at,
+			Preview: json.RawMessage(`{"name":"Example Bakery B.V.","type":"company","company_name":"Example Bakery B.V.","first_name":"","last_name":"",` +
+				`"kvk_number":"12345678","vat_number":"NL123456782B01","email":"info@example.com","phone":"","language":"nl",` +
+				`"address":{"line1":"Voorbeeldstraat 1","line2":"","postcode":"1000 AA","city":"Amsterdam","country":"NL"},` +
+				`"vat_check":{"valid":true,"name":"EXAMPLE BAKERY B.V.","error":""},"kvk_check":null}`)},
+		{ID: "44444444-4444-4444-8444-444444444444", Kind: assistant.KindCreateInvoice, Status: assistant.ProposalPending, CreatedAt: at,
+			Preview: json.RawMessage(`{"reference":"Order","customer":{"id":"c-1","name":"Example Bakery B.V."},"discount_basis_points":0,` +
+				`"currency_code":"EUR","prices_include_tax":true,"lines":[` + line + `],"total_minor_units":2598}`)},
+		{ID: "55555555-5555-4555-8555-555555555555", Kind: assistant.KindUpdateDraft, Status: assistant.ProposalPending, CreatedAt: at,
+			Preview: json.RawMessage(`{"document":"quote","id":"q-1","before":` + state + `,"after":` + state + `}`)},
+	}}
+
+	w := do(t, newRouter(t, s), http.MethodGet, "/api/v1/assistant/requests/"+reqID, nil, middleware.RoleCustomerAdmin)
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var body genassistant.AssistantRequestDetailResponse
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	ps := body.Data.Proposals
+	require.Len(t, ps, 3)
+	require.NotNil(t, ps[0].Customer)
+	assert.Equal(t, "12345678", ps[0].Customer.KvkNumber)
+	assert.True(t, ps[0].Customer.VatCheck.Valid)
+	require.NotNil(t, ps[1].Invoice)
+	assert.Equal(t, "c-1", ps[1].Invoice.Customer.Id)
+	require.NotNil(t, ps[2].DraftUpdate)
+	assert.EqualValues(t, "quote", ps[2].DraftUpdate.Document)
+	assert.Nil(t, ps[2].Quote)
 }
 
 func TestRetry(t *testing.T) {

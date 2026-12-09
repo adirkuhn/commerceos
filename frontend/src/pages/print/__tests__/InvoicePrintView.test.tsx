@@ -11,8 +11,8 @@ const order = {
 } as unknown as SalesOrder
 
 const seller: CompanyProfile = {
-  legal_name: 'Cantinho Brasileiro B.V.', trading_name: 'Cantinho', vat_number: 'NL123456789B01', chamber_of_commerce: '12345678',
-  email: 'info@example.nl', phone: '+31 20 123 4567', iban: 'NL91ABNA0417164300',
+  legal_name: 'Example Shop B.V.', trading_name: 'Example Shop', vat_number: 'NL123456789B01', chamber_of_commerce: '12345678',
+  email: 'info@example.nl', phone: '+31 20 123 4567', iban: 'NL91ABNA0417164300', bank_account_name: '', bic: '', website: '', legal_form: '', establishment_number: '', small_business_scheme: false,
   address: { street: 'Damrak', house_number: '1', postal_code: '1012 LG', city: 'Amsterdam', country: 'NL' },
   updated_at: '',
 }
@@ -24,7 +24,7 @@ describe('InvoicePrintView seller block', () => {
     render(<InvoicePrintView order={order} lineItems={[]} seller={seller} onClose={vi.fn()} />)
 
     const block = screen.getByRole('region', { name: 'Seller' })
-    expect(within(block).getByText('Cantinho Brasileiro B.V.')).toBeInTheDocument()
+    expect(within(block).getByText('Example Shop B.V.')).toBeInTheDocument()
     expect(within(block).getByText('Damrak 1')).toBeInTheDocument()
     expect(within(block).getByText('1012 LG Amsterdam')).toBeInTheDocument()
     expect(within(block).getByText('VAT: NL123456789B01')).toBeInTheDocument()

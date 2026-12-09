@@ -3,6 +3,7 @@ package quotes_test
 import (
 	"context"
 	"errors"
+	"github.com/adirkuhn/commerceos/domain/vat"
 	"testing"
 	"time"
 
@@ -52,7 +53,7 @@ func (s *stubCreateOrder) Execute(_ context.Context, in appoms.CreateSalesOrderI
 }
 
 func quoteForOrder() *quotes.Quote {
-	return &quotes.Quote{ID: "q-1", TenantID: "t-1", Number: 7, Name: "Restaurant Sabor", CurrencyCode: "EUR",
+	return &quotes.Quote{ID: "q-1", TenantID: "t-1", Number: 7, ReferenceText: "Restaurant Sabor", CurrencyCode: "EUR", PricesIncludeTax: true,
 		Lines: []quotes.Line{
 			{ProductID: "p-1", SKUID: "s-1", Quantity: 10, UnitPriceMinorUnits: 1210},
 			{ProductID: "p-2", SKUID: "s-2", Quantity: 0, UnitPriceMinorUnits: 500},
@@ -99,7 +100,52 @@ func convertDeps(t *testing.T, q *quotes.Quote) (appquotes.ConvertQuoteDeps, *st
 	return appquotes.ConvertQuoteDeps{
 		Quotes: newStubRepo(q), Catalog: &stubCatalog{rows: catalogRows()}, Customers: newStubCustomers(),
 		Orders: orders, Outbox: outbox, Now: func() time.Time { return time.Date(2026, 10, 24, 9, 0, 0, 0, time.UTC) },
+		VATCodes: stubVATCodes{{ID: "vat-21", Kind: vat.Sales, RateBasisPoints: 2100, IsDefault: true}},
 	}, orders, outbox
+}
+
+type stubVATCodes []vat.Code
+
+func (s stubVATCodes) Execute(context.Context) ([]vat.Code, error) { return s, nil }
+
+func TestConvertQuote_aFreeLineBecomesAFreeOrderLine(t *testing.T) {
+	q := quoteForOrder()
+	code := "vat-21"
+	q.Lines = append(q.Lines, quotes.Line{Description: "Installation", Quantity: 1, UnitPriceMinorUnits: 6050, VATCodeID: &code})
+	deps, orders, _ := convertDeps(t, q)
+
+	_, err := appquotes.NewConvertQuoteToSalesOrderUseCase(newMockGormDBN(t, 2), deps).Execute(ctxFor(), appquotes.ConvertQuoteInput{QuoteID: "q-1", WarehouseID: "wh-1"})
+
+	require.NoError(t, err)
+	require.Len(t, orders.in.LineItems, 3)
+	assert.Equal(t, appoms.CreateSalesOrderLineItemInput{FreeLine: true, VATCodeID: &code, Name: "Installation", Quantity: 1, PriceMinorUnits: 6050,
+		SubtotalMinorUnits: 6050, SubtotalTaxMinorUnits: 1050, TotalMinorUnits: 6050, TotalTaxMinorUnits: 1050, TotalIncludesTax: true}, orders.in.LineItems[2])
+	assert.Equal(t, int64(13100+6050), orders.in.TotalMinorUnits)
+}
+
+func TestConvertQuote_followsTheQuotesVATMode(t *testing.T) {
+	q := quoteForOrder()
+	q.PricesIncludeTax = false
+	deps, orders, _ := convertDeps(t, q)
+
+	_, err := appquotes.NewConvertQuoteToSalesOrderUseCase(newMockGormDBN(t, 2), deps).Execute(ctxFor(), appquotes.ConvertQuoteInput{QuoteID: "q-1", WarehouseID: "wh-1"})
+
+	require.NoError(t, err)
+	assert.False(t, orders.in.LineItems[0].TotalIncludesTax)
+	assert.Equal(t, int64(2541), orders.in.LineItems[0].TotalTaxMinorUnits, "21% on top of 121.00")
+}
+
+func TestCheckQuoteStock_aFreeLineNeedsNoStock(t *testing.T) {
+	q := quoteForOrder()
+	code := "vat-21"
+	q.Lines = append(q.Lines, quotes.Line{Description: "Installation", Quantity: 1, UnitPriceMinorUnits: 5000, VATCodeID: &code})
+	stock := &stubStock{}
+
+	got, err := appquotes.NewCheckQuoteStockUseCase(newMockGormDB(t), newStubRepo(q), stock).Execute(ctxFor(), "q-1", "wh-1")
+
+	require.NoError(t, err)
+	assert.Len(t, got.Lines, 2)
+	assert.Equal(t, []string{"s-1@wh-1", "s-3@wh-1"}, stock.calls)
 }
 
 func TestConvertQuote_createsAProcessingOrderAtTheQuotedPrices(t *testing.T) {
@@ -233,4 +279,32 @@ func TestConvertQuote_orderErrorIsWrapped(t *testing.T) {
 
 	assert.ErrorContains(t, err, "convertQuoteToSalesOrder")
 	assert.Empty(t, outbox.Events)
+}
+
+func TestConvertQuote_aDraftIsMadeFinalFirst(t *testing.T) {
+	q := quoteForOrder()
+	q.Number = 0
+	deps, orders, _ := convertDeps(t, q)
+
+	_, err := appquotes.NewConvertQuoteToSalesOrderUseCase(newMockGormDB(t), deps).
+		Execute(ctxFor(), appquotes.ConvertQuoteInput{QuoteID: "q-1", WarehouseID: "wh-1"})
+
+	assert.ErrorIs(t, err, quotes.ErrQuoteIsDraft)
+	assert.Empty(t, orders.in.LineItems, "no order is created")
+}
+
+func TestConvertQuote_aProductLineKeepsItsOwnVATCodeAndCategory(t *testing.T) {
+	q := quoteForOrder()
+	low, account := "vat-9", "acc-food"
+	q.Lines[0].VATCodeID, q.Lines[0].LedgerAccountID = &low, &account
+	deps, orders, _ := convertDeps(t, q)
+	deps.VATCodes = stubVATCodes{{ID: "vat-21", Kind: vat.Sales, RateBasisPoints: 2100, IsDefault: true}, {ID: low, Kind: vat.Sales, RateBasisPoints: 900}}
+
+	_, err := appquotes.NewConvertQuoteToSalesOrderUseCase(newMockGormDBN(t, 2), deps).Execute(ctxFor(), appquotes.ConvertQuoteInput{QuoteID: "q-1", WarehouseID: "wh-1"})
+
+	require.NoError(t, err)
+	line := orders.in.LineItems[0]
+	assert.Equal(t, &low, line.VATCodeID)
+	assert.Equal(t, &account, line.LedgerAccountID)
+	assert.Equal(t, int64(999), line.TotalTaxMinorUnits, "9% inside 121.00 x 10, not the product's 21%")
 }

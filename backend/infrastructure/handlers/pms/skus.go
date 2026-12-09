@@ -83,7 +83,7 @@ func (h *Handler) CreateSKU(c *gin.Context, id genpms.Id) {
 		ScaleCode:              req.ScaleCode,
 		PricingMode:            genSKUPricingModeOrEmpty(req.PricingMode),
 		PricePerKiloMinorUnits: req.PricePerKiloMinorUnits,
-		TaxClassID:             req.TaxClassId,
+		VATCodeID:             req.VatCodeId,
 		Status:                 pmsDomain.SKUStatus(req.Status),
 	})
 	if err := mapError(c, err); err != nil {
@@ -124,7 +124,7 @@ func (h *Handler) UpdateSKU(c *gin.Context, id genpms.Id) {
 		ScaleCode:              req.ScaleCode,
 		PricingMode:            genSKUPricingModeOrEmpty(req.PricingMode),
 		PricePerKiloMinorUnits: req.PricePerKiloMinorUnits,
-		TaxClassID:             req.TaxClassId,
+		VATCodeID:             req.VatCodeId,
 		Status:                 pmsDomain.SKUStatus(req.Status),
 	})
 	if err := mapError(c, err); err != nil {
@@ -172,7 +172,7 @@ func toGenSKU(s pmsDomain.SKU) genpms.SKU {
 		ScaleCode:               s.ScaleCode,
 		PricingMode:             &pricingMode,
 		PricePerKiloMinorUnits:  s.PricePerKiloMinorUnits,
-		TaxClassId:              s.TaxClassID,
+		VatCodeId:              s.VATCodeID,
 		WooTaxClassSlug:         s.WooTaxClassSlug,
 		WooTaxStatus:            s.WooTaxStatus,
 		Status:                  genpms.SKUStatus(s.Status),

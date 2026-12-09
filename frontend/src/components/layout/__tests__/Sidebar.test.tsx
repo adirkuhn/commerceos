@@ -81,7 +81,7 @@ describe('Sidebar groups', () => {
   it('groups pages under disclosure headers', async () => {
     renderSidebar()
 
-    const orders = screen.getByRole('button', { name: 'Orders' })
+    const orders = screen.getByRole('button', { name: 'Sales' })
     expect(orders).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('button', { name: 'Sales Orders' })).toBeInTheDocument()
 

@@ -5,8 +5,9 @@ info:
   description: >-
     Saved B2B quotes built on the price list screen. A quote stores each
     line's price as offered -- reopening it shows what was quoted, not
-    today's price. Every shop numbers its quotes Q-0001, Q-0002, ...;
-    numbers are never reused. Money is in minor units (cents).
+    today's price. A quote is saved as a draft while it is written and
+    takes its number when made final: every shop numbers its quotes
+    Q-0001, Q-0002, ...; numbers are never reused. Money is in minor units (cents).
 servers:
   - url: /api/v1
 
@@ -24,8 +25,16 @@ paths:
           schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
         - name: search
           in: query
-          description: Matches the name, or the number (Q-0007 or 7).
+          description: Matches the reference text, the customer, or the number (Q-0007 or 7).
           schema: { type: string, maxLength: 200 }
+        - name: drafts
+          in: query
+          description: true lists only drafts, false only final quotes; omitted lists both.
+          schema: { type: boolean }
+        - name: status
+          in: query
+          description: Lists only the quotes standing at this status today.
+          schema: { $ref: '#/components/schemas/QuoteStatus' }
       responses:
         '200':
           description: ok
@@ -36,7 +45,7 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
     post:
       operationId: createQuote
-      summary: Save a new quote
+      summary: Save a new quote, as a draft
       requestBody:
         required: true
         content:
@@ -51,6 +60,112 @@ paths:
               schema:
                 $ref: '#/components/schemas/QuoteResponse'
         '400': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /quotes/bulk/send:
+    post:
+      operationId: bulkSendQuotes
+      summary: Email the selected quotes to their customers
+      description: >
+        Each goes with the standard email in its language to the customer's address; one without an address is BULK_NO_EMAIL, and a draft is QUOTE_IS_DRAFT unless finalise_drafts makes it final first. Each quote is handled on its own; one that cannot be is
+        reported with its error code and the rest go on. At most 200
+        quotes (422 BULK_TOO_MANY); none is 422 BULK_EMPTY.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuoteBulkInput' }
+      responses:
+        '200':
+          description: what was done with each quote, in the order given
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuoteBulkResponse' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /quotes/bulk/mark-sent:
+    post:
+      operationId: bulkMarkQuotesSent
+      summary: Record the selected quotes as sent by the shop itself
+      description: >
+        A draft is QUOTE_IS_DRAFT unless finalise_drafts makes it final first. Each quote is handled on its own; one that cannot be is
+        reported with its error code and the rest go on. At most 200
+        quotes (422 BULK_TOO_MANY); none is 422 BULK_EMPTY.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuoteBulkInput' }
+      responses:
+        '200':
+          description: what was done with each quote, in the order given
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuoteBulkResponse' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /quotes/bulk/finalise:
+    post:
+      operationId: bulkFinaliseQuotes
+      summary: Make the selected drafts final
+      description: >
+        Each takes the shop's next number; a final quote is QUOTE_ALREADY_FINAL, an empty one QUOTE_EMPTY. Each quote is handled on its own; one that cannot be is
+        reported with its error code and the rest go on. At most 200
+        quotes (422 BULK_TOO_MANY); none is 422 BULK_EMPTY.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuoteBulkInput' }
+      responses:
+        '200':
+          description: what was done with each quote, in the order given
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuoteBulkResponse' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /quotes/bulk/delete:
+    post:
+      operationId: bulkDeleteQuotes
+      summary: Delete the selected drafts
+      description: >
+        Final quotes are kept (BULK_NOT_DRAFT). Each quote is handled on its own; one that cannot be is
+        reported with its error code and the rest go on. At most 200
+        quotes (422 BULK_TOO_MANY); none is 422 BULK_EMPTY.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuoteBulkInput' }
+      responses:
+        '200':
+          description: what was done with each quote, in the order given
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuoteBulkResponse' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /quotes/bulk/pdf:
+    post:
+      operationId: bulkQuotePdfs
+      summary: The selected quotes' PDFs in one zip file
+      description: >
+        Each PDF is named as it is on its own. Quotes that could not be
+        printed are left out and named, comma-separated, in the
+        X-Quotes-Left-Out header; 422 BULK_NO_PDF when none could be. At
+        most 200 quotes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuoteBulkInput' }
+      responses:
+        '200':
+          description: the zip file; Content-Disposition names it.
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
         '422': { $ref: '#/components/responses/Error' }
 
   /quotes/{id}:
@@ -69,7 +184,7 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
     put:
       operationId: updateQuote
-      summary: Save over a quote -- name, discount and every line are replaced
+      summary: Save over a quote -- its details, discount and every line are replaced
       parameters:
         - $ref: '#/components/parameters/id'
       requestBody:
@@ -77,7 +192,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/QuoteInput'
+              $ref: '#/components/schemas/QuoteInputReplace'
       responses:
         '200':
           description: ok
@@ -97,6 +212,203 @@ paths:
         '204':
           description: deleted
         '404': { $ref: '#/components/responses/Error' }
+
+  /quotes/{id}/finalise:
+    post:
+      operationId: finaliseQuote
+      summary: Make a draft quote final -- it takes the shop's next number
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteResponse'
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /quotes/{id}/sender-identity:
+    put:
+      operationId: setQuoteSenderIdentity
+      summary: Pick the sender identity a draft quote goes out as; making it final fixes it
+      description: >-
+        null follows its workflow's. 409 SENDER_IDENTITY_FIXED once final; 422 SENDER_IDENTITY_NOT_FOUND or
+        SENDER_IDENTITY_ARCHIVED.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sender_identity_id]
+              properties:
+                sender_identity_id: { type: string, format: uuid, nullable: true }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteResponse'
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /quotes/{id}/pdf:
+    get:
+      operationId: getQuotePdf
+      summary: The quote as a PDF, in its layout and the customer's language
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: The PDF; Content-Disposition names the file.
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /quotes/{id}/send:
+    post:
+      operationId: sendQuote
+      summary: Send a final quote, now or later, or mark it as sent
+      description: >
+        method email emails the PDF to each address, as the shop, through
+        its own email connection, else the platform's; with scheduled_for
+        it waits until then. method manual records that the shop sent it
+        itself. 422 QUOTE_IS_DRAFT for a draft, DOCUMENT_SEND_* for a
+        refused request; 502 when the mail server refuses it.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuoteSendInput' }
+      responses:
+        '201':
+          description: sent, planned or marked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuoteSendResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
+
+  /quotes/{id}/sends:
+    get:
+      operationId: listQuoteSends
+      summary: How the quote was (or will be) sent, oldest first
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuoteSendListResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /quotes/{id}/sends/{sendId}:
+    delete:
+      operationId: cancelQuoteSend
+      summary: Cancel a planned email before it goes out
+      description: 409 DOCUMENT_SEND_NOT_WAITING once it was sent or cancelled.
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - { name: sendId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: cancelled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuoteSendResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /quotes/{id}/email:
+    get:
+      operationId: getQuoteEmail
+      summary: The email the quote is sent with unless changed
+      description: >
+        The customer's address and the standard subject and message in the
+        quote's language. 422 QUOTE_IS_DRAFT for a draft. With online=true,
+        the quote's workflow's email for answering it online ({link} left as
+        typed: the link is made when it goes out); 422 QUOTE_SIGNING_OFF
+        when its workflow does not answer quotes online, QUOTE_ANSWERED when
+        the customer already answered.
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - name: online
+          in: query
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentEmailResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /quotes/{id}/answering:
+    get:
+      operationId: getQuoteAnswering
+      summary: Where the quote stands online -- its link, the shop's signature and the customer's answer
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuoteAnsweringResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /quotes/{id}/online-view:
+    get:
+      operationId: previewQuoteOnline
+      summary: The quote as its customer sees it online (the page its link opens), for the shop
+      description: 422 QUOTE_IS_DRAFT for a draft.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicQuoteResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /quotes/{id}/shop-signature:
+    post:
+      operationId: signQuoteAsShop
+      summary: Sign a final quote for the shop before sending it
+      description: >
+        Only when the quote's workflow answers quotes online and lets the
+        shop sign first (422 QUOTE_SHOP_SIGNS_FIRST). The signature shows on
+        the quote once the customer signed too. 422 QUOTE_IS_DRAFT,
+        QUOTE_ANSWERED, QUOTE_SIGNER_NAME, QUOTE_SIGNATURE.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuoteShopSignatureInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuoteAnsweringResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 
   /quotes/{id}/stock-check:
     get:
@@ -128,11 +440,12 @@ paths:
       summary: Create a processing sales order from the quote
       description: >-
         Lines with a quantity become order lines at the quote's stored
-        prices (VAT split per the shop's setting); the stock is taken from
+        prices (VAT split per the quote's VAT mode); the stock is taken from
         the warehouse. Short lines don't stop it: the order is flagged for
         Stock issues (needs_stock_review). Without a customer the order's
         note names the quote. A quote can be converted more than once --
-        each call creates a new order. 422 QUOTE_LINE_UNAVAILABLE when a
+        each call creates a new order. A draft must be made final first
+        (422 QUOTE_IS_DRAFT). 422 QUOTE_LINE_UNAVAILABLE when a
         product is no longer active, QUOTE_NOTHING_TO_ORDER when no line has
         a quantity.
       parameters:
@@ -174,10 +487,14 @@ components:
   schemas:
     QuoteLineInput:
       type: object
-      required: [product_id, sku_id, quantity, unit_price_minor_units]
+      description: A product line (product_id and sku_id), or a free line (description and vat_code_id, no product).
+      required: [quantity, unit_price_minor_units]
       properties:
         product_id: { type: string, format: uuid }
         sku_id: { type: string, format: uuid }
+        description: { type: string, maxLength: 1000, description: A free line's text, such as "Installation". }
+        vat_code_id: { type: string, format: uuid, description: "A free line's sales VAT code; on a product line, another VAT code than the product's (left out: the product's)." }
+        ledger_account_id: { type: string, format: uuid, description: "The line's category: one of the shop's revenue accounts (left out: the sales account). 422 LINE_CATEGORY_NOT_REVENUE otherwise." }
         quantity: { type: integer, format: int64, minimum: 0 }
         unit_price_minor_units:
           type: integer
@@ -187,9 +504,12 @@ components:
 
     QuoteInput:
       type: object
-      required: [name, discount_basis_points, lines]
+      required: [discount_basis_points, lines, prices_include_tax]
       properties:
-        name: { type: string, minLength: 1, maxLength: 200 }
+        reference_text: { type: string, maxLength: 200, description: What the quote is about, in the shop's words; optional., nullable: true }
+        quote_date: { type: string, format: date, description: null keeps the quote's date (today for a new one)., nullable: true }
+        valid_until: { type: string, format: date, nullable: true, description: The last day the offer stands; not before the quote date. }
+        prices_include_tax: { type: boolean, description: The lines' prices include VAT. }
         customer_id:
           type: string
           format: uuid
@@ -201,23 +521,230 @@ components:
           maximum: 10000
           description: The discount the quote was built with (3000 = 30%).
         currency_code:
+          nullable: true
           type: string
           pattern: '^[A-Z]{3}$'
           description: Required once the quote has lines.
+        layout_id: { type: string, format: uuid, nullable: true, description: The layout it prints in; null for the shop's default. }
         lines:
           type: array
           maxItems: 500
           items: { $ref: '#/components/schemas/QuoteLineInput' }
 
+    QuoteInputReplace:
+      description: The whole record for a PUT; every property is sent, null where empty.
+      allOf:
+        - $ref: '#/components/schemas/QuoteInput'
+        - type: object
+          required: [discount_basis_points, lines, prices_include_tax, reference_text, quote_date, valid_until, customer_id, currency_code, layout_id]
+
     QuoteLine:
       type: object
-      required: [product_id, sku_id, quantity, unit_price_minor_units, line_total_minor_units]
+      required: [product_id, sku_id, description, vat_code_id, quantity, unit_price_minor_units, line_total_minor_units]
       properties:
-        product_id: { type: string }
-        sku_id: { type: string }
+        product_id: { type: string, description: Empty for a free line. }
+        sku_id: { type: string, description: Empty for a free line. }
+        description: { type: string, description: A free line's text; empty for a product line. }
+        vat_code_id: { type: string, nullable: true, description: "A free line's VAT code, or a product line's own (null: the product's)." }
+        ledger_account_id: { type: string, nullable: true, description: "The line's category (revenue account); null: the sales account." }
         quantity: { type: integer, format: int64 }
         unit_price_minor_units: { type: integer, format: int64 }
         line_total_minor_units: { type: integer, format: int64 }
+
+    QuoteSendInput:
+      type: object
+      required: [method]
+      properties:
+        method: { type: string, enum: [email, manual] }
+        recipients:
+          type: array
+          maxItems: 10
+          items: { type: string, maxLength: 320 }
+          description: For email, one or more plain addresses.
+        subject: { type: string, maxLength: 200 }
+        body: { type: string, maxLength: 10000, description: Plain text; blank lines start a new paragraph. }
+        scheduled_for: { type: string, format: date-time, nullable: true, description: Send the email then instead of now (within a year). }
+        idempotency_key: { type: string, minLength: 1, maxLength: 100, description: "One user action (a click, a bulk run) sends once: a repeat with the same key gets the first send back instead of a second email; the key used for something else is 409 DOCUMENT_SEND_KEY_REUSED. Printable characters without spaces." }
+        online:
+          type: boolean
+          description: >
+            Add a link where the customer accepts (with a signature) or
+            declines the quote; by email only, when its workflow answers
+            quotes online. Each such email makes a new link, replacing the
+            last; a planned one makes it when it goes out.
+
+    QuoteStatus:
+      type: string
+      enum: [draft, final, sent, accepted, rejected, expired]
+      description: >
+        Where a quote stands, read from it and never stored: accepted or
+        rejected once the customer answered online; expired once its offer
+        (valid_until) or its unanswered link ran out; sent once it went to
+        its customer.
+
+    QuoteShopSignatureInput:
+      type: object
+      required: [name, signature]
+      properties:
+        name: { type: string, maxLength: 120 }
+        signature: { type: string, maxLength: 420000, description: 'The drawing, as a data:image/png;base64 URL.' }
+
+    QuoteSigner:
+      type: object
+      required: [name, signed_at]
+      properties:
+        name: { type: string }
+        email: { type: string }
+        ip: { type: string }
+        user_agent: { type: string }
+        signed_at: { type: string, format: date-time }
+
+    QuoteAnswering:
+      type: object
+      required: [status, signing, shop_signs_first, link_expires_at, answer, answered_at, shop_signer, customer_signer, reject_reason]
+      properties:
+        status: { $ref: '#/components/schemas/QuoteStatus' }
+        signing: { type: boolean, description: The quote's workflow answers quotes online. }
+        shop_signs_first: { type: boolean, description: The shop may sign before sending. }
+        link_expires_at: { type: string, format: date-time, nullable: true, description: When its latest link runs out; null without one. }
+        answer: { type: string, enum: [accepted, rejected], nullable: true }
+        answered_at: { type: string, format: date-time, nullable: true }
+        shop_signer:
+          allOf: [{ $ref: '#/components/schemas/QuoteSigner' }]
+          nullable: true
+        customer_signer:
+          allOf: [{ $ref: '#/components/schemas/QuoteSigner' }]
+          nullable: true
+        reject_reason: { type: string }
+
+    PublicQuoteLine:
+      type: object
+      required: [description, quantity_milli, unit_price_minor, vat_rate_basis_points, amount_minor]
+      properties:
+        description: { type: string }
+        quantity_milli: { type: integer, format: int64 }
+        unit_price_minor: { type: integer, format: int64 }
+        vat_rate_basis_points: { type: integer }
+        amount_minor: { type: integer, format: int64 }
+
+    PublicQuote:
+      type: object
+      required: [number, language, quote_date, valid_until, reference, shop_name, shop_email, customer_name, currency, prices_include_tax,
+        lines, net_minor, vat_minor, gross_minor, notes, status, answerable, answer, answered_at, signer_name]
+      properties:
+        number: { type: string }
+        language: { type: string, description: The quote's language; the page speaks it. }
+        quote_date: { type: string, format: date }
+        valid_until: { type: string, format: date, nullable: true }
+        reference: { type: string }
+        shop_name: { type: string }
+        shop_email: { type: string }
+        customer_name: { type: string }
+        currency: { type: string }
+        prices_include_tax: { type: boolean }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/PublicQuoteLine' }
+        net_minor: { type: integer, format: int64 }
+        vat_minor: { type: integer, format: int64 }
+        gross_minor: { type: integer, format: int64 }
+        notes: { type: string }
+        status: { type: string, enum: [draft, final, sent, accepted, rejected, expired] }
+        answerable: { type: boolean, description: Not answered yet and not run out. }
+        answer: { type: string, enum: [accepted, rejected], nullable: true }
+        answered_at: { type: string, format: date-time, nullable: true }
+        signer_name: { type: string, description: Who accepted it; empty otherwise. }
+
+    PublicQuoteResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/PublicQuote' }
+        error: { nullable: true }
+
+    QuoteAnsweringResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/QuoteAnswering' }
+        error: { nullable: true }
+
+    QuoteSend:
+      type: object
+      required: [id, method, scheduled_for, sent_at, failed_at, cancelled_at, waiting, state, created_at]
+      properties:
+        id: { type: string }
+        method: { type: string, enum: [email, manual] }
+        scheduled_for: { type: string, format: date-time, nullable: true }
+        sent_at: { type: string, format: date-time, nullable: true }
+        cancelled_at: { type: string, format: date-time, nullable: true }
+        waiting: { type: boolean, description: A planned email nobody has taken, sent or cancelled yet. }
+        state:
+          type: string
+          enum: [planned, sending, unknown, sent, failed, cancelled]
+          description: "planned waits for its time; sending is going out now; unknown was taken for sending 15 minutes ago and never ended -- it may or may not have gone, and is never sent again by itself (check before sending again); failed did not go; sent; cancelled."
+        failed_at: { type: string, format: date-time, nullable: true, description: When the email could not go out. }
+        online: { type: boolean, description: The email carries a link to answer the quote online. }
+        recipients:
+          type: array
+          items: { type: string }
+          description: Kept only while a planned email waits.
+        created_at: { type: string, format: date-time }
+
+    QuoteSendResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/QuoteSend' }
+        error: { nullable: true }
+
+    QuoteSendListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/QuoteSend' }
+        error: { nullable: true }
+
+    DocumentEmail:
+      type: object
+      required: [to, subject, body, language]
+      properties:
+        to:
+          type: array
+          items: { type: string }
+        subject: { type: string }
+        body: { type: string }
+        language: { type: string }
+
+    DocumentEmailResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/DocumentEmail' }
+        error: { nullable: true }
+
+    QuoteBulkInput:
+      type: object
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          items: { type: string }
+        finalise_drafts: { type: boolean, description: "send and mark-sent: make the drafts among them final first" }
+        idempotency_key: { type: string, minLength: 1, maxLength: 100, description: "send and mark-sent: one bulk run sends each document once; a repeat with the same key reports the documents already handled as done." }
+
+    QuoteBulkOutcome:
+      type: object
+      required: [id, ok]
+      properties:
+        id: { type: string }
+        ok: { type: boolean }
+        error_code: { type: string, description: why the quote was not handled }
+
+    QuoteBulkResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/QuoteBulkOutcome' }
 
     QuoteCustomer:
       type: object
@@ -229,12 +756,14 @@ components:
 
     QuoteSummary:
       type: object
-      required: [id, number, reference, name, customer, currency_code, discount_basis_points, line_count, total_minor_units, created_at, updated_at]
+      required: [id, number, reference, reference_text, quote_date, valid_until, customer, currency_code, discount_basis_points, line_count, total_minor_units, sent_at, status, created_at, updated_at]
       properties:
         id: { type: string }
-        number: { type: integer, format: int64 }
-        reference: { type: string, description: 'Shown number, e.g. Q-0007.' }
-        name: { type: string }
+        number: { type: integer, format: int64, nullable: true, description: Null while the quote is a draft. }
+        reference: { type: string, nullable: true, description: 'Shown number, e.g. Q-0007; null for a draft.' }
+        reference_text: { type: string }
+        quote_date: { type: string, format: date }
+        valid_until: { type: string, format: date, nullable: true }
         customer:
           allOf: [{ $ref: '#/components/schemas/QuoteCustomer' }]
           nullable: true
@@ -242,6 +771,8 @@ components:
         discount_basis_points: { type: integer }
         line_count: { type: integer }
         total_minor_units: { type: integer, format: int64 }
+        sent_at: { type: string, format: date-time, nullable: true, description: When the quote last went to its customer; null when never. }
+        status: { $ref: '#/components/schemas/QuoteStatus' }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
 
@@ -249,8 +780,16 @@ components:
       allOf:
         - $ref: '#/components/schemas/QuoteSummary'
         - type: object
-          required: [lines]
+          required: [lines, prices_include_tax, layout_id, sender_identity_id]
           properties:
+            prices_include_tax: { type: boolean }
+            layout_id: { type: string, nullable: true }
+            sender_identity_id:
+              type: string
+              nullable: true
+              description: >-
+                The sender identity it goes out as. On a draft null follows its workflow's; once final it is the one
+                it went out with, and null is the company profile.
             lines:
               type: array
               items: { $ref: '#/components/schemas/QuoteLine' }

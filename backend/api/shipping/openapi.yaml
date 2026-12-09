@@ -764,7 +764,7 @@ components:
 
     UpdateShippingSettingsRequest:
       type: object
-      required: [default_carrier, default_package_type, default_label_format]
+      required: [default_carrier, default_package_type, default_label_format, default_label_size, default_signature_required, default_only_recipient, insure_by_default, myparcel_account_id, myparcel_shop_id, auto_print_enabled, export_order_to_myparcel]
       properties:
         default_carrier: { type: integer }
         default_package_type:
@@ -775,17 +775,18 @@ components:
             6 Small package, 7 Envelope. Id 3 (Letter) is deprecated/unused by
             MyParcel.
         default_label_format: { type: string, enum: [pdf, zpl] }
-        default_label_size: { type: string, enum: [A4, A6] }
-        default_signature_required: { type: boolean }
-        default_only_recipient: { type: boolean }
-        insure_by_default: { type: boolean }
+        default_label_size: { type: string, enum: [A4, A6], nullable: true }
+        default_signature_required: { type: boolean, nullable: true }
+        default_only_recipient: { type: boolean, nullable: true }
+        insure_by_default: { type: boolean, nullable: true }
         myparcel_account_id: { type: integer, nullable: true }
         myparcel_shop_id: { type: integer, nullable: true }
-        auto_print_enabled: { type: boolean }
-        export_order_to_myparcel: { type: boolean }
+        auto_print_enabled: { type: boolean, nullable: true }
+        export_order_to_myparcel: { type: boolean, nullable: true }
 
     UpsertCarrierOverrideRequest:
       type: object
+      required: [package_type, signature_required, only_recipient, insure_by_default, tracking_url_template]
       properties:
         package_type:
           type: integer

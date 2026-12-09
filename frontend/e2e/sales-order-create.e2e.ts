@@ -33,7 +33,9 @@ test('sales orders: new order with a new customer, shipping and a fee', async ({
   await dialog.getByLabel('First name').fill(`E2E Bruno ${stamp}`)
   await dialog.getByLabel('City').fill('Delft')
   await dialog.getByRole('button', { name: 'Create customer' }).click()
-  await expect(page.locator('#billing-city')).toHaveValue('Delft')
+  // The new customer shows as an address block on the sheet.
+  await expect(page.getByRole('article', { name: 'Sales order' }).getByText('Delft')).toBeVisible()
+  await page.getByLabel('Your reference').fill('PO-E2E')
 
   await page.locator('#so-warehouse').selectOption(warehouse.id)
   await page.getByRole('textbox', { name: /search products/i }).fill(code)
@@ -50,5 +52,7 @@ test('sales orders: new order with a new customer, shipping and a fee', async ({
   await expect(page.getByTestId('order-total')).toContainText('35.00')
 
   await page.getByRole('button', { name: 'Create sales order' }).click()
+  // The new order is on the list; its page keeps the fee's label.
+  await page.getByRole('row').filter({ hasText: `E2E Bruno ${stamp}` }).click()
   await expect(page.getByText('Pallet')).toBeVisible()
 })

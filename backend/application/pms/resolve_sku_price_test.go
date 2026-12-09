@@ -39,7 +39,7 @@ func TestResolveSKUPrice(t *testing.T) {
 		overrideRepo := &stubSKUCurrencyPriceRepo{byKey: map[string]pmsDomain.SKUCurrencyPrice{
 			"sku-1|USD": {SKUID: "sku-1", CurrencyCode: "USD", PriceMinorUnits: 1200, SalePriceMinorUnits: int64Ptr(999)},
 		}}
-		fxRepo := &stubExchangeRateRepoPMS{byCurrency: map[string]fxDomain.ExchangeRate{"USD": {CurrencyCode: "USD", RateBasisPoints: 20000}}}
+		fxRepo := &stubExchangeRateRepoPMS{byCurrency: map[string]fxDomain.ExchangeRate{"USD": {CurrencyCode: "USD", RateMicros: 2_000_000}}}
 
 		resolved, err := apppms.ResolveSKUPrice(context.Background(), sku, "USD", overrideRepo, fxRepo)
 		require.NoError(t, err)
@@ -63,7 +63,7 @@ func TestResolveSKUPrice(t *testing.T) {
 
 	t.Run("no override, converts via the configured fx rate", func(t *testing.T) {
 		overrideRepo := &stubSKUCurrencyPriceRepo{}
-		fxRepo := &stubExchangeRateRepoPMS{byCurrency: map[string]fxDomain.ExchangeRate{"USD": {CurrencyCode: "USD", RateBasisPoints: 10876}}}
+		fxRepo := &stubExchangeRateRepoPMS{byCurrency: map[string]fxDomain.ExchangeRate{"USD": {CurrencyCode: "USD", RateMicros: 1_087_600}}}
 
 		resolved, err := apppms.ResolveSKUPrice(context.Background(), sku, "USD", overrideRepo, fxRepo)
 		require.NoError(t, err)

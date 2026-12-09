@@ -1,0 +1,31 @@
+import type { ModuleId } from '../modules/modules'
+import { PROCUREMENT_PATH } from '../procurement/procurementHelpers'
+
+// The kinds of record a hover card can describe.
+export type EntityType = 'customer' | 'supplier' | 'product' | 'order' | 'quote' | 'invoice' | 'purchase-order' | 'company'
+
+// Where a record's own page is.
+export function entityPath(type: EntityType, id: string): string {
+  const e = encodeURIComponent(id)
+  switch (type) {
+    case 'customer': return `/customers/${e}`
+    case 'supplier': return `/suppliers/${e}`
+    case 'product': return `/products/${e}`
+    case 'order': return `/sales-orders/${e}`
+    case 'quote': return `/quotes/${e}`
+    case 'invoice': return `/invoices/${e}`
+    case 'purchase-order': return `${PROCUREMENT_PATH}/${e}`
+    case 'company': return '/settings/company'
+  }
+}
+
+// The module a record belongs to; while it is off there is no card.
+export const ENTITY_MODULE: Partial<Record<EntityType, ModuleId>> = {
+  customer: 'contacts',
+  supplier: 'contacts',
+  product: 'catalog',
+  order: 'sales',
+  quote: 'sales',
+  invoice: 'invoices',
+  'purchase-order': 'buying',
+}

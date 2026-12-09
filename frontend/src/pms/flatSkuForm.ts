@@ -34,7 +34,7 @@ export interface FlatSkuForm extends DimensionInputs {
   pricePerKilo: string
   // null means "use the tenant's default tax class" (see TaxClass.is_default)
   // -- '' in the <select> represents that same choice.
-  taxClassId: string | null
+  vatCodeId: string | null
 }
 
 export type SetFlatSkuField = <K extends keyof FlatSkuForm>(key: K, value: FlatSkuForm[K]) => void
@@ -45,7 +45,7 @@ export const EMPTY_FLAT_SKU_FORM: FlatSkuForm = {
   isVirtual: false, weightGrams: '', lengthMM: '', widthMM: '', heightMM: '',
   caseOfSKUID: null, caseOfSKULabel: '', unitsPerCase: '',
   unitType: 'unit', portionedFromSKUID: null, portionedFromLabel: '',
-  scaleCode: '', pricingMode: 'fixed', pricePerKilo: '', taxClassId: null,
+  scaleCode: '', pricingMode: 'fixed', pricePerKilo: '', vatCodeId: null,
 }
 
 // Every field loaded from an existing SKU. The two *Label fields name the
@@ -70,7 +70,7 @@ export function flatSkuFormFromSKU(sku: SKU): FlatSkuForm {
     scaleCode: sku.scale_code ?? '',
     pricingMode: sku.pricing_mode ?? 'fixed',
     pricePerKilo: sku.price_per_kilo_minor_units != null ? formatMinorUnitsAsInput(sku.price_per_kilo_minor_units) : '',
-    taxClassId: sku.tax_class_id ?? null,
+    vatCodeId: sku.vat_code_id ?? null,
   }
 }
 
@@ -89,7 +89,7 @@ export function flatSkuBasePayload(f: FlatSkuForm): CreateSKUPayload {
     scale_code: f.scaleCode || null,
     pricing_mode: f.pricingMode,
     price_per_kilo_minor_units: f.pricingMode === 'per_weight' ? parseOptionalPriceToMinorUnits(f.pricePerKilo) : null,
-    tax_class_id: f.taxClassId,
+    vat_code_id: f.vatCodeId,
     status: f.skuStatus,
   }
 }

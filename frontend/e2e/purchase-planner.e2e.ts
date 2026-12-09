@@ -20,7 +20,7 @@ test('turn a supplier recommendation into a draft PO and open it', async ({ page
   const supplier = await api<Supplier>(request, token, '/suppliers', {
     method: 'POST', body: { name: `E2E Bauducco ${stamp}`, status: 'active', lead_time_days: 21 },
   })
-  const product = await api<Product>(request, token, '/pms/products', { method: 'POST', body: { name: `E2E Panettone ${stamp}`, status: 'active' } })
+  const product = await api<Product>(request, token, '/pms/products', { method: 'POST', body: { name: `E2E Kerststol ${stamp}`, status: 'active' } })
   let purchaseOrderId = ''
   try {
     const variant = await api<Variant>(request, token, `/pms/products/${product.id}/variants`, { method: 'POST', body: { name: 'Default' } })
@@ -39,7 +39,7 @@ test('turn a supplier recommendation into a draft PO and open it', async ({ page
             supplier_id: supplier.id, supplier_name: supplier.name, lead_time_days: 21, lead_time_assumed: false,
             currency_code: 'EUR', estimated_cost_minor_units: 77400, earliest_order_by_date: '2026-10-23',
             lines: [{
-              sku_id: sku.id, sku_code: sku.sku_code, product_name: `E2E Panettone ${stamp}`, variant_name: 'Default',
+              sku_id: sku.id, sku_code: sku.sku_code, product_name: `E2E Kerststol ${stamp}`, variant_name: 'Default',
               is_weight_pool: false, on_hand: 12, on_order: { sent: 0, draft: 0 },
               forecast: { units: 968, method: 'seasonal', growth_factor: 1.18, days: 51, recent_units: 118, last_year_units: 820 },
               daily_demand: 19, safety_stock: 133, needed_units: 1031, purchase_quantity: 172, units_per_purchased_item: 6,
@@ -55,7 +55,7 @@ test('turn a supplier recommendation into a draft PO and open it', async ({ page
     await page.goto('/purchase-planner')
     await expect(page.getByRole('heading', { name: supplier.name })).toBeVisible()
     await expect(page.getByText('Last year 820 × 1.18')).toBeVisible()
-    const quantity = page.getByLabel(`Quantity for E2E Panettone ${stamp}`)
+    const quantity = page.getByLabel(`Quantity for E2E Kerststol ${stamp}`)
     await expect(quantity).toHaveValue('172')
     await quantity.fill('150')
     await page.getByRole('button', { name: 'Create draft PO' }).click()
@@ -68,7 +68,7 @@ test('turn a supplier recommendation into a draft PO and open it', async ({ page
     // Never bought from this supplier before: pack size 1, no price -- the
     // plan's box of 6 and price are not trusted from the browser.
     expect(detail.line_items[0]).toMatchObject({ sku_id: sku.id, quantity: 150, units_per_purchased_item: 1 })
-    await expect(page.getByText(`E2E Panettone ${stamp}`).first()).toBeVisible()
+    await expect(page.getByText(`E2E Kerststol ${stamp}`).first()).toBeVisible()
 
     // Back returns to the plan.
     await page.goBack()

@@ -59,9 +59,9 @@ func TestReceivePOSSalesOrder_createsTheOrderAndDecrementsStockPerLine(t *testin
 func TestReceivePOSSalesOrder_matchesLineItemsToSKUsByID(t *testing.T) {
 	db := newMockGormDBN(t, 3) // order create, link, freezeCostAtSale
 	lineItemRepo := &stubSalesOrderLineItemRepo{}
-	taxClassID := "tax-class-standard"
+	vatCodeID := "tax-class-standard"
 	skuRepo := &stubSKURepo{byID: map[string]*pmsDomain.SKU{
-		"sku-1": {ID: "sku-1", SKUCode: "5601049213991", Barcode: "5601049213991", TaxClassID: &taxClassID},
+		"sku-1": {ID: "sku-1", SKUCode: "5601049213991", Barcode: "5601049213991", VATCodeID: &vatCodeID},
 	}}
 	uc := appoms.NewReceivePOSSalesOrderUseCase(db, &stubSalesOrderRepo{}, &stubOrigins{}, lineItemRepo, &stubSalesOrderLineItemStockMovementRepo{}, &stubSalesOrderPaymentRepo{}, skuRepo, &stubRecordMovement{}, &eventrecordtest.Outbox{})
 
@@ -79,8 +79,8 @@ func TestReceivePOSSalesOrder_matchesLineItemsToSKUsByID(t *testing.T) {
 	require.Len(t, lineItemRepo.created, 1)
 	assert.Equal(t, "5601049213991", lineItemRepo.created[0].SKUCode)
 	assert.Equal(t, "5601049213991", lineItemRepo.created[0].Barcode)
-	require.NotNil(t, lineItemRepo.created[0].TaxClassID)
-	assert.Equal(t, "tax-class-standard", *lineItemRepo.created[0].TaxClassID)
+	require.NotNil(t, lineItemRepo.created[0].VATCodeID)
+	assert.Equal(t, "tax-class-standard", *lineItemRepo.created[0].VATCodeID)
 	assert.True(t, lineItemRepo.created[0].TotalIncludesTax, "POS sends line totals with VAT")
 }
 

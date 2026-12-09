@@ -37,6 +37,31 @@ const (
 	// JobCheckDeadLetters alerts each tenant that has events a consumer
 	// gave up on (see application/deadletters.CheckDeadLettersUseCase).
 	JobCheckDeadLetters = "check_dead_letters"
+	// JobRecurringInvoices makes what every shop's recurring invoices owe
+	// today (see application/scheduler.RunRecurringInvoicesUseCase).
+	JobRecurringInvoices = "recurring_invoices"
+	// JobInvoiceReminders sends the payment reminders every shop's late
+	// invoices are due today (see application/scheduler.RunInvoiceRemindersUseCase).
+	JobInvoiceReminders = "invoice_reminders"
+	// JobInvoiceScheduledSends emails the invoices planned to go out by
+	// now (see application/scheduler.RunInvoiceScheduledSendsUseCase).
+	JobInvoiceScheduledSends = "invoice_scheduled_sends"
+	// JobDocumentScheduledSends emails the quotes (and order
+	// confirmations) planned to go out by now (see
+	// application/scheduler.RunDocumentScheduledSendsUseCase).
+	JobDocumentScheduledSends = "document_scheduled_sends"
+	// JobIncomingEmail reads every shop's mailbox for incoming documents
+	// (see application/emailin.Poller).
+	JobIncomingEmail = "incoming_email"
+	// JobBankSync reads every shop's live bank connections once a day and
+	// warns of consents ending (see application/banking.Syncer).
+	JobBankSync = "bank_sync"
+	// JobJournalPosting has every shop with a chart of accounts post what
+	// was missed, once a day (see application/posting.Runner).
+	JobJournalPosting = "journal_posting"
+	// JobECBRates takes the ECB reference rates for every shop that
+	// switched them on (see application/fx.ECBRunner).
+	JobECBRates = "ecb_rates"
 )
 
 // JobKeys lists every known job -- cmd/scheduler must have a runner for
@@ -45,7 +70,9 @@ func JobKeys() []string {
 	return []string{
 		JobExpiredSalePrices, JobExpiredBatches, JobCostPriceRecalculation, JobResyncAllProductsToChannels,
 		JobPromotionActivation, JobReconcileFulfilledOrders, JobCheckBolShipmentConfirmations,
-		JobStockExpiryReport, JobRepushWooOrderStatuses, JobCheckDeadLetters,
+		JobStockExpiryReport, JobRepushWooOrderStatuses, JobCheckDeadLetters, JobRecurringInvoices, JobInvoiceReminders,
+		JobInvoiceScheduledSends, JobDocumentScheduledSends, JobIncomingEmail, JobBankSync, JobJournalPosting,
+		JobECBRates,
 	}
 }
 
@@ -64,7 +91,11 @@ type Job struct {
 
 type JobRepository interface {
 	ListAll(ctx context.Context) ([]Job, error)
-	ListDue(ctx context.Context, now time.Time) ([]Job, error)
+	// ClaimDue takes the enabled jobs due at now for running: each one's
+	// NextRunAt moves an interval ahead in the same statement, so a
+	// second scheduler polling at the same moment does not get it too.
+	// RecordRunResult then sets the real next run.
+	ClaimDue(ctx context.Context, now time.Time) ([]Job, error)
 	FindByKey(ctx context.Context, jobKey string) (*Job, error)
 	// RecordRunResult stamps the outcome of a run that actually happened
 	// (ranAt becomes LastRunAt) and schedules the next one.

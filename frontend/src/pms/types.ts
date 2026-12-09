@@ -122,10 +122,10 @@ export interface SKU {
   // Required (and positive) when pricing_mode is 'per_weight'; must be
   // null otherwise.
   price_per_kilo_minor_units?: number | null
-  // tax_class_id is null unless this SKU has its own tax class assigned --
+  // vat_code_id is null unless this SKU has its own tax class assigned --
   // null means "use the tenant's default class" (see the Tax settings
   // section's TaxClass.is_default).
-  tax_class_id?: string | null
+  vat_code_id?: string | null
   // woo_tax_class_slug/woo_tax_status are informational provenance only,
   // set once by WooCommerce import -- never affects tax calculation. Both
   // null/undefined for a SKU never imported from Woo. "" for
@@ -282,8 +282,8 @@ export interface SKUCurrencyPrice {
 export interface UpsertSKUCurrencyPriceInput {
   currency_code: string
   price_minor_units: number
-  sale_price_minor_units?: number | null
-  sale_end_date?: string | null
+  sale_price_minor_units: number | null
+  sale_end_date: string | null
 }
 
 export type ProductHistoryEntityType = 'product' | 'variant'
@@ -396,7 +396,7 @@ export interface CreateSKUPayload {
   scale_code?: string | null
   pricing_mode?: SKUPricingMode
   price_per_kilo_minor_units?: number | null
-  tax_class_id?: string | null
+  vat_code_id?: string | null
   status: SKUStatus
 }
 
@@ -420,7 +420,7 @@ export interface UpdateSKUPayload {
   scale_code?: string | null
   pricing_mode?: SKUPricingMode
   price_per_kilo_minor_units?: number | null
-  tax_class_id?: string | null
+  vat_code_id?: string | null
   status: SKUStatus
 }
 

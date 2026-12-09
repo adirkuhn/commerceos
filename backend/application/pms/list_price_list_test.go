@@ -48,11 +48,11 @@ type stubPriceListTaxRates struct {
 	calls   int
 }
 
-func (s *stubPriceListTaxRates) Rate(_ context.Context, taxClassID *string, _ string) (int64, bool, error) {
+func (s *stubPriceListTaxRates) Rate(_ context.Context, vatCodeID *string) (int64, bool, error) {
 	s.calls++
 	key := ""
-	if taxClassID != nil {
-		key = *taxClassID
+	if vatCodeID != nil {
+		key = *vatCodeID
 	}
 	rate, configured := s.byClass[key]
 	return rate, configured, nil
@@ -91,7 +91,7 @@ func TestListPriceList_oneRowPerActiveSKUWithStockCostTaxAndTarget(t *testing.T)
 	f.catalog.out = &apppms.ListPOSProductCatalogResult{Total: 7, Products: []apppms.POSProductWithSKUs{
 		{Product: pmsDomain.Product{ID: "p-1", Name: "Feijão", CategoryID: &categoryID}, SKUs: []apppms.POSProductSKU{
 			{VariantName: "1kg", SKU: pmsDomain.SKU{ID: "sku-1", SKUCode: "FEI-1", PriceMinorUnits: 999, SalePriceMinorUnits: &sale,
-				CurrencyCode: "EUR", CostPriceMinorUnits: &cost, TaxClassID: &reduced, Status: pmsDomain.SKUStatusActive, UnitType: pmsDomain.SKUUnitTypeUnit}},
+				CurrencyCode: "EUR", CostPriceMinorUnits: &cost, VATCodeID: &reduced, Status: pmsDomain.SKUStatusActive, UnitType: pmsDomain.SKUUnitTypeUnit}},
 			{VariantName: "old", SKU: pmsDomain.SKU{ID: "sku-off", Status: pmsDomain.SKUStatusInactive}},
 		}},
 		{Product: pmsDomain.Product{ID: "p-2", Name: "Farofa"}, SKUs: []apppms.POSProductSKU{

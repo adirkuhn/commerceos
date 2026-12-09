@@ -34,7 +34,7 @@ type CreateSKUInput struct {
 	ScaleCode              *string
 	PricingMode            pmsDomain.SKUPricingMode
 	PricePerKiloMinorUnits *int64
-	TaxClassID             *string
+	VATCodeID             *string
 	Status                 pmsDomain.SKUStatus
 }
 
@@ -133,7 +133,7 @@ func (uc *CreateSKUUseCase) Execute(ctx context.Context, in CreateSKUInput) (*pm
 			ScaleCode:              in.ScaleCode,
 			PricingMode:            in.PricingMode,
 			PricePerKiloMinorUnits: in.PricePerKiloMinorUnits,
-			TaxClassID:             in.TaxClassID,
+			VATCodeID:             in.VATCodeID,
 			Status:                 in.Status,
 			CreatedAt:              now,
 			UpdatedAt:              now,

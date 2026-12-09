@@ -1,0 +1,160 @@
+{
+  "sender": {
+    "kvk": "CoC",
+    "vat": "VAT",
+    "iban": "IBAN",
+    "missing": "Your company details go here.",
+    "add": "Add them in Settings → Company"
+  },
+  "contact": {
+    "change": "Change",
+    "editAddress": "Edit address for this document",
+    "doneEditing": "Done"
+  },
+  "summary": {
+    "subtotal": "Subtotal",
+    "vat": "VAT {{rate}}",
+    "total": "Total",
+    "pricesIncludeVat": "Prices include VAT",
+    "vatColumn": "VAT"
+  },
+  "freeLine": {
+    "add": "Add free line",
+    "description": "Free line {{n}}",
+    "descriptionPlaceholder": "What it is, e.g. Installation",
+    "vat": "VAT of free line {{n}}",
+    "pickVat": "Pick VAT",
+    "quantity": "Quantity of free line {{n}}",
+    "price": "Price of free line {{n}}",
+    "remove": "Remove free line {{n}}",
+    "notStocked": "Not stocked or picked",
+    "category": "Category of free line {{n}}"
+  },
+  "autosave": {
+    "pending": "Changes not saved yet",
+    "saving": "Saving…",
+    "saved": "Draft saved",
+    "savedFinal": "Saved",
+    "error": "Not saved: {{reason}}",
+    "failed": "the server did not answer",
+    "retry": "Try again",
+    "waiting": "Not saved yet: {{reason}}",
+    "freeLineIncomplete": "a free line needs a description and a VAT code"
+  },
+  "draft": "Draft",
+  "pdf": {
+    "open": "PDF",
+    "view": "View PDF",
+    "failed": "The PDF could not be made.",
+    "orderTitle": "The order confirmation as a PDF"
+  },
+  "send": {
+    "button": "Send by email",
+    "title": "Send by email",
+    "to": "To",
+    "subject": "Subject",
+    "message": "Message",
+    "attached": "The PDF goes with it as an attachment.",
+    "send": "Send",
+    "sending": "Sending…",
+    "sent": "Sent to {{to}}",
+    "failed": "The email could not be sent."
+  },
+  "mail": {
+    "greeting": "Hello,",
+    "greetingNamed": "Dear {{name}},",
+    "closing": "Kind regards,\n{{shop}}",
+    "invoiceSubject": "Invoice {{number}} from {{shop}}",
+    "invoiceBody": "Please find attached invoice {{number}} for {{total}}.",
+    "invoiceDue": "Please find attached invoice {{number}} for {{total}}. We'd appreciate payment by {{due}}.",
+    "creditNoteSubject": "Credit note {{number}} from {{shop}}",
+    "creditNoteBody": "Please find attached credit note {{number}} for {{total}}.",
+    "quoteSubject": "Quote {{number}} from {{shop}}",
+    "quoteBody": "Please find attached our quote {{number}} for {{total}}. Let us know if you have any questions.",
+    "orderSubject": "Order confirmation {{number}} from {{shop}}",
+    "orderBody": "Thank you for your order. Please find attached the confirmation of order {{number}} for {{total}}."
+  },
+  "layoutSection": "Layout",
+  "layoutFailed": "The layout could not be changed.",
+  "kind": {
+    "quote": "Quote",
+    "order": "Order confirmation",
+    "invoice": "Invoice",
+    "creditNote": "Credit note"
+  },
+  "linePicker": {
+    "category": "Category",
+    "findCategory": "Find category",
+    "salesDefault": "{{name}} (standard)",
+    "standard": "Standard",
+    "findVat": "Find VAT rate",
+    "pickVat": "Pick VAT",
+    "productVat": "{{rate}} (product's)",
+    "noMatches": "Nothing found",
+    "vatOf": "VAT of line {{n}}",
+    "categoryOf": "Category of line {{n}}",
+    "vatOfProduct": "VAT of {{name}}",
+    "categoryOfProduct": "Category of {{name}}",
+    "mostUsed": "Most used",
+    "addVat": "Add VAT rate…"
+  },
+  "addVat": {
+    "title": "Add VAT rate",
+    "rate": "Rate (%)",
+    "name": "Name",
+    "suggestedName": "{{rate}}% VAT",
+    "help": "A sales rate of your own. It is not reported in a box of the VAT return.",
+    "badRate": "Enter a rate from 0 to 100, like 21 or 5,5.",
+    "failed": "The VAT rate could not be added.",
+    "cancel": "Cancel",
+    "add": "Add"
+  },
+  "sendForm": {
+    "how": "How to send it",
+    "notYet": "Not available yet",
+    "to": "To",
+    "address": "Email address {{n}}",
+    "addAddress": "Add an address",
+    "removeAddress": "Remove address {{n}}",
+    "subject": "Subject",
+    "message": "Message",
+    "placeholders": "You can use {{names}}; they are filled in when the email goes out.",
+    "preview": "As the customer gets it",
+    "when": "When",
+    "now": "Now",
+    "later": "Later, at",
+    "at": "Send at",
+    "cancel": "Cancel",
+    "busy": "Working…",
+    "sendNow": "Send now",
+    "plan": "Plan the email",
+    "markSent": "Mark as sent",
+    "loadFailed": "The email could not be loaded.",
+    "method": {
+      "email": "Send by email",
+      "emailText": "The PDF goes along as an attachment.",
+      "peppol": "Send via Peppol",
+      "peppolText": "Straight into the customer's accounting software.",
+      "manual": "Mark as sent",
+      "manualText": "You send it yourself; it is only recorded here."
+    },
+    "manualText": "It is recorded as sent today; nothing is emailed.",
+    "failed": "It could not be sent.",
+    "sent": "Sent",
+    "planned": "Email planned",
+    "marked": "Marked as sent"
+  },
+  "sends": {
+    "title": "Sending",
+    "emailed": "Emailed {{when}}",
+    "emailedUbl": "Emailed with UBL {{when}}",
+    "marked": "Marked as sent {{when}}",
+    "planned": "Planned for {{when}} to {{to}}",
+    "cancelled": "Planned email cancelled {{when}}",
+    "cancel": "Cancel",
+    "cancelFailed": "The planned email could not be cancelled.",
+    "sending": "Sending now…",
+    "failed": "Email failed {{when}}. Send it again.",
+    "unknown": "Not sure it went ({{when}}). Check with the customer before sending again."
+  }
+}

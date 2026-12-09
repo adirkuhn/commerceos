@@ -48,7 +48,7 @@ func newRecordSyncRunHarness(t *testing.T) *recordSyncRunHarness {
 	h := &recordSyncRunHarness{
 		schedules: &stubSyncScheduleRepo{}, outbox: &subjectsOutbox{}, notifier: &capturingNotifier{},
 	}
-	conns := &stubConnectionRepo{conn: &integrationsDomain.Connection{ID: "conn-1", StoreURL: "https://cantinho.example/"}}
+	conns := &stubConnectionRepo{conn: &integrationsDomain.Connection{ID: "conn-1", StoreURL: "https://shop.example.com/"}}
 	h.uc = appchannels.NewRecordSyncRunUseCase(newMockGormDB(t, 1), h.schedules, conns, h.outbox, h.notifier)
 	return h
 }
@@ -113,7 +113,7 @@ func TestRecordSyncRun_failingForAnHourAlertsWithAnEventAndANotification(t *test
 	require.Len(t, h.notifier.got, 1)
 	n := h.notifier.got[0]
 	assert.Equal(t, notificationsDomain.TypeChannelSyncFailing, n.Type)
-	assert.Equal(t, "cantinho.example", n.Params["store"])
+	assert.Equal(t, "shop.example.com", n.Params["store"])
 	assert.LessOrEqual(t, len(n.Params["error"].(string)), 301+len("…"), "a long error is cut short")
 	assert.Equal(t, "/integrations", n.Link)
 }

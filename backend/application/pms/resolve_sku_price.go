@@ -30,7 +30,7 @@ type ResolvedSKUPrice struct {
 // if none is configured (a misconfigured channel, since
 // CreateSalesChannelUseCase already requires one to exist at creation
 // time).
-func ResolveSKUPrice(ctx context.Context, sku pmsDomain.SKU, channelCurrency string, overrideRepo pmsDomain.SKUCurrencyPriceRepository, fxRepo fxDomain.ExchangeRateRepository) (*ResolvedSKUPrice, error) {
+func ResolveSKUPrice(ctx context.Context, sku pmsDomain.SKU, channelCurrency string, overrideRepo pmsDomain.SKUCurrencyPriceRepository, fxRepo fxDomain.CurrentRates) (*ResolvedSKUPrice, error) {
 	if channelCurrency == "" || channelCurrency == sku.CurrencyCode {
 		return &ResolvedSKUPrice{PriceMinorUnits: sku.PriceMinorUnits, SalePriceMinorUnits: sku.SalePriceMinorUnits, CurrencyCode: sku.CurrencyCode}, nil
 	}

@@ -28,10 +28,10 @@ export function VariantRow({ variant, detail, productMedia }: VariantRowProps) {
   const { token } = useAuth()
   const { t } = useTranslation('pms')
   // Same "resolve tax class -> country rate" lookup as the product editor's
-  // price preview, but scoped to this row's own SKU.tax_class_id.
+  // price preview, but scoped to this row's own SKU.vat_code_id.
   const { tenantSettings, rateFor } = useSkuTaxContext()
   const sku = variant.skus?.[0]
-  const taxRateForSku = rateFor(sku?.tax_class_id)
+  const taxRateForSku = rateFor(sku?.vat_code_id)
 
   const addSku = useVariantAddSku(variant.id, detail.addSKU, tenantSettings)
   const barcode = useSkuBarcodeEdit(sku, detail.updateSKU)

@@ -31,7 +31,7 @@ func (uc *DeleteExternalTaxClassLinkUseCase) Execute(ctx context.Context, id str
 			return err
 		}
 		return eventrecord.Record(ctx, uc.outbox, events.ExternalTaxClassLinkDeleted, id, eventrecord.Data{
-			"provider": existing.Provider, "external_slug": existing.ExternalSlug, "tax_class_id": existing.TaxClassID,
+			"provider": existing.Provider, "external_slug": existing.ExternalSlug, "vat_code_id": existing.VATCodeID,
 		})
 	})
 	if err != nil {

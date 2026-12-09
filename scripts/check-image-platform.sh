@@ -3,7 +3,7 @@
 # platform and that its programs actually run there (each prints its own
 # output, not "exec format error"). A foreign platform needs QEMU binfmt
 # (docker/setup-qemu-action in CI).
-# Usage: scripts/check-image-platform.sh backend|frontend|storefront <image:tag> linux/arm64
+# Usage: scripts/check-image-platform.sh backend|frontend|storefront|ocrd|ocr-rapid <image:tag> linux/arm64
 set -u
 NAME=$1
 IMAGE=$2
@@ -30,6 +30,16 @@ frontend)
 storefront)
 	check "node runs"        "v24" "$(run node --version)"
 	check "has SSR bundle"   "/app/dist/server" "$(run ls -d /app/dist/server)"
+	;;
+ocrd)
+	check "ocrd runs"        "-healthcheck" "$(run /usr/local/bin/ocrd -h)"
+	check "tesseract runs"   "tesseract" "$(run tesseract --version)"
+	check "has Portuguese"   "por.traineddata" "$(run ls /usr/share/tesseract-ocr/5/tessdata/por.traineddata)"
+	check "poppler runs"     "pdftotext version" "$(run pdftotext -v)"
+	;;
+ocr-rapid)
+	check "has models"       "/models/latin_PP-OCRv5_rec_mobile.onnx" "$(run ls /models/latin_PP-OCRv5_rec_mobile.onnx)"
+	check "python runs"      "Python 3.13" "$(run python --version)"
 	;;
 *)
 	echo "unknown image $NAME" >&2

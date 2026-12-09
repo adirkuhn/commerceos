@@ -34,6 +34,13 @@ type StockMovement struct {
 	Type          MovementType
 	QuantityDelta int64
 	Reason        string
-	OccurredAt    time.Time
+	// ReversesMovementID is the sale movement a restock puts back; nil for
+	// every other movement.
+	ReversesMovementID *string
+	// BookingID is the purchase order delivery (scanner booking) a receipt
+	// came in with; nil for every other movement and for receipts booked
+	// outside a delivery.
+	BookingID *string
+	OccurredAt         time.Time
 	CreatedAt     time.Time
 }

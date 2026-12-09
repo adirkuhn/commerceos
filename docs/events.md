@@ -16,7 +16,7 @@ the same transaction as the change, published to NATS JetStream by the relay
   `created`, `updated`, `deleted`, `status_changed`, `item_scanned` -- not `create`, `update_status`.
 - All lowercase, exactly three dot-separated parts. Enforced by `domain/events/naming_test.go`.
 
-Domains: `apikeys`, `assistant`, `channels`, `collections`, `coupons`, `customers`, `deadletters`, `fx`, `iam`, `integrations`, `inventory`, `messagecenter`, `newsletter`, `notifications`, `oms`, `payments`, `pms`, `procurement`, `promotions`, `quotes`, `reviews`, `scheduler`, `settings`, `shipping`, `storefront`, `suppliers`, `tax`, `theme`, `webhook_forwarding`, `whatsapp`.
+Domains: `apikeys`, `assistant`, `bank`, `bookkeeping`, `channels`, `collections`, `coupons`, `customers`, `deadletters`, `fx`, `iam`, `incoming`, `integrations`, `inventory`, `invoices`, `messagecenter`, `newsletter`, `notifications`, `oms`, `payments`, `pms`, `procurement`, `promotions`, `quotes`, `reviews`, `scheduler`, `settings`, `shipping`, `storefront`, `suppliers`, `tax`, `theme`, `webhook_forwarding`, `whatsapp`.
 
 ## Standard action event
 
@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-260 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+391 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -72,6 +72,68 @@ Payload (`events.EntityAction`):
 | `assistant.request.question_asked` | action | The assistant's model asked the admin to clarify a request. data: attempts, tool_calls, notice. | envelope |
 | `assistant.request.replied` | action | An admin answered the assistant's question or asked a follow-up; the request is queued again. | envelope |
 | `assistant.request.retried` | action | An admin asked a request waiting after a failed attempt to be tried again now. data: wait_reason. | envelope |
+
+### bank
+
+| Subject | Kind | Description | Payload |
+|---|---|---|---|
+| `bank.account.created` | action | A financial account was added; entity_id is the account (data: kind, currency). | envelope |
+| `bank.account.deleted` | action | A financial account without transactions was deleted; entity_id is the account (data: kind). | envelope |
+| `bank.account.updated` | action | A financial account's details were changed; entity_id is the account (data: kind, active). | envelope |
+| `bank.connection.account_unlinked` | action | An account is no longer read through a live connection; entity_id is the connection (data: account_id). | envelope |
+| `bank.connection.accounts_chosen` | action | A shop chose which of the accounts a bank gave access to are read; entity_id is the connection (data: linked, left_out). | envelope |
+| `bank.connection.authorised` | action | A live bank connection was given access (a consent at the bank or an API key); entity_id is the connection (data: provider, accounts linked, offered: accounts waiting for the shop to choose). | envelope |
+| `bank.connection.created` | action | A live bank connection was started; entity_id is the connection (data: provider). | envelope |
+| `bank.connection.deleted` | action | A live bank connection was removed; entity_id is the connection (data: provider; reason abandoned when the hourly job cleared a consent never given or ended). | envelope |
+| `bank.connection.synced` | action | A live bank connection was read; entity_id is the connection (data: provider, ok, added, skipped, error_code). | envelope |
+| `bank.connection_settings.updated` | action | A shop's live bank connection settings were changed; entity_id is the tenant (data: enabled, enable_banking, change: settings, key_set or key_removed). Never the application id or the key. | envelope |
+| `bank.csv_mapping.updated` | action | How an account's own CSV exports read was set; entity_id is the account (data: format). | envelope |
+| `bank.import.deleted` | action | An import was undone: its transactions were removed; entity_id is the import (data: account_id, removed). | envelope |
+| `bank.payment_batch.created` | action | A supplier payment batch was made; entity_id is the batch (data: account_id, execution_date, items, total_minor_units). | envelope |
+| `bank.payment_batch.deleted` | action | A payment batch with nothing matched was deleted; entity_id is the batch. | envelope |
+| `bank.payment_batch.exported` | action | A payment batch's SEPA file was downloaded; entity_id is the batch (data: items, total_minor_units, first). | envelope |
+| `bank.payment_batch.matched` | action | One debit was matched with every open payment of a batch; entity_id is the batch (data: transaction_id, items, amount_minor_units). | envelope |
+| `bank.payout.booked` | action | A bank transaction was booked as a payout from a payment provider, split into gross, fee and net; entity_id is the transaction (data: provider_account_id, gross_minor_units, fee_minor_units, net_minor_units, fee_detail estimated\|typed\|unknown, orders). | envelope |
+| `bank.rule.created` | action | A matching rule was added; entity_id is the rule (data: auto). | envelope |
+| `bank.rule.deleted` | action | A matching rule was deleted; entity_id is the rule. | envelope |
+| `bank.rule.updated` | action | A matching rule was changed; entity_id is the rule (data: auto, active). | envelope |
+| `bank.statement.imported` | action | A statement file was read into an account; entity_id is the import (data: account_id, format, added, skipped). | envelope |
+| `bank.transaction.created` | action | A transaction was typed in by hand; entity_id is the transaction (data: account_id, amount_minor_units, booking_date). | envelope |
+| `bank.transaction.deleted` | action | A transaction typed in by hand was deleted; entity_id is the transaction (data: account_id). | envelope |
+| `bank.transaction.matched` | action | (Part of) a transaction was matched with a sales invoice, an incoming document, a category or another account; entity_id is the transaction (data: target, via, amount_minor_units). | envelope |
+| `bank.transaction.unmatched` | action | A match of a transaction was undone; entity_id is the transaction (data: target, amount_minor_units). | envelope |
+| `bank.transaction.updated` | action | A transaction typed in by hand was changed; entity_id is the transaction (data: account_id, amount_minor_units, booking_date). | envelope |
+
+### bookkeeping
+
+| Subject | Kind | Description | Payload |
+|---|---|---|---|
+| `bookkeeping.auditfile.exported` | action | A shop downloaded a financial year as an XAF audit file; entity_id is the financial year (data: start_date, end_date, entries). | envelope |
+| `bookkeeping.chart.set_up` | action | A shop set up its chart of accounts; entity_id is the tenant (data: scheme, empty for none; sections chosen; accounts created). | envelope |
+| `bookkeeping.financial_year.closed` | action | A shop closed a financial year: its result moved to the result account and nothing can be posted in it any more; entity_id is the year (data: start_date, end_date, result_minor_units; closing_entry_id when anything moved). | envelope |
+| `bookkeeping.financial_year.reopened` | action | A shop's owner reopened its last closed financial year and its closing entry was reversed; entity_id is the year (data: start_date, end_date, reversed_entries). | envelope |
+| `bookkeeping.fiscal_year_start.changed` | action | A shop changed the month its financial years start in and its open years were laid out again; closed years stay; entity_id is the tenant (data: start_month, previous). | envelope |
+| `bookkeeping.fixed_asset.created` | action | A fixed asset was added; entity_id is the asset (data: cost_minor, residual_minor, life_months, purchase_date, start_month, from_purchase_line, incoming_document_id when made from a purchase line). | envelope |
+| `bookkeeping.fixed_asset.deleted` | action | A fixed asset was deleted; entity_id is the asset. The books reverse what it posted. | envelope |
+| `bookkeeping.fixed_asset.disposed` | action | A fixed asset was sold or scrapped; entity_id is the asset (data: disposed_on, proceeds_minor, result_minor -- the gain, or the loss below zero). | envelope |
+| `bookkeeping.fixed_asset.restored` | action | A fixed asset's disposal was undone: the shop has it again; entity_id is the asset. | envelope |
+| `bookkeeping.fixed_asset.updated` | action | A fixed asset was changed; entity_id is the asset (data as bookkeeping.fixed_asset.created). The books post its months again. | envelope |
+| `bookkeeping.fixed_asset_accounts.set_up` | action | The shop's fixed asset ledger accounts were set up; entity_id is the tenant (data: assigned, created). | envelope |
+| `bookkeeping.journal_entry.posted` | action | A journal entry was posted; entity_id is the entry (data: kind, entry_date, lines, total_minor_units; source_type when posted from a document). | envelope |
+| `bookkeeping.journal_entry.reversed` | action | A journal entry was cancelled by a reversal; entity_id is the reversed entry (data: reversal_id, entry_date, kind of the reversed entry). | envelope |
+| `bookkeeping.ledger_role.assigned` | action | A shop gave one of the uses the books rely on (debtors, VAT to pay, stock, ...) to another ledger account; entity_id is the account (data: role, previous_account_id when it moved). | envelope |
+| `bookkeeping.oss.settings_changed` | action | A shop turned its one-stop-shop registration on or off, or changed an EU country's VAT rate; entity_id is the tenant (data: registered; or country, rate_basis_points). | envelope |
+| `bookkeeping.oss_return.filed` | action | A shop marked a quarter's OSS return filed; entity_id is the tenant (data: start_date, end_date, countries, vat_minor_units). | envelope |
+| `bookkeeping.posting.catch_up_requested` | action | The shop asked for the documents not posted yet, or changed since they were last looked at, to be posted -- every document when full; entity_id is the tenant (data: full). | envelope |
+| `bookkeeping.posting.failed` | action | A document could not be posted to the journal and waits in the shop's list of posting problems; entity_id is the document (data: source_type, code, attempts). | envelope |
+| `bookkeeping.stock_books.changed` | action | A shop started or stopped keeping its stock value in the books; its stock days are posted again; entity_id is the tenant (data: enabled, from, accounts_created). | envelope |
+| `bookkeeping.stock_opening.posted` | action | A shop posted the value of its stock on hand when it started keeping stock in the books; entity_id is the journal entry (data: date, value_minor_units, skus). | envelope |
+| `bookkeeping.vat_code.created` | action | A shop added a sales VAT code of its own; entity_id is the code (data: rate_basis_points). | envelope |
+| `bookkeeping.vat_codes.seeded` | action | A shop got its country's VAT codes when Invoices was turned on; entity_id is the tenant (data: country, count). | envelope |
+| `bookkeeping.vat_correction.filed` | action | A shop filed a correction (suppletie) of a filed VAT period; its entries leave the open return; entity_id is the correction (data: vat_period_id, entries, payable_euros). | envelope |
+| `bookkeeping.vat_frequency.changed` | action | A shop changed how often it files its VAT return and its open VAT periods were laid out again; entity_id is the tenant (data: frequency, previous). | envelope |
+| `bookkeeping.vat_return.filed` | action | A shop marked a VAT return filed and its period locked; entity_id is the VAT period (data: start_date, end_date, payable_euros). | envelope |
+| `bookkeeping.vat_return.filed_elsewhere` | action | A shop's owner said a VAT return was filed outside CommerceOS (before the shop moved here); the period is locked like a filed one; entity_id is the VAT period (data: start_date, end_date). | envelope |
 
 ### channels
 
@@ -107,8 +169,7 @@ Payload (`events.EntityAction`):
 | `channels.sync_schedule.failure_alerted` | action | An automatic sync kept failing for an hour and staff were alerted. data: connection_id, entity_type, direction, failing_since, error. | envelope |
 | `channels.sync_schedule.recovered` | action | An automatic sync that staff were alerted about succeeded again. data: connection_id, entity_type, direction, failing_since. | envelope |
 | `channels.sync_schedule.saved` | action | An automatic sync schedule for a connection was created or changed. data: connection_id, entity_type, direction, enabled, interval_minutes, default_warehouse_id, default_currency. | envelope |
-| `channels.tax_class.imported` | action | A tax class was created for an external shop's tax class. data: provider, external_slug, name. | envelope |
-| `channels.tax_rate.imported` | action | A tax rate was created or updated from an external shop's tax rates. data: provider, tax_class_id, country, rate_basis_points. | envelope |
+| `channels.tax_class.imported` | action | An external shop's tax class was linked to the sales VAT code at its rate (one is added when the shop has none); entity_id is the link. data: provider, external_slug, vat_code_id. | envelope |
 
 ### collections
 
@@ -152,8 +213,11 @@ Payload (`events.EntityAction`):
 
 | Subject | Kind | Description | Payload |
 |---|---|---|---|
-| `fx.exchange_rate.deleted` | action | A currency's exchange rate was removed. data: rate_basis_points (the removed rate, null if none was set). | envelope |
-| `fx.exchange_rate.set` | action | A currency's exchange rate was set (changes: rate_basis_points; before is null for a new currency). | envelope |
+| `fx.ecb_rates.failed` | action | The ECB reference rates could not be taken for a shop, at most once a day; entity_id is the tenant (data: reason: unavailable, invalid_feed or base_not_published). | envelope |
+| `fx.ecb_rates.fetched` | action | New ECB reference rates were saved for a shop; entity_id is the tenant (data: from_date, to_date, days, rates, base_currency). | envelope |
+| `fx.exchange_rate.deleted` | action | A hand-typed exchange rate was removed (data: rate_date, base_currency, rate_micros: the removed rate). | envelope |
+| `fx.exchange_rate.set` | action | A hand-typed exchange rate was set for a day (changes: rate_micros, before is null for a new day; data: rate_date, base_currency). | envelope |
+| `fx.settings.updated` | action | A shop switched the ECB reference rates on or off; entity_id is the tenant (data: ecb_enabled). | envelope |
 
 ### iam
 
@@ -169,6 +233,28 @@ Payload (`events.EntityAction`):
 | `iam.scanner_pairing_code.claimed` | action | A scanner device claimed a pairing code and got a session acting as the pairing user (the actor). data: user_id, role. | envelope |
 | `iam.scanner_pairing_code.created` | action | A user asked to pair a scanner device. data: user_id, role, expires_at. | envelope |
 
+### incoming
+
+| Subject | Kind | Description | Payload |
+|---|---|---|---|
+| `incoming.attachment.added` | action | A file was attached to an incoming document; entity_id is the attachment (data: document_id, content_type, size_bytes). | envelope |
+| `incoming.attachment.deleted` | action | A file was removed from a draft incoming document; entity_id is the attachment (data: document_id). | envelope |
+| `incoming.document.booked` | action | An incoming document was booked and is fixed; entity_id is the document (data: kind, gross_minor_units, currency). | envelope |
+| `incoming.document.created` | action | A purchase invoice, receipt or general document was added as a draft; entity_id is the document (data: kind, files, purchase_order_id and delivery_preselected when made from a purchase order's receiving). | envelope |
+| `incoming.document.deleted` | action | A draft incoming document was deleted with its files; entity_id is the document (data: kind). | envelope |
+| `incoming.document.delivery_set` | action | A draft purchase order invoice was linked to one of the order's deliveries, or unlinked; entity_id is the document (data: delivery_id, empty when unlinked; repost_document_ids, the order's booked invoices without a delivery, which post again). | envelope |
+| `incoming.document.exchange_rate_set` | action | An exchange rate was typed in on a draft incoming document in another currency than the shop's, or cleared to take the rate of its date; entity_id is the document (data: currency, typed_in). | envelope |
+| `incoming.document.read` | action | An incoming document's file was read and its draft filled in where it may be; entity_id is the document (data: status, source, filled). | envelope |
+| `incoming.document.read_requested` | action | A draft incoming document's file is to be read (again); entity_id is the document. | envelope |
+| `incoming.document.reopened` | action | A booked incoming document without payments went back to draft; entity_id is the document (data: kind). | envelope |
+| `incoming.document.updated` | action | A draft incoming document's details were changed; entity_id is the document (data: kind, lines). | envelope |
+| `incoming.email.added` | action | A mail's files were added as draft incoming documents; entity_id is the mail (data: documents). Never the sender, subject or file names. | envelope |
+| `incoming.mailbox.checked` | action | The shop's mailbox for incoming documents was read; entity_id is the tenant (data: ok, mails, documents, error_code). | envelope |
+| `incoming.mailbox.deleted` | action | The shop's mailbox for incoming documents was removed; entity_id is the tenant. | envelope |
+| `incoming.mailbox.updated` | action | The shop's mailbox for incoming documents was set up or changed; entity_id is the tenant (data: enabled, security). Never the server, user or password. | envelope |
+| `incoming.payment.deleted` | action | A payment recorded by mistake was removed; entity_id is the payment (data: document_id, amount_minor_units; bank_transaction_id when it was paid from the bank). | envelope |
+| `incoming.payment.recorded` | action | A payment of an incoming document was recorded by hand; entity_id is the payment (data: document_id, amount_minor_units, currency, paid_on, balance_minor_units). | envelope |
+
 ### integrations
 
 | Subject | Kind | Description | Payload |
@@ -182,10 +268,14 @@ Payload (`events.EntityAction`):
 | `integrations.connection.tested` | action | A connection's credentials were tested against the provider (changes: status). data: provider, succeeded. | envelope |
 | `integrations.connection.updated` | action | A connection's settings changed (changes: default_currency, default_warehouse_id, bol_economic_operator_id, bol_delivery_code, bol_shipping_cost_minor_units, whatsapp_test_mode_enabled, whatsapp_test_phone, whatsapp_ai_parsing_enabled, base_url, instance_name, customer_code, customer_number, sandbox, api_key -- "changed" only, never the key). data: provider. | envelope |
 | `integrations.connection.webhook_secret_set` | action | A connection's webhook signing secret was set or rotated (the secret itself is never in the event). data: provider. | envelope |
-| `integrations.moneybird_document.deleted` | action | A quote's estimate or an order's invoice was deleted from Moneybird and unlinked, so it can be sent again. entity_id is the quote/order. data: source_type, moneybird_id, reference. | envelope |
-| `integrations.moneybird_document.sync_failed` | action | Booking a quote or sales order in Moneybird failed. entity_id is the quote/order. data: source_type, moneybird_id (when the document itself was created), reference, error. | envelope |
-| `integrations.moneybird_document.synced` | action | A quote (as an estimate) or sales order (as an external sales invoice) was booked in Moneybird. entity_id is the quote/order. data: source_type, moneybird_id, reference, payment_registered. | envelope |
-| `integrations.moneybird_settings.updated` | action | A Moneybird connection's settings changed (changes: administration_id, default_ledger_account_id, auto_sync, tax_rates, payment_methods, guest_contact_id). entity_id is the connection. | envelope |
+| `integrations.moneybird_import.cancelled` | action | The owner stopped a Moneybird import; its token is forgotten. entity_id is the import. data: state, step, records, problems (counts). | envelope |
+| `integrations.moneybird_import.contact_decided` | action | The owner decided a Moneybird contact held because only its company name matched a customer or supplier here: merged into that one or added new. entity_id is the Moneybird contact id. data: kind (customer\|supplier), decision (merge\|create). Never the contact's name or details. | envelope |
+| `integrations.moneybird_import.failed` | action | A Moneybird import stopped after failing too often or its token was refused; the token is forgotten and it can be resumed. entity_id is the import. data: state, step, records, problems (counts). | envelope |
+| `integrations.moneybird_import.finished` | action | A Moneybird import went through every step; its own copy of the token is forgotten (a token saved in the settings stays). entity_id is the import. data: state, step, records, problems (counts). | envelope |
+| `integrations.moneybird_import.resumed` | action | A stopped or failed Moneybird import goes on where it was. entity_id is the import. data: state, step, records, problems (counts). | envelope |
+| `integrations.moneybird_import.started` | action | The owner started importing a Moneybird administration. entity_id is the import. data: steps. Never the token, the administration's name or any of its records. | envelope |
+| `integrations.moneybird_import.token_removed` | action | The owner removed the saved Moneybird API token. entity_id is the tenant. No data. | envelope |
+| `integrations.moneybird_import.token_saved` | action | The shop's Moneybird API token was saved, encrypted, for imports to start or resume without pasting it again. entity_id is the tenant. No data: never the token. | envelope |
 | `integrations.provider_webhook.created` | action | CommerceOS subscribed to a provider webhook (e.g. WooCommerce order.updated). data: connection_id, provider, topic. | envelope |
 | `integrations.provider_webhook.deleted` | action | A provider webhook subscription was removed. data: connection_id, provider. | envelope |
 
@@ -203,6 +293,32 @@ Payload (`events.EntityAction`):
 | `inventory.warehouse.created` | action | A warehouse was created. data: name, country, active. | envelope |
 | `inventory.warehouse.deleted` | action | A warehouse was deleted. data: name. | envelope |
 | `inventory.warehouse.updated` | action | A warehouse changed (changes: name, address1, address2, city, province, zip, country, phone, active). | envelope |
+
+### invoices
+
+| Subject | Kind | Description | Payload |
+|---|---|---|---|
+| `invoices.external_invoice.deleted` | action | An external invoice was deleted before any payment, with its original. | envelope |
+| `invoices.external_invoice.order_linked` | action | An external invoice was found to be an order's invoice (its reference names the order) and linked to it, so the order is not invoiced twice. data: sales_order_id. | envelope |
+| `invoices.external_invoice.recorded` | action | An invoice made elsewhere was recorded (issued at once). data: number, gross_minor_units, currency, has_file. | envelope |
+| `invoices.external_invoice.updated` | action | An external invoice was changed before any payment (changes: number, issue_date, due_date, currency, line_count, has_file). | envelope |
+| `invoices.invoice.created` | action | A draft sales invoice or credit note was made. data: sales_order_id (empty when not from an order), customer_id, credits_invoice_id (empty unless a credit note), line_count. | envelope |
+| `invoices.invoice.deleted` | action | A draft sales invoice was deleted. | envelope |
+| `invoices.invoice.exchange_rate_set` | action | An exchange rate was typed in on a draft invoice in another currency than the shop's, or cleared to take the rate of its issue date. data: currency, typed_in. | envelope |
+| `invoices.invoice.issued` | action | A draft was issued: numbered, dated and fixed. data: number, gross_minor_units, currency. | envelope |
+| `invoices.invoice.layout_changed` | action | The layout an invoice or credit note prints in was changed (changes: layout_id). | envelope |
+| `invoices.invoice.send_cancelled` | action | A planned email of an invoice was cancelled before it went out. data: number. | envelope |
+| `invoices.invoice.send_scheduled` | action | An invoice's email was planned for later (to whom is not recorded). data: number, attach_ubl. | envelope |
+| `invoices.invoice.sent` | action | An issued invoice or credit note was sent: emailed with its PDF (to whom is not recorded), or marked as sent by the shop. data: number, method (email, manual), attach_ubl, planned (it waited for its time). | envelope |
+| `invoices.invoice.updated` | action | A draft sales invoice was saved (changes: customer_id, reference, currency, prices_include_tax, language, layout_id, payment_term_days, line_count, sender_identity_id). | envelope |
+| `invoices.order_rule.applied` | action | A rule made an order's invoice; entity_id is the order. data: rule_id, invoice_id, action (draft, issue), emailed. | envelope |
+| `invoices.order_rule.failed` | action | A rule could not finish an order's invoice; the shop was told. entity_id is the order. data: rule_id, invoice_id (empty when none was made), step (create, issue, email), code. | envelope |
+| `invoices.payment.deleted` | action | A payment recorded by mistake was removed; entity_id is the payment. data: invoice_id, amount_minor_units, balance_minor_units (left to pay after it); bank_transaction_id when it was paid from the bank. | envelope |
+| `invoices.payment.recorded` | action | A payment (negative for a refund) was recorded on an issued invoice; entity_id is the payment. data: invoice_id, amount_minor_units, currency, paid_on, balance_minor_units (left to pay after it). | envelope |
+| `invoices.recurring_invoice.created` | action | A recurring invoice was set up. data: customer_id, every, unit, start_date, auto_send. | envelope |
+| `invoices.recurring_invoice.deleted` | action | A recurring invoice was stopped for good; the invoices it made stay. | envelope |
+| `invoices.recurring_invoice.updated` | action | A recurring invoice was changed, paused or resumed (changes: customer_id, every, unit, next_date, auto_send, line_count, active). | envelope |
+| `invoices.reminder.sent` | action | A payment reminder for an overdue invoice was emailed with its PDF (to whom is not recorded). data: invoice_number, reminder (1 for the first), manual (sent by hand, not by its workflow's schedule). | envelope |
 
 ### messagecenter
 
@@ -256,6 +372,11 @@ Payload (`events.EntityAction`):
 | `oms.sales_order.created` | action | A sales order was created. data: source (manual, pos, ...), status, number, currency_code, total_minor_units, customer_id, sales_channel_id, warehouse_id, line_count. | envelope |
 | `oms.sales_order.deleted` | action | A sales order was deleted with its lines (sold stock is put back; inventory raises its own events). data: source, number, status, stock_restored. | envelope |
 | `oms.sales_order.edited` | action | Staff edited a manual sales order: its lines were replaced and its addresses, note and totals set (changes: number, warehouse_id, customer_id, shipping_total_minor_units, fee_total_minor_units, tax_total_minor_units, total_minor_units). Sold stock is put back and taken again; inventory raises its own events. data: line_count. | envelope |
+| `oms.sales_order.layout_changed` | action | The layout a sales order's confirmation prints in was changed (changes: layout_id). | envelope |
+| `oms.sales_order.send_cancelled` | action | A planned email of an order confirmation was cancelled before it went out. data: number. | envelope |
+| `oms.sales_order.send_scheduled` | action | An order confirmation's email was planned for later (to whom is not recorded). data: number. | envelope |
+| `oms.sales_order.sender_identity_changed` | action | The sender identity a sales order's confirmation goes out as was changed; null follows its workflow's (changes: sender_identity_id). | envelope |
+| `oms.sales_order.sent` | action | An order confirmation went to its customer: emailed with its PDF (now or as planned), or marked as sent by the shop (to whom is not recorded). data: number, method, planned. | envelope |
 | `oms.sales_order.status_changed` | typed | SalesOrderStatusChanged is raised whenever a SalesOrder's Status field actually transitions (never on creation, never a no-op write of the same value already there) -- see application/oms.UpdateSalesOrderUseCase, which is the one place Status ever changes, whatever the caller (a manual edit, a bulk update, or ImportWooOrdersUseCase routing a Woo order's own status change back through here). | `SalesOrderStatusChanged`: event_id, occurred_at, tenant_id, sales_order_id |
 | `oms.sales_order.updated` | action | A sales order's flags or totals changed (changes: fulfilled, packed, needs_sku_review, needs_stock_review, total_minor_units). data.reason says why: picking_completed, packing_completed, marked_picked, line_item_added, line_items_linked, stock_shortfall, stock_restored, stock_review_repair. | envelope |
 | `oms.sales_order_activity.recorded` | action | An entry was added to a sales order's activity log. data: sales_order_id, activity_type, summary. | envelope |
@@ -312,8 +433,8 @@ Payload (`events.EntityAction`):
 | `procurement.purchase_order.created` | action | A purchase order was created. data.source: manual, document or purchase_planner. | envelope |
 | `procurement.purchase_order.deleted` | action | A purchase order was deleted with its line items. data: supplier_id, status. | envelope |
 | `procurement.purchase_order.updated` | action | A purchase order changed (changes: supplier_id, warehouse_id, status, currency_code, expected_date, notes). data.reason is set when the system changed it: line_items_resolved (needs_review -> draft once every product line is linked), deliveries_reconciled (partially_received -> received once all deliveries together brought everything). | envelope |
-| `procurement.purchase_order_document.attached` | action | A supplier document (invoice / order confirmation file) was attached to a purchase order. data: purchase_order_id, file_name, content_type, parsing_job_id, duplicate_of_purchase_order_id (set when the same file is already on another PO; its lines are then copied instead of parsed). | envelope |
-| `procurement.purchase_order_document.deleted` | action | A supplier document was removed from a purchase order (its file deleted from storage). data: purchase_order_id, file_name. | envelope |
+| `procurement.purchase_order_document.attached` | action | A supplier document (invoice / order confirmation file) was attached to a purchase order. data: purchase_order_id, content_type, parsing_job_id, duplicate_of_purchase_order_id (set when the same file is already on another PO; its lines are then copied instead of parsed). | envelope |
+| `procurement.purchase_order_document.deleted` | action | A supplier document was removed from a purchase order (its file deleted from storage). data: purchase_order_id. | envelope |
 | `procurement.purchase_order_document.parsed` | action | A supplier document was read into purchase order lines (each line also raises purchase_order_line_item.added, source document). data: purchase_order_id, parsing_job_id, line_count, unmatched_count, suggested_supplier_name, suggested_currency_code. | envelope |
 | `procurement.purchase_order_document.parsing_retried` | action | Parsing of a supplier document was requested again. data: purchase_order_id, parsing_job_id. | envelope |
 | `procurement.purchase_order_line_item.added` | action | A line was added to a purchase order. data: purchase_order_id, sku_id, quantity, units_per_purchased_item, unit_cost_minor_units, line_type, source -- manual, or duplicate_document (copied from the PO an identical document was already attached to). | envelope |
@@ -324,7 +445,7 @@ Payload (`events.EntityAction`):
 | `procurement.receiving_discrepancy.detected` | action | An invoice or delivery differs from its purchase order. data: receiving_record_id, type (missing_item, quantity_mismatch, unexpected_item, expiry_mismatch, damaged_item), line_item_id, expected_qty, received_qty, source -- invoice (found by comparing the invoice) or manual (flagged by a person, e.g. damaged). | envelope |
 | `procurement.receiving_discrepancy.linked` | action | An unexpected invoice line and a missing purchase order line were matched as the same item (both become acknowledged; one event each). data: receiving_record_id, type, linked_discrepancy_id. | envelope |
 | `procurement.receiving_record.completed` | action | Review of an uploaded invoice was finished. data: purchase_order_id. | envelope |
-| `procurement.receiving_record.created` | action | A supplier invoice was uploaded against a purchase order to check what was delivered. data: purchase_order_id, file_name, content_type, parsing_job_id, potential_duplicate. | envelope |
+| `procurement.receiving_record.created` | action | A supplier invoice was uploaded against a purchase order to check what was delivered. data: purchase_order_id, content_type, parsing_job_id, potential_duplicate. | envelope |
 | `procurement.receiving_record.parsed` | action | An uploaded invoice was compared with its purchase order (each difference also raises receiving_discrepancy.detected). data: purchase_order_id, parsing_job_id, discrepancy_count. | envelope |
 | `procurement.supplier_cost.recorded` | action | A SKU's cost history by supplier gained rows (append-only, COM-11). entity_id is the SKU. data: kind (receipt -- stock booked in against a PO line; reversal -- received stock taken back off a line; correction -- a line repriced after the fact), purchase_order_id, purchase_order_line_item_id, supplier_id, quantity, landed_unit_cost_minor_units, currency_code. | envelope |
 | `procurement.supplier_issue.updated` | action | The claim status of a purchase order's missing, damaged or lost item changed (changes: status -- open, claimed, resolved; note). entity_id is the issue's source_id. data: purchase_order_id, source (booking_shortfall, booking_scan, receiving_discrepancy), kind (missing, damaged, lost). | envelope |
@@ -345,10 +466,18 @@ Payload (`events.EntityAction`):
 
 | Subject | Kind | Description | Payload |
 |---|---|---|---|
+| `quotes.quote.accepted` | action | The customer accepted a B2B quote online with a signature (who signed is not recorded). data: number. | envelope |
 | `quotes.quote.converted` | action | A sales order was created from a quote (it can happen more than once). data: sales_order_id, number, needs_stock_review. | envelope |
-| `quotes.quote.created` | action | A B2B quote was saved for the first time. data: number, name, line_count, total_minor_units, currency_code, customer_id. | envelope |
-| `quotes.quote.deleted` | action | A saved B2B quote was deleted. data: number, name. | envelope |
-| `quotes.quote.updated` | action | A saved B2B quote was saved over (changes: name, customer_id, discount_basis_points, currency_code, line_count, total_minor_units). | envelope |
+| `quotes.quote.created` | action | A B2B quote was saved for the first time, as a draft without a number. data: reference_text, line_count, total_minor_units, currency_code, customer_id. | envelope |
+| `quotes.quote.deleted` | action | A saved B2B quote was deleted. data: number, reference_text. | envelope |
+| `quotes.quote.finalised` | action | A draft B2B quote was made final and took its number. data: number, reference, total_minor_units, currency_code. | envelope |
+| `quotes.quote.link_created` | action | A B2B quote got a new link to be answered online (replacing any earlier one; the link itself is not recorded). data: number, expires_at. | envelope |
+| `quotes.quote.rejected` | action | The customer declined a B2B quote online (their reason is not recorded). data: number. | envelope |
+| `quotes.quote.send_cancelled` | action | A planned email of a B2B quote was cancelled before it went out. data: number. | envelope |
+| `quotes.quote.send_scheduled` | action | A final B2B quote's email was planned for later (to whom is not recorded). data: number. | envelope |
+| `quotes.quote.sent` | action | A final B2B quote went to its customer: emailed with its PDF (now or as planned), or marked as sent by the shop (to whom is not recorded). data: number, method, planned. | envelope |
+| `quotes.quote.shop_signed` | action | The shop signed a B2B quote before sending it (who signed is not recorded). data: number. | envelope |
+| `quotes.quote.updated` | action | A saved B2B quote was saved over (changes: reference_text, quote_date, valid_until, prices_include_tax, customer_id, discount_basis_points, currency_code, layout_id, line_count, total_minor_units, sender_identity_id). | envelope |
 
 ### reviews
 
@@ -370,7 +499,34 @@ Payload (`events.EntityAction`):
 |---|---|---|---|
 | `settings.appearance.updated` | action | The shop's admin appearance changed; entity_id is the tenant (changes: default_look, corners, text_size, density -- the first save diffs against the defaults). | envelope |
 | `settings.company_profile.updated` | typed | CompanyProfileUpdated is raised when a tenant saves its company profile (legal name, VAT, address... -- the invoice seller block). | `CompanyProfileUpdated`: event_id, occurred_at, tenant_id |
+| `settings.custom_field.archived` | action | A custom field was archived: forms and PDFs leave it out; values stay. data: entity. | envelope |
+| `settings.custom_field.created` | action | A custom field was added to a kind of record. data: entity, type, required, show_on_pdf. | envelope |
+| `settings.custom_field.restored` | action | An archived custom field was brought back. data: entity. | envelope |
+| `settings.custom_field.updated` | action | A custom field's labels, type, options or flags were changed. data: entity, type, required, show_on_pdf. | envelope |
+| `settings.custom_field_values.changed` | action | A record's custom field values were changed. The entity id is the record; data: entity, definition_ids (never the values). | envelope |
+| `settings.custom_fields.reordered` | action | The custom fields of a kind of record were put in a new order. data: entity, count. | envelope |
+| `settings.document_layout.created` | action | A document layout was added for a type of document. data: kind (quote, order or invoice), name, style, is_default. | envelope |
+| `settings.document_layout.deleted` | action | A document layout was deleted; its documents print in their type's default (or the standard layout when it was the last). data: kind, name. | envelope |
+| `settings.document_layout.made_default` | action | A document layout became the default for its type of document. data: kind. | envelope |
+| `settings.document_layout.updated` | action | A document layout was changed (changes: name, style, accent_color, font, logo_side, address_side, footer, has_logo, logo_size, text_size, hidden_details, hidden_facts, hide_payment_text, show_payment_qr). | envelope |
+| `settings.invoice_workflow.created` | action | An invoice workflow was added. data: name, payment_term_days, number_format, is_default, reminders_on. | envelope |
+| `settings.invoice_workflow.default_changed` | action | Another invoice workflow became the shop's default. data: previous_id. | envelope |
+| `settings.invoice_workflow.deleted` | action | An invoice workflow was deleted; what followed it follows the default workflow. data: name. | envelope |
+| `settings.invoice_workflow.updated` | action | An invoice workflow was changed (changes: name, payment_term_days, number_format, payment_text_languages, reminders_on, reminder_first_days, reminder_repeat_days, reminder_max, reminder_subject_languages, reminder_text_languages, email_subject_languages, email_text_languages, sender_identity_id). | envelope |
+| `settings.lookup_settings.updated` | action | A shop's company lookup settings were changed; entity_id is the tenant (data: vies_enabled, kvk_enabled, kvk_environment, kvk_key_set, change: settings, kvk_key_set or kvk_key_removed). Never the key. | envelope |
+| `settings.module.updated` | action | A module was turned on or off; entity_id is the tenant (changes: the module id, enabled before and after). | envelope |
+| `settings.modules.confirmed` | action | An owner or admin confirmed the shop's modules as they are from the set-up checklist, saving each one's state as the shop's choice; entity_id is the tenant (data: enabled, the number of modules on). | envelope |
+| `settings.order_invoice_rule.created` | action | An order -> invoice rule was added to a workflow. data: workflow_id, name, enabled, sources, payment_method_count, trigger_status, action, send_email. | envelope |
+| `settings.order_invoice_rule.deleted` | action | An order -> invoice rule was deleted. data: name. | envelope |
+| `settings.order_invoice_rule.updated` | action | An order -> invoice rule was changed, turned on or off (changes: name, enabled, sources, payment_method_count, trigger_status, action, send_email, active_from). | envelope |
+| `settings.sender_identity.archived` | action | A sender identity was archived: nothing new picks it; documents and workflows that did keep it. | envelope |
+| `settings.sender_identity.created` | action | A sender identity (a trading name the shop's documents can go out as) was added. data: has_logo, has_own_bank_account. | envelope |
+| `settings.sender_identity.restored` | action | An archived sender identity was brought back. | envelope |
+| `settings.sender_identity.updated` | action | A sender identity's details were changed. data: changed_fields (trading_name, legal_name, vat_number, chamber_of_commerce, address, email, reply_to, phone, website, bank_account, logo). | envelope |
+| `settings.setup_checklist.dismissed` | action | An owner or admin hid the shop's set-up checklist; entity_id is the tenant (data: done, total). | envelope |
+| `settings.setup_checklist.restored` | action | An owner or admin brought the shop's set-up checklist back; entity_id is the tenant (data: done, total). | envelope |
 | `settings.tenant_settings.updated` | action | The tenant's settings changed; entity_id is the tenant (changes: default_currency, timezone, date_format, language, prices_include_tax, default_tax_country, inventory_sync_rules_enabled, batch_expiry_threshold_days, default_target_markup_basis_points, bundle_confidence_threshold, recommendations_min_support, recommendations_lookback_days, picking_mode, expiry_alert_enabled, expiry_alert_windows, low_stock_threshold). | envelope |
+| `settings.vat_check.recorded` | action | A VAT number was checked with VIES and its answer kept; entity_id is the tenant (data: country, valid). Never the number, name or address. | envelope |
 
 ### shipping
 
@@ -430,13 +586,8 @@ Payload (`events.EntityAction`):
 
 | Subject | Kind | Description | Payload |
 |---|---|---|---|
-| `tax.external_tax_class_link.deleted` | action | A channel tax class link was removed. data: provider, external_slug, tax_class_id. | envelope |
-| `tax.external_tax_class_link.set` | action | A sales channel's tax class (e.g. a WooCommerce slug) was linked to a tax class. data: provider, external_slug, tax_class_id. | envelope |
-| `tax.tax_class.created` | action | A tax class was created. data: name, is_default. | envelope |
-| `tax.tax_class.deleted` | action | A tax class was deleted. data: name. | envelope |
-| `tax.tax_class.updated` | action | A tax class changed (changes: name, is_default). data.reason default_moved when it lost is_default because another class became the default. | envelope |
-| `tax.tax_rate.deleted` | action | A tax rate was removed. data: tax_class_id, country. | envelope |
-| `tax.tax_rate.set` | action | A tax class's rate for a country was set. data: tax_class_id, country, rate_basis_points. | envelope |
+| `tax.external_tax_class_link.deleted` | action | A channel tax class link was removed. data: provider, external_slug, vat_code_id. | envelope |
+| `tax.external_tax_class_link.set` | action | A sales channel's tax class (e.g. a WooCommerce slug) was linked to a sales VAT code. data: provider, external_slug, vat_code_id. | envelope |
 
 ### webhook_forwarding
 

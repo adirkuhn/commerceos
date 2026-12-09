@@ -1,0 +1,297 @@
+package incoming
+
+import (
+	"context"
+	"slices"
+	"time"
+)
+
+// Field is a part of a document the reader may fill in.
+type Field string
+
+const (
+	FieldKind         Field = "kind"
+	FieldSupplier     Field = "supplier"
+	FieldReference    Field = "reference"
+	FieldDocumentDate Field = "document_date"
+	FieldDueDate      Field = "due_date"
+	FieldCurrency     Field = "currency"
+	FieldPrices       Field = "prices_include_tax"
+	FieldLines        Field = "lines"
+	// FieldCategories is the lines' categories and VAT codes when they
+	// came from the supplier's earlier documents rather than the file.
+	FieldCategories Field = "line_categories"
+)
+
+// Mark says where a filled-in value came from.
+type Mark string
+
+const (
+	// MarkRead was read from the file and the reader is sure of it.
+	MarkRead Mark = "read"
+	// MarkUnsure was read from the file but should be checked.
+	MarkUnsure Mark = "unsure"
+	// MarkMemory comes from the supplier: its earlier documents or its
+	// payment term.
+	MarkMemory Mark = "memory"
+)
+
+// ReadStatus is where reading a document's file is.
+type ReadStatus string
+
+const (
+	ReadPending ReadStatus = "pending"
+	ReadDone    ReadStatus = "done"
+	// ReadFailed: the file could not be read now (storage, OCR service).
+	ReadFailed ReadStatus = "failed"
+	// ReadUnreadable: nothing in the file can be read without OCR, or it
+	// is no kind of file the reader knows.
+	ReadUnreadable ReadStatus = "unreadable"
+)
+
+// ReadSupplier is what the file says about its sender, kept to make a
+// supplier of when none matched.
+type ReadSupplier struct {
+	Name      string `json:"name,omitempty"`
+	VATNumber string `json:"vat_number,omitempty"`
+	KVK       string `json:"kvk,omitempty"`
+	IBAN      string `json:"iban,omitempty"`
+	Email     string `json:"email,omitempty"`
+	Website   string `json:"website,omitempty"`
+	Address1  string `json:"address1,omitempty"`
+	Zipcode   string `json:"zipcode,omitempty"`
+	City      string `json:"city,omitempty"`
+	Country   string `json:"country,omitempty"`
+}
+
+// Empty reports that nothing was read about the sender.
+func (s ReadSupplier) Empty() bool { return s == ReadSupplier{} }
+
+// Recognition is what reading a draft's file did to it: which fields it
+// filled in and how sure it is of each, and which fields the user changed
+// since (Touched), which a later reading leaves alone.
+type Recognition struct {
+	DocumentID string
+	TenantID   string
+	Status     ReadStatus
+	// Source is how the file was read: e_invoice, text, ocr or ai.
+	Source    string
+	ErrorCode string
+	Marks     map[Field]Mark
+	Touched   []Field
+	Supplier  ReadSupplier
+	// ReadTotalMinor is the total incl. VAT printed on the file, to
+	// compare with the lines.
+	ReadTotalMinor *int64
+	// MemoryDocumentID is the earlier document the supplier's categories
+	// were taken from.
+	MemoryDocumentID *string
+	ReadAt           *time.Time
+	UpdatedAt        time.Time
+}
+
+// NewRecognition starts a pending reading of a document.
+func NewRecognition(d Document, now time.Time) *Recognition {
+	return &Recognition{DocumentID: d.ID, TenantID: d.TenantID, Status: ReadPending, Marks: map[Field]Mark{}, UpdatedAt: now}
+}
+
+// Restart asks for the file to be read again; the user's changes stay
+// theirs.
+func (r *Recognition) Restart(now time.Time) {
+	r.Status, r.ErrorCode, r.UpdatedAt = ReadPending, "", now
+}
+
+// Fail records that the file could not be read.
+func (r *Recognition) Fail(status ReadStatus, code string, now time.Time) {
+	r.Status, r.ErrorCode, r.UpdatedAt = status, code, now
+}
+
+// IsTouched reports a field the user changed.
+func (r Recognition) IsTouched(f Field) bool { return slices.Contains(r.Touched, f) }
+
+// Touch records that the user changed a field: it is no longer the
+// reader's.
+func (r *Recognition) Touch(f Field) {
+	delete(r.Marks, f)
+	if !r.IsTouched(f) {
+		r.Touched = append(r.Touched, f)
+	}
+}
+
+// Proposed is a value the reader proposes for a field.
+type Proposed[T any] struct {
+	V    T
+	Set  bool
+	Mark Mark
+}
+
+// Propose proposes v, marked.
+func Propose[T any](v T, m Mark) Proposed[T] { return Proposed[T]{V: v, Set: true, Mark: m} }
+
+// Proposal is what a reading proposes for a draft.
+type Proposal struct {
+	Kind             Proposed[Kind]
+	SupplierID       Proposed[string]
+	Reference        Proposed[string]
+	DocumentDate     Proposed[time.Time]
+	DueDate          Proposed[time.Time]
+	Currency         Proposed[string]
+	PricesIncludeTax Proposed[bool]
+	Lines            Proposed[[]Line]
+	// Categories is set when categories or VAT codes on Lines came from
+	// the supplier's earlier documents.
+	Categories Mark
+}
+
+// mayFill reports whether the reader may set a field: never one the user
+// changed; else one it filled before or one still empty.
+func (r Recognition) mayFill(d Document, f Field) bool {
+	if r.IsTouched(f) {
+		return false
+	}
+	if _, ok := r.Marks[f]; ok {
+		return true
+	}
+	switch f {
+	case FieldKind:
+		return d.Kind.Payable()
+	case FieldSupplier:
+		return d.SupplierID == nil
+	case FieldReference:
+		return d.Reference == ""
+	case FieldDocumentDate:
+		return d.DocumentDate == nil
+	case FieldDueDate:
+		return d.DueDate == nil
+	case FieldLines, FieldCategories:
+		return len(d.Lines) == 0
+	}
+	// currency and prices incl. VAT start as the shop's defaults.
+	return true
+}
+
+// Apply fills a draft with what the reader proposes, where it may (see
+// mayFill), and returns the fields it set. A general document takes no
+// lines; a due date before the date is left out.
+func (r *Recognition) Apply(d *Document, p Proposal, now time.Time) ([]Field, error) {
+	if d.Status != Draft {
+		return nil, ErrNotDraft
+	}
+	if r.Marks == nil {
+		r.Marks = map[Field]Mark{}
+	}
+	in := Input{
+		SupplierID: d.SupplierID, Reference: d.Reference, DocumentDate: d.DocumentDate, DueDate: d.DueDate,
+		Currency: d.Currency, PricesIncludeTax: d.PricesIncludeTax, Notes: d.Notes, Lines: d.Lines,
+	}
+	kind := d.Kind
+	var filled []Field
+	may := func(f Field, set bool) bool { return set && r.mayFill(*d, f) }
+	mark := func(f Field, m Mark) {
+		r.Marks[f] = m
+		filled = append(filled, f)
+	}
+	if may(FieldKind, p.Kind.Set) && p.Kind.V.Payable() {
+		kind = p.Kind.V
+		mark(FieldKind, p.Kind.Mark)
+	}
+	if may(FieldSupplier, p.SupplierID.Set) && p.SupplierID.V != "" {
+		id := p.SupplierID.V
+		in.SupplierID = &id
+		mark(FieldSupplier, p.SupplierID.Mark)
+	}
+	if may(FieldReference, p.Reference.Set) && p.Reference.V != "" {
+		in.Reference = truncate(p.Reference.V, maxReferenceRunes)
+		mark(FieldReference, p.Reference.Mark)
+	}
+	if may(FieldDocumentDate, p.DocumentDate.Set) {
+		v := dateOf(p.DocumentDate.V)
+		in.DocumentDate = &v
+		mark(FieldDocumentDate, p.DocumentDate.Mark)
+	}
+	if may(FieldDueDate, p.DueDate.Set) && (in.DocumentDate == nil || !dateOf(p.DueDate.V).Before(*in.DocumentDate)) {
+		v := dateOf(p.DueDate.V)
+		in.DueDate = &v
+		mark(FieldDueDate, p.DueDate.Mark)
+	}
+	if may(FieldCurrency, p.Currency.Set) && currencyCode.MatchString(p.Currency.V) {
+		in.Currency = p.Currency.V
+		mark(FieldCurrency, p.Currency.Mark)
+	}
+	if may(FieldPrices, p.PricesIncludeTax.Set) {
+		in.PricesIncludeTax = p.PricesIncludeTax.V
+		mark(FieldPrices, p.PricesIncludeTax.Mark)
+	}
+	if kind != General && may(FieldLines, p.Lines.Set) && len(p.Lines.V) > 0 && len(p.Lines.V) <= MaxLines {
+		in.Lines = p.Lines.V
+		mark(FieldLines, p.Lines.Mark)
+		if p.Categories != "" && !r.IsTouched(FieldCategories) {
+			mark(FieldCategories, p.Categories)
+		}
+	}
+	if in.DueDate != nil && in.DocumentDate != nil && in.DueDate.Before(*in.DocumentDate) {
+		in.DueDate = d.DueDate
+		if in.DueDate != nil && in.DueDate.Before(*in.DocumentDate) {
+			in.DueDate = nil
+		}
+	}
+	if kind != d.Kind {
+		if err := d.SetKind(kind); err != nil {
+			return nil, err
+		}
+	}
+	if err := d.Revise(in, now); err != nil {
+		return nil, err
+	}
+	r.UpdatedAt = now
+	return filled, nil
+}
+
+// NoteEdits records the fields a user's save changed (before -> after) as
+// touched: from then on they are the user's.
+func (r *Recognition) NoteEdits(before, after Document) {
+	eqPtr := func(a, b *string) bool { return (a == nil && b == nil) || (a != nil && b != nil && *a == *b) }
+	eqDate := func(a, b *time.Time) bool { return (a == nil && b == nil) || (a != nil && b != nil && a.Equal(*b)) }
+	changed := map[Field]bool{
+		FieldKind:         before.Kind != after.Kind,
+		FieldSupplier:     !eqPtr(before.SupplierID, after.SupplierID),
+		FieldReference:    before.Reference != after.Reference,
+		FieldDocumentDate: !eqDate(before.DocumentDate, after.DocumentDate),
+		FieldDueDate:      !eqDate(before.DueDate, after.DueDate),
+		FieldCurrency:     before.Currency != after.Currency,
+		FieldPrices:       before.PricesIncludeTax != after.PricesIncludeTax,
+	}
+	sameLines, sameCategories := len(before.Lines) == len(after.Lines), len(before.Lines) == len(after.Lines)
+	for i := 0; sameLines && i < len(before.Lines); i++ {
+		a, b := before.Lines[i], after.Lines[i]
+		if a.Description != b.Description || a.QuantityMilli != b.QuantityMilli || a.UnitPriceMinor != b.UnitPriceMinor {
+			sameLines = false
+		}
+		if !eqPtr(a.LedgerAccountID, b.LedgerAccountID) || !eqPtr(a.VATCodeID, b.VATCodeID) {
+			sameCategories = false
+		}
+	}
+	changed[FieldLines] = !sameLines
+	changed[FieldCategories] = !sameCategories
+	for _, f := range []Field{FieldKind, FieldSupplier, FieldReference, FieldDocumentDate, FieldDueDate, FieldCurrency, FieldPrices, FieldLines, FieldCategories} {
+		if changed[f] {
+			r.Touch(f)
+		}
+	}
+}
+
+func truncate(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return string(r[:n])
+}
+
+// RecognitionRepository stores Recognitions; RLS scopes it to the tenant
+// in ctx.
+type RecognitionRepository interface {
+	// GetRecognition returns nil, nil for a document never read.
+	GetRecognition(ctx context.Context, documentID string) (*Recognition, error)
+	SaveRecognition(ctx context.Context, r *Recognition) error
+}

@@ -24,7 +24,7 @@ func newProductImportUC(t *testing.T, h *harness, n int, outbox *eventrecordtest
 	return appchannels.NewImportWooProductsUseCase(
 		newMockGormDB(t, n), h.connRepo, h.wooFactory, testEncryptionSecret,
 		h.categoryRepo, h.productRepo, h.variantRepo, h.skuRepo, h.listingRepo, h.syncLogRepo, h.stock, h.media,
-		h.taxClassRepo, h.taxRateRepo, h.taxLinkRepo, outbox,
+		h.vatCodes, h.taxLinkRepo, outbox,
 	)
 }
 
@@ -57,7 +57,7 @@ func TestImportWooProducts_RecordsProductCategoryAndListing(t *testing.T) {
 	assert.Len(t, eventsBySubject(outbox, "channels.product_listing.synced"), 1)
 }
 
-func TestImportWooProducts_RecordsTaxClassAndRate(t *testing.T) {
+func TestImportWooProducts_RecordsTheTaxClassLink(t *testing.T) {
 	product := simpleWooProduct()
 	product.TaxClass = "reduced-rate"
 	h := newHarness([]integrationsDomain.WooProduct{product})
@@ -71,11 +71,7 @@ func TestImportWooProducts_RecordsTaxClassAndRate(t *testing.T) {
 	require.NoError(t, err)
 	class := eventsBySubject(outbox, "channels.tax_class.imported")
 	require.Len(t, class, 1)
-	assert.Equal(t, map[string]any{"provider": "woocommerce", "external_slug": "reduced-rate", "name": "Reduced Rate"}, class[0].Data())
-	rate := eventsBySubject(outbox, "channels.tax_rate.imported")
-	require.Len(t, rate, 1)
-	assert.Equal(t, "NL", rate[0].Data()["country"])
-	assert.Equal(t, float64(2100), rate[0].Data()["rate_basis_points"])
+	assert.Equal(t, map[string]any{"provider": "woocommerce", "external_slug": "reduced-rate", "vat_code_id": "sales-high"}, class[0].Data())
 }
 
 func TestImportWooCustomers_RecordsCustomerImported(t *testing.T) {

@@ -1,5 +1,6 @@
 import type {
-  AssistantMessage, AssistantProposal, AssistantRequest, AssistantRequestDetail, ConversionProposalPreview, QuoteProposalPreview,
+  AssistantMessage, AssistantProposal, AssistantRequest, AssistantRequestDetail, ConversionProposalPreview, CustomerProposalPreview,
+  DraftState, DraftUpdateProposalPreview, InvoiceProposalPreview, ProposalLine, QuoteProposalPreview,
 } from '../types'
 
 export function aRequest(over: Partial<AssistantRequest> = {}): AssistantRequest {
@@ -52,6 +53,49 @@ export function aProposal(over: Partial<AssistantProposal> = {}): AssistantPropo
 
 export function aConversionProposal(over: Partial<AssistantProposal> = {}): AssistantProposal {
   return { id: 'p-2', kind: 'convert_quote', status: 'pending', conversion: aConversionPreview(), created_at: '2026-11-23T12:02:00Z', ...over }
+}
+
+export function aCustomerPreview(over: Partial<CustomerProposalPreview> = {}): CustomerProposalPreview {
+  return {
+    name: 'Example Bakery B.V.', type: 'company', company_name: 'Example Bakery B.V.', first_name: 'Jan', last_name: 'Voorbeeld',
+    kvk_number: '12345678', vat_number: 'NL123456782B01', email: 'info@example.com', phone: '+31 20 123 4567', language: 'nl',
+    address: { line1: 'Voorbeeldstraat 1', line2: '', postcode: '1000 AA', city: 'Amsterdam', country: 'NL' },
+    vat_check: null, kvk_check: null,
+    ...over,
+  }
+}
+
+function aLine(over: Partial<ProposalLine> = {}): ProposalLine {
+  return {
+    product_id: 'p-1', sku_id: 's-1', product_name: 'Carne Seca', variant_name: '500 g', sku_code: 'CS-500',
+    quantity: 2, list_price_minor_units: 999, unit_price_minor_units: 799, line_total_minor_units: 1598,
+    ...over,
+  }
+}
+
+export function anInvoicePreview(over: Partial<InvoiceProposalPreview> = {}): InvoiceProposalPreview {
+  return {
+    reference: 'Order by phone', customer: { id: 'c-1', name: 'Example Bakery B.V.', email: 'info@example.com' },
+    discount_basis_points: 0, currency_code: 'EUR', prices_include_tax: true, lines: [aLine()], total_minor_units: 1598,
+    ...over,
+  }
+}
+
+function aDraftState(over: Partial<DraftState> = {}): DraftState {
+  return {
+    name: 'Neighbour order', customer: null, discount_basis_points: 0, currency_code: 'EUR', prices_include_tax: true,
+    lines: [aLine({ list_price_minor_units: undefined })], total_minor_units: 1598,
+    ...over,
+  }
+}
+
+export function aDraftUpdatePreview(over: Partial<DraftUpdateProposalPreview> = {}): DraftUpdateProposalPreview {
+  return {
+    document: 'quote', id: 'q-1',
+    before: aDraftState(),
+    after: aDraftState({ customer: { id: 'c-1', name: 'Example Bakery B.V.' } }),
+    ...over,
+  }
 }
 
 // The tool message that made proposal `id`.

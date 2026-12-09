@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter, useNavigate } from 'react-router-dom'
@@ -8,8 +8,6 @@ import i18next from 'i18next'
 import type { SalesOrder, SalesOrderDetail } from '../../oms/types'
 import { AmountVisibilityProvider, maskMoney } from '../../format/amountVisibility'
 
-// Moneybird has its own tests (src/moneybird); a shop without it shows no card.
-vi.mock('../../moneybird/MoneybirdDocumentCard', () => ({ MoneybirdDocumentCard: () => null }))
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({ token: 'test-token', user: null, login: vi.fn(), logout: vi.fn(), isAuthenticated: true }),
 }))
@@ -23,7 +21,17 @@ vi.mock('../../oms/api', () => ({
   updateSalesOrder: vi.fn(),
   deleteSalesOrder: vi.fn(),
   bulkUpdateSalesOrders: vi.fn(),
+  salesOrderPdf: vi.fn(),
+  sendSalesOrder: vi.fn(),
+  setSalesOrderLayout: vi.fn(),
+  salesOrderEmail: vi.fn(async () => ({ to: ['jan@example.com'], subject: 'Order confirmation 1001 from Example Shop B.V.', body: 'Dear Jan,', language: 'en' })),
+  listSalesOrderSends: vi.fn(async () => []),
+  cancelSalesOrderSend: vi.fn(),
+  bulkSendSalesOrders: vi.fn(),
+  bulkSalesOrderPdfs: vi.fn(),
 }))
+
+vi.mock('../../newsletter/download', () => ({ downloadBlob: vi.fn() }))
 
 vi.mock('../../inventory/api', () => ({
   listWarehouses: vi.fn(),
@@ -62,21 +70,41 @@ vi.mock('../../shipping/api', () => ({
 
 vi.mock('../../pricelist/api', () => ({ listPriceList: vi.fn(async () => ({ rows: [], total: 0, pricesIncludeTax: true })), setAutomaticCostPrice: vi.fn() }))
 vi.mock('../../customers/api', () => ({ createCustomer: vi.fn(), getCustomer: vi.fn(), listContactPersons: vi.fn().mockResolvedValue([]) }))
-vi.mock('../../tax/api', () => ({
-  listTaxClasses: vi.fn(),
-  createTaxClass: vi.fn(),
-  updateTaxClass: vi.fn(),
-  deleteTaxClass: vi.fn(),
-  listTaxRates: vi.fn(),
-  upsertTaxRate: vi.fn(),
-  deleteTaxRate: vi.fn(),
+vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn() }))
+// Draft orders, kept in memory.
+const draftStore = vi.hoisted(() => ({ drafts: {} as Record<string, { id: string; content: Record<string, unknown> }>, next: 1 }))
+vi.mock('../../oms/drafts/draftsApi', () => ({
+  listOrderDrafts: vi.fn(async () => Object.values(draftStore.drafts).map(d => ({
+    id: d.id, customer_name: ((d.content.billing as { company?: string } | undefined)?.company) ?? '', currency_code: (d.content.currency_code as string) ?? '',
+    total_minor_units: (d.content.total_minor_units as number) ?? 0, line_count: ((d.content.line_items as unknown[]) ?? []).length,
+    created_at: '2026-11-27T09:00:00Z', updated_at: '2026-11-27T09:00:00Z',
+  }))),
+  getOrderDraft: vi.fn(async (_t: string, id: string) => ({ ...draftStore.drafts[id], customer_name: '', currency_code: '', total_minor_units: 0, line_count: 0, created_at: '', updated_at: '' })),
+  createOrderDraft: vi.fn(async (_t: string, content: Record<string, unknown>) => {
+    const d = { id: `draft-${draftStore.next++}`, content }
+    draftStore.drafts[d.id] = d
+    return d
+  }),
+  updateOrderDraft: vi.fn(async (_t: string, id: string, content: Record<string, unknown>) => {
+    draftStore.drafts[id] = { id, content }
+    return draftStore.drafts[id]
+  }),
+  deleteOrderDraft: vi.fn(async (_t: string, id: string) => { delete draftStore.drafts[id] }),
 }))
 
+vi.mock('../../layouts/api', () => ({ listLayouts: vi.fn(async () => []) }))
+vi.mock('../../senders/api', () => ({ listSenderIdentities: vi.fn(async () => []), setInvoiceSender: vi.fn(), setQuoteSender: vi.fn(), setSalesOrderSender: vi.fn(), setWorkflowSender: vi.fn() }))
 import * as omsApi from '../../oms/api'
+import * as draftsApi from '../../oms/drafts/draftsApi'
+import * as layoutsApi from '../../layouts/api'
 import * as inventoryApi from '../../inventory/api'
 import * as pmsApi from '../../pms/api'
 import * as tenantSettingsApi from '../../settings/api'
-import * as taxApi from '../../tax/api'
+import * as bookkeepingApi from '../../bookkeeping/api'
+import type { VatCode } from '../../bookkeeping/types'
+
+const salesCode = (rate_basis_points: number, is_default: boolean): VatCode =>
+  ({ id: 'code-1', key: '', name: `${rate_basis_points / 100}% btw`, kind: 'sales', rate_basis_points, boxes: [], active: true, position: 0, is_default })
 import * as priceListApi from '../../pricelist/api'
 import * as customersApi from '../../customers/api'
 import * as integrationsApi from '../../integrations/api'
@@ -117,6 +145,8 @@ function detail(overrides: Partial<SalesOrderDetail> = {}): SalesOrderDetail {
 }
 
 beforeEach(() => {
+  draftStore.drafts = {}
+  draftStore.next = 1
   vi.clearAllMocks()
   vi.mocked(omsApi.listSalesOrders).mockResolvedValue({ salesOrders: [], total: 0 })
   vi.mocked(inventoryApi.listWarehouses).mockResolvedValue([warehouse()])
@@ -125,8 +155,7 @@ beforeEach(() => {
     tenant_id: 'tenant-1', default_currency: 'USD', timezone: '', date_format: '', language: '',
     prices_include_tax: true, default_tax_country: '', inventory_sync_rules_enabled: false, batch_expiry_threshold_days: 0, default_target_markup_basis_points: 0, updated_at: '',
   })
-  vi.mocked(taxApi.listTaxClasses).mockResolvedValue([])
-  vi.mocked(taxApi.listTaxRates).mockResolvedValue([])
+  vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([])
   vi.mocked(omsApi.bulkUpdateSalesOrders).mockResolvedValue({ updated: [], failed: [] })
   vi.mocked(omsApi.listSalesOrderActivities).mockResolvedValue({ activities: [] })
   vi.mocked(integrationsApi.listConnections).mockResolvedValue([])
@@ -668,7 +697,8 @@ describe('Sales order detail page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save note' }))
 
     await waitFor(() => expect(omsApi.updateSalesOrder).toHaveBeenCalledWith('test-token', 'so-1', { customer_note: 'Call before delivery' }))
-    expect(await screen.findByText('Call before delivery')).toBeInTheDocument()
+    // On the sheet and in the notes card beside it.
+    await waitFor(() => expect(screen.getAllByText('Call before delivery')).toHaveLength(2))
   })
 
   it('Cancel discards the note draft without saving', async () => {
@@ -677,7 +707,7 @@ describe('Sales order detail page', () => {
 
     render(<MemoryRouter><SalesOrders /></MemoryRouter>)
     await userEvent.click(await screen.findByText('#1001'))
-    await screen.findByText('Original note')
+    await screen.findAllByText('Original note')
 
     await userEvent.click(screen.getByRole('button', { name: 'Edit notes' }))
     await userEvent.clear(screen.getByLabelText('Notes'))
@@ -685,7 +715,7 @@ describe('Sales order detail page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
     expect(omsApi.updateSalesOrder).not.toHaveBeenCalled()
-    expect(screen.getByText('Original note')).toBeInTheDocument()
+    expect(screen.getAllByText('Original note')).toHaveLength(2)
   })
 
   // Reported bug: clicking a sales-order result in global search did
@@ -1111,7 +1141,8 @@ describe('Sales order detail page', () => {
     await userEvent.click(await screen.findByText('#1001'))
     await screen.findByText('Blue Widget')
 
-    await userEvent.click(screen.getByTitle('Print picking list'))
+    await userEvent.click(screen.getByRole('button', { name: 'More' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Print picking list' }))
 
     expect(await screen.findByText('Picking list')).toBeInTheDocument()
     expect(printSpy).toHaveBeenCalled()
@@ -1120,20 +1151,93 @@ describe('Sales order detail page', () => {
     expect(screen.getByText('Blue Widget')).toBeInTheDocument()
   })
 
-  it('Invoice opens the printable view and triggers the browser print dialog', async () => {
+  it('picks the layout the order confirmation prints in, with the way to the editor', async () => {
     vi.mocked(omsApi.listSalesOrders).mockResolvedValue({ salesOrders: [salesOrder()], total: 1 })
     vi.mocked(omsApi.getSalesOrder).mockResolvedValue(detail())
-    const printSpy = vi.fn()
-    vi.stubGlobal('print', printSpy)
+    vi.mocked(omsApi.setSalesOrderLayout).mockResolvedValue()
+    vi.mocked(layoutsApi.listLayouts).mockResolvedValue([
+      { id: 'l-1', kind: 'order', name: 'Shop', is_default: true } as never, { id: 'l-2', kind: 'order', name: 'Bright', is_default: false } as never,
+      { id: 'l-3', kind: 'quote', name: 'Quotes', is_default: true } as never,
+    ])
+
+    render(<MemoryRouter><SalesOrders /></MemoryRouter>)
+    await userEvent.click(await screen.findByText('#1001'))
+    const picker = await screen.findByLabelText('Layout')
+    expect(within(picker).getByRole('option', { name: 'Default (Shop)' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Edit layouts' })).toHaveAttribute('href', '/settings/layouts')
+
+    await waitFor(() => expect(within(picker).getAllByRole('option')).toHaveLength(2))
+    await userEvent.selectOptions(picker, 'l-2')
+
+    await waitFor(() => expect(omsApi.setSalesOrderLayout).toHaveBeenCalledWith('test-token', 'so-1', 'l-2'))
+  })
+
+  it('opens the order confirmation as a PDF and sends it by email to more than one address', async () => {
+    vi.mocked(omsApi.listSalesOrders).mockResolvedValue({ salesOrders: [salesOrder()], total: 1 })
+    vi.mocked(omsApi.getSalesOrder).mockResolvedValue(detail())
+    vi.mocked(omsApi.salesOrderPdf).mockResolvedValue(new Blob(['%PDF']))
+    vi.mocked(omsApi.sendSalesOrder).mockResolvedValue({ id: 's-1', method: 'email', scheduled_for: null, sent_at: '2026-12-02T10:00:00Z', failed_at: null, cancelled_at: null, state: 'sent' as const, waiting: false, created_at: '2026-12-02T10:00:00Z' })
+    const tab = { location: { href: '' }, close: vi.fn() }
+    const open = vi.spyOn(window, 'open').mockReturnValue(tab as never)
+    URL.createObjectURL = vi.fn(() => 'blob:order')
 
     render(<MemoryRouter><SalesOrders /></MemoryRouter>)
     await userEvent.click(await screen.findByText('#1001'))
     await screen.findByText('Blue Widget')
+    expect(screen.queryByTitle('Print invoice')).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByTitle('Print invoice'))
+    await userEvent.click(screen.getByRole('button', { name: 'Download' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Order confirmation (PDF)' }))
+    await waitFor(() => expect(tab.location.href).toBe('blob:order'))
 
-    expect(await screen.findByText('Invoice')).toBeInTheDocument()
-    expect(printSpy).toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: /Email the confirmation/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Send order confirmation 1001' })
+    await waitFor(() => expect(within(dialog).getByLabelText('Subject')).toHaveValue('Order confirmation 1001 from Example Shop B.V.'))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add an address' }))
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Email address 2' }), 'piet@example.com')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send now' }))
+    await waitFor(() => expect(omsApi.sendSalesOrder).toHaveBeenCalledWith('test-token', 'so-1', expect.objectContaining({
+      method: 'email', recipients: ['jan@example.com', 'piet@example.com'],
+    })))
+    expect(await screen.findByText('Sent', { selector: '[role="status"]' })).toBeInTheDocument()
+    open.mockRestore()
+  })
+
+  it('cancels the order from More, after asking', async () => {
+    vi.mocked(omsApi.listSalesOrders).mockResolvedValue({ salesOrders: [salesOrder()], total: 1 })
+    vi.mocked(omsApi.getSalesOrder).mockResolvedValue(detail({ sales_order: salesOrder({ status: 'processing' }) }))
+    vi.mocked(omsApi.updateSalesOrder).mockResolvedValue(salesOrder({ status: 'cancelled' }))
+
+    render(<MemoryRouter><SalesOrders /></MemoryRouter>)
+    await userEvent.click(await screen.findByText('#1001'))
+    await screen.findByText('Blue Widget')
+    await userEvent.click(screen.getByRole('button', { name: 'More' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Cancel order' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog', { name: 'Cancel order 1001?' })).getByRole('button', { name: 'Cancel order' }))
+
+    await waitFor(() => expect(omsApi.updateSalesOrder).toHaveBeenCalledWith('test-token', 'so-1', expect.objectContaining({ status: 'cancelled' })))
+  })
+
+  it('emails and downloads the confirmations of the checked orders', async () => {
+    vi.mocked(omsApi.listSalesOrders).mockResolvedValue({ salesOrders: [salesOrder()], total: 1 })
+    vi.mocked(omsApi.bulkSendSalesOrders).mockResolvedValue([{ id: 'so-1', ok: false, error_code: 'BULK_NO_EMAIL' }])
+    vi.mocked(omsApi.bulkSalesOrderPdfs).mockResolvedValue({ zip: new Blob(['PK']), name: 'orders-2026-12-02.zip', leftOut: [] })
+
+    render(<MemoryRouter><SalesOrders /></MemoryRouter>)
+    await screen.findByText('#1001')
+    await userEvent.click(screen.getByRole('checkbox', { name: /Select order/ }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Email confirmations' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog', { name: 'Email 1 order confirmation?' })).getByRole('button', { name: 'Send' }))
+    expect(omsApi.bulkSendSalesOrders).toHaveBeenCalledWith('test-token', 'send', ['so-1'])
+    const summary = await screen.findByRole('dialog', { name: '0 confirmations sent' })
+    expect(within(summary).getByText('No email address to send it to.')).toBeInTheDocument()
+    await userEvent.click(within(summary).getByRole('button', { name: 'Close' }))
+
+    await userEvent.click(screen.getByRole('checkbox', { name: /Select order/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Download PDFs' }))
+    await waitFor(() => expect(omsApi.bulkSalesOrderPdfs).toHaveBeenCalledWith('test-token', ['so-1']))
   })
 
   it('flags a line item with no sku_id as not linked to a product yet', async () => {
@@ -1292,12 +1396,76 @@ describe('Create sales order', () => {
     expect(await screen.findByText('Main Warehouse')).toBeInTheDocument()
   })
 
-  it('Discard returns to the list without creating', async () => {
+  it('draws the new order as a sheet: billed-to, number, date, lines and totals; warehouse and shipping beside it', async () => {
     render(<MemoryRouter><SalesOrders /></MemoryRouter>)
     await userEvent.click(await screen.findByRole('button', { name: 'New sales order' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Discard' }))
+
+    const sheet = screen.getByRole('article', { name: 'Sales order' })
+    expect(within(sheet).getByText('Bill to')).toBeInTheDocument()
+    expect(within(sheet).getByLabelText('First name')).toBeInTheDocument()
+    expect(within(sheet).getByLabelText('Order number')).toBeInTheDocument()
+    expect(within(sheet).getByTestId('order-total')).toBeInTheDocument()
+    expect(within(sheet).getByRole('textbox', { name: /search products/i })).toBeInTheDocument()
+    const rail = screen.getByRole('complementary')
+    expect(within(rail).getByLabelText('Warehouse')).toBeInTheDocument()
+    expect(within(rail).getByRole('checkbox', { name: 'Same as billing' })).toBeChecked()
+  })
+
+  it('Discard draft on an untouched form returns to the list, saving nothing', async () => {
+    render(<MemoryRouter><SalesOrders /></MemoryRouter>)
+    await userEvent.click(await screen.findByRole('button', { name: 'New sales order' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Discard draft' }))
 
     expect(omsApi.createSalesOrder).not.toHaveBeenCalled()
+    expect(await screen.findByRole('button', { name: 'New sales order' })).toBeInTheDocument()
+    expect(draftsApi.createOrderDraft).not.toHaveBeenCalled()
+  })
+
+  it('saves the order as a draft while it is typed; the list shows it as a draft; it opens again', async () => {
+    render(<MemoryRouter><SalesOrders /></MemoryRouter>)
+    await userEvent.click(await screen.findByRole('button', { name: 'New sales order' }))
+    expect(screen.getByText(/A draft has no number and takes no stock/)).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Company', { selector: '#billing-company' }), 'Example Shop B.V.')
+
+    await waitFor(() => expect(screen.getByTestId('save-status')).toHaveTextContent('Draft saved'), { timeout: 3000 })
+    expect(draftsApi.createOrderDraft).toHaveBeenCalledTimes(1)
+    expect(draftStore.drafts['draft-1'].content).toMatchObject({ billing: { company: 'Example Shop B.V.' } })
+    expect(omsApi.createSalesOrder).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sales Order' }))
+    const row = await screen.findByTestId('order-draft-draft-1')
+    expect(row).toHaveTextContent('Example Shop B.V.')
+    expect(row).toHaveTextContent('Draft')
+
+    await userEvent.click(within(row).getByRole('button', { name: 'Open draft' }))
+    await waitFor(() => expect(screen.getByLabelText('Company', { selector: '#billing-company' })).toHaveValue('Example Shop B.V.'))
+  })
+
+  it('creating the order confirms its draft', async () => {
+    vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([salesCode(2100, true)])
+    vi.mocked(omsApi.createSalesOrder).mockResolvedValue(detail())
+    render(<MemoryRouter><SalesOrders /></MemoryRouter>)
+    await userEvent.click(await screen.findByRole('button', { name: 'New sales order' }))
+    await userEvent.selectOptions(screen.getByLabelText('Warehouse'), 'wh-1')
+    await userEvent.click(screen.getByRole('button', { name: 'Add free line' }))
+    await userEvent.type(screen.getByLabelText('Free line 1'), 'Installation')
+    await waitFor(() => expect(draftsApi.createOrderDraft).toHaveBeenCalled(), { timeout: 3000 })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Create sales order' }))
+
+    await waitFor(() => expect(omsApi.createSalesOrder).toHaveBeenCalledWith('test-token', expect.objectContaining({ draft_id: 'draft-1' })))
+  })
+
+  it('Discard draft throws a saved draft away after asking', async () => {
+    render(<MemoryRouter><SalesOrders /></MemoryRouter>)
+    await userEvent.click(await screen.findByRole('button', { name: 'New sales order' }))
+    await userEvent.type(screen.getByLabelText('Company', { selector: '#billing-company' }), 'Example Shop B.V.')
+    await waitFor(() => expect(draftsApi.createOrderDraft).toHaveBeenCalled(), { timeout: 3000 })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Discard draft' }))
+    await acceptConfirm()
+
+    await waitFor(() => expect(draftsApi.deleteOrderDraft).toHaveBeenCalledWith('test-token', 'draft-1'))
     expect(await screen.findByRole('button', { name: 'New sales order' })).toBeInTheDocument()
   })
   it('adds products at their price, with shipping and a fee, as a processing order in the shop currency', async () => {
@@ -1305,8 +1473,7 @@ describe('Create sales order', () => {
       tenant_id: 'tenant-1', default_currency: 'EUR', timezone: '', date_format: '', language: '',
       prices_include_tax: true, default_tax_country: 'NL', inventory_sync_rules_enabled: false, batch_expiry_threshold_days: 0, default_target_markup_basis_points: 0, updated_at: '',
     } as never)
-    vi.mocked(taxApi.listTaxClasses).mockResolvedValue([{ id: 'class-1', name: 'Standard', is_default: true, created_at: '', updated_at: '' }])
-    vi.mocked(taxApi.listTaxRates).mockResolvedValue([{ id: 'rate-1', tax_class_id: 'class-1', country: 'NL', rate_basis_points: 2100, created_at: '', updated_at: '' }])
+    vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([salesCode(2100, true)])
     vi.mocked(priceListApi.listPriceList).mockResolvedValue({ pricesIncludeTax: true, total: 1, rows: [{
       product_id: 'product-1', product_name: 'Widget', variant_name: '', sku_id: 'sku-1', sku_code: 'WID-001', unit_type: 'unit',
       currency_code: 'EUR', price_minor_units: 1210, sale_price_minor_units: 1089, cost_price_minor_units: 500,
@@ -1334,8 +1501,10 @@ describe('Create sales order', () => {
 
     // 2 x 10.89 (sale price) + 6.95 + 25.00, VAT inside
     await waitFor(() => expect(screen.getByTestId('order-total')).toHaveTextContent('€53.73'))
-    expect(screen.getByTestId('order-subtotal')).toHaveTextContent('€21.78')
-    expect(screen.getByText('VAT (included)')).toBeInTheDocument()
+    // Subtotal is excluding VAT; the 21% VAT inside lines, shipping and fee: 3.78 + 1.21 + 4.34.
+    expect(screen.getByTestId('order-subtotal')).toHaveTextContent('€44.40')
+    expect(screen.getByTestId('order-tax')).toHaveTextContent('€9.33')
+    expect(screen.getByText('VAT 21%')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Create sales order' }))
     await waitFor(() => expect(omsApi.createSalesOrder).toHaveBeenCalledWith('test-token', expect.objectContaining({
@@ -1343,6 +1512,46 @@ describe('Create sales order', () => {
       shipping_total_minor_units: 695, fee_label: 'Pallet', fee_total_minor_units: 2500, total_minor_units: 5373,
       line_items: [expect.objectContaining({ sku_id: 'sku-1', name: 'Widget', quantity: 2, price_minor_units: 1089, total_minor_units: 2178 })],
     })))
+  })
+
+  it('adds a free line: billed under its description at its VAT, sent without a product', async () => {
+    vi.mocked(tenantSettingsApi.getTenantSettings).mockResolvedValue({
+      tenant_id: 'tenant-1', default_currency: 'EUR', timezone: '', date_format: '', language: '',
+      prices_include_tax: true, default_tax_country: 'NL', inventory_sync_rules_enabled: false, batch_expiry_threshold_days: 0, default_target_markup_basis_points: 0, updated_at: '',
+    } as never)
+    vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([salesCode(2100, true)])
+    vi.mocked(omsApi.createSalesOrder).mockResolvedValue(detail())
+    render(<MemoryRouter><SalesOrders /></MemoryRouter>)
+    await userEvent.click(await screen.findByRole('button', { name: 'New sales order' }))
+    await userEvent.selectOptions(screen.getByLabelText('Warehouse'), 'wh-1')
+    await waitFor(() => expect(bookkeepingApi.listVatCodes).toHaveBeenCalled())
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add free line' }))
+    await userEvent.type(screen.getByLabelText('Free line 1'), 'Installation')
+    const price = screen.getByLabelText('Price of free line 1')
+    await userEvent.clear(price)
+    await userEvent.type(price, '60,50{enter}')
+    expect(screen.getByText('Not stocked or picked')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('order-total')).toHaveTextContent('€60.50'))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Create sales order' }))
+    await waitFor(() => expect(omsApi.createSalesOrder).toHaveBeenCalledWith('test-token', expect.objectContaining({
+      line_items: [expect.objectContaining({ free_line: true, vat_code_id: 'code-1', name: 'Installation', quantity: 1, price_minor_units: 6050, total_tax_minor_units: 1050 })],
+    })))
+  })
+
+  it('a free line needs its description', async () => {
+    vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([salesCode(2100, true)])
+    render(<MemoryRouter><SalesOrders /></MemoryRouter>)
+    await userEvent.click(await screen.findByRole('button', { name: 'New sales order' }))
+    await userEvent.selectOptions(screen.getByLabelText('Warehouse'), 'wh-1')
+    await waitFor(() => expect(bookkeepingApi.listVatCodes).toHaveBeenCalled())
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add free line' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Create sales order' }))
+
+    expect(await screen.findByText('Every free line needs a description and its VAT.')).toBeInTheDocument()
+    expect(omsApi.createSalesOrder).not.toHaveBeenCalled()
   })
 
   it('needs at least one product', async () => {
@@ -1372,37 +1581,38 @@ describe('Create sales order', () => {
 
     expect(await screen.findByText('Padaria Lima', { selector: 'p, span' })).toBeInTheDocument()
     expect(vi.mocked(customersApi.createCustomer).mock.calls[0][1]).toMatchObject({ customer_type: 'company', company_name: 'Padaria Lima', email: '' })
+    // The customer shows as an address block; its fields open to change it for this order.
+    expect(screen.getByText('Delft')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Edit address for this document' }))
     expect(screen.getByLabelText('City', { selector: '#billing-city' })).toHaveValue('Delft')
     expect(screen.getByLabelText('Company', { selector: '#billing-company' })).toHaveValue('Padaria Lima')
   })
 
-  it('warns when no tax class is the default, so the order would get no VAT', async () => {
+  it('warns when no VAT is set up, so the order would get no VAT', async () => {
     vi.mocked(tenantSettingsApi.getTenantSettings).mockResolvedValue({
       tenant_id: 'tenant-1', default_currency: 'EUR', timezone: '', date_format: '', language: '',
       prices_include_tax: true, default_tax_country: 'NL', inventory_sync_rules_enabled: false, batch_expiry_threshold_days: 0, default_target_markup_basis_points: 0, updated_at: '',
     } as never)
-    vi.mocked(taxApi.listTaxClasses).mockResolvedValue([{ id: 'class-1', name: 'Standard', is_default: false, created_at: '', updated_at: '' }])
-    vi.mocked(taxApi.listTaxRates).mockResolvedValue([{ id: 'rate-1', tax_class_id: 'class-1', country: 'NL', rate_basis_points: 900, created_at: '', updated_at: '' }])
+    vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([salesCode(900, false)])
     render(<MemoryRouter><SalesOrders /></MemoryRouter>)
     await userEvent.click(await screen.findByRole('button', { name: 'New sales order' }))
 
-    expect(await screen.findByText(/No tax class is marked as default/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Set it up in Settings → Tax' })).toHaveAttribute('href', '/settings/tax')
+    expect(await screen.findByText(/No VAT is set up yet/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Import your country’s VAT/ })).toHaveAttribute('href', '/settings/vat-codes')
   })
 
-  it('shows no VAT warning when the default class has a rate', async () => {
+  it('shows no VAT warning when the shop has a default VAT code', async () => {
     vi.mocked(tenantSettingsApi.getTenantSettings).mockResolvedValue({
       tenant_id: 'tenant-1', default_currency: 'EUR', timezone: '', date_format: '', language: '',
       prices_include_tax: true, default_tax_country: 'NL', inventory_sync_rules_enabled: false, batch_expiry_threshold_days: 0, default_target_markup_basis_points: 0, updated_at: '',
     } as never)
-    vi.mocked(taxApi.listTaxClasses).mockResolvedValue([{ id: 'class-1', name: 'Standard', is_default: true, created_at: '', updated_at: '' }])
-    vi.mocked(taxApi.listTaxRates).mockResolvedValue([{ id: 'rate-1', tax_class_id: 'class-1', country: 'NL', rate_basis_points: 900, created_at: '', updated_at: '' }])
+    vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([salesCode(900, true)])
     render(<MemoryRouter><SalesOrders /></MemoryRouter>)
     await userEvent.click(await screen.findByRole('button', { name: 'New sales order' }))
     await screen.findByRole('button', { name: 'Create sales order' })
 
-    await waitFor(() => expect(taxApi.listTaxRates).toHaveBeenCalled())
-    expect(screen.queryByRole('link', { name: 'Set it up in Settings → Tax' })).not.toBeInTheDocument()
+    await waitFor(() => expect(bookkeepingApi.listVatCodes).toHaveBeenCalled())
+    expect(screen.queryByRole('link', { name: /Import your country’s VAT/ })).not.toBeInTheDocument()
   })
 
   it('opens the new customer as a private customer', async () => {
@@ -1435,25 +1645,25 @@ describe('Create sales order', () => {
   it('addresses a company order to its contact person', async () => {
     vi.mocked(customersApi.createCustomer).mockResolvedValue({
       id: 'c-9', tenant_id: 'tenant-1', email: '', first_name: '', last_name: '', is_paying_customer: false, date_created: '', date_modified: '',
-      customer_type: 'company', company_name: 'Claus B.V.', display_name: 'Claus B.V.',
-      billing: { company: 'Claus B.V.', city: 'Hoofddorp', country: 'NL' },
+      customer_type: 'company', company_name: 'Example Shop B.V.', display_name: 'Example Shop B.V.',
+      billing: { company: 'Example Shop B.V.', city: 'Utrecht', country: 'NL' },
     })
     vi.mocked(customersApi.listContactPersons).mockResolvedValue([
-      { id: 'cp-1', customer_id: 'c-9', first_name: 'Kylian', last_name: 'Klockenbrink', role: '', email: 'kylian@claus.nl', phone: '', created_at: '' },
+      { id: 'cp-1', customer_id: 'c-9', first_name: 'Jan', last_name: 'Voorbeeld', role: '', email: 'jan@example.com', phone: '', created_at: '' },
       { id: 'cp-2', customer_id: 'c-9', first_name: 'Sara', last_name: 'Dijk', role: 'Accounts', email: '', phone: '', created_at: '' },
     ])
     render(<MemoryRouter><SalesOrders /></MemoryRouter>)
     await userEvent.click(await screen.findByRole('button', { name: 'New sales order' }))
     await userEvent.click(screen.getByRole('button', { name: 'New customer' }))
     await userEvent.click(screen.getByRole('radio', { name: 'Company' }))
-    await userEvent.type(screen.getByLabelText('Company name', { selector: '#new-customer-company_name' }), 'Claus B.V.')
+    await userEvent.type(screen.getByLabelText('Company name', { selector: '#new-customer-company_name' }), 'Example Shop B.V.')
     await userEvent.click(screen.getByRole('button', { name: 'Create customer' }))
 
-    await waitFor(() => expect(screen.getByLabelText('First name', { selector: '#billing-first_name' })).toHaveValue('Kylian'))
-    expect(screen.getByLabelText('Last name', { selector: '#billing-last_name' })).toHaveValue('Klockenbrink')
+    // The address block names the person under the company.
+    expect(await screen.findByText('Jan Voorbeeld', { selector: 'address span' })).toBeInTheDocument()
 
     await userEvent.selectOptions(screen.getByLabelText('Contact person'), 'cp-2')
-    expect(screen.getByLabelText('First name', { selector: '#billing-first_name' })).toHaveValue('Sara')
+    expect(screen.getByText('Sara Dijk', { selector: 'address span' })).toBeInTheDocument()
   })
 
 })

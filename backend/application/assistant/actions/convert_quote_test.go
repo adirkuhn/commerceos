@@ -29,14 +29,16 @@ func newConvertFixture() *convertFixture {
 	f := &convertFixture{
 		prices: &stubPrices{out: priceRows()},
 		quotes: &stubGetQuote{byID: map[string]*quotes.Quote{
-			"q-1": {ID: "q-1", Number: 12, Name: "Ana Bakery", CurrencyCode: "EUR",
+			"q-1": {ID: "q-1", Number: 12, ReferenceText: "Ana Bakery", CurrencyCode: "EUR",
 				Customer: &quotes.CustomerRef{ID: "c-1", Name: "Ana Bakery", Email: "ana@x.test"},
 				Lines: []quotes.Line{
 					{ProductID: "p-1", SKUID: "s-1", Quantity: 10, UnitPriceMinorUnits: 787},
 					{ProductID: "p-2", SKUID: "s-2", Quantity: 3, UnitPriceMinorUnits: 550},
 				}},
-			"q-empty": {ID: "q-empty", Number: 13, Name: "Empty"},
-			"q-gone": {ID: "q-gone", Number: 14, Name: "Old", CurrencyCode: "EUR",
+			"q-empty": {ID: "q-empty", Number: 13, ReferenceText: "Empty"},
+			"q-draft": {ID: "q-draft", ReferenceText: "Draft", CurrencyCode: "EUR",
+				Lines: []quotes.Line{{ProductID: "p-1", SKUID: "s-1", Quantity: 1, UnitPriceMinorUnits: 100}}},
+			"q-gone": {ID: "q-gone", Number: 14, ReferenceText: "Old", CurrencyCode: "EUR",
 				Lines: []quotes.Line{{ProductID: "p-9", SKUID: "s-9", Quantity: 2, UnitPriceMinorUnits: 100}}},
 		}},
 		warehouses: &stubWarehouses{out: []invDomain.Warehouse{{ID: "w-1", Name: "Main"}, {ID: "w-2", Name: "Overflow"}}},
@@ -98,6 +100,7 @@ func TestConvertQuoteAction_prepareErrors(t *testing.T) {
 		"unknown field":  {args: `{"quote_id":"q-1","warehouse":"x"}`, wantErr: actions.ErrInvalidArguments},
 		"unknown quote":  {args: `{"quote_id":"q-9"}`, wantErr: quotes.ErrQuoteNotFound},
 		"empty quote":    {args: `{"quote_id":"q-empty"}`, wantErr: actions.ErrEmptyQuote},
+		"draft quote":    {args: `{"quote_id":"q-draft"}`, wantErr: quotes.ErrQuoteIsDraft},
 		"no warehouse": {args: `{"quote_id":"q-1"}`, wantErr: actions.ErrNoWarehouse,
 			setup: func(f *convertFixture) { f.warehouses.out = nil }},
 		"warehouses fail": {args: `{"quote_id":"q-1"}`, wantMsg: "db down",

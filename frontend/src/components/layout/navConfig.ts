@@ -3,10 +3,11 @@ import i18next from 'i18next'
 import {
   LayoutDashboard, Package, Settings, Plug, Radio, Warehouse, History, Boxes, Truck, ShoppingBag,
   ShoppingCart, Users, AlertTriangle, PackageSearch, Clock, ScanBarcode, Tag, BarChart3, Ticket, Star,
-  Webhook, MessageSquare, PackageCheck, UserCog, Layers, Mail, CalendarClock, Calculator, FileText, Inbox, Bot,
+  Webhook, MessageSquare, PackageCheck, UserCog, Layers, Mail, CalendarClock, Calculator, FileText, Inbox, Bot, Receipt, Landmark, BookOpenCheck, Armchair,
 } from 'lucide-react'
 import { canUseAssistant } from '../../assistant/format'
 import type { NavItem } from '../../types'
+import { isOnFor, pageAllowed, type IsModuleOn } from '../../modules/modules'
 
 export interface NavLink {
   id: NavItem
@@ -48,6 +49,11 @@ function group(id: string, label: () => string, items: NavLink[], extra: Partial
 const L = {
   salesOrders: link('sales-orders', () => i18next.t('layout:nav.salesOrders'), ShoppingCart),
   quotes: link('quotes', () => i18next.t('layout:nav.quotes'), FileText),
+  invoices: link('invoices', () => i18next.t('layout:nav.invoices'), Receipt),
+  incoming: link('incoming', () => i18next.t('layout:nav.incoming'), Inbox),
+  bank: link('bank', () => i18next.t('layout:nav.bank'), Landmark),
+  bookkeeping: link('bookkeeping', () => i18next.t('layout:nav.bookkeeping'), BookOpenCheck),
+  assets: link('assets', () => i18next.t('layout:nav.assets'), Armchair),
   customers: link('customers', () => i18next.t('layout:nav.customers'), Users),
   salesChannels: link('sales-channels', () => i18next.t('layout:nav.salesChannels'), Radio),
   picking: link('picking', () => i18next.t('layout:nav.picking'), ScanBarcode),
@@ -87,6 +93,11 @@ const R = {
   customerRfm: link('reports-customer-rfm', () => i18next.t('layout:nav.reportsCustomerRfm'), BarChart3),
   frequentlyBoughtTogether: link('reports-frequently-bought-together', () => i18next.t('layout:nav.reportsFrequentlyBoughtTogether'), BarChart3),
   shipments: link('reports-shipments', () => i18next.t('layout:nav.reportsShipments'), BarChart3),
+  cashFlow: link('reports-cash-flow', () => i18next.t('layout:nav.reportsCashFlow'), BarChart3),
+  revenueCosts: link('reports-revenue-costs', () => i18next.t('layout:nav.reportsRevenueCosts'), BarChart3),
+  partyTotals: link('reports-party-totals', () => i18next.t('layout:nav.reportsPartyTotals'), BarChart3),
+  vatByCode: link('reports-vat-by-code', () => i18next.t('layout:nav.reportsVatByCode'), BarChart3),
+  assetRegister: link('reports-asset-register', () => i18next.t('layout:nav.reportsAssetRegister'), BarChart3),
 }
 
 // Grouped by the work, daily work first. Reports are one link (the report
@@ -94,11 +105,15 @@ const R = {
 // set up once sit in a collapsed Setup group at the bottom.
 const REPORTS_LINK: NavLink = { id: 'reports-overview', get label() { return i18next.t('layout:group.reports') }, icon: BarChart3 }
 
+// Menu order (merge plan 2026-11): contacts, sales, warehouse, catalog,
+// buying, marketing, reports.
 const WORK_GROUPS: NavGroup[] = [
-  group('orders', () => i18next.t('layout:group.orders'), [L.salesOrders, L.quotes, L.customers]),
+  group('contacts', () => i18next.t('layout:group.contacts'), [L.customers, L.suppliers]),
+  group('sales', () => i18next.t('layout:group.sales'), [L.quotes, L.salesOrders, L.invoices, L.salesChannels]),
   group('warehouse', () => i18next.t('layout:group.warehouse'), [L.picking, L.packing, L.stockIssues, L.inventory, L.warehouses]),
   group('catalog', () => i18next.t('layout:group.catalog'), [L.products, L.priceList, L.collections, L.unmatchedSkus]),
-  group('buying', () => i18next.t('layout:group.buying'), [L.suppliers, L.procurement, L.purchasePlanner]),
+  group('buying', () => i18next.t('layout:group.buying'), [L.procurement, L.purchasePlanner]),
+  group('financial', () => i18next.t('layout:group.financial'), [L.incoming, L.bank, L.bookkeeping, L.assets]),
   group('marketing', () => i18next.t('layout:group.marketing'), [L.promotions, L.coupons, L.reviews, L.messageCenter, L.newsletter]),
   group('insight', () => i18next.t('layout:group.insight'), [REPORTS_LINK], { flat: true }),
 ]
@@ -111,6 +126,19 @@ export const REPORT_SECTIONS: NavGroup[] = [
   group('reportsCustomers', () => i18next.t('layout:group.reportsCustomers'), [R.customerPerformance, R.customerCohorts, R.customerRfm]),
   group('reportsStock', () => i18next.t('layout:group.reportsStock'), [R.stockoutRisk, R.inventorySales]),
   group('reportsShipping', () => i18next.t('layout:group.reportsShipping'), [R.shipments]),
+  group('reportsFinancial', () => i18next.t('layout:group.reportsFinancial'), [R.cashFlow, R.revenueCosts, R.partyTotals, R.vatByCode, R.assetRegister]),
+]
+
+// The bookkeeping reports live under Financial ▸ Bookkeeping; the
+// financial section of the reports links to them rather than repeating
+// them.
+export const BOOKKEEPING_REPORT_LINKS: { id: string; to: string; label: () => string }[] = [
+  { id: 'balance', to: '/bookkeeping/reports', label: () => i18next.t('layout:nav.reportsBalanceSheet') },
+  { id: 'profit', to: '/bookkeeping/reports/profit', label: () => i18next.t('layout:nav.reportsProfitAndLoss') },
+  { id: 'debtors', to: '/bookkeeping/reports/debtors', label: () => i18next.t('layout:nav.reportsDebtors') },
+  { id: 'creditors', to: '/bookkeeping/reports/creditors', label: () => i18next.t('layout:nav.reportsCreditors') },
+  { id: 'stock', to: '/bookkeeping/reports/stock', label: () => i18next.t('layout:nav.reportsStockValuation') },
+  { id: 'auditfile', to: '/bookkeeping/reports/auditfile', label: () => i18next.t('layout:nav.reportsAuditFile') },
 ]
 
 // Team management calls lm2's company-owner endpoints (team/api.ts);
@@ -126,17 +154,28 @@ const SETTINGS_LINK: NavLink = { id: 'settings', get label() { return i18next.t(
 const UNLISTED_TITLES: Partial<Record<NavItem, () => string>> = {
   orders: () => i18next.t('layout:nav.orders'),
   shipping: () => i18next.t('layout:nav.shipping'),
+  search: () => i18next.t('layout:ui.searchTitle'),
 }
 
-export function navGroupsForRole(role?: string): NavGroup[] {
+// A copy of the group with other items; the label stays a getter so it
+// follows a language switch.
+function withItems(g: NavGroup, items: NavLink[]): NavGroup {
+  return Object.defineProperties({ ...g, items }, { label: { get: () => g.label, enumerable: true } })
+}
+
+// The menu for a role and the shop's modules: pages of a module that is
+// off are left out, and so are groups left empty.
+export function navGroupsForRole(role?: string, isOn: IsModuleOn = isOnFor(null)): NavGroup[] {
   const admin: NavLink[] = [
     ...(role === 'customer_owner' || role === 'super_admin' ? [USERS_LINK] : []),
     ...(role === 'super_admin' ? [SCHEDULED_JOBS_LINK, DEAD_LETTERS_LINK] : []),
     SETTINGS_LINK,
   ]
   const assistant = canUseAssistant(role) ? [group('assistant', () => i18next.t('layout:nav.assistant'), [ASSISTANT_LINK], { flat: true })] : []
-  const setup = group('setup', () => i18next.t('layout:group.setup'), [L.salesChannels, L.integrations, L.webhooks, L.syncLog, ...admin], { collapsedByDefault: true, pinned: true })
+  const setup = group('setup', () => i18next.t('layout:group.setup'), [L.integrations, L.webhooks, L.syncLog, ...admin], { collapsedByDefault: true, pinned: true })
   return [...assistant, ...WORK_GROUPS, setup]
+    .map(g => withItems(g, g.items.filter(i => pageAllowed(i.id, isOn))))
+    .filter(g => g.items.length > 0)
 }
 
 // The sidebar link to highlight for the current page -- every report page
@@ -149,7 +188,8 @@ export function sidebarActiveId(nav: NavItem): NavItem {
 // sidebar label.
 const TITLE_GROUPS: NavGroup[] = [
   group('reports', () => i18next.t('layout:group.reports'), REPORT_SECTIONS.flatMap(s => s.items), { qualifyTitles: true }),
-  ...navGroupsForRole('super_admin').filter(g => g.id !== 'insight'),
+  // Titles cover every page, whatever the shop's modules.
+  ...navGroupsForRole('super_admin', () => true).filter(g => g.id !== 'insight'),
 ]
 
 export function navTitle(nav: NavItem): string {
@@ -159,21 +199,6 @@ export function navTitle(nav: NavItem): string {
     if (found) return g.qualifyTitles ? i18next.t('layout:ui.qualifiedTitle', { group: g.label, page: found.label }) : found.label
   }
   return UNLISTED_TITLES[nav]?.() ?? nav
-}
-
-// "g then <letter>" jumps (see shortcuts/useGoToShortcuts). Kept to the
-// few pages used all day -- custom shortcuts should be rare.
-export const GO_TO_SHORTCUTS: Readonly<Record<string, NavItem>> = {
-  d: 'dashboard',
-  o: 'sales-orders',
-  c: 'customers',
-  p: 'products',
-  i: 'inventory',
-}
-
-export function shortcutFor(nav: NavItem): string | undefined {
-  const letter = Object.keys(GO_TO_SHORTCUTS).find(k => GO_TO_SHORTCUTS[k] === nav)
-  return letter ? `G ${letter.toUpperCase()}` : undefined
 }
 
 export function roleLabel(role: string | undefined): string {

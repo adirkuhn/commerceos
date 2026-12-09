@@ -169,7 +169,7 @@ func (r orderResolver) id(ctx context.Context, ref string) (string, error) {
 // must never read a different order than the one asked for.
 func (r orderResolver) idForNumber(ctx context.Context, number string) (string, error) {
 	number = strings.TrimPrefix(strings.TrimSpace(number), "#")
-	res, err := r.search.Execute(ctx, number)
+	res, err := r.search.Execute(ctx, number, 0)
 	if err != nil {
 		return "", err
 	}

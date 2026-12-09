@@ -1,0 +1,81 @@
+{
+  "title": "Richt je winkel in",
+  "intro": "Een paar dingen om in te stellen voordat CommerceOS voor je werkt. Elke stap vinkt zichzelf af zodra hij klaar is.",
+  "allDone": "Alles is ingericht.",
+  "progress": "{{done}} van {{total}} klaar",
+  "hide": "Verbergen",
+  "showOnToday": "Weer tonen op Vandaag",
+  "review": "Bekijken",
+  "setUp": "Instellen",
+  "chooseOther": "Andere kiezen",
+  "adminOnly": "Alleen eigenaren en beheerders richten de winkel in.",
+  "status": {
+    "done": "klaar",
+    "todo": "te doen",
+    "attention": "vraagt aandacht"
+  },
+  "errors": {
+    "load": "De inrichtingslijst kon niet worden geladen.",
+    "save": "Dat lukte niet. Probeer het opnieuw."
+  },
+  "banner": {
+    "text": "Je winkel heeft nog geen tijdzone, dus datums volgen UTC: een betaling laat op de avond kan op de verkeerde dag vallen."
+  },
+  "steps": {
+    "company": {
+      "title": "Bedrijfsgegevens",
+      "todo": "Je bedrijfsnaam en adres, zoals ze op documenten staan."
+    },
+    "timezone": {
+      "title": "Tijdzone",
+      "todo": "De dag die elke betaling, factuur en rapportage volgt.",
+      "use": "{{zone}} gebruiken"
+    },
+    "modules": {
+      "title": "Modules",
+      "todo": "Zet aan wat je winkel gebruikt, of houd de standaardset.",
+      "keep": "Zo laten"
+    },
+    "email": {
+      "title": "E-mailkoppeling",
+      "todo": "Je eigen mailserver, zodat facturen en offertes vanaf jouw adres gaan.",
+      "attention": "De koppeling kan niet verzenden. Controleer de instellingen."
+    },
+    "layout": {
+      "title": "Documentopmaak",
+      "todo": "Hoe offertes, orders en facturen eruitzien, met je logo."
+    },
+    "chart": {
+      "title": "Rekeningschema",
+      "todo": "De grootboekrekeningen van je boekhouding."
+    },
+    "periods": {
+      "title": "Btw en boekjaar",
+      "todo": "Hoe vaak je btw-aangifte doet en wanneer je boekjaar begint."
+    },
+    "bank": {
+      "title": "Bank",
+      "todo": "Een bankrekening met afschriften of een live koppeling."
+    },
+    "workflow": {
+      "title": "Factuurworkflow",
+      "todo": "Controleer de factuurnummering en betaaltermijnen."
+    }
+  },
+  "missing": {
+    "company": {
+      "legal_name": "Statutaire naam ontbreekt",
+      "address": "Adres onvolledig",
+      "vat_number": "Btw-nummer ontbreekt",
+      "kvk_number": "KVK-nummer ontbreekt"
+    },
+    "layout": {
+      "layout": "Nog geen opmaak",
+      "logo": "Nog geen logo"
+    },
+    "bank": {
+      "account": "Nog geen bankrekening",
+      "transactions": "Nog geen afschriften of koppeling"
+    }
+  }
+}

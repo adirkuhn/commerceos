@@ -11,6 +11,7 @@ import (
 	appinventory "github.com/adirkuhn/commerceos/application/inventory"
 	appoms "github.com/adirkuhn/commerceos/application/oms"
 	apppms "github.com/adirkuhn/commerceos/application/pms"
+	appsenders "github.com/adirkuhn/commerceos/application/senders"
 	apptax "github.com/adirkuhn/commerceos/application/tax"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/outbox"
@@ -141,6 +142,12 @@ type Handler struct {
 	listPickingQueue    listPackingQueueUC
 
 	origins salesOrderOriginLister
+	drafts  orderDraftsUC
+	// documents prints and sends order confirmations.
+	documents orderDocumentsUC
+	orderBulk orderBulkUC
+	layout    orderLayoutUC
+	sender    orderSenderUC
 }
 
 func NewHandler(
@@ -235,10 +242,10 @@ func NewCreateSalesOrderUseCase(db *gorm.DB, outboxRepo outbox.Repository) *appo
 	return appoms.NewCreateSalesOrderUseCase(db, repositories.NewSalesOrderRepo(db), appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), repositories.NewSalesOrderLineItemRepo(db),
 		repositories.NewSalesOrderLineItemStockMovementRepo(db), repositories.NewSKURepo(db),
 		appinventory.NewAllocateSaleStockUseCase(db, repositories.NewStockMovementRepo(db), repositories.NewBatchRepo(db), outboxRepo), outboxRepo).
-		WithNumbers(repositories.NewSalesOrderNumberRepo(db))
+		WithNumbers(repositories.NewSalesOrderNumberRepo(db)).WithDrafts(repositories.NewOrderDraftRepo(db))
 }
 
-func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string) {
+func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents orderDocumentsUC) {
 	salesOrderRepo := repositories.NewSalesOrderRepo(db)
 	lineItemRepo := repositories.NewSalesOrderLineItemRepo(db)
 	linkRepo := repositories.NewSalesOrderLineItemStockMovementRepo(db)
@@ -260,7 +267,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string) {
 	variantRepo := repositories.NewVariantRepo(db)
 	productRepo := repositories.NewProductRepo(db)
 	addLineItem := appoms.NewAddSalesOrderLineItemUseCase(db, salesOrderRepo, lineItemRepo, skuRepo,
-		appoms.NewShopLinePricer(repositories.NewTenantSettingsRepo(db), apptax.NewTaxRateResolver(repositories.NewTaxClassRepo(db), repositories.NewTaxRateRepo(db))), outboxRepo)
+		appoms.NewShopLinePricer(repositories.NewTenantSettingsRepo(db), apptax.NewTaxRateResolver(repositories.NewVATCodeRepo(db))), outboxRepo)
 	updateSalesOrder := NewUpdateSalesOrderUseCase(db)
 
 	packingSessionRepo := repositories.NewPackingSessionRepo(db)
@@ -324,6 +331,9 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string) {
 		appoms.NewListSalesOrderLineChangesUseCase(db, appoms.LineChangeSources{Packing: packScanRepo, Picking: pickScanRepo},
 			lineItemRepo, skuRepo, variantRepo, productRepo),
 	).WithOrigins(appintegrations.NewListSalesOrderOriginsUseCase(db, repositories.NewSalesOrderOriginRepo(db))).WithEditSalesOrder(appoms.NewEditSalesOrderUseCase(db, salesOrderRepo, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), lineItemRepo, linkRepo, skuRepo, allocateStock, recordMovement,
-		pickingSessionRepo, packingSessionRepo, outboxRepo))
+		pickingSessionRepo, packingSessionRepo, outboxRepo)).WithDrafts(appoms.NewOrderDraftsUseCase(db, repositories.NewOrderDraftRepo(db))).
+		WithDocuments(documents).
+		WithLayout(appoms.NewSetOrderLayoutUseCase(db, salesOrderRepo, outboxRepo)).
+		WithSender(appoms.NewSetOrderSenderUseCase(db, salesOrderRepo, outboxRepo, appsenders.NewChecker(repositories.NewSenderIdentityRepo(db))))
 	genoms.RegisterHandlers(rg, h)
 }

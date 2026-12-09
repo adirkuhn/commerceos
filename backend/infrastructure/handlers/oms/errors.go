@@ -8,8 +8,11 @@ import (
 	"github.com/gin-gonic/gin"
 
 	invDomain "github.com/adirkuhn/commerceos/domain/inventory"
+	"github.com/adirkuhn/commerceos/domain/layouts"
+	"github.com/adirkuhn/commerceos/domain/ledger"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
+	sendershandler "github.com/adirkuhn/commerceos/infrastructure/handlers/senders"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 )
 
@@ -17,13 +20,17 @@ func mapError(c *gin.Context, err error) error {
 	if err == nil {
 		return nil
 	}
+	if sendershandler.PickError(c, err) {
+		return err
+	}
 	switch {
-	case errors.Is(err, omsDomain.ErrSalesOrderNotFound), errors.Is(err, omsDomain.ErrSalesOrderLineItemNotFound),
+	case errors.Is(err, omsDomain.ErrSalesOrderNotFound), errors.Is(err, omsDomain.ErrDraftNotFound), errors.Is(err, omsDomain.ErrSalesOrderLineItemNotFound),
 		errors.Is(err, pmsDomain.ErrSKUNotFound), errors.Is(err, omsDomain.ErrPickingSessionNotFound),
 		errors.Is(err, omsDomain.ErrPickScanNotFound), errors.Is(err, omsDomain.ErrPackingSessionNotFound),
 		errors.Is(err, omsDomain.ErrPackScanNotFound):
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
-	case errors.Is(err, omsDomain.ErrEmptyLineItems), errors.Is(err, invDomain.ErrInsufficientStock),
+	case errors.Is(err, layouts.ErrNotFound), errors.Is(err, layouts.ErrWrongKind), errors.Is(err, omsDomain.ErrEmptyLineItems), errors.Is(err, omsDomain.ErrDraftContent), errors.Is(err, omsDomain.ErrDraftTooLarge), errors.Is(err, omsDomain.ErrFreeLineNeedsName), errors.Is(err, omsDomain.ErrLineNeedsSKU),
+		errors.Is(err, ledger.ErrNotRevenue), errors.Is(err, invDomain.ErrInsufficientStock),
 		errors.Is(err, invDomain.ErrInvalidQuantity), errors.Is(err, omsDomain.ErrLineItemNotOnOrder),
 		errors.Is(err, omsDomain.ErrOrderNotStockReducing),
 		errors.Is(err, omsDomain.ErrPickingSessionNotActive), errors.Is(err, omsDomain.ErrOrderAlreadyFulfilled),

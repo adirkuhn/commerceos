@@ -103,7 +103,8 @@ func (h *Handler) CreateSalesOrder(c *gin.Context) {
 		Number: strOrEmpty(req.Number), OrderKey: strOrEmpty(req.OrderKey), Status: status,
 		WarehouseID: req.WarehouseId, CustomerID: req.CustomerId,
 		Billing: fromGenAddress(req.Billing), Shipping: fromGenAddress(req.Shipping), CustomerNote: strOrEmpty(req.CustomerNote),
-		CurrencyCode: req.CurrencyCode, DiscountTotalMinorUnits: int64OrZero(req.DiscountTotalMinorUnits),
+		CustomerReference: strOrEmpty(req.CustomerReference),
+		CurrencyCode:      req.CurrencyCode, DiscountTotalMinorUnits: int64OrZero(req.DiscountTotalMinorUnits),
 		ShippingTotalMinorUnits: int64OrZero(req.ShippingTotalMinorUnits), TaxTotalMinorUnits: int64OrZero(req.TaxTotalMinorUnits),
 		FeeLabel: strOrEmpty(req.FeeLabel), FeeTotalMinorUnits: int64OrZero(req.FeeTotalMinorUnits),
 		TotalMinorUnits: int64OrZero(req.TotalMinorUnits), PaymentMethod: strOrEmpty(req.PaymentMethod),
@@ -111,7 +112,7 @@ func (h *Handler) CreateSalesOrder(c *gin.Context) {
 		ShippingMethod:     strOrEmpty(req.ShippingMethod), ShippingMethodTitle: strOrEmpty(req.ShippingMethodTitle),
 		TransactionID: strOrEmpty(req.TransactionId),
 		DatePaid:      req.DatePaid, DateCompleted: req.DateCompleted,
-		OccurredAt: req.OccurredAt, LineItems: lineItems,
+		OccurredAt: req.OccurredAt, LineItems: lineItems, DraftID: uuidString(req.DraftId), LayoutID: uuidString(req.LayoutId),
 	})
 	if err := mapError(c, err); err != nil {
 		return
@@ -132,7 +133,8 @@ func fromGenCreateLineItems(in []genoms.CreateSalesOrderLineItem) []appoms.Creat
 	out := make([]appoms.CreateSalesOrderLineItemInput, len(in))
 	for i, li := range in {
 		out[i] = appoms.CreateSalesOrderLineItemInput{
-			SKUID: li.SkuId, Name: strOrEmpty(li.Name), SKUCode: strOrEmpty(li.SkuCode), Quantity: li.Quantity,
+			SKUID: strOrEmpty(li.SkuId), Name: strOrEmpty(li.Name), SKUCode: strOrEmpty(li.SkuCode), Quantity: li.Quantity,
+			FreeLine: li.FreeLine != nil && *li.FreeLine, VATCodeID: li.VatCodeId, LedgerAccountID: li.LedgerAccountId,
 			PriceMinorUnits: li.PriceMinorUnits, SubtotalMinorUnits: int64OrZero(li.SubtotalMinorUnits),
 			SubtotalTaxMinorUnits: int64OrZero(li.SubtotalTaxMinorUnits), TotalMinorUnits: int64OrZero(li.TotalMinorUnits),
 			TotalTaxMinorUnits: int64OrZero(li.TotalTaxMinorUnits), TotalIncludesTax: li.TotalIncludesTax != nil && *li.TotalIncludesTax,
@@ -319,7 +321,7 @@ func toGenSalesOrder(o omsDomain.SalesOrder, origin integrationsDomain.SalesOrde
 	return genoms.SalesOrder{
 		Id: o.ID, Source: genoms.SalesOrderSource(origin.Origin), ExternalOrderId: origin.ExternalOrderID, Number: &o.Number, OrderKey: &origin.ExternalKey,
 		Status: genoms.SalesOrderStatus(o.Status), WarehouseId: o.WarehouseID, CustomerId: o.CustomerID, QuoteId: o.QuoteID,
-		Billing: &billing, Shipping: &shipping, CustomerNote: &o.CustomerNote, CurrencyCode: o.CurrencyCode,
+		Billing: &billing, Shipping: &shipping, CustomerNote: &o.CustomerNote, CustomerReference: &o.CustomerReference, LayoutId: o.LayoutID, SenderIdentityId: o.SenderIdentityID, CurrencyCode: o.CurrencyCode,
 		DiscountTotalMinorUnits: &o.DiscountTotalMinorUnits, ShippingTotalMinorUnits: &o.ShippingTotalMinorUnits,
 		FeeLabel: &o.FeeLabel, FeeTotalMinorUnits: &o.FeeTotalMinorUnits,
 		TaxTotalMinorUnits: &o.TaxTotalMinorUnits, TotalMinorUnits: o.TotalMinorUnits,
@@ -341,7 +343,7 @@ func toGenSalesOrderLineItem(li omsDomain.SalesOrderLineItem) genoms.SalesOrderL
 	}
 	exclTax, inclTax := li.TotalExclTax(), li.TotalInclTax()
 	return genoms.SalesOrderLineItem{
-		Id: li.ID, SkuId: li.SKUID, Name: &li.Name, SkuCode: &li.SKUCode, Barcode: &li.Barcode, Quantity: li.Quantity,
+		Id: li.ID, SkuId: li.SKUID, FreeLine: &li.FreeLine, VatCodeId: li.VATCodeID, LedgerAccountId: li.LedgerAccountID, Name: &li.Name, SkuCode: &li.SKUCode, Barcode: &li.Barcode, Quantity: li.Quantity,
 		StockStatus:     &stockStatus,
 		PriceMinorUnits: &li.PriceMinorUnits, SubtotalMinorUnits: &li.SubtotalMinorUnits,
 		SubtotalTaxMinorUnits: &li.SubtotalTaxMinorUnits, TotalMinorUnits: &li.TotalMinorUnits,
@@ -407,4 +409,12 @@ func (h *Handler) ListSalesOrderLineChanges(c *gin.Context, id genoms.Id) {
 		}
 	}
 	c.JSON(http.StatusOK, genoms.SalesOrderLineChangeListResponse{Data: &genoms.SalesOrderLineChangeList{Changes: out}})
+}
+
+func uuidString(id *openapi_types.UUID) *string {
+	if id == nil {
+		return nil
+	}
+	s := id.String()
+	return &s
 }

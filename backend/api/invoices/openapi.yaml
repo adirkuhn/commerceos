@@ -1,0 +1,1263 @@
+openapi: 3.0.3
+info:
+  title: CommerceOS Sales Invoices API
+  version: "1.0"
+  description: >
+    Admin-only (JWT). Sales invoices: a draft is edited freely, issued once
+    (numbered per year as 2026-0001, dated, due after its payment term,
+    billing details frozen), then fixed. Needs the Invoices module, else
+    404 MODULE_OFF. Amounts are minor units; quantities are thousandths
+    (1500 is 1.5).
+servers:
+  - url: /api/v1
+
+paths:
+  /invoices:
+    get:
+      operationId: listInvoices
+      summary: A page of the shop's invoices, newest first
+      description: Drafts first, then by issue date and number, newest first. meta.total counts every match.
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/InvoiceStatus' } }
+        - name: state
+          in: query
+          description: Issued invoices (not credit notes) in this payment state today.
+          schema: { $ref: '#/components/schemas/PaymentState' }
+        - { name: q, in: query, description: Matches the number, the billed name or the reference., schema: { type: string } }
+        - { name: customer_id, in: query, schema: { type: string } }
+        - { name: recurring_invoice_id, in: query, description: The invoices a recurring invoice made., schema: { type: string } }
+        - { name: sales_order_id, in: query, description: The order's invoice, if any (zero or one result)., schema: { type: string } }
+        - { name: external, in: query, description: Only invoices recorded from elsewhere (true) or only the shop's own (false)., schema: { type: boolean } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceListResponse' }
+    post:
+      operationId: createInvoice
+      summary: Start a draft invoice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DraftInput' }
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/bulk/send:
+    post:
+      operationId: bulkSendInvoices
+      summary: Email the selected invoices to the addresses they are billed to
+      description: >
+        Each goes with its workflow's email (and its UBL file with attach_ubl). External invoices are not sent from here (INVOICE_EXTERNAL_NOT_HERE), one without an address is INVOICE_BULK_NO_EMAIL, and a draft is INVOICE_NOT_ISSUED unless issue_drafts issues it first. Each invoice is handled on its own; one that cannot be is
+        reported with its error code and the rest go on. At most 200
+        invoices (422 INVOICE_BULK_TOO_MANY); none is 422 INVOICE_BULK_EMPTY.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvoiceBulkInput' }
+      responses:
+        '200':
+          description: what was done with each invoice, in the order given
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceBulkResponse' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/bulk/mark-sent:
+    post:
+      operationId: bulkMarkInvoicesSent
+      summary: Record the selected invoices as sent by the shop itself
+      description: >
+        A draft is INVOICE_NOT_ISSUED unless issue_drafts issues it first. Each invoice is handled on its own; one that cannot be is
+        reported with its error code and the rest go on. At most 200
+        invoices (422 INVOICE_BULK_TOO_MANY); none is 422 INVOICE_BULK_EMPTY.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvoiceBulkInput' }
+      responses:
+        '200':
+          description: what was done with each invoice, in the order given
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceBulkResponse' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/bulk/pay:
+    post:
+      operationId: bulkPayInvoices
+      summary: Record the selected invoices as paid in full today
+      description: >
+        What is left to pay on each issued invoice is recorded as received today; a draft is INVOICE_NOT_ISSUED, a paid invoice or a credit note INVOICE_NOTHING_TO_PAY. Each invoice is handled on its own; one that cannot be is
+        reported with its error code and the rest go on. At most 200
+        invoices (422 INVOICE_BULK_TOO_MANY); none is 422 INVOICE_BULK_EMPTY.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvoiceBulkInput' }
+      responses:
+        '200':
+          description: what was done with each invoice, in the order given
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceBulkResponse' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/bulk/delete:
+    post:
+      operationId: bulkDeleteInvoices
+      summary: Delete the selected drafts
+      description: >
+        Issued invoices are kept (INVOICE_NOT_DRAFT). Each invoice is handled on its own; one that cannot be is
+        reported with its error code and the rest go on. At most 200
+        invoices (422 INVOICE_BULK_TOO_MANY); none is 422 INVOICE_BULK_EMPTY.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvoiceBulkInput' }
+      responses:
+        '200':
+          description: what was done with each invoice, in the order given
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceBulkResponse' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/bulk/pdf:
+    post:
+      operationId: bulkInvoicePdfs
+      summary: The selected invoices' PDFs in one zip file
+      description: >
+        Each PDF is named as it is on its own. Invoices that could not be
+        printed are left out and named, comma-separated, in the
+        X-Invoices-Left-Out header; 422 INVOICE_BULK_NO_PDF when none could
+        be. At most 200 invoices.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvoiceBulkInput' }
+      responses:
+        '200':
+          description: the zip file; Content-Disposition names it.
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/payment-preview:
+    post:
+      operationId: previewInvoicePayment
+      summary: The payment text an invoice being made would carry, before it is saved
+      description: >-
+        The draft as typed (as for createInvoice), not saved: its workflow's
+        payment text in its language, filled in with the due date and the
+        number its series gives next (provisional) and that number's
+        payment reference.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DraftInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoicePaymentResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/from-order:
+    post:
+      operationId: invoiceSalesOrder
+      summary: Make a draft invoice from a sales order (once per order)
+      description: >
+        Takes the order's customer (or its billing address), a line per
+        order line excluding VAT at the nearest sales VAT code, and lines
+        for shipping and the fee. 409 INVOICE_ORDER_ALREADY_INVOICED when
+        the order has an invoice.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sales_order_id]
+              properties:
+                sales_order_id: { type: string }
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getInvoice
+      summary: One invoice with its lines and totals
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: updateInvoice
+      summary: Save a draft as a whole (fields and lines)
+      description: 409 INVOICE_NOT_DRAFT once issued.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DraftInputReplace' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteInvoice
+      summary: Delete a draft
+      description: 409 INVOICE_NOT_DRAFT once issued.
+      responses:
+        '200': { description: ok }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/issue:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: issueInvoice
+      summary: Issue a complete draft
+      description: >
+        422 INVOICE_NO_LINES, INVOICE_BILL_TO_MISSING,
+        INVOICE_LINE_VAT_MISSING or INVOICE_LINE_DESCRIPTION_MISSING when
+        the draft is incomplete; 409 INVOICE_NOT_DRAFT once issued.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /recurring-invoices:
+    get:
+      operationId: listRecurringInvoices
+      summary: The shop's recurring invoices, newest first
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecurringInvoiceListResponse' }
+    post:
+      operationId: createRecurringInvoice
+      summary: Set up a recurring invoice
+      description: >
+        It makes real, issued invoices on its dates -- never drafts -- and,
+        with auto_send, emails them. 422 RECURRING_INVOICE_START_TOMORROW
+        for a start date before tomorrow, RECURRING_INVOICE_SEND_NEEDS_EMAIL
+        for auto_send to a customer without an email address.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecurringInvoiceInput' }
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecurringInvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /recurring-invoices/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getRecurringInvoice
+      summary: One recurring invoice
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecurringInvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: updateRecurringInvoice
+      summary: Change a recurring invoice; a new start date starts the schedule again from it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecurringInvoiceInputReplace' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecurringInvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteRecurringInvoice
+      summary: Stop a recurring invoice for good; the invoices it made stay
+      responses:
+        '204': { description: deleted }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /recurring-invoices/{id}/active:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: setRecurringInvoiceActive
+      summary: Pause (false) or resume (true); resuming skips what fell due while paused
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [active]
+              properties:
+                active: { type: boolean }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecurringInvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /invoices/external:
+    post:
+      operationId: recordExternalInvoice
+      summary: Record an invoice made elsewhere
+      description: >
+        An invoice made outside the shop (old software, a marketplace, on
+        paper), recorded so it is paid and chased like the shop's own. It is
+        issued at once with the number it was given; it is not printed, sent
+        or credited here. The original (PDF, PNG or JPEG, at most 10 MB) is
+        optional.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/ExternalInvoiceForm' }
+      responses:
+        '201':
+          description: recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/external:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: updateExternalInvoice
+      summary: Change an external invoice, until a payment is recorded
+      description: A new file replaces the original; drop_file removes it.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/ExternalInvoiceForm' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteExternalInvoice
+      summary: Delete an external invoice and its original, until a payment is recorded
+      responses:
+        '204': { description: deleted }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/original:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getExternalInvoiceOriginal
+      summary: An external invoice's original file
+      responses:
+        '200':
+          description: The file as uploaded; Content-Disposition names it.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/pdf:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getInvoicePdf
+      summary: The invoice or credit note as a PDF, in its layout and language
+      description: A draft prints with its draft mark and no number.
+      responses:
+        '200':
+          description: The PDF; Content-Disposition names the file.
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/payment:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getInvoicePayment
+      summary: How the invoice asks to be paid, as printed under it
+      description: >-
+        Its workflow's payment text in the invoice's language, filled in.
+        A draft shows the due date it would get if issued on its date (or
+        today) and the number and reference its series gives next
+        (provisional); a credit note asks for nothing (empty text). Not
+        for external invoices.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoicePaymentResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/layout:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: setInvoiceLayout
+      summary: Pick the layout an invoice prints in, also once issued (it changes only its look)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [layout_id]
+              properties:
+                layout_id: { type: string, format: uuid, nullable: true, description: null for the default invoice layout. }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/exchange-rate:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: setInvoiceExchangeRate
+      summary: Type in the exchange rate a draft in another currency is issued at
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [exchange_rate]
+              properties:
+                exchange_rate:
+                  type: string
+                  nullable: true
+                  description: 1 unit of the shop's currency in the invoice's currency, such as "1.0876"; null takes the rate of the issue date.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/sender-identity:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: setInvoiceSenderIdentity
+      summary: Pick the sender identity a draft goes out as; issuing fixes it
+      description: >-
+        null follows its workflow's (a credit note's: the invoice it credits). 409 SENDER_IDENTITY_FIXED once
+        issued; 422 SENDER_IDENTITY_NOT_FOUND or SENDER_IDENTITY_ARCHIVED.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sender_identity_id]
+              properties:
+                sender_identity_id: { type: string, format: uuid, nullable: true }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/send:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: sendInvoice
+      summary: Send an issued invoice or credit note, now or later, or mark it as sent
+      description: >
+        method email emails the PDF (and, with attach_ubl, its UBL file) to
+        each address, as the shop, through its own email connection, else
+        the platform's; with scheduled_for it waits until then. The subject
+        and body may name the workflow's placeholders, filled in when the
+        email goes out. method manual records that the shop sent it itself.
+        409 INVOICE_NOT_ISSUED for a draft, 422 for an external invoice or a
+        refused request (INVOICE_SEND_*), 502 when the mail server refuses.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvoiceSendInput' }
+      responses:
+        '201':
+          description: sent, planned or marked
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceSendResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/sends:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: listInvoiceSends
+      summary: How the invoice was (or will be) sent, oldest first
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceSendListResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/sends/{sendId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: sendId, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: cancelInvoiceSend
+      summary: Cancel a planned email before it goes out
+      description: 409 INVOICE_SEND_NOT_WAITING once it was sent or cancelled.
+      responses:
+        '200':
+          description: cancelled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceSendResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/email:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getInvoiceEmail
+      summary: The email the invoice is sent with unless changed
+      description: >
+        The billing address, and the workflow's subject and message in the
+        invoice's language with placeholders, plus what each placeholder
+        stands for on this invoice (for a preview). 409 INVOICE_NOT_ISSUED
+        for a draft.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceEmailResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/ubl:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getInvoiceUbl
+      summary: The issued invoice or credit note as a UBL file (Peppol BIS Billing 3.0), its PDF inside
+      responses:
+        '200':
+          description: The UBL file; Content-Disposition names it.
+          content:
+            application/xml:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/reminders:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: listInvoiceReminders
+      summary: The payment reminders sent for the invoice, oldest first
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReminderListResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: sendInvoiceReminder
+      summary: Email a payment reminder for an overdue invoice now, with its PDF
+      description: >
+        Sent by hand, whether or not its workflow reminds by itself: the
+        workflow's reminder text in the invoice's language, to the
+        customer's reminder address, else the invoice's billing address.
+        409 INVOICE_NOT_OVERDUE unless past its due date with money owed,
+        409 INVOICE_EXTERNAL_NOT_HERE for an external invoice; 422
+        INVOICE_NO_REMINDER_EMAIL when there is no address, DOCUMENT_NO_EMAIL
+        without an email connection; 502 when the mail server refuses it.
+      responses:
+        '201':
+          description: sent
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReminderResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/payments:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: recordInvoicePayment
+      summary: Record a payment received (or, negative, paid back)
+      description: >
+        409 INVOICE_NOT_ISSUED on a draft, INVOICE_PAYMENT_ON_CREDIT_NOTE on a
+        credit note (refunds go on the credited invoice); 422
+        INVOICE_PAYMENT_ZERO or INVOICE_PAYMENT_IN_FUTURE.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentInput' }
+      responses:
+        '201':
+          description: the invoice with the payment
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/payments/{payment_id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: payment_id, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: deleteInvoicePayment
+      summary: Remove a payment recorded by mistake
+      responses:
+        '200':
+          description: the invoice without the payment
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/credit-note:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: creditInvoice
+      summary: Draft a credit note for an issued invoice
+      description: >
+        The draft has the invoice's customer, billing details and lines
+        negated; edit it down to credit part. Issuing takes the next number
+        of the same series. 409 INVOICE_NOT_ISSUED,
+        INVOICE_CREDIT_OF_CREDIT_NOTE or INVOICE_NOTHING_TO_CREDIT. Issuing
+        the credit note gives 422 INVOICE_CREDIT_NOT_NEGATIVE or
+        INVOICE_CREDIT_EXCEEDS_INVOICE.
+      responses:
+        '201':
+          description: the credit note draft
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+components:
+  responses:
+    Error:
+      description: error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    InvoiceBulkInput:
+      type: object
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          items: { type: string }
+        attach_ubl: { type: boolean, description: "send only: attach each invoice's UBL file" }
+        issue_drafts: { type: boolean, description: "send and mark-sent: issue the drafts among them first" }
+        idempotency_key: { type: string, minLength: 1, maxLength: 100, description: "send and mark-sent: one bulk run sends each document once; a repeat with the same key reports the documents already handled as done." }
+    InvoiceBulkOutcome:
+      type: object
+      required: [id, ok]
+      properties:
+        id: { type: string }
+        ok: { type: boolean }
+        error_code: { type: string, description: why the invoice was not handled }
+    InvoiceBulkResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/InvoiceBulkOutcome' }
+    InvoiceStatus:
+      type: string
+      enum: [draft, issued]
+
+    PaymentState:
+      type: string
+      enum: [open, overdue, paid, refund_due]
+
+    PaymentInput:
+      type: object
+      required: [paid_on, amount_minor]
+      properties:
+        paid_on: { type: string, format: date, description: Not after today. }
+        amount_minor: { type: integer, format: int64, description: Not zero; negative when paid back. }
+        note: { type: string, maxLength: 500 }
+
+    Payment:
+      type: object
+      required: [id, paid_on, amount_minor, note, bank_transaction_id, bank_link, created_at]
+      properties:
+        id: { type: string }
+        paid_on: { type: string, format: date }
+        amount_minor: { type: integer, format: int64 }
+        note: { type: string }
+        bank_transaction_id: { type: string, nullable: true, description: the bank transaction it was matched from; null when typed in }
+        bank_link: { type: string, enum: ['', manual, auto, rule], description: how it was matched from the bank }
+        created_at: { type: string, format: date-time }
+
+    CreditNoteRef:
+      type: object
+      required: [id, number, issue_date, gross_minor]
+      properties:
+        id: { type: string }
+        number: { type: string }
+        issue_date: { type: string, format: date }
+        gross_minor: { type: integer, format: int64, description: Below zero. }
+
+    Settlement:
+      type: object
+      description: What is left to pay. Null for drafts and credit notes.
+      required: [credited_minor, paid_minor, balance_minor, state]
+      properties:
+        credited_minor: { type: integer, format: int64, description: Issued credit notes (zero or below). }
+        paid_minor: { type: integer, format: int64, description: Received less paid back. }
+        balance_minor: { type: integer, format: int64, description: Still owed; below zero when owed back. }
+        state: { $ref: '#/components/schemas/PaymentState' }
+
+    InvoiceLanguage:
+      type: string
+      enum: [en, nl, pt-BR]
+
+    BillTo:
+      type: object
+      required: [name, attention, address_1, address_2, postcode, city, country, email, vat_number]
+      properties:
+        name: { type: string, maxLength: 200 }
+        attention: { type: string, maxLength: 200 }
+        address_1: { type: string, maxLength: 200 }
+        address_2: { type: string, maxLength: 200 }
+        postcode: { type: string, maxLength: 20 }
+        city: { type: string, maxLength: 100 }
+        country: { type: string, maxLength: 2 }
+        email: { type: string, maxLength: 254 }
+        vat_number: { type: string, maxLength: 30 }
+
+    LineInput:
+      type: object
+      required: [description, quantity_milli, unit_price_minor]
+      properties:
+        description: { type: string, maxLength: 1000 }
+        quantity_milli: { type: integer, format: int64, description: 'Thousandths: 1500 is 1.5. Not zero; negative for something given back.' }
+        unit_price_minor: { type: integer, format: int64, description: Including VAT when the invoice's prices do. }
+        vat_code_id: { type: string, nullable: true, description: 'One of the shop''s sales VAT codes; needed to issue.' }
+        product_id: { type: string, nullable: true }
+        sku_id: { type: string, nullable: true }
+        ledger_account_id: { type: string, nullable: true, description: "The line's category: one of the shop's revenue accounts (null: the sales account). 422 LINE_CATEGORY_NOT_REVENUE otherwise." }
+
+    DraftInput:
+      type: object
+      description: >
+        A draft as a whole. Left-out fields take the customer's defaults
+        (billing details, payment term, language), then the shop's (term 14
+        days, shop language and currency). bill_to, when sent, is used as is.
+      properties:
+        customer_id: { type: string, nullable: true }
+        bill_to: { allOf: [{ $ref: '#/components/schemas/BillTo' }], nullable: true }
+        reference: { type: string, maxLength: 200, nullable: true }
+        currency: { type: string, minLength: 3, maxLength: 3, nullable: true }
+        prices_include_tax: { type: boolean, nullable: true }
+        language: { allOf: [{ $ref: '#/components/schemas/InvoiceLanguage' }], nullable: true }
+        issue_date: { type: string, format: date, nullable: true, description: Empty issues on the day. }
+        payment_term_days: { type: integer, minimum: 0, maximum: 365, nullable: true }
+        workflow_id:
+          type: string
+          nullable: true
+          description: The invoice workflow it follows; null takes the customer's, then the shop's default.
+        notes: { type: string, maxLength: 5000, nullable: true }
+        layout_id: { type: string, format: uuid, nullable: true, description: The layout it prints in; null for the shop's default. }
+        lines:
+          nullable: true
+          type: array
+          maxItems: 500
+          items: { $ref: '#/components/schemas/LineInput' }
+
+    DraftInputReplace:
+      description: The whole record for a PUT; every property is sent, null where empty.
+      allOf:
+        - $ref: '#/components/schemas/DraftInput'
+        - type: object
+          required: [customer_id, bill_to, reference, currency, prices_include_tax, language, issue_date, payment_term_days, workflow_id, notes, layout_id, lines]
+
+    ExternalInvoiceInput:
+      type: object
+      required: [number, date]
+      description: >
+        An invoice made elsewhere. Who is billed, the lines and the other
+        fields work as on a draft (DraftInput); its number and dates are the
+        ones it was given. Without a due date it is due after the customer's
+        (or the shop's) payment term.
+      properties:
+        number: { type: string, minLength: 1, maxLength: 50, description: Unique among the shop's external invoices. }
+        date: { type: string, format: date }
+        due_date: { type: string, format: date, nullable: true }
+        customer_id: { type: string, nullable: true }
+        bill_to: { $ref: '#/components/schemas/BillTo' }
+        reference: { type: string, maxLength: 200 }
+        currency: { type: string, minLength: 3, maxLength: 3 }
+        prices_include_tax: { type: boolean }
+        language: { $ref: '#/components/schemas/InvoiceLanguage' }
+        notes: { type: string, maxLength: 5000 }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items: { $ref: '#/components/schemas/LineInput' }
+
+    ExternalInvoiceForm:
+      type: object
+      required: [invoice]
+      properties:
+        invoice: { type: string, description: The ExternalInvoiceInput as JSON. }
+        file: { type: string, format: binary, description: The original (PDF, PNG or JPEG, at most 10 MB). }
+        drop_file: { type: boolean, description: On a change, remove the original. }
+
+    Line:
+      type: object
+      required: [id, description, quantity_milli, unit_price_minor, vat_code_id, vat_rate_basis_points, product_id, sku_id, ledger_account_id, amount_minor]
+      properties:
+        id: { type: string }
+        description: { type: string }
+        quantity_milli: { type: integer, format: int64 }
+        unit_price_minor: { type: integer, format: int64 }
+        vat_code_id: { type: string, nullable: true }
+        vat_rate_basis_points: { type: integer, description: The VAT code's rate as kept on the invoice. }
+        product_id: { type: string, nullable: true }
+        sku_id: { type: string, nullable: true }
+        ledger_account_id: { type: string, nullable: true, description: "The line's category: one of the shop's revenue accounts (null: the sales account). 422 LINE_CATEGORY_NOT_REVENUE otherwise." }
+        amount_minor: { type: integer, format: int64, description: Quantity x unit price, rounded. }
+
+    RateTotal:
+      type: object
+      required: [rate_basis_points, net_minor, vat_minor]
+      properties:
+        rate_basis_points: { type: integer }
+        net_minor: { type: integer, format: int64 }
+        vat_minor: { type: integer, format: int64 }
+
+    Totals:
+      type: object
+      required: [net_minor, vat_minor, gross_minor, by_rate]
+      properties:
+        net_minor: { type: integer, format: int64 }
+        vat_minor: { type: integer, format: int64 }
+        gross_minor: { type: integer, format: int64 }
+        by_rate:
+          type: array
+          items: { $ref: '#/components/schemas/RateTotal' }
+
+    Invoice:
+      type: object
+      required: [id, number, status, external, file_name, overdue, reminders_sent, sent_at, credits_invoice_id, credits_invoice_number, payments, credit_notes, settlement, customer_id, sales_order_id, bill_to, reference, currency, exchange_rate, gross_in_shop_currency, prices_include_tax, language, issue_date, due_date, payment_term_days, workflow_id, payment_reference, notes, layout_id, sender_identity_id, recurring_invoice_id, lines, totals, created_at, updated_at]
+      properties:
+        id: { type: string }
+        number: { type: string, description: Empty while a draft. }
+        status: { $ref: '#/components/schemas/InvoiceStatus' }
+        external: { type: boolean, description: Made elsewhere and recorded here; not printed, sent or credited here. }
+        file_name: { type: string, nullable: true, description: The name of an external invoice's original, if one is attached. }
+        overdue: { type: boolean, description: Issued, past its due date and not fully paid. }
+        reminders_sent: { type: integer, description: How many payment reminders were sent for it. }
+        sent_at: { type: string, format: date-time, nullable: true, description: When it last went to the customer (emailed or marked as sent). }
+        credits_invoice_id: { type: string, nullable: true, description: Set on a credit note. }
+        credits_invoice_number: { type: string, description: The credited invoice's number; empty unless a credit note. }
+        payments:
+          type: array
+          items: { $ref: '#/components/schemas/Payment' }
+        credit_notes:
+          type: array
+          description: Issued credit notes for this invoice.
+          items: { $ref: '#/components/schemas/CreditNoteRef' }
+        settlement:
+          allOf: [{ $ref: '#/components/schemas/Settlement' }]
+          nullable: true
+        customer_id: { type: string, nullable: true }
+        sales_order_id: { type: string, nullable: true }
+        bill_to: { $ref: '#/components/schemas/BillTo' }
+        reference: { type: string }
+        currency: { type: string }
+        exchange_rate:
+          type: string
+          nullable: true
+          description: >-
+            For an invoice in another currency than the shop's: what 1 unit of the shop's currency is worth in the
+            invoice's currency (up to 6 decimals). On a draft it is a rate typed in, or null to take the rate of the
+            issue date; issuing fixes it. null in the shop's own currency.
+        gross_in_shop_currency:
+          type: integer
+          format: int64
+          nullable: true
+          description: The gross total turned into the shop's currency at exchange_rate, in its minor units; null without a rate.
+        prices_include_tax: { type: boolean }
+        language: { $ref: '#/components/schemas/InvoiceLanguage' }
+        issue_date: { type: string, format: date, nullable: true }
+        due_date: { type: string, format: date, nullable: true }
+        payment_term_days: { type: integer }
+        workflow_id: { type: string, nullable: true, description: "The invoice workflow it follows; null is the shop's default." }
+        payment_reference: { type: string, description: "What to mention when paying: an RF reference (ISO 11649) made from the number, else the number; empty for a draft." }
+        notes: { type: string }
+        layout_id: { type: string, nullable: true }
+        sender_identity_id:
+          type: string
+          nullable: true
+          description: >-
+            The sender identity it goes out as. On a draft null follows its workflow's; once issued it is the one it went
+            out with, and null is the company profile.
+        recurring_invoice_id: { type: string, nullable: true, description: The recurring invoice that made it. }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/Line' }
+        totals: { $ref: '#/components/schemas/Totals' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    InvoiceResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/Invoice' }
+        error: { nullable: true }
+
+    InvoiceListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Invoice' }
+        meta:
+          type: object
+          required: [total, page, per_page]
+          properties:
+            total: { type: integer, description: 'Every match, not only this page.' }
+            page: { type: integer }
+            per_page: { type: integer }
+        error: { nullable: true }
+
+    RecurringLine:
+      type: object
+      required: [description, quantity_milli, unit_price_minor, vat_code_id]
+      properties:
+        description: { type: string, maxLength: 2000 }
+        quantity_milli: { type: integer, format: int64 }
+        unit_price_minor: { type: integer, format: int64 }
+        vat_code_id: { type: string }
+        ledger_account_id: { type: string, nullable: true, description: "The line's category: one of the shop's revenue accounts (null: the sales account). 422 LINE_CATEGORY_NOT_REVENUE otherwise." }
+
+    RecurringInvoiceInput:
+      type: object
+      required: [customer_id, every, unit, start_date, lines]
+      properties:
+        customer_id: { type: string }
+        reference: { type: string, maxLength: 200, nullable: true }
+        currency: { type: string, minLength: 3, maxLength: 3, description: null is the shop's., nullable: true }
+        prices_include_tax: { type: boolean, nullable: true }
+        language: { type: string, enum: ['', en, nl, pt-BR], description: Empty follows the customer, then the shop., nullable: true }
+        payment_term_days: { type: integer, minimum: 0, maximum: 365, nullable: true }
+        workflow_id: { type: string, nullable: true }
+        notes: { type: string, maxLength: 5000, nullable: true }
+        layout_id: { type: string, format: uuid, nullable: true }
+        every: { type: integer, minimum: 1, maximum: 52 }
+        unit: { type: string, enum: [week, month, quarter, year] }
+        start_date: { type: string, format: date, description: Tomorrow at the earliest. }
+        end_date: { type: string, format: date, nullable: true }
+        auto_send: { type: boolean, description: Email each invoice to the customer when it is made., nullable: true }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items: { $ref: '#/components/schemas/RecurringLine' }
+
+    RecurringInvoiceInputReplace:
+      description: The whole record for a PUT; every property is sent, null where empty.
+      allOf:
+        - $ref: '#/components/schemas/RecurringInvoiceInput'
+        - type: object
+          required: [customer_id, every, unit, start_date, lines, reference, currency, prices_include_tax, language, payment_term_days, workflow_id, notes, layout_id, end_date, auto_send]
+
+    RecurringInvoice:
+      type: object
+      required: [id, customer_id, customer_name, reference, currency, prices_include_tax, language, payment_term_days, workflow_id, notes, layout_id,
+        every, unit, start_date, next_date, end_date, auto_send, active, ended, lines, created_at, updated_at]
+      properties:
+        id: { type: string }
+        customer_id: { type: string }
+        customer_name: { type: string }
+        reference: { type: string }
+        currency: { type: string }
+        prices_include_tax: { type: boolean }
+        language: { type: string }
+        payment_term_days: { type: integer, nullable: true }
+        workflow_id: { type: string, nullable: true }
+        notes: { type: string }
+        layout_id: { type: string, nullable: true }
+        every: { type: integer }
+        unit: { type: string, enum: [week, month, quarter, year] }
+        start_date: { type: string, format: date }
+        next_date: { type: string, format: date, description: When the next invoice is made. }
+        end_date: { type: string, format: date, nullable: true }
+        auto_send: { type: boolean }
+        active: { type: boolean, description: false while paused. }
+        ended: { type: boolean, description: Past its end date; it makes no more. }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/RecurringLine' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    RecurringInvoiceResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/RecurringInvoice' }
+        error: { nullable: true }
+
+    RecurringInvoiceListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/RecurringInvoice' }
+        error: { nullable: true }
+
+    InvoicePayment:
+      type: object
+      required: [text, reference, provisional, workflow_id, workflow_name, language, template, editable]
+      properties:
+        text: { type: string }
+        reference: { type: string, description: What to mention when paying (an RF reference when the number allows one). }
+        provisional:
+          type: boolean
+          description: >-
+            A draft's number and reference are the ones its workflow's
+            series gives next; they are final when it is issued.
+        workflow_id:
+          type: string
+          nullable: true
+          description: null while the shop follows the standard workflow without having stored it.
+        workflow_name: { type: string }
+        language:
+          type: string
+          enum: [en, nl, pt-BR]
+          description: The document language the text is in.
+        template:
+          type: string
+          description: The workflow's text in that language as typed, values in braces.
+        editable:
+          type: boolean
+          description: >-
+            The invoice follows its workflow's text (a draft), so the text
+            can be changed in place (PUT
+            /invoice-workflows/{id}/payment-texts/{language}); an issued
+            invoice keeps its own.
+    InvoicePaymentResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/InvoicePayment' }
+        error: { nullable: true }
+
+    Reminder:
+      type: object
+      required: [id, number, sent_at, manual]
+      properties:
+        id: { type: string }
+        number: { type: integer, description: 1 for the first reminder. }
+        sent_at: { type: string, format: date-time }
+        manual: { type: boolean, description: Sent by hand, not by the workflow's schedule. }
+    ReminderResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/Reminder' }
+        error: { nullable: true }
+    ReminderListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Reminder' }
+        error: { nullable: true }
+
+    InvoiceSendInput:
+      type: object
+      required: [method]
+      properties:
+        method: { type: string, enum: [email, manual] }
+        recipients:
+          type: array
+          maxItems: 10
+          items: { type: string, maxLength: 320 }
+          description: For email, one or more plain addresses.
+        subject: { type: string, maxLength: 200 }
+        body: { type: string, maxLength: 10000, description: Plain text; blank lines start a new paragraph. }
+        attach_ubl: { type: boolean, description: Attach the invoice's UBL file too. }
+        scheduled_for: { type: string, format: date-time, nullable: true, description: Send the email then instead of now (within a year). }
+        idempotency_key: { type: string, minLength: 1, maxLength: 100, description: "One user action (a click, a bulk run) sends once: a repeat with the same key gets the first send back instead of a second email; the key used for something else is 409 INVOICE_SEND_KEY_REUSED. Printable characters without spaces." }
+    InvoiceSend:
+      type: object
+      required: [id, method, attach_ubl, scheduled_for, sent_at, failed_at, cancelled_at, waiting, state, created_at]
+      properties:
+        id: { type: string }
+        method: { type: string, enum: [email, manual] }
+        attach_ubl: { type: boolean }
+        scheduled_for: { type: string, format: date-time, nullable: true }
+        sent_at: { type: string, format: date-time, nullable: true }
+        cancelled_at: { type: string, format: date-time, nullable: true }
+        waiting: { type: boolean, description: A planned email nobody has taken, sent or cancelled yet. }
+        state:
+          type: string
+          enum: [planned, sending, unknown, sent, failed, cancelled]
+          description: "planned waits for its time; sending is going out now; unknown was taken for sending 15 minutes ago and never ended -- it may or may not have gone, and is never sent again by itself (check before sending again); failed did not go; sent; cancelled."
+        failed_at: { type: string, format: date-time, nullable: true, description: When the email could not go out. }
+        recipients:
+          type: array
+          items: { type: string }
+          description: Kept only while a planned email waits.
+        created_at: { type: string, format: date-time }
+    InvoiceSendResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/InvoiceSend' }
+        error: { nullable: true }
+    InvoiceSendListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/InvoiceSend' }
+        error: { nullable: true }
+    InvoiceEmail:
+      type: object
+      required: [to, subject, body, language, values, workflow_id, workflow_name]
+      properties:
+        to:
+          type: array
+          items: { type: string }
+        subject: { type: string }
+        body: { type: string }
+        language: { type: string }
+        values:
+          type: object
+          additionalProperties: { type: string }
+          description: What each placeholder stands for on this invoice.
+        workflow_id: { type: string, description: Empty for the standard workflow of a shop that stored none. }
+        workflow_name: { type: string }
+    InvoiceEmailResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/InvoiceEmail' }
+        error: { nullable: true }
+
+    ErrorResponse:
+      type: object
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }

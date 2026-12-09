@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -106,4 +107,20 @@ func TestCreateCustomer_shipToBillingCopiesBilling(t *testing.T) {
 	assert.True(t, c.ShipToBilling)
 	assert.Equal(t, "Bill 1", c.Shipping.Address1)
 	assert.Empty(t, c.Shipping.Email)
+}
+
+func TestCreateCustomer_keepsAnEarlierCreationDate(t *testing.T) {
+	uc := appcustomers.NewCreateCustomerUseCase(newMockGormDB(t), &stubCustomerRepo{}, &eventrecordtest.Outbox{})
+	made := time.Date(2019, 4, 2, 9, 30, 0, 0, time.UTC)
+
+	c, err := uc.Execute(context.Background(), appcustomers.CreateCustomerInput{CompanyName: "Example Shop B.V.", Type: customersDomain.TypeCompany, CreatedAt: &made})
+
+	require.NoError(t, err)
+	assert.Equal(t, made, c.DateCreated, "made elsewhere first (an import)")
+	assert.True(t, c.DateModified.After(made), "changed here now")
+
+	uc = appcustomers.NewCreateCustomerUseCase(newMockGormDB(t), &stubCustomerRepo{}, &eventrecordtest.Outbox{})
+	now, err := uc.Execute(context.Background(), appcustomers.CreateCustomerInput{CompanyName: "Example Bakery B.V.", Type: customersDomain.TypeCompany})
+	require.NoError(t, err)
+	assert.WithinDuration(t, time.Now(), now.DateCreated, time.Minute)
 }

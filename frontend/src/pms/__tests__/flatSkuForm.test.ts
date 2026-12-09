@@ -12,7 +12,7 @@ const filled: FlatSkuForm = {
   skuCode: 'A-1', barcode: '', price: '19.99', salePrice: '', saleEndDate: '', currency: 'EUR',
   weightGrams: '250', lengthMM: '', widthMM: 'x', heightMM: '3',
   unitType: 'box', portionedFromSKUID: 'pool-1', caseOfSKUID: 'unit-1', unitsPerCase: '12',
-  scaleCode: '', pricingMode: 'fixed', pricePerKilo: '9.99', taxClassId: 'tc-1',
+  scaleCode: '', pricingMode: 'fixed', pricePerKilo: '9.99', vatCodeId: 'tc-1',
 }
 
 describe('flatSkuFormFromSKU', () => {
@@ -21,7 +21,7 @@ describe('flatSkuFormFromSKU', () => {
       skuCode: 'A-1', barcode: '', price: '19.99', salePrice: '', saleEndDate: '', currency: 'EUR', skuStatus: 'active',
       isVirtual: false, weightGrams: '', lengthMM: '', widthMM: '', heightMM: '',
       caseOfSKUID: null, caseOfSKULabel: '', unitsPerCase: '', unitType: 'unit', portionedFromSKUID: null, portionedFromLabel: '',
-      scaleCode: '', pricingMode: 'fixed', pricePerKilo: '', taxClassId: null,
+      scaleCode: '', pricingMode: 'fixed', pricePerKilo: '', vatCodeId: null,
     })
   })
 
@@ -36,11 +36,11 @@ describe('flatSkuFormFromSKU', () => {
     const f = flatSkuFormFromSKU({
       ...sku, barcode: '123', sale_price_minor_units: 1500, sale_end_date: '2026-12-31', weight_grams: 0, length_mm: 10,
       case_of_sku_id: 'u', units_per_case: 6, unit_type: 'kilo', scale_code: '2900633', pricing_mode: 'per_weight',
-      price_per_kilo_minor_units: 2999, tax_class_id: 'tc',
+      price_per_kilo_minor_units: 2999, vat_code_id: 'tc',
     })
     expect(f).toMatchObject({
       barcode: '123', salePrice: '15.00', saleEndDate: '2026-12-31', weightGrams: '0', lengthMM: '10',
-      caseOfSKUID: 'u', unitsPerCase: '6', unitType: 'kilo', scaleCode: '2900633', pricingMode: 'per_weight', pricePerKilo: '29.99', taxClassId: 'tc',
+      caseOfSKUID: 'u', unitsPerCase: '6', unitType: 'kilo', scaleCode: '2900633', pricingMode: 'per_weight', pricePerKilo: '29.99', vatCodeId: 'tc',
     })
   })
 })
@@ -50,7 +50,7 @@ describe('flat SKU payloads', () => {
     expect(flatSkuBasePayload(filled)).toEqual({
       sku_code: 'A-1', barcode: undefined, price_minor_units: 1999, sale_price_minor_units: null, sale_end_date: null,
       currency_code: 'EUR', is_virtual: false, weight_grams: 250, length_mm: undefined, width_mm: undefined, height_mm: 3,
-      scale_code: null, pricing_mode: 'fixed', price_per_kilo_minor_units: null, tax_class_id: 'tc-1', status: 'active',
+      scale_code: null, pricing_mode: 'fixed', price_per_kilo_minor_units: null, vat_code_id: 'tc-1', status: 'active',
     })
   })
 

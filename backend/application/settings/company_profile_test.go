@@ -61,13 +61,13 @@ func (s *stubEnqueuer) Enqueue(_ context.Context, subject, eventID string, paylo
 func companyCtx() context.Context { return tenant.WithTenantID(context.Background(), "tenant-1") }
 
 func TestGetCompanyProfile_returnsSavedProfile(t *testing.T) {
-	repo := &stubCompanyRepo{got: &settingsDomain.CompanyProfile{TenantID: "tenant-1", LegalName: "Cantinho B.V."}}
+	repo := &stubCompanyRepo{got: &settingsDomain.CompanyProfile{TenantID: "tenant-1", LegalName: "Example Shop B.V."}}
 	uc := appsettings.NewGetCompanyProfileUseCase(newMockGormDB(t), repo)
 
 	p, err := uc.Execute(companyCtx())
 
 	require.NoError(t, err)
-	assert.Equal(t, "Cantinho B.V.", p.LegalName)
+	assert.Equal(t, "Example Shop B.V.", p.LegalName)
 }
 
 func TestGetCompanyProfile_emptyProfileCarriesTenant(t *testing.T) {
@@ -93,10 +93,10 @@ func TestUpdateCompanyProfile_savesAndEnqueuesEvent(t *testing.T) {
 	outbox := &stubEnqueuer{}
 	uc := appsettings.NewUpdateCompanyProfileUseCase(newMockGormDB(t), repo, outbox)
 
-	p, err := uc.Execute(companyCtx(), settingsDomain.CompanyProfileInput{LegalName: " Cantinho B.V. ", VATNumber: "nl123456789b01"})
+	p, err := uc.Execute(companyCtx(), settingsDomain.CompanyProfileInput{LegalName: " Example Shop B.V. ", VATNumber: "nl123456789b01"})
 
 	require.NoError(t, err)
-	assert.Equal(t, "Cantinho B.V.", p.LegalName)
+	assert.Equal(t, "Example Shop B.V.", p.LegalName)
 	require.Len(t, repo.upserted, 1)
 	assert.Equal(t, "tenant-1", repo.upserted[0].TenantID)
 	assert.Equal(t, "NL123456789B01", repo.upserted[0].VATNumber)
@@ -129,7 +129,7 @@ func TestUpdateCompanyProfile_propagatesRepoError(t *testing.T) {
 	outbox := &stubEnqueuer{}
 	uc := appsettings.NewUpdateCompanyProfileUseCase(newMockGormDB(t), &stubCompanyRepo{upsertErr: errBoom}, outbox)
 
-	_, err := uc.Execute(companyCtx(), settingsDomain.CompanyProfileInput{LegalName: "Cantinho B.V."})
+	_, err := uc.Execute(companyCtx(), settingsDomain.CompanyProfileInput{LegalName: "Example Shop B.V."})
 
 	assert.True(t, errors.Is(err, errBoom))
 	assert.Empty(t, outbox.rows)
@@ -138,7 +138,7 @@ func TestUpdateCompanyProfile_propagatesRepoError(t *testing.T) {
 func TestUpdateCompanyProfile_propagatesOutboxError(t *testing.T) {
 	uc := appsettings.NewUpdateCompanyProfileUseCase(newMockGormDB(t), &stubCompanyRepo{}, &stubEnqueuer{err: errBoom})
 
-	_, err := uc.Execute(companyCtx(), settingsDomain.CompanyProfileInput{LegalName: "Cantinho B.V."})
+	_, err := uc.Execute(companyCtx(), settingsDomain.CompanyProfileInput{LegalName: "Example Shop B.V."})
 
 	assert.True(t, errors.Is(err, errBoom))
 }

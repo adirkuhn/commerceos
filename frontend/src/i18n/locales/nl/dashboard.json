@@ -101,5 +101,73 @@
       "this_week": "Deze week nog geen verkopen.",
       "this_month": "Deze maand nog geen verkopen."
     }
+  },
+  "finance": {
+    "title": "Geld",
+    "unavailable": "Dit cijfer kon nu niet worden berekend.",
+    "noChart": "Stel het rekeningschema in om hier het geld van de winkel te zien: kas en bank, wat klanten nog moeten betalen, de btw-aangifte en het resultaat van dit jaar.",
+    "noChartLink": "Rekeningschema instellen",
+    "cash": {
+      "title": "Kas en bank",
+      "link": "Bankrekeningen",
+      "none": "Nog geen kas- of bankrekeningen in de boekhouding.",
+      "lastImport": "Transacties tot {{date}}",
+      "noImport": "Nog geen transacties ingelezen"
+    },
+    "open": {
+      "documents_one": "{{count}} openstaand document",
+      "documents_other": "{{count}} openstaande documenten",
+      "overdue_one": "{{count}} te laat",
+      "overdue_other": "{{count}} te laat",
+      "noneOverdue": "Niets te laat"
+    },
+    "receivables": {
+      "title": "Klanten moeten betalen",
+      "link": "Debiteuren naar ouderdom"
+    },
+    "payables": {
+      "title": "Te betalen aan leveranciers",
+      "link": "Crediteuren naar ouderdom"
+    },
+    "vat": {
+      "title": "Btw",
+      "link": "Btw-aangifte openen",
+      "none": "Nog geen btw-periode.",
+      "status": {
+        "open": "Lopende periode {{from}} – {{to}}, tot nu toe",
+        "due": "Aan te geven: {{from}} – {{to}}",
+        "filed": "Aangegeven: {{from}} – {{to}}"
+      },
+      "toPay": "te betalen",
+      "refund": "terug te krijgen",
+      "deadline": "Aangeven en betalen vóór {{date}}",
+      "late": "Te laat: uiterlijk {{date}}"
+    },
+    "oss": {
+      "running": "OSS {{from}} – {{to}}",
+      "due": "OSS aan te geven: {{from}} – {{to}}"
+    },
+    "profit": {
+      "title": "Resultaat dit jaar",
+      "link": "Winst- en verliesrekening",
+      "range": "{{from}} – {{to}}",
+      "revenue": "Omzet",
+      "lastYearResult": "Resultaat, zelfde dagen vorig jaar",
+      "lastYearRevenue": "Omzet, zelfde dagen vorig jaar"
+    },
+    "attention": {
+      "posting_one": "{{count}} document kon niet worden geboekt",
+      "posting_other": "{{count}} documenten konden niet worden geboekt",
+      "postingAction": "Problemen bekijken",
+      "stockRoles": "Voorraad staat in de boekhouding zonder al zijn grootboekrekeningen",
+      "assetRoles": "Vaste activa missen hun grootboekrekeningen",
+      "rolesAction": "Rekeningen instellen",
+      "bank_one": "{{count}} banktransactie te koppelen",
+      "bank_other": "{{count}} banktransacties te koppelen",
+      "bankAction": "Transacties koppelen",
+      "drafts_one": "{{count}} inkoopdocument te boeken",
+      "drafts_other": "{{count}} inkoopdocumenten te boeken",
+      "draftsAction": "Documenten boeken"
+    }
   }
 }

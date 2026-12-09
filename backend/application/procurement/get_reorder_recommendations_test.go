@@ -77,20 +77,20 @@ func newReorderUC(t *testing.T, catalog *stubCatalogReader, demand *stubDemandRe
 
 func TestGetReorderRecommendations_SeasonalProductGroupedUnderItsSupplier(t *testing.T) {
 	catalog := &stubCatalogReader{skus: []planning.PlanningSKU{
-		{SKUID: "panettone", SKUCode: "PAN-1", ProductName: "Panettone", Active: true, OnHand: 12},
+		{SKUID: "kerststol", SKUCode: "PAN-1", ProductName: "Kerststol", Active: true, OnHand: 12},
 	}}
 	// lead 21 + coverage 30 = 51 days forecast window.
 	demand := &stubDemandReader{
 		sold: map[window]map[string]int64{
-			recentWindow:             {"panettone": 118},
-			lastYearRecentWindow:     {"panettone": 100},
-			lastYearTargetWindow(51): {"panettone": 820},
+			recentWindow:             {"kerststol": 118},
+			lastYearRecentWindow:     {"kerststol": 100},
+			lastYearTargetWindow(51): {"kerststol": 820},
 		},
-		firstSale: map[string]time.Time{"panettone": time.Date(2023, 11, 1, 0, 0, 0, 0, time.UTC)},
+		firstSale: map[string]time.Time{"kerststol": time.Date(2023, 11, 1, 0, 0, 0, 0, time.UTC)},
 	}
 	supply := &stubSupplyReader{
-		open: map[string]planning.OpenOrderQuantity{"panettone": {Sent: 50, Draft: 8}},
-		sourcing: map[string]planning.Sourcing{"panettone": {
+		open: map[string]planning.OpenOrderQuantity{"kerststol": {Sent: 50, Draft: 8}},
+		sourcing: map[string]planning.Sourcing{"kerststol": {
 			SupplierID: "sup-1", SupplierName: "Bauducco NL", LeadTimeDays: intPtr(21),
 			UnitCostMinorUnits: 450, CurrencyCode: "EUR", UnitsPerPurchasedItem: 6,
 		}},

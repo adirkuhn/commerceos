@@ -182,13 +182,13 @@ func TestCloseToExpiryRepo_Integration_ListsCostTaxClassAndWeightPool(t *testing
 
 	ownCost := seedExpiryBatch(t, db, ctx, skuID, warehouseID, "OWN-COST", inBand, invDomain.BatchStatusActive, 3)
 	noCost := seedExpiryBatch(t, db, ctx, skuID, warehouseID, "NO-COST", inBand.AddDate(0, 0, 1), invDomain.BatchStatusActive, 4)
-	var taxClassID string
+	var vatCodeID string
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		tx, _ := txctx.FromContext(ctx)
-		if err := tx.Raw(`INSERT INTO tax_classes (tenant_id, name) VALUES (?, 'Food') RETURNING id`, tenant.IDFromContext(ctx)).Scan(&taxClassID).Error; err != nil {
+		if err := tx.Raw(`INSERT INTO vat_codes (tenant_id, name, kind, rate_basis_points) VALUES (?, 'Food', 'sales', 900) RETURNING id`, tenant.IDFromContext(ctx)).Scan(&vatCodeID).Error; err != nil {
 			return err
 		}
-		if err := tx.Exec(`UPDATE skus SET cost_price_minor_units = 250, tax_class_id = ? WHERE id = ?`, taxClassID, skuID).Error; err != nil {
+		if err := tx.Exec(`UPDATE skus SET cost_price_minor_units = 250, vat_code_id = ? WHERE id = ?`, vatCodeID, skuID).Error; err != nil {
 			return err
 		}
 		return tx.Exec(`UPDATE batches SET landed_cost_minor_units = 210 WHERE id = ?`, ownCost).Error
@@ -211,14 +211,14 @@ func TestCloseToExpiryRepo_Integration_ListsCostTaxClassAndWeightPool(t *testing
 	require.NotNil(t, byID[noCost].UnitCostMinorUnits)
 	assert.Equal(t, int64(250), *byID[noCost].UnitCostMinorUnits)
 	assert.Equal(t, invDomain.UnitCostSourceSKU, byID[noCost].UnitCostSource)
-	require.NotNil(t, byID[ownCost].TaxClassID)
-	assert.Equal(t, taxClassID, *byID[ownCost].TaxClassID)
+	require.NotNil(t, byID[ownCost].VATCodeID)
+	assert.Equal(t, vatCodeID, *byID[ownCost].VATCodeID)
 	assert.False(t, byID[ownCost].WeightPool)
 
 	// No cost anywhere, and a kilo SKU.
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		tx, _ := txctx.FromContext(ctx)
-		return tx.Exec(`UPDATE skus SET cost_price_minor_units = NULL, tax_class_id = NULL, unit_type = 'kilo' WHERE id = ?`, skuID).Error
+		return tx.Exec(`UPDATE skus SET cost_price_minor_units = NULL, vat_code_id = NULL, unit_type = 'kilo' WHERE id = ?`, skuID).Error
 	}))
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		var err error
@@ -228,7 +228,7 @@ func TestCloseToExpiryRepo_Integration_ListsCostTaxClassAndWeightPool(t *testing
 	byID = map[string]invDomain.CloseToExpiryBatch{rows[0].BatchID: rows[0], rows[1].BatchID: rows[1]}
 	assert.Nil(t, byID[noCost].UnitCostMinorUnits)
 	assert.Equal(t, invDomain.UnitCostSourceNone, byID[noCost].UnitCostSource)
-	assert.Nil(t, byID[noCost].TaxClassID)
+	assert.Nil(t, byID[noCost].VATCodeID)
 	assert.True(t, byID[noCost].WeightPool)
 	assert.Equal(t, invDomain.UnitCostSourceBatch, byID[ownCost].UnitCostSource, "the lot's own cost needs no SKU average")
 }

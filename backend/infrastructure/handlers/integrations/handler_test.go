@@ -3054,7 +3054,7 @@ func TestGetBolCommissionHandler_bolAPIFailure_returns502NotInternal(t *testing.
 
 func TestListBolEconomicOperatorsHandler_success(t *testing.T) {
 	operators := []integrationsDomain.BolEconomicOperator{
-		{ID: "3fa85f64-5717-4562-b3fc-2c963f66afa6", Name: "Cantinho Brasileiro", Status: "VALID"},
+		{ID: "3fa85f64-5717-4562-b3fc-2c963f66afa6", Name: "Example Shop", Status: "VALID"},
 	}
 	h := newBolTestHandler(&stubConnectBol{}, &stubPushProductToBol{}, &stubGetBolProductOverride{}, &stubUpsertBolProductOverride{}, &stubGetBolProductContent{}, &stubUpsertBolProductContent{}, &stubGetBolCommission{}, &stubListBolEconomicOperators{out: operators})
 	r := gin.New()
@@ -3064,7 +3064,7 @@ func TestListBolEconomicOperatorsHandler_success(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Body.String(), "3fa85f64-5717-4562-b3fc-2c963f66afa6")
-	assert.Contains(t, w.Body.String(), "Cantinho Brasileiro")
+	assert.Contains(t, w.Body.String(), "Example Shop")
 }
 
 func TestListBolEconomicOperatorsHandler_bolAPIFailure_returns502NotInternal(t *testing.T) {

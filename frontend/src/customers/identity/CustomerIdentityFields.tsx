@@ -2,6 +2,8 @@ import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import type { CustomerType } from '../types'
 import type { IdentityDraft } from './customerIdentity'
+import { KvkFinder } from '../../lookups/KvkFinder'
+import { VatCheckButton } from '../../lookups/VatCheckButton'
 
 const TYPES: CustomerType[] = ['company', 'private']
 
@@ -22,11 +24,12 @@ export function CustomerIdentityFields({ idPrefix, value, onChange, showContactP
   const set = (field: keyof IdentityDraft) => (e: React.ChangeEvent<HTMLInputElement>) => onChange({ ...value, [field]: e.target.value })
   const label = 'block text-2xs font-medium text-ink-4 caps-label mb-1.5'
   const input = 'w-full px-3 py-2 text-xs rounded-lg bg-raised border border-line text-ink-2 outline-none focus:ring-1 focus:ring-focus transition-shadow'
-  const field = (name: keyof IdentityDraft, text: string, opts: { type?: string; placeholder?: string; span?: boolean; autoFocus?: boolean } = {}) => (
+  const field = (name: keyof IdentityDraft, text: string, opts: { type?: string; placeholder?: string; span?: boolean; autoFocus?: boolean; after?: React.ReactNode } = {}) => (
     <div className={clsx(opts.span && 'col-span-2')}>
       <label htmlFor={`${idPrefix}-${name}`} className={label}>{text}</label>
       <input id={`${idPrefix}-${name}`} type={opts.type ?? 'text'} value={value[name]} onChange={set(name)}
         placeholder={opts.placeholder} autoFocus={opts.autoFocus} className={input} />
+      {opts.after}
     </div>
   )
   const company = value.type === 'company'
@@ -51,8 +54,11 @@ export function CustomerIdentityFields({ idPrefix, value, onChange, showContactP
         {company ? (
           <>
             {field('company_name', t('identity.companyName'), { span: true, autoFocus: true })}
-            {field('kvk_number', t('identity.kvkNumber'))}
-            {field('vat_number', t('identity.vatNumber'))}
+            {field('kvk_number', t('identity.kvkNumber'), {
+              after: <div className="mt-1.5"><KvkFinder initial={value.kvk_number || value.company_name}
+                onPick={p => onChange({ ...value, company_name: p.name || value.company_name, kvk_number: p.kvk_number })} /></div>,
+            })}
+            {field('vat_number', t('identity.vatNumber'), { after: <VatCheckButton id={`${idPrefix}-vat_number`} vatNumber={value.vat_number} /> })}
           </>
         ) : (
           <>

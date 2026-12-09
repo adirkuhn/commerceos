@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -36,4 +37,15 @@ func TestCreateSupplier_propagatesRepoError(t *testing.T) {
 	_, err := uc.Execute(context.Background(), appsuppliers.CreateSupplierInput{Name: "Acme Foods"})
 
 	require.Error(t, err)
+}
+
+func TestCreateSupplier_keepsAnEarlierCreationDate(t *testing.T) {
+	uc := appsuppliers.NewCreateSupplierUseCase(newMockGormDB(t), &stubSupplierRepo{}, &eventrecordtest.Outbox{})
+	made := time.Date(2019, 4, 2, 9, 30, 0, 0, time.UTC)
+
+	s, err := uc.Execute(context.Background(), appsuppliers.CreateSupplierInput{Name: "Example Bakery B.V.", Status: suppliersDomain.SupplierStatusActive, CreatedAt: &made})
+
+	require.NoError(t, err)
+	require.Equal(t, made, s.CreatedAt)
+	require.True(t, s.UpdatedAt.After(made))
 }

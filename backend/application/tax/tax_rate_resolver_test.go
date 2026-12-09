@@ -9,53 +9,36 @@ import (
 	"github.com/stretchr/testify/require"
 
 	apptax "github.com/adirkuhn/commerceos/application/tax"
-	taxDomain "github.com/adirkuhn/commerceos/domain/tax"
+	"github.com/adirkuhn/commerceos/domain/vat"
 )
 
-func TestTaxRateResolver_returnsTheClassRateForTheCountry(t *testing.T) {
-	classes := &stubTaxClassRepo{list: []taxDomain.TaxClass{{ID: "standard", IsDefault: true}}}
-	rates := &stubTaxRateRepo{list: []taxDomain.TaxRate{{TaxClassID: "standard", Country: "NL", RateBasisPoints: 2100}}}
+func TestTaxRateResolver_theProductsOwnCodeElseTheDefault(t *testing.T) {
+	codes := &stubVATCodes{codes: []vat.Code{
+		{ID: "high", Kind: vat.Sales, RateBasisPoints: 2100, IsDefault: true},
+		{ID: "low", Kind: vat.Sales, RateBasisPoints: 900},
+	}}
+	r := apptax.NewTaxRateResolver(codes)
+	low := "low"
 
-	bp, err := apptax.NewTaxRateResolver(classes, rates).RateBasisPoints(context.Background(), nil, "NL")
-
+	bp, err := r.RateBasisPoints(context.Background(), &low)
+	require.NoError(t, err)
+	assert.Equal(t, int64(900), bp)
+	bp, err = r.RateBasisPoints(context.Background(), nil)
 	require.NoError(t, err)
 	assert.Equal(t, int64(2100), bp)
 }
 
-func TestTaxRateResolver_noRateConfiguredIsZero(t *testing.T) {
-	bp, err := apptax.NewTaxRateResolver(&stubTaxClassRepo{}, &stubTaxRateRepo{}).RateBasisPoints(context.Background(), nil, "NL")
+func TestTaxRateResolver_noCodeIsZeroAndNotFound(t *testing.T) {
+	r := apptax.NewTaxRateResolver(&stubVATCodes{})
+
+	bp, ok, err := r.Rate(context.Background(), nil)
 
 	require.NoError(t, err)
 	assert.Zero(t, bp)
+	assert.False(t, ok)
 }
 
 func TestTaxRateResolver_propagatesRepoErrors(t *testing.T) {
-	boom := errors.New("db down")
-	_, err := apptax.NewTaxRateResolver(&stubTaxClassRepo{listErr: boom}, &stubTaxRateRepo{}).RateBasisPoints(context.Background(), nil, "NL")
-	assert.ErrorIs(t, err, boom)
-
-	_, err = apptax.NewTaxRateResolver(&stubTaxClassRepo{}, &stubTaxRateRepo{listErr: boom}).RateBasisPoints(context.Background(), nil, "NL")
-	assert.ErrorIs(t, err, boom)
-}
-
-// Rate says whether a rate is configured at all: a 0% rate that is set is
-// configured, a missing default class or country rate is not.
-func TestTaxRateResolver_rateSaysWhetherItIsConfigured(t *testing.T) {
-	classes := &stubTaxClassRepo{list: []taxDomain.TaxClass{{ID: "zero", IsDefault: true}, {ID: "standard"}}}
-	rates := &stubTaxRateRepo{list: []taxDomain.TaxRate{{TaxClassID: "zero", Country: "NL", RateBasisPoints: 0}}}
-	r := apptax.NewTaxRateResolver(classes, rates)
-
-	bp, configured, err := r.Rate(context.Background(), nil, "NL")
-	require.NoError(t, err)
-	assert.True(t, configured)
-	assert.Zero(t, bp)
-
-	standard := "standard"
-	_, configured, err = r.Rate(context.Background(), &standard, "NL")
-	require.NoError(t, err)
-	assert.False(t, configured)
-
-	_, configured, err = apptax.NewTaxRateResolver(&stubTaxClassRepo{}, &stubTaxRateRepo{}).Rate(context.Background(), nil, "NL")
-	require.NoError(t, err)
-	assert.False(t, configured, "no default class")
+	_, err := apptax.NewTaxRateResolver(&stubVATCodes{err: errors.New("db down")}).RateBasisPoints(context.Background(), nil)
+	require.Error(t, err)
 }

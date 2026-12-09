@@ -5,7 +5,10 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/adirkuhn/commerceos/domain/banking"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
+	"github.com/adirkuhn/commerceos/domain/incoming"
+	"github.com/adirkuhn/commerceos/domain/journal"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	suppliersDomain "github.com/adirkuhn/commerceos/domain/suppliers"
@@ -13,10 +16,26 @@ import (
 	"gorm.io/gorm"
 )
 
-// perModuleLimit bounds how many results each entity type contributes --
-// this is a Cmd+K quick-jump, not a full search results page, so a handful
-// of best matches per module is all the UI needs to show.
-const perModuleLimit = 5
+// DefaultLimit is how many results each entity type contributes when the
+// caller does not ask: the search box shows a few best matches per kind.
+// The all-results page asks for more, up to MaxLimit.
+const (
+	DefaultLimit = 5
+	MaxLimit     = 50
+)
+
+// limitOf turns a requested per-kind limit into one in 1..MaxLimit; zero
+// or less means DefaultLimit.
+func limitOf(requested int) int {
+	switch {
+	case requested <= 0:
+		return DefaultLimit
+	case requested > MaxLimit:
+		return MaxLimit
+	default:
+		return requested
+	}
+}
 
 // GlobalSearchResult is Cmd+K's read-model -- every entity type's own
 // domain struct returned as-is (no DTO flattening here; the API handler
@@ -29,6 +48,10 @@ type GlobalSearchResult struct {
 	Suppliers   []suppliersDomain.Supplier
 	Customers   []customersDomain.Customer
 	SalesOrders []omsDomain.SalesOrder
+	// The Financial module's kinds; empty while it is off.
+	JournalEntries    []journal.Entry
+	IncomingDocuments []incoming.Document
+	BankTransactions  []banking.Transaction
 }
 
 // GlobalSearchUseCase composes each domain's own existing search method
@@ -46,6 +69,8 @@ type GlobalSearchUseCase struct {
 	supplierRepo   suppliersDomain.SupplierRepository
 	customerRepo   customersDomain.CustomerRepository
 	salesOrderRepo omsDomain.SalesOrderRepository
+	fin            *financialSearch
+	fields         CustomFieldSearcher
 }
 
 func NewGlobalSearchUseCase(
@@ -61,14 +86,21 @@ func NewGlobalSearchUseCase(
 	}
 }
 
-func (uc *GlobalSearchUseCase) Execute(ctx context.Context, query string) (*GlobalSearchResult, error) {
+// Execute searches every kind; limit is how many of each to return (see
+// limitOf).
+func (uc *GlobalSearchUseCase) Execute(ctx context.Context, query string, limit int) (*GlobalSearchResult, error) {
 	query = strings.TrimSpace(query)
+	perModuleLimit := limitOf(limit)
 	if query == "" {
 		return &GlobalSearchResult{}, nil
 	}
 
 	result := &GlobalSearchResult{}
-	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
+	finOn, err := uc.fin.on(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("globalSearch: %w", err)
+	}
+	err = tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
 		products, _, err := uc.productRepo.List(ctx, pmsDomain.ProductFilter{Search: &query, Limit: perModuleLimit})
 		if err != nil {
 			return fmt.Errorf("search products: %w", err)
@@ -92,6 +124,12 @@ func (uc *GlobalSearchUseCase) Execute(ctx context.Context, query string) (*Glob
 			return fmt.Errorf("search sales orders: %w", err)
 		}
 		result.SalesOrders = salesOrders
+		if err := uc.addByCustomFields(ctx, query, perModuleLimit, result); err != nil {
+			return fmt.Errorf("search custom fields: %w", err)
+		}
+		if finOn {
+			return uc.fin.search(ctx, query, perModuleLimit, result)
+		}
 		return nil
 	})
 	if err != nil {

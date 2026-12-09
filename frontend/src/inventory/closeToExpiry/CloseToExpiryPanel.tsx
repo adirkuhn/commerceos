@@ -1,3 +1,4 @@
+import { useModules } from '../../modules/ModulesProvider'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Image as ImageIcon, Tag } from 'lucide-react'
@@ -43,6 +44,8 @@ export function CloseToExpiryPanel({ token, state, onDiscard }: {
   const { t } = useTranslation(['inventory', 'common'])
   const { formatDate } = useDateFormat()
   const [saleFor, setSaleFor] = useState<CloseToExpiryBatch | null>(null)
+  // Clearance sales are promotions: only with the Marketing module on.
+  const marketing = useModules().isOn('marketing')
   const [started, setStarted] = useState<ClearanceCreated | null>(null)
   const { data, loading, error, actionError, seen } = state
 
@@ -105,7 +108,7 @@ export function CloseToExpiryPanel({ token, state, onDiscard }: {
           {data.items.map(b => (
             <BatchRow key={b.batch_id} batch={b} data={data} seen={seen} acting={state.actingId === b.batch_id}
               onMark={() => state.acknowledge(b)} onUndo={() => state.undo(b)}
-              onSale={() => { setStarted(null); setSaleFor(b) }} onDiscard={() => onDiscard(b)} />
+              onSale={marketing ? () => { setStarted(null); setSaleFor(b) } : undefined} onDiscard={() => onDiscard(b)} />
           ))}
         </ul>
       )}
@@ -134,7 +137,8 @@ function BatchRow({ batch: b, data, seen, acting, onMark, onUndo, onSale, onDisc
   acting: boolean
   onMark: () => void
   onUndo: () => void
-  onSale: () => void
+  // Absent when promotions are off: no sale controls.
+  onSale?: () => void
   onDiscard: () => void
 }) {
   const { t } = useTranslation('inventory')
@@ -186,7 +190,7 @@ function BatchRow({ batch: b, data, seen, acting, onMark, onUndo, onSale, onDisc
             {t('closeToExpiry.markSeen')}
           </button>
         )}
-        {b.clearance_promotion ? (
+        {onSale && (b.clearance_promotion ? (
           <Link to={`/promotions/${encodeURIComponent(b.clearance_promotion.id)}`}
             aria-label={t('closeToExpiry.onSale', { name: b.clearance_promotion.name })}
             title={t('closeToExpiry.onSale', { name: b.clearance_promotion.name })}
@@ -198,7 +202,7 @@ function BatchRow({ batch: b, data, seen, acting, onMark, onUndo, onSale, onDisc
             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-accent text-accent hover:bg-accent/10">
             <Tag size={12} aria-hidden /> {t('closeToExpiry.putOnSale')}
           </button>
-        )}
+        ))}
         <button type="button" onClick={onDiscard}
           className="px-2 py-1.5 rounded-lg text-xs font-medium text-danger hover:bg-danger/10">
           {t('expiry.discard')}
@@ -223,13 +227,13 @@ function Pager({ data, onPage }: { data: CloseToExpiryList; onPage: (page: numbe
   )
 }
 
-// The sale dialog with the SKU's VAT resolved (its tax class, else the
-// shop's default, in the shop's tax country) -- loaded only once the dialog
+// The sale dialog with the SKU's VAT resolved (its VAT code, else the
+// shop's default) -- loaded only once the dialog
 // opens, not for every list render.
 function SaleDialog({ token, batch, onClose, onCreated }: {
   token: string; batch: CloseToExpiryBatch; onClose: () => void; onCreated: (created: ClearanceCreated) => void
 }) {
   const { tenantSettings, rateFor } = useSkuTaxContext()
-  const vat = { rateBasisPoints: rateFor(batch.tax_class_id)?.rate_basis_points ?? null, pricesIncludeTax: tenantSettings?.prices_include_tax ?? true }
+  const vat = { rateBasisPoints: rateFor(batch.vat_code_id)?.rate_basis_points ?? null, pricesIncludeTax: tenantSettings?.prices_include_tax ?? true }
   return <ClearancePromotionDialog token={token} batch={batch} vat={vat} onClose={onClose} onCreated={onCreated} />
 }

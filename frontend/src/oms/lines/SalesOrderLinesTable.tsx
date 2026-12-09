@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { formatRate } from '../../bookkeeping/format'
 import { Money } from '../../format/amountVisibility'
 import { LineChangeNotes } from '../lineChanges/LineChangeNotes'
 import { SoldExpiryNote } from '../SoldExpiryNote'
@@ -11,45 +12,54 @@ interface SalesOrderLinesTableProps {
   currency: string
 }
 
-// The order's lines with their money without VAT, the VAT and with VAT --
-// whichever way each line was stored -- and what picking/packing changed.
+// The VAT rate a line was charged at, worked out from its money (lines
+// keep amounts, not the rate) to the nearest half percent; null without
+// an amount to work it out from.
+export function lineRate(exclTax: number, tax: number): number | null {
+  if (exclTax === 0) return null
+  return Math.round((tax / exclTax) * 200) * 50
+}
+
+// The order's lines as on its confirmation: what was sold, quantity, unit
+// price and amount without VAT, and the VAT rate -- with what picking and
+// packing changed under each line.
 export function SalesOrderLinesTable({ lines, changesByLine, currency }: SalesOrderLinesTableProps) {
-  const { t } = useTranslation(['orders', 'common'])
-  const th = 'text-right py-1.5 font-medium text-ink-4 pl-2'
+  const { t, i18n } = useTranslation(['orders', 'common', 'documents'])
+  const th = 'text-right pb-2 pl-2 text-2xs font-semibold text-ink'
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-xs">
+      <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-line">
-            <th className="text-left py-1.5 font-medium text-ink-4">{t('common:fields.product')}</th>
+          <tr className="border-b-2 border-ink">
+            <th className="text-left pb-2 text-2xs font-semibold text-ink">{t('detail.description')}</th>
             <th className={th}>{t('detail.qty')}</th>
-            <th className={th}>{t('detail.exclVat')}</th>
+            <th className={th}>{t('detail.unitPrice')}</th>
             <th className={th}>{t('detail.vat')}</th>
-            <th className={th}>{t('detail.inclVat')}</th>
+            <th className={th}>{t('detail.amount')}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-line/60">
           {lines.map(li => {
             const money = lineMoney(li)
+            const rate = lineRate(money.exclTax, money.tax)
             return (
               <tr key={li.id}>
-                <td className="py-1.5">
+                <td className="py-2">
                   <p className="text-ink">{li.name}</p>
                   {li.sku_code && <p className="text-2xs text-ink-4">{li.sku_code}</p>}
                   {li.barcode && <p className="text-2xs text-ink-4">{li.barcode}</p>}
                   <SoldExpiryNote date={li.sold_expiry_date} />
-                  {!li.sku_id && <p className="text-2xs text-warning">{t('detail.notLinked')}</p>}
+                  {li.free_line
+                    ? <p className="text-2xs text-ink-4">{t('documents:freeLine.notStocked')}</p>
+                    : !li.sku_id && <p className="text-2xs text-warning">{t('detail.notLinked')}</p>}
                   <LineChangeNotes changes={changesByLine.get(li.id) ?? []} currency={currency} />
                 </td>
-                <td className="py-1.5 pl-2 text-right text-ink-2 align-top">
-                  {li.quantity}
-                  <p className="text-2xs text-ink-4 whitespace-nowrap">
-                    <Money minor={money.unitInclTax} currency={currency} /> {t('detail.each')}
-                  </p>
+                <td className="py-2 pl-2 text-right tabular-nums text-ink-2 align-top">{li.quantity}</td>
+                <td className="py-2 pl-2 text-right tabular-nums text-ink-2 align-top">
+                  <Money minor={li.quantity > 0 ? Math.round(money.exclTax / li.quantity) : 0} currency={currency} />
                 </td>
-                <td className="py-1.5 pl-2 text-right text-ink-2 align-top"><Money minor={money.exclTax} currency={currency} /></td>
-                <td className="py-1.5 pl-2 text-right text-ink-3 align-top"><Money minor={money.tax} currency={currency} /></td>
-                <td className="py-1.5 pl-2 text-right font-medium text-ink align-top"><Money minor={money.inclTax} currency={currency} /></td>
+                <td className="py-2 pl-2 text-right tabular-nums text-ink-3 align-top">{rate === null ? '—' : formatRate(rate, i18n.language)}</td>
+                <td className="py-2 pl-2 text-right tabular-nums text-ink align-top"><Money minor={money.exclTax} currency={currency} /></td>
               </tr>
             )
           })}

@@ -21,13 +21,13 @@ type CartItem struct {
 	SKUCode     string
 	ProductName string
 	Quantity    int64
-	// PriceMinorUnits/CurrencyCode/TaxClassID are all snapshotted at
-	// add-time (see the type's own doc comment) -- TaxClassID mirrors
-	// pms.SKU.TaxClassID as of that moment, nil meaning "use the tenant's
+	// PriceMinorUnits/CurrencyCode/VATCodeID are all snapshotted at
+	// add-time (see the type's own doc comment) -- VATCodeID mirrors
+	// pms.SKU.VATCodeID as of that moment, nil meaning "use the tenant's
 	// default class", same convention as the SKU field itself.
 	PriceMinorUnits int64
 	CurrencyCode    string
-	TaxClassID      *string
+	VATCodeID      *string
 }
 
 // Cart is one shopper's in-progress guest cart on one internal sales

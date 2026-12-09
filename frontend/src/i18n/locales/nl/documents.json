@@ -1,0 +1,160 @@
+{
+  "sender": {
+    "kvk": "KvK",
+    "vat": "Btw",
+    "iban": "IBAN",
+    "missing": "Hier komen je bedrijfsgegevens.",
+    "add": "Vul ze in bij Instellingen → Bedrijf"
+  },
+  "contact": {
+    "change": "Wijzigen",
+    "editAddress": "Adres voor dit document aanpassen",
+    "doneEditing": "Klaar"
+  },
+  "summary": {
+    "subtotal": "Subtotaal",
+    "vat": "Btw {{rate}}",
+    "total": "Totaal",
+    "pricesIncludeVat": "Prijzen inclusief btw",
+    "vatColumn": "Btw"
+  },
+  "freeLine": {
+    "add": "Vrije regel toevoegen",
+    "description": "Vrije regel {{n}}",
+    "descriptionPlaceholder": "Wat het is, bijv. Installatie",
+    "vat": "Btw van vrije regel {{n}}",
+    "pickVat": "Kies btw",
+    "quantity": "Aantal van vrije regel {{n}}",
+    "price": "Prijs van vrije regel {{n}}",
+    "remove": "Vrije regel {{n}} verwijderen",
+    "notStocked": "Geen voorraad, niet gepickt",
+    "category": "Categorie van vrije regel {{n}}"
+  },
+  "autosave": {
+    "pending": "Wijzigingen nog niet opgeslagen",
+    "saving": "Opslaan…",
+    "saved": "Concept opgeslagen",
+    "savedFinal": "Opgeslagen",
+    "error": "Niet opgeslagen: {{reason}}",
+    "failed": "de server gaf geen antwoord",
+    "retry": "Opnieuw proberen",
+    "waiting": "Nog niet opgeslagen: {{reason}}",
+    "freeLineIncomplete": "een vrije regel heeft een omschrijving en een btw-code nodig"
+  },
+  "draft": "Concept",
+  "pdf": {
+    "open": "PDF",
+    "view": "PDF bekijken",
+    "failed": "De pdf kon niet worden gemaakt.",
+    "orderTitle": "De orderbevestiging als pdf"
+  },
+  "send": {
+    "button": "Versturen per e-mail",
+    "title": "Versturen per e-mail",
+    "to": "Aan",
+    "subject": "Onderwerp",
+    "message": "Bericht",
+    "attached": "De pdf gaat mee als bijlage.",
+    "send": "Versturen",
+    "sending": "Versturen…",
+    "sent": "Verstuurd naar {{to}}",
+    "failed": "De e-mail kon niet worden verstuurd."
+  },
+  "mail": {
+    "greeting": "Hallo,",
+    "greetingNamed": "Beste {{name}},",
+    "closing": "Met vriendelijke groet,\n{{shop}}",
+    "invoiceSubject": "Factuur {{number}} van {{shop}}",
+    "invoiceBody": "In de bijlage vind je factuur {{number}} van {{total}}.",
+    "invoiceDue": "In de bijlage vind je factuur {{number}} van {{total}}. Graag ontvangen we de betaling voor {{due}}.",
+    "creditNoteSubject": "Creditfactuur {{number}} van {{shop}}",
+    "creditNoteBody": "In de bijlage vind je creditfactuur {{number}} van {{total}}.",
+    "quoteSubject": "Offerte {{number}} van {{shop}}",
+    "quoteBody": "In de bijlage vind je onze offerte {{number}} van {{total}}. Laat het ons weten als je vragen hebt.",
+    "orderSubject": "Orderbevestiging {{number}} van {{shop}}",
+    "orderBody": "Bedankt voor je bestelling. In de bijlage vind je de bevestiging van order {{number}} van {{total}}."
+  },
+  "layoutSection": "Opmaak",
+  "layoutFailed": "De opmaak kon niet worden gewijzigd.",
+  "kind": {
+    "quote": "Offerte",
+    "order": "Orderbevestiging",
+    "invoice": "Factuur",
+    "creditNote": "Creditfactuur"
+  },
+  "linePicker": {
+    "category": "Categorie",
+    "findCategory": "Categorie zoeken",
+    "salesDefault": "{{name}} (standaard)",
+    "standard": "Standaard",
+    "findVat": "Btw-tarief zoeken",
+    "pickVat": "Kies btw",
+    "productVat": "{{rate}} (van het product)",
+    "noMatches": "Niets gevonden",
+    "vatOf": "Btw van regel {{n}}",
+    "categoryOf": "Categorie van regel {{n}}",
+    "vatOfProduct": "Btw van {{name}}",
+    "categoryOfProduct": "Categorie van {{name}}",
+    "mostUsed": "Meest gebruikt",
+    "addVat": "Btw-tarief toevoegen…"
+  },
+  "addVat": {
+    "title": "Btw-tarief toevoegen",
+    "rate": "Tarief (%)",
+    "name": "Naam",
+    "suggestedName": "{{rate}}% btw",
+    "help": "Een eigen verkooptarief. Het wordt niet in een rubriek van de btw-aangifte opgenomen.",
+    "badRate": "Vul een tarief van 0 tot 100 in, zoals 21 of 5,5.",
+    "failed": "Het btw-tarief kon niet worden toegevoegd.",
+    "cancel": "Annuleren",
+    "add": "Toevoegen"
+  },
+  "sendForm": {
+    "how": "Hoe je hem verstuurt",
+    "notYet": "Nog niet beschikbaar",
+    "to": "Aan",
+    "address": "E-mailadres {{n}}",
+    "addAddress": "Adres toevoegen",
+    "removeAddress": "Adres {{n}} verwijderen",
+    "subject": "Onderwerp",
+    "message": "Bericht",
+    "placeholders": "Je kunt {{names}} gebruiken; ze worden ingevuld als de e-mail verstuurd wordt.",
+    "preview": "Zoals de klant hem krijgt",
+    "when": "Wanneer",
+    "now": "Nu",
+    "later": "Later, op",
+    "at": "Versturen op",
+    "cancel": "Annuleren",
+    "busy": "Bezig…",
+    "sendNow": "Nu versturen",
+    "plan": "E-mail inplannen",
+    "markSent": "Markeren als verstuurd",
+    "loadFailed": "De e-mail kon niet worden geladen.",
+    "method": {
+      "email": "Per e-mail",
+      "emailText": "De pdf gaat als bijlage mee.",
+      "peppol": "Via Peppol",
+      "peppolText": "Rechtstreeks in de boekhoudsoftware van de klant.",
+      "manual": "Markeren als verstuurd",
+      "manualText": "Je verstuurt het zelf; hier wordt het alleen vastgelegd."
+    },
+    "manualText": "Het wordt vandaag als verstuurd vastgelegd; er wordt niets gemaild.",
+    "failed": "Het kon niet worden verstuurd.",
+    "sent": "Verstuurd",
+    "planned": "E-mail ingepland",
+    "marked": "Gemarkeerd als verstuurd"
+  },
+  "sends": {
+    "title": "Versturen",
+    "emailed": "Gemaild {{when}}",
+    "emailedUbl": "Gemaild met UBL {{when}}",
+    "marked": "Gemarkeerd als verstuurd {{when}}",
+    "planned": "Ingepland voor {{when}} naar {{to}}",
+    "cancelled": "Geplande e-mail geannuleerd {{when}}",
+    "cancel": "Annuleren",
+    "cancelFailed": "De geplande e-mail kon niet worden geannuleerd.",
+    "sending": "Wordt nu verstuurd…",
+    "failed": "E-mail mislukt {{when}}. Verstuur hem opnieuw.",
+    "unknown": "Niet zeker of hij verstuurd is ({{when}}). Vraag het de klant voordat je opnieuw verstuurt."
+  }
+}

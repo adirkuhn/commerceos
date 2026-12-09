@@ -19,12 +19,6 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
-// CreateTaxClassRequest defines model for CreateTaxClassRequest.
-type CreateTaxClassRequest struct {
-	IsDefault *bool  `json:"is_default,omitempty"`
-	Name      string `json:"name"`
-}
-
 // EmptyResponse defines model for EmptyResponse.
 type EmptyResponse struct {
 	Data  interface{} `json:"data,omitempty"`
@@ -49,9 +43,9 @@ type ExternalTaxClassLink struct {
 	Id           string `json:"id"`
 
 	// Provider The external channel, e.g. "woocommerce".
-	Provider   string    `json:"provider"`
-	TaxClassId string    `json:"tax_class_id"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	Provider  string    `json:"provider"`
+	UpdatedAt time.Time `json:"updated_at"`
+	VatCodeId string    `json:"vat_code_id"`
 }
 
 // ExternalTaxClassLinkListResponse defines model for ExternalTaxClassLinkListResponse.
@@ -66,70 +60,11 @@ type ExternalTaxClassLinkResponse struct {
 	Error interface{}           `json:"error,omitempty"`
 }
 
-// TaxClass defines model for TaxClass.
-type TaxClass struct {
-	CreatedAt time.Time `json:"created_at"`
-	Id        string    `json:"id"`
-	IsDefault bool      `json:"is_default"`
-	Name      string    `json:"name"`
-	UpdatedAt time.Time `json:"updated_at"`
-}
-
-// TaxClassListResponse defines model for TaxClassListResponse.
-type TaxClassListResponse struct {
-	Data  *[]TaxClass `json:"data,omitempty"`
-	Error interface{} `json:"error,omitempty"`
-}
-
-// TaxClassResponse defines model for TaxClassResponse.
-type TaxClassResponse struct {
-	Data  *TaxClass   `json:"data,omitempty"`
-	Error interface{} `json:"error,omitempty"`
-}
-
-// TaxRate defines model for TaxRate.
-type TaxRate struct {
-	// Country 2-letter ISO 3166-1 country code, uppercased.
-	Country   string    `json:"country"`
-	CreatedAt time.Time `json:"created_at"`
-	Id        string    `json:"id"`
-
-	// RateBasisPoints 1 bp = 0.01%, e.g. 2100 = 21.00%.
-	RateBasisPoints int32     `json:"rate_basis_points"`
-	TaxClassId      string    `json:"tax_class_id"`
-	UpdatedAt       time.Time `json:"updated_at"`
-}
-
-// TaxRateListResponse defines model for TaxRateListResponse.
-type TaxRateListResponse struct {
-	Data  *[]TaxRate  `json:"data,omitempty"`
-	Error interface{} `json:"error,omitempty"`
-}
-
-// TaxRateResponse defines model for TaxRateResponse.
-type TaxRateResponse struct {
-	Data  *TaxRate    `json:"data,omitempty"`
-	Error interface{} `json:"error,omitempty"`
-}
-
-// UpdateTaxClassRequest defines model for UpdateTaxClassRequest.
-type UpdateTaxClassRequest struct {
-	IsDefault *bool  `json:"is_default,omitempty"`
-	Name      string `json:"name"`
-}
-
 // UpsertExternalTaxClassLinkRequest defines model for UpsertExternalTaxClassLinkRequest.
 type UpsertExternalTaxClassLinkRequest struct {
 	ExternalSlug string `json:"external_slug"`
 	Provider     string `json:"provider"`
-	TaxClassId   string `json:"tax_class_id"`
-}
-
-// UpsertTaxRateRequest defines model for UpsertTaxRateRequest.
-type UpsertTaxRateRequest struct {
-	Country         string `json:"country"`
-	RateBasisPoints int32  `json:"rate_basis_points"`
-	TaxClassId      string `json:"tax_class_id"`
+	VatCodeId    string `json:"vat_code_id"`
 }
 
 // Id defines model for id.
@@ -138,33 +73,12 @@ type Id = string
 // Error defines model for Error.
 type Error = ErrorResponse
 
-// CreateTaxClassJSONRequestBody defines body for CreateTaxClass for application/json ContentType.
-type CreateTaxClassJSONRequestBody = CreateTaxClassRequest
-
-// UpdateTaxClassJSONRequestBody defines body for UpdateTaxClass for application/json ContentType.
-type UpdateTaxClassJSONRequestBody = UpdateTaxClassRequest
-
 // UpsertExternalTaxClassLinkJSONRequestBody defines body for UpsertExternalTaxClassLink for application/json ContentType.
 type UpsertExternalTaxClassLinkJSONRequestBody = UpsertExternalTaxClassLinkRequest
 
-// UpsertTaxRateJSONRequestBody defines body for UpsertTaxRate for application/json ContentType.
-type UpsertTaxRateJSONRequestBody = UpsertTaxRateRequest
-
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
-	// ListTaxClasses List the tenant's tax classes
-	// (GET /tax/classes)
-	ListTaxClasses(c *gin.Context)
-	// CreateTaxClass Create a tax class
-	// (POST /tax/classes)
-	CreateTaxClass(c *gin.Context)
-	// DeleteTaxClass Delete a tax class
-	// (DELETE /tax/classes/{id})
-	DeleteTaxClass(c *gin.Context, id Id)
-	// UpdateTaxClass Update a tax class
-	// (PATCH /tax/classes/{id})
-	UpdateTaxClass(c *gin.Context, id Id)
-	// ListExternalTaxClassLinks List the tenant's external tax class links (e.g. WooCommerce tax_class -> TaxClass)
+	// ListExternalTaxClassLinks List the tenant's external tax class links (e.g. WooCommerce tax_class -> sales VAT code)
 	// (GET /tax/external-links)
 	ListExternalTaxClassLinks(c *gin.Context)
 	// UpsertExternalTaxClassLink Create or repoint an external tax class link
@@ -173,15 +87,6 @@ type ServerInterface interface {
 	// DeleteExternalTaxClassLink Delete an external tax class link
 	// (DELETE /tax/external-links/{id})
 	DeleteExternalTaxClassLink(c *gin.Context, id Id)
-	// ListTaxRates List the tenant's tax rates across all classes
-	// (GET /tax/rates)
-	ListTaxRates(c *gin.Context)
-	// UpsertTaxRate Create or update a tax class's rate for a country
-	// (PUT /tax/rates)
-	UpsertTaxRate(c *gin.Context)
-	// DeleteTaxRate Delete a tax rate
-	// (DELETE /tax/rates/{id})
-	DeleteTaxRate(c *gin.Context, id Id)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -192,82 +97,6 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(c *gin.Context)
-
-// ListTaxClasses operation middleware
-func (siw *ServerInterfaceWrapper) ListTaxClasses(c *gin.Context) {
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		middleware(c)
-		if c.IsAborted() {
-			return
-		}
-	}
-
-	siw.Handler.ListTaxClasses(c)
-}
-
-// CreateTaxClass operation middleware
-func (siw *ServerInterfaceWrapper) CreateTaxClass(c *gin.Context) {
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		middleware(c)
-		if c.IsAborted() {
-			return
-		}
-	}
-
-	siw.Handler.CreateTaxClass(c)
-}
-
-// DeleteTaxClass operation middleware
-func (siw *ServerInterfaceWrapper) DeleteTaxClass(c *gin.Context) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id Id
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
-		return
-	}
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		middleware(c)
-		if c.IsAborted() {
-			return
-		}
-	}
-
-	siw.Handler.DeleteTaxClass(c, id)
-}
-
-// UpdateTaxClass operation middleware
-func (siw *ServerInterfaceWrapper) UpdateTaxClass(c *gin.Context) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id Id
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
-		return
-	}
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		middleware(c)
-		if c.IsAborted() {
-			return
-		}
-	}
-
-	siw.Handler.UpdateTaxClass(c, id)
-}
 
 // ListExternalTaxClassLinks operation middleware
 func (siw *ServerInterfaceWrapper) ListExternalTaxClassLinks(c *gin.Context) {
@@ -320,57 +149,6 @@ func (siw *ServerInterfaceWrapper) DeleteExternalTaxClassLink(c *gin.Context) {
 	siw.Handler.DeleteExternalTaxClassLink(c, id)
 }
 
-// ListTaxRates operation middleware
-func (siw *ServerInterfaceWrapper) ListTaxRates(c *gin.Context) {
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		middleware(c)
-		if c.IsAborted() {
-			return
-		}
-	}
-
-	siw.Handler.ListTaxRates(c)
-}
-
-// UpsertTaxRate operation middleware
-func (siw *ServerInterfaceWrapper) UpsertTaxRate(c *gin.Context) {
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		middleware(c)
-		if c.IsAborted() {
-			return
-		}
-	}
-
-	siw.Handler.UpsertTaxRate(c)
-}
-
-// DeleteTaxRate operation middleware
-func (siw *ServerInterfaceWrapper) DeleteTaxRate(c *gin.Context) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id Id
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
-		return
-	}
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		middleware(c)
-		if c.IsAborted() {
-			return
-		}
-	}
-
-	siw.Handler.DeleteTaxRate(c, id)
-}
-
 // GinServerOptions provides options for the Gin server.
 type GinServerOptions struct {
 	BaseURL      string
@@ -398,13 +176,6 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 		ErrorHandler:       errorHandler,
 	}
 
-	router.GET(options.BaseURL+"/tax/classes", wrapper.ListTaxClasses)
-	router.POST(options.BaseURL+"/tax/classes", wrapper.CreateTaxClass)
-	router.DELETE(options.BaseURL+"/tax/classes/:id", wrapper.DeleteTaxClass)
-	router.PATCH(options.BaseURL+"/tax/classes/:id", wrapper.UpdateTaxClass)
-	router.GET(options.BaseURL+"/tax/rates", wrapper.ListTaxRates)
-	router.PUT(options.BaseURL+"/tax/rates", wrapper.UpsertTaxRate)
-	router.DELETE(options.BaseURL+"/tax/rates/:id", wrapper.DeleteTaxRate)
 	router.GET(options.BaseURL+"/tax/external-links", wrapper.ListExternalTaxClassLinks)
 	router.PUT(options.BaseURL+"/tax/external-links", wrapper.UpsertExternalTaxClassLink)
 	router.DELETE(options.BaseURL+"/tax/external-links/:id", wrapper.DeleteExternalTaxClassLink)
@@ -415,27 +186,20 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"5Fhfb9s2EP8qBLciKyDbslP0wUAftqwPAQp0SFoMWBMYF+lss5FIlqRSB4G++0BKsi2Jiv+nxfZiyBJ1",
-	"97vf/dcTjUQqBUduNB0/UQkKUjSo3D8Wu19Ox1SCmdOAckiRju2DgCr8ljGFMR0blWFAdTTHFOwb5lHa",
-	"U9ooxmc0z3N7WEvBNTq575USyl5Eghvkxl6ClAmLwDDBB1+14PbeSuKvCqd0TH8ZrOAOiqd64KRdlfIL",
-	"bTHqSDFphdExRafO3i9fsRIvFILBT7C4SEDrK/yWoXZApBISlWEFVKYnMU4hS8yaYXdCJAic5hUhbZPX",
-	"6flSnLoNqlPi7itGxr7+PpXmcYm9pT0G48znWZLAXYIF1XlQmtR+kvt01PjZQ0f9fCRin8UBTVFrmHWw",
-	"0UDlxbkwqDgklU8+MH7vUe/8Fk/AOWQqVGqvrBXYMyxFGrSRYSl5opNs5myuxcenOZJoDpxjcqaJ+M6J",
-	"gUUvshgIi5EbNmWo+sQ5ixRiCdMEyAMkLLa/GZLfsD/rk7+FuBBpiirCUta1AR6DiokCg6/7PnxFnrVu",
-	"SyUeWIzKj7gyqoIeEAfghn4XIioh3FCvPgOLiTNv0qE5k/GOJDcC3hWIJf6mBxoIgnWn1pTfbhkmH5g2",
-	"myOcGUz1xmrii8JVuIJS8Eh3zUCPzM1w90G5C6rq3ePkWEck7Vk/jxWCTnwNxW7BtuL3aAG2pP3AoFq1",
-	"rkMCaR3NjtqvwKCvPWTcqMd2zRr1EjQGFbm8/kjOh2/f9oakPExsTwlIJiWqCDTG3qp1xKi0pXhyB5rp",
-	"iRSsnH3qcIfkTpJ3JOyHw1dlaR0Nw5C8I6NhPwxfWYhLDIyb89FKP+MGZ6hesNQ262npBJ+lOyeA9fNx",
-	"499FzuHhb8UcHP0Vll10f3ac/ejZ8bPUqIy/t3Qgag1Cz84cu84NDeDbtv9u25Y+7jBnrdZsl+KHJ2zD",
-	"xh3yrm2mFcb4VHjmO1gQJxZ1OVdWU2RArjDOIizGyYD8g0oUkyUBHhMzR6aIRNWrSqt9pl09ZcYGNa3G",
-	"04/XxKr5/a9LGtAHVLqse/3Q0iAkcpCMjul5P+yf22kOzNyRODCwGJTo7P8ZOtdYx7j17TKmY2oLRhWS",
-	"qGljARyF4dHWP2+L9myB4r5YAbM0BRszDqIljBjkwM2ZtmN/RbvLBaE9ltUXx3IPRm3+EPHj0Yzyb6d5",
-	"PfzKPe3kzG5iNaBvRqMuYUt0xZ7e8EFhJ4EV9e7AeogNnlicFymSYDFx1B3yp7u/5pD1jxhf/KhWRwYs",
-	"pvntCVmsr/jdFIZvtqbwAMILsuqEu9yO5m1m631uf2aPnx/+Dvzz5sfLOLdgxZ9NVQvuJYzfP1+3fSPF",
-	"SUv4xpV+v3K+/EKypIM449ufasiyj5PeTRaG50gqLK9dfmTGlx1d8xc9VdBvGvheOAGe/a7xo5OhbC1C",
-	"EYVuBCPAu0KiK0227D0dMfCf70PezrIFyW4m3TQ6XrlDpy3frdV2/7nR2UQgUkJrAklSGyS7y0e1gZ6y",
-	"YjTWqJfvkrVF/eepC1mrXZ5p50cyFYpA9XWqEbfbz6OlY/+fZWCZFIUOjeqhYiBTCR3TAUg2eBjS/Db/",
-	"NwAA//8=",
+	"vFZNb9tGEP0ri22B1AAtKnZOvKVuDwECtGjc9hAbwpgcSRuTu5udoSLB4H8vZkl90KQi23V7Eaj9mH0z",
+	"772dfdC5q7yzaJl09qA9BKiQMcR/poi/VmfaAy91oi1UqDOZSHTAr7UJWOiMQ42JpnyJFcgO3nhZRRyM",
+	"XeimaWQxeWcJY9xfQ3BBPnJnGS3LJ3hfmhzYOJt+IWdlbB/xx4Bznekf0j3ctJ2lNEb7o4vfnlYg5cF4",
+	"CaYzjfE4Ge+2RAyV581ul6QenMfApoVYAMeDbV2WcFdim2STdMGGM02yTdvdfcGcdZPoPrIXnNFfn7sC",
+	"R8qb6AqJYDE2N0Q1inPNGCyU17C+KoHoo7H3I8cHBMZiBpGvuQuVfEkWeM6mQp0MkWEXeUZlvYg595i5",
+	"XqLKl2Atlm9IuW9WMazPc8GgTIGWzdxgmKhIlmrDKkMK1ApKU8hvjeonnCwm6m/nrlxVYcixi/WJwRYQ",
+	"ChWA8Wwyhq9V+GDYB7cyBYZxxNukttATFQHc6G/O5R2EGz16Xu2LZ9dwBTwT6mejYJtDI35unbmD/5iA",
+	"frDkkNIettsniuSjIT6tb8NY0UkXj2lwL1YIATb6uf4biXka7ktQPgfVn54w8Di2rzUSD6ENbPRdxf47",
+	"BT1RPEOJSCBj525oGsmN1Dy4SoEiKJG21tmZXkXTI3VmhkM7y/ysvRQEyJlip3iJipbOUxfvr/fXSqDR",
+	"RIlFd39lYUVYrpBUaVaojI1775y7v0f0cqG8//1DNKth4U1vj/3tk7qGtcxK6hioTebtZCo1dR4teKMz",
+	"fTmZTi7FdcDLyFbKsE63tTsvJXkZXmBkVniNbe5DEUtDo1Ig/ahnXkynr9cxT1l5pIm6+7aD1lUFYdMh",
+	"j6VktGD5De3vxR2fKiY/vKAPGD2/qafTS3xE41nUdD1SsOPu6Z4kSPyzKzavVqzTdm36Fuqa+P/K3inm",
+	"Ev1u+u5Y4B3S9ikVV19cPHl1TxVXsaMoF1RA74xlBfaYMOLWEbOkD6Zo2lukRMahBn6J40c0cPiE/Tye",
+	"wn5Jagrd3P6XZPWema/CTq/ebSm+X2TZgGG1rUgdSp3pFLxJV291c9v8EwAA//8=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

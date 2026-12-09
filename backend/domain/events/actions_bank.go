@@ -1,0 +1,59 @@
+package events
+
+// Financial accounts and their transactions (backend/application/banking).
+// Data never holds an IBAN, a counterparty, a description or a file name:
+// ids, kinds, counts and amounts only.
+var (
+	BankAccountCreated = defineAction("bank.account.created",
+		"A financial account was added; entity_id is the account (data: kind, currency).")
+	BankAccountUpdated = defineAction("bank.account.updated",
+		"A financial account's details were changed; entity_id is the account (data: kind, active).")
+	BankAccountDeleted = defineAction("bank.account.deleted",
+		"A financial account without transactions was deleted; entity_id is the account (data: kind).")
+	BankStatementImported = defineAction("bank.statement.imported",
+		"A statement file was read into an account; entity_id is the import (data: account_id, format, added, skipped).")
+	BankImportDeleted = defineAction("bank.import.deleted",
+		"An import was undone: its transactions were removed; entity_id is the import (data: account_id, removed).")
+	BankTransactionCreated = defineAction("bank.transaction.created",
+		"A transaction was typed in by hand; entity_id is the transaction (data: account_id, amount_minor_units, booking_date).")
+	BankTransactionUpdated = defineAction("bank.transaction.updated",
+		"A transaction typed in by hand was changed; entity_id is the transaction (data: account_id, amount_minor_units, booking_date).")
+	BankTransactionDeleted = defineAction("bank.transaction.deleted",
+		"A transaction typed in by hand was deleted; entity_id is the transaction (data: account_id).")
+	BankCSVMappingUpdated = defineAction("bank.csv_mapping.updated",
+		"How an account's own CSV exports read was set; entity_id is the account (data: format).")
+	BankTransactionMatched = defineAction("bank.transaction.matched",
+		"(Part of) a transaction was matched with a sales invoice, an incoming document, a category or another account; entity_id is the transaction (data: target, via, amount_minor_units).")
+	BankTransactionUnmatched = defineAction("bank.transaction.unmatched",
+		"A match of a transaction was undone; entity_id is the transaction (data: target, amount_minor_units).")
+	BankPayoutBooked = defineAction("bank.payout.booked",
+		"A bank transaction was booked as a payout from a payment provider, split into gross, fee and net; entity_id is the transaction (data: provider_account_id, gross_minor_units, fee_minor_units, net_minor_units, fee_detail estimated|typed|unknown, orders).")
+	BankRuleCreated = defineAction("bank.rule.created",
+		"A matching rule was added; entity_id is the rule (data: auto).")
+	BankRuleUpdated = defineAction("bank.rule.updated",
+		"A matching rule was changed; entity_id is the rule (data: auto, active).")
+	BankRuleDeleted = defineAction("bank.rule.deleted",
+		"A matching rule was deleted; entity_id is the rule.")
+	BankPaymentBatchCreated = defineAction("bank.payment_batch.created",
+		"A supplier payment batch was made; entity_id is the batch (data: account_id, execution_date, items, total_minor_units).")
+	BankPaymentBatchExported = defineAction("bank.payment_batch.exported",
+		"A payment batch's SEPA file was downloaded; entity_id is the batch (data: items, total_minor_units, first).")
+	BankPaymentBatchDeleted = defineAction("bank.payment_batch.deleted",
+		"A payment batch with nothing matched was deleted; entity_id is the batch.")
+	BankConnectionCreated = defineAction("bank.connection.created",
+		"A live bank connection was started; entity_id is the connection (data: provider).")
+	BankConnectionAuthorised = defineAction("bank.connection.authorised",
+		"A live bank connection was given access (a consent at the bank or an API key); entity_id is the connection (data: provider, accounts linked, offered: accounts waiting for the shop to choose).")
+	BankConnectionAccountsChosen = defineAction("bank.connection.accounts_chosen",
+		"A shop chose which of the accounts a bank gave access to are read; entity_id is the connection (data: linked, left_out).")
+	BankConnectionDeleted = defineAction("bank.connection.deleted",
+		"A live bank connection was removed; entity_id is the connection (data: provider; reason abandoned when the hourly job cleared a consent never given or ended).")
+	BankConnectionAccountUnlinked = defineAction("bank.connection.account_unlinked",
+		"An account is no longer read through a live connection; entity_id is the connection (data: account_id).")
+	BankConnectionSynced = defineAction("bank.connection.synced",
+		"A live bank connection was read; entity_id is the connection (data: provider, ok, added, skipped, error_code).")
+	BankConnectionSettingsUpdated = defineAction("bank.connection_settings.updated",
+		"A shop's live bank connection settings were changed; entity_id is the tenant (data: enabled, enable_banking, change: settings, key_set or key_removed). Never the application id or the key.")
+	BankPaymentBatchMatched = defineAction("bank.payment_batch.matched",
+		"One debit was matched with every open payment of a batch; entity_id is the batch (data: transaction_id, items, amount_minor_units).")
+)

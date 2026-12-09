@@ -354,6 +354,9 @@ func missingPickItems(lineItems []omsDomain.SalesOrderLineItem, scans []omsDomai
 
 	var missing []MissingPickItem
 	for _, li := range lineItems {
+		if li.FreeLine {
+			continue // nothing to pick
+		}
 		picked := pickedByLineItem[li.ID]
 		if picked < li.Quantity {
 			missing = append(missing, MissingPickItem{LineItemID: li.ID, Name: li.Name, ExpectedQty: li.Quantity, PickedQty: picked})

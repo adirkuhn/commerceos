@@ -83,7 +83,7 @@ func TestCreateShipment_sendsCompanyAddressAsSender(t *testing.T) {
 	f := &createShipmentFixture{
 		result: integrationsDomain.CarrierShipmentResult{ExternalShipmentID: "ref", Barcode: "3SDEVC1"},
 		profiles: &fakeCompanyProfiles{profile: &settingsDomain.CompanyProfile{
-			TenantID: "tenant-1", LegalName: "Cantinho BV", TradingName: "Cantinho Brasileiro", Email: "shop@example.com", Phone: "+31612345678",
+			TenantID: "tenant-1", LegalName: "Example Shop BV", TradingName: "Example Shop", Email: "shop@example.com", Phone: "+31612345678",
 			Address: settingsDomain.CompanyAddress{Street: "Damrak", HouseNumber: "1A", PostalCode: "1012AB", City: "Amsterdam", Country: "NL"},
 		}},
 	}
@@ -92,7 +92,7 @@ func TestCreateShipment_sendsCompanyAddressAsSender(t *testing.T) {
 
 	require.NotNil(t, f.gotRequest.Sender)
 	assert.Equal(t, integrationsDomain.CarrierAddress{
-		Company: "Cantinho Brasileiro", Street: "Damrak", Number: "1A", PostalCode: "1012AB", City: "Amsterdam", CC: "NL",
+		Company: "Example Shop", Street: "Damrak", Number: "1A", PostalCode: "1012AB", City: "Amsterdam", CC: "NL",
 		Email: "shop@example.com", Phone: "+31612345678",
 	}, *f.gotRequest.Sender)
 }

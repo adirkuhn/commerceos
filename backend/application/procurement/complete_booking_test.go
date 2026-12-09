@@ -40,6 +40,8 @@ func TestCompleteBooking_replaysAStagedReceiveIntoRealStock(t *testing.T) {
 	assert.Equal(t, "sku-1", receiveStock.calls[0].SKUID)
 	assert.Equal(t, "warehouse-1", receiveStock.calls[0].WarehouseID)
 	assert.Equal(t, int64(10), receiveStock.calls[0].Quantity)
+	require.NotNil(t, receiveStock.calls[0].BookingID, "the receipt records the delivery it came in with")
+	assert.Equal(t, "booking-1", *receiveStock.calls[0].BookingID)
 	assert.Empty(t, adjustment.calls)
 	assert.Empty(t, writeOff.calls)
 	require.Len(t, scanRepo.markReplayed, 1, "the applied row must be marked replayed so a retried Finish won't re-apply it")

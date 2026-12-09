@@ -1,4 +1,4 @@
-import { test, expect, DEFAULT_APPEARANCE_RESPONSE } from './fixtures'
+import { test, expect, DEFAULT_APPEARANCE_RESPONSE, API_BASE_URL, keepSetting, mintToken } from './fixtures'
 
 // Settings > Appearance: the shop default look and layout changes preview
 // live on the whole app, and a saved appearance survives a reload. Runs
@@ -7,6 +7,14 @@ import { test, expect, DEFAULT_APPEARANCE_RESPONSE } from './fixtures'
 for (const appearance of ['light', 'dark'] as const) {
   test.describe(`appearance settings, ${appearance}`, () => {
     test.use({ appearance, look: null })
+    // The shop's saved appearance as it was before, put back whatever happens
+    // (an old backend without the API has nothing to put back).
+    let restore: () => Promise<void> = async () => undefined
+    test.beforeEach(async ({ request }) => {
+      const res = await request.get(`${API_BASE_URL}/settings/appearance`, { headers: { Authorization: `Bearer ${mintToken()}` } })
+      if (res.ok()) restore = await keepSetting(request, '/settings/appearance')
+    })
+    test.afterEach(async () => restore())
 
     test('sets the default look and layout for the whole shop', async ({ page }) => {
       // Until the backend image with the new /settings/appearance is
@@ -59,11 +67,6 @@ for (const appearance of ['light', 'dark'] as const) {
       expect(await htmlHasClass('look-graphite')).toBe(true)
       await page.screenshot({ path: `e2e-screenshots/appearance-${appearance}-graphite-sales-orders.png` })
 
-      // Leave the shop as it was for other specs.
-      await page.goto('/settings/appearance')
-      await page.getByRole('button', { name: 'Back to defaults' }).click()
-      await page.getByRole('button', { name: 'Save appearance' }).click()
-      await expect(page.getByRole('status')).toHaveText('Saved')
     })
   })
 }

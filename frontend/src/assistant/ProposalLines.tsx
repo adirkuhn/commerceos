@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Money } from '../format/amountVisibility'
+import { ProposalMoney as Money } from './ProposalMoney'
 import type { ProposalLine, ProposalShortfall } from './types'
 
 const TH = 'px-2 py-1.5 text-2xs font-medium text-ink-4 caps-label'
@@ -37,8 +37,8 @@ export function ProposalLinesTable({ lines, currency, showListPrice }: { lines: 
           </tr>
         </thead>
         <tbody>
-          {lines.map(l => (
-            <tr key={l.sku_id} className="border-b border-line last:border-0">
+          {lines.map((l, i) => (
+            <tr key={`${l.sku_id}-${i}`} className="border-b border-line last:border-0">
               <ProductCell line={l} />
               <td className={`${TD} text-right tabular-nums`}>{l.quantity}</td>
               {showListPrice && (

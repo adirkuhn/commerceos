@@ -6,7 +6,9 @@
     "orderExported": "Order exported to MyParcel",
     "shipmentCancelled": "Shipment cancelled",
     "shipmentCreated": "Shipment created via {{provider}}",
-    "shipmentFailed": "Failed to create {{provider}} shipment"
+    "shipmentFailed": "Failed to create {{provider}} shipment",
+    "invoiceByRule": "Invoice made by rule “{{rule}}”",
+    "invoiceRuleFailed": "Rule “{{rule}}” could not finish the invoice: {{error}}"
   },
   "backToOrders": "Back to orders",
   "bolConfirmation": {
@@ -114,7 +116,6 @@
     "failedLoadLabel": "Failed to load label",
     "failedSaveNote": "Failed to save note",
     "failedUpdateStatus": "Failed to update status",
-    "invoice": "Invoice",
     "lineItems": "Line items",
     "noNotes": "No notes",
     "notes": "Notes",
@@ -127,7 +128,6 @@
     "paymentLabel": "Payment:",
     "payments": "Payments",
     "pickingList": "Picking list",
-    "printInvoice": "Print invoice",
     "printLabel": "Print label",
     "printLabelTitle": "Print shipping label",
     "printPickingList": "Print picking list",
@@ -155,7 +155,16 @@
     "customerChangeFailed": "The customer couldn't be changed.",
     "fromQuote": "From quote",
     "editCustomer": "Edit customer",
-    "edit": "Edit"
+    "edit": "Edit",
+    "description": "Description",
+    "unitPrice": "Unit price",
+    "amount": "Amount",
+    "billTo": "Bill to",
+    "shipTo": "Ship to",
+    "orderDate": "Order date",
+    "yourReference": "Your reference",
+    "channel": "Channel",
+    "paymentFact": "Payment"
   },
   "errors": {
     "loadOrders": "Failed to load orders",
@@ -290,7 +299,7 @@
     "unitPrice": "Unit price",
     "lineTotal": "Total",
     "remove": "Remove {{name}}",
-    "noItems": "Search above to add products.",
+    "noItems": "Add products with the search below.",
     "overStock": "Only {{available}} in stock",
     "order": "Order",
     "warehouse": "Warehouse",
@@ -324,12 +333,15 @@
     "phone": "Phone",
     "needItems": "Add at least one product.",
     "needWarehouse": "Choose a warehouse.",
-    "taxGap": {
-      "country": "No default tax country is set, so this order gets no VAT.",
-      "defaultClass": "No tax class is marked as default, so products on the company default and shipping get no VAT.",
-      "rate": "The default tax class has no rate for {{country}}, so products on it and shipping get no VAT.",
-      "fix": "Set it up in Settings → Tax"
-    }
+    "billTo": "Bill to",
+    "sheet": "Sales order",
+    "inStock_one": "{{count}} in stock",
+    "inStock_other": "{{count}} in stock",
+    "noVat": "No VAT is set up yet, so this order gets no VAT.",
+    "noVatFix": "Import your country’s VAT in Settings → VAT",
+    "customerReference": "Your reference",
+    "customerReferencePlaceholder": "PO number, project…",
+    "freeLineIncomplete": "Every free line needs a description and its VAT."
   },
   "lineChanges": {
     "replacedBy": "Replaced by {{product}} × {{quantity}}",
@@ -364,5 +376,66 @@
     "voidHint": "This order is cancelled, failed or refunded.",
     "legUpNext": "{{leg}} up next",
     "summary": "Order journey: {{state}}"
+  },
+  "draft": {
+    "discard": "Discard draft",
+    "discardTitle": "Throw this draft away?",
+    "discardMessage": "The draft order is deleted. Nothing else changes.",
+    "discardConfirm": "Discard draft",
+    "discardFailed": "The draft could not be deleted.",
+    "loadFailed": "The draft order could not be opened.",
+    "inert": "Saved as a draft while you type. A draft has no number and takes no stock until you create the order.",
+    "listTitle": "Drafts",
+    "noCustomer": "No customer yet",
+    "lines_one": "{{count}} line",
+    "lines_other": "{{count}} lines",
+    "open": "Open draft"
+  },
+  "menu": {
+    "send": "Send",
+    "email": "Email the confirmation…",
+    "emailHint": "With the PDF attached, now or later",
+    "markSent": "Mark as sent…",
+    "markSentHint": "You sent it yourself",
+    "download": "Download",
+    "pdf": "Order confirmation (PDF)",
+    "pdfFailed": "The PDF could not be made.",
+    "more": "More",
+    "invoice": "Convert to invoice",
+    "pickingList": "Print picking list",
+    "cancelOrder": "Cancel order",
+    "cancelTitle": "Cancel order {{number}}?",
+    "cancelMessage": "The order gets the status Cancelled.",
+    "sent": "Sent",
+    "planned": "Email planned",
+    "marked": "Marked as sent"
+  },
+  "send": {
+    "title": "Send order confirmation {{number}}",
+    "manualText": "The confirmation is recorded as sent today; nothing is emailed.",
+    "failed": "The order confirmation could not be sent."
+  },
+  "bulkDocs": {
+    "send": "Email confirmations",
+    "markSent": "Mark as sent",
+    "download": "Download PDFs",
+    "failed": "The action could not be carried out",
+    "sendTitle_one": "Email {{count}} order confirmation?",
+    "sendTitle_other": "Email {{count}} order confirmations?",
+    "sendMessage": "Each goes to the order's billing address with the standard email and its PDF attached.",
+    "sendConfirm": "Send",
+    "markSentTitle_one": "Mark {{count}} confirmation as sent?",
+    "markSentTitle_other": "Mark {{count}} confirmations as sent?",
+    "notPrinted": "Could not be printed.",
+    "skipped_one": "{{count}} order was left out:",
+    "skipped_other": "{{count}} orders were left out:",
+    "done": {
+      "send_one": "{{count}} confirmation sent",
+      "send_other": "{{count}} confirmations sent",
+      "mark-sent_one": "{{count}} confirmation marked as sent",
+      "mark-sent_other": "{{count}} confirmations marked as sent",
+      "pdf_one": "{{count}} PDF downloaded",
+      "pdf_other": "{{count}} PDFs downloaded"
+    }
   }
 }

@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 
 	taxDomain "github.com/adirkuhn/commerceos/domain/tax"
+	"github.com/adirkuhn/commerceos/domain/vat"
 )
 
 // newMockGormDB returns a *gorm.DB backed by sqlmock, wired to satisfy
@@ -35,100 +36,22 @@ func newMockGormDB(t *testing.T, n int) *gorm.DB {
 	return gormDB
 }
 
-type stubTaxClassRepo struct {
-	created   []taxDomain.TaxClass
-	createErr error
-
-	findResult *taxDomain.TaxClass
-	findErr    error
-
-	list    []taxDomain.TaxClass
-	listErr error
-
-	updated   []taxDomain.TaxClass
-	updateErr error
-
-	deleted   []string
-	deleteErr error
+// stubVATCodes is the shop's VAT codes: "code-1" (21% sales, the
+// default) and "purchase-1".
+type stubVATCodes struct {
+	codes []vat.Code
+	err   error
 }
 
-func (s *stubTaxClassRepo) Create(_ context.Context, c *taxDomain.TaxClass) error {
-	if s.createErr != nil {
-		return s.createErr
-	}
-	if c.ID == "" {
-		c.ID = "class-1"
-	}
-	s.created = append(s.created, *c)
-	return nil
-}
-func (s *stubTaxClassRepo) FindByID(_ context.Context, _ string) (*taxDomain.TaxClass, error) {
-	return s.findResult, s.findErr
-}
-func (s *stubTaxClassRepo) List(_ context.Context) ([]taxDomain.TaxClass, error) {
-	return s.list, s.listErr
-}
-func (s *stubTaxClassRepo) Update(_ context.Context, c *taxDomain.TaxClass) error {
-	if s.updateErr != nil {
-		return s.updateErr
-	}
-	s.updated = append(s.updated, *c)
-	return nil
-}
-func (s *stubTaxClassRepo) Delete(_ context.Context, id string) error {
-	if s.deleteErr != nil {
-		return s.deleteErr
-	}
-	s.deleted = append(s.deleted, id)
-	return nil
+func newStubVATCodes() *stubVATCodes {
+	return &stubVATCodes{codes: []vat.Code{
+		{ID: "code-1", Kind: vat.Sales, RateBasisPoints: 2100, Active: true, IsDefault: true},
+		{ID: "purchase-1", Kind: vat.Purchase, RateBasisPoints: 2100, Active: true},
+	}}
 }
 
-type stubTaxRateRepo struct {
-	upserted  []taxDomain.TaxRate
-	upsertErr error
-
-	findResult *taxDomain.TaxRate
-	findErr    error
-
-	list    []taxDomain.TaxRate
-	listErr error
-
-	deleted   []string
-	deleteErr error
-}
-
-func (s *stubTaxRateRepo) Upsert(_ context.Context, r *taxDomain.TaxRate) error {
-	if s.upsertErr != nil {
-		return s.upsertErr
-	}
-	if r.ID == "" {
-		r.ID = "rate-1"
-	}
-	s.upserted = append(s.upserted, *r)
-	return nil
-}
-func (s *stubTaxRateRepo) FindByID(_ context.Context, _ string) (*taxDomain.TaxRate, error) {
-	return s.findResult, s.findErr
-}
-func (s *stubTaxRateRepo) List(_ context.Context) ([]taxDomain.TaxRate, error) {
-	return s.list, s.listErr
-}
-func (s *stubTaxRateRepo) Delete(_ context.Context, id string) error {
-	if s.deleteErr != nil {
-		return s.deleteErr
-	}
-	s.deleted = append(s.deleted, id)
-	return nil
-}
-
-type stubSKUTaxClassChecker struct {
-	exists bool
-	err    error
-}
-
-func (s *stubSKUTaxClassChecker) ExistsWithTaxClass(_ context.Context, _ string) (bool, error) {
-	return s.exists, s.err
-}
+func (s *stubVATCodes) List(context.Context) ([]vat.Code, error)    { return s.codes, s.err }
+func (s *stubVATCodes) CreateAll(context.Context, []vat.Code) error { return nil }
 
 type stubExternalTaxClassLinkRepo struct {
 	upserted  []taxDomain.ExternalTaxClassLink

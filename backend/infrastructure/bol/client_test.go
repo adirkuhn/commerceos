@@ -313,7 +313,7 @@ func TestClient_ListEconomicOperators_hitsRealPathAndHeader(t *testing.T) {
 			gotAccept = r.Header.Get("Accept")
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"operators": []map[string]any{
-					{"id": "3fa85f64-5717-4562-b3fc-2c963f66afa6", "name": "Cantinho Brasileiro", "status": "VALID"},
+					{"id": "3fa85f64-5717-4562-b3fc-2c963f66afa6", "name": "Example Shop", "status": "VALID"},
 				},
 			})
 		}
@@ -325,6 +325,6 @@ func TestClient_ListEconomicOperators_hitsRealPathAndHeader(t *testing.T) {
 	assert.Equal(t, "application/vnd.economic-operator.v1+json", gotAccept)
 	require.Len(t, operators, 1)
 	assert.Equal(t, "3fa85f64-5717-4562-b3fc-2c963f66afa6", operators[0].ID)
-	assert.Equal(t, "Cantinho Brasileiro", operators[0].Name)
+	assert.Equal(t, "Example Shop", operators[0].Name)
 	assert.Equal(t, "VALID", operators[0].Status)
 }

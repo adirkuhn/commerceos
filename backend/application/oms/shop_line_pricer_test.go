@@ -26,11 +26,10 @@ type stubShopTaxRates struct {
 	rate       int64
 	err        error
 	gotClass   *string
-	gotCountry string
 }
 
-func (s *stubShopTaxRates) RateBasisPoints(_ context.Context, taxClassID *string, country string) (int64, error) {
-	s.gotClass, s.gotCountry = taxClassID, country
+func (s *stubShopTaxRates) RateBasisPoints(_ context.Context, vatCodeID *string) (int64, error) {
+	s.gotClass = vatCodeID
 	return s.rate, s.err
 }
 
@@ -45,7 +44,6 @@ func TestShopLinePricer_splitsVATOutOfATaxInclusivePrice(t *testing.T) {
 	assert.True(t, includesTax)
 	assert.Equal(t, omsDomain.LineAmounts{Subtotal: 398, SubtotalTax: 33, Total: 398, TotalTax: 33}, amounts)
 	assert.Equal(t, &class, rates.gotClass)
-	assert.Equal(t, "NL", rates.gotCountry)
 }
 
 func TestShopLinePricer_addsVATOnTopOfATaxExclusivePrice(t *testing.T) {

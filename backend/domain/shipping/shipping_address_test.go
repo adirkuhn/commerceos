@@ -11,7 +11,7 @@ import (
 
 func validAddress() shippingDomain.ShippingAddress {
 	return shippingDomain.ShippingAddress{
-		Company: " Cantinho Brasileiro ", Street: "Damrak", Number: "1", NumberSuffix: "A",
+		Company: " Example Shop ", Street: "Damrak", Number: "1", NumberSuffix: "A",
 		PostalCode: "1012 ab", City: "Amsterdam", CC: "nl", Email: "shop@example.com", Phone: "+31612345678",
 	}
 }
@@ -20,7 +20,7 @@ func TestNewShippingAddress_normalizes(t *testing.T) {
 	a, err := shippingDomain.NewShippingAddress(validAddress())
 
 	require.NoError(t, err)
-	assert.Equal(t, "Cantinho Brasileiro", a.Company)
+	assert.Equal(t, "Example Shop", a.Company)
 	assert.Equal(t, "1012AB", a.PostalCode)
 	assert.Equal(t, "NL", a.CC)
 }

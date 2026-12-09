@@ -26,9 +26,6 @@ func TestMigration232_Integration_marksTaxInclusiveLinesAndTaxesAddedItems(t *te
 	_, posLineID := seedSalesOrderWithLineItemForPackingDB(t, db, ctx, skuID, warehouseID)
 
 	require.NoError(t, db.Exec(`INSERT INTO tenant_settings (tenant_id, prices_include_tax, default_tax_country) VALUES (?, true, 'NL')`, tenantID).Error)
-	require.NoError(t, db.Exec(`INSERT INTO tax_classes (tenant_id, name, is_default) VALUES (?, 'Reduced', true)`, tenantID).Error)
-	require.NoError(t, db.Exec(`INSERT INTO tax_rates (tenant_id, tax_class_id, country, rate_basis_points)
-		SELECT tenant_id, id, 'nl', 900 FROM tax_classes WHERE tenant_id = ?`, tenantID).Error)
 
 	var wooOrderID, wooLineID, addedLineID string
 	err := tenant.WithTenant(ctx, db, func(ctx context.Context) error {
@@ -69,6 +66,11 @@ func TestMigration232_Integration_marksTaxInclusiveLinesAndTaxesAddedItems(t *te
 	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = sqlDB.Close() })
+	// Tax classes existed until migration 263.
+	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 262))
+	require.NoError(t, db.Exec(`INSERT INTO tax_classes (tenant_id, name, is_default) VALUES (?, 'Reduced', true)`, tenantID).Error)
+	require.NoError(t, db.Exec(`INSERT INTO tax_rates (tenant_id, tax_class_id, country, rate_basis_points)
+		SELECT tenant_id, id, 'nl', 900 FROM tax_classes WHERE tenant_id = ?`, tenantID).Error)
 	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 231))
 	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 232))
 

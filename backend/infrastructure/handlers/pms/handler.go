@@ -292,7 +292,7 @@ func NewListPriceListUseCase(db *gorm.DB) *apppms.ListPriceListUseCase {
 	return apppms.NewListPriceListUseCase(db, catalog,
 		invapp.NewGetSKUAvailabilityUseCase(db, repositories.NewStockMovementRepo(db), repositories.NewBatchRepo(db)),
 		repositories.NewTenantSettingsRepo(db), repositories.NewCategoryRepo(db),
-		apptax.NewTaxRateResolver(repositories.NewTaxClassRepo(db), repositories.NewTaxRateRepo(db)))
+		apptax.NewTaxRateResolver(repositories.NewVATCodeRepo(db)))
 }
 
 // Register is the production wiring: creates repos + use cases, then

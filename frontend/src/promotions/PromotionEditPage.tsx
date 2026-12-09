@@ -1,3 +1,4 @@
+import { useModules } from '../modules/ModulesProvider'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Search, Trash2, ArrowLeft } from 'lucide-react'
@@ -27,6 +28,8 @@ interface PromotionEditPageProps {
 }
 
 export function PromotionEditPage({ token, promotionId, onCreate, onUpdate, onClose }: PromotionEditPageProps) {
+  // The performance card reads the reports API: only with Reports on.
+  const reportsOn = useModules().isOn('reports')
   const { formatDate } = useDateFormat()
   const { t } = useTranslation(['promotions', 'common'])
   const [name, setName] = useState('')
@@ -295,7 +298,7 @@ export function PromotionEditPage({ token, promotionId, onCreate, onUpdate, onCl
             </div>
           </form>
 
-          {promotionId && <PromotionPerformanceCard token={token} promotionId={promotionId} />}
+          {promotionId && reportsOn && <PromotionPerformanceCard token={token} promotionId={promotionId} />}
         </div>
       </div>
     </div>

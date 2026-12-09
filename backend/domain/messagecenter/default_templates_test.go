@@ -85,7 +85,7 @@ func TestDefaultTemplates_orderEmailsShowTheOrder(t *testing.T) {
 
 	body := mc.Render(d.Template.Body, trigger.SampleData(), html.EscapeString)
 
-	for _, want := range []string{"Cantinho Brasileiro", "1001", "Pão de queijo 400g", "€ 14,93", "Kalverstraat 10"} {
+	for _, want := range []string{"Example Shop", "1001", "Pão de queijo 400g", "€ 14,93", "Kalverstraat 10"} {
 		assert.Contains(t, body, want)
 	}
 }

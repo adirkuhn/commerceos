@@ -46,7 +46,7 @@ test('price list: discounted prices and a B2B quote exported as CSV', async ({ p
     await expect(line.getByRole('textbox', { name: `Unit price ${code}` })).toHaveValue('7.00')
     await line.getByRole('spinbutton', { name: `Qty ${code}` }).fill('30')
     await expect(page.getByTestId('quote-total')).toContainText('€210.00')
-    await expect(line.getByRole('cell').nth(2)).toHaveAttribute('title', 'Only 25 available')
+    await expect(line.getByText('25 in stock')).toHaveAttribute('title', 'Only 25 available')
 
     // Below cost: always flagged, whatever the shop's markup target.
     const price = line.getByRole('textbox', { name: `Unit price ${code}` })
@@ -60,7 +60,8 @@ test('price list: discounted prices and a B2B quote exported as CSV', async ({ p
     await expect(page.getByTestId('quote-total')).toContainText('€105.00')
 
     const downloadPromise = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Export CSV' }).click()
+    await page.getByRole('button', { name: 'Download' }).click()
+    await page.getByRole('menuitem', { name: 'CSV file' }).click()
     const download = await downloadPromise
     expect(download.suggestedFilename()).toMatch(/^quote-\d{4}-\d{2}-\d{2}\.csv$/)
     const csv = (await readFile(await download.path())).toString('utf8').replace(/^﻿/, '')
@@ -95,8 +96,11 @@ test('price list: set cost, save a quote, reopen and delete it', async ({ page, 
 
     await page.goto(`/quotes/new?discount=10&lines=${product.id}.${sku.id}.20`)
     const quoteName = `E2E customer ${stamp}`
-    await page.getByRole('textbox', { name: 'Quote name' }).fill(quoteName)
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await page.getByRole('textbox', { name: 'Reference' }).fill(quoteName)
+    // Saved as a draft by itself; making it final gives it its number.
+    await expect(page.getByTestId('save-status')).toHaveText('Draft saved')
+    await page.getByRole('button', { name: 'Make final' }).click()
+    await expect(page.getByTestId('quote-reference')).toBeVisible()
     const reference = await page.getByTestId('quote-reference').textContent()
     expect(reference).toMatch(/^Q-\d{4,}$/)
     await expect(page.getByTestId('quote-total')).toContainText('€180.00')
@@ -106,7 +110,8 @@ test('price list: set cost, save a quote, reopen and delete it', async ({ page, 
     const saved = page.getByTestId(`saved-quote-${reference}`)
     await expect(saved).toContainText('€180.00')
     await saved.getByRole('button', { name: `Open ${reference}` }).click()
-    await expect(page.getByTestId(`quote-line-${sku.id}`).getByRole('textbox', { name: `Unit price ${code}` })).toHaveValue('9.00')
+    // Reopening loads the quote, then its prices: give it time.
+    await expect(page.getByTestId(`quote-line-${sku.id}`).getByRole('textbox', { name: `Unit price ${code}` })).toHaveValue('9.00', { timeout: 15000 })
 
     await page.getByRole('button', { name: 'All quotes' }).click()
     await page.getByRole('textbox', { name: /search quotes/i }).fill(quoteName)
@@ -137,8 +142,8 @@ test('quotes: convert to a sales order, short stock goes to Stock issues', async
   })
 
   await page.goto(`/quotes/new?lines=${product.id}.${sku.id}.8`)
-  await page.getByRole('textbox', { name: 'Quote name' }).fill(`E2E convert ${stamp}`)
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Reference' }).fill(`E2E convert ${stamp}`)
+  await page.getByRole('button', { name: 'Make final' }).click()
   await expect(page.getByTestId('quote-reference')).toBeVisible()
   const quoteUrl = page.url()
 

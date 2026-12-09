@@ -95,6 +95,50 @@
           "messageOne": "1 event has not been processed for {{hours}} hours. Contact support if this keeps happening."
         }
       }
+    },
+    "quotes": {
+      "quote": {
+        "accepted": {
+          "title": "Quote {{number}} accepted",
+          "message": "The customer accepted the quote online and signed it."
+        },
+        "rejected": {
+          "title": "Quote {{number}} declined",
+          "message": "The customer declined the quote online."
+        },
+        "order_failed": {
+          "title": "No order made of quote {{number}}",
+          "message": "The quote was accepted, but its sales order could not be made: {{error}}"
+        }
+      }
+    },
+    "invoices": {
+      "order_rule": {
+        "failed": {
+          "title": "Invoice for order {{number}} not finished",
+          "message": "Rule “{{rule}}” could not finish the invoice: {{error}}"
+        }
+      }
+    },
+    "incoming": {
+      "email": {
+        "failing": {
+          "title": "Mailbox for documents not read",
+          "message": "The mailbox for incoming documents could not be read. Its settings say why; it is tried again later."
+        }
+      }
+    },
+    "bank": {
+      "connection": {
+        "failing": {
+          "title": "Bank connection with {{bank}} not read",
+          "message": "Transactions could not be fetched from {{bank}}. The connection says why; it is tried again later."
+        },
+        "expiring": {
+          "title": "Bank connection with {{bank}} ends soon",
+          "message": "The access {{bank}} gave ends on {{date}}. Connect again before then to keep fetching transactions."
+        }
+      }
     }
   }
 }

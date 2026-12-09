@@ -15,7 +15,7 @@ import (
 
 func companyWithAddress() *fakeCompanyProfiles {
 	return &fakeCompanyProfiles{profile: &settingsDomain.CompanyProfile{
-		TenantID: "tenant-1", LegalName: "Cantinho BV", TradingName: "Cantinho Brasileiro", Email: "shop@example.com", Phone: "+31612345678",
+		TenantID: "tenant-1", LegalName: "Example Shop BV", TradingName: "Example Shop", Email: "shop@example.com", Phone: "+31612345678",
 		Address: settingsDomain.CompanyAddress{Street: "Damrak", HouseNumber: "1A", PostalCode: "1012AB", City: "Amsterdam", Country: "NL"},
 	}}
 }
@@ -40,7 +40,7 @@ func TestShipmentAddressResolver_noTenantSenderFallsBackToCompanyProfile(t *test
 	require.NoError(t, err)
 	require.NotNil(t, got.Sender)
 	assert.Equal(t, integrationsDomain.CarrierAddress{
-		Company: "Cantinho Brasileiro", Street: "Damrak", Number: "1A", PostalCode: "1012AB", City: "Amsterdam", CC: "NL",
+		Company: "Example Shop", Street: "Damrak", Number: "1A", PostalCode: "1012AB", City: "Amsterdam", CC: "NL",
 		Email: "shop@example.com", Phone: "+31612345678",
 	}, *got.Sender)
 	assert.Nil(t, got.Return)

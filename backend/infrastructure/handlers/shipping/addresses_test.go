@@ -44,7 +44,7 @@ func addressesRouter(get *stubGetAddresses, update *stubUpdateAddresses) http.Ha
 }
 
 func TestGetShippingAddresses_200(t *testing.T) {
-	company := &shippingDomain.ShippingAddress{Company: "Cantinho", Street: "Damrak", Number: "1", PostalCode: "1012AB", City: "Amsterdam", CC: "NL"}
+	company := &shippingDomain.ShippingAddress{Company: "Example Shop", Street: "Damrak", Number: "1", PostalCode: "1012AB", City: "Amsterdam", CC: "NL"}
 	r := addressesRouter(&stubGetAddresses{result: &appshipping.ShippingAddresses{CompanyAddress: company}}, &stubUpdateAddresses{})
 
 	w := httptest.NewRecorder()
@@ -53,7 +53,7 @@ func TestGetShippingAddresses_200(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Body.String(), `"sender_address":null`)
 	assert.Contains(t, w.Body.String(), `"return_address":null`)
-	assert.Contains(t, w.Body.String(), `"company":"Cantinho"`)
+	assert.Contains(t, w.Body.String(), `"company":"Example Shop"`)
 }
 
 func putAddresses(r http.Handler, body string) *httptest.ResponseRecorder {

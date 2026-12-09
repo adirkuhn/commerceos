@@ -51,9 +51,7 @@ var (
 	ChannelCategoryImported = defineAction("channels.category.imported",
 		"A category was created from an external shop's category while importing its products. data: provider, external_id, name, slug, parent_id.")
 	ChannelTaxClassImported = defineAction("channels.tax_class.imported",
-		"A tax class was created for an external shop's tax class. data: provider, external_slug, name.")
-	ChannelTaxRateImported = defineAction("channels.tax_rate.imported",
-		"A tax rate was created or updated from an external shop's tax rates. data: provider, tax_class_id, country, rate_basis_points.")
+		"An external shop's tax class was linked to the sales VAT code at its rate (one is added when the shop has none); entity_id is the link. data: provider, external_slug, vat_code_id.")
 	ChannelCustomerImported = defineAction("channels.customer.imported",
 		"A customer was created from an external shop's customer. data: provider, external_customer_id, email, source (customer_import, order_import).")
 	ChannelOrderImported = defineAction("channels.order.imported",

@@ -1,0 +1,122 @@
+{
+  "title": "Layouts de documentos",
+  "intro": "Como seus orçamentos, confirmações de pedido e faturas ficam. Cada tipo tem seus próprios layouts, um deles o padrão; um orçamento, pedido ou fatura pode escolher outro layout do seu tipo. Notas de crédito saem como faturas. Um tipo sem layouts usa o layout padrão do sistema.",
+  "loadFailed": "Não foi possível carregar os layouts.",
+  "saveFailed": "Não foi possível salvar o layout.",
+  "back": "Layouts de documentos",
+  "save": "Salvar layout",
+  "saving": "Salvando…",
+  "style": "Estilo",
+  "styles": {
+    "classic": "Clássico",
+    "classicText": "Títulos e linhas escuros; sua cor destaca o total.",
+    "modern": "Moderno",
+    "modernText": "Título, cabeçalhos e linhas na sua cor, com uma faixa no topo.",
+    "compact": "Compacto",
+    "compactText": "Letras pequenas e linhas juntas, para documentos longos."
+  },
+  "accent": "Cor",
+  "font": "Fonte",
+  "fonts": {
+    "sans": "Sem serifa",
+    "serif": "Com serifa"
+  },
+  "logo": "Logo",
+  "logoAlt": "Logo",
+  "noLogo": "Sem logo",
+  "addLogo": "Adicionar logo",
+  "replaceLogo": "Trocar",
+  "removeLogo": "Remover logo",
+  "logoFile": "Arquivo do logo",
+  "logoProblem": {
+    "type": "Escolha uma imagem PNG ou JPEG.",
+    "size": "O logo pode ter no máximo 512 KB."
+  },
+  "logoSide": "Posição do logo",
+  "addressSide": "Endereço do cliente",
+  "addressSideHelp": "À esquerda, o endereço aparece na janela de um envelope com janela.",
+  "side": {
+    "left": "Esquerda",
+    "right": "Direita",
+    "center": "Centro"
+  },
+  "footer": "Texto do rodapé",
+  "footerPlaceholder": "Ex.: suas condições de entrega",
+  "footerHelp": "Aparece no rodapé de cada página, ao lado do número da página.",
+  "preview": "Prévia",
+  "previewLoading": "Desenhando a prévia…",
+  "previewFailed": "Não foi possível desenhar a prévia.",
+  "sections": {
+    "look": "Aparência",
+    "logo": "Logotipo",
+    "details": "Seus dados",
+    "address": "Endereço do cliente",
+    "facts": "Linha de dados",
+    "footer": "Rodapé e pagamento"
+  },
+  "textSize": "Tamanho do texto",
+  "logoSize": "Tamanho do logotipo",
+  "sizes": {
+    "small": "Pequeno",
+    "medium": "Médio",
+    "normal": "Normal",
+    "large": "Grande"
+  },
+  "detailsHelp": "Os dados marcados aparecem sob o seu nome. Preencha-os em Configurações → Empresa.",
+  "details": {
+    "email": "E-mail",
+    "phone": "Telefone",
+    "website": "Site",
+    "coc": "Número na Câmara de Comércio",
+    "vat": "Número de IVA",
+    "iban": "IBAN",
+    "bic": "BIC"
+  },
+  "factsHelp": "A linha sob o título. A data do documento sempre aparece.",
+  "facts": {
+    "due_date": "Vencimento",
+    "valid_until": "Válido até",
+    "credits": "Fatura creditada",
+    "reference": "Sua referência"
+  },
+  "paymentText": "Terminar as faturas com como pagar",
+  "paymentTextHelp": "O texto de pagamento do fluxo, sob as observações. Escreva-o em Configurações > Fluxos.",
+  "openPdf": "Abrir como PDF",
+  "paymentQr": "QR code de pagamento",
+  "paymentQrHelp": "Os clientes leem com o app do banco para pagar: em faturas em euro, com seu IBAN preenchido em Empresa.",
+  "standard": "Layout padrão do sistema",
+  "editNamed": "Editar {{name}}",
+  "samples": {
+    "quote": "Um orçamento de exemplo neste layout",
+    "order": "Uma confirmação de pedido de exemplo neste layout",
+    "invoice": "Uma fatura de exemplo neste layout"
+  },
+  "kinds": {
+    "quote": "Orçamentos",
+    "order": "Pedidos de venda",
+    "invoice": "Faturas de venda"
+  },
+  "newTitles": {
+    "quote": "Novo layout de orçamento",
+    "order": "Novo layout de pedido de venda",
+    "invoice": "Novo layout de fatura de venda"
+  },
+  "none": "Ainda sem layouts: estes saem no layout padrão do sistema.",
+  "default": "Padrão",
+  "makeDefault": "Tornar padrão",
+  "makeDefaultNamed": "Tornar {{name}} o padrão",
+  "deleteNamed": "Excluir {{name}}",
+  "delete": "Excluir",
+  "deleteTitle": "Excluir {{name}}?",
+  "deleteMessage": "Documentos que o escolheram saem no layout padrão do seu tipo.",
+  "deleteFailed": "Não foi possível excluir o layout.",
+  "add": "Adicionar layout",
+  "addNamed": "Adicionar um layout para {{kind}}",
+  "startFrom": "Começar com {{style}}",
+  "copyOf": "Cópia de {{name}}",
+  "name": "Nome",
+  "picker": "Layout",
+  "editLayouts": "Editar layouts",
+  "makeLayout": "Adicionar layouts",
+  "defaultNamed": "Padrão ({{name}})"
+}
