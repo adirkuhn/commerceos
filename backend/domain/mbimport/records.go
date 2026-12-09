@@ -81,6 +81,9 @@ type LedgerAccount struct {
 		Code string `json:"code"`
 	} `json:"taxonomy_item"`
 	FinancialAccountID *ID `json:"financial_account_id"`
+	// ParentID is the account this one sits under, such as an asset's
+	// accumulated depreciation under the asset.
+	ParentID *ID `json:"parent_id"`
 }
 
 // TaxRate is a Moneybird tax rate.
@@ -116,6 +119,7 @@ type Contact struct {
 
 // Detail is a line of an invoice or purchase document.
 type Detail struct {
+	ID              ID      `json:"id"`
 	LedgerAccountID *ID     `json:"ledger_account_id"`
 	TaxRateID       *ID     `json:"tax_rate_id"`
 	AmountDecimal   Decimal `json:"amount_decimal"`
@@ -130,6 +134,24 @@ type Payment struct {
 	Price       Decimal `json:"price"`
 	// PriceBase is Price in the administration's currency.
 	PriceBase Decimal `json:"price_base"`
+	// InvoiceType and InvoiceID name the document paid: "SalesInvoice",
+	// "Document" (a purchase invoice, receipt or sale invoiced
+	// elsewhere) or "VatDocument" (a VAT return).
+	InvoiceType string `json:"invoice_type"`
+	InvoiceID   ID     `json:"invoice_id"`
+	// FinancialMutationID is the bank transaction the payment came with;
+	// nil for one booked without (marked paid, paid from another
+	// account).
+	FinancialMutationID *ID `json:"financial_mutation_id"`
+	// LedgerAccountID is where the money went or came from: the bank's
+	// own account, or the account it was booked on.
+	LedgerAccountID *ID `json:"ledger_account_id"`
+}
+
+// Booking is part of a bank transaction booked on a ledger account.
+type Booking struct {
+	LedgerAccountID ID      `json:"ledger_account_id"`
+	Price           Decimal `json:"price"`
 }
 
 // Attachment is a file kept with a document.
@@ -228,6 +250,10 @@ type FinancialMutation struct {
 	Amount              Decimal `json:"amount"`
 	ContraAccountName   *string `json:"contra_account_name"`
 	ContraAccountNumber *string `json:"contra_account_number"`
+	// Payments are the documents the transaction paid, Bookings what of
+	// it was booked on a ledger account.
+	Payments []Payment `json:"payments"`
+	Bookings []Booking `json:"ledger_account_bookings"`
 }
 
 // Asset is a fixed asset with its depreciation plan.
@@ -238,11 +264,26 @@ type Asset struct {
 	PurchaseDate    string  `json:"purchase_date"`
 	PurchaseValue   Decimal `json:"purchase_value"`
 	Plan            *struct {
-		Active          bool    `json:"active"`
-		LifespanInYears Decimal `json:"lifespan_in_years"`
-		ResidualValue   Decimal `json:"residual_value"`
+		Active              bool    `json:"active"`
+		LifespanInYears     Decimal `json:"lifespan_in_years"`
+		ResidualValue       Decimal `json:"residual_value"`
+		MonthlyDepreciation Decimal `json:"monthly_depreciation"`
 	} `json:"value_change_plan"`
+	// ValueChanges are what Moneybird wrote off so far, month by month.
+	ValueChanges []ValueChange `json:"value_changes"`
+	// Sources are the purchase lines the asset was bought with.
+	Sources []struct {
+		DetailID ID `json:"detail_id"`
+	} `json:"sources"`
 	Disposal json.RawMessage `json:"disposal"`
+}
+
+// ValueChange is a change of an asset's value: "linear" for a month of
+// depreciation (a negative amount).
+type ValueChange struct {
+	Type   string  `json:"type"`
+	Date   string  `json:"date"`
+	Amount Decimal `json:"amount"`
 }
 
 // Disposed tells whether Moneybird has the asset sold or scrapped.

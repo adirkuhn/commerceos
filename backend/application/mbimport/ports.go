@@ -25,6 +25,10 @@ type Reader interface {
 	Get(ctx context.Context, adminID, path string) (json.RawMessage, error)
 	// SyncIDs lists every record of a kind, such as "sales_invoices".
 	SyncIDs(ctx context.Context, adminID, kind string) ([]mbimport.Version, error)
+	// SyncIDsIn lists the records of a kind dated in a period, as
+	// mbimport.SyncPeriods writes it: for a kind Moneybird lists only
+	// this year of unless asked (bank transactions).
+	SyncIDsIn(ctx context.Context, adminID, kind, period string) ([]mbimport.Version, error)
 	FetchByIDs(ctx context.Context, adminID, kind string, ids []mbimport.ID) ([]json.RawMessage, error)
 	// Download reads a file in the administration, such as an invoice's
 	// PDF: its bytes and content type.
@@ -108,6 +112,29 @@ type Purchase struct {
 type Payment struct {
 	Date        time.Time
 	AmountMinor int64
+	// LedgerAccountID is the account a payment that did not pass the bank
+	// was booked on (a lease, a loan, a write-off); nil waits on the
+	// suspense account for its bank transaction.
+	LedgerAccountID *string
+}
+
+// DocumentKind is what a payment pays: a sales invoice or an incoming
+// document.
+type DocumentKind string
+
+const (
+	SalesDocument    DocumentKind = "invoice"
+	IncomingDocument DocumentKind = "incoming"
+)
+
+// TransactionPart is a part of a bank transaction to match: a document it
+// paid (Amount positive, how much), or a category it was booked on (Amount
+// with the transaction's sign).
+type TransactionPart struct {
+	Kind            DocumentKind
+	DocumentID      string
+	LedgerAccountID string
+	AmountMinor     int64
 }
 
 // FinancialAccount is a bank account to find or add.
@@ -126,15 +153,19 @@ type Transaction struct {
 	Description      string
 }
 
-// Asset is a fixed asset; its accounts other than the asset account are
-// the shop's fixed asset roles.
+// Asset is a fixed asset. Its depreciation and expense accounts are the
+// shop's fixed asset roles when "".
 type Asset struct {
-	Name           string
-	AssetAccountID string
-	PurchaseDate   time.Time
-	CostMinor      int64
-	ResidualMinor  int64
-	LifeMonths     int
+	Name                  string
+	AssetAccountID        string
+	DepreciationAccountID string
+	ExpenseAccountID      string
+	PurchaseDate          time.Time
+	CostMinor             int64
+	ResidualMinor         int64
+	LifeMonths            int
+	// ProrateFirstMonth: the month it was bought writes off only its days.
+	ProrateFirstMonth bool
 }
 
 // Targets take the records in, each through the shop's own use case, so
@@ -185,5 +216,24 @@ type Targets interface {
 	// FinancialAccount finds the bank account with the IBAN, or adds it.
 	FinancialAccount(ctx context.Context, in FinancialAccount) (string, error)
 	RecordTransaction(ctx context.Context, accountID string, in Transaction) (string, error)
+	// TransactionMatched says the transaction is matched with anything
+	// already (by an earlier run, or by hand).
+	TransactionMatched(ctx context.Context, transactionID string) (bool, error)
+	// MatchRecorded matches the transaction with the document's payment of
+	// p's day and amount that waits for it; false when none waits.
+	MatchRecorded(ctx context.Context, transactionID string, kind DocumentKind, documentID string, p Payment) (bool, error)
+	// MatchPart matches part of the transaction with a document (paying it)
+	// or a category.
+	MatchPart(ctx context.Context, transactionID string, part TransactionPart) error
+	// FillPurchaseCategories gives a document's lines without a category
+	// the one accounts has for their position; it returns how many changed.
+	FillPurchaseCategories(ctx context.Context, documentID string, accounts map[int]string) (int, error)
+	// BookPurchasePaymentOn books the document's payment of p's day and
+	// amount that waits for its bank transaction on p's account instead;
+	// false when none waits.
+	BookPurchasePaymentOn(ctx context.Context, documentID string, p Payment) (bool, error)
 	CreateAsset(ctx context.Context, in Asset) (string, error)
+	// UpdateAsset brings an asset taken in before in line with in: its
+	// accounts and how its first month is written off.
+	UpdateAsset(ctx context.Context, id string, in Asset) error
 }
