@@ -40,6 +40,7 @@ const PAGE_MODULE: Partial<Record<NavItem, ModuleId>> = {
   'sync-log': 'channels',
   picking: 'warehouse',
   packing: 'warehouse',
+  deliveries: 'warehouse',
   'stock-issues': 'warehouse',
   inventory: 'warehouse',
   warehouses: 'warehouse',

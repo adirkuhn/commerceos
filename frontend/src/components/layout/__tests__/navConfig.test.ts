@@ -127,7 +127,7 @@ describe('navGroupsForRole', () => {
 
   it('groups daily warehouse work together', () => {
     const warehouse = navGroupsForRole('customer_user').find(g => g.id === 'warehouse')
-    expect(warehouse?.items.map(i => i.id)).toEqual(['picking', 'packing', 'stock-issues', 'inventory', 'warehouses'])
+    expect(warehouse?.items.map(i => i.id)).toEqual(['picking', 'packing', 'deliveries', 'stock-issues', 'inventory', 'warehouses'])
   })
 
   it('highlights the one reports link on every report page', () => {

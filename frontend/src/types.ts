@@ -20,6 +20,7 @@ export type NavItem =
   | 'orders'
   | 'picking'
   | 'packing'
+  | 'deliveries'
   | 'suppliers'
   | 'procurement'
   | 'purchase-planner'
