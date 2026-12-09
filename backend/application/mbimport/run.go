@@ -185,7 +185,10 @@ func (r *run) step(ctx context.Context) error {
 	case mbimport.StepSalesInvoices:
 		return r.synced(ctx, "sales_invoices", linkSalesInvoice, r.withOrders(r.withContacts(linkCustomer, r.salesInvoice)))
 	case mbimport.StepExternalSalesInvoices:
-		return r.synced(ctx, "external_sales_invoices", linkExternalSale, r.withOrders(r.withContacts(linkCustomer, r.externalSale)))
+		// Its default list leaves out some sales of earlier years.
+		s := r.withOrders(r.withContacts(linkCustomer, r.externalSale))
+		s.allYears = true
+		return r.synced(ctx, "external_sales_invoices", linkExternalSale, s)
 	case mbimport.StepPurchaseInvoices:
 		return r.synced(ctx, "documents/purchase_invoices", linkPurchase,
 			r.purchaseStep(r.withContacts(linkSupplier, r.purchase("purchase_invoice", "documents/purchase_invoices"))))
@@ -243,7 +246,7 @@ type stepOne struct {
 	mark  string
 	again func(ctx context.Context, raw json.RawMessage, target string) error
 	// allYears reads the records of every year (SyncPeriods): Moneybird
-	// lists only this year's of some kinds unless asked.
+	// leaves earlier years' records of some kinds out of its default list.
 	allYears bool
 }
 

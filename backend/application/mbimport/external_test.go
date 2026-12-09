@@ -200,3 +200,17 @@ func TestRunDue_a_purchase_not_processed_in_Moneybird_comes_in_unbooked(t *testi
 		notes(t, f)["45"])
 	assert.Zero(t, problemCount(t, f))
 }
+
+func TestRunDue_reads_sales_invoiced_elsewhere_of_every_year(t *testing.T) {
+	f := setUp(t)
+	f.reader.records["external_sales_invoices"] = []string{
+		// Last year's till sale: the source leaves it out of its list unless asked per period.
+		`{"id": 86, "contact_id": 30, "reference": "POS-1700000000006", "date": "2025-12-30", "state": "paid", "prices_are_incl_tax": true,
+		  "details": [{"ledger_account_id": 1, "tax_rate_id": 21, "amount_decimal": "1", "description": "Carne Seca", "price": "12.1"}],
+		  "payments": [{"id": 6, "payment_date": "2025-12-30", "price": "12.1"}]}`,
+	}
+	importAll(t, f)
+
+	assert.NotNil(t, invoiceNumbered(f, "POS-1700000000006"), "last year's sale came in")
+	assert.Equal(t, 1, f.reader.calls["syncin:external_sales_invoices:201801..202712"], "read per period, not only the default list")
+}
