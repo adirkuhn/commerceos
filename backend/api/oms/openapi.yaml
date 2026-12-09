@@ -94,6 +94,19 @@ paths:
             sales are handed over at the counter). Omitted or false means no
             filter.
           schema: { type: boolean }
+        - name: delivery_from
+          in: query
+          description: >
+            Narrows to orders with a booked own delivery (local_delivery) on
+            or after this day. Combine with delivery_to for a range; both
+            ends inclusive. Omitted means no lower bound.
+          schema: { type: string, format: date }
+        - name: delivery_to
+          in: query
+          description: >
+            Narrows to orders with a booked own delivery on or before this
+            day. Omitted means no upper bound.
+          schema: { type: string, format: date }
         - name: ship_due
           in: query
           description: >
@@ -1399,6 +1412,19 @@ components:
         awaiting_confirmation is an on-hold order paid offline (bank
         transfer, SEPA) the store must confirm.
 
+    LocalDelivery:
+      type: object
+      required: [date, slot_start, slot_end]
+      properties:
+        date: { type: string, format: date, description: The booked delivery day (the shop's calendar day). }
+        slot_start: { type: string, description: 'Start of the booked time range, "HH:MM"; empty when none was booked.' }
+        slot_end: { type: string, description: 'End of the booked time range, "HH:MM"; empty when none was booked.' }
+        presence_confirmed_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the customer confirmed someone will be home; null when not (yet) confirmed.
+
     SalesOrder:
       type: object
       required: [id, source, external_order_id, status, payment_status, warehouse_id, currency_code, total_minor_units, occurred_at, created_at]
@@ -1456,11 +1482,17 @@ components:
           format: date
           nullable: true
           description: >-
-            The calendar date the order must be handed to the carrier by --
-            null when the channel gives no deadline. Only bol.com orders
-            carry one (the day before Bol's latest/exact delivery date, a
-            Sunday moved back to Saturday), and only orders imported after
-            it existed.
+            The calendar date the order must leave by -- null when the
+            channel gives no deadline. A bol.com order carries the day
+            before Bol's latest/exact delivery date (a Sunday moved back to
+            Saturday); an order with a booked own delivery carries its
+            delivery day.
+        local_delivery:
+          allOf: [{ $ref: '#/components/schemas/LocalDelivery' }]
+          nullable: true
+          description: >-
+            The day and time range the shop delivers this order itself
+            (no carrier label); absent for a carrier-shipped order.
         occurred_at: { type: string, format: date-time }
         created_at: { type: string, format: date-time }
         needs_stock_review:

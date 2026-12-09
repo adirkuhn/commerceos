@@ -50,7 +50,8 @@ func (h *Handler) ListSalesOrders(c *gin.Context, params genoms.ListSalesOrdersP
 		Page: page, PerPage: perPage, SortBy: sortBy, SortDir: sortDir,
 		NeedsStockReview: params.NeedsStockReview, NeedsSKUReview: params.NeedsSkuReview,
 		Fulfilled: params.Fulfilled, Packed: params.Packed, AwaitingPicking: params.AwaitingPicking != nil && *params.AwaitingPicking, Status: statuses, Source: sources, CustomerID: params.CustomerId, QuoteID: quoteIDParam(params.QuoteId),
-		ShipDue: params.ShipDue != nil && *params.ShipDue,
+		ShipDue:      params.ShipDue != nil && *params.ShipDue,
+		DeliveryFrom: fromGenDate(params.DeliveryFrom), DeliveryTo: fromGenDate(params.DeliveryTo),
 	})
 	if err := mapError(c, err); err != nil {
 		return
@@ -329,7 +330,7 @@ func toGenSalesOrder(o omsDomain.SalesOrder, origin integrationsDomain.SalesOrde
 		ShippingMethod: &o.ShippingMethod, ShippingMethodTitle: &o.ShippingMethodTitle, TransactionId: &o.TransactionID,
 		PaymentProvider: &o.PaymentProvider, PaymentExternalId: &o.PaymentExternalID,
 		PaymentStatus: genoms.PaymentStatus(o.PaymentStatus()), PaymentReference: &paymentReference,
-		DatePaid: o.DatePaid, DateCompleted: o.DateCompleted, ShipByDate: toGenDate(o.ShipByDate), OccurredAt: o.OccurredAt, CreatedAt: o.CreatedAt,
+		DatePaid: o.DatePaid, DateCompleted: o.DateCompleted, ShipByDate: toGenDate(o.ShipByDate), LocalDelivery: toGenLocalDelivery(o.LocalDelivery), OccurredAt: o.OccurredAt, CreatedAt: o.CreatedAt,
 		NeedsStockReview: &o.NeedsStockReview, NeedsSkuReview: &o.NeedsSKUReview, Fulfilled: &o.Fulfilled,
 		Packed: &o.Packed,
 	}
