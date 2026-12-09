@@ -1,4 +1,4 @@
-import { test, expect, api, keepSetting, API_BASE_URL } from './fixtures'
+import { test, expect, api, keepSetting, keepModules, API_BASE_URL } from './fixtures'
 
 // The shop's own deliveries against the real backend (migrations 902-903):
 // a shipping method set as own delivery in Settings -> Shipping takes the
@@ -20,6 +20,9 @@ test('an own-delivery order gets no carrier label and shows the delivery card', 
     .variants.flatMap(v => v.skus ?? []).find(s => s.sku_code)
   test.skip(!warehouse || !sku, 'tenant needs a warehouse and a product with a SKU')
 
+  // Own delivery is its own module, off until a shop turns it on.
+  const restoreModules = await keepModules(request)
+  await api(request, token, '/settings/modules/deliveries', { method: 'PUT', body: { enabled: true } })
   const restore = await keepSetting(request, '/deliveries/settings')
   const order = await api<SalesOrderDetail>(request, token, '/sales-orders', {
     method: 'POST',
@@ -33,8 +36,9 @@ test('an own-delivery order gets no carrier label and shows the delivery card', 
     // Settings -> Shipping: add the method as own delivery.
     await page.goto('/settings/shipping')
     const section = page.getByRole('heading', { name: 'Own delivery' }).locator('..').locator('..')
-    await section.getByLabel('Shipping method id').fill(method)
-    await section.getByRole('button', { name: 'Add' }).click()
+    // Picked by name: the order above came in with this method.
+    await section.getByRole('combobox', { name: 'Add a shipping method' }).click()
+    await section.getByRole('option', { name: `Own van · ${method}` }).click()
     await section.getByRole('button', { name: 'Save' }).click()
     await expect(section.getByRole('status')).toHaveText('Delivery settings saved.')
     await expect.poll(async () => (await api<{ own_delivery_methods: string[] }>(request, token, '/deliveries/settings', { method: 'GET' })).own_delivery_methods)
@@ -65,5 +69,6 @@ test('an own-delivery order gets no carrier label and shows the delivery card', 
   } finally {
     await api(request, token, `/sales-orders/${order.sales_order.id}`, { method: 'DELETE' }).catch(() => undefined)
     await restore()
+    await restoreModules()
   }
 })
