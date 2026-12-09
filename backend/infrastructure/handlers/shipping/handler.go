@@ -12,6 +12,7 @@ import (
 	genshipping "github.com/adirkuhn/commerceos/api/shipping"
 	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
 	appoms "github.com/adirkuhn/commerceos/application/oms"
+	appdeliveries "github.com/adirkuhn/commerceos/application/deliveries"
 	appshipping "github.com/adirkuhn/commerceos/application/shipping"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	shippingDomain "github.com/adirkuhn/commerceos/domain/shipping"
@@ -141,7 +142,10 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret, publicAPIBaseURL st
 		appshipping.NewGetShippingSettingsUseCase(db, settingsRepo, overrideRepo),
 		appshipping.NewUpdateShippingSettingsUseCase(db, settingsRepo, outboxRepo),
 		appshipping.NewUpsertCarrierOverrideUseCase(db, overrideRepo, outboxRepo),
-		appshipping.NewCreateShipmentUseCase(db, connRepo, settingsRepo, overrideRepo, shipmentRepo, carrierFactory, encryptionSecret, recordActivity, tenantSettingsRepo, salesOrderRepo, exportMyParcelOrderUC, lineItemRepo, skuRepo, outboxRepo, addressResolver, labelRepo),
+		appshipping.NewOwnDeliveryLabelGuard(
+			appshipping.NewCreateShipmentUseCase(db, connRepo, settingsRepo, overrideRepo, shipmentRepo, carrierFactory, encryptionSecret, recordActivity, tenantSettingsRepo, salesOrderRepo, exportMyParcelOrderUC, lineItemRepo, skuRepo, outboxRepo, addressResolver, labelRepo),
+			db, salesOrderRepo, appdeliveries.NewGetSettingsUseCase(db, repositories.NewDeliverySettingsRepo(db)),
+		),
 		appshipping.NewGetShipmentLabelUseCase(db, shipmentRepo, connRepo, settingsRepo, carrierFactory, encryptionSecret, labelRepo),
 		appshipping.NewListShipmentsForOrderUseCase(db, shipmentRepo, overrideRepo),
 		exportMyParcelOrderUC,

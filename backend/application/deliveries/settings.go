@@ -11,6 +11,7 @@ import (
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	deliveriesDomain "github.com/adirkuhn/commerceos/domain/deliveries"
 	"github.com/adirkuhn/commerceos/domain/events"
+	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
@@ -95,4 +96,14 @@ func coldChain(s *deliveriesDomain.Settings) []string {
 		return []string{}
 	}
 	return s.ColdChainCategoryIDs
+}
+
+// OwnDeliveryMethods is the shipping methods the shop delivers itself --
+// what label creation checks (application/shipping.OwnDeliveryLabelGuard).
+func (uc *GetSettingsUseCase) OwnDeliveryMethods(ctx context.Context) (omsDomain.OwnDeliveryMethods, error) {
+	s, err := uc.Execute(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return s.Methods(), nil
 }

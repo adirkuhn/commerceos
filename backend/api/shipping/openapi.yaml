@@ -349,6 +349,15 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ShipmentResponse' }
         '400': { $ref: '#/components/responses/Error' }
+        '404':
+          description: The sales order does not exist.
+          $ref: '#/components/responses/Error'
+        '422':
+          description: >-
+            OWN_DELIVERY_NO_CARRIER_LABEL -- the shop delivers this order
+            itself (a booked delivery day, or a shipping method listed in
+            the delivery settings), so no carrier label is bought.
+          $ref: '#/components/responses/Error'
         '502':
           description: MyParcel rejected the shipment (invalid address, etc) -- nothing was persisted locally.
           $ref: '#/components/responses/Error'

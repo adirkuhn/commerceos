@@ -64,3 +64,13 @@ func TestUpdateSettings_OnlyOwnersAndAdmins(t *testing.T) {
 	assert.ErrorIs(t, err, deliveriesDomain.ErrSettingsForbidden)
 	assert.Nil(t, repo.upserted)
 }
+
+func TestGetSettings_OwnDeliveryMethods(t *testing.T) {
+	saved := deliveriesDomain.NewSettings("tenant-1", []string{"cb_frozen_delivery"}, nil)
+	uc := deliveries.NewGetSettingsUseCase(newMockGormDB(t, 1), &fakeSettingsRepo{saved: &saved})
+
+	got, err := uc.OwnDeliveryMethods(ctxAs(tenant.RoleCustomerUser))
+
+	require.NoError(t, err)
+	assert.Equal(t, omsDomain.OwnDeliveryMethods{"cb_frozen_delivery"}, got)
+}
