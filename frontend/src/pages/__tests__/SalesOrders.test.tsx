@@ -71,6 +71,9 @@ vi.mock('../../shipping/api', () => ({
 vi.mock('../../pricelist/api', () => ({ listPriceList: vi.fn(async () => ({ rows: [], total: 0, pricesIncludeTax: true })), setAutomaticCostPrice: vi.fn() }))
 vi.mock('../../customers/api', () => ({ createCustomer: vi.fn(), getCustomer: vi.fn(), listContactPersons: vi.fn().mockResolvedValue([]) }))
 vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn() }))
+vi.mock('../../search/api', () => ({ globalSearch: vi.fn(async () => ({
+  products: [], suppliers: [], sales_orders: [], customers: [{ id: 'cust-2', display_name: 'Example Shop B.V.', first_name: '', last_name: '', email: 'shop@example.com' }],
+})) }))
 // Draft orders, kept in memory.
 const draftStore = vi.hoisted(() => ({ drafts: {} as Record<string, { id: string; content: Record<string, unknown> }>, next: 1 }))
 vi.mock('../../oms/drafts/draftsApi', () => ({
@@ -670,6 +673,42 @@ describe('Sales order detail page', () => {
     await screen.findByText('Blue Widget')
     expect(screen.queryByRole('link', { name: 'Jane Doe' })).not.toBeInTheDocument()
     expect(screen.getAllByText('Jane Doe').length).toBeGreaterThan(0)
+  })
+
+  it('has no customer box: the quote link and ship-by sit in the header, the email in Bill to', async () => {
+    vi.mocked(omsApi.listSalesOrders).mockResolvedValue({ salesOrders: [salesOrder()], total: 1 })
+    vi.mocked(omsApi.getSalesOrder).mockResolvedValue(detail({
+      sales_order: salesOrder({ customer_id: 'cust-1', quote_id: 'q-1', ship_by_date: '2026-10-14', billing: { first_name: 'Jan', last_name: 'Voorbeeld', email: 'jan@example.com' } }),
+    }))
+
+    render(<MemoryRouter><SalesOrders /></MemoryRouter>)
+    await userEvent.click(await screen.findByText('#1001'))
+
+    expect(await screen.findByRole('link', { name: /from quote/i })).toHaveAttribute('href', '/quotes/q-1')
+    expect(screen.queryByRole('heading', { name: 'Customer' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit customer' })).not.toBeInTheDocument()
+    const billTo = screen.getByRole('region', { name: 'Bill to' })
+    expect(within(billTo).getByRole('link', { name: 'Jan Voorbeeld' })).toHaveAttribute('href', '/customers/cust-1')
+    expect(within(billTo).getByText('jan@example.com')).toBeInTheDocument()
+  })
+
+  it('changes the customer from Bill to: the pick is saved with its addresses', async () => {
+    vi.mocked(omsApi.listSalesOrders).mockResolvedValue({ salesOrders: [salesOrder()], total: 1 })
+    vi.mocked(omsApi.getSalesOrder).mockResolvedValue(detail({
+      sales_order: salesOrder({ customer_id: 'cust-1', billing: { first_name: 'Jan', last_name: 'Voorbeeld' } }),
+    }))
+    vi.mocked(customersApi.getCustomer).mockResolvedValue({ id: 'cust-2', billing: { company: 'Example Shop B.V.', city: 'Rotterdam' } } as Awaited<ReturnType<typeof customersApi.getCustomer>>)
+    vi.mocked(omsApi.updateSalesOrder).mockResolvedValue(salesOrder({ customer_id: 'cust-2', billing: { company: 'Example Shop B.V.', city: 'Rotterdam' } }))
+
+    render(<MemoryRouter><SalesOrders /></MemoryRouter>)
+    await userEvent.click(await screen.findByText('#1001'))
+    const billTo = await screen.findByRole('region', { name: 'Bill to' })
+    await userEvent.click(within(billTo).getByRole('button', { name: 'Change' }))
+    await userEvent.type(within(billTo).getByRole('textbox', { name: 'Customer' }), 'exa')
+    await userEvent.click(await within(billTo).findByRole('button', { name: /Example Shop B\.V\./ }))
+
+    await waitFor(() => expect(omsApi.updateSalesOrder).toHaveBeenCalledWith('test-token', 'so-1', { customer_id: 'cust-2', billing: { company: 'Example Shop B.V.', city: 'Rotterdam' } }))
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Bill to' })).queryByRole('textbox', { name: 'Customer' })).not.toBeInTheDocument())
   })
 
   it('shows "No notes" when the order has no customer note', async () => {
