@@ -904,7 +904,8 @@ describe('Settings > Localization', () => {
     await openLocalizationSection()
 
     await waitFor(() => expect(tenantSettingsApi.getTenantSettings).toHaveBeenCalled())
-    expect(screen.getByLabelText('Default currency')).toHaveValue('EUR')
+    // The form fills once the settings call settles, not when it starts.
+    await waitFor(() => expect(screen.getByLabelText('Default currency')).toHaveValue('EUR'))
     expect(screen.getByLabelText('Timezone')).toHaveValue('Europe/Amsterdam')
   })
 
