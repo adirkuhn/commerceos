@@ -23,8 +23,7 @@ import { MissingVatWarning } from '../tax/MissingVatWarning'
 import { toEditInput } from './create/editDraft'
 import { useEditDraft } from './hooks/useEditDraft'
 import { draftTotals, pricesIncludeTax, toCreateInput, type OrderDraft } from './create/orderDraft'
-import { STATUS_OPTIONS } from './salesOrderDisplay'
-import { salesOrderStatusLabel } from './statusLabel'
+import { DEFAULT_NEW_ORDER_STATUS, NewOrderStatusSelect } from './create/NewOrderStatusSelect'
 import { useConfirm } from '../components/common/useConfirm'
 import { SaveStatus } from '../documents/SaveStatus'
 import { LayoutPicker } from '../layouts/LayoutPicker'
@@ -40,7 +39,7 @@ const nowLocal = () => {
 }
 
 const emptyDraft = (): OrderDraft => ({
-  warehouseId: '', status: 'processing', occurredAt: nowLocal(), number: '', note: '', customerId: null,
+  warehouseId: '', status: DEFAULT_NEW_ORDER_STATUS, occurredAt: nowLocal(), number: '', note: '', customerId: null,
   billing: {}, shipping: {}, shippingSameAsBilling: true, lines: [], shipping_cost: 0, feeLabel: '', fee: 0, customerReference: '',
 })
 
@@ -291,12 +290,7 @@ export function CreateSalesOrderPage({ onCreate, onClose, edit, draftId = null, 
                   </select>
                 </div>
                 {!edit && (
-                  <div>
-                    <label htmlFor="so-status" className={label}>{t('form.status')}</label>
-                    <select id="so-status" value={draft.status} onChange={e => set('status', e.target.value as OrderDraft['status'])} className={input}>
-                      {STATUS_OPTIONS.map(s => <option key={s} value={s}>{salesOrderStatusLabel(s)}</option>)}
-                    </select>
-                  </div>
+                  <NewOrderStatusSelect value={draft.status} onChange={status => set('status', status)} className={input} labelClassName={label} />
                 )}
                 <div>
                   <label htmlFor="so-note" className={label}>{t('form.note')}</label>

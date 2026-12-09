@@ -1,7 +1,7 @@
 import i18next from 'i18next'
 import type { SalesOrder, SalesOrderStatus, Address } from './types'
 
-export const STATUS_OPTIONS: SalesOrderStatus[] = ['pending', 'processing', 'on-hold', 'shipped', 'completed', 'cancelled', 'refunded', 'failed', 'partially_refunded']
+export const STATUS_OPTIONS: SalesOrderStatus[] = ['pending', 'awaiting_payment', 'processing', 'on-hold', 'shipped', 'completed', 'cancelled', 'refunded', 'failed', 'partially_refunded']
 
 // salesOrderSourceLabel is the channel an order came in through, as staff
 // name it: 'manual' (created here in the admin) reads "Internal",
@@ -19,11 +19,12 @@ export function salesOrderSourceLabel(source: string): string {
   }
 }
 
-// customerName is the billing name, else the billing email, else
-// unknownLabel (admin tables use an em dash; scanner screens spell it out).
+// customerName is the billing name, else the billing company (a company
+// customer's order often has no person on it), else the billing email,
+// else unknownLabel (admin tables use an em dash; scanner screens spell it out).
 export function customerName(order: SalesOrder, unknownLabel = '—'): string {
   const name = [order.billing?.first_name, order.billing?.last_name].filter(Boolean).join(' ')
-  return name || order.billing?.email || unknownLabel
+  return name || order.billing?.company || order.billing?.email || unknownLabel
 }
 
 // shippingAddressLine is a one-line "street, postcode city, country"

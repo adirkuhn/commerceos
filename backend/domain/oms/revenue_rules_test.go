@@ -47,5 +47,6 @@ func TestSalesOrderStatuses_ListsEveryStatus(t *testing.T) {
 		omsDomain.SalesOrderStatusPending, omsDomain.SalesOrderStatusProcessing, omsDomain.SalesOrderStatusOnHold,
 		omsDomain.SalesOrderStatusShipped, omsDomain.SalesOrderStatusCompleted, omsDomain.SalesOrderStatusCancelled,
 		omsDomain.SalesOrderStatusRefunded, omsDomain.SalesOrderStatusFailed, omsDomain.SalesOrderStatusPartiallyRefunded,
+		omsDomain.SalesOrderStatusAwaitingPayment,
 	}, omsDomain.SalesOrderStatuses())
 }

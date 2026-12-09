@@ -101,6 +101,10 @@ main() {
 
 	log "$version failed to start; services:"
 	docker compose ps -a || true
+	# The migrate log in full: a failing migration's reason comes first and
+	# the list of pending ones after it, which a short tail would cut off.
+	log "migrate log:"
+	docker compose logs --no-color migrate || true
 	docker compose logs --no-color --tail 50 || true
 	if [[ $mode == rollback || -z $current || $current == "$version" ]]; then
 		log "not rolling back automatically; deploy a known good version by hand (deploy.sh <version>)"

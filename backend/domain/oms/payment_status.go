@@ -1,5 +1,7 @@
 package oms
 
+import "github.com/adirkuhn/commerceos/domain/errs"
+
 // PaymentStatus answers "did this order's payment succeed?" -- derived
 // from Status and DatePaid (never stored), so it can't drift from them.
 type PaymentStatus string
@@ -46,6 +48,8 @@ func (o SalesOrder) PaymentStatus() PaymentStatus {
 	switch o.Status {
 	case SalesOrderStatusOnHold:
 		return PaymentStatusAwaitingConfirmation
+	case SalesOrderStatusAwaitingPayment:
+		return PaymentStatusAwaitingPayment
 	case SalesOrderStatusCancelled:
 		return PaymentStatusCancelledUnpaid
 	default:
@@ -104,4 +108,28 @@ func PaymentRecordExpectedStatuses() []SalesOrderStatus {
 		}
 	}
 	return out
+}
+
+// ErrSalesOrderAlreadyPaid: the order is paid already (or past being paid:
+// shipped, completed, refunded).
+var ErrSalesOrderAlreadyPaid = errs.New("SALES_ORDER_ALREADY_PAID", "this sales order is already paid")
+
+// ErrSalesOrderNotPayable: a cancelled or failed order is not paid.
+var ErrSalesOrderNotPayable = errs.New("SALES_ORDER_NOT_PAYABLE", "a cancelled or failed sales order cannot be marked paid")
+
+// CanMarkPaid decides whether the order may be marked paid -- by hand, or
+// because its invoice was paid: it waits for its payment (pending, on
+// hold or awaiting payment, with no paid date yet).
+func (o SalesOrder) CanMarkPaid() error {
+	switch o.Status {
+	case SalesOrderStatusCancelled, SalesOrderStatusFailed:
+		return ErrSalesOrderNotPayable
+	case SalesOrderStatusPending, SalesOrderStatusOnHold, SalesOrderStatusAwaitingPayment:
+		if o.DatePaid != nil {
+			return ErrSalesOrderAlreadyPaid
+		}
+		return nil
+	default:
+		return ErrSalesOrderAlreadyPaid
+	}
 }

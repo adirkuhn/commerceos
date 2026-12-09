@@ -315,6 +315,25 @@ func (r *reader) SyncIDs(_ context.Context, _, kind string) ([]mbimport.Version,
 	}
 	return out, nil
 }
+
+// SyncIDsIn lists the records of a kind dated in period ("YYYYMM..YYYYMM").
+func (r *reader) SyncIDsIn(_ context.Context, _, kind, period string) ([]mbimport.Version, error) {
+	r.count("syncin:" + kind + ":" + period)
+	from, to, _ := strings.Cut(period, "..")
+	var out []mbimport.Version
+	for _, s := range r.records[kind] {
+		var v struct {
+			ID   mbimport.ID `json:"id"`
+			Date string      `json:"date"`
+		}
+		_ = json.Unmarshal([]byte(s), &v)
+		month := strings.ReplaceAll(v.Date, "-", "")
+		if len(month) >= 6 && month[:6] >= from && month[:6] <= to {
+			out = append(out, mbimport.Version{ID: v.ID, Version: 1})
+		}
+	}
+	return out, nil
+}
 func (r *reader) FetchByIDs(_ context.Context, _, kind string, ids []mbimport.ID) ([]json.RawMessage, error) {
 	r.count("fetch:" + kind)
 	if len(ids) > 100 {
@@ -354,6 +373,16 @@ func (s source) Open(token string) appmb.Reader { s.r.token = token; return s.r 
 
 // targets records what the shop was asked to take in.
 type targets struct {
+	// waiting are the payments recorded that wait for their bank
+	// transaction, as "doc:date:amount"; matched what MatchRecorded and
+	// MatchPart matched, as "tx>..."; booked the payments BookPurchasePaymentOn
+	// booked; filled the categories FillPurchaseCategories gave.
+	waiting   map[string]bool
+	matched   []string
+	booked    []string
+	filled    map[string]map[int]string
+	updated   map[string]appmb.Asset
+	matchedTx map[string]bool
 	rates     []string
 	chartSet  bool
 	chart     []ledger.Account
@@ -452,7 +481,71 @@ func (t *targets) RecordSalesInvoice(_ context.Context, in appmb.SalesInvoice) (
 	return fmt.Sprintf("inv-%d", len(t.invoices)), nil
 }
 func (t *targets) RecordInvoicePayment(_ context.Context, id string, p appmb.Payment) error {
-	t.payments = append(t.payments, fmt.Sprintf("%s:%s:%d", id, p.Date.Format(time.DateOnly), p.AmountMinor))
+	return t.recordPayment(id, p)
+}
+
+func (t *targets) recordPayment(id string, p appmb.Payment) error {
+	key := fmt.Sprintf("%s:%s:%d", id, p.Date.Format(time.DateOnly), p.AmountMinor)
+	if p.LedgerAccountID != nil {
+		t.payments = append(t.payments, key+"@"+*p.LedgerAccountID)
+		return nil
+	}
+	t.payments = append(t.payments, key)
+	if t.waiting == nil {
+		t.waiting = map[string]bool{}
+	}
+	t.waiting[key] = true
+	return nil
+}
+
+func (t *targets) TransactionMatched(_ context.Context, tx string) (bool, error) {
+	return t.matchedTx[tx], nil
+}
+func (t *targets) MatchRecorded(_ context.Context, tx string, kind appmb.DocumentKind, doc string, p appmb.Payment) (bool, error) {
+	key := fmt.Sprintf("%s:%s:%d", doc, p.Date.Format(time.DateOnly), p.AmountMinor)
+	if !t.waiting[key] {
+		return false, nil
+	}
+	delete(t.waiting, key)
+	t.match(tx, fmt.Sprintf("recorded %s %s", kind, key))
+	return true, nil
+}
+func (t *targets) MatchPart(_ context.Context, tx string, part appmb.TransactionPart) error {
+	if part.DocumentID != "" {
+		t.match(tx, fmt.Sprintf("pays %s %s %d", part.Kind, part.DocumentID, part.AmountMinor))
+		return nil
+	}
+	t.match(tx, fmt.Sprintf("category %s %d", part.LedgerAccountID, part.AmountMinor))
+	return nil
+}
+func (t *targets) match(tx, what string) {
+	if t.matchedTx == nil {
+		t.matchedTx = map[string]bool{}
+	}
+	t.matchedTx[tx] = true
+	t.matched = append(t.matched, tx+">"+what)
+}
+func (t *targets) FillPurchaseCategories(_ context.Context, doc string, accounts map[int]string) (int, error) {
+	if t.filled == nil {
+		t.filled = map[string]map[int]string{}
+	}
+	t.filled[doc] = accounts
+	return len(accounts), nil
+}
+func (t *targets) BookPurchasePaymentOn(_ context.Context, doc string, p appmb.Payment) (bool, error) {
+	key := fmt.Sprintf("%s:%s:%d", doc, p.Date.Format(time.DateOnly), p.AmountMinor)
+	if !t.waiting[key] {
+		return false, nil
+	}
+	delete(t.waiting, key)
+	t.booked = append(t.booked, key+"@"+*p.LedgerAccountID)
+	return true, nil
+}
+func (t *targets) UpdateAsset(_ context.Context, id string, in appmb.Asset) error {
+	if t.updated == nil {
+		t.updated = map[string]appmb.Asset{}
+	}
+	t.updated[id] = in
 	return nil
 }
 func (t *targets) ShopCurrency(context.Context) (string, error) { return "EUR", nil }
@@ -484,8 +577,7 @@ func (t *targets) RecordPurchase(_ context.Context, in appmb.Purchase) (string, 
 	return fmt.Sprintf("doc-%d", len(t.purchases)), nil
 }
 func (t *targets) RecordPurchasePayment(_ context.Context, id string, p appmb.Payment) error {
-	t.payments = append(t.payments, fmt.Sprintf("%s:%s:%d", id, p.Date.Format(time.DateOnly), p.AmountMinor))
-	return nil
+	return t.recordPayment(id, p)
 }
 func (t *targets) FinancialAccount(_ context.Context, in appmb.FinancialAccount) (string, error) {
 	t.accounts = append(t.accounts, in)

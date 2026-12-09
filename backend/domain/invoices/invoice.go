@@ -358,4 +358,7 @@ type Repository interface {
 	PeekNumber(ctx context.Context, format string, year int) (int, error)
 	AddPayment(ctx context.Context, p *Payment) error
 	DeletePayment(ctx context.Context, invoiceID, paymentID string) error
+	// BookPayment saves how a payment is booked: its bank transaction (and
+	// how it was matched) or the account it was paid from.
+	BookPayment(ctx context.Context, p Payment) error
 }

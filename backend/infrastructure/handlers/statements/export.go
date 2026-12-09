@@ -97,6 +97,37 @@ func plain(minor int64) string {
 
 func dayText(t time.Time) string { return t.Format("02-01-2006") }
 
+// monthNames are the months' short names, quarterNames how a quarter is
+// written, per file language.
+var (
+	monthNames = map[string][12]string{
+		"en":    {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"},
+		"nl":    {"jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"},
+		"pt-BR": {"jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"},
+	}
+	quarterNames = map[string]string{"en": "Q%d %d", "nl": "K%d %d", "pt-BR": "%dº tri %d"}
+)
+
+// columnText names a period's column: a whole month, quarter or year by
+// its name, any other period by its first and last day.
+func columnText(r statements.Range, lang string) string {
+	if _, ok := monthNames[lang]; !ok {
+		lang = "nl"
+	}
+	from, to := r.From, r.To
+	last := func(months int) bool { return from.AddDate(0, months, -1).Equal(to) }
+	switch {
+	case from.Day() != 1:
+	case last(1):
+		return fmt.Sprintf("%s %d", monthNames[lang][from.Month()-1], from.Year())
+	case last(3) && (from.Month()-1)%3 == 0:
+		return fmt.Sprintf(quarterNames[lang], (from.Month()-1)/3+1, from.Year())
+	case last(12) && from.Month() == time.January:
+		return strconv.Itoa(from.Year())
+	}
+	return dayText(from) + " - " + dayText(to)
+}
+
 // line is one row of a report: a label, an optional account code and
 // one amount per column; kind styles it.
 type line struct {
@@ -142,6 +173,10 @@ func balanceSheetReport(b statements.BalanceSheet, lang string) report {
 	r.lines = append(r.lines, line{label: l["liabilities"], kind: "heading"})
 	r.lines = append(r.lines, sectionLines(l, b.Liabilities)...)
 	r.lines = append(r.lines, line{label: l["result"], amounts: b.Result, kind: "total"})
+	// The result per year not closed yet, under the result it makes up.
+	for _, y := range b.OpenYears {
+		r.lines = append(r.lines, line{label: y.Label, amounts: y.Amounts})
+	}
 	r.lines = append(r.lines, line{label: l["totalLiabilities"], amounts: b.TotalLiabilities, kind: "grand"})
 	return r
 }
@@ -150,11 +185,10 @@ func profitAndLossReport(p statements.ProfitAndLoss, lang string) report {
 	l := labelsFor(lang)
 	r := report{title: l["profitAndLoss"], lang: lang}
 	for i, x := range p.Ranges {
-		col := dayText(x.From) + " - " + dayText(x.To)
 		if i == 0 {
-			r.subtitle = l["period"] + " " + col
+			r.subtitle = l["period"] + " " + dayText(x.From) + " - " + dayText(x.To)
 		}
-		r.columns = append(r.columns, col)
+		r.columns = append(r.columns, columnText(x, lang))
 	}
 	r.lines = sectionLines(l, p.Sections)
 	r.lines = append(r.lines, line{label: l["grossMargin"], amounts: p.GrossMargin, kind: "total"},
@@ -225,11 +259,15 @@ func (r report) csv() ([]byte, error) {
 
 // pdf prints the report on A4 pages.
 func (r report) pdf() ([]byte, error) {
-	orientation, width := "P", 178.0
-	if len(r.columns) > 4 {
+	orientation, size, width := "P", "A4", 178.0
+	switch {
+	case len(r.columns) > 12:
+		// A year by month next to the year before: A3 across.
+		orientation, size, width = "L", "A3", 388.0
+	case len(r.columns) > 4:
 		orientation, width = "L", 265.0
 	}
-	pdf := fpdf.New(orientation, "mm", "A4", "")
+	pdf := fpdf.New(orientation, "mm", size, "")
 	tr := pdf.UnicodeTranslatorFromDescriptor("")
 	pdf.SetMargins(16, 16, 16)
 	pdf.SetAutoPageBreak(true, 16)
@@ -249,9 +287,12 @@ func (r report) pdf() ([]byte, error) {
 		amountW = (width - codeW - 44) / float64(len(r.columns))
 	}
 	labelW := width - codeW - amountW*float64(len(r.columns))
-	size := 8.5
+	fontSize := 8.5
 	if amountW < 20 {
-		size = 6.5
+		fontSize = 6.5
+	}
+	if amountW < 15 {
+		fontSize = 6
 	}
 	pdf.SetFont("Helvetica", "B", 8)
 	pdf.CellFormat(codeW+labelW, 6, "", "B", 0, "L", false, 0, "")
@@ -272,7 +313,7 @@ func (r report) pdf() ([]byte, error) {
 		case "grand":
 			style, border = "B", "TB"
 		}
-		pdf.SetFont("Helvetica", style, size)
+		pdf.SetFont("Helvetica", style, fontSize)
 		pdf.CellFormat(codeW, 5.5, tr(ln.code), border, 0, "L", false, 0, "")
 		pdf.CellFormat(labelW, 5.5, tr(ln.label), border, 0, "L", false, 0, "")
 		for i := range r.columns {

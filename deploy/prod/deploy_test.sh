@@ -95,6 +95,7 @@ check "failed start rolls back automatically" 1.0.0 "$(version)"
 check "auto rollback keeps the bad version as previous" 1.2.3 "$(previous)"
 check "auto rollback restarts the old local images" 1 "$(grep -c "^$UP --pull never@1.0.0$" "$CALLS")"
 check "failed start prints status"        1 "$(grep -c '^compose ps -a@' "$CALLS")"
+check "failed start prints the whole migrate log" 1 "$(grep -c '^compose logs --no-color migrate@' "$CALLS")"
 check "logs the auto rollback"            1 "$(grep -c ' auto rolled back to 1.0.0 (1.2.3 failed to start)$' "$T/.deploy-history")"
 
 setup

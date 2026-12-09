@@ -63,6 +63,7 @@ type invoicePaymentModel struct {
 	Note              string
 	BankTransactionID *string `gorm:"type:uuid"`
 	BankLink          string
+	LedgerAccountID   *string `gorm:"type:uuid"`
 	CreatedAt         time.Time
 }
 
@@ -299,7 +300,7 @@ func (r *InvoiceRepo) AddPayment(ctx context.Context, p *invoices.Payment) error
 	}
 	m := invoicePaymentModel{
 		TenantID: tenant.IDFromContext(ctx), InvoiceID: p.InvoiceID, PaidOn: p.PaidOn, AmountMinor: p.AmountMinor,
-		Note: p.Note, BankTransactionID: p.BankTransactionID, BankLink: p.BankLink, CreatedAt: p.CreatedAt,
+		Note: p.Note, BankTransactionID: p.BankTransactionID, BankLink: p.BankLink, LedgerAccountID: p.LedgerAccountID, CreatedAt: p.CreatedAt,
 	}
 	if m.CreatedAt.IsZero() {
 		m.CreatedAt = time.Now().UTC()
@@ -319,6 +320,24 @@ func (r *InvoiceRepo) DeletePayment(ctx context.Context, invoiceID, paymentID st
 	res := tx.Where("id = ? AND invoice_id = ?", paymentID, invoiceID).Delete(&invoicePaymentModel{})
 	if res.Error != nil {
 		return fmt.Errorf("invoiceRepo.DeletePayment: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return invoices.ErrPaymentNotFound
+	}
+	return nil
+}
+
+// BookPayment saves how a payment is booked: its bank transaction (and
+// how it was matched) or the account it was paid from.
+func (r *InvoiceRepo) BookPayment(ctx context.Context, p invoices.Payment) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	res := tx.Model(&invoicePaymentModel{}).Where("id = ? AND invoice_id = ?", p.ID, p.InvoiceID).
+		Updates(map[string]any{"bank_transaction_id": p.BankTransactionID, "bank_link": p.BankLink, "ledger_account_id": p.LedgerAccountID})
+	if res.Error != nil {
+		return fmt.Errorf("invoiceRepo.BookPayment: %w", res.Error)
 	}
 	if res.RowsAffected == 0 {
 		return invoices.ErrPaymentNotFound
@@ -423,7 +442,7 @@ func (r *InvoiceRepo) paymentsOf(tx *gorm.DB, ids []string) (map[string][]invoic
 	for _, p := range rows {
 		out[p.InvoiceID] = append(out[p.InvoiceID], invoices.Payment{
 			ID: p.ID, InvoiceID: p.InvoiceID, PaidOn: *utcDate(&p.PaidOn), AmountMinor: p.AmountMinor, Note: p.Note,
-			BankTransactionID: p.BankTransactionID, BankLink: p.BankLink, CreatedAt: p.CreatedAt,
+			BankTransactionID: p.BankTransactionID, BankLink: p.BankLink, LedgerAccountID: p.LedgerAccountID, CreatedAt: p.CreatedAt,
 		})
 	}
 	return out, nil

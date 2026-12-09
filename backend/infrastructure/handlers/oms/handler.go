@@ -148,6 +148,7 @@ type Handler struct {
 	orderBulk orderBulkUC
 	layout    orderLayoutUC
 	sender    orderSenderUC
+	markPaid  MarkPaidUC
 }
 
 func NewHandler(
@@ -334,6 +335,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 		pickingSessionRepo, packingSessionRepo, outboxRepo)).WithDrafts(appoms.NewOrderDraftsUseCase(db, repositories.NewOrderDraftRepo(db))).
 		WithDocuments(documents).
 		WithLayout(appoms.NewSetOrderLayoutUseCase(db, salesOrderRepo, outboxRepo)).
-		WithSender(appoms.NewSetOrderSenderUseCase(db, salesOrderRepo, outboxRepo, appsenders.NewChecker(repositories.NewSenderIdentityRepo(db))))
+		WithSender(appoms.NewSetOrderSenderUseCase(db, salesOrderRepo, outboxRepo, appsenders.NewChecker(repositories.NewSenderIdentityRepo(db)))).
+		WithMarkPaid(appoms.NewSalesOrderPaymentUseCase(db, salesOrderRepo, updateSalesOrder, repositories.NewSalesOrderActivityRepo(db), outboxRepo))
 	genoms.RegisterHandlers(rg, h)
 }

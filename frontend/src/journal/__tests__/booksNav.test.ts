@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BOOKS_GROUPS, booksPath, groupOf, pageOf } from '../booksNav'
+import { BOOKS_GROUPS, booksPath, groupOf, pageOf, booksLink } from '../booksNav'
 
 describe('bookkeeping navigation', () => {
   it('puts VAT first, then reports, then the accountant views', () => {
@@ -40,5 +40,13 @@ describe('bookkeeping navigation', () => {
         expect(groupOf(p)).toBe(g.id)
       }
     }
+  })
+
+  it('keeps the picked period from report to report, and only there', () => {
+    const q = '?period=202607..202609&granularity=quarter&order=code&x=1'
+    expect(booksLink('profit', 'balance', q)).toBe('/bookkeeping/reports/profit?period=202607..202609&granularity=quarter&order=code')
+    expect(booksLink('stock', 'debtors', '')).toBe('/bookkeeping/reports/stock')
+    expect(booksLink('journal', 'balance', q)).toBe('/bookkeeping/journal')
+    expect(booksLink('balance', 'journal', q)).toBe('/bookkeeping/reports')
   })
 })

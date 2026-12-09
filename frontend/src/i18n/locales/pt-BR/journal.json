@@ -360,8 +360,6 @@
   "reports": {
     "docLang": "Idioma do arquivo",
     "compare": "Comparar",
-    "compareDate": "Comparar com",
-    "asOf": "Em",
     "balanceIntro": "O que a empresa tem e deve em uma data. O resultado ainda não encerrado no patrimônio líquido aparece em uma linha própria.",
     "profitIntro": "O que a empresa ganhou e gastou em um período. O lançamento de encerramento do exercício não entra.",
     "debtorsIntro": "O que os clientes ainda devem em uma data, pela idade da fatura.",
@@ -428,7 +426,119 @@
     "unvalued_one": "{{count}} produto não tem preço de custo e não foi avaliado.",
     "unvalued_other": "{{count}} produtos não têm preço de custo e não foram avaliados.",
     "noStock": "Nenhum estoque nesta data.",
-    "stockOff": "A loja não mantém o valor do estoque na contabilidade, então não há conta de estoque para comparar. Ative em Configurações › Plano de contas."
+    "stockOff": "A loja não mantém o valor do estoque na contabilidade, então não há conta de estoque para comparar. Ative em Configurações › Plano de contas.",
+    "filter": {
+      "title": "Filtros do relatório",
+      "advanced": "Filtro avançado",
+      "apply": "Filtrar",
+      "label": {
+        "granular": "{{name}} de {{period}} por {{per}}",
+        "period": "{{name}} de {{period}}",
+        "until": "{{name}} até {{period}}, inclusive"
+      },
+      "per": {
+        "month": "mês",
+        "quarter": "trimestre",
+        "year": "ano"
+      },
+      "showPer": "Mostrar por",
+      "granularities": {
+        "month": "Mês",
+        "quarter": "Trimestre",
+        "year": "Ano"
+      },
+      "comparePeriods": "Comparar períodos",
+      "noComparison": "Sem comparação",
+      "sortBy": "Ordenar por",
+      "orders": {
+        "alphabetical": "Nome",
+        "code": "Código da conta",
+        "rgs": "RGS"
+      },
+      "goTo": "Ir para {{period}}",
+      "quarterName": "{{n}}º trimestre de {{year}}",
+      "quarterColumn": "{{n}}º tri {{year}}",
+      "quarterCell": "{{n}}º tri",
+      "picker": {
+        "period": "Período",
+        "help": "Escolha um mês, trimestre ou ano; escolha outro para formar um intervalo.",
+        "months": "Meses",
+        "quarters": "Trimestres",
+        "years": "Anos",
+        "earlier": "Anos anteriores",
+        "later": "Anos seguintes",
+        "start": "Início do período",
+        "end": "Fim do período"
+      }
+    },
+    "names": {
+      "balance": "Balanço patrimonial",
+      "profit": "Demonstração do resultado",
+      "debtors": "Contas a receber",
+      "creditors": "Contas a pagar",
+      "stock": "Avaliação do estoque"
+    },
+    "moreInfo": "Mais informações",
+    "export": "Exportar",
+    "debitSide": "Débito",
+    "creditSide": "Crédito",
+    "totalOf": "Total {{side}}",
+    "openYears": "Resultado do exercício",
+    "totalRevenue": "Receita total",
+    "totalCostOfSales": "Custo total das vendas",
+    "grossProfit": "Lucro bruto",
+    "totalExpenses": "Despesas totais",
+    "operatingProfit": "Resultado operacional",
+    "totalFinancial": "Total de receitas e despesas financeiras",
+    "totalTaxes": "Total de impostos",
+    "netProfit": "Lucro líquido",
+    "showPercentages": "Mostrar percentuais da receita",
+    "percentOfRevenue": "Percentual da receita",
+    "collapseAll": "Recolher tudo",
+    "expandAll": "Expandir tudo",
+    "collapse": "Recolher {{name}}",
+    "expand": "Expandir {{name}}",
+    "excludingVat": "Todos os valores estão em {{currency}} e sem IVA.",
+    "amountsIn": "Todos os valores estão em {{currency}}.",
+    "noInformation": "Nenhuma informação encontrada para {{period}}",
+    "info": {
+      "balance": {
+        "title": "Balanço patrimonial",
+        "text": "O que você possui e o que deve, calculado a partir dos seus lançamentos. Escolha um mês, trimestre ou ano.",
+        "steps": {
+          "0": {
+            "title": "Débito",
+            "text": "O débito mostra o que você possui, como saldos bancários e investimentos."
+          },
+          "1": {
+            "title": "Crédito",
+            "text": "O crédito mostra o patrimônio líquido e o que a empresa deve."
+          },
+          "2": {
+            "title": "Equilíbrio",
+            "text": "Os dois lados sempre somam o mesmo total."
+          }
+        }
+      },
+      "profit": {
+        "title": "Visão dos resultados",
+        "text": "Receitas e custos por conta, e se houve lucro ou prejuízo. Escolha um mês, trimestre ou ano.",
+        "steps": {
+          "0": {
+            "title": "Receita",
+            "text": "A receita vem das suas faturas de venda, pela data da fatura."
+          },
+          "1": {
+            "title": "Custos",
+            "text": "Os custos vêm dos seus documentos recebidos, pela data deles."
+          },
+          "2": {
+            "title": "Lucro líquido",
+            "text": "Receita menos custos é o seu resultado: lucro ou prejuízo."
+          }
+        }
+      }
+    }
   },
   "fin": {
     "cashFlow": {

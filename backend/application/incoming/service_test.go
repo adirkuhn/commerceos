@@ -10,6 +10,7 @@ import (
 
 	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	appincoming "github.com/adirkuhn/commerceos/application/incoming"
+	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/incoming"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
 )
@@ -267,4 +268,57 @@ func TestRecordPayment_TodayIsTheShopsDay(t *testing.T) {
 
 	_, err = svc.RecordPayment(shopCtx(), doc.ID, appincoming.PaymentInput{PaidOn: time.Date(2026, 3, 11, 0, 0, 0, 0, time.UTC), AmountMinor: 100})
 	require.NoError(t, err, "the shop's today is accepted")
+}
+
+func TestRecordPayment_paidElsewhereKeepsItsAccount(t *testing.T) {
+	d := newDeps()
+	doc := bookedDoc(t, d)
+	got, err := d.svc(t).RecordPayment(shopCtx(), doc.ID, appincoming.PaymentInput{PaidOn: today, AmountMinor: 2420, LedgerAccountID: str("acc-lease")})
+	require.NoError(t, err)
+	assert.Equal(t, str("acc-lease"), got.Payments[0].LedgerAccountID)
+}
+
+func TestBookPaymentOn_aWaitingPaymentGoesOnTheAccount(t *testing.T) {
+	d := newDeps()
+	doc := bookedDoc(t, d)
+	got, err := d.svc(t).RecordPayment(shopCtx(), doc.ID, appincoming.PaymentInput{PaidOn: today, AmountMinor: 2420})
+	require.NoError(t, err)
+	pay := got.Payments[0].ID
+
+	require.NoError(t, d.svc(t).BookPaymentOn(shopCtx(), doc.ID, pay, "acc-lease"))
+	assert.Equal(t, str("acc-lease"), d.repo.byID[doc.ID].Payments[0].LedgerAccountID)
+	e := d.outbox.Events[len(d.outbox.Events)-1]
+	assert.Equal(t, events.IncomingPaymentBooked.Subject, e.Subject)
+	assert.Equal(t, map[string]any{"document_id": doc.ID, "ledger_account_id": "acc-lease"}, e.Data())
+
+	assert.ErrorIs(t, d.svc(t).BookPaymentOn(shopCtx(), doc.ID, pay, "acc-other"), incoming.ErrPaymentBooked)
+	assert.ErrorIs(t, d.svc(t).BookPaymentOn(shopCtx(), doc.ID, "nope", "acc-lease"), incoming.ErrPaymentNotFound)
+}
+
+func TestFillCategories_givesBookedLinesWithoutOneTheirCategory(t *testing.T) {
+	d := newDeps()
+	doc, err := d.svc(t).Create(shopCtx(), incoming.PurchaseInvoice, "", []appincoming.Upload{{Name: "a.pdf", Data: pdf}})
+	require.NoError(t, err)
+	in := filled()
+	in.Lines = append(in.Lines, appincoming.LineInput{Description: "Van", QuantityMilli: 1000, UnitPriceMinor: 900000, VATCodeID: str("p21")})
+	_, err = d.svc(t).Update(shopCtx(), doc.ID, in)
+	require.NoError(t, err)
+	_, err = d.svc(t).Book(shopCtx(), doc.ID)
+	require.NoError(t, err)
+
+	n, err := d.svc(t).FillCategories(shopCtx(), doc.ID, map[int]string{0: "acc-other", 1: "acc-van"})
+	require.NoError(t, err)
+	assert.Equal(t, 1, n, "only the line without a category")
+	lines := d.repo.byID[doc.ID].Lines
+	assert.Equal(t, str("acc-office"), lines[0].LedgerAccountID, "a category given stays")
+	assert.Equal(t, str("acc-van"), lines[1].LedgerAccountID)
+	assert.Equal(t, incoming.Booked, d.repo.byID[doc.ID].Status)
+	e := d.outbox.Events[len(d.outbox.Events)-1]
+	assert.Equal(t, events.IncomingDocumentRecategorised.Subject, e.Subject)
+
+	before := len(d.outbox.Events)
+	n, err = d.svc(t).FillCategories(shopCtx(), doc.ID, map[int]string{1: "acc-other"})
+	require.NoError(t, err)
+	assert.Zero(t, n)
+	assert.Len(t, d.outbox.Events, before, "nothing changed, nothing told")
 }

@@ -8,6 +8,9 @@ import { SHIPPING_PROVIDERS } from '../shipping/shippingProviders'
 export function activityText(t: TFunction<'orders'>, a: { activity_type: string; summary: string; metadata?: Record<string, unknown> }): string {
   switch (a.activity_type) {
     case 'marked_picked': return t('activity.markedPicked')
+    case 'marked_paid': return t('activity.markedPaid')
+    case 'paid_by_invoice': return t('activity.paidByInvoice', { number: metaText(a.metadata, 'invoice_number') })
+    case 'unpaid_by_invoice': return t('activity.unpaidByInvoice', { number: metaText(a.metadata, 'invoice_number') })
     case 'myparcel_shipment_created': return t('activity.shipmentCreated', { provider: shippingProviderName(a.metadata) })
     case 'myparcel_shipment_failed': return t('activity.shipmentFailed', { provider: shippingProviderName(a.metadata) })
     case 'myparcel_shipment_cancelled': return t('activity.shipmentCancelled')

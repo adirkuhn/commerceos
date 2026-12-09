@@ -166,4 +166,16 @@ func TestFixedAssets_PostThroughTheBooks(t *testing.T) {
 	assert.Zero(t, balance(dep, may))
 	assert.Zero(t, balance(exp, may))
 	assert.Equal(t, int64(120000), balance(costs, may), "the purchase is a cost again")
+
+	yes := true
+	// An asset bought mid-month whose first month is written off by its days
+	// keeps that, and is written off a month longer.
+	part, err := svc.Create(ctx, appassets.Input{Name: "Van", PurchaseDate: time.Date(2026, 1, 14, 0, 0, 0, 0, time.UTC), Cost: 31000,
+		LifeMonths: 10, ProrateFirstMonth: &yes})
+	require.NoError(t, err)
+	got, err := svc.Get(ctx, part.ID)
+	require.NoError(t, err)
+	assert.True(t, got.Asset.ProrateFirstMonth)
+	require.Len(t, got.Schedule, 11)
+	assert.Equal(t, int64(1800), got.Schedule[0].Amount, "18 of 31 days")
 }

@@ -357,7 +357,8 @@ func (s *Service) plan(ctx context.Context, acc posting.Accounts, currency, lang
 		if err != nil || p == nil || p.BankTransactionID != nil {
 			return nil, err
 		}
-		pay := posting.Payment{PaidOn: p.PaidOn, Amount: p.AmountMinor, Currency: inv.Currency, Number: inv.Number, PartyID: inv.CustomerID}
+		pay := posting.Payment{PaidOn: p.PaidOn, Amount: p.AmountMinor, Currency: inv.Currency, Number: inv.Number, PartyID: inv.CustomerID,
+			Account: deref(p.LedgerAccountID)}
 		if pay.RateMicros, err = s.rateOn(ctx, currency, inv.Currency, p.PaidOn); err != nil {
 			return nil, err
 		}
@@ -370,7 +371,8 @@ func (s *Service) plan(ctx context.Context, acc posting.Accounts, currency, lang
 		if err != nil || p == nil || p.BankTransactionID != nil {
 			return nil, err
 		}
-		pay := posting.Payment{PaidOn: p.PaidOn, Amount: p.AmountMinor, Currency: doc.Currency, Number: doc.Reference, PartyID: doc.SupplierID}
+		pay := posting.Payment{PaidOn: p.PaidOn, Amount: p.AmountMinor, Currency: doc.Currency, Number: doc.Reference, PartyID: doc.SupplierID,
+			Account: deref(p.LedgerAccountID)}
 		if pay.RateMicros, err = s.rateOn(ctx, currency, doc.Currency, p.PaidOn); err != nil {
 			return nil, err
 		}
@@ -831,4 +833,11 @@ func (r *Runner) Run(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }

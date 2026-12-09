@@ -360,8 +360,6 @@
   "reports": {
     "docLang": "File language",
     "compare": "Compare",
-    "compareDate": "Compare with",
-    "asOf": "On",
     "balanceIntro": "What the business owns and owes on a date. The result not yet closed into equity shows on its own line.",
     "profitIntro": "What the business earned and spent in a period. A year's closing entry is left out.",
     "debtorsIntro": "What customers still owe on a date, by how old the invoice is.",
@@ -428,7 +426,119 @@
     "unvalued_one": "{{count}} product has no cost price and is not valued.",
     "unvalued_other": "{{count}} products have no cost price and are not valued.",
     "noStock": "Nothing on hand on this date.",
-    "stockOff": "The shop does not keep its stock value in the books, so there is no stock account to compare with. Switch it on under Settings › Chart of accounts."
+    "stockOff": "The shop does not keep its stock value in the books, so there is no stock account to compare with. Switch it on under Settings › Chart of accounts.",
+    "filter": {
+      "title": "Report filters",
+      "advanced": "Advanced filter",
+      "apply": "Filter",
+      "label": {
+        "granular": "{{name}} for {{period}} per {{per}}",
+        "period": "{{name}} for {{period}}",
+        "until": "{{name}} up to and including {{period}}"
+      },
+      "per": {
+        "month": "month",
+        "quarter": "quarter",
+        "year": "year"
+      },
+      "showPer": "Show per",
+      "granularities": {
+        "month": "Month",
+        "quarter": "Quarter",
+        "year": "Year"
+      },
+      "comparePeriods": "Compare periods",
+      "noComparison": "No comparison",
+      "sortBy": "Sort by",
+      "orders": {
+        "alphabetical": "Name",
+        "code": "Account code",
+        "rgs": "RGS"
+      },
+      "goTo": "Go to {{period}}",
+      "quarterName": "quarter {{n}} {{year}}",
+      "quarterColumn": "Q{{n}} {{year}}",
+      "quarterCell": "Q{{n}}",
+      "picker": {
+        "period": "Period",
+        "help": "Choose a month, quarter or year; choose a second one to make a range.",
+        "months": "Months",
+        "quarters": "Quarters",
+        "years": "Years",
+        "earlier": "Earlier years",
+        "later": "Later years",
+        "start": "Start of period",
+        "end": "End of period"
+      }
+    },
+    "names": {
+      "balance": "Balance sheet",
+      "profit": "Profit and loss statement",
+      "debtors": "Debtors",
+      "creditors": "Creditors",
+      "stock": "Stock valuation"
+    },
+    "moreInfo": "More information",
+    "export": "Export",
+    "debitSide": "Debit",
+    "creditSide": "Credit",
+    "totalOf": "Total {{side}}",
+    "openYears": "Current year results",
+    "totalRevenue": "Total revenue",
+    "totalCostOfSales": "Total cost of sales",
+    "grossProfit": "Gross profit",
+    "totalExpenses": "Total expenses",
+    "operatingProfit": "Operating profit",
+    "totalFinancial": "Total financial income and expenses",
+    "totalTaxes": "Total taxes",
+    "netProfit": "Net profit",
+    "showPercentages": "Show percentages of revenue",
+    "percentOfRevenue": "Percentage of revenue",
+    "collapseAll": "Collapse all",
+    "expandAll": "Expand all",
+    "collapse": "Collapse {{name}}",
+    "expand": "Expand {{name}}",
+    "excludingVat": "All amounts are in {{currency}} and excluding VAT.",
+    "amountsIn": "All amounts are in {{currency}}.",
+    "noInformation": "No information found for {{period}}",
+    "info": {
+      "balance": {
+        "title": "Balance sheet",
+        "text": "What you own and what you owe, worked out from your bookings. Pick a month, quarter or year.",
+        "steps": {
+          "0": {
+            "title": "Debit",
+            "text": "Debit holds what you own, such as bank balances and investments."
+          },
+          "1": {
+            "title": "Credit",
+            "text": "Credit holds your equity and what the business owes."
+          },
+          "2": {
+            "title": "Balance",
+            "text": "Both sides always add up to the same total."
+          }
+        }
+      },
+      "profit": {
+        "title": "Insight into the results",
+        "text": "Revenue and costs per account, and whether you made a profit or a loss. Pick a month, quarter or year.",
+        "steps": {
+          "0": {
+            "title": "Revenue",
+            "text": "Revenue comes from your sales invoices, by invoice date."
+          },
+          "1": {
+            "title": "Costs",
+            "text": "Costs come from your incoming documents, by their date."
+          },
+          "2": {
+            "title": "Net profit",
+            "text": "Revenue minus costs is your result: a profit or a loss."
+          }
+        }
+      }
+    }
   },
   "fin": {
     "cashFlow": {

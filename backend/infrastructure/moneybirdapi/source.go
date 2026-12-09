@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -76,7 +77,16 @@ func (r reader) Get(ctx context.Context, adminID, path string) (json.RawMessage,
 }
 
 func (r reader) SyncIDs(ctx context.Context, adminID, kind string) ([]mbimport.Version, error) {
-	list, err := r.c.SyncIDs(ctx, adminID, kind, nil)
+	return r.syncIDs(ctx, adminID, kind, nil)
+}
+
+// SyncIDsIn lists the records of a kind in period ("201801..202712").
+func (r reader) SyncIDsIn(ctx context.Context, adminID, kind, period string) ([]mbimport.Version, error) {
+	return r.syncIDs(ctx, adminID, kind, url.Values{"filter": {"period:" + period}})
+}
+
+func (r reader) syncIDs(ctx context.Context, adminID, kind string, query url.Values) ([]mbimport.Version, error) {
+	list, err := r.c.SyncIDs(ctx, adminID, kind, query)
 	if err != nil {
 		return nil, importError(err)
 	}

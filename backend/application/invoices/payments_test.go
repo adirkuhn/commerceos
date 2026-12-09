@@ -267,3 +267,31 @@ func TestRecordPayment_TodayIsTheShopsDay(t *testing.T) {
 	_, err = svc().RecordPayment(shopCtx(), inv.ID, appinvoices.PaymentInput{PaidOn: today.AddDate(0, 0, 1), AmountMinor: 100})
 	require.NoError(t, err, "the shop's today is accepted")
 }
+
+func TestRecordPayment_paidElsewhereKeepsItsAccount(t *testing.T) {
+	d := newDeps()
+	inv := issuedInvoice(t, d)
+	got, err := d.service(t).RecordPayment(shopCtx(), inv.ID, appinvoices.PaymentInput{PaidOn: today, AmountMinor: 3025, LedgerAccountID: str("acc-loan")})
+	require.NoError(t, err)
+	assert.Equal(t, str("acc-loan"), got.Payments[0].LedgerAccountID)
+}
+
+func TestBookPaymentOn_aWaitingPaymentGoesOnTheAccount(t *testing.T) {
+	d := newDeps()
+	inv := issuedInvoice(t, d)
+	got, err := d.service(t).RecordPayment(shopCtx(), inv.ID, appinvoices.PaymentInput{PaidOn: today, AmountMinor: 3025})
+	require.NoError(t, err)
+	pay := got.Payments[0].ID
+
+	require.NoError(t, d.service(t).BookPaymentOn(shopCtx(), inv.ID, pay, "acc-loan"))
+	assert.Equal(t, str("acc-loan"), d.repo.payments[inv.ID][0].LedgerAccountID)
+	e := lastEvent(t, d)
+	assert.Equal(t, events.InvoicePaymentBooked.Subject, e.Subject)
+	assert.Equal(t, pay, e.Payload["entity_id"])
+	assert.Equal(t, map[string]any{"invoice_id": inv.ID, "ledger_account_id": "acc-loan"}, e.Data())
+
+	err = d.service(t).BookPaymentOn(shopCtx(), inv.ID, pay, "acc-other")
+	assert.ErrorIs(t, err, invoices.ErrPaymentBooked, "booked once")
+	err = d.service(t).BookPaymentOn(shopCtx(), inv.ID, "nope", "acc-loan")
+	assert.ErrorIs(t, err, invoices.ErrPaymentNotFound)
+}

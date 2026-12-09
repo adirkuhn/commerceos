@@ -360,8 +360,6 @@
   "reports": {
     "docLang": "Taal van het bestand",
     "compare": "Vergelijken",
-    "compareDate": "Vergelijken met",
-    "asOf": "Per",
     "balanceIntro": "Wat het bedrijf bezit en verschuldigd is op een datum. Het resultaat dat nog niet naar het eigen vermogen is geboekt, staat op een eigen regel.",
     "profitIntro": "Wat het bedrijf in een periode verdiende en uitgaf. De afsluitboeking van een jaar telt niet mee.",
     "debtorsIntro": "Wat klanten op een datum nog moeten betalen, naar ouderdom van de factuur.",
@@ -428,7 +426,119 @@
     "unvalued_one": "{{count}} product heeft geen kostprijs en is niet gewaardeerd.",
     "unvalued_other": "{{count}} producten hebben geen kostprijs en zijn niet gewaardeerd.",
     "noStock": "Geen voorraad op deze datum.",
-    "stockOff": "De winkel houdt de voorraadwaarde niet bij in de boekhouding, dus er is geen voorraadrekening om mee te vergelijken. Zet het aan onder Instellingen › Rekeningschema."
+    "stockOff": "De winkel houdt de voorraadwaarde niet bij in de boekhouding, dus er is geen voorraadrekening om mee te vergelijken. Zet het aan onder Instellingen › Rekeningschema.",
+    "filter": {
+      "title": "Rapportfilters",
+      "advanced": "Uitgebreid filter",
+      "apply": "Filteren",
+      "label": {
+        "granular": "{{name}} over {{period}} per {{per}}",
+        "period": "{{name}} over {{period}}",
+        "until": "{{name}} tot en met {{period}}"
+      },
+      "per": {
+        "month": "maand",
+        "quarter": "kwartaal",
+        "year": "jaar"
+      },
+      "showPer": "Toon per",
+      "granularities": {
+        "month": "Maand",
+        "quarter": "Kwartaal",
+        "year": "Jaar"
+      },
+      "comparePeriods": "Vergelijk periodes",
+      "noComparison": "Geen vergelijking",
+      "sortBy": "Sorteer op",
+      "orders": {
+        "alphabetical": "Naam",
+        "code": "Rekeningnummer",
+        "rgs": "RGS"
+      },
+      "goTo": "Ga naar {{period}}",
+      "quarterName": "kwartaal {{n}} {{year}}",
+      "quarterColumn": "K{{n}} {{year}}",
+      "quarterCell": "K{{n}}",
+      "picker": {
+        "period": "Periode",
+        "help": "Kies een maand, kwartaal of jaar; kies er nog een om een reeks te maken.",
+        "months": "Maanden",
+        "quarters": "Kwartalen",
+        "years": "Jaren",
+        "earlier": "Eerdere jaren",
+        "later": "Latere jaren",
+        "start": "Begin van de periode",
+        "end": "Einde van de periode"
+      }
+    },
+    "names": {
+      "balance": "Balans",
+      "profit": "Winst- en verliesrekening",
+      "debtors": "Debiteuren",
+      "creditors": "Crediteuren",
+      "stock": "Voorraadwaardering"
+    },
+    "moreInfo": "Meer informatie",
+    "export": "Exporteren",
+    "debitSide": "Debet",
+    "creditSide": "Credit",
+    "totalOf": "Totaal {{side}}",
+    "openYears": "Resultaat lopend jaar",
+    "totalRevenue": "Totale omzet",
+    "totalCostOfSales": "Totale kostprijs van de omzet",
+    "grossProfit": "Brutowinst",
+    "totalExpenses": "Totale kosten",
+    "operatingProfit": "Bedrijfsresultaat",
+    "totalFinancial": "Totale financiële baten en lasten",
+    "totalTaxes": "Totale belastingen",
+    "netProfit": "Nettowinst",
+    "showPercentages": "Toon percentages van omzet",
+    "percentOfRevenue": "Percentage van de omzet",
+    "collapseAll": "Alles inklappen",
+    "expandAll": "Alles uitklappen",
+    "collapse": "{{name}} inklappen",
+    "expand": "{{name}} uitklappen",
+    "excludingVat": "Alle bedragen zijn in {{currency}} en exclusief btw.",
+    "amountsIn": "Alle bedragen zijn in {{currency}}.",
+    "noInformation": "Geen gegevens gevonden voor {{period}}",
+    "info": {
+      "balance": {
+        "title": "Balans",
+        "text": "Wat je bezit en wat je schuldig bent, berekend uit je boekingen. Kies een maand, kwartaal of jaar.",
+        "steps": {
+          "0": {
+            "title": "Debet",
+            "text": "Debet bevat wat je bezit, zoals banksaldi en investeringen."
+          },
+          "1": {
+            "title": "Credit",
+            "text": "Credit bevat je eigen vermogen en wat het bedrijf schuldig is."
+          },
+          "2": {
+            "title": "In balans",
+            "text": "Beide kanten komen altijd op hetzelfde totaal uit."
+          }
+        }
+      },
+      "profit": {
+        "title": "Inzicht in de resultaten",
+        "text": "Omzet en kosten per rekening, en of je winst of verlies maakte. Kies een maand, kwartaal of jaar.",
+        "steps": {
+          "0": {
+            "title": "Omzet",
+            "text": "Omzet komt uit je verkoopfacturen, op factuurdatum."
+          },
+          "1": {
+            "title": "Kosten",
+            "text": "Kosten komen uit je inkomende documenten, op hun datum."
+          },
+          "2": {
+            "title": "Nettowinst",
+            "text": "Omzet min kosten is je resultaat: winst of verlies."
+          }
+        }
+      }
+    }
   },
   "fin": {
     "cashFlow": {

@@ -4,8 +4,9 @@ info:
   version: "1.0"
   description: >
     Admin-only (JWT). The shop's financial statements, made from its
-    journal: the balance sheet on a date, the profit and loss account of a
-    period, each optionally next to a second column to compare with; the
+    journal: the balance sheet on one or more dates, the profit and loss
+    account of one or more periods (a column each: months, a period next
+    to the one it is compared with); the
     ageing of what customers owe and what the shop owes suppliers; and a
     financial year as an XAF 3.2 audit file. Every role reads. Needs the
     Financial module, else 404 MODULE_OFF. Amounts are minor units of the
@@ -17,10 +18,13 @@ paths:
   /balance-sheet:
     get:
       operationId: getBalanceSheet
-      summary: The balance sheet on date, and on compare when given
+      summary: The balance sheet on each date given
+      description: >
+        One column per date, in the order given (a month's end per column,
+        a period next to the one it is compared with). All columns come
+        from one pass over the journal.
       parameters:
-        - $ref: '#/components/parameters/Date'
-        - $ref: '#/components/parameters/Compare'
+        - $ref: '#/components/parameters/Dates'
       responses:
         default: { $ref: '#/components/responses/Error' }
         '200':
@@ -32,10 +36,9 @@ paths:
   /balance-sheet/export:
     get:
       operationId: exportBalanceSheet
-      summary: The balance sheet as PDF or CSV
+      summary: The balance sheet as PDF or CSV, with the same columns
       parameters:
-        - $ref: '#/components/parameters/Date'
-        - $ref: '#/components/parameters/Compare'
+        - $ref: '#/components/parameters/Dates'
         - $ref: '#/components/parameters/Format'
         - $ref: '#/components/parameters/Lang'
       responses:
@@ -45,15 +48,16 @@ paths:
   /profit-and-loss:
     get:
       operationId: getProfitAndLoss
-      summary: The profit and loss account of a period, and of a second one when given
+      summary: The profit and loss account of each period given
       description: >
-        A financial year's closing entry is left out: it moves the result
-        to equity, it does not earn or spend.
+        One column per period: the n-th from with the n-th to (a month
+        per column, a period next to the one it is compared with). A
+        financial year's closing entry is left out: it moves the result
+        to equity, it does not earn or spend. All columns come from one
+        pass over the journal.
       parameters:
-        - $ref: '#/components/parameters/From'
-        - $ref: '#/components/parameters/To'
-        - $ref: '#/components/parameters/CompareFrom'
-        - $ref: '#/components/parameters/CompareTo'
+        - $ref: '#/components/parameters/Froms'
+        - $ref: '#/components/parameters/Tos'
       responses:
         default: { $ref: '#/components/responses/Error' }
         '200':
@@ -65,12 +69,10 @@ paths:
   /profit-and-loss/export:
     get:
       operationId: exportProfitAndLoss
-      summary: The profit and loss account as PDF or CSV
+      summary: The profit and loss account as PDF or CSV, with the same columns
       parameters:
-        - $ref: '#/components/parameters/From'
-        - $ref: '#/components/parameters/To'
-        - $ref: '#/components/parameters/CompareFrom'
-        - $ref: '#/components/parameters/CompareTo'
+        - $ref: '#/components/parameters/Froms'
+        - $ref: '#/components/parameters/Tos'
         - $ref: '#/components/parameters/Format'
         - $ref: '#/components/parameters/Lang'
       responses:
@@ -367,11 +369,32 @@ paths:
 components:
   parameters:
     Date: { name: date, in: query, required: true, schema: { type: string, format: date } }
-    Compare: { name: compare, in: query, description: a second date to compare with, schema: { type: string, format: date } }
+    Dates:
+      name: date
+      in: query
+      required: true
+      description: a column's date; repeat for more columns (at most 30)
+      style: form
+      explode: true
+      schema: { type: array, minItems: 1, maxItems: 30, items: { type: string, format: date } }
     From: { name: from, in: query, required: true, schema: { type: string, format: date } }
     To: { name: to, in: query, required: true, schema: { type: string, format: date } }
-    CompareFrom: { name: compare_from, in: query, description: start of a second period to compare with (with compare_to), schema: { type: string, format: date } }
-    CompareTo: { name: compare_to, in: query, schema: { type: string, format: date } }
+    Froms:
+      name: from
+      in: query
+      required: true
+      description: a column's first day; repeat for more columns (at most 30), as many as to
+      style: form
+      explode: true
+      schema: { type: array, minItems: 1, maxItems: 30, items: { type: string, format: date } }
+    Tos:
+      name: to
+      in: query
+      required: true
+      description: a column's last day, paired with the from in the same place
+      style: form
+      explode: true
+      schema: { type: array, minItems: 1, maxItems: 30, items: { type: string, format: date } }
     Side: { name: side, in: query, required: true, schema: { $ref: '#/components/schemas/AgeingSide' } }
     Format: { name: format, in: query, schema: { type: string, enum: [csv, pdf], default: pdf } }
     Lang: { name: lang, in: query, description: the file's language, schema: { type: string, enum: [en, nl, pt-BR], default: nl } }
@@ -398,11 +421,12 @@ components:
 
     StatementRow:
       type: object
-      required: [account_id, code, name, amounts]
+      required: [account_id, code, name, taxonomy, amounts]
       properties:
         account_id: { type: string, format: uuid }
         code: { type: string }
         name: { type: string }
+        taxonomy: { type: string, description: the account's code in the chart scheme (RGS); empty without one }
         amounts: { type: array, description: one per column, items: { type: integer, format: int64 } }
 
     StatementGroup:
@@ -424,15 +448,28 @@ components:
 
     BalanceSheet:
       type: object
-      required: [dates, assets, liabilities, result, total_assets, total_liabilities, balanced]
+      required: [dates, assets, liabilities, result, open_years, total_assets, total_liabilities, balanced]
       properties:
         dates: { type: array, items: { type: string, format: date } }
         assets: { type: array, description: debit balances as positive, items: { $ref: '#/components/schemas/StatementSection' } }
         liabilities: { type: array, description: equity and liabilities, credit balances as positive, items: { $ref: '#/components/schemas/StatementSection' } }
         result: { type: array, description: the profit not yet closed into equity, items: { type: integer, format: int64 } }
+        open_years:
+          type: array
+          description: the result per financial year not closed yet, newest first; together they make result
+          items: { $ref: '#/components/schemas/OpenYear' }
         total_assets: { type: array, items: { type: integer, format: int64 } }
         total_liabilities: { type: array, description: equity, liabilities and result, items: { type: integer, format: int64 } }
         balanced: { type: boolean }
+
+    OpenYear:
+      type: object
+      required: [year, from, to, amounts]
+      properties:
+        year: { type: string, description: '"2026", or "2025/2026" for a year across two calendar years' }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        amounts: { type: array, description: one per column, a profit as positive, items: { type: integer, format: int64 } }
 
     BalanceSheetResponse:
       type: object

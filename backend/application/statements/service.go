@@ -50,6 +50,13 @@ const (
 type Journal interface {
 	TrialBalance(ctx context.Context, from, to, yearStart *time.Time) ([]journal.Balance, error)
 	Movements(ctx context.Context, from, to time.Time) ([]journal.Balance, error)
+	// BalancesOn and MovementsIn read every column of a statement in
+	// one pass: a column per date, or per span.
+	BalancesOn(ctx context.Context, dates []time.Time) ([][]journal.Balance, error)
+	// ResultsByYear is the result per financial year up to each date,
+	// for the result not closed yet per year.
+	ResultsByYear(ctx context.Context, dates []time.Time) ([]journal.YearResult, error)
+	MovementsIn(ctx context.Context, spans []journal.Span) ([][]journal.Balance, error)
 	Between(ctx context.Context, from, to time.Time) ([]journal.Entry, error)
 }
 
@@ -142,57 +149,58 @@ func (s *Service) chart(ctx context.Context) ([]ledger.Account, statements.Headi
 	return accounts, h, err
 }
 
-// BalanceSheet is the balance sheet on date, and on compare when set.
-// Each column is the trial balance of every line up to its date, so it
-// ties to the trial balance; the result not yet closed shows apart.
-func (s *Service) BalanceSheet(ctx context.Context, date time.Time, compare *time.Time) (statements.BalanceSheet, error) {
+// BalanceSheet is the balance sheet on each date, a column per date in
+// the order given. Each column is the trial balance of every line up to
+// its date, so it ties to the trial balance; the result not yet closed
+// shows apart.
+func (s *Service) BalanceSheet(ctx context.Context, dates []time.Time) (statements.BalanceSheet, error) {
 	var out statements.BalanceSheet
+	if err := statements.CheckColumns(len(dates)); err != nil {
+		return out, err
+	}
 	err := s.run(ctx, "balanceSheet", func(ctx context.Context) error {
 		accounts, h, err := s.chart(ctx)
 		if err != nil {
 			return err
 		}
-		dates := []time.Time{date}
-		if compare != nil {
-			dates = append(dates, *compare)
+		cols, err := s.d.Journal.BalancesOn(ctx, dates)
+		if err != nil {
+			return err
 		}
-		cols := make([][]journal.Balance, len(dates))
-		for i, d := range dates {
-			d := d
-			if cols[i], err = s.d.Journal.TrialBalance(ctx, nil, &d, nil); err != nil {
-				return err
-			}
+		years, err := s.d.Journal.ResultsByYear(ctx, dates)
+		if err != nil {
+			return err
 		}
 		out = statements.NewBalanceSheet(dates, accounts, h, cols...)
+		out.SplitResult(years)
 		return nil
 	})
 	return out, err
 }
 
-// ProfitAndLoss is the profit and loss account of r, and of compare when
-// set. A year's closing entry is left out: it moves the result, it does
-// not earn or spend.
-func (s *Service) ProfitAndLoss(ctx context.Context, r statements.Range, compare *statements.Range) (statements.ProfitAndLoss, error) {
+// ProfitAndLoss is the profit and loss account of each period, a column
+// per period in the order given. A year's closing entry is left out: it
+// moves the result, it does not earn or spend.
+func (s *Service) ProfitAndLoss(ctx context.Context, ranges []statements.Range) (statements.ProfitAndLoss, error) {
 	var out statements.ProfitAndLoss
-	ranges := []statements.Range{r}
-	if compare != nil {
-		ranges = append(ranges, *compare)
+	if err := statements.CheckColumns(len(ranges)); err != nil {
+		return out, err
 	}
-	for _, x := range ranges {
+	spans := make([]journal.Span, len(ranges))
+	for i, x := range ranges {
 		if x.From.After(x.To) {
 			return out, ErrRangeInvalid
 		}
+		spans[i] = journal.Span{From: x.From, To: x.To}
 	}
 	err := s.run(ctx, "profitAndLoss", func(ctx context.Context) error {
 		accounts, h, err := s.chart(ctx)
 		if err != nil {
 			return err
 		}
-		cols := make([][]journal.Balance, len(ranges))
-		for i, x := range ranges {
-			if cols[i], err = s.d.Journal.Movements(ctx, x.From, x.To); err != nil {
-				return err
-			}
+		cols, err := s.d.Journal.MovementsIn(ctx, spans)
+		if err != nil {
+			return err
 		}
 		out = statements.NewProfitAndLoss(ranges, accounts, h, cols...)
 		return nil

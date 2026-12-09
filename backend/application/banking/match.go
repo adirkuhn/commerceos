@@ -18,6 +18,7 @@ type Invoices interface {
 	List(ctx context.Context, f invoices.Filter) ([]invoices.Invoice, error)
 	AddPayment(ctx context.Context, p *invoices.Payment) error
 	DeletePayment(ctx context.Context, invoiceID, paymentID string) error
+	BookPayment(ctx context.Context, p invoices.Payment) error
 }
 
 // Incoming is what matching needs of the incoming documents.
@@ -26,6 +27,7 @@ type Incoming interface {
 	List(ctx context.Context, f incoming.Filter) ([]incoming.Document, error)
 	AddPayment(ctx context.Context, p *incoming.Payment) error
 	DeletePayment(ctx context.Context, documentID, paymentID string) error
+	BookPayment(ctx context.Context, p incoming.Payment) error
 }
 
 // WithMatching gives the service what it needs to match transactions;
@@ -515,6 +517,84 @@ func (s *Service) Link(ctx context.Context, transactionID string, in LinkInput) 
 		return err
 	})
 	return out, err
+}
+
+// MatchRecorded matches a transaction with a payment recorded before it
+// came in -- one of amount on paidOn of the document that waits for its
+// bank transaction -- instead of recording the payment twice: the payment
+// then posts with the transaction. ok is false when no such payment
+// waits.
+func (s *Service) MatchRecorded(ctx context.Context, transactionID string, kind banking.Target, documentID string, paidOn time.Time,
+	amount int64) (bool, error) {
+	ok := false
+	err := s.run(ctx, "matchRecordedPayment", func(ctx context.Context) error {
+		t, err := s.match.LockTransaction(ctx, transactionID)
+		if err != nil {
+			return err
+		}
+		a, err := s.repo.GetAccount(ctx, t.AccountID)
+		if err != nil {
+			return err
+		}
+		var event events.ActionType
+		var paymentID string
+		var data eventrecord.Data
+		var linked int64
+		switch kind {
+		case banking.TargetInvoice:
+			inv, err := s.invoices.Get(ctx, documentID)
+			if err != nil {
+				return err
+			}
+			p, found := inv.WaitingPayment(paidOn, amount)
+			if !found {
+				return nil
+			}
+			if inv.Currency != a.Currency {
+				return banking.ErrCurrencyDiffers
+			}
+			linked = p.AmountMinor
+			if err := banking.CheckLink(t.AmountMinor, t.LinkedMinor, linked); err != nil {
+				return err
+			}
+			p.BankTransactionID, p.BankLink = &t.ID, string(banking.ViaAuto)
+			if err := s.invoices.BookPayment(ctx, p); err != nil {
+				return err
+			}
+			event, paymentID, data = events.InvoicePaymentBooked, p.ID, eventrecord.Data{"invoice_id": inv.ID, "bank_transaction_id": t.ID}
+		case banking.TargetIncoming:
+			d, err := s.incoming.Get(ctx, documentID)
+			if err != nil {
+				return err
+			}
+			p, found := d.WaitingPayment(paidOn, amount)
+			if !found {
+				return nil
+			}
+			if d.Currency != a.Currency {
+				return banking.ErrCurrencyDiffers
+			}
+			linked = -p.AmountMinor
+			if err := banking.CheckLink(t.AmountMinor, t.LinkedMinor, linked); err != nil {
+				return err
+			}
+			p.BankTransactionID, p.BankLink = &t.ID, string(banking.ViaAuto)
+			if err := s.incoming.BookPayment(ctx, p); err != nil {
+				return err
+			}
+			event, paymentID, data = events.IncomingPaymentBooked, p.ID, eventrecord.Data{"document_id": d.ID, "bank_transaction_id": t.ID}
+		default:
+			return banking.ErrLinkNotFound
+		}
+		ok = true
+		if err := eventrecord.Record(ctx, s.outbox, event, paymentID, data); err != nil {
+			return err
+		}
+		return eventrecord.Record(ctx, s.outbox, events.BankTransactionMatched, t.ID, eventrecord.Data{
+			"target": string(kind), "via": string(banking.ViaAuto), "amount_minor_units": linked,
+		})
+	})
+	return ok, err
 }
 
 // fit is how much of open (what is still open of the transaction, with

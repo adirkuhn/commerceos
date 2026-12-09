@@ -103,6 +103,8 @@ func orderStatusMessage(status omsDomain.SalesOrderStatus) string {
 		return "we're preparing your order."
 	case omsDomain.SalesOrderStatusOnHold:
 		return "your order is on hold."
+	case omsDomain.SalesOrderStatusAwaitingPayment:
+		return "we're waiting for your payment."
 	case omsDomain.SalesOrderStatusShipped:
 		return "your order is on its way!"
 	case omsDomain.SalesOrderStatusCompleted:

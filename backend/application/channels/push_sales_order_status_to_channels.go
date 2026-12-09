@@ -27,11 +27,13 @@ import (
 // cases Woo), only the outbound push translates it, and pushToWoo attaches
 // a shipment-info order note alongside it (see addShipmentNote below) so
 // Woo staff can tell this on-hold apart from any other reason an order
-// lands there.
+// lands there. AwaitingPayment, CommerceOS's own status, goes out as
+// Woo's on-hold too: its stock is taken and the payment is still to come.
 var wooStatusBySalesOrderStatus = map[omsDomain.SalesOrderStatus]string{
 	omsDomain.SalesOrderStatusPending:    "pending",
 	omsDomain.SalesOrderStatusProcessing: "processing",
 	omsDomain.SalesOrderStatusOnHold:     "on-hold",
+	omsDomain.SalesOrderStatusAwaitingPayment: "on-hold",
 	omsDomain.SalesOrderStatusShipped:    "on-hold",
 	omsDomain.SalesOrderStatusCompleted:  "completed",
 	omsDomain.SalesOrderStatusCancelled:  "cancelled",

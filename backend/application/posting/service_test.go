@@ -428,6 +428,19 @@ func TestSync_paymentsTypedInAndFromTheBank(t *testing.T) {
 	assert.Len(t, f.books.entries, 3, "a transaction gone is reversed")
 }
 
+func TestSync_paymentPaidElsewherePostsOnItsAccount(t *testing.T) {
+	f := setUp(t)
+	inv := issued("inv-1", 10000)
+	inv.Payments = []invoices.Payment{{ID: "pay-1", InvoiceID: "inv-1", PaidOn: day, AmountMinor: 3, LedgerAccountID: ptr("id-rounding")}}
+	f.docs.invoices["inv-1"] = inv
+	f.index.owners["pay-1"] = "inv-1"
+
+	require.NoError(t, f.svc.Sync(shopCtx(), posting.InvoicePayment, "pay-1"))
+	require.Len(t, f.books.entries, 1)
+	assert.Equal(t, "id-rounding", f.books.entries[0].Lines[0].AccountID, "not the suspense account: no bank transaction will come")
+	assert.Equal(t, int64(3), f.books.entries[0].Lines[0].AmountMinor)
+}
+
 func TestSyncAll_postsWhatIsMissingAndReversesWhatIsGone(t *testing.T) {
 	f := setUp(t)
 	f.docs.invoices["inv-1"] = issued("inv-1", 10000)

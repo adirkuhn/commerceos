@@ -143,6 +143,11 @@ export function formatLongDay(value: Date, language: string, settings: DateForma
   }
 }
 
+// A month's short name (1 = January) in the admin language: "Jan" / "jan".
+export function formatMonthShort(month: number): string {
+  return monthShort(month)
+}
+
 // A month's full name (1 = January) in the admin language: "July" / "juli".
 export function formatMonthName(month: number, language: string): string {
   return new Intl.DateTimeFormat(language, { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, month - 1, 1)))

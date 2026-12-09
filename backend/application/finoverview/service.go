@@ -38,7 +38,7 @@ var ErrAdminOnly = errs.New("FINANCIAL_OVERVIEW_ADMIN_ONLY", "only owners and ad
 type Reports interface {
 	CashFlow(ctx context.Context, r statements.Range) (statements.CashFlow, error)
 	Ageing(ctx context.Context, side appstatements.Side, date time.Time) (statements.Ageing, error)
-	ProfitAndLoss(ctx context.Context, r statements.Range, compare *statements.Range) (statements.ProfitAndLoss, error)
+	ProfitAndLoss(ctx context.Context, ranges []statements.Range) (statements.ProfitAndLoss, error)
 }
 
 // VAT is application/vatreturn.
@@ -350,7 +350,7 @@ func YearToDate(today time.Time, years []periods.Year) (statements.Range, statem
 
 func (s *Service) profit(ctx context.Context, today time.Time, years []periods.Year) (*Profit, error) {
 	this, last := YearToDate(today, years)
-	pl, err := s.d.Reports.ProfitAndLoss(ctx, this, &last)
+	pl, err := s.d.Reports.ProfitAndLoss(ctx, []statements.Range{this, last})
 	if err != nil {
 		return nil, err
 	}

@@ -55,6 +55,27 @@ describe('OrderSheet', () => {
     expect(within(sheet).getByText('Ring the bell')).toBeInTheDocument()
   })
 
+  it('totals an order entered with prices including VAT as a total with VAT and the VAT in it', () => {
+    const inclusive = { ...coffee, total_includes_tax: true, total_minor_units: 3025 }
+    render(<MemoryRouter><OrderSheet token="t" order={order()} lines={[inclusive]} changesByLine={new Map()} /></MemoryRouter>)
+
+    const sheet = screen.getByRole('article', { name: 'Order confirmation' })
+    expect(within(sheet).getByRole('columnheader', { name: 'Amount incl. VAT' })).toBeInTheDocument()
+    const cells = within(within(sheet).getByRole('row', { name: /Coffee beans/ })).getAllByRole('cell')
+    expect(cells[2]).toHaveTextContent(/15[.,]13/)
+    expect(cells[4]).toHaveTextContent(/30[.,]25/)
+
+    const band = within(sheet).getByTestId('order-total').closest('[data-band]') as HTMLElement
+    expect(band).toHaveTextContent('Total incl. VAT')
+    const totals = band.closest('dl')!
+    expect(within(totals).queryByText('VAT')).not.toBeInTheDocument()
+    expect(within(totals).getByText('Of which VAT')).toBeInTheDocument()
+    expect(within(totals).getByTestId('order-vat')).toHaveTextContent(/5[.,]25/)
+    // The VAT in the total comes after it, not before it.
+    const labels = within(totals).getAllByRole('term').map(el => el.textContent)
+    expect(labels.indexOf('Of which VAT')).toBeGreaterThan(labels.indexOf('Total incl. VAT'))
+  })
+
   it('bills to the billing address and ships elsewhere only when it differs', () => {
     const { unmount } = show(order())
     const sheet = screen.getByRole('article', { name: 'Order confirmation' })

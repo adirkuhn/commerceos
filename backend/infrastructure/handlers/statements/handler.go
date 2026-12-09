@@ -30,8 +30,8 @@ import (
 
 // Service is application/statements.
 type Service interface {
-	BalanceSheet(ctx context.Context, date time.Time, compare *time.Time) (statements.BalanceSheet, error)
-	ProfitAndLoss(ctx context.Context, r statements.Range, compare *statements.Range) (statements.ProfitAndLoss, error)
+	BalanceSheet(ctx context.Context, dates []time.Time) (statements.BalanceSheet, error)
+	ProfitAndLoss(ctx context.Context, ranges []statements.Range) (statements.ProfitAndLoss, error)
 	Ageing(ctx context.Context, side appstatements.Side, date time.Time) (statements.Ageing, error)
 	AuditFile(ctx context.Context, yearID, lang string) ([]byte, periods.Year, error)
 }
@@ -120,7 +120,7 @@ func toSections(in []statements.Section) []genstatements.StatementSection {
 		for j, g := range s.Groups {
 			rows := make([]genstatements.StatementRow, len(g.Rows))
 			for k, r := range g.Rows {
-				rows[k] = genstatements.StatementRow{AccountId: uuid(r.AccountID), Code: r.Code, Name: r.Name, Amounts: amounts(r.Amounts)}
+				rows[k] = genstatements.StatementRow{AccountId: uuid(r.AccountID), Code: r.Code, Name: r.Name, Taxonomy: r.Taxonomy, Amounts: amounts(r.Amounts)}
 			}
 			gs[j] = genstatements.StatementGroup{HeadingCode: g.Heading.Code, HeadingName: g.Heading.Name, Rows: rows, Totals: amounts(g.Totals)}
 		}
@@ -130,8 +130,12 @@ func toSections(in []statements.Section) []genstatements.StatementSection {
 }
 
 func toBalanceSheet(b statements.BalanceSheet) genstatements.BalanceSheet {
+	years := make([]genstatements.OpenYear, len(b.OpenYears))
+	for i, y := range b.OpenYears {
+		years[i] = genstatements.OpenYear{Year: y.Label, From: date(y.Start), To: date(y.End), Amounts: amounts(y.Amounts)}
+	}
 	return genstatements.BalanceSheet{Dates: dates(b.Dates), Assets: toSections(b.Assets), Liabilities: toSections(b.Liabilities),
-		Result: amounts(b.Result), TotalAssets: amounts(b.TotalAssets), TotalLiabilities: amounts(b.TotalLiabilities), Balanced: b.Balanced()}
+		Result: amounts(b.Result), OpenYears: years, TotalAssets: amounts(b.TotalAssets), TotalLiabilities: amounts(b.TotalLiabilities), Balanced: b.Balanced()}
 }
 
 func toProfitAndLoss(p statements.ProfitAndLoss) genstatements.ProfitAndLoss {
@@ -159,23 +163,22 @@ func toAgeing(side appstatements.Side, a statements.Ageing) genstatements.Ageing
 	return genstatements.Ageing{Side: genstatements.AgeingSide(side), Date: date(a.Date), Parties: parties, Totals: a.Totals[:], Total: a.Total}
 }
 
-func optDate(d *openapi_types.Date) *time.Time {
-	if d == nil {
-		return nil
+func times(in []openapi_types.Date) []time.Time {
+	out := make([]time.Time, len(in))
+	for i, d := range in {
+		out[i] = d.Time
 	}
-	t := d.Time
-	return &t
+	return out
 }
 
-func compareRange(from, to *openapi_types.Date) *statements.Range {
-	if from == nil || to == nil {
-		return nil
-	}
-	return &statements.Range{From: from.Time, To: to.Time}
+// ranges pairs a profit and loss account's from and to dates into its
+// columns' periods.
+func ranges(from, to []openapi_types.Date) ([]statements.Range, error) {
+	return statements.PairRanges(times(from), times(to))
 }
 
 func (h *Handler) GetBalanceSheet(c *gin.Context, params genstatements.GetBalanceSheetParams) {
-	b, err := h.svc.BalanceSheet(c.Request.Context(), params.Date.Time, optDate(params.Compare))
+	b, err := h.svc.BalanceSheet(c.Request.Context(), times(params.Date))
 	if err != nil {
 		fail(c, err)
 		return
@@ -184,8 +187,12 @@ func (h *Handler) GetBalanceSheet(c *gin.Context, params genstatements.GetBalanc
 }
 
 func (h *Handler) GetProfitAndLoss(c *gin.Context, params genstatements.GetProfitAndLossParams) {
-	p, err := h.svc.ProfitAndLoss(c.Request.Context(), statements.Range{From: params.From.Time, To: params.To.Time},
-		compareRange(params.CompareFrom, params.CompareTo))
+	rs, err := ranges(params.From, params.To)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	p, err := h.svc.ProfitAndLoss(c.Request.Context(), rs)
 	if err != nil {
 		fail(c, err)
 		return
@@ -241,22 +248,26 @@ func file(c *gin.Context, name string, format *string, r report) {
 }
 
 func (h *Handler) ExportBalanceSheet(c *gin.Context, params genstatements.ExportBalanceSheetParams) {
-	b, err := h.svc.BalanceSheet(c.Request.Context(), params.Date.Time, optDate(params.Compare))
+	b, err := h.svc.BalanceSheet(c.Request.Context(), times(params.Date))
 	if err != nil {
 		fail(c, err)
 		return
 	}
-	file(c, "balance-sheet-"+params.Date.Format("2006-01-02"), str(params.Format), balanceSheetReport(b, lang(str(params.Lang))))
+	file(c, "balance-sheet-"+b.Dates[0].Format("2006-01-02"), str(params.Format), balanceSheetReport(b, lang(str(params.Lang))))
 }
 
 func (h *Handler) ExportProfitAndLoss(c *gin.Context, params genstatements.ExportProfitAndLossParams) {
-	p, err := h.svc.ProfitAndLoss(c.Request.Context(), statements.Range{From: params.From.Time, To: params.To.Time},
-		compareRange(params.CompareFrom, params.CompareTo))
+	rs, err := ranges(params.From, params.To)
 	if err != nil {
 		fail(c, err)
 		return
 	}
-	file(c, "profit-and-loss-"+params.From.Format("2006-01-02")+"-"+params.To.Format("2006-01-02"), str(params.Format),
+	p, err := h.svc.ProfitAndLoss(c.Request.Context(), rs)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	file(c, "profit-and-loss-"+rs[0].From.Format("2006-01-02")+"-"+rs[0].To.Format("2006-01-02"), str(params.Format),
 		profitAndLossReport(p, lang(str(params.Lang))))
 }
 

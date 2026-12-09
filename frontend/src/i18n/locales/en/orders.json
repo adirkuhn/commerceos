@@ -1,5 +1,8 @@
 {
   "activity": {
+    "markedPaid": "Marked as paid",
+    "paidByInvoice": "Paid through invoice {{number}}",
+    "unpaidByInvoice": "Payment on invoice {{number}} removed: awaiting payment again",
     "markedPicked": "Marked as picked",
     "orderExportFailed": "Failed to export order to MyParcel",
     "orderExportFailedLabelContinues": "Failed to export order to MyParcel (label creation continues)",
@@ -33,6 +36,9 @@
     "reasonNoBolShipment": "Bol has no shipment for this order to correct."
   },
   "create": {
+    "startAwaitingPayment": "Awaiting payment",
+    "startPaid": "Paid",
+    "startPending": "Pending (stock not taken)",
     "addProduct": "Add product",
     "billing": {
       "city": "Billing city",
@@ -100,12 +106,11 @@
     "sync": "Sync"
   },
   "detail": {
+    "markPaid": "Mark as paid",
     "back": "Sales Order",
     "billingAddress": "Billing address",
-    "contactInfo": "Contact information",
     "createLabel": "Create label",
     "createLabelTitle": "Create a MyParcel shipping label for this order",
-    "customer": "Customer",
     "delete": "Delete sales order",
     "deleteConfirm": "Delete order",
     "deleteMessage": "This cannot be undone.",
@@ -152,13 +157,18 @@
     "copyTransaction": "Copy transaction id",
     "copied": "Copied",
     "chooseCustomerHint": "The customer's billing and shipping address replace the order's.",
+    "chooseCustomer": "Choose a customer",
+    "savingCustomer": "Saving the customer…",
     "customerChangeFailed": "The customer couldn't be changed.",
     "fromQuote": "From quote",
-    "editCustomer": "Edit customer",
     "edit": "Edit",
     "description": "Description",
     "unitPrice": "Unit price",
     "amount": "Amount",
+    "unitPriceInclVat": "Unit price incl. VAT",
+    "amountInclVat": "Amount incl. VAT",
+    "totalInclVat": "Total incl. VAT",
+    "ofWhichVat": "Of which VAT",
     "billTo": "Bill to",
     "shipTo": "Ship to",
     "orderDate": "Order date",
@@ -248,6 +258,7 @@
     "completed": "Completed",
     "failed": "Failed",
     "onHold": "On hold",
+    "awaitingPayment": "Awaiting payment",
     "partiallyRefunded": "Partially refunded",
     "pending": "Pending",
     "processing": "Processing",

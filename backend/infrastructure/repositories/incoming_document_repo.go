@@ -86,6 +86,7 @@ type incomingPaymentModel struct {
 	BankTransactionID  *string `gorm:"type:uuid"`
 	BankLink           string
 	PaymentBatchItemID *string `gorm:"type:uuid"`
+	LedgerAccountID    *string `gorm:"type:uuid"`
 	CreatedAt          time.Time
 }
 
@@ -308,7 +309,7 @@ func (r *IncomingDocumentRepo) AddPayment(ctx context.Context, p *incoming.Payme
 	if err != nil {
 		return err
 	}
-	m := incomingPaymentModel{DocumentID: p.DocumentID, PaidOn: p.PaidOn, AmountMinor: p.AmountMinor, Note: p.Note, BankTransactionID: p.BankTransactionID, BankLink: p.BankLink, PaymentBatchItemID: p.BatchItemID, CreatedAt: p.CreatedAt}
+	m := incomingPaymentModel{DocumentID: p.DocumentID, PaidOn: p.PaidOn, AmountMinor: p.AmountMinor, Note: p.Note, BankTransactionID: p.BankTransactionID, BankLink: p.BankLink, PaymentBatchItemID: p.BatchItemID, LedgerAccountID: p.LedgerAccountID, CreatedAt: p.CreatedAt}
 	if err := tx.Raw("SELECT tenant_id FROM incoming_documents WHERE id = ?", p.DocumentID).Scan(&m.TenantID).Error; err != nil {
 		return fmt.Errorf("incomingDocumentRepo.AddPayment: %w", err)
 	}
@@ -319,6 +320,24 @@ func (r *IncomingDocumentRepo) AddPayment(ctx context.Context, p *incoming.Payme
 		return fmt.Errorf("incomingDocumentRepo.AddPayment: %w", err)
 	}
 	p.ID = m.ID
+	return nil
+}
+
+// BookPayment saves how a payment is booked: its bank transaction (and
+// how it was matched) or the account it was paid from.
+func (r *IncomingDocumentRepo) BookPayment(ctx context.Context, p incoming.Payment) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	res := tx.Model(&incomingPaymentModel{}).Where("id = ? AND document_id = ?", p.ID, p.DocumentID).
+		Updates(map[string]any{"bank_transaction_id": p.BankTransactionID, "bank_link": p.BankLink, "ledger_account_id": p.LedgerAccountID})
+	if res.Error != nil {
+		return fmt.Errorf("incomingDocumentRepo.BookPayment: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return incoming.ErrPaymentNotFound
+	}
 	return nil
 }
 
@@ -476,7 +495,7 @@ func (r *IncomingDocumentRepo) load(tx *gorm.DB, rows []incomingDocumentModel) (
 	}
 	for _, p := range pays {
 		d := &out[at[p.DocumentID]]
-		d.Payments = append(d.Payments, incoming.Payment{ID: p.ID, DocumentID: p.DocumentID, PaidOn: p.PaidOn.UTC(), AmountMinor: p.AmountMinor, Note: p.Note, BankTransactionID: p.BankTransactionID, BankLink: p.BankLink, BatchItemID: p.PaymentBatchItemID, CreatedAt: p.CreatedAt})
+		d.Payments = append(d.Payments, incoming.Payment{ID: p.ID, DocumentID: p.DocumentID, PaidOn: p.PaidOn.UTC(), AmountMinor: p.AmountMinor, Note: p.Note, BankTransactionID: p.BankTransactionID, BankLink: p.BankLink, BatchItemID: p.PaymentBatchItemID, LedgerAccountID: p.LedgerAccountID, CreatedAt: p.CreatedAt})
 	}
 	for _, f := range files {
 		d := &out[at[f.DocumentID]]

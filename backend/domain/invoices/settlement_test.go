@@ -190,3 +190,23 @@ func TestCheckCredit(t *testing.T) {
 	note.Lines = []invoices.Line{line("Oops", 1000, 100, 2100)}
 	assert.ErrorIs(t, invoices.CheckCredit(inv, note), invoices.ErrCreditNotNegative)
 }
+
+func TestWaitingPayment_isOneNotMatchedWithTheBankNorBookedElsewhere(t *testing.T) {
+	inv := issued()
+	tx, acc := "tx-1", "acc-1"
+	inv.Payments = []invoices.Payment{
+		{ID: "p-bank", PaidOn: day, AmountMinor: 5000, BankTransactionID: &tx, BankLink: "manual"},
+		{ID: "p-acc", PaidOn: day, AmountMinor: 5000, LedgerAccountID: &acc},
+		{ID: "p-open", PaidOn: day, AmountMinor: 5000},
+	}
+	p, ok := inv.WaitingPayment(day, 5000)
+	require.True(t, ok)
+	assert.Equal(t, "p-open", p.ID)
+	_, ok = inv.WaitingPayment(day, 4000)
+	assert.False(t, ok, "another amount")
+	_, ok = inv.WaitingPayment(day.AddDate(0, 0, 1), 5000)
+	assert.False(t, ok, "another day")
+	assert.True(t, inv.Payments[2].Waiting())
+	assert.False(t, inv.Payments[0].Waiting())
+	assert.False(t, inv.Payments[1].Waiting())
+}

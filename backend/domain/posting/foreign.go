@@ -101,7 +101,7 @@ func foreignPayment(p Payment, acc Accounts, account string, sign int64) (*Plan,
 	money := ToShop(p.Amount, p.RateMicros)
 	cleared := p.Settlement.Cleared(p.Amount)
 	party := journal.Line{AccountID: account, AmountMinor: sign * cleared, ForeignCurrency: currency, ForeignAmountMinor: sign * p.Amount}
-	suspense := journal.Line{AccountID: acc.Suspense, AmountMinor: -sign * money, ForeignCurrency: currency, ForeignAmountMinor: -sign * p.Amount}
+	suspense := journal.Line{AccountID: p.money(acc), AmountMinor: -sign * money, ForeignCurrency: currency, ForeignAmountMinor: -sign * p.Amount}
 	if sign < 0 {
 		party.CustomerID = p.PartyID
 	} else {

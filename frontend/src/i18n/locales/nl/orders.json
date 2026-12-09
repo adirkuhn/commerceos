@@ -1,5 +1,8 @@
 {
   "activity": {
+    "markedPaid": "Gemarkeerd als betaald",
+    "paidByInvoice": "Betaald via factuur {{number}}",
+    "unpaidByInvoice": "Betaling op factuur {{number}} verwijderd: wacht weer op betaling",
     "markedPicked": "Gemarkeerd als gepickt",
     "orderExportFailed": "Order exporteren naar MyParcel mislukt",
     "orderExportFailedLabelContinues": "Order exporteren naar MyParcel mislukt (label wordt wel aangemaakt)",
@@ -33,6 +36,9 @@
     "reasonNoBolShipment": "Bol heeft geen zending voor deze order om te corrigeren."
   },
   "create": {
+    "startAwaitingPayment": "Wacht op betaling",
+    "startPaid": "Betaald",
+    "startPending": "In afwachting (voorraad niet afgeboekt)",
     "addProduct": "Product toevoegen",
     "billing": {
       "city": "Plaats (factuur)",
@@ -100,12 +106,11 @@
     "sync": "Synchroniseren"
   },
   "detail": {
+    "markPaid": "Markeer als betaald",
     "back": "Verkooporder",
     "billingAddress": "Factuuradres",
-    "contactInfo": "Contactgegevens",
     "createLabel": "Label maken",
     "createLabelTitle": "Een MyParcel-verzendlabel voor deze order maken",
-    "customer": "Klant",
     "delete": "Verkooporder verwijderen",
     "deleteConfirm": "Order verwijderen",
     "deleteMessage": "Dit kan niet ongedaan worden gemaakt.",
@@ -152,13 +157,18 @@
     "copyTransaction": "Transactie-id kopiëren",
     "copied": "Gekopieerd",
     "chooseCustomerHint": "Het factuur- en verzendadres van de klant vervangen die van de order.",
+    "chooseCustomer": "Kies een klant",
+    "savingCustomer": "Klant opslaan…",
     "customerChangeFailed": "De klant kon niet worden gewijzigd.",
     "fromQuote": "Van offerte",
-    "editCustomer": "Klant wijzigen",
     "edit": "Bewerken",
     "description": "Omschrijving",
     "unitPrice": "Prijs per stuk",
     "amount": "Bedrag",
+    "unitPriceInclVat": "Prijs per stuk incl. btw",
+    "amountInclVat": "Bedrag incl. btw",
+    "totalInclVat": "Totaal incl. btw",
+    "ofWhichVat": "Waarvan btw",
     "billTo": "Factuuradres",
     "shipTo": "Afleveradres",
     "orderDate": "Orderdatum",
@@ -248,6 +258,7 @@
     "completed": "Afgerond",
     "failed": "Mislukt",
     "onHold": "In de wacht",
+    "awaitingPayment": "Wacht op betaling",
     "partiallyRefunded": "Gedeeltelijk terugbetaald",
     "pending": "In afwachting",
     "processing": "In behandeling",

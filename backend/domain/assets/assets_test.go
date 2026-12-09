@@ -136,3 +136,40 @@ func TestDispose_Refusals(t *testing.T) {
 	assert.False(t, ok)
 	assert.ErrorIs(t, a.UndoDisposal(time.Now()), assets.ErrNotDisposed)
 }
+
+// A car bought 14 January 2025 for 15,000.00, worth 3,000.00 after five
+// years, written off from the days it was had in January.
+func partMonthCar() assets.Asset {
+	a := assets.Asset{Name: "Car", AssetAccountID: "acc-asset", DepreciationAccountID: "acc-dep", ExpenseAccountID: "acc-exp",
+		PurchaseDate: date(2025, 1, 14), Cost: 1500000, Residual: 300000, LifeMonths: 60, StartMonth: date(2025, 1, 1),
+		ProrateFirstMonth: true}
+	a.Normalize()
+	return a
+}
+
+func TestSchedule_ProratedFirstMonthWritesOffItsDaysAndAMonthMoreTakesTheRest(t *testing.T) {
+	s := partMonthCar().Schedule()
+	require.Len(t, s, 61, "the part of a month left over goes in one month more")
+	assert.Equal(t, date(2025, 1, 1), s[0].Month)
+	assert.Equal(t, int64(11613), s[0].Amount, "20,000 a month for the 18 days of 31 from the 14th")
+	assert.Equal(t, int64(20000), s[1].Amount)
+	assert.Equal(t, int64(20000), s[59].Amount)
+	assert.Equal(t, date(2030, 1, 1), s[60].Month)
+	assert.Equal(t, int64(8387), s[60].Amount, "what the first month left")
+	var sum int64
+	for _, m := range s {
+		sum += m.Amount
+	}
+	assert.Equal(t, int64(1200000), sum)
+}
+
+func TestSchedule_ProrateChangesNothingForAWholeFirstMonth(t *testing.T) {
+	a := partMonthCar()
+	a.PurchaseDate = date(2025, 1, 1)
+	assert.Len(t, a.Schedule(), 60, "bought on the first: the month is whole")
+
+	b := partMonthCar()
+	b.StartMonth = date(2025, 2, 1)
+	assert.Len(t, b.Schedule(), 60, "written off from a later month: each month is whole")
+	assert.Equal(t, int64(20000), b.Schedule()[0].Amount)
+}

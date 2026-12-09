@@ -7,19 +7,22 @@ import { MetaRow, Sheet, SheetCaption, SheetHead, SheetTotals, TotalRow } from '
 import { channelLabel } from '../dashboard/widgets'
 import { PaymentStatusBadge } from './PaymentStatusBadge'
 import { SalesOrderLinesTable } from './lines/SalesOrderLinesTable'
+import { linesIncludeTax } from './lines/lineMoney'
 import { addressesEqual } from './salesOrderDisplay'
-import type { Address, SalesOrder, SalesOrderLineChange, SalesOrderLineItem } from './types'
-import { EntityHoverCard } from '../entities/EntityHoverCard'
+import type { SalesOrder, SalesOrderLineChange, SalesOrderLineItem } from './types'
+import { OrderAddress, OrderBillTo } from './OrderBillTo'
 
 // A saved sales order drawn as its confirmation, as the customer gets it on
 // paper: the shop's details, who it is billed (and, when elsewhere, shipped)
 // to, the title and facts, the lines, the totals on their band, and the
-// note. What the shop does with it sits beside the sheet, not on it.
-export function OrderSheet({ token, order, lines, changesByLine, children }: {
+// note. What the shop does with it sits beside the sheet, not on it; the
+// customer is chosen on the sheet itself, in Bill to (onChangeCustomer).
+export function OrderSheet({ token, order, lines, changesByLine, onChangeCustomer, children }: {
   token: string
   order: SalesOrder
   lines: SalesOrderLineItem[]
   changesByLine: Map<string, SalesOrderLineChange[]>
+  onChangeCustomer?: (customerId: string) => Promise<unknown>
   // Under the lines, such as what picking or packing did not add.
   children?: ReactNode
 }) {
@@ -28,6 +31,9 @@ export function OrderSheet({ token, order, lines, changesByLine, children }: {
   const currency = order.currency_code
   const shipElsewhere = !!order.shipping && !addressesEqual(order.billing, order.shipping)
   const title = `${t('documents:kind.order')} ${order.number}`
+  // An order entered with prices including VAT totals that way too: the
+  // total with VAT, then the VAT in it.
+  const inclusive = linesIncludeTax(lines)
 
   return (
     <Sheet label={t('documents:kind.order')}>
@@ -36,14 +42,11 @@ export function OrderSheet({ token, order, lines, changesByLine, children }: {
         title={title}
         recipient={
           <div className="grid gap-4 sm:grid-cols-2">
-            <section aria-label={t('detail.billTo')}>
-              <SheetCaption>{t('detail.billTo')}</SheetCaption>
-              <AddressBlock address={order.billing} customerId={order.customer_id} />
-            </section>
+            <OrderBillTo token={token} order={order} onChangeCustomer={onChangeCustomer} />
             {shipElsewhere && (
               <section aria-label={t('detail.shipTo')}>
                 <SheetCaption>{t('detail.shipTo')}</SheetCaption>
-                <AddressBlock address={order.shipping} customerId={order.customer_id} />
+                <OrderAddress address={order.shipping} customerId={order.customer_id} />
               </section>
             )}
           </div>
@@ -65,34 +68,11 @@ export function OrderSheet({ token, order, lines, changesByLine, children }: {
         {(order.fee_total_minor_units ?? 0) > 0 && (
           <TotalRow label={order.fee_label || t('form.feeLabel')}><Money minor={order.fee_total_minor_units ?? 0} currency={currency} /></TotalRow>
         )}
-        <TotalRow label={t('detail.vat')}><Money minor={order.tax_total_minor_units} currency={currency} /></TotalRow>
-        <TotalRow label={t('common:fields.total')} grand testId="order-total"><Money minor={order.total_minor_units} currency={currency} /></TotalRow>
+        {!inclusive && <TotalRow label={t('detail.vat')} testId="order-vat"><Money minor={order.tax_total_minor_units} currency={currency} /></TotalRow>}
+        <TotalRow label={t(inclusive ? 'detail.totalInclVat' : 'common:fields.total')} grand testId="order-total"><Money minor={order.total_minor_units} currency={currency} /></TotalRow>
+        {inclusive && <TotalRow label={t('detail.ofWhichVat')} testId="order-vat"><Money minor={order.tax_total_minor_units} currency={currency} /></TotalRow>}
       </SheetTotals>
       {order.customer_note && <p className="text-sm text-ink-2 whitespace-pre-line border-t border-line pt-4">{order.customer_note}</p>}
     </Sheet>
-  )
-}
-
-// An address on the sheet; its first line (the company or the person)
-// shows the order's customer card when the order has a customer.
-function AddressBlock({ address, customerId }: { address?: Address; customerId?: string | null }) {
-  if (!address) return <p className="text-sm text-ink-4">—</p>
-  const name = [address.first_name, address.last_name].filter(Boolean).join(' ')
-  const lines = [
-    address.company,
-    name,
-    address.address_1,
-    address.address_2,
-    [address.postcode, address.city].filter(Boolean).join(' '),
-    address.state,
-    address.country,
-  ].filter(Boolean)
-  if (lines.length === 0) return <p className="text-sm text-ink-4">—</p>
-  return (
-    <address className="not-italic text-sm leading-relaxed text-ink-2">
-      {lines.map((line, i) => i === 0
-        ? <span key={i} className="block font-medium text-ink"><EntityHoverCard type="customer" id={customerId}>{line}</EntityHoverCard></span>
-        : <span key={i} className="block">{line}</span>)}
-    </address>
   )
 }

@@ -8,6 +8,8 @@ export interface StatementRow {
   account_id: string
   code: string
   name: string
+  // The account's code in the standard chart (RGS); empty when it has none.
+  taxonomy: string
   // One per column.
   amounts: number[]
 }
@@ -32,9 +34,20 @@ export interface BalanceSheet {
   liabilities: StatementSection[]
   // The profit not yet closed into equity.
   result: number[]
+  // result per financial year not closed yet, newest first.
+  open_years: OpenYear[]
   total_assets: number[]
   total_liabilities: number[]
   balanced: boolean
+}
+
+// OpenYear is a year's profit not closed into equity yet, per column.
+export interface OpenYear {
+  // "2026", or "2025/2026" for a year across two calendar years.
+  year: string
+  from: string
+  to: string
+  amounts: number[]
 }
 
 export interface DateRange { from: string; to: string }

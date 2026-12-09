@@ -106,7 +106,7 @@ func TestFinancialReports_Integration_tieToTheBooks(t *testing.T) {
 
 	tr, err := svc.Trend(ctx, q1, statements.Month, true)
 	require.NoError(t, err)
-	pl, err := svc.ProfitAndLoss(ctx, q1, nil)
+	pl, err := svc.ProfitAndLoss(ctx, []statements.Range{q1})
 	require.NoError(t, err)
 	var sum int64
 	for i := range tr.Buckets {

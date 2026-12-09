@@ -11,8 +11,8 @@ import (
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
-	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	appassets "github.com/adirkuhn/commerceos/application/assets"
+	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	"github.com/adirkuhn/commerceos/domain/assets"
 	"github.com/adirkuhn/commerceos/domain/incoming"
 	"github.com/adirkuhn/commerceos/domain/ledger"
@@ -86,7 +86,9 @@ func (s *store) ByLine(_ context.Context, line assets.FromLine) (*assets.Asset, 
 	}
 	return nil, nil
 }
-func (s *store) PostedMonths(context.Context, string) (map[time.Time]string, error) { return s.posted, nil }
+func (s *store) PostedMonths(context.Context, string) (map[time.Time]string, error) {
+	return s.posted, nil
+}
 
 type chart struct {
 	accounts []ledger.Account
@@ -174,6 +176,28 @@ func TestCreate_TakesTheRoleAccountsAndStartsTheMonthItWasBought(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "bookkeeping.fixed_asset.created", e.Subject)
 	assert.NotContains(t, e.Data(), "name", "the asset is not named in events")
+}
+
+func TestCreate_ProratedFirstMonthStaysThroughAnEdit(t *testing.T) {
+	f := setUp(t)
+	in := till()
+	yes := true
+	in.ProrateFirstMonth = &yes
+	a, err := f.svc.Create(shopCtx(), in)
+	require.NoError(t, err)
+	assert.True(t, a.ProrateFirstMonth)
+
+	in.ProrateFirstMonth = nil
+	in.Name = "Till 2"
+	got, err := f.svc.Update(shopCtx(), a.ID, in)
+	require.NoError(t, err)
+	assert.True(t, got.ProrateFirstMonth, "an edit that does not say keeps it")
+
+	no := false
+	in.ProrateFirstMonth = &no
+	got, err = f.svc.Update(shopCtx(), a.ID, in)
+	require.NoError(t, err)
+	assert.False(t, got.ProrateFirstMonth)
 }
 
 func TestCreate_Refusals(t *testing.T) {
