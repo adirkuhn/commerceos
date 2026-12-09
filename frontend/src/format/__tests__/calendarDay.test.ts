@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { addDays, calendarDayInZone, zonedMidnight } from '../calendarDay'
+import { addDays, calendarDayInZone, formatShortCalendarDay, zonedMidnight } from '../calendarDay'
 
 describe('calendarDayInZone', () => {
   it("is the instant's calendar day in the given zone", () => {
@@ -42,5 +42,16 @@ describe('addDays', () => {
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
     expect(addDays('2026-03-01', -1)).toBe('2026-02-28')
     expect(addDays('2026-09-26', -6)).toBe('2026-09-20')
+  })
+})
+
+describe('formatShortCalendarDay', () => {
+  it('is the short weekday, day and month in the language, never shifting the day', () => {
+    expect(formatShortCalendarDay('2026-12-12', 'en')).toBe('Sat, Dec 12')
+    expect(formatShortCalendarDay('2026-12-12', 'nl')).toBe('za 12 dec')
+  })
+
+  it('returns the value as is when it is not a calendar day', () => {
+    expect(formatShortCalendarDay('soon', 'en')).toBe('soon')
   })
 })

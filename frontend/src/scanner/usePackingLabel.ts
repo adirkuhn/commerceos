@@ -3,6 +3,7 @@ import i18next from 'i18next'
 import * as api from './api'
 import * as shippingApi from '../shipping/api'
 import { useLabelConnection } from '../shipping/useLabelConnection'
+import { useOwnDelivery } from '../deliveries/useOwnDelivery'
 import type { RecipientAddress, Shipment } from '../shipping/types'
 import { loadShipmentLabelIntoTab, openShipmentLabel } from '../shipping/openLabel'
 import { isAuthError } from '../auth/isAuthError'
@@ -28,7 +29,11 @@ export type LabelStep = 'address' | 'preview' | null
 // after (from the done screen).
 export function usePackingLabel({ token, sessionId, order, finished, reload, onAuthError, setError }: PackingLabelOptions) {
   const shipping = useLabelConnection(token)
-  const { connection: shippingConnection, labelSize } = shipping
+  // An order the shop delivers itself never gets a carrier label: no
+  // connection is offered for it.
+  const ownDelivery = useOwnDelivery(token, order)
+  const { labelSize } = shipping
+  const shippingConnection = ownDelivery ? null : shipping.connection
   const [labelStep, setLabelStep] = useState<LabelStep>(null)
   const [pendingRecipient, setPendingRecipient] = useState<RecipientAddress | null>(null)
   const [pendingCarrier, setPendingCarrier] = useState<number | null>(null)
@@ -112,7 +117,7 @@ export function usePackingLabel({ token, sessionId, order, finished, reload, onA
   }
 
   return {
-    shipping, shippingConnection, createdShipmentId, autoPrintEnabled: shipping.autoPrintEnabled,
+    shipping, shippingConnection, ownDelivery, createdShipmentId, autoPrintEnabled: shipping.autoPrintEnabled,
     labelStep, setLabelStep, pendingRecipient, pendingCarrier, pendingPackageType,
     labelSize, setLabelSize: shipping.setLabelSize, labelTab, setLabelTab, existingShipment, setExistingShipment,
     createLabel, openLabel, printLabel, confirmAddress, reprintExisting, createNewOverExisting,

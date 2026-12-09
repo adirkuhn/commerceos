@@ -1,3 +1,4 @@
+import { formatShortCalendarDay } from '../format/calendarDay'
 import type { LocalDelivery } from './types'
 
 type SlotOnly = Pick<LocalDelivery, 'slot_start' | 'slot_end'>
@@ -8,15 +9,9 @@ export function deliverySlotText(d: SlotOnly): string {
   return `${d.slot_start}–${d.slot_end}`
 }
 
-// A booked day ("YYYY-MM-DD", a calendar day) as a short weekday + date
-// in the admin language: "Sat, Dec 12" / "za 12 dec". Read as UTC so the
-// day never shifts with the browser's timezone.
+// A booked day ("YYYY-MM-DD") as "Sat, Dec 12" / "za 12 dec".
 export function deliveryDayText(date: string, language: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
-  if (!m) return date
-  const day = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])))
-  return new Intl.DateTimeFormat(language, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
-    .format(day).replace(/\./g, '')
+  return formatShortCalendarDay(date, language)
 }
 
 // "Sat, Dec 12, 09:00–22:00": what an own-delivery order shows instead of

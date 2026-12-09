@@ -41,6 +41,9 @@ import { useDateFormat } from '../format/DateFormatProvider'
 import { apiErrorText } from '../api/apiErrorText'
 import { channelLabel } from '../dashboard/widgets'
 import { FulfilmentLegs } from './FulfilmentLegs'
+import { LocalDeliveryCard } from '../deliveries/LocalDeliveryCard'
+import { isOwnDelivery } from '../deliveries/localDelivery'
+import { useDeliverySettings } from '../deliveries/useDeliverySettings'
 
 // ── Sales Order Detail Page ──────────────────────────────────────────────────
 
@@ -54,6 +57,8 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
   const { confirm, confirmDialog } = useConfirm()
   const { token } = useAuth()
   const { detail, loading, error, update, remove } = useSalesOrderDetail(token ?? '', salesOrderId)
+  const { settings: deliverySettings } = useDeliverySettings(token ?? '')
+  const ownDelivery = detail ? isOwnDelivery(detail.sales_order, deliverySettings.own_delivery_methods) : false
   // Bumped when the confirmation is sent, so its sends load again.
   const [sendsVersion, setSendsVersion] = useState(0)
   const { activities, refresh: refreshActivities } = useSalesOrderActivities(token ?? '', salesOrderId)
@@ -246,7 +251,7 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
             <OrderDocumentMenus token={token ?? ''} order={detail.sales_order} onPickingList={() => setPrintMode('picking-list')}
               onCancel={['cancelled', 'completed', 'refunded'].includes(detail.sales_order.status) ? undefined : async () => { await update({ status: 'cancelled' }) }}
               onSent={() => setSendsVersion(v => v + 1)} />
-            {shippingConnection && !createdShipmentId && (
+            {shippingConnection && !createdShipmentId && !ownDelivery && (
               <button
                 onClick={handleCreateLabelClick}
                 title={t('detail.createLabelTitle')}
@@ -335,6 +340,7 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
               {/* Aside column: what the shop sees but the customer does not */}
               <div className="space-y-5 min-w-0 lg:sticky lg:top-0">
                 <OrderPaymentCard order={detail.sales_order} />
+                {ownDelivery && <LocalDeliveryCard delivery={detail.sales_order.local_delivery ?? null} />}
                 <SalesOrderPaymentsCard payments={detail.payments ?? []} currency={detail.sales_order.currency_code} />
                 <OrderLayoutCard token={token ?? ''} order={detail.sales_order} />
                 <CustomFieldsPanel token={token ?? ''} entity="sales_order" entityId={detail.sales_order.id}

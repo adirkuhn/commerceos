@@ -69,3 +69,14 @@ export function addDays(day: string, n: number): string {
   const [y, m, d] = parseDay(day)
   return formatDay(Date.UTC(y, m - 1, d + n))
 }
+
+// A calendar day as a short weekday + date in the admin language:
+// "Sat, Dec 12" / "za 12 dec". The day is a fixed calendar day, so it is
+// formatted in UTC and never shifts with any zone.
+export function formatShortCalendarDay(day: string, language: string): string {
+  const m = DAY.exec(day)
+  if (!m) return day
+  const date = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])))
+  return new Intl.DateTimeFormat(language, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+    .format(date).replace(/\./g, '')
+}

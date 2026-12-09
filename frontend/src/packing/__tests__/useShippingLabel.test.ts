@@ -7,10 +7,13 @@ import type { RecipientAddress, Shipment } from '../../shipping/types'
 
 vi.mock('../../shipping/api', () => ({ listShippingConnections: vi.fn(), getShippingSettings: vi.fn(), listShipmentsForOrder: vi.fn(), createShipment: vi.fn() }))
 vi.mock('../../shipping/openLabel', () => ({ loadShipmentLabelIntoTab: vi.fn(), openShipmentLabel: vi.fn() }))
+vi.unmock('../../deliveries/useDeliverySettings')
+vi.mock('../../deliveries/api', () => ({ getDeliverySettings: vi.fn() }))
 
 import { shippingConnectionsOf } from '../../test/shippingConnections'
 import * as shippingApi from '../../shipping/api'
 import * as openLabel from '../../shipping/openLabel'
+import * as deliveriesApi from '../../deliveries/api'
 
 const order = { id: 'so-1' } as SalesOrder
 const recipient = { cc: 'NL', city: 'Amsterdam' } as RecipientAddress
@@ -27,6 +30,7 @@ beforeEach(() => {
   vi.mocked(shippingApi.listShippingConnections).mockResolvedValue(shippingConnectionsOf([{ id: 'c1', provider: 'myparcel' }]))
   vi.mocked(shippingApi.getShippingSettings).mockResolvedValue({ settings: { auto_print_enabled: true, default_label_size: 'A6', default_carrier: 4, default_package_type: 2 } } as unknown as Awaited<ReturnType<typeof shippingApi.getShippingSettings>>)
   vi.mocked(shippingApi.listShipmentsForOrder).mockResolvedValue([])
+  vi.mocked(deliveriesApi.getDeliverySettings).mockResolvedValue({ own_delivery_methods: ['cb_frozen_delivery'], cold_chain_category_ids: [] })
 })
 
 describe('useShippingLabel', () => {
@@ -127,5 +131,23 @@ describe('useShippingLabel', () => {
     act(() => result.current.confirmAddress({ carrier: 9, packageType: 1, recipient }))
     await act(() => result.current.printLabel())
     expect(shippingApi.createShipment).toHaveBeenCalledWith('t', expect.objectContaining({ connection_id: 'c2', carrier: 4 }))
+  })
+
+  it('offers no carrier label for an order the shop delivers itself', async () => {
+    const frozen = { id: 'so-2', shipping_method: 'cb_frozen_delivery' } as SalesOrder
+    const { result } = renderHook(() => useShippingLabel({ token: 't', activeOrder: frozen, beforeCreate: vi.fn().mockResolvedValue(true), onError: vi.fn() }))
+    await waitFor(() => expect(result.current.ownDelivery).toBe(true))
+
+    expect(result.current.shippingConnection).toBeNull()
+    await act(() => result.current.createLabel())
+    expect(shippingApi.listShipmentsForOrder).not.toHaveBeenCalled()
+  })
+
+  it('a booked delivery is own delivery even before the settings load', () => {
+    const booked = { id: 'so-3', local_delivery: { date: '2026-12-12', slot_start: '', slot_end: '' } } as SalesOrder
+    const { result } = renderHook(() => useShippingLabel({ token: 't', activeOrder: booked, beforeCreate: vi.fn(), onError: vi.fn() }))
+
+    expect(result.current.ownDelivery).toBe(true)
+    expect(result.current.shippingConnection).toBeNull()
   })
 })

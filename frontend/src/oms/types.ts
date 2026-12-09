@@ -1,4 +1,6 @@
 // Mirrors backend/api/oms/openapi.yaml
+import type { LocalDelivery } from '../deliveries/types'
+
 export interface Address {
   first_name?: string
   last_name?: string
@@ -68,6 +70,9 @@ export interface SalesOrder {
   // to the carrier by -- null/absent when the channel gives no deadline
   // (only bol.com orders carry one).
   ship_by_date?: string | null
+  // local_delivery: the day and time range the shop delivers the order
+  // itself (no carrier label); absent for a carrier-shipped order.
+  local_delivery?: LocalDelivery | null
   occurred_at: string
   created_at: string
   // needs_stock_review: at least one linked (sku_id set) line item's stock

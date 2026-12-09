@@ -4,6 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { useDeliverySettings } from '../useDeliverySettings'
 import * as api from '../api'
 
+vi.unmock('../useDeliverySettings')
 vi.mock('../api')
 
 beforeEach(() => { vi.resetAllMocks() })
