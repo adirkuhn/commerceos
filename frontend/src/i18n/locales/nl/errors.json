@@ -953,5 +953,6 @@
   "LOCAL_DELIVERY_INVALID_DATE": "De geboekte bezorgdatum is geen geldige datum.",
   "LOCAL_DELIVERY_INVALID_SLOT": "Het geboekte bezorgtijdvak is niet geldig.",
   "LOCAL_DELIVERY_INVALID_PRESENCE": "De aanwezigheidsbevestiging is geen geldig tijdstip.",
-  "OWN_DELIVERY_NO_CARRIER_LABEL": "Je bezorgt deze bestelling zelf, dus er kan geen vervoerderslabel voor worden gemaakt."
+  "OWN_DELIVERY_NO_CARRIER_LABEL": "Je bezorgt deze bestelling zelf, dus er kan geen vervoerderslabel voor worden gemaakt.",
+  "DELIVERY_SETTINGS_FORBIDDEN": "Alleen een eigenaar of beheerder kan de bezorginstellingen wijzigen."
 }

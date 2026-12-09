@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-391 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+392 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -208,6 +208,12 @@ Payload (`events.EntityAction`):
 |---|---|---|---|
 | `deadletters.dead_letter.discarded` | action | A super-admin deleted a dead-lettered event without processing it. entity_id is the event ID. data: stream, sequence, subject, consumer, error. | envelope |
 | `deadletters.dead_letter.retried` | action | A super-admin published a dead-lettered event again for the consumer that failed it, and removed it from the dead-letter queue. entity_id is the event ID. data: stream, sequence, subject, consumer (empty: every consumer on the subject). | envelope |
+
+### deliveries
+
+| Subject | Kind | Description | Payload |
+|---|---|---|---|
+| `deliveries.settings.updated` | action | The tenant's own-delivery settings changed. entity_id is the tenant id. changes: own_delivery_methods (shipping methods delivered by the shop itself, never a carrier label), cold_chain_category_ids (categories marked cold chain on the delivery list). | envelope |
 
 ### fx
 

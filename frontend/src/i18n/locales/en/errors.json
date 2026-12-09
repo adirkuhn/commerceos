@@ -953,5 +953,6 @@
   "LOCAL_DELIVERY_INVALID_DATE": "The booked delivery date isn’t a valid date.",
   "LOCAL_DELIVERY_INVALID_SLOT": "The booked delivery time range isn’t valid.",
   "LOCAL_DELIVERY_INVALID_PRESENCE": "The presence confirmation isn’t a valid time.",
-  "OWN_DELIVERY_NO_CARRIER_LABEL": "You deliver this order yourself, so it can’t get a carrier label."
+  "OWN_DELIVERY_NO_CARRIER_LABEL": "You deliver this order yourself, so it can’t get a carrier label.",
+  "DELIVERY_SETTINGS_FORBIDDEN": "Only an owner or admin can change the delivery settings."
 }

@@ -58,6 +58,7 @@ import (
 	genstatements "github.com/adirkuhn/commerceos/api/statements"
 	genstockexpiry "github.com/adirkuhn/commerceos/api/stockexpiry"
 	genstorefront "github.com/adirkuhn/commerceos/api/storefront"
+	gendeliveries "github.com/adirkuhn/commerceos/api/deliveries"
 	gensupplierissues "github.com/adirkuhn/commerceos/api/supplierissues"
 	gensuppliers "github.com/adirkuhn/commerceos/api/suppliers"
 	gentax "github.com/adirkuhn/commerceos/api/tax"
@@ -121,6 +122,7 @@ import (
 	statementshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/statements"
 	stockexpiryhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/stockexpiry"
 	storefronthandler "github.com/adirkuhn/commerceos/infrastructure/handlers/storefront"
+	deliverieshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/deliveries"
 	supplierissueshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/supplierissues"
 	supplierhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/suppliers"
 	taxhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/tax"
@@ -898,6 +900,20 @@ func main() {
 		SilenceServersWarning: true,
 	}))
 	supplierissueshandler.Register(supplierissuesGroup, db, outboxRepo, cfg.IntegrationsEncryptionSecret, emailClient)
+
+	deliveriesSpec, err := gendeliveries.GetSpec()
+	if err != nil {
+		log.Fatalf("deliveries: load openapi spec: %v", err)
+	}
+	// Own sub-group so the deliveries-only spec validator never applies to
+	// the other modules' routes. Any authenticated role reads; the use
+	// cases guard what only an owner or admin may change.
+	deliveriesGroup := v1.Group("")
+	deliveriesGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleWarehouse))
+	deliveriesGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(deliveriesSpec, &ginmiddleware.Options{
+		SilenceServersWarning: true,
+	}))
+	deliverieshandler.Register(deliveriesGroup, db, outboxRepo)
 
 	quotesSpec, err := genquotes.GetSpec()
 	if err != nil {

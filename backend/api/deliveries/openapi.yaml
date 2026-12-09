@@ -1,0 +1,98 @@
+openapi: 3.0.3
+info:
+  title: CommerceOS Deliveries API
+  version: "1.0"
+  description: >-
+    The shop's own deliveries: orders it brings to the customer itself
+    instead of handing them to a carrier. An order is an own delivery when
+    it has a booked delivery day (e.g. the cb-frozen-delivery Woo plugin) or
+    its shipping method is one of the shop's own-delivery methods. Such an
+    order never gets a carrier label.
+servers:
+  - url: /api/v1
+
+paths:
+  /deliveries/settings:
+    get:
+      operationId: getDeliverySettings
+      summary: The shop's own-delivery settings
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliverySettingsResponse'
+    put:
+      operationId: updateDeliverySettings
+      summary: Replace the shop's own-delivery settings (owner or admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDeliverySettingsRequest'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliverySettingsResponse'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+
+components:
+  responses:
+    Error:
+      description: error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    DeliverySettings:
+      type: object
+      required: [own_delivery_methods, cold_chain_category_ids]
+      properties:
+        own_delivery_methods:
+          type: array
+          items: { type: string }
+          description: Shipping method ids (e.g. a Woo method_id such as cb_frozen_delivery) the shop delivers itself. Sorted, no duplicates.
+        cold_chain_category_ids:
+          type: array
+          items: { type: string, format: uuid }
+          description: Product categories marked cold chain (frozen, chilled) on the delivery list.
+
+    DeliverySettingsResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/DeliverySettings' }
+
+    UpdateDeliverySettingsRequest:
+      type: object
+      required: [own_delivery_methods, cold_chain_category_ids]
+      additionalProperties: false
+      properties:
+        own_delivery_methods:
+          type: array
+          maxItems: 50
+          items: { type: string, minLength: 1, maxLength: 100 }
+        cold_chain_category_ids:
+          type: array
+          maxItems: 200
+          items: { type: string, format: uuid }
+
+    ErrorResponse:
+      type: object
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
