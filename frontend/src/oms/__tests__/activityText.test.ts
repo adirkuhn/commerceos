@@ -8,12 +8,20 @@ describe('activityText', () => {
   it('names every known activity in the reader’s language', () => {
     const nl = t('nl')
     for (const type of ['marked_picked', 'myparcel_shipment_created', 'myparcel_shipment_failed', 'myparcel_shipment_cancelled',
-      'myparcel_order_exported', 'myparcel_order_export_failed', 'myparcel_error']) {
+      'myparcel_order_exported', 'myparcel_order_export_failed', 'myparcel_error', 'marked_paid', 'paid_by_invoice', 'unpaid_by_invoice']) {
       const text = activityText(nl, { activity_type: type, summary: 'English summary' })
       expect(text, type).not.toBe('English summary')
       expect(text, type).not.toMatch(/^activity\./)
     }
     expect(activityText(t('en'), { activity_type: 'marked_picked', summary: 'x' })).toBe('Marked as picked')
+  })
+
+  it('names the invoice that paid the order', () => {
+    const en = t('en')
+    const metadata = { invoice_id: 'inv-1', invoice_number: '2026-0001' }
+    expect(activityText(en, { activity_type: 'marked_paid', summary: 'x' })).toBe('Marked as paid')
+    expect(activityText(en, { activity_type: 'paid_by_invoice', summary: 'x', metadata })).toBe('Paid through invoice 2026-0001')
+    expect(activityText(en, { activity_type: 'unpaid_by_invoice', summary: 'x', metadata })).toBe('Payment on invoice 2026-0001 removed: awaiting payment again')
   })
 
   it('names the shipping provider the label was made with', () => {

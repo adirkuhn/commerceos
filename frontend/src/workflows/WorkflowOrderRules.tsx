@@ -14,7 +14,7 @@ const label = 'block text-2xs font-medium text-ink-4 mb-1'
 const field = 'px-3 py-1.5 text-xs rounded-lg bg-raised border border-line text-ink outline-none focus:ring-1 focus:ring-focus'
 const chip = 'flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-2xs text-ink-2'
 
-const STATUS_KEY: Record<OrderRuleStatus, 'processing' | 'onHold' | 'shipped' | 'completed'> = { processing: 'processing', 'on-hold': 'onHold', shipped: 'shipped', completed: 'completed' }
+const STATUS_KEY: Record<OrderRuleStatus, 'processing' | 'onHold' | 'awaitingPayment' | 'shipped' | 'completed'> = { processing: 'processing', 'on-hold': 'onHold', awaiting_payment: 'awaitingPayment', shipped: 'shipped', completed: 'completed' }
 
 const blank = (): OrderRuleInput => ({ name: '', enabled: false, sources: [], payment_methods: [], trigger_status: 'completed', action: 'draft', send_email: false })
 

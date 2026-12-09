@@ -6,10 +6,10 @@ import { toCreateInput, type DraftLine, type OrderDraft, type PricingContext } f
 // SalesOrder.Editable rule, the order turned back into a draft, and the
 // draft sent as PUT /sales-orders/{id}.
 
-const EDITABLE_STATUSES: SalesOrderStatus[] = ['pending', 'processing', 'on-hold']
+const EDITABLE_STATUSES: SalesOrderStatus[] = ['pending', 'awaiting_payment', 'processing', 'on-hold']
 // Statuses whose stock the order already took (backend ReducesStock),
 // before shipping.
-const HOLDS_STOCK: SalesOrderStatus[] = ['processing', 'on-hold']
+const HOLDS_STOCK: SalesOrderStatus[] = ['awaiting_payment', 'processing', 'on-hold']
 
 /** A manual order can be edited until it is fulfilled or shipped. */
 export function canEditOrder(o: SalesOrder): boolean {

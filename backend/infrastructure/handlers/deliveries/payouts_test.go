@@ -154,7 +154,7 @@ func payoutsHandler(c *stubCouriers, a *stubAssignments, p *stubPayouts) *handle
 	return handler.NewHandler(handler.UseCases{Couriers: c, Assignments: a, Payouts: p})
 }
 
-const courierBody = `{"name":"Jan","kind":"person","currency_code":"EUR","vat_rate_basis_points":2100,
+const courierBody = `{"name":"Jan","kind":"person","email":"","phone":"","active":true,"currency_code":"EUR","vat_rate_basis_points":2100,
 	"default_rate":{"fixed_minor":500,"per_km_minor":0},"method_rates":[{"shipping_method":"own_van","fixed_minor":300,"per_km_minor":40}]}`
 
 func TestCourierRoutes(t *testing.T) {

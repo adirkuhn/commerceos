@@ -7,6 +7,10 @@ var (
 		"A purchase invoice, receipt or general document was added as a draft; entity_id is the document (data: kind, files, purchase_order_id and delivery_preselected when made from a purchase order's receiving).")
 	IncomingDocumentUpdated = defineAction("incoming.document.updated",
 		"A draft incoming document's details were changed; entity_id is the document (data: kind, lines).")
+	IncomingDocumentRecategorised = defineAction("incoming.document.recategorised",
+		"Lines of a booked incoming document without a category were given one; entity_id is the document (data: lines, how many).")
+	IncomingPaymentBooked = defineAction("incoming.payment.booked",
+		"A payment that waited for its bank transaction was matched with one, or booked on the account it was paid from (a lease, a loan, a write-off); entity_id is the payment (data: document_id; bank_transaction_id or ledger_account_id).")
 	IncomingDocumentDeliverySet = defineAction("incoming.document.delivery_set",
 		"A draft purchase order invoice was linked to one of the order's deliveries, or unlinked; entity_id is the document (data: delivery_id, empty when unlinked; repost_document_ids, the order's booked invoices without a delivery, which post again).")
 	IncomingDocumentBooked = defineAction("incoming.document.booked",

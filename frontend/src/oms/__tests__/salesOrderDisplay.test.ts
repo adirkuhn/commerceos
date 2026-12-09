@@ -10,6 +10,11 @@ describe('customerName', () => {
     expect(customerName(order({ first_name: 'Ana', last_name: 'Silva' }))).toBe('Ana Silva')
     expect(customerName(order({ email: 'a@x.com' }))).toBe('a@x.com')
   })
+  it("names a company customer's order by its company when there is no person", () => {
+    expect(customerName(order({ company: 'Example Shop B.V.' }))).toBe('Example Shop B.V.')
+    expect(customerName(order({ company: 'Example Shop B.V.', email: 'a@x.com' }))).toBe('Example Shop B.V.')
+    expect(customerName(order({ first_name: 'Jan', last_name: 'Voorbeeld', company: 'Example Shop B.V.' }))).toBe('Jan Voorbeeld')
+  })
   it('renders an em dash when unknown, or the given fallback', () => {
     expect(customerName(order({}))).toBe('—')
     expect(customerName(order({}), 'Unknown customer')).toBe('Unknown customer')

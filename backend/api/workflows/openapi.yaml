@@ -492,7 +492,7 @@ components:
       enum: [pos, manual, woocommerce, bol, whatsapp, internal]
     OrderRuleStatus:
       type: string
-      enum: [processing, on-hold, shipped, completed]
+      enum: [processing, on-hold, awaiting_payment, shipped, completed]
     OrderRuleAction:
       type: string
       enum: [draft, issue]

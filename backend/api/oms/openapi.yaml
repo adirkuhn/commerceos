@@ -620,6 +620,30 @@ paths:
         '404':
           $ref: '#/components/responses/Error'
 
+  /sales-orders/{id}/mark-paid:
+    post:
+      operationId: markSalesOrderPaid
+      summary: >
+        Mark an order that waits for its payment (pending, on-hold or
+        awaiting_payment, no paid date yet) as paid: it gets today's paid
+        date and moves to processing -- a pending order takes its stock
+        then. Logged to the order's activity feed. 422 SALES_ORDER_ALREADY_PAID
+        when it is paid already or past it (shipped, completed, refunded);
+        422 SALES_ORDER_NOT_PAYABLE when it is cancelled or failed.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: the order, paid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrderResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+
   /sales-orders/{id}/retry-stock:
     post:
       operationId: retryStockDecrement
@@ -1397,7 +1421,14 @@ components:
 
     SalesOrderStatus:
       type: string
-      enum: [pending, processing, on-hold, shipped, completed, cancelled, refunded, failed, partially_refunded]
+      enum: [pending, processing, on-hold, shipped, completed, cancelled, refunded, failed, partially_refunded, awaiting_payment]
+      description: >-
+        WooCommerce's statuses plus CommerceOS's own: shipped,
+        partially_refunded and awaiting_payment. awaiting_payment is a sale
+        made here (its stock is taken; it can be picked, packed and shipped)
+        that is not paid yet -- the default for an order made in the admin.
+        Marking it paid, or its invoice being paid in full, moves it to
+        processing.
 
     SalesOrderSource:
       type: string
@@ -1410,7 +1441,8 @@ components:
         Whether the order's payment succeeded -- derived from status and
         date_paid (domain/oms.SalesOrder.PaymentStatus), never stored.
         awaiting_confirmation is an on-hold order paid offline (bank
-        transfer, SEPA) the store must confirm.
+        transfer, SEPA) the store must confirm. awaiting_payment is a
+        pending or awaiting_payment order not paid yet.
 
     LocalDelivery:
       type: object

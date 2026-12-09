@@ -240,3 +240,32 @@ func TestCheckFile(t *testing.T) {
 	assert.ErrorIs(t, incoming.CheckFile("application/pdf", 0), incoming.ErrFileType)
 	assert.ErrorIs(t, incoming.CheckFile("application/pdf", incoming.MaxFileBytes+1), incoming.ErrFileTooLarge)
 }
+
+func TestWaitingPayment_isOneNotMatchedWithTheBankNorBookedElsewhere(t *testing.T) {
+	day := time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)
+	tx := "tx-1"
+	d := incoming.Document{Payments: []incoming.Payment{
+		{ID: "p-bank", PaidOn: day, AmountMinor: 700, BankTransactionID: &tx, BankLink: "manual"},
+		{ID: "p-open", PaidOn: day, AmountMinor: 700},
+	}}
+	p, ok := d.WaitingPayment(day, 700)
+	require.True(t, ok)
+	assert.Equal(t, "p-open", p.ID)
+	_, ok = d.WaitingPayment(day, -700)
+	assert.False(t, ok)
+}
+
+func TestFillCategories_onlyLinesWithoutOne(t *testing.T) {
+	now := time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)
+	d := incoming.Document{Status: incoming.Booked, Lines: []incoming.Line{
+		{Position: 0, LedgerAccountID: str("acc-office")},
+		{Position: 1},
+		{Position: 2},
+	}}
+	n := d.FillCategories(map[int]string{0: "acc-x", 1: "acc-van", 5: "acc-y"}, now)
+	assert.Equal(t, 1, n)
+	assert.Equal(t, str("acc-office"), d.Lines[0].LedgerAccountID)
+	assert.Equal(t, str("acc-van"), d.Lines[1].LedgerAccountID)
+	assert.Nil(t, d.Lines[2].LedgerAccountID)
+	assert.Equal(t, now, d.UpdatedAt)
+}

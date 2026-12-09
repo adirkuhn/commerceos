@@ -18,28 +18,30 @@ import (
 )
 
 var (
-	ErrNotFound            = errs.New("INCOMING_NOT_FOUND", "incoming document not found")
-	ErrNotDraft            = errs.New("INCOMING_NOT_DRAFT", "only a draft document can be changed")
-	ErrNotBooked           = errs.New("INCOMING_NOT_BOOKED", "only a booked purchase invoice or receipt takes payments")
-	ErrInvalidKind         = errs.New("INCOMING_INVALID_KIND", "a document is a purchase invoice, a receipt or a general document")
-	ErrSupplierMissing     = errs.New("INCOMING_SUPPLIER_MISSING", "a purchase invoice needs its supplier")
-	ErrReferenceMissing    = errs.New("INCOMING_REFERENCE_MISSING", "a purchase invoice needs the supplier's invoice number")
-	ErrReferenceTooLong    = errs.New("INCOMING_REFERENCE_TOO_LONG", "a reference can be at most 100 characters")
-	ErrDateMissing         = errs.New("INCOMING_DATE_MISSING", "a document needs its date")
-	ErrDueBeforeDate       = errs.New("INCOMING_DUE_BEFORE_DATE", "the due date cannot be before the document date")
-	ErrNoLines             = errs.New("INCOMING_NO_LINES", "a purchase invoice or receipt needs at least one line")
-	ErrLinesOnGeneral      = errs.New("INCOMING_LINES_ON_GENERAL", "a general document has no lines")
-	ErrTooManyLines        = errs.New("INCOMING_TOO_MANY_LINES", "a document has at most 500 lines")
-	ErrLineVATMissing      = errs.New("INCOMING_LINE_VAT_MISSING", "every line needs a purchase VAT code")
-	ErrLineDescription     = errs.New("INCOMING_LINE_DESCRIPTION_MISSING", "every line needs a description")
-	ErrLineQuantityZero    = errs.New("INCOMING_LINE_QUANTITY_ZERO", "a line's quantity cannot be zero")
-	ErrUnknownVATCode      = errs.New("INCOMING_UNKNOWN_VAT_CODE", "pick one of the shop's purchase VAT codes")
-	ErrInvalidCurrency     = errs.New("INCOMING_INVALID_CURRENCY", "currency is a 3-letter code")
-	ErrNotesTooLong        = errs.New("INCOMING_NOTES_TOO_LONG", "notes can be at most 2000 characters")
-	ErrCategoryNotCost     = errs.New("LINE_CATEGORY_NOT_COST", "a line's category is one of the shop's cost, expense or asset accounts")
-	ErrPaymentZero         = errs.New("INCOMING_PAYMENT_ZERO", "a payment's amount cannot be zero")
-	ErrPaymentInFuture     = errs.New("INCOMING_PAYMENT_IN_FUTURE", "a payment cannot be dated in the future")
-	ErrPaymentNotFound     = errs.New("INCOMING_PAYMENT_NOT_FOUND", "payment not found")
+	ErrNotFound         = errs.New("INCOMING_NOT_FOUND", "incoming document not found")
+	ErrNotDraft         = errs.New("INCOMING_NOT_DRAFT", "only a draft document can be changed")
+	ErrNotBooked        = errs.New("INCOMING_NOT_BOOKED", "only a booked purchase invoice or receipt takes payments")
+	ErrInvalidKind      = errs.New("INCOMING_INVALID_KIND", "a document is a purchase invoice, a receipt or a general document")
+	ErrSupplierMissing  = errs.New("INCOMING_SUPPLIER_MISSING", "a purchase invoice needs its supplier")
+	ErrReferenceMissing = errs.New("INCOMING_REFERENCE_MISSING", "a purchase invoice needs the supplier's invoice number")
+	ErrReferenceTooLong = errs.New("INCOMING_REFERENCE_TOO_LONG", "a reference can be at most 100 characters")
+	ErrDateMissing      = errs.New("INCOMING_DATE_MISSING", "a document needs its date")
+	ErrDueBeforeDate    = errs.New("INCOMING_DUE_BEFORE_DATE", "the due date cannot be before the document date")
+	ErrNoLines          = errs.New("INCOMING_NO_LINES", "a purchase invoice or receipt needs at least one line")
+	ErrLinesOnGeneral   = errs.New("INCOMING_LINES_ON_GENERAL", "a general document has no lines")
+	ErrTooManyLines     = errs.New("INCOMING_TOO_MANY_LINES", "a document has at most 500 lines")
+	ErrLineVATMissing   = errs.New("INCOMING_LINE_VAT_MISSING", "every line needs a purchase VAT code")
+	ErrLineDescription  = errs.New("INCOMING_LINE_DESCRIPTION_MISSING", "every line needs a description")
+	ErrLineQuantityZero = errs.New("INCOMING_LINE_QUANTITY_ZERO", "a line's quantity cannot be zero")
+	ErrUnknownVATCode   = errs.New("INCOMING_UNKNOWN_VAT_CODE", "pick one of the shop's purchase VAT codes")
+	ErrInvalidCurrency  = errs.New("INCOMING_INVALID_CURRENCY", "currency is a 3-letter code")
+	ErrNotesTooLong     = errs.New("INCOMING_NOTES_TOO_LONG", "notes can be at most 2000 characters")
+	ErrCategoryNotCost  = errs.New("LINE_CATEGORY_NOT_COST", "a line's category is one of the shop's cost, expense or asset accounts")
+	ErrPaymentZero      = errs.New("INCOMING_PAYMENT_ZERO", "a payment's amount cannot be zero")
+	ErrPaymentInFuture  = errs.New("INCOMING_PAYMENT_IN_FUTURE", "a payment cannot be dated in the future")
+	ErrPaymentNotFound  = errs.New("INCOMING_PAYMENT_NOT_FOUND", "payment not found")
+	// ErrPaymentBooked: see invoices.ErrPaymentBooked.
+	ErrPaymentBooked       = errs.New("INCOMING_PAYMENT_BOOKED", "the payment is matched with a bank transaction or booked on an account already")
 	ErrHasPayments         = errs.New("INCOMING_HAS_PAYMENTS", "a document with payments cannot go back to draft; delete its payments first")
 	ErrAttachmentNotFound  = errs.New("INCOMING_ATTACHMENT_NOT_FOUND", "attachment not found")
 	ErrAttachmentFromOrder = errs.New("INCOMING_ATTACHMENT_FROM_ORDER", "this file belongs to the purchase order's receiving; remove it there")
@@ -125,7 +127,45 @@ type Payment struct {
 	// BatchItemID is the supplier payment batch item the bank payment
 	// pays; nil when it was not paid through a batch.
 	BatchItemID *string
-	CreatedAt   time.Time
+	// LedgerAccountID: see invoices.Payment.
+	LedgerAccountID *string
+	CreatedAt       time.Time
+}
+
+// FillCategories gives the lines without a category the one accounts has
+// for their position, booked or not: a category is how a line is booked,
+// not what the supplier billed. A line with a category keeps it. It
+// returns how many lines changed.
+func (d *Document) FillCategories(accounts map[int]string, now time.Time) int {
+	n := 0
+	for i, l := range d.Lines {
+		acc, ok := accounts[l.Position]
+		if !ok || acc == "" || l.LedgerAccountID != nil {
+			continue
+		}
+		d.Lines[i].LedgerAccountID = &acc
+		n++
+	}
+	if n > 0 {
+		d.UpdatedAt = now
+	}
+	return n
+}
+
+// Waiting says the payment waits on the suspense account for its bank
+// transaction: neither matched with one nor booked on an account.
+func (p Payment) Waiting() bool { return p.BankTransactionID == nil && p.LedgerAccountID == nil }
+
+// WaitingPayment is the first payment of amount on paidOn that waits for
+// its bank transaction.
+func (d Document) WaitingPayment(paidOn time.Time, amount int64) (Payment, bool) {
+	on := paidOn.UTC().Truncate(24 * time.Hour)
+	for _, p := range d.Payments {
+		if p.Waiting() && p.AmountMinor == amount && p.PaidOn.UTC().Truncate(24*time.Hour).Equal(on) {
+			return p, true
+		}
+	}
+	return Payment{}, false
 }
 
 // Attachment is a file of a document. One from a purchase order's
@@ -527,6 +567,8 @@ type Repository interface {
 	List(ctx context.Context, f Filter) ([]Document, error)
 	AddPayment(ctx context.Context, p *Payment) error
 	DeletePayment(ctx context.Context, documentID, paymentID string) error
+	// BookPayment: see invoices.Repository.
+	BookPayment(ctx context.Context, p Payment) error
 	AddAttachment(ctx context.Context, a *Attachment) error
 	DeleteAttachment(ctx context.Context, documentID, attachmentID string) error
 	// Candidates are the shop's other documents that could duplicate d:

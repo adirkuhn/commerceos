@@ -126,8 +126,6 @@ func TestJournal_PostReadAndReverse(t *testing.T) {
 	}))
 }
 
-func ptrTime(t time.Time) *time.Time { return &t }
-
 func TestJournal_DatabaseKeepsTheBooksBalancedAndAppendOnly(t *testing.T) {
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewJournalRepo(gdb)
@@ -303,4 +301,153 @@ func TestJournal_AccountLinesAndTrialBalance(t *testing.T) {
 		assert.Equal(t, int64(500), all[0].CreditMinor)
 		return nil
 	}))
+}
+
+func TestJournal_BalancesOnAndMovementsInReadEveryColumnInOnePass(t *testing.T) {
+	gdb := newIntegrationDB(t)
+	repo := repositories.NewJournalRepo(gdb)
+	tid, ctx := newTestTenant()
+	c := seedJournalChart(t, gdb, ctx, tid)
+
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		post := func(kind journal.Kind, d time.Time, bank, sales int64) {
+			require.NoError(t, repo.Insert(ctx, entry(tid, kind, d, journal.Line{AccountID: c.bank, AmountMinor: bank},
+				journal.Line{AccountID: c.sales, AmountMinor: sales})))
+		}
+		post(journal.KindManual, jday(1, 15), 1000, -1000)
+		post(journal.KindManual, jday(2, 10), 2000, -2000)
+		post(journal.KindManual, jday(2, 28), -300, 300)
+		post(journal.KindManual, jday(4, 1), 5000, -5000)
+		// A closing entry moves the result; the profit and loss leaves it out.
+		require.NoError(t, repo.Insert(ctx, entry(tid, journal.KindClosing, jday(2, 28), journal.Line{AccountID: c.sales, AmountMinor: 500},
+			journal.Line{AccountID: c.rent, AmountMinor: -500})))
+		return nil
+	}))
+
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		cols, err := repo.BalancesOn(ctx, []time.Time{jday(1, 31), jday(2, 28), jday(3, 31), jday(1, 1)})
+		require.NoError(t, err)
+		require.Len(t, cols, 4, "a column per date, in the order given")
+		closing := func(col []journal.Balance, id string) int64 {
+			for _, b := range col {
+				if b.AccountID == id {
+					return b.ClosingMinor()
+				}
+			}
+			return 0
+		}
+		assert.Equal(t, int64(1000), closing(cols[0], c.bank))
+		assert.Equal(t, int64(2700), closing(cols[1], c.bank))
+		assert.Equal(t, int64(2700), closing(cols[2], c.bank), "nothing in March")
+		assert.Equal(t, int64(-2200), closing(cols[2], c.sales), "the closing entry counts in a balance")
+		assert.Empty(t, cols[3], "nothing before the first line")
+		require.NotEmpty(t, cols[0])
+		assert.Equal(t, "1100", cols[0][0].Code, "in chart order with the account's details")
+
+		mv, err := repo.MovementsIn(ctx, []journal.Span{{From: jday(1, 1), To: jday(1, 31)}, {From: jday(2, 1), To: jday(2, 28)}, {From: jday(1, 1), To: jday(12, 31)}})
+		require.NoError(t, err)
+		require.Len(t, mv, 3)
+		net := func(col []journal.Balance, id string) int64 {
+			for _, b := range col {
+				if b.AccountID == id {
+					return b.DebitMinor - b.CreditMinor
+				}
+			}
+			return 0
+		}
+		assert.Equal(t, int64(-1000), net(mv[0], c.sales))
+		assert.Equal(t, int64(-1700), net(mv[1], c.sales))
+		assert.Equal(t, int64(-7700), net(mv[2], c.sales))
+
+		// The same figures as the one-column reads.
+		one, err := repo.Movements(ctx, jday(2, 1), jday(2, 28))
+		require.NoError(t, err)
+		assert.Equal(t, net(one, c.sales), net(mv[1], c.sales))
+		tb, err := repo.TrialBalance(ctx, nil, ptrTime(jday(2, 28)), nil)
+		require.NoError(t, err)
+		assert.Equal(t, closing(tb, c.bank), closing(cols[1], c.bank))
+		return nil
+	}))
+}
+
+func ptrTime(t time.Time) *time.Time { return &t }
+
+// TestJournal_StatementColumnsFastAtVolume guards the plan of the
+// balance sheet and the profit and loss account: a year by month next to
+// the year before is one pass over two years of journal, and gives the
+// figures the one-column reads give.
+func TestJournal_StatementColumnsFastAtVolume(t *testing.T) {
+	gdb := newIntegrationDB(t)
+	repo := repositories.NewJournalRepo(gdb)
+	tid, ctx := newTestTenant()
+	c := seedJournalChart(t, gdb, ctx, tid)
+	const n = 20000
+
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		return tx(ctx).Exec(`WITH e AS (
+				INSERT INTO journal_entries (tenant_id, kind, entry_date)
+				SELECT ?, 'manual', DATE '2025-01-01' + (g % 730) FROM generate_series(1, ?) g
+				RETURNING id)
+			INSERT INTO journal_lines (tenant_id, entry_id, position, ledger_account_id, amount_minor)
+			SELECT ?, e.id, p.pos, CASE p.pos WHEN 0 THEN ?::uuid ELSE ?::uuid END, CASE p.pos WHEN 0 THEN 1000 ELSE -1000 END
+			FROM e CROSS JOIN (VALUES (0), (1)) p(pos)`, tid, n, tid, c.bank, c.sales).Error
+	}))
+
+	monthEnd := func(y, m int) time.Time { return time.Date(y, time.Month(m)+1, 0, 0, 0, 0, 0, time.UTC) }
+	var dates []time.Time
+	var spans []journal.Span
+	for m := 1; m <= 12; m++ {
+		for _, y := range []int{2026, 2025} {
+			dates = append(dates, monthEnd(y, m))
+			spans = append(spans, journal.Span{From: time.Date(y, time.Month(m), 1, 0, 0, 0, 0, time.UTC), To: monthEnd(y, m)})
+		}
+	}
+	spans = append(spans, journal.Span{From: jday(1, 1), To: jday(12, 31)}, journal.Span{From: jday(1, 1).AddDate(-1, 0, 0), To: jday(12, 31).AddDate(-1, 0, 0)})
+
+	var cols, mv [][]journal.Balance
+	var years []journal.YearResult
+	start := time.Now()
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		var err error
+		if cols, err = repo.BalancesOn(ctx, dates); err != nil {
+			return err
+		}
+		if mv, err = repo.MovementsIn(ctx, spans); err != nil {
+			return err
+		}
+		years, err = repo.ResultsByYear(ctx, dates)
+		return err
+	}))
+	elapsed := time.Since(start)
+	assert.Less(t, elapsed, 1500*time.Millisecond, "24 balance sheet and 26 profit and loss columns, and the result per year, over %d entries", n)
+	var split int64
+	for _, y := range years {
+		split += y.Amounts[0]
+	}
+	for _, b := range cols[0] {
+		if b.AccountID == c.sales {
+			assert.Equal(t, b.ClosingMinor(), split, "the years add up to the result on the date")
+		}
+	}
+
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		for _, i := range []int{0, 7, 23} {
+			tb, err := repo.TrialBalance(ctx, nil, &dates[i], nil)
+			require.NoError(t, err)
+			require.Len(t, cols[i], len(tb), dates[i])
+			for j := range tb {
+				assert.Equal(t, tb[j].ClosingMinor(), cols[i][j].ClosingMinor(), dates[i])
+			}
+		}
+		for _, i := range []int{0, 13, 25} {
+			one, err := repo.Movements(ctx, spans[i].From, spans[i].To)
+			require.NoError(t, err)
+			require.Len(t, mv[i], len(one))
+			for j := range one {
+				assert.Equal(t, one[j].DebitMinor-one[j].CreditMinor, mv[i][j].DebitMinor-mv[i][j].CreditMinor, spans[i].From)
+			}
+		}
+		return nil
+	}))
+	t.Logf("one pass: %s for 50 columns over %d entries", elapsed, n)
 }

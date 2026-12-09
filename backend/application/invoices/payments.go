@@ -17,6 +17,10 @@ type PaymentInput struct {
 	PaidOn      time.Time
 	AmountMinor int64
 	Note        string
+	// LedgerAccountID is the account a payment that did not pass the bank
+	// was booked on (paid from a loan, a difference written off); nil
+	// waits on the suspense account for its bank transaction.
+	LedgerAccountID *string
 }
 
 // RecordPayment records money received for (or paid back on) an issued
@@ -36,7 +40,7 @@ func (s *Service) RecordPayment(ctx context.Context, invoiceID string, in Paymen
 		if err != nil {
 			return err
 		}
-		p.CreatedAt = today
+		p.CreatedAt, p.LedgerAccountID = today, in.LedgerAccountID
 		if err := s.repo.AddPayment(ctx, &p); err != nil {
 			return err
 		}
@@ -92,6 +96,37 @@ func (s *Service) DeletePayment(ctx context.Context, invoiceID, paymentID string
 		return nil, fmt.Errorf("deleteInvoicePayment: %w", err)
 	}
 	return out, nil
+}
+
+// BookPaymentOn books a payment that waits for its bank transaction on the
+// account it was paid from instead: no bank transaction will come.
+func (s *Service) BookPaymentOn(ctx context.Context, invoiceID, paymentID, accountID string) error {
+	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
+		inv, err := s.repo.Get(ctx, invoiceID)
+		if err != nil {
+			return err
+		}
+		for _, p := range inv.Payments {
+			if p.ID != paymentID {
+				continue
+			}
+			if !p.Waiting() {
+				return invoices.ErrPaymentBooked
+			}
+			p.LedgerAccountID = &accountID
+			if err := s.repo.BookPayment(ctx, p); err != nil {
+				return err
+			}
+			return eventrecord.Record(ctx, s.outbox, events.InvoicePaymentBooked, p.ID, eventrecord.Data{
+				"invoice_id": inv.ID, "ledger_account_id": accountID,
+			})
+		}
+		return invoices.ErrPaymentNotFound
+	})
+	if err != nil {
+		return fmt.Errorf("bookInvoicePaymentOn: %w", err)
+	}
+	return nil
 }
 
 // CreateCreditNote drafts a credit note for an issued invoice: its lines

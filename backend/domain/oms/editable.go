@@ -15,7 +15,7 @@ func (o SalesOrder) Editable(source SalesOrderSource) error {
 		return ErrSalesOrderNotEditable
 	}
 	switch o.Status {
-	case SalesOrderStatusPending, SalesOrderStatusProcessing, SalesOrderStatusOnHold:
+	case SalesOrderStatusPending, SalesOrderStatusProcessing, SalesOrderStatusOnHold, SalesOrderStatusAwaitingPayment:
 		return nil
 	default:
 		return ErrSalesOrderNotEditable

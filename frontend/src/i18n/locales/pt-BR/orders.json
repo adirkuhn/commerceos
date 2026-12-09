@@ -1,5 +1,8 @@
 {
   "activity": {
+    "markedPaid": "Marcado como pago",
+    "paidByInvoice": "Pago pela fatura {{number}}",
+    "unpaidByInvoice": "Pagamento da fatura {{number}} removido: aguardando pagamento novamente",
     "markedPicked": "Marcado como separado",
     "orderExportFailed": "Falha ao exportar o pedido para o MyParcel",
     "orderExportFailedLabelContinues": "Falha ao exportar o pedido para o MyParcel (a etiqueta continua sendo criada)",
@@ -33,6 +36,9 @@
     "reasonNoBolShipment": "O Bol não tem envio para este pedido a corrigir."
   },
   "create": {
+    "startAwaitingPayment": "Aguardando pagamento",
+    "startPaid": "Pago",
+    "startPending": "Pendente (estoque não reservado)",
     "addProduct": "Adicionar produto",
     "billing": {
       "city": "Cidade (cobrança)",
@@ -100,12 +106,11 @@
     "sync": "Sincronizar"
   },
   "detail": {
+    "markPaid": "Marcar como pago",
     "back": "Pedido de venda",
     "billingAddress": "Endereço de cobrança",
-    "contactInfo": "Informações de contato",
     "createLabel": "Criar etiqueta",
     "createLabelTitle": "Criar etiqueta de envio MyParcel para este pedido",
-    "customer": "Cliente",
     "delete": "Excluir pedido de venda",
     "deleteConfirm": "Excluir pedido",
     "deleteMessage": "Esta ação não pode ser desfeita.",
@@ -152,13 +157,18 @@
     "copyTransaction": "Copiar id da transação",
     "copied": "Copiado",
     "chooseCustomerHint": "Os endereços de cobrança e entrega do cliente substituem os do pedido.",
+    "chooseCustomer": "Escolher um cliente",
+    "savingCustomer": "Salvando o cliente…",
     "customerChangeFailed": "Não foi possível trocar o cliente.",
     "fromQuote": "Do orçamento",
-    "editCustomer": "Editar cliente",
     "edit": "Editar",
     "description": "Descrição",
     "unitPrice": "Preço unitário",
     "amount": "Valor",
+    "unitPriceInclVat": "Preço unitário com IVA",
+    "amountInclVat": "Valor com IVA",
+    "totalInclVat": "Total com IVA",
+    "ofWhichVat": "Dos quais IVA",
     "billTo": "Faturar para",
     "shipTo": "Entregar em",
     "orderDate": "Data do pedido",
@@ -251,6 +261,7 @@
     "completed": "Concluído",
     "failed": "Falhou",
     "onHold": "Em espera",
+    "awaitingPayment": "Aguardando pagamento",
     "partiallyRefunded": "Parcialmente reembolsado",
     "pending": "Pendente",
     "processing": "Em processamento",

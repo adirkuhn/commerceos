@@ -54,18 +54,25 @@ const (
 	// with no known provider info -- that case sets NeedsManualRefundReview
 	// instead, leaving Status untouched.
 	SalesOrderStatusPartiallyRefunded SalesOrderStatus = "partially_refunded"
+	// SalesOrderStatusAwaitingPayment is CommerceOS's own status, not
+	// WooCommerce's: an order made here that is a sale (its stock is taken,
+	// it can be picked, packed and shipped) but is not paid yet -- a manual
+	// order paid later, often through its invoice. Marking it paid, or its
+	// invoice being paid in full, moves it to processing. A Woo order in it
+	// is pushed to Woo as on-hold (see the channels' status push).
+	SalesOrderStatusAwaitingPayment SalesOrderStatus = "awaiting_payment"
 )
 
 // StatusReducesStock mirrors WooCommerce's own stock semantics: pending
-// (payment not yet made) holds no stock impact; on-hold, processing,
-// shipped, and completed all mean stock has been taken. Cancelled/failed are
+// (payment not yet made) holds no stock impact; on-hold, awaiting payment,
+// processing, shipped, and completed all mean stock has been taken. Cancelled/failed are
 // the two statuses that return stock -- refunded deliberately does not
 // auto-restock here, since a refund's actual stock disposition (returned to
 // sellable, damaged, lost) is a separate staff decision made through the
 // stock correction flow, not something this status transition can infer.
 func (s SalesOrderStatus) ReducesStock() bool {
 	switch s {
-	case SalesOrderStatusOnHold, SalesOrderStatusProcessing, SalesOrderStatusShipped, SalesOrderStatusCompleted:
+	case SalesOrderStatusOnHold, SalesOrderStatusAwaitingPayment, SalesOrderStatusProcessing, SalesOrderStatusShipped, SalesOrderStatusCompleted:
 		return true
 	default:
 		return false

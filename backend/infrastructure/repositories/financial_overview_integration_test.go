@@ -82,7 +82,7 @@ func TestFinancialOverview_Integration_matchesTheReports(t *testing.T) {
 	assert.Equal(t, "Main account", got.Cash.Accounts[0].Name)
 
 	this, last := statements.Range{From: jan1, To: today}, statements.Range{From: jan1.AddDate(-1, 0, 0), To: today.AddDate(-1, 0, 0)}
-	pl, err := reports.ProfitAndLoss(ctx, this, &last)
+	pl, err := reports.ProfitAndLoss(ctx, []statements.Range{this, last})
 	require.NoError(t, err)
 	require.NotNil(t, got.Profit)
 	assert.Equal(t, pl.Result[0], got.Profit.ResultMinor, "the result is the profit and loss's")

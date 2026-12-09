@@ -1,12 +1,15 @@
 import { useState, useEffect, useCallback } from 'react'
-import { ArrowLeft, Trash2, Printer, Edit3, Pencil } from 'lucide-react'
+import { MarkPaidButton } from './MarkPaidButton'
+import { ArrowLeft, Trash2, Printer, Edit3, Pencil, FileText } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import { activityText } from './activityText'
 import { useAuth } from '../auth/AuthContext'
 import { useSalesOrderDetail } from './hooks/useSalesOrderDetail'
-import { OrderCustomerSection } from './OrderCustomerSection'
+import { getCustomer } from '../customers/api'
+import { EntityLink } from '../entities/EntityLink'
+import { orderCustomerChange } from './orderCustomer'
 import { useSalesOrderActivities } from './hooks/useSalesOrderActivities'
 import { useSalesOrderLineChanges } from './hooks/useSalesOrderLineChanges'
 import { groupLineChanges } from './lineChanges/lineChanges'
@@ -55,7 +58,7 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
   const { t } = useTranslation(['orders', 'common'])
   const { confirm, confirmDialog } = useConfirm()
   const { token } = useAuth()
-  const { detail, loading, error, update, remove } = useSalesOrderDetail(token ?? '', salesOrderId)
+  const { detail, loading, error, update, remove, markPaid } = useSalesOrderDetail(token ?? '', salesOrderId)
   const ownDelivery = useOwnDelivery(token ?? '', detail?.sales_order)
   // Bumped when the confirmation is sent, so its sends load again.
   const [sendsVersion, setSendsVersion] = useState(0)
@@ -234,6 +237,18 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
               <span className="px-2 py-0.5 rounded-md text-2xs font-semibold bg-warning/10 text-warning">{t('detail.unmatchedSku')}</span>
             )}
           </h1>
+          {detail && (detail.sales_order.quote_id || detail.sales_order.ship_by_date) && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs text-ink-3">
+              {detail.sales_order.quote_id && (
+                <EntityLink type="quote" id={detail.sales_order.quote_id} className="inline-flex items-center gap-1 text-accent hover:underline">
+                  <FileText size={11} /> {t('detail.fromQuote')}
+                </EntityLink>
+              )}
+              {detail.sales_order.ship_by_date && (
+                <span><span className="font-semibold caps-label text-ink-4">{t('detail.shipBy')}</span> <span className="text-ink">{formatDate(detail.sales_order.ship_by_date)}</span></span>
+              )}
+            </div>
+          )}
         </div>
         {detail && (
           <div className="flex flex-wrap items-center gap-2">
@@ -245,6 +260,7 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
                 <Pencil size={13} /> {t('detail.edit')}
               </Link>
             )}
+            <MarkPaidButton order={detail.sales_order} onMarkPaid={async () => { await markPaid(); refreshActivities() }} onError={setActionError} />
             <OrderInvoiceButton salesOrderId={detail.sales_order.id} />
             <OrderDocumentMenus token={token ?? ''} order={detail.sales_order} onPickingList={() => setPrintMode('picking-list')}
               onCancel={['cancelled', 'completed', 'refunded'].includes(detail.sales_order.status) ? undefined : async () => { await update({ status: 'cancelled' }) }}
@@ -306,7 +322,8 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
             <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-5 items-start">
               {/* Main column */}
               <div className="space-y-5 min-w-0">
-                <OrderSheet token={token ?? ''} order={detail.sales_order} lines={detail.line_items} changesByLine={changesByLine.byLine}>
+                <OrderSheet token={token ?? ''} order={detail.sales_order} lines={detail.line_items} changesByLine={changesByLine.byLine}
+                  onChangeCustomer={async id => { await update(orderCustomerChange(await getCustomer(token ?? '', id))) }}>
                   <NotAddedExtras changes={changesByLine.notAdded} />
                   {lineChangesError && <p className="text-2xs text-danger">{lineChangesError}</p>}
                 </OrderSheet>
@@ -390,26 +407,6 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
                   ) : (
                     <p className="text-ink-4">{t('detail.noNotes')}</p>
                   )}
-                </div>
-
-                <div className="rounded-lg border border-line bg-raised shadow-panel p-4 space-y-3 text-xs">
-                  <h3 className="caps-label-widest text-2xs font-bold text-ink">{t('detail.customer')}</h3>
-                  <OrderCustomerSection token={token ?? ''} order={detail.sales_order} onUpdate={update} />
-
-                  {detail.sales_order.billing?.email && (
-                    <div>
-                      <h4 className="text-2xs font-semibold caps-label text-ink-4 mb-1">{t('detail.contactInfo')}</h4>
-                      <p className="text-ink">{detail.sales_order.billing.email}</p>
-                    </div>
-                  )}
-
-                  {detail.sales_order.ship_by_date && (
-                    <div>
-                      <h4 className="text-2xs font-semibold caps-label text-ink-4 mb-1">{t('detail.shipBy')}</h4>
-                      <p className="text-ink">{formatDate(detail.sales_order.ship_by_date)}</p>
-                    </div>
-                  )}
-
                 </div>
               </div>
             </div>

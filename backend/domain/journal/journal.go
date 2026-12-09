@@ -342,6 +342,9 @@ type AccountLedger struct {
 	Total        int
 }
 
+// Span is a period of days, From through To.
+type Span struct{ From, To time.Time }
+
 // Balance is one account's line in a trial balance.
 type Balance struct {
 	AccountID    string
@@ -383,4 +386,13 @@ type Reader interface {
 	// yearStart, the profit-and-loss accounts' lines before it count on
 	// the result account instead.
 	TrialBalance(ctx context.Context, from, to, yearStart *time.Time) ([]Balance, error)
+}
+
+// YearResult is what the profit-and-loss accounts add up to in one
+// financial year (a calendar year where none is set up), up to each of a
+// report's dates, debit positive. A closed year's closing entry brings it
+// back to zero.
+type YearResult struct {
+	Start, End time.Time
+	Amounts    []int64
 }

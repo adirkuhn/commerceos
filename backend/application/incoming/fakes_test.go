@@ -121,6 +121,18 @@ func (m *memDocs) DeletePayment(_ context.Context, docID, payID string) error {
 	return incoming.ErrPaymentNotFound
 }
 
+func (m *memDocs) BookPayment(_ context.Context, p incoming.Payment) error {
+	d := m.byID[p.DocumentID]
+	for i, x := range d.Payments {
+		if x.ID == p.ID {
+			d.Payments[i] = p
+			m.byID[d.ID] = d
+			return nil
+		}
+	}
+	return incoming.ErrPaymentNotFound
+}
+
 func (m *memDocs) AddAttachment(_ context.Context, a *incoming.Attachment) error {
 	if m.err != nil {
 		return m.err

@@ -36,8 +36,8 @@ func day(m time.Month, d int) time.Time { return time.Date(2026, m, d, 0, 0, 0, 
 const acc = "6f1c3b8e-0000-4000-8000-000000000001"
 
 type fake struct {
-	compare  *time.Time
-	pcompare *statements.Range
+	dates    []time.Time
+	ranges   []statements.Range
 	side     appstatements.Side
 	lang     string
 	err      error
@@ -52,12 +52,8 @@ func section(t ledger.Type, cols int, v int64) statements.Section {
 		Rows: []statements.Row{{AccountID: acc, Code: "1100", Name: "Bank", Amounts: amts}}}}}
 }
 
-func (f *fake) BalanceSheet(_ context.Context, d time.Time, compare *time.Time) (statements.BalanceSheet, error) {
-	f.compare = compare
-	dates := []time.Time{d}
-	if compare != nil {
-		dates = append(dates, *compare)
-	}
+func (f *fake) BalanceSheet(_ context.Context, dates []time.Time) (statements.BalanceSheet, error) {
+	f.dates = dates
 	n := len(dates)
 	z := make([]int64, n)
 	v := make([]int64, n)
@@ -65,13 +61,19 @@ func (f *fake) BalanceSheet(_ context.Context, d time.Time, compare *time.Time) 
 		v[i] = 1000
 	}
 	return statements.BalanceSheet{Dates: dates, Assets: []statements.Section{section(ledger.LiquidAssets, n, 1000)},
-		Liabilities: []statements.Section{section(ledger.Equity, n, 1000)}, Result: z, TotalAssets: v, TotalLiabilities: v}, f.err
+		Liabilities: []statements.Section{section(ledger.Equity, n, 1000)}, Result: z, TotalAssets: v, TotalLiabilities: v,
+		OpenYears: []statements.OpenYear{{Label: "2025/2026", Start: time.Date(2025, 7, 1, 0, 0, 0, 0, time.UTC), End: day(6, 30), Amounts: z}}}, f.err
 }
 
-func (f *fake) ProfitAndLoss(_ context.Context, r statements.Range, compare *statements.Range) (statements.ProfitAndLoss, error) {
-	f.pcompare = compare
-	return statements.ProfitAndLoss{Ranges: []statements.Range{r}, Sections: []statements.Section{section(ledger.Revenue, 1, 500)},
-		GrossMargin: []int64{500}, Result: []int64{500}}, f.err
+func (f *fake) ProfitAndLoss(_ context.Context, ranges []statements.Range) (statements.ProfitAndLoss, error) {
+	f.ranges = ranges
+	n := len(ranges)
+	v := make([]int64, n)
+	for i := range v {
+		v[i] = 500
+	}
+	return statements.ProfitAndLoss{Ranges: ranges, Sections: []statements.Section{section(ledger.Revenue, n, 500)},
+		GrossMargin: v, Result: v}, f.err
 }
 
 func (f *fake) Ageing(_ context.Context, side appstatements.Side, d time.Time) (statements.Ageing, error) {
@@ -132,31 +134,73 @@ func contract(t *testing.T, path string, w *httptest.ResponseRecorder) {
 	require.NoError(t, openapi3filter.ValidateResponse(context.Background(), out), "response breaks the contract: %d %s", w.Code, w.Body.String())
 }
 
-func TestGetBalanceSheet_withComparison(t *testing.T) {
+func TestGetBalanceSheet_aColumnPerDate(t *testing.T) {
 	f := &fake{}
-	w := do(t, f, "/api/v1/balance-sheet?date=2026-06-30&compare=2025-12-31")
+	w := do(t, f, "/api/v1/balance-sheet?date=2026-06-30&date=2025-12-31")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	require.NotNil(t, f.compare)
+	assert.Equal(t, []time.Time{day(6, 30), time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC)}, f.dates, "in the order given")
 	var resp genstatements.BalanceSheetResponse
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
 	assert.Len(t, resp.Data.Dates, 2)
 	assert.True(t, resp.Data.Balanced)
 	assert.Equal(t, "Liquide middelen", resp.Data.Assets[0].Groups[0].HeadingName)
 	assert.Equal(t, []int64{1000, 1000}, resp.Data.Assets[0].Groups[0].Rows[0].Amounts)
+	require.Len(t, resp.Data.OpenYears, 1, "the result per year not closed")
+	assert.Equal(t, "2025/2026", resp.Data.OpenYears[0].Year)
+	assert.Equal(t, "2025-07-01", resp.Data.OpenYears[0].From.String())
+	assert.Len(t, resp.Data.OpenYears[0].Amounts, 2)
 }
 
-func TestGetProfitAndLoss_comparesOnlyWithBothDates(t *testing.T) {
+func TestGetProfitAndLoss_aColumnPerPeriod(t *testing.T) {
 	f := &fake{}
-	w := do(t, f, "/api/v1/profit-and-loss?from=2026-01-01&to=2026-06-30&compare_from=2025-01-01")
+	w := do(t, f, "/api/v1/profit-and-loss?from=2026-01-01&to=2026-01-31&from=2026-02-01&to=2026-02-28")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.Nil(t, f.pcompare)
-	w = do(t, f, "/api/v1/profit-and-loss?from=2026-01-01&to=2026-06-30&compare_from=2025-01-01&compare_to=2025-06-30")
-	require.Equal(t, http.StatusOK, w.Code)
-	require.NotNil(t, f.pcompare)
+	assert.Equal(t, []statements.Range{{From: day(1, 1), To: day(1, 31)}, {From: day(2, 1), To: day(2, 28)}}, f.ranges, "the n-th from with the n-th to")
 	var resp genstatements.ProfitAndLossResponse
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
-	assert.Equal(t, []int64{500}, resp.Data.Result)
+	assert.Equal(t, []int64{500, 500}, resp.Data.Result)
+	require.Len(t, resp.Data.Ranges, 2)
 	assert.Equal(t, genstatements.AccountTypeRevenue, resp.Data.Sections[0].Type)
+}
+
+func TestGetProfitAndLoss_unpairedPeriodsAre422(t *testing.T) {
+	f := &fake{}
+	w := do(t, f, "/api/v1/profit-and-loss?from=2026-01-01&from=2026-02-01&to=2026-01-31")
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Contains(t, w.Body.String(), "REPORT_RANGES_UNPAIRED")
+	assert.Nil(t, f.ranges, "the service is not asked")
+
+	w = do(t, f, "/api/v1/profit-and-loss/export?from=2026-02-01&to=2026-01-01")
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Contains(t, w.Body.String(), "REPORT_RANGE_INVALID")
+}
+
+func TestGetBalanceSheet_tooManyColumnsIs422(t *testing.T) {
+	f := &fake{err: statements.ErrTooManyColumns}
+	w := do(t, f, "/api/v1/balance-sheet?date=2026-06-30")
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Contains(t, w.Body.String(), "REPORT_TOO_MANY_COLUMNS")
+}
+
+func TestExports_monthColumnsAreNamed(t *testing.T) {
+	w := do(t, &fake{}, "/api/v1/profit-and-loss/export?from=2026-01-01&to=2026-01-31&from=2026-04-01&to=2026-06-30&from=2026-01-01&to=2026-12-31&from=2026-01-15&to=2026-02-10&format=csv&lang=en")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), "Account,Name,Jan 2026,Q2 2026,2026,15-01-2026 - 10-02-2026")
+	assert.Contains(t, w.Header().Get("Content-Disposition"), "profit-and-loss-2026-01-01-2026-01-31.csv")
+
+	w = do(t, &fake{}, "/api/v1/profit-and-loss/export?from=2026-03-01&to=2026-03-31&from=2026-01-01&to=2026-03-31&format=csv&lang=nl")
+	assert.Contains(t, w.Body.String(), "mrt 2026,K1 2026")
+	w = do(t, &fake{}, "/api/v1/profit-and-loss/export?from=2026-05-01&to=2026-05-31&from=2026-01-01&to=2026-03-31&format=csv&lang=pt-BR")
+	assert.Contains(t, w.Body.String(), "mai 2026,1º tri 2026")
+
+	many := "/api/v1/balance-sheet/export?format=pdf"
+	for m := 1; m <= 12; m++ {
+		many += "&date=" + time.Date(2026, time.Month(m)+1, 0, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
+		many += "&date=" + time.Date(2025, time.Month(m)+1, 0, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
+	}
+	w = do(t, &fake{}, many)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.True(t, bytes.HasPrefix(w.Body.Bytes(), []byte("%PDF")), "24 columns still print")
 }
 
 func TestGetProfitAndLoss_badRangeIs422(t *testing.T) {
@@ -202,6 +246,7 @@ func TestExports_pdfAndCSVInTheChosenLanguage(t *testing.T) {
 	assert.Contains(t, body, "Balance sheet")
 	assert.Contains(t, body, "Cash and bank")
 	assert.Contains(t, body, "1100,Bank,10.00")
+	assert.Contains(t, body, ",2025/2026,0.00", "the result per year not closed")
 	assert.Contains(t, w.Header().Get("Content-Disposition"), "balance-sheet-2026-06-30.csv")
 
 	w = do(t, &fake{}, "/api/v1/ageing/export?side=debtors&date=2026-06-30&format=csv")

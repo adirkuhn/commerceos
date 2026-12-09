@@ -86,7 +86,7 @@ type lockStubs struct {
 
 // newTestRouterAs injects claims the way middleware.JWT would, so the
 // handler's role -> LockActor mapping is exercised.
-func newTestRouterAs(role middleware.Role, s lockStubs) *gin.Engine {
+func newTestRouterAs(role middleware.Role, s lockStubs, markPaid ...omshandler.MarkPaidUC) *gin.Engine {
 	h := omshandler.NewHandler(&stubListSalesOrders{}, &stubGetSalesOrder{}, &stubCreateSalesOrder{}, &stubUpdateSalesOrder{},
 		&stubDeleteSalesOrder{}, &stubLinkLineItemSKU{}, &stubRetryStockDecrement{}, &stubForceAcceptStock{},
 		&stubAddSalesOrderLineItem{}, s.startPicking, &stubGetPickingSession{}, &stubTouchPickingSession{}, &stubResetPickingSession{},
@@ -96,6 +96,9 @@ func newTestRouterAs(role middleware.Role, s lockStubs) *gin.Engine {
 		s.startPacking, &stubGetPackingSession{}, &stubTouchPackingSession{}, &stubResetPackingSession{},
 		&stubScanPackItem{}, &stubDeletePackScan{}, &stubCompletePacking{}, &stubBuildPickList{}, s.queue, s.markPicked, &stubResolvePickScanCode{},
 		omshandler.SessionLockUseCases{ReleasePacking: s.releasePacking, ReleasePicking: s.releasePicking, TakeOverPacking: s.takeOverPacking, TakeOverPicking: s.takeOverPicking}, s.pickingQueue, &stubListSalesOrderLineChanges{}).WithOrigins(&stubOriginLister{})
+	if len(markPaid) > 0 {
+		h = h.WithMarkPaid(markPaid[0])
+	}
 	r := gin.New()
 	r.Use(func(c *gin.Context) {
 		c.Set("jwt_claims", &middleware.Claims{UserID: "user-1", TenantID: "tenant-1", Role: role})

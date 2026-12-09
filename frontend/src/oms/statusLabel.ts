@@ -7,6 +7,7 @@ export function salesOrderStatusLabel(status: SalesOrderStatus | string): string
     case 'pending': return i18next.t('orders:status.pending')
     case 'processing': return i18next.t('orders:status.processing')
     case 'on-hold': return i18next.t('orders:status.onHold')
+    case 'awaiting_payment': return i18next.t('orders:status.awaitingPayment')
     case 'shipped': return i18next.t('orders:status.shipped')
     case 'completed': return i18next.t('orders:status.completed')
     case 'cancelled': return i18next.t('orders:status.cancelled')

@@ -450,7 +450,7 @@ components:
 
     CourierInput:
       type: object
-      required: [name, kind, currency_code, vat_rate_basis_points, default_rate, method_rates]
+      required: [name, kind, email, phone, currency_code, vat_rate_basis_points, default_rate, method_rates, active]
       additionalProperties: false
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }

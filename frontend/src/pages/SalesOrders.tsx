@@ -47,6 +47,7 @@ const STATUS_COLORS: Record<SalesOrderStatus, string> = {
   pending: 'bg-fill text-ink-3',
   processing: 'bg-accent/10 text-accent',
   'on-hold': 'bg-warning/10 text-warning',
+  awaiting_payment: 'bg-warning/10 text-warning',
   shipped: 'bg-accent/10 text-accent',
   completed: 'bg-success/10 text-success',
   cancelled: 'bg-fill text-ink-4',

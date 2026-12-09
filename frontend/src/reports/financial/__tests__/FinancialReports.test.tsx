@@ -25,7 +25,7 @@ const cf: CashFlow = {
 }
 
 function section(type: StatementSection['type'], amounts: number[], name: string): StatementSection {
-  return { type, totals: amounts, groups: [{ heading_code: '', heading_name: '', rows: [{ account_id: BANK, code: '8000', name, amounts }], totals: amounts }] }
+  return { type, totals: amounts, groups: [{ heading_code: '', heading_name: '', rows: [{ account_id: BANK, code: '8000', name, taxonomy: '', amounts }], totals: amounts }] }
 }
 
 const trend: RevenueAndCosts = {

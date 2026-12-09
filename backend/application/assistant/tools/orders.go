@@ -19,6 +19,7 @@ var orderStatuses = []omsDomain.SalesOrderStatus{
 	omsDomain.SalesOrderStatusPending, omsDomain.SalesOrderStatusProcessing, omsDomain.SalesOrderStatusOnHold,
 	omsDomain.SalesOrderStatusShipped, omsDomain.SalesOrderStatusCompleted, omsDomain.SalesOrderStatusCancelled,
 	omsDomain.SalesOrderStatusRefunded, omsDomain.SalesOrderStatusPartiallyRefunded, omsDomain.SalesOrderStatusFailed,
+	omsDomain.SalesOrderStatusAwaitingPayment,
 }
 
 var orderSources = []omsDomain.SalesOrderSource{

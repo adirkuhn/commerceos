@@ -60,7 +60,10 @@ type Targets struct {
 	invoices    *appinvoices.Service
 	incoming    *appincoming.Service
 	banking     *appbanking.Service
-	assets      *appassets.Service
+	// matcher matches transactions; banking does not, so a transaction
+	// taken in is never matched by the shop's own rules on its way in.
+	matcher *appbanking.Service
+	assets  *appassets.Service
 	rates       *appfx.Service
 	outbox      eventrecord.Enqueuer
 }
@@ -86,6 +89,8 @@ func New(db *gorm.DB, outbox eventrecord.Enqueuer, files pms.FileStorage) *Targe
 		incoming: appincoming.NewService(db, repositories.NewIncomingDocumentRepo(db), repositories.NewVATCodeRepo(db), settings, files, outbox).
 			WithRates(repositories.NewExchangeRateRepo(db)),
 		banking: appbanking.NewService(db, bankRepo, outbox).WithShop(settings),
+		matcher: appbanking.NewService(db, bankRepo, outbox).WithShop(settings).
+			WithMatching(bankRepo, repositories.NewInvoiceRepo(db), repositories.NewIncomingDocumentRepo(db)),
 		assets:  statementshandler.NewAssetService(db, outbox),
 		rates:   fxhandler.NewService(db, outbox),
 		outbox:  outbox,
@@ -378,7 +383,8 @@ func (t *Targets) AttachInvoiceOriginal(ctx context.Context, invoiceID string, p
 }
 
 func (t *Targets) RecordInvoicePayment(ctx context.Context, id string, p appmb.Payment) error {
-	_, err := t.invoices.RecordPayment(ctx, id, appinvoices.PaymentInput{PaidOn: p.Date, AmountMinor: p.AmountMinor, Note: "Moneybird"})
+	_, err := t.invoices.RecordPayment(ctx, id, appinvoices.PaymentInput{PaidOn: p.Date, AmountMinor: p.AmountMinor, Note: "Moneybird",
+		LedgerAccountID: p.LedgerAccountID})
 	return err
 }
 
@@ -496,8 +502,32 @@ func (t *Targets) KeepRate(ctx context.Context, currency string, date time.Time,
 }
 
 func (t *Targets) RecordPurchasePayment(ctx context.Context, id string, p appmb.Payment) error {
-	_, err := t.incoming.RecordPayment(ctx, id, appincoming.PaymentInput{PaidOn: p.Date, AmountMinor: p.AmountMinor, Note: "Moneybird"})
+	_, err := t.incoming.RecordPayment(ctx, id, appincoming.PaymentInput{PaidOn: p.Date, AmountMinor: p.AmountMinor, Note: "Moneybird",
+		LedgerAccountID: p.LedgerAccountID})
 	return err
+}
+
+// BookPurchasePaymentOn books the document's payment of p's day and amount
+// that waits for its bank transaction on p's account.
+func (t *Targets) BookPurchasePaymentOn(ctx context.Context, documentID string, p appmb.Payment) (bool, error) {
+	if p.LedgerAccountID == nil {
+		return false, nil
+	}
+	d, err := t.incoming.Get(ctx, documentID)
+	if err != nil {
+		return false, err
+	}
+	waiting, ok := d.WaitingPayment(p.Date, p.AmountMinor)
+	if !ok {
+		return false, nil
+	}
+	return true, t.incoming.BookPaymentOn(ctx, documentID, waiting.ID, *p.LedgerAccountID)
+}
+
+// FillPurchaseCategories gives the document's lines without a category the
+// one accounts has for their position.
+func (t *Targets) FillPurchaseCategories(ctx context.Context, documentID string, accounts map[int]string) (int, error) {
+	return t.incoming.FillCategories(ctx, documentID, accounts)
 }
 
 // FinancialAccount finds the bank account with the IBAN, else adds it.
@@ -528,13 +558,53 @@ func (t *Targets) RecordTransaction(ctx context.Context, accountID string, in ap
 	return tx.ID, nil
 }
 
+// TransactionMatched says the transaction is matched with anything.
+func (t *Targets) TransactionMatched(ctx context.Context, transactionID string) (bool, error) {
+	m, err := t.matcher.GetMatches(ctx, transactionID)
+	if err != nil {
+		return false, err
+	}
+	return len(m.Payments) > 0 || len(m.Allocations) > 0, nil
+}
+
+func target(kind appmb.DocumentKind) banking.Target {
+	if kind == appmb.SalesDocument {
+		return banking.TargetInvoice
+	}
+	return banking.TargetIncoming
+}
+
+// MatchRecorded matches the transaction with the document's payment that
+// waits for it.
+func (t *Targets) MatchRecorded(ctx context.Context, transactionID string, kind appmb.DocumentKind, documentID string, p appmb.Payment) (bool, error) {
+	return t.matcher.MatchRecorded(ctx, transactionID, target(kind), documentID, p.Date, p.AmountMinor)
+}
+
+// MatchPart matches part of the transaction with a document or a category.
+func (t *Targets) MatchPart(ctx context.Context, transactionID string, part appmb.TransactionPart) error {
+	in := appbanking.LinkInput{AmountMinor: part.AmountMinor, Note: "Moneybird"}
+	switch {
+	case part.DocumentID != "" && part.Kind == appmb.SalesDocument:
+		in.InvoiceID = part.DocumentID
+	case part.DocumentID != "":
+		in.IncomingID = part.DocumentID
+	default:
+		acc := part.LedgerAccountID
+		in.LedgerAccountID = &acc
+	}
+	_, err := t.matcher.Link(ctx, transactionID, in)
+	return err
+}
+
 // CreateAsset adds an asset. A chart without fixed asset accounts (one
 // made from Moneybird has none) gets them first, as Settings would set
 // them up: the asset's own account holds the cost when it has no other
 // use, the rest are found by their RGS code or added.
 func (t *Targets) CreateAsset(ctx context.Context, in appmb.Asset) (string, error) {
-	input := appassets.Input{Name: in.Name, AssetAccountID: in.AssetAccountID, PurchaseDate: in.PurchaseDate,
-		Cost: in.CostMinor, Residual: in.ResidualMinor, LifeMonths: in.LifeMonths}
+	prorate := in.ProrateFirstMonth
+	input := appassets.Input{Name: in.Name, AssetAccountID: in.AssetAccountID, DepreciationAccountID: in.DepreciationAccountID,
+		ExpenseAccountID: in.ExpenseAccountID, PurchaseDate: in.PurchaseDate, Cost: in.CostMinor, Residual: in.ResidualMinor,
+		LifeMonths: in.LifeMonths, ProrateFirstMonth: &prorate}
 	a, err := t.assets.Create(ctx, input)
 	if errors.Is(err, assets.ErrAccountsMissing) {
 		if err = t.setUpAssetAccounts(ctx, in.AssetAccountID); err == nil {
@@ -545,6 +615,31 @@ func (t *Targets) CreateAsset(ctx context.Context, in appmb.Asset) (string, erro
 		return "", err
 	}
 	return a.ID, nil
+}
+
+// UpdateAsset gives an asset taken in before the accounts in names (those
+// it does not name stay) and how its first month is written off; what
+// else the shop changed on it stays.
+func (t *Targets) UpdateAsset(ctx context.Context, id string, in appmb.Asset) error {
+	d, err := t.assets.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	a := d.Asset
+	pick := func(given, have string) string {
+		if given != "" {
+			return given
+		}
+		return have
+	}
+	start, prorate := a.StartMonth, in.ProrateFirstMonth
+	_, err = t.assets.Update(ctx, id, appassets.Input{Name: a.Name, Description: a.Description,
+		AssetAccountID:        pick(in.AssetAccountID, a.AssetAccountID),
+		DepreciationAccountID: pick(in.DepreciationAccountID, a.DepreciationAccountID),
+		ExpenseAccountID:      pick(in.ExpenseAccountID, a.ExpenseAccountID),
+		PurchaseDate:          a.PurchaseDate, Cost: a.Cost, Residual: a.Residual, LifeMonths: a.LifeMonths, StartMonth: &start,
+		From: a.From, ProrateFirstMonth: &prorate})
+	return err
 }
 
 func (t *Targets) setUpAssetAccounts(ctx context.Context, costAccountID string) error {

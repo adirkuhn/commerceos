@@ -24,6 +24,17 @@ describe('SalesOrderLinesTable', () => {
     expect(cells[4]).toHaveTextContent(/13[.,]73/)
   })
 
+  it('shows unit price and amount with VAT when the order was entered with prices including VAT', () => {
+    const inclusive = { ...woo, total_includes_tax: true, total_minor_units: 1497 }
+    render(<SalesOrderLinesTable lines={[inclusive]} changesByLine={new Map()} currency="EUR" />)
+
+    for (const header of ['Unit price incl. VAT', 'Amount incl. VAT']) expect(screen.getByRole('columnheader', { name: header })).toBeInTheDocument()
+    const cells = within(screen.getByRole('row', { name: /Caldo de Cana/ })).getAllByRole('cell')
+    expect(cells[2]).toHaveTextContent(/4[.,]99/)
+    expect(cells[3]).toHaveTextContent('9%')
+    expect(cells[4]).toHaveTextContent(/14[.,]97/)
+  })
+
   it('shows no rate for a line without an amount', () => {
     render(<SalesOrderLinesTable lines={[{ ...woo, total_excl_tax_minor_units: 0, total_incl_tax_minor_units: 0, total_tax_minor_units: 0 }]} changesByLine={new Map()} currency="EUR" />)
 

@@ -189,6 +189,10 @@ type Input struct {
 	LifeMonths            int
 	StartMonth            *time.Time
 	From                  *assets.FromLine
+	// ProrateFirstMonth writes off only the days the asset was had in the
+	// month it was bought (as the books it came from did); nil keeps what
+	// the asset has, off for a new one.
+	ProrateFirstMonth *bool
 }
 
 func (s *Service) fill(ctx context.Context, a *assets.Asset, in Input) error {
@@ -213,6 +217,9 @@ func (s *Service) fill(ctx context.Context, a *assets.Asset, in Input) error {
 	a.StartMonth = in.PurchaseDate
 	if in.StartMonth != nil {
 		a.StartMonth = *in.StartMonth
+	}
+	if in.ProrateFirstMonth != nil {
+		a.ProrateFirstMonth = *in.ProrateFirstMonth
 	}
 	a.Normalize()
 	if err := a.Validate(); err != nil {

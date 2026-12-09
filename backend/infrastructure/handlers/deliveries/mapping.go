@@ -62,16 +62,10 @@ func toGenCourier(c *deliveriesDomain.Courier) gendeliveries.Courier {
 
 func fromGenCourierInput(in gendeliveries.CourierInput) deliveriesDomain.CourierInput {
 	out := deliveriesDomain.CourierInput{
-		Name: in.Name, Kind: deliveriesDomain.CourierKind(in.Kind), CurrencyCode: in.CurrencyCode,
-		VATRateBasisPoints: in.VatRateBasisPoints, Active: in.Active,
+		Name: in.Name, Kind: deliveriesDomain.CourierKind(in.Kind), Email: in.Email, Phone: in.Phone, CurrencyCode: in.CurrencyCode,
+		VATRateBasisPoints: in.VatRateBasisPoints, Active: &in.Active,
 		DefaultRate: deliveriesDomain.Rate{FixedMinor: in.DefaultRate.FixedMinor, PerKmMinor: in.DefaultRate.PerKmMinor},
 		MethodRates: make(map[string]deliveriesDomain.Rate, len(in.MethodRates)),
-	}
-	if in.Email != nil {
-		out.Email = *in.Email
-	}
-	if in.Phone != nil {
-		out.Phone = *in.Phone
 	}
 	for _, r := range in.MethodRates {
 		out.MethodRates[r.ShippingMethod] = deliveriesDomain.Rate{FixedMinor: r.FixedMinor, PerKmMinor: r.PerKmMinor}

@@ -433,6 +433,23 @@ func main() {
 		}
 	}
 
+	// An order's invoice paid in full (by hand or a bank match) marks the
+	// order paid; a deleted payment that opens the invoice again takes it back.
+	invoicePaymentSync := appoms.NewInvoicePaymentSyncUseCase(db, repositories.NewInvoiceRepo(db),
+		appoms.NewSalesOrderPaymentUseCase(db, salesOrderRepo, updateSalesOrderUC, repositories.NewSalesOrderActivityRepo(db), outboxRepo))
+	for _, c := range []struct {
+		subject  string
+		consumer *consumers.OrderInvoicePaymentConsumer
+	}{
+		{events.InvoicePaymentRecorded.Subject, consumers.NewOrderInvoicePaymentRecordedConsumer(processedEventRepo, invoicePaymentSync, js)},
+		{events.InvoicePaymentDeleted.Subject, consumers.NewOrderInvoicePaymentDeletedConsumer(processedEventRepo, invoicePaymentSync, js)},
+	} {
+		if sub := subscribeConsumer(js, c.subject, c.consumer.Name(),
+			consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, c.consumer.Handle); sub != nil {
+			defer sub.Unsubscribe()
+		}
+	}
+
 	// Incoming documents: a new draft's file, or one asked to be read again,
 	// is read and the draft filled in (OCR when OCR_URL is set; the shop's
 	// AI connection only when it has one).

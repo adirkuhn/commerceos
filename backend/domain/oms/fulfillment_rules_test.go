@@ -10,7 +10,7 @@ import (
 
 func TestSalesOrderStatus_IsPickable(t *testing.T) {
 	for _, s := range []omsDomain.SalesOrderStatus{
-		omsDomain.SalesOrderStatusProcessing, omsDomain.SalesOrderStatusOnHold,
+		omsDomain.SalesOrderStatusProcessing, omsDomain.SalesOrderStatusOnHold, omsDomain.SalesOrderStatusAwaitingPayment,
 	} {
 		assert.True(t, s.IsPickable(), s)
 	}
@@ -28,7 +28,7 @@ func TestPickableStatuses_matchesIsPickable(t *testing.T) {
 	for _, s := range omsDomain.PickableStatuses() {
 		assert.True(t, s.IsPickable(), s)
 	}
-	assert.Len(t, omsDomain.PickableStatuses(), 2)
+	assert.Len(t, omsDomain.PickableStatuses(), 3)
 }
 
 func TestCanStartPacking(t *testing.T) {

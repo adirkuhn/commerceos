@@ -36,7 +36,10 @@ type UpdateSalesOrderInput struct {
 	PaymentProvider   *string
 	PaymentExternalID *string
 	DatePaid          *time.Time
-	DateCompleted     *time.Time
+	// ClearDatePaid removes the paid date -- a payment that paid the order
+	// was taken back. DatePaid wins when both are set.
+	ClearDatePaid bool
+	DateCompleted *time.Time
 
 	// Fulfilled is a manual override -- set explicitly to flip the order's
 	// secondary fulfillment status by hand (e.g. a manual/POS order that
@@ -156,6 +159,9 @@ func (uc *UpdateSalesOrderUseCase) Execute(ctx context.Context, id string, in Up
 		if in.DatePaid != nil {
 			fields["date_paid"] = *in.DatePaid
 			updated.DatePaid = in.DatePaid
+		} else if in.ClearDatePaid {
+			fields["date_paid"] = nil
+			updated.DatePaid = nil
 		}
 		if in.DateCompleted != nil {
 			fields["date_completed"] = *in.DateCompleted

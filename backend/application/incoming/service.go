@@ -70,6 +70,10 @@ type PaymentInput struct {
 	PaidOn      time.Time
 	AmountMinor int64
 	Note        string
+	// LedgerAccountID is the account a payment that did not pass the bank
+	// was booked on (paid from a lease or a loan, a difference written
+	// off); nil waits on the suspense account for its bank transaction.
+	LedgerAccountID *string
 }
 
 // Listed is a document of a list, with whether it may be a duplicate.
@@ -547,7 +551,7 @@ func (s *Service) RecordPayment(ctx context.Context, id string, in PaymentInput)
 		if err != nil {
 			return err
 		}
-		p.CreatedAt = today
+		p.CreatedAt, p.LedgerAccountID = today, in.LedgerAccountID
 		if err := s.repo.AddPayment(ctx, &p); err != nil {
 			return err
 		}
@@ -563,6 +567,61 @@ func (s *Service) RecordPayment(ctx context.Context, id string, in PaymentInput)
 		return nil, fmt.Errorf("recordIncomingPayment: %w", err)
 	}
 	return out, nil
+}
+
+// BookPaymentOn books a payment that waits for its bank transaction on the
+// account it was paid from instead: no bank transaction will come.
+func (s *Service) BookPaymentOn(ctx context.Context, id, paymentID, accountID string) error {
+	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
+		d, err := s.repo.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		for _, p := range d.Payments {
+			if p.ID != paymentID {
+				continue
+			}
+			if !p.Waiting() {
+				return incoming.ErrPaymentBooked
+			}
+			p.LedgerAccountID = &accountID
+			if err := s.repo.BookPayment(ctx, p); err != nil {
+				return err
+			}
+			return eventrecord.Record(ctx, s.outbox, events.IncomingPaymentBooked, p.ID, eventrecord.Data{
+				"document_id": d.ID, "ledger_account_id": accountID,
+			})
+		}
+		return incoming.ErrPaymentNotFound
+	})
+	if err != nil {
+		return fmt.Errorf("bookIncomingPaymentOn: %w", err)
+	}
+	return nil
+}
+
+// FillCategories gives the lines of a document that have no category the
+// one accounts names for their position (booked or not), and returns how
+// many changed; the books post the document again.
+func (s *Service) FillCategories(ctx context.Context, id string, accounts map[int]string) (int, error) {
+	n := 0
+	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
+		d, err := s.repo.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if n = d.FillCategories(accounts, s.now().UTC()); n == 0 {
+			return nil
+		}
+		if err := s.repo.Update(ctx, d); err != nil {
+			return err
+		}
+		return eventrecord.Record(ctx, s.outbox, events.IncomingDocumentRecategorised, id, eventrecord.Data{"lines": n})
+	})
+	if err != nil {
+		return 0, fmt.Errorf("fillIncomingCategories: %w", err)
+	}
+	return n, nil
 }
 
 // DeletePayment removes a payment recorded by mistake.

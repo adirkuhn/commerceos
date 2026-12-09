@@ -55,6 +55,15 @@ type fakeJournal struct {
 	movements []journal.Balance
 	mvFrom    []time.Time
 	entries   []journal.Entry
+	onCalls   int
+	inCalls   int
+	years     []journal.YearResult
+	yearDates []time.Time
+}
+
+func (f *fakeJournal) ResultsByYear(_ context.Context, dates []time.Time) ([]journal.YearResult, error) {
+	f.yearDates = dates
+	return f.years, nil
 }
 
 func (f *fakeJournal) TrialBalance(_ context.Context, from, to, ys *time.Time) ([]journal.Balance, error) {
@@ -68,6 +77,26 @@ func (f *fakeJournal) TrialBalance(_ context.Context, from, to, ys *time.Time) (
 func (f *fakeJournal) Movements(_ context.Context, from, _ time.Time) ([]journal.Balance, error) {
 	f.mvFrom = append(f.mvFrom, from)
 	return f.movements, nil
+}
+
+func (f *fakeJournal) BalancesOn(_ context.Context, dates []time.Time) ([][]journal.Balance, error) {
+	f.onCalls++
+	out := make([][]journal.Balance, len(dates))
+	for i, d := range dates {
+		f.tbTo = append(f.tbTo, d)
+		out[i] = f.balances[d]
+	}
+	return out, nil
+}
+
+func (f *fakeJournal) MovementsIn(_ context.Context, spans []journal.Span) ([][]journal.Balance, error) {
+	f.inCalls++
+	out := make([][]journal.Balance, len(spans))
+	for i, sp := range spans {
+		f.mvFrom = append(f.mvFrom, sp.From)
+		out[i] = f.movements
+	}
+	return out, nil
 }
 
 func (f *fakeJournal) Between(context.Context, time.Time, time.Time) ([]journal.Entry, error) {
@@ -160,9 +189,11 @@ func TestBalanceSheet_readsEveryLineUpToEachDate(t *testing.T) {
 	b.j.balances[day(6, 30)] = []journal.Balance{{AccountID: "bank", DebitMinor: 1500}, {AccountID: "cap", CreditMinor: 1000}, {AccountID: "sales", CreditMinor: 500}}
 	b.j.balances[day(3, 31)] = []journal.Balance{{AccountID: "bank", DebitMinor: 1000}, {AccountID: "cap", CreditMinor: 1000}}
 
-	bs, err := svc.BalanceSheet(shopCtx(), day(6, 30), ptr(day(3, 31)))
+	bs, err := svc.BalanceSheet(shopCtx(), []time.Time{day(6, 30), day(3, 31)})
 	require.NoError(t, err)
 	assert.Equal(t, []time.Time{day(6, 30), day(3, 31)}, b.j.tbTo)
+	assert.Equal(t, 1, b.j.onCalls, "every column in one read")
+	assert.Equal(t, []time.Time{day(6, 30), day(3, 31)}, bs.Dates)
 	assert.Equal(t, []int64{1500, 1000}, bs.TotalAssets)
 	assert.Equal(t, []int64{500, 0}, bs.Result)
 	assert.True(t, bs.Balanced())
@@ -170,10 +201,23 @@ func TestBalanceSheet_readsEveryLineUpToEachDate(t *testing.T) {
 	assert.Equal(t, "Liquide middelen", bs.Assets[0].Groups[0].Heading.Name)
 }
 
+func TestBalanceSheet_splitsTheResultPerOpenYear(t *testing.T) {
+	svc, b := newService(t, appstatements.Deps{})
+	b.j.balances[day(6, 30)] = []journal.Balance{{AccountID: "bank", DebitMinor: 500}, {AccountID: "sales", CreditMinor: 500}}
+	b.j.years = []journal.YearResult{{Start: day(1, 1), End: day(12, 31), Amounts: []int64{-500}}}
+
+	bs, err := svc.BalanceSheet(shopCtx(), []time.Time{day(6, 30)})
+	require.NoError(t, err)
+	assert.Equal(t, []time.Time{day(6, 30)}, b.j.yearDates, "the years on the same dates")
+	require.Len(t, bs.OpenYears, 1)
+	assert.Equal(t, "2026", bs.OpenYears[0].Label)
+	assert.Equal(t, bs.Result, bs.OpenYears[0].Amounts)
+}
+
 func TestBalanceSheet_withoutSchemeHasNoHeadings(t *testing.T) {
 	svc, b := newService(t, appstatements.Deps{Setup: setup{""}})
 	b.j.balances[day(6, 30)] = []journal.Balance{{AccountID: "bank", DebitMinor: 1}, {AccountID: "cap", CreditMinor: 1}}
-	bs, err := svc.BalanceSheet(shopCtx(), day(6, 30), nil)
+	bs, err := svc.BalanceSheet(shopCtx(), []time.Time{day(6, 30)})
 	require.NoError(t, err)
 	assert.Empty(t, bs.Assets[0].Groups[0].Heading.Code)
 }
@@ -181,13 +225,25 @@ func TestBalanceSheet_withoutSchemeHasNoHeadings(t *testing.T) {
 func TestProfitAndLoss_readsMovementsAndChecksRanges(t *testing.T) {
 	svc, b := newService(t, appstatements.Deps{})
 	b.j.movements = []journal.Balance{{AccountID: "sales", CreditMinor: 700}}
-	pl, err := svc.ProfitAndLoss(shopCtx(), statements.Range{From: day(1, 1), To: day(6, 30)}, &statements.Range{From: day(1, 1), To: day(3, 31)})
+	pl, err := svc.ProfitAndLoss(shopCtx(), []statements.Range{{From: day(1, 1), To: day(6, 30)}, {From: day(1, 1), To: day(3, 31)}})
 	require.NoError(t, err)
 	assert.Equal(t, []time.Time{day(1, 1), day(1, 1)}, b.j.mvFrom)
+	assert.Equal(t, 1, b.j.inCalls, "every column in one read")
 	assert.Equal(t, []int64{700, 700}, pl.Result)
 
-	_, err = svc.ProfitAndLoss(shopCtx(), statements.Range{From: day(2, 1), To: day(1, 1)}, nil)
+	_, err = svc.ProfitAndLoss(shopCtx(), []statements.Range{{From: day(2, 1), To: day(1, 1)}})
 	assert.ErrorIs(t, err, appstatements.ErrRangeInvalid)
+}
+
+func TestStatements_checkTheirColumns(t *testing.T) {
+	svc, _ := newService(t, appstatements.Deps{})
+	_, err := svc.BalanceSheet(shopCtx(), nil)
+	assert.ErrorIs(t, err, statements.ErrNoColumns)
+	many := make([]time.Time, statements.MaxColumns+1)
+	_, err = svc.BalanceSheet(shopCtx(), many)
+	assert.ErrorIs(t, err, statements.ErrTooManyColumns)
+	_, err = svc.ProfitAndLoss(shopCtx(), make([]statements.Range, statements.MaxColumns+1))
+	assert.ErrorIs(t, err, statements.ErrTooManyColumns)
 }
 
 func TestAgeing_debtorsOpenOnTheDate(t *testing.T) {

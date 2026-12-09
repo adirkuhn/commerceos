@@ -37,6 +37,14 @@ const (
 	linkFinancial     = "financial_account"
 	linkMutation      = "financial_mutation"
 	linkAsset         = "asset"
+	// The marks of records taken in the way this importer books them:
+	// purchases with their lines' categories and payments from elsewhere,
+	// bank transactions with what they paid, assets with their accounts
+	// and first month. A record linked but not marked came in with an
+	// earlier importer and is put right (stepOne.again).
+	markPurchase = "purchase_booked"
+	markMutation = "financial_mutation_matched"
+	markAsset    = "asset_booked"
 	// linkOriginal marks a sales invoice whose PDF came in (or that
 	// Moneybird has none for).
 	linkOriginal = "original"
@@ -60,6 +68,9 @@ type run struct {
 	// orders are the shop's orders invoices' references name, by key
 	// (invoices.OrderKeyOf), read a batch at a time.
 	orders map[string]OrderMatch
+	// ledger are Moneybird's ledger accounts, read once when an asset
+	// needs them.
+	ledger []mbimport.LedgerAccount
 }
 
 // foreign says a currency is not the shop's own.
@@ -168,26 +179,30 @@ func (r *run) step(ctx context.Context) error {
 		if err := r.ensureChart(ctx); err != nil {
 			return err
 		}
-		return r.listed(ctx, "ledger_accounts", linkLedgerAccount, r.ledgerAccount)
+		return r.listed(ctx, "ledger_accounts", linkLedgerAccount, stepOne{one: r.ledgerAccount})
 	case mbimport.StepTaxRates:
-		return r.listed(ctx, "tax_rates", linkTaxRate, r.taxRate)
+		return r.listed(ctx, "tax_rates", linkTaxRate, stepOne{one: r.taxRate})
 	case mbimport.StepSalesInvoices:
 		return r.synced(ctx, "sales_invoices", linkSalesInvoice, r.withOrders(r.withContacts(linkCustomer, r.salesInvoice)))
 	case mbimport.StepExternalSalesInvoices:
-		return r.synced(ctx, "external_sales_invoices", linkExternalSale, r.withOrders(r.withContacts(linkCustomer, r.externalSale)))
+		// Its default list leaves out some sales of earlier years.
+		s := r.withOrders(r.withContacts(linkCustomer, r.externalSale))
+		s.allYears = true
+		return r.synced(ctx, "external_sales_invoices", linkExternalSale, s)
 	case mbimport.StepPurchaseInvoices:
 		return r.synced(ctx, "documents/purchase_invoices", linkPurchase,
-			r.withContacts(linkSupplier, r.purchase("purchase_invoice", "documents/purchase_invoices")))
+			r.purchaseStep(r.withContacts(linkSupplier, r.purchase("purchase_invoice", "documents/purchase_invoices"))))
 	case mbimport.StepReceipts:
-		return r.synced(ctx, "documents/receipts", linkPurchase, r.withContacts(linkSupplier, r.purchase("receipt", "documents/receipts")))
+		return r.synced(ctx, "documents/receipts", linkPurchase,
+			r.purchaseStep(r.withContacts(linkSupplier, r.purchase("receipt", "documents/receipts"))))
 	case mbimport.StepContacts:
 		return r.synced(ctx, "contacts", "", stepOne{one: r.contact})
 	case mbimport.StepFinancialAccounts:
-		return r.listed(ctx, "financial_accounts", linkFinancial, r.financialAccount)
+		return r.listed(ctx, "financial_accounts", linkFinancial, stepOne{one: r.financialAccount})
 	case mbimport.StepFinancialMutations:
-		return r.synced(ctx, "financial_mutations", linkMutation, stepOne{one: r.mutation})
+		return r.synced(ctx, "financial_mutations", linkMutation, stepOne{one: r.mutation, mark: markMutation, again: r.matchAgain, allYears: true})
 	case mbimport.StepAssets:
-		return r.listed(ctx, "assets", linkAsset, r.asset)
+		return r.listed(ctx, "assets", linkAsset, stepOne{one: r.asset, mark: markAsset, again: r.assetAgain})
 	case mbimport.StepOriginals:
 		return r.originals(ctx)
 	}
@@ -220,11 +235,19 @@ func (r *run) load(ctx context.Context) error {
 // skipped on purpose (a draft invoice).
 type importOne func(ctx context.Context, raw json.RawMessage) (string, error)
 
-// stepOne is how a synced step takes in its records: before is called
-// with each batch first (nil for none).
+// stepOne is how a step takes in its records: before is called with each
+// batch first (nil for none).
 type stepOne struct {
 	before func(ctx context.Context, raws []json.RawMessage) error
 	one    importOne
+	// mark, when set, links a record taken in fully as well as kind: a
+	// record linked as kind but not mark is read again and passed to
+	// again with what it became, to be put right; then it is marked.
+	mark  string
+	again func(ctx context.Context, raw json.RawMessage, target string) error
+	// allYears reads the records of every year (SyncPeriods): Moneybird
+	// leaves earlier years' records of some kinds out of its default list.
+	allYears bool
 }
 
 // withContacts reads, before each batch of documents, the contacts they
@@ -368,13 +391,25 @@ func recordError(err error) bool {
 	return errors.As(err, &coded) && !errors.Is(err, mbimport.ErrTokenRejected)
 }
 
-// take imports raws one by one. A record the shop refuses is kept as a
-// problem and counted as failed; any other error ends the run.
-func (r *run) take(ctx context.Context, kind string, raws []json.RawMessage, one importOne) error {
+// take imports raws one by one: a record linked before is put right
+// (s.again), any other taken in (s.one). A record the shop refuses is
+// kept as a problem and counted as failed; any other error ends the run.
+func (r *run) take(ctx context.Context, kind string, raws []json.RawMessage, s stepOne) error {
 	p := r.job.Current()
 	for _, raw := range raws {
 		id := idOf(raw)
-		target, err := one(ctx, raw)
+		target, linked, err := "", false, error(nil)
+		if s.mark != "" {
+			target, linked, err = r.target(ctx, kind, id)
+			if err != nil {
+				return err
+			}
+		}
+		if linked {
+			err = s.again(ctx, raw, target)
+		} else {
+			target, err = s.one(ctx, raw)
+		}
 		switch {
 		case err != nil && recordError(err):
 			p.Failed++
@@ -385,8 +420,13 @@ func (r *run) take(ctx context.Context, kind string, raws []json.RawMessage, one
 		case err != nil:
 			return err
 		}
-		if target != "" && kind != "" {
+		if target != "" && kind != "" && !linked {
 			if err := r.link(ctx, kind, id, target); err != nil {
+				return err
+			}
+		}
+		if target != "" && s.mark != "" {
+			if err := r.link(ctx, s.mark, id, target); err != nil {
 				return err
 			}
 		}
@@ -395,8 +435,22 @@ func (r *run) take(ctx context.Context, kind string, raws []json.RawMessage, one
 	return nil
 }
 
+// taken says a record needs nothing more: linked as kind, and marked when
+// the step marks.
+func (r *run) taken(ctx context.Context, kind string, s stepOne, source mbimport.ID) (bool, error) {
+	if s.mark != "" {
+		_, ok, err := r.target(ctx, s.mark, source)
+		return ok, err
+	}
+	if kind == "" {
+		return false, nil
+	}
+	_, ok, err := r.target(ctx, kind, source)
+	return ok, err
+}
+
 // listed imports a list Moneybird pages through.
-func (r *run) listed(ctx context.Context, path, kind string, one importOne) error {
+func (r *run) listed(ctx context.Context, path, kind string, s stepOne) error {
 	raws, err := r.reader.List(ctx, r.admin(), path)
 	if err != nil {
 		return err
@@ -405,7 +459,7 @@ func (r *run) listed(ctx context.Context, path, kind string, one importOne) erro
 	p.Total, p.Done, p.Failed = len(raws), 0, 0
 	var todo []json.RawMessage
 	for _, raw := range raws {
-		if _, ok, err := r.target(ctx, kind, idOf(raw)); err != nil {
+		if ok, err := r.taken(ctx, kind, s, idOf(raw)); err != nil {
 			return err
 		} else if ok {
 			p.Done++
@@ -414,7 +468,7 @@ func (r *run) listed(ctx context.Context, path, kind string, one importOne) erro
 		todo = append(todo, raw)
 	}
 	for start := 0; start < len(todo); start += batch {
-		if err := r.take(ctx, kind, todo[start:min(start+batch, len(todo))], one); err != nil {
+		if err := r.take(ctx, kind, todo[start:min(start+batch, len(todo))], s); err != nil {
 			return err
 		}
 		if err := r.checkpoint(ctx); err != nil {
@@ -428,7 +482,7 @@ func (r *run) listed(ctx context.Context, path, kind string, one importOne) erro
 // first, then the records not taken in yet, a batch at a time. With kind
 // "" (contacts) one decides itself what is new.
 func (r *run) synced(ctx context.Context, path, kind string, s stepOne) error {
-	versions, err := r.reader.SyncIDs(ctx, r.admin(), path)
+	versions, err := r.syncIDs(ctx, path, s.allYears)
 	if err != nil {
 		return err
 	}
@@ -436,9 +490,9 @@ func (r *run) synced(ctx context.Context, path, kind string, s stepOne) error {
 	p.Total, p.Done, p.Failed = len(versions), 0, 0
 	var todo []mbimport.ID
 	for _, v := range versions {
-		if _, ok, err := r.target(ctx, kind, v.ID); err != nil {
+		if ok, err := r.taken(ctx, kind, s, v.ID); err != nil {
 			return err
-		} else if ok && kind != "" {
+		} else if ok {
 			p.Done++
 			continue
 		}
@@ -457,7 +511,7 @@ func (r *run) synced(ctx context.Context, path, kind string, s stepOne) error {
 				return err
 			}
 		}
-		if err := r.take(ctx, kind, raws, s.one); err != nil {
+		if err := r.take(ctx, kind, raws, s); err != nil {
 			return err
 		}
 		if err := r.checkpoint(ctx); err != nil {
@@ -465,6 +519,33 @@ func (r *run) synced(ctx context.Context, path, kind string, s stepOne) error {
 		}
 	}
 	return nil
+}
+
+// syncIDs lists the records of a kind; allYears reads them a period of
+// years at a time (SyncPeriods), newest first, up to the first period
+// with none.
+func (r *run) syncIDs(ctx context.Context, path string, allYears bool) ([]mbimport.Version, error) {
+	if !allYears {
+		return r.reader.SyncIDs(ctx, r.admin(), path)
+	}
+	var out []mbimport.Version
+	seen := map[mbimport.ID]bool{}
+	for _, period := range mbimport.SyncPeriods(r.s.d.Now().UTC().Year()) {
+		got, err := r.reader.SyncIDsIn(ctx, r.admin(), path, period)
+		if err != nil {
+			return nil, err
+		}
+		if len(got) == 0 {
+			break
+		}
+		for _, v := range got {
+			if !seen[v.ID] {
+				seen[v.ID] = true
+				out = append(out, v)
+			}
+		}
+	}
+	return out, nil
 }
 
 func (r *run) ledgerAccount(ctx context.Context, raw json.RawMessage) (string, error) {
@@ -492,10 +573,13 @@ func (r *run) ledgerAccount(ctx context.Context, raw json.RawMessage) (string, e
 }
 
 var (
-	errNotReadable   = errs.New("MONEYBIRD_IMPORT_NOT_READABLE", "the record could not be read")
-	errNoVATCode     = errs.New("MONEYBIRD_IMPORT_NO_VAT_CODE", "the shop has no VAT code with this rate; add one and resume")
-	errNoAssetLedger = errs.New("MONEYBIRD_IMPORT_NO_ASSET_ACCOUNT", "the asset's ledger account did not come in")
-	errNoPlan        = errs.New("MONEYBIRD_IMPORT_NO_DEPRECIATION_PLAN", "the asset has no depreciation plan; add it by hand")
+	errNotReadable         = errs.New("MONEYBIRD_IMPORT_NOT_READABLE", "the record could not be read")
+	errNoVATCode           = errs.New("MONEYBIRD_IMPORT_NO_VAT_CODE", "the shop has no VAT code with this rate; add one and resume")
+	errNoAssetLedger       = errs.New("MONEYBIRD_IMPORT_NO_ASSET_ACCOUNT", "the asset's ledger account did not come in")
+	errNoPlan              = errs.New("MONEYBIRD_IMPORT_NO_DEPRECIATION_PLAN", "the asset has no depreciation plan; add it by hand")
+	errNoBookingAccount    = errs.New("MONEYBIRD_IMPORT_NO_BOOKING_ACCOUNT", "the ledger account it was booked on did not come in; match it by hand")
+	errNoVATPaidAccount    = errs.New("MONEYBIRD_IMPORT_NO_VAT_PAID_ACCOUNT", "the chart has no account for VAT paid; match the VAT return's payment by hand")
+	errPaidDocumentMissing = errs.New("MONEYBIRD_IMPORT_PAID_DOCUMENT_MISSING", "the document it paid did not come in; match it by hand")
 )
 
 func (r *run) taxRate(ctx context.Context, raw json.RawMessage) (string, error) {
@@ -536,27 +620,36 @@ func (r *run) addVATCode(ctx context.Context, t mbimport.TaxRate) (string, error
 	return id, r.note(ctx, mbimport.StepTaxRates, t.ID, "created VAT code "+mbimport.DescribeRate(t))
 }
 
-// accountOfKind is the mapped account when it is one of the types a line
-// may book to (revenue on sales, costs on purchases); nil takes the
-// document's default.
-func (r *run) accountOfKind(ctx context.Context, source *mbimport.ID, types ...ledger.Type) (*string, error) {
+// account is the shop's account a Moneybird ledger account became, when
+// takes says it may be used; nil otherwise.
+func (r *run) account(ctx context.Context, source *mbimport.ID, takes func(ledger.Account) bool) (*string, error) {
 	id, ok, err := r.target(ctx, linkLedgerAccount, mbimport.Ref(source))
 	if err != nil || !ok {
 		return nil, err
 	}
 	for _, a := range r.chart {
-		if a.ID == id {
-			for _, t := range types {
-				if a.Type == t {
-					return &id, nil
-				}
-			}
+		if a.ID == id && takes(a) {
+			return &id, nil
 		}
 	}
 	return nil, nil
 }
 
-func (r *run) lines(ctx context.Context, details []mbimport.Detail, types ...ledger.Type) ([]Line, error) {
+// salesLine: a sales line books on turnover; another category takes the
+// invoice's default.
+func salesLine(a ledger.Account) bool { return a.Type == ledger.Revenue }
+
+// paidFrom is the account a payment that did not pass the bank was booked
+// on, when it is one to book it on here too (mbimport.PaidElsewhere); nil
+// waits on the suspense account for its bank transaction.
+func (r *run) paidFrom(ctx context.Context, p mbimport.Payment) (*string, error) {
+	if mbimport.Ref(p.FinancialMutationID) != "" {
+		return nil, nil
+	}
+	return r.account(ctx, p.LedgerAccountID, mbimport.PaidElsewhere)
+}
+
+func (r *run) lines(ctx context.Context, details []mbimport.Detail, takes func(ledger.Account) bool) ([]Line, error) {
 	var out []Line
 	for _, d := range details {
 		qty, err := mbimport.Milli(d.AmountDecimal)
@@ -576,7 +669,7 @@ func (r *run) lines(ctx context.Context, details []mbimport.Detail, types ...led
 		} else if ok {
 			l.VATCodeID = &code
 		}
-		if l.LedgerAccountID, err = r.accountOfKind(ctx, d.LedgerAccountID, types...); err != nil {
+		if l.LedgerAccountID, err = r.account(ctx, d.LedgerAccountID, takes); err != nil {
 			return nil, err
 		}
 		out = append(out, l)
@@ -737,7 +830,7 @@ func (r *run) salesInvoice(ctx context.Context, raw json.RawMessage) (string, er
 	if err != nil {
 		return "", err
 	}
-	lines, err := r.lines(ctx, inv.Details, ledger.Revenue)
+	lines, err := r.lines(ctx, inv.Details, salesLine)
 	if err != nil {
 		return "", err
 	}
@@ -775,6 +868,9 @@ func (r *run) salePayments(ctx context.Context, step string, source mbimport.ID,
 			continue
 		}
 		pay, err := payment(p)
+		if err == nil {
+			pay.LedgerAccountID, err = r.paidFrom(ctx, p)
+		}
 		if err == nil {
 			err = r.keepPaymentRate(ctx, cur, p, pay.Date)
 		}
@@ -824,7 +920,7 @@ func (r *run) externalSale(ctx context.Context, raw json.RawMessage) (string, er
 	if err != nil {
 		return "", err
 	}
-	lines, err := r.lines(ctx, e.Details, ledger.Revenue)
+	lines, err := r.lines(ctx, e.Details, salesLine)
 	if err != nil {
 		return "", err
 	}
@@ -917,7 +1013,7 @@ func (r *run) purchase(kind, path string) importOne {
 		if err != nil {
 			return "", err
 		}
-		lines, err := r.lines(ctx, doc.Details, ledger.Expenses, ledger.CostOfSales)
+		lines, err := r.lines(ctx, doc.Details, mbimport.PurchaseLineAccount)
 		if err != nil {
 			return "", err
 		}
@@ -966,6 +1062,9 @@ func (r *run) purchase(kind, path string) importOne {
 			}
 			pay, err := payment(p)
 			if err == nil {
+				pay.LedgerAccountID, err = r.paidFrom(ctx, p)
+			}
+			if err == nil {
 				err = r.keepPaymentRate(ctx, in.Currency, p, pay.Date)
 			}
 			if err == nil {
@@ -982,6 +1081,66 @@ func (r *run) purchase(kind, path string) importOne {
 		}
 		return id, nil
 	}
+}
+
+// purchaseStep marks the purchases taken in, and puts right those an
+// earlier importer took in (purchaseAgain).
+func (r *run) purchaseStep(s stepOne) stepOne {
+	s.mark, s.again = markPurchase, r.purchaseAgain
+	return s
+}
+
+// purchaseAgain puts right a purchase an earlier importer took in: its
+// lines without a category get the one Moneybird booked them on (an
+// asset, a prepayment, a debt), and its payments made from another
+// account (a lease, a write-off) are booked there rather than waiting for
+// a bank transaction. What was booked here since stays.
+func (r *run) purchaseAgain(ctx context.Context, raw json.RawMessage, documentID string) error {
+	var doc mbimport.PurchaseDocument
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return errNotReadable
+	}
+	if doc.State == "new" {
+		return nil
+	}
+	// An earlier importer booked costs already; the rest it left out.
+	notCost := func(a ledger.Account) bool {
+		return mbimport.PurchaseLineAccount(a) && a.Type != ledger.Expenses && a.Type != ledger.CostOfSales
+	}
+	accounts := map[int]string{}
+	for i, d := range doc.Details {
+		acc, err := r.account(ctx, d.LedgerAccountID, notCost)
+		if err != nil {
+			return err
+		}
+		if acc != nil {
+			accounts[i] = *acc
+		}
+	}
+	if len(accounts) > 0 {
+		if _, err := r.s.d.Targets.FillPurchaseCategories(ctx, documentID, accounts); err != nil {
+			return err
+		}
+	}
+	for _, p := range doc.Payments {
+		if p.Price.IsZero() {
+			continue
+		}
+		pay, err := payment(p)
+		if err != nil {
+			return err
+		}
+		if pay.LedgerAccountID, err = r.paidFrom(ctx, p); err != nil || pay.LedgerAccountID == nil {
+			if err != nil {
+				return err
+			}
+			continue
+		}
+		if _, err := r.s.d.Targets.BookPurchasePaymentOn(ctx, documentID, pay); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // originalsBatch is how many PDFs a run takes in before it saves its
@@ -1085,6 +1244,8 @@ func (r *run) financialAccount(ctx context.Context, raw json.RawMessage) (string
 		Currency: currency(a.Currency)})
 }
 
+// mutation takes a bank transaction in, matched with what Moneybird
+// matched it with (matchAgain).
 func (r *run) mutation(ctx context.Context, raw json.RawMessage) (string, error) {
 	var m mbimport.FinancialMutation
 	if err := json.Unmarshal(raw, &m); err != nil {
@@ -1095,6 +1256,149 @@ func (r *run) mutation(ctx context.Context, raw json.RawMessage) (string, error)
 		// Not a bank account here.
 		return "", err
 	}
+	tx, err := r.recordMutation(ctx, account, m)
+	if err != nil {
+		return "", err
+	}
+	// Linked at once: a run that stops while matching it goes on with
+	// the transaction it made.
+	if err := r.link(ctx, linkMutation, m.ID, tx); err != nil {
+		return "", err
+	}
+	return tx, r.matchMutation(ctx, tx, m)
+}
+
+// matchAgain matches a bank transaction an earlier importer took in
+// unmatched.
+func (r *run) matchAgain(ctx context.Context, raw json.RawMessage, tx string) error {
+	var m mbimport.FinancialMutation
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return errNotReadable
+	}
+	return r.matchMutation(ctx, tx, m)
+}
+
+// vatPaid is the account Moneybird books a VAT return's payment on (VAT
+// paid, RGS BSchBepBtwAfo), "" when the chart has none.
+func (r *run) vatPaid() string {
+	for _, a := range r.chart {
+		if strings.EqualFold(a.Taxonomy, "BSchBepBtwAfo") {
+			return a.ID
+		}
+	}
+	return ""
+}
+
+// matchMutation matches a bank transaction as Moneybird did: each document
+// it paid (the payment recorded with the document when there is one, so
+// it is not paid twice), a VAT return's payment on VAT paid, and each part
+// booked on a ledger account; what is left waits on the suspense account.
+// A transaction matched already (by hand, or by a run before) is left as
+// it is. A part that cannot be matched is a problem; the rest still is.
+func (r *run) matchMutation(ctx context.Context, tx string, m mbimport.FinancialMutation) error {
+	if len(m.Payments) == 0 && len(m.Bookings) == 0 {
+		return nil
+	}
+	matched, err := r.s.d.Targets.TransactionMatched(ctx, tx)
+	if err != nil || matched {
+		return err
+	}
+	sign := int64(1)
+	if amount, _ := mbimport.Minor(m.Amount); amount < 0 {
+		sign = -1
+	}
+	for _, p := range m.Payments {
+		if err := r.matchPayment(ctx, tx, sign, p); err != nil {
+			if !recordError(err) {
+				return err
+			}
+			if err := r.problem(ctx, mbimport.StepFinancialMutations, m.ID, "a payment it made was not matched: "+err.Error()); err != nil {
+				return err
+			}
+		}
+	}
+	for _, b := range m.Bookings {
+		acc, err := r.account(ctx, &b.LedgerAccountID, func(ledger.Account) bool { return true })
+		if err != nil {
+			return err
+		}
+		amount, err := mbimport.Minor(b.Price)
+		if err == nil && acc == nil {
+			err = errNoBookingAccount
+		}
+		if err == nil {
+			err = r.s.d.Targets.MatchPart(ctx, tx, TransactionPart{LedgerAccountID: *acc, AmountMinor: amount})
+		}
+		if err != nil {
+			if !recordError(err) {
+				return err
+			}
+			if err := r.problem(ctx, mbimport.StepFinancialMutations, m.ID, "a part booked on a category was not matched: "+err.Error()); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// matchPayment matches the part of transaction tx (sign: its direction)
+// that paid one document.
+func (r *run) matchPayment(ctx context.Context, tx string, sign int64, p mbimport.Payment) error {
+	pay, err := payment(p)
+	if err != nil {
+		return err
+	}
+	if p.InvoiceType == "VatDocument" {
+		acc := r.vatPaid()
+		if acc == "" {
+			return errNoVATPaidAccount
+		}
+		return r.s.d.Targets.MatchPart(ctx, tx, TransactionPart{LedgerAccountID: acc, AmountMinor: sign * abs(pay.AmountMinor)})
+	}
+	kind, doc, err := r.paidDocument(ctx, p)
+	if err != nil {
+		return err
+	}
+	if doc == "" {
+		return errPaidDocumentMissing
+	}
+	ok, err := r.s.d.Targets.MatchRecorded(ctx, tx, kind, doc, pay)
+	if err != nil || ok {
+		return err
+	}
+	// Not recorded with its document (it did not come in): it is now.
+	return r.s.d.Targets.MatchPart(ctx, tx, TransactionPart{Kind: kind, DocumentID: doc, AmountMinor: abs(pay.AmountMinor)})
+}
+
+// paidDocument is the document here a Moneybird payment paid: a sales
+// invoice, a sale invoiced elsewhere or a purchase; "" when it did not
+// come in.
+func (r *run) paidDocument(ctx context.Context, p mbimport.Payment) (DocumentKind, string, error) {
+	tries := []struct {
+		link string
+		kind DocumentKind
+	}{{linkPurchase, IncomingDocument}, {linkExternalSale, SalesDocument}, {linkSalesInvoice, SalesDocument}}
+	if p.InvoiceType == "SalesInvoice" {
+		tries = tries[2:]
+	}
+	for _, t := range tries {
+		id, ok, err := r.target(ctx, t.link, p.InvoiceID)
+		if err != nil || ok {
+			return t.kind, id, err
+		}
+	}
+	return "", "", nil
+}
+
+func abs(n int64) int64 {
+	if n < 0 {
+		return -n
+	}
+	return n
+}
+
+// recordMutation records a Moneybird bank transaction on account.
+func (r *run) recordMutation(ctx context.Context, account string, m mbimport.FinancialMutation) (string, error) {
 	date, err := mbimport.Date(m.Date)
 	if err != nil {
 		return "", err
@@ -1108,40 +1412,99 @@ func (r *run) mutation(ctx context.Context, raw json.RawMessage) (string, error)
 		Description: mbimport.Text(m.Message)})
 }
 
+// assetOf is the asset as the shop takes it in: Moneybird's accounts --
+// the asset's, the accumulated depreciation under it and its group's
+// depreciation cost, when all came in -- and its first month written off
+// as Moneybird did.
+func (r *run) assetOf(ctx context.Context, a mbimport.Asset) (Asset, error) {
+	account, ok, err := r.target(ctx, linkLedgerAccount, mbimport.Ref(a.LedgerAccountID))
+	if err != nil {
+		return Asset{}, err
+	}
+	if !ok {
+		return Asset{}, errNoAssetLedger
+	}
+	if a.Plan == nil || !a.Plan.Active {
+		return Asset{}, errNoPlan
+	}
+	date, err := mbimport.Date(a.PurchaseDate)
+	if err != nil {
+		return Asset{}, err
+	}
+	cost, err := mbimport.Minor(a.PurchaseValue)
+	if err != nil {
+		return Asset{}, err
+	}
+	residual, err := mbimport.Minor(a.Plan.ResidualValue)
+	if err != nil {
+		return Asset{}, err
+	}
+	// Years as Moneybird writes them ("5.0"), in months.
+	months, err := mbimport.Milli(a.Plan.LifespanInYears)
+	if err != nil {
+		return Asset{}, err
+	}
+	out := Asset{Name: a.Name, AssetAccountID: account, PurchaseDate: date, CostMinor: cost, ResidualMinor: residual,
+		LifeMonths: int(months * 12 / 1000), ProrateFirstMonth: a.ProratesFirstMonth()}
+	if out.DepreciationAccountID, out.ExpenseAccountID, err = r.writeOffAccounts(ctx, mbimport.Ref(a.LedgerAccountID)); err != nil {
+		return Asset{}, err
+	}
+	return out, nil
+}
+
+// writeOffAccounts are the shop's accounts for Moneybird's accumulated
+// depreciation and depreciation cost of an asset account; both "" unless
+// both came in, so the shop's fixed asset roles take over.
+func (r *run) writeOffAccounts(ctx context.Context, assetAccount mbimport.ID) (string, string, error) {
+	if r.ledger == nil {
+		raws, err := r.reader.List(ctx, r.admin(), "ledger_accounts")
+		if err != nil {
+			return "", "", err
+		}
+		r.ledger = []mbimport.LedgerAccount{}
+		for _, raw := range raws {
+			var l mbimport.LedgerAccount
+			if json.Unmarshal(raw, &l) == nil {
+				r.ledger = append(r.ledger, l)
+			}
+		}
+	}
+	dep, exp := mbimport.AssetAccounts(r.ledger, assetAccount)
+	depID, okDep, err := r.target(ctx, linkLedgerAccount, dep)
+	if err != nil {
+		return "", "", err
+	}
+	expID, okExp, err := r.target(ctx, linkLedgerAccount, exp)
+	if err != nil || !okDep || !okExp {
+		return "", "", err
+	}
+	return depID, expID, nil
+}
+
+// assetAgain puts right an asset an earlier importer took in: Moneybird's
+// accounts and first month.
+func (r *run) assetAgain(ctx context.Context, raw json.RawMessage, id string) error {
+	var a mbimport.Asset
+	if err := json.Unmarshal(raw, &a); err != nil {
+		return errNotReadable
+	}
+	in, err := r.assetOf(ctx, a)
+	if err != nil {
+		return err
+	}
+	return r.s.d.Targets.UpdateAsset(ctx, id, in)
+}
+
 func (r *run) asset(ctx context.Context, raw json.RawMessage) (string, error) {
 	var a mbimport.Asset
 	if err := json.Unmarshal(raw, &a); err != nil {
 		return "", errNotReadable
 	}
-	account, ok, err := r.target(ctx, linkLedgerAccount, mbimport.Ref(a.LedgerAccountID))
+	in, err := r.assetOf(ctx, a)
 	if err != nil {
 		return "", err
 	}
-	if !ok {
-		return "", errNoAssetLedger
-	}
-	if a.Plan == nil || !a.Plan.Active {
-		return "", errNoPlan
-	}
-	date, err := mbimport.Date(a.PurchaseDate)
-	if err != nil {
-		return "", err
-	}
-	cost, err := mbimport.Minor(a.PurchaseValue)
-	if err != nil {
-		return "", err
-	}
-	residual, err := mbimport.Minor(a.Plan.ResidualValue)
-	if err != nil {
-		return "", err
-	}
-	// Years as Moneybird writes them ("5.0"), in months.
-	months, err := mbimport.Milli(a.Plan.LifespanInYears)
-	if err != nil {
-		return "", err
-	}
-	id, err := r.s.d.Targets.CreateAsset(ctx, Asset{Name: a.Name, AssetAccountID: account, PurchaseDate: date, CostMinor: cost,
-		ResidualMinor: residual, LifeMonths: int(months * 12 / 1000)})
+	id, err := r.s.d.Targets.CreateAsset(ctx, in)
 	if err != nil {
 		return "", err
 	}

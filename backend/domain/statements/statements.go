@@ -27,7 +27,9 @@ type Row struct {
 	AccountID string
 	Code      string
 	Name      string
-	Amounts   []int64
+	// Taxonomy is the account's code in the chart scheme (RGS), if any.
+	Taxonomy string
+	Amounts  []int64
 }
 
 // Group is the accounts under one heading.
@@ -55,10 +57,12 @@ var (
 // the profit not yet closed into equity; with it, equity and liabilities
 // equal the assets.
 type BalanceSheet struct {
-	Dates            []time.Time
-	Assets           []Section
-	Liabilities      []Section
-	Result           []int64
+	Dates       []time.Time
+	Assets      []Section
+	Liabilities []Section
+	Result      []int64
+	// OpenYears is Result per year not closed yet, newest first.
+	OpenYears        []OpenYear
 	TotalAssets      []int64
 	TotalLiabilities []int64
 }
@@ -187,7 +191,7 @@ func sections(types []ledger.Type, chart []ledger.Account, headings Headings, co
 			if a.Type != t {
 				continue
 			}
-			row := Row{AccountID: a.ID, Code: a.Code, Name: a.Name, Amounts: make([]int64, len(cols))}
+			row := Row{AccountID: a.ID, Code: a.Code, Name: a.Name, Taxonomy: a.Taxonomy, Amounts: make([]int64, len(cols))}
 			seen := false
 			for i, c := range cols {
 				row.Amounts[i] = sign * c[a.ID]

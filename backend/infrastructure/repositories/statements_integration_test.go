@@ -58,13 +58,13 @@ func TestStatements_Integration_reportsTieToTheJournal(t *testing.T) {
 		Years: repositories.NewPeriodsRepo(gdb), Invoices: repositories.NewInvoiceRepo(gdb), Incoming: repositories.NewIncomingDocumentRepo(gdb),
 		Codes: repositories.NewVATCodeRepo(gdb), Profile: repositories.NewCompanyProfileRepo(gdb), Settings: repositories.NewTenantSettingsRepo(gdb), Outbox: out})
 
-	pl, err := svc.ProfitAndLoss(ctx, statements.Range{From: jday(1, 1), To: jday(12, 31)}, nil)
+	pl, err := svc.ProfitAndLoss(ctx, []statements.Range{{From: jday(1, 1), To: jday(12, 31)}})
 	require.NoError(t, err)
 	assert.Equal(t, []int64{9600}, pl.Result, "the year's closing entry is left out")
 	assert.Equal(t, []int64{10000}, pl.GrossMargin, "rent is not a cost of sales")
 
 	yearEnd, mid := jday(12, 31), jday(6, 30)
-	bs, err := svc.BalanceSheet(ctx, yearEnd, &mid)
+	bs, err := svc.BalanceSheet(ctx, []time.Time{yearEnd, mid})
 	require.NoError(t, err)
 	assert.True(t, bs.Balanced())
 	assert.Equal(t, []int64{13200, 13200}, bs.TotalAssets)

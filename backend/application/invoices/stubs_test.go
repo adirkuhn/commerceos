@@ -85,6 +85,16 @@ func (m *memInvoices) DeletePayment(_ context.Context, invoiceID, paymentID stri
 	return invoices.ErrPaymentNotFound
 }
 
+func (m *memInvoices) BookPayment(_ context.Context, p invoices.Payment) error {
+	for i, x := range m.payments[p.InvoiceID] {
+		if x.ID == p.ID {
+			m.payments[p.InvoiceID][i] = p
+			return nil
+		}
+	}
+	return invoices.ErrPaymentNotFound
+}
+
 func (m *memInvoices) Create(_ context.Context, inv *invoices.Invoice) error {
 	if m.err != nil {
 		return m.err

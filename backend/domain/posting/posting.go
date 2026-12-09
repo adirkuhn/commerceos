@@ -402,17 +402,28 @@ type Payment struct {
 	// document is cleared; only read when Currency is not the shop's.
 	RateMicros int64
 	Settlement *Settlement
+	// Account is where a payment that did not pass the bank was booked
+	// (a loan, a write-off); "" waits on the suspense account.
+	Account string
+}
+
+// money is the account the payment's money is on.
+func (p Payment) money(acc Accounts) string {
+	if p.Account != "" {
+		return p.Account
+	}
+	return acc.Suspense
 }
 
 // ForInvoicePayment: the money is somewhere -- the suspense account holds
-// it until the bank transaction it came in with is posted -- and the
-// debtors are owed that much less.
+// it until the bank transaction it came in with is posted, or the account
+// it was booked on -- and the debtors are owed that much less.
 func ForInvoicePayment(p Payment, shopCurrency string, acc Accounts) (*Plan, error) {
 	if !sameCurrency(p.Currency, shopCurrency) {
 		return foreignPayment(p, acc, acc.Debtors, -1)
 	}
 	return finish(p.PaidOn, p.Number, []journal.Line{
-		{AccountID: acc.Suspense, AmountMinor: p.Amount},
+		{AccountID: p.money(acc), AmountMinor: p.Amount},
 		{AccountID: acc.Debtors, AmountMinor: -p.Amount, CustomerID: p.PartyID},
 	}), nil
 }
@@ -425,7 +436,7 @@ func ForIncomingPayment(p Payment, shopCurrency string, acc Accounts) (*Plan, er
 	}
 	return finish(p.PaidOn, p.Number, []journal.Line{
 		{AccountID: acc.Creditors, AmountMinor: p.Amount, SupplierID: p.PartyID},
-		{AccountID: acc.Suspense, AmountMinor: -p.Amount},
+		{AccountID: p.money(acc), AmountMinor: -p.Amount},
 	}), nil
 }
 
