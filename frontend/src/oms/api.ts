@@ -1,3 +1,4 @@
+import type { QueueView } from './queueView/queueView'
 import type { SalesOrder, SalesOrderDetail, SalesOrderStatus, SalesOrderSource, CreateSalesOrderInput, EditSalesOrderInput, UpdateSalesOrderInput, APIResponse, SalesOrderSortField, SortDirection, LinkLineItemSKUInput, RetryStockDecrementResult, ForceAcceptStockResult, SalesOrderActivity, SalesOrderLineChange, PickList, OrderQueue, UsedShippingMethod } from './types'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
@@ -103,10 +104,11 @@ export async function listSalesOrders(token: string, params: ListSalesOrdersPara
 
 // The packing screens' queue: every unpacked order with who is working it.
 // Lives outside /sales-orders on the backend, hence the separate base.
-export function listPackingQueue(token: string, params: { page?: number; perPage?: number } = {}): Promise<OrderQueue> {
+export function listPackingQueue(token: string, params: { page?: number; perPage?: number; view?: QueueView } = {}): Promise<OrderQueue> {
   const qs = new URLSearchParams()
   if (params.page) qs.set('page', String(params.page))
   if (params.perPage) qs.set('per_page', String(params.perPage))
+  if (params.view && params.view !== 'all') qs.set('view', params.view)
   const query = qs.toString()
   return request<OrderQueue>(`${appEnv().VITE_API_BASE_URL}/packing-queue${query ? `?${query}` : ''}`, token)
 }
@@ -118,10 +120,11 @@ export function markOrderPicked(token: string, id: string): Promise<null> {
 
 // The picking screens' queue: every order still to be picked, with who is
 // working it and whether packing has it (in_packing).
-export function listPickingQueue(token: string, params: { page?: number; perPage?: number } = {}): Promise<OrderQueue> {
+export function listPickingQueue(token: string, params: { page?: number; perPage?: number; view?: QueueView } = {}): Promise<OrderQueue> {
   const qs = new URLSearchParams()
   if (params.page) qs.set('page', String(params.page))
   if (params.perPage) qs.set('per_page', String(params.perPage))
+  if (params.view && params.view !== 'all') qs.set('view', params.view)
   const query = qs.toString()
   return request<OrderQueue>(`${appEnv().VITE_API_BASE_URL}/picking-queue${query ? `?${query}` : ''}`, token)
 }

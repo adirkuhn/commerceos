@@ -4,6 +4,7 @@ import { useMemberNames } from '../team/hooks/useMemberNames'
 import { canTakeOverLocks } from '../packing/lockDisplay'
 import { useAuth } from '../auth/AuthContext'
 import { usePickingQueue } from '../oms/hooks/usePackingQueue'
+import { useQueueView } from '../oms/queueView/useQueueView'
 import { ReadOnlyOrderItems } from './ReadOnlyOrderItems'
 import { useQueryString } from '../routing/useQueryState'
 import type { QueueEntry } from '../oms/types'
@@ -34,7 +35,8 @@ export function ScanPicking() {
   // The picking queue: orders still to pick, with who is working each and
   // whether packing has it -- those open as a read-only item list
   // (?view=<orderId>, so refresh/Back work) instead of a picking session.
-  const queue = usePickingQueue(token ?? '')
+  const queueView = useQueueView()
+  const queue = usePickingQueue(token ?? '', queueView.view)
   const [viewId, openView] = useQueryString('view', { history: 'push' })
   const viewEntry = queue.entries.find(e => e.sales_order.id === viewId && e.in_packing)
   const nameFor = useMemberNames(token ?? '')
@@ -60,6 +62,7 @@ export function ScanPicking() {
   return (
     <div className="flex h-full">
       <PickingQueueSidebar
+        queueView={queueView}
         entries={queue.entries} loading={queue.loading} error={queue.error}
         activeOrderId={activeOrder?.id ?? null} activeInProgress={session?.session.status === 'in_progress'}
         viewId={viewId} nameFor={nameFor} onSelect={selectEntry}

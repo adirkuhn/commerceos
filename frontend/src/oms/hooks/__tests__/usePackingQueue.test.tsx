@@ -19,7 +19,7 @@ describe('usePackingQueue', () => {
     const { result } = renderHook(() => usePackingQueue('tok'))
 
     await waitFor(() => expect(result.current.entries).toEqual(queue.entries))
-    expect(api.listPackingQueue).toHaveBeenCalledWith('tok', { perPage: 100 })
+    expect(api.listPackingQueue).toHaveBeenCalledWith('tok', { perPage: 100, view: 'all' })
     expect(result.current.loading).toBe(false)
   })
 

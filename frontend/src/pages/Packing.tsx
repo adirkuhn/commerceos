@@ -6,6 +6,7 @@ import { PackingOrderQueue } from '../packing/PackingOrderQueue'
 import { PickListPrintView } from '../packing/PickListPrintView'
 import { canTakeOverLocks } from '../packing/lockDisplay'
 import { usePackingQueue } from '../oms/hooks/usePackingQueue'
+import { useQueueView } from '../oms/queueView/useQueueView'
 import { useMemberNames } from '../team/hooks/useMemberNames'
 import { useQueryString } from '../routing/useQueryState'
 import * as packingApi from '../scanner/api'
@@ -42,7 +43,10 @@ export default function Packing() {
   const [, clearPickParam] = useQueryString('pick')
   const pickIds = pickParam ? pickParam.split(',').filter(Boolean) : []
 
-  const queue = usePackingQueue(token ?? '')
+  // Regular / Frozen queue tabs (?queue=frozen), split while the shop has
+  // Deliveries (cold chain) on.
+  const queueView = useQueueView()
+  const queue = usePackingQueue(token ?? '', queueView.view)
   const nameFor = useMemberNames(token ?? '')
   const isAdmin = canTakeOverLocks(user?.role)
 
@@ -91,7 +95,7 @@ export default function Packing() {
         entries={queue.entries} loading={queue.loading} error={queue.error}
         currentUserId={user?.user_id ?? ''} isAdmin={isAdmin} nameFor={nameFor}
         activeOrderId={activeOrder?.id ?? null} activeInProgress={session?.session.status === 'in_progress'}
-        onSelect={pack.selectOrder} onOpenPickList={ids => setPickParam(ids.join(','))}
+        onSelect={pack.selectOrder} onOpenPickList={ids => setPickParam(ids.join(','))} queueView={queueView}
       />
 
       {/* Main pack area */}

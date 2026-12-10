@@ -171,3 +171,32 @@ describe('PackingOrderQueue with amounts hidden', () => {
     }
   })
 })
+
+describe('PackingOrderQueue views', () => {
+  const booked = (id: string, number: string, date: string, slot_start = '09:00') =>
+    ({ sales_order: order({ id, number, local_delivery: { date, slot_start, slot_end: '22:00' } }), lock: null, in_packing: false }) as QueueEntry
+
+  it('switches between the regular and frozen tabs', async () => {
+    const setView = vi.fn()
+    renderQueue({ queueView: { view: 'regular', split: true, setView } })
+
+    expect(screen.getByRole('tab', { name: 'Regular' })).toHaveAttribute('aria-selected', 'true')
+    await userEvent.click(screen.getByRole('tab', { name: 'Frozen' }))
+    expect(setView).toHaveBeenCalledWith('frozen')
+  })
+
+  it('groups the frozen queue by delivery appointment', () => {
+    renderQueue({
+      queueView: { view: 'frozen', split: true, setView: vi.fn() },
+      entries: [booked('a', '2001', '2026-12-12'), booked('b', '2002', '2026-12-12'), booked('c', '2003', '2026-12-13', '14:00'), { ...entries[1], sales_order: order({ id: 'd', number: '2004' }) }],
+    })
+
+    const groups = screen.getAllByTestId('appointment-group').map(h => h.textContent)
+    expect(groups).toEqual(['Sat, Dec 1209:00–22:002', 'Sun, Dec 1314:00–22:001', 'No delivery appointment1'])
+  })
+
+  it('has no tabs while the queue is not split', () => {
+    renderQueue()
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+  })
+})
