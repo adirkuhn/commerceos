@@ -42,3 +42,15 @@ func OrderTotals(lines []LineAmounts, pricesIncludeTax bool) (total, tax int64) 
 func roundDiv(a, b int64) int64 {
 	return (a*2 + b) / (b * 2)
 }
+
+// PriceCharge prices a charge (shipping, a fee) of amount at a rate, like
+// PriceLine with quantity 1, for an amount that may be negative (a
+// discount fee): a negative amount carries the negative of the VAT of its
+// positive.
+func PriceCharge(amount, taxRateBasisPoints int64, pricesIncludeTax bool) LineAmounts {
+	if amount >= 0 {
+		return PriceLine(1, amount, taxRateBasisPoints, pricesIncludeTax)
+	}
+	a := PriceLine(1, -amount, taxRateBasisPoints, pricesIncludeTax)
+	return LineAmounts{Subtotal: -a.Subtotal, SubtotalTax: -a.SubtotalTax, Total: -a.Total, TotalTax: -a.TotalTax}
+}
