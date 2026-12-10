@@ -172,6 +172,8 @@
     "printLabel": "Label printen",
     "createLabel": "Label maken",
     "items": "Artikelen",
-    "selectOrder": "Kies een ingepakte bestelling om label en artikelen te zien."
+    "selectOrder": "Kies een ingepakte bestelling om label en artikelen te zien.",
+    "count_one": "{{count}} ingepakt",
+    "count_other": "{{count}} ingepakt"
   }
 }

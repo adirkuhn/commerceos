@@ -172,6 +172,8 @@
     "printLabel": "Imprimir etiqueta",
     "createLabel": "Criar etiqueta",
     "items": "Itens",
-    "selectOrder": "Escolha um pedido embalado para ver a etiqueta e os itens."
+    "selectOrder": "Escolha um pedido embalado para ver a etiqueta e os itens.",
+    "count_one": "{{count}} embalado",
+    "count_other": "{{count}} embalados"
   }
 }

@@ -42,7 +42,7 @@ export function PackedOrdersSection({ token, queueView, nameFor }: Props) {
       <div className="w-64 border-r border-line bg-sunken flex flex-col overflow-hidden shrink-0">
         <div className="px-4 py-3 border-b border-line">
           <h2 className="caps-label-widest text-2xs font-bold text-ink">{t('packed.title')}</h2>
-          <p className="text-xs font-semibold text-figure tabular-nums mt-1">{t('queue.count', { count: packed?.total ?? 0 })}</p>
+          <p className="text-xs font-semibold text-figure tabular-nums mt-1">{t('packed.count', { count: packed?.total ?? 0 })}</p>
         </div>
         <QueueViewTabs state={queueView} />
         <PackedOrdersList

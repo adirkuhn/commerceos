@@ -80,3 +80,10 @@ describe('PackedOrdersSection', () => {
     expect(screen.getByTestId('panel').textContent).toBe('so-2')
   })
 })
+
+describe('PackedOrdersSection header', () => {
+  it('counts the orders packed that day', () => {
+    renderAt(<PackedOrdersSection token="tok" queueView={queueView} nameFor={nameFor} />, '/packing', '/packing?queue=packed')
+    expect(screen.getByText('3 packed')).toBeTruthy()
+  })
+})

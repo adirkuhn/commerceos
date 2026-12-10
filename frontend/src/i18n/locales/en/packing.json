@@ -172,6 +172,8 @@
     "printLabel": "Print label",
     "createLabel": "Create label",
     "items": "Items",
-    "selectOrder": "Pick a packed order to see its label and items."
+    "selectOrder": "Pick a packed order to see its label and items.",
+    "count_one": "{{count}} packed",
+    "count_other": "{{count}} packed"
   }
 }
