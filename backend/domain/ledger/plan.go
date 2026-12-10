@@ -37,7 +37,7 @@ var requiredAccounts = []required{
 	{RoleResult, "BEivOreRvh", "0900", text{"Result for the year", "Resultaat boekjaar", "Resultado do exercício"}, Equity},
 	{RoleSales, "WOmzNohOlh", "8000", text{"Sales", "Omzet", "Vendas"}, Revenue},
 	{RoleExchangeResult, "WFbeWisWis", "4950", text{"Exchange differences", "Koersverschillen", "Variação cambial"}, FinancialIncome},
-	{RolePaymentFees, "WBedAdlBan", "4960", text{"Payment fees", "Betaalkosten", "Tarifas de pagamento"}, Expenses},
+	{RolePaymentFees, "WBedAdlTbp", "4960", text{"Payment fees", "Betaalkosten", "Tarifas de pagamento"}, Expenses},
 }
 
 // Roles lists every role a chart has an account for.
@@ -58,6 +58,20 @@ var suggested = map[string][]string{
 		"BMvaBei", "BVrdHan", "BLimKas", "BLimBan", "BLimKru", "BVorDeb", "BSchCre", "BSchBep", "BSchOpa", "BSchOvs", "BEivKap",
 		"WOmzNoh", "WOmzNod", "WKprInh", "WPerLes", "WPerSol", "WPerPen", "WAfsAmv", "WAfsRvm",
 		"WBedHui", "WBedAut", "WBedKan", "WBedVkk", "WBedAea", "WBedAss", "WBedAdl", "WBedAlk", "WFbeRlm", "WFbeRls",
+	},
+}
+
+// retail are the accounts every chart from scheme gets, whatever sections
+// are ticked: what a shop selling goods in a store and online books to
+// beyond its uses (issue #3). The scheme's own account where it has one
+// -- vouchers outstanding, packaging -- else one of the scheme's
+// additions (chartscheme data/*-additions.csv): spoilage, a clearing
+// account per payment provider and marketplace, and payment providers'
+// transaction costs, which the payment fees use books to.
+var retail = map[string][]string{
+	chartscheme.DutchRGS: {
+		"BVorTusMol", "BVorTusStr", "BVorTusPpl", "BVorTusBol", "BSchOvsVou",
+		"WKprInhDvb", "WBedEemVpm", "WBedAdlTbp",
 	},
 }
 
@@ -114,7 +128,7 @@ func Plan(scheme string, sections []string, language string) ([]Account, error) 
 			return
 		}
 		taken[it.Code] = true
-		out = append(out, Account{Code: it.Reference, Name: it.Name, Type: typeOf(s, it), Taxonomy: it.Code, Role: role})
+		out = append(out, Account{Code: it.Reference, Name: it.Name, Type: typeOf(s, it), Taxonomy: it.Taxonomy(), Role: role})
 	}
 	// A scheme has an account for every role, the stock and fixed asset
 	// ones too: none of the books' uses starts empty.
@@ -126,6 +140,13 @@ func Plan(scheme string, sections []string, language string) ([]Account, error) 
 			}
 			add(it, r.role)
 		}
+	}
+	for _, code := range retail[scheme] {
+		it, ok := s.Item(code)
+		if !ok {
+			return nil, ErrUnknownSection
+		}
+		add(it, "")
 	}
 	for _, code := range sections {
 		sec, ok := s.Item(code)
@@ -163,9 +184,14 @@ func positioned(accounts []Account) []Account {
 // RGS code, so an imported account with the same code (or number, or
 // name) is taken as it rather than added beside it.
 func ImportPlan(language string) []Account {
+	rgs, _ := chartscheme.Lookup(chartscheme.DutchRGS)
 	out := make([]Account, 0, len(requiredAccounts))
 	for _, r := range requiredAccounts {
-		out = append(out, Account{Code: r.code, Name: r.name.in(language), Type: r.typ, Role: r.role, Taxonomy: r.rgs})
+		taxonomy := r.rgs
+		if it, ok := rgs.Item(r.rgs); ok {
+			taxonomy = it.Taxonomy()
+		}
+		out = append(out, Account{Code: r.code, Name: r.name.in(language), Type: r.typ, Role: r.role, Taxonomy: taxonomy})
 	}
 	return positioned(out)
 }

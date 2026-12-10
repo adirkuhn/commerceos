@@ -189,13 +189,15 @@
       "stock_day": "Stock movements of a day",
       "fixed_asset": "Fixed asset bought",
       "asset_depreciation": "Depreciation of a month",
-      "asset_disposal": "Fixed asset sold or scrapped"
+      "asset_disposal": "Fixed asset sold or scrapped",
+      "sales_order": "Sales order"
     },
     "code": {
       "POSTING_EXCHANGE_RATE_MISSING": "It is in another currency than your shop's and has no exchange rate for its date. Add one under Settings → Exchange rates, then try again.",
       "POSTING_ACCOUNT_WITHOUT_LEDGER": "A financial account it uses has no ledger account. Give the account one under Bank.",
       "POSTING_ROLE_ACCOUNT_MISSING": "Your chart of accounts lacks an account the books need.",
-      "JOURNAL_LINE_UNKNOWN_ACCOUNT": "It names a ledger account that is not in your chart of accounts."
+      "JOURNAL_LINE_UNKNOWN_ACCOUNT": "It names a ledger account that is not in your chart of accounts.",
+      "VAT_CODE_NONE_FOR_SALES_LINE": "An order line charged a VAT rate none of your active sales VAT codes has, so it has no VAT code. Add or activate a VAT code at that rate under Settings → Bookkeeping, then try again."
     }
   },
   "periods": {

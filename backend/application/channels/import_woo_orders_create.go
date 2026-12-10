@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/domain/events"
+	"github.com/adirkuhn/commerceos/domain/vat"
 	"time"
 
 	"gorm.io/gorm"
@@ -73,6 +74,10 @@ func (uc *ImportWooOrdersUseCase) createOne(ctx context.Context, in ImportWooOrd
 		if err := uc.origins.Record(ctx, origin); err != nil {
 			return err
 		}
+		vatCodes, err := uc.vatCodes.ForOrder(ctx, string(integrationsDomain.ProviderWooCommerce))
+		if err != nil {
+			return err
+		}
 		for _, li := range wo.LineItems {
 			// A refund/adjustment on the Woo side can surface as a
 			// negative (or zero) quantity directly on an order's
@@ -89,11 +94,10 @@ func (uc *ImportWooOrdersUseCase) createOne(ctx context.Context, in ImportWooOrd
 			if err != nil {
 				return err
 			}
-			var skuID *string
-			var vatCodeID *string
+			var skuID, productCodeID *string
 			if sku != nil {
 				skuID = &sku.ID
-				vatCodeID = sku.VATCodeID
+				productCodeID = sku.VATCodeID
 			} else {
 				unlinkedLines++
 			}
@@ -102,6 +106,8 @@ func (uc *ImportWooOrdersUseCase) createOne(ctx context.Context, in ImportWooOrd
 			subtotalTax, _ := ParseWooPriceToMinorUnits(li.SubtotalTax)
 			total, _ := ParseWooPriceToMinorUnits(li.Total)
 			totalTax, _ := ParseWooPriceToMinorUnits(li.TotalTax)
+			vatCodeID := vatCodes.Pick(vat.SoldLine{Net: total, Tax: totalTax, Quantity: li.Quantity, TaxKnown: true,
+				ClassCodeID: vatCodes.Class(wooTaxClassSlugs(li.TaxClass)...), ProductCodeID: productCodeID})
 			// A line that owes a decrement (stockReducing) but has no
 			// sku_id yet to decrement against starts life Pending -- it
 			// can't be attempted at all until LinkLineItemSKUUseCase gives
@@ -125,6 +131,9 @@ func (uc *ImportWooOrdersUseCase) createOne(ctx context.Context, in ImportWooOrd
 				return err
 			}
 			createdLineItems = append(createdLineItems, lineItem)
+		}
+		if err := vatCodes.Done(ctx, order.ID); err != nil {
+			return err
 		}
 		if unlinkedLines > 0 {
 			if err := uc.salesOrderRepo.Update(ctx, order.ID, map[string]any{"needs_sku_review": true}); err != nil {

@@ -1,0 +1,7 @@
+code,reference,name,description,debit_credit,level,parent,basic
+WKprInhDvb,7005025,Derving en bederf handelsgoederen,"Handelsgoederen afgeboekt door derving, bederf of verlopen houdbaarheid",D,4,WKprInh,true
+BVorTusMol,1105110,Tussenrekening Mollie,Ontvangen via Mollie en nog niet uitbetaald,D,4,BVorTus,true
+BVorTusStr,1105120,Tussenrekening Stripe,Ontvangen via Stripe en nog niet uitbetaald,D,4,BVorTus,true
+BVorTusPpl,1105130,Tussenrekening PayPal,Ontvangen via PayPal en nog niet uitbetaald,D,4,BVorTus,true
+BVorTusBol,1105140,Tussenrekening bol.com,Verkopen via bol.com en nog niet uitbetaald,D,4,BVorTus,true
+WBedAdlTbp,4210045,Transactiekosten betaalproviders,Kosten die betaalproviders en marktplaatsen per betaling inhouden,D,4,WBedAdl,true

@@ -34,7 +34,7 @@ func TestImportVATCodes_addsTheCountrysCodesAndMakesItTheTaxCountry(t *testing.T
 
 func TestImportVATCodes_againAddsOnlyWhatIsMissingAndKeepsTheDefault(t *testing.T) {
 	repo := &stubVATRepo{codes: []vat.Code{
-		{ID: "own", Name: "6% old rate", Kind: vat.Sales, RateBasisPoints: 600, Active: true, IsDefault: true},
+		{ID: "own", Name: "6% old rate", Kind: vat.Sales, RateBasisPoints: 600, Boxes: []string{"1b"}, Active: true, IsDefault: true},
 		{ID: "x", Key: "sales_high", Name: "21%", Kind: vat.Sales, RateBasisPoints: 2100, Active: true},
 	}}
 	uc := appbookkeeping.NewImportVATCodesUseCase(newMockGormDB(t), repo, dutchShop(), &eventrecordtest.Outbox{})
@@ -46,6 +46,43 @@ func TestImportVATCodes_againAddsOnlyWhatIsMissingAndKeepsTheDefault(t *testing.
 	for _, c := range repo.created {
 		assert.NotEqual(t, "sales_high", c.Key)
 		assert.False(t, c.IsDefault, "the shop keeps its default")
+	}
+}
+
+// A default that reports to no box of the VAT return (left by an old
+// tax-class sync) gives way to the country's own default.
+func TestImportVATCodes_aBoxlessDefaultGivesWayToTheCountrysDefault(t *testing.T) {
+	repo := &stubVATRepo{codes: []vat.Code{
+		{ID: "woo-standard", Name: "Standard", Kind: vat.Sales, RateBasisPoints: 900, Boxes: []string{}, Active: true, IsDefault: true},
+	}}
+	uc := appbookkeeping.NewImportVATCodesUseCase(newMockGormDB(t), repo, dutchShop(), &eventrecordtest.Outbox{})
+
+	_, err := uc.Execute(shopCtx(), "NL")
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{""}, repo.defaultsSet, "taken away before sales_high comes in as the default")
+	var defaults []string
+	for _, c := range repo.codes {
+		if c.IsDefault {
+			defaults = append(defaults, c.Key)
+		}
+	}
+	assert.Equal(t, []string{"sales_high"}, defaults, "one default, a coded one")
+}
+
+func TestImportVATCodes_aBoxlessDefaultMovesToTheShopsOwnSeededDefault(t *testing.T) {
+	repo := &stubVATRepo{codes: []vat.Code{
+		{ID: "woo-standard", Name: "Standard", Kind: vat.Sales, RateBasisPoints: 900, Boxes: []string{}, Active: true, IsDefault: true},
+		{ID: "high", Key: "sales_high", Kind: vat.Sales, RateBasisPoints: 2100, Boxes: []string{"1a"}, Active: true},
+	}}
+	uc := appbookkeeping.NewImportVATCodesUseCase(newMockGormDB(t), repo, dutchShop(), &eventrecordtest.Outbox{})
+
+	_, err := uc.Execute(shopCtx(), "NL")
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"high"}, repo.defaultsSet)
+	for _, c := range repo.created {
+		assert.False(t, c.IsDefault)
 	}
 }
 

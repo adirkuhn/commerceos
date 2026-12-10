@@ -41,6 +41,19 @@ type Item struct {
 	Parent      string
 	// Basic marks the codes the scheme recommends for small businesses.
 	Basic bool
+	// Addition marks an account CommerceOS suggests where the scheme has
+	// none (data/*-additions.csv): its code and number are ours, never
+	// the scheme's.
+	Addition bool
+}
+
+// Taxonomy is the scheme code the item reports under: its own, or for an
+// addition the official section it sits in.
+func (it Item) Taxonomy() string {
+	if it.Addition {
+		return it.Parent
+	}
+	return it.Code
 }
 
 // Side reports the statement of the code: RGS codes start with B for the
@@ -69,6 +82,8 @@ type Scheme struct {
 	Version string
 	Source  string
 	file    string
+	// additions is the file of accounts suggested beside the scheme's.
+	additions string
 
 	once     sync.Once
 	items    []Item
@@ -79,6 +94,7 @@ type Scheme struct {
 var schemes = []*Scheme{{
 	ID: DutchRGS, Country: "NL", Name: "Referentie Grootboekschema (RGS)", Version: "3.8",
 	Source: "https://www.referentiegrootboekschema.nl/definitieve-versie-rgs-38", file: "data/nl-rgs-3.8.csv",
+	additions: "data/nl-rgs-3.8-additions.csv",
 }}
 
 // All returns every built-in scheme.
@@ -162,13 +178,47 @@ func (s *Scheme) Accounts(section string) []Item {
 	return out
 }
 
-// load reads the embedded file once. Tests check the files, so a failure
-// here is a build defect and panics.
+// Official returns the scheme's own items, without the additions.
+func (s *Scheme) Official() []Item {
+	s.load()
+	var out []Item
+	for _, it := range s.items {
+		if !it.Addition {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
+// Additions returns the accounts suggested beside the scheme's own.
+func (s *Scheme) Additions() []Item {
+	s.load()
+	var out []Item
+	for _, it := range s.items {
+		if it.Addition {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
+// load reads the embedded files once: the scheme, then its additions.
+// Tests check the files, so a failure here is a build defect and panics.
 func (s *Scheme) load() {
 	s.once.Do(func() {
 		items, err := read(s.file)
 		if err != nil {
 			panic(fmt.Sprintf("chartscheme %s: %v", s.ID, err))
+		}
+		if s.additions != "" {
+			extra, err := read(s.additions)
+			if err != nil {
+				panic(fmt.Sprintf("chartscheme %s additions: %v", s.ID, err))
+			}
+			for i := range extra {
+				extra[i].Addition = true
+			}
+			items = append(items, extra...)
 		}
 		s.items = items
 		s.byCode = make(map[string]int, len(items))

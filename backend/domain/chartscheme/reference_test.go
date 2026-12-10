@@ -15,6 +15,9 @@ var rgsReference = regexp.MustCompile(`^\d{7}(\.\d+)?$`)
 func TestDutchRGS_ReferencesOfSectionsAndAccountsHaveSevenDigits(t *testing.T) {
 	items, err := read(schemes[0].file)
 	require.NoError(t, err)
+	extra, err := read(schemes[0].additions)
+	require.NoError(t, err)
+	items = append(items, extra...)
 	var bad []string
 	for _, it := range items {
 		if it.Level >= 3 && !rgsReference.MatchString(it.Reference) {

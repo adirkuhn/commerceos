@@ -209,7 +209,10 @@ func (s *Service) selfAssessed(ctx context.Context) (map[string]bool, error) {
 }
 
 // Service posts documents to the journal.
-type Service struct{ d Deps }
+type Service struct {
+	d          Deps
+	orderCodes OrderVATCodes
+}
 
 func NewService(d Deps) *Service {
 	if d.Now == nil {
@@ -822,12 +825,17 @@ func (s *Service) Retry(ctx context.Context, problemID string) (*Problem, error)
 	if p == nil {
 		return nil, ErrProblemNotFound
 	}
-	err := s.Sync(ctx, p.SourceType, p.SourceID)
-	if _, ok := problem(err); err != nil && !ok {
-		return nil, err
+	if p.SourceType == posting.SalesOrder {
+		if err := s.retryOrder(ctx, p); err != nil {
+			return nil, err
+		}
+	} else if err := s.Sync(ctx, p.SourceType, p.SourceID); err != nil {
+		if _, ok := problem(err); !ok {
+			return nil, err
+		}
 	}
 	var after *Problem
-	err = tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
+	err := tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
 		var err error
 		after, err = s.d.Index.GetProblem(ctx, problemID)
 		return err

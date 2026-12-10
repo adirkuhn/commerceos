@@ -283,6 +283,7 @@ const problemSelect = `SELECT p.id, p.source_type, p.source_id, p.code, p.attemp
 		WHEN 'asset_disposal' THEN (SELECT a.name FROM fixed_assets a WHERE a.id = p.source_id)
 		WHEN 'asset_depreciation' THEN (SELECT a.name || ' ' || to_char(m.month, 'MM-YYYY') FROM fixed_asset_months m
 			JOIN fixed_assets a ON a.id = m.asset_id WHERE m.id = p.source_id)
+		WHEN 'sales_order' THEN (SELECT o.number FROM sales_orders o WHERE o.id = p.source_id)
 	END, '') AS label,
 	COALESCE(CASE p.source_type
 		WHEN 'invoice_payment' THEN (SELECT ip.invoice_id::text FROM invoice_payments ip WHERE ip.id = p.source_id)

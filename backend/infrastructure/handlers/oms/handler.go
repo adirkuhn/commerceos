@@ -1,9 +1,9 @@
 package oms
 
 import (
-	appshipping "github.com/adirkuhn/commerceos/application/shipping"
 	"context"
 	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
+	appshipping "github.com/adirkuhn/commerceos/application/shipping"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -12,6 +12,7 @@ import (
 	appinventory "github.com/adirkuhn/commerceos/application/inventory"
 	appoms "github.com/adirkuhn/commerceos/application/oms"
 	apppms "github.com/adirkuhn/commerceos/application/pms"
+	apposting "github.com/adirkuhn/commerceos/application/posting"
 	appsenders "github.com/adirkuhn/commerceos/application/senders"
 	apptax "github.com/adirkuhn/commerceos/application/tax"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
@@ -246,8 +247,15 @@ func NewUpdateSalesOrderUseCase(db *gorm.DB) *appoms.UpdateSalesOrderUseCase {
 func NewCreateSalesOrderUseCase(db *gorm.DB, outboxRepo outbox.Repository) *appoms.CreateSalesOrderUseCase {
 	return appoms.NewCreateSalesOrderUseCase(db, repositories.NewSalesOrderRepo(db), appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), repositories.NewSalesOrderLineItemRepo(db),
 		repositories.NewSalesOrderLineItemStockMovementRepo(db), repositories.NewSKURepo(db),
-		appinventory.NewAllocateSaleStockUseCase(db, repositories.NewStockMovementRepo(db), repositories.NewBatchRepo(db), outboxRepo), outboxRepo).
+		appinventory.NewAllocateSaleStockUseCase(db, repositories.NewStockMovementRepo(db), repositories.NewBatchRepo(db), outboxRepo), outboxRepo, NewSalesLineCodes(db)).
 		WithNumbers(repositories.NewSalesOrderNumberRepo(db)).WithDrafts(repositories.NewOrderDraftRepo(db))
+}
+
+// NewSalesLineCodes codes the lines of an order made or changed here the
+// way a channel's are; a line no code fits is a posting problem.
+func NewSalesLineCodes(db *gorm.DB) *apptax.SalesLineCodes {
+	return apptax.NewSalesLineCodes(repositories.NewVATCodeRepo(db), repositories.NewExternalTaxClassLinkRepo(db),
+		apposting.NewOrderProblems(repositories.NewPostingRepo(db), repositories.NewOutboxRepository(db), nil))
 }
 
 func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents orderDocumentsUC) {
@@ -275,7 +283,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 	variantRepo := repositories.NewVariantRepo(db)
 	productRepo := repositories.NewProductRepo(db)
 	addLineItem := appoms.NewAddSalesOrderLineItemUseCase(db, salesOrderRepo, lineItemRepo, skuRepo,
-		appoms.NewShopLinePricer(repositories.NewTenantSettingsRepo(db), apptax.NewTaxRateResolver(repositories.NewVATCodeRepo(db))), outboxRepo)
+		appoms.NewShopLinePricer(repositories.NewTenantSettingsRepo(db), apptax.NewTaxRateResolver(repositories.NewVATCodeRepo(db))), outboxRepo, NewSalesLineCodes(db))
 	updateSalesOrder := NewUpdateSalesOrderUseCase(db)
 
 	packingSessionRepo := repositories.NewPackingSessionRepo(db)
@@ -341,7 +349,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 	).WithOrigins(appintegrations.NewListSalesOrderOriginsUseCase(db, repositories.NewSalesOrderOriginRepo(db))).
 		WithPackedOrders(appoms.NewListPackedOrdersUseCase(db, salesOrderRepo, repositories.NewTenantSettingsRepo(db),
 			packedLabelsFromShipping{appshipping.NewOrderLabelsUseCase(db, repositories.NewShipmentRepo(db))})).WithEditSalesOrder(appoms.NewEditSalesOrderUseCase(db, salesOrderRepo, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), lineItemRepo, linkRepo, skuRepo, allocateStock, recordMovement,
-		pickingSessionRepo, packingSessionRepo, outboxRepo)).WithDrafts(appoms.NewOrderDraftsUseCase(db, repositories.NewOrderDraftRepo(db))).
+		pickingSessionRepo, packingSessionRepo, outboxRepo, NewSalesLineCodes(db))).WithDrafts(appoms.NewOrderDraftsUseCase(db, repositories.NewOrderDraftRepo(db))).
 		WithDocuments(documents).
 		WithLayout(appoms.NewSetOrderLayoutUseCase(db, salesOrderRepo, outboxRepo)).
 		WithSender(appoms.NewSetOrderSenderUseCase(db, salesOrderRepo, outboxRepo, appsenders.NewChecker(repositories.NewSenderIdentityRepo(db)))).

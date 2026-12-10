@@ -45,6 +45,11 @@ const (
 	InvoicePayment   SourceType = "invoice_payment"
 	IncomingPayment  SourceType = "incoming_payment"
 	BankTransaction  SourceType = "bank_transaction"
+	// SalesOrder is a problem-only source: an order does not post, but one
+	// with a line that got no VAT code (vat.ErrNoCodeForSalesLine) is
+	// listed among the posting problems, where trying it again gives its
+	// lines their codes. Not among SourceTypes: nothing catches it up.
+	SalesOrder SourceType = "sales_order"
 )
 
 // SourceTypes are every kind of document that posts, in the order a

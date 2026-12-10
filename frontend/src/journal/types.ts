@@ -20,7 +20,7 @@ export interface JournalLine {
 }
 
 export const POSTING_SOURCES = ['sales_invoice', 'incoming_document', 'invoice_payment', 'incoming_payment', 'bank_transaction', 'stock_day',
-  'fixed_asset', 'asset_depreciation', 'asset_disposal'] as const
+  'fixed_asset', 'asset_depreciation', 'asset_disposal', 'sales_order'] as const
 export type PostingSourceType = typeof POSTING_SOURCES[number]
 
 export interface JournalSource {

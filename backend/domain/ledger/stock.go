@@ -137,7 +137,7 @@ func planRoleAccounts(set []required, unknown, taken error, chart []Account, pic
 		acc := Account{Code: r.code, Name: r.name.in(language), Type: r.typ, Role: r.role}
 		if rgs != nil && scheme == chartscheme.DutchRGS {
 			if it, ok := rgs.Item(r.rgs); ok {
-				acc.Code, acc.Name, acc.Taxonomy = it.Reference, it.Name, it.Code
+				acc.Code, acc.Name, acc.Taxonomy = it.Reference, it.Name, it.Taxonomy()
 			}
 		}
 		acc.Code = freeCode(acc.Code, codes)

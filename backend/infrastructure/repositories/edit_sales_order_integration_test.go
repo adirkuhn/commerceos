@@ -13,6 +13,8 @@ import (
 	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
 	appinventory "github.com/adirkuhn/commerceos/application/inventory"
 	appoms "github.com/adirkuhn/commerceos/application/oms"
+	apposting "github.com/adirkuhn/commerceos/application/posting"
+	apptax "github.com/adirkuhn/commerceos/application/tax"
 	invDomain "github.com/adirkuhn/commerceos/domain/inventory"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
@@ -35,7 +37,9 @@ func TestEditSalesOrder_Integration_replacesLinesAndRetakesStock(t *testing.T) {
 	outbox := repositories.NewOutboxRepository(db)
 	movements := repositories.NewStockMovementRepo(db)
 	allocate := appinventory.NewAllocateSaleStockUseCase(db, movements, repositories.NewBatchRepo(db), outbox)
-	created, err := appoms.NewCreateSalesOrderUseCase(db, orders, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), lines, links, repositories.NewSKURepo(db), allocate, outbox).
+	vatCodes := apptax.NewSalesLineCodes(repositories.NewVATCodeRepo(db), repositories.NewExternalTaxClassLinkRepo(db),
+		apposting.NewOrderProblems(repositories.NewPostingRepo(db), outbox, nil))
+	created, err := appoms.NewCreateSalesOrderUseCase(db, orders, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), lines, links, repositories.NewSKURepo(db), allocate, outbox, vatCodes).
 		WithNumbers(repositories.NewSalesOrderNumberRepo(db)).
 		Execute(ctx, appoms.CreateSalesOrderInput{Status: omsDomain.SalesOrderStatusProcessing, WarehouseID: warehouseID, CurrencyCode: "EUR", OccurredAt: time.Now(),
 			LineItems: []appoms.CreateSalesOrderLineItemInput{{SKUID: skuID, Name: "Mate", Quantity: 10, PriceMinorUnits: 299, TotalMinorUnits: 2990}}})
@@ -51,7 +55,7 @@ func TestEditSalesOrder_Integration_replacesLinesAndRetakesStock(t *testing.T) {
 
 	edit := appoms.NewEditSalesOrderUseCase(db, orders, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), lines, links, repositories.NewSKURepo(db), allocate,
 		appinventory.NewRecordStockMovementUseCase(db, movements, outbox, nil),
-		repositories.NewPickingSessionRepo(db), repositories.NewPackingSessionRepo(db), outbox)
+		repositories.NewPickingSessionRepo(db), repositories.NewPackingSessionRepo(db), outbox, vatCodes)
 	_, err = edit.Execute(ctx, appoms.EditSalesOrderInput{
 		ID: created.SalesOrder.ID, WarehouseID: warehouseID, OccurredAt: time.Now(), CustomerNote: "Back door",
 		Billing:            omsDomain.Address{Company: "Example Shop B.V."},

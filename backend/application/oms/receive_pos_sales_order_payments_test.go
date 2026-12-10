@@ -27,7 +27,7 @@ func newPaymentsFixture(t *testing.T, salesOrderRepo *stubSalesOrderRepo, paymen
 	if salesOrderRepo.findByIDResult != nil {
 		origins = receivedPOSSale(salesOrderRepo.findByIDResult.ID, "pos-order-1")
 	}
-	uc := appoms.NewReceivePOSSalesOrderUseCase(db, salesOrderRepo, origins, &stubSalesOrderLineItemRepo{}, &stubSalesOrderLineItemStockMovementRepo{}, paymentRepo, &stubSKURepo{}, &stubRecordMovement{}, &eventrecordtest.Outbox{})
+	uc := appoms.NewReceivePOSSalesOrderUseCase(db, salesOrderRepo, origins, &stubSalesOrderLineItemRepo{}, &stubSalesOrderLineItemStockMovementRepo{}, paymentRepo, &stubSKURepo{}, &stubRecordMovement{}, &eventrecordtest.Outbox{}, noVATCodes())
 	return paymentsFixture{salesOrderRepo: salesOrderRepo, paymentRepo: paymentRepo, uc: uc}
 }
 

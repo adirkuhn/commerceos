@@ -25,9 +25,11 @@ import (
 	appnewsletter "github.com/adirkuhn/commerceos/application/newsletter"
 	appoms "github.com/adirkuhn/commerceos/application/oms"
 	apppms "github.com/adirkuhn/commerceos/application/pms"
+	apposting "github.com/adirkuhn/commerceos/application/posting"
 	appreports "github.com/adirkuhn/commerceos/application/reports"
 	appshipping "github.com/adirkuhn/commerceos/application/shipping"
 	appstorefront "github.com/adirkuhn/commerceos/application/storefront"
+	apptax "github.com/adirkuhn/commerceos/application/tax"
 	apptheme "github.com/adirkuhn/commerceos/application/theme"
 	apikeysDomain "github.com/adirkuhn/commerceos/domain/apikeys"
 	"github.com/adirkuhn/commerceos/domain/messaging"
@@ -248,7 +250,8 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret, publicBaseURL, stor
 
 	stockLevel := appinventory.NewGetSKUStockLevelUseCase(db, stockMovementRepo, batchRepo, settingsRepo)
 	recordMovement := appinventory.NewAllocateSaleStockUseCase(db, stockMovementRepo, batchRepo, outboxRepo)
-	createSalesOrder := appoms.NewCreateSalesOrderUseCase(db, salesRepo, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), lineItemRepo, stockMovementLinkRepo, skuRepo, recordMovement, outboxRepo).
+	createSalesOrder := appoms.NewCreateSalesOrderUseCase(db, salesRepo, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), lineItemRepo, stockMovementLinkRepo, skuRepo, recordMovement, outboxRepo,
+		apptax.NewSalesLineCodes(repositories.NewVATCodeRepo(db), repositories.NewExternalTaxClassLinkRepo(db), apposting.NewOrderProblems(repositories.NewPostingRepo(db), repositories.NewOutboxRepository(db), nil))).
 		WithNumbers(repositories.NewSalesOrderNumberRepo(db))
 	createCustomer := appcustomers.NewCreateCustomerUseCase(db, customerRepo, outboxRepo)
 	generatePaymentLink := appstorefront.NewGeneratePaymentLinkUseCase(

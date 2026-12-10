@@ -44,6 +44,8 @@ export function sourcePath(type: PostingSourceType, id: string, parentId?: strin
     case 'fixed_asset': return `/assets/${enc(id)}`
     case 'asset_disposal': return `/assets/${enc(id)}`
     case 'asset_depreciation': return parentId ? `/assets/${enc(parentId)}` : null
+    // Never posted: listed only when one of its lines has no VAT code.
+    case 'sales_order': return `/sales-orders/${enc(id)}`
   }
   return null
 }

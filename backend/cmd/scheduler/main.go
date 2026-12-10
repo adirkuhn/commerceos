@@ -11,6 +11,7 @@ import (
 	incomingreadapp "github.com/adirkuhn/commerceos/application/incomingread"
 	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
 	orderrulesapp "github.com/adirkuhn/commerceos/application/orderrules"
+	apposting "github.com/adirkuhn/commerceos/application/posting"
 	suppliersapp "github.com/adirkuhn/commerceos/application/suppliers"
 	"github.com/adirkuhn/commerceos/infrastructure/assistanttools"
 	"github.com/adirkuhn/commerceos/infrastructure/bankfeeds"
@@ -538,10 +539,11 @@ func main() {
 		defer sub.Unsubscribe()
 	}
 
+	lineVATCodes := taxapp.NewSalesLineCodes(repositories.NewVATCodeRepo(db), repositories.NewExternalTaxClassLinkRepo(db), apposting.NewOrderProblems(repositories.NewPostingRepo(db), repositories.NewOutboxRepository(db), nil))
 	ordersImportUC := channelsapp.NewImportWooOrdersUseCase(
 		db, connRepo, wooFactory, cfg.IntegrationsEncryptionSecret,
 		salesOrderRepo, orderOrigins, salesOrderLineItemRepo, salesOrderLinkRepo, skuRepo, customerRepo,
-		allocateStockUC, updateSalesOrderUC, repositories.NewOutboxRepository(db),
+		allocateStockUC, updateSalesOrderUC, repositories.NewOutboxRepository(db), lineVATCodes,
 	)
 	customersImportUC := channelsapp.NewImportWooCustomersUseCase(db, connRepo, wooFactory, cfg.IntegrationsEncryptionSecret, customerRepo, repositories.NewOutboxRepository(db))
 	runManualWooImportUC := channelsapp.NewRunManualWooImportUseCase(importUC, customersImportUC, ordersImportUC)
@@ -626,7 +628,7 @@ func main() {
 		BolOrdersImport: channelsapp.NewImportBolOrdersUseCase(
 			db, connRepo, bolinfra.NewClientFactory(), cfg.IntegrationsEncryptionSecret,
 			salesOrderRepo, orderOrigins, salesOrderLineItemRepo, salesOrderLinkRepo, skuRepo,
-			allocateStockUC, updateSalesOrderUC, repositories.NewOutboxRepository(db),
+			allocateStockUC, updateSalesOrderUC, repositories.NewOutboxRepository(db), lineVATCodes,
 		),
 		BolExport: channelsapp.NewRunScheduledBolExportUseCase(db, productRepo, salesChannelRepo, salesChannelOverrideRepo, pushBolUC),
 		StockReconcile: channelsapp.NewReconcileWooStockUseCase(

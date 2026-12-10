@@ -97,7 +97,7 @@ func (r *ExternalTaxClassLinkRepo) List(ctx context.Context) ([]taxDomain.Extern
 		return nil, err
 	}
 	var rows []externalTaxClassLinkModel
-	if err := tx.Order("provider asc, external_slug asc").Find(&rows).Error; err != nil {
+	if err := ownTenant(ctx, tx).Order("provider asc, external_slug asc").Find(&rows).Error; err != nil {
 		return nil, fmt.Errorf("externalTaxClassLinkRepo.List: %w", err)
 	}
 	links := make([]taxDomain.ExternalTaxClassLink, len(rows))

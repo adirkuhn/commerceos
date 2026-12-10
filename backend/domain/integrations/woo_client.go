@@ -248,6 +248,9 @@ type WooOrderLineItem struct {
 	SubtotalTax string
 	Total       string
 	TotalTax    string
+	// TaxClass is the line's Woo tax class slug; "" is the standard class
+	// (which the store's rate table calls "standard").
+	TaxClass string
 	// MetaData carries this line item's order-item meta, narrowly for
 	// reading the commerceos-woo plugin's commerceos_expiry_date snapshot
 	// (see the plugin's class-commerceos-orders.php) -- not a general

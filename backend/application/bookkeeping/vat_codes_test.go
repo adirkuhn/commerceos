@@ -23,9 +23,18 @@ import (
 var errBoom = errors.New("boom")
 
 type stubVATRepo struct {
-	codes   []vat.Code
-	created []vat.Code
-	err     error
+	codes           []vat.Code
+	created         []vat.Code
+	defaultsSet     []string
+	err             error
+}
+
+func (s *stubVATRepo) SetDefault(_ context.Context, id string) error {
+	s.defaultsSet = append(s.defaultsSet, id)
+	for i := range s.codes {
+		s.codes[i].IsDefault = id != "" && s.codes[i].ID == id
+	}
+	return nil
 }
 
 func (s *stubVATRepo) List(context.Context) ([]vat.Code, error) { return s.codes, s.err }

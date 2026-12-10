@@ -8,10 +8,12 @@ import (
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	invapp "github.com/adirkuhn/commerceos/application/inventory"
+	apptax "github.com/adirkuhn/commerceos/application/tax"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	invDomain "github.com/adirkuhn/commerceos/domain/inventory"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
+	"github.com/adirkuhn/commerceos/domain/vat"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 	"gorm.io/gorm"
 )
@@ -130,10 +132,17 @@ type ReceivePOSSalesOrderUseCase struct {
 	paymentRepo    omsDomain.SalesOrderPaymentRepository
 	skuRepo        skuLookupRepo
 	recordMovement recordSaleMovementUC
+	vatCodes       lineVATCodes
 }
 
-func NewReceivePOSSalesOrderUseCase(db *gorm.DB, salesOrderRepo omsDomain.SalesOrderRepository, origins posOrigins, lineItemRepo omsDomain.SalesOrderLineItemRepository, linkRepo omsDomain.SalesOrderLineItemStockMovementRepository, paymentRepo omsDomain.SalesOrderPaymentRepository, skuRepo skuLookupRepo, recordMovement recordSaleMovementUC, outbox eventrecord.Enqueuer) *ReceivePOSSalesOrderUseCase {
-	return &ReceivePOSSalesOrderUseCase{outbox: outbox, db: db, salesOrderRepo: salesOrderRepo, origins: origins, lineItemRepo: lineItemRepo, linkRepo: linkRepo, paymentRepo: paymentRepo, skuRepo: skuRepo, recordMovement: recordMovement}
+// lineVATCodes is application/tax.SalesLineCodes: the VAT codes of a
+// received order's lines, read once per order.
+type lineVATCodes interface {
+	ForOrder(ctx context.Context, provider string) (*apptax.OrderCodes, error)
+}
+
+func NewReceivePOSSalesOrderUseCase(db *gorm.DB, salesOrderRepo omsDomain.SalesOrderRepository, origins posOrigins, lineItemRepo omsDomain.SalesOrderLineItemRepository, linkRepo omsDomain.SalesOrderLineItemStockMovementRepository, paymentRepo omsDomain.SalesOrderPaymentRepository, skuRepo skuLookupRepo, recordMovement recordSaleMovementUC, outbox eventrecord.Enqueuer, vatCodes lineVATCodes) *ReceivePOSSalesOrderUseCase {
+	return &ReceivePOSSalesOrderUseCase{outbox: outbox, db: db, salesOrderRepo: salesOrderRepo, origins: origins, lineItemRepo: lineItemRepo, linkRepo: linkRepo, paymentRepo: paymentRepo, skuRepo: skuRepo, recordMovement: recordMovement, vatCodes: vatCodes}
 }
 
 func (uc *ReceivePOSSalesOrderUseCase) Execute(ctx context.Context, in ReceivePOSSalesOrderInput) (*omsDomain.SalesOrder, error) {
@@ -203,6 +212,11 @@ func (uc *ReceivePOSSalesOrderUseCase) Execute(ctx context.Context, in ReceivePO
 				return err
 			}
 		}
+		// The POS links no tax classes.
+		vatCodes, err := uc.vatCodes.ForOrder(ctx, "")
+		if err != nil {
+			return err
+		}
 		for _, li := range in.LineItems {
 			var lineItem omsDomain.SalesOrderLineItem
 			var sku *pmsDomain.SKU
@@ -233,10 +247,16 @@ func (uc *ReceivePOSSalesOrderUseCase) Execute(ctx context.Context, in ReceivePO
 					TotalTaxMinorUnits: li.TotalTaxMinorUnits, TotalIncludesTax: true, VATCodeID: sku.VATCodeID, CreatedAt: now,
 				}
 			}
+			// The rate the POS charged on the line decides its code.
+			lineItem.VATCodeID = vatCodes.Pick(vat.SoldLine{Net: lineItem.TotalExclTax(), Tax: lineItem.TotalTaxMinorUnits,
+				Quantity: lineItem.Quantity, TaxKnown: true, ProductCodeID: lineItem.VATCodeID})
 			if err := uc.lineItemRepo.Create(ctx, &lineItem); err != nil {
 				return err
 			}
 			soldLines = append(soldLines, newSoldLine(lineItem, sku))
+		}
+		if err := vatCodes.Done(ctx, newOrder.ID); err != nil {
+			return err
 		}
 		order = &newOrder
 		return recordSalesOrderCreated(ctx, uc.outbox, newOrder, omsDomain.SalesOrderSourcePOS, len(soldLines))

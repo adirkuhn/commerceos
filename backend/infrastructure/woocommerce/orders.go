@@ -134,7 +134,7 @@ func toWooOrder(o wc.Order) integrationsDomain.WooOrder {
 		lineItems[i] = integrationsDomain.WooOrderLineItem{
 			ProductID: li.ProductID, VariationID: li.VariationID, SKU: li.Sku, Name: li.Name, Quantity: int64(li.Quantity),
 			Price:    strconv.FormatFloat(li.Price, 'f', -1, 64),
-			Subtotal: li.Subtotal, SubtotalTax: li.SubtotalTax, Total: li.Total, TotalTax: li.TotalTax,
+			Subtotal: li.Subtotal, SubtotalTax: li.SubtotalTax, Total: li.Total, TotalTax: li.TotalTax, TaxClass: li.TaxClass,
 			MetaData: toWooOrderLineItemMetaData(li.MetaData),
 		}
 	}

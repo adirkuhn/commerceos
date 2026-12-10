@@ -832,6 +832,7 @@
   "OSS_RETURN_NOT_OVER": "Uma declaração OSS pode ser enviada quando o trimestre terminar.",
   "OSS_RETURN_ALREADY_FILED": "A declaração OSS deste trimestre já foi enviada.",
   "OSS_INVALID_QUARTER": "Um trimestre OSS começa em 1º de janeiro, abril, julho ou outubro.",
+  "VAT_CODE_NONE_FOR_SALES_LINE": "Uma linha do pedido cobrou uma alíquota de IVA que nenhum dos seus códigos de IVA de venda ativos tem, então ficou sem código de IVA. Adicione ou ative um código de IVA com essa alíquota em Configurações → Contabilidade e tente de novo.",
   "VAT_CODE_NOT_FOUND": "Código de IVA não encontrado.",
   "VAT_CODE_REVENUE_ACCOUNT": "Escolha uma das suas contas de receita para este código de IVA.",
   "VAT_CODE_REVENUE_NOT_SALES": "Só um código de IVA de vendas lança receita numa conta de receita.",
