@@ -15,10 +15,11 @@ import (
 )
 
 type shippingPreferencesModel struct {
-	TenantID            string  `gorm:"primaryKey;type:uuid"`
-	DefaultConnectionID *string `gorm:"type:uuid"`
-	SenderAddress       []byte  `gorm:"type:jsonb"`
-	ReturnAddress       []byte  `gorm:"type:jsonb"`
+	TenantID            string    `gorm:"primaryKey;type:uuid"`
+	DefaultConnectionID *string   `gorm:"type:uuid"`
+	SenderAddress       []byte    `gorm:"type:jsonb"`
+	ReturnAddress       []byte    `gorm:"type:jsonb"`
+	DisabledProviders   textArray `gorm:"column:disabled_providers;type:text[]"`
 	UpdatedAt           time.Time
 }
 
@@ -94,7 +95,8 @@ func (r *ShippingPreferencesRepo) Get(ctx context.Context) (*shippingDomain.Ship
 		return nil, fmt.Errorf("shippingPreferencesRepo.Get: return address: %w", err)
 	}
 	return &shippingDomain.ShippingPreferences{
-		TenantID: m.TenantID, DefaultConnectionID: m.DefaultConnectionID, SenderAddress: sender, ReturnAddress: ret, UpdatedAt: m.UpdatedAt,
+		TenantID: m.TenantID, DefaultConnectionID: m.DefaultConnectionID, SenderAddress: sender, ReturnAddress: ret,
+		DisabledProviders: []string(nonNil(m.DisabledProviders)), UpdatedAt: m.UpdatedAt,
 	}, nil
 }
 
@@ -111,10 +113,10 @@ func (r *ShippingPreferencesRepo) Upsert(ctx context.Context, p *shippingDomain.
 	if err != nil {
 		return fmt.Errorf("shippingPreferencesRepo.Upsert: return address: %w", err)
 	}
-	m := shippingPreferencesModel{TenantID: p.TenantID, DefaultConnectionID: p.DefaultConnectionID, SenderAddress: sender, ReturnAddress: ret, UpdatedAt: p.UpdatedAt}
+	m := shippingPreferencesModel{TenantID: p.TenantID, DefaultConnectionID: p.DefaultConnectionID, SenderAddress: sender, ReturnAddress: ret, DisabledProviders: nonNil(p.DisabledProviders), UpdatedAt: p.UpdatedAt}
 	err = tx.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "tenant_id"}},
-		DoUpdates: clause.AssignmentColumns([]string{"default_connection_id", "sender_address", "return_address", "updated_at"}),
+		DoUpdates: clause.AssignmentColumns([]string{"default_connection_id", "sender_address", "return_address", "disabled_providers", "updated_at"}),
 	}).Create(&m).Error
 	if err != nil {
 		return fmt.Errorf("shippingPreferencesRepo.Upsert: %w", err)
