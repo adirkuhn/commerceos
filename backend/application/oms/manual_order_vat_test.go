@@ -104,7 +104,7 @@ func TestEditSalesOrder_newLinesAreCodedTheSameWay(t *testing.T) {
 	))
 
 	require.NoError(t, err)
-	require.Len(t, f.lines.created, 3)
+	require.Len(t, f.lines.created, 6, "three goods, shipping at each of their codes")
 	require.NotNil(t, f.lines.created[0].VATCodeID)
 	assert.Equal(t, "sales-high", *f.lines.created[0].VATCodeID)
 	assert.Equal(t, "sales-zero", *f.lines.created[1].VATCodeID)

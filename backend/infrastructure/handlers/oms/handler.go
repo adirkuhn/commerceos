@@ -145,6 +145,7 @@ type Handler struct {
 	packedOrders        listPackedOrdersUC
 
 	origins salesOrderOriginLister
+	charges salesOrderChargeLister
 	drafts  orderDraftsUC
 	// documents prints and sends order confirmations.
 	documents orderDocumentsUC
@@ -347,6 +348,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 		appoms.NewListSalesOrderLineChangesUseCase(db, appoms.LineChangeSources{Packing: packScanRepo, Picking: pickScanRepo},
 			lineItemRepo, skuRepo, variantRepo, productRepo),
 	).WithOrigins(appintegrations.NewListSalesOrderOriginsUseCase(db, repositories.NewSalesOrderOriginRepo(db))).
+		WithCharges(appoms.NewListSalesOrderChargeTotalsUseCase(db, lineItemRepo)).
 		WithPackedOrders(appoms.NewListPackedOrdersUseCase(db, salesOrderRepo, repositories.NewTenantSettingsRepo(db),
 			packedLabelsFromShipping{appshipping.NewOrderLabelsUseCase(db, repositories.NewShipmentRepo(db))})).WithEditSalesOrder(appoms.NewEditSalesOrderUseCase(db, salesOrderRepo, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), lineItemRepo, linkRepo, skuRepo, allocateStock, recordMovement,
 		pickingSessionRepo, packingSessionRepo, outboxRepo, NewSalesLineCodes(db))).WithDrafts(appoms.NewOrderDraftsUseCase(db, repositories.NewOrderDraftRepo(db))).

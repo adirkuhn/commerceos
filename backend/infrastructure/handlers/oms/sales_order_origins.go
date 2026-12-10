@@ -27,11 +27,16 @@ func (h *Handler) WithOrigins(origins salesOrderOriginLister) *Handler {
 	return h
 }
 
-// genSalesOrders maps orders to the API shape with their origins; false
+// genSalesOrders maps orders to the API shape with their origins and
+// charge totals; false
 // when the error response was already written.
 func (h *Handler) genSalesOrders(c *gin.Context, orders ...omsDomain.SalesOrder) ([]genoms.SalesOrder, bool) {
 	if h.origins == nil {
 		_ = mapError(c, errOriginsNotWired)
+		return nil, false
+	}
+	if h.charges == nil {
+		_ = mapError(c, errChargesNotWired)
 		return nil, false
 	}
 	ids := make([]string, len(orders))
@@ -42,9 +47,13 @@ func (h *Handler) genSalesOrders(c *gin.Context, orders ...omsDomain.SalesOrder)
 	if err := mapError(c, err); err != nil {
 		return nil, false
 	}
+	charges, err := h.charges.Execute(c.Request.Context(), ids)
+	if err := mapError(c, err); err != nil {
+		return nil, false
+	}
 	out := make([]genoms.SalesOrder, len(orders))
 	for i, o := range orders {
-		out[i] = toGenSalesOrder(o, origins[o.ID])
+		out[i] = toGenSalesOrder(o, origins[o.ID], charges[o.ID])
 	}
 	return out, true
 }

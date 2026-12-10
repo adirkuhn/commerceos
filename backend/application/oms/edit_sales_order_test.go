@@ -63,8 +63,11 @@ func TestEditSalesOrder_replacesLinesAndTotalsOfAPendingOrder(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "so-1", f.lines.gotDeleteSalesOrderID)
-	require.Len(t, f.lines.created, 1)
+	require.Len(t, f.lines.created, 2)
 	assert.Equal(t, int64(420), f.lines.created[0].TotalTaxMinorUnits)
+	assert.Equal(t, omsDomain.LineKindShipping, f.lines.created[1].Kind, "shipping is a line of its own")
+	assert.Equal(t, int64(799), f.lines.created[1].TotalMinorUnits)
+	require.Len(t, res.ChargeLines, 1)
 	assert.True(t, f.lines.created[0].TotalIncludesTax)
 	assert.Equal(t, int64(489), f.orders.gotUpdateFields["tax_total_minor_units"])
 	assert.Equal(t, int64(5882), f.orders.gotUpdateFields["total_minor_units"])

@@ -518,6 +518,7 @@
   "QUOTE_FREE_LINE_DESCRIPTION": "Een vrije regel heeft een omschrijving nodig.",
   "QUOTE_FREE_LINE_VAT": "Kies de btw voor elke vrije regel.",
   "SALES_ORDER_FREE_LINE_NAME": "Een vrije regel heeft een omschrijving nodig.",
+  "SALES_ORDER_CHARGE_KIND": "Een kostenregel op een order is verzending of een toeslag.",
   "SALES_ORDER_LINE_NEEDS_SKU": "Elke regel heeft een product nodig, of moet een vrije regel zijn.",
   "QUOTE_ALREADY_FINAL": "Deze offerte is al definitief.",
   "QUOTE_EMPTY": "Voeg een regel toe voordat je de offerte definitief maakt.",

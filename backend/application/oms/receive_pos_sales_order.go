@@ -198,6 +198,58 @@ func (uc *ReceivePOSSalesOrderUseCase) Execute(ctx context.Context, in ReceivePO
 			// SalesOrder.Fulfilled's doc.
 			Fulfilled: status == omsDomain.SalesOrderStatusCompleted,
 		}
+		// The POS links no tax classes.
+		vatCodes, err := uc.vatCodes.ForOrder(ctx, "")
+		if err != nil {
+			return err
+		}
+		var lines []omsDomain.SalesOrderLineItem
+		var skus []*pmsDomain.SKU
+		for _, li := range in.LineItems {
+			var lineItem omsDomain.SalesOrderLineItem
+			var sku *pmsDomain.SKU
+			if li.SKUID == nil || *li.SKUID == "" {
+				// Adhoc item -- no catalog SKU to look up, so Name is the
+				// only identifying data this line carries at all.
+				if li.Name == "" {
+					return omsDomain.ErrAdhocLineItemRequiresName
+				}
+				lineItem = omsDomain.SalesOrderLineItem{
+					TenantID: tenant.IDFromContext(ctx), SKUID: nil,
+					Name: li.Name, SKUCode: li.SKUCode, Quantity: li.Quantity, WeightGrams: li.WeightGrams,
+					PriceMinorUnits: li.PriceMinorUnits, SubtotalMinorUnits: li.SubtotalMinorUnits,
+					SubtotalTaxMinorUnits: li.SubtotalTaxMinorUnits, TotalMinorUnits: li.TotalMinorUnits,
+					TotalTaxMinorUnits: li.TotalTaxMinorUnits, TotalIncludesTax: true, CreatedAt: now,
+				}
+			} else {
+				sku, err = uc.skuRepo.FindByID(ctx, *li.SKUID)
+				if err != nil {
+					return fmt.Errorf("receivePOSSalesOrder: line item sku %s: %w", *li.SKUID, err)
+				}
+				skuID := *li.SKUID
+				lineItem = omsDomain.SalesOrderLineItem{
+					TenantID: tenant.IDFromContext(ctx), SKUID: &skuID,
+					Name: li.Name, SKUCode: sku.SKUCode, Barcode: sku.Barcode, Quantity: li.Quantity, WeightGrams: li.WeightGrams,
+					PriceMinorUnits: li.PriceMinorUnits, SubtotalMinorUnits: li.SubtotalMinorUnits,
+					SubtotalTaxMinorUnits: li.SubtotalTaxMinorUnits, TotalMinorUnits: li.TotalMinorUnits,
+					TotalTaxMinorUnits: li.TotalTaxMinorUnits, TotalIncludesTax: true, VATCodeID: sku.VATCodeID, CreatedAt: now,
+				}
+			}
+			// The rate the POS charged on the line decides its code.
+			lineItem.VATCodeID = vatCodes.Pick(vat.SoldLine{Net: lineItem.TotalExclTax(), Tax: lineItem.TotalTaxMinorUnits,
+				Quantity: lineItem.Quantity, TaxKnown: true, ProductCodeID: lineItem.VATCodeID})
+			lineItem.Kind = omsDomain.LineKindProduct
+			lines = append(lines, lineItem)
+			skus = append(skus, sku)
+		}
+		// A discount given at the till comes off the lines; shipping takes
+		// the VAT of the goods. Amounts include VAT, as the POS's lines do.
+		spreadOrderDiscount(vatCodes, lines, in.DiscountTotalMinorUnits)
+		charges := chargeLineItems(vatCodes, newOrder.TenantID, lines, legacyCharges(in.ShippingTotalMinorUnits, "", "", 0, true), now)
+		if vatCodes.Uses() && (len(charges) > 0 || in.DiscountTotalMinorUnits > 0) {
+			newOrder.TaxTotalMinorUnits = linesTax(lines, charges)
+		}
+
 		if err := uc.salesOrderRepo.Create(ctx, &newOrder); err != nil {
 			return err
 		}
@@ -212,48 +264,15 @@ func (uc *ReceivePOSSalesOrderUseCase) Execute(ctx context.Context, in ReceivePO
 				return err
 			}
 		}
-		// The POS links no tax classes.
-		vatCodes, err := uc.vatCodes.ForOrder(ctx, "")
+		created, err := createLines(ctx, uc.lineItemRepo, newOrder.ID, lines)
 		if err != nil {
 			return err
 		}
-		for _, li := range in.LineItems {
-			var lineItem omsDomain.SalesOrderLineItem
-			var sku *pmsDomain.SKU
-			if li.SKUID == nil || *li.SKUID == "" {
-				// Adhoc item -- no catalog SKU to look up, so Name is the
-				// only identifying data this line carries at all.
-				if li.Name == "" {
-					return omsDomain.ErrAdhocLineItemRequiresName
-				}
-				lineItem = omsDomain.SalesOrderLineItem{
-					TenantID: tenant.IDFromContext(ctx), SalesOrderID: newOrder.ID, SKUID: nil,
-					Name: li.Name, SKUCode: li.SKUCode, Quantity: li.Quantity, WeightGrams: li.WeightGrams,
-					PriceMinorUnits: li.PriceMinorUnits, SubtotalMinorUnits: li.SubtotalMinorUnits,
-					SubtotalTaxMinorUnits: li.SubtotalTaxMinorUnits, TotalMinorUnits: li.TotalMinorUnits,
-					TotalTaxMinorUnits: li.TotalTaxMinorUnits, TotalIncludesTax: true, CreatedAt: now,
-				}
-			} else {
-				sku, err = uc.skuRepo.FindByID(ctx, *li.SKUID)
-				if err != nil {
-					return fmt.Errorf("receivePOSSalesOrder: line item sku %s: %w", *li.SKUID, err)
-				}
-				skuID := *li.SKUID
-				lineItem = omsDomain.SalesOrderLineItem{
-					TenantID: tenant.IDFromContext(ctx), SalesOrderID: newOrder.ID, SKUID: &skuID,
-					Name: li.Name, SKUCode: sku.SKUCode, Barcode: sku.Barcode, Quantity: li.Quantity, WeightGrams: li.WeightGrams,
-					PriceMinorUnits: li.PriceMinorUnits, SubtotalMinorUnits: li.SubtotalMinorUnits,
-					SubtotalTaxMinorUnits: li.SubtotalTaxMinorUnits, TotalMinorUnits: li.TotalMinorUnits,
-					TotalTaxMinorUnits: li.TotalTaxMinorUnits, TotalIncludesTax: true, VATCodeID: sku.VATCodeID, CreatedAt: now,
-				}
-			}
-			// The rate the POS charged on the line decides its code.
-			lineItem.VATCodeID = vatCodes.Pick(vat.SoldLine{Net: lineItem.TotalExclTax(), Tax: lineItem.TotalTaxMinorUnits,
-				Quantity: lineItem.Quantity, TaxKnown: true, ProductCodeID: lineItem.VATCodeID})
-			if err := uc.lineItemRepo.Create(ctx, &lineItem); err != nil {
-				return err
-			}
-			soldLines = append(soldLines, newSoldLine(lineItem, sku))
+		for i, lineItem := range created {
+			soldLines = append(soldLines, newSoldLine(lineItem, skus[i]))
+		}
+		if _, err := createLines(ctx, uc.lineItemRepo, newOrder.ID, charges); err != nil {
+			return err
 		}
 		if err := vatCodes.Done(ctx, newOrder.ID); err != nil {
 			return err

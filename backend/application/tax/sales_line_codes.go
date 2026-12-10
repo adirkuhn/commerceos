@@ -89,6 +89,54 @@ func (o *OrderCodes) Pick(l vat.SoldLine) *string {
 	return &id
 }
 
+// Uses says whether the shop keeps VAT codes (has an active sales code).
+func (o *OrderCodes) Uses() bool { return o.codes.Uses() }
+
+// Rate is the rate of the shop's code id; ok is false when it has no such
+// code.
+func (o *OrderCodes) Rate(id *string) (int, bool) {
+	if id == nil {
+		return 0, false
+	}
+	return o.codes.Rate(*id)
+}
+
+// FollowGoods prices a charge that has no rate of its own (shipping, a
+// fee) at the VAT of goods: split over their codes in proportion to their
+// net (vat.FollowGoods), each share priced at its code's rate, VAT
+// included in amount or on top of it as inclusive says. A share whose
+// goods have no code takes the shop's default (a missing code when it has
+// none, which Done reports).
+func (o *OrderCodes) FollowGoods(goods []omsDomain.SalesOrderLineItem, amount int64, inclusive bool) []PricedShare {
+	nets := make([]vat.GoodsNet, 0, len(goods))
+	for _, g := range goods {
+		n := vat.GoodsNet{Net: g.TotalExclTax()}
+		if g.VATCodeID != nil {
+			n.CodeID = *g.VATCodeID
+		}
+		nets = append(nets, n)
+	}
+	var out []PricedShare
+	for _, share := range vat.FollowGoods(nets, amount) {
+		var code *string
+		if share.CodeID != "" {
+			id := share.CodeID
+			code = &id
+		}
+		// Charging nothing known: the goods' code, else the default.
+		code = o.Pick(vat.SoldLine{ProductCodeID: code})
+		rate, _ := o.Rate(code)
+		out = append(out, PricedShare{VATCodeID: code, Amounts: omsDomain.PriceCharge(share.Amount, int64(rate), inclusive)})
+	}
+	return out
+}
+
+// PricedShare is a part of a charge at one VAT code.
+type PricedShare struct {
+	VATCodeID *string
+	Amounts   omsDomain.LineAmounts
+}
+
 // Done records a posting problem for the order when a line got no code.
 // A shop without any sales code keeps no VAT codes: nothing to report.
 func (o *OrderCodes) Done(ctx context.Context, orderID string) error {
@@ -105,12 +153,12 @@ func (o *OrderCodes) Done(ctx context.Context, orderID string) error {
 // OrderLines reads and patches an order's lines
 // (oms.SalesOrderLineItemRepository).
 type OrderLines interface {
-	ListBySalesOrder(ctx context.Context, salesOrderID string) ([]omsDomain.SalesOrderLineItem, error)
+	ListAllBySalesOrder(ctx context.Context, salesOrderID string) ([]omsDomain.SalesOrderLineItem, error)
 	Update(ctx context.Context, id string, fields map[string]any) error
 }
 
 // FillOrderVATCodes is trying an order's VAT code problem again: its lines
-// without a code get one from the rate they charged (or, charging
+// (goods and charges) without a code get one from the rate they charged (or, charging
 // nothing, the default) -- after the shop added the code it lacked. The
 // channel's tax class and the product's code are not at hand any more.
 type FillOrderVATCodes struct {
@@ -136,7 +184,7 @@ func (f *FillOrderVATCodes) FillMissing(ctx context.Context, orderID string) (in
 	if err != nil {
 		return 0, fmt.Errorf("fillOrderVATCodes: %w", err)
 	}
-	lines, err := f.lines.ListBySalesOrder(ctx, orderID)
+	lines, err := f.lines.ListAllBySalesOrder(ctx, orderID)
 	if err != nil {
 		return 0, fmt.Errorf("fillOrderVATCodes: %w", err)
 	}

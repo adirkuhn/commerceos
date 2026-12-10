@@ -14,6 +14,8 @@ var (
 	ErrFreeLineNeedsName = errs.New("SALES_ORDER_FREE_LINE_NAME", "a free line needs a description")
 	// ErrLineNeedsSKU: a line that is not a free line sells a product.
 	ErrLineNeedsSKU = errs.New("SALES_ORDER_LINE_NEEDS_SKU", "a line needs a product, or must be a free line")
+	// ErrChargeKind: an order's charge is shipping or a fee.
+	ErrChargeKind = errs.New("SALES_ORDER_CHARGE_KIND", "a charge is shipping or a fee")
 	// ErrAdhocLineItemRequiresName guards ReceivePOSSalesOrderUseCase's
 	// adhoc-item path (a line with no SKUID) -- with no SKU to look a name
 	// up from, Name is the only identifying data a line item like that

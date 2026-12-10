@@ -513,7 +513,7 @@ func newTestRouterWithPicking(
 		addLineItem, startPicking, getPicking, touchPicking, resetPicking, scan, substitute, refund, resolve, deleteScan, pause, complete, bulk,
 		&stubListSalesOrderActivities{},
 		&stubStartOrResumePacking{}, &stubGetPackingSession{}, &stubTouchPackingSession{}, &stubResetPackingSession{},
-		&stubScanPackItem{}, &stubDeletePackScan{}, &stubCompletePacking{}, &stubBuildPickList{}, &stubListPackingQueue{}, &stubMarkOrderPicked{}, &stubResolvePickScanCode{}, omshandler.SessionLockUseCases{}, &stubListPackingQueue{}, &stubListSalesOrderLineChanges{}).WithOrigins(testOrigins).WithDrafts(testDrafts).WithDocuments(testDocs).WithLayout(testLayout).WithSender(testSender)
+		&stubScanPackItem{}, &stubDeletePackScan{}, &stubCompletePacking{}, &stubBuildPickList{}, &stubListPackingQueue{}, &stubMarkOrderPicked{}, &stubResolvePickScanCode{}, omshandler.SessionLockUseCases{}, &stubListPackingQueue{}, &stubListSalesOrderLineChanges{}).WithOrigins(testOrigins).WithCharges(testCharges).WithDrafts(testDrafts).WithDocuments(testDocs).WithLayout(testLayout).WithSender(testSender)
 	r := gin.New()
 	genoms.RegisterHandlers(r.Group("/api/v1"), h)
 	return r
@@ -523,6 +523,10 @@ func newTestRouterWithPicking(
 // a test sets byOrder (and resets it) to check the mapping.
 var testOrigins = &stubOriginLister{}
 
+// testCharges is what newTestRouter's handler reads order charge totals
+// from; a test sets totals and clears them after.
+var testCharges = &stubChargeLister{}
+
 func newTestRouterWithPacking(packStubs packingStubs) *gin.Engine {
 	h := omshandler.NewHandler(&stubListSalesOrders{}, &stubGetSalesOrder{}, &stubCreateSalesOrder{}, &stubUpdateSalesOrder{},
 		&stubDeleteSalesOrder{}, &stubLinkLineItemSKU{}, &stubRetryStockDecrement{}, &stubForceAcceptStock{},
@@ -530,7 +534,7 @@ func newTestRouterWithPacking(packStubs packingStubs) *gin.Engine {
 		&stubScanPickItem{}, packStubs.substitute, packStubs.refund,
 		&stubResolvePickScanCode{}, &stubDeletePickScan{}, &stubPausePicking{}, &stubCompletePicking{}, &stubBulkUpdateSalesOrderStatus{},
 		&stubListSalesOrderActivities{},
-		packStubs.start, packStubs.get, packStubs.touch, packStubs.reset, packStubs.scan, packStubs.deleteScan, packStubs.complete, &stubBuildPickList{}, &stubListPackingQueue{}, &stubMarkOrderPicked{}, packStubs.resolve, omshandler.SessionLockUseCases{}, &stubListPackingQueue{}, &stubListSalesOrderLineChanges{}).WithOrigins(&stubOriginLister{})
+		packStubs.start, packStubs.get, packStubs.touch, packStubs.reset, packStubs.scan, packStubs.deleteScan, packStubs.complete, &stubBuildPickList{}, &stubListPackingQueue{}, &stubMarkOrderPicked{}, packStubs.resolve, omshandler.SessionLockUseCases{}, &stubListPackingQueue{}, &stubListSalesOrderLineChanges{}).WithOrigins(&stubOriginLister{}).WithCharges(&stubChargeLister{})
 	r := gin.New()
 	genoms.RegisterHandlers(r.Group("/api/v1"), h)
 	return r
@@ -667,9 +671,11 @@ func TestCreateSalesOrder_success(t *testing.T) {
 }
 
 func TestCreateSalesOrder_passesShippingAndFeeThrough(t *testing.T) {
-	create := &stubCreateSalesOrder{out: &appoms.CreateSalesOrderResult{SalesOrder: omsDomain.SalesOrder{
-		ID: "so-1", FeeLabel: "Pallet", FeeTotalMinorUnits: 2500, ShippingTotalMinorUnits: 695,
-	}}}
+	vat := "vat-high"
+	create := &stubCreateSalesOrder{out: &appoms.CreateSalesOrderResult{SalesOrder: omsDomain.SalesOrder{ID: "so-1"},
+		ChargeLines: []omsDomain.SalesOrderLineItem{{ID: "ch-1", Kind: omsDomain.LineKindFee, Name: "Pallet", TotalMinorUnits: 2500, TotalTaxMinorUnits: 434, TotalIncludesTax: true, VATCodeID: &vat}}}}
+	testCharges.totals = map[string]omsDomain.ChargeTotals{"so-1": {ShippingMinorUnits: 695, FeeLabel: "Pallet", FeeMinorUnits: 2500}}
+	t.Cleanup(func() { testCharges.totals = nil })
 	body := map[string]any{
 		"warehouse_id": "wh-1", "currency_code": "EUR", "occurred_at": "2026-01-01T00:00:00Z",
 		"shipping_total_minor_units": 695, "fee_label": "Pallet", "fee_total_minor_units": 2500,
@@ -681,8 +687,34 @@ func TestCreateSalesOrder_passesShippingAndFeeThrough(t *testing.T) {
 	assert.Equal(t, int64(695), create.gotInput.ShippingTotalMinorUnits)
 	assert.Equal(t, "Pallet", create.gotInput.FeeLabel)
 	assert.Equal(t, int64(2500), create.gotInput.FeeTotalMinorUnits)
-	assert.Contains(t, w.Body.String(), `"fee_label":"Pallet"`)
+	assert.Contains(t, w.Body.String(), `"fee_label":"Pallet"`, "the order's totals come from its charge lines")
 	assert.Contains(t, w.Body.String(), `"fee_total_minor_units":2500`)
+	assert.Contains(t, w.Body.String(), `"shipping_total_minor_units":695`)
+	assert.Contains(t, w.Body.String(), `"charge_lines":[{"id":"ch-1","kind":"fee"`)
+	assert.Contains(t, w.Body.String(), `"total_excl_tax_minor_units":2066`)
+}
+
+func TestCreateSalesOrder_chargeLinesWithTheirOwnVATCode(t *testing.T) {
+	create := &stubCreateSalesOrder{out: &appoms.CreateSalesOrderResult{SalesOrder: omsDomain.SalesOrder{ID: "so-1"}}}
+	body := map[string]any{
+		"warehouse_id": "wh-1", "currency_code": "EUR", "occurred_at": "2026-01-01T00:00:00Z",
+		"charge_lines": []map[string]any{
+			{"kind": "shipping", "name": "PostNL", "total_minor_units": 695, "vat_code_id": "vat-low"},
+			{"kind": "fee", "total_minor_units": 100, "total_includes_tax": false},
+		},
+		"line_items": []map[string]any{{"sku_id": "sku-1", "quantity": 1, "price_minor_units": 500, "total_includes_tax": true}},
+	}
+	w := doRequest(newTestRouter(&stubListSalesOrders{}, &stubGetSalesOrder{}, create, &stubUpdateSalesOrder{}, &stubDeleteSalesOrder{}, &stubLinkLineItemSKU{}, &stubRetryStockDecrement{}, &stubForceAcceptStock{}), "POST", "/api/v1/sales-orders", body)
+
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	require.Len(t, create.gotInput.ChargeLines, 2)
+	shipping, fee := create.gotInput.ChargeLines[0], create.gotInput.ChargeLines[1]
+	assert.Equal(t, omsDomain.LineKindShipping, shipping.Kind)
+	assert.Equal(t, "PostNL", shipping.Name)
+	assert.Equal(t, "vat-low", *shipping.VATCodeID)
+	assert.True(t, shipping.TotalIncludesTax, "priced like the lines when not said")
+	assert.False(t, fee.TotalIncludesTax)
+	assert.Nil(t, fee.VATCodeID, "follows the goods")
 }
 
 func TestCreateSalesOrder_emptyLineItemsIsUnprocessable(t *testing.T) {
@@ -912,7 +944,7 @@ func newTestRouterWithActivities(activities *stubListSalesOrderActivities) *gin.
 		&stubResolvePickScanCode{}, &stubDeletePickScan{}, &stubPausePicking{}, &stubCompletePicking{},
 		&stubBulkUpdateSalesOrderStatus{}, activities,
 		&stubStartOrResumePacking{}, &stubGetPackingSession{}, &stubTouchPackingSession{}, &stubResetPackingSession{},
-		&stubScanPackItem{}, &stubDeletePackScan{}, &stubCompletePacking{}, &stubBuildPickList{}, &stubListPackingQueue{}, &stubMarkOrderPicked{}, &stubResolvePickScanCode{}, omshandler.SessionLockUseCases{}, &stubListPackingQueue{}, &stubListSalesOrderLineChanges{}).WithOrigins(&stubOriginLister{})
+		&stubScanPackItem{}, &stubDeletePackScan{}, &stubCompletePacking{}, &stubBuildPickList{}, &stubListPackingQueue{}, &stubMarkOrderPicked{}, &stubResolvePickScanCode{}, omshandler.SessionLockUseCases{}, &stubListPackingQueue{}, &stubListSalesOrderLineChanges{}).WithOrigins(&stubOriginLister{}).WithCharges(&stubChargeLister{})
 	r := gin.New()
 	genoms.RegisterHandlers(r.Group("/api/v1"), h)
 	return r
@@ -1298,4 +1330,20 @@ func TestGetPickingSession_mapsChannelReferenceAndVariantImage(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Body.String(), `"featured_media_id":"media-7"`)
 	assert.Contains(t, w.Body.String(), `"channel_reference":"SHELF-A3"`)
+}
+
+// stubChargeLister is application/oms' ListSalesOrderChargeTotalsUseCase:
+// totals[id] for each order asked about that has any.
+type stubChargeLister struct {
+	totals map[string]omsDomain.ChargeTotals
+}
+
+func (s *stubChargeLister) Execute(_ context.Context, ids []string) (map[string]omsDomain.ChargeTotals, error) {
+	out := map[string]omsDomain.ChargeTotals{}
+	for _, id := range ids {
+		if t, ok := s.totals[id]; ok {
+			out[id] = t
+		}
+	}
+	return out, nil
 }

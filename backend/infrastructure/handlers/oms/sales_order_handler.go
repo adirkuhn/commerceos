@@ -77,7 +77,7 @@ func (h *Handler) GetSalesOrder(c *gin.Context, id genoms.Id) {
 	if !ok {
 		return
 	}
-	resp := genoms.SalesOrderDetail{SalesOrder: order, LineItems: lineItems, Payments: toGenSalesOrderPayments(result.SalesOrder.Payments)}
+	resp := genoms.SalesOrderDetail{SalesOrder: order, LineItems: lineItems, ChargeLines: toGenChargeLines(result.ChargeLines), Payments: toGenSalesOrderPayments(result.SalesOrder.Payments)}
 	c.JSON(http.StatusOK, genoms.SalesOrderDetailResponse{Data: &resp})
 }
 
@@ -114,6 +114,7 @@ func (h *Handler) CreateSalesOrder(c *gin.Context) {
 		TransactionID: strOrEmpty(req.TransactionId),
 		DatePaid:      req.DatePaid, DateCompleted: req.DateCompleted,
 		OccurredAt: req.OccurredAt, LineItems: lineItems, DraftID: uuidString(req.DraftId), LayoutID: uuidString(req.LayoutId),
+		ChargeLines: fromGenChargeLines(req.ChargeLines, lineItems),
 	})
 	if err := mapError(c, err); err != nil {
 		return
@@ -126,7 +127,7 @@ func (h *Handler) CreateSalesOrder(c *gin.Context) {
 	if !ok {
 		return
 	}
-	resp := genoms.SalesOrderDetail{SalesOrder: order, LineItems: lineItemsResp, Payments: toGenSalesOrderPayments(result.SalesOrder.Payments)}
+	resp := genoms.SalesOrderDetail{SalesOrder: order, LineItems: lineItemsResp, ChargeLines: toGenChargeLines(result.ChargeLines), Payments: toGenSalesOrderPayments(result.SalesOrder.Payments)}
 	c.JSON(http.StatusCreated, genoms.SalesOrderDetailResponse{Data: &resp})
 }
 
@@ -315,7 +316,7 @@ func toGenAddress(a omsDomain.Address) genoms.Address {
 	}
 }
 
-func toGenSalesOrder(o omsDomain.SalesOrder, origin integrationsDomain.SalesOrderOrigin) genoms.SalesOrder {
+func toGenSalesOrder(o omsDomain.SalesOrder, origin integrationsDomain.SalesOrderOrigin, charges omsDomain.ChargeTotals) genoms.SalesOrder {
 	billing := toGenAddress(o.Billing)
 	shipping := toGenAddress(o.Shipping)
 	paymentReference := o.PaymentReference()
@@ -323,8 +324,8 @@ func toGenSalesOrder(o omsDomain.SalesOrder, origin integrationsDomain.SalesOrde
 		Id: o.ID, Source: genoms.SalesOrderSource(origin.Origin), ExternalOrderId: origin.ExternalOrderID, Number: &o.Number, OrderKey: &origin.ExternalKey,
 		Status: genoms.SalesOrderStatus(o.Status), WarehouseId: o.WarehouseID, CustomerId: o.CustomerID, QuoteId: o.QuoteID,
 		Billing: &billing, Shipping: &shipping, CustomerNote: &o.CustomerNote, CustomerReference: &o.CustomerReference, LayoutId: o.LayoutID, SenderIdentityId: o.SenderIdentityID, CurrencyCode: o.CurrencyCode,
-		DiscountTotalMinorUnits: &o.DiscountTotalMinorUnits, ShippingTotalMinorUnits: &o.ShippingTotalMinorUnits,
-		FeeLabel: &o.FeeLabel, FeeTotalMinorUnits: &o.FeeTotalMinorUnits,
+		DiscountTotalMinorUnits: &o.DiscountTotalMinorUnits, ShippingTotalMinorUnits: &charges.ShippingMinorUnits,
+		FeeLabel: &charges.FeeLabel, FeeTotalMinorUnits: &charges.FeeMinorUnits,
 		TaxTotalMinorUnits: &o.TaxTotalMinorUnits, TotalMinorUnits: o.TotalMinorUnits,
 		PaymentMethod: &o.PaymentMethod, PaymentMethodTitle: &o.PaymentMethodTitle,
 		ShippingMethod: &o.ShippingMethod, ShippingMethodTitle: &o.ShippingMethodTitle, TransactionId: &o.TransactionID,

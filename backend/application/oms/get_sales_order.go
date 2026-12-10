@@ -11,7 +11,9 @@ import (
 
 type GetSalesOrderResult struct {
 	SalesOrder omsDomain.SalesOrder
-	LineItems  []omsDomain.SalesOrderLineItem
+	// LineItems are the order's goods; ChargeLines its shipping and fees.
+	LineItems   []omsDomain.SalesOrderLineItem
+	ChargeLines []omsDomain.SalesOrderLineItem
 }
 
 type GetSalesOrderUseCase struct {
@@ -32,15 +34,16 @@ func (uc *GetSalesOrderUseCase) Execute(ctx context.Context, id string) (*GetSal
 		if err != nil {
 			return err
 		}
-		lineItems, err := uc.lineItemRepo.ListBySalesOrder(ctx, id)
+		all, err := uc.lineItemRepo.ListAllBySalesOrder(ctx, id)
 		if err != nil {
 			return err
 		}
+		lineItems, charges := omsDomain.SplitLines(all)
 		order.Payments, err = uc.paymentRepo.ListBySalesOrder(ctx, id)
 		if err != nil {
 			return err
 		}
-		result = GetSalesOrderResult{SalesOrder: *order, LineItems: lineItems}
+		result = GetSalesOrderResult{SalesOrder: *order, LineItems: lineItems, ChargeLines: charges}
 		return nil
 	})
 	if err != nil {

@@ -518,6 +518,7 @@
   "QUOTE_FREE_LINE_DESCRIPTION": "A free line needs a description.",
   "QUOTE_FREE_LINE_VAT": "Pick the VAT for each free line.",
   "SALES_ORDER_FREE_LINE_NAME": "A free line needs a description.",
+  "SALES_ORDER_CHARGE_KIND": "A charge on an order is shipping or a fee.",
   "SALES_ORDER_LINE_NEEDS_SKU": "Each line needs a product, or must be a free line.",
   "QUOTE_ALREADY_FINAL": "This quote is already final.",
   "QUOTE_EMPTY": "Add a line before making the quote final.",

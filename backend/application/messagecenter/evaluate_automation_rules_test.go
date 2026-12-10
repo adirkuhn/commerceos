@@ -39,7 +39,7 @@ type fakeLineItems struct {
 	bySO map[string][]omsDomain.SalesOrderLineItem
 }
 
-func (f fakeLineItems) ListBySalesOrder(_ context.Context, id string) ([]omsDomain.SalesOrderLineItem, error) {
+func (f fakeLineItems) ListAllBySalesOrder(_ context.Context, id string) ([]omsDomain.SalesOrderLineItem, error) {
 	return f.bySO[id], nil
 }
 

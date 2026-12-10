@@ -75,13 +75,25 @@ type CreateSalesOrderInput struct {
 	CustomerNote      string
 	CustomerReference string
 
-	CurrencyCode            string
+	CurrencyCode string
+	// DiscountTotalMinorUnits is an order-level discount: the part of it
+	// the goods lines do not already carry (Subtotal less Total) is spread
+	// over them (see spreadOrderDiscount), priced like the lines.
 	DiscountTotalMinorUnits int64
+	// ShippingTotalMinorUnits, FeeLabel and FeeTotalMinorUnits are the
+	// order's shipping and fee given as totals, priced like the goods;
+	// read only when ChargeLines is empty.
 	ShippingTotalMinorUnits int64
 	FeeLabel                string
 	FeeTotalMinorUnits      int64
-	TaxTotalMinorUnits      int64
-	TotalMinorUnits         int64
+	// ChargeLines are the order's shipping and fees, each with its own
+	// VAT; they replace the totals above.
+	ChargeLines []ChargeLineInput
+	// TaxTotalMinorUnits is the order's VAT as sent; when the order has
+	// charges or a discount was spread it is the lines' VAT instead (a
+	// shop that keeps VAT codes: the lines' VAT is then known).
+	TaxTotalMinorUnits int64
+	TotalMinorUnits    int64
 
 	PaymentMethod       string
 	PaymentMethodTitle  string
@@ -107,7 +119,9 @@ type CreateSalesOrderInput struct {
 
 type CreateSalesOrderResult struct {
 	SalesOrder omsDomain.SalesOrder
-	LineItems  []omsDomain.SalesOrderLineItem
+	// LineItems are the goods lines; ChargeLines its shipping and fees.
+	LineItems   []omsDomain.SalesOrderLineItem
+	ChargeLines []omsDomain.SalesOrderLineItem
 }
 
 // CreateSalesOrderUseCase is the admin-UI counterpart to
@@ -154,6 +168,13 @@ func (uc *CreateSalesOrderUseCase) Execute(ctx context.Context, in CreateSalesOr
 	if err := validateLineInputs(in.LineItems); err != nil {
 		return nil, fmt.Errorf("createSalesOrder: %w", err)
 	}
+	charges := in.ChargeLines
+	if len(charges) == 0 {
+		charges = legacyCharges(in.ShippingTotalMinorUnits, in.ShippingMethodTitle, in.FeeLabel, in.FeeTotalMinorUnits, goodsIncludeTax(in.LineItems))
+	}
+	if err := validateCharges(charges); err != nil {
+		return nil, fmt.Errorf("createSalesOrder: %w", err)
+	}
 	status := in.Status
 	if status == "" {
 		status = omsDomain.SalesOrderStatusPending
@@ -165,7 +186,7 @@ func (uc *CreateSalesOrderUseCase) Execute(ctx context.Context, in CreateSalesOr
 	stockReducing := status.ReducesStock()
 
 	var order *omsDomain.SalesOrder
-	var createdLineItems []omsDomain.SalesOrderLineItem
+	var createdLineItems, createdCharges []omsDomain.SalesOrderLineItem
 	if in.DraftID != nil && uc.drafts == nil {
 		return nil, fmt.Errorf("createSalesOrder: %w", omsDomain.ErrDraftNotFound)
 	}
@@ -201,6 +222,17 @@ func (uc *CreateSalesOrderUseCase) Execute(ctx context.Context, in CreateSalesOr
 			// enters it as already Completed.
 			Fulfilled: status == omsDomain.SalesOrderStatusCompleted,
 		}
+		vatCodes, err := uc.vatCodes.ForOrder(ctx, "")
+		if err != nil {
+			return err
+		}
+		goods, chargeLines := pricedOrderLines(ctx, uc.skuRepo, vatCodes, in.LineItems, charges, in.DiscountTotalMinorUnits, now)
+		if vatCodes.Uses() && (len(chargeLines) > 0 || in.DiscountTotalMinorUnits > 0) {
+			newOrder.TaxTotalMinorUnits = linesTax(goods, chargeLines)
+		}
+		// The columns kept for older orders say what the charge lines do.
+		ct := omsDomain.ChargeTotalsOf(chargeLines)
+		newOrder.ShippingTotalMinorUnits, newOrder.FeeLabel, newOrder.FeeTotalMinorUnits = ct.ShippingMinorUnits, ct.FeeLabel, ct.FeeMinorUnits
 		if err := uc.salesOrderRepo.Create(ctx, &newOrder); err != nil {
 			return err
 		}
@@ -212,16 +244,11 @@ func (uc *CreateSalesOrderUseCase) Execute(ctx context.Context, in CreateSalesOr
 		}); err != nil {
 			return err
 		}
-		vatCodes, err := uc.vatCodes.ForOrder(ctx, "")
-		if err != nil {
+		if createdLineItems, err = createLines(ctx, uc.lineItemRepo, newOrder.ID, goods); err != nil {
 			return err
 		}
-		for _, li := range in.LineItems {
-			lineItem := newOrderLineItem(ctx, uc.skuRepo, vatCodes, newOrder.ID, li, now)
-			if err := uc.lineItemRepo.Create(ctx, &lineItem); err != nil {
-				return err
-			}
-			createdLineItems = append(createdLineItems, lineItem)
+		if createdCharges, err = createLines(ctx, uc.lineItemRepo, newOrder.ID, chargeLines); err != nil {
+			return err
 		}
 		if err := vatCodes.Done(ctx, newOrder.ID); err != nil {
 			return err
@@ -232,7 +259,7 @@ func (uc *CreateSalesOrderUseCase) Execute(ctx context.Context, in CreateSalesOr
 	if err != nil {
 		return nil, fmt.Errorf("createSalesOrder: %w", err)
 	}
-	result := &CreateSalesOrderResult{SalesOrder: *order, LineItems: createdLineItems}
+	result := &CreateSalesOrderResult{SalesOrder: *order, LineItems: createdLineItems, ChargeLines: createdCharges}
 	if !stockReducing {
 		return result, nil
 	}
@@ -257,6 +284,42 @@ func (uc *CreateSalesOrderUseCase) Execute(ctx context.Context, in CreateSalesOr
 		}
 	}
 	return result, nil
+}
+
+// pricedOrderLines are an order's goods lines as sent, with the part of
+// an order-level discount they do not carry yet spread over them, and its
+// charge lines priced after them (a charge that follows the goods follows
+// what was paid for them). Neither is stored yet.
+func pricedOrderLines(ctx context.Context, skuRepo skuLookupRepo, vatCodes *apptax.OrderCodes, lines []CreateSalesOrderLineItemInput, charges []ChargeLineInput, discount int64, now time.Time) (goods, chargeLines []omsDomain.SalesOrderLineItem) {
+	goods = make([]omsDomain.SalesOrderLineItem, 0, len(lines))
+	for _, li := range lines {
+		goods = append(goods, newOrderLineItem(ctx, skuRepo, vatCodes, "", li, now))
+	}
+	spreadOrderDiscount(vatCodes, goods, discount)
+	return goods, chargeLineItems(vatCodes, tenant.IDFromContext(ctx), goods, charges, now)
+}
+
+// createLines stores lines on an order, returning them with their ids.
+func createLines(ctx context.Context, repo omsDomain.SalesOrderLineItemRepository, orderID string, lines []omsDomain.SalesOrderLineItem) ([]omsDomain.SalesOrderLineItem, error) {
+	out := make([]omsDomain.SalesOrderLineItem, 0, len(lines))
+	for _, l := range lines {
+		l.SalesOrderID = orderID
+		if err := repo.Create(ctx, &l); err != nil {
+			return nil, err
+		}
+		out = append(out, l)
+	}
+	return out, nil
+}
+
+// validateCharges: a charge is shipping or a fee.
+func validateCharges(charges []ChargeLineInput) error {
+	for _, c := range charges {
+		if !c.Kind.IsCharge() {
+			return omsDomain.ErrChargeKind
+		}
+	}
+	return nil
 }
 
 // newOrderLineItem is a line as the admin form sent it. Its VAT code is

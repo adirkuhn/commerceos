@@ -140,7 +140,7 @@ type stubOrderLines struct {
 	listErr error
 }
 
-func (s *stubOrderLines) ListBySalesOrder(context.Context, string) ([]omsDomain.SalesOrderLineItem, error) {
+func (s *stubOrderLines) ListAllBySalesOrder(context.Context, string) ([]omsDomain.SalesOrderLineItem, error) {
 	return s.lines, s.listErr
 }
 
@@ -193,4 +193,33 @@ func TestFillOrderVATCodes_aBolLineWithoutTaxGetsTheDefaultNotZeroRated(t *testi
 	require.NoError(t, err)
 	assert.Zero(t, left)
 	assert.Equal(t, "low", lines.updates["a"]["vat_code_id"])
+}
+
+func TestOrderCodes_FollowGoods_splitsAChargeOverTheGoodsCodes(t *testing.T) {
+	codes, err := apptax.NewSalesLineCodes(dutchCodes(), wooLinks(), &stubOrderProblems{}).ForOrder(context.Background(), "")
+	require.NoError(t, err)
+	low, high := "low", "high"
+	goods := []omsDomain.SalesOrderLineItem{
+		{TotalMinorUnits: 3270, TotalTaxMinorUnits: 270, TotalIncludesTax: true, VATCodeID: &low}, // 3000 net
+		{TotalMinorUnits: 1000, TotalTaxMinorUnits: 210, VATCodeID: &high},                        // 1000 net
+	}
+
+	got := codes.FollowGoods(goods, 500, true)
+
+	require.Len(t, got, 2)
+	assert.Equal(t, "low", *got[0].VATCodeID)
+	assert.Equal(t, omsDomain.LineAmounts{Subtotal: 375, SubtotalTax: 31, Total: 375, TotalTax: 31}, got[0].Amounts)
+	assert.Equal(t, "high", *got[1].VATCodeID)
+	assert.Equal(t, omsDomain.LineAmounts{Subtotal: 125, SubtotalTax: 22, Total: 125, TotalTax: 22}, got[1].Amounts)
+}
+
+func TestOrderCodes_FollowGoods_withoutGoodsCodesTakesTheDefault(t *testing.T) {
+	codes, err := apptax.NewSalesLineCodes(dutchCodes(), wooLinks(), &stubOrderProblems{}).ForOrder(context.Background(), "")
+	require.NoError(t, err)
+
+	got := codes.FollowGoods([]omsDomain.SalesOrderLineItem{{TotalMinorUnits: 1000}}, 1000, false)
+
+	require.Len(t, got, 1)
+	assert.Equal(t, "low", *got[0].VATCodeID)
+	assert.Equal(t, int64(90), got[0].Amounts.TotalTax, "9% on top")
 }
