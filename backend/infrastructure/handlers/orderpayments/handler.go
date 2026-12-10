@@ -48,7 +48,8 @@ func Register(rg gin.IRouter, db *gorm.DB, wooFactory integrationsDomain.WooClie
 	uc := appchannels.NewBackfillWooOrderPaymentsUseCase(db, orders, origins, clients, omshandler.NewUpdateSalesOrderUseCase(db))
 	chargeLines := appchannels.NewBackfillOrderChargeLinesUseCase(db, orders, orders, repositories.NewSalesOrderLineItemRepo(db), origins, clients,
 		apptax.NewSalesLineCodes(repositories.NewVATCodeRepo(db), repositories.NewExternalTaxClassLinkRepo(db),
-			apposting.NewOrderProblems(repositories.NewPostingRepo(db), repositories.NewOutboxRepository(db), nil)))
+			apposting.NewOrderProblems(repositories.NewPostingRepo(db), repositories.NewOutboxRepository(db), nil)),
+		repositories.NewOutboxRepository(db))
 	genorderpayments.RegisterHandlers(rg, NewHandler(uc, chargeLines))
 }
 

@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/adirkuhn/commerceos/application/eventrecord"
 	apptax "github.com/adirkuhn/commerceos/application/tax"
+	"github.com/adirkuhn/commerceos/domain/events"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/vat"
@@ -68,11 +70,12 @@ type BackfillOrderChargeLinesUseCase struct {
 	origins  orderOriginReader
 	clients  wooClientResolver
 	vatCodes lineVATCodes
+	outbox   eventrecord.Enqueuer
 	now      func() time.Time
 }
 
-func NewBackfillOrderChargeLinesUseCase(db *gorm.DB, unlined omsDomain.UnlinedChargesLister, orders omsDomain.SalesOrderRepository, lines omsDomain.SalesOrderLineItemRepository, origins orderOriginReader, clients wooClientResolver, vatCodes lineVATCodes) *BackfillOrderChargeLinesUseCase {
-	return &BackfillOrderChargeLinesUseCase{db: db, unlined: unlined, orders: orders, lines: lines, origins: origins, clients: clients, vatCodes: vatCodes, now: time.Now}
+func NewBackfillOrderChargeLinesUseCase(db *gorm.DB, unlined omsDomain.UnlinedChargesLister, orders omsDomain.SalesOrderRepository, lines omsDomain.SalesOrderLineItemRepository, origins orderOriginReader, clients wooClientResolver, vatCodes lineVATCodes, outbox eventrecord.Enqueuer) *BackfillOrderChargeLinesUseCase {
+	return &BackfillOrderChargeLinesUseCase{db: db, unlined: unlined, orders: orders, lines: lines, origins: origins, clients: clients, vatCodes: vatCodes, outbox: outbox, now: time.Now}
 }
 
 // unlinedOrder is an order of the batch with what lining it needs.
@@ -189,6 +192,7 @@ func (uc *BackfillOrderChargeLinesUseCase) line(ctx context.Context, orderID str
 		if err != nil {
 			return err
 		}
+		before := *order
 		var charges []omsDomain.SalesOrderLineItem
 		fields := map[string]any{}
 		if woo != nil {
@@ -196,6 +200,7 @@ func (uc *BackfillOrderChargeLinesUseCase) line(ctx context.Context, orderID str
 			charges = wooChargeLineItems(vatCodes, order.TenantID, wc, uc.now())
 			ct := wooChargeTotals(wc)
 			fields["shipping_total_minor_units"], fields["fee_label"], fields["fee_total_minor_units"] = ct.ShippingMinorUnits, ct.FeeLabel, ct.FeeMinorUnits
+			order.ShippingTotalMinorUnits, order.FeeLabel, order.FeeTotalMinorUnits = ct.ShippingMinorUnits, ct.FeeLabel, ct.FeeMinorUnits
 		} else {
 			var addedTax int64
 			charges, addedTax = legacyChargeLineItems(vatCodes, *order, goods, uc.now())
@@ -218,6 +223,17 @@ func (uc *BackfillOrderChargeLinesUseCase) line(ctx context.Context, orderID str
 		}
 		if err := vatCodes.Done(ctx, orderID); err != nil {
 			return err
+		}
+		if len(charges) > 0 {
+			changes := eventrecord.NewChanges().
+				Set("tax_total_minor_units", before.TaxTotalMinorUnits, order.TaxTotalMinorUnits).
+				Set("shipping_total_minor_units", before.ShippingTotalMinorUnits, order.ShippingTotalMinorUnits).
+				Set("fee_label", before.FeeLabel, order.FeeLabel).
+				Set("fee_total_minor_units", before.FeeTotalMinorUnits, order.FeeTotalMinorUnits)
+			if err := eventrecord.Record(ctx, uc.outbox, events.SalesOrderChargesLined, orderID, changes,
+				eventrecord.Data{"line_count": len(charges), "refetched": woo != nil}); err != nil {
+				return err
+			}
 		}
 		created = len(charges)
 		off = linesOffTotal(*order, goods, charges)

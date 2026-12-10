@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-416 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+417 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -393,6 +393,7 @@ Payload (`events.EntityAction`):
 | `oms.picking_session.reset` | action | A picking session was started over: its scans were removed. data: sales_order_id, removed_scan_count. | envelope |
 | `oms.picking_session.resumed` | action | A paused picking session was picked up again. data: sales_order_id. | envelope |
 | `oms.picking_session.started` | action | Picking started for a sales order. data: sales_order_id. | envelope |
+| `oms.sales_order.charges_lined` | action | An older sales order's shipping and fees, kept only as amounts on it, became its lines (the charge-line backfill) (changes: tax_total_minor_units when shipping charged at 0% took the goods' VAT out of its amount, shipping_total_minor_units, fee_label, fee_total_minor_units when a WooCommerce order was read again). data: line_count, refetched. | envelope |
 | `oms.sales_order.created` | action | A sales order was created. data: source (manual, pos, ...), status, number, currency_code, total_minor_units, customer_id, sales_channel_id, warehouse_id, line_count. | envelope |
 | `oms.sales_order.deleted` | action | A sales order was deleted with its lines (sold stock is put back; inventory raises its own events). data: source, number, status, stock_restored. | envelope |
 | `oms.sales_order.edited` | action | Staff edited a manual sales order: its lines were replaced and its addresses, note and totals set (changes: number, warehouse_id, customer_id, shipping_total_minor_units, fee_total_minor_units, tax_total_minor_units, total_minor_units). Sold stock is put back and taken again; inventory raises its own events. data: line_count. | envelope |

@@ -114,7 +114,7 @@ func TestBackfillOrderChargeLines_Integration(t *testing.T) {
 	}}
 	outbox := repositories.NewOutboxRepository(db)
 	uc := appchannels.NewBackfillOrderChargeLinesUseCase(db, orders, orders, lines, appintegrations.NewSalesOrderOrigins(originRepo), woo,
-		apptax.NewSalesLineCodes(codeRepo, repositories.NewExternalTaxClassLinkRepo(db), postingapp.NewOrderProblems(repositories.NewPostingRepo(db), outbox, nil)))
+		apptax.NewSalesLineCodes(codeRepo, repositories.NewExternalTaxClassLinkRepo(db), postingapp.NewOrderProblems(repositories.NewPostingRepo(db), outbox, nil)), outbox)
 
 	result, err := uc.Execute(ctx, appchannels.BackfillOrderChargeLinesInput{})
 	require.NoError(t, err)
