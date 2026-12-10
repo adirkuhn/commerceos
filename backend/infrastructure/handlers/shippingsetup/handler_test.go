@@ -99,6 +99,14 @@ func (s *stubMappings) Update(_ context.Context, id string, _ shippingDomain.Met
 	return &m, s.err
 }
 
+func (s *stubMappings) Suggest(_ context.Context, method string) (shippingDomain.Suggestion, error) {
+	if method != "flat_rate" {
+		return shippingDomain.Suggestion{}, s.err
+	}
+	id := shippingDomain.CarrierPostNL
+	return shippingDomain.Suggestion{Mapped: true, ProviderID: "conn-1", Carrier: "postnl", CarrierID: &id}, s.err
+}
+
 func (s *stubMappings) Delete(_ context.Context, id string) error {
 	s.deleted = id
 	return s.err
@@ -226,4 +234,19 @@ func TestRoutes_Errors(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSuggestRoute(t *testing.T) {
+	r := newRouter(t, shippingsetup.UseCases{Carriers: &stubCarriers{}, Providers: &stubProviders{}, Mappings: &stubMappings{}})
+
+	w := do(t, r, http.MethodGet, "/api/v1/shipping/method-mappings/suggestion?shipping_method=flat_rate", "", true)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.JSONEq(t, `{"data":{"mapped":true,"provider_id":"conn-1","carrier":"postnl","carrier_id":1}}`, w.Body.String())
+
+	w = do(t, r, http.MethodGet, "/api/v1/shipping/method-mappings/suggestion?shipping_method=pickup", "", true)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.JSONEq(t, `{"data":{"mapped":false}}`, w.Body.String())
+
+	w = do(t, r, http.MethodGet, "/api/v1/shipping/method-mappings/suggestion", "", true)
+	assert.Equal(t, http.StatusBadRequest, w.Code, "a method is required")
 }

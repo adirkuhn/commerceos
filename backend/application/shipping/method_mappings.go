@@ -22,12 +22,40 @@ type MethodMappingsUseCase struct {
 	mappings  shippingDomain.MethodMappingRepository
 	carriers  shippingDomain.CustomCarrierRepository
 	providers providerSource
+	prefs     shippingDomain.ShippingPreferencesRepository
 	outbox    eventrecord.Enqueuer
 	now       func() time.Time
 }
 
-func NewMethodMappingsUseCase(db *gorm.DB, mappings shippingDomain.MethodMappingRepository, carriers shippingDomain.CustomCarrierRepository, connRepo integrationsDomain.ConnectionRepository, support shippingProviderSupport, outbox eventrecord.Enqueuer, now func() time.Time) *MethodMappingsUseCase {
-	return &MethodMappingsUseCase{db: db, mappings: mappings, carriers: carriers, providers: providerSource{connRepo: connRepo, support: support}, outbox: outbox, now: now}
+func NewMethodMappingsUseCase(db *gorm.DB, mappings shippingDomain.MethodMappingRepository, carriers shippingDomain.CustomCarrierRepository, connRepo integrationsDomain.ConnectionRepository, support shippingProviderSupport, prefs shippingDomain.ShippingPreferencesRepository, outbox eventrecord.Enqueuer, now func() time.Time) *MethodMappingsUseCase {
+	return &MethodMappingsUseCase{db: db, mappings: mappings, carriers: carriers, providers: providerSource{connRepo: connRepo, support: support}, prefs: prefs, outbox: outbox, now: now}
+}
+
+// Suggest is what packing offers for an order with shippingMethod: the
+// mapping's first provider that is on, and its carrier. Not mapped when
+// the method has no mapping.
+func (uc *MethodMappingsUseCase) Suggest(ctx context.Context, shippingMethod string) (shippingDomain.Suggestion, error) {
+	var out shippingDomain.Suggestion
+	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
+		m, err := uc.mappings.FindByMethod(ctx, shippingMethod)
+		if err != nil {
+			return err
+		}
+		prefs, err := uc.prefs.Get(ctx)
+		if err != nil {
+			return err
+		}
+		var disabled []string
+		if prefs != nil {
+			disabled = prefs.DisabledProviders
+		}
+		out = shippingDomain.Suggest(m, disabled)
+		return nil
+	})
+	if err != nil {
+		return out, fmt.Errorf("suggestShipping: %w", err)
+	}
+	return out, nil
 }
 
 func (uc *MethodMappingsUseCase) List(ctx context.Context) ([]shippingDomain.MethodMapping, error) {

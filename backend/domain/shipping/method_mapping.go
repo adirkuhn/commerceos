@@ -119,3 +119,29 @@ func OwnDeliveryMethods(mappings []MethodMapping, disabled []string) []string {
 	}
 	return out
 }
+
+// Suggestion is what packing offers for an order's shipping method.
+type Suggestion struct {
+	// Mapped is false when the method has no mapping: packing asks the
+	// user to map it and falls back to the default connection.
+	Mapped bool
+	// ProviderID is the first provider of the mapping not turned off; ""
+	// when every one is off.
+	ProviderID string
+	Carrier    CarrierKey
+	// CarrierID is the carrier id a label is created with; nil for own
+	// delivery and custom carriers.
+	CarrierID *Carrier
+}
+
+// Suggest is the suggestion for a method's mapping (nil: not mapped).
+func Suggest(m *MethodMapping, disabled []string) Suggestion {
+	if m == nil {
+		return Suggestion{}
+	}
+	s := Suggestion{Mapped: true, ProviderID: m.SuggestedProvider(disabled), Carrier: m.Carrier}
+	if id, ok := CarrierIDFor(m.Carrier); ok {
+		s.CarrierID = &id
+	}
+	return s
+}

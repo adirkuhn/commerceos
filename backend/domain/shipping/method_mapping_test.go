@@ -75,3 +75,21 @@ func TestOwnDeliveryMethods(t *testing.T) {
 	assert.Equal(t, []string{}, shipping.OwnDeliveryMethods(mappings, []string{"internal"}), "internal turned off: nothing is own delivery")
 	assert.Equal(t, []string{}, shipping.OwnDeliveryMethods(nil, nil))
 }
+
+func TestSuggest(t *testing.T) {
+	assert.Equal(t, shipping.Suggestion{}, shipping.Suggest(nil, nil), "not mapped")
+
+	dhl := shipping.Suggest(&shipping.MethodMapping{Carrier: "dhl", Providers: []string{"conn-pnl", "conn-mp"}}, []string{"conn-pnl"})
+	assert.True(t, dhl.Mapped)
+	assert.Equal(t, "conn-mp", dhl.ProviderID)
+	require.NotNil(t, dhl.CarrierID)
+	assert.Equal(t, shipping.CarrierDHLForYou, *dhl.CarrierID)
+
+	own := shipping.Suggest(&shipping.MethodMapping{Carrier: "own", Providers: []string{"internal"}}, nil)
+	assert.Equal(t, "internal", own.ProviderID)
+	assert.Nil(t, own.CarrierID)
+
+	allOff := shipping.Suggest(&shipping.MethodMapping{Carrier: "postnl", Providers: []string{"conn-pnl"}}, []string{"conn-pnl"})
+	assert.True(t, allOff.Mapped)
+	assert.Empty(t, allOff.ProviderID)
+}

@@ -13,7 +13,7 @@ import (
 
 func newMappingsUC(t *testing.T, txs int, mappings *fakeMappings, outbox *eventrecordtest.Outbox) *appshipping.MethodMappingsUseCase {
 	carriers := &fakeCustomCarriers{list: []shippingDomain.CustomCarrier{{ID: "c-snel", Name: "Snel"}}}
-	return appshipping.NewMethodMappingsUseCase(newMockGormDB(t, txs), mappings, carriers, connRepoWith(oldMyParcel, newPostNL, bolConn), shippingProviders{}, outbox, fixedNow)
+	return appshipping.NewMethodMappingsUseCase(newMockGormDB(t, txs), mappings, carriers, connRepoWith(oldMyParcel, newPostNL, bolConn), shippingProviders{}, &fakeShippingPreferencesRepo{prefs: &shippingDomain.ShippingPreferences{DisabledProviders: []string{"pn"}}}, outbox, fixedNow)
 }
 
 func TestMethodMappings_Create(t *testing.T) {
@@ -167,4 +167,20 @@ func TestShippingProviders_SetEnabledRefuses(t *testing.T) {
 
 	assert.ErrorIs(t, uc.SetEnabled(adminCtx(), "bol", false), shippingDomain.ErrMappingProviderUnknown)
 	assert.ErrorIs(t, uc.SetEnabled(userCtx(), "mp", false), shippingDomain.ErrShippingConfigForbidden)
+}
+
+func TestMethodMappings_Suggest(t *testing.T) {
+	mappings := &fakeMappings{list: []shippingDomain.MethodMapping{{ID: "m-1", ShippingMethod: "flat_rate", Carrier: "postnl", Providers: []string{"pn", "mp"}}}}
+	uc := newMappingsUC(t, 2, mappings, &eventrecordtest.Outbox{})
+
+	got, err := uc.Suggest(userCtx(), "flat_rate")
+	require.NoError(t, err)
+	assert.True(t, got.Mapped)
+	assert.Equal(t, "mp", got.ProviderID, "PostNL is turned off")
+	require.NotNil(t, got.CarrierID)
+	assert.Equal(t, shippingDomain.CarrierPostNL, *got.CarrierID)
+
+	got, err = uc.Suggest(userCtx(), "pickup")
+	require.NoError(t, err)
+	assert.False(t, got.Mapped)
 }

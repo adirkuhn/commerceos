@@ -106,8 +106,32 @@ type ProviderListResponse struct {
 	Data []Provider `json:"data"`
 }
 
+// Suggestion defines model for Suggestion.
+type Suggestion struct {
+	Carrier *string `json:"carrier,omitempty"`
+
+	// CarrierId The carrier id a label is created with; null for own delivery and the shop's own carriers.
+	CarrierId *int `json:"carrier_id,omitempty"`
+
+	// Mapped False when the method has no mapping -- packing asks to map it and falls back to the default connection.
+	Mapped bool `json:"mapped"`
+
+	// ProviderId The first provider of the mapping that is on; null when every one is off. "internal" means the shop delivers it itself.
+	ProviderId *string `json:"provider_id,omitempty"`
+}
+
+// SuggestionResponse defines model for SuggestionResponse.
+type SuggestionResponse struct {
+	Data Suggestion `json:"data"`
+}
+
 // Error defines model for Error.
 type Error = ErrorResponse
+
+// SuggestShippingParams defines parameters for SuggestShipping.
+type SuggestShippingParams struct {
+	ShippingMethod string `form:"shipping_method" json:"shipping_method"`
+}
 
 // CreateCarrierJSONRequestBody defines body for CreateCarrier for application/json ContentType.
 type CreateCarrierJSONRequestBody = CarrierInput
@@ -144,6 +168,9 @@ type ServerInterface interface {
 	// CreateMethodMapping Map a shop shipping method (owner or admin)
 	// (POST /shipping/method-mappings)
 	CreateMethodMapping(c *gin.Context)
+	// SuggestShipping What packing offers for a shipping method -- the mapping's first provider that is on, and its carrier
+	// (GET /shipping/method-mappings/suggestion)
+	SuggestShipping(c *gin.Context, params SuggestShippingParams)
 	// DeleteMethodMapping Delete a mapping; its orders fall back to the default connection (owner or admin)
 	// (DELETE /shipping/method-mappings/{id})
 	DeleteMethodMapping(c *gin.Context, id openapi_types.UUID)
@@ -269,6 +296,33 @@ func (siw *ServerInterfaceWrapper) CreateMethodMapping(c *gin.Context) {
 	siw.Handler.CreateMethodMapping(c)
 }
 
+// SuggestShipping operation middleware
+func (siw *ServerInterfaceWrapper) SuggestShipping(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SuggestShippingParams
+
+	// ------------- Required query parameter "shipping_method" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "shipping_method", c.Request.URL.Query(), &params.ShippingMethod, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter shipping_method: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SuggestShipping(c, params)
+}
+
 // DeleteMethodMapping operation middleware
 func (siw *ServerInterfaceWrapper) DeleteMethodMapping(c *gin.Context) {
 
@@ -392,6 +446,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.PUT(options.BaseURL+"/shipping/providers/:id", wrapper.SetShippingProviderEnabled)
 	router.GET(options.BaseURL+"/shipping/method-mappings", wrapper.ListMethodMappings)
 	router.POST(options.BaseURL+"/shipping/method-mappings", wrapper.CreateMethodMapping)
+	router.GET(options.BaseURL+"/shipping/method-mappings/suggestion", wrapper.SuggestShipping)
 	router.DELETE(options.BaseURL+"/shipping/method-mappings/:id", wrapper.DeleteMethodMapping)
 	router.PUT(options.BaseURL+"/shipping/method-mappings/:id", wrapper.UpdateMethodMapping)
 }
@@ -401,32 +456,36 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"3FltT+O4E/8qI///0oLkbcsuOum6rzhg75DgQMuu7sUuQm48abwkds526Fao3/1ku0mbJukDC4i7VzSJ",
-	"PTOe+f3mwTyQSGW5kiitIcMHotHkShr0D6daK+1+REpalNb9ZHmeiohZoWT/u1HSvTNRghlzv/6vMSZD",
-	"8r/+Qmo/fDV9L+3TXD6ZzWaUcDSRFrkTRoYEvTr3fr7FSTxmWgv0VuRa5aitCMaNCpHaW+ENsNMcyZCM",
-	"lEqRSTKj5A6n7kNdwRH4TW+FhDucwl6ujJUpBZ5zCjxJKYxTQ6HIDYWR+0hBTeQ+KA02QRAcVAxKovvj",
-	"XphE5W+MWwNRMNP0CC2tMVYLOXbGSJbhkpnlhxklGv8uhEZOhl+9yfO1dHG6m0qeGn3HyDp5c5+cybyw",
-	"TceU2jL24xzl2CZkeDAYUJIJWT3TDbZ4GWtUnwtjq1A2LODMejQIi5nZBIsywLNKG9OaTRsmeaFrTNps",
-	"zlZWbKu1juZOnbJIUzZKkQytLnBG5yBvrI8Ub4MIJRkaw8Yd8FmxatZi5wXaRPELluduU1Pvgl4N1ZFG",
-	"ZpHfMg+yWOnM/XJHw7dWeJg29gheW1sUgrcty7W6Fxy1aZL0av4JBDcgJCjtHlQMucYYNcoIP0DOojsh",
-	"x2CK8RiNNZ6OsdDGen7ahFkQBpR0fKxg2DCjDjhKTCK8n24z77XWPUXOd/TKCqS8R1Y10SoSy86pxaCm",
-	"+mZTqDuSw1K8l/LDL4cb0sNKxCqP7iYjYz/Ows6DkI/Kp60i8TP5bDt3b3TqE6a9Oi8fnfxqYn4uBa5Y",
-	"tK0FJV87sdbC8c8JLkpxuQxsIgyU0YCISXBhg4mwSQ/cFiEtasnSxSKWGuVXGcB71NMtqvP22QCly9y8",
-	"vcEIia55rBJpECkpMXJf3hgQnLou4hspj/CNtHYKd0J2yK2Jq86/l01zpiNMKZTNTK/X299Kl7FK422h",
-	"082tiU9Z3rblbQsP0UWs10HkNCzvSE1r3L1iTrlyna4npGqF8Eey1C0TMlbtgb0uAZMpXqT4xoBBW+Q9",
-	"OC55wTTCJFFzFBtgEGIOexWHrpSxf55TOLk6oXDyxzmF38+vKXy5uq462cuJBI6pcDShkKeFWWHJfg/K",
-	"kwadiZoAg5SNMHXFNGMcYY+1IRxMESXADFxMr4JpSlc2ld1zg7yx0qG6LywpLTQgrME03u/BEWQhJYFh",
-	"UwOTRERJSWhgks/fVFmcdjQNFFhQUdkfagEUBk0PTn360KqwCEyaibPhcHAIF5cnX85Pby8/fnSKUvSm",
-	"rsTMtxpx7FkmrGv2yLHKMtQRXl4vFl+7uMLR1RmhxJ0xYOCgN3DAUjlKlgsyJO97g957V5eYTTw2+6XF",
-	"/eWMOkbPIYdqP42dcTIkDvUlbgitT3PvBoMnm+XaxoCWiU7dhXGuyDKmp2RIgper6FWhdcm+MEgXVcE3",
-	"c77xUKbloMe+LzquirijIRr7m+LTpz5kSFezOtnn3fyKgw+eWvc6585bQ+ejw8H7LoGVhWH+Dqt/3WX1",
-	"u3dbr67F+ohzYFWsm0V5T02k+6CB8UzIfb+9ifX+g+CzkDpTtNiEwol/vwyFWkwOm2k3SHqU5w6fyc81",
-	"z4UTbehlQKqKPi6FtfjT5RDNMrQ+ZXx9IMKd3uWV8qJhGEp7Hdd0CaMbJrnZDSXzYl4Pyid08l8bPwcv",
-	"yU+X/F4PwH6CyCGWm+C4gc6h2L6dI3Z9BatNIs9ax7qnu22q2V+NXqTqQgBZlHT3G5sKW30Wex76tFwX",
-	"vHCRax9e/4Wl7oLlXd3lbrTYstg14fEqSl5bEat6vA+upS/7/ZilKYxYdAdW+YzCMWZFapdnildVz774",
-	"q7fXTMvBy9PyP1PhjhMmx0tY3cTa2mVoZxkrB7+rpfvcZwta673HNkXs86Ket0z2hoJKORobBjLqyCrb",
-	"5/kuH1U5bYW8q/+ba7tX6Lg32533u1xUdyaBa2zE9LS6AXuOXNB6cfbC2WAXYO2cDB5L2M+FlsAWV0lK",
-	"OpioOG4w9wMw6T9Ua4UBifeoy38eIZ/vRY0chCz/uRQOaVDfl4j1d6Wkz3LRvz8gs5vZPwEAAP//",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

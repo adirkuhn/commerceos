@@ -138,6 +138,22 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /shipping/method-mappings/suggestion:
+    get:
+      operationId: suggestShipping
+      summary: What packing offers for a shipping method -- the mapping's first provider that is on, and its carrier
+      parameters:
+        - name: shipping_method
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 100 }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuggestionResponse' }
+
   /shipping/method-mappings/{id}:
     parameters:
       - name: id
@@ -274,6 +290,27 @@ components:
       required: [data]
       properties:
         data: { $ref: '#/components/schemas/MethodMapping' }
+    Suggestion:
+      type: object
+      required: [mapped]
+      properties:
+        mapped:
+          type: boolean
+          description: False when the method has no mapping -- packing asks to map it and falls back to the default connection.
+        provider_id:
+          type: string
+          nullable: true
+          description: The first provider of the mapping that is on; null when every one is off. "internal" means the shop delivers it itself.
+        carrier: { type: string, nullable: true }
+        carrier_id:
+          type: integer
+          nullable: true
+          description: The carrier id a label is created with; null for own delivery and the shop's own carriers.
+    SuggestionResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Suggestion' }
     MethodMappingListResponse:
       type: object
       required: [data]

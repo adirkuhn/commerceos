@@ -40,6 +40,7 @@ type mappingsUC interface {
 	Create(ctx context.Context, in shippingDomain.MethodMappingInput) (*shippingDomain.MethodMapping, error)
 	Update(ctx context.Context, id string, in shippingDomain.MethodMappingInput) (*shippingDomain.MethodMapping, error)
 	Delete(ctx context.Context, id string) error
+	Suggest(ctx context.Context, shippingMethod string) (shippingDomain.Suggestion, error)
 }
 
 // UseCases is every use case the handler calls.
@@ -61,10 +62,11 @@ func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository) {
 	support := carriers.NewDefaultRegistry()
 	customCarriers := repositories.NewCustomCarrierRepo(db)
 	mappings := repositories.NewMethodMappingRepo(db)
+	prefs := repositories.NewShippingPreferencesRepo(db)
 	gensetup.RegisterHandlers(rg, NewHandler(UseCases{
 		Carriers:  appshipping.NewCarriersUseCase(db, customCarriers, mappings, outboxRepo, time.Now),
-		Providers: appshipping.NewShippingProvidersUseCase(db, connRepo, support, repositories.NewShippingPreferencesRepo(db), outboxRepo, time.Now),
-		Mappings:  appshipping.NewMethodMappingsUseCase(db, mappings, customCarriers, connRepo, support, outboxRepo, time.Now),
+		Providers: appshipping.NewShippingProvidersUseCase(db, connRepo, support, prefs, outboxRepo, time.Now),
+		Mappings:  appshipping.NewMethodMappingsUseCase(db, mappings, customCarriers, connRepo, support, prefs, outboxRepo, time.Now),
 	}))
 }
 
@@ -183,6 +185,26 @@ func (h *Handler) DeleteMethodMapping(c *gin.Context, id openapi_types.UUID) {
 		return
 	}
 	c.Status(http.StatusNoContent)
+}
+
+func (h *Handler) SuggestShipping(c *gin.Context, params gensetup.SuggestShippingParams) {
+	s, err := h.uc.Mappings.Suggest(c.Request.Context(), params.ShippingMethod)
+	if mapError(c, err) != nil {
+		return
+	}
+	out := gensetup.Suggestion{Mapped: s.Mapped}
+	if s.Mapped {
+		carrier := string(s.Carrier)
+		out.Carrier = &carrier
+		if s.ProviderID != "" {
+			out.ProviderId = &s.ProviderID
+		}
+		if s.CarrierID != nil {
+			id := int(*s.CarrierID)
+			out.CarrierId = &id
+		}
+	}
+	c.JSON(http.StatusOK, gensetup.SuggestionResponse{Data: out})
 }
 
 func bind(c *gin.Context, req any) bool {
