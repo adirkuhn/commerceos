@@ -118,18 +118,20 @@ export function InvoicePrintView({ order, lineItems, seller, onClose }: InvoiceP
             ))}
           </tbody>
         </table>
+        {/* The lines' prices are already after the order's discount. */}
+        {order.discount_total_minor_units > 0 && (
+          <p className="mt-1.5 text-right text-xs text-gray-600">
+            {t('print.discountIncl', { amount: formatMoney(order.discount_total_minor_units, order.currency_code) })}
+          </p>
+        )}
 
         <div className="flex justify-end mt-4 print-keep">
           <div className="w-56 space-y-1 text-sm">
             <div className="flex justify-between text-gray-600">
-              <span>{t('detail.discount')}</span>
-              <span>{formatMoney(order.discount_total_minor_units, order.currency_code)}</span>
-            </div>
-            <div className="flex justify-between text-gray-600">
               <span>{t('detail.shipping')}</span>
               <span>{formatMoney(order.shipping_total_minor_units, order.currency_code)}</span>
             </div>
-            {(order.fee_total_minor_units ?? 0) > 0 && (
+            {(order.fee_total_minor_units ?? 0) !== 0 && (
               <div className="flex justify-between text-gray-600">
                 <span>{order.fee_label || t('form.feeLabel')}</span>
                 <span>{formatMoney(order.fee_total_minor_units ?? 0, order.currency_code)}</span>

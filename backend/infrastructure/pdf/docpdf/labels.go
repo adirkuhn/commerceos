@@ -9,7 +9,7 @@ import (
 
 // labels are the printed words, per document language (not the screen's).
 type labels struct {
-	order, shipping                                                  string
+	order, shipping, fee, discountIncl                               string
 	invoice, creditNote, quote, draft                                string
 	number, date, dueDate, validUntil, reference, credits, vatNumber string
 	description, quantity, unitPrice, vat, amount                    string
@@ -20,7 +20,7 @@ type labels struct {
 
 var byLanguage = map[string]labels{
 	"en": {
-		invoice: "Invoice", creditNote: "Credit note", quote: "Quote", order: "Order confirmation", shipping: "Shipping", draft: "DRAFT",
+		invoice: "Invoice", creditNote: "Credit note", quote: "Quote", order: "Order confirmation", shipping: "Shipping", fee: "Fee", discountIncl: "incl. %s discount", draft: "DRAFT",
 		number: "Number", date: "Date", dueDate: "Due date", validUntil: "Valid until", reference: "Your reference", credits: "Credits invoice", vatNumber: "VAT no.",
 		description: "Description", quantity: "Qty", unitPrice: "Price", vat: "VAT", amount: "Amount",
 		subtotal: "Subtotal", vatOn: "VAT %s on %s", total: "Total", pricesInclVAT: "Prices include VAT.",
@@ -29,7 +29,7 @@ var byLanguage = map[string]labels{
 		invoiceDate: "Invoice date", quoteDate: "Quote date", orderDate: "Order date", scanToPay: "Scan to pay",
 	},
 	"nl": {
-		invoice: "Factuur", creditNote: "Creditfactuur", quote: "Offerte", order: "Orderbevestiging", shipping: "Verzending", draft: "CONCEPT",
+		invoice: "Factuur", creditNote: "Creditfactuur", quote: "Offerte", order: "Orderbevestiging", shipping: "Verzending", fee: "Toeslag", discountIncl: "incl. %s korting", draft: "CONCEPT",
 		number: "Nummer", date: "Datum", dueDate: "Vervaldatum", validUntil: "Geldig tot", reference: "Uw referentie", credits: "Crediteert factuur", vatNumber: "Btw-nr.",
 		description: "Omschrijving", quantity: "Aantal", unitPrice: "Prijs", vat: "Btw", amount: "Bedrag",
 		subtotal: "Subtotaal", vatOn: "Btw %s over %s", total: "Totaal", pricesInclVAT: "Prijzen zijn inclusief btw.",
@@ -38,7 +38,7 @@ var byLanguage = map[string]labels{
 		invoiceDate: "Factuurdatum", quoteDate: "Offertedatum", orderDate: "Orderdatum", scanToPay: "Scan om te betalen",
 	},
 	"pt-BR": {
-		invoice: "Fatura", creditNote: "Nota de crédito", quote: "Orçamento", order: "Confirmação de pedido", shipping: "Frete", draft: "RASCUNHO",
+		invoice: "Fatura", creditNote: "Nota de crédito", quote: "Orçamento", order: "Confirmação de pedido", shipping: "Frete", fee: "Taxa", discountIncl: "incl. %s de desconto", draft: "RASCUNHO",
 		number: "Número", date: "Data", dueDate: "Vencimento", validUntil: "Válido até", reference: "Sua referência", credits: "Credita a fatura", vatNumber: "Nº IVA",
 		description: "Descrição", quantity: "Qtd", unitPrice: "Preço", vat: "IVA", amount: "Valor",
 		subtotal: "Subtotal", vatOn: "IVA %s sobre %s", total: "Total", pricesInclVAT: "Os preços incluem IVA.",

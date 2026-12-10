@@ -118,6 +118,8 @@ func TestFromOrder(t *testing.T) {
 	items := []oms.SalesOrderLineItem{
 		{Name: "Coffee beans", Quantity: 2, PriceMinorUnits: 1210, TotalMinorUnits: 2420, TotalTaxMinorUnits: 420, TotalIncludesTax: true},
 		{Name: "Feijão", Quantity: 1, PriceMinorUnits: 1090, TotalMinorUnits: 1090, TotalTaxMinorUnits: 90, TotalIncludesTax: true},
+		{Kind: oms.LineKindShipping, Quantity: 1, TotalMinorUnits: 605, TotalTaxMinorUnits: 105, TotalIncludesTax: true},
+		{Kind: oms.LineKindFee, Name: "Pallet", Quantity: 1, TotalMinorUnits: 121, TotalTaxMinorUnits: 21, TotalIncludesTax: true},
 	}
 
 	d := documents.FromOrder(o, items, []int{2100, 900, 0}, "nl", documents.SenderFrom(profile()))
@@ -139,6 +141,26 @@ func TestFromOrder(t *testing.T) {
 	assert.Equal(t, int64(3600), d.Net)
 	assert.Equal(t, []documents.RateTotal{{RateBasisPoints: 2100, Net: 2600, VAT: 546}, {RateBasisPoints: 900, Net: 1000, VAT: 90}}, d.ByRate)
 	assert.False(t, d.Payable)
+}
+
+// A shipping line stored without VAT shows with it on a confirmation
+// whose prices include VAT; a discount fee keeps its rate; an order
+// discount is carried for printing under the lines.
+func TestFromOrder_chargesInTheDocumentsMode(t *testing.T) {
+	o := oms.SalesOrder{Number: "CO-3", DiscountTotalMinorUnits: 250, TotalMinorUnits: 1090 + 545 - 242, TaxTotalMinorUnits: 90 + 45 - 42}
+	items := []oms.SalesOrderLineItem{
+		{Name: "Feijão", Quantity: 1, PriceMinorUnits: 1090, TotalMinorUnits: 1090, TotalTaxMinorUnits: 90, TotalIncludesTax: true},
+		{Kind: oms.LineKindShipping, Name: "PostNL", Quantity: 1, TotalMinorUnits: 500, TotalTaxMinorUnits: 45},
+		{Kind: oms.LineKindFee, Name: "Loyalty", Quantity: 1, TotalMinorUnits: -200, TotalTaxMinorUnits: -42},
+	}
+
+	d := documents.FromOrder(o, items, []int{2100, 900, 0}, "en", documents.SenderFrom(profile()))
+
+	require.Len(t, d.Lines, 3)
+	assert.Equal(t, documents.Line{Description: "PostNL", QuantityMilli: 1000, UnitPriceMinor: 545, VATRateBasisPoints: 900, AmountMinor: 545}, d.Lines[1])
+	assert.Equal(t, documents.Line{Description: "Loyalty", QuantityMilli: 1000, UnitPriceMinor: -242, VATRateBasisPoints: 2100, AmountMinor: -242}, d.Lines[2])
+	assert.Equal(t, []documents.RateTotal{{RateBasisPoints: 900, Net: 1500, VAT: 135}, {RateBasisPoints: 2100, Net: -200, VAT: -42}}, d.ByRate)
+	assert.Equal(t, int64(250), d.Discount)
 }
 
 func TestFromOrder_withoutCompany(t *testing.T) {

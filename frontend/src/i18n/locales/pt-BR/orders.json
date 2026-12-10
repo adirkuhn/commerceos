@@ -250,7 +250,8 @@
     "seller": "Vendedor",
     "shipping": "Entrega",
     "shipTo": "Enviar para",
-    "vat": "IVA: {{value}}"
+    "vat": "IVA: {{value}}",
+    "discountIncl": "incl. {{amount}} de desconto"
   },
   "soldExpiry": "Val. vendida {{date}}",
   "soldExpiryTooltip": "Informado pelo WooCommerce no checkout -- pode não corresponder ao lote realmente alocado",

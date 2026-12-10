@@ -408,8 +408,11 @@ func (c *composer) table() {
 	lh := lineH(c.size)
 	for n, l := range c.d.Lines {
 		description := l.Description
-		if l.Shipping {
+		switch {
+		case l.Shipping:
 			description = c.lb.shipping
+		case l.Fee:
+			description = c.lb.fee
 		}
 		desc := c.wrap(description, colW[0]-3, false, c.size)
 		h := float64(len(desc))*lh + 2*pad
@@ -433,6 +436,11 @@ func (c *composer) table() {
 		} else {
 			c.rule(margin, c.y, inner, 0.15, hairColor)
 		}
+	}
+	if c.d.Discount > 0 {
+		small := c.size - 1
+		c.y += 1.5
+		c.y = c.text(margin, c.y, inner, fmt.Sprintf(c.lb.discountIncl, documents.Money(c.d.Discount, c.d.Currency, c.d.Language)), false, small, mutedColor, "R")
 	}
 	c.y += 4
 }
