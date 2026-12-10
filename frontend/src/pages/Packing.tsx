@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
 import { SessionErrorPanel } from '../oms/SessionErrorPanel'
 import { PackingOrderQueue } from '../packing/PackingOrderQueue'
+import { PackedOrdersSection } from '../packing/packed/PackedOrdersSection'
 import { PickListPrintView } from '../packing/PickListPrintView'
 import { canTakeOverLocks } from '../packing/lockDisplay'
 import { usePackingQueue } from '../oms/hooks/usePackingQueue'
@@ -44,9 +45,11 @@ export default function Packing() {
   const pickIds = pickParam ? pickParam.split(',').filter(Boolean) : []
 
   // Regular / Frozen queue tabs (?queue=frozen), split while the shop has
-  // Deliveries (cold chain) on.
-  const queueView = useQueueView()
-  const queue = usePackingQueue(token ?? '', queueView.view)
+  // Deliveries (cold chain) on; Packed (?queue=packed) lists what's done.
+  const queueView = useQueueView({ withPacked: true })
+  const showPacked = queueView.tab === 'packed'
+  // No token: the queue isn't read while the Packed tab shows.
+  const queue = usePackingQueue(showPacked ? '' : token ?? '', queueView.view)
   const nameFor = useMemberNames(token ?? '')
   const isAdmin = canTakeOverLocks(user?.role)
 
@@ -87,6 +90,10 @@ export default function Packing() {
 
   if (token && pickIds.length > 0) {
     return <PickListPrintView token={token} orderIds={pickIds} onClose={() => clearPickParam(null)} />
+  }
+
+  if (token && showPacked && !pack.urlSessionId) {
+    return <PackedOrdersSection token={token} queueView={queueView} nameFor={nameFor} />
   }
 
   return (

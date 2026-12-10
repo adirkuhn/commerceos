@@ -155,5 +155,23 @@
     "entry": "{{action}}{{name}} · qtd {{quantity}}",
     "remove": "Remover leitura",
     "title": "Nesta sessão"
+  },
+  "packed": {
+    "title": "Pedidos embalados",
+    "prevDay": "Dia anterior",
+    "nextDay": "Próximo dia",
+    "today": "Hoje",
+    "empty": "Nada embalado neste dia.",
+    "by": "por {{name}}",
+    "noLabel": "Sem etiqueta ainda",
+    "ownDelivery": "Entrega própria",
+    "packedAt": "Embalado {{time}} por {{name}}",
+    "openOrder": "Abrir pedido",
+    "label": "Etiqueta",
+    "track": "Rastrear",
+    "printLabel": "Imprimir etiqueta",
+    "createLabel": "Criar etiqueta",
+    "items": "Itens",
+    "selectOrder": "Escolha um pedido embalado para ver a etiqueta e os itens."
   }
 }

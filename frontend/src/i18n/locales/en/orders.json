@@ -454,6 +454,8 @@
     "regular": "Regular",
     "frozen": "Frozen",
     "notScheduled": "No delivery appointment",
-    "emptyFrozen": "No frozen orders waiting."
+    "emptyFrozen": "No frozen orders waiting.",
+    "all": "To pack",
+    "packed": "Packed"
   }
 }

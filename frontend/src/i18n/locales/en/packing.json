@@ -155,5 +155,23 @@
     "entry": "{{action}}{{name}} · qty {{quantity}}",
     "remove": "Remove scan",
     "title": "This session"
+  },
+  "packed": {
+    "title": "Packed orders",
+    "prevDay": "Previous day",
+    "nextDay": "Next day",
+    "today": "Today",
+    "empty": "Nothing packed on this day.",
+    "by": "by {{name}}",
+    "noLabel": "No label yet",
+    "ownDelivery": "Own delivery",
+    "packedAt": "Packed {{time}} by {{name}}",
+    "openOrder": "Open order",
+    "label": "Label",
+    "track": "Track",
+    "printLabel": "Print label",
+    "createLabel": "Create label",
+    "items": "Items",
+    "selectOrder": "Pick a packed order to see its label and items."
   }
 }
