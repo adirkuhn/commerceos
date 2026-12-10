@@ -49,8 +49,16 @@ type Deps struct {
 	// Checks are the shop's VIES answers, shown on the EU sales listing;
 	// optional.
 	Checks lookups.VATCheckRepository
-	Outbox eventrecord.Enqueuer
+	// Revenue links new OSS codes to the chart's distance sales account
+	// (bookkeeping.RevenueLinker); optional.
+	Revenue RevenueLinker
+	Outbox  eventrecord.Enqueuer
 	Now    func() time.Time
+}
+
+// RevenueLinker gives sales codes their revenue account.
+type RevenueLinker interface {
+	Link(ctx context.Context) error
 }
 
 type Service struct{ d Deps }
@@ -490,6 +498,11 @@ func (s *Service) ensureCodes(ctx context.Context, home string) ([]vat.Code, err
 	}
 	if err := s.d.Codes.CreateAll(ctx, missing); err != nil {
 		return nil, err
+	}
+	if s.d.Revenue != nil {
+		if err := s.d.Revenue.Link(ctx); err != nil {
+			return nil, err
+		}
 	}
 	return s.d.Codes.List(ctx)
 }

@@ -135,6 +135,7 @@ var JournalPostingRoutes = map[string]postingRoute{
 	events.BankImportDeleted.Subject:             sweepUnpostedTransactions,
 	events.BankConnectionSynced.Subject:          sweepUnpostedTransactions,
 	events.ChartSetUp.Subject:                    sweepEverything,
+	events.ChartConfirmed.Subject:                sweepEverything,
 	events.PostingCatchUpRequested.Subject:       sweepCatchUp,
 	// A stock movement carries no day, so the days moved since their entry
 	// post again; cost frozen on a sale later is caught by the daily run.

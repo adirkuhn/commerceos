@@ -30,6 +30,10 @@ type createVATCodeUC interface {
 	Execute(ctx context.Context, name string, rateBasisPoints int) (vat.Code, error)
 }
 
+type setRevenueAccountUC interface {
+	Execute(ctx context.Context, codeID string, accountID *string) (vat.Code, error)
+}
+
 type lineUsageUC interface {
 	Execute(ctx context.Context) (appbookkeeping.LineUsage, error)
 }
@@ -39,6 +43,7 @@ type Handler struct {
 	importVATCodes importVATCodesUC
 	createVATCode  createVATCodeUC
 	lineUsage      lineUsageUC
+	setRevenue     setRevenueAccountUC
 }
 
 func NewHandler(listVATCodes listVATCodesUC, importVATCodes importVATCodesUC) *Handler {
@@ -51,15 +56,24 @@ func (h *Handler) WithExtras(create createVATCodeUC, usage lineUsageUC) *Handler
 	return h
 }
 
+// WithRevenue adds picking a sales code's revenue account.
+func (h *Handler) WithRevenue(set setRevenueAccountUC) *Handler {
+	h.setRevenue = set
+	return h
+}
+
 // Register mounts the bookkeeping routes on rg. Every role reads; only
 // owners and admins change the shop's VAT codes.
 func Register(rg gin.IRouter, db *gorm.DB) {
 	codes := repositories.NewVATCodeRepo(db)
 	outbox := repositories.NewOutboxRepository(db)
 	h := NewHandler(appbookkeeping.NewListVATCodesUseCase(db, codes),
-		appbookkeeping.NewImportVATCodesUseCase(db, codes, repositories.NewTenantSettingsRepo(db), outbox)).
+		appbookkeeping.NewImportVATCodesUseCase(db, codes, repositories.NewTenantSettingsRepo(db), outbox).
+			WithRevenue(appbookkeeping.NewRevenueLinker(repositories.NewLedgerRepo(db), codes))).
 		WithExtras(appbookkeeping.NewCreateVATCodeUseCase(db, codes, outbox),
-			appbookkeeping.NewLineUsageUseCase(db, repositories.NewLineUsageRepo(db)))
+			appbookkeeping.NewLineUsageUseCase(db, repositories.NewLineUsageRepo(db))).
+		WithRevenue(appbookkeeping.NewSetRevenueAccountUseCase(db, codes, repositories.NewLedgerRepo(db),
+			repositories.NewLedgerSetupRepo(db), repositories.NewPostingRepo(db), outbox))
 	rg.Use(middleware.RequireRoleForWrites(middleware.RoleCustomerOwner, middleware.RoleCustomerAdmin, middleware.RoleSuperAdmin))
 	genbookkeeping.RegisterHandlers(rg, h)
 }
@@ -79,6 +93,26 @@ func (h *Handler) CreateVatCode(c *gin.Context) {
 		middleware.Fail(c, http.StatusInternalServerError, "INTERNAL", "internal server error")
 	default:
 		c.JSON(http.StatusCreated, genbookkeeping.VatCodeResponse{Data: &(*toGenCodes([]vat.Code{code}))[0]})
+	}
+}
+
+func (h *Handler) SetVatCodeRevenueAccount(c *gin.Context, id string) {
+	var req genbookkeeping.SetVatCodeRevenueAccountJSONRequestBody
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	code, err := h.setRevenue.Execute(c.Request.Context(), id, req.RevenueAccountId)
+	switch {
+	case errors.Is(err, vat.ErrCodeNotFound):
+		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
+	case errors.Is(err, vat.ErrRevenueNotSales), errors.Is(err, vat.ErrRevenueAccount):
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+	case err != nil:
+		log.Printf("bookkeeping: set vat code revenue account: %v", err)
+		middleware.Fail(c, http.StatusInternalServerError, "INTERNAL", "internal server error")
+	default:
+		c.JSON(http.StatusOK, genbookkeeping.VatCodeResponse{Data: &(*toGenCodes([]vat.Code{code}))[0]})
 	}
 }
 
@@ -146,7 +180,7 @@ func toGenCodes(codes []vat.Code) *[]genbookkeeping.VatCode {
 		out = append(out, genbookkeeping.VatCode{
 			Id: v.ID, Key: v.Key, Name: v.Name, Kind: genbookkeeping.VatCodeKind(v.Kind),
 			RateBasisPoints: v.RateBasisPoints, Boxes: boxes, Active: v.Active, Position: v.Position, IsDefault: v.IsDefault,
-			Country: countryRef(v.Country),
+			Country: countryRef(v.Country), RevenueAccountId: v.RevenueAccountID,
 		})
 	}
 	return &out

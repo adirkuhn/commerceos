@@ -22,6 +22,14 @@ type VATCodeStarter struct {
 	settings settingsDomain.Repository
 	profiles settingsDomain.CompanyProfileRepository
 	outbox   eventrecord.Enqueuer
+	revenue  *RevenueLinker
+}
+
+// WithRevenue links the codes to the chart's turnover accounts, for a
+// chart set up before Invoices was turned on.
+func (s *VATCodeStarter) WithRevenue(l *RevenueLinker) *VATCodeStarter {
+	s.revenue = l
+	return s
 }
 
 func NewVATCodeStarter(repo vat.Repository, settings settingsDomain.Repository, profiles settingsDomain.CompanyProfileRepository, outbox eventrecord.Enqueuer) *VATCodeStarter {
@@ -54,6 +62,9 @@ func (s *VATCodeStarter) Start(ctx context.Context) error {
 		codes[i].TenantID = tenantID
 	}
 	if err := s.repo.CreateAll(ctx, codes); err != nil {
+		return fmt.Errorf("vatCodeStarter: %w", err)
+	}
+	if err := s.revenue.Link(ctx); err != nil {
 		return fmt.Errorf("vatCodeStarter: %w", err)
 	}
 	return eventrecord.Record(ctx, s.outbox, events.VATCodesSeeded, tenantID,

@@ -20,6 +20,9 @@ export interface VatCode {
   country?: string | null
   // The sales code a product without its own is sold at.
   is_default: boolean
+  // Sales codes: the revenue account a line without a category books its
+  // turnover on; null books it on the sales account.
+  revenue_account_id?: string | null
 }
 
 export interface TaxCountry {
@@ -54,8 +57,21 @@ export interface ChartScheme {
 
 export interface Chart {
   // null until the chart is set up; scheme '' is an empty chart.
-  setup: { scheme: string; set_up_at: string } | null
+  setup: ChartSetup | null
   schemes: ChartScheme[]
+}
+
+// Why a chart cannot be reset (api/ledger ChartResetBlocker).
+export type ChartResetBlocker = 'imported' | 'own_entries' | 'vat_filed' | 'year_closed' | 'accounts_in_use'
+
+export interface ChartSetup {
+  scheme: string
+  set_up_at: string
+  // Bookkeeping started; false while the chart is held: nothing is posted
+  // until the shop checked the account uses and started it.
+  confirmed: boolean
+  // Empty when the chart can be reset.
+  reset_blocked_by: ChartResetBlocker[]
 }
 
 export type LedgerAccountType =
@@ -73,6 +89,23 @@ export interface LedgerAccount {
   type: LedgerAccountType
   taxonomy: string
   role: LedgerRole
+  /** Kept for history and reports, not offered for new bookings. */
+  archived: boolean
+  /** Only from listLedgerAccounts(token, { usage: true }). */
+  usage?: LedgerAccountUsage
+}
+
+export interface LedgerAccountUsage {
+  /** Has journal entries: its type stays. */
+  booked: boolean
+  /** Anything refers to it: it can be archived, not deleted. */
+  used: boolean
+}
+
+/** The accounts to offer for a booking: the ones not archived, and any of
+ * keep (what is picked already) so a picker still shows it. */
+export function offered(accounts: LedgerAccount[], ...keep: (string | null | undefined)[]): LedgerAccount[] {
+  return accounts.filter(a => !a.archived || keep.includes(a.id))
 }
 
 export const LEDGER_TYPES: LedgerAccountType[] = [

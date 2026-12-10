@@ -331,8 +331,10 @@ paths:
       description: >
         One row per role (debtors, VAT to pay, stock, fixed assets, ...)
         in the order shown, grouped. account is null when the chart has no
-        account for it yet; in_use tells whether that account has journal
-        lines, after which the role stays where it is. Empty before the
+        account for it yet; in_use tells whether that account has entries
+        made by hand or brought in, after which the role stays where it is;
+        rebooks that it only has entries posted from documents, which
+        moving the role books again on the new account. Empty before the
         chart of accounts is set up.
       responses:
         default: { $ref: '#/components/responses/Error' }
@@ -352,10 +354,13 @@ paths:
         The account must be in the chart, have no other role, and be a
         profit and loss account for sales, cost of sales, stock and price
         differences, depreciation and the disposal result, a balance sheet
-        account for the others. 404 LEDGER_ROLE_UNKNOWN; 422
-        LEDGER_ROLE_ACCOUNT_UNKNOWN, LEDGER_ROLE_ACCOUNT_HAS_ROLE or
-        LEDGER_ROLE_ACCOUNT_TYPE; 409 LEDGER_ROLE_IN_USE when the account
-        that has it now already has entries; 409 CHART_NOT_SET_UP.
+        account for the others. When the account that has it now only has
+        entries posted from documents, those documents are booked again on
+        the new account (the old entries are reversed, not edited). 404
+        LEDGER_ROLE_UNKNOWN; 422 LEDGER_ROLE_ACCOUNT_UNKNOWN,
+        LEDGER_ROLE_ACCOUNT_HAS_ROLE or LEDGER_ROLE_ACCOUNT_TYPE; 409
+        LEDGER_ROLE_IN_USE when the account that has it now has entries
+        made by hand or brought in; 409 CHART_NOT_SET_UP.
       requestBody:
         required: true
         content:
@@ -892,7 +897,7 @@ components:
 
     LedgerRole:
       type: object
-      required: [role, group, profit_and_loss, account, in_use]
+      required: [role, group, profit_and_loss, account, in_use, rebooks]
       properties:
         role: { type: string, description: 'debtors, creditors, vat_payable, input_vat, bank, cash, sales, result, suspense, stock, goods_received, cost_of_sales, stock_differences, price_differences, fixed_assets, accumulated_depreciation, depreciation, disposal_result, exchange_result or payment_fees.' }
         group: { type: string, enum: [core, stock, assets] }
@@ -900,7 +905,8 @@ components:
         account:
           allOf: [{ $ref: '#/components/schemas/LedgerRoleAccount' }]
           nullable: true
-        in_use: { type: boolean, description: The account has journal lines; the role cannot move. }
+        in_use: { type: boolean, description: The account has entries made by hand or brought in; the role cannot move. }
+        rebooks: { type: boolean, description: 'The account only has entries posted from documents: moving the role books them again on the new account.' }
 
     LedgerRoleInput:
       type: object

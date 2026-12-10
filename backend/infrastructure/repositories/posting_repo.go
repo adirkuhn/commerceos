@@ -129,6 +129,39 @@ func (r *PostingRepo) IDs(ctx context.Context, t posting.SourceType, changed boo
 	return ids, nil
 }
 
+// ForgetSalesInvoicesAt drops the checks of the invoices with lines at a
+// VAT code, so the next catch-up of changed documents posts them again.
+func (r *PostingRepo) ForgetSalesInvoicesAt(ctx context.Context, vatCodeID string) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	if err := tx.Exec(`DELETE FROM posting_checks c
+		WHERE c.source_type = 'sales_invoice'
+		  AND c.source_id IN (SELECT l.invoice_id FROM invoice_lines l WHERE l.vat_code_id = ?)`, vatCodeID).Error; err != nil {
+		return fmt.Errorf("postingRepo.ForgetSalesInvoicesAt: %w", err)
+	}
+	return nil
+}
+
+// ForgetAutoPostedOn drops the checks of the documents posted on an
+// account, so the next catch-up of changed documents books them again
+// (on the account a use moved to: posting reverses the old entry).
+func (r *PostingRepo) ForgetAutoPostedOn(ctx context.Context, accountID string) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	if err := tx.Exec(`DELETE FROM posting_checks c
+		WHERE (c.source_type, c.source_id) IN (
+			SELECT e.source_type, e.source_id FROM journal_lines l JOIN journal_entries e ON e.id = l.entry_id
+			WHERE l.tenant_id = ? AND l.ledger_account_id = ? AND e.kind = 'auto')`,
+		tenant.IDFromContext(ctx), accountID).Error; err != nil {
+		return fmt.Errorf("postingRepo.ForgetAutoPostedOn: %w", err)
+	}
+	return nil
+}
+
 // MarkChecked notes the document as checked now (the transaction's
 // start, so a change made while it ran is still seen as later).
 func (r *PostingRepo) MarkChecked(ctx context.Context, t posting.SourceType, id string) error {
@@ -300,7 +333,7 @@ func (r *PostingRepo) Tenants(ctx context.Context) ([]string, error) {
 		return nil, err
 	}
 	var ids []string
-	if err := tx.Raw("SELECT tenant_id FROM chart_setups ORDER BY tenant_id").Scan(&ids).Error; err != nil {
+	if err := tx.Raw("SELECT tenant_id FROM chart_setups WHERE confirmed_at IS NOT NULL ORDER BY tenant_id").Scan(&ids).Error; err != nil {
 		return nil, fmt.Errorf("postingRepo.Tenants: %w", err)
 	}
 	return ids, nil

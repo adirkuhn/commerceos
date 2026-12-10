@@ -62,7 +62,7 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer) {
 		Outbox: outbox})
 	Mount(rg, NewHandler(appjournal.NewService(db, poster, repo, repo, periodsRepo), NewPostingService(db, outbox), periodsSvc).
 		WithStock(NewStockBooksService(db, outbox)).
-		WithRoles(appbookkeeping.NewLedgerRolesUseCase(db, ledgerRepo, outbox)))
+		WithRoles(appbookkeeping.NewLedgerRolesUseCase(db, ledgerRepo, outbox).WithRebooker(repositories.NewPostingRepo(db))))
 }
 
 // Mount registers h on rg: every role reads, only owners and admins post.

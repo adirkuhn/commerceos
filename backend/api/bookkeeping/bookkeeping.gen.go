@@ -8,12 +8,14 @@ import (
 	"compress/flate"
 	"encoding/base64"
 	"fmt"
+	"net/http"
 	"net/url"
 	"path"
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/gin-gonic/gin"
+	"github.com/oapi-codegen/runtime"
 )
 
 // Defines values for VatCodeKind.
@@ -99,6 +101,9 @@ type VatCode struct {
 
 	// RateBasisPoints 2100 is 21%.
 	RateBasisPoints int `json:"rate_basis_points"`
+
+	// RevenueAccountId Sales codes: the ledger account a line without a category books its turnover on; null books it on the sales account.
+	RevenueAccountId *string `json:"revenue_account_id,omitempty"`
 }
 
 // VatCodeKind The documents the code is for.
@@ -132,11 +137,20 @@ type ImportVatCodesJSONBody struct {
 	Country string `json:"country"`
 }
 
+// SetVatCodeRevenueAccountJSONBody defines parameters for SetVatCodeRevenueAccount.
+type SetVatCodeRevenueAccountJSONBody struct {
+	// RevenueAccountId A revenue ledger account; null books on the sales account.
+	RevenueAccountId *string `json:"revenue_account_id"`
+}
+
 // CreateVatCodeJSONRequestBody defines body for CreateVatCode for application/json ContentType.
 type CreateVatCodeJSONRequestBody CreateVatCodeJSONBody
 
 // ImportVatCodesJSONRequestBody defines body for ImportVatCodes for application/json ContentType.
 type ImportVatCodesJSONRequestBody ImportVatCodesJSONBody
+
+// SetVatCodeRevenueAccountJSONRequestBody defines body for SetVatCodeRevenueAccount for application/json ContentType.
+type SetVatCodeRevenueAccountJSONRequestBody SetVatCodeRevenueAccountJSONBody
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -155,6 +169,9 @@ type ServerInterface interface {
 	// ImportVatCodes Set the shop's tax up for a country
 	// (POST /vat-codes/import)
 	ImportVatCodes(c *gin.Context)
+	// SetVatCodeRevenueAccount Pick the revenue account a sales code books its turnover on
+	// (PUT /vat-codes/{id}/revenue-account)
+	SetVatCodeRevenueAccount(c *gin.Context, id string)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -231,6 +248,31 @@ func (siw *ServerInterfaceWrapper) ImportVatCodes(c *gin.Context) {
 	siw.Handler.ImportVatCodes(c)
 }
 
+// SetVatCodeRevenueAccount operation middleware
+func (siw *ServerInterfaceWrapper) SetVatCodeRevenueAccount(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SetVatCodeRevenueAccount(c, id)
+}
+
 // GinServerOptions provides options for the Gin server.
 type GinServerOptions struct {
 	BaseURL      string
@@ -260,6 +302,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 
 	router.GET(options.BaseURL+"/vat-codes", wrapper.ListVatCodes)
 	router.POST(options.BaseURL+"/vat-codes", wrapper.CreateVatCode)
+	router.PUT(options.BaseURL+"/vat-codes/:id/revenue-account", wrapper.SetVatCodeRevenueAccount)
 	router.GET(options.BaseURL+"/line-usage", wrapper.GetLineUsage)
 	router.POST(options.BaseURL+"/vat-codes/import", wrapper.ImportVatCodes)
 	router.GET(options.BaseURL+"/tax-countries", wrapper.ListTaxCountries)
@@ -270,33 +313,39 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"Vkw/fxWFTcVUDDFXw4ex2N5s/xsAAP//",
+	"zFhvTyM58v4qJf9+pwGpSQIz2hfhVQZyK245wpEwp9OAItNdpD102722G4hQvvupbPe/0DDMDru6d0m3",
+	"7SrX89RTVf3EYpUXSqK0ho2fmEZTKGnQ/ZlqrTT9iJW0KC395EWRiZhboeTwm1GSnpk4xZzTr//XeMvG",
+	"7P+GzalD/9YM3WkX4Xy22WwilqCJtSjoMDZm6MzR87Cl9qHeNX5ihVYFaiu8iwm3zrAss4zfZMjGVpe4",
+	"icJhz9bHKnGn2HWBbMyM1UKu2CZiORrDV33vNlH1RN18w9j2PYnYqZB4WZ2wZZNbXCm9XorE+9y59Skm",
+	"K9TA41iV0oJIzCFcsSsGwoBNEQzP0FSvByxiwmJueu8QHnCt+Zr+33O7pAtXht+6cxMxjb+XQmPCxl+7",
+	"x0Td61y/Forvw/YaX5qItuHcAroPigV/PKJg6XUPFinXdulMYA8YR/TagLqtAh4wSFUBMZdgLNcWbrXK",
+	"YccgupeZB3ByfrL7Y/DEjZNdL07mM/i4/8sve/vAsyLlewd08LPzKlza1m6UypDLZxhWttq7oq1oXL8a",
+	"y1Nh7PcBrW//GrItgHrC8iNQf+H2KGR01x8eW3GPfYGJ2I167MP+Mz0m6AnUL5MFaLSllu4vBQw0ForY",
+	"YVUEOFgN4OsV2+dX7PqdYJ+jBSWBS5jN587k2BmfXkLYAw+pMt45YYHQW5E2QKykKXPUtFzjACY3BqWF",
+	"W6Vr+n4woB6kO9X0skkkvd4Ls0zwlpeZfe7wopYnFx8OhVZJGVt4EDZVpQVhvVVhwKgsAW5bpluI3GFP",
+	"OM547i5nEBNMvIkdF3dnc5mKVbp7CJgXdu2uqiQ22cqTBJPei94JmXyPoYFXv9HSTcQkz/urRqGM8O7W",
+	"L4W0uEJNbzW3uLzhRphloUSosN1LHuyPRhSeg/2/tZxtn4H3KEtcBj1aepi2iFNjYMZtSapqCodMSKxR",
+	"4VBJONwodWccTER1dY8UxUOgzKvfESd7C1E3P6OeutlWIJEwD3QIZwCiL0pVikZVGrcC3WHk9cuS8FtA",
+	"+TljExWXOVbS7mglDBGI7oSyzMlbd1myW+o45YZc+KZKLXnWMtrwIBh9R42slO19BPLnKnHLl7fbpkdC",
+	"3qrnIEySXMg9JbM17Pzj34vdAUwqibL8EQzashgHcEj2BDoaUv0VOUlwBFwmjrWkhI73sLcHDym3lQSZ",
+	"CJROUBu3tIGcayQj6LToiuhkhaVbsCOV56hjnM3hs1J3d4iFkCsq61Q0URvv/P5gRHFQBUpeCDZmHwej",
+	"wUdiCrepi+iQkm2vrHrBFfYopyt/mIDLOJexQvri83upLJooZFvrDkLeKxGjgR2pLMQaE2FB0uJdyDmR",
+	"2Kdpxo2FNXIdQa6MhdJgArdCGwqb9c9sqhHJGvI4HcCMoPCp1tJzH6xMGIsJQVSLxovdKexsKU2l/9XW",
+	"XR9y4p+bIE4SNma/om1avag7gRyMRu82fzxvS3tmEHXnB5AyzznVaKcYDcsIiHAZYmWruHoAS4Muwu6Q",
+	"oeWPezWFW1zo3p9Eo+6IhFOdPy0GL7Rzbw1Ek4+86Yl9TvoiUqUvyamPwT23e3WT2psLJ24/JlCgrhud",
+	"nfPZfAHN7qG3shsBFY+kInsVfC5XJV/hoesBWi1JYGmoF2/rUHooSsEKIvinwtNXRt6KTQhFzdUoxEho",
+	"ryKhXekBYNKOGAUGuIuyYztV5wiKjMekmbcWuy0lNZze3iFpdNMig1TtJvpGPQ5g9iArNeNUAwxQERjA",
+	"p4MDWrs8mh1Pl2eTf06XF9N/XZ5cTI9B6ebNydmXyenJ8fJispj2oXSkkVusipXvPtDYzypZ/xBC3QJZ",
+	"9X45fzxFubIpG++PRj09wM93e1sdU2iTnp973Vtsm63hE8gWTfffm6avUZQ4IvHBUYOC82n08aVTazf9",
+	"FyK3+uDgzas7iTBJEpImR+cqE6qRrpmCtpQpaIuDvj9BksS0+pF1O82aiSNRaKggQ8rvEdZoYaeuf26l",
+	"sXx9GOSSWgu+4sIpT8p1nqExuy41cn6HHXNt70lhw+OtvLk8m1+en88uFtPj5dHs8mxx8R83FfH6GPJN",
+	"SPh1uoBuaepLJq/KHdF7j2xqDb+thDqIWC5k69/ro0R1yB/Lg79crm2POrekNLDvZ2g/R7tNEl+DG/S3",
+	"Of8kks0wDJd7oX9zcJWvVIiXxkh1WxfS3omy06t/MBDsNn2jwfBVzdE+5dp+aB1QLQuJHA7pVhd4SFE2",
+	"211BRwtlsUuTQO8M29pCMpFySl+JsEOzze4AqKoKY0psNd+uPPpej9tmL3XKpB1UI31W+4NveHy30qqU",
+	"yTjUYqwaKI0uDJrac0r7sD04StpZjdov183Rp1bdnC2Wf59dnh0fdnXhYvplenbp388np9N54EU12VJ0",
+	"wmjr7hI93zo5coLiN8o6fJbmLeE1j+LW1dktjHtFZo62riVu9SQQkcYpzXO0qA0bf31igmhII1b1+WDs",
+	"Pyh0kz1qJe62hFy/l4S95YvMpL5+91NM59PK+3xX6XHnf0QXv6eJf7A3GH36KzqJcxHfOXi2tYq3u+Ve",
+	"tfP3NajvK/aWOmNjNuSFGN7vs8315r8BAAD//w==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

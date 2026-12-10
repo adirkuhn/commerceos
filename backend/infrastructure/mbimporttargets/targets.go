@@ -15,6 +15,7 @@ import (
 	"gorm.io/gorm"
 
 	appassets "github.com/adirkuhn/commerceos/application/assets"
+	appbookkeeping "github.com/adirkuhn/commerceos/application/bookkeeping"
 	appbanking "github.com/adirkuhn/commerceos/application/banking"
 	appcustomers "github.com/adirkuhn/commerceos/application/customers"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
@@ -133,9 +134,18 @@ func (t *Targets) AddAccount(ctx context.Context, a ledger.Account) (string, err
 				a.ID = x.ID
 			}
 		}
+		if a.Type == ledger.Revenue && a.Taxonomy != "" {
+			return t.linkRevenue(ctx)
+		}
 		return nil
 	})
 	return a.ID, err
+}
+
+// linkRevenue gives the sales codes without a revenue account the
+// chart's RGS turnover account of their box, as a chart set up by hand.
+func (t *Targets) linkRevenue(ctx context.Context) error {
+	return appbookkeeping.NewRevenueLinker(t.chart, t.vat).Link(ctx)
 }
 
 // SetUpChart starts the chart of a shop that has none with an account per
@@ -161,7 +171,12 @@ func (t *Targets) SetUpChart(ctx context.Context) (bool, error) {
 		if err := t.chart.CreateAll(ctx, plan); err != nil {
 			return err
 		}
+		// Not held: the import brings the books in on purpose, with the
+		// uses its own chart had, so posting starts right away.
 		if err := t.setups.Save(ctx, ledger.Setup{TenantID: tenantID, SetUpAt: time.Now().UTC()}); err != nil {
+			return err
+		}
+		if err := t.linkRevenue(ctx); err != nil {
 			return err
 		}
 		created = true
@@ -213,6 +228,9 @@ func (t *Targets) AddVATCode(ctx context.Context, c vat.Code) (string, error) {
 			return err
 		}
 		c = created[0]
+		if err := t.linkRevenue(ctx); err != nil {
+			return err
+		}
 		return eventrecord.Record(ctx, t.outbox, events.VATCodeCreated, c.ID, eventrecord.Data{"rate_basis_points": c.RateBasisPoints})
 	})
 	return c.ID, err

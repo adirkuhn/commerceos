@@ -3,19 +3,27 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
 import { apiErrorText } from '../api/apiErrorText'
 import { useTenantSettings } from '../settings/hooks/useTenantSettings'
-import { importVatCodes, listTaxCountries, listVatCodes } from './api'
+import { importVatCodes, listLedgerAccounts, listTaxCountries, listVatCodes, setVatCodeRevenueAccount } from './api'
 import { formatRate } from './format'
-import type { TaxCountry, VatCode, VatCodeKind } from './types'
+import { offered, type LedgerAccount, type TaxCountry, type VatCode, type VatCodeKind } from './types'
 
 const KINDS: VatCodeKind[] = ['sales', 'purchase', 'journal']
+
+// Same roles as the backend's settings writes.
+const EDITOR_ROLES = ['customer_owner', 'customer_admin', 'super_admin']
 
 // Settings > VAT: the one place a shop's tax is set up. Pick the country
 // and import its VAT codes (again later to bring them up to date); then
 // the codes products, orders and documents are taxed at, by the documents
-// they are for, with the boxes of the VAT return they report to.
+// they are for, with the boxes of the VAT return they report to. With a
+// chart of accounts, each sales code shows the revenue account its
+// turnover books on, which owners and admins can change.
 export function VatCodesSection() {
   const { t, i18n } = useTranslation('settings')
-  const { token } = useAuth()
+  const { token, user } = useAuth()
+  const canEdit = EDITOR_ROLES.includes(user?.role ?? '')
+  const [revenue, setRevenue] = useState<LedgerAccount[]>([])
+  const [savingRevenue, setSavingRevenue] = useState('')
   const { settings, save } = useTenantSettings(token ?? '')
   const [codes, setCodes] = useState<VatCode[] | null>(null)
   const [countries, setCountries] = useState<TaxCountry[]>([])
@@ -29,6 +37,10 @@ export function VatCodesSection() {
       .then(c => { if (live) setCodes(c) })
       .catch(e => { if (live) setError(apiErrorText(e) ?? t('vatCodes.loadFailed')) })
     listTaxCountries(token ?? '').then(c => { if (live) setCountries(c) }).catch(() => {})
+    // Without Financial or a chart there are no accounts: no column.
+    listLedgerAccounts(token ?? '')
+      .then(list => { if (live) setRevenue(list.filter(a => a.type === 'revenue')) })
+      .catch(() => {})
     return () => { live = false }
   }, [token, t])
 
@@ -47,6 +59,23 @@ export function VatCodesSection() {
     } finally {
       setSavingPrices(false)
     }
+  }
+
+  const onRevenue = async (code: VatCode, accountId: string) => {
+    setSavingRevenue(code.id)
+    setError('')
+    try {
+      const saved = await setVatCodeRevenueAccount(token ?? '', code.id, accountId || null)
+      setCodes(list => list?.map(c => (c.id === saved.id ? { ...c, revenue_account_id: saved.revenue_account_id ?? null } : c)) ?? null)
+    } catch (err) {
+      setError(apiErrorText(err) ?? t('vatCodes.revenueFailed'))
+    } finally {
+      setSavingRevenue('')
+    }
+  }
+  const accountLabel = (id?: string | null) => {
+    const a = revenue.find(x => x.id === id)
+    return a ? `${a.code} ${a.name}` : t('vatCodes.salesAccount')
   }
 
   const countryName = (code: string) => new Intl.DisplayNames([i18n.language], { type: 'region' }).of(code) ?? code
@@ -108,6 +137,7 @@ export function VatCodesSection() {
         const rows = codes.filter(c => c.kind === kind && !c.country)
         if (rows.length === 0) return null
         const caption = t(`vatCodes.kind.${kind}`)
+        const withRevenue = kind === 'sales' && revenue.length > 0
         return (
           <table key={kind} aria-label={caption} className="w-full text-sm bg-raised rounded-xl border border-line overflow-hidden">
             <caption className="text-left text-xs font-semibold caps-label text-ink-4 pb-2">{caption}</caption>
@@ -116,6 +146,7 @@ export function VatCodesSection() {
                 <th scope="col" className="text-left font-medium px-4 py-2">{t('vatCodes.name')}</th>
                 <th scope="col" className="text-right font-medium px-4 py-2 w-20">{t('vatCodes.rate')}</th>
                 <th scope="col" className="text-left font-medium px-4 py-2 w-32">{t('vatCodes.boxes')}</th>
+                {withRevenue && <th scope="col" className="text-left font-medium px-4 py-2">{t('vatCodes.revenueAccount')}</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -127,12 +158,27 @@ export function VatCodesSection() {
                   </td>
                   <td className="px-4 py-2.5 text-right tabular-nums text-ink-2">{formatRate(c.rate_basis_points, i18n.language)}</td>
                   <td className="px-4 py-2.5 text-ink-3">{c.boxes.length > 0 ? c.boxes.join(', ') : '—'}</td>
+                  {withRevenue && (
+                    <td className="px-4 py-1.5 text-ink-2">
+                      {canEdit
+                        ? (
+                          <select aria-label={t('vatCodes.revenueAccountFor', { name: c.name })} value={c.revenue_account_id ?? ''}
+                            disabled={savingRevenue === c.id} onChange={e => void onRevenue(c, e.target.value)}
+                            className="w-full max-w-64 px-2 py-1 text-sm rounded-lg bg-raised border border-line text-ink-2 outline-none focus:ring-1 focus:ring-focus disabled:opacity-50">
+                            <option value="">{t('vatCodes.salesAccount')}</option>
+                            {offered(revenue, c.revenue_account_id).map(a => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+                          </select>
+                        )
+                        : accountLabel(c.revenue_account_id)}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
           </table>
         )
       })}
+      {revenue.length > 0 && hasCodes && <p className="text-2xs text-ink-4">{t('vatCodes.revenueHelp')}</p>}
     </div>
   )
 }

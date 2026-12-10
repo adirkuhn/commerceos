@@ -10,7 +10,7 @@ BIvaKouVvpDes,0101010.04,Desinvesteringen,Desinvesteringen kosten van oprichting
 BIvaKouVvpDda,0101010.05,Afstotingen,Afstotingen kosten van oprichting en van uitgifte van aandelen,C,5,BIvaKouVvp,true
 BIvaKouVvpOmv,0101010.06,Omrekeningsverschillen,Omrekeningsverschillen kosten van oprichting en van uitgifte van aandelen,D,5,BIvaKouVvp,true
 BIvaKouVvpOvm,0101010.07,Overige mutaties,Overige mutaties kosten van oprichting en van uitgifte van aandelen,D,5,BIvaKouVvp,true
-BIvaKouAkp,101015,Actuele kostprijs,Actuele kostprijs kosten van oprichting en van uitgifte van aandelen,D,4,BIvaKou,true
+BIvaKouAkp,0101015,Actuele kostprijs,Actuele kostprijs kosten van oprichting en van uitgifte van aandelen,D,4,BIvaKou,true
 BIvaKouAkpBeg,0101015.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) kosten van oprichting en van uitgifte van aandelen,D,5,BIvaKouAkp,true
 BIvaKouAkpInv,0101015.02,Investeringen,Investeringen kosten van oprichting en van uitgifte van aandelen,D,5,BIvaKouAkp,true
 BIvaKouAkpAdo,0101015.03,Bij overname verkregen activa,Bij overname verkregen activa kosten van oprichting en van uitgifte van aandelen,D,5,BIvaKouAkp,true
@@ -38,7 +38,7 @@ BIvaKooVvpDes,0102010.04,Desinvesteringen,Desinvesteringen kosten van ontwikkeli
 BIvaKooVvpDda,0102010.05,Afstotingen,Afstotingen kosten van ontwikkeling,C,5,BIvaKooVvp,true
 BIvaKooVvpOmv,0102010.06,Omrekeningsverschillen,Omrekeningsverschillen kosten van ontwikkeling,D,5,BIvaKooVvp,true
 BIvaKooVvpOvm,0102010.07,Overige mutaties,Overige mutaties kosten van ontwikkeling,D,5,BIvaKooVvp,true
-BIvaKooAkp,102015,Actuele kostprijs,Actuele kostprijs kosten van ontwikkeling,D,4,BIvaKoo,true
+BIvaKooAkp,0102015,Actuele kostprijs,Actuele kostprijs kosten van ontwikkeling,D,4,BIvaKoo,true
 BIvaKooAkpBeg,0102015.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) kosten van ontwikkeling,D,5,BIvaKooAkp,true
 BIvaKooAkpInv,0102015.02,Investeringen,Investeringen kosten van ontwikkeling,D,5,BIvaKooAkp,true
 BIvaKooAkpAdo,0102015.03,Bij overname verkregen activa,Bij overname verkregen activa kosten van ontwikkeling,D,5,BIvaKooAkp,true
@@ -66,7 +66,7 @@ BIvaCevVvpDes,0106010.04,Desinvesteringen,"Desinvesteringen concessies, vergunni
 BIvaCevVvpDda,0106010.05,Afstotingen,"Afstotingen concessies, vergunningen en intellectuele eigendom",C,5,BIvaCevVvp,true
 BIvaCevVvpOmv,0106010.06,Omrekeningsverschillen,"Omrekeningsverschillen concessies, vergunningen en intellectuele eigendom",D,5,BIvaCevVvp,true
 BIvaCevVvpOvm,0106010.07,Overige mutaties,"Overige mutaties concessies, vergunningen en intellectuele eigendom",D,5,BIvaCevVvp,true
-BIvaCevAkp,106015,Actuele kostprijs,"Actuele kostprijs concessies, vergunningen en intellectuele eigendom",D,4,BIvaCev,true
+BIvaCevAkp,0106015,Actuele kostprijs,"Actuele kostprijs concessies, vergunningen en intellectuele eigendom",D,4,BIvaCev,true
 BIvaCevAkpBeg,0106015.01,Beginbalans (overname eindsaldo vorig jaar),"Beginbalans (overname eindsaldo vorig jaar) concessies, vergunningen en intellectuele eigendom",D,5,BIvaCevAkp,true
 BIvaCevAkpInv,0106015.02,Investeringen,"Investeringen concessies, vergunningen en intellectuele eigendom",D,5,BIvaCevAkp,true
 BIvaCevAkpAdo,0106015.03,Bij overname verkregen activa,"Bij overname verkregen activa concessies, vergunningen en intellectuele eigendom",D,5,BIvaCevAkp,true
@@ -94,7 +94,7 @@ BIvaGooVvpDes,0107010.04,Desinvesteringen,Desinvesteringen goodwill,C,5,BIvaGooV
 BIvaGooVvpDda,0107010.05,Afstotingen,Afstotingen goodwill,C,5,BIvaGooVvp,true
 BIvaGooVvpOmv,0107010.06,Omrekeningsverschillen,Omrekeningsverschillen goodwill,D,5,BIvaGooVvp,true
 BIvaGooVvpOvm,0107010.07,Overige mutaties,Overige mutaties goodwill,D,5,BIvaGooVvp,true
-BIvaGooAkp,107015,Actuele kostprijs,Actuele kostprijs goodwill,D,4,BIvaGoo,true
+BIvaGooAkp,0107015,Actuele kostprijs,Actuele kostprijs goodwill,D,4,BIvaGoo,true
 BIvaGooAkpBeg,0107015.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) goodwill,D,5,BIvaGooAkp,true
 BIvaGooAkpInv,0107015.02,Investeringen,Investeringen goodwill,D,5,BIvaGooAkp,true
 BIvaGooAkpAdo,0107015.03,Bij overname verkregen activa,Bij overname verkregen activa goodwill,D,5,BIvaGooAkp,true
@@ -124,7 +124,7 @@ BIvaVoiVvpDes,0109010.04,Desinvesteringen,Desinvesteringen vooruitbetalingen op 
 BIvaVoiVvpDda,0109010.05,Afstotingen,Afstotingen vooruitbetalingen op immateriële vaste activa,C,5,BIvaVoiVvp,true
 BIvaVoiVvpOmv,0109010.06,Omrekeningsverschillen,Omrekeningsverschillen vooruitbetalingen op immateriële vaste activa,D,5,BIvaVoiVvp,true
 BIvaVoiVvpOvm,0109010.07,Overige mutaties,Overige mutaties vooruitbetalingen op immateriële vaste activa,D,5,BIvaVoiVvp,true
-BIvaVoiAkp,109015,Actuele kostprijs,Actuele kostprijs vooruitbetalingen op immateriële vaste activa,D,4,BIvaVoi,true
+BIvaVoiAkp,0109015,Actuele kostprijs,Actuele kostprijs vooruitbetalingen op immateriële vaste activa,D,4,BIvaVoi,true
 BIvaVoiAkpBeg,0109015.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) vooruitbetalingen op immateriële vaste activa,D,5,BIvaVoiAkp,true
 BIvaVoiAkpInv,0109015.02,Investeringen,Investeringen vooruitbetalingen op immateriële vaste activa,D,5,BIvaVoiAkp,true
 BIvaVoiAkpAdo,0109015.03,Bij overname verkregen activa,Bij overname verkregen activa vooruitbetalingen op immateriële vaste activa,D,5,BIvaVoiAkp,true
@@ -143,8 +143,8 @@ BIvaVoiCuhBeg,0109030.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans
 BIvaVoiCuhHer,0109030.02,Herwaarderingen,Herwaarderingen vooruitbetalingen op immateriële vaste activa,D,5,BIvaVoiCuh,true
 BIvaVoiCuhAfh,0109030.03,Afschrijving herwaarderingen,Afschrijving herwaarderingen vooruitbetalingen op immateriële vaste activa,C,5,BIvaVoiCuh,true
 BIvaVoiCuhDeh,0109030.04,Desinvestering herwaarderingen,Desinvestering herwaarderingen vooruitbetalingen op immateriële vaste activa,C,5,BIvaVoiCuh,true
-BIvaOksAkp,112015,Actuele kostprijs,Actuele kostprijs,D,4,BIvaVoi,false
-BIvaIksAkp,113015,Actuele kostprijs,Actuele kostprijs,D,4,BIvaVoi,false
+BIvaOksAkp,0112015,Actuele kostprijs,Actuele kostprijs,D,4,BIvaVoi,false
+BIvaIksAkp,0113015,Actuele kostprijs,Actuele kostprijs,D,4,BIvaVoi,false
 BIvaOiv,0110000,Overige immateriële vaste activa,Overige immateriële vaste activa,D,3,BIva,false
 BIvaOivVvp,0110010,Verkrijgings- of vervaardigingsprijs,Verkrijgings- of vervaardigingsprijs overige immateriële vaste activa,D,4,BIvaOiv,false
 BIvaOivVvpBeg,0110010.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) overige immateriële vaste activa,D,5,BIvaOivVvp,false
@@ -154,7 +154,7 @@ BIvaOivVvpDes,0110010.04,Desinvesteringen,Desinvesteringen overige immateriële 
 BIvaOivVvpDda,0110010.05,Afstotingen,Afstotingen overige immateriële vaste activa,C,5,BIvaOivVvp,false
 BIvaOivVvpOmv,0110010.06,Omrekeningsverschillen,Omrekeningsverschillen overige immateriële vaste activa,D,5,BIvaOivVvp,false
 BIvaOivVvpOvm,0110010.07,Overige mutaties,Overige mutaties overige immateriële vaste activa,D,5,BIvaOivVvp,false
-BIvaOivAkp,110015,Actuele kostprijs,Actuele kostprijs overige immateriële vaste activa,D,4,BIvaOiv,false
+BIvaOivAkp,0110015,Actuele kostprijs,Actuele kostprijs overige immateriële vaste activa,D,4,BIvaOiv,false
 BIvaOivAkpBeg,0110015.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) overige immateriële vaste activa,D,5,BIvaOivAkp,false
 BIvaOivAkpInv,0110015.02,Investeringen,Investeringen overige immateriële vaste activa,D,5,BIvaOivAkp,false
 BIvaOivAkpAdo,0110015.03,Bij overname verkregen activa,Bij overname verkregen activa overige immateriële vaste activa,D,5,BIvaOivAkp,false
@@ -185,7 +185,7 @@ BMvaTerVvpDda,0201010.06,Afstotingen,Afstotingen terreinen,C,5,BMvaTerVvp,true
 BMvaTerVvpOmv,0201010.07,Omrekeningsverschillen,Omrekeningsverschillen terreinen,D,5,BMvaTerVvp,true
 BMvaTerVvpOve,0201010.08,Overboekingen,Overboekingen terreinen,D,5,BMvaTerVvp,true
 BMvaTerVvpOvm,0201010.09,Overige mutaties,Overige mutaties terreinen,D,5,BMvaTerVvp,true
-BMvaTerAkp,201015,Actuele kostprijs,Actuele kostprijs terreinen,D,4,BMvaTer,true
+BMvaTerAkp,0201015,Actuele kostprijs,Actuele kostprijs terreinen,D,4,BMvaTer,true
 BMvaTerAkpBeg,0201015.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) terreinen,D,5,BMvaTerAkp,true
 BMvaTerAkpIna,0201015.02,Investeringen,Investeringen terreinen,D,5,BMvaTerAkp,true
 BMvaTerAkpAdo,0201015.04,Verwervingen via fusies en overnames,Verwervingen via fusies en overnames terreinen,D,5,BMvaTerAkp,true
@@ -207,7 +207,7 @@ BMvaTerCuhHer,0201030.02,Herwaarderingen,Herwaarderingen terreinen,D,5,BMvaTerCu
 BMvaTerCuhAfh,0201030.03,Afschrijving herwaarderingen,Afschrijving herwaarderingen terreinen,C,5,BMvaTerCuh,true
 BMvaTerCuhDeh,0201030.04,Desinvestering herwaarderingen,Desinvestering herwaarderingen terreinen,C,5,BMvaTerCuh,true
 BMvaTerCuhOvm,0201030.06,Overige mutaties herwaarderingen,Overige mutaties herwaarderingen terreinen,D,5,BMvaTerCuh,true
-BMvaTeiAkp,201115,Actuele kostprijs,Actuele kostprijs,D,4,BMvaTer,false
+BMvaTeiAkp,0201115,Actuele kostprijs,Actuele kostprijs,D,4,BMvaTer,false
 BMvaBeg,0202000,Bedrijfsgebouwen,Bedrijfsgebouwen,D,3,BMva,true
 BMvaBegVvp,0202010,Verkrijgings- of vervaardigingsprijs,Verkrijgings- of vervaardigingsprijs bedrijfsgebouwen,D,4,BMvaBeg,true
 BMvaBegVvpBeg,0202010.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) bedrijfsgebouwen,D,5,BMvaBegVvp,true
@@ -218,7 +218,7 @@ BMvaBegVvpDda,0202010.07,Afstotingen,Afstotingen bedrijfsgebouwen,C,5,BMvaBegVvp
 BMvaBegVvpOmv,0202010.08,Omrekeningsverschillen,Omrekeningsverschillen bedrijfsgebouwen,D,5,BMvaBegVvp,true
 BMvaBegVvpOve,0202010.09,Overboekingen,Overboekingen bedrijfsgebouwen,D,5,BMvaBegVvp,true
 BMvaBegVvpOvm,0202010.10,Overige mutaties,Overige mutaties bedrijfsgebouwen,D,5,BMvaBegVvp,true
-BMvaBegAkp,202015,Actuele kostprijs,Actuele kostprijs bedrijfsgebouwen,D,4,BMvaBeg,true
+BMvaBegAkp,0202015,Actuele kostprijs,Actuele kostprijs bedrijfsgebouwen,D,4,BMvaBeg,true
 BMvaBegAkpBeg,0202015.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) bedrijfsgebouwen,D,5,BMvaBegAkp,true
 BMvaBegAkpLie,0202015.04,Investeringen,Investeringen bedrijfsgebouwen,D,5,BMvaBegAkp,true
 BMvaBegAkpAdo,0202015.05,Verwervingen via fusies en overnames,Verwervingen via fusies en overnames bedrijfsgebouwen,D,5,BMvaBegAkp,true
@@ -250,7 +250,7 @@ BMvaVerVvpDda,0203010.07,Afstotingen,Afstotingen verbouwingen,C,5,BMvaVerVvp,tru
 BMvaVerVvpOmv,0203010.08,Omrekeningsverschillen,Omrekeningsverschillen verbouwingen,D,5,BMvaVerVvp,true
 BMvaVerVvpOve,0203010.09,Overboekingen,Overboekingen verbouwingen,D,5,BMvaVerVvp,true
 BMvaVerVvpOvm,0203010.10,Overige mutaties,Overige mutaties verbouwingen,D,5,BMvaVerVvp,true
-BMvaVerAkp,203015,Actuele kostprijs,Actuele kostprijs verbouwingen,D,4,BMvaVer,true
+BMvaVerAkp,0203015,Actuele kostprijs,Actuele kostprijs verbouwingen,D,4,BMvaVer,true
 BMvaVerAkpBeg,0203015.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) verbouwingen,D,5,BMvaVerAkp,true
 BMvaVerAkpIna,0203015.02,Investeringen,Investeringen verbouwingen,D,5,BMvaVerAkp,true
 BMvaVerAkpAdo,0203015.05,Verwervingen via fusies en overnames,Verwervingen via fusies en overnames verbouwingen,D,5,BMvaVerAkp,true
@@ -282,7 +282,7 @@ BMvaMeiVvpDda,0210010.07,Afstotingen,Afstotingen machines en installaties,C,5,BM
 BMvaMeiVvpOmv,0210010.08,Omrekeningsverschillen,Omrekeningsverschillen machines en installaties,D,5,BMvaMeiVvp,true
 BMvaMeiVvpOve,0210010.09,Overboekingen,Overboekingen machines en installaties,D,5,BMvaMeiVvp,true
 BMvaMeiVvpOvm,0210010.10,Overige mutaties,Overige mutaties machines en installaties,D,5,BMvaMeiVvp,true
-BMvaMeiAkp,210015,Actuele kostprijs,Actuele kostprijs machines en installaties,D,4,BMvaMei,true
+BMvaMeiAkp,0210015,Actuele kostprijs,Actuele kostprijs machines en installaties,D,4,BMvaMei,true
 BMvaMeiAkpBeg,0210015.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) machines en installaties,D,5,BMvaMeiAkp,true
 BMvaMeiAkpIna,0210015.02,Investeringen,Investeringen machines en installaties,D,5,BMvaMeiAkp,true
 BMvaMeiAkpAdo,0210015.05,Verwervingen via fusies en overnames,Verwervingen via fusies en overnames machines en installaties,D,5,BMvaMeiAkp,true
@@ -314,7 +314,7 @@ BMvaObeVvpDda,0214010.07,Afstotingen,Afstotingen andere vaste bedrijfsmiddelen,C
 BMvaObeVvpOmv,0214010.08,Omrekeningsverschillen,Omrekeningsverschillen andere vaste bedrijfsmiddelen,D,5,BMvaObeVvp,true
 BMvaObeVvpOve,0214010.09,Overboekingen,Overboekingen andere vaste bedrijfsmiddelen,D,5,BMvaObeVvp,true
 BMvaObeVvpOvm,0214010.10,Overige mutaties,Overige mutaties andere vaste bedrijfsmiddelen,D,5,BMvaObeVvp,true
-BMvaObeAkp,214015,Actuele kostprijs,Actuele kostprijs andere vaste bedrijfsmiddelen,D,4,BMvaObe,true
+BMvaObeAkp,0214015,Actuele kostprijs,Actuele kostprijs andere vaste bedrijfsmiddelen,D,4,BMvaObe,true
 BMvaObeAkpBeg,0214015.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) andere vaste bedrijfsmiddelen,D,5,BMvaObeAkp,true
 BMvaObeAkpIna,0214015.02,Investeringen,Investeringen andere vaste bedrijfsmiddelen,D,5,BMvaObeAkp,true
 BMvaObeAkpAdo,0214015.05,Verwervingen via fusies en overnames,Verwervingen via fusies en overnames andere vaste bedrijfsmiddelen,D,5,BMvaObeAkp,true
@@ -346,7 +346,7 @@ BMvaBeiVvpDda,0215010.07,Afstotingen,Afstotingen inventaris,C,5,BMvaBeiVvp,true
 BMvaBeiVvpOmv,0215010.08,Omrekeningsverschillen,Omrekeningsverschillen inventaris,D,5,BMvaBeiVvp,true
 BMvaBeiVvpOve,0215010.09,Overboekingen,Overboekingen inventaris,D,5,BMvaBeiVvp,true
 BMvaBeiVvpOvm,0215010.10,Overige mutaties,Overige mutaties inventaris,D,5,BMvaBeiVvp,true
-BMvaBeiAkp,215015,Actuele kostprijs,Actuele kostprijs inventaris,D,4,BMvaBei,true
+BMvaBeiAkp,0215015,Actuele kostprijs,Actuele kostprijs inventaris,D,4,BMvaBei,true
 BMvaBeiAkpBeg,0215015.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) inventaris,D,5,BMvaBeiAkp,true
 BMvaBeiAkpIna,0215015.02,Investeringen,Investeringen inventaris,D,5,BMvaBeiAkp,true
 BMvaBeiAkpAdo,0215015.05,Verwervingen via fusies en overnames,Verwervingen via fusies en overnames inventaris,D,5,BMvaBeiAkp,true
@@ -378,7 +378,7 @@ BMvaTevVvpDda,0213010.07,Afstotingen,Afstotingen automobielen en overige transpo
 BMvaTevVvpOmv,0213010.08,Omrekeningsverschillen,Omrekeningsverschillen automobielen en overige transportmiddelen,D,5,BMvaTevVvp,true
 BMvaTevVvpOve,0213010.09,Overboekingen,Overboekingen automobielen en overige transportmiddelen,D,5,BMvaTevVvp,true
 BMvaTevVvpOvm,0213010.10,Overige mutaties,Overige mutaties automobielen en overige transportmiddelen,D,5,BMvaTevVvp,true
-BMvaTevAkp,213015,Actuele kostprijs,Actuele kostprijs automobielen en overige transportmiddelen,D,4,BMvaTev,true
+BMvaTevAkp,0213015,Actuele kostprijs,Actuele kostprijs automobielen en overige transportmiddelen,D,4,BMvaTev,true
 BMvaTevAkpBeg,0213015.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) automobielen en overige transportmiddelen,D,5,BMvaTevAkp,true
 BMvaTevAkpIna,0213015.02,Investeringen,Investeringen automobielen en overige transportmiddelen,D,5,BMvaTevAkp,true
 BMvaTevAkpAdo,0213015.05,Verwervingen via fusies en overnames,Verwervingen via fusies en overnames automobielen en overige transportmiddelen,D,5,BMvaTevAkp,true
@@ -412,7 +412,7 @@ BMvaVbiVvpDda,0216010.07,Afstotingen,Afstotingen vaste bedrijfsmiddelen in uitvo
 BMvaVbiVvpOmv,0216010.08,Omrekeningsverschillen,Omrekeningsverschillen vaste bedrijfsmiddelen in uitvoering,D,5,BMvaVbiVvp,true
 BMvaVbiVvpOve,0216010.09,Overboekingen,Overboekingen vaste bedrijfsmiddelen in uitvoering,D,5,BMvaVbiVvp,true
 BMvaVbiVvpOvm,0216010.10,Overige mutaties,Overige mutaties vaste bedrijfsmiddelen in uitvoering,D,5,BMvaVbiVvp,true
-BMvaVbiAkp,216015,Actuele kostprijs,Actuele kostprijs vaste bedrijfsmiddelen in uitvoering,D,4,BMvaVbi,true
+BMvaVbiAkp,0216015,Actuele kostprijs,Actuele kostprijs vaste bedrijfsmiddelen in uitvoering,D,4,BMvaVbi,true
 BMvaVbiAkpBeg,0216015.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) vaste bedrijfsmiddelen in uitvoering,D,5,BMvaVbiAkp,true
 BMvaVbiAkpIna,0216015.02,Investeringen,Investeringen vaste bedrijfsmiddelen in uitvoering,D,5,BMvaVbiAkp,true
 BMvaVbiAkpAdo,0216015.05,Verwervingen via fusies en overnames,Verwervingen via fusies en overnames vaste bedrijfsmiddelen in uitvoering,D,5,BMvaVbiAkp,true
@@ -432,8 +432,8 @@ BMvaVbiCuhBeg,0216030.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans
 BMvaVbiCuhHer,0216030.02,Herwaarderingen,Herwaarderingen vaste bedrijfsmiddelen in uitvoering,D,5,BMvaVbiCuh,true
 BMvaVbiCuhAfh,0216030.03,Afschrijving herwaarderingen,Afschrijving herwaarderingen vaste bedrijfsmiddelen in uitvoering,C,5,BMvaVbiCuh,true
 BMvaVbiCuhDeh,0216030.04,Desinvestering herwaarderingen,Desinvestering herwaarderingen vaste bedrijfsmiddelen in uitvoering,C,5,BMvaVbiCuh,true
-BMvaVmv,216100,Vooruitbetalingen op materiële vaste activa,Vooruitbetalingen op materiële vaste activa,D,3,BMva,true
-BMvaVmvVvp,216110,Verkrijgings- of vervaardigingsprijs,Verkrijgings- of vervaardigingsprijs vooruitbetalingen op materiële vaste activa,D,4,BMvaVmv,true
+BMvaVmv,0216100,Vooruitbetalingen op materiële vaste activa,Vooruitbetalingen op materiële vaste activa,D,3,BMva,true
+BMvaVmvVvp,0216110,Verkrijgings- of vervaardigingsprijs,Verkrijgings- of vervaardigingsprijs vooruitbetalingen op materiële vaste activa,D,4,BMvaVmv,true
 BMvaVmvVvpBeg,0216110.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) vooruitbetalingen op materiële vaste activa,D,5,BMvaVmvVvp,true
 BMvaVmvVvpIna,0216110.02,Investeringen,Investeringen vooruitbetalingen op materiële vaste activa,D,5,BMvaVmvVvp,true
 BMvaVmvVvpAdo,0216110.05,Verwervingen via fusies en overnames,Verwervingen via fusies en overnames vooruitbetalingen op materiële vaste activa,D,5,BMvaVmvVvp,true
@@ -442,7 +442,7 @@ BMvaVmvVvpDda,0216110.07,Afstotingen,Afstotingen vooruitbetalingen op materiële
 BMvaVmvVvpOmv,0216110.08,Omrekeningsverschillen,Omrekeningsverschillen vooruitbetalingen op materiële vaste activa,D,5,BMvaVmvVvp,true
 BMvaVmvVvpOve,0216110.09,Overboekingen,Overboekingen vooruitbetalingen op materiële vaste activa,D,5,BMvaVmvVvp,true
 BMvaVmvVvpOvm,0216110.10,Overige mutaties,Overige mutaties vooruitbetalingen op materiële vaste activa,D,5,BMvaVmvVvp,true
-BMvaVmvAkp,216115,Actuele kostprijs,Actuele kostprijs vooruitbetalingen op materiële vaste activa,D,4,BMvaVmv,true
+BMvaVmvAkp,0216115,Actuele kostprijs,Actuele kostprijs vooruitbetalingen op materiële vaste activa,D,4,BMvaVmv,true
 BMvaVmvAkpBeg,0216115.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) vooruitbetalingen op materiële vaste activa,D,5,BMvaVmvAkp,true
 BMvaVmvAkpIna,0216115.02,Investeringen,Investeringen vooruitbetalingen op materiële vaste activa,D,5,BMvaVmvAkp,true
 BMvaVmvAkpAdo,0216115.05,Verwervingen via fusies en overnames,Verwervingen via fusies en overnames vooruitbetalingen op materiële vaste activa,D,5,BMvaVmvAkp,true
@@ -451,13 +451,13 @@ BMvaVmvAkpDda,0216115.07,Afstotingen,Afstotingen vooruitbetalingen op materiële
 BMvaVmvAkpOmv,0216115.08,Omrekeningsverschillen,Omrekeningsverschillen vooruitbetalingen op materiële vaste activa,D,5,BMvaVmvAkp,true
 BMvaVmvAkpOve,0216115.09,Overboekingen,Overboekingen vooruitbetalingen op materiële vaste activa,D,5,BMvaVmvAkp,true
 BMvaVmvAkpOvm,0216115.10,Overige mutaties,Overige mutaties vooruitbetalingen op materiële vaste activa,D,5,BMvaVmvAkp,true
-BMvaVmvCae,216120,Cumulatieve afschrijvingen en waardeverminderingen,Cumulatieve afschrijvingen en waardeverminderingen vooruitbetalingen op materiële vaste activa,C,4,BMvaVmv,true
+BMvaVmvCae,0216120,Cumulatieve afschrijvingen en waardeverminderingen,Cumulatieve afschrijvingen en waardeverminderingen vooruitbetalingen op materiële vaste activa,C,4,BMvaVmv,true
 BMvaVmvCaeBeg,0216120.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) vooruitbetalingen op materiële vaste activa,C,5,BMvaVmvCae,true
 BMvaVmvCaeAfs,0216120.02,Afschrijvingen,Afschrijvingen vooruitbetalingen op materiële vaste activa,C,5,BMvaVmvCae,true
 BMvaVmvCaeDca,0216120.03,Afschrijving op desinvesteringen,Afschrijving op desinvesteringen vooruitbetalingen op materiële vaste activa,D,5,BMvaVmvCae,true
 BMvaVmvCaeWvr,0216120.04,Bijzondere waardeverminderingen,Bijzondere waardeverminderingen vooruitbetalingen op materiële vaste activa,C,5,BMvaVmvCae,true
 BMvaVmvCaeTvw,0216120.05,Terugneming van bijzondere waardeverminderingen,Terugneming van bijzondere waardeverminderingen vooruitbetalingen op materiële vaste activa,D,5,BMvaVmvCae,true
-BMvaVmvCuh,216130,Cumulatieve herwaarderingen,Cumulatieve herwaarderingen vooruitbetalingen op materiële vaste activa,D,4,BMvaVmv,true
+BMvaVmvCuh,0216130,Cumulatieve herwaarderingen,Cumulatieve herwaarderingen vooruitbetalingen op materiële vaste activa,D,4,BMvaVmv,true
 BMvaVmvCuhBeg,0216130.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) vooruitbetalingen op materiële vaste activa,D,5,BMvaVmvCuh,true
 BMvaVmvCuhHer,0216130.02,Herwaarderingen,Herwaarderingen vooruitbetalingen op materiële vaste activa,D,5,BMvaVmvCuh,true
 BMvaVmvCuhAfh,0216130.03,Afschrijving herwaarderingen,Afschrijving herwaarderingen vooruitbetalingen op materiële vaste activa,C,5,BMvaVmvCuh,true
@@ -472,7 +472,7 @@ BMvaNadVvpDda,0217010.07,Afstotingen,Afstotingen niet aan de bedrijfsuitoefening
 BMvaNadVvpOmv,0217010.08,Omrekeningsverschillen,Omrekeningsverschillen niet aan de bedrijfsuitoefening dienstbare materiële vaste activa,D,5,BMvaNadVvp,true
 BMvaNadVvpOve,0217010.09,Overboekingen,Overboekingen niet aan de bedrijfsuitoefening dienstbare materiële vaste activa,D,5,BMvaNadVvp,true
 BMvaNadVvpOvm,0217010.10,Overige mutaties,Overige mutaties niet aan de bedrijfsuitoefening dienstbare materiële vaste activa,D,5,BMvaNadVvp,true
-BMvaNadAkp,217015,Actuele kostprijs,Actuele kostprijs niet aan de bedrijfsuitoefening dienstbare materiële vaste activa,D,4,BMvaNad,true
+BMvaNadAkp,0217015,Actuele kostprijs,Actuele kostprijs niet aan de bedrijfsuitoefening dienstbare materiële vaste activa,D,4,BMvaNad,true
 BMvaNadAkpBeg,0217015.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) niet aan de bedrijfsuitoefening dienstbare materiële vaste activa,D,5,BMvaNadAkp,true
 BMvaNadAkpIna,0217015.02,Investeringen,Investeringen niet aan de bedrijfsuitoefening dienstbare materiële vaste activa,D,5,BMvaNadAkp,true
 BMvaNadAkpAdo,0217015.05,Verwervingen via fusies en overnames,Verwervingen via fusies en overnames niet aan de bedrijfsuitoefening dienstbare materiële vaste activa,D,5,BMvaNadAkp,true
@@ -505,7 +505,7 @@ BVasVioVvpDda,0204010.13,Afstotingen,Afstotingen,C,5,BVasVioVvp,true
 BVasVioVvpOmv,0204010.08,Omrekeningsverschillen,Omrekeningsverschillen,D,5,BVasVioVvp,true
 BVasVioVvpOve,0204010.09,Overboekingen,Overboekingen,D,5,BVasVioVvp,true
 BVasVioVvpOvm,0204010.10,Overige mutaties,Overige mutaties,D,5,BVasVioVvp,true
-BVasVioAkp,204015,Actuele kostprijs,Actuele kostprijs vastgoedbeleggingen in ontwikkeling,D,4,BVasVio,true
+BVasVioAkp,0204015,Actuele kostprijs,Actuele kostprijs vastgoedbeleggingen in ontwikkeling,D,4,BVasVio,true
 BVasVioAkpBeg,0204015.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) vastgoedbeleggingen in ontwikkeling,D,5,BVasVioAkp,true
 BVasVioAkpIna,0204015.02,Initiële verkrijgingen,Initiële verkrijgingen,D,5,BVasVioAkp,true
 BVasVioAkpUne,0204015.11,Uitgaven na eerste waardering,Uitgaven na eerste waardering,D,5,BVasVioAkp,true
@@ -541,7 +541,7 @@ BVasSviVvpDda,0205010.13,Afstotingen,Afstotingen,C,5,BVasSviVvp,true
 BVasSviVvpOmv,0205010.08,Omrekeningsverschillen,Omrekeningsverschillen,D,5,BVasSviVvp,true
 BVasSviVvpOve,0205010.09,Overboekingen,Overboekingen,D,5,BVasSviVvp,true
 BVasSviVvpOvm,0205010.10,Overige mutaties,Overige mutaties,D,5,BVasSviVvp,true
-BVasSviAkp,205015,Actuele kostprijs,Actuele kostprijs vastgoedbeleggingen in exploitatie,D,4,BVasSvi,true
+BVasSviAkp,0205015,Actuele kostprijs,Actuele kostprijs vastgoedbeleggingen in exploitatie,D,4,BVasSvi,true
 BVasSviAkpBeg,0205015.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) vastgoedbeleggingen in exploitatie,D,5,BVasSviAkp,true
 BVasSviAkpIna,0205015.02,Initiële verkrijgingen,Initiële verkrijgingen,D,5,BVasSviAkp,true
 BVasSviAkpUne,0205015.11,Uitgaven na eerste waardering,Uitgaven na eerste waardering,D,5,BVasSviAkp,true
@@ -626,14 +626,14 @@ BFvaVogVglDes,0305010.11,Desinvesteringen,Desinvesteringen vorderingen op groeps
 BFvaVogVglDda,0305010.12,Afstotingen,Afstotingen vorderingen op groepsmaatschappijen,C,5,BFvaVogVgl,true
 BFvaVogVglOmv,0305010.08,Omrekeningsverschillen,Omrekeningsverschillen vorderingen op groepsmaatschappijen,D,5,BFvaVogVgl,true
 BFvaVogVglOvm,0305010.10,Overige mutaties,Overige mutaties vorderingen op groepsmaatschappijen,D,5,BFvaVogVgl,true
-BFvaVogCae,305020,Cumulatieve afschrijvingen en waardeverminderingen,Cumulatieve afschrijvingen en waardeverminderingen vorderingen op groepsmaatschappijen,C,4,BFvaVog,true
+BFvaVogCae,0305020,Cumulatieve afschrijvingen en waardeverminderingen,Cumulatieve afschrijvingen en waardeverminderingen vorderingen op groepsmaatschappijen,C,4,BFvaVog,true
 BFvaVogCaeBeg,0305020.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) vorderingen op groepsmaatschappijen,C,5,BFvaVogCae,true
 BFvaVogCaeKod,0305020.02,Kortlopend deel,Kortlopend deel vorderingen op groepsmaatschappijen (langlopend),C,5,BFvaVogCae,true
 BFvaVogCaeAfs,0305020.03,Afschrijvingen,Afschrijvingen vorderingen op groepsmaatschappijen,C,5,BFvaVogCae,true
 BFvaVogCaeDca,0305020.04,Afschrijving op desinvesteringen,Afschrijving op desinvesteringen vorderingen op groepsmaatschappijen,D,5,BFvaVogCae,true
 BFvaVogCaeWvr,0305020.05,Bijzondere waardeverminderingen,Bijzondere waardeverminderingen vorderingen op groepsmaatschappijen,C,5,BFvaVogCae,true
 BFvaVogCaeTvw,0305020.06,Terugneming van bijzondere waardeverminderingen,Terugneming van bijzondere waardeverminderingen vorderingen op groepsmaatschappijen,D,5,BFvaVogCae,true
-BFvaVogCuh,305030,Cumulatieve herwaarderingen,Cumulatieve herwaarderingen vorderingen op groepsmaatschappijen,D,4,BFvaVog,true
+BFvaVogCuh,0305030,Cumulatieve herwaarderingen,Cumulatieve herwaarderingen vorderingen op groepsmaatschappijen,D,4,BFvaVog,true
 BFvaVogCuhBeg,0305030.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) vorderingen op groepsmaatschappijen,D,5,BFvaVogCuh,true
 BFvaVogCuhHer,0305030.02,Herwaarderingen,Herwaarderingen vorderingen op groepsmaatschappijen,D,5,BFvaVogCuh,true
 BFvaVogCuhAir,0305030.05,Aandeel in resultaat deelnemingen,Aandeel in resultaat deelnemingen vorderingen op groepsmaatschappijen,D,5,BFvaVogCuh,true
@@ -653,14 +653,14 @@ BFvaVovVolDes,0307010.11,Desinvesteringen,Desinvesteringen vorderingen op overig
 BFvaVovVolDda,0307010.12,Afstotingen,Afstotingen vorderingen op overige verbonden maatschappijen,C,5,BFvaVovVol,true
 BFvaVovVolOmv,0307010.08,Omrekeningsverschillen,Omrekeningsverschillen vorderingen op overige verbonden maatschappijen,D,5,BFvaVovVol,true
 BFvaVovVolOvm,0307010.10,Overige mutaties,Overige mutaties vorderingen op overige verbonden maatschappijen,D,5,BFvaVovVol,true
-BFvaVovCae,307020,Cumulatieve afschrijvingen en waardeverminderingen,Cumulatieve afschrijvingen en waardeverminderingen vorderingen op overige verbonden maatschappijen,C,4,BFvaVov,true
+BFvaVovCae,0307020,Cumulatieve afschrijvingen en waardeverminderingen,Cumulatieve afschrijvingen en waardeverminderingen vorderingen op overige verbonden maatschappijen,C,4,BFvaVov,true
 BFvaVovCaeBeg,0307020.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) vorderingen op overige verbonden maatschappijen,C,5,BFvaVovCae,true
 BFvaVovCaeKod,0307020.02,Kortlopend deel,Kortlopend deel vorderingen op overige verbonden maatschappijen (langlopend),C,5,BFvaVovCae,true
 BFvaVovCaeAfs,0307020.03,Afschrijvingen,Afschrijvingen vorderingen op overige verbonden maatschappijen,C,5,BFvaVovCae,true
 BFvaVovCaeDca,0307020.04,Afschrijving op desinvesteringen,Afschrijving op desinvesteringen vorderingen op overige verbonden maatschappijen,D,5,BFvaVovCae,true
 BFvaVovCaeWvr,0307020.05,Bijzondere waardeverminderingen,Bijzondere waardeverminderingen vorderingen op overige verbonden maatschappijen,C,5,BFvaVovCae,true
 BFvaVovCaeTvw,0307020.06,Terugneming van bijzondere waardeverminderingen,Terugneming van bijzondere waardeverminderingen vorderingen op overige verbonden maatschappijen,D,5,BFvaVovCae,true
-BFvaVovCuh,307030,Cumulatieve herwaarderingen,Cumulatieve herwaarderingen vorderingen op overige verbonden maatschappijen,D,4,BFvaVov,true
+BFvaVovCuh,0307030,Cumulatieve herwaarderingen,Cumulatieve herwaarderingen vorderingen op overige verbonden maatschappijen,D,4,BFvaVov,true
 BFvaVovCuhBeg,0307030.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) vorderingen op overige verbonden maatschappijen,D,5,BFvaVovCuh,true
 BFvaVovCuhHer,0307030.02,Herwaarderingen,Herwaarderingen vorderingen op overige verbonden maatschappijen,D,5,BFvaVovCuh,true
 BFvaVovCuhAir,0307030.05,Aandeel in resultaat deelnemingen,Aandeel in resultaat deelnemingen vorderingen op overige verbonden maatschappijen,D,5,BFvaVovCuh,true
@@ -703,14 +703,14 @@ BFvaVopVplDes,0306010.11,Desinvesteringen,Desinvesteringen vorderingen op partic
 BFvaVopVplDda,0306010.12,Afstotingen,Afstotingen vorderingen op participanten en op maatschappijen waarin wordt deelgenomen,C,5,BFvaVopVpl,true
 BFvaVopVplOmv,0306010.08,Omrekeningsverschillen,Omrekeningsverschillen vorderingen op participanten en op maatschappijen waarin wordt deelgenomen,D,5,BFvaVopVpl,true
 BFvaVopVplOvm,0306010.10,Overige mutaties,Overige mutaties vorderingen op participanten en op maatschappijen waarin wordt deelgenomen,D,5,BFvaVopVpl,true
-BFvaVopCae,306020,Cumulatieve afschrijvingen en waardeverminderingen,Cumulatieve afschrijvingen en waardeverminderingen vorderingen op participanten en op maatschappijen waarin wordt deelgenomen,C,4,BFvaVop,true
+BFvaVopCae,0306020,Cumulatieve afschrijvingen en waardeverminderingen,Cumulatieve afschrijvingen en waardeverminderingen vorderingen op participanten en op maatschappijen waarin wordt deelgenomen,C,4,BFvaVop,true
 BFvaVopCaeBeg,0306020.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) vorderingen op participanten en op maatschappijen waarin wordt deelgenomen,C,5,BFvaVopCae,true
 BFvaVopCaeKod,0306010.09,Kortlopend deel vorderingen op participanten en op maatschappijen waarin wordt deelgenomen (langlopend),Kortlopend deel vorderingen op participanten en op maatschappijen waarin wordt deelgenomen (langlopend),C,5,BFvaVopCae,true
 BFvaVopCaeAfs,0306020.03,Afschrijvingen,Afschrijvingen vorderingen op participanten en op maatschappijen waarin wordt deelgenomen,C,5,BFvaVopCae,true
 BFvaVopCaeDca,0306020.04,Afschrijving op desinvesteringen,Afschrijving op desinvesteringen vorderingen op participanten en op maatschappijen waarin wordt deelgenomen,D,5,BFvaVopCae,true
 BFvaVopCaeWvr,0306010.05,Bijzondere waardeverminderingen,Bijzondere waardeverminderingen vorderingen op participanten en op maatschappijen waarin wordt deelgenomen,C,5,BFvaVopCae,true
 BFvaVopCaeTvw,0306010.06,Terugneming van bijzondere waardeverminderingen,Terugneming van bijzondere waardeverminderingen vorderingen op participanten en op maatschappijen waarin wordt deelgenomen,D,5,BFvaVopCae,true
-BFvaVopCuh,306030,Cumulatieve herwaarderingen,Cumulatieve herwaarderingen vorderingen op participanten en op maatschappijen waarin wordt deelgenomen,D,4,BFvaVop,true
+BFvaVopCuh,0306030,Cumulatieve herwaarderingen,Cumulatieve herwaarderingen vorderingen op participanten en op maatschappijen waarin wordt deelgenomen,D,4,BFvaVop,true
 BFvaVopCuhBeg,0306030.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) vorderingen op participanten en op maatschappijen waarin wordt deelgenomen,D,5,BFvaVopCuh,true
 BFvaVopCuhHer,0306030.02,Herwaarderingen,Herwaarderingen vorderingen op participanten en op maatschappijen waarin wordt deelgenomen,D,5,BFvaVopCuh,true
 BFvaVopCuhAir,0306030.05,Aandeel in resultaat deelnemingen,Aandeel in resultaat deelnemingen vorderingen op participanten en op maatschappijen waarin wordt deelgenomen,D,5,BFvaVopCuh,true
@@ -741,7 +741,7 @@ BFvaOveCuhOvm,0304030.08,Overige mutaties waardeveranderingen,Overige mutaties w
 BFvaOveCuhAir,0304030.05,Aandeel in resultaat deelnemingen,Aandeel in resultaat deelnemingen overige effecten (langlopend),D,5,BFvaOveCuh,true
 BFvaOveCuhDvd,0304030.06,Dividend van deelnemingen,Dividend van deelnemingen overige effecten (langlopend),D,5,BFvaOveCuh,true
 BFvaOvr,0309000,Overige vorderingen,Overige vorderingen (langlopend),D,3,BFva,true
-BFvaOvrVob,309020,"Hoofdsom leningen, voorschotten en garanties ten behoeve van bestuurders","Hoofdsom leningen, voorschotten en garanties ten behoeve van bestuurders (langlopend)",D,4,BFvaOvr,true
+BFvaOvrVob,0309020,"Hoofdsom leningen, voorschotten en garanties ten behoeve van bestuurders","Hoofdsom leningen, voorschotten en garanties ten behoeve van bestuurders (langlopend)",D,4,BFvaOvr,true
 BFvaOvrVobBe1,0309020.01,Beginbalans (overname eindsaldo vorig jaar) vorderingen op bestuurders 1,Beginbalans (overname eindsaldo vorig jaar) vorderingen op bestuurders 1 (langlopend),D,5,BFvaOvrVob,false
 BFvaOvrVobBe2,0309020.02,Beginbalans (overname eindsaldo vorig jaar) vorderingen op bestuurders 2,Beginbalans (overname eindsaldo vorig jaar) vorderingen op bestuurders 2 (langlopend),D,5,BFvaOvrVob,false
 BFvaOvrVobBe3,0309020.03,Beginbalans (overname eindsaldo vorig jaar) vorderingen op bestuurders 3,Beginbalans (overname eindsaldo vorig jaar) vorderingen op bestuurders 3 (langlopend),D,5,BFvaOvrVob,false
@@ -757,7 +757,7 @@ BFvaOvrVobBeg,0309020.12,"Overige mutaties leningen, voorschotten en garanties v
 BFvaOvrVobBeh,0309020.13,"Overige mutaties leningen, voorschotten en garanties van bestuurders 3","Overige mutaties leningen, voorschotten en garanties van bestuurders 3 (langlopend)",D,5,BFvaOvrVob,false
 BFvaOvrVobBei,0309020.14,"Overige mutaties leningen, voorschotten en garanties van bestuurders 4","Overige mutaties leningen, voorschotten en garanties van bestuurders 4 (langlopend)",D,5,BFvaOvrVob,false
 BFvaOvrVobBej,0309020.15,"Overige mutaties leningen, voorschotten en garanties van bestuurders 5","Overige mutaties leningen, voorschotten en garanties van bestuurders 5 (langlopend)",D,5,BFvaOvrVob,false
-BFvaOvrVoa,309120,"Cumulatieve aflossingen en waardeverminderingen leningen, voorschotten en garanties bestuurders","Cumulatieve aflossingen en waardeverminderingen leningen, voorschotten en garanties bestuurders (langlopend)",C,4,BFvaOvr,true
+BFvaOvrVoa,0309120,"Cumulatieve aflossingen en waardeverminderingen leningen, voorschotten en garanties bestuurders","Cumulatieve aflossingen en waardeverminderingen leningen, voorschotten en garanties bestuurders (langlopend)",C,4,BFvaOvr,true
 BFvaOvrVoaBe1,0309120.01,Beginbalans cumulatieve aflossing vorderingen op bestuurders 1,Beginbalans cumulatieve aflossing vorderingen op bestuurders 1 (langlopend),C,5,BFvaOvrVoa,false
 BFvaOvrVoaBe2,0309120.02,Beginbalans cumulatieve aflossing vorderingen op bestuurders 2,Beginbalans cumulatieve aflossing vorderingen op bestuurders 2 (langlopend),C,5,BFvaOvrVoa,false
 BFvaOvrVoaBe3,0309120.03,Beginbalans cumulatieve aflossing vorderingen op bestuurders 3,Beginbalans cumulatieve aflossing vorderingen op bestuurders 3 (langlopend),C,5,BFvaOvrVoa,false
@@ -768,7 +768,7 @@ BFvaOvrVoaBeb,0309120.07,"Aflossing / afname leningen, voorschotten en garanties
 BFvaOvrVoaBec,0309120.08,"Aflossing / afname leningen, voorschotten en garanties bestuurders 3","Aflossing / afname leningen, voorschotten en garanties bestuurders 3 (langlopend)",C,5,BFvaOvrVoa,false
 BFvaOvrVoaBed,0309120.09,"Aflossing / afname leningen, voorschotten en garanties bestuurders 4","Aflossing / afname leningen, voorschotten en garanties bestuurders 4 (langlopend)",C,5,BFvaOvrVoa,false
 BFvaOvrVoaBee,0309120.10,"Aflossing / afname leningen, voorschotten en garanties bestuurders 5","Aflossing / afname leningen, voorschotten en garanties bestuurders 5 (langlopend)",C,5,BFvaOvrVoa,false
-BFvaOvrVgb,309021,"Hoofdsom leningen, voorschotten en garanties ten behoeve van gewezen bestuurders","Hoofdsom leningen, voorschotten en garanties ten behoeve van gewezen bestuurders (langlopend)",D,4,BFvaOvr,true
+BFvaOvrVgb,0309021,"Hoofdsom leningen, voorschotten en garanties ten behoeve van gewezen bestuurders","Hoofdsom leningen, voorschotten en garanties ten behoeve van gewezen bestuurders (langlopend)",D,4,BFvaOvr,true
 BFvaOvrVgbBe1,0309021.01,Beginbalans (overname eindsaldo vorig jaar) vorderingen op gewezen bestuurders 1,Beginbalans (overname eindsaldo vorig jaar) vorderingen op gewezen bestuurders 1 (langlopend),D,5,BFvaOvrVgb,false
 BFvaOvrVgbBe2,0309021.02,Beginbalans (overname eindsaldo vorig jaar) vorderingen op gewezen bestuurders 2,Beginbalans (overname eindsaldo vorig jaar) vorderingen op gewezen bestuurders 2 (langlopend),D,5,BFvaOvrVgb,false
 BFvaOvrVgbBe3,0309021.03,Beginbalans (overname eindsaldo vorig jaar) vorderingen op gewezen bestuurders 3,Beginbalans (overname eindsaldo vorig jaar) vorderingen op gewezen bestuurders 3 (langlopend),D,5,BFvaOvrVgb,false
@@ -784,7 +784,7 @@ BFvaOvrVgbBeg,0309021.12,"Overige mutaties leningen, voorschotten en garanties v
 BFvaOvrVgbBeh,0309021.13,"Overige mutaties leningen, voorschotten en garanties van gewezen bestuurders 3","Overige mutaties leningen, voorschotten en garanties van gewezen bestuurders 3",D,5,BFvaOvrVgb,false
 BFvaOvrVgbBei,0309021.14,"Overige mutaties leningen, voorschotten en garanties van gewezen bestuurders 4","Overige mutaties leningen, voorschotten en garanties van gewezen bestuurders 4",D,5,BFvaOvrVgb,false
 BFvaOvrVgbBej,0309021.15,"Overige mutaties leningen, voorschotten en garanties van gewezen bestuurders 5","Overige mutaties leningen, voorschotten en garanties van gewezen bestuurders 5",D,5,BFvaOvrVgb,false
-BFvaOvrVga,309121,"Cumulatieve aflossingen en waardeverminderingen leningen, voorschotten en garanties gewezen bestuurders (langlopend)","Cumulatieve aflossingen en waardeverminderingen leningen, voorschotten en garanties gewezen bestuurders (langlopend)",C,4,BFvaOvr,true
+BFvaOvrVga,0309121,"Cumulatieve aflossingen en waardeverminderingen leningen, voorschotten en garanties gewezen bestuurders (langlopend)","Cumulatieve aflossingen en waardeverminderingen leningen, voorschotten en garanties gewezen bestuurders (langlopend)",C,4,BFvaOvr,true
 BFvaOvrVgaBe1,0309121.01,Beginbalans cumulatieve aflossing vorderingen op gewezen bestuurders 1,Beginbalans cumulatieve aflossing vorderingen op gewezen bestuurders 1,C,5,BFvaOvrVga,false
 BFvaOvrVgaBe2,0309121.02,Beginbalans cumulatieve aflossing vorderingen op gewezen bestuurders 2,Beginbalans cumulatieve aflossing vorderingen op gewezen bestuurders 2,C,5,BFvaOvrVga,false
 BFvaOvrVgaBe3,0309121.03,Beginbalans cumulatieve aflossing vorderingen op gewezen bestuurders 3,Beginbalans cumulatieve aflossing vorderingen op gewezen bestuurders 3,C,5,BFvaOvrVga,false
@@ -795,7 +795,7 @@ BFvaOvrVgaBeb,0309121.07,"Aflossing / afname leningen, voorschotten en garanties
 BFvaOvrVgaBec,0309121.08,"Aflossing / afname leningen, voorschotten en garanties gewezen bestuurders 3","Aflossing / afname leningen, voorschotten en garanties gewezen bestuurders 3",C,5,BFvaOvrVga,false
 BFvaOvrVgaBed,0309121.09,"Aflossing / afname leningen, voorschotten en garanties gewezen bestuurders 4","Aflossing / afname leningen, voorschotten en garanties gewezen bestuurders 4",C,5,BFvaOvrVga,false
 BFvaOvrVgaBee,0309121.10,"Aflossing / afname leningen, voorschotten en garanties gewezen bestuurders 5","Aflossing / afname leningen, voorschotten en garanties gewezen bestuurders 5",C,5,BFvaOvrVga,false
-BFvaOvrVoc,309022,"Hoofdsom leningen, voorschotten en garanties ten behoeve van commissarissen","Hoofdsom leningen, voorschotten en garanties ten behoeve van commissarissen (langlopend)",D,4,BFvaOvr,true
+BFvaOvrVoc,0309022,"Hoofdsom leningen, voorschotten en garanties ten behoeve van commissarissen","Hoofdsom leningen, voorschotten en garanties ten behoeve van commissarissen (langlopend)",D,4,BFvaOvr,true
 BFvaOvrVocCo1,0309022.01,Beginbalans (overname eindsaldo vorig jaar) vorderingen op commissaris 1,Beginbalans (overname eindsaldo vorig jaar) vorderingen op commissaris 1 (langlopend),D,5,BFvaOvrVoc,false
 BFvaOvrVocCo2,0309022.02,Beginbalans (overname eindsaldo vorig jaar) vorderingen op commissaris 2,Beginbalans (overname eindsaldo vorig jaar) vorderingen op commissaris 2 (langlopend),D,5,BFvaOvrVoc,false
 BFvaOvrVocCo3,0309022.03,Beginbalans (overname eindsaldo vorig jaar) vorderingen op commissaris 3,Beginbalans (overname eindsaldo vorig jaar) vorderingen op commissaris 3 (langlopend),D,5,BFvaOvrVoc,false
@@ -811,7 +811,7 @@ BFvaOvrVocBeg,0309022.12,"Overige mutaties leningen, voorschotten en garanties c
 BFvaOvrVocBeh,0309022.13,"Overige mutaties leningen, voorschotten en garanties commissaris 3","Overige mutaties leningen, voorschotten en garanties commissaris 3",D,5,BFvaOvrVoc,false
 BFvaOvrVocBei,0309022.14,"Overige mutaties leningen, voorschotten en garanties commissaris 4","Overige mutaties leningen, voorschotten en garanties commissaris 4",D,5,BFvaOvrVoc,false
 BFvaOvrVocBej,0309022.15,"Overige mutaties leningen, voorschotten en garanties commissaris 5","Overige mutaties leningen, voorschotten en garanties commissaris 5",D,5,BFvaOvrVoc,false
-BFvaOvrVca,309122,"Cumulatieve aflossingen en waardeverminderingen leningen, voorschotten en garanties commissarissen (langlopend)","Cumulatieve aflossingen en waardeverminderingen leningen, voorschotten en garanties commissarissen (langlopend)",C,4,BFvaOvr,true
+BFvaOvrVca,0309122,"Cumulatieve aflossingen en waardeverminderingen leningen, voorschotten en garanties commissarissen (langlopend)","Cumulatieve aflossingen en waardeverminderingen leningen, voorschotten en garanties commissarissen (langlopend)",C,4,BFvaOvr,true
 BFvaOvrVcaBe1,0309122.01,Beginbalans cumulatieve aflossing vorderingen op commissaris 1,Beginbalans cumulatieve aflossing vorderingen op commissaris 1,C,5,BFvaOvrVca,false
 BFvaOvrVcaBe2,0309122.02,Beginbalans cumulatieve aflossing vorderingen op commissaris 2,Beginbalans cumulatieve aflossing vorderingen op commissaris 2,C,5,BFvaOvrVca,false
 BFvaOvrVcaBe3,0309122.03,Beginbalans cumulatieve aflossing vorderingen op commissaris 3,Beginbalans cumulatieve aflossing vorderingen op commissaris 3,C,5,BFvaOvrVca,false
@@ -822,7 +822,7 @@ BFvaOvrVcaBeb,0309122.07,"Aflossing / afname leningen, voorschotten en garanties
 BFvaOvrVcaBec,0309122.08,"Aflossing / afname leningen, voorschotten en garanties commissaris 3","Aflossing / afname leningen, voorschotten en garanties commissaris 3",C,5,BFvaOvrVca,false
 BFvaOvrVcaBed,0309122.09,"Aflossing / afname leningen, voorschotten en garanties commissaris 4","Aflossing / afname leningen, voorschotten en garanties commissaris 4",C,5,BFvaOvrVca,false
 BFvaOvrVcaBee,0309122.10,"Aflossing / afname leningen, voorschotten en garanties commissaris 5","Aflossing / afname leningen, voorschotten en garanties commissaris 5",C,5,BFvaOvrVca,false
-BFvaOvrVgc,309023,"Hoofdsom leningen, voorschotten en garanties ten behoeve van gewezen commissarissen","Hoofdsom leningen, voorschotten en garanties ten behoeve van gewezen commissarissen (langlopend)",D,4,BFvaOvr,true
+BFvaOvrVgc,0309023,"Hoofdsom leningen, voorschotten en garanties ten behoeve van gewezen commissarissen","Hoofdsom leningen, voorschotten en garanties ten behoeve van gewezen commissarissen (langlopend)",D,4,BFvaOvr,true
 BFvaOvrVgcCo1,0309023.01,Beginbalans (overname eindsaldo vorig jaar) vorderingen op gewezen commissaris 1,Beginbalans (overname eindsaldo vorig jaar) vorderingen op gewezen commissaris 1 (langlopend),D,5,BFvaOvrVgc,false
 BFvaOvrVgcCo2,0309023.02,Beginbalans (overname eindsaldo vorig jaar) vorderingen op gewezen commissaris 2,Beginbalans (overname eindsaldo vorig jaar) vorderingen op gewezen commissaris 2 (langlopend),D,5,BFvaOvrVgc,false
 BFvaOvrVgcCo3,0309023.03,Beginbalans (overname eindsaldo vorig jaar) vorderingen op gewezen commissaris 3,Beginbalans (overname eindsaldo vorig jaar) vorderingen op gewezen commissaris 3 (langlopend),D,5,BFvaOvrVgc,false
@@ -838,7 +838,7 @@ BFvaOvrVgcBeg,0309023.12,"Overige mutaties leningen, voorschotten en garanties g
 BFvaOvrVgcBeh,0309023.13,"Overige mutaties leningen, voorschotten en garanties gewezen commissaris 3","Overige mutaties leningen, voorschotten en garanties gewezen commissaris 3",D,5,BFvaOvrVgc,false
 BFvaOvrVgcBei,0309023.14,"Overige mutaties leningen, voorschotten en garanties gewezen commissaris 4","Overige mutaties leningen, voorschotten en garanties gewezen commissaris 4",D,5,BFvaOvrVgc,false
 BFvaOvrVgcBej,0309023.15,"Overige mutaties leningen, voorschotten en garanties gewezen commissaris 5","Overige mutaties leningen, voorschotten en garanties gewezen commissaris 5",D,5,BFvaOvrVgc,false
-BFvaOvrVaw,309123,"Cumulatieve aflossingen en waardeverminderingen leningen, voorschotten en garanties gewezen commissarissen (langlopend)","Cumulatieve aflossingen en waardeverminderingen leningen, voorschotten en garanties gewezen commissarissen (langlopend)",C,4,BFvaOvr,true
+BFvaOvrVaw,0309123,"Cumulatieve aflossingen en waardeverminderingen leningen, voorschotten en garanties gewezen commissarissen (langlopend)","Cumulatieve aflossingen en waardeverminderingen leningen, voorschotten en garanties gewezen commissarissen (langlopend)",C,4,BFvaOvr,true
 BFvaOvrVawBe1,0309123.01,Beginbalans cumulatieve aflossing vorderingen op gewezen commissaris 1,Beginbalans cumulatieve aflossing vorderingen op gewezen commissaris 1,C,5,BFvaOvrVaw,false
 BFvaOvrVawBe2,0309123.02,Beginbalans cumulatieve aflossing vorderingen op gewezen commissaris 2,Beginbalans cumulatieve aflossing vorderingen op gewezen commissaris 2,C,5,BFvaOvrVaw,false
 BFvaOvrVawBe3,0309123.03,Beginbalans cumulatieve aflossing vorderingen op gewezen commissaris 3,Beginbalans cumulatieve aflossing vorderingen op gewezen commissaris 3,C,5,BFvaOvrVaw,false
@@ -849,7 +849,7 @@ BFvaOvrVawBeb,0309123.07,"Aflossing / afname leningen, voorschotten en garanties
 BFvaOvrVawBec,0309123.08,"Aflossing / afname leningen, voorschotten en garanties gewezen commissaris 3","Aflossing / afname leningen, voorschotten en garanties gewezen commissaris 3",C,5,BFvaOvrVaw,false
 BFvaOvrVawBed,0309123.09,"Aflossing / afname leningen, voorschotten en garanties gewezen commissaris 4","Aflossing / afname leningen, voorschotten en garanties gewezen commissaris 4",C,5,BFvaOvrVaw,false
 BFvaOvrVawBee,0309123.10,"Aflossing / afname leningen, voorschotten en garanties gewezen commissaris 5","Aflossing / afname leningen, voorschotten en garanties gewezen commissaris 5",C,5,BFvaOvrVaw,false
-BFvaOvrLvl,309024,Hoofdsom vorderingen uit hoofde van leningen en voorschotten aan leden,Hoofdsom vorderingen uit hoofde van leningen en voorschotten aan leden (langlopend),D,4,BFvaOvr,true
+BFvaOvrLvl,0309024,Hoofdsom vorderingen uit hoofde van leningen en voorschotten aan leden,Hoofdsom vorderingen uit hoofde van leningen en voorschotten aan leden (langlopend),D,4,BFvaOvr,true
 BFvaOvrLvlLi1,0309024.01,Beginbalans (overname eindsaldo vorig jaar) vorderingen op lid 1,Beginbalans (overname eindsaldo vorig jaar) vorderingen op lid 1 (langlopend),D,5,BFvaOvrLvl,false
 BFvaOvrLvlLi2,0309024.02,Beginbalans (overname eindsaldo vorig jaar) vorderingen op lid 2,Beginbalans (overname eindsaldo vorig jaar) vorderingen op lid 2 (langlopend),D,5,BFvaOvrLvl,false
 BFvaOvrLvlLi3,0309024.03,Beginbalans (overname eindsaldo vorig jaar) vorderingen op lid 3,Beginbalans (overname eindsaldo vorig jaar) vorderingen op lid 3 (langlopend),D,5,BFvaOvrLvl,false
@@ -865,7 +865,7 @@ BFvaOvrLvlBeg,0309024.12,Overige mutaties vorderingen op lid 2,Overige mutaties 
 BFvaOvrLvlBeh,0309024.13,Overige mutaties vorderingen op lid 3,Overige mutaties vorderingen op lid 3,D,5,BFvaOvrLvl,false
 BFvaOvrLvlBei,0309024.14,Overige mutaties vorderingen op lid 4,Overige mutaties vorderingen op lid 4,D,5,BFvaOvrLvl,false
 BFvaOvrLvlBej,0309024.15,Overige mutaties vorderingen op lid 5,Overige mutaties vorderingen op lid 5,D,5,BFvaOvrLvl,false
-BFvaOvrLvc,309124,Cumulatieve aflossingen en waardeverminderingen leningen en voorschotten aan leden (Langlopend),Cumulatieve aflossingen en waardeverminderingen leningen en voorschotten aan leden (Langlopend),C,4,BFvaOvr,true
+BFvaOvrLvc,0309124,Cumulatieve aflossingen en waardeverminderingen leningen en voorschotten aan leden (Langlopend),Cumulatieve aflossingen en waardeverminderingen leningen en voorschotten aan leden (Langlopend),C,4,BFvaOvr,true
 BFvaOvrLvcBe1,0309124.01,Beginbalans cumulatieve aflossing vorderingen op lid 1,Beginbalans cumulatieve aflossing vorderingen op lid 1,C,5,BFvaOvrLvc,false
 BFvaOvrLvcBe2,0309124.02,Beginbalans cumulatieve aflossing vorderingen op lid 2,Beginbalans cumulatieve aflossing vorderingen op lid 2,C,5,BFvaOvrLvc,false
 BFvaOvrLvcBe3,0309124.03,Beginbalans cumulatieve aflossing vorderingen op lid 3,Beginbalans cumulatieve aflossing vorderingen op lid 3,C,5,BFvaOvrLvc,false
@@ -876,7 +876,7 @@ BFvaOvrLvcBeb,0309124.07,Aflossing / afname leningen en voorschotten lid 2,Aflos
 BFvaOvrLvcBec,0309124.08,Aflossing / afname leningen en voorschotten lid 3,Aflossing / afname leningen en voorschotten lid 3,C,5,BFvaOvrLvc,false
 BFvaOvrLvcBed,0309124.09,Aflossing / afname leningen en voorschotten lid 4,Aflossing / afname leningen en voorschotten lid 4,C,5,BFvaOvrLvc,false
 BFvaOvrLvcBee,0309124.10,Aflossing / afname leningen en voorschotten lid 5,Aflossing / afname leningen en voorschotten lid 5,C,5,BFvaOvrLvc,false
-BFvaOvrHva,309025,Hoofdsom vorderingen uit hoofde van leningen en voorschotten houders van aandelen op naam,Hoofdsom vorderingen uit hoofde van leningen en voorschotten houders van aandelen op naam (langlopend),D,4,BFvaOvr,true
+BFvaOvrHva,0309025,Hoofdsom vorderingen uit hoofde van leningen en voorschotten houders van aandelen op naam,Hoofdsom vorderingen uit hoofde van leningen en voorschotten houders van aandelen op naam (langlopend),D,4,BFvaOvr,true
 BFvaOvrHvaAh1,0309025.01,Beginbalans (overname eindsaldo vorig jaar) vorderingen op aandeelhouder 1,Beginbalans (overname eindsaldo vorig jaar) vorderingen op aandeelhouder 1 (langlopend),D,5,BFvaOvrHva,false
 BFvaOvrHvaAh2,0309025.02,Beginbalans (overname eindsaldo vorig jaar) vorderingen op aandeelhouder 2,Beginbalans (overname eindsaldo vorig jaar) vorderingen op aandeelhouder 2 (langlopend),D,5,BFvaOvrHva,false
 BFvaOvrHvaAh3,0309025.03,Beginbalans (overname eindsaldo vorig jaar) vorderingen op aandeelhouder 3,Beginbalans (overname eindsaldo vorig jaar) vorderingen op aandeelhouder 3 (langlopend),D,5,BFvaOvrHva,false
@@ -892,7 +892,7 @@ BFvaOvrHvaBeg,0309025.12,Overige mutaties vorderingen op aandeelhouder 2,Overige
 BFvaOvrHvaBeh,0309025.13,Overige mutaties vorderingen op aandeelhouder 3,Overige mutaties vorderingen op aandeelhouder 3,D,5,BFvaOvrHva,false
 BFvaOvrHvaBei,0309025.14,Overige mutaties vorderingen op aandeelhouder 4,Overige mutaties vorderingen op aandeelhouder 4,D,5,BFvaOvrHva,false
 BFvaOvrHvaBej,0309025.15,Overige mutaties vorderingen op aandeelhouder 5,Overige mutaties vorderingen op aandeelhouder 5,D,5,BFvaOvrHva,false
-BFvaOvrHvc,309125,Cumulatieve aflossingen en waardeverminderingen leningen en voorschotten houders van aandelen op naam (langlopend),Cumulatieve aflossingen en waardeverminderingen leningen en voorschotten houders van aandelen op naam (langlopend),C,4,BFvaOvr,true
+BFvaOvrHvc,0309125,Cumulatieve aflossingen en waardeverminderingen leningen en voorschotten houders van aandelen op naam (langlopend),Cumulatieve aflossingen en waardeverminderingen leningen en voorschotten houders van aandelen op naam (langlopend),C,4,BFvaOvr,true
 BFvaOvrHvcBe1,0309125.01,Beginbalans cumulatieve aflossing vorderingen op aandeelhouder 1,Beginbalans cumulatieve aflossing vorderingen op aandeelhouder 1,C,5,BFvaOvrHvc,false
 BFvaOvrHvcBe2,0309125.02,Beginbalans cumulatieve aflossing vorderingen op aandeelhouder 2,Beginbalans cumulatieve aflossing vorderingen op aandeelhouder 2,C,5,BFvaOvrHvc,false
 BFvaOvrHvcBe3,0309125.03,Beginbalans cumulatieve aflossing vorderingen op aandeelhouder 3,Beginbalans cumulatieve aflossing vorderingen op aandeelhouder 3,C,5,BFvaOvrHvc,false
@@ -903,7 +903,7 @@ BFvaOvrHvcBeb,0309125.07,Aflossing / afname vorderingen op aandeelhouder 2,Aflos
 BFvaOvrHvcBec,0309125.08,Aflossing / afname vorderingen op aandeelhouder 3,Aflossing / afname vorderingen op aandeelhouder 3,C,5,BFvaOvrHvc,false
 BFvaOvrHvcBed,0309125.09,Aflossing / afname vorderingen op aandeelhouder 4,Aflossing / afname vorderingen op aandeelhouder 4,C,5,BFvaOvrHvc,false
 BFvaOvrHvcBee,0309125.10,Aflossing / afname vorderingen op aandeelhouder 5,Aflossing / afname vorderingen op aandeelhouder 5,C,5,BFvaOvrHvc,false
-BFvaOvrTsl,309009,Hoofdsom te vorderen subsidies (langlopend),Hoofdsom te vorderen subsidies (langlopend),D,4,BFvaOvr,true
+BFvaOvrTsl,0309009,Hoofdsom te vorderen subsidies (langlopend),Hoofdsom te vorderen subsidies (langlopend),D,4,BFvaOvr,true
 BFvaOvrTslTs1,0309009.01,Beginbalans (overname eindsaldo vorig jaar) te vorderen subsidie 1,Beginbalans (overname eindsaldo vorig jaar) te vorderen subsidie 1 (langlopend),D,5,BFvaOvrTsl,false
 BFvaOvrTslTs2,0309009.02,Beginbalans (overname eindsaldo vorig jaar) te vorderen subsidie 2,Beginbalans (overname eindsaldo vorig jaar) te vorderen subsidie 2 (langlopend),D,5,BFvaOvrTsl,false
 BFvaOvrTslTs3,0309009.03,Beginbalans (overname eindsaldo vorig jaar) te vorderen subsidie 3,Beginbalans (overname eindsaldo vorig jaar) te vorderen subsidie 3 (langlopend),D,5,BFvaOvrTsl,false
@@ -913,14 +913,14 @@ BFvaOvrTslBec,0309009.06,Toename te vorderen subsidie 3,Toename te vorderen subs
 BFvaOvrTslBef,0309009.07,Overige mutaties te vorderen subsidie 1,Overige mutaties te vorderen subsidie 1,D,5,BFvaOvrTsl,false
 BFvaOvrTslBeg,0309009.08,Overige mutaties te vorderen subsidie 2,Overige mutaties te vorderen subsidie 2,D,5,BFvaOvrTsl,false
 BFvaOvrTslBeh,0309009.09,Overige mutaties te vorderen subsidie 3,Overige mutaties te vorderen subsidie 3,D,5,BFvaOvrTsl,false
-BFvaOvrTsc,309019,Cumulatieve aflossingen en waardeverminderingen te vorderen subsidies (langlopend),Cumulatieve aflossingen en waardeverminderingen te vorderen subsidies (langlopend),C,4,BFvaOvr,true
+BFvaOvrTsc,0309019,Cumulatieve aflossingen en waardeverminderingen te vorderen subsidies (langlopend),Cumulatieve aflossingen en waardeverminderingen te vorderen subsidies (langlopend),C,4,BFvaOvr,true
 BFvaOvrTscBe1,0309019.01,Beginbalans cumulatieve aflossing te vorderen subsidies 1,Beginbalans cumulatieve aflossing te vorderen subsidies 1,C,5,BFvaOvrTsc,false
 BFvaOvrTscBe2,0309019.02,Beginbalans cumulatieve aflossing te vorderen subsidies 2,Beginbalans cumulatieve aflossing te vorderen subsidies 2,C,5,BFvaOvrTsc,false
 BFvaOvrTscBe3,0309019.03,Beginbalans cumulatieve aflossing te vorderen subsidies 3,Beginbalans cumulatieve aflossing te vorderen subsidies 3,C,5,BFvaOvrTsc,false
 BFvaOvrTscBea,0309019.04,Aflossing / afname te vorderen subsidies 1,Aflossing / afname te vorderen subsidies 1,C,5,BFvaOvrTsc,false
 BFvaOvrTscBeb,0309019.05,Aflossing / afname te vorderen subsidies 2,Aflossing / afname te vorderen subsidies 2,C,5,BFvaOvrTsc,false
 BFvaOvrTscBec,0309019.06,Aflossing / afname te vorderen subsidies 3,Aflossing / afname te vorderen subsidies 3,C,5,BFvaOvrTsc,false
-BFvaOvrWaa,309050,Hoofdsom waarborgsommen (langlopend),Hoofdsom waarborgsommen (langlopend),D,4,BFvaOvr,true
+BFvaOvrWaa,0309050,Hoofdsom waarborgsommen (langlopend),Hoofdsom waarborgsommen (langlopend),D,4,BFvaOvr,true
 BFvaOvrWaaWb1,0309050.01,Beginbalans (overname eindsaldo vorig jaar) waarborgsom 1,Beginbalans (overname eindsaldo vorig jaar) waarborgsom 1 (langlopend),D,5,BFvaOvrWaa,false
 BFvaOvrWaaWb2,0309050.02,Beginbalans (overname eindsaldo vorig jaar) waarborgsom 2,Beginbalans (overname eindsaldo vorig jaar) waarborgsom 2 (langlopend),D,5,BFvaOvrWaa,false
 BFvaOvrWaaWb3,0309050.03,Beginbalans (overname eindsaldo vorig jaar) waarborgsom 3,Beginbalans (overname eindsaldo vorig jaar) waarborgsom 3 (langlopend),D,5,BFvaOvrWaa,false
@@ -930,14 +930,14 @@ BFvaOvrWaaBec,0309050.06,Toename waarborgsom 3,Toename waarborgsom 3,D,5,BFvaOvr
 BFvaOvrWaaBef,0309050.07,Overige mutaties waarborgsom 1,Overige mutaties waarborgsom 1,D,5,BFvaOvrWaa,false
 BFvaOvrWaaBeg,0309050.08,Overige mutaties waarborgsom 2,Overige mutaties waarborgsom 2,D,5,BFvaOvrWaa,false
 BFvaOvrWaaBeh,0309050.09,Overige mutaties waarborgsom 3,Overige mutaties waarborgsom 3,D,5,BFvaOvrWaa,false
-BFvaOvrWac,309150,Cumulatieve aflossingen en waardeverminderingen waarborgsommen (langlopend),Cumulatieve aflossingen en waardeverminderingen waarborgsommen (langlopend),C,4,BFvaOvr,true
+BFvaOvrWac,0309150,Cumulatieve aflossingen en waardeverminderingen waarborgsommen (langlopend),Cumulatieve aflossingen en waardeverminderingen waarborgsommen (langlopend),C,4,BFvaOvr,true
 BFvaOvrWacBe1,0309150.01,Beginbalans cumulatieve aflossing waarborgsom 1,Beginbalans cumulatieve aflossing waarborgsom 1,C,5,BFvaOvrWac,false
 BFvaOvrWacBe2,0309150.02,Beginbalans cumulatieve aflossing waarborgsom 2,Beginbalans cumulatieve aflossing waarborgsom 2,C,5,BFvaOvrWac,false
 BFvaOvrWacBe3,0309150.03,Beginbalans cumulatieve aflossing waarborgsom 3,Beginbalans cumulatieve aflossing waarborgsom 3,C,5,BFvaOvrWac,false
 BFvaOvrWacBea,0309150.04,Aflossing / afname waarborgsom 1,Aflossing / afname waarborgsom 1,C,5,BFvaOvrWac,false
 BFvaOvrWacBeb,0309150.05,Aflossing / afname waarborgsom 2,Aflossing / afname waarborgsom 2,C,5,BFvaOvrWac,false
 BFvaOvrWacBec,0309150.06,Aflossing / afname waarborgsom 3,Aflossing / afname waarborgsom 3,C,5,BFvaOvrWac,false
-BFvaOvrLed,309039,Hoofdsom ledenrekeningen (langlopend),Hoofdsom ledenrekeningen (langlopend),D,4,BFvaOvr,true
+BFvaOvrLed,0309039,Hoofdsom ledenrekeningen (langlopend),Hoofdsom ledenrekeningen (langlopend),D,4,BFvaOvr,true
 BFvaOvrLedLe1,0309039.01,Beginbalans (overname eindsaldo vorig jaar) ledenrekeningen 1,Beginbalans (overname eindsaldo vorig jaar) ledenrekeningen 1 (langlopend),D,5,BFvaOvrLed,false
 BFvaOvrLedLe2,0309039.02,Beginbalans (overname eindsaldo vorig jaar) ledenrekeningen 2,Beginbalans (overname eindsaldo vorig jaar) ledenrekeningen 2 (langlopend),D,5,BFvaOvrLed,false
 BFvaOvrLedLe3,0309039.03,Beginbalans (overname eindsaldo vorig jaar) ledenrekeningen 3,Beginbalans (overname eindsaldo vorig jaar) ledenrekeningen 3 (langlopend),D,5,BFvaOvrLed,false
@@ -947,14 +947,14 @@ BFvaOvrLedBec,0309039.06,Toename ledenrekening 3,Toename ledenrekening 3,D,5,BFv
 BFvaOvrLedBef,0309039.07,Overige mutaties ledenrekening 1,Overige mutaties ledenrekening 1,D,5,BFvaOvrLed,false
 BFvaOvrLedBeg,0309039.08,Overige mutaties ledenrekening 2,Overige mutaties ledenrekening 2,D,5,BFvaOvrLed,false
 BFvaOvrLedBeh,0309039.09,Overige mutaties ledenrekening 3,Overige mutaties ledenrekening 3,D,5,BFvaOvrLed,false
-BFvaOvrLec,309139,Cumulatieve aflossingen en waardeverminderingen ledenrekeningen (langlopend),Cumulatieve aflossingen en waardeverminderingen ledenrekeningen (langlopend),C,4,BFvaOvr,true
+BFvaOvrLec,0309139,Cumulatieve aflossingen en waardeverminderingen ledenrekeningen (langlopend),Cumulatieve aflossingen en waardeverminderingen ledenrekeningen (langlopend),C,4,BFvaOvr,true
 BFvaOvrLecBe1,0309139.01,Beginbalans cumulatieve aflossing ledenrekening 1,Beginbalans cumulatieve aflossing ledenrekening 1,C,5,BFvaOvrLec,false
 BFvaOvrLecBe2,0309139.02,Beginbalans cumulatieve aflossing ledenrekening 2,Beginbalans cumulatieve aflossing ledenrekening 2,C,5,BFvaOvrLec,false
 BFvaOvrLecBe3,0309139.03,Beginbalans cumulatieve aflossing ledenrekening 3,Beginbalans cumulatieve aflossing ledenrekening 3,C,5,BFvaOvrLec,false
 BFvaOvrLecBea,0309139.04,Aflossing / afname ledenrekening 1,Aflossing / afname ledenrekening 1,C,5,BFvaOvrLec,false
 BFvaOvrLecBeb,0309139.05,Aflossing / afname ledenrekening 2,Aflossing / afname ledenrekening 2,C,5,BFvaOvrLec,false
 BFvaOvrLecBec,0309139.06,Aflossing / afname ledenrekening 3,Aflossing / afname ledenrekening 3,C,5,BFvaOvrLec,false
-BFvaOvrOvl,309029,Hoofdsom overige financiële vaste activa (langlopend),Hoofdsom overige financiële vaste activa (langlopend),D,4,BFvaOvr,true
+BFvaOvrOvl,0309029,Hoofdsom overige financiële vaste activa (langlopend),Hoofdsom overige financiële vaste activa (langlopend),D,4,BFvaOvr,true
 BFvaOvrOvlOv1,0309029.01,Beginbalans (overname eindsaldo vorig jaar) overige financiële vaste activa 1,Beginbalans (overname eindsaldo vorig jaar) overige financiële vaste activa 1 (langlopend),D,5,BFvaOvrOvl,false
 BFvaOvrOvlOv2,0309029.02,Beginbalans (overname eindsaldo vorig jaar) overige financiële vaste activa 2,Beginbalans (overname eindsaldo vorig jaar) overige financiële vaste activa 2 (langlopend),D,5,BFvaOvrOvl,false
 BFvaOvrOvlOv3,0309029.03,Beginbalans (overname eindsaldo vorig jaar) overige financiële vaste activa 3,Beginbalans (overname eindsaldo vorig jaar) overige financiële vaste activa 3 (langlopend),D,5,BFvaOvrOvl,false
@@ -967,7 +967,7 @@ BFvaOvrOvlBeh,0309029.09,Overige mutaties overige financiële vaste activa 3,Ove
 BFvaOvrOvlBei,0309029.10,Omrekeningsverschillen overige financiële vaste activa 1,Omrekeningsverschillen overige financiële vaste activa 1,D,5,BFvaOvrOvl,false
 BFvaOvrOvlBej,0309029.11,Omrekeningsverschillen overige financiële vaste activa 2,Omrekeningsverschillen overige financiële vaste activa 2,D,5,BFvaOvrOvl,false
 BFvaOvrOvlBek,0309029.12,Omrekeningsverschillen overige financiële vaste activa 3,Omrekeningsverschillen overige financiële vaste activa 3,D,5,BFvaOvrOvl,false
-BFvaOvrOvc,309129,Cumulatieve aflossingen en waardeverminderingen overige financiële vaste activa (langlopend),Cumulatieve aflossingen en waardeverminderingen overige financiële vaste activa (langlopend),C,4,BFvaOvr,true
+BFvaOvrOvc,0309129,Cumulatieve aflossingen en waardeverminderingen overige financiële vaste activa (langlopend),Cumulatieve aflossingen en waardeverminderingen overige financiële vaste activa (langlopend),C,4,BFvaOvr,true
 BFvaOvrOvcBe1,0309129.01,Beginbalans (overname eindsaldo vorig jaar) cumulatieve aflossing overige financiële vaste activa 1,Beginbalans (overname eindsaldo vorig jaar) cumulatieve aflossing overige financiële vaste activa 1 (langlopend),C,5,BFvaOvrOvc,false
 BFvaOvrOvcBe2,0309129.02,Beginbalans (overname eindsaldo vorig jaar) cumulatieve aflossing overige financiële vaste activa 2,Beginbalans (overname eindsaldo vorig jaar) cumulatieve aflossing overige financiële vaste activa 2 (langlopend),C,5,BFvaOvrOvc,false
 BFvaOvrOvcBe3,0309129.03,Beginbalans (overname eindsaldo vorig jaar) cumulatieve aflossing overige financiële vaste activa 3,Beginbalans (overname eindsaldo vorig jaar) cumulatieve aflossing overige financiële vaste activa 3 (langlopend),C,5,BFvaOvrOvc,false
@@ -984,20 +984,20 @@ BFvaOvrOvcBej,0309129.13,Overige mutaties waardeveranderingen overige financiël
 BFvaOvrOvcBek,0309129.14,Overige mutaties waardeveranderingen overige financiële vaste activa 2,Overige mutaties waardeveranderingen overige financiële vaste activa 2,C,5,BFvaOvrOvc,false
 BFvaOvrOvcBel,0309129.15,Overige mutaties waardeveranderingen overige financiële vaste activa 3,Overige mutaties waardeveranderingen overige financiële vaste activa 3,C,5,BFvaOvrOvc,false
 BFvaLbv,0308000,Latente belastingvorderingen,Latente belastingvorderingen,D,3,BFva,true
-BFvaLbvBll,308010,Compensabele verliezen,Compensabele verliezen,D,4,BFvaLbv,true
+BFvaLbvBll,0308010,Compensabele verliezen,Compensabele verliezen,D,4,BFvaLbv,true
 BFvaLbvBllBeg,0308010.01,Saldo per begin boekjaar,Saldo per begin boekjaar,D,5,BFvaLbvBll,true
 BFvaLbvBllToe,0308010.02,Toename,Toename,D,5,BFvaLbvBll,true
 BFvaLbvBllAfn,0308010.03,Afname,Afname,C,5,BFvaLbvBll,true
-BFvaLbvVtv,308020,Verrekenbare tijdelijke verschillen,Verrekenbare tijdelijke verschillen,D,4,BFvaLbv,true
+BFvaLbvVtv,0308020,Verrekenbare tijdelijke verschillen,Verrekenbare tijdelijke verschillen,D,4,BFvaLbv,true
 BFvaLbvVtvBeg,0308020.01,Saldo per begin boekjaar,Saldo per begin boekjaar,D,5,BFvaLbvVtv,true
 BFvaLbvVtvToe,0308020.02,Toename,Toename,D,5,BFvaLbvVtv,true
 BFvaLbvVtvAfn,0308020.03,Afname,Afname,C,5,BFvaLbvVtv,true
-BFvaLbvVtg,308030,Verrekenbare tijdelijke verschillen in verband met investeringen in groepsmaatschappijen enz.,Verrekenbare tijdelijke verschillen in verband met investeringen in groepsmaatschappijen enz.,D,4,BFvaLbv,true
+BFvaLbvVtg,0308030,Verrekenbare tijdelijke verschillen in verband met investeringen in groepsmaatschappijen enz.,Verrekenbare tijdelijke verschillen in verband met investeringen in groepsmaatschappijen enz.,D,4,BFvaLbv,true
 BFvaLbvVtgBeg,0308030.01,Saldo per begin boekjaar,Saldo per begin boekjaar,D,5,BFvaLbvVtg,true
 BFvaLbvVtgToe,0308030.02,Toename,Toename,D,5,BFvaLbvVtg,true
 BFvaLbvVtgAfn,0308030.03,Afname,Afname,C,5,BFvaLbvVtg,true
-BFvaLen,320000,Leningen u/g (langlopend),Leningen u/g (langlopend),D,3,BFva,true
-BFvaLenLen,320010,Leningen u/g (langlopend),Leningen u/g (langlopend),D,4,BFvaLen,true
+BFvaLen,0320000,Leningen u/g (langlopend),Leningen u/g (langlopend),D,3,BFva,true
+BFvaLenLen,0320010,Leningen u/g (langlopend),Leningen u/g (langlopend),D,4,BFvaLen,true
 BFvaLenLenLn1,0320010.01,Beginbalans lening u/g 1 (langlopend),Beginbalans lening u/g 1 (langlopend),D,5,BFvaLenLen,true
 BFvaLenLenAv1,0320010.02,Aflossingsverplichting (overboeking naar kortlopend) lening u/g 1,Aflossingsverplichting (overboeking naar kortlopend) lening u/g 1,C,5,BFvaLenLen,true
 BFvaLenLenAf1,0320010.03,Aflossing / afname in boekjaar lening u/g 1,Aflossing / afname in boekjaar lening u/g 1,C,5,BFvaLenLen,true
@@ -1388,37 +1388,37 @@ BEffOblOnbVrk,0402020.03,Verkoop,Verkoop obligaties niet-beursgenoteerde effecte
 BEffOblOnbWvr,0402020.05,Waardeverminderingen,Waardeverminderingen obligaties niet-beursgenoteerde effecten,C,5,BEffOblOnb,true
 BEffOblOnbUil,0402020.04,Uitloting,Uitloting obligaties niet-beursgenoteerde effecten,C,5,BEffOblOnb,true
 BEffOblOnbOvm,0402020.06,Overige mutaties,Overige mutaties obligaties niet-beursgenoteerde effecten,D,5,BEffOblOnb,true
-BEffOve,403000,Overige effecten,Overige effecten,D,3,BEff,true
+BEffOve,0403000,Overige effecten,Overige effecten,D,3,BEff,true
 BEffOveOeb,0403010,Overige effecten beursgenoteerd,Overige effecten beursgenoteerde effecten,D,4,BEffOve,true
 BEffOveOebBeg,0403010.01,Beginbalans overige effecten beursgenoteerd,Beginbalans overige effecten beursgenoteerd,D,5,BEffOveOeb,true
 BEffOveOebAan,0403010.02,Aankoop,Aankoop overige effecten beursgenoteerde effecten,D,5,BEffOveOeb,true
 BEffOveOebVrk,0403010.03,Verkoop,Verkoop overige effecten beursgenoteerde effecten,C,5,BEffOveOeb,true
 BEffOveOebWvr,0403010.04,Waardeverminderingen,Waardeverminderingen overige effecten beursgenoteerde effecten,C,5,BEffOveOeb,true
 BEffOveOebOvm,0403010.05,Overige mutaties,Overige mutaties overige effecten beursgenoteerde effecten,D,5,BEffOveOeb,true
-BEffOveOen,403020,Overige effecten niet beursgenoteerd,Overige effecten niet-beursgenoteerde effecten,D,4,BEffOve,true
+BEffOveOen,0403020,Overige effecten niet beursgenoteerd,Overige effecten niet-beursgenoteerde effecten,D,4,BEffOve,true
 BEffOveOenBeg,0403020.01,Beginbalans overige effecten niet beursgenoteerd,Beginbalans overige effecten niet beursgenoteerd,D,5,BEffOveOen,true
 BEffOveOenAan,0403020.02,Aankoop,Aankoop overige effecten niet-beursgenoteerde effecten,D,5,BEffOveOen,true
 BEffOveOenVrk,0403020.03,Verkoop,Verkoop overige effecten niet-beursgenoteerde effecten,C,5,BEffOveOen,true
 BEffOveOenWvr,0403020.04,Waardeverminderingen,Waardeverminderingen overige effecten niet-beursgenoteerde effecten,C,5,BEffOveOen,true
 BEffOveOenOvm,0403020.05,Overige mutaties,Overige mutaties overige effecten niet-beursgenoteerde effecten,D,5,BEffOveOen,true
-BEffOpt,404000,Optierechten,Optierechten,D,3,BEff,true
-BEffOptOpb,404010,Optierechten beursgenoteerd,Optierechten beursgenoteerde effecten,D,4,BEffOpt,true
+BEffOpt,0404000,Optierechten,Optierechten,D,3,BEff,true
+BEffOptOpb,0404010,Optierechten beursgenoteerd,Optierechten beursgenoteerde effecten,D,4,BEffOpt,true
 BEffOptOpbAan,0404010.02,Aankoop,Aankoop optierechten beursgenoteerde effecten,D,5,BEffOptOpb,true
 BEffOptOpbVrk,0404010.03,Verkoop,Verkoop optierechten beursgenoteerde effecten,C,5,BEffOptOpb,true
 BEffOptOpbWvr,0404010.04,Waardeverminderingen,Waardeverminderingen optierechten beursgenoteerde effecten,C,5,BEffOptOpb,true
 BEffOptOpbOvm,0404010.05,Overige mutaties,Overige mutaties optierechten beursgenoteerde effecten,D,5,BEffOptOpb,true
-BEffOptOpn,404020,Optierechten niet beursgenoteerd,Optierechten niet-beursgenoteerde effecten,D,4,BEffOpt,true
+BEffOptOpn,0404020,Optierechten niet beursgenoteerd,Optierechten niet-beursgenoteerde effecten,D,4,BEffOpt,true
 BEffOptOpnAan,0404020.02,Aankoop,Aankoop optierechten niet-beursgenoteerde effecten,D,5,BEffOptOpn,true
 BEffOptOpnVrk,0404020.03,Verkoop,Verkoop optierechten niet-beursgenoteerde effecten,C,5,BEffOptOpn,true
 BEffOptOpnWvr,0404020.04,Waardeverminderingen,Waardeverminderingen optierechten niet-beursgenoteerde effecten,C,5,BEffOptOpn,true
 BEffOptOpnOvm,0404020.05,Overige mutaties,Overige mutaties optierechten niet-beursgenoteerde effecten,D,5,BEffOptOpn,true
-BEffOpv,405000,Optieverplichtingen,Optieverplichtingen,D,3,BEff,true
-BEffOpvOpb,405010,Optieverplichtingen  beursgenoteerd,Optieverplichtingen beursgenoteerde effecten,D,4,BEffOpv,true
+BEffOpv,0405000,Optieverplichtingen,Optieverplichtingen,D,3,BEff,true
+BEffOpvOpb,0405010,Optieverplichtingen  beursgenoteerd,Optieverplichtingen beursgenoteerde effecten,D,4,BEffOpv,true
 BEffOpvOpbAan,0405010.02,Aankoop,Aankoop optieverplichtingen beursgenoteerde optieverplichtingen,D,5,BEffOpvOpb,true
 BEffOpvOpbVrk,0405010.03,Verkoop,Verkoop optieverplichtingen beursgenoteerde optieverplichtingen,C,5,BEffOpvOpb,true
 BEffOpvOpbWvr,0405010.04,Waardeverminderingen,Waardeverminderingen optieverplichtingen beursgenoteerde optieverplichtingen,C,5,BEffOpvOpb,true
 BEffOpvOpbOvm,0405010.05,Overige mutaties,Overige mutaties optieverplichtingen beursgenoteerde optieverplichtingen,D,5,BEffOpvOpb,true
-BEffOpvOpn,405020,Optieverplichtingen  niet beursgenoteerd,Optieverplichtingen niet-beursgenoteerde effecten,D,4,BEffOpv,true
+BEffOpvOpn,0405020,Optieverplichtingen  niet beursgenoteerd,Optieverplichtingen niet-beursgenoteerde effecten,D,4,BEffOpv,true
 BEffOpvOpnAan,0405020.02,Aankoop,Aankoop optieverplichtingen niet-beursgenoteerde optieverplichtingen,D,5,BEffOpvOpn,true
 BEffOpvOpnVrk,0405020.03,Verkoop,Verkoop optieverplichtingen niet-beursgenoteerde optieverplichtingen,C,5,BEffOpvOpn,true
 BEffOpvOpnWvr,0405020.04,Waardeverminderingen,Waardeverminderingen optieverplichtingen niet-beursgenoteerde optieverplichtingen,C,5,BEffOpvOpn,true
@@ -1480,7 +1480,7 @@ BEivGokPraIdi,0501040.28,Interim-dividenduitkeringen,Interim-dividenduitkeringen
 BEivGokPraEmk,0501040.16,Emissiekosten,Emissiekosten,D,5,BEivGokPra,true
 BEivGokPraOve,0501040.15,Overboekingen,Overboekingen,C,5,BEivGokPra,true
 BEivGokPraOvm,0501040.11,Overige mutaties preferente aandelen,Overige mutaties preferente aandelen,C,5,BEivGokPra,true
-BEivGokPri,501050,Prioriteitsaandelen,Prioriteitsaandelen,C,4,BEivGok,true
+BEivGokPri,0501050,Prioriteitsaandelen,Prioriteitsaandelen,C,4,BEivGok,true
 BEivGokPriBeg,0501050.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar),C,5,BEivGokPri,true
 BEivGokPriUit,0501050.02,Uitgifte van aandelen,Uitgifte van aandelen,C,5,BEivGokPri,true
 BEivGokPriVrk,0501050.06,Verkoop van eigen aandelen,Verkoop van eigen aandelen,C,5,BEivGokPri,true
@@ -1491,7 +1491,7 @@ BEivGokPriIdi,0501050.28,Interim-dividenduitkeringen,Interim-dividenduitkeringen
 BEivGokPriEmk,0501050.16,Emissiekosten,Emissiekosten,D,5,BEivGokPri,true
 BEivGokPriOve,0501050.15,Overboekingen,Overboekingen,C,5,BEivGokPri,true
 BEivGokPriOvm,0501050.11,Overige mutaties,Overige mutaties,C,5,BEivGokPri,true
-BEivGokCva,501070,Certificaten van aandelen,Certificaten van aandelen,C,4,BEivGok,true
+BEivGokCva,0501070,Certificaten van aandelen,Certificaten van aandelen,C,4,BEivGok,true
 BEivGokCvaBeg,0501070.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar),C,5,BEivGokCva,false
 BEivGokCvaUit,0501070.02,Uitgifte van aandelen,Uitgifte van aandelen,C,5,BEivGokCva,false
 BEivGokCvaVrk,0501070.06,Verkoop van eigen aandelen,Verkoop van eigen aandelen,C,5,BEivGokCva,false
@@ -1524,7 +1524,7 @@ BEivGokWiaIdi,0501020.28,Interim-dividenduitkeringen,Interim-dividenduitkeringen
 BEivGokWiaEmk,0501020.16,Emissiekosten,Emissiekosten,D,5,BEivGokWia,false
 BEivGokWiaOve,0501020.15,Overboekingen,Overboekingen,C,5,BEivGokWia,false
 BEivGokWiaOvm,0501020.11,Overige mutaties,Overige mutaties,C,5,BEivGokWia,false
-BEivGokEia,501080,Eigen aandelen,Eigen aandelen,C,4,BEivGok,true
+BEivGokEia,0501080,Eigen aandelen,Eigen aandelen,C,4,BEivGok,true
 BEivGokEiaBeg,0501080.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar),C,5,BEivGokEia,false
 BEivGokEiaUit,0501080.02,Uitgifte van aandelen,Uitgifte van aandelen,C,5,BEivGokEia,false
 BEivGokEiaVrk,0501080.06,Verkoop van eigen aandelen,Verkoop van eigen aandelen,C,5,BEivGokEia,false
@@ -1535,7 +1535,7 @@ BEivGokEiaIdi,0501080.28,Interim-dividenduitkeringen,Interim-dividenduitkeringen
 BEivGokEiaEmk,0501080.16,Emissiekosten,Emissiekosten,D,5,BEivGokEia,false
 BEivGokEiaOve,0501080.15,Overboekingen,Overboekingen,C,5,BEivGokEia,false
 BEivGokEiaOvm,0501080.11,Overige mutaties,Overige mutaties,C,5,BEivGokEia,false
-BEivCok,509069,Commanditair kapitaal,Commanditair kapitaal,C,3,BEiv,false
+BEivCok,0509069,Commanditair kapitaal,Commanditair kapitaal,C,3,BEiv,false
 BEivCokCok,0509070,Commanditair kapitaal,Commanditair kapitaal eigen vermogen,C,4,BEivCok,false
 BEivCokCokBeg,0509070.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) eigen vermogen,C,5,BEivCokCok,false
 BEivCokCokKap,0509070.02,Kapitaalmutaties,Kapitaalmutaties eigen vermogen,C,5,BEivCokCok,false
@@ -1657,7 +1657,7 @@ BEivWerRvoDot,0504080.02,Dotatie reserve voor omrekeningsverschillen,Dotatie res
 BEivWerRvoOnt,0504080.03,Onttrekking reserve voor omrekeningsverschillen,Onttrekking reserve voor omrekeningsverschillen,D,5,BEivWerRvo,true
 BEivWerRvoRom,0504080.15,Rechtstreekse mutatie als gevolg van omrekeningsverschillen,Rechtstreekse mutatie als gevolg van omrekeningsverschillen,C,5,BEivWerRvo,true
 BEivWerRvoOvm,0504080.04,Overige mutaties,Overige mutaties,C,5,BEivWerRvo,true
-BEivWerKoe,504090,Reserve omrekeningsverschillen,Reserve omrekeningsverschillen,C,4,BEivWer,true
+BEivWerKoe,0504090,Reserve omrekeningsverschillen,Reserve omrekeningsverschillen,C,4,BEivWer,true
 BEivWerKoeBeg,0504090.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar),C,5,BEivWerKoe,true
 BEivWerKoeHer,0504090.12,Herwaarderingen,Herwaarderingen,C,5,BEivWerKoe,true
 BEivWerKoeRsw,0504090.13,Rechtstreekse mutatie als gevolg van stelselwijzigingen,Rechtstreekse mutatie als gevolg van stelselwijzigingen,C,5,BEivWerKoe,true
@@ -1676,13 +1676,13 @@ BEivStrStrOve,0505030.07,Overboekingen,Overboekingen,C,5,BEivStrStr,true
 BEivStrStrAvh,0505030.08,Allocatie van het resultaat,Allocatie van het resultaat,C,5,BEivStrStr,true
 BEivStrStrRfh,0505030.09,Rechtstreekse mutatie als gevolg van foutherstel,Rechtstreekse mutatie als gevolg van foutherstel,C,5,BEivStrStr,true
 BEivStrStrOvm,0505030.04,Overige mutaties statutaire reserve,Overige mutaties statutaire reserve,C,5,BEivStrStr,true
-BEivFij,507100,Financiële instrumenten op basis van juridische vorm geclassificeerd als eigen vermogen,Financiële instrumenten op basis van juridische vorm geclassificeerd als eigen vermogen,C,3,BEiv,true
-BEivFijFij,507110,Financiële instrumenten op basis van juridische vorm geclassificeerd als eigen vermogen,Financiële instrumenten op basis van juridische vorm geclassificeerd als eigen vermogen,C,4,BEivFij,true
+BEivFij,0507100,Financiële instrumenten op basis van juridische vorm geclassificeerd als eigen vermogen,Financiële instrumenten op basis van juridische vorm geclassificeerd als eigen vermogen,C,3,BEiv,true
+BEivFijFij,0507110,Financiële instrumenten op basis van juridische vorm geclassificeerd als eigen vermogen,Financiële instrumenten op basis van juridische vorm geclassificeerd als eigen vermogen,C,4,BEivFij,true
 BEivFijFijBeg,0507110.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar),C,5,BEivFijFij,true
 BEivFijFijOve,0507110.07,Overboekingen,Overboekingen,C,5,BEivFijFij,true
 BEivFijFijOvm,0507110.04,Overige mutaties statutaire reserve,Overige mutaties statutaire reserve,C,5,BEivFijFij,true
-BEivOvr,506000,Overige reserves,Overige reserves,C,3,BEiv,true
-BEivOvrAlr,506001,Algemene reserve,Algemene reserve,C,4,BEivOvr,true
+BEivOvr,0506000,Overige reserves,Overige reserves,C,3,BEiv,true
+BEivOvrAlr,0506001,Algemene reserve,Algemene reserve,C,4,BEivOvr,true
 BEivOvrAlrBeg,0506001.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar),C,5,BEivOvrAlr,true
 BEivOvrAlrSlw,0506001.26,Stelselwijziging (correctie beginbalans),Stelselwijziging (correctie beginbalans),C,5,BEivOvrAlr,true
 BEivOvrAlrUva,0506001.05,Uitgifte van aandelen,Uitgifte van aandelen,C,5,BEivOvrAlr,true
@@ -1709,7 +1709,7 @@ BEivOvrAlrRfi,0506001.21,Rechtstreekse mutatie als gevolg van financiële instru
 BEivOvrAlrVar,0506001.22,Verleende aandelen(optie) regelingen,Verleende aandelen(optie) regelingen,C,5,BEivOvrAlr,true
 BEivOvrAlrUia,0506001.23,Uitgeoefende aandelen(optie)regelingen,Uitgeoefende aandelen(optie)regelingen,C,5,BEivOvrAlr,true
 BEivOvrAlrOvm,0506001.24,Overige mutaties,Overige mutaties,C,5,BEivOvrAlr,true
-BEivOvrOrs,506005,Overige reserves,Overige reserves,C,4,BEivOvr,true
+BEivOvrOrs,0506005,Overige reserves,Overige reserves,C,4,BEivOvr,true
 BEivOvrOrsBeg,0506005.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar),C,5,BEivOvrOrs,true
 BEivOvrOrsSlw,0506005.26,Stelselwijziging (correctie beginbalans),Stelselwijziging (correctie beginbalans),C,5,BEivOvrOrs,true
 BEivOvrOrsUva,0506005.05,Uitgifte van aandelen,Uitgifte van aandelen,C,5,BEivOvrOrs,true
@@ -1738,7 +1738,7 @@ BEivOvrOrsRfi,0506005.21,Rechtstreekse mutatie als gevolg van financiële instru
 BEivOvrOrsVar,0506005.22,Verleende aandelen(optie) regelingen,Verleende aandelen(optie) regelingen,C,5,BEivOvrOrs,true
 BEivOvrOrsUia,0506005.23,Uitgeoefende aandelen(optie)regelingen,Uitgeoefende aandelen(optie)regelingen,C,5,BEivOvrOrs,true
 BEivOvrOrsOvm,0506005.24,Overige mutaties,Overige mutaties,C,5,BEivOvrOrs,true
-BEivOre,506009,Onverdeelde winst,Onverdeelde winst,C,3,BEiv,true
+BEivOre,0506009,Onverdeelde winst,Onverdeelde winst,C,3,BEiv,true
 BEivOreOvw,0506010,Niet verdeelde winst,Niet verdeelde winst onverdeelde winst,C,4,BEivOre,true
 BEivOreOvwBeg,0506010.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar),C,5,BEivOreOvw,true
 BEivOreOvwSlw,0506010.26,Stelselwijziging (correctie beginbalans),Stelselwijziging (correctie beginbalans),C,5,BEivOreOvw,true
@@ -1774,21 +1774,21 @@ BEivOreRvhRmo,0506020.11,Rechtstreekse mutatie als gevolg van overnames,Rechtstr
 BEivOreRvhRma,0506020.12,Rechtstreekse mutatie als gevolg van afstotingen,Rechtstreekse mutatie als gevolg van afstotingen,D,5,BEivOreRvh,true
 BEivOreRvhRmd,0506020.13,Rechtstreekse mutatie als gevolg van financiële instrumenten,Rechtstreekse mutatie als gevolg van financiële instrumenten,C,5,BEivOreRvh,true
 BEivOreRvhOvm,0506020.14,Overige mutaties,Overige mutaties,C,5,BEivOreRvh,true
-BEivOreVde,506030,Voorgestelde bedrag aan dividenduitkeringen aan houders van eigenvermogensinstrumenten (geclassificeerd als eigen vermogen),Voorgestelde bedrag aan dividenduitkeringen aan houders van eigenvermogensinstrumenten (geclassificeerd als eigen vermogen),C,4,BEivOre,true
+BEivOreVde,0506030,Voorgestelde bedrag aan dividenduitkeringen aan houders van eigenvermogensinstrumenten (geclassificeerd als eigen vermogen),Voorgestelde bedrag aan dividenduitkeringen aan houders van eigenvermogensinstrumenten (geclassificeerd als eigen vermogen),C,4,BEivOre,true
 BEivOreVdeBeg,0506030.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar),C,5,BEivOreVde,true
 BEivOreVdeDiv,0506030.02,Dividenduitkeringen,Dividenduitkeringen,D,5,BEivOreVde,true
 BEivOreVdeIdi,0506030.28,Interim-dividenduitkeringen,Interim-dividenduitkeringen,D,5,BEivOreVde,true
 BEivOreVdeOve,0506030.03,Overboekingen,Overboekingen,C,5,BEivOreVde,true
 BEivOreVdeAll,0506030.04,Allocatie van het resultaat,Allocatie van het resultaat,C,5,BEivOreVde,true
 BEivOreVdeOvm,0506030.14,Overige mutaties,Overige mutaties,C,5,BEivOreVde,true
-BEivOreUpd,506040,Uit te keren preferent dividend die in mindering wordt gebracht op het resultaat na belastingen,Uit te keren preferent dividend die in mindering wordt gebracht op het resultaat na belastingen,C,4,BEivOre,true
+BEivOreUpd,0506040,Uit te keren preferent dividend die in mindering wordt gebracht op het resultaat na belastingen,Uit te keren preferent dividend die in mindering wordt gebracht op het resultaat na belastingen,C,4,BEivOre,true
 BEivOreUpdBeg,0506040.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar),C,5,BEivOreUpd,true
 BEivOreUpdDiv,0506040.02,Dividenduitkeringen,Dividenduitkeringen,D,5,BEivOreUpd,true
 BEivOreUpdIdi,0506040.28,Interim-dividenduitkeringen,Interim-dividenduitkeringen,D,5,BEivOreUpd,true
 BEivOreUpdOve,0506040.03,Overboekingen,Overboekingen,C,5,BEivOreUpd,true
 BEivOreUpdAll,0506040.04,Allocatie van het resultaat,Allocatie van het resultaat,C,5,BEivOreUpd,true
 BEivOreUpdOvm,0506040.14,Overige mutaties,Overige mutaties,C,5,BEivOreUpd,true
-BEivKap,509000,Eigen vermogen onderneming natuurlijke personen,Eigen vermogen onderneming natuurlijke personen,C,3,BEiv,true
+BEivKap,0509000,Eigen vermogen onderneming natuurlijke personen,Eigen vermogen onderneming natuurlijke personen,C,3,BEiv,true
 BEivKapOnd,0509010,Ondernemingsvermogen exclusief fiscale reserves fiscaal,Ondernemingsvermogen exclusief fiscale reserves fiscaal eigen vermogen onderneming natuurlijke personen,C,4,BEivKap,true
 BEivKapOndBeg,0509010.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) eigen vermogen onderneming natuurlijke personen,C,5,BEivKapOnd,true
 BEivKapOndRgv,0509020.02,Rente geïnvesteerd vermogen,Rente geïnvesteerd vermogen eigen vermogen onderneming natuurlijke personen,C,5,BEivKapOnd,true
@@ -1818,19 +1818,19 @@ BEivKapProPer,0509040.08,Privé-aflossingen en rente,Privé-aflossingen en rente
 BEivKapProPrk,0509040.09,Privé-aftrekbare kosten,Privé-aftrekbare kosten eigen vermogen onderneming natuurlijke personen,D,5,BEivKapPro,true
 BEivKapProFor,0509040.10,Dotatie Fiscale Oudedags Reserve,Dotatie Fiscale Oudedags Reserve eigen vermogen onderneming natuurlijke personen,D,5,BEivKapPro,true
 BEivKapProOvp,0509040.11,Overige privé-opnamen,Overige privé-opnamen eigen vermogen onderneming natuurlijke personen,D,5,BEivKapPro,true
-BEivKapPoc,509041,Privé-onttrekking contanten,Privé-onttrekking contanten,D,4,BEivKap,true
-BEivKapPng,509042,Privé-onttrekking in natura en goederen,Privé-onttrekking in natura en goederen,D,4,BEivKap,true
-BEivKapPbe,509043,Privé-belastingen,Privé-belastingen,D,4,BEivKap,true
-BEivKapPpr,509044,Privé-premies,Privé-premies,D,4,BEivKap,true
-BEivKa2,509100,Eigen vermogen firmant 2,Eigen vermogen firmant 2,C,3,BEiv,true
-BEivKa2Ond,509110,Ondernemingsvermogen exclusief fiscale reserves fiscaal,Ondernemingsvermogen exclusief fiscale reserves fiscaal eigen vermogen onderneming natuurlijke personen,C,4,BEivKa2,true
+BEivKapPoc,0509041,Privé-onttrekking contanten,Privé-onttrekking contanten,D,4,BEivKap,true
+BEivKapPng,0509042,Privé-onttrekking in natura en goederen,Privé-onttrekking in natura en goederen,D,4,BEivKap,true
+BEivKapPbe,0509043,Privé-belastingen,Privé-belastingen,D,4,BEivKap,true
+BEivKapPpr,0509044,Privé-premies,Privé-premies,D,4,BEivKap,true
+BEivKa2,0509100,Eigen vermogen firmant 2,Eigen vermogen firmant 2,C,3,BEiv,true
+BEivKa2Ond,0509110,Ondernemingsvermogen exclusief fiscale reserves fiscaal,Ondernemingsvermogen exclusief fiscale reserves fiscaal eigen vermogen onderneming natuurlijke personen,C,4,BEivKa2,true
 BEivKa2OndBeg,0509110.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) eigen vermogen onderneming natuurlijke personen,C,5,BEivKa2Ond,true
 BEivKa2OndRgv,0509120.02,Rente geïnvesteerd vermogen,Rente geïnvesteerd vermogen  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa2Ond,true
 BEivKa2OndArb,0509120.03,Arbeidsvergoeding,Arbeidsvergoeding  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa2Ond,true
 BEivKa2OndVbv,0509120.04,Vergoeding buitenvennootschappelijk vermogen,Vergoeding buitenvennootschappelijk vermogen  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa2Ond,true
 BEivKa2OndAow,0509120.05,Aandeel in de overwinst,Aandeel in de overwinst  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa2Ond,true
 BEivKa2OndOvm,0509120.06,Overige mutaties,Overige mutaties eigen vermogen onderneming natuurlijke personen,D,5,BEivKa2Ond,true
-BEivKa2Prs,509130,Privé-stortingen firmant 2,Privé-stortingen firmant 2,C,4,BEivKa2,true
+BEivKa2Prs,0509130,Privé-stortingen firmant 2,Privé-stortingen firmant 2,C,4,BEivKa2,true
 BEivKa2PrsPsk,0509130.02,Privé-storting kapitaal,Privé-storting kapitaal  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa2Prs,true
 BEivKa2PrsOns,0509130.03,Ontvangen schenkingen,Ontvangen schenkingen  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa2Prs,true
 BEivKa2PrsOlp,0509130.04,"Ontvangen loon, uitkeringen of pensioenen","Ontvangen loon, uitkeringen of pensioenen  eigen vermogen onderneming natuurlijke personen",C,5,BEivKa2Prs,true
@@ -1841,7 +1841,7 @@ BEivKa2PrsOsp,0509130.08,Opname privé-spaargelden,Opname privé-spaargelden  ei
 BEivKa2PrsVep,0509130.09,Verkoop privé-bezittingen,Verkoop privé-bezittingen  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa2Prs,true
 BEivKa2PrsPzl,0509130.10,Privé-betaalde zakelijke lasten,Privé-betaalde zakelijke lasten  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa2Prs,true
 BEivKa2PrsOps,0509130.11,Overige privé-stortingen,Overige privé-stortingen  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa2Prs,true
-BEivKa2Pro,509140,Privé-opnamen firmant 2,Privé-opnamen firmant 2,D,4,BEivKa2,true
+BEivKa2Pro,0509140,Privé-opnamen firmant 2,Privé-opnamen firmant 2,D,4,BEivKa2,true
 BEivKa2ProPok,0509140.02,Privé-opname kapitaal,Privé-opname kapitaal  eigen vermogen onderneming natuurlijke personen,D,5,BEivKa2Pro,true
 BEivKa2ProPmv,0509140.03,Privé-gebruik materiële vaste activa,Privé-gebruik materiële vaste activa  eigen vermogen onderneming natuurlijke personen,D,5,BEivKa2Pro,true
 BEivKa2ProPrg,0509140.04,Privé-verbruik goederen,Privé-verbruik goederen  eigen vermogen onderneming natuurlijke personen,D,5,BEivKa2Pro,true
@@ -1852,19 +1852,19 @@ BEivKa2ProPer,0509140.08,Privé-aflossingen en rente,Privé-aflossingen en rente
 BEivKa2ProPrk,0509140.09,Privé-aftrekbare kosten,Privé-aftrekbare kosten  eigen vermogen onderneming natuurlijke personen,D,5,BEivKa2Pro,true
 BEivKa2ProFor,0509140.10,Dotatie Fiscale Oudedags Reserve,Dotatie Fiscale Oudedags Reserve  eigen vermogen onderneming natuurlijke personen,D,5,BEivKa2Pro,true
 BEivKa2ProOvp,0509140.11,Overige privé-opnamen,Overige privé-opnamen  eigen vermogen onderneming natuurlijke personen,D,5,BEivKa2Pro,true
-BEivKa2Poc,509150,Privé-onttrekking contanten firmant 2,Privé-onttrekking contanten firmant 2,D,4,BEivKa2,true
-BEivKa2Png,509160,Privé-onttrekking in natura en goederen firmant 2,Privé-onttrekking in natura en goederen firmant 2,D,4,BEivKa2,true
-BEivKa2Pbe,509170,Privé-belastingen firmant 2,Privé-belastingen firmant 2,D,4,BEivKa2,true
-BEivKa2Ppr,509180,Privé-premies firmant 2,Privé-premies firmant 2,D,4,BEivKa2,true
-BEivKa3,509200,Eigen vermogen firmant 3,Eigen vermogen firmant 3,C,3,BEiv,true
-BEivKa3Ond,509210,Ondernemingsvermogen exclusief fiscale reserves fiscaal,Ondernemingsvermogen exclusief fiscale reserves fiscaal eigen vermogen onderneming natuurlijke personen,C,4,BEivKa3,true
+BEivKa2Poc,0509150,Privé-onttrekking contanten firmant 2,Privé-onttrekking contanten firmant 2,D,4,BEivKa2,true
+BEivKa2Png,0509160,Privé-onttrekking in natura en goederen firmant 2,Privé-onttrekking in natura en goederen firmant 2,D,4,BEivKa2,true
+BEivKa2Pbe,0509170,Privé-belastingen firmant 2,Privé-belastingen firmant 2,D,4,BEivKa2,true
+BEivKa2Ppr,0509180,Privé-premies firmant 2,Privé-premies firmant 2,D,4,BEivKa2,true
+BEivKa3,0509200,Eigen vermogen firmant 3,Eigen vermogen firmant 3,C,3,BEiv,true
+BEivKa3Ond,0509210,Ondernemingsvermogen exclusief fiscale reserves fiscaal,Ondernemingsvermogen exclusief fiscale reserves fiscaal eigen vermogen onderneming natuurlijke personen,C,4,BEivKa3,true
 BEivKa3OndBeg,0509210.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) eigen vermogen onderneming natuurlijke personen,C,5,BEivKa3Ond,true
 BEivKa3OndRgv,0509220.02,Rente geïnvesteerd vermogen,Rente geïnvesteerd vermogen  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa3Ond,true
 BEivKa3OndArb,0509220.03,Arbeidsvergoeding,Arbeidsvergoeding  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa3Ond,true
 BEivKa3OndVbv,0509220.04,Vergoeding buitenvennootschappelijk vermogen,Vergoeding buitenvennootschappelijk vermogen  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa3Ond,true
 BEivKa3OndAow,0509220.05,Aandeel in de overwinst,Aandeel in de overwinst  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa3Ond,true
 BEivKa3OndOvm,0509220.06,Overige mutaties,Overige mutaties eigen vermogen onderneming natuurlijke personen,D,5,BEivKa3Ond,true
-BEivKa3Prs,509230,Privé-stortingen firmant 3,Privé-stortingen firmant 3,C,4,BEivKa3,true
+BEivKa3Prs,0509230,Privé-stortingen firmant 3,Privé-stortingen firmant 3,C,4,BEivKa3,true
 BEivKa3PrsPsk,0509230.02,Privé-storting kapitaal,Privé-storting kapitaal  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa3Prs,true
 BEivKa3PrsOns,0509230.03,Ontvangen schenkingen,Ontvangen schenkingen  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa3Prs,true
 BEivKa3PrsOlp,0509230.04,"Ontvangen loon, uitkeringen of pensioenen","Ontvangen loon, uitkeringen of pensioenen  eigen vermogen onderneming natuurlijke personen",C,5,BEivKa3Prs,true
@@ -1875,7 +1875,7 @@ BEivKa3PrsOsp,0509230.08,Opname privé-spaargelden,Opname privé-spaargelden  ei
 BEivKa3PrsVep,0509230.09,Verkoop privé-bezittingen,Verkoop privé-bezittingen  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa3Prs,true
 BEivKa3PrsPzl,0509230.10,Privé-betaalde zakelijke lasten,Privé-betaalde zakelijke lasten  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa3Prs,true
 BEivKa3PrsOps,0509230.11,Overige privé-stortingen,Overige privé-stortingen  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa3Prs,true
-BEivKa3Pro,509240,Privé-opnamen firmant 3,Privé-opnamen firmant 3,D,4,BEivKa3,true
+BEivKa3Pro,0509240,Privé-opnamen firmant 3,Privé-opnamen firmant 3,D,4,BEivKa3,true
 BEivKa3ProPok,0509240.02,Privé-opname kapitaal,Privé-opname kapitaal  eigen vermogen onderneming natuurlijke personen,D,5,BEivKa3Pro,true
 BEivKa3ProPmv,0509240.03,Privé-gebruik materiële vaste activa,Privé-gebruik materiële vaste activa  eigen vermogen onderneming natuurlijke personen,D,5,BEivKa3Pro,true
 BEivKa3ProPrg,0509240.04,Privé-verbruik goederen,Privé-verbruik goederen  eigen vermogen onderneming natuurlijke personen,D,5,BEivKa3Pro,true
@@ -1886,19 +1886,19 @@ BEivKa3ProPer,0509240.08,Privé-aflossingen en rente,Privé-aflossingen en rente
 BEivKa3ProPrk,0509240.09,Privé-aftrekbare kosten,Privé-aftrekbare kosten  eigen vermogen onderneming natuurlijke personen,D,5,BEivKa3Pro,true
 BEivKa3ProFor,0509240.10,Dotatie Fiscale Oudedags Reserve,Dotatie Fiscale Oudedags Reserve  eigen vermogen onderneming natuurlijke personen,D,5,BEivKa3Pro,true
 BEivKa3ProOvp,0509240.11,Overige privé-opnamen,Overige privé-opnamen  eigen vermogen onderneming natuurlijke personen,D,5,BEivKa3Pro,true
-BEivKa3Poc,509250,Privé-onttrekking contanten firmant 3,Privé-onttrekking contanten firmant 3,D,4,BEivKa3,true
-BEivKa3Png,509260,Privé-onttrekking in natura en goederen firmant 3,Privé-onttrekking in natura en goederen firmant 3,D,4,BEivKa3,true
-BEivKa3Pbe,509270,Privé-belastingen firmant 3,Privé-belastingen firmant 3,D,4,BEivKa3,true
-BEivKa3Ppr,509280,Privé-premies firmant 3,Privé-premies firmant 3,D,4,BEivKa3,true
-BEivKa4,509300,Eigen vermogen firmant 4,Eigen vermogen firmant 4,C,3,BEiv,true
-BEivKa4Ond,509310,Ondernemingsvermogen exclusief fiscale reserves fiscaal,Ondernemingsvermogen exclusief fiscale reserves fiscaal eigen vermogen onderneming natuurlijke personen,C,4,BEivKa4,true
+BEivKa3Poc,0509250,Privé-onttrekking contanten firmant 3,Privé-onttrekking contanten firmant 3,D,4,BEivKa3,true
+BEivKa3Png,0509260,Privé-onttrekking in natura en goederen firmant 3,Privé-onttrekking in natura en goederen firmant 3,D,4,BEivKa3,true
+BEivKa3Pbe,0509270,Privé-belastingen firmant 3,Privé-belastingen firmant 3,D,4,BEivKa3,true
+BEivKa3Ppr,0509280,Privé-premies firmant 3,Privé-premies firmant 3,D,4,BEivKa3,true
+BEivKa4,0509300,Eigen vermogen firmant 4,Eigen vermogen firmant 4,C,3,BEiv,true
+BEivKa4Ond,0509310,Ondernemingsvermogen exclusief fiscale reserves fiscaal,Ondernemingsvermogen exclusief fiscale reserves fiscaal eigen vermogen onderneming natuurlijke personen,C,4,BEivKa4,true
 BEivKa4OndBeg,0509310.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) eigen vermogen onderneming natuurlijke personen,C,5,BEivKa4Ond,true
 BEivKa4OndRgv,0509320.02,Rente geïnvesteerd vermogen,Rente geïnvesteerd vermogen  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa4Ond,true
 BEivKa4OndArb,0509320.03,Arbeidsvergoeding,Arbeidsvergoeding  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa4Ond,true
 BEivKa4OndVbv,0509320.04,Vergoeding buitenvennootschappelijk vermogen,Vergoeding buitenvennootschappelijk vermogen  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa4Ond,true
 BEivKa4OndAow,0509320.05,Aandeel in de overwinst,Aandeel in de overwinst  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa4Ond,true
 BEivKa4OndOvm,0509320.06,Overige mutaties,Overige mutaties eigen vermogen onderneming natuurlijke personen,D,5,BEivKa4Ond,true
-BEivKa4Prs,509330,Privé-stortingen firmant 4,Privé-stortingen firmant 4,C,4,BEivKa4,true
+BEivKa4Prs,0509330,Privé-stortingen firmant 4,Privé-stortingen firmant 4,C,4,BEivKa4,true
 BEivKa4PrsPsk,0509330.02,Privé-storting kapitaal,Privé-storting kapitaal  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa4Prs,true
 BEivKa4PrsOns,0509330.03,Ontvangen schenkingen,Ontvangen schenkingen  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa4Prs,true
 BEivKa4PrsOlp,0509330.04,"Ontvangen loon, uitkeringen of pensioenen","Ontvangen loon, uitkeringen of pensioenen  eigen vermogen onderneming natuurlijke personen",C,5,BEivKa4Prs,true
@@ -1909,7 +1909,7 @@ BEivKa4PrsOsp,0509330.08,Opname privé-spaargelden,Opname privé-spaargelden  ei
 BEivKa4PrsVep,0509330.09,Verkoop privé-bezittingen,Verkoop privé-bezittingen  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa4Prs,true
 BEivKa4PrsPzl,0509330.10,Privé-betaalde zakelijke lasten,Privé-betaalde zakelijke lasten  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa4Prs,true
 BEivKa4PrsOps,0509330.11,Overige privé-stortingen,Overige privé-stortingen  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa4Prs,true
-BEivKa4Pro,509340,Privé-opnamen firmant 4,Privé-opnamen firmant 4,D,4,BEivKa4,true
+BEivKa4Pro,0509340,Privé-opnamen firmant 4,Privé-opnamen firmant 4,D,4,BEivKa4,true
 BEivKa4ProPok,0509340.02,Privé-opname kapitaal,Privé-opname kapitaal  eigen vermogen onderneming natuurlijke personen,D,5,BEivKa4Pro,true
 BEivKa4ProPmv,0509340.03,Privé-gebruik materiële vaste activa,Privé-gebruik materiële vaste activa  eigen vermogen onderneming natuurlijke personen,D,5,BEivKa4Pro,true
 BEivKa4ProPrg,0509340.04,Privé-verbruik goederen,Privé-verbruik goederen  eigen vermogen onderneming natuurlijke personen,D,5,BEivKa4Pro,true
@@ -1920,19 +1920,19 @@ BEivKa4ProPer,0509340.08,Privé-aflossingen en rente,Privé-aflossingen en rente
 BEivKa4ProPrk,0509340.09,Privé-aftrekbare kosten,Privé-aftrekbare kosten  eigen vermogen onderneming natuurlijke personen,D,5,BEivKa4Pro,true
 BEivKa4ProFor,0509340.10,Dotatie Fiscale Oudedags Reserve,Dotatie Fiscale Oudedags Reserve  eigen vermogen onderneming natuurlijke personen,D,5,BEivKa4Pro,true
 BEivKa4ProOvp,0509340.11,Overige privé-opnamen,Overige privé-opnamen  eigen vermogen onderneming natuurlijke personen,D,5,BEivKa4Pro,true
-BEivKa4Poc,509350,Privé-onttrekking contanten firmant 4,Privé-onttrekking contanten firmant 4,D,4,BEivKa4,true
-BEivKa4Png,509360,Privé-onttrekking in natura en goederen firmant 4,Privé-onttrekking in natura en goederen firmant 4,D,4,BEivKa4,true
-BEivKa4Pbe,509370,Privé-belastingen firmant 4,Privé-belastingen firmant 4,D,4,BEivKa4,true
-BEivKa4Ppr,509380,Privé-premies firmant 4,Privé-premies firmant 4,D,4,BEivKa4,true
-BEivKa5,509400,Eigen vermogen firmant 5,Eigen vermogen firmant 5,C,3,BEiv,true
-BEivKa5Ond,509410,Ondernemingsvermogen exclusief fiscale reserves fiscaal,Ondernemingsvermogen exclusief fiscale reserves fiscaal eigen vermogen onderneming natuurlijke personen,C,4,BEivKa5,true
+BEivKa4Poc,0509350,Privé-onttrekking contanten firmant 4,Privé-onttrekking contanten firmant 4,D,4,BEivKa4,true
+BEivKa4Png,0509360,Privé-onttrekking in natura en goederen firmant 4,Privé-onttrekking in natura en goederen firmant 4,D,4,BEivKa4,true
+BEivKa4Pbe,0509370,Privé-belastingen firmant 4,Privé-belastingen firmant 4,D,4,BEivKa4,true
+BEivKa4Ppr,0509380,Privé-premies firmant 4,Privé-premies firmant 4,D,4,BEivKa4,true
+BEivKa5,0509400,Eigen vermogen firmant 5,Eigen vermogen firmant 5,C,3,BEiv,true
+BEivKa5Ond,0509410,Ondernemingsvermogen exclusief fiscale reserves fiscaal,Ondernemingsvermogen exclusief fiscale reserves fiscaal eigen vermogen onderneming natuurlijke personen,C,4,BEivKa5,true
 BEivKa5OndBeg,0509410.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) eigen vermogen onderneming natuurlijke personen,C,5,BEivKa5Ond,true
 BEivKa5OndRgv,0509420.02,Rente geïnvesteerd vermogen,Rente geïnvesteerd vermogen  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa5Ond,true
 BEivKa5OndArb,0509420.03,Arbeidsvergoeding,Arbeidsvergoeding  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa5Ond,true
 BEivKa5OndVbv,0509420.04,Vergoeding buitenvennootschappelijk vermogen,Vergoeding buitenvennootschappelijk vermogen  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa5Ond,true
 BEivKa5OndAow,0509420.05,Aandeel in de overwinst,Aandeel in de overwinst  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa5Ond,true
 BEivKa5OndOvm,0509420.06,Overige mutaties,Overige mutaties eigen vermogen onderneming natuurlijke personen,D,5,BEivKa5Ond,true
-BEivKa5Prs,509430,Privé-stortingen firmant 5,Privé-stortingen firmant 5,C,4,BEivKa5,true
+BEivKa5Prs,0509430,Privé-stortingen firmant 5,Privé-stortingen firmant 5,C,4,BEivKa5,true
 BEivKa5PrsPsk,0509430.02,Privé-storting kapitaal,Privé-storting kapitaal  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa5Prs,true
 BEivKa5PrsOns,0509430.03,Ontvangen schenkingen,Ontvangen schenkingen  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa5Prs,true
 BEivKa5PrsOlp,0509430.04,"Ontvangen loon, uitkeringen of pensioenen","Ontvangen loon, uitkeringen of pensioenen  eigen vermogen onderneming natuurlijke personen",C,5,BEivKa5Prs,true
@@ -1943,7 +1943,7 @@ BEivKa5PrsOsp,0509430.08,Opname privé-spaargelden,Opname privé-spaargelden  ei
 BEivKa5PrsVep,0509430.09,Verkoop privé-bezittingen,Verkoop privé-bezittingen  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa5Prs,true
 BEivKa5PrsPzl,0509430.10,Privé-betaalde zakelijke lasten,Privé-betaalde zakelijke lasten  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa5Prs,true
 BEivKa5PrsOps,0509430.11,Overige privé-stortingen,Overige privé-stortingen  eigen vermogen onderneming natuurlijke personen,C,5,BEivKa5Prs,true
-BEivKa5Pro,509440,Privé-opnamen firmant 5,Privé-opnamen firmant 5,D,4,BEivKa5,true
+BEivKa5Pro,0509440,Privé-opnamen firmant 5,Privé-opnamen firmant 5,D,4,BEivKa5,true
 BEivKa5ProPok,0509440.02,Privé-opname kapitaal,Privé-opname kapitaal  eigen vermogen onderneming natuurlijke personen,D,5,BEivKa5Pro,true
 BEivKa5ProPmv,0509440.03,Privé-gebruik materiële vaste activa,Privé-gebruik materiële vaste activa  eigen vermogen onderneming natuurlijke personen,D,5,BEivKa5Pro,true
 BEivKa5ProPrg,0509440.04,Privé-verbruik goederen,Privé-verbruik goederen  eigen vermogen onderneming natuurlijke personen,D,5,BEivKa5Pro,true
@@ -1954,11 +1954,11 @@ BEivKa5ProPer,0509440.08,Privé-aflossingen en rente,Privé-aflossingen en rente
 BEivKa5ProPrk,0509440.09,Privé-aftrekbare kosten,Privé-aftrekbare kosten  eigen vermogen onderneming natuurlijke personen,D,5,BEivKa5Pro,true
 BEivKa5ProFor,0509440.10,Dotatie Fiscale Oudedags Reserve,Dotatie Fiscale Oudedags Reserve  eigen vermogen onderneming natuurlijke personen,D,5,BEivKa5Pro,true
 BEivKa5ProOvp,0509440.11,Overige privé-opnamen,Overige privé-opnamen  eigen vermogen onderneming natuurlijke personen,D,5,BEivKa5Pro,true
-BEivKa5Poc,509450,Privé-onttrekking contanten firmant 5,Privé-onttrekking contanten firmant 5,D,4,BEivKa5,true
-BEivKa5Png,509460,Privé-onttrekking in natura en goederen firmant 5,Privé-onttrekking in natura en goederen firmant 5,D,4,BEivKa5,true
-BEivKa5Pbe,509470,Privé-belastingen firmant 5,Privé-belastingen firmant 5,D,4,BEivKa5,true
-BEivKa5Ppr,509480,Privé-premies firmant 5,Privé-premies firmant 5,D,4,BEivKa5,true
-BEivOkc,509079,Overige kapitaalcomponenten,Overige kapitaalcomponenten,C,3,BEiv,false
+BEivKa5Poc,0509450,Privé-onttrekking contanten firmant 5,Privé-onttrekking contanten firmant 5,D,4,BEivKa5,true
+BEivKa5Png,0509460,Privé-onttrekking in natura en goederen firmant 5,Privé-onttrekking in natura en goederen firmant 5,D,4,BEivKa5,true
+BEivKa5Pbe,0509470,Privé-belastingen firmant 5,Privé-belastingen firmant 5,D,4,BEivKa5,true
+BEivKa5Ppr,0509480,Privé-premies firmant 5,Privé-premies firmant 5,D,4,BEivKa5,true
+BEivOkc,0509079,Overige kapitaalcomponenten,Overige kapitaalcomponenten,C,3,BEiv,false
 BEivOkcInk,0509080,Informeel kapitaal,Informeel kapitaal (alleen in BD-VPB),C,4,BEivOkc,false
 BEivOkcInkBeg,0509080.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) eigen vermogen onderneming natuurlijke personen,C,5,BEivOkcInk,false
 BEivOkcInkKap,0509080.02,Kapitaalmutaties,Kapitaalmutaties eigen vermogen onderneming natuurlijke personen,C,5,BEivOkcInk,false
@@ -1973,7 +1973,7 @@ BEivOkcKegOve,0510050.05,Overboekingen,Overboekingen eigen vermogen onderneming 
 BEivOkcKegVal,0510050.06,Valutaomrekeningsverschillen,Valutaomrekeningsverschillen eigen vermogen onderneming natuurlijke personen,C,5,BEivOkcKeg,false
 BEivOkcKegOvm,0510050.07,Overige mutaties,Overige mutaties eigen vermogen onderneming natuurlijke personen,C,5,BEivOkcKeg,false
 BEivFir,0510000,Fiscale reserves,Fiscale reserves,C,3,BEiv,true
-BEivFirHer,510020,Herinvesteringsreserve fiscaal,Herinvesteringsreserve fiscaal eigen vermogen,C,4,BEivFir,true
+BEivFirHer,0510020,Herinvesteringsreserve fiscaal,Herinvesteringsreserve fiscaal eigen vermogen,C,4,BEivFir,true
 BEivFirHerBeg,0510020.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) eigen vermogen,C,5,BEivFirHer,true
 BEivFirHerDot,0510020.02,Dotatie,Dotatie eigen vermogen,C,5,BEivFirHer,true
 BEivFirHerAaw,0510020.03,Afname ten gunste van het resultaat,Afname ten gunste van het resultaat eigen vermogen,D,5,BEivFirHer,true
@@ -2064,7 +2064,7 @@ BVrzVvbVlbVri,0702010.04,Vrijval van voorziening,Vrijval van voorziening,D,5,BVr
 BVrzVvbVlbOmv,0702010.05,Omrekeningsverschillen over voorzieningen,Omrekeningsverschillen over voorzieningen,C,5,BVrzVvbVlb,true
 BVrzVvbVlbOev,0702010.06,Oprenting van voorzieningen,Oprenting van voorzieningen,C,5,BVrzVvbVlb,true
 BVrzVvbVlbOvm,0702010.07,Overige mutaties voorziening latente belastingverplichtingen,Overige mutaties voorziening latente belastingverplichtingen,C,5,BVrzVvbVlb,true
-BVrzVvbVvb,702020,Voorziening voor belastingen,Voorziening voor belastingen voorziening voor belastingen,C,4,BVrzVvb,true
+BVrzVvbVvb,0702020,Voorziening voor belastingen,Voorziening voor belastingen voorziening voor belastingen,C,4,BVrzVvb,true
 BVrzVvbVvbBeg,0702020.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar),C,5,BVrzVvbVvb,true
 BVrzVvbVvbToe,0702020.02,Toevoegingen aan voorzieningen,Toevoegingen aan voorzieningen,C,5,BVrzVvbVvb,true
 BVrzVvbVvbOnt,0702020.03,Gebruik van voorzieningen,Gebruik van voorzieningen,D,5,BVrzVvbVvb,true
@@ -2143,7 +2143,7 @@ BVrzOvzJubOnt,0704090.03,Gebruik van voorzieningen,Gebruik van voorzieningen,D,5
 BVrzOvzJubVri,0704090.04,Vrijval van voorziening,Vrijval van voorziening,D,5,BVrzOvzJub,true
 BVrzOvzJubOmv,0704090.05,Omrekeningsverschillen over voorzieningen,Omrekeningsverschillen over voorzieningen,C,5,BVrzOvzJub,true
 BVrzOvzJubOev,0704090.06,Oprenting van voorzieningen,Oprenting van voorzieningen,C,5,BVrzOvzJub,true
-BVrzOvzArb,704100,Voorziening voor verzekering van arbeidsongeschiktheidsrisico's,Voorziening voor verzekering van arbeidsongeschiktheidsrisico's,C,4,BVrzOvz,true
+BVrzOvzArb,0704100,Voorziening voor verzekering van arbeidsongeschiktheidsrisico's,Voorziening voor verzekering van arbeidsongeschiktheidsrisico's,C,4,BVrzOvz,true
 BVrzOvzArbBeg,0704100.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar),C,5,BVrzOvzArb,true
 BVrzOvzArbToe,0704100.02,Toevoegingen aan voorzieningen,Toevoegingen aan voorzieningen,C,5,BVrzOvzArb,true
 BVrzOvzArbOnt,0704100.03,Gebruik van voorzieningen,Gebruik van voorzieningen,D,5,BVrzOvzArb,true
@@ -2158,35 +2158,35 @@ BVrzOvzOvzVri,0704120.04,Vrijval van voorziening,Vrijval van voorziening,D,5,BVr
 BVrzOvzOvzOmv,0704120.05,Omrekeningsverschillen over voorzieningen,Omrekeningsverschillen over voorzieningen,C,5,BVrzOvzOvz,true
 BVrzOvzOvzOev,0704120.06,Oprenting van voorzieningen,Oprenting van voorzieningen,C,5,BVrzOvzOvz,true
 BVrzOvzOvzOvm,0704120.07,Overige mutaties,Overige mutaties,C,5,BVrzOvzOvz,true
-BVrzOvzLob,704160,Loopbaan begeleiding voorziening,Loopbaan begeleiding voorziening,C,4,BVrzOvz,true
+BVrzOvzLob,0704160,Loopbaan begeleiding voorziening,Loopbaan begeleiding voorziening,C,4,BVrzOvz,true
 BVrzOvzLobBeg,0704160.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar),C,5,BVrzOvzLob,true
 BVrzOvzLobToe,0704160.02,Toevoegingen aan voorzieningen,Toevoegingen aan voorzieningen,C,5,BVrzOvzLob,true
 BVrzOvzLobOnt,0704160.03,Onttrekking van voorzieningen,Onttrekking van voorzieningen,D,5,BVrzOvzLob,true
 BVrzOvzLobVri,0704160.04,Vrijval van voorziening,Vrijval van voorziening,D,5,BVrzOvzLob,true
 BVrzOvzLobOmv,0704160.05,Omrekeningsverschillen over voorzieningen,Omrekeningsverschillen over voorzieningen,C,5,BVrzOvzLob,true
 BVrzOvzLobOev,0704160.06,Oprenting van voorzieningen,Oprenting van voorzieningen,C,5,BVrzOvzLob,true
-BVrzOvzZoa,704170,Voorziening voor verzekering van ziekte of arbeidsongeschiktheid,Voorziening voor verzekering van ziekte of arbeidsongeschiktheid,C,4,BVrzOvz,true
+BVrzOvzZoa,0704170,Voorziening voor verzekering van ziekte of arbeidsongeschiktheid,Voorziening voor verzekering van ziekte of arbeidsongeschiktheid,C,4,BVrzOvz,true
 BVrzOvzZoaBeg,0704170.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar),C,5,BVrzOvzZoa,true
 BVrzOvzZoaToe,0704170.02,Toevoegingen aan voorzieningen,Toevoegingen aan voorzieningen,C,5,BVrzOvzZoa,true
 BVrzOvzZoaOnt,0704170.03,Gebruik van voorzieningen,Gebruik van voorzieningen,D,5,BVrzOvzZoa,true
 BVrzOvzZoaVri,0704170.04,Vrijval van voorziening,Vrijval van voorziening,D,5,BVrzOvzZoa,true
 BVrzOvzZoaOmv,0704170.05,Omrekeningsverschillen over voorzieningen,Omrekeningsverschillen over voorzieningen,C,5,BVrzOvzZoa,true
 BVrzOvzZoaOev,0704170.06,Oprenting van voorzieningen,Oprenting van voorzieningen,C,5,BVrzOvzZoa,true
-BVrzOvzUhp,704180,Voorziening uit hoofde van personeelsbeloningen,Voorziening uit hoofde van personeelsbeloningen,C,4,BVrzOvz,true
+BVrzOvzUhp,0704180,Voorziening uit hoofde van personeelsbeloningen,Voorziening uit hoofde van personeelsbeloningen,C,4,BVrzOvz,true
 BVrzOvzUhpBeg,0704180.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar),C,5,BVrzOvzUhp,true
 BVrzOvzUhpToe,0704180.02,Toevoegingen aan voorzieningen,Toevoegingen aan voorzieningen,C,5,BVrzOvzUhp,true
 BVrzOvzUhpOnt,0704180.03,Gebruik van voorzieningen,Gebruik van voorzieningen,D,5,BVrzOvzUhp,true
 BVrzOvzUhpVri,0704180.04,Vrijval van voorziening,Vrijval van voorziening,D,5,BVrzOvzUhp,true
 BVrzOvzUhpOmv,0704180.05,Omrekeningsverschillen over voorzieningen,Omrekeningsverschillen over voorzieningen,C,5,BVrzOvzUhp,true
 BVrzOvzUhpOev,0704180.06,Oprenting van voorzieningen,Oprenting van voorzieningen,C,5,BVrzOvzUhp,true
-BVrzOvzAgb,704190,Voorziening uit hoofde van op aandelen gebaseerde betalingen,Voorziening uit hoofde van op aandelen gebaseerde betalingen,C,4,BVrzOvz,true
+BVrzOvzAgb,0704190,Voorziening uit hoofde van op aandelen gebaseerde betalingen,Voorziening uit hoofde van op aandelen gebaseerde betalingen,C,4,BVrzOvz,true
 BVrzOvzAgbBeg,0704190.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar),C,5,BVrzOvzAgb,true
 BVrzOvzAgbToe,0704190.02,Toevoegingen aan voorzieningen,Toevoegingen aan voorzieningen,C,5,BVrzOvzAgb,true
 BVrzOvzAgbOnt,0704190.03,Gebruik van voorzieningen,Gebruik van voorzieningen,D,5,BVrzOvzAgb,true
 BVrzOvzAgbVri,0704190.04,Vrijval van voorziening,Vrijval van voorziening,D,5,BVrzOvzAgb,true
 BVrzOvzAgbOmv,0704190.05,Omrekeningsverschillen over voorzieningen,Omrekeningsverschillen over voorzieningen,C,5,BVrzOvzAgb,true
 BVrzOvzAgbOev,0704190.06,Oprenting van voorzieningen,Oprenting van voorzieningen,C,5,BVrzOvzAgb,true
-BVrzOvzVza,704191,Voorziening voor verplichtingen uit hoofde van ziekte of arbeidsongeschiktheid,Voorziening voor verplichtingen uit hoofde van ziekte of arbeidsongeschiktheid,C,4,BVrzOvz,true
+BVrzOvzVza,0704191,Voorziening voor verplichtingen uit hoofde van ziekte of arbeidsongeschiktheid,Voorziening voor verplichtingen uit hoofde van ziekte of arbeidsongeschiktheid,C,4,BVrzOvz,true
 BVrzOvzVzaBeg,0704191.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar),C,5,BVrzOvzVza,true
 BVrzOvzVzaToe,0704191.02,Toevoegingen aan voorzieningen,Toevoegingen aan voorzieningen,C,5,BVrzOvzVza,true
 BVrzOvzVzaOnt,0704191.03,Gebruik van voorzieningen,Gebruik van voorzieningen,D,5,BVrzOvzVza,true
@@ -2205,12 +2205,12 @@ BLasAclAllBir,0801010.08,Bijschrijving rente / oprenting,Bijschrijving rente ach
 BLasAclAllOmv,0801010.06,Omrekeningsverschillen,Omrekeningsverschillen achtergestelde schulden,C,5,BLasAclAll,true
 BLasAclAllOvm,0801010.07,Overige mutaties,Overige mutaties achtergestelde schulden,C,5,BLasAclAll,true
 BLasAclAllOwv,0801010.12,Overige waardeveranderingen,Overige waardeveranderingen achtergestelde schulden,C,5,BLasAclAll,true
-BLasAclCla,801020,Cumulatieve aflossingen achtergestelde schulden,Cumulatieve aflossingen achtergestelde schulden (langlopend),D,4,BLasAcl,true
+BLasAclCla,0801020,Cumulatieve aflossingen achtergestelde schulden,Cumulatieve aflossingen achtergestelde schulden (langlopend),D,4,BLasAcl,true
 BLasAclClaBeg,0801020.01,Aflossingen beginbalans (overname eindsaldo vorig jaar),Aflossingen beginbalans (overname eindsaldo vorig jaar) achtergestelde schulden,D,5,BLasAclCla,true
 BLasAclClaAfl,0801020.02,Aflossingen in boekjaar achtergestelde schulden,Aflossingen in boekjaar achtergestelde schulden,D,5,BLasAclCla,true
 BLasAclClaAvp,0801020.05,Aflossingsverplichting (overboeking naar kortlopend) achtergestelde schulden,Aflossingsverplichting (overboeking naar kortlopend) achtergestelde schulden,D,5,BLasAclCla,true
 BLasCol,0802000,Converteerbare leningen,Converteerbare leningen (langlopend),C,3,BLas,true
-BLasColCll,802010,Hoofdsom converteerbare leningen,Hoofdsom converteerbare leningen (langlopend),C,4,BLasCol,true
+BLasColCll,0802010,Hoofdsom converteerbare leningen,Hoofdsom converteerbare leningen (langlopend),C,4,BLasCol,true
 BLasColCllBeg,0802010.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) converteerbare leningen,C,5,BLasColCll,true
 BLasColCllToe,0802010.03,Aanvullend opgenomen / nieuwe financiering,Aanvullend opgenomen converteerbare leningen,C,5,BLasColCll,true
 BLasColCllOvs,0802010.10,Bij overname verkregen schulden,Bij overname verkregen schulden,C,5,BLasColCll,true
@@ -2219,7 +2219,7 @@ BLasColCllBir,0802010.08,Bijschrijving rente / oprenting,Bijschrijving rente con
 BLasColCllOmv,0802010.06,Omrekeningsverschillen,Omrekeningsverschillen converteerbare leningen,C,5,BLasColCll,true
 BLasColCllOvm,0802010.07,Overige mutaties,Overige mutaties converteerbare leningen,C,5,BLasColCll,true
 BLasColCllOwv,0802010.12,Overige waardeveranderingen,Overige waardeveranderingen,C,5,BLasColCll,true
-BLasColCla,802020,Cumulatieve aflossingen converteerbare leningen,Cumulatieve aflossingen converteerbare leningen (langlopend),D,4,BLasCol,true
+BLasColCla,0802020,Cumulatieve aflossingen converteerbare leningen,Cumulatieve aflossingen converteerbare leningen (langlopend),D,4,BLasCol,true
 BLasColClaBeg,0802020.01,Aflossingen beginbalans (overname eindsaldo vorig jaar),Aflossingen beginbalans (overname eindsaldo vorig jaar),D,5,BLasColCla,true
 BLasColClaAfl,0802020.02,Aflossingen in boekjaar converteerbare leningen,Aflossingen in boekjaar converteerbare leningen (langlopend),D,5,BLasColCla,true
 BLasColClaAvp,0802020.05,Aflossingsverplichting (overboeking naar kortlopend) converteerbare leningen,Aflossingsverplichting (overboeking naar kortlopend) converteerbare leningen (langlopend),D,5,BLasColCla,true
@@ -2233,12 +2233,12 @@ BLasAoeAolBir,0803010.08,Bijschrijving rente / oprenting,Bijschrijving rente / o
 BLasAoeAolOmv,0803010.06,Omrekeningsverschillen,Omrekeningsverschillen andere obligaties en onderhandse leningen,C,5,BLasAoeAol,true
 BLasAoeAolOvm,0803010.07,Overige mutaties,Overige mutaties andere obligaties en onderhandse leningen,C,5,BLasAoeAol,true
 BLasAoeAolOwv,0803010.12,Overige waardeveranderingen,Overige waardeveranderingen,C,5,BLasAoeAol,true
-BLasAoeCla,803020,Cumulatieve aflossingen andere obligaties en onderhandse leningen,Cumulatieve aflossingen andere obligaties en onderhandse leningen (langlopend),D,4,BLasAoe,true
+BLasAoeCla,0803020,Cumulatieve aflossingen andere obligaties en onderhandse leningen,Cumulatieve aflossingen andere obligaties en onderhandse leningen (langlopend),D,4,BLasAoe,true
 BLasAoeClaBeg,0803020.01,Aflossingen beginbalans (overname eindsaldo vorig jaar),Aflossingen beginbalans (overname eindsaldo vorig jaar),D,5,BLasAoeCla,true
 BLasAoeClaAfl,0803020.02,Aflossingen in boekjaar andere obligaties en onderhandse leningen,Aflossingen in boekjaar andere obligaties en onderhandse leningen (langlopend),D,5,BLasAoeCla,true
 BLasAoeClaAvp,0803020.05,Aflossingsverplichting (overboeking naar kortlopend) andere obligaties en onderhandse leningen,Aflossingsverplichting (overboeking naar kortlopend) andere obligaties en onderhandse leningen (langlopend),D,5,BLasAoeCla,true
 BLasFlv,0804000,Financiële lease verplichtingen,Financiële lease verplichtingen (langlopend),C,3,BLas,true
-BLasFlvFlv,804010,Hoofdsom financiële lease verplichtingen,Hoofdsom financiële lease verplichtingen (langlopend),C,4,BLasFlv,true
+BLasFlvFlv,0804010,Hoofdsom financiële lease verplichtingen,Hoofdsom financiële lease verplichtingen (langlopend),C,4,BLasFlv,true
 BLasFlvFlvBeg,0804010.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) financiële lease verplichtingen,C,5,BLasFlvFlv,true
 BLasFlvFlvToe,0804010.03,Aanvullend opgenomen,Aanvullend opgenomen financiële lease verplichtingen,C,5,BLasFlvFlv,true
 BLasFlvFlvOvs,0804010.10,Bij overname verkregen schulden,Bij overname verkregen schulden financiële lease verplichtingen,C,5,BLasFlvFlv,true
@@ -2247,7 +2247,7 @@ BLasFlvFlvBir,0804010.08,Bijschrijving rente / oprenting,Bijschrijving rente / o
 BLasFlvFlvOmv,0804010.06,Omrekeningsverschillen,Omrekeningsverschillen financiële lease verplichtingen,C,5,BLasFlvFlv,true
 BLasFlvFlvOvm,0804010.07,Overige mutaties,Overige mutaties financiële lease verplichtingen,C,5,BLasFlvFlv,true
 BLasFlvFlvOwv,0804010.12,Overige waardeveranderingen,Overige waardeveranderingen financiële lease verplichtingen,C,5,BLasFlvFlv,true
-BLasFlvCla,804020,Cumulatieve aflossingen financiële lease verplichtingen,Cumulatieve aflossingen financiële lease verplichtingen (langlopend),D,4,BLasFlv,true
+BLasFlvCla,0804020,Cumulatieve aflossingen financiële lease verplichtingen,Cumulatieve aflossingen financiële lease verplichtingen (langlopend),D,4,BLasFlv,true
 BLasFlvClaBeg,0804020.01,Aflossingen beginbalans (overname eindsaldo vorig jaar),Aflossingen beginbalans (overname eindsaldo vorig jaar),D,5,BLasFlvCla,true
 BLasFlvClaAfl,0804020.02,Aflossingen in boekjaar financiële lease verplichtingen,Aflossingen in boekjaar financiële lease verplichtingen (langlopend),D,5,BLasFlvCla,true
 BLasFlvClaAvp,0804020.05,Aflossingsverplichting (overboeking naar kortlopend) financiële lease verplichtingen,Aflossingsverplichting (overboeking naar kortlopend) financiële lease verplichtingen (langlopend),D,5,BLasFlvCla,true
@@ -2261,7 +2261,7 @@ BLasSakHvlBir,0805010.08,Bijschrijving rente / oprenting,Bijschrijving rente / o
 BLasSakHvlOmv,0805010.06,Omrekeningsverschillen hypotheken van kredietinstellingen (langlopend),Omrekeningsverschillen hypotheken van kredietinstellingen (langlopend),C,5,BLasSakHvl,true
 BLasSakHvlOvm,0805010.07,Overige mutaties hypotheken van kredietinstellingen (langlopend),Overige mutaties hypotheken van kredietinstellingen (langlopend),C,5,BLasSakHvl,true
 BLasSakHvlOwv,0805010.12,Overige waardeveranderingen,Overige waardeveranderingen hypotheken van kredietinstellingen (langlopend),C,5,BLasSakHvl,true
-BLasSakCla,805015,Cumulatieve aflossingen hypotheken,Cumulatieve aflossingen hypotheken van kredietinstellingen (langlopend),D,4,BLasSak,true
+BLasSakCla,0805015,Cumulatieve aflossingen hypotheken,Cumulatieve aflossingen hypotheken van kredietinstellingen (langlopend),D,4,BLasSak,true
 BLasSakClaBeg,0805015.01,Aflossingen beginbalans (overname eindsaldo vorig jaar),Aflossingen beginbalans (overname eindsaldo vorig jaar),D,5,BLasSakCla,true
 BLasSakClaAfl,0805015.04,Aflossingen in boekjaar hypotheken,Aflossingen in boekjaar hypotheken van kredietinstellingen (langlopend),D,5,BLasSakCla,true
 BLasSakClaAvp,0805015.05,Aflossingsverplichting (overboeking naar kortlopend) hypotheken,Aflossingsverplichting (overboeking naar kortlopend) hypotheken van kredietinstellingen (langlopend),D,5,BLasSakCla,true
@@ -2274,11 +2274,11 @@ BLasSakFvlBir,0805020.08,Bijschrijving rente / oprenting,Bijschrijving rente / o
 BLasSakFvlOmv,0805020.06,Omrekeningsverschillen financieringen van kredietinstellingen (langlopend),Omrekeningsverschillen financieringen van kredietinstellingen (langlopend),C,5,BLasSakFvl,true
 BLasSakFvlOvm,0805020.07,Overige mutaties financieringen van kredietinstellingen (langlopend),Overige mutaties financieringen van kredietinstellingen (langlopend),C,5,BLasSakFvl,true
 BLasSakFvlOwv,0805020.12,Overige waardeveranderingen,Overige waardeveranderingen hypotheken van kredietinstellingen (langlopend),C,5,BLasSakFvl,true
-BLasSakFca,805025,Cumulatieve aflossingen financieringen,Cumulatieve aflossingen financieringen van kredietinstellingen (langlopend),D,4,BLasSak,true
+BLasSakFca,0805025,Cumulatieve aflossingen financieringen,Cumulatieve aflossingen financieringen van kredietinstellingen (langlopend),D,4,BLasSak,true
 BLasSakFcaBeg,0805025.01,Aflossingen beginbalans (overname eindsaldo vorig jaar),Aflossingen beginbalans (overname eindsaldo vorig jaar),D,5,BLasSakFca,true
 BLasSakFcaAfl,0805025.04,Aflossingen in boekjaar financieringen,Aflossingen in boekjaar financieringen van kredietinstellingen (langlopend),D,5,BLasSakFca,true
 BLasSakFcaAvp,0805025.05,Aflossingsverplichting (overboeking naar kortlopend) financieringen,Aflossingsverplichting (overboeking naar kortlopend) financieringen van kredietinstellingen (langlopend),D,5,BLasSakFca,true
-BLasSakLvl,805030,Hoofdsom leningen,Hoofdsom leningen van kredietinstellingen (langlopend),C,4,BLasSak,true
+BLasSakLvl,0805030,Hoofdsom leningen,Hoofdsom leningen van kredietinstellingen (langlopend),C,4,BLasSak,true
 BLasSakLvlBeg,0805030.01,Beginbalans leningen van kredietinstellingen (langlopend),Beginbalans leningen van kredietinstellingen (langlopend),C,5,BLasSakLvl,true
 BLasSakLvlToe,0805030.03,Toename leningen van kredietinstellingen (langlopend),Toename leningen van kredietinstellingen (langlopend),C,5,BLasSakLvl,true
 BLasSakLvlOvs,0805030.10,Bij overname verkregen schulden,Bij overname verkregen schulden financieringen van kredietinstellingen (langlopend),C,5,BLasSakLvl,true
@@ -2288,12 +2288,12 @@ BLasSakLvlOmv,0805030.06,Omrekeningsverschillen leningen van kredietinstellingen
 BLasSakLvlOvm,0805030.07,Overige mutaties leningen van kredietinstellingen (langlopend),Overige mutaties leningen van kredietinstellingen (langlopend),C,5,BLasSakLvl,true
 BLasSakLvlOwv,0805030.12,Overige waardeveranderingen,Overige waardeveranderingen hypotheken van kredietinstellingen (langlopend),C,5,BLasSakLvl,true
 BLasSakLvlMvl,0805030.13,Marktwaardecorrectie van de vastrentende lening,Marktwaardecorrectie van de vastrentende lening,C,5,BLasSakLvl,true
-BLasSakLca,805035,Cumulatieve aflossingen leningen,Cumulatieve aflossingen leningen van kredietinstellingen (langlopend),D,4,BLasSak,true
+BLasSakLca,0805035,Cumulatieve aflossingen leningen,Cumulatieve aflossingen leningen van kredietinstellingen (langlopend),D,4,BLasSak,true
 BLasSakLcaBeg,0805035.01,Aflossingen beginbalans (overname eindsaldo vorig jaar),Aflossingen beginbalans (overname eindsaldo vorig jaar),D,5,BLasSakLca,true
 BLasSakLcaAfl,0805035.04,Aflossingen in boekjaar leningen,Aflossingen in boekjaar leningen van kredietinstellingen (langlopend),D,5,BLasSakLca,true
 BLasSakLcaAvp,0805035.05,Aflossingsverplichting (overboeking naar kortlopend) leningen,Aflossingsverplichting (overboeking naar kortlopend) leningen van kredietinstellingen (langlopend),D,5,BLasSakLca,true
 BLasSakLcaMvl,0805035.06,Aflossingsverplichting marktwaardecorrectie vastrentende lening (langlopend),Aflossingsverplichting marktwaardecorrectie vastrentende lening (langlopend),D,5,BLasSakLca,true
-BLasSakOvl,805040,Hoofdsom overige schulden aan kredietinstellingen,Hoofdsom overige schulden aan kredietinstellingen (langlopend),C,4,BLasSak,true
+BLasSakOvl,0805040,Hoofdsom overige schulden aan kredietinstellingen,Hoofdsom overige schulden aan kredietinstellingen (langlopend),C,4,BLasSak,true
 BLasSakOvlBeg,0805040.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) schulden aan kredietinstellingen,C,5,BLasSakOvl,true
 BLasSakOvlToe,0805040.03,Aanvullend opgenomen,Aanvullend opgenomen schulden aan kredietinstellingen,C,5,BLasSakOvl,true
 BLasSakOvlOvs,0805040.10,Bij overname verkregen schulden,Bij overname verkregen schulden financieringen van kredietinstellingen (langlopend),C,5,BLasSakOvl,true
@@ -2302,33 +2302,33 @@ BLasSakOvlBir,0805040.08,Bijschrijving rente / oprenting,Bijschrijving rente / o
 BLasSakOvlOmv,0805040.06,Omrekeningsverschillen leningen van kredietinstellingen,Omrekeningsverschillen leningen van kredietinstellingen (langlopend),C,5,BLasSakOvl,true
 BLasSakOvlOvm,0805040.07,Overige mutaties leningen van kredietinstellingen,Overige mutaties leningen van kredietinstellingen (langlopend),C,5,BLasSakOvl,true
 BLasSakOvlOwv,0805040.12,Overige waardeveranderingen,Overige waardeveranderingen hypotheken van kredietinstellingen (langlopend),C,5,BLasSakOvl,true
-BLasSakOca,805045,Cumulatieve aflossingen overige schulden aan kredietinstellingen,Cumulatieve aflossingen overige schulden aan kredietinstellingen (langlopend),D,4,BLasSak,true
+BLasSakOca,0805045,Cumulatieve aflossingen overige schulden aan kredietinstellingen,Cumulatieve aflossingen overige schulden aan kredietinstellingen (langlopend),D,4,BLasSak,true
 BLasSakOcaBeg,0805045.01,Aflossingen beginbalans (overname eindsaldo vorig jaar),Aflossingen beginbalans (overname eindsaldo vorig jaar),D,5,BLasSakOca,true
 BLasSakOcaAfl,0805045.04,Aflossingen in boekjaar overige schulden aan kredietinstellingen,Aflossingen in boekjaar overige schulden van kredietinstellingen (langlopend),D,5,BLasSakOca,true
 BLasSakOcaAvp,0805045.05,Aflossingsverplichting (overboeking naar kortlopend) overige schulden aan kredietinstellingen,Aflossingsverplichting (overboeking naar kortlopend) overige schulden aan kredietinstellingen (langlopend),D,5,BLasSakOca,true
-BLasVob,806059,Ontvangen vooruitbetalingen op bestellingen,Ontvangen vooruitbetalingen op bestellingen (langlopend),C,3,BLas,true
-BLasVobVob,806060,Hoofdsom ontvangen vooruitbetalingen op bestellingen,Hoofdsom ontvangen vooruitbetalingen op bestellingen (langlopend),C,4,BLasVob,true
+BLasVob,0806059,Ontvangen vooruitbetalingen op bestellingen,Ontvangen vooruitbetalingen op bestellingen (langlopend),C,3,BLas,true
+BLasVobVob,0806060,Hoofdsom ontvangen vooruitbetalingen op bestellingen,Hoofdsom ontvangen vooruitbetalingen op bestellingen (langlopend),C,4,BLasVob,true
 BLasVobVobBeg,0806060.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) ontvangen vooruitbetalingen op bestellingen,C,5,BLasVobVob,false
 BLasVobVobToe,0806060.02,Toename,Toename ontvangen vooruitbetalingen op bestellingen (langlopend),C,5,BLasVobVob,false
 BLasVobVobSto,0806060.05,Stortingen / ontvangsten,Stortingen / ontvangsten,C,5,BLasVobVob,true
 BLasVobVobBet,0806060.06,Betalingen,Betalingen,D,5,BLasVobVob,true
 BLasVobVobBir,0806060.03,Bijschrijving rente / oprenting,Bijschrijving rente / oprenting ontvangen vooruitbetalingen op bestellingen (langlopend),C,5,BLasVobVob,false
 BLasVobVobOwv,0806060.04,Overige waardeveranderingen,Overige waardeveranderingen ontvangen vooruitbetalingen op bestellingen (langlopend),C,5,BLasVobVob,false
-BLasVobVoc,806061,Cumulatieve aflossingen ontvangen vooruitbetalingen op bestellingen,Cumulatieve aflossingen ontvangen vooruitbetalingen op bestellingen (langlopend),D,4,BLasVob,true
+BLasVobVoc,0806061,Cumulatieve aflossingen ontvangen vooruitbetalingen op bestellingen,Cumulatieve aflossingen ontvangen vooruitbetalingen op bestellingen (langlopend),D,4,BLasVob,true
 BLasVobVocBeg,0806061.01,Aflossingen beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) cumulatieve aflossingen vooruitbetalingen op bestellingen,D,5,BLasVobVoc,false
 BLasVobVocAfl,0806061.02,Afname in boekjaar vooruitontvangen op bestellingen,Afname in boekjaar vooruitbetalingen op bestellingen (langlopend),D,5,BLasVobVoc,false
 BLasVobVocAvp,0806061.03,Afname (overboeking naar kortlopend) vooruit ontvangen op bestellingen,Afname (overboeking naar kortlopend) vooruitbetalingen op bestellingen,D,5,BLasVobVoc,false
-BLasSal,806069,Schulden aan leveranciers en handelskredieten,Schulden aan leveranciers en handelskredieten (langlopend),C,3,BLas,true
+BLasSal,0806069,Schulden aan leveranciers en handelskredieten,Schulden aan leveranciers en handelskredieten (langlopend),C,3,BLas,true
 BLasSalSal,0806070,Hoofdsom schulden aan leveranciers en handelskredieten,Hoofdsom schulden aan leveranciers en handelskredieten (langlopend),C,4,BLasSal,true
 BLasSalSalBeg,0806070.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) schulden aan leveranciers en handelskredieten,C,5,BLasSalSal,false
 BLasSalSalToe,0806070.02,Toename,Toename schulden aan leveranciers en handelskredieten (langlopend),C,5,BLasSalSal,false
 BLasSalSalBir,0806070.03,Bijschrijving rente / oprenting,Bijschrijving rente / oprenting schulden aan leveranciers en handelskredieten (langlopend),C,5,BLasSalSal,false
 BLasSalSalOwv,0806070.04,Overige waardeveranderingen,Overige waardeveranderingen schulden aan leveranciers en handelskredieten (langlopend),C,5,BLasSalSal,false
-BLasSalSac,806071,Cumulatieve aflossingen schulden aan leveranciers en handelskredieten,Cumulatieve aflossingen schulden aan leveranciers en handelskredieten (langlopend),D,4,BLasSal,true
+BLasSalSac,0806071,Cumulatieve aflossingen schulden aan leveranciers en handelskredieten,Cumulatieve aflossingen schulden aan leveranciers en handelskredieten (langlopend),D,4,BLasSal,true
 BLasSalSacBeg,0806071.01,Aflossingen beginbalans (overname eindsaldo vorig jaar),Aflossingen beginbalans (overname eindsaldo vorig jaar) schulden aan leveranciers en handelskredieten,D,5,BLasSalSac,false
 BLasSalSacAfl,0806071.02,Afname in boekjaar leveranciers en handelskredieten,Afname in boekjaar schulden aan leveranciers en handelskredieten (langlopend),D,5,BLasSalSac,false
 BLasSalSacAvp,0806071.03,Afname (overboeking naar kortlopend) leveranciers en handelskredieten,Afname (overboeking naar kortlopend) schulden aan leveranciers en handelskredieten,D,5,BLasSalSac,false
-BLasTbw,806079,Te betalen wissels en cheques,Te betalen wissels en cheques (langlopend),C,3,BLas,true
+BLasTbw,0806079,Te betalen wissels en cheques,Te betalen wissels en cheques (langlopend),C,3,BLas,true
 BLasTbwTbw,0806080,Hoofdsom te betalen wissels en cheques,Hoofdsom te betalen wissels en cheques (langlopend),C,4,BLasTbw,true
 BLasTbwTbwBeg,0806080.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) te betalen wissels en cheques,C,5,BLasTbwTbw,false
 BLasTbwTbwToe,0806080.02,Toename,Toename te betalen wissels en cheques (langlopend),C,5,BLasTbwTbw,false
@@ -2336,11 +2336,11 @@ BLasTbwTbwSto,0806080.05,Stortingen / ontvangsten,Stortingen / ontvangsten,C,5,B
 BLasTbwTbwBet,0806080.06,Betalingen,Betalingen,D,5,BLasTbwTbw,true
 BLasTbwTbwBir,0806080.03,Bijschrijving rente / oprenting,Bijschrijving rente / oprenting te betalen wissels en cheques (langlopend),C,5,BLasTbwTbw,false
 BLasTbwTbwOwv,0806080.04,Overige waardeveranderingen,Overige waardeveranderingen te betalen wissels en cheques (langlopend),C,5,BLasTbwTbw,false
-BLasTbwTbc,806081,Cumulatieve aflossingen te betalen wissels en cheques,Cumulatieve aflossingen te betalen wissels en cheques (langlopend),D,4,BLasTbw,true
+BLasTbwTbc,0806081,Cumulatieve aflossingen te betalen wissels en cheques,Cumulatieve aflossingen te betalen wissels en cheques (langlopend),D,4,BLasTbw,true
 BLasTbwTbcBeg,0806081.01,Aflossingen beginbalans (overname eindsaldo vorig jaar),Aflossingen beginbalans (overname eindsaldo vorig jaar) te betalen wissels en cheques,D,5,BLasTbwTbc,false
 BLasTbwTbcAfl,0806081.02,Afname in boekjaar wissels en cheques,Afname in boekjaar te betalen wissels en cheques (langlopend),D,5,BLasTbwTbc,false
 BLasTbwTbcAvp,0806081.03,Afname (overboeking naar kortlopend) wissels en cheques,Afname (overboeking naar kortlopend) te betalen wissels en cheques (langlopend),D,5,BLasTbwTbc,false
-BLasSag,806009,Schulden aan groepsmaatschappijen,Schulden aan groepsmaatschappijen (langlopend),C,3,BLas,true
+BLasSag,0806009,Schulden aan groepsmaatschappijen,Schulden aan groepsmaatschappijen (langlopend),C,3,BLas,true
 BLasSagHoo,0806010,Hoofdsom schulden aan groepsmaatschappijen,Hoofdsom schulden aan groepsmaatschappijen (langlopend),C,4,BLasSag,true
 BLasSagHooBeg,0806010.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) schulden aan groepsmaatschappijen,C,5,BLasSagHoo,true
 BLasSagHooAao,0806010.03,Aanvullend opgenomen / nieuwe financiering,Aanvullend opgenomen schulden aan groepsmaatschappijen,C,5,BLasSagHoo,true
@@ -2349,12 +2349,12 @@ BLasSagHooBet,0806010.10,Betalingen,Betalingen,D,5,BLasSagHoo,true
 BLasSagHooBir,0806010.08,Bijschrijving oprenting /amorisatie,Bijschrijving rente schulden aan groepsmaatschappijen,C,5,BLasSagHoo,true
 BLasSagHooOmr,0806010.06,Omrekeningsverschillen,Omrekeningsverschillen schulden aan groepsmaatschappijen,C,5,BLasSagHoo,true
 BLasSagHooOvm,0806010.07,Overige mutaties,Overige mutaties schulden aan groepsmaatschappijen,C,5,BLasSagHoo,true
-BLasSagAfl,806015,Aflossingen schulden aan groepsmaatschappijen,Aflossingen schulden aan groepsmaatschappijen (langlopend),D,4,BLasSag,true
+BLasSagAfl,0806015,Aflossingen schulden aan groepsmaatschappijen,Aflossingen schulden aan groepsmaatschappijen (langlopend),D,4,BLasSag,true
 BLasSagAflBeg,0806015.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) schulden aan groepsmaatschappijen,D,5,BLasSagAfl,true
 BLasSagAflAfl,0806015.02,Aflossingen in boekjaar schulden aan groepsmaatschappijen,Aflossingen schulden aan groepsmaatschappijen (langlopend),D,5,BLasSagAfl,true
 BLasSagAflAvp,0806015.03,Aflossingsverplichting (overboeking naar kortlopend) groepsmaatschappijen,Aflossingsverplichting (overboeking naar kortlopend) schulden aan groepsmaatschappijen,D,5,BLasSagAfl,true
 BLasSagAflTer,0806015.04,Terugboekingen,Terugboekingen schulden aan groepsmaatschappijen,D,5,BLasSagAfl,true
-BLasSao,806019,Schulden aan overige verbonden maatschappijen,Schulden aan overige verbonden maatschappijen (langlopend),C,3,BLas,true
+BLasSao,0806019,Schulden aan overige verbonden maatschappijen,Schulden aan overige verbonden maatschappijen (langlopend),C,3,BLas,true
 BLasSaoHoo,0806020,Hoofdsom schulden aan overige verbonden maatschappijen,Hoofdsom schulden aan overige verbonden maatschappijen (langlopend),C,4,BLasSao,true
 BLasSaoHooBeg,0806020.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) schulden aan overige verbonden maatschappijen,C,5,BLasSaoHoo,true
 BLasSaoHooAao,0806020.03,Aanvullend opgenomen,Aanvullend opgenomen schulden aan overige verbonden maatschappijen,C,5,BLasSaoHoo,true
@@ -2363,12 +2363,12 @@ BLasSaoHooBet,0806020.10,Betalingen,Betalingen,D,5,BLasSaoHoo,true
 BLasSaoHooBir,0806020.08,Bijschrijving rente,Bijschrijving rente schulden aan overige verbonden maatschappijen,C,5,BLasSaoHoo,true
 BLasSaoHooOmr,0806020.06,Omrekeningsverschillen,Omrekeningsverschillen schulden aan overige verbonden maatschappijen,C,5,BLasSaoHoo,true
 BLasSaoHooOvm,0806020.07,Overige mutaties,Overige mutaties schulden aan overige verbonden maatschappijen,D,5,BLasSaoHoo,true
-BLasSaoAfl,806025,Aflossingen schulden aan overige verbonden maatschappijen,Aflossingen schulden aan overige verbonden maatschappijen (langlopend),D,4,BLasSao,true
+BLasSaoAfl,0806025,Aflossingen schulden aan overige verbonden maatschappijen,Aflossingen schulden aan overige verbonden maatschappijen (langlopend),D,4,BLasSao,true
 BLasSaoAflBeg,0806025.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) schulden aan overige verbonden maatschappijen,D,5,BLasSaoAfl,true
 BLasSaoAflAfl,0806020.04,Aflossingen in boekjaar schulden aan overige verbonden maatschappijen,Aflossingen schulden aan overige verbonden maatschappijen (langlopend),C,5,BLasSaoAfl,true
 BLasSaoAflAvp,0806025.03,Aflossingsverplichting (overboeking naar kortlopend) overige verbonden maatschappijen,Aflossingsverplichting (overboeking naar kortlopend) schulden aan overige verbonden maatschappijen,D,5,BLasSaoAfl,true
 BLasSaoAflTer,0806025.04,Terugboekingen,Terugboekingen schulden aan overige verbonden maatschappijen,D,5,BLasSaoAfl,true
-BLasSap,806029,Schulden aan participanten en aan maatschappijen waarin wordt deelgenomen,Schulden aan participanten en aan maatschappijen waarin wordt deelgenomen (langlopend),C,3,BLas,true
+BLasSap,0806029,Schulden aan participanten en aan maatschappijen waarin wordt deelgenomen,Schulden aan participanten en aan maatschappijen waarin wordt deelgenomen (langlopend),C,3,BLas,true
 BLasSapHoo,0806030,Hoofdsom schulden aan participanten en aan maatschappijen waarin wordt deelgenomen,Hoofdsom schulden aan participanten en aan maatschappijen waarin wordt deelgenomen (langlopend),C,4,BLasSap,true
 BLasSapHooBeg,0806030.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) schulden aan participanten en aan maatschappijen waarin wordt deelgenomen,C,5,BLasSapHoo,true
 BLasSapHooAao,0806030.03,Aanvullend opgenomen,Aanvullend opgenomen schulden aan participanten en aan maatschappijen waarin wordt deelgenomen,C,5,BLasSapHoo,true
@@ -2377,38 +2377,38 @@ BLasSapHooBet,0806030.10,Betalingen,Betalingen,D,5,BLasSapHoo,true
 BLasSapHooBir,0806030.08,Bijschrijving rente,Bijschrijving rente schulden aan participanten en aan maatschappijen waarin wordt deelgenomen,C,5,BLasSapHoo,true
 BLasSapHooOmr,0806030.06,Omrekeningsverschillen,Omrekeningsverschillen schulden aan participanten en aan maatschappijen waarin wordt deelgenomen,C,5,BLasSapHoo,true
 BLasSapHooOvm,0806030.07,Overige mutaties,Overige mutaties schulden aan participanten en aan maatschappijen waarin wordt deelgenomen,C,5,BLasSapHoo,true
-BLasSapAfl,806035,Aflossingen schulden aan participanten en aan maatschappijen waarin wordt deelgenomen,Aflossingen schulden aan participanten en aan maatschappijen waarin wordt deelgenomen (langlopend),D,4,BLasSap,true
+BLasSapAfl,0806035,Aflossingen schulden aan participanten en aan maatschappijen waarin wordt deelgenomen,Aflossingen schulden aan participanten en aan maatschappijen waarin wordt deelgenomen (langlopend),D,4,BLasSap,true
 BLasSapAflBeg,0806035.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) schulden aan participanten en aan maatschappijen waarin wordt deelgenomen,D,5,BLasSapAfl,true
 BLasSapAflAfl,0806030.04,Aflossingen in boekjaar schulden aan participanten en aan maatschappijen waarin wordt deelgenomen,Aflossingen schulden aan participanten en aan maatschappijen waarin wordt deelgenomen (langlopend),D,5,BLasSapAfl,true
 BLasSapAflAvp,0806035.03,Aflossingsverplichting (overboeking naar kortlopend) participanten en aan maatschappijen,Aflossingsverplichting (overboeking naar kortlopend) schulden aan participanten en aan maatschappijen waarin wordt deelgenomen (langlopend),D,5,BLasSapAfl,true
 BLasSapAflTer,0806035.04,Terugboekingen,Terugboekingen schulden aan participanten en aan maatschappijen waarin wordt deelgenomen,D,5,BLasSapAfl,true
-BLasBep,806039,Belastingen en premies sociale verzekeringen,Belastingen en premies sociale verzekeringen (langlopend),C,3,BLas,true
-BLasBepBep,806040,Hoofdsom belastingen en premies sociale verzekeringen,Hoofdsom belastingen en premies sociale verzekeringen (langlopend),C,4,BLasBep,true
+BLasBep,0806039,Belastingen en premies sociale verzekeringen,Belastingen en premies sociale verzekeringen (langlopend),C,3,BLas,true
+BLasBepBep,0806040,Hoofdsom belastingen en premies sociale verzekeringen,Hoofdsom belastingen en premies sociale verzekeringen (langlopend),C,4,BLasBep,true
 BLasBepBepBeg,0806040.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) belastingen en premies sociale verzekeringen,C,5,BLasBepBep,false
 BLasBepBepToe,0806040.02,Toename,Toename belastingen en premies sociale verzekeringen (langlopend),C,5,BLasBepBep,false
 BLasBepBepBir,0806040.03,Bijschrijving rente / oprenting,Bijschrijving rente / oprenting belastingen en premies sociale verzekeringen (langlopend),C,5,BLasBepBep,false
 BLasBepBepOwv,0806040.04,Overige waardeveranderingen,Overige waardeveranderingen belastingen en premies sociale verzekeringen (langlopend),C,5,BLasBepBep,false
-BLasBepBec,806041,Cumulatieve aflossingen belastingen en premies sociale verzekeringen,Cumulatieve aflossingen belastingen en premies sociale verzekeringen (langlopend),D,4,BLasBep,true
+BLasBepBec,0806041,Cumulatieve aflossingen belastingen en premies sociale verzekeringen,Cumulatieve aflossingen belastingen en premies sociale verzekeringen (langlopend),D,4,BLasBep,true
 BLasBepBecBeg,0806041.01,Aflossingen beginbalans (overname eindsaldo vorig jaar),Aflossingen beginbalans (overname eindsaldo vorig jaar) belastingen en premies sociale verzekeringen,D,5,BLasBepBec,false
 BLasBepBecAfl,0806041.02,Afname in boekjaar belastingen en premies sociale verzekeringen,Afname in boekjaar belastingen en premies sociale verzekeringen (langlopend),D,5,BLasBepBec,false
 BLasBepBecAvp,0806041.03,Afname (overboeking naar kortlopend) belastingen en premies sociale verzekeringen,Afname (overboeking naar kortlopend) belastingen en premies sociale verzekeringen (langlopend),D,5,BLasBepBec,false
-BLasSuh,806044,Schulden uit hoofde van belastingen,Schulden uit hoofde van belastingen (langlopend),C,3,BLas,true
-BLasSuhSuh,806045,Hoofdsom schulden uit hoofde van belastingen,Hoofdsom schulden uit hoofde van belastingen (langlopend),C,4,BLasSuh,true
+BLasSuh,0806044,Schulden uit hoofde van belastingen,Schulden uit hoofde van belastingen (langlopend),C,3,BLas,true
+BLasSuhSuh,0806045,Hoofdsom schulden uit hoofde van belastingen,Hoofdsom schulden uit hoofde van belastingen (langlopend),C,4,BLasSuh,true
 BLasSuhSuhBeg,0806045.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) schulden uit hoofde van belastingen,C,5,BLasSuhSuh,false
 BLasSuhSuhToe,0806045.02,Toename,Toename schulden uit hoofde van belastingen (langlopend),C,5,BLasSuhSuh,false
 BLasSuhSuhBir,0806045.03,Bijschrijving rente / oprenting,Bijschrijving rente / oprenting schulden uit hoofde van belastingen (langlopend),C,5,BLasSuhSuh,false
 BLasSuhSuhOwv,0806045.04,Overige waardeveranderingen,Overige waardeveranderingen schulden uit hoofde van belastingen (langlopend),C,5,BLasSuhSuh,false
-BLasSuhSuc,806046,Cumulatieve aflossingen schulden uit hoofde van belastingen,Cumulatieve aflossingen schulden uit hoofde van belastingen (langlopend),D,4,BLasSuh,true
+BLasSuhSuc,0806046,Cumulatieve aflossingen schulden uit hoofde van belastingen,Cumulatieve aflossingen schulden uit hoofde van belastingen (langlopend),D,4,BLasSuh,true
 BLasSuhSucBeg,0806046.01,Aflossingen beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) cumulatieve aflossing schulden uit hoofde van belastingen,D,5,BLasSuhSuc,false
 BLasSuhSucAfl,0806046.02,Afname in boekjaar uit hoofde van belastingen,Afname in boekjaar schulden uit hoofde van belastingen (langlopend),D,5,BLasSuhSuc,false
 BLasSuhSucAvp,0806046.03,Afname (overboeking naar kortlopend) uit hoofde van belastingen,Afname (overboeking naar kortlopend) schulden uit hoofde van belastingen (langlopend),D,5,BLasSuhSuc,false
-BLasStz,806049,Schulden ter zake van pensioenen,Schulden ter zake van pensioenen (langlopend),C,3,BLas,true
+BLasStz,0806049,Schulden ter zake van pensioenen,Schulden ter zake van pensioenen (langlopend),C,3,BLas,true
 BLasStzStz,0806050,Hoofdsom schulden ter zake van pensioenen,Hoofdsom schulden ter zake van pensioenen (langlopend),C,4,BLasStz,true
 BLasStzStzBeg,0806050.01,Beginbalans (overname eindsaldo vorig jaar) schulden ter zake van pensioenen,Beginbalans (overname eindsaldo vorig jaar) schulden ter zake van pensioenen (langlopend),C,5,BLasStzStz,false
 BLasStzStzToe,0806050.02,Toename,Toename schulden ter zake van pensioenen (langlopend),C,5,BLasStzStz,false
 BLasStzStzBir,0806050.03,Bijschrijving rente / oprenting,Bijschrijving rente / oprenting schulden ter zake van pensioenen (langlopend),C,5,BLasStzStz,false
 BLasStzStzOwv,0806050.04,Overige waardeveranderingen,Overige waardeveranderingen schulden ter zake van pensioenen (langlopend),C,5,BLasStzStz,false
-BLasStzStc,806051,Cumulatieve aflossingen schulden ter zake van pensioenen,Cumulatieve aflossingen schulden ter zake van pensioenen (langlopend),D,4,BLasStz,true
+BLasStzStc,0806051,Cumulatieve aflossingen schulden ter zake van pensioenen,Cumulatieve aflossingen schulden ter zake van pensioenen (langlopend),D,4,BLasStz,true
 BLasStzStcBeg,0806051.01,Beginbalans (overname eindsaldo vorig jaar) cumulatieve aflossingen schulden pensioenen,Beginbalans (overname eindsaldo vorig jaar) cumulatieve aflossingen schulden pensioenen (langlopend),D,5,BLasStzStc,false
 BLasStzStcAfl,0806051.02,Afname in boekjaar ter zake van pensioenen,Afname in boekjaar schulden ter zake van pensioenen (langlopend),D,5,BLasStzStc,false
 BLasStzStcAvp,0806051.03,Afname (overboeking naar kortlopend) ter zake van pensioenen,Afname (overboeking naar kortlopend) schulden ter zake van pensioenen (langlopend),D,5,BLasStzStc,false
@@ -2419,12 +2419,12 @@ BLasNegBrwAao,0705010.02,Aanvullend opgenomen,Aanvullend opgenomen,D,5,BLasNegBr
 BLasNegBrwAag,0705010.03,Aanpassing als gevolg van later geïdentificeerde activa en passiva en veranderingen in de waarde ervan,Aanpassing als gevolg van later geïdentificeerde activa en passiva en veranderingen in de waarde ervan,C,5,BLasNegBrw,false
 BLasNegBrwAga,0705010.04,Afboeking als gevolg van afstotingen,Afboeking als gevolg van afstotingen,C,5,BLasNegBrw,false
 BLasNegBrwOvm,0705010.08,Overige mutaties bruto waarde negatieve goodwill,Overige mutaties bruto waarde negatieve goodwill,C,5,BLasNegBrw,true
-BLasNegCbd,705015,Cumulatief bedrag die ten gunste van de winst- en verliesrekening is gebracht,Cumulatief bedrag die ten gunste van de winst- en verliesrekening is gebracht,C,4,BLasNeg,true
+BLasNegCbd,0705015,Cumulatief bedrag die ten gunste van de winst- en verliesrekening is gebracht,Cumulatief bedrag die ten gunste van de winst- en verliesrekening is gebracht,C,4,BLasNeg,true
 BLasNegCbdBeg,0705015.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar),C,5,BLasNegCbd,true
 BLasNegCbdTgv,0705015.02,Ten gunste van winst- en verliesrekening gebracht,Ten gunste van winst- en verliesrekening gebracht,C,5,BLasNegCbd,true
 BLasNegCbdVtg,0705015.03,"Vrijval ten gunste van winst- en verliesrekening, geen betrekking op toekomstige resultaten","Vrijval ten gunste van winst- en verliesrekening, geen betrekking op toekomstige resultaten",C,5,BLasNegCbd,true
-BLasOdv,806148,Oudedagsverplichting,Oudedagsverplichting,C,3,BLas,true
-BLasOdvOdv,806149,Oudedagsverplichting,Oudedagsverplichting,C,4,BLasOdv,true
+BLasOdv,0806148,Oudedagsverplichting,Oudedagsverplichting,C,3,BLas,true
+BLasOdvOdv,0806149,Oudedagsverplichting,Oudedagsverplichting,C,4,BLasOdv,true
 BLasOdvOdvBeg,0806149.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) oudedagsverplichting,C,5,BLasOdvOdv,false
 BLasOdvOdvToe,0806149.03,Aanvullend opgenomen / nieuwe opbouw,Aanvullend opgenomen / nieuwe opbouw oudedagsverplichtingoudedagsverplichting,C,5,BLasOdvOdv,false
 BLasOdvOdvSto,0806149.09,Stortingen / ontvangsten,Stortingen / ontvangsten,C,5,BLasOdvOdv,true
@@ -2435,35 +2435,35 @@ BLasOdvOdvAvp,0806149.12,Aflossingsverplichting (overboeking naar kortlopend),Af
 BLasOdvOdvOvm,0806149.07,Overige mutaties,Overige mutaties oudedagsverplichting,C,5,BLasOdvOdv,false
 BLasSohSohSto,0806120.09,Stortingen / ontvangsten,Stortingen / ontvangsten,C,5,BLasOdvOdv,false
 BLasSohSohBet,0806120.10,Betalingen,Betalingen,D,5,BLasOdvOdv,false
-BLasOls,806129,Overige schulden,Overige schulden (Langlopend),C,3,BLas,true
+BLasOls,0806129,Overige schulden,Overige schulden (Langlopend),C,3,BLas,true
 BLasOlsOsl,0806130,Hoofdsom overige schulden,Hoofdsom overige schulden (langlopend),C,4,BLasOls,true
 BLasOlsOslBeg,0806130.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) schulden,C,5,BLasOlsOsl,false
 BLasOlsOslToe,0806130.03,Aanvullend opgenomen overige schulden,Aanvullend opgenomen overige schulden,C,5,BLasOlsOsl,false
 BLasOlsOslSto,0806130.09,Stortingen / ontvangsten,Stortingen / ontvangsten,C,5,BLasOlsOsl,true
 BLasOlsOslBet,0806130.10,Betalingen,Betalingen,D,5,BLasOlsOsl,true
 BLasOlsOslOvm,0806130.06,Overige mutaties overige schulden,Overige mutaties overige schulden (langlopend),C,5,BLasOlsOsl,false
-BLasOlsAfl,806135,Cumulatieve aflossingen overige schulden,Cumulatieve aflossingen overige schulden (langlopend),D,4,BLasOls,true
+BLasOlsAfl,0806135,Cumulatieve aflossingen overige schulden,Cumulatieve aflossingen overige schulden (langlopend),D,4,BLasOls,true
 BLasOlsAflBeg,0806135.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) schulden,D,5,BLasOlsAfl,false
 BLasOlsAflAfl,0806135.04,Aflossingen overige schulden,Aflossingen overige schulden (langlopend),D,5,BLasOlsAfl,false
 BLasOlsAflAvp,0806135.05,Aflossingsverplichting (overboeking naar kortlopend) overige schulden,Aflossingsverplichting (overboeking naar kortlopend) overige schulden,D,5,BLasOlsAfl,false
 BLasOlsIlgSto,0806133.09,Stortingen / ontvangsten,Stortingen / ontvangsten,C,5,BLasOlsAfl,false
 BLasOlsIlgBet,0806133.10,Betalingen,Betalingen,D,5,BLasOlsAfl,false
-BLasOlsWbs,806137,Hoofdsom waarborgsommen,Hoofdsom waarborgsommen (Langlopend),C,4,BLasOls,true
+BLasOlsWbs,0806137,Hoofdsom waarborgsommen,Hoofdsom waarborgsommen (Langlopend),C,4,BLasOls,true
 BLasOlsWbsBeg,0806137.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) waarborgsommen,C,5,BLasOlsWbs,false
 BLasOlsWbsToe,0806137.03,Aanvullend opgenomen waarborgsommen,Aanvullend opgenomen waarborgsommen,C,5,BLasOlsWbs,false
 BLasOlsWbsOvm,0806137.06,Overige mutaties waarborgsommen (langlopend),Overige mutaties waarborgsommen (langlopend),C,5,BLasOlsWbs,false
-BLasOlsWba,806138,Aflossingen waarborgsommen,Aflossingen waarborgsommen (langlopend),D,4,BLasOls,false
+BLasOlsWba,0806138,Aflossingen waarborgsommen,Aflossingen waarborgsommen (langlopend),D,4,BLasOls,false
 BLasOlsWbaBeg,0806138.01,Beginbalans (overname eindsaldo vorig jaar) aflossingen waarborgsommen,Beginbalans (overname eindsaldo vorig jaar) aflossingen waarborgsommen,D,5,BLasOlsWba,false
 BLasOlsWbaAfl,0806138.04,Aflossingen waarborgsommen (langlopend),Aflossingen waarborgsommen (langlopend),D,5,BLasOlsWba,false
 BLasOlsWbaAvp,0806138.05,Aflossingsverplichting (overboeking naar kortlopend) waarborgsommen,Aflossingsverplichting (overboeking naar kortlopend) waarborgsommen,D,5,BLasOlsWba,false
-BLasOvp,806170,Overlopende passiva,Overlopende passiva (Langlopend),C,3,BLas,true
-BLasOvpOvp,806171,Hoofdsom overlopende passiva,Hoofdsom overlopende passiva (langlopend),C,4,BLasOvp,true
+BLasOvp,0806170,Overlopende passiva,Overlopende passiva (Langlopend),C,3,BLas,true
+BLasOvpOvp,0806171,Hoofdsom overlopende passiva,Hoofdsom overlopende passiva (langlopend),C,4,BLasOvp,true
 BLasOvpOvpBeg,0806171.01,Beginbalans (overname eindsaldo vorig jaar),Beginbalans (overname eindsaldo vorig jaar) overlopende passiva,C,5,BLasOvpOvp,false
 BLasOvpOvpToe,0806171.03,Aanvullend opgenomen overlopende passiva,Aanvullend opgenomen overlopende passiva,C,5,BLasOvpOvp,false
 BLasOvpOvpSto,0806171.09,Stortingen / ontvangsten,Stortingen / ontvangsten,C,5,BLasOvpOvp,true
 BLasOvpOvpBet,0806171.10,Betalingen,Betalingen,D,5,BLasOvpOvp,true
 BLasOvpOvpOvm,0806171.06,Overige mutaties overlopende passiva (langlopend),Overige mutaties overlopende passiva (langlopend),C,5,BLasOvpOvp,false
-BLasOvpOva,806172,Aflossingen overlopende passiva,Aflossingen overlopende passiva (langlopend),D,4,BLasOvp,true
+BLasOvpOva,0806172,Aflossingen overlopende passiva,Aflossingen overlopende passiva (langlopend),D,4,BLasOvp,true
 BLasOvpOvaBeg,0806172.01,Beginbalans (overname eindsaldo vorig jaar) cumulatieve aflossing overlopende passiva,Beginbalans (overname eindsaldo vorig jaar) cumulatieve aflossing overlopende passiva,D,5,BLasOvpOva,false
 BLasOvpOvaAfl,0806172.04,Aflossingen overlopende passiva (langlopend),Aflossingen overlopende passiva (langlopend),D,5,BLasOvpOva,false
 BLasOvpOvaAvp,0806172.05,Aflossingsverplichting (overboeking naar kortlopend) overlopende passiva,Aflossingsverplichting (overboeking naar kortlopend) overlopende passiva,D,5,BLasOvpOva,false

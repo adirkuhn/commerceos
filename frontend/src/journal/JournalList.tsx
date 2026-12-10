@@ -111,7 +111,7 @@ export function JournalList({ token, accounts, currency, canPost, onOpen }: {
           <span aria-hidden>{t('list.account')}</span>
           <div className="mt-0.5">
             <AccountSelect id="journal-account" label={t('list.account')} accounts={accounts} value={filter.account_id ?? ''}
-              placeholder={t('list.allAccounts')} onChange={account_id => change({ account_id })} />
+              placeholder={t('list.allAccounts')} includeArchived onChange={account_id => change({ account_id })} />
           </div>
         </div>
         <label className="text-2xs text-ink-4 flex-1 min-w-40">{t('list.search')}

@@ -46,7 +46,7 @@ const PERCENT_WIDTH = 4
 // ReportCard is the frame a report sits in, with its note under it.
 export function ReportCard({ children, note }: { children: ReactNode; note?: string }) {
   return (
-    <section className="mx-5 my-4 rounded-xl border border-line bg-raised overflow-hidden">
+    <section className="mx-5 my-4 shrink-0 rounded-xl border border-line bg-raised overflow-hidden">
       {children}
       {note && <p className="px-4 pt-1 pb-4 text-xs text-ink-4">{note}</p>}
     </section>

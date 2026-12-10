@@ -76,6 +76,20 @@ type Accounts struct {
 	// currency is paid at another rate than it was booked at; "" when the
 	// chart has no account for it yet.
 	ExchangeResult string
+	// Revenue is the revenue account of each sales VAT code that has one
+	// (by code id): a sales line without a category books its turnover
+	// there, else on Sales.
+	Revenue map[string]string
+}
+
+// revenue is the account a sales line without a category books on.
+func (acc Accounts) revenue(l DocLine) string {
+	if l.VATCodeID != nil {
+		if id := acc.Revenue[*l.VATCodeID]; id != "" {
+			return id
+		}
+	}
+	return acc.Sales
 }
 
 // AccountsFrom picks the role accounts out of a chart.
@@ -162,14 +176,15 @@ func key(rate int, account string, code *string) string {
 	return strings.Join([]string{strconv.Itoa(rate), account, c}, "\x00")
 }
 
-// spread works out each group's net and VAT the way a document adds up:
+// spread works out each group's net and VAT the way a document adds up
+// (a line without a category on the account fallback gives it):
 // lines summed per rate, VAT rounded once per rate (half away from
 // zero), and that VAT shared over the rate's groups by amount.
-func spread(lines []DocLine, pricesIncludeTax bool, defaultAccount string) []group {
+func spread(lines []DocLine, pricesIncludeTax bool, fallback func(DocLine) string) []group {
 	var gs []*group
 	at := map[string]*group{}
 	for _, l := range lines {
-		acc := defaultAccount
+		acc := fallback(l)
 		if l.LedgerAccountID != nil && *l.LedgerAccountID != "" {
 			acc = *l.LedgerAccountID
 		}
@@ -304,13 +319,13 @@ type Invoice struct {
 
 // ForInvoice: debtors are owed the gross; each category takes its net
 // turnover and each VAT code its VAT owed. Lines without a category go to
-// sales.
+// their VAT code's revenue account, or to sales.
 func ForInvoice(inv Invoice, shopCurrency string, acc Accounts) (*Plan, error) {
 	foreign := !sameCurrency(inv.Currency, shopCurrency)
 	if foreign && inv.RateMicros <= 0 {
 		return nil, ErrExchangeRateMissing
 	}
-	gs := spread(inv.Lines, inv.PricesIncludeTax, acc.Sales)
+	gs := spread(inv.Lines, inv.PricesIncludeTax, acc.revenue)
 	var gross int64
 	lines := []journal.Line{{AccountID: acc.Debtors, CustomerID: inv.CustomerID}}
 	for _, g := range gs {
@@ -359,14 +374,15 @@ func ForDocument(doc Document, shopCurrency string, acc Accounts) (*Plan, error)
 	}
 	var lines []journal.Line
 	var gross int64
-	gs := spread(charged, doc.PricesIncludeTax, acc.Suspense)
+	suspense := func(DocLine) string { return acc.Suspense }
+	gs := spread(charged, doc.PricesIncludeTax, suspense)
 	for _, g := range gs {
 		gross += g.net + g.vat
 		lines = append(lines, journal.Line{AccountID: g.account, AmountMinor: g.net, VATCodeID: g.vatCode})
 	}
 	lines = append(lines, vatLines(gs, acc.InputVAT, 1)...)
 	if len(self) > 0 {
-		ss := spread(self, false, acc.Suspense)
+		ss := spread(self, false, suspense)
 		for _, g := range ss {
 			gross += g.net
 			lines = append(lines, journal.Line{AccountID: g.account, AmountMinor: g.net, VATCodeID: g.vatCode})
