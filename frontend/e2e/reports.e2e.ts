@@ -129,6 +129,25 @@ test.describe('reports', () => {
     await expect.poll(() => seen.exports.at(-1)).toContain(`${YEAR}/auditfile`)
   })
 
+  test('a report taller than the screen scrolls instead of being cut off', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 420 })
+    await page.addInitScript(() => localStorage.setItem('commerceos.amounts', 'visible'))
+    await standIn(page)
+    await page.goto('/bookkeeping/reports')
+    const credit = page.getByTestId('balance-credit')
+    await expect(credit.getByText('Current year results')).toBeVisible()
+
+    // The card keeps its full height: nothing inside it is clipped away.
+    const card = page.locator('section', { has: credit })
+    const clipped = await card.evaluate(el => el.scrollHeight - el.clientHeight)
+    expect(clipped).toBeLessThanOrEqual(1)
+
+    // The page scrolls down to the last line of the credit side.
+    const last = credit.getByText('Current year results')
+    await last.scrollIntoViewIfNeeded()
+    await expect(last).toBeInViewport()
+  })
+
   test('the real report API answers, ties up and changes nothing', async ({ request }) => {
     const token = mintToken()
     const mods = await api<Mod[]>(request, token, '/settings/modules', { method: 'GET' })
