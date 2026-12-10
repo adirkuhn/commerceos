@@ -44,7 +44,8 @@ type paymentTexter interface {
 // orderSource reads a sales order and its lines.
 type orderSource interface {
 	FindByID(ctx context.Context, id string) (*oms.SalesOrder, error)
-	ListBySalesOrder(ctx context.Context, salesOrderID string) ([]oms.SalesOrderLineItem, error)
+	// ListAllBySalesOrder: goods lines, then shipping and fees.
+	ListAllBySalesOrder(ctx context.Context, salesOrderID string) ([]oms.SalesOrderLineItem, error)
 }
 
 // Service runs the invoice use cases, each in its own tenant transaction.
@@ -603,9 +604,10 @@ func (s *Service) salesCodes(ctx context.Context) (map[string]vat.Code, error) {
 	return out, nil
 }
 
-// FromOrder makes a draft from a sales order: its customer, a line per
-// order line (excluding VAT, at the nearest sales VAT code), and shipping
-// and fee lines. An order is invoiced once.
+// FromOrder makes a draft from a sales order: its customer and a line per
+// order line, shipping and fees included, each excluding VAT under its own
+// VAT code (else the nearest to the rate it was taxed at). An order is
+// invoiced once.
 func (s *Service) FromOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error) {
 	return s.FromOrderUnder(ctx, salesOrderID, nil)
 }
@@ -624,7 +626,7 @@ func (s *Service) FromOrderUnder(ctx context.Context, salesOrderID string, workf
 		if err != nil {
 			return err
 		}
-		items, err := s.orders.ListBySalesOrder(ctx, salesOrderID)
+		items, err := s.orders.ListAllBySalesOrder(ctx, salesOrderID)
 		if err != nil {
 			return err
 		}
@@ -636,29 +638,12 @@ func (s *Service) FromOrderUnder(ctx context.Context, salesOrderID string, workf
 		if order.CustomerID == nil {
 			in.BillTo = billToOfOrder(*order)
 		}
-		var lineTax int64
 		var labelled []labelledLine
 		for _, li := range items {
+			if label, ok := chargeLabels[li.Kind]; ok && strings.TrimSpace(li.Name) == "" {
+				labelled = append(labelled, labelledLine{index: len(in.Lines), label: label})
+			}
 			in.Lines = append(in.Lines, orderLine(li, codes))
-			lineTax += li.TotalTaxMinorUnits
-		}
-		extra := order.ShippingTotalMinorUnits + order.FeeTotalMinorUnits
-		rest := order.TaxTotalMinorUnits - lineTax
-		for _, x := range []struct {
-			label  extraLabel
-			own    string
-			amount int64
-		}{{shippingLabel, "", order.ShippingTotalMinorUnits}, {feeLabel, order.FeeLabel, order.FeeTotalMinorUnits}} {
-			if x.amount == 0 {
-				continue
-			}
-			if x.own == "" {
-				labelled = append(labelled, labelledLine{index: len(in.Lines), label: x.label})
-			}
-			in.Lines = append(in.Lines, LineInput{
-				Description: x.own, QuantityMilli: 1000, UnitPriceMinor: x.amount,
-				VATCodeID: nearestCode(codes, rateOf(rest, extra)),
-			})
 		}
 		// It goes out as the order did when the order picked its own sender.
 		inv := invoices.Invoice{TenantID: tenant.IDFromContext(ctx), Status: invoices.Draft, SalesOrderID: &order.ID,
@@ -695,10 +680,11 @@ func (l extraLabel) in(language string) string {
 	return l.en
 }
 
-var (
-	shippingLabel = extraLabel{"Shipping", "Verzending", "Frete"}
-	feeLabel      = extraLabel{"Fee", "Toeslag", "Taxa"}
-)
+// chargeLabels word a shipping or fee line that has no name of its own.
+var chargeLabels = map[oms.LineKind]extraLabel{
+	oms.LineKindShipping: {"Shipping", "Verzending", "Frete"},
+	oms.LineKindFee:      {"Fee", "Toeslag", "Taxa"},
+}
 
 type labelledLine struct {
 	index int

@@ -100,8 +100,8 @@ type orderLines struct {
 	lines *repositories.SalesOrderLineItemRepo
 }
 
-func (o orderLines) ListBySalesOrder(ctx context.Context, id string) ([]oms.SalesOrderLineItem, error) {
-	return o.lines.ListBySalesOrder(ctx, id)
+func (o orderLines) ListAllBySalesOrder(ctx context.Context, id string) ([]oms.SalesOrderLineItem, error) {
+	return o.lines.ListAllBySalesOrder(ctx, id)
 }
 
 // NewService is the production invoice service, recurring invoices
