@@ -59,6 +59,7 @@ import (
 	genstockexpiry "github.com/adirkuhn/commerceos/api/stockexpiry"
 	genstorefront "github.com/adirkuhn/commerceos/api/storefront"
 	gendeliveries "github.com/adirkuhn/commerceos/api/deliveries"
+	genshippingsetup "github.com/adirkuhn/commerceos/api/shippingsetup"
 	gensupplierissues "github.com/adirkuhn/commerceos/api/supplierissues"
 	gensuppliers "github.com/adirkuhn/commerceos/api/suppliers"
 	gentax "github.com/adirkuhn/commerceos/api/tax"
@@ -123,6 +124,7 @@ import (
 	stockexpiryhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/stockexpiry"
 	storefronthandler "github.com/adirkuhn/commerceos/infrastructure/handlers/storefront"
 	deliverieshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/deliveries"
+	shippingsetuphandler "github.com/adirkuhn/commerceos/infrastructure/handlers/shippingsetup"
 	supplierissueshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/supplierissues"
 	supplierhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/suppliers"
 	taxhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/tax"
@@ -914,6 +916,20 @@ func main() {
 		SilenceServersWarning: true,
 	}))
 	deliverieshandler.Register(deliveriesGroup, db, outboxRepo)
+
+	shippingSetupSpec, err := genshippingsetup.GetSpec()
+	if err != nil {
+		log.Fatalf("shippingsetup: load openapi spec: %v", err)
+	}
+	// The Shipping module's setup (carriers, providers, method mappings):
+	// its own group so the whole module answers 404 MODULE_OFF while off,
+	// without touching label creation on shippingGroup.
+	shippingSetupGroup := v1.Group("")
+	shippingSetupGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleShipping))
+	shippingSetupGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(shippingSetupSpec, &ginmiddleware.Options{
+		SilenceServersWarning: true,
+	}))
+	shippingsetuphandler.Register(shippingSetupGroup, db, outboxRepo)
 
 	quotesSpec, err := genquotes.GetSpec()
 	if err != nil {

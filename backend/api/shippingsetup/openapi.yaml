@@ -1,0 +1,283 @@
+openapi: 3.0.3
+info:
+  title: CommerceOS Shipping Setup API
+  version: "1.0"
+  description: >-
+    The Shipping module's setup. Carriers are who carries a parcel (built-in
+    PostNL, DPD, DHL, GLS, UPS, bpost, Own delivery, plus the shop's own).
+    Providers are how a label is made (a shipping connection such as
+    MyParcel or PostNL, or the internal provider for orders the shop
+    delivers itself). A mapping says which carrier and which providers, in
+    order of preference, a shop shipping method uses. Every route answers
+    404 MODULE_OFF while the Shipping module is off.
+servers:
+  - url: /api/v1
+
+paths:
+  /shipping/carriers:
+    get:
+      operationId: listCarriers
+      summary: Every carrier a mapping can use, built-in first
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CarrierListResponse' }
+    post:
+      operationId: createCarrier
+      summary: Add a carrier of the shop's own (owner or admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CarrierInput' }
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CarrierResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /shipping/carriers/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      operationId: renameCarrier
+      summary: Rename one of the shop's own carriers (owner or admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CarrierInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CarrierResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteCarrier
+      summary: Delete one of the shop's own carriers no mapping uses (owner or admin)
+      responses:
+        '204': { description: deleted }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /shipping/providers:
+    get:
+      operationId: listShippingProviders
+      summary: The shop's shipping connections, oldest first, then the internal provider
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProviderListResponse' }
+
+  /shipping/providers/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: A shipping connection id, or "internal".
+        schema: { type: string, minLength: 1, maxLength: 64 }
+    put:
+      operationId: setShippingProviderEnabled
+      summary: Turn a provider on or off (owner or admin); an off provider is never suggested or offered in packing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProviderEnabledInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProviderListResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /shipping/method-mappings:
+    get:
+      operationId: listMethodMappings
+      summary: Which carrier and providers each shop shipping method uses
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MethodMappingListResponse' }
+    post:
+      operationId: createMethodMapping
+      summary: Map a shop shipping method (owner or admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MethodMappingInput' }
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MethodMappingResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /shipping/method-mappings/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      operationId: updateMethodMapping
+      summary: Change a mapping (owner or admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MethodMappingInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MethodMappingResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteMethodMapping
+      summary: Delete a mapping; its orders fall back to the default connection (owner or admin)
+      responses:
+        '204': { description: deleted }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+components:
+  responses:
+    Error:
+      description: error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+
+    Carrier:
+      type: object
+      required: [key, name, built_in]
+      properties:
+        key:
+          type: string
+          description: A built-in key (postnl, dpd, dhl, gls, ups, bpost, own) or the id of one of the shop's own carriers.
+        name: { type: string }
+        built_in: { type: boolean }
+    CarrierInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+    CarrierResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Carrier' }
+    CarrierListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Carrier' }
+
+    Provider:
+      type: object
+      required: [id, kind, store_url, enabled, carriers]
+      properties:
+        id:
+          type: string
+          description: The shipping connection's id, or "internal".
+        kind:
+          type: string
+          description: The connection's provider (myparcel, postnl, ...) or "internal".
+        store_url: { type: string }
+        enabled: { type: boolean }
+        carriers:
+          type: array
+          description: The built-in carriers this provider can ship with. The internal provider also ships every one of the shop's own carriers.
+          items: { type: string }
+    ProviderEnabledInput:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    ProviderListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Provider' }
+
+    MethodMapping:
+      type: object
+      required: [id, shipping_method, carrier, providers, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        shipping_method: { type: string }
+        carrier: { type: string }
+        providers:
+          type: array
+          description: Provider ids in order of preference; packing suggests the first one that is on.
+          items: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    MethodMappingInput:
+      type: object
+      required: [shipping_method, carrier, providers]
+      properties:
+        shipping_method: { type: string, minLength: 1, maxLength: 100 }
+        carrier: { type: string, minLength: 1, maxLength: 64 }
+        providers:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items: { type: string, minLength: 1, maxLength: 64 }
+    MethodMappingResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/MethodMapping' }
+    MethodMappingListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/MethodMapping' }
