@@ -339,3 +339,14 @@ type MissingPaymentInfoCursor struct {
 type MissingPaymentInfoLister interface {
 	ListMissingPaymentInfo(ctx context.Context, connectionID string, after *MissingPaymentInfoCursor, limit int) ([]SalesOrder, error)
 }
+
+// UnlinedChargesLister finds orders whose shipping or fees were never
+// lined (see oms.LegacyChargesOf): no charge line yet, and a shipping or
+// fee column that is not zero, or (a WooCommerce order) a total holding
+// more than its goods, VAT and shipping. Kept apart from
+// SalesOrderRepository so only the charge-line backfill depends on it.
+type UnlinedChargesLister interface {
+	// ListUnlinedCharges lists them by id after afterID ("" from the
+	// start), at most limit.
+	ListUnlinedCharges(ctx context.Context, afterID string, limit int) ([]SalesOrder, error)
+}

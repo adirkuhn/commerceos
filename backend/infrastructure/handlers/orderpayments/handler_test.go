@@ -32,6 +32,16 @@ func (s *stubBackfill) Execute(_ context.Context, in appchannels.BackfillWooOrde
 	return s.out, s.err
 }
 
+type stubChargeLines struct {
+	out *appchannels.BackfillOrderChargeLinesResult
+	got appchannels.BackfillOrderChargeLinesInput
+}
+
+func (s *stubChargeLines) Execute(_ context.Context, in appchannels.BackfillOrderChargeLinesInput) (*appchannels.BackfillOrderChargeLinesResult, error) {
+	s.got = in
+	return s.out, nil
+}
+
 func newTestRouter(t *testing.T, h *orderpaymentshandler.Handler) *gin.Engine {
 	t.Helper()
 	spec, err := genorderpayments.GetSpec()
@@ -54,7 +64,7 @@ func post(r *gin.Engine, body string) *httptest.ResponseRecorder {
 func TestBackfillWooOrderPayments_firstBatch(t *testing.T) {
 	uc := &stubBackfill{out: &appchannels.BackfillWooOrderPaymentsResult{Checked: 25, Updated: 20, Errors: []string{"woo order 9: fetch: boom"}, NextCursor: "123_so-9"}}
 
-	w := post(newTestRouter(t, orderpaymentshandler.NewHandler(uc)), `{}`)
+	w := post(newTestRouter(t, orderpaymentshandler.NewHandler(uc, &stubChargeLines{})), `{}`)
 
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.Equal(t, appchannels.BackfillWooOrderPaymentsInput{ConnectionID: "conn-1"}, uc.got)
@@ -64,7 +74,7 @@ func TestBackfillWooOrderPayments_firstBatch(t *testing.T) {
 func TestBackfillWooOrderPayments_lastBatchHasNullCursorAndEmptyErrors(t *testing.T) {
 	uc := &stubBackfill{out: &appchannels.BackfillWooOrderPaymentsResult{Checked: 3}}
 
-	w := post(newTestRouter(t, orderpaymentshandler.NewHandler(uc)), `{"cursor":"123_so-9"}`)
+	w := post(newTestRouter(t, orderpaymentshandler.NewHandler(uc, &stubChargeLines{})), `{"cursor":"123_so-9"}`)
 
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Equal(t, "123_so-9", uc.got.Cursor)
@@ -83,7 +93,7 @@ func TestBackfillWooOrderPayments_mapsErrors(t *testing.T) {
 		"anything else":        {errors.New("db down"), http.StatusInternalServerError},
 	} {
 		t.Run(name, func(t *testing.T) {
-			w := post(newTestRouter(t, orderpaymentshandler.NewHandler(&stubBackfill{err: tc.err})), `{}`)
+			w := post(newTestRouter(t, orderpaymentshandler.NewHandler(&stubBackfill{err: tc.err}, &stubChargeLines{})), `{}`)
 			assert.Equal(t, tc.code, w.Code)
 		})
 	}
@@ -91,8 +101,22 @@ func TestBackfillWooOrderPayments_mapsErrors(t *testing.T) {
 
 func TestBackfillWooOrderPayments_contractRejectsAMalformedBody(t *testing.T) {
 	uc := &stubBackfill{out: &appchannels.BackfillWooOrderPaymentsResult{}}
-	w := post(newTestRouter(t, orderpaymentshandler.NewHandler(uc)), `{"cursor":42}`)
+	w := post(newTestRouter(t, orderpaymentshandler.NewHandler(uc, &stubChargeLines{})), `{"cursor":42}`)
 	assert.GreaterOrEqual(t, w.Code, 400)
 	assert.Less(t, w.Code, 500)
 	assert.Empty(t, uc.got.ConnectionID)
+}
+
+func TestBackfillOrderChargeLines_reportsTheBatch(t *testing.T) {
+	uc := &stubChargeLines{out: &appchannels.BackfillOrderChargeLinesResult{Processed: 25, LinesCreated: 31, OffTotal: []string{"CO-7"}, NextCursor: "so-25"}}
+	r := newTestRouter(t, orderpaymentshandler.NewHandler(&stubBackfill{}, uc))
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/sales-order-backfills/charge-lines", bytes.NewBufferString(`{"cursor":"so-0"}`))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+
+	r.ServeHTTP(w, req)
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "so-0", uc.got.Cursor)
+	assert.JSONEq(t, `{"data":{"processed":25,"lines_created":31,"off_total":["CO-7"],"errors":[],"next_cursor":"so-25"},"error":null}`, w.Body.String())
 }

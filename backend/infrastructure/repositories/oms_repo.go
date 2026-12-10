@@ -427,3 +427,35 @@ func salesOrderLayoutError(op string, err error) error {
 	}
 	return fmt.Errorf("salesOrderRepo.%s: %w", op, err)
 }
+
+// unlinedChargesSQL: an order with no charge line (the partial charges
+// index) that has a shipping or fee amount, or a Woo order whose total
+// holds more than its goods, VAT and shipping (fees never kept), beyond
+// cent rounding.
+const unlinedChargesSQL = `NOT EXISTS (SELECT 1 FROM sales_order_line_items c
+		WHERE c.sales_order_id = sales_orders.id AND c.kind IN ('shipping', 'fee'))
+	AND (sales_orders.shipping_total_minor_units <> 0 OR sales_orders.fee_total_minor_units <> 0
+		OR (EXISTS (SELECT 1 FROM sales_order_origins soo WHERE soo.sales_order_id = sales_orders.id AND soo.origin = 'woocommerce')
+			AND abs(sales_orders.total_minor_units - sales_orders.tax_total_minor_units - sales_orders.shipping_total_minor_units
+				- (SELECT coalesce(sum(CASE WHEN g.total_includes_tax THEN g.total_minor_units - g.total_tax_minor_units ELSE g.total_minor_units END), 0)
+					FROM sales_order_line_items g WHERE g.sales_order_id = sales_orders.id)) > 2))`
+
+func (r *SalesOrderRepo) ListUnlinedCharges(ctx context.Context, afterID string, limit int) ([]omsDomain.SalesOrder, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	q := ownTenant(ctx, tx.Model(&salesOrderModel{})).Where(unlinedChargesSQL)
+	if afterID != "" {
+		q = q.Where("sales_orders.id > ?", afterID)
+	}
+	var rows []salesOrderModel
+	if err := q.Order("sales_orders.id").Limit(limit).Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("salesOrderRepo.ListUnlinedCharges: %w", err)
+	}
+	out := make([]omsDomain.SalesOrder, len(rows))
+	for i, row := range rows {
+		out[i] = *toSalesOrderDomain(row)
+	}
+	return out, nil
+}

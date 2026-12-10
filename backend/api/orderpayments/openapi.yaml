@@ -1,17 +1,49 @@
 openapi: 3.0.3
 info:
-  title: CommerceOS Order Payments Backfill API
+  title: CommerceOS Order Backfills API
   version: "1.0"
   description: >-
-    Fills in payment info (method, title, transaction id, paid date) on
-    WooCommerce orders imported before the order import re-synced it --
-    typically orders imported while pending and paid later. A separate
+    Admin-only backfills of older orders: payment info (method, title,
+    transaction id, paid date) on WooCommerce orders imported before the
+    order import re-synced it -- typically orders imported while pending
+    and paid later -- and shipping and fee lines on orders saved before
+    shipping and fees became lines. A separate
     small module (like api/weightportions) rather than folded into
     api/integrations' already large composed handler.
 servers:
   - url: /api/v1
 
 paths:
+  /sales-order-backfills/charge-lines:
+    post:
+      operationId: backfillOrderChargeLines
+      summary: Give one batch of the shop's older orders their shipping and fee lines
+      description: >-
+        Orders saved before shipping and fees became order lines kept them
+        only as amounts on the order. This lines up to 25 such orders (by
+        id): a WooCommerce order with fees is read again from WooCommerce,
+        any other order's shipping and fee amounts become lines carrying
+        the order's VAT beyond its goods. Shipping charged at 0% beside
+        taxed goods takes the goods' VAT out of its amount: the order's
+        total stays, its VAT grows. Only orders change, never invoices; an
+        order that already has a shipping or fee line is skipped, so it
+        can run again. Call again with next_cursor until it comes back null.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BackfillOrderChargeLinesRequest'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackfillOrderChargeLinesResponse'
+        '422':
+          $ref: '#/components/responses/Error'
+
   /integrations/connections/{id}/backfill-order-payments:
     post:
       operationId: backfillWooOrderPayments
@@ -82,6 +114,39 @@ components:
           type: string
           nullable: true
           description: Pass back to continue; null once every order has been checked.
+
+    BackfillOrderChargeLinesRequest:
+      type: object
+      properties:
+        cursor:
+          type: string
+          nullable: true
+          description: The previous call's next_cursor; omit/null to start at the first order.
+
+    BackfillOrderChargeLinesResult:
+      type: object
+      required: [processed, lines_created, off_total, errors, next_cursor]
+      properties:
+        processed: { type: integer, description: Orders looked at in this batch. }
+        lines_created: { type: integer, description: Shipping and fee lines made for them. }
+        off_total:
+          type: array
+          description: Numbers of the orders whose lines and their VAT now add up to more than 2 cents off the order's total.
+          items: { type: string }
+        errors:
+          type: array
+          description: One entry per order that couldn't be lined -- never stops the batch.
+          items: { type: string }
+        next_cursor:
+          type: string
+          nullable: true
+          description: Pass back to continue; null once every order has been looked at.
+
+    BackfillOrderChargeLinesResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/BackfillOrderChargeLinesResult' }
+        error: { nullable: true }
 
     BackfillWooOrderPaymentsResponse:
       type: object

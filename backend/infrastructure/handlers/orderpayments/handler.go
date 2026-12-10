@@ -14,6 +14,8 @@ import (
 
 	genorderpayments "github.com/adirkuhn/commerceos/api/orderpayments"
 	appchannels "github.com/adirkuhn/commerceos/application/channels"
+	apposting "github.com/adirkuhn/commerceos/application/posting"
+	apptax "github.com/adirkuhn/commerceos/application/tax"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	omshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/oms"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
@@ -24,23 +26,30 @@ type backfillUC interface {
 	Execute(ctx context.Context, in appchannels.BackfillWooOrderPaymentsInput) (*appchannels.BackfillWooOrderPaymentsResult, error)
 }
 
-type Handler struct {
-	backfill backfillUC
+type chargeLinesUC interface {
+	Execute(ctx context.Context, in appchannels.BackfillOrderChargeLinesInput) (*appchannels.BackfillOrderChargeLinesResult, error)
 }
 
-func NewHandler(backfill backfillUC) *Handler {
-	return &Handler{backfill: backfill}
+type Handler struct {
+	backfill    backfillUC
+	chargeLines chargeLinesUC
+}
+
+func NewHandler(backfill backfillUC, chargeLines chargeLinesUC) *Handler {
+	return &Handler{backfill: backfill, chargeLines: chargeLines}
 }
 
 var _ genorderpayments.ServerInterface = (*Handler)(nil)
 
 func Register(rg gin.IRouter, db *gorm.DB, wooFactory integrationsDomain.WooClientFactory, encryptionSecret string) {
-	uc := appchannels.NewBackfillWooOrderPaymentsUseCase(
-		db, repositories.NewSalesOrderRepo(db), appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)),
-		appchannels.NewWooConnectionClients(db, repositories.NewConnectionRepo(db), wooFactory, encryptionSecret),
-		omshandler.NewUpdateSalesOrderUseCase(db),
-	)
-	genorderpayments.RegisterHandlers(rg, NewHandler(uc))
+	orders := repositories.NewSalesOrderRepo(db)
+	origins := appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db))
+	clients := appchannels.NewWooConnectionClients(db, repositories.NewConnectionRepo(db), wooFactory, encryptionSecret)
+	uc := appchannels.NewBackfillWooOrderPaymentsUseCase(db, orders, origins, clients, omshandler.NewUpdateSalesOrderUseCase(db))
+	chargeLines := appchannels.NewBackfillOrderChargeLinesUseCase(db, orders, orders, repositories.NewSalesOrderLineItemRepo(db), origins, clients,
+		apptax.NewSalesLineCodes(repositories.NewVATCodeRepo(db), repositories.NewExternalTaxClassLinkRepo(db),
+			apposting.NewOrderProblems(repositories.NewPostingRepo(db), repositories.NewOutboxRepository(db), nil)))
+	genorderpayments.RegisterHandlers(rg, NewHandler(uc, chargeLines))
 }
 
 func (h *Handler) BackfillWooOrderPayments(c *gin.Context, id string) {
@@ -68,6 +77,37 @@ func (h *Handler) BackfillWooOrderPayments(c *gin.Context, id string) {
 	middleware.OK(c, genorderpayments.BackfillWooOrderPaymentsResult{
 		Checked: result.Checked, Updated: result.Updated, Errors: errs, NextCursor: next,
 	})
+}
+
+func (h *Handler) BackfillOrderChargeLines(c *gin.Context) {
+	var req genorderpayments.BackfillOrderChargeLinesRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "INVALID_REQUEST", err)
+		return
+	}
+	in := appchannels.BackfillOrderChargeLinesInput{}
+	if req.Cursor != nil {
+		in.Cursor = *req.Cursor
+	}
+	result, err := h.chargeLines.Execute(c.Request.Context(), in)
+	if err := mapError(c, err); err != nil {
+		return
+	}
+	var next *string
+	if result.NextCursor != "" {
+		next = &result.NextCursor
+	}
+	middleware.OK(c, genorderpayments.BackfillOrderChargeLinesResult{
+		Processed: result.Processed, LinesCreated: result.LinesCreated,
+		OffTotal: orEmpty(result.OffTotal), Errors: orEmpty(result.Errors), NextCursor: next,
+	})
+}
+
+func orEmpty(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
 }
 
 func mapError(c *gin.Context, err error) error {
