@@ -270,6 +270,27 @@ func TestCreateShipment_201OnSuccess(t *testing.T) {
 	assert.Equal(t, "Jane", create.gotIn.Recipient.Person)
 }
 
+func TestCreateShipment_passesTheInsuranceSwitch(t *testing.T) {
+	create := &stubCreateShipment{result: &shippingDomain.Shipment{ID: "s-1", SalesOrderID: "order-1"}}
+	h := shippinghandler.NewHandler(&stubConnect{}, &stubRegisterWebhook{}, &stubGetSettings{}, &stubUpdateSettings{}, &stubUpsertOverride{}, create, &stubGetLabel{}, &stubListShipments{}, &stubExportMyParcelOrder{}, &stubListTrackingEvents{}, &stubRefreshTracking{}, &stubLookupAddress{}, &stubCancelShipment{}, &stubGetDeliveryEstimate{}, nil, nil)
+	r := newTestRouter(h)
+
+	for _, insure := range []bool{true, false} {
+		body, _ := json.Marshal(map[string]any{
+			"sales_order_id": "11111111-1111-1111-1111-111111111111", "connection_id": "22222222-2222-2222-2222-222222222222", "carrier": 1,
+			"recipient": map[string]any{"person": "Jane", "street": "Damrak", "city": "Amsterdam", "cc": "NL"}, "insure": insure,
+		})
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/shipping/shipments", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+
+		require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+		require.NotNil(t, create.gotIn.Insure)
+		assert.Equal(t, insure, *create.gotIn.Insure)
+	}
+}
+
 func TestCreateShipment_400OnMissingRecipient(t *testing.T) {
 	create := &stubCreateShipment{err: shippingDomain.ErrMissingRecipient}
 	h := shippinghandler.NewHandler(&stubConnect{}, &stubRegisterWebhook{}, &stubGetSettings{}, &stubUpdateSettings{}, &stubUpsertOverride{}, create, &stubGetLabel{}, &stubListShipments{}, &stubExportMyParcelOrder{}, &stubListTrackingEvents{}, &stubRefreshTracking{}, &stubLookupAddress{}, &stubCancelShipment{}, &stubGetDeliveryEstimate{}, nil, nil)

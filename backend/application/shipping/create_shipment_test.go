@@ -687,3 +687,50 @@ func TestCreateShipment_lineItemMissingSKUWeight_omitsWeightEntirely(t *testing.
 	require.NoError(t, err)
 	assert.Nil(t, gotCreateInput.WeightGrams, "a SKU with no weight on file must not produce a wrong/partial total")
 }
+
+// insuranceRun creates a shipment on a connection whose default is
+// insureByDefault, with the per-shipment insure choice, and returns the
+// insured amount sent to the carrier (nil: not insured).
+func insuranceRun(t *testing.T, insureByDefault bool, insure *bool) *int {
+	t.Helper()
+	conn := &integrationsDomain.Connection{ID: "conn-1", ConsumerSecretEncrypted: encryptedFor(t, "api-key")}
+	connRepo := &mocks.ConnectionRepo{FindByIDFn: func(_ context.Context, _ string) (*integrationsDomain.Connection, error) { return conn, nil }}
+	settingsRepo := &mocks.ShippingConnectionSettingsRepo{
+		FindByConnectionIDFn: func(_ context.Context, _ string) (*shippingDomain.ShippingConnectionSettings, error) {
+			return &shippingDomain.ShippingConnectionSettings{DefaultPackageType: shippingDomain.PackageTypePackage, InsureByDefault: insureByDefault}, nil
+		},
+	}
+	overrideRepo := &fakeShippingCarrierOverrideRepo{
+		findByConnectionAndCarrierFn: func(_ context.Context, _ string, _ shippingDomain.Carrier) (*shippingDomain.ShippingCarrierOverride, error) {
+			return nil, nil
+		},
+	}
+	var got integrationsDomain.CreateCarrierShipmentRequest
+	client := &fakeCarrierClient{
+		createShipmentFn: func(_ context.Context, in integrationsDomain.CreateCarrierShipmentRequest) (integrationsDomain.CarrierShipmentResult, error) {
+			got = in
+			return integrationsDomain.CarrierShipmentResult{ExternalShipmentID: "1", Barcode: "b"}, nil
+		},
+	}
+	shipmentRepo := &fakeShipmentRepo{createFn: func(_ context.Context, s *shippingDomain.Shipment) error { s.ID = "s-1"; return nil }, findBySalesOrderIDFn: noExistingShipments}
+	salesOrderRepo := &fakeSalesOrderTotalGetter{findByIDFn: func(_ context.Context, _ string) (*omsDomain.SalesOrder, error) {
+		return &omsDomain.SalesOrder{ID: "order-1", TotalMinorUnits: 50000}, nil
+	}}
+	uc := appshipping.NewCreateShipmentUseCase(newMockGormDB(t, 4), connRepo, settingsRepo, overrideRepo, shipmentRepo,
+		&fakeCarrierClientFactory{client: client}, testEncSecret, &fakeRecordActivity{}, tenantSettingsRepoWithCurrency("EUR"), salesOrderRepo, &fakeOrderExporter{}, &fakeSalesOrderLineItemLister{}, &fakeSKURepo{}, &eventrecordtest.Outbox{}, appshipping.NewShipmentAddressResolver(&fakeShippingPreferencesRepo{}, &fakeCompanyProfiles{}), &fakeShipmentLabelRepo{})
+
+	_, err := uc.Execute(tenant.WithTenantID(context.Background(), "tenant-1"), appshipping.CreateShipmentInput{
+		SalesOrderID: "order-1", ConnectionID: "conn-1", Carrier: shippingDomain.CarrierPostNL, Recipient: validRecipient(), Insure: insure,
+	})
+	require.NoError(t, err)
+	return got.Options.InsuranceAmountMinorUnits
+}
+
+func TestCreateShipment_insureChoiceOverridesTheDefault(t *testing.T) {
+	on, off := true, false
+
+	assert.Nil(t, insuranceRun(t, false, nil), "default off")
+	assert.Equal(t, 50000, *insuranceRun(t, true, nil), "default on insures the order's total")
+	assert.Equal(t, 50000, *insuranceRun(t, false, &on), "switched on for this shipment")
+	assert.Nil(t, insuranceRun(t, true, &off), "switched off for this shipment")
+}
