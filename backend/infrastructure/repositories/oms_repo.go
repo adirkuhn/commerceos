@@ -221,6 +221,64 @@ func withColdChain(q *gorm.DB, f omsDomain.ColdChainFilter) *gorm.DB {
 
 var _ omsDomain.SalesOrderCounter = (*SalesOrderRepo)(nil)
 
+var _ omsDomain.PackedOrderLister = (*SalesOrderRepo)(nil)
+
+// packedOrderRef is one order's latest finished packing.
+type packedOrderRef struct {
+	ID       string    `gorm:"column:id"`
+	PackedAt time.Time `gorm:"column:packed_at"`
+	PackedBy string    `gorm:"column:packed_by"`
+}
+
+// packedOrdersSQL joins each order to its latest finished packing session.
+const packedOrdersSQL = `JOIN LATERAL (
+	SELECT ps.completed_at AS packed_at, ps.completed_by AS packed_by FROM packing_sessions ps
+	WHERE ps.sales_order_id = sales_orders.id AND ps.status = 'completed' AND ps.completed_at IS NOT NULL
+	ORDER BY ps.completed_at DESC LIMIT 1
+) packing ON TRUE`
+
+// ListPacked -- see omsDomain.PackedOrderLister.
+func (r *SalesOrderRepo) ListPacked(ctx context.Context, from, to time.Time, limit, offset int) ([]omsDomain.PackedOrder, int64, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	q := tx.Model(&salesOrderModel{}).Joins(packedOrdersSQL).
+		Where("packing.packed_at >= ? AND packing.packed_at < ?", from, to)
+	var total int64
+	if err := q.Count(&total).Error; err != nil {
+		return nil, 0, fmt.Errorf("salesOrderRepo.ListPacked: count: %w", err)
+	}
+	var refs []packedOrderRef
+	if err := q.Select("sales_orders.id, packing.packed_at, packing.packed_by").
+		Order("packing.packed_at DESC").Limit(limit).Offset(offset).Scan(&refs).Error; err != nil {
+		return nil, 0, fmt.Errorf("salesOrderRepo.ListPacked: %w", err)
+	}
+	ids := make([]string, len(refs))
+	for i, ref := range refs {
+		ids[i] = ref.ID
+	}
+	var rows []salesOrderModel
+	if len(ids) > 0 {
+		if err := tx.Where("id IN ?", ids).Find(&rows).Error; err != nil {
+			return nil, 0, fmt.Errorf("salesOrderRepo.ListPacked: orders: %w", err)
+		}
+	}
+	byID := make(map[string]salesOrderModel, len(rows))
+	for _, row := range rows {
+		byID[row.ID] = row
+	}
+	out := make([]omsDomain.PackedOrder, 0, len(refs))
+	for _, ref := range refs {
+		row, ok := byID[ref.ID]
+		if !ok {
+			continue
+		}
+		out = append(out, omsDomain.PackedOrder{Order: *toSalesOrderDomain(row), PackedAt: ref.PackedAt, PackedBy: ref.PackedBy})
+	}
+	return out, total, nil
+}
+
 // Count is List's total without loading any rows -- see
 // omsDomain.SalesOrderCounter.
 func (r *SalesOrderRepo) Count(ctx context.Context, filter omsDomain.ListSalesOrdersFilter) (int64, error) {

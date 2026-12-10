@@ -1,5 +1,5 @@
 import type { QueueView } from './queueView/queueView'
-import type { SalesOrder, SalesOrderDetail, SalesOrderStatus, SalesOrderSource, CreateSalesOrderInput, EditSalesOrderInput, UpdateSalesOrderInput, APIResponse, SalesOrderSortField, SortDirection, LinkLineItemSKUInput, RetryStockDecrementResult, ForceAcceptStockResult, SalesOrderActivity, SalesOrderLineChange, PickList, OrderQueue, UsedShippingMethod } from './types'
+import type { SalesOrder, SalesOrderDetail, SalesOrderStatus, SalesOrderSource, CreateSalesOrderInput, EditSalesOrderInput, UpdateSalesOrderInput, APIResponse, SalesOrderSortField, SortDirection, LinkLineItemSKUInput, RetryStockDecrementResult, ForceAcceptStockResult, SalesOrderActivity, SalesOrderLineChange, PickList, OrderQueue, PackedOrders, UsedShippingMethod } from './types'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import { fetchPdf } from '../documents/pdf'
@@ -111,6 +111,16 @@ export function listPackingQueue(token: string, params: { page?: number; perPage
   if (params.view && params.view !== 'all') qs.set('view', params.view)
   const query = qs.toString()
   return request<OrderQueue>(`${appEnv().VITE_API_BASE_URL}/packing-queue${query ? `?${query}` : ''}`, token)
+}
+
+// The packing page's Packed tab: orders packed on day ("YYYY-MM-DD"; the
+// shop's today when left out), most recently packed first.
+export function listPackedOrders(token: string, params: { day?: string | null; perPage?: number } = {}): Promise<PackedOrders> {
+  const qs = new URLSearchParams()
+  if (params.day) qs.set('day', params.day)
+  if (params.perPage) qs.set('per_page', String(params.perPage))
+  const query = qs.toString()
+  return request<PackedOrders>(`${appEnv().VITE_API_BASE_URL}/packed-orders${query ? `?${query}` : ''}`, token)
 }
 
 // Picking list mode: marks the whole order picked in one action.

@@ -155,5 +155,25 @@
     "entry": "{{action}}{{name}} · aantal {{quantity}}",
     "remove": "Scan verwijderen",
     "title": "Deze sessie"
+  },
+  "packed": {
+    "title": "Ingepakte bestellingen",
+    "prevDay": "Vorige dag",
+    "nextDay": "Volgende dag",
+    "today": "Vandaag",
+    "empty": "Niets ingepakt op deze dag.",
+    "by": "door {{name}}",
+    "noLabel": "Nog geen label",
+    "ownDelivery": "Eigen bezorging",
+    "packedAt": "Ingepakt {{time}} door {{name}}",
+    "openOrder": "Bestelling openen",
+    "label": "Label",
+    "track": "Volgen",
+    "printLabel": "Label printen",
+    "createLabel": "Label maken",
+    "items": "Artikelen",
+    "selectOrder": "Kies een ingepakte bestelling om label en artikelen te zien.",
+    "count_one": "{{count}} ingepakt",
+    "count_other": "{{count}} ingepakt"
   }
 }

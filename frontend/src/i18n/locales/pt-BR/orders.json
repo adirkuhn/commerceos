@@ -457,6 +457,8 @@
     "regular": "Normais",
     "frozen": "Congelados",
     "notScheduled": "Sem agendamento de entrega",
-    "emptyFrozen": "Nenhum pedido congelado na fila."
+    "emptyFrozen": "Nenhum pedido congelado na fila.",
+    "all": "A embalar",
+    "packed": "Embalados"
   }
 }

@@ -454,6 +454,8 @@
     "regular": "Gewoon",
     "frozen": "Diepvries",
     "notScheduled": "Geen bezorgafspraak",
-    "emptyFrozen": "Geen diepvriesbestellingen in de wachtrij."
+    "emptyFrozen": "Geen diepvriesbestellingen in de wachtrij.",
+    "all": "In te pakken",
+    "packed": "Ingepakt"
   }
 }

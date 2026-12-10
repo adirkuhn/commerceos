@@ -1,6 +1,7 @@
 package oms
 
 import (
+	appshipping "github.com/adirkuhn/commerceos/application/shipping"
 	"context"
 	appdeliveries "github.com/adirkuhn/commerceos/application/deliveries"
 	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
@@ -141,6 +142,7 @@ type Handler struct {
 	resolvePackScanCode resolvePickScanCodeUC
 	locks               SessionLockUseCases
 	listPickingQueue    listPackingQueueUC
+	packedOrders        listPackedOrdersUC
 
 	origins salesOrderOriginLister
 	drafts  orderDraftsUC
@@ -337,7 +339,9 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 		appoms.NewListPickingQueueUseCase(db, salesOrderRepo, pickingSessionRepo, packingSessionRepo, packScanRepo).WithColdChain(coldChain),
 		appoms.NewListSalesOrderLineChangesUseCase(db, appoms.LineChangeSources{Packing: packScanRepo, Picking: pickScanRepo},
 			lineItemRepo, skuRepo, variantRepo, productRepo),
-	).WithOrigins(appintegrations.NewListSalesOrderOriginsUseCase(db, repositories.NewSalesOrderOriginRepo(db))).WithEditSalesOrder(appoms.NewEditSalesOrderUseCase(db, salesOrderRepo, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), lineItemRepo, linkRepo, skuRepo, allocateStock, recordMovement,
+	).WithOrigins(appintegrations.NewListSalesOrderOriginsUseCase(db, repositories.NewSalesOrderOriginRepo(db))).
+		WithPackedOrders(appoms.NewListPackedOrdersUseCase(db, salesOrderRepo, repositories.NewTenantSettingsRepo(db),
+			packedLabelsFromShipping{appshipping.NewOrderLabelsUseCase(db, repositories.NewShipmentRepo(db))})).WithEditSalesOrder(appoms.NewEditSalesOrderUseCase(db, salesOrderRepo, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), lineItemRepo, linkRepo, skuRepo, allocateStock, recordMovement,
 		pickingSessionRepo, packingSessionRepo, outboxRepo)).WithDrafts(appoms.NewOrderDraftsUseCase(db, repositories.NewOrderDraftRepo(db))).
 		WithDocuments(documents).
 		WithLayout(appoms.NewSetOrderLayoutUseCase(db, salesOrderRepo, outboxRepo)).
