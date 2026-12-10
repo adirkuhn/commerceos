@@ -83,7 +83,7 @@ describe('navGroupsForRole', () => {
 
   it('orders the work groups contacts, sales, warehouse, catalog, buying, financial, marketing', () => {
     const order = navGroupsForRole('customer_owner', allOn).map(g => g.id)
-    expect(order).toEqual(['assistant', 'contacts', 'sales', 'warehouse', 'deliveries', 'catalog', 'buying', 'financial', 'marketing', 'insight', 'setup'])
+    expect(order).toEqual(['assistant', 'contacts', 'sales', 'warehouse', 'shipping', 'catalog', 'buying', 'financial', 'marketing', 'insight', 'setup'])
     const sales = navGroupsForRole('customer_owner', allOn).find(g => g.id === 'sales')
     expect(sales?.items.map(i => i.id)).toEqual(['quotes', 'sales-orders', 'invoices', 'sales-channels'])
   })

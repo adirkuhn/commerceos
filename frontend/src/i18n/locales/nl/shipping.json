@@ -253,5 +253,80 @@
     "saveDefaults": "Labelinstellingen opslaan",
     "defaultsSaved": "Labelinstellingen opgeslagen.",
     "loading": "Laden…"
+  },
+  "setup": {
+    "title": "Verzending",
+    "subtitle": "Welke vervoerder en providers elke verzendmethode gebruikt.",
+    "tabs": {
+      "methods": "Verzendmethoden",
+      "providers": "Providers",
+      "carriers": "Vervoerders"
+    },
+    "methods": {
+      "text": "Kies per verzendmethode de vervoerder en de providers die de labels maken, op volgorde. Bij het inpakken wordt de eerste provider voorgesteld die aan staat.",
+      "add": "Koppeling toevoegen",
+      "empty": "Nog geen verzendmethode gekoppeld.",
+      "unmapped_one": "{{count}} verzendmethode heeft nog geen koppeling",
+      "unmapped_other": "{{count}} verzendmethoden hebben nog geen koppeling",
+      "unmappedText": "Bij het inpakken wordt gevraagd deze te koppelen; tot dan wordt de standaardprovider gebruikt.",
+      "map": "Koppelen",
+      "edit": "Bewerken",
+      "delete": "Verwijderen",
+      "editFor": "Koppeling voor {{method}} bewerken",
+      "deleteFor": "Koppeling voor {{method}} verwijderen",
+      "deleteConfirm": "Koppeling voor {{method}} verwijderen?",
+      "deleteText": "De bestellingen gebruiken weer de standaardprovider.",
+      "colMethod": "Verzendmethode",
+      "colCarrier": "Vervoerder",
+      "colProviders": "Providers",
+      "off": "uit",
+      "deleteFailed": "De koppeling kon niet worden verwijderd."
+    },
+    "dialog": {
+      "newTitle": "Verzendmethode koppelen",
+      "editTitle": "Koppeling voor {{method}}",
+      "method": "Verzendmethode",
+      "carrier": "Vervoerder",
+      "pickCarrier": "Kies een vervoerder",
+      "builtIn": "Standaard",
+      "own": "Je eigen vervoerders",
+      "providers": "Providers, op volgorde",
+      "providersHint": "Bij het inpakken wordt de eerste gebruikt die aan staat; je kunt daar nog wisselen.",
+      "addProvider": "Provider toevoegen",
+      "noProvider": "Geen provider verzendt met {{carrier}}. Koppel er een onder Integraties.",
+      "moveUp": "{{name}} omhoog",
+      "moveDown": "{{name}} omlaag",
+      "remove": "{{name}} verwijderen",
+      "save": "Opslaan",
+      "saving": "Opslaan…",
+      "cancel": "Annuleren",
+      "failed": "De koppeling kon niet worden opgeslagen.",
+      "needsMethod": "Kies een verzendmethode.",
+      "needsProvider": "Voeg minstens één provider toe."
+    },
+    "providers": {
+      "text": "Zet een provider uit om hem niet meer aan te bieden bij het inpakken. De koppeling en instellingen blijven.",
+      "internal": "Eigen bezorging",
+      "internalText": "Bestellingen die je zelf bezorgt, met je eigen vervoerders. Geen vervoerderslabel.",
+      "settings": "Instellingen",
+      "ships": "Verzendt: {{carriers}}",
+      "toggle": "{{name}} gebruiken",
+      "failed": "De provider kon niet worden gewijzigd.",
+      "none": "Nog geen verzendkoppeling. Koppel MyParcel of PostNL onder Integraties."
+    },
+    "carriers": {
+      "text": "Standaardvervoerders zijn er altijd. Voeg je eigen toe, zoals een lokaal koeriersbedrijf; je eigen vervoerders gaan via Eigen bezorging.",
+      "builtIn": "Standaard",
+      "own": "Je eigen vervoerders",
+      "ownEmpty": "Nog geen eigen vervoerders.",
+      "add": "Vervoerder toevoegen",
+      "name": "Naam vervoerder",
+      "rename": "{{name}} hernoemen",
+      "save": "Opslaan",
+      "cancel": "Annuleren",
+      "delete": "{{name}} verwijderen",
+      "deleteConfirm": "{{name}} verwijderen?",
+      "failed": "De vervoerder kon niet worden opgeslagen."
+    }
   }
 }

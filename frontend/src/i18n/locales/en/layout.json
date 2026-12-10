@@ -22,7 +22,8 @@
     "sales": "Sales",
     "financial": "Financial",
     "reportsFinancial": "Financial",
-    "deliveries": "Deliveries"
+    "deliveries": "Deliveries",
+    "shipping": "Shipping"
   },
   "nav": {
     "assistant": "Assistant",
@@ -64,7 +65,7 @@
     "salesOrders": "Sales Orders",
     "scheduledJobs": "Scheduled Jobs",
     "settings": "Settings",
-    "shipping": "Shipping",
+    "shipping": "Shipping setup",
     "stockIssues": "Stock Issues",
     "suppliers": "Suppliers",
     "syncLog": "Sync History",

@@ -22,7 +22,8 @@
     "sales": "Vendas",
     "financial": "Financeiro",
     "reportsFinancial": "Financeiro",
-    "deliveries": "Entregas"
+    "deliveries": "Entregas",
+    "shipping": "Envio"
   },
   "nav": {
     "assistant": "Assistente",
@@ -64,7 +65,7 @@
     "salesOrders": "Pedidos de venda",
     "scheduledJobs": "Tarefas agendadas",
     "settings": "Configurações",
-    "shipping": "Envio",
+    "shipping": "Configuração de envio",
     "stockIssues": "Problemas de estoque",
     "suppliers": "Fornecedores",
     "syncLog": "Histórico de sincronização",

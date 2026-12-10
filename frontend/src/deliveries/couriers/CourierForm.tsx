@@ -11,7 +11,7 @@ import { useUsedShippingMethods } from '../../shipping/methods/useUsedShippingMe
 import { draftOf, emptyDraft, inputOf, type CourierDraft } from './courierForm'
 import { ContactCard } from './form/ContactCard'
 import { PayCard } from './form/PayCard'
-import { HEADER_BUTTON, HEADER_PRIMARY, PageHeader } from './PageHeader'
+import { HEADER_BUTTON, HEADER_PRIMARY, PageHeader } from '../../components/common/PageHeader'
 import { MethodRatesCard } from './form/MethodRatesCard'
 import type { Courier } from '../courierTypes'
 

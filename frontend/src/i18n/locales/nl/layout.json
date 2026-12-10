@@ -22,7 +22,8 @@
     "sales": "Verkoop",
     "financial": "Financieel",
     "reportsFinancial": "Financieel",
-    "deliveries": "Bezorging"
+    "deliveries": "Bezorging",
+    "shipping": "Verzending"
   },
   "nav": {
     "assistant": "Assistent",
@@ -64,7 +65,7 @@
     "salesOrders": "Verkooporders",
     "scheduledJobs": "Geplande taken",
     "settings": "Instellingen",
-    "shipping": "Verzending",
+    "shipping": "Verzendinstellingen",
     "stockIssues": "Voorraadproblemen",
     "suppliers": "Leveranciers",
     "syncLog": "Synchronisatiegeschiedenis",

@@ -9,6 +9,7 @@ describe('moduleOfPage', () => {
     expect(moduleOfPage('procurement')).toBe('buying')
     expect(moduleOfPage('reports-customer-rfm')).toBe('reports')
     expect(moduleOfPage('customers')).toBe('contacts')
+    expect(moduleOfPage('shipping')).toBe('shipping')
     expect(moduleOfPage('deliveries')).toBe('deliveries')
     expect(moduleOfPage('couriers')).toBe('deliveries')
   })

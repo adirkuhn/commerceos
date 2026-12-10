@@ -12,7 +12,7 @@ interface Props {
   actions?: ReactNode
 }
 
-// The top bar of every courier page: a way back, the page title with a
+// The top bar of a page: a way back, the page title with a
 // line under it, and the page's actions on the right.
 export function PageHeader({ title, subtitle, back, actions }: Props) {
   return (
