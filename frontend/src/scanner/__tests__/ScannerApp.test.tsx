@@ -715,7 +715,7 @@ describe('ScannerApp sales order picker', () => {
 
     expect(await screen.findByText('Jane Doe')).toBeInTheDocument()
     expect(screen.getByText('#1001')).toBeInTheDocument()
-    expect(omsApi.listPickingQueue).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ perPage: 100 }))
+    expect(omsApi.listPickingQueue).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ perPage: 100, view: 'all' }))
   })
 
   it('starts a picking session and moves to the picking screen', async () => {

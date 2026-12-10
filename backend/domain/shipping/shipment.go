@@ -6,6 +6,7 @@
 package shipping
 
 import (
+	"context"
 	"fmt"
 	"github.com/adirkuhn/commerceos/domain/errs"
 	neturl "net/url"
@@ -353,4 +354,10 @@ func BuildCarrierTrackingURL(tmpl *string, barcode, postcode string) string {
 
 func urlEncodeForTrackingTemplate(s string) string {
 	return strings.ReplaceAll(neturl.QueryEscape(s), "+", "%20")
+}
+
+// ShipmentsByOrders reads the labels of many orders at once (the packing
+// page's Packed tab), newest first per order; cancelled ones included.
+type ShipmentsByOrders interface {
+	FindBySalesOrderIDs(ctx context.Context, salesOrderIDs []string) ([]Shipment, error)
 }

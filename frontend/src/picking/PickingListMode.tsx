@@ -6,6 +6,9 @@ import * as omsApi from '../oms/api'
 import { quantityToPick } from '../oms/pickable'
 import { useSalesOrderDetail } from '../oms/hooks/useSalesOrderDetail'
 import { usePickingQueue } from '../oms/hooks/usePackingQueue'
+import { useQueueView } from '../oms/queueView/useQueueView'
+import { QueueViewTabs } from '../oms/queueView/QueueViewTabs'
+import { AppointmentGroups } from '../oms/queueView/AppointmentGroups'
 import type { SalesOrder } from '../oms/types'
 import { orderNumber } from '../packing/orderDisplay'
 import { lockLabel } from '../packing/lockDisplay'
@@ -23,8 +26,9 @@ import { apiErrorText } from '../api/apiErrorText'
 // where the items are scanned. An order packing already has opens as a
 // read-only item list (no Mark as picked).
 export function PickingListMode({ token }: { token: string }) {
-  const { t } = useTranslation(['picking', 'common'])
-  const { entries, loading, error: listError, refresh } = usePickingQueue(token)
+  const { t } = useTranslation(['picking', 'common', 'orders'])
+  const queueView = useQueueView()
+  const { entries, loading, error: listError, refresh } = usePickingQueue(token, queueView.view)
   const nameFor = useMemberNames(token)
   const [openId, openOrder] = useQueryString('order', { history: 'push' })
   const [, closeOrder] = useQueryString('order')
@@ -65,11 +69,12 @@ export function PickingListMode({ token }: { token: string }) {
           <p className="text-xs font-semibold text-ink">{t('queue.title')}</p>
           <p className="text-2xs text-ink-4 mt-0.5">{t('queue.count', { count: entries.length })}</p>
         </div>
+        <QueueViewTabs state={queueView} />
         <div className="flex-1 overflow-y-auto py-2">
           {loading && <p className="px-4 py-3 text-2xs text-ink-4">{t('common:status.loading')}</p>}
           {listError && <p className="px-4 py-3 text-2xs text-danger">{listError}</p>}
-          {!loading && !listError && entries.length === 0 && <p className="px-4 py-3 text-2xs text-ink-4">{t('queue.empty')}</p>}
-          {entries.map(({ sales_order: o, lock, in_packing }) => (
+          {!loading && !listError && entries.length === 0 && <p className="px-4 py-3 text-2xs text-ink-4">{queueView.view === 'frozen' ? t('orders:queueView.emptyFrozen') : t('queue.empty')}</p>}
+          <AppointmentGroups view={queueView.view} entries={entries}>{({ sales_order: o, lock, in_packing }) => (
             <button
               key={o.id}
               aria-pressed={openId === o.id}
@@ -88,7 +93,7 @@ export function PickingListMode({ token }: { token: string }) {
                 </span>
               )}
             </button>
-          ))}
+          )}</AppointmentGroups>
         </div>
       </div>
 

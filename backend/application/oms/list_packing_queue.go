@@ -22,6 +22,12 @@ type activePackingSessionLister interface {
 	ListActiveBySalesOrders(ctx context.Context, salesOrderIDs []string) ([]omsDomain.PackingSession, error)
 }
 
+// coldChainCategories are the categories the shop marked cold chain (the
+// Deliveries settings) -- they split the queues into regular and frozen.
+type coldChainCategories interface {
+	ColdChainCategoryIDs(ctx context.Context) ([]string, error)
+}
+
 type packSessionScanChecker interface {
 	SessionIDsWithScans(ctx context.Context, sessionIDs []string) ([]string, error)
 }
@@ -41,9 +47,20 @@ type orderQueue struct {
 	pickingRepo openPickingSessionLister
 	packingRepo activePackingSessionLister
 	packScans   packSessionScanChecker
+	coldChain   coldChainCategories
 }
 
-func (q orderQueue) list(ctx context.Context, filter omsDomain.ListSalesOrdersFilter, page, perPage int) (*ListQueueResult, error) {
+func (q orderQueue) list(ctx context.Context, filter omsDomain.ListSalesOrdersFilter, page, perPage int, view omsDomain.QueueView) (*ListQueueResult, error) {
+	if view != omsDomain.QueueViewAll {
+		var cold []string
+		if q.coldChain != nil {
+			var err error
+			if cold, err = q.coldChain.ColdChainCategoryIDs(ctx); err != nil {
+				return nil, err
+			}
+		}
+		view.Narrow(&filter, cold)
+	}
 	if page <= 0 {
 		page = 1
 	}
@@ -123,8 +140,15 @@ func NewListPackingQueueUseCase(db *gorm.DB, orderRepo queueOrderLister, picking
 	return &ListPackingQueueUseCase{queue: orderQueue{db: db, orderRepo: orderRepo, pickingRepo: pickingRepo, packingRepo: packingRepo, packScans: packScans}}
 }
 
-func (uc *ListPackingQueueUseCase) Execute(ctx context.Context, page, perPage int) (*ListQueueResult, error) {
-	result, err := uc.queue.list(ctx, omsDomain.ListSalesOrdersFilter{AwaitingPacking: true}, page, perPage)
+// WithColdChain lets the queue split into its regular and frozen views;
+// without it nothing counts as frozen.
+func (uc *ListPackingQueueUseCase) WithColdChain(c coldChainCategories) *ListPackingQueueUseCase {
+	uc.queue.coldChain = c
+	return uc
+}
+
+func (uc *ListPackingQueueUseCase) Execute(ctx context.Context, page, perPage int, view omsDomain.QueueView) (*ListQueueResult, error) {
+	result, err := uc.queue.list(ctx, omsDomain.ListSalesOrdersFilter{AwaitingPacking: true}, page, perPage, view)
 	if err != nil {
 		return nil, fmt.Errorf("listPackingQueue: %w", err)
 	}
@@ -141,8 +165,14 @@ func NewListPickingQueueUseCase(db *gorm.DB, orderRepo queueOrderLister, picking
 	return &ListPickingQueueUseCase{queue: orderQueue{db: db, orderRepo: orderRepo, pickingRepo: pickingRepo, packingRepo: packingRepo, packScans: packScans}}
 }
 
-func (uc *ListPickingQueueUseCase) Execute(ctx context.Context, page, perPage int) (*ListQueueResult, error) {
-	result, err := uc.queue.list(ctx, omsDomain.ListSalesOrdersFilter{AwaitingPicking: true}, page, perPage)
+// WithColdChain: see ListPackingQueueUseCase.WithColdChain.
+func (uc *ListPickingQueueUseCase) WithColdChain(c coldChainCategories) *ListPickingQueueUseCase {
+	uc.queue.coldChain = c
+	return uc
+}
+
+func (uc *ListPickingQueueUseCase) Execute(ctx context.Context, page, perPage int, view omsDomain.QueueView) (*ListQueueResult, error) {
+	result, err := uc.queue.list(ctx, omsDomain.ListSalesOrdersFilter{AwaitingPicking: true}, page, perPage, view)
 	if err != nil {
 		return nil, fmt.Errorf("listPickingQueue: %w", err)
 	}

@@ -41,7 +41,7 @@ describe('SalesOrderPackerScreen', () => {
     render(<SalesOrderPackerScreen token={TOKEN} onPackingStarted={vi.fn()} onLogout={vi.fn()} onBack={vi.fn()} />)
 
     expect(await screen.findByText('Ann Lee')).toBeInTheDocument()
-    expect(omsApi.listPackingQueue).toHaveBeenCalledWith(TOKEN, { perPage: 100 })
+    expect(omsApi.listPackingQueue).toHaveBeenCalledWith(TOKEN, { perPage: 100, view: 'all' })
   })
 
   it('marks an order that skipped picking', async () => {

@@ -995,5 +995,7 @@
   "MAPPING_PROVIDERS_REQUIRED": "Adicione pelo menos um provedor.",
   "MAPPING_PROVIDER_UNKNOWN": "Escolha um dos provedores de envio da loja.",
   "MAPPING_PROVIDER_REPEATED": "Um provedor só pode estar na lista uma vez.",
-  "MAPPING_PROVIDER_CANT_SHIP": "Este provedor não envia com a transportadora escolhida."
+  "MAPPING_PROVIDER_CANT_SHIP": "Este provedor não envia com a transportadora escolhida.",
+  "QUEUE_VIEW_UNKNOWN": "Escolha uma visão da fila: todos, normais ou congelados.",
+  "PACKED_DAY_INVALID": "Escolha um dia como data, por exemplo 2026-12-10."
 }
