@@ -582,7 +582,7 @@ components:
       type: object
       required: [id, enabled, requires, needed_by]
       properties:
-        id: { type: string, enum: [contacts, sales, catalog, invoices, channels, warehouse, buying, deliveries, financial, marketing, reports, assistant] }
+        id: { type: string, enum: [contacts, sales, catalog, invoices, channels, warehouse, buying, shipping, deliveries, financial, marketing, reports, assistant] }
         enabled: { type: boolean }
         requires:
           type: array

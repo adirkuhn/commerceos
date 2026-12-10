@@ -33,6 +33,10 @@ describe('isOnFor', () => {
     expect(isOn('financial')).toBe(false)
   })
 
+  it('keeps shipping off until a shop turns it on', () => {
+    expect(isOnFor(null)('shipping')).toBe(false)
+  })
+
   it('keeps deliveries off until a shop turns it on', () => {
     expect(isOnFor(null)('deliveries')).toBe(false)
   })

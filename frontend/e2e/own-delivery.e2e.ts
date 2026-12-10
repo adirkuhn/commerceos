@@ -20,8 +20,9 @@ test('an own-delivery order gets no carrier label and shows the delivery card', 
     .variants.flatMap(v => v.skus ?? []).find(s => s.sku_code)
   test.skip(!warehouse || !sku, 'tenant needs a warehouse and a product with a SKU')
 
-  // Own delivery is its own module, off until a shop turns it on.
+  // Own delivery is its own module on top of Shipping, both off until a shop turns them on.
   const restoreModules = await keepModules(request)
+  await api(request, token, '/settings/modules/shipping', { method: 'PUT', body: { enabled: true } })
   await api(request, token, '/settings/modules/deliveries', { method: 'PUT', body: { enabled: true } })
   const restore = await keepSetting(request, '/deliveries/settings')
   const order = await api<SalesOrderDetail>(request, token, '/sales-orders', {

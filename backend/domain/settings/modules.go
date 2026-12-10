@@ -26,6 +26,9 @@ const (
 	// ModuleDeliveries is the shop's own deliveries: the day's delivery
 	// list, couriers and what they are paid.
 	ModuleDeliveries Module = "deliveries"
+	// ModuleShipping groups every shipping integration: providers, carriers
+	// and which shop shipping method goes with which carrier and providers.
+	ModuleShipping Module = "shipping"
 )
 
 var (
@@ -54,7 +57,8 @@ var catalog = []ModuleDefinition{
 	{ID: ModuleChannels, DefaultOn: true, Requires: []Module{ModuleSales}},
 	{ID: ModuleWarehouse, DefaultOn: true, Requires: []Module{ModuleSales}},
 	{ID: ModuleBuying, DefaultOn: true, Requires: []Module{ModuleWarehouse, ModuleContacts}},
-	{ID: ModuleDeliveries, Requires: []Module{ModuleWarehouse}},
+	{ID: ModuleShipping, Requires: []Module{ModuleWarehouse}},
+	{ID: ModuleDeliveries, Requires: []Module{ModuleShipping}},
 	{ID: ModuleFinancial, Requires: []Module{ModuleInvoices}},
 	{ID: ModuleMarketing, DefaultOn: true, Requires: []Module{ModuleSales}},
 	{ID: ModuleReports, DefaultOn: true, Requires: []Module{ModuleSales}},
