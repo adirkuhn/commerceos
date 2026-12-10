@@ -42,7 +42,7 @@ func TaxCountries() []TaxCountry {
 // country. Importing again is harmless.
 type ImportVATCodesUseCase struct {
 	db       *gorm.DB
-	repo     vat.Repository
+	repo     vatCodeStore
 	settings settingsDomain.Repository
 	outbox   eventrecord.Enqueuer
 	revenue  *RevenueLinker
@@ -54,7 +54,15 @@ func (uc *ImportVATCodesUseCase) WithRevenue(l *RevenueLinker) *ImportVATCodesUs
 	return uc
 }
 
-func NewImportVATCodesUseCase(db *gorm.DB, repo vat.Repository, settings settingsDomain.Repository, outbox eventrecord.Enqueuer) *ImportVATCodesUseCase {
+// vatCodeStore is vat.Repository plus moving the default mark
+// (repositories.VATCodeRepo).
+type vatCodeStore interface {
+	vat.Repository
+	// SetDefault makes id the shop's one default; "" leaves it without.
+	SetDefault(ctx context.Context, id string) error
+}
+
+func NewImportVATCodesUseCase(db *gorm.DB, repo vatCodeStore, settings settingsDomain.Repository, outbox eventrecord.Enqueuer) *ImportVATCodesUseCase {
 	return &ImportVATCodesUseCase{db: db, repo: repo, settings: settings, outbox: outbox}
 }
 
@@ -73,6 +81,14 @@ func (uc *ImportVATCodesUseCase) Execute(ctx context.Context, country string) ([
 		existing, err := uc.repo.List(ctx)
 		if err != nil {
 			return err
+		}
+		if old := boxlessDefault(existing); old != nil {
+			if to, ok := seedDefault(seed, existing); ok {
+				if err := uc.repo.SetDefault(ctx, to); err != nil {
+					return err
+				}
+				old.IsDefault = false
+			}
 		}
 		missing := missingCodes(seed, existing, tenant.IDFromContext(ctx))
 		if len(missing) > 0 {
@@ -99,6 +115,36 @@ func (uc *ImportVATCodesUseCase) Execute(ctx context.Context, country string) ([
 		return nil, fmt.Errorf("importVATCodes: %w", err)
 	}
 	return out, nil
+}
+
+// boxlessDefault is the shop's default when it is a home sales code that
+// reports to no box of the VAT return -- one an old tax-class sync left
+// behind: it gives way to the country's default. nil otherwise.
+func boxlessDefault(existing []vat.Code) *vat.Code {
+	for i, c := range existing {
+		if c.IsDefault && c.Kind == vat.Sales && c.Country == "" && len(c.Boxes) == 0 {
+			return &existing[i]
+		}
+	}
+	return nil
+}
+
+// seedDefault is the code to move the default to: the shop's own code
+// with the seed default's key, or "" when the seed adds it (it comes in
+// marked as the default). ok is false when the seed has no default.
+func seedDefault(seed, existing []vat.Code) (string, bool) {
+	for _, c := range seed {
+		if !c.IsDefault {
+			continue
+		}
+		for _, e := range existing {
+			if e.Key == c.Key {
+				return e.ID, true
+			}
+		}
+		return "", true
+	}
+	return "", false
 }
 
 // missingCodes are the seeded codes the shop lacks, after its own; a shop

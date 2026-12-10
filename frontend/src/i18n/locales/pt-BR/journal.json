@@ -189,13 +189,15 @@
       "stock_day": "Movimentos de estoque de um dia",
       "fixed_asset": "Imobilização de ativo",
       "asset_depreciation": "Depreciação de um mês",
-      "asset_disposal": "Ativo vendido ou baixado"
+      "asset_disposal": "Ativo vendido ou baixado",
+      "sales_order": "Pedido de venda"
     },
     "code": {
       "POSTING_EXCHANGE_RATE_MISSING": "Está em outra moeda que a da sua loja e não há taxa de câmbio para a data. Adicione uma em Configurações → Taxas de câmbio e tente de novo.",
       "POSTING_ACCOUNT_WITHOUT_LEDGER": "Uma conta financeira usada não tem conta contábil. Dê uma a ela em Banco.",
       "POSTING_ROLE_ACCOUNT_MISSING": "Seu plano de contas não tem uma conta de que a contabilidade precisa.",
-      "JOURNAL_LINE_UNKNOWN_ACCOUNT": "Usa uma conta contábil que não está no seu plano de contas."
+      "JOURNAL_LINE_UNKNOWN_ACCOUNT": "Usa uma conta contábil que não está no seu plano de contas.",
+      "VAT_CODE_NONE_FOR_SALES_LINE": "Uma linha do pedido cobrou uma alíquota de IVA que nenhum dos seus códigos de IVA de venda ativos tem, então ficou sem código de IVA. Adicione ou ative um código de IVA com essa alíquota em Configurações → Contabilidade e tente de novo."
     }
   },
   "periods": {

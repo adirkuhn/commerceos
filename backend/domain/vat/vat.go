@@ -22,6 +22,10 @@ var (
 	// ErrRevenueAccount: the account picked is not a revenue account of
 	// the shop's chart.
 	ErrRevenueAccount = errs.New("VAT_CODE_REVENUE_ACCOUNT", "a VAT code's revenue account is one of the shop's revenue accounts")
+	// ErrNoCodeForSalesLine: an order line charged a rate none of the
+	// shop's active sales codes has (or charged nothing and there is no
+	// default), so it was saved without a VAT code.
+	ErrNoCodeForSalesLine = errs.New("VAT_CODE_NONE_FOR_SALES_LINE", "an order line has no VAT code at the rate it charged")
 )
 
 // Kind is the documents a code is for.

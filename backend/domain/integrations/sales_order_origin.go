@@ -20,6 +20,10 @@ const (
 	OriginInternal    Origin = "internal"
 )
 
+// SaysTaxCharged says whether an order from the origin tells the tax
+// charged on each line: bol.com sends prices with VAT but not the VAT.
+func (o Origin) SaysTaxCharged() bool { return o != OriginBol }
+
 // originRule says what reference an origin carries: a shop order points at
 // the connection it came from plus that shop's order id; a POS sale has the
 // POS's own id but no connection row; an order made here has neither.

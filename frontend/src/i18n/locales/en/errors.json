@@ -832,6 +832,7 @@
   "OSS_RETURN_NOT_OVER": "An OSS return can be filed once its quarter has ended.",
   "OSS_RETURN_ALREADY_FILED": "This quarter's OSS return has been filed already.",
   "OSS_INVALID_QUARTER": "An OSS quarter starts on 1 January, April, July or October.",
+  "VAT_CODE_NONE_FOR_SALES_LINE": "An order line charged a VAT rate none of your active sales VAT codes has, so it has no VAT code. Add or activate a VAT code at that rate under Settings → Bookkeeping, then try again.",
   "VAT_CODE_NOT_FOUND": "VAT code not found.",
   "VAT_CODE_REVENUE_ACCOUNT": "Pick one of your revenue accounts for this VAT code.",
   "VAT_CODE_REVENUE_NOT_SALES": "Only a sales VAT code books turnover on a revenue account.",

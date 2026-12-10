@@ -32,6 +32,7 @@ import (
 	shippingDomain "github.com/adirkuhn/commerceos/domain/shipping"
 	taxDomain "github.com/adirkuhn/commerceos/domain/tax"
 	"github.com/adirkuhn/commerceos/domain/vat"
+	apptax "github.com/adirkuhn/commerceos/application/tax"
 )
 
 func strPtr(s string) *string { return &s }
@@ -1611,3 +1612,27 @@ func wooOrigins(externalIDs map[string]string) *stubOriginReader {
 }
 
 func strp(s string) *string { return &s }
+
+// stubVATProblems is application/posting.OrderProblems: the orders listed
+// for a line without a VAT code.
+type stubVATProblems struct{ orders []string }
+
+func (s *stubVATProblems) Record(_ context.Context, orderID, _ string) error {
+	s.orders = append(s.orders, orderID)
+	return nil
+}
+
+// dutchSalesCodes are a Dutch shop's coded sales codes, sales_low the
+// default.
+func dutchSalesCodes() []vat.Code {
+	return []vat.Code{
+		{ID: "sales-high", Key: "sales_high", Kind: vat.Sales, RateBasisPoints: 2100, Boxes: []string{"1a"}, Active: true},
+		{ID: "sales-low", Key: "sales_low", Kind: vat.Sales, RateBasisPoints: 900, Boxes: []string{"1b"}, Active: true, IsDefault: true},
+		{ID: "sales-zero", Key: "sales_zero", Kind: vat.Sales, RateBasisPoints: 0, Boxes: []string{"1e"}, Active: true},
+	}
+}
+
+// noVATCodes is a shop that keeps no VAT codes.
+func noVATCodes() *apptax.SalesLineCodes {
+	return apptax.NewSalesLineCodes(&stubChannelsVATCodes{}, &stubChannelsExternalTaxClassLinkRepo{}, &stubVATProblems{})
+}

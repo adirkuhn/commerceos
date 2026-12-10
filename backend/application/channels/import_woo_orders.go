@@ -113,6 +113,7 @@ type ImportWooOrdersUseCase struct {
 	allocateStock    saleStockAllocator
 	updateOrder      updateSalesOrderUC
 	outbox           eventrecord.Enqueuer
+	vatCodes         lineVATCodes
 }
 
 func NewImportWooOrdersUseCase(
@@ -129,12 +130,13 @@ func NewImportWooOrdersUseCase(
 	allocateStock saleStockAllocator,
 	updateOrder updateSalesOrderUC,
 	outbox eventrecord.Enqueuer,
+	vatCodes lineVATCodes,
 ) *ImportWooOrdersUseCase {
 	return &ImportWooOrdersUseCase{
 		db: db, connRepo: connRepo, wooFactory: wooFactory, encryptionSecret: encryptionSecret,
 		salesOrderRepo: salesOrderRepo, origins: origins, lineItemRepo: lineItemRepo, linkRepo: linkRepo,
 		skuRepo: skuRepo, customerRepo: customerRepo, allocateStock: allocateStock, updateOrder: updateOrder,
-		outbox: outbox,
+		outbox: outbox, vatCodes: vatCodes,
 	}
 }
 

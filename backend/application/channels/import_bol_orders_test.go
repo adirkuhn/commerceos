@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	appchannels "github.com/adirkuhn/commerceos/application/channels"
+	apptax "github.com/adirkuhn/commerceos/application/tax"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
@@ -25,6 +26,8 @@ type bolOrdersHarness struct {
 	skuRepo        *stubChannelsSKURepo
 	stock          *stubSaleStockAllocator
 	updateOrder    *stubUpdateSalesOrderUC
+	vatCodes       *stubChannelsVATCodes
+	vatProblems    *stubVATProblems
 }
 
 func newBolOrdersHarness() *bolOrdersHarness {
@@ -38,6 +41,8 @@ func newBolOrdersHarness() *bolOrdersHarness {
 		skuRepo:        &stubChannelsSKURepo{byBarcode: map[string]pmsDomain.SKU{}},
 		stock:          &stubSaleStockAllocator{},
 		updateOrder:    &stubUpdateSalesOrderUC{},
+		vatCodes:       &stubChannelsVATCodes{},
+		vatProblems:    &stubVATProblems{},
 	}
 }
 
@@ -46,7 +51,7 @@ func (h *bolOrdersHarness) newImportUseCase(t *testing.T, n int) *appchannels.Im
 	h.origins = &stubImportedOrigins{orders: h.salesOrderRepo}
 	return appchannels.NewImportBolOrdersUseCase(
 		newMockGormDB(t, n), h.connRepo, &fakeBolClientFactory{client: h.bolClient}, testEncryptionSecret,
-		h.salesOrderRepo, h.origins, h.lineItemRepo, h.linkRepo, h.skuRepo, h.stock, h.updateOrder, &eventrecordtest.Outbox{},
+		h.salesOrderRepo, h.origins, h.lineItemRepo, h.linkRepo, h.skuRepo, h.stock, h.updateOrder, &eventrecordtest.Outbox{}, apptax.NewSalesLineCodes(h.vatCodes, &stubChannelsExternalTaxClassLinkRepo{}, h.vatProblems),
 	)
 }
 

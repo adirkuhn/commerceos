@@ -50,7 +50,7 @@ func (r *VATCodeRepo) List(ctx context.Context) ([]vat.Code, error) {
 		return nil, err
 	}
 	var rows []vatCodeModel
-	if err := tx.Order("position, name").Find(&rows).Error; err != nil {
+	if err := ownTenant(ctx, tx).Order("position, name").Find(&rows).Error; err != nil {
 		return nil, fmt.Errorf("vatCodeRepo.List: %w", err)
 	}
 	out := make([]vat.Code, 0, len(rows))
@@ -87,6 +87,30 @@ func (r *VATCodeRepo) SetRevenueAccounts(ctx context.Context, accounts map[strin
 		if res.RowsAffected == 0 {
 			return vat.ErrCodeNotFound
 		}
+	}
+	return nil
+}
+
+// SetDefault makes id the shop's one default sales code; "" leaves the
+// shop without one. The old mark goes first: one default per shop is a
+// unique index.
+func (r *VATCodeRepo) SetDefault(ctx context.Context, id string) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	if err := tx.Exec(`UPDATE vat_codes SET is_default = FALSE WHERE is_default`).Error; err != nil {
+		return fmt.Errorf("vatCodeRepo.SetDefault: %w", err)
+	}
+	if id == "" {
+		return nil
+	}
+	res := tx.Exec(`UPDATE vat_codes SET is_default = TRUE WHERE id = ? AND kind = 'sales'`, id)
+	if res.Error != nil {
+		return fmt.Errorf("vatCodeRepo.SetDefault: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return vat.ErrCodeNotFound
 	}
 	return nil
 }

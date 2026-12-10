@@ -15,6 +15,7 @@ import (
 	invDomain "github.com/adirkuhn/commerceos/domain/inventory"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
+	"github.com/adirkuhn/commerceos/domain/vat"
 	"github.com/adirkuhn/commerceos/internal/crypto"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
@@ -61,6 +62,7 @@ type ImportBolOrdersUseCase struct {
 	allocateStock  saleStockAllocator
 	updateOrder    updateSalesOrderUC
 	outbox         eventrecord.Enqueuer
+	vatCodes       lineVATCodes
 }
 
 func NewImportBolOrdersUseCase(
@@ -76,12 +78,13 @@ func NewImportBolOrdersUseCase(
 	allocateStock saleStockAllocator,
 	updateOrder updateSalesOrderUC,
 	outbox eventrecord.Enqueuer,
+	vatCodes lineVATCodes,
 ) *ImportBolOrdersUseCase {
 	return &ImportBolOrdersUseCase{
 		db: db, connRepo: connRepo, bolFactory: bolFactory, encSecret: encryptionSecret,
 		salesOrderRepo: salesOrderRepo, origins: origins, lineItemRepo: lineItemRepo, linkRepo: linkRepo,
 		skuRepo: skuRepo, allocateStock: allocateStock, updateOrder: updateOrder,
-		outbox: outbox,
+		outbox: outbox, vatCodes: vatCodes,
 	}
 }
 
@@ -258,13 +261,17 @@ func (uc *ImportBolOrdersUseCase) createOne(ctx context.Context, in ImportBolOrd
 		if err := uc.origins.Record(ctx, origin); err != nil {
 			return err
 		}
+		// bol.com links no tax classes.
+		vatCodes, err := uc.vatCodes.ForOrder(ctx, "")
+		if err != nil {
+			return err
+		}
 		for _, li := range bo.OrderItems {
 			if li.Quantity <= 0 {
 				skippedLines++
 				continue
 			}
-			var skuID *string
-			var vatCodeID *string
+			var skuID, productCodeID *string
 			if li.EAN != "" {
 				sku, err := uc.findSKUByEAN(ctx, li.EAN)
 				if err != nil && !errors.Is(err, pmsDomain.ErrSKUNotFound) {
@@ -272,7 +279,7 @@ func (uc *ImportBolOrdersUseCase) createOne(ctx context.Context, in ImportBolOrd
 				}
 				if err == nil {
 					skuID = &sku.ID
-					vatCodeID = sku.VATCodeID
+					productCodeID = sku.VATCodeID
 				} else {
 					unlinkedLines++
 				}
@@ -281,6 +288,9 @@ func (uc *ImportBolOrdersUseCase) createOne(ctx context.Context, in ImportBolOrd
 			}
 			quantity := int64(li.Quantity)
 			lineTotal := li.UnitPriceMinorUnits * quantity
+			// bol.com sends prices with VAT, not the VAT itself: the
+			// product's code, else the shop's default.
+			vatCodeID := vatCodes.Pick(vat.SoldLine{Net: lineTotal, Quantity: quantity, ProductCodeID: productCodeID})
 
 			stockStatus := omsDomain.StockStatusDecremented
 			if stockReducing && skuID == nil {
@@ -297,6 +307,9 @@ func (uc *ImportBolOrdersUseCase) createOne(ctx context.Context, in ImportBolOrd
 				return err
 			}
 			createdLineItems = append(createdLineItems, lineItem)
+		}
+		if err := vatCodes.Done(ctx, order.ID); err != nil {
+			return err
 		}
 		if unlinkedLines > 0 {
 			if err := uc.salesOrderRepo.Update(ctx, order.ID, map[string]any{"needs_sku_review": true}); err != nil {

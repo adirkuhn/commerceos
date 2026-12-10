@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
+	apposting "github.com/adirkuhn/commerceos/application/posting"
+	apptax "github.com/adirkuhn/commerceos/application/tax"
 	"log"
 	"net/http"
 
@@ -77,7 +79,8 @@ func Register(rg gin.IRouter, db *gorm.DB) {
 	h := NewHandler(
 		apppms.NewListPOSProductCatalogUseCase(db, listProducts, variantRepo, skuRepo, mediaRepo, barcodeAliasRepo, scaleCodeAliasRepo),
 		appinventory.NewListStockLevelsUseCase(db, movementRepo, batchRepo, settingsRepo),
-		appoms.NewReceivePOSSalesOrderUseCase(db, salesOrderRepo, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), lineItemRepo, linkRepo, paymentRepo, skuRepo, allocateStock, outboxRepo),
+		appoms.NewReceivePOSSalesOrderUseCase(db, salesOrderRepo, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), lineItemRepo, linkRepo, paymentRepo, skuRepo, allocateStock, outboxRepo,
+			apptax.NewSalesLineCodes(repositories.NewVATCodeRepo(db), repositories.NewExternalTaxClassLinkRepo(db), apposting.NewOrderProblems(repositories.NewPostingRepo(db), repositories.NewOutboxRepository(db), nil))),
 		appinventory.NewListWarehousesUseCase(db, warehouseRepo),
 	)
 	genpos.RegisterHandlers(rg, h)

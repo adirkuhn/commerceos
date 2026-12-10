@@ -11,6 +11,7 @@ import (
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	appjournal "github.com/adirkuhn/commerceos/application/journal"
 	apposting "github.com/adirkuhn/commerceos/application/posting"
+	apptax "github.com/adirkuhn/commerceos/application/tax"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 )
 
@@ -35,7 +36,8 @@ func NewPostingService(db *gorm.DB, outbox eventrecord.Enqueuer) *apposting.Serv
 		Documents: repositories.NewIncomingDocumentRepo(db), Bank: bankRepo, Matches: bankRepo, VATCodes: repositories.NewVATCodeRepo(db),
 		Stock: repositories.NewStockBooksRepo(db), Assets: repositories.NewFixedAssetRepo(db), Rates: repositories.NewExchangeRateRepo(db),
 		Outbox: outbox,
-	})
+	}).WithOrderVATCodes(apptax.NewFillOrderVATCodes(repositories.NewVATCodeRepo(db), repositories.NewSalesOrderLineItemRepo(db),
+		repositories.NewSalesOrderOriginRepo(db)))
 }
 
 func toProblem(p apposting.Problem) genjournal.PostingProblem {

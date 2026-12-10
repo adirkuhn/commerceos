@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	appchannels "github.com/adirkuhn/commerceos/application/channels"
+	apptax "github.com/adirkuhn/commerceos/application/tax"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	invDomain "github.com/adirkuhn/commerceos/domain/inventory"
@@ -31,6 +32,9 @@ type ordersHarness struct {
 	customerRepo   *stubOrdersCustomerRepo
 	stock          *stubSaleStockAllocator
 	updateOrder    *stubUpdateSalesOrderUC
+	vatCodes       *stubChannelsVATCodes
+	taxLinks       *stubChannelsExternalTaxClassLinkRepo
+	vatProblems    *stubVATProblems
 }
 
 func newOrdersHarness(orders map[int][]integrationsDomain.WooOrder) *ordersHarness {
@@ -53,6 +57,9 @@ func newOrdersHarness(orders map[int][]integrationsDomain.WooOrder) *ordersHarne
 		customerRepo:   &stubOrdersCustomerRepo{byWooID: map[int64]customersDomain.Customer{}, byEmail: map[string]customersDomain.Customer{}},
 		stock:          &stubSaleStockAllocator{},
 		updateOrder:    &stubUpdateSalesOrderUC{},
+		vatCodes:       &stubChannelsVATCodes{},
+		taxLinks:       &stubChannelsExternalTaxClassLinkRepo{},
+		vatProblems:    &stubVATProblems{},
 	}
 }
 
@@ -62,6 +69,7 @@ func (h *ordersHarness) newImportUseCase(t *testing.T, n int) *appchannels.Impor
 	return appchannels.NewImportWooOrdersUseCase(
 		newMockGormDB(t, n), h.connRepo, h.wooFactory, testEncryptionSecret,
 		h.salesOrderRepo, h.origins, h.lineItemRepo, h.linkRepo, h.skuRepo, h.customerRepo, h.stock, h.updateOrder, &eventrecordtest.Outbox{},
+		apptax.NewSalesLineCodes(h.vatCodes, h.taxLinks, h.vatProblems),
 	)
 }
 
