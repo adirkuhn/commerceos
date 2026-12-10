@@ -20,10 +20,10 @@ import { sourcePath } from '../../journal/posting'
 import { makeAssetPath } from '../../incoming/IncomingDocumentPage'
 
 const accounts: LedgerAccount[] = [
-  { id: 'cost', code: '0200', name: 'Fixed assets', type: 'fixed_assets', taxonomy: '', role: 'fixed_assets' },
-  { id: 'dep', code: '0210', name: 'Accumulated depreciation', type: 'fixed_assets', taxonomy: '', role: 'accumulated_depreciation' },
-  { id: 'exp', code: '4800', name: 'Depreciation', type: 'expenses', taxonomy: '', role: 'depreciation' },
-  { id: 'bank', code: '1100', name: 'Bank', type: 'liquid_assets', taxonomy: '', role: 'bank' },
+  { id: 'cost', code: '0200', name: 'Fixed assets', type: 'fixed_assets', taxonomy: '', role: 'fixed_assets', archived: false },
+  { id: 'dep', code: '0210', name: 'Accumulated depreciation', type: 'fixed_assets', taxonomy: '', role: 'accumulated_depreciation', archived: false },
+  { id: 'exp', code: '4800', name: 'Depreciation', type: 'expenses', taxonomy: '', role: 'depreciation', archived: false },
+  { id: 'bank', code: '1100', name: 'Bank', type: 'liquid_assets', taxonomy: '', role: 'bank', archived: false },
 ]
 
 const van: api.FixedAssetDetail = {

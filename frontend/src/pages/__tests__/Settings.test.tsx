@@ -76,7 +76,7 @@ vi.mock('../../settings/api', () => ({
   revokeApiKey: vi.fn(),
 }))
 
-vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn(), listTaxCountries: vi.fn(), importVatCodes: vi.fn() }))
+vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn(), listTaxCountries: vi.fn(), importVatCodes: vi.fn(), listLedgerAccounts: vi.fn(() => Promise.resolve([])), setVatCodeRevenueAccount: vi.fn() }))
 vi.mock('../../tax/api', () => ({
   listExternalTaxClassLinks: vi.fn(),
   upsertExternalTaxClassLink: vi.fn(),

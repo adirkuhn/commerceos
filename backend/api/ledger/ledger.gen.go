@@ -8,6 +8,7 @@ import (
 	"compress/flate"
 	"encoding/base64"
 	"fmt"
+	"net/http"
 	"net/url"
 	"path"
 	"strings"
@@ -15,44 +16,106 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/gin-gonic/gin"
+	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for ChartResetBlocker.
+const (
+	AccountsInUse ChartResetBlocker = "accounts_in_use"
+	Imported      ChartResetBlocker = "imported"
+	OwnEntries    ChartResetBlocker = "own_entries"
+	VatFiled      ChartResetBlocker = "vat_filed"
+	YearClosed    ChartResetBlocker = "year_closed"
+)
+
+// Valid indicates whether the value is a known member of the ChartResetBlocker enum.
+func (e ChartResetBlocker) Valid() bool {
+	switch e {
+	case AccountsInUse:
+		return true
+	case Imported:
+		return true
+	case OwnEntries:
+		return true
+	case VatFiled:
+		return true
+	case YearClosed:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for LedgerAccountRole.
 const (
-	Bank       LedgerAccountRole = "bank"
-	Cash       LedgerAccountRole = "cash"
-	Creditors  LedgerAccountRole = "creditors"
-	Debtors    LedgerAccountRole = "debtors"
-	Empty      LedgerAccountRole = ""
-	InputVat   LedgerAccountRole = "input_vat"
-	Result     LedgerAccountRole = "result"
-	Sales      LedgerAccountRole = "sales"
-	Suspense   LedgerAccountRole = "suspense"
-	VatPayable LedgerAccountRole = "vat_payable"
+	LedgerAccountRoleAccumulatedDepreciation LedgerAccountRole = "accumulated_depreciation"
+	LedgerAccountRoleBank                    LedgerAccountRole = "bank"
+	LedgerAccountRoleCash                    LedgerAccountRole = "cash"
+	LedgerAccountRoleCostOfSales             LedgerAccountRole = "cost_of_sales"
+	LedgerAccountRoleCreditors               LedgerAccountRole = "creditors"
+	LedgerAccountRoleDebtors                 LedgerAccountRole = "debtors"
+	LedgerAccountRoleDepreciation            LedgerAccountRole = "depreciation"
+	LedgerAccountRoleDisposalResult          LedgerAccountRole = "disposal_result"
+	LedgerAccountRoleEmpty                   LedgerAccountRole = ""
+	LedgerAccountRoleExchangeResult          LedgerAccountRole = "exchange_result"
+	LedgerAccountRoleFixedAssets             LedgerAccountRole = "fixed_assets"
+	LedgerAccountRoleGoodsReceived           LedgerAccountRole = "goods_received"
+	LedgerAccountRoleInputVat                LedgerAccountRole = "input_vat"
+	LedgerAccountRolePaymentFees             LedgerAccountRole = "payment_fees"
+	LedgerAccountRolePriceDifferences        LedgerAccountRole = "price_differences"
+	LedgerAccountRoleResult                  LedgerAccountRole = "result"
+	LedgerAccountRoleSales                   LedgerAccountRole = "sales"
+	LedgerAccountRoleStock                   LedgerAccountRole = "stock"
+	LedgerAccountRoleStockDifferences        LedgerAccountRole = "stock_differences"
+	LedgerAccountRoleSuspense                LedgerAccountRole = "suspense"
+	LedgerAccountRoleVatPayable              LedgerAccountRole = "vat_payable"
 )
 
 // Valid indicates whether the value is a known member of the LedgerAccountRole enum.
 func (e LedgerAccountRole) Valid() bool {
 	switch e {
-	case Bank:
+	case LedgerAccountRoleAccumulatedDepreciation:
 		return true
-	case Cash:
+	case LedgerAccountRoleBank:
 		return true
-	case Creditors:
+	case LedgerAccountRoleCash:
 		return true
-	case Debtors:
+	case LedgerAccountRoleCostOfSales:
 		return true
-	case Empty:
+	case LedgerAccountRoleCreditors:
 		return true
-	case InputVat:
+	case LedgerAccountRoleDebtors:
 		return true
-	case Result:
+	case LedgerAccountRoleDepreciation:
 		return true
-	case Sales:
+	case LedgerAccountRoleDisposalResult:
 		return true
-	case Suspense:
+	case LedgerAccountRoleEmpty:
 		return true
-	case VatPayable:
+	case LedgerAccountRoleExchangeResult:
+		return true
+	case LedgerAccountRoleFixedAssets:
+		return true
+	case LedgerAccountRoleGoodsReceived:
+		return true
+	case LedgerAccountRoleInputVat:
+		return true
+	case LedgerAccountRolePaymentFees:
+		return true
+	case LedgerAccountRolePriceDifferences:
+		return true
+	case LedgerAccountRoleResult:
+		return true
+	case LedgerAccountRoleSales:
+		return true
+	case LedgerAccountRoleStock:
+		return true
+	case LedgerAccountRoleStockDifferences:
+		return true
+	case LedgerAccountRoleSuspense:
+		return true
+	case LedgerAccountRoleVatPayable:
 		return true
 	default:
 		return false
@@ -61,46 +124,46 @@ func (e LedgerAccountRole) Valid() bool {
 
 // Defines values for LedgerAccountType.
 const (
-	CostOfSales         LedgerAccountType = "cost_of_sales"
-	CurrentAssets       LedgerAccountType = "current_assets"
-	CurrentLiabilities  LedgerAccountType = "current_liabilities"
-	Equity              LedgerAccountType = "equity"
-	Expenses            LedgerAccountType = "expenses"
-	Financial           LedgerAccountType = "financial"
-	FixedAssets         LedgerAccountType = "fixed_assets"
-	LiquidAssets        LedgerAccountType = "liquid_assets"
-	LongTermLiabilities LedgerAccountType = "long_term_liabilities"
-	Provisions          LedgerAccountType = "provisions"
-	Revenue             LedgerAccountType = "revenue"
-	Taxes               LedgerAccountType = "taxes"
+	LedgerAccountTypeCostOfSales         LedgerAccountType = "cost_of_sales"
+	LedgerAccountTypeCurrentAssets       LedgerAccountType = "current_assets"
+	LedgerAccountTypeCurrentLiabilities  LedgerAccountType = "current_liabilities"
+	LedgerAccountTypeEquity              LedgerAccountType = "equity"
+	LedgerAccountTypeExpenses            LedgerAccountType = "expenses"
+	LedgerAccountTypeFinancial           LedgerAccountType = "financial"
+	LedgerAccountTypeFixedAssets         LedgerAccountType = "fixed_assets"
+	LedgerAccountTypeLiquidAssets        LedgerAccountType = "liquid_assets"
+	LedgerAccountTypeLongTermLiabilities LedgerAccountType = "long_term_liabilities"
+	LedgerAccountTypeProvisions          LedgerAccountType = "provisions"
+	LedgerAccountTypeRevenue             LedgerAccountType = "revenue"
+	LedgerAccountTypeTaxes               LedgerAccountType = "taxes"
 )
 
 // Valid indicates whether the value is a known member of the LedgerAccountType enum.
 func (e LedgerAccountType) Valid() bool {
 	switch e {
-	case CostOfSales:
+	case LedgerAccountTypeCostOfSales:
 		return true
-	case CurrentAssets:
+	case LedgerAccountTypeCurrentAssets:
 		return true
-	case CurrentLiabilities:
+	case LedgerAccountTypeCurrentLiabilities:
 		return true
-	case Equity:
+	case LedgerAccountTypeEquity:
 		return true
-	case Expenses:
+	case LedgerAccountTypeExpenses:
 		return true
-	case Financial:
+	case LedgerAccountTypeFinancial:
 		return true
-	case FixedAssets:
+	case LedgerAccountTypeFixedAssets:
 		return true
-	case LiquidAssets:
+	case LedgerAccountTypeLiquidAssets:
 		return true
-	case LongTermLiabilities:
+	case LedgerAccountTypeLongTermLiabilities:
 		return true
-	case Provisions:
+	case LedgerAccountTypeProvisions:
 		return true
-	case Revenue:
+	case LedgerAccountTypeRevenue:
 		return true
-	case Taxes:
+	case LedgerAccountTypeTaxes:
 		return true
 	default:
 		return false
@@ -122,6 +185,9 @@ type ChartHeading struct {
 	Name     string         `json:"name"`
 	Sections []ChartSection `json:"sections"`
 }
+
+// ChartResetBlocker imported: an import brought the books in; own_entries: entries made by hand, opening balances or year closing; vat_filed: a VAT return was filed; year_closed: a financial year is closed; accounts_in_use: documents, bank rules, suppliers or assets use the accounts.
+type ChartResetBlocker string
 
 // ChartResponse defines model for ChartResponse.
 type ChartResponse struct {
@@ -155,6 +221,12 @@ type ChartSection struct {
 
 // ChartSetup defines model for ChartSetup.
 type ChartSetup struct {
+	// Confirmed Bookkeeping started; false while the chart is held and nothing is posted.
+	Confirmed bool `json:"confirmed"`
+
+	// ResetBlockedBy Why the chart cannot be reset; empty when it can.
+	ResetBlockedBy []ChartResetBlocker `json:"reset_blocked_by"`
+
 	// Scheme The scheme id
 	Scheme  string    `json:"scheme"`
 	SetUpAt time.Time `json:"set_up_at"`
@@ -171,6 +243,9 @@ type ErrorResponse struct {
 
 // LedgerAccount defines model for LedgerAccount.
 type LedgerAccount struct {
+	// Archived Kept for history and reports
+	Archived bool `json:"archived"`
+
 	// Code The account number.
 	Code string `json:"code"`
 	Id   string `json:"id"`
@@ -182,6 +257,9 @@ type LedgerAccount struct {
 	// Taxonomy The account's code in the scheme; empty without one.
 	Taxonomy string            `json:"taxonomy"`
 	Type     LedgerAccountType `json:"type"`
+
+	// Usage Only with ?usage=true.
+	Usage *LedgerAccountUsage `json:"usage,omitempty"`
 }
 
 // LedgerAccountRole Set on the accounts the books rely on.
@@ -193,8 +271,37 @@ type LedgerAccountListResponse struct {
 	Error interface{}      `json:"error,omitempty"`
 }
 
+// LedgerAccountPatch defines model for LedgerAccountPatch.
+type LedgerAccountPatch struct {
+	Code *string            `json:"code,omitempty"`
+	Name *string            `json:"name,omitempty"`
+	Type *LedgerAccountType `json:"type,omitempty"`
+}
+
+// LedgerAccountResponse defines model for LedgerAccountResponse.
+type LedgerAccountResponse struct {
+	Data  *LedgerAccount `json:"data,omitempty"`
+	Error interface{}    `json:"error,omitempty"`
+}
+
 // LedgerAccountType defines model for LedgerAccountType.
 type LedgerAccountType string
+
+// LedgerAccountUsage Only with ?usage=true.
+type LedgerAccountUsage struct {
+	// Booked The account has journal entries
+	Booked bool `json:"booked"`
+
+	// Used Anything refers to it
+	Used bool `json:"used"`
+}
+
+// NewLedgerAccount defines model for NewLedgerAccount.
+type NewLedgerAccount struct {
+	Code string            `json:"code"`
+	Name string            `json:"name"`
+	Type LedgerAccountType `json:"type"`
+}
 
 // SetUpChartRequest defines model for SetUpChartRequest.
 type SetUpChartRequest struct {
@@ -205,8 +312,20 @@ type SetUpChartRequest struct {
 	Sections []string `json:"sections"`
 }
 
+// ListLedgerAccountsParams defines parameters for ListLedgerAccounts.
+type ListLedgerAccountsParams struct {
+	// Usage Also say per account what refers to it (for editing the chart).
+	Usage *bool `form:"usage,omitempty" json:"usage,omitempty"`
+}
+
 // SetUpChartJSONRequestBody defines body for SetUpChart for application/json ContentType.
 type SetUpChartJSONRequestBody = SetUpChartRequest
+
+// CreateLedgerAccountJSONRequestBody defines body for CreateLedgerAccount for application/json ContentType.
+type CreateLedgerAccountJSONRequestBody = NewLedgerAccount
+
+// UpdateLedgerAccountJSONRequestBody defines body for UpdateLedgerAccount for application/json ContentType.
+type UpdateLedgerAccountJSONRequestBody = LedgerAccountPatch
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -216,9 +335,30 @@ type ServerInterface interface {
 	// SetUpChart Set up the chart of accounts, once
 	// (POST /chart)
 	SetUpChart(c *gin.Context)
-	// ListLedgerAccounts The shop's ledger accounts, in order
+	// ConfirmChart Start bookkeeping on the chart
+	// (POST /chart/confirm)
+	ConfirmChart(c *gin.Context)
+	// ResetChart Remove the chart to set it up again
+	// (POST /chart/reset)
+	ResetChart(c *gin.Context)
+	// ListLedgerAccounts The shop's ledger accounts, in order, archived ones included
 	// (GET /ledger-accounts)
-	ListLedgerAccounts(c *gin.Context)
+	ListLedgerAccounts(c *gin.Context, params ListLedgerAccountsParams)
+	// CreateLedgerAccount Add an account of the shop's own (owner/admin)
+	// (POST /ledger-accounts)
+	CreateLedgerAccount(c *gin.Context)
+	// DeleteLedgerAccount Delete an account nothing refers to (owner/admin)
+	// (DELETE /ledger-accounts/{id})
+	DeleteLedgerAccount(c *gin.Context, id openapi_types.UUID)
+	// UpdateLedgerAccount Change an account's number, name or type (owner/admin)
+	// (PATCH /ledger-accounts/{id})
+	UpdateLedgerAccount(c *gin.Context, id openapi_types.UUID)
+	// ArchiveLedgerAccount Archive an account (owner/admin)
+	// (POST /ledger-accounts/{id}/archive)
+	ArchiveLedgerAccount(c *gin.Context, id openapi_types.UUID)
+	// RestoreLedgerAccount Take an account out of the archive (owner/admin)
+	// (POST /ledger-accounts/{id}/restore)
+	RestoreLedgerAccount(c *gin.Context, id openapi_types.UUID)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -256,8 +396,8 @@ func (siw *ServerInterfaceWrapper) SetUpChart(c *gin.Context) {
 	siw.Handler.SetUpChart(c)
 }
 
-// ListLedgerAccounts operation middleware
-func (siw *ServerInterfaceWrapper) ListLedgerAccounts(c *gin.Context) {
+// ConfirmChart operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmChart(c *gin.Context) {
 
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
@@ -266,7 +406,160 @@ func (siw *ServerInterfaceWrapper) ListLedgerAccounts(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.ListLedgerAccounts(c)
+	siw.Handler.ConfirmChart(c)
+}
+
+// ResetChart operation middleware
+func (siw *ServerInterfaceWrapper) ResetChart(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ResetChart(c)
+}
+
+// ListLedgerAccounts operation middleware
+func (siw *ServerInterfaceWrapper) ListLedgerAccounts(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListLedgerAccountsParams
+
+	// ------------- Optional query parameter "usage" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "usage", c.Request.URL.Query(), &params.Usage, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter usage: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListLedgerAccounts(c, params)
+}
+
+// CreateLedgerAccount operation middleware
+func (siw *ServerInterfaceWrapper) CreateLedgerAccount(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CreateLedgerAccount(c)
+}
+
+// DeleteLedgerAccount operation middleware
+func (siw *ServerInterfaceWrapper) DeleteLedgerAccount(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeleteLedgerAccount(c, id)
+}
+
+// UpdateLedgerAccount operation middleware
+func (siw *ServerInterfaceWrapper) UpdateLedgerAccount(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.UpdateLedgerAccount(c, id)
+}
+
+// ArchiveLedgerAccount operation middleware
+func (siw *ServerInterfaceWrapper) ArchiveLedgerAccount(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ArchiveLedgerAccount(c, id)
+}
+
+// RestoreLedgerAccount operation middleware
+func (siw *ServerInterfaceWrapper) RestoreLedgerAccount(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.RestoreLedgerAccount(c, id)
 }
 
 // GinServerOptions provides options for the Gin server.
@@ -298,7 +591,14 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 
 	router.GET(options.BaseURL+"/chart", wrapper.GetChart)
 	router.POST(options.BaseURL+"/chart", wrapper.SetUpChart)
+	router.POST(options.BaseURL+"/chart/confirm", wrapper.ConfirmChart)
+	router.POST(options.BaseURL+"/chart/reset", wrapper.ResetChart)
 	router.GET(options.BaseURL+"/ledger-accounts", wrapper.ListLedgerAccounts)
+	router.POST(options.BaseURL+"/ledger-accounts", wrapper.CreateLedgerAccount)
+	router.DELETE(options.BaseURL+"/ledger-accounts/:id", wrapper.DeleteLedgerAccount)
+	router.PATCH(options.BaseURL+"/ledger-accounts/:id", wrapper.UpdateLedgerAccount)
+	router.POST(options.BaseURL+"/ledger-accounts/:id/archive", wrapper.ArchiveLedgerAccount)
+	router.POST(options.BaseURL+"/ledger-accounts/:id/restore", wrapper.RestoreLedgerAccount)
 }
 
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
@@ -306,30 +606,55 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"vFhtb9s2EP4rB27AWkC105cv8z65qfuypkkROwuGNhBo8WyxkUiVL1mNwv99OFK2JUtOHaDbJ8s0j7yX",
-	"53nu5O8s02WlFSpn2eg7s1mOJQ+Ppzk3jh4qoys0TuJuR3wUaDMjKye1YiM2yxGs40pwIyAjYwsLbcDR",
-	"eq6r3yxk2itnVgOWMOmwDIf8anDBRuyX4c6RYe3FMLgwDReydcLcqkI2YtwYvqLvFp2v6AxeFBcLNvp0",
-	"zGnBZn2T7HmvfFGAV04WweHgP0gLFh34ijymHXxeIBs543G9TpjBr14aFGz0qfYl2abnZuuunn/BzJG/",
-	"wYG3yIVUy25iMy2QPmsz6wxtWydM8bL/B4sZeR+sH5DPaNVN6F5EwZ/69sZdBwO7RFtpZbEbmeCOH+Ua",
-	"nYXGaEO7u/nuv7fGR+fWPCb6gdnZlKcHblI8sDzamwy7RLnO0WCkRXCdYFb5eSFtjoKQ1jnpDo0Ntp1b",
-	"9momxa5iG6OtI8kuJQeLuAFHJ5s8C+Tt4f10w/nNlhhaPAi4ELYRk1QOl2jovg3ee1Qk2gbBEAhSNZKV",
-	"AA6WA7h+ieI9V73ZOlwQv1yidSh6rpXZLQqYr0DggvvCNU6ea10gVz8gyDZBzXvuyXMtXX3ieiArNVio",
-	"xFhWbhXUlSuIX4JiDdiIaJP0aYVLfZXyoOgLbUp6ImbiEydDAPcjq/aseVBfcBNi74+VYI/bDdYfqYkl",
-	"WsuX2M+IPa/6lOMMxRLNONbs8L3dKtRlBuXLOZpe/D1UJ4wuei6bogMdkd8i1lzrWwsGixXogH9UvqQK",
-	"MWppc6cNQTAzKGT9fMddWvFVyHfCpKq8S++4Ywmbc3VLm7nNqbK8QNpv0PrCBRzbCqmONz1ROv5NK12u",
-	"7k1TL4X/qBH7j3S59hQl9uYxLtyv2a06zsigVxLbVA0HNyKoS3DzI5ycSXtElzuq17Tx19NsHtIGu0kY",
-	"fd/CYiG/oUi5tRi0KfPGoHK7hUJ+9bKxgVLnKCeV0XfShp6fsEKrZerQlGkh+VwWMkS9O669avAOlceQ",
-	"eOtSvUg32MJvAVH0uJCKq0zyIpaiNTPtQDBFd1XV88VXj9YdL5rjnWQmoA18Zp9Zr2Ym949W+7yMjY0g",
-	"ZUEvWsAuvXUwRzisz43J9wDgD4xjDQE+OImRjVQL3ZMLUUr1RKtiBY/+vJ49HsB4O5SHUVcvtjKT1EMv",
-	"aJUhLIwuge9N9vDI+iwHHiXplXdZDpdvpo8pzSHcAZwjivjz602hodTCF9TCC4vw4uQFfLh4dXU2SS9e",
-	"vx58pknFSUdIZ6e6LNFkeDGF0417440Kjj++a4w3I/Z0cELZ0xUqXkk2Ys8HJ4PnhGDu8pDpYbZ5l1li",
-	"+CD4cErNO8FG7A26OH4G7Qv0DmbPTk5iM1AOY5fgVVXILFgOv9g4J0VKHzVcbsUjVKpdIX0bSm59WXKz",
-	"imOiy9H0vY4kwJWIwNt74XKalowLZaOsVDpSpn3ZqUHuCL5q19EqNEA6CI/qNpLAtosk8Nd4RodXfJVA",
-	"aCG0kgB1kASogSQQOJ5AbB/bV78VcpMEvzTV0bvHUBXetr3fdji9AORZDlmuLarNJDjYMDlQWNo9VoVO",
-	"AgHcdGoIYgdmEn2x7UAR8wVXS8+XGFHXRsNOcVhkIFr3UovVT4NCV9LWbbLXM9EeFp/+NAcON7UeXGYB",
-	"KoKw9OLk95/mQ3tQ7Ln39O34cpaOzy4n41d/p9PJLL36GJx49uz/duLq/P35xfV5Oj19O/kwIY3bW5+c",
-	"zt5dnO/xdxpFdEfflsSStgaDYRGq8aT5gtWrUlSoVuXsf6lXD8JIR7tmDaqFgxqRSwXaCHoHDDZoSMnD",
-	"nzfeFGzEhrySw7unbH2z/jcAAP//",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

@@ -266,10 +266,13 @@ func (s *Service) record(ctx context.Context, t posting.SourceType, id, code str
 	})
 }
 
-// accounts returns the role accounts; ok is false without a chart.
+// accounts returns the role accounts; ok is false without a chart, or
+// while the shop has not started bookkeeping on it (Setup.Held): nothing
+// is posted or marked checked then, so the catch-up after it starts
+// posts everything.
 func (s *Service) accounts(ctx context.Context) (posting.Accounts, bool, error) {
 	setup, err := s.d.Setups.Get(ctx)
-	if err != nil || setup == nil {
+	if err != nil || setup == nil || setup.Held {
 		return posting.Accounts{}, false, err
 	}
 	chart, err := s.d.Chart.List(ctx)
@@ -277,7 +280,32 @@ func (s *Service) accounts(ctx context.Context) (posting.Accounts, bool, error) 
 		return posting.Accounts{}, false, err
 	}
 	acc, err := posting.AccountsFrom(chart)
-	return acc, err == nil, err
+	if err != nil {
+		return acc, false, err
+	}
+	if acc.Revenue, err = s.revenueAccounts(ctx); err != nil {
+		return posting.Accounts{}, false, err
+	}
+	return acc, true, nil
+}
+
+// revenueAccounts are the revenue accounts of the sales codes that have
+// one, by code id.
+func (s *Service) revenueAccounts(ctx context.Context) (map[string]string, error) {
+	out := map[string]string{}
+	if s.d.VATCodes == nil {
+		return out, nil
+	}
+	codes, err := s.d.VATCodes.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range codes {
+		if c.RevenueAccountID != nil {
+			out[c.ID] = *c.RevenueAccountID
+		}
+	}
+	return out, nil
 }
 
 func (s *Service) sync(ctx context.Context, acc posting.Accounts, t posting.SourceType, id string) error {

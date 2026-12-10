@@ -68,6 +68,7 @@ func TestJournalPostingConsumer_postsWhatEachEventTouched(t *testing.T) {
 		{events.BankPaymentBatchMatched.Subject, map[string]any{"transaction_id": "tx-3"}, []string{"bank_transaction:tx-3"}, nil},
 		{events.BankStatementImported.Subject, nil, nil, []string{"bank_transaction:changed"}},
 		{events.ChartSetUp.Subject, nil, nil, []string{"all"}},
+		{events.ChartConfirmed.Subject, nil, nil, []string{"all"}},
 		{events.IncomingDocumentDeliverySet.Subject, map[string]any{"repost_document_ids": []any{"doc-1", "doc-2"}},
 			[]string{"incoming_document:doc-1", "incoming_document:doc-2"}, nil},
 		{events.IncomingDocumentDeliverySet.Subject, map[string]any{"delivery_id": "d-1"}, nil, nil},

@@ -17,6 +17,11 @@ var (
 	ErrUnsupportedCountry = errs.New("VAT_CODE_UNSUPPORTED_COUNTRY", "VAT codes for this country are not available yet")
 	// ErrCodeNotFound: no such (OSS) code.
 	ErrCodeNotFound = errs.New("VAT_CODE_NOT_FOUND", "VAT code not found")
+	// ErrRevenueNotSales: only a sales code books turnover.
+	ErrRevenueNotSales = errs.New("VAT_CODE_REVENUE_NOT_SALES", "only a sales VAT code has a revenue account")
+	// ErrRevenueAccount: the account picked is not a revenue account of
+	// the shop's chart.
+	ErrRevenueAccount = errs.New("VAT_CODE_REVENUE_ACCOUNT", "a VAT code's revenue account is one of the shop's revenue accounts")
 )
 
 // Kind is the documents a code is for.
@@ -50,6 +55,26 @@ type Code struct {
 	// Country is set on an OSS code: the EU country whose VAT it charges
 	// a consumer there (one-stop shop). Empty for the shop's own codes.
 	Country string
+	// RevenueAccountID is the ledger account a sales line at this code
+	// books its turnover on when the line has no category of its own; nil
+	// books it on the sales account.
+	RevenueAccountID *string
+}
+
+// TurnoverBox is the box of the VAT return a sales code's turnover is
+// reported in: its first box, or 3c for an OSS code (a distance sale to a
+// consumer elsewhere in the EU). "" for any other code.
+func (c Code) TurnoverBox() string {
+	if c.Kind != Sales {
+		return ""
+	}
+	if c.Country != "" {
+		return "3c"
+	}
+	if len(c.Boxes) > 0 {
+		return c.Boxes[0]
+	}
+	return ""
 }
 
 // Validate checks what every code must satisfy.
@@ -62,6 +87,22 @@ func (c Code) Validate() error {
 	}
 	if c.RateBasisPoints < 0 || c.RateBasisPoints > 10000 {
 		return ErrInvalidRate
+	}
+	return nil
+}
+
+// CheckRevenueAccount says whether code can book its turnover on
+// accountID (nil: on the sales account); revenue are the ids of the
+// chart's revenue accounts.
+func CheckRevenueAccount(code Code, accountID *string, revenue map[string]bool) error {
+	if accountID == nil {
+		return nil
+	}
+	if code.Kind != Sales {
+		return ErrRevenueNotSales
+	}
+	if !revenue[*accountID] {
+		return ErrRevenueAccount
 	}
 	return nil
 }

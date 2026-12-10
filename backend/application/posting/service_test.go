@@ -22,6 +22,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/periods"
 	"github.com/adirkuhn/commerceos/domain/posting"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
+	"github.com/adirkuhn/commerceos/domain/vat"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
@@ -257,8 +258,13 @@ type fixture struct {
 	docs   *docs
 	stock  *stockFake
 	rates  *ratesFake
+	vat    *vatCodesFake
 	outbox *eventrecordtest.Outbox
 }
+
+type vatCodesFake struct{ codes []vat.Code }
+
+func (v *vatCodesFake) List(context.Context) ([]vat.Code, error) { return v.codes, nil }
 
 func setUp(t *testing.T) *fixture {
 	t.Helper()
@@ -278,12 +284,13 @@ func setUp(t *testing.T) *fixture {
 			pays: map[string][]banking.LinkedPayment{}, allocs: map[string][]banking.Allocation{}},
 		stock:  &stockFake{moves: map[string][]posting.Movement{}},
 		rates:  &ratesFake{},
+		vat:    &vatCodesFake{codes: []vat.Code{{ID: "high", Kind: vat.Sales, RateBasisPoints: 2100, Boxes: []string{"1a"}}}},
 		outbox: &eventrecordtest.Outbox{},
 	}
 	f.svc = postingapp.NewService(postingapp.Deps{
 		DB: mockDB(t), Poster: b, Entries: b, Index: f.index, Chart: f.chart, Setups: f.chart, Settings: shop{},
-		Invoices: f.docs, Documents: docReader{f.docs}, Bank: f.docs, Matches: f.docs, Stock: f.stock, Rates: f.rates, Outbox: f.outbox,
-		Now: func() time.Time { return now },
+		Invoices: f.docs, Documents: docReader{f.docs}, Bank: f.docs, Matches: f.docs, Stock: f.stock, Rates: f.rates, VATCodes: f.vat,
+		Outbox: f.outbox, Now: func() time.Time { return now },
 	})
 	return f
 }
@@ -316,6 +323,24 @@ func TestSync_postsAnIssuedInvoiceOnceAndAgainWhenItChanges(t *testing.T) {
 	assert.Equal(t, int64(24200), f.books.entries[2].Total())
 }
 
+func TestSync_invoiceOnSalesIsReversedAndPostedAgainOnItsCodesRevenueAccount(t *testing.T) {
+	f := setUp(t)
+	f.docs.invoices["inv-1"] = issued("inv-1", 10000)
+	require.NoError(t, f.svc.Sync(shopCtx(), posting.SalesInvoice, "inv-1"))
+	require.Len(t, f.books.entries, 1)
+	assert.Equal(t, "id-sales", f.books.entries[0].Lines[1].AccountID)
+
+	f.chart.accounts = append(f.chart.accounts, ledger.Account{ID: "omzet-1a", Code: "8002010", Type: ledger.Revenue})
+	f.vat.codes[0].RevenueAccountID = ptr("omzet-1a")
+	require.NoError(t, f.svc.Sync(shopCtx(), posting.SalesInvoice, "inv-1"))
+
+	require.Len(t, f.books.entries, 3, "reversed, then posted again")
+	assert.Equal(t, "id-sales", f.books.entries[0].Lines[1].AccountID, "the posted entry is not edited")
+	assert.Equal(t, journal.KindReversal, f.books.entries[1].Kind)
+	assert.Equal(t, "omzet-1a", f.books.entries[2].Lines[1].AccountID)
+	assert.Equal(t, int64(-10000), f.books.entries[2].Lines[1].AmountMinor)
+}
+
 func TestSync_changeInALockedPeriodIsCorrectedInTheFirstOpenOne(t *testing.T) {
 	f := setUp(t)
 	f.docs.invoices["inv-1"] = issued("inv-1", 10000)
@@ -340,6 +365,21 @@ func TestSync_withoutAChartNothingPosts(t *testing.T) {
 	f.docs.invoices["inv-1"] = issued("inv-1", 10000)
 	require.NoError(t, f.svc.Sync(shopCtx(), posting.SalesInvoice, "inv-1"))
 	assert.Empty(t, f.books.entries)
+}
+
+// A chart the shop has not started bookkeeping on posts nothing, and
+// leaves the document unchecked for the catch-up after it starts.
+func TestSync_heldChartPostsNothingUntilStarted(t *testing.T) {
+	f := setUp(t)
+	f.chart.setup.Held = true
+	f.docs.invoices["inv-1"] = issued("inv-1", 10000)
+	require.NoError(t, f.svc.Sync(shopCtx(), posting.SalesInvoice, "inv-1"))
+	assert.Empty(t, f.books.entries)
+	assert.Empty(t, f.index.checked, "not marked checked: the catch-up after starting posts it")
+
+	f.chart.setup.Held = false
+	require.NoError(t, f.svc.Sync(shopCtx(), posting.SalesInvoice, "inv-1"))
+	assert.Len(t, f.books.entries, 1)
 }
 
 func TestSync_reopenedDocumentIsReversed(t *testing.T) {

@@ -9,7 +9,11 @@ const auth = vi.hoisted(() => ({ role: 'customer_owner' }))
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({ token: 'tok', user: { role: auth.role } }),
 }))
-vi.mock('../../bookkeeping/api', () => ({ listLedgerAccounts: vi.fn() }))
+vi.mock('../../bookkeeping/api', () => ({
+  listLedgerAccounts: vi.fn(),
+  getChart: vi.fn(async () => ({ setup: { scheme: '', set_up_at: '2026-01-01T00:00:00Z', confirmed: true, reset_blocked_by: [] }, schemes: [] })),
+  confirmChart: vi.fn(),
+}))
 vi.mock('../../settings/api', () => ({ getTenantSettings: vi.fn() }))
 vi.mock('../../journal/api', () => ({
   listEntries: vi.fn(), getEntry: vi.fn(), createEntry: vi.fn(), reverseEntry: vi.fn(),

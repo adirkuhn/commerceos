@@ -24,7 +24,9 @@ type vatCodeModel struct {
 	Position        int
 	IsDefault       bool
 	Country         *string
-	CreatedAt       time.Time
+	// RevenueAccountID is written by SetRevenueAccounts only.
+	RevenueAccountID *string `gorm:"->"`
+	CreatedAt        time.Time
 }
 
 func (vatCodeModel) TableName() string { return "vat_codes" }
@@ -56,10 +58,37 @@ func (r *VATCodeRepo) List(ctx context.Context) ([]vat.Code, error) {
 		out = append(out, vat.Code{
 			ID: m.ID, TenantID: m.TenantID, Key: m.Key, Name: m.Name, Kind: vat.Kind(m.Kind),
 			RateBasisPoints: m.RateBasisPoints, Boxes: m.Boxes.V, Active: m.Active, Position: m.Position, IsDefault: m.IsDefault,
-			Country: derefString(m.Country),
+			Country: derefString(m.Country), RevenueAccountID: m.RevenueAccountID,
 		})
 	}
 	return out, nil
+}
+
+// SetRevenueAccounts gives codes their revenue account (account id by
+// code id; "" takes it away). A sales code only, and an account of the
+// shop's chart: the foreign key refuses any other.
+func (r *VATCodeRepo) SetRevenueAccounts(ctx context.Context, accounts map[string]string) error {
+	if len(accounts) == 0 {
+		return nil
+	}
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	for codeID, accountID := range accounts {
+		var value any
+		if accountID != "" {
+			value = accountID
+		}
+		res := tx.Exec(`UPDATE vat_codes SET revenue_account_id = ? WHERE id = ? AND kind = 'sales'`, value, codeID)
+		if res.Error != nil {
+			return fmt.Errorf("vatCodeRepo.SetRevenueAccounts: %w", res.Error)
+		}
+		if res.RowsAffected == 0 {
+			return vat.ErrCodeNotFound
+		}
+	}
+	return nil
 }
 
 // CreateAll inserts the codes and fills in their ids.

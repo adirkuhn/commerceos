@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -91,8 +92,58 @@ func TestGetChart_SetUp(t *testing.T) {
 	w := serveLedger(h, http.MethodGet, "/api/v1/chart", nil)
 
 	require.Equal(t, http.StatusOK, w.Code)
-	assert.Contains(t, w.Body.String(), `"setup":{"scheme":"","set_up_at":"2026-11-26T10:00:00Z"}`)
+	assert.Contains(t, w.Body.String(), `"setup":{"confirmed":true,"reset_blocked_by":[],"scheme":"","set_up_at":"2026-11-26T10:00:00Z"}`)
 	assert.Contains(t, w.Body.String(), `"schemes":[]`)
+}
+
+func TestGetChart_HeldAndWhatBlocksAReset(t *testing.T) {
+	setup := &ledger.Setup{SetUpAt: time.Now(), Held: true}
+	h := bookkeepinghandler.NewLedgerHandler(stubGetChart{out: appbookkeeping.Chart{Setup: setup,
+		ResetBlockers: []ledger.ResetBlocker{ledger.BlockOwnEntries, ledger.BlockVATFiled}}}, &stubSetUpChart{}, stubListAccounts{})
+
+	w := serveLedger(h, http.MethodGet, "/api/v1/chart", nil)
+
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), `"confirmed":false`)
+	assert.Contains(t, w.Body.String(), `"reset_blocked_by":["own_entries","vat_filed"]`)
+}
+
+type stubChartAction struct {
+	err   error
+	calls int
+}
+
+func (s *stubChartAction) Execute(context.Context) error {
+	s.calls++
+	return s.err
+}
+
+func TestConfirmAndResetChart(t *testing.T) {
+	cases := []struct {
+		path string
+		err  error
+		want int
+		code string
+	}{
+		{"/api/v1/chart/confirm", nil, http.StatusNoContent, ""},
+		{"/api/v1/chart/confirm", ledger.ErrChartConfirmed, http.StatusConflict, "CHART_ALREADY_CONFIRMED"},
+		{"/api/v1/chart/confirm", ledger.ErrNotSetUp, http.StatusConflict, "CHART_NOT_SET_UP"},
+		{"/api/v1/chart/reset", nil, http.StatusNoContent, ""},
+		{"/api/v1/chart/reset", fmt.Errorf("%w: own_entries", ledger.ErrResetBlocked), http.StatusConflict, "CHART_RESET_BLOCKED"},
+	}
+	for _, c := range cases {
+		action := &stubChartAction{err: c.err}
+		h := bookkeepinghandler.NewLedgerHandler(stubGetChart{}, &stubSetUpChart{}, stubListAccounts{}).WithReview(action, action)
+		w := serveLedger(h, http.MethodPost, c.path, nil)
+		assert.Equal(t, c.want, w.Code, c.path)
+		assert.Equal(t, 1, action.calls)
+		if c.code != "" {
+			assert.Contains(t, w.Body.String(), c.code)
+		}
+		if c.err != nil && errors.Is(c.err, ledger.ErrResetBlocked) {
+			assert.Contains(t, w.Body.String(), "own_entries", "the reasons reach the client")
+		}
+	}
 }
 
 func TestSetUpChart_PassesTheChoiceAndReturnsTheAccounts(t *testing.T) {

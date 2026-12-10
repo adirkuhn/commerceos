@@ -100,6 +100,34 @@ func TestForInvoice_netPerCategoryAndVATPerCode(t *testing.T) {
 	}
 }
 
+func TestForInvoice_linesWithoutCategoryBookOnTheirVATCodesRevenueAccount(t *testing.T) {
+	mapped := acc
+	mapped.Revenue = map[string]string{"high": "omzet-1a", "low": "omzet-1b", "zero": "omzet-1e"}
+	p, err := posting.ForInvoice(posting.Invoice{
+		Number: "2026-0002", IssueDate: day, Currency: "EUR",
+		Lines: []posting.DocLine{
+			{Amount: 2000, RateBasisPoints: 900, VATCodeID: ptr("low")},
+			{Amount: 10000, RateBasisPoints: 2100, VATCodeID: ptr("high")},
+			{Amount: 500, RateBasisPoints: 0, VATCodeID: ptr("zero")},
+			{Amount: 5000, RateBasisPoints: 2100, VATCodeID: ptr("high"), LedgerAccountID: ptr("services")},
+			{Amount: 300, RateBasisPoints: 0, VATCodeID: ptr("exempt")},
+			{Amount: 100, RateBasisPoints: 0},
+		},
+	}, "EUR", mapped)
+	require.NoError(t, err)
+	assert.Equal(t, []got{
+		{"deb", 17900 + 180 + 3150, "", ""},
+		{"omzet-1b", -2000, "low", ""},
+		{"omzet-1a", -10000, "high", ""},
+		{"omzet-1e", -500, "zero", ""},
+		{"services", -5000, "high", ""},
+		{"sales", -300, "exempt", ""},
+		{"sales", -100, "", ""},
+		{"vat-out", -180, "low", ""},
+		{"vat-out", -3150, "high", ""},
+	}, flat(p), "the category wins; a code without a revenue account, or no code, books on sales")
+}
+
 func TestForInvoice_pricesIncludingVATAddUpLikeTheInvoice(t *testing.T) {
 	// 3 x 9.99 and 1 x 0.01, VAT included at 21%: the invoice rounds VAT
 	// once on 30.98, 5.38; the parts share it and still add up.

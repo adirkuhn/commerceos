@@ -7,7 +7,7 @@ import { apiErrorText } from '../api/apiErrorText'
 import { Money } from '../format/amountVisibility'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { listLedgerAccounts } from '../bookkeeping/api'
-import type { LedgerAccount } from '../bookkeeping/types'
+import { offered, type LedgerAccount } from '../bookkeeping/types'
 import { listInvoices } from '../invoices/api'
 import { listIncoming } from '../incoming/api'
 import { parseMinor } from '../invoices/numbers'
@@ -105,7 +105,7 @@ export function MatchPanel({ token, transactionId, accounts, onClose, onNext, on
   const categories = useMemo(() => {
     const types = incoming ? IN_TYPES : OUT_TYPES
     const used = new Set((sugg?.categories ?? []).map(c => c.ledger_account_id))
-    const list = ledger.filter(l => types.has(l.type) && l.type !== 'liquid_assets')
+    const list = offered(ledger).filter(l => types.has(l.type) && l.type !== 'liquid_assets')
     return [...list.filter(l => used.has(l.id)), ...list.filter(l => !used.has(l.id))]
   }, [ledger, incoming, sugg])
   const usedBefore = new Set((sugg?.categories ?? []).map(c => c.ledger_account_id))

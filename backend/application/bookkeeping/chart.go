@@ -22,6 +22,9 @@ type Chart struct {
 	// Schemes are the standard charts for the shop's country; an empty
 	// chart is always possible too.
 	Schemes []*chartscheme.Scheme
+	// ResetBlockers say why the chart cannot be reset; none when it can
+	// (or is not set up).
+	ResetBlockers []ledger.ResetBlocker
 }
 
 // GetChartUseCase tells whether the chart is set up and what to start from.
@@ -30,6 +33,13 @@ type GetChartUseCase struct {
 	setups   ledger.SetupRepository
 	settings settingsDomain.Repository
 	profiles settingsDomain.CompanyProfileRepository
+	reset    ChartResetStore
+}
+
+// WithReset has the chart tell what blocks resetting it.
+func (uc *GetChartUseCase) WithReset(s ChartResetStore) *GetChartUseCase {
+	uc.reset = s
+	return uc
 }
 
 func NewGetChartUseCase(db *gorm.DB, setups ledger.SetupRepository, settings settingsDomain.Repository, profiles settingsDomain.CompanyProfileRepository) *GetChartUseCase {
@@ -52,6 +62,13 @@ func (uc *GetChartUseCase) Execute(ctx context.Context) (Chart, error) {
 			return err
 		}
 		out = Chart{Setup: setup, Schemes: chartscheme.ForCountry(country)}
+		if setup != nil && uc.reset != nil {
+			state, err := uc.reset.ChartState(ctx)
+			if err != nil {
+				return err
+			}
+			out.ResetBlockers = state.Blockers()
+		}
 		return nil
 	})
 	if err != nil {
@@ -69,6 +86,14 @@ type SetUpChartUseCase struct {
 	setups   ledger.SetupRepository
 	settings settingsDomain.Repository
 	outbox   eventrecord.Enqueuer
+	revenue  *RevenueLinker
+}
+
+// WithRevenue links the shop's sales codes to the new chart's turnover
+// accounts.
+func (uc *SetUpChartUseCase) WithRevenue(l *RevenueLinker) *SetUpChartUseCase {
+	uc.revenue = l
+	return uc
 }
 
 func NewSetUpChartUseCase(db *gorm.DB, accounts ledger.Repository, setups ledger.SetupRepository, settings settingsDomain.Repository, outbox eventrecord.Enqueuer) *SetUpChartUseCase {
@@ -100,7 +125,12 @@ func (uc *SetUpChartUseCase) Execute(ctx context.Context, scheme string, section
 		if err := uc.accounts.CreateAll(ctx, plan); err != nil {
 			return err
 		}
-		if err := uc.setups.Save(ctx, ledger.Setup{TenantID: tenantID, Scheme: scheme, SetUpAt: time.Now().UTC()}); err != nil {
+		// Held: the shop checks the accounts the uses got before anything
+		// is posted on them (ConfirmChartUseCase).
+		if err := uc.setups.Save(ctx, ledger.Setup{TenantID: tenantID, Scheme: scheme, SetUpAt: time.Now().UTC(), Held: true}); err != nil {
+			return err
+		}
+		if err := uc.revenue.Link(ctx); err != nil {
 			return err
 		}
 		out = plan

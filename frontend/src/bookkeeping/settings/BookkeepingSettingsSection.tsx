@@ -10,6 +10,7 @@ import { VAT_FREQUENCIES, type LedgerRoleStatus, type Periods, type VATFrequency
 import { getOss, setOssRegistration } from '../../journal/vat/api'
 import type { Oss } from '../../journal/vat/types'
 import { listLedgerAccounts } from '../api'
+import { ChartHeldBanner } from '../ChartHeldBanner'
 import { StockBooksSection } from '../StockBooksSection'
 import type { LedgerAccount } from '../types'
 import { LedgerRolesPanel } from './LedgerRolesPanel'
@@ -71,6 +72,7 @@ export function BookkeepingSettingsSection() {
       )}
       {accounts && accounts.length > 0 && (
         <>
+          <ChartHeldBanner hideLink />
           {periods && <YearAndVat token={tok} periods={periods} oss={oss} canEdit={canEdit} onPeriods={setPeriods} onOss={setOss} />}
           <LedgerRolesPanel token={tok} accounts={accounts} roles={roles} canEdit={canEdit} onChanged={() => { reloadChart().catch(() => { /* the list shown stays */ }) }} />
           <StockBooksSection token={tok} accounts={accounts} canEdit={canEdit}

@@ -294,6 +294,27 @@ func (r *BankingRepo) LinkLedger(ctx context.Context, a *banking.Account) error 
 	return nil
 }
 
+// LinkUnlinked books every financial account that has no ledger account
+// yet on one (see LinkLedger): those made before the chart was set up,
+// or kept through a chart reset.
+func (r *BankingRepo) LinkUnlinked(ctx context.Context) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	var rows []financialAccountModel
+	if err := tx.Where("ledger_account_id IS NULL").Order("created_at, id").Find(&rows).Error; err != nil {
+		return fmt.Errorf("bankingRepo.LinkUnlinked: %w", err)
+	}
+	for _, m := range rows {
+		a := &banking.Account{ID: m.ID, TenantID: m.TenantID, Name: m.Name, Kind: banking.Kind(m.Kind)}
+		if err := r.LinkLedger(ctx, a); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (r *BankingRepo) newLedgerAccount(tx *gorm.DB, a *banking.Account) (string, error) {
 	var codes []string
 	if err := tx.Raw(`SELECT code FROM ledger_accounts`).Scan(&codes).Error; err != nil {

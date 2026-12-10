@@ -17,7 +17,7 @@ import { useConfirm } from '../components/common/useConfirm'
 import { apiErrorText } from '../api/apiErrorText'
 import { EntityHoverCard } from '../entities/EntityHoverCard'
 import { listLedgerAccounts } from '../bookkeeping/api'
-import type { LedgerAccount } from '../bookkeeping/types'
+import { offered, type LedgerAccount } from '../bookkeeping/types'
 import { useModules } from '../modules/ModulesProvider'
 
 // The accounts a supplier's documents may be booked to by default.
@@ -370,7 +370,7 @@ function SupplierEditPage({ supplier, onCreate, onUpdate, onClose }: SupplierEdi
                     <select id="supplier-default-category" value={defaultCategory} onChange={e => setDefaultCategory(e.target.value)}
                       className={inputClass} title={t('defaultCategoryHint')}>
                       <option value="">{t('noDefaultCategory')}</option>
-                      {costAccounts.map(a => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+                      {offered(costAccounts, defaultCategory).map(a => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
                     </select>
                   </div>
                 )}

@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-409 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+416 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -109,6 +109,8 @@ Payload (`events.EntityAction`):
 | Subject | Kind | Description | Payload |
 |---|---|---|---|
 | `bookkeeping.auditfile.exported` | action | A shop downloaded a financial year as an XAF audit file; entity_id is the financial year (data: start_date, end_date, entries). | envelope |
+| `bookkeeping.chart.confirmed` | action | A shop checked which account each use books to and started bookkeeping on its chart: posting begins; entity_id is the tenant. | envelope |
+| `bookkeeping.chart.reset` | action | A shop reset its chart of accounts to set it up again; the accounts and the entries posted from documents were removed; entity_id is the tenant (data: accounts, entries removed). | envelope |
 | `bookkeeping.chart.set_up` | action | A shop set up its chart of accounts; entity_id is the tenant (data: scheme, empty for none; sections chosen; accounts created). | envelope |
 | `bookkeeping.financial_year.closed` | action | A shop closed a financial year: its result moved to the result account and nothing can be posted in it any more; entity_id is the year (data: start_date, end_date, result_minor_units; closing_entry_id when anything moved). | envelope |
 | `bookkeeping.financial_year.reopened` | action | A shop's owner reopened its last closed financial year and its closing entry was reversed; entity_id is the year (data: start_date, end_date, reversed_entries). | envelope |
@@ -121,6 +123,11 @@ Payload (`events.EntityAction`):
 | `bookkeeping.fixed_asset_accounts.set_up` | action | The shop's fixed asset ledger accounts were set up; entity_id is the tenant (data: assigned, created). | envelope |
 | `bookkeeping.journal_entry.posted` | action | A journal entry was posted; entity_id is the entry (data: kind, entry_date, lines, total_minor_units; source_type when posted from a document). | envelope |
 | `bookkeeping.journal_entry.reversed` | action | A journal entry was cancelled by a reversal; entity_id is the reversed entry (data: reversal_id, entry_date, kind of the reversed entry). | envelope |
+| `bookkeeping.ledger_account.archived` | action | A shop archived a used ledger account: kept for its history and reports, no longer offered for new bookings; entity_id is the account. | envelope |
+| `bookkeeping.ledger_account.created` | action | A shop added a ledger account of its own to its chart; entity_id is the account (data: code, type). | envelope |
+| `bookkeeping.ledger_account.deleted` | action | A shop deleted a ledger account nothing referred to; entity_id is the account (data: code, type). | envelope |
+| `bookkeeping.ledger_account.restored` | action | A shop took a ledger account out of the archive; entity_id is the account. | envelope |
+| `bookkeeping.ledger_account.updated` | action | A shop changed a ledger account's number, name or type (the type only while it has no entries); entity_id is the account (data: fields changed). | envelope |
 | `bookkeeping.ledger_role.assigned` | action | A shop gave one of the uses the books rely on (debtors, VAT to pay, stock, ...) to another ledger account; entity_id is the account (data: role, previous_account_id when it moved). | envelope |
 | `bookkeeping.oss.settings_changed` | action | A shop turned its one-stop-shop registration on or off, or changed an EU country's VAT rate; entity_id is the tenant (data: registered; or country, rate_basis_points). | envelope |
 | `bookkeeping.oss_return.filed` | action | A shop marked a quarter's OSS return filed; entity_id is the tenant (data: start_date, end_date, countries, vat_minor_units). | envelope |

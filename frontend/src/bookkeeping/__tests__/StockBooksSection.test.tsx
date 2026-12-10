@@ -14,8 +14,8 @@ import * as api from '../stockBooksApi'
 import { StockBooksSection } from '../StockBooksSection'
 
 const accounts: LedgerAccount[] = [
-  { id: 'eq', code: '0500', name: 'Capital', type: 'equity', taxonomy: '', role: '' },
-  { id: 'cogs', code: '7000', name: 'Cost of goods', type: 'cost_of_sales', taxonomy: '', role: '' },
+  { id: 'eq', code: '0500', name: 'Capital', type: 'equity', taxonomy: '', role: '', archived: false },
+  { id: 'cogs', code: '7000', name: 'Cost of goods', type: 'cost_of_sales', taxonomy: '', role: '', archived: false },
 ]
 
 const off = { ledger: true, enabled: false, from: null, accounts: api.STOCK_ROLES.map(role => ({ role })) }

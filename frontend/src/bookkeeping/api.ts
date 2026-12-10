@@ -1,6 +1,6 @@
 import { codedRequest } from '../settings/codedRequest'
 import { appEnv } from '../config/appEnv'
-import type { Chart, LedgerAccount, LineUsage, TaxCountry, VatCode } from './types'
+import type { Chart, LedgerAccount, LedgerAccountType, LineUsage, TaxCountry, VatCode } from './types'
 
 const base = () => appEnv().VITE_API_BASE_URL
 
@@ -26,6 +26,14 @@ export function listTaxCountries(token: string): Promise<TaxCountry[]> {
   return codedRequest<TaxCountry[]>('GET', `${base()}/tax-countries`, token)
 }
 
+// PUT /vat-codes/{id}/revenue-account (owner/admin): the revenue account a
+// sales code books its turnover on; null books it on the sales account.
+// The code's invoices are posted again in the background.
+export function setVatCodeRevenueAccount(token: string, id: string, revenueAccountId: string | null): Promise<VatCode> {
+  return codedRequest<VatCode>('PUT', `${base()}/vat-codes/${encodeURIComponent(id)}/revenue-account`, token,
+    { revenue_account_id: revenueAccountId })
+}
+
 // POST /vat-codes/import: adds the country's VAT codes the shop lacks and
 // makes it the shop's tax country; returns all codes. 422
 // VAT_CODE_UNSUPPORTED_COUNTRY.
@@ -44,7 +52,55 @@ export function setUpChart(token: string, scheme: string, sections: string[]): P
   return codedRequest<LedgerAccount[]>('POST', `${base()}/chart`, token, { scheme, sections })
 }
 
-// GET /ledger-accounts (needs Financial).
-export function listLedgerAccounts(token: string): Promise<LedgerAccount[]> {
-  return codedRequest<LedgerAccount[]>('GET', `${base()}/ledger-accounts`, token)
+// GET /ledger-accounts (needs Financial): archived accounts included;
+// with usage, what refers to each account too.
+export function listLedgerAccounts(token: string, opts: { usage?: boolean } = {}): Promise<LedgerAccount[]> {
+  return codedRequest<LedgerAccount[]>('GET', `${base()}/ledger-accounts${opts.usage ? '?usage=true' : ''}`, token)
+}
+
+export interface LedgerAccountInput {
+  code: string
+  name: string
+  type: LedgerAccountType
+}
+
+// POST /ledger-accounts (owner/admin). 409 LEDGER_ACCOUNT_CODE_TAKEN;
+// 422 LEDGER_ACCOUNT_CODE_REQUIRED / _NAME_REQUIRED / _TYPE_INVALID.
+export function createLedgerAccount(token: string, input: LedgerAccountInput): Promise<LedgerAccount> {
+  return codedRequest<LedgerAccount>('POST', `${base()}/ledger-accounts`, token, input)
+}
+
+// PATCH /ledger-accounts/{id} (owner/admin): the type only while the
+// account has no entries (409 LEDGER_ACCOUNT_TYPE_BOOKED).
+export function updateLedgerAccount(token: string, id: string, patch: Partial<LedgerAccountInput>): Promise<LedgerAccount> {
+  return codedRequest<LedgerAccount>('PATCH', `${base()}/ledger-accounts/${id}`, token, patch)
+}
+
+// POST /ledger-accounts/{id}/archive (owner/admin). 409
+// LEDGER_ACCOUNT_HAS_ROLE.
+export function archiveLedgerAccount(token: string, id: string): Promise<LedgerAccount> {
+  return codedRequest<LedgerAccount>('POST', `${base()}/ledger-accounts/${id}/archive`, token)
+}
+
+// POST /ledger-accounts/{id}/restore (owner/admin).
+export function restoreLedgerAccount(token: string, id: string): Promise<LedgerAccount> {
+  return codedRequest<LedgerAccount>('POST', `${base()}/ledger-accounts/${id}/restore`, token)
+}
+
+// POST /chart/confirm (owner/admin): start bookkeeping on a held chart;
+// everything waiting is posted. 409 CHART_ALREADY_CONFIRMED.
+export function confirmChart(token: string): Promise<void> {
+  return codedRequest<void>('POST', `${base()}/chart/confirm`, token)
+}
+
+// POST /chart/reset (owner/admin): remove the chart to set it up again.
+// 409 CHART_RESET_BLOCKED while anything but posting used it.
+export function resetChart(token: string): Promise<void> {
+  return codedRequest<void>('POST', `${base()}/chart/reset`, token)
+}
+
+// DELETE /ledger-accounts/{id} (owner/admin): only an account nothing
+// refers to. 409 LEDGER_ACCOUNT_IN_USE / LEDGER_ACCOUNT_HAS_ROLE.
+export function deleteLedgerAccount(token: string, id: string): Promise<void> {
+  return codedRequest<void>('DELETE', `${base()}/ledger-accounts/${id}`, token)
 }

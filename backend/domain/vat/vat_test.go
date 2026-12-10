@@ -119,3 +119,20 @@ func TestNewSalesCode_Refused(t *testing.T) {
 	_, err = vat.NewSalesCode("t", "x", 10001, nil)
 	assert.ErrorIs(t, err, vat.ErrInvalidRate)
 }
+
+func TestTurnoverBox(t *testing.T) {
+	assert.Equal(t, "1b", vat.Code{Kind: vat.Sales, Boxes: []string{"1b"}}.TurnoverBox())
+	assert.Equal(t, "3c", vat.Code{Kind: vat.Sales, Country: "DE", Boxes: []string{}}.TurnoverBox(), "an OSS code is a distance sale")
+	assert.Equal(t, "", vat.Code{Kind: vat.Sales}.TurnoverBox(), "a code of the shop's own reports to no box")
+	assert.Equal(t, "", vat.Code{Kind: vat.Purchase, Boxes: []string{"5b"}}.TurnoverBox(), "only sales codes have turnover")
+}
+
+func TestCheckRevenueAccount(t *testing.T) {
+	sales := vat.Code{Kind: vat.Sales}
+	revenue := map[string]bool{"omzet": true}
+	id := func(s string) *string { return &s }
+	assert.NoError(t, vat.CheckRevenueAccount(sales, id("omzet"), revenue))
+	assert.NoError(t, vat.CheckRevenueAccount(sales, nil, revenue), "no account books on sales")
+	assert.ErrorIs(t, vat.CheckRevenueAccount(sales, id("rent"), revenue), vat.ErrRevenueAccount)
+	assert.ErrorIs(t, vat.CheckRevenueAccount(vat.Code{Kind: vat.Purchase}, id("omzet"), revenue), vat.ErrRevenueNotSales)
+}

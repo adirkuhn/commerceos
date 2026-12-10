@@ -100,7 +100,13 @@ type Account struct {
 	// Role is set on the accounts the books rely on.
 	Role     Role
 	Position int
+	// ArchivedAt is set once the account is archived: kept for its
+	// history and reports, no longer offered for new bookings.
+	ArchivedAt *time.Time
 }
+
+// Archived reports whether the account is archived.
+func (a Account) Archived() bool { return a.ArchivedAt != nil }
 
 // Setup records how a shop's chart was started.
 type Setup struct {
@@ -108,6 +114,10 @@ type Setup struct {
 	// Scheme is the chart scheme id, or "" for an empty chart.
 	Scheme  string
 	SetUpAt time.Time
+	// Held: nothing is posted yet, until the shop has checked which
+	// account each use books to and started bookkeeping. A chart the
+	// shop sets up itself starts held; older and imported ones do not.
+	Held bool
 }
 
 // Repository stores a shop's accounts, scoped to the tenant in ctx by RLS.

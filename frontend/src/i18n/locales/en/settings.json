@@ -543,7 +543,12 @@
     "default": "Default",
     "pricesIncludeTax": "Product prices include VAT",
     "pricesIncludeTaxHelp": "How you type product prices; each quote, order and invoice can still choose for itself.",
-    "pricesFailed": "Could not save the setting"
+    "pricesFailed": "Could not save the setting",
+    "revenueAccount": "Revenue account",
+    "revenueAccountFor": "Revenue account for {{name}}",
+    "salesAccount": "Sales account",
+    "revenueHelp": "A sales line without a category of its own books its turnover on its VAT code’s revenue account. Changing one posts the invoices at that code again: their entries are reversed and booked on the new account.",
+    "revenueFailed": "Could not save the revenue account"
   },
   "chart": {
     "title": "Chart of accounts",
@@ -562,7 +567,7 @@
     "setUp": "Set up chart of accounts",
     "settingUp": "Setting up…",
     "setUpFailed": "Could not set up the chart of accounts",
-    "once": "You set it up once.",
+    "once": "You can start over later, as long as only automatic postings use it.",
     "code": "Number",
     "name": "Name",
     "usedFor": "Used for",
@@ -602,7 +607,61 @@
       "exchange_result": "Exchange differences",
       "payment_fees": "Payment fees"
     },
-    "bookkeepingLink": "Account uses, stock in the books and the financial year are under Bookkeeping settings."
+    "bookkeepingLink": "Account uses, stock in the books and the financial year are under Bookkeeping settings.",
+    "introEdit": "The ledger accounts your bookkeeping posts to. Change a number or name and it is saved when you leave the field.",
+    "typeLabel": "Type",
+    "actions": "Actions",
+    "codeOf": "Number of {{name}}",
+    "nameOf": "Name of {{name}}",
+    "typeOf": "Type of {{name}}",
+    "typeBooked": "This account has entries, so its type stays. Add a new account and archive this one.",
+    "archived": "Archived",
+    "roleKept": "The books rely on this account",
+    "archive": "Archive",
+    "archiveOf": "Archive {{name}}",
+    "archiveHint": "Used accounts stay in reports but are no longer offered for new bookings.",
+    "restore": "Restore",
+    "restoreOf": "Restore {{name}}",
+    "delete": "Delete",
+    "deleteOf": "Delete {{name}}",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteMessage": "Nothing uses this account yet. Deleting it cannot be undone.",
+    "showArchived_one": "Show {{count}} archived account",
+    "showArchived_other": "Show {{count}} archived accounts",
+    "addTitle": "Add an account",
+    "add": "Add account",
+    "adding": "Adding…",
+    "saveFailed": "Could not save the account",
+    "deleteFailed": "Could not delete the account",
+    "addFailed": "Could not add the account",
+    "held": {
+      "title": "Bookkeeping has not started yet",
+      "body": "Check which account each use books to (Settings → Bookkeeping), then start bookkeeping. Nothing is posted until then; everything waiting is posted when you start.",
+      "start": "Start bookkeeping",
+      "check": "Check account uses",
+      "ownerStarts": "An owner or admin starts it.",
+      "failed": "Could not start bookkeeping"
+    },
+    "reset": {
+      "title": "Start over",
+      "intro": "Remove this chart of accounts and set it up again. The accounts and the entries posted automatically are removed; your invoices, documents and bank transactions stay and are posted again on the new chart.",
+      "open": "Reset chart of accounts…",
+      "blocked": "This chart cannot be reset any more:",
+      "blocker": {
+        "imported": "Your books were brought in by an import.",
+        "own_entries": "There are entries made by hand, opening balances or a year closing.",
+        "vat_filed": "A VAT return was filed.",
+        "year_closed": "A financial year is closed.",
+        "accounts_in_use": "Documents, bank rules, suppliers or assets use its accounts."
+      },
+      "confirmTitle": "Reset the chart of accounts?",
+      "confirmBody": "All ledger accounts and the entries posted automatically are removed. This cannot be undone.",
+      "word": "reset",
+      "typeWord": "Type {{word}} to confirm",
+      "confirm": "Reset chart",
+      "cancel": "Cancel",
+      "failed": "Could not reset the chart of accounts"
+    }
   },
   "tax": {
     "missingVat": "No VAT for {{products}}: these lines are at 0%.",
@@ -722,7 +781,7 @@
     "pickAccount": "Pick an account",
     "pickFor": "Account for {{role}}",
     "use": "Use this account",
-    "inUse": "Has entries, so it stays on this account.",
+    "inUse": "Has entries made by hand or brought in, so it stays on this account.",
     "addAssetAccounts": "Add the fixed asset accounts",
     "stockAccountsHint": "Added when you start keeping stock in the books, below.",
     "role": {
@@ -768,6 +827,7 @@
       "disposal_result": "gain or loss when an asset is sold or scrapped",
       "exchange_result": "gain or loss when another currency is paid at another rate",
       "payment_fees": "fees a payment provider keeps from its payouts"
-    }
+    },
+    "rebooks": "Has automatic entries only: moving it books those documents again on the new account."
   }
 }

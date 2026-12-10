@@ -26,7 +26,7 @@ func (h *Handler) WithRoles(r Roles) *Handler {
 
 func toRole(s appbookkeeping.RoleStatus) genjournal.LedgerRole {
 	out := genjournal.LedgerRole{Role: string(s.Role), Group: genjournal.LedgerRoleGroup(s.Group), ProfitAndLoss: s.Role.ProfitAndLoss(),
-		InUse: s.InUse}
+		InUse: s.InUse, Rebooks: s.Rebooks}
 	if s.Account != nil {
 		out.Account = &genjournal.LedgerRoleAccount{Id: s.Account.ID, Code: s.Account.Code, Name: s.Account.Name}
 	}

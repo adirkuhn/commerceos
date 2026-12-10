@@ -17,7 +17,7 @@ const code = (id: string, name: string, rate: number): VatCode =>
   ({ id, key: '', name, kind: 'sales', rate_basis_points: rate, boxes: [], active: true, position: 0, is_default: false })
 const codes = [code('v21', '21% VAT', 2100), code('v9', '9% VAT', 900), code('v0', '0% VAT', 0)]
 const account = (id: string, code: string, name: string, over: Partial<LedgerAccount> = {}): LedgerAccount =>
-  ({ id, code, name, type: 'revenue', taxonomy: '', role: '', ...over })
+  ({ id, code, name, type: 'revenue', taxonomy: '', role: '', archived: false, ...over })
 const accounts = [account('a-sales', '8000', 'Sales', { role: 'sales' }), account('a-food', '8100', 'Food sales'), account('a-svc', '8200', 'Services')]
 
 beforeEach(() => {
