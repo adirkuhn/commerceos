@@ -272,11 +272,11 @@ func newOrderLineItem(ctx context.Context, skuRepo skuLookupRepo, vatCodes *appt
 		PriceMinorUnits: li.PriceMinorUnits, SubtotalMinorUnits: li.SubtotalMinorUnits,
 		SubtotalTaxMinorUnits: li.SubtotalTaxMinorUnits, TotalMinorUnits: li.TotalMinorUnits,
 		TotalTaxMinorUnits: li.TotalTaxMinorUnits, TotalIncludesTax: li.TotalIncludesTax,
-		LedgerAccountID: li.LedgerAccountID, CreatedAt: now,
+		LedgerAccountID: li.LedgerAccountID, Kind: omsDomain.LineKindProduct, CreatedAt: now,
 	}
 	var productCode *string
 	if li.FreeLine {
-		line.Name, line.FreeLine = strings.TrimSpace(li.Name), true
+		line.Name, line.Kind = strings.TrimSpace(li.Name), omsDomain.LineKindFree
 	} else {
 		skuID := li.SKUID
 		line.SKUID, line.SKUCode = &skuID, li.SKUCode

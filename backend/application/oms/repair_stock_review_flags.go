@@ -111,7 +111,7 @@ func (uc *RepairStockReviewFlagsUseCase) repairOne(ctx context.Context, order om
 	reducesStock := order.Status.ReducesStock()
 
 	for _, li := range lineItems {
-		if li.FreeLine {
+		if !li.IsProduct() {
 			continue // billed only: nothing to match or take from stock
 		}
 		if li.SKUID == nil {

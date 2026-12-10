@@ -343,8 +343,9 @@ func toGenSalesOrderLineItem(li omsDomain.SalesOrderLineItem) genoms.SalesOrderL
 		soldExpiryDate = &openapi_types.Date{Time: *li.SoldExpiryDate}
 	}
 	exclTax, inclTax := li.TotalExclTax(), li.TotalInclTax()
+	free := li.IsFree()
 	return genoms.SalesOrderLineItem{
-		Id: li.ID, SkuId: li.SKUID, FreeLine: &li.FreeLine, VatCodeId: li.VATCodeID, LedgerAccountId: li.LedgerAccountID, Name: &li.Name, SkuCode: &li.SKUCode, Barcode: &li.Barcode, Quantity: li.Quantity,
+		Id: li.ID, SkuId: li.SKUID, FreeLine: &free, VatCodeId: li.VATCodeID, LedgerAccountId: li.LedgerAccountID, Name: &li.Name, SkuCode: &li.SKUCode, Barcode: &li.Barcode, Quantity: li.Quantity,
 		StockStatus:     &stockStatus,
 		PriceMinorUnits: &li.PriceMinorUnits, SubtotalMinorUnits: &li.SubtotalMinorUnits,
 		SubtotalTaxMinorUnits: &li.SubtotalTaxMinorUnits, TotalMinorUnits: &li.TotalMinorUnits,

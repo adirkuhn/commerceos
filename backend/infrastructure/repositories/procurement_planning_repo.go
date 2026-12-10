@@ -103,7 +103,7 @@ func (r *PurchasePlanningRepo) UnitsSoldPerSKUBetween(ctx context.Context, from,
 		SELECT li.sku_id, SUM(`+netLineQuantitySQL+`) AS quantity
 		FROM sales_order_line_items li
 		JOIN sales_orders so ON so.id = li.sales_order_id AND `+lineNotFullyRefundedSQL+`
-		WHERE li.sku_id IS NOT NULL AND so.occurred_at >= ? AND so.occurred_at < ? AND so.status IN ?
+		WHERE li.kind IN ('product', 'free') AND li.sku_id IS NOT NULL AND so.occurred_at >= ? AND so.occurred_at < ? AND so.status IN ?
 		GROUP BY li.sku_id
 	`, from, to, revenueCountingStatuses).Scan(&rows).Error
 	if err != nil {
@@ -131,7 +131,7 @@ func (r *PurchasePlanningRepo) FirstSalePerSKU(ctx context.Context) (map[string]
 		SELECT li.sku_id, MIN(so.occurred_at) AS first_sale_at
 		FROM sales_order_line_items li
 		JOIN sales_orders so ON so.id = li.sales_order_id AND `+lineNotFullyRefundedSQL+`
-		WHERE li.sku_id IS NOT NULL AND so.status IN ?
+		WHERE li.kind IN ('product', 'free') AND li.sku_id IS NOT NULL AND so.status IN ?
 		GROUP BY li.sku_id
 	`, revenueCountingStatuses).Scan(&rows).Error
 	if err != nil {

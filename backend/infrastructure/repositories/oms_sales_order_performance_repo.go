@@ -42,7 +42,7 @@ func (r *SalesOrderRepo) ProductPerformanceBetween(ctx context.Context, from, to
 			MAX(so.occurred_at) AS last_sale_at
 		FROM sales_order_line_items li
 		JOIN sales_orders so ON so.id = li.sales_order_id AND `+lineNotFullyRefundedSQL+`
-		WHERE so.occurred_at >= ? AND so.occurred_at < ? AND so.currency_code = ?
+		WHERE li.kind IN ('product', 'free') AND so.occurred_at >= ? AND so.occurred_at < ? AND so.currency_code = ?
 			AND so.status IN ?
 		GROUP BY li.sku_id, li.sku_code, li.name
 		ORDER BY revenue_minor_units DESC
@@ -151,7 +151,7 @@ func (r *SalesOrderRepo) CategoryPerformanceBetween(ctx context.Context, from, t
 		LEFT JOIN variants v ON v.id = sk.variant_id
 		LEFT JOIN products p ON p.id = v.product_id
 		LEFT JOIN categories c ON c.id = p.category_id
-		WHERE so.occurred_at >= ? AND so.occurred_at < ? AND so.currency_code = ?
+		WHERE li.kind IN ('product', 'free') AND so.occurred_at >= ? AND so.occurred_at < ? AND so.currency_code = ?
 			AND so.status IN ?
 		GROUP BY c.id, c.name
 		ORDER BY revenue_minor_units DESC
@@ -200,7 +200,7 @@ func (r *SalesOrderRepo) ProfitabilityBetween(ctx context.Context, from, to time
 		FROM sales_order_line_items li
 		JOIN sales_orders so ON so.id = li.sales_order_id AND `+lineNotFullyRefundedSQL+`
 		LEFT JOIN skus sk ON sk.id = li.sku_id
-		WHERE so.occurred_at >= ? AND so.occurred_at < ? AND so.currency_code = ?
+		WHERE li.kind IN ('product', 'free') AND so.occurred_at >= ? AND so.occurred_at < ? AND so.currency_code = ?
 			AND so.status IN ?
 	`, from, to, currencyCode, revenueCountingStatuses).Scan(&row).Error
 	if err != nil {
@@ -240,7 +240,7 @@ func (r *SalesOrderRepo) TopProductsSince(ctx context.Context, since time.Time, 
 			SUM(`+netLineRevenueSQL+`) AS revenue_minor_units
 		FROM sales_order_line_items li
 		JOIN sales_orders so ON so.id = li.sales_order_id AND `+lineNotFullyRefundedSQL+`
-		WHERE so.occurred_at >= ? AND so.currency_code = ?
+		WHERE li.kind IN ('product', 'free') AND so.occurred_at >= ? AND so.currency_code = ?
 			AND so.status IN ?
 		GROUP BY li.sku_id, li.sku_code, li.name
 		ORDER BY quantity_sold DESC
@@ -286,7 +286,7 @@ func (r *SalesOrderRepo) ProfitabilityTrendBetween(ctx context.Context, from, to
 		FROM sales_order_line_items li
 		JOIN sales_orders so ON so.id = li.sales_order_id AND `+lineNotFullyRefundedSQL+`
 		LEFT JOIN skus sk ON sk.id = li.sku_id
-		WHERE so.occurred_at >= ? AND so.occurred_at < ? AND so.currency_code = ?
+		WHERE li.kind IN ('product', 'free') AND so.occurred_at >= ? AND so.occurred_at < ? AND so.currency_code = ?
 			AND so.status IN ?
 		GROUP BY period_start
 		ORDER BY period_start ASC

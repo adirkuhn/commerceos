@@ -146,7 +146,7 @@ func (r *ReviewRepo) HasVerifiedPurchase(ctx context.Context, salesChannelID, pr
 			JOIN sales_orders so ON so.id = li.sales_order_id
 			JOIN skus sk ON sk.id = li.sku_id
 			JOIN variants v ON v.id = sk.variant_id
-			WHERE so.sales_channel_id = ?
+			WHERE li.kind IN ('product', 'free') AND so.sales_channel_id = ?
 			  AND so.status = ?
 			  AND LOWER(so.billing_email) = LOWER(?)
 			  AND v.product_id = ?

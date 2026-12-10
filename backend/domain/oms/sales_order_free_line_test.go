@@ -8,11 +8,12 @@ import (
 	"github.com/adirkuhn/commerceos/domain/oms"
 )
 
-func TestStockedLines_leavesOutFreeLines(t *testing.T) {
+func TestStockedLines_leavesOutFreeLinesAndCharges(t *testing.T) {
 	sku := "sku-1"
 	lines := []oms.SalesOrderLineItem{
 		{ID: "a", SKUID: &sku},
-		{ID: "b", Name: "Installation", FreeLine: true},
+		{ID: "b", Name: "Installation", Kind: oms.LineKindFree},
+		{ID: "s", Name: "Shipping", Kind: oms.LineKindShipping},
 		{ID: "c", Name: "Unmatched channel item"},
 	}
 
