@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { OwnDeliverySetting } from '../OwnDeliverySetting'
+import { OwnDeliverySetting as Setting } from '../OwnDeliverySetting'
+import { renderAt } from '../../test/renderAt'
 import type { Category } from '../../pms/types'
 
 vi.unmock('../useDeliverySettings')
@@ -31,7 +32,7 @@ beforeEach(() => {
 
 describe('OwnDeliverySetting', () => {
   it('shows the saved methods and cold-chain categories', async () => {
-    render(<OwnDeliverySetting token="tok" canEdit />)
+    renderAt(<Setting token="tok" canEdit />, '/')
 
     expect(await screen.findByText('Entrega de congelados')).toBeInTheDocument()
     expect(screen.getByText('cb_frozen_delivery')).toBeInTheDocument()
@@ -39,35 +40,30 @@ describe('OwnDeliverySetting', () => {
     expect(screen.getByRole('checkbox', { name: 'Ice cream' })).not.toBeChecked()
   })
 
-  it('adds and removes a method and ticks a category, then saves both lists', async () => {
-    render(<OwnDeliverySetting token="tok" canEdit />)
+  it('lists the methods mapped to own delivery, changed under Shipping', async () => {
+    renderAt(<Setting token="tok" canEdit />, '/')
     await screen.findByText('Entrega de congelados')
 
-    await userEvent.click(screen.getByRole('combobox', { name: 'Add a shipping method' }))
-    await userEvent.click(screen.getByRole('option', { name: 'Own van · own_van' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Remove Entrega de congelados' }))
+    expect(screen.getByRole('link', { name: 'Change in Shipping' })).toHaveAttribute('href', '/shipping')
+    expect(screen.queryByRole('combobox', { name: /shipping method/i })).not.toBeInTheDocument()
+  })
+
+  it('ticks a category and saves it, sending the methods back as read', async () => {
+    renderAt(<Setting token="tok" canEdit />, '/')
+    await screen.findByText('Entrega de congelados')
+
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Bread' }))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(deliveriesApi.updateDeliverySettings).toHaveBeenCalledWith('tok', {
-      own_delivery_methods: ['own_van'], cold_chain_category_ids: ['frozen', 'bread'],
+      own_delivery_methods: ['cb_frozen_delivery'], cold_chain_category_ids: ['frozen', 'bread'],
     }))
     expect(await screen.findByRole('status')).toHaveTextContent('Delivery settings saved.')
   })
 
-  it('offers only the methods not chosen yet', async () => {
-    render(<OwnDeliverySetting token="tok" canEdit />)
-    await screen.findByText('Entrega de congelados')
-
-    await userEvent.click(screen.getByRole('combobox', { name: 'Add a shipping method' }))
-
-    expect(screen.queryByRole('option', { name: /cb_frozen_delivery/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('option', { name: 'Own van · own_van' })).toBeInTheDocument()
-  })
-
   it('is not shown while the shop has the Deliveries module off', async () => {
     vi.mocked(deliveriesApi.getDeliverySettings).mockRejectedValue(new CodedApiError('MODULE_OFF', 'off'))
-    const { container } = render(<OwnDeliverySetting token="tok" canEdit />)
+    const { container } = renderAt(<Setting token="tok" canEdit />, '/')
 
     await waitFor(() => expect(deliveriesApi.getDeliverySettings).toHaveBeenCalled())
     await waitFor(() => expect(container).toBeEmptyDOMElement())
@@ -75,7 +71,7 @@ describe('OwnDeliverySetting', () => {
 
   it('shows why saving failed', async () => {
     vi.mocked(deliveriesApi.updateDeliverySettings).mockRejectedValue(new Error('forbidden'))
-    render(<OwnDeliverySetting token="tok" canEdit />)
+    renderAt(<Setting token="tok" canEdit />, '/')
     await screen.findByText('Entrega de congelados')
 
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -84,11 +80,10 @@ describe('OwnDeliverySetting', () => {
   })
 
   it('is read only for someone who may not change it', async () => {
-    render(<OwnDeliverySetting token="tok" canEdit={false} />)
+    renderAt(<Setting token="tok" canEdit={false} />, '/')
     const method = await screen.findByText('Entrega de congelados')
 
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('combobox', { name: 'Add a shipping method' })).not.toBeInTheDocument()
     expect(within(method.closest('li') as HTMLElement).queryByRole('button')).not.toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Frozen' })).toBeDisabled())
   })

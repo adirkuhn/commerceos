@@ -44,16 +44,15 @@
     "title": "Own delivery",
     "description": "Orders you bring to the customer yourself never get a carrier label. An order with a booked delivery day always counts.",
     "methods": "Shipping methods you deliver yourself",
-    "methodsHint": "The shipping method id from your shop, e.g. cb_frozen_delivery.",
-    "addMethod": "Add a shipping method",
-    "removeMethod": "Remove {{method}}",
+    "methodsHint": "Shipping methods you map to Own delivery under Shipping. Their orders never get a carrier label.",
     "noMethods": "None yet.",
     "coldChain": "Cold-chain categories",
     "coldChainHint": "Items in these categories, and in the categories below them, are marked to pack and load cold.",
     "save": "Save",
     "saved": "Delivery settings saved.",
     "saveFailed": "Couldn't save the delivery settings.",
-    "loadFailed": "Couldn't load the delivery settings."
+    "loadFailed": "Couldn't load the delivery settings.",
+    "methodsLink": "Change in Shipping"
   },
   "couriers": {
     "title": "Couriers",
