@@ -353,3 +353,35 @@ func TestSalesChannelRepo_Integration_StorefrontLocalesRoundTripAndAreChecked(t 
 	})
 	assert.ErrorContains(t, err, "sales_channels_storefront_locales_check")
 }
+
+// Whether a storefront's shipping includes VAT round-trips both ways: false
+// is written as false, not left to the column's default of true.
+func TestSalesChannelRepo_Integration_shippingIncludesVATRoundTrips(t *testing.T) {
+	db := newIntegrationDB(t)
+	_, ctx := newTestTenant()
+	repo := repositories.NewSalesChannelRepo(db)
+
+	var created channelsDomain.SalesChannel
+	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		now := time.Now()
+		created = channelsDomain.SalesChannel{
+			TenantID: tenant.IDFromContext(ctx), Name: "Shop", Type: channelsDomain.ChannelTypeInternal,
+			EnrollmentMode: channelsDomain.EnrollmentModeManual, Active: true, CreatedAt: now, UpdatedAt: now,
+		}
+		return repo.Create(ctx, &created)
+	}))
+	read := func() bool {
+		var found *channelsDomain.SalesChannel
+		require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+			var err error
+			found, err = repo.FindByID(ctx, created.ID)
+			return err
+		}))
+		return found.ShippingIncludesVAT
+	}
+	assert.False(t, read())
+
+	created.ShippingIncludesVAT = true
+	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error { return repo.Update(ctx, &created) }))
+	assert.True(t, read())
+}

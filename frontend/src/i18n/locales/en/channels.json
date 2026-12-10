@@ -74,6 +74,8 @@
     "editTitle": "Edit sales channel",
     "fulfillmentWarehouse": "Fulfillment warehouse",
     "fulfillmentWarehouseHelp": "Required -- every order placed through this channel decrements stock from and ships from this warehouse.",
+    "shippingIncludesVat": "Shipping prices include VAT",
+    "shippingIncludesVatHelp": "On: shoppers pay the shipping price shown, VAT taken out of it. Off: VAT is added on top. Either way shipping follows the VAT of the goods.",
     "internalHelp": "A storefront CommerceOS itself hosts checkout for — no external connection needed.",
     "noPreference": "No preference",
     "paymentDisabled": "Disabled — no payment link sent",

@@ -88,6 +88,8 @@ type salesChannelModel struct {
 	DefaultWarehouseID         *string                    `gorm:"column:default_warehouse_id;type:uuid"`
 	StorefrontMode             string                     `gorm:"column:storefront_mode;not null;default:'headless'"`
 	SignInURL                  *string                    `gorm:"column:sign_in_url"`
+	// No gorm default: false must be written as false.
+	ShippingIncludesVAT bool `gorm:"column:shipping_includes_vat;not null"`
 	StorefrontLocale           string                     `gorm:"column:storefront_locale;not null;default:'en'"`
 	StorefrontLocales          salesChannelLocales        `gorm:"column:storefront_locales;type:jsonb;not null;default:'[]'"`
 	Active                     bool                       `gorm:"not null;default:true"`
@@ -124,6 +126,7 @@ func (r *SalesChannelRepo) Create(ctx context.Context, c *channelsDomain.SalesCh
 		DefaultWarehouseID:         c.DefaultWarehouseID,
 		StorefrontMode:             storefrontModeOrHeadless(c.StorefrontMode),
 		SignInURL:                  c.SignInURL,
+		ShippingIncludesVAT:        c.ShippingIncludesVAT,
 		StorefrontLocale:           storefrontLocaleOrEnglish(c.StorefrontLocale),
 		StorefrontLocales:          salesChannelLocales(c.StorefrontLocales),
 		Active:                     c.Active, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
@@ -181,6 +184,7 @@ func (r *SalesChannelRepo) Update(ctx context.Context, c *channelsDomain.SalesCh
 			"default_warehouse_id":          c.DefaultWarehouseID,
 			"storefront_mode":               storefrontModeOrHeadless(c.StorefrontMode),
 			"sign_in_url":                   c.SignInURL,
+			"shipping_includes_vat":         c.ShippingIncludesVAT,
 			"storefront_locale":             storefrontLocaleOrEnglish(c.StorefrontLocale),
 			"storefront_locales":            salesChannelLocales(c.StorefrontLocales),
 			"active":                        c.Active, "updated_at": c.UpdatedAt,
@@ -212,6 +216,7 @@ func toSalesChannelDomain(m salesChannelModel) *channelsDomain.SalesChannel {
 		DefaultWarehouseID:         m.DefaultWarehouseID,
 		StorefrontMode:             channelsDomain.StorefrontMode(m.StorefrontMode),
 		SignInURL:                  m.SignInURL,
+		ShippingIncludesVAT:        m.ShippingIncludesVAT,
 		StorefrontLocale:           channelsDomain.StorefrontLocale(m.StorefrontLocale),
 		StorefrontLocales:          []channelsDomain.StorefrontLocale(m.StorefrontLocales),
 		Active:                     m.Active, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,

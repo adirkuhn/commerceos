@@ -31,6 +31,7 @@ func salesChannelChanges(before, after channelsDomain.SalesChannel) eventrecord.
 		Set("default_warehouse_id", before.DefaultWarehouseID, after.DefaultWarehouseID).
 		Set("storefront_mode", string(before.StorefrontMode), string(after.StorefrontMode)).
 		Set("sign_in_url", before.SignInURL, after.SignInURL).
+		Set("shipping_includes_vat", before.ShippingIncludesVAT, after.ShippingIncludesVAT).
 		Set("storefront_locale", string(before.StorefrontLocale), string(after.StorefrontLocale)).
 		Set("storefront_locales", before.StorefrontLocales, after.StorefrontLocales).
 		Set("active", before.Active, after.Active).

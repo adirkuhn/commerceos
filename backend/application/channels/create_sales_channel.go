@@ -53,6 +53,9 @@ type CreateSalesChannelInput struct {
 	StorefrontMode channelsDomain.StorefrontMode
 	// SignInURL, nil or blank meaning none -- see channels.ResolveSignInURL.
 	SignInURL *string
+	// ShippingIncludesVAT, nil meaning yes -- see
+	// SalesChannel.ShippingIncludesVAT.
+	ShippingIncludesVAT *bool
 	// StorefrontLocale, "" meaning the company language (settings.TenantSettings.Language).
 	StorefrontLocale channelsDomain.StorefrontLocale
 	// StorefrontLocales, the other languages shoppers can switch to (the
@@ -180,6 +183,7 @@ func (uc *CreateSalesChannelUseCase) Execute(ctx context.Context, in CreateSales
 			DefaultWarehouseID:         in.DefaultWarehouseID,
 			StorefrontMode:             storefrontMode,
 			SignInURL:                  signInURL,
+			ShippingIncludesVAT:        in.ShippingIncludesVAT == nil || *in.ShippingIncludesVAT,
 			StorefrontLocale:           storefrontLocale,
 			StorefrontLocales:          storefrontLocales,
 			Active:                     true, CreatedAt: now, UpdatedAt: now,

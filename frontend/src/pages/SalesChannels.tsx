@@ -110,6 +110,7 @@ export default function SalesChannels() {
         defaultWarehouseId: WAREHOUSE_REQUIRED_TYPES.includes(channelType) ? (form.channelWarehouseId || null) : undefined,
         storefrontMode: channelType === INTERNAL_TYPE ? form.storefrontMode : undefined,
         signInUrl: channelType === INTERNAL_TYPE ? form.signInUrl.trim() : undefined,
+        shippingIncludesVat: channelType === INTERNAL_TYPE ? form.shippingIncludesVat : undefined,
         storefrontLocale: channelType === INTERNAL_TYPE ? form.storefrontLocale || undefined : undefined,
         storefrontLocales: channelType === INTERNAL_TYPE ? form.storefrontLocales : undefined,
       }
@@ -401,6 +402,26 @@ export default function SalesChannels() {
                   value={form.storefrontMode} onChange={storefrontMode => setForm(f => ({ ...f, storefrontMode }))}
                   signInUrl={form.signInUrl} onSignInUrlChange={signInUrl => setForm(f => ({ ...f, signInUrl }))}
                 />
+              )}
+              {(editingChannel ? editingChannel.type : form.channelType) === INTERNAL_TYPE && (
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-2xs text-ink-4 caps-label">{t('form.shippingIncludesVat')}</span>
+                    <label className="relative flex items-center shrink-0 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        role="switch"
+                        aria-label={t('form.shippingIncludesVat')}
+                        checked={form.shippingIncludesVat}
+                        onChange={e => setForm(f => ({ ...f, shippingIncludesVat: e.target.checked }))}
+                        className="sr-only peer"
+                      />
+                      <div className="w-8 h-4 bg-line rounded-full peer peer-checked:bg-accent-solid transition-colors" />
+                      <div className="absolute left-0.5 top-0.5 w-3 h-3 bg-white rounded-full transition-all peer-checked:translate-x-4" />
+                    </label>
+                  </div>
+                  <p className="mt-1.5 text-2xs text-ink-4">{t('form.shippingIncludesVatHelp')}</p>
+                </div>
               )}
               {(editingChannel ? editingChannel.type : form.channelType) === INTERNAL_TYPE && (
                 <StorefrontLanguagesField

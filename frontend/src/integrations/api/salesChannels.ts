@@ -27,6 +27,8 @@ export interface SalesChannelPayload {
   storefrontMode?: StorefrontMode
   // Headless 'internal' channels only; omitted or "" means none.
   signInUrl?: string
+  // 'internal' channels only; omitted means the shipping price includes VAT.
+  shippingIncludesVat?: boolean
   // 'internal' channels only; omitted means English.
   storefrontLocale?: StorefrontLocale
   // Other languages shoppers can switch to; the default is always offered.
@@ -51,6 +53,7 @@ export function createSalesChannel(token: string, payload: SalesChannelPayload):
         default_warehouse_id: payload.defaultWarehouseId || undefined,
         storefront_mode: payload.storefrontMode,
         sign_in_url: payload.signInUrl || undefined,
+        shipping_includes_vat: payload.shippingIncludesVat,
         storefront_locale: payload.storefrontLocale,
         storefront_locales: payload.storefrontLocales,
       }),
@@ -73,6 +76,8 @@ export interface UpdateSalesChannelPayload {
   storefrontMode?: StorefrontMode
   // Omitted keeps the current page; "" clears it.
   signInUrl?: string
+  // Omitted keeps the current setting.
+  shippingIncludesVat?: boolean
   // Omitted keeps the channel's current language.
   storefrontLocale?: StorefrontLocale
   // Omitted keeps the offered languages.
@@ -96,6 +101,7 @@ export function updateSalesChannel(token: string, id: string, payload: UpdateSal
         default_warehouse_id: payload.defaultWarehouseId || undefined,
         storefront_mode: payload.storefrontMode,
         sign_in_url: payload.signInUrl,
+        shipping_includes_vat: payload.shippingIncludesVat,
         storefront_locale: payload.storefrontLocale,
         storefront_locales: payload.storefrontLocales,
       }),

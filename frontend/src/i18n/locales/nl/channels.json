@@ -74,6 +74,8 @@
     "editTitle": "Verkoopkanaal bewerken",
     "fulfillmentWarehouse": "Verzendmagazijn",
     "fulfillmentWarehouseHelp": "Verplicht — elke order via dit kanaal gaat van de voorraad van dit magazijn af en wordt daarvandaan verzonden.",
+    "shippingIncludesVat": "Verzendprijzen inclusief btw",
+    "shippingIncludesVatHelp": "Aan: klanten betalen de getoonde verzendprijs, de btw zit erin. Uit: de btw komt erbij. De verzending volgt altijd de btw van de producten.",
     "internalHelp": "Een winkel waarvan CommerceOS zelf het afrekenen verzorgt — geen externe koppeling nodig.",
     "noPreference": "Geen voorkeur",
     "paymentDisabled": "Uitgeschakeld — er wordt geen betaallink verstuurd",

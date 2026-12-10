@@ -5,7 +5,7 @@ var (
 	SalesChannelCreated = defineAction("channels.sales_channel.created",
 		"A sales channel (web shop, Bol, POS...) was set up. data: name, type, connection_id, enrollment_mode, currency_code.")
 	SalesChannelUpdated = defineAction("channels.sales_channel.updated",
-		"A sales channel's settings changed (changes: name, connection_id, enrollment_mode, enrollment_category_id, enrollment_tag, price_adjustment_basis_points, quantity_breaks, default_warehouse_id, storefront_mode, sign_in_url, storefront_locale, storefront_locales, active, payment_connection_id).")
+		"A sales channel's settings changed (changes: name, connection_id, enrollment_mode, enrollment_category_id, enrollment_tag, price_adjustment_basis_points, quantity_breaks, default_warehouse_id, storefront_mode, sign_in_url, shipping_includes_vat, storefront_locale, storefront_locales, active, payment_connection_id).")
 	SalesChannelDeleted = defineAction("channels.sales_channel.deleted",
 		"A sales channel was deleted. data: name, type.")
 	SalesChannelProductOverrideSet = defineAction("channels.sales_channel_product_override.set",

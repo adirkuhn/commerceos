@@ -44,10 +44,11 @@ func (h *Handler) CreateSalesChannel(c *gin.Context) {
 		EnrollmentTag: tag, PriceAdjustmentBasisPoints: req.PriceAdjustmentBasisPoints,
 		QuantityBreaks: toDomainQuantityBreaks(req.QuantityBreaks),
 		CurrencyCode:   currencyCode, DefaultWarehouseID: req.DefaultWarehouseId,
-		StorefrontMode:    toDomainStorefrontMode(req.StorefrontMode),
-		SignInURL:         req.SignInUrl,
-		StorefrontLocale:  toDomainStorefrontLocale(req.StorefrontLocale),
-		StorefrontLocales: toDomainStorefrontLocales(req.StorefrontLocales),
+		StorefrontMode:      toDomainStorefrontMode(req.StorefrontMode),
+		SignInURL:           req.SignInUrl,
+		ShippingIncludesVAT: req.ShippingIncludesVat,
+		StorefrontLocale:    toDomainStorefrontLocale(req.StorefrontLocale),
+		StorefrontLocales:   toDomainStorefrontLocales(req.StorefrontLocales),
 	})
 	if err := mapError(c, err); err != nil {
 		return
@@ -69,12 +70,13 @@ func (h *Handler) UpdateSalesChannel(c *gin.Context, id genintegrations.Id) {
 		ID: id, Name: req.Name, ConnectionID: req.ConnectionId,
 		EnrollmentMode: channelsDomain.EnrollmentMode(req.EnrollmentMode), EnrollmentCategoryID: req.EnrollmentCategoryId,
 		EnrollmentTag: tag, PriceAdjustmentBasisPoints: req.PriceAdjustmentBasisPoints, Active: req.Active,
-		QuantityBreaks:     toDomainQuantityBreaks(req.QuantityBreaks),
-		DefaultWarehouseID: req.DefaultWarehouseId,
-		StorefrontMode:     toDomainStorefrontMode(req.StorefrontMode),
-		SignInURL:          req.SignInUrl,
-		StorefrontLocale:   toDomainStorefrontLocale(req.StorefrontLocale),
-		StorefrontLocales:  toDomainStorefrontLocalesPtr(req.StorefrontLocales),
+		QuantityBreaks:      toDomainQuantityBreaks(req.QuantityBreaks),
+		DefaultWarehouseID:  req.DefaultWarehouseId,
+		StorefrontMode:      toDomainStorefrontMode(req.StorefrontMode),
+		SignInURL:           req.SignInUrl,
+		ShippingIncludesVAT: req.ShippingIncludesVat,
+		StorefrontLocale:    toDomainStorefrontLocale(req.StorefrontLocale),
+		StorefrontLocales:   toDomainStorefrontLocalesPtr(req.StorefrontLocales),
 	})
 	if err := mapError(c, err); err != nil {
 		return
@@ -156,6 +158,7 @@ func toGenSalesChannel(c channelsDomain.SalesChannel) genintegrations.SalesChann
 		DefaultWarehouseId:         c.DefaultWarehouseID,
 		StorefrontMode:             genintegrations.StorefrontMode(c.StorefrontMode),
 		SignInUrl:                  c.SignInURL,
+		ShippingIncludesVat:        c.ShippingIncludesVAT,
 		StorefrontLocale:           genStorefrontLocale(c.StorefrontLocale),
 		StorefrontLocales:          genStorefrontLocales(c.OfferedStorefrontLocales()),
 		Active:                     c.Active, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
