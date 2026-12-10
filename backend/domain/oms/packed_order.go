@@ -3,6 +3,8 @@ package oms
 import (
 	"context"
 	"time"
+
+	"github.com/adirkuhn/commerceos/domain/errs"
 )
 
 // PackedOrder is an order whose packing was finished: when, and by whom
@@ -18,3 +20,6 @@ type PackedOrder struct {
 type PackedOrderLister interface {
 	ListPacked(ctx context.Context, from, to time.Time, limit, offset int) ([]PackedOrder, int64, error)
 }
+
+// ErrPackedDayInvalid: the Packed tab's day must be a calendar date.
+var ErrPackedDayInvalid = errs.New("PACKED_DAY_INVALID", "day must be a date like 2026-12-10")
