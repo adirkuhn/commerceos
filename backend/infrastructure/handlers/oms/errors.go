@@ -48,7 +48,8 @@ func mapError(c *gin.Context, err error) error {
 		errors.Is(err, omsDomain.ErrPickListOrderIDsRequired), errors.Is(err, omsDomain.ErrPickListTooManyOrders),
 		errors.Is(err, omsDomain.ErrPackScanCodeOrSKURequired), errors.Is(err, omsDomain.ErrPackScanSKUMismatch),
 		errors.Is(err, omsDomain.ErrPackQuantityExceedsOrdered),
-		errors.Is(err, omsDomain.ErrSalesOrderAlreadyPaid), errors.Is(err, omsDomain.ErrSalesOrderNotPayable):
+		errors.Is(err, omsDomain.ErrSalesOrderAlreadyPaid), errors.Is(err, omsDomain.ErrSalesOrderNotPayable),
+		errors.Is(err, omsDomain.ErrQueueViewUnknown):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	case errors.Is(err, omsDomain.ErrPickingSessionLocked), errors.Is(err, omsDomain.ErrPackingSessionLocked),
 		errors.Is(err, omsDomain.ErrOrderPickingInProgress), errors.Is(err, omsDomain.ErrOrderPackingInProgress),

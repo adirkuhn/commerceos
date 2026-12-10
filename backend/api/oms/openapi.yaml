@@ -474,6 +474,13 @@ paths:
         - name: per_page
           in: query
           schema: { type: integer, minimum: 1, maximum: 200, default: 20 }
+        - name: view
+          in: query
+          description: >
+            all (default); regular leaves out frozen orders (any line in a
+            cold-chain category or one below it, see the Deliveries
+            settings); frozen lists only those, by delivery date then slot.
+          schema: { type: string, enum: [all, regular, frozen], default: all }
       responses:
         '200':
           description: ok
@@ -500,6 +507,13 @@ paths:
         - name: per_page
           in: query
           schema: { type: integer, minimum: 1, maximum: 200, default: 20 }
+        - name: view
+          in: query
+          description: >
+            all (default); regular leaves out frozen orders (any line in a
+            cold-chain category or one below it, see the Deliveries
+            settings); frozen lists only those, by delivery date then slot.
+          schema: { type: string, enum: [all, regular, frozen], default: all }
       responses:
         '200':
           description: ok

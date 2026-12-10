@@ -19,7 +19,7 @@ type markOrderPickedUC interface {
 }
 
 type listPackingQueueUC interface {
-	Execute(ctx context.Context, page, perPage int) (*appoms.ListQueueResult, error)
+	Execute(ctx context.Context, page, perPage int, view omsDomain.QueueView) (*appoms.ListQueueResult, error)
 }
 
 // lockActorFrom maps the caller's JWT to who is asking for a session lock:
@@ -38,14 +38,14 @@ func lockActorFrom(claims *middleware.Claims) omsDomain.LockActor {
 }
 
 func (h *Handler) ListPackingQueue(c *gin.Context, params genoms.ListPackingQueueParams) {
-	h.respondWithQueue(c, h.listPackingQueue, params.Page, params.PerPage)
+	h.respondWithQueue(c, h.listPackingQueue, params.Page, params.PerPage, (*string)(params.View))
 }
 
 func (h *Handler) ListPickingQueue(c *gin.Context, params genoms.ListPickingQueueParams) {
-	h.respondWithQueue(c, h.listPickingQueue, params.Page, params.PerPage)
+	h.respondWithQueue(c, h.listPickingQueue, params.Page, params.PerPage, (*string)(params.View))
 }
 
-func (h *Handler) respondWithQueue(c *gin.Context, uc listPackingQueueUC, pageParam, perPageParam *int) {
+func (h *Handler) respondWithQueue(c *gin.Context, uc listPackingQueueUC, pageParam, perPageParam *int, viewParam *string) {
 	page, perPage := 1, 20
 	if pageParam != nil {
 		page = *pageParam
@@ -53,7 +53,15 @@ func (h *Handler) respondWithQueue(c *gin.Context, uc listPackingQueueUC, pagePa
 	if perPageParam != nil {
 		perPage = *perPageParam
 	}
-	result, err := uc.Execute(c.Request.Context(), page, perPage)
+	raw := ""
+	if viewParam != nil {
+		raw = *viewParam
+	}
+	view, err := omsDomain.ParseQueueView(raw)
+	if err := mapError(c, err); err != nil {
+		return
+	}
+	result, err := uc.Execute(c.Request.Context(), page, perPage, view)
 	if err := mapError(c, err); err != nil {
 		return
 	}
