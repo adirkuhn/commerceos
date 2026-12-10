@@ -19,7 +19,7 @@ func TestAddSalesOrderLineItem_createsLineItemAndBumpsOrderTotal(t *testing.T) {
 	lineItemRepo := &stubSalesOrderLineItemRepo{}
 	skuRepo := &stubSKURepo{byID: map[string]*pmsDomain.SKU{"sku-1": {ID: "sku-1", SKUCode: "SKU-1", Barcode: "BC-1"}}}
 	outbox := &eventrecordtest.Outbox{}
-	uc := appoms.NewAddSalesOrderLineItemUseCase(db, salesOrderRepo, lineItemRepo, skuRepo, &stubLinePricer{includesTax: true}, outbox)
+	uc := appoms.NewAddSalesOrderLineItemUseCase(db, salesOrderRepo, lineItemRepo, skuRepo, &stubLinePricer{includesTax: true}, outbox, noVATCodes())
 
 	li, err := uc.Execute(context.Background(), appoms.AddSalesOrderLineItemInput{
 		SalesOrderID: "order-1", SKUID: "sku-1", Name: "Freebie Widget", Quantity: 2, PriceMinorUnits: 500,
@@ -44,7 +44,7 @@ func TestAddSalesOrderLineItem_zeroPriceIsAValidFreebie(t *testing.T) {
 	salesOrderRepo := &stubSalesOrderRepo{findByIDResult: &omsDomain.SalesOrder{ID: "order-1", TotalMinorUnits: 1000}}
 	lineItemRepo := &stubSalesOrderLineItemRepo{}
 	skuRepo := &stubSKURepo{byID: map[string]*pmsDomain.SKU{"sku-1": {ID: "sku-1"}}}
-	uc := appoms.NewAddSalesOrderLineItemUseCase(db, salesOrderRepo, lineItemRepo, skuRepo, &stubLinePricer{includesTax: true}, &eventrecordtest.Outbox{})
+	uc := appoms.NewAddSalesOrderLineItemUseCase(db, salesOrderRepo, lineItemRepo, skuRepo, &stubLinePricer{includesTax: true}, &eventrecordtest.Outbox{}, noVATCodes())
 
 	li, err := uc.Execute(context.Background(), appoms.AddSalesOrderLineItemInput{
 		SalesOrderID: "order-1", SKUID: "sku-1", Name: "Freebie", Quantity: 1, PriceMinorUnits: 0,
@@ -58,7 +58,7 @@ func TestAddSalesOrderLineItem_zeroPriceIsAValidFreebie(t *testing.T) {
 func TestAddSalesOrderLineItem_propagatesOrderNotFound(t *testing.T) {
 	db := newMockGormDB(t)
 	salesOrderRepo := &stubSalesOrderRepo{findByIDErr: omsDomain.ErrSalesOrderNotFound}
-	uc := appoms.NewAddSalesOrderLineItemUseCase(db, salesOrderRepo, &stubSalesOrderLineItemRepo{}, &stubSKURepo{}, &stubLinePricer{includesTax: true}, &eventrecordtest.Outbox{})
+	uc := appoms.NewAddSalesOrderLineItemUseCase(db, salesOrderRepo, &stubSalesOrderLineItemRepo{}, &stubSKURepo{}, &stubLinePricer{includesTax: true}, &eventrecordtest.Outbox{}, noVATCodes())
 
 	_, err := uc.Execute(context.Background(), appoms.AddSalesOrderLineItemInput{SalesOrderID: "missing", SKUID: "sku-1", Quantity: 1, PriceMinorUnits: 0})
 
@@ -69,7 +69,7 @@ func TestAddSalesOrderLineItem_propagatesSKUNotFound(t *testing.T) {
 	db := newMockGormDB(t)
 	salesOrderRepo := &stubSalesOrderRepo{findByIDResult: &omsDomain.SalesOrder{ID: "order-1"}}
 	skuRepo := &stubSKURepo{findErr: pmsDomain.ErrSKUNotFound}
-	uc := appoms.NewAddSalesOrderLineItemUseCase(db, salesOrderRepo, &stubSalesOrderLineItemRepo{}, skuRepo, &stubLinePricer{includesTax: true}, &eventrecordtest.Outbox{})
+	uc := appoms.NewAddSalesOrderLineItemUseCase(db, salesOrderRepo, &stubSalesOrderLineItemRepo{}, skuRepo, &stubLinePricer{includesTax: true}, &eventrecordtest.Outbox{}, noVATCodes())
 
 	_, err := uc.Execute(context.Background(), appoms.AddSalesOrderLineItemInput{SalesOrderID: "order-1", SKUID: "missing", Quantity: 1, PriceMinorUnits: 0})
 
@@ -77,7 +77,7 @@ func TestAddSalesOrderLineItem_propagatesSKUNotFound(t *testing.T) {
 }
 
 func TestAddSalesOrderLineItem_rejectsNonPositiveQuantity(t *testing.T) {
-	uc := appoms.NewAddSalesOrderLineItemUseCase(nil, &stubSalesOrderRepo{}, &stubSalesOrderLineItemRepo{}, &stubSKURepo{}, &stubLinePricer{includesTax: true}, &eventrecordtest.Outbox{})
+	uc := appoms.NewAddSalesOrderLineItemUseCase(nil, &stubSalesOrderRepo{}, &stubSalesOrderLineItemRepo{}, &stubSKURepo{}, &stubLinePricer{includesTax: true}, &eventrecordtest.Outbox{}, noVATCodes())
 
 	_, err := uc.Execute(context.Background(), appoms.AddSalesOrderLineItemInput{SalesOrderID: "order-1", SKUID: "sku-1", Quantity: 0, PriceMinorUnits: 0})
 
@@ -85,7 +85,7 @@ func TestAddSalesOrderLineItem_rejectsNonPositiveQuantity(t *testing.T) {
 }
 
 func TestAddSalesOrderLineItem_rejectsNegativePrice(t *testing.T) {
-	uc := appoms.NewAddSalesOrderLineItemUseCase(nil, &stubSalesOrderRepo{}, &stubSalesOrderLineItemRepo{}, &stubSKURepo{}, &stubLinePricer{includesTax: true}, &eventrecordtest.Outbox{})
+	uc := appoms.NewAddSalesOrderLineItemUseCase(nil, &stubSalesOrderRepo{}, &stubSalesOrderLineItemRepo{}, &stubSKURepo{}, &stubLinePricer{includesTax: true}, &eventrecordtest.Outbox{}, noVATCodes())
 
 	_, err := uc.Execute(context.Background(), appoms.AddSalesOrderLineItemInput{SalesOrderID: "order-1", SKUID: "sku-1", Quantity: 1, PriceMinorUnits: -1})
 
@@ -107,7 +107,7 @@ func TestAddSalesOrderLineItem_splitsTheVATOutOfATaxInclusivePrice(t *testing.T)
 	salesOrderRepo := &stubSalesOrderRepo{findByIDResult: &omsDomain.SalesOrder{ID: "order-1", TotalMinorUnits: 1000, TaxTotalMinorUnits: 100}}
 	lineItemRepo := &stubSalesOrderLineItemRepo{}
 	skuRepo := &stubSKURepo{byID: map[string]*pmsDomain.SKU{"sku-1": {ID: "sku-1"}}}
-	uc := appoms.NewAddSalesOrderLineItemUseCase(db, salesOrderRepo, lineItemRepo, skuRepo, &stubLinePricer{rate: 900, includesTax: true}, &eventrecordtest.Outbox{})
+	uc := appoms.NewAddSalesOrderLineItemUseCase(db, salesOrderRepo, lineItemRepo, skuRepo, &stubLinePricer{rate: 900, includesTax: true}, &eventrecordtest.Outbox{}, noVATCodes())
 
 	li, err := uc.Execute(context.Background(), appoms.AddSalesOrderLineItemInput{SalesOrderID: "order-1", SKUID: "sku-1", Quantity: 2, PriceMinorUnits: 199})
 
@@ -123,7 +123,7 @@ func TestAddSalesOrderLineItem_addsTheVATOnTopOfATaxExclusivePrice(t *testing.T)
 	db := newMockGormDB(t)
 	salesOrderRepo := &stubSalesOrderRepo{findByIDResult: &omsDomain.SalesOrder{ID: "order-1", TotalMinorUnits: 1000}}
 	skuRepo := &stubSKURepo{byID: map[string]*pmsDomain.SKU{"sku-1": {ID: "sku-1"}}}
-	uc := appoms.NewAddSalesOrderLineItemUseCase(db, salesOrderRepo, &stubSalesOrderLineItemRepo{}, skuRepo, &stubLinePricer{rate: 2100}, &eventrecordtest.Outbox{})
+	uc := appoms.NewAddSalesOrderLineItemUseCase(db, salesOrderRepo, &stubSalesOrderLineItemRepo{}, skuRepo, &stubLinePricer{rate: 2100}, &eventrecordtest.Outbox{}, noVATCodes())
 
 	li, err := uc.Execute(context.Background(), appoms.AddSalesOrderLineItemInput{SalesOrderID: "order-1", SKUID: "sku-1", Quantity: 1, PriceMinorUnits: 1000})
 
@@ -138,7 +138,7 @@ func TestAddSalesOrderLineItem_propagatesAPricingError(t *testing.T) {
 	salesOrderRepo := &stubSalesOrderRepo{findByIDResult: &omsDomain.SalesOrder{ID: "order-1"}}
 	skuRepo := &stubSKURepo{byID: map[string]*pmsDomain.SKU{"sku-1": {ID: "sku-1"}}}
 	boom := errors.New("boom")
-	uc := appoms.NewAddSalesOrderLineItemUseCase(db, salesOrderRepo, &stubSalesOrderLineItemRepo{}, skuRepo, &stubLinePricer{err: boom}, &eventrecordtest.Outbox{})
+	uc := appoms.NewAddSalesOrderLineItemUseCase(db, salesOrderRepo, &stubSalesOrderLineItemRepo{}, skuRepo, &stubLinePricer{err: boom}, &eventrecordtest.Outbox{}, noVATCodes())
 
 	_, err := uc.Execute(context.Background(), appoms.AddSalesOrderLineItemInput{SalesOrderID: "order-1", SKUID: "sku-1", Quantity: 1, PriceMinorUnits: 1000})
 

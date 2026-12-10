@@ -8,6 +8,7 @@ import (
 
 	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	appoms "github.com/adirkuhn/commerceos/application/oms"
+	apptax "github.com/adirkuhn/commerceos/application/tax"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -23,6 +24,7 @@ type editFixture struct {
 	picking  *stubPickingSessionRepo
 	packing  *stubPackingSessionRepo
 	outbox   *eventrecordtest.Outbox
+	vatCodes *apptax.SalesLineCodes
 }
 
 func newEditFixture(order omsDomain.SalesOrder, lines ...omsDomain.SalesOrderLineItem) *editFixture {
@@ -31,12 +33,13 @@ func newEditFixture(order omsDomain.SalesOrder, lines ...omsDomain.SalesOrderLin
 		orders:  &stubSalesOrderRepo{findByIDResult: &order}, lines: &stubSalesOrderLineItemRepo{listBySalesOrder: lines},
 		links: &stubSalesOrderLineItemStockMovementRepo{}, allocate: &stubRecordMovement{}, reverse: &stubReverseMovement{},
 		picking: &stubPickingSessionRepo{}, packing: &stubPackingSessionRepo{}, outbox: &eventrecordtest.Outbox{},
+		vatCodes: noVATCodes(),
 	}
 }
 
 func (f *editFixture) run(t *testing.T, transactions int, in appoms.EditSalesOrderInput) (*appoms.CreateSalesOrderResult, error) {
 	return appoms.NewEditSalesOrderUseCase(newMockGormDBN(t, transactions), f.orders, f.origins, f.lines, f.links, &stubSKURepo{},
-		f.allocate, f.reverse, f.picking, f.packing, f.outbox).Execute(context.Background(), in)
+		f.allocate, f.reverse, f.picking, f.packing, f.outbox, f.vatCodes).Execute(context.Background(), in)
 }
 
 func editInput(lines ...appoms.CreateSalesOrderLineItemInput) appoms.EditSalesOrderInput {

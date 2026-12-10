@@ -65,11 +65,12 @@ type EditSalesOrderUseCase struct {
 	picking         activePickingFinder
 	packing         activePackingFinder
 	outbox          eventrecord.Enqueuer
+	vatCodes        lineVATCodes
 }
 
-func NewEditSalesOrderUseCase(db *gorm.DB, salesOrderRepo omsDomain.SalesOrderRepository, origins originFinder, lineItemRepo omsDomain.SalesOrderLineItemRepository, linkRepo omsDomain.SalesOrderLineItemStockMovementRepository, skuRepo skuLookupRepo, allocate recordSaleMovementUC, reverseMovement movementReverser, picking activePickingFinder, packing activePackingFinder, outbox eventrecord.Enqueuer) *EditSalesOrderUseCase {
+func NewEditSalesOrderUseCase(db *gorm.DB, salesOrderRepo omsDomain.SalesOrderRepository, origins originFinder, lineItemRepo omsDomain.SalesOrderLineItemRepository, linkRepo omsDomain.SalesOrderLineItemStockMovementRepository, skuRepo skuLookupRepo, allocate recordSaleMovementUC, reverseMovement movementReverser, picking activePickingFinder, packing activePackingFinder, outbox eventrecord.Enqueuer, vatCodes lineVATCodes) *EditSalesOrderUseCase {
 	return &EditSalesOrderUseCase{db: db, salesOrderRepo: salesOrderRepo, origins: origins, lineItemRepo: lineItemRepo, linkRepo: linkRepo, skuRepo: skuRepo,
-		allocate: allocate, reverseMovement: reverseMovement, picking: picking, packing: packing, outbox: outbox}
+		allocate: allocate, reverseMovement: reverseMovement, picking: picking, packing: packing, outbox: outbox, vatCodes: vatCodes}
 }
 
 func (uc *EditSalesOrderUseCase) Execute(ctx context.Context, in EditSalesOrderInput) (*CreateSalesOrderResult, error) {
@@ -183,12 +184,19 @@ func (uc *EditSalesOrderUseCase) replace(ctx context.Context, before omsDomain.S
 		if err := uc.salesOrderRepo.Update(ctx, before.ID, fields); err != nil {
 			return err
 		}
+		vatCodes, err := uc.vatCodes.ForOrder(ctx, "")
+		if err != nil {
+			return err
+		}
 		for _, li := range in.LineItems {
-			line := newOrderLineItem(ctx, uc.skuRepo, after.ID, li, after.UpdatedAt)
+			line := newOrderLineItem(ctx, uc.skuRepo, vatCodes, after.ID, li, after.UpdatedAt)
 			if err := uc.lineItemRepo.Create(ctx, &line); err != nil {
 				return err
 			}
 			lines = append(lines, line)
+		}
+		if err := vatCodes.Done(ctx, after.ID); err != nil {
+			return err
 		}
 		return eventrecord.Record(ctx, uc.outbox, events.SalesOrderEdited, before.ID, eventrecord.NewChanges().
 			Set("number", before.Number, after.Number).

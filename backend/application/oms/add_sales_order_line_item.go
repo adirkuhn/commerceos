@@ -47,14 +47,15 @@ type AddSalesOrderLineItemUseCase struct {
 	lineItemRepo   omsDomain.SalesOrderLineItemRepository
 	skuRepo        skuLookupRepo
 	pricer         addedLinePricer
+	vatCodes       lineVATCodes
 }
 
 type addedLinePricer interface {
 	PriceLine(ctx context.Context, vatCodeID *string, quantity, unitPriceMinorUnits int64) (omsDomain.LineAmounts, bool, error)
 }
 
-func NewAddSalesOrderLineItemUseCase(db *gorm.DB, salesOrderRepo omsDomain.SalesOrderRepository, lineItemRepo omsDomain.SalesOrderLineItemRepository, skuRepo skuLookupRepo, pricer addedLinePricer, outbox eventrecord.Enqueuer) *AddSalesOrderLineItemUseCase {
-	return &AddSalesOrderLineItemUseCase{outbox: outbox, db: db, salesOrderRepo: salesOrderRepo, lineItemRepo: lineItemRepo, skuRepo: skuRepo, pricer: pricer}
+func NewAddSalesOrderLineItemUseCase(db *gorm.DB, salesOrderRepo omsDomain.SalesOrderRepository, lineItemRepo omsDomain.SalesOrderLineItemRepository, skuRepo skuLookupRepo, pricer addedLinePricer, outbox eventrecord.Enqueuer, vatCodes lineVATCodes) *AddSalesOrderLineItemUseCase {
+	return &AddSalesOrderLineItemUseCase{outbox: outbox, db: db, salesOrderRepo: salesOrderRepo, lineItemRepo: lineItemRepo, skuRepo: skuRepo, pricer: pricer, vatCodes: vatCodes}
 }
 
 func (uc *AddSalesOrderLineItemUseCase) Execute(ctx context.Context, in AddSalesOrderLineItemInput) (*omsDomain.SalesOrderLineItem, error) {
@@ -90,9 +91,17 @@ func (uc *AddSalesOrderLineItemUseCase) Execute(ctx context.Context, in AddSales
 			// its doc comment for why the two aren't one transaction.
 			PriceMinorUnits: in.PriceMinorUnits, SubtotalMinorUnits: amounts.Subtotal, SubtotalTaxMinorUnits: amounts.SubtotalTax,
 			TotalMinorUnits: amounts.Total, TotalTaxMinorUnits: amounts.TotalTax, TotalIncludesTax: includesTax,
-			VATCodeID: sku.VATCodeID, CreatedAt: time.Now(),
+			CreatedAt: time.Now(),
 		}
+		vatCodes, err := uc.vatCodes.ForOrder(ctx, "")
+		if err != nil {
+			return err
+		}
+		lineItem.VATCodeID = codedLine(vatCodes, lineItem, sku.VATCodeID)
 		if err := uc.lineItemRepo.Create(ctx, &lineItem); err != nil {
+			return err
+		}
+		if err := vatCodes.Done(ctx, order.ID); err != nil {
 			return err
 		}
 

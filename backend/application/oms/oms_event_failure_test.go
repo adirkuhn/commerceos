@@ -52,7 +52,7 @@ func TestSalesOrderUseCases_FailWhenTheEventCantBeRecorded(t *testing.T) {
 
 	t.Run("create sales order", func(t *testing.T) {
 		uc := appoms.NewCreateSalesOrderUseCase(newMockGormDBN(t, 3), &stubSalesOrderRepo{}, &stubOrigins{}, &stubSalesOrderLineItemRepo{},
-			&stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, failingOutbox())
+			&stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, failingOutbox(), noVATCodes())
 		_, err := uc.Execute(ctx, appoms.CreateSalesOrderInput{
 			WarehouseID: "warehouse-1", CurrencyCode: "USD", OccurredAt: time.Now(), Status: omsDomain.SalesOrderStatusPending,
 			LineItems: []appoms.CreateSalesOrderLineItemInput{{SKUID: "sku-1", Name: "Widget", Quantity: 1, PriceMinorUnits: 500, TotalMinorUnits: 500}},
@@ -88,7 +88,7 @@ func TestSalesOrderUseCases_FailWhenTheEventCantBeRecorded(t *testing.T) {
 	t.Run("add line item", func(t *testing.T) {
 		skus := &stubSKURepo{byID: map[string]*pmsDomain.SKU{"sku-1": {ID: "sku-1", SKUCode: "SKU-1"}}}
 		uc := appoms.NewAddSalesOrderLineItemUseCase(newMockGormDB(t), &stubSalesOrderRepo{findByIDResult: &omsDomain.SalesOrder{ID: "order-1"}},
-			&stubSalesOrderLineItemRepo{}, skus, &stubLinePricer{includesTax: true}, failingOutbox())
+			&stubSalesOrderLineItemRepo{}, skus, &stubLinePricer{includesTax: true}, failingOutbox(), noVATCodes())
 		_, err := uc.Execute(ctx, appoms.AddSalesOrderLineItemInput{SalesOrderID: "order-1", SKUID: "sku-1", Name: "Freebie", Quantity: 1, PriceMinorUnits: 500})
 		assert.ErrorIs(t, err, errOMSOutboxDown)
 	})

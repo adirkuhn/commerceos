@@ -11,6 +11,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
+	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
+	appinventory "github.com/adirkuhn/commerceos/application/inventory"
+	appoms "github.com/adirkuhn/commerceos/application/oms"
 	postingapp "github.com/adirkuhn/commerceos/application/posting"
 	apptax "github.com/adirkuhn/commerceos/application/tax"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
@@ -69,6 +72,55 @@ func TestPostingRepo_Integration_salesOrderProblem(t *testing.T) {
 		assert.NotNil(t, li.VATCodeID)
 		return nil
 	}))
+}
+
+// A manual order codes its lines like a channel's: the user's code, else
+// the rate charged; a line no code fits is a posting problem on the order.
+func TestCreateSalesOrder_Integration_codesManualLines(t *testing.T) {
+	db := newIntegrationDB(t)
+	tid, ctx := newTestTenant()
+	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
+	codes := repositories.NewVATCodeRepo(db)
+	index := repositories.NewPostingRepo(db)
+	outbox := repositories.NewOutboxRepository(db)
+	list := []vat.Code{
+		{TenantID: tid, Key: "sales_high", Name: "21%", Kind: vat.Sales, RateBasisPoints: 2100, Boxes: []string{"1a"}, Active: true},
+		{TenantID: tid, Key: "sales_low", Name: "9%", Kind: vat.Sales, RateBasisPoints: 900, Boxes: []string{"1b"}, Active: true, IsDefault: true, Position: 1},
+	}
+	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error { return codes.CreateAll(ctx, list) }))
+	lines := repositories.NewSalesOrderLineItemRepo(db)
+	uc := appoms.NewCreateSalesOrderUseCase(db, repositories.NewSalesOrderRepo(db), appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)),
+		lines, repositories.NewSalesOrderLineItemStockMovementRepo(db), repositories.NewSKURepo(db),
+		appinventory.NewAllocateSaleStockUseCase(db, repositories.NewStockMovementRepo(db), repositories.NewBatchRepo(db), outbox), outbox,
+		apptax.NewSalesLineCodes(codes, repositories.NewExternalTaxClassLinkRepo(db), postingapp.NewOrderProblems(index, outbox, nil)))
+
+	created, err := uc.Execute(ctx, appoms.CreateSalesOrderInput{WarehouseID: warehouseID, CurrencyCode: "EUR", OccurredAt: time.Now(), Number: "M-1",
+		LineItems: []appoms.CreateSalesOrderLineItemInput{
+			{SKUID: skuID, Name: "Wine", Quantity: 1, PriceMinorUnits: 1210, TotalMinorUnits: 1210, TotalTaxMinorUnits: 210, TotalIncludesTax: true},
+			{FreeLine: true, Name: "Chosen", Quantity: 1, PriceMinorUnits: 1210, TotalMinorUnits: 1210, TotalTaxMinorUnits: 210, TotalIncludesTax: true, VATCodeID: &list[1].ID},
+			{FreeLine: true, Name: "Odd", Quantity: 1, PriceMinorUnits: 150, TotalMinorUnits: 150, TotalTaxMinorUnits: 50, TotalIncludesTax: true},
+		}})
+	require.NoError(t, err)
+
+	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		got, err := lines.ListBySalesOrder(ctx, created.SalesOrder.ID)
+		require.NoError(t, err)
+		byName := map[string]*string{}
+		for _, l := range got {
+			byName[l.Name] = l.VATCodeID
+		}
+		require.NotNil(t, byName["Wine"])
+		assert.Equal(t, list[0].ID, *byName["Wine"], "the rate charged")
+		require.NotNil(t, byName["Chosen"])
+		assert.Equal(t, list[1].ID, *byName["Chosen"], "the user's code")
+		assert.Nil(t, byName["Odd"])
+		return nil
+	}))
+	problems, err := postingapp.NewService(postingapp.Deps{DB: db, Index: index, Outbox: outbox}).Problems(ctx)
+	require.NoError(t, err)
+	require.Len(t, problems, 1)
+	assert.Equal(t, posting.SalesOrder, problems[0].SourceType)
+	assert.Equal(t, "M-1", problems[0].Label)
 }
 
 // SetDefault moves the one default a shop has (a unique index).

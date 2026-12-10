@@ -24,7 +24,7 @@ func TestCreateSalesOrder_completedOrderDecrementsStockPerLine(t *testing.T) {
 	lineItemRepo := &stubSalesOrderLineItemRepo{}
 	recordMovement := &stubRecordMovement{}
 	outbox := &eventrecordtest.Outbox{}
-	uc := appoms.NewCreateSalesOrderUseCase(db, salesOrderRepo, &stubOrigins{}, lineItemRepo, &stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, recordMovement, outbox)
+	uc := appoms.NewCreateSalesOrderUseCase(db, salesOrderRepo, &stubOrigins{}, lineItemRepo, &stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, recordMovement, outbox, noVATCodes())
 	occurredAt := time.Now()
 
 	order, err := uc.Execute(context.Background(), appoms.CreateSalesOrderInput{
@@ -59,7 +59,7 @@ func TestCreateSalesOrder_snapshotsTheSKUsTaxClassOntoTheLineItem(t *testing.T) 
 	skuRepo := &stubSKURepo{byID: map[string]*pmsDomain.SKU{
 		"sku-1": {ID: "sku-1", SKUCode: "WID-A", VATCodeID: &vatCodeID},
 	}}
-	uc := appoms.NewCreateSalesOrderUseCase(db, &stubSalesOrderRepo{}, &stubOrigins{}, lineItemRepo, &stubSalesOrderLineItemStockMovementRepo{}, skuRepo, &stubRecordMovement{}, &eventrecordtest.Outbox{})
+	uc := appoms.NewCreateSalesOrderUseCase(db, &stubSalesOrderRepo{}, &stubOrigins{}, lineItemRepo, &stubSalesOrderLineItemStockMovementRepo{}, skuRepo, &stubRecordMovement{}, &eventrecordtest.Outbox{}, noVATCodes())
 
 	_, err := uc.Execute(context.Background(), appoms.CreateSalesOrderInput{
 		WarehouseID: "warehouse-1", CurrencyCode: "USD", OccurredAt: time.Now(),
@@ -80,7 +80,7 @@ func TestCreateSalesOrder_aProductLineKeepsTheVATCodeAndCategoryChosen(t *testin
 	skuRepo := &stubSKURepo{byID: map[string]*pmsDomain.SKU{
 		"sku-1": {ID: "sku-1", SKUCode: "WID-A", VATCodeID: &standard},
 	}}
-	uc := appoms.NewCreateSalesOrderUseCase(db, &stubSalesOrderRepo{}, &stubOrigins{}, lineItemRepo, &stubSalesOrderLineItemStockMovementRepo{}, skuRepo, &stubRecordMovement{}, &eventrecordtest.Outbox{})
+	uc := appoms.NewCreateSalesOrderUseCase(db, &stubSalesOrderRepo{}, &stubOrigins{}, lineItemRepo, &stubSalesOrderLineItemStockMovementRepo{}, skuRepo, &stubRecordMovement{}, &eventrecordtest.Outbox{}, noVATCodes())
 
 	_, err := uc.Execute(context.Background(), appoms.CreateSalesOrderInput{
 		WarehouseID: "warehouse-1", CurrencyCode: "EUR", OccurredAt: time.Now(),
@@ -102,7 +102,7 @@ func TestCreateSalesOrder_missingSKUDoesNotBlockOrderCreation(t *testing.T) {
 	db := newMockGormDBN(t, 1)
 	lineItemRepo := &stubSalesOrderLineItemRepo{}
 	skuRepo := &stubSKURepo{findErr: pmsDomain.ErrSKUNotFound}
-	uc := appoms.NewCreateSalesOrderUseCase(db, &stubSalesOrderRepo{}, &stubOrigins{}, lineItemRepo, &stubSalesOrderLineItemStockMovementRepo{}, skuRepo, &stubRecordMovement{}, &eventrecordtest.Outbox{})
+	uc := appoms.NewCreateSalesOrderUseCase(db, &stubSalesOrderRepo{}, &stubOrigins{}, lineItemRepo, &stubSalesOrderLineItemStockMovementRepo{}, skuRepo, &stubRecordMovement{}, &eventrecordtest.Outbox{}, noVATCodes())
 
 	_, err := uc.Execute(context.Background(), appoms.CreateSalesOrderInput{
 		WarehouseID: "warehouse-1", CurrencyCode: "USD", OccurredAt: time.Now(),
@@ -120,7 +120,7 @@ func TestCreateSalesOrder_pendingOrderDoesNotDecrementStock(t *testing.T) {
 	salesOrderRepo := &stubSalesOrderRepo{}
 	lineItemRepo := &stubSalesOrderLineItemRepo{}
 	recordMovement := &stubRecordMovement{}
-	uc := appoms.NewCreateSalesOrderUseCase(db, salesOrderRepo, &stubOrigins{}, lineItemRepo, &stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, recordMovement, &eventrecordtest.Outbox{})
+	uc := appoms.NewCreateSalesOrderUseCase(db, salesOrderRepo, &stubOrigins{}, lineItemRepo, &stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, recordMovement, &eventrecordtest.Outbox{}, noVATCodes())
 
 	order, err := uc.Execute(context.Background(), appoms.CreateSalesOrderInput{
 		WarehouseID: "warehouse-1", CurrencyCode: "USD", OccurredAt: time.Now(),
@@ -138,7 +138,7 @@ func TestCreateSalesOrder_pendingOrderDoesNotDecrementStock(t *testing.T) {
 func TestCreateSalesOrder_persistsSalesChannelIDWhenGiven(t *testing.T) {
 	db := newMockGormDB(t)
 	salesOrderRepo := &stubSalesOrderRepo{}
-	uc := appoms.NewCreateSalesOrderUseCase(db, salesOrderRepo, &stubOrigins{}, &stubSalesOrderLineItemRepo{}, &stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, &eventrecordtest.Outbox{})
+	uc := appoms.NewCreateSalesOrderUseCase(db, salesOrderRepo, &stubOrigins{}, &stubSalesOrderLineItemRepo{}, &stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, &eventrecordtest.Outbox{}, noVATCodes())
 	channelID := "channel-1"
 
 	order, err := uc.Execute(context.Background(), appoms.CreateSalesOrderInput{
@@ -154,7 +154,7 @@ func TestCreateSalesOrder_persistsSalesChannelIDWhenGiven(t *testing.T) {
 func TestCreateSalesOrder_defaultsStatusToPending(t *testing.T) {
 	db := newMockGormDB(t)
 	salesOrderRepo := &stubSalesOrderRepo{}
-	uc := appoms.NewCreateSalesOrderUseCase(db, salesOrderRepo, &stubOrigins{}, &stubSalesOrderLineItemRepo{}, &stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, &eventrecordtest.Outbox{})
+	uc := appoms.NewCreateSalesOrderUseCase(db, salesOrderRepo, &stubOrigins{}, &stubSalesOrderLineItemRepo{}, &stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, &eventrecordtest.Outbox{}, noVATCodes())
 
 	order, err := uc.Execute(context.Background(), appoms.CreateSalesOrderInput{
 		WarehouseID: "warehouse-1", CurrencyCode: "USD", OccurredAt: time.Now(),
@@ -169,7 +169,7 @@ func TestCreateSalesOrder_defaultsStatusToPending(t *testing.T) {
 func TestCreateSalesOrder_keepsTheExtraFee(t *testing.T) {
 	db := newMockGormDBN(t, 1)
 	salesOrderRepo := &stubSalesOrderRepo{}
-	uc := appoms.NewCreateSalesOrderUseCase(db, salesOrderRepo, &stubOrigins{}, &stubSalesOrderLineItemRepo{}, &stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, &eventrecordtest.Outbox{})
+	uc := appoms.NewCreateSalesOrderUseCase(db, salesOrderRepo, &stubOrigins{}, &stubSalesOrderLineItemRepo{}, &stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, &eventrecordtest.Outbox{}, noVATCodes())
 
 	_, err := uc.Execute(context.Background(), appoms.CreateSalesOrderInput{
 		WarehouseID: "warehouse-1", CurrencyCode: "EUR", OccurredAt: time.Now(), FeeLabel: "Pallet", FeeTotalMinorUnits: 2500,
@@ -184,7 +184,7 @@ func TestCreateSalesOrder_keepsTheExtraFee(t *testing.T) {
 
 func TestCreateSalesOrder_rejectsEmptyLineItems(t *testing.T) {
 	db := newMockGormDB(t)
-	uc := appoms.NewCreateSalesOrderUseCase(db, &stubSalesOrderRepo{}, &stubOrigins{}, &stubSalesOrderLineItemRepo{}, &stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, &eventrecordtest.Outbox{})
+	uc := appoms.NewCreateSalesOrderUseCase(db, &stubSalesOrderRepo{}, &stubOrigins{}, &stubSalesOrderLineItemRepo{}, &stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, &eventrecordtest.Outbox{}, noVATCodes())
 
 	_, err := uc.Execute(context.Background(), appoms.CreateSalesOrderInput{WarehouseID: "warehouse-1"})
 
@@ -202,7 +202,7 @@ func TestCreateSalesOrder_shortStockSendsTheOrderToStockIssues(t *testing.T) {
 	lineItemRepo := &stubSalesOrderLineItemRepo{}
 	recordMovement := &stubRecordMovement{errBySKU: map[string]error{"sku-short": invDomain.ErrInsufficientStock}}
 	outbox := &eventrecordtest.Outbox{}
-	uc := appoms.NewCreateSalesOrderUseCase(db, salesOrderRepo, &stubOrigins{}, lineItemRepo, &stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, recordMovement, outbox)
+	uc := appoms.NewCreateSalesOrderUseCase(db, salesOrderRepo, &stubOrigins{}, lineItemRepo, &stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, recordMovement, outbox, noVATCodes())
 
 	result, err := uc.Execute(context.Background(), appoms.CreateSalesOrderInput{
 		WarehouseID: "warehouse-1", CurrencyCode: "EUR", OccurredAt: time.Now(),
@@ -224,7 +224,7 @@ func TestCreateSalesOrder_shortStockSendsTheOrderToStockIssues(t *testing.T) {
 func TestCreateSalesOrder_propagatesAStockMovementError(t *testing.T) {
 	db := newMockGormDB(t)
 	recordMovement := &stubRecordMovement{err: assert.AnError}
-	uc := appoms.NewCreateSalesOrderUseCase(db, &stubSalesOrderRepo{}, &stubOrigins{}, &stubSalesOrderLineItemRepo{}, &stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, recordMovement, &eventrecordtest.Outbox{})
+	uc := appoms.NewCreateSalesOrderUseCase(db, &stubSalesOrderRepo{}, &stubOrigins{}, &stubSalesOrderLineItemRepo{}, &stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, recordMovement, &eventrecordtest.Outbox{}, noVATCodes())
 
 	_, err := uc.Execute(context.Background(), appoms.CreateSalesOrderInput{
 		WarehouseID: "warehouse-1", CurrencyCode: "USD", OccurredAt: time.Now(),
@@ -238,7 +238,7 @@ func TestCreateSalesOrder_propagatesAStockMovementError(t *testing.T) {
 func TestCreateSalesOrder_propagatesACreateError(t *testing.T) {
 	db := newMockGormDB(t)
 	salesOrderRepo := &stubSalesOrderRepo{createErr: assert.AnError}
-	uc := appoms.NewCreateSalesOrderUseCase(db, salesOrderRepo, &stubOrigins{}, &stubSalesOrderLineItemRepo{}, &stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, &eventrecordtest.Outbox{})
+	uc := appoms.NewCreateSalesOrderUseCase(db, salesOrderRepo, &stubOrigins{}, &stubSalesOrderLineItemRepo{}, &stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, &eventrecordtest.Outbox{}, noVATCodes())
 
 	_, err := uc.Execute(context.Background(), appoms.CreateSalesOrderInput{
 		WarehouseID: "warehouse-1", CurrencyCode: "USD", OccurredAt: time.Now(),
@@ -251,7 +251,7 @@ func TestCreateSalesOrder_propagatesACreateError(t *testing.T) {
 func TestCreateSalesOrder_keepsWhetherTheLineTotalIncludesTax(t *testing.T) {
 	db := newMockGormDBN(t, 1)
 	lineItemRepo := &stubSalesOrderLineItemRepo{}
-	uc := appoms.NewCreateSalesOrderUseCase(db, &stubSalesOrderRepo{}, &stubOrigins{}, lineItemRepo, &stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, &eventrecordtest.Outbox{})
+	uc := appoms.NewCreateSalesOrderUseCase(db, &stubSalesOrderRepo{}, &stubOrigins{}, lineItemRepo, &stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, &eventrecordtest.Outbox{}, noVATCodes())
 
 	_, err := uc.Execute(context.Background(), appoms.CreateSalesOrderInput{
 		WarehouseID: "warehouse-1", CurrencyCode: "EUR", OccurredAt: time.Now(), Status: omsDomain.SalesOrderStatusPending,
@@ -277,7 +277,7 @@ func TestCreateSalesOrder_recordsTheOrdersOriginWithIt(t *testing.T) {
 	} {
 		origins := &stubOrigins{}
 		uc := appoms.NewCreateSalesOrderUseCase(newMockGormDBN(t, 1), &stubSalesOrderRepo{}, origins, &stubSalesOrderLineItemRepo{},
-			&stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, &eventrecordtest.Outbox{})
+			&stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, &eventrecordtest.Outbox{}, noVATCodes())
 
 		res, err := uc.Execute(context.Background(), appoms.CreateSalesOrderInput{
 			Source: tc.source, WarehouseID: "warehouse-1", CurrencyCode: "EUR", OccurredAt: time.Now(),
@@ -297,7 +297,7 @@ func TestCreateSalesOrder_recordsTheOrdersOriginWithIt(t *testing.T) {
 func TestCreateSalesOrder_anOriginThatCannotBeRecordedFailsTheOrder(t *testing.T) {
 	boom := errors.New("origin down")
 	uc := appoms.NewCreateSalesOrderUseCase(newMockGormDBN(t, 1), &stubSalesOrderRepo{}, &stubOrigins{err: boom}, &stubSalesOrderLineItemRepo{},
-		&stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, &eventrecordtest.Outbox{})
+		&stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, &eventrecordtest.Outbox{}, noVATCodes())
 
 	_, err := uc.Execute(context.Background(), appoms.CreateSalesOrderInput{
 		WarehouseID: "warehouse-1", CurrencyCode: "EUR", OccurredAt: time.Now(),
@@ -313,7 +313,7 @@ func TestCreateSalesOrder_freeLineIsBilledButNeverStocked(t *testing.T) {
 	db := newMockGormDBN(t, 3)
 	lineItemRepo := &stubSalesOrderLineItemRepo{}
 	recordMovement := &stubRecordMovement{}
-	uc := appoms.NewCreateSalesOrderUseCase(db, &stubSalesOrderRepo{}, &stubOrigins{}, lineItemRepo, &stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, recordMovement, &eventrecordtest.Outbox{})
+	uc := appoms.NewCreateSalesOrderUseCase(db, &stubSalesOrderRepo{}, &stubOrigins{}, lineItemRepo, &stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, recordMovement, &eventrecordtest.Outbox{}, noVATCodes())
 	vat := "vat-21"
 
 	order, err := uc.Execute(context.Background(), appoms.CreateSalesOrderInput{
@@ -336,7 +336,7 @@ func TestCreateSalesOrder_freeLineIsBilledButNeverStocked(t *testing.T) {
 }
 
 func TestCreateSalesOrder_lineRules(t *testing.T) {
-	uc := appoms.NewCreateSalesOrderUseCase(newMockGormDB(t), &stubSalesOrderRepo{}, &stubOrigins{}, &stubSalesOrderLineItemRepo{}, &stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, &eventrecordtest.Outbox{})
+	uc := appoms.NewCreateSalesOrderUseCase(newMockGormDB(t), &stubSalesOrderRepo{}, &stubOrigins{}, &stubSalesOrderLineItemRepo{}, &stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, &eventrecordtest.Outbox{}, noVATCodes())
 
 	_, err := uc.Execute(context.Background(), appoms.CreateSalesOrderInput{WarehouseID: "warehouse-1",
 		LineItems: []appoms.CreateSalesOrderLineItemInput{{FreeLine: true, Name: " ", Quantity: 1}}})

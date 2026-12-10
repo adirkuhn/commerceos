@@ -7,8 +7,10 @@ import (
 	"time"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
+	apptax "github.com/adirkuhn/commerceos/application/tax"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
+	"github.com/adirkuhn/commerceos/domain/vat"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 	"gorm.io/gorm"
 )
@@ -125,6 +127,7 @@ type CreateSalesOrderUseCase struct {
 	recordMovement recordSaleMovementUC
 	numbers        omsDomain.OrderNumbers
 	drafts         omsDomain.OrderDraftRepository
+	vatCodes       lineVATCodes
 }
 
 // WithDrafts lets an order confirm a draft (CreateSalesOrderInput.DraftID).
@@ -140,8 +143,8 @@ func (uc *CreateSalesOrderUseCase) WithNumbers(numbers omsDomain.OrderNumbers) *
 	return uc
 }
 
-func NewCreateSalesOrderUseCase(db *gorm.DB, salesOrderRepo omsDomain.SalesOrderRepository, origins originRecorder, lineItemRepo omsDomain.SalesOrderLineItemRepository, linkRepo omsDomain.SalesOrderLineItemStockMovementRepository, skuRepo skuLookupRepo, recordMovement recordSaleMovementUC, outbox eventrecord.Enqueuer) *CreateSalesOrderUseCase {
-	return &CreateSalesOrderUseCase{outbox: outbox, db: db, salesOrderRepo: salesOrderRepo, origins: origins, lineItemRepo: lineItemRepo, linkRepo: linkRepo, skuRepo: skuRepo, recordMovement: recordMovement}
+func NewCreateSalesOrderUseCase(db *gorm.DB, salesOrderRepo omsDomain.SalesOrderRepository, origins originRecorder, lineItemRepo omsDomain.SalesOrderLineItemRepository, linkRepo omsDomain.SalesOrderLineItemStockMovementRepository, skuRepo skuLookupRepo, recordMovement recordSaleMovementUC, outbox eventrecord.Enqueuer, vatCodes lineVATCodes) *CreateSalesOrderUseCase {
+	return &CreateSalesOrderUseCase{outbox: outbox, db: db, salesOrderRepo: salesOrderRepo, origins: origins, lineItemRepo: lineItemRepo, linkRepo: linkRepo, skuRepo: skuRepo, recordMovement: recordMovement, vatCodes: vatCodes}
 }
 
 func (uc *CreateSalesOrderUseCase) Execute(ctx context.Context, in CreateSalesOrderInput) (*CreateSalesOrderResult, error) {
@@ -209,12 +212,19 @@ func (uc *CreateSalesOrderUseCase) Execute(ctx context.Context, in CreateSalesOr
 		}); err != nil {
 			return err
 		}
+		vatCodes, err := uc.vatCodes.ForOrder(ctx, "")
+		if err != nil {
+			return err
+		}
 		for _, li := range in.LineItems {
-			lineItem := newOrderLineItem(ctx, uc.skuRepo, newOrder.ID, li, now)
+			lineItem := newOrderLineItem(ctx, uc.skuRepo, vatCodes, newOrder.ID, li, now)
 			if err := uc.lineItemRepo.Create(ctx, &lineItem); err != nil {
 				return err
 			}
 			createdLineItems = append(createdLineItems, lineItem)
+		}
+		if err := vatCodes.Done(ctx, newOrder.ID); err != nil {
+			return err
 		}
 		order = &newOrder
 		return recordSalesOrderCreated(ctx, uc.outbox, newOrder, source, len(createdLineItems))
@@ -249,37 +259,47 @@ func (uc *CreateSalesOrderUseCase) Execute(ctx context.Context, in CreateSalesOr
 	return result, nil
 }
 
-// newOrderLineItem is a line as the admin form sent it, with the SKU's tax
-// class snapshotted unless the line chose its own VAT code. Best-effort only: unlike the POS/Woo paths, this has
-// never validated SKUID against the skus table (the FK constraint is the
-// only thing that ever has) -- a lookup failure here must not turn into a
-// new way for an order write to fail. VATCodeID just stays nil (see its
-// doc comment).
-func newOrderLineItem(ctx context.Context, skuRepo skuLookupRepo, orderID string, li CreateSalesOrderLineItemInput, now time.Time) omsDomain.SalesOrderLineItem {
-	if li.FreeLine {
-		return omsDomain.SalesOrderLineItem{
-			TenantID: tenant.IDFromContext(ctx), SalesOrderID: orderID, Name: strings.TrimSpace(li.Name), Quantity: li.Quantity,
-			PriceMinorUnits: li.PriceMinorUnits, SubtotalMinorUnits: li.SubtotalMinorUnits,
-			SubtotalTaxMinorUnits: li.SubtotalTaxMinorUnits, TotalMinorUnits: li.TotalMinorUnits,
-			TotalTaxMinorUnits: li.TotalTaxMinorUnits, TotalIncludesTax: li.TotalIncludesTax, VATCodeID: li.VATCodeID,
-			LedgerAccountID: li.LedgerAccountID, FreeLine: true, CreatedAt: now,
-		}
-	}
-	vatCodeID := li.VATCodeID
-	if vatCodeID == nil {
-		if sku, err := skuRepo.FindByID(ctx, li.SKUID); err == nil {
-			vatCodeID = sku.VATCodeID
-		}
-	}
-	skuID := li.SKUID
-	return omsDomain.SalesOrderLineItem{
-		TenantID: tenant.IDFromContext(ctx), SalesOrderID: orderID, SKUID: &skuID,
-		Name: li.Name, SKUCode: li.SKUCode, Quantity: li.Quantity,
+// newOrderLineItem is a line as the admin form sent it. Its VAT code is
+// the one the user chose; otherwise the shop's code for what the line
+// charged, the way a channel's lines get theirs (codedLine). The SKU
+// lookup is best-effort only: unlike the POS/Woo paths, this has never
+// validated SKUID against the skus table (the FK constraint is the only
+// thing that ever has) -- a lookup failure here must not turn into a new
+// way for an order write to fail; the line is then coded by its rate.
+func newOrderLineItem(ctx context.Context, skuRepo skuLookupRepo, vatCodes *apptax.OrderCodes, orderID string, li CreateSalesOrderLineItemInput, now time.Time) omsDomain.SalesOrderLineItem {
+	line := omsDomain.SalesOrderLineItem{
+		TenantID: tenant.IDFromContext(ctx), SalesOrderID: orderID, Name: li.Name, Quantity: li.Quantity,
 		PriceMinorUnits: li.PriceMinorUnits, SubtotalMinorUnits: li.SubtotalMinorUnits,
 		SubtotalTaxMinorUnits: li.SubtotalTaxMinorUnits, TotalMinorUnits: li.TotalMinorUnits,
-		TotalTaxMinorUnits: li.TotalTaxMinorUnits, TotalIncludesTax: li.TotalIncludesTax, VATCodeID: vatCodeID,
+		TotalTaxMinorUnits: li.TotalTaxMinorUnits, TotalIncludesTax: li.TotalIncludesTax,
 		LedgerAccountID: li.LedgerAccountID, CreatedAt: now,
 	}
+	var productCode *string
+	if li.FreeLine {
+		line.Name, line.FreeLine = strings.TrimSpace(li.Name), true
+	} else {
+		skuID := li.SKUID
+		line.SKUID, line.SKUCode = &skuID, li.SKUCode
+		if li.VATCodeID == nil {
+			if sku, err := skuRepo.FindByID(ctx, li.SKUID); err == nil {
+				productCode = sku.VATCodeID
+			}
+		}
+	}
+	line.VATCodeID = li.VATCodeID
+	if line.VATCodeID == nil {
+		line.VATCodeID = codedLine(vatCodes, line, productCode)
+	}
+	return line
+}
+
+// codedLine is the shop's VAT code for what a line made here charged; nil,
+// counted for OrderCodes.Done, when none fits.
+func codedLine(vatCodes *apptax.OrderCodes, line omsDomain.SalesOrderLineItem, productCode *string) *string {
+	return vatCodes.Pick(vat.SoldLine{
+		Net: line.TotalExclTax(), Tax: line.TotalTaxMinorUnits, Quantity: line.Quantity,
+		TaxKnown: true, ProductCodeID: productCode,
+	})
 }
 
 // validateLineInputs: a product line names its SKU; a free line has a

@@ -120,7 +120,7 @@ func TestCreateSalesOrder_fromADraftRemovesTheDraft(t *testing.T) {
 	drafts.byID["draft-1"] = &omsDomain.OrderDraft{ID: "draft-1"}
 	salesOrderRepo := &stubSalesOrderRepo{}
 	uc := appoms.NewCreateSalesOrderUseCase(newMockGormDB(t), salesOrderRepo, &stubOrigins{}, &stubSalesOrderLineItemRepo{},
-		&stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, &eventrecordtest.Outbox{}).WithDrafts(drafts)
+		&stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, &eventrecordtest.Outbox{}, noVATCodes()).WithDrafts(drafts)
 	id := "draft-1"
 
 	_, err := uc.Execute(draftCtx(), appoms.CreateSalesOrderInput{DraftID: &id, Status: omsDomain.SalesOrderStatusPending,
@@ -133,7 +133,7 @@ func TestCreateSalesOrder_fromADraftRemovesTheDraft(t *testing.T) {
 func TestCreateSalesOrder_fromAGoneDraftCreatesNoOrder(t *testing.T) {
 	salesOrderRepo := &stubSalesOrderRepo{}
 	uc := appoms.NewCreateSalesOrderUseCase(newMockGormDB(t), salesOrderRepo, &stubOrigins{}, &stubSalesOrderLineItemRepo{},
-		&stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, &eventrecordtest.Outbox{}).WithDrafts(newStubDraftRepo())
+		&stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, &eventrecordtest.Outbox{}, noVATCodes()).WithDrafts(newStubDraftRepo())
 	id := "draft-9"
 
 	_, err := uc.Execute(draftCtx(), appoms.CreateSalesOrderInput{DraftID: &id, Status: omsDomain.SalesOrderStatusPending,

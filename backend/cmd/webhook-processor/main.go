@@ -20,7 +20,9 @@ import (
 	appoms "github.com/adirkuhn/commerceos/application/oms"
 	apppayments "github.com/adirkuhn/commerceos/application/payments"
 	apppms "github.com/adirkuhn/commerceos/application/pms"
+	apposting "github.com/adirkuhn/commerceos/application/posting"
 	appshipping "github.com/adirkuhn/commerceos/application/shipping"
+	apptax "github.com/adirkuhn/commerceos/application/tax"
 	appwebhooks "github.com/adirkuhn/commerceos/application/webhooks"
 	appwhatsapp "github.com/adirkuhn/commerceos/application/whatsapp"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
@@ -130,6 +132,7 @@ func main() {
 	)
 	createSalesOrderUC := appoms.NewCreateSalesOrderUseCase(
 		db, salesOrderRepo, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), lineItemRepo, linkRepo, repositories.NewSKURepo(db), allocateStock, outboxRepo,
+		apptax.NewSalesLineCodes(repositories.NewVATCodeRepo(db), repositories.NewExternalTaxClassLinkRepo(db), apposting.NewOrderProblems(repositories.NewPostingRepo(db), repositories.NewOutboxRepository(db), nil)),
 	).WithNumbers(repositories.NewSalesOrderNumberRepo(db))
 	createCustomerUC := appcustomers.NewCreateCustomerUseCase(db, repositories.NewCustomerRepo(db), outboxRepo)
 	generatePaymentLinkUC := appwhatsapp.NewGeneratePaymentLinkUseCase(
