@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { addFreeLine, addLine, draftTotals, pricesIncludeTax, priceLine, toCreateInput, type DraftLine, type OrderDraft } from '../orderDraft'
+import { addFreeLine, addLine, draftTotals, followGoods, pricesIncludeTax, priceLine, toCreateInput, type DraftLine, type OrderDraft } from '../orderDraft'
 import type { PriceListRow } from '../../../pricelist/types'
 
 const row = (over: Partial<PriceListRow> = {}): PriceListRow => ({
@@ -67,15 +67,20 @@ describe('draftTotals', () => {
       shipping: 695, fee: 2500, defaultRateBasisPoints: 2100, pricesIncludeTax: true })
     expect(t.subtotal).toBe(12100 + 1090)
     expect(t.lineTotals).toEqual([12100, 1090])
-    // 2100 + 90 + shipping 695 incl. 21% (121) + fee 2500 incl. 21% (434)
-    expect(t.tax).toBe(2100 + 90 + 121 + 434)
+    // Shipping and fee follow the goods (net 10000 at 21%, 1000 at 9%):
+    // shipping 632 incl. 110 + 63 incl. 5, fee 2273 incl. 394 + 227 incl. 19.
+    expect(t.tax).toBe(2100 + 90 + 110 + 5 + 394 + 19)
     expect(t.total).toBe(12100 + 1090 + 695 + 2500)
-    // VAT per rate for the summary: shipping and fee at the default rate.
     expect(t.byRate).toEqual([
-      { rate_basis_points: 2100, net_minor: 12100 - 2100 + 695 - 121 + 2500 - 434, vat_minor: 2100 + 121 + 434 },
-      { rate_basis_points: 900, net_minor: 1090 - 90, vat_minor: 90 },
+      { rate_basis_points: 2100, net_minor: 10000 + 522 + 1879, vat_minor: 2100 + 110 + 394 },
+      { rate_basis_points: 900, net_minor: 1000 + 58 + 208, vat_minor: 90 + 5 + 19 },
     ])
     expect(t.net).toBe(t.total - t.tax)
+  })
+
+  it('with no goods yet, shipping is at the default rate', () => {
+    const t = draftTotals({ lines: [], shipping: 605, fee: 0, defaultRateBasisPoints: 2100, pricesIncludeTax: true })
+    expect(t.tax).toBe(105)
   })
 
   it('exclusive prices: VAT comes on top of everything', () => {
@@ -85,6 +90,15 @@ describe('draftTotals', () => {
     expect(t.total).toBe(10000 + 500 + 2205)
     expect(t.byRate).toEqual([{ rate_basis_points: 2100, net_minor: 10500, vat_minor: 2205 }])
     expect(t.net).toBe(10500)
+  })
+})
+
+describe('followGoods', () => {
+  it('splits by the goods net per rate, the rest to the largest, a negative amount mirrored', () => {
+    const goods = [{ rate: 900, net: 3000 }, { rate: 2100, net: 1000 }, { rate: 900, net: 0 }]
+    expect(followGoods(goods, 495, 2100)).toEqual([{ rate: 900, amount: 372 }, { rate: 2100, amount: 123 }])
+    expect(followGoods(goods, -495, 2100)).toEqual([{ rate: 900, amount: -372 }, { rate: 2100, amount: -123 }])
+    expect(followGoods(goods, 0, 2100)).toEqual([])
   })
 })
 

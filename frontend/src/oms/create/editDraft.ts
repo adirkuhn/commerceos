@@ -80,6 +80,6 @@ export function toEditInput(d: OrderDraft, ctx: PricingContext): EditSalesOrderI
   const { status, currency_code, layout_id, ...rest } = toCreateInput(d, ctx)
   return {
     ...rest, number: rest.number ?? null, customer_id: rest.customer_id ?? null, customer_reference: rest.customer_reference ?? null,
-    fee_label: d.feeLabel.trim(), fee_total_minor_units: d.fee,
+    fee_label: d.feeLabel.trim(), fee_total_minor_units: d.fee, charge_lines: null,
   }
 }
