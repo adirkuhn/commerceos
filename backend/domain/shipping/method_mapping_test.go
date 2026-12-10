@@ -63,3 +63,15 @@ func TestMethodMapping_SuggestedProvider(t *testing.T) {
 	assert.Equal(t, "conn-mp", m.SuggestedProvider([]string{"conn-pnl"}))
 	assert.Equal(t, "", m.SuggestedProvider([]string{"conn-pnl", "conn-mp"}))
 }
+
+func TestOwnDeliveryMethods(t *testing.T) {
+	mappings := []shipping.MethodMapping{
+		{ShippingMethod: "cb_frozen_delivery", Carrier: "own", Providers: []string{"internal"}},
+		{ShippingMethod: "flat_rate", Carrier: "postnl", Providers: []string{"conn-pnl"}},
+		{ShippingMethod: "local_van", Carrier: "c-snel", Providers: []string{"internal"}},
+	}
+
+	assert.Equal(t, []string{"cb_frozen_delivery", "local_van"}, shipping.OwnDeliveryMethods(mappings, nil))
+	assert.Equal(t, []string{}, shipping.OwnDeliveryMethods(mappings, []string{"internal"}), "internal turned off: nothing is own delivery")
+	assert.Equal(t, []string{}, shipping.OwnDeliveryMethods(nil, nil))
+}

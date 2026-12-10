@@ -106,3 +106,16 @@ type MethodMappingRepository interface {
 	Delete(ctx context.Context, id string) error
 	CountByCarrier(ctx context.Context, carrier CarrierKey) (int64, error)
 }
+
+// OwnDeliveryMethods is the shop shipping methods it delivers itself: those
+// whose mapping suggests the internal provider (the first provider not
+// turned off). Sorted, as the mappings come.
+func OwnDeliveryMethods(mappings []MethodMapping, disabled []string) []string {
+	out := []string{}
+	for _, m := range mappings {
+		if m.SuggestedProvider(disabled) == string(ProviderInternal) {
+			out = append(out, m.ShippingMethod)
+		}
+	}
+	return out
+}

@@ -10,7 +10,6 @@ import (
 	"gorm.io/gorm"
 
 	genshipping "github.com/adirkuhn/commerceos/api/shipping"
-	appdeliveries "github.com/adirkuhn/commerceos/application/deliveries"
 	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
 	appoms "github.com/adirkuhn/commerceos/application/oms"
 	appsettings "github.com/adirkuhn/commerceos/application/settings"
@@ -137,7 +136,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret, publicAPIBaseURL st
 	recordActivity := appoms.NewRecordSalesOrderActivityUseCase(db, salesOrderRepo, repositories.NewSalesOrderActivityRepo(db), outboxRepo)
 	exportMyParcelOrderUC := appshipping.NewExportMyParcelOrderUseCase(db, connRepo, settingsRepo, fulfilmentOrderRepo, salesOrderRepo, lineItemRepo, myParcelFactory, encryptionSecret, recordActivity, outboxRepo)
 	ownDeliveryCheck := appshipping.NewOwnDeliveryCheck(db, salesOrderRepo,
-		appdeliveries.NewGetSettingsUseCase(db, repositories.NewDeliverySettingsRepo(db)),
+		appshipping.NewMappedOwnDeliveryMethods(db, repositories.NewMethodMappingRepo(db), preferencesRepo),
 		appsettings.NewModuleGate(db, repositories.NewModuleRepo(db)))
 
 	h := NewHandler(
