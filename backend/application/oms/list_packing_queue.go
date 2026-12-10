@@ -22,10 +22,11 @@ type activePackingSessionLister interface {
 	ListActiveBySalesOrders(ctx context.Context, salesOrderIDs []string) ([]omsDomain.PackingSession, error)
 }
 
-// coldChainCategories are the categories the shop marked cold chain (the
-// Deliveries settings) -- they split the queues into regular and frozen.
-type coldChainCategories interface {
-	ColdChainCategoryIDs(ctx context.Context) ([]string, error)
+// ownDeliveryMethods are the shipping methods the shop delivers itself on
+// an appointment (the shipping module's mappings) -- with the appointment
+// itself they split the queues into regular and frozen.
+type ownDeliveryMethods interface {
+	OwnDeliveryMethods(ctx context.Context) (omsDomain.OwnDeliveryMethods, error)
 }
 
 type packSessionScanChecker interface {
@@ -47,19 +48,19 @@ type orderQueue struct {
 	pickingRepo openPickingSessionLister
 	packingRepo activePackingSessionLister
 	packScans   packSessionScanChecker
-	coldChain   coldChainCategories
+	ownDelivery ownDeliveryMethods
 }
 
 func (q orderQueue) list(ctx context.Context, filter omsDomain.ListSalesOrdersFilter, page, perPage int, view omsDomain.QueueView) (*ListQueueResult, error) {
 	if view != omsDomain.QueueViewAll {
-		var cold []string
-		if q.coldChain != nil {
+		var own omsDomain.OwnDeliveryMethods
+		if q.ownDelivery != nil {
 			var err error
-			if cold, err = q.coldChain.ColdChainCategoryIDs(ctx); err != nil {
+			if own, err = q.ownDelivery.OwnDeliveryMethods(ctx); err != nil {
 				return nil, err
 			}
 		}
-		view.Narrow(&filter, cold)
+		view.Narrow(&filter, own)
 	}
 	if page <= 0 {
 		page = 1
@@ -140,10 +141,10 @@ func NewListPackingQueueUseCase(db *gorm.DB, orderRepo queueOrderLister, picking
 	return &ListPackingQueueUseCase{queue: orderQueue{db: db, orderRepo: orderRepo, pickingRepo: pickingRepo, packingRepo: packingRepo, packScans: packScans}}
 }
 
-// WithColdChain lets the queue split into its regular and frozen views;
-// without it nothing counts as frozen.
-func (uc *ListPackingQueueUseCase) WithColdChain(c coldChainCategories) *ListPackingQueueUseCase {
-	uc.queue.coldChain = c
+// WithOwnDelivery adds the own-delivery methods to the frozen view;
+// without it only orders with a booked appointment count as frozen.
+func (uc *ListPackingQueueUseCase) WithOwnDelivery(o ownDeliveryMethods) *ListPackingQueueUseCase {
+	uc.queue.ownDelivery = o
 	return uc
 }
 
@@ -165,9 +166,9 @@ func NewListPickingQueueUseCase(db *gorm.DB, orderRepo queueOrderLister, picking
 	return &ListPickingQueueUseCase{queue: orderQueue{db: db, orderRepo: orderRepo, pickingRepo: pickingRepo, packingRepo: packingRepo, packScans: packScans}}
 }
 
-// WithColdChain: see ListPackingQueueUseCase.WithColdChain.
-func (uc *ListPickingQueueUseCase) WithColdChain(c coldChainCategories) *ListPickingQueueUseCase {
-	uc.queue.coldChain = c
+// WithOwnDelivery: see ListPackingQueueUseCase.WithOwnDelivery.
+func (uc *ListPickingQueueUseCase) WithOwnDelivery(o ownDeliveryMethods) *ListPickingQueueUseCase {
+	uc.queue.ownDelivery = o
 	return uc
 }
 

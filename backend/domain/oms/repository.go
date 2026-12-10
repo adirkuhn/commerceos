@@ -100,9 +100,9 @@ type ListSalesOrdersFilter struct {
 	// matter. Either end may be open.
 	DeliveryFrom *time.Time
 	DeliveryTo   *time.Time
-	// ColdChain nil means "don't filter on this" -- see ColdChainFilter;
+	// Frozen nil means "don't filter on this" -- see FrozenFilter;
 	// powers the picking/packing queues' regular and frozen views.
-	ColdChain *ColdChainFilter
+	Frozen *FrozenFilter
 }
 
 type SalesOrderRepository interface {
