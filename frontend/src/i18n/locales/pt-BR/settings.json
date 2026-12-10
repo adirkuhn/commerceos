@@ -565,7 +565,7 @@
     "setUp": "Configurar plano de contas",
     "settingUp": "Configurando…",
     "setUpFailed": "Não foi possível configurar o plano de contas",
-    "once": "Isso é feito uma vez.",
+    "once": "Você pode recomeçar depois, desde que só lançamentos automáticos o usem.",
     "code": "Número",
     "name": "Nome",
     "usedFor": "Usada para",
@@ -631,7 +631,35 @@
     "adding": "Adicionando…",
     "saveFailed": "Não foi possível salvar a conta",
     "deleteFailed": "Não foi possível excluir a conta",
-    "addFailed": "Não foi possível adicionar a conta"
+    "addFailed": "Não foi possível adicionar a conta",
+    "held": {
+      "title": "A contabilidade ainda não começou",
+      "body": "Confira em qual conta cada uso lança (Configurações → Contabilidade) e então inicie a contabilidade. Nada é lançado até lá; tudo o que está esperando é lançado quando você iniciar.",
+      "start": "Iniciar contabilidade",
+      "check": "Conferir usos das contas",
+      "ownerStarts": "Um proprietário ou administrador inicia.",
+      "failed": "Não foi possível iniciar a contabilidade"
+    },
+    "reset": {
+      "title": "Recomeçar",
+      "intro": "Remova este plano de contas e configure-o de novo. As contas e os lançamentos automáticos são removidos; suas faturas, documentos e transações bancárias continuam e são lançados de novo no novo plano.",
+      "open": "Redefinir plano de contas…",
+      "blocked": "Este plano de contas não pode mais ser redefinido:",
+      "blocker": {
+        "imported": "Sua contabilidade veio de uma importação.",
+        "own_entries": "Há lançamentos manuais, saldos de abertura ou um encerramento de exercício.",
+        "vat_filed": "Uma declaração de IVA foi entregue.",
+        "year_closed": "Um exercício está encerrado.",
+        "accounts_in_use": "Documentos, regras bancárias, fornecedores ou ativos usam as contas."
+      },
+      "confirmTitle": "Redefinir o plano de contas?",
+      "confirmBody": "Todas as contas contábeis e os lançamentos automáticos são removidos. Isso não pode ser desfeito.",
+      "word": "redefinir",
+      "typeWord": "Digite {{word}} para confirmar",
+      "confirm": "Redefinir plano",
+      "cancel": "Cancelar",
+      "failed": "Não foi possível redefinir o plano de contas"
+    }
   },
   "tax": {
     "missingVat": "Sem IVA para {{products}}: estas linhas ficam em 0%.",
@@ -751,7 +779,7 @@
     "pickAccount": "Escolha uma conta",
     "pickFor": "Conta para {{role}}",
     "use": "Usar esta conta",
-    "inUse": "Tem lançamentos, então fica nesta conta.",
+    "inUse": "Tem lançamentos manuais ou importados, então fica nesta conta.",
     "addAssetAccounts": "Adicionar as contas do ativo imobilizado",
     "stockAccountsHint": "Adicionadas quando você passa a manter o estoque na contabilidade, abaixo.",
     "role": {
@@ -797,6 +825,7 @@
       "disposal_result": "ganho ou perda quando um ativo é vendido ou descartado",
       "exchange_result": "ganho ou perda quando outra moeda é paga a outra taxa",
       "payment_fees": "tarifas que um provedor de pagamento retém dos repasses"
-    }
+    },
+    "rebooks": "Só tem lançamentos automáticos: mover lança esses documentos de novo na nova conta."
   }
 }

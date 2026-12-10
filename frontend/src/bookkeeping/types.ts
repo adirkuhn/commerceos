@@ -57,8 +57,21 @@ export interface ChartScheme {
 
 export interface Chart {
   // null until the chart is set up; scheme '' is an empty chart.
-  setup: { scheme: string; set_up_at: string } | null
+  setup: ChartSetup | null
   schemes: ChartScheme[]
+}
+
+// Why a chart cannot be reset (api/ledger ChartResetBlocker).
+export type ChartResetBlocker = 'imported' | 'own_entries' | 'vat_filed' | 'year_closed' | 'accounts_in_use'
+
+export interface ChartSetup {
+  scheme: string
+  set_up_at: string
+  // Bookkeeping started; false while the chart is held: nothing is posted
+  // until the shop checked the account uses and started it.
+  confirmed: boolean
+  // Empty when the chart can be reset.
+  reset_blocked_by: ChartResetBlocker[]
 }
 
 export type LedgerAccountType =

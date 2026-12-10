@@ -9,7 +9,7 @@ import type { Oss } from '../../journal/vat/types'
 
 const auth = vi.hoisted(() => ({ role: 'customer_owner' }))
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 't', user: { role: auth.role } }) }))
-vi.mock('../api', () => ({ listLedgerAccounts: vi.fn() }))
+vi.mock('../api', () => ({ listLedgerAccounts: vi.fn(), getChart: vi.fn(), confirmChart: vi.fn() }))
 vi.mock('../../journal/api', () => ({ getPeriods: vi.fn(), listLedgerRoles: vi.fn(), assignLedgerRole: vi.fn(), setFiscalYearStart: vi.fn(), setVATFrequency: vi.fn() }))
 vi.mock('../../journal/vat/api', () => ({ getOss: vi.fn(), setOssRegistration: vi.fn() }))
 vi.mock('../../fixedassets/api', () => ({ setUpAssetAccounts: vi.fn() }))
@@ -31,11 +31,11 @@ const accounts: LedgerAccount[] = [
 
 function roles(): LedgerRoleStatus[] {
   return [
-    { role: 'debtors', group: 'core', profit_and_loss: false, account: { id: 'deb', code: '1300', name: 'Debtors' }, in_use: false },
-    { role: 'sales', group: 'core', profit_and_loss: true, account: { id: 'rev', code: '8000', name: 'Sales' }, in_use: true },
-    { role: 'suspense', group: 'core', profit_and_loss: false, account: null, in_use: false },
-    { role: 'stock', group: 'stock', profit_and_loss: false, account: null, in_use: false },
-    { role: 'depreciation', group: 'assets', profit_and_loss: true, account: null, in_use: false },
+    { role: 'debtors', group: 'core', profit_and_loss: false, account: { id: 'deb', code: '1300', name: 'Debtors' }, in_use: false, rebooks: true },
+    { role: 'sales', group: 'core', profit_and_loss: true, account: { id: 'rev', code: '8000', name: 'Sales' }, in_use: true, rebooks: false },
+    { role: 'suspense', group: 'core', profit_and_loss: false, account: null, in_use: false, rebooks: false },
+    { role: 'stock', group: 'stock', profit_and_loss: false, account: null, in_use: false, rebooks: false },
+    { role: 'depreciation', group: 'assets', profit_and_loss: true, account: null, in_use: false, rebooks: false },
   ]
 }
 
@@ -53,6 +53,7 @@ beforeEach(() => {
   vi.mocked(journalApi.listLedgerRoles).mockResolvedValue(roles())
   vi.mocked(journalApi.getPeriods).mockResolvedValue(periods)
   vi.mocked(vatApi.getOss).mockResolvedValue(oss)
+  vi.mocked(chartApi.getChart).mockResolvedValue({ setup: { scheme: '', set_up_at: '2026-12-01T10:00:00Z', confirmed: true, reset_blocked_by: [] }, schemes: [] })
 })
 
 describe('BookkeepingSettingsSection', () => {
@@ -65,9 +66,25 @@ describe('BookkeepingSettingsSection', () => {
     expect(suspense).toHaveTextContent('No account')
     expect(suspense).toHaveTextContent('anything not yet matched waits here')
     expect(screen.getByText('3 uses have no account yet.')).toBeInTheDocument()
-    expect(within(screen.getByTestId('ledger-role-sales')).getByText('Has entries, so it stays on this account.')).toBeInTheDocument()
+    expect(within(screen.getByTestId('ledger-role-sales')).getByText('Has entries made by hand or brought in, so it stays on this account.')).toBeInTheDocument()
     expect(within(screen.getByTestId('ledger-role-sales')).queryByRole('combobox')).not.toBeInTheDocument()
     expect(screen.getByText('stock books')).toBeInTheDocument()
+  })
+
+  it('says moving a use with only automatic entries books them again', async () => {
+    show()
+    expect(await within(await screen.findByTestId('ledger-role-debtors')).findByText(/books those documents again on the new account/)).toBeInTheDocument()
+    expect(within(screen.getByTestId('ledger-role-sales')).queryByText(/books those documents again/)).not.toBeInTheDocument()
+  })
+
+  it('asks to start bookkeeping while the new chart is held', async () => {
+    vi.mocked(chartApi.getChart).mockResolvedValue({ setup: { scheme: '', set_up_at: '2026-12-01T10:00:00Z', confirmed: false, reset_blocked_by: [] }, schemes: [] })
+    vi.mocked(chartApi.confirmChart).mockResolvedValue(undefined)
+    show()
+    const banner = await screen.findByTestId('chart-held')
+    expect(within(banner).queryByRole('link')).not.toBeInTheDocument()
+    await userEvent.click(within(banner).getByRole('button', { name: 'Start bookkeeping' }))
+    await waitFor(() => expect(chartApi.confirmChart).toHaveBeenCalledWith('t'))
   })
 
   it('offers only free accounts of the right kind and moves a use', async () => {
@@ -90,7 +107,7 @@ describe('BookkeepingSettingsSection', () => {
     show()
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Account for Owed by customers' }), 'deb2')
     await userEvent.click(screen.getByRole('button', { name: 'Use this account' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('already has entries')
+    expect(await screen.findByRole('alert')).toHaveTextContent('entries made by hand or brought in')
   })
 
   it('adds the fixed asset accounts', async () => {

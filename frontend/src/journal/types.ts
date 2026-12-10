@@ -223,6 +223,8 @@ export interface LedgerRoleStatus {
   profit_and_loss: boolean
   /** null while the chart has no account for it. */
   account: { id: string; code: string; name: string } | null
-  /** The account has entries: the use stays on it. */
+  /** The account has entries made by hand or brought in: the use stays on it. */
   in_use: boolean
+  /** The account only has entries posted from documents: moving the use books them again on the new account. */
+  rebooks: boolean
 }

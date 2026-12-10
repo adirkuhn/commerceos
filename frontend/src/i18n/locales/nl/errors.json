@@ -896,7 +896,7 @@
   "LEDGER_ROLE_ACCOUNT_UNKNOWN": "De gekozen rekening staat niet in het rekeningschema.",
   "LEDGER_ROLE_ACCOUNT_HAS_ROLE": "De gekozen rekening heeft al een ander gebruik. Kies een vrije rekening.",
   "LEDGER_ROLE_ACCOUNT_TYPE": "Dit gebruik vraagt om een resultatenrekening, of een balansrekening, en de gekozen rekening is de andere soort.",
-  "LEDGER_ROLE_IN_USE": "De rekening met dit gebruik heeft al boekingen, dus het gebruik blijft daar.",
+  "LEDGER_ROLE_IN_USE": "De rekening met dit gebruik heeft handmatige of geïmporteerde boekingen, dus het gebruik blijft daar.",
   "LEDGER_ACCOUNT_NOT_FOUND": "Deze grootboekrekening bestaat niet meer.",
   "LEDGER_ACCOUNT_CODE_REQUIRED": "Geef de rekening een nummer.",
   "LEDGER_ACCOUNT_NAME_REQUIRED": "Geef de rekening een naam.",
@@ -970,5 +970,7 @@
   "EXCHANGE_RATE_FORBIDDEN": "Alleen een eigenaar of beheerder kan de wisselkoersinstellingen wijzigen.",
   "ECB_RATES_OFF": "Zet eerst de ECB-koersen aan.",
   "ECB_UNAVAILABLE": "De ECB-koersen konden niet worden opgehaald. Probeer het later opnieuw.",
-  "ECB_INVALID_FEED": "De ECB stuurde iets dat geen koerslijst is. Probeer het later opnieuw."
+  "ECB_INVALID_FEED": "De ECB stuurde iets dat geen koerslijst is. Probeer het later opnieuw.",
+  "CHART_ALREADY_CONFIRMED": "Het boekhouden op dit schema is al gestart.",
+  "CHART_RESET_BLOCKED": "Het rekeningschema kan niet meer gereset worden: er wordt meer dan alleen automatisch op geboekt."
 }

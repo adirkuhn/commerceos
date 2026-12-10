@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
 import { idFromPath } from '../routes'
+import { ChartHeldBanner } from '../bookkeeping/ChartHeldBanner'
 import { AccountPage } from '../journal/AccountPage'
 import { BooksNav } from '../journal/BooksNav'
 import { booksLink, booksPath, pageOf } from '../journal/booksNav'
@@ -83,7 +84,10 @@ export default function Bookkeeping() {
   return (
     <div className="flex flex-col md:flex-row h-full overflow-hidden">
       <BooksNav active={page} onSelect={p => navigate(booksLink(p, page, location.search))} />
-      <div className="flex-1 min-w-0 min-h-0 overflow-hidden">{view()}</div>
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+        <ChartHeldBanner className="mx-5 mt-4 shrink-0" />
+        <div className="flex-1 min-h-0 overflow-hidden">{view()}</div>
+      </div>
     </div>
   )
 }

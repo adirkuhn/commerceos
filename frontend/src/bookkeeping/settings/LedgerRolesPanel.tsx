@@ -12,7 +12,8 @@ import { PROFIT_AND_LOSS_TYPES, type LedgerAccount } from '../types'
 // The uses the books rely on, by group: the account each has, or that it
 // is missing and what then cannot be booked. An owner or admin gives a
 // use to another free account of the right kind, as long as the account
-// that has it has no entries yet.
+// that has it has no entries made by hand or brought in; documents posted
+// on it are then booked again on the new account.
 export function LedgerRolesPanel({ token, accounts, roles, canEdit, onChanged }: {
   token: string
   accounts: LedgerAccount[]
@@ -104,6 +105,7 @@ function RoleRow({ role, accounts, canEdit, busy, onAssign }: {
         <p className={clsx('text-2xs', role.account ? 'text-ink-4' : 'text-warning')}>
           {role.account ? `${role.account.code} ${role.account.name}` : t('bookkeeping.missing')} · {t(`bookkeeping.roleFor.${role.role}`)}
         </p>
+        {canEdit && role.rebooks && <p className="text-2xs text-ink-4">{t('bookkeeping.rebooks')}</p>}
       </div>
       {canEdit && !role.in_use ? (
         <div className="flex items-center gap-2">

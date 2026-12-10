@@ -896,7 +896,7 @@
   "LEDGER_ROLE_ACCOUNT_UNKNOWN": "A conta escolhida não está no plano de contas.",
   "LEDGER_ROLE_ACCOUNT_HAS_ROLE": "A conta escolhida já tem outro uso. Escolha uma conta livre.",
   "LEDGER_ROLE_ACCOUNT_TYPE": "Este uso precisa de uma conta de resultado, ou de uma conta de balanço, e a conta escolhida é do outro tipo.",
-  "LEDGER_ROLE_IN_USE": "A conta com este uso já tem lançamentos, então o uso fica nela.",
+  "LEDGER_ROLE_IN_USE": "A conta com este uso tem lançamentos manuais ou importados, então o uso fica nela.",
   "LEDGER_ACCOUNT_NOT_FOUND": "Esta conta contábil não existe mais.",
   "LEDGER_ACCOUNT_CODE_REQUIRED": "Dê um número à conta.",
   "LEDGER_ACCOUNT_NAME_REQUIRED": "Dê um nome à conta.",
@@ -970,5 +970,7 @@
   "EXCHANGE_RATE_FORBIDDEN": "Somente um proprietário ou administrador pode alterar as configurações de câmbio.",
   "ECB_RATES_OFF": "Ative primeiro as taxas do BCE.",
   "ECB_UNAVAILABLE": "Não foi possível buscar as taxas do BCE. Tente novamente mais tarde.",
-  "ECB_INVALID_FEED": "O BCE enviou algo que não é uma lista de taxas. Tente novamente mais tarde."
+  "ECB_INVALID_FEED": "O BCE enviou algo que não é uma lista de taxas. Tente novamente mais tarde.",
+  "CHART_ALREADY_CONFIRMED": "A contabilidade já começou neste plano.",
+  "CHART_RESET_BLOCKED": "O plano de contas não pode mais ser redefinido: é usado por mais do que lançamentos automáticos."
 }

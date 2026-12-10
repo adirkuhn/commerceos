@@ -87,6 +87,18 @@ export function restoreLedgerAccount(token: string, id: string): Promise<LedgerA
   return codedRequest<LedgerAccount>('POST', `${base()}/ledger-accounts/${id}/restore`, token)
 }
 
+// POST /chart/confirm (owner/admin): start bookkeeping on a held chart;
+// everything waiting is posted. 409 CHART_ALREADY_CONFIRMED.
+export function confirmChart(token: string): Promise<void> {
+  return codedRequest<void>('POST', `${base()}/chart/confirm`, token)
+}
+
+// POST /chart/reset (owner/admin): remove the chart to set it up again.
+// 409 CHART_RESET_BLOCKED while anything but posting used it.
+export function resetChart(token: string): Promise<void> {
+  return codedRequest<void>('POST', `${base()}/chart/reset`, token)
+}
+
 // DELETE /ledger-accounts/{id} (owner/admin): only an account nothing
 // refers to. 409 LEDGER_ACCOUNT_IN_USE / LEDGER_ACCOUNT_HAS_ROLE.
 export function deleteLedgerAccount(token: string, id: string): Promise<void> {

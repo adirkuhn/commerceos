@@ -563,7 +563,7 @@
     "setUp": "Rekeningschema inrichten",
     "settingUp": "Bezig met inrichten…",
     "setUpFailed": "Kon het rekeningschema niet inrichten",
-    "once": "Dit doe je één keer.",
+    "once": "Je kunt later opnieuw beginnen, zolang alleen automatische boekingen het gebruiken.",
     "code": "Nummer",
     "name": "Naam",
     "usedFor": "Gebruikt voor",
@@ -629,7 +629,35 @@
     "adding": "Toevoegen…",
     "saveFailed": "Kon de rekening niet opslaan",
     "deleteFailed": "Kon de rekening niet verwijderen",
-    "addFailed": "Kon de rekening niet toevoegen"
+    "addFailed": "Kon de rekening niet toevoegen",
+    "held": {
+      "title": "Het boekhouden is nog niet gestart",
+      "body": "Controleer op welke rekening elk gebruik boekt (Instellingen → Boekhouding) en start dan het boekhouden. Tot dan wordt niets geboekt; alles wat wacht wordt geboekt zodra je start.",
+      "start": "Boekhouden starten",
+      "check": "Rekeninggebruik controleren",
+      "ownerStarts": "Een eigenaar of beheerder start het.",
+      "failed": "Kon het boekhouden niet starten"
+    },
+    "reset": {
+      "title": "Opnieuw beginnen",
+      "intro": "Verwijder dit rekeningschema en richt het opnieuw in. De rekeningen en de automatische boekingen worden verwijderd; je facturen, documenten en banktransacties blijven en worden op het nieuwe schema opnieuw geboekt.",
+      "open": "Rekeningschema resetten…",
+      "blocked": "Dit rekeningschema kan niet meer gereset worden:",
+      "blocker": {
+        "imported": "Je administratie is via een import binnengehaald.",
+        "own_entries": "Er zijn handmatige boekingen, beginbalansen of een jaarafsluiting.",
+        "vat_filed": "Er is een btw-aangifte ingediend.",
+        "year_closed": "Er is een boekjaar afgesloten.",
+        "accounts_in_use": "Documenten, bankregels, leveranciers of activa gebruiken de rekeningen."
+      },
+      "confirmTitle": "Rekeningschema resetten?",
+      "confirmBody": "Alle grootboekrekeningen en de automatische boekingen worden verwijderd. Dit kan niet ongedaan worden gemaakt.",
+      "word": "reset",
+      "typeWord": "Typ {{word}} om te bevestigen",
+      "confirm": "Schema resetten",
+      "cancel": "Annuleren",
+      "failed": "Kon het rekeningschema niet resetten"
+    }
   },
   "tax": {
     "missingVat": "Geen btw voor {{products}}: deze regels staan op 0%.",
@@ -749,7 +777,7 @@
     "pickAccount": "Kies een rekening",
     "pickFor": "Rekening voor {{role}}",
     "use": "Deze rekening gebruiken",
-    "inUse": "Heeft boekingen, dus blijft op deze rekening.",
+    "inUse": "Heeft handmatige of geïmporteerde boekingen, dus het blijft op deze rekening.",
     "addAssetAccounts": "Rekeningen voor vaste activa toevoegen",
     "stockAccountsHint": "Worden toegevoegd zodra je hieronder voorraad in de boekhouding bijhoudt.",
     "role": {
@@ -795,6 +823,7 @@
       "disposal_result": "winst of verlies bij verkoop of afvoeren",
       "exchange_result": "winst of verlies als een andere valuta tegen een andere koers betaald wordt",
       "payment_fees": "kosten die een betaalprovider van zijn uitbetalingen inhoudt"
-    }
+    },
+    "rebooks": "Heeft alleen automatische boekingen: verplaatsen boekt die documenten opnieuw op de nieuwe rekening."
   }
 }
