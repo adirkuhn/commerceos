@@ -982,5 +982,18 @@
   "DELIVERY_PAYOUT_ALREADY_PAID": "A chosen delivery was already paid.",
   "DELIVERY_PAYOUT_NEEDS_KM": "A chosen delivery is paid per km and has no distance yet.",
   "DELIVERY_PAYOUT_ORDER_NOT_IN_PERIOD": "A chosen delivery isn't this courier's in this period.",
-  "DELIVERY_PAYOUT_ALREADY_VOIDED": "This payout was already voided."
+  "DELIVERY_PAYOUT_ALREADY_VOIDED": "This payout was already voided.",
+  "CARRIER_NOT_FOUND": "Carrier not found.",
+  "CARRIER_NAME_REQUIRED": "A carrier needs a name.",
+  "CARRIER_NAME_TAKEN": "A carrier with this name already exists.",
+  "CARRIER_IN_USE": "A shipping method mapping uses this carrier. Change the mapping first.",
+  "SHIPPING_CONFIG_FORBIDDEN": "Only an owner or admin can change the shipping setup.",
+  "MAPPING_NOT_FOUND": "Shipping method mapping not found.",
+  "MAPPING_METHOD_REQUIRED": "Pick a shipping method.",
+  "MAPPING_METHOD_TAKEN": "This shipping method already has a mapping.",
+  "MAPPING_CARRIER_UNKNOWN": "Pick one of the shop's carriers.",
+  "MAPPING_PROVIDERS_REQUIRED": "Add at least one provider.",
+  "MAPPING_PROVIDER_UNKNOWN": "Pick one of the shop's shipping providers.",
+  "MAPPING_PROVIDER_REPEATED": "A provider can be in the list only once.",
+  "MAPPING_PROVIDER_CANT_SHIP": "This provider can't ship with the chosen carrier."
 }

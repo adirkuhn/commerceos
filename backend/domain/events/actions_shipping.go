@@ -13,7 +13,19 @@ var (
 	CarrierOverrideUpdated = defineAction("shipping.carrier_override.updated",
 		"A carrier's per-connection option overrides were set. entity_id is the connection id. data: carrier. changes: package_type, signature_required, only_recipient, insure_by_default, tracking_url_template.")
 	ShippingPreferencesUpdated = defineAction("shipping.preferences.updated",
-		"The tenant's default shipping connection (used by packing) changed. entity_id is the tenant id. changes: default_connection_id (null = not chosen, the oldest shipping connection is used).")
+		"The tenant's default shipping connection (used by packing) or turned-off providers changed. entity_id is the tenant id. changes: default_connection_id (null = not chosen, the oldest shipping connection is used), disabled_providers (connection ids or internal, never suggested or offered in packing).")
+	CarrierCreated = defineAction("shipping.carrier.created",
+		"The shop added a carrier of its own (next to the built-in ones). entity_id is the carrier id. data: name.")
+	CarrierUpdated = defineAction("shipping.carrier.updated",
+		"One of the shop's own carriers was renamed. entity_id is the carrier id. changes: name.")
+	CarrierDeleted = defineAction("shipping.carrier.deleted",
+		"One of the shop's own carriers, not used by any mapping, was deleted. entity_id is the carrier id.")
+	MethodMappingCreated = defineAction("shipping.method_mapping.created",
+		"A shop shipping method was mapped to a carrier and an ordered list of providers. entity_id is the mapping id. data: shipping_method, carrier, providers.")
+	MethodMappingUpdated = defineAction("shipping.method_mapping.updated",
+		"A shipping-method mapping changed. entity_id is the mapping id. changes: shipping_method, carrier, providers.")
+	MethodMappingDeleted = defineAction("shipping.method_mapping.deleted",
+		"A shipping-method mapping was deleted; orders with that method fall back to the default connection. entity_id is the mapping id. data: shipping_method.")
 	ShippingAddressesUpdated = defineAction("shipping.addresses.updated",
 		"The tenant's label sender address or return address changed. entity_id is the tenant id. changes: sender_address, return_address (null = not set: the sender falls back to the company profile address, returns go to the sender).")
 	WebhookEventRedispatched = defineAction("shipping.webhook_event.redispatched",
