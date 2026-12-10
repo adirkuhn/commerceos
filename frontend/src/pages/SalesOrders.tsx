@@ -26,6 +26,12 @@ import { EntityHoverCard } from '../entities/EntityHoverCard'
 import { BulkSummaryDialog, bulkReason, type BulkSkipped } from '../documents/BulkSummaryDialog'
 import { bulkSalesOrderPdfs, bulkSendSalesOrders } from '../oms/api'
 import { downloadBlob } from '../newsletter/download'
+import { DeliveryDayFilter } from '../deliveries/DeliveryDayFilter'
+import { OwnDeliveryBadge } from '../deliveries/OwnDeliveryBadge'
+import { useOwnDeliveryCheck } from '../deliveries/useOwnDelivery'
+import { useOrderCouriers } from '../deliveries/couriers/useOrderCouriers'
+import { AssignCourierBar } from '../deliveries/couriers/AssignCourierBar'
+import { CourierTag } from '../deliveries/couriers/CourierTag'
 
 const PAGE_SIZE = 20
 
@@ -108,6 +114,9 @@ export default function SalesOrders() {
   // shipDue: also not a filter button -- arrives via the Today page's
   // "orders to ship today" link (?ship_due=true).
   const [shipDue, setShipDue] = useState(() => searchParams.get('ship_due') === 'true')
+  // deliveryDay: one booked own-delivery day ("YYYY-MM-DD"), "" for any.
+  const [deliveryDay, setDeliveryDay] = useState(() => searchParams.get('delivery_day') ?? '')
+  const isOwnDelivery = useOwnDeliveryCheck(token ?? '')
 
   // The open order lives in the URL (/sales-orders/<uuid>, or
   // /sales-orders/new) -- read via location.pathname (not useParams) so it
@@ -135,8 +144,9 @@ export default function SalesOrders() {
     if (fulfilledFilter) params.set('fulfilled', fulfilledFilter)
     if (customerId) params.set('customer_id', customerId)
     if (shipDue) params.set('ship_due', 'true')
+    if (deliveryDay) params.set('delivery_day', deliveryDay)
     return params
-  }, [page, sortBy, sortDir, sourceFilter, statusFilter, fulfilledFilter, customerId, shipDue])
+  }, [page, sortBy, sortDir, sourceFilter, statusFilter, fulfilledFilter, customerId, shipDue, deliveryDay])
 
   useEffect(() => {
     // Don't touch the query string while viewing a record -- it now lives
@@ -154,7 +164,7 @@ export default function SalesOrders() {
     navigate(`/sales-orders${qs ? `?${qs}` : ''}`)
   }
 
-  const hasActiveFilters = sourceFilter.length > 0 || statusFilter.length > 0 || fulfilledFilter !== '' || customerId !== null || shipDue
+  const hasActiveFilters = sourceFilter.length > 0 || statusFilter.length > 0 || fulfilledFilter !== '' || customerId !== null || shipDue || deliveryDay !== ''
 
   function clearFilters() {
     setSourceFilter([])
@@ -162,6 +172,7 @@ export default function SalesOrders() {
     setFulfilledFilter('')
     setCustomerId(null)
     setShipDue(false)
+    setDeliveryDay('')
     setPage(1)
   }
 
@@ -170,12 +181,16 @@ export default function SalesOrders() {
     fulfilled: fulfilledFilter === '' ? undefined : fulfilledFilter === 'true',
     customerId: customerId ?? undefined,
     shipDue: shipDue || undefined,
+    deliveryFrom: deliveryDay || undefined,
+    deliveryTo: deliveryDay || undefined,
   })
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set())
+  const orderCouriers = useOrderCouriers(token ?? '', salesOrders.map(o => o.id))
   const [bulkStatus, setBulkStatus] = useState('')
   const [bulkFulfilled, setBulkFulfilled] = useState('')
   const [bulkApplying, setBulkApplying] = useState(false)
   const [bulkError, setBulkError] = useState('')
+  const [courierNotice, setCourierNotice] = useState('')
   const [docSummary, setDocSummary] = useState<{ action: 'send' | 'mark-sent' | 'pdf'; done: number; skipped: BulkSkipped[] } | null>(null)
   const orderLabel = (id: string) => {
     const o = salesOrders.find(x => x.id === id)
@@ -356,6 +371,7 @@ export default function SalesOrders() {
               <option value="false">{t('list.onlyUnfulfilled')}</option>
             </select>
           </label>
+          <DeliveryDayFilter day={deliveryDay} onChange={day => { setDeliveryDay(day); setPage(1) }} />
           {customerId && (
             <span className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-accent/15 text-accent">
               {t('list.oneCustomer')}
@@ -422,13 +438,16 @@ export default function SalesOrders() {
             className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-ink-2 hover:bg-hover disabled:opacity-50">
             <Download size={13} aria-hidden /> {t('bulkDocs.download')}
           </button>
+          <AssignCourierBar token={token ?? ''} orderIds={Array.from(checkedIds)} couriers={orderCouriers.couriers}
+            onDone={message => { setCourierNotice(message); orderCouriers.refresh() }} />
           <button
-            onClick={() => { setCheckedIds(new Set()); setBulkStatus(''); setBulkFulfilled(''); setBulkError('') }}
+            onClick={() => { setCheckedIds(new Set()); setBulkStatus(''); setBulkFulfilled(''); setBulkError(''); setCourierNotice('') }}
             disabled={bulkApplying}
             className="text-xs font-medium text-ink-3 hover:text-ink-2 disabled:opacity-50"
           >
             {t('common:actions.clear')}
           </button>
+          {courierNotice && <span role="status" className="text-xs text-ink-2 ml-auto">{courierNotice}</span>}
           {bulkError && <span className="text-xs text-danger ml-auto">{bulkError}</span>}
         </div>
       )}
@@ -489,6 +508,8 @@ export default function SalesOrders() {
                 <td className="px-3 py-2.5 max-w-[200px]">
                   <p className="font-semibold text-ink truncate tabular-nums"><EntityHoverCard type="order" id={o.id}>#{o.number || o.external_order_id}</EntityHoverCard></p>
                   <p className="text-2xs text-ink-4 truncate">{formatDateTime(o.occurred_at)}</p>
+                  {isOwnDelivery(o) && <OwnDeliveryBadge delivery={o.local_delivery} />}
+                  {orderCouriers.names.has(o.id) && <CourierTag name={orderCouriers.names.get(o.id) ?? ''} />}
                 </td>
                 <td className="px-3 py-2.5 text-ink-3 max-w-[220px] truncate"><EntityHoverCard type="customer" id={o.customer_id}>{customerName(o)}</EntityHoverCard></td>
                 <td className="px-3 py-2.5 text-ink-3">{salesOrderSourceLabel(o.source)}</td>

@@ -62,6 +62,10 @@ export interface ListSalesOrdersParams {
   // "orders to ship today" button. The rule lives in the backend
   // (ListSalesOrdersFilter.ShipDueOnOrBefore).
   shipDue?: boolean
+  // deliveryFrom/deliveryTo: "YYYY-MM-DD" -- orders with a booked own
+  // delivery on a day in the range, both ends inclusive.
+  deliveryFrom?: string
+  deliveryTo?: string
   // Orders created from this quote.
   quoteId?: string
 }
@@ -87,6 +91,8 @@ export async function listSalesOrders(token: string, params: ListSalesOrdersPara
   if (params.customerId) qs.set('customer_id', params.customerId)
   if (params.quoteId) qs.set('quote_id', params.quoteId)
   if (params.shipDue) qs.set('ship_due', 'true')
+  if (params.deliveryFrom) qs.set('delivery_from', params.deliveryFrom)
+  if (params.deliveryTo) qs.set('delivery_to', params.deliveryTo)
   const query = qs.toString()
 
   const result = await request<{ sales_orders: SalesOrder[]; total: number }>(

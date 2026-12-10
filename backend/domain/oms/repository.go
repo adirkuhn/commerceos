@@ -91,6 +91,12 @@ type ListSalesOrdersFilter struct {
 	// and the Sales Orders list's ship_due filter, with today's date in the
 	// tenant's reporting timezone.
 	ShipDueOnOrBefore *time.Time
+	// DeliveryFrom/DeliveryTo nil means "don't filter on this". Set to
+	// narrow to orders with a booked own delivery (SalesOrder.LocalDelivery)
+	// on a day inside the range, both ends inclusive; only their Y/M/D
+	// matter. Either end may be open.
+	DeliveryFrom *time.Time
+	DeliveryTo   *time.Time
 }
 
 type SalesOrderRepository interface {

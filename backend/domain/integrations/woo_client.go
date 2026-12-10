@@ -184,14 +184,27 @@ type WooOrder struct {
 	// reported no shipping line at all (e.g. an all-digital order).
 	ShippingMethod      string
 	ShippingMethodTitle string
-	DateCreated         string
-	DateModified        string
-	DatePaid            string // "" if unpaid
-	DateCompleted       string // "" if not completed
-	LineItems           []WooOrderLineItem
+	// LocalDelivery is the day and time range the shop delivers the order
+	// itself, booked through the cb-frozen-delivery plugin; empty fields
+	// when the order has none. Raw strings, parsed by the import use case.
+	LocalDelivery WooLocalDelivery
+	DateCreated   string
+	DateModified  string
+	DatePaid      string // "" if unpaid
+	DateCompleted string // "" if not completed
+	LineItems     []WooOrderLineItem
 	// FeeLines are the order's extra charges (e.g. a packaging fee) --
 	// part of Total, not imported as lines.
 	FeeLines []WooFeeLine
+}
+
+// WooLocalDelivery is an order's booked own delivery as Woo stores it:
+// Date "Y-m-d" (shop time zone), Slot "HH:MM-HH:MM", PresenceConfirmedAt
+// ISO 8601 UTC. Empty strings when absent.
+type WooLocalDelivery struct {
+	Date                string
+	Slot                string
+	PresenceConfirmedAt string
 }
 
 // WooFeeLine is one fee on a Woo order; Total/TotalTax are raw decimal strings.

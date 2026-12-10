@@ -353,8 +353,9 @@ func (uc *ImportWooOrdersUseCase) routeToExisting(ctx context.Context, existing 
 		in.CustomerID = customerID
 	}
 	paymentChanged := applyWooPaymentChanges(*existing, wo, &in)
+	shippingChanged := applyWooShippingChanges(*existing, wo, externalOrderID, &in)
 
-	if in.Status == nil && in.Billing == nil && in.Shipping == nil && in.CustomerNote == nil && in.CustomerID == nil && !paymentChanged {
+	if in.Status == nil && in.Billing == nil && in.Shipping == nil && in.CustomerNote == nil && in.CustomerID == nil && !paymentChanged && !shippingChanged {
 		result.Unchanged++
 		return
 	}

@@ -6,9 +6,10 @@ import { DefaultShippingProviderSetting } from '../shipping/DefaultShippingProvi
 import { ShippingAddressesSetting } from '../shipping/addresses/ShippingAddressesSetting'
 import { useShippingConnections } from '../shipping/useShippingConnections'
 import { INTEGRATIONS_PATH } from '../integrations/integrationsPaths'
+import { OwnDeliverySetting } from '../deliveries/OwnDeliverySetting'
 
-// Settings -> Shipping: packing's default shipping provider and the sender
-// / return addresses on labels. Every role may read; owners and admins
+// Settings -> Shipping: packing's default shipping provider, the sender
+// / return addresses on labels and the shop's own deliveries. Every role may read; owners and admins
 // change them. Without a shipping connection there is nothing to set yet.
 export function ShippingSettingsSection() {
   const { token, user } = useAuth()
@@ -30,6 +31,7 @@ export function ShippingSettingsSection() {
       )}
       <DefaultShippingProviderSetting token={token ?? ''} canEdit={canEdit} />
       <ShippingAddressesSetting token={token ?? ''} canEdit={canEdit} />
+      <OwnDeliverySetting token={token ?? ''} canEdit={canEdit} />
     </div>
   )
 }

@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react'
 import type { SalesOrder } from '../oms/types'
 import * as shippingApi from '../shipping/api'
 import { useLabelConnection } from '../shipping/useLabelConnection'
+import { useOwnDelivery } from '../deliveries/useOwnDelivery'
 import type { RecipientAddress, Shipment } from '../shipping/types'
 import { loadShipmentLabelIntoTab, openShipmentLabel } from '../shipping/openLabel'
 import { apiErrorText } from '../api/apiErrorText'
@@ -29,7 +30,11 @@ export interface AddressChoice {
 // picking) is what gates "ready to ship".
 export function useShippingLabel({ token, activeOrder, beforeCreate, onError }: ShippingLabelOptions) {
   const shipping = useLabelConnection(token ?? '')
-  const { connection: shippingConnection, labelSize } = shipping
+  // An order the shop delivers itself never gets a carrier label: no
+  // connection is offered for it.
+  const ownDelivery = useOwnDelivery(token ?? '', activeOrder)
+  const { labelSize } = shipping
+  const shippingConnection = ownDelivery ? null : shipping.connection
   const [labelStep, setLabelStep] = useState<LabelStep | null>(null)
   const [pendingRecipient, setPendingRecipient] = useState<RecipientAddress | null>(null)
   const [pendingCarrier, setPendingCarrier] = useState<number | null>(null)
@@ -49,7 +54,7 @@ export function useShippingLabel({ token, activeOrder, beforeCreate, onError }: 
   }, [activeOrder?.id])
 
   async function createLabel() {
-    if (!token || !activeOrder) return
+    if (!token || !activeOrder || ownDelivery) return
     if (!await beforeCreate()) return
     const shipments = await shippingApi.listShipmentsForOrder(token, activeOrder.id)
     const active = shipments.find(s => !s.cancelled_at)
@@ -121,7 +126,7 @@ export function useShippingLabel({ token, activeOrder, beforeCreate, onError }: 
   }
 
   return {
-    shipping, shippingConnection, autoPrintEnabled: shipping.autoPrintEnabled, createdShipmentId,
+    shipping, shippingConnection, ownDelivery, autoPrintEnabled: shipping.autoPrintEnabled, createdShipmentId,
     labelStep, pendingRecipient, pendingCarrier, pendingPackageType,
     labelSize, setLabelSize: shipping.setLabelSize, labelTab, existingShipment,
     createLabel, openLabel, printLabel, confirmAddress,

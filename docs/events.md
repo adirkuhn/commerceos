@@ -16,7 +16,7 @@ the same transaction as the change, published to NATS JetStream by the relay
   `created`, `updated`, `deleted`, `status_changed`, `item_scanned` -- not `create`, `update_status`.
 - All lowercase, exactly three dot-separated parts. Enforced by `domain/events/naming_test.go`.
 
-Domains: `apikeys`, `assistant`, `bank`, `bookkeeping`, `channels`, `collections`, `coupons`, `customers`, `deadletters`, `fx`, `iam`, `incoming`, `integrations`, `inventory`, `invoices`, `messagecenter`, `newsletter`, `notifications`, `oms`, `payments`, `pms`, `procurement`, `promotions`, `quotes`, `reviews`, `scheduler`, `settings`, `shipping`, `storefront`, `suppliers`, `tax`, `theme`, `webhook_forwarding`, `whatsapp`.
+Domains: `apikeys`, `assistant`, `bank`, `bookkeeping`, `channels`, `collections`, `coupons`, `customers`, `deadletters`, `deliveries`, `fx`, `iam`, `incoming`, `integrations`, `inventory`, `invoices`, `messagecenter`, `newsletter`, `notifications`, `oms`, `payments`, `pms`, `procurement`, `promotions`, `quotes`, `reviews`, `scheduler`, `settings`, `shipping`, `storefront`, `suppliers`, `tax`, `theme`, `webhook_forwarding`, `whatsapp`.
 
 ## Standard action event
 
@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-401 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+410 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -215,6 +215,20 @@ Payload (`events.EntityAction`):
 |---|---|---|---|
 | `deadletters.dead_letter.discarded` | action | A super-admin deleted a dead-lettered event without processing it. entity_id is the event ID. data: stream, sequence, subject, consumer, error. | envelope |
 | `deadletters.dead_letter.retried` | action | A super-admin published a dead-lettered event again for the consumer that failed it, and removed it from the dead-letter queue. entity_id is the event ID. data: stream, sequence, subject, consumer (empty: every consumer on the subject). | envelope |
+
+### deliveries
+
+| Subject | Kind | Description | Payload |
+|---|---|---|---|
+| `deliveries.assignment.assigned` | action | An order was given to a courier to deliver on a day. entity_id is the sales order id. changes: courier_id, delivery_date. | envelope |
+| `deliveries.assignment.unassigned` | action | An order was taken off its courier. entity_id is the sales order id. | envelope |
+| `deliveries.assignment.updated` | action | An assigned delivery's day or km changed. entity_id is the sales order id. changes: delivery_date, distance_meters. | envelope |
+| `deliveries.courier.created` | action | A courier (a person or company paid to deliver the shop's orders) was added. entity_id is the courier id. | envelope |
+| `deliveries.courier.deleted` | action | A courier without deliveries was deleted. entity_id is the courier id. | envelope |
+| `deliveries.courier.updated` | action | A courier's details, VAT rate, rates or active flag changed. entity_id is the courier id. changes: the fields that changed. | envelope |
+| `deliveries.payout.paid` | action | A courier was paid for a set of deliveries; none of them can be paid again. entity_id is the payout id. Its invoice is booked through incoming documents like any purchase invoice. | envelope |
+| `deliveries.payout.voided` | action | A courier payout was voided; its deliveries can be paid again. entity_id is the payout id. | envelope |
+| `deliveries.settings.updated` | action | The tenant's own-delivery settings changed. entity_id is the tenant id. changes: own_delivery_methods (shipping methods delivered by the shop itself, never a carrier label), cold_chain_category_ids (categories marked cold chain on the delivery list). | envelope |
 
 ### fx
 

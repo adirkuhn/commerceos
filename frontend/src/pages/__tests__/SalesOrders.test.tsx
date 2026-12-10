@@ -470,6 +470,48 @@ describe('Sales orders list', () => {
     expect(screen.queryByText('Due to ship today')).not.toBeInTheDocument()
   })
 
+  // An own-delivery order shows its booked day + time range in the row.
+  it('marks an order the shop delivers itself with its booked day and time range', async () => {
+    vi.mocked(omsApi.listSalesOrders).mockResolvedValue({ salesOrders: [
+      salesOrder({ local_delivery: { date: '2026-12-12', slot_start: '09:00', slot_end: '22:00', presence_confirmed_at: null } }),
+      salesOrder({ id: 'so-2', number: '1002' }),
+    ], total: 2 })
+
+    render(<MemoryRouter initialEntries={['/sales-orders']}><SalesOrders /></MemoryRouter>)
+    await screen.findByText('#1002')
+
+    expect(screen.getAllByText(/^Own delivery/)).toHaveLength(1)
+    expect(screen.getByText('Own delivery: Sat, Dec 12, 09:00–22:00')).toBeInTheDocument()
+  })
+
+  // ?delivery_day= narrows to one booked delivery day; picking or clearing
+  // the day keeps it in the URL like every other filter.
+  it('filters to one delivery day from the URL and clears it', async () => {
+    vi.mocked(omsApi.listSalesOrders).mockResolvedValue({ salesOrders: [salesOrder()], total: 1 })
+
+    render(<MemoryRouter initialEntries={['/sales-orders?delivery_day=2026-12-12']}><SalesOrders /></MemoryRouter>)
+    await screen.findByText('#1001')
+
+    expect(omsApi.listSalesOrders).toHaveBeenCalledWith('test-token', expect.objectContaining({ deliveryFrom: '2026-12-12', deliveryTo: '2026-12-12' }))
+    expect(screen.getByLabelText('Delivery day')).toHaveValue('2026-12-12')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clear delivery day' }))
+
+    await waitFor(() => expect(vi.mocked(omsApi.listSalesOrders).mock.lastCall?.[1]?.deliveryFrom).toBeUndefined())
+    expect(screen.getByLabelText('Delivery day')).toHaveValue('')
+  })
+
+  it('picking a delivery day filters to it', async () => {
+    vi.mocked(omsApi.listSalesOrders).mockResolvedValue({ salesOrders: [salesOrder()], total: 1 })
+
+    render(<MemoryRouter initialEntries={['/sales-orders']}><SalesOrders /></MemoryRouter>)
+    await screen.findByText('#1001')
+
+    fireEvent.change(screen.getByLabelText('Delivery day'), { target: { value: '2026-12-19' } })
+
+    await waitFor(() => expect(omsApi.listSalesOrders).toHaveBeenLastCalledWith('test-token', expect.objectContaining({ deliveryFrom: '2026-12-19', deliveryTo: '2026-12-19', page: 1 })))
+  })
+
   it('does not show the customer chip or Clear filters when no customer filter is active', async () => {
     vi.mocked(omsApi.listSalesOrders).mockResolvedValue({ salesOrders: [salesOrder()], total: 1 })
 

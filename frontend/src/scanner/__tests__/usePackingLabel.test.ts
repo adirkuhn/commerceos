@@ -8,11 +8,14 @@ import type { Shipment, RecipientAddress } from '../../shipping/types'
 vi.mock('../api', () => ({ touchPackingSession: vi.fn() }))
 vi.mock('../../shipping/api', () => ({ listShippingConnections: vi.fn(), getShippingSettings: vi.fn(), listShipmentsForOrder: vi.fn(), createShipment: vi.fn() }))
 vi.mock('../../shipping/openLabel', () => ({ openShipmentLabel: vi.fn(), loadShipmentLabelIntoTab: vi.fn() }))
+vi.unmock('../../deliveries/useDeliverySettings')
+vi.mock('../../deliveries/api', () => ({ getDeliverySettings: vi.fn() }))
 
 import * as api from '../api'
 import * as shippingApi from '../../shipping/api'
 import { openShipmentLabel, loadShipmentLabelIntoTab } from '../../shipping/openLabel'
 import { shippingConnectionsOf } from '../../test/shippingConnections'
+import * as deliveriesApi from '../../deliveries/api'
 
 const MYPARCEL = [{ id: 'c1', provider: 'myparcel' }]
 const order = { id: 'so-1' } as SalesOrder
@@ -38,6 +41,7 @@ async function setup(finished = false) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.mocked(deliveriesApi.getDeliverySettings).mockResolvedValue({ own_delivery_methods: ['cb_frozen_delivery'], cold_chain_category_ids: [] })
   reload = vi.fn().mockResolvedValue(undefined)
   onAuthError = vi.fn()
   setError = vi.fn()
@@ -158,5 +162,16 @@ describe('usePackingLabel creating', () => {
     act(() => result.current.confirmAddress({ carrier: 4, packageType: 1, recipient }))
     await act(async () => { await result.current.printLabel() })
     expect(shippingApi.createShipment).toHaveBeenCalledWith('t', expect.objectContaining({ connection_id: 'c2', carrier: 4 }))
+  })
+
+  it('offers no carrier label for an order the shop delivers itself', async () => {
+    withConnections(MYPARCEL)
+    const frozen = { id: 'so-2', shipping_method: 'cb_frozen_delivery' } as SalesOrder
+    const { result } = renderHook(() => usePackingLabel({ token: 't', sessionId: 'pack-1', order: frozen, finished: false, reload, onAuthError, setError }))
+    await waitFor(() => expect(result.current.ownDelivery).toBe(true))
+
+    expect(result.current.shippingConnection).toBeNull()
+    await act(() => result.current.createLabel())
+    expect(shippingApi.listShipmentsForOrder).not.toHaveBeenCalled()
   })
 })

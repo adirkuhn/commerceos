@@ -152,7 +152,7 @@ func toWooOrder(o wc.Order) integrationsDomain.WooOrder {
 		Billing: toWooAddress(o.Billing), Shipping: toWooShippingAddress(o.Shipping), CustomerNote: o.CustomerNote,
 		Currency: o.Currency, DiscountTotal: o.DiscountTotal, ShippingTotal: o.ShippingTotal, ShippingTax: o.ShippingTax,
 		TotalTax: o.TotalTax, Total: o.Total, PaymentMethod: o.PaymentMethod, PaymentMethodTitle: o.PaymentMethodTitle,
-		ShippingMethod: shippingMethod, ShippingMethodTitle: shippingMethodTitle,
+		ShippingMethod: shippingMethod, ShippingMethodTitle: shippingMethodTitle, LocalDelivery: toWooLocalDelivery(o.MetaData),
 		TransactionID: o.TransactionID, DateCreated: o.DateCreatedGmt, DateModified: o.DateModifiedGmt,
 		DatePaid: o.DatePaidGmt, DateCompleted: o.DateCompletedGmt, LineItems: lineItems, FeeLines: feeLines,
 	}

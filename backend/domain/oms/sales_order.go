@@ -205,6 +205,10 @@ type SalesOrder struct {
 	// integrations.BolOrder.ShipByDate for the rule. Powers the "orders to
 	// ship today" queue (ListSalesOrdersFilter.ShipDueOnOrBefore).
 	ShipByDate *time.Time
+	// LocalDelivery is the day and time range the shop delivers this order
+	// itself (no carrier); nil for a carrier-shipped order. Set through
+	// BookLocalDelivery, which keeps ShipByDate in step.
+	LocalDelivery *LocalDelivery
 
 	// ShippingMethod/ShippingMethodTitle mirror PaymentMethod/
 	// PaymentMethodTitle's shape -- ShippingMethod is the machine slug

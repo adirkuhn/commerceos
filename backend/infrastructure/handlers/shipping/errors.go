@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
+	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	shippingDomain "github.com/adirkuhn/commerceos/domain/shipping"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 )
@@ -18,8 +19,10 @@ func writeError(c *gin.Context, status int, code, message string) {
 func mapErr(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, shippingDomain.ErrShipmentNotFound), errors.Is(err, integrationsDomain.ErrNoTenantContext),
-		errors.Is(err, shippingDomain.ErrAddressNotFound):
+		errors.Is(err, shippingDomain.ErrAddressNotFound), errors.Is(err, omsDomain.ErrSalesOrderNotFound):
 		middleware.FailErr(c, http.StatusNotFound, "not_found", err)
+	case errors.Is(err, omsDomain.ErrOwnDeliveryNoCarrierLabel):
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "own_delivery", err)
 	case errors.Is(err, shippingDomain.ErrShippingPreferencesForbidden):
 		middleware.FailErr(c, http.StatusForbidden, "forbidden", err)
 	case errors.Is(err, integrationsDomain.ErrConnectionNotFound):

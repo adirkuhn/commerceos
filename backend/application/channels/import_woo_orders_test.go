@@ -229,11 +229,15 @@ func TestImportWooOrders_pendingOrderDoesNotDecrementStock(t *testing.T) {
 var matchingBilling = omsDomain.Address{FirstName: "Jane", LastName: "Doe", Email: "jane@example.com"}
 var matchingShipping = omsDomain.Address{FirstName: "Jane", LastName: "Doe"}
 
+// matchingShippingMethod/Title mirror simpleWooOrder's shipping line, so a
+// re-import doesn't see a shipping change it didn't intend to exercise.
+const matchingShippingMethod, matchingShippingMethodTitle = "flat_rate", "Flat rate"
+
 func TestImportWooOrders_isIdempotentWhenStatusUnchanged(t *testing.T) {
 	h := newOrdersHarness(map[int][]integrationsDomain.WooOrder{1: {simpleWooOrder()}})
 	h.salesOrderRepo.byExternalID["501"] = omsDomain.SalesOrder{
 		ID: "so-1", Status: omsDomain.SalesOrderStatusProcessing,
-		Billing: matchingBilling, Shipping: matchingShipping,
+		Billing: matchingBilling, Shipping: matchingShipping, ShippingMethod: matchingShippingMethod, ShippingMethodTitle: matchingShippingMethodTitle,
 		// Already linked -- otherwise this order's real billing email would
 		// trigger the customer-link backfill below and this wouldn't be a
 		// true no-op any more (see the dedicated backfill test for that).
@@ -257,7 +261,7 @@ func TestImportWooOrders_updatesStatusOnAnExistingOrder(t *testing.T) {
 	h := newOrdersHarness(map[int][]integrationsDomain.WooOrder{1: {order}})
 	h.salesOrderRepo.byExternalID["501"] = omsDomain.SalesOrder{
 		ID: "so-1", Status: omsDomain.SalesOrderStatusProcessing,
-		Billing: matchingBilling, Shipping: matchingShipping,
+		Billing: matchingBilling, Shipping: matchingShipping, ShippingMethod: matchingShippingMethod, ShippingMethodTitle: matchingShippingMethodTitle,
 	}
 	uc := h.newImportUseCase(t, 2)
 
@@ -284,7 +288,7 @@ func TestImportWooOrders_staleWooStatusNeverRegressesAShippedOrder(t *testing.T)
 	h.salesOrderRepo.byExternalID["501"] = omsDomain.SalesOrder{
 		ID: "so-1", Status: omsDomain.SalesOrderStatusShipped,
 		Billing:  omsDomain.Address{FirstName: "Stale", LastName: "Name", Email: "jane@example.com"},
-		Shipping: matchingShipping, CustomerID: strPtr("customer-1"),
+		Shipping: matchingShipping, ShippingMethod: matchingShippingMethod, ShippingMethodTitle: matchingShippingMethodTitle, CustomerID: strPtr("customer-1"),
 	}
 	uc := h.newImportUseCase(t, 2)
 
@@ -309,7 +313,7 @@ func TestImportWooOrders_onHoldEchoOfOurOwnShippedPushIsNoChange(t *testing.T) {
 	h := newOrdersHarness(map[int][]integrationsDomain.WooOrder{1: {order}})
 	h.salesOrderRepo.byExternalID["501"] = omsDomain.SalesOrder{
 		ID: "so-1", Status: omsDomain.SalesOrderStatusShipped,
-		Billing: matchingBilling, Shipping: matchingShipping, CustomerID: strPtr("customer-1"),
+		Billing: matchingBilling, Shipping: matchingShipping, ShippingMethod: matchingShippingMethod, ShippingMethodTitle: matchingShippingMethodTitle, CustomerID: strPtr("customer-1"),
 	}
 	uc := h.newImportUseCase(t, 2)
 
@@ -329,7 +333,7 @@ func TestImportWooOrders_staleWooStatusNeverRegressesACompletedOrder(t *testing.
 	h := newOrdersHarness(map[int][]integrationsDomain.WooOrder{1: {order}})
 	h.salesOrderRepo.byExternalID["501"] = omsDomain.SalesOrder{
 		ID: "so-1", Status: omsDomain.SalesOrderStatusCompleted,
-		Billing: matchingBilling, Shipping: matchingShipping, CustomerID: strPtr("customer-1"),
+		Billing: matchingBilling, Shipping: matchingShipping, ShippingMethod: matchingShippingMethod, ShippingMethodTitle: matchingShippingMethodTitle, CustomerID: strPtr("customer-1"),
 	}
 	uc := h.newImportUseCase(t, 2)
 
@@ -349,7 +353,7 @@ func TestImportWooOrders_wooRefundStillAppliesToAShippedOrder(t *testing.T) {
 	h := newOrdersHarness(map[int][]integrationsDomain.WooOrder{1: {order}})
 	h.salesOrderRepo.byExternalID["501"] = omsDomain.SalesOrder{
 		ID: "so-1", Status: omsDomain.SalesOrderStatusShipped,
-		Billing: matchingBilling, Shipping: matchingShipping, CustomerID: strPtr("customer-1"),
+		Billing: matchingBilling, Shipping: matchingShipping, ShippingMethod: matchingShippingMethod, ShippingMethodTitle: matchingShippingMethodTitle, CustomerID: strPtr("customer-1"),
 	}
 	uc := h.newImportUseCase(t, 2)
 
@@ -407,7 +411,7 @@ func TestImportWooOrders_reconciliationResyncsCustomerNoteWhenItDrifts(t *testin
 	h := newOrdersHarness(map[int][]integrationsDomain.WooOrder{1: {order}})
 	h.salesOrderRepo.byExternalID["501"] = omsDomain.SalesOrder{
 		ID: "so-1", Status: omsDomain.SalesOrderStatusProcessing,
-		Billing: matchingBilling, Shipping: matchingShipping, CustomerNote: "",
+		Billing: matchingBilling, Shipping: matchingShipping, ShippingMethod: matchingShippingMethod, ShippingMethodTitle: matchingShippingMethodTitle, CustomerNote: "",
 	}
 	uc := h.newImportUseCase(t, 2)
 
@@ -604,7 +608,7 @@ func TestImportWooOrders_losingTheCreateRaceRoutesToUpdateInsteadOfFailing(t *te
 		// Already linked -- otherwise this order's real billing email would
 		// trigger the customer-link backfill and this wouldn't be a true
 		// no-op any more (see the dedicated backfill test for that).
-		"501": {ID: "so-winner", Status: omsDomain.SalesOrderStatusProcessing, Billing: matchingBilling, Shipping: matchingShipping, CustomerID: strPtr("customer-1")},
+		"501": {ID: "so-winner", Status: omsDomain.SalesOrderStatusProcessing, Billing: matchingBilling, Shipping: matchingShipping, ShippingMethod: matchingShippingMethod, ShippingMethodTitle: matchingShippingMethodTitle, CustomerID: strPtr("customer-1")},
 	}
 	uc := h.newImportUseCase(t, 4) // connect + importOne's findByExternalID + failed-create header tx + createOne's findExisting fallback lookup
 
@@ -734,7 +738,7 @@ func TestImportWooOrders_backfillsCustomerLinkOnResyncOfAPreviouslyUnlinkedOrder
 	h := newOrdersHarness(map[int][]integrationsDomain.WooOrder{1: {simpleWooOrder()}})
 	h.salesOrderRepo.byExternalID["501"] = omsDomain.SalesOrder{
 		ID: "so-1", Status: omsDomain.SalesOrderStatusProcessing,
-		Billing: matchingBilling, Shipping: matchingShipping,
+		Billing: matchingBilling, Shipping: matchingShipping, ShippingMethod: matchingShippingMethod, ShippingMethodTitle: matchingShippingMethodTitle,
 		CustomerID: nil, // never linked on first import
 	}
 	uc := h.newImportUseCase(t, 2)
@@ -759,7 +763,7 @@ func TestImportWooOrders_neverTouchesCustomerIDOnAnAlreadyLinkedExistingOrder(t 
 	h := newOrdersHarness(map[int][]integrationsDomain.WooOrder{1: {simpleWooOrder()}})
 	h.salesOrderRepo.byExternalID["501"] = omsDomain.SalesOrder{
 		ID: "so-1", Status: omsDomain.SalesOrderStatusProcessing,
-		Billing: matchingBilling, Shipping: matchingShipping,
+		Billing: matchingBilling, Shipping: matchingShipping, ShippingMethod: matchingShippingMethod, ShippingMethodTitle: matchingShippingMethodTitle,
 		CustomerID: strPtr("customer-1"),
 	}
 	uc := h.newImportUseCase(t, 2)
@@ -932,7 +936,7 @@ func TestImportWooOrders_reimportFillsInPaymentInfoOnceWooRecordsIt(t *testing.T
 	order.DatePaid = "2026-10-02T14:31:00"
 	h := newOrdersHarness(map[int][]integrationsDomain.WooOrder{1: {order}})
 	h.salesOrderRepo.byExternalID["501"] = omsDomain.SalesOrder{
-		ID: "so-1", Status: omsDomain.SalesOrderStatusPending, Billing: matchingBilling, Shipping: matchingShipping,
+		ID: "so-1", Status: omsDomain.SalesOrderStatusPending, Billing: matchingBilling, Shipping: matchingShipping, ShippingMethod: matchingShippingMethod, ShippingMethodTitle: matchingShippingMethodTitle,
 		PaymentMethod: "stripe", PaymentMethodTitle: "Stripe",
 	}
 	uc := h.newImportUseCase(t, 2)
@@ -960,7 +964,7 @@ func TestImportWooOrders_reimportLeavesUnchangedPaymentInfoAlone(t *testing.T) {
 	paid := time.Date(2026, 10, 2, 14, 31, 0, 0, time.UTC)
 	h := newOrdersHarness(map[int][]integrationsDomain.WooOrder{1: {order}})
 	h.salesOrderRepo.byExternalID["501"] = omsDomain.SalesOrder{
-		ID: "so-1", Status: omsDomain.SalesOrderStatusProcessing, Billing: matchingBilling, Shipping: matchingShipping,
+		ID: "so-1", Status: omsDomain.SalesOrderStatusProcessing, Billing: matchingBilling, Shipping: matchingShipping, ShippingMethod: matchingShippingMethod, ShippingMethodTitle: matchingShippingMethodTitle,
 		PaymentMethod: "stripe", PaymentMethodTitle: "Stripe", TransactionID: "pi_3Q123", DatePaid: &paid, CustomerID: strPtr("cust-1"),
 	}
 	uc := h.newImportUseCase(t, 2)
@@ -982,7 +986,7 @@ func TestImportWooOrders_reimportNeverBlanksKnownPaymentInfo(t *testing.T) {
 	paid := time.Date(2026, 10, 2, 14, 31, 0, 0, time.UTC)
 	h := newOrdersHarness(map[int][]integrationsDomain.WooOrder{1: {order}})
 	h.salesOrderRepo.byExternalID["501"] = omsDomain.SalesOrder{
-		ID: "so-1", Status: omsDomain.SalesOrderStatusProcessing, Billing: matchingBilling, Shipping: matchingShipping,
+		ID: "so-1", Status: omsDomain.SalesOrderStatusProcessing, Billing: matchingBilling, Shipping: matchingShipping, ShippingMethod: matchingShippingMethod, ShippingMethodTitle: matchingShippingMethodTitle,
 		PaymentMethod: order.PaymentMethod, PaymentMethodTitle: order.PaymentMethodTitle, TransactionID: "pi_3Q123", DatePaid: &paid, CustomerID: strPtr("cust-1"),
 	}
 	uc := h.newImportUseCase(t, 2)

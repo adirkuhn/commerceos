@@ -49,6 +49,10 @@ type UpdateSalesOrderInput struct {
 	// fulfilled behavior below. Normally set by CompletePickingUseCase
 	// instead, which always forces it true regardless of pick gaps.
 	Fulfilled *bool
+
+	// LocalDelivery re-books (or clears) the order's own delivery; nil
+	// leaves it unchanged. See LocalDeliveryUpdate.
+	LocalDelivery *LocalDeliveryUpdate
 }
 
 // UpdateSalesOrderUseCase changes a sales order's header fields, most
@@ -163,6 +167,8 @@ func (uc *UpdateSalesOrderUseCase) Execute(ctx context.Context, id string, in Up
 			fields["date_completed"] = *in.DateCompleted
 			updated.DateCompleted = in.DateCompleted
 		}
+
+		applyLocalDelivery(fields, &updated, in.LocalDelivery)
 
 		if in.Fulfilled != nil {
 			fields["fulfilled"] = *in.Fulfilled

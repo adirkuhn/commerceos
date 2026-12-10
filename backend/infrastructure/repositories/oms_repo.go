@@ -177,6 +177,12 @@ func salesOrdersMatching(tx *gorm.DB, filter omsDomain.ListSalesOrdersFilter) *g
 			Where("status IN ?", salesOrderStatusStrings(omsDomain.PickableStatuses())).
 			Where(notPOSSaleSQL("sales_orders"))
 	}
+	if filter.DeliveryFrom != nil {
+		q = q.Where("delivery_date >= ?::date", filter.DeliveryFrom.Format(time.DateOnly))
+	}
+	if filter.DeliveryTo != nil {
+		q = q.Where("delivery_date <= ?::date", filter.DeliveryTo.Format(time.DateOnly))
+	}
 	return q
 }
 
