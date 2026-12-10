@@ -22,7 +22,10 @@ type ShippingPreferences struct {
 	// parcels they can't deliver; nil means back to the sender.
 	SenderAddress *ShippingAddress
 	ReturnAddress *ShippingAddress
-	UpdatedAt     time.Time
+	// DisabledProviders are the providers (connection ids or
+	// ProviderInternal) the shop turned off: never suggested or offered.
+	DisabledProviders []string
+	UpdatedAt         time.Time
 }
 
 // ShippingPreferencesRepository persists the tenant's ShippingPreferences.

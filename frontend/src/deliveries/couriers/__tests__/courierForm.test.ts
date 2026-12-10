@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { draftOf, emptyDraft, inputOf } from '../courierForm'
+import { draftOf, emptyDraft, examplePayMinor, inputOf, vatMinor } from '../courierForm'
 import type { Courier } from '../../courierTypes'
 
 const courier: Courier = {
@@ -26,5 +26,19 @@ describe('courier form', () => {
   it('names the first field that is not a number', () => {
     expect(inputOf({ ...emptyDraft('EUR'), perKm: 'lots' })).toEqual({ invalid: 'perKm' })
     expect(inputOf({ ...emptyDraft('EUR'), rates: [{ shipping_method: 'x', fixed: '-1', perKm: '' }] })).toEqual({ invalid: 'rates.0.fixed' })
+  })
+})
+
+describe('rate example', () => {
+  it('works out one delivery of some km', () => {
+    expect(examplePayMinor('3.00', '0,40', 10)).toBe(700)
+    expect(examplePayMinor('', '', 10)).toBe(0)
+    expect(examplePayMinor('x', '0.40', 10)).toBeNull()
+  })
+
+  it('puts VAT on it, rounded half up', () => {
+    expect(vatMinor(700, '21')).toBe(147)
+    expect(vatMinor(250, '21')).toBe(53)
+    expect(vatMinor(700, '')).toBe(0)
   })
 })

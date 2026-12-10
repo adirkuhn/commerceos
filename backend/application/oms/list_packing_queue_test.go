@@ -25,7 +25,7 @@ func TestListPackingQueue_listsAwaitingOrdersWithTheirLocks(t *testing.T) {
 	}}
 	uc := appoms.NewListPackingQueueUseCase(newMockGormDB(t), salesOrderRepo, pickingRepo, packingRepo, &stubPackScanRepo{})
 
-	result, err := uc.Execute(context.Background(), 2, 3)
+	result, err := uc.Execute(context.Background(), 2, 3, omsDomain.QueueViewAll)
 
 	require.NoError(t, err)
 	assert.True(t, salesOrderRepo.gotListFilter.AwaitingPacking)
@@ -46,7 +46,7 @@ func TestListPackingQueue_defaultsAndCapsPaging(t *testing.T) {
 	salesOrderRepo := &stubSalesOrderRepo{}
 	uc := appoms.NewListPackingQueueUseCase(newMockGormDB(t), salesOrderRepo, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{})
 
-	_, err := uc.Execute(context.Background(), 0, 100000)
+	_, err := uc.Execute(context.Background(), 0, 100000, omsDomain.QueueViewAll)
 
 	require.NoError(t, err)
 	assert.Equal(t, 200, salesOrderRepo.gotListFilter.Limit)
@@ -57,7 +57,7 @@ func TestListPackingQueue_skipsSessionLookupsForEmptyPage(t *testing.T) {
 	pickingRepo := &stubPickingSessionRepo{}
 	uc := appoms.NewListPackingQueueUseCase(newMockGormDB(t), &stubSalesOrderRepo{}, pickingRepo, &stubPackingSessionRepo{}, &stubPackScanRepo{})
 
-	result, err := uc.Execute(context.Background(), 1, 20)
+	result, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewAll)
 
 	require.NoError(t, err)
 	assert.Empty(t, result.Entries)
@@ -69,15 +69,15 @@ func TestListPackingQueue_propagatesErrors(t *testing.T) {
 	orders := []omsDomain.SalesOrder{{ID: "so-1"}}
 
 	_, err := appoms.NewListPackingQueueUseCase(newMockGormDB(t), &stubSalesOrderRepo{listErr: boom}, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{}).
-		Execute(context.Background(), 1, 20)
+		Execute(context.Background(), 1, 20, omsDomain.QueueViewAll)
 	assert.ErrorIs(t, err, boom)
 
 	_, err = appoms.NewListPackingQueueUseCase(newMockGormDB(t), &stubSalesOrderRepo{listResult: orders}, &stubPickingSessionRepo{openErr: boom}, &stubPackingSessionRepo{}, &stubPackScanRepo{}).
-		Execute(context.Background(), 1, 20)
+		Execute(context.Background(), 1, 20, omsDomain.QueueViewAll)
 	assert.ErrorIs(t, err, boom)
 
 	_, err = appoms.NewListPackingQueueUseCase(newMockGormDB(t), &stubSalesOrderRepo{listResult: orders}, &stubPickingSessionRepo{}, &stubPackingSessionRepo{listActiveErr: boom}, &stubPackScanRepo{}).
-		Execute(context.Background(), 1, 20)
+		Execute(context.Background(), 1, 20, omsDomain.QueueViewAll)
 	assert.ErrorIs(t, err, boom)
 }
 
@@ -93,7 +93,7 @@ func TestListPickingQueue_listsAwaitingPickingOrdersMarkingThoseInPacking(t *tes
 	scans := &stubPackScanRepo{sessionsWithScans: []string{"pack-2"}}
 	uc := appoms.NewListPickingQueueUseCase(newMockGormDB(t), salesOrderRepo, &stubPickingSessionRepo{}, packingRepo, scans)
 
-	result, err := uc.Execute(context.Background(), 1, 20)
+	result, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewAll)
 
 	require.NoError(t, err)
 	assert.True(t, salesOrderRepo.gotListFilter.AwaitingPicking)
@@ -112,7 +112,70 @@ func TestListPickingQueue_propagatesScanLookupError(t *testing.T) {
 	uc := appoms.NewListPickingQueueUseCase(newMockGormDB(t), &stubSalesOrderRepo{listResult: []omsDomain.SalesOrder{{ID: "so-1"}}},
 		&stubPickingSessionRepo{}, &stubPackingSessionRepo{activeBySalesOrders: []omsDomain.PackingSession{{ID: "p", SalesOrderID: "so-1"}}}, &stubPackScanRepo{withScansErr: boom})
 
-	_, err := uc.Execute(context.Background(), 1, 20)
+	_, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewAll)
+
+	assert.ErrorIs(t, err, boom)
+}
+
+type stubColdChain struct {
+	ids []string
+	err error
+}
+
+func (s stubColdChain) ColdChainCategoryIDs(context.Context) ([]string, error) { return s.ids, s.err }
+
+func TestListPackingQueue_frozenViewListsColdChainOrdersByAppointment(t *testing.T) {
+	salesOrderRepo := &stubSalesOrderRepo{}
+	uc := appoms.NewListPackingQueueUseCase(newMockGormDB(t), salesOrderRepo, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{}).
+		WithColdChain(stubColdChain{ids: []string{"frozen"}})
+
+	_, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewFrozen)
+
+	require.NoError(t, err)
+	assert.True(t, salesOrderRepo.gotListFilter.AwaitingPacking)
+	assert.Equal(t, &omsDomain.ColdChainFilter{CategoryIDs: []string{"frozen"}, Has: true}, salesOrderRepo.gotListFilter.ColdChain)
+	assert.Equal(t, omsDomain.SalesOrderSortDelivery, salesOrderRepo.gotListFilter.SortBy)
+}
+
+func TestListPickingQueue_regularViewLeavesFrozenOrdersOut(t *testing.T) {
+	salesOrderRepo := &stubSalesOrderRepo{}
+	uc := appoms.NewListPickingQueueUseCase(newMockGormDB(t), salesOrderRepo, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{}).
+		WithColdChain(stubColdChain{ids: []string{"frozen"}})
+
+	_, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewRegular)
+
+	require.NoError(t, err)
+	assert.True(t, salesOrderRepo.gotListFilter.AwaitingPicking)
+	assert.Equal(t, &omsDomain.ColdChainFilter{CategoryIDs: []string{"frozen"}, Has: false}, salesOrderRepo.gotListFilter.ColdChain)
+}
+
+func TestListPackingQueue_allViewDoesNotReadTheColdChain(t *testing.T) {
+	salesOrderRepo := &stubSalesOrderRepo{}
+	uc := appoms.NewListPackingQueueUseCase(newMockGormDB(t), salesOrderRepo, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{}).
+		WithColdChain(stubColdChain{err: errors.New("must not be read")})
+
+	_, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewAll)
+
+	require.NoError(t, err)
+	assert.Nil(t, salesOrderRepo.gotListFilter.ColdChain)
+}
+
+func TestListPackingQueue_withoutColdChainNothingIsFrozen(t *testing.T) {
+	salesOrderRepo := &stubSalesOrderRepo{}
+	uc := appoms.NewListPackingQueueUseCase(newMockGormDB(t), salesOrderRepo, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{})
+
+	_, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewFrozen)
+
+	require.NoError(t, err)
+	assert.Equal(t, &omsDomain.ColdChainFilter{Has: true}, salesOrderRepo.gotListFilter.ColdChain)
+}
+
+func TestListPackingQueue_coldChainReadErrorFails(t *testing.T) {
+	boom := errors.New("boom")
+	uc := appoms.NewListPackingQueueUseCase(newMockGormDB(t), &stubSalesOrderRepo{}, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{}).
+		WithColdChain(stubColdChain{err: boom})
+
+	_, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewFrozen)
 
 	assert.ErrorIs(t, err, boom)
 }

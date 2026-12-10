@@ -55,3 +55,26 @@ export function inputOf(d: CourierDraft): CourierInput | { invalid: string } {
     active: d.active,
   }
 }
+
+// The km a rate's example delivery is worked out for.
+export const EXAMPLE_KM = 10
+
+// What one delivery of km pays at a rate typed as text (before VAT), or
+// null while a field isn't a number yet.
+export function examplePayMinor(fixed: string, perKm: string, km: number): number | null {
+  const parse = (text: string) => {
+    const n = Number((text.trim() || '0').replace(',', '.'))
+    return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null
+  }
+  const f = parse(fixed)
+  const k = parse(perKm)
+  return f === null || k === null ? null : f + Math.round(k * km)
+}
+
+// The VAT on amountMinor at a percentage typed as text, rounded half up.
+export function vatMinor(amountMinor: number, vat: string): number {
+  const pct = Number((vat.trim() || '0').replace(',', '.'))
+  if (!Number.isFinite(pct) || pct < 0) return 0
+  const bp = Math.round(pct * 100)
+  return Math.floor((amountMinor * bp * 2 + 10_000) / 20_000)
+}

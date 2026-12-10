@@ -64,5 +64,11 @@
     "loading": "Carregando…",
     "noResults": "Nenhum resultado",
     "saved": "Salvo"
+  },
+  "shippingMethods": {
+    "search": "Buscar métodos de envio",
+    "none": "Nenhum método de envio encontrado",
+    "typeId": "Digitar um id de método",
+    "typeIdPlaceholder": "ex.: flat_rate"
   }
 }

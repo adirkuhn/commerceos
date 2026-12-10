@@ -64,5 +64,11 @@
     "loading": "Loading…",
     "noResults": "No results",
     "saved": "Saved"
+  },
+  "shippingMethods": {
+    "search": "Search shipping methods",
+    "none": "No shipping methods found",
+    "typeId": "Type a method id",
+    "typeIdPlaceholder": "e.g. flat_rate"
   }
 }

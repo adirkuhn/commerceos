@@ -995,5 +995,20 @@
   "DELIVERY_PAYOUT_ALREADY_PAID": "Uma entrega escolhida já foi paga.",
   "DELIVERY_PAYOUT_NEEDS_KM": "Uma entrega escolhida é paga por km e ainda não tem distância.",
   "DELIVERY_PAYOUT_ORDER_NOT_IN_PERIOD": "Uma entrega escolhida não é deste entregador neste período.",
-  "DELIVERY_PAYOUT_ALREADY_VOIDED": "Este pagamento já foi anulado."
+  "DELIVERY_PAYOUT_ALREADY_VOIDED": "Este pagamento já foi anulado.",
+  "CARRIER_NOT_FOUND": "Transportadora não encontrada.",
+  "CARRIER_NAME_REQUIRED": "Uma transportadora precisa de um nome.",
+  "CARRIER_NAME_TAKEN": "Já existe uma transportadora com este nome.",
+  "CARRIER_IN_USE": "Um mapeamento de método de envio usa esta transportadora. Altere o mapeamento primeiro.",
+  "SHIPPING_CONFIG_FORBIDDEN": "Só um proprietário ou administrador pode alterar a configuração de envio.",
+  "MAPPING_NOT_FOUND": "Mapeamento de método de envio não encontrado.",
+  "MAPPING_METHOD_REQUIRED": "Escolha um método de envio.",
+  "MAPPING_METHOD_TAKEN": "Este método de envio já tem um mapeamento.",
+  "MAPPING_CARRIER_UNKNOWN": "Escolha uma das transportadoras da loja.",
+  "MAPPING_PROVIDERS_REQUIRED": "Adicione pelo menos um provedor.",
+  "MAPPING_PROVIDER_UNKNOWN": "Escolha um dos provedores de envio da loja.",
+  "MAPPING_PROVIDER_REPEATED": "Um provedor só pode estar na lista uma vez.",
+  "MAPPING_PROVIDER_CANT_SHIP": "Este provedor não envia com a transportadora escolhida.",
+  "QUEUE_VIEW_UNKNOWN": "Escolha uma visão da fila: todos, normais ou congelados.",
+  "PACKED_DAY_INVALID": "Escolha um dia como data, por exemplo 2026-12-10."
 }

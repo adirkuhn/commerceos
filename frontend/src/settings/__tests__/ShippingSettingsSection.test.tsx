@@ -6,6 +6,8 @@ import { renderAt } from '../../test/renderAt'
 import * as shippingApi from '../../shipping/api'
 
 let mockRole = 'customer_owner'
+const noMethods = { methods: [], loading: false }
+vi.mock('../../shipping/methods/useUsedShippingMethods', () => ({ useUsedShippingMethods: () => noMethods }))
 vi.mock('../../pms/api', () => ({ listCategories: vi.fn(async () => []) }))
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 't', user: { role: mockRole } }) }))
 vi.mock('../../shipping/api', async importOriginal => ({

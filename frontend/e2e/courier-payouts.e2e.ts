@@ -1,4 +1,4 @@
-import { test, expect, api } from './fixtures'
+import { test, expect, api, keepModules } from './fixtures'
 
 // Courier pay against the real backend (migration 904): a courier is added
 // with a per-km rate for one shipping method, an order is given to it, its
@@ -21,6 +21,9 @@ test('a courier is paid for its deliveries in a period', async ({ page, request,
     .variants.flatMap(v => v.skus ?? []).find(s => s.sku_code)
   test.skip(!warehouse || !sku, 'tenant needs a warehouse and a product with a SKU')
 
+  const restoreModules = await keepModules(request)
+  await api(request, token, '/settings/modules/shipping', { method: 'PUT', body: { enabled: true } })
+  await api(request, token, '/settings/modules/deliveries', { method: 'PUT', body: { enabled: true } })
   const order = await api<SalesOrderDetail>(request, token, '/sales-orders', {
     method: 'POST',
     body: {
@@ -31,17 +34,21 @@ test('a courier is paid for its deliveries in a period', async ({ page, request,
   })
   const orderId = order.sales_order.id
   let courierId = ''
+  // The statement's amounts are checked below, so show them.
+  await page.addInitScript(() => localStorage.setItem('commerceos.amounts', 'visible'))
   try {
     // Add the courier: €3.00 + €0.50/km for the method, 21% VAT.
     await page.goto('/couriers/new')
-    await page.getByLabel('Name').fill(name)
-    await page.getByLabel('Who').selectOption('company')
-    await page.getByLabel('Currency').fill('EUR')
+    await page.getByRole('radio', { name: 'Company' }).click()
+    await page.getByLabel('Company name').fill(name)
+    await page.getByLabel('Currency').selectOption('EUR')
     await page.getByLabel('VAT on their pay (%)').fill('21')
-    await page.getByRole('button', { name: 'Add a rate' }).click()
-    await page.getByLabel('Shipping method id').fill(method)
-    await page.getByLabel('Per delivery').nth(1).fill('3.00')
-    await page.getByLabel('Per km').nth(1).fill('0.50')
+    // Picked by name: the order above came in with this method.
+    await page.getByRole('combobox', { name: 'Add a shipping method' }).click()
+    await page.getByRole('option', { name: `Courier van · ${method}` }).click()
+    await page.getByLabel('Per delivery for Courier van').fill('3.00')
+    await page.getByLabel('Per km for Courier van').fill('0.50')
+    await page.screenshot({ path: 'e2e-screenshots/courier-form.png', fullPage: true })
     await page.getByRole('button', { name: 'Save' }).click()
     await expect(page).toHaveURL(/\/couriers\/[0-9a-f-]{36}/)
     courierId = page.url().split('/couriers/')[1].split(/[?/]/)[0]
@@ -82,5 +89,6 @@ test('a courier is paid for its deliveries in a period', async ({ page, request,
     }
     await api(request, token, `/sales-orders/${orderId}`, { method: 'DELETE' }).catch(() => undefined)
     if (courierId) await api<Courier>(request, token, `/deliveries/couriers/${courierId}`, { method: 'DELETE' }).catch(() => undefined)
+    await restoreModules()
   }
 })

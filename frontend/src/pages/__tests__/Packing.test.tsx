@@ -167,7 +167,7 @@ describe('Packing page', () => {
     render(<MemoryRouter><Packing /></MemoryRouter>)
 
     expect(await screen.findByText('#1001')).toBeInTheDocument()
-    expect(vi.mocked(omsApi.listPackingQueue)).toHaveBeenCalledWith('test-token', { perPage: 100 })
+    expect(vi.mocked(omsApi.listPackingQueue)).toHaveBeenCalledWith('test-token', { perPage: 100, view: 'all' })
   })
 
   it('an order another user is packing is read-only, naming them and how long', async () => {

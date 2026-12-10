@@ -253,5 +253,86 @@
     "saveDefaults": "Salvar padrões de etiqueta",
     "defaultsSaved": "Padrões de etiqueta salvos.",
     "loading": "Carregando…"
+  },
+  "setup": {
+    "title": "Envio",
+    "subtitle": "Qual transportadora e quais provedores cada método de envio usa.",
+    "tabs": {
+      "methods": "Métodos de envio",
+      "providers": "Provedores",
+      "carriers": "Transportadoras"
+    },
+    "methods": {
+      "text": "Escolha a transportadora de cada método de envio e os provedores que fazem as etiquetas, em ordem. A embalagem sugere o primeiro provedor ligado.",
+      "add": "Adicionar mapeamento",
+      "empty": "Nenhum método de envio mapeado ainda.",
+      "unmapped_one": "{{count}} método de envio ainda não tem mapeamento",
+      "unmapped_other": "{{count}} métodos de envio ainda não têm mapeamento",
+      "unmappedText": "A embalagem pede para mapeá-los e, enquanto isso, usa o provedor padrão.",
+      "map": "Mapear",
+      "edit": "Editar",
+      "delete": "Excluir",
+      "editFor": "Editar o mapeamento de {{method}}",
+      "deleteFor": "Excluir o mapeamento de {{method}}",
+      "deleteConfirm": "Excluir o mapeamento de {{method}}?",
+      "deleteText": "Os pedidos voltam a usar o provedor padrão.",
+      "colMethod": "Método de envio",
+      "colCarrier": "Transportadora",
+      "colProviders": "Provedores",
+      "off": "desligado",
+      "deleteFailed": "Não foi possível excluir o mapeamento."
+    },
+    "dialog": {
+      "newTitle": "Mapear um método de envio",
+      "editTitle": "Mapeamento de {{method}}",
+      "method": "Método de envio",
+      "carrier": "Transportadora",
+      "pickCarrier": "Escolha uma transportadora",
+      "builtIn": "Padrão",
+      "own": "Suas transportadoras",
+      "providers": "Provedores, em ordem",
+      "providersHint": "A embalagem usa o primeiro ligado; ainda dá para trocar na hora.",
+      "addProvider": "Adicionar provedor",
+      "noProvider": "Nenhum provedor envia com {{carrier}}. Conecte um em Integrações.",
+      "moveUp": "Subir {{name}}",
+      "moveDown": "Descer {{name}}",
+      "remove": "Remover {{name}}",
+      "save": "Salvar",
+      "saving": "Salvando…",
+      "cancel": "Cancelar",
+      "failed": "Não foi possível salvar o mapeamento.",
+      "needsMethod": "Escolha um método de envio.",
+      "needsProvider": "Adicione pelo menos um provedor."
+    },
+    "providers": {
+      "text": "Desligue um provedor para não oferecê-lo mais na embalagem. A conexão e as configurações continuam.",
+      "internal": "Entrega própria",
+      "internalText": "Pedidos que você mesmo entrega, com suas transportadoras. Sem etiqueta de transportadora.",
+      "settings": "Configurações",
+      "ships": "Envia: {{carriers}}",
+      "toggle": "Usar {{name}}",
+      "failed": "Não foi possível alterar o provedor.",
+      "none": "Nenhuma conexão de envio ainda. Conecte MyParcel ou PostNL em Integrações."
+    },
+    "carriers": {
+      "text": "As transportadoras padrão estão sempre lá. Adicione as suas, como uma empresa local de entregas; as suas saem por Entrega própria.",
+      "builtIn": "Padrão",
+      "own": "Suas transportadoras",
+      "ownEmpty": "Nenhuma transportadora sua ainda.",
+      "add": "Adicionar transportadora",
+      "name": "Nome da transportadora",
+      "rename": "Renomear {{name}}",
+      "save": "Salvar",
+      "cancel": "Cancelar",
+      "delete": "Excluir {{name}}",
+      "deleteConfirm": "Excluir {{name}}?",
+      "failed": "Não foi possível salvar a transportadora."
+    }
+  },
+  "routing": {
+    "unmapped": "O método de envio {{method}} ainda não tem transportadora nem provedor mapeados; esta etiqueta usa o provedor padrão.",
+    "noMethod": "Este pedido não tem método de envio; esta etiqueta usa o provedor padrão.",
+    "mapLink": "Mapear em Envio",
+    "insure": "Fazer seguro deste pacote"
   }
 }

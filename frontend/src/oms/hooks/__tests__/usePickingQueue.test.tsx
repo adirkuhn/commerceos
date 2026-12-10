@@ -14,7 +14,7 @@ describe('usePickingQueue', () => {
     const { result } = renderHook(() => usePickingQueue('tok'))
 
     await waitFor(() => expect(result.current.entries).toEqual([entry]))
-    expect(api.listPickingQueue).toHaveBeenCalledWith('tok', { perPage: 100 })
+    expect(api.listPickingQueue).toHaveBeenCalledWith('tok', { perPage: 100, view: 'all' })
     expect(api.listPackingQueue).not.toHaveBeenCalled()
   })
 })

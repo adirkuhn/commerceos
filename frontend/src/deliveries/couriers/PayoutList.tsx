@@ -11,7 +11,7 @@ export function PayoutList({ payouts, canEdit, onVoid }: { payouts: Payout[]; ca
   const money = useMoneyFormat()
   const { formatDate, formatDateTime } = useDateFormat()
   return (
-    <section className="rounded-lg border border-line bg-raised p-4 text-xs space-y-2 print:hidden">
+    <section className="rounded-xl border border-line bg-raised px-4 py-3 text-xs space-y-2 print:hidden">
       <h3 className="caps-label-widest text-2xs font-bold text-ink">{t('couriers.payouts.title')}</h3>
       {payouts.length === 0 && <p className="text-ink-4">{t('couriers.payouts.empty')}</p>}
       <ul className="divide-y divide-line">

@@ -331,6 +331,32 @@ export interface OrderQueue {
   total: number
 }
 
+// The label an order currently has (shipping's newest shipment not
+// cancelled); carrier is a CARRIERS id.
+export interface PackedLabel {
+  shipment_id: string
+  carrier: number
+  barcode: string
+  tracking_url: string
+}
+
+// An order whose packing was finished (the packing page's Packed tab).
+export interface PackedOrder {
+  sales_order: SalesOrder
+  packed_at: string
+  // lm2 user id.
+  packed_by: string
+  // null: no carrier label (yet, or an own delivery).
+  label: PackedLabel | null
+}
+
+export interface PackedOrders {
+  // "YYYY-MM-DD": the day listed.
+  day: string
+  entries: PackedOrder[]
+  total: number
+}
+
 // One order change picking or packing applied -- GET
 // /sales-orders/{id}/line-changes.
 export type LineChangeAction = 'substitute' | 'freebie' | 'new_item' | 'refund'
@@ -359,4 +385,13 @@ export interface SalesOrderLineChange {
   reason: string
   by: string
   at: string
+}
+
+// A shipping method the shop's orders came in with: the channel's method
+// id, the title of its latest order, how many orders used it and when.
+export interface UsedShippingMethod {
+  method: string
+  title: string
+  orders: number
+  last_used_at: string
 }

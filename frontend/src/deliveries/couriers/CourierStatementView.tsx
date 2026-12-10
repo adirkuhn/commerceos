@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Download, Pencil, Printer } from 'lucide-react'
 import * as api from '../courierApi'
 import { useMoneyFormat } from '../../format/amountVisibility'
@@ -11,13 +11,14 @@ import { downloadBlob } from '../../newsletter/download'
 import { apiErrorText } from '../../api/apiErrorText'
 import { rateText, selectedTotals, statementCsv } from '../statement'
 import { monthOf } from './period'
+import { HEADER_BUTTON, HEADER_PRIMARY, PageHeader } from '../../components/common/PageHeader'
+import { PeriodBar } from './PeriodBar'
+import { StatementSummary } from './StatementSummary'
 import { useCourierPayouts, useCourierStatement } from './useCouriers'
 import { StatementTable } from './StatementTable'
 import { PayDialog } from './PayDialog'
 import { PayoutList } from './PayoutList'
-import type { Payout, Totals } from '../courierTypes'
-
-const BUTTON = 'flex items-center gap-1.5 h-8 px-3 rounded-md border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover hover:text-ink'
+import type { Payout } from '../courierTypes'
 
 // One courier's deliveries in a period (?from=&to=, this month by default)
 // with what is owed for them: type the km, tick deliveries, mark them paid
@@ -28,8 +29,9 @@ export function CourierStatementView({ token, courierId, canEdit }: { token: str
   const { today } = useDateFormat()
   const { confirm, confirmDialog } = useConfirm()
   const month = monthOf(today())
-  const [fromParam, setFrom] = useQueryString('from')
-  const [toParam, setTo] = useQueryString('to')
+  const [fromParam] = useQueryString('from')
+  const [toParam] = useQueryString('to')
+  const [, setSearchParams] = useSearchParams()
   const from = fromParam || month.from
   const to = toParam || month.to
   const statement = useCourierStatement(token, courierId, from, to)
@@ -42,6 +44,18 @@ export function CourierStatementView({ token, courierId, canEdit }: { token: str
   const s = statement.data
   const currency = s?.courier.currency_code ?? ''
   const chosen = s ? selectedTotals(s.lines, selected, s.courier.vat_rate_basis_points) : null
+
+  // Both ends in one URL write: two setters would each start from the same
+  // URL and the second would undo the first.
+  function setPeriod(p: { from: string; to: string }) {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      next.set('from', p.from)
+      next.set('to', p.to)
+      return next
+    }, { replace: true })
+    setSelected(new Set())
+  }
 
   async function saveKm(salesOrderId: string, km: number | null) {
     await api.setDeliveryDistance(token, salesOrderId, km)
@@ -78,64 +92,53 @@ export function CourierStatementView({ token, courierId, canEdit }: { token: str
   }
 
   return (
-    <div className="p-5 space-y-4">
-      <header className="flex flex-wrap items-end gap-3">
-        <div className="flex-1 min-w-0">
-          <h2 className="text-base font-semibold text-ink">{s?.courier.name ?? ''}</h2>
-          {s && <p className="text-xs text-ink-4">{t('couriers.statement.title')} · {rateText(s.courier.default_rate, m => money(m, currency), 'km')}</p>}
-        </div>
-        <label className="text-xs print:hidden"><span className="block text-2xs font-semibold text-ink-3">{t('couriers.statement.from')}</span>
-          <input type="date" value={from} onChange={e => { if (e.target.value) { setFrom(e.target.value); setSelected(new Set()) } }} className="h-8 px-2 rounded-md bg-surface border border-line" /></label>
-        <label className="text-xs print:hidden"><span className="block text-2xs font-semibold text-ink-3">{t('couriers.statement.to')}</span>
-          <input type="date" value={to} onChange={e => { if (e.target.value) { setTo(e.target.value); setSelected(new Set()) } }} className="h-8 px-2 rounded-md bg-surface border border-line" /></label>
-        <div className="flex gap-2 print:hidden">
-          <button type="button" className={BUTTON} onClick={() => window.print()}><Printer size={13} /> {t('couriers.statement.print')}</button>
-          <button type="button" className={BUTTON} onClick={exportCsv} disabled={!s}><Download size={13} /> {t('couriers.statement.csv')}</button>
-          <Link to={`/couriers/${encodeURIComponent(courierId)}/edit`} className={BUTTON}><Pencil size={13} /> {t('couriers.statement.edit')}</Link>
-        </div>
-      </header>
+    <div className="flex flex-col h-full">
+      <PageHeader
+        back={{ to: '/couriers', label: t('couriers.title') }}
+        title={s?.courier.name ?? ''}
+        subtitle={s && `${t('couriers.statement.title')} · ${rateText(s.courier.default_rate, m => money(m, currency), 'km')}`}
+        actions={<>
+          <button type="button" className={HEADER_BUTTON} onClick={() => window.print()}><Printer size={13} /> {t('couriers.statement.print')}</button>
+          <button type="button" className={HEADER_BUTTON} onClick={exportCsv} disabled={!s}><Download size={13} /> {t('couriers.statement.csv')}</button>
+          <Link to={`/couriers/${encodeURIComponent(courierId)}/edit`} className={HEADER_BUTTON}><Pencil size={13} /> {t('couriers.statement.edit')}</Link>
+        </>}
+      />
 
-      {(statement.error || error) && <p role="alert" className="text-xs text-danger">{statement.error || error}</p>}
-      {notice && <p role="status" className="text-xs text-success">{notice}</p>}
-      {s && s.lines.length === 0 && <p className="text-xs text-ink-4">{t('couriers.statement.empty')}</p>}
-      {s && s.needs_km > 0 && <p className="text-xs text-warning">{t('couriers.statement.needsKmNote', { count: s.needs_km })}</p>}
+      <div className="flex-1 overflow-y-auto">
+        <div className="max-w-6xl mx-auto p-6 space-y-4">
+          <PeriodBar from={from} to={to} today={today()} onChange={setPeriod} />
 
-      {s && s.lines.length > 0 && (
-        <div className="rounded-lg border border-line bg-raised overflow-x-auto">
-          <StatementTable lines={s.lines} currency={currency} selected={selected} onSelect={setSelected} onKm={saveKm} />
-        </div>
-      )}
+          {(statement.error || error) && <p role="alert" className="text-xs text-danger bg-danger/10 rounded-lg px-3 py-2">{statement.error || error}</p>}
+          {notice && <p role="status" className="text-xs text-success bg-success/10 rounded-lg px-3 py-2">{notice}</p>}
 
-      {s && (
-        <div className="flex flex-wrap gap-6 text-xs">
-          <TotalsBlock label={t('couriers.statement.unpaidTotal')} totals={s.unpaid} currency={currency} />
-          {chosen && selected.size > 0 && <TotalsBlock label={t('couriers.statement.selectedTotal')} totals={chosen} currency={currency} />}
-          {canEdit && selected.size > 0 && (
-            <button type="button" onClick={() => setPaying(true)} className="self-end h-8 px-3 rounded-md bg-accent-solid hover:bg-accent-solid-hover font-semibold text-white print:hidden">
-              {t('couriers.statement.markPaid', { count: selected.size })}
-            </button>
+          {s && (
+            <StatementSummary
+              deliveries={s.lines.length} needsKm={s.needs_km} unpaid={s.unpaid} currency={currency}
+              selected={chosen} selectedCount={selected.size}
+              payAction={canEdit && (
+                <button type="button" onClick={() => setPaying(true)} className={`${HEADER_PRIMARY} print:hidden`}>
+                  {t('couriers.statement.markPaid', { count: selected.size })}
+                </button>
+              )}
+            />
           )}
-        </div>
-      )}
 
-      <PayoutList payouts={payouts.data} canEdit={canEdit} onVoid={voidPayout} />
+          {s && (
+            <section className="rounded-xl border border-line bg-raised overflow-hidden">
+              <h2 className="px-4 py-3 border-b border-line caps-label-widest text-2xs font-bold text-ink">{t('couriers.statement.linesTitle')}</h2>
+              {s.lines.length === 0
+                ? <p className="px-4 py-8 text-center text-xs text-ink-4">{t('couriers.statement.empty')}</p>
+                : <div className="overflow-x-auto"><StatementTable lines={s.lines} currency={currency} selected={selected} onSelect={setSelected} onKm={saveKm} /></div>}
+            </section>
+          )}
+
+          <PayoutList payouts={payouts.data} canEdit={canEdit} onVoid={voidPayout} />
+        </div>
+      </div>
       {paying && s && chosen && (
         <PayDialog count={selected.size} courier={s.courier.name} total={money(chosen.total_minor, currency)} onPay={pay} onClose={() => setPaying(false)} />
       )}
       {confirmDialog}
     </div>
-  )
-}
-
-function TotalsBlock({ label, totals, currency }: { label: string; totals: Totals; currency: string }) {
-  const { t } = useTranslation('deliveries')
-  const money = useMoneyFormat()
-  return (
-    <dl className="space-y-0.5" aria-label={label}>
-      <dt className="caps-label-widest text-2xs font-bold text-ink">{label}</dt>
-      <dd className="flex justify-between gap-6 text-ink-3"><span>{t('couriers.statement.subtotal')}</span><span className="tabular-nums">{money(totals.subtotal_minor, currency)}</span></dd>
-      <dd className="flex justify-between gap-6 text-ink-3"><span>{t('couriers.statement.vat')}</span><span className="tabular-nums">{money(totals.vat_minor, currency)}</span></dd>
-      <dd className="flex justify-between gap-6 font-semibold text-ink"><span>{t('couriers.statement.total')}</span><span className="tabular-nums">{money(totals.total_minor, currency)}</span></dd>
-    </dl>
   )
 }

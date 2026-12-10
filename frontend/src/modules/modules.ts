@@ -4,7 +4,7 @@ import type { NavItem } from '../types'
 // Mirrors backend domain/settings.Modules: the core is always on.
 export type ModuleId =
   | 'contacts' | 'sales' | 'catalog' | 'channels' | 'warehouse'
-  | 'buying' | 'marketing' | 'reports' | 'assistant' | 'invoices' | 'financial'
+  | 'buying' | 'marketing' | 'reports' | 'assistant' | 'invoices' | 'financial' | 'deliveries' | 'shipping'
 
 export interface ModuleState {
   id: ModuleId
@@ -16,8 +16,8 @@ export interface ModuleState {
 }
 
 // The state of a shop that never chose, used until the real list loads:
-// everything on except the AI assistant, invoices and financial.
-export const DEFAULT_OFF: ReadonlySet<ModuleId> = new Set<ModuleId>(['assistant', 'invoices', 'financial'])
+// everything on except the AI assistant, invoices, financial, shipping and deliveries.
+export const DEFAULT_OFF: ReadonlySet<ModuleId> = new Set<ModuleId>(['assistant', 'invoices', 'financial', 'shipping', 'deliveries'])
 
 // The module each page belongs to; pages not listed are always there
 // (Today, settings, integrations, admin pages).
@@ -40,8 +40,9 @@ const PAGE_MODULE: Partial<Record<NavItem, ModuleId>> = {
   'sync-log': 'channels',
   picking: 'warehouse',
   packing: 'warehouse',
-  deliveries: 'warehouse',
-  couriers: 'warehouse',
+  shipping: 'shipping',
+  deliveries: 'deliveries',
+  couriers: 'deliveries',
   'stock-issues': 'warehouse',
   inventory: 'warehouse',
   warehouses: 'warehouse',

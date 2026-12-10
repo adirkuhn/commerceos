@@ -22,10 +22,11 @@ type stubListPackingQueue struct {
 	err        error
 	gotPage    int
 	gotPerPage int
+	gotView    omsDomain.QueueView
 }
 
-func (s *stubListPackingQueue) Execute(_ context.Context, page, perPage int) (*appoms.ListQueueResult, error) {
-	s.gotPage, s.gotPerPage = page, perPage
+func (s *stubListPackingQueue) Execute(_ context.Context, page, perPage int, view omsDomain.QueueView) (*appoms.ListQueueResult, error) {
+	s.gotPage, s.gotPerPage, s.gotView = page, perPage, view
 	if s.err != nil {
 		return nil, s.err
 	}
@@ -87,7 +88,17 @@ type lockStubs struct {
 // newTestRouterAs injects claims the way middleware.JWT would, so the
 // handler's role -> LockActor mapping is exercised.
 func newTestRouterAs(role middleware.Role, s lockStubs, markPaid ...omshandler.MarkPaidUC) *gin.Engine {
-	h := omshandler.NewHandler(&stubListSalesOrders{}, &stubGetSalesOrder{}, &stubCreateSalesOrder{}, &stubUpdateSalesOrder{},
+	h := newTestHandlerWith(s)
+	if len(markPaid) > 0 {
+		h = h.WithMarkPaid(markPaid[0])
+	}
+	return routerFor(role, h)
+}
+
+func newTestHandler() *omshandler.Handler { return newTestHandlerWith(newLockStubs()) }
+
+func newTestHandlerWith(s lockStubs) *omshandler.Handler {
+	return omshandler.NewHandler(&stubListSalesOrders{}, &stubGetSalesOrder{}, &stubCreateSalesOrder{}, &stubUpdateSalesOrder{},
 		&stubDeleteSalesOrder{}, &stubLinkLineItemSKU{}, &stubRetryStockDecrement{}, &stubForceAcceptStock{},
 		&stubAddSalesOrderLineItem{}, s.startPicking, &stubGetPickingSession{}, &stubTouchPickingSession{}, &stubResetPickingSession{},
 		&stubScanPickItem{}, &stubSubstituteLineItem{}, &stubRefundLineItem{},
@@ -96,9 +107,9 @@ func newTestRouterAs(role middleware.Role, s lockStubs, markPaid ...omshandler.M
 		s.startPacking, &stubGetPackingSession{}, &stubTouchPackingSession{}, &stubResetPackingSession{},
 		&stubScanPackItem{}, &stubDeletePackScan{}, &stubCompletePacking{}, &stubBuildPickList{}, s.queue, s.markPicked, &stubResolvePickScanCode{},
 		omshandler.SessionLockUseCases{ReleasePacking: s.releasePacking, ReleasePicking: s.releasePicking, TakeOverPacking: s.takeOverPacking, TakeOverPicking: s.takeOverPicking}, s.pickingQueue, &stubListSalesOrderLineChanges{}).WithOrigins(&stubOriginLister{})
-	if len(markPaid) > 0 {
-		h = h.WithMarkPaid(markPaid[0])
-	}
+}
+
+func routerFor(role middleware.Role, h *omshandler.Handler) *gin.Engine {
 	r := gin.New()
 	r.Use(func(c *gin.Context) {
 		c.Set("jwt_claims", &middleware.Claims{UserID: "user-1", TenantID: "tenant-1", Role: role})
@@ -146,7 +157,26 @@ func TestListPackingQueue_defaultsPaging(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Equal(t, 1, s.queue.gotPage)
 	assert.Equal(t, 20, s.queue.gotPerPage)
+	assert.Equal(t, omsDomain.QueueViewAll, s.queue.gotView)
 	assert.Contains(t, w.Body.String(), `"entries":[]`)
+}
+
+func TestListQueues_passTheView(t *testing.T) {
+	s := newLockStubs()
+	r := newTestRouterAs(middleware.RoleCustomerUser, s)
+
+	require.Equal(t, http.StatusOK, doRequest(r, "GET", "/api/v1/packing-queue?view=frozen", nil).Code)
+	assert.Equal(t, omsDomain.QueueViewFrozen, s.queue.gotView)
+	require.Equal(t, http.StatusOK, doRequest(r, "GET", "/api/v1/picking-queue?view=regular", nil).Code)
+	assert.Equal(t, omsDomain.QueueViewRegular, s.pickingQueue.gotView)
+}
+
+func TestListQueues_refuseAnUnknownView(t *testing.T) {
+	s := newLockStubs()
+	w := doRequest(newTestRouterAs(middleware.RoleCustomerUser, s), "GET", "/api/v1/packing-queue?view=chilled", nil)
+
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Contains(t, w.Body.String(), "QUEUE_VIEW_UNKNOWN")
 }
 
 func TestStartPackingAndPicking_passTheCallersAdminRightsAsLockActor(t *testing.T) {

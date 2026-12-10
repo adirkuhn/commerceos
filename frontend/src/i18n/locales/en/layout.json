@@ -21,7 +21,9 @@
     "contacts": "Contacts",
     "sales": "Sales",
     "financial": "Financial",
-    "reportsFinancial": "Financial"
+    "reportsFinancial": "Financial",
+    "deliveries": "Deliveries",
+    "shipping": "Shipping"
   },
   "nav": {
     "assistant": "Assistant",
@@ -35,7 +37,7 @@
     "newsletter": "Newsletter",
     "orders": "Orders",
     "couriers": "Couriers",
-    "deliveries": "Deliveries",
+    "deliveries": "Delivery days",
     "packing": "Packing",
     "picking": "Picking",
     "procurement": "Procurement",
@@ -63,7 +65,7 @@
     "salesOrders": "Sales Orders",
     "scheduledJobs": "Scheduled Jobs",
     "settings": "Settings",
-    "shipping": "Shipping",
+    "shipping": "Shipping setup",
     "stockIssues": "Stock Issues",
     "suppliers": "Suppliers",
     "syncLog": "Sync History",

@@ -448,5 +448,14 @@
       "pdf_one": "{{count}} pdf gedownload",
       "pdf_other": "{{count}} pdf's gedownload"
     }
+  },
+  "queueView": {
+    "label": "Wachtrij",
+    "regular": "Gewoon",
+    "frozen": "Diepvries",
+    "notScheduled": "Geen bezorgafspraak",
+    "emptyFrozen": "Geen diepvriesbestellingen in de wachtrij.",
+    "all": "In te pakken",
+    "packed": "Ingepakt"
   }
 }

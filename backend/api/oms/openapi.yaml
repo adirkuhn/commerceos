@@ -474,6 +474,13 @@ paths:
         - name: per_page
           in: query
           schema: { type: integer, minimum: 1, maximum: 200, default: 20 }
+        - name: view
+          in: query
+          description: >
+            all (default); regular leaves out frozen orders (any line in a
+            cold-chain category or one below it, see the Deliveries
+            settings); frozen lists only those, by delivery date then slot.
+          schema: { type: string, enum: [all, regular, frozen], default: all }
       responses:
         '200':
           description: ok
@@ -500,6 +507,13 @@ paths:
         - name: per_page
           in: query
           schema: { type: integer, minimum: 1, maximum: 200, default: 20 }
+        - name: view
+          in: query
+          description: >
+            all (default); regular leaves out frozen orders (any line in a
+            cold-chain category or one below it, see the Deliveries
+            settings); frozen lists only those, by delivery date then slot.
+          schema: { type: string, enum: [all, regular, frozen], default: all }
       responses:
         '200':
           description: ok
@@ -507,6 +521,56 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OrderQueueResponse'
+
+  /packed-orders:
+    get:
+      operationId: listPackedOrders
+      summary: >
+        The packing page's Packed tab: orders whose packing finished on one
+        day (the tenant's reporting timezone; today when day is left out),
+        most recently packed first, with who packed them and the label each
+        currently has. Read only.
+      parameters:
+        - name: day
+          in: query
+          schema: { type: string, format: date }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 20 }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackedOrdersResponse'
+        '422':
+          description: day is not a date
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackedOrdersResponse'
+
+  /sales-orders/shipping-methods:
+    get:
+      operationId: listUsedShippingMethods
+      summary: >
+        The shipping methods the shop's orders came in with, most used
+        first: the channel's method id, the title of its latest order, how
+        many orders used it and when the last one did. Lets the shop pick a
+        method by name (couriers' rates, own delivery). Read only.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsedShippingMethodsResponse'
+        '401':
+          $ref: '#/components/responses/Error'
 
   /sales-orders/pick-list:
     get:
@@ -1695,6 +1759,46 @@ components:
         data: { $ref: '#/components/schemas/SalesOrderList' }
         error: { nullable: true }
 
+    PackedLabel:
+      type: object
+      required: [shipment_id, carrier, barcode, tracking_url]
+      properties:
+        shipment_id: { type: string }
+        carrier: { type: integer }
+        barcode: { type: string }
+        tracking_url: { type: string }
+
+    PackedOrder:
+      type: object
+      required: [sales_order, packed_at, packed_by, label]
+      properties:
+        sales_order: { $ref: '#/components/schemas/SalesOrder' }
+        packed_at: { type: string, format: date-time }
+        packed_by:
+          type: string
+          description: lm2 user id of who finished packing.
+        label:
+          allOf:
+            - $ref: '#/components/schemas/PackedLabel'
+          nullable: true
+          description: null -- no carrier label (yet, or an own delivery).
+
+    PackedOrders:
+      type: object
+      required: [day, entries, total]
+      properties:
+        day: { type: string, format: date }
+        entries:
+          type: array
+          items: { $ref: '#/components/schemas/PackedOrder' }
+        total: { type: integer, format: int64 }
+
+    PackedOrdersResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/PackedOrders' }
+        error: { nullable: true }
+
     QueueLock:
       type: object
       required: [activity, user_id, since]
@@ -1775,6 +1879,21 @@ components:
           description: Sorted by sku_code, then name; lines without a sku_code last.
           items: { $ref: '#/components/schemas/PickListItem' }
 
+    UsedShippingMethod:
+      type: object
+      required: [method, title, orders, last_used_at]
+      properties:
+        method: { type: string }
+        title: { type: string }
+        orders: { type: integer }
+        last_used_at: { type: string, format: date-time }
+    UsedShippingMethodsResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/UsedShippingMethod' }
     PickListResponse:
       type: object
       properties:

@@ -165,6 +165,8 @@ export interface CreateShipmentInput {
   signature_required?: boolean | null
   only_recipient?: boolean | null
   label_format?: 'pdf' | 'zpl' | null
+  // Insurance on/off for this label; null/absent = the connection's setting.
+  insure?: boolean | null
 }
 
 // One connection packing can create a label through (MyParcel, PostNL,

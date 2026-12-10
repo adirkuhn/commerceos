@@ -995,5 +995,20 @@
   "DELIVERY_PAYOUT_ALREADY_PAID": "Een gekozen bezorging is al betaald.",
   "DELIVERY_PAYOUT_NEEDS_KM": "Een gekozen bezorging wordt per km betaald en heeft nog geen afstand.",
   "DELIVERY_PAYOUT_ORDER_NOT_IN_PERIOD": "Een gekozen bezorging hoort in deze periode niet bij deze bezorger.",
-  "DELIVERY_PAYOUT_ALREADY_VOIDED": "Deze uitbetaling is al ongedaan gemaakt."
+  "DELIVERY_PAYOUT_ALREADY_VOIDED": "Deze uitbetaling is al ongedaan gemaakt.",
+  "CARRIER_NOT_FOUND": "Vervoerder niet gevonden.",
+  "CARRIER_NAME_REQUIRED": "Een vervoerder heeft een naam nodig.",
+  "CARRIER_NAME_TAKEN": "Er bestaat al een vervoerder met deze naam.",
+  "CARRIER_IN_USE": "Een koppeling van een verzendmethode gebruikt deze vervoerder. Pas eerst de koppeling aan.",
+  "SHIPPING_CONFIG_FORBIDDEN": "Alleen een eigenaar of beheerder kan de verzendinstellingen wijzigen.",
+  "MAPPING_NOT_FOUND": "Koppeling van verzendmethode niet gevonden.",
+  "MAPPING_METHOD_REQUIRED": "Kies een verzendmethode.",
+  "MAPPING_METHOD_TAKEN": "Deze verzendmethode heeft al een koppeling.",
+  "MAPPING_CARRIER_UNKNOWN": "Kies een van de vervoerders van de winkel.",
+  "MAPPING_PROVIDERS_REQUIRED": "Voeg minstens één provider toe.",
+  "MAPPING_PROVIDER_UNKNOWN": "Kies een van de verzendproviders van de winkel.",
+  "MAPPING_PROVIDER_REPEATED": "Een provider kan maar één keer in de lijst staan.",
+  "MAPPING_PROVIDER_CANT_SHIP": "Deze provider kan niet met de gekozen vervoerder verzenden.",
+  "QUEUE_VIEW_UNKNOWN": "Kies een wachtrijweergave: alle, gewoon of diepvries.",
+  "PACKED_DAY_INVALID": "Kies een dag als datum, zoals 2026-12-10."
 }

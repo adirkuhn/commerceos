@@ -58,6 +58,7 @@ const L = {
   salesChannels: link('sales-channels', () => i18next.t('layout:nav.salesChannels'), Radio),
   picking: link('picking', () => i18next.t('layout:nav.picking'), ScanBarcode),
   packing: link('packing', () => i18next.t('layout:nav.packing'), PackageCheck),
+  shipping: link('shipping', () => i18next.t('layout:nav.shipping'), Truck),
   deliveries: link('deliveries', () => i18next.t('layout:nav.deliveries'), Route),
   couriers: link('couriers', () => i18next.t('layout:nav.couriers'), Bike),
   stockIssues: link('stock-issues', () => i18next.t('layout:nav.stockIssues'), AlertTriangle),
@@ -107,12 +108,13 @@ const R = {
 // set up once sit in a collapsed Setup group at the bottom.
 const REPORTS_LINK: NavLink = { id: 'reports-overview', get label() { return i18next.t('layout:group.reports') }, icon: BarChart3 }
 
-// Menu order (merge plan 2026-11): contacts, sales, warehouse, catalog,
+// Menu order (merge plan 2026-11): contacts, sales, warehouse, deliveries, catalog,
 // buying, marketing, reports.
 const WORK_GROUPS: NavGroup[] = [
   group('contacts', () => i18next.t('layout:group.contacts'), [L.customers, L.suppliers]),
   group('sales', () => i18next.t('layout:group.sales'), [L.quotes, L.salesOrders, L.invoices, L.salesChannels]),
-  group('warehouse', () => i18next.t('layout:group.warehouse'), [L.picking, L.packing, L.deliveries, L.couriers, L.stockIssues, L.inventory, L.warehouses]),
+  group('warehouse', () => i18next.t('layout:group.warehouse'), [L.picking, L.packing, L.stockIssues, L.inventory, L.warehouses]),
+  group('shipping', () => i18next.t('layout:group.shipping'), [L.shipping, L.deliveries, L.couriers]),
   group('catalog', () => i18next.t('layout:group.catalog'), [L.products, L.priceList, L.collections, L.unmatchedSkus]),
   group('buying', () => i18next.t('layout:group.buying'), [L.procurement, L.purchasePlanner]),
   group('financial', () => i18next.t('layout:group.financial'), [L.incoming, L.bank, L.bookkeeping, L.assets]),

@@ -1,4 +1,5 @@
-import type { SalesOrder, SalesOrderDetail, SalesOrderStatus, SalesOrderSource, CreateSalesOrderInput, EditSalesOrderInput, UpdateSalesOrderInput, APIResponse, SalesOrderSortField, SortDirection, LinkLineItemSKUInput, RetryStockDecrementResult, ForceAcceptStockResult, SalesOrderActivity, SalesOrderLineChange, PickList, OrderQueue } from './types'
+import type { QueueView } from './queueView/queueView'
+import type { SalesOrder, SalesOrderDetail, SalesOrderStatus, SalesOrderSource, CreateSalesOrderInput, EditSalesOrderInput, UpdateSalesOrderInput, APIResponse, SalesOrderSortField, SortDirection, LinkLineItemSKUInput, RetryStockDecrementResult, ForceAcceptStockResult, SalesOrderActivity, SalesOrderLineChange, PickList, OrderQueue, PackedOrders, UsedShippingMethod } from './types'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import { fetchPdf } from '../documents/pdf'
@@ -103,12 +104,23 @@ export async function listSalesOrders(token: string, params: ListSalesOrdersPara
 
 // The packing screens' queue: every unpacked order with who is working it.
 // Lives outside /sales-orders on the backend, hence the separate base.
-export function listPackingQueue(token: string, params: { page?: number; perPage?: number } = {}): Promise<OrderQueue> {
+export function listPackingQueue(token: string, params: { page?: number; perPage?: number; view?: QueueView } = {}): Promise<OrderQueue> {
   const qs = new URLSearchParams()
   if (params.page) qs.set('page', String(params.page))
   if (params.perPage) qs.set('per_page', String(params.perPage))
+  if (params.view && params.view !== 'all') qs.set('view', params.view)
   const query = qs.toString()
   return request<OrderQueue>(`${appEnv().VITE_API_BASE_URL}/packing-queue${query ? `?${query}` : ''}`, token)
+}
+
+// The packing page's Packed tab: orders packed on day ("YYYY-MM-DD"; the
+// shop's today when left out), most recently packed first.
+export function listPackedOrders(token: string, params: { day?: string | null; perPage?: number } = {}): Promise<PackedOrders> {
+  const qs = new URLSearchParams()
+  if (params.day) qs.set('day', params.day)
+  if (params.perPage) qs.set('per_page', String(params.perPage))
+  const query = qs.toString()
+  return request<PackedOrders>(`${appEnv().VITE_API_BASE_URL}/packed-orders${query ? `?${query}` : ''}`, token)
 }
 
 // Picking list mode: marks the whole order picked in one action.
@@ -118,10 +130,11 @@ export function markOrderPicked(token: string, id: string): Promise<null> {
 
 // The picking screens' queue: every order still to be picked, with who is
 // working it and whether packing has it (in_packing).
-export function listPickingQueue(token: string, params: { page?: number; perPage?: number } = {}): Promise<OrderQueue> {
+export function listPickingQueue(token: string, params: { page?: number; perPage?: number; view?: QueueView } = {}): Promise<OrderQueue> {
   const qs = new URLSearchParams()
   if (params.page) qs.set('page', String(params.page))
   if (params.perPage) qs.set('per_page', String(params.perPage))
+  if (params.view && params.view !== 'all') qs.set('view', params.view)
   const query = qs.toString()
   return request<OrderQueue>(`${appEnv().VITE_API_BASE_URL}/picking-queue${query ? `?${query}` : ''}`, token)
 }
@@ -130,6 +143,11 @@ export function getPickList(token: string, salesOrderIds: string[]): Promise<Pic
   const qs = new URLSearchParams()
   for (const id of salesOrderIds) qs.append('sales_order_id', id)
   return request<PickList>(`${base()}/pick-list?${qs.toString()}`, token)
+}
+
+// The shipping methods the shop's orders came in with, most used first.
+export function listUsedShippingMethods(token: string): Promise<UsedShippingMethod[]> {
+  return request<UsedShippingMethod[]>(`${base()}/shipping-methods`, token)
 }
 
 export function getSalesOrder(token: string, id: string): Promise<SalesOrderDetail> {

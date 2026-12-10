@@ -87,7 +87,7 @@ describe('useShippingLabel', () => {
     expect(result.current.labelStep).toBe('preview')
 
     await act(() => result.current.printLabel())
-    expect(shippingApi.createShipment).toHaveBeenCalledWith('t', { carrier: 1, package_type: 3, recipient, connection_id: 'c1', sales_order_id: 'so-1' })
+    expect(shippingApi.createShipment).toHaveBeenCalledWith('t', { carrier: 1, package_type: 3, recipient, connection_id: 'c1', sales_order_id: 'so-1', insure: null })
     expect(openLabel.loadShipmentLabelIntoTab).toHaveBeenCalledWith(tab, 't', 'new-sh', 'A6')
     expect(result.current.labelStep).toBeNull()
     expect(result.current.createdShipmentId).toBe('new-sh')

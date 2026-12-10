@@ -62,6 +62,7 @@ vi.mock('../customfields/CustomFieldsPanel', () => ({ CustomFieldsPanel: () => n
 vi.mock('../deliveries/useDeliverySettings', () => {
   const quiet = {
     settings: { own_delivery_methods: [], cold_chain_category_ids: [] },
+    enabled: true,
     loading: false, error: null, save: async () => {},
   }
   return { useDeliverySettings: () => quiet }

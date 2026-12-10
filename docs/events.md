@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-410 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+416 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -228,7 +228,7 @@ Payload (`events.EntityAction`):
 | `deliveries.courier.updated` | action | A courier's details, VAT rate, rates or active flag changed. entity_id is the courier id. changes: the fields that changed. | envelope |
 | `deliveries.payout.paid` | action | A courier was paid for a set of deliveries; none of them can be paid again. entity_id is the payout id. Its invoice is booked through incoming documents like any purchase invoice. | envelope |
 | `deliveries.payout.voided` | action | A courier payout was voided; its deliveries can be paid again. entity_id is the payout id. | envelope |
-| `deliveries.settings.updated` | action | The tenant's own-delivery settings changed. entity_id is the tenant id. changes: own_delivery_methods (shipping methods delivered by the shop itself, never a carrier label), cold_chain_category_ids (categories marked cold chain on the delivery list). | envelope |
+| `deliveries.settings.updated` | action | The tenant's own-delivery settings changed. entity_id is the tenant id. changes: own_delivery_methods (legacy list, no longer read: own delivery now comes from shipping method mappings to the internal provider), cold_chain_category_ids (categories marked cold chain on the delivery list). | envelope |
 
 ### fx
 
@@ -557,10 +557,16 @@ Payload (`events.EntityAction`):
 | Subject | Kind | Description | Payload |
 |---|---|---|---|
 | `shipping.addresses.updated` | action | The tenant's label sender address or return address changed. entity_id is the tenant id. changes: sender_address, return_address (null = not set: the sender falls back to the company profile address, returns go to the sender). | envelope |
+| `shipping.carrier.created` | action | The shop added a carrier of its own (next to the built-in ones). entity_id is the carrier id. data: name. | envelope |
+| `shipping.carrier.deleted` | action | One of the shop's own carriers, not used by any mapping, was deleted. entity_id is the carrier id. | envelope |
+| `shipping.carrier.updated` | action | One of the shop's own carriers was renamed. entity_id is the carrier id. changes: name. | envelope |
 | `shipping.carrier_override.updated` | action | A carrier's per-connection option overrides were set. entity_id is the connection id. data: carrier. changes: package_type, signature_required, only_recipient, insure_by_default, tracking_url_template. | envelope |
 | `shipping.connection_settings.updated` | action | A shipping connection's defaults changed. entity_id is the connection id. changes: default_carrier, default_package_type, default_label_format, default_label_size, default_signature_required, default_only_recipient, insure_by_default, myparcel_account_id, myparcel_shop_id, auto_print_enabled, export_order_to_myparcel. | envelope |
 | `shipping.fulfilment_order.exported` | action | A sales order was exported to MyParcel as a fulfilment order. data: sales_order_id, connection_id, myparcel_uuid, status. | envelope |
-| `shipping.preferences.updated` | action | The tenant's default shipping connection (used by packing) changed. entity_id is the tenant id. changes: default_connection_id (null = not chosen, the oldest shipping connection is used). | envelope |
+| `shipping.method_mapping.created` | action | A shop shipping method was mapped to a carrier and an ordered list of providers. entity_id is the mapping id. data: shipping_method, carrier, providers. | envelope |
+| `shipping.method_mapping.deleted` | action | A shipping-method mapping was deleted; orders with that method fall back to the default connection. entity_id is the mapping id. data: shipping_method. | envelope |
+| `shipping.method_mapping.updated` | action | A shipping-method mapping changed. entity_id is the mapping id. changes: shipping_method, carrier, providers. | envelope |
+| `shipping.preferences.updated` | action | The tenant's default shipping connection (used by packing) or turned-off providers changed. entity_id is the tenant id. changes: default_connection_id (null = not chosen, the oldest shipping connection is used), disabled_providers (connection ids or internal, never suggested or offered in packing). | envelope |
 | `shipping.shipment.cancelled` | action | A shipment was cancelled in CommerceOS so a corrected one can be made. data: sales_order_id, deleted_on_carrier (false when the carrier refused, so its label may still exist), note. | envelope |
 | `shipping.shipment.created` | action | A shipping label was created with the carrier (MyParcel). data: sales_order_id, connection_id, carrier, external_shipment_id, barcode, package_type, insured. | envelope |
 | `shipping.shipment.fulfillment_signal` | typed | ShipmentFulfillmentSignal is raised whenever inbound MyParcel activity implies a SalesOrder might need to advance -- both its Shipments API (shipment_status_change webhook, and ReconcileShipmentsUseCase's poll of the same API) and its separate Orders/Fulfilment API (order_status_change webhook's "processed" status) raise this same event instead of each deciding inline what it means for the order (see application/shipping.ApplyShipmentFulfillmentSignalUseCase, the one place that decision is made, consumed via infrastructure/consumers.ShipmentFulfillmentSignalConsumer). | `ShipmentFulfillmentSignal`: event_id, occurred_at, tenant_id, sales_order_id, kind, status_main, status_code |

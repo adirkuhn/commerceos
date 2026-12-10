@@ -9,10 +9,11 @@ interface OrderShipping {
 }
 
 // A check for many orders (a list): whether the shop delivers each itself.
+// Never while the shop has the Deliveries module off.
 export function useOwnDeliveryCheck(token: string): (order: OrderShipping) => boolean {
-  const { settings } = useDeliverySettings(token)
+  const { settings, enabled } = useDeliverySettings(token)
   const methods = settings.own_delivery_methods
-  return useCallback((order: OrderShipping) => isOwnDelivery(order, methods), [methods])
+  return useCallback((order: OrderShipping) => enabled && isOwnDelivery(order, methods), [enabled, methods])
 }
 
 // Whether the shop delivers this order itself -- every label flow asks

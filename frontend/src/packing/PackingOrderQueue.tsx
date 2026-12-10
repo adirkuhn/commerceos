@@ -8,6 +8,9 @@ import { lockLabel } from './lockDisplay'
 import { customerName, salesOrderSourceLabel, shippingMethodLabel } from '../oms/salesOrderDisplay'
 import { MiniLegs } from '../oms/FulfilmentLegs'
 import { Money } from '../format/amountVisibility'
+import { AppointmentGroups } from '../oms/queueView/AppointmentGroups'
+import { QueueViewTabs } from '../oms/queueView/QueueViewTabs'
+import { WHOLE_QUEUE, type QueueViewState } from '../oms/queueView/useQueueView'
 
 interface PackingOrderQueueProps {
   entries: QueueEntry[]
@@ -20,6 +23,8 @@ interface PackingOrderQueueProps {
   nameFor: (userId: string) => string
   onSelect: (order: SalesOrder) => void
   onOpenPickList: (orderIds: string[]) => void
+  // Regular / Frozen tabs (frozen grouped by delivery appointment).
+  queueView?: QueueViewState
 }
 
 // The packing page's left-hand order queue: every order still to be packed.
@@ -30,9 +35,9 @@ interface PackingOrderQueueProps {
 // -- the ticked set is throwaway UI state, the pick list itself gets its
 // own URL (see Packing's ?pick=).
 export function PackingOrderQueue({
-  entries, loading, error, activeOrderId, activeInProgress, currentUserId, isAdmin, nameFor, onSelect, onOpenPickList,
+  entries, loading, error, activeOrderId, activeInProgress, currentUserId, isAdmin, nameFor, onSelect, onOpenPickList, queueView = WHOLE_QUEUE,
 }: PackingOrderQueueProps) {
-  const { t } = useTranslation(['packing', 'common'])
+  const { t } = useTranslation(['packing', 'common', 'orders'])
   const [search, setSearch] = useState('')
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
 
@@ -69,6 +74,7 @@ export function PackingOrderQueue({
         <h2 className="caps-label-widest text-2xs font-bold text-ink">{t('queue.title')}</h2>
         <p className="text-xs font-semibold text-figure tabular-nums mt-1">{t('queue.count', { count: entries.length })}</p>
       </div>
+      <QueueViewTabs state={queueView} />
       <div className="px-3 py-2 border-b border-line space-y-2">
         <div className="relative">
           <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-4" />
@@ -102,9 +108,9 @@ export function PackingOrderQueue({
         {loading && <li className="px-4 py-3 text-2xs text-ink-4">{t('common:status.loading')}</li>}
         {error && <li className="px-4 py-3 text-2xs text-danger">{error}</li>}
         {!loading && !error && visible.length === 0 && (
-          <li className="px-4 py-3 text-2xs text-ink-4">{t('queue.empty')}</li>
+          <li className="px-4 py-3 text-2xs text-ink-4">{queueView.view === 'frozen' ? t('orders:queueView.emptyFrozen') : t('queue.empty')}</li>
         )}
-        {visible.map(({ sales_order: o, lock }) => {
+        <AppointmentGroups view={queueView.view} entries={visible} inList>{({ sales_order: o, lock }) => {
           const active = activeOrderId === o.id
           const lockedByOther = lock !== null && lock.user_id !== currentUserId
           const shippingMethod = shippingMethodLabel(o)
@@ -168,7 +174,7 @@ export function PackingOrderQueue({
               )}
             </li>
           )
-        })}
+        }}</AppointmentGroups>
       </ul>
     </div>
   )

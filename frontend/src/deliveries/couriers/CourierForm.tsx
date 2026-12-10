@@ -1,23 +1,45 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
-import { Plus, X } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
 import * as api from '../courierApi'
 import { getTenantSettings } from '../../settings/api'
+import { listVatCodes } from '../../bookkeeping/api'
 import { useConfirm } from '../../components/common/useConfirm'
 import { apiErrorText } from '../../api/apiErrorText'
-import { draftOf, emptyDraft, inputOf, type CourierDraft, type RateDraft } from './courierForm'
+import { FormCard, ToggleRow } from '../../pms/FormCard'
+import { useUsedShippingMethods } from '../../shipping/methods/useUsedShippingMethods'
+import { draftOf, emptyDraft, inputOf, type CourierDraft } from './courierForm'
+import { ContactCard } from './form/ContactCard'
+import { PayCard } from './form/PayCard'
+import { HEADER_BUTTON, HEADER_PRIMARY, PageHeader } from '../../components/common/PageHeader'
+import { MethodRatesCard } from './form/MethodRatesCard'
 import type { Courier } from '../courierTypes'
 
-const INPUT = 'w-full px-2.5 py-1.5 text-xs rounded-lg bg-surface border border-line text-ink disabled:opacity-60'
-const LABEL = 'block text-2xs font-semibold text-ink-3 mb-1'
+const FORM_ID = 'courier-form'
 
-// Adds a courier (courier null) or edits one: who it is, the VAT on its
-// pay, a default rate and a rate per shipping method.
+// The shop's purchase VAT rates in %, for quick choices; none when the
+// shop has no VAT codes (the percentage can always be typed).
+function usePurchaseVatRates(token: string): number[] {
+  const [rates, setRates] = useState<number[]>([])
+  useEffect(() => {
+    if (!token) return
+    let live = true
+    listVatCodes(token)
+      .then(codes => { if (live) setRates([...new Set(codes.filter(c => c.kind === 'purchase' && c.active && !c.country).map(c => c.rate_basis_points / 100))]) })
+      .catch(() => { if (live) setRates([]) })
+    return () => { live = false }
+  }, [token])
+  return rates
+}
+
+// Adds a courier (courier null) or edits one, in cards: who it is, what
+// it is paid, rates per shipping method, and whether it takes orders.
 export function CourierForm({ token, courier, canEdit }: { token: string; courier: Courier | null; canEdit: boolean }) {
   const { t } = useTranslation('deliveries')
   const navigate = useNavigate()
   const { confirm, confirmDialog } = useConfirm()
+  const { methods } = useUsedShippingMethods(token)
+  const vatRates = usePurchaseVatRates(token)
   const [draft, setDraft] = useState<CourierDraft>(() => (courier ? draftOf(courier) : emptyDraft('')))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -32,7 +54,7 @@ export function CourierForm({ token, courier, canEdit }: { token: string; courie
   }, [courier, token])
 
   const set = <K extends keyof CourierDraft>(key: K, value: CourierDraft[K]) => setDraft(d => ({ ...d, [key]: value }))
-  const setRate = (i: number, patch: Partial<RateDraft>) => set('rates', draft.rates.map((r, j) => (j === i ? { ...r, ...patch } : r)))
+  const back = courier ? `/couriers/${encodeURIComponent(courier.id)}` : '/couriers'
 
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -54,7 +76,7 @@ export function CourierForm({ token, courier, canEdit }: { token: string; courie
   }
 
   async function remove() {
-    if (!courier || !await confirm({ title: t('couriers.form.deleteConfirm', { name: courier.name }), confirmLabel: t('couriers.form.delete'), destructive: true })) return
+    if (!courier || !await confirm({ title: t('couriers.form.deleteConfirm', { name: courier.name }), message: t('couriers.form.deleteText'), confirmLabel: t('couriers.form.delete'), destructive: true })) return
     try {
       await api.deleteCourier(token, courier.id)
       navigate('/couriers')
@@ -65,77 +87,40 @@ export function CourierForm({ token, courier, canEdit }: { token: string; courie
 
   const disabled = !canEdit || saving
   return (
-    <form onSubmit={save} className="p-5 space-y-4 max-w-2xl text-xs">
-      <h2 className="text-base font-semibold text-ink">{courier ? t('couriers.form.editTitle', { name: courier.name }) : t('couriers.form.newTitle')}</h2>
-      {!canEdit && <p className="text-ink-4">{t('couriers.form.readOnly')}</p>}
-      <div className="grid grid-cols-2 gap-3">
-        <label><span className={LABEL}>{t('couriers.form.name')}</span>
-          <input className={INPUT} value={draft.name} onChange={e => set('name', e.target.value)} disabled={disabled} required maxLength={200} /></label>
-        <label><span className={LABEL}>{t('couriers.form.kind')}</span>
-          <select className={INPUT} value={draft.kind} onChange={e => set('kind', e.target.value as CourierDraft['kind'])} disabled={disabled}>
-            <option value="person">{t('couriers.person')}</option>
-            <option value="company">{t('couriers.company')}</option>
-          </select></label>
-        <label><span className={LABEL}>{t('couriers.form.email')}</span>
-          <input type="email" className={INPUT} value={draft.email} onChange={e => set('email', e.target.value)} disabled={disabled} /></label>
-        <label><span className={LABEL}>{t('couriers.form.phone')}</span>
-          <input className={INPUT} value={draft.phone} onChange={e => set('phone', e.target.value)} disabled={disabled} /></label>
-        <label><span className={LABEL}>{t('couriers.form.currency')}</span>
-          <input className={INPUT} value={draft.currency_code} onChange={e => set('currency_code', e.target.value)} disabled={disabled} required minLength={3} maxLength={3} /></label>
-        <div>
-          <label><span className={LABEL}>{t('couriers.form.vat')}</span>
-            <input inputMode="decimal" className={INPUT} value={draft.vat} onChange={e => set('vat', e.target.value)} disabled={disabled} /></label>
-          <p className="text-2xs text-ink-4 mt-1">{t('couriers.form.vatHint')}</p>
-        </div>
+    <div className="flex flex-col h-full">
+      <PageHeader
+        back={{ to: back, label: courier ? courier.name : t('couriers.title') }}
+        title={courier ? t('couriers.form.editTitle', { name: courier.name }) : t('couriers.form.newTitle')}
+        actions={canEdit && <>
+          <Link to={back} className={HEADER_BUTTON}>{t('couriers.form.cancel')}</Link>
+          <button type="submit" form={FORM_ID} disabled={saving} className={HEADER_PRIMARY}>
+            {saving ? t('couriers.form.saving') : t('couriers.form.save')}
+          </button>
+        </>}
+      />
+
+      <div className="flex-1 overflow-y-auto">
+        <form id={FORM_ID} onSubmit={save} className="max-w-2xl mx-auto p-6 space-y-5">
+          {!canEdit && <p className="text-xs text-ink-4">{t('couriers.form.readOnly')}</p>}
+          {error && <p role="alert" className="text-xs text-danger bg-danger/10 rounded-lg px-3 py-2">{error}</p>}
+          <ContactCard draft={draft} set={set} disabled={disabled} />
+          <PayCard draft={draft} set={set} vatRates={vatRates} disabled={disabled} />
+          <MethodRatesCard draft={draft} set={set} methods={methods} disabled={disabled} />
+          <FormCard title={t('couriers.form.statusTitle')} description={t('couriers.form.statusText')}>
+            <ToggleRow label={t('couriers.form.active')} checked={draft.active} onChange={() => { if (!disabled) set('active', !draft.active) }} />
+          </FormCard>
+          {courier && canEdit && (
+            <div className="flex items-center justify-between rounded-xl border border-danger/30 p-4">
+              <div>
+                <p className="text-xs font-semibold text-ink">{t('couriers.form.delete')}</p>
+                <p className="text-2xs text-ink-4">{t('couriers.form.deleteText')}</p>
+              </div>
+              <button type="button" onClick={remove} className="px-3 py-1.5 rounded-lg text-xs font-semibold text-danger hover:bg-danger/10">{t('couriers.form.delete')}</button>
+            </div>
+          )}
+        </form>
       </div>
-
-      <fieldset className="space-y-2">
-        <legend className="font-semibold text-ink-2">{t('couriers.form.defaultRate')}</legend>
-        <p className="text-2xs text-ink-4">{t('couriers.form.defaultRateHint')}</p>
-        <div className="grid grid-cols-2 gap-3 max-w-sm">
-          <label><span className={LABEL}>{t('couriers.form.fixed')}</span>
-            <input inputMode="decimal" className={INPUT} value={draft.fixed} onChange={e => set('fixed', e.target.value)} disabled={disabled} /></label>
-          <label><span className={LABEL}>{t('couriers.form.perKm')}</span>
-            <input inputMode="decimal" className={INPUT} value={draft.perKm} onChange={e => set('perKm', e.target.value)} disabled={disabled} /></label>
-        </div>
-      </fieldset>
-
-      <fieldset className="space-y-2">
-        <legend className="font-semibold text-ink-2">{t('couriers.form.methodRates')}</legend>
-        {draft.rates.length === 0 && <p className="text-ink-4">{t('couriers.form.noRates')}</p>}
-        {draft.rates.map((r, i) => (
-          <div key={i} className="flex items-end gap-2">
-            <label className="flex-1"><span className={LABEL}>{t('couriers.form.method')}</span>
-              <input className={`${INPUT} font-mono`} value={r.shipping_method} onChange={e => setRate(i, { shipping_method: e.target.value })} disabled={disabled} /></label>
-            <label className="w-28"><span className={LABEL}>{t('couriers.form.fixed')}</span>
-              <input inputMode="decimal" className={INPUT} value={r.fixed} onChange={e => setRate(i, { fixed: e.target.value })} disabled={disabled} /></label>
-            <label className="w-28"><span className={LABEL}>{t('couriers.form.perKm')}</span>
-              <input inputMode="decimal" className={INPUT} value={r.perKm} onChange={e => setRate(i, { perKm: e.target.value })} disabled={disabled} /></label>
-            {canEdit && (
-              <button type="button" onClick={() => set('rates', draft.rates.filter((_, j) => j !== i))}
-                aria-label={t('couriers.form.removeRate', { method: r.shipping_method })} className="p-2 text-ink-4 hover:text-ink"><X size={13} /></button>
-            )}
-          </div>
-        ))}
-        {canEdit && (
-          <button type="button" onClick={() => set('rates', [...draft.rates, { shipping_method: '', fixed: '0.00', perKm: '0.00' }])}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-line text-ink-2 hover:bg-hover"><Plus size={12} /> {t('couriers.form.addRate')}</button>
-        )}
-      </fieldset>
-
-      <label className="flex items-center gap-2 text-ink">
-        <input type="checkbox" checked={draft.active} onChange={e => set('active', e.target.checked)} disabled={disabled} /> {t('couriers.form.active')}
-      </label>
-
-      {error && <p role="alert" className="text-danger">{error}</p>}
-      {canEdit && (
-        <div className="flex gap-2">
-          <button type="submit" disabled={saving} className="h-8 px-3 rounded-md bg-accent-solid hover:bg-accent-solid-hover font-semibold text-white disabled:opacity-60">{t('couriers.form.save')}</button>
-          <button type="button" onClick={() => navigate(courier ? `/couriers/${encodeURIComponent(courier.id)}` : '/couriers')} className="h-8 px-3 rounded-md border border-line text-ink-2 hover:bg-hover">{t('couriers.form.cancel')}</button>
-          {courier && <button type="button" onClick={remove} className="h-8 px-3 rounded-md text-danger hover:bg-danger/10 ml-auto">{t('couriers.form.delete')}</button>}
-        </div>
-      )}
       {confirmDialog}
-    </form>
+    </div>
   )
 }

@@ -16,6 +16,9 @@ const (
 	SalesOrderSortSource     SalesOrderSortField = "source"
 	SalesOrderSortStatus     SalesOrderSortField = "status"
 	SalesOrderSortTotal      SalesOrderSortField = "total"
+	// SalesOrderSortDelivery is the booked delivery appointment: date, then
+	// slot start; orders without one last. Internal (the frozen queue).
+	SalesOrderSortDelivery SalesOrderSortField = "delivery"
 )
 
 type SortDirection string
@@ -97,6 +100,9 @@ type ListSalesOrdersFilter struct {
 	// matter. Either end may be open.
 	DeliveryFrom *time.Time
 	DeliveryTo   *time.Time
+	// ColdChain nil means "don't filter on this" -- see ColdChainFilter;
+	// powers the picking/packing queues' regular and frozen views.
+	ColdChain *ColdChainFilter
 }
 
 type SalesOrderRepository interface {

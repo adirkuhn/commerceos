@@ -8,6 +8,9 @@ import { MiniLegs } from '../oms/FulfilmentLegs'
 import { Money } from '../format/amountVisibility'
 import { lockLabel } from '../packing/lockDisplay'
 import { filterPickingQueue } from './pickingQueueFilter'
+import { AppointmentGroups } from '../oms/queueView/AppointmentGroups'
+import { QueueViewTabs } from '../oms/queueView/QueueViewTabs'
+import { WHOLE_QUEUE, type QueueViewState } from '../oms/queueView/useQueueView'
 
 interface PickingQueueSidebarProps {
   entries: QueueEntry[]
@@ -20,12 +23,14 @@ interface PickingQueueSidebarProps {
   viewId: string | null
   nameFor: (userId: string) => string
   onSelect: (entry: QueueEntry) => void
+  // Regular / Frozen tabs (frozen grouped by delivery appointment).
+  queueView?: QueueViewState
 }
 
 // The picking queue: orders still to pick, searchable, with who is working
 // each and whether packing already has it.
-export function PickingQueueSidebar({ entries, loading, error, activeOrderId, activeInProgress, viewId, nameFor, onSelect }: PickingQueueSidebarProps) {
-  const { t } = useTranslation(['picking', 'common'])
+export function PickingQueueSidebar({ entries, loading, error, activeOrderId, activeInProgress, viewId, nameFor, onSelect, queueView = WHOLE_QUEUE }: PickingQueueSidebarProps) {
+  const { t } = useTranslation(['picking', 'common', 'orders'])
   const [search, setSearch] = useState('')
   const filteredEntries = filterPickingQueue(entries, search)
 
@@ -35,6 +40,7 @@ export function PickingQueueSidebar({ entries, loading, error, activeOrderId, ac
         <h2 className="caps-label-widest text-2xs font-bold text-ink">{t('queue.title')}</h2>
         <p className="text-xs font-semibold text-figure tabular-nums mt-1">{t('queue.count', { count: entries.length })}</p>
       </div>
+      <QueueViewTabs state={queueView} />
       <div className="px-3 py-2 border-b border-line">
         <div className="relative">
           <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-4" />
@@ -50,9 +56,9 @@ export function PickingQueueSidebar({ entries, loading, error, activeOrderId, ac
         {loading && <p className="px-4 py-3 text-2xs text-ink-4">{t('common:status.loading')}</p>}
         {error && <p className="px-4 py-3 text-2xs text-danger">{error}</p>}
         {!loading && filteredEntries.length === 0 && (
-          <p className="px-4 py-3 text-2xs text-ink-4">{t('queue.noUnfulfilled')}</p>
+          <p className="px-4 py-3 text-2xs text-ink-4">{queueView.view === 'frozen' ? t('orders:queueView.emptyFrozen') : t('queue.noUnfulfilled')}</p>
         )}
-        {filteredEntries.map(entry => {
+        <AppointmentGroups view={queueView.view} entries={filteredEntries}>{entry => {
           const { sales_order: o, lock, in_packing } = entry
           return (
             <button aria-pressed={activeOrderId === o.id || viewId === o.id}
@@ -81,7 +87,7 @@ export function PickingQueueSidebar({ entries, loading, error, activeOrderId, ac
               )}
             </button>
           )
-        })}
+        }}</AppointmentGroups>
       </div>
     </div>
   )

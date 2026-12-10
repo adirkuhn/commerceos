@@ -64,5 +64,11 @@
     "loading": "Laden…",
     "noResults": "Geen resultaten",
     "saved": "Opgeslagen"
+  },
+  "shippingMethods": {
+    "search": "Verzendmethoden zoeken",
+    "none": "Geen verzendmethoden gevonden",
+    "typeId": "Een methode-id typen",
+    "typeIdPlaceholder": "bijv. flat_rate"
   }
 }

@@ -44,7 +44,7 @@ describe('PickingListMode', () => {
     renderAt(<PickingListMode token="tok" />, '/picking')
 
     expect(await screen.findByText('#1001')).toBeInTheDocument()
-    expect(omsApi.listPickingQueue).toHaveBeenCalledWith('tok', { perPage: 100 })
+    expect(omsApi.listPickingQueue).toHaveBeenCalledWith('tok', { perPage: 100, view: 'all' })
   })
 
   it('opening an order shows what to pick, in the URL', async () => {

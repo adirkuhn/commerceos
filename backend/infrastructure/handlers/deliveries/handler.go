@@ -15,6 +15,7 @@ import (
 	gendeliveries "github.com/adirkuhn/commerceos/api/deliveries"
 	appdeliveries "github.com/adirkuhn/commerceos/application/deliveries"
 	appoms "github.com/adirkuhn/commerceos/application/oms"
+	appshipping "github.com/adirkuhn/commerceos/application/shipping"
 	deliveriesDomain "github.com/adirkuhn/commerceos/domain/deliveries"
 	"github.com/adirkuhn/commerceos/domain/outbox"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
@@ -75,7 +76,12 @@ var _ gendeliveries.ServerInterface = (*Handler)(nil)
 // Register wires the use cases on the real adapters.
 func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository) {
 	settings := repositories.NewDeliverySettingsRepo(db)
-	getSettings := appdeliveries.NewGetSettingsUseCase(db, settings)
+	// Own-delivery methods come from the Shipping module's method mappings
+	// (a method mapped to the internal provider), not the stored list.
+	getSettings := appdeliveries.NewMappedSettingsUseCase(
+		appdeliveries.NewGetSettingsUseCase(db, settings),
+		appshipping.NewMappedOwnDeliveryMethods(db, repositories.NewMethodMappingRepo(db), repositories.NewShippingPreferencesRepo(db)),
+	)
 	salesOrders := repositories.NewSalesOrderRepo(db)
 	getOrder := appoms.NewGetSalesOrderUseCase(db, salesOrders, repositories.NewSalesOrderLineItemRepo(db), repositories.NewSalesOrderPaymentRepo(db))
 	couriers := repositories.NewCourierRepo(db)

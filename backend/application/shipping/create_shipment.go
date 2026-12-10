@@ -71,16 +71,17 @@ type CreateShipmentInput struct {
 	ConnectionID string
 	Carrier      shippingDomain.Carrier
 	Recipient    RecipientInput
-	// PackageType/SignatureRequired/OnlyRecipient/LabelFormat are optional
-	// per-shipment overrides on top of ResolveOptions' connection/carrier
-	// defaults -- nil/empty means "use the resolved default." Insurance has
-	// no such override here: whether to insure is entirely
-	// ResolveOptions(settings, override, carrier).Insure, and the amount is
-	// always this SalesOrder's own TotalMinorUnits, computed below -- never
-	// a caller-supplied figure that could go stale against the order.
+	// PackageType/SignatureRequired/OnlyRecipient/LabelFormat/Insure are
+	// optional per-shipment overrides on top of ResolveOptions'
+	// connection/carrier defaults -- nil/empty means "use the resolved
+	// default." Insure only switches insurance on or off (packing's
+	// insurance switch); the amount is always this SalesOrder's own
+	// TotalMinorUnits, computed below -- never a caller-supplied figure that
+	// could go stale against the order.
 	PackageType       *shippingDomain.PackageType
 	SignatureRequired *bool
 	OnlyRecipient     *bool
+	Insure            *bool
 	LabelFormat       string
 	// UserID is the acting staff member, for the activity log entry.
 	UserID string
@@ -226,6 +227,9 @@ func (uc *CreateShipmentUseCase) Execute(ctx context.Context, in CreateShipmentI
 	}
 	if in.LabelFormat != "" {
 		resolved.LabelFormat = in.LabelFormat
+	}
+	if in.Insure != nil {
+		resolved.Insure = *in.Insure
 	}
 	// Re-run the options gate: ResolveOptions already ran it, but only
 	// against the connection/carrier-layered PackageType -- these

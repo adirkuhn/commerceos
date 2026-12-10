@@ -21,7 +21,9 @@
     "contacts": "Contacten",
     "sales": "Verkoop",
     "financial": "Financieel",
-    "reportsFinancial": "Financieel"
+    "reportsFinancial": "Financieel",
+    "deliveries": "Bezorging",
+    "shipping": "Verzending"
   },
   "nav": {
     "assistant": "Assistent",
@@ -35,7 +37,7 @@
     "newsletter": "Nieuwsbrief",
     "orders": "Orders",
     "couriers": "Bezorgers",
-    "deliveries": "Bezorgingen",
+    "deliveries": "Bezorgdagen",
     "packing": "Inpakken",
     "picking": "Orderpicken",
     "procurement": "Inkoop",
@@ -63,7 +65,7 @@
     "salesOrders": "Verkooporders",
     "scheduledJobs": "Geplande taken",
     "settings": "Instellingen",
-    "shipping": "Verzending",
+    "shipping": "Verzendinstellingen",
     "stockIssues": "Voorraadproblemen",
     "suppliers": "Leveranciers",
     "syncLog": "Synchronisatiegeschiedenis",

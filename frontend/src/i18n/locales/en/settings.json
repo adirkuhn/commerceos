@@ -496,7 +496,9 @@
       "reports": "Reports",
       "assistant": "AI assistant",
       "invoices": "Invoices",
-      "financial": "Financial"
+      "financial": "Financial",
+      "deliveries": "Deliveries",
+      "shipping": "Shipping"
     },
     "text": {
       "contacts": "Customers and suppliers.",
@@ -509,7 +511,9 @@
       "reports": "Sales, product, customer and stock reports.",
       "assistant": "Ask the AI assistant to look things up or prepare changes. Needs an AI connection.",
       "invoices": "Sales invoices, recurring invoices and invoices from other systems.",
-      "financial": "Incoming purchase invoices, receipts and documents, the chart of accounts and line categories. VAT returns, bank and bookkeeping follow. Needs Invoices."
+      "financial": "Incoming purchase invoices, receipts and documents, the chart of accounts and line categories. VAT returns, bank and bookkeeping follow. Needs Invoices.",
+      "deliveries": "Your own deliveries: the day's delivery list, couriers and what they are paid. Needs Shipping.",
+      "shipping": "Shipping integrations in one place: providers, carriers and which shipping method goes with which carrier. Needs Warehouse."
     },
     "neededBy": "Needed by: {{modules}}",
     "turnOffFirst": "Turn off {{modules}} first.",
