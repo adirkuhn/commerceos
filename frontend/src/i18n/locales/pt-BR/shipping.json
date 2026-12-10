@@ -328,5 +328,11 @@
       "deleteConfirm": "Excluir {{name}}?",
       "failed": "Não foi possível salvar a transportadora."
     }
+  },
+  "routing": {
+    "unmapped": "O método de envio {{method}} ainda não tem transportadora nem provedor mapeados; esta etiqueta usa o provedor padrão.",
+    "noMethod": "Este pedido não tem método de envio; esta etiqueta usa o provedor padrão.",
+    "mapLink": "Mapear em Envio",
+    "insure": "Fazer seguro deste pacote"
   }
 }

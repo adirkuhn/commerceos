@@ -1,10 +1,10 @@
 import { Link } from 'react-router-dom'
-import { AlertTriangle } from 'lucide-react'
+import { AlertTriangle, Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { ShippingConnection } from './types'
 import { shippingConnectionLabel } from './shippingProviders'
 import { connectionReady, missingSetupTexts } from './connectionReadiness'
-import { SHIPPING_ADDRESSES_PATH } from './shippingSetupPaths'
+import { SHIPPING_ADDRESSES_PATH, SHIPPING_SETUP_PATH, mapMethodPath } from './shippingSetupPaths'
 import type { LabelConnection } from './useLabelConnection'
 
 interface ShippingProviderPickerProps {
@@ -55,13 +55,43 @@ export function ConnectionNotReadyNotice({ connection }: { connection: ShippingC
   )
 }
 
+// The order's shipping method has no mapping in the Shipping setup yet:
+// the label still goes through the default provider; this asks to map it.
+export function UnmappedMethodNotice({ method }: { method: string | undefined }) {
+  const { t } = useTranslation('shipping')
+  return (
+    <div role="status" className="flex items-start gap-2 mb-2 px-2.5 py-2 rounded-lg bg-fill text-xs text-ink-2">
+      <Info size={14} className="shrink-0 mt-0.5 text-ink-3" />
+      <div>
+        <p>{method ? t('routing.unmapped', { method }) : t('routing.noMethod')}</p>
+        <Link to={method ? mapMethodPath(method) : SHIPPING_SETUP_PATH} className="font-medium text-accent underline-offset-2 hover:underline">{t('routing.mapLink')}</Link>
+      </div>
+    </div>
+  )
+}
+
+// Insurance on or off for this one label; starts on the connection's
+// setting.
+export function InsuranceSwitch({ checked, onChange }: { checked: boolean; onChange: (insure: boolean) => void }) {
+  const { t } = useTranslation('shipping')
+  return (
+    <label className="flex items-center gap-2 mt-2 text-xs text-ink-2 cursor-pointer">
+      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} className="accent-[rgb(var(--accent-solid))]" />
+      {t('routing.insure')}
+    </label>
+  )
+}
+
 // The picker wired to a label flow's useLabelConnection, plus the warning
-// when the selected connection isn't ready.
+// when the selected connection isn't ready, the note when the order's
+// method isn't mapped, and the insurance switch.
 export function LabelConnectionPicker({ shipping }: { shipping: LabelConnection }) {
   return (
     <>
+      {shipping.routing === 'unmapped' && <UnmappedMethodNotice method={shipping.shippingMethod} />}
       <ShippingProviderPicker connections={shipping.connections} selectedId={shipping.connection?.id} onSelect={shipping.selectConnection} />
       <ConnectionNotReadyNotice connection={shipping.connection} />
+      {shipping.connection && <InsuranceSwitch checked={shipping.insure} onChange={shipping.setInsure} />}
     </>
   )
 }

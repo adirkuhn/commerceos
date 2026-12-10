@@ -134,7 +134,7 @@ describe('usePackingLabel creating', () => {
 
     await act(async () => { await result.current.printLabel() })
 
-    expect(shippingApi.createShipment).toHaveBeenCalledWith('t', { carrier: 5, package_type: 1, recipient, connection_id: 'c1', sales_order_id: 'so-1' })
+    expect(shippingApi.createShipment).toHaveBeenCalledWith('t', { carrier: 5, package_type: 1, recipient, connection_id: 'c1', sales_order_id: 'so-1', insure: null })
     expect(result.current.labelStep).toBeNull()
     expect(result.current.createdShipmentId).toBe('new')
     expect(result.current.labelTab).toBe(tab)

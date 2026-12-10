@@ -28,7 +28,7 @@ export type LabelStep = 'address' | 'preview' | null
 // The label flow runs both before finishing (from the working screen) and
 // after (from the done screen).
 export function usePackingLabel({ token, sessionId, order, finished, reload, onAuthError, setError }: PackingLabelOptions) {
-  const shipping = useLabelConnection(token)
+  const shipping = useLabelConnection(token, order)
   // An order the shop delivers itself never gets a carrier label: no
   // connection is offered for it.
   const ownDelivery = useOwnDelivery(token, order)
@@ -83,6 +83,7 @@ export function usePackingLabel({ token, sessionId, order, finished, reload, onA
         package_type: pendingPackageType ?? shipping.defaultPackageType,
         recipient: pendingRecipient,
         connection_id: shippingConnection.id, sales_order_id: order.id,
+        insure: shipping.insureChoice,
       })
     } catch (err) {
       tab?.close()

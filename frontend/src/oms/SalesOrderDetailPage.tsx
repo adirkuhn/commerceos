@@ -101,7 +101,7 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
   // flow, a provider with its own order dashboard (MyParcel's Orders API,
   // ExportMyParcelOrderUseCase) gets the order exported first -- confirmed
   // address in hand from the same modal -- before the actual shipment.
-  const shipping = useLabelConnection(token ?? '')
+  const shipping = useLabelConnection(token ?? '', detail?.sales_order)
   const { connection: shippingConnection, labelSize, setLabelSize, autoPrintEnabled } = shipping
   const { hasCarrierChoice, packageTypeIds } = shipping.capabilities
   // Label creation is a 3-step flow: 'address' (AddressConfirmModal, no API
@@ -169,6 +169,7 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
       }
       shipment = await shippingApi.createShipment(token, {
         ...input, package_type: pendingPackageType ?? shipping.defaultPackageType, connection_id: shippingConnection.id, sales_order_id: detail.sales_order.id,
+        insure: shipping.insureChoice,
       })
     } catch (err) {
       tab?.close()

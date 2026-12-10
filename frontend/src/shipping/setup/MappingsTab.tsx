@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import { AlertTriangle, ArrowRight, Pencil, Plus, Trash2 } from 'lucide-react'
@@ -21,7 +22,16 @@ type Editing = { mapping: MethodMapping | null; method?: string }
 export function MappingsTab({ token, setup, methods, canEdit }: { token: string; setup: ShippingSetup; methods: UsedShippingMethod[]; canEdit: boolean }) {
   const { t } = useTranslation('shipping')
   const { confirm, confirmDialog } = useConfirm()
-  const [editing, setEditing] = useState<Editing | null>(null)
+  // ?map=<method> (packing's "map this method" link) opens the dialog for it.
+  const [params, setParams] = useSearchParams()
+  const linked = params.get('map')
+  const [editing, setEditingState] = useState<Editing | null>(null)
+  const linkedMapping = linked ? setup.mappings.find(m => m.shipping_method === linked) ?? null : null
+  const shown: Editing | null = editing ?? (linked && canEdit && !setup.loading ? { mapping: linkedMapping, method: linked } : null)
+  function setEditing(next: Editing | null) {
+    setEditingState(next)
+    if (linked) setParams(p => { p.delete('map'); return p }, { replace: true })
+  }
   const [error, setError] = useState('')
   const { mappings, carriers, providers } = setup
   const mapped = mappings.map(m => m.shipping_method)
@@ -128,8 +138,8 @@ export function MappingsTab({ token, setup, methods, canEdit }: { token: string;
           </div>
         )}
 
-      {editing && (
-        <MappingDialog mapping={editing.mapping} method={editing.method} methods={methods} mapped={mapped}
+      {shown && (
+        <MappingDialog key={shown.mapping?.id ?? shown.method ?? 'new'} mapping={shown.mapping} method={shown.method} methods={methods} mapped={mapped}
           carriers={carriers} providers={providers} onSave={save} onClose={() => setEditing(null)} />
       )}
       {confirmDialog}

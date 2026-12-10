@@ -160,4 +160,11 @@ describe('Shipping page', () => {
     expect(screen.queryByRole('button', { name: 'Map' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Edit the mapping/ })).not.toBeInTheDocument()
   })
+
+  it('opens the mapping dialog for the method packing linked to', async () => {
+    renderAt(<Shipping />, '/shipping', '/shipping?map=cb_frozen_delivery')
+
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('cb_frozen_delivery')
+  })
 })

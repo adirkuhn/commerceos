@@ -328,5 +328,11 @@
       "deleteConfirm": "{{name}} verwijderen?",
       "failed": "De vervoerder kon niet worden opgeslagen."
     }
+  },
+  "routing": {
+    "unmapped": "Verzendmethode {{method}} heeft nog geen vervoerder of provider gekoppeld; dit label gaat via de standaardprovider.",
+    "noMethod": "Deze bestelling heeft geen verzendmethode; dit label gaat via de standaardprovider.",
+    "mapLink": "Koppel hem bij Verzending",
+    "insure": "Dit pakket verzekeren"
   }
 }

@@ -328,5 +328,11 @@
       "deleteConfirm": "Delete {{name}}?",
       "failed": "Couldn't save the carrier."
     }
+  },
+  "routing": {
+    "unmapped": "Shipping method {{method}} has no carrier or provider mapped yet, so this label uses the default provider.",
+    "noMethod": "This order has no shipping method, so this label uses the default provider.",
+    "mapLink": "Map it in Shipping",
+    "insure": "Insure this parcel"
   }
 }

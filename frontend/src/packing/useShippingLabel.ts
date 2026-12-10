@@ -29,7 +29,7 @@ export interface AddressChoice {
 // flow as Picking.tsx used to have -- moved here now that packing (not
 // picking) is what gates "ready to ship".
 export function useShippingLabel({ token, activeOrder, beforeCreate, onError }: ShippingLabelOptions) {
-  const shipping = useLabelConnection(token ?? '')
+  const shipping = useLabelConnection(token ?? '', activeOrder)
   // An order the shop delivers itself never gets a carrier label: no
   // connection is offered for it.
   const ownDelivery = useOwnDelivery(token ?? '', activeOrder)
@@ -84,6 +84,7 @@ export function useShippingLabel({ token, activeOrder, beforeCreate, onError }: 
         package_type: pendingPackageType ?? shipping.defaultPackageType,
         recipient: pendingRecipient,
         connection_id: shippingConnection.id, sales_order_id: activeOrder.id,
+        insure: shipping.insureChoice,
       })
     } catch (err) {
       tab?.close()
