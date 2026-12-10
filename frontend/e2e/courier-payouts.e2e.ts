@@ -33,6 +33,8 @@ test('a courier is paid for its deliveries in a period', async ({ page, request,
   })
   const orderId = order.sales_order.id
   let courierId = ''
+  // The statement's amounts are checked below, so show them.
+  await page.addInitScript(() => localStorage.setItem('commerceos.amounts', 'visible'))
   try {
     // Add the courier: €3.00 + €0.50/km for the method, 21% VAT.
     await page.goto('/couriers/new')
