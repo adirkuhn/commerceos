@@ -10,6 +10,7 @@ import (
 
 	appchannels "github.com/adirkuhn/commerceos/application/channels"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
+	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 )
 
 // pinducaWooOrder: 2 lines, shipping with tax, and a fee -- adds up exactly.
@@ -22,6 +23,12 @@ func pinducaWooOrder() integrationsDomain.WooOrder {
 		{SKU: "7896015976606", Name: "Mistura de Pão de Queijo - Pinduca - 500g", Quantity: 1, Price: "3.48", Total: "4.86", TotalTax: "0.31"},
 	}
 	return wo
+}
+
+// goodsCreated are the goods lines created, leaving out shipping and fees.
+func goodsCreated(h *ordersHarness) []omsDomain.SalesOrderLineItem {
+	goods, _ := omsDomain.SplitLines(h.lineItemRepo.created)
+	return goods
 }
 
 func halfSaved(wo integrationsDomain.WooOrder) integrationsDomain.WooOrder {
@@ -42,7 +49,7 @@ func TestImportWooOrders_orderThatAddsUp_isNotFetchedAgain(t *testing.T) {
 	importOrders(t, h)
 
 	assert.Empty(t, h.wooClient.getOrderCalled)
-	assert.Len(t, h.lineItemRepo.created, 2)
+	assert.Len(t, goodsCreated(h), 2)
 }
 
 func TestImportWooOrders_halfSavedOrder_isReadAgainAndImportedWithEveryLine(t *testing.T) {
@@ -53,8 +60,8 @@ func TestImportWooOrders_halfSavedOrder_isReadAgainAndImportedWithEveryLine(t *t
 	importOrders(t, h)
 
 	assert.Equal(t, []string{"501"}, h.wooClient.getOrderCalled)
-	require.Len(t, h.lineItemRepo.created, 2)
-	assert.Equal(t, "7896015976606", h.lineItemRepo.created[1].SKUCode, "the line the first read missed")
+	require.Len(t, goodsCreated(h), 2)
+	assert.Equal(t, "7896015976606", goodsCreated(h)[1].SKUCode, "the line the first read missed")
 }
 
 func TestImportWooOrders_stillDoesntAddUp_isImportedExactlyAsWooReturnsIt(t *testing.T) {
@@ -65,7 +72,7 @@ func TestImportWooOrders_stillDoesntAddUp_isImportedExactlyAsWooReturnsIt(t *tes
 	result := importOrders(t, h)
 
 	assert.Equal(t, 1, result.Created)
-	assert.Len(t, h.lineItemRepo.created, 1, "never skipped, never invented")
+	assert.Len(t, goodsCreated(h), 1, "never skipped, never invented")
 }
 
 func TestImportWooOrders_reReadFails_importsWhatWasListed(t *testing.T) {
@@ -75,5 +82,5 @@ func TestImportWooOrders_reReadFails_importsWhatWasListed(t *testing.T) {
 	result := importOrders(t, h)
 
 	assert.Equal(t, 1, result.Created)
-	assert.Len(t, h.lineItemRepo.created, 1)
+	assert.Len(t, goodsCreated(h), 1)
 }
