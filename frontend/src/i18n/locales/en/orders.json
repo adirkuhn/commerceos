@@ -448,5 +448,14 @@
       "pdf_one": "{{count}} PDF downloaded",
       "pdf_other": "{{count}} PDFs downloaded"
     }
+  },
+  "queueView": {
+    "label": "Queue",
+    "regular": "Regular",
+    "frozen": "Frozen",
+    "notScheduled": "No delivery appointment",
+    "emptyFrozen": "No frozen orders waiting.",
+    "all": "To pack",
+    "packed": "Packed"
   }
 }

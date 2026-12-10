@@ -22,10 +22,11 @@ type stubListPackingQueue struct {
 	err        error
 	gotPage    int
 	gotPerPage int
+	gotView    omsDomain.QueueView
 }
 
-func (s *stubListPackingQueue) Execute(_ context.Context, page, perPage int) (*appoms.ListQueueResult, error) {
-	s.gotPage, s.gotPerPage = page, perPage
+func (s *stubListPackingQueue) Execute(_ context.Context, page, perPage int, view omsDomain.QueueView) (*appoms.ListQueueResult, error) {
+	s.gotPage, s.gotPerPage, s.gotView = page, perPage, view
 	if s.err != nil {
 		return nil, s.err
 	}
@@ -156,7 +157,26 @@ func TestListPackingQueue_defaultsPaging(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Equal(t, 1, s.queue.gotPage)
 	assert.Equal(t, 20, s.queue.gotPerPage)
+	assert.Equal(t, omsDomain.QueueViewAll, s.queue.gotView)
 	assert.Contains(t, w.Body.String(), `"entries":[]`)
+}
+
+func TestListQueues_passTheView(t *testing.T) {
+	s := newLockStubs()
+	r := newTestRouterAs(middleware.RoleCustomerUser, s)
+
+	require.Equal(t, http.StatusOK, doRequest(r, "GET", "/api/v1/packing-queue?view=frozen", nil).Code)
+	assert.Equal(t, omsDomain.QueueViewFrozen, s.queue.gotView)
+	require.Equal(t, http.StatusOK, doRequest(r, "GET", "/api/v1/picking-queue?view=regular", nil).Code)
+	assert.Equal(t, omsDomain.QueueViewRegular, s.pickingQueue.gotView)
+}
+
+func TestListQueues_refuseAnUnknownView(t *testing.T) {
+	s := newLockStubs()
+	w := doRequest(newTestRouterAs(middleware.RoleCustomerUser, s), "GET", "/api/v1/packing-queue?view=chilled", nil)
+
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Contains(t, w.Body.String(), "QUEUE_VIEW_UNKNOWN")
 }
 
 func TestStartPackingAndPicking_passTheCallersAdminRightsAsLockActor(t *testing.T) {

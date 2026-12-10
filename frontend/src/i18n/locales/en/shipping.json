@@ -253,5 +253,86 @@
     "saveDefaults": "Save label defaults",
     "defaultsSaved": "Label defaults saved.",
     "loading": "Loading…"
+  },
+  "setup": {
+    "title": "Shipping",
+    "subtitle": "Which carrier and providers each of your shipping methods uses.",
+    "tabs": {
+      "methods": "Shipping methods",
+      "providers": "Providers",
+      "carriers": "Carriers"
+    },
+    "methods": {
+      "text": "Pick the carrier for each shipping method and the providers that make its labels, in order. Packing suggests the first provider that is on.",
+      "add": "Add a mapping",
+      "empty": "No shipping method is mapped yet.",
+      "unmapped_one": "{{count}} shipping method has no mapping yet",
+      "unmapped_other": "{{count}} shipping methods have no mapping yet",
+      "unmappedText": "Packing asks to map these and falls back to the default provider meanwhile.",
+      "map": "Map",
+      "edit": "Edit",
+      "delete": "Delete",
+      "editFor": "Edit the mapping for {{method}}",
+      "deleteFor": "Delete the mapping for {{method}}",
+      "deleteConfirm": "Delete the mapping for {{method}}?",
+      "deleteText": "Its orders fall back to the default provider.",
+      "colMethod": "Shipping method",
+      "colCarrier": "Carrier",
+      "colProviders": "Providers",
+      "off": "off",
+      "deleteFailed": "Couldn't delete the mapping."
+    },
+    "dialog": {
+      "newTitle": "Map a shipping method",
+      "editTitle": "Mapping for {{method}}",
+      "method": "Shipping method",
+      "carrier": "Carrier",
+      "pickCarrier": "Pick a carrier",
+      "builtIn": "Built-in",
+      "own": "Your carriers",
+      "providers": "Providers, in order",
+      "providersHint": "Packing uses the first one that is on; you can still switch while packing.",
+      "addProvider": "Add a provider",
+      "noProvider": "No provider ships with {{carrier}}. Connect one under Integrations.",
+      "moveUp": "Move {{name}} up",
+      "moveDown": "Move {{name}} down",
+      "remove": "Remove {{name}}",
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "failed": "Couldn't save the mapping.",
+      "needsMethod": "Pick a shipping method.",
+      "needsProvider": "Add at least one provider."
+    },
+    "providers": {
+      "text": "Turn a provider off to stop offering it in packing. Its connection and settings stay.",
+      "internal": "Own delivery",
+      "internalText": "Orders you deliver yourself, with your own carriers. No carrier label.",
+      "settings": "Settings",
+      "ships": "Ships: {{carriers}}",
+      "toggle": "Use {{name}}",
+      "failed": "Couldn't change the provider.",
+      "none": "No shipping connection yet. Connect MyParcel or PostNL under Integrations."
+    },
+    "carriers": {
+      "text": "Built-in carriers are always there. Add your own, such as a local courier company; your own carriers ship through Own delivery.",
+      "builtIn": "Built-in",
+      "own": "Your carriers",
+      "ownEmpty": "No carriers of your own yet.",
+      "add": "Add carrier",
+      "name": "Carrier name",
+      "rename": "Rename {{name}}",
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete {{name}}",
+      "deleteConfirm": "Delete {{name}}?",
+      "failed": "Couldn't save the carrier."
+    }
+  },
+  "routing": {
+    "unmapped": "Shipping method {{method}} has no carrier or provider mapped yet, so this label uses the default provider.",
+    "noMethod": "This order has no shipping method, so this label uses the default provider.",
+    "mapLink": "Map it in Shipping",
+    "insure": "Insure this parcel"
   }
 }

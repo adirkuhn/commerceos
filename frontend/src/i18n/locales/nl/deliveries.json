@@ -44,16 +44,15 @@
     "title": "Eigen bezorging",
     "description": "Bestellingen die je zelf bij de klant brengt krijgen nooit een vervoerderslabel. Een bestelling met een geboekte bezorgdag telt altijd mee.",
     "methods": "Verzendmethoden die je zelf bezorgt",
-    "methodsHint": "Het id van de verzendmethode in je winkel, bijv. cb_frozen_delivery.",
-    "addMethod": "Verzendmethode toevoegen",
-    "removeMethod": "{{method}} verwijderen",
+    "methodsHint": "Verzendmethoden die je bij Verzending aan Eigen bezorging koppelt. Die bestellingen krijgen nooit een vervoerderslabel.",
     "noMethods": "Nog geen.",
     "coldChain": "Koelketencategorieën",
     "coldChainHint": "Artikelen in deze categorieën, en in de categorieën eronder, worden gemarkeerd om koud te verpakken en te laden.",
     "save": "Opslaan",
     "saved": "Bezorginstellingen opgeslagen.",
     "saveFailed": "De bezorginstellingen konden niet worden opgeslagen.",
-    "loadFailed": "De bezorginstellingen konden niet worden geladen."
+    "loadFailed": "De bezorginstellingen konden niet worden geladen.",
+    "methodsLink": "Wijzigen bij Verzending"
   },
   "couriers": {
     "title": "Bezorgers",

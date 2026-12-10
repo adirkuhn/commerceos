@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
 import { SessionErrorPanel } from '../oms/SessionErrorPanel'
 import { PackingOrderQueue } from '../packing/PackingOrderQueue'
+import { PackedOrdersSection } from '../packing/packed/PackedOrdersSection'
 import { PickListPrintView } from '../packing/PickListPrintView'
 import { canTakeOverLocks } from '../packing/lockDisplay'
 import { usePackingQueue } from '../oms/hooks/usePackingQueue'
+import { useQueueView } from '../oms/queueView/useQueueView'
 import { useMemberNames } from '../team/hooks/useMemberNames'
 import { useQueryString } from '../routing/useQueryState'
 import * as packingApi from '../scanner/api'
@@ -42,7 +44,12 @@ export default function Packing() {
   const [, clearPickParam] = useQueryString('pick')
   const pickIds = pickParam ? pickParam.split(',').filter(Boolean) : []
 
-  const queue = usePackingQueue(token ?? '')
+  // Regular / Frozen queue tabs (?queue=frozen), split while the shop has
+  // Deliveries (cold chain) on; Packed (?queue=packed) lists what's done.
+  const queueView = useQueueView({ withPacked: true })
+  const showPacked = queueView.tab === 'packed'
+  // No token: the queue isn't read while the Packed tab shows.
+  const queue = usePackingQueue(showPacked ? '' : token ?? '', queueView.view)
   const nameFor = useMemberNames(token ?? '')
   const isAdmin = canTakeOverLocks(user?.role)
 
@@ -85,13 +92,17 @@ export default function Packing() {
     return <PickListPrintView token={token} orderIds={pickIds} onClose={() => clearPickParam(null)} />
   }
 
+  if (token && showPacked && !pack.urlSessionId) {
+    return <PackedOrdersSection token={token} queueView={queueView} nameFor={nameFor} />
+  }
+
   return (
     <div className="flex h-full">
       <PackingOrderQueue
         entries={queue.entries} loading={queue.loading} error={queue.error}
         currentUserId={user?.user_id ?? ''} isAdmin={isAdmin} nameFor={nameFor}
         activeOrderId={activeOrder?.id ?? null} activeInProgress={session?.session.status === 'in_progress'}
-        onSelect={pack.selectOrder} onOpenPickList={ids => setPickParam(ids.join(','))}
+        onSelect={pack.selectOrder} onOpenPickList={ids => setPickParam(ids.join(','))} queueView={queueView}
       />
 
       {/* Main pack area */}

@@ -28,7 +28,7 @@ func (h *Handler) CreateShipment(c *gin.Context) {
 			Person: req.Recipient.Person, Street: req.Recipient.Street, City: req.Recipient.City, CC: req.Recipient.Cc,
 		},
 		UserID:            userID,
-		SignatureRequired: req.SignatureRequired, OnlyRecipient: req.OnlyRecipient,
+		SignatureRequired: req.SignatureRequired, OnlyRecipient: req.OnlyRecipient, Insure: req.Insure,
 	}
 	if req.Recipient.Company != nil {
 		in.Recipient.Company = *req.Recipient.Company

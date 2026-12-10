@@ -497,7 +497,8 @@
       "assistant": "AI-assistent",
       "invoices": "Facturen",
       "financial": "Financieel",
-      "deliveries": "Bezorging"
+      "deliveries": "Bezorging",
+      "shipping": "Verzending"
     },
     "text": {
       "contacts": "Klanten en leveranciers.",
@@ -511,7 +512,8 @@
       "assistant": "Laat de AI-assistent dingen opzoeken of wijzigingen voorbereiden. Vereist een AI-koppeling.",
       "invoices": "Verkoopfacturen, periodieke facturen en facturen uit andere systemen.",
       "financial": "Inkomende inkoopfacturen, bonnen en documenten, het rekeningschema en categorieën op regels. Btw-aangifte, bank en boekhouding volgen. Werkt alleen met Facturen.",
-      "deliveries": "Je eigen bezorging: de bezorglijst per dag, bezorgers en hun vergoeding. Heeft Magazijn nodig."
+      "deliveries": "Je eigen bezorging: de bezorglijst per dag, bezorgers en hun vergoeding. Heeft Verzending nodig.",
+      "shipping": "Alle verzendkoppelingen op één plek: providers, vervoerders en welke verzendmethode bij welke vervoerder hoort. Heeft Magazijn nodig."
     },
     "neededBy": "Nodig voor: {{modules}}",
     "turnOffFirst": "Zet eerst {{modules}} uit.",

@@ -40,7 +40,7 @@ describe('SalesOrderPickerScreen', () => {
 
     await user.click(await screen.findByRole('button', { name: /Ann Lee/, hidden: false }))
 
-    expect(omsApi.listPickingQueue).toHaveBeenCalledWith('tok', { perPage: 100 })
+    expect(omsApi.listPickingQueue).toHaveBeenCalledWith('tok', { perPage: 100, view: 'all' })
     expect(api.startOrResumePicking).toHaveBeenCalledWith('tok', 'so-1')
     expect(onPickingStarted).toHaveBeenCalledWith('ps-1', order)
     expect(onOrderChosenForList).not.toHaveBeenCalled()

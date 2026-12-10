@@ -451,5 +451,14 @@
       "pdf_one": "{{count}} PDF baixado",
       "pdf_other": "{{count}} PDFs baixados"
     }
+  },
+  "queueView": {
+    "label": "Fila",
+    "regular": "Normais",
+    "frozen": "Congelados",
+    "notScheduled": "Sem agendamento de entrega",
+    "emptyFrozen": "Nenhum pedido congelado na fila.",
+    "all": "A embalar",
+    "packed": "Embalados"
   }
 }

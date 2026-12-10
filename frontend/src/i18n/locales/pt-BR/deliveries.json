@@ -44,16 +44,15 @@
     "title": "Entrega própria",
     "description": "Pedidos que você mesmo leva ao cliente nunca recebem etiqueta de transportadora. Um pedido com dia de entrega agendado sempre conta.",
     "methods": "Métodos de envio que você mesmo entrega",
-    "methodsHint": "O id do método de envio na sua loja, ex.: cb_frozen_delivery.",
-    "addMethod": "Adicionar método de envio",
-    "removeMethod": "Remover {{method}}",
+    "methodsHint": "Métodos de envio que você mapeia para Entrega própria em Envio. Esses pedidos nunca recebem etiqueta de transportadora.",
     "noMethods": "Nenhum ainda.",
     "coldChain": "Categorias de cadeia fria",
     "coldChainHint": "Itens nessas categorias, e nas categorias abaixo delas, são marcados para embalar e carregar refrigerados.",
     "save": "Salvar",
     "saved": "Configurações de entrega salvas.",
     "saveFailed": "Não foi possível salvar as configurações de entrega.",
-    "loadFailed": "Não foi possível carregar as configurações de entrega."
+    "loadFailed": "Não foi possível carregar as configurações de entrega.",
+    "methodsLink": "Alterar em Envio"
   },
   "couriers": {
     "title": "Entregadores",

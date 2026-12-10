@@ -499,7 +499,8 @@
       "assistant": "Assistente de IA",
       "invoices": "Faturas",
       "financial": "Financeiro",
-      "deliveries": "Entregas"
+      "deliveries": "Entregas",
+      "shipping": "Envio"
     },
     "text": {
       "contacts": "Clientes e fornecedores.",
@@ -513,7 +514,8 @@
       "assistant": "Peça ao assistente de IA para consultar dados ou preparar alterações. Precisa de uma conexão de IA.",
       "invoices": "Faturas de venda, faturas recorrentes e faturas de outros sistemas.",
       "financial": "Faturas de compra, recibos e documentos recebidos, o plano de contas e categorias nas linhas. Declaração de IVA, banco e contabilidade virão depois. Precisa de Faturas.",
-      "deliveries": "Suas próprias entregas: a lista do dia, entregadores e quanto recebem. Precisa de Armazém."
+      "deliveries": "Suas próprias entregas: a lista do dia, entregadores e quanto recebem. Precisa de Envio.",
+      "shipping": "Todas as integrações de envio num só lugar: provedores, transportadoras e qual método de envio vai com qual transportadora. Precisa de Armazém."
     },
     "neededBy": "Necessário para: {{modules}}",
     "turnOffFirst": "Desative {{modules}} primeiro.",

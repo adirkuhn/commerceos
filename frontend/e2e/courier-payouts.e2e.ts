@@ -22,6 +22,7 @@ test('a courier is paid for its deliveries in a period', async ({ page, request,
   test.skip(!warehouse || !sku, 'tenant needs a warehouse and a product with a SKU')
 
   const restoreModules = await keepModules(request)
+  await api(request, token, '/settings/modules/shipping', { method: 'PUT', body: { enabled: true } })
   await api(request, token, '/settings/modules/deliveries', { method: 'PUT', body: { enabled: true } })
   const order = await api<SalesOrderDetail>(request, token, '/sales-orders', {
     method: 'POST',

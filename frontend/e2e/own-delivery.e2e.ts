@@ -1,7 +1,7 @@
 import { test, expect, api, keepSetting, keepModules, API_BASE_URL } from './fixtures'
 
 // The shop's own deliveries against the real backend (migrations 902-903):
-// a shipping method set as own delivery in Settings -> Shipping takes the
+// a shipping method mapped to Own delivery in the Shipping setup takes the
 // carrier label off its orders and shows the own-delivery card instead;
 // the backend refuses a label for it too; the deliveries page opens for a
 // day.
@@ -9,6 +9,7 @@ interface Warehouse { id: string }
 interface Product { id: string }
 interface ProductDetail { variants: { skus?: { id: string; sku_code: string }[] }[] }
 interface SalesOrderDetail { sales_order: { id: string } }
+interface MethodMapping { id: string; shipping_method: string }
 
 const run = Date.now().toString(36)
 const method = `e2e_own_van_${run}`
@@ -20,8 +21,9 @@ test('an own-delivery order gets no carrier label and shows the delivery card', 
     .variants.flatMap(v => v.skus ?? []).find(s => s.sku_code)
   test.skip(!warehouse || !sku, 'tenant needs a warehouse and a product with a SKU')
 
-  // Own delivery is its own module, off until a shop turns it on.
+  // Own delivery is its own module on top of Shipping, both off until a shop turns them on.
   const restoreModules = await keepModules(request)
+  await api(request, token, '/settings/modules/shipping', { method: 'PUT', body: { enabled: true } })
   await api(request, token, '/settings/modules/deliveries', { method: 'PUT', body: { enabled: true } })
   const restore = await keepSetting(request, '/deliveries/settings')
   const order = await api<SalesOrderDetail>(request, token, '/sales-orders', {
@@ -33,14 +35,15 @@ test('an own-delivery order gets no carrier label and shows the delivery card', 
     },
   })
   try {
-    // Settings -> Shipping: add the method as own delivery.
-    await page.goto('/settings/shipping')
-    const section = page.getByRole('heading', { name: 'Own delivery' }).locator('..').locator('..')
-    // Picked by name: the order above came in with this method.
-    await section.getByRole('combobox', { name: 'Add a shipping method' }).click()
-    await section.getByRole('option', { name: `Own van · ${method}` }).click()
-    await section.getByRole('button', { name: 'Save' }).click()
-    await expect(section.getByRole('status')).toHaveText('Delivery settings saved.')
+    // Shipping setup: map the method to the Own delivery carrier, through
+    // the link packing gives for an unmapped method.
+    await page.goto(`/shipping?map=${method}`)
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText(method)
+    await dialog.getByLabel('Carrier').selectOption('own')
+    await expect(dialog.getByTestId('mapping-provider')).toHaveText(['1Own delivery'])
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByTestId('mapping-row').filter({ hasText: method })).toContainText('Own delivery')
     await expect.poll(async () => (await api<{ own_delivery_methods: string[] }>(request, token, '/deliveries/settings', { method: 'GET' })).own_delivery_methods)
       .toContain(method)
     await page.screenshot({ path: 'e2e-screenshots/own-delivery-settings.png', fullPage: true })
@@ -68,6 +71,10 @@ test('an own-delivery order gets no carrier label and shows the delivery card', 
     await page.screenshot({ path: 'e2e-screenshots/deliveries-day.png', fullPage: true })
   } finally {
     await api(request, token, `/sales-orders/${order.sales_order.id}`, { method: 'DELETE' }).catch(() => undefined)
+    const mappings = await api<MethodMapping[]>(request, token, '/shipping/method-mappings', { method: 'GET' }).catch(() => [])
+    for (const m of mappings.filter(x => x.shipping_method === method)) {
+      await api(request, token, `/shipping/method-mappings/${m.id}`, { method: 'DELETE' }).catch(() => undefined)
+    }
     await restore()
     await restoreModules()
   }

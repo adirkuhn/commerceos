@@ -4,7 +4,7 @@ import clsx from 'clsx'
 import { Building2, ChevronRight, Plus, User } from 'lucide-react'
 import { useMoneyFormat } from '../../format/amountVisibility'
 import { rateText } from '../statement'
-import { HEADER_PRIMARY, PageHeader } from './PageHeader'
+import { HEADER_PRIMARY, PageHeader } from '../../components/common/PageHeader'
 import type { Courier } from '../courierTypes'
 
 // Every courier with how to reach them, their default rate and whether

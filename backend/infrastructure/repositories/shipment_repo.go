@@ -123,6 +123,28 @@ func (r *ShipmentRepo) FindBySalesOrderID(ctx context.Context, salesOrderID stri
 	return out, nil
 }
 
+var _ shippingDomain.ShipmentsByOrders = (*ShipmentRepo)(nil)
+
+// FindBySalesOrderIDs -- see shippingDomain.ShipmentsByOrders.
+func (r *ShipmentRepo) FindBySalesOrderIDs(ctx context.Context, salesOrderIDs []string) ([]shippingDomain.Shipment, error) {
+	if len(salesOrderIDs) == 0 {
+		return nil, nil
+	}
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var ms []shipmentModel
+	if err := tx.Where("sales_order_id IN ?", salesOrderIDs).Order("created_at DESC").Find(&ms).Error; err != nil {
+		return nil, fmt.Errorf("shipmentRepo.FindBySalesOrderIDs: %w", err)
+	}
+	out := make([]shippingDomain.Shipment, len(ms))
+	for i, m := range ms {
+		out[i] = *toShipmentDomain(m)
+	}
+	return out, nil
+}
+
 // FindStaleNonTerminal returns non-terminal shipments whose updated_at is
 // older than olderThan. "delivered" is the only status_main value this
 // codebase currently treats as terminal (see Shipment.IsTerminal's doc

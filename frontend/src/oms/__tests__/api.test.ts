@@ -79,7 +79,7 @@ describe('listPackingQueue', () => {
     const queue = { entries: [{ sales_order: { id: 'so-1' }, lock: { activity: 'picking', user_id: 'u1', since: '2026-09-24T10:00:00Z' } }], total: 1 }
     const fetchMock = mockFetch(queue)
 
-    const result = await api.listPackingQueue(TOKEN, { perPage: 100 })
+    const result = await api.listPackingQueue(TOKEN, { perPage: 100, view: 'all' })
 
     const url = fetchMock.mock.calls[0][0] as string
     expect(url).toMatch(/\/packing-queue\?per_page=100$/)
@@ -154,5 +154,17 @@ describe('markSalesOrderPaid', () => {
     expect(url).toMatch(/\/sales-orders\/so-1\/mark-paid$/)
     expect((options as RequestInit).method).toBe('POST')
     expect(result).toEqual(order)
+  })
+})
+
+describe('queue views', () => {
+  it('asks the picking and packing queues for a view, leaving all out', async () => {
+    const fetchMock = mockFetch({ entries: [], total: 0 })
+
+    await api.listPackingQueue(TOKEN, { perPage: 100, view: 'frozen' })
+    await api.listPickingQueue(TOKEN, { perPage: 100, view: 'regular' })
+
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/packing-queue\?per_page=100&view=frozen$/)
+    expect(fetchMock.mock.calls[1][0]).toMatch(/\/picking-queue\?per_page=100&view=regular$/)
   })
 })

@@ -49,7 +49,8 @@ func TestModuleCatalog_Requirements(t *testing.T) {
 		settings.ModuleChannels:   {settings.ModuleSales},
 		settings.ModuleWarehouse:  {settings.ModuleSales},
 		settings.ModuleBuying:     {settings.ModuleWarehouse, settings.ModuleContacts},
-		settings.ModuleDeliveries: {settings.ModuleWarehouse},
+		settings.ModuleShipping:   {settings.ModuleWarehouse},
+		settings.ModuleDeliveries: {settings.ModuleShipping},
 		settings.ModuleFinancial:  {settings.ModuleInvoices},
 		settings.ModuleMarketing:  {settings.ModuleSales},
 		settings.ModuleReports:    {settings.ModuleSales},
@@ -157,17 +158,35 @@ func TestModuleSet_List_InCatalogOrder(t *testing.T) {
 	}
 }
 
+func TestNewModuleSet_ShippingStartsOff(t *testing.T) {
+	set := settings.NewModuleSet(nil)
+
+	assert.False(t, set.Enabled(settings.ModuleShipping))
+	require.NoError(t, set.Change(settings.ModuleShipping, true))
+	assert.True(t, set.Enabled(settings.ModuleShipping))
+}
+
 func TestNewModuleSet_DeliveriesStartsOff(t *testing.T) {
 	set := settings.NewModuleSet(nil)
+	require.NoError(t, set.Change(settings.ModuleShipping, true))
 
 	assert.False(t, set.Enabled(settings.ModuleDeliveries))
 	require.NoError(t, set.Change(settings.ModuleDeliveries, true))
 	assert.True(t, set.Enabled(settings.ModuleDeliveries))
 }
 
-func TestModuleSet_DeliveriesBuildsOnWarehouse(t *testing.T) {
+func TestModuleSet_DeliveriesNeedsShipping(t *testing.T) {
 	set := settings.NewModuleSet(nil)
+
+	assert.ErrorIs(t, set.Change(settings.ModuleDeliveries, true), settings.ErrModuleRequirementOff)
+	require.NoError(t, set.Change(settings.ModuleShipping, true))
 	require.NoError(t, set.Change(settings.ModuleDeliveries, true))
+	assert.ErrorIs(t, set.Change(settings.ModuleShipping, false), settings.ErrModuleInUse)
+}
+
+func TestModuleSet_ShippingBuildsOnWarehouse(t *testing.T) {
+	set := settings.NewModuleSet(nil)
+	require.NoError(t, set.Change(settings.ModuleShipping, true))
 
 	assert.ErrorIs(t, set.Change(settings.ModuleWarehouse, false), settings.ErrModuleInUse)
 }

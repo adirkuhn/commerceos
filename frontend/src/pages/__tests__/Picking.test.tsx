@@ -543,7 +543,7 @@ describe('Picking page mode', () => {
     renderAt(<Picking />, '/picking')
 
     expect(await screen.findByText('Select an order to see what to pick')).toBeInTheDocument()
-    expect(vi.mocked(omsApi.listPickingQueue)).toHaveBeenCalledWith('test-token', { perPage: 100 })
+    expect(vi.mocked(omsApi.listPickingQueue)).toHaveBeenCalledWith('test-token', { perPage: 100, view: 'all' })
   })
 })
 
