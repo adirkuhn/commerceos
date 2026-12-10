@@ -171,6 +171,8 @@ func (t *Targets) SetUpChart(ctx context.Context) (bool, error) {
 		if err := t.chart.CreateAll(ctx, plan); err != nil {
 			return err
 		}
+		// Not held: the import brings the books in on purpose, with the
+		// uses its own chart had, so posting starts right away.
 		if err := t.setups.Save(ctx, ledger.Setup{TenantID: tenantID, SetUpAt: time.Now().UTC()}); err != nil {
 			return err
 		}

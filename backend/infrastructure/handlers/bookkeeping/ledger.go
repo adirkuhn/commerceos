@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -36,12 +37,25 @@ type editLedgerAccountsUC interface {
 	Delete(ctx context.Context, id string) error
 }
 
+type chartActionUC interface {
+	Execute(ctx context.Context) error
+}
+
 // LedgerHandler serves the chart of accounts API (api/ledger).
 type LedgerHandler struct {
 	getChart     getChartUC
 	setUpChart   setUpChartUC
 	listAccounts listLedgerAccountsUC
 	edit         editLedgerAccountsUC
+	confirm      chartActionUC
+	reset        chartActionUC
+}
+
+// WithReview lets the handler start bookkeeping on a held chart and
+// reset a chart.
+func (h *LedgerHandler) WithReview(confirm, reset chartActionUC) *LedgerHandler {
+	h.confirm, h.reset = confirm, reset
+	return h
 }
 
 func NewLedgerHandler(getChart getChartUC, setUpChart setUpChartUC, listAccounts listLedgerAccountsUC) *LedgerHandler {
@@ -59,12 +73,31 @@ func RegisterLedger(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer) {
 	accounts := repositories.NewLedgerRepo(db)
 	setups := repositories.NewLedgerSetupRepo(db)
 	settings := repositories.NewTenantSettingsRepo(db)
+	resets := repositories.NewChartResetRepo(db)
 	genledger.RegisterHandlers(rg, NewLedgerHandler(
-		appbookkeeping.NewGetChartUseCase(db, setups, settings, repositories.NewCompanyProfileRepo(db)),
+		appbookkeeping.NewGetChartUseCase(db, setups, settings, repositories.NewCompanyProfileRepo(db)).WithReset(resets),
 		appbookkeeping.NewSetUpChartUseCase(db, accounts, setups, settings, outbox).
 			WithRevenue(appbookkeeping.NewRevenueLinker(accounts, repositories.NewVATCodeRepo(db))),
 		appbookkeeping.NewListLedgerAccountsUseCase(db, accounts),
-	).WithEditing(appbookkeeping.NewLedgerAccountsUseCase(db, accounts, outbox)))
+	).WithEditing(appbookkeeping.NewLedgerAccountsUseCase(db, accounts, outbox)).
+		WithReview(appbookkeeping.NewConfirmChartUseCase(db, setups, repositories.NewBankingRepo(db), outbox, time.Now),
+			appbookkeeping.NewResetChartUseCase(db, setups, resets, outbox)))
+}
+
+func (h *LedgerHandler) ConfirmChart(c *gin.Context) {
+	if err := h.confirm.Execute(c.Request.Context()); err != nil {
+		failLedger(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (h *LedgerHandler) ResetChart(c *gin.Context) {
+	if err := h.reset.Execute(c.Request.Context()); err != nil {
+		failLedger(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }
 
 func (h *LedgerHandler) GetChart(c *gin.Context) {
@@ -75,7 +108,11 @@ func (h *LedgerHandler) GetChart(c *gin.Context) {
 	}
 	out := genledger.Chart{Schemes: []genledger.ChartScheme{}}
 	if chart.Setup != nil {
-		out.Setup = &genledger.ChartSetup{Scheme: chart.Setup.Scheme, SetUpAt: chart.Setup.SetUpAt}
+		out.Setup = &genledger.ChartSetup{Scheme: chart.Setup.Scheme, SetUpAt: chart.Setup.SetUpAt,
+			Confirmed: !chart.Setup.Held, ResetBlockedBy: []genledger.ChartResetBlocker{}}
+		for _, b := range chart.ResetBlockers {
+			out.Setup.ResetBlockedBy = append(out.Setup.ResetBlockedBy, genledger.ChartResetBlocker(b))
+		}
 	}
 	for _, s := range chart.Schemes {
 		suggested := map[string]bool{}
@@ -217,7 +254,8 @@ func failLedger(c *gin.Context, err error) {
 	case errors.Is(err, ledger.ErrAccountNotFound):
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
 	case errors.Is(err, ledger.ErrAccountCodeTaken), errors.Is(err, ledger.ErrAccountTypeBooked),
-		errors.Is(err, ledger.ErrAccountHasRole), errors.Is(err, ledger.ErrAccountInUse), errors.Is(err, ledger.ErrNotSetUp):
+		errors.Is(err, ledger.ErrAccountHasRole), errors.Is(err, ledger.ErrAccountInUse), errors.Is(err, ledger.ErrNotSetUp),
+		errors.Is(err, ledger.ErrChartConfirmed), errors.Is(err, ledger.ErrResetBlocked):
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
 	case errors.Is(err, ledger.ErrUnknownScheme), errors.Is(err, ledger.ErrUnknownSection),
 		errors.Is(err, ledger.ErrAccountCodeRequired), errors.Is(err, ledger.ErrAccountNameRequired),

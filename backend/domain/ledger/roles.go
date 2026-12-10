@@ -19,7 +19,7 @@ var (
 	ErrRoleAccountUnknown = errs.New("LEDGER_ROLE_ACCOUNT_UNKNOWN", "the account picked is not in the chart of accounts")
 	ErrRoleAccountTaken   = errs.New("LEDGER_ROLE_ACCOUNT_HAS_ROLE", "the account picked already has another use")
 	ErrRoleAccountType    = errs.New("LEDGER_ROLE_ACCOUNT_TYPE", "this use needs a profit and loss account, or a balance sheet account, and the account picked is the other kind")
-	ErrRoleInUse          = errs.New("LEDGER_ROLE_IN_USE", "the account this use has now already has entries, so it cannot move to another account")
+	ErrRoleInUse          = errs.New("LEDGER_ROLE_IN_USE", "the account this use has now has entries made by hand or brought in, so it cannot move to another account")
 )
 
 // RoleInfo is a role and the group it is shown in.
@@ -77,10 +77,12 @@ func Holder(chart []Account, r Role) *Account {
 }
 
 // CheckRolePick says whether role r can move to account id. currentInUse
-// tells whether the account holding r now has journal lines: posted
-// entries keep their accounts, so a role in use stays where it is (the
-// documents would all be booked again otherwise). A missing role can be
-// given to any free account of the right kind.
+// tells whether the account holding r now has entries that cannot be
+// booked again elsewhere (made by hand, opening balances, imports): those
+// keep their accounts, so the role stays where it is. Entries posting
+// made from documents do not count: they are booked again on the new
+// account. A missing role can be given to any free account of the right
+// kind.
 func CheckRolePick(chart []Account, r Role, id string, currentInUse bool) error {
 	if !r.Known() {
 		return ErrRoleUnknown

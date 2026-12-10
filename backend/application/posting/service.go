@@ -266,10 +266,13 @@ func (s *Service) record(ctx context.Context, t posting.SourceType, id, code str
 	})
 }
 
-// accounts returns the role accounts; ok is false without a chart.
+// accounts returns the role accounts; ok is false without a chart, or
+// while the shop has not started bookkeeping on it (Setup.Held): nothing
+// is posted or marked checked then, so the catch-up after it starts
+// posts everything.
 func (s *Service) accounts(ctx context.Context) (posting.Accounts, bool, error) {
 	setup, err := s.d.Setups.Get(ctx)
-	if err != nil || setup == nil {
+	if err != nil || setup == nil || setup.Held {
 		return posting.Accounts{}, false, err
 	}
 	chart, err := s.d.Chart.List(ctx)

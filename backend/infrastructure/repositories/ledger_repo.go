@@ -33,6 +33,8 @@ type chartSetupModel struct {
 	TenantID string `gorm:"primaryKey;type:uuid"`
 	Scheme   string
 	SetUpAt  time.Time
+	// ConfirmedAt is nil while posting is held (ledger.Setup.Held).
+	ConfirmedAt *time.Time
 }
 
 func (chartSetupModel) TableName() string { return "chart_setups" }
@@ -287,6 +289,40 @@ func (r *LedgerRepo) AccountsWithLines(ctx context.Context, ids []string) (map[s
 	return out, nil
 }
 
+// ownLinesSQL selects the accounts of @ids with a journal line from an
+// entry posting did not make from a document: by hand, opening balances,
+// imports, year closing (journal_entries_own_idx), and reversals of
+// those (journal_entries_reverses_idx). Two plain semi-joins, so each
+// side is planned from its own index: the shop's own entries are few,
+// its posted ones many.
+const ownLinesSQL = `SELECT a.id::text FROM ledger_accounts a WHERE a.id IN @ids AND (
+	EXISTS (SELECT 1 FROM journal_entries e JOIN journal_lines l ON l.entry_id = e.id
+		WHERE e.tenant_id = a.tenant_id AND e.kind NOT IN ('auto', 'reversal') AND l.ledger_account_id = a.id)
+	OR EXISTS (SELECT 1 FROM journal_entries e JOIN journal_entries o ON o.id = e.reverses_entry_id
+		JOIN journal_lines l ON l.entry_id = e.id
+		WHERE e.tenant_id = a.tenant_id AND e.reverses_entry_id IS NOT NULL AND o.kind <> 'auto' AND l.ledger_account_id = a.id))`
+
+// AccountsWithOwnLines says which of ids have journal lines from entries
+// of the shop's own (ownLinesSQL).
+func (r *LedgerRepo) AccountsWithOwnLines(ctx context.Context, ids []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var used []string
+	if err := tx.Raw(ownLinesSQL, map[string]any{"ids": ids}).Scan(&used).Error; err != nil {
+		return nil, fmt.Errorf("ledgerRepo.AccountsWithOwnLines: %w", err)
+	}
+	for _, id := range used {
+		out[id] = true
+	}
+	return out, nil
+}
+
 // LedgerSetupRepo is the ledger.SetupRepository side of the same tables.
 type LedgerSetupRepo struct{ LedgerRepo }
 
@@ -304,7 +340,7 @@ func (r *LedgerSetupRepo) Get(ctx context.Context) (*ledger.Setup, error) {
 	if len(rows) == 0 {
 		return nil, nil
 	}
-	return &ledger.Setup{TenantID: rows[0].TenantID, Scheme: rows[0].Scheme, SetUpAt: rows[0].SetUpAt}, nil
+	return &ledger.Setup{TenantID: rows[0].TenantID, Scheme: rows[0].Scheme, SetUpAt: rows[0].SetUpAt, Held: rows[0].ConfirmedAt == nil}, nil
 }
 
 func (r *LedgerSetupRepo) Save(ctx context.Context, s ledger.Setup) error {
@@ -312,8 +348,37 @@ func (r *LedgerSetupRepo) Save(ctx context.Context, s ledger.Setup) error {
 	if err != nil {
 		return err
 	}
-	if err := tx.Create(&chartSetupModel{TenantID: s.TenantID, Scheme: s.Scheme, SetUpAt: s.SetUpAt}).Error; err != nil {
+	m := chartSetupModel{TenantID: s.TenantID, Scheme: s.Scheme, SetUpAt: s.SetUpAt}
+	if !s.Held {
+		at := s.SetUpAt
+		m.ConfirmedAt = &at
+	}
+	if err := tx.Create(&m).Error; err != nil {
 		return fmt.Errorf("ledgerSetupRepo.Save: %w", err)
 	}
 	return nil
+}
+
+// Confirm ends the hold on posting; ledger.ErrNotSetUp without a chart,
+// ledger.ErrChartConfirmed when it was not held.
+func (r *LedgerSetupRepo) Confirm(ctx context.Context, at time.Time) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	res := tx.Exec(`UPDATE chart_setups SET confirmed_at = ? WHERE confirmed_at IS NULL`, at)
+	if res.Error != nil {
+		return fmt.Errorf("ledgerSetupRepo.Confirm: %w", res.Error)
+	}
+	if res.RowsAffected == 1 {
+		return nil
+	}
+	s, err := r.Get(ctx)
+	if err != nil {
+		return err
+	}
+	if s == nil {
+		return ledger.ErrNotSetUp
+	}
+	return ledger.ErrChartConfirmed
 }

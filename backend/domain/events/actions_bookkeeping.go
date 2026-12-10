@@ -10,6 +10,10 @@ var (
 		"A shop added a sales VAT code of its own; entity_id is the code (data: rate_basis_points).")
 	ChartSetUp = defineAction("bookkeeping.chart.set_up",
 		"A shop set up its chart of accounts; entity_id is the tenant (data: scheme, empty for none; sections chosen; accounts created).")
+	ChartConfirmed = defineAction("bookkeeping.chart.confirmed",
+		"A shop checked which account each use books to and started bookkeeping on its chart: posting begins; entity_id is the tenant.")
+	ChartReset = defineAction("bookkeeping.chart.reset",
+		"A shop reset its chart of accounts to set it up again; the accounts and the entries posted from documents were removed; entity_id is the tenant (data: accounts, entries removed).")
 	JournalEntryPosted = defineAction("bookkeeping.journal_entry.posted",
 		"A journal entry was posted; entity_id is the entry (data: kind, entry_date, lines, total_minor_units; source_type when posted from a document).")
 	JournalEntryReversed = defineAction("bookkeeping.journal_entry.reversed",

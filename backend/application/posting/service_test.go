@@ -367,6 +367,21 @@ func TestSync_withoutAChartNothingPosts(t *testing.T) {
 	assert.Empty(t, f.books.entries)
 }
 
+// A chart the shop has not started bookkeeping on posts nothing, and
+// leaves the document unchecked for the catch-up after it starts.
+func TestSync_heldChartPostsNothingUntilStarted(t *testing.T) {
+	f := setUp(t)
+	f.chart.setup.Held = true
+	f.docs.invoices["inv-1"] = issued("inv-1", 10000)
+	require.NoError(t, f.svc.Sync(shopCtx(), posting.SalesInvoice, "inv-1"))
+	assert.Empty(t, f.books.entries)
+	assert.Empty(t, f.index.checked, "not marked checked: the catch-up after starting posts it")
+
+	f.chart.setup.Held = false
+	require.NoError(t, f.svc.Sync(shopCtx(), posting.SalesInvoice, "inv-1"))
+	assert.Len(t, f.books.entries, 1)
+}
+
 func TestSync_reopenedDocumentIsReversed(t *testing.T) {
 	f := setUp(t)
 	d := day

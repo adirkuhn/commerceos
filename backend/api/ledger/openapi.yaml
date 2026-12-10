@@ -29,6 +29,8 @@ paths:
         VAT, bank, cash, sales, result for the year, to sort out) plus the
         standard accounts of each chosen section. scheme "" is an empty
         chart with only the role accounts, named in the shop's language.
+        The new chart is held: nothing is posted on it until the shop has
+        checked which account each use books to (POST /chart/confirm).
       requestBody:
         required: true
         content:
@@ -50,6 +52,46 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '422':
           description: CHART_UNKNOWN_SCHEME or CHART_UNKNOWN_SECTION
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /chart/confirm:
+    post:
+      operationId: confirmChart
+      summary: Start bookkeeping on the chart
+      description: >
+        Ends the hold a new chart starts with: the shop checked which
+        account each use books to. Financial accounts without a ledger
+        account get one, and every document is posted. Owners and admins
+        only.
+      responses:
+        '204':
+          description: started
+        '409':
+          description: CHART_NOT_SET_UP, CHART_ALREADY_CONFIRMED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /chart/reset:
+    post:
+      operationId: resetChart
+      summary: Remove the chart to set it up again
+      description: >
+        Removes the accounts, the entries posted from documents and the
+        links the setup made (VAT codes' revenue accounts, financial
+        accounts' ledger accounts); documents stay and are posted again
+        once a new chart is started. Only while nothing but posting used
+        the chart: 409 CHART_RESET_BLOCKED (detail lists the reasons, as in
+        Chart.reset_blocked_by), CHART_NOT_SET_UP. Owners and admins only.
+      responses:
+        '204':
+          description: reset
+        '409':
+          description: CHART_RESET_BLOCKED, CHART_NOT_SET_UP
           content:
             application/json:
               schema:
@@ -258,10 +300,27 @@ components:
 
     ChartSetup:
       type: object
-      required: [scheme, set_up_at]
+      required: [scheme, set_up_at, confirmed, reset_blocked_by]
       properties:
         scheme: { type: string, description: The scheme id, empty for an empty chart. }
         set_up_at: { type: string, format: date-time }
+        confirmed:
+          type: boolean
+          description: Bookkeeping started; false while the chart is held and nothing is posted.
+        reset_blocked_by:
+          type: array
+          items: { $ref: '#/components/schemas/ChartResetBlocker' }
+          description: Why the chart cannot be reset; empty when it can.
+
+    ChartResetBlocker:
+      type: string
+      enum: [imported, own_entries, vat_filed, year_closed, accounts_in_use]
+      description: >
+        imported: an import brought the books in; own_entries: entries made
+        by hand, opening balances or year closing; vat_filed: a VAT return
+        was filed; year_closed: a financial year is closed;
+        accounts_in_use: documents, bank rules, suppliers or assets use the
+        accounts.
 
     Chart:
       type: object
