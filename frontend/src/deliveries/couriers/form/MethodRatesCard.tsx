@@ -1,8 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 import { FormCard } from '../../../pms/FormCard'
-// Plain, not privacy-masked: the amounts are typed right above it.
-import { formatMoney } from '../../../format/money'
+import { useMoneyFormat } from '../../../format/amountVisibility'
 import { ShippingMethodSelect } from '../../../shipping/methods/ShippingMethodSelect'
 import { methodTitle } from '../../../shipping/methods/shippingMethods'
 import { EXAMPLE_KM, examplePayMinor, type CourierDraft, type RateDraft } from '../courierForm'
@@ -20,6 +19,7 @@ interface Props {
 // method gets the default rate.
 export function MethodRatesCard({ draft, set, methods, disabled }: Props) {
   const { t } = useTranslation('deliveries')
+  const money = useMoneyFormat()
   const setRate = (i: number, patch: Partial<RateDraft>) => set('rates', draft.rates.map((r, j) => (j === i ? { ...r, ...patch } : r)))
   const add = (method: string) => set('rates', [...draft.rates, { shipping_method: method, fixed: draft.fixed, perKm: draft.perKm }])
 
@@ -50,7 +50,7 @@ export function MethodRatesCard({ draft, set, methods, disabled }: Props) {
                     currency={draft.currency_code} unit={t('couriers.form.perKmUnit')} disabled={disabled} />
                 </div>
                 {example !== null && draft.currency_code.length === 3 && (
-                  <p className="text-2xs text-ink-4">{t('couriers.form.exampleShort', { km: EXAMPLE_KM, amount: formatMoney(example, draft.currency_code) })}</p>
+                  <p className="text-2xs text-ink-4">{t('couriers.form.exampleShort', { km: EXAMPLE_KM, amount: money(example, draft.currency_code) })}</p>
                 )}
               </li>
             )

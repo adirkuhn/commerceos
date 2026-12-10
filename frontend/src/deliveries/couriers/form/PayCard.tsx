@@ -1,8 +1,7 @@
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import { FormCard } from '../../../pms/FormCard'
-// Plain, not privacy-masked: the amounts are typed right above it.
-import { formatMoney } from '../../../format/money'
+import { useMoneyFormat } from '../../../format/amountVisibility'
 import { currencyOptions } from '../../../settings/currencyOptions'
 import { EXAMPLE_KM, examplePayMinor, vatMinor, type CourierDraft } from '../courierForm'
 import { Field, INPUT, LABEL, MoneyInput } from './fields'
@@ -19,6 +18,7 @@ interface Props {
 // rate, with what one delivery comes to.
 export function PayCard({ draft, set, vatRates, disabled }: Props) {
   const { t } = useTranslation('deliveries')
+  const money = useMoneyFormat()
   const currencies = currencyOptions()
   if (draft.currency_code && !currencies.some(c => c.value === draft.currency_code)) currencies.push({ value: draft.currency_code, label: draft.currency_code })
   const choices = [...new Set([0, ...vatRates])].sort((a, b) => a - b)
@@ -67,9 +67,9 @@ export function PayCard({ draft, set, vatRates, disabled }: Props) {
         <p className="rounded-lg bg-fill px-3 py-2 text-xs text-ink-2" data-testid="rate-example">
           {vatMinor(example, draft.vat) > 0
             ? t('couriers.form.example', {
-              km: EXAMPLE_KM, amount: formatMoney(example, draft.currency_code), vat: formatMoney(vatMinor(example, draft.vat), draft.currency_code),
+              km: EXAMPLE_KM, amount: money(example, draft.currency_code), vat: money(vatMinor(example, draft.vat), draft.currency_code),
             })
-            : t('couriers.form.exampleShort', { km: EXAMPLE_KM, amount: formatMoney(example, draft.currency_code) })}
+            : t('couriers.form.exampleShort', { km: EXAMPLE_KM, amount: money(example, draft.currency_code) })}
         </p>
       )}
     </FormCard>
