@@ -459,6 +459,8 @@
     "notScheduled": "Sem agendamento de entrega",
     "emptyFrozen": "Nenhum pedido congelado na fila.",
     "all": "A embalar",
-    "packed": "Embalados"
+    "packed": "Embalados",
+    "dayFilter": "Dia de entrega",
+    "allDays": "Todos os dias"
   }
 }

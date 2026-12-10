@@ -2,9 +2,10 @@ package oms
 
 import "github.com/adirkuhn/commerceos/domain/errs"
 
-// QueueView splits the picking and packing queues: frozen orders (any
-// line in a cold-chain category) go out on a delivery appointment and are
-// worked on their own; regular is everything else.
+// QueueView splits the picking and packing queues: frozen orders are the
+// ones the shop delivers itself on an appointment (every frozen shipment
+// does), worked on their own and by delivery date; regular is everything
+// else.
 type QueueView string
 
 const (
@@ -26,22 +27,23 @@ func ParseQueueView(raw string) (QueueView, error) {
 	return "", ErrQueueViewUnknown
 }
 
-// Narrow applies the view to a queue filter. coldChain are the categories
-// marked cold chain (their subcategories count too). The frozen view runs
-// by delivery appointment: date, then slot.
-func (v QueueView) Narrow(f *ListSalesOrdersFilter, coldChain []string) {
+// Narrow applies the view to a queue filter. ownDeliveryMethods are the
+// shop's own-delivery shipping methods. The frozen view runs by delivery
+// appointment: date, then slot.
+func (v QueueView) Narrow(f *ListSalesOrdersFilter, ownDeliveryMethods []string) {
 	switch v {
 	case QueueViewRegular:
-		f.ColdChain = &ColdChainFilter{CategoryIDs: coldChain, Has: false}
+		f.Frozen = &FrozenFilter{OwnDeliveryMethods: ownDeliveryMethods, Has: false}
 	case QueueViewFrozen:
-		f.ColdChain = &ColdChainFilter{CategoryIDs: coldChain, Has: true}
+		f.Frozen = &FrozenFilter{OwnDeliveryMethods: ownDeliveryMethods, Has: true}
 		f.SortBy, f.SortDir = SalesOrderSortDelivery, SortAsc
 	}
 }
 
-// ColdChainFilter narrows orders by whether any line's product sits in one
-// of CategoryIDs or a category below one (Has), or none does (!Has).
-type ColdChainFilter struct {
-	CategoryIDs []string
-	Has         bool
+// FrozenFilter narrows orders to the frozen ones (Has) or the rest
+// (!Has). Frozen: the order has a delivery appointment, or goes by one of
+// OwnDeliveryMethods (its appointment not booked yet).
+type FrozenFilter struct {
+	OwnDeliveryMethods []string
+	Has                bool
 }

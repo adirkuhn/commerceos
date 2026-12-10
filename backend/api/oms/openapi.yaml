@@ -477,9 +477,10 @@ paths:
         - name: view
           in: query
           description: >
-            all (default); regular leaves out frozen orders (any line in a
-            cold-chain category or one below it, see the Deliveries
-            settings); frozen lists only those, by delivery date then slot.
+            all (default); regular leaves out frozen orders (delivered by
+            the shop on an appointment: booked, or by an own-delivery
+            shipping method still to be booked); frozen lists only those,
+            by delivery date then slot.
           schema: { type: string, enum: [all, regular, frozen], default: all }
       responses:
         '200':
@@ -510,9 +511,10 @@ paths:
         - name: view
           in: query
           description: >
-            all (default); regular leaves out frozen orders (any line in a
-            cold-chain category or one below it, see the Deliveries
-            settings); frozen lists only those, by delivery date then slot.
+            all (default); regular leaves out frozen orders (delivered by
+            the shop on an appointment: booked, or by an own-delivery
+            shipping method still to be booked); frozen lists only those,
+            by delivery date then slot.
           schema: { type: string, enum: [all, regular, frozen], default: all }
       responses:
         '200':

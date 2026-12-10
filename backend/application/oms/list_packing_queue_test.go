@@ -117,63 +117,67 @@ func TestListPickingQueue_propagatesScanLookupError(t *testing.T) {
 	assert.ErrorIs(t, err, boom)
 }
 
-type stubColdChain struct {
-	ids []string
-	err error
+type stubOwnDelivery struct {
+	methods omsDomain.OwnDeliveryMethods
+	err     error
 }
 
-func (s stubColdChain) ColdChainCategoryIDs(context.Context) ([]string, error) { return s.ids, s.err }
+func (s stubOwnDelivery) OwnDeliveryMethods(context.Context) (omsDomain.OwnDeliveryMethods, error) {
+	return s.methods, s.err
+}
 
-func TestListPackingQueue_frozenViewListsColdChainOrdersByAppointment(t *testing.T) {
+var ownFrozen = stubOwnDelivery{methods: omsDomain.OwnDeliveryMethods{"cb_frozen_delivery"}}
+
+func TestListPackingQueue_frozenViewListsAppointmentOrdersByAppointment(t *testing.T) {
 	salesOrderRepo := &stubSalesOrderRepo{}
 	uc := appoms.NewListPackingQueueUseCase(newMockGormDB(t), salesOrderRepo, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{}).
-		WithColdChain(stubColdChain{ids: []string{"frozen"}})
+		WithOwnDelivery(ownFrozen)
 
 	_, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewFrozen)
 
 	require.NoError(t, err)
 	assert.True(t, salesOrderRepo.gotListFilter.AwaitingPacking)
-	assert.Equal(t, &omsDomain.ColdChainFilter{CategoryIDs: []string{"frozen"}, Has: true}, salesOrderRepo.gotListFilter.ColdChain)
+	assert.Equal(t, &omsDomain.FrozenFilter{OwnDeliveryMethods: []string{"cb_frozen_delivery"}, Has: true}, salesOrderRepo.gotListFilter.Frozen)
 	assert.Equal(t, omsDomain.SalesOrderSortDelivery, salesOrderRepo.gotListFilter.SortBy)
 }
 
 func TestListPickingQueue_regularViewLeavesFrozenOrdersOut(t *testing.T) {
 	salesOrderRepo := &stubSalesOrderRepo{}
 	uc := appoms.NewListPickingQueueUseCase(newMockGormDB(t), salesOrderRepo, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{}).
-		WithColdChain(stubColdChain{ids: []string{"frozen"}})
+		WithOwnDelivery(ownFrozen)
 
 	_, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewRegular)
 
 	require.NoError(t, err)
 	assert.True(t, salesOrderRepo.gotListFilter.AwaitingPicking)
-	assert.Equal(t, &omsDomain.ColdChainFilter{CategoryIDs: []string{"frozen"}, Has: false}, salesOrderRepo.gotListFilter.ColdChain)
+	assert.Equal(t, &omsDomain.FrozenFilter{OwnDeliveryMethods: []string{"cb_frozen_delivery"}, Has: false}, salesOrderRepo.gotListFilter.Frozen)
 }
 
-func TestListPackingQueue_allViewDoesNotReadTheColdChain(t *testing.T) {
+func TestListPackingQueue_allViewDoesNotReadOwnDeliveryMethods(t *testing.T) {
 	salesOrderRepo := &stubSalesOrderRepo{}
 	uc := appoms.NewListPackingQueueUseCase(newMockGormDB(t), salesOrderRepo, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{}).
-		WithColdChain(stubColdChain{err: errors.New("must not be read")})
+		WithOwnDelivery(stubOwnDelivery{err: errors.New("must not be read")})
 
 	_, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewAll)
 
 	require.NoError(t, err)
-	assert.Nil(t, salesOrderRepo.gotListFilter.ColdChain)
+	assert.Nil(t, salesOrderRepo.gotListFilter.Frozen)
 }
 
-func TestListPackingQueue_withoutColdChainNothingIsFrozen(t *testing.T) {
+func TestListPackingQueue_withoutOwnDeliveryAnAppointmentStillCounts(t *testing.T) {
 	salesOrderRepo := &stubSalesOrderRepo{}
 	uc := appoms.NewListPackingQueueUseCase(newMockGormDB(t), salesOrderRepo, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{})
 
 	_, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewFrozen)
 
 	require.NoError(t, err)
-	assert.Equal(t, &omsDomain.ColdChainFilter{Has: true}, salesOrderRepo.gotListFilter.ColdChain)
+	assert.Equal(t, &omsDomain.FrozenFilter{Has: true}, salesOrderRepo.gotListFilter.Frozen)
 }
 
-func TestListPackingQueue_coldChainReadErrorFails(t *testing.T) {
+func TestListPackingQueue_ownDeliveryReadErrorFails(t *testing.T) {
 	boom := errors.New("boom")
 	uc := appoms.NewListPackingQueueUseCase(newMockGormDB(t), &stubSalesOrderRepo{}, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{}).
-		WithColdChain(stubColdChain{err: boom})
+		WithOwnDelivery(stubOwnDelivery{err: boom})
 
 	_, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewFrozen)
 

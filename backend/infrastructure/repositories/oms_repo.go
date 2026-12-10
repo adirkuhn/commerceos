@@ -185,38 +185,23 @@ func salesOrdersMatching(tx *gorm.DB, filter omsDomain.ListSalesOrdersFilter) *g
 	if filter.DeliveryTo != nil {
 		q = q.Where("delivery_date <= ?::date", filter.DeliveryTo.Format(time.DateOnly))
 	}
-	if filter.ColdChain != nil {
-		q = withColdChain(q, *filter.ColdChain)
+	if filter.Frozen != nil {
+		q = withFrozen(q, *filter.Frozen)
 	}
 	return q
 }
 
-// coldChainLineSQL matches an order with a line whose product's category is
-// one of the marked categories or below one (the tree walked by a
-// recursive CTE).
-const coldChainLineSQL = `EXISTS (
-	SELECT 1 FROM sales_order_line_items li
-	JOIN skus s ON s.id = li.sku_id
-	JOIN variants v ON v.id = s.variant_id
-	JOIN products p ON p.id = v.product_id
-	WHERE li.sales_order_id = sales_orders.id
-	AND p.category_id IN (
-		WITH RECURSIVE cold(id) AS (
-			SELECT id FROM categories WHERE id IN ?
-			UNION SELECT c.id FROM categories c JOIN cold ON c.parent_id = cold.id
-		) SELECT id FROM cold))`
-
-func withColdChain(q *gorm.DB, f omsDomain.ColdChainFilter) *gorm.DB {
-	if len(f.CategoryIDs) == 0 {
-		if f.Has {
-			return q.Where("FALSE")
-		}
-		return q
+// withFrozen narrows to the orders delivered on an appointment (booked, or
+// by an own-delivery method still to be booked) or to the rest.
+func withFrozen(q *gorm.DB, f omsDomain.FrozenFilter) *gorm.DB {
+	cond, args := "sales_orders.delivery_date IS NOT NULL", []any{}
+	if len(f.OwnDeliveryMethods) > 0 {
+		cond, args = "(sales_orders.delivery_date IS NOT NULL OR sales_orders.shipping_method IN ?)", []any{f.OwnDeliveryMethods}
 	}
-	if f.Has {
-		return q.Where(coldChainLineSQL, f.CategoryIDs)
+	if !f.Has {
+		cond = "NOT " + cond
 	}
-	return q.Where("NOT "+coldChainLineSQL, f.CategoryIDs)
+	return q.Where(cond, args...)
 }
 
 var _ omsDomain.SalesOrderCounter = (*SalesOrderRepo)(nil)

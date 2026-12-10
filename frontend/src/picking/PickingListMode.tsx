@@ -8,6 +8,8 @@ import { useSalesOrderDetail } from '../oms/hooks/useSalesOrderDetail'
 import { usePickingQueue } from '../oms/hooks/usePackingQueue'
 import { useQueueView } from '../oms/queueView/useQueueView'
 import { QueueViewTabs } from '../oms/queueView/QueueViewTabs'
+import { AppointmentDayFilter } from '../oms/queueView/AppointmentDayFilter'
+import { onAppointmentDay } from '../oms/queueView/queueView'
 import { AppointmentGroups } from '../oms/queueView/AppointmentGroups'
 import type { SalesOrder } from '../oms/types'
 import { orderNumber } from '../packing/orderDisplay'
@@ -70,11 +72,12 @@ export function PickingListMode({ token }: { token: string }) {
           <p className="text-2xs text-ink-4 mt-0.5">{t('queue.count', { count: entries.length })}</p>
         </div>
         <QueueViewTabs state={queueView} />
+        <AppointmentDayFilter state={queueView} entries={entries} />
         <div className="flex-1 overflow-y-auto py-2">
           {loading && <p className="px-4 py-3 text-2xs text-ink-4">{t('common:status.loading')}</p>}
           {listError && <p className="px-4 py-3 text-2xs text-danger">{listError}</p>}
           {!loading && !listError && entries.length === 0 && <p className="px-4 py-3 text-2xs text-ink-4">{queueView.view === 'frozen' ? t('orders:queueView.emptyFrozen') : t('queue.empty')}</p>}
-          <AppointmentGroups view={queueView.view} entries={entries}>{({ sales_order: o, lock, in_packing }) => (
+          <AppointmentGroups view={queueView.view} entries={onAppointmentDay(entries, queueView.day)}>{({ sales_order: o, lock, in_packing }) => (
             <button
               key={o.id}
               aria-pressed={openId === o.id}

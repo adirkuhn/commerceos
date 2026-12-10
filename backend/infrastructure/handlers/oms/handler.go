@@ -3,7 +3,6 @@ package oms
 import (
 	appshipping "github.com/adirkuhn/commerceos/application/shipping"
 	"context"
-	appdeliveries "github.com/adirkuhn/commerceos/application/deliveries"
 	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
 
 	"github.com/gin-gonic/gin"
@@ -255,7 +254,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 	salesOrderRepo := repositories.NewSalesOrderRepo(db)
 	// Frozen orders (cold-chain categories, Deliveries settings) get their
 	// own picking/packing queue view.
-	coldChain := coldChainFromDeliveries{appdeliveries.NewGetSettingsUseCase(db, repositories.NewDeliverySettingsRepo(db))}
+	ownDelivery := appshipping.NewMappedOwnDeliveryMethods(db, repositories.NewMethodMappingRepo(db), repositories.NewShippingPreferencesRepo(db))
 	lineItemRepo := repositories.NewSalesOrderLineItemRepo(db)
 	linkRepo := repositories.NewSalesOrderLineItemStockMovementRepo(db)
 	movementRepo := repositories.NewStockMovementRepo(db)
@@ -327,7 +326,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 		appoms.NewDeletePackScanUseCase(db, packingSessionRepo, packScanRepo, outboxRepo),
 		appoms.NewCompletePackingUseCase(db, packingSessionRepo, salesOrderRepo, lineItemRepo, packScanRepo, orderChangeApplier, outboxRepo),
 		appoms.NewBuildPickListUseCase(db, salesOrderRepo, lineItemRepo),
-		appoms.NewListPackingQueueUseCase(db, salesOrderRepo, pickingSessionRepo, packingSessionRepo, packScanRepo).WithColdChain(coldChain),
+		appoms.NewListPackingQueueUseCase(db, salesOrderRepo, pickingSessionRepo, packingSessionRepo, packScanRepo).WithOwnDelivery(ownDelivery),
 		appoms.NewMarkOrderPickedUseCase(db, salesOrderRepo, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), packingSessionRepo, packScanRepo, pickingSessionRepo, pickScanRepo, repositories.NewSalesOrderActivityRepo(db), outboxRepo),
 		appoms.NewResolvePackScanCodeUseCase(db, packingSessionRepo, lineItemRepo, skuRepo, barcodeAliasRepo, scaleCodeAliasRepo, variantRepo, productRepo),
 		SessionLockUseCases{
@@ -336,7 +335,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 			TakeOverPacking: appoms.NewTakeOverPackingSessionUseCase(db, packingSessionRepo),
 			TakeOverPicking: appoms.NewTakeOverPickingSessionUseCase(db, pickingSessionRepo),
 		},
-		appoms.NewListPickingQueueUseCase(db, salesOrderRepo, pickingSessionRepo, packingSessionRepo, packScanRepo).WithColdChain(coldChain),
+		appoms.NewListPickingQueueUseCase(db, salesOrderRepo, pickingSessionRepo, packingSessionRepo, packScanRepo).WithOwnDelivery(ownDelivery),
 		appoms.NewListSalesOrderLineChangesUseCase(db, appoms.LineChangeSources{Packing: packScanRepo, Picking: pickScanRepo},
 			lineItemRepo, skuRepo, variantRepo, productRepo),
 	).WithOrigins(appintegrations.NewListSalesOrderOriginsUseCase(db, repositories.NewSalesOrderOriginRepo(db))).

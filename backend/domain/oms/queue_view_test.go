@@ -23,21 +23,21 @@ func TestParseQueueView(t *testing.T) {
 }
 
 func TestQueueView_narrowsTheFilter(t *testing.T) {
-	cold := []string{"frozen", "ice"}
+	own := []string{"cb_frozen_delivery"}
 
 	all := omsDomain.ListSalesOrdersFilter{AwaitingPacking: true}
-	omsDomain.QueueViewAll.Narrow(&all, cold)
-	assert.Nil(t, all.ColdChain)
+	omsDomain.QueueViewAll.Narrow(&all, own)
+	assert.Nil(t, all.Frozen)
 	assert.Empty(t, all.SortBy)
 
 	regular := omsDomain.ListSalesOrdersFilter{}
-	omsDomain.QueueViewRegular.Narrow(&regular, cold)
-	assert.Equal(t, &omsDomain.ColdChainFilter{CategoryIDs: cold, Has: false}, regular.ColdChain)
+	omsDomain.QueueViewRegular.Narrow(&regular, own)
+	assert.Equal(t, &omsDomain.FrozenFilter{OwnDeliveryMethods: own, Has: false}, regular.Frozen)
 	assert.Empty(t, regular.SortBy, "regular keeps the queue's own order")
 
 	frozen := omsDomain.ListSalesOrdersFilter{}
-	omsDomain.QueueViewFrozen.Narrow(&frozen, cold)
-	assert.Equal(t, &omsDomain.ColdChainFilter{CategoryIDs: cold, Has: true}, frozen.ColdChain)
+	omsDomain.QueueViewFrozen.Narrow(&frozen, own)
+	assert.Equal(t, &omsDomain.FrozenFilter{OwnDeliveryMethods: own, Has: true}, frozen.Frozen)
 	assert.Equal(t, omsDomain.SalesOrderSortDelivery, frozen.SortBy, "frozen runs by delivery appointment")
 	assert.Equal(t, omsDomain.SortAsc, frozen.SortDir)
 }

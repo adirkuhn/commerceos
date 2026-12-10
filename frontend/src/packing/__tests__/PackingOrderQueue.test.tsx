@@ -178,7 +178,7 @@ describe('PackingOrderQueue views', () => {
 
   it('switches between the regular and frozen tabs', async () => {
     const setTab = vi.fn()
-    renderQueue({ queueView: { tab: 'regular', view: 'regular', split: true, withPacked: false, setTab } })
+    renderQueue({ queueView: { tab: 'regular', view: 'regular', split: true, withPacked: false, day: null, setTab, setDay: vi.fn() } })
 
     expect(screen.getByRole('tab', { name: 'Regular' })).toHaveAttribute('aria-selected', 'true')
     await userEvent.click(screen.getByRole('tab', { name: 'Frozen' }))
@@ -187,12 +187,28 @@ describe('PackingOrderQueue views', () => {
 
   it('groups the frozen queue by delivery appointment', () => {
     renderQueue({
-      queueView: { tab: 'frozen', view: 'frozen', split: true, withPacked: false, setTab: vi.fn() },
+      queueView: { tab: 'frozen', view: 'frozen', split: true, withPacked: false, day: null, setTab: vi.fn(), setDay: vi.fn() },
       entries: [booked('a', '2001', '2026-12-12'), booked('b', '2002', '2026-12-12'), booked('c', '2003', '2026-12-13', '14:00'), { ...entries[1], sales_order: order({ id: 'd', number: '2004' }) }],
     })
 
     const groups = screen.getAllByTestId('appointment-group').map(h => h.textContent)
     expect(groups).toEqual(['Sat, Dec 1209:00–22:002', 'Sun, Dec 1314:00–22:001', 'No delivery appointment1'])
+  })
+
+  it('shows one delivery day and picks another from its chips', async () => {
+    const setDay = vi.fn()
+    renderQueue({
+      queueView: { tab: 'frozen', view: 'frozen', split: true, withPacked: false, day: '2026-12-13', setTab: vi.fn(), setDay },
+      entries: [booked('a', '2001', '2026-12-12'), booked('b', '2002', '2026-12-12'), booked('c', '2003', '2026-12-13', '14:00')],
+    })
+
+    expect(screen.getAllByTestId('appointment-group').map(h => h.textContent)).toEqual(['Sun, Dec 1314:00–22:001'])
+    const days = screen.getByRole('group', { name: 'Delivery day' })
+    expect(within(days).getByRole('button', { name: 'Sun, Dec 13 1' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(within(days).getByRole('button', { name: 'Sat, Dec 12 2' }))
+    expect(setDay).toHaveBeenCalledWith('2026-12-12')
+    await userEvent.click(within(days).getByRole('button', { name: 'All days 3' }))
+    expect(setDay).toHaveBeenCalledWith(null)
   })
 
   it('has no tabs while the queue is not split', () => {

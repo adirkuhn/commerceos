@@ -10,6 +10,8 @@ import { MiniLegs } from '../oms/FulfilmentLegs'
 import { Money } from '../format/amountVisibility'
 import { AppointmentGroups } from '../oms/queueView/AppointmentGroups'
 import { QueueViewTabs } from '../oms/queueView/QueueViewTabs'
+import { AppointmentDayFilter } from '../oms/queueView/AppointmentDayFilter'
+import { onAppointmentDay } from '../oms/queueView/queueView'
 import { WHOLE_QUEUE, type QueueViewState } from '../oms/queueView/useQueueView'
 
 interface PackingOrderQueueProps {
@@ -42,9 +44,10 @@ export function PackingOrderQueue({
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
 
   const q = search.trim().toLowerCase()
+  const onDay = onAppointmentDay(entries, queueView.day)
   const visible = q
-    ? entries.filter(({ sales_order: o }) => orderNumber(o).toLowerCase().includes(q) || customerName(o).toLowerCase().includes(q))
-    : entries
+    ? onDay.filter(({ sales_order: o }) => orderNumber(o).toLowerCase().includes(q) || customerName(o).toLowerCase().includes(q))
+    : onDay
   const tickedIds = entries.filter(e => ticked.has(e.sales_order.id)).map(e => e.sales_order.id)
   const allVisibleTicked = visible.length > 0 && visible.every(e => ticked.has(e.sales_order.id))
 
@@ -75,6 +78,7 @@ export function PackingOrderQueue({
         <p className="text-xs font-semibold text-figure tabular-nums mt-1">{t('queue.count', { count: entries.length })}</p>
       </div>
       <QueueViewTabs state={queueView} />
+      <AppointmentDayFilter state={queueView} entries={entries} />
       <div className="px-3 py-2 border-b border-line space-y-2">
         <div className="relative">
           <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-4" />
