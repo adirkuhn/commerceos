@@ -111,6 +111,8 @@ func salesOrderOrderClause(filter omsDomain.ListSalesOrdersFilter) string {
 		return "status " + dir
 	case omsDomain.SalesOrderSortTotal:
 		return "total_minor_units " + dir
+	case omsDomain.SalesOrderSortDelivery:
+		return "delivery_date " + dir + " NULLS LAST, delivery_slot_start " + dir + ", occurred_at " + dir
 	default:
 		return "occurred_at " + dir
 	}
@@ -183,7 +185,38 @@ func salesOrdersMatching(tx *gorm.DB, filter omsDomain.ListSalesOrdersFilter) *g
 	if filter.DeliveryTo != nil {
 		q = q.Where("delivery_date <= ?::date", filter.DeliveryTo.Format(time.DateOnly))
 	}
+	if filter.ColdChain != nil {
+		q = withColdChain(q, *filter.ColdChain)
+	}
 	return q
+}
+
+// coldChainLineSQL matches an order with a line whose product's category is
+// one of the marked categories or below one (the tree walked by a
+// recursive CTE).
+const coldChainLineSQL = `EXISTS (
+	SELECT 1 FROM sales_order_line_items li
+	JOIN skus s ON s.id = li.sku_id
+	JOIN variants v ON v.id = s.variant_id
+	JOIN products p ON p.id = v.product_id
+	WHERE li.sales_order_id = sales_orders.id
+	AND p.category_id IN (
+		WITH RECURSIVE cold(id) AS (
+			SELECT id FROM categories WHERE id IN ?
+			UNION SELECT c.id FROM categories c JOIN cold ON c.parent_id = cold.id
+		) SELECT id FROM cold))`
+
+func withColdChain(q *gorm.DB, f omsDomain.ColdChainFilter) *gorm.DB {
+	if len(f.CategoryIDs) == 0 {
+		if f.Has {
+			return q.Where("FALSE")
+		}
+		return q
+	}
+	if f.Has {
+		return q.Where(coldChainLineSQL, f.CategoryIDs)
+	}
+	return q.Where("NOT "+coldChainLineSQL, f.CategoryIDs)
 }
 
 var _ omsDomain.SalesOrderCounter = (*SalesOrderRepo)(nil)
