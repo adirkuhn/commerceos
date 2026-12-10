@@ -1,10 +1,11 @@
+import { useSearchParams } from 'react-router-dom'
 import { useModules } from '../../modules/ModulesProvider'
 import { useQueryString } from '../../routing/useQueryState'
 import type { QueueView } from './queueView'
 
 // The tabs above a picking/packing queue: regular/frozen while the shop
-// has Deliveries (cold chain), else the whole queue ('all'); packed is the
-// packing page's list of orders already packed.
+// has Deliveries (own delivery on appointments), else the whole queue
+// ('all'); packed is the packing page's list of orders already packed.
 export type QueueTab = 'all' | 'regular' | 'frozen' | 'packed'
 
 export interface QueueViewState {
@@ -15,11 +16,15 @@ export interface QueueViewState {
   split: boolean
   // The packed tab is offered.
   withPacked: boolean
+  // The Frozen tab's delivery day ("YYYY-MM-DD" or NOT_SCHEDULED); null:
+  // every day. Always null on the other tabs.
+  day: string | null
   setTab: (tab: QueueTab) => void
+  setDay: (day: string | null) => void
 }
 
 // The whole queue, no tabs (a queue shown outside a split page).
-export const WHOLE_QUEUE: QueueViewState = { tab: 'all', view: 'all', split: false, withPacked: false, setTab: () => {} }
+export const WHOLE_QUEUE: QueueViewState = { tab: 'all', view: 'all', split: false, withPacked: false, day: null, setTab: () => {}, setDay: () => {} }
 
 // The tabs offered, in order.
 export function queueTabs(state: Pick<QueueViewState, 'split' | 'withPacked'>): QueueTab[] {
@@ -28,12 +33,23 @@ export function queueTabs(state: Pick<QueueViewState, 'split' | 'withPacked'>): 
 }
 
 // Which tab the picking/packing page shows: ?queue=frozen|packed, else the
-// queue itself -- in the URL so refresh and Back keep the tab.
+// queue itself; on Frozen, ?date= picks a delivery day -- in the URL so
+// refresh and Back keep them.
 export function useQueueView({ withPacked = false }: { withPacked?: boolean } = {}): QueueViewState {
   const split = useModules().isOn('deliveries')
-  const [param, setParam] = useQueryString('queue', { history: 'push' })
+  const [, setSearchParams] = useSearchParams()
+  const [param] = useQueryString('queue')
+  const [dateParam, setDay] = useQueryString('date', { history: 'push' })
   const fallback: QueueTab = split ? 'regular' : 'all'
   const tab: QueueTab = queueTabs({ split, withPacked }).includes(param as QueueTab) ? param as QueueTab : fallback
   const view: QueueView = tab === 'regular' || tab === 'frozen' ? tab : 'all'
-  return { tab, view, split, withPacked, setTab: t => setParam(t === fallback ? null : t) }
+  // One URL step: the day belongs to the Frozen tab, so switching drops it.
+  const setTab = (t: QueueTab) => setSearchParams(prev => {
+    const next = new URLSearchParams(prev)
+    if (t === fallback) next.delete('queue')
+    else next.set('queue', t)
+    next.delete('date')
+    return next
+  })
+  return { tab, view, split, withPacked, day: tab === 'frozen' ? dateParam : null, setTab, setDay }
 }

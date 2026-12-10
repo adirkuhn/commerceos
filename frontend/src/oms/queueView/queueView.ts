@@ -1,8 +1,9 @@
 import type { LocalDelivery } from '../../deliveries/types'
 
 // The picking/packing queue views (backend view=): regular leaves frozen
-// orders out, frozen lists only those by delivery appointment. all is
-// what a shop without the Deliveries module (no cold chain) gets.
+// orders out, frozen lists only those (delivered by the shop on an
+// appointment) by delivery appointment. all is what a shop without the
+// Deliveries module gets.
 export type QueueView = 'all' | 'regular' | 'frozen'
 
 interface Booked {
@@ -40,4 +41,32 @@ export function groupByAppointment<T extends Booked>(entries: readonly T[]): App
   }
   if (unbooked.length > 0) groups.push({ key: null, delivery: null, entries: unbooked })
   return groups
+}
+
+// The Frozen tab's day filter value for orders not booked yet.
+export const NOT_SCHEDULED = 'none'
+
+export interface AppointmentDay {
+  // "YYYY-MM-DD", or NOT_SCHEDULED.
+  day: string
+  count: number
+}
+
+function dayOf(e: Booked): string {
+  return e.sales_order.local_delivery?.date || NOT_SCHEDULED
+}
+
+// The delivery days in a frozen queue with how many orders each, earliest
+// first, not-scheduled last -- the Frozen tab's day chips.
+export function appointmentDays(entries: readonly Booked[]): AppointmentDay[] {
+  const counts = new Map<string, number>()
+  for (const e of entries) counts.set(dayOf(e), (counts.get(dayOf(e)) ?? 0) + 1)
+  return [...counts.entries()]
+    .map(([day, count]) => ({ day, count }))
+    .sort((a, b) => a.day === NOT_SCHEDULED ? 1 : b.day === NOT_SCHEDULED ? -1 : a.day.localeCompare(b.day))
+}
+
+// The entries delivered on day (null: every day).
+export function onAppointmentDay<T extends Booked>(entries: readonly T[], day: string | null): T[] {
+  return day ? entries.filter(e => dayOf(e) === day) : [...entries]
 }

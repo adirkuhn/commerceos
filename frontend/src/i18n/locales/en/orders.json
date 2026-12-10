@@ -456,6 +456,8 @@
     "notScheduled": "No delivery appointment",
     "emptyFrozen": "No frozen orders waiting.",
     "all": "To pack",
-    "packed": "Packed"
+    "packed": "Packed",
+    "dayFilter": "Delivery day",
+    "allDays": "All days"
   }
 }

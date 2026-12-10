@@ -29,6 +29,20 @@ describe('useQueueView', () => {
     expect(result.current.search).toBe('')
   })
 
+  it("reads the Frozen tab's delivery day and drops it when the tab changes", () => {
+    const { result } = renderHook(() => ({ q: useQueueView(), search: useLocation().search }), { wrapper: at('/packing?queue=frozen') })
+
+    act(() => result.current.q.setDay('2026-12-12'))
+    expect(result.current.q.day).toBe('2026-12-12')
+    act(() => result.current.q.setTab('regular'))
+    expect(result.current.search).toBe('')
+    expect(result.current.q.day).toBeNull()
+  })
+
+  it('ignores a day on the other tabs', () => {
+    expect(renderHook(() => useQueueView(), { wrapper: at('/packing?date=2026-12-12') }).result.current.day).toBeNull()
+  })
+
   it('offers the packed tab only where asked for', () => {
     expect(renderHook(() => useQueueView(), { wrapper: at('/picking?queue=packed') }).result.current.tab).toBe('regular')
     expect(renderHook(() => useQueueView({ withPacked: true }), { wrapper: at('/packing?queue=packed') }).result.current).toMatchObject({ tab: 'packed', view: 'all' })

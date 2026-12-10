@@ -10,6 +10,8 @@ import { lockLabel } from '../packing/lockDisplay'
 import { filterPickingQueue } from './pickingQueueFilter'
 import { AppointmentGroups } from '../oms/queueView/AppointmentGroups'
 import { QueueViewTabs } from '../oms/queueView/QueueViewTabs'
+import { AppointmentDayFilter } from '../oms/queueView/AppointmentDayFilter'
+import { onAppointmentDay } from '../oms/queueView/queueView'
 import { WHOLE_QUEUE, type QueueViewState } from '../oms/queueView/useQueueView'
 
 interface PickingQueueSidebarProps {
@@ -32,7 +34,7 @@ interface PickingQueueSidebarProps {
 export function PickingQueueSidebar({ entries, loading, error, activeOrderId, activeInProgress, viewId, nameFor, onSelect, queueView = WHOLE_QUEUE }: PickingQueueSidebarProps) {
   const { t } = useTranslation(['picking', 'common', 'orders'])
   const [search, setSearch] = useState('')
-  const filteredEntries = filterPickingQueue(entries, search)
+  const filteredEntries = filterPickingQueue(onAppointmentDay(entries, queueView.day), search)
 
   return (
     <div className="w-64 border-r border-line bg-sunken flex flex-col overflow-hidden shrink-0">
@@ -41,6 +43,7 @@ export function PickingQueueSidebar({ entries, loading, error, activeOrderId, ac
         <p className="text-xs font-semibold text-figure tabular-nums mt-1">{t('queue.count', { count: entries.length })}</p>
       </div>
       <QueueViewTabs state={queueView} />
+      <AppointmentDayFilter state={queueView} entries={entries} />
       <div className="px-3 py-2 border-b border-line">
         <div className="relative">
           <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-4" />

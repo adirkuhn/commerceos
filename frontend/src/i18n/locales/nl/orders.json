@@ -456,6 +456,8 @@
     "notScheduled": "Geen bezorgafspraak",
     "emptyFrozen": "Geen diepvriesbestellingen in de wachtrij.",
     "all": "In te pakken",
-    "packed": "Ingepakt"
+    "packed": "Ingepakt",
+    "dayFilter": "Bezorgdag",
+    "allDays": "Alle dagen"
   }
 }
