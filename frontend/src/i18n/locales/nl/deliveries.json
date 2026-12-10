@@ -142,7 +142,13 @@
       "vat": "Btw",
       "total": "Totaal",
       "markPaid": "{{count}} als betaald markeren",
-      "remove": "Van bezorger halen"
+      "remove": "Van bezorger halen",
+      "deliveries": "Bezorgingen",
+      "prevMonth": "Vorige maand",
+      "nextMonth": "Volgende maand",
+      "thisMonth": "Deze maand",
+      "period": "Periode",
+      "linesTitle": "Bezorgingen in deze periode"
     },
     "pay": {
       "title": "Bezorgingen als betaald markeren",
@@ -179,6 +185,12 @@
       "removed_other": "{{count}} bestellingen van hun bezorger gehaald.",
       "failed": "De bestellingen konden niet worden toegewezen.",
       "courierOf": "Bezorger: {{name}}"
-    }
+    },
+    "count_one": "{{count}} bezorger",
+    "count_other": "{{count}} bezorgers",
+    "active": "Actief",
+    "methodRates_one": "{{count}} tarief per verzendmethode",
+    "methodRates_other": "{{count}} tarieven per verzendmethode",
+    "listText": "De mensen en bedrijven die je eigen bezorgingen rijden."
   }
 }

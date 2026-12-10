@@ -142,7 +142,13 @@
       "vat": "IVA",
       "total": "Total",
       "markPaid": "Marcar {{count}} como pagas",
-      "remove": "Tirar do entregador"
+      "remove": "Tirar do entregador",
+      "deliveries": "Entregas",
+      "prevMonth": "Mês anterior",
+      "nextMonth": "Próximo mês",
+      "thisMonth": "Este mês",
+      "period": "Período",
+      "linesTitle": "Entregas neste período"
     },
     "pay": {
       "title": "Marcar entregas como pagas",
@@ -179,6 +185,12 @@
       "removed_other": "{{count}} pedidos tirados do entregador.",
       "failed": "Não foi possível atribuir os pedidos.",
       "courierOf": "Entregador: {{name}}"
-    }
+    },
+    "count_one": "{{count}} entregador",
+    "count_other": "{{count}} entregadores",
+    "active": "Ativo",
+    "methodRates_one": "{{count}} tarifa por método",
+    "methodRates_other": "{{count}} tarifas por método",
+    "listText": "As pessoas e empresas que fazem as suas entregas próprias."
   }
 }

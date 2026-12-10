@@ -78,6 +78,40 @@ describe('Couriers page', () => {
     expect(screen.getByRole('link', { name: /New courier/ })).toBeInTheDocument()
   })
 
+  it('shows each courier with contact, rate, method rates and status', async () => {
+    vi.mocked(api.listCouriers).mockResolvedValue([
+      { ...jan, email: 'jan@example.com', phone: '0612345678' },
+      { ...jan, id: 'c-2', name: 'Snel', kind: 'company', method_rates: [], active: false },
+    ])
+    renderAt(<Couriers />, '/couriers')
+
+    const jansRow = await screen.findByRole('link', { name: 'Open Jan' })
+    expect(jansRow).toHaveTextContent('jan@example.com')
+    expect(jansRow).toHaveTextContent('0612345678')
+    expect(jansRow).toHaveTextContent('€5.00')
+    expect(jansRow).toHaveTextContent('1 method rate')
+    expect(jansRow).toHaveTextContent('Active')
+    const snel = screen.getByRole('link', { name: 'Open Snel' })
+    expect(snel).toHaveTextContent('Company')
+    expect(snel).toHaveTextContent('Archived')
+    expect(screen.getByText('2 couriers')).toBeInTheDocument()
+  })
+
+  it("sums up the courier's period and steps a month back and forward", async () => {
+    const { router } = renderAt(<Couriers />, '/couriers', '/couriers/c-1?from=2026-12-01&to=2026-12-31')
+
+    await screen.findAllByTestId('statement-line')
+    expect(screen.getByRole('link', { name: 'Couriers' })).toHaveAttribute('href', '/couriers')
+    expect(within(screen.getByLabelText('Deliveries')).getByText('3')).toBeInTheDocument()
+    expect(within(screen.getByLabelText('Km missing')).getByText('1')).toBeInTheDocument()
+    expect(within(screen.getByLabelText('Still to pay')).getByText('€6.05')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Previous month' }))
+    expect(router.state.location.search).toBe('?from=2026-11-01&to=2026-11-30')
+    await userEvent.click(screen.getByRole('button', { name: 'Next month' }))
+    expect(router.state.location.search).toBe('?from=2026-12-01&to=2026-12-31')
+  })
+
   it('adds a courier, picking a shipping method by name for its own rate', async () => {
     vi.mocked(api.createCourier).mockResolvedValue({ ...jan, id: 'c-9' })
     const { router } = renderAt(<Couriers />, '/couriers', '/couriers/new')

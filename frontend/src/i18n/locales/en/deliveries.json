@@ -142,7 +142,13 @@
       "vat": "VAT",
       "total": "Total",
       "markPaid": "Mark {{count}} paid",
-      "remove": "Take off courier"
+      "remove": "Take off courier",
+      "deliveries": "Deliveries",
+      "prevMonth": "Previous month",
+      "nextMonth": "Next month",
+      "thisMonth": "This month",
+      "period": "Period",
+      "linesTitle": "Deliveries in this period"
     },
     "pay": {
       "title": "Mark deliveries paid",
@@ -179,6 +185,12 @@
       "removed_other": "{{count}} orders taken off their courier.",
       "failed": "Couldn't assign the orders.",
       "courierOf": "Courier: {{name}}"
-    }
+    },
+    "count_one": "{{count}} courier",
+    "count_other": "{{count}} couriers",
+    "active": "Active",
+    "methodRates_one": "{{count}} method rate",
+    "methodRates_other": "{{count}} method rates",
+    "listText": "The people and companies who deliver your own-delivery orders."
   }
 }
