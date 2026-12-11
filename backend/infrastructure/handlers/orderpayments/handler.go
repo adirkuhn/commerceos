@@ -30,13 +30,18 @@ type chargeLinesUC interface {
 	Execute(ctx context.Context, in appchannels.BackfillOrderChargeLinesInput) (*appchannels.BackfillOrderChargeLinesResult, error)
 }
 
-type Handler struct {
-	backfill    backfillUC
-	chargeLines chargeLinesUC
+type missingLinesUC interface {
+	Execute(ctx context.Context, in appchannels.BackfillOrderMissingLinesInput) (*appchannels.BackfillOrderMissingLinesResult, error)
 }
 
-func NewHandler(backfill backfillUC, chargeLines chargeLinesUC) *Handler {
-	return &Handler{backfill: backfill, chargeLines: chargeLines}
+type Handler struct {
+	backfill     backfillUC
+	chargeLines  chargeLinesUC
+	missingLines missingLinesUC
+}
+
+func NewHandler(backfill backfillUC, chargeLines chargeLinesUC, missingLines missingLinesUC) *Handler {
+	return &Handler{backfill: backfill, chargeLines: chargeLines, missingLines: missingLines}
 }
 
 var _ genorderpayments.ServerInterface = (*Handler)(nil)
@@ -46,11 +51,13 @@ func Register(rg gin.IRouter, db *gorm.DB, wooFactory integrationsDomain.WooClie
 	origins := appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db))
 	clients := appchannels.NewWooConnectionClients(db, repositories.NewConnectionRepo(db), wooFactory, encryptionSecret)
 	uc := appchannels.NewBackfillWooOrderPaymentsUseCase(db, orders, origins, clients, omshandler.NewUpdateSalesOrderUseCase(db))
-	chargeLines := appchannels.NewBackfillOrderChargeLinesUseCase(db, orders, orders, repositories.NewSalesOrderLineItemRepo(db), origins, clients,
-		apptax.NewSalesLineCodes(repositories.NewVATCodeRepo(db), repositories.NewExternalTaxClassLinkRepo(db),
-			apposting.NewOrderProblems(repositories.NewPostingRepo(db), repositories.NewOutboxRepository(db), nil)),
-		repositories.NewOutboxRepository(db))
-	genorderpayments.RegisterHandlers(rg, NewHandler(uc, chargeLines))
+	lines := repositories.NewSalesOrderLineItemRepo(db)
+	outbox := repositories.NewOutboxRepository(db)
+	vatCodes := apptax.NewSalesLineCodes(repositories.NewVATCodeRepo(db), repositories.NewExternalTaxClassLinkRepo(db),
+		apposting.NewOrderProblems(repositories.NewPostingRepo(db), outbox, nil))
+	chargeLines := appchannels.NewBackfillOrderChargeLinesUseCase(db, orders, orders, lines, origins, clients, vatCodes, outbox)
+	missingLines := appchannels.NewBackfillOrderMissingLinesUseCase(db, orders, orders, lines, repositories.NewSKURepo(db), origins, clients, vatCodes, outbox)
+	genorderpayments.RegisterHandlers(rg, NewHandler(uc, chargeLines, missingLines))
 }
 
 func (h *Handler) BackfillWooOrderPayments(c *gin.Context, id string) {
@@ -101,6 +108,34 @@ func (h *Handler) BackfillOrderChargeLines(c *gin.Context) {
 	middleware.OK(c, genorderpayments.BackfillOrderChargeLinesResult{
 		Processed: result.Processed, LinesCreated: result.LinesCreated,
 		OffTotal: orEmpty(result.OffTotal), Errors: orEmpty(result.Errors), NextCursor: next,
+	})
+}
+
+func (h *Handler) BackfillOrderMissingLines(c *gin.Context) {
+	var req genorderpayments.BackfillOrderMissingLinesRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "INVALID_REQUEST", err)
+		return
+	}
+	in := appchannels.BackfillOrderMissingLinesInput{}
+	if req.Cursor != nil {
+		in.Cursor = *req.Cursor
+	}
+	result, err := h.missingLines.Execute(c.Request.Context(), in)
+	if err := mapError(c, err); err != nil {
+		return
+	}
+	var next *string
+	if result.NextCursor != "" {
+		next = &result.NextCursor
+	}
+	stillOff := make([]genorderpayments.OrderStillOffTotal, len(result.StillOff))
+	for i, o := range result.StillOff {
+		stillOff[i] = genorderpayments.OrderStillOffTotal{Number: o.Number, Reason: genorderpayments.OrderStillOffTotalReason(o.Reason), OffByMinorUnits: o.OffByMinorUnits}
+	}
+	middleware.OK(c, genorderpayments.BackfillOrderMissingLinesResult{
+		Processed: result.Processed, LinesCreated: result.LinesCreated, UnlinkedLines: result.UnlinkedLines,
+		StillOff: stillOff, Errors: orEmpty(result.Errors), NextCursor: next,
 	})
 }
 

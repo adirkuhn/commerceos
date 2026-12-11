@@ -69,10 +69,7 @@ func wooChargeTotals(charges []wooCharge) omsDomain.ChargeTotals {
 // that adds to the order.
 func wooChargeLineItems(vatCodes *apptax.OrderCodes, tenantID string, goods []omsDomain.SalesOrderLineItem, charges []wooCharge, now time.Time) (lines []omsDomain.SalesOrderLineItem, addedTax int64) {
 	lines = make([]omsDomain.SalesOrderLineItem, 0, len(charges))
-	goodsTaxed := false
-	for _, g := range goods {
-		goodsTaxed = goodsTaxed || g.TotalTaxMinorUnits != 0
-	}
+	taxed := goodsTaxed(goods)
 	for _, c := range charges {
 		sold := vat.SoldLine{Net: c.Net, Tax: c.Tax, Quantity: 1, TaxKnown: true}
 		if c.TaxClass != nil {
@@ -81,7 +78,7 @@ func wooChargeLineItems(vatCodes *apptax.OrderCodes, tenantID string, goods []om
 		line := omsDomain.SalesOrderLineItem{
 			TenantID: tenantID, Kind: c.Kind, Name: c.Name, Quantity: 1, StockStatus: omsDomain.StockStatusDecremented, CreatedAt: now,
 		}
-		if goodsTaxed && wooChargeFollowsGoods(vatCodes, c, sold.ClassCodeID) {
+		if taxed && wooChargeFollowsGoods(vatCodes, c, sold.ClassCodeID) {
 			shares, tax := goodsVATLines(vatCodes, line, goods, c.Net)
 			lines = append(lines, shares...)
 			addedTax += tax
@@ -92,6 +89,16 @@ func wooChargeLineItems(vatCodes *apptax.OrderCodes, tenantID string, goods []om
 		lines = append(lines, line)
 	}
 	return lines, addedTax
+}
+
+// goodsTaxed says whether any of the goods were charged VAT.
+func goodsTaxed(goods []omsDomain.SalesOrderLineItem) bool {
+	for _, g := range goods {
+		if g.TotalTaxMinorUnits != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // wooChargeFollowsGoods says whether a charge beside taxed goods takes

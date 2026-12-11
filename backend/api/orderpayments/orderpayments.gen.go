@@ -18,6 +18,30 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for OrderStillOffTotalReason.
+const (
+	LinesChanged OrderStillOffTotalReason = "lines_changed"
+	OrderOpen    OrderStillOffTotalReason = "order_open"
+	TotalDiffers OrderStillOffTotalReason = "total_differs"
+	Unexplained  OrderStillOffTotalReason = "unexplained"
+)
+
+// Valid indicates whether the value is a known member of the OrderStillOffTotalReason enum.
+func (e OrderStillOffTotalReason) Valid() bool {
+	switch e {
+	case LinesChanged:
+		return true
+	case OrderOpen:
+		return true
+	case TotalDiffers:
+		return true
+	case Unexplained:
+		return true
+	default:
+		return false
+	}
+}
+
 // BackfillOrderChargeLinesRequest defines model for BackfillOrderChargeLinesRequest.
 type BackfillOrderChargeLinesRequest struct {
 	// Cursor The previous call's next_cursor; omit/null to start at the first order.
@@ -46,6 +70,39 @@ type BackfillOrderChargeLinesResult struct {
 
 	// Processed Orders looked at in this batch.
 	Processed int `json:"processed"`
+}
+
+// BackfillOrderMissingLinesRequest defines model for BackfillOrderMissingLinesRequest.
+type BackfillOrderMissingLinesRequest struct {
+	// Cursor The previous call's next_cursor; omit/null to start at the first order.
+	Cursor *string `json:"cursor,omitempty"`
+}
+
+// BackfillOrderMissingLinesResponse defines model for BackfillOrderMissingLinesResponse.
+type BackfillOrderMissingLinesResponse struct {
+	Data  *BackfillOrderMissingLinesResult `json:"data,omitempty"`
+	Error interface{}                      `json:"error,omitempty"`
+}
+
+// BackfillOrderMissingLinesResult defines model for BackfillOrderMissingLinesResult.
+type BackfillOrderMissingLinesResult struct {
+	// Errors One entry per order that couldn't be read or written -- never stops the batch.
+	Errors []string `json:"errors"`
+
+	// LinesCreated Product lines added to them.
+	LinesCreated int `json:"lines_created"`
+
+	// NextCursor Pass back to continue; null once every order has been looked at.
+	NextCursor *string `json:"next_cursor"`
+
+	// Processed Orders looked at in this batch.
+	Processed int `json:"processed"`
+
+	// StillOff The orders whose lines still do not add up to their total, and why.
+	StillOff []OrderStillOffTotal `json:"still_off"`
+
+	// UnlinkedLines How many of those lines match no product of the catalog.
+	UnlinkedLines int `json:"unlinked_lines"`
 }
 
 // BackfillWooOrderPaymentsRequest defines model for BackfillWooOrderPaymentsRequest.
@@ -84,6 +141,21 @@ type ErrorResponse struct {
 	} `json:"error,omitempty"`
 }
 
+// OrderStillOffTotal defines model for OrderStillOffTotal.
+type OrderStillOffTotal struct {
+	// Number The order's number.
+	Number string `json:"number"`
+
+	// OffByMinorUnits What the order's total holds beyond its lines; negative when the lines come to more.
+	OffByMinorUnits int64 `json:"off_by_minor_units"`
+
+	// Reason order_open: still to be shipped, left alone. total_differs: WooCommerce has another total for it. lines_changed: it has a product line WooCommerce does not have. unexplained: WooCommerce's own lines do not make up the difference.
+	Reason OrderStillOffTotalReason `json:"reason"`
+}
+
+// OrderStillOffTotalReason order_open: still to be shipped, left alone. total_differs: WooCommerce has another total for it. lines_changed: it has a product line WooCommerce does not have. unexplained: WooCommerce's own lines do not make up the difference.
+type OrderStillOffTotalReason string
+
 // Error defines model for Error.
 type Error = ErrorResponse
 
@@ -93,6 +165,9 @@ type BackfillWooOrderPaymentsJSONRequestBody = BackfillWooOrderPaymentsRequest
 // BackfillOrderChargeLinesJSONRequestBody defines body for BackfillOrderChargeLines for application/json ContentType.
 type BackfillOrderChargeLinesJSONRequestBody = BackfillOrderChargeLinesRequest
 
+// BackfillOrderMissingLinesJSONRequestBody defines body for BackfillOrderMissingLines for application/json ContentType.
+type BackfillOrderMissingLinesJSONRequestBody = BackfillOrderMissingLinesRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// BackfillWooOrderPayments Fetch missing payment info for one batch of this connection's imported orders
@@ -101,6 +176,9 @@ type ServerInterface interface {
 	// BackfillOrderChargeLines Give one batch of the shop's older orders their shipping and fee lines
 	// (POST /sales-order-backfills/charge-lines)
 	BackfillOrderChargeLines(c *gin.Context)
+	// BackfillOrderMissingLines Add the product lines missing from one batch of the shop's WooCommerce orders
+	// (POST /sales-order-backfills/missing-lines)
+	BackfillOrderMissingLines(c *gin.Context)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -150,6 +228,19 @@ func (siw *ServerInterfaceWrapper) BackfillOrderChargeLines(c *gin.Context) {
 	siw.Handler.BackfillOrderChargeLines(c)
 }
 
+// BackfillOrderMissingLines operation middleware
+func (siw *ServerInterfaceWrapper) BackfillOrderMissingLines(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.BackfillOrderMissingLines(c)
+}
+
 // GinServerOptions provides options for the Gin server.
 type GinServerOptions struct {
 	BaseURL      string
@@ -178,6 +269,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	}
 
 	router.POST(options.BaseURL+"/sales-order-backfills/charge-lines", wrapper.BackfillOrderChargeLines)
+	router.POST(options.BaseURL+"/sales-order-backfills/missing-lines", wrapper.BackfillOrderMissingLines)
 	router.POST(options.BaseURL+"/integrations/connections/:id/backfill-order-payments", wrapper.BackfillWooOrderPayments)
 }
 
@@ -186,32 +278,41 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"xFjfb9uwEf5XDtyGJIBsp2n74j6lwTYUGJaiLdaHoiho8WSxpngsSdkVAv/vw5GSf8ZNs6bdmyyRx+N3",
-	"33135ztRUuPIoo1BTO+Ex+DIBkw//u49eX4oyUa0kR+lc0aXMmqyk6+BLL8LZY2N5Ke/eqzEVPxlsrU6",
-	"yV/DJFl719sX6/W6EApD6bVjY2IqMB3H7/stbPG1LBeVNubWK/Q3tfRz/Je2GN7htxZDcsl5cuijzk6X",
-	"rQ/Z633rH2oE53GpqQ1QSmPOAlj8Hr/kDa+AGh0ntjUGIkGI0keQEWKNUGkfIhB7MBaF4DVyZlBMo2+x",
-	"ELFzKKYiRK/tPPnfv6HZVyyjWBc/uEUPx9E1lIwPIvoDq61J5+IQwX2fH+sjWzvyMNkOx0DfWgS00Xfg",
-	"0GfUINYyQkmtUfYswgzBaIsKRiOwuEQPIZILCeuZjGXNKOuITbJ+AO/Gc+m97Pg32wpfSo8yojr2532t",
-	"ndN2DtIqqDCfHaCRCqEi9g0bPrA3q23EOXo2vEOPY7NvZQgwk+WC6cIJom2LryARiGyJwBfr+vvXMsAM",
-	"0YIhWqACGX+CSIWgqvoSKUpzfPy/22aGPgBVCbZ0TIBVTWG4IF831qg9/Of6A1hagVQKWsf+NuSRg2Lh",
-	"CkrmFFC1Y+gsQDr2cXFwnkoM4b4Y3Gb3NrcHbSHWOmzDfYj+uhAev7Xas7lPO7YP472LUjGQcj92n3/A",
-	"9o9Eybm3smsYiD+iK5WnJqFtcYVPJC3HF3kKabnH6i9Iywlrx1jXWC4e5lHrHuZR8Ws6VWEsa1RAHlqn",
-	"mHBPJFq/QVt61H5KWfrLnEQ4C4nLcQJtK4KylnaezT+QrEP4tsc8IjH324ST5D1g3Q4fD6hECu8NSIMh",
-	"yPl9344ZfM+bdSEYlWMAr1Wj7Yis6VIEmfZJpcmogWZhuo/seYOxJlVA1NFgAdFLG2TJBkGrApzUChjI",
-	"CyALH4luqGnQlxvZ140jz9ycYZWVvf/UfwGPo9DZEhXoyASOndOsVd2RhVWtDYJDq4aSmU43MqLnnfwm",
-	"3F9RyQ7WglxunTlczWwtZdPvGsM1BHTSy4gQGmkMNKRag3Bu9AJBOj1ZoZ7XkR3UZMMFeBnrnKwWKsZV",
-	"gbaR0trESZ/603AG0niUqgPD3QwknQuooJZWmay4CXIxFQOkt+8hpQC83gTv+u0bUYgl+pAj/Gx8mYqz",
-	"QyudFlPxfHw5fi4K4WSsE+n2vJiUZC2W+flOq/Vk4MUowTXquZB2Osq1Z59TN5xQoa/dVy8HmJNarZhG",
-	"sfbUzmuQG2Kd9xVT23kBZEc1GVXkWKAqEhQGIz96rFqrUF3ArI1QSu87sKgTxPKAi2DJp0N6QhZDBUst",
-	"cpHlkmONsqxzmdulKzMgSQIvGTytNBrF7DHdGG6YAHIutYWVjvVuJYXWRm2YwCU12OsjywCHkVM+wf1G",
-	"ienJepNi5GWDEbkifLoTmuHluLEyySapGsvVVs6ygG5HnEOx+JwXY4ivSXVPNi091J+s90W3F8G98e3q",
-	"8vIPuHN6nqMFp8mLyxenjG+8zbNhWn119YjVLy9/fjWPlW3TSN+JqfgH8xQanfJjX4x5JCDb1/TcXusA",
-	"2xw+2xHLnIfJ9iRIg6HP6I3wT8o0R42S1J3O79vHyGYW9iy5C3RpRG1S+oAMIBtqUz9vt1VgDB/4DnnL",
-	"RkRCy/fLJ5/POtDqYgryuLzkREwe6ACsp32CHqZ3AdJ2QEk4hjHiqFQM/s2Qs7j3KYkOr9qdQHhqmWFH",
-	"lotWgDmRCmPYTHNJiNhihjhNFZd/gxkGrRCi/I4q74EoF5j7tPT7LFmmNnJw2XJ2aXo8/nC33oUiLeI9",
-	"c0+rMIZbu62buSkq+o5Q2yXpEsMrkHa3oxzKELdqcosJ+U31ZGjDohfnQEnlpAXf2gz2Uyvj4ZAvfq+K",
-	"nfr35v+kYif/hjmtYlf/o9L8Uy/xUE84ucmdhb2esJ/V7++tsmMB/XIoXK03Yiom3PIsn4n15/V/AwAA",
-	"//8=",
+	"1Fnbjts4Ev2VgnYXnQBqu6dnZh+cp06wlwC728GkMXkYBA1aLFkcUywNSdkRgv73RZGULdlyXyadzO6b",
+	"L1SxWHXq1Cnqc1ZQ3ZBB4122+JxZdA0Zh+HL36wlyx8KMh6N54+iabQqhFdk5r86MvybKyqsBX/6s8Uy",
+	"W2R/mu+tzuO/bh6s/ZTsZ3d3d3km0RVWNWwsW2QYtuPf0yNs8bUo1qXS+tpKtG8qYVf4L2XQ/YS/teiC",
+	"S42lBq1X0emitS56PbZ+UyE0FjeKWgeF0PrMgcFP/jY+8AqoVn5uWq3BEzgvrAfhwVcIpbLOA7EHsyzP",
+	"eI1YaswW3raYZ75rMFtkzltlVsH/9Astf8XCZ3f5PadI4Tg6hhT+wYjeY7XVYV/sMzj2+ak+srUjD4Nt",
+	"dxzoa4OAxtsOGrQxauAr4aGgVktz5mGJoJVBCefnYHCDFpynxoVYL4UvKo6y8lgH6wfh3XkurBUdf2db",
+	"7rawKDzKY3/eV6pplFmBMBJKjHs7qIVEKIl9w5o3TGaV8bhCy4YH8Dg2+044B0tRrBkuXCDKtPgKAoDI",
+	"FAh8sC6dvxIOlogGNNEaJQj/CCDlGZXlrScv9PH2/2nrJVoHVIawhW0cbCty/QH5uL5CZeHnqxswtAUh",
+	"JbQN+1uTRU6KgUsoGFNA5cDQmYOw7dPy0Fgq0LmpHFxH93anB2XAV8rt030Y/bs8s/hbqyyb+2Vg+zDf",
+	"wyjlPSjHufv4ENr/rZxTZvX/TizjYzwbsxyY/VJqmTD3vNxiUUggC1urvEfzbVjmnSXZFr6vPSlRcrr/",
+	"h8nlWcs1z5xXWt9SWU5XyARBhSdAEhjyA26KnBUKOg8ktq26UaruA27w/D0bvi7Lm0AKE7lsjVZmjfI2",
+	"OHLs8D9pC7UwXWTXvcc1Hx8MQZOyndi3EF5oWn0hjx14NQzp7yC2D0QhGO9EV3OIvgmvlZbqEBGDW3wm",
+	"ajs+yHMw24TVLyC2E9aOY11hsX644trmMRX3RSRZoi8qDDzZNpIR+Ew8+RV4LUXtUayWDnMywpGAmpgn",
+	"UKYkKCphVtH8A9Xbp2+/zRMKczz/nATvAeoGeDyAEkmcTEiNzonV1H/HCJ7C9ASFHm1ugvq8h+mZK8Ka",
+	"QVTHunbZ3dbKkL1tjfITKP5QJZE0UqRQkZYMi46MBOVdZOZXYHAlvNogbCs04blI2QXV2Cte9qUkWwsf",
+	"c/zXHybryqJIg+3Yo+DILTVoFql3eeJScjxgoMxBY+lBaDI4i97eSlWWaN0CPhC9obpGW2DAtTDkK0xt",
+	"Lowhys8gdYSIxwUoH9fu2g3/PzIlCV1on5XY4Axag58aLXi2Gm155oC2JkUkNdxarDF03AohuommCCFC",
+	"09aM9v15OUzD8+ybV3Q1NK/d1gP0D5A3rKMEn12oJxFxXENshiv2ODVXslbmnIzuArswJYfRiLTsKdAt",
+	"xlX/okZfkczBK68xB2+FcaJgg6BkDo1QErjIXwKZUdCTlFF1Q5Z5c4llHKfSX+kfsHjuOlMg45TJ1XeN",
+	"4j7aHVnYVkojNGhkP6eG3bXwaPlJNz3CkuktObHZO3K4msulEHV6KmqqZiRX97PI8JzpGAHV1PoZXIHD",
+	"RljhEVwttIaaZKsRXmi1RhCNmm9RrSrPjyky7iVYEVHOk2bJyZCgjKewNlScDTdJ7gyEZtnegRZ2hRAa",
+	"t0MJlTBSJxbhPGWLrPfv+j0EqoLXu4xfvXub5dkGrYuw+G52EeimQSMalS2y72cXs++zPGuErwLnjLyY",
+	"F2QMFvHzZyXv5j2YzkOczxOAwpMNRTE1BuIb7hAuKdnLH/v8hPa7Zez5ylK7qrioExpfJE2ozCoHMufM",
+	"cPmeVDgUGj1/tFi2RqJ8CcvWQyGs7cCgCiEWBwAGQzZsklCc95Is5DmP/Z9BgqKoom4b5p4xEnocL+k9",
+	"LRUy+XKZzeANA0CshDKwVb4aSkNojVeaUc/smxo+9zVOI7eREO63MlucFFAhR1bU6JluFr98zhSHl/PG",
+	"rVbUgbNlNuSVqAj2l5GHHPQxLkbnX5Psnu1e8yHBfTdmv9TVRxetlxcX38Cd0zevtOYy+eHih1PGd97G",
+	"W9yw+vLyCat/vHj8ah4m27oWtssW2d8Zp1DHO4Mxg3PXJJNEahzFFDf8vobPBgwb6zDYnjuh0aWK3nWL",
+	"eRFuPM93E+F0fV8/hW9jN4gUu8YmyJk6lA9wW6+pDTdvZt86ZnDDZ4iP7EjEtXy+uPOLZQdKvlyAOO5J",
+	"sRCDB8rFa5BYoIflzT2gg6hAenl11GN6/5YYNFSSU0w6vGqozH6+uhkqshWRdDPY3bsGImKLMcThQuHi",
+	"L7BEpySCF59QxmfAi3XqRuH7WbBMbZiz2XJ0aTEhC50XncvDIn5mZWnrZnBt9s02SpU8jTjKbEgVLByF",
+	"GY5IfRuKussNjtC3XQ6tWydydhRYThiwrYnBfm5mPLyOz74ui516z/IHsdjJFyanWezydzLNP3h6OOAT",
+	"Lm5qWD4PhGS6oZoWZfdRTGKxhzjm5jFqDMJEHpHUapkkPTvO8qrXdz2fEK0dl92OUib0bGKWe94hCIuP",
+	"fXOQB/pxUV1Mk1AwLqR0g2lNedCiWDv2+7DEY+HGMnY5GALnqVhDTZte1fZVHTzliHhqiwrlDK76Kp8c",
+	"3FIjCQxgCDSZFdoYTnRj4uRo7sa8sKlWzgddC7v7uhm8PWCFxSHP8Lnbhs2xn/ub26/BHsMb929BH1Ov",
+	"U/5I/ph8L/L8BHIlQ7EczFa9dAnwP0Uvx+UY/XNoN70Abq3OFtmcR6fNd9ndx7v/BgAA//8=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

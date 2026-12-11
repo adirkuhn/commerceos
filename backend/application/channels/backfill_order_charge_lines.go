@@ -106,7 +106,7 @@ func (uc *BackfillOrderChargeLinesUseCase) Execute(ctx context.Context, in Backf
 		result.Processed++
 		var woo *integrationsDomain.WooOrder
 		if u.refetch() {
-			if woo, err = uc.fetch(ctx, clients, *u.origin); err != nil {
+			if woo, err = refetchWooOrder(ctx, uc.clients, clients, *u.origin); err != nil {
 				result.Errors = append(result.Errors, fmt.Sprintf("order %s: %v", u.order.Number, err))
 				continue
 			}
@@ -152,11 +152,13 @@ func (uc *BackfillOrderChargeLinesUseCase) read(ctx context.Context, cursor stri
 	return out, err
 }
 
-func (uc *BackfillOrderChargeLinesUseCase) fetch(ctx context.Context, clients map[string]integrationsDomain.WooClient, origin integrationsDomain.SalesOrderOrigin) (*integrationsDomain.WooOrder, error) {
+// refetchWooOrder reads an order again from the shop it came from;
+// clients keeps each connection's client for the rest of the batch.
+func refetchWooOrder(ctx context.Context, resolver wooClientResolver, clients map[string]integrationsDomain.WooClient, origin integrationsDomain.SalesOrderOrigin) (*integrationsDomain.WooOrder, error) {
 	client, ok := clients[*origin.ConnectionID]
 	if !ok {
 		var err error
-		if client, err = uc.clients.ClientFor(ctx, *origin.ConnectionID); err != nil {
+		if client, err = resolver.ClientFor(ctx, *origin.ConnectionID); err != nil {
 			return nil, err
 		}
 		clients[*origin.ConnectionID] = client
@@ -272,12 +274,17 @@ func legacyChargeLineItems(vatCodes *apptax.OrderCodes, order omsDomain.SalesOrd
 // linesOffTotal says whether an order's lines with their VAT add up to
 // more than cent rounding off its total.
 func linesOffTotal(order omsDomain.SalesOrder, goods, charges []omsDomain.SalesOrderLineItem) bool {
-	sum := int64(0)
-	for _, ls := range [][]omsDomain.SalesOrderLineItem{goods, charges} {
+	d := lineGap(order, goods, charges)
+	return d > backfillTolerance || d < -backfillTolerance
+}
+
+// lineGap is what an order's total holds beyond its lines with their VAT.
+func lineGap(order omsDomain.SalesOrder, lines ...[]omsDomain.SalesOrderLineItem) int64 {
+	gap := order.TotalMinorUnits
+	for _, ls := range lines {
 		for _, l := range ls {
-			sum += l.TotalInclTax()
+			gap -= l.TotalInclTax()
 		}
 	}
-	d := sum - order.TotalMinorUnits
-	return d > backfillTolerance || d < -backfillTolerance
+	return gap
 }

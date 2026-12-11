@@ -6,8 +6,9 @@ info:
     Admin-only backfills of older orders: payment info (method, title,
     transaction id, paid date) on WooCommerce orders imported before the
     order import re-synced it -- typically orders imported while pending
-    and paid later -- and shipping and fee lines on orders saved before
-    shipping and fees became lines. A separate
+    and paid later -- shipping and fee lines on orders saved before
+    shipping and fees became lines, and product lines the first WooCommerce
+    import left out. A separate
     small module (like api/weightportions) rather than folded into
     api/integrations' already large composed handler.
 servers:
@@ -41,6 +42,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BackfillOrderChargeLinesResponse'
+        '422':
+          $ref: '#/components/responses/Error'
+
+  /sales-order-backfills/missing-lines:
+    post:
+      operationId: backfillOrderMissingLines
+      summary: Add the product lines missing from one batch of the shop's WooCommerce orders
+      description: >-
+        The first WooCommerce import left out items it could not match to a
+        product. This looks at up to 25 WooCommerce orders (by id) whose
+        lines and their VAT are more than 2 cents off the order's total,
+        reads each again from WooCommerce and adds the lines it lacks. The
+        order's total never changes, no stock moves, and invoices are not
+        touched. An order still to be shipped, or one that no longer
+        matches WooCommerce, is left alone and listed in still_off. It can
+        run again: an order that adds up is not looked at. Call again with
+        next_cursor until it comes back null.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BackfillOrderMissingLinesRequest'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackfillOrderMissingLinesResponse'
         '422':
           $ref: '#/components/responses/Error'
 
@@ -146,6 +177,58 @@ components:
       type: object
       properties:
         data: { $ref: '#/components/schemas/BackfillOrderChargeLinesResult' }
+        error: { nullable: true }
+
+    BackfillOrderMissingLinesRequest:
+      type: object
+      properties:
+        cursor:
+          type: string
+          nullable: true
+          description: The previous call's next_cursor; omit/null to start at the first order.
+
+    OrderStillOffTotal:
+      type: object
+      required: [number, reason, off_by_minor_units]
+      properties:
+        number: { type: string, description: The order's number. }
+        reason:
+          type: string
+          enum: [order_open, total_differs, lines_changed, unexplained]
+          description: >-
+            order_open: still to be shipped, left alone. total_differs:
+            WooCommerce has another total for it. lines_changed: it has a
+            product line WooCommerce does not have. unexplained:
+            WooCommerce's own lines do not make up the difference.
+        off_by_minor_units:
+          type: integer
+          format: int64
+          description: What the order's total holds beyond its lines; negative when the lines come to more.
+
+    BackfillOrderMissingLinesResult:
+      type: object
+      required: [processed, lines_created, unlinked_lines, still_off, errors, next_cursor]
+      properties:
+        processed: { type: integer, description: Orders looked at in this batch. }
+        lines_created: { type: integer, description: Product lines added to them. }
+        unlinked_lines: { type: integer, description: How many of those lines match no product of the catalog. }
+        still_off:
+          type: array
+          description: The orders whose lines still do not add up to their total, and why.
+          items: { $ref: '#/components/schemas/OrderStillOffTotal' }
+        errors:
+          type: array
+          description: One entry per order that couldn't be read or written -- never stops the batch.
+          items: { type: string }
+        next_cursor:
+          type: string
+          nullable: true
+          description: Pass back to continue; null once every order has been looked at.
+
+    BackfillOrderMissingLinesResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/BackfillOrderMissingLinesResult' }
         error: { nullable: true }
 
     BackfillWooOrderPaymentsResponse:

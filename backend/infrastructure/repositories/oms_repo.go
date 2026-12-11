@@ -428,6 +428,49 @@ func salesOrderLayoutError(op string, err error) error {
 	return fmt.Errorf("salesOrderRepo.%s: %w", op, err)
 }
 
+// offTotalSQL: a Woo order that can be read again whose lines with their
+// VAT are more than ? off its total.
+const offTotalSQL = `EXISTS (SELECT 1 FROM sales_order_origins soo WHERE soo.sales_order_id = sales_orders.id
+		AND soo.origin = 'woocommerce' AND soo.connection_id IS NOT NULL AND soo.external_order_id <> '')
+	AND abs(sales_orders.total_minor_units
+		- (SELECT coalesce(sum(CASE WHEN l.total_includes_tax THEN l.total_minor_units ELSE l.total_minor_units + l.total_tax_minor_units END), 0)
+			FROM sales_order_line_items l WHERE l.sales_order_id = sales_orders.id)) > ?`
+
+func (r *SalesOrderRepo) ListOffTotal(ctx context.Context, afterID string, tolerance int64, limit int) ([]omsDomain.SalesOrder, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	q := ownTenant(ctx, tx.Model(&salesOrderModel{})).Where(offTotalSQL, tolerance)
+	if afterID != "" {
+		q = q.Where("sales_orders.id > ?", afterID)
+	}
+	var rows []salesOrderModel
+	if err := q.Order("sales_orders.id").Limit(limit).Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("salesOrderRepo.ListOffTotal: %w", err)
+	}
+	out := make([]omsDomain.SalesOrder, len(rows))
+	for i, row := range rows {
+		out[i] = *toSalesOrderDomain(row)
+	}
+	return out, nil
+}
+
+func (r *SalesOrderRepo) Lock(ctx context.Context, id string) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	var locked string
+	if err := tx.Raw("SELECT id FROM sales_orders WHERE id = ? FOR UPDATE", id).Scan(&locked).Error; err != nil {
+		return fmt.Errorf("salesOrderRepo.Lock: %w", err)
+	}
+	if locked == "" {
+		return omsDomain.ErrSalesOrderNotFound
+	}
+	return nil
+}
+
 // unlinedChargesSQL: an order with no charge line (the partial charges
 // index) that has a shipping or fee amount, or a Woo order whose total
 // holds more than its goods, VAT and shipping (fees never kept), beyond
