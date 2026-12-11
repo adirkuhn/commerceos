@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appointmentDays, groupByAppointment, NOT_SCHEDULED, onAppointmentDay } from '../queueView'
+import { appointmentDays, groupByAppointment, NOT_SCHEDULED, onAppointmentDay, queueViewSearch } from '../queueView'
 
 const order = (id: string, date?: string, slot_start = '09:00', slot_end = '22:00') => ({
   id, sales_order: { local_delivery: date ? { date, slot_start, slot_end } : null },
@@ -44,5 +44,17 @@ describe('onAppointmentDay', () => {
 
   it('keeps everything without a day', () => {
     expect(onAppointmentDay(queue, null)).toHaveLength(3)
+  })
+})
+
+describe('queueViewSearch', () => {
+  it('keeps the tab and its day, nothing else', () => {
+    expect(queueViewSearch('?queue=frozen&date=2026-12-12&order=so-1&view=so-2&pick=a')).toBe('?queue=frozen&date=2026-12-12')
+    expect(queueViewSearch('?order=so-1')).toBe('')
+  })
+
+  it('adds the params given', () => {
+    expect(queueViewSearch('?queue=frozen', { order: 'so-1' })).toBe('?queue=frozen&order=so-1')
+    expect(queueViewSearch('', { order: 'so-1' })).toBe('?order=so-1')
   })
 })

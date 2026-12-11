@@ -1,8 +1,9 @@
 import i18next from 'i18next'
 import { useCallback, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useSessionLock } from '../fulfillment/useSessionLock'
 import { useRoutedSession } from '../oms/useRoutedSession'
+import { queueViewSearch } from '../oms/queueView/queueView'
 import type { SalesOrder } from '../oms/types'
 import * as pickingApi from '../scanner/api'
 import type { PickingSessionDetail, CompletePickingResult, StockShortfall, StockShortfallResolution } from '../scanner/types'
@@ -45,6 +46,7 @@ export function usePickingSession({ token, userId, refreshQueue, onSelectionRese
   const [stockShortfalls, setStockShortfalls] = useState<StockShortfall[] | null>(null)
 
   const navigate = useNavigate()
+  const location = useLocation()
 
   const loadSession = useCallback(async (sessionId: string) => {
     if (!token) return
@@ -128,10 +130,10 @@ export function usePickingSession({ token, userId, refreshQueue, onSelectionRese
   // done (see CompletePickingUseCase), packing (box + label) happens there
   // now, whether that's the same person continuing immediately or a
   // different person picking it up later from the packing screen's own
-  // order list.
+  // order list. The queue's tab and day go along.
   function continueToPacking() {
     if (!activeOrder) return
-    navigate(`/packing?order=${activeOrder.id}`)
+    navigate(`/packing${queueViewSearch(location.search, { order: activeOrder.id })}`)
   }
 
   async function handlePause() {

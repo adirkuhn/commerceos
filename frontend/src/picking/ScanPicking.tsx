@@ -1,10 +1,13 @@
 import { ScanBarcode } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useMemberNames } from '../team/hooks/useMemberNames'
 import { canTakeOverLocks } from '../packing/lockDisplay'
 import { useAuth } from '../auth/AuthContext'
 import { usePickingQueue } from '../oms/hooks/usePackingQueue'
 import { useQueueView } from '../oms/queueView/useQueueView'
+import { queueViewSearch } from '../oms/queueView/queueView'
+import { PICKING_PATH } from './pickingDisplay'
 import { ReadOnlyOrderItems } from './ReadOnlyOrderItems'
 import { useQueryString } from '../routing/useQueryState'
 import type { QueueEntry } from '../oms/types'
@@ -35,6 +38,8 @@ export function ScanPicking() {
   // The picking queue: orders still to pick, with who is working each and
   // whether packing has it -- those open as a read-only item list
   // (?view=<orderId>, so refresh/Back work) instead of a picking session.
+  const navigate = useNavigate()
+  const location = useLocation()
   const queueView = useQueueView()
   const queue = usePickingQueue(token ?? '', queueView.view)
   const [viewId, openView] = useQueryString('view', { history: 'push' })
@@ -49,8 +54,13 @@ export function ScanPicking() {
   function selectEntry({ sales_order: order, in_packing }: QueueEntry) {
     if (in_packing) {
       // An order packing has: show its items read-only, no picking session.
-      if (activeOrder) ps.backToOrders()
-      openView(order.id)
+      // From inside a session that URL is replaced, so Back goes to the list.
+      if (ps.urlSessionId) navigate(`${PICKING_PATH}${queueViewSearch(location.search, { view: order.id })}`, { replace: true })
+      else {
+        // An order whose session failed to start: just clear it.
+        if (activeOrder) ps.backToOrders()
+        openView(order.id)
+      }
       return
     }
     if (viewId) openView(null)

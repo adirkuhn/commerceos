@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import * as omsApi from './api'
 import { idFromPath } from '../routes'
 import { useStackNavigation } from '../routing/useStackNavigation'
+import { queueViewSearch } from './queueView/queueView'
 import type { SalesOrder } from './types'
 import { apiErrorText } from '../api/apiErrorText'
 
@@ -39,13 +40,15 @@ export interface RoutedSession {
 // `${basePath}/:sessionId` (click, refresh, Back/Forward) loads it
 // read-only -- get session, then its order -- never startOrResume, which
 // would fail or open a new session once the order moved on. Leaving the
-// URL clears the panel.
+// URL clears the panel. The queue's tab and day stay in the URL throughout,
+// so the list beside the session doesn't change under it.
 export function useRoutedSession<D extends SessionDetailShape>(opts: RoutedSessionOptions<D>): RoutedSession {
   const { basePath, token } = opts
   const navigate = useNavigate()
   const location = useLocation()
   const { open, exitTo } = useStackNavigation()
   const urlSessionId = idFromPath(location.pathname, basePath)
+  const listSearch = queueViewSearch(location.search)
 
   // Latest callbacks/order, read by the effect without re-running it --
   // it is keyed on the URL alone.
@@ -76,7 +79,7 @@ export function useRoutedSession<D extends SessionDetailShape>(opts: RoutedSessi
     return () => { current = false }
   }, [urlSessionId, token])
 
-  const sessionPath = useCallback((id: string) => `${basePath}/${encodeURIComponent(id)}`, [basePath])
+  const sessionPath = useCallback((id: string) => `${basePath}/${encodeURIComponent(id)}${listSearch}`, [basePath, listSearch])
 
   const showSession = useCallback((sessionId: string) => {
     if (sessionId === urlSessionId) return true
@@ -93,9 +96,9 @@ export function useRoutedSession<D extends SessionDetailShape>(opts: RoutedSessi
   const backToList = useCallback(() => {
     // With no session in the URL (a start that failed) there is nothing to
     // navigate away from -- just clear.
-    if (urlSessionId) exitTo(basePath)
+    if (urlSessionId) exitTo(basePath + listSearch)
     else latest.current.onCleared()
-  }, [urlSessionId, exitTo, basePath])
+  }, [urlSessionId, exitTo, basePath, listSearch])
 
   return { urlSessionId, showSession, backToList }
 }
