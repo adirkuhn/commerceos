@@ -340,6 +340,20 @@ type MissingPaymentInfoLister interface {
 	ListMissingPaymentInfo(ctx context.Context, connectionID string, after *MissingPaymentInfoCursor, limit int) ([]SalesOrder, error)
 }
 
+// OffTotalOrders finds and locks the WooCommerce orders whose lines, with
+// their VAT, do not add up to the order's total (the first import dropped
+// lines it could not match). Kept apart from SalesOrderRepository so only
+// the missing-line backfill depends on it.
+type OffTotalOrders interface {
+	// ListOffTotal lists the orders more than tolerance minor units off,
+	// by id after afterID ("" from the start), at most limit. An order
+	// whose connection is gone cannot be read again and is left out.
+	ListOffTotal(ctx context.Context, afterID string, tolerance int64, limit int) ([]SalesOrder, error)
+	// Lock holds an order for the caller's transaction, so two runs never
+	// add the same lines.
+	Lock(ctx context.Context, id string) error
+}
+
 // UnlinedChargesLister finds orders whose shipping or fees were never
 // lined (see oms.LegacyChargesOf): no charge line yet, and a shipping or
 // fee column that is not zero, or (a WooCommerce order) a total holding

@@ -11,6 +11,8 @@ var (
 		"Staff edited a manual sales order: its lines were replaced and its addresses, note and totals set (changes: number, warehouse_id, customer_id, shipping_total_minor_units, fee_total_minor_units, tax_total_minor_units, total_minor_units). Sold stock is put back and taken again; inventory raises its own events. data: line_count.")
 	SalesOrderChargesLined = defineAction("oms.sales_order.charges_lined",
 		"An older sales order's shipping and fees, kept only as amounts on it, became its lines (the charge-line backfill) (changes: tax_total_minor_units when shipping charged at 0% took the goods' VAT out of its amount, shipping_total_minor_units, fee_label, fee_total_minor_units when a WooCommerce order was read again). data: line_count, refetched.")
+	SalesOrderMissingLinesAdded = defineAction("oms.sales_order.missing_lines_added",
+		"Product lines the first WooCommerce import left out were added to an older sales order (the missing-line backfill); its total and stock stay as they were (changes: tax_total_minor_units when shipping charged at 0% now takes the goods' VAT out of its amount). data: line_count, unlinked_line_count.")
 	SalesOrderDeleted = defineAction("oms.sales_order.deleted",
 		"A sales order was deleted with its lines (sold stock is put back; inventory raises its own events). data: source, number, status, stock_restored.")
 	SalesOrderLineItemAdded = defineAction("oms.sales_order_line_item.added",

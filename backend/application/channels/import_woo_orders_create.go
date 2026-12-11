@@ -12,6 +12,7 @@ import (
 	"gorm.io/gorm"
 
 	invapp "github.com/adirkuhn/commerceos/application/inventory"
+	apptax "github.com/adirkuhn/commerceos/application/tax"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	invDomain "github.com/adirkuhn/commerceos/domain/inventory"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
@@ -93,24 +94,14 @@ func (uc *ImportWooOrdersUseCase) createOne(ctx context.Context, in ImportWooOrd
 				skippedLines++
 				continue
 			}
-			sku, err := uc.resolveLineItemSKU(ctx, li.SKU, li.Name)
+			sku, err := resolveWooLineSKU(ctx, uc.skuRepo, li.SKU, li.Name)
 			if err != nil {
 				return err
 			}
-			var skuID, productCodeID *string
-			if sku != nil {
-				skuID = &sku.ID
-				productCodeID = sku.VATCodeID
-			} else {
+			lineItem := wooGoodsLine(vatCodes, li, sku)
+			if sku == nil {
 				unlinkedLines++
 			}
-			price, _ := ParseWooPriceToMinorUnits(li.Price)
-			subtotal, _ := ParseWooPriceToMinorUnits(li.Subtotal)
-			subtotalTax, _ := ParseWooPriceToMinorUnits(li.SubtotalTax)
-			total, _ := ParseWooPriceToMinorUnits(li.Total)
-			totalTax, _ := ParseWooPriceToMinorUnits(li.TotalTax)
-			vatCodeID := vatCodes.Pick(vat.SoldLine{Net: total, Tax: totalTax, Quantity: li.Quantity, TaxKnown: true,
-				ClassCodeID: vatCodes.Class(wooTaxClassSlugs(li.TaxClass)...), ProductCodeID: productCodeID})
 			// A line that owes a decrement (stockReducing) but has no
 			// sku_id yet to decrement against starts life Pending -- it
 			// can't be attempted at all until LinkLineItemSKUUseCase gives
@@ -119,17 +110,10 @@ func (uc *ImportWooOrdersUseCase) createOne(ctx context.Context, in ImportWooOrd
 			// decrement is currently owed" default -- a matched-SKU line
 			// only moves to Pending below if its actual decrement attempt
 			// hits ErrInsufficientStock.
-			stockStatus := omsDomain.StockStatusDecremented
-			if stockReducing && skuID == nil {
-				stockStatus = omsDomain.StockStatusPending
+			if stockReducing && sku == nil {
+				lineItem.StockStatus = omsDomain.StockStatusPending
 			}
-			lineItem := omsDomain.SalesOrderLineItem{
-				TenantID: tenant.IDFromContext(ctx), SalesOrderID: order.ID, SKUID: skuID,
-				Name: li.Name, SKUCode: li.SKU, Quantity: li.Quantity, StockStatus: stockStatus,
-				PriceMinorUnits: price, SubtotalMinorUnits: subtotal, SubtotalTaxMinorUnits: subtotalTax,
-				TotalMinorUnits: total, TotalTaxMinorUnits: totalTax, VATCodeID: vatCodeID, CreatedAt: now,
-				SoldExpiryDate: wooLineItemSoldExpiryDate(li.MetaData),
-			}
+			lineItem.TenantID, lineItem.SalesOrderID, lineItem.CreatedAt = order.TenantID, order.ID, now
 			if err := uc.lineItemRepo.Create(ctx, &lineItem); err != nil {
 				return err
 			}
@@ -232,7 +216,36 @@ func (uc *ImportWooOrdersUseCase) createOne(ctx context.Context, in ImportWooOrd
 	}
 }
 
-// resolveLineItemSKU matches one Woo order line item to a catalog SKU.
+// wooGoodsLine is a Woo order line item as an order line, coded by what
+// Woo charged on it, linked to sku (nil: not matched to one). It owes no
+// stock; its tenant, order and time are the caller's to set.
+func wooGoodsLine(vatCodes *apptax.OrderCodes, li integrationsDomain.WooOrderLineItem, sku *pmsDomain.SKU) omsDomain.SalesOrderLineItem {
+	var skuID, productCodeID *string
+	if sku != nil {
+		skuID, productCodeID = &sku.ID, sku.VATCodeID
+	}
+	price, _ := ParseWooPriceToMinorUnits(li.Price)
+	subtotal, _ := ParseWooPriceToMinorUnits(li.Subtotal)
+	subtotalTax, _ := ParseWooPriceToMinorUnits(li.SubtotalTax)
+	total, _ := ParseWooPriceToMinorUnits(li.Total)
+	totalTax, _ := ParseWooPriceToMinorUnits(li.TotalTax)
+	return omsDomain.SalesOrderLineItem{
+		SKUID: skuID, Name: li.Name, SKUCode: li.SKU, Quantity: li.Quantity, StockStatus: omsDomain.StockStatusDecremented,
+		PriceMinorUnits: price, SubtotalMinorUnits: subtotal, SubtotalTaxMinorUnits: subtotalTax,
+		TotalMinorUnits: total, TotalTaxMinorUnits: totalTax,
+		VATCodeID: vatCodes.Pick(vat.SoldLine{Net: total, Tax: totalTax, Quantity: li.Quantity, TaxKnown: true,
+			ClassCodeID: vatCodes.Class(wooTaxClassSlugs(li.TaxClass)...), ProductCodeID: productCodeID}),
+		SoldExpiryDate: wooLineItemSoldExpiryDate(li.MetaData),
+	}
+}
+
+// wooLineSKUs finds the catalog SKU of a Woo order line.
+type wooLineSKUs interface {
+	FindByCode(ctx context.Context, code string) (*pmsDomain.SKU, error)
+	FindByExactProductName(ctx context.Context, name string) (*pmsDomain.SKU, error)
+}
+
+// resolveWooLineSKU matches one Woo order line item to a catalog SKU.
 // wooSKU (Woo's own line_items[].sku string) is tried first via an exact
 // code match -- the normal, reliable path. When that's blank or doesn't
 // match anything, falls back to lineItemName (Woo's line_items[].name)
@@ -242,9 +255,9 @@ func (uc *ImportWooOrdersUseCase) createOne(ctx context.Context, in ImportWooOrd
 // so a line reaching here isn't necessarily for an unknown product. Returns
 // nil, nil (not an error) when neither resolves -- same "unlinked, needs
 // review" outcome as before this fallback existed, never a guess.
-func (uc *ImportWooOrdersUseCase) resolveLineItemSKU(ctx context.Context, wooSKU, lineItemName string) (*pmsDomain.SKU, error) {
+func resolveWooLineSKU(ctx context.Context, skus wooLineSKUs, wooSKU, lineItemName string) (*pmsDomain.SKU, error) {
 	if wooSKU != "" {
-		sku, err := uc.skuRepo.FindByCode(ctx, wooSKU)
+		sku, err := skus.FindByCode(ctx, wooSKU)
 		if err == nil {
 			return sku, nil
 		}
@@ -255,7 +268,7 @@ func (uc *ImportWooOrdersUseCase) resolveLineItemSKU(ctx context.Context, wooSKU
 	if lineItemName == "" {
 		return nil, nil
 	}
-	sku, err := uc.skuRepo.FindByExactProductName(ctx, lineItemName)
+	sku, err := skus.FindByExactProductName(ctx, lineItemName)
 	if err != nil {
 		if errors.Is(err, pmsDomain.ErrSKUNotFound) {
 			return nil, nil
