@@ -19,13 +19,13 @@ import { useBolShipmentConfirmations } from './hooks/useBolShipmentConfirmations
 import type { SalesOrderStatus } from './types'
 import { PickingListPrintView } from '../pages/print/PickingListPrintView'
 import * as shippingApi from '../shipping/api'
-import { AddressConfirmModal } from '../shipping/AddressConfirmModal'
+import { LabelAddressStep } from '../shipping/LabelAddressStep'
+import { printOwnDeliveryLabel } from '../shipping/printOwnDeliveryLabel'
 import { LabelPreviewModal } from '../shipping/LabelPreviewModal'
 import { ExistingShipmentConfirmModal } from '../shipping/ExistingShipmentConfirmModal'
 import { loadShipmentLabelIntoTab, openShipmentLabel } from '../shipping/openLabel'
 import { LabelOpenedNotice } from '../shipping/LabelOpenedNotice'
 import { useLabelConnection } from '../shipping/useLabelConnection'
-import { LabelConnectionPicker } from '../shipping/ShippingProviderPicker'
 import { providerLabel } from '../webhooks/providerLabel'
 import type { RecipientAddress, Shipment } from '../shipping/types'
 import { useConfirm } from '../components/common/useConfirm'
@@ -45,7 +45,6 @@ import { apiErrorText } from '../api/apiErrorText'
 import { channelLabel } from '../dashboard/widgets'
 import { FulfilmentLegs } from './FulfilmentLegs'
 import { LocalDeliveryCard } from '../deliveries/LocalDeliveryCard'
-import { useOwnDelivery } from '../deliveries/useOwnDelivery'
 
 // ── Sales Order Detail Page ──────────────────────────────────────────────────
 
@@ -59,7 +58,6 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
   const { confirm, confirmDialog } = useConfirm()
   const { token } = useAuth()
   const { detail, loading, error, update, remove, markPaid } = useSalesOrderDetail(token ?? '', salesOrderId)
-  const ownDelivery = useOwnDelivery(token ?? '', detail?.sales_order)
   // Bumped when the confirmation is sent, so its sends load again.
   const [sendsVersion, setSendsVersion] = useState(0)
   const { activities, refresh: refreshActivities } = useSalesOrderActivities(token ?? '', salesOrderId)
@@ -102,8 +100,8 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
   // ExportMyParcelOrderUseCase) gets the order exported first -- confirmed
   // address in hand from the same modal -- before the actual shipment.
   const shipping = useLabelConnection(token ?? '', detail?.sales_order)
-  const { connection: shippingConnection, labelSize, setLabelSize, autoPrintEnabled } = shipping
-  const { hasCarrierChoice, packageTypeIds } = shipping.capabilities
+  const { connection: shippingConnection, ownDelivery, labelSize, setLabelSize, autoPrintEnabled } = shipping
+  const { hasCarrierChoice } = shipping.capabilities
   // Label creation is a 3-step flow: 'address' (AddressConfirmModal, no API
   // call) -> 'preview' (LabelPreviewModal, still no API call) -> Print
   // label actually creates the shipment (see handlePrintLabel). Same shape
@@ -129,7 +127,8 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
   useEffect(() => { loadShipments() }, [loadShipments])
   // See Picking.tsx's identical handleCreateLabelClick doc.
   async function handleCreateLabelClick() {
-    if (!token || !detail || !shippingConnection) return
+    if (!token || !detail || !shipping.canCreateLabel) return
+    if (ownDelivery) return handlePrintOwnLabel()
     const shipments = await shippingApi.listShipmentsForOrder(token, detail.sales_order.id)
     // A cancelled shipment (wrong carrier, "Delete & create new") no longer
     // blocks creating a fresh one -- same rule CreateShipmentUseCase's own
@@ -182,6 +181,14 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
     } catch (err) {
       setActionError(apiErrorText(err) ?? t('detail.failedLoadLabel'))
     }
+    refreshActivities()
+    loadShipments()
+  }
+
+  async function handlePrintOwnLabel() {
+    if (!token || !detail) return
+    setLabelStep(null)
+    await printOwnDeliveryLabel(token, detail.sales_order.id, labelSize, { onCreated: setCreatedShipmentId, onOpened: setLabelTab, onError: setActionError })
     refreshActivities()
     loadShipments()
   }
@@ -266,7 +273,7 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
             <OrderDocumentMenus token={token ?? ''} order={detail.sales_order} onPickingList={() => setPrintMode('picking-list')}
               onCancel={['cancelled', 'completed', 'refunded'].includes(detail.sales_order.status) ? undefined : async () => { await update({ status: 'cancelled' }) }}
               onSent={() => setSendsVersion(v => v + 1)} />
-            {shippingConnection && !createdShipmentId && !ownDelivery && (
+            {shipping.canCreateLabel && !createdShipmentId && (
               <button
                 onClick={handleCreateLabelClick}
                 title={t('detail.createLabelTitle')}
@@ -416,7 +423,9 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
       </div>
 
       {labelStep === 'address' && detail && (
-        <AddressConfirmModal
+        <LabelAddressStep
+          shipping={shipping}
+          onPrintOwn={handlePrintOwnLabel}
           token={token ?? ''}
           initialAddress={detail.sales_order.shipping}
           fallbackEmail={detail.sales_order.billing?.email}
@@ -427,10 +436,6 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
           defaultPackageType={shipping.defaultPackageType}
           onNext={({ carrier, packageType, recipient }) => { setPendingCarrier(carrier); setPendingPackageType(packageType); setPendingRecipient(recipient); setLabelStep('preview') }}
           onClose={() => setLabelStep(null)}
-          providerPicker={<LabelConnectionPicker shipping={shipping} />}
-          nextDisabled={!shipping.ready}
-          showCarrier={hasCarrierChoice}
-          packageTypeIds={packageTypeIds}
         />
       )}
       {labelStep === 'preview' && pendingRecipient && (

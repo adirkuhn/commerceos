@@ -190,6 +190,10 @@
     "via": "Verzenden via {{provider}}",
     "loadFailed": "De verzendpartijen konden niet worden geladen."
   },
+  "ownLabel": {
+    "title": "Label eigen bezorging",
+    "text": "Print je eigen A6-label met het adres hierboven. Er gaat niets naar MyParcel of een andere vervoerder."
+  },
   "defaultProvider": {
     "title": "Standaard verzendpartij",
     "body": "Vooraf gekozen wanneer bij het inpakken een label wordt gemaakt. Per label kan nog worden gewisseld.",

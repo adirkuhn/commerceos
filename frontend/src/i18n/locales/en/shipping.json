@@ -190,6 +190,10 @@
     "via": "Shipping via {{provider}}",
     "loadFailed": "Couldn’t load the shipping providers."
   },
+  "ownLabel": {
+    "title": "Own delivery label",
+    "text": "Prints your own A6 label with the address above. Nothing is sent to MyParcel or another carrier."
+  },
   "defaultProvider": {
     "title": "Default shipping provider",
     "body": "Preselected when packing creates a label. Staff can still switch per label.",

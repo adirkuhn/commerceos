@@ -3,7 +3,7 @@ import i18next from 'i18next'
 import * as api from './api'
 import * as shippingApi from '../shipping/api'
 import { useLabelConnection } from '../shipping/useLabelConnection'
-import { useOwnDelivery } from '../deliveries/useOwnDelivery'
+import { printOwnDeliveryLabel } from '../shipping/printOwnDeliveryLabel'
 import type { RecipientAddress, Shipment } from '../shipping/types'
 import { loadShipmentLabelIntoTab, openShipmentLabel } from '../shipping/openLabel'
 import { isAuthError } from '../auth/isAuthError'
@@ -29,11 +29,9 @@ export type LabelStep = 'address' | 'preview' | null
 // after (from the done screen).
 export function usePackingLabel({ token, sessionId, order, finished, reload, onAuthError, setError }: PackingLabelOptions) {
   const shipping = useLabelConnection(token, order)
-  // An order the shop delivers itself never gets a carrier label: no
-  // connection is offered for it.
-  const ownDelivery = useOwnDelivery(token, order)
-  const { labelSize } = shipping
-  const shippingConnection = ownDelivery ? null : shipping.connection
+  // An order the shop delivers itself never gets a carrier label: it goes
+  // straight to the shop's own A6 label, with no provider to pick.
+  const { labelSize, ownDelivery, canCreateLabel, connection: shippingConnection } = shipping
   const [labelStep, setLabelStep] = useState<LabelStep>(null)
   const [pendingRecipient, setPendingRecipient] = useState<RecipientAddress | null>(null)
   const [pendingCarrier, setPendingCarrier] = useState<number | null>(null)
@@ -43,7 +41,7 @@ export function usePackingLabel({ token, sessionId, order, finished, reload, onA
   const [existingShipment, setExistingShipment] = useState<Shipment | null>(null)
 
   async function createLabel() {
-    if (!shippingConnection) return
+    if (!canCreateLabel) return
     // Before packing is finished, making the label is working the order --
     // take the lock first (the heartbeat claims it when free).
     if (!finished) {
@@ -56,6 +54,7 @@ export function usePackingLabel({ token, sessionId, order, finished, reload, onA
         return
       }
     }
+    if (ownDelivery) return printOwnLabel()
     const shipments = await shippingApi.listShipmentsForOrder(token, order.id)
     const active = shipments.find(s => !s.cancelled_at)
     if (active) {
@@ -98,6 +97,11 @@ export function usePackingLabel({ token, sessionId, order, finished, reload, onA
     }
   }
 
+  async function printOwnLabel() {
+    setLabelStep(null)
+    await printOwnDeliveryLabel(token, order.id, labelSize, { onCreated: setCreatedShipmentId, onOpened: setLabelTab, onError: setError })
+  }
+
   function confirmAddress(next: { carrier: number; packageType: number; recipient: RecipientAddress }) {
     setPendingCarrier(next.carrier)
     setPendingPackageType(next.packageType)
@@ -118,10 +122,10 @@ export function usePackingLabel({ token, sessionId, order, finished, reload, onA
   }
 
   return {
-    shipping, shippingConnection, ownDelivery, createdShipmentId, autoPrintEnabled: shipping.autoPrintEnabled,
+    shipping, shippingConnection, ownDelivery, canCreateLabel, createdShipmentId, autoPrintEnabled: shipping.autoPrintEnabled,
     labelStep, setLabelStep, pendingRecipient, pendingCarrier, pendingPackageType,
     labelSize, setLabelSize: shipping.setLabelSize, labelTab, setLabelTab, existingShipment, setExistingShipment,
-    createLabel, openLabel, printLabel, confirmAddress, reprintExisting, createNewOverExisting,
+    createLabel, openLabel, printLabel, printOwnLabel, confirmAddress, reprintExisting, createNewOverExisting,
   }
 }
 

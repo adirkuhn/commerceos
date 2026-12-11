@@ -190,6 +190,10 @@
     "via": "Envio via {{provider}}",
     "loadFailed": "Não foi possível carregar os provedores de envio."
   },
+  "ownLabel": {
+    "title": "Etiqueta de entrega própria",
+    "text": "Imprime sua própria etiqueta A6 com o endereço acima. Nada é enviado ao MyParcel ou a outra transportadora."
+  },
   "defaultProvider": {
     "title": "Provedor de envio padrão",
     "body": "Pré-selecionado ao criar uma etiqueta na embalagem. A equipe ainda pode trocar por etiqueta.",

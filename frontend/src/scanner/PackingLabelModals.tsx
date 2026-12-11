@@ -1,10 +1,9 @@
 import { useTranslation } from 'react-i18next'
 import { guessCarrierFromShippingMethod } from '../shipping/carrierGuess'
-import { AddressConfirmModal } from '../shipping/AddressConfirmModal'
+import { LabelAddressStep } from '../shipping/LabelAddressStep'
 import { LabelPreviewModal } from '../shipping/LabelPreviewModal'
 import { ExistingShipmentConfirmModal } from '../shipping/ExistingShipmentConfirmModal'
 import { LabelOpenedNotice } from '../shipping/LabelOpenedNotice'
-import { LabelConnectionPicker } from '../shipping/ShippingProviderPicker'
 import { providerLabel } from '../webhooks/providerLabel'
 import type { SalesOrder } from '../oms/types'
 import type { PackingLabelFlow } from './usePackingLabel'
@@ -19,11 +18,13 @@ interface PackingLabelModalsProps {
 // "label opened" notice, or the already-has-a-shipment confirm.
 export function PackingLabelModals({ token, order, label }: PackingLabelModalsProps) {
   const { labelStep, pendingRecipient, pendingCarrier, pendingPackageType, labelTab, existingShipment, shipping } = label
-  const { hasCarrierChoice, packageTypeIds } = shipping.capabilities
+  const { hasCarrierChoice } = shipping.capabilities
   return (
     <>
       {labelStep === 'address' && (
-        <AddressConfirmModal
+        <LabelAddressStep
+          shipping={shipping}
+          onPrintOwn={label.printOwnLabel}
           token={token}
           initialAddress={order.shipping}
           fallbackEmail={order.billing?.email}
@@ -35,10 +36,6 @@ export function PackingLabelModals({ token, order, label }: PackingLabelModalsPr
           defaultPackageType={shipping.defaultPackageType}
           onNext={label.confirmAddress}
           onClose={() => label.setLabelStep(null)}
-          providerPicker={<LabelConnectionPicker shipping={shipping} />}
-          nextDisabled={!shipping.ready}
-          showCarrier={hasCarrierChoice}
-          packageTypeIds={packageTypeIds}
         />
       )}
       {labelStep === 'preview' && pendingRecipient && (
@@ -82,7 +79,7 @@ export function PackingLabelButton({ label }: { label: PackingLabelFlow }) {
     <button type="button" onClick={() => label.openLabel(createdShipmentId)} className={labelButtonClass}>
       {label.autoPrintEnabled ? t('label.retryPrint') : t('label.print')}
     </button>
-  ) : label.shippingConnection ? (
+  ) : label.canCreateLabel ? (
     <button type="button" onClick={label.createLabel} className={labelButtonClass}>
       {t('label.create')}
     </button>
