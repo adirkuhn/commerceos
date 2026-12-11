@@ -7,6 +7,7 @@ import { shippingConnectionsOf } from '../../test/shippingConnections'
 vi.mock('../api', () => ({ listShippingConnections: vi.fn(), updateShippingPreferences: vi.fn(), getShippingSettings: vi.fn() }))
 import * as shippingApi from '../api'
 import type { LabelRouting } from '../setup/useShippingSuggestion'
+import { INTERNAL_PROVIDER } from '../setup/types'
 
 let routing: LabelRouting = { state: 'off', suggestion: null, disabledProviders: new Set() }
 vi.mock('../setup/useShippingSuggestion', () => ({ useShippingSuggestion: () => routing }))
@@ -112,5 +113,62 @@ describe('useLabelConnection', () => {
     act(() => result.current.setInsure(false))
     expect(result.current.insure).toBe(false)
     expect(result.current.insureChoice).toBe(false)
+  })
+
+  describe('own delivery', () => {
+    const order = { id: 'so-1', shipping_method: 'flat_rate' }
+    const unmapped: LabelRouting = { state: 'unmapped', suggestion: { mapped: false }, disabledProviders: new Set() }
+    async function setupOrder() {
+      const hook = renderHook(() => useLabelConnection('t', order))
+      await waitFor(() => expect(shippingApi.listShippingConnections).toHaveBeenCalled())
+      await act(async () => {})
+      return hook
+    }
+
+    it('is offered next to the connections, and picking it leaves every carrier out', async () => {
+      routing = unmapped
+      const { result } = await setupOrder()
+      expect(result.current.offersOwnDelivery).toBe(true)
+      expect(result.current.viaOwnDelivery).toBe(false)
+
+      act(() => result.current.selectConnection(INTERNAL_PROVIDER))
+      expect(result.current.viaOwnDelivery).toBe(true)
+      expect(result.current.ownDelivery).toBe(false)
+      expect(result.current.connection).toBeNull()
+      expect(result.current.ready).toBe(true)
+
+      act(() => result.current.selectConnection('mp'))
+      expect(result.current.viaOwnDelivery).toBe(false)
+      expect(result.current.connection?.id).toBe('mp')
+    })
+
+    it('is not offered when turned off, nor while the Shipping module is off or loading', async () => {
+      routing = { ...unmapped, disabledProviders: new Set([INTERNAL_PROVIDER]) }
+      const { result, rerender } = await setupOrder()
+      expect(result.current.offersOwnDelivery).toBe(false)
+      routing = { ...unmapped, state: 'off' }
+      rerender()
+      expect(result.current.offersOwnDelivery).toBe(false)
+      routing = { ...unmapped, state: 'loading' }
+      rerender()
+      expect(result.current.offersOwnDelivery).toBe(false)
+    })
+
+    it('a method mapped to it never falls back to a connection', async () => {
+      routing = { state: 'mapped', suggestion: { mapped: true, provider_id: INTERNAL_PROVIDER, carrier: 'own' }, disabledProviders: new Set() }
+      const { result } = await setupOrder()
+      expect(result.current.ownDelivery).toBe(true)
+      expect(result.current.connection).toBeNull()
+      act(() => result.current.selectConnection('mp'))
+      expect(result.current.connection).toBeNull()
+    })
+
+    it('is what a shop without connections ships with', async () => {
+      routing = unmapped
+      vi.mocked(shippingApi.listShippingConnections).mockResolvedValue(shippingConnectionsOf([]))
+      const { result } = await setupOrder()
+      expect(result.current.viaOwnDelivery).toBe(true)
+      expect(result.current.canCreateLabel).toBe(true)
+    })
   })
 })

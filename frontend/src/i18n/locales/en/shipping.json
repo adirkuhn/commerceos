@@ -190,6 +190,10 @@
     "via": "Shipping via {{provider}}",
     "loadFailed": "Couldn’t load the shipping providers."
   },
+  "ownLabel": {
+    "title": "Own delivery label",
+    "text": "Prints your own A6 label with the address above. Nothing is sent to MyParcel or another carrier."
+  },
   "defaultProvider": {
     "title": "Default shipping provider",
     "body": "Preselected when packing creates a label. Staff can still switch per label.",
@@ -307,7 +311,7 @@
     "providers": {
       "text": "Turn a provider off to stop offering it in packing. Its connection and settings stay.",
       "internal": "Own delivery",
-      "internalText": "Orders you deliver yourself, with your own carriers. No carrier label.",
+      "internalText": "Orders you deliver yourself, with your own carriers. Prints your own A6 label; nothing goes to MyParcel or another carrier.",
       "settings": "Settings",
       "ships": "Ships: {{carriers}}",
       "toggle": "Use {{name}}",

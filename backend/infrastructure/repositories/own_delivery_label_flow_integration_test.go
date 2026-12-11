@@ -60,7 +60,7 @@ func TestOwnDeliveryLabel_Integration_makePrintCancel(t *testing.T) {
 	outbox := repositories.NewOutboxRepository(db)
 	conns := carriers.WithOwnDeliveryConnection(repositories.NewConnectionRepo(db), secret)
 	addresses := appshipping.NewShipmentAddressResolver(repositories.NewShippingPreferencesRepo(db), repositories.NewCompanyProfileRepo(db))
-	create := appshipping.NewCreateOwnDeliveryLabelUseCase(db, repositories.NewSalesOrderRepo(db), noOwnMethods{}, shipments, labels,
+	create := appshipping.NewCreateOwnDeliveryLabelUseCase(db, repositories.NewSalesOrderRepo(db), noOwnMethods{}, repositories.NewShippingPreferencesRepo(db), shipments, labels,
 		addresses, repositories.NewTenantSettingsRepo(db), docpdf.DeliveryLabelRenderer{}, outbox, nil)
 
 	made, err := create.Execute(ctx, orderID, "user-1")

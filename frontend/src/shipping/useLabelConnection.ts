@@ -4,6 +4,9 @@ import { useShippingConnections } from './useShippingConnections'
 import { shippingProviderCapabilities } from './shippingProviders'
 import { connectionReady } from './connectionReadiness'
 import { useShippingSuggestion } from './setup/useShippingSuggestion'
+import { INTERNAL_PROVIDER } from './setup/types'
+import { useOwnDelivery } from '../deliveries/useOwnDelivery'
+import type { LocalDelivery } from '../deliveries/types'
 
 export type LabelSize = 'A4' | 'A6'
 
@@ -12,6 +15,7 @@ export type LabelSize = 'A4' | 'A6'
 interface LabelOrder {
   id: string
   shipping_method?: string
+  local_delivery?: LocalDelivery | null
 }
 
 // Which shipping connection a label is made through, and that
@@ -19,6 +23,10 @@ interface LabelOrder {
 // method is mapped to (Shipping module), else packing's default
 // connection; staff can switch per label (selectConnection) before
 // creating it. Providers turned off in the Shipping setup are not offered.
+//
+// Own delivery (the shop's internal provider) is a provider too, without a
+// connection: an order the shop delivers itself only ever goes through it
+// (ownDelivery), any other order when staff pick it.
 // Shared by the three label flows (packing page, scanner packing, sales
 // order page).
 export function useLabelConnection(token: string, order?: LabelOrder | null) {
@@ -35,18 +43,26 @@ export function useLabelConnection(token: string, order?: LabelOrder | null) {
     setChosenId(null)
     setInsureChoice(null)
   }, [orderId])
-  const connection = connections.find(c => c.id === chosenId) ?? suggested ?? defaultConnection
+  const ownByOrder = useOwnDelivery(token, order)
+  const ownDelivery = ownByOrder || suggestedId === INTERNAL_PROVIDER
+  const routed = routing.state === 'mapped' || routing.state === 'unmapped'
+  const offersOwnDelivery = ownDelivery || (Boolean(order) && routed && !routing.disabledProviders.has(INTERNAL_PROVIDER))
+  const carrierConnection = connections.find(c => c.id === chosenId) ?? suggested ?? defaultConnection
+  const viaOwnDelivery = ownDelivery || (offersOwnDelivery && (chosenId === INTERNAL_PROVIDER || (!all.loading && !carrierConnection)))
+  const connection = viaOwnDelivery ? null : carrierConnection
   const capabilities = shippingProviderCapabilities(connection?.provider)
   // False while the connection misses setup (e.g. PostNL without a sender
   // address) -- the flow warns and won't create a label through it.
-  const ready = connectionReady(connection)
+  const ready = viaOwnDelivery || connectionReady(connection)
 
   const [labelSize, setLabelSize] = useState<LabelSize>('A4')
   const [autoPrintEnabled, setAutoPrintEnabled] = useState(false)
   const [defaultCarrier, setDefaultCarrier] = useState(1)
   const [defaultPackageType, setDefaultPackageType] = useState(1)
   const [defaultInsure, setDefaultInsure] = useState(false)
-  const connectionId = connection?.id
+  // The label size and auto-print also hold for an own label, which has no
+  // connection of its own to set them on.
+  const connectionId = carrierConnection?.id
   useEffect(() => {
     if (!token || !connectionId) return
     let cancelled = false
@@ -77,6 +93,7 @@ export function useLabelConnection(token: string, order?: LabelOrder | null) {
 
   return {
     connections, connection, capabilities, ready, selectConnection: setChosenId,
+    ownDelivery, offersOwnDelivery, viaOwnDelivery, canCreateLabel: viaOwnDelivery || Boolean(connection),
     labelSize, setLabelSize, autoPrintEnabled, defaultCarrier: startCarrier, defaultPackageType, carrierFor,
     // 'unmapped': the Shipping module is on but the order's method has no
     // mapping -- the flow says so and uses the default connection.

@@ -3,6 +3,7 @@ import { renderHook, act, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { useShippingLabel } from '../useShippingLabel'
 import type { SalesOrder } from '../../oms/types'
+import type { LabelRouting } from '../../shipping/setup/useShippingSuggestion'
 import type { RecipientAddress, Shipment } from '../../shipping/types'
 
 vi.mock('../../shipping/api', () => ({ listShippingConnections: vi.fn(), getShippingSettings: vi.fn(), listShipmentsForOrder: vi.fn(), createShipment: vi.fn(), createOwnDeliveryLabel: vi.fn() }))
@@ -14,6 +15,13 @@ import { shippingConnectionsOf } from '../../test/shippingConnections'
 import * as shippingApi from '../../shipping/api'
 import * as openLabel from '../../shipping/openLabel'
 import * as deliveriesApi from '../../deliveries/api'
+
+vi.mock('../../shipping/setup/useShippingSuggestion', () => ({
+  useShippingSuggestion: () => routing,
+}))
+let routing: LabelRouting
+const OFF: LabelRouting = { state: 'off', suggestion: null, disabledProviders: new Set() }
+const UNMAPPED: LabelRouting = { state: 'unmapped', suggestion: { mapped: false }, disabledProviders: new Set() }
 
 const order = { id: 'so-1' } as SalesOrder
 const recipient = { cc: 'NL', city: 'Amsterdam' } as RecipientAddress
@@ -27,6 +35,7 @@ async function setup(beforeCreate = vi.fn().mockResolvedValue(true), onError = v
 
 beforeEach(() => {
   vi.clearAllMocks()
+  routing = OFF
   vi.mocked(shippingApi.listShippingConnections).mockResolvedValue(shippingConnectionsOf([{ id: 'c1', provider: 'myparcel' }]))
   vi.mocked(shippingApi.getShippingSettings).mockResolvedValue({ settings: { auto_print_enabled: true, default_label_size: 'A6', default_carrier: 4, default_package_type: 2 } } as unknown as Awaited<ReturnType<typeof shippingApi.getShippingSettings>>)
   vi.mocked(shippingApi.listShipmentsForOrder).mockResolvedValue([])
@@ -175,5 +184,24 @@ describe('useShippingLabel', () => {
 
     expect(result.current.ownDelivery).toBe(true)
     expect(result.current.shippingConnection).toBeNull()
+  })
+
+  it('picking own delivery prints the own label and calls no carrier', async () => {
+    routing = UNMAPPED
+    const tab = { close: vi.fn() } as unknown as Window
+    vi.spyOn(window, 'open').mockReturnValue(tab)
+    vi.mocked(shippingApi.createOwnDeliveryLabel).mockResolvedValue({ id: 'own-sh' } as Shipment)
+    vi.mocked(openLabel.loadShipmentLabelIntoTab).mockResolvedValue(tab)
+    const { result } = await setup()
+    await act(() => result.current.createLabel())
+    expect(result.current.labelStep).toBe('address')
+
+    act(() => result.current.shipping.selectConnection('internal'))
+    await act(() => result.current.printOwnLabel())
+
+    expect(shippingApi.createOwnDeliveryLabel).toHaveBeenCalledWith('t', 'so-1')
+    expect(shippingApi.createShipment).not.toHaveBeenCalled()
+    expect(result.current.createdShipmentId).toBe('own-sh')
+    expect(result.current.labelStep).toBeNull()
   })
 })

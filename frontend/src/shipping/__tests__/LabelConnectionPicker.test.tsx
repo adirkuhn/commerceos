@@ -36,4 +36,20 @@ describe('LabelConnectionPicker', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Insure this parcel' }))
     expect(setInsure).toHaveBeenCalledWith(true)
   })
+
+  it('lists own delivery as a provider', async () => {
+    const selectConnection = vi.fn()
+    renderAt(<LabelConnectionPicker shipping={labelConnection({ offersOwnDelivery: true, selectConnection })} />, '/')
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Shipping provider' }), 'Own delivery')
+    expect(selectConnection).toHaveBeenCalledWith('internal')
+  })
+
+  it('own delivery has no insurance and no note about the default provider', () => {
+    renderAt(<LabelConnectionPicker shipping={labelConnection({ offersOwnDelivery: true, viaOwnDelivery: true, connection: null, routing: 'unmapped' })} />, '/')
+
+    expect(screen.getByRole('combobox', { name: 'Shipping provider' })).toHaveDisplayValue('Own delivery')
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
 })

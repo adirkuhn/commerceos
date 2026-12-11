@@ -54,9 +54,9 @@ func TestCreateOwnDeliveryLabel_201WithTheShipment(t *testing.T) {
 }
 
 func TestCreateOwnDeliveryLabel_errors(t *testing.T) {
-	notOwn := postOwnLabel(t, &stubOwnDeliveryLabel{err: fmt.Errorf("createOwnDeliveryLabel: %w", shippingDomain.ErrNotOwnDelivery)})
+	notOwn := postOwnLabel(t, &stubOwnDeliveryLabel{err: fmt.Errorf("createOwnDeliveryLabel: %w", shippingDomain.ErrOwnDeliveryOff)})
 	assert.Equal(t, http.StatusUnprocessableEntity, notOwn.Code)
-	assert.Contains(t, notOwn.Body.String(), "SHIPPING_NOT_OWN_DELIVERY")
+	assert.Contains(t, notOwn.Body.String(), "SHIPPING_OWN_DELIVERY_OFF")
 
 	missing := postOwnLabel(t, &stubOwnDeliveryLabel{err: omsDomain.ErrSalesOrderNotFound})
 	assert.Equal(t, http.StatusNotFound, missing.Code)

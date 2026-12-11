@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react'
 import type { SalesOrder } from '../oms/types'
 import * as shippingApi from '../shipping/api'
 import { useLabelConnection } from '../shipping/useLabelConnection'
-import { useOwnDelivery } from '../deliveries/useOwnDelivery'
+import { printOwnDeliveryLabel } from '../shipping/printOwnDeliveryLabel'
 import type { RecipientAddress, Shipment } from '../shipping/types'
 import { loadShipmentLabelIntoTab, openShipmentLabel } from '../shipping/openLabel'
 import { apiErrorText } from '../api/apiErrorText'
@@ -30,12 +30,9 @@ export interface AddressChoice {
 // picking) is what gates "ready to ship".
 export function useShippingLabel({ token, activeOrder, beforeCreate, onError }: ShippingLabelOptions) {
   const shipping = useLabelConnection(token ?? '', activeOrder)
-  // An order the shop delivers itself never gets a carrier label: no
-  // connection is offered for it; it gets the shop's own A6 label.
-  const ownDelivery = useOwnDelivery(token ?? '', activeOrder)
-  const { labelSize } = shipping
-  const shippingConnection = ownDelivery ? null : shipping.connection
-  const canCreateLabel = ownDelivery || !!shippingConnection
+  // An order the shop delivers itself never gets a carrier label: it goes
+  // straight to the shop's own A6 label, with no provider to pick.
+  const { labelSize, ownDelivery, canCreateLabel, connection: shippingConnection } = shipping
   const [labelStep, setLabelStep] = useState<LabelStep | null>(null)
   const [pendingRecipient, setPendingRecipient] = useState<RecipientAddress | null>(null)
   const [pendingCarrier, setPendingCarrier] = useState<number | null>(null)
@@ -57,7 +54,7 @@ export function useShippingLabel({ token, activeOrder, beforeCreate, onError }: 
   async function createLabel() {
     if (!token || !activeOrder || !canCreateLabel) return
     if (!await beforeCreate()) return
-    if (ownDelivery) return printOwnLabel(token, activeOrder)
+    if (ownDelivery) return printOwnLabel()
     const shipments = await shippingApi.listShipmentsForOrder(token, activeOrder.id)
     const active = shipments.find(s => !s.cancelled_at)
     if (active) {
@@ -101,24 +98,10 @@ export function useShippingLabel({ token, activeOrder, beforeCreate, onError }: 
     }
   }
 
-  // Own delivery: no address step (the label prints the order's own
-  // address and appointment); an existing label just comes back.
-  async function printOwnLabel(token: string, order: SalesOrder) {
-    const tab = window.open('', '_blank')
-    let shipment
-    try {
-      shipment = await shippingApi.createOwnDeliveryLabel(token, order.id)
-    } catch (err) {
-      tab?.close()
-      onError(apiErrorText(err) ?? i18next.t('packing:errors.ownLabel'))
-      return
-    }
-    setCreatedShipmentId(shipment.id)
-    try {
-      setLabelTab(await loadShipmentLabelIntoTab(tab, token, shipment.id, labelSize))
-    } catch (err) {
-      onError(apiErrorText(err) ?? i18next.t('packing:errors.loadLabel'))
-    }
+  async function printOwnLabel() {
+    if (!token || !activeOrder) return
+    setLabelStep(null)
+    await printOwnDeliveryLabel(token, activeOrder.id, labelSize, { onCreated: setCreatedShipmentId, onOpened: setLabelTab, onError })
   }
 
   function confirmAddress({ carrier, packageType, recipient }: AddressChoice) {
@@ -152,7 +135,7 @@ export function useShippingLabel({ token, activeOrder, beforeCreate, onError }: 
     shipping, shippingConnection, ownDelivery, canCreateLabel, autoPrintEnabled: shipping.autoPrintEnabled, createdShipmentId,
     labelStep, pendingRecipient, pendingCarrier, pendingPackageType,
     labelSize, setLabelSize: shipping.setLabelSize, labelTab, existingShipment,
-    createLabel, openLabel, printLabel, confirmAddress,
+    createLabel, openLabel, printLabel, printOwnLabel, confirmAddress,
     closeFlow: () => setLabelStep(null), backToAddress: () => setLabelStep('address'),
     dismissLabelTab: () => setLabelTab(null),
     cancelExisting: () => setExistingShipment(null), reprintExisting, createNewInsteadOfExisting,

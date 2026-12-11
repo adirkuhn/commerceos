@@ -33,6 +33,18 @@ func (f fakeAddressSource) Resolve(context.Context) (appshipping.ShipmentAddress
 	return appshipping.ShipmentAddresses{Sender: f.sender}, nil
 }
 
+type fakeOwnLabelPreferences struct {
+	disabled []string
+	err      error
+}
+
+func (f fakeOwnLabelPreferences) Get(context.Context) (*shippingDomain.ShippingPreferences, error) {
+	if f.disabled == nil {
+		return nil, f.err
+	}
+	return &shippingDomain.ShippingPreferences{DisabledProviders: f.disabled}, f.err
+}
+
 type ownLabelFixture struct {
 	order     *omsDomain.SalesOrder
 	existing  []shippingDomain.Shipment
@@ -42,6 +54,7 @@ type ownLabelFixture struct {
 	outbox    *stubOutboxRepo
 	activity  *fakeRecordActivity
 	methods   fakeOwnDeliveryMethods
+	prefs     fakeOwnLabelPreferences
 	transacts int
 }
 
@@ -71,7 +84,7 @@ func (f *ownLabelFixture) run(t *testing.T) (*shippingDomain.Shipment, error) {
 		return &settingsDomain.TenantSettings{Language: "nl"}, nil
 	}}
 	sender := &integrationsDomain.CarrierAddress{Company: "Shop BV", Street: "Kerkstraat", Number: "2", PostalCode: "1000 AA", City: "Amsterdam"}
-	uc := appshipping.NewCreateOwnDeliveryLabelUseCase(newMockGormDB(t, f.transacts), fakeOrderFinder{order: f.order}, f.methods, shipments, f.labels,
+	uc := appshipping.NewCreateOwnDeliveryLabelUseCase(newMockGormDB(t, f.transacts), fakeOrderFinder{order: f.order}, f.methods, f.prefs, shipments, f.labels,
 		fakeAddressSource{sender: sender}, settings, f.renderer, f.outbox, f.activity)
 	return uc.Execute(context.Background(), "so-1", "user-1")
 }
@@ -117,15 +130,36 @@ func TestCreateOwnDeliveryLabel_anUnbookedOwnDeliveryOrderGetsOneToo(t *testing.
 	assert.True(t, f.renderer.got.DeliveryDate.IsZero())
 }
 
-func TestCreateOwnDeliveryLabel_refusesACarrierOrder(t *testing.T) {
+func TestCreateOwnDeliveryLabel_anyOrderCanBePickedForOwnDelivery(t *testing.T) {
 	f := newOwnLabelFixture()
-	f.order.LocalDelivery, f.order.ShippingMethod = nil, "postnl"
+	f.order.LocalDelivery, f.order.ShippingMethod = nil, "flat_rate"
+	f.prefs.disabled = []string{"conn-postnl"}
+
+	got, err := f.run(t)
+
+	require.NoError(t, err)
+	assert.Equal(t, shippingDomain.CarrierOwnDelivery, got.Carrier)
+}
+
+func TestCreateOwnDeliveryLabel_notForACarrierOrderWhenTurnedOff(t *testing.T) {
+	f := newOwnLabelFixture()
+	f.order.LocalDelivery, f.order.ShippingMethod = nil, "flat_rate"
+	f.prefs.disabled = []string{string(shippingDomain.ProviderInternal)}
 
 	_, err := f.run(t)
 
-	assert.ErrorIs(t, err, shippingDomain.ErrNotOwnDelivery)
+	assert.ErrorIs(t, err, shippingDomain.ErrOwnDeliveryOff)
 	assert.Empty(t, f.created)
 	assert.Zero(t, f.renderer.n)
+}
+
+func TestCreateOwnDeliveryLabel_aBookedDeliveryGetsItsLabelEvenWhenTurnedOff(t *testing.T) {
+	f := newOwnLabelFixture()
+	f.prefs.disabled = []string{string(shippingDomain.ProviderInternal)}
+
+	_, err := f.run(t)
+
+	require.NoError(t, err)
 }
 
 func TestCreateOwnDeliveryLabel_givesBackTheActiveLabel(t *testing.T) {
@@ -161,6 +195,12 @@ func TestCreateOwnDeliveryLabel_errors(t *testing.T) {
 	f := newOwnLabelFixture()
 	f.methods.err, f.transacts = boom, 0
 	_, err := f.run(t)
+	assert.ErrorIs(t, err, boom)
+
+	f = newOwnLabelFixture()
+	f.order.LocalDelivery, f.order.ShippingMethod = nil, "flat_rate"
+	f.prefs.err = boom
+	_, err = f.run(t)
 	assert.ErrorIs(t, err, boom)
 
 	f = newOwnLabelFixture()

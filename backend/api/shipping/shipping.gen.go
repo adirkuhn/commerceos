@@ -651,7 +651,7 @@ type ServerInterface interface {
 	// UpdateShippingPreferences Choose packing's default shipping connection. null clears the choice (the oldest shipping connection is used again). Owner/admin only.
 	// (PATCH /shipping/preferences)
 	UpdateShippingPreferences(c *gin.Context)
-	// CreateOwnDeliveryLabel Make the A6 label for an order the shop delivers itself (booked delivery appointment, or an own-delivery shipping method): stored with a shipment on the built-in own-delivery connection, printed through the usual label endpoint. An order with an active own label gets that one back.
+	// CreateOwnDeliveryLabel Make the A6 label for an order the shop delivers itself (booked delivery appointment, an own-delivery shipping method, or any order staff pick own delivery for): stored with a shipment on the built-in own-delivery connection, printed through the usual label endpoint. An order with an active own label gets that one back.
 	// (POST /shipping/sales-orders/{salesOrderId}/own-delivery-label)
 	CreateOwnDeliveryLabel(c *gin.Context, salesOrderId openapi_types.UUID)
 	// ListShipmentsForOrder List every shipment created for a sales order, newest first
@@ -1366,22 +1366,22 @@ var swaggerSpec = []string{
 	"w5SDVjDdFwHckHOS05RUFesaQY8BnDJ3TdopLeF7Km2OVN8usN8oUUm2zR3SuJHwRbI5Ajcgfnevxo4Z",
 	"HQInAmWGaTO0lVOpnjy348sg/euMc+lTAupc3uBtwZX8EBPuM7cs7WXYDcF/lx0CZEoo6+2S47Ep8sIX",
 	"rO+9Ob5uWYeuabSrywWrjGFTcGynEMzjxkieSMdslczr1jBNEM245BOl+RJn2PuCiPaG3NoYwemrRhk5",
-	"wpzj3vr+eQHuZGVV+vNwzPktptVzzR5NAFjv2lRl1UM0MKJGwBmqjKe944p9utTDun6ozVgelzRXfbo2",
-	"So295t41syzbKsI20lGSvPqQjotJGx5ut2PnYh7WC+baTtGU5iDKhFzGJLndD/mr1W9PfTKtfuBi96Dj",
-	"E2L8F3N6Nas/PranazV7l0rlTJXVJHpXunUlGBcDw4VPyFo/7uaRbmJjfm9PZDMHv8XyhY3mPRjaH0mR",
-	"fEDw9nWV2te6KNTGI1d2wt+x2HYro9eFasPP1Z82SY4lG6XoSsXh3XiJH/535SR7fXTuqWKcN9HPgptE",
-	"Tu+cJkKZGKY/qWMgSmn93yQ9umreq+WuV4qSSJpiDKbaOMkXZClhRsStcRLXZcopg8ZtGYFTItIcpbSh",
-	"fi2DbK1o6z2GhAthr+LUHG3l826+xrS5oNPAy0EjeN746pzZhlYA1748V5e6rj4bJzl8DHyh7BjMheiP",
-	"cGgEqv8inKnzQSiz5eSX5hYbYfqpWX8MjLO+rdntt8hMBfMJoXkp0JdQJnlua6hDIXiCWsrzOtuW4aKG",
-	"BVLjLF+Q5WpygoO3DVL5xIT6FPwAzeSEVpVuU/hFSwdTpTs2GgQvFVR5D7WDVivRAaUhTNpeP96UlqAb",
-	"76EYPw5ptyJ/V9lSmiswpk6d7V5XrTZKGByevtQ63+krc3eF1PfUTJE1Z4/EILBPpP/GoEsf0AMMBdqB",
-	"XLKLQWT7NT5T/V+ffvCKo9bgzqxpZCB1TX9DOPTl6c0LfUyKw+nLzmCku35bA2l7Eao9WWCRTlY5oD+G",
-	"MWXErKUdMmkOMGfpwN9UNZD55rci33fMu1BFVEEWjgGMlwpNwO213UX//bIwV1IWGVHYrP/niEabL2vb",
-	"NLr/1oX3YiiI1Manjwg6Nd5yhL9fX77tLwQpCkzdZZj9tIR7y/0fUCVNe8RfCzq8OvtBb+5fVxdxDRDq",
-	"PsfpOLFmDztKd1//Eec7Gw4r5aDl1yLxtxf93lfzt8EGj6yZ+RaIy0hrfcBh1QqoRJAvbak5WE4Z3utU",
-	"h85R1a3EvbMN1mHwVZ/tY4ctHkjsK9hgfMpCNGJWJkJW6XyFvaFjk81BGM7F+AIOmzH7BaHKJ0X6/Hqn",
-	"pDH8pGD1MwGgaHLbc27rOfocea3neDw0COWx0yGlSf+cmF2YevyUTbhdcLVGr8pa3cQU6RHzCqnMxy6i",
-	"ISnocH4U3X24+78AAAD//w==",
+	"wpzj3vr+eQHuZGVV+vNwzPktptVzzR5NAFjvOjb9G+hQY98MVcZt2VZjFttsZ0UmE5vCYqzqqteEi95x",
+	"xWVdhmJdZtQmNo9Lmqs+XZuvRnJzPZtZzm71ZRsQKUlefW/Hha4Nq7cLsnMxfyQL5tpO0VTwIMpEZsYk",
+	"ud2PRqrVb8+QMq1+4GL32OQTEsYX8401i0Q+tkNsNcmXSuUsmtVce1fhdSVmFwPDhc/bWj/u5pFu4nZ+",
+	"b09kWgc/2fKFbes9+N4fSd98QIz3dZUB2LpP1MYjV53CX8XYdnmj14Vqw8/VnzaXjiUbhe1KYeLdeIkf",
+	"/nflJHt9m+6pQqE30c+Cm3xP78MmQplQpz+pYyBKaTPB5Ea6ot+rVbFXapdImmIMpig5yRdkKWFGxK3x",
+	"JdfVzCmDxqUagVMi0hyltBkBWgbZktLWyQwJF8Le2Kk52spX4HwpanOPp4GXg0aMvfFxOrMNrSeufaCu",
+	"rohdfV1OcvgY+JDZMZh70x/h0AhU/+E4Uw6EUGarzi/NZTfC9FOz/hgYZ31b2ttvkZlC5xNC81Kgr7RM",
+	"8tyWWodC8AS1lOd1Ui7DRQ0LpManviDL1RwGB28by/L5C/Up+AGaOQytYt6mPoyWDqaYd2w0CF4qqNIj",
+	"aj+u1rUDSkOYtL0avSl7QTfeQ39+HNJuBQivsqU0N2VMOTvbvS5ubZQwODx9qTW/01fmigupr7OZWmzO",
+	"bIlBYJ9I/ylCl2WgBxgKtAO5nBiDyPajfeYjAfr0gzchtQZ3Zi0oA6lr+hvCoa9ib17oY1IcTl92xizd",
+	"Ld0aSNtrVe3JAot0ssoB/TGMKSNmLe3ISnOAOUsH/kKrgcw3vxX5vmPehQqnCrJwDGC8VGjicq/tLvrv",
+	"l4W5ubLIiMJmmUBHNNrKWdumsQC2LrwXQ0GktlF94NCp8ZYj/P368m1/IUhRYOruzOynJdxb7v+AKmna",
+	"I/720OHV2Q96c/+6uohrgFD31U7HiTV72FG6+zKRON/ZcFipGi2/Fom/vTb4vpq/jUl4ZM3MJ0Nc4lrr",
+	"Ow+rVkAlgnwFTM3BcsrwXqc6dP6sbiXunW2wDoOv+mwfO7rxQGJfwQbjehaiEdoygbRK5yvsRR6bkw7C",
+	"cC7GF3DYDO0vCFU+d9Kn4TsljeEnBatfEwBFk9ue827P0afSaz3H46FBKI+dDilNlujE7MKU7adswu2C",
+	"qzV6VdbqJqaWj5hXSGW+iRENSUGH86Po7sPd/wUAAP//",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

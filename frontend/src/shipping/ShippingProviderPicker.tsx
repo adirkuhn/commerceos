@@ -3,6 +3,7 @@ import { AlertTriangle, Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { ShippingConnection } from './types'
 import { shippingConnectionLabel } from './shippingProviders'
+import { INTERNAL_PROVIDER } from './setup/types'
 import { connectionReady, missingSetupTexts } from './connectionReadiness'
 import { SHIPPING_ADDRESSES_PATH, SHIPPING_SETUP_PATH, mapMethodPath } from './shippingSetupPaths'
 import type { LabelConnection } from './useLabelConnection'
@@ -10,19 +11,24 @@ import type { LabelConnection } from './useLabelConnection'
 interface ShippingProviderPickerProps {
   connections: readonly ShippingConnection[]
   selectedId: string | undefined
-  onSelect: (connectionId: string) => void
+  // Gets INTERNAL_PROVIDER for own delivery.
+  onSelect: (providerId: string) => void
+  // Whether own delivery is one of the choices.
+  offersOwnDelivery?: boolean
 }
 
 // Which shipping provider this label goes through. A dropdown when the
-// tenant has several shipping connections; with just one there is nothing
+// tenant has several providers (own delivery counts); with just one there is nothing
 // to choose, so it only names the provider (staff still see who ships it).
-export function ShippingProviderPicker({ connections, selectedId, onSelect }: ShippingProviderPickerProps) {
+export function ShippingProviderPicker({ connections, selectedId, onSelect, offersOwnDelivery = false }: ShippingProviderPickerProps) {
   const { t } = useTranslation('shipping')
-  if (connections.length === 0) return null
-  if (connections.length === 1) {
+  const options = connections.map(c => ({ id: c.id, label: shippingConnectionLabel(c, connections) }))
+  if (offersOwnDelivery) options.push({ id: INTERNAL_PROVIDER, label: t('setup.providers.internal') })
+  if (options.length === 0) return null
+  if (options.length === 1) {
     return (
       <p className="text-2xs text-ink-3">
-        {t('provider.via', { provider: shippingConnectionLabel(connections[0], connections) })}
+        {t('provider.via', { provider: options[0].label })}
       </p>
     )
   }
@@ -33,7 +39,7 @@ export function ShippingProviderPicker({ connections, selectedId, onSelect }: Sh
         id="ship-provider" value={selectedId ?? ''} onChange={e => onSelect(e.target.value)}
         className="w-full px-2.5 py-1.5 text-xs rounded-lg bg-surface border border-line text-ink"
       >
-        {connections.map(c => <option key={c.id} value={c.id}>{shippingConnectionLabel(c, connections)}</option>)}
+        {options.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
       </select>
     </div>
   )
@@ -88,8 +94,11 @@ export function InsuranceSwitch({ checked, onChange }: { checked: boolean; onCha
 export function LabelConnectionPicker({ shipping }: { shipping: LabelConnection }) {
   return (
     <>
-      {shipping.routing === 'unmapped' && <UnmappedMethodNotice method={shipping.shippingMethod} />}
-      <ShippingProviderPicker connections={shipping.connections} selectedId={shipping.connection?.id} onSelect={shipping.selectConnection} />
+      {shipping.routing === 'unmapped' && !shipping.viaOwnDelivery && <UnmappedMethodNotice method={shipping.shippingMethod} />}
+      <ShippingProviderPicker
+        connections={shipping.connections} offersOwnDelivery={shipping.offersOwnDelivery} onSelect={shipping.selectConnection}
+        selectedId={shipping.viaOwnDelivery ? INTERNAL_PROVIDER : shipping.connection?.id}
+      />
       <ConnectionNotReadyNotice connection={shipping.connection} />
       {shipping.connection && <InsuranceSwitch checked={shipping.insure} onChange={shipping.setInsure} />}
     </>

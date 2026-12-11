@@ -190,6 +190,10 @@
     "via": "Verzenden via {{provider}}",
     "loadFailed": "De verzendpartijen konden niet worden geladen."
   },
+  "ownLabel": {
+    "title": "Label eigen bezorging",
+    "text": "Print je eigen A6-label met het adres hierboven. Er gaat niets naar MyParcel of een andere vervoerder."
+  },
   "defaultProvider": {
     "title": "Standaard verzendpartij",
     "body": "Vooraf gekozen wanneer bij het inpakken een label wordt gemaakt. Per label kan nog worden gewisseld.",
@@ -307,7 +311,7 @@
     "providers": {
       "text": "Zet een provider uit om hem niet meer aan te bieden bij het inpakken. De koppeling en instellingen blijven.",
       "internal": "Eigen bezorging",
-      "internalText": "Bestellingen die je zelf bezorgt, met je eigen vervoerders. Geen vervoerderslabel.",
+      "internalText": "Bestellingen die je zelf bezorgt, met je eigen vervoerders. Print je eigen A6-label; er gaat niets naar MyParcel of een andere vervoerder.",
       "settings": "Instellingen",
       "ships": "Verzendt: {{carriers}}",
       "toggle": "{{name}} gebruiken",

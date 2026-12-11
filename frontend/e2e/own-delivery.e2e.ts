@@ -1,8 +1,8 @@
 import { test, expect, api, keepSetting, keepModules, API_BASE_URL } from './fixtures'
 
 // The shop's own deliveries against the real backend (migrations 902-903):
-// a shipping method mapped to Own delivery in the Shipping setup takes the
-// carrier label off its orders and shows the own-delivery card instead;
+// a shipping method mapped to Own delivery in the Shipping setup gives its
+// orders the own label instead of a carrier's and shows the own-delivery card instead;
 // the backend refuses a label for it too; the deliveries page opens for a
 // day.
 interface Warehouse { id: string }
@@ -48,10 +48,13 @@ test('an own-delivery order gets its own label, no carrier label, and shows the 
       .toContain(method)
     await page.screenshot({ path: 'e2e-screenshots/own-delivery-settings.png', fullPage: true })
 
-    // The order shows the own-delivery card and offers no carrier label.
+    // The order shows the own-delivery card; its label button makes the
+    // own label right away, with no carrier step.
     await page.goto(`/sales-orders/${order.sales_order.id}`)
     await expect(page.getByTestId('local-delivery-card')).toContainText('You deliver this order yourself')
-    await expect(page.getByRole('button', { name: 'Create label' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Create label' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /Print label|Retry print/ })).toBeVisible()
     await page.screenshot({ path: 'e2e-screenshots/own-delivery-order.png', fullPage: true })
 
     // The backend refuses a carrier label for it as well.

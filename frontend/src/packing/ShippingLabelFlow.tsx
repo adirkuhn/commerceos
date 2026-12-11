@@ -1,10 +1,9 @@
 import type { SalesOrder } from '../oms/types'
 import { guessCarrierFromShippingMethod } from '../shipping/carrierGuess'
-import { AddressConfirmModal } from '../shipping/AddressConfirmModal'
+import { LabelAddressStep } from '../shipping/LabelAddressStep'
 import { LabelPreviewModal } from '../shipping/LabelPreviewModal'
 import { ExistingShipmentConfirmModal } from '../shipping/ExistingShipmentConfirmModal'
 import { LabelOpenedNotice } from '../shipping/LabelOpenedNotice'
-import { LabelConnectionPicker } from '../shipping/ShippingProviderPicker'
 import { providerLabel } from '../webhooks/providerLabel'
 import type { ShippingLabel } from './useShippingLabel'
 
@@ -18,11 +17,13 @@ interface ShippingLabelFlowProps {
 // the "label opened" notice, and the "label already exists" prompt.
 export function ShippingLabelFlow({ token, activeOrder, label }: ShippingLabelFlowProps) {
   const { labelStep, pendingRecipient, pendingCarrier, pendingPackageType, labelTab, existingShipment, shipping } = label
-  const { hasCarrierChoice, packageTypeIds } = shipping.capabilities
+  const { hasCarrierChoice } = shipping.capabilities
   return (
     <>
       {labelStep === 'address' && activeOrder && (
-        <AddressConfirmModal
+        <LabelAddressStep
+          shipping={shipping}
+          onPrintOwn={label.printOwnLabel}
           token={token ?? ''}
           initialAddress={activeOrder.shipping}
           fallbackEmail={activeOrder.billing?.email}
@@ -34,10 +35,6 @@ export function ShippingLabelFlow({ token, activeOrder, label }: ShippingLabelFl
           defaultPackageType={shipping.defaultPackageType}
           onNext={label.confirmAddress}
           onClose={label.closeFlow}
-          providerPicker={<LabelConnectionPicker shipping={shipping} />}
-          nextDisabled={!shipping.ready}
-          showCarrier={hasCarrierChoice}
-          packageTypeIds={packageTypeIds}
         />
       )}
       {labelStep === 'preview' && pendingRecipient && (

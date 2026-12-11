@@ -40,8 +40,13 @@ type ownDeliveryMethodsReader interface {
 	OwnDeliveryMethods(ctx context.Context) (omsDomain.OwnDeliveryMethods, error)
 }
 
+type ownLabelPreferences interface {
+	Get(ctx context.Context) (*shippingDomain.ShippingPreferences, error)
+}
+
 // CreateOwnDeliveryLabelUseCase makes the label for an order the shop
-// delivers itself (an appointment, or an own-delivery shipping method):
+// delivers itself: an appointment, an own-delivery shipping method, or any
+// other order staff pick own delivery for while that provider is on. It is
 // an A6 PDF stored with a shipment on the built-in own-delivery
 // connection, so printing, reprinting and cancelling go the usual way.
 // An order that already has an active own label gets that one back.
@@ -49,6 +54,7 @@ type CreateOwnDeliveryLabelUseCase struct {
 	db         *gorm.DB
 	orders     ownLabelOrders
 	ownMethods ownDeliveryMethodsReader
+	prefs      ownLabelPreferences
 	shipments  ownLabelShipments
 	labels     ownLabelStore
 	addresses  shipmentAddressSource
@@ -59,10 +65,10 @@ type CreateOwnDeliveryLabelUseCase struct {
 	now        func() time.Time
 }
 
-func NewCreateOwnDeliveryLabelUseCase(db *gorm.DB, orders ownLabelOrders, ownMethods ownDeliveryMethodsReader, shipments ownLabelShipments, labels ownLabelStore,
+func NewCreateOwnDeliveryLabelUseCase(db *gorm.DB, orders ownLabelOrders, ownMethods ownDeliveryMethodsReader, prefs ownLabelPreferences, shipments ownLabelShipments, labels ownLabelStore,
 	addresses shipmentAddressSource, settings ownLabelSettings, renderer shippingDomain.OwnDeliveryLabelRenderer, outbox eventrecord.Enqueuer, activity recordActivityUC,
 ) *CreateOwnDeliveryLabelUseCase {
-	return &CreateOwnDeliveryLabelUseCase{db: db, orders: orders, ownMethods: ownMethods, shipments: shipments, labels: labels,
+	return &CreateOwnDeliveryLabelUseCase{db: db, orders: orders, ownMethods: ownMethods, prefs: prefs, shipments: shipments, labels: labels,
 		addresses: addresses, settings: settings, renderer: renderer, outbox: outbox, activity: activity, now: time.Now}
 }
 
@@ -77,8 +83,14 @@ func (uc *CreateOwnDeliveryLabelUseCase) Execute(ctx context.Context, salesOrder
 		if err != nil {
 			return err
 		}
-		if order.LocalDelivery == nil && !methods.Includes(order.ShippingMethod) {
-			return shippingDomain.ErrNotOwnDelivery
+		if !order.IsOwnDelivery(methods) {
+			prefs, err := uc.prefs.Get(ctx)
+			if err != nil {
+				return err
+			}
+			if !prefs.ProviderOn(string(shippingDomain.ProviderInternal)) {
+				return shippingDomain.ErrOwnDeliveryOff
+			}
 		}
 		existing, err := uc.shipments.FindBySalesOrderID(ctx, salesOrderID)
 		if err != nil {

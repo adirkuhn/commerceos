@@ -3,6 +3,7 @@ package shipping_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -51,14 +52,21 @@ func (f fakeOwnDeliveryMethods) OwnDeliveryMethods(context.Context) (omsDomain.O
 }
 
 type fakeModules struct {
-	on  bool
+	on  []settingsDomain.Module
 	err error
-	got settingsDomain.Module
 }
 
 func (f *fakeModules) Enabled(_ context.Context, id settingsDomain.Module) (bool, error) {
-	f.got = id
-	return f.on, f.err
+	return slices.Contains(f.on, id), f.err
+}
+
+func allModules() *fakeModules {
+	return &fakeModules{on: []settingsDomain.Module{settingsDomain.ModuleShipping, settingsDomain.ModuleDeliveries}}
+}
+
+// shippingOnly is a shop that maps its methods but has no delivery list.
+func shippingOnly() *fakeModules {
+	return &fakeModules{on: []settingsDomain.Module{settingsDomain.ModuleShipping}}
 }
 
 func checkFor(t *testing.T, dbCalls int, orders fakeOrderFinder, methods fakeOwnDeliveryMethods, modules *fakeModules) *appshipping.OwnDeliveryCheck {
@@ -67,7 +75,7 @@ func checkFor(t *testing.T, dbCalls int, orders fakeOrderFinder, methods fakeOwn
 
 func guardFor(t *testing.T, order *omsDomain.SalesOrder, methods omsDomain.OwnDeliveryMethods) (*appshipping.OwnDeliveryLabelGuard, *fakeLabelCreator) {
 	inner := &fakeLabelCreator{}
-	check := checkFor(t, 1, fakeOrderFinder{order: order}, fakeOwnDeliveryMethods{methods: methods}, &fakeModules{on: true})
+	check := checkFor(t, 1, fakeOrderFinder{order: order}, fakeOwnDeliveryMethods{methods: methods}, allModules())
 	return appshipping.NewOwnDeliveryLabelGuard(inner, check), inner
 }
 
@@ -99,8 +107,8 @@ func TestOwnDeliveryLabelGuard_BookedDeliveryIsRefusedEvenWithoutSettings(t *tes
 	assert.False(t, inner.called)
 }
 
-func TestOwnDeliveryCheck_ModuleOffLetsEveryOrderThrough(t *testing.T) {
-	modules := &fakeModules{on: false}
+func TestOwnDeliveryCheck_ModulesOffLetEveryOrderThrough(t *testing.T) {
+	modules := &fakeModules{}
 	// No order or settings read: a shop without own deliveries ships everything by carrier.
 	check := checkFor(t, 0, fakeOrderFinder{err: errors.New("not read")}, fakeOwnDeliveryMethods{err: errors.New("not read")}, modules)
 	inner := &fakeLabelCreator{}
@@ -109,7 +117,20 @@ func TestOwnDeliveryCheck_ModuleOffLetsEveryOrderThrough(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.True(t, inner.called)
-	assert.Equal(t, settingsDomain.ModuleDeliveries, modules.got)
+}
+
+func TestOwnDeliveryCheck_AMappedMethodIsRefusedWithDeliveriesOff(t *testing.T) {
+	check := checkFor(t, 1, fakeOrderFinder{order: &omsDomain.SalesOrder{ShippingMethod: "cb_frozen_delivery"}},
+		fakeOwnDeliveryMethods{methods: omsDomain.OwnDeliveryMethods{"cb_frozen_delivery"}}, shippingOnly())
+
+	assert.ErrorIs(t, check.Allow(context.Background(), "so-1"), omsDomain.ErrOwnDeliveryNoCarrierLabel)
+}
+
+func TestOwnDeliveryCheck_ABookedDeliveryShipsByCarrierWithDeliveriesOff(t *testing.T) {
+	check := checkFor(t, 1, fakeOrderFinder{order: &omsDomain.SalesOrder{ShippingMethod: "flat_rate", LocalDelivery: &omsDomain.LocalDelivery{}}},
+		fakeOwnDeliveryMethods{methods: omsDomain.OwnDeliveryMethods{"cb_frozen_delivery"}}, shippingOnly())
+
+	assert.NoError(t, check.Allow(context.Background(), "so-1"))
 }
 
 func TestOwnDeliveryCheck_ModuleErrorStopsIt(t *testing.T) {
@@ -123,7 +144,7 @@ func TestOwnDeliveryCheck_ModuleErrorStopsIt(t *testing.T) {
 }
 
 func TestOwnDeliveryCheck_SettingsErrorStopsIt(t *testing.T) {
-	check := checkFor(t, 0, fakeOrderFinder{order: &omsDomain.SalesOrder{}}, fakeOwnDeliveryMethods{err: errors.New("db down")}, &fakeModules{on: true})
+	check := checkFor(t, 0, fakeOrderFinder{order: &omsDomain.SalesOrder{}}, fakeOwnDeliveryMethods{err: errors.New("db down")}, allModules())
 	inner := &fakeLabelCreator{}
 
 	_, err := appshipping.NewOwnDeliveryLabelGuard(inner, check).Execute(context.Background(), appshipping.CreateShipmentInput{SalesOrderID: "so-1"})
@@ -133,7 +154,7 @@ func TestOwnDeliveryCheck_SettingsErrorStopsIt(t *testing.T) {
 }
 
 func TestOwnDeliveryCheck_MissingOrderIsNotFound(t *testing.T) {
-	check := checkFor(t, 1, fakeOrderFinder{err: omsDomain.ErrSalesOrderNotFound}, fakeOwnDeliveryMethods{}, &fakeModules{on: true})
+	check := checkFor(t, 1, fakeOrderFinder{err: omsDomain.ErrSalesOrderNotFound}, fakeOwnDeliveryMethods{}, allModules())
 	inner := &fakeLabelCreator{}
 
 	_, err := appshipping.NewOwnDeliveryLabelGuard(inner, check).Execute(context.Background(), appshipping.CreateShipmentInput{SalesOrderID: "so-1"})
@@ -143,7 +164,7 @@ func TestOwnDeliveryCheck_MissingOrderIsNotFound(t *testing.T) {
 }
 
 func TestOwnDeliveryExportGuard_OwnDeliveryIsNotExportedToMyParcel(t *testing.T) {
-	check := checkFor(t, 1, fakeOrderFinder{order: &omsDomain.SalesOrder{ShippingMethod: "own_van"}}, fakeOwnDeliveryMethods{methods: omsDomain.OwnDeliveryMethods{"own_van"}}, &fakeModules{on: true})
+	check := checkFor(t, 1, fakeOrderFinder{order: &omsDomain.SalesOrder{ShippingMethod: "own_van"}}, fakeOwnDeliveryMethods{methods: omsDomain.OwnDeliveryMethods{"own_van"}}, allModules())
 	inner := &fakeGuardedExporter{}
 
 	_, err := appshipping.NewOwnDeliveryExportGuard(inner, check).Execute(context.Background(), appshipping.ExportMyParcelOrderInput{SalesOrderID: "so-1"})
@@ -153,7 +174,7 @@ func TestOwnDeliveryExportGuard_OwnDeliveryIsNotExportedToMyParcel(t *testing.T)
 }
 
 func TestOwnDeliveryExportGuard_CarrierOrderIsExported(t *testing.T) {
-	check := checkFor(t, 1, fakeOrderFinder{order: &omsDomain.SalesOrder{ShippingMethod: "flat_rate"}}, fakeOwnDeliveryMethods{methods: omsDomain.OwnDeliveryMethods{"own_van"}}, &fakeModules{on: true})
+	check := checkFor(t, 1, fakeOrderFinder{order: &omsDomain.SalesOrder{ShippingMethod: "flat_rate"}}, fakeOwnDeliveryMethods{methods: omsDomain.OwnDeliveryMethods{"own_van"}}, allModules())
 	inner := &fakeGuardedExporter{}
 
 	_, err := appshipping.NewOwnDeliveryExportGuard(inner, check).Execute(context.Background(), appshipping.ExportMyParcelOrderInput{SalesOrderID: "so-1"})
