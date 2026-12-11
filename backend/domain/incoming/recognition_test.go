@@ -193,3 +193,47 @@ func TestApply_PricesInclVATGoWithTheLines(t *testing.T) {
 		assert.Equal(t, incoming.MarkUnsure, r.Marks[incoming.FieldLines])
 	})
 }
+
+// The user gave a line the reader filled in another category: reading again
+// must not take it back.
+func TestApply_KeepsTheCategoriesTheUserPicked(t *testing.T) {
+	setup := func(t *testing.T) (*incoming.Document, *incoming.Recognition, incoming.Proposal) {
+		d := emptyDraft(t, incoming.PurchaseInvoice)
+		r := incoming.NewRecognition(*d, day)
+		p := fullProposal()
+		p.Lines.V = []incoming.Line{line("Paper A4", 1000, 1210, 2100), line("Ink", 1000, 500, 2100)}
+		_, err := r.Apply(d, p, day)
+		require.NoError(t, err)
+		before := *d
+		d.Lines = []incoming.Line{d.Lines[0], d.Lines[1]}
+		d.Lines[1].LedgerAccountID, d.Lines[1].VATCodeID, d.Lines[1].VATRateBasisPoints = str("mine"), str("vat-9"), 900
+		r.NoteEdits(before, *d)
+		return d, r, p
+	}
+	t.Run("they move along to the same line", func(t *testing.T) {
+		d, r, p := setup(t)
+		p.Lines.V = []incoming.Line{line("Delivery", 1000, 100, 2100), line("Paper A4", 2000, 1210, 2100), line("ink 12", 1000, 600, 2100)}
+
+		filled, err := r.Apply(d, p, day)
+
+		require.NoError(t, err)
+		assert.Contains(t, filled, incoming.FieldLines)
+		require.Len(t, d.Lines, 3)
+		assert.Equal(t, int64(600), d.Lines[2].UnitPriceMinor, "the line itself is read again")
+		assert.Equal(t, "mine", *d.Lines[2].LedgerAccountID)
+		assert.Equal(t, "vat-9", *d.Lines[2].VATCodeID)
+		assert.Equal(t, 900, d.Lines[2].VATRateBasisPoints)
+		assert.True(t, r.IsTouched(incoming.FieldCategories))
+	})
+	t.Run("the lines stay when one is not there anymore", func(t *testing.T) {
+		d, r, p := setup(t)
+		p.Lines.V = []incoming.Line{line("Paper A4", 9000, 1210, 2100), line("lnk", 1000, 500, 2100)}
+
+		filled, err := r.Apply(d, p, day)
+
+		require.NoError(t, err)
+		assert.NotContains(t, filled, incoming.FieldLines)
+		assert.Equal(t, int64(1000), d.Lines[0].QuantityMilli)
+		assert.Equal(t, "mine", *d.Lines[1].LedgerAccountID)
+	})
+}

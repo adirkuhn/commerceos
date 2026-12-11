@@ -224,6 +224,9 @@ func (r *Recognition) Apply(d *Document, p Proposal, now time.Time) ([]Field, er
 		mark(FieldCurrency, p.Currency.Mark)
 	}
 	fillLines := kind != General && may(FieldLines, p.Lines.Set) && len(p.Lines.V) > 0 && len(p.Lines.V) <= MaxLines
+	if fillLines && len(d.Lines) > 0 && r.IsTouched(FieldCategories) {
+		p.Lines.V, fillLines = keepCategories(d.Lines, p.Lines.V)
+	}
 	if (fillLines || len(d.Lines) == 0) && may(FieldPrices, p.PricesIncludeTax.Set) {
 		in.PricesIncludeTax = p.PricesIncludeTax.V
 		mark(FieldPrices, p.PricesIncludeTax.Mark)
@@ -259,6 +262,28 @@ func (r *Recognition) Apply(d *Document, p Proposal, now time.Time) ([]Field, er
 	}
 	r.UpdatedAt = now
 	return filled, nil
+}
+
+// keepCategories gives lines read again the category and VAT code that the
+// same lines (by description, in order) have now, the user's choice. It
+// reports false when a line is not there anymore: its choice would be lost.
+func keepCategories(now, read []Line) ([]Line, bool) {
+	out := slices.Clone(read)
+	taken := make([]bool, len(out))
+	for _, l := range now {
+		key := DescriptionKey(l.Description)
+		i := 0
+		for i < len(out) && (taken[i] || DescriptionKey(out[i].Description) != key) {
+			i++
+		}
+		if i == len(out) {
+			return read, false
+		}
+		taken[i] = true
+		out[i].LedgerAccountID, out[i].VATCodeID = l.LedgerAccountID, l.VATCodeID
+		out[i].VATRateBasisPoints, out[i].SelfAssessed = l.VATRateBasisPoints, l.SelfAssessed
+	}
+	return out, true
 }
 
 // NoteEdits records the fields a user's save changed (before -> after) as
