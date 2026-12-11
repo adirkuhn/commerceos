@@ -144,8 +144,12 @@ type Proposal struct {
 }
 
 // mayFill reports whether the reader may set a field: never one the user
-// changed; else one it filled before or one still empty.
+// changed; else one it filled before or one still empty. Lines are the
+// exception: none is nothing of the user's to keep.
 func (r Recognition) mayFill(d Document, f Field) bool {
+	if (f == FieldLines || f == FieldCategories) && len(d.Lines) == 0 {
+		return true
+	}
 	if r.IsTouched(f) {
 		return false
 	}
@@ -164,7 +168,7 @@ func (r Recognition) mayFill(d Document, f Field) bool {
 	case FieldDueDate:
 		return d.DueDate == nil
 	case FieldLines, FieldCategories:
-		return len(d.Lines) == 0
+		return false
 	}
 	// currency and prices incl. VAT start as the shop's defaults.
 	return true
@@ -172,7 +176,8 @@ func (r Recognition) mayFill(d Document, f Field) bool {
 
 // Apply fills a draft with what the reader proposes, where it may (see
 // mayFill), and returns the fields it set. A general document takes no
-// lines; a due date before the date is left out.
+// lines; a due date before the date is left out. Whether prices include VAT
+// changes only along with the lines, whose amounts it is about.
 func (r *Recognition) Apply(d *Document, p Proposal, now time.Time) ([]Field, error) {
 	if d.Status != Draft {
 		return nil, ErrNotDraft
@@ -218,14 +223,23 @@ func (r *Recognition) Apply(d *Document, p Proposal, now time.Time) ([]Field, er
 		in.Currency = p.Currency.V
 		mark(FieldCurrency, p.Currency.Mark)
 	}
-	if may(FieldPrices, p.PricesIncludeTax.Set) {
+	fillLines := kind != General && may(FieldLines, p.Lines.Set) && len(p.Lines.V) > 0 && len(p.Lines.V) <= MaxLines
+	if (fillLines || len(d.Lines) == 0) && may(FieldPrices, p.PricesIncludeTax.Set) {
 		in.PricesIncludeTax = p.PricesIncludeTax.V
 		mark(FieldPrices, p.PricesIncludeTax.Mark)
 	}
-	if kind != General && may(FieldLines, p.Lines.Set) && len(p.Lines.V) > 0 && len(p.Lines.V) <= MaxLines {
+	if fillLines {
+		if len(d.Lines) == 0 {
+			r.Touched = slices.DeleteFunc(slices.Clone(r.Touched), func(f Field) bool { return f == FieldLines || f == FieldCategories })
+		}
 		in.Lines = p.Lines.V
-		mark(FieldLines, p.Lines.Mark)
-		if p.Categories != "" && !r.IsTouched(FieldCategories) {
+		m := p.Lines.Mark
+		if p.PricesIncludeTax.Set && p.PricesIncludeTax.V != in.PricesIncludeTax {
+			// The user set it the other way: the amounts may mean another.
+			m = MarkUnsure
+		}
+		mark(FieldLines, m)
+		if p.Categories != "" && may(FieldCategories, true) {
 			mark(FieldCategories, p.Categories)
 		}
 	}

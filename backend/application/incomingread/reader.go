@@ -317,6 +317,7 @@ func (r *Reader) finish(ctx context.Context, d *incoming.Document, rec *incoming
 			return err
 		}
 		filled = len(fields)
+		log.Printf("incomingread: document %s: filled %v, the user's %v", d.ID, fields, rec.Touched)
 		if len(fields) > 0 {
 			if err := r.d.Documents.Update(ctx, d); err != nil {
 				return err

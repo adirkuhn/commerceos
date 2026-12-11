@@ -140,3 +140,56 @@ func TestRestart_KeepsTheUsersFields(t *testing.T) {
 	assert.Empty(t, r.ErrorCode)
 	assert.True(t, r.IsTouched(incoming.FieldReference))
 }
+
+// An empty list is never worth keeping over a reading, whoever emptied it.
+func TestApply_FillsLinesTheUserLeftEmpty(t *testing.T) {
+	d := emptyDraft(t, incoming.Receipt)
+	r := incoming.NewRecognition(*d, day)
+	r.Touch(incoming.FieldLines)
+	r.Touch(incoming.FieldCategories)
+	r.Touch(incoming.FieldReference)
+
+	filled, err := r.Apply(d, fullProposal(), day)
+
+	require.NoError(t, err)
+	assert.Len(t, d.Lines, 1)
+	assert.Contains(t, filled, incoming.FieldLines)
+	assert.Equal(t, []incoming.Field{incoming.FieldReference}, r.Touched, "the lines are the reader's again, the reference is not")
+	assert.Equal(t, incoming.MarkMemory, r.Marks[incoming.FieldCategories])
+}
+
+// Whether prices include VAT says what the lines' amounts mean.
+func TestApply_PricesInclVATGoWithTheLines(t *testing.T) {
+	t.Run("the user's lines keep their total", func(t *testing.T) {
+		d := draft(t, incoming.PurchaseInvoice, line("Mine", 1000, 500, 2100))
+		r := incoming.NewRecognition(*d, day)
+		r.Touch(incoming.FieldLines)
+		before := d.Totals()
+
+		filled, err := r.Apply(d, fullProposal(), day)
+
+		require.NoError(t, err)
+		assert.Equal(t, before, d.Totals())
+		assert.NotContains(t, filled, incoming.FieldPrices)
+	})
+	t.Run("read without lines, the reader's earlier lines keep theirs", func(t *testing.T) {
+		d := emptyDraft(t, incoming.PurchaseInvoice)
+		r := incoming.NewRecognition(*d, day)
+		p := fullProposal()
+		_, err := r.Apply(d, p, day)
+		require.NoError(t, err)
+		p.Lines, p.PricesIncludeTax = incoming.Proposed[[]incoming.Line]{}, incoming.Propose(false, incoming.MarkRead)
+		_, err = r.Apply(d, p, day)
+		require.NoError(t, err)
+		assert.True(t, d.PricesIncludeTax)
+	})
+	t.Run("lines read the other way than the user set are unsure", func(t *testing.T) {
+		d := emptyDraft(t, incoming.PurchaseInvoice)
+		r := incoming.NewRecognition(*d, day)
+		r.Touch(incoming.FieldPrices)
+		_, err := r.Apply(d, fullProposal(), day)
+		require.NoError(t, err)
+		assert.False(t, d.PricesIncludeTax, "the user's setting stays")
+		assert.Equal(t, incoming.MarkUnsure, r.Marks[incoming.FieldLines])
+	})
+}

@@ -299,9 +299,11 @@ func TestRead_AScanThroughOCRWithItsAlternatives(t *testing.T) {
 	assert.Equal(t, "ocr", w.recs.recs["doc-1"].Source)
 }
 
-// A phone photo of a till receipt whose name is in its logo only, as the OCR
-// service's engines read it (GitHub issue 16).
-func TestRead_APhotoOfAReceiptFromAKnownSupplier(t *testing.T) {
+// photoReceipt is a draft receipt with a phone photo of a till receipt whose
+// name is in its logo only, as the OCR service's engines read it (GitHub
+// issue 16), from a supplier of the shop.
+func photoReceipt(t *testing.T) *world {
+	t.Helper()
 	w := newWorld(t, incoming.Attachment{ID: "a1", URL: "u", ContentType: "image/jpeg"}, []byte("jpg"))
 	d := w.docs.docs["doc-1"]
 	d.Kind = incoming.Receipt
@@ -316,6 +318,11 @@ func TestRead_APhotoOfAReceiptFromAKnownSupplier(t *testing.T) {
 	}
 	w.deps.OCR = &fakeOCR{text: ocr.Text{Text: texts[0], Method: "ocr", Alternatives: []ocr.Reading{{Text: texts[1]}, {Text: texts[2]}, {Text: texts[3]}}}}
 	w.deps.Now = func() time.Time { return time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC) }
+	return w
+}
+
+func TestRead_APhotoOfAReceiptFromAKnownSupplier(t *testing.T) {
+	w := photoReceipt(t)
 
 	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
 
@@ -330,6 +337,27 @@ func TestRead_APhotoOfAReceiptFromAKnownSupplier(t *testing.T) {
 	assert.Equal(t, int64(6294), got.Totals().Gross)
 	assert.Equal(t, int64(445), got.Totals().VAT)
 	assert.Equal(t, int64(6294), *rec.ReadTotalMinor)
+}
+
+// A save that left the receipt without lines made them the user's: reading it
+// again must still fill them in.
+func TestRead_AgainFillsTheLinesLeftEmpty(t *testing.T) {
+	w := photoReceipt(t)
+	w.recs.recs["doc-1"] = incoming.Recognition{DocumentID: "doc-1", Status: incoming.ReadPending, Marks: map[incoming.Field]incoming.Mark{},
+		Touched: []incoming.Field{incoming.FieldLines, incoming.FieldCategories, incoming.FieldReference}}
+	var out bytes.Buffer
+	log.SetOutput(&out)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+
+	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+	got := w.docs.docs["doc-1"]
+	require.Len(t, got.Lines, 3)
+	assert.Equal(t, int64(6294), got.Totals().Gross)
+	assert.Equal(t, int64(445), got.Totals().VAT)
+	assert.Equal(t, 900, got.Lines[0].VATRateBasisPoints)
+	assert.Regexp(t, `incomingread: document doc-1: filled \[.*lines.*\], the user's \[reference\]`, out.String())
+	assert.NotContains(t, out.String(), "MINERAL", "no content of the document")
 }
 
 func TestRead_OCRUnavailableFallsBackToTheTextLayer(t *testing.T) {
