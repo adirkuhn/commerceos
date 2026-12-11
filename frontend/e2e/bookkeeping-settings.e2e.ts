@@ -112,7 +112,7 @@ test.describe('bookkeeping settings', () => {
 
     await page.getByRole('button', { name: 'Add the fixed asset accounts' }).click()
     await expect(page.getByText('1 use has no account yet.')).toBeVisible()
-    expect(seen.assets).toEqual({})
+    expect(seen.assets).toEqual({ fixed_assets: null, accumulated_depreciation: null, depreciation: null, disposal_result: null })
     await page.screenshot({ path: 'e2e-screenshots/bookkeeping-settings.png', fullPage: true })
   })
 
