@@ -84,6 +84,8 @@ func NewReader(d Deps) *Reader {
 type reading struct {
 	e      recognize.Extraction
 	source string
+	// aiLines and aiName tell what the AI read (proposalInput).
+	aiLines, aiName bool
 	// status and code are set when nothing could be read.
 	status incoming.ReadStatus
 	code   string
@@ -230,7 +232,6 @@ func (r *Reader) askAI(ctx context.Context, f docread.File, rd *reading) {
 	if err != nil {
 		return
 	}
-	used := false
 	if len(rd.e.Lines) == 0 && len(res.LineItems) > 0 {
 		for _, it := range res.LineItems {
 			qty := it.Quantity
@@ -247,10 +248,10 @@ func (r *Reader) askAI(ctx context.Context, f docread.File, rd *reading) {
 				Price:       recognize.Value[recognize.Amount]{V: recognize.Amount(unit), Found: true, Confidence: recognize.Uncertain},
 			})
 		}
-		used = true
+		rd.aiLines = true
 	}
-	used = docread.TakeName(&rd.e, res.SupplierName) || used
-	if used {
+	rd.aiName = docread.TakeName(&rd.e, res.SupplierName)
+	if rd.aiLines || rd.aiName {
 		rd.source = string(recognize.SourceAI)
 	}
 }
@@ -262,7 +263,7 @@ func empty(e recognize.Extraction) bool {
 // context gathers what proposing needs: the supplier matched by what was
 // read (else the document's), its memory, the VAT codes and language.
 func (r *Reader) context(ctx context.Context, d incoming.Document, rd reading, self recognize.Self) (proposalInput, error) {
-	in := proposalInput{kind: d.Kind, docDate: d.DocumentDate}
+	in := proposalInput{kind: d.Kind, docDate: d.DocumentDate, aiLines: rd.aiLines, aiName: rd.aiName}
 	if rd.status != "" {
 		return in, nil
 	}

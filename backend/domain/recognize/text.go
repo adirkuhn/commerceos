@@ -51,8 +51,8 @@ func ParseTextFor(text string, today time.Time, self Self) Extraction {
 		{lines: oneCopy(columns), roughly: true}, // a document printed in copies
 		{read: func() []Line { return readLines(lines, kinds) }},
 	}
-	kind := readKind(rest, e.DueDate.Found, t.paid)
-	e.Kind = kind
+	kind, words := readKind(rest, e.DueDate.Found, t.paid)
+	e.Kind, e.KindWords = kind, words
 	reconcile(&e, t, rows, kind.V, rest)
 	if isCreditNote(rest) {
 		negate(&e)
@@ -552,15 +552,21 @@ func reconcile(e *Extraction, t totals, rows []rowSet, kind Kind, lines []string
 	e.Lines, pricesIncl = pickLines(rows, &incl, excl, kind == KindReceipt)
 	if !e.PricesInclTax.Found {
 		e.PricesInclTax = pricesIncl
+		switch {
+		case pricesIncl.Confidence == Certain:
+			e.PricesFrom = PricesFromTotals
+		case kind == KindReceipt && pricesIncl.V:
+			e.PricesFrom = PricesFromReceipt
+		}
 	}
 	if pricesIncl.Confidence != Certain {
 		for _, l := range lines {
 			if itemHeader.MatchString(l) && len(findAmounts(l)) == 0 {
 				switch {
 				case inclMarker.MatchString(l):
-					e.PricesInclTax = sure(true)
+					e.PricesInclTax, e.PricesFrom = sure(true), PricesFromHeader
 				case exclWords.MatchString(l) || htWord.MatchString(l):
-					e.PricesInclTax = sure(false)
+					e.PricesInclTax, e.PricesFrom = sure(false), PricesFromHeader
 				}
 				break
 			}
@@ -649,15 +655,28 @@ var (
 	receiptWords = regexp.MustCompile(`(?i)kassabon|kassenbon|\bkassa\b|bonnummer|\bbonnr|\bbon\b|\bpin\b|pinnen|pinbetaling|contactloos|terminal|transactie|autorisatiecode|wisselgeld|kassier|merchant|\btafel\b|\breceipt\b|\bticket\b|\bbeleg\b|\brecibo\b|tal[aã]o|btw-overzicht|\btarief\b|bedankt|tot ziens|thank you for your (?:visit|purchase)|ticket de caisse`)
 )
 
-// readKind tells a purchase invoice from a till receipt by the words used.
-func readKind(lines []string, hasDue bool, paid []Amount) Value[Kind] {
+// maxKindWords is how many of the words that told the kind are kept.
+const maxKindWords = 3
+
+// readKind tells a purchase invoice from a till receipt by the words used,
+// and gives the first of those words.
+func readKind(lines []string, hasDue bool, paid []Amount) (Value[Kind], []string) {
 	inv, rec := map[string]bool{}, map[string]bool{}
+	var invWords, recWords []string
+	note := func(seen map[string]bool, words *[]string, w string) {
+		if key := strings.ToLower(w); !seen[key] {
+			seen[key] = true
+			if len(*words) < maxKindWords {
+				*words = append(*words, w)
+			}
+		}
+	}
 	for _, l := range lines {
 		for _, m := range invoiceWords.FindAllString(l, -1) {
-			inv[strings.ToLower(m)] = true
+			note(inv, &invWords, m)
 		}
 		for _, m := range receiptWords.FindAllString(l, -1) {
-			rec[strings.ToLower(m)] = true
+			note(rec, &recWords, m)
 		}
 	}
 	invScore, recScore := len(inv), len(rec)
@@ -667,19 +686,17 @@ func readKind(lines []string, hasDue bool, paid []Amount) Value[Kind] {
 	if len(paid) > 0 {
 		recScore++
 	}
-	var k Kind
+	k, words := KindPurchaseInvoice, invWords
 	switch {
 	case invScore == 0 && recScore == 0:
-		return Value[Kind]{}
-	case invScore >= recScore:
-		k = KindPurchaseInvoice
-	default:
-		k = KindReceipt
+		return Value[Kind]{}, nil
+	case invScore < recScore:
+		k, words = KindReceipt, recWords
 	}
 	if diff := invScore - recScore; diff >= 2 || diff <= -2 {
-		return sure(k)
+		return sure(k), words
 	}
-	return unsure(k)
+	return unsure(k), words
 }
 
 // --- reference ---

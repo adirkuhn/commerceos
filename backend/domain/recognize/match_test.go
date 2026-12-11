@@ -84,3 +84,38 @@ func TestSearchTerms(t *testing.T) {
 		t.Errorf("SearchTerms() = %v, want %v", got, want)
 	}
 }
+
+func TestMatchesListsEveryKeyThatIsTheSame(t *testing.T) {
+	s := Supplier{Name: "Example Drinks B.V.", VATNumber: "NL001234560B01", KVK: "12345678", Email: "info@drinks.example",
+		Address1: "Example Street 1", Zipcode: "1234 AB", Phone: "+31 20 123 45 67"}
+	c := Candidate{Name: "Example Drinks", VATNumber: "NL 0012.34.560.B01", KVK: "87654321", Emails: []string{"sales@drinks.example"},
+		Address1: "example street 1", Zipcode: "1234AB", Phone: "020-1234567"}
+	want := []MatchedBy{ByVATNumber, ByEmailDomain, ByName, ByAddress, ByZipcode, ByPhone}
+	if got := Matches(s, c); !slices.Equal(got, want) {
+		t.Errorf("Matches = %v, want %v", got, want)
+	}
+	if got := Matches(Supplier{}, Candidate{}); len(got) != 0 {
+		t.Errorf("nothing read matches nothing, got %v", got)
+	}
+	// An address alone finds no supplier: many share one.
+	if _, _, ok := Match(Supplier{Zipcode: "1234AB", Phone: "020-1234567"}, []Candidate{c}, Self{}); ok {
+		t.Error("matched on an address")
+	}
+}
+
+func TestWhyAKindAndPrices(t *testing.T) {
+	for name, tc := range map[string]struct {
+		text   string
+		words  []string
+		prices PricesFrom
+	}{
+		"words, lines that make the total": {"Kassabon\n1 COLA 1,50 1,50\nTotaal 1,50\nPin 1,50\nBTW 9% 0,12\nkassabon\n", []string{"Kassabon", "Pin"}, PricesFromTotals},
+		"no words":                         {"hello\n", nil, ""},
+		"a receipt that says no more":      {"Kassabon\nTotaal 9,50\nPin 9,50\n", []string{"Kassabon", "Pin"}, PricesFromReceipt},
+	} {
+		got := ParseText(tc.text, today)
+		if !slices.Equal(got.KindWords, tc.words) || got.PricesFrom != tc.prices {
+			t.Errorf("%s: words %v, prices %q; want %v, %q", name, got.KindWords, got.PricesFrom, tc.words, tc.prices)
+		}
+	}
+}

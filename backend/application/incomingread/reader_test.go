@@ -480,3 +480,17 @@ func TestRead_ABookedDocumentIsLeftAlone(t *testing.T) {
 }
 
 func readFixture(p string) ([]byte, error) { return os.ReadFile(p) }
+
+func TestRead_KeepsWhatTheAIReadApart(t *testing.T) {
+	w := newWorld(t, pdf(), []byte("%PDF-1.4"))
+	w.deps.TextLayer = fakeText{text: "Voorbeeld Dranken B.V.\nFactuurdatum 12-05-2026\nTe betalen: 30,25\n"}
+	w.deps.AI = &fakeAI{res: procurementDomain.DocumentExtractionResult{LineItems: []procurementDomain.ExtractedLineItem{{RawDescription: "Toner", Quantity: 1, UnitCostMinorUnits: 3025}}}}
+
+	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+	rec := w.recs.recs["doc-1"]
+	assert.Equal(t, "ai", rec.Origins[incoming.FieldLines].Source)
+	require.Len(t, rec.LineOrigins, 1)
+	assert.Equal(t, "ai", rec.LineOrigins[0].Source)
+	assert.Equal(t, "text", rec.Origins[incoming.FieldDocumentDate].Source)
+}

@@ -27,6 +27,15 @@ const (
 	KindReceipt         Kind = "receipt"
 )
 
+// PricesFrom is what told whether prices include VAT.
+type PricesFrom string
+
+const (
+	PricesFromTotals  PricesFrom = "totals"  // the lines make the total incl. or excl. VAT
+	PricesFromHeader  PricesFrom = "header"  // the header of the lines says so
+	PricesFromReceipt PricesFrom = "receipt" // a till receipt's prices usually do
+)
+
 // Confidence is how sure a value is; uncertain values are flagged for review.
 type Confidence string
 
@@ -89,8 +98,10 @@ func (v VAT) AddsUp() bool {
 
 // Extraction is everything read from one document.
 type Extraction struct {
-	Source        Source
-	Kind          Value[Kind]
+	Source Source
+	Kind   Value[Kind]
+	// KindWords are the words the kind was told by, as printed.
+	KindWords     []string
 	Supplier      Supplier
 	SupplierFound Confidence // how sure the supplier identification is
 	// NameUnbacked is set when only one of several readings read the
@@ -101,10 +112,12 @@ type Extraction struct {
 	DueDate       Value[time.Time]
 	Currency      Value[string] // ISO 4217
 	PricesInclTax Value[bool]
-	TotalInclTax  Value[Amount]
-	TotalExclTax  Value[Amount]
-	VAT           []VAT
-	Lines         []Line
+	// PricesFrom tells what PricesInclTax was told by, when known.
+	PricesFrom   PricesFrom
+	TotalInclTax Value[Amount]
+	TotalExclTax Value[Amount]
+	VAT          []VAT
+	Lines        []Line
 	// PaymentReference is a structured payment reference (e.g. RF or Dutch
 	// betalingskenmerk) for paying and bank matching.
 	PaymentReference Value[string]

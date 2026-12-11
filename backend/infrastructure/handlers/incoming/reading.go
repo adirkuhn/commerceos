@@ -80,10 +80,18 @@ func (h *Handler) withReading(ctx context.Context, d *genincoming.IncomingDocume
 func readingOut(r incoming.Recognition) genincoming.Reading {
 	out := genincoming.Reading{
 		Status: genincoming.ReadingStatus(r.Status), Source: genincoming.ReadingSource(r.Source), ErrorCode: r.ErrorCode,
-		Marks: map[string]genincoming.Mark{}, Touched: []string{}, ReadTotalMinor: r.ReadTotalMinor, MemoryDocumentId: r.MemoryDocumentID, ReadAt: r.ReadAt,
+		Marks: map[string]genincoming.Mark{}, Origins: map[string]genincoming.FieldOrigin{}, LineOrigins: []genincoming.LineOrigin{}, Touched: []string{}, ReadTotalMinor: r.ReadTotalMinor, MemoryDocumentId: r.MemoryDocumentID, ReadAt: r.ReadAt,
 	}
 	for f, m := range r.Marks {
 		out.Marks[string(f)] = genincoming.Mark(m)
+	}
+	for f, o := range r.Origins {
+		out.Origins[string(f)] = genincoming.FieldOrigin{Source: genincoming.FieldOriginSource(o.Source), Reason: genincoming.FieldOriginReason(o.Reason),
+			Matched: append([]string{}, o.Matched...), Words: append([]string{}, o.Words...)}
+	}
+	for _, o := range r.LineOrigins {
+		out.LineOrigins = append(out.LineOrigins, genincoming.LineOrigin{Source: genincoming.LineOriginSource(o.Source),
+			Category: genincoming.LineOriginCategory(o.Category), Vat: genincoming.LineOriginVat(o.VAT), DocumentId: opt(o.DocumentID)})
 	}
 	for _, f := range r.Touched {
 		out.Touched = append(out.Touched, string(f))
@@ -91,7 +99,7 @@ func readingOut(r incoming.Recognition) genincoming.Reading {
 	s := r.Supplier
 	out.Supplier = genincoming.ReadSupplier{
 		Name: opt(s.Name), VatNumber: opt(s.VATNumber), Kvk: opt(s.KVK), Iban: opt(s.IBAN), Email: opt(s.Email), Website: opt(s.Website),
-		Address1: opt(s.Address1), Zipcode: opt(s.Zipcode), City: opt(s.City), Country: opt(s.Country),
+		Address1: opt(s.Address1), Zipcode: opt(s.Zipcode), City: opt(s.City), Country: opt(s.Country), Phone: opt(s.Phone),
 	}
 	return out
 }

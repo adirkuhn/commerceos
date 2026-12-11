@@ -36,6 +36,9 @@ func TestIncomingRecognition_RoundTripAndMemory(t *testing.T) {
 		rec := incoming.NewRecognition(*d, now)
 		rec.Status, rec.Source, rec.ReadTotalMinor, rec.ReadAt = incoming.ReadDone, "ocr", &total, &now
 		rec.Marks[incoming.FieldReference] = incoming.MarkRead
+		origin := incoming.Origin{Source: "ocr", Reason: incoming.ReasonSupplierMatch, Matched: []string{"iban"}}
+		rec.Origins = map[incoming.Field]incoming.Origin{incoming.FieldSupplier: origin}
+		rec.LineOrigins = []incoming.LineOrigin{{Source: "ai", Category: incoming.FromEarlier, DocumentID: d.ID}}
 		rec.Touch(incoming.FieldDueDate)
 		rec.Supplier = incoming.ReadSupplier{Name: "Beispiel GmbH", IBAN: "NL91ABNA0417164300"}
 		require.NoError(t, repo.SaveRecognition(ctx, rec))
@@ -48,6 +51,8 @@ func TestIncomingRecognition_RoundTripAndMemory(t *testing.T) {
 		assert.Equal(t, "ocr", got.Source)
 		assert.Equal(t, incoming.MarkRead, got.Marks[incoming.FieldReference])
 		assert.True(t, got.IsTouched(incoming.FieldDueDate))
+		assert.Equal(t, origin, got.Origins[incoming.FieldSupplier])
+		assert.Equal(t, rec.LineOrigins, got.LineOrigins)
 		assert.Equal(t, "NL91ABNA0417164300", got.Supplier.IBAN)
 		assert.Equal(t, total, *got.ReadTotalMinor)
 
