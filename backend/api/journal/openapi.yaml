@@ -324,6 +324,55 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /books-start:
+    put:
+      operationId: setBooksStart
+      summary: Choose the day the books start
+      description: >
+        Documents dated before the day stay as records and are not posted.
+        Entries already posted from them are removed for good, with their
+        reversals, and the years and VAT periods are laid out from the day.
+        Moving the day back, or taking it away (null), posts those
+        documents again in the background. Only the shop's owner can (403
+        BOOKS_START_OWNER_ONLY). 422 BOOKS_START_DAY (not the first of a
+        month) or BOOKS_START_FUTURE; 409 BOOKS_START_BLOCKED with the
+        reasons, as in the preview.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BooksStartInput' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PeriodsResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /books-start/preview:
+    get:
+      operationId: previewBooksStart
+      summary: What starting the books on a day would remove
+      description: >
+        Changes nothing. 422 BOOKS_START_DAY or BOOKS_START_FUTURE.
+      parameters:
+        - name: from
+          in: query
+          description: The day asked about; leave it out for no start date.
+          schema: { type: string, format: date }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BooksStartPreviewResponse' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /ledger-roles:
     get:
       operationId: listLedgerRoles
@@ -887,6 +936,43 @@ components:
       properties:
         month: { type: integer, description: 1 (January) to 12. }
 
+    BooksStartInput:
+      type: object
+      required: [from]
+      properties:
+        from: { type: string, format: date, nullable: true, description: 'The first of a month, not after today; null for no start date.' }
+
+    BooksStartBlocker:
+      type: string
+      enum: [own_entries, year_closed, vat_filed, vat_split, later_locked, opening_balance]
+      description: >
+        Why the books cannot start on the day. own_entries: entries made by
+        hand or opening balances before it. year_closed: a closed year
+        starts before it or counts an entry that would go. vat_filed: the
+        same for a VAT, OSS or correction return filed here. vat_split: it
+        falls inside a filed VAT period. later_locked (moving it back): a
+        year is closed or a VAT period filed. opening_balance (moving it
+        back): an opening balance stands; clear it first.
+
+    BooksStartPreview:
+      type: object
+      required: [entries, vat_periods_filed_elsewhere, own_entries, blockers]
+      properties:
+        from: { type: string, format: date, description: The day asked about. }
+        previous: { type: string, format: date, description: The day the books start now. }
+        entries: { type: integer, description: 'Entries posted from documents, and their reversals, that would be removed.' }
+        vat_periods_filed_elsewhere: { type: integer, description: VAT periods filed elsewhere that would be removed. }
+        own_entries: { type: integer, description: The shop's own entries before the day. }
+        blockers:
+          type: array
+          items: { $ref: '#/components/schemas/BooksStartBlocker' }
+
+    BooksStartPreviewResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/BooksStartPreview' }
+
     LedgerRoleAccount:
       type: object
       required: [id, code, name]
@@ -976,6 +1062,7 @@ components:
       type: object
       required: [years, vat_periods, vat_frequency, fiscal_year_start_month, lock]
       properties:
+        books_from: { type: string, format: date, description: 'The day the shop picked for its books to start; absent when it picked none.' }
         fiscal_year_start_month: { type: integer, description: The month (1 to 12) financial years start in. }
         years:
           type: array

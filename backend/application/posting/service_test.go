@@ -118,6 +118,8 @@ type index struct {
 	checked, touched map[string]bool
 	// scans are the IDs calls, as "type changed".
 	scans []string
+	// before are the documents, as type/id, dated before the books start.
+	before map[string]bool
 }
 
 func (x *index) Lock(context.Context, posting.SourceType, string) error { return nil }
@@ -132,6 +134,9 @@ func (x *index) IDs(_ context.Context, t posting.SourceType, changed bool) ([]st
 		out = append(out, id)
 	}
 	return out, nil
+}
+func (x *index) BeforeBooks(_ context.Context, t posting.SourceType, id string) (bool, error) {
+	return x.before[string(t)+"/"+id], nil
 }
 func (x *index) MarkChecked(_ context.Context, t posting.SourceType, id string) error {
 	if x.checked == nil {

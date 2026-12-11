@@ -32,6 +32,27 @@ type fakePeriods struct {
 	gotMonth int
 	closed   string
 	reopened string
+	books    appperiods.BooksStartPreview
+	// gotBooks are the days asked for, "none" for no date.
+	gotBooks []string
+}
+
+func (f *fakePeriods) PreviewBooksStart(_ context.Context, to *time.Time) (appperiods.BooksStartPreview, error) {
+	f.gotBooks = append(f.gotBooks, dayOrNone(to))
+	return f.books, f.err
+}
+func (f *fakePeriods) SetBooksStart(_ context.Context, to *time.Time) (appperiods.Overview, error) {
+	f.gotBooks = append(f.gotBooks, dayOrNone(to))
+	ov := f.ov
+	ov.BooksFrom = to
+	return ov, f.err
+}
+
+func dayOrNone(t *time.Time) string {
+	if t == nil {
+		return "none"
+	}
+	return t.Format(time.DateOnly)
 }
 
 func (f *fakePeriods) Overview(context.Context) (appperiods.Overview, error) { return f.ov, f.err }
@@ -132,6 +153,47 @@ func TestSetVATFrequency(t *testing.T) {
 
 	w = do(t, r, http.MethodPut, "/api/v1/vat-frequency", map[string]any{"frequency": "month"}, middleware.RoleCustomerUser)
 	assert.Equal(t, http.StatusForbidden, w.Code)
+}
+
+func TestPreviewBooksStart(t *testing.T) {
+	from := date("2026-01-01")
+	pr := &fakePeriods{books: appperiods.BooksStartPreview{To: &from, State: periods.BooksStartState{Entries: 12, VATElsewhere: 3, OwnEntries: 2}}}
+	r := newRouterFull(&fakeSvc{}, &fakePosting{}, pr)
+	w := do(t, r, http.MethodGet, "/api/v1/books-start/preview?from=2026-01-01", nil, middleware.RoleCustomerAdmin)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.JSONEq(t, `{"data":{"from":"2026-01-01","entries":12,"vat_periods_filed_elsewhere":3,"own_entries":2,"blockers":["own_entries"]}}`, w.Body.String())
+
+	w = do(t, r, http.MethodGet, "/api/v1/books-start/preview", nil, middleware.RoleCustomerAdmin)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, []string{"2026-01-01", "none"}, pr.gotBooks)
+}
+
+func TestSetBooksStart(t *testing.T) {
+	pr := &fakePeriods{ov: overview()}
+	r := newRouterFull(&fakeSvc{}, &fakePosting{}, pr)
+	put := func(body map[string]any) (int, string) {
+		w := do(t, r, http.MethodPut, "/api/v1/books-start", body, middleware.RoleCustomerOwner)
+		return w.Code, w.Body.String()
+	}
+	code, body := put(map[string]any{"from": "2026-01-01"})
+	require.Equal(t, http.StatusOK, code, body)
+	assert.Contains(t, body, `"books_from":"2026-01-01"`)
+	code, body = put(map[string]any{"from": nil})
+	require.Equal(t, http.StatusOK, code, body)
+	assert.NotContains(t, body, "books_from")
+	code, _ = put(map[string]any{})
+	assert.Equal(t, http.StatusUnprocessableEntity, code, "left out is not the same as null")
+	code, _ = put(map[string]any{"from": "January"})
+	assert.Equal(t, http.StatusUnprocessableEntity, code)
+	assert.Equal(t, []string{"2026-01-01", "none"}, pr.gotBooks)
+
+	for err, want := range map[error]int{periods.ErrBooksStartDay: 422, periods.ErrBooksStartFuture: 422,
+		periods.BooksStartState{YearClosed: true}.Check(): 409, appperiods.ErrBooksStartOwnerOnly: 403} {
+		pr.err = err
+		code, body = put(map[string]any{"from": "2026-01-01"})
+		assert.Equal(t, want, code, body)
+	}
+	assert.NotEmpty(t, body)
 }
 
 func TestSetFiscalYearStart(t *testing.T) {

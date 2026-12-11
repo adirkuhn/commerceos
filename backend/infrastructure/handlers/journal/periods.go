@@ -2,6 +2,8 @@ package journal
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"net/http"
 	"time"
 
@@ -15,12 +17,16 @@ import (
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 )
 
+var errBooksFromMissing = errors.New("from is required: a date, or null for no start date")
+
 // Periods is what the API needs of application/periods.
 type Periods interface {
 	Overview(ctx context.Context) (appperiods.Overview, error)
 	Lock(ctx context.Context) (periods.Lock, error)
 	SetFrequency(ctx context.Context, f periods.Frequency) (appperiods.Overview, error)
 	SetStartMonth(ctx context.Context, month int) (appperiods.Overview, error)
+	PreviewBooksStart(ctx context.Context, to *time.Time) (appperiods.BooksStartPreview, error)
+	SetBooksStart(ctx context.Context, to *time.Time) (appperiods.Overview, error)
 	ClosingPreview(ctx context.Context, id string) (appperiods.Preview, error)
 	Close(ctx context.Context, id string) (periods.Year, error)
 	Reopen(ctx context.Context, id string) (periods.Year, error)
@@ -59,7 +65,7 @@ func toYear(y periods.Year, ov *appperiods.Overview) genjournal.FinancialYear {
 
 func toPeriods(ov appperiods.Overview) genjournal.Periods {
 	out := genjournal.Periods{Years: make([]genjournal.FinancialYear, len(ov.Years)),
-		VatPeriods: make([]genjournal.VATPeriod, len(ov.VAT)), VatFrequency: genjournal.VATFrequency(ov.Frequency), FiscalYearStartMonth: ov.StartMonth, Lock: toLock(ov.Lock)}
+		VatPeriods: make([]genjournal.VATPeriod, len(ov.VAT)), VatFrequency: genjournal.VATFrequency(ov.Frequency), FiscalYearStartMonth: ov.StartMonth, BooksFrom: dateRef(ov.BooksFrom), Lock: toLock(ov.Lock)}
 	for i, y := range ov.Years {
 		out.Years[i] = toYear(y, &ov)
 	}
@@ -113,6 +119,47 @@ func (h *Handler) SetFiscalYearStart(c *gin.Context) {
 		return
 	}
 	ov, err := h.periods.SetStartMonth(c.Request.Context(), req.Month)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, genjournal.PeriodsResponse{Data: toPeriods(ov)})
+}
+
+func (h *Handler) PreviewBooksStart(c *gin.Context, p genjournal.PreviewBooksStartParams) {
+	v, err := h.periods.PreviewBooksStart(c.Request.Context(), dateOf(p.From))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	out := genjournal.BooksStartPreview{From: dateRef(v.To), Previous: dateRef(v.From), Entries: v.State.Entries,
+		VatPeriodsFiledElsewhere: v.State.VATElsewhere, OwnEntries: v.State.OwnEntries, Blockers: []genjournal.BooksStartBlocker{}}
+	for _, b := range v.State.Blockers() {
+		out.Blockers = append(out.Blockers, genjournal.BooksStartBlocker(b))
+	}
+	c.JSON(http.StatusOK, genjournal.BooksStartPreviewResponse{Data: out})
+}
+
+func (h *Handler) SetBooksStart(c *gin.Context) {
+	// from is required, null included: leaving it out by mistake must not
+	// take the date away.
+	var req struct {
+		From json.RawMessage `json:"from"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	if len(req.From) == 0 {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", errBooksFromMissing)
+		return
+	}
+	var from *openapi_types.Date
+	if err := json.Unmarshal(req.From, &from); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	ov, err := h.periods.SetBooksStart(c.Request.Context(), dateOf(from))
 	if err != nil {
 		fail(c, err)
 		return

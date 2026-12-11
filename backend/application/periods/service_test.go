@@ -66,6 +66,43 @@ type store struct {
 	pl      []periods.AccountBalance
 	entries []journal.Entry
 	seq     int
+
+	// The start of the books (periodsapp.BooksStart).
+	books   *time.Time
+	state   periods.BooksStartState
+	removed []time.Time
+	locked  int
+}
+
+func (s *store) BooksFrom(context.Context) (*time.Time, error) { return s.books, nil }
+func (s *store) LockPosting(context.Context) error             { s.locked++; return nil }
+func (s *store) State(context.Context, *time.Time, *time.Time) (periods.BooksStartState, error) {
+	return s.state, nil
+}
+func (s *store) SetBooksFrom(_ context.Context, from *time.Time) error {
+	s.books = from
+	if from != nil {
+		s.first = from
+	}
+	return nil
+}
+func (s *store) RemoveBefore(_ context.Context, from time.Time) error {
+	s.removed = append(s.removed, from)
+	var years []periods.Year
+	for _, y := range s.years {
+		if !y.End.Before(from) {
+			years = append(years, y)
+		}
+	}
+	s.years = years
+	var vat []periods.VATPeriod
+	for _, p := range s.vat {
+		if !p.End.Before(from) {
+			vat = append(vat, p)
+		}
+	}
+	s.vat = vat
+	return nil
 }
 
 func (s *store) id(prefix string) string { s.seq++; return fmt.Sprintf("%s%d", prefix, s.seq) }
@@ -201,7 +238,7 @@ func setUp(t *testing.T, today string) (*periodsapp.Service, *store, *eventrecor
 	st := &store{first: dp("2025-03-01")}
 	out := &eventrecordtest.Outbox{}
 	now := d(today).Add(10 * time.Hour)
-	svc := periodsapp.NewService(periodsapp.Deps{DB: mockDB(t), Store: st, Poster: st, Entries: st, Chart: accounts, Outbox: out,
+	svc := periodsapp.NewService(periodsapp.Deps{DB: mockDB(t), Store: st, Books: st, Poster: st, Entries: st, Chart: accounts, Outbox: out,
 		Now: func() time.Time { return now }})
 	return svc, st, out
 }

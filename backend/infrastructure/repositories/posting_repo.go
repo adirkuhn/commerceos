@@ -41,33 +41,38 @@ func (r *PostingRepo) Lock(ctx context.Context, t posting.SourceType, id string)
 }
 
 // postable is, per kind, the documents that should be posted, oldest
-// first: table alias d. touched is when the document, or what its entry
+// first: table alias d. date is the day a document counts from: one
+// before the books start is not posted. touched is when the document, or what its entry
 // is made from, last changed: a catch-up of changed documents looks at
 // those touched after their last check.
-var postable = map[posting.SourceType]struct{ from, where, order, touched string }{
-	posting.SalesInvoice:     {"invoices d", "d.status = 'issued'", "d.issue_date, d.created_at, d.id", "d.updated_at"},
-	posting.IncomingDocument: {"incoming_documents d", "d.status = 'booked' AND d.kind IN ('purchase_invoice', 'receipt')", "d.document_date, d.created_at, d.id", "d.updated_at"},
+var postable = map[posting.SourceType]struct{ from, where, date, order, touched string }{
+	posting.SalesInvoice:     {"invoices d", "d.status = 'issued'", "d.issue_date", "d.issue_date, d.created_at, d.id", "d.updated_at"},
+	posting.IncomingDocument: {"incoming_documents d", "d.status = 'booked' AND d.kind IN ('purchase_invoice', 'receipt')", "d.document_date", "d.document_date, d.created_at, d.id", "d.updated_at"},
 	// A payment clears what is left of its document at the document's
 	// rate: the document's change, and its other payments, move it.
-	posting.InvoicePayment: {"invoice_payments d", "d.bank_transaction_id IS NULL", "d.paid_on, d.created_at, d.id",
+	posting.InvoicePayment: {"invoice_payments d", "d.bank_transaction_id IS NULL", "d.paid_on", "d.paid_on, d.created_at, d.id",
 		`GREATEST(d.created_at, (SELECT i.updated_at FROM invoices i WHERE i.id = d.invoice_id),
 			(SELECT max(o.created_at) FROM invoice_payments o WHERE o.invoice_id = d.invoice_id))`},
-	posting.IncomingPayment: {"incoming_document_payments d", "d.bank_transaction_id IS NULL", "d.paid_on, d.created_at, d.id",
+	posting.IncomingPayment: {"incoming_document_payments d", "d.bank_transaction_id IS NULL", "d.paid_on", "d.paid_on, d.created_at, d.id",
 		`GREATEST(d.created_at, (SELECT i.updated_at FROM incoming_documents i WHERE i.id = d.document_id),
 			(SELECT max(o.created_at) FROM incoming_document_payments o WHERE o.document_id = d.document_id))`},
 	// A transaction is made from its matches and allocations, and the
 	// documents those pay.
-	posting.BankTransaction: {"bank_transactions d", "TRUE", "d.booking_date, d.created_at, d.id",
+	posting.BankTransaction: {"bank_transactions d", "TRUE", "d.booking_date", "d.booking_date, d.created_at, d.id",
 		`GREATEST(d.updated_at,
 			(SELECT max(a.created_at) FROM bank_allocations a WHERE a.transaction_id = d.id),
 			(SELECT max(GREATEST(p.created_at, i.updated_at)) FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id WHERE p.bank_transaction_id = d.id),
 			(SELECT max(GREATEST(p.created_at, i.updated_at)) FROM incoming_document_payments p JOIN incoming_documents i ON i.id = p.document_id
 				WHERE p.bank_transaction_id = d.id))`},
-	posting.FixedAsset:    {"fixed_assets d", "d.deleted_at IS NULL AND d.incoming_document_id IS NOT NULL", "d.purchase_date, d.created_at, d.id", "d.updated_at"},
-	posting.AssetDisposal: {"fixed_assets d", "d.deleted_at IS NULL AND d.disposed_on IS NOT NULL", "d.disposed_on, d.created_at, d.id", "d.updated_at"},
+	// A purchase moves off its document's line, so it counts from that
+	// document when it is the older one.
+	posting.FixedAsset: {"fixed_assets d", "d.deleted_at IS NULL AND d.incoming_document_id IS NOT NULL",
+		"LEAST(d.purchase_date, (SELECT i.document_date FROM incoming_documents i WHERE i.id = d.incoming_document_id))",
+		"d.purchase_date, d.created_at, d.id", "d.updated_at"},
+	posting.AssetDisposal: {"fixed_assets d", "d.deleted_at IS NULL AND d.disposed_on IS NOT NULL", "d.disposed_on", "d.disposed_on, d.created_at, d.id", "d.updated_at"},
 	// The months recorded so far; the posting service records those that
 	// came due (FixedAssetRepo.DueMonthIDs) and asks that instead.
-	posting.AssetDepreciation: {"fixed_asset_months d JOIN fixed_assets a ON a.id = d.asset_id", "a.deleted_at IS NULL", "d.month, d.id", "a.updated_at"},
+	posting.AssetDepreciation: {"fixed_asset_months d JOIN fixed_assets a ON a.id = d.asset_id", "a.deleted_at IS NULL", "d.month", "d.month, d.id", "a.updated_at"},
 }
 
 // stockDays are the days with stock movements since the shop keeps stock
@@ -76,7 +81,7 @@ var postable = map[posting.SourceType]struct{ from, where, order, touched string
 const stockDays = `SELECT to_char(m.day, 'YYYYMMDD') || '-0000-0000-0000-000000000000' FROM (
 	SELECT (m.occurred_at AT TIME ZONE 'UTC')::date AS day, max(m.created_at) AS moved
 	FROM stock_movements m JOIN bookkeeping_settings s ON s.tenant_id = m.tenant_id
-	WHERE s.stock_from IS NOT NULL AND m.occurred_at >= s.stock_from AND m.type NOT IN ('transfer_in', 'transfer_out')
+	WHERE s.stock_from IS NOT NULL AND m.occurred_at >= GREATEST(s.stock_from, s.books_from) AND m.type NOT IN ('transfer_in', 'transfer_out')
 	GROUP BY 1) m`
 
 func (r *PostingRepo) stockDayIDs(ctx context.Context, changed bool) ([]string, error) {
@@ -116,7 +121,7 @@ func (r *PostingRepo) IDs(ctx context.Context, t posting.SourceType, changed boo
 	if err != nil {
 		return nil, err
 	}
-	where := q.where
+	where := q.where + " AND NOT " + fmt.Sprintf(beforeBooks, q.date)
 	args := []any{}
 	if changed {
 		where += fmt.Sprintf(changedSQL, q.touched)
@@ -127,6 +132,38 @@ func (r *PostingRepo) IDs(ctx context.Context, t posting.SourceType, changed boo
 		return nil, fmt.Errorf("postingRepo.IDs: %w", err)
 	}
 	return ids, nil
+}
+
+// beforeBooks: the day of document d (a date expression) is before the
+// shop's books start; false without a day, or a start.
+const beforeBooks = "COALESCE(%s < (SELECT s.books_from FROM bookkeeping_settings s WHERE s.tenant_id = d.tenant_id), FALSE)"
+
+func (r *PostingRepo) BeforeBooks(ctx context.Context, t posting.SourceType, id string) (bool, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return false, err
+	}
+	var before []bool
+	if t == posting.StockDay {
+		day, err := posting.DayFromID(id)
+		if err != nil {
+			return false, nil // not a day: planning it says so
+		}
+		err = tx.Raw("SELECT COALESCE(?::date < s.books_from, FALSE) FROM bookkeeping_settings s WHERE s.tenant_id = ?",
+			day.Format(time.DateOnly), tenant.IDFromContext(ctx)).Scan(&before).Error
+		if err != nil {
+			return false, fmt.Errorf("postingRepo.BeforeBooks: %w", err)
+		}
+		return len(before) > 0 && before[0], nil
+	}
+	q, ok := postable[t]
+	if !ok {
+		return false, posting.ErrUnknownSource
+	}
+	if err := tx.Raw("SELECT "+fmt.Sprintf(beforeBooks, q.date)+" FROM "+q.from+" WHERE d.id = ?", id).Scan(&before).Error; err != nil {
+		return false, fmt.Errorf("postingRepo.BeforeBooks: %w", err)
+	}
+	return len(before) > 0 && before[0], nil
 }
 
 // ForgetSalesInvoicesAt drops the checks of the invoices with lines at a
