@@ -377,13 +377,16 @@ export interface PackedOrder {
   packed_at: string
   // lm2 user id.
   packed_by: string
+  // The finished packing session -- what was scanned.
+  packing_session_id: string
   // null: no carrier label (yet, or an own delivery).
   label: PackedLabel | null
 }
 
 export interface PackedOrders {
-  // "YYYY-MM-DD": the day listed.
-  day: string
+  // "YYYY-MM-DD": the days listed, both included.
+  from: string
+  to: string
   entries: PackedOrder[]
   total: number
 }

@@ -1,12 +1,13 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { ExternalLink, Home, Tag, TriangleAlert } from 'lucide-react'
+import clsx from 'clsx'
+import { Check, ExternalLink, Home, Tag, TriangleAlert } from 'lucide-react'
 import type { PackedOrder } from '../../oms/types'
 import { orderNumber } from '../orderDisplay'
 import { customerName } from '../../oms/salesOrderDisplay'
 import { useDateFormat } from '../../format/DateFormatProvider'
-import { useSalesOrderDetail } from '../../oms/hooks/useSalesOrderDetail'
+import { usePackedSession } from './usePackedSession'
 import { useShippingLabel } from '../useShippingLabel'
 import { ShippingLabelFlow } from '../ShippingLabelFlow'
 import { ownDeliveryText } from '../../deliveries/localDelivery'
@@ -24,14 +25,14 @@ interface Props {
 }
 
 // One packed order on the Packed tab: when and by whom, its label (print
-// it, or make one through the usual label flow), and its items.
+// it, or make one through the usual label flow), what packing scanned per
+// line, and what it changed.
 export function PackedOrderPanel({ token, entry, nameFor, onError, onLabelMade }: Props) {
   const { t, i18n } = useTranslation(['packing', 'common'])
   const dates = useDateFormat()
   const o = entry.sales_order
   const label = useShippingLabel({ token, activeOrder: o, beforeCreate: async () => true, onError })
-  const { detail } = useSalesOrderDetail(token, o.id)
-  const items = (detail?.line_items ?? []).filter(li => li.quantity > 0)
+  const { scans, error: scansError } = usePackedSession(token, entry.packing_session_id)
 
   useEffect(() => {
     if (label.createdShipmentId) onLabelMade()
@@ -77,15 +78,41 @@ export function PackedOrderPanel({ token, entry, nameFor, onError, onLabelMade }
           )}
         </section>
 
-        {items.length > 0 && (
-          <ul aria-label={t('packed.items')} className="rounded-xl border border-line bg-raised divide-y divide-line">
-            {items.map(li => (
-              <li key={li.id} className="flex items-center justify-between gap-3 px-4 py-2 text-xs">
-                <span className="text-ink">{li.name}</span>
-                <span className="text-ink-3 tabular-nums">× {li.quantity}</span>
-              </li>
-            ))}
-          </ul>
+        {scansError && <p role="alert" className="text-xs text-danger">{scansError}</p>}
+        {scans && scans.lines.length > 0 && (
+          <section aria-label={t('packed.items')}>
+            <h3 className="caps-label-widest text-2xs font-bold text-ink-3 mb-2">{t('packed.items')}</h3>
+            <ul className="rounded-xl border border-line bg-raised divide-y divide-line">
+              {scans.lines.map(line => {
+                const done = line.scanned >= line.ordered
+                return (
+                  <li key={line.id} data-testid="packed-line" className="flex items-center justify-between gap-3 px-4 py-2 text-xs">
+                    <span className="text-ink">{line.name}</span>
+                    <span className={clsx('flex items-center gap-1 tabular-nums', done ? 'text-success' : 'text-warning')}>
+                      {done ? <Check size={12} aria-hidden /> : <TriangleAlert size={12} aria-hidden />}
+                      {t('packed.scanned', { scanned: line.scanned, ordered: line.ordered })}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        )}
+        {scans && scans.changes.length > 0 && (
+          <section aria-label={t('packed.changes')}>
+            <h3 className="caps-label-widest text-2xs font-bold text-ink-3 mb-2">{t('packed.changes')}</h3>
+            <ul className="rounded-xl border border-line bg-raised divide-y divide-line">
+              {scans.changes.map(c => (
+                <li key={c.id} className="flex items-center justify-between gap-3 px-4 py-2 text-xs">
+                  <span className="text-ink">
+                    <span className="font-semibold">{t(`packed.change.${c.action}`)}</span>
+                    {[c.lineName, c.reason].filter(Boolean).map(text => <span key={text} className="text-ink-3"> · {text}</span>)}
+                  </span>
+                  <span className="text-ink-3 tabular-nums">× {c.quantity}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
       </div>
       <ShippingLabelFlow token={token} activeOrder={o} label={label} />

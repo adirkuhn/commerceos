@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { fireEvent, screen, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { renderAt } from '../../../test/renderAt'
 import { PackedOrdersSection } from '../PackedOrdersSection'
 import type { PackedOrder, PackedOrders, SalesOrder } from '../../../oms/types'
 import { WHOLE_QUEUE } from '../../../oms/queueView/useQueueView'
+import type { PackedOrdersFilter } from '../../../oms/api'
 
-const state = { packed: null as PackedOrders | null, gotDay: undefined as string | null | undefined }
+const state = { packed: null as PackedOrders | null, got: undefined as PackedOrdersFilter | undefined, gotDay: undefined as string | null | undefined }
 vi.mock('../../../oms/hooks/usePackedOrders', () => ({
-  usePackedOrders: (_t: string, day: string | null) => { state.gotDay = day; return { packed: state.packed, loading: false, error: '', refresh: vi.fn() } },
+  usePackedOrders: (_t: string, f: PackedOrdersFilter) => { state.got = f; state.gotDay = f.from; return { packed: state.packed, loading: false, error: '', refresh: vi.fn() } },
 }))
 vi.mock('../../../deliveries/useOwnDelivery', () => ({ useOwnDeliveryCheck: () => (o: SalesOrder) => o.id === 'so-own' }))
 vi.mock('../../../format/DateFormatProvider', () => ({
@@ -24,14 +25,14 @@ function entry(id: string, number: string, label: PackedOrder['label']): PackedO
     total_minor_units: 5000, occurred_at: '2026-12-10T09:00:00Z', created_at: '2026-12-10T09:00:00Z', fulfilled: false,
     billing: { first_name: 'Ana', last_name: 'Lima', email: '' },
   }
-  return { sales_order, packed_at: '2026-12-10T13:05:00Z', packed_by: 'u-1', label }
+  return { sales_order, packed_at: '2026-12-10T13:05:00Z', packed_by: 'u-1', packing_session_id: `ps-${id}`, label }
 }
 
 const queueView = { ...WHOLE_QUEUE, withPacked: true, tab: 'packed' as const }
 const nameFor = () => 'Bo'
 
 beforeEach(() => {
-  state.packed = { day: '2026-12-10', total: 3, entries: [
+  state.packed = { from: '2026-12-10', to: '2026-12-10', total: 3, entries: [
     entry('so-1', '1001', { shipment_id: 'sh-1', carrier: 1, barcode: '3SABC', tracking_url: '' }),
     entry('so-2', '1002', null),
     entry('so-own', '1003', null),
@@ -62,12 +63,52 @@ describe('PackedOrdersSection', () => {
   })
 
   it('goes back to today from an earlier day', () => {
-    state.packed = { day: '2026-12-08', total: 0, entries: [] }
+    state.packed = { from: '2026-12-08', to: '2026-12-08', total: 0, entries: [] }
     const { router } = renderAt(<PackedOrdersSection token="tok" queueView={queueView} nameFor={nameFor} />, '/packing', '/packing?queue=packed&day=2026-12-08')
 
-    expect(screen.getByText('Nothing packed on this day.')).toBeTruthy()
+    expect(screen.getByText('Nothing packed.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Today' }))
     expect(router.state.location.search).toBe('?queue=packed')
+  })
+
+  it('lists a range of days, each order with its day', () => {
+    state.packed = { ...state.packed!, from: '2026-12-08' }
+    const { router } = renderAt(<PackedOrdersSection token="tok" queueView={queueView} nameFor={nameFor} />, '/packing', '/packing?queue=packed&day=2026-12-08&to=2026-12-10')
+
+    expect(state.got).toEqual({ from: '2026-12-08', to: '2026-12-10', kind: null, q: null })
+    expect((screen.getByLabelText('From') as HTMLInputElement).value).toBe('2026-12-08')
+    expect(screen.getAllByText('10 Dec 14:05')).toHaveLength(3)
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-12-09' } })
+    expect(router.state.location.search).toBe('?queue=packed&day=2026-12-08&to=2026-12-09')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }))
+    expect(router.state.location.search).toBe('?queue=packed')
+  })
+
+  it('opens a range from a single day', () => {
+    renderAt(<PackedOrdersSection token="tok" queueView={queueView} nameFor={nameFor} />, '/packing', '/packing?queue=packed')
+    fireEvent.click(screen.getByRole('button', { name: 'Pick a range of days' }))
+    expect((screen.getByLabelText('To') as HTMLInputElement).value).toBe('2026-12-10')
+  })
+
+  it('shows frozen orders only and drops the picked order', () => {
+    const { router } = renderAt(<PackedOrdersSection token="tok" queueView={queueView} nameFor={nameFor} />, '/packing', '/packing?queue=packed&packed=so-2')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Frozen' }))
+
+    expect(router.state.location.search).toBe('?queue=packed&kind=frozen')
+    expect(state.got?.kind).toBe('frozen')
+    fireEvent.click(screen.getByRole('button', { name: 'All' }))
+    expect(router.state.location.search).toBe('?queue=packed')
+  })
+
+  it('searches after typing stops', async () => {
+    const { router } = renderAt(<PackedOrdersSection token="tok" queueView={queueView} nameFor={nameFor} />, '/packing', '/packing?queue=packed')
+
+    fireEvent.change(screen.getByLabelText('Order or customer'), { target: { value: ' ana ' } })
+
+    await waitFor(() => expect(router.state.location.search).toBe('?queue=packed&q=ana'))
+    expect(state.got?.q).toBe('ana')
   })
 
   it('opens a packed order from the list and keeps it in the URL', () => {

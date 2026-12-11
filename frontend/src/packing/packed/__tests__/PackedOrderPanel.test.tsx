@@ -8,9 +8,10 @@ import type { PackedOrder, SalesOrder } from '../../../oms/types'
 const label = { openLabel: vi.fn(), createLabel: vi.fn(), ownDelivery: false, canCreateLabel: false, shippingConnection: null as object | null, createdShipmentId: null as string | null }
 vi.mock('../../useShippingLabel', () => ({ useShippingLabel: () => label }))
 vi.mock('../../ShippingLabelFlow', () => ({ ShippingLabelFlow: () => null }))
-vi.mock('../../../oms/hooks/useSalesOrderDetail', () => ({
-  useSalesOrderDetail: () => ({ detail: { line_items: [{ id: 'li-1', name: 'Gouda', quantity: 2 }, { id: 'li-2', name: 'Refunded', quantity: 0 }] } }),
-}))
+const session = { scans: { lines: [{ id: 'li-1', name: 'Gouda', ordered: 2, scanned: 2 }, { id: 'li-2', name: 'Brie', ordered: 3, scanned: 1 }],
+  changes: [{ id: 'sc-1', action: 'refund', lineName: 'Brie', quantity: 2, reason: 'broken' }] } as object | null, error: '' }
+const gotSession: string[] = []
+vi.mock('../usePackedSession', () => ({ usePackedSession: (_t: string, id: string) => { gotSession.push(id); return session } }))
 vi.mock('../../../format/DateFormatProvider', () => ({ useDateFormat: () => ({ formatDateTime: () => '10 Dec 14:05' }) }))
 
 const order = {
@@ -23,7 +24,7 @@ const order = {
 function show(entry: Partial<PackedOrder> = {}, onLabelMade = vi.fn()) {
   render(
     <MemoryRouter>
-      <PackedOrderPanel token="tok" entry={{ sales_order: order, packed_at: '2026-12-10T13:05:00Z', packed_by: 'u-1', label: null, ...entry }}
+      <PackedOrderPanel token="tok" entry={{ sales_order: order, packed_at: '2026-12-10T13:05:00Z', packed_by: 'u-1', label: null, packing_session_id: 'ps-1', ...entry }}
         nameFor={() => 'Bo'} onError={vi.fn()} onLabelMade={onLabelMade} />
     </MemoryRouter>,
   )
@@ -31,6 +32,7 @@ function show(entry: Partial<PackedOrder> = {}, onLabelMade = vi.fn()) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  gotSession.length = 0
   Object.assign(label, { ownDelivery: false, canCreateLabel: false, shippingConnection: null, createdShipmentId: null })
 })
 
@@ -43,8 +45,17 @@ describe('PackedOrderPanel', () => {
     expect(screen.getByRole('link', { name: 'Track' }).getAttribute('href')).toBe('https://track/3SABC')
     fireEvent.click(screen.getByRole('button', { name: 'Print label' }))
     expect(label.openLabel).toHaveBeenCalledWith('sh-1')
-    expect(screen.getByText('Gouda')).toBeTruthy()
-    expect(screen.queryByText('Refunded')).toBeNull()
+  })
+
+  it('shows what packing scanned per line and what it changed', () => {
+    show()
+
+    expect(gotSession).toContain('ps-1')
+    const lines = screen.getAllByTestId('packed-line').map(li => li.textContent)
+    expect(lines).toEqual(['Gouda2 of 2 scanned', 'Brie1 of 3 scanned'])
+    const changes = screen.getByRole('region', { name: 'Changes' })
+    expect(changes.textContent).toContain('Refunded · Brie · broken')
+    expect(changes.textContent).toContain('× 2')
   })
 
   it('makes a missing label through the usual flow and re-reads the list after', () => {

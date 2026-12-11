@@ -350,7 +350,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 	).WithOrigins(appintegrations.NewListSalesOrderOriginsUseCase(db, repositories.NewSalesOrderOriginRepo(db))).
 		WithCharges(appoms.NewListSalesOrderChargeTotalsUseCase(db, lineItemRepo)).
 		WithPackedOrders(appoms.NewListPackedOrdersUseCase(db, salesOrderRepo, repositories.NewTenantSettingsRepo(db),
-			packedLabelsFromShipping{appshipping.NewOrderLabelsUseCase(db, repositories.NewShipmentRepo(db))})).WithEditSalesOrder(appoms.NewEditSalesOrderUseCase(db, salesOrderRepo, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), lineItemRepo, linkRepo, skuRepo, allocateStock, recordMovement,
+			packedLabelsFromShipping{appshipping.NewOrderLabelsUseCase(db, repositories.NewShipmentRepo(db))}).WithOwnDelivery(ownDelivery)).WithEditSalesOrder(appoms.NewEditSalesOrderUseCase(db, salesOrderRepo, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), lineItemRepo, linkRepo, skuRepo, allocateStock, recordMovement,
 		pickingSessionRepo, packingSessionRepo, outboxRepo, NewSalesLineCodes(db))).WithDrafts(appoms.NewOrderDraftsUseCase(db, repositories.NewOrderDraftRepo(db))).
 		WithDocuments(documents).
 		WithLayout(appoms.NewSetOrderLayoutUseCase(db, salesOrderRepo, outboxRepo)).

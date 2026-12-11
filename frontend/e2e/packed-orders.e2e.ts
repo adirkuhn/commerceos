@@ -29,6 +29,7 @@ test("a packed order shows on today's Packed tab", async ({ page, request, token
   })
   try {
     const session = await api<Id>(request, token, `/sales-orders/${order.sales_order.id}/packing`, { method: 'POST' })
+    await api(request, token, `/packing-sessions/${session.id}/scan`, { method: 'POST', body: { sku_id: sku.id } })
     const done = await api<CompletePackingResult>(request, token, `/packing-sessions/${session.id}/complete`, { method: 'POST', body: {} })
     expect(done.completed).toBe(true)
 
@@ -41,12 +42,26 @@ test("a packed order shows on today's Packed tab", async ({ page, request, token
 
     await row.click()
     await expect(page).toHaveURL(/packed=/)
-    await expect(page.getByRole('list', { name: 'Items' }).getByText('E2E packed item')).toBeVisible()
+    const scanned = page.getByRole('region', { name: 'Scanned items' }).getByTestId('packed-line')
+    await expect(scanned.filter({ hasText: 'E2E packed item' })).toContainText('1 of 1 scanned')
     await page.screenshot({ path: 'e2e-screenshots/packed-orders.png', fullPage: true })
 
     // Refresh keeps the tab and the order; the day before doesn't list it.
     await page.reload()
-    await expect(page.getByRole('list', { name: 'Items' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Scanned items' })).toBeVisible()
+
+    // A regular order: gone under Frozen, back under Regular; the search finds it by number.
+    await page.getByRole('button', { name: 'Frozen' }).click()
+    await expect(page).toHaveURL(/kind=frozen/)
+    await expect(page.getByTestId('packed-order').filter({ hasText: `#${number}` })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Regular' }).click()
+    await expect(page.getByTestId('packed-order').filter({ hasText: `#${number}` })).toBeVisible()
+    await page.getByLabel('Order or customer').fill(number)
+    await expect(page).toHaveURL(new RegExp(`q=${number}`))
+    await expect(page.getByTestId('packed-order')).toHaveCount(1)
+    await page.getByLabel('Order or customer').fill('')
+    await page.getByRole('button', { name: 'All' }).click()
+
     await page.getByRole('button', { name: 'Previous day' }).click()
     await expect(page.getByTestId('packed-order').filter({ hasText: `#${number}` })).toHaveCount(0)
   } finally {

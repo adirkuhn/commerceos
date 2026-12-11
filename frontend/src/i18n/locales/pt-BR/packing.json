@@ -162,7 +162,7 @@
     "prevDay": "Dia anterior",
     "nextDay": "Próximo dia",
     "today": "Hoje",
-    "empty": "Nada embalado neste dia.",
+    "empty": "Nada embalado.",
     "by": "por {{name}}",
     "noLabel": "Sem etiqueta ainda",
     "ownDelivery": "Entrega própria",
@@ -172,9 +172,25 @@
     "track": "Rastrear",
     "printLabel": "Imprimir etiqueta",
     "createLabel": "Criar etiqueta",
-    "items": "Itens",
+    "items": "Itens escaneados",
     "selectOrder": "Escolha um pedido embalado para ver a etiqueta e os itens.",
     "count_one": "{{count}} embalado",
-    "count_other": "{{count}} embalados"
+    "count_other": "{{count}} embalados",
+    "from": "De",
+    "to": "Até",
+    "range": "Escolher um período",
+    "search": "Pedido ou cliente",
+    "kind": "Tipo de pedido",
+    "kindAll": "Todos",
+    "kindRegular": "Normal",
+    "kindFrozen": "Congelado",
+    "scanned": "{{scanned}} de {{ordered}} escaneados",
+    "changes": "Alterações",
+    "change": {
+      "substitute": "Substituído",
+      "freebie": "Item grátis",
+      "new_item": "Item adicionado",
+      "refund": "Reembolsado"
+    }
   }
 }

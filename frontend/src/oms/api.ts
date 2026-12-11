@@ -115,9 +115,23 @@ export function listPackingQueue(token: string, params: { page?: number; perPage
 
 // The packing page's Packed tab: orders packed on day ("YYYY-MM-DD"; the
 // shop's today when left out), most recently packed first.
-export function listPackedOrders(token: string, params: { day?: string | null; perPage?: number } = {}): Promise<PackedOrders> {
+// The Packed tab's filter: days from..to (both included; from null is
+// today, to null is from), regular or frozen only, and a search.
+export interface PackedOrdersFilter {
+  from?: string | null
+  to?: string | null
+  kind?: PackedKind | null
+  q?: string | null
+}
+
+export type PackedKind = 'regular' | 'frozen'
+
+export function listPackedOrders(token: string, params: PackedOrdersFilter & { perPage?: number } = {}): Promise<PackedOrders> {
   const qs = new URLSearchParams()
-  if (params.day) qs.set('day', params.day)
+  if (params.from) qs.set('from', params.from)
+  if (params.to) qs.set('to', params.to)
+  if (params.kind) qs.set('view', params.kind)
+  if (params.q?.trim()) qs.set('q', params.q.trim())
   if (params.perPage) qs.set('per_page', String(params.perPage))
   const query = qs.toString()
   return request<PackedOrders>(`${appEnv().VITE_API_BASE_URL}/packed-orders${query ? `?${query}` : ''}`, token)
