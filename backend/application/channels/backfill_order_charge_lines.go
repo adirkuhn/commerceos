@@ -194,20 +194,20 @@ func (uc *BackfillOrderChargeLinesUseCase) line(ctx context.Context, orderID str
 		}
 		before := *order
 		var charges []omsDomain.SalesOrderLineItem
+		var addedTax int64
 		fields := map[string]any{}
 		if woo != nil {
 			wc := wooCharges(*woo)
-			charges = wooChargeLineItems(vatCodes, order.TenantID, wc, uc.now())
+			charges, addedTax = wooChargeLineItems(vatCodes, order.TenantID, goods, wc, uc.now())
 			ct := wooChargeTotals(wc)
 			fields["shipping_total_minor_units"], fields["fee_label"], fields["fee_total_minor_units"] = ct.ShippingMinorUnits, ct.FeeLabel, ct.FeeMinorUnits
 			order.ShippingTotalMinorUnits, order.FeeLabel, order.FeeTotalMinorUnits = ct.ShippingMinorUnits, ct.FeeLabel, ct.FeeMinorUnits
 		} else {
-			var addedTax int64
 			charges, addedTax = legacyChargeLineItems(vatCodes, *order, goods, uc.now())
-			if addedTax != 0 {
-				fields["tax_total_minor_units"] = order.TaxTotalMinorUnits + addedTax
-				order.TaxTotalMinorUnits += addedTax
-			}
+		}
+		if addedTax != 0 {
+			order.TaxTotalMinorUnits += addedTax
+			fields["tax_total_minor_units"] = order.TaxTotalMinorUnits
 		}
 		for i := range charges {
 			charges[i].SalesOrderID = orderID
@@ -252,14 +252,9 @@ func legacyChargeLineItems(vatCodes *apptax.OrderCodes, order omsDomain.SalesOrd
 			TenantID: order.TenantID, Kind: c.Kind, Name: c.Name, Quantity: 1, StockStatus: omsDomain.StockStatusDecremented, CreatedAt: now,
 		}
 		if c.AtGoodsVAT {
-			for _, share := range vatCodes.FollowGoods(goods, c.Amount, true) {
-				l := line
-				a := share.Amounts
-				l.PriceMinorUnits, l.SubtotalMinorUnits, l.SubtotalTaxMinorUnits = a.Total, a.Subtotal, a.SubtotalTax
-				l.TotalMinorUnits, l.TotalTaxMinorUnits, l.TotalIncludesTax, l.VATCodeID = a.Total, a.TotalTax, true, share.VATCodeID
-				lines = append(lines, l)
-				addedTax += a.TotalTax
-			}
+			shares, tax := goodsVATLines(vatCodes, line, goods, c.Amount)
+			lines = append(lines, shares...)
+			addedTax += tax
 			continue
 		}
 		net := c.Amount

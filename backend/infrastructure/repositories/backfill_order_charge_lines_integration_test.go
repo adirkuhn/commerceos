@@ -21,20 +21,22 @@ import (
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
-// backfillWoo answers GetOrder with one Woo order; nothing else is asked.
+// backfillWoo answers GetOrder from its orders by id; nothing else is asked.
 type backfillWoo struct {
 	integrationsDomain.WooClient
-	order   integrationsDomain.WooOrder
+	orders  map[string]integrationsDomain.WooOrder
 	fetched []string
 }
 
 func (w *backfillWoo) GetOrder(_ context.Context, id string) (*integrationsDomain.WooOrder, error) {
 	w.fetched = append(w.fetched, id)
-	o := w.order
+	o := w.orders[id]
 	return &o, nil
 }
 
-func (w *backfillWoo) ClientFor(context.Context, string) (integrationsDomain.WooClient, error) { return w, nil }
+func (w *backfillWoo) ClientFor(context.Context, string) (integrationsDomain.WooClient, error) {
+	return w, nil
+}
 
 // The backfill lines the shipping and fees of orders saved before they
 // were lines -- and only those: an order without any, or already lined,
@@ -60,6 +62,7 @@ func TestBackfillOrderChargeLines_Integration(t *testing.T) {
 		goods   omsDomain.SalesOrderLineItem
 		charges []omsDomain.SalesOrderLineItem
 		woo     bool
+		wooID   string
 	}
 	seeds := map[string]*seed{
 		// Shipping charged at 0% beside 9% goods.
@@ -70,7 +73,10 @@ func TestBackfillOrderChargeLines_Integration(t *testing.T) {
 			goods: omsDomain.SalesOrderLineItem{TotalMinorUnits: 1210, TotalTaxMinorUnits: 210, TotalIncludesTax: true, VATCodeID: &high}},
 		// A Woo order whose fee was never kept: only its total shows it.
 		"woo": {order: omsDomain.SalesOrder{ShippingTotalMinorUnits: 400, TaxTotalMinorUnits: 135, TotalMinorUnits: 1635},
-			goods: omsDomain.SalesOrderLineItem{TotalMinorUnits: 1000, TotalTaxMinorUnits: 90, VATCodeID: &low}, woo: true},
+			goods: omsDomain.SalesOrderLineItem{TotalMinorUnits: 1000, TotalTaxMinorUnits: 90, VATCodeID: &low}, woo: true, wooID: "7001"},
+		// The same, its shipping charged at 0%.
+		"woozero": {order: omsDomain.SalesOrder{ShippingTotalMinorUnits: 545, TaxTotalMinorUnits: 99, TotalMinorUnits: 1744},
+			goods: omsDomain.SalesOrderLineItem{TotalMinorUnits: 1000, TotalTaxMinorUnits: 90, VATCodeID: &low}, woo: true, wooID: "7002"},
 		"nothing": {order: omsDomain.SalesOrder{TaxTotalMinorUnits: 90, TotalMinorUnits: 1090},
 			goods: omsDomain.SalesOrderLineItem{TotalMinorUnits: 1000, TotalTaxMinorUnits: 90}},
 		"lined": {order: omsDomain.SalesOrder{ShippingTotalMinorUnits: 500, TaxTotalMinorUnits: 135, TotalMinorUnits: 1635},
@@ -100,7 +106,7 @@ func TestBackfillOrderChargeLines_Integration(t *testing.T) {
 			}
 			if s.woo {
 				if err := originRepo.Save(ctx, &integrationsDomain.SalesOrderOrigin{TenantID: tid, SalesOrderID: o.ID, Origin: integrationsDomain.OriginWooCommerce,
-					ConnectionID: &connID, ExternalOrderID: "7001", CreatedAt: now}); err != nil {
+					ConnectionID: &connID, ExternalOrderID: s.wooID, CreatedAt: now}); err != nil {
 					return err
 				}
 			}
@@ -108,9 +114,10 @@ func TestBackfillOrderChargeLines_Integration(t *testing.T) {
 		return nil
 	}))
 
-	woo := &backfillWoo{order: integrationsDomain.WooOrder{
-		ShippingLines: []integrationsDomain.WooShippingLine{{MethodTitle: "PostNL", Total: "4.00", TotalTax: "0.36"}},
-		FeeLines:      []integrationsDomain.WooFeeLine{{Name: "Ice pack", Total: "1.00", TotalTax: "0.09"}},
+	icePack := []integrationsDomain.WooFeeLine{{Name: "Ice pack", Total: "1.00", TotalTax: "0.09"}}
+	woo := &backfillWoo{orders: map[string]integrationsDomain.WooOrder{
+		"7001": {ShippingLines: []integrationsDomain.WooShippingLine{{MethodTitle: "PostNL", Total: "4.00", TotalTax: "0.36"}}, FeeLines: icePack},
+		"7002": {ShippingLines: []integrationsDomain.WooShippingLine{{MethodTitle: "PostNL", Total: "5.45", TotalTax: "0.00"}}, FeeLines: icePack},
 	}}
 	outbox := repositories.NewOutboxRepository(db)
 	uc := appchannels.NewBackfillOrderChargeLinesUseCase(db, orders, orders, lines, appintegrations.NewSalesOrderOrigins(originRepo), woo,
@@ -118,12 +125,12 @@ func TestBackfillOrderChargeLines_Integration(t *testing.T) {
 
 	result, err := uc.Execute(ctx, appchannels.BackfillOrderChargeLinesInput{})
 	require.NoError(t, err)
-	assert.Equal(t, 3, result.Processed, "zero, incl and woo")
-	assert.Equal(t, 4, result.LinesCreated)
+	assert.Equal(t, 4, result.Processed, "zero, incl, woo and woozero")
+	assert.Equal(t, 6, result.LinesCreated)
 	assert.Empty(t, result.Errors)
 	assert.Empty(t, result.OffTotal)
 	assert.Empty(t, result.NextCursor)
-	assert.Equal(t, []string{"7001"}, woo.fetched)
+	assert.ElementsMatch(t, []string{"7001", "7002"}, woo.fetched)
 
 	chargesOf := func(name string) ([]omsDomain.SalesOrderLineItem, *omsDomain.SalesOrder) {
 		var charges []omsDomain.SalesOrderLineItem
@@ -166,6 +173,14 @@ func TestBackfillOrderChargeLines_Integration(t *testing.T) {
 	assert.Equal(t, "Ice pack", wooOrder.FeeLabel)
 	assert.Equal(t, int64(100), wooOrder.FeeTotalMinorUnits)
 	assert.Equal(t, int64(135), wooOrder.TaxTotalMinorUnits)
+
+	wooZero, wooZeroOrder := chargesOf("woozero")
+	require.Len(t, wooZero, 2)
+	assert.Equal(t, int64(545), wooZero[0].TotalInclTax(), "the amount paid stays")
+	assert.Equal(t, int64(45), wooZero[0].TotalTaxMinorUnits, "the goods' 9% taken out of it")
+	assert.Equal(t, low, *wooZero[0].VATCodeID)
+	assert.Equal(t, int64(1744), wooZeroOrder.TotalMinorUnits)
+	assert.Equal(t, int64(99+45), wooZeroOrder.TaxTotalMinorUnits)
 
 	lined, _ := chargesOf("lined")
 	assert.Len(t, lined, 1, "an order already lined is left alone")

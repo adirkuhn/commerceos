@@ -23,8 +23,8 @@ paths:
         only as amounts on the order. This lines up to 25 such orders (by
         id): a WooCommerce order with fees is read again from WooCommerce,
         any other order's shipping and fee amounts become lines carrying
-        the order's VAT beyond its goods. Shipping charged at 0% beside
-        taxed goods takes the goods' VAT out of its amount: the order's
+        the order's VAT beyond its goods. Shipping or a fee charged at 0%
+        beside taxed goods takes the goods' VAT out of its amount: the order's
         total stays, its VAT grows. Only orders change, never invoices; an
         order that already has a shipping or fee line is skipped, so it
         can run again. Call again with next_cursor until it comes back null.
