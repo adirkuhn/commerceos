@@ -307,7 +307,7 @@
     "providers": {
       "text": "Desligue um provedor para não oferecê-lo mais na embalagem. A conexão e as configurações continuam.",
       "internal": "Entrega própria",
-      "internalText": "Pedidos que você mesmo entrega, com suas transportadoras. Sem etiqueta de transportadora.",
+      "internalText": "Pedidos que você mesmo entrega, com suas transportadoras. Imprime sua própria etiqueta A6; nada vai para o MyParcel ou outra transportadora.",
       "settings": "Configurações",
       "ships": "Envia: {{carriers}}",
       "toggle": "Usar {{name}}",

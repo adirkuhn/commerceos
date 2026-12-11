@@ -30,9 +30,9 @@ type moduleChecker interface {
 }
 
 // OwnDeliveryCheck refuses carrier work (a label, a MyParcel order) for an
-// order the shop delivers itself: a booked delivery, or an own-delivery
-// shipping method. Only while the Deliveries module is on: a shop that
-// turned it off ships every order by carrier.
+// order the shop delivers itself: a shipping method mapped to own delivery
+// (while the Shipping module, which holds the mappings, is on), or a
+// booked delivery (while the Deliveries module is on).
 type OwnDeliveryCheck struct {
 	db          *gorm.DB
 	orders      salesOrderTotalGetter
@@ -46,12 +46,17 @@ func NewOwnDeliveryCheck(db *gorm.DB, orders salesOrderTotalGetter, ownDelivery 
 
 // Allow returns nil when a carrier may handle the order.
 func (c *OwnDeliveryCheck) Allow(ctx context.Context, salesOrderID string) error {
-	on, err := c.modules.Enabled(ctx, settingsDomain.ModuleDeliveries)
+	// Deliveries builds on Shipping: with Shipping off, both are.
+	mapped, err := c.modules.Enabled(ctx, settingsDomain.ModuleShipping)
+	if err != nil {
+		return fmt.Errorf("shipping module: %w", err)
+	}
+	if !mapped {
+		return nil
+	}
+	booked, err := c.modules.Enabled(ctx, settingsDomain.ModuleDeliveries)
 	if err != nil {
 		return fmt.Errorf("deliveries module: %w", err)
-	}
-	if !on {
-		return nil
 	}
 	methods, err := c.ownDelivery.OwnDeliveryMethods(ctx)
 	if err != nil {
@@ -64,6 +69,9 @@ func (c *OwnDeliveryCheck) Allow(ctx context.Context, salesOrderID string) error
 	})
 	if err != nil {
 		return err
+	}
+	if !booked && !methods.Includes(order.ShippingMethod) {
+		return nil
 	}
 	return order.CanCreateCarrierLabel(methods)
 }

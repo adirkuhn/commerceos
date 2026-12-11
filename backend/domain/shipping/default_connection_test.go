@@ -48,3 +48,11 @@ func TestResolveDefaultConnection_sameCreatedAtBreaksTieByID(t *testing.T) {
 
 	assert.Equal(t, "a", shippingDomain.ResolveDefaultConnection(conns, nil))
 }
+
+func TestShippingPreferences_ProviderOn(t *testing.T) {
+	var never *shippingDomain.ShippingPreferences
+	assert.True(t, never.ProviderOn("internal"), "everything is on until turned off")
+	prefs := &shippingDomain.ShippingPreferences{DisabledProviders: []string{"internal"}}
+	assert.False(t, prefs.ProviderOn("internal"))
+	assert.True(t, prefs.ProviderOn("conn-1"))
+}

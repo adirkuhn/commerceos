@@ -172,7 +172,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret, publicAPIBaseURL st
 			appintegrations.NewUpdatePostNLConnectionUseCase(db, connRepo, encryptionSecret, outboxRepo),
 		),
 	)
-	h.WithOwnDeliveryLabel(appshipping.NewCreateOwnDeliveryLabelUseCase(db, salesOrderRepo, ownDeliveryMethods, shipmentRepo, labelRepo,
+	h.WithOwnDeliveryLabel(appshipping.NewCreateOwnDeliveryLabelUseCase(db, salesOrderRepo, ownDeliveryMethods, preferencesRepo, shipmentRepo, labelRepo,
 		addressResolver, tenantSettingsRepo, docpdf.DeliveryLabelRenderer{}, outboxRepo, recordActivity))
 	genshipping.RegisterHandlersWithOptions(rg, h, genshipping.GinServerOptions{})
 }

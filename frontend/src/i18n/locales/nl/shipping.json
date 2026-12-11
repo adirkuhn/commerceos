@@ -307,7 +307,7 @@
     "providers": {
       "text": "Zet een provider uit om hem niet meer aan te bieden bij het inpakken. De koppeling en instellingen blijven.",
       "internal": "Eigen bezorging",
-      "internalText": "Bestellingen die je zelf bezorgt, met je eigen vervoerders. Geen vervoerderslabel.",
+      "internalText": "Bestellingen die je zelf bezorgt, met je eigen vervoerders. Print je eigen A6-label; er gaat niets naar MyParcel of een andere vervoerder.",
       "settings": "Instellingen",
       "ships": "Verzendt: {{carriers}}",
       "toggle": "{{name}} gebruiken",

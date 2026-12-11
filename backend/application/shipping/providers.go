@@ -96,7 +96,7 @@ func (uc *ShippingProvidersUseCase) List(ctx context.Context) ([]ShippingProvide
 			return err
 		}
 		for i := range providers {
-			providers[i].Enabled = prefs == nil || !slices.Contains(prefs.DisabledProviders, providers[i].ID)
+			providers[i].Enabled = prefs.ProviderOn(providers[i].ID)
 		}
 		out = providers
 		return nil

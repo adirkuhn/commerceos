@@ -402,7 +402,8 @@ paths:
       operationId: createOwnDeliveryLabel
       summary: >
         Make the A6 label for an order the shop delivers itself (booked
-        delivery appointment, or an own-delivery shipping method): stored
+        delivery appointment, an own-delivery shipping method, or any order
+        staff pick own delivery for): stored
         with a shipment on the built-in own-delivery connection, printed
         through the usual label endpoint. An order with an active own label
         gets that one back.
@@ -421,7 +422,7 @@ paths:
           description: The sales order does not exist.
           $ref: '#/components/responses/Error'
         '422':
-          description: SHIPPING_NOT_OWN_DELIVERY -- a carrier delivers this order.
+          description: SHIPPING_OWN_DELIVERY_OFF -- a carrier order, and own delivery is turned off.
           $ref: '#/components/responses/Error'
 
   /shipping/sales-orders/{salesOrderId}/shipments:

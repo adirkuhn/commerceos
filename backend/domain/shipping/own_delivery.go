@@ -56,6 +56,6 @@ type OwnDeliveryLabelRenderer interface {
 	RenderOwnDeliveryLabel(l OwnDeliveryLabel) ([]byte, error)
 }
 
-// ErrNotOwnDelivery: an own-delivery label was asked for an order a
-// carrier delivers.
-var ErrNotOwnDelivery = errs.New("SHIPPING_NOT_OWN_DELIVERY", "this order is not delivered by the shop itself")
+// ErrOwnDeliveryOff: an own-delivery label was asked for a carrier order
+// while the shop has its internal provider turned off.
+var ErrOwnDeliveryOff = errs.New("SHIPPING_OWN_DELIVERY_OFF", "own delivery is turned off in the shipping setup")

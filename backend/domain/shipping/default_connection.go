@@ -2,6 +2,7 @@ package shipping
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/adirkuhn/commerceos/domain/errs"
@@ -26,6 +27,13 @@ type ShippingPreferences struct {
 	// ProviderInternal) the shop turned off: never suggested or offered.
 	DisabledProviders []string
 	UpdatedAt         time.Time
+}
+
+// ProviderOn reports whether the provider (a connection id or
+// ProviderInternal) may be offered; every one is until the shop turns it
+// off. Safe on nil, a tenant that never saved preferences.
+func (p *ShippingPreferences) ProviderOn(id string) bool {
+	return p == nil || !slices.Contains(p.DisabledProviders, id)
 }
 
 // ShippingPreferencesRepository persists the tenant's ShippingPreferences.
