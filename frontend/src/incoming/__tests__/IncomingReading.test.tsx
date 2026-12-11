@@ -20,7 +20,7 @@ import * as suppliers from '../../suppliers/api'
 import { IncomingDocumentPage } from '../IncomingDocumentPage'
 
 const reading = (over: Partial<IncomingReading> = {}): IncomingReading => ({
-  status: 'done', source: 'ocr', error_code: '', marks: {}, touched: [], supplier: {}, ...over,
+  status: 'done', source: 'ocr', error_code: '', marks: {}, origins: {}, line_origins: [], touched: [], supplier: {}, ...over,
 })
 
 const empty = (r: IncomingReading) => incomingDoc({ supplier_id: null, supplier_name: '', reference: '', document_date: null, due_date: null, lines: [], reading: r })
@@ -113,5 +113,57 @@ describe('reading a document', () => {
     await waitFor(() => expect(screen.getByLabelText('Due date')).toHaveValue('2026-03-31'))
     expect(api.supplierHints).toHaveBeenCalledWith('t', 'sup-1', 'purchase_invoice')
     expect(document.querySelectorAll('[data-mark="memory"]').length).toBe(2)
+  })
+
+  const by = (over = {}) => ({ source: 'ocr' as const, reason: '' as const, matched: [], words: [], ...over })
+
+  it('says next to each field where its value came from and why', async () => {
+    vi.mocked(api.getIncoming).mockResolvedValue(incomingDoc({ reading: reading({
+      source: 'ai',
+      marks: { kind: 'read', supplier: 'read', reference: 'unsure', document_date: 'read', due_date: 'memory', prices_include_tax: 'read' },
+      origins: {
+        kind: by({ reason: 'words', words: ['Kassabon', 'Pin'] }), supplier: by({ reason: 'supplier_match', matched: ['vat_number', 'zipcode'] }),
+        reference: by(), document_date: by({ source: 'ai' }), due_date: by({ source: '', reason: 'payment_term' }), prices_include_tax: by({ reason: 'totals' }),
+      },
+      supplier: { vat_number: 'NL001234560B01', zipcode: '1234 AB' },
+    }) }))
+    page()
+
+    expect(await screen.findByRole('img', { name: "Found by VAT number 'NL001234560B01' and postcode '1234 AB'." })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: "We told the type by words in the attachment: 'Kassabon' and 'Pin'." })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Read from the attachment (scan), but not sure: check it.' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Filled in from the attachment (read by the AI connection).' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: "Filled in from this supplier's payment term." })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Told by the amounts: what the lines add up to.' })).toBeInTheDocument()
+    expect(screen.getByText('Filled in 6 fields from the scan and AI connection.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Date')).toHaveValue('2026-03-01')
+  })
+
+  it('marks the lines the AI read and links what came from an earlier document', async () => {
+    const l = incomingDoc().lines[0]
+    vi.mocked(api.getIncoming).mockResolvedValue(incomingDoc({
+      lines: [{ ...l, ledger_account_id: 'acc-fuel' }, { ...l, id: 'l2', description: 'Ink', ledger_account_id: 'acc-fuel' }],
+      reading: reading({ marks: { lines: 'unsure', line_categories: 'memory' }, line_origins: [
+        { source: 'ai', category: 'earlier', vat: '', document_id: 'doc-0' }, { source: 'ai', category: 'supplier', vat: '' },
+      ] }),
+    }))
+    vi.mocked(api.updateIncoming).mockImplementation(async () => incomingDoc())
+    page()
+
+    const byAI = 'Read from the attachment (read by the AI connection), but not sure: check it.'
+    expect(await screen.findAllByRole('img', { name: byAI })).toHaveLength(2)
+    expect(screen.getByRole('link', { name: 'Filled in from an earlier document of this supplier.' })).toHaveAttribute('href', '/incoming/doc-0')
+    expect(screen.getByRole('img', { name: "Filled in with this supplier's default category." })).toBeInTheDocument()
+
+    await userEvent.type(screen.getByLabelText('Description 1'), 'X')
+    expect(screen.getAllByRole('img', { name: byAI })).toHaveLength(1)
+    expect(screen.queryByRole('link', { name: 'Filled in from an earlier document of this supplier.' })).not.toBeInTheDocument()
+  })
+
+  it('shows an older reading without its details', async () => {
+    vi.mocked(api.getIncoming).mockResolvedValue(incomingDoc({ reading: reading({ marks: { reference: 'read', lines: 'read' } }) }))
+    page()
+    expect(await screen.findAllByRole('img', { name: 'Filled in from the attachment.' })).toHaveLength(2)
+    expect(screen.getByTestId('incoming-lines-marks')).toHaveTextContent('Lines')
   })
 })

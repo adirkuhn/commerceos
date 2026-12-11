@@ -21,9 +21,12 @@ func (f *fakeSvc) Recognition(_ context.Context, id string) (*incoming.Recogniti
 	}
 	total := int64(2420)
 	return &incoming.Recognition{DocumentID: id, Status: incoming.ReadDone, Source: "ocr", ReadTotalMinor: &total,
-		Marks:    map[incoming.Field]incoming.Mark{incoming.FieldReference: incoming.MarkUnsure},
-		Touched:  []incoming.Field{incoming.FieldDueDate},
-		Supplier: incoming.ReadSupplier{Name: "Beispiel GmbH", IBAN: "NL91ABNA0417164300"}}, nil
+		Marks: map[incoming.Field]incoming.Mark{incoming.FieldReference: incoming.MarkUnsure},
+		Origins: map[incoming.Field]incoming.Origin{incoming.FieldReference: {Source: "ocr"},
+			incoming.FieldSupplier: {Source: "ocr", Reason: incoming.ReasonSupplierMatch, Matched: []string{"iban"}}},
+		LineOrigins: []incoming.LineOrigin{{Source: "ai", Category: incoming.FromEarlier, DocumentID: "d0"}},
+		Touched:     []incoming.Field{incoming.FieldDueDate},
+		Supplier:    incoming.ReadSupplier{Name: "Beispiel GmbH", IBAN: "NL91ABNA0417164300"}}, nil
 }
 
 func (f *fakeSvc) ReadAgain(_ context.Context, id string) (*incoming.Recognition, error) {
@@ -62,6 +65,12 @@ func TestGetIncomingDocument_CarriesItsReading(t *testing.T) {
 	assert.Equal(t, genincoming.ReadingStatus("done"), r.Status)
 	assert.Equal(t, genincoming.Mark("unsure"), r.Marks["reference"])
 	assert.Equal(t, []string{"due_date"}, r.Touched)
+	assert.Equal(t, []string{"iban"}, r.Origins["supplier"].Matched)
+	assert.Equal(t, genincoming.FieldOriginReason("supplier_match"), r.Origins["supplier"].Reason)
+	assert.NotNil(t, r.Origins["reference"].Words, "lists are never null")
+	require.Len(t, r.LineOrigins, 1)
+	assert.Equal(t, genincoming.LineOriginSource("ai"), r.LineOrigins[0].Source)
+	assert.Equal(t, "d0", *r.LineOrigins[0].DocumentId)
 	assert.Equal(t, "NL91ABNA0417164300", *r.Supplier.Iban)
 	assert.Equal(t, int64(2420), *r.ReadTotalMinor)
 }

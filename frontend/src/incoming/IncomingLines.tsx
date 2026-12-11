@@ -4,6 +4,8 @@ import type { LedgerAccount, VatCode } from '../bookkeeping/types'
 import { SearchSelect } from '../components/common/SearchSelect'
 import { LineVatPicker } from '../documents/lines/LineVatPicker'
 import { Money } from '../format/amountVisibility'
+import { LineMemoryRemark, LineRemark } from './Remarks'
+import type { LineOrigin } from './types'
 import { formatQuantity, lineAmount, parseMinor, parseQuantity } from '../invoices/numbers'
 
 // A line as typed: numbers stay text until they read as one.
@@ -31,8 +33,12 @@ export function lineDraftFrom(l: { id: string; description: string; quantity_mil
 
 // The lines of a purchase invoice or receipt: what was bought, at what
 // price, with its purchase VAT rate and the cost category it is booked to.
-export function IncomingLines({ lines, onChange, codes, accounts, currency, readOnly, onMakeAsset }: {
+export function IncomingLines({ lines, origins = [], unsure = false, onChange, codes, accounts, currency, readOnly, onMakeAsset }: {
   lines: LineDraft[]
+  /** Where each line came from, by position; null for one typed in. */
+  origins?: (LineOrigin | null)[]
+  /** The lines read are to be checked. */
+  unsure?: boolean
   onChange: (lines: LineDraft[]) => void
   codes: VatCode[]
   accounts: LedgerAccount[]
@@ -69,11 +75,15 @@ export function IncomingLines({ lines, onChange, codes, accounts, currency, read
           {lines.map((l, i) => {
             const qty = parseQuantity(l.quantity)
             const price = parseMinor(l.price)
+            const origin = origins[i]
             return (
               <tr key={l.key} className="align-top border-t border-line/60">
                 <td className="py-1 pr-2">
-                  <input aria-label={`${t('lines.description')} ${i + 1}`} value={l.description} disabled={readOnly}
-                    onChange={e => set(i, { description: e.target.value })} className={field} />
+                  <div className="flex items-center gap-1">
+                    {origin && <LineRemark origin={origin} unsure={unsure} />}
+                    <input aria-label={`${t('lines.description')} ${i + 1}`} value={l.description} disabled={readOnly}
+                      onChange={e => set(i, { description: e.target.value })} className={field} />
+                  </div>
                   {accounts.length > 0 && (
                     <div className="mt-1 flex items-center gap-1 text-2xs text-ink-4">
                       <span aria-hidden>{t('lines.category')}</span>
@@ -82,6 +92,7 @@ export function IncomingLines({ lines, onChange, codes, accounts, currency, read
                         : <SearchSelect value={l.ledger_account_id ?? ''} options={categoriesFor(l.ledger_account_id)} onChange={id => set(i, { ledger_account_id: id || null })}
                             label={`${t('lines.category')} ${i + 1}`} searchLabel={t('lines.findCategory')} noMatches={t('doc.noMatches')}
                             className="rounded px-1 py-0.5 text-2xs text-ink-3 hover:bg-hover" />}
+                      {origin && <LineMemoryRemark from={origin.category} documentId={origin.document_id} />}
                     </div>
                   )}
                 </td>
@@ -96,10 +107,13 @@ export function IncomingLines({ lines, onChange, codes, accounts, currency, read
                     onChange={e => set(i, { price: e.target.value })} className={`${field} text-right tabular-nums`} />
                 </td>
                 <td className="py-1 pr-2">
-                  {readOnly
-                    ? <span className="px-2 text-ink-3">{codes.find(c => c.id === l.vat_code_id)?.name ?? '—'}</span>
-                    : <LineVatPicker codes={codes} value={l.vat_code_id} onChange={id => set(i, { vat_code_id: id })} label={`${t('lines.vat')} ${i + 1}`}
-                        className="w-full rounded-md border border-line bg-raised px-2 py-1 text-xs" />}
+                  <div className="flex items-center gap-1">
+                    {readOnly
+                      ? <span className="px-2 text-ink-3">{codes.find(c => c.id === l.vat_code_id)?.name ?? '—'}</span>
+                      : <LineVatPicker codes={codes} value={l.vat_code_id} onChange={id => set(i, { vat_code_id: id })} label={`${t('lines.vat')} ${i + 1}`}
+                          className="w-full rounded-md border border-line bg-raised px-2 py-1 text-xs" />}
+                    {origin && <LineMemoryRemark from={origin.vat} documentId={origin.document_id} />}
+                  </div>
                 </td>
                 <td className="py-1 text-right tabular-nums text-ink-2">
                   {qty !== null && price !== null ? <Money minor={lineAmount(qty, price)} currency={currency} /> : '—'}

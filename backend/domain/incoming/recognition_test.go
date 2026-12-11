@@ -194,6 +194,48 @@ func TestApply_PricesInclVATGoWithTheLines(t *testing.T) {
 	})
 }
 
+func TestApply_KeepsWhereEachValueCameFrom(t *testing.T) {
+	d := emptyDraft(t, incoming.PurchaseInvoice)
+	r := incoming.NewRecognition(*d, day)
+	r.Touch(incoming.FieldReference)
+	p := fullProposal()
+	p.Lines.V = append(p.Lines.V, line("Ink", 1000, 500, 2100))
+	bySupplier := incoming.Origin{Source: "ocr", Reason: incoming.ReasonSupplierMatch, Matched: []string{"vat_number"}}
+	p.Origins = map[incoming.Field]incoming.Origin{incoming.FieldSupplier: bySupplier, incoming.FieldReference: {Source: "ocr"}, incoming.FieldLines: {Source: "ai"}}
+	p.LineOrigins = []incoming.LineOrigin{{Source: "ai", Category: incoming.FromEarlier, DocumentID: "doc-0"}, {Source: "ai", Category: incoming.FromEarlier, VAT: incoming.FromEarlier}}
+
+	_, err := r.Apply(d, p, day)
+
+	require.NoError(t, err)
+	assert.Equal(t, bySupplier, r.Origins[incoming.FieldSupplier])
+	assert.NotContains(t, r.Origins, incoming.FieldReference, "the user's field has no remark")
+	assert.Equal(t, p.LineOrigins, r.LineOrigins)
+
+	t.Run("a line the user changes loses its own", func(t *testing.T) {
+		after := *d
+		after.SupplierID = str("sup-mine")
+		after.Lines = []incoming.Line{d.Lines[0], d.Lines[1]}
+		after.Lines[0].LedgerAccountID = str("acc-1")
+		after.Lines[1].VATCodeID = str("vat-1")
+		rec := *r
+		rec.NoteEdits(*d, after)
+		assert.NotContains(t, rec.Origins, incoming.FieldSupplier)
+		assert.Equal(t, []incoming.LineOrigin{{Source: "ai"}, {Source: "ai", Category: incoming.FromEarlier}}, rec.LineOrigins)
+		assert.Equal(t, incoming.FromEarlier, p.LineOrigins[0].Category, "the reading's own are not changed")
+
+		again := after
+		again.Lines = []incoming.Line{after.Lines[0], after.Lines[1]}
+		again.Lines[1].Description = "Toner"
+		rec.NoteEdits(after, again)
+		assert.Equal(t, []incoming.LineOrigin{{Source: "ai"}, {}}, rec.LineOrigins)
+
+		fewer := again
+		fewer.Lines = again.Lines[:1]
+		rec.NoteEdits(again, fewer)
+		assert.Empty(t, rec.LineOrigins, "which line went is not known")
+	})
+}
+
 // The user gave a line the reader filled in another category: reading again
 // must not take it back.
 func TestApply_KeepsTheCategoriesTheUserPicked(t *testing.T) {
@@ -202,6 +244,7 @@ func TestApply_KeepsTheCategoriesTheUserPicked(t *testing.T) {
 		r := incoming.NewRecognition(*d, day)
 		p := fullProposal()
 		p.Lines.V = []incoming.Line{line("Paper A4", 1000, 1210, 2100), line("Ink", 1000, 500, 2100)}
+		p.LineOrigins = []incoming.LineOrigin{{Source: "ocr", Category: incoming.FromEarlier, DocumentID: "doc-0"}, {Source: "ocr", Category: incoming.FromEarlier, DocumentID: "doc-0"}}
 		_, err := r.Apply(d, p, day)
 		require.NoError(t, err)
 		before := *d
@@ -213,6 +256,8 @@ func TestApply_KeepsTheCategoriesTheUserPicked(t *testing.T) {
 	t.Run("they move along to the same line", func(t *testing.T) {
 		d, r, p := setup(t)
 		p.Lines.V = []incoming.Line{line("Delivery", 1000, 100, 2100), line("Paper A4", 2000, 1210, 2100), line("ink 12", 1000, 600, 2100)}
+		fromDefault := incoming.LineOrigin{Source: "ai", Category: incoming.FromSupplier}
+		p.LineOrigins = []incoming.LineOrigin{fromDefault, fromDefault, fromDefault}
 
 		filled, err := r.Apply(d, p, day)
 
@@ -224,6 +269,11 @@ func TestApply_KeepsTheCategoriesTheUserPicked(t *testing.T) {
 		assert.Equal(t, "vat-9", *d.Lines[2].VATCodeID)
 		assert.Equal(t, 900, d.Lines[2].VATRateBasisPoints)
 		assert.True(t, r.IsTouched(incoming.FieldCategories))
+		assert.Equal(t, []incoming.LineOrigin{
+			{Source: "ai", Category: incoming.FromSupplier},
+			{Source: "ai", Category: incoming.FromEarlier, DocumentID: "doc-0"},
+			{Source: "ai"},
+		}, r.LineOrigins, "a category that is kept keeps its remark, the user's has none")
 	})
 	t.Run("the lines stay when one is not there anymore", func(t *testing.T) {
 		d, r, p := setup(t)

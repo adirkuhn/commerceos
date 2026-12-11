@@ -62,6 +62,7 @@ type ReadSupplier struct {
 	Zipcode   string `json:"zipcode,omitempty"`
 	City      string `json:"city,omitempty"`
 	Country   string `json:"country,omitempty"`
+	Phone     string `json:"phone,omitempty"`
 }
 
 // Empty reports that nothing was read about the sender.
@@ -78,8 +79,13 @@ type Recognition struct {
 	Source    string
 	ErrorCode string
 	Marks     map[Field]Mark
-	Touched   []Field
-	Supplier  ReadSupplier
+	// Origins says more about the marked fields, and LineOrigins about the
+	// lines by position; neither is there for a reading from before they
+	// were kept.
+	Origins     map[Field]Origin
+	LineOrigins []LineOrigin
+	Touched     []Field
+	Supplier    ReadSupplier
 	// ReadTotalMinor is the total incl. VAT printed on the file, to
 	// compare with the lines.
 	ReadTotalMinor *int64
@@ -113,6 +119,7 @@ func (r Recognition) IsTouched(f Field) bool { return slices.Contains(r.Touched,
 // reader's.
 func (r *Recognition) Touch(f Field) {
 	delete(r.Marks, f)
+	delete(r.Origins, f)
 	if !r.IsTouched(f) {
 		r.Touched = append(r.Touched, f)
 	}
@@ -141,6 +148,9 @@ type Proposal struct {
 	// Categories is set when categories or VAT codes on Lines came from
 	// the supplier's earlier documents.
 	Categories Mark
+	// Origins and LineOrigins (one per line) are kept for what is filled in.
+	Origins     map[Field]Origin
+	LineOrigins []LineOrigin
 }
 
 // mayFill reports whether the reader may set a field: never one the user
@@ -185,6 +195,9 @@ func (r *Recognition) Apply(d *Document, p Proposal, now time.Time) ([]Field, er
 	if r.Marks == nil {
 		r.Marks = map[Field]Mark{}
 	}
+	if r.Origins == nil {
+		r.Origins = map[Field]Origin{}
+	}
 	in := Input{
 		SupplierID: d.SupplierID, Reference: d.Reference, DocumentDate: d.DocumentDate, DueDate: d.DueDate,
 		Currency: d.Currency, PricesIncludeTax: d.PricesIncludeTax, Notes: d.Notes, Lines: d.Lines,
@@ -194,6 +207,10 @@ func (r *Recognition) Apply(d *Document, p Proposal, now time.Time) ([]Field, er
 	may := func(f Field, set bool) bool { return set && r.mayFill(*d, f) }
 	mark := func(f Field, m Mark) {
 		r.Marks[f] = m
+		delete(r.Origins, f)
+		if o, ok := p.Origins[f]; ok {
+			r.Origins[f] = o
+		}
 		filled = append(filled, f)
 	}
 	if may(FieldKind, p.Kind.Set) && p.Kind.V.Payable() {
@@ -225,7 +242,7 @@ func (r *Recognition) Apply(d *Document, p Proposal, now time.Time) ([]Field, er
 	}
 	fillLines := kind != General && may(FieldLines, p.Lines.Set) && len(p.Lines.V) > 0 && len(p.Lines.V) <= MaxLines
 	if fillLines && len(d.Lines) > 0 && r.IsTouched(FieldCategories) {
-		p.Lines.V, fillLines = keepCategories(d.Lines, p.Lines.V)
+		fillLines = r.keepCategories(d.Lines, &p)
 	}
 	if (fillLines || len(d.Lines) == 0) && may(FieldPrices, p.PricesIncludeTax.Set) {
 		in.PricesIncludeTax = p.PricesIncludeTax.V
@@ -236,6 +253,7 @@ func (r *Recognition) Apply(d *Document, p Proposal, now time.Time) ([]Field, er
 			r.Touched = slices.DeleteFunc(slices.Clone(r.Touched), func(f Field) bool { return f == FieldLines || f == FieldCategories })
 		}
 		in.Lines = p.Lines.V
+		r.LineOrigins = slices.Clone(p.LineOrigins)
 		m := p.Lines.Mark
 		if p.PricesIncludeTax.Set && p.PricesIncludeTax.V != in.PricesIncludeTax {
 			// The user set it the other way: the amounts may mean another.
@@ -264,32 +282,41 @@ func (r *Recognition) Apply(d *Document, p Proposal, now time.Time) ([]Field, er
 	return filled, nil
 }
 
-// keepCategories gives lines read again the category and VAT code that the
-// same lines (by description, in order) have now, the user's choice. It
-// reports false when a line is not there anymore: its choice would be lost.
-func keepCategories(now, read []Line) ([]Line, bool) {
-	out := slices.Clone(read)
+// keepCategories gives the lines read again (p) the category and VAT code
+// that the same lines (by description, in order) have now, the user's
+// choice, and what is known of where those came from. It reports false when
+// a line is not there anymore: its choice would be lost.
+func (r Recognition) keepCategories(now []Line, p *Proposal) bool {
+	out, origins := slices.Clone(p.Lines.V), slices.Clone(p.LineOrigins)
 	taken := make([]bool, len(out))
-	for _, l := range now {
+	for n, l := range now {
 		key := DescriptionKey(l.Description)
 		i := 0
 		for i < len(out) && (taken[i] || DescriptionKey(out[i].Description) != key) {
 			i++
 		}
 		if i == len(out) {
-			return read, false
+			return false
 		}
 		taken[i] = true
 		out[i].LedgerAccountID, out[i].VATCodeID = l.LedgerAccountID, l.VATCodeID
 		out[i].VATRateBasisPoints, out[i].SelfAssessed = l.VATRateBasisPoints, l.SelfAssessed
+		if i < len(origins) {
+			o := LineOrigin{Source: origins[i].Source}
+			if len(r.LineOrigins) == len(now) {
+				was := r.LineOrigins[n]
+				o.Category, o.VAT, o.DocumentID = was.Category, was.VAT, was.DocumentID
+			}
+			origins[i] = o
+		}
 	}
-	return out, true
+	p.Lines.V, p.LineOrigins = out, origins
+	return true
 }
 
 // NoteEdits records the fields a user's save changed (before -> after) as
 // touched: from then on they are the user's.
 func (r *Recognition) NoteEdits(before, after Document) {
-	eqPtr := func(a, b *string) bool { return (a == nil && b == nil) || (a != nil && b != nil && *a == *b) }
 	eqDate := func(a, b *time.Time) bool { return (a == nil && b == nil) || (a != nil && b != nil && a.Equal(*b)) }
 	changed := map[Field]bool{
 		FieldKind:         before.Kind != after.Kind,
@@ -303,7 +330,7 @@ func (r *Recognition) NoteEdits(before, after Document) {
 	sameLines, sameCategories := len(before.Lines) == len(after.Lines), len(before.Lines) == len(after.Lines)
 	for i := 0; sameLines && i < len(before.Lines); i++ {
 		a, b := before.Lines[i], after.Lines[i]
-		if a.Description != b.Description || a.QuantityMilli != b.QuantityMilli || a.UnitPriceMinor != b.UnitPriceMinor {
+		if !sameContent(a, b) {
 			sameLines = false
 		}
 		if !eqPtr(a.LedgerAccountID, b.LedgerAccountID) || !eqPtr(a.VATCodeID, b.VATCodeID) {
@@ -312,6 +339,7 @@ func (r *Recognition) NoteEdits(before, after Document) {
 	}
 	changed[FieldLines] = !sameLines
 	changed[FieldCategories] = !sameCategories
+	r.LineOrigins = edited(r.LineOrigins, before.Lines, after.Lines)
 	for _, f := range []Field{FieldKind, FieldSupplier, FieldReference, FieldDocumentDate, FieldDueDate, FieldCurrency, FieldPrices, FieldLines, FieldCategories} {
 		if changed[f] {
 			r.Touch(f)

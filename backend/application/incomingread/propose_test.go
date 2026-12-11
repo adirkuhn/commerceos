@@ -175,3 +175,55 @@ func TestPropose_AKnownSuppliersNameReplacesTheOneRead(t *testing.T) {
 	p = propose(e, proposalInput{kind: incoming.Receipt, supplier: known, matchedBy: recognize.ByEmailDomain})
 	assert.Equal(t, "RE po, t/hey Bed i Ag", p.readSupplier.Name, "an e-mail domain only suggests the supplier")
 }
+
+func TestPropose_SaysWhereEachValueCameFrom(t *testing.T) {
+	term := 14
+	sup := &suppliersDomain.Supplier{ID: "sup-1", Name: "Example Drinks", PaymentTermDays: &term, DefaultLedgerAccountID: str("acc-default"),
+		Details: suppliersDomain.Details{VATNumber: "NL001234560B01", Postcode: "1234AB"}}
+	mem := incoming.SupplierMemory{Lines: map[string]incoming.Remembered{"cola": {LedgerAccountID: str("acc-drinks"), VATCodeID: str("vat-9"), DocumentID: "doc-old"}}}
+	e := recognize.Extraction{
+		Source: recognize.SourceOCR, Date: sure(today), Kind: sure(recognize.KindReceipt), KindWords: []string{"Kassabon"},
+		Supplier:      recognize.Supplier{VATNumber: "NL001234560B01", Zipcode: "1234 AB"},
+		PricesInclTax: sure(true), PricesFrom: recognize.PricesFromTotals,
+		Lines: []recognize.Line{
+			{Description: "Cola", Quantity: sure("1"), Price: sure(recognize.Amount(500))},
+			{Description: "Chips", Quantity: sure("1"), Price: sure(recognize.Amount(200)), TaxRate: sure("21")},
+		},
+	}
+	in := proposalInput{kind: incoming.Receipt, codes: codes(), supplier: sup, matchedBy: recognize.ByVATNumber, memory: mem}
+
+	p := propose(e, in)
+
+	assert.Equal(t, map[incoming.Field]incoming.Origin{
+		incoming.FieldKind:         {Source: "ocr", Reason: incoming.ReasonWords, Words: []string{"Kassabon"}},
+		incoming.FieldSupplier:     {Source: "ocr", Reason: incoming.ReasonSupplierMatch, Matched: []string{"vat_number", "zipcode"}},
+		incoming.FieldDocumentDate: {Source: "ocr"},
+		incoming.FieldDueDate:      {Reason: incoming.ReasonPaymentTerm},
+		incoming.FieldPrices:       {Source: "ocr", Reason: incoming.ReasonTotals},
+		incoming.FieldLines:        {Source: "ocr"},
+	}, p.Origins)
+	assert.Equal(t, []incoming.LineOrigin{
+		{Source: "ocr", Category: incoming.FromEarlier, VAT: incoming.FromEarlier, DocumentID: "doc-old"},
+		{Source: "ocr", Category: incoming.FromSupplier},
+	}, p.LineOrigins)
+
+	t.Run("read by the AI", func(t *testing.T) {
+		in := in
+		in.aiLines, in.aiName, in.matchedBy = true, true, recognize.ByName
+		e := e
+		e.Supplier = recognize.Supplier{Name: "Example Drinks"}
+		p := propose(e, in)
+		assert.Equal(t, incoming.Origin{Source: "ai", Reason: incoming.ReasonSupplierMatch, Matched: []string{"name"}}, p.Origins[incoming.FieldSupplier])
+		assert.Equal(t, "ai", p.Origins[incoming.FieldLines].Source)
+		assert.Equal(t, "ai", p.LineOrigins[0].Source)
+		assert.Equal(t, "ocr", p.Origins[incoming.FieldDocumentDate].Source, "the AI reads lines and names only")
+	})
+	t.Run("made of the VAT summary", func(t *testing.T) {
+		e := e
+		e.Lines, e.PricesInclTax, e.PricesFrom = nil, recognize.Value[bool]{}, ""
+		e.VAT = []recognize.VAT{{Rate: "9", Taxable: 1000, Tax: 90}}
+		p := propose(e, in)
+		assert.Equal(t, incoming.ReasonVATSummary, p.Origins[incoming.FieldPrices].Reason)
+		assert.Equal(t, incoming.ReasonVATSummary, p.Origins[incoming.FieldLines].Reason)
+	})
+}

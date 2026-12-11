@@ -18,6 +18,10 @@ const (
 	ByKVK         MatchedBy = "kvk"
 	ByEmailDomain MatchedBy = "email_domain"
 	ByName        MatchedBy = "name"
+	// These only back a match (Matches): many companies share an address.
+	ByAddress MatchedBy = "address"
+	ByZipcode MatchedBy = "zipcode"
+	ByPhone   MatchedBy = "phone"
 )
 
 // Confidence of a match: a bank account, VAT or KVK number identifies a
@@ -126,6 +130,9 @@ type Candidate struct {
 	IBANs     []string
 	Emails    []string
 	Website   string
+	Address1  string
+	Zipcode   string
+	Phone     string
 }
 
 // Match finds the contact that is the supplier among candidates: by IBAN,
@@ -134,11 +141,62 @@ type Candidate struct {
 // such as one it keeps of itself.
 func Match(s Supplier, candidates []Candidate, self Self) (Candidate, MatchedBy, bool) {
 	candidates = slices.DeleteFunc(slices.Clone(candidates), self.isContact)
-	keys := []struct {
-		by    MatchedBy
-		want  string
-		match func(c Candidate, want string) bool
-	}{
+	for _, k := range identifiers(s) {
+		for _, c := range candidates {
+			if k.want != "" && k.match(c, k.want) {
+				return c, k.by, true
+			}
+		}
+	}
+	return Candidate{}, "", false
+}
+
+// Matches are all the keys of the supplier read that are the candidate's
+// too, to tell why it was taken.
+func Matches(s Supplier, c Candidate) []MatchedBy {
+	keys := append(identifiers(s),
+		matchKey{ByAddress, addressKey(s.Address1), func(c Candidate, want string) bool { return addressKey(c.Address1) == want }},
+		matchKey{ByZipcode, zipcodeKey(s.Zipcode), func(c Candidate, want string) bool { return zipcodeKey(c.Zipcode) == want }},
+		matchKey{ByPhone, phoneKey(s.Phone), func(c Candidate, want string) bool { return phoneKey(c.Phone) == want }})
+	var out []MatchedBy
+	for _, k := range keys {
+		if k.want != "" && k.match(c, k.want) {
+			out = append(out, k.by)
+		}
+	}
+	return out
+}
+
+func addressKey(s string) string {
+	return strings.Join(strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }), " ")
+}
+
+func zipcodeKey(s string) string {
+	return strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(s), " ", ""))
+}
+
+// phoneDigits is how many digits at the end of a phone number tell it
+// apart: without the country code or the 0 before it.
+const phoneDigits = 9
+
+func phoneKey(s string) string {
+	d := NormalizeKVK(s)
+	if len(d) < phoneDigits {
+		return ""
+	}
+	return d[len(d)-phoneDigits:]
+}
+
+// matchKey is one way to tell that a candidate is the supplier read.
+type matchKey struct {
+	by    MatchedBy
+	want  string
+	match func(c Candidate, want string) bool
+}
+
+// identifiers are the keys that find a supplier, the surest first.
+func identifiers(s Supplier) []matchKey {
+	return []matchKey{
 		{ByIBAN, bank.NormalizeIBAN(s.IBAN), func(c Candidate, want string) bool {
 			for _, a := range c.IBANs {
 				if bank.NormalizeIBAN(a) == want {
@@ -159,17 +217,6 @@ func Match(s Supplier, candidates []Candidate, self Self) (Candidate, MatchedBy,
 		}},
 		{ByName, NormalizeName(s.Name), func(c Candidate, want string) bool { return NormalizeName(c.Name) == want }},
 	}
-	for _, k := range keys {
-		if k.want == "" {
-			continue
-		}
-		for _, c := range candidates {
-			if k.match(c, k.want) {
-				return c, k.by, true
-			}
-		}
-	}
-	return Candidate{}, "", false
 }
 
 func contactEmails(c Candidate) []string {

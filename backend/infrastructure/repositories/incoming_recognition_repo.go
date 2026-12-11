@@ -21,12 +21,19 @@ type incomingRecognitionModel struct {
 	Source           string
 	ErrorCode        string
 	Marks            []byte    `gorm:"type:jsonb"`
+	Origins          []byte    `gorm:"type:jsonb"`
 	Touched          textArray `gorm:"column:touched;type:text[]"`
 	Supplier         []byte    `gorm:"type:jsonb"`
 	ReadTotalMinor   *int64
 	MemoryDocumentID *string `gorm:"type:uuid"`
 	ReadAt           *time.Time
 	UpdatedAt        time.Time
+}
+
+// recognitionOrigins is the origins column.
+type recognitionOrigins struct {
+	Fields map[incoming.Field]incoming.Origin `json:"fields,omitempty"`
+	Lines  []incoming.LineOrigin              `json:"lines,omitempty"`
 }
 
 func (incomingRecognitionModel) TableName() string { return "incoming_recognitions" }
@@ -69,6 +76,13 @@ func (r *IncomingDocumentRepo) GetRecognition(ctx context.Context, documentID st
 			return nil, fmt.Errorf("recognition marks: %w", err)
 		}
 	}
+	if len(m.Origins) > 0 {
+		var o recognitionOrigins
+		if err := json.Unmarshal(m.Origins, &o); err != nil {
+			return nil, fmt.Errorf("recognition origins: %w", err)
+		}
+		rec.Origins, rec.LineOrigins = o.Fields, o.Lines
+	}
 	if len(m.Supplier) > 0 {
 		if err := json.Unmarshal(m.Supplier, &rec.Supplier); err != nil {
 			return nil, fmt.Errorf("recognition supplier: %w", err)
@@ -91,6 +105,10 @@ func (r *IncomingDocumentRepo) SaveRecognition(ctx context.Context, rec *incomin
 	if err != nil {
 		return err
 	}
+	oj, err := json.Marshal(recognitionOrigins{Fields: rec.Origins, Lines: rec.LineOrigins})
+	if err != nil {
+		return err
+	}
 	sj, err := json.Marshal(rec.Supplier)
 	if err != nil {
 		return err
@@ -101,7 +119,7 @@ func (r *IncomingDocumentRepo) SaveRecognition(ctx context.Context, rec *incomin
 	}
 	m := incomingRecognitionModel{
 		DocumentID: rec.DocumentID, TenantID: rec.TenantID, Status: string(rec.Status), Source: rec.Source, ErrorCode: rec.ErrorCode,
-		Marks: mj, Touched: touched, Supplier: sj, ReadTotalMinor: rec.ReadTotalMinor, MemoryDocumentID: rec.MemoryDocumentID,
+		Marks: mj, Origins: oj, Touched: touched, Supplier: sj, ReadTotalMinor: rec.ReadTotalMinor, MemoryDocumentID: rec.MemoryDocumentID,
 		ReadAt: rec.ReadAt, UpdatedAt: rec.UpdatedAt,
 	}
 	if err := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "document_id"}}, UpdateAll: true}).Create(&m).Error; err != nil {

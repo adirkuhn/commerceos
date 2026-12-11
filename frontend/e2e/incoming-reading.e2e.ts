@@ -104,6 +104,7 @@ test.describe('reading incoming documents', () => {
     await expect(page.getByLabel('Description 1')).toHaveValue('Printer paper')
     await expect(page.getByTestId('incoming-gross')).toContainText('121.00')
     await expect(page.locator('[data-mark="read"]').first()).toBeVisible()
+    await expect(page.getByRole('img', { name: `Found by IBAN '${IBAN}'` })).toBeVisible()
     await expect(page.getByTestId('incoming-reading-sender')).toHaveCount(0)
   })
 })

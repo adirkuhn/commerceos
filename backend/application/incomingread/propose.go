@@ -7,12 +7,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/adirkuhn/commerceos/domain/vatreturn"
+	"github.com/adirkuhn/commerceos/application/docread"
 	"github.com/adirkuhn/commerceos/domain/incoming"
 	"github.com/adirkuhn/commerceos/domain/locale"
 	"github.com/adirkuhn/commerceos/domain/recognize"
 	suppliersDomain "github.com/adirkuhn/commerceos/domain/suppliers"
 	"github.com/adirkuhn/commerceos/domain/vat"
+	"github.com/adirkuhn/commerceos/domain/vatreturn"
 )
 
 // proposalInput is what turning a reading into a proposal needs besides
@@ -28,6 +29,17 @@ type proposalInput struct {
 	// matchedBy is set when the reading matched supplier.
 	matchedBy recognize.MatchedBy
 	memory    incoming.SupplierMemory
+	// aiLines and aiName tell that the AI read the lines and the supplier's
+	// name; everything else is from the file's own text (Extraction.Source).
+	aiLines, aiName bool
+}
+
+// readBy is what read the lines.
+func (in proposalInput) readBy(e recognize.Extraction) string {
+	if in.aiLines {
+		return string(recognize.SourceAI)
+	}
+	return string(e.Source)
 }
 
 // proposal is a reading turned into what the draft should get.
@@ -52,6 +64,10 @@ func mark(c recognize.Confidence) incoming.Mark {
 // nothing.
 func propose(e recognize.Extraction, in proposalInput) proposal {
 	var p proposal
+	p.Origins = map[incoming.Field]incoming.Origin{}
+	from := func(f incoming.Field, reason incoming.OriginReason) {
+		p.Origins[f] = incoming.Origin{Source: string(e.Source), Reason: reason}
+	}
 	p.readSupplier = readSupplier(e.Supplier)
 	if in.supplier != nil && in.matchedBy != "" && in.matchedBy.Confidence() == recognize.Certain {
 		// The shop knows who this is better than a logo or OCR tells.
@@ -63,49 +79,109 @@ func propose(e recognize.Extraction, in proposalInput) proposal {
 	}
 	if in.supplier != nil && in.matchedBy != "" {
 		p.SupplierID = incoming.Propose(in.supplier.ID, mark(in.matchedBy.Confidence()))
+		p.Origins[incoming.FieldSupplier] = supplierOrigin(e, in)
 	}
 	kind := in.kind
 	if e.Kind.Found && (e.Kind.V == recognize.KindPurchaseInvoice || e.Kind.V == recognize.KindReceipt) {
 		p.Kind = incoming.Propose(incoming.Kind(e.Kind.V), mark(e.Kind.Confidence))
+		o := incoming.Origin{Source: string(e.Source)}
+		if len(e.KindWords) > 0 {
+			o.Reason, o.Words = incoming.ReasonWords, e.KindWords
+		}
+		p.Origins[incoming.FieldKind] = o
 		if in.kind.Payable() {
 			kind = incoming.Kind(e.Kind.V)
 		}
 	}
 	if e.Reference.Found {
 		p.Reference = incoming.Propose(strings.TrimSpace(e.Reference.V), mark(e.Reference.Confidence))
+		from(incoming.FieldReference, "")
 	}
 	date := in.docDate
 	if e.Date.Found {
 		p.DocumentDate = incoming.Propose(e.Date.V, mark(e.Date.Confidence))
+		from(incoming.FieldDocumentDate, "")
 		date = &e.Date.V
 	}
 	switch {
 	case e.DueDate.Found:
 		p.DueDate = incoming.Propose(e.DueDate.V, mark(e.DueDate.Confidence))
+		from(incoming.FieldDueDate, "")
 	case date != nil && in.supplier != nil && in.supplier.PaymentTermDays != nil:
 		p.DueDate = incoming.Propose(date.AddDate(0, 0, *in.supplier.PaymentTermDays), incoming.MarkMemory)
+		p.Origins[incoming.FieldDueDate] = incoming.Origin{Reason: incoming.ReasonPaymentTerm}
 	}
 	if e.Currency.Found {
 		p.Currency = incoming.Propose(strings.ToUpper(e.Currency.V), mark(e.Currency.Confidence))
+		from(incoming.FieldCurrency, "")
 	}
 	inclTax := kind == incoming.Receipt
 	if e.PricesInclTax.Found {
 		inclTax = e.PricesInclTax.V
 		p.PricesIncludeTax = incoming.Propose(inclTax, mark(e.PricesInclTax.Confidence))
+		from(incoming.FieldPrices, pricesReasons[e.PricesFrom])
 	}
 	lines, linesMark, incl := readLines(e, in, inclTax, kind == incoming.Receipt)
 	if len(lines) > 0 {
 		p.linesFromRead = true
+		// Lines that were not read as such are made of the VAT summary.
+		var made incoming.OriginReason
+		if len(e.Lines) == 0 && len(e.VAT) > 0 {
+			made = incoming.ReasonVATSummary
+		}
 		if incl != inclTax || !p.PricesIncludeTax.Set {
 			p.PricesIncludeTax = incoming.Propose(incl, linesMark)
+			from(incoming.FieldPrices, made)
 		}
+		p.Origins[incoming.FieldLines] = incoming.Origin{Source: in.readBy(e), Reason: made}
 		if p.readTotal != nil && grossOf(lines, incl) != *p.readTotal {
 			linesMark = incoming.MarkUnsure
 		}
 		p.Lines = incoming.Propose(lines, linesMark)
 		p.Categories, p.memorySource = fillCategories(&p.Proposal, in)
+		p.LineOrigins = lineOrigins(lines, p.Lines.V, in, in.readBy(e))
 	}
 	return p
+}
+
+// pricesReasons words why a reading says prices include VAT or not.
+var pricesReasons = map[recognize.PricesFrom]incoming.OriginReason{
+	recognize.PricesFromTotals:  incoming.ReasonTotals,
+	recognize.PricesFromHeader:  incoming.ReasonHeader,
+	recognize.PricesFromReceipt: incoming.ReasonReceipt,
+}
+
+// supplierOrigin tells by which details the supplier was recognized.
+func supplierOrigin(e recognize.Extraction, in proposalInput) incoming.Origin {
+	o := incoming.Origin{Source: string(e.Source), Reason: incoming.ReasonSupplierMatch}
+	if in.aiName && in.matchedBy == recognize.ByName {
+		o.Source = string(recognize.SourceAI)
+	}
+	for _, by := range docread.MatchedOn(e.Supplier, *in.supplier) {
+		o.Matched = append(o.Matched, string(by))
+	}
+	return o
+}
+
+// lineOrigins tells per line what read it, and where the category and VAT
+// code came from that the file (read) did not give but filled has.
+func lineOrigins(read, filled []incoming.Line, in proposalInput, source string) []incoming.LineOrigin {
+	out := make([]incoming.LineOrigin, len(filled))
+	for i, l := range filled {
+		o := incoming.LineOrigin{Source: source}
+		earlier, _ := in.memory.For(l.Description)
+		if read[i].VATCodeID == nil && l.VATCodeID != nil {
+			o.VAT, o.DocumentID = incoming.FromEarlier, earlier.DocumentID
+		}
+		if read[i].LedgerAccountID == nil && l.LedgerAccountID != nil {
+			o.Category = incoming.FromSupplier
+			if earlier.LedgerAccountID != nil {
+				o.Category, o.DocumentID = incoming.FromEarlier, earlier.DocumentID
+			}
+		}
+		out[i] = o
+	}
+	return out
 }
 
 // fillCategories gives lines without a category or VAT code those of the
@@ -301,6 +377,6 @@ func defaultDescription(lang locale.Locale) string {
 func readSupplier(s recognize.Supplier) incoming.ReadSupplier {
 	return incoming.ReadSupplier{
 		Name: s.Name, VATNumber: s.VATNumber, KVK: s.KVK, IBAN: s.IBAN, Email: s.Email, Website: s.Website,
-		Address1: s.Address1, Zipcode: s.Zipcode, City: s.City, Country: s.Country,
+		Address1: s.Address1, Zipcode: s.Zipcode, City: s.City, Country: s.Country, Phone: s.Phone,
 	}
 }

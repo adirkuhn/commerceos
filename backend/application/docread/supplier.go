@@ -37,19 +37,30 @@ func MatchSupplier(read recognize.Supplier, all []suppliersDomain.Supplier, self
 			continue
 		}
 		byID[s.ID] = &all[i]
-		c := recognize.Candidate{ID: s.ID, Name: s.Name, VATNumber: s.Details.VATNumber, KVK: s.Details.KVKNumber}
-		if s.Details.IBAN != "" {
-			c.IBANs = []string{s.Details.IBAN}
-		}
-		if s.Email != "" {
-			c.Emails = []string{s.Email}
-		}
-		cands = append(cands, c)
+		cands = append(cands, candidate(s))
 	}
 	if c, by, ok := recognize.Match(read, cands, self); ok {
 		return byID[c.ID], by
 	}
 	return nil, ""
+}
+
+// MatchedOn are all the details of a document's sender that are the
+// supplier's.
+func MatchedOn(read recognize.Supplier, s suppliersDomain.Supplier) []recognize.MatchedBy {
+	return recognize.Matches(read, candidate(s))
+}
+
+func candidate(s suppliersDomain.Supplier) recognize.Candidate {
+	c := recognize.Candidate{ID: s.ID, Name: s.Name, VATNumber: s.Details.VATNumber, KVK: s.Details.KVKNumber,
+		Address1: s.Details.Address1, Zipcode: s.Details.Postcode, Phone: s.Phone}
+	if s.Details.IBAN != "" {
+		c.IBANs = []string{s.Details.IBAN}
+	}
+	if s.Email != "" {
+		c.Emails = []string{s.Email}
+	}
+	return c
 }
 
 // TakeName gives a reading the supplier name the AI read when the rules read

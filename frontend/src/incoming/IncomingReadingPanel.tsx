@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom'
 import { Loader2, RotateCw, ScanText, TriangleAlert, UserPlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Money } from '../format/amountVisibility'
+import { sourcesOf } from './reading'
+import { RemarkIcon } from './Remarks'
 import type { IncomingReading } from './types'
 
 interface Props {
@@ -21,8 +23,9 @@ interface Props {
 // and from what, what could not be read, and the sender it found when
 // none of the shop's suppliers is it.
 export function IncomingReadingPanel({ reading, hasSupplier, grossMinor, currency, draft, busy, onReadAgain, onMakeSupplier }: Props) {
-  const { t } = useTranslation('incoming')
+  const { t, i18n } = useTranslation('incoming')
   const filled = Object.keys(reading.marks).length
+  const source = new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(sourcesOf(reading).map(s => t(`reading.source.${s}`)))
   const sender = reading.supplier
   const facts = [sender.vat_number, sender.kvk && `KvK ${sender.kvk}`, sender.iban, sender.city].filter(Boolean).join(' · ')
   const totalDiffers = reading.status === 'done' && reading.read_total_minor != null && grossMinor != null && grossMinor !== reading.read_total_minor
@@ -41,11 +44,11 @@ export function IncomingReadingPanel({ reading, hasSupplier, grossMinor, currenc
         {reading.status === 'done' && (
           <>
             <ScanText size={13} className="text-accent" aria-hidden />
-            <span>{filled > 0 ? t('reading.done', { count: filled, source: t(`reading.source.${reading.source || 'text'}`) }) : t('reading.nothingNew')}</span>
+            <span>{filled > 0 ? t('reading.done', { count: filled, source }) : t('reading.nothingNew')}</span>
             {filled > 0 && (
-              <span className="flex items-center gap-1 text-2xs text-ink-4">
+              <span className="flex flex-wrap items-center gap-2 text-2xs text-ink-4">
                 {(['read', 'unsure', 'memory'] as const).filter(m => Object.values(reading.marks).includes(m)).map(m => (
-                  <span key={m}>· {t(`reading.legend.${m}`)}</span>
+                  <span key={m} className="inline-flex items-center gap-0.5"><RemarkIcon kind={m} /> {t(`reading.legend.${m}`)}</span>
                 ))}
               </span>
             )}
