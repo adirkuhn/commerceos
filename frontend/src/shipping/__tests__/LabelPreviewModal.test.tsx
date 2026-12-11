@@ -84,4 +84,12 @@ describe('LabelPreviewModal', () => {
     expect(screen.getByText('PostNL')).toBeInTheDocument()
     expect(screen.queryByText('DPD')).not.toBeInTheDocument()
   })
+
+  it('says whether the parcel is insured', () => {
+    const props = { recipient, carrier: 1, labelSize: 'A4' as const, onLabelSizeChange: vi.fn(), onBack: vi.fn(), onPrint: vi.fn(), onClose: vi.fn() }
+    const { rerender } = render(<LabelPreviewModal {...props} insured />)
+    expect(screen.getByText('Insured')).toBeInTheDocument()
+    rerender(<LabelPreviewModal {...props} insured={false} />)
+    expect(screen.getByText('Not insured')).toBeInTheDocument()
+  })
 })

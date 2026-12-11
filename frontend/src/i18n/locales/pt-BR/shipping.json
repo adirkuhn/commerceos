@@ -167,6 +167,8 @@
     "tabShipments": "Envios"
   },
   "preview": {
+    "insured": "Com seguro",
+    "notInsured": "Sem seguro",
     "back": "Voltar para editar",
     "carrierFallback": "Transportadora {{id}}",
     "createFailed": "Não foi possível criar a etiqueta de envio",
@@ -337,6 +339,7 @@
     "unmapped": "O método de envio {{method}} ainda não tem transportadora nem provedor mapeados; esta etiqueta usa o provedor padrão.",
     "noMethod": "Este pedido não tem método de envio; esta etiqueta usa o provedor padrão.",
     "mapLink": "Mapear em Envio",
+    "mailboxNotInsured": "Um pacote para caixa de correio não pode ter seguro.",
     "insure": "Fazer seguro deste pacote"
   },
   "ownDeliveryCarrier": "Entrega própria"

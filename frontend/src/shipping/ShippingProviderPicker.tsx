@@ -1,3 +1,4 @@
+import clsx from 'clsx'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -6,7 +7,7 @@ import { shippingConnectionLabel } from './shippingProviders'
 import { INTERNAL_PROVIDER } from './setup/types'
 import { connectionReady, missingSetupTexts } from './connectionReadiness'
 import { SHIPPING_ADDRESSES_PATH, SHIPPING_SETUP_PATH, mapMethodPath } from './shippingSetupPaths'
-import type { LabelConnection } from './useLabelConnection'
+import type { LabelConnection, LabelInsurance } from './useLabelConnection'
 
 interface ShippingProviderPickerProps {
   connections: readonly ShippingConnection[]
@@ -76,21 +77,25 @@ export function UnmappedMethodNotice({ method }: { method: string | undefined })
   )
 }
 
-// Insurance on or off for this one label; starts on the connection's
-// setting.
-export function InsuranceSwitch({ checked, onChange }: { checked: boolean; onChange: (insure: boolean) => void }) {
+// Insurance on or off for this one label; starts on the provider's (or
+// carrier's) setting. Off and locked, with the reason, for a package type
+// that can't be insured.
+export function InsuranceSwitch({ insurance, onChange }: { insurance: LabelInsurance; onChange: (insure: boolean) => void }) {
   const { t } = useTranslation('shipping')
   return (
-    <label className="flex items-center gap-2 mt-2 text-xs text-ink-2 cursor-pointer">
-      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} className="accent-[rgb(var(--accent-solid))]" />
-      {t('routing.insure')}
-    </label>
+    <div>
+      <label className={clsx('flex items-center gap-2 text-xs', insurance.possible ? 'text-ink-2 cursor-pointer' : 'text-ink-4')}>
+        <input type="checkbox" checked={insurance.insured} disabled={!insurance.possible} onChange={e => onChange(e.target.checked)} className="accent-[rgb(var(--accent-solid))]" />
+        {t('routing.insure')}
+      </label>
+      {!insurance.possible && <p className="mt-0.5 text-2xs text-ink-4">{t('routing.mailboxNotInsured')}</p>}
+    </div>
   )
 }
 
 // The picker wired to a label flow's useLabelConnection, plus the warning
-// when the selected connection isn't ready, the note when the order's
-// method isn't mapped, and the insurance switch.
+// when the selected connection isn't ready and the note when the order's
+// method isn't mapped.
 export function LabelConnectionPicker({ shipping }: { shipping: LabelConnection }) {
   return (
     <>
@@ -100,7 +105,6 @@ export function LabelConnectionPicker({ shipping }: { shipping: LabelConnection 
         selectedId={shipping.viaOwnDelivery ? INTERNAL_PROVIDER : shipping.connection?.id}
       />
       <ConnectionNotReadyNotice connection={shipping.connection} />
-      {shipping.connection && <InsuranceSwitch checked={shipping.insure} onChange={shipping.setInsure} />}
     </>
   )
 }

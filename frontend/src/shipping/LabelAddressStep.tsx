@@ -5,10 +5,10 @@ import type { Address } from '../oms/types'
 import { Dialog } from '../components/common/Dialog'
 import { AddressConfirmModal } from './AddressConfirmModal'
 import { OriginalAddress } from './OriginalAddress'
-import { LabelConnectionPicker } from './ShippingProviderPicker'
+import { InsuranceSwitch, LabelConnectionPicker } from './ShippingProviderPicker'
 import type { LabelConnection } from './useLabelConnection'
 
-type AddressStepProps = Omit<ComponentProps<typeof AddressConfirmModal>, 'providerPicker' | 'nextDisabled' | 'showCarrier' | 'packageTypeIds'>
+type AddressStepProps = Omit<ComponentProps<typeof AddressConfirmModal>, 'providerPicker' | 'labelOptions' | 'nextDisabled' | 'showCarrier' | 'packageTypeIds'>
 
 interface LabelAddressStepProps extends AddressStepProps {
   shipping: LabelConnection
@@ -27,6 +27,9 @@ export function LabelAddressStep({ shipping, onPrintOwn, ...address }: LabelAddr
     <AddressConfirmModal
       {...address}
       providerPicker={<LabelConnectionPicker shipping={shipping} />}
+      labelOptions={({ carrier, packageType }) => (
+        <InsuranceSwitch insurance={shipping.insuranceFor(carrier, packageType)} onChange={shipping.setInsure} />
+      )}
       nextDisabled={!shipping.ready}
       showCarrier={shipping.capabilities.hasCarrierChoice}
       packageTypeIds={shipping.capabilities.packageTypeIds}

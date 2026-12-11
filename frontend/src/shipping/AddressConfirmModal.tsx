@@ -97,6 +97,9 @@ interface AddressConfirmModalProps {
   // Which shipping provider the label goes through (ShippingProviderPicker),
   // shown above the carrier fields.
   providerPicker?: ReactNode
+  // What else this label can be set to (insurance), for the carrier and
+  // package type picked so far; shown under them.
+  labelOptions?: (choice: { carrier: number; packageType: number }) => ReactNode
   // False for a provider that is its own carrier (PostNL) -- no carrier
   // dropdown then. Defaults to true.
   showCarrier?: boolean
@@ -122,7 +125,7 @@ function normalize(s: string): string {
 // whatever staff already entered, with a one-click fix. Real MyParcel-side
 // validation still only happens when the create-shipment call itself
 // accepts/rejects it, surfaced on LabelPreviewModal's Print step.
-export function AddressConfirmModal({ token, initialAddress, fallbackEmail, defaultCarrier, defaultPackageType, connectionId, initialRecipient, initialCarrier, initialPackageType, onNext, onClose, providerPicker, showCarrier = true, packageTypeIds, nextDisabled = false }: AddressConfirmModalProps) {
+export function AddressConfirmModal({ token, initialAddress, fallbackEmail, defaultCarrier, defaultPackageType, connectionId, initialRecipient, initialCarrier, initialPackageType, onNext, onClose, providerPicker, labelOptions, showCarrier = true, packageTypeIds, nextDisabled = false }: AddressConfirmModalProps) {
   const [recipient, setRecipient] = useState<RecipientAddress>(() => initialRecipient ?? addressToRecipientDraft(initialAddress, fallbackEmail))
   const { t } = useTranslation(['shipping', 'common'])
   const formatMoney = useMoneyFormat()
@@ -364,6 +367,7 @@ export function AddressConfirmModal({ token, initialAddress, fallbackEmail, defa
               </select>
             </div>
           </div>
+          {labelOptions?.({ carrier, packageType })}
           {estimate.status === 'loading' && (
             <p className="text-2xs text-ink-4">{t('address.estimating')}</p>
           )}

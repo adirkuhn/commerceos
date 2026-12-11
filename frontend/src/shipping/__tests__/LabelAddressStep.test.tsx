@@ -11,11 +11,15 @@ import type { LabelConnection } from '../useLabelConnection'
 
 const address = { first_name: 'Jane', last_name: 'Doe', address_1: 'Damrak 1', postcode: '1012 AB', city: 'Amsterdam', country: 'NL' } as Address
 
+const setInsure = vi.fn()
+// DPD (4) is insured by default, a mailbox package (2) can't be.
+const insuranceFor = (carrier: number, packageType: number) => ({ possible: packageType !== 2, insured: packageType !== 2 && carrier === 4 })
+
 function renderStep(over: Partial<LabelConnection>) {
   const { connections } = shippingConnectionsOf([{ id: 'mp', provider: 'myparcel' }])
   const shipping = {
     connections, connection: connections[0], capabilities: shippingProviderCapabilities('myparcel'), ready: true, routing: 'mapped',
-    offersOwnDelivery: true, viaOwnDelivery: false, insure: false, setInsure: vi.fn(), selectConnection: vi.fn(),
+    offersOwnDelivery: true, viaOwnDelivery: false, insuranceFor, setInsure, selectConnection: vi.fn(),
     ...over,
   } as unknown as LabelConnection
   const onPrintOwn = vi.fn()
@@ -36,10 +40,30 @@ describe('LabelAddressStep', () => {
 
     expect(screen.getByText('Damrak 1')).toBeInTheDocument()
     expect(screen.getByText(/Nothing is sent to MyParcel or another carrier/)).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Carrier')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Package type')).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Print label' }))
     expect(onPrintOwn).toHaveBeenCalledOnce()
+  })
+
+  it('insurance follows the carrier picked and can be switched for this label', async () => {
+    renderStep({})
+    const insure = screen.getByRole('checkbox', { name: 'Insure this parcel' })
+    expect(insure).not.toBeChecked()
+
+    await userEvent.selectOptions(screen.getByLabelText('Carrier'), '4')
+    expect(insure).toBeChecked()
+
+    await userEvent.click(insure)
+    expect(setInsure).toHaveBeenCalledWith(false)
+  })
+
+  it('a mailbox package says why it can not be insured', async () => {
+    renderStep({})
+    await userEvent.selectOptions(screen.getByLabelText('Package type'), '2')
+    expect(screen.getByRole('checkbox', { name: 'Insure this parcel' })).toBeDisabled()
+    expect(screen.getByText('A mailbox package can’t be insured.')).toBeInTheDocument()
   })
 })
