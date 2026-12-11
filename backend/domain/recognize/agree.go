@@ -35,6 +35,7 @@ func agreeAcross(best Extraction, texts []string, parsed []Extraction, today tim
 		best.TotalInclTax.Confidence = Uncertain
 	}
 	best.Supplier, best.SupplierFound = agreeSupplier(best, parsed)
+	best.NameUnbacked = unbackedName(best.Supplier, supplierNames(parsed))
 	return best
 }
 
@@ -71,7 +72,7 @@ func agreeSupplier(best Extraction, parsed []Extraction) (Supplier, Confidence) 
 	if s.Country == "" {
 		s.Country = countryOf(s.VATNumber)
 	}
-	names := field(func(x Supplier) string { return x.Name })
+	names := supplierNames(parsed)
 	s.Name = voteName(best.Supplier.Name, names)
 	if disputedName(s, names) {
 		s.Name = ""
@@ -103,18 +104,21 @@ func agreeSupplier(best Extraction, parsed []Extraction) (Supplier, Confidence) 
 // of them is believed.
 const minDisputed = 3
 
-// disputedName tells whether the supplier's name is noise: at least
-// minDisputed readings read a name and no two alike, as OCR makes of a
-// logo, and it has no legal form, e-mail domain or website to back it.
-func disputedName(s Supplier, names []string) bool {
-	if s.Name == "" || hasLegalForm(s.Name) {
-		return false
+// supplierNames are the names the readings read, empty where one read none.
+func supplierNames(parsed []Extraction) []string {
+	out := make([]string, len(parsed))
+	for i, e := range parsed {
+		out[i] = e.Supplier.Name
 	}
-	for _, d := range []string{Domain(s.Email), Domain(s.Website)} {
-		label, _, _ := strings.Cut(d, ".")
-		if sameCompany(s.Name, label) {
-			return false
-		}
+	return out
+}
+
+// disputedName tells whether the supplier's name is noise, as OCR makes of
+// a logo: it is unbacked and at least minDisputed readings read a name, no
+// two alike.
+func disputedName(s Supplier, names []string) bool {
+	if !unbackedName(s, names) {
+		return false
 	}
 	read := 0
 	for i, n := range names {
@@ -129,6 +133,27 @@ func disputedName(s Supplier, names []string) bool {
 		}
 	}
 	return read >= minDisputed
+}
+
+// unbackedName tells whether only one reading read the supplier's name, and
+// it has no legal form, e-mail domain or website to back it.
+func unbackedName(s Supplier, names []string) bool {
+	if s.Name == "" || hasLegalForm(s.Name) {
+		return false
+	}
+	for _, d := range []string{Domain(s.Email), Domain(s.Website)} {
+		label, _, _ := strings.Cut(d, ".")
+		if sameCompany(s.Name, label) {
+			return false
+		}
+	}
+	alike := 0
+	for _, n := range names {
+		if similarNames(n, s.Name) {
+			alike++
+		}
+	}
+	return alike < 2
 }
 
 // voteID picks the valid value most of values agree on; a tie keeps

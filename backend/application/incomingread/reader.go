@@ -84,7 +84,7 @@ func NewReader(d Deps) *Reader {
 type reading struct {
 	e      recognize.Extraction
 	source string
-	// text is what the rules read, for the AI model.
+	// text is what the rules made most of, for the AI model.
 	text string
 	// status and code are set when nothing could be read.
 	status incoming.ReadStatus
@@ -257,7 +257,7 @@ func (r *Reader) readWithOCR(ctx context.Context, att incoming.Attachment, ct st
 		source = recognize.SourceText
 	}
 	e.Source = source
-	return reading{e: e, source: string(source), text: t.Text}, true
+	return reading{e: e, source: string(source), text: e.Text}, true
 }
 
 // readLocally reads a PDF's text layer; a scan or photo needs the OCR
@@ -273,20 +273,26 @@ func (r *Reader) readLocally(ct string, data []byte, today time.Time, self recog
 	return reading{e: recognize.ParseTextFor(text, today, self), source: string(recognize.SourceText), text: text}
 }
 
-// askAI lets the shop's AI connection read the lines and supplier name
-// when the rules found no lines. Only a shop that set up a connection has
-// its file sent to it; a failing model changes nothing.
+// askAI lets the shop's AI connection read the lines when the rules found
+// none, and the supplier name when they found none or an unbacked one. Only
+// a shop that set up a connection has its file sent to it; a failing model
+// changes nothing. What came of it is logged, without the file's content.
 func (r *Reader) askAI(ctx context.Context, att incoming.Attachment, ct string, data []byte, rd *reading) {
 	if r.d.AI == nil {
 		return
 	}
 	parser, err := r.d.AI.Resolve(ctx)
-	if err != nil || parser == nil {
+	if err != nil {
+		log.Printf("incomingread: ai: attachment %s: connection: %v", att.ID, err)
+		return
+	}
+	if parser == nil {
+		log.Printf("incomingread: ai: attachment %s: no AI connection set up", att.ID)
 		return
 	}
 	res, err := parser.ExtractLineItems(ctx, procurementDomain.DocumentInput{FileName: att.FileName, ContentType: ct, Data: data, ExtractedText: rd.text})
 	if err != nil {
-		log.Printf("incomingread: ai: %v", err)
+		log.Printf("incomingread: ai: attachment %s: %v", att.ID, err)
 		return
 	}
 	used := false
@@ -308,9 +314,13 @@ func (r *Reader) askAI(ctx context.Context, att incoming.Attachment, ct string, 
 		}
 		used = true
 	}
-	if rd.e.Supplier.Name == "" && res.SupplierName != "" {
-		rd.e.Supplier.Name, rd.e.SupplierFound, used = res.SupplierName, recognize.Uncertain, true
+	if name := strings.TrimSpace(res.SupplierName); name != "" && (rd.e.Supplier.Name == "" || rd.e.NameUnbacked) {
+		rd.e.Supplier.Name, rd.e.NameUnbacked, used = name, true, true
+		if rd.e.SupplierFound != recognize.Certain {
+			rd.e.SupplierFound = recognize.Uncertain
+		}
 	}
+	log.Printf("incomingread: ai: attachment %s: read %d lines, supplier name %t, used %t", att.ID, len(res.LineItems), res.SupplierName != "", used)
 	if used {
 		rd.source = string(recognize.SourceAI)
 		rd.status = ""
@@ -424,4 +434,3 @@ func firstOf(vs ...string) string {
 	}
 	return ""
 }
-

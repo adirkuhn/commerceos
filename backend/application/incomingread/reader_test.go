@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"testing"
 	"time"
@@ -71,7 +72,9 @@ func (f *fakeDocs) Update(_ context.Context, d *incoming.Document) error {
 	return nil
 }
 
-type fakeRecs struct{ recs map[string]incoming.Recognition }
+type fakeRecs struct {
+	recs map[string]incoming.Recognition
+}
 
 func (f *fakeRecs) GetRecognition(_ context.Context, id string) (*incoming.Recognition, error) {
 	r, ok := f.recs[id]
@@ -104,7 +107,9 @@ type fakeVAT struct{ vat.Repository }
 
 func (fakeVAT) List(context.Context) ([]vat.Code, error) { return codes(), nil }
 
-type fakeCompany struct{ settingsDomain.CompanyProfileRepository }
+type fakeCompany struct {
+	settingsDomain.CompanyProfileRepository
+}
 
 func (fakeCompany) Get(context.Context) (*settingsDomain.CompanyProfile, error) {
 	return &settingsDomain.CompanyProfile{LegalName: "Example Shop B.V.", VATNumber: "NL123456782B01", IBAN: "NL20INGB0001234567"}, nil
@@ -146,13 +151,21 @@ func (f *fakeOCR) Read(context.Context, ocr.File) (ocr.Text, error) {
 }
 
 type fakeAI struct {
-	res   procurementDomain.DocumentExtractionResult
-	calls int
+	res        procurementDomain.DocumentExtractionResult
+	resolveErr error
+	calls      int
+	got        procurementDomain.DocumentInput
 }
 
-func (f *fakeAI) Resolve(context.Context) (procurementDomain.AIDocumentParser, error) { return f, nil }
-func (f *fakeAI) ExtractLineItems(context.Context, procurementDomain.DocumentInput) (procurementDomain.DocumentExtractionResult, error) {
+func (f *fakeAI) Resolve(context.Context) (procurementDomain.AIDocumentParser, error) {
+	if f.resolveErr != nil {
+		return nil, f.resolveErr
+	}
+	return f, nil
+}
+func (f *fakeAI) ExtractLineItems(_ context.Context, doc procurementDomain.DocumentInput) (procurementDomain.DocumentExtractionResult, error) {
 	f.calls++
+	f.got = doc
 	return f.res, nil
 }
 
@@ -362,6 +375,60 @@ func TestRead_AIOnlyWhenTheRulesFoundNoLinesAndTheShopHasIt(t *testing.T) {
 	w2.deps.AI = ai2
 	require.NoError(t, NewReader(w2.deps).Read(shopCtx(), "doc-1"))
 	assert.Zero(t, ai2.calls, "a good reading never goes to the AI model")
+}
+
+func TestRead_AIReadsTheBestReadingAndMayNameTheSupplier(t *testing.T) {
+	const garbled, clear = "Bed lik Fat\n~~ 6x9 ^^\n", "DICKO\nKassabon\nTotaal 30,25\n12-05-2026 10:11\n"
+	w := newWorld(t, incoming.Attachment{ID: "a1", URL: "u", ContentType: "image/jpeg"}, []byte("jpg"))
+	w.deps.OCR = &fakeOCR{text: ocr.Text{Text: garbled, Method: "ocr", Alternatives: []ocr.Reading{{Text: clear}}}}
+	ai := &fakeAI{res: procurementDomain.DocumentExtractionResult{SupplierName: "Example Drinks"}}
+	w.deps.AI = ai
+
+	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+	assert.Equal(t, clear, ai.got.ExtractedText, "not the first reading, which is garbled")
+	rec := w.recs.recs["doc-1"]
+	assert.Equal(t, "Example Drinks", rec.Supplier.Name, "a name only one reading read is not held on to")
+	assert.Equal(t, "ai", rec.Source)
+}
+
+func TestRead_AIDoesNotReplaceANameTheRulesAreSureOf(t *testing.T) {
+	const text = "Voorbeeld Dranken B.V.\nKassabon\nTotaal 30,25\n12-05-2026 10:11\n"
+	w := newWorld(t, incoming.Attachment{ID: "a1", URL: "u", ContentType: "image/jpeg"}, []byte("jpg"))
+	w.deps.OCR = &fakeOCR{text: ocr.Text{Text: text, Method: "ocr", Alternatives: []ocr.Reading{{Text: "DICKO\n"}}}}
+	w.deps.AI = &fakeAI{res: procurementDomain.DocumentExtractionResult{SupplierName: "Something Else"}}
+
+	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+	assert.Equal(t, "Voorbeeld Dranken B.V.", w.recs.recs["doc-1"].Supplier.Name)
+}
+
+func TestRead_LogsWhatTheAIDid(t *testing.T) {
+	const text = "Voorbeeld Dranken B.V.\nTe betalen: 30,25\n"
+	for name, tc := range map[string]struct {
+		ai   procurementDomain.AIParserResolver
+		want string
+	}{
+		"nothing set up":       {noAI{}, "no AI connection"},
+		"a broken connection":  {&fakeAI{resolveErr: errors.New("cannot decrypt key")}, "cannot decrypt key"},
+		"a model that read it": {&fakeAI{res: procurementDomain.DocumentExtractionResult{LineItems: []procurementDomain.ExtractedLineItem{{RawDescription: "Toner", Quantity: 1, UnitCostMinorUnits: 2500}}}}, "1 lines"},
+		"a model that did not": {&fakeAI{}, "0 lines"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var out bytes.Buffer
+			log.SetOutput(&out)
+			t.Cleanup(func() { log.SetOutput(os.Stderr) })
+			w := newWorld(t, pdf(), []byte("%PDF-1.4"))
+			w.deps.TextLayer = fakeText{text: text}
+			w.deps.AI = tc.ai
+
+			require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+			assert.Contains(t, out.String(), tc.want)
+			assert.NotContains(t, out.String(), "Dranken", "no content of the document")
+			assert.NotContains(t, out.String(), "Toner", "no content of the document")
+		})
+	}
 }
 
 func TestRead_MissingFileIsAFailedReading(t *testing.T) {
