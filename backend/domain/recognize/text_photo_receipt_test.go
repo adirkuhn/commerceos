@@ -155,3 +155,20 @@ func TestSupplierNameNoReadingsAgreeOn(t *testing.T) {
 		})
 	}
 }
+
+// OCR may garble the header that says the quantity comes first. Lines whose
+// first number times the price makes the total say so too.
+func TestText_AMisreadQuantityWithoutAHeader(t *testing.T) {
+	for name, tc := range map[string]struct{ text, want string }{
+		"other lines start with their quantity": {"Aant Onschrijving P.st/kg EUR Bedrag EUR\n6 MINERAL WATER 1L 3 9 23,94\n9 SPARKLING WATER 6X 5,00 30,00\nTotaal 53,94\n", "SPARKLING WATER 6X"},
+		"nothing says what the number is":       {"COLA 1,50 3,00\n9 SPARKLING WATER 6X 5,00 30,00\nTotaal 33,00\n", "9 SPARKLING WATER 6X"},
+	} {
+		got := ParseText(tc.text, today)
+		if len(got.Lines) != 2 {
+			t.Fatalf("%s: lines = %v", name, lineStrings(got.Lines))
+		}
+		if l := got.Lines[1]; l.Description != tc.want || l.Quantity.V != "6" || l.Quantity.Confidence != Uncertain {
+			t.Errorf("%s: line = %q, quantity %v", name, l.Description, l.Quantity)
+		}
+	}
+}

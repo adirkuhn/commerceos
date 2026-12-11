@@ -140,3 +140,100 @@ func TestRestart_KeepsTheUsersFields(t *testing.T) {
 	assert.Empty(t, r.ErrorCode)
 	assert.True(t, r.IsTouched(incoming.FieldReference))
 }
+
+// An empty list is never worth keeping over a reading, whoever emptied it.
+func TestApply_FillsLinesTheUserLeftEmpty(t *testing.T) {
+	d := emptyDraft(t, incoming.Receipt)
+	r := incoming.NewRecognition(*d, day)
+	r.Touch(incoming.FieldLines)
+	r.Touch(incoming.FieldCategories)
+	r.Touch(incoming.FieldReference)
+
+	filled, err := r.Apply(d, fullProposal(), day)
+
+	require.NoError(t, err)
+	assert.Len(t, d.Lines, 1)
+	assert.Contains(t, filled, incoming.FieldLines)
+	assert.Equal(t, []incoming.Field{incoming.FieldReference}, r.Touched, "the lines are the reader's again, the reference is not")
+	assert.Equal(t, incoming.MarkMemory, r.Marks[incoming.FieldCategories])
+}
+
+// Whether prices include VAT says what the lines' amounts mean.
+func TestApply_PricesInclVATGoWithTheLines(t *testing.T) {
+	t.Run("the user's lines keep their total", func(t *testing.T) {
+		d := draft(t, incoming.PurchaseInvoice, line("Mine", 1000, 500, 2100))
+		r := incoming.NewRecognition(*d, day)
+		r.Touch(incoming.FieldLines)
+		before := d.Totals()
+
+		filled, err := r.Apply(d, fullProposal(), day)
+
+		require.NoError(t, err)
+		assert.Equal(t, before, d.Totals())
+		assert.NotContains(t, filled, incoming.FieldPrices)
+	})
+	t.Run("read without lines, the reader's earlier lines keep theirs", func(t *testing.T) {
+		d := emptyDraft(t, incoming.PurchaseInvoice)
+		r := incoming.NewRecognition(*d, day)
+		p := fullProposal()
+		_, err := r.Apply(d, p, day)
+		require.NoError(t, err)
+		p.Lines, p.PricesIncludeTax = incoming.Proposed[[]incoming.Line]{}, incoming.Propose(false, incoming.MarkRead)
+		_, err = r.Apply(d, p, day)
+		require.NoError(t, err)
+		assert.True(t, d.PricesIncludeTax)
+	})
+	t.Run("lines read the other way than the user set are unsure", func(t *testing.T) {
+		d := emptyDraft(t, incoming.PurchaseInvoice)
+		r := incoming.NewRecognition(*d, day)
+		r.Touch(incoming.FieldPrices)
+		_, err := r.Apply(d, fullProposal(), day)
+		require.NoError(t, err)
+		assert.False(t, d.PricesIncludeTax, "the user's setting stays")
+		assert.Equal(t, incoming.MarkUnsure, r.Marks[incoming.FieldLines])
+	})
+}
+
+// The user gave a line the reader filled in another category: reading again
+// must not take it back.
+func TestApply_KeepsTheCategoriesTheUserPicked(t *testing.T) {
+	setup := func(t *testing.T) (*incoming.Document, *incoming.Recognition, incoming.Proposal) {
+		d := emptyDraft(t, incoming.PurchaseInvoice)
+		r := incoming.NewRecognition(*d, day)
+		p := fullProposal()
+		p.Lines.V = []incoming.Line{line("Paper A4", 1000, 1210, 2100), line("Ink", 1000, 500, 2100)}
+		_, err := r.Apply(d, p, day)
+		require.NoError(t, err)
+		before := *d
+		d.Lines = []incoming.Line{d.Lines[0], d.Lines[1]}
+		d.Lines[1].LedgerAccountID, d.Lines[1].VATCodeID, d.Lines[1].VATRateBasisPoints = str("mine"), str("vat-9"), 900
+		r.NoteEdits(before, *d)
+		return d, r, p
+	}
+	t.Run("they move along to the same line", func(t *testing.T) {
+		d, r, p := setup(t)
+		p.Lines.V = []incoming.Line{line("Delivery", 1000, 100, 2100), line("Paper A4", 2000, 1210, 2100), line("ink 12", 1000, 600, 2100)}
+
+		filled, err := r.Apply(d, p, day)
+
+		require.NoError(t, err)
+		assert.Contains(t, filled, incoming.FieldLines)
+		require.Len(t, d.Lines, 3)
+		assert.Equal(t, int64(600), d.Lines[2].UnitPriceMinor, "the line itself is read again")
+		assert.Equal(t, "mine", *d.Lines[2].LedgerAccountID)
+		assert.Equal(t, "vat-9", *d.Lines[2].VATCodeID)
+		assert.Equal(t, 900, d.Lines[2].VATRateBasisPoints)
+		assert.True(t, r.IsTouched(incoming.FieldCategories))
+	})
+	t.Run("the lines stay when one is not there anymore", func(t *testing.T) {
+		d, r, p := setup(t)
+		p.Lines.V = []incoming.Line{line("Paper A4", 9000, 1210, 2100), line("lnk", 1000, 500, 2100)}
+
+		filled, err := r.Apply(d, p, day)
+
+		require.NoError(t, err)
+		assert.NotContains(t, filled, incoming.FieldLines)
+		assert.Equal(t, int64(1000), d.Lines[0].QuantityMilli)
+		assert.Equal(t, "mine", *d.Lines[1].LedgerAccountID)
+	})
+}

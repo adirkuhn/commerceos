@@ -2,6 +2,7 @@ package recognize
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -33,11 +34,13 @@ func readLines(lines []string, kinds []lineKind) []Line {
 			break
 		}
 	}
+	end := start
+	for end < len(lines) && kinds[end] == lineOther {
+		end++
+	}
+	qtyFirst = qtyFirst || slices.ContainsFunc(lines[start:end], startsWithQuantity)
 	var out []Line
-	for i := start; i < len(lines); i++ {
-		if kinds[i] != lineOther {
-			break
-		}
+	for i := start; i < end; i++ {
 		hits := findAmounts(lines[i])
 		if len(hits) == 0 || len(FindIBANs(lines[i])) > 0 {
 			continue
@@ -58,6 +61,27 @@ func readLines(lines []string, kinds []lineKind) []Line {
 		}
 	}
 	return out
+}
+
+// startsWithQuantity tells whether the number a line starts with is proven
+// to be its quantity: times the price it makes the total. One is no proof,
+// any line may be the first.
+func startsWithQuantity(s string) bool {
+	hits := findAmounts(s)
+	if len(hits) == 0 {
+		return false
+	}
+	m := leadingQty.FindStringSubmatch(strings.TrimSpace(currencyTok.ReplaceAllString(s[:hits[0].start], "")))
+	if m == nil || normalizeQuantity(m[1]) == "1" {
+		return false
+	}
+	total := hits[len(hits)-1].v
+	if len(hits) > 1 {
+		return qtyFits(m[1], hits[0].v, total)
+	}
+	b := brokenPrice.FindStringSubmatch(m[2])
+	q, err := ParseAmount(strings.ReplaceAll(m[1], ",", "."))
+	return b != nil && err == nil && q > 0 && leftOf(b[2]+b[3], Amount(divRound(int64(total)*100, int64(q))))
 }
 
 // itemLine reads "description [qty] [price] [rate%] total"; with qtyFirst
