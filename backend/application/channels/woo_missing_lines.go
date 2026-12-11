@@ -5,37 +5,65 @@ import (
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 )
 
-// missingWooLines are the lines of a Woo order that an order's goods do
-// not have. Each goods line stands for one Woo line: the same item first
-// at the same quantity and amount, then at the same quantity, then at any
-// -- so a line changed on either side is never added a second time.
-// extra says the order has a product line Woo does not know: it was
-// changed here, and Woo no longer says what it should hold. Free lines
-// are always ours. Woo's refund lines (no quantity) are never missing.
-func missingWooLines(goods []omsDomain.SalesOrderLineItem, woo []integrationsDomain.WooOrderLineItem) (missing []integrationsDomain.WooOrderLineItem, extra bool) {
-	sameItem := func(g omsDomain.SalesOrderLineItem, w integrationsDomain.WooOrderLineItem) bool {
-		if g.SKUCode != "" && w.SKU != "" {
-			return g.SKUCode == w.SKU
+// soldWooLines are the lines of a Woo order that sold something. One sold
+// by weight may come without a quantity but with what was charged: it is
+// one piece at that amount. Refund lines (a negative quantity) and lines
+// of nothing are left out.
+func soldWooLines(woo []integrationsDomain.WooOrderLineItem) []integrationsDomain.WooOrderLineItem {
+	var sold []integrationsDomain.WooOrderLineItem
+	for _, w := range woo {
+		if w.Quantity == 0 {
+			if total, _ := ParseWooPriceToMinorUnits(w.Total); total <= 0 {
+				continue
+			}
+			w.Quantity, w.Price = 1, w.Total
 		}
-		return g.Name == w.Name
+		if w.Quantity > 0 {
+			sold = append(sold, w)
+		}
 	}
-	passes := []func(omsDomain.SalesOrderLineItem, integrationsDomain.WooOrderLineItem) bool{
+	return sold
+}
+
+// missingWooLines are the sold lines of a Woo order that an order's goods
+// do not have. Each goods line stands for one Woo line: the one with its
+// SKU, else the one with its name -- Woo gives a product's SKU as it is
+// now, so it may have changed since the order came in. Of several, the
+// one at the same quantity and amount goes first, then at the same
+// quantity, then any -- so a line changed on either side is never added a
+// second time. extra says the order has a product line Woo does not know:
+// it was changed here, and Woo no longer says what it should hold. Free
+// lines are always ours.
+func missingWooLines(goods []omsDomain.SalesOrderLineItem, woo []integrationsDomain.WooOrderLineItem) (missing []integrationsDomain.WooOrderLineItem, extra bool) {
+	type same func(omsDomain.SalesOrderLineItem, integrationsDomain.WooOrderLineItem) bool
+	items := []same{
+		func(g omsDomain.SalesOrderLineItem, w integrationsDomain.WooOrderLineItem) bool {
+			return g.SKUCode != "" && g.SKUCode == w.SKU
+		},
+		func(g omsDomain.SalesOrderLineItem, w integrationsDomain.WooOrderLineItem) bool {
+			return g.Name == w.Name
+		},
+	}
+	amounts := []same{
 		func(g omsDomain.SalesOrderLineItem, w integrationsDomain.WooOrderLineItem) bool {
 			total, _ := ParseWooPriceToMinorUnits(w.Total)
-			return sameItem(g, w) && g.Quantity == w.Quantity && g.TotalMinorUnits == total
+			return g.Quantity == w.Quantity && g.TotalMinorUnits == total
 		},
 		func(g omsDomain.SalesOrderLineItem, w integrationsDomain.WooOrderLineItem) bool {
-			return sameItem(g, w) && g.Quantity == w.Quantity
+			return g.Quantity == w.Quantity
 		},
-		sameItem,
+		func(omsDomain.SalesOrderLineItem, integrationsDomain.WooOrderLineItem) bool { return true },
 	}
-	known := make([]bool, len(woo))
+	sold := soldWooLines(woo)
+	known := make([]bool, len(sold))
 	matched := make([]bool, len(goods))
-	for _, same := range passes {
-		for i, g := range goods {
-			for j, w := range woo {
-				if !matched[i] && !known[j] && w.Quantity > 0 && same(g, w) {
-					matched[i], known[j] = true, true
+	for _, sameItem := range items {
+		for _, sameAmount := range amounts {
+			for i, g := range goods {
+				for j, w := range sold {
+					if !matched[i] && !known[j] && sameItem(g, w) && sameAmount(g, w) {
+						matched[i], known[j] = true, true
+					}
 				}
 			}
 		}
@@ -43,8 +71,8 @@ func missingWooLines(goods []omsDomain.SalesOrderLineItem, woo []integrationsDom
 	for i, g := range goods {
 		extra = extra || (!matched[i] && !g.IsFree())
 	}
-	for j, w := range woo {
-		if !known[j] && w.Quantity > 0 {
+	for j, w := range sold {
+		if !known[j] {
 			missing = append(missing, w)
 		}
 	}

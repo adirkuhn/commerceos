@@ -84,3 +84,23 @@ func TestImportWooOrders_reReadFails_importsWhatWasListed(t *testing.T) {
 	assert.Equal(t, 1, result.Created)
 	assert.Len(t, goodsCreated(h), 1)
 }
+
+// A line sold by weight comes from Woo with no quantity but with what was
+// charged: it is one piece, and the order adds up with it.
+func TestImportWooOrders_lineSoldByWeight_isImportedAsOnePiece(t *testing.T) {
+	wo := pinducaWooOrder()
+	wo.Total = "30.45"
+	wo.LineItems = append(wo.LineItems, integrationsDomain.WooOrderLineItem{Name: "Carne seca por kilo", Quantity: 0, Price: "0", Subtotal: "13.26", SubtotalTax: "1.19", Total: "13.26", TotalTax: "1.19"})
+	h := newOrdersHarness(map[int][]integrationsDomain.WooOrder{1: {wo}})
+
+	result := importOrders(t, h)
+
+	assert.Empty(t, h.wooClient.getOrderCalled, "it adds up")
+	assert.Empty(t, result.Errors)
+	goods := goodsCreated(h)
+	require.Len(t, goods, 3)
+	meat := goods[2]
+	assert.Equal(t, int64(1), meat.Quantity)
+	assert.Equal(t, int64(1326), meat.PriceMinorUnits)
+	assert.Equal(t, int64(1445), meat.TotalInclTax())
+}
