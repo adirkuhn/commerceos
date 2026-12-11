@@ -127,7 +127,7 @@ export function MarginInsightCard({ skuId, currency, taxRateBasisPoints, pricesI
         </div>
       )}
       {!loading && !error && savedInsight && (
-        <ManualCostPriceEditor skuId={skuId} insight={savedInsight} currency={currency} onChanged={reload} />
+        <ManualCostPriceEditor key={skuId} skuId={skuId} insight={savedInsight} currency={currency} onChanged={reload} />
       )}
     </FormCard>
   )
@@ -270,7 +270,8 @@ export function ProductHistoryCard({ productId }: { productId: string }) {
 function ManualCostPriceEditor({ skuId, insight, currency, onChanged }: { skuId: string; insight: SKUMarginInsight; currency: string; onChanged: () => void }) {
   const { token } = useAuth()
   const { t } = useTranslation(['pms', 'common'])
-  const [value, setValue] = useState('')
+  // What was typed; null until then.
+  const [typed, setTyped] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -279,10 +280,7 @@ function ManualCostPriceEditor({ skuId, insight, currency, onChanged }: { skuId:
   // Prefill from the computed cost price when one exists, so overriding it
   // is a tweak starting from the real value rather than blank re-entry --
   // only a SKU with no cost basis at all starts empty.
-  useEffect(() => {
-    if (isManual) return
-    setValue(insight.cost_price_available ? (insight.cost_price_minor_units / 100).toFixed(2) : '')
-  }, [skuId, isManual, insight.cost_price_available, insight.cost_price_minor_units])
+  const value = typed ?? (insight.cost_price_available ? (insight.cost_price_minor_units / 100).toFixed(2) : '')
 
   const handleSet = async () => {
     if (!token || value.trim() === '') return
@@ -290,7 +288,7 @@ function ManualCostPriceEditor({ skuId, insight, currency, onChanged }: { skuId:
     setError('')
     try {
       await pmsApi.setManualCostPrice(token, skuId, parsePriceToMinorUnits(value))
-      setValue('')
+      setTyped(null)
       onChanged()
     } catch (err) {
       setError(apiErrorText(err) ?? t('insight.setFailed'))
@@ -334,7 +332,7 @@ function ManualCostPriceEditor({ skuId, insight, currency, onChanged }: { skuId:
           </span>
           <input
             type="number" step="0.01" min="0" placeholder={currency}
-            value={value} onChange={e => setValue(e.target.value)}
+            value={value} onChange={e => setTyped(e.target.value)}
             className="w-24 px-3 py-1.5 text-xs rounded-lg bg-raised border border-line text-ink-2 outline-none focus-visible:ring-2 focus-visible:ring-focus/60"
           />
           <button

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { AlertTriangle, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
@@ -40,10 +40,10 @@ export function ConvertQuoteDialog({ token, quoteId, customerId = null, warehous
   const [short, setShort] = useState<QuoteStockCheckLine[]>([])
   const [error, setError] = useState('')
   const { addresses } = useShippingAddresses(token, customerId)
-  const [addressId, setAddressId] = useState('')
+  // The address picked here; until then the customer's default.
+  const [pickedAddressId, setPickedAddressId] = useState('')
   const choosesAddress = addresses.length > 1
-  const defaultAddressId = addresses.find(a => a.is_default)?.id ?? ''
-  useEffect(() => { setAddressId(defaultAddressId) }, [defaultAddressId])
+  const addressId = pickedAddressId || (addresses.find(a => a.is_default)?.id ?? '')
 
   async function create() {
     setStep('busy')
@@ -108,7 +108,7 @@ export function ConvertQuoteDialog({ token, quoteId, customerId = null, warehous
             {choosesAddress && (
               <label className="block text-2xs text-ink-4 caps-label">
                 {t('customers:shippingAddresses.pick')}
-                <select value={addressId} onChange={e => setAddressId(e.target.value)} aria-label={t('customers:shippingAddresses.pick')}
+                <select value={addressId} onChange={e => setPickedAddressId(e.target.value)} aria-label={t('customers:shippingAddresses.pick')}
                   className="mt-1.5 w-full px-3 py-2 text-xs rounded-lg bg-surface border border-line text-ink-2 normal-case">
                   {addresses.map(a => <option key={a.id} value={a.id}>{[a.label, oneLineAddress(a)].filter(Boolean).join(' — ')}</option>)}
                 </select>
