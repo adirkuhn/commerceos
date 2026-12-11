@@ -528,14 +528,26 @@ paths:
     get:
       operationId: listPackedOrders
       summary: >
-        The packing page's Packed tab: orders whose packing finished on one
-        day (the tenant's reporting timezone; today when day is left out),
-        most recently packed first, with who packed them and the label each
-        currently has. Read only.
+        The packing page's Packed tab: orders whose packing finished on the
+        days from..to (both included, the tenant's reporting timezone; from
+        left out is today, to left out is from), most recently packed
+        first, with who packed them, the finished packing session and the
+        label each currently has. Read only.
       parameters:
-        - name: day
+        - name: from
           in: query
           schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - name: view
+          in: query
+          description: all (default), regular or frozen -- as the queues split them.
+          schema: { type: string, enum: [all, regular, frozen], default: all }
+        - name: q
+          in: query
+          description: Matches the order number or the customer's name.
+          schema: { type: string, maxLength: 100 }
         - name: page
           in: query
           schema: { type: integer, minimum: 1, default: 1 }
@@ -550,7 +562,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PackedOrdersResponse'
         '422':
-          description: day is not a date
+          description: from/to are not dates, to is before from, or view is unknown
           content:
             application/json:
               schema:
@@ -1781,10 +1793,14 @@ components:
 
     PackedOrder:
       type: object
-      required: [sales_order, packed_at, packed_by, label]
+      required: [sales_order, packed_at, packed_by, packing_session_id, label]
       properties:
         sales_order: { $ref: '#/components/schemas/SalesOrder' }
         packed_at: { type: string, format: date-time }
+        packing_session_id:
+          type: string
+          format: uuid
+          description: The finished packing session -- what was scanned.
         packed_by:
           type: string
           description: lm2 user id of who finished packing.
@@ -1796,9 +1812,10 @@ components:
 
     PackedOrders:
       type: object
-      required: [day, entries, total]
+      required: [from, to, entries, total]
       properties:
-        day: { type: string, format: date }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
         entries:
           type: array
           items: { $ref: '#/components/schemas/PackedOrder' }

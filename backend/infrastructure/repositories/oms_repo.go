@@ -1,6 +1,7 @@
 package repositories
 
 import (
+	"strings"
 	"context"
 	"errors"
 	"fmt"
@@ -210,32 +211,42 @@ var _ omsDomain.PackedOrderLister = (*SalesOrderRepo)(nil)
 
 // packedOrderRef is one order's latest finished packing.
 type packedOrderRef struct {
-	ID       string    `gorm:"column:id"`
-	PackedAt time.Time `gorm:"column:packed_at"`
-	PackedBy string    `gorm:"column:packed_by"`
+	ID        string    `gorm:"column:id"`
+	PackedAt  time.Time `gorm:"column:packed_at"`
+	PackedBy  string    `gorm:"column:packed_by"`
+	SessionID string    `gorm:"column:session_id"`
 }
 
 // packedOrdersSQL joins each order to its latest finished packing session.
 const packedOrdersSQL = `JOIN LATERAL (
-	SELECT ps.completed_at AS packed_at, ps.completed_by AS packed_by FROM packing_sessions ps
+	SELECT ps.id AS session_id, ps.completed_at AS packed_at, ps.completed_by AS packed_by FROM packing_sessions ps
 	WHERE ps.sales_order_id = sales_orders.id AND ps.status = 'completed' AND ps.completed_at IS NOT NULL
 	ORDER BY ps.completed_at DESC LIMIT 1
 ) packing ON TRUE`
 
 // ListPacked -- see omsDomain.PackedOrderLister.
-func (r *SalesOrderRepo) ListPacked(ctx context.Context, from, to time.Time, limit, offset int) ([]omsDomain.PackedOrder, int64, error) {
+func (r *SalesOrderRepo) ListPacked(ctx context.Context, f omsDomain.PackedOrdersFilter, limit, offset int) ([]omsDomain.PackedOrder, int64, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {
 		return nil, 0, err
 	}
 	q := tx.Model(&salesOrderModel{}).Joins(packedOrdersSQL).
-		Where("packing.packed_at >= ? AND packing.packed_at < ?", from, to)
+		Where("packing.packed_at >= ? AND packing.packed_at < ?", f.From, f.To)
+	if f.Frozen != nil {
+		q = withFrozen(q, *f.Frozen)
+	}
+	if s := strings.TrimSpace(f.Search); s != "" {
+		pattern := "%" + s + "%"
+		q = q.Where("(unaccent(sales_orders.number) ILIKE unaccent(?) OR "+
+			"unaccent(sales_orders.billing_first_name || ' ' || sales_orders.billing_last_name) ILIKE unaccent(?) OR "+
+			"unaccent(sales_orders.shipping_first_name || ' ' || sales_orders.shipping_last_name) ILIKE unaccent(?))", pattern, pattern, pattern)
+	}
 	var total int64
 	if err := q.Count(&total).Error; err != nil {
 		return nil, 0, fmt.Errorf("salesOrderRepo.ListPacked: count: %w", err)
 	}
 	var refs []packedOrderRef
-	if err := q.Select("sales_orders.id, packing.packed_at, packing.packed_by").
+	if err := q.Select("sales_orders.id, packing.packed_at, packing.packed_by, packing.session_id").
 		Order("packing.packed_at DESC").Limit(limit).Offset(offset).Scan(&refs).Error; err != nil {
 		return nil, 0, fmt.Errorf("salesOrderRepo.ListPacked: %w", err)
 	}
@@ -259,7 +270,7 @@ func (r *SalesOrderRepo) ListPacked(ctx context.Context, from, to time.Time, lim
 		if !ok {
 			continue
 		}
-		out = append(out, omsDomain.PackedOrder{Order: *toSalesOrderDomain(row), PackedAt: ref.PackedAt, PackedBy: ref.PackedBy})
+		out = append(out, omsDomain.PackedOrder{Order: *toSalesOrderDomain(row), PackedAt: ref.PackedAt, PackedBy: ref.PackedBy, SessionID: ref.SessionID})
 	}
 	return out, total, nil
 }

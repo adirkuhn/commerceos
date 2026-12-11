@@ -14,7 +14,7 @@ import (
 )
 
 type listPackedOrdersUC interface {
-	Execute(ctx context.Context, day string, page, perPage int) (*appoms.ListPackedOrdersResult, error)
+	Execute(ctx context.Context, in appoms.ListPackedOrdersInput) (*appoms.ListPackedOrdersResult, error)
 }
 
 // WithPackedOrders wires the packing page's Packed tab.
@@ -28,17 +28,30 @@ func (h *Handler) ListPackedOrders(c *gin.Context, params genoms.ListPackedOrder
 		middleware.Fail(c, http.StatusNotFound, "NOT_FOUND", "not found")
 		return
 	}
-	day, page, perPage := "", 1, 20
-	if params.Day != nil {
-		day = params.Day.Time.Format(time.DateOnly)
+	in := appoms.ListPackedOrdersInput{Page: 1, PerPage: 20, View: omsDomain.QueueViewAll}
+	if params.From != nil {
+		in.From = params.From.Time.Format(time.DateOnly)
+	}
+	if params.To != nil {
+		in.To = params.To.Time.Format(time.DateOnly)
+	}
+	if params.View != nil {
+		view, err := omsDomain.ParseQueueView(string(*params.View))
+		if err := mapError(c, err); err != nil {
+			return
+		}
+		in.View = view
+	}
+	if params.Q != nil {
+		in.Search = *params.Q
 	}
 	if params.Page != nil {
-		page = *params.Page
+		in.Page = *params.Page
 	}
 	if params.PerPage != nil {
-		perPage = *params.PerPage
+		in.PerPage = *params.PerPage
 	}
-	result, err := h.packedOrders.Execute(c.Request.Context(), day, page, perPage)
+	result, err := h.packedOrders.Execute(c.Request.Context(), in)
 	if err := mapError(c, err); err != nil {
 		return
 	}
@@ -53,13 +66,21 @@ func (h *Handler) ListPackedOrders(c *gin.Context, params genoms.ListPackedOrder
 	entries := make([]genoms.PackedOrder, len(result.Orders))
 	for i, o := range result.Orders {
 		entries[i] = genoms.PackedOrder{SalesOrder: orders[i], PackedAt: o.PackedAt, PackedBy: o.PackedBy, Label: toGenPackedLabel(o.Label)}
+		if err := entries[i].PackingSessionId.UnmarshalText([]byte(o.SessionID)); err != nil {
+			mapError(c, err)
+			return
+		}
 	}
-	date, err := time.Parse(time.DateOnly, result.Day)
+	from, err := time.Parse(time.DateOnly, result.From)
+	if err := mapError(c, err); err != nil {
+		return
+	}
+	to, err := time.Parse(time.DateOnly, result.To)
 	if err := mapError(c, err); err != nil {
 		return
 	}
 	resp := genoms.PackedOrders{Entries: entries, Total: result.Total}
-	resp.Day.Time = date
+	resp.From.Time, resp.To.Time = from, to
 	c.JSON(http.StatusOK, genoms.PackedOrdersResponse{Data: &resp})
 }
 
