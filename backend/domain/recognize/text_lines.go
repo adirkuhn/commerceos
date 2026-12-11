@@ -2,6 +2,7 @@ package recognize
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -11,19 +12,24 @@ var (
 	articleCode = regexp.MustCompile(`^\d{4,}\s+`)
 	position    = regexp.MustCompile(`^\d{1,3}\.?\s+(\p{L}.*)$`)
 	currencyTok = regexp.MustCompile(`(?:EUR|USD|GBP|CHF|€|\$|£)\s*$`)
+	// quantityFirst is an item header whose first column is the quantity.
+	quantityFirst = regexp.MustCompile(`(?i)^\W*(?:aant|aantal|qty|quantity|menge|qtd|qté)\b`)
+	// brokenPrice is a unit price at the end of a description whose
+	// separator and a digit OCR lost: "3 9" of 3,99.
+	brokenPrice = regexp.MustCompile(`^(.*\S)\s+(\d{1,3}) (\d{1,2})$`)
 	columnGap   = regexp.MustCompile(`^[\s€$£x×@*%0-9.,]*$`)
 )
 
 // readLines reads the item lines: lines with amounts after the item header
 // (if any) and before the first total, VAT or payment line.
 func readLines(lines []string, kinds []lineKind) []Line {
-	start := 0
+	start, qtyFirst := 0, false
 	for i, l := range lines {
 		if kinds[i] != lineOther {
 			break
 		}
 		if itemHeader.MatchString(l) && len(findAmounts(l)) == 0 {
-			start = i + 1
+			start, qtyFirst = i+1, quantityFirst.MatchString(l)
 			break
 		}
 	}
@@ -36,7 +42,7 @@ func readLines(lines []string, kinds []lineKind) []Line {
 		if len(hits) == 0 || len(FindIBANs(lines[i])) > 0 {
 			continue
 		}
-		if discountSummary(lines[i], hits) {
+		if discountSummary(lines[i], hits) || oldPriceNote.MatchString(lines[i]) {
 			continue
 		}
 		prev := ""
@@ -47,15 +53,16 @@ func readLines(lines []string, kinds []lineKind) []Line {
 			out = append(out, l)
 			continue
 		}
-		if l, ok := itemLine(lines[i], hits, prev); ok {
+		if l, ok := itemLine(lines[i], hits, prev, qtyFirst); ok {
 			out = append(out, l)
 		}
 	}
 	return out
 }
 
-// itemLine reads "description [qty] [price] [rate%] total".
-func itemLine(s string, hits []amountHit, prev string) (Line, bool) {
+// itemLine reads "description [qty] [price] [rate%] total"; with qtyFirst
+// the number a line starts with is its quantity, even one read wrong.
+func itemLine(s string, hits []amountHit, prev string, qtyFirst bool) (Line, bool) {
 	var l Line
 	if r := findRate(s); r != "" {
 		l.TaxRate = sure(r)
@@ -101,10 +108,12 @@ func itemLine(s string, hits []amountHit, prev string) (Line, bool) {
 		if qty == "" {
 			if price == total {
 				qty = "1"
-			} else if price != 0 && total%price == 0 {
-				qty = Amount(total / price).String()
-				qty = strings.TrimSuffix(qty, ".0")
+			} else if price != 0 && total%price == 0 && total/price > 0 {
+				qty = strconv.FormatInt(int64(total/price), 10)
 				l.Quantity = unsure(qty)
+				if m := leadingQty.FindStringSubmatch(pre); m != nil && qtyFirst {
+					desc = m[2]
+				}
 			} else {
 				qty, price = "1", total
 				l.Price = unsure(price)
@@ -127,6 +136,8 @@ func itemLine(s string, hits []amountHit, prev string) (Line, bool) {
 		l.Price = sure(price)
 		if Amount(divRound(int64(price)*int64(q), 100)) != total {
 			l.Price.Confidence = Uncertain
+		} else if m := brokenPrice.FindStringSubmatch(desc); m != nil && leftOf(m[2]+m[3], price) {
+			desc = m[1]
 		}
 	}
 	desc = articleCode.ReplaceAllString(desc, "")
@@ -136,6 +147,23 @@ func itemLine(s string, hits []amountHit, prev string) (Line, bool) {
 	}
 	l.Total = sure(total)
 	return l, l.Description != ""
+}
+
+// leftOf tells whether digits are what OCR left of price's: some of them,
+// in order, from the first.
+func leftOf(digits string, price Amount) bool {
+	all := strconv.FormatInt(int64(price), 10)
+	if digits[0] != all[0] {
+		return false
+	}
+	for _, c := range []byte(digits) {
+		i := strings.IndexByte(all, c)
+		if i < 0 {
+			return false
+		}
+		all = all[i+1:]
+	}
+	return true
 }
 
 // qtyFits tells whether qty × price = total (to the cent).
@@ -152,6 +180,9 @@ var (
 	// "Van 6.48 voor 5,00 25,00" (was 6.48, now 5.00), "2 voor 3,00 3,00",
 	// "Korting 0,50 4,49".
 	promoNote = regexp.MustCompile(`(?i)^\s*(?:(?:van|was|statt|de)\s+\d+[.,]\d{2}\s+(?:voor|now|nu|f[üu]r|por|pour)\s+(\d+[.,]\d{2})|\d+\s*(?:voor|for|f[üu]r|pour|por)\s+\d+[.,]\d{2}|(?:actie)?korting|actie|aanbieding|promo(?:tie|tion)?|rabatt|aktion|desconto|remise)\b`)
+	// oldPriceNote is such a note whose new price OCR lost: "Van 6,48
+	// voor". The old price is no item.
+	oldPriceNote = regexp.MustCompile(`(?i)^\s*(?:van|was|statt|de)\s+\d+[.,]\d{2}\s+(?:voor|now|nu|f[üu]r|por|pour)\W*$`)
 	// discountWords are a receipt's summary of the discounts already in
 	// the line prices: "Actiekorting 7,40", "Uw voordeel 7,40".
 	discountWords = regexp.MustCompile(`(?i)^\s*(?:totale?\s+|uw\s+|je\s+)?(?:actie)?(?:korting(?:en)?|voordeel|bespaard|besparing)(?:\s+totaal)?\s*:?\s*$|^\s*(?:u|je)\s+(?:heeft|hebt)\s+.*bespaard`)

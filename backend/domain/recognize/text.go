@@ -61,10 +61,14 @@ func ParseTextFor(text string, today time.Time, self Self) Extraction {
 }
 
 var ocrNumber = regexp.MustCompile(`[0-9OoIl|][0-9OoIl|.,:\-/]*[0-9OoIl|]`)
+
+// ocrFive is a 5 read as S in an amount standing alone: "S.00".
+var ocrFive = regexp.MustCompile(`(^|[\s€])S([.,]\d{2})(\s|$)`)
 var ocrWord = regexp.MustCompile(`\b[A-Za-z][A-Za-z01]*[A-Za-z]\b|\b[A-Za-z]{2,}[a-z]1\b`)
 
 // prepare splits text into lines and repairs common OCR confusions: O for 0
-// and l or I for 1 inside numbers, 0 and 1 inside words.
+// and l or I for 1 inside numbers, S for 5 in an amount, 0 and 1 inside
+// words.
 func prepare(text string) []string {
 	text = strings.NewReplacer("\r\n", "\n", "\r", "\n", "\t", "    ", " ", " ", " ", " ",
 		" ", " ", " ", " ", "–", "-", "—", "-", "−", "-", "’", "'").Replace(text)
@@ -116,6 +120,7 @@ func trimMargin(page []string) {
 }
 
 func fixOCR(l string) string {
+	l = ocrFive.ReplaceAllString(l, "${1}5$2$3")
 	locs := ocrNumber.FindAllStringIndex(l, -1)
 	if len(locs) > 0 {
 		b := []byte(l)
@@ -562,7 +567,14 @@ func reconcile(e *Extraction, t totals, rows []rowSet, kind Kind, lines []string
 		}
 	}
 
-	// VAT entries: fill what the totals tell.
+	// VAT entries: fill what the lines and the totals tell.
+	if len(t.vat) == 1 && !t.vat[0].hasTaxable && incl.Found && pricesIncl.V {
+		// Deposits have no VAT, so they are not in the amount it is over.
+		v := &t.vat[0]
+		if d := depositSum(e.Lines); d != 0 && taxFits(incl.V-d-v.tax, v.tax, v.rate) {
+			v.taxable, v.hasTaxable = incl.V-d-v.tax, true
+		}
+	}
 	for i := range t.vat {
 		v := &t.vat[i]
 		if !v.hasTaxable && len(t.vat) == 1 && excl.Found {

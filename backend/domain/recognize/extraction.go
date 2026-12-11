@@ -79,6 +79,14 @@ type VAT struct {
 	ReverseCharge bool
 }
 
+// AddsUp tells whether the VAT is its rate of the taxable amount.
+func (v VAT) AddsUp() bool {
+	if v.ReverseCharge {
+		return v.Tax == 0 || taxFits(v.Taxable, v.Tax, v.Rate)
+	}
+	return taxFits(v.Taxable, v.Tax, v.Rate)
+}
+
 // Extraction is everything read from one document.
 type Extraction struct {
 	Source        Source

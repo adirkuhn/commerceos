@@ -381,6 +381,17 @@ func supplierName(lines []string, buyer []bool, vatAt int, self Self, domain str
 	return topName(lines, buyer, self)
 }
 
+// capitalForms are legal forms that are also short bits of text, as OCR
+// makes of noise: they count only in the capitals they are written in.
+var capitalForms = map[string]bool{"AG": true, "AB": true, "KG": true, "OY": true, "SA": true, "SL": true, "UG": true}
+
+// hasLegalForm tells whether a name ends in a legal form: "Example Shop
+// B.V.", "Beispiel AG", but not the noise "Bed i Ag".
+func hasLegalForm(name string) bool {
+	m := legalForm.FindStringSubmatch(name)
+	return m != nil && (!capitalForms[strings.ToUpper(m[2])] || m[2] == strings.ToUpper(m[2]))
+}
+
 // legalName is the company name with a legal form nearest the supplier's
 // VAT number (vatAt), else the first; near tells whether it is printed
 // near the VAT number.
@@ -396,7 +407,7 @@ func legalName(lines []string, buyer []bool, vatAt int, self Self) (name string,
 				len(strings.Fields(seg)) > maxNameWords || self.sameName(seg) {
 				continue
 			}
-			if m := legalForm.FindStringSubmatch(seg); m == nil || nlZip.MatchString(seg) {
+			if !hasLegalForm(seg) || nlZip.MatchString(seg) {
 				continue
 			}
 			d := absInt(i - vatAt)
@@ -435,7 +446,7 @@ func attributedName(lines []string, self Self) string {
 			continue
 		}
 		name := cleanName(attributionEnd.ReplaceAllString(m[1], ""))
-		if !legalForm.MatchString(name) {
+		if !hasLegalForm(name) {
 			name = strings.TrimRight(name, ".")
 			// A Dutch or German sentence puts its verb after the name:
 			// "namens Voorbeeld Levering verstuurd".
@@ -575,7 +586,7 @@ func tradeNameOwner(lines []string) string {
 			if m == nil {
 				continue
 			}
-			if name := cleanName(m[1]); legalForm.MatchString(name) && len(strings.Fields(name)) <= maxNameWords && !garbledName(name) {
+			if name := cleanName(m[1]); hasLegalForm(name) && len(strings.Fields(name)) <= maxNameWords && !garbledName(name) {
 				return name
 			}
 		}
