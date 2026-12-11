@@ -7,10 +7,13 @@ import (
 	"io"
 	"time"
 
+	"github.com/adirkuhn/commerceos/application/docread"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/domain/events"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	procurementDomain "github.com/adirkuhn/commerceos/domain/procurement"
+	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
+	suppliersDomain "github.com/adirkuhn/commerceos/domain/suppliers"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 	"gorm.io/gorm"
 )
@@ -37,6 +40,10 @@ type RunDocumentParsingJobUseCase struct {
 	outbox           eventrecord.Enqueuer
 	// ocr reads a scanned document (cmd/ocrd); nil without one.
 	ocr ocr.Service
+	// company and suppliers tell who a document is from (WithParties); nil
+	// without.
+	company   settingsDomain.CompanyProfileRepository
+	suppliers suppliersDomain.SupplierRepository
 }
 
 func NewRunDocumentParsingJobUseCase(
@@ -63,13 +70,17 @@ func NewRunDocumentParsingJobUseCase(
 func (uc *RunDocumentParsingJobUseCase) Execute(ctx context.Context, job procurementDomain.DocumentParsingJob) (bool, error) {
 	var doc *procurementDomain.PurchaseOrderDocument
 	var po *procurementDomain.PurchaseOrder
+	var parties shopParties
 	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
 		var err error
 		doc, err = uc.documentRepo.FindByID(ctx, job.DocumentID)
 		if err != nil {
 			return err
 		}
-		po, err = uc.poRepo.FindByID(ctx, job.PurchaseOrderID)
+		if po, err = uc.poRepo.FindByID(ctx, job.PurchaseOrderID); err != nil {
+			return err
+		}
+		parties, err = uc.parties(ctx)
 		return err
 	})
 	if err != nil {
@@ -86,7 +97,7 @@ func (uc *RunDocumentParsingJobUseCase) Execute(ctx context.Context, job procure
 		return false, fmt.Errorf("runDocumentParsingJob: %w", err)
 	}
 
-	extracted, err := extractLineItemsFromDocument(ctx, documentReaders{pdf: uc.pdfExtractor, ocr: uc.ocr, ai: uc.aiParserResolver}, doc.ContentType, doc.FileName, data)
+	extracted, err := extractLineItemsFromDocument(ctx, uc.docs(), parties, docread.File{Ref: doc.ID, Name: doc.FileName, ContentType: doc.ContentType, Data: data})
 	if err != nil {
 		return false, fmt.Errorf("runDocumentParsingJob: %w", err)
 	}
@@ -170,4 +181,30 @@ func (uc *RunDocumentParsingJobUseCase) Execute(ctx context.Context, job procure
 func (uc *RunDocumentParsingJobUseCase) WithOCR(s ocr.Service) *RunDocumentParsingJobUseCase {
 	uc.ocr = s
 	return uc
+}
+
+func (uc *RunDocumentParsingJobUseCase) docs() *docread.Reader {
+	return docread.NewReader(docread.Deps{TextLayer: uc.pdfExtractor, OCR: uc.ocr, AI: uc.aiParserResolver})
+}
+
+// WithParties has the shop's own company left out as the supplier of a
+// document, and its suppliers recognized.
+func (uc *RunDocumentParsingJobUseCase) WithParties(company settingsDomain.CompanyProfileRepository, suppliers suppliersDomain.SupplierRepository) *RunDocumentParsingJobUseCase {
+	uc.company, uc.suppliers = company, suppliers
+	return uc
+}
+
+func (uc *RunDocumentParsingJobUseCase) parties(ctx context.Context) (shopParties, error) {
+	if uc.company == nil || uc.suppliers == nil {
+		return shopParties{}, nil
+	}
+	c, err := uc.company.Get(ctx)
+	if err != nil {
+		return shopParties{}, err
+	}
+	all, err := uc.suppliers.List(ctx)
+	if err != nil {
+		return shopParties{}, err
+	}
+	return shopParties{self: docread.Self(c), suppliers: all}, nil
 }

@@ -20,6 +20,7 @@ import (
 
 	"gorm.io/gorm"
 
+	"github.com/adirkuhn/commerceos/application/docread"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/incoming"
@@ -42,10 +43,6 @@ const (
 	CodeFileUnavailable = "FILE_UNAVAILABLE"
 	CodeOCRFailed       = "OCR_FAILED"
 )
-
-// ocrTimeout bounds reading one file with OCR: a scan of many pages takes
-// a while, a service that hangs must not hold the reading forever.
-const ocrTimeout = 3 * time.Minute
 
 // Files is the file storage the documents' files are in.
 type Files interface {
@@ -71,21 +68,22 @@ type Deps struct {
 }
 
 // Reader reads incoming documents' files.
-type Reader struct{ d Deps }
+type Reader struct {
+	d    Deps
+	docs *docread.Reader
+}
 
 func NewReader(d Deps) *Reader {
 	if d.Now == nil {
 		d.Now = time.Now
 	}
-	return &Reader{d: d}
+	return &Reader{d: d, docs: docread.NewReader(docread.Deps{TextLayer: d.TextLayer, OCR: d.OCR, AI: d.AI})}
 }
 
 // reading is what came out of a file.
 type reading struct {
 	e      recognize.Extraction
 	source string
-	// text is what the rules made most of, for the AI model.
-	text string
 	// status and code are set when nothing could be read.
 	status incoming.ReadStatus
 	code   string
@@ -172,17 +170,10 @@ func readable(atts []incoming.Attachment) (incoming.Attachment, bool) {
 // self is the shop's own company, never the supplier of what it reads.
 func (r *Reader) self(ctx context.Context) (recognize.Self, error) {
 	c, err := r.d.Company.Get(ctx)
-	if err != nil || c == nil {
+	if err != nil {
 		return recognize.Self{}, err
 	}
-	s := recognize.Self{
-		Name: firstOf(c.LegalName, c.TradingName), Address1: strings.TrimSpace(c.Address.Street + " " + c.Address.HouseNumber),
-		Zipcode: c.Address.PostalCode, VATNumber: c.VATNumber, KVK: c.ChamberOfCommerce, Email: c.Email, Website: c.Website,
-	}
-	if c.IBAN != "" {
-		s.IBANs = []string{c.IBAN}
-	}
-	return s, nil
+	return docread.Self(c), nil
 }
 
 // readFile reads one file; it never fails, a reading that did not work
@@ -193,26 +184,33 @@ func (r *Reader) readFile(ctx context.Context, att incoming.Attachment, kind inc
 		log.Printf("incomingread: get file: %v", err)
 		return reading{status: incoming.ReadFailed, code: CodeFileUnavailable}
 	}
-	today := r.d.Now().UTC()
-	ct := incoming.BaseType(att.ContentType)
-	if ct == "application/xml" || ct == "text/xml" {
-		e, err := recognize.ParseEInvoice(data)
-		if err != nil {
-			return reading{status: incoming.ReadUnreadable, code: CodeNotAnEInvoice}
-		}
-		return reading{e: e, source: string(recognize.SourceEInvoice)}
+	f := docread.File{Ref: att.ID, Name: att.FileName, ContentType: incoming.BaseType(att.ContentType), Data: data}
+	e, err := r.docs.Read(ctx, f, self, r.d.Now().UTC())
+	if err != nil {
+		return unread(err)
 	}
-	rd, ok := r.readWithOCR(ctx, att, ct, data, today, self)
-	if !ok {
-		rd = r.readLocally(ct, data, today, self)
+	rd := reading{e: e, source: string(e.Source)}
+	if e.Source == recognize.SourceEInvoice {
+		return rd
 	}
-	if rd.status == "" && !rd.e.Good() || rd.status == "" && len(rd.e.Lines) == 0 && kind.Payable() {
-		r.askAI(ctx, att, ct, data, &rd)
+	if !rd.e.Good() || len(rd.e.Lines) == 0 && kind.Payable() {
+		r.askAI(ctx, f, &rd)
 	}
-	if rd.status == "" && empty(rd.e) {
+	if empty(rd.e) {
 		rd.status, rd.code = incoming.ReadUnreadable, CodeNothingRead
 	}
 	return rd
+}
+
+// unread is the reading of a file that could not be read.
+func unread(err error) reading {
+	switch {
+	case errors.Is(err, docread.ErrNotAnEInvoice):
+		return reading{status: incoming.ReadUnreadable, code: CodeNotAnEInvoice}
+	case errors.Is(err, docread.ErrOCRFailed):
+		return reading{status: incoming.ReadFailed, code: CodeOCRFailed}
+	}
+	return reading{status: incoming.ReadUnreadable, code: CodeNeedsOCR}
 }
 
 func (r *Reader) fetch(ctx context.Context, url string) ([]byte, error) {
@@ -224,75 +222,12 @@ func (r *Reader) fetch(ctx context.Context, url string) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(rc, incoming.MaxFileBytes+1))
 }
 
-// readWithOCR reads through the OCR service: false when there is none or
-// it could not, so the file is read here as far as it can be.
-func (r *Reader) readWithOCR(ctx context.Context, att incoming.Attachment, ct string, data []byte, today time.Time, self recognize.Self) (reading, bool) {
-	if r.d.OCR == nil {
-		return reading{}, false
-	}
-	octx, cancel := context.WithTimeout(ctx, ocrTimeout)
-	defer cancel()
-	t, err := r.d.OCR.Read(octx, ocr.File{Name: att.FileName, ContentType: ct, Data: data})
-	if err != nil {
-		if !errors.Is(err, ocr.ErrUnavailable) {
-			log.Printf("incomingread: ocr: %v", err)
-		}
-		if ct != "application/pdf" && !errors.Is(err, ocr.ErrUnavailable) {
-			return reading{status: incoming.ReadFailed, code: CodeOCRFailed}, true
-		}
-		return reading{}, false
-	}
-	for _, f := range t.Embedded {
-		if e, err := recognize.ParseEInvoice(f.Data); err == nil {
-			return reading{e: e, source: string(recognize.SourceEInvoice)}, true
-		}
-	}
-	texts := []string{t.Text}
-	for _, a := range t.Alternatives {
-		texts = append(texts, a.Text)
-	}
-	e := recognize.ReadReadings(texts, today, self)
-	source := recognize.SourceOCR
-	if t.Method == "text" {
-		source = recognize.SourceText
-	}
-	e.Source = source
-	return reading{e: e, source: string(source), text: e.Text}, true
-}
-
-// readLocally reads a PDF's text layer; a scan or photo needs the OCR
-// service.
-func (r *Reader) readLocally(ct string, data []byte, today time.Time, self recognize.Self) reading {
-	if ct != "application/pdf" || r.d.TextLayer == nil {
-		return reading{status: incoming.ReadUnreadable, code: CodeNeedsOCR}
-	}
-	text, err := r.d.TextLayer.ExtractText(data)
-	if err != nil || strings.TrimSpace(text) == "" {
-		return reading{status: incoming.ReadUnreadable, code: CodeNeedsOCR}
-	}
-	return reading{e: recognize.ParseTextFor(text, today, self), source: string(recognize.SourceText), text: text}
-}
-
 // askAI lets the shop's AI connection read the lines when the rules found
-// none, and the supplier name when they found none or an unbacked one. Only
-// a shop that set up a connection has its file sent to it; a failing model
-// changes nothing. What came of it is logged, without the file's content.
-func (r *Reader) askAI(ctx context.Context, att incoming.Attachment, ct string, data []byte, rd *reading) {
-	if r.d.AI == nil {
-		return
-	}
-	parser, err := r.d.AI.Resolve(ctx)
+// none, and the supplier name when they found none or an unbacked one. A
+// failing model changes nothing (docread logs it).
+func (r *Reader) askAI(ctx context.Context, f docread.File, rd *reading) {
+	res, err := r.docs.AskAI(ctx, f, rd.e.Text)
 	if err != nil {
-		log.Printf("incomingread: ai: attachment %s: connection: %v", att.ID, err)
-		return
-	}
-	if parser == nil {
-		log.Printf("incomingread: ai: attachment %s: no AI connection set up", att.ID)
-		return
-	}
-	res, err := parser.ExtractLineItems(ctx, procurementDomain.DocumentInput{FileName: att.FileName, ContentType: ct, Data: data, ExtractedText: rd.text})
-	if err != nil {
-		log.Printf("incomingread: ai: attachment %s: %v", att.ID, err)
 		return
 	}
 	used := false
@@ -314,16 +249,9 @@ func (r *Reader) askAI(ctx context.Context, att incoming.Attachment, ct string, 
 		}
 		used = true
 	}
-	if name := strings.TrimSpace(res.SupplierName); name != "" && (rd.e.Supplier.Name == "" || rd.e.NameUnbacked) {
-		rd.e.Supplier.Name, rd.e.NameUnbacked, used = name, true, true
-		if rd.e.SupplierFound != recognize.Certain {
-			rd.e.SupplierFound = recognize.Uncertain
-		}
-	}
-	log.Printf("incomingread: ai: attachment %s: read %d lines, supplier name %t, used %t", att.ID, len(res.LineItems), res.SupplierName != "", used)
+	used = docread.TakeName(&rd.e, res.SupplierName) || used
 	if used {
 		rd.source = string(recognize.SourceAI)
-		rd.status = ""
 	}
 }
 
@@ -355,27 +283,11 @@ func (r *Reader) context(ctx context.Context, d incoming.Document, rd reading, s
 	if err != nil {
 		return in, err
 	}
-	byID := map[string]*suppliersDomain.Supplier{}
-	cands := make([]recognize.Candidate, 0, len(all))
-	for i, s := range all {
-		byID[s.ID] = &all[i]
-		if s.Status != suppliersDomain.SupplierStatusActive {
-			continue
-		}
-		c := recognize.Candidate{ID: s.ID, Name: s.Name, VATNumber: s.Details.VATNumber, KVK: s.Details.KVKNumber}
-		if s.Details.IBAN != "" {
-			c.IBANs = []string{s.Details.IBAN}
-		}
-		if s.Email != "" {
-			c.Emails = []string{s.Email}
-		}
-		cands = append(cands, c)
-	}
-	if c, by, ok := recognize.Match(rd.e.Supplier, cands, self); ok {
-		in.supplier, in.matchedBy = byID[c.ID], by
-	}
+	in.supplier, in.matchedBy = docread.MatchSupplier(rd.e.Supplier, all, self)
 	if in.supplier == nil && d.SupplierID != nil {
-		in.supplier = byID[*d.SupplierID]
+		if i := slices.IndexFunc(all, func(s suppliersDomain.Supplier) bool { return s.ID == *d.SupplierID }); i >= 0 {
+			in.supplier = &all[i]
+		}
 	}
 	if in.supplier != nil && d.Kind.Payable() {
 		kind := d.Kind

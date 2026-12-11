@@ -3,15 +3,16 @@ package procurement
 import (
 	"context"
 	"errors"
-	"log"
+	"fmt"
 	"math"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/adirkuhn/commerceos/domain/ocr"
+	"github.com/adirkuhn/commerceos/application/docread"
 	procurementDomain "github.com/adirkuhn/commerceos/domain/procurement"
 	"github.com/adirkuhn/commerceos/domain/recognize"
+	suppliersDomain "github.com/adirkuhn/commerceos/domain/suppliers"
 )
 
 // extractedDocumentInfo is extractLineItemsFromDocument's result --
@@ -27,102 +28,97 @@ type extractedDocumentInfo struct {
 	SuggestedCurrencyCode string
 }
 
-// documentReaders are what reads an unstructured (PDF) supplier document:
-// its text layer, the OCR service for a scan (nil or unavailable without
-// one), and the tenant's AI connection.
-type documentReaders struct {
-	pdf procurementDomain.PDFTextExtractor
-	ocr ocr.Service
-	ai  procurementDomain.AIParserResolver
+// shopParties are who a document may be from and to: the shop's suppliers
+// and its own company. The zero value knows neither.
+type shopParties struct {
+	self      recognize.Self
+	suppliers []suppliersDomain.Supplier
 }
 
 // extractLineItemsFromDocument is the parse dispatch shared by
 // RunDocumentParsingJobUseCase (PO documents) and
 // RunReceivingParsingJobUseCase (supplier invoices): a CSV/XLSX is parsed
-// as it is; a PDF is read from its text layer, or by OCR when it has none
-// (a scan), and the document reader's rules (domain/recognize) take its
-// lines when they are sure of all of them and they add up. Otherwise the
-// tenant's AI parser reads it, as before; without one, lines the rules
-// are not sure of are still better than nothing.
-func extractLineItemsFromDocument(
-	ctx context.Context,
-	readers documentReaders,
-	contentType, fileName string,
-	data []byte,
-) (extractedDocumentInfo, error) {
-	if IsStructuredDocument(contentType, fileName) {
-		items, err := ParseStructuredDocument(contentType, fileName, data)
+// as it is; anything else is read as incoming documents are (docread), and
+// the rules' lines are taken when they are sure of all of them and they add
+// up. Otherwise the tenant's AI parser reads it; without one, or when it
+// fails, lines the rules are not sure of are still better than nothing.
+func extractLineItemsFromDocument(ctx context.Context, docs *docread.Reader, parties shopParties, f docread.File) (extractedDocumentInfo, error) {
+	if IsStructuredDocument(f.ContentType, f.Name) {
+		items, err := ParseStructuredDocument(f.ContentType, f.Name, f.Data)
 		if err != nil {
 			return extractedDocumentInfo{}, err
 		}
 		return extractedDocumentInfo{LineItems: items}, nil
 	}
 
-	text, err := readers.pdf.ExtractText(data)
-	if err != nil && readers.ocr == nil {
-		return extractedDocumentInfo{}, err
+	f.ContentType = documentType(f)
+	read, err := docs.Read(ctx, f, parties.self, time.Now().UTC())
+	if err != nil {
+		return extractedDocumentInfo{}, fmt.Errorf("%w: %w", procurementDomain.ErrPDFHasNoExtractableText, err)
 	}
-	texts := []string{text}
-	if strings.TrimSpace(text) == "" && readers.ocr != nil {
-		if t, oerr := readers.ocr.Read(ctx, ocr.File{Name: fileName, ContentType: contentType, Data: data}); oerr == nil {
-			text, texts = t.Text, []string{t.Text}
-			for _, a := range t.Alternatives {
-				texts = append(texts, a.Text)
-			}
-		} else if !errors.Is(oerr, ocr.ErrUnavailable) {
-			log.Printf("procurement: ocr: %v", oerr)
-		}
-	}
-	if strings.TrimSpace(text) == "" {
-		if err != nil {
-			return extractedDocumentInfo{}, err
-		}
+	if read.Source != recognize.SourceEInvoice && strings.TrimSpace(read.Text) == "" {
 		return extractedDocumentInfo{}, procurementDomain.ErrPDFHasNoExtractableText
 	}
-	currencyCode, _ := DetectCurrencyCode(text)
-	read := recognize.ReadReadings(texts, time.Now().UTC(), recognize.Self{})
+	out := extractedDocumentInfo{SuggestedCurrencyCode: currencyOf(read)}
 	items, sure := recognizedLineItems(read)
-	fromRules := extractedDocumentInfo{LineItems: items, SuggestedSupplierName: read.Supplier.Name, SuggestedCurrencyCode: currencyCode}
 	if len(items) > 0 && sure {
-		return fromRules, nil
+		out.LineItems, out.SuggestedSupplierName = items, parties.supplierName(read, "")
+		return out, nil
 	}
 
-	var aiParser procurementDomain.AIDocumentParser
-	if readers.ai != nil {
-		if aiParser, err = readers.ai.Resolve(ctx); err != nil {
-			return extractedDocumentInfo{}, err
-		}
+	result, err := docs.AskAI(ctx, f, read.Text)
+	if len(result.LineItems) > 0 {
+		items = result.LineItems
 	}
-	if aiParser == nil {
-		if len(items) > 0 {
-			return fromRules, nil
-		}
+	if len(items) > 0 {
+		out.LineItems, out.SuggestedSupplierName = items, parties.supplierName(read, result.SupplierName)
+		return out, nil
+	}
+	switch {
+	case errors.Is(err, docread.ErrNoAI):
 		return extractedDocumentInfo{}, procurementDomain.ErrAIParsingNotConfigured
-	}
-	result, err := aiParser.ExtractLineItems(ctx, procurementDomain.DocumentInput{
-		FileName: fileName, ContentType: contentType, Data: data, ExtractedText: text,
-	})
-	if err != nil {
-		if len(items) > 0 {
-			log.Printf("procurement: ai parser failed, keeping the rules' lines: %v", err)
-			return fromRules, nil
-		}
+	case err != nil:
 		return extractedDocumentInfo{}, err
 	}
-	// A populated supplier_name with an empty line_items array is a valid
-	// AI response shape (the schema requires both fields but doesn't
-	// forbid an empty array) -- without this guard that silently "succeeds"
-	// with a correct supplier suggestion and zero line items, same failure
-	// mode ParseStructuredDocument already guards against for CSV/XLSX.
-	if len(result.LineItems) == 0 {
-		if len(items) > 0 {
-			return fromRules, nil
-		}
-		return extractedDocumentInfo{}, procurementDomain.ErrNoLineItemsExtracted
+	// A supplier name without lines is a valid answer of a model, but no
+	// document to make an order of.
+	return extractedDocumentInfo{}, procurementDomain.ErrNoLineItemsExtracted
+}
+
+// documentType is a file's content type; a PDF is known by its name too, as
+// browsers do not always tell.
+func documentType(f docread.File) string {
+	if strings.HasSuffix(strings.ToLower(f.Name), ".pdf") {
+		return "application/pdf"
 	}
-	return extractedDocumentInfo{
-		LineItems: result.LineItems, SuggestedSupplierName: result.SupplierName, SuggestedCurrencyCode: currencyCode,
-	}, nil
+	base, _, _ := strings.Cut(f.ContentType, ";")
+	return strings.ToLower(strings.TrimSpace(base))
+}
+
+// currencyOf is the currency printed on a document, or an e-invoice's.
+func currencyOf(read recognize.Extraction) string {
+	if read.Source == recognize.SourceEInvoice {
+		return strings.ToUpper(read.Currency.V)
+	}
+	code, _ := DetectCurrencyCode(read.Text)
+	return code
+}
+
+// supplierName is the name to suggest for a document's supplier: that of a
+// supplier of the shop it is certainly from, else the one read, or the AI's
+// (docread.TakeName). When only the AI's is a supplier of the shop, that.
+func (p shopParties) supplierName(read recognize.Extraction, fromAI string) string {
+	known, by := docread.MatchSupplier(read.Supplier, p.suppliers, p.self)
+	if known != nil && by.Confidence() == recognize.Certain {
+		return known.Name
+	}
+	docread.TakeName(&read, fromAI)
+	if known == nil {
+		if s, _ := docread.MatchSupplier(recognize.Supplier{Name: fromAI}, p.suppliers, p.self); s != nil {
+			return s.Name
+		}
+	}
+	return read.Supplier.Name
 }
 
 // recognizedLineItems turns the lines the rules read into line items at

@@ -7,6 +7,7 @@ import (
 	"io"
 	"time"
 
+	"github.com/adirkuhn/commerceos/application/docread"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/domain/events"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
@@ -90,7 +91,7 @@ func (uc *RunReceivingParsingJobUseCase) Execute(ctx context.Context, job procur
 		return 0, fmt.Errorf("runReceivingParsingJob: %w", err)
 	}
 
-	extracted, err := extractLineItemsFromDocument(ctx, documentReaders{pdf: uc.pdfExtractor, ocr: uc.ocr, ai: uc.aiParserResolver}, rec.ContentType, rec.InvoiceFileName, data)
+	extracted, err := extractLineItemsFromDocument(ctx, uc.docs(), shopParties{}, docread.File{Ref: rec.ID, Name: rec.InvoiceFileName, ContentType: rec.ContentType, Data: data})
 	if err != nil {
 		return 0, fmt.Errorf("runReceivingParsingJob: %w", err)
 	}
@@ -270,4 +271,8 @@ func matchLineItemByDescription(rawDescription string, candidates []*procurement
 func (uc *RunReceivingParsingJobUseCase) WithOCR(s ocr.Service) *RunReceivingParsingJobUseCase {
 	uc.ocr = s
 	return uc
+}
+
+func (uc *RunReceivingParsingJobUseCase) docs() *docread.Reader {
+	return docread.NewReader(docread.Deps{TextLayer: uc.pdfExtractor, OCR: uc.ocr, AI: uc.aiParserResolver})
 }

@@ -210,7 +210,7 @@ func main() {
 	aiParserResolver := ai.NewParserResolver(db, aiConnRepo, cfg.IntegrationsEncryptionSecret)
 	runDocumentParsingJobUC := procurementapp.NewRunDocumentParsingJobUseCase(
 		db, poRepo, lineItemRepo, documentRepo, matchUC, fileStorage, pdfExtractor, aiParserResolver, outboxRepo,
-	).WithOCR(ocrService)
+	).WithOCR(ocrService).WithParties(repositories.NewCompanyProfileRepo(db), repositories.NewSupplierRepo(db))
 
 	receivingRecordRepo := repositories.NewReceivingRecordRepo(db)
 	receivingJobRepo := repositories.NewReceivingParsingJobRepo(db)
