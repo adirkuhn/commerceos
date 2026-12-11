@@ -9,6 +9,8 @@ import (
 	appprocurement "github.com/adirkuhn/commerceos/application/procurement"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	procurementDomain "github.com/adirkuhn/commerceos/domain/procurement"
+	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
+	suppliersDomain "github.com/adirkuhn/commerceos/domain/suppliers"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -321,4 +323,39 @@ func (s *stubCountingLineItemRepo) SumByPurchaseOrders(_ context.Context, _ []st
 }
 func (s *stubCountingLineItemRepo) ListPurchaseOrderIDsReceivedBySKU(_ context.Context, _ string) ([]string, error) {
 	return nil, nil
+}
+
+type ownCompany struct {
+	settingsDomain.CompanyProfileRepository
+}
+
+func (ownCompany) Get(context.Context) (*settingsDomain.CompanyProfile, error) {
+	return &settingsDomain.CompanyProfile{LegalName: "Own Shop B.V.", VATNumber: "NL123456782B01"}, nil
+}
+
+type knownSuppliers struct {
+	suppliersDomain.SupplierRepository
+}
+
+func (knownSuppliers) List(context.Context) ([]suppliersDomain.Supplier, error) {
+	return []suppliersDomain.Supplier{{ID: "s1", Name: "Drinks to go", Status: suppliersDomain.SupplierStatusActive,
+		Details: suppliersDomain.Details{VATNumber: "NL001234560B01"}}}, nil
+}
+
+func TestRunDocumentParsingJob_recognizesASupplierOfTheShop(t *testing.T) {
+	doc := &procurementDomain.PurchaseOrderDocument{ID: "document-1", FileURL: "https://example.com/doc.pdf", FileName: "order.pdf", ContentType: "application/pdf"}
+	poRepo := &stubPurchaseOrderRepo{findResult: &procurementDomain.PurchaseOrder{ID: "po-1", Status: procurementDomain.PurchaseOrderStatusNeedsReview}}
+	matchUC := appprocurement.NewMatchExtractedLineItemsUseCase(&stubSKURepo{}, &stubProductRepo{}, &stubVariantRepo{}, &stubAliasRepo{})
+	text := "DICKO\nBTW nummer NL001234560B01\n\n\nOwn Shop B.V.\nBTW nummer NL123456782B01\n\nTotaal 30,25\n"
+	ai := &stubAIDocumentParser{out: []procurementDomain.ExtractedLineItem{{RawSKU: "X", Quantity: 1, UnitCostMinorUnits: 100}}}
+	outbox := &eventrecordtest.Outbox{}
+	uc := appprocurement.NewRunDocumentParsingJobUseCase(newMockGormDBN(t, 2), poRepo, &stubCountingLineItemRepo{}, &stubDocumentRepo{findResult: doc}, matchUC,
+		&stubFileStorage{getData: []byte("%PDF")}, &stubPDFTextExtractor{text: text}, &stubAIParserResolver{parser: ai}, outbox).
+		WithParties(ownCompany{}, knownSuppliers{})
+
+	_, err := uc.Execute(context.Background(), procurementDomain.DocumentParsingJob{ID: "job-1", PurchaseOrderID: "po-1", DocumentID: "document-1"})
+
+	require.NoError(t, err)
+	require.Len(t, poRepo.suggestionsSet, 1)
+	assert.Equal(t, "Drinks to go", poRepo.suggestionsSet[0].supplierName)
 }
