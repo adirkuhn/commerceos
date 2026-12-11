@@ -13,6 +13,8 @@ export interface JournalLine {
   vat_code_id?: string | null
   customer_id?: string | null
   supplier_id?: string | null
+  /** The name of that customer or supplier now; absent when it was deleted. */
+  party_name?: string
   // The document's or bank account's own currency when it is not the
   // shop's, and the line in it (positive a debit); null otherwise.
   foreign_currency?: string | null
@@ -78,6 +80,12 @@ export interface LineInput {
   debit_minor: number
   credit_minor: number
   description: string
+}
+
+/** A line of the opening balance: what one customer owed, or one supplier was owed. */
+export interface OpeningLineInput extends LineInput {
+  customer_id?: string
+  supplier_id?: string
 }
 
 export interface EntryInput {

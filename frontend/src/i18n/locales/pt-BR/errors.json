@@ -974,6 +974,8 @@
   "ECB_UNAVAILABLE": "Não foi possível buscar as taxas do BCE. Tente novamente mais tarde.",
   "ECB_INVALID_FEED": "O BCE enviou algo que não é uma lista de taxas. Tente novamente mais tarde.",
   "CHART_ALREADY_CONFIRMED": "A contabilidade já começou neste plano.",
+  "JOURNAL_LINE_PARTY_ACCOUNT": "Um cliente vai na conta de clientes a receber, um fornecedor na conta de fornecedores a pagar.",
+  "JOURNAL_LINE_UNKNOWN_PARTY": "Este cliente ou fornecedor não existe mais.",
   "BEFORE_BOOKS_START": "Esta data é anterior ao dia em que sua contabilidade começa.",
   "BOOKS_START_DAY": "Sua contabilidade só pode começar no primeiro dia de um mês.",
   "BOOKS_START_FUTURE": "Sua contabilidade não pode começar no futuro.",

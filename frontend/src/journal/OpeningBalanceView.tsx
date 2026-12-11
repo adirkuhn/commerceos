@@ -5,6 +5,8 @@ import type { LedgerAccount } from '../bookkeeping/types'
 import { useConfirm } from '../components/common/useConfirm'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { input, label, primary, secondary } from '../bank/ui'
+import { listSuppliers } from '../suppliers/api'
+import type { Supplier } from '../suppliers/types'
 import { getOpening, setOpening } from './api'
 import { BooksHeader } from './BooksHeader'
 import { LinesEditor } from './LinesEditor'
@@ -30,6 +32,7 @@ export function OpeningBalanceView({ token, accounts, currency, canPost }: {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [saving, setSaving] = useState(false)
+  const [suppliers, setSuppliers] = useState<Supplier[]>([])
 
   function show(e: JournalEntry | null) {
     setCurrent(e)
@@ -44,6 +47,12 @@ export function OpeningBalanceView({ token, accounts, currency, canPost }: {
       .catch(e => { if (live) setError(apiErrorText(e) ?? t('loadFailed')) })
     return () => { live = false }
   }, [token, t])
+
+  useEffect(() => {
+    let live = true
+    listSuppliers(token).then(l => { if (live) setSuppliers(l) }).catch(() => {})
+    return () => { live = false }
+  }, [token])
 
   async function save(next: DraftLine[] | null) {
     setSaving(true)
@@ -90,7 +99,7 @@ export function OpeningBalanceView({ token, accounts, currency, canPost }: {
           <label htmlFor="opening-date" className={label}>{t('opening.date')}</label>
           <input id="opening-date" type="date" required value={date} disabled={!canPost || saving} onChange={e => setDate(e.target.value)} className={input} />
         </div>
-        <LinesEditor accounts={accounts} currency={currency} lines={lines} onChange={setLines} disabled={!canPost || saving} />
+        <LinesEditor accounts={accounts} currency={currency} lines={lines} onChange={setLines} disabled={!canPost || saving} parties={{ token, suppliers }} />
         {error && <p role="alert" className="text-xs text-danger">{error}</p>}
         {notice && <p role="status" className="text-xs text-success">{notice}</p>}
         {canPost && (

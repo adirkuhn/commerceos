@@ -688,6 +688,17 @@ components:
       properties:
         entry_date: { type: string, format: date }
 
+    OpeningLineInput:
+      type: object
+      required: [ledger_account_id]
+      properties:
+        ledger_account_id: { type: string, format: uuid }
+        debit_minor: { type: integer, format: int64, minimum: 0, default: 0 }
+        credit_minor: { type: integer, format: int64, minimum: 0, default: 0 }
+        description: { type: string, maxLength: 500 }
+        customer_id: { type: string, format: uuid, nullable: true, description: 'Who owes this; on the debtors account only (422 JOURNAL_LINE_PARTY_ACCOUNT).' }
+        supplier_id: { type: string, format: uuid, nullable: true, description: 'Who this is owed to; on the creditors account only.' }
+
     OpeningBalanceInput:
       type: object
       required: [entry_date, lines]
@@ -696,7 +707,7 @@ components:
         lines:
           type: array
           maxItems: 500
-          items: { $ref: '#/components/schemas/JournalLineInput' }
+          items: { $ref: '#/components/schemas/OpeningLineInput' }
 
     JournalLine:
       type: object
@@ -711,6 +722,7 @@ components:
         vat_code_id: { type: string, nullable: true, description: 'The VAT code the line falls under: on the turnover or cost it is charged on, and on the VAT itself.' }
         customer_id: { type: string, nullable: true }
         supplier_id: { type: string, nullable: true }
+        party_name: { type: string, description: 'The name of that customer or supplier now; on a single entry and the opening balance, absent when it was deleted.' }
         foreign_currency: { type: string, nullable: true, description: "The document's or bank account's own currency when it is not the shop's; debit and credit are always in the shop's." }
         foreign_amount_minor: { type: integer, format: int64, nullable: true, description: The line in foreign_currency (positive a debit, negative a credit); null in the shop's own currency. }
 

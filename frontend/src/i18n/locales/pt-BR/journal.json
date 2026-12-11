@@ -74,6 +74,12 @@
     "textOf": "Texto da linha {{n}}",
     "debitOf": "Débito da linha {{n}}",
     "creditOf": "Crédito da linha {{n}}",
+    "customerOf": "Cliente da linha {{n}}",
+    "supplierOf": "Fornecedor da linha {{n}}",
+    "pickSupplier": "Fornecedor (opcional)",
+    "searchSupplier": "Buscar fornecedores",
+    "noSupplier": "Nenhum fornecedor",
+    "noSupplierMatches": "Nenhum fornecedor encontrado",
     "removeLine": "Remover linha {{n}}",
     "addLine": "Adicionar linha",
     "pickAccount": "Escolha uma conta",
@@ -146,7 +152,7 @@
     "empty": "Nada nesta conta neste período."
   },
   "opening": {
-    "intro": "Os saldos com que seus livros começam: o que havia no banco, o que clientes deviam e o que você devia no primeiro dia. Salvar substitui o saldo de abertura atual; o anterior é estornado.",
+    "intro": "Os saldos com que seus livros começam: o que havia no banco, o que clientes deviam e o que você devia no primeiro dia. Salvar substitui o saldo de abertura atual; o anterior é estornado. Dê uma linha própria a cada cliente que lhe devia e a cada fornecedor a quem você devia.",
     "date": "Data de início",
     "current": "Saldo de abertura atual, lançado em {{date}}.",
     "none": "Nenhum saldo de abertura ainda.",

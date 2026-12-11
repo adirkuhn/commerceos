@@ -447,6 +447,15 @@ func TestOpeningBalance(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.JSONEq(t, `{"data":null}`, w.Body.String(), "cleared")
 
+	const customer = "99999999-9999-9999-9999-999999999999"
+	w = do(t, r, http.MethodPut, "/api/v1/opening-balance", map[string]any{"entry_date": "2026-01-01", "lines": []map[string]any{
+		{"ledger_account_id": bank, "debit_minor": 500, "customer_id": customer}, {"ledger_account_id": sales, "credit_minor": 500, "customer_id": nil},
+	}}, middleware.RoleCustomerOwner)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.NotNil(t, f.gotLines[0].CustomerID)
+	assert.Equal(t, customer, *f.gotLines[0].CustomerID)
+	assert.Nil(t, f.gotLines[1].CustomerID)
+
 	f.opening = sample()
 	w = do(t, r, http.MethodGet, "/api/v1/opening-balance", nil, middleware.RoleCustomerAdmin)
 	require.Equal(t, http.StatusOK, w.Code)

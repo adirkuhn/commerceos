@@ -200,8 +200,18 @@ func TestBooksStart_Integration_nothingIsPostedBeforeIt(t *testing.T) {
 	assert.ErrorIs(t, err, periods.ErrBeforeBooks)
 	_, err = svc.SetOpening(b.ctx, on("2025-12-31"), lines)
 	assert.ErrorIs(t, err, periods.ErrBeforeBooks)
-	_, err = svc.SetOpening(b.ctx, on("2026-01-01"), lines)
-	assert.NoError(t, err)
+	var customer string
+	b.in(t, func(ctx context.Context) { require.NoError(t, tx(ctx).Raw(`SELECT id FROM customers`).Scan(&customer).Error) })
+	svc.WithNames(repositories.NewFinancialReportsRepo(b.db))
+	owed := []journal.Line{{AccountID: b.roles[ledger.RoleDebtors], AmountMinor: 100, CustomerID: &customer},
+		{AccountID: b.roles[ledger.RoleSales], AmountMinor: -100}}
+	_, err = svc.SetOpening(b.ctx, on("2026-01-01"), owed)
+	require.NoError(t, err)
+	opening, err := svc.Opening(b.ctx)
+	require.NoError(t, err)
+	assert.Equal(t, on("2026-01-01"), opening.Date)
+	assert.Equal(t, &customer, opening.Lines[0].CustomerID)
+	assert.Equal(t, "Jan", opening.Lines[0].PartyName)
 
 	// The database refuses it as well.
 	err = tenant.WithTenant(b.ctx, b.db, func(ctx context.Context) error {

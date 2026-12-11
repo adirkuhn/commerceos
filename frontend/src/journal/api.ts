@@ -2,7 +2,7 @@ import { codedRequest } from '../settings/codedRequest'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import type {
-  AccountLinesPage, ClosingPreview, EntryFilter, EntryInput, EntryPage, FinancialYear, JournalEntry, LedgerRoleStatus, LineInput, Period, PeriodLock,
+  AccountLinesPage, ClosingPreview, EntryFilter, EntryInput, EntryPage, FinancialYear, JournalEntry, LedgerRoleStatus, OpeningLineInput, Period, PeriodLock,
   Periods, TrialBalance, VATFrequency,
 } from './types'
 
@@ -48,7 +48,7 @@ export function getOpening(token: string): Promise<JournalEntry | null> {
 }
 
 /** Replaces the opening balance; no lines clears it (null back). */
-export function setOpening(token: string, entryDate: string, lines: LineInput[]): Promise<JournalEntry | null> {
+export function setOpening(token: string, entryDate: string, lines: OpeningLineInput[]): Promise<JournalEntry | null> {
   return codedRequest<JournalEntry | null>('PUT', `${api()}/opening-balance`, token, { entry_date: entryDate, lines })
 }
 

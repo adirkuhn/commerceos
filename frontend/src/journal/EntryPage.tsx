@@ -109,6 +109,7 @@ export function EntryPage({ token, id, accounts, currency, canPost, onBack, onOp
                   </td>
                   <td className="px-3 py-2 text-ink-3">
                     {l.description}
+                    {l.party_name && <span className="block text-ink-4">{l.party_name}</span>}
                     {l.foreign_currency && l.foreign_amount_minor != null && (
                       <span className="block text-2xs text-ink-4 tabular-nums" data-testid="foreign-amount">
                         <Money minor={l.foreign_amount_minor} currency={l.foreign_currency} />

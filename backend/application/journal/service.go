@@ -26,6 +26,20 @@ type Service struct {
 	store  journal.Store
 	reader journal.Reader
 	years  Years
+	names  Names
+}
+
+// Names finds the names customers and suppliers go by
+// (repositories.FinancialReportsRepo); an id without a name is unknown.
+type Names interface {
+	CustomerNames(ctx context.Context, ids []string) (map[string]string, error)
+	SupplierNames(ctx context.Context, ids []string) (map[string]string, error)
+}
+
+// WithNames lets opening balance lines name a customer or supplier.
+func (s *Service) WithNames(n Names) *Service {
+	s.names = n
+	return s
 }
 
 func NewService(db *gorm.DB, poster *Poster, store journal.Store, reader journal.Reader, years Years) *Service {
@@ -72,8 +86,10 @@ func (s *Service) Get(ctx context.Context, id string) (*journal.Entry, error) {
 	var out *journal.Entry
 	err := s.run(ctx, "getJournalEntry", func(ctx context.Context) error {
 		var err error
-		out, err = s.store.Get(ctx, id)
-		return err
+		if out, err = s.store.Get(ctx, id); err != nil {
+			return err
+		}
+		return s.nameParties(ctx, out)
 	})
 	return out, err
 }
@@ -94,14 +110,18 @@ func (s *Service) Opening(ctx context.Context) (*journal.Entry, error) {
 	var out *journal.Entry
 	err := s.run(ctx, "getOpeningBalance", func(ctx context.Context) error {
 		var err error
-		out, err = s.store.CurrentOpening(ctx)
-		return err
+		if out, err = s.store.CurrentOpening(ctx); err != nil {
+			return err
+		}
+		return s.nameParties(ctx, out)
 	})
 	return out, err
 }
 
 // SetOpening replaces the opening balance: the current one is reversed
-// on its own date and the new one posted. No lines clears it.
+// on its own date and the new one posted. No lines clears it. What
+// customers owed and suppliers were owed may be split by party: a line on
+// the debtors account names a customer, one on creditors a supplier.
 func (s *Service) SetOpening(ctx context.Context, date time.Time, lines []journal.Line) (*journal.Entry, error) {
 	var out *journal.Entry
 	err := s.run(ctx, "setOpeningBalance", func(ctx context.Context) error {
@@ -126,6 +146,9 @@ func (s *Service) SetOpening(ctx context.Context, date time.Time, lines []journa
 			if err := lock.Check(e.Date, false); err != nil {
 				return err
 			}
+			if err := s.checkParties(ctx, e.Lines); err != nil {
+				return err
+			}
 		}
 		if cur != nil {
 			// On its own date, or the first open day when that is locked.
@@ -137,7 +160,10 @@ func (s *Service) SetOpening(ctx context.Context, date time.Time, lines []journa
 			return nil
 		}
 		out, err = s.poster.Post(ctx, journal.Draft{Kind: journal.KindOpening, Date: date, Description: "", Lines: lines})
-		return err
+		if err != nil {
+			return err
+		}
+		return s.nameParties(ctx, out)
 	})
 	return out, err
 }

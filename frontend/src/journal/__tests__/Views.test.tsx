@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderAt } from '../../test/renderAt'
 import { entry, ledger } from './fixtures'
 
+vi.mock('../../suppliers/api', () => ({ listSuppliers: vi.fn(() => Promise.resolve([])) }))
+vi.mock('../../search/api', () => ({ globalSearch: vi.fn() }))
 vi.mock('../api', () => ({
   listEntries: vi.fn(), getEntry: vi.fn(), createEntry: vi.fn(), reverseEntry: vi.fn(),
   getOpening: vi.fn(), setOpening: vi.fn(), accountLines: vi.fn(), trialBalance: vi.fn(),
@@ -14,6 +16,10 @@ vi.mock('../api', () => ({
 import * as api from '../api'
 import { AccountPage } from '../AccountPage'
 import { EntryPage } from '../EntryPage'
+import type { LedgerAccount } from '../../bookkeeping/types'
+import { globalSearch } from '../../search/api'
+import { listSuppliers } from '../../suppliers/api'
+import type { Supplier } from '../../suppliers/types'
 import { OpeningBalanceView } from '../OpeningBalanceView'
 import { TrialBalanceView } from '../TrialBalanceView'
 
@@ -175,6 +181,38 @@ describe('OpeningBalanceView', () => {
       { ledger_account_id: 'sales', debit_minor: 0, credit_minor: 10000, description: '' },
     ]))
     expect(await screen.findByText('Opening balance saved.')).toBeInTheDocument()
+  })
+
+  it('splits what is owed by customer and supplier', async () => {
+    vi.mocked(listSuppliers).mockResolvedValue([{ id: 's1', name: 'Groothandel' }] as Supplier[])
+    vi.mocked(globalSearch).mockResolvedValue({ customers: [{ id: 'c1', display_name: 'Jan Voorbeeld', first_name: '', last_name: '', email: '' }] } as unknown as Awaited<ReturnType<typeof globalSearch>>)
+    const opening = entry({ id: 'o1', kind: 'opening', entry_date: '2026-01-01', lines: [
+      { id: 'l1', position: 0, ledger_account_id: 'debtors', debit_minor: 500, credit_minor: 0, description: '', customer_id: 'c0', party_name: 'Piet' },
+      { id: 'l2', position: 1, ledger_account_id: 'creditors', debit_minor: 0, credit_minor: 500, description: '' },
+    ] })
+    vi.mocked(api.getOpening).mockResolvedValue(opening)
+    vi.mocked(api.setOpening).mockResolvedValue(opening)
+    const accounts: LedgerAccount[] = [...ledger,
+      { id: 'debtors', code: '1300', name: 'Debtors', type: 'current_assets', taxonomy: '', role: 'debtors', archived: false },
+      { id: 'creditors', code: '1400', name: 'Creditors', type: 'current_liabilities', taxonomy: '', role: 'creditors', archived: false }]
+    renderAt(<OpeningBalanceView token="t" accounts={accounts} currency="EUR" canPost />, '/bookkeeping')
+
+    const customer = await screen.findByRole('group', { name: 'Customer of line 1' })
+    expect(within(customer).getByText('Piet')).toBeInTheDocument()
+    await userEvent.click(within(customer).getByRole('button'))
+    await userEvent.type(within(customer).getByRole('textbox'), 'jan')
+    await userEvent.click(await within(customer).findByRole('button', { name: /Jan Voorbeeld/ }))
+    await userEvent.click(screen.getByRole('combobox', { name: 'Supplier of line 2' }))
+    await userEvent.click(screen.getByRole('option', { name: 'Groothandel' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save opening balance' }))
+    await waitFor(() => expect(api.setOpening).toHaveBeenLastCalledWith('t', '2026-01-01', [
+      { ledger_account_id: 'debtors', debit_minor: 500, credit_minor: 0, description: '', customer_id: 'c1' },
+      { ledger_account_id: 'creditors', debit_minor: 0, credit_minor: 500, description: '', supplier_id: 's1' },
+    ]))
+
+    // Another account is nobody's: the customer goes with the old one.
+    await userEvent.selectOptions(screen.getByLabelText('Account of line 1'), 'bank')
+    expect(screen.queryByRole('group', { name: 'Customer of line 1' })).not.toBeInTheDocument()
   })
 
   it('clears it after asking', async () => {
