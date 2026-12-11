@@ -1012,5 +1012,6 @@
   "MAPPING_PROVIDER_REPEATED": "A provider can be in the list only once.",
   "MAPPING_PROVIDER_CANT_SHIP": "This provider can't ship with the chosen carrier.",
   "QUEUE_VIEW_UNKNOWN": "Pick a queue view: all, regular or frozen.",
-  "PACKED_DAY_INVALID": "Pick a day as a date, like 2026-12-10."
+  "PACKED_DAY_INVALID": "Pick a day as a date, like 2026-12-10.",
+  "SHIPPING_NOT_OWN_DELIVERY": "This order is not delivered by the shop itself, so it gets a carrier label."
 }

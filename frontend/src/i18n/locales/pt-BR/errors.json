@@ -1012,5 +1012,6 @@
   "MAPPING_PROVIDER_REPEATED": "Um provedor só pode estar na lista uma vez.",
   "MAPPING_PROVIDER_CANT_SHIP": "Este provedor não envia com a transportadora escolhida.",
   "QUEUE_VIEW_UNKNOWN": "Escolha uma visão da fila: todos, normais ou congelados.",
-  "PACKED_DAY_INVALID": "Escolha um dia como data, por exemplo 2026-12-10."
+  "PACKED_DAY_INVALID": "Escolha um dia como data, por exemplo 2026-12-10.",
+  "SHIPPING_NOT_OWN_DELIVERY": "Este pedido não é entregue pela própria loja; ele recebe uma etiqueta da transportadora."
 }

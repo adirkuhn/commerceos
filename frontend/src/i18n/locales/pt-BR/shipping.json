@@ -334,5 +334,6 @@
     "noMethod": "Este pedido não tem método de envio; esta etiqueta usa o provedor padrão.",
     "mapLink": "Mapear em Envio",
     "insure": "Fazer seguro deste pacote"
-  }
+  },
+  "ownDeliveryCarrier": "Entrega própria"
 }

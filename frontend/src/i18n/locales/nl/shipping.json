@@ -334,5 +334,6 @@
     "noMethod": "Deze bestelling heeft geen verzendmethode; dit label gaat via de standaardprovider.",
     "mapLink": "Koppel hem bij Verzending",
     "insure": "Dit pakket verzekeren"
-  }
+  },
+  "ownDeliveryCarrier": "Eigen bezorging"
 }

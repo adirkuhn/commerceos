@@ -5,7 +5,7 @@ import { myParcelStatusText } from '../shipping/myParcelStatusText'
 import { cancelOutcomeText, outcomeOfCancelResult, outcomeOfShipment } from '../shipping/cancelOutcomeText'
 import * as shippingApi from '../shipping/api'
 import type { Shipment, ShipmentTrackingEvent } from '../shipping/types'
-import { CARRIERS } from '../shipping/types'
+import { shipmentCarrierLabel } from '../shipping/carrierLabel'
 import { useConfirm } from '../components/common/useConfirm'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { apiErrorText } from '../api/apiErrorText'
@@ -71,7 +71,7 @@ export function ShipmentTrackingSection({ token, shipment, onCancelled }: { toke
 
   const cancelText = shipment.cancelled_at ? cancelOutcomeText(tShipping, outcomeOfShipment(shipment), shipment.cancel_note ?? '') || cancelMessage : cancelMessage
 
-  const carrierLabel = CARRIERS.find(c => c.id === shipment.carrier)?.label ?? t('tracking.carrier', { id: shipment.carrier })
+  const carrierLabel = shipmentCarrierLabel(shipment.carrier) ?? t('tracking.carrier', { id: shipment.carrier })
 
   return (
     <div className="border border-line rounded-lg p-3 space-y-2">

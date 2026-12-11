@@ -42,6 +42,7 @@ var carrierLabels = map[Carrier]string{
 	CarrierDHLEuroplus:      "DHL Europlus",
 	CarrierUPSStandard:      "UPS Standard",
 	CarrierUPSExpressSaver:  "UPS Express Saver",
+	CarrierOwnDelivery:      "Own delivery",
 }
 
 // String returns the carrier's display label, or "Carrier {id}" for an id

@@ -21,7 +21,7 @@ func mapErr(c *gin.Context, err error) {
 	case errors.Is(err, shippingDomain.ErrShipmentNotFound), errors.Is(err, integrationsDomain.ErrNoTenantContext),
 		errors.Is(err, shippingDomain.ErrAddressNotFound), errors.Is(err, omsDomain.ErrSalesOrderNotFound):
 		middleware.FailErr(c, http.StatusNotFound, "not_found", err)
-	case errors.Is(err, omsDomain.ErrOwnDeliveryNoCarrierLabel):
+	case errors.Is(err, omsDomain.ErrOwnDeliveryNoCarrierLabel), errors.Is(err, shippingDomain.ErrNotOwnDelivery):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "own_delivery", err)
 	case errors.Is(err, shippingDomain.ErrShippingPreferencesForbidden):
 		middleware.FailErr(c, http.StatusForbidden, "forbidden", err)

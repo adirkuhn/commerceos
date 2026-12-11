@@ -86,7 +86,7 @@ export default function Packing() {
   function labelButton(className: string) {
     return (
       <ShippingLabelButton
-        createdShipmentId={label.createdShipmentId} autoPrintEnabled={label.autoPrintEnabled} canCreate={!!label.shippingConnection}
+        createdShipmentId={label.createdShipmentId} autoPrintEnabled={label.autoPrintEnabled} canCreate={label.canCreateLabel}
         onOpen={label.openLabel} onCreate={label.createLabel} className={className}
       />
     )
@@ -149,7 +149,7 @@ export default function Packing() {
           <>
             <PackingSessionHeader
               order={activeOrder} readOnly={readOnly}
-              showCreateLabel={!!label.shippingConnection && !label.createdShipmentId} onCreateLabel={label.createLabel}
+              showCreateLabel={label.canCreateLabel && !label.createdShipmentId} onCreateLabel={label.createLabel}
               onAddItem={actions.openAddItem} onStartOver={finish.openResetConfirm} onComplete={finish.startFinish}
             />
 

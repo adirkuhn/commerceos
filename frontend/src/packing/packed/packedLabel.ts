@@ -1,10 +1,10 @@
-import { CARRIERS } from '../../shipping/types'
+import { shipmentCarrierLabel } from '../../shipping/carrierLabel'
 import type { PackedLabel } from '../../oms/types'
 
 // A label's carrier as people know it; the id for one this frontend
 // doesn't list.
 export function carrierLabel(carrier: number): string {
-  return CARRIERS.find(c => c.id === carrier)?.label ?? `#${carrier}`
+  return shipmentCarrierLabel(carrier) ?? `#${carrier}`
 }
 
 // What a packed order's label row says: carrier and barcode, the carrier

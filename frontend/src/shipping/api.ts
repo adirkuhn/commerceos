@@ -143,6 +143,12 @@ export function createShipment(token: string, input: CreateShipmentInput): Promi
   return request(`${base()}/shipments`, { method: 'POST', body: JSON.stringify(input) }, token)
 }
 
+// The A6 label for an order the shop delivers itself; an order that has
+// an active one gets that one back.
+export function createOwnDeliveryLabel(token: string, salesOrderId: string): Promise<Shipment> {
+  return request(`${base()}/sales-orders/${encodeURIComponent(salesOrderId)}/own-delivery-label`, { method: 'POST' }, token)
+}
+
 export function listShipmentsForOrder(token: string, salesOrderId: string): Promise<Shipment[]> {
   return request(`${base()}/sales-orders/${salesOrderId}/shipments`, { method: 'GET' }, token)
 }
