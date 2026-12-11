@@ -58,7 +58,7 @@ describe('Bookkeeping page', () => {
   it('opens the VAT returns first, with Advanced folded', async () => {
     renderAt(<Bookkeeping />, '/bookkeeping')
     expect(await screen.findByRole('heading', { level: 1, name: 'VAT returns' })).toBeInTheDocument()
-    expect(vatApi.listVatReturns).toHaveBeenCalled()
+    await waitFor(() => expect(vatApi.listVatReturns).toHaveBeenCalled())
     const nav = screen.getByRole('navigation', { name: 'Bookkeeping sections' })
     expect(within(nav).getByRole('button', { name: 'VAT returns' })).toHaveAttribute('aria-current', 'page')
     expect(within(nav).getByRole('button', { name: /Advanced/ })).toHaveAttribute('aria-expanded', 'false')
