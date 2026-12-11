@@ -93,6 +93,9 @@ type Extraction struct {
 	Kind          Value[Kind]
 	Supplier      Supplier
 	SupplierFound Confidence // how sure the supplier identification is
+	// NameUnbacked is set when only one of several readings read the
+	// supplier's name and nothing else speaks for it: it may be noise.
+	NameUnbacked  bool
 	Reference     Value[string]
 	Date          Value[time.Time]
 	DueDate       Value[time.Time]
@@ -105,6 +108,9 @@ type Extraction struct {
 	// PaymentReference is a structured payment reference (e.g. RF or Dutch
 	// betalingskenmerk) for paying and bank matching.
 	PaymentReference Value[string]
+	// Text is the text the values come from: of several readings of a file,
+	// the one the rules made most of.
+	Text string
 }
 
 // Good tells whether the rules read enough to fill in a document without

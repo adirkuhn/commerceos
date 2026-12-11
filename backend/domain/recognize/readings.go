@@ -19,7 +19,9 @@ func ReadReadings(texts []string, today time.Time, self Self) Extraction {
 			best = i
 		}
 	}
-	return agreeAcross(parsed[best], texts, parsed, today)
+	e := agreeAcross(parsed[best], texts, parsed, today)
+	e.Text = texts[best]
+	return e
 }
 
 // score is how much the rules read from a document, the values that make

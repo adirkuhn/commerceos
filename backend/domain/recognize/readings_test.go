@@ -34,3 +34,28 @@ func TestReadReadings_OneReadingIsParsedAsItIs(t *testing.T) {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
 }
+
+func TestReadReadings_GivesTheTextItTook(t *testing.T) {
+	garbled, good := "~~ %% ^^\nxx\n", "Voorbeeld B.V.\nTotaal 121,00\n12-05-2026\n"
+	if got := ReadReadings([]string{garbled, good}, time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC), Self{}).Text; got != good {
+		t.Errorf("text = %q, want the readable reading", got)
+	}
+}
+
+func TestReadReadings_TellsAnUnbackedName(t *testing.T) {
+	const rest = "TOTAAL 36,30\nDatum 20/10/2026\n"
+	for name, tc := range map[string]struct {
+		readings []string
+		want     bool
+	}{
+		"another reading has another name": {[]string{"DICKO\n" + rest, "paar rk Fat\n" + rest}, true},
+		"two readings agree":               {[]string{"EXAMPLE SHOP\n" + rest, "EXAMPLE SHOP\n" + rest}, false},
+		"a legal form":                     {[]string{"Example Shop B.V.\n" + rest, "paar rk Fat\n" + rest}, false},
+		"the website":                      {[]string{"VOORBEELD\nwww.voorbeeld.nl\n" + rest, "paar rk Fat\n" + rest}, false},
+		"one reading":                      {[]string{"EXAMPLE SHOP\n" + rest}, false},
+	} {
+		if got := ReadReadings(tc.readings, today, Self{}); got.NameUnbacked != tc.want {
+			t.Errorf("%s: name %q unbacked = %v, want %v", name, got.Supplier.Name, got.NameUnbacked, tc.want)
+		}
+	}
+}
