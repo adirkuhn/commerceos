@@ -334,5 +334,6 @@
     "noMethod": "This order has no shipping method, so this label uses the default provider.",
     "mapLink": "Map it in Shipping",
     "insure": "Insure this parcel"
-  }
+  },
+  "ownDeliveryCarrier": "Own delivery"
 }

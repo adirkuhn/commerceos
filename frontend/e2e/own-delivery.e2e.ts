@@ -14,7 +14,7 @@ interface MethodMapping { id: string; shipping_method: string }
 const run = Date.now().toString(36)
 const method = `e2e_own_van_${run}`
 
-test('an own-delivery order gets no carrier label and shows the delivery card', async ({ page, request, token }) => {
+test('an own-delivery order gets its own label, no carrier label, and shows the delivery card', async ({ page, request, token }) => {
   const [warehouse] = await api<Warehouse[]>(request, token, '/inventory/warehouses', { method: 'GET' })
   const [product] = await api<Product[]>(request, token, '/pms/products?per_page=5', { method: 'GET' })
   const sku = product && (await api<ProductDetail>(request, token, `/pms/products/${product.id}`, { method: 'GET' }))
@@ -62,6 +62,16 @@ test('an own-delivery order gets no carrier label and shows the delivery card', 
     })
     expect(res.status()).toBe(422)
     expect((await res.json()).error.code).toBe('OWN_DELIVERY_NO_CARRIER_LABEL')
+
+    // It gets the shop's own A6 label instead, printed like any other.
+    const own = await api<{ id: string; barcode: string; carrier: number }>(request, token, `/shipping/sales-orders/${order.sales_order.id}/own-delivery-label`, { method: 'POST' })
+    expect(own.carrier).toBe(9001)
+    expect(own.barcode).toMatch(/^OWN/)
+    const pdf = await request.fetch(`${API_BASE_URL}/shipping/shipments/${own.id}/label`, { headers: { Authorization: `Bearer ${token}` } })
+    expect(pdf.status()).toBe(200)
+    expect(pdf.headers()['content-type']).toContain('application/pdf')
+    const again = await api<{ id: string }>(request, token, `/shipping/sales-orders/${order.sales_order.id}/own-delivery-label`, { method: 'POST' })
+    expect(again.id).toBe(own.id)
 
     // The deliveries page opens on a day and steps through the URL.
     await page.goto('/deliveries?date=2026-12-12')

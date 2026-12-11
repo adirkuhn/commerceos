@@ -66,7 +66,8 @@
     "someoneElse": "Someone else is packing this order",
     "start": "Failed to start packing",
     "takenOver": "Another user has taken over this packing session",
-    "takeOver": "Failed to take over"
+    "takeOver": "Failed to take over",
+    "ownLabel": "Failed to make the own delivery label"
   },
   "header": {
     "addItem": "Add item",

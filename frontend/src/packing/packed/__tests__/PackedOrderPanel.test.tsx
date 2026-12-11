@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { PackedOrderPanel } from '../PackedOrderPanel'
 import type { PackedOrder, SalesOrder } from '../../../oms/types'
 
-const label = { openLabel: vi.fn(), createLabel: vi.fn(), ownDelivery: false, shippingConnection: null as object | null, createdShipmentId: null as string | null }
+const label = { openLabel: vi.fn(), createLabel: vi.fn(), ownDelivery: false, canCreateLabel: false, shippingConnection: null as object | null, createdShipmentId: null as string | null }
 vi.mock('../../useShippingLabel', () => ({ useShippingLabel: () => label }))
 vi.mock('../../ShippingLabelFlow', () => ({ ShippingLabelFlow: () => null }))
 vi.mock('../../../oms/hooks/useSalesOrderDetail', () => ({
@@ -31,7 +31,7 @@ function show(entry: Partial<PackedOrder> = {}, onLabelMade = vi.fn()) {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  Object.assign(label, { ownDelivery: false, shippingConnection: null, createdShipmentId: null })
+  Object.assign(label, { ownDelivery: false, canCreateLabel: false, shippingConnection: null, createdShipmentId: null })
 })
 
 describe('PackedOrderPanel', () => {
@@ -49,6 +49,7 @@ describe('PackedOrderPanel', () => {
 
   it('makes a missing label through the usual flow and re-reads the list after', () => {
     label.shippingConnection = { id: 'c-1' }
+    label.canCreateLabel = true
     const onLabelMade = vi.fn()
     show({}, onLabelMade)
 
@@ -58,10 +59,11 @@ describe('PackedOrderPanel', () => {
     expect(onLabelMade).not.toHaveBeenCalled()
   })
 
-  it('says an own delivery needs no label', () => {
-    label.ownDelivery = true
+  it('makes the own delivery label for an own delivery order', () => {
+    Object.assign(label, { ownDelivery: true, canCreateLabel: true })
     show()
     expect(screen.getByText('Own delivery')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Create label' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Create label' }))
+    expect(label.createLabel).toHaveBeenCalled()
   })
 })

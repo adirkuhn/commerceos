@@ -31,10 +31,11 @@ export interface AddressChoice {
 export function useShippingLabel({ token, activeOrder, beforeCreate, onError }: ShippingLabelOptions) {
   const shipping = useLabelConnection(token ?? '', activeOrder)
   // An order the shop delivers itself never gets a carrier label: no
-  // connection is offered for it.
+  // connection is offered for it; it gets the shop's own A6 label.
   const ownDelivery = useOwnDelivery(token ?? '', activeOrder)
   const { labelSize } = shipping
   const shippingConnection = ownDelivery ? null : shipping.connection
+  const canCreateLabel = ownDelivery || !!shippingConnection
   const [labelStep, setLabelStep] = useState<LabelStep | null>(null)
   const [pendingRecipient, setPendingRecipient] = useState<RecipientAddress | null>(null)
   const [pendingCarrier, setPendingCarrier] = useState<number | null>(null)
@@ -54,8 +55,9 @@ export function useShippingLabel({ token, activeOrder, beforeCreate, onError }: 
   }, [activeOrder?.id])
 
   async function createLabel() {
-    if (!token || !activeOrder || ownDelivery) return
+    if (!token || !activeOrder || !canCreateLabel) return
     if (!await beforeCreate()) return
+    if (ownDelivery) return printOwnLabel(token, activeOrder)
     const shipments = await shippingApi.listShipmentsForOrder(token, activeOrder.id)
     const active = shipments.find(s => !s.cancelled_at)
     if (active) {
@@ -99,6 +101,26 @@ export function useShippingLabel({ token, activeOrder, beforeCreate, onError }: 
     }
   }
 
+  // Own delivery: no address step (the label prints the order's own
+  // address and appointment); an existing label just comes back.
+  async function printOwnLabel(token: string, order: SalesOrder) {
+    const tab = window.open('', '_blank')
+    let shipment
+    try {
+      shipment = await shippingApi.createOwnDeliveryLabel(token, order.id)
+    } catch (err) {
+      tab?.close()
+      onError(apiErrorText(err) ?? i18next.t('packing:errors.ownLabel'))
+      return
+    }
+    setCreatedShipmentId(shipment.id)
+    try {
+      setLabelTab(await loadShipmentLabelIntoTab(tab, token, shipment.id, labelSize))
+    } catch (err) {
+      onError(apiErrorText(err) ?? i18next.t('packing:errors.loadLabel'))
+    }
+  }
+
   function confirmAddress({ carrier, packageType, recipient }: AddressChoice) {
     setPendingCarrier(carrier)
     setPendingPackageType(packageType)
@@ -127,7 +149,7 @@ export function useShippingLabel({ token, activeOrder, beforeCreate, onError }: 
   }
 
   return {
-    shipping, shippingConnection, ownDelivery, autoPrintEnabled: shipping.autoPrintEnabled, createdShipmentId,
+    shipping, shippingConnection, ownDelivery, canCreateLabel, autoPrintEnabled: shipping.autoPrintEnabled, createdShipmentId,
     labelStep, pendingRecipient, pendingCarrier, pendingPackageType,
     labelSize, setLabelSize: shipping.setLabelSize, labelTab, existingShipment,
     createLabel, openLabel, printLabel, confirmAddress,

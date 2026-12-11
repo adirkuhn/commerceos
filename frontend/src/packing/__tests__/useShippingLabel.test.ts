@@ -5,7 +5,7 @@ import { useShippingLabel } from '../useShippingLabel'
 import type { SalesOrder } from '../../oms/types'
 import type { RecipientAddress, Shipment } from '../../shipping/types'
 
-vi.mock('../../shipping/api', () => ({ listShippingConnections: vi.fn(), getShippingSettings: vi.fn(), listShipmentsForOrder: vi.fn(), createShipment: vi.fn() }))
+vi.mock('../../shipping/api', () => ({ listShippingConnections: vi.fn(), getShippingSettings: vi.fn(), listShipmentsForOrder: vi.fn(), createShipment: vi.fn(), createOwnDeliveryLabel: vi.fn() }))
 vi.mock('../../shipping/openLabel', () => ({ loadShipmentLabelIntoTab: vi.fn(), openShipmentLabel: vi.fn() }))
 vi.unmock('../../deliveries/useDeliverySettings')
 vi.mock('../../deliveries/api', () => ({ getDeliverySettings: vi.fn() }))
@@ -133,14 +133,40 @@ describe('useShippingLabel', () => {
     expect(shippingApi.createShipment).toHaveBeenCalledWith('t', expect.objectContaining({ connection_id: 'c2', carrier: 4 }))
   })
 
-  it('offers no carrier label for an order the shop delivers itself', async () => {
+  it('makes the own label for an order the shop delivers itself, no carrier and no address step', async () => {
     const frozen = { id: 'so-2', shipping_method: 'cb_frozen_delivery' } as SalesOrder
+    const tab = { close: vi.fn() } as unknown as Window
+    vi.spyOn(window, 'open').mockReturnValue(tab)
+    vi.mocked(shippingApi.createOwnDeliveryLabel).mockResolvedValue({ id: 'own-sh' } as Shipment)
+    vi.mocked(openLabel.loadShipmentLabelIntoTab).mockResolvedValue(tab)
     const { result } = renderHook(() => useShippingLabel({ token: 't', activeOrder: frozen, beforeCreate: vi.fn().mockResolvedValue(true), onError: vi.fn() }))
     await waitFor(() => expect(result.current.ownDelivery).toBe(true))
 
     expect(result.current.shippingConnection).toBeNull()
+    expect(result.current.canCreateLabel).toBe(true)
     await act(() => result.current.createLabel())
+
     expect(shippingApi.listShipmentsForOrder).not.toHaveBeenCalled()
+    expect(shippingApi.createShipment).not.toHaveBeenCalled()
+    expect(shippingApi.createOwnDeliveryLabel).toHaveBeenCalledWith('t', 'so-2')
+    expect(openLabel.loadShipmentLabelIntoTab).toHaveBeenCalledWith(tab, 't', 'own-sh', expect.anything())
+    expect(result.current.createdShipmentId).toBe('own-sh')
+    expect(result.current.labelStep).toBeNull()
+  })
+
+  it('reports an own label that could not be made and closes its tab', async () => {
+    const booked = { id: 'so-3', local_delivery: { date: '2026-12-12', slot_start: '', slot_end: '' } } as SalesOrder
+    const tab = { close: vi.fn() } as unknown as Window
+    vi.spyOn(window, 'open').mockReturnValue(tab)
+    vi.mocked(shippingApi.createOwnDeliveryLabel).mockRejectedValue(new Error('no address'))
+    const onError = vi.fn()
+    const { result } = renderHook(() => useShippingLabel({ token: 't', activeOrder: booked, beforeCreate: vi.fn().mockResolvedValue(true), onError }))
+
+    await act(() => result.current.createLabel())
+
+    expect(tab.close).toHaveBeenCalled()
+    expect(onError).toHaveBeenCalledWith('no address')
+    expect(result.current.createdShipmentId).toBeNull()
   })
 
   it('a booked delivery is own delivery even before the settings load', () => {

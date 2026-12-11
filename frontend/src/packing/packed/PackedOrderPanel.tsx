@@ -60,17 +60,17 @@ export function PackedOrderPanel({ token, entry, nameFor, onError, onLabelMade }
               <button type="button" onClick={() => label.openLabel(entry.label!.shipment_id)} className={`${BUTTON} bg-fill text-ink-2 hover:bg-hover`}>{t('packed.printLabel')}</button>
             </div>
           )}
-          {!entry.label && label.ownDelivery && (
-            <p className="flex items-center gap-2 text-sm text-ink-2">
-              <Home size={14} className="text-ink-3" aria-hidden />
-              {o.local_delivery ? ownDeliveryText(o.local_delivery, i18n.language) : t('packed.ownDelivery')}
-            </p>
-          )}
-          {!entry.label && !label.ownDelivery && (
+          {!entry.label && (
             <div className="flex flex-wrap items-center gap-3">
-              <TriangleAlert size={14} className="text-warning" aria-hidden />
-              <span className="flex-1 text-sm text-ink-2">{t('packed.noLabel')}</span>
-              {label.shippingConnection && (
+              {label.ownDelivery
+                ? <Home size={14} className="text-ink-3" aria-hidden />
+                : <TriangleAlert size={14} className="text-warning" aria-hidden />}
+              <span className="flex-1 text-sm text-ink-2">
+                {label.ownDelivery
+                  ? (o.local_delivery ? ownDeliveryText(o.local_delivery, i18n.language) : t('packed.ownDelivery'))
+                  : t('packed.noLabel')}
+              </span>
+              {label.canCreateLabel && (
                 <button type="button" onClick={label.createLabel} className={`${BUTTON} bg-accent-solid text-white hover:bg-accent-solid-hover`}>{t('packed.createLabel')}</button>
               )}
             </div>
