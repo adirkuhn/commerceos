@@ -1,6 +1,7 @@
 package state_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -37,7 +38,14 @@ func TestParseConnectState_rejectsTamperedToken(t *testing.T) {
 	token, err := state.MintConnectState(testSecret, "tenant-1", "https://mystore.com", now, 10*time.Minute)
 	require.NoError(t, err)
 
-	tampered := token[:len(token)-2] + "xx"
+	// Change the signature's first character: the last one carries unused
+	// bits, so replacing it can leave the decoded signature the same.
+	payload, signature, _ := strings.Cut(token, ".")
+	first := "A"
+	if strings.HasPrefix(signature, first) {
+		first = "B"
+	}
+	tampered := payload + "." + first + signature[1:]
 	_, err = state.ParseConnectState(testSecret, tampered, now.Add(1*time.Minute))
 	assert.Error(t, err)
 }
