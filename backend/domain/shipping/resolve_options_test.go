@@ -9,7 +9,7 @@ import (
 )
 
 func TestResolveOptions_noSettingsNoOverride_usesHardcodedDefaults(t *testing.T) {
-	out := shipping.ResolveOptions(nil, nil, shipping.CarrierPostNL)
+	out := shipping.ResolveOptions(nil, nil, shipping.CarrierPostNL, shipping.LabelOptions{})
 
 	assert.Equal(t, shipping.CarrierPostNL, out.Carrier)
 	assert.Equal(t, shipping.PackageTypePackage, out.PackageType)
@@ -24,7 +24,7 @@ func TestResolveOptions_settingsOnly_usesConnectionDefaults(t *testing.T) {
 		DefaultSignatureRequired: true, DefaultOnlyRecipient: true,
 	}
 
-	out := shipping.ResolveOptions(settings, nil, shipping.CarrierDPD)
+	out := shipping.ResolveOptions(settings, nil, shipping.CarrierDPD, shipping.LabelOptions{})
 
 	assert.Equal(t, shipping.PackageTypePackage, out.PackageType)
 	assert.Equal(t, shipping.LabelFormatZPL, out.LabelFormat)
@@ -40,7 +40,7 @@ func TestResolveOptions_carrierOverride_winsOverConnectionSettings(t *testing.T)
 	sig := true
 	override := &shipping.ShippingCarrierOverride{Carrier: shipping.CarrierBpost, PackageType: &pkgType, SignatureRequired: &sig}
 
-	out := shipping.ResolveOptions(settings, override, shipping.CarrierBpost)
+	out := shipping.ResolveOptions(settings, override, shipping.CarrierBpost, shipping.LabelOptions{})
 
 	assert.Equal(t, shipping.PackageTypePackage, out.PackageType)
 	assert.True(t, out.SignatureRequired)
@@ -55,7 +55,7 @@ func TestResolveOptions_insuranceLayersLikeOtherFields(t *testing.T) {
 	no := false
 	override := &shipping.ShippingCarrierOverride{Carrier: shipping.CarrierPostNL, InsureByDefault: &no}
 
-	out := shipping.ResolveOptions(settings, override, shipping.CarrierPostNL)
+	out := shipping.ResolveOptions(settings, override, shipping.CarrierPostNL, shipping.LabelOptions{})
 
 	assert.False(t, out.Insure, "a non-nil override always wins over the connection default, even to turn it off")
 }
@@ -63,7 +63,7 @@ func TestResolveOptions_insuranceLayersLikeOtherFields(t *testing.T) {
 func TestResolveOptions_insuranceFallsBackToConnectionDefaultWhenNoOverride(t *testing.T) {
 	settings := &shipping.ShippingConnectionSettings{DefaultPackageType: shipping.PackageTypePackage, InsureByDefault: true}
 
-	out := shipping.ResolveOptions(settings, nil, shipping.CarrierPostNL)
+	out := shipping.ResolveOptions(settings, nil, shipping.CarrierPostNL, shipping.LabelOptions{})
 
 	assert.True(t, out.Insure)
 }
@@ -75,7 +75,7 @@ func TestResolveOptions_insuredShipmentForcesSignatureAndOnlyRecipient(t *testin
 	yes := true
 	override := &shipping.ShippingCarrierOverride{Carrier: shipping.CarrierPostNL, InsureByDefault: &yes}
 
-	out := shipping.ResolveOptions(settings, override, shipping.CarrierPostNL)
+	out := shipping.ResolveOptions(settings, override, shipping.CarrierPostNL, shipping.LabelOptions{})
 
 	assert.True(t, out.SignatureRequired, "MyParcel requires signature whenever a shipment is insured")
 	assert.True(t, out.OnlyRecipient, "MyParcel requires only_recipient whenever a shipment is insured")
@@ -85,7 +85,7 @@ func TestResolveOptions_notInsuredDoesNotForceSignatureOrOnlyRecipient(t *testin
 	no := false
 	override := &shipping.ShippingCarrierOverride{Carrier: shipping.CarrierPostNL, InsureByDefault: &no}
 
-	out := shipping.ResolveOptions(nil, override, shipping.CarrierPostNL)
+	out := shipping.ResolveOptions(nil, override, shipping.CarrierPostNL, shipping.LabelOptions{})
 
 	assert.False(t, out.SignatureRequired)
 	assert.False(t, out.OnlyRecipient)
@@ -103,7 +103,7 @@ func TestResolveOptions_mailboxPackage_forcesOptionsOff(t *testing.T) {
 		DefaultSignatureRequired: true, DefaultOnlyRecipient: true, InsureByDefault: true,
 	}
 
-	out := shipping.ResolveOptions(settings, nil, shipping.CarrierPostNL)
+	out := shipping.ResolveOptions(settings, nil, shipping.CarrierPostNL, shipping.LabelOptions{})
 
 	assert.Equal(t, shipping.PackageTypeMailboxPackage, out.PackageType)
 	assert.False(t, out.SignatureRequired, "Mailbox package must not carry signature_required")
@@ -117,7 +117,7 @@ func TestResolveOptions_mailboxPackage_forcesOptionsOff(t *testing.T) {
 // carry insurance/signature/only_recipient is confirmed by a real MyParcel
 // error. Digital stamp/Pallet/Small package/Envelope were previously lumped
 // into the same restriction by assumption -- since dropped (see
-// GateOptionsForPackageType's doc comment) after a real shipment showed
+// gateOptionsForPackageType's doc comment) after a real shipment showed
 // Small package silently lost its insurance despite no MyParcel rejection.
 func TestResolveOptions_otherNonPackageTypes_doNotForceOptionsOff(t *testing.T) {
 	unrestrictedTypes := []shipping.PackageType{
@@ -129,7 +129,7 @@ func TestResolveOptions_otherNonPackageTypes_doNotForceOptionsOff(t *testing.T) 
 			DefaultPackageType: pt, DefaultSignatureRequired: true, DefaultOnlyRecipient: true, InsureByDefault: true,
 		}
 
-		out := shipping.ResolveOptions(settings, nil, shipping.CarrierPostNL)
+		out := shipping.ResolveOptions(settings, nil, shipping.CarrierPostNL, shipping.LabelOptions{})
 
 		assert.Equal(t, pt, out.PackageType)
 		assert.True(t, out.SignatureRequired, "package type %d must keep signature_required", pt)
@@ -150,10 +150,67 @@ func TestResolveOptions_carrierOverridePicksNonPackageType_stillForcesOptionsOff
 		SignatureRequired: &sig, OnlyRecipient: &onlyRecipient, InsureByDefault: &insure,
 	}
 
-	out := shipping.ResolveOptions(nil, override, shipping.CarrierPostNL)
+	out := shipping.ResolveOptions(nil, override, shipping.CarrierPostNL, shipping.LabelOptions{})
 
 	assert.Equal(t, shipping.PackageTypeMailboxPackage, out.PackageType)
 	assert.False(t, out.SignatureRequired)
 	assert.False(t, out.OnlyRecipient)
 	assert.False(t, out.Insure)
+}
+
+func TestResolveOptions_insuringOneLabelForcesSignatureAndOnlyRecipient(t *testing.T) {
+	yes := true
+
+	out := shipping.ResolveOptions(nil, nil, shipping.CarrierPostNL, shipping.LabelOptions{Insure: &yes})
+
+	assert.True(t, out.Insure)
+	assert.True(t, out.SignatureRequired)
+	assert.True(t, out.OnlyRecipient)
+}
+
+func TestResolveOptions_notInsuringOneLabelDropsWhatInsuranceForced(t *testing.T) {
+	settings := &shipping.ShippingConnectionSettings{DefaultPackageType: shipping.PackageTypePackage, InsureByDefault: true}
+	no := false
+
+	out := shipping.ResolveOptions(settings, nil, shipping.CarrierPostNL, shipping.LabelOptions{Insure: &no})
+
+	assert.False(t, out.Insure)
+	assert.False(t, out.SignatureRequired)
+	assert.False(t, out.OnlyRecipient)
+
+	settings.DefaultSignatureRequired = true
+	out = shipping.ResolveOptions(settings, nil, shipping.CarrierPostNL, shipping.LabelOptions{Insure: &no})
+	assert.True(t, out.SignatureRequired, "the connection's own signature default stays")
+}
+
+func TestResolveOptions_oneLabelWinsOverTheCarrierOverride(t *testing.T) {
+	yes, no := true, false
+	override := &shipping.ShippingCarrierOverride{Carrier: shipping.CarrierDPD, InsureByDefault: &no, SignatureRequired: &no}
+
+	out := shipping.ResolveOptions(nil, override, shipping.CarrierDPD, shipping.LabelOptions{SignatureRequired: &yes, OnlyRecipient: &yes, LabelFormat: shipping.LabelFormatZPL})
+
+	assert.True(t, out.SignatureRequired)
+	assert.True(t, out.OnlyRecipient)
+	assert.Equal(t, shipping.LabelFormatZPL, out.LabelFormat)
+}
+
+// The connection defaults to Mailbox, which can't be insured; a label made
+// as a Package instead keeps the connection's insurance.
+func TestResolveOptions_aPackageOnAMailboxConnectionKeepsItsInsurance(t *testing.T) {
+	settings := &shipping.ShippingConnectionSettings{DefaultPackageType: shipping.PackageTypeMailboxPackage, InsureByDefault: true}
+	pkg := shipping.PackageTypePackage
+
+	out := shipping.ResolveOptions(settings, nil, shipping.CarrierPostNL, shipping.LabelOptions{PackageType: &pkg})
+
+	assert.True(t, out.Insure)
+	assert.True(t, out.SignatureRequired)
+}
+
+func TestResolveOptions_aMailboxLabelIsNeverInsured(t *testing.T) {
+	yes, mailbox := true, shipping.PackageTypeMailboxPackage
+
+	out := shipping.ResolveOptions(nil, nil, shipping.CarrierPostNL, shipping.LabelOptions{PackageType: &mailbox, Insure: &yes})
+
+	assert.False(t, out.Insure)
+	assert.False(t, out.SignatureRequired)
 }

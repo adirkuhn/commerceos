@@ -125,7 +125,7 @@ func (uc *ExportMyParcelOrderUseCase) Execute(ctx context.Context, in ExportMyPa
 		return existing, nil
 	}
 
-	resolved := shippingDomain.ResolveOptions(settings, nil, in.Carrier)
+	resolved := shippingDomain.ResolveOptions(settings, nil, in.Carrier, shippingDomain.LabelOptions{})
 	accountID, shopID := 0, 0
 	if settings != nil && settings.MyParcelAccountID != nil {
 		accountID = *settings.MyParcelAccountID

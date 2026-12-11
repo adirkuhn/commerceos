@@ -227,7 +227,7 @@ func TestCreateShipment_perShipmentOverride_winsOverConnectionDefault(t *testing
 	assert.Equal(t, int(shippingDomain.PackageTypeDigitalStamp), gotCreateInput.Options.PackageType)
 	// Only Mailbox package is confirmed to reject signature/insurance
 	// (MyParcel 422 error 3705) -- Digital stamp isn't gated
-	// (GateOptionsForPackageType), so the per-shipment signature request
+	// (gateOptionsForPackageType), so the per-shipment signature request
 	// must pass through unchanged.
 	assert.True(t, gotCreateInput.Options.SignatureRequired)
 }
