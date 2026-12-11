@@ -174,9 +174,18 @@ func TestVATReturn_boxesFilingLockAndCorrection(t *testing.T) {
 		{AccountID: debtors, AmountMinor: 1331000}, {AccountID: c.sales, AmountMinor: -1100000, VATCodeID: code("sales_high")},
 		{AccountID: payable, AmountMinor: -231000, VATCodeID: code("sales_high")}}})
 
+	q1Changed := func() bool {
+		l, err := svc.Returns(ctx)
+		require.NoError(t, err)
+		require.Equal(t, q1.Period.ID, l[1].Period.ID)
+		assert.Nil(t, l[1].Correction, "the list leaves the correction to the period's page")
+		return l[1].Changed
+	}
+	assert.True(t, q1Changed(), "the list flags the changed filed period")
 	r, err := svc.Return(ctx, q1.Period.ID)
 	require.NoError(t, err)
 	assert.Equal(t, int64(210), r.Boxes[vatreturn.Box1a].VAT, "filed boxes stay")
+	assert.True(t, r.Changed)
 	require.NotNil(t, r.Correction)
 	assert.Equal(t, 2, r.Correction.Entries)
 	assert.Equal(t, vatreturn.Amounts{Turnover: 10000, VAT: 2100}, r.Correction.Boxes[vatreturn.Box1a])
@@ -195,6 +204,7 @@ func TestVATReturn_boxesFilingLockAndCorrection(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, r.Correction)
 	require.Len(t, r.Period.Corrects, 1)
+	assert.False(t, q1Changed(), "a filed correction clears the flag")
 
 	// A late invoice dated in Q1, first posted after Q1 was filed: booked
 	// in Q2 with its own date, so it corrects Q1 and leaves the filing be.
@@ -205,6 +215,7 @@ func TestVATReturn_boxesFilingLockAndCorrection(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, int64(210), r.Boxes[vatreturn.Box1a].VAT, "the filed return stays as filed")
 	require.NotNil(t, r.Correction, "the late invoice corrects Q1")
+	assert.True(t, q1Changed(), "so does a late invoice")
 	assert.Equal(t, 1, r.Correction.Entries)
 	assert.Equal(t, vatreturn.Amounts{Turnover: 100, VAT: 21}, r.Correction.Boxes[vatreturn.Box1a])
 	lines, err = svc.BoxLines(ctx, q1.Period.ID, vatreturn.Box1a, true)

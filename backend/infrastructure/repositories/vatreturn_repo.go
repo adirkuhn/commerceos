@@ -170,6 +170,62 @@ func (r *VATReturnRepo) CorrectionRows(ctx context.Context, p vatreturn.Period) 
 	return toRows(ms), ids, nil
 }
 
+// changedSinceFiled asks which of the filed periods @ids an open entry
+// with home VAT lines changes (as changesPeriod): every open entry's
+// change dates are read once, then matched to the periods. The VAT lines
+// are looked up per open entry, by journal_lines (entry_id): OFFSET 0
+// keeps the planner from turning the EXISTS into a join that hashes every
+// VAT line the shop ever booked.
+const changedSinceFiled = `WITH changed AS MATERIALIZED (
+		SELECT DISTINCT ch.d FROM journal_entries e
+		CROSS JOIN LATERAL (` + changeDates + `) ch
+		WHERE ` + openChange + `
+			AND EXISTS (SELECT 1 FROM journal_lines l JOIN vat_codes c ON c.id = l.vat_code_id
+				WHERE l.entry_id = e.id AND c.country IS NULL OFFSET 0)
+	)
+	SELECT p.id FROM vat_periods p
+	WHERE p.tenant_id = @tenant AND p.id IN @ids AND p.filed_at IS NOT NULL
+		AND EXISTS (SELECT 1 FROM changed WHERE changed.d BETWEEN p.start_date AND p.end_date)`
+
+func (r *VATReturnRepo) changedQuery(ctx context.Context, tx *gorm.DB, ps []vatreturn.Period) (string, map[string]any, error) {
+	args, err := tenantArgs(ctx)
+	if err == nil {
+		err = addLock(tx, args)
+	}
+	if err != nil {
+		return "", nil, err
+	}
+	ids := make([]string, len(ps))
+	for i, p := range ps {
+		ids[i] = p.ID
+	}
+	args["ids"] = ids
+	return changedSinceFiled, args, nil
+}
+
+func (r *VATReturnRepo) ChangedSinceFiled(ctx context.Context, ps []vatreturn.Period) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(ps) == 0 {
+		return out, nil
+	}
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	q, args, err := r.changedQuery(ctx, tx, ps)
+	if err != nil {
+		return nil, vatErr("ChangedSinceFiled", err)
+	}
+	var ids []string
+	if err := tx.Raw(q, args).Scan(&ids).Error; err != nil {
+		return nil, vatErr("ChangedSinceFiled", err)
+	}
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out, nil
+}
+
 type vatLineModel struct {
 	EntryID     string
 	EntryDate   time.Time

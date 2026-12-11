@@ -53,7 +53,7 @@ type Deps struct {
 	// (bookkeeping.RevenueLinker); optional.
 	Revenue RevenueLinker
 	Outbox  eventrecord.Enqueuer
-	Now    func() time.Time
+	Now     func() time.Time
 }
 
 // RevenueLinker gives sales codes their revenue account.
@@ -109,7 +109,11 @@ type Summary struct {
 	// Boxes are as filed for a filed period, else as the journal has them
 	// now.
 	Boxes vatreturn.Whole
-	// Correction is set for a filed period that later changes touched.
+	// Changed says later changes touched a filed period: a correction is
+	// pending.
+	Changed bool
+	// Correction is that pending correction; set on a period's own page
+	// (Return), not in the list.
 	Correction *Correction
 }
 
@@ -133,6 +137,8 @@ func (s *Service) status(p vatreturn.Period) Status {
 	return Open
 }
 
+// summary is period p's return for its own page: the boxes as the journal
+// has them now and, for a filed period, its pending correction.
 func (s *Service) summary(ctx context.Context, p vatreturn.Period) (Summary, vatreturn.Whole, error) {
 	out := Summary{Period: p, Status: s.status(p)}
 	rows, err := s.d.Store.Rows(ctx, p.Start, p.End)
@@ -147,7 +153,7 @@ func (s *Service) summary(ctx context.Context, p vatreturn.Period) (Summary, vat
 		if err != nil {
 			return out, nil, err
 		}
-		out.Correction = c
+		out.Correction, out.Changed = c, c != nil
 	}
 	return out, now, nil
 }
@@ -185,16 +191,43 @@ func (s *Service) Returns(ctx context.Context) ([]Summary, error) {
 	return out, err
 }
 
+// returns is the list: a filed period shows its boxes as filed and only
+// whether it changed since (one read for them all); the open periods'
+// boxes come in one read too. Corrections are worked out on a period's
+// own page, so the list costs the same however many periods are filed.
 func (s *Service) returns(ctx context.Context) ([]Summary, error) {
 	ps, err := s.d.Store.Periods(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var out []Summary
-	for i := len(ps) - 1; i >= 0; i-- {
-		sum, _, err := s.summary(ctx, ps[i])
-		if err != nil {
+	var open, filed []vatreturn.Period
+	for _, p := range ps {
+		if p.Filed != nil {
+			filed = append(filed, p)
+		} else {
+			open = append(open, p)
+		}
+	}
+	rows := map[string][]vatreturn.Row{}
+	if len(open) > 0 {
+		if rows, err = s.d.Store.RowsPerPeriod(ctx, open); err != nil {
 			return nil, err
+		}
+	}
+	changed := map[string]bool{}
+	if len(filed) > 0 {
+		if changed, err = s.d.Store.ChangedSinceFiled(ctx, filed); err != nil {
+			return nil, err
+		}
+	}
+	out := make([]Summary, 0, len(ps))
+	for i := len(ps) - 1; i >= 0; i-- {
+		p := ps[i]
+		sum := Summary{Period: p, Status: s.status(p)}
+		if p.Filed != nil {
+			sum.Boxes, sum.Changed = p.Filed.Boxes, changed[p.ID]
+		} else {
+			sum.Boxes = vatreturn.Compute(rows[p.ID]).Round()
 		}
 		out = append(out, sum)
 	}
@@ -205,7 +238,8 @@ func (s *Service) returns(ctx context.Context) ([]Summary, error) {
 // earlier period not filed yet as filed outside CommerceOS: returns the
 // shop filed with the bookkeeping app it used before. They are locked
 // like filed periods and keep their boxes as the journal has them now, so
-// later changes show as corrections. It returns the list of returns.
+// later changes show as corrections. It returns the list of returns, which
+// works out no correction (see returns).
 func (s *Service) FileElsewhere(ctx context.Context, throughID string) ([]Summary, error) {
 	switch tenant.RoleFromContext(ctx) {
 	case tenant.RoleCustomerOwner, tenant.RoleSuperAdmin:
