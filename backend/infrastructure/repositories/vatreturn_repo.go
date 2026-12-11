@@ -40,30 +40,74 @@ const sideSQL = `CASE a.role WHEN 'vat_payable' THEN 'payable' WHEN 'input_vat' 
 // entry it reverses.
 const vatLinesFrom = `FROM journal_lines l
 	JOIN journal_entries e ON e.id = l.entry_id
-	LEFT JOIN journal_entries rv ON rv.id = e.reverses_entry_id
+	LEFT JOIN journal_entries rv ON rv.tenant_id = e.tenant_id AND rv.id = e.reverses_entry_id
 	JOIN vat_codes c ON c.id = l.vat_code_id
 	JOIN ledger_accounts a ON a.id = l.ledger_account_id`
 
-// inPeriod: entries dated from through to, less those a filed correction
-// took.
-const inPeriod = `e.entry_date BETWEEN ? AND ?
-	AND NOT EXISTS (SELECT 1 FROM vat_correction_entries x WHERE x.journal_entry_id = e.id)`
+// The reads below name the shop (@tenant) next to RLS: the tenant
+// policy's OR keeps the planner off the tenant-led indexes otherwise (see
+// ownTenant), and every lookup of an entry's document, reversal or
+// correction goes by one of them.
 
-// changesPeriod: open entries, not yet in a correction, that change the
-// filed period from..to -- reversals of its entries, later versions of a
-// document posted in it, and entries of documents dated in it but booked
-// after it was filed (their document_date). Takes from, to three times
-// (changesArgs).
-const changesPeriod = `e.entry_date > COALESCE(journal_lock_date(e.tenant_id, false), DATE '0001-01-01')
-	AND NOT EXISTS (SELECT 1 FROM vat_correction_entries x WHERE x.journal_entry_id = e.id)
-	AND ((rv.id IS NOT NULL AND COALESCE(rv.document_date, rv.entry_date) BETWEEN ? AND ?)
-		OR (e.source_type IS NOT NULL AND EXISTS (SELECT 1 FROM journal_entries o
-			WHERE o.source_type = e.source_type AND o.source_id = e.source_id AND o.source_version < e.source_version
-				AND COALESCE(o.document_date, o.entry_date) BETWEEN ? AND ?))
-		OR e.document_date BETWEEN ? AND ?)`
+// inPeriod: entries dated @from through @to, less those a filed
+// correction took.
+const inPeriod = `e.tenant_id = @tenant AND e.entry_date BETWEEN @from AND @to
+	AND NOT EXISTS (SELECT 1 FROM vat_correction_entries x WHERE x.tenant_id = e.tenant_id AND x.journal_entry_id = e.id)`
 
-func changesArgs(p vatreturn.Period) []any {
-	return []any{p.Start, p.End, p.Start, p.End, p.Start, p.End}
+// openChange: entry e is open (after the lock date @lock, read once
+// before the query rather than per entry; a known date also lets the
+// planner see how few entries are open) and no filed correction took it
+// yet.
+const openChange = `e.tenant_id = @tenant AND e.entry_date > @lock
+	AND NOT EXISTS (SELECT 1 FROM vat_correction_entries x WHERE x.tenant_id = e.tenant_id AND x.journal_entry_id = e.id)`
+
+// changeDates are the dates that open entry e changes: the filed period
+// holding one of them is changed by e. A reversal changes the date of the
+// entry it reverses, a later version of a document the dates of its
+// earlier versions (journal_entries_source_lookup_idx), and a document
+// dated in a locked period but booked after it its document_date. Each is
+// looked up per open entry by index.
+const changeDates = `SELECT COALESCE(rv.document_date, rv.entry_date) AS d FROM journal_entries rv WHERE rv.id = e.reverses_entry_id
+	UNION ALL SELECT e.document_date WHERE e.document_date IS NOT NULL
+	UNION ALL SELECT COALESCE(o.document_date, o.entry_date) FROM journal_entries o
+		WHERE e.source_type IS NOT NULL AND o.tenant_id = e.tenant_id AND o.source_type IS NOT NULL
+			AND o.source_type = e.source_type AND o.source_id = e.source_id AND o.source_version < e.source_version`
+
+// changesPeriod: open entries that change the filed period @from..@to.
+// Picked from the open entries first (journal_entries_tenant_date_idx),
+// so a read of them never goes through the shop's whole ledger.
+const changesPeriod = `e.id IN (SELECT e.id FROM journal_entries e
+		WHERE ` + openChange + `
+			AND EXISTS (SELECT 1 FROM (` + changeDates + `) ch WHERE ch.d BETWEEN @from AND @to))`
+
+// tenantArgs are a read's named arguments: @tenant, the shop in ctx.
+func tenantArgs(ctx context.Context) (map[string]any, error) {
+	id := tenant.IDFromContext(ctx)
+	if id == "" {
+		return nil, errors.New("vatReturnRepo: no tenant in context")
+	}
+	return map[string]any{"tenant": id}, nil
+}
+
+// vatArgs are tenantArgs and the dates @from, @to.
+func vatArgs(ctx context.Context, from, to time.Time) (map[string]any, error) {
+	args, err := tenantArgs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	args["from"], args["to"] = from, to
+	return args, nil
+}
+
+// addLock adds @lock, the shop's lock date (0001-01-01 while nothing is
+// locked), to a read of changes: one query for it, not one per entry.
+func addLock(tx *gorm.DB, args map[string]any) error {
+	var lock time.Time
+	if err := tx.Raw(`SELECT COALESCE(journal_lock_date(?, false), DATE '0001-01-01')`, args["tenant"]).Scan(&lock).Error; err != nil {
+		return err
+	}
+	args["lock"] = lock
+	return nil
 }
 
 type vatRowModel struct {
@@ -91,8 +135,12 @@ func (r *VATReturnRepo) Rows(ctx context.Context, from, to time.Time) ([]vatretu
 	if err != nil {
 		return nil, err
 	}
+	args, err := vatArgs(ctx, from, to)
+	if err != nil {
+		return nil, vatErr("Rows", err)
+	}
 	var ms []vatRowModel
-	if err := tx.Raw(rowsSelect+inPeriod+rowsGroup, from, to).Scan(&ms).Error; err != nil {
+	if err := tx.Raw(rowsSelect+inPeriod+rowsGroup, args).Scan(&ms).Error; err != nil {
 		return nil, vatErr("Rows", err)
 	}
 	return toRows(ms), nil
@@ -103,12 +151,19 @@ func (r *VATReturnRepo) CorrectionRows(ctx context.Context, p vatreturn.Period) 
 	if err != nil {
 		return nil, nil, err
 	}
+	args, err := vatArgs(ctx, p.Start, p.End)
+	if err == nil {
+		err = addLock(tx, args)
+	}
+	if err != nil {
+		return nil, nil, vatErr("CorrectionRows", err)
+	}
 	var ms []vatRowModel
-	if err := tx.Raw(rowsSelect+changesPeriod+rowsGroup, changesArgs(p)...).Scan(&ms).Error; err != nil {
+	if err := tx.Raw(rowsSelect+changesPeriod+rowsGroup, args).Scan(&ms).Error; err != nil {
 		return nil, nil, vatErr("CorrectionRows", err)
 	}
 	var ids []string
-	if err := tx.Raw(`SELECT DISTINCT e.id `+vatLinesFrom+` WHERE c.country IS NULL AND `+changesPeriod, changesArgs(p)...).
+	if err := tx.Raw(`SELECT DISTINCT e.id `+vatLinesFrom+` WHERE c.country IS NULL AND `+changesPeriod, args).
 		Scan(&ids).Error; err != nil {
 		return nil, nil, vatErr("CorrectionRows", err)
 	}
@@ -136,17 +191,22 @@ func (r *VATReturnRepo) Lines(ctx context.Context, p vatreturn.Period, correctio
 	q := `SELECT e.id AS entry_id, e.entry_date, e.description, COALESCE(e.source_type, rv.source_type) AS source_type,
 		COALESCE(e.source_id, rv.source_id)::text AS source_id, a.code AS account_code, a.name AS account_name, c.name AS code_name,
 		` + sideSQL + ` AS side, l.amount_minor AS amount ` + vatLinesFrom + `
-		WHERE c.country IS NULL AND c.boxes @> jsonb_build_array(?::text) AND `
-	args := []any{string(b)}
+		WHERE c.country IS NULL AND c.boxes @> jsonb_build_array(CAST(@box AS text)) AND `
+	args, err := vatArgs(ctx, p.Start, p.End)
+	if err == nil && correction {
+		err = addLock(tx, args)
+	}
+	if err != nil {
+		return nil, vatErr("Lines", err)
+	}
+	args["box"] = string(b)
 	if correction {
 		q += changesPeriod
-		args = append(args, changesArgs(p)...)
 	} else {
 		q += inPeriod
-		args = append(args, p.Start, p.End)
 	}
 	var ms []vatLineModel
-	if err := tx.Raw(q+` ORDER BY e.entry_date, e.created_at, l.position`, args...).Scan(&ms).Error; err != nil {
+	if err := tx.Raw(q+` ORDER BY e.entry_date, e.created_at, l.position`, args).Scan(&ms).Error; err != nil {
 		return nil, vatErr("Lines", err)
 	}
 	out := []vatreturn.Line{}
@@ -176,6 +236,10 @@ func (r *VATReturnRepo) ICPRows(ctx context.Context, from, to time.Time) ([]vatr
 	if err != nil {
 		return nil, err
 	}
+	args, err := vatArgs(ctx, from, to)
+	if err != nil {
+		return nil, vatErr("ICPRows", err)
+	}
 	var ms []icpRowModel
 	q := `SELECT COALESCE(i.bill_to_country, '') AS country, COALESCE(i.bill_to_vat_number, '') AS vat_number,
 		c.key = 'sales_eu_services' AS services, -SUM(l.amount_minor) AS amount, e.id AS entry_id, e.description
@@ -185,7 +249,7 @@ func (r *VATReturnRepo) ICPRows(ctx context.Context, from, to time.Time) ([]vatr
 			AND a.role IS DISTINCT FROM 'input_vat' AND ` + inPeriod + `
 		GROUP BY e.id, e.description, i.bill_to_country, i.bill_to_vat_number, c.key
 		ORDER BY e.entry_date, e.created_at`
-	if err := tx.Raw(q, from, to).Scan(&ms).Error; err != nil {
+	if err := tx.Raw(q, args).Scan(&ms).Error; err != nil {
 		return nil, vatErr("ICPRows", err)
 	}
 	out := make([]vatreturn.ICPRow, len(ms))
@@ -335,11 +399,16 @@ func (r *VATReturnRepo) RowsPerPeriod(ctx context.Context, ps []vatreturn.Period
 			to = p.End
 		}
 	}
+	args, err := vatArgs(ctx, from, to)
+	if err != nil {
+		return nil, vatErr("RowsPerPeriod", err)
+	}
+	args["ids"] = ids
 	var ms []vatPeriodRowModel
 	if err := tx.Raw(`SELECT p.id AS period_id, c.boxes, c.kind, `+sideSQL+` AS side, SUM(l.amount_minor) AS amount `+vatLinesFrom+`
 		JOIN vat_periods p ON p.tenant_id = e.tenant_id AND e.entry_date BETWEEN p.start_date AND p.end_date
-		WHERE p.id IN ? AND c.country IS NULL AND `+inPeriod+`
-		GROUP BY p.id, c.id, c.boxes, c.kind, side`, ids, from, to).Scan(&ms).Error; err != nil {
+		WHERE p.id IN @ids AND c.country IS NULL AND `+inPeriod+`
+		GROUP BY p.id, c.id, c.boxes, c.kind, side`, args).Scan(&ms).Error; err != nil {
 		return nil, vatErr("RowsPerPeriod", err)
 	}
 	for _, m := range ms {
