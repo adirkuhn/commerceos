@@ -1,4 +1,4 @@
-import { test, expect, api, mintToken } from './fixtures'
+import { test, expect, api, mintToken, API_BASE_URL } from './fixtures'
 
 // The app shell: grouped sidebar, page titles, account menu, keyboard
 // shortcuts, the search box and appearance -- against the real backend.
@@ -33,6 +33,46 @@ test.describe('app shell', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Reports: Sales Trends' })).toBeVisible()
     await expect(nav.getByRole('button', { name: 'Reports' })).toHaveAttribute('aria-current', 'page')
   }
+
+  // Headings kept for screen readers only are positioned elements: without a
+  // positioned scroll area around them they make the window itself taller,
+  // and the sidebar scrolls away with it. The local shop has no chart of
+  // accounts, so a long one is answered here.
+  test('a long page scrolls its content, never the window', async ({ page }) => {
+    const types = ['fixed_assets', 'current_assets', 'equity', 'revenue', 'expenses', 'taxes']
+    const accounts = types.flatMap((type, t) => Array.from({ length: 12 }, (_, i) => ({
+      id: `${type}-${i}`, code: String(1000 * (t + 1) + i), name: `${type} ${i}`, type, taxonomy: '', role: '', archived: false,
+    })))
+    const chart = { setup: { scheme: '', set_up_at: '2026-01-01T00:00:00Z', confirmed: true, reset_blocked_by: [] }, schemes: [] }
+    const origin = new URL(API_BASE_URL).origin
+    const answer = (path: string, data: unknown) => page.route(
+      url => url.origin === origin && url.pathname.endsWith(path),
+      route => route.fulfill({ json: { data, error: null }, headers: { 'access-control-allow-origin': '*' } }))
+    await answer('/chart', chart)
+    await answer('/ledger-accounts', accounts)
+    await page.route(url => url.origin === origin && url.pathname.endsWith('/settings/modules'), async route => {
+      const response = await route.fetch()
+      const body = await response.json() as { data: { id: string; enabled: boolean }[] }
+      body.data = body.data.map(m => (m.id === 'financial' ? { ...m, enabled: true } : m))
+      await route.fulfill({ response, json: body, headers: { ...response.headers(), 'access-control-allow-origin': '*' } })
+    })
+
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/settings/chart')
+    await expect(page.getByRole('table')).toHaveCount(types.length)
+
+    const tooTall = await page.evaluate(() => {
+      const main = document.querySelector('main')!
+      const root = document.documentElement
+      return { window: root.scrollHeight - root.clientHeight, main: main.scrollHeight - main.clientHeight }
+    })
+    expect(tooTall).toEqual({ window: 0, main: 0 })
+
+    const last = page.getByRole('table').last()
+    await last.scrollIntoViewIfNeeded()
+    await expect(last).toBeInViewport()
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeInViewport()
+  })
 
   test('Shift and a letter jumps to a page, and can be turned off', async ({ page }) => {
     await page.goto('/')
