@@ -241,6 +241,9 @@ func (r *Recognition) Apply(d *Document, p Proposal, now time.Time) ([]Field, er
 		mark(FieldCurrency, p.Currency.Mark)
 	}
 	fillLines := kind != General && may(FieldLines, p.Lines.Set) && len(p.Lines.V) > 0 && len(p.Lines.V) <= MaxLines
+	if fillLines && len(d.Lines) > 0 && r.IsTouched(FieldCategories) {
+		fillLines = r.keepCategories(d.Lines, &p)
+	}
 	if (fillLines || len(d.Lines) == 0) && may(FieldPrices, p.PricesIncludeTax.Set) {
 		in.PricesIncludeTax = p.PricesIncludeTax.V
 		mark(FieldPrices, p.PricesIncludeTax.Mark)
@@ -277,6 +280,38 @@ func (r *Recognition) Apply(d *Document, p Proposal, now time.Time) ([]Field, er
 	}
 	r.UpdatedAt = now
 	return filled, nil
+}
+
+// keepCategories gives the lines read again (p) the category and VAT code
+// that the same lines (by description, in order) have now, the user's
+// choice, and what is known of where those came from. It reports false when
+// a line is not there anymore: its choice would be lost.
+func (r Recognition) keepCategories(now []Line, p *Proposal) bool {
+	out, origins := slices.Clone(p.Lines.V), slices.Clone(p.LineOrigins)
+	taken := make([]bool, len(out))
+	for n, l := range now {
+		key := DescriptionKey(l.Description)
+		i := 0
+		for i < len(out) && (taken[i] || DescriptionKey(out[i].Description) != key) {
+			i++
+		}
+		if i == len(out) {
+			return false
+		}
+		taken[i] = true
+		out[i].LedgerAccountID, out[i].VATCodeID = l.LedgerAccountID, l.VATCodeID
+		out[i].VATRateBasisPoints, out[i].SelfAssessed = l.VATRateBasisPoints, l.SelfAssessed
+		if i < len(origins) {
+			o := LineOrigin{Source: origins[i].Source}
+			if len(r.LineOrigins) == len(now) {
+				was := r.LineOrigins[n]
+				o.Category, o.VAT, o.DocumentID = was.Category, was.VAT, was.DocumentID
+			}
+			origins[i] = o
+		}
+	}
+	p.Lines.V, p.LineOrigins = out, origins
+	return true
 }
 
 // NoteEdits records the fields a user's save changed (before -> after) as
