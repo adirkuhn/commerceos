@@ -63,19 +63,59 @@ func wooChargeTotals(charges []wooCharge) omsDomain.ChargeTotals {
 
 // wooChargeLineItems are an order's charge lines, each coded by the tax
 // Woo charged on it (a fee's tax class first), like its goods; a charge
-// no code fits is counted for OrderCodes.Done.
-func wooChargeLineItems(vatCodes *apptax.OrderCodes, tenantID string, charges []wooCharge, now time.Time) []omsDomain.SalesOrderLineItem {
-	out := make([]omsDomain.SalesOrderLineItem, 0, len(charges))
+// no code fits is counted for OrderCodes.Done. One Woo charged at 0%
+// beside taxed goods (a shop's 0% shipping class) follows the goods' VAT
+// out of its amount: the order's total stays, and addedTax is the VAT
+// that adds to the order.
+func wooChargeLineItems(vatCodes *apptax.OrderCodes, tenantID string, goods []omsDomain.SalesOrderLineItem, charges []wooCharge, now time.Time) (lines []omsDomain.SalesOrderLineItem, addedTax int64) {
+	lines = make([]omsDomain.SalesOrderLineItem, 0, len(charges))
+	goodsTaxed := false
+	for _, g := range goods {
+		goodsTaxed = goodsTaxed || g.TotalTaxMinorUnits != 0
+	}
 	for _, c := range charges {
 		sold := vat.SoldLine{Net: c.Net, Tax: c.Tax, Quantity: 1, TaxKnown: true}
 		if c.TaxClass != nil {
 			sold.ClassCodeID = vatCodes.Class(wooTaxClassSlugs(*c.TaxClass)...)
 		}
-		out = append(out, omsDomain.SalesOrderLineItem{
-			TenantID: tenantID, Kind: c.Kind, Name: c.Name, Quantity: 1, StockStatus: omsDomain.StockStatusDecremented,
-			PriceMinorUnits: c.Net, SubtotalMinorUnits: c.Net, SubtotalTaxMinorUnits: c.Tax,
-			TotalMinorUnits: c.Net, TotalTaxMinorUnits: c.Tax, VATCodeID: vatCodes.Pick(sold), CreatedAt: now,
-		})
+		line := omsDomain.SalesOrderLineItem{
+			TenantID: tenantID, Kind: c.Kind, Name: c.Name, Quantity: 1, StockStatus: omsDomain.StockStatusDecremented, CreatedAt: now,
+		}
+		if goodsTaxed && wooChargeFollowsGoods(vatCodes, c, sold.ClassCodeID) {
+			shares, tax := goodsVATLines(vatCodes, line, goods, c.Net)
+			lines = append(lines, shares...)
+			addedTax += tax
+			continue
+		}
+		line.PriceMinorUnits, line.SubtotalMinorUnits, line.SubtotalTaxMinorUnits = c.Net, c.Net, c.Tax
+		line.TotalMinorUnits, line.TotalTaxMinorUnits, line.VATCodeID = c.Net, c.Tax, vatCodes.Pick(sold)
+		lines = append(lines, line)
 	}
-	return out
+	return lines, addedTax
+}
+
+// wooChargeFollowsGoods says whether a charge beside taxed goods takes
+// their VAT: one Woo charged no tax on. Not when money is taken off (a
+// gift card paid with carries no VAT), nor when the shop linked the fee's
+// class to a 0% code itself (a bottle deposit).
+func wooChargeFollowsGoods(vatCodes *apptax.OrderCodes, c wooCharge, classCodeID *string) bool {
+	if !vatCodes.Uses() || c.Tax != 0 || c.Net <= 0 {
+		return false
+	}
+	rate, linked := vatCodes.Rate(classCodeID)
+	return !linked || rate != 0
+}
+
+// goodsVATLines are a charge whose amount holds no VAT yet, following the
+// goods' VAT out of that amount: line once per VAT code of the goods. tax
+// is the VAT they carry together.
+func goodsVATLines(vatCodes *apptax.OrderCodes, line omsDomain.SalesOrderLineItem, goods []omsDomain.SalesOrderLineItem, amount int64) (lines []omsDomain.SalesOrderLineItem, tax int64) {
+	for _, share := range vatCodes.FollowGoods(goods, amount, true) {
+		l, a := line, share.Amounts
+		l.PriceMinorUnits, l.SubtotalMinorUnits, l.SubtotalTaxMinorUnits = a.Total, a.Subtotal, a.SubtotalTax
+		l.TotalMinorUnits, l.TotalTaxMinorUnits, l.TotalIncludesTax, l.VATCodeID = a.Total, a.TotalTax, true, share.VATCodeID
+		lines = append(lines, l)
+		tax += a.TotalTax
+	}
+	return lines, tax
 }

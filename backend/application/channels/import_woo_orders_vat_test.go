@@ -177,3 +177,105 @@ func TestImportWooOrders_shippingNoCodeFitsIsAPostingProblem(t *testing.T) {
 	assert.Nil(t, charges[0].VATCodeID)
 	assert.Equal(t, []string{"sales-order-1"}, h.vatProblems.orders)
 }
+
+// untaxedShippingOrder is €20 of 9% cheese shipped for €5.45 at an
+// explicit 0%.
+func untaxedShippingOrder() integrationsDomain.WooOrder {
+	wo := simpleWooOrder()
+	wo.LineItems = []integrationsDomain.WooOrderLineItem{
+		{Name: "Cheese", Quantity: 1, Price: "20", Total: "20.00", TotalTax: "1.80"},
+	}
+	wo.ShippingTotal, wo.ShippingTax = "5.45", "0.00"
+	wo.ShippingLines = []integrationsDomain.WooShippingLine{{MethodID: "flat_rate", MethodTitle: "PostNL", Total: "5.45", TotalTax: "0.00"}}
+	wo.TotalTax, wo.Total = "1.80", "27.25"
+	return wo
+}
+
+func TestImportWooOrders_shippingAtZeroBesideTaxedGoodsTakesTheirVATOutOfItsAmount(t *testing.T) {
+	h := newOrdersHarness(nil)
+	h.vatCodes.codes = dutchSalesCodes()
+
+	lines := importOneWooOrder(t, h, untaxedShippingOrder())
+
+	goods, charges := omsDomain.SplitLines(lines)
+	require.Len(t, goods, 1)
+	require.Len(t, charges, 1)
+	assert.Equal(t, "PostNL", charges[0].Name)
+	assert.Equal(t, "sales-low", codeOf(t, charges[0]))
+	assert.Equal(t, int64(545), charges[0].TotalInclTax(), "the customer paid no more for it")
+	assert.Equal(t, int64(45), charges[0].TotalTaxMinorUnits)
+	assert.True(t, charges[0].TotalIncludesTax)
+	order := h.salesOrderRepo.created[0]
+	assert.Equal(t, int64(2725), order.TotalMinorUnits, "the order's total never changes")
+	require.NotEmpty(t, h.salesOrderRepo.updateCalls)
+	assert.Equal(t, int64(225), h.salesOrderRepo.updateCalls[0].Fields["tax_total_minor_units"], "its VAT grows by the shipping's")
+	assert.Empty(t, h.vatProblems.orders)
+}
+
+func TestImportWooOrders_shippingAtZeroIsSplitOverMixedGoods(t *testing.T) {
+	h := newOrdersHarness(nil)
+	h.vatCodes.codes = dutchSalesCodes()
+	wo := untaxedShippingOrder()
+	wo.LineItems = append(wo.LineItems, integrationsDomain.WooOrderLineItem{Name: "Wine", Quantity: 1, Price: "20", Total: "20.00", TotalTax: "4.20"})
+
+	lines := importOneWooOrder(t, h, wo)
+
+	_, charges := omsDomain.SplitLines(lines)
+	require.Len(t, charges, 2)
+	assert.Equal(t, "sales-low", codeOf(t, charges[0]))
+	assert.Equal(t, "sales-high", codeOf(t, charges[1]))
+	assert.Equal(t, int64(545), charges[0].TotalInclTax()+charges[1].TotalInclTax())
+}
+
+func TestImportWooOrders_shippingAtZeroBesideUntaxedGoodsStaysAtZero(t *testing.T) {
+	h := newOrdersHarness(nil)
+	h.vatCodes.codes = dutchSalesCodes()
+	wo := untaxedShippingOrder() // an export: nothing is taxed
+	wo.LineItems[0].TotalTax = "0.00"
+	wo.TotalTax, wo.Total = "0.00", "25.45"
+
+	lines := importOneWooOrder(t, h, wo)
+
+	_, charges := omsDomain.SplitLines(lines)
+	require.Len(t, charges, 1)
+	assert.Equal(t, "sales-zero", codeOf(t, charges[0]))
+	assert.Zero(t, charges[0].TotalTaxMinorUnits)
+	assert.False(t, charges[0].TotalIncludesTax)
+}
+
+func TestImportWooOrders_feesAtZeroBesideTaxedGoods(t *testing.T) {
+	h := newOrdersHarness(nil)
+	h.vatCodes.codes = dutchSalesCodes()
+	linkWooClasses(h, map[string]string{"deposit": "sales-zero"})
+	wo := untaxedShippingOrder()
+	wo.ShippingTotal, wo.ShippingLines = "0.00", nil
+	wo.FeeLines = []integrationsDomain.WooFeeLine{
+		{Name: "Ice pack", TaxStatus: "none", Total: "1.09", TotalTax: "0.00"},
+		{Name: "Bottle deposit", TaxClass: "deposit", Total: "0.25", TotalTax: "0.00"},
+		{Name: "Gift card", TaxStatus: "none", Total: "-10.00", TotalTax: "0.00"},
+	}
+
+	lines := importOneWooOrder(t, h, wo)
+
+	_, charges := omsDomain.SplitLines(lines)
+	require.Len(t, charges, 3)
+	assert.Equal(t, "sales-low", codeOf(t, charges[0]), "a fee follows the goods")
+	assert.Equal(t, int64(9), charges[0].TotalTaxMinorUnits)
+	assert.Equal(t, "sales-zero", codeOf(t, charges[1]), "its class is linked to a 0% code on purpose")
+	assert.Zero(t, charges[1].TotalTaxMinorUnits)
+	assert.Equal(t, "sales-zero", codeOf(t, charges[2]), "money taken off is no sale: a gift card carries no VAT")
+	assert.Equal(t, int64(-1000), charges[2].TotalMinorUnits)
+	assert.Zero(t, charges[2].TotalTaxMinorUnits)
+}
+
+func TestImportWooOrders_shopWithoutVATCodesKeepsShippingAsWooSentIt(t *testing.T) {
+	h := newOrdersHarness(nil)
+
+	lines := importOneWooOrder(t, h, untaxedShippingOrder())
+
+	_, charges := omsDomain.SplitLines(lines)
+	require.Len(t, charges, 1)
+	assert.Nil(t, charges[0].VATCodeID)
+	assert.Equal(t, int64(545), charges[0].TotalMinorUnits)
+	assert.False(t, charges[0].TotalIncludesTax)
+}

@@ -137,9 +137,16 @@ func (uc *ImportWooOrdersUseCase) createOne(ctx context.Context, in ImportWooOrd
 		}
 		// Shipping and fees are lines of their own, coded by what Woo
 		// charged on them.
-		for _, charge := range wooChargeLineItems(vatCodes, order.TenantID, charges, now) {
+		chargeLines, addedTax := wooChargeLineItems(vatCodes, order.TenantID, createdLineItems, charges, now)
+		for _, charge := range chargeLines {
 			charge.SalesOrderID = order.ID
 			if err := uc.lineItemRepo.Create(ctx, &charge); err != nil {
+				return err
+			}
+		}
+		if addedTax != 0 {
+			order.TaxTotalMinorUnits += addedTax
+			if err := uc.salesOrderRepo.Update(ctx, order.ID, map[string]any{"tax_total_minor_units": order.TaxTotalMinorUnits}); err != nil {
 				return err
 			}
 		}
