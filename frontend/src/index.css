@@ -208,6 +208,16 @@
     outline-offset: 2px;
   }
 
+  /*
+   * A scroll area holds its own positioned content. Without this, text for
+   * screen readers only (sr-only is position: absolute) sits on the page
+   * itself: the window grows with the content and the sidebar scrolls away.
+   * :where() keeps it weaker than any utility (fixed, sticky, absolute).
+   */
+  :where(main, .overflow-auto, .overflow-x-auto, .overflow-y-auto) {
+    position: relative;
+  }
+
   /* Quantities, prices and dates line up in columns. */
   table,
   input[type='number'] {
