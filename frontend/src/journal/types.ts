@@ -171,6 +171,8 @@ export interface PeriodLock {
   years_locked_until?: string
   vat_locked_until?: string
   first_open_date?: string
+  /** The day the books start, when the shop picked one: older documents are not booked. */
+  books_from?: string
 }
 
 export interface FinancialYear {
@@ -199,7 +201,23 @@ export interface Periods {
   vat_frequency: VATFrequency
   /** The month (1 to 12) the financial years start in. */
   fiscal_year_start_month: number
+  /** The day the shop picked for its books to start; absent when it picked none. */
+  books_from?: string
   lock: PeriodLock
+}
+
+export const BOOKS_START_BLOCKERS = ['own_entries', 'year_closed', 'vat_filed', 'vat_split', 'later_locked', 'opening_balance'] as const
+export type BooksStartBlocker = typeof BOOKS_START_BLOCKERS[number]
+
+/** What starting the books on a day would remove, and why it cannot. */
+export interface BooksStartPreview {
+  from?: string
+  previous?: string
+  /** Entries posted from documents, and their reversals. */
+  entries: number
+  vat_periods_filed_elsewhere: number
+  own_entries: number
+  blockers: BooksStartBlocker[]
 }
 
 export interface ClosingLine {

@@ -167,6 +167,7 @@
   "bookedAs": {
     "label": "Geboekt als",
     "entry": "journaalpost van {{date}}",
+    "beforeBooks": "Van vóór het begin van je boekhouding ({{date}}): niet geboekt",
     "correction": "· een correctie op de ingediende btw-aangifte {{from}} – {{to}}"
   },
   "posting": {

@@ -167,6 +167,7 @@
   "bookedAs": {
     "label": "Booked as",
     "entry": "journal entry of {{date}}",
+    "beforeBooks": "Before your books start ({{date}}): not booked",
     "correction": "· a correction of the filed VAT return {{from}} – {{to}}"
   },
   "posting": {

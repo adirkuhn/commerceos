@@ -448,7 +448,7 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
                 onSave={draft ? async r => { show(await setIncomingExchangeRate(token, id, r)) } : undefined} />
               <IncomingPayments token={token} doc={doc} onChange={show} />
               {doc.status === 'booked' && (
-                <BookedAs token={token} sourceType="incoming_document" sourceId={doc.id} currency={doc.currency} version={doc.updated_at} />
+                <BookedAs token={token} sourceType="incoming_document" sourceId={doc.id} currency={doc.currency} date={doc.document_date} version={doc.updated_at} />
               )}
             </>
           )}

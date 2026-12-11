@@ -167,6 +167,7 @@
   "bookedAs": {
     "label": "Lançado como",
     "entry": "lançamento de {{date}}",
+    "beforeBooks": "Anterior ao início da sua contabilidade ({{date}}): não lançado",
     "correction": "· uma correção da declaração de IVA já entregue de {{from}} – {{to}}"
   },
   "posting": {

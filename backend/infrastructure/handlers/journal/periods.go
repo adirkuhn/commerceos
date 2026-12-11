@@ -41,7 +41,7 @@ func dateRef(t *time.Time) *openapi_types.Date {
 
 func toLock(l periods.Lock) genjournal.PeriodLock {
 	return genjournal.PeriodLock{LockedUntil: dateRef(l.Date()), YearsLockedUntil: dateRef(l.YearsTo),
-		VatLockedUntil: dateRef(l.VATTo), FirstOpenDate: dateRef(l.FirstOpen())}
+		VatLockedUntil: dateRef(l.VATTo), FirstOpenDate: dateRef(l.FirstOpen()), BooksFrom: dateRef(l.BooksFrom)}
 }
 
 // toYear sets closable and reopenable from the shop's years and VAT

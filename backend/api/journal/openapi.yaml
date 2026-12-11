@@ -1033,6 +1033,7 @@ components:
         years_locked_until: { type: string, format: date, description: the last day of the last closed year }
         vat_locked_until: { type: string, format: date, description: the last day of the last filed VAT period }
         first_open_date: { type: string, format: date }
+        books_from: { type: string, format: date, description: 'The day the shop picked for its books to start: documents dated before it are not posted. Absent when it picked none.' }
 
     PeriodLockResponse:
       type: object

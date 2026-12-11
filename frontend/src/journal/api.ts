@@ -2,7 +2,7 @@ import { codedRequest } from '../settings/codedRequest'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import type {
-  AccountLinesPage, ClosingPreview, EntryFilter, EntryInput, EntryPage, FinancialYear, JournalEntry, LedgerRoleStatus, OpeningLineInput, Period, PeriodLock,
+  AccountLinesPage, BooksStartPreview, ClosingPreview, EntryFilter, EntryInput, EntryPage, FinancialYear, JournalEntry, LedgerRoleStatus, OpeningLineInput, Period, PeriodLock,
   Periods, TrialBalance, VATFrequency,
 } from './types'
 
@@ -76,6 +76,16 @@ export function setVATFrequency(token: string, frequency: VATFrequency): Promise
 /** Lays the open financial years out again from month (1 to 12). */
 export function setFiscalYearStart(token: string, month: number): Promise<Periods> {
   return codedRequest<Periods>('PUT', `${api()}/fiscal-year-start`, token, { month })
+}
+
+/** What starting the books on from (null: no start date) would remove; changes nothing. */
+export function previewBooksStart(token: string, from: string | null): Promise<BooksStartPreview> {
+  return codedRequest<BooksStartPreview>('GET', `${api()}/books-start/preview${query({ from })}`, token)
+}
+
+/** Owner only: removes the entries of older documents for good, or books them again when moved back. */
+export function setBooksStart(token: string, from: string | null): Promise<Periods> {
+  return codedRequest<Periods>('PUT', `${api()}/books-start`, token, { from })
 }
 
 /** Every use the books rely on and the account that has it; empty before the chart is set up. */

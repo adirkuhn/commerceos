@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderAt } from '../../test/renderAt'
 import { entry, ledger } from './fixtures'
 
-vi.mock('../api', () => ({ listEntries: vi.fn() }))
+vi.mock('../api', () => ({ listEntries: vi.fn(), getPeriodLock: vi.fn(async () => ({})) }))
 vi.mock('../posting', async importOriginal => ({
   ...await importOriginal<object>(),
   getPostingStatus: vi.fn(), listPostingProblems: vi.fn(), retryPostingProblem: vi.fn(), requestPostingCatchUp: vi.fn(),
@@ -122,6 +122,17 @@ describe('BookedAs', () => {
     ], meta: { total: 1, page: 1, per_page: 20 } })
     renderAt(<BookedAs token="t" sourceType="sales_invoice" sourceId="inv1" currency="EUR" />, '/invoices')
     expect(await screen.findByTestId('booked-as-correction')).toHaveTextContent('a correction of the filed VAT return')
+  })
+
+  it('says a document from before the books start is not booked', async () => {
+    vi.mocked(api.getPeriodLock).mockResolvedValue({ books_from: '2026-01-01' })
+    const { unmount } = renderAt(<BookedAs token="t" sourceType="sales_invoice" sourceId="inv1" currency="EUR" date="2025-12-31" />, '/invoices')
+    expect(await screen.findByTestId('before-books')).toHaveTextContent('not booked')
+    unmount()
+    vi.clearAllMocks()
+    renderAt(<BookedAs token="t" sourceType="sales_invoice" sourceId="inv2" currency="EUR" date="2026-01-01" />, '/invoices')
+    await waitFor(() => expect(api.getPeriodLock).toHaveBeenCalled())
+    expect(screen.queryByTestId('before-books')).not.toBeInTheDocument()
   })
 
   it('shows nothing when the document is not posted or there are no books', async () => {

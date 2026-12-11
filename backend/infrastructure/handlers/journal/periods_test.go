@@ -142,6 +142,11 @@ func TestGetPeriodLock(t *testing.T) {
 	w := do(t, newRouterFull(&fakeSvc{}, &fakePosting{}, &fakePeriods{}), http.MethodGet, "/api/v1/period-lock", nil, middleware.RoleCustomerUser)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.JSONEq(t, `{"data":{}}`, w.Body.String())
+
+	from := date("2026-01-01")
+	w = do(t, newRouterFull(&fakeSvc{}, &fakePosting{}, &fakePeriods{ov: appperiods.Overview{Lock: periods.Lock{BooksFrom: &from}}}),
+		http.MethodGet, "/api/v1/period-lock", nil, middleware.RoleCustomerUser)
+	assert.JSONEq(t, `{"data":{"locked_until":"2025-12-31","first_open_date":"2026-01-01","books_from":"2026-01-01"}}`, w.Body.String())
 }
 
 func TestSetVATFrequency(t *testing.T) {
