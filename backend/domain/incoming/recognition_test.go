@@ -194,7 +194,6 @@ func TestApply_PricesInclVATGoWithTheLines(t *testing.T) {
 	})
 }
 
-<<<<<<< HEAD
 func TestApply_KeepsWhereEachValueCameFrom(t *testing.T) {
 	d := emptyDraft(t, incoming.PurchaseInvoice)
 	r := incoming.NewRecognition(*d, day)
@@ -234,7 +233,9 @@ func TestApply_KeepsWhereEachValueCameFrom(t *testing.T) {
 		fewer.Lines = again.Lines[:1]
 		rec.NoteEdits(again, fewer)
 		assert.Empty(t, rec.LineOrigins, "which line went is not known")
-=======
+	})
+}
+
 // The user gave a line the reader filled in another category: reading again
 // must not take it back.
 func TestApply_KeepsTheCategoriesTheUserPicked(t *testing.T) {
@@ -284,6 +285,5 @@ func TestApply_KeepsTheCategoriesTheUserPicked(t *testing.T) {
 		assert.NotContains(t, filled, incoming.FieldLines)
 		assert.Equal(t, int64(1000), d.Lines[0].QuantityMilli)
 		assert.Equal(t, "mine", *d.Lines[1].LedgerAccountID)
->>>>>>> fix/reread-empty-lines
 	})
 }
