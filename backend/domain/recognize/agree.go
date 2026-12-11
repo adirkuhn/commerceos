@@ -49,6 +49,7 @@ func agreeAcross(best Extraction, texts []string, parsed []Extraction, today tim
 //     most readings read alike (similarNames, so a garbled spelling votes
 //     for the clean one), a tie keeping the best reading's. Of the spellings
 //     alike, the cleanest is taken (cleanerName).
+//   - A name nothing speaks for is left out (disputedName).
 //   - The supplier is certain when a valid VAT number or KVK number backs
 //     it, when at least two readings read the name alike, or when the best
 //     reading was already certain of the same name.
@@ -72,6 +73,9 @@ func agreeSupplier(best Extraction, parsed []Extraction) (Supplier, Confidence) 
 	}
 	names := field(func(x Supplier) string { return x.Name })
 	s.Name = voteName(best.Supplier.Name, names)
+	if disputedName(s, names) {
+		s.Name = ""
+	}
 	support := 0
 	for _, n := range names {
 		if s.Name != "" && similarNames(n, s.Name) {
@@ -93,6 +97,38 @@ func agreeSupplier(best Extraction, parsed []Extraction) (Supplier, Confidence) 
 		return s, Certain
 	}
 	return s, Uncertain
+}
+
+// minDisputed is how many readings must each read another name before none
+// of them is believed.
+const minDisputed = 3
+
+// disputedName tells whether the supplier's name is noise: at least
+// minDisputed readings read a name and no two alike, as OCR makes of a
+// logo, and it has no legal form, e-mail domain or website to back it.
+func disputedName(s Supplier, names []string) bool {
+	if s.Name == "" || hasLegalForm(s.Name) {
+		return false
+	}
+	for _, d := range []string{Domain(s.Email), Domain(s.Website)} {
+		label, _, _ := strings.Cut(d, ".")
+		if sameCompany(s.Name, label) {
+			return false
+		}
+	}
+	read := 0
+	for i, n := range names {
+		if n == "" {
+			continue
+		}
+		read++
+		for _, o := range names[i+1:] {
+			if similarNames(n, o) {
+				return false
+			}
+		}
+	}
+	return read >= minDisputed
 }
 
 // voteID picks the valid value most of values agree on; a tie keeps
@@ -147,7 +183,7 @@ func voteName(current string, names []string) string {
 		}
 		return n
 	}
-	rank := func(c string) (bool, int) { return legalForm.MatchString(c), support(c) }
+	rank := func(c string) (bool, int) { return hasLegalForm(c), support(c) }
 	top := ""
 	for _, c := range candidates {
 		if top == "" {

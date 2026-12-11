@@ -122,3 +122,56 @@ func TestPropose_ANameMatchIsUnsure(t *testing.T) {
 	assert.Equal(t, incoming.MarkUnsure, p.SupplierID.Mark)
 	assert.False(t, p.Lines.Set)
 }
+
+func TestPropose_AReceiptsVATRatesAreInclVAT(t *testing.T) {
+	e := recognize.Extraction{
+		Kind: sure(recognize.KindReceipt), PricesInclTax: sure(true), TotalInclTax: sure(recognize.Amount(6294)),
+		VAT: []recognize.VAT{{Rate: "9", Taxable: 4949, Tax: 445}},
+	}
+
+	p := propose(e, proposalInput{kind: incoming.Receipt, codes: codes(), language: locale.Dutch})
+
+	require.Len(t, p.Lines.V, 2)
+	assert.True(t, p.PricesIncludeTax.V)
+	assert.Equal(t, int64(5394), p.Lines.V[0].UnitPriceMinor)
+	assert.Equal(t, "low", *p.Lines.V[0].VATCodeID)
+	assert.Equal(t, int64(900), p.Lines.V[1].UnitPriceMinor, "what the rates leave of the total has no VAT, such as a deposit")
+	assert.Equal(t, "none", *p.Lines.V[1].VATCodeID)
+	assert.Equal(t, int64(6294), grossOf(p.Lines.V, true))
+	assert.Equal(t, incoming.MarkUnsure, p.Lines.Mark, "the rest is worked out, not read")
+}
+
+func TestPropose_AReceiptWhoseRatesMakeTheTotalIsRead(t *testing.T) {
+	e := recognize.Extraction{
+		Kind: sure(recognize.KindReceipt), TotalInclTax: sure(recognize.Amount(3630)),
+		VAT: []recognize.VAT{{Rate: "21", Taxable: 3000, Tax: 630}},
+	}
+	p := propose(e, proposalInput{kind: incoming.Receipt, codes: codes()})
+	require.Len(t, p.Lines.V, 1)
+	assert.Equal(t, int64(3630), p.Lines.V[0].UnitPriceMinor)
+	assert.Equal(t, incoming.MarkRead, p.Lines.Mark)
+	assert.Equal(t, incoming.MarkRead, p.PricesIncludeTax.Mark)
+}
+
+func TestPropose_VATThatDoesNotAddUpIsUnsure(t *testing.T) {
+	e := recognize.Extraction{
+		TotalInclTax: sure(recognize.Amount(6294)),
+		VAT:          []recognize.VAT{{Rate: "9", Taxable: 5849, Tax: 445}},
+	}
+	for _, kind := range []incoming.Kind{incoming.Receipt, incoming.PurchaseInvoice} {
+		p := propose(e, proposalInput{kind: kind, codes: codes()})
+		assert.Equal(t, incoming.MarkUnsure, p.Lines.Mark, kind)
+	}
+}
+
+func TestPropose_AKnownSuppliersNameReplacesTheOneRead(t *testing.T) {
+	e := recognize.Extraction{Supplier: recognize.Supplier{Name: "RE po, t/hey Bed i Ag", VATNumber: "NL001234560B01"}}
+	known := &suppliersDomain.Supplier{ID: "s", Name: "Example Drinks"}
+
+	p := propose(e, proposalInput{kind: incoming.Receipt, supplier: known, matchedBy: recognize.ByVATNumber})
+	assert.Equal(t, "Example Drinks", p.readSupplier.Name)
+	assert.Equal(t, "NL001234560B01", p.readSupplier.VATNumber)
+
+	p = propose(e, proposalInput{kind: incoming.Receipt, supplier: known, matchedBy: recognize.ByEmailDomain})
+	assert.Equal(t, "RE po, t/hey Bed i Ag", p.readSupplier.Name, "an e-mail domain only suggests the supplier")
+}

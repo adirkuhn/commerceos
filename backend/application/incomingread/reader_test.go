@@ -286,6 +286,39 @@ func TestRead_AScanThroughOCRWithItsAlternatives(t *testing.T) {
 	assert.Equal(t, "ocr", w.recs.recs["doc-1"].Source)
 }
 
+// A phone photo of a till receipt whose name is in its logo only, as the OCR
+// service's engines read it (GitHub issue 16).
+func TestRead_APhotoOfAReceiptFromAKnownSupplier(t *testing.T) {
+	w := newWorld(t, incoming.Attachment{ID: "a1", URL: "u", ContentType: "image/jpeg"}, []byte("jpg"))
+	d := w.docs.docs["doc-1"]
+	d.Kind = incoming.Receipt
+	w.docs.docs["doc-1"] = d
+	w.deps.Suppliers = fakeSuppliers{all: []suppliersDomain.Supplier{{ID: "drinks", Name: "Example Drinks", Status: suppliersDomain.SupplierStatusActive,
+		Details: suppliersDomain.Details{VATNumber: "NL001234560B01"}}}}
+	var texts []string
+	for _, mode := range []string{"psm3", "psm4", "rapidocr", "psm6"} {
+		b, err := readFixture("../../domain/recognize/testdata/nl_photo_receipt_" + mode + ".txt")
+		require.NoError(t, err)
+		texts = append(texts, string(b))
+	}
+	w.deps.OCR = &fakeOCR{text: ocr.Text{Text: texts[0], Method: "ocr", Alternatives: []ocr.Reading{{Text: texts[1]}, {Text: texts[2]}, {Text: texts[3]}}}}
+	w.deps.Now = func() time.Time { return time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC) }
+
+	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+	got, rec := w.docs.docs["doc-1"], w.recs.recs["doc-1"]
+	require.NotNil(t, got.SupplierID)
+	assert.Equal(t, "drinks", *got.SupplierID)
+	assert.Equal(t, "Example Drinks", rec.Supplier.Name)
+	assert.True(t, got.PricesIncludeTax)
+	require.Len(t, got.Lines, 3)
+	assert.Equal(t, []int{900, 900, 0}, []int{got.Lines[0].VATRateBasisPoints, got.Lines[1].VATRateBasisPoints, got.Lines[2].VATRateBasisPoints})
+	assert.Equal(t, int64(6000), got.Lines[2].QuantityMilli)
+	assert.Equal(t, int64(6294), got.Totals().Gross)
+	assert.Equal(t, int64(445), got.Totals().VAT)
+	assert.Equal(t, int64(6294), *rec.ReadTotalMinor)
+}
+
 func TestRead_OCRUnavailableFallsBackToTheTextLayer(t *testing.T) {
 	w := newWorld(t, pdf(), []byte("%PDF-1.4"))
 	w.deps.OCR = &fakeOCR{err: ocr.ErrUnavailable}

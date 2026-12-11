@@ -7,6 +7,17 @@ import (
 // depositWords name a deposit on bottles or crates, which has no VAT.
 var depositWords = regexp.MustCompile(`(?i)statiegeld|emballage|leeggoed|\bpfand\b|\bdeposit\b|\bvasilhame|\bconsigne\b`)
 
+// depositSum is what the deposits among lines add up to.
+func depositSum(lines []Line) Amount {
+	var sum Amount
+	for _, l := range lines {
+		if depositWords.MatchString(l.Description) {
+			sum += l.Total.V
+		}
+	}
+	return sum
+}
+
 // maxRateSearch is the most lines whose rates are worked out by trying
 // every split over two rates (2^n splits).
 const maxRateSearch = 18

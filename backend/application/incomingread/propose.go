@@ -2,6 +2,7 @@ package incomingread
 
 import (
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -52,6 +53,10 @@ func mark(c recognize.Confidence) incoming.Mark {
 func propose(e recognize.Extraction, in proposalInput) proposal {
 	var p proposal
 	p.readSupplier = readSupplier(e.Supplier)
+	if in.supplier != nil && in.matchedBy != "" && in.matchedBy.Confidence() == recognize.Certain {
+		// The shop knows who this is better than a logo or OCR tells.
+		p.readSupplier.Name = in.supplier.Name
+	}
 	if e.TotalInclTax.Found {
 		v := int64(e.TotalInclTax.V)
 		p.readTotal = &v
@@ -88,7 +93,7 @@ func propose(e recognize.Extraction, in proposalInput) proposal {
 		inclTax = e.PricesInclTax.V
 		p.PricesIncludeTax = incoming.Propose(inclTax, mark(e.PricesInclTax.Confidence))
 	}
-	lines, linesMark, incl := readLines(e, in, inclTax)
+	lines, linesMark, incl := readLines(e, in, inclTax, kind == incoming.Receipt)
 	if len(lines) > 0 {
 		p.linesFromRead = true
 		if incl != inclTax || !p.PricesIncludeTax.Set {
@@ -123,9 +128,9 @@ func fillCategories(p *incoming.Proposal, in proposalInput) (incoming.Mark, stri
 }
 
 // readLines is the document's lines as read; without them one line per
-// VAT rate of the VAT summary (amounts excl. VAT); without that one line
-// of the total incl. VAT.
-func readLines(e recognize.Extraction, in proposalInput, inclTax bool) ([]incoming.Line, incoming.Mark, bool) {
+// VAT rate of the VAT summary (incl. VAT on a receipt, else excl.); without
+// that one line of the total incl. VAT.
+func readLines(e recognize.Extraction, in proposalInput, inclTax, receipt bool) ([]incoming.Line, incoming.Mark, bool) {
 	sure := e.TotalInclTax.Found && e.TotalInclTax.Confidence == recognize.Certain
 	reverse := map[string]bool{}
 	for _, v := range e.VAT {
@@ -162,6 +167,10 @@ func readLines(e recognize.Extraction, in proposalInput, inclTax bool) ([]incomi
 			return out, m, inclTax
 		}
 	}
+	if len(e.VAT) > 0 && receipt && !slices.ContainsFunc(e.VAT, func(v recognize.VAT) bool { return v.ReverseCharge }) {
+		out, m := receiptLines(e, in)
+		return out, m, true
+	}
 	if len(e.VAT) > 0 {
 		out := make([]incoming.Line, 0, len(e.VAT))
 		for _, v := range e.VAT {
@@ -179,6 +188,38 @@ func readLines(e recognize.Extraction, in proposalInput, inclTax bool) ([]incomi
 		return []incoming.Line{{Description: defaultDescription(in.language), QuantityMilli: 1000, UnitPriceMinor: int64(e.TotalInclTax.V)}}, incoming.MarkUnsure, true
 	}
 	return nil, "", inclTax
+}
+
+// receiptLines are a receipt's amounts incl. VAT, one line per VAT rate. What
+// the rates leave of the total has no VAT, such as a deposit: a line of its
+// own, unsure as it is not read but worked out.
+func receiptLines(e recognize.Extraction, in proposalInput) ([]incoming.Line, incoming.Mark) {
+	add := func(out []incoming.Line, rate string, gross recognize.Amount) []incoming.Line {
+		line := incoming.Line{Description: defaultDescription(in.language), QuantityMilli: 1000, UnitPriceMinor: int64(gross)}
+		setCode(&line, rateBasisPoints(rate), false, in.codes)
+		return append(out, line)
+	}
+	var (
+		out []incoming.Line
+		sum recognize.Amount
+	)
+	for _, v := range e.VAT {
+		out = add(out, v.Rate, v.Taxable+v.Tax)
+		sum += v.Taxable + v.Tax
+	}
+	m := incoming.MarkUnsure
+	if e.TotalInclTax.Found && e.TotalInclTax.Confidence == recognize.Certain && vatAddsUp(e.VAT) {
+		m = incoming.MarkRead
+		if rest := e.TotalInclTax.V - sum; rest > 1 {
+			out, m = add(out, "0", rest), incoming.MarkUnsure
+		}
+	}
+	return out, m
+}
+
+// vatAddsUp tells whether every VAT amount is its rate of what it is over.
+func vatAddsUp(vats []recognize.VAT) bool {
+	return !slices.ContainsFunc(vats, func(v recognize.VAT) bool { return !v.AddsUp() })
 }
 
 // setCode gives a line the shop's purchase VAT code of a rate: a reverse
