@@ -11,7 +11,7 @@ function labelConnection(over: Partial<LabelConnection>): LabelConnection {
   const { connections } = shippingConnectionsOf([{ id: 'mp', provider: 'myparcel' }])
   return {
     connections, connection: connections[0], routing: 'off', shippingMethod: 'flat_rate',
-    insure: false, insureChoice: null, setInsure: vi.fn(), selectConnection: vi.fn(),
+    selectConnection: vi.fn(),
     ...over,
   } as unknown as LabelConnection
 }
@@ -29,14 +29,6 @@ describe('LabelConnectionPicker', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
-  it('switches insurance for this label', async () => {
-    const setInsure = vi.fn()
-    renderAt(<LabelConnectionPicker shipping={labelConnection({ setInsure })} />, '/')
-
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Insure this parcel' }))
-    expect(setInsure).toHaveBeenCalledWith(true)
-  })
-
   it('lists own delivery as a provider', async () => {
     const selectConnection = vi.fn()
     renderAt(<LabelConnectionPicker shipping={labelConnection({ offersOwnDelivery: true, selectConnection })} />, '/')
@@ -45,11 +37,10 @@ describe('LabelConnectionPicker', () => {
     expect(selectConnection).toHaveBeenCalledWith('internal')
   })
 
-  it('own delivery has no insurance and no note about the default provider', () => {
+  it('own delivery has no note about the default provider', () => {
     renderAt(<LabelConnectionPicker shipping={labelConnection({ offersOwnDelivery: true, viaOwnDelivery: true, connection: null, routing: 'unmapped' })} />, '/')
 
     expect(screen.getByRole('combobox', { name: 'Shipping provider' })).toHaveDisplayValue('Own delivery')
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 })

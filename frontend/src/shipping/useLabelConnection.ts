@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import * as shippingApi from './api'
 import { useShippingConnections } from './useShippingConnections'
+import { MAILBOX_PACKAGE_TYPE, type ShippingSettingsResult } from './types'
 import { shippingProviderCapabilities } from './shippingProviders'
 import { connectionReady } from './connectionReadiness'
 import { useShippingSuggestion } from './setup/useShippingSuggestion'
@@ -9,6 +10,36 @@ import { useOwnDelivery } from '../deliveries/useOwnDelivery'
 import type { LocalDelivery } from '../deliveries/types'
 
 export type LabelSize = 'A4' | 'A6'
+
+// Whether a label is insured, and whether its package type can be at all.
+export interface LabelInsurance {
+  insured: boolean
+  possible: boolean
+}
+
+// A connection's label settings, as a label starts on them.
+interface LabelDefaults {
+  autoPrint: boolean
+  carrier: number
+  packageType: number
+  insure: boolean
+  // The carriers with an insurance setting of their own.
+  insureByCarrier: ReadonlyMap<number, boolean>
+}
+
+const BUILT_IN_DEFAULTS: LabelDefaults = { autoPrint: false, carrier: 1, packageType: 1, insure: false, insureByCarrier: new Map() }
+
+function labelDefaults({ settings, carrier_overrides }: ShippingSettingsResult): LabelDefaults {
+  const insureByCarrier = new Map<number, boolean>()
+  for (const o of carrier_overrides ?? []) if (o.insure_by_default !== null) insureByCarrier.set(o.carrier, o.insure_by_default)
+  return {
+    autoPrint: settings?.auto_print_enabled ?? BUILT_IN_DEFAULTS.autoPrint,
+    carrier: settings?.default_carrier ?? BUILT_IN_DEFAULTS.carrier,
+    packageType: settings?.default_package_type ?? BUILT_IN_DEFAULTS.packageType,
+    insure: settings?.insure_by_default ?? BUILT_IN_DEFAULTS.insure,
+    insureByCarrier,
+  }
+}
 
 // The order a label is for: its shipping method picks the provider and
 // carrier when the Shipping module maps it.
@@ -56,10 +87,7 @@ export function useLabelConnection(token: string, order?: LabelOrder | null) {
   const ready = viaOwnDelivery || connectionReady(connection)
 
   const [labelSize, setLabelSize] = useState<LabelSize>('A4')
-  const [autoPrintEnabled, setAutoPrintEnabled] = useState(false)
-  const [defaultCarrier, setDefaultCarrier] = useState(1)
-  const [defaultPackageType, setDefaultPackageType] = useState(1)
-  const [defaultInsure, setDefaultInsure] = useState(false)
+  const [defaults, setDefaults] = useState(BUILT_IN_DEFAULTS)
   // The label size and auto-print also hold for an own label, which has no
   // connection of its own to set them on.
   const connectionId = carrierConnection?.id
@@ -69,15 +97,12 @@ export function useLabelConnection(token: string, order?: LabelOrder | null) {
     shippingApi.getShippingSettings(token, connectionId)
       .then(result => {
         if (cancelled) return
-        setAutoPrintEnabled(result.settings?.auto_print_enabled ?? false)
         setLabelSize(result.settings?.default_label_size ?? 'A4')
-        setDefaultCarrier(result.settings?.default_carrier ?? 1)
-        setDefaultPackageType(result.settings?.default_package_type ?? 1)
-        setDefaultInsure(result.settings?.insure_by_default ?? false)
+        setDefaults(labelDefaults(result))
       })
       // No settings saved yet is normal -- the label still works on the
       // built-in defaults.
-      .catch(() => { if (!cancelled) setAutoPrintEnabled(false) })
+      .catch(() => { if (!cancelled) setDefaults(BUILT_IN_DEFAULTS) })
     return () => { cancelled = true }
   }, [token, connectionId])
 
@@ -86,21 +111,34 @@ export function useLabelConnection(token: string, order?: LabelOrder | null) {
   // carrier ignores a pick left over from another connection).
   // The mapping's carrier leads while the label goes through the mapped
   // provider.
-  const startCarrier = (suggested && connection?.id === suggested.id && routing.suggestion?.carrier_id) || defaultCarrier
+  const startCarrier = (suggested && connection?.id === suggested.id && routing.suggestion?.carrier_id) || defaults.carrier
   function carrierFor(chosen: number | null | undefined): number {
-    return capabilities.hasCarrierChoice ? chosen ?? startCarrier : defaultCarrier
+    return capabilities.hasCarrierChoice ? chosen ?? startCarrier : defaults.carrier
+  }
+
+  // Insurance for this label: staff's switch, else the setting for the
+  // carrier it goes with, else the connection's. The backend resolves an
+  // untouched switch (insureChoice null, what the label sends) the same way.
+  function insuranceFor(carrier: number | null | undefined, packageType: number): LabelInsurance {
+    const possible = packageType !== MAILBOX_PACKAGE_TYPE
+    const byDefault = defaults.insureByCarrier.get(carrierFor(carrier)) ?? defaults.insure
+    return { possible, insured: possible && (insureChoice ?? byDefault) }
+  }
+
+  // Another provider has its own insurance setting; the label starts on it.
+  function selectConnection(id: string) {
+    setChosenId(id)
+    setInsureChoice(null)
   }
 
   return {
-    connections, connection, capabilities, ready, selectConnection: setChosenId,
+    connections, connection, capabilities, ready, selectConnection,
     ownDelivery, offersOwnDelivery, viaOwnDelivery, canCreateLabel: viaOwnDelivery || Boolean(connection),
-    labelSize, setLabelSize, autoPrintEnabled, defaultCarrier: startCarrier, defaultPackageType, carrierFor,
+    labelSize, setLabelSize, autoPrintEnabled: defaults.autoPrint, defaultCarrier: startCarrier, defaultPackageType: defaults.packageType, carrierFor,
     // 'unmapped': the Shipping module is on but the order's method has no
     // mapping -- the flow says so and uses the default connection.
     routing: routing.state, shippingMethod: order?.shipping_method,
-    // Insurance for this label: staff's switch, else the connection's
-    // setting. insureChoice (null = untouched) is what the label sends.
-    insure: insureChoice ?? defaultInsure, insureChoice, setInsure: setInsureChoice,
+    insuranceFor, insureChoice, setInsure: setInsureChoice,
   }
 }
 

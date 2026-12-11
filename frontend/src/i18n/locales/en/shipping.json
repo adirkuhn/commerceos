@@ -167,6 +167,8 @@
     "tabShipments": "Shipments"
   },
   "preview": {
+    "insured": "Insured",
+    "notInsured": "Not insured",
     "back": "Back to edit",
     "carrierFallback": "Carrier {{id}}",
     "createFailed": "Failed to create shipping label",
@@ -337,6 +339,7 @@
     "unmapped": "Shipping method {{method}} has no carrier or provider mapped yet, so this label uses the default provider.",
     "noMethod": "This order has no shipping method, so this label uses the default provider.",
     "mapLink": "Map it in Shipping",
+    "mailboxNotInsured": "A mailbox package can’t be insured.",
     "insure": "Insure this parcel"
   },
   "ownDeliveryCarrier": "Own delivery"

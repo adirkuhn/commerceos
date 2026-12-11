@@ -215,29 +215,10 @@ func (uc *CreateShipmentUseCase) Execute(ctx context.Context, in CreateShipmentI
 		}
 	}
 
-	resolved := shippingDomain.ResolveOptions(settings, override, in.Carrier)
-	if in.PackageType != nil {
-		resolved.PackageType = *in.PackageType
-	}
-	if in.SignatureRequired != nil {
-		resolved.SignatureRequired = *in.SignatureRequired
-	}
-	if in.OnlyRecipient != nil {
-		resolved.OnlyRecipient = *in.OnlyRecipient
-	}
-	if in.LabelFormat != "" {
-		resolved.LabelFormat = in.LabelFormat
-	}
-	if in.Insure != nil {
-		resolved.Insure = *in.Insure
-	}
-	// Re-run the options gate: ResolveOptions already ran it, but only
-	// against the connection/carrier-layered PackageType -- these
-	// per-shipment overrides are layered on afterward, so a request that
-	// picks a non-Package type per-shipment on top of a connection default
-	// with signature/insurance on would otherwise bypass the gate entirely
-	// (see GateOptionsForPackageType's doc comment).
-	resolved = shippingDomain.GateOptionsForPackageType(resolved)
+	resolved := shippingDomain.ResolveOptions(settings, override, in.Carrier, shippingDomain.LabelOptions{
+		PackageType: in.PackageType, LabelFormat: in.LabelFormat,
+		SignatureRequired: in.SignatureRequired, OnlyRecipient: in.OnlyRecipient, Insure: in.Insure,
+	})
 
 	// The insured amount is always this specific order's own value, never a
 	// caller-supplied or pre-configured figure -- looked up only when

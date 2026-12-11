@@ -105,14 +105,50 @@ describe('useLabelConnection', () => {
     expect(result.current.routing).toBe('unmapped')
   })
 
-  it('insures by the connection\'s setting until staff switch it', async () => {
-    vi.mocked(shippingApi.getShippingSettings).mockResolvedValue(settings({ insure_by_default: true }))
-    const { result } = await setup()
-    await waitFor(() => expect(result.current.insure).toBe(true))
-    expect(result.current.insureChoice).toBeNull()
-    act(() => result.current.setInsure(false))
-    expect(result.current.insure).toBe(false)
-    expect(result.current.insureChoice).toBe(false)
+  describe('insurance', () => {
+    const insured = (insure: boolean, overrides: { carrier: number; insure_by_default: boolean | null }[] = []) =>
+      ({ settings: { insure_by_default: insure, default_carrier: 1 }, carrier_overrides: overrides }) as unknown as Settings
+
+    it('starts on the connection\'s setting; the switch counts for this label', async () => {
+      vi.mocked(shippingApi.getShippingSettings).mockResolvedValue(insured(true))
+      const { result } = await setup()
+      await waitFor(() => expect(result.current.insuranceFor(1, 1)).toEqual({ insured: true, possible: true }))
+      expect(result.current.insureChoice).toBeNull()
+      act(() => result.current.setInsure(false))
+      expect(result.current.insuranceFor(1, 1).insured).toBe(false)
+      expect(result.current.insureChoice).toBe(false)
+    })
+
+    it('a carrier\'s own setting wins over the connection\'s', async () => {
+      vi.mocked(shippingApi.getShippingSettings).mockResolvedValue(insured(false, [{ carrier: 4, insure_by_default: true }, { carrier: 9, insure_by_default: null }]))
+      const { result } = await setup()
+      act(() => result.current.selectConnection('mp'))
+      await waitFor(() => expect(result.current.insuranceFor(4, 1).insured).toBe(true))
+      expect(result.current.insuranceFor(1, 1).insured).toBe(false)
+      expect(result.current.insuranceFor(9, 1).insured).toBe(false)
+    })
+
+    it('a mailbox package is never insured', async () => {
+      vi.mocked(shippingApi.getShippingSettings).mockResolvedValue(insured(true))
+      const { result } = await setup()
+      await waitFor(() => expect(result.current.insuranceFor(1, 1).insured).toBe(true))
+      expect(result.current.insuranceFor(1, 2)).toEqual({ insured: false, possible: false })
+    })
+
+    it('another provider starts on its own setting again, also when that one has none', async () => {
+      vi.mocked(shippingApi.getShippingSettings).mockImplementation(async (_token, id) => {
+        if (id === 'mp') throw new Error('none saved')
+        return insured(true)
+      })
+      const { result } = await setup()
+      await waitFor(() => expect(result.current.insuranceFor(1, 1).insured).toBe(true))
+      act(() => result.current.setInsure(true))
+      act(() => result.current.selectConnection('mp'))
+      await waitFor(() => expect(shippingApi.getShippingSettings).toHaveBeenLastCalledWith('t', 'mp'))
+      await act(async () => {})
+      expect(result.current.insureChoice).toBeNull()
+      expect(result.current.insuranceFor(1, 1).insured).toBe(false)
+    })
   })
 
   describe('own delivery', () => {

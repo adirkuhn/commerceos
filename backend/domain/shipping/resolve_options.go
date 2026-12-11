@@ -16,14 +16,27 @@ type ResolvedOptions struct {
 	Insure bool
 }
 
-// ResolveOptions layers, in priority order: a ShippingCarrierOverride field
-// (if non-nil), then the connection's ShippingConnectionSettings (if a
-// settings row exists), then this package's own hardcoded default -- pure
-// function, no I/O, so CreateShipmentUseCase can unit test the layering
-// without a real repository. settings/override may both be nil (a
-// connection with no configuration at all yet, and/or no override for this
-// specific carrier).
-func ResolveOptions(settings *ShippingConnectionSettings, override *ShippingCarrierOverride, carrier Carrier) ResolvedOptions {
+// LabelOptions are the choices made for one label; nil/empty keeps the
+// carrier's or connection's own default.
+type LabelOptions struct {
+	PackageType       *PackageType
+	LabelFormat       string
+	SignatureRequired *bool
+	OnlyRecipient     *bool
+	Insure            *bool
+}
+
+// ResolveOptions layers, in priority order: the choices for this one label,
+// then a ShippingCarrierOverride field (if non-nil), then the connection's
+// ShippingConnectionSettings (if a settings row exists), then this
+// package's own hardcoded default -- pure function, no I/O, so
+// CreateShipmentUseCase can unit test the layering without a real
+// repository. settings/override may both be nil (a connection with no
+// configuration at all yet, and/or no override for this specific carrier).
+//
+// What insurance forces and what the package type forbids is worked out
+// last, on the final choices, so it follows a choice made for one label too.
+func ResolveOptions(settings *ShippingConnectionSettings, override *ShippingCarrierOverride, carrier Carrier, label LabelOptions) ResolvedOptions {
 	out := ResolvedOptions{
 		Carrier:     carrier,
 		PackageType: PackageTypePackage,
@@ -50,6 +63,21 @@ func ResolveOptions(settings *ShippingConnectionSettings, override *ShippingCarr
 			out.Insure = *override.InsureByDefault
 		}
 	}
+	if label.PackageType != nil {
+		out.PackageType = *label.PackageType
+	}
+	if label.LabelFormat != "" {
+		out.LabelFormat = label.LabelFormat
+	}
+	if label.SignatureRequired != nil {
+		out.SignatureRequired = *label.SignatureRequired
+	}
+	if label.OnlyRecipient != nil {
+		out.OnlyRecipient = *label.OnlyRecipient
+	}
+	if label.Insure != nil {
+		out.Insure = *label.Insure
+	}
 	// MyParcel requires only_recipient and signature whenever a shipment is
 	// insured (see MyParcel's shipment-options docs) -- enforced here, not
 	// left as tribal knowledge callers must remember.
@@ -57,10 +85,10 @@ func ResolveOptions(settings *ShippingConnectionSettings, override *ShippingCarr
 		out.SignatureRequired = true
 		out.OnlyRecipient = true
 	}
-	return GateOptionsForPackageType(out)
+	return gateOptionsForPackageType(out)
 }
 
-// GateOptionsForPackageType zeroes SignatureRequired/OnlyRecipient/Insure
+// gateOptionsForPackageType zeroes SignatureRequired/OnlyRecipient/Insure
 // for Mailbox package specifically -- confirmed by a real 422 (error 3705,
 // "Verzendingsopties kunnen niet worden gebruikt met Brievenbuspakje") that
 // it's an unregistered/administrative mail product on MyParcel's side and
@@ -70,15 +98,7 @@ func ResolveOptions(settings *ShippingConnectionSettings, override *ShippingCarr
 // carrier/product generalization was already wrong once for PostNL's
 // package_type support; MyParcel's real API is the authority for these,
 // surfaced as a normal 422 if it does reject them.
-//
-// Exported (not just inlined in ResolveOptions) because CreateShipmentUseCase
-// must re-run it after layering CreateShipmentInput's own per-shipment
-// PackageType/SignatureRequired/OnlyRecipient overrides on top of
-// ResolveOptions' result -- those are applied after ResolveOptions returns,
-// so a request that both raises the connection's own signature/insurance
-// default AND picks Mailbox package per-shipment would otherwise bypass the
-// gate ResolveOptions already ran.
-func GateOptionsForPackageType(out ResolvedOptions) ResolvedOptions {
+func gateOptionsForPackageType(out ResolvedOptions) ResolvedOptions {
 	if out.PackageType == PackageTypeMailboxPackage {
 		out.SignatureRequired = false
 		out.OnlyRecipient = false

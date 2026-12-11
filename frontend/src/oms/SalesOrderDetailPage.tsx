@@ -443,6 +443,7 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
           recipient={pendingRecipient}
           carrier={shipping.carrierFor(pendingCarrier)}
           packageType={pendingPackageType ?? shipping.defaultPackageType}
+          insured={shipping.insuranceFor(pendingCarrier, pendingPackageType ?? shipping.defaultPackageType).insured}
           providerName={shippingConnection ? providerLabel(shippingConnection.provider) : undefined}
           showCarrier={hasCarrierChoice}
           labelSize={labelSize}

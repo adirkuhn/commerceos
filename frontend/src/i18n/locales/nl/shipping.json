@@ -167,6 +167,8 @@
     "tabShipments": "Zendingen"
   },
   "preview": {
+    "insured": "Verzekerd",
+    "notInsured": "Niet verzekerd",
     "back": "Terug naar bewerken",
     "carrierFallback": "Vervoerder {{id}}",
     "createFailed": "Verzendlabel kon niet worden aangemaakt",
@@ -337,6 +339,7 @@
     "unmapped": "Verzendmethode {{method}} heeft nog geen vervoerder of provider gekoppeld; dit label gaat via de standaardprovider.",
     "noMethod": "Deze bestelling heeft geen verzendmethode; dit label gaat via de standaardprovider.",
     "mapLink": "Koppel hem bij Verzending",
+    "mailboxNotInsured": "Een brievenbuspakje kan niet worden verzekerd.",
     "insure": "Dit pakket verzekeren"
   },
   "ownDeliveryCarrier": "Eigen bezorging"

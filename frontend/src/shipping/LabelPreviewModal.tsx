@@ -32,13 +32,15 @@ interface LabelPreviewModalProps {
   // False for a provider that is its own carrier -- the carrier chip would
   // just repeat the provider. Defaults to true.
   showCarrier?: boolean
+  // Whether the parcel will be insured.
+  insured?: boolean
 }
 
 // Second step of the "Create label" flow, after AddressConfirmModal --
 // shows exactly what will be sent to MyParcel, laid out like the physical
 // label itself (not just a form echo), plus the label-size choice, before
 // staff commit to actually creating the shipment.
-export function LabelPreviewModal({ recipient, carrier, packageType, labelSize, onLabelSizeChange, onBack, onPrint, onClose, providerName, showCarrier = true }: LabelPreviewModalProps) {
+export function LabelPreviewModal({ recipient, carrier, packageType, labelSize, onLabelSizeChange, onBack, onPrint, onClose, providerName, showCarrier = true, insured }: LabelPreviewModalProps) {
   const [printing, setPrinting] = useState(false)
   const { t } = useTranslation(['shipping', 'common'])
   const [error, setError] = useState('')
@@ -82,7 +84,7 @@ export function LabelPreviewModal({ recipient, carrier, packageType, labelSize, 
             {[recipient.postal_code, recipient.city].filter(Boolean).join(' ') || '—'}
           </p>
           <p className="text-sm font-medium">{recipient.cc}</p>
-          <div className="flex items-center gap-2 mt-3 pt-3 border-t border-dashed border-gray-200">
+          <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-dashed border-gray-200">
             {providerName && (
               <span className="text-2xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 font-medium">{providerName}</span>
             )}
@@ -91,6 +93,9 @@ export function LabelPreviewModal({ recipient, carrier, packageType, labelSize, 
             )}
             {packageTypeLabel && (
               <span className="text-2xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 font-medium">{packageTypeLabel}</span>
+            )}
+            {insured !== undefined && (
+              <span className="text-2xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 font-medium">{insured ? t('preview.insured') : t('preview.notInsured')}</span>
             )}
             <span className="text-2xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 font-medium">{labelSize}</span>
           </div>

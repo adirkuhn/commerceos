@@ -20,9 +20,12 @@ export const CARRIERS = [
 // id 3 ("letter") is deprecated/unused by MyParcel -- intentionally
 // skipped here, same as backend domain/shipping.PackageType.
 // Labels are getters so they're read in the current admin language.
+// Can't carry insurance or a signature (backend gateOptionsForPackageType).
+export const MAILBOX_PACKAGE_TYPE = 2
+
 export const PACKAGE_TYPES: readonly { readonly id: number; readonly label: string }[] = [
   { id: 1, get label() { return i18next.t('shipping:packageType.package') } },
-  { id: 2, get label() { return i18next.t('shipping:packageType.mailbox') } },
+  { id: MAILBOX_PACKAGE_TYPE, get label() { return i18next.t('shipping:packageType.mailbox') } },
   { id: 4, get label() { return i18next.t('shipping:packageType.digitalStamp') } },
   { id: 5, get label() { return i18next.t('shipping:packageType.pallet') } },
   { id: 6, get label() { return i18next.t('shipping:packageType.small') } },

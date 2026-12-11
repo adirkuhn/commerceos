@@ -42,6 +42,7 @@ export function ShippingLabelFlow({ token, activeOrder, label }: ShippingLabelFl
           recipient={pendingRecipient}
           carrier={shipping.carrierFor(pendingCarrier)}
           packageType={pendingPackageType ?? shipping.defaultPackageType}
+          insured={shipping.insuranceFor(pendingCarrier, pendingPackageType ?? shipping.defaultPackageType).insured}
           providerName={shipping.connection ? providerLabel(shipping.connection.provider) : undefined}
           showCarrier={hasCarrierChoice}
           labelSize={label.labelSize}
