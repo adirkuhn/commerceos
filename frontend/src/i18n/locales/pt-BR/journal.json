@@ -253,7 +253,6 @@
     "payable": "A pagar",
     "correction": "Correção",
     "correctionPending": "Alterado após o envio",
-    "suppletieNeeded": "Declaração complementar necessária",
     "back": "Declarações de IVA",
     "returnTitle": "Declaração de IVA {{period}}",
     "filedOn": "Enviada em {{date}}",
