@@ -51,6 +51,10 @@ export interface VatReturnSummary {
   // Filed outside CommerceOS before the shop moved here (status filed):
   // the boxes are the journal's when it was marked, not what was paid.
   filed_elsewhere: boolean
+  // Filed, and later changes touched the period: a correction is pending.
+  changed_since_filed: boolean
+  // The pending correction itself: only on a single return (getVatReturn),
+  // never in the list.
   correction?: VatPendingCorrection
 }
 

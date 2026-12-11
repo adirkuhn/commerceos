@@ -62,8 +62,14 @@ type store struct {
 	corrections map[string][]string
 	icp         []vatreturn.ICPRow
 
+	// changed are the filed periods ChangedSinceFiled reports, by id.
+	changed map[string]bool
+
+	rowsCalls          int
 	rowsPerPeriodCalls int
 	fileAllCalls       int
+	correctionCalls    int
+	changedCalls       int
 
 	registered bool
 	sales      map[int]int64
@@ -73,13 +79,28 @@ type store struct {
 
 func (s *store) Periods(context.Context) ([]vatreturn.Period, error) { return s.periods, nil }
 func (s *store) Rows(_ context.Context, from, _ time.Time) ([]vatreturn.Row, error) {
+	s.rowsCalls++
 	return s.rows[from], nil
 }
 func (s *store) CorrectionRows(_ context.Context, p vatreturn.Period) ([]vatreturn.Row, []string, error) {
+	s.correctionCalls++
 	if p.Filed == nil {
 		return nil, nil, nil
 	}
 	return s.corrRows, s.corrIDs, nil
+}
+func (s *store) ChangedSinceFiled(_ context.Context, ps []vatreturn.Period) (map[string]bool, error) {
+	s.changedCalls++
+	out := map[string]bool{}
+	for _, p := range ps {
+		if p.Filed == nil {
+			panic("ChangedSinceFiled of a period not filed: " + p.ID)
+		}
+		if s.changed[p.ID] {
+			out[p.ID] = true
+		}
+	}
+	return out, nil
 }
 func (s *store) Lines(context.Context, vatreturn.Period, bool, vatreturn.Box) ([]vatreturn.Line, error) {
 	return []vatreturn.Line{{EntryID: "e1"}}, nil
@@ -202,6 +223,52 @@ func TestReturns_newest_first_with_status(t *testing.T) {
 	assert.Equal(t, int64(210-43), list[1].Boxes.Payable(), "5b rounds up")
 }
 
+// The list reads the filed boxes as kept and asks once which filed
+// periods changed since; the open periods' boxes come in one read. No
+// correction is worked out: that is for the period's page.
+func TestReturns_list_reads_no_corrections(t *testing.T) {
+	svc, st, _, _ := setUp(t, "2026-07-10")
+	filed := vatreturn.Whole{vatreturn.Box1a: {Turnover: 900, VAT: 189}}
+	st.periods[0].Filed = &vatreturn.Filing{Boxes: filed}
+	st.periods = append([]vatreturn.Period{{ID: "q4", Start: d("2025-10-01"), End: d("2025-12-31"), Filed: &vatreturn.Filing{Boxes: vatreturn.Whole{}}}},
+		st.periods...)
+	st.changed = map[string]bool{"q1": true}
+	st.corrIDs = []string{"e7"}
+
+	list, err := svc.Returns(ctx())
+	require.NoError(t, err)
+	require.Len(t, list, 3)
+	assert.Equal(t, 0, st.correctionCalls, "no correction worked out for the list")
+	assert.Equal(t, 0, st.rowsCalls, "no read per period")
+	assert.Equal(t, 1, st.changedCalls, "one question for every filed period")
+	assert.Equal(t, 1, st.rowsPerPeriodCalls, "the open periods' boxes in one read")
+	q2, q1, q4 := list[0], list[1], list[2]
+	assert.Equal(t, app.Due, q2.Status)
+	assert.False(t, q2.Changed)
+	assert.Equal(t, filed, q1.Boxes, "as filed")
+	assert.True(t, q1.Changed)
+	assert.Nil(t, q1.Correction)
+	assert.False(t, q4.Changed)
+}
+
+// A period's page works out its correction, and only its.
+func TestReturn_works_out_the_correction(t *testing.T) {
+	svc, st, _, _ := setUp(t, "2026-07-10")
+	st.periods[0].Filed = &vatreturn.Filing{Boxes: vatreturn.Whole{}}
+	st.corrIDs = []string{"e7"}
+	r, err := svc.Return(ctx(), "q1")
+	require.NoError(t, err)
+	assert.Equal(t, 1, st.correctionCalls)
+	require.NotNil(t, r.Correction)
+	assert.True(t, r.Changed)
+
+	st.corrIDs = nil
+	r, err = svc.Return(ctx(), "q1")
+	require.NoError(t, err)
+	assert.Nil(t, r.Correction)
+	assert.False(t, r.Changed)
+}
+
 func TestFile_keeps_the_boxes_locks_and_records(t *testing.T) {
 	svc, st, _, out := setUp(t, "2026-05-10")
 	_, err := svc.File(ctx(), "q2")
@@ -227,8 +294,9 @@ func TestFileElsewhere_marks_every_earlier_period_in_one_pass(t *testing.T) {
 
 	list, err := svc.FileElsewhere(ctx(), "q1")
 	require.NoError(t, err)
-	assert.Equal(t, 1, st.rowsPerPeriodCalls, "the boxes of every period in one read")
+	assert.Equal(t, 2, st.rowsPerPeriodCalls, "the boxes of every period marked in one read, and of the list's open ones in another")
 	assert.Equal(t, 1, st.fileAllCalls, "every period marked in one write")
+	assert.Equal(t, 0, st.correctionCalls, "no correction worked out while marking")
 	for _, id := range []string{"q4", "q1"} {
 		p, _ := find(st.periods, id)
 		require.NotNil(t, p.Filed, id)
@@ -257,6 +325,29 @@ func TestFileElsewhere_marks_every_earlier_period_in_one_pass(t *testing.T) {
 	assert.ErrorIs(t, err, vatreturn.ErrAlreadyFiled)
 	_, err = svc.FileElsewhere(ctx(), "q3")
 	assert.ErrorIs(t, err, vatreturn.ErrPeriodNotOver)
+}
+
+// Marking four years of returns at once reads and writes a fixed number
+// of times and works out no correction inside the write.
+func TestFileElsewhere_sixteen_periods_work_out_no_corrections(t *testing.T) {
+	svc, st, _, out := setUp(t, "2026-12-11")
+	st.periods = nil
+	for s := d("2022-10-01"); !s.After(d("2026-10-01")); s = s.AddDate(0, 3, 0) {
+		st.periods = append(st.periods, vatreturn.Period{ID: s.Format(time.DateOnly), Start: s, End: s.AddDate(0, 3, -1)})
+	}
+	st.corrIDs = []string{"e7"}
+	list, err := svc.FileElsewhere(ctx(), "2026-07-01")
+	require.NoError(t, err)
+	require.Len(t, list, 17)
+	assert.Len(t, out.Events, 16)
+	assert.Equal(t, 0, st.correctionCalls)
+	assert.Equal(t, 0, st.rowsCalls)
+	assert.Equal(t, 1, st.changedCalls)
+	assert.Equal(t, 1, st.fileAllCalls)
+	assert.Equal(t, app.Open, list[0].Status)
+	for _, s := range list[1:] {
+		assert.Equal(t, app.Filed, s.Status)
+	}
 }
 
 func TestFileElsewhere_owner_only(t *testing.T) {

@@ -19,7 +19,11 @@ paths:
     get:
       operationId: listVatReturns
       summary: The VAT returns, newest period first
-      description: VAT periods are laid out as needed; empty before the chart of accounts is set up.
+      description: >
+        VAT periods are laid out as needed; empty before the chart of
+        accounts is set up. A filed period shows its boxes as filed and
+        whether it changed since (changed_since_filed), not its pending
+        correction: that is on the period's own return.
       responses:
         default: { $ref: '#/components/responses/Error' }
         '200':
@@ -40,7 +44,7 @@ paths:
         changes show as corrections. Owner only (403
         VAT_RETURN_OWNER_ONLY). The period must have ended and not be filed
         (409 VAT_PERIOD_NOT_OVER, VAT_RETURN_ALREADY_FILED). Returns the
-        list of returns.
+        list of returns, as listVatReturns.
       requestBody:
         required: true
         content:
@@ -343,7 +347,7 @@ components:
 
     VatReturnSummary:
       type: object
-      required: [period, status, boxes, filed_elsewhere]
+      required: [period, status, boxes, filed_elsewhere, changed_since_filed]
       properties:
         period: { $ref: '#/components/schemas/VatPeriodRef' }
         status: { $ref: '#/components/schemas/VatReturnStatus' }
@@ -356,7 +360,18 @@ components:
             The return was filed outside CommerceOS, before the shop moved
             here (status filed); its boxes are the journal's amounts when
             it was marked, not what was paid.
-        correction: { $ref: '#/components/schemas/VatPendingCorrection' }
+        changed_since_filed:
+          type: boolean
+          description: >
+            Status filed, and later changes touched the period: a
+            correction is pending. Its boxes are worked out only on the
+            period's own return (GET /vat-returns/{periodId}, correction).
+        correction:
+          allOf:
+            - $ref: '#/components/schemas/VatPendingCorrection'
+          description: >
+            The pending correction of a filed period; only on a single
+            return, never in the list (see changed_since_filed).
 
     FileVatReturnsElsewhereRequest:
       type: object

@@ -28,7 +28,7 @@ function boxes(payable = 167): VatBoxes {
 const period = { id: ID, start_date: '2026-01-01', end_date: '2026-03-31' }
 
 function summary(over: Partial<VatReturnSummary> = {}): VatReturnSummary {
-  return { period, status: 'due', boxes: boxes(), filed_elsewhere: false, ...over }
+  return { period, status: 'due', boxes: boxes(), filed_elsewhere: false, changed_since_filed: false, ...over }
 }
 
 function ret(over: Partial<VatReturn> = {}): VatReturn {
@@ -55,7 +55,9 @@ const navigate = vi.fn()
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(api.listVatReturns).mockResolvedValue([summary({ correction: { boxes: boxes(2100), entries: 2, needs_suppletie: true } })])
+  vi.mocked(api.listVatReturns).mockResolvedValue([summary(),
+    summary({ period: { id: '44444444-4444-4444-8444-444444444444', start_date: '2025-10-01', end_date: '2025-12-31' }, status: 'filed',
+      filed_at: '2026-01-20T10:00:00Z', changed_since_filed: true })])
   vi.mocked(api.getVatReturn).mockResolvedValue(ret())
   vi.mocked(api.getIcp).mockResolvedValue(icp)
   vi.mocked(api.getOss).mockResolvedValue(oss())
@@ -135,10 +137,12 @@ describe('VAT returns filed before CommerceOS', () => {
 })
 
 describe('VatView', () => {
-  it('lists the returns with their status and a suppletie warning', async () => {
+  it('lists the returns with their status and flags a filed one changed since', async () => {
     show('')
     expect(await screen.findByText('To file')).toBeInTheDocument()
-    expect(screen.getByText('Supplementary return needed')).toBeInTheDocument()
+    const rows = screen.getAllByRole('row')
+    expect(within(rows[2]).getByText('Changed since filing')).toBeInTheDocument()
+    expect(within(rows[1]).queryByText('Changed since filing')).not.toBeInTheDocument()
     await userEvent.click(screen.getAllByRole('row')[1])
     expect(navigate).toHaveBeenCalledWith(`/bookkeeping/vat/${ID}`)
   })

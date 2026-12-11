@@ -137,7 +137,8 @@ func strRef(s string) *string {
 }
 
 func toSummary(s appvat.Summary) genvat.VatReturnSummary {
-	out := genvat.VatReturnSummary{Period: ref(s.Period), Status: genvat.VatReturnStatus(s.Status), Boxes: toBoxes(s.Boxes)}
+	out := genvat.VatReturnSummary{Period: ref(s.Period), Status: genvat.VatReturnStatus(s.Status), Boxes: toBoxes(s.Boxes),
+		ChangedSinceFiled: s.Changed}
 	if f := s.Period.Filed; f != nil {
 		at := f.FiledAt
 		out.FiledAt, out.FiledBy, out.FiledElsewhere = &at, strRef(f.FiledBy), f.Elsewhere
@@ -151,7 +152,7 @@ func toSummary(s appvat.Summary) genvat.VatReturnSummary {
 func toDetail(d appvat.Detail) genvat.VatReturn {
 	s := toSummary(d.Summary)
 	out := genvat.VatReturn{Period: s.Period, Status: s.Status, Boxes: s.Boxes, FiledAt: s.FiledAt, FiledBy: s.FiledBy,
-		FiledElsewhere: s.FiledElsewhere, Correction: s.Correction,
+		FiledElsewhere: s.FiledElsewhere, ChangedSinceFiled: s.ChangedSinceFiled, Correction: s.Correction,
 		Now: toBoxes(d.Now), CanFile: d.CanFile == nil, Corrections: []genvat.VatFiledCorrection{}}
 	var coded *errs.Coded
 	if errors.As(d.CanFile, &coded) {

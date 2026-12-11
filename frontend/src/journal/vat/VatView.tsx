@@ -114,9 +114,9 @@ function ReturnsList({ token, isOwner, onOpen }: { token: string; isOwner: boole
                       : <Euros n={r.boxes.payable} />}
                   </td>
                   <td className="px-3 py-2">
-                    {r.correction && (
-                      <span className={clsx('inline-flex items-center gap-1 text-2xs', r.correction.needs_suppletie ? 'text-warning' : 'text-ink-4')}>
-                        <AlertTriangle size={11} /> {r.correction.needs_suppletie ? t('vat.suppletieNeeded') : t('vat.correctionPending')}
+                    {r.changed_since_filed && (
+                      <span className="inline-flex items-center gap-1 text-2xs text-ink-4">
+                        <AlertTriangle size={11} /> {t('vat.correctionPending')}
                       </span>
                     )}
                   </td>

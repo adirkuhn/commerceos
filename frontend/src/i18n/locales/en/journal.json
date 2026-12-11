@@ -253,7 +253,6 @@
     "payable": "To pay",
     "correction": "Correction",
     "correctionPending": "Changed since filing",
-    "suppletieNeeded": "Supplementary return needed",
     "back": "VAT returns",
     "returnTitle": "VAT return {{period}}",
     "filedOn": "Filed on {{date}}",

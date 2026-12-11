@@ -50,6 +50,7 @@ func detail(filed bool) appvat.Detail {
 		d.Status = appvat.Filed
 		d.CanFile = vatreturn.ErrAlreadyFiled
 		d.Correction = &appvat.Correction{Boxes: vatreturn.Whole{vatreturn.Box1a: {Turnover: 5000, VAT: 1050}}, Entries: 2, NeedsSuppletie: true}
+		d.Changed = true
 		d.Period.Corrects = []vatreturn.Filing{{ID: "c1", FiledAt: day("2026-05-02"), Boxes: boxes}}
 	}
 	return d
@@ -66,12 +67,20 @@ type fake struct {
 	elsewhere string
 }
 
+// summary is a filed period as the list has it: changed, its correction
+// left to the period's page.
+func summary() appvat.Summary {
+	s := detail(true).Summary
+	s.Correction = nil
+	return s
+}
+
 func (f *fake) Returns(context.Context) ([]appvat.Summary, error) {
-	return []appvat.Summary{detail(true).Summary}, f.err
+	return []appvat.Summary{summary()}, f.err
 }
 func (f *fake) FileElsewhere(_ context.Context, through string) ([]appvat.Summary, error) {
 	f.elsewhere = through
-	s := detail(true).Summary
+	s := summary()
 	s.Period.Filed.Elsewhere = true
 	return []appvat.Summary{s}, f.err
 }
@@ -185,12 +194,23 @@ func TestListAndGet(t *testing.T) {
 	f := &fake{}
 	w := do(t, f, http.MethodGet, "/api/v1/vat-returns", nil, middleware.RoleCustomerUser)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.Contains(t, w.Body.String(), `"needs_suppletie":true`)
+	assert.Contains(t, w.Body.String(), `"changed_since_filed":true`)
+	assert.NotContains(t, w.Body.String(), `"correction"`, "the list leaves the correction to the period's page")
 	assert.Contains(t, w.Body.String(), `"payable":167`)
 
 	w = do(t, f, http.MethodGet, "/api/v1/vat-returns/"+q1, nil, middleware.RoleCustomerUser)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.Contains(t, w.Body.String(), `"can_file":true`)
+	assert.Contains(t, w.Body.String(), `"changed_since_filed":false`)
+}
+
+// A filed period's page carries its pending correction and the flag.
+func TestFiledReturn_has_its_correction(t *testing.T) {
+	f := &fake{}
+	w := do(t, f, http.MethodPost, "/api/v1/vat-returns/"+q1+"/file", nil, middleware.RoleCustomerOwner)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"changed_since_filed":true`)
+	assert.Contains(t, w.Body.String(), `"needs_suppletie":true`)
 }
 
 func TestFile_owner_and_admin_only(t *testing.T) {

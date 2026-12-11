@@ -446,6 +446,10 @@ type Store interface {
 	// CorrectionRows sums the VAT lines of the open entries that change
 	// filed period p and no correction took yet; ids are those entries.
 	CorrectionRows(ctx context.Context, p Period) (rows []Row, ids []string, err error)
+	// ChangedSinceFiled tells, of filed periods ps, which have open
+	// entries that change them (as CorrectionRows has them): true by
+	// period id. One read, however many periods.
+	ChangedSinceFiled(ctx context.Context, ps []Period) (map[string]bool, error)
 	// Lines lists the lines counted in box b from through to (or, with
 	// correction set, of the correction entries of p).
 	Lines(ctx context.Context, p Period, correction bool, b Box) ([]Line, error)
