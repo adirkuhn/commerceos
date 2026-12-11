@@ -55,6 +55,16 @@ test('an own-delivery order moves from the regular queue to the frozen one', asy
     await expect(page.getByText(`#${number}`)).toBeVisible()
     await page.goto('/picking?queue=frozen')
     await expect(page.getByText(`#${number}`)).toBeVisible()
+
+    // Opening the order to pack it stays on the Frozen tab and its day.
+    await page.goto('/packing?queue=frozen&date=none')
+    await page.getByText(`#${number}`).click()
+    await expect(page).toHaveURL(/\/packing\/[^?]+\?queue=frozen&date=none$/)
+    await expect(queue.getByRole('tab', { name: 'Frozen' })).toHaveAttribute('aria-selected', 'true')
+
+    // Packed closes the order and shows its own list.
+    await queue.getByRole('tab', { name: 'Packed' }).click()
+    await expect(page).toHaveURL(/\/packing\?queue=packed$/)
   } finally {
     await api(request, token, `/sales-orders/${order.sales_order.id}`, { method: 'DELETE' }).catch(() => undefined)
     await api(request, token, `/shipping/method-mappings/${mapping.id}`, { method: 'DELETE' }).catch(() => undefined)

@@ -6,6 +6,26 @@ import type { LocalDelivery } from '../../deliveries/types'
 // Deliveries module gets.
 export type QueueView = 'all' | 'regular' | 'frozen'
 
+// The URL params that hold a queue's tab and the Frozen tab's delivery day.
+export const QUEUE_PARAM = 'queue'
+export const DATE_PARAM = 'date'
+
+// The query string for another URL of the same queue (an order opened from
+// it, the list again): the tab and day of `search`, plus `extra`. Every
+// other param is dropped -- ?order= starts a session, ?view= and ?pick=
+// open something.
+export function queueViewSearch(search: string, extra: Record<string, string> = {}): string {
+  const from = new URLSearchParams(search)
+  const kept = new URLSearchParams()
+  for (const key of [QUEUE_PARAM, DATE_PARAM]) {
+    const value = from.get(key)
+    if (value) kept.set(key, value)
+  }
+  for (const [key, value] of Object.entries(extra)) kept.set(key, value)
+  const query = kept.toString()
+  return query ? `?${query}` : ''
+}
+
 interface Booked {
   sales_order: { local_delivery?: LocalDelivery | null }
 }

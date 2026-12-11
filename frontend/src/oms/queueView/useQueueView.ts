@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { useModules } from '../../modules/ModulesProvider'
 import { useQueryString } from '../../routing/useQueryState'
-import type { QueueView } from './queueView'
+import { DATE_PARAM, QUEUE_PARAM, type QueueView } from './queueView'
 
 // The tabs above a picking/packing queue: regular/frozen while the shop
 // has Deliveries (own delivery on appointments), else the whole queue
@@ -38,17 +38,17 @@ export function queueTabs(state: Pick<QueueViewState, 'split' | 'withPacked'>): 
 export function useQueueView({ withPacked = false }: { withPacked?: boolean } = {}): QueueViewState {
   const split = useModules().isOn('deliveries')
   const [, setSearchParams] = useSearchParams()
-  const [param] = useQueryString('queue')
-  const [dateParam, setDay] = useQueryString('date', { history: 'push' })
+  const [param] = useQueryString(QUEUE_PARAM)
+  const [dateParam, setDay] = useQueryString(DATE_PARAM, { history: 'push' })
   const fallback: QueueTab = split ? 'regular' : 'all'
   const tab: QueueTab = queueTabs({ split, withPacked }).includes(param as QueueTab) ? param as QueueTab : fallback
   const view: QueueView = tab === 'regular' || tab === 'frozen' ? tab : 'all'
   // One URL step: the day belongs to the Frozen tab, so switching drops it.
   const setTab = (t: QueueTab) => setSearchParams(prev => {
     const next = new URLSearchParams(prev)
-    if (t === fallback) next.delete('queue')
-    else next.set('queue', t)
-    next.delete('date')
+    if (t === fallback) next.delete(QUEUE_PARAM)
+    else next.set(QUEUE_PARAM, t)
+    next.delete(DATE_PARAM)
     return next
   })
   return { tab, view, split, withPacked, day: tab === 'frozen' ? dateParam : null, setTab, setDay }

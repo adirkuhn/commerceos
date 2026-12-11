@@ -1,4 +1,5 @@
 import { Package } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
 import { SessionErrorPanel } from '../oms/SessionErrorPanel'
@@ -7,14 +8,15 @@ import { PackedOrdersSection } from '../packing/packed/PackedOrdersSection'
 import { PickListPrintView } from '../packing/PickListPrintView'
 import { canTakeOverLocks } from '../packing/lockDisplay'
 import { usePackingQueue } from '../oms/hooks/usePackingQueue'
-import { useQueueView } from '../oms/queueView/useQueueView'
+import { useQueueView, type QueueTab } from '../oms/queueView/useQueueView'
+import { QUEUE_PARAM } from '../oms/queueView/queueView'
 import { useMemberNames } from '../team/hooks/useMemberNames'
 import { useQueryString } from '../routing/useQueryState'
 import * as packingApi from '../scanner/api'
 import { StockShortfallDialog } from '../scanner/StockShortfallDialog'
 import { LineChangePanel } from '../packing/LineChangePanel'
 import { AddItemPanel } from '../packing/AddItemPanel'
-import { usePackingSession } from '../packing/usePackingSession'
+import { PACKING_PATH, usePackingSession } from '../packing/usePackingSession'
 import { usePackActions } from '../packing/usePackActions'
 import { usePackingFinish } from '../packing/usePackingFinish'
 import { useShippingLabel } from '../packing/useShippingLabel'
@@ -36,6 +38,7 @@ import { ScanErrorDialog, ResetSessionDialog } from '../packing/PackingDialogs'
 // the shipping label flow into the queue + pack area + side panels.
 export default function Packing() {
   const { token, user } = useAuth()
+  const navigate = useNavigate()
   const { t } = useTranslation(['packing', 'common'])
   // ?pick=<id,id> shows the multi-order pick list. Opening pushes (Back
   // closes it, refresh keeps it); the Close button replaces, so closing
@@ -61,6 +64,11 @@ export default function Packing() {
     onCleared: () => { finish.clear(); actions.closeLine(); label.clear() },
   })
   const { activeOrder, session, error, readOnly } = pack
+  // The Packed tab is a list of its own: it closes the open order.
+  function setTab(tab: QueueTab) {
+    if (tab === 'packed' && pack.urlSessionId) navigate(`${PACKING_PATH}?${QUEUE_PARAM}=${tab}`)
+    else queueView.setTab(tab)
+  }
   const actions = usePackActions({ token, session, loadSession: pack.loadSession, setError: pack.setError })
   const finish = usePackingFinish({
     token, session, loadSession: pack.loadSession, setError: pack.setError,
@@ -102,7 +110,7 @@ export default function Packing() {
         entries={queue.entries} loading={queue.loading} error={queue.error}
         currentUserId={user?.user_id ?? ''} isAdmin={isAdmin} nameFor={nameFor}
         activeOrderId={activeOrder?.id ?? null} activeInProgress={session?.session.status === 'in_progress'}
-        onSelect={pack.selectOrder} onOpenPickList={ids => setPickParam(ids.join(','))} queueView={queueView}
+        onSelect={pack.selectOrder} onOpenPickList={ids => setPickParam(ids.join(','))} queueView={{ ...queueView, setTab }}
       />
 
       {/* Main pack area */}

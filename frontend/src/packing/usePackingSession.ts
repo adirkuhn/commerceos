@@ -2,6 +2,7 @@ import i18next from 'i18next'
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useRoutedSession } from '../oms/useRoutedSession'
+import { queueViewSearch } from '../oms/queueView/queueView'
 import { useSessionLock } from '../fulfillment/useSessionLock'
 import type { SalesOrder } from '../oms/types'
 import * as packingApi from '../scanner/api'
@@ -120,13 +121,14 @@ export function usePackingSession({ token, me, onSelect, onCleared }: PackingSes
   // the same order. Replaced (not pushed) by the session URL, so Back
   // doesn't re-trigger the start.
   const orderToStart = searchParams.get('order')
+  const listSearch = queueViewSearch(searchParams.toString())
   useEffect(() => {
     if (!orderToStart || !token) return
     let current = true
     setSessionLoading(true)
     packingApi.startOrResumePacking(token, orderToStart)
       .then(started => {
-        if (current) navigate(`${PACKING_PATH}/${encodeURIComponent(started.id)}`, { replace: true })
+        if (current) navigate(`${PACKING_PATH}/${encodeURIComponent(started.id)}${listSearch}`, { replace: true })
       })
       .catch(err => {
         if (!current) return
@@ -134,7 +136,7 @@ export function usePackingSession({ token, me, onSelect, onCleared }: PackingSes
         setSessionLoading(false)
       })
     return () => { current = false }
-  }, [orderToStart, token, navigate])
+  }, [orderToStart, token, navigate, listSearch])
 
   return {
     activeOrder, session, sessionLoading, error, setError, loadSession,
