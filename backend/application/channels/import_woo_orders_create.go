@@ -82,18 +82,11 @@ func (uc *ImportWooOrdersUseCase) createOne(ctx context.Context, in ImportWooOrd
 		if err != nil {
 			return err
 		}
-		for _, li := range wo.LineItems {
-			// A refund/adjustment on the Woo side can surface as a
-			// negative (or zero) quantity directly on an order's
-			// line_items -- the DB rejects that outright
-			// (sales_order_line_items_quantity_check), and there's no
-			// stock-moving meaning for it here. Skip it, same tolerance
-			// as an unlinked SKU below, rather than letting the INSERT
-			// fail and abort every other valid line on the same order.
-			if li.Quantity <= 0 {
-				skippedLines++
-				continue
-			}
+		// Woo's refund lines are left out: they move no stock here and the
+		// DB takes no negative quantity.
+		sold := soldWooLines(wo.LineItems)
+		skippedLines = len(wo.LineItems) - len(sold)
+		for _, li := range sold {
 			sku, err := resolveWooLineSKU(ctx, uc.skuRepo, li.SKU, li.Name)
 			if err != nil {
 				return err
@@ -169,7 +162,7 @@ func (uc *ImportWooOrdersUseCase) createOne(ctx context.Context, in ImportWooOrd
 	}
 	result.Created++
 	if skippedLines > 0 {
-		result.Errors = append(result.Errors, fmt.Sprintf("woo order %s: %d line item(s) skipped (non-positive quantity, likely a refund/adjustment)", externalOrderID, skippedLines))
+		result.Errors = append(result.Errors, fmt.Sprintf("woo order %s: %d line item(s) skipped (no quantity sold, likely a refund/adjustment)", externalOrderID, skippedLines))
 	}
 
 	if !stockReducing {

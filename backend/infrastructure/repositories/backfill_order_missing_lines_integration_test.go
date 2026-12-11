@@ -81,6 +81,12 @@ func TestBackfillOrderMissingLines_Integration(t *testing.T) {
 		// No goods at all, its shipping charged and lined at 0%.
 		"empty": {status: done, total: 2725, tax: 180, lines: []omsDomain.SalesOrderLineItem{{Kind: omsDomain.LineKindShipping, Name: "PostNL", Quantity: 1, TotalMinorUnits: 545}},
 			woo: integrationsDomain.WooOrder{Total: "27.25", LineItems: []integrationsDomain.WooOrderLineItem{wooWine}}},
+		// Its cheese has another SKU in Woo by now, and the meat was sold by
+		// weight.
+		"renumbered": {status: done, total: 2535, tax: 209, lines: []omsDomain.SalesOrderLineItem{{Name: "Cheese", SKUCode: "CH-1", Quantity: 1, TotalMinorUnits: 1000, TotalTaxMinorUnits: 90, VATCodeID: &low}},
+			woo: integrationsDomain.WooOrder{Total: "25.35", LineItems: []integrationsDomain.WooOrderLineItem{
+				{Name: "Cheese", SKU: "CH-2", Quantity: 1, Price: "10", Subtotal: "10.00", SubtotalTax: "0.90", Total: "10.00", TotalTax: "0.90"},
+				{Name: "Meat by the kilo", Quantity: 0, Price: "0", Subtotal: "13.26", SubtotalTax: "1.19", Total: "13.26", TotalTax: "1.19"}}}},
 		"fine": {status: done, total: 1090, tax: 90, lines: []omsDomain.SalesOrderLineItem{cheese}},
 		"open": {status: omsDomain.SalesOrderStatusProcessing, total: 3270, tax: 270, lines: []omsDomain.SalesOrderLineItem{cheese},
 			woo: integrationsDomain.WooOrder{Total: "32.70", LineItems: []integrationsDomain.WooOrderLineItem{wooCheese, wooWine}}},
@@ -136,8 +142,8 @@ func TestBackfillOrderMissingLines_Integration(t *testing.T) {
 		require.NoError(t, errs[i])
 		assert.Empty(t, results[i].Errors)
 	}
-	assert.Equal(t, 2, results[0].LinesCreated+results[1].LinesCreated, "never twice")
-	assert.Equal(t, 2, results[0].UnlinkedLines+results[1].UnlinkedLines)
+	assert.Equal(t, 3, results[0].LinesCreated+results[1].LinesCreated, "never twice")
+	assert.Equal(t, 3, results[0].UnlinkedLines+results[1].UnlinkedLines)
 	assert.NotContains(t, woo.fetched, "woo-fine")
 
 	again, err := uc.Execute(ctx, appchannels.BackfillOrderMissingLinesInput{})
@@ -187,6 +193,13 @@ func TestBackfillOrderMissingLines_Integration(t *testing.T) {
 	assert.Equal(t, low, *charges[0].VATCodeID)
 	assert.Equal(t, int64(2725), order.TotalMinorUnits)
 	assert.Equal(t, int64(180+45), order.TaxTotalMinorUnits)
+
+	goods, _, order = read("renumbered")
+	require.Len(t, goods, 2, "the cheese is not added again")
+	assert.Equal(t, int64(1), goods[1].Quantity)
+	assert.Equal(t, int64(1326), goods[1].PriceMinorUnits)
+	assert.Equal(t, int64(1445), goods[1].TotalInclTax())
+	assert.Equal(t, int64(2535), order.TotalMinorUnits)
 
 	goods, _, _ = read("open")
 	assert.Len(t, goods, 1)

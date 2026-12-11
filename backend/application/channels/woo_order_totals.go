@@ -20,10 +20,8 @@ func wooOrderTotals(wo integrationsDomain.WooOrder) (total, partsTotal int64) {
 			partsTotal += v
 		}
 	}
-	for _, li := range wo.LineItems {
-		if li.Quantity > 0 {
-			add(li.Total, li.TotalTax)
-		}
+	for _, li := range soldWooLines(wo.LineItems) {
+		add(li.Total, li.TotalTax)
 	}
 	add(wo.ShippingTotal, wo.ShippingTax)
 	for _, f := range wo.FeeLines {

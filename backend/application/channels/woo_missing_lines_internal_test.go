@@ -31,9 +31,17 @@ func TestMissingWooLines(t *testing.T) {
 		"a quantity changed is the same line": {[]goods{cheese}, []woo{{Name: "Cheese", SKU: "CH-1", Quantity: 2, Total: "20.00"}}, nil, false},
 		"the exact line is matched first": {[]goods{cheese}, []woo{{Name: "Cheese", SKU: "CH-1", Quantity: 2, Total: "20.00"}, wooCheese},
 			[]woo{{Name: "Cheese", SKU: "CH-1", Quantity: 2, Total: "20.00"}}, false},
-		"a line Woo does not have":    {[]goods{cheese, {Name: "Bread", Quantity: 1}}, []woo{wooCheese}, nil, true},
-		"a free line is ours":         {[]goods{cheese, {Name: "Note", Kind: omsDomain.LineKindFree, Quantity: 1}}, []woo{wooCheese}, nil, false},
-		"a refund line is no product": {[]goods{cheese}, []woo{wooCheese, {Name: "Wine", Quantity: -1, Total: "-14.99"}}, nil, false},
+		"a line Woo does not have":                       {[]goods{cheese, {Name: "Bread", Quantity: 1}}, []woo{wooCheese}, nil, true},
+		"a free line is ours":                            {[]goods{cheese, {Name: "Note", Kind: omsDomain.LineKindFree, Quantity: 1}}, []woo{wooCheese}, nil, false},
+		"an SKU changed in Woo is the same line by name": {[]goods{cheese}, []woo{{Name: "Cheese", SKU: "CH-2", Quantity: 1, Total: "10.00"}, wooWine}, []woo{wooWine}, false},
+		"the same SKU goes before the same name": {[]goods{cheese}, []woo{{Name: "Cheese", SKU: "CH-2", Quantity: 1, Total: "10.00"}, {Name: "Old cheese", SKU: "CH-1", Quantity: 3, Total: "30.00"}},
+			[]woo{{Name: "Cheese", SKU: "CH-2", Quantity: 1, Total: "10.00"}}, false},
+		"another SKU and another name is another item": {[]goods{cheese}, []woo{{Name: "Bread", SKU: "BR-1", Quantity: 1, Total: "10.00"}},
+			[]woo{{Name: "Bread", SKU: "BR-1", Quantity: 1, Total: "10.00"}}, true},
+		"sold by weight, without a quantity": {[]goods{cheese}, []woo{wooCheese, {Name: "Meat by the kilo", Total: "13.26", TotalTax: "1.19"}},
+			[]woo{{Name: "Meat by the kilo", Quantity: 1, Price: "13.26", Total: "13.26", TotalTax: "1.19"}}, false},
+		"nothing sold and nothing charged": {[]goods{cheese}, []woo{wooCheese, {Name: "Meat by the kilo", Total: "0.00"}}, nil, false},
+		"a refund line is no product":      {[]goods{cheese}, []woo{wooCheese, {Name: "Wine", Quantity: -1, Total: "-14.99"}}, nil, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			missing, extra := missingWooLines(tc.goods, tc.woo)
