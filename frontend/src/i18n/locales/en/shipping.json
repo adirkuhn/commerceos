@@ -263,9 +263,15 @@
       "carriers": "Carriers"
     },
     "methods": {
-      "text": "Pick the carrier for each shipping method and the providers that make its labels, in order. Packing suggests the first provider that is on.",
-      "add": "Add a mapping",
-      "empty": "No shipping method is mapped yet.",
+      "addTo": "Add a shipping method to {{provider}}",
+      "groupEmpty": "No shipping methods go through this provider yet.",
+      "insteadOf": "instead of",
+      "carrier": "Carrier:",
+      "otherwise": "otherwise",
+      "allOff": "Every provider is off",
+      "allOffText": "Packing falls back to the default provider for these. Turn a provider on or pick another one.",
+      "text": "Every shipping method, under the provider that makes its labels. If that one is off, packing uses the next provider of the method.",
+      "add": "Add",
       "unmapped_one": "{{count}} shipping method has no mapping yet",
       "unmapped_other": "{{count}} shipping methods have no mapping yet",
       "unmappedText": "Packing asks to map these and falls back to the default provider meanwhile.",
@@ -276,9 +282,6 @@
       "deleteFor": "Delete the mapping for {{method}}",
       "deleteConfirm": "Delete the mapping for {{method}}?",
       "deleteText": "Its orders fall back to the default provider.",
-      "colMethod": "Shipping method",
-      "colCarrier": "Carrier",
-      "colProviders": "Providers",
       "off": "off",
       "deleteFailed": "Couldn't delete the mapping."
     },

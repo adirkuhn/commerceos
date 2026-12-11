@@ -1,24 +1,26 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import clsx from 'clsx'
-import { AlertTriangle, ArrowRight, Pencil, Plus, Trash2 } from 'lucide-react'
+import { AlertTriangle, Home, Plus, Truck } from 'lucide-react'
 import { useConfirm } from '../../components/common/useConfirm'
 import { apiErrorText } from '../../api/apiErrorText'
 import { methodTitle, remainingMethods } from '../methods/shippingMethods'
 import type { UsedShippingMethod } from '../../oms/types'
 import * as api from './api'
 import { MappingDialog } from './MappingDialog'
-import { carrierName, providerName } from './mappings'
+import { MappingGroup } from './MappingGroup'
+import { groupByProvider, providerName } from './mappings'
 import type { ShippingSetup } from './useShippingSetup'
-import type { MethodMapping, MethodMappingInput } from './types'
+import { INTERNAL_PROVIDER, type MethodMapping, type MethodMappingInput } from './types'
 
 const UNMAPPED_SHOWN = 5
 
-type Editing = { mapping: MethodMapping | null; method?: string }
+// What the dialog is open for: a mapping, a method without one, or a new
+// method for provider.
+type Editing = { mapping: MethodMapping | null; method?: string; provider?: string }
 
-// Every mapped shipping method with its carrier and providers, the methods
-// orders came in with that have none yet, and the dialog to map one.
+// The mapped shipping methods per provider, the methods orders came in with
+// that have no mapping yet, and the dialog to map one.
 export function MappingsTab({ token, setup, methods, canEdit }: { token: string; setup: ShippingSetup; methods: UsedShippingMethod[]; canEdit: boolean }) {
   const { t } = useTranslation('shipping')
   const { confirm, confirmDialog } = useConfirm()
@@ -36,7 +38,7 @@ export function MappingsTab({ token, setup, methods, canEdit }: { token: string;
   const { mappings, carriers, providers } = setup
   const mapped = mappings.map(m => m.shipping_method)
   const unmapped = remainingMethods(methods, mapped)
-  const internalLabel = t('setup.providers.internal')
+  const groups = groupByProvider(mappings, providers)
 
   async function save(input: MethodMappingInput) {
     if (editing?.mapping) await api.updateMethodMapping(token, editing.mapping.id, input)
@@ -56,16 +58,11 @@ export function MappingsTab({ token, setup, methods, canEdit }: { token: string;
     }
   }
 
+  const rows = { methods, carriers, providers, canEdit, onEdit: (mapping: MethodMapping) => setEditing({ mapping }), onRemove: remove }
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="max-w-xl text-xs text-ink-3">{t('setup.methods.text')}</p>
-        {canEdit && (
-          <button type="button" onClick={() => setEditing({ mapping: null })} className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-accent-solid text-white text-xs font-semibold hover:bg-accent-solid-hover">
-            <Plus size={13} /> {t('setup.methods.add')}
-          </button>
-        )}
-      </div>
+      <p className="max-w-xl text-xs text-ink-3">{t('setup.methods.text')}</p>
 
       {error && <p role="alert" className="text-xs text-danger bg-danger/10 rounded-lg px-3 py-2">{error}</p>}
 
@@ -85,61 +82,26 @@ export function MappingsTab({ token, setup, methods, canEdit }: { token: string;
         </section>
       )}
 
-      {mappings.length === 0
-        ? !setup.loading && <p className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-xs text-ink-4">{t('setup.methods.empty')}</p>
-        : (
-          <div className="rounded-xl border border-line bg-raised overflow-hidden">
-            <table className="w-full text-xs">
-              <thead className="border-b border-line text-left">
-                <tr className="caps-label-widest text-2xs font-bold text-ink-3">
-                  <th className="px-4 py-2.5">{t('setup.methods.colMethod')}</th>
-                  <th className="px-4 py-2.5">{t('setup.methods.colCarrier')}</th>
-                  <th className="px-4 py-2.5">{t('setup.methods.colProviders')}</th>
-                  {canEdit && <th className="px-4 py-2.5" />}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {mappings.map(m => {
-                  const title = methodTitle(methods, m.shipping_method)
-                  return (
-                    <tr key={m.id} data-testid="mapping-row">
-                      <td className="px-4 py-3">
-                        <span className="block font-semibold text-ink">{title}</span>
-                        {title !== m.shipping_method && <span className="block text-2xs text-ink-4">{m.shipping_method}</span>}
-                      </td>
-                      <td className="px-4 py-3 text-ink-2">{carrierName(carriers, m.carrier)}</td>
-                      <td className="px-4 py-3">
-                        <span className="flex flex-wrap items-center gap-1">
-                          {m.providers.map((id, i) => {
-                            const p = providers.find(x => x.id === id)
-                            const off = !p?.enabled
-                            return (
-                              <span key={id} className="flex items-center gap-1">
-                                {i > 0 && <ArrowRight size={11} className="text-ink-4" />}
-                                <span className={clsx('px-2 py-0.5 rounded-full text-2xs font-semibold', off ? 'bg-fill text-ink-4 line-through' : 'bg-accent/10 text-accent')}>
-                                  {providerName(p, internalLabel, id)}{off && <span className="sr-only"> ({t('setup.methods.off')})</span>}
-                                </span>
-                              </span>
-                            )
-                          })}
-                        </span>
-                      </td>
-                      {canEdit && (
-                        <td className="px-4 py-3 text-right whitespace-nowrap">
-                          <button type="button" onClick={() => setEditing({ mapping: m })} className="p-1.5 rounded text-ink-3 hover:bg-hover hover:text-ink" aria-label={t('setup.methods.editFor', { method: title })}><Pencil size={13} /></button>
-                          <button type="button" onClick={() => remove(m)} className="p-1.5 rounded text-ink-3 hover:bg-danger/10 hover:text-danger" aria-label={t('setup.methods.deleteFor', { method: title })}><Trash2 size={13} /></button>
-                        </td>
-                      )}
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+      {groups.allOff.length > 0 && (
+        <MappingGroup {...rows} warning title={t('setup.methods.allOff')} text={t('setup.methods.allOffText')} icon={<AlertTriangle size={15} />} mappings={groups.allOff} />
+      )}
+      {groups.active.map(({ provider, mappings }) => {
+        const internal = provider.id === INTERNAL_PROVIDER
+        const name = providerName(provider, t('setup.providers.internal'))
+        return (
+          <MappingGroup key={provider.id} {...rows} title={name} detail={provider.store_url} icon={internal ? <Home size={15} /> : <Truck size={15} />}
+            mappings={mappings} providerId={provider.id}
+            action={canEdit && (
+              <button type="button" onClick={() => setEditing({ mapping: null, provider: provider.id })} aria-label={t('setup.methods.addTo', { provider: name })}
+                className="flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-lg bg-fill text-xs font-semibold text-ink-2 hover:bg-hover hover:text-ink">
+                <Plus size={13} /> {t('setup.methods.add')}
+              </button>
+            )} />
+        )
+      })}
 
       {shown && (
-        <MappingDialog key={shown.mapping?.id ?? shown.method ?? 'new'} mapping={shown.mapping} method={shown.method} methods={methods} mapped={mapped}
+        <MappingDialog key={shown.mapping?.id ?? shown.method ?? shown.provider ?? 'new'} mapping={shown.mapping} method={shown.method} provider={shown.provider} methods={methods} mapped={mapped}
           carriers={carriers} providers={providers} onSave={save} onClose={() => setEditing(null)} />
       )}
       {confirmDialog}

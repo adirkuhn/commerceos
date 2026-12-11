@@ -1,5 +1,5 @@
 import { providerLabel } from '../../webhooks/providerLabel'
-import { INTERNAL_PROVIDER, type Carrier, type ShippingProvider } from './types'
+import { INTERNAL_PROVIDER, type Carrier, type MethodMapping, type ShippingProvider } from './types'
 
 // The providers that can ship carrier: the ones listing it, and only the
 // internal provider for a carrier of the shop's own (it has no API).
@@ -34,4 +34,25 @@ export function carrierName(carriers: Carrier[], key: string): string {
 // The provider packing will suggest: the first one in the list that is on.
 export function suggestedProvider(ids: readonly string[], providers: ShippingProvider[]): string | null {
   return ids.find(id => providers.find(p => p.id === id)?.enabled) ?? null
+}
+
+// The carriers one provider can ship, the other way round of providersFor.
+export function carriersFor(providerId: string, carriers: Carrier[], providers: ShippingProvider[]): Carrier[] {
+  return carriers.filter(c => providersFor(c.key, carriers, providers).some(p => p.id === providerId))
+}
+
+export interface MappingGroups {
+  // Every provider that is on, with the mappings packing sends to it.
+  active: { provider: ShippingProvider; mappings: MethodMapping[] }[]
+  // Mappings whose providers are all off or gone.
+  allOff: MethodMapping[]
+}
+
+// Each mapping once, under the provider packing suggests for it.
+export function groupByProvider(mappings: readonly MethodMapping[], providers: ShippingProvider[]): MappingGroups {
+  const first = (m: MethodMapping) => suggestedProvider(m.providers, providers)
+  return {
+    active: providers.filter(p => p.enabled).map(provider => ({ provider, mappings: mappings.filter(m => first(m) === provider.id) })),
+    allOff: mappings.filter(m => first(m) === null),
+  }
 }
