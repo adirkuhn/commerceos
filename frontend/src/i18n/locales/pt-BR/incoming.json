@@ -175,15 +175,38 @@
       "unsure": "para conferir",
       "memory": "de documentos anteriores"
     },
-    "mark": {
-      "read": "lido",
-      "unsure": "conferir",
-      "memory": "anterior"
+    "by": {
+      "e_invoice": "fatura eletrônica",
+      "text": "texto do PDF",
+      "ocr": "documento digitalizado",
+      "ai": "lido pela conexão de IA"
     },
-    "markHint": {
-      "read": "Lido do arquivo",
-      "unsure": "Lido do arquivo, mas sem certeza: confira",
-      "memory": "De documentos anteriores ou do prazo de pagamento deste fornecedor"
+    "remark": {
+      "read": "Preenchido a partir do anexo.",
+      "readBy": "Preenchido a partir do anexo ({{source}}).",
+      "unsure": "Lido do anexo, mas sem certeza: confira.",
+      "unsureBy": "Lido do anexo ({{source}}), mas sem certeza: confira.",
+      "memory": "Preenchido a partir de um documento anterior deste fornecedor.",
+      "paymentTerm": "Preenchido com o prazo de pagamento deste fornecedor.",
+      "defaultCategory": "Preenchido com a categoria padrão deste fornecedor."
+    },
+    "why": {
+      "supplier_match": "Encontrado por {{details}}.",
+      "words": "O tipo foi definido por palavras no anexo: {{words}}.",
+      "totals": "Definido pelos valores: quanto as linhas somam.",
+      "header": "Definido pelo cabeçalho das linhas.",
+      "receipt": "Os preços de um cupom de caixa incluem IVA.",
+      "vat_summary": "Feito a partir do resumo do IVA no anexo."
+    },
+    "matched": {
+      "vat_number": "número de IVA",
+      "kvk": "número KvK",
+      "iban": "IBAN",
+      "email_domain": "domínio de e-mail",
+      "name": "nome",
+      "address": "endereço",
+      "zipcode": "código postal",
+      "phone": "telefone"
     },
     "error": {
       "NO_READABLE_FILE": "Não há PDF, imagem ou fatura eletrônica para ler.",

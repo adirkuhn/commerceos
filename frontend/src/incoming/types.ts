@@ -55,14 +55,43 @@ export interface ReadSupplier {
   zipcode?: string
   city?: string
   country?: string
+  phone?: string
+}
+
+/** What read a value: an e-invoice, a PDF's text, a scan or photo (OCR) or the shop's AI connection. */
+export type ReadingSource = 'e_invoice' | 'text' | 'ocr' | 'ai'
+/** A detail of the sender that can be the same as a supplier's. */
+export type MatchedDetail = 'vat_number' | 'kvk' | 'iban' | 'email_domain' | 'name' | 'address' | 'zipcode' | 'phone'
+
+/** What read a filled-in field and why its value was taken. */
+export interface FieldOrigin {
+  /** '' when the value is not from the file. */
+  source: '' | ReadingSource
+  reason: '' | 'supplier_match' | 'words' | 'payment_term' | 'totals' | 'header' | 'receipt' | 'vat_summary'
+  matched: MatchedDetail[]
+  words: string[]
+}
+
+/** What read a filled-in line; its category and VAT code when they are from
+ * an earlier document of the supplier or the supplier's default. */
+export interface LineOrigin {
+  /** '' for a line the user changed. */
+  source: '' | ReadingSource
+  category: '' | 'earlier' | 'supplier'
+  vat: '' | 'earlier' | 'supplier'
+  document_id?: string | null
 }
 
 /** What reading the document's file did to the draft. */
 export interface IncomingReading {
   status: 'pending' | 'done' | 'failed' | 'unreadable'
-  source: '' | 'e_invoice' | 'text' | 'ocr' | 'ai'
+  source: '' | ReadingSource
   error_code: string
   marks: Partial<Record<ReadingField, ReadingMark>>
+  /** More about the marked fields; empty for a reading from before they were kept. */
+  origins: Partial<Record<ReadingField, FieldOrigin>>
+  /** One per line of the document, by position; empty when not known. */
+  line_origins: LineOrigin[]
   touched: string[]
   supplier: ReadSupplier
   read_total_minor?: number | null

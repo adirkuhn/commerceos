@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { applyHints, descriptionKey, dueFromTerm, markOf, mergeReading } from '../reading'
+import { applyHints, descriptionKey, dueFromTerm, lineOriginsOf, markOf, mergeReading, sourcesOf } from '../reading'
 import type { IncomingReading } from '../types'
 
 const reading = (over: Partial<IncomingReading> = {}): IncomingReading => ({
-  status: 'done', source: 'text', error_code: '', marks: { reference: 'read', due_date: 'unsure' }, touched: [], supplier: {}, ...over,
+  status: 'done', source: 'text', error_code: '', marks: { reference: 'read', due_date: 'unsure' }, origins: {}, line_origins: [], touched: [], supplier: {}, ...over,
 })
 
 describe('markOf', () => {
@@ -67,5 +67,37 @@ describe('dueFromTerm', () => {
     expect(dueFromTerm('2026-05-12', 30)).toBe('2026-06-11')
     expect(dueFromTerm('', 30)).toBe('')
     expect(dueFromTerm('2026-05-12', null)).toBe('')
+  })
+})
+
+describe('sourcesOf', () => {
+  const by = (source: 'ocr' | 'ai' | '') => ({ source, reason: '' as const, matched: [], words: [] })
+
+  it('lists everything that read the file once, the AI last', () => {
+    expect(sourcesOf(reading({ source: 'ai', origins: { lines: by('ai'), reference: by('ocr'), document_date: by('ocr'), due_date: by('') } }))).toEqual(['ocr', 'ai'])
+  })
+
+  it('is the source of the whole document for an older reading', () => {
+    expect(sourcesOf(reading({ source: 'ocr' }))).toEqual(['ocr'])
+    expect(sourcesOf(reading({ source: '' }))).toEqual(['text'])
+  })
+})
+
+describe('lineOriginsOf', () => {
+  const line = (over = {}) => ({ description: 'Paper', quantity: '1', price: '10.00', vat_code_id: 'p21', ledger_account_id: 'acc', ...over })
+  const origin = { source: 'ocr' as const, category: 'earlier' as const, vat: 'earlier' as const, document_id: 'doc-0' }
+  const r = reading({ line_origins: [origin, origin] })
+  const saved = [line(), line()]
+
+  it('keeps what still holds and drops what was typed in', () => {
+    expect(lineOriginsOf(r, saved, saved)).toEqual([origin, origin])
+    expect(lineOriginsOf(r, [line({ price: '11.00' }), line({ ledger_account_id: 'mine' })], saved)).toEqual([null, { ...origin, category: '' }])
+    expect(lineOriginsOf(r, [line({ vat_code_id: null }), line()], saved)[0]).toEqual({ ...origin, vat: '' })
+  })
+
+  it('knows nothing once a line was added or removed, or of an older reading', () => {
+    expect(lineOriginsOf(r, [line()], saved)).toEqual([null])
+    expect(lineOriginsOf(reading(), saved, saved)).toEqual([null, null])
+    expect(lineOriginsOf(null, saved, saved)).toEqual([null, null])
   })
 })

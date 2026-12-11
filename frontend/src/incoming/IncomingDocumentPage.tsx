@@ -1,6 +1,6 @@
 import { DocumentExchangeRate, ExchangeRateMissing, isRateMissing } from '../fx/DocumentExchangeRate'
 import { useShopCurrency } from '../fx/hooks/useShopCurrency'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Copy, FileUp, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -21,10 +21,10 @@ import {
   addIncomingFile, bookIncoming, setIncomingExchangeRate, deleteIncoming, deleteIncomingFile, getIncoming, listIncomingDuplicates, readIncomingAgain, reopenIncoming,
   supplierFromReading, supplierHints, updateIncoming,
 } from './api'
-import { FieldLabel, unsureRing } from './FieldMark'
+import { FieldLabel, FieldRemarks, unsureRing } from './Remarks'
 import { IncomingReadingPanel } from './IncomingReadingPanel'
 import { ReceivedEmail } from './ReceivedEmail'
-import { applyHints, dueFromTerm, isReading, markOf, mergeReading, readingField, FORM_FIELDS } from './reading'
+import { applyHints, dueFromTerm, isReading, lineOriginsOf, markOf, mergeReading, readingField, FORM_FIELDS } from './reading'
 import { IncomingFilePreview } from './IncomingFilePreview'
 import { IncomingLines, lineDraftFrom, type LineDraft } from './IncomingLines'
 import { IncomingPayments } from './IncomingPayments'
@@ -122,6 +122,7 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
   // Fields filled in from the supplier's earlier documents as it was picked.
   const [hinted, setHinted] = useState<Set<'due_date' | 'line_categories'>>(new Set())
   const dirty = useRef(false)
+  const fieldId = useId()
   const filePicker = useRef<HTMLInputElement>(null)
 
   const show = useCallback((d: IncomingDocument) => {
@@ -281,6 +282,11 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
   const linesUnchanged = same(form.lines, base.lines)
   const linesMark = draft ? markOf(doc.reading, 'lines', linesUnchanged) : null
   const categoriesMark = draft ? (markOf(doc.reading, 'line_categories', linesUnchanged) ?? (hinted.has('line_categories') ? 'memory' : null)) : null
+  const lineOrigins = lineOriginsOf(draft ? doc.reading : null, form.lines, base.lines)
+  // Each line says where it came from; the marks of all of them together
+  // are for a reading that did not keep that.
+  const perLine = lineOrigins.some(Boolean)
+  const remarks = (f: FormField) => <FieldRemarks reading={doc.reading} field={readingField(f)} mark={f === 'due_date' ? dueMark : mark(f)} />
   const dueMark = mark('due_date') ?? (draft && hinted.has('due_date') ? 'memory' : null)
   const input = 'w-full rounded-md border border-line bg-raised px-2 py-1.5 text-xs text-ink disabled:bg-transparent disabled:border-transparent disabled:px-0'
 
@@ -360,43 +366,44 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
         <div className="lg:overflow-auto p-5 space-y-5">
           {!draft && <p className="text-2xs text-ink-4">{t('doc.fixed')}</p>}
           <div className="grid grid-cols-2 gap-3">
-            <label className="col-span-2 sm:col-span-1">
-              <FieldLabel className={label} text={t('doc.kind')} mark={mark('kind')} />
-              <select value={form.kind} disabled={!draft} onChange={e => change({ kind: e.target.value as IncomingKind })} className={input + unsureRing(mark('kind'))}>
+            <div className="col-span-2 sm:col-span-1">
+              <FieldLabel htmlFor={`${fieldId}-kind`} text={t('doc.kind')}>{remarks('kind')}</FieldLabel>
+              <select id={`${fieldId}-kind`} value={form.kind} disabled={!draft} onChange={e => change({ kind: e.target.value as IncomingKind })} className={input + unsureRing(mark('kind'))}>
                 {KINDS.map(k => <option key={k} value={k}>{t(`kind.${k}`)}</option>)}
               </select>
-            </label>
+            </div>
             <div className="col-span-2 sm:col-span-1">
-              <FieldLabel className={label} text={t('doc.supplier')} mark={mark('supplier_id')} />
+              <FieldLabel text={t('doc.supplier')}>{remarks('supplier_id')}</FieldLabel>
               {draft
                 ? <SearchSelect value={form.supplier_id ?? ''} options={supplierOptions} onChange={v => pickSupplier(v || null)}
                     label={t('doc.supplier')} searchLabel={t('doc.findSupplier')} noMatches={t('doc.noMatches')}
                     invalid={form.kind === 'purchase_invoice' && !form.supplier_id} className={input + unsureRing(mark('supplier_id'))} />
                 : <EntityHoverCard type="supplier" id={doc.supplier_id}><span className="text-xs text-ink">{doc.supplier_name || '—'}</span></EntityHoverCard>}
             </div>
-            <label className="col-span-2 sm:col-span-1">
-              <FieldLabel className={label} title={t('doc.referenceHint')} text={t('doc.reference')} mark={mark('reference')} />
-              <input value={form.reference} disabled={!draft} onChange={e => change({ reference: e.target.value })} className={input + unsureRing(mark('reference'))} />
-            </label>
-            <label className="col-span-1">
-              <FieldLabel className={label} text={t('doc.date')} mark={mark('document_date')} />
-              <input type="date" value={form.document_date} disabled={!draft} onChange={e => change({ document_date: e.target.value })} className={input + unsureRing(mark('document_date'))} />
-            </label>
+            <div className="col-span-2 sm:col-span-1">
+              <FieldLabel htmlFor={`${fieldId}-reference`} title={t('doc.referenceHint')} text={t('doc.reference')}>{remarks('reference')}</FieldLabel>
+              <input id={`${fieldId}-reference`} value={form.reference} disabled={!draft} onChange={e => change({ reference: e.target.value })} className={input + unsureRing(mark('reference'))} />
+            </div>
+            <div className="col-span-1">
+              <FieldLabel htmlFor={`${fieldId}-date`} text={t('doc.date')}>{remarks('document_date')}</FieldLabel>
+              <input id={`${fieldId}-date`} type="date" value={form.document_date} disabled={!draft} onChange={e => change({ document_date: e.target.value })} className={input + unsureRing(mark('document_date'))} />
+            </div>
             {payable && (
-              <label className="col-span-1">
-                <FieldLabel className={label} text={t('doc.due')} mark={dueMark} />
-                <input type="date" value={form.due_date} disabled={!draft} onChange={e => { setHinted(s => { const n = new Set(s); n.delete('due_date'); return n }); change({ due_date: e.target.value }) }} className={input + unsureRing(dueMark)} />
-              </label>
+              <div className="col-span-1">
+                <FieldLabel htmlFor={`${fieldId}-due`} text={t('doc.due')}>{remarks('due_date')}</FieldLabel>
+                <input id={`${fieldId}-due`} type="date" value={form.due_date} disabled={!draft} onChange={e => { setHinted(s => { const n = new Set(s); n.delete('due_date'); return n }); change({ due_date: e.target.value }) }} className={input + unsureRing(dueMark)} />
+              </div>
             )}
-            <label className="col-span-1">
-              <FieldLabel className={label} text={t('doc.currency')} mark={mark('currency')} />
-              <input value={form.currency} maxLength={3} disabled={!draft} onChange={e => change({ currency: e.target.value.toUpperCase() })} className={input + unsureRing(mark('currency'))} />
-            </label>
+            <div className="col-span-1">
+              <FieldLabel htmlFor={`${fieldId}-currency`} text={t('doc.currency')}>{remarks('currency')}</FieldLabel>
+              <input id={`${fieldId}-currency`} value={form.currency} maxLength={3} disabled={!draft} onChange={e => change({ currency: e.target.value.toUpperCase() })} className={input + unsureRing(mark('currency'))} />
+            </div>
             {payable && (
-              <label className="col-span-2 flex items-center gap-2 text-xs text-ink-2">
-                <input type="checkbox" checked={form.prices_include_tax} disabled={!draft} onChange={e => change({ prices_include_tax: e.target.checked })} />
-                <FieldLabel text={t('doc.includesVat')} mark={mark('prices_include_tax')} />
-              </label>
+              <div className="col-span-2 flex items-center gap-2 text-xs text-ink-2">
+                <input id={`${fieldId}-vat`} type="checkbox" checked={form.prices_include_tax} disabled={!draft} onChange={e => change({ prices_include_tax: e.target.checked })} />
+                <label htmlFor={`${fieldId}-vat`}>{t('doc.includesVat')}</label>
+                <span className="inline-flex items-center gap-1">{remarks('prices_include_tax')}</span>
+              </div>
             )}
             {doc.purchase_order_id && (
               <p className="col-span-2 text-xs text-ink-3">
@@ -413,13 +420,13 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
           <CustomFieldsPanel token={token} entity="incoming_document" entityId={doc.id} fixed={!draft} />
           {payable && (
             <>
-              {(linesMark || categoriesMark) && (
-                <p className="text-2xs text-ink-4 -mb-3" data-testid="incoming-lines-marks">
-                  {linesMark && <FieldLabel text={t('reading.lines')} mark={linesMark} />}
-                  {categoriesMark && <FieldLabel className="ml-3" text={t('reading.categories')} mark={categoriesMark} />}
-                </p>
+              {((linesMark && !perLine) || (categoriesMark && (!perLine || hinted.has('line_categories')))) && (
+                <div className="flex gap-3 -mb-3" data-testid="incoming-lines-marks">
+                  {linesMark && !perLine && <FieldLabel text={t('reading.lines')}><FieldRemarks reading={doc.reading} field="lines" mark={linesMark} /></FieldLabel>}
+                  {categoriesMark && <FieldLabel text={t('reading.categories')}><FieldRemarks reading={doc.reading} field="line_categories" mark={categoriesMark} /></FieldLabel>}
+                </div>
               )}
-              <IncomingLines lines={form.lines} onChange={lines => change({ lines })} codes={codes} accounts={accounts} currency={form.currency} readOnly={!draft}
+              <IncomingLines lines={form.lines} origins={lineOrigins} unsure={doc.reading?.marks.lines === 'unsure'} onChange={lines => change({ lines })} codes={codes} accounts={accounts} currency={form.currency} readOnly={!draft}
                 onMakeAsset={doc.status === 'booked' && canMakeAssets
                   ? i => navigate(makeAssetPath(doc, form.lines[i], i, codes, form.prices_include_tax)) : undefined} />
               {live && (

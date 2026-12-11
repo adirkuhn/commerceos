@@ -175,15 +175,38 @@
       "unsure": "te controleren",
       "memory": "uit eerdere documenten"
     },
-    "mark": {
-      "read": "gelezen",
-      "unsure": "controleer",
-      "memory": "eerder"
+    "by": {
+      "e_invoice": "e-factuur",
+      "text": "PDF-tekst",
+      "ocr": "scan",
+      "ai": "gelezen door de AI-koppeling"
     },
-    "markHint": {
-      "read": "Uit het bestand gelezen",
-      "unsure": "Uit het bestand gelezen, maar niet zeker: controleer het",
-      "memory": "Uit eerdere documenten of de betaaltermijn van deze leverancier"
+    "remark": {
+      "read": "Ingevuld vanuit de bijlage.",
+      "readBy": "Ingevuld vanuit de bijlage ({{source}}).",
+      "unsure": "Uit de bijlage gelezen, maar niet zeker: controleer het.",
+      "unsureBy": "Uit de bijlage gelezen ({{source}}), maar niet zeker: controleer het.",
+      "memory": "Ingevuld vanuit een eerder document van deze leverancier.",
+      "paymentTerm": "Ingevuld met de betaaltermijn van deze leverancier.",
+      "defaultCategory": "Ingevuld met de standaardcategorie van deze leverancier."
+    },
+    "why": {
+      "supplier_match": "Gevonden op {{details}}.",
+      "words": "Het type is bepaald op basis van woorden in de bijlage: {{words}}.",
+      "totals": "Bepaald op basis van de bedragen: waar de regels op uitkomen.",
+      "header": "Bepaald op basis van de kop boven de regels.",
+      "receipt": "Prijzen op een kassabon zijn inclusief btw.",
+      "vat_summary": "Gemaakt van het btw-overzicht in de bijlage."
+    },
+    "matched": {
+      "vat_number": "btw-nummer",
+      "kvk": "KvK-nummer",
+      "iban": "IBAN",
+      "email_domain": "e-maildomein",
+      "name": "naam",
+      "address": "adres",
+      "zipcode": "postcode",
+      "phone": "telefoonnummer"
     },
     "error": {
       "NO_READABLE_FILE": "Er is geen PDF, afbeelding of e-factuur om te lezen.",

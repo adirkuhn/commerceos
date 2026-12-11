@@ -175,15 +175,38 @@
       "unsure": "marked to check",
       "memory": "from earlier documents"
     },
-    "mark": {
-      "read": "read",
-      "unsure": "check",
-      "memory": "earlier"
+    "by": {
+      "e_invoice": "e-invoice",
+      "text": "PDF text",
+      "ocr": "scan",
+      "ai": "read by the AI connection"
     },
-    "markHint": {
-      "read": "Read from the file",
-      "unsure": "Read from the file, but not sure: check it",
-      "memory": "From this supplier's earlier documents or payment term"
+    "remark": {
+      "read": "Filled in from the attachment.",
+      "readBy": "Filled in from the attachment ({{source}}).",
+      "unsure": "Read from the attachment, but not sure: check it.",
+      "unsureBy": "Read from the attachment ({{source}}), but not sure: check it.",
+      "memory": "Filled in from an earlier document of this supplier.",
+      "paymentTerm": "Filled in from this supplier's payment term.",
+      "defaultCategory": "Filled in with this supplier's default category."
+    },
+    "why": {
+      "supplier_match": "Found by {{details}}.",
+      "words": "We told the type by words in the attachment: {{words}}.",
+      "totals": "Told by the amounts: what the lines add up to.",
+      "header": "Told by the heading above the lines.",
+      "receipt": "Prices on a till receipt include VAT.",
+      "vat_summary": "Made from the VAT summary in the attachment."
+    },
+    "matched": {
+      "vat_number": "VAT number",
+      "kvk": "KvK number",
+      "iban": "IBAN",
+      "email_domain": "email domain",
+      "name": "name",
+      "address": "address",
+      "zipcode": "postcode",
+      "phone": "phone number"
     },
     "error": {
       "NO_READABLE_FILE": "There is no PDF, image or e-invoice to read.",

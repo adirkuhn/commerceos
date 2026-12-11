@@ -2,7 +2,7 @@
 // fields came from the file or the supplier's earlier documents, merging a
 // finished reading into a form the user is typing in, and the supplier's
 // hints for lines the user has not given a category yet.
-import type { IncomingReading, ReadingField, ReadingMark, SupplierHints } from './types'
+import type { IncomingReading, LineOrigin, ReadingField, ReadingMark, ReadingSource, SupplierHints } from './types'
 
 /** The form fields a reading may fill; lines and their categories apart. */
 export const FORM_FIELDS = ['kind', 'supplier_id', 'reference', 'document_date', 'due_date', 'currency', 'prices_include_tax'] as const
@@ -26,6 +26,34 @@ export function isReading(r?: IncomingReading | null): boolean {
 export function markOf(r: IncomingReading | null | undefined, field: ReadingField, unchanged: boolean): ReadingMark | null {
   if (!r || !unchanged || r.touched.includes(field)) return null
   return r.marks[field] ?? null
+}
+
+/** What read the file, the AI connection last; the document's own source for an older reading. */
+export function sourcesOf(r: IncomingReading): ReadingSource[] {
+  const seen = new Set([...Object.values(r.origins).map(o => o.source), ...r.line_origins.map(l => l.source)])
+  const known = (['e_invoice', 'text', 'ocr', 'ai'] as const).filter(s => seen.has(s))
+  return known.length > 0 ? known : [r.source || 'text']
+}
+
+interface OriginLine {
+  description: string
+  quantity: string
+  price: string
+  vat_code_id: string | null
+  ledger_account_id: string | null
+}
+
+/**
+ * Where each line came from, while it still holds what was filled in: a
+ * line typed in has none, nor has one whose place is not known anymore.
+ */
+export function lineOriginsOf(r: IncomingReading | null | undefined, lines: OriginLine[], saved: OriginLine[]): (LineOrigin | null)[] {
+  if (!r || lines.length !== saved.length || r.line_origins.length !== lines.length) return lines.map(() => null)
+  return lines.map((l, i) => {
+    const s = saved[i], o = r.line_origins[i]
+    if (l.description !== s.description || l.quantity !== s.quantity || l.price !== s.price) return null
+    return { ...o, category: l.ledger_account_id === s.ledger_account_id ? o.category : '', vat: l.vat_code_id === s.vat_code_id ? o.vat : '' }
+  })
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
