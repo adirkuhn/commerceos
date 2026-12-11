@@ -18,6 +18,36 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// BackfillOrderChargeLinesRequest defines model for BackfillOrderChargeLinesRequest.
+type BackfillOrderChargeLinesRequest struct {
+	// Cursor The previous call's next_cursor; omit/null to start at the first order.
+	Cursor *string `json:"cursor,omitempty"`
+}
+
+// BackfillOrderChargeLinesResponse defines model for BackfillOrderChargeLinesResponse.
+type BackfillOrderChargeLinesResponse struct {
+	Data  *BackfillOrderChargeLinesResult `json:"data,omitempty"`
+	Error interface{}                     `json:"error,omitempty"`
+}
+
+// BackfillOrderChargeLinesResult defines model for BackfillOrderChargeLinesResult.
+type BackfillOrderChargeLinesResult struct {
+	// Errors One entry per order that couldn't be lined -- never stops the batch.
+	Errors []string `json:"errors"`
+
+	// LinesCreated Shipping and fee lines made for them.
+	LinesCreated int `json:"lines_created"`
+
+	// NextCursor Pass back to continue; null once every order has been looked at.
+	NextCursor *string `json:"next_cursor"`
+
+	// OffTotal Numbers of the orders whose lines and their VAT now add up to more than 2 cents off the order's total.
+	OffTotal []string `json:"off_total"`
+
+	// Processed Orders looked at in this batch.
+	Processed int `json:"processed"`
+}
+
 // BackfillWooOrderPaymentsRequest defines model for BackfillWooOrderPaymentsRequest.
 type BackfillWooOrderPaymentsRequest struct {
 	// Cursor The previous call's next_cursor; omit/null to start from the newest order.
@@ -60,11 +90,17 @@ type Error = ErrorResponse
 // BackfillWooOrderPaymentsJSONRequestBody defines body for BackfillWooOrderPayments for application/json ContentType.
 type BackfillWooOrderPaymentsJSONRequestBody = BackfillWooOrderPaymentsRequest
 
+// BackfillOrderChargeLinesJSONRequestBody defines body for BackfillOrderChargeLines for application/json ContentType.
+type BackfillOrderChargeLinesJSONRequestBody = BackfillOrderChargeLinesRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// BackfillWooOrderPayments Fetch missing payment info for one batch of this connection's imported orders
 	// (POST /integrations/connections/{id}/backfill-order-payments)
 	BackfillWooOrderPayments(c *gin.Context, id string)
+	// BackfillOrderChargeLines Give one batch of the shop's older orders their shipping and fee lines
+	// (POST /sales-order-backfills/charge-lines)
+	BackfillOrderChargeLines(c *gin.Context)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -101,6 +137,19 @@ func (siw *ServerInterfaceWrapper) BackfillWooOrderPayments(c *gin.Context) {
 	siw.Handler.BackfillWooOrderPayments(c, id)
 }
 
+// BackfillOrderChargeLines operation middleware
+func (siw *ServerInterfaceWrapper) BackfillOrderChargeLines(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.BackfillOrderChargeLines(c)
+}
+
 // GinServerOptions provides options for the Gin server.
 type GinServerOptions struct {
 	BaseURL      string
@@ -128,6 +177,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 		ErrorHandler:       errorHandler,
 	}
 
+	router.POST(options.BaseURL+"/sales-order-backfills/charge-lines", wrapper.BackfillOrderChargeLines)
 	router.POST(options.BaseURL+"/integrations/connections/:id/backfill-order-payments", wrapper.BackfillWooOrderPayments)
 }
 
@@ -136,24 +186,31 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"vFZPbxS5E/0qJf9+UkDqZEKAy3ACtCtxArErcUBo5bFrpk3cLlOuTrYVzXdfld0zyWQS/kirvbnddlX5",
-	"vVfPvjGOhkwJkxSzvDGMJVMqWD9+YybWgaMkmESHNucYnJVAafG1UNK54nocrI7+z7g2S/O/xW3URftb",
-	"FjXaxzm+2W63nfFYHIeswczSYE2n8/MWjfjGust1iPET0Xv2yB/sNGjYj/htxFJLykwZWUIr2o1cWtWH",
-	"0f/sETLjVaCxgLMxnhRI+Lf81Ta8AhqCLNIYIwhBEcsCa6YBpEdIeI1FgLSCM9MZXWZXEc1SeMTOyJTR",
-	"LE0RDmlTjzDP0OorOjHb7jsHmRE5Oom38kNQvxN1jDUv7kg8rPlXa9Rox1j36C7RH4NddxeIRJfoYcwQ",
-	"EkgfCqysuF4RnHOHJLhB3hdaHoiVEDAJT5CRGwUgvRVwNEafTgRWCGsU16MHYhizt4IeTk8h4RUyFKFc",
-	"Ko377EFwqKnuEbevyzLbSb/vSOS4tA+26JHcpUpGmySkEV9BFRElh6D5p7nm3hZYISaYUfsJHXVmPsyj",
-	"CF/3VBBy4wlCWhO43qZNC38f5G1nGL+NgTXi5z19t2n2LBwe/MsDWjls50fFe091d/R4T0rk8UFCBizF",
-	"bh76d6zgB2a2nVFUjgH8PcRYVJcH4D0ZUHryHUiQiB0I21Ss0z0QfAfZBg+K1VOgBJ+I3tIwIDtsJBcI",
-	"QyZW+a1wTYxVdo3/9gcYT8uUHHoIohqVKQe1o+kownUfIkLG5EPagE2+ZY9WkM/gNRTMlq0glMHGCAP5",
-	"MSI8ieESweawuMaw6UWDBUrlKbCVvvVOgjVFryUkobq2SoSrrZcTsJHR+gmi5Q1CtZ2CHnqbfGwGWOEx",
-	"S7M7/vs/oCoSdpYBOy+B1x/emc5cIZcG/LOzc+WVMiabg1ma52fnZ89NZ7KVvmrhoJqFo5TQtfFN8NvF",
-	"ao58WgE7nfmrOzO1K+GQ6req86I2JAQXL3dAVxO5VuqlZxo3Pdi9GJ5kJoelhLTpgNJpT9F3UPqQM/qu",
-	"QhJRdMi4HpNH/xRWo4CzzBMkDBVqe08/kIhrkllE3e5iWQcu0jUXU7LRur7dPnclphKonapLdpWuA0Zf",
-	"gFKczuCtCsFubEhwHaS/e8HBmCREFZ2jAWfb0u5UOrUTK9zvvFk+eg1UjtgOKKhG/fnGBIVXeVPDsEM1",
-	"G3WRW5dpvnb7Qrjfw1/aYizyhvz0rz02fvRs2B564exNB6+fi/Pz/6Ccx59DdKlt8uL8xWPB99W2p1Vd",
-	"fXHxC6tfnv/8an2VjcNgeVLvVJ3CEGp/HBromhgozVct0Lpd+7c9fHLH4FoftrMX5KudqkaOZmkW6ktX",
-	"z8z2y/afAAAA//8=",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

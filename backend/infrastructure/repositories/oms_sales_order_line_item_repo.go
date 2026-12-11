@@ -33,7 +33,7 @@ type salesOrderLineItemModel struct {
 	TotalTaxMinorUnits    int64   `gorm:"not null;default:0"`
 	VATCodeID             *string `gorm:"column:vat_code_id;type:uuid"`
 	LedgerAccountID       *string `gorm:"column:ledger_account_id;type:uuid"`
-	FreeLine              bool    `gorm:"column:free_line;not null;default:false"`
+	Kind                  string  `gorm:"column:kind;not null;default:product"`
 	TotalIncludesTax      bool    `gorm:"column:total_includes_tax;not null;default:false"`
 
 	RefundedQuantity         int64 `gorm:"column:refunded_quantity;not null;default:0"`
@@ -81,7 +81,7 @@ func (r *SalesOrderLineItemRepo) Create(ctx context.Context, li *omsDomain.Sales
 		StockStatus:      string(stockStatus),
 		PriceMinorUnits: li.PriceMinorUnits, SubtotalMinorUnits: li.SubtotalMinorUnits,
 		SubtotalTaxMinorUnits: li.SubtotalTaxMinorUnits, TotalMinorUnits: li.TotalMinorUnits,
-		TotalTaxMinorUnits: li.TotalTaxMinorUnits, VATCodeID: li.VATCodeID, LedgerAccountID: li.LedgerAccountID, FreeLine: li.FreeLine, TotalIncludesTax: li.TotalIncludesTax, CreatedAt: li.CreatedAt,
+		TotalTaxMinorUnits: li.TotalTaxMinorUnits, VATCodeID: li.VATCodeID, LedgerAccountID: li.LedgerAccountID, Kind: string(li.KindOrProduct()), TotalIncludesTax: li.TotalIncludesTax, CreatedAt: li.CreatedAt,
 		RefundedQuantity: li.RefundedQuantity, RefundedAmountMinorUnits: li.RefundedAmountMinorUnits,
 		SoldExpiryDate: li.SoldExpiryDate,
 	}
@@ -130,27 +130,94 @@ func toSalesOrderLineItemDomain(m salesOrderLineItemModel) *omsDomain.SalesOrder
 		StockStatus:      omsDomain.StockStatus(m.StockStatus),
 		PriceMinorUnits: m.PriceMinorUnits, SubtotalMinorUnits: m.SubtotalMinorUnits,
 		SubtotalTaxMinorUnits: m.SubtotalTaxMinorUnits, TotalMinorUnits: m.TotalMinorUnits,
-		TotalTaxMinorUnits: m.TotalTaxMinorUnits, VATCodeID: m.VATCodeID, LedgerAccountID: m.LedgerAccountID, FreeLine: m.FreeLine, TotalIncludesTax: m.TotalIncludesTax, CreatedAt: m.CreatedAt,
+		TotalTaxMinorUnits: m.TotalTaxMinorUnits, VATCodeID: m.VATCodeID, LedgerAccountID: m.LedgerAccountID, Kind: omsDomain.LineKind(m.Kind), TotalIncludesTax: m.TotalIncludesTax, CreatedAt: m.CreatedAt,
 		RefundedQuantity: m.RefundedQuantity, RefundedAmountMinorUnits: m.RefundedAmountMinorUnits,
 		SoldExpiryDate:       m.SoldExpiryDate,
 		CostAtSaleMinorUnits: m.CostAtSaleMinorUnits, CogsMinorUnits: m.CogsMinorUnits,
 	}
 }
 
+// goodsKinds are the kinds ListBySalesOrder returns: what stock, picking,
+// packing and the channels work with.
+var goodsKinds = []string{string(omsDomain.LineKindProduct), string(omsDomain.LineKindFree)}
+
+// chargeKinds are the kinds of an order's charges, as the partial index
+// sales_order_line_items_charges_idx names them.
+var chargeKinds = []string{string(omsDomain.LineKindShipping), string(omsDomain.LineKindFee)}
+
+// ListBySalesOrder is an order's goods lines (products and free lines),
+// not its charges: see ListAllBySalesOrder.
 func (r *SalesOrderLineItemRepo) ListBySalesOrder(ctx context.Context, salesOrderID string) ([]omsDomain.SalesOrderLineItem, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var rows []salesOrderLineItemModel
-	if err := tx.Where("sales_order_id = ?", salesOrderID).Order("created_at asc").Find(&rows).Error; err != nil {
+	if err := tx.Where("sales_order_id = ? AND kind IN ?", salesOrderID, goodsKinds).Order("created_at asc").Find(&rows).Error; err != nil {
 		return nil, fmt.Errorf("salesOrderLineItemRepo.ListBySalesOrder: %w", err)
 	}
+	return toSalesOrderLineItemsDomain(rows), nil
+}
+
+// ListAllBySalesOrder is every line of an order: its goods, then its
+// charges (shipping, fees), each in the order they were made.
+func (r *SalesOrderLineItemRepo) ListAllBySalesOrder(ctx context.Context, salesOrderID string) ([]omsDomain.SalesOrderLineItem, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []salesOrderLineItemModel
+	if err := tx.Where("sales_order_id = ?", salesOrderID).
+		Order("kind IN ('shipping', 'fee') ASC, created_at ASC").Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("salesOrderLineItemRepo.ListAllBySalesOrder: %w", err)
+	}
+	return toSalesOrderLineItemsDomain(rows), nil
+}
+
+// ChargeTotalsBySalesOrders adds up the charge lines of a page of orders
+// in one query (the partial charges index); an order without charges is
+// not in the map.
+func (r *SalesOrderLineItemRepo) ChargeTotalsBySalesOrders(ctx context.Context, salesOrderIDs []string) (map[string]omsDomain.ChargeTotals, error) {
+	out := map[string]omsDomain.ChargeTotals{}
+	if len(salesOrderIDs) == 0 {
+		return out, nil
+	}
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []struct {
+		SalesOrderID string
+		Kind         string
+		Total        int64
+		Names        string
+	}
+	if err := ownTenant(ctx, tx.Model(&salesOrderLineItemModel{})).
+		Select("sales_order_id, kind, SUM(total_minor_units) AS total, "+
+			"COALESCE(string_agg(DISTINCT NULLIF(btrim(name), ''), ', '), '') AS names").
+		Where("sales_order_id IN ? AND kind IN ?", salesOrderIDs, chargeKinds).
+		Group("sales_order_id, kind").Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("salesOrderLineItemRepo.ChargeTotalsBySalesOrders: %w", err)
+	}
+	for _, row := range rows {
+		t := out[row.SalesOrderID]
+		switch omsDomain.LineKind(row.Kind) {
+		case omsDomain.LineKindShipping:
+			t.ShippingMinorUnits = row.Total
+		case omsDomain.LineKindFee:
+			t.FeeMinorUnits, t.FeeLabel = row.Total, row.Names
+		}
+		out[row.SalesOrderID] = t
+	}
+	return out, nil
+}
+
+func toSalesOrderLineItemsDomain(rows []salesOrderLineItemModel) []omsDomain.SalesOrderLineItem {
 	out := make([]omsDomain.SalesOrderLineItem, len(rows))
 	for i, m := range rows {
 		out[i] = *toSalesOrderLineItemDomain(m)
 	}
-	return out, nil
+	return out
 }
 
 func (r *SalesOrderLineItemRepo) DeleteBySalesOrder(ctx context.Context, salesOrderID string) error {

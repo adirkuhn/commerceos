@@ -136,3 +136,16 @@ func TestCheckRevenueAccount(t *testing.T) {
 	assert.ErrorIs(t, vat.CheckRevenueAccount(sales, id("rent"), revenue), vat.ErrRevenueAccount)
 	assert.ErrorIs(t, vat.CheckRevenueAccount(vat.Code{Kind: vat.Purchase}, id("omzet"), revenue), vat.ErrRevenueNotSales)
 }
+
+func TestSalesCodes_Rate_ofAnyCodeOfTheShop(t *testing.T) {
+	s := vat.NewSalesCodes([]vat.Code{
+		{ID: "low", Kind: vat.Sales, RateBasisPoints: 900, Active: true},
+		{ID: "old", Kind: vat.Sales, RateBasisPoints: 600, Active: false},
+	})
+
+	rate, ok := s.Rate("old")
+	assert.True(t, ok)
+	assert.Equal(t, 600, rate, "a line coded before the code was retired keeps its rate")
+	_, ok = s.Rate("unknown")
+	assert.False(t, ok)
+}

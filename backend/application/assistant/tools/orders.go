@@ -81,6 +81,8 @@ type orderView struct {
 	CurrencyCode            string           `json:"currency_code"`
 	DiscountTotalMinorUnits int64            `json:"discount_total_minor_units"`
 	ShippingTotalMinorUnits int64            `json:"shipping_total_minor_units"`
+	FeeLabel                string           `json:"fee_label,omitempty"`
+	FeeTotalMinorUnits      int64            `json:"fee_total_minor_units,omitempty"`
 	TaxTotalMinorUnits      int64            `json:"tax_total_minor_units"`
 	TotalMinorUnits         int64            `json:"total_minor_units"`
 	CouponCode              string           `json:"coupon_code,omitempty"`
@@ -192,6 +194,7 @@ func (r orderResolver) idForNumber(ctx context.Context, number string) (string, 
 
 func toOrderView(res *appoms.GetSalesOrderResult) orderView {
 	o := res.SalesOrder
+	charges := omsDomain.ChargeTotalsOf(res.ChargeLines)
 	v := orderView{
 		ID: o.ID, AdminPath: adminPath(salesOrderPage, o.ID), Number: o.Number, Status: string(o.Status),
 		Customer: orderCustomer{
@@ -202,7 +205,8 @@ func toOrderView(res *appoms.GetSalesOrderResult) orderView {
 		CustomerID: deref(o.CustomerID), QuoteID: deref(o.QuoteID),
 		ShippingAddress: formatAddress(o.Shipping), CustomerNote: o.CustomerNote,
 		Lines: make([]orderLineView, 0, len(res.LineItems)), CurrencyCode: o.CurrencyCode,
-		DiscountTotalMinorUnits: o.DiscountTotalMinorUnits, ShippingTotalMinorUnits: o.ShippingTotalMinorUnits,
+		DiscountTotalMinorUnits: o.DiscountTotalMinorUnits, ShippingTotalMinorUnits: charges.ShippingMinorUnits,
+		FeeLabel: charges.FeeLabel, FeeTotalMinorUnits: charges.FeeMinorUnits,
 		TaxTotalMinorUnits: o.TaxTotalMinorUnits, TotalMinorUnits: o.TotalMinorUnits, CouponCode: o.CouponCode,
 		PaymentMethod: firstNonEmpty(o.PaymentMethodTitle, o.PaymentMethod),
 		DatePaid:      formatTimePtr(o.DatePaid), DateCompleted: formatTimePtr(o.DateCompleted),

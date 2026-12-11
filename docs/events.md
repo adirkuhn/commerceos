@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-416 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+417 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -170,7 +170,7 @@ Payload (`events.EntityAction`):
 | `channels.sale_price.backfilled` | action | A SKU's missing sale price was filled in from its external shop listing (entity_id is the SKU). changes: sale_price_minor_units, sale_end_date. data: connection_id, external_id. | envelope |
 | `channels.sales_channel.created` | action | A sales channel (web shop, Bol, POS...) was set up. data: name, type, connection_id, enrollment_mode, currency_code. | envelope |
 | `channels.sales_channel.deleted` | action | A sales channel was deleted. data: name, type. | envelope |
-| `channels.sales_channel.updated` | action | A sales channel's settings changed (changes: name, connection_id, enrollment_mode, enrollment_category_id, enrollment_tag, price_adjustment_basis_points, quantity_breaks, default_warehouse_id, storefront_mode, sign_in_url, storefront_locale, storefront_locales, active, payment_connection_id). | envelope |
+| `channels.sales_channel.updated` | action | A sales channel's settings changed (changes: name, connection_id, enrollment_mode, enrollment_category_id, enrollment_tag, price_adjustment_basis_points, quantity_breaks, default_warehouse_id, storefront_mode, sign_in_url, shipping_includes_vat, storefront_locale, storefront_locales, active, payment_connection_id). | envelope |
 | `channels.sales_channel_product_override.set` | action | A product was explicitly included in or excluded from a sales channel, overriding its enrollment rule. data: channel_id, product_id, included. | envelope |
 | `channels.sync_log_entry.dismissed` | action | A failed channel sync was dismissed from the sync log (no data). | envelope |
 | `channels.sync_schedule.failure_alerted` | action | An automatic sync kept failing for an hour and staff were alerted. data: connection_id, entity_type, direction, failing_since, error. | envelope |
@@ -393,6 +393,7 @@ Payload (`events.EntityAction`):
 | `oms.picking_session.reset` | action | A picking session was started over: its scans were removed. data: sales_order_id, removed_scan_count. | envelope |
 | `oms.picking_session.resumed` | action | A paused picking session was picked up again. data: sales_order_id. | envelope |
 | `oms.picking_session.started` | action | Picking started for a sales order. data: sales_order_id. | envelope |
+| `oms.sales_order.charges_lined` | action | An older sales order's shipping and fees, kept only as amounts on it, became its lines (the charge-line backfill) (changes: tax_total_minor_units when shipping charged at 0% took the goods' VAT out of its amount, shipping_total_minor_units, fee_label, fee_total_minor_units when a WooCommerce order was read again). data: line_count, refetched. | envelope |
 | `oms.sales_order.created` | action | A sales order was created. data: source (manual, pos, ...), status, number, currency_code, total_minor_units, customer_id, sales_channel_id, warehouse_id, line_count. | envelope |
 | `oms.sales_order.deleted` | action | A sales order was deleted with its lines (sold stock is put back; inventory raises its own events). data: source, number, status, stock_restored. | envelope |
 | `oms.sales_order.edited` | action | Staff edited a manual sales order: its lines were replaced and its addresses, note and totals set (changes: number, warehouse_id, customer_id, shipping_total_minor_units, fee_total_minor_units, tax_total_minor_units, total_minor_units). Sold stock is put back and taken again; inventory raises its own events. data: line_count. | envelope |

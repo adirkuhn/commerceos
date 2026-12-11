@@ -173,7 +173,7 @@ func missingPackItems(lineItems []omsDomain.SalesOrderLineItem, scans []omsDomai
 	}
 	var missing []MissingPackItem
 	for _, li := range lineItems {
-		if li.FreeLine {
+		if !li.IsProduct() {
 			continue // nothing to pack
 		}
 		packed := packedByLineItem[li.ID]

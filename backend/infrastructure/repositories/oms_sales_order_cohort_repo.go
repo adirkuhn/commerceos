@@ -136,7 +136,7 @@ func (r *SalesOrderRepo) SKUSetSalesBetween(ctx context.Context, skuIDs []string
 			COUNT(DISTINCT li.sales_order_id) AS order_count
 		FROM sales_order_line_items li
 		JOIN sales_orders so ON so.id = li.sales_order_id AND `+lineNotFullyRefundedSQL+`
-		WHERE li.sku_id IN ? AND so.occurred_at >= ? AND so.occurred_at < ? AND so.currency_code = ?
+		WHERE li.kind IN ('product', 'free') AND li.sku_id IN ? AND so.occurred_at >= ? AND so.occurred_at < ? AND so.currency_code = ?
 			AND so.status IN ?
 	`, skuIDs, from, to, currencyCode, revenueCountingStatuses).Scan(&row).Error
 	if err != nil {
@@ -168,7 +168,7 @@ func (r *SalesOrderRepo) ListOrderSKUsBetween(ctx context.Context, from, to time
 		SELECT DISTINCT so.id AS order_id, li.sku_id AS sku_id
 		FROM sales_order_line_items li
 		JOIN sales_orders so ON so.id = li.sales_order_id AND `+lineNotFullyRefundedSQL+`
-		WHERE li.sku_id IS NOT NULL
+		WHERE li.kind IN ('product', 'free') AND li.sku_id IS NOT NULL
 			AND so.occurred_at >= ? AND so.occurred_at < ? AND so.currency_code = ?
 			AND so.status IN ?
 		ORDER BY so.id

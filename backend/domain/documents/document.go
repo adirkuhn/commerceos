@@ -62,9 +62,10 @@ type Logo struct {
 }
 
 type Line struct {
-	// Description is "" on the shipping line (Shipping), named in the
-	// document's language when printed.
+	// Description is "" on a shipping or fee line without a name of its
+	// own (Shipping, Fee), named in the document's language when printed.
 	Shipping           bool
+	Fee                bool
 	Description        string
 	QuantityMilli      int64
 	UnitPriceMinor     int64
@@ -98,10 +99,13 @@ type Document struct {
 	Currency       string
 	// PricesIncludeTax: line prices include VAT.
 	PricesIncludeTax bool
-	Lines            []Line
-	Net, VAT, Gross  int64
-	ByRate           []RateTotal
-	Notes            string
+	// Discount is an order-level discount the lines already carry (their
+	// prices are after it), printed under them; 0 for none.
+	Discount        int64
+	Lines           []Line
+	Net, VAT, Gross int64
+	ByRate          []RateTotal
+	Notes           string
 	// PaymentReference is what the customer mentions when paying: an RF
 	// reference (see invoices.RFReference) or the number. Set for issued
 	// invoices only.
@@ -220,10 +224,11 @@ func FromQuote(q quotes.Quote, lines []Line, to Party, lang string, sender Sende
 	return d
 }
 
-// FromOrder is a sales order as its confirmation. The order's own totals
-// stand (they are what was agreed); each line's VAT rate is read back from
-// its totals and set to the nearest of rates (the shop's VAT rates), and
-// shipping and the fee take what VAT is left over.
+// FromOrder is a sales order as its confirmation, from all its lines:
+// goods, then shipping and fees. The order's own totals stand (they are
+// what was agreed); each line's VAT rate is read back from its totals and
+// set to the nearest of rates (the shop's VAT rates). Prices include VAT
+// as the goods' do; a line stored the other way is shown that way too.
 func FromOrder(o oms.SalesOrder, items []oms.SalesOrderLineItem, rates []int, lang string, sender Sender) Document {
 	day := time.Date(o.OccurredAt.Year(), o.OccurredAt.Month(), o.OccurredAt.Day(), 0, 0, 0, 0, time.UTC)
 	b := o.Billing
@@ -238,14 +243,33 @@ func FromOrder(o oms.SalesOrder, items []oms.SalesOrderLineItem, rates []int, la
 		Kind: KindOrder, Language: language(lang), Number: o.Number, Date: &day, Reference: o.CustomerReference, LayoutID: o.LayoutID,
 		Sender: sender, Recipient: to, RecipientEmail: strings.TrimSpace(b.Email), Currency: o.CurrencyCode,
 		Gross: o.TotalMinorUnits, VAT: o.TaxTotalMinorUnits, Net: o.TotalMinorUnits - o.TaxTotalMinorUnits,
+		Discount: o.DiscountTotalMinorUnits,
 	}
-	incl := len(items) == 0 || items[0].TotalIncludesTax
+	goods, _ := oms.SplitLines(items)
+	incl := len(goods) == 0 || goods[0].TotalIncludesTax
 	d.PricesIncludeTax = incl
 	byRate := map[int]*RateTotal{}
 	var order []int
-	add := func(rate int, net, vat int64) {
-		if net == 0 && vat == 0 {
-			return
+	for _, li := range items {
+		net, tax := li.TotalExclTax(), li.TotalTaxMinorUnits
+		rate := nearestRate(abs64(net), abs64(tax), rates)
+		amount, price := net, li.PriceMinorUnits
+		if incl {
+			amount = net + tax
+		}
+		if li.TotalIncludesTax != incl && li.Quantity > 0 {
+			price = amount / li.Quantity
+		}
+		line := Line{Description: li.Name, QuantityMilli: li.Quantity * 1000, UnitPriceMinor: price, VATRateBasisPoints: rate, AmountMinor: amount}
+		if li.IsCharge() {
+			line.QuantityMilli, line.UnitPriceMinor = 1000, amount
+			if strings.TrimSpace(li.Name) == "" {
+				line.Shipping, line.Fee = li.Kind == oms.LineKindShipping, li.Kind == oms.LineKindFee
+			}
+		}
+		d.Lines = append(d.Lines, line)
+		if net == 0 && tax == 0 {
+			continue
 		}
 		r, ok := byRate[rate]
 		if !ok {
@@ -254,39 +278,19 @@ func FromOrder(o oms.SalesOrder, items []oms.SalesOrderLineItem, rates []int, la
 			order = append(order, rate)
 		}
 		r.Net += net
-		r.VAT += vat
+		r.VAT += tax
 	}
-	netOf := func(amount, vat int64) int64 {
-		if incl {
-			return amount - vat
-		}
-		return amount
-	}
-	var itemVAT int64
-	for _, li := range items {
-		net := netOf(li.TotalMinorUnits, li.TotalTaxMinorUnits)
-		rate := nearestRate(net, li.TotalTaxMinorUnits, rates)
-		itemVAT += li.TotalTaxMinorUnits
-		add(rate, net, li.TotalTaxMinorUnits)
-		d.Lines = append(d.Lines, Line{Description: li.Name, QuantityMilli: li.Quantity * 1000, UnitPriceMinor: li.PriceMinorUnits,
-			VATRateBasisPoints: rate, AmountMinor: li.TotalMinorUnits})
-	}
-	extras := o.ShippingTotalMinorUnits + o.FeeTotalMinorUnits
-	leftVAT := o.TaxTotalMinorUnits - itemVAT
-	extraRate := nearestRate(netOf(extras, leftVAT), leftVAT, rates)
-	if o.ShippingTotalMinorUnits != 0 {
-		d.Lines = append(d.Lines, Line{Shipping: true, QuantityMilli: 1000, UnitPriceMinor: o.ShippingTotalMinorUnits,
-			VATRateBasisPoints: extraRate, AmountMinor: o.ShippingTotalMinorUnits})
-	}
-	if o.FeeTotalMinorUnits != 0 {
-		d.Lines = append(d.Lines, Line{Description: o.FeeLabel, QuantityMilli: 1000, UnitPriceMinor: o.FeeTotalMinorUnits,
-			VATRateBasisPoints: extraRate, AmountMinor: o.FeeTotalMinorUnits})
-	}
-	add(extraRate, netOf(extras, leftVAT), leftVAT)
 	for _, rate := range order {
 		d.ByRate = append(d.ByRate, *byRate[rate])
 	}
 	return d
+}
+
+func abs64(n int64) int64 {
+	if n < 0 {
+		return -n
+	}
+	return n
 }
 
 // nearestRate is the rate vat on net works out to, set to the nearest of

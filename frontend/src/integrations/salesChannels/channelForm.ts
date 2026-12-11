@@ -23,6 +23,8 @@ export interface ChannelFormState {
   // Headless 'internal' channels: the merchant's page that completes
   // shopper sign-in ("" = none). Themed stores use their hosted /login.
   signInUrl: string
+  // 'internal' channels: whether the shipping price shoppers see includes VAT.
+  shippingIncludesVat: boolean
   // 'internal' channels: the storefront's default language ("" = the
   // company language, new channels only) and the others shoppers can
   // switch to.
@@ -34,7 +36,7 @@ export function emptyForm(): ChannelFormState {
   return {
     name: '', channelType: 'woocommerce', connectionId: '', enrollmentMode: 'all', enrollmentCategoryId: '',
     enrollmentTag: '', active: true, defaultWarehouseId: '', channelWarehouseId: '', paymentConnectionId: '',
-    currencyCode: '', storefrontMode: 'headless', signInUrl: '', storefrontLocale: '', storefrontLocales: [],
+    currencyCode: '', storefrontMode: 'headless', signInUrl: '', shippingIncludesVat: true, storefrontLocale: '', storefrontLocales: [],
   }
 }
 
@@ -58,6 +60,7 @@ export function toForm(channel: SalesChannel, connections: Connection[]): Channe
     currencyCode: channel.currency_code ?? '',
     storefrontMode: channel.storefront_mode ?? 'headless',
     signInUrl: channel.sign_in_url ?? '',
+    shippingIncludesVat: channel.shipping_includes_vat ?? true,
     storefrontLocale: channel.storefront_locale ?? 'en',
     storefrontLocales: (channel.storefront_locales ?? []).filter(l => l !== (channel.storefront_locale ?? 'en')),
   }

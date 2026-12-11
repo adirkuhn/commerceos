@@ -38,6 +38,9 @@ type UpdateSalesChannelInput struct {
 	// SignInURL: nil keeps the current page, blank clears it -- see
 	// channels.ResolveSignInURL.
 	SignInURL *string
+	// ShippingIncludesVAT, nil keeping the current setting -- see
+	// SalesChannel.ShippingIncludesVAT.
+	ShippingIncludesVAT *bool
 	// StorefrontLocale, "" meaning "keep the current language".
 	StorefrontLocale channelsDomain.StorefrontLocale
 	// StorefrontLocales, nil meaning "keep", replaces the other languages
@@ -123,6 +126,9 @@ func (uc *UpdateSalesChannelUseCase) Execute(ctx context.Context, in UpdateSales
 		existing.DefaultWarehouseID = in.DefaultWarehouseID
 		existing.StorefrontMode = storefrontMode
 		existing.SignInURL = signInURL
+		if in.ShippingIncludesVAT != nil {
+			existing.ShippingIncludesVAT = *in.ShippingIncludesVAT
+		}
 		existing.StorefrontLocale = storefrontLocale
 		existing.StorefrontLocales = storefrontLocales
 		existing.Active = in.Active

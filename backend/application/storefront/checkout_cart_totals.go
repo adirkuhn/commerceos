@@ -19,6 +19,7 @@ import (
 // disagree on what a cart is about to cost.
 type checkoutTotals struct {
 	LineItems           []appoms.CreateSalesOrderLineItemInput
+	ChargeLines         []appoms.ChargeLineInput
 	SubtotalMinorUnits  int64
 	TaxTotalMinorUnits  int64
 	ShippingMinorUnits  int64
@@ -30,25 +31,18 @@ type checkoutTotals struct {
 	CurrencyCode        string
 }
 
-func (uc *CheckoutCartUseCase) computeTotals(ctx context.Context, cart *storefrontDomain.Cart, shipping CheckoutAddressInput, wantShippingTitle string) (*checkoutTotals, error) {
+// computeTotals prices a cart for checkout (see priceCart): shipping
+// includes VAT or not as the channel says.
+func (uc *CheckoutCartUseCase) computeTotals(ctx context.Context, cart *storefrontDomain.Cart, shippingIncludesVAT bool, shipping CheckoutAddressInput, wantShippingTitle string) (*checkoutTotals, error) {
 	codes, err := uc.loadVATCodes(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("load tax config: %w", err)
 	}
 
-	lineItems := make([]appoms.CreateSalesOrderLineItemInput, len(cart.Items))
-	var subtotal, taxTotal int64
+	var subtotal int64
 	currency := ""
-	for i, item := range cart.Items {
-		lineSubtotal := item.Quantity * item.PriceMinorUnits
-		lineTax := computeLineTax(lineSubtotal, item.VATCodeID, codes)
-		lineItems[i] = appoms.CreateSalesOrderLineItemInput{
-			SKUID: item.SKUID, Name: item.ProductName, SKUCode: item.SKUCode, Quantity: item.Quantity,
-			PriceMinorUnits: item.PriceMinorUnits, SubtotalMinorUnits: lineSubtotal, SubtotalTaxMinorUnits: lineTax,
-			TotalMinorUnits: lineSubtotal, TotalTaxMinorUnits: lineTax,
-		}
-		subtotal += lineSubtotal
-		taxTotal += lineTax
+	for _, item := range cart.Items {
+		subtotal += item.Quantity * item.PriceMinorUnits
 		currency = item.CurrencyCode
 	}
 	// Best-effort: NL/BE only (MyParcel's own API constraint), and only
@@ -73,13 +67,13 @@ func (uc *CheckoutCartUseCase) computeTotals(ctx context.Context, cart *storefro
 		couponCode = *cart.CouponCode
 	}
 
-	total := subtotal + taxTotal + shippingAmount - discountAmount
+	priced := priceCart(cart.Items, codes, discountAmount, shippingAmount, shippingMethodTitle, shippingIncludesVAT)
 
 	return &checkoutTotals{
-		LineItems: lineItems, SubtotalMinorUnits: subtotal, TaxTotalMinorUnits: taxTotal,
+		LineItems: priced.LineItems, ChargeLines: priced.ChargeLines, SubtotalMinorUnits: subtotal, TaxTotalMinorUnits: priced.Tax,
 		ShippingMinorUnits: shippingAmount, ShippingMethodTitle: shippingMethodTitle,
 		DiscountMinorUnits: discountAmount, CouponCode: couponCode, CouponID: couponID,
-		TotalMinorUnits: total, CurrencyCode: currency,
+		TotalMinorUnits: priced.Total, CurrencyCode: currency,
 	}, nil
 }
 

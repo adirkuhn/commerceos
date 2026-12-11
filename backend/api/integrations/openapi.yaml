@@ -1837,7 +1837,7 @@ components:
 
     SalesChannel:
       type: object
-      required: [id, name, type, enrollment_mode, storefront_mode, active, created_at, updated_at]
+      required: [id, name, type, enrollment_mode, storefront_mode, shipping_includes_vat, active, created_at, updated_at]
       properties:
         id: { type: string }
         name: { type: string }
@@ -1893,6 +1893,12 @@ components:
             frontend that completes shopper sign-in. Emailed sign-in links
             point here with "?token=..." added. Themed storefronts use their
             hosted /login page instead.
+        shipping_includes_vat:
+          type: boolean
+          description: >-
+            Internal channels: whether the shipping price shoppers see
+            includes VAT (taken out of it, at the VAT of the goods) or has
+            it added on top.
         active: { type: boolean }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
@@ -1951,6 +1957,9 @@ components:
             Absolute https URL (plain http only for localhost) of the page
             that completes shopper sign-in on a headless internal channel.
             Omitted or blank means none.
+        shipping_includes_vat:
+          type: boolean
+          description: Whether the shipping price shoppers see includes VAT; omitted means it does.
 
     UpdateSalesChannelRequest:
       type: object
@@ -1986,6 +1995,9 @@ components:
             Absolute https URL (plain http only for localhost) of the page
             that completes shopper sign-in on a headless internal channel.
             Omitted keeps the current page; blank clears it.
+        shipping_includes_vat:
+          type: boolean
+          description: Whether the shipping price shoppers see includes VAT; omitted keeps the current setting.
         active: { type: boolean }
 
     SalesChannelResponse:

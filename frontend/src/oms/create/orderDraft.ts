@@ -132,21 +132,50 @@ export interface PricingContext {
   codes?: RateCode[]
 }
 
-/** Shipping and the fee are taxed at the shop's default rate. */
+/**
+ * Splits a charge (shipping, a fee) over the goods' VAT rates in
+ * proportion to their net amounts, the remainder to the largest share --
+ * the server's split (domain/vat FollowGoods), by rate here. No goods with
+ * a net amount: one share at fallbackRate.
+ */
+export function followGoods(goods: { rate: number; net: number }[], amount: number, fallbackRate: number): { rate: number; amount: number }[] {
+  if (amount === 0) return []
+  const nets = new Map<number, number>()
+  for (const g of goods) nets.set(g.rate, (nets.get(g.rate) ?? 0) + g.net)
+  const kept = [...nets].filter(([, net]) => net > 0)
+  const total = kept.reduce((s, [, net]) => s + net, 0)
+  if (total === 0) return [{ rate: fallbackRate, amount }]
+  const sign = amount < 0 ? -1 : 1
+  const abs = Math.abs(amount)
+  const shares = kept.map(([rate, net]) => ({ rate, amount: Math.floor(abs * net / total) }))
+  let largest = 0
+  shares.forEach((sh, i) => { if (sh.amount > shares[largest].amount) largest = i })
+  shares[largest].amount += abs - shares.reduce((s, sh) => s + sh.amount, 0)
+  return shares.map(sh => ({ rate: sh.rate, amount: sh.amount * sign }))
+}
+
+/** Shipping and the fee follow the VAT of the goods (see followGoods). */
 export function draftTotals(d: { lines: DraftLine[]; shipping: number; fee: number; defaultRateBasisPoints: number; pricesIncludeTax: boolean; codes?: RateCode[] }): DraftTotals {
-  const lines = d.lines.map(l => priceLine(l.quantity, l.unitPrice, lineRate(l, d.codes), d.pricesIncludeTax))
-  const extras = [d.shipping, d.fee].map(a => priceLine(1, a, d.defaultRateBasisPoints, d.pricesIncludeTax))
+  const lineRates = d.lines.map(l => lineRate(l, d.codes))
+  const lines = d.lines.map((l, i) => priceLine(l.quantity, l.unitPrice, lineRates[i], d.pricesIncludeTax))
+  const goods = lines.map((l, i) => ({ rate: lineRates[i], net: d.pricesIncludeTax ? l.total - l.tax : l.total }))
+  const charges = [d.shipping, d.fee].flatMap(a => followGoods(goods, a, d.defaultRateBasisPoints))
+  const priced = [
+    ...lines.map((l, i) => ({ ...l, rate: lineRates[i] })),
+    ...charges.map(c => {
+      const p = priceLine(1, Math.abs(c.amount), c.rate, d.pricesIncludeTax)
+      return c.amount < 0 ? { total: -p.total, tax: -p.tax, rate: c.rate } : { ...p, rate: c.rate }
+    }),
+  ]
   const subtotal = lines.reduce((s, l) => s + l.total, 0)
-  const tax = [...lines, ...extras].reduce((s, l) => s + l.tax, 0)
+  const tax = priced.reduce((s, l) => s + l.tax, 0)
   const gross = subtotal + d.shipping + d.fee
   const total = d.pricesIncludeTax ? gross : gross + tax
-  const rates = [...d.lines.map(l => lineRate(l, d.codes)), d.defaultRateBasisPoints, d.defaultRateBasisPoints]
   const byRate: RateSplit[] = []
-  ;[...lines, ...extras].forEach((l, i) => {
+  priced.forEach(l => {
     if (l.total === 0) return
-    const rate = rates[i]
-    let r = byRate.find(x => x.rate_basis_points === rate)
-    if (!r) byRate.push(r = { rate_basis_points: rate, net_minor: 0, vat_minor: 0 })
+    let r = byRate.find(x => x.rate_basis_points === l.rate)
+    if (!r) byRate.push(r = { rate_basis_points: l.rate, net_minor: 0, vat_minor: 0 })
     r.net_minor += d.pricesIncludeTax ? l.total - l.tax : l.total
     r.vat_minor += l.tax
   })

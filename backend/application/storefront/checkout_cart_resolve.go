@@ -43,6 +43,8 @@ func (uc *CheckoutCartUseCase) loadOpenCart(ctx context.Context, token string) (
 type checkoutChannel struct {
 	warehouseID string
 	language    locale.Locale
+	// shippingIncludesVAT: see channels.SalesChannel.ShippingIncludesVAT.
+	shippingIncludesVAT bool
 }
 
 func (uc *CheckoutCartUseCase) resolveChannel(ctx context.Context, salesChannelID string) (checkoutChannel, error) {
@@ -55,7 +57,7 @@ func (uc *CheckoutCartUseCase) resolveChannel(ctx context.Context, salesChannelI
 		if channel.DefaultWarehouseID == nil {
 			return storefrontDomain.ErrChannelWarehouseNotConfigured
 		}
-		out = checkoutChannel{warehouseID: *channel.DefaultWarehouseID, language: channel.StorefrontLocale}
+		out = checkoutChannel{warehouseID: *channel.DefaultWarehouseID, language: channel.StorefrontLocale, shippingIncludesVAT: channel.ShippingIncludesVAT}
 		return nil
 	})
 	return out, err

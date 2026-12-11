@@ -106,7 +106,7 @@ func newTestHandlerWith(s lockStubs) *omshandler.Handler {
 		&stubListSalesOrderActivities{},
 		s.startPacking, &stubGetPackingSession{}, &stubTouchPackingSession{}, &stubResetPackingSession{},
 		&stubScanPackItem{}, &stubDeletePackScan{}, &stubCompletePacking{}, &stubBuildPickList{}, s.queue, s.markPicked, &stubResolvePickScanCode{},
-		omshandler.SessionLockUseCases{ReleasePacking: s.releasePacking, ReleasePicking: s.releasePicking, TakeOverPacking: s.takeOverPacking, TakeOverPicking: s.takeOverPicking}, s.pickingQueue, &stubListSalesOrderLineChanges{}).WithOrigins(&stubOriginLister{})
+		omshandler.SessionLockUseCases{ReleasePacking: s.releasePacking, ReleasePicking: s.releasePicking, TakeOverPacking: s.takeOverPacking, TakeOverPicking: s.takeOverPicking}, s.pickingQueue, &stubListSalesOrderLineChanges{}).WithOrigins(&stubOriginLister{}).WithCharges(&stubChargeLister{})
 }
 
 func routerFor(role middleware.Role, h *omshandler.Handler) *gin.Engine {

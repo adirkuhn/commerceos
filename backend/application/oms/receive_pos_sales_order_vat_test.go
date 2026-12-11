@@ -11,6 +11,7 @@ import (
 	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	appoms "github.com/adirkuhn/commerceos/application/oms"
 	apptax "github.com/adirkuhn/commerceos/application/tax"
+	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	"github.com/adirkuhn/commerceos/domain/vat"
 )
@@ -88,4 +89,32 @@ func TestReceivePOSSalesOrder_aRateWithoutCodeRecordsAPostingProblem(t *testing.
 
 	assert.Nil(t, lines.created[0].VATCodeID)
 	assert.Equal(t, []string{"sales-order-1"}, problems.orders)
+}
+
+func TestReceivePOSSalesOrder_tillDiscountAndShippingAreLinesWithVAT(t *testing.T) {
+	orders, lineItemRepo := &stubSalesOrderRepo{}, &stubSalesOrderLineItemRepo{}
+	codes := apptax.NewSalesLineCodes(&stubVATCodes{codes: dutchSalesCodes()}, nil, &stubVATProblems{})
+	uc := appoms.NewReceivePOSSalesOrderUseCase(newMockGormDBN(t, 1), orders, &stubOrigins{}, lineItemRepo,
+		&stubSalesOrderLineItemStockMovementRepo{}, &stubSalesOrderPaymentRepo{}, &stubSKURepo{}, &stubRecordMovement{}, &eventrecordtest.Outbox{}, codes)
+
+	// €21.80 of 9% goods, €2.18 off at the till, €5.45 shipping.
+	_, err := uc.Execute(context.Background(), appoms.ReceivePOSSalesOrderInput{
+		ExternalOrderID: "pos-2", WarehouseID: "warehouse-1", CurrencyCode: "EUR", OccurredAt: time.Now(), Status: "processing",
+		DiscountTotalMinorUnits: 218, ShippingTotalMinorUnits: 545, TotalMinorUnits: 2507, TaxTotalMinorUnits: 180,
+		LineItems: []appoms.ReceivePOSSalesOrderLineItemInput{
+			{Name: "Cheese", Quantity: 1, PriceMinorUnits: 2180, SubtotalMinorUnits: 2180, TotalMinorUnits: 2180, TotalTaxMinorUnits: 180},
+		},
+	})
+
+	require.NoError(t, err)
+	require.Len(t, lineItemRepo.created, 2)
+	cheese, shipping := lineItemRepo.created[0], lineItemRepo.created[1]
+	assert.Equal(t, int64(1962), cheese.TotalMinorUnits)
+	assert.Equal(t, int64(162), cheese.TotalTaxMinorUnits, "VAT on what was paid")
+	assert.Equal(t, omsDomain.LineKindShipping, shipping.Kind)
+	assert.Equal(t, "sales-low", *shipping.VATCodeID)
+	assert.Equal(t, int64(545), shipping.TotalMinorUnits)
+	assert.Equal(t, int64(45), shipping.TotalTaxMinorUnits)
+	assert.Equal(t, int64(207), orders.created[0].TaxTotalMinorUnits)
+	assert.Equal(t, int64(2507), orders.created[0].TotalMinorUnits, "what was paid stands")
 }

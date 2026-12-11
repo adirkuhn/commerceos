@@ -27,5 +27,5 @@ const (
 // line refund doesn't touch). orderRef is the sales_orders alias or table
 // name in the calling query.
 func netOrderRevenueSQL(orderRef string) string {
-	return `(` + orderRef + `.total_minor_units - COALESCE((SELECT SUM(rl.refunded_amount_minor_units) FROM sales_order_line_items rl WHERE rl.sales_order_id = ` + orderRef + `.id), 0))`
+	return `(` + orderRef + `.total_minor_units - COALESCE((SELECT SUM(rl.refunded_amount_minor_units) FROM sales_order_line_items rl WHERE rl.sales_order_id = ` + orderRef + `.id AND rl.kind IN ('product', 'free')), 0))`
 }

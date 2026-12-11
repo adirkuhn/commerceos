@@ -190,7 +190,7 @@ func (s stubOrders) FindByID(_ context.Context, id string) (*oms.SalesOrder, err
 	o := s.order
 	return &o, nil
 }
-func (s stubOrders) ListBySalesOrder(context.Context, string) ([]oms.SalesOrderLineItem, error) {
+func (s stubOrders) ListAllBySalesOrder(context.Context, string) ([]oms.SalesOrderLineItem, error) {
 	return s.lines, nil
 }
 

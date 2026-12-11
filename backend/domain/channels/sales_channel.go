@@ -146,6 +146,10 @@ type SalesChannel struct {
 	// SignInURL is a headless storefront's page that completes shopper
 	// sign-in (see ResolveSignInURL); nil when not configured.
 	SignInURL *string
+	// ShippingIncludesVAT says whether an internal storefront's shipping
+	// price, as shoppers see it, includes VAT (taken out of it, at the
+	// VAT of the goods) or has it added on top. True by default.
+	ShippingIncludesVAT bool
 	// StorefrontLocale -- see StorefrontLocale's own doc comment. The
 	// storefront's default language.
 	StorefrontLocale StorefrontLocale

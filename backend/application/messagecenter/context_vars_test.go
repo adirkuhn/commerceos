@@ -33,7 +33,7 @@ func sampleLoadedOrder() *loadedOrder {
 		order: &omsDomain.SalesOrder{
 			Number: "1001", Status: omsDomain.SalesOrderStatusShipped, CurrencyCode: "EUR",
 			OccurredAt:              time.Date(2026, 10, 9, 15, 0, 0, 0, time.UTC),
-			ShippingTotalMinorUnits: 495, DiscountTotalMinorUnits: 100, TaxTotalMinorUnits: 173, TotalMinorUnits: 1393,
+			DiscountTotalMinorUnits: 100, TaxTotalMinorUnits: 173, TotalMinorUnits: 1393,
 			Billing:             omsDomain.Address{FirstName: "Bia", LastName: "Lima", Email: "bia@x.nl"},
 			Shipping:            omsDomain.Address{FirstName: "Ana", LastName: "Souza", Address1: "Kalverstraat 10", Postcode: "1012 PA", City: "Amsterdam", Country: "NL"},
 			ShippingMethodTitle: "PostNL standaard", PaymentMethodTitle: "iDEAL", CustomerNote: "ring twice",
@@ -41,6 +41,11 @@ func sampleLoadedOrder() *loadedOrder {
 		customer: &customersDomain.Customer{FirstName: "Ana", LastName: "Souza", Email: "ana@x.nl"},
 		lines: []omsDomain.SalesOrderLineItem{
 			{Name: "Pão de queijo", SKUCode: "PQ-1", Quantity: 2, PriceMinorUnits: 499, TotalMinorUnits: 998},
+		},
+		// Shipping at two rates: its lines add up.
+		charges: []omsDomain.SalesOrderLineItem{
+			{Kind: omsDomain.LineKindShipping, Name: "PostNL", Quantity: 1, TotalMinorUnits: 300},
+			{Kind: omsDomain.LineKindShipping, Name: "PostNL", Quantity: 1, TotalMinorUnits: 195},
 		},
 		shipment:    &shippingDomain.Shipment{Carrier: shippingDomain.CarrierPostNL, Barcode: "3S1"},
 		trackingURL: "https://t/3S1",

@@ -38,6 +38,8 @@ func (uc *ImportWooOrdersUseCase) createOne(ctx context.Context, in ImportWooOrd
 	taxMinorUnits, _ := ParseWooPriceToMinorUnits(wo.TotalTax)
 	stockReducing := status.ReducesStock() && !in.SkipStockMovements
 	localDelivery := wooLocalDelivery(wo, externalOrderID)
+	charges := wooCharges(wo)
+	chargeTotals := wooChargeTotals(charges)
 
 	var order omsDomain.SalesOrder
 	var createdLineItems []omsDomain.SalesOrderLineItem
@@ -51,6 +53,7 @@ func (uc *ImportWooOrdersUseCase) createOne(ctx context.Context, in ImportWooOrd
 			Billing: wooAddressToOMS(wo.Billing), Shipping: wooAddressToOMS(wo.Shipping),
 			CustomerNote: wo.CustomerNote, CurrencyCode: wo.Currency,
 			DiscountTotalMinorUnits: discountMinorUnits, ShippingTotalMinorUnits: shippingMinorUnits,
+			FeeLabel: chargeTotals.FeeLabel, FeeTotalMinorUnits: chargeTotals.FeeMinorUnits,
 			TaxTotalMinorUnits: taxMinorUnits, TotalMinorUnits: totalMinorUnits,
 			PaymentMethod: wo.PaymentMethod, PaymentMethodTitle: wo.PaymentMethodTitle,
 			ShippingMethod: wo.ShippingMethod, ShippingMethodTitle: wo.ShippingMethodTitle, TransactionID: wo.TransactionID,
@@ -131,6 +134,14 @@ func (uc *ImportWooOrdersUseCase) createOne(ctx context.Context, in ImportWooOrd
 				return err
 			}
 			createdLineItems = append(createdLineItems, lineItem)
+		}
+		// Shipping and fees are lines of their own, coded by what Woo
+		// charged on them.
+		for _, charge := range wooChargeLineItems(vatCodes, order.TenantID, charges, now) {
+			charge.SalesOrderID = order.ID
+			if err := uc.lineItemRepo.Create(ctx, &charge); err != nil {
+				return err
+			}
 		}
 		if err := vatCodes.Done(ctx, order.ID); err != nil {
 			return err

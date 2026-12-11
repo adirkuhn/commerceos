@@ -168,10 +168,17 @@ type SalesOrder struct {
 	SenderIdentityID *string
 
 	CurrencyCode            string
+	// DiscountTotalMinorUnits is the order-level discount (a coupon, a
+	// discount at the till), already spread over the goods lines' totals
+	// (see SpreadDiscount): shown, never taken off again.
 	DiscountTotalMinorUnits int64
+	// ShippingTotalMinorUnits, FeeLabel and FeeTotalMinorUnits are the
+	// order's shipping and fee as they were stored before charges became
+	// lines (LineKindShipping/LineKindFee). Still written, but read only
+	// as input to backfilling an older order's charge lines: what an
+	// order charges is its charge lines (ChargeTotalsOf). The columns go
+	// once every order has its charge lines.
 	ShippingTotalMinorUnits int64
-	// FeeLabel/FeeTotalMinorUnits are one extra charge (handling, pallet...)
-	// added on the admin's order form; 0 when none. Part of TotalMinorUnits.
 	FeeLabel           string
 	FeeTotalMinorUnits int64
 	TaxTotalMinorUnits int64
@@ -330,10 +337,11 @@ type SalesOrderLineItem struct {
 	// the SKU had no tax class set, or for line items created before this
 	// field existed.
 	VATCodeID *string
-	// FreeLine is a line typed on a manual order with no product, such as
-	// "Installation": billed only, never stocked, picked or matched to a
-	// SKU (SKUID stays nil). VATCodeID says what it is taxed at.
-	FreeLine bool
+	// Kind is what the line bills: goods (a product, a free line) or a
+	// charge on the order (shipping, a fee) -- see LineKind. "" reads as a
+	// product line. A free line or a charge has no SKU; VATCodeID says what
+	// it is taxed at.
+	Kind LineKind
 	// LedgerAccountID is the line's category: the revenue account it is
 	// booked to. Nil books it to the shop's sales account.
 	LedgerAccountID *string
@@ -396,11 +404,12 @@ type SalesOrderLineItem struct {
 // DisplayNumber is the human-facing order reference.
 func (o SalesOrder) DisplayNumber() string { return o.Number }
 
-// StockedLines leaves out free lines: what picking and packing handle.
+// StockedLines leaves out free lines and charges: what picking and
+// packing handle.
 func StockedLines(lines []SalesOrderLineItem) []SalesOrderLineItem {
 	out := make([]SalesOrderLineItem, 0, len(lines))
 	for _, l := range lines {
-		if !l.FreeLine {
+		if l.KindOrProduct() == LineKindProduct {
 			out = append(out, l)
 		}
 	}

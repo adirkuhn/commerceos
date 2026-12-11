@@ -193,9 +193,21 @@ type WooOrder struct {
 	DatePaid      string // "" if unpaid
 	DateCompleted string // "" if not completed
 	LineItems     []WooOrderLineItem
-	// FeeLines are the order's extra charges (e.g. a packaging fee) --
-	// part of Total, not imported as lines.
+	// ShippingLines are the order's shipping methods, each with its own
+	// amount and tax (ShippingTotal/ShippingTax are their sums).
+	ShippingLines []WooShippingLine
+	// FeeLines are the order's extra charges (e.g. a packaging fee, or a
+	// negative discount fee) -- part of Total.
 	FeeLines []WooFeeLine
+}
+
+// WooShippingLine is one shipping method on a Woo order; Total (without
+// tax) and TotalTax are raw decimal strings.
+type WooShippingLine struct {
+	MethodID    string
+	MethodTitle string
+	Total       string
+	TotalTax    string
 }
 
 // WooLocalDelivery is an order's booked own delivery as Woo stores it:
@@ -207,11 +219,16 @@ type WooLocalDelivery struct {
 	PresenceConfirmedAt string
 }
 
-// WooFeeLine is one fee on a Woo order; Total/TotalTax are raw decimal strings.
+// WooFeeLine is one fee on a Woo order; Total (without tax) and TotalTax
+// are raw decimal strings, Total negative for a discount fee. TaxClass is
+// the Woo tax class it is taxed under ("" the standard class), TaxStatus
+// "taxable" or "none".
 type WooFeeLine struct {
-	Name     string
-	Total    string
-	TotalTax string
+	Name      string
+	TaxClass  string
+	TaxStatus string
+	Total     string
+	TotalTax  string
 }
 
 type WooAddress struct {

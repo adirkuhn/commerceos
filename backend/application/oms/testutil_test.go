@@ -200,6 +200,9 @@ type stubSalesOrderLineItemRepo struct {
 	createErr             error
 	created               []omsDomain.SalesOrderLineItem
 	listBySalesOrder      []omsDomain.SalesOrderLineItem
+	// charges are the order's charge lines, which ListAllBySalesOrder
+	// adds after listBySalesOrder.
+	charges               []omsDomain.SalesOrderLineItem
 	listErr               error
 	deleteBySalesOrderErr error
 	gotDeleteSalesOrderID string
@@ -233,6 +236,20 @@ func (s *stubSalesOrderLineItemRepo) ListBySalesOrder(_ context.Context, _ strin
 		return nil, s.listErr
 	}
 	return s.listBySalesOrder, nil
+}
+func (s *stubSalesOrderLineItemRepo) ListAllBySalesOrder(ctx context.Context, id string) ([]omsDomain.SalesOrderLineItem, error) {
+	goods, err := s.ListBySalesOrder(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return append(append([]omsDomain.SalesOrderLineItem{}, goods...), s.charges...), nil
+}
+func (s *stubSalesOrderLineItemRepo) ChargeTotalsBySalesOrders(_ context.Context, ids []string) (map[string]omsDomain.ChargeTotals, error) {
+	out := map[string]omsDomain.ChargeTotals{}
+	if len(s.charges) > 0 && len(ids) > 0 {
+		out[ids[0]] = omsDomain.ChargeTotalsOf(s.charges)
+	}
+	return out, nil
 }
 func (s *stubSalesOrderLineItemRepo) DeleteBySalesOrder(_ context.Context, salesOrderID string) error {
 	s.gotDeleteSalesOrderID = salesOrderID

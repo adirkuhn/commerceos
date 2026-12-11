@@ -213,6 +213,7 @@ func (s *Service) issuedInvoice(ctx context.Context, id string) (*invoices.Invoi
 	if err != nil {
 		return nil, documents.Document{}, workflows.Workflow{}, err
 	}
+	s.withOrderDiscount(ctx, &d, *inv)
 	if _, err := s.withPaymentText(ctx, &d, *inv, w); err != nil {
 		return nil, documents.Document{}, workflows.Workflow{}, err
 	}

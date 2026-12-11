@@ -247,7 +247,8 @@
     "seller": "Verkoper",
     "shipping": "Afleveradres",
     "shipTo": "Verzenden naar",
-    "vat": "Btw-nummer: {{value}}"
+    "vat": "Btw-nummer: {{value}}",
+    "discountIncl": "incl. {{amount}} korting"
   },
   "soldExpiry": "Verk. THT {{date}}",
   "soldExpiryTooltip": "Door WooCommerce gemeld bij het afrekenen -- komt mogelijk niet overeen met de werkelijk toegewezen partij",

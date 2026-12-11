@@ -1385,6 +1385,12 @@ func (s *stubOrdersLineItemRepo) FindByID(_ context.Context, _ string) (*omsDoma
 func (s *stubOrdersLineItemRepo) ListBySalesOrder(_ context.Context, _ string) ([]omsDomain.SalesOrderLineItem, error) {
 	return nil, nil
 }
+func (s *stubOrdersLineItemRepo) ListAllBySalesOrder(_ context.Context, _ string) ([]omsDomain.SalesOrderLineItem, error) {
+	return nil, nil
+}
+func (s *stubOrdersLineItemRepo) ChargeTotalsBySalesOrders(_ context.Context, _ []string) (map[string]omsDomain.ChargeTotals, error) {
+	return map[string]omsDomain.ChargeTotals{}, nil
+}
 func (s *stubOrdersLineItemRepo) DeleteBySalesOrder(_ context.Context, _ string) error { return nil }
 func (s *stubOrdersLineItemRepo) Update(_ context.Context, id string, fields map[string]any) error {
 	s.updateCalls = append(s.updateCalls, struct {

@@ -152,6 +152,35 @@ export interface SalesOrderDetail {
   // Empty when the source sent no breakdown. Optional: older fixtures (and
   // a backend from before split payments) omit it; missing means none.
   payments?: SalesOrderPayment[]
+  // Shipping and fees as lines, each with its own VAT code (line_items
+  // are the goods). Optional: older fixtures omit it.
+  charge_lines?: SalesOrderChargeLine[]
+}
+
+export type SalesOrderChargeKind = 'shipping' | 'fee'
+
+export interface SalesOrderChargeLine {
+  id: string
+  kind: SalesOrderChargeKind
+  name: string
+  total_minor_units: number
+  total_tax_minor_units: number
+  total_includes_tax: boolean
+  total_excl_tax_minor_units: number
+  total_incl_tax_minor_units: number
+  vat_code_id?: string | null
+  ledger_account_id?: string | null
+}
+
+// A shipping or fee line sent with an order; without a VAT code it
+// follows the VAT of the goods.
+export interface CreateSalesOrderChargeLineInput {
+  kind: SalesOrderChargeKind
+  name?: string
+  total_minor_units: number
+  total_includes_tax?: boolean
+  vat_code_id?: string | null
+  ledger_account_id?: string | null
 }
 
 export interface CreateSalesOrderLineItemInput {
@@ -218,6 +247,8 @@ export type EditSalesOrderInput = Pick<CreateSalesOrderInput,
   customer_reference: string | null
   fee_label: string | null
   fee_total_minor_units: number | null
+  // null: shipping and the fee come from the fields above.
+  charge_lines: CreateSalesOrderChargeLineInput[] | null
 }
 
 // Header-only edit -- line items are immutable once a sales order is

@@ -359,6 +359,8 @@ export interface SalesChannel {
   storefront_locales?: StorefrontLocale[]
   // Headless internal channels: page that completes shopper sign-in.
   sign_in_url?: string | null
+  // Internal channels: the shipping price shoppers see includes VAT.
+  shipping_includes_vat?: boolean
   active: boolean
   created_at: string
   updated_at: string

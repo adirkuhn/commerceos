@@ -132,7 +132,7 @@ describe('editSalesOrder', () => {
     const fetchMock = mockFetch({ sales_order: { id: 'so-1' }, line_items: [] })
     await api.editSalesOrder(TOKEN, 'so-1', {
       warehouse_id: 'wh-1', occurred_at: '2026-10-26T10:00:00Z', line_items: [], number: null, customer_id: null, customer_reference: null,
-      billing: {}, shipping: {}, customer_note: '', shipping_total_minor_units: 0, fee_label: null, fee_total_minor_units: null,
+      billing: {}, shipping: {}, customer_note: '', shipping_total_minor_units: 0, fee_label: null, fee_total_minor_units: null, charge_lines: null,
       tax_total_minor_units: 0, total_minor_units: 0,
     })
     const [url, init] = fetchMock.mock.calls[0]

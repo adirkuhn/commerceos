@@ -74,6 +74,8 @@
     "editTitle": "Editar canal de vendas",
     "fulfillmentWarehouse": "Depósito de expedição",
     "fulfillmentWarehouseHelp": "Obrigatório — todo pedido feito neste canal baixa o estoque e é enviado deste depósito.",
+    "shippingIncludesVat": "Preços de frete incluem IVA",
+    "shippingIncludesVatHelp": "Ligado: o cliente paga o frete mostrado, com o IVA já incluído. Desligado: o IVA é somado. Em ambos os casos o frete segue o IVA dos produtos.",
     "internalHelp": "Uma loja cujo checkout é feito pelo próprio CommerceOS — não precisa de conexão externa.",
     "noPreference": "Sem preferência",
     "paymentDisabled": "Desativado — nenhum link de pagamento é enviado",

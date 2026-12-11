@@ -65,3 +65,18 @@ describe('InvoicePrintView customer block', () => {
     expect(screen.queryByText(/Attn\./)).not.toBeInTheDocument()
   })
 })
+
+describe('InvoicePrintView discount', () => {
+  it('notes the discount the line prices already carry, not as a row to take off again', () => {
+    render(<InvoicePrintView order={{ ...order, discount_total_minor_units: 250 }} lineItems={[]} seller={seller} onClose={vi.fn()} />)
+
+    expect(screen.getByText(/^incl\. .*2[.,]50 discount$/)).toBeInTheDocument()
+    expect(screen.queryByText('Discount')).not.toBeInTheDocument()
+  })
+
+  it('says nothing without a discount', () => {
+    render(<InvoicePrintView order={{ ...order, discount_total_minor_units: 0 }} lineItems={[]} seller={seller} onClose={vi.fn()} />)
+
+    expect(screen.queryByText(/discount/)).not.toBeInTheDocument()
+  })
+})

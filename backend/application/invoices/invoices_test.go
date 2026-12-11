@@ -212,6 +212,7 @@ func orderDeps() deps {
 		lines: []oms.SalesOrderLineItem{
 			{Name: "Coffee beans", Quantity: 2, TotalMinorUnits: 2500, TotalTaxMinorUnits: 225},
 			{Name: "Mug", Quantity: 3, TotalMinorUnits: 1000, TotalTaxMinorUnits: 210},
+			{Kind: oms.LineKindShipping, Quantity: 1, TotalMinorUnits: 495, TotalTaxMinorUnits: 104, VATCodeID: str("sales_high")},
 		},
 	}
 	return d
@@ -233,7 +234,7 @@ func TestFromOrder_CopiesTheLinesAndLinksTheOrder(t *testing.T) {
 	assert.Equal(t, lineOf("3 × Mug", 1000, 1000, "sales_high", 2100), lineView(inv.Lines[1]))
 	assert.Equal(t, "Shipping", inv.Lines[2].Description)
 	assert.Equal(t, int64(495), inv.Lines[2].UnitPriceMinor)
-	assert.Equal(t, 2100, inv.Lines[2].VATRateBasisPoints, "the order's VAT left for shipping is 21%")
+	assert.Equal(t, "sales_high", *inv.Lines[2].VATCodeID, "shipping's own code")
 	assert.Equal(t, int64(2500+1000+495), inv.Totals().Net)
 }
 
@@ -266,7 +267,7 @@ func TestFromOrder_ShippingIsWordedInTheInvoiceLanguage(t *testing.T) {
 	c := d.customers["cust-1"]
 	c.Invoicing.Language = "nl"
 	d.customers["cust-1"] = c
-	d.orders.order.FeeTotalMinorUnits = 100
+	d.orders.lines = append(d.orders.lines, oms.SalesOrderLineItem{Kind: oms.LineKindFee, Quantity: 1, TotalMinorUnits: 100, TotalTaxMinorUnits: 21})
 
 	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
 
@@ -277,7 +278,6 @@ func TestFromOrder_ShippingIsWordedInTheInvoiceLanguage(t *testing.T) {
 
 func TestFromOrder_KeepsEachLinesVATCodeAndCategory(t *testing.T) {
 	d := orderDeps()
-	d.orders.order.ShippingTotalMinorUnits, d.orders.order.TaxTotalMinorUnits = 0, 0
 	d.orders.lines = []oms.SalesOrderLineItem{
 		{Name: "Consulting", Quantity: 1, TotalMinorUnits: 5000, VATCodeID: str("sales_reverse"), LedgerAccountID: str("acc-services")},
 	}
@@ -292,13 +292,33 @@ func TestFromOrder_KeepsEachLinesVATCodeAndCategory(t *testing.T) {
 
 func TestFromOrder_ALineTaxedAtAnotherRateThanItsCodeFallsBackToTheAmounts(t *testing.T) {
 	d := orderDeps()
-	d.orders.order.ShippingTotalMinorUnits, d.orders.order.TaxTotalMinorUnits = 0, 225
 	d.orders.lines = []oms.SalesOrderLineItem{{Name: "Coffee beans", Quantity: 2, TotalMinorUnits: 2500, TotalTaxMinorUnits: 225, VATCodeID: str("sales_high")}}
 
 	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
 
 	require.NoError(t, err)
 	assert.Equal(t, "sales_low", *inv.Lines[0].VATCodeID, "the amounts say 9%")
+}
+
+// Shipping and fees are copied like goods, each under its own code: a
+// shipping price including VAT is invoiced without it, and a Woo discount
+// fee stays -- none of it is guessed from the order's VAT left over.
+func TestFromOrder_ChargesAreCopiedUnderTheirOwnCodes(t *testing.T) {
+	d := orderDeps()
+	d.orders.lines = []oms.SalesOrderLineItem{
+		{Name: "Coffee beans", Quantity: 1, TotalMinorUnits: 2000, TotalTaxMinorUnits: 180, VATCodeID: str("sales_low")},
+		{Kind: oms.LineKindShipping, Name: "PostNL", Quantity: 1, TotalMinorUnits: 545, TotalTaxMinorUnits: 45, TotalIncludesTax: true, VATCodeID: str("sales_low")},
+		{Kind: oms.LineKindFee, Name: "Loyalty discount", Quantity: 1, TotalMinorUnits: -200, TotalTaxMinorUnits: -42, VATCodeID: str("sales_high")},
+	}
+
+	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
+
+	require.NoError(t, err)
+	require.Len(t, inv.Lines, 3)
+	assert.Equal(t, lineOf("PostNL", 1000, 500, "sales_low", 900), lineView(inv.Lines[1]), "without the VAT it included")
+	assert.Equal(t, lineOf("Loyalty discount", 1000, -200, "sales_high", 2100), lineView(inv.Lines[2]))
+	assert.Equal(t, int64(2000+500-200), inv.Totals().Net)
+	assert.Equal(t, int64(180+45-42), inv.Totals().VAT)
 }
 
 func TestCreateDraft_KeepsALinesCategory(t *testing.T) {

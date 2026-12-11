@@ -76,7 +76,7 @@ func (r *SalesOrderRepo) SalesSummaryBetween(ctx context.Context, from, to time.
 		SELECT COALESCE(SUM(`+netLineQuantitySQL+`), 0)
 		FROM sales_order_line_items li
 		JOIN sales_orders so ON so.id = li.sales_order_id AND `+lineNotFullyRefundedSQL+`
-		WHERE so.occurred_at >= ? AND so.occurred_at < ? AND so.currency_code = ?
+		WHERE li.kind IN ('product', 'free') AND so.occurred_at >= ? AND so.occurred_at < ? AND so.currency_code = ?
 			AND so.status IN ?
 	`, from, to, currencyCode, revenueCountingStatuses).Scan(&unitsSold).Error
 	if err != nil {
@@ -138,7 +138,7 @@ func (r *SalesOrderRepo) SalesTrendBetween(ctx context.Context, from, to time.Ti
 			COALESCE(SUM(`+netLineQuantitySQL+`), 0) AS units_sold
 		FROM sales_order_line_items li
 		JOIN sales_orders so ON so.id = li.sales_order_id AND `+lineNotFullyRefundedSQL+`
-		WHERE so.occurred_at >= ? AND so.occurred_at < ? AND so.currency_code = ?
+		WHERE li.kind IN ('product', 'free') AND so.occurred_at >= ? AND so.occurred_at < ? AND so.currency_code = ?
 			AND so.status IN ?
 		GROUP BY period_start
 	`, string(granularity), from, to, currencyCode, revenueCountingStatuses).Scan(&unitsRows).Error

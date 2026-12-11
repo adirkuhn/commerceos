@@ -247,7 +247,8 @@
     "seller": "Seller",
     "shipping": "Shipping",
     "shipTo": "Ship to",
-    "vat": "VAT: {{value}}"
+    "vat": "VAT: {{value}}",
+    "discountIncl": "incl. {{amount}} discount"
   },
   "soldExpiry": "Sold exp. {{date}}",
   "soldExpiryTooltip": "Reported by WooCommerce at checkout -- may not match the batch actually allocated",

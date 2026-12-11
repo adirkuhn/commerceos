@@ -16,6 +16,7 @@ import (
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	appoms "github.com/adirkuhn/commerceos/application/oms"
+	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	apppms "github.com/adirkuhn/commerceos/application/pms"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/customfields"
@@ -260,7 +261,7 @@ func (s *Service) orderDocument(ctx context.Context, id string) (documents.Docum
 	for _, c := range codes {
 		rates = append(rates, c.RateBasisPoints)
 	}
-	d := documents.FromOrder(res.SalesOrder, res.LineItems, rates, lang, sender)
+	d := documents.FromOrder(res.SalesOrder, append(append([]omsDomain.SalesOrderLineItem{}, res.LineItems...), res.ChargeLines...), rates, lang, sender)
 	d.SenderIdentityID = senderID
 	if err := s.withFields(ctx, &d, customfields.SalesOrder, id); err != nil {
 		return documents.Document{}, err
@@ -358,6 +359,7 @@ func (s *Service) invoiceDocument(ctx context.Context, id string) (documents.Doc
 	if err != nil {
 		return documents.Document{}, err
 	}
+	s.withOrderDiscount(ctx, &d, *inv)
 	if _, err := s.withPaymentText(ctx, &d, *inv, w); err != nil {
 		return documents.Document{}, err
 	}
@@ -518,6 +520,19 @@ func (s *Service) companyAs(ctx context.Context, id *string) (settingsDomain.Com
 		return settingsDomain.CompanyProfile{}, nil, err
 	}
 	return identity.Over(*p), identity, nil
+}
+
+// withOrderDiscount notes under an invoice made from an order the order's
+// discount, which its lines' prices are already after. Best-effort: an
+// order that cannot be read leaves the note out. Not inside a transaction
+// (the order is read in its own).
+func (s *Service) withOrderDiscount(ctx context.Context, d *documents.Document, inv invoices.Invoice) {
+	if inv.SalesOrderID == nil || s.d.Orders == nil {
+		return
+	}
+	if res, err := s.d.Orders.Execute(ctx, *inv.SalesOrderID); err == nil {
+		d.Discount = res.SalesOrder.DiscountTotalMinorUnits
+	}
 }
 
 // invoiceAsPrinted is an invoice as printed, from the sender identity it

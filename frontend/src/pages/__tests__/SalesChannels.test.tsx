@@ -182,7 +182,7 @@ describe('Create sales channel', () => {
       expect(integrationsApi.createSalesChannel).toHaveBeenCalledWith('test-token', {
         name: 'B2C Store', type: 'internal', connectionId: null, enrollmentMode: 'all',
         enrollmentCategoryId: null, enrollmentTag: null, priceAdjustmentBasisPoints: null, quantityBreaks: [],
-        defaultWarehouseId: 'wh-1', storefrontMode: 'headless', signInUrl: '', storefrontLocale: undefined, storefrontLocales: [],
+        defaultWarehouseId: 'wh-1', storefrontMode: 'headless', signInUrl: '', shippingIncludesVat: true, storefrontLocale: undefined, storefrontLocales: [],
       })
     })
   })
@@ -923,6 +923,29 @@ describe('Storefront language', () => {
     } finally {
       await i18next.changeLanguage('en')
     }
+  })
+})
+
+describe('Shipping prices include VAT', () => {
+  it('shows the store setting and saves it switched off', async () => {
+    vi.mocked(integrationsApi.listSalesChannels).mockResolvedValue([
+      sampleChannel({ id: 'chan-int', name: 'Shop', type: 'internal', connection_id: null, default_warehouse_id: 'wh-1', shipping_includes_vat: true }),
+    ])
+    vi.mocked(integrationsApi.updateSalesChannel).mockResolvedValue(sampleChannel({ id: 'chan-int', type: 'internal' }))
+    renderPage()
+    await screen.findByText('Shop')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    const toggle = await screen.findByRole('switch', { name: 'Shipping prices include VAT' })
+    expect(toggle).toBeChecked()
+    await userEvent.click(toggle)
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    await waitFor(() => {
+      expect(integrationsApi.updateSalesChannel).toHaveBeenCalledWith('test-token', 'chan-int', expect.objectContaining({
+        shippingIncludesVat: false,
+      }))
+    })
   })
 })
 

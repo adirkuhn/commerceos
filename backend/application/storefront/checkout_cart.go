@@ -195,7 +195,7 @@ func (uc *CheckoutCartUseCase) Execute(ctx context.Context, token string, in Che
 		return nil, fmt.Errorf("checkoutCart: resolve customer: %w", err)
 	}
 
-	totals, err := uc.computeTotals(ctx, cart, in.Shipping, in.ShippingMethodTitle)
+	totals, err := uc.computeTotals(ctx, cart, channel.shippingIncludesVAT, in.Shipping, in.ShippingMethodTitle)
 	if err != nil {
 		return nil, fmt.Errorf("checkoutCart: %w", err)
 	}
@@ -248,6 +248,7 @@ func (uc *CheckoutCartUseCase) Execute(ctx context.Context, token string, in Che
 		DatePaid:                datePaid,
 		OccurredAt:              time.Now(),
 		LineItems:               totals.LineItems,
+		ChargeLines:             totals.ChargeLines,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("checkoutCart: create sales order: %w", err)
@@ -296,7 +297,11 @@ func (uc *CheckoutCartUseCase) EstimateTotal(ctx context.Context, token string, 
 	if err != nil {
 		return nil, fmt.Errorf("estimateCheckoutTotal: %w", err)
 	}
-	totals, err := uc.computeTotals(ctx, cart, shipping, shippingMethodTitle)
+	channel, err := uc.resolveChannel(ctx, cart.SalesChannelID)
+	if err != nil {
+		return nil, fmt.Errorf("estimateCheckoutTotal: %w", err)
+	}
+	totals, err := uc.computeTotals(ctx, cart, channel.shippingIncludesVAT, shipping, shippingMethodTitle)
 	if err != nil {
 		return nil, fmt.Errorf("estimateCheckoutTotal: %w", err)
 	}

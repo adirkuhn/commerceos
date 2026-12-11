@@ -22,7 +22,7 @@ type customerFinder interface {
 }
 
 type lineItemLister interface {
-	ListBySalesOrder(ctx context.Context, salesOrderID string) ([]omsDomain.SalesOrderLineItem, error)
+	ListAllBySalesOrder(ctx context.Context, salesOrderID string) ([]omsDomain.SalesOrderLineItem, error)
 }
 
 type shipmentLister interface {
@@ -83,9 +83,11 @@ func (s OrderSources) load(ctx context.Context, orderID string) (*loadedOrder, e
 			return nil, err
 		}
 	}
-	if lo.lines, err = s.LineItems.ListBySalesOrder(ctx, orderID); err != nil {
+	all, err := s.LineItems.ListAllBySalesOrder(ctx, orderID)
+	if err != nil {
 		return nil, err
 	}
+	lo.lines, lo.charges = omsDomain.SplitLines(all)
 	shipments, err := s.Shipments.FindBySalesOrderID(ctx, orderID)
 	if err != nil {
 		return nil, err

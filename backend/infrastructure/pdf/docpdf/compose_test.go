@@ -223,6 +223,18 @@ func TestCompose_orderConfirmationWithShipping(t *testing.T) {
 	assert.NotContains(t, got, "Graag", "an order confirmation asks for no payment")
 }
 
+func TestCompose_feeAndTheDiscountTheLinesCarry(t *testing.T) {
+	d := sample("nl")
+	d.Lines = append(d.Lines, documents.Line{Fee: true, QuantityMilli: 1000, UnitPriceMinor: 100, VATRateBasisPoints: 2100, AmountMinor: 100})
+	d.Discount = 250
+
+	got := strings.Join(strings.Fields(texts(composed(t, d, style(layouts.StyleClassic)))), " ")
+
+	assert.Contains(t, got, "Toeslag")
+	assert.Contains(t, got, "incl. € 2,50 korting")
+	assert.NotContains(t, strings.Join(strings.Fields(texts(composed(t, sample("nl"), style(layouts.StyleClassic)))), " "), "korting")
+}
+
 func TestCompose_longDescriptionsWrap(t *testing.T) {
 	d := sample("pt-BR")
 	d.Lines = []documents.Line{{Description: "Feijão preto — 1 kg, colheita nova, embalagem econômica para restaurantes e lanchonetes da região",

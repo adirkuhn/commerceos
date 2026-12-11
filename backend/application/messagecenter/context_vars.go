@@ -17,9 +17,11 @@ import (
 type loadedOrder struct {
 	order *omsDomain.SalesOrder
 	// source is where the order came from (its origin, COM-15).
-	source      string
-	customer    *customersDomain.Customer
-	lines       []omsDomain.SalesOrderLineItem
+	source   string
+	customer *customersDomain.Customer
+	lines    []omsDomain.SalesOrderLineItem
+	// charges are its shipping and fee lines.
+	charges     []omsDomain.SalesOrderLineItem
 	shipment    *shippingDomain.Shipment
 	trackingURL string
 }
@@ -77,7 +79,7 @@ func orderVars(lo *loadedOrder, lang locale.Locale, dateFormat settingsDomain.Da
 		"order_number": o.Number, "order_date": dateFormat.Format(o.OccurredAt),
 		"order_status": string(o.Status), "order_source": lo.source, "order_status_label": mcDomain.OrderStatusLabel(string(o.Status), lang),
 		"items": items, "item_count": len(lo.lines),
-		"subtotal": money(subtotal), "shipping_total": money(o.ShippingTotalMinorUnits),
+		"subtotal": money(subtotal), "shipping_total": money(omsDomain.ChargeTotalsOf(lo.charges).ShippingMinorUnits),
 		"discount_total": money(o.DiscountTotalMinorUnits), "tax_total": money(o.TaxTotalMinorUnits),
 		"order_total":   money(o.TotalMinorUnits),
 		"shipping_name": joinNonEmpty(" ", s.FirstName, s.LastName),

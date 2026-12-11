@@ -140,7 +140,11 @@ func toWooOrder(o wc.Order) integrationsDomain.WooOrder {
 	}
 	feeLines := make([]integrationsDomain.WooFeeLine, len(o.FeeLines))
 	for i, f := range o.FeeLines {
-		feeLines[i] = integrationsDomain.WooFeeLine{Name: f.Name, Total: f.Total, TotalTax: f.TotalTax}
+		feeLines[i] = integrationsDomain.WooFeeLine{Name: f.Name, TaxClass: f.TaxClass, TaxStatus: f.TaxStatus, Total: f.Total, TotalTax: f.TotalTax}
+	}
+	shippingLines := make([]integrationsDomain.WooShippingLine, len(o.ShippingLines))
+	for i, l := range o.ShippingLines {
+		shippingLines[i] = integrationsDomain.WooShippingLine{MethodID: l.MethodID, MethodTitle: l.MethodTitle, Total: l.Total, TotalTax: l.TotalTax}
 	}
 	var shippingMethod, shippingMethodTitle string
 	if len(o.ShippingLines) > 0 {
@@ -154,7 +158,7 @@ func toWooOrder(o wc.Order) integrationsDomain.WooOrder {
 		TotalTax: o.TotalTax, Total: o.Total, PaymentMethod: o.PaymentMethod, PaymentMethodTitle: o.PaymentMethodTitle,
 		ShippingMethod: shippingMethod, ShippingMethodTitle: shippingMethodTitle, LocalDelivery: toWooLocalDelivery(o.MetaData),
 		TransactionID: o.TransactionID, DateCreated: o.DateCreatedGmt, DateModified: o.DateModifiedGmt,
-		DatePaid: o.DatePaidGmt, DateCompleted: o.DateCompletedGmt, LineItems: lineItems, FeeLines: feeLines,
+		DatePaid: o.DatePaidGmt, DateCompleted: o.DateCompletedGmt, LineItems: lineItems, ShippingLines: shippingLines, FeeLines: feeLines,
 	}
 }
 

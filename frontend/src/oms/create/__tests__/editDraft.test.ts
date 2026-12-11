@@ -74,7 +74,7 @@ describe('toEditInput', () => {
 
     expect(input).not.toHaveProperty('status')
     expect(input).not.toHaveProperty('currency_code')
-    expect(input).toMatchObject({ number: 'CO-1001', warehouse_id: 'wh-1', customer_note: 'Back door', fee_label: 'Pallet', fee_total_minor_units: 2500 })
+    expect(input).toMatchObject({ number: 'CO-1001', warehouse_id: 'wh-1', customer_note: 'Back door', fee_label: 'Pallet', fee_total_minor_units: 2500, charge_lines: null })
     expect(input.line_items[0]).toMatchObject({ sku_id: 'sku-1', quantity: 17, total_minor_units: 5083, total_tax_minor_units: 420 })
   })
 })

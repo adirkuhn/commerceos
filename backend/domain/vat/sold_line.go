@@ -26,12 +26,16 @@ type SalesCodes struct {
 	// first (see better).
 	home []Code
 	def  *Code
+	// rates are every code's rate, any kind or state: what a line already
+	// coded is taxed at.
+	rates map[string]int
 }
 
 // NewSalesCodes takes the shop's codes in their order (Repository.List).
 func NewSalesCodes(codes []Code) SalesCodes {
-	s := SalesCodes{byID: map[string]Code{}}
+	s := SalesCodes{byID: map[string]Code{}, rates: map[string]int{}}
 	for _, c := range codes {
+		s.rates[c.ID] = c.RateBasisPoints
 		if c.Kind != Sales || !c.Active {
 			continue
 		}
@@ -65,6 +69,13 @@ func better(a, b Code) bool {
 // Uses says whether the shop has any active sales code at all; a shop
 // without one does not keep VAT codes.
 func (s SalesCodes) Uses() bool { return len(s.byID) > 0 }
+
+// Rate is the rate of the shop's code id; ok is false when the shop has
+// no such code.
+func (s SalesCodes) Rate(id string) (rate int, ok bool) {
+	rate, ok = s.rates[id]
+	return rate, ok
+}
 
 // AtRate is the best home sales code at rate.
 func (s SalesCodes) AtRate(rate int) (Code, bool) {

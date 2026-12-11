@@ -203,7 +203,15 @@ type SalesOrderPaymentRepository interface {
 type SalesOrderLineItemRepository interface {
 	Create(ctx context.Context, li *SalesOrderLineItem) error
 	FindByID(ctx context.Context, id string) (*SalesOrderLineItem, error)
+	// ListBySalesOrder is an order's goods lines (products and free
+	// lines), never its charges.
 	ListBySalesOrder(ctx context.Context, salesOrderID string) ([]SalesOrderLineItem, error)
+	// ListAllBySalesOrder is every line of an order: its goods, then its
+	// charges (shipping, fees).
+	ListAllBySalesOrder(ctx context.Context, salesOrderID string) ([]SalesOrderLineItem, error)
+	// ChargeTotalsBySalesOrders adds up the charge lines of each of a page
+	// of orders, in one read; an order without charges is left out.
+	ChargeTotalsBySalesOrders(ctx context.Context, salesOrderIDs []string) (map[string]ChargeTotals, error)
 	DeleteBySalesOrder(ctx context.Context, salesOrderID string) error
 	// Update patches a line item's mutable fields -- today only SKUID
 	// (LinkLineItemSKUUseCase) and StockStatus (RetryStockDecrementUseCase,
@@ -330,4 +338,15 @@ type MissingPaymentInfoCursor struct {
 // so only the payment backfill depends on it.
 type MissingPaymentInfoLister interface {
 	ListMissingPaymentInfo(ctx context.Context, connectionID string, after *MissingPaymentInfoCursor, limit int) ([]SalesOrder, error)
+}
+
+// UnlinedChargesLister finds orders whose shipping or fees were never
+// lined (see oms.LegacyChargesOf): no charge line yet, and a shipping or
+// fee column that is not zero, or (a WooCommerce order) a total holding
+// more than its goods, VAT and shipping. Kept apart from
+// SalesOrderRepository so only the charge-line backfill depends on it.
+type UnlinedChargesLister interface {
+	// ListUnlinedCharges lists them by id after afterID ("" from the
+	// start), at most limit.
+	ListUnlinedCharges(ctx context.Context, afterID string, limit int) ([]SalesOrder, error)
 }

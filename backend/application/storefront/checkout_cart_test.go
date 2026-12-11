@@ -5,6 +5,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/vat"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	appcustomers "github.com/adirkuhn/commerceos/application/customers"
@@ -582,4 +583,46 @@ func TestCheckoutCart_paymentLinkDescriptionIsInTheStoreLanguage(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, want+result.OrderNumber, paymentGen.gotDescription, lang)
 	}
+}
+
+// Shipping that includes VAT is split over the goods' codes and sent as
+// charge lines; what Stripe is asked for, the order total and the
+// shopper's total all agree.
+func TestCheckoutCart_shippingIncludingVATIsChargeLinesAndTotalsAgree(t *testing.T) {
+	cart := openCartWithOneItem()
+	cartRepo := &fakeCartRepo{byToken: map[string]storefrontDomain.Cart{"token-1": cart}}
+	customerRepo := &fakeCustomerRepo{byEmail: map[string]customersDomain.Customer{"shopper@example.com": {ID: "existing-customer-1"}}}
+	channels := checkoutChannelRepo()
+	ch := channels.byID["channel-1"]
+	ch.ShippingIncludesVAT = true
+	channels.byID["channel-1"] = ch
+	createOrder := &fakeSalesOrderCreator{}
+	vatCodes := &fakeVATCodes{out: []vat.Code{{ID: "standard", Kind: vat.Sales, RateBasisPoints: 2100, IsDefault: true}}}
+	estimator := &fakeDeliveryPriceEstimator{out: []shippingDomain.DeliveryPriceOption{{PriceComment: "Standard", AmountMinorUnits: 605, Currency: "EUR"}}}
+	newUC := func(n int) *appstorefront.CheckoutCartUseCase {
+		return appstorefront.NewCheckoutCartUseCase(
+			newMockGormDB(t, n), cartRepo, channels, customerRepo, &fakeCustomerCreator{}, createOrder,
+			vatCodes, &fakeOutboxRepo{}, nil,
+			&fakeConnectionRepo{byTenant: []integrationsDomain.Connection{{ID: "conn-1", Provider: integrationsDomain.ProviderMyParcel}}},
+			&fakeShippingSettingsRepo{out: &shippingDomain.ShippingConnectionSettings{ConnectionID: "conn-1", DefaultCarrier: shippingDomain.CarrierPostNL}},
+			estimator, nil, &fakeCouponCurrencyAmountRepo{}, &fakeExchangeRateRepo{}, nil,
+		)
+	}
+	addr := appstorefront.CheckoutAddressInput{FirstName: "A", LastName: "B", Address1: "Damrak 1", City: "Amsterdam", Postcode: "1012 LG", Country: "NL"}
+
+	estimate, err := newUC(shippingCheckoutTxnCount).EstimateTotal(context.Background(), "token-1", addr, "")
+	require.NoError(t, err)
+	result, err := newUC(shippingCheckoutTxnCount).Execute(context.Background(), "token-1", appstorefront.CheckoutInput{Email: "shopper@example.com", Billing: addr, Shipping: addr})
+	require.NoError(t, err)
+
+	assert.Equal(t, int64(1000+210+605), estimate.TotalMinorUnits, "the shipping price shown is what is paid")
+	assert.Equal(t, estimate.TotalMinorUnits, createOrder.got.TotalMinorUnits)
+	assert.Equal(t, estimate.TotalMinorUnits, result.TotalMinorUnits)
+	require.Len(t, createOrder.got.ChargeLines, 1)
+	c := createOrder.got.ChargeLines[0]
+	assert.Equal(t, omsDomain.LineKindShipping, c.Kind)
+	assert.Equal(t, int64(605), c.TotalMinorUnits)
+	assert.True(t, c.TotalIncludesTax)
+	assert.Equal(t, int64(105), *c.TotalTaxMinorUnits)
+	assert.Equal(t, int64(210+105), createOrder.got.TaxTotalMinorUnits)
 }

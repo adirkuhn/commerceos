@@ -327,7 +327,7 @@ func TestCreateSalesOrder_freeLineIsBilledButNeverStocked(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, lineItemRepo.created, 2)
 	free := lineItemRepo.created[1]
-	assert.True(t, free.FreeLine)
+	assert.True(t, free.IsFree())
 	assert.Nil(t, free.SKUID)
 	assert.Equal(t, "Installation", free.Name)
 	assert.Equal(t, "vat-21", *free.VATCodeID)
