@@ -103,6 +103,8 @@ func journalWriteErr(op string, err error) error {
 			return journal.ErrAppendOnly
 		case strings.HasPrefix(pgErr.Message, "PERIOD_LOCKED"):
 			return periods.ErrLocked
+		case strings.HasPrefix(pgErr.Message, "BEFORE_BOOKS_START"):
+			return periods.ErrBeforeBooks
 		}
 	}
 	return fmt.Errorf("journalRepo.%s: %w", op, err)

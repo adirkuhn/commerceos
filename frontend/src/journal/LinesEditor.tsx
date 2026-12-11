@@ -4,17 +4,22 @@ import { useTranslation } from 'react-i18next'
 import type { LedgerAccount } from '../bookkeeping/types'
 import { useMoneyFormat } from '../format/amountVisibility'
 import { input, secondary } from '../bank/ui'
+import type { Supplier } from '../suppliers/types'
 import { AccountSelect } from './AccountSelect'
+import { PartyField } from './PartyField'
 import { emptyLine, totals, type DraftLine } from './lines'
 
 // The lines of an entry being typed in: an account, a text and a debit or
 // a credit each, with what they come to and whether they balance.
-export function LinesEditor({ accounts, currency, lines, onChange, disabled }: {
+// With parties, a line on the debtors account can name the customer who
+// owes it, one on creditors the supplier it is owed to.
+export function LinesEditor({ accounts, currency, lines, onChange, disabled, parties }: {
   accounts: LedgerAccount[]
   currency: string
   lines: DraftLine[]
   onChange: (lines: DraftLine[]) => void
   disabled?: boolean
+  parties?: { token: string; suppliers: Supplier[] }
 }) {
   const { t } = useTranslation('journal')
   const money = useMoneyFormat()
@@ -23,7 +28,7 @@ export function LinesEditor({ accounts, currency, lines, onChange, disabled }: {
 
   return (
     <div className="space-y-2">
-      <div className="overflow-x-auto">
+      <div className={clsx('overflow-x-auto', parties && 'md:overflow-visible')}>
         <table className="w-full text-xs">
           <thead>
             <tr className="text-left text-2xs text-ink-4 caps-label">
@@ -36,10 +41,12 @@ export function LinesEditor({ accounts, currency, lines, onChange, disabled }: {
           </thead>
           <tbody>
             {lines.map((l, i) => (
-              <tr key={l.key}>
+              <tr key={l.key} className="align-top">
                 <td className="py-1 pr-2">
                   <AccountSelect id={`line-${l.key}-account`} label={t('editor.accountOf', { n: i + 1 })} accounts={accounts}
-                    value={l.account} onChange={account => set(l.key, { account })} disabled={disabled} />
+                    value={l.account} onChange={account => set(l.key, { account, party: undefined })} disabled={disabled} />
+                  {parties && <PartyField {...parties} n={i + 1} role={accounts.find(a => a.id === l.account)?.role} value={l.party}
+                    onChange={party => set(l.key, { party })} disabled={disabled} />}
                 </td>
                 <td className="py-1 pr-2">
                   <input aria-label={t('editor.textOf', { n: i + 1 })} maxLength={500} value={l.description} disabled={disabled}

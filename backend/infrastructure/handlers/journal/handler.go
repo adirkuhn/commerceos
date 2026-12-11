@@ -58,9 +58,9 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer) {
 	periodsRepo := repositories.NewPeriodsRepo(db)
 	ledgerRepo := repositories.NewLedgerRepo(db)
 	poster := appjournal.NewPoster(repo, ledgerRepo, periodsRepo, outbox)
-	periodsSvc := appperiods.NewService(appperiods.Deps{DB: db, Store: periodsRepo, Poster: poster, Entries: repo, Chart: ledgerRepo,
+	periodsSvc := appperiods.NewService(appperiods.Deps{DB: db, Store: periodsRepo, Books: repositories.NewBooksStartRepo(db), Poster: poster, Entries: repo, Chart: ledgerRepo,
 		Outbox: outbox})
-	Mount(rg, NewHandler(appjournal.NewService(db, poster, repo, repo, periodsRepo), NewPostingService(db, outbox), periodsSvc).
+	Mount(rg, NewHandler(appjournal.NewService(db, poster, repo, repo, periodsRepo).WithNames(repositories.NewFinancialReportsRepo(db)), NewPostingService(db, outbox), periodsSvc).
 		WithStock(NewStockBooksService(db, outbox)).
 		WithRoles(appbookkeeping.NewLedgerRolesUseCase(db, ledgerRepo, outbox).WithRebooker(repositories.NewPostingRepo(db))))
 }
@@ -76,8 +76,8 @@ var (
 		ledger.ErrRoleUnknown}
 	conflict = []error{journal.ErrAlreadyReversed, journal.ErrReverseReversal, journal.ErrNotReversible, ledger.ErrNotSetUp,
 		periods.ErrYearClosed, periods.ErrYearOpen, periods.ErrYearNotOver, periods.ErrEarlierYearOpen, periods.ErrLaterYearClosed,
-		periods.ErrVATFiledInYear, periods.ErrNoResultAccount, stockbooks.ErrNotOn, ledger.ErrRoleInUse}
-	forbidden = []error{appperiods.ErrOwnerOnly}
+		periods.ErrVATFiledInYear, periods.ErrNoResultAccount, periods.ErrBooksStartBlocked, stockbooks.ErrNotOn, ledger.ErrRoleInUse}
+	forbidden = []error{appperiods.ErrOwnerOnly, appperiods.ErrBooksStartOwnerOnly}
 )
 
 func fail(c *gin.Context, err error) {
@@ -127,6 +127,26 @@ func lines(in []genjournal.JournalLineInput) ([]journal.Line, error) {
 	return out, nil
 }
 
+func openingLines(in []genjournal.OpeningLineInput) ([]journal.Line, error) {
+	out := make([]journal.Line, len(in))
+	for i, l := range in {
+		line, err := journal.LineFromSides(l.LedgerAccountId.String(), deref(l.DebitMinor), deref(l.CreditMinor), deref(l.Description))
+		if err != nil {
+			return nil, err
+		}
+		if l.CustomerId != nil {
+			id := l.CustomerId.String()
+			line.CustomerID = &id
+		}
+		if l.SupplierId != nil {
+			id := l.SupplierId.String()
+			line.SupplierID = &id
+		}
+		out[i] = line
+	}
+	return out, nil
+}
+
 func deref[T any](p *T) T {
 	var zero T
 	if p == nil {
@@ -168,6 +188,10 @@ func toEntry(e journal.Entry) genjournal.JournalEntry {
 		out.Lines[i] = genjournal.JournalLine{Id: l.ID, Position: l.Position, LedgerAccountId: l.AccountID,
 			DebitMinor: l.Debit(), CreditMinor: l.Credit(), Description: l.Description,
 			VatCodeId: l.VATCodeID, CustomerId: l.CustomerID, SupplierId: l.SupplierID}
+		if l.PartyName != "" {
+			name := l.PartyName
+			out.Lines[i].PartyName = &name
+		}
 		if l.ForeignCurrency != "" {
 			cur, amount := l.ForeignCurrency, l.ForeignAmountMinor
 			out.Lines[i].ForeignCurrency, out.Lines[i].ForeignAmountMinor = &cur, &amount
@@ -277,7 +301,7 @@ func (h *Handler) SetOpeningBalance(c *gin.Context) {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 		return
 	}
-	ls, err := lines(req.Lines)
+	ls, err := openingLines(req.Lines)
 	if err != nil {
 		bodyFail(c, err)
 		return

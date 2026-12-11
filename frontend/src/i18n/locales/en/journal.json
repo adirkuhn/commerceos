@@ -74,6 +74,12 @@
     "textOf": "Text of line {{n}}",
     "debitOf": "Debit of line {{n}}",
     "creditOf": "Credit of line {{n}}",
+    "customerOf": "Customer of line {{n}}",
+    "supplierOf": "Supplier of line {{n}}",
+    "pickSupplier": "Supplier (optional)",
+    "searchSupplier": "Search suppliers",
+    "noSupplier": "No supplier",
+    "noSupplierMatches": "No suppliers found",
     "removeLine": "Remove line {{n}}",
     "addLine": "Add line",
     "pickAccount": "Choose an account",
@@ -146,7 +152,7 @@
     "empty": "Nothing on this account in this period."
   },
   "opening": {
-    "intro": "The balances your books start from: what was in the bank, what customers owed and what you owed on the first day. Saving replaces the current opening balance; the old one is reversed.",
+    "intro": "The balances your books start from: what was in the bank, what customers owed and what you owed on the first day. Saving replaces the current opening balance; the old one is reversed. Give each customer who owed you, and each supplier you owed, a line of its own.",
     "date": "Start date",
     "current": "Current opening balance, posted {{date}}.",
     "none": "No opening balance yet.",
@@ -161,6 +167,7 @@
   "bookedAs": {
     "label": "Booked as",
     "entry": "journal entry of {{date}}",
+    "beforeBooks": "Before your books start ({{date}}): not booked",
     "correction": "· a correction of the filed VAT return {{from}} – {{to}}"
   },
   "posting": {

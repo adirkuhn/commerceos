@@ -27,8 +27,12 @@ var (
 	ErrAlreadyReversed     = errs.New("JOURNAL_ENTRY_ALREADY_REVERSED", "this entry is already reversed")
 	ErrReverseReversal     = errs.New("JOURNAL_ENTRY_IS_REVERSAL", "a reversal cannot be reversed; post the entry again instead")
 	ErrReversalBeforeEntry = errs.New("JOURNAL_REVERSAL_BEFORE_ENTRY", "a reversal cannot be dated before the entry it reverses")
-	ErrTwoParties          = errs.New("JOURNAL_LINE_TWO_PARTIES", "a line names a customer or a supplier, not both")
-	ErrNotReversible       = errs.New("JOURNAL_ENTRY_NOT_REVERSIBLE", "only entries made by hand can be reversed here; automatic entries follow their document")
+	// ErrPartyAccount: a customer owes the shop (its debtors account), a
+	// supplier is owed (its creditors account).
+	ErrPartyAccount  = errs.New("JOURNAL_LINE_PARTY_ACCOUNT", "a customer goes on the debtors account, a supplier on the creditors account")
+	ErrUnknownParty  = errs.New("JOURNAL_LINE_UNKNOWN_PARTY", "a line's customer or supplier does not exist")
+	ErrTwoParties    = errs.New("JOURNAL_LINE_TWO_PARTIES", "a line names a customer or a supplier, not both")
+	ErrNotReversible = errs.New("JOURNAL_ENTRY_NOT_REVERSIBLE", "only entries made by hand can be reversed here; automatic entries follow their document")
 	// ErrDocumentDateAfterEntry: a document date is kept only on an entry
 	// posted from a document and moved past the lock, so after it.
 	ErrDocumentDateAfterEntry = errs.New("JOURNAL_ENTRY_DOCUMENT_DATE", "a document date is only kept on an automatic entry booked after it")
@@ -94,6 +98,9 @@ type Line struct {
 	VATCodeID   *string
 	CustomerID  *string
 	SupplierID  *string
+	// PartyName is the name of that customer or supplier now, "" without
+	// one or when it was deleted; read, not stored.
+	PartyName string
 	// ForeignCurrency and ForeignAmountMinor are the amount in the
 	// document's or bank account's own currency when that is not the
 	// shop's; "" and 0 otherwise. AmountMinor is always in the shop's

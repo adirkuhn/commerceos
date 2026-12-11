@@ -38,7 +38,8 @@ func (r *StockBooksRepo) From(ctx context.Context) (*time.Time, error) {
 		return nil, err
 	}
 	var row dayRow
-	if err := tx.Raw("SELECT stock_from AS d FROM bookkeeping_settings").Scan(&row).Error; err != nil {
+	// Stock is not in the books before the books start.
+	if err := tx.Raw("SELECT CASE WHEN stock_from IS NOT NULL THEN GREATEST(stock_from, books_from) END AS d FROM bookkeeping_settings").Scan(&row).Error; err != nil {
 		return nil, stockErr("From", err)
 	}
 	if row.D == nil {

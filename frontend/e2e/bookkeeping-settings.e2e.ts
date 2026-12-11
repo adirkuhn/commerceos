@@ -24,8 +24,8 @@ const json = (route: Route, status: number, body: unknown) => route.fulfill({
 })
 
 async function standIn(page: Page) {
-  const seen = { role: null as unknown, month: 0, frequency: '', registered: false, assets: null as unknown }
-  const state = { debtors: DEB, month: 1, frequency: 'quarter', assetsDone: false }
+  const seen = { role: null as unknown, month: 0, frequency: '', registered: false, assets: null as unknown, books: null as unknown }
+  const state = { debtors: DEB, month: 1, frequency: 'quarter', assetsDone: false, books: undefined as string | undefined }
   const roles = () => [
     { role: 'debtors', group: 'core', profit_and_loss: false, account: CHART.find(a => a.id === state.debtors), in_use: false },
     { role: 'sales', group: 'core', profit_and_loss: true, account: { id: SALES, code: '8000', name: 'Sales' }, in_use: true },
@@ -33,7 +33,7 @@ async function standIn(page: Page) {
     { role: 'depreciation', group: 'assets', profit_and_loss: true,
       account: state.assetsDone ? { id: '11111111-1111-4111-8111-111111111109', code: '4800', name: 'Depreciation' } : null, in_use: false },
   ].map(r => ({ ...r, account: r.account ? { id: r.account.id, code: r.account.code, name: r.account.name } : null }))
-  const periods = () => ({ years: [], vat_periods: [], vat_frequency: state.frequency, fiscal_year_start_month: state.month, lock: {} })
+  const periods = () => ({ years: [], vat_periods: [], vat_frequency: state.frequency, fiscal_year_start_month: state.month, books_from: state.books, lock: {} })
   await page.route(url => url.origin === API_ORIGIN && url.pathname.endsWith('/settings/modules'), async route => {
     if (route.request().method() !== 'GET') return route.continue()
     const response = await route.fetch()
@@ -41,7 +41,7 @@ async function standIn(page: Page) {
     body.data = body.data.map((m: Mod) => (m.id === 'financial' ? { ...m, enabled: true } : m))
     await route.fulfill({ response, json: body, headers: { ...response.headers(), 'access-control-allow-origin': '*' } })
   })
-  await page.route(url => url.origin === API_ORIGIN && /\/(ledger-accounts|ledger-roles|periods|fiscal-year-start|vat-frequency|oss|stock-books|fixed-asset-accounts)/.test(url.pathname), async route => {
+  await page.route(url => url.origin === API_ORIGIN && /\/(ledger-accounts|ledger-roles|periods|fiscal-year-start|books-start|vat-frequency|oss|stock-books|fixed-asset-accounts)/.test(url.pathname), async route => {
     const req = route.request()
     const p = new URL(req.url()).pathname
     if (p.endsWith('/ledger-accounts')) return json(route, 200, { data: CHART, error: null })
@@ -53,6 +53,15 @@ async function standIn(page: Page) {
     }
     if (p.endsWith('/fiscal-year-start')) {
       state.month = seen.month = (req.postDataJSON() as { month: number }).month
+      return json(route, 200, { data: periods(), error: null })
+    }
+    if (p.endsWith('/books-start/preview')) {
+      const early = (new URL(req.url()).searchParams.get('from') ?? '') < '2026-01-01'
+      return json(route, 200, { data: { entries: 12, vat_periods_filed_elsewhere: 0, own_entries: early ? 2 : 0, blockers: early ? ['own_entries'] : [] }, error: null })
+    }
+    if (p.endsWith('/books-start')) {
+      seen.books = req.postDataJSON()
+      state.books = (seen.books as { from: string }).from
       return json(route, 200, { data: periods(), error: null })
     }
     if (p.endsWith('/vat-frequency')) {
@@ -83,7 +92,7 @@ test.describe('bookkeeping settings', () => {
     await expect(page.getByRole('heading', { name: 'Bookkeeping', level: 2 })).toBeVisible()
     await expect(page.getByText('2 uses have no account yet.')).toBeVisible()
     await expect(page.getByTestId('ledger-role-suspense')).toContainText('No account')
-    await expect(page.getByTestId('ledger-role-sales')).toContainText('Has entries, so it stays on this account.')
+    await expect(page.getByTestId('ledger-role-sales')).toContainText('Has entries made by hand or brought in, so it stays on this account.')
 
     const debtors = page.getByTestId('ledger-role-debtors')
     await debtors.getByRole('combobox').selectOption(DEB2)
@@ -103,8 +112,28 @@ test.describe('bookkeeping settings', () => {
 
     await page.getByRole('button', { name: 'Add the fixed asset accounts' }).click()
     await expect(page.getByText('1 use has no account yet.')).toBeVisible()
-    expect(seen.assets).toEqual({})
+    expect(seen.assets).toEqual({ fixed_assets: null, accumulated_depreciation: null, depreciation: null, disposal_result: null })
     await page.screenshot({ path: 'e2e-screenshots/bookkeeping-settings.png', fullPage: true })
+  })
+
+  test('sets the day the books start after showing what goes', async ({ page }) => {
+    const seen = await standIn(page)
+    await page.goto('/settings/bookkeeping')
+    const panel = page.getByTestId('books-start')
+    await panel.getByLabel('Books start on').fill('2025-01-01')
+    await panel.getByRole('button', { name: 'Set start date' }).click()
+    await expect(panel.getByRole('alert')).toContainText('There are 2 entries made by hand')
+    expect(seen.books).toBeNull()
+
+    await panel.getByLabel('Books start on').fill('2026-01-01')
+    await panel.getByRole('button', { name: 'Set start date' }).click()
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog).toContainText('12 bookings of older documents will be removed for good')
+    await page.screenshot({ path: 'e2e-screenshots/books-start.png' })
+    await dialog.getByRole('button', { name: 'Set start date' }).click()
+    await expect(panel.getByRole('status')).toContainText('Saved')
+    expect(seen.books).toEqual({ from: '2026-01-01' })
+    await expect(panel.getByRole('button', { name: 'Remove start date' })).toBeVisible()
   })
 
   test('the real API answers and changes nothing', async ({ request }) => {

@@ -82,9 +82,12 @@ func (p VATPeriod) Filed() bool                   { return p.FiledAt != nil }
 
 // Lock is how far the books are locked: YearsTo is the last day of the
 // last closed year, VATTo the last day of the last filed VAT period.
+// BooksFrom is the day the books start, when the shop picked one: nothing
+// is posted before it.
 type Lock struct {
-	YearsTo *time.Time
-	VATTo   *time.Time
+	YearsTo   *time.Time
+	VATTo     *time.Time
+	BooksFrom *time.Time
 }
 
 // LockOf reads the lock from the years and VAT periods.
@@ -116,7 +119,14 @@ func later(a, b *time.Time) *time.Time {
 }
 
 // Date is the last locked day, or nil when nothing is locked.
-func (l Lock) Date() *time.Time { return later(l.YearsTo, l.VATTo) }
+func (l Lock) Date() *time.Time {
+	out := later(l.YearsTo, l.VATTo)
+	if l.BooksFrom != nil {
+		before := l.BooksFrom.AddDate(0, 0, -1)
+		out = later(out, &before)
+	}
+	return out
+}
 
 // FirstOpen is the first day an entry can be posted on, or nil when
 // nothing is locked.
@@ -132,6 +142,9 @@ func (l Lock) FirstOpen() *time.Time {
 // (and its reversal, when the year is reopened) books no VAT, so only
 // closed years lock it.
 func (l Lock) Check(date time.Time, closing bool) error {
+	if l.BooksFrom != nil && date.Before(*l.BooksFrom) {
+		return ErrBeforeBooks
+	}
 	lock := l.Date()
 	if closing {
 		lock = l.YearsTo
@@ -407,9 +420,13 @@ type Store interface {
 	// DefaultStartMonth until the shop picks one.
 	StartMonth(ctx context.Context) (int, error)
 	SetStartMonth(ctx context.Context, month int) error
-	// FirstDay is the books' first day: the earlier of the first entry's
-	// date and the day the chart was set up; nil without a chart.
+	// FirstDay is the books' first day: the day the shop picked
+	// (BooksFrom), else the earlier of the first entry's date and the day
+	// the chart was set up; nil without a chart.
 	FirstDay(ctx context.Context) (*time.Time, error)
+	// BooksFrom is the day the shop picked for its books to start; nil
+	// when it picked none.
+	BooksFrom(ctx context.Context) (*time.Time, error)
 	// LastEntryDay is the latest entry date, or nil.
 	LastEntryDay(ctx context.Context) (*time.Time, error)
 	// Lock reads the lock as the database trigger does.

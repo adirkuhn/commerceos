@@ -1,5 +1,5 @@
 import { parseMinor } from '../invoices/numbers'
-import type { JournalLine, LineInput } from './types'
+import type { JournalLine, OpeningLineInput } from './types'
 
 /** A line as typed in: amounts are text until posted. */
 export interface DraftLine {
@@ -8,6 +8,14 @@ export interface DraftLine {
   description: string
   debit: string
   credit: string
+  /** Who owes the amount, or is owed it (opening balance only). */
+  party?: DraftParty
+}
+
+export interface DraftParty {
+  kind: 'customer' | 'supplier'
+  id: string
+  name: string
 }
 
 let nextKey = 1
@@ -20,7 +28,12 @@ const text = (minor: number) => (minor ? (minor / 100).toFixed(2) : '')
 
 /** Lines of a posted entry, to start editing from. */
 export function draftFrom(lines: JournalLine[]): DraftLine[] {
-  return lines.map(l => ({ key: nextKey++, account: l.ledger_account_id, description: l.description, debit: text(l.debit_minor), credit: text(l.credit_minor) }))
+  return lines.map(l => {
+    const draft: DraftLine = { key: nextKey++, account: l.ledger_account_id, description: l.description, debit: text(l.debit_minor), credit: text(l.credit_minor) }
+    const id = l.customer_id ?? l.supplier_id
+    if (id) draft.party = { kind: l.customer_id ? 'customer' : 'supplier', id, name: l.party_name ?? id }
+    return draft
+  })
 }
 
 function amount(s: string): number | null {
@@ -55,8 +68,8 @@ export type DraftProblem = 'amount' | 'bothSides' | 'account' | 'tooFew' | 'unba
  * The lines to post, or the first problem with them. Blank lines are left
  * out, so an extra empty row at the bottom is harmless.
  */
-export function toInput(lines: DraftLine[]): { lines: LineInput[] } | { problem: DraftProblem } {
-  const out: LineInput[] = []
+export function toInput(lines: DraftLine[]): { lines: OpeningLineInput[] } | { problem: DraftProblem } {
+  const out: OpeningLineInput[] = []
   for (const l of lines) {
     if (blank(l)) continue
     const debit = amount(l.debit)
@@ -65,7 +78,8 @@ export function toInput(lines: DraftLine[]): { lines: LineInput[] } | { problem:
     if (debit > 0 && credit > 0) return { problem: 'bothSides' }
     if (debit === 0 && credit === 0) return { problem: 'amount' }
     if (l.account === '') return { problem: 'account' }
-    out.push({ ledger_account_id: l.account, debit_minor: debit, credit_minor: credit, description: l.description.trim() })
+    out.push({ ledger_account_id: l.account, debit_minor: debit, credit_minor: credit, description: l.description.trim(),
+      ...(l.party ? { [`${l.party.kind}_id`]: l.party.id } : {}) })
   }
   if (out.length < 2) return { problem: 'tooFew' }
   const sum = out.reduce((s, l) => s + l.debit_minor - l.credit_minor, 0)

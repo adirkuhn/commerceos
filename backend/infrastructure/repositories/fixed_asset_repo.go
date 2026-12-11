@@ -231,7 +231,8 @@ func (r *FixedAssetRepo) DueMonthIDs(ctx context.Context, tenantID string, asOf 
 	}
 	var all []fixedAssetMonthModel
 	if err := tx.Raw(`SELECT m.id, m.asset_id, m.month FROM fixed_asset_months m JOIN fixed_assets a ON a.id = m.asset_id
-		WHERE a.deleted_at IS NULL ORDER BY m.month, a.purchase_date, a.id`).Scan(&all).Error; err != nil {
+		LEFT JOIN bookkeeping_settings s ON s.tenant_id = m.tenant_id
+		WHERE a.deleted_at IS NULL AND (m.month < s.books_from) IS NOT TRUE ORDER BY m.month, a.purchase_date, a.id`).Scan(&all).Error; err != nil {
 		return nil, fmt.Errorf("fixedAssetRepo.DueMonthIDs: %w", err)
 	}
 	var ids []string

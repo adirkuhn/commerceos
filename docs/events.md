@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-418 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+419 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -109,6 +109,7 @@ Payload (`events.EntityAction`):
 | Subject | Kind | Description | Payload |
 |---|---|---|---|
 | `bookkeeping.auditfile.exported` | action | A shop downloaded a financial year as an XAF audit file; entity_id is the financial year (data: start_date, end_date, entries). | envelope |
+| `bookkeeping.books_start.changed` | action | A shop's owner changed the day its books start: entries posted from documents dated before it were removed, and the documents from it on are posted; entity_id is the tenant (data: from and previous, absent for none; entries and vat_periods_filed_elsewhere removed). | envelope |
 | `bookkeeping.chart.confirmed` | action | A shop checked which account each use books to and started bookkeeping on its chart: posting begins; entity_id is the tenant. | envelope |
 | `bookkeeping.chart.reset` | action | A shop reset its chart of accounts to set it up again; the accounts and the entries posted from documents were removed; entity_id is the tenant (data: accounts, entries removed). | envelope |
 | `bookkeeping.chart.set_up` | action | A shop set up its chart of accounts; entity_id is the tenant (data: scheme, empty for none; sections chosen; accounts created). | envelope |

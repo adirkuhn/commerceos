@@ -43,6 +43,7 @@ type Chart interface {
 type Deps struct {
 	DB      *gorm.DB
 	Store   periods.Store
+	Books   BooksStart
 	Poster  Poster
 	Entries Entries
 	Chart   Chart
@@ -66,7 +67,9 @@ type Overview struct {
 	Frequency periods.Frequency
 	// StartMonth is the month the financial years start in.
 	StartMonth int
-	Lock       periods.Lock
+	// BooksFrom is the day the shop picked for its books to start, or nil.
+	BooksFrom *time.Time
+	Lock      periods.Lock
 	// Today is the day the years were laid out on, for CanClose.
 	Today time.Time
 }
@@ -110,6 +113,9 @@ func (s *Service) layOut(ctx context.Context) (Overview, error) {
 	if out.StartMonth, err = s.d.Store.StartMonth(ctx); err != nil {
 		return out, err
 	}
+	if out.BooksFrom, err = s.d.Store.BooksFrom(ctx); err != nil {
+		return out, err
+	}
 	first, err := s.d.Store.FirstDay(ctx)
 	if err != nil {
 		return out, err
@@ -135,6 +141,7 @@ func (s *Service) layOut(ctx context.Context) (Overview, error) {
 		return out, err
 	}
 	out.Lock = periods.LockOf(out.Years, out.VAT)
+	out.Lock.BooksFrom = out.BooksFrom
 	return out, nil
 }
 

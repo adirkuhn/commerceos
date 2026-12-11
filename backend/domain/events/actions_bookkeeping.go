@@ -28,6 +28,8 @@ var (
 		"A shop changed how often it files its VAT return and its open VAT periods were laid out again; entity_id is the tenant (data: frequency, previous).")
 	FiscalYearStartChanged = defineAction("bookkeeping.fiscal_year_start.changed",
 		"A shop changed the month its financial years start in and its open years were laid out again; closed years stay; entity_id is the tenant (data: start_month, previous).")
+	BooksStartChanged = defineAction("bookkeeping.books_start.changed",
+		"A shop's owner changed the day its books start: entries posted from documents dated before it were removed, and the documents from it on are posted; entity_id is the tenant (data: from and previous, absent for none; entries and vat_periods_filed_elsewhere removed).")
 	LedgerRoleAssigned = defineAction("bookkeeping.ledger_role.assigned",
 		"A shop gave one of the uses the books rely on (debtors, VAT to pay, stock, ...) to another ledger account; entity_id is the account (data: role, previous_account_id when it moved).")
 	LedgerAccountCreated = defineAction("bookkeeping.ledger_account.created",

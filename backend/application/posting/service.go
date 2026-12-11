@@ -78,6 +78,9 @@ type Index interface {
 	// first; changed narrows to those not looked at since they last
 	// changed: never synced, touched since, or with a posting problem.
 	IDs(ctx context.Context, t posting.SourceType, changed bool) ([]string, error)
+	// BeforeBooks reports whether a document is dated before the day the
+	// shop's books start; false when it is gone or the shop picked none.
+	BeforeBooks(ctx context.Context, t posting.SourceType, id string) (bool, error)
 	// MarkChecked notes that the document was just brought in line with
 	// its postings, so a catch-up of changed documents skips it until it
 	// changes again.
@@ -319,9 +322,17 @@ func (s *Service) sync(ctx context.Context, acc posting.Accounts, t posting.Sour
 	if err != nil {
 		return err
 	}
-	plan, err := s.plan(ctx, acc, shop.Currency(), string(shop.Language), t, id)
+	// A document from before the books start is a record only: no entry,
+	// and nothing about it can be a posting problem.
+	before, err := s.d.Index.BeforeBooks(ctx, t, id)
 	if err != nil {
 		return err
+	}
+	var plan *posting.Plan
+	if !before {
+		if plan, err = s.plan(ctx, acc, shop.Currency(), string(shop.Language), t, id); err != nil {
+			return err
+		}
 	}
 	latest, err := s.d.Entries.LatestBySource(ctx, string(t), id)
 	if err != nil {

@@ -245,8 +245,13 @@ func (r *PeriodsRepo) oneDay(ctx context.Context, op, q string) (*time.Time, err
 }
 
 func (r *PeriodsRepo) FirstDay(ctx context.Context) (*time.Time, error) {
-	return r.oneDay(ctx, "FirstDay", `SELECT LEAST((SELECT min(entry_date) FROM journal_entries), s.set_up_at::date) AS d
+	return r.oneDay(ctx, "FirstDay", `SELECT COALESCE((SELECT b.books_from FROM bookkeeping_settings b WHERE b.tenant_id = s.tenant_id),
+			LEAST((SELECT min(entry_date) FROM journal_entries), s.set_up_at::date)) AS d
 		FROM chart_setups s`)
+}
+
+func (r *PeriodsRepo) BooksFrom(ctx context.Context) (*time.Time, error) {
+	return r.oneDay(ctx, "BooksFrom", `SELECT books_from AS d FROM bookkeeping_settings`)
 }
 
 func (r *PeriodsRepo) LastEntryDay(ctx context.Context) (*time.Time, error) {
@@ -262,7 +267,11 @@ func (r *PeriodsRepo) Lock(ctx context.Context) (periods.Lock, error) {
 	if err != nil {
 		return periods.Lock{}, err
 	}
-	return periods.Lock{YearsTo: years, VATTo: vat}, nil
+	from, err := r.BooksFrom(ctx)
+	if err != nil {
+		return periods.Lock{}, err
+	}
+	return periods.Lock{YearsTo: years, VATTo: vat, BooksFrom: from}, nil
 }
 
 func (r *PeriodsRepo) LockYears(ctx context.Context) error {

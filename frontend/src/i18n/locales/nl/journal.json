@@ -74,6 +74,12 @@
     "textOf": "Tekst van regel {{n}}",
     "debitOf": "Debet van regel {{n}}",
     "creditOf": "Credit van regel {{n}}",
+    "customerOf": "Klant van regel {{n}}",
+    "supplierOf": "Leverancier van regel {{n}}",
+    "pickSupplier": "Leverancier (optioneel)",
+    "searchSupplier": "Leveranciers zoeken",
+    "noSupplier": "Geen leverancier",
+    "noSupplierMatches": "Geen leveranciers gevonden",
     "removeLine": "Regel {{n}} verwijderen",
     "addLine": "Regel toevoegen",
     "pickAccount": "Kies een rekening",
@@ -146,7 +152,7 @@
     "empty": "Niets op deze rekening in deze periode."
   },
   "opening": {
-    "intro": "De saldi waarmee je boeken beginnen: wat er op de bank stond, wat klanten je schuldig waren en wat jij schuldig was op de eerste dag. Opslaan vervangt de huidige beginbalans; de oude wordt tegengeboekt.",
+    "intro": "De saldi waarmee je boeken beginnen: wat er op de bank stond, wat klanten je schuldig waren en wat jij schuldig was op de eerste dag. Opslaan vervangt de huidige beginbalans; de oude wordt tegengeboekt. Geef elke klant van wie je nog geld kreeg, en elke leverancier die nog geld van jou kreeg, een eigen regel.",
     "date": "Startdatum",
     "current": "Huidige beginbalans, geboekt op {{date}}.",
     "none": "Nog geen beginbalans.",
@@ -161,6 +167,7 @@
   "bookedAs": {
     "label": "Geboekt als",
     "entry": "journaalpost van {{date}}",
+    "beforeBooks": "Van vóór het begin van je boekhouding ({{date}}): niet geboekt",
     "correction": "· een correctie op de ingediende btw-aangifte {{from}} – {{to}}"
   },
   "posting": {

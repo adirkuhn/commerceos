@@ -13,14 +13,16 @@ import { listLedgerAccounts } from '../api'
 import { ChartHeldBanner } from '../ChartHeldBanner'
 import { StockBooksSection } from '../StockBooksSection'
 import type { LedgerAccount } from '../types'
+import { BooksStartPanel } from './BooksStartPanel'
 import { LedgerRolesPanel } from './LedgerRolesPanel'
 
 // Same roles as the backend's bookkeeping writes.
 const EDITOR_ROLES = ['customer_owner', 'customer_admin', 'super_admin']
+const OWNER_ROLES = ['customer_owner', 'super_admin']
 
 // Settings > Bookkeeping (Financial on, chart set up): the one place for
 // how the books are kept -- which account has each use the books rely
-// on, the month the financial year starts in, how often VAT is filed and
+// on, the day the books start, the month the financial year starts in, how often VAT is filed and
 // OSS registration, stock in the books and the fixed asset accounts. The
 // Periods, VAT and Fixed assets screens show these and link here.
 export function BookkeepingSettingsSection() {
@@ -74,6 +76,7 @@ export function BookkeepingSettingsSection() {
         <>
           <ChartHeldBanner hideLink />
           {periods && <YearAndVat token={tok} periods={periods} oss={oss} canEdit={canEdit} onPeriods={setPeriods} onOss={setOss} />}
+          {periods && <BooksStartPanel token={tok} from={periods.books_from ?? ''} isOwner={OWNER_ROLES.includes(user?.role ?? '')} onPeriods={setPeriods} />}
           <LedgerRolesPanel token={tok} accounts={accounts} roles={roles} canEdit={canEdit} onChanged={() => { reloadChart().catch(() => { /* the list shown stays */ }) }} />
           <StockBooksSection token={tok} accounts={accounts} canEdit={canEdit}
             onAccountsChanged={() => { reloadChart().catch(() => { /* the list shown stays */ }) }} />
