@@ -36,6 +36,8 @@ require (
 	gorm.io/gorm v1.25.10
 )
 
+require github.com/boombuler/barcode v1.0.1
+
 require (
 	cloud.google.com/go v0.116.0 // indirect
 	cloud.google.com/go/auth v0.9.3 // indirect

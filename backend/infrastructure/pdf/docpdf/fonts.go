@@ -31,7 +31,12 @@ func newPDF(font layouts.Font) (*fpdf.Fpdf, error) {
 	if !ok {
 		files = faces[layouts.FontSans]
 	}
-	pdf := fpdf.New("P", "mm", "A4", "")
+	return withFonts(fpdf.New("P", "mm", "A4", ""), files)
+}
+
+// withFonts readies an empty document: no margins or page breaks, the
+// regular and bold faces in files loaded as family.
+func withFonts(pdf *fpdf.Fpdf, files [2]string) (*fpdf.Fpdf, error) {
 	pdf.SetMargins(0, 0, 0)
 	pdf.SetAutoPageBreak(false, 0)
 	for i, style := range []string{"", "B"} {
