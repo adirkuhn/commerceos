@@ -162,7 +162,7 @@
     "prevDay": "Previous day",
     "nextDay": "Next day",
     "today": "Today",
-    "empty": "Nothing packed on this day.",
+    "empty": "Nothing packed.",
     "by": "by {{name}}",
     "noLabel": "No label yet",
     "ownDelivery": "Own delivery",
@@ -172,9 +172,25 @@
     "track": "Track",
     "printLabel": "Print label",
     "createLabel": "Create label",
-    "items": "Items",
+    "items": "Scanned items",
     "selectOrder": "Pick a packed order to see its label and items.",
     "count_one": "{{count}} packed",
-    "count_other": "{{count}} packed"
+    "count_other": "{{count}} packed",
+    "from": "From",
+    "to": "To",
+    "range": "Pick a range of days",
+    "search": "Order or customer",
+    "kind": "Kind of order",
+    "kindAll": "All",
+    "kindRegular": "Regular",
+    "kindFrozen": "Frozen",
+    "scanned": "{{scanned}} of {{ordered}} scanned",
+    "changes": "Changes",
+    "change": {
+      "substitute": "Substituted",
+      "freebie": "Free item",
+      "new_item": "Added item",
+      "refund": "Refunded"
+    }
   }
 }

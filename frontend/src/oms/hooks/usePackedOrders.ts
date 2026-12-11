@@ -2,6 +2,7 @@ import i18next from 'i18next'
 import { useCallback, useEffect, useState } from 'react'
 import type { PackedOrders } from '../types'
 import * as api from '../api'
+import type { PackedOrdersFilter } from '../api'
 import { apiErrorText } from '../../api/apiErrorText'
 import { PACKING_QUEUE_POLL_MS } from './usePackingQueue'
 
@@ -14,9 +15,10 @@ interface UsePackedOrders {
   refresh: () => Promise<void>
 }
 
-// The orders packed on day (null: the shop's today), re-read like the
-// queues so a label made elsewhere shows up. Asks nothing while !enabled.
-export function usePackedOrders(token: string, day: string | null, enabled: boolean): UsePackedOrders {
+// The packed orders the filter asks for, re-read like the queues so a
+// label made elsewhere shows up. Asks nothing while !enabled.
+export function usePackedOrders(token: string, filter: PackedOrdersFilter, enabled: boolean): UsePackedOrders {
+  const { from = null, to = null, kind = null, q = null } = filter
   const [packed, setPacked] = useState<PackedOrders | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -24,19 +26,19 @@ export function usePackedOrders(token: string, day: string | null, enabled: bool
   const refresh = useCallback(async () => {
     if (!token || !enabled) return
     try {
-      setPacked(await api.listPackedOrders(token, { day, perPage: PAGE_SIZE }))
+      setPacked(await api.listPackedOrders(token, { from, to, kind, q, perPage: PAGE_SIZE }))
       setError('')
     } catch (err) {
       setError(apiErrorText(err) ?? i18next.t('orders:errors.loadOrders'))
     } finally {
       setLoading(false)
     }
-  }, [token, day, enabled])
+  }, [token, from, to, kind, q, enabled])
 
   useEffect(() => {
     setPacked(null)
     setLoading(Boolean(token) && enabled)
-  }, [token, day, enabled])
+  }, [token, from, to, kind, q, enabled])
 
   useEffect(() => {
     if (!enabled) return

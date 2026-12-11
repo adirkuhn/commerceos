@@ -162,7 +162,7 @@
     "prevDay": "Vorige dag",
     "nextDay": "Volgende dag",
     "today": "Vandaag",
-    "empty": "Niets ingepakt op deze dag.",
+    "empty": "Niets ingepakt.",
     "by": "door {{name}}",
     "noLabel": "Nog geen label",
     "ownDelivery": "Eigen bezorging",
@@ -172,9 +172,25 @@
     "track": "Volgen",
     "printLabel": "Label printen",
     "createLabel": "Label maken",
-    "items": "Artikelen",
+    "items": "Gescande artikelen",
     "selectOrder": "Kies een ingepakte bestelling om label en artikelen te zien.",
     "count_one": "{{count}} ingepakt",
-    "count_other": "{{count}} ingepakt"
+    "count_other": "{{count}} ingepakt",
+    "from": "Van",
+    "to": "Tot",
+    "range": "Kies een periode",
+    "search": "Bestelling of klant",
+    "kind": "Soort bestelling",
+    "kindAll": "Alle",
+    "kindRegular": "Normaal",
+    "kindFrozen": "Diepvries",
+    "scanned": "{{scanned}} van {{ordered}} gescand",
+    "changes": "Wijzigingen",
+    "change": {
+      "substitute": "Vervangen",
+      "freebie": "Gratis artikel",
+      "new_item": "Toegevoegd artikel",
+      "refund": "Terugbetaald"
+    }
   }
 }
