@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/adirkuhn/commerceos/domain/errs"
 )
 
 // CarrierOwnDelivery is the shop delivering an order itself (frozen
@@ -53,3 +55,7 @@ type OwnDeliveryLabel struct {
 type OwnDeliveryLabelRenderer interface {
 	RenderOwnDeliveryLabel(l OwnDeliveryLabel) ([]byte, error)
 }
+
+// ErrNotOwnDelivery: an own-delivery label was asked for an order a
+// carrier delivers.
+var ErrNotOwnDelivery = errs.New("SHIPPING_NOT_OWN_DELIVERY", "this order is not delivered by the shop itself")

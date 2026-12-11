@@ -397,6 +397,33 @@ paths:
           description: MyParcel rejected the export -- nothing was persisted locally.
           $ref: '#/components/responses/Error'
 
+  /shipping/sales-orders/{salesOrderId}/own-delivery-label:
+    post:
+      operationId: createOwnDeliveryLabel
+      summary: >
+        Make the A6 label for an order the shop delivers itself (booked
+        delivery appointment, or an own-delivery shipping method): stored
+        with a shipment on the built-in own-delivery connection, printed
+        through the usual label endpoint. An order with an active own label
+        gets that one back.
+      parameters:
+        - name: salesOrderId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '201':
+          description: created (or the active one)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShipmentResponse' }
+        '404':
+          description: The sales order does not exist.
+          $ref: '#/components/responses/Error'
+        '422':
+          description: SHIPPING_NOT_OWN_DELIVERY -- a carrier delivers this order.
+          $ref: '#/components/responses/Error'
+
   /shipping/sales-orders/{salesOrderId}/shipments:
     get:
       operationId: listShipmentsForOrder

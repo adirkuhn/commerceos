@@ -4,6 +4,7 @@
 package shipping
 
 import (
+	"github.com/adirkuhn/commerceos/infrastructure/pdf/docpdf"
 	"context"
 
 	"github.com/gin-gonic/gin"
@@ -84,6 +85,7 @@ type Handler struct {
 	lookupAddress       lookupAddressUseCase
 	cancelShipment      cancelShipmentUseCase
 	getDeliveryEstimate getDeliveryPriceEstimateUseCase
+	ownDeliveryLabel    createOwnDeliveryLabelUseCase
 	*PreferencesHandler
 	*PostNLHandler
 }
@@ -117,7 +119,8 @@ func NewHandler(
 
 // Register is the production wiring.
 func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret, publicAPIBaseURL string) {
-	connRepo := repositories.NewConnectionRepo(db)
+	// Own-delivery shipments go through a built-in connection with no stored row.
+	connRepo := carriers.WithOwnDeliveryConnection(repositories.NewConnectionRepo(db), encryptionSecret)
 	settingsRepo := repositories.NewShippingConnectionSettingsRepo(db)
 	tenantSettingsRepo := repositories.NewTenantSettingsRepo(db)
 	overrideRepo := repositories.NewShippingCarrierOverrideRepo(db)
@@ -135,8 +138,8 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret, publicAPIBaseURL st
 	skuRepo := repositories.NewSKURepo(db)
 	recordActivity := appoms.NewRecordSalesOrderActivityUseCase(db, salesOrderRepo, repositories.NewSalesOrderActivityRepo(db), outboxRepo)
 	exportMyParcelOrderUC := appshipping.NewExportMyParcelOrderUseCase(db, connRepo, settingsRepo, fulfilmentOrderRepo, salesOrderRepo, lineItemRepo, myParcelFactory, encryptionSecret, recordActivity, outboxRepo)
-	ownDeliveryCheck := appshipping.NewOwnDeliveryCheck(db, salesOrderRepo,
-		appshipping.NewMappedOwnDeliveryMethods(db, repositories.NewMethodMappingRepo(db), preferencesRepo),
+	ownDeliveryMethods := appshipping.NewMappedOwnDeliveryMethods(db, repositories.NewMethodMappingRepo(db), preferencesRepo)
+	ownDeliveryCheck := appshipping.NewOwnDeliveryCheck(db, salesOrderRepo, ownDeliveryMethods,
 		appsettings.NewModuleGate(db, repositories.NewModuleRepo(db)))
 
 	h := NewHandler(
@@ -169,5 +172,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret, publicAPIBaseURL st
 			appintegrations.NewUpdatePostNLConnectionUseCase(db, connRepo, encryptionSecret, outboxRepo),
 		),
 	)
+	h.WithOwnDeliveryLabel(appshipping.NewCreateOwnDeliveryLabelUseCase(db, salesOrderRepo, ownDeliveryMethods, shipmentRepo, labelRepo,
+		addressResolver, tenantSettingsRepo, docpdf.DeliveryLabelRenderer{}, outboxRepo, recordActivity))
 	genshipping.RegisterHandlersWithOptions(rg, h, genshipping.GinServerOptions{})
 }
