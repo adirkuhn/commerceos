@@ -6,7 +6,7 @@ import { apiErrorText } from '../../api/apiErrorText'
 import { ShippingMethodSelect } from '../methods/ShippingMethodSelect'
 import { methodTitle } from '../methods/shippingMethods'
 import type { UsedShippingMethod } from '../../oms/types'
-import { carrierName, moveItem, providerName, providersFor } from './mappings'
+import { carrierName, carriersFor, moveItem, providerName, providersFor } from './mappings'
 import type { Carrier, MethodMapping, MethodMappingInput, ShippingProvider } from './types'
 
 const LABEL = 'block text-2xs font-semibold text-ink-3 mb-1'
@@ -17,6 +17,8 @@ interface Props {
   // The mapping being edited; null adds one (for method when given).
   mapping: MethodMapping | null
   method?: string
+  // Adding to this provider: only its carriers, and it is filled in.
+  provider?: string
   methods: UsedShippingMethod[]
   // Methods that already have a mapping (not offered again).
   mapped: string[]
@@ -28,7 +30,7 @@ interface Props {
 
 // Maps one shop shipping method to a carrier and an ordered list of the
 // providers that can ship it.
-export function MappingDialog({ mapping, method: initialMethod, methods, mapped, carriers, providers, onSave, onClose }: Props) {
+export function MappingDialog({ mapping, method: initialMethod, provider, methods, mapped, carriers, providers, onSave, onClose }: Props) {
   const { t } = useTranslation('shipping')
   const [method, setMethod] = useState(mapping?.shipping_method ?? initialMethod ?? '')
   const [carrier, setCarrier] = useState(mapping?.carrier ?? '')
@@ -45,10 +47,10 @@ export function MappingDialog({ mapping, method: initialMethod, methods, mapped,
   function pickCarrier(next: string) {
     setCarrier(next)
     // Keep the providers that can still ship it, in their order; start
-    // with every one that can when none is left.
+    // with the one adding to, else every one that can, when none is left.
     const can = providersFor(next, carriers, providers).map(p => p.id)
     const kept = chosen.filter(id => can.includes(id))
-    setChosen(kept.length > 0 ? kept : can)
+    setChosen(kept.length > 0 ? kept : provider ? [provider] : can)
   }
 
   async function submit(e: FormEvent) {
@@ -65,8 +67,9 @@ export function MappingDialog({ mapping, method: initialMethod, methods, mapped,
     }
   }
 
-  const builtIn = carriers.filter(c => c.built_in)
-  const own = carriers.filter(c => !c.built_in)
+  const offered = provider ? carriersFor(provider, carriers, providers) : carriers
+  const builtIn = offered.filter(c => c.built_in)
+  const own = offered.filter(c => !c.built_in)
 
   return (
     <Dialog onClose={onClose} dismissible={!saving} label={title}>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { carrierName, moveItem, providerName, providersFor, suggestedProvider } from '../mappings'
-import type { Carrier, ShippingProvider } from '../types'
+import { carrierName, carriersFor, groupByProvider, moveItem, providerName, providersFor, suggestedProvider } from '../mappings'
+import type { Carrier, MethodMapping, ShippingProvider } from '../types'
 
 const carriers: Carrier[] = [
   { key: 'postnl', name: 'PostNL', built_in: true },
@@ -55,5 +55,28 @@ describe('suggestedProvider', () => {
   it('is the first provider in the list that is on', () => {
     expect(suggestedProvider(['pn', 'mp'], providers)).toBe('mp')
     expect(suggestedProvider(['pn'], providers)).toBeNull()
+  })
+})
+
+describe('carriersFor', () => {
+  it('is what one provider ships', () => {
+    expect(carriersFor('mp', carriers, providers).map(c => c.key)).toEqual(['postnl', 'dpd'])
+    expect(carriersFor('internal', carriers, providers).map(c => c.key)).toEqual(['own', 'c-1'])
+    expect(carriersFor('gone', carriers, providers)).toEqual([])
+  })
+})
+
+describe('groupByProvider', () => {
+  const mapping = (id: string, ids: string[]) => ({ id, shipping_method: id, carrier: 'postnl', providers: ids }) as MethodMapping
+
+  it('puts each mapping once, under the first of its providers that is on', () => {
+    const groups = groupByProvider([mapping('a', ['pn', 'mp']), mapping('b', ['mp', 'internal']), mapping('c', ['internal']), mapping('d', ['pn']), mapping('e', ['gone'])], providers)
+
+    expect(groups.active.map(g => [g.provider.id, g.mappings.map(m => m.id)])).toEqual([['mp', ['a', 'b']], ['internal', ['c']]])
+    expect(groups.allOff.map(m => m.id)).toEqual(['d', 'e'])
+  })
+
+  it('keeps a provider that is on without mappings, so one can be added', () => {
+    expect(groupByProvider([], providers).active.map(g => g.provider.id)).toEqual(['mp', 'internal'])
   })
 })

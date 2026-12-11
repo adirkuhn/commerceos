@@ -269,9 +269,15 @@
       "carriers": "Vervoerders"
     },
     "methods": {
-      "text": "Kies per verzendmethode de vervoerder en de providers die de labels maken, op volgorde. Bij het inpakken wordt de eerste provider voorgesteld die aan staat.",
-      "add": "Koppeling toevoegen",
-      "empty": "Nog geen verzendmethode gekoppeld.",
+      "addTo": "Verzendmethode toevoegen aan {{provider}}",
+      "groupEmpty": "Er gaan nog geen verzendmethoden via deze provider.",
+      "insteadOf": "in plaats van",
+      "carrier": "Vervoerder:",
+      "otherwise": "anders",
+      "allOff": "Alle providers staan uit",
+      "allOffText": "Inpakken gebruikt hiervoor de standaardprovider. Zet een provider aan of kies een andere.",
+      "text": "Elke verzendmethode, onder de provider die de labels maakt. Staat die uit, dan gebruikt inpakken de volgende provider van de methode.",
+      "add": "Toevoegen",
       "unmapped_one": "{{count}} verzendmethode heeft nog geen koppeling",
       "unmapped_other": "{{count}} verzendmethoden hebben nog geen koppeling",
       "unmappedText": "Bij het inpakken wordt gevraagd deze te koppelen; tot dan wordt de standaardprovider gebruikt.",
@@ -282,9 +288,6 @@
       "deleteFor": "Koppeling voor {{method}} verwijderen",
       "deleteConfirm": "Koppeling voor {{method}} verwijderen?",
       "deleteText": "De bestellingen gebruiken weer de standaardprovider.",
-      "colMethod": "Verzendmethode",
-      "colCarrier": "Vervoerder",
-      "colProviders": "Providers",
       "off": "uit",
       "deleteFailed": "De koppeling kon niet worden verwijderd."
     },

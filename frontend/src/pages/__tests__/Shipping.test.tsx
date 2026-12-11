@@ -55,6 +55,36 @@ describe('Shipping page', () => {
     expect(screen.getByLabelText('1 shipping method has no mapping yet')).toHaveTextContent('Entrega de congelados')
   })
 
+  it('groups the mappings by the provider packing uses first', async () => {
+    vi.mocked(api.listMethodMappings).mockResolvedValue([
+      flatRate,
+      { ...flatRate, id: 'm-2', shipping_method: 'cb_frozen_delivery', carrier: 'own', providers: ['internal'] },
+      { ...flatRate, id: 'm-3', shipping_method: 'mailbox', providers: ['pn'] },
+    ])
+    renderAt(<Shipping />, '/shipping')
+
+    const myparcel = await screen.findByRole('region', { name: 'MyParcel' })
+    expect(within(myparcel).getAllByTestId('mapping-row')).toHaveLength(1)
+    expect(myparcel).toHaveTextContent('flat_rate')
+    expect(myparcel).toHaveTextContent('instead of PostNL (off)')
+    expect(myparcel).not.toHaveTextContent('otherwise')
+    expect(screen.getByRole('region', { name: 'Own delivery' })).toHaveTextContent('Entrega de congelados')
+    expect(screen.queryByRole('region', { name: 'PostNL' })).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Every provider is off' })).toHaveTextContent('mailbox')
+  })
+
+  it('adds a mapping to a provider, with only what it ships to pick from', async () => {
+    vi.mocked(api.createMethodMapping).mockResolvedValue({ ...flatRate, id: 'm-2' })
+    renderAt(<Shipping />, '/shipping')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a shipping method to MyParcel' }))
+    const dialog = await screen.findByRole('dialog')
+    const carrier = within(dialog).getByLabelText('Carrier')
+    expect(within(carrier).getAllByRole('option').map(o => o.textContent)).toEqual(['Pick a carrier', 'PostNL', 'DPD'])
+    await userEvent.selectOptions(carrier, 'postnl')
+    expect(within(dialog).getAllByTestId('mapping-provider').map(li => li.textContent)).toEqual(['1MyParcel'])
+  })
+
   it('maps an unmapped method to a carrier of its own through own delivery', async () => {
     vi.mocked(api.createMethodMapping).mockResolvedValue({ ...flatRate, id: 'm-2' })
     renderAt(<Shipping />, '/shipping')
@@ -156,7 +186,7 @@ describe('Shipping page', () => {
     renderAt(<Shipping />, '/shipping')
 
     await screen.findByTestId('mapping-row')
-    expect(screen.queryByRole('button', { name: /Add a mapping/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Add a shipping method/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Map' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Edit the mapping/ })).not.toBeInTheDocument()
   })

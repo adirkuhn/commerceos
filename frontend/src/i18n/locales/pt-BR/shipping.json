@@ -269,9 +269,15 @@
       "carriers": "Transportadoras"
     },
     "methods": {
-      "text": "Escolha a transportadora de cada método de envio e os provedores que fazem as etiquetas, em ordem. A embalagem sugere o primeiro provedor ligado.",
-      "add": "Adicionar mapeamento",
-      "empty": "Nenhum método de envio mapeado ainda.",
+      "addTo": "Adicionar método de envio a {{provider}}",
+      "groupEmpty": "Nenhum método de envio passa por este provedor ainda.",
+      "insteadOf": "em vez de",
+      "carrier": "Transportadora:",
+      "otherwise": "senão",
+      "allOff": "Todos os provedores estão desligados",
+      "allOffText": "A embalagem usa o provedor padrão para estes. Ligue um provedor ou escolha outro.",
+      "text": "Cada método de envio, sob o provedor que faz suas etiquetas. Se ele estiver desligado, a embalagem usa o próximo provedor do método.",
+      "add": "Adicionar",
       "unmapped_one": "{{count}} método de envio ainda não tem mapeamento",
       "unmapped_other": "{{count}} métodos de envio ainda não têm mapeamento",
       "unmappedText": "A embalagem pede para mapeá-los e, enquanto isso, usa o provedor padrão.",
@@ -282,9 +288,6 @@
       "deleteFor": "Excluir o mapeamento de {{method}}",
       "deleteConfirm": "Excluir o mapeamento de {{method}}?",
       "deleteText": "Os pedidos voltam a usar o provedor padrão.",
-      "colMethod": "Método de envio",
-      "colCarrier": "Transportadora",
-      "colProviders": "Provedores",
       "off": "desligado",
       "deleteFailed": "Não foi possível excluir o mapeamento."
     },
