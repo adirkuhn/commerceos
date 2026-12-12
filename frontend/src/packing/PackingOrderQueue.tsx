@@ -13,6 +13,8 @@ import { QueueViewTabs } from '../oms/queueView/QueueViewTabs'
 import { AppointmentDayFilter } from '../oms/queueView/AppointmentDayFilter'
 import { onAppointmentDay } from '../oms/queueView/queueView'
 import { WHOLE_QUEUE, type QueueViewState } from '../oms/queueView/useQueueView'
+import { CourierTag } from '../deliveries/couriers/CourierTag'
+import { QueueCourierBar, type QueueCouriers } from './QueueCourierBar'
 
 interface PackingOrderQueueProps {
   entries: QueueEntry[]
@@ -27,6 +29,9 @@ interface PackingOrderQueueProps {
   onOpenPickList: (orderIds: string[]) => void
   // Regular / Frozen tabs (frozen grouped by delivery appointment).
   queueView?: QueueViewState
+  // On the Frozen tab: each order's courier, and ticked orders (or a whole
+  // day/slot via "Assign all") can be given to one.
+  couriers?: QueueCouriers
 }
 
 // The packing page's left-hand order queue: every order still to be packed.
@@ -37,9 +42,9 @@ interface PackingOrderQueueProps {
 // -- the ticked set is throwaway UI state, the pick list itself gets its
 // own URL (see Packing's ?pick=).
 export function PackingOrderQueue({
-  entries, loading, error, activeOrderId, activeInProgress, currentUserId, isAdmin, nameFor, onSelect, onOpenPickList, queueView = WHOLE_QUEUE,
+  entries, loading, error, activeOrderId, activeInProgress, currentUserId, isAdmin, nameFor, onSelect, onOpenPickList, queueView = WHOLE_QUEUE, couriers,
 }: PackingOrderQueueProps) {
-  const { t } = useTranslation(['packing', 'common', 'orders'])
+  const { t } = useTranslation(['packing', 'common', 'orders', 'deliveries'])
   const [search, setSearch] = useState('')
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
 
@@ -58,6 +63,10 @@ export function PackingOrderQueue({
       else next.add(id)
       return next
     })
+  }
+
+  function tickAll(ids: readonly string[]) {
+    setTicked(prev => new Set([...prev, ...ids]))
   }
 
   function toggleAllVisible() {
@@ -107,6 +116,7 @@ export function PackingOrderQueue({
             {tickedIds.length > 0 ? t('queue.pickListCount', { n: tickedIds.length }) : t('queue.pickList')}
           </button>
         </div>
+        {couriers && <QueueCourierBar couriers={couriers} orderIds={tickedIds} />}
       </div>
       <ul className="flex-1 overflow-y-auto py-2">
         {loading && <li className="px-4 py-3 text-2xs text-ink-4">{t('common:status.loading')}</li>}
@@ -114,7 +124,13 @@ export function PackingOrderQueue({
         {!loading && !error && visible.length === 0 && (
           <li className="px-4 py-3 text-2xs text-ink-4">{queueView.view === 'frozen' ? t('orders:queueView.emptyFrozen') : t('queue.empty')}</li>
         )}
-        <AppointmentGroups view={queueView.view} entries={visible} inList>{({ sales_order: o, lock }) => {
+        <AppointmentGroups view={queueView.view} entries={visible} inList headingAction={couriers && ((group, when) => (
+          <button type="button" onClick={() => tickAll(group.map(e => e.sales_order.id))}
+            title={t('deliveries:couriers.assign.assignAllLabel', { when })}
+            className="px-1.5 py-0.5 rounded-sm border border-line text-2xs font-semibold text-ink-2 hover:bg-hover hover:text-ink">
+            {t('deliveries:couriers.assign.assignAll')}
+          </button>
+        ))}>{({ sales_order: o, lock }) => {
           const active = activeOrderId === o.id
           const lockedByOther = lock !== null && lock.user_id !== currentUserId
           const shippingMethod = shippingMethodLabel(o)
@@ -137,6 +153,7 @@ export function PackingOrderQueue({
                 </p>
               )}
               <p className="text-2xs text-ink-4 mt-0.5"><Money minor={o.total_minor_units} currency={o.currency_code} static /></p>
+              {couriers && <CourierTag name={couriers.names.get(o.id) ?? t('deliveries:couriers.assign.none')} />}
             </>
           )
           return (

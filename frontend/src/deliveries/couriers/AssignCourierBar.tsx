@@ -19,11 +19,14 @@ interface AssignCourierBarProps {
   couriers: Courier[]
   // Called after a change with what to tell the user.
   onDone: (message: string) => void
+  // row: one line (a list's bulk bar); stacked: wraps to fit a narrow
+  // sidebar.
+  layout?: 'row' | 'stacked'
 }
 
 // Gives the ticked orders to a courier (optionally on one delivery day),
 // or takes them off theirs.
-export function AssignCourierBar({ token, orderIds, couriers, onDone }: AssignCourierBarProps) {
+export function AssignCourierBar({ token, orderIds, couriers, onDone, layout = 'row' }: AssignCourierBarProps) {
   const { t } = useTranslation('deliveries')
   const [courierId, setCourierId] = useState('')
   const [day, setDay] = useState('')
@@ -57,9 +60,10 @@ export function AssignCourierBar({ token, orderIds, couriers, onDone }: AssignCo
 
   if (active.length === 0) return null
   return (
-    <span className="flex items-center gap-2">
+    <span className={layout === 'stacked' ? 'flex flex-wrap items-center gap-1.5' : 'flex items-center gap-2'}>
       <Bike size={13} aria-hidden className="text-ink-3" />
-      <select aria-label={t('couriers.assign.label')} value={courierId} onChange={e => setCourierId(e.target.value)} disabled={busy} className={CONTROL}>
+      <select aria-label={t('couriers.assign.label')} value={courierId} onChange={e => setCourierId(e.target.value)} disabled={busy}
+        className={layout === 'stacked' ? `${CONTROL} flex-1 min-w-0` : CONTROL}>
         <option value="">{t('couriers.assign.choose')}</option>
         {active.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
       </select>

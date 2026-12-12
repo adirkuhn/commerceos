@@ -12,7 +12,11 @@ interface Booked {
 // A queue's rows; in the frozen view under a heading per delivery day and
 // slot, orders without an appointment last.
 // inList: the rows are <li>s, so each heading sits in an <li> too.
-export function AppointmentGroups<T extends Booked>({ view, entries, inList = false, children }: { view: QueueView; entries: readonly T[]; inList?: boolean; children: (entry: T) => ReactNode }) {
+// headingAction: a control in each heading, given the group's rows and its
+// title ("Fri 12 Dec 09:00–12:00").
+export function AppointmentGroups<T extends Booked>({ view, entries, inList = false, headingAction, children }: {
+  view: QueueView; entries: readonly T[]; inList?: boolean; headingAction?: (entries: readonly T[], title: string) => ReactNode; children: (entry: T) => ReactNode
+}) {
   const { t, i18n } = useTranslation('orders')
   if (view !== 'frozen') return <>{entries.map(e => <Fragment key={e.sales_order.id}>{children(e)}</Fragment>)}</>
   return (
@@ -26,6 +30,7 @@ export function AppointmentGroups<T extends Booked>({ view, entries, inList = fa
               <span>{title}</span>
               {slot && <span className="font-medium text-ink-4 tabular-nums">{slot}</span>}
               <span className="ml-auto font-medium text-ink-4 tabular-nums">{g.entries.length}</span>
+              {headingAction?.(g.entries, [title, slot].filter(Boolean).join(' '))}
             </h3>
         )
         return (

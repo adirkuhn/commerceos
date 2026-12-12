@@ -11,6 +11,7 @@ import { usePackingQueue } from '../oms/hooks/usePackingQueue'
 import { useQueueView, type QueueTab } from '../oms/queueView/useQueueView'
 import { QUEUE_PARAM } from '../oms/queueView/queueView'
 import { useMemberNames } from '../team/hooks/useMemberNames'
+import { useOrderCouriers } from '../deliveries/couriers/useOrderCouriers'
 import { useQueryString } from '../routing/useQueryState'
 import * as packingApi from '../scanner/api'
 import { StockShortfallDialog } from '../scanner/StockShortfallDialog'
@@ -54,6 +55,9 @@ export default function Packing() {
   // No token: the queue isn't read while the Packed tab shows.
   const queue = usePackingQueue(showPacked ? '' : token ?? '', queueView.view)
   const nameFor = useMemberNames(token ?? '')
+  // Frozen tab (only offered with Deliveries on): who delivers each order.
+  const onFrozen = queueView.view === 'frozen' && !showPacked
+  const orderCouriers = useOrderCouriers(token ?? '', onFrozen ? queue.entries.map(e => e.sales_order.id) : [], onFrozen)
   const isAdmin = canTakeOverLocks(user?.role)
 
   // The hooks below reference each other's state; these run from event
@@ -111,6 +115,7 @@ export default function Packing() {
         currentUserId={user?.user_id ?? ''} isAdmin={isAdmin} nameFor={nameFor}
         activeOrderId={activeOrder?.id ?? null} activeInProgress={session?.session.status === 'in_progress'}
         onSelect={pack.selectOrder} onOpenPickList={ids => setPickParam(ids.join(','))} queueView={{ ...queueView, setTab }}
+        couriers={onFrozen ? { token: token ?? '', ...orderCouriers } : undefined}
       />
 
       {/* Main pack area */}
