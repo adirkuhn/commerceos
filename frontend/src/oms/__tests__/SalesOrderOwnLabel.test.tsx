@@ -67,7 +67,7 @@ describe('SalesOrderDetailPage own label', () => {
     expect(shippingApi.createOwnDeliveryLabel).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Print label' }))
 
-    await waitFor(() => expect(shippingApi.createOwnDeliveryLabel).toHaveBeenCalledWith('t', 'so-1', confirmedAddress))
+    await waitFor(() => expect(shippingApi.createOwnDeliveryLabel).toHaveBeenCalledWith('t', 'so-1', { recipient: confirmedAddress, packages: 1 }))
     expect(shippingApi.lookupAddress).toHaveBeenCalledWith('t', '1012 AB', '1')
     expectNothingSentToACarrier()
   })
@@ -80,7 +80,7 @@ describe('SalesOrderDetailPage own label', () => {
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Shipping provider' }), 'Own delivery')
     await userEvent.click(screen.getByRole('button', { name: 'Print label' }))
 
-    await waitFor(() => expect(shippingApi.createOwnDeliveryLabel).toHaveBeenCalledWith('t', 'so-1', confirmedAddress))
+    await waitFor(() => expect(shippingApi.createOwnDeliveryLabel).toHaveBeenCalledWith('t', 'so-1', { recipient: confirmedAddress, packages: 1 }))
     expectNothingSentToACarrier()
   })
 })

@@ -27,7 +27,7 @@ import { loadShipmentLabelIntoTab, openShipmentLabel } from '../shipping/openLab
 import { LabelOpenedNotice } from '../shipping/LabelOpenedNotice'
 import { useLabelConnection } from '../shipping/useLabelConnection'
 import { providerLabel } from '../webhooks/providerLabel'
-import type { RecipientAddress, Shipment } from '../shipping/types'
+import type { OwnLabelRequest, RecipientAddress, Shipment } from '../shipping/types'
 import { useConfirm } from '../components/common/useConfirm'
 import { STATUS_OPTIONS } from './salesOrderDisplay'
 import { salesOrderStatusLabel } from './statusLabel'
@@ -189,10 +189,10 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
     loadShipments()
   }
 
-  async function handlePrintOwnLabel(recipient?: RecipientAddress) {
+  async function handlePrintOwnLabel(label?: OwnLabelRequest) {
     if (!token || !detail) return
     setLabelStep(null)
-    await printOwnDeliveryLabel(token, detail.sales_order.id, labelSize, { onCreated: setCreatedShipmentId, onOpened: setLabelTab, onError: setActionError }, recipient)
+    await printOwnDeliveryLabel(token, detail.sales_order.id, labelSize, { onCreated: setCreatedShipmentId, onOpened: setLabelTab, onError: setActionError }, label)
     refreshActivities()
     loadShipments()
   }

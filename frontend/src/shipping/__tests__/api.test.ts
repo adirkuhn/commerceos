@@ -211,14 +211,14 @@ describe('PostNL account', () => {
 })
 
 describe('createOwnDeliveryLabel', () => {
-  it('posts the address staff confirmed', async () => {
+  it('posts the address staff confirmed and how many packages', async () => {
     mockFetch(sampleShipment, 201)
     const recipient = { person: 'Jane Doe', street: 'Damrak', number: '1', city: 'Amsterdam', cc: 'NL' }
-    await api.createOwnDeliveryLabel(TOKEN, 'order-1', recipient)
+    await api.createOwnDeliveryLabel(TOKEN, 'order-1', { recipient, packages: 3 })
     const [url, init] = vi.mocked(fetch).mock.calls[0]
     expect(String(url)).toContain('/shipping/sales-orders/order-1/own-delivery-label')
     expect(init?.method).toBe('POST')
-    expect(JSON.parse(String(init?.body))).toEqual({ recipient })
+    expect(JSON.parse(String(init?.body))).toEqual({ recipient, packages: 3 })
   })
 
   it('posts no body without an address, so the order address is used', async () => {

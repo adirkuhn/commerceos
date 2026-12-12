@@ -194,7 +194,9 @@
   },
   "ownLabel": {
     "title": "Label eigen bezorging",
-    "text": "Print je eigen A6-label met dit adres. Er gaat niets naar MyParcel of een andere vervoerder."
+    "text": "Print je eigen A6-label met dit adres. Er gaat niets naar MyParcel of een andere vervoerder.",
+    "packages": "Pakketten",
+    "packagesHint": "Eén label per pakket, genummerd 1/3, 2/3, 3/3."
   },
   "defaultProvider": {
     "title": "Standaard verzendpartij",

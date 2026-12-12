@@ -32,6 +32,16 @@ export const PACKAGE_TYPES: readonly { readonly id: number; readonly label: stri
   { id: 7, get label() { return i18next.t('shipping:packageType.envelope') } },
 ]
 
+// What the shop's own label is made with: the address staff confirmed (the
+// order's own without one) and how many packages go to it, one label each.
+export interface OwnLabelRequest {
+  recipient?: RecipientAddress
+  packages?: number
+}
+
+// The most packages one own label run numbers (backend MaxOwnLabelPackages).
+export const MAX_OWN_LABEL_PACKAGES = 20
+
 export interface RecipientAddress {
   person: string
   company?: string

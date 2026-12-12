@@ -181,9 +181,9 @@ describe('usePackingLabel creating', () => {
     expect(result.current.labelStep).toBe('address')
     expect(shippingApi.createOwnDeliveryLabel).not.toHaveBeenCalled()
 
-    await act(() => result.current.printOwnLabel(recipient))
+    await act(() => result.current.printOwnLabel({ recipient, packages: 2 }))
 
-    expect(shippingApi.createOwnDeliveryLabel).toHaveBeenCalledWith('t', 'so-2', recipient)
+    expect(shippingApi.createOwnDeliveryLabel).toHaveBeenCalledWith('t', 'so-2', { recipient, packages: 2 })
     expect(shippingApi.createShipment).not.toHaveBeenCalled()
     expect(result.current.createdShipmentId).toBe('own-sh')
     expect(result.current.labelStep).toBeNull()
@@ -208,7 +208,7 @@ describe('usePackingLabel creating', () => {
     vi.spyOn(window, 'open').mockReturnValue(null)
     vi.mocked(shippingApi.createOwnDeliveryLabel).mockRejectedValue(new Error('no address'))
     const { result } = renderHook(() => usePackingLabel({ token: 't', sessionId: 'pack-1', order: booked, finished: true, reload, onAuthError, setError }))
-    await act(() => result.current.printOwnLabel(recipient))
+    await act(() => result.current.printOwnLabel({ recipient, packages: 2 }))
     expect(setError).toHaveBeenCalledWith('no address')
   })
 })
