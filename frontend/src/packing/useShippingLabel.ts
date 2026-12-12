@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react'
 import type { SalesOrder } from '../oms/types'
 import * as shippingApi from '../shipping/api'
 import { useLabelConnection } from '../shipping/useLabelConnection'
-import { printOwnDeliveryLabel } from '../shipping/printOwnDeliveryLabel'
+import { hasActiveOwnLabel, printOwnDeliveryLabel } from '../shipping/printOwnDeliveryLabel'
 import type { RecipientAddress, Shipment } from '../shipping/types'
 import { loadShipmentLabelIntoTab, openShipmentLabel } from '../shipping/openLabel'
 import { apiErrorText } from '../api/apiErrorText'
@@ -30,8 +30,8 @@ export interface AddressChoice {
 // picking) is what gates "ready to ship".
 export function useShippingLabel({ token, activeOrder, beforeCreate, onError }: ShippingLabelOptions) {
   const shipping = useLabelConnection(token ?? '', activeOrder)
-  // An order the shop delivers itself never gets a carrier label: it goes
-  // straight to the shop's own A6 label, with no provider to pick.
+  // An order the shop delivers itself never gets a carrier label: its
+  // address is confirmed, then the shop's own A6 label is printed.
   const { labelSize, ownDelivery, canCreateLabel, connection: shippingConnection } = shipping
   const [labelStep, setLabelStep] = useState<LabelStep | null>(null)
   const [pendingRecipient, setPendingRecipient] = useState<RecipientAddress | null>(null)
@@ -54,7 +54,11 @@ export function useShippingLabel({ token, activeOrder, beforeCreate, onError }: 
   async function createLabel() {
     if (!token || !activeOrder || !canCreateLabel) return
     if (!await beforeCreate()) return
-    if (ownDelivery) return printOwnLabel()
+    if (ownDelivery) {
+      if (await hasActiveOwnLabel(token, activeOrder.id)) return printOwnLabel()
+      setLabelStep('address')
+      return
+    }
     const shipments = await shippingApi.listShipmentsForOrder(token, activeOrder.id)
     const active = shipments.find(s => !s.cancelled_at)
     if (active) {
@@ -98,10 +102,10 @@ export function useShippingLabel({ token, activeOrder, beforeCreate, onError }: 
     }
   }
 
-  async function printOwnLabel() {
+  async function printOwnLabel(recipient?: RecipientAddress) {
     if (!token || !activeOrder) return
     setLabelStep(null)
-    await printOwnDeliveryLabel(token, activeOrder.id, labelSize, { onCreated: setCreatedShipmentId, onOpened: setLabelTab, onError })
+    await printOwnDeliveryLabel(token, activeOrder.id, labelSize, { onCreated: setCreatedShipmentId, onOpened: setLabelTab, onError }, recipient)
   }
 
   function confirmAddress({ carrier, packageType, recipient }: AddressChoice) {

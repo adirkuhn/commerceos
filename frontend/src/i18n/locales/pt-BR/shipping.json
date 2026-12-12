@@ -194,7 +194,7 @@
   },
   "ownLabel": {
     "title": "Etiqueta de entrega própria",
-    "text": "Imprime sua própria etiqueta A6 com o endereço acima. Nada é enviado ao MyParcel ou a outra transportadora."
+    "text": "Imprime sua própria etiqueta A6 com este endereço. Nada é enviado ao MyParcel ou a outra transportadora."
   },
   "defaultProvider": {
     "title": "Provedor de envio padrão",

@@ -142,7 +142,7 @@ describe('useShippingLabel', () => {
     expect(shippingApi.createShipment).toHaveBeenCalledWith('t', expect.objectContaining({ connection_id: 'c2', carrier: 4 }))
   })
 
-  it('makes the own label for an order the shop delivers itself, no carrier and no address step', async () => {
+  it('an order the shop delivers itself asks for its address, then prints the own label with it', async () => {
     const frozen = { id: 'so-2', shipping_method: 'cb_frozen_delivery' } as SalesOrder
     const tab = { close: vi.fn() } as unknown as Window
     vi.spyOn(window, 'open').mockReturnValue(tab)
@@ -154,13 +154,34 @@ describe('useShippingLabel', () => {
     expect(result.current.shippingConnection).toBeNull()
     expect(result.current.canCreateLabel).toBe(true)
     await act(() => result.current.createLabel())
+    expect(result.current.labelStep).toBe('address')
+    expect(shippingApi.createOwnDeliveryLabel).not.toHaveBeenCalled()
 
-    expect(shippingApi.listShipmentsForOrder).not.toHaveBeenCalled()
+    await act(() => result.current.printOwnLabel(recipient))
+
     expect(shippingApi.createShipment).not.toHaveBeenCalled()
-    expect(shippingApi.createOwnDeliveryLabel).toHaveBeenCalledWith('t', 'so-2')
+    expect(shippingApi.createOwnDeliveryLabel).toHaveBeenCalledWith('t', 'so-2', recipient)
     expect(openLabel.loadShipmentLabelIntoTab).toHaveBeenCalledWith(tab, 't', 'own-sh', expect.anything())
     expect(result.current.createdShipmentId).toBe('own-sh')
     expect(result.current.labelStep).toBeNull()
+  })
+
+  it('an own label already made is printed again, without asking for the address', async () => {
+    const frozen = { id: 'so-2', shipping_method: 'cb_frozen_delivery' } as SalesOrder
+    vi.spyOn(window, 'open').mockReturnValue(null)
+    vi.mocked(shippingApi.listShipmentsForOrder).mockResolvedValue([
+      { id: 'old', carrier: 9001, cancelled_at: '2026-12-01T00:00:00Z' } as Shipment,
+      { id: 'own-sh', carrier: 9001 } as Shipment,
+    ])
+    vi.mocked(shippingApi.createOwnDeliveryLabel).mockResolvedValue({ id: 'own-sh' } as Shipment)
+    const { result } = renderHook(() => useShippingLabel({ token: 't', activeOrder: frozen, beforeCreate: vi.fn().mockResolvedValue(true), onError: vi.fn() }))
+    await waitFor(() => expect(result.current.ownDelivery).toBe(true))
+
+    await act(() => result.current.createLabel())
+
+    expect(shippingApi.createOwnDeliveryLabel).toHaveBeenCalledWith('t', 'so-2', undefined)
+    expect(result.current.labelStep).toBeNull()
+    expect(result.current.createdShipmentId).toBe('own-sh')
   })
 
   it('reports an own label that could not be made and closes its tab', async () => {
@@ -171,7 +192,7 @@ describe('useShippingLabel', () => {
     const onError = vi.fn()
     const { result } = renderHook(() => useShippingLabel({ token: 't', activeOrder: booked, beforeCreate: vi.fn().mockResolvedValue(true), onError }))
 
-    await act(() => result.current.createLabel())
+    await act(() => result.current.printOwnLabel(recipient))
 
     expect(tab.close).toHaveBeenCalled()
     expect(onError).toHaveBeenCalledWith('no address')
@@ -197,9 +218,9 @@ describe('useShippingLabel', () => {
     expect(result.current.labelStep).toBe('address')
 
     act(() => result.current.shipping.selectConnection('internal'))
-    await act(() => result.current.printOwnLabel())
+    await act(() => result.current.printOwnLabel(recipient))
 
-    expect(shippingApi.createOwnDeliveryLabel).toHaveBeenCalledWith('t', 'so-1')
+    expect(shippingApi.createOwnDeliveryLabel).toHaveBeenCalledWith('t', 'so-1', recipient)
     expect(shippingApi.createShipment).not.toHaveBeenCalled()
     expect(result.current.createdShipmentId).toBe('own-sh')
     expect(result.current.labelStep).toBeNull()

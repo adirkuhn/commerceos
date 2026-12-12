@@ -63,12 +63,13 @@ func TestOwnDeliveryLabel_Integration_makePrintCancel(t *testing.T) {
 	create := appshipping.NewCreateOwnDeliveryLabelUseCase(db, repositories.NewSalesOrderRepo(db), noOwnMethods{}, repositories.NewShippingPreferencesRepo(db), shipments, labels,
 		addresses, repositories.NewTenantSettingsRepo(db), docpdf.DeliveryLabelRenderer{}, outbox, nil)
 
-	made, err := create.Execute(ctx, orderID, "user-1")
+	in := appshipping.CreateOwnDeliveryLabelInput{SalesOrderID: orderID, UserID: "user-1"}
+	made, err := create.Execute(ctx, in)
 	require.NoError(t, err)
 	assert.Equal(t, "OWN29371", made.Barcode)
 	assert.Equal(t, shippingDomain.CarrierOwnDelivery, made.Carrier)
 
-	again, err := create.Execute(ctx, orderID, "user-1")
+	again, err := create.Execute(ctx, in)
 	require.NoError(t, err)
 	assert.Equal(t, made.ID, again.ID, "the active label comes back")
 
@@ -83,7 +84,7 @@ func TestOwnDeliveryLabel_Integration_makePrintCancel(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, cancelled.DeletedOnMyParcel, "nothing outside to delete")
 
-	remade, err := create.Execute(ctx, orderID, "user-1")
+	remade, err := create.Execute(ctx, in)
 	require.NoError(t, err)
 	assert.NotEqual(t, made.ID, remade.ID)
 	assert.Equal(t, "OWN29371-2", remade.Barcode)

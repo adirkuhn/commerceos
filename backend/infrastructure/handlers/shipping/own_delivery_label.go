@@ -2,7 +2,12 @@ package shipping
 
 import (
 	"context"
+	"errors"
+	"io"
 	"net/http"
+
+	genshipping "github.com/adirkuhn/commerceos/api/shipping"
+	appshipping "github.com/adirkuhn/commerceos/application/shipping"
 
 	"github.com/gin-gonic/gin"
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -12,7 +17,7 @@ import (
 )
 
 type createOwnDeliveryLabelUseCase interface {
-	Execute(ctx context.Context, salesOrderID, userID string) (*shippingDomain.Shipment, error)
+	Execute(ctx context.Context, in appshipping.CreateOwnDeliveryLabelInput) (*shippingDomain.Shipment, error)
 }
 
 // WithOwnDeliveryLabel wires the own-delivery label.
@@ -26,11 +31,21 @@ func (h *Handler) CreateOwnDeliveryLabel(c *gin.Context, salesOrderId openapi_ty
 		middleware.Fail(c, http.StatusNotFound, "not_found", "not found")
 		return
 	}
-	userID := ""
+	in := appshipping.CreateOwnDeliveryLabelInput{SalesOrderID: salesOrderId.String()}
 	if claims := middleware.ClaimsFromGin(c); claims != nil {
-		userID = claims.UserID
+		in.UserID = claims.UserID
 	}
-	shipment, err := h.ownDeliveryLabel.Execute(c.Request.Context(), salesOrderId.String(), userID)
+	// The body is optional: without one the order's own address is used.
+	var req genshipping.CreateOwnDeliveryLabelJSONRequestBody
+	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		writeError(c, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	if req.Recipient != nil {
+		r := recipientInput(*req.Recipient)
+		in.Recipient = &r
+	}
+	shipment, err := h.ownDeliveryLabel.Execute(c.Request.Context(), in)
 	if err != nil {
 		mapErr(c, err)
 		return

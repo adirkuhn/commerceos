@@ -24,29 +24,9 @@ func (h *Handler) CreateShipment(c *gin.Context) {
 	}
 	in := appshipping.CreateShipmentInput{
 		SalesOrderID: req.SalesOrderId.String(), ConnectionID: req.ConnectionId.String(), Carrier: shippingDomain.Carrier(req.Carrier),
-		Recipient: appshipping.RecipientInput{
-			Person: req.Recipient.Person, Street: req.Recipient.Street, City: req.Recipient.City, CC: req.Recipient.Cc,
-		},
+		Recipient:         recipientInput(req.Recipient),
 		UserID:            userID,
 		SignatureRequired: req.SignatureRequired, OnlyRecipient: req.OnlyRecipient, Insure: req.Insure,
-	}
-	if req.Recipient.Company != nil {
-		in.Recipient.Company = *req.Recipient.Company
-	}
-	if req.Recipient.Number != nil {
-		in.Recipient.Number = *req.Recipient.Number
-	}
-	if req.Recipient.NumberSuffix != nil {
-		in.Recipient.NumberSuffix = *req.Recipient.NumberSuffix
-	}
-	if req.Recipient.PostalCode != nil {
-		in.Recipient.PostalCode = *req.Recipient.PostalCode
-	}
-	if req.Recipient.Email != nil {
-		in.Recipient.Email = *req.Recipient.Email
-	}
-	if req.Recipient.Phone != nil {
-		in.Recipient.Phone = *req.Recipient.Phone
 	}
 	if req.PackageType != nil {
 		pt := shippingDomain.PackageType(*req.PackageType)
@@ -76,28 +56,8 @@ func (h *Handler) ExportMyParcelOrder(c *gin.Context, connectionId openapi_types
 	}
 	in := appshipping.ExportMyParcelOrderInput{
 		SalesOrderID: salesOrderId.String(), ConnectionID: connectionId.String(), Carrier: shippingDomain.Carrier(req.Carrier),
-		Recipient: appshipping.RecipientInput{
-			Person: req.Recipient.Person, Street: req.Recipient.Street, City: req.Recipient.City, CC: req.Recipient.Cc,
-		},
-		UserID: userID,
-	}
-	if req.Recipient.Company != nil {
-		in.Recipient.Company = *req.Recipient.Company
-	}
-	if req.Recipient.Number != nil {
-		in.Recipient.Number = *req.Recipient.Number
-	}
-	if req.Recipient.NumberSuffix != nil {
-		in.Recipient.NumberSuffix = *req.Recipient.NumberSuffix
-	}
-	if req.Recipient.PostalCode != nil {
-		in.Recipient.PostalCode = *req.Recipient.PostalCode
-	}
-	if req.Recipient.Email != nil {
-		in.Recipient.Email = *req.Recipient.Email
-	}
-	if req.Recipient.Phone != nil {
-		in.Recipient.Phone = *req.Recipient.Phone
+		Recipient: recipientInput(req.Recipient),
+		UserID:    userID,
 	}
 
 	order, err := h.exportMyParcelOrder.Execute(c.Request.Context(), in)
@@ -188,4 +148,12 @@ func cancelCarrierError(s shippingDomain.Shipment) *string {
 		e = s.CancelOutcome.CarrierError
 	}
 	return &e
+}
+
+// recipientInput maps the contract's recipient address to the use cases'.
+func recipientInput(r genshipping.RecipientAddress) appshipping.RecipientInput {
+	return appshipping.RecipientInput{
+		Person: r.Person, Company: deref(r.Company), Street: r.Street, Number: deref(r.Number), NumberSuffix: deref(r.NumberSuffix),
+		PostalCode: deref(r.PostalCode), City: r.City, CC: r.Cc, Email: deref(r.Email), Phone: deref(r.Phone),
+	}
 }

@@ -3,13 +3,16 @@ package shipping_test
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	appshipping "github.com/adirkuhn/commerceos/application/shipping"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	shippingDomain "github.com/adirkuhn/commerceos/domain/shipping"
 	shippinghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/shipping"
@@ -19,10 +22,11 @@ type stubOwnDeliveryLabel struct {
 	out        *shippingDomain.Shipment
 	err        error
 	gotOrderID string
+	got        appshipping.CreateOwnDeliveryLabelInput
 }
 
-func (s *stubOwnDeliveryLabel) Execute(_ context.Context, salesOrderID, _ string) (*shippingDomain.Shipment, error) {
-	s.gotOrderID = salesOrderID
+func (s *stubOwnDeliveryLabel) Execute(_ context.Context, in appshipping.CreateOwnDeliveryLabelInput) (*shippingDomain.Shipment, error) {
+	s.gotOrderID, s.got = in.SalesOrderID, in
 	return s.out, s.err
 }
 
@@ -30,12 +34,25 @@ const ownLabelOrderID = "11111111-1111-1111-1111-111111111111"
 
 func postOwnLabel(t *testing.T, uc *stubOwnDeliveryLabel) *httptest.ResponseRecorder {
 	t.Helper()
+	return postOwnLabelBody(t, uc, "")
+}
+
+func postOwnLabelBody(t *testing.T, uc *stubOwnDeliveryLabel, body string) *httptest.ResponseRecorder {
+	t.Helper()
 	h := shippinghandler.NewHandler(&stubConnect{}, &stubRegisterWebhook{}, &stubGetSettings{}, &stubUpdateSettings{}, &stubUpsertOverride{}, &stubCreateShipment{}, &stubGetLabel{}, &stubListShipments{}, &stubExportMyParcelOrder{}, &stubListTrackingEvents{}, &stubRefreshTracking{}, &stubLookupAddress{}, &stubCancelShipment{}, &stubGetDeliveryEstimate{}, nil, nil)
 	if uc != nil {
 		h.WithOwnDeliveryLabel(uc)
 	}
 	w := httptest.NewRecorder()
-	newTestRouter(h).ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/v1/shipping/sales-orders/"+ownLabelOrderID+"/own-delivery-label", nil))
+	var r io.Reader
+	if body != "" {
+		r = strings.NewReader(body)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/shipping/sales-orders/"+ownLabelOrderID+"/own-delivery-label", r)
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	newTestRouter(h).ServeHTTP(w, req)
 	return w
 }
 
@@ -62,4 +79,34 @@ func TestCreateOwnDeliveryLabel_errors(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, missing.Code)
 
 	assert.Equal(t, http.StatusNotFound, postOwnLabel(t, nil).Code, "not wired")
+}
+
+func TestCreateOwnDeliveryLabel_withoutABodyUsesTheOrdersAddress(t *testing.T) {
+	uc := &stubOwnDeliveryLabel{out: &shippingDomain.Shipment{ID: "33333333-3333-3333-3333-333333333333"}}
+
+	w := postOwnLabel(t, uc)
+
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	assert.Nil(t, uc.got.Recipient)
+}
+
+func TestCreateOwnDeliveryLabel_passesTheConfirmedAddress(t *testing.T) {
+	uc := &stubOwnDeliveryLabel{out: &shippingDomain.Shipment{ID: "33333333-3333-3333-3333-333333333333"}}
+
+	w := postOwnLabelBody(t, uc, `{"recipient":{"person":"J. Doe","company":"Acme","street":"Damrak","number":"12","number_suffix":"A","postal_code":"1012 AB","city":"Amsterdam","cc":"NL","phone":"+3161"}}`)
+
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	require.NotNil(t, uc.got.Recipient)
+	assert.Equal(t, appshipping.RecipientInput{
+		Person: "J. Doe", Company: "Acme", Street: "Damrak", Number: "12", NumberSuffix: "A",
+		PostalCode: "1012 AB", City: "Amsterdam", CC: "NL", Phone: "+3161",
+	}, *uc.got.Recipient)
+}
+
+func TestCreateOwnDeliveryLabel_badBodyAndIncompleteAddressAre400(t *testing.T) {
+	assert.Equal(t, http.StatusBadRequest, postOwnLabelBody(t, &stubOwnDeliveryLabel{}, `{"recipient":`).Code)
+
+	incomplete := postOwnLabelBody(t, &stubOwnDeliveryLabel{err: fmt.Errorf("createOwnDeliveryLabel: %w", shippingDomain.ErrMissingRecipient)}, `{"recipient":{"person":"","street":"","city":"","cc":""}}`)
+	assert.Equal(t, http.StatusBadRequest, incomplete.Code, incomplete.Body.String())
+	assert.Contains(t, incomplete.Body.String(), "SHIPMENT_RECIPIENT_INCOMPLETE")
 }
