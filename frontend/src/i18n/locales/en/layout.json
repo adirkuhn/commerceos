@@ -90,7 +90,8 @@
     "reportsStockValuation": "Stock value",
     "reportsAuditFile": "Audit file",
     "assets": "Fixed assets",
-    "reportsAssetRegister": "Fixed asset register"
+    "reportsAssetRegister": "Fixed asset register",
+    "handover": "Handover"
   },
   "role": {
     "customer_admin": "Admin",

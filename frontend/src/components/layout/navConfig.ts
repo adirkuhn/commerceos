@@ -3,7 +3,7 @@ import i18next from 'i18next'
 import {
   LayoutDashboard, Package, Settings, Plug, Radio, Warehouse, History, Boxes, Truck, ShoppingBag,
   ShoppingCart, Users, AlertTriangle, PackageSearch, Clock, ScanBarcode, Tag, BarChart3, Ticket, Star,
-  Webhook, MessageSquare, PackageCheck, UserCog, Layers, Mail, CalendarClock, Calculator, FileText, Inbox, Bot, Receipt, Landmark, BookOpenCheck, Armchair, Route, Bike,
+  Webhook, MessageSquare, PackageCheck, UserCog, Layers, Mail, CalendarClock, Calculator, FileText, Inbox, Bot, Receipt, Landmark, BookOpenCheck, Armchair, Route, Bike, Forklift,
 } from 'lucide-react'
 import { canUseAssistant } from '../../assistant/format'
 import type { NavItem } from '../../types'
@@ -58,6 +58,7 @@ const L = {
   salesChannels: link('sales-channels', () => i18next.t('layout:nav.salesChannels'), Radio),
   picking: link('picking', () => i18next.t('layout:nav.picking'), ScanBarcode),
   packing: link('packing', () => i18next.t('layout:nav.packing'), PackageCheck),
+  handover: link('handover', () => i18next.t('layout:nav.handover'), Forklift),
   shipping: link('shipping', () => i18next.t('layout:nav.shipping'), Truck),
   deliveries: link('deliveries', () => i18next.t('layout:nav.deliveries'), Route),
   couriers: link('couriers', () => i18next.t('layout:nav.couriers'), Bike),
@@ -113,7 +114,7 @@ const REPORTS_LINK: NavLink = { id: 'reports-overview', get label() { return i18
 const WORK_GROUPS: NavGroup[] = [
   group('contacts', () => i18next.t('layout:group.contacts'), [L.customers, L.suppliers]),
   group('sales', () => i18next.t('layout:group.sales'), [L.quotes, L.salesOrders, L.invoices, L.salesChannels]),
-  group('warehouse', () => i18next.t('layout:group.warehouse'), [L.picking, L.packing, L.stockIssues, L.inventory, L.warehouses]),
+  group('warehouse', () => i18next.t('layout:group.warehouse'), [L.picking, L.packing, L.handover, L.stockIssues, L.inventory, L.warehouses]),
   group('shipping', () => i18next.t('layout:group.shipping'), [L.shipping, L.deliveries, L.couriers]),
   group('catalog', () => i18next.t('layout:group.catalog'), [L.products, L.priceList, L.collections, L.unmatchedSkus]),
   group('buying', () => i18next.t('layout:group.buying'), [L.procurement, L.purchasePlanner]),

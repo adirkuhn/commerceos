@@ -22,6 +22,7 @@ export type NavItem =
   | 'packing'
   | 'deliveries'
   | 'couriers'
+  | 'handover'
   | 'suppliers'
   | 'procurement'
   | 'purchase-planner'

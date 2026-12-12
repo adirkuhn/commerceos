@@ -90,7 +90,8 @@
     "reportsStockValuation": "Valor do estoque",
     "reportsAuditFile": "Arquivo de auditoria",
     "assets": "Ativo imobilizado",
-    "reportsAssetRegister": "Registro do imobilizado"
+    "reportsAssetRegister": "Registro do imobilizado",
+    "handover": "Despacho"
   },
   "role": {
     "customer_admin": "Administrador",
