@@ -19,7 +19,9 @@ type HandoverPackageReader struct{ db *gorm.DB }
 
 var _ shippingDomain.HandoverPackageReader = (*HandoverPackageReader)(nil)
 
-func NewHandoverPackageReader(db *gorm.DB) *HandoverPackageReader { return &HandoverPackageReader{db: db} }
+func NewHandoverPackageReader(db *gorm.DB) *HandoverPackageReader {
+	return &HandoverPackageReader{db: db}
+}
 
 type handoverPackageRow struct {
 	ShipmentID       string     `gorm:"column:shipment_id"`
