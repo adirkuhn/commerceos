@@ -52,5 +52,19 @@ func score(e Extraction) int {
 	if len(e.VAT) > 0 {
 		n += 5
 	}
-	return n + min(len(e.Lines), 10)
+	return n + min(len(e.Lines), 10) + min(addingUp(e.Lines), 10)
+}
+
+// addingUp counts the lines read sure of their quantity, price and total,
+// the quantity times the price making the total: of two readings that read
+// as many lines, the one OCR misread less.
+func addingUp(lines []Line) int {
+	n := 0
+	for _, l := range lines {
+		if l.Quantity.Found && l.Quantity.Confidence == Certain && l.Price.Found && l.Price.Confidence == Certain &&
+			l.Total.Confidence == Certain && qtyFits(l.Quantity.V, l.Price.V, l.Total.V) {
+			n++
+		}
+	}
+	return n
 }

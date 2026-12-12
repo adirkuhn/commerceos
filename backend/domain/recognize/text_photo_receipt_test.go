@@ -76,6 +76,18 @@ func TestReceiptLinesWithOCRDamage(t *testing.T) {
 		"what is left of the unit price is not part of the name": {
 			header + "6 MINERAL WATER 3 9 23,94\nTotaal 23,94\n", []string{"MINERAL WATER|6|3.99|23.94"},
 		},
+		"a quantity read as a letter follows from the price note under it": {
+			header + "é SPARKLING WATER 6X\nVan 6,48 voor 5,50 33,00\nTotaal 33,00\n", []string{"SPARKLING WATER 6X|6|5.50|33.00"},
+		},
+		"what OCR made of the quantity is not part of the name": {
+			header + "[o Statiegeld 1,50 9,00\nTotaal 9,00\n", []string{"Statiegeld|6|1.50|9.00"},
+		},
+		"with a quantity column, the first number stays the quantity when the price is misread": {
+			header + "4 MINERAL WATER BL. 4,06 16,00\nTotaal 16,00\n", []string{"MINERAL WATER BL.|4|4.00|16.00"},
+		},
+		"without a quantity column, a short word before the name stays": {
+			"XL SHIRT 5,00 10,00\nTotaal 10,00\n", []string{"XL SHIRT|2|5.00|10.00"},
+		},
 		"numbers that are no unit price stay in the name": {
 			header + "6 BATTERIJ 4 2 23,94\nTotaal 23,94\n", []string{"BATTERIJ 4 2|6|3.99|23.94"},
 		},
