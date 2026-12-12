@@ -71,7 +71,7 @@ vi.mock('../deliveries/useDeliverySettings', () => {
 // The order list asks which courier each order is given to; most tests
 // don't care. A test that does vi.unmock's this and mocks courierApi.
 vi.mock('../deliveries/couriers/useOrderCouriers', () => {
-  const none = { couriers: [], names: new Map(), refresh: () => {} }
+  const none = { couriers: [], names: new Map(), courierOf: new Map(), refresh: () => {} }
   return { useOrderCouriers: () => none }
 })
 

@@ -1021,5 +1021,14 @@
   "MAPPING_PROVIDER_CANT_SHIP": "This provider can't ship with the chosen carrier.",
   "QUEUE_VIEW_UNKNOWN": "Pick a queue view: all, regular or frozen.",
   "PACKED_DAY_INVALID": "Pick a day as a date, like 2026-12-10.",
-  "SHIPPING_OWN_DELIVERY_OFF": "Own delivery is turned off. Turn it on under Shipping, Providers, or pick another provider."
+  "SHIPPING_OWN_DELIVERY_OFF": "Own delivery is turned off. Turn it on under Shipping, Providers, or pick another provider.",
+  "DELIVERY_ROUTING_NOT_CONNECTED": "No route planner is connected. Connect OpenRouteService on the Integrations page.",
+  "DELIVERY_ROUTING_KEY_INVALID": "OpenRouteService refused the key. Check it, or save a new one.",
+  "DELIVERY_ROUTING_UNAVAILABLE": "The route planner can't be reached right now. Try again in a moment.",
+  "DELIVERY_ROUTE_NO_START": "Routes start at the shop's sender address. Set a Dutch sender address under Shipping first.",
+  "DELIVERY_PLACE_NOT_FOUND": "This address isn't in the Dutch address register.",
+  "DELIVERY_ROUTE_NEEDS_COURIER": "Pick a courier to use the route's km.",
+  "OPENROUTESERVICE_KEY_REQUIRED": "Enter the OpenRouteService API key.",
+  "OPENROUTESERVICE_KEY_INVALID": "OpenRouteService refused the key. Check it, or make a new one at openrouteservice.org.",
+  "OPENROUTESERVICE_WRONG_CONNECTION": "This connection isn't an OpenRouteService connection."
 }

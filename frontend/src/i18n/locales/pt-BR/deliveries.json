@@ -38,7 +38,9 @@
     "note": "Observação",
     "phone": "Telefone",
     "items": "Itens",
-    "openOrder": "Abrir pedido {{number}}"
+    "openOrder": "Abrir pedido {{number}}",
+    "courier": "Entregador",
+    "allCouriers": "Todos os entregadores"
   },
   "settings": {
     "title": "Entrega própria",
@@ -183,7 +185,12 @@
       "removed_one": "{{count}} pedido tirado do entregador.",
       "removed_other": "{{count}} pedidos tirados do entregador.",
       "failed": "Não foi possível atribuir os pedidos.",
-      "courierOf": "Entregador: {{name}}"
+      "courierOf": "Entregador: {{name}}",
+      "none": "Sem entregador",
+      "assignAll": "Atribuir todos",
+      "assignAllLabel": "Marcar todos os pedidos de {{when}} para dar a um entregador",
+      "ticked_one": "{{count}} pedido marcado",
+      "ticked_other": "{{count}} pedidos marcados"
     },
     "count_one": "{{count}} entregador",
     "count_other": "{{count}} entregadores",
@@ -191,5 +198,41 @@
     "methodRates_one": "{{count}} tarifa por método",
     "methodRates_other": "{{count}} tarifas por método",
     "listText": "As pessoas e empresas que fazem as suas entregas próprias."
+  },
+  "route": {
+    "title": "Rota · {{name}}",
+    "stops_one": "{{count}} parada",
+    "stops_other": "{{count}} paradas",
+    "slotOrder": "Na ordem do horário, depois por CEP.",
+    "planned": "Melhor ordem saindo da loja e voltando, dentro dos horários marcados.",
+    "total": "{{km}} km no total, com a volta",
+    "legKm": "{{km}} km",
+    "notPlaced": "Não colocados no mapa",
+    "notPlacedHint": "Fora da Holanda ou fora do cadastro de endereços. Ficam no fim dos links; encaixe-os à mão.",
+    "noStart": "Defina o endereço de remetente da loja em Envio para as rotas começarem na loja.",
+    "from": "Saindo de {{address}}",
+    "maps": "Abrir no Google Maps",
+    "mapsPart": "Abrir no Google Maps ({{n}}/{{total}})",
+    "copy": "Copiar links",
+    "copied": "Links copiados.",
+    "copyFailed": "Não foi possível copiar os links.",
+    "whatsapp": "Enviar pelo WhatsApp",
+    "whatsappTo": "Abre o WhatsApp para {{phone}} com os links.",
+    "whatsappPick": "O telefone do entregador não está como +31…, então o WhatsApp pergunta para quem enviar.",
+    "message": "Rota de {{date}} ({{count}} paradas):",
+    "plan": "Planejar melhor rota",
+    "planning": "Planejando…",
+    "useKm": "Usar km da rota",
+    "useKmHint": "Preenche os km das entregas que não têm. Km digitados e entregas pagas ficam como estão.",
+    "kmDone": "{{filled}} receberam os km da rota, {{kept}} mantiveram os seus.",
+    "failed": "Não foi possível planejar a rota.",
+    "connectHint": "Conecte o OpenRouteService na página Integrações para ter a ordem mais curta e os km de cada trecho."
+  },
+  "planner": {
+    "title": "Planejador de rotas",
+    "connected": "Conectado",
+    "notConnected": "Não conectado",
+    "start": "As rotas começam e terminam em {{address}}.",
+    "manage": "Configurar na página Integrações"
   }
 }

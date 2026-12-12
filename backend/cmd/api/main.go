@@ -22,6 +22,7 @@ import (
 	gendashboard "github.com/adirkuhn/commerceos/api/dashboard"
 	genemailin "github.com/adirkuhn/commerceos/api/emailin"
 	genemailintegration "github.com/adirkuhn/commerceos/api/emailintegration"
+	genrouteplanner "github.com/adirkuhn/commerceos/api/routeplanner"
 	genfx "github.com/adirkuhn/commerceos/api/fx"
 	genia "github.com/adirkuhn/commerceos/api/iam"
 	genincoming "github.com/adirkuhn/commerceos/api/incoming"
@@ -88,6 +89,7 @@ import (
 	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
 	emailinhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/emailin"
 	emailintegrationhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/emailintegration"
+	routeplannerhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/routeplanner"
 	fxhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/fx"
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/iam"
 	incominghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/incoming"
@@ -406,6 +408,20 @@ func main() {
 		SilenceServersWarning: true,
 	}))
 	emailintegrationhandler.Register(emailintegrationGroup, db, outboxRepo, cfg.IntegrationsEncryptionSecret)
+
+	routeplannerSpec, err := genrouteplanner.GetSpec()
+	if err != nil {
+		log.Fatalf("routeplanner: load openapi spec: %v", err)
+	}
+	// The shop's route planner (OpenRouteService) on the Integrations
+	// page: owners and admins only, own spec validator (like
+	// emailintegration above).
+	routeplannerGroup := v1.Group("")
+	routeplannerGroup.Use(middleware.RequireRole(middleware.RoleCustomerOwner, middleware.RoleCustomerAdmin, middleware.RoleSuperAdmin))
+	routeplannerGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(routeplannerSpec, &ginmiddleware.Options{
+		SilenceServersWarning: true,
+	}))
+	routeplannerhandler.Register(routeplannerGroup, db, outboxRepo, cfg.IntegrationsEncryptionSecret)
 
 	weightportionsSpec, err := genweightportions.GetSpec()
 	if err != nil {
@@ -917,7 +933,7 @@ func main() {
 	deliveriesGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(deliveriesSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
-	deliverieshandler.Register(deliveriesGroup, db, outboxRepo)
+	deliverieshandler.Register(deliveriesGroup, db, outboxRepo, cfg.IntegrationsEncryptionSecret)
 
 	shippingSetupSpec, err := genshippingsetup.GetSpec()
 	if err != nil {

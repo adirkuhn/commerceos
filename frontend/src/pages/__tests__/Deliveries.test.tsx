@@ -10,6 +10,7 @@ vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({ token: 'test-token', user: null, login: vi.fn(), logout: vi.fn(), isAuthenticated: true }),
 }))
 vi.mock('../../deliveries/api', () => ({ getDeliveryDay: vi.fn() }))
+vi.mock('../../deliveries/routeApi', () => ({ getDeliveryRouting: vi.fn().mockResolvedValue({ connected: false, start: 'Shop 1, 1000 AA Amsterdam, NL' }) }))
 
 import * as deliveriesApi from '../../deliveries/api'
 
@@ -40,7 +41,7 @@ describe('Deliveries page', () => {
 
     const stops = await screen.findAllByTestId('delivery-stop')
     expect(deliveriesApi.getDeliveryDay).toHaveBeenCalledWith('test-token', '2026-12-12')
-    expect(screen.getByText('2 stops')).toBeInTheDocument()
+    expect(within(screen.getByTestId('day-summary')).getByText('2 stops')).toBeInTheDocument()
     expect(within(stops[0]).getByText('09:00–22:00')).toBeInTheDocument()
     expect(within(stops[0]).getByText('Presence not confirmed')).toBeInTheDocument()
     expect(within(stops[0]).getByText('Has cold items')).toBeInTheDocument()

@@ -7,6 +7,8 @@ export interface OrderCouriers {
   couriers: Courier[]
   // order id -> name of the courier it is given to
   names: Map<string, string>
+  // order id -> id of the courier it is given to
+  courierOf: Map<string, string>
   refresh: () => void
 }
 
@@ -39,5 +41,5 @@ export function useOrderCouriers(token: string, orderIds: string[], enabled: boo
   }, [byOrder, couriers])
 
   const refresh = useCallback(() => setVersion(v => v + 1), [])
-  return { couriers, names, refresh }
+  return { couriers, names, courierOf: byOrder, refresh }
 }

@@ -1021,5 +1021,14 @@
   "MAPPING_PROVIDER_CANT_SHIP": "Deze provider kan niet met de gekozen vervoerder verzenden.",
   "QUEUE_VIEW_UNKNOWN": "Kies een wachtrijweergave: alle, gewoon of diepvries.",
   "PACKED_DAY_INVALID": "Kies een dag als datum, zoals 2026-12-10.",
-  "SHIPPING_OWN_DELIVERY_OFF": "Eigen bezorging staat uit. Zet het aan onder Verzending, Providers, of kies een andere provider."
+  "SHIPPING_OWN_DELIVERY_OFF": "Eigen bezorging staat uit. Zet het aan onder Verzending, Providers, of kies een andere provider.",
+  "DELIVERY_ROUTING_NOT_CONNECTED": "Er is geen routeplanner gekoppeld. Koppel OpenRouteService op de pagina Integraties.",
+  "DELIVERY_ROUTING_KEY_INVALID": "OpenRouteService weigert de sleutel. Controleer hem of sla een nieuwe op.",
+  "DELIVERY_ROUTING_UNAVAILABLE": "De routeplanner is nu niet bereikbaar. Probeer het zo opnieuw.",
+  "DELIVERY_ROUTE_NO_START": "Routes beginnen bij het afzendadres van de winkel. Stel eerst een Nederlands afzendadres in onder Verzending.",
+  "DELIVERY_PLACE_NOT_FOUND": "Dit adres staat niet in de Nederlandse adresregistratie.",
+  "DELIVERY_ROUTE_NEEDS_COURIER": "Kies een bezorger om de km van de route te gebruiken.",
+  "OPENROUTESERVICE_KEY_REQUIRED": "Vul de OpenRouteService API-sleutel in.",
+  "OPENROUTESERVICE_KEY_INVALID": "OpenRouteService weigert de sleutel. Controleer hem of maak een nieuwe op openrouteservice.org.",
+  "OPENROUTESERVICE_WRONG_CONNECTION": "Deze koppeling is geen OpenRouteService-koppeling."
 }

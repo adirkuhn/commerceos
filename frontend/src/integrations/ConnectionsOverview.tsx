@@ -35,7 +35,7 @@ interface Props {
   testResult: TestResult | null
   onBrowse: () => void
   onOpenPanel: (conn: Connection, panel: ConnectionPanel) => void
-  onTest: (id: string) => void
+  onTest: (id: string, provider: string) => void
   onDisconnect: (id: string) => void
 }
 
@@ -80,7 +80,7 @@ export function ConnectionsOverview({ connections, loading, error, testingId, te
             testing={testingId === conn.id}
             testResult={testResult && testResult.id === conn.id ? testResult : null}
             onOpenPanel={panel => onOpenPanel(conn, panel)}
-            onTest={() => onTest(conn.id)}
+            onTest={() => onTest(conn.id, conn.provider)}
             onDisconnect={() => onDisconnect(conn.id)}
           />
         ))}

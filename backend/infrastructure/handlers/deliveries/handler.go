@@ -19,6 +19,8 @@ import (
 	deliveriesDomain "github.com/adirkuhn/commerceos/domain/deliveries"
 	"github.com/adirkuhn/commerceos/domain/outbox"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
+	"github.com/adirkuhn/commerceos/infrastructure/openrouteservice"
+	"github.com/adirkuhn/commerceos/infrastructure/pdok"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 )
 
@@ -65,6 +67,8 @@ type UseCases struct {
 	Couriers       couriersUC
 	Assignments    assignmentsUC
 	Payouts        payoutsUC
+	Routing        routingUC
+	Routes         routesUC
 }
 
 type Handler struct{ uc UseCases }
@@ -74,7 +78,9 @@ func NewHandler(uc UseCases) *Handler { return &Handler{uc: uc} }
 var _ gendeliveries.ServerInterface = (*Handler)(nil)
 
 // Register wires the use cases on the real adapters.
-func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository) {
+// encryptionSecret decrypts the route planner key connected on the
+// Integrations page (INTEGRATIONS_ENCRYPTION_SECRET).
+func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository, encryptionSecret string) {
 	settings := repositories.NewDeliverySettingsRepo(db)
 	// Own-delivery methods come from the Shipping module's method mappings
 	// (a method mapped to the internal provider), not the stored list.
@@ -87,16 +93,23 @@ func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository) {
 	couriers := repositories.NewCourierRepo(db)
 	assignments := repositories.NewDeliveryAssignmentRepo(db)
 	payouts := repositories.NewDeliveryPayoutRepo(db)
+	listDay := appdeliveries.NewListDayUseCase(
+		appoms.NewListSalesOrdersUseCase(db, salesOrders, repositories.NewTenantSettingsRepo(db)),
+		getOrder, newCatalogCategories(db), getSettings,
+	)
+	routingKeys := routingKey{connections: repositories.NewConnectionRepo(db)}
+	shop := shopAddress{resolver: appshipping.NewShipmentAddressResolver(repositories.NewShippingPreferencesRepo(db), repositories.NewCompanyProfileRepo(db))}
 	gendeliveries.RegisterHandlers(rg, NewHandler(UseCases{
 		GetSettings:    getSettings,
 		UpdateSettings: appdeliveries.NewUpdateSettingsUseCase(db, settings, outboxRepo),
-		ListDay: appdeliveries.NewListDayUseCase(
-			appoms.NewListSalesOrdersUseCase(db, salesOrders, repositories.NewTenantSettingsRepo(db)),
-			getOrder, newCatalogCategories(db), getSettings,
-		),
+		ListDay:        listDay,
 		Couriers:    appdeliveries.NewCouriersUseCase(db, couriers, assignments, outboxRepo, time.Now),
 		Assignments: appdeliveries.NewAssignmentsUseCase(db, getOrder, couriers, assignments, payouts, outboxRepo, time.Now),
 		Payouts:     appdeliveries.NewPayoutsUseCase(db, couriers, assignments, payouts, outboxRepo, time.Now),
+		Routing:     appdeliveries.NewRoutingUseCase(db, routingKeys, shop),
+		Routes: appdeliveries.NewRoutesUseCase(db, listDay, assignments, payouts, routingKeys, shop,
+			repositories.NewDeliveryPlacesRepo(db), pdok.NewClient(pdok.Config{}), openrouteservice.NewClient(openrouteservice.Config{}),
+			outboxRepo, encryptionSecret, time.Now),
 	}))
 }
 
@@ -107,6 +120,13 @@ func mapError(c *gin.Context, err error) error {
 	switch {
 	case errors.Is(err, deliveriesDomain.ErrSettingsForbidden), errors.Is(err, deliveriesDomain.ErrCourierForbidden):
 		middleware.FailErr(c, http.StatusForbidden, "FORBIDDEN", err)
+	case errors.Is(err, deliveriesDomain.ErrRoutingNotConnected), errors.Is(err, deliveriesDomain.ErrRouteNoStart):
+		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
+	case errors.Is(err, deliveriesDomain.ErrRouteNeedsCourier):
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+	case errors.Is(err, deliveriesDomain.ErrRoutingKeyInvalid), errors.Is(err, deliveriesDomain.ErrRoutingUnavailable):
+		log.Printf("deliveries: route planner: %v", err)
+		middleware.FailErr(c, http.StatusBadGateway, "BAD_GATEWAY", err)
 	case errors.Is(err, deliveriesDomain.ErrCourierNotFound), errors.Is(err, deliveriesDomain.ErrAssignmentNotFound),
 		errors.Is(err, deliveriesDomain.ErrPayoutNotFound):
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)

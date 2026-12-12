@@ -299,6 +299,68 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /deliveries/routing:
+    get:
+      operationId: getDeliveryRouting
+      summary: Whether a route planner is connected, and where routes start
+      description: >-
+        The route planner (OpenRouteService) is connected on the Integrations
+        page (api/routeplanner), not here.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeliveryRoutingResponse' }
+
+  /deliveries/routes/{date}/plan:
+    post:
+      operationId: planDeliveryRoute
+      summary: Plan one courier's route for a day
+      description: >-
+        The courier's stops in driving order from the shop and back, within
+        their booked time ranges, with the km of each drive. Without
+        courier_id, the stops no courier has. Addresses outside the
+        Netherlands or not found in the address register are listed in
+        not_placed.
+      parameters:
+        - { name: date, in: path, required: true, schema: { type: string, format: date } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlanDeliveryRouteRequest' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeliveryRouteResponse' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
+
+  /deliveries/routes/{date}/distances:
+    post:
+      operationId: useDeliveryRouteDistances
+      summary: Give the courier's deliveries without km the planned route's km
+      description: Km typed in and paid deliveries are never changed.
+      parameters:
+        - { name: date, in: path, required: true, schema: { type: string, format: date } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UseDeliveryRouteDistancesRequest' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeliveryRouteDistancesResponse' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
 
 components:
   responses:
@@ -682,3 +744,81 @@ components:
         data:
           type: array
           items: { $ref: '#/components/schemas/Payout' }
+
+    DeliveryRouting:
+      type: object
+      required: [connected]
+      properties:
+        connected: { type: boolean }
+        start:
+          type: string
+          nullable: true
+          description: The shop's sender address on one line, where routes start and end; null when none is set.
+
+    DeliveryRoutingResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/DeliveryRouting' }
+
+    PlanDeliveryRouteRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        courier_id: { type: string, format: uuid, nullable: true }
+
+    UseDeliveryRouteDistancesRequest:
+      type: object
+      required: [courier_id]
+      additionalProperties: false
+      properties:
+        courier_id: { type: string, format: uuid }
+
+    DeliveryRouteStop:
+      type: object
+      required: [sales_order_id, order_number]
+      properties:
+        sales_order_id: { type: string, format: uuid }
+        order_number: { type: string }
+        leg_km: { type: number, format: double, nullable: true, description: The drive to this stop from the one before (the shop, for the first). }
+
+    DeliveryRoute:
+      type: object
+      required: [date, stops, not_placed, return_km, total_km]
+      properties:
+        date: { type: string, format: date }
+        courier_id: { type: string, format: uuid, nullable: true }
+        stops:
+          type: array
+          items: { $ref: '#/components/schemas/DeliveryRouteStop' }
+        not_placed:
+          type: array
+          items: { $ref: '#/components/schemas/DeliveryRouteStop' }
+        return_km: { type: number, format: double, description: The drive from the last stop back to the shop. }
+        total_km: { type: number, format: double }
+
+    DeliveryRouteResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/DeliveryRoute' }
+
+    DeliveryRouteDistances:
+      type: object
+      required: [route, filled, kept]
+      properties:
+        route: { $ref: '#/components/schemas/DeliveryRoute' }
+        filled:
+          type: array
+          description: Orders that got the route's km.
+          items: { type: string, format: uuid }
+        kept:
+          type: array
+          description: Orders whose km were already set or are paid, left as they were.
+          items: { type: string, format: uuid }
+
+    DeliveryRouteDistancesResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/DeliveryRouteDistances' }

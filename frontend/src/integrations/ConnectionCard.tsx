@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { Connection } from './types'
 import type { ConnectionPanel } from './hooks/useIntegrationsRoute'
 import type { TestResult } from './hooks/useTestConnection'
-import { PROVIDER_COLORS, STATUS_COLOR, STATUS_ICON } from './integrationsPageHelpers'
+import { PROVIDER_COLORS, PROVIDER_NAMES, STATUS_COLOR, STATUS_ICON } from './integrationsPageHelpers'
 import { SHIPPING_PROVIDERS } from '../shipping/shippingProviders'
 
 type CardAction =
@@ -21,6 +21,7 @@ export const PROVIDER_CARD_ACTIONS: Record<string, CardAction[]> = {
   woocommerce: [panel(configure, 'settings'), { kind: 'test' }, panel(() => i18next.t('common:actions.import'), 'import'), panel(() => i18next.t('integrations:card.deleteImported'), 'delete-products', true)],
   myparcel: [panel(configure, 'settings'), panel(() => i18next.t('integrations:card.registerWebhook'), 'webhooks')],
   bol: [panel(configure, 'settings')],
+  openrouteservice: [{ kind: 'test' }],
   [SHIPPING_PROVIDERS.postnl]: [panel(configure, 'settings')],
   whatsapp: [
     panel(() => i18next.t('integrations:card.testMode'), 'test-mode'),
@@ -57,8 +58,8 @@ export function ConnectionCard({ connection: conn, testing, testResult, onOpenPa
         </div>
         <Icon size={14} className={STATUS_COLOR[conn.status]} />
       </div>
-      <p className="text-sm font-semibold text-ink capitalize">{conn.provider}</p>
-      <p className="text-2xs text-ink-4 mt-0.5 truncate">{conn.store_url}</p>
+      <p className={clsx('text-sm font-semibold text-ink', !PROVIDER_NAMES[conn.provider] && 'capitalize')}>{PROVIDER_NAMES[conn.provider] ?? conn.provider}</p>
+      <p className="text-2xs text-ink-4 mt-0.5 truncate">{conn.provider === 'openrouteservice' ? t('openrouteservice.cardHint') : conn.store_url}</p>
       {conn.provider === 'whatsapp' && conn.whatsapp_test_mode_enabled && (
         <p className="mt-2 text-2xs px-2 py-1 rounded-lg text-warning bg-amber-500/10">
           {t('card.testModeOn', { phone: conn.whatsapp_test_phone_e164 })}

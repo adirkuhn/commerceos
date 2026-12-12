@@ -350,5 +350,10 @@
   "shippingMoved": {
     "text": "Provedor de envio e endereços ficam em Configurações → Envio.",
     "link": "Abrir configurações de envio"
+  },
+  "openrouteservice": {
+    "hint": "Planeja a rota mais curta para as suas entregas, dentro dos horários marcados, e os km de cada trecho. Crie uma chave grátis em openrouteservice.org; os endereços são localizados pelo cadastro de endereços holandês (PDOK). A chave é verificada antes de ser salva.",
+    "apiKey": "Chave de API",
+    "cardHint": "Planejador de rotas dos dias de entrega"
   }
 }

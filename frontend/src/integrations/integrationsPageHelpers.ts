@@ -17,6 +17,13 @@ export const PROVIDER_COLORS: Record<string, string> = {
   whatsapp: 'from-green-500 to-emerald-600',
   stripe: 'from-indigo-500 to-purple-600',
   revolut: 'from-slate-700 to-black',
+  openrouteservice: 'from-lime-500 to-green-600',
+}
+
+// A provider's name as its own brand writes it, where capitalising the id
+// gets it wrong; others show the id capitalised.
+export const PROVIDER_NAMES: Record<string, string> = {
+  openrouteservice: 'OpenRouteService',
 }
 
 export const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD']
