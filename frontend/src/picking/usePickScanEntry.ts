@@ -4,6 +4,7 @@ import * as pickingApi from '../scanner/api'
 import type { PickingSessionDetail } from '../scanner/types'
 import { pickedQuantityByLineItem } from '../scanner/pickingMissingItems'
 import { playErrorSound } from '../scanner/errorSound'
+import { useFocusScanInputAfterAlert } from '../scanner/scanErrorAlert'
 import type { PickLineSheet } from './usePickLineSheet'
 import { apiErrorText } from '../api/apiErrorText'
 
@@ -22,6 +23,7 @@ export function usePickScanEntry({ token, session, loadSession, setError, sheet 
   const [busy, setBusy] = useState(false)
   const [scanErrorAlert, setScanErrorAlert] = useState<string | null>(null)
   const codeRef = useRef<HTMLInputElement>(null)
+  useFocusScanInputAfterAlert(codeRef, scanErrorAlert !== null)
   const { pickLine, pickQty } = sheet
 
   useEffect(() => { codeRef.current?.focus() }, [session, pickLine])
@@ -81,7 +83,6 @@ export function usePickScanEntry({ token, session, loadSession, setError, sheet 
 
   function dismissScanError() {
     setScanErrorAlert(null)
-    codeRef.current?.focus()
   }
 
   async function confirmPick() {
