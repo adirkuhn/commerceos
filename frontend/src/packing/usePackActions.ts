@@ -5,6 +5,7 @@ import type { PackingSessionDetail, PickingSessionLineItem } from '../scanner/ty
 import type { SubstituteRowInput } from './LineChangePanel'
 import type { AddItemInput } from './AddItemPanel'
 import { playErrorSound } from '../scanner/errorSound'
+import { useFocusScanInputAfterAlert } from '../scanner/scanErrorAlert'
 import { apiErrorText } from '../api/apiErrorText'
 
 interface PackActionsOptions {
@@ -27,6 +28,7 @@ export function usePackActions({ token, session, loadSession, setError }: PackAc
   const [busy, setBusy] = useState(false)
   const [scanErrorAlert, setScanErrorAlert] = useState<string | null>(null)
   const codeRef = useRef<HTMLInputElement>(null)
+  useFocusScanInputAfterAlert(codeRef, scanErrorAlert !== null)
 
   // The side panel: one line (pack/substitute/refund), or "add an item".
   const [packLine, setPackLine] = useState<PackLine | null>(null)
@@ -57,7 +59,6 @@ export function usePackActions({ token, session, loadSession, setError }: PackAc
 
   function dismissScanError() {
     setScanErrorAlert(null)
-    codeRef.current?.focus()
   }
 
   function openLine(li: PickingSessionLineItem, packedSoFar: number) {

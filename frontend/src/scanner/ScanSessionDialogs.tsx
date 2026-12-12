@@ -1,10 +1,12 @@
 import { useTranslation } from 'react-i18next'
 import { Dialog } from '../components/common/Dialog'
+import { useBeepOnScanWhileOpen } from './scanErrorAlert'
 import type { ScanActivity } from './scanSessionActivity'
 
 // Blocks scanning after a mis-scan until the user explicitly acknowledges
 // it -- focus lands on the dialog so a scanner's Return can't dismiss it.
 export function ScanErrorDialog({ message, onDismiss }: { message: string; onDismiss: () => void }) {
+  useBeepOnScanWhileOpen()
   const { t } = useTranslation('scanner')
   return (
     <Dialog onClose={onDismiss} label={t('session.scanError')} initialFocus="dialog" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-6">

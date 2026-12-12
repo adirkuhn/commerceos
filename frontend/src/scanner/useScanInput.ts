@@ -1,5 +1,6 @@
 import { useState, type RefObject } from 'react'
 import { playErrorSound } from './errorSound'
+import { useFocusScanInputAfterAlert } from './scanErrorAlert'
 
 // The scan box shared by the picking and packing screens: the typed code,
 // the inline camera, and the blocking scan-error alert a mis-scan raises
@@ -8,6 +9,7 @@ export function useScanInput(codeInputRef: RefObject<HTMLInputElement>) {
   const [code, setCode] = useState('')
   const [cameraOpen, setCameraOpen] = useState(false)
   const [scanErrorAlert, setScanErrorAlert] = useState<string | null>(null)
+  useFocusScanInputAfterAlert(codeInputRef, scanErrorAlert !== null)
 
   function showScanError(message: string) {
     playErrorSound()
@@ -16,7 +18,6 @@ export function useScanInput(codeInputRef: RefObject<HTMLInputElement>) {
 
   function dismissScanError() {
     setScanErrorAlert(null)
-    codeInputRef.current?.focus()
   }
 
   return { code, setCode, cameraOpen, setCameraOpen, scanErrorAlert, showScanError, dismissScanError }

@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Dialog } from '../components/common/Dialog'
+import { useBeepOnScanWhileOpen } from '../scanner/scanErrorAlert'
 
 interface ScanErrorDialogProps {
   message: string
@@ -8,6 +9,7 @@ interface ScanErrorDialogProps {
 
 // Blocking alert for a mis-scan -- staff must acknowledge it before the next.
 export function ScanErrorDialog({ message, onDismiss }: ScanErrorDialogProps) {
+  useBeepOnScanWhileOpen()
   const { t } = useTranslation('packing')
   return (
     <Dialog onClose={onDismiss} label={t('dialogs.scanError')} initialFocus="dialog" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
