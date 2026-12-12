@@ -51,7 +51,7 @@ func TestOrder_SendsOneVehicleFromTheShopAndTheJobsWithTheirTimeRanges(t *testin
 	assert.Equal(t, []int{1, 0}, order)
 	require.Len(t, *calls, 1)
 	got := (*calls)[0]
-	assert.Equal(t, "/optimization", got.path)
+	assert.Equal(t, "/vroom/v0", got.path)
 	assert.Equal(t, "my-key", got.auth)
 	vehicle := got.body["vehicles"].([]any)[0].(map[string]any)
 	assert.Equal(t, "driving-car", vehicle["profile"])
@@ -71,7 +71,7 @@ func TestLegs_GivesEachLegsMeters(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, []int{1000, 1101, 1200}, legs)
-	assert.Equal(t, "/v2/directions/driving-car", (*calls)[0].path)
+	assert.Equal(t, "/openrouteservice/v2/directions/driving-car", (*calls)[0].path)
 	assert.Len(t, (*calls)[0].body["coordinates"], 4)
 }
 

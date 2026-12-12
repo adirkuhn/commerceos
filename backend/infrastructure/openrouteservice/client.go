@@ -17,8 +17,13 @@ import (
 )
 
 const (
-	defaultBaseURL = "https://api.openrouteservice.org"
-	profile        = "driving-car"
+	// HeiGIT moved OpenRouteService to api.heigit.org; the old
+	// api.openrouteservice.org answers 410 Gone since 2026-11-24.
+	defaultBaseURL = "https://api.heigit.org"
+	// optimizationPath is the VROOM route optimization endpoint.
+	optimizationPath = "/vroom/v0"
+	directionsPath   = "/openrouteservice/v2/directions/"
+	profile          = "driving-car"
 	// maxWaypoints is the most points one directions request takes on the
 	// standard plan; longer drives are asked in parts.
 	maxWaypoints = 50
@@ -90,7 +95,7 @@ func (c *Client) Order(ctx context.Context, key string, start deliveriesDomain.P
 		req.Jobs = append(req.Jobs, job)
 	}
 	var res optimizationResponse
-	if err := c.post(ctx, key, "/optimization", req, &res); err != nil {
+	if err := c.post(ctx, key, optimizationPath, req, &res); err != nil {
 		return nil, err
 	}
 	if res.Code != 0 {
@@ -137,7 +142,7 @@ func (c *Client) Legs(ctx context.Context, key string, points []deliveriesDomain
 			req.Coordinates = append(req.Coordinates, lonLat(p))
 		}
 		var res directionsResponse
-		if err := c.post(ctx, key, "/v2/directions/"+profile, req, &res); err != nil {
+		if err := c.post(ctx, key, directionsPath+profile, req, &res); err != nil {
 			return nil, err
 		}
 		if len(res.Routes) == 0 || len(res.Routes[0].Segments) != to-from-1 {
