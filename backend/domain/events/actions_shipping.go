@@ -28,6 +28,8 @@ var (
 		"A shipping-method mapping was deleted; orders with that method fall back to the default connection. entity_id is the mapping id. data: shipping_method.")
 	ShippingAddressesUpdated = defineAction("shipping.addresses.updated",
 		"The tenant's label sender address or return address changed. entity_id is the tenant id. changes: sender_address, return_address (null = not set: the sender falls back to the company profile address, returns go to the sender).")
+	HandoverConfirmed = defineAction("shipping.handover.confirmed",
+		"Packed orders were handed over to a courier of the shop or a carrier's driver. entity_id is the handover id. data: handler (courier:<id> or carrier:<key>), courier_id, carrier, sales_order_ids, shipment_ids. A consumer then assigns the orders to the courier and marks them Shipped.")
 	WebhookEventRedispatched = defineAction("shipping.webhook_event.redispatched",
 		"Someone retried dispatching a stored carrier/channel webhook. data: provider, topic, status (processed or failed), error. What the webhook itself changed raises its own events.")
 )
