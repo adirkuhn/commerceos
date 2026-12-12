@@ -2,7 +2,7 @@
 // Characterization of PackingScreen flows the order-change/lock/label tests
 // don't reach: scanning, the blocking scan-error dialog, start over, the done
 // screen and admin takeover.
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { PackingScreen } from '../PackingScreen'
@@ -23,7 +23,7 @@ vi.mock('../../team/api', () => ({ listMembers: vi.fn().mockResolvedValue([]) })
 vi.mock('../../pms/api', () => ({ listProductMedia: vi.fn() }))
 vi.mock('../../shipping/api', () => ({
   listShippingConnections: vi.fn(),
-  createShipment: vi.fn(), getShippingSettings: vi.fn(), getShipmentLabel: vi.fn(), listShipmentsForOrder: vi.fn(),
+  createShipment: vi.fn(), getShippingSettings: vi.fn(), getShipmentLabel: vi.fn(), listShipmentsForOrder: vi.fn(), cancelShipment: vi.fn(),
 }))
 vi.mock('../errorSound', () => ({ playErrorSound: vi.fn() }))
 
@@ -177,5 +177,23 @@ describe('PackingScreen session actions', () => {
     render(<PackingScreen token={TOKEN} sessionId="pack-1" order={order} onExit={vi.fn()} onAuthError={onAuthError} />)
 
     await waitFor(() => expect(onAuthError).toHaveBeenCalled())
+  })
+
+  it('the review deletes the active label after asking, then offers to create one', async () => {
+    vi.mocked(shippingApi.listShipmentsForOrder)
+      .mockResolvedValueOnce([{ id: 'sh-1', carrier: 9001, cancelled_at: null } as never])
+      .mockResolvedValue([])
+    vi.mocked(shippingApi.cancelShipment).mockResolvedValue({ deleted_on_myparcel: true, message: '' })
+    const user = userEvent.setup()
+    render(<PackingScreen token={TOKEN} sessionId="pack-1" order={order} onExit={vi.fn()} onAuthError={vi.fn()} />)
+    await screen.findByText('Widget')
+    await user.click(screen.getByRole('button', { name: 'Finish' }))
+
+    await user.click(await screen.findByRole('button', { name: 'Delete label' }))
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete label' }))
+
+    expect(await screen.findByText('Label cancelled.')).toBeInTheDocument()
+    expect(shippingApi.cancelShipment).toHaveBeenCalledWith(TOKEN, 'sh-1')
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Delete label' })).not.toBeInTheDocument())
   })
 })

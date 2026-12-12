@@ -1030,5 +1030,15 @@
   "DELIVERY_ROUTE_NEEDS_COURIER": "Pick a courier to use the route's km.",
   "OPENROUTESERVICE_KEY_REQUIRED": "Enter the OpenRouteService API key.",
   "OPENROUTESERVICE_KEY_INVALID": "OpenRouteService refused the key. Check it, or make a new one at openrouteservice.org.",
-  "OPENROUTESERVICE_WRONG_CONNECTION": "This connection isn't an OpenRouteService connection."
+  "OPENROUTESERVICE_WRONG_CONNECTION": "This connection isn't an OpenRouteService connection.",
+  "HANDOVER_HANDLER_INVALID": "Choose a courier or a carrier to hand over to.",
+  "HANDOVER_EMPTY": "Add at least one package to the handover.",
+  "HANDOVER_PACKAGE_NOT_FOUND": "No package with an active label matches this code.",
+  "HANDOVER_WRONG_CARRIER": "This package's label is for another carrier. Keep it apart.",
+  "HANDOVER_OTHER_COURIER": "This package is assigned to another courier.",
+  "HANDOVER_NOT_PACKED": "This order's packing isn't finished yet.",
+  "HANDOVER_ALREADY_HANDED_OVER": "This package was already handed over.",
+  "HANDOVER_ORDER_CANCELLED": "This order was cancelled or refunded. Don't hand it over.",
+  "HANDOVER_NOT_FOUND": "Handover not found.",
+  "HANDOVER_AMBIGUOUS_CODE": "More than one package matches this order number. Scan the label instead."
 }

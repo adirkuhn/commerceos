@@ -22,6 +22,7 @@ import Warehouses from './pages/Warehouses'
 import Orders from './pages/Orders'
 import Picking from './pages/Picking'
 import Packing from './pages/Packing'
+import Handover from './pages/Handover'
 import Deliveries from './pages/Deliveries'
 import Couriers from './pages/Couriers'
 import Integrations from './pages/Integrations'
@@ -103,6 +104,7 @@ export const PAGE_ROUTES: PageRoute[] = [
   { nav: 'orders', path: '/orders', Component: Orders },
   { nav: 'picking', path: '/picking', Component: Picking },
   { nav: 'packing', path: '/packing', Component: Packing },
+  { nav: 'handover', path: '/handover', Component: Handover },
   { nav: 'deliveries', path: '/deliveries', Component: Deliveries },
   { nav: 'couriers', path: '/couriers', Component: Couriers },
   { nav: 'suppliers', path: '/suppliers', Component: Suppliers },

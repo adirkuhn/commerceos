@@ -12,6 +12,8 @@ import { useShippingLabel } from '../useShippingLabel'
 import { ShippingLabelFlow } from '../ShippingLabelFlow'
 import { ownDeliveryText } from '../../deliveries/localDelivery'
 import { packedLabelText } from './packedLabel'
+import { useDeleteLabel } from '../../shipping/useDeleteLabel'
+import { DeleteLabelButton, DeleteLabelOutcome } from '../DeleteLabelButton'
 
 const BUTTON = 'px-3 py-1.5 rounded-lg text-xs font-semibold'
 
@@ -33,6 +35,7 @@ export function PackedOrderPanel({ token, entry, nameFor, onError, onLabelMade }
   const o = entry.sales_order
   const label = useShippingLabel({ token, activeOrder: o, beforeCreate: async () => true, onError })
   const { scans, error: scansError } = usePackedSession(token, entry.packing_session_id)
+  const deleteLabel = useDeleteLabel({ token, onDeleted: () => { label.clear(); onLabelMade() } })
 
   useEffect(() => {
     if (label.createdShipmentId) onLabelMade()
@@ -59,8 +62,11 @@ export function PackedOrderPanel({ token, entry, nameFor, onError, onLabelMade }
               <span className="flex-1 text-sm font-medium text-ink">{packedLabelText(entry.label)}</span>
               {entry.label.tracking_url && <a href={entry.label.tracking_url} target="_blank" rel="noreferrer" className="text-xs text-accent hover:underline">{t('packed.track')}</a>}
               <button type="button" onClick={() => label.openLabel(entry.label!.shipment_id)} className={`${BUTTON} bg-fill text-ink-2 hover:bg-hover`}>{t('packed.printLabel')}</button>
+              <DeleteLabelButton busy={deleteLabel.deleting} className={`${BUTTON} bg-fill text-danger hover:bg-hover`}
+                onClick={() => void deleteLabel.deleteLabel({ id: entry.label!.shipment_id, carrier: entry.label!.carrier })} />
             </div>
           )}
+          <div className="mt-2 empty:hidden"><DeleteLabelOutcome outcome={deleteLabel.outcome} error={deleteLabel.error} /></div>
           {!entry.label && (
             <div className="flex flex-wrap items-center gap-3">
               {label.ownDelivery
@@ -116,6 +122,7 @@ export function PackedOrderPanel({ token, entry, nameFor, onError, onLabelMade }
         )}
       </div>
       <ShippingLabelFlow token={token} activeOrder={o} label={label} />
+      {deleteLabel.confirmDialog}
     </div>
   )
 }

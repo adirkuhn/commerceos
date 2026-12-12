@@ -125,6 +125,8 @@ export function usePackingLabel({ token, sessionId, order, finished, reload, onA
     labelStep, setLabelStep, pendingRecipient, pendingCarrier, pendingPackageType,
     labelSize, setLabelSize: shipping.setLabelSize, labelTab, setLabelTab, existingShipment, setExistingShipment,
     createLabel, openLabel, printLabel, printOwnLabel, confirmAddress, reprintExisting, createNewOverExisting,
+    // The label was deleted: forget it, so Create label makes a new one.
+    forget: () => setCreatedShipmentId(null),
   }
 }
 

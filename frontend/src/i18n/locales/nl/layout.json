@@ -90,7 +90,8 @@
     "reportsStockValuation": "Voorraadwaarde",
     "reportsAuditFile": "Auditfile",
     "assets": "Vaste activa",
-    "reportsAssetRegister": "Activastaat"
+    "reportsAssetRegister": "Activastaat",
+    "handover": "Overdracht"
   },
   "role": {
     "customer_admin": "Beheerder",

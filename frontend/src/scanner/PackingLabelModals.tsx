@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { guessCarrierFromShippingMethod } from '../shipping/carrierGuess'
 import { LabelAddressStep } from '../shipping/LabelAddressStep'
@@ -7,6 +8,8 @@ import { LabelOpenedNotice } from '../shipping/LabelOpenedNotice'
 import { providerLabel } from '../webhooks/providerLabel'
 import type { SalesOrder } from '../oms/types'
 import type { PackingLabelFlow } from './usePackingLabel'
+import { useActiveLabel, useDeleteLabel } from '../shipping/useDeleteLabel'
+import { DeleteLabelButton, DeleteLabelOutcome } from '../packing/DeleteLabelButton'
 
 interface PackingLabelModalsProps {
   token: string
@@ -71,18 +74,28 @@ export function PackingLabelModals({ token, order, label }: PackingLabelModalsPr
 
 const labelButtonClass = 'w-full py-2.5 rounded-xl bg-night-800 border border-night-700 text-gray-200 text-sm font-medium hover:border-accent transition-colors'
 
-// The label button shared by the review and done screens: create one, or
-// print the one just made.
-export function PackingLabelButton({ label }: { label: PackingLabelFlow }) {
-  const { createdShipmentId } = label
+// The label buttons shared by the review and done screens: create one, or
+// print the order's active label (made now or before) and delete it.
+export function PackingLabelButton({ token, orderId, label }: { token: string; orderId: string; label: PackingLabelFlow }) {
   const { t } = useTranslation('scanner')
-  return createdShipmentId ? (
-    <button type="button" onClick={() => label.openLabel(createdShipmentId)} className={labelButtonClass}>
-      {label.autoPrintEnabled ? t('label.retryPrint') : t('label.print')}
-    </button>
-  ) : label.canCreateLabel ? (
-    <button type="button" onClick={label.createLabel} className={labelButtonClass}>
-      {t('label.create')}
-    </button>
-  ) : null
+  const [version, setVersion] = useState(0)
+  const active = useActiveLabel(token, orderId, `${label.createdShipmentId}|${version}`)
+  const del = useDeleteLabel({ token, onDeleted: () => { label.forget(); setVersion(v => v + 1) } })
+  const shipmentId = label.createdShipmentId ?? active?.id ?? null
+  return (
+    <>
+      {shipmentId ? (
+        <button type="button" onClick={() => label.openLabel(shipmentId)} className={labelButtonClass}>
+          {label.autoPrintEnabled && label.createdShipmentId ? t('label.retryPrint') : t('label.print')}
+        </button>
+      ) : label.canCreateLabel ? (
+        <button type="button" onClick={() => { del.reset(); void label.createLabel() }} className={labelButtonClass}>
+          {t('label.create')}
+        </button>
+      ) : null}
+      {active && <DeleteLabelButton onClick={() => void del.deleteLabel(active)} busy={del.deleting} className={`${labelButtonClass} !text-red-400`} />}
+      <DeleteLabelOutcome outcome={del.outcome} error={del.error} />
+      {del.confirmDialog}
+    </>
+  )
 }
