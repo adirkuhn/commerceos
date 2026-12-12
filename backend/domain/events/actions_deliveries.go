@@ -19,6 +19,10 @@ var (
 		"An assigned delivery's day or km changed. entity_id is the sales order id. changes: delivery_date, distance_meters.")
 	DeliveryPayoutPaid = defineAction("deliveries.payout.paid",
 		"A courier was paid for a set of deliveries; none of them can be paid again. entity_id is the payout id. Its invoice is booked through incoming documents like any purchase invoice.")
+	DeliveryRoutingConnected = defineAction("deliveries.routing.connected",
+		"The shop saved its route planner (OpenRouteService) API key; delivery routes can be planned. entity_id is the tenant id. The key itself is never in the event.")
+	DeliveryRoutingDisconnected = defineAction("deliveries.routing.disconnected",
+		"The shop removed its route planner API key; stops stay in time-slot order. entity_id is the tenant id.")
 	DeliveryPayoutVoided = defineAction("deliveries.payout.voided",
 		"A courier payout was voided; its deliveries can be paid again. entity_id is the payout id.")
 )
