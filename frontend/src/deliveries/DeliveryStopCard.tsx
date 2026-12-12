@@ -7,8 +7,9 @@ import { stopAddress } from './deliveryDay'
 import type { DeliveryStop } from './types'
 
 // One stop on the driver's list: when, who, where, whether someone will
-// be home, and what goes in the bag (cold items marked).
-export function DeliveryStopCard({ stop, index }: { stop: DeliveryStop; index: number }) {
+// be home, who drives it (courier), and what goes in the bag (cold items
+// marked).
+export function DeliveryStopCard({ stop, index, courier }: { stop: DeliveryStop; index: number; courier?: string }) {
   const { t } = useTranslation('deliveries')
   const r = stop.recipient
   return (
@@ -22,6 +23,7 @@ export function DeliveryStopCard({ stop, index }: { stop: DeliveryStop; index: n
           <p className="font-semibold text-ink">{[r.name, r.company].filter(Boolean).join(' · ')}</p>
           {stopAddress(r).map(line => <p key={line} className="text-ink-2">{line}</p>)}
           {r.phone && <p className="text-ink-3">{t('day.phone')} <a href={`tel:${r.phone}`} className="text-ink">{r.phone}</a></p>}
+          {courier && <p className="text-ink-3" data-testid="stop-courier">{t('day.courier')}: <span className="font-semibold text-ink-2">{courier}</span></p>}
         </div>
         <div className="flex flex-col items-end gap-1 shrink-0">
           <Link to={`/sales-orders/${encodeURIComponent(stop.sales_order_id)}`} className="font-semibold text-accent tabular-nums" aria-label={t('day.openOrder', { number: stop.number })}>

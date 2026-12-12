@@ -22,6 +22,7 @@ describe('useOrderCouriers', () => {
 
     await waitFor(() => expect(result.current.names.get('so-1')).toBe('Jan'))
     expect(result.current.names.has('so-2')).toBe(false)
+    expect(result.current.courierOf.get('so-1')).toBe('c-1')
     expect(api.listAssignments).toHaveBeenCalledWith('tok', ['so-1', 'so-2'])
   })
 

@@ -38,7 +38,9 @@
     "note": "Note",
     "phone": "Phone",
     "items": "Items",
-    "openOrder": "Open order {{number}}"
+    "openOrder": "Open order {{number}}",
+    "courier": "Courier",
+    "allCouriers": "All couriers"
   },
   "settings": {
     "title": "Own delivery",
@@ -183,7 +185,12 @@
       "removed_one": "{{count}} order taken off its courier.",
       "removed_other": "{{count}} orders taken off their courier.",
       "failed": "Couldn't assign the orders.",
-      "courierOf": "Courier: {{name}}"
+      "courierOf": "Courier: {{name}}",
+      "none": "No courier",
+      "assignAll": "Assign all",
+      "assignAllLabel": "Tick every order of {{when}} to give them to a courier",
+      "ticked_one": "{{count}} order ticked",
+      "ticked_other": "{{count}} orders ticked"
     },
     "count_one": "{{count}} courier",
     "count_other": "{{count}} couriers",
@@ -191,5 +198,46 @@
     "methodRates_one": "{{count}} method rate",
     "methodRates_other": "{{count}} method rates",
     "listText": "The people and companies who deliver your own-delivery orders."
+  },
+  "route": {
+    "title": "Route · {{name}}",
+    "stops_one": "{{count}} stop",
+    "stops_other": "{{count}} stops",
+    "slotOrder": "In time-slot order, then by postcode.",
+    "planned": "Best order from the shop and back, within the booked times.",
+    "total": "{{km}} km in total, the drive home included",
+    "legKm": "{{km}} km",
+    "notPlaced": "Not placed on the map",
+    "notPlacedHint": "Outside the Netherlands or not in the address register. They are at the end of the links; fit them in by hand.",
+    "noStart": "Set the shop's sender address under Shipping so routes start at the shop.",
+    "from": "From {{address}}",
+    "maps": "Open in Google Maps",
+    "mapsPart": "Open in Google Maps ({{n}}/{{total}})",
+    "copy": "Copy links",
+    "copied": "Links copied.",
+    "copyFailed": "Couldn't copy the links.",
+    "whatsapp": "Send on WhatsApp",
+    "whatsappTo": "Opens WhatsApp to {{phone}} with the links.",
+    "whatsappPick": "The courier's phone isn't written as +31…, so WhatsApp asks whom to send it to.",
+    "message": "Route for {{date}} ({{count}} stops):",
+    "plan": "Plan best route",
+    "planning": "Planning…",
+    "useKm": "Use route km",
+    "useKmHint": "Fills in the km of deliveries that have none. Km typed in and paid deliveries stay.",
+    "kmDone": "{{filled}} got the route's km, {{kept}} kept their own.",
+    "failed": "Couldn't plan the route.",
+    "connectHint": "Connect a route planner below to get the shortest order and the km of each drive."
+  },
+  "planner": {
+    "title": "Route planner",
+    "connected": "OpenRouteService is connected.",
+    "notConnected": "Not connected. Make a free key at openrouteservice.org and paste it here; addresses are placed with the Dutch address register (PDOK).",
+    "start": "Routes start and end at {{address}}.",
+    "key": "OpenRouteService API key",
+    "save": "Save key",
+    "remove": "Remove key",
+    "saved": "Key saved.",
+    "removed": "Key removed.",
+    "failed": "Couldn't save the key."
   }
 }

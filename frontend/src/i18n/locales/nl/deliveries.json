@@ -38,7 +38,9 @@
     "note": "Opmerking",
     "phone": "Telefoon",
     "items": "Artikelen",
-    "openOrder": "Bestelling {{number}} openen"
+    "openOrder": "Bestelling {{number}} openen",
+    "courier": "Bezorger",
+    "allCouriers": "Alle bezorgers"
   },
   "settings": {
     "title": "Eigen bezorging",
@@ -183,7 +185,12 @@
       "removed_one": "{{count}} bestelling van de bezorger gehaald.",
       "removed_other": "{{count}} bestellingen van hun bezorger gehaald.",
       "failed": "De bestellingen konden niet worden toegewezen.",
-      "courierOf": "Bezorger: {{name}}"
+      "courierOf": "Bezorger: {{name}}",
+      "none": "Geen bezorger",
+      "assignAll": "Alles toewijzen",
+      "assignAllLabel": "Vink alle bestellingen van {{when}} aan om ze aan een bezorger te geven",
+      "ticked_one": "{{count}} bestelling aangevinkt",
+      "ticked_other": "{{count}} bestellingen aangevinkt"
     },
     "count_one": "{{count}} bezorger",
     "count_other": "{{count}} bezorgers",
@@ -191,5 +198,46 @@
     "methodRates_one": "{{count}} tarief per verzendmethode",
     "methodRates_other": "{{count}} tarieven per verzendmethode",
     "listText": "De mensen en bedrijven die je eigen bezorgingen rijden."
+  },
+  "route": {
+    "title": "Route · {{name}}",
+    "stops_one": "{{count}} stop",
+    "stops_other": "{{count}} stops",
+    "slotOrder": "Op volgorde van tijdvak, dan postcode.",
+    "planned": "Beste volgorde vanaf de winkel en terug, binnen de geboekte tijden.",
+    "total": "{{km}} km in totaal, terugrit inbegrepen",
+    "legKm": "{{km}} km",
+    "notPlaced": "Niet op de kaart gezet",
+    "notPlacedHint": "Buiten Nederland of niet in de adresregistratie. Ze staan aan het eind van de links; pas ze zelf in.",
+    "noStart": "Stel het afzendadres van de winkel in onder Verzending, zodat routes bij de winkel beginnen.",
+    "from": "Vanaf {{address}}",
+    "maps": "Openen in Google Maps",
+    "mapsPart": "Openen in Google Maps ({{n}}/{{total}})",
+    "copy": "Links kopiëren",
+    "copied": "Links gekopieerd.",
+    "copyFailed": "Kon de links niet kopiëren.",
+    "whatsapp": "Versturen via WhatsApp",
+    "whatsappTo": "Opent WhatsApp naar {{phone}} met de links.",
+    "whatsappPick": "Het nummer van de bezorger staat niet als +31…, dus WhatsApp vraagt naar wie.",
+    "message": "Route voor {{date}} ({{count}} stops):",
+    "plan": "Beste route plannen",
+    "planning": "Plannen…",
+    "useKm": "Km van route gebruiken",
+    "useKmHint": "Vult de km in van bezorgingen zonder km. Ingetypte km en betaalde bezorgingen blijven.",
+    "kmDone": "{{filled}} kregen de km van de route, {{kept}} hielden hun eigen.",
+    "failed": "Kon de route niet plannen.",
+    "connectHint": "Koppel hieronder een routeplanner voor de kortste volgorde en de km per rit."
+  },
+  "planner": {
+    "title": "Routeplanner",
+    "connected": "OpenRouteService is gekoppeld.",
+    "notConnected": "Niet gekoppeld. Maak een gratis sleutel op openrouteservice.org en plak hem hier; adressen worden geplaatst met de Nederlandse adresregistratie (PDOK).",
+    "start": "Routes beginnen en eindigen bij {{address}}.",
+    "key": "OpenRouteService API-sleutel",
+    "save": "Sleutel opslaan",
+    "remove": "Sleutel verwijderen",
+    "saved": "Sleutel opgeslagen.",
+    "removed": "Sleutel verwijderd.",
+    "failed": "Kon de sleutel niet opslaan."
   }
 }
