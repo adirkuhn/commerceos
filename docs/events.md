@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-419 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+420 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -566,6 +566,7 @@ Payload (`events.EntityAction`):
 | `shipping.carrier_override.updated` | action | A carrier's per-connection option overrides were set. entity_id is the connection id. data: carrier. changes: package_type, signature_required, only_recipient, insure_by_default, tracking_url_template. | envelope |
 | `shipping.connection_settings.updated` | action | A shipping connection's defaults changed. entity_id is the connection id. changes: default_carrier, default_package_type, default_label_format, default_label_size, default_signature_required, default_only_recipient, insure_by_default, myparcel_account_id, myparcel_shop_id, auto_print_enabled, export_order_to_myparcel. | envelope |
 | `shipping.fulfilment_order.exported` | action | A sales order was exported to MyParcel as a fulfilment order. data: sales_order_id, connection_id, myparcel_uuid, status. | envelope |
+| `shipping.handover.confirmed` | action | Packed orders were handed over to a courier of the shop or a carrier's driver. entity_id is the handover id. data: handler (courier:<id> or carrier:<key>), courier_id, carrier, sales_order_ids, shipment_ids. A consumer then assigns the orders to the courier and marks them Shipped. | envelope |
 | `shipping.method_mapping.created` | action | A shop shipping method was mapped to a carrier and an ordered list of providers. entity_id is the mapping id. data: shipping_method, carrier, providers. | envelope |
 | `shipping.method_mapping.deleted` | action | A shipping-method mapping was deleted; orders with that method fall back to the default connection. entity_id is the mapping id. data: shipping_method. | envelope |
 | `shipping.method_mapping.updated` | action | A shipping-method mapping changed. entity_id is the mapping id. changes: shipping_method, carrier, providers. | envelope |

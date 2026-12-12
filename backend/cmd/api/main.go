@@ -61,6 +61,7 @@ import (
 	genstorefront "github.com/adirkuhn/commerceos/api/storefront"
 	gendeliveries "github.com/adirkuhn/commerceos/api/deliveries"
 	genshippingsetup "github.com/adirkuhn/commerceos/api/shippingsetup"
+	genhandover "github.com/adirkuhn/commerceos/api/handover"
 	gensupplierissues "github.com/adirkuhn/commerceos/api/supplierissues"
 	gensuppliers "github.com/adirkuhn/commerceos/api/suppliers"
 	gentax "github.com/adirkuhn/commerceos/api/tax"
@@ -127,6 +128,7 @@ import (
 	storefronthandler "github.com/adirkuhn/commerceos/infrastructure/handlers/storefront"
 	deliverieshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/deliveries"
 	shippingsetuphandler "github.com/adirkuhn/commerceos/infrastructure/handlers/shippingsetup"
+	handoverhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/handover"
 	supplierissueshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/supplierissues"
 	supplierhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/suppliers"
 	taxhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/tax"
@@ -948,6 +950,20 @@ func main() {
 		SilenceServersWarning: true,
 	}))
 	shippingsetuphandler.Register(shippingSetupGroup, db, outboxRepo)
+
+	handoverSpec, err := genhandover.GetSpec()
+	if err != nil {
+		log.Fatalf("handover: load openapi spec: %v", err)
+	}
+	// Handing packed orders over to a courier or a carrier: part of the
+	// Shipping module, open to everyone who may pack.
+	handoverGroup := v1.Group("")
+	handoverGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleShipping))
+	handoverGroup.Use(middleware.RequireRole(handoverhandler.StaffRoles...))
+	handoverGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(handoverSpec, &ginmiddleware.Options{
+		SilenceServersWarning: true,
+	}))
+	handoverhandler.Register(handoverGroup, db, outboxRepo)
 
 	quotesSpec, err := genquotes.GetSpec()
 	if err != nil {

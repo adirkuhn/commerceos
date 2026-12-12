@@ -28,6 +28,7 @@ import (
 
 	channelsapp "github.com/adirkuhn/commerceos/application/channels"
 	deadlettersapp "github.com/adirkuhn/commerceos/application/deadletters"
+	appdeliveries "github.com/adirkuhn/commerceos/application/deliveries"
 	invapp "github.com/adirkuhn/commerceos/application/inventory"
 	messagecenterapp "github.com/adirkuhn/commerceos/application/messagecenter"
 	notificationsapp "github.com/adirkuhn/commerceos/application/notifications"
@@ -561,6 +562,20 @@ func main() {
 	shipmentFulfillmentSignalConsumer := consumers.NewShipmentFulfillmentSignalConsumer(processedEventRepo, applyShipmentFulfillmentSignalUC, js)
 	if sub := subscribeConsumer(js, events.ShipmentFulfillmentSignal{}.EventName(), "shipment-fulfillment-signal-scheduler",
 		consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, shipmentFulfillmentSignalConsumer.Handle); sub != nil {
+		defer sub.Unsubscribe()
+	}
+
+	// A confirmed warehouse handover: a courier's orders are assigned to
+	// the courier (deliveries' assignment use case), then every order is
+	// marked Shipped through the same path as a carrier's first scan.
+	handoverAssigner := appdeliveries.NewAssignmentsUseCase(db,
+		appoms.NewGetSalesOrderUseCase(db, salesOrderRepo, repositories.NewSalesOrderLineItemRepo(db), repositories.NewSalesOrderPaymentRepo(db)),
+		repositories.NewCourierRepo(db), repositories.NewDeliveryAssignmentRepo(db), repositories.NewDeliveryPayoutRepo(db), outboxRepo, time.Now)
+	applyHandoverUC := shippingapp.NewApplyHandoverUseCase(db, repositories.NewHandoverRepo(db), handoverAssigner,
+		shippingapp.NewFulfillmentOrderShipper(db, salesOrderRepo, updateSalesOrderUC))
+	handoverConsumer := consumers.NewHandoverConfirmedConsumer(processedEventRepo, applyHandoverUC, js)
+	if sub := subscribeConsumer(js, events.HandoverConfirmed.Subject, handoverConsumer.Name(),
+		consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, handoverConsumer.Handle); sub != nil {
 		defer sub.Unsubscribe()
 	}
 

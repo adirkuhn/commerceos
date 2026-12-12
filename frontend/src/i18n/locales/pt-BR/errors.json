@@ -1030,5 +1030,15 @@
   "DELIVERY_ROUTE_NEEDS_COURIER": "Escolha um entregador para usar os km da rota.",
   "OPENROUTESERVICE_KEY_REQUIRED": "Informe a chave de API do OpenRouteService.",
   "OPENROUTESERVICE_KEY_INVALID": "O OpenRouteService recusou a chave. Confira ou crie uma nova em openrouteservice.org.",
-  "OPENROUTESERVICE_WRONG_CONNECTION": "Esta conexão não é do OpenRouteService."
+  "OPENROUTESERVICE_WRONG_CONNECTION": "Esta conexão não é do OpenRouteService.",
+  "HANDOVER_HANDLER_INVALID": "Escolha um entregador ou uma transportadora para a entrega.",
+  "HANDOVER_EMPTY": "Adicione pelo menos um pacote à entrega.",
+  "HANDOVER_PACKAGE_NOT_FOUND": "Nenhum pacote com etiqueta ativa corresponde a este código.",
+  "HANDOVER_WRONG_CARRIER": "A etiqueta deste pacote é de outra transportadora. Separe-o.",
+  "HANDOVER_OTHER_COURIER": "Este pacote está atribuído a outro entregador.",
+  "HANDOVER_NOT_PACKED": "A embalagem deste pedido ainda não foi concluída.",
+  "HANDOVER_ALREADY_HANDED_OVER": "Este pacote já foi entregue.",
+  "HANDOVER_ORDER_CANCELLED": "Este pedido foi cancelado ou reembolsado. Não o entregue.",
+  "HANDOVER_NOT_FOUND": "Entrega não encontrada.",
+  "HANDOVER_AMBIGUOUS_CODE": "Mais de um pacote corresponde a este número de pedido. Escaneie a etiqueta."
 }

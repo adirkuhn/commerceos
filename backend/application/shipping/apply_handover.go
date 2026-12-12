@@ -39,6 +39,7 @@ func NewApplyHandoverUseCase(db *gorm.DB, repo shippingDomain.HandoverRepository
 	return &ApplyHandoverUseCase{db: db, repo: repo, assigner: assigner, shipper: shipper}
 }
 
+//events:delegated deliveries AssignmentsUseCase (deliveries.assignment.assigned) and oms UpdateSalesOrderUseCase (the status change) record the events
 func (uc *ApplyHandoverUseCase) Execute(ctx context.Context, handoverID string) error {
 	var h *shippingDomain.Handover
 	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {

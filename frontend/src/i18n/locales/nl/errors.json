@@ -1030,5 +1030,15 @@
   "DELIVERY_ROUTE_NEEDS_COURIER": "Kies een bezorger om de km van de route te gebruiken.",
   "OPENROUTESERVICE_KEY_REQUIRED": "Vul de OpenRouteService API-sleutel in.",
   "OPENROUTESERVICE_KEY_INVALID": "OpenRouteService weigert de sleutel. Controleer hem of maak een nieuwe op openrouteservice.org.",
-  "OPENROUTESERVICE_WRONG_CONNECTION": "Deze koppeling is geen OpenRouteService-koppeling."
+  "OPENROUTESERVICE_WRONG_CONNECTION": "Deze koppeling is geen OpenRouteService-koppeling.",
+  "HANDOVER_HANDLER_INVALID": "Kies een koerier of vervoerder om aan over te dragen.",
+  "HANDOVER_EMPTY": "Voeg minstens één pakket toe aan de overdracht.",
+  "HANDOVER_PACKAGE_NOT_FOUND": "Geen pakket met een actief label past bij deze code.",
+  "HANDOVER_WRONG_CARRIER": "Het label van dit pakket is voor een andere vervoerder. Leg het apart.",
+  "HANDOVER_OTHER_COURIER": "Dit pakket is aan een andere koerier toegewezen.",
+  "HANDOVER_NOT_PACKED": "Het inpakken van deze bestelling is nog niet klaar.",
+  "HANDOVER_ALREADY_HANDED_OVER": "Dit pakket is al overgedragen.",
+  "HANDOVER_ORDER_CANCELLED": "Deze bestelling is geannuleerd of terugbetaald. Niet overdragen.",
+  "HANDOVER_NOT_FOUND": "Overdracht niet gevonden.",
+  "HANDOVER_AMBIGUOUS_CODE": "Meer dan één pakket past bij dit bestelnummer. Scan het label."
 }
