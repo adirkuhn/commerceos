@@ -315,6 +315,7 @@
   "SETTINGS_INVALID_TIMEZONE": "Kies een tijdzone zoals Europe/Amsterdam.",
   "SHIPMENT_NOT_FOUND": "Zending niet gevonden.",
   "SHIPMENT_RECIPIENT_INCOMPLETE": "Het adres van de ontvanger is onvolledig.",
+  "SHIPPING_OWN_LABEL_PACKAGES": "Het aantal pakketten moet tussen 1 en 20 liggen.",
   "SHIPPING_ADDRESS_LOOKUP_INCOMPLETE": "Vul zowel postcode als huisnummer in.",
   "SHIPPING_ADDRESS_NOT_FOUND": "Geen adres gevonden voor deze postcode en dit huisnummer.",
   "SHIPPING_SETTINGS_NOT_FOUND": "Deze verzendkoppeling heeft nog geen instellingen.",

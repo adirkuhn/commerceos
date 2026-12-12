@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/go-pdf/fpdf"
 	"github.com/boombuler/barcode/code128"
+	"github.com/go-pdf/fpdf"
 
 	"github.com/adirkuhn/commerceos/domain/layouts"
 	shippingDomain "github.com/adirkuhn/commerceos/domain/shipping"
@@ -20,19 +20,19 @@ const (
 
 // deliveryWords are an own-delivery label's printed words, per language.
 type deliveryWords struct {
-	frozen, presence, delivery, notBooked, order, from string
-	weekdays                                          [7]string
+	frozen, presence, delivery, notBooked, order, from, pkg string
+	weekdays                                                [7]string
 }
 
 var deliveryWordsByLanguage = map[string]deliveryWords{
 	"en": {frozen: "FROZEN – KEEP FROZEN", presence: "Someone must be present to receive this delivery.", delivery: "Delivery",
-		notBooked: "Appointment not booked yet", order: "Order", from: "From",
+		notBooked: "Appointment not booked yet", order: "Order", from: "From", pkg: "PACKAGE",
 		weekdays: [7]string{"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"}},
 	"nl": {frozen: "DIEPVRIES – BEVROREN HOUDEN", presence: "Er moet iemand aanwezig zijn om deze levering aan te nemen.", delivery: "Bezorging",
-		notBooked: "Afspraak nog niet gemaakt", order: "Bestelling", from: "Van",
+		notBooked: "Afspraak nog niet gemaakt", order: "Bestelling", from: "Van", pkg: "PAKKET",
 		weekdays: [7]string{"zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"}},
 	"pt-BR": {frozen: "CONGELADO – MANTER CONGELADO", presence: "Alguém precisa estar presente para receber esta entrega.", delivery: "Entrega",
-		notBooked: "Agendamento ainda não feito", order: "Pedido", from: "De",
+		notBooked: "Agendamento ainda não feito", order: "Pedido", from: "De", pkg: "VOLUME",
 		weekdays: [7]string{"domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"}},
 }
 
@@ -48,24 +48,52 @@ type DeliveryLabelRenderer struct{}
 
 var _ shippingDomain.OwnDeliveryLabelRenderer = DeliveryLabelRenderer{}
 
-// RenderOwnDeliveryLabel is one A6 page: the frozen band, the delivery
-// appointment large, the recipient, the presence note, the order number,
-// a Code128 barcode and the sender.
+// RenderOwnDeliveryLabel is one A6 page per package (l.Packages, at least
+// one): the frozen band, with the package's number (1/3) when there are
+// more, the delivery appointment large, the recipient, the presence note,
+// the order number, a Code128 barcode and the sender.
 func (DeliveryLabelRenderer) RenderOwnDeliveryLabel(l shippingDomain.OwnDeliveryLabel) ([]byte, error) {
 	pdf, err := withFonts(fpdf.NewCustom(&fpdf.InitType{OrientationStr: "P", UnitStr: "mm", Size: fpdf.SizeType{Wd: labelW, Ht: labelH}}), faces[layouts.FontSans])
 	if err != nil {
 		return nil, err
 	}
+	packages := max(l.Packages, 1)
+	for n := 1; n <= packages; n++ {
+		if err := drawOwnDeliveryLabel(pdf, l, n, packages); err != nil {
+			return nil, err
+		}
+	}
+	var buf bytes.Buffer
+	if err := pdf.Output(&buf); err != nil {
+		return nil, fmt.Errorf("docpdf: delivery label: %w", err)
+	}
+	return buf.Bytes(), nil
+}
+
+// drawOwnDeliveryLabel draws the label of package n of packages on a new page.
+func drawOwnDeliveryLabel(pdf *fpdf.Fpdf, l shippingDomain.OwnDeliveryLabel, n, packages int) error {
 	w := deliveryWordsFor(l.Language)
 	inner := labelW - 2*labelMargin
 	pdf.AddPage()
 
-	// Frozen band.
+	// Frozen band; with more packages, the package's number on its right.
 	pdf.SetFillColor(0, 0, 0)
 	pdf.SetTextColor(255, 255, 255)
-	pdf.SetFont(family, "B", 14)
 	pdf.SetXY(0, 0)
-	pdf.CellFormat(labelW, 13, w.frozen, "", 1, "CM", true, 0, "")
+	pdf.SetFont(family, "B", 14)
+	if packages == 1 {
+		pdf.CellFormat(labelW, 13, w.frozen, "", 1, "CM", true, 0, "")
+	} else {
+		pdf.CellFormat(labelW, 13, "", "", 0, "", true, 0, "")
+		count := fmt.Sprintf("%s %d/%d", w.pkg, n, packages)
+		pdf.SetFont(family, "B", 13)
+		countW := pdf.GetStringWidth(count) + 2
+		pdf.SetXY(labelW-labelMargin-countW, 0)
+		pdf.CellFormat(countW, 13, count, "", 0, "RM", false, 0, "")
+		pdf.SetFont(family, "B", 9)
+		pdf.SetXY(labelMargin, 0)
+		pdf.CellFormat(inner-countW-2, 13, w.frozen, "", 0, "LM", false, 0, "")
+	}
 	pdf.SetTextColor(0, 0, 0)
 
 	// Delivery appointment.
@@ -116,7 +144,7 @@ func (DeliveryLabelRenderer) RenderOwnDeliveryLabel(l shippingDomain.OwnDelivery
 	pdf.SetXY(labelMargin, 103)
 	pdf.CellFormat(inner, 6, fmt.Sprintf("%s #%s", w.order, l.OrderNumber), "", 1, "L", false, 0, "")
 	if err := drawCode128(pdf, l.Barcode, labelMargin, 110, inner, 16); err != nil {
-		return nil, err
+		return err
 	}
 	pdf.SetFont(family, "", 9)
 	pdf.SetXY(labelMargin, 127)
@@ -127,12 +155,7 @@ func (DeliveryLabelRenderer) RenderOwnDeliveryLabel(l shippingDomain.OwnDelivery
 	pdf.SetFont(family, "", 7)
 	pdf.SetXY(labelMargin, 134.5)
 	pdf.MultiCell(inner, 3.2, w.from+": "+strings.Join(nonBlank(l.SenderLines), ", "), "", "L", false)
-
-	var buf bytes.Buffer
-	if err := pdf.Output(&buf); err != nil {
-		return nil, fmt.Errorf("docpdf: delivery label: %w", err)
-	}
-	return buf.Bytes(), nil
+	return nil
 }
 
 // drawCode128 draws code as Code128 bars filling w×h at x,y.

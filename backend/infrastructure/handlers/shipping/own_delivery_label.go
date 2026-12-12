@@ -41,6 +41,9 @@ func (h *Handler) CreateOwnDeliveryLabel(c *gin.Context, salesOrderId openapi_ty
 		writeError(c, http.StatusBadRequest, "invalid_request", err.Error())
 		return
 	}
+	if req.Packages != nil {
+		in.Packages = *req.Packages
+	}
 	if req.Recipient != nil {
 		r := recipientInput(*req.Recipient)
 		in.Recipient = &r
