@@ -130,6 +130,12 @@ describe('navGroupsForRole', () => {
     expect(warehouse?.items.map(i => i.id)).toEqual(['picking', 'packing', 'stock-issues', 'inventory', 'warehouses'])
   })
 
+  it('puts handing packages to carriers with shipping, not with warehouse work', () => {
+    const groups = navGroupsForRole('customer_owner', () => true)
+    expect(groups.find(g => g.id === 'shipping')?.items.map(i => i.id)).toContain('handover')
+    expect(groups.find(g => g.id === 'warehouse')?.items.map(i => i.id)).not.toContain('handover')
+  })
+
   it('highlights the one reports link on every report page', () => {
     expect(sidebarActiveId('reports-customer-rfm')).toBe('reports-overview')
     expect(sidebarActiveId('products')).toBe('products')
