@@ -315,6 +315,7 @@
   "SETTINGS_INVALID_TIMEZONE": "Escolha um fuso horário como Europe/Amsterdam.",
   "SHIPMENT_NOT_FOUND": "Envio não encontrado.",
   "SHIPMENT_RECIPIENT_INCOMPLETE": "O endereço do destinatário está incompleto.",
+  "SHIPPING_OWN_LABEL_PACKAGES": "O número de volumes deve estar entre 1 e 20.",
   "SHIPPING_ADDRESS_LOOKUP_INCOMPLETE": "Informe o CEP e o número.",
   "SHIPPING_ADDRESS_NOT_FOUND": "Nenhum endereço encontrado para este CEP e número.",
   "SHIPPING_SETTINGS_NOT_FOUND": "Esta conexão de envio ainda não tem configurações.",

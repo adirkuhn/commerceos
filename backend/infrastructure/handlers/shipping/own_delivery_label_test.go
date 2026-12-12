@@ -110,3 +110,19 @@ func TestCreateOwnDeliveryLabel_badBodyAndIncompleteAddressAre400(t *testing.T) 
 	assert.Equal(t, http.StatusBadRequest, incomplete.Code, incomplete.Body.String())
 	assert.Contains(t, incomplete.Body.String(), "SHIPMENT_RECIPIENT_INCOMPLETE")
 }
+
+func TestCreateOwnDeliveryLabel_passesThePackageCount(t *testing.T) {
+	uc := &stubOwnDeliveryLabel{out: &shippingDomain.Shipment{ID: "33333333-3333-3333-3333-333333333333"}}
+
+	w := postOwnLabelBody(t, uc, `{"packages":3}`)
+
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	assert.Equal(t, 3, uc.got.Packages)
+}
+
+func TestCreateOwnDeliveryLabel_aPackageCountOutOfRangeIs400(t *testing.T) {
+	w := postOwnLabelBody(t, &stubOwnDeliveryLabel{err: fmt.Errorf("createOwnDeliveryLabel: %w", shippingDomain.ErrOwnLabelPackages)}, `{"packages":99}`)
+
+	assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), "SHIPPING_OWN_LABEL_PACKAGES")
+}

@@ -65,3 +65,30 @@ func TestRenderOwnDeliveryLabel_refusesACodeCode128CannotHold(t *testing.T) {
 	_, err := docpdf.DeliveryLabelRenderer{}.RenderOwnDeliveryLabel(l)
 	assert.Error(t, err)
 }
+
+func TestRenderOwnDeliveryLabel_onePagePerPackageWithItsNumber(t *testing.T) {
+	l := ownLabel("nl")
+	l.Packages = 3
+	data, err := docpdf.DeliveryLabelRenderer{}.RenderOwnDeliveryLabel(l)
+	require.NoError(t, err)
+
+	assert.Len(t, regexp.MustCompile(`/Type /Page\b`).FindAll(data, -1), 3)
+	text, err := pdf.NewGxPDFExtractor().ExtractText(data)
+	require.NoError(t, err)
+	for _, want := range []string{"PAKKET 1/3", "PAKKET 2/3", "PAKKET 3/3"} {
+		assert.Contains(t, text, want)
+	}
+}
+
+func TestRenderOwnDeliveryLabel_aSinglePackageHasNoCount(t *testing.T) {
+	l := ownLabel("en")
+	l.Packages = 1
+	data, err := docpdf.DeliveryLabelRenderer{}.RenderOwnDeliveryLabel(l)
+	require.NoError(t, err)
+
+	assert.Len(t, regexp.MustCompile(`/Type /Page\b`).FindAll(data, -1), 1)
+	text, err := pdf.NewGxPDFExtractor().ExtractText(data)
+	require.NoError(t, err)
+	assert.NotContains(t, text, "1/1")
+	assert.NotContains(t, text, "PACKAGE")
+}

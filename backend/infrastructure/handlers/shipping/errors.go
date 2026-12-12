@@ -35,7 +35,8 @@ func mapErr(c *gin.Context, err error) {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "invalid_address", err)
 	case errors.Is(err, shippingDomain.ErrNotAShippingConnection):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "not_a_shipping_connection", err)
-	case errors.Is(err, shippingDomain.ErrMissingRecipient), errors.Is(err, shippingDomain.ErrInvalidAddressLookupInput):
+	case errors.Is(err, shippingDomain.ErrMissingRecipient), errors.Is(err, shippingDomain.ErrInvalidAddressLookupInput),
+		errors.Is(err, shippingDomain.ErrOwnLabelPackages):
 		middleware.FailErr(c, http.StatusBadRequest, "invalid_request", err)
 	case errors.Is(err, shippingDomain.ErrWebhookSecretNotSet):
 		middleware.FailErr(c, http.StatusConflict, "webhook_secret_not_set", err)

@@ -49,7 +49,14 @@ type OwnDeliveryLabel struct {
 	SlotEnd      string
 	// SenderLines: the company name and address (company profile).
 	SenderLines []string
+	// Packages is how many packages go to the recipient: one label each,
+	// numbered 1/n … n/n when more than one.
+	Packages int
 }
+
+// MaxOwnLabelPackages is the most packages one own-delivery label run may
+// number.
+const MaxOwnLabelPackages = 20
 
 // OwnDeliveryLabelRenderer draws an own-delivery label as a PDF.
 type OwnDeliveryLabelRenderer interface {
@@ -58,4 +65,8 @@ type OwnDeliveryLabelRenderer interface {
 
 // ErrOwnDeliveryOff: an own-delivery label was asked for a carrier order
 // while the shop has its internal provider turned off.
+// ErrOwnLabelPackages: an own-delivery label was asked for fewer than one
+// or more than MaxOwnLabelPackages packages.
+var ErrOwnLabelPackages = errs.New("SHIPPING_OWN_LABEL_PACKAGES", "the number of packages must be between 1 and 20")
+
 var ErrOwnDeliveryOff = errs.New("SHIPPING_OWN_DELIVERY_OFF", "own delivery is turned off in the shipping setup")

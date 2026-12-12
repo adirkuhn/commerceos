@@ -157,10 +157,10 @@ describe('useShippingLabel', () => {
     expect(result.current.labelStep).toBe('address')
     expect(shippingApi.createOwnDeliveryLabel).not.toHaveBeenCalled()
 
-    await act(() => result.current.printOwnLabel(recipient))
+    await act(() => result.current.printOwnLabel({ recipient, packages: 2 }))
 
     expect(shippingApi.createShipment).not.toHaveBeenCalled()
-    expect(shippingApi.createOwnDeliveryLabel).toHaveBeenCalledWith('t', 'so-2', recipient)
+    expect(shippingApi.createOwnDeliveryLabel).toHaveBeenCalledWith('t', 'so-2', { recipient, packages: 2 })
     expect(openLabel.loadShipmentLabelIntoTab).toHaveBeenCalledWith(tab, 't', 'own-sh', expect.anything())
     expect(result.current.createdShipmentId).toBe('own-sh')
     expect(result.current.labelStep).toBeNull()
@@ -192,7 +192,7 @@ describe('useShippingLabel', () => {
     const onError = vi.fn()
     const { result } = renderHook(() => useShippingLabel({ token: 't', activeOrder: booked, beforeCreate: vi.fn().mockResolvedValue(true), onError }))
 
-    await act(() => result.current.printOwnLabel(recipient))
+    await act(() => result.current.printOwnLabel({ recipient, packages: 2 }))
 
     expect(tab.close).toHaveBeenCalled()
     expect(onError).toHaveBeenCalledWith('no address')
@@ -218,9 +218,9 @@ describe('useShippingLabel', () => {
     expect(result.current.labelStep).toBe('address')
 
     act(() => result.current.shipping.selectConnection('internal'))
-    await act(() => result.current.printOwnLabel(recipient))
+    await act(() => result.current.printOwnLabel({ recipient, packages: 2 }))
 
-    expect(shippingApi.createOwnDeliveryLabel).toHaveBeenCalledWith('t', 'so-1', recipient)
+    expect(shippingApi.createOwnDeliveryLabel).toHaveBeenCalledWith('t', 'so-1', { recipient, packages: 2 })
     expect(shippingApi.createShipment).not.toHaveBeenCalled()
     expect(result.current.createdShipmentId).toBe('own-sh')
     expect(result.current.labelStep).toBeNull()

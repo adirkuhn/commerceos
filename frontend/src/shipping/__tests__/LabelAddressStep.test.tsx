@@ -47,7 +47,26 @@ describe('LabelAddressStep', () => {
     await userEvent.clear(screen.getByLabelText('Number'))
     await userEvent.type(screen.getByLabelText('Number'), '12')
     await userEvent.click(screen.getByRole('button', { name: 'Print label' }))
-    expect(onPrintOwn).toHaveBeenCalledWith(expect.objectContaining({ person: 'Jane Doe', street: 'Damrak', number: '12', postal_code: '1012 AB', city: 'Amsterdam', cc: 'NL' }))
+    expect(onPrintOwn).toHaveBeenCalledWith({
+      recipient: expect.objectContaining({ person: 'Jane Doe', street: 'Damrak', number: '12', postal_code: '1012 AB', city: 'Amsterdam', cc: 'NL' }),
+      packages: 1,
+    })
+  })
+
+  it('own delivery prints one label per package', async () => {
+    const { onPrintOwn } = renderStep({ viaOwnDelivery: true, connection: null })
+    const packages = screen.getByLabelText('Packages')
+    expect(packages).toHaveValue(1)
+
+    await userEvent.clear(packages)
+    await userEvent.type(packages, '3')
+    await userEvent.click(screen.getByRole('button', { name: 'Print label' }))
+    expect(onPrintOwn).toHaveBeenCalledWith(expect.objectContaining({ packages: 3 }))
+  })
+
+  it('a carrier label asks for no package count', () => {
+    renderStep({})
+    expect(screen.queryByLabelText('Packages')).not.toBeInTheDocument()
   })
 
   it('insurance follows the carrier picked and can be switched for this label', async () => {

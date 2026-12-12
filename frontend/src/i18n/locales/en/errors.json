@@ -315,6 +315,7 @@
   "SETTINGS_INVALID_TIMEZONE": "Choose a time zone such as Europe/Amsterdam.",
   "SHIPMENT_NOT_FOUND": "Shipment not found.",
   "SHIPMENT_RECIPIENT_INCOMPLETE": "The recipient address is incomplete.",
+  "SHIPPING_OWN_LABEL_PACKAGES": "The number of packages must be between 1 and 20.",
   "SHIPPING_ADDRESS_LOOKUP_INCOMPLETE": "Enter both the postcode and the house number.",
   "SHIPPING_ADDRESS_NOT_FOUND": "No address found for this postcode and house number.",
   "SHIPPING_SETTINGS_NOT_FOUND": "This shipping connection has no settings yet.",

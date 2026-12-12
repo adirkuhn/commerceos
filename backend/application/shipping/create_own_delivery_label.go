@@ -74,17 +74,23 @@ func NewCreateOwnDeliveryLabelUseCase(db *gorm.DB, orders ownLabelOrders, ownMet
 
 // CreateOwnDeliveryLabelInput is the order to label, who asks, and the
 // address staff confirmed for it. Without a Recipient the order's own
-// address goes on the label; the order itself is never changed.
+// address goes on the label; the order itself is never changed. Packages
+// is how many packages go to the recipient, one label each; 0 means one.
 type CreateOwnDeliveryLabelInput struct {
 	SalesOrderID string
 	UserID       string
 	Recipient    *RecipientInput
+	Packages     int
 }
 
 func (uc *CreateOwnDeliveryLabelUseCase) Execute(ctx context.Context, in CreateOwnDeliveryLabelInput) (*shippingDomain.Shipment, error) {
 	salesOrderID, userID := in.SalesOrderID, in.UserID
 	if r := in.Recipient; r != nil && (blank(r.Person) || blank(r.Street) || blank(r.City) || blank(r.CC)) {
 		return nil, fmt.Errorf("createOwnDeliveryLabel: %w", shippingDomain.ErrMissingRecipient)
+	}
+	packages := max(in.Packages, 1)
+	if in.Packages < 0 || packages > shippingDomain.MaxOwnLabelPackages {
+		return nil, fmt.Errorf("createOwnDeliveryLabel: %w", shippingDomain.ErrOwnLabelPackages)
 	}
 	methods, err := uc.ownMethods.OwnDeliveryMethods(ctx)
 	if err != nil {
@@ -130,6 +136,7 @@ func (uc *CreateOwnDeliveryLabelUseCase) Execute(ctx context.Context, in CreateO
 		}
 		to := ownRecipientOf(order, in.Recipient)
 		label := ownLabelFor(order, to, shippingDomain.OwnDeliveryBarcode(order.Number, seq), addresses.Sender, string(settings.Language))
+		label.Packages = packages
 		pdf, err := uc.renderer.RenderOwnDeliveryLabel(label)
 		if err != nil {
 			return err

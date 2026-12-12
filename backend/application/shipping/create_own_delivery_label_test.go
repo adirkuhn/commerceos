@@ -56,6 +56,7 @@ type ownLabelFixture struct {
 	methods   fakeOwnDeliveryMethods
 	prefs     fakeOwnLabelPreferences
 	recipient *appshipping.RecipientInput
+	packages  int
 	transacts int
 }
 
@@ -87,7 +88,7 @@ func (f *ownLabelFixture) run(t *testing.T) (*shippingDomain.Shipment, error) {
 	sender := &integrationsDomain.CarrierAddress{Company: "Shop BV", Street: "Kerkstraat", Number: "2", PostalCode: "1000 AA", City: "Amsterdam"}
 	uc := appshipping.NewCreateOwnDeliveryLabelUseCase(newMockGormDB(t, f.transacts), fakeOrderFinder{order: f.order}, f.methods, f.prefs, shipments, f.labels,
 		fakeAddressSource{sender: sender}, settings, f.renderer, f.outbox, f.activity)
-	return uc.Execute(context.Background(), appshipping.CreateOwnDeliveryLabelInput{SalesOrderID: "so-1", UserID: "user-1", Recipient: f.recipient})
+	return uc.Execute(context.Background(), appshipping.CreateOwnDeliveryLabelInput{SalesOrderID: "so-1", UserID: "user-1", Recipient: f.recipient, Packages: f.packages})
 }
 
 func TestCreateOwnDeliveryLabel_drawsAndStoresTheLabel(t *testing.T) {
@@ -287,4 +288,38 @@ func TestCreateOwnDeliveryLabel_theActiveLabelComesBackWhateverAddressIsGiven(t 
 	require.NoError(t, err)
 	assert.Equal(t, "sh-own", got.ID)
 	assert.Zero(t, f.renderer.n)
+}
+
+func TestCreateOwnDeliveryLabel_oneLabelPerPackage(t *testing.T) {
+	f := newOwnLabelFixture()
+	f.packages = 3
+
+	_, err := f.run(t)
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, f.renderer.n, "one PDF")
+	assert.Equal(t, 3, f.renderer.got.Packages)
+	assert.Len(t, f.created, 1, "one shipment for all packages")
+}
+
+func TestCreateOwnDeliveryLabel_onePackageWhenNoneIsGiven(t *testing.T) {
+	f := newOwnLabelFixture()
+
+	_, err := f.run(t)
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, f.renderer.got.Packages)
+}
+
+func TestCreateOwnDeliveryLabel_aPackageCountOutOfRangeMakesNoLabel(t *testing.T) {
+	for _, n := range []int{-1, shippingDomain.MaxOwnLabelPackages + 1} {
+		f := newOwnLabelFixture()
+		f.packages = n
+		f.transacts = 0
+
+		_, err := f.run(t)
+
+		assert.ErrorIs(t, err, shippingDomain.ErrOwnLabelPackages, "packages %d", n)
+		assert.Zero(t, f.renderer.n)
+	}
 }

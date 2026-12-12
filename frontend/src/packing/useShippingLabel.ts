@@ -4,7 +4,7 @@ import type { SalesOrder } from '../oms/types'
 import * as shippingApi from '../shipping/api'
 import { useLabelConnection } from '../shipping/useLabelConnection'
 import { hasActiveOwnLabel, printOwnDeliveryLabel } from '../shipping/printOwnDeliveryLabel'
-import type { RecipientAddress, Shipment } from '../shipping/types'
+import type { OwnLabelRequest, RecipientAddress, Shipment } from '../shipping/types'
 import { loadShipmentLabelIntoTab, openShipmentLabel } from '../shipping/openLabel'
 import { apiErrorText } from '../api/apiErrorText'
 
@@ -102,10 +102,10 @@ export function useShippingLabel({ token, activeOrder, beforeCreate, onError }: 
     }
   }
 
-  async function printOwnLabel(recipient?: RecipientAddress) {
+  async function printOwnLabel(label?: OwnLabelRequest) {
     if (!token || !activeOrder) return
     setLabelStep(null)
-    await printOwnDeliveryLabel(token, activeOrder.id, labelSize, { onCreated: setCreatedShipmentId, onOpened: setLabelTab, onError }, recipient)
+    await printOwnDeliveryLabel(token, activeOrder.id, labelSize, { onCreated: setCreatedShipmentId, onOpened: setLabelTab, onError }, label)
   }
 
   function confirmAddress({ carrier, packageType, recipient }: AddressChoice) {

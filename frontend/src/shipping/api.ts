@@ -1,6 +1,6 @@
 import type {
   APIResponse, Shipment, ShippingSettingsResult, ShippingConnectionSettings, ShippingCarrierOverride, CreateShipmentInput,
-  MyParcelFulfilmentOrder, RecipientAddress, ShipmentTrackingEvent, DeliveryPriceOption, ShippingConnections,
+  MyParcelFulfilmentOrder, OwnLabelRequest, RecipientAddress, ShipmentTrackingEvent, DeliveryPriceOption, ShippingConnections,
   ShippingAddresses, UpdateShippingAddressesInput, PostNLAccount, UpdatePostNLAccountInput,
 } from './types'
 import { CodedApiError } from '../api/codedApiError'
@@ -146,8 +146,8 @@ export function createShipment(token: string, input: CreateShipmentInput): Promi
 // The A6 label for an order the shop delivers itself, to the address staff
 // confirmed (the order's own without one); an order that has an active one
 // gets that one back.
-export function createOwnDeliveryLabel(token: string, salesOrderId: string, recipient?: RecipientAddress): Promise<Shipment> {
-  const init: RequestInit = recipient ? { method: 'POST', body: JSON.stringify({ recipient }) } : { method: 'POST' }
+export function createOwnDeliveryLabel(token: string, salesOrderId: string, label?: OwnLabelRequest): Promise<Shipment> {
+  const init: RequestInit = label ? { method: 'POST', body: JSON.stringify(label) } : { method: 'POST' }
   return request(`${base()}/sales-orders/${encodeURIComponent(salesOrderId)}/own-delivery-label`, init, token)
 }
 

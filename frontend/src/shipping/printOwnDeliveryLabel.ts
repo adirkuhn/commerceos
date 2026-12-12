@@ -3,7 +3,7 @@ import { apiErrorText } from '../api/apiErrorText'
 import * as shippingApi from './api'
 import { OWN_DELIVERY_CARRIER } from './carrierLabel'
 import { loadShipmentLabelIntoTab } from './openLabel'
-import type { RecipientAddress } from './types'
+import type { OwnLabelRequest } from './types'
 import type { LabelSize } from './useLabelConnection'
 
 interface OwnLabelCallbacks {
@@ -20,14 +20,15 @@ export async function hasActiveOwnLabel(token: string, orderId: string): Promise
 }
 
 // Makes the shop's own label for an order and opens it in a new tab. The
-// label prints the address staff confirmed (recipient; the order's own
-// without one) and the order's appointment; an order that already has one
-// gets that one back. No carrier is called.
-export async function printOwnDeliveryLabel(token: string, orderId: string, labelSize: LabelSize, { onCreated, onOpened, onError }: OwnLabelCallbacks, recipient?: RecipientAddress) {
+// label prints the address staff confirmed (label.recipient; the order's
+// own without one) and the order's appointment, one page per package
+// (label.packages); an order that already has one gets that one back. No
+// carrier is called.
+export async function printOwnDeliveryLabel(token: string, orderId: string, labelSize: LabelSize, { onCreated, onOpened, onError }: OwnLabelCallbacks, label?: OwnLabelRequest) {
   const tab = window.open('', '_blank')
   let shipment
   try {
-    shipment = await shippingApi.createOwnDeliveryLabel(token, orderId, recipient)
+    shipment = await shippingApi.createOwnDeliveryLabel(token, orderId, label)
   } catch (err) {
     tab?.close()
     onError(apiErrorText(err) ?? i18next.t('packing:errors.ownLabel'))

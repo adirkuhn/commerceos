@@ -429,7 +429,9 @@ paths:
           description: The sales order does not exist.
           $ref: '#/components/responses/Error'
         '400':
-          description: SHIPMENT_RECIPIENT_INCOMPLETE -- the recipient has no person, street, city or country.
+          description: >
+            SHIPMENT_RECIPIENT_INCOMPLETE -- the recipient has no person, street, city or country;
+            SHIPPING_OWN_LABEL_PACKAGES -- packages is below 1 or above 20.
           $ref: '#/components/responses/Error'
         '422':
           description: SHIPPING_OWN_DELIVERY_OFF -- a carrier order, and own delivery is turned off.
@@ -876,6 +878,13 @@ components:
         recipient:
           $ref: '#/components/schemas/RecipientAddress'
           description: The address staff confirmed; email is not needed.
+        packages:
+          type: integer
+          minimum: 1
+          maximum: 20
+          description: >
+            How many packages go to the recipient: one label page each,
+            numbered 1/n … n/n. Default 1.
 
     CreateShipmentRequest:
       type: object
