@@ -118,6 +118,8 @@ type HandoverPackage struct {
 	Packed bool
 	// HandedOver: the package is already in a handover.
 	HandedOver bool
+	// OrderCancelled: the order was cancelled, refunded or failed.
+	OrderCancelled bool
 	// CourierID is the courier an own-delivery order is assigned to; empty
 	// for none.
 	CourierID string
@@ -129,6 +131,8 @@ func (p HandoverPackage) CheckFor(h HandoverHandler) error {
 	switch {
 	case p.HandedOver:
 		return ErrHandoverAlreadyHandedOver
+	case p.OrderCancelled:
+		return ErrHandoverOrderCancelled
 	case !p.Packed:
 		return ErrHandoverNotPacked
 	case !h.Takes(p.Carrier):
@@ -194,8 +198,9 @@ func (h Handover) SalesOrderIDs() []string {
 }
 
 // HandoverReadyFilter picks the packages ready for a handler: packed, not
-// handed over, with an active label of the handler's carrier, and for a
-// courier not assigned to another courier. Search matches the order
+// handed over, the order still open (not shipped, completed, cancelled …),
+// with an active label of the handler's carrier, and for a courier not
+// assigned to another courier. Search matches the order
 // number, recipient name or postcode.
 type HandoverReadyFilter struct {
 	Handler HandoverHandler
@@ -235,6 +240,7 @@ var (
 	ErrHandoverOtherCourier      = errs.New("HANDOVER_OTHER_COURIER", "this package is assigned to another courier")
 	ErrHandoverNotPacked         = errs.New("HANDOVER_NOT_PACKED", "this order's packing is not finished")
 	ErrHandoverAlreadyHandedOver = errs.New("HANDOVER_ALREADY_HANDED_OVER", "this package was already handed over")
+	ErrHandoverOrderCancelled    = errs.New("HANDOVER_ORDER_CANCELLED", "this order was cancelled or refunded")
 	ErrHandoverNotFound          = errs.New("HANDOVER_NOT_FOUND", "handover not found")
 	ErrHandoverAmbiguousCode     = errs.New("HANDOVER_AMBIGUOUS_CODE", "more than one package matches this code; scan the label")
 )

@@ -67,6 +67,10 @@ func TestHandoverPackage_checkFor(t *testing.T) {
 	handed.HandedOver = true
 	assert.ErrorIs(t, handed.CheckFor(postnl), shipping.ErrHandoverAlreadyHandedOver)
 
+	cancelled := ready
+	cancelled.OrderCancelled = true
+	assert.ErrorIs(t, cancelled.CheckFor(postnl), shipping.ErrHandoverOrderCancelled)
+
 	unpacked := ready
 	unpacked.Packed = false
 	assert.ErrorIs(t, unpacked.CheckFor(postnl), shipping.ErrHandoverNotPacked)
