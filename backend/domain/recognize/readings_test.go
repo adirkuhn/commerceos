@@ -59,3 +59,23 @@ func TestReadReadings_TellsAnUnbackedName(t *testing.T) {
 		}
 	}
 }
+
+// Two readings of a till receipt the rules make as much of: the one whose
+// lines add up as printed is taken, not the one that came first.
+func TestReadReadings_PrefersTheReadingWhoseLinesAddUp(t *testing.T) {
+	today := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	const head = "Kassabon\nAant Omschrijving P.st/kg Bedrag\n"
+	misread := head + "é SPARKLING WATER 6X\nVan 6,48 voor 5,50 33,00\n[o Statiegeld 1,50 9,00\n4 MINERAL WATER BL. 4,06 16,00\nTotaal 58,00\n"
+	clean := head + "6 SPARKLING WATER 6X\nVan 6,48 voor 5,50 33.00\n6 Statiegeld 1.50 9.00\n4 MINERAL WATER BL. 4.00 16,00\nTotaal 58,00\n"
+
+	got := ReadReadings([]string{misread, clean}, today, Self{})
+
+	if got.Text != clean {
+		t.Fatalf("took the reading %q, want the one whose lines add up", got.Text)
+	}
+	for _, l := range got.Lines {
+		if l.Quantity.Confidence != Certain || l.Price.Confidence != Certain {
+			t.Errorf("line %q: quantity %v, price %v, want both certain", l.Description, l.Quantity.Confidence, l.Price.Confidence)
+		}
+	}
+}
