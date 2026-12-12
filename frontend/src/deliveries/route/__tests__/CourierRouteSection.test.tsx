@@ -106,7 +106,7 @@ describe('CourierRouteSection', () => {
   })
 
   it('shows why planning failed', async () => {
-    vi.mocked(api.planDeliveryRoute).mockRejectedValue(new CodedApiError('DELIVERY_ROUTING_KEY_INVALID', 'x', 502))
+    vi.mocked(api.planDeliveryRoute).mockRejectedValue(new CodedApiError('DELIVERY_ROUTING_KEY_INVALID', 'x'))
     renderSection()
     fireEvent.click(screen.getByRole('button', { name: /plan best route/i }))
     await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/refused the key/))

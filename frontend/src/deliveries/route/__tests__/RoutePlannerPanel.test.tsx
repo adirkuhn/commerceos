@@ -40,7 +40,7 @@ describe('RoutePlannerPanel', () => {
   })
 
   it('says when there is no start address, and shows a refused save', async () => {
-    vi.mocked(api.setDeliveryRoutingKey).mockRejectedValue(new CodedApiError('FORBIDDEN', 'no', 403))
+    vi.mocked(api.setDeliveryRoutingKey).mockRejectedValue(new CodedApiError('FORBIDDEN', 'no'))
     render(<RoutePlannerPanel token="tok" state={state(false, null)} />)
     expect(screen.getByText(/Set the shop's sender address/)).toBeTruthy()
 
