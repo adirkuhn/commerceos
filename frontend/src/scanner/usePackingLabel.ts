@@ -3,7 +3,7 @@ import i18next from 'i18next'
 import * as api from './api'
 import * as shippingApi from '../shipping/api'
 import { useLabelConnection } from '../shipping/useLabelConnection'
-import { hasActiveOwnLabel, printOwnDeliveryLabel } from '../shipping/printOwnDeliveryLabel'
+import { printOwnDeliveryLabel } from '../shipping/printOwnDeliveryLabel'
 import type { OwnLabelRequest, RecipientAddress, Shipment } from '../shipping/types'
 import { loadShipmentLabelIntoTab, openShipmentLabel } from '../shipping/openLabel'
 import { isAuthError } from '../auth/isAuthError'
@@ -53,11 +53,6 @@ export function usePackingLabel({ token, sessionId, order, finished, reload, onA
         setError(apiErrorText(err) ?? i18next.t('scanner:errors.someoneElsePacking'))
         return
       }
-    }
-    if (ownDelivery) {
-      if (await hasActiveOwnLabel(token, order.id)) return printOwnLabel()
-      setLabelStep('address')
-      return
     }
     const shipments = await shippingApi.listShipmentsForOrder(token, order.id)
     const active = shipments.find(s => !s.cancelled_at)

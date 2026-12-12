@@ -166,7 +166,7 @@ describe('useShippingLabel', () => {
     expect(result.current.labelStep).toBeNull()
   })
 
-  it('an own label already made is printed again, without asking for the address', async () => {
+  it('an own label already made asks first; making a new one goes to the address step', async () => {
     const frozen = { id: 'so-2', shipping_method: 'cb_frozen_delivery' } as SalesOrder
     vi.spyOn(window, 'open').mockReturnValue(null)
     vi.mocked(shippingApi.listShipmentsForOrder).mockResolvedValue([
@@ -179,9 +179,13 @@ describe('useShippingLabel', () => {
 
     await act(() => result.current.createLabel())
 
-    expect(shippingApi.createOwnDeliveryLabel).toHaveBeenCalledWith('t', 'so-2', undefined)
+    expect(shippingApi.createOwnDeliveryLabel).not.toHaveBeenCalled()
+    expect(result.current.existingShipment?.id).toBe('own-sh')
     expect(result.current.labelStep).toBeNull()
-    expect(result.current.createdShipmentId).toBe('own-sh')
+
+    act(() => result.current.createNewInsteadOfExisting())
+    expect(result.current.existingShipment).toBeNull()
+    expect(result.current.labelStep).toBe('address')
   })
 
   it('reports an own label that could not be made and closes its tab', async () => {

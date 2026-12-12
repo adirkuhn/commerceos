@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react'
 import type { SalesOrder } from '../oms/types'
 import * as shippingApi from '../shipping/api'
 import { useLabelConnection } from '../shipping/useLabelConnection'
-import { hasActiveOwnLabel, printOwnDeliveryLabel } from '../shipping/printOwnDeliveryLabel'
+import { printOwnDeliveryLabel } from '../shipping/printOwnDeliveryLabel'
 import type { OwnLabelRequest, RecipientAddress, Shipment } from '../shipping/types'
 import { loadShipmentLabelIntoTab, openShipmentLabel } from '../shipping/openLabel'
 import { apiErrorText } from '../api/apiErrorText'
@@ -54,11 +54,6 @@ export function useShippingLabel({ token, activeOrder, beforeCreate, onError }: 
   async function createLabel() {
     if (!token || !activeOrder || !canCreateLabel) return
     if (!await beforeCreate()) return
-    if (ownDelivery) {
-      if (await hasActiveOwnLabel(token, activeOrder.id)) return printOwnLabel()
-      setLabelStep('address')
-      return
-    }
     const shipments = await shippingApi.listShipmentsForOrder(token, activeOrder.id)
     const active = shipments.find(s => !s.cancelled_at)
     if (active) {
