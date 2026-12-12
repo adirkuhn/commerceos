@@ -85,7 +85,7 @@ export function HandoverDesk({ token, handler, search, page, onSearch, onPage, n
               <div className="px-4 py-3 border-t border-line flex flex-col gap-2">
                 {h.confirmError && <p role="alert" className="text-2xs text-danger">{h.confirmError}</p>}
                 <button type="button" onClick={() => void h.confirm()} disabled={h.basket.length === 0 || h.busy}
-                  className="min-h-11 rounded-lg bg-accent text-white text-sm font-semibold hover:opacity-90 disabled:opacity-40">
+                  className="min-h-11 rounded-lg bg-accent-solid text-white text-sm font-semibold hover:bg-accent-solid-hover disabled:opacity-40">
                   {h.busy ? t('handover.confirming') : t('handover.confirm', { count: h.basket.length, name: handler.name })}
                 </button>
               </div>
@@ -105,7 +105,7 @@ export function HandoverDesk({ token, handler, search, page, onSearch, onPage, n
           <section aria-label={t('handover.ready')} className="rounded-lg border border-line bg-surface min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-line">
               <h2 className="text-xs font-semibold text-ink">{t('handover.ready')}</h2>
-              <form className="flex items-center gap-1.5 h-11 sm:h-8 px-2 rounded-md border border-line bg-raised w-full sm:w-56"
+              <form className="flex items-center gap-1.5 h-11 sm:h-8 px-2 rounded-md border border-line bg-raised w-full sm:w-72"
                 onSubmit={e => { e.preventDefault(); onSearch(query.trim() || null) }}>
                 <Search size={12} className="text-ink-4" aria-hidden />
                 <input type="search" value={query} onChange={e => setQuery(e.target.value)} aria-label={t('handover.search')} placeholder={t('handover.search')}

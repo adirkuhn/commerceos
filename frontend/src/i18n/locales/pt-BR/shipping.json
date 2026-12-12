@@ -413,8 +413,8 @@
     "button": "Excluir etiqueta",
     "deleting": "Excluindo…",
     "title": "Cancelar esta etiqueta?",
-    "message": "O envio é excluído na transportadora quando ainda for possível. Depois crie uma nova com Criar etiqueta de envio.",
-    "messageOwn": "A etiqueta é anulada. Depois crie uma nova com Criar etiqueta de envio.",
+    "message": "O envio é excluído na transportadora quando ainda for possível. Depois você pode criar uma nova etiqueta.",
+    "messageOwn": "A etiqueta é anulada. Depois você pode criar uma nova.",
     "confirm": "Excluir etiqueta",
     "failed": "Não foi possível excluir a etiqueta."
   }

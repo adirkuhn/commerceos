@@ -408,8 +408,8 @@
     "button": "Label verwijderen",
     "deleting": "Verwijderen…",
     "title": "Dit label annuleren?",
-    "message": "De zending wordt bij de vervoerder verwijderd als dat nog kan. Maak daarna een nieuw label met Verzendlabel maken.",
-    "messageOwn": "Het label vervalt. Maak daarna een nieuw met Verzendlabel maken.",
+    "message": "De zending wordt bij de vervoerder verwijderd als dat nog kan. Daarna kun je een nieuw label maken.",
+    "messageOwn": "Het label vervalt. Daarna kun je een nieuw label maken.",
     "confirm": "Label verwijderen",
     "failed": "Label verwijderen mislukt."
   }

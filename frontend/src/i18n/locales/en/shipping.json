@@ -408,8 +408,8 @@
     "button": "Delete label",
     "deleting": "Deleting…",
     "title": "Cancel this label?",
-    "message": "The shipment is deleted at the carrier when it still can be. Then make a new one with Create shipping label.",
-    "messageOwn": "The label is voided. Then make a new one with Create shipping label.",
+    "message": "The shipment is deleted at the carrier when it still can be. You can make a new label after.",
+    "messageOwn": "The label is voided. You can make a new one after.",
     "confirm": "Delete label",
     "failed": "Couldn't delete the label."
   }

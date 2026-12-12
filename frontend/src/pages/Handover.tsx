@@ -25,12 +25,12 @@ export default function Handover() {
 
   return (
     <div className="flex flex-col h-full">
-      <div className={clsx(LIST_TOOLBAR, 'print:hidden')}>
-        <div className={clsx('flex items-center gap-2', LIST_TOOLBAR_TITLE)}>
-          <Forklift size={14} className="text-accent" />
-          <h1 className="text-sm font-semibold text-ink">{t('handover.title')}</h1>
-        </div>
-        {handlerParam && (
+      {handlerParam && (
+        <div className={clsx(LIST_TOOLBAR, 'print:hidden')}>
+          <div className={clsx('flex items-center gap-2', LIST_TOOLBAR_TITLE)}>
+            <Forklift size={14} className="text-accent" />
+            <h1 className="text-sm font-semibold text-ink">{t('handover.title')}</h1>
+          </div>
           <div className={clsx('flex items-center gap-2', LIST_TOOLBAR_ROW)}>
             <button type="button" onClick={() => setHandler(null)}
               className="flex items-center gap-1 min-h-11 sm:min-h-8 px-2 rounded-md text-xs font-semibold text-ink-2 hover:bg-hover">
@@ -38,8 +38,8 @@ export default function Handover() {
             </button>
             {handler && <h2 className="text-sm font-semibold text-ink truncate">{t('handover.deskTitle', { name: handler.name })}</h2>}
           </div>
-        )}
-      </div>
+        </div>
+      )}
       {handler
         ? <HandoverDesk token={token ?? ''} handler={handler} search={search ?? ''} page={page} onSearch={setSearch} onPage={setPage} nameFor={nameFor} />
         : handlerParam && !loading && !error
