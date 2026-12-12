@@ -406,12 +406,19 @@ paths:
         staff pick own delivery for): stored
         with a shipment on the built-in own-delivery connection, printed
         through the usual label endpoint. An order with an active own label
-        gets that one back.
+        gets that one back. The recipient staff confirmed goes on the label;
+        without one, the order's own address does. The order's address is
+        never changed.
       parameters:
         - name: salesOrderId
           in: path
           required: true
           schema: { type: string, format: uuid }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateOwnDeliveryLabelRequest' }
       responses:
         '201':
           description: created (or the active one)
@@ -420,6 +427,9 @@ paths:
               schema: { $ref: '#/components/schemas/ShipmentResponse' }
         '404':
           description: The sales order does not exist.
+          $ref: '#/components/responses/Error'
+        '400':
+          description: SHIPMENT_RECIPIENT_INCOMPLETE -- the recipient has no person, street, city or country.
           $ref: '#/components/responses/Error'
         '422':
           description: SHIPPING_OWN_DELIVERY_OFF -- a carrier order, and own delivery is turned off.
@@ -859,6 +869,13 @@ components:
         cc: { type: string, description: ISO country code }
         email: { type: string }
         phone: { type: string }
+
+    CreateOwnDeliveryLabelRequest:
+      type: object
+      properties:
+        recipient:
+          $ref: '#/components/schemas/RecipientAddress'
+          description: The address staff confirmed; email is not needed.
 
     CreateShipmentRequest:
       type: object

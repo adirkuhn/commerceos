@@ -72,7 +72,20 @@ func NewCreateOwnDeliveryLabelUseCase(db *gorm.DB, orders ownLabelOrders, ownMet
 		addresses: addresses, settings: settings, renderer: renderer, outbox: outbox, activity: activity, now: time.Now}
 }
 
-func (uc *CreateOwnDeliveryLabelUseCase) Execute(ctx context.Context, salesOrderID, userID string) (*shippingDomain.Shipment, error) {
+// CreateOwnDeliveryLabelInput is the order to label, who asks, and the
+// address staff confirmed for it. Without a Recipient the order's own
+// address goes on the label; the order itself is never changed.
+type CreateOwnDeliveryLabelInput struct {
+	SalesOrderID string
+	UserID       string
+	Recipient    *RecipientInput
+}
+
+func (uc *CreateOwnDeliveryLabelUseCase) Execute(ctx context.Context, in CreateOwnDeliveryLabelInput) (*shippingDomain.Shipment, error) {
+	salesOrderID, userID := in.SalesOrderID, in.UserID
+	if r := in.Recipient; r != nil && (blank(r.Person) || blank(r.Street) || blank(r.City) || blank(r.CC)) {
+		return nil, fmt.Errorf("createOwnDeliveryLabel: %w", shippingDomain.ErrMissingRecipient)
+	}
 	methods, err := uc.ownMethods.OwnDeliveryMethods(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("createOwnDeliveryLabel: %w", err)
@@ -115,12 +128,13 @@ func (uc *CreateOwnDeliveryLabelUseCase) Execute(ctx context.Context, salesOrder
 		if err != nil {
 			return err
 		}
-		label := ownLabelFor(order, shippingDomain.OwnDeliveryBarcode(order.Number, seq), addresses.Sender, string(settings.Language))
+		to := ownRecipientOf(order, in.Recipient)
+		label := ownLabelFor(order, to, shippingDomain.OwnDeliveryBarcode(order.Number, seq), addresses.Sender, string(settings.Language))
 		pdf, err := uc.renderer.RenderOwnDeliveryLabel(label)
 		if err != nil {
 			return err
 		}
-		created = ownShipmentFor(order, label, tenant.IDFromContext(ctx))
+		created = ownShipmentFor(order, to, label, tenant.IDFromContext(ctx))
 		if err := uc.shipments.Create(ctx, created); err != nil {
 			return err
 		}
@@ -172,12 +186,36 @@ func recipientOf(o *omsDomain.SalesOrder) (name string, a omsDomain.Address, pho
 	return name, a, phone
 }
 
-func ownLabelFor(o *omsDomain.SalesOrder, barcode string, sender *integrationsDomain.CarrierAddress, language string) shippingDomain.OwnDeliveryLabel {
+// ownRecipient is who the own label goes to, as it is printed and stored.
+type ownRecipient struct {
+	RecipientInput
+	Lines []string
+}
+
+// ownRecipientOf is the address staff confirmed (r), its phone and email
+// the order's where none was given; without one, the order's own address.
+func ownRecipientOf(o *omsDomain.SalesOrder, r *RecipientInput) ownRecipient {
 	name, a, phone := recipientOf(o)
+	if r == nil {
+		return ownRecipient{
+			RecipientInput: RecipientInput{Person: name, Company: a.Company, Street: a.Address1, PostalCode: a.Postcode, City: a.City, CC: a.Country, Email: o.Billing.Email, Phone: phone},
+			Lines:          []string{a.Company, a.Address1, a.Address2, strings.TrimSpace(a.Postcode + " " + a.City), a.Country},
+		}
+	}
+	to := ownRecipient{RecipientInput: *r}
+	to.Phone = firstNonBlank(r.Phone, phone)
+	to.Email = firstNonBlank(r.Email, o.Billing.Email)
+	to.Lines = []string{r.Company, strings.Join(strings.Fields(strings.Join([]string{r.Street, r.Number, r.NumberSuffix}, " ")), " "),
+		strings.TrimSpace(r.PostalCode + " " + r.City), r.CC}
+	return to
+}
+
+func blank(s string) bool { return strings.TrimSpace(s) == "" }
+
+func ownLabelFor(o *omsDomain.SalesOrder, to ownRecipient, barcode string, sender *integrationsDomain.CarrierAddress, language string) shippingDomain.OwnDeliveryLabel {
 	l := shippingDomain.OwnDeliveryLabel{
 		Language: language, OrderNumber: o.Number, Barcode: barcode,
-		RecipientName: name, RecipientPhone: phone,
-		RecipientLines: []string{a.Company, a.Address1, a.Address2, strings.TrimSpace(a.Postcode + " " + a.City), a.Country},
+		RecipientName: to.Person, RecipientPhone: to.Phone, RecipientLines: to.Lines,
 	}
 	if d := o.LocalDelivery; d != nil {
 		l.DeliveryDate, l.SlotStart, l.SlotEnd = d.Date, d.Slot.Start, d.Slot.End
@@ -190,15 +228,15 @@ func ownLabelFor(o *omsDomain.SalesOrder, barcode string, sender *integrationsDo
 	return l
 }
 
-func ownShipmentFor(o *omsDomain.SalesOrder, l shippingDomain.OwnDeliveryLabel, tenantID string) *shippingDomain.Shipment {
-	_, a, _ := recipientOf(o)
+func ownShipmentFor(o *omsDomain.SalesOrder, to ownRecipient, l shippingDomain.OwnDeliveryLabel, tenantID string) *shippingDomain.Shipment {
 	return &shippingDomain.Shipment{
 		TenantID: tenantID, SalesOrderID: o.ID, ConnectionID: shippingDomain.OwnDeliveryConnectionID,
 		Carrier: shippingDomain.CarrierOwnDelivery, ExternalShipmentID: l.Barcode, Barcode: l.Barcode,
 		StatusMain: "registered", LabelFormat: shippingDomain.LabelFormatPDF, PackageType: shippingDomain.PackageTypePackage,
-		RecipientPerson: l.RecipientName, RecipientCompany: a.Company, RecipientStreet: a.Address1,
-		RecipientPostalCode: a.Postcode, RecipientCity: a.City, RecipientCC: a.Country,
-		RecipientEmail: o.Billing.Email, RecipientPhone: l.RecipientPhone,
+		RecipientPerson: to.Person, RecipientCompany: to.Company, RecipientStreet: to.Street,
+		RecipientNumber: to.Number, RecipientNumberSuffix: to.NumberSuffix,
+		RecipientPostalCode: to.PostalCode, RecipientCity: to.City, RecipientCC: to.CC,
+		RecipientEmail: to.Email, RecipientPhone: to.Phone,
 	}
 }
 

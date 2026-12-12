@@ -55,6 +55,7 @@ type ownLabelFixture struct {
 	activity  *fakeRecordActivity
 	methods   fakeOwnDeliveryMethods
 	prefs     fakeOwnLabelPreferences
+	recipient *appshipping.RecipientInput
 	transacts int
 }
 
@@ -86,7 +87,7 @@ func (f *ownLabelFixture) run(t *testing.T) (*shippingDomain.Shipment, error) {
 	sender := &integrationsDomain.CarrierAddress{Company: "Shop BV", Street: "Kerkstraat", Number: "2", PostalCode: "1000 AA", City: "Amsterdam"}
 	uc := appshipping.NewCreateOwnDeliveryLabelUseCase(newMockGormDB(t, f.transacts), fakeOrderFinder{order: f.order}, f.methods, f.prefs, shipments, f.labels,
 		fakeAddressSource{sender: sender}, settings, f.renderer, f.outbox, f.activity)
-	return uc.Execute(context.Background(), "so-1", "user-1")
+	return uc.Execute(context.Background(), appshipping.CreateOwnDeliveryLabelInput{SalesOrderID: "so-1", UserID: "user-1", Recipient: f.recipient})
 }
 
 func TestCreateOwnDeliveryLabel_drawsAndStoresTheLabel(t *testing.T) {
@@ -208,4 +209,82 @@ func TestCreateOwnDeliveryLabel_errors(t *testing.T) {
 	_, err = f.run(t)
 	assert.ErrorIs(t, err, boom)
 	assert.Empty(t, f.created, "nothing stored without a label")
+}
+
+func confirmedRecipient() *appshipping.RecipientInput {
+	return &appshipping.RecipientInput{
+		Person: "J. Doe", Company: "Acme", Street: "Damrak", Number: "12", NumberSuffix: "A",
+		PostalCode: "1012 AB", City: "Amsterdam", CC: "NL", Phone: "+3161",
+	}
+}
+
+func TestCreateOwnDeliveryLabel_usesTheAddressStaffConfirmed(t *testing.T) {
+	f := newOwnLabelFixture()
+	f.recipient = confirmedRecipient()
+
+	got, err := f.run(t)
+
+	require.NoError(t, err)
+	l := f.renderer.got
+	assert.Equal(t, "J. Doe", l.RecipientName)
+	assert.Equal(t, "+3161", l.RecipientPhone)
+	assert.Equal(t, []string{"Acme", "Damrak 12 A", "1012 AB Amsterdam", "NL"}, l.RecipientLines)
+	assert.Equal(t, "09:00", l.SlotStart, "the appointment still comes from the order")
+
+	assert.Equal(t, "J. Doe", got.RecipientPerson)
+	assert.Equal(t, "Acme", got.RecipientCompany)
+	assert.Equal(t, "Damrak", got.RecipientStreet)
+	assert.Equal(t, "12", got.RecipientNumber)
+	assert.Equal(t, "A", got.RecipientNumberSuffix)
+	assert.Equal(t, "1012 AB", got.RecipientPostalCode)
+	assert.Equal(t, "Amsterdam", got.RecipientCity)
+	assert.Equal(t, "NL", got.RecipientCC)
+	assert.Equal(t, "jane@example.com", got.RecipientEmail, "the order's email when none was given")
+	assert.Equal(t, "Damrak 1", f.order.Shipping.Address1, "the order's own address is left as it is")
+}
+
+func TestCreateOwnDeliveryLabel_aConfirmedAddressWithoutPhoneKeepsTheOrdersPhone(t *testing.T) {
+	f := newOwnLabelFixture()
+	f.recipient = confirmedRecipient()
+	f.recipient.Phone, f.recipient.Email = "", "door@example.com"
+
+	got, err := f.run(t)
+
+	require.NoError(t, err)
+	assert.Equal(t, "+316", f.renderer.got.RecipientPhone)
+	assert.Equal(t, "door@example.com", got.RecipientEmail)
+}
+
+func TestCreateOwnDeliveryLabel_anIncompleteAddressMakesNoLabel(t *testing.T) {
+	for name, blank := range map[string]func(r *appshipping.RecipientInput){
+		"person": func(r *appshipping.RecipientInput) { r.Person = " " },
+		"street": func(r *appshipping.RecipientInput) { r.Street = "" },
+		"city":   func(r *appshipping.RecipientInput) { r.City = "" },
+		"cc":     func(r *appshipping.RecipientInput) { r.CC = "" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newOwnLabelFixture()
+			f.recipient = confirmedRecipient()
+			blank(f.recipient)
+			f.transacts = 0
+
+			_, err := f.run(t)
+
+			assert.ErrorIs(t, err, shippingDomain.ErrMissingRecipient)
+			assert.Empty(t, f.created)
+			assert.Zero(t, f.renderer.n)
+		})
+	}
+}
+
+func TestCreateOwnDeliveryLabel_theActiveLabelComesBackWhateverAddressIsGiven(t *testing.T) {
+	f := newOwnLabelFixture()
+	f.recipient = confirmedRecipient()
+	f.existing = []shippingDomain.Shipment{{ID: "sh-own", Carrier: shippingDomain.CarrierOwnDelivery, Barcode: "OWN29371"}}
+
+	got, err := f.run(t)
+
+	require.NoError(t, err)
+	assert.Equal(t, "sh-own", got.ID)
+	assert.Zero(t, f.renderer.n)
 }
