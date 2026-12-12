@@ -25,7 +25,8 @@
   "cancelOutcome": {
     "deleted": "Shipment deleted on MyParcel.",
     "notDeleted": "MyParcel could not delete this shipment ({{error}}). It has been cancelled in CommerceOS so a corrected shipment can be created, but the old shipment or label may still exist on MyParcel.",
-    "labelKept": "Cancelled. The carrier can’t delete a label once it’s announced, so the old label stays valid for 7 days. It costs nothing as long as it’s never scanned – don’t hand over the old label, use the new one."
+    "labelKept": "Cancelled. The carrier can’t delete a label once it’s announced, so the old label stays valid for 7 days. It costs nothing as long as it’s never scanned – don’t hand over the old label, use the new one.",
+    "voided": "Label cancelled."
   },
   "existing": {
     "cancelFailed": "Failed to cancel shipment",
@@ -35,7 +36,14 @@
     "message": "A shipping label was already created for this order (barcode {{barcode}}). Download and print it again?",
     "reprint": "Download & print again",
     "title": "Label already exists",
-    "wrongCarrier": "Wrong carrier? Delete & create new"
+    "wrongCarrier": "Wrong carrier? Delete & create new",
+    "own": {
+      "message": "An own delivery label was already made for this order (barcode {{barcode}}). Print it again?",
+      "reprint": "Print again",
+      "cancel": "Cancel this label and make a new one",
+      "cancelled": "Label cancelled",
+      "createNew": "Make a new label"
+    }
   },
   "myparcel": {
     "account": "MyParcel fulfilment account",

@@ -63,3 +63,28 @@ describe('ShipmentTrackingSection cancel outcome', () => {
     expect(onCancelled).toHaveBeenCalled()
   })
 })
+
+describe('ShipmentTrackingSection for an own delivery label', () => {
+  it('has no tracking: no refresh from a provider and no tracking line', async () => {
+    render(<ShipmentTrackingSection token="t" onCancelled={vi.fn()} shipment={shipment({ carrier: 9001, barcode: 'OWN29443' })} />)
+    expect(await screen.findByText(/OWN29443/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Refresh from provider' })).not.toBeInTheDocument()
+    expect(screen.queryByText('No tracking updates yet.')).not.toBeInTheDocument()
+    expect(shippingApi.listShipmentTrackingEvents).not.toHaveBeenCalled()
+  })
+
+  it('a cancelled own label says the label was cancelled, not MyParcel', async () => {
+    render(<ShipmentTrackingSection token="t" onCancelled={vi.fn()} shipment={shipment({
+      carrier: 9001, barcode: 'OWN29443', cancelled_at: '2026-12-12T00:00:00Z', cancel_note: 'Shipment deleted on MyParcel.', cancel_deleted_on_carrier: true,
+    })} />)
+    expect(await screen.findByText('Label cancelled.')).toBeInTheDocument()
+    expect(screen.queryByText(/MyParcel/)).not.toBeInTheDocument()
+  })
+
+  it('cancelling an own label asks to cancel the label', async () => {
+    const user = userEvent.setup()
+    render(<ShipmentTrackingSection token="t" onCancelled={vi.fn()} shipment={shipment({ carrier: 9001, barcode: 'OWN29443' })} />)
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(await screen.findByText('Cancel this label?')).toBeInTheDocument()
+  })
+})

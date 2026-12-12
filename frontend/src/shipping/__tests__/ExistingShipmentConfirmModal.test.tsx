@@ -97,3 +97,23 @@ describe('ExistingShipmentConfirmModal', () => {
     expect(screen.getByRole('button', { name: /Download & print again/ })).toBeInTheDocument()
   })
 })
+
+describe('ExistingShipmentConfirmModal for an own delivery label', () => {
+  it('offers to print it again or cancel it and make a new one, never naming MyParcel', async () => {
+    vi.mocked(shippingApi.cancelShipment).mockResolvedValue({ deleted_on_myparcel: true, message: 'Shipment deleted on MyParcel.' })
+    const onCreateNew = vi.fn()
+    const user = userEvent.setup()
+    render(<ExistingShipmentConfirmModal token="tok" shipment={shipment({ carrier: 9001, barcode: 'OWN29443' })} onReprint={vi.fn()} onCancel={vi.fn()} onCreateNew={onCreateNew} />)
+
+    expect(screen.getByText(/own delivery label was already made for this order \(barcode OWN29443\)/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Print again' })).toBeInTheDocument()
+    expect(screen.queryByText(/carrier/i)).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Cancel this label and make a new one' }))
+
+    expect(await screen.findByText('Label cancelled.')).toBeInTheDocument()
+    expect(screen.queryByText(/MyParcel/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Make a new label' }))
+    expect(onCreateNew).toHaveBeenCalled()
+  })
+})
