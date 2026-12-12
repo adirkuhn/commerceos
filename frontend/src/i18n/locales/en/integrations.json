@@ -342,5 +342,10 @@
   "shippingMoved": {
     "text": "Shipping provider and addresses are in Settings → Shipping.",
     "link": "Open shipping settings"
+  },
+  "openrouteservice": {
+    "hint": "Plans the shortest route for your own deliveries, within the booked times, and the km of each drive. Make a free key at openrouteservice.org; addresses are placed with the Dutch address register (PDOK). The key is checked before it is saved.",
+    "apiKey": "API key",
+    "cardHint": "Route planner for delivery days"
   }
 }

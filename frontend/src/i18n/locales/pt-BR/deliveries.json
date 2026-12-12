@@ -226,18 +226,13 @@
     "useKmHint": "Preenche os km das entregas que não têm. Km digitados e entregas pagas ficam como estão.",
     "kmDone": "{{filled}} receberam os km da rota, {{kept}} mantiveram os seus.",
     "failed": "Não foi possível planejar a rota.",
-    "connectHint": "Conecte um planejador de rotas abaixo para ter a ordem mais curta e os km de cada trecho."
+    "connectHint": "Conecte o OpenRouteService na página Integrações para ter a ordem mais curta e os km de cada trecho."
   },
   "planner": {
     "title": "Planejador de rotas",
-    "connected": "OpenRouteService está conectado.",
-    "notConnected": "Não conectado. Crie uma chave grátis em openrouteservice.org e cole aqui; os endereços são localizados pelo cadastro de endereços holandês (PDOK).",
+    "connected": "Conectado",
+    "notConnected": "Não conectado",
     "start": "As rotas começam e terminam em {{address}}.",
-    "key": "Chave de API do OpenRouteService",
-    "save": "Salvar chave",
-    "remove": "Remover chave",
-    "saved": "Chave salva.",
-    "removed": "Chave removida.",
-    "failed": "Não foi possível salvar a chave."
+    "manage": "Configurar na página Integrações"
   }
 }

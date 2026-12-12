@@ -20,16 +20,6 @@ describe('route api', () => {
     expect((call(m).init.headers as Record<string, string>).Authorization).toBe('Bearer tok')
   })
 
-  it('saves and removes the key, reading no body on 204', async () => {
-    const m = vi.fn().mockResolvedValue({ ok: true, status: 204, json: () => Promise.reject(new Error('no body')) })
-    vi.stubGlobal('fetch', m)
-    await api.setDeliveryRoutingKey('tok', 'k-1')
-    expect(call(m).init.method).toBe('PUT')
-    expect(JSON.parse(call(m).init.body as string)).toEqual({ api_key: 'k-1' })
-    await api.removeDeliveryRoutingKey('tok')
-    expect(m.mock.calls[1][1].method).toBe('DELETE')
-  })
-
   it('plans a route for a courier or the unassigned stops', async () => {
     const m = mockFetch({ stops: [], not_placed: [] })
     await api.planDeliveryRoute('tok', '2026-12-12', null)

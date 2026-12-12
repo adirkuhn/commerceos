@@ -226,18 +226,13 @@
     "useKmHint": "Vult de km in van bezorgingen zonder km. Ingetypte km en betaalde bezorgingen blijven.",
     "kmDone": "{{filled}} kregen de km van de route, {{kept}} hielden hun eigen.",
     "failed": "Kon de route niet plannen.",
-    "connectHint": "Koppel hieronder een routeplanner voor de kortste volgorde en de km per rit."
+    "connectHint": "Koppel OpenRouteService op de pagina Integraties voor de kortste volgorde en de km per rit."
   },
   "planner": {
     "title": "Routeplanner",
-    "connected": "OpenRouteService is gekoppeld.",
-    "notConnected": "Niet gekoppeld. Maak een gratis sleutel op openrouteservice.org en plak hem hier; adressen worden geplaatst met de Nederlandse adresregistratie (PDOK).",
+    "connected": "Gekoppeld",
+    "notConnected": "Niet gekoppeld",
     "start": "Routes beginnen en eindigen bij {{address}}.",
-    "key": "OpenRouteService API-sleutel",
-    "save": "Sleutel opslaan",
-    "remove": "Sleutel verwijderen",
-    "saved": "Sleutel opgeslagen.",
-    "removed": "Sleutel verwijderd.",
-    "failed": "Kon de sleutel niet opslaan."
+    "manage": "Instellen op de pagina Integraties"
   }
 }

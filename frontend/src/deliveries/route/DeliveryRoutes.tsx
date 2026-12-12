@@ -1,10 +1,13 @@
 import { CourierRouteSection } from './CourierRouteSection'
-import { RoutePlannerPanel } from './RoutePlannerPanel'
+import { RoutePlannerStatus } from './RoutePlannerStatus'
 import type { CourierGroup } from './courierGroups'
 import type { RoutingState } from './useRouting'
 
-// The day's route per courier, then the route planner's connection.
-export function DeliveryRoutes({ token, date, groups, routing }: { token: string; date: string; groups: CourierGroup[]; routing: RoutingState }) {
+// The day's route per courier, then whether the route planner is connected.
+// canManage: the user may connect it (owner or admin).
+export function DeliveryRoutes({ token, date, groups, routing, canManage }: {
+  token: string; date: string; groups: CourierGroup[]; routing: RoutingState; canManage: boolean
+}) {
   const start = routing.routing?.start ?? null
   const connected = routing.routing?.connected ?? false
   return (
@@ -15,7 +18,7 @@ export function DeliveryRoutes({ token, date, groups, routing }: { token: string
           token={token} date={date} group={g} start={start} connected={connected}
         />
       ))}
-      <RoutePlannerPanel token={token} state={routing} />
+      <RoutePlannerStatus state={routing} canManage={canManage} />
     </div>
   )
 }

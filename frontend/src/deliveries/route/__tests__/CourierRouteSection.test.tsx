@@ -39,7 +39,7 @@ describe('CourierRouteSection', () => {
     expect(q.get('origin')).toBe('Shop 1, 1000 AA Amsterdam, NL')
     expect(q.get('destination')).toBe('Straat b, 1000AA Stad, NL')
     expect(q.get('waypoints')).toBe('Straat c, 1011AA Stad, BE|Straat a, 3500BB Stad, NL')
-    expect(screen.getByText(/Connect a route planner/)).toBeTruthy()
+    expect(screen.getByText(/Connect OpenRouteService on the Integrations page/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: /plan best route/i })).toBeNull()
   })
 

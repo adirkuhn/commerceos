@@ -226,18 +226,13 @@
     "useKmHint": "Fills in the km of deliveries that have none. Km typed in and paid deliveries stay.",
     "kmDone": "{{filled}} got the route's km, {{kept}} kept their own.",
     "failed": "Couldn't plan the route.",
-    "connectHint": "Connect a route planner below to get the shortest order and the km of each drive."
+    "connectHint": "Connect OpenRouteService on the Integrations page to get the shortest order and the km of each drive."
   },
   "planner": {
     "title": "Route planner",
-    "connected": "OpenRouteService is connected.",
-    "notConnected": "Not connected. Make a free key at openrouteservice.org and paste it here; addresses are placed with the Dutch address register (PDOK).",
+    "connected": "Connected",
+    "notConnected": "Not connected",
     "start": "Routes start and end at {{address}}.",
-    "key": "OpenRouteService API key",
-    "save": "Save key",
-    "remove": "Remove key",
-    "saved": "Key saved.",
-    "removed": "Key removed.",
-    "failed": "Couldn't save the key."
+    "manage": "Set up on the Integrations page"
   }
 }

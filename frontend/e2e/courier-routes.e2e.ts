@@ -1,11 +1,12 @@
 import { test, expect, api, keepModules, API_BASE_URL } from './fixtures'
 
 // Couriers on the packing Frozen tab and the delivery day against the real
-// backend (migrations 908-909): a frozen order shows "No courier", "Assign
+// backend (migration 909): a frozen order shows "No courier", "Assign
 // all" on its appointment group ticks it, the courier bar gives it to a
 // courier and the row names them; the delivery day filters on a courier in
-// the URL and shows the route planner; without a planner key a route can't
-// be planned (DELIVERY_ROUTING_NOT_CONNECTED).
+// the URL and says whether the route planner is connected, linking to its
+// connect form on the Integrations page; without a planner connected a
+// route can't be planned (DELIVERY_ROUTING_NOT_CONNECTED).
 interface Warehouse { id: string }
 interface Id { id: string }
 interface SalesOrderDetail { sales_order: { id: string } }
@@ -69,7 +70,15 @@ test('a frozen order is given to a courier from the packing queue', async ({ pag
     await expect(page).toHaveURL(new RegExp(`courier=${courier.id}`))
     await page.reload()
     await expect(page.getByLabel('Courier')).toHaveValue(courier.id)
-    await expect(page.getByRole('heading', { name: 'Route planner' })).toBeVisible()
+    const planner = page.getByTestId('route-planner-status')
+    await expect(planner).toContainText(routing.connected ? 'Connected' : 'Not connected')
+    // Connecting happens on the Integrations page.
+    await planner.getByRole('link', { name: 'Set up on the Integrations page' }).click()
+    await expect(page).toHaveURL(/\/integrations/)
+    await page.getByRole('button', { name: 'Browse integrations' }).click()
+    await page.getByRole('button', { name: 'OpenRouteService' }).click()
+    await expect(page.getByLabel('API key')).toBeVisible()
+    await page.screenshot({ path: 'e2e-screenshots/integrations-openrouteservice.png', fullPage: true })
     await page.screenshot({ path: 'e2e-screenshots/deliveries-route-planner.png', fullPage: true })
 
     // Without a planner key a route can't be planned.

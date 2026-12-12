@@ -342,5 +342,10 @@
   "shippingMoved": {
     "text": "Verzendprovider en adressen staan in Instellingen → Verzending.",
     "link": "Verzendinstellingen openen"
+  },
+  "openrouteservice": {
+    "hint": "Plant de kortste route voor je eigen bezorgingen, binnen de geboekte tijden, en de km per rit. Maak een gratis sleutel op openrouteservice.org; adressen worden geplaatst met de Nederlandse adresregistratie (PDOK). De sleutel wordt gecontroleerd voordat hij wordt opgeslagen.",
+    "apiKey": "API-sleutel",
+    "cardHint": "Routeplanner voor bezorgdagen"
   }
 }

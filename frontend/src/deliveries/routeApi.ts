@@ -12,7 +12,6 @@ async function request<T>(path: string, token: string, options: RequestInit = {}
     ...options,
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...options.headers },
   })
-  if (res.status === 204) return undefined as T
   const body: Envelope<T> = await res.json()
   if (!res.ok || body.error) {
     throw CodedApiError.fromEnvelope(body.error, res.status)
@@ -24,8 +23,6 @@ const json = (method: string, body: unknown): RequestInit => ({ method, body: JS
 const id = encodeURIComponent
 
 export const getDeliveryRouting = (token: string) => request<DeliveryRouting>('/routing', token)
-export const setDeliveryRoutingKey = (token: string, apiKey: string) => request<void>('/routing/key', token, json('PUT', { api_key: apiKey }))
-export const removeDeliveryRoutingKey = (token: string) => request<void>('/routing/key', token, { method: 'DELETE' })
 
 // Plans the courier's route on date ("YYYY-MM-DD"); courierId null: the
 // stops no courier has.

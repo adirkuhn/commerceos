@@ -2,7 +2,7 @@
 import { renderHook, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('../../api', () => ({ testConnection: vi.fn() }))
+vi.mock('../../api', () => ({ testConnection: vi.fn(), testOpenRouteService: vi.fn() }))
 
 import * as api from '../../api'
 import { useTestConnection } from '../useTestConnection'
@@ -35,5 +35,16 @@ describe('useTestConnection', () => {
     await act(() => result.current.test('c1'))
     expect(api.testConnection).not.toHaveBeenCalled()
     expect(onTested).not.toHaveBeenCalled()
+  })
+})
+
+describe('useTestConnection per provider', () => {
+  it('tests an OpenRouteService connection with its own check', async () => {
+    const spy = vi.mocked(api.testOpenRouteService).mockResolvedValue(undefined as never)
+    const { result } = renderHook(() => useTestConnection('tok', vi.fn()))
+    await act(() => result.current.test('c2', 'openrouteservice'))
+    expect(spy).toHaveBeenCalledWith('tok', 'c2')
+    expect(api.testConnection).not.toHaveBeenCalled()
+    expect(result.current.testResult?.ok).toBe(true)
   })
 })

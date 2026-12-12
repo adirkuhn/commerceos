@@ -15,6 +15,7 @@ import { courierGroups } from '../deliveries/route/courierGroups'
 import { CourierFilter } from '../deliveries/route/CourierFilter'
 import { DeliveryRoutes } from '../deliveries/route/DeliveryRoutes'
 import { useRouting } from '../deliveries/route/useRouting'
+import { isTenantAdmin } from '../auth/roles'
 
 const BUTTON = 'flex items-center gap-1.5 h-8 px-3 rounded-md border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover hover:text-ink transition-colors'
 
@@ -23,7 +24,7 @@ const BUTTON = 'flex items-center gap-1.5 h-8 px-3 rounded-md border border-line
 // courier's route, the packing list (each item's total, cold first) and
 // the driver's list of stops in time order. Prints as is.
 export default function Deliveries() {
-  const { token } = useAuth()
+  const { token, user } = useAuth()
   const { t, i18n } = useTranslation('deliveries')
   const { today } = useDateFormat()
   const [dateParam, setDateParam] = useQueryString('date', { history: 'push' })
@@ -66,7 +67,7 @@ export default function Deliveries() {
         {error && <p role="alert" className="text-xs text-danger">{error}</p>}
         {!loading && !error && stops.length === 0 && <p className="text-xs text-ink-4">{t('day.empty')}</p>}
 
-        {groups.length > 0 && <DeliveryRoutes token={token ?? ''} date={date} groups={groups} routing={routing} />}
+        {groups.length > 0 && <DeliveryRoutes token={token ?? ''} date={date} groups={groups} routing={routing} canManage={isTenantAdmin(user?.role)} />}
 
         {totals.length > 0 && (
           <section className="rounded-lg border border-line bg-raised p-4 text-xs break-inside-avoid">
