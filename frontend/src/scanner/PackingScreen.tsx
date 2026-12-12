@@ -86,7 +86,7 @@ export function PackingScreen({ token, sessionId, order, onExit, onAuthError }: 
     })
   }
 
-  const labelButton = <PackingLabelButton label={label} />
+  const labelButton = <PackingLabelButton token={token} orderId={order.id} label={label} />
   const labelModals = <PackingLabelModals token={token} order={order} label={label} />
 
   if (completion.confirmingFinish && detail) {

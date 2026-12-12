@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Package } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -23,6 +24,8 @@ import { usePackingFinish } from '../packing/usePackingFinish'
 import { useShippingLabel } from '../packing/useShippingLabel'
 import { packProgress } from '../packing/packProgress'
 import { ShippingLabelButton } from '../packing/ShippingLabelButton'
+import { DeleteLabelButton, DeleteLabelOutcome } from '../packing/DeleteLabelButton'
+import { useActiveLabel, useDeleteLabel } from '../shipping/useDeleteLabel'
 import { ShippingLabelFlow } from '../packing/ShippingLabelFlow'
 import { PackingDoneView } from '../packing/PackingDoneView'
 import { PackingReviewView } from '../packing/PackingReviewView'
@@ -87,12 +90,22 @@ export default function Packing() {
     beforeCreate: async () => (session && !finish.completeResult && session.session.status !== 'completed') ? pack.claim() : true,
   })
 
+  // The order's active label (made now or before): Print label prints it,
+  // Delete label cancels it so Create label makes a new one.
+  const [labelVersion, setLabelVersion] = useState(0)
+  const activeLabel = useActiveLabel(token ?? '', activeOrder?.id ?? null, `${label.createdShipmentId}|${labelVersion}`)
+  const deleteLabel = useDeleteLabel({ token: token ?? '', onDeleted: () => { label.clear(); setLabelVersion(v => v + 1) } })
+
   function labelButton(className: string) {
     return (
-      <ShippingLabelButton
-        createdShipmentId={label.createdShipmentId} autoPrintEnabled={label.autoPrintEnabled} canCreate={label.canCreateLabel}
-        onOpen={label.openLabel} onCreate={label.createLabel} className={className}
-      />
+      <>
+        <ShippingLabelButton
+          createdShipmentId={label.createdShipmentId ?? activeLabel?.id ?? null} autoPrintEnabled={label.autoPrintEnabled && !!label.createdShipmentId} canCreate={label.canCreateLabel}
+          onOpen={label.openLabel} onCreate={() => { deleteLabel.reset(); void label.createLabel() }} className={className}
+        />
+        {activeLabel && <DeleteLabelButton onClick={() => void deleteLabel.deleteLabel(activeLabel)} busy={deleteLabel.deleting} className={`${className} !text-danger`} />}
+        <DeleteLabelOutcome outcome={deleteLabel.outcome} error={deleteLabel.error} />
+      </>
     )
   }
 
@@ -141,6 +154,7 @@ export default function Packing() {
         )}
 
         <ShippingLabelFlow token={token} activeOrder={activeOrder} label={label} />
+        {deleteLabel.confirmDialog}
 
         {activeOrder && session && confirmingFinish && !completeResult && (
           <PackingReviewView
