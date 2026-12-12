@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { CancelShipmentResult } from './api'
+import { shipmentCarrierCapabilities } from './carrierLabel'
 
 export interface CancelOutcome {
   deleted: boolean
@@ -12,8 +13,10 @@ export interface CancelOutcome {
 
 // cancelOutcomeText is a shipment cancellation's outcome in the reader's
 // language. Without an outcome (shipments cancelled before outcomes were
-// stored) it shows the stored English note.
-export function cancelOutcomeText(t: TFunction<'shipping'>, outcome: CancelOutcome | null, fallback: string): string {
+// stored) it shows the stored English note. A label no outside carrier
+// holds (own delivery, carrier) is simply cancelled.
+export function cancelOutcomeText(t: TFunction<'shipping'>, outcome: CancelOutcome | null, fallback: string, carrier?: number): string {
+  if (carrier !== undefined && !shipmentCarrierCapabilities(carrier).outside) return t('cancelOutcome.voided')
   if (!outcome) return fallback
   if (outcome.deleted) return t('cancelOutcome.deleted')
   if (outcome.labelKept) return t('cancelOutcome.labelKept')

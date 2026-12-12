@@ -20,7 +20,7 @@ import type { SalesOrderStatus } from './types'
 import { PickingListPrintView } from '../pages/print/PickingListPrintView'
 import * as shippingApi from '../shipping/api'
 import { LabelAddressStep } from '../shipping/LabelAddressStep'
-import { hasActiveOwnLabel, printOwnDeliveryLabel } from '../shipping/printOwnDeliveryLabel'
+import { printOwnDeliveryLabel } from '../shipping/printOwnDeliveryLabel'
 import { LabelPreviewModal } from '../shipping/LabelPreviewModal'
 import { ExistingShipmentConfirmModal } from '../shipping/ExistingShipmentConfirmModal'
 import { loadShipmentLabelIntoTab, openShipmentLabel } from '../shipping/openLabel'
@@ -128,11 +128,6 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
   // See Picking.tsx's identical handleCreateLabelClick doc.
   async function handleCreateLabelClick() {
     if (!token || !detail || !shipping.canCreateLabel) return
-    if (ownDelivery) {
-      if (await hasActiveOwnLabel(token, detail.sales_order.id)) return handlePrintOwnLabel()
-      setLabelStep('address')
-      return
-    }
     const shipments = await shippingApi.listShipmentsForOrder(token, detail.sales_order.id)
     // A cancelled shipment (wrong carrier, "Delete & create new") no longer
     // blocks creating a fresh one -- same rule CreateShipmentUseCase's own

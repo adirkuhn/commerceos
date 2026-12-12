@@ -11,3 +11,17 @@ export function shipmentCarrierLabel(carrier: number): string | null {
   if (carrier === OWN_DELIVERY_CARRIER) return i18next.t('shipping:ownDeliveryCarrier')
   return CARRIERS.find(c => c.id === carrier)?.label ?? null
 }
+
+// What a shipment's carrier does beyond printing its label. An outside
+// carrier (MyParcel, PostNL) holds the shipment: it is tracked there and a
+// cancel deletes it there. The shop's own delivery has neither -- its label
+// is only stored here, and cancelling it just voids it.
+export interface ShipmentCarrierCapabilities {
+  outside: boolean
+  tracking: boolean
+}
+
+export function shipmentCarrierCapabilities(carrier: number): ShipmentCarrierCapabilities {
+  const outside = carrier !== OWN_DELIVERY_CARRIER
+  return { outside, tracking: outside }
+}

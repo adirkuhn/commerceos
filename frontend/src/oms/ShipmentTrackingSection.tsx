@@ -5,7 +5,7 @@ import { myParcelStatusText } from '../shipping/myParcelStatusText'
 import { cancelOutcomeText, outcomeOfCancelResult, outcomeOfShipment } from '../shipping/cancelOutcomeText'
 import * as shippingApi from '../shipping/api'
 import type { Shipment, ShipmentTrackingEvent } from '../shipping/types'
-import { shipmentCarrierLabel } from '../shipping/carrierLabel'
+import { shipmentCarrierCapabilities, shipmentCarrierLabel } from '../shipping/carrierLabel'
 import { useConfirm } from '../components/common/useConfirm'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { apiErrorText } from '../api/apiErrorText'
@@ -14,26 +14,30 @@ import { apiErrorText } from '../api/apiErrorText'
 // (newest first) and a "Refresh from provider" button -- fetches the
 // shipment's current status right now instead of waiting for the next
 // webhook/reconciliation tick, and saves it as a new timeline entry (see
-// RefreshShipmentTrackingUseCase).
+// RefreshShipmentTrackingUseCase). A shipment no outside carrier tracks
+// (the shop's own label) shows neither: only its barcode and cancelling.
 export function ShipmentTrackingSection({ token, shipment, onCancelled }: { token: string; shipment: Shipment; onCancelled: () => void }) {
   const { formatDateTime } = useDateFormat()
   const { t } = useTranslation(['orders', 'common'])
   const { t: tShipping } = useTranslation('shipping')
   const { confirm, confirmDialog } = useConfirm()
   const [events, setEvents] = useState<ShipmentTrackingEvent[]>([])
-  const [loading, setLoading] = useState(true)
+  const { tracking } = shipmentCarrierCapabilities(shipment.carrier)
+  const cancelWords = tracking ? 'tracking' : 'tracking.own'
+  const [loading, setLoading] = useState(tracking)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
   const [cancelling, setCancelling] = useState(false)
   const [cancelMessage, setCancelMessage] = useState('')
 
   const load = useCallback(() => {
+    if (!tracking) return
     setLoading(true)
     shippingApi.listShipmentTrackingEvents(token, shipment.id)
       .then(setEvents)
       .catch(err => setError(apiErrorText(err) ?? t('tracking.failedLoad')))
       .finally(() => setLoading(false))
-  }, [token, shipment.id])
+  }, [token, shipment.id, tracking])
   useEffect(() => { load() }, [load])
 
   async function handleRefresh() {
@@ -55,12 +59,12 @@ export function ShipmentTrackingSection({ token, shipment, onCancelled }: { toke
   // shipment list so this card picks up cancelled_at/cancel_note and
   // "Create label" up top stops treating this as the active shipment.
   async function handleCancel() {
-    if (!(await confirm({ title: t('tracking.cancelTitle'), message: t('tracking.cancelMessage'), confirmLabel: t('tracking.cancelConfirm'), destructive: true }))) return
+    if (!(await confirm({ title: t(`${cancelWords}.cancelTitle`), message: t('tracking.cancelMessage'), confirmLabel: t(`${cancelWords}.cancelConfirm`), destructive: true }))) return
     setCancelling(true)
     setError('')
     try {
       const result = await shippingApi.cancelShipment(token, shipment.id)
-      setCancelMessage(cancelOutcomeText(tShipping, outcomeOfCancelResult(result), result.message))
+      setCancelMessage(cancelOutcomeText(tShipping, outcomeOfCancelResult(result), result.message, shipment.carrier))
       onCancelled()
     } catch (err) {
       setError(apiErrorText(err) ?? t('tracking.failedCancel'))
@@ -69,7 +73,7 @@ export function ShipmentTrackingSection({ token, shipment, onCancelled }: { toke
     }
   }
 
-  const cancelText = shipment.cancelled_at ? cancelOutcomeText(tShipping, outcomeOfShipment(shipment), shipment.cancel_note ?? '') || cancelMessage : cancelMessage
+  const cancelText = shipment.cancelled_at ? cancelOutcomeText(tShipping, outcomeOfShipment(shipment), shipment.cancel_note ?? '', shipment.carrier) || cancelMessage : cancelMessage
 
   const carrierLabel = shipmentCarrierLabel(shipment.carrier) ?? t('tracking.carrier', { id: shipment.carrier })
 
@@ -97,16 +101,18 @@ export function ShipmentTrackingSection({ token, shipment, onCancelled }: { toke
           )}
         </div>
         <div className="flex items-center gap-2">
-          <button
-            type="button" onClick={handleRefresh} disabled={refreshing}
-            className="px-2 py-1 rounded bg-fill text-ink-3 hover:text-ink-2 disabled:opacity-50 transition-colors"
-          >
-            {refreshing ? t('tracking.fetching') : t('tracking.refresh')}
-          </button>
+          {tracking && (
+            <button
+              type="button" onClick={handleRefresh} disabled={refreshing}
+              className="px-2 py-1 rounded bg-fill text-ink-3 hover:text-ink-2 disabled:opacity-50 transition-colors"
+            >
+              {refreshing ? t('tracking.fetching') : t('tracking.refresh')}
+            </button>
+          )}
           {!shipment.cancelled_at && (
             <button
               type="button" onClick={handleCancel} disabled={cancelling}
-              title={t('tracking.cancelHint')}
+              title={t(`${cancelWords}.cancelHint`)}
               aria-label={t('common:actions.delete')}
               className="w-7 h-7 flex items-center justify-center rounded bg-fill hover:bg-hover disabled:opacity-50 transition-colors"
             >
@@ -123,7 +129,7 @@ export function ShipmentTrackingSection({ token, shipment, onCancelled }: { toke
       {cancelText && <p className="text-warning">{cancelText}</p>}
       {error && <p className="text-danger">{error}</p>}
 
-      {loading ? (
+      {!tracking ? null : loading ? (
         <p className="text-ink-4">{t('tracking.loading')}</p>
       ) : events.length === 0 ? (
         <p className="text-ink-4">{t('tracking.empty')}</p>

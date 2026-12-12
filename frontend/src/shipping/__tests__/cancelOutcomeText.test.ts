@@ -53,3 +53,12 @@ describe('outcomeOfCancelResult', () => {
     expect(outcomeOfCancelResult({ deleted_on_myparcel: false, label_kept: true, message: 'm' })).toEqual({ deleted: false, carrierError: '', labelKept: true })
   })
 })
+
+describe('cancelOutcomeText for an own delivery label', () => {
+  it('says the label was cancelled, without naming MyParcel', () => {
+    const deleted = { deleted: true, carrierError: '', labelKept: false }
+    expect(cancelOutcomeText(t('en'), deleted, 'Shipment deleted on MyParcel.', 9001)).toBe('Label cancelled.')
+    expect(cancelOutcomeText(t('nl'), deleted, 'x', 9001)).toBe('Label geannuleerd.')
+    expect(cancelOutcomeText(t('pt-BR'), null, 'Shipment deleted on MyParcel.', 9001)).toBe('Etiqueta cancelada.')
+  })
+})

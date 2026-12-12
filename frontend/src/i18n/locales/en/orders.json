@@ -279,7 +279,12 @@
     "failedLoad": "Failed to load tracking",
     "fetching": "Fetching…",
     "loading": "Loading tracking…",
-    "refresh": "Refresh from provider"
+    "refresh": "Refresh from provider",
+    "own": {
+      "cancelConfirm": "Cancel label",
+      "cancelHint": "Cancel this label so a new one can be made",
+      "cancelTitle": "Cancel this label?"
+    }
   },
   "newCustomer": {
     "title": "New customer",

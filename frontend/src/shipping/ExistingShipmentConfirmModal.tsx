@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cancelOutcomeText, outcomeOfCancelResult } from './cancelOutcomeText'
+import { shipmentCarrierCapabilities } from './carrierLabel'
 import type { CancelShipmentResult } from './api'
 import type { Shipment } from './types'
 import * as shippingApi from './api'
@@ -32,6 +33,11 @@ export function ExistingShipmentConfirmModal({ token, shipment, onReprint, onCre
   const [cancelResult, setCancelResult] = useState<CancelShipmentResult | null>(null)
   const [cancelError, setCancelError] = useState('')
   const { t } = useTranslation(['shipping', 'common'])
+  // The shop's own label lives nowhere else: it is printed again, or
+  // cancelled and made anew -- no carrier to have picked wrong.
+  const words = shipmentCarrierCapabilities(shipment.carrier).outside
+    ? { message: 'existing.message', reprint: 'existing.reprint', cancel: 'existing.wrongCarrier', cancelled: 'existing.cancelled', createNew: 'existing.createNew' } as const
+    : { message: 'existing.own.message', reprint: 'existing.own.reprint', cancel: 'existing.own.cancel', cancelled: 'existing.own.cancelled', createNew: 'existing.own.createNew' } as const
 
   async function handleWrongCarrier() {
     setCancelling(true)
@@ -54,7 +60,7 @@ export function ExistingShipmentConfirmModal({ token, shipment, onReprint, onCre
           <>
             <h3 className="text-sm font-semibold text-ink mb-2">{t('existing.title')}</h3>
             <p className="text-xs text-ink-3 mb-4">
-              {t('existing.message', { barcode: shipment.barcode || '—' })}
+              {t(words.message, { barcode: shipment.barcode || '—' })}
             </p>
             <div className="flex items-center gap-2">
               <button
@@ -67,21 +73,21 @@ export function ExistingShipmentConfirmModal({ token, shipment, onReprint, onCre
                 type="button" onClick={onReprint}
                 className="flex-1 px-4 py-2 rounded-lg bg-accent-solid text-white text-xs font-medium hover:bg-accent-solid-hover transition-colors"
               >
-                {t('existing.reprint')}
+                {t(words.reprint)}
               </button>
             </div>
             <button
               type="button" onClick={handleWrongCarrier} disabled={cancelling}
               className="mt-3 w-full text-2xs text-danger hover:underline disabled:opacity-50 disabled:no-underline"
             >
-              {cancelling ? t('existing.cancelling') : t('existing.wrongCarrier')}
+              {cancelling ? t('existing.cancelling') : t(words.cancel)}
             </button>
             {cancelError && <p className="text-2xs text-danger mt-2">{cancelError}</p>}
           </>
         ) : (
           <>
-            <h3 className="text-sm font-semibold text-ink mb-2">{t('existing.cancelled')}</h3>
-            <p className="text-xs text-ink-3 mb-4">{cancelOutcomeText(t, outcomeOfCancelResult(cancelResult), cancelResult.message)}</p>
+            <h3 className="text-sm font-semibold text-ink mb-2">{t(words.cancelled)}</h3>
+            <p className="text-xs text-ink-3 mb-4">{cancelOutcomeText(t, outcomeOfCancelResult(cancelResult), cancelResult.message, shipment.carrier)}</p>
             <div className="flex items-center gap-2">
               <button
                 type="button" onClick={onCancel}
@@ -93,7 +99,7 @@ export function ExistingShipmentConfirmModal({ token, shipment, onReprint, onCre
                 type="button" onClick={onCreateNew}
                 className="flex-1 px-4 py-2 rounded-lg bg-accent-solid text-white text-xs font-medium hover:bg-accent-solid-hover transition-colors"
               >
-                {t('existing.createNew')}
+                {t(words.createNew)}
               </button>
             </div>
           </>

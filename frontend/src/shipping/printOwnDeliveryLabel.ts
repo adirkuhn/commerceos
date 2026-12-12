@@ -1,7 +1,6 @@
 import i18next from 'i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import * as shippingApi from './api'
-import { OWN_DELIVERY_CARRIER } from './carrierLabel'
 import { loadShipmentLabelIntoTab } from './openLabel'
 import type { OwnLabelRequest } from './types'
 import type { LabelSize } from './useLabelConnection'
@@ -10,13 +9,6 @@ interface OwnLabelCallbacks {
   onCreated: (shipmentId: string) => void
   onOpened: (tab: Window | null) => void
   onError: (message: string) => void
-}
-
-// Tells whether the order already has an active own label: that one is
-// printed again rather than asking for the address anew.
-export async function hasActiveOwnLabel(token: string, orderId: string): Promise<boolean> {
-  const shipments = await shippingApi.listShipmentsForOrder(token, orderId)
-  return shipments.some(s => s.carrier === OWN_DELIVERY_CARRIER && !s.cancelled_at)
 }
 
 // Makes the shop's own label for an order and opens it in a new tab. The

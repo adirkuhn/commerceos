@@ -279,7 +279,12 @@
     "failedLoad": "Track & trace laden mislukt",
     "fetching": "Ophalen…",
     "loading": "Track & trace laden…",
-    "refresh": "Vernieuwen bij vervoerder"
+    "refresh": "Vernieuwen bij vervoerder",
+    "own": {
+      "cancelConfirm": "Label annuleren",
+      "cancelHint": "Annuleer dit label zodat er een nieuw gemaakt kan worden",
+      "cancelTitle": "Dit label annuleren?"
+    }
   },
   "newCustomer": {
     "title": "Nieuwe klant",

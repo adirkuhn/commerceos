@@ -282,7 +282,12 @@
     "failedLoad": "Não foi possível carregar o rastreamento",
     "fetching": "Consultando…",
     "loading": "Carregando rastreamento…",
-    "refresh": "Atualizar pela transportadora"
+    "refresh": "Atualizar pela transportadora",
+    "own": {
+      "cancelConfirm": "Cancelar etiqueta",
+      "cancelHint": "Cancele esta etiqueta para poder fazer uma nova",
+      "cancelTitle": "Cancelar esta etiqueta?"
+    }
   },
   "newCustomer": {
     "title": "Novo cliente",
