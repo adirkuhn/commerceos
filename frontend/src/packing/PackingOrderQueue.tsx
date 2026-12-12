@@ -127,7 +127,7 @@ export function PackingOrderQueue({
         <AppointmentGroups view={queueView.view} entries={visible} inList headingAction={couriers && ((group, when) => (
           <button type="button" onClick={() => tickAll(group.map(e => e.sales_order.id))}
             title={t('deliveries:couriers.assign.assignAllLabel', { when })}
-            className="px-1.5 py-0.5 rounded-sm border border-line text-2xs font-semibold text-ink-2 hover:bg-hover hover:text-ink">
+            className="shrink-0 whitespace-nowrap px-1.5 py-0.5 rounded-sm border border-line text-2xs font-semibold text-ink-2 hover:bg-hover hover:text-ink">
             {t('deliveries:couriers.assign.assignAll')}
           </button>
         ))}>{({ sales_order: o, lock }) => {

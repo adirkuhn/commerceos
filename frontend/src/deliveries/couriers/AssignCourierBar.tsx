@@ -63,11 +63,12 @@ export function AssignCourierBar({ token, orderIds, couriers, onDone, layout = '
     <span className={layout === 'stacked' ? 'flex flex-wrap items-center gap-1.5' : 'flex items-center gap-2'}>
       <Bike size={13} aria-hidden className="text-ink-3" />
       <select aria-label={t('couriers.assign.label')} value={courierId} onChange={e => setCourierId(e.target.value)} disabled={busy}
-        className={layout === 'stacked' ? `${CONTROL} flex-1 min-w-0` : CONTROL}>
+        className={layout === 'stacked' ? `${CONTROL} flex-1 min-w-40` : CONTROL}>
         <option value="">{t('couriers.assign.choose')}</option>
         {active.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
       </select>
-      <input type="date" aria-label={t('couriers.assign.day')} title={t('couriers.assign.dayHint')} value={day} onChange={e => setDay(e.target.value)} disabled={busy} className={CONTROL} />
+      <input type="date" aria-label={t('couriers.assign.day')} title={t('couriers.assign.dayHint')} value={day} onChange={e => setDay(e.target.value)} disabled={busy}
+        className={layout === 'stacked' ? `${CONTROL} flex-1 min-w-32` : CONTROL} />
       <button type="button" onClick={assign} disabled={busy || !courierId}
         className="px-2.5 py-1 rounded-md text-xs font-medium text-ink-2 hover:bg-hover disabled:opacity-50">{t('couriers.assign.assign')}</button>
       <button type="button" onClick={unassign} disabled={busy}
