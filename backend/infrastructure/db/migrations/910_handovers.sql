@@ -3,10 +3,13 @@
 -- Packed orders handed over to whoever takes them out of the warehouse
 -- (domain/shipping.Handover): a courier of the shop (courier_id) or a
 -- carrier's driver (carrier, a built-in carrier key), never both.
+-- courier_id has no foreign key on purpose: a handover is history, and a
+-- courier with no assignments left may still be deleted
+-- (application/deliveries CouriersUseCase.Delete).
 CREATE TABLE handovers (
     id         UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id  UUID        NOT NULL,
-    courier_id UUID        REFERENCES couriers(id) ON DELETE RESTRICT,
+    courier_id UUID,
     carrier    TEXT,
     created_by TEXT        NOT NULL DEFAULT '',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
