@@ -194,7 +194,7 @@
   },
   "ownLabel": {
     "title": "Own delivery label",
-    "text": "Prints your own A6 label with the address above. Nothing is sent to MyParcel or another carrier."
+    "text": "Prints your own A6 label with this address. Nothing is sent to MyParcel or another carrier."
   },
   "defaultProvider": {
     "title": "Default shipping provider",

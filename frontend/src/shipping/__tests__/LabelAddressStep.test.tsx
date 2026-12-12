@@ -35,17 +35,19 @@ describe('LabelAddressStep', () => {
     expect(screen.getByRole('option', { name: 'Own delivery' })).toBeInTheDocument()
   })
 
-  it('own delivery shows the order address and prints, with no carrier fields', async () => {
+  it('own delivery asks to confirm the address, with no carrier fields, and prints it', async () => {
     const { onPrintOwn } = renderStep({ viaOwnDelivery: true, connection: null })
 
-    expect(screen.getByText('Damrak 1')).toBeInTheDocument()
     expect(screen.getByText(/Nothing is sent to MyParcel or another carrier/)).toBeInTheDocument()
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Carrier')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Package type')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Email')).not.toBeRequired()
 
+    await userEvent.clear(screen.getByLabelText('Number'))
+    await userEvent.type(screen.getByLabelText('Number'), '12')
     await userEvent.click(screen.getByRole('button', { name: 'Print label' }))
-    expect(onPrintOwn).toHaveBeenCalledOnce()
+    expect(onPrintOwn).toHaveBeenCalledWith(expect.objectContaining({ person: 'Jane Doe', street: 'Damrak', number: '12', postal_code: '1012 AB', city: 'Amsterdam', cc: 'NL' }))
   })
 
   it('insurance follows the carrier picked and can be switched for this label', async () => {

@@ -178,9 +178,29 @@ describe('usePackingLabel creating', () => {
     await act(() => result.current.createLabel())
 
     expect(api.touchPackingSession).toHaveBeenCalledWith('t', 'pack-1')
-    expect(shippingApi.createOwnDeliveryLabel).toHaveBeenCalledWith('t', 'so-2')
+    expect(result.current.labelStep).toBe('address')
+    expect(shippingApi.createOwnDeliveryLabel).not.toHaveBeenCalled()
+
+    await act(() => result.current.printOwnLabel(recipient))
+
+    expect(shippingApi.createOwnDeliveryLabel).toHaveBeenCalledWith('t', 'so-2', recipient)
     expect(shippingApi.createShipment).not.toHaveBeenCalled()
     expect(result.current.createdShipmentId).toBe('own-sh')
+    expect(result.current.labelStep).toBeNull()
+  })
+
+  it('an own label already made is printed again, without asking for the address', async () => {
+    const frozen = { id: 'so-2', shipping_method: 'cb_frozen_delivery' } as SalesOrder
+    vi.spyOn(window, 'open').mockReturnValue(null)
+    vi.mocked(shippingApi.listShipmentsForOrder).mockResolvedValue([shipment({ id: 'own-sh', carrier: 9001 })])
+    vi.mocked(shippingApi.createOwnDeliveryLabel).mockResolvedValue(shipment({ id: 'own-sh' }))
+    const { result } = renderHook(() => usePackingLabel({ token: 't', sessionId: 'pack-1', order: frozen, finished: true, reload, onAuthError, setError }))
+    await waitFor(() => expect(result.current.ownDelivery).toBe(true))
+
+    await act(() => result.current.createLabel())
+
+    expect(shippingApi.createOwnDeliveryLabel).toHaveBeenCalledWith('t', 'so-2', undefined)
+    expect(result.current.labelStep).toBeNull()
   })
 
   it('says why an own label could not be made', async () => {
@@ -188,7 +208,7 @@ describe('usePackingLabel creating', () => {
     vi.spyOn(window, 'open').mockReturnValue(null)
     vi.mocked(shippingApi.createOwnDeliveryLabel).mockRejectedValue(new Error('no address'))
     const { result } = renderHook(() => usePackingLabel({ token: 't', sessionId: 'pack-1', order: booked, finished: true, reload, onAuthError, setError }))
-    await act(() => result.current.createLabel())
+    await act(() => result.current.printOwnLabel(recipient))
     expect(setError).toHaveBeenCalledWith('no address')
   })
 })

@@ -30,7 +30,7 @@ vi.mock('../OrderLayoutCard', () => ({ OrderLayoutCard: () => null }))
 vi.mock('../FulfilmentLegs', () => ({ FulfilmentLegs: () => null }))
 vi.mock('../../shipping/api', () => ({
   listShippingConnections: vi.fn(), getShippingSettings: vi.fn(), listShipmentsForOrder: vi.fn(),
-  createShipment: vi.fn(), exportMyParcelOrder: vi.fn(), createOwnDeliveryLabel: vi.fn(), getDeliveryPriceEstimate: vi.fn(),
+  createShipment: vi.fn(), exportMyParcelOrder: vi.fn(), createOwnDeliveryLabel: vi.fn(), getDeliveryPriceEstimate: vi.fn(), lookupAddress: vi.fn(),
 }))
 vi.mock('../../shipping/openLabel', () => ({ loadShipmentLabelIntoTab: vi.fn(), openShipmentLabel: vi.fn() }))
 let routing: LabelRouting
@@ -47,7 +47,10 @@ beforeEach(() => {
   vi.mocked(shippingApi.getDeliveryPriceEstimate).mockResolvedValue([])
   vi.mocked(shippingApi.listShipmentsForOrder).mockResolvedValue([])
   vi.mocked(shippingApi.createOwnDeliveryLabel).mockResolvedValue({ id: 'own-sh' } as Shipment)
+  vi.mocked(shippingApi.lookupAddress).mockResolvedValue({ street: 'Damrak', city: 'Amsterdam' })
 })
+
+const confirmedAddress = expect.objectContaining({ person: 'Jane Doe', street: 'Damrak', number: '1', postal_code: '1012 AB', city: 'Amsterdam', cc: 'NL' })
 
 function expectNothingSentToACarrier() {
   expect(shippingApi.exportMyParcelOrder).not.toHaveBeenCalled()
@@ -55,14 +58,17 @@ function expectNothingSentToACarrier() {
 }
 
 describe('SalesOrderDetailPage own label', () => {
-  it('an order mapped to own delivery prints the own label straight away', async () => {
+  it('an order mapped to own delivery confirms the address, then prints the own label with it', async () => {
     routing = { state: 'mapped', suggestion: { mapped: true, provider_id: 'internal', carrier: 'own' }, disabledProviders: new Set() }
     renderAt(<SalesOrderDetailPage salesOrderId="so-1" onClose={vi.fn()} />, '/')
 
     await userEvent.click(await screen.findByRole('button', { name: 'Create label' }))
+    expect(await screen.findByLabelText('Street')).toHaveValue('Damrak')
+    expect(shippingApi.createOwnDeliveryLabel).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Print label' }))
 
-    expect(await screen.findByRole('button', { name: 'Print label' })).toBeInTheDocument()
-    expect(shippingApi.createOwnDeliveryLabel).toHaveBeenCalledWith('t', 'so-1')
+    await waitFor(() => expect(shippingApi.createOwnDeliveryLabel).toHaveBeenCalledWith('t', 'so-1', confirmedAddress))
+    expect(shippingApi.lookupAddress).toHaveBeenCalledWith('t', '1012 AB', '1')
     expectNothingSentToACarrier()
   })
 
@@ -74,7 +80,7 @@ describe('SalesOrderDetailPage own label', () => {
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Shipping provider' }), 'Own delivery')
     await userEvent.click(screen.getByRole('button', { name: 'Print label' }))
 
-    await waitFor(() => expect(shippingApi.createOwnDeliveryLabel).toHaveBeenCalledWith('t', 'so-1'))
+    await waitFor(() => expect(shippingApi.createOwnDeliveryLabel).toHaveBeenCalledWith('t', 'so-1', confirmedAddress))
     expectNothingSentToACarrier()
   })
 })

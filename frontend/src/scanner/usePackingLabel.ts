@@ -3,7 +3,7 @@ import i18next from 'i18next'
 import * as api from './api'
 import * as shippingApi from '../shipping/api'
 import { useLabelConnection } from '../shipping/useLabelConnection'
-import { printOwnDeliveryLabel } from '../shipping/printOwnDeliveryLabel'
+import { hasActiveOwnLabel, printOwnDeliveryLabel } from '../shipping/printOwnDeliveryLabel'
 import type { RecipientAddress, Shipment } from '../shipping/types'
 import { loadShipmentLabelIntoTab, openShipmentLabel } from '../shipping/openLabel'
 import { isAuthError } from '../auth/isAuthError'
@@ -29,8 +29,8 @@ export type LabelStep = 'address' | 'preview' | null
 // after (from the done screen).
 export function usePackingLabel({ token, sessionId, order, finished, reload, onAuthError, setError }: PackingLabelOptions) {
   const shipping = useLabelConnection(token, order)
-  // An order the shop delivers itself never gets a carrier label: it goes
-  // straight to the shop's own A6 label, with no provider to pick.
+  // An order the shop delivers itself never gets a carrier label: its
+  // address is confirmed, then the shop's own A6 label is printed.
   const { labelSize, ownDelivery, canCreateLabel, connection: shippingConnection } = shipping
   const [labelStep, setLabelStep] = useState<LabelStep>(null)
   const [pendingRecipient, setPendingRecipient] = useState<RecipientAddress | null>(null)
@@ -54,7 +54,11 @@ export function usePackingLabel({ token, sessionId, order, finished, reload, onA
         return
       }
     }
-    if (ownDelivery) return printOwnLabel()
+    if (ownDelivery) {
+      if (await hasActiveOwnLabel(token, order.id)) return printOwnLabel()
+      setLabelStep('address')
+      return
+    }
     const shipments = await shippingApi.listShipmentsForOrder(token, order.id)
     const active = shipments.find(s => !s.cancelled_at)
     if (active) {
@@ -97,9 +101,9 @@ export function usePackingLabel({ token, sessionId, order, finished, reload, onA
     }
   }
 
-  async function printOwnLabel() {
+  async function printOwnLabel(recipient?: RecipientAddress) {
     setLabelStep(null)
-    await printOwnDeliveryLabel(token, order.id, labelSize, { onCreated: setCreatedShipmentId, onOpened: setLabelTab, onError: setError })
+    await printOwnDeliveryLabel(token, order.id, labelSize, { onCreated: setCreatedShipmentId, onOpened: setLabelTab, onError: setError }, recipient)
   }
 
   function confirmAddress(next: { carrier: number; packageType: number; recipient: RecipientAddress }) {

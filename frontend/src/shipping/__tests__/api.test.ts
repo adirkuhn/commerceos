@@ -209,3 +209,21 @@ describe('PostNL account', () => {
     await expect(api.updatePostNLConnection(TOKEN, 'pn', { api_key: '', customer_code: '', customer_number: '', sandbox: true })).rejects.toMatchObject({ code: 'POSTNL_ACCOUNT_INVALID' })
   })
 })
+
+describe('createOwnDeliveryLabel', () => {
+  it('posts the address staff confirmed', async () => {
+    mockFetch(sampleShipment, 201)
+    const recipient = { person: 'Jane Doe', street: 'Damrak', number: '1', city: 'Amsterdam', cc: 'NL' }
+    await api.createOwnDeliveryLabel(TOKEN, 'order-1', recipient)
+    const [url, init] = vi.mocked(fetch).mock.calls[0]
+    expect(String(url)).toContain('/shipping/sales-orders/order-1/own-delivery-label')
+    expect(init?.method).toBe('POST')
+    expect(JSON.parse(String(init?.body))).toEqual({ recipient })
+  })
+
+  it('posts no body without an address, so the order address is used', async () => {
+    mockFetch(sampleShipment, 201)
+    await api.createOwnDeliveryLabel(TOKEN, 'order-1')
+    expect(vi.mocked(fetch).mock.calls[0][1]?.body).toBeUndefined()
+  })
+})

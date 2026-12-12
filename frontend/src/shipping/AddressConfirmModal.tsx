@@ -108,6 +108,10 @@ interface AddressConfirmModalProps {
   // True while the selected connection can't create labels (see
   // connectionReadiness) -- the providerPicker says why.
   nextDisabled?: boolean
+  // The shop's own label: the same address check, but no carrier, package
+  // type or price, email optional (nobody is emailed), and the button
+  // prints straight away -- there is no preview step.
+  ownDelivery?: boolean
 }
 
 function normalize(s: string): string {
@@ -125,7 +129,7 @@ function normalize(s: string): string {
 // whatever staff already entered, with a one-click fix. Real MyParcel-side
 // validation still only happens when the create-shipment call itself
 // accepts/rejects it, surfaced on LabelPreviewModal's Print step.
-export function AddressConfirmModal({ token, initialAddress, fallbackEmail, defaultCarrier, defaultPackageType, connectionId, initialRecipient, initialCarrier, initialPackageType, onNext, onClose, providerPicker, labelOptions, showCarrier = true, packageTypeIds, nextDisabled = false }: AddressConfirmModalProps) {
+export function AddressConfirmModal({ token, initialAddress, fallbackEmail, defaultCarrier, defaultPackageType, connectionId, initialRecipient, initialCarrier, initialPackageType, onNext, onClose, providerPicker, labelOptions, showCarrier = true, packageTypeIds, nextDisabled = false, ownDelivery = false }: AddressConfirmModalProps) {
   const [recipient, setRecipient] = useState<RecipientAddress>(() => initialRecipient ?? addressToRecipientDraft(initialAddress, fallbackEmail))
   const { t } = useTranslation(['shipping', 'common'])
   const formatMoney = useMoneyFormat()
@@ -276,7 +280,7 @@ export function AddressConfirmModal({ token, initialAddress, fallbackEmail, defa
       <div className="absolute inset-0 dark:bg-black/60 bg-black/30" onClick={onClose} />
       <div className="relative w-full max-w-md bg-raised rounded-xl shadow-2xl border border-line p-5 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-sm font-semibold text-ink">{t('address.title')}</h3>
+          <h3 className="text-sm font-semibold text-ink">{ownDelivery ? t('ownLabel.title') : t('address.title')}</h3>
           <button onClick={onClose} aria-label={t('common:actions.close')}><X size={14} className="text-ink-4" /></button>
         </div>
         {initialAddress && <OriginalAddress address={initialAddress} />}
@@ -342,16 +346,17 @@ export function AddressConfirmModal({ token, initialAddress, fallbackEmail, defa
           </div>
           <div>
             <label htmlFor="addr-email" className={labelClass}>{t('address.email')}</label>
-            {/* Required, not just recommended -- MyParcel rejects some
-                carriers' shipments with a 422 when this is blank (it emails
-                the recipient tracking updates for those carriers). Prefilled
-                from the order's own address, but that can be empty, so
-                staff must be able to see and fill it in here rather than it
-                silently reaching MyParcel blank. */}
-            <input id="addr-email" type="email" required {...field('email')} className={inputClass} />
+            {/* Required for a carrier, not just recommended -- MyParcel
+                rejects some carriers' shipments with a 422 when this is
+                blank (it emails the recipient tracking updates for those
+                carriers). Prefilled from the order's own address, but that
+                can be empty, so staff must be able to see and fill it in
+                here rather than it silently reaching MyParcel blank. The
+                shop's own label emails nobody. */}
+            <input id="addr-email" type="email" required={!ownDelivery} {...field('email')} className={inputClass} />
           </div>
           {providerPicker}
-          <div className="grid grid-cols-2 gap-2">
+          {!ownDelivery && <div className="grid grid-cols-2 gap-2">
             {showCarrier && (
               <div>
                 <label htmlFor="ship-carrier" className={labelClass}>{t('address.carrier')}</label>
@@ -366,8 +371,8 @@ export function AddressConfirmModal({ token, initialAddress, fallbackEmail, defa
                 {PACKAGE_TYPES.filter(p => !packageTypeIds || packageTypeIds.includes(p.id)).map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
               </select>
             </div>
-          </div>
-          {labelOptions?.({ carrier, packageType })}
+          </div>}
+          {!ownDelivery && labelOptions?.({ carrier, packageType })}
           {estimate.status === 'loading' && (
             <p className="text-2xs text-ink-4">{t('address.estimating')}</p>
           )}
@@ -381,7 +386,7 @@ export function AddressConfirmModal({ token, initialAddress, fallbackEmail, defa
             disabled={submitting || nextDisabled}
             className="w-full px-4 py-2 rounded-lg bg-accent-solid text-white text-xs font-medium hover:bg-accent-solid-hover disabled:opacity-50 transition-colors"
           >
-            {submitting ? t('address.checking') : t('address.review')}
+            {submitting ? t('address.checking') : ownDelivery ? t('preview.print') : t('address.review')}
           </button>
         </form>
       </div>
