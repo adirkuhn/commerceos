@@ -1020,5 +1020,12 @@
   "MAPPING_PROVIDER_CANT_SHIP": "Este provedor não envia com a transportadora escolhida.",
   "QUEUE_VIEW_UNKNOWN": "Escolha uma visão da fila: todos, normais ou congelados.",
   "PACKED_DAY_INVALID": "Escolha um dia como data, por exemplo 2026-12-10.",
-  "SHIPPING_OWN_DELIVERY_OFF": "A entrega própria está desligada. Ligue em Envio, Provedores, ou escolha outro provedor."
+  "SHIPPING_OWN_DELIVERY_OFF": "A entrega própria está desligada. Ligue em Envio, Provedores, ou escolha outro provedor.",
+  "DELIVERY_ROUTING_NOT_CONNECTED": "Nenhum planejador de rotas conectado. Adicione uma chave do OpenRouteService em Entregas, Planejador de rotas.",
+  "DELIVERY_ROUTING_KEY_INVALID": "O OpenRouteService recusou a chave. Confira ou salve uma nova.",
+  "DELIVERY_ROUTING_KEY_REQUIRED": "Informe a chave de API do OpenRouteService.",
+  "DELIVERY_ROUTING_UNAVAILABLE": "O planejador de rotas não está disponível agora. Tente de novo em instantes.",
+  "DELIVERY_ROUTE_NO_START": "As rotas começam no endereço de remetente da loja. Defina um endereço de remetente holandês em Envio primeiro.",
+  "DELIVERY_PLACE_NOT_FOUND": "Este endereço não está no cadastro de endereços holandês.",
+  "DELIVERY_ROUTE_NEEDS_COURIER": "Escolha um entregador para usar os km da rota."
 }

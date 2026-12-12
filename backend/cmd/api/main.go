@@ -917,7 +917,7 @@ func main() {
 	deliveriesGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(deliveriesSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
-	deliverieshandler.Register(deliveriesGroup, db, outboxRepo)
+	deliverieshandler.Register(deliveriesGroup, db, outboxRepo, cfg.IntegrationsEncryptionSecret)
 
 	shippingSetupSpec, err := genshippingsetup.GetSpec()
 	if err != nil {
