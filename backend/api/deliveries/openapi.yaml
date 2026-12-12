@@ -303,33 +303,15 @@ paths:
     get:
       operationId: getDeliveryRouting
       summary: Whether a route planner is connected, and where routes start
+      description: >-
+        The route planner (OpenRouteService) is connected on the Integrations
+        page (api/routeplanner), not here.
       responses:
         '200':
           description: ok
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DeliveryRoutingResponse' }
-
-  /deliveries/routing/key:
-    put:
-      operationId: setDeliveryRoutingKey
-      summary: Save the shop's OpenRouteService API key (owner or admin)
-      description: Stored encrypted and never shown again.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/SetDeliveryRoutingKeyRequest' }
-      responses:
-        '204': { description: saved }
-        '403': { $ref: '#/components/responses/Error' }
-        '422': { $ref: '#/components/responses/Error' }
-    delete:
-      operationId: removeDeliveryRoutingKey
-      summary: Remove the shop's route planner key (owner or admin)
-      responses:
-        '204': { description: removed }
-        '403': { $ref: '#/components/responses/Error' }
 
   /deliveries/routes/{date}/plan:
     post:
@@ -778,13 +760,6 @@ components:
       required: [data]
       properties:
         data: { $ref: '#/components/schemas/DeliveryRouting' }
-
-    SetDeliveryRoutingKeyRequest:
-      type: object
-      required: [api_key]
-      additionalProperties: false
-      properties:
-        api_key: { type: string, minLength: 1, maxLength: 500 }
 
     PlanDeliveryRouteRequest:
       type: object

@@ -78,23 +78,13 @@ func TestDeliveryRouting(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.JSONEq(t, `{"data":{"connected":true,"start":"Kerkstraat 2, 1000 AA Amsterdam, NL"}}`, w.Body.String())
 
-	w = do(t, r, http.MethodPut, "/api/v1/deliveries/routing/key", `{"api_key":"abc"}`, true)
-	require.Equal(t, http.StatusNoContent, w.Code, w.Body.String())
-	assert.Equal(t, "abc", routing.gotKey)
-
-	w = do(t, r, http.MethodDelete, "/api/v1/deliveries/routing/key", "", true)
-	require.Equal(t, http.StatusNoContent, w.Code, w.Body.String())
-	assert.True(t, routing.removed)
+	assert.Equal(t, http.StatusNotFound, do(t, r, http.MethodPut, "/api/v1/deliveries/routing/key", `{"api_key":"abc"}`, true).Code,
+		"the key is connected on the Integrations page")
 }
 
 func TestDeliveryRouting_Errors(t *testing.T) {
 	r := newRouter(t, handler.NewHandler(handler.UseCases{Routing: &stubRouting{}}))
 	assert.Equal(t, http.StatusUnauthorized, do(t, r, http.MethodGet, "/api/v1/deliveries/routing", "", false).Code)
-	assert.Equal(t, http.StatusBadRequest, do(t, r, http.MethodPut, "/api/v1/deliveries/routing/key", `{"api_key":""}`, true).Code)
-
-	forbidden := newRouter(t, handler.NewHandler(handler.UseCases{Routing: &stubRouting{err: deliveriesDomain.ErrSettingsForbidden}}))
-	assert.Equal(t, http.StatusForbidden, do(t, forbidden, http.MethodPut, "/api/v1/deliveries/routing/key", `{"api_key":"k"}`, true).Code)
-	assert.Equal(t, http.StatusForbidden, do(t, forbidden, http.MethodDelete, "/api/v1/deliveries/routing/key", "", true).Code)
 }
 
 func TestPlanDeliveryRoute(t *testing.T) {

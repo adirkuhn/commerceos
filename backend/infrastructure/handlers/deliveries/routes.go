@@ -17,8 +17,6 @@ import (
 
 type routingUC interface {
 	Status(ctx context.Context) (*appdeliveries.RoutingStatus, error)
-	SetKey(ctx context.Context, apiKey string) error
-	RemoveKey(ctx context.Context) error
 }
 
 type routesUC interface {
@@ -36,25 +34,6 @@ func (h *Handler) GetDeliveryRouting(c *gin.Context) {
 		out.Start = &status.Start.Label
 	}
 	c.JSON(http.StatusOK, gendeliveries.DeliveryRoutingResponse{Data: out})
-}
-
-func (h *Handler) SetDeliveryRoutingKey(c *gin.Context) {
-	var req gendeliveries.SetDeliveryRoutingKeyRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
-		return
-	}
-	if mapError(c, h.uc.Routing.SetKey(c.Request.Context(), req.ApiKey)) != nil {
-		return
-	}
-	c.Status(http.StatusNoContent)
-}
-
-func (h *Handler) RemoveDeliveryRoutingKey(c *gin.Context) {
-	if mapError(c, h.uc.Routing.RemoveKey(c.Request.Context())) != nil {
-		return
-	}
-	c.Status(http.StatusNoContent)
 }
 
 func (h *Handler) PlanDeliveryRoute(c *gin.Context, date openapi_types.Date) {

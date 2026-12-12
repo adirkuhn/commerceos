@@ -78,8 +78,8 @@ func NewHandler(uc UseCases) *Handler { return &Handler{uc: uc} }
 var _ gendeliveries.ServerInterface = (*Handler)(nil)
 
 // Register wires the use cases on the real adapters.
-// encryptionSecret encrypts the shop's route planner key
-// (INTEGRATIONS_ENCRYPTION_SECRET).
+// encryptionSecret decrypts the route planner key connected on the
+// Integrations page (INTEGRATIONS_ENCRYPTION_SECRET).
 func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository, encryptionSecret string) {
 	settings := repositories.NewDeliverySettingsRepo(db)
 	// Own-delivery methods come from the Shipping module's method mappings
@@ -97,7 +97,7 @@ func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository, encrypt
 		appoms.NewListSalesOrdersUseCase(db, salesOrders, repositories.NewTenantSettingsRepo(db)),
 		getOrder, newCatalogCategories(db), getSettings,
 	)
-	routingKeys := repositories.NewDeliveryRoutingRepo(db)
+	routingKeys := routingKey{connections: repositories.NewConnectionRepo(db)}
 	shop := shopAddress{resolver: appshipping.NewShipmentAddressResolver(repositories.NewShippingPreferencesRepo(db), repositories.NewCompanyProfileRepo(db))}
 	gendeliveries.RegisterHandlers(rg, NewHandler(UseCases{
 		GetSettings:    getSettings,
@@ -106,7 +106,7 @@ func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository, encrypt
 		Couriers:    appdeliveries.NewCouriersUseCase(db, couriers, assignments, outboxRepo, time.Now),
 		Assignments: appdeliveries.NewAssignmentsUseCase(db, getOrder, couriers, assignments, payouts, outboxRepo, time.Now),
 		Payouts:     appdeliveries.NewPayoutsUseCase(db, couriers, assignments, payouts, outboxRepo, time.Now),
-		Routing:     appdeliveries.NewRoutingUseCase(db, routingKeys, shop, outboxRepo, encryptionSecret, time.Now),
+		Routing:     appdeliveries.NewRoutingUseCase(db, routingKeys, shop),
 		Routes: appdeliveries.NewRoutesUseCase(db, listDay, assignments, payouts, routingKeys, shop,
 			repositories.NewDeliveryPlacesRepo(db), pdok.NewClient(pdok.Config{}), openrouteservice.NewClient(openrouteservice.Config{}),
 			outboxRepo, encryptionSecret, time.Now),
@@ -122,7 +122,7 @@ func mapError(c *gin.Context, err error) error {
 		middleware.FailErr(c, http.StatusForbidden, "FORBIDDEN", err)
 	case errors.Is(err, deliveriesDomain.ErrRoutingNotConnected), errors.Is(err, deliveriesDomain.ErrRouteNoStart):
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
-	case errors.Is(err, deliveriesDomain.ErrRoutingKeyRequired), errors.Is(err, deliveriesDomain.ErrRouteNeedsCourier):
+	case errors.Is(err, deliveriesDomain.ErrRouteNeedsCourier):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	case errors.Is(err, deliveriesDomain.ErrRoutingKeyInvalid), errors.Is(err, deliveriesDomain.ErrRoutingUnavailable):
 		log.Printf("deliveries: route planner: %v", err)

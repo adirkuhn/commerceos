@@ -15,8 +15,6 @@ var (
 	ErrRoutingNotConnected = errs.New("DELIVERY_ROUTING_NOT_CONNECTED", "connect a route planner to plan routes")
 	// ErrRoutingKeyInvalid: the route planner refused the saved key.
 	ErrRoutingKeyInvalid = errs.New("DELIVERY_ROUTING_KEY_INVALID", "the route planner refused the API key")
-	// ErrRoutingKeyRequired: an empty key was given to save.
-	ErrRoutingKeyRequired = errs.New("DELIVERY_ROUTING_KEY_REQUIRED", "enter the route planner's API key")
 	// ErrRoutingUnavailable: the route planner could not be reached or gave
 	// no route.
 	ErrRoutingUnavailable = errs.New("DELIVERY_ROUTING_UNAVAILABLE", "the route planner is not available; try again later")
@@ -124,12 +122,11 @@ type RoutePlanner interface {
 	Legs(ctx context.Context, key string, points []Point) ([]int, error)
 }
 
-// RoutingKeyRepository keeps the tenant's encrypted route planner key.
-// Get returns "" when none is saved.
+// RoutingKeyRepository reads the shop's route planner key, encrypted, as
+// connected on the Integrations page; "" when none is connected. Runs
+// inside the caller's transaction.
 type RoutingKeyRepository interface {
 	Get(ctx context.Context) (string, error)
-	Set(ctx context.Context, encrypted string, at time.Time) error
-	Delete(ctx context.Context) error
 }
 
 // ErrRouteNeedsCourier: km are only filled in for one courier's route.

@@ -45,6 +45,10 @@ const (
 	// PostNLCustomerCode/PostNLCustomerNumber/PostNLSandbox (below) the
 	// account identifiers every PostNL call needs.
 	ProviderPostNL Provider = "postnl"
+	// ProviderOpenRouteService is the shop's route planner for its own
+	// deliveries (https://openrouteservice.org): ConsumerSecretEncrypted
+	// holds the API key; StoreURL is blank (one account per shop).
+	ProviderOpenRouteService Provider = "openrouteservice"
 )
 
 // RequiresSenderAddress reports whether p's labels need the tenant's own

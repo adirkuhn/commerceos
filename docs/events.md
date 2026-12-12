@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-421 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+419 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -229,8 +229,6 @@ Payload (`events.EntityAction`):
 | `deliveries.courier.updated` | action | A courier's details, VAT rate, rates or active flag changed. entity_id is the courier id. changes: the fields that changed. | envelope |
 | `deliveries.payout.paid` | action | A courier was paid for a set of deliveries; none of them can be paid again. entity_id is the payout id. Its invoice is booked through incoming documents like any purchase invoice. | envelope |
 | `deliveries.payout.voided` | action | A courier payout was voided; its deliveries can be paid again. entity_id is the payout id. | envelope |
-| `deliveries.routing.connected` | action | The shop saved its route planner (OpenRouteService) API key; delivery routes can be planned. entity_id is the tenant id. The key itself is never in the event. | envelope |
-| `deliveries.routing.disconnected` | action | The shop removed its route planner API key; stops stay in time-slot order. entity_id is the tenant id. | envelope |
 | `deliveries.settings.updated` | action | The tenant's own-delivery settings changed. entity_id is the tenant id. changes: own_delivery_methods (legacy list, no longer read: own delivery now comes from shipping method mappings to the internal provider), cold_chain_category_ids (categories marked cold chain on the delivery list). | envelope |
 
 ### fx
