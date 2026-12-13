@@ -30,6 +30,7 @@ vi.mock('../../integrations/api', () => ({
   connectStripe: vi.fn(),
   connectRevolut: vi.fn(),
   connectEmail: vi.fn(),
+  connectOpenRouteService: vi.fn(),
   setWebhookSecret: vi.fn(),
   setWhatsAppTestMode: vi.fn(),
   setWhatsAppAIParsing: vi.fn(),
@@ -841,6 +842,21 @@ describe('Integrations URLs (refresh + Back)', () => {
 
     renderIntegrationsAt('/integrations/conn-1')
     expect(await screen.findByRole('heading', { name: 'https://mystore.com' })).toBeInTheDocument()
+  })
+
+  it('a successful connect closes the form and the catalog, back to the list', async () => {
+    vi.mocked(integrationsApi.connectOpenRouteService).mockResolvedValue(
+      { id: 'conn-ors', provider: 'openrouteservice', store_url: '', status: 'connected', created_at: '' },
+    )
+    const { router } = renderIntegrationsAt('/integrations')
+    await userEvent.click(await screen.findByRole('button', { name: 'Browse integrations' }))
+    await userEvent.click(await screen.findByText('OpenRouteService'))
+    await userEvent.type(await screen.findByLabelText('API key'), 'ors-key')
+    await userEvent.click(screen.getByRole('button', { name: 'Connect' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/integrations'))
+    expect(screen.queryByRole('heading', { name: 'Browse integrations' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('API key')).not.toBeInTheDocument()
   })
 
   it('/integrations/:id/import opens the import modal with the currency prefilled', async () => {

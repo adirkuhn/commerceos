@@ -168,6 +168,7 @@ export default function Integrations() {
           onOpenNew={route.openNew}
           onConnected={refresh}
           onClose={route.close}
+          onFinish={route.finishConnect}
         />
       )}
 

@@ -215,9 +215,9 @@ describe('Connect WooCommerce', () => {
     await userEvent.type(screen.getByPlaceholderText('cs_...'), 'cs_1')
     await userEvent.click(screen.getByRole('button', { name: 'Connect' }))
 
-    // Closing a connect form steps back to the catalog it was opened from.
+    // A successful connect closes the form and the catalog it was picked from.
     await waitFor(() => expect(screen.queryByPlaceholderText('ck_...')).not.toBeInTheDocument())
-    expect(screen.getByRole('heading', { name: 'Browse integrations' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Browse integrations' })).not.toBeInTheDocument()
     expect(integrationsApi.manualConnectWooCommerce).toHaveBeenCalledWith('test-token', {
       storeUrl: 'https://mystore.com', consumerKey: 'ck_1', consumerSecret: 'cs_1',
     })

@@ -43,22 +43,22 @@ interface FormContext {
   onConnected: () => void
 }
 
-type FormRenderer = (forms: ConnectForms, onClose: () => void, ctx: FormContext) => ReactNode
+type FormRenderer = (forms: ConnectForms, onDone: () => void, ctx: FormContext) => ReactNode
 
 const CONNECT_FORMS: Record<ConnectFormProvider, FormRenderer> = {
   woocommerce: forms => <WooConnectForm form={forms.woo} error={forms.error} starting={forms.starting} />,
-  whatsapp: (forms, onClose) => (
-    <WhatsAppConnectForm form={forms.whatsapp} error={forms.error} starting={forms.starting} onDone={onClose} />
+  whatsapp: (forms, onDone) => (
+    <WhatsAppConnectForm form={forms.whatsapp} error={forms.error} starting={forms.starting} onDone={onDone} />
   ),
-  stripe: (forms, onClose) => (
-    <StripeConnectForm form={forms.stripe} webhook={forms.paymentWebhook} error={forms.error} starting={forms.starting} onDone={onClose} />
+  stripe: (forms, onDone) => (
+    <StripeConnectForm form={forms.stripe} webhook={forms.paymentWebhook} error={forms.error} starting={forms.starting} onDone={onDone} />
   ),
-  revolut: (forms, onClose) => (
-    <RevolutConnectForm form={forms.revolut} webhook={forms.paymentWebhook} error={forms.error} starting={forms.starting} onDone={onClose} />
+  revolut: (forms, onDone) => (
+    <RevolutConnectForm form={forms.revolut} webhook={forms.paymentWebhook} error={forms.error} starting={forms.starting} onDone={onDone} />
   ),
   email: forms => <EmailConnectForm form={forms.email} error={forms.error} starting={forms.starting} />,
-  postnl: (_forms, onClose, { token, onConnected }) => <PostNLConnectForm token={token} onConnected={onConnected} onDone={onClose} />,
-  openrouteservice: (_forms, onClose, { token, onConnected }) => <OpenRouteServiceConnectForm token={token} onConnected={onConnected} onDone={onClose} />,
+  postnl: (_forms, onDone, { token, onConnected }) => <PostNLConnectForm token={token} onConnected={onConnected} onDone={onDone} />,
+  openrouteservice: (_forms, onDone, { token, onConnected }) => <OpenRouteServiceConnectForm token={token} onConnected={onConnected} onDone={onDone} />,
 }
 
 interface Props {
@@ -69,12 +69,14 @@ interface Props {
   onOpenNew: (provider: NewPageProvider) => void
   onConnected: () => void
   onClose: () => void
+  // After a successful connect: closes the form and the catalog together.
+  onFinish: () => void
 }
 
 // The "Browse integrations" modal: the catalog, or one provider's connect
 // form. Form state lives here, so it resets whenever the modal closes.
-export function BrowseIntegrationsDialog({ token, provider, onOpenConnect, onOpenNew, onConnected, onClose }: Props) {
-  const forms = useConnectForms(token, onConnected, onClose)
+export function BrowseIntegrationsDialog({ token, provider, onOpenConnect, onOpenNew, onConnected, onClose, onFinish }: Props) {
+  const forms = useConnectForms(token, onConnected, onFinish)
   const { t } = useTranslation(['integrations', 'common'])
 
   const openEntry = (target: CatalogTarget) =>
@@ -94,7 +96,7 @@ export function BrowseIntegrationsDialog({ token, provider, onOpenConnect, onOpe
           </button>
         </div>
 
-        {provider ? CONNECT_FORMS[provider](forms, onClose, { token, onConnected }) : (
+        {provider ? CONNECT_FORMS[provider](forms, onFinish, { token, onConnected }) : (
           <div className="space-y-2">
             {INTEGRATIONS_CATALOG.map(entry => (
               <button

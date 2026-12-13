@@ -44,7 +44,7 @@ function isOneOf<T extends string>(values: readonly T[], v: string | undefined):
 // so each survives a refresh and Back closes it.
 export function useIntegrationsRoute() {
   const location = useLocation()
-  const { open, exitTo, exitToOpener } = useStackNavigation()
+  const { open, exitTo, exitToOpener, exitTwoLevels } = useStackNavigation()
   const [first, second] = subPathSegments(location.pathname, INTEGRATIONS_PATH)
 
   let view: IntegrationsView
@@ -70,5 +70,8 @@ export function useIntegrationsRoute() {
     }, [open]),
     backToBrowse: useCallback(() => exitTo(connectPath), [exitTo, connectPath]),
     close: useCallback(() => exitToOpener(INTEGRATIONS_PATH), [exitToOpener]),
+    // After a successful connect: closes the form and the catalog it was
+    // picked from, so the new connection shows on the list.
+    finishConnect: useCallback(() => exitTwoLevels(INTEGRATIONS_PATH), [exitTwoLevels]),
   }
 }

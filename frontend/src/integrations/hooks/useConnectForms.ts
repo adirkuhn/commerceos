@@ -85,7 +85,7 @@ const errorMessage = (err: unknown, fallback: string) => (apiErrorText(err) ?? f
 // integrations" catalog. Owned by the catalog dialog, so everything resets
 // when it closes (close buttons or browser Back), while values survive
 // stepping between the catalog and a form. `onConnected` reloads the
-// connection list; `onClose` closes the catalog.
+// connection list; `onClose` closes the form and the catalog once connected.
 export function useConnectForms(token: string, onConnected: () => void, onClose: () => void): ConnectForms {
   const [connectError, setConnectError] = useState('')
   const [starting, setStarting] = useState(false)

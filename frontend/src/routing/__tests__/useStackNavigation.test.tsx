@@ -19,6 +19,23 @@ function setup(initial: string[]) {
 }
 
 describe('useStackNavigation', () => {
+  it('exitTwoLevels pops the child and the screen that opened it, back to where that one was opened from', async () => {
+    const { hook, router } = setup(['/home', '/list'])
+    act(() => hook.result.current.nav.open('/list/catalog'))
+    act(() => hook.result.current.nav.open('/list/catalog/form'))
+    await act(async () => hook.result.current.nav.exitTwoLevels('/list'))
+    expect(hook.result.current.loc.pathname).toBe('/list')
+    expect(router().state.historyAction).toBe('POP')
+  })
+
+  it('exitTwoLevels replaces with the parent when the middle screen has no recorded opener', async () => {
+    const { hook, router } = setup(['/home', '/list/catalog'])
+    act(() => hook.result.current.nav.open('/list/catalog/form'))
+    await act(async () => hook.result.current.nav.exitTwoLevels('/list'))
+    expect(hook.result.current.loc.pathname).toBe('/list')
+    expect(router().state.historyAction).toBe('REPLACE')
+  })
+
   it('open pushes a new entry', () => {
     const { hook } = setup(['/list'])
     act(() => hook.result.current.nav.open('/list/1'))

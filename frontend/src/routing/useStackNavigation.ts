@@ -15,6 +15,9 @@ import { useLocation, useNavigate } from 'react-router-dom'
 
 interface OpenerState {
   openedFrom?: string
+  // The opener's own opener, so a screen opened from a screen can close
+  // both at once (exitTwoLevels).
+  openerOpenedFrom?: string
 }
 
 export interface StackNavigation {
@@ -23,10 +26,18 @@ export interface StackNavigation {
   // Like exitTo, but returns to the exact opener URL (e.g. the list with its
   // filters/page) whenever there is one, falling back to `parent`.
   exitToOpener: (parent: string) => void
+  // Closes this screen and the one that opened it (e.g. a connect form and
+  // the catalog it was picked from): pops both when both were opened in
+  // the app, replaces with `parent` otherwise.
+  exitTwoLevels: (parent: string) => void
 }
 
 function openerOf(state: unknown): string | undefined {
   return (state as OpenerState | null)?.openedFrom
+}
+
+function openerOpenerOf(state: unknown): string | undefined {
+  return (state as OpenerState | null)?.openerOpenedFrom
 }
 
 export function useStackNavigation(): StackNavigation {
@@ -34,10 +45,11 @@ export function useStackNavigation(): StackNavigation {
   const location = useLocation()
   const here = location.pathname + location.search
   const opener = openerOf(location.state)
+  const openerOpener = openerOpenerOf(location.state)
 
   const open = useCallback((to: string) => {
-    navigate(to, { state: { openedFrom: here } satisfies OpenerState })
-  }, [navigate, here])
+    navigate(to, { state: { openedFrom: here, openerOpenedFrom: opener } satisfies OpenerState })
+  }, [navigate, here, opener])
 
   const exitTo = useCallback((parent: string) => {
     if (opener === parent) navigate(-1)
@@ -49,5 +61,10 @@ export function useStackNavigation(): StackNavigation {
     else navigate(parent, { replace: true })
   }, [navigate, opener])
 
-  return { open, exitTo, exitToOpener }
+  const exitTwoLevels = useCallback((parent: string) => {
+    if (opener !== undefined && openerOpener !== undefined) navigate(-2)
+    else navigate(parent, { replace: true })
+  }, [navigate, opener, openerOpener])
+
+  return { open, exitTo, exitToOpener, exitTwoLevels }
 }
