@@ -53,6 +53,23 @@ describe('useIntegrationsRoute', () => {
     expect(hook.result.current.loc.pathname).toBe('/integrations')
   })
 
+  it('finishConnect leaves the connect form and the catalog for the list they were opened from', async () => {
+    const { hook, router } = setup('/integrations')
+    act(() => hook.result.current.r.openBrowse())
+    act(() => hook.result.current.r.openConnect('openrouteservice'))
+    await act(async () => hook.result.current.r.finishConnect())
+    expect(hook.result.current.loc.pathname).toBe('/integrations')
+    // Popped, not pushed: nothing ahead of the list but the closed forms,
+    // and Back has no catalog to reopen.
+    expect(router().state.historyAction).toBe('POP')
+  })
+
+  it('finishConnect on a connect form opened straight from a link goes to the list', async () => {
+    const { hook } = setup('/integrations/connect/postnl')
+    await act(async () => hook.result.current.r.finishConnect())
+    expect(hook.result.current.loc.pathname).toBe('/integrations')
+  })
+
   it('backToBrowse from a connect form returns to the catalog', async () => {
     const { hook } = setup('/integrations/connect/email')
     await act(async () => hook.result.current.r.backToBrowse())
