@@ -89,6 +89,16 @@ func TestChooseReadLines_Refusals(t *testing.T) {
 		_, err = d.svc(t).ChooseReadLines(shopCtx(), doc.ID, false)
 		assert.ErrorIs(t, err, incoming.ErrNotDraft)
 	})
+	t.Run("reopened after booking", func(t *testing.T) {
+		d := newReadingDeps()
+		doc := withLineChoice(t, d)
+		_, err := d.svc(t).Book(shopCtx(), doc.ID)
+		require.NoError(t, err)
+		_, err = d.svc(t).Reopen(shopCtx(), doc.ID)
+		require.NoError(t, err)
+		_, err = d.svc(t).ChooseReadLines(shopCtx(), doc.ID, true)
+		assert.ErrorIs(t, err, incoming.ErrNoLineChoice, "booking dropped it for good")
+	})
 	t.Run("reading off", func(t *testing.T) {
 		d := newReadingDeps()
 		_, err := d.deps.svc(t).ChooseReadLines(shopCtx(), "x", true)
@@ -104,4 +114,32 @@ func TestChooseReadLines_Refusals(t *testing.T) {
 		_, err = d.svc(t).ChooseReadLines(shopCtx(), doc.ID, true)
 		assert.ErrorIs(t, err, incoming.ErrNoLineChoice)
 	})
+}
+
+// A choice is about a draft's lines: booking ends it, along with the draft.
+func TestBook_DropsTheLineChoice(t *testing.T) {
+	d := newReadingDeps()
+	doc := withLineChoice(t, d)
+	rec := d.recs.recs[doc.ID]
+
+	_, err := d.svc(t).Book(shopCtx(), doc.ID)
+
+	require.NoError(t, err)
+	got := d.recs.recs[doc.ID]
+	assert.Nil(t, got.LineChoice)
+	assert.Equal(t, rec.Touched, got.Touched, "the rest of the reading stays")
+	assert.Equal(t, today, got.UpdatedAt)
+}
+
+func TestBook_LeavesARecognitionWithoutChoiceAlone(t *testing.T) {
+	d := newReadingDeps()
+	doc := withLineChoice(t, d)
+	rec := d.recs.recs[doc.ID]
+	rec.LineChoice, rec.UpdatedAt = nil, today.AddDate(0, 0, -5)
+	d.recs.recs[doc.ID] = rec
+
+	_, err := d.svc(t).Book(shopCtx(), doc.ID)
+
+	require.NoError(t, err)
+	assert.Equal(t, today.AddDate(0, 0, -5), d.recs.recs[doc.ID].UpdatedAt, "not saved again")
 }

@@ -126,6 +126,16 @@ func (r *Recognition) KeepOwnLines(now time.Time) error {
 	return nil
 }
 
+// DropLineChoice ends a choice of lines without taking either, as the
+// draft it was about is booked; it reports whether there was one.
+func (r *Recognition) DropLineChoice(now time.Time) bool {
+	if r.LineChoice == nil {
+		return false
+	}
+	r.LineChoice, r.UpdatedAt = nil, now
+	return true
+}
+
 // carryCategories gives each new line the category and VAT code the
 // draft's line with its description (in order) has, where it has one,
 // along with what is known of where it came from.

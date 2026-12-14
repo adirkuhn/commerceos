@@ -212,3 +212,17 @@ func TestLineChoice_RefusedWithoutOneOrOnABookedDocument(t *testing.T) {
 	require.NoError(t, d.Book(day))
 	assert.ErrorIs(t, r.UseLineChoice(d, day), incoming.ErrNotDraft)
 }
+
+func TestDropLineChoice(t *testing.T) {
+	d, r := readBefore(t, line("Old", 1000, 500, 2100))
+	assert.False(t, r.DropLineChoice(day), "nothing to drop")
+	_, err := r.Apply(d, linesProposal(line("Paper", 1000, 1210, 2100)), day)
+	require.NoError(t, err)
+	later := day.AddDate(0, 0, 1)
+
+	assert.True(t, r.DropLineChoice(later))
+
+	assert.Nil(t, r.LineChoice)
+	assert.Equal(t, later, r.UpdatedAt)
+	assert.True(t, r.IsTouched(incoming.FieldLines), "the rest of the reading stays")
+}

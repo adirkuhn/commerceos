@@ -80,6 +80,19 @@ func (s *Service) noteEdits(ctx context.Context, before, after incoming.Document
 	return s.reading.recs.SaveRecognition(ctx, rec)
 }
 
+// endLineChoice drops a choice of lines once the draft is booked: it is
+// about a draft's lines only.
+func (s *Service) endLineChoice(ctx context.Context, id string) error {
+	if s.reading == nil {
+		return nil
+	}
+	rec, err := s.reading.recs.GetRecognition(ctx, id)
+	if err != nil || rec == nil || !rec.DropLineChoice(s.now().UTC()) {
+		return err
+	}
+	return s.reading.recs.SaveRecognition(ctx, rec)
+}
+
 // learn remembers what a booked document's supplier's lines got.
 func (s *Service) learn(ctx context.Context, d incoming.Document) error {
 	if s.reading == nil {

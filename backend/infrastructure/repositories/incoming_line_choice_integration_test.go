@@ -84,3 +84,27 @@ func TestMigrationIncomingLineChoice_Integration(t *testing.T) {
 	require.NoError(t, goose.Up(sqlDB, migrationsDir, goose.WithAllowMissing()))
 	assert.True(t, has())
 }
+
+// Deleting a draft takes its recognition, choice included, along.
+func TestIncomingRecognition_GoesWithItsDocument(t *testing.T) {
+	gdb := newIntegrationDB(t)
+	repo := repositories.NewIncomingDocumentRepo(gdb)
+	tenantID, ctx := newTestTenant()
+
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		now := time.Now().UTC().Truncate(time.Second)
+		d := &incoming.Document{TenantID: tenantID, Kind: incoming.PurchaseInvoice, Status: incoming.Draft, Currency: "EUR", CreatedAt: now, UpdatedAt: now}
+		require.NoError(t, repo.Create(ctx, d))
+		rec := incoming.NewRecognition(*d, now)
+		rec.Status, rec.ReadAt = incoming.ReadDone, &now
+		rec.LineChoice = &incoming.LineChoice{Lines: []incoming.Line{{Description: "Paper", QuantityMilli: 1000, UnitPriceMinor: 100}}}
+		require.NoError(t, repo.SaveRecognition(ctx, rec))
+
+		require.NoError(t, repo.Delete(ctx, d.ID))
+
+		var n int64
+		require.NoError(t, gdb.WithContext(ctx).Raw(`SELECT count(*) FROM incoming_recognitions WHERE document_id = ?`, d.ID).Scan(&n).Error)
+		assert.Zero(t, n)
+		return nil
+	}))
+}

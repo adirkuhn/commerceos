@@ -407,6 +407,9 @@ func (s *Service) Book(ctx context.Context, id string) (*incoming.Document, erro
 		if err := s.learn(ctx, *d); err != nil {
 			return events.ActionType{}, nil, err
 		}
+		if err := s.endLineChoice(ctx, d.ID); err != nil {
+			return events.ActionType{}, nil, err
+		}
 		return events.IncomingDocumentBooked, eventrecord.Data{"kind": string(d.Kind), "gross_minor_units": d.Totals().Gross, "currency": d.Currency}, nil
 	})
 }
