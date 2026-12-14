@@ -9,7 +9,7 @@ import type { BankConnection } from '../types'
 vi.mock('../api', () => ({
   listAccounts: vi.fn(), listConnections: vi.fn(), listConnectableBanks: vi.fn(), startConsent: vi.fn(), completeConsent: vi.fn(),
   connectKey: vi.fn(), replaceKey: vi.fn(), syncConnection: vi.fn(), deleteConnection: vi.fn(), unlinkConnectionAccount: vi.fn(),
-  chooseConnectionAccounts: vi.fn(),
+  chooseConnectionAccounts: vi.fn(), generateSigningKey: vi.fn(), removeSigningKey: vi.fn(),
 }))
 import * as api from '../api'
 import { BankConnections } from '../BankConnections'
@@ -21,7 +21,7 @@ const ON = { enabled: true, enable_banking: true, revolut: true }
 function connection(over: Partial<BankConnection> = {}): BankConnection {
   return {
     id: 'conn-1', provider: 'enablebanking', bank_name: 'Example Bank', country: 'NL', status: 'linked',
-    valid_until: '2027-06-01T10:00:00Z', last_synced_at: '2026-12-03T06:00:00Z', last_error_code: '', next_attempt_at: null,
+    valid_until: '2027-06-01T10:00:00Z', last_synced_at: '2026-12-03T06:00:00Z', last_error_code: '', next_attempt_at: null, signing_public_key: '',
     accounts: [{ account_id: 'acc-1', synced_at: '2026-12-03T06:00:00Z' }], offers: [], created_at: '2026-12-01T10:00:00Z',
     ...over,
   }
@@ -102,7 +102,7 @@ describe('BankConnections', () => {
 
     expect(screen.queryByRole('button', { name: 'Go to the bank' })).not.toBeInTheDocument()
     await userEvent.click(await screen.findByRole('button', { name: 'Paste an API key' }))
-    await userEvent.type(screen.getByLabelText('Read-only API key'), 'read-only-key')
+    await userEvent.type(screen.getByLabelText('API key'), 'read-only-key')
     await userEvent.click(screen.getByRole('button', { name: 'Connect' }))
 
     expect(api.connectKey).toHaveBeenCalledWith('t', 'read-only-key')
@@ -136,6 +136,91 @@ describe('BankConnections', () => {
     expect(await screen.findByText('Access ended')).toBeInTheDocument()
     expect(screen.getByText(/The bank no longer gives access/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Fetch now' })).not.toBeInTheDocument()
+  })
+})
+
+const PUBLIC_KEY = '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAexampleexampleexample=\n-----END PUBLIC KEY-----\n'
+
+function revolut(over: Partial<BankConnection> = {}): BankConnection {
+  return connection({ id: 'conn-2', provider: 'revolut', bank_name: 'Revolut Business', country: '', valid_until: null, ...over })
+}
+
+describe('BankConnections with Revolut', () => {
+  it('makes a signing key first, shows its public key to copy, then takes the API key', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    const pending = revolut({ id: 'conn-9', status: 'pending', accounts: [], last_synced_at: null, signing_public_key: PUBLIC_KEY })
+    vi.mocked(api.listConnections)
+      .mockResolvedValueOnce({ availability: { ...ON, enable_banking: false }, connections: [] })
+      .mockResolvedValue({ availability: { ...ON, enable_banking: false }, connections: [pending] })
+    vi.mocked(api.generateSigningKey).mockResolvedValue(pending)
+    vi.mocked(api.replaceKey).mockResolvedValue(revolut({ status: 'choose_accounts' }))
+    renderAt(<BankConnections token="t" onBack={vi.fn()} />, '/bank/connections')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Make a signing key first' }))
+    expect(api.generateSigningKey).toHaveBeenCalledWith('t')
+
+    const row = await screen.findByTestId('bank-connection')
+    expect(within(row).getByText('Waiting for the API key')).toBeInTheDocument()
+    expect(within(row).getByLabelText('Public key')).toHaveValue(PUBLIC_KEY)
+    expect(within(row).getByText(/paste this public key/)).toBeInTheDocument()
+    await userEvent.click(within(row).getByRole('button', { name: 'Copy public key' }))
+    expect(writeText).toHaveBeenCalledWith(PUBLIC_KEY)
+    expect(await within(row).findByText('Copied.')).toBeInTheDocument()
+
+    await userEvent.click(within(row).getByRole('button', { name: 'Paste the API key' }))
+    await userEvent.type(screen.getByLabelText('API key'), 'signed-key')
+    await userEvent.click(screen.getByRole('button', { name: 'Connect' }))
+    expect(api.replaceKey).toHaveBeenCalledWith('t', 'conn-9', 'signed-key')
+    expect(await screen.findByText('Connected.')).toBeInTheDocument()
+  })
+
+  it('adds, replaces and removes the signing key of a connection', async () => {
+    vi.mocked(api.listConnections).mockResolvedValue({ availability: ON, connections: [revolut({ signing_public_key: PUBLIC_KEY })] })
+    vi.mocked(api.generateSigningKey).mockResolvedValue(revolut({ signing_public_key: PUBLIC_KEY }))
+    vi.mocked(api.removeSigningKey).mockResolvedValue(revolut())
+    renderAt(<BankConnections token="t" onBack={vi.fn()} />, '/bank/connections')
+
+    const row = await screen.findByTestId('bank-connection')
+    expect(within(row).getByLabelText('Public key')).toHaveValue(PUBLIC_KEY)
+    await userEvent.click(within(row).getByRole('button', { name: 'Make a new signing key' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(within(dialog).getByText(/stops working/)).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Make a new signing key' }))
+    await waitFor(() => expect(api.generateSigningKey).toHaveBeenCalledWith('t', 'conn-2'))
+
+    await userEvent.click(within(row).getByRole('button', { name: 'Stop signing' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Stop signing' }))
+    await waitFor(() => expect(api.removeSigningKey).toHaveBeenCalledWith('t', 'conn-2'))
+  })
+
+  it('offers a signing key to a connection without one', async () => {
+    vi.mocked(api.listConnections).mockResolvedValue({ availability: ON, connections: [revolut()] })
+    vi.mocked(api.generateSigningKey).mockResolvedValue(revolut({ signing_public_key: PUBLIC_KEY }))
+    renderAt(<BankConnections token="t" onBack={vi.fn()} />, '/bank/connections')
+
+    const row = await screen.findByTestId('bank-connection')
+    expect(within(row).queryByLabelText('Public key')).not.toBeInTheDocument()
+    await userEvent.click(within(row).getByRole('button', { name: 'Add a signing key' }))
+    await waitFor(() => expect(api.generateSigningKey).toHaveBeenCalledWith('t', 'conn-2'))
+  })
+
+  it.each([
+    ['BANK_CONNECTION_KEY_REJECTED', /Revolut does not accept this API key/],
+    ['BANK_CONNECTION_PERMISSION', /Accounts: Read and Transactions: Read/],
+    ['BANK_CONNECTION_SIGNATURE', /needs signed requests/],
+    ['BANK_CONNECTION_IP_NOT_ALLOWED', /certain IP addresses/],
+  ])('says why Revolut refused the key (%s) and lets it be fetched again', async (code, text) => {
+    vi.mocked(api.listConnections).mockResolvedValue({
+      availability: ON, connections: [revolut({ status: 'failing', last_error_code: code, next_attempt_at: '2026-12-04T11:00:00Z' })],
+    })
+    vi.mocked(api.syncConnection).mockResolvedValue({ added: 1, skipped: 0 })
+    renderAt(<BankConnections token="t" onBack={vi.fn()} />, '/bank/connections')
+
+    const row = await screen.findByTestId('bank-connection')
+    expect(within(row).getByText(text)).toBeInTheDocument()
+    await userEvent.click(within(row).getByRole('button', { name: 'Fetch now' }))
+    await waitFor(() => expect(api.syncConnection).toHaveBeenCalledWith('t', 'conn-2'))
   })
 })
 

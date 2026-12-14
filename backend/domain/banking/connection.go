@@ -32,6 +32,18 @@ var (
 	ErrConnectionNoAccounts    = errs.New("BANK_CONNECTION_NO_ACCOUNTS", "the bank gave access to no account")
 	ErrConnectionNotOffered    = errs.New("BANK_CONNECTION_NOT_OFFERED", "choose from the accounts the bank gave access to")
 	ErrConnectionForbidden     = errs.New("BANK_CONNECTION_FORBIDDEN", "only an owner or admin can connect, read or remove a bank connection")
+
+	// Why Revolut refused a key connection. None stops the daily reading:
+	// fixing the key in Revolut is enough for the next one to work.
+	ErrConnectionKeyRejected  = errs.New("BANK_CONNECTION_KEY_REJECTED", "Revolut does not accept this API key: it is wrong, revoked or past its expiry date; make a new one and paste it here")
+	ErrConnectionPermission   = errs.New("BANK_CONNECTION_PERMISSION", "the API key lacks a permission; in Revolut, give it Accounts read and Transactions read")
+	ErrConnectionSignature    = errs.New("BANK_CONNECTION_SIGNATURE", "this key needs signed requests: add the signing key, and upload its public key to the key in Revolut")
+	ErrConnectionIPNotAllowed = errs.New("BANK_CONNECTION_IP_NOT_ALLOWED", "the key only allows certain IP addresses; add the server's or remove the limit")
+	ErrConnectionClock        = errs.New("BANK_CONNECTION_CLOCK", "Revolut refused the time of the request; the server's clock is off")
+	// ErrConnectionKeyUnreadable: the sealed key no longer opens, as when
+	// the installation's secret changed.
+	ErrConnectionKeyUnreadable      = errs.New("BANK_CONNECTION_KEY_UNREADABLE", "the stored key cannot be opened; paste the API key again")
+	ErrConnectionSigningKeyRequired = errs.New("BANK_CONNECTION_SIGNING_KEY_REQUIRED", "make a signing key first")
 )
 
 // FeedProvider is who a live connection reads through.
@@ -40,7 +52,8 @@ type FeedProvider string
 const (
 	// FeedEnableBanking is a PSD2 consent given at the bank.
 	FeedEnableBanking FeedProvider = "enablebanking"
-	// FeedRevolut is a Revolut Business read-only API key.
+	// FeedRevolut is a Revolut Business API key, with a signing key when
+	// Revolut wants its requests signed.
 	FeedRevolut FeedProvider = "revolut"
 )
 
@@ -103,8 +116,13 @@ type Connection struct {
 	Country  string
 	// SessionID is the authorised consent session.
 	SessionID string
-	// KeyEncrypted is the sealed API key of a key connection.
+	// KeyEncrypted is the sealed API key of a key connection; "" while one
+	// waits for the key to be made with its signing key.
 	KeyEncrypted string
+	// SigningKeyEncrypted is the sealed private key (PEM) a key
+	// connection's requests are signed with; "" sends them unsigned. Its
+	// public key is derived from it, never kept.
+	SigningKeyEncrypted string
 	// StateHash finds a consent being given at the bank; "" once given.
 	StateHash  string
 	ValidUntil *time.Time
@@ -166,6 +184,44 @@ func NewKeyConnection(tenantID, keyEncrypted string, now time.Time) (*Connection
 	return c, nil
 }
 
+// NewSigningKeyConnection starts a Revolut connection with a signing key
+// (sealed): the account holder gives its public key to Revolut when making
+// the API key, then pastes that key here (ReplaceKey). Until then it is
+// pending.
+func NewSigningKeyConnection(tenantID, signingKeyEncrypted string, now time.Time) (*Connection, error) {
+	if signingKeyEncrypted == "" {
+		return nil, ErrConnectionSigningKeyRequired
+	}
+	return &Connection{TenantID: tenantID, Provider: FeedRevolut, BankName: revolutName,
+		SigningKeyEncrypted: signingKeyEncrypted, CreatedAt: now, UpdatedAt: now}, nil
+}
+
+// SetSigningKey signs a key connection's requests with a new key (sealed)
+// from now on; the next run reads it again.
+func (c *Connection) SetSigningKey(signingKeyEncrypted string, now time.Time) error {
+	switch {
+	case c.Provider != FeedRevolut:
+		return ErrConnectionWrongKind
+	case signingKeyEncrypted == "":
+		return ErrConnectionSigningKeyRequired
+	}
+	c.SigningKeyEncrypted, c.NextAttemptAt, c.UpdatedAt = signingKeyEncrypted, nil, now
+	return nil
+}
+
+// RemoveSigningKey sends a key connection's requests unsigned again. One
+// still waiting for its API key keeps it: it would be left with nothing.
+func (c *Connection) RemoveSigningKey(now time.Time) error {
+	switch {
+	case c.Provider != FeedRevolut:
+		return ErrConnectionWrongKind
+	case c.KeyEncrypted == "":
+		return ErrConnectionKeyRequired
+	}
+	c.SigningKeyEncrypted, c.NextAttemptAt, c.UpdatedAt = "", nil, now
+	return nil
+}
+
 // ReplaceKey puts a new key on a key connection.
 func (c *Connection) ReplaceKey(keyEncrypted string, now time.Time) error {
 	switch {
@@ -185,8 +241,15 @@ func (c Connection) authorised() bool {
 	return c.SessionID != ""
 }
 
+// expired reports a consent that ended or that the bank stopped honouring.
+// A key never expires here: whatever Revolut refused it for (also the
+// BANK_CONNECTION_EXPIRED older versions recorded), it is read again on
+// the next run, so fixing the key in Revolut is enough.
 func (c Connection) expired(now time.Time) bool {
-	return c.LastErrorCode == ErrConnectionExpired.Code() || (c.ValidUntil != nil && !now.Before(*c.ValidUntil))
+	if c.ValidUntil != nil && !now.Before(*c.ValidUntil) {
+		return true
+	}
+	return c.Provider != FeedRevolut && c.LastErrorCode == ErrConnectionExpired.Code()
 }
 
 // Status says how the connection stands at now.

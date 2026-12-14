@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/adirkuhn/commerceos/domain/bankfeed"
+	"github.com/adirkuhn/commerceos/internal/crypto"
 )
 
 // Link implements bankfeed.KeyLink for Revolut Business. Whether key links
@@ -19,31 +20,49 @@ type Link struct {
 	HTTP    *http.Client
 }
 
-func (l Link) client(key string) (*Client, error) {
-	key = strings.TrimSpace(key)
+func (l Link) client(a bankfeed.KeyAccess) (*Client, error) {
+	key := strings.TrimSpace(a.Key)
 	if key == "" {
 		return nil, bankfeed.ErrNotConfigured
 	}
-	return &Client{BaseURL: l.BaseURL, Key: key, HTTP: l.HTTP}, nil
+	c := &Client{BaseURL: l.BaseURL, Key: key, HTTP: l.HTTP}
+	if strings.TrimSpace(a.SigningKey) != "" {
+		signer, err := crypto.ParseSigningKey(a.SigningKey)
+		if err != nil {
+			return nil, fmt.Errorf("%w: the signing key cannot be read", bankfeed.ErrNotConfigured)
+		}
+		c.SigningKey = signer
+	}
+	return c, nil
 }
 
-// feedError tells the caller what an error means for the link: a rejected
-// key has to be replaced, as an expired consent has to be renewed.
+// feedErrors says what each refusal means for the link.
+var feedErrors = []struct{ from, to error }{
+	{ErrKeyRejected, bankfeed.ErrKeyRejected},
+	{ErrPermission, bankfeed.ErrPermission},
+	{ErrSignature, bankfeed.ErrSignature},
+	{ErrIPRejected, bankfeed.ErrIPNotAllowed},
+	{ErrTimestamp, bankfeed.ErrClock},
+	{ErrRateLimited, bankfeed.ErrRateLimited},
+}
+
+// feedError tells the caller what an error means for the link; Revolut's
+// own words stay in the text, for the log.
 func feedError(err error) error {
-	switch {
-	case err == nil, errors.Is(err, context.Canceled):
+	if err == nil || errors.Is(err, context.Canceled) {
 		return err
-	case errors.Is(err, ErrKeyRejected):
-		return fmt.Errorf("%w (%v)", bankfeed.ErrExpired, err)
-	case errors.Is(err, ErrRateLimited):
-		return fmt.Errorf("%w (%v)", bankfeed.ErrRateLimited, err)
+	}
+	for _, e := range feedErrors {
+		if errors.Is(err, e.from) {
+			return fmt.Errorf("%w (%v)", e.to, err)
+		}
 	}
 	return fmt.Errorf("%w: %v", bankfeed.ErrFailed, err)
 }
 
 // Accounts lists the active accounts the key reads.
-func (l Link) Accounts(ctx context.Context, key string) ([]bankfeed.Account, error) {
-	c, err := l.client(key)
+func (l Link) Accounts(ctx context.Context, access bankfeed.KeyAccess) ([]bankfeed.Account, error) {
+	c, err := l.client(access)
 	if err != nil {
 		return nil, err
 	}
@@ -59,15 +78,15 @@ func (l Link) Accounts(ctx context.Context, key string) ([]bankfeed.Account, err
 }
 
 // Feed reads transactions with the key.
-func (l Link) Feed(key string) bankfeed.Feed { return feed{l: l, key: key} }
+func (l Link) Feed(access bankfeed.KeyAccess) bankfeed.Feed { return feed{l: l, access: access} }
 
 type feed struct {
-	l   Link
-	key string
+	l      Link
+	access bankfeed.KeyAccess
 }
 
 func (f feed) Transactions(ctx context.Context, accountID string, since time.Time) ([]bankfeed.Transaction, error) {
-	c, err := f.l.client(f.key)
+	c, err := f.l.client(f.access)
 	if err != nil {
 		return nil, err
 	}

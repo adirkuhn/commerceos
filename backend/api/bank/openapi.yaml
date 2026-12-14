@@ -663,7 +663,13 @@ paths:
     post:
       operationId: connectBankKey
       summary: Connect Revolut Business with a read-only API key (owner/admin)
-      description: The key is stored sealed and never returned.
+      description: >
+        For a key made without a signing key; one made with a signing key
+        starts at /bank-connections/signing-keys. The key is stored sealed
+        and never returned. 422 with why Revolut refused it:
+        BANK_CONNECTION_KEY_REJECTED, BANK_CONNECTION_PERMISSION,
+        BANK_CONNECTION_SIGNATURE, BANK_CONNECTION_IP_NOT_ALLOWED,
+        BANK_CONNECTION_CLOCK, BANK_CONNECTION_RATE_LIMITED.
       requestBody:
         required: true
         content:
@@ -672,6 +678,26 @@ paths:
       responses:
         '201':
           description: connected
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankConnectionResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-connections/signing-keys:
+    post:
+      operationId: generateBankSigningKey
+      summary: Start a Revolut connection with a new signing key (owner/admin)
+      description: >
+        Makes an Ed25519 key pair and keeps the private key sealed; the
+        connection answered carries the public key (signing_public_key) to
+        upload in Revolut's API Console when making the API key. It is
+        pending until that key is put on it (PUT /bank-connections/{id}/key);
+        every request with it is signed. A connection never given its key
+        is cleared away like an unfinished consent.
+      responses:
+        '201':
+          description: started
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BankConnectionResponse' }
@@ -695,11 +721,47 @@ paths:
     put:
       operationId: replaceBankKey
       summary: Put a new API key on a Revolut connection (owner/admin)
+      description: >
+        Revolut is asked for the accounts with it, signed with the
+        connection's signing key if it has one. 422 as for
+        /bank-connections/keys.
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/BankKeyInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankConnectionResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-connections/{id}/signing-key:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: replaceBankSigningKey
+      summary: Sign a Revolut connection's requests with a new key pair (owner/admin)
+      description: >
+        The old key stops working at once: upload the new public key
+        (signing_public_key) to the API key in Revolut's API Console.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankConnectionResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: removeBankSigningKey
+      summary: Send a Revolut connection's requests unsigned again (owner/admin)
+      description: 422 BANK_CONNECTION_KEY_REQUIRED for a connection still waiting for its API key.
       responses:
         '200':
           description: ok
@@ -716,6 +778,10 @@ paths:
     post:
       operationId: syncBankConnection
       summary: Read a connection now (owner/admin); otherwise it is read once a day
+      description: >
+        A Revolut key is always asked again, whatever it was refused for
+        last time; the reason is kept in last_error_code until a reading
+        works.
       responses:
         '200':
           description: ok
@@ -1425,7 +1491,7 @@ components:
         synced_at: { type: string, format: date-time, nullable: true }
     BankConnection:
       type: object
-      required: [id, provider, bank_name, country, status, valid_until, last_synced_at, last_error_code, next_attempt_at, accounts, offers, created_at]
+      required: [id, provider, bank_name, country, status, valid_until, last_synced_at, last_error_code, next_attempt_at, signing_public_key, accounts, offers, created_at]
       properties:
         id: { type: string }
         provider: { type: string, enum: [enablebanking, revolut] }
@@ -1434,8 +1500,17 @@ components:
         status: { type: string, enum: [pending, choose_accounts, no_accounts, linked, failing, expired] }
         valid_until: { type: string, format: date-time, nullable: true }
         last_synced_at: { type: string, format: date-time, nullable: true }
-        last_error_code: { type: string }
+        last_error_code:
+          type: string
+          description: why the last reading failed, an error code (e.g. BANK_CONNECTION_KEY_REJECTED); empty when it worked
         next_attempt_at: { type: string, format: date-time, nullable: true }
+        signing_public_key:
+          type: string
+          description: >
+            PEM public key of the Ed25519 key a Revolut connection's requests
+            are signed with, to upload in Revolut's API Console; empty when
+            they are not signed. Worked out from the private key, which is
+            never returned.
         accounts:
           type: array
           items: { $ref: '#/components/schemas/BankConnectionAccount' }

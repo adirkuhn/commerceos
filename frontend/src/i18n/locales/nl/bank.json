@@ -338,9 +338,9 @@
     "loadingBanks": "Banken laden…",
     "goToBank": "Naar de bank",
     "revolutTitle": "Revolut Business",
-    "revolutText": "Koppel met een API-sleutel met alleen leesrechten die je in Revolut Business maakt (Instellingen → API).",
+    "revolutText": "Koppel met een API-sleutel die je maakt in de API Console van Revolut. Geef hem Accounts: Read en Transactions: Read.",
     "pasteKey": "API-sleutel plakken",
-    "keyLabel": "API-sleutel (alleen lezen)",
+    "keyLabel": "API-sleutel",
     "keyHint": "De sleutel wordt versleuteld bewaard en nooit meer getoond.",
     "connect": "Koppelen",
     "cancel": "Annuleren",
@@ -372,7 +372,8 @@
       "no_accounts": "Geen rekeningen",
       "linked": "Gekoppeld",
       "failing": "Niet gelezen",
-      "expired": "Toegang verlopen"
+      "expired": "Toegang verlopen",
+      "pending_key": "Wacht op de API-sleutel"
     },
     "openSettings": "Instellingen voor bankkoppelingen openen",
     "ebNotSetUp": "Om een bank via Enable Banking te koppelen, stel je eerst de applicatie in bij Instellingen.",
@@ -384,6 +385,25 @@
       "none": "Geen ervan ophalen",
       "done_one": "{{count}} rekening wordt opgehaald.",
       "done_other": "{{count}} rekeningen worden opgehaald."
+    },
+    "makeSigningKey": "Eerst een ondertekeningssleutel maken",
+    "signingHint": "Vraagt Revolut om een ondertekeningssleutel als je de API-sleutel maakt? Maak er hier eerst een.",
+    "signing": {
+      "title": "Ondertekeningssleutel",
+      "publicKey": "Publieke sleutel",
+      "copy": "Publieke sleutel kopiëren",
+      "copied": "Gekopieerd.",
+      "stepsPending": "Maak in de API Console van Revolut een nieuwe API-sleutel met Accounts: Read en Transactions: Read. Vraagt Revolut om een ondertekeningssleutel, plak dan deze publieke sleutel. Plak daarna hier de API-sleutel die Revolut toont.",
+      "text": "Elk verzoek met de API-sleutel van deze koppeling wordt ondertekend. Deze publieke sleutel hoort bij de API-sleutel in de API Console van Revolut.",
+      "pasteKey": "API-sleutel plakken",
+      "add": "Ondertekeningssleutel toevoegen",
+      "addHint": "Alleen nodig als de API-sleutel met een ondertekeningssleutel is gemaakt.",
+      "replace": "Nieuwe ondertekeningssleutel maken",
+      "confirmReplace": "Nieuwe ondertekeningssleutel maken?",
+      "confirmReplaceText": "De huidige sleutel werkt meteen niet meer: upload de nieuwe publieke sleutel bij de API-sleutel in de API Console van Revolut.",
+      "remove": "Niet meer ondertekenen",
+      "confirmRemove": "Verzoeken niet meer ondertekenen?",
+      "confirmRemoveText": "Verzoeken gaan weer zonder handtekening. Revolut weigert ze als de API-sleutel met een ondertekeningssleutel is gemaakt."
     }
   },
   "settings": {
@@ -420,7 +440,7 @@
     "check": "Applicatie testen",
     "checking": "Testen…",
     "checkOk": "Enable Banking heeft de applicatie geaccepteerd.",
-    "revolutText": "Revolut Business koppel je met een API-sleutel met alleen leesrechten, die je op de pagina Bankkoppelingen plakt zodra koppelingen aan staan.",
+    "revolutText": "Revolut Business koppel je met een API-sleutel (ondertekend, als Revolut daarom vraagt), die je op de pagina Bankkoppelingen plakt zodra koppelingen aan staan.",
     "openConnections": "Bankkoppelingen openen",
     "save": "Opslaan",
     "saved": "Opgeslagen."

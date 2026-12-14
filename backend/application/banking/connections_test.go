@@ -146,6 +146,8 @@ type fakeBank struct {
 	state     string
 	closed    []string
 	authorize error
+	// access is what the key link was last used with.
+	access []bankfeed.KeyAccess
 }
 
 func newFakeBank() *fakeBank {
@@ -195,14 +197,18 @@ func (f *fakeBank) Transactions(_ context.Context, account string, since time.Ti
 	return f.txs[account], nil
 }
 
-func (f *fakeBank) Accounts(_ context.Context, key string) ([]bankfeed.Account, error) {
-	if key == "bad" {
-		return nil, fmt.Errorf("%w: rejected", bankfeed.ErrExpired)
+func (f *fakeBank) Accounts(_ context.Context, a bankfeed.KeyAccess) ([]bankfeed.Account, error) {
+	f.access = append(f.access, a)
+	if a.Key == "bad" {
+		return nil, fmt.Errorf("%w: rejected", bankfeed.ErrKeyRejected)
 	}
 	return f.accounts, f.err
 }
 
-func (f *fakeBank) Feed(key string) bankfeed.Feed { return f }
+func (f *fakeBank) Feed(a bankfeed.KeyAccess) bankfeed.Feed {
+	f.access = append(f.access, a)
+	return f
+}
 
 type memNotifier struct {
 	got []appnotifications.CreateNotificationInput
@@ -227,7 +233,9 @@ type memSettings struct {
 	byTenant map[string]banking.ConnectionSettings
 }
 
-func newMemSettings() *memSettings { return &memSettings{byTenant: map[string]banking.ConnectionSettings{}} }
+func newMemSettings() *memSettings {
+	return &memSettings{byTenant: map[string]banking.ConnectionSettings{}}
+}
 
 func (m *memSettings) GetSettings(ctx context.Context) (*banking.ConnectionSettings, error) {
 	id := tenant.IDFromContext(ctx)
@@ -440,7 +448,7 @@ func TestConnectKey_SealsTheKey(t *testing.T) {
 	}
 
 	_, err = svc.ConnectKey(adminCtx(), "bad")
-	assert.ErrorIs(t, err, banking.ErrConnectionExpired)
+	assert.ErrorIs(t, err, banking.ErrConnectionKeyRejected)
 	_, err = svc.ConnectKey(adminCtx(), " ")
 	assert.ErrorIs(t, err, banking.ErrConnectionKeyRequired)
 }
@@ -654,4 +662,175 @@ func TestConnections_OnlyOwnersAndAdmins(t *testing.T) {
 	list, err := svc.ListConnections(member)
 	require.NoError(t, err, "anyone may see them")
 	assert.Len(t, list, 1)
+}
+
+// connectKey links Revolut with a key and every account it reads.
+func connectKey(t *testing.T, svc *bankingapp.Service) *banking.Connection {
+	t.Helper()
+	c, err := svc.ConnectKey(adminCtx(), "read-only-key")
+	require.NoError(t, err)
+	return chooseAll(t, svc, c)
+}
+
+func TestSyncNow_ARefusedKeyIsTriedAgainAndClearedWhenFixed(t *testing.T) {
+	for cause, want := range map[error]error{
+		bankfeed.ErrKeyRejected:  banking.ErrConnectionKeyRejected,
+		bankfeed.ErrPermission:   banking.ErrConnectionPermission,
+		bankfeed.ErrSignature:    banking.ErrConnectionSignature,
+		bankfeed.ErrIPNotAllowed: banking.ErrConnectionIPNotAllowed,
+		bankfeed.ErrClock:        banking.ErrConnectionClock,
+		bankfeed.ErrRateLimited:  banking.ErrConnectionRateLimited,
+	} {
+		svc, fd := setupFeeds(t, true)
+		c := connectKey(t, svc)
+		fd.bank.err = fmt.Errorf("%w (Revolut's own words)", cause)
+
+		_, err := svc.SyncNow(adminCtx(), c.ID)
+		assert.ErrorIs(t, err, want)
+		got := fd.conns.byID[c.ID]
+		assert.Equal(t, want.(interface{ Code() string }).Code(), got.LastErrorCode, "the page says why")
+		assert.Equal(t, banking.ConnectionFailing, got.Status(now))
+
+		_, err = svc.SyncNow(adminCtx(), c.ID)
+		assert.ErrorIs(t, err, want, "Sync now asks Revolut again")
+
+		fd.bank.err = nil
+		res, err := svc.SyncNow(adminCtx(), c.ID)
+		require.NoError(t, err, "%v: fixed in Revolut, it works again", cause)
+		assert.Equal(t, 1, res.Added)
+		got = fd.conns.byID[c.ID]
+		assert.Empty(t, got.LastErrorCode)
+		assert.Zero(t, got.Failures)
+	}
+}
+
+func TestSyncNow_AKeyMarkedExpiredByAnOlderVersionIsReadAgain(t *testing.T) {
+	svc, fd := setupFeeds(t, true)
+	c := connectKey(t, svc)
+	stored := fd.conns.byID[c.ID]
+	stored.Failed(now.Add(-time.Hour), banking.ErrConnectionExpired.Code(), false)
+	fd.conns.byID[c.ID] = stored
+
+	res, err := svc.SyncNow(adminCtx(), c.ID)
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, res.Added)
+	assert.Empty(t, fd.conns.byID[c.ID].LastErrorCode)
+}
+
+func TestSyncer_ReadsRevolutDailyWithoutDoubles(t *testing.T) {
+	svc, fd := setupFeeds(t, true)
+	c := connectKey(t, svc)
+
+	require.NoError(t, svc.Syncer().Run(context.Background()))
+	require.Len(t, fd.repo.txs, 1)
+	assert.Equal(t, now.AddDate(0, 0, -90).Truncate(24*time.Hour), fd.bank.since["ext-main"], "the first read goes 90 days back")
+
+	require.NoError(t, svc.Syncer().Run(context.Background()), "not due again the same day")
+	day := now.Add(24 * time.Hour)
+	svc.WithClock(func() time.Time { return day })
+	fd.bank.txs["ext-main"] = append(fd.bank.txs["ext-main"],
+		bankfeed.Transaction{ExternalID: "t2", BookingDate: day, AmountMinor: -1200, Currency: "EUR", Description: "INV-2026-0002"})
+	require.NoError(t, svc.Syncer().Run(context.Background()))
+
+	assert.Len(t, fd.repo.txs, 2, "the next day brings only what is new")
+	assert.Equal(t, time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), fd.bank.since["ext-main"], "with three days' overlap")
+	got := fd.conns.byID[c.ID]
+	assert.Equal(t, day, *got.LastSyncedAt)
+	for _, a := range fd.bank.access {
+		assert.Equal(t, "read-only-key", a.Key)
+	}
+}
+
+func TestSyncer_RetriesARefusedKey(t *testing.T) {
+	svc, fd := setupFeeds(t, true)
+	c := connectKey(t, svc)
+	fd.bank.err = fmt.Errorf("%w: 401", bankfeed.ErrKeyRejected)
+	require.NoError(t, svc.Syncer().Run(context.Background()))
+	assert.Equal(t, banking.ErrConnectionKeyRejected.Code(), fd.conns.byID[c.ID].LastErrorCode)
+
+	fd.bank.err = nil
+	svc.WithClock(func() time.Time { return now.Add(time.Hour) })
+	require.NoError(t, svc.Syncer().Run(context.Background()))
+
+	assert.Empty(t, fd.conns.byID[c.ID].LastErrorCode, "the key was fixed in Revolut")
+	assert.Len(t, fd.repo.txs, 1)
+}
+
+func TestSigningKey_MadeFirstThenTheAPIKey(t *testing.T) {
+	svc, fd := setupFeeds(t, true)
+
+	c, err := svc.GenerateSigningKey(adminCtx(), "")
+
+	require.NoError(t, err)
+	assert.Equal(t, banking.FeedRevolut, c.Provider)
+	assert.Equal(t, banking.ConnectionPending, c.Status(now))
+	pem, err := crypto.Decrypt(secret, c.SigningKeyEncrypted)
+	require.NoError(t, err)
+	assert.Contains(t, pem, "PRIVATE KEY")
+	pub := svc.SigningPublicKey(*c)
+	assert.Contains(t, pub, "-----BEGIN PUBLIC KEY-----")
+	assert.NotContains(t, pub, "PRIVATE")
+	assert.Contains(t, fd.outbox.Subjects(), "bank.connection.signing_key_changed")
+	for _, e := range fd.outbox.Events {
+		assert.NotContains(t, fmt.Sprint(e.Payload), "KEY-----")
+	}
+
+	linked, err := svc.ReplaceKey(adminCtx(), c.ID, " signed-key ")
+	require.NoError(t, err)
+	assert.Equal(t, banking.ConnectionChooseAccounts, linked.Status(now))
+	assert.Equal(t, bankfeed.KeyAccess{Key: "signed-key", SigningKey: pem}, fd.bank.access[len(fd.bank.access)-1], "Revolut is asked with signed requests")
+
+	linked = chooseAll(t, svc, linked)
+	_, err = svc.SyncNow(adminCtx(), linked.ID)
+	require.NoError(t, err)
+	assert.Equal(t, pem, fd.bank.access[len(fd.bank.access)-1].SigningKey, "the daily reading signs too")
+}
+
+func TestSigningKey_ReplacedAndRemovedOnAConnection(t *testing.T) {
+	svc, fd := setupFeeds(t, true)
+	c := connectKey(t, svc)
+	assert.Empty(t, svc.SigningPublicKey(*c))
+
+	signed, err := svc.GenerateSigningKey(adminCtx(), c.ID)
+	require.NoError(t, err)
+	first := svc.SigningPublicKey(*signed)
+	require.NotEmpty(t, first)
+	again, err := svc.GenerateSigningKey(adminCtx(), c.ID)
+	require.NoError(t, err)
+	assert.NotEqual(t, first, svc.SigningPublicKey(*again), "a new key pair")
+	assert.Len(t, fd.conns.byID, 1)
+	assert.Len(t, fd.conns.byID[c.ID].Accounts, 2, "the accounts stay linked")
+
+	unsigned, err := svc.RemoveSigningKey(adminCtx(), c.ID)
+	require.NoError(t, err)
+	assert.Empty(t, unsigned.SigningKeyEncrypted)
+	assert.Empty(t, fd.conns.byID[c.ID].SigningKeyEncrypted)
+
+	member := tenant.WithRole(shopCtx(), tenant.RoleCustomerUser)
+	_, err = svc.GenerateSigningKey(member, c.ID)
+	assert.ErrorIs(t, err, banking.ErrConnectionForbidden)
+	_, err = svc.RemoveSigningKey(member, c.ID)
+	assert.ErrorIs(t, err, banking.ErrConnectionForbidden)
+	_, err = svc.GenerateSigningKey(adminCtx(), "nope")
+	assert.ErrorIs(t, err, banking.ErrConnectionNotFound)
+}
+
+func TestSigningKey_RefusedWhileConnectionsAreOff(t *testing.T) {
+	svc, _ := setupFeeds(t, false)
+	_, err := svc.GenerateSigningKey(adminCtx(), "")
+	assert.ErrorIs(t, err, banking.ErrConnectionsOff)
+}
+
+func TestSyncNow_AKeyThatNoLongerOpensSaysSo(t *testing.T) {
+	svc, fd := setupFeeds(t, true)
+	c := connectKey(t, svc)
+	stored := fd.conns.byID[c.ID]
+	stored.KeyEncrypted = "sealed-with-another-secret"
+	fd.conns.byID[c.ID] = stored
+
+	_, err := svc.SyncNow(adminCtx(), c.ID)
+
+	assert.ErrorIs(t, err, banking.ErrConnectionKeyUnreadable)
+	assert.Equal(t, banking.ErrConnectionKeyUnreadable.Code(), fd.conns.byID[c.ID].LastErrorCode)
 }

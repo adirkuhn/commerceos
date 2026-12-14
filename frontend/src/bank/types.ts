@@ -303,8 +303,11 @@ export interface BankConnection {
   status: BankConnectionStatus
   valid_until: string | null
   last_synced_at: string | null
+  /** Why the last reading failed (an error code); empty when it worked. */
   last_error_code: string
   next_attempt_at: string | null
+  /** PEM public key a Revolut connection's requests are signed with; empty when unsigned. */
+  signing_public_key: string
   accounts: { account_id: string; synced_at: string | null }[]
   offers: BankConnectionOffer[]
   created_at: string
