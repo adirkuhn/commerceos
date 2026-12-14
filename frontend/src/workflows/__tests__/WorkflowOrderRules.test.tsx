@@ -18,7 +18,7 @@ const options = {
 
 const rule = (over: Partial<OrderRule> = {}): OrderRule => ({
   id: 'r-1', workflow_id: 'wf-1', name: 'POS sales', enabled: true, sources: ['pos'], payment_methods: [],
-  trigger_status: 'completed', action: 'issue', send_email: false, active_from: '2026-12-03', created_at: '', updated_at: '', ...over,
+  trigger_status: 'completed', action: 'issue', send_email: false, settle: false, active_from: '2026-12-03', created_at: '', updated_at: '', ...over,
 })
 
 beforeEach(() => {
@@ -48,7 +48,7 @@ describe('workflow order -> invoice rules', () => {
 
     await waitFor(() => expect(api.createOrderRule).toHaveBeenCalledWith('tok', 'wf-1', {
       name: 'Woo shipped', enabled: true, sources: ['woocommerce'], payment_methods: ['ideal'],
-      trigger_status: 'shipped', action: 'issue', send_email: true,
+      trigger_status: 'shipped', action: 'issue', send_email: true, settle: false,
     }))
     expect(await screen.findByText(/Invoices orders made from/)).toBeInTheDocument()
   })
@@ -62,7 +62,22 @@ describe('workflow order -> invoice rules', () => {
     await userEvent.selectOptions(box.getByLabelText('Then'), 'draft')
     await userEvent.click(box.getByRole('button', { name: 'Save rule' }))
 
-    await waitFor(() => expect(api.updateOrderRule).toHaveBeenCalledWith('tok', 'r-1', expect.objectContaining({ action: 'draft', send_email: false })))
+    await waitFor(() => expect(api.updateOrderRule).toHaveBeenCalledWith('tok', 'r-1', expect.objectContaining({ action: 'draft', send_email: false, settle: false })))
+  })
+
+  it('an issued invoice can be paid when the order was', async () => {
+    vi.mocked(api.listOrderRules).mockResolvedValue([rule()])
+    vi.mocked(api.updateOrderRule).mockImplementation((_t, id, input) => Promise.resolve(rule({ ...input, id })))
+    render(<WorkflowOrderRules token="tok" workflowId="wf-1" />)
+
+    const box = within(await screen.findByRole('group', { name: 'POS sales' }))
+    await userEvent.click(box.getByRole('checkbox', { name: 'Record the payment when the order is paid' }))
+    expect(box.getByText(/booked as paid on the issue date/)).toBeInTheDocument()
+    await userEvent.click(box.getByRole('button', { name: 'Save rule' }))
+
+    await waitFor(() => expect(api.updateOrderRule).toHaveBeenCalledWith('tok', 'r-1', expect.objectContaining({ action: 'issue', settle: true })))
+    await userEvent.selectOptions(box.getByLabelText('Then'), 'draft')
+    expect(box.queryByRole('checkbox', { name: 'Record the payment when the order is paid' })).not.toBeInTheDocument()
   })
 
   it('shows why a rule was refused', async () => {

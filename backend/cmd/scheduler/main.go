@@ -417,8 +417,9 @@ func main() {
 
 	// Order -> invoice rules: an order made or changing status is invoiced
 	// by the first of the shop's rules it matches.
+	orderRules := repositories.NewOrderRuleRepo(db)
 	orderRuleApplier := orderrulesapp.NewApplier(orderrulesapp.Deps{
-		DB: db, Rules: repositories.NewOrderRuleRepo(db), Orders: salesOrderRepo, Origins: orderOrigins,
+		DB: db, Rules: orderRules, Settings: orderRules, Orders: salesOrderRepo, Origins: orderOrigins,
 		Activities: repositories.NewSalesOrderActivityRepo(db), Invoices: invoicehandler.NewService(db, outboxRepo),
 		Mailer: documentsUC, Notifier: notifyUC, Outbox: outboxRepo,
 	})

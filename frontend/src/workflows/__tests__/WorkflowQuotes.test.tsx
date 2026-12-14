@@ -13,7 +13,9 @@ vi.mock('../api', () => ({
 vi.mock('../orderRulesApi', () => ({
   listOrderRules: vi.fn(() => Promise.resolve([])), createOrderRule: vi.fn(), updateOrderRule: vi.fn(), deleteOrderRule: vi.fn(),
   getOrderRuleOptions: vi.fn(() => Promise.resolve({ sources: [], statuses: [], payment_methods: [] })),
+  getOrderRuleSettings: vi.fn(() => Promise.resolve({ walk_in_name: '', payment_accounts: [] })), updateOrderRuleSettings: vi.fn(),
 }))
+vi.mock('../../bank/api', () => ({ listAccounts: vi.fn(() => Promise.resolve([])) }))
 vi.mock('../../inventory/api', () => ({ listWarehouses: vi.fn() }))
 import * as api from '../api'
 import * as inventory from '../../inventory/api'

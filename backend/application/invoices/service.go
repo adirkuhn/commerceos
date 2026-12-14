@@ -605,16 +605,29 @@ func (s *Service) salesCodes(ctx context.Context) (map[string]vat.Code, error) {
 }
 
 // FromOrder makes a draft from a sales order: its customer and a line per
-// order line, shipping and fees included, each excluding VAT under its own
-// VAT code (else the nearest to the rate it was taxed at). An order is
-// invoiced once.
+// order line, shipping and fees included, each under its own VAT code
+// (else the nearest to the rate it was taxed at) -- including VAT when the
+// order's goods were stored with it (pricesIncludeTax), else excluding
+// it. An order is invoiced once.
 func (s *Service) FromOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error) {
-	return s.FromOrderUnder(ctx, salesOrderID, nil)
+	return s.FromOrderUnder(ctx, salesOrderID, OrderTerms{})
 }
 
-// FromOrderUnder is FromOrder under a workflow (nil: the customer's, then
-// the shop's default) -- an order rule's.
-func (s *Service) FromOrderUnder(ctx context.Context, salesOrderID string, workflowID *string) (*invoices.Invoice, error) {
+// OrderTerms are how an order rule invoices an order.
+type OrderTerms struct {
+	// WorkflowID is the rule's workflow; nil is the customer's, then the
+	// shop's default.
+	WorkflowID *string
+	// WalkIn addresses an order with no customer and no billing name (a
+	// sale at the till) to WalkInName -- "" is the standard name in the
+	// invoice's language -- so it can be issued. Made by hand, such an
+	// invoice is left for the shop to address.
+	WalkIn     bool
+	WalkInName string
+}
+
+// FromOrderUnder is FromOrder on an order rule's terms.
+func (s *Service) FromOrderUnder(ctx context.Context, salesOrderID string, terms OrderTerms) (*invoices.Invoice, error) {
 	var out invoices.Invoice
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
 		if _, err := s.invoiceOfOrder(ctx, salesOrderID); err == nil {
@@ -634,16 +647,19 @@ func (s *Service) FromOrderUnder(ctx context.Context, salesOrderID string, workf
 		if err != nil {
 			return err
 		}
-		in := DraftInput{CustomerID: order.CustomerID, Reference: order.Number, Currency: order.CurrencyCode, WorkflowID: workflowID}
+		in := DraftInput{CustomerID: order.CustomerID, Reference: order.Number, Currency: order.CurrencyCode, WorkflowID: terms.WorkflowID}
+		walkIn := false
 		if order.CustomerID == nil {
 			in.BillTo = billToOfOrder(*order)
+			walkIn = terms.WalkIn && in.BillTo.Name == ""
 		}
+		in.PricesIncludeTax = pricesIncludeTax(items)
 		var labelled []labelledLine
 		for _, li := range items {
 			if label, ok := chargeLabels[li.Kind]; ok && strings.TrimSpace(li.Name) == "" {
 				labelled = append(labelled, labelledLine{index: len(in.Lines), label: label})
 			}
-			in.Lines = append(in.Lines, orderLine(li, codes))
+			in.Lines = append(in.Lines, orderLine(li, codes, in.PricesIncludeTax))
 		}
 		// It goes out as the order did when the order picked its own sender.
 		inv := invoices.Invoice{TenantID: tenant.IDFromContext(ctx), Status: invoices.Draft, SalesOrderID: &order.ID,
@@ -653,6 +669,9 @@ func (s *Service) FromOrderUnder(ctx context.Context, salesOrderID string, workf
 		}
 		for _, l := range labelled {
 			inv.Lines[l.index].Description = l.label.in(inv.Language)
+		}
+		if walkIn {
+			inv.BillTo.Name = firstOf(strings.TrimSpace(terms.WalkInName), walkInLabel.in(inv.Language))
 		}
 		if err := s.repo.Create(ctx, &inv); err != nil {
 			return err
@@ -680,6 +699,10 @@ func (l extraLabel) in(language string) string {
 	return l.en
 }
 
+// walkInLabel names who a sale without a customer is billed to when the
+// shop has not named it (OrderTerms.WalkIn).
+var walkInLabel = extraLabel{"Private customer", "Particulier", "Consumidor final"}
+
 // chargeLabels word a shipping or fee line that has no name of its own.
 var chargeLabels = map[oms.LineKind]extraLabel{
 	oms.LineKindShipping: {"Shipping", "Verzending", "Frete"},
@@ -704,23 +727,56 @@ func orderLineCode(li oms.SalesOrderLineItem, codes map[string]vat.Code, rate in
 	return nearestCode(codes, rate)
 }
 
-func orderLine(li oms.SalesOrderLineItem, codes map[string]vat.Code) LineInput {
+// pricesIncludeTax reports whether an order's invoice is priced including
+// VAT: when its goods were stored with VAT included (a till sale, a shop
+// that shows prices with VAT). Then each line's total is copied as
+// charged, so the invoice adds up to the order's total; rebuilt from net
+// amounts its VAT would round differently. An order of charges only
+// follows those.
+func pricesIncludeTax(items []oms.SalesOrderLineItem) bool {
+	var goods []oms.SalesOrderLineItem
+	for _, li := range items {
+		if !li.IsCharge() {
+			goods = append(goods, li)
+		}
+	}
+	if len(goods) == 0 {
+		goods = items
+	}
+	if len(goods) == 0 {
+		return false
+	}
+	for _, li := range goods {
+		if !li.TotalIncludesTax {
+			return false
+		}
+	}
+	return true
+}
+
+// orderLine is an order line as an invoice line: its total including VAT
+// when the invoice's prices include it, else without.
+func orderLine(li oms.SalesOrderLineItem, codes map[string]vat.Code, inclusive bool) LineInput {
 	net := li.TotalExclTax()
+	amount := net
+	if inclusive {
+		amount = li.TotalInclTax()
+	}
 	l := LineInput{Description: li.Name, SKUID: li.SKUID, VATCodeID: orderLineCode(li, codes, rateOf(li.TotalTaxMinorUnits, net)),
 		LedgerAccountID: li.LedgerAccountID}
 	if li.WeightGrams != nil {
 		l.Description = fmt.Sprintf("%s (%.3f kg)", li.Name, float64(*li.WeightGrams)/1000)
 	}
 	switch {
-	case li.Quantity > 0 && net%li.Quantity == 0 && li.WeightGrams == nil:
-		l.QuantityMilli, l.UnitPriceMinor = li.Quantity*1000, net/li.Quantity
+	case li.Quantity > 0 && amount%li.Quantity == 0 && li.WeightGrams == nil:
+		l.QuantityMilli, l.UnitPriceMinor = li.Quantity*1000, amount/li.Quantity
 	default:
 		// The total does not split into equal unit prices: one line for
 		// the lot keeps the order's amount exact.
 		if li.Quantity > 1 {
 			l.Description = fmt.Sprintf("%d × %s", li.Quantity, l.Description)
 		}
-		l.QuantityMilli, l.UnitPriceMinor = 1000, net
+		l.QuantityMilli, l.UnitPriceMinor = 1000, amount
 	}
 	return l
 }

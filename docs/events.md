@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-420 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+421 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -335,8 +335,8 @@ Payload (`events.EntityAction`):
 | `invoices.invoice.send_scheduled` | action | An invoice's email was planned for later (to whom is not recorded). data: number, attach_ubl. | envelope |
 | `invoices.invoice.sent` | action | An issued invoice or credit note was sent: emailed with its PDF (to whom is not recorded), or marked as sent by the shop. data: number, method (email, manual), attach_ubl, planned (it waited for its time). | envelope |
 | `invoices.invoice.updated` | action | A draft sales invoice was saved (changes: customer_id, reference, currency, prices_include_tax, language, layout_id, payment_term_days, line_count, sender_identity_id). | envelope |
-| `invoices.order_rule.applied` | action | A rule made an order's invoice; entity_id is the order. data: rule_id, invoice_id, action (draft, issue), emailed. | envelope |
-| `invoices.order_rule.failed` | action | A rule could not finish an order's invoice; the shop was told. entity_id is the order. data: rule_id, invoice_id (empty when none was made), step (create, issue, email), code. | envelope |
+| `invoices.order_rule.applied` | action | A rule made an order's invoice; entity_id is the order. data: rule_id, invoice_id, action (draft, issue), paid (its payment was recorded), emailed. | envelope |
+| `invoices.order_rule.failed` | action | A rule could not finish an order's invoice; the shop was told. entity_id is the order. data: rule_id, invoice_id (empty when none was made), step (create, issue, payment, email), code. | envelope |
 | `invoices.payment.booked` | action | A payment that waited for its bank transaction was matched with one, or booked on the account it was paid from (a loan, a write-off); entity_id is the payment. data: invoice_id; bank_transaction_id or ledger_account_id. | envelope |
 | `invoices.payment.deleted` | action | A payment recorded by mistake was removed; entity_id is the payment. data: invoice_id, amount_minor_units, balance_minor_units (left to pay after it); bank_transaction_id when it was paid from the bank. | envelope |
 | `invoices.payment.recorded` | action | A payment (negative for a refund) was recorded on an issued invoice; entity_id is the payment. data: invoice_id, amount_minor_units, currency, paid_on, balance_minor_units (left to pay after it). | envelope |
@@ -543,9 +543,10 @@ Payload (`events.EntityAction`):
 | `settings.lookup_settings.updated` | action | A shop's company lookup settings were changed; entity_id is the tenant (data: vies_enabled, kvk_enabled, kvk_environment, kvk_key_set, change: settings, kvk_key_set or kvk_key_removed). Never the key. | envelope |
 | `settings.module.updated` | action | A module was turned on or off; entity_id is the tenant (changes: the module id, enabled before and after). | envelope |
 | `settings.modules.confirmed` | action | An owner or admin confirmed the shop's modules as they are from the set-up checklist, saving each one's state as the shop's choice; entity_id is the tenant (data: enabled, the number of modules on). | envelope |
-| `settings.order_invoice_rule.created` | action | An order -> invoice rule was added to a workflow. data: workflow_id, name, enabled, sources, payment_method_count, trigger_status, action, send_email. | envelope |
+| `settings.order_invoice_rule.created` | action | An order -> invoice rule was added to a workflow. data: workflow_id, name, enabled, sources, payment_method_count, trigger_status, action, send_email, settle. | envelope |
 | `settings.order_invoice_rule.deleted` | action | An order -> invoice rule was deleted. data: name. | envelope |
-| `settings.order_invoice_rule.updated` | action | An order -> invoice rule was changed, turned on or off (changes: name, enabled, sources, payment_method_count, trigger_status, action, send_email, active_from). | envelope |
+| `settings.order_invoice_rule.updated` | action | An order -> invoice rule was changed, turned on or off (changes: name, enabled, sources, payment_method_count, trigger_status, action, send_email, settle, active_from). | envelope |
+| `settings.order_rule_settings.updated` | action | The shop's settings for every order rule were saved; entity_id is the tenant (changes: walk_in_name, payment_account_count). | envelope |
 | `settings.sender_identity.archived` | action | A sender identity was archived: nothing new picks it; documents and workflows that did keep it. | envelope |
 | `settings.sender_identity.created` | action | A sender identity (a trading name the shop's documents can go out as) was added. data: has_logo, has_own_bank_account. | envelope |
 | `settings.sender_identity.restored` | action | An archived sender identity was brought back. | envelope |

@@ -90,4 +90,27 @@ test.describe('order -> invoice rules', () => {
     await page.goto(`/sales-orders/${order.id}`)
     await expect(page.getByText(`Invoice made by rule “${RULE}”`)).toBeVisible()
   })
+
+  // The settings every rule shares: the name walk-in sales are billed to and
+  // the account each payment method is paid into. What the shop had is put
+  // back afterwards.
+  test('the settings for every rule are saved from the workflow page', async ({ page, request, token }) => {
+    type Settings = { walk_in_name: string; payment_accounts: { payment_method: string; account_id: string }[] }
+    const before = await api<Settings>(request, token, '/order-invoice-rule-settings', { method: 'GET' })
+    try {
+      const flows = await api<Workflow[]>(request, token, '/invoice-workflows', { method: 'GET' })
+      await page.goto(`/settings/workflows/${flows.find(w => w.is_default)!.id}`)
+      const box = page.getByRole('region', { name: 'Settings for every rule' })
+      await box.getByLabel('Bill sales without a customer to').fill('Till sale (e2e)')
+      await box.getByRole('button', { name: 'Save settings' }).click()
+      await expect(box.getByText('Saved.')).toBeVisible()
+      await page.screenshot({ path: 'e2e-screenshots/order-rule-settings.png', fullPage: true })
+
+      const after = await api<Settings>(request, token, '/order-invoice-rule-settings', { method: 'GET' })
+      expect(after.walk_in_name).toBe('Till sale (e2e)')
+      expect(after.payment_accounts).toEqual(before.payment_accounts)
+    } finally {
+      await api(request, mintToken(), '/order-invoice-rule-settings', { method: 'PUT', body: before })
+    }
+  })
 })

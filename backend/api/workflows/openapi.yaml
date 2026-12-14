@@ -200,7 +200,8 @@ paths:
         emailed to the customer. Only orders made on or after the day the
         rule was turned on (active_from) are invoiced, and an order gets one
         invoice at most. 409 ORDER_RULE_NAME_TAKEN; 422 for an unknown
-        channel or status, ORDER_RULE_EMAIL_NEEDS_ISSUE.
+        channel or status, ORDER_RULE_EMAIL_NEEDS_ISSUE,
+        ORDER_RULE_SETTLE_NEEDS_ISSUE.
       requestBody:
         required: true
         content:
@@ -245,6 +246,39 @@ paths:
       responses:
         '204': { description: deleted }
         '404': { $ref: '#/components/responses/Error' }
+
+  /order-invoice-rule-settings:
+    get:
+      operationId: getOrderRuleSettings
+      summary: The shop's settings for every order -> invoice rule
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderRuleSettingsResponse' }
+    put:
+      operationId: updateOrderRuleSettings
+      summary: Replace the shop's settings for every order -> invoice rule
+      description: >-
+        The name an invoice for a sale without a customer or billing name
+        is addressed to, and the financial account each payment method is
+        paid into, where a settling rule books the payment. 422
+        ORDER_RULE_WALK_IN_NAME_INVALID, ORDER_RULE_INVALID_PAYMENT_METHOD,
+        ORDER_RULE_PAYMENT_ACCOUNT_REQUIRED, ORDER_RULE_PAYMENT_METHOD_TWICE,
+        ORDER_RULE_PAYMENT_ACCOUNT_NOT_FOUND.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderRuleSettings' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderRuleSettingsResponse' }
+        '422': { $ref: '#/components/responses/Error' }
 
   /order-invoice-rule-options:
     get:
@@ -498,7 +532,7 @@ components:
       enum: [draft, issue]
     OrderRuleInput:
       type: object
-      required: [name, enabled, sources, payment_methods, trigger_status, action, send_email]
+      required: [name, enabled, sources, payment_methods, trigger_status, action, send_email, settle]
       properties:
         name: { type: string, maxLength: 80 }
         enabled: { type: boolean }
@@ -515,6 +549,12 @@ components:
         send_email:
           type: boolean
           description: Email the issued invoice to the customer with the workflow's email; only with action issue.
+        settle:
+          type: boolean
+          description: >-
+            Record the payment of a paid order on the issued invoice -- its
+            total, on the issue date -- booked on the financial account set
+            for its payment method (OrderRuleSettings); only with action issue.
     OrderRule:
       allOf:
         - $ref: '#/components/schemas/OrderRuleInput'
@@ -559,6 +599,30 @@ components:
         payment_methods:
           type: array
           items: { $ref: '#/components/schemas/OrderRulePaymentMethod' }
+    OrderRulePaymentAccount:
+      type: object
+      required: [payment_method, account_id]
+      properties:
+        payment_method: { type: string, maxLength: 100, description: 'As orders store it; any case.' }
+        account_id: { type: string, description: The financial account (bank account) it is paid into. }
+    OrderRuleSettings:
+      type: object
+      required: [walk_in_name, payment_accounts]
+      properties:
+        walk_in_name:
+          type: string
+          maxLength: 100
+          description: >-
+            Who a rule's invoice for a sale without a customer or billing
+            name is addressed to; empty is the standard name in the
+            invoice's language.
+        payment_accounts:
+          type: array
+          items: { $ref: '#/components/schemas/OrderRulePaymentAccount' }
+    OrderRuleSettingsResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/OrderRuleSettings' }
     OrderRuleOptionsResponse:
       type: object
       properties:

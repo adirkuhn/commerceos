@@ -14,6 +14,7 @@ import { WorkflowQuotes, quoteDaysBad, type QuoteDraft } from './WorkflowQuotes'
 import { SenderPicker } from '../senders/SenderPicker'
 import { setWorkflowSender } from '../senders/api'
 import { WorkflowOrderRules } from './WorkflowOrderRules'
+import { OrderRuleSettings } from './OrderRuleSettings'
 
 const field = 'w-full px-3 py-1.5 text-xs rounded-lg bg-raised border border-line text-ink outline-none focus:ring-1 focus:ring-focus'
 const label = 'block text-2xs font-medium text-ink-4 mb-1'
@@ -261,6 +262,7 @@ export function WorkflowEditor({ token, workflow, standardTexts, standardReminde
       )}
 
       {workflow && <WorkflowOrderRules token={token} workflowId={workflow.id} />}
+      {workflow && <OrderRuleSettings token={token} />}
     </form>
   )
 }

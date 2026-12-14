@@ -16,7 +16,7 @@ const chip = 'flex items-center gap-1.5 rounded-full border border-line px-2.5 p
 
 const STATUS_KEY: Record<OrderRuleStatus, 'processing' | 'onHold' | 'awaitingPayment' | 'shipped' | 'completed'> = { processing: 'processing', 'on-hold': 'onHold', awaiting_payment: 'awaitingPayment', shipped: 'shipped', completed: 'completed' }
 
-const blank = (): OrderRuleInput => ({ name: '', enabled: false, sources: [], payment_methods: [], trigger_status: 'completed', action: 'draft', send_email: false })
+const blank = (): OrderRuleInput => ({ name: '', enabled: false, sources: [], payment_methods: [], trigger_status: 'completed', action: 'draft', send_email: false, settle: false })
 
 interface Row {
   // key is the rule's id, or a local one for a rule not saved yet.
@@ -29,7 +29,7 @@ interface Row {
 
 const toInput = (r: OrderRule): OrderRuleInput => ({
   name: r.name, enabled: r.enabled, sources: r.sources, payment_methods: r.payment_methods,
-  trigger_status: r.trigger_status, action: r.action, send_email: r.send_email,
+  trigger_status: r.trigger_status, action: r.action, send_email: r.send_email, settle: r.settle,
 })
 
 const toggle = <T,>(list: T[], v: T) => list.includes(v) ? list.filter(x => x !== v) : [...list, v]
@@ -61,7 +61,10 @@ export function WorkflowOrderRules({ token, workflowId }: { token: string; workf
   const patch = (key: string, p: Partial<Row>) => setRows(rs => rs.map(r => r.key === key ? { ...r, ...p } : r))
   const edit = (row: Row, p: Partial<OrderRuleInput>) => {
     const draft = { ...row.draft, ...p }
-    if (draft.action === 'draft') draft.send_email = false
+    if (draft.action === 'draft') {
+      draft.send_email = false
+      draft.settle = false
+    }
     patch(row.key, { draft })
   }
 
@@ -153,10 +156,16 @@ export function WorkflowOrderRules({ token, workflowId }: { token: string; workf
               </div>
               {d.action === 'issue' && (
                 <label className="flex items-center gap-2 text-xs text-ink-2 pb-1.5">
+                  <input type="checkbox" checked={d.settle} onChange={e => edit(row, { settle: e.target.checked })} /> {t('orderRules.settle')}
+                </label>
+              )}
+              {d.action === 'issue' && (
+                <label className="flex items-center gap-2 text-xs text-ink-2 pb-1.5">
                   <input type="checkbox" checked={d.send_email} onChange={e => edit(row, { send_email: e.target.checked })} /> {t('orderRules.email')}
                 </label>
               )}
             </div>
+            {d.action === 'issue' && d.settle && <p className="text-2xs text-ink-4">{t('orderRules.settleHelp')}</p>}
             {row.saved?.enabled && row.saved.active_from && <p className="text-2xs text-ink-4">{t('orderRules.activeFrom', { date: formatDate(row.saved.active_from) })}</p>}
             {row.error && <p role="alert" className="text-2xs text-danger">{row.error}</p>}
             <div className="flex items-center justify-end gap-2">

@@ -15,6 +15,7 @@ import (
 
 	genworkflows "github.com/adirkuhn/commerceos/api/workflows"
 	appworkflows "github.com/adirkuhn/commerceos/application/workflows"
+	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/workflows"
 	handler "github.com/adirkuhn/commerceos/infrastructure/handlers/workflows"
@@ -22,9 +23,20 @@ import (
 
 type ruleStub struct {
 	stub
-	gotRule workflows.RuleInput
-	rule    *workflows.OrderRule
-	ruleErr error
+	gotRule     workflows.RuleInput
+	rule        *workflows.OrderRule
+	ruleErr     error
+	settings    workflows.RuleSettings
+	gotWalkIn   string
+	gotAccounts []workflows.PaymentAccount
+}
+
+func (s *ruleStub) RuleSettings(context.Context) (workflows.RuleSettings, error) {
+	return s.settings, s.ruleErr
+}
+func (s *ruleStub) SaveRuleSettings(_ context.Context, walkIn string, accounts []workflows.PaymentAccount) (workflows.RuleSettings, error) {
+	s.gotWalkIn, s.gotAccounts = walkIn, accounts
+	return workflows.RuleSettings{WalkInName: walkIn, PaymentAccounts: accounts}, s.ruleErr
 }
 
 func (s *ruleStub) Rules(_ context.Context, id string) ([]workflows.OrderRule, error) {
@@ -72,7 +84,7 @@ func posRule() *workflows.OrderRule {
 		PaymentMethods: []string{}, TriggerStatus: "completed", Action: workflows.RuleIssue, ActiveFrom: &day, CreatedAt: stamp, UpdatedAt: stamp}
 }
 
-const ruleBody = `{"name":"POS","enabled":true,"sources":["pos"],"payment_methods":[],"trigger_status":"completed","action":"issue","send_email":false}`
+const ruleBody = `{"name":"POS","enabled":true,"sources":["pos"],"payment_methods":[],"trigger_status":"completed","action":"issue","send_email":false,"settle":true}`
 
 func TestCreateOrderRule(t *testing.T) {
 	s := &ruleStub{rule: posRule()}
@@ -82,7 +94,7 @@ func TestCreateOrderRule(t *testing.T) {
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 	assert.Equal(t, "wf-1", s.gotID)
 	assert.Equal(t, workflows.RuleInput{Name: "POS", Enabled: true, Sources: []string{"pos"}, PaymentMethods: []string{},
-		TriggerStatus: "completed", Action: "issue"}, s.gotRule)
+		TriggerStatus: "completed", Action: "issue", Settle: true}, s.gotRule)
 	var got genworkflows.OrderRuleResponse
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &got))
 	assert.Equal(t, "2026-12-01", got.Data.ActiveFrom.String())
@@ -90,12 +102,17 @@ func TestCreateOrderRule(t *testing.T) {
 
 func TestOrderRules_RefusedAtTheContract(t *testing.T) {
 	w := serveRules(t, &ruleStub{}, http.MethodPost, "/api/v1/invoice-workflows/wf-1/order-rules",
-		`{"name":"x","enabled":true,"sources":["amazon"],"payment_methods":[],"trigger_status":"completed","action":"issue","send_email":false}`)
+		`{"name":"x","enabled":true,"sources":["amazon"],"payment_methods":[],"trigger_status":"completed","action":"issue","send_email":false,"settle":false}`)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
+
+	w = serveRules(t, &ruleStub{}, http.MethodPut, "/api/v1/order-invoice-rules/r-1",
+		`{"name":"x","enabled":true,"sources":[],"payment_methods":[],"trigger_status":"completed","action":"issue","send_email":false}`)
+	assert.Equal(t, http.StatusBadRequest, w.Code, "a PUT sends every field")
 }
 
 func TestOrderRules_Errors(t *testing.T) {
-	cases := map[error]int{workflows.ErrRuleNotFound: 404, workflows.ErrRuleNameTaken: 409, workflows.ErrRuleEmailNeedsIssue: 422, workflows.ErrNotFound: 404}
+	cases := map[error]int{workflows.ErrRuleNotFound: 404, workflows.ErrRuleNameTaken: 409, workflows.ErrRuleEmailNeedsIssue: 422,
+		workflows.ErrRuleSettleNeedsIssue: 422, workflows.ErrNotFound: 404}
 	for err, code := range cases {
 		w := serveRules(t, &ruleStub{ruleErr: err}, http.MethodPut, "/api/v1/order-invoice-rules/r-1", ruleBody)
 		assert.Equal(t, code, w.Code, err.Error())
@@ -116,4 +133,31 @@ func TestListDeleteAndOptions(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Body.String(), `{"code":"ideal","title":"iDEAL"}`)
 	assert.Contains(t, w.Body.String(), `"woocommerce"`)
+}
+
+func TestOrderRuleSettings(t *testing.T) {
+	s := &ruleStub{settings: workflows.RuleSettings{WalkInName: "Kassaverkoop", PaymentAccounts: []workflows.PaymentAccount{{PaymentMethod: "Revolut", AccountID: "fa-1"}}}}
+
+	w := serveRules(t, s, http.MethodGet, "/api/v1/order-invoice-rule-settings", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.JSONEq(t, `{"data":{"walk_in_name":"Kassaverkoop","payment_accounts":[{"payment_method":"Revolut","account_id":"fa-1"}]}}`, w.Body.String())
+
+	w = serveRules(t, s, http.MethodPut, "/api/v1/order-invoice-rule-settings",
+		`{"walk_in_name":"","payment_accounts":[{"payment_method":"cash","account_id":"fa-2"}]}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "", s.gotWalkIn)
+	assert.Equal(t, []workflows.PaymentAccount{{PaymentMethod: "cash", AccountID: "fa-2"}}, s.gotAccounts)
+
+	w = serveRules(t, s, http.MethodPut, "/api/v1/order-invoice-rule-settings", `{"walk_in_name":""}`)
+	assert.Equal(t, http.StatusBadRequest, w.Code, "a PUT sends every field")
+}
+
+func TestOrderRuleSettings_Errors(t *testing.T) {
+	for _, err := range []error{workflows.ErrRuleWalkInNameInvalid, workflows.ErrRuleBadPayment, workflows.ErrRulePaymentAccountRequired,
+		workflows.ErrRulePaymentMethodTwice, workflows.ErrRulePaymentAccountNotFound} {
+		w := serveRules(t, &ruleStub{ruleErr: err}, http.MethodPut, "/api/v1/order-invoice-rule-settings", `{"walk_in_name":"","payment_accounts":[]}`)
+		assert.Equal(t, http.StatusUnprocessableEntity, w.Code, err.Error())
+		code, _, _ := errs.CodeOf(err)
+		assert.Contains(t, w.Body.String(), code)
+	}
 }

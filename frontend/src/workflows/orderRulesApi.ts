@@ -18,6 +18,8 @@ export interface OrderRuleInput {
   action: OrderRuleAction
   /** Only with action issue. */
   send_email: boolean
+  /** Record a paid order's payment on the account of its payment method; only with action issue. */
+  settle: boolean
 }
 
 export interface OrderRule extends OrderRuleInput {
@@ -45,3 +47,20 @@ export const createOrderRule = (token: string, workflowId: string, input: OrderR
 export const updateOrderRule = (token: string, id: string, input: OrderRuleInput) => codedRequest<OrderRule>('PUT', one(id), token, input)
 export const deleteOrderRule = (token: string, id: string) => codedRequest<null>('DELETE', one(id), token)
 export const getOrderRuleOptions = (token: string) => codedRequest<OrderRuleOptions>('GET', `${api()}/order-invoice-rule-options`, token)
+
+/** The financial account orders paid one way are paid into. */
+export interface OrderRulePaymentAccount {
+  payment_method: string
+  account_id: string
+}
+
+/** The shop's settings for every order rule. */
+export interface OrderRuleSettings {
+  /** Who an invoice for a sale without a customer is addressed to; empty is the standard name. */
+  walk_in_name: string
+  payment_accounts: OrderRulePaymentAccount[]
+}
+
+export const getOrderRuleSettings = (token: string) => codedRequest<OrderRuleSettings>('GET', `${api()}/order-invoice-rule-settings`, token)
+export const updateOrderRuleSettings = (token: string, input: OrderRuleSettings) =>
+  codedRequest<OrderRuleSettings>('PUT', `${api()}/order-invoice-rule-settings`, token, input)

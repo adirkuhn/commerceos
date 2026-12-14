@@ -61,6 +61,7 @@ func TestOrderRule_Refused(t *testing.T) {
 		"action":         {func(in *workflows.RuleInput) { in.Action = "book" }, workflows.ErrRuleInvalidAction},
 		"email on draft": {func(in *workflows.RuleInput) { in.Action = "draft" }, workflows.ErrRuleEmailNeedsIssue},
 		"empty method":   {func(in *workflows.RuleInput) { in.PaymentMethods = []string{" "} }, workflows.ErrRuleBadPayment},
+		"settle a draft": {func(in *workflows.RuleInput) { in.Action, in.SendEmail, in.Settle = "draft", false, true }, workflows.ErrRuleSettleNeedsIssue},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -110,4 +111,12 @@ func TestFirstMatch(t *testing.T) {
 
 	_, ok = workflows.FirstMatch([]workflows.OrderRule{*a, *b}, workflows.OrderFacts{Status: oms.SalesOrderStatusPending})
 	assert.False(t, ok)
+}
+
+func TestOrderRule_Settle(t *testing.T) {
+	in := ruleInput()
+	in.Settle = true
+	r, err := workflows.NewOrderRule("t", "w", in, ruleDay)
+	require.NoError(t, err)
+	assert.True(t, r.Settle)
 }
