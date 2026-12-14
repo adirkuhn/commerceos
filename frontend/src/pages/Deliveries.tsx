@@ -88,7 +88,7 @@ export default function Deliveries() {
         {stops.length > 0 && (
           <ol className="space-y-3">
             {stops.map((s, i) => (
-              <DeliveryStopCard key={s.sales_order_id} stop={s} index={i} courier={orderCouriers.names.get(s.sales_order_id) ?? t('couriers.assign.none')} />
+              <DeliveryStopCard key={s.sales_order_id} stop={s} index={i} courier={orderCouriers.names.get(s.sales_order_id) ?? t('couriers.assign.none')} courierId={orderCouriers.courierOf.get(s.sales_order_id)} />
             ))}
           </ol>
         )}

@@ -10,7 +10,7 @@ import * as api from '../oms/api'
 import { ProductSkuPicker } from '../components/common/ProductSkuPicker'
 import type { SKU } from '../pms/types'
 import { useQueryPage } from '../routing/useQueryState'
-import { customerName } from '../oms/salesOrderDisplay'
+import { OrderCustomerCard, OrderNumberCard } from '../oms/OrderCards'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { apiErrorText } from '../api/apiErrorText'
 import { LIST_TOOLBAR, LIST_TOOLBAR_INLINE, LIST_TOOLBAR_ROW, LIST_TOOLBAR_TITLE } from '../components/common/listToolbar'
@@ -62,8 +62,8 @@ export default function UnmatchedSkus() {
               >
                 {expandedId === o.id ? <ChevronDown size={12} className="text-ink-4" /> : <ChevronRight size={12} className="text-ink-4" />}
                 <div className="flex-1">
-                  <p className="text-xs font-medium text-ink">#{o.number || o.external_order_id}</p>
-                  <p className="text-2xs text-ink-4">{customerName(o)} · {formatDateTime(o.occurred_at)}</p>
+                  <p className="text-xs font-medium text-ink"><OrderNumberCard order={o} /></p>
+                  <p className="text-2xs text-ink-4"><OrderCustomerCard order={o} /> · {formatDateTime(o.occurred_at)}</p>
                 </div>
               </button>
               {expandedId === o.id && (

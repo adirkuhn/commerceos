@@ -2,7 +2,8 @@ import { CheckCircle, PauseCircle, Undo2, Lock } from 'lucide-react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import type { SalesOrder } from '../oms/types'
-import { customerName, shippingAddressLine } from '../oms/salesOrderDisplay'
+import { shippingAddressLine } from '../oms/salesOrderDisplay'
+import { OrderCustomerCard, OrderNumberCard } from '../oms/OrderCards'
 import { Money } from '../format/amountVisibility'
 import { formatLockAge } from '../packing/lockDisplay'
 
@@ -25,9 +26,9 @@ export function PickingSessionHeader({ order, pausing, readOnly, onPause, onStar
     )}>
       <div className="flex-1">
         <div className="flex items-center gap-2 mb-0.5">
-          <h2 className="text-sm font-semibold text-ink">#{order.number || order.external_order_id}</h2>
+          <h2 className="text-sm font-semibold text-ink"><OrderNumberCard order={order} /></h2>
           <span className="text-xs text-ink-4">·</span>
-          <span className="text-xs text-ink-3">{customerName(order)}</span>
+          <span className="text-xs text-ink-3"><OrderCustomerCard order={order} /></span>
         </div>
         <p className="text-xs text-ink-4"><Money minor={order.total_minor_units} currency={order.currency_code} /></p>
         {shippingAddressLine(order.shipping) && (

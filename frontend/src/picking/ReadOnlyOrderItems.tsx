@@ -3,9 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { useSalesOrderDetail } from '../oms/hooks/useSalesOrderDetail'
 import { quantityToPick } from '../oms/pickable'
 import type { QueueLock } from '../oms/types'
-import { orderNumber } from '../packing/orderDisplay'
 import { lockLabel } from '../packing/lockDisplay'
-import { customerName } from '../oms/salesOrderDisplay'
+import { OrderCustomerCard, OrderNumberCard } from '../oms/OrderCards'
 import { PickItemRow } from './PickItemRow'
 
 interface ReadOnlyOrderItemsProps {
@@ -34,8 +33,8 @@ export function ReadOnlyOrderItems({ token, orderId, lock, nameFor }: ReadOnlyOr
       {detail && (
         <>
           <div>
-            <h2 className="text-base font-semibold text-ink">#{orderNumber(detail.sales_order)}</h2>
-            <p className="text-xs text-ink-3">{customerName(detail.sales_order)}</p>
+            <h2 className="text-base font-semibold text-ink"><OrderNumberCard order={detail.sales_order} /></h2>
+            <p className="text-xs text-ink-3"><OrderCustomerCard order={detail.sales_order} /></p>
           </div>
           <ul aria-label={t('list.itemsToPick')} className="bg-raised rounded-xl border border-line divide-y divide-line">
             {items.map(li => <PickItemRow key={li.id} lineItem={li} />)}

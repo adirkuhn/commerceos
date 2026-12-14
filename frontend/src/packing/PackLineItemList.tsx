@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import type { PickingSessionLineItem } from '../scanner/types'
 import { ProductThumb, ADMIN_THUMB } from '../pms/ProductThumb'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 import { SoldExpiryNote } from '../oms/SoldExpiryNote'
 import { ChannelReferenceNote } from '../oms/ChannelReferenceNote'
 import { usePackLineOrder, PACK_LINE_HIGHLIGHT_CLASS } from '../scanner/usePackLineOrder'
@@ -56,7 +57,7 @@ export function PackLineItemList({ token, sessionId, lineItems, packedByLineItem
               <ProductThumb token={token} productId={li.product_id} mediaId={li.featured_media_id} appearance={ADMIN_THUMB} />
             )}
             <div className="flex-1 min-w-0">
-              <p className={clsx('text-sm font-medium', done ? 'dark:text-green-300 text-success' : 'text-ink')}>{li.name}</p>
+              <p className={clsx('text-sm font-medium', done ? 'dark:text-green-300 text-success' : 'text-ink')}><EntityHoverCard type="product" id={li.product_id}>{li.name}</EntityHoverCard></p>
               <span className="text-2xs font-mono text-ink-4">{li.sku_code}</span>
               <ChannelReferenceNote reference={li.channel_reference} />
               <SoldExpiryNote date={li.sold_expiry_date} />

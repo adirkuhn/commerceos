@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next'
 import type { SalesOrder } from '../oms/types'
 import type { PackingSessionDetail } from '../scanner/types'
 import { computeMissingPackItems } from '../scanner/packingProgress'
-import { customerName, shippingAddressLine } from '../oms/salesOrderDisplay'
+import { shippingAddressLine } from '../oms/salesOrderDisplay'
+import { OrderCustomerCard, OrderNumberCard } from '../oms/OrderCards'
 
 interface PackingReviewViewProps {
   order: SalesOrder
@@ -32,7 +33,7 @@ export function PackingReviewView({ order, session, error, completing, labelActi
       </div>
       <div className="px-6 py-3 border-b border-line shrink-0">
         <p className="text-sm font-medium text-ink">
-          #{order.number || order.external_order_id} · {customerName(order)}
+          <OrderNumberCard order={order} /> · <OrderCustomerCard order={order} />
         </p>
         {shippingAddressLine(order.shipping) && (
           <p className="text-xs text-ink-4 mt-0.5">{shippingAddressLine(order.shipping)}</p>

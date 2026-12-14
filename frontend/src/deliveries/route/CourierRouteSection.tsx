@@ -7,6 +7,8 @@ import { apiErrorText } from '../../api/apiErrorText'
 import { deliveryDayText, deliverySlotText } from '../localDelivery'
 import { addressLine, isInternationalPhone, mapsLinks, plannedOrder, slotOrder, whatsappLink } from './routeLinks'
 import type { CourierGroup } from './courierGroups'
+import { EntityHoverCard } from '../../entities/EntityHoverCard'
+import { EntityLink } from '../../entities/EntityLink'
 
 const BUTTON = 'inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-line bg-surface text-xs font-semibold text-ink-2 hover:bg-hover hover:text-ink disabled:opacity-50'
 
@@ -81,7 +83,7 @@ export function CourierRouteSection({ token, date, group, start, connected, onKm
   return (
     <section className="rounded-lg border border-line bg-raised p-4 text-xs space-y-3 break-inside-avoid" data-testid="courier-route">
       <header className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-sm font-semibold text-ink">{t('route.title', { name })}</h3>
+        <h3 className="text-sm font-semibold text-ink"><EntityHoverCard type="courier" id={courier?.id}>{t('route.title', { name })}</EntityHoverCard></h3>
         <p className="text-ink-4">
           {t('route.stops', { count: ordered.length })}
           {route && route.stops.length > 0 && <> · <span className="tabular-nums">{t('route.total', { km: km(route.total_km) })}</span></>}
@@ -98,7 +100,7 @@ export function CourierRouteSection({ token, date, group, start, connected, onKm
           return (
             <li key={s.sales_order_id} className="flex items-baseline gap-2">
               <span className="w-5 text-right tabular-nums text-ink-4 shrink-0">{i + 1}.</span>
-              <span className="font-semibold text-ink tabular-nums shrink-0">#{s.number}</span>
+              <span className="font-semibold text-ink tabular-nums shrink-0"><EntityLink type="order" id={s.sales_order_id} className="hover:underline">#{s.number}</EntityLink></span>
               <span className="text-ink-2 min-w-0 truncate">{[s.recipient.name, addressLine(s.recipient)].filter(Boolean).join(' · ')}</span>
               <span className="ml-auto shrink-0 text-ink-4 tabular-nums">{deliverySlotText(s) || t('day.anyTime')}</span>
               {leg != null && <span className="shrink-0 w-14 text-right text-ink-3 tabular-nums">{t('route.legKm', { km: km(leg) })}</span>}

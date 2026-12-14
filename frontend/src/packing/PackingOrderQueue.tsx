@@ -14,6 +14,7 @@ import { AppointmentDayFilter } from '../oms/queueView/AppointmentDayFilter'
 import { onAppointmentDay } from '../oms/queueView/queueView'
 import { WHOLE_QUEUE, type QueueViewState } from '../oms/queueView/useQueueView'
 import { CourierTag } from '../deliveries/couriers/CourierTag'
+import { OrderCustomerCard, OrderNumberCard } from '../oms/OrderCards'
 import { QueueCourierBar, type QueueCouriers } from './QueueCourierBar'
 
 interface PackingOrderQueueProps {
@@ -137,13 +138,13 @@ export function PackingOrderQueue({
           const details = (
             <>
               <div className="flex items-center justify-between gap-2 mb-1">
-                <span className="text-xs font-semibold text-ink tabular-nums truncate">#{orderNumber(o)}</span>
+                <span className="text-xs font-semibold text-ink tabular-nums truncate"><OrderNumberCard order={o} /></span>
                 {active && activeInProgress
                   ? <span className="shrink-0 whitespace-nowrap text-2xs font-semibold text-accent">{t('queue.inProgress')}</span>
                   : !o.fulfilled && <span className="shrink-0 whitespace-nowrap text-2xs font-semibold text-warning">{t('queue.notPicked')}</span>}
               </div>
               <p className="flex items-center justify-between gap-2 text-2xs text-ink-3">
-                <span className="truncate">{customerName(o)} · {salesOrderSourceLabel(o.source)}</span>
+                <span className="truncate"><OrderCustomerCard order={o} /> · {salesOrderSourceLabel(o.source)}</span>
                 <MiniLegs order={o} />
               </p>
               {shippingMethod && (

@@ -2,8 +2,7 @@ import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import { Home, Tag, TriangleAlert } from 'lucide-react'
 import type { PackedOrder, PackedOrders } from '../../oms/types'
-import { orderNumber } from '../orderDisplay'
-import { customerName } from '../../oms/salesOrderDisplay'
+import { OrderCustomerCard, OrderNumberCard } from '../../oms/OrderCards'
 import { useDateFormat } from '../../format/DateFormatProvider'
 import { packedLabelText } from './packedLabel'
 
@@ -40,10 +39,10 @@ export function PackedOrdersList({ packed, loading, error, isOwnDelivery, select
               <button type="button" aria-pressed={selectedId === o.id} onClick={() => onSelect(o.id)} data-testid="packed-order"
                 className={clsx('w-full text-left px-4 py-3 transition-colors', selectedId === o.id ? 'bg-accent/10 ring-1 ring-inset ring-accent' : 'hover:bg-raised')}>
                 <span className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-ink tabular-nums truncate">#{orderNumber(o)}</span>
+                  <span className="text-xs font-semibold text-ink tabular-nums truncate"><OrderNumberCard order={o} /></span>
                   <span className="text-2xs text-ink-4 tabular-nums">{severalDays ? dates.formatDateTime(entry.packed_at) : dates.formatTime(entry.packed_at)}</span>
                 </span>
-                <span className="block text-2xs text-ink-3 truncate">{customerName(o)} · {t('packed.by', { name: nameFor(entry.packed_by) })}</span>
+                <span className="block text-2xs text-ink-3 truncate"><OrderCustomerCard order={o} /> · {t('packed.by', { name: nameFor(entry.packed_by) })}</span>
                 <span className={clsx('mt-1 flex items-center gap-1 text-2xs', entry.label ? 'text-success' : own ? 'text-ink-3' : 'text-warning')}>
                   {entry.label ? <Tag size={10} aria-hidden /> : own ? <Home size={10} aria-hidden /> : <TriangleAlert size={10} aria-hidden />}
                   <span className="truncate">{entry.label ? packedLabelText(entry.label) : own ? t('packed.ownDelivery') : t('packed.noLabel')}</span>
