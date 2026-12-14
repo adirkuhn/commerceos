@@ -52,10 +52,13 @@ func ParseTextFor(text string, today time.Time, self Self) Extraction {
 		{read: func() []Line { return readLines(lines, kinds) }},
 	}
 	kind, words := readKind(rest, e.DueDate.Found, t.paid)
+	if credit := creditNoteWords(rest); len(credit) > 0 {
+		kind, words = sure(KindCreditNote), credit
+	}
 	e.Kind, e.KindWords = kind, words
 	reconcile(&e, t, rows, kind.V, rest)
-	if isCreditNote(rest) {
-		negate(&e)
+	if kind.V == KindCreditNote {
+		asPrinted(&e)
 	}
 	return e
 }
@@ -623,18 +626,27 @@ func sortCandidates(c []candidate) []candidate {
 
 var creditWords = regexp.MustCompile(`(?i)credit ?nota|credit note|creditfactuur|gutschrift|nota de cr[eé]dito|\bavoir\b|factura rectificativa|rechnungskorrektur|stornorechnung`)
 
-func isCreditNote(lines []string) bool {
+// creditNoteWords are the first words that tell a credit note, as
+// printed; none on another document.
+func creditNoteWords(lines []string) []string {
+	var out []string
+	seen := map[string]bool{}
 	for _, l := range lines {
-		if creditWords.MatchString(l) {
-			return true
+		for _, m := range creditWords.FindAllString(l, -1) {
+			if key := strings.ToLower(m); !seen[key] && len(out) < maxKindWords {
+				seen[key] = true
+				out = append(out, m)
+			}
 		}
 	}
-	return false
+	return out
 }
 
-// negate makes the amounts of a credit note negative, as they are booked.
-func negate(e *Extraction) {
-	if !e.TotalInclTax.Found || e.TotalInclTax.V <= 0 {
+// asPrinted keeps a credit note's amounts as a credit note is typed in:
+// positive. One printed with negative amounts is turned around; the books
+// reverse them, not the reading.
+func asPrinted(e *Extraction) {
+	if !e.TotalInclTax.Found || e.TotalInclTax.V >= 0 {
 		return
 	}
 	e.TotalInclTax.V = -e.TotalInclTax.V
@@ -706,6 +718,13 @@ var (
 	refGeneric = regexp.MustCompile(`(?i)\b(?:factuur|invoice|rechnung|fatura|facture|factura|creditnota|bon|encomenda)\b`)
 	refToken   = regexp.MustCompile(`^\s*[:#.]?\s*(?:(?i:nr|no|n[°º])\.?)?\s*[:#.]?\s*((?:[A-Z]{1,5} )?[A-Z0-9][A-Za-z0-9\-/._]*)`)
 	tokenRe    = regexp.MustCompile(`\S+`)
+	// pageCounter is a "Folha Nº 1 de 1" or "Page 1 of 2" line: its
+	// number is no reference, even printed under a reference's label.
+	pageCounter = regexp.MustCompile(`(?i)\b(?:folha|p[aá]gina|page|seite|pagina|blad)\b\s*(?:n\.?[ºo°]\.?)?\s*\d+\s*(?:de|of|von|van|/)\s*\d+`)
+	// ptDocumentNumber is the number of a Portuguese certified document
+	// (type, series, number: "FT EX1/0099", "NC EX1/0012"), printed next
+	// to its ATCUD code.
+	ptDocumentNumber = regexp.MustCompile(`\b((?:FT|FR|FS|NC|ND) [A-Z0-9]{1,12}/\d{1,10})\b`)
 )
 
 // readReference reads the invoice or receipt number after its label, on the
@@ -717,7 +736,7 @@ func readReference(lines []string) Value[string] {
 			if tok := refAfter(l[m[1]:]); tok != "" {
 				return sure(tok)
 			}
-			if j := nextNonEmpty(lines, i); j >= 0 {
+			if j := nextNonEmpty(lines, i); j >= 0 && !pageCounter.MatchString(lines[j]) {
 				for _, t := range tokenRe.FindAllStringIndex(lines[j], -1) {
 					// Under the label: starting near it, or within it when
 					// the label and value are right-aligned.
@@ -728,6 +747,9 @@ func readReference(lines []string) Value[string] {
 					}
 				}
 			}
+		}
+		if m := ptDocumentNumber.FindStringSubmatch(l); m != nil && strings.Contains(l, "ATCUD") {
+			return sure(m[1])
 		}
 		if !generic.Found {
 			for _, m := range refGeneric.FindAllStringIndex(l, -1) {

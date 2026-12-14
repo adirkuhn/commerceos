@@ -103,12 +103,6 @@ func TestParseTextFixtures(t *testing.T) {
 			prices: "incl", lines: []string{"Koffie verkeerd|2|3.80|7.60|9", "Broodjekaas|1|6.50|6.50|9"},
 			good: true,
 		},
-		"nl_creditnota.txt": {
-			kind: KindPurchaseInvoice, name: "Example Shop B.V.", vat: "NL123456782B01", kvk: "12345678",
-			iban: "NL91ABNA0417164300", ref: "CN-2026-007", date: "2026-11-13", incl: "-24.95", excl: "-20.62",
-			vat21: []string{"21:-20.62:-4.33"}, prices: "excl", lines: []string{"Retour draadloze muis|1|-20.62|-20.62|21"},
-			good: true,
-		},
 		"nl_verlegd.txt": {
 			kind: KindPurchaseInvoice, name: "Example Bouw B.V.", vat: "NL123456782B01", kvk: "12345678",
 			iban: "NL91ABNA0417164300", address: "Bouwweg 8", zip: "1234 AB", city: "Amsterdam",

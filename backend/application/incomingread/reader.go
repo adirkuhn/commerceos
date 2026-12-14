@@ -292,8 +292,8 @@ func (r *Reader) context(ctx context.Context, d incoming.Document, rd reading, s
 	}
 	if in.supplier != nil && d.Kind.Payable() {
 		kind := d.Kind
-		if rd.e.Kind.Found && (rd.e.Kind.V == recognize.KindPurchaseInvoice || rd.e.Kind.V == recognize.KindReceipt) {
-			kind = incoming.Kind(rd.e.Kind.V)
+		if read, ok := kindRead(rd.e); ok {
+			kind = read
 		}
 		if in.memory, err = r.d.Memory.Memory(ctx, in.supplier.ID, kind); err != nil {
 			return in, err

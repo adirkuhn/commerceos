@@ -17,7 +17,7 @@ var ErrNotEInvoice = errors.New("not a UBL or CII e-invoice")
 // ParseEInvoice reads a structured e-invoice: UBL 2.1 Invoice or CreditNote
 // (Peppol BIS 3, NLCIUS) or UN/CEFACT CII (Factur-X, ZUGFeRD, XRechnung). All
 // values it finds are certain. Credit notes (and invoices with type code 381)
-// get negative amounts. Elements are matched by local name, so any namespace
+// are of kind KindCreditNote, their amounts as printed, positive. Elements are matched by local name, so any namespace
 // prefixes work.
 func ParseEInvoice(data []byte) (Extraction, error) {
 	root, err := rootElement(data)
@@ -146,10 +146,6 @@ type ublDocument struct {
 }
 
 func (d ublDocument) extraction(creditNote bool) Extraction {
-	sign := Amount(1)
-	if creditNote || strings.TrimSpace(d.InvoiceTypeCode) == "381" {
-		sign = -1
-	}
 	e := eInvoiceBase()
 	e.Supplier = d.Supplier.supplier()
 	e.Reference = sureString(d.ID)
@@ -176,14 +172,14 @@ func (d ublDocument) extraction(creditNote bool) Extraction {
 		}
 	}
 	if a, ok := decimalAmount(d.Totals.TaxExclusive.Value); ok {
-		e.TotalExclTax = sure(sign * a)
+		e.TotalExclTax = sure(a)
 	} else if a, ok := decimalAmount(d.Totals.LineExtension.Value); ok {
-		e.TotalExclTax = sure(sign * a)
+		e.TotalExclTax = sure(a)
 	}
 	if a, ok := decimalAmount(d.Totals.TaxInclusive.Value); ok {
-		e.TotalInclTax = sure(sign * a)
+		e.TotalInclTax = sure(a)
 	} else if a, ok := decimalAmount(d.Totals.Payable.Value); ok {
-		e.TotalInclTax = sure(sign * a)
+		e.TotalInclTax = sure(a)
 	}
 	for _, tt := range d.TaxTotal {
 		if len(tt.Subtotals) == 0 || len(e.VAT) > 0 {
@@ -192,7 +188,7 @@ func (d ublDocument) extraction(creditNote bool) Extraction {
 		for _, st := range tt.Subtotals {
 			taxable, _ := decimalAmount(st.Taxable.Value)
 			tax, _ := decimalAmount(st.Tax.Value)
-			e.VAT = append(e.VAT, VAT{Rate: rateString(st.Category.Percent), Taxable: sign * taxable, Tax: sign * tax})
+			e.VAT = append(e.VAT, VAT{Rate: rateString(st.Category.Percent), Taxable: taxable, Tax: tax})
 		}
 	}
 	for _, l := range append(d.InvoiceLines, d.CreditNoteLines...) {
@@ -203,7 +199,11 @@ func (d ublDocument) extraction(creditNote bool) Extraction {
 		e.Lines = append(e.Lines, eLine(
 			firstNonEmpty(l.Item.Name, l.Item.Description), qty,
 			l.Price.Amount.Value, l.Price.BaseQuantity, l.LineExtensionAmount.Value,
-			l.Item.Tax.Percent, sign))
+			l.Item.Tax.Percent))
+	}
+	if creditNote || strings.TrimSpace(d.InvoiceTypeCode) == "381" {
+		e.Kind = sure(KindCreditNote)
+		asPrinted(&e)
 	}
 	return e
 }
@@ -300,10 +300,6 @@ type ciiDocument struct {
 }
 
 func (d ciiDocument) extraction() Extraction {
-	sign := Amount(1)
-	if strings.TrimSpace(d.TypeCode) == "381" {
-		sign = -1
-	}
 	t := d.Trade
 	e := eInvoiceBase()
 	seller := t.Seller
@@ -348,18 +344,22 @@ func (d ciiDocument) extraction() Extraction {
 	}
 	s := t.Settlement.Summation
 	if a, ok := decimalAmount(firstNonEmpty(s.TaxBasis, s.LineTotal)); ok {
-		e.TotalExclTax = sure(sign * a)
+		e.TotalExclTax = sure(a)
 	}
 	if a, ok := decimalAmount(firstNonEmpty(s.GrandTotal, s.DuePayable)); ok {
-		e.TotalInclTax = sure(sign * a)
+		e.TotalInclTax = sure(a)
 	}
 	for _, tax := range t.Settlement.Taxes {
 		taxable, _ := decimalAmount(tax.Basis)
 		amount, _ := decimalAmount(tax.Calculated)
-		e.VAT = append(e.VAT, VAT{Rate: rateString(tax.Rate), Taxable: sign * taxable, Tax: sign * amount})
+		e.VAT = append(e.VAT, VAT{Rate: rateString(tax.Rate), Taxable: taxable, Tax: amount})
 	}
 	for _, l := range t.Lines {
-		e.Lines = append(e.Lines, eLine(firstNonEmpty(l.Name, l.Description), l.Quantity, l.Price, l.BasisQty, l.Total, l.Rate, sign))
+		e.Lines = append(e.Lines, eLine(firstNonEmpty(l.Name, l.Description), l.Quantity, l.Price, l.BasisQty, l.Total, l.Rate))
+	}
+	if strings.TrimSpace(d.TypeCode) == "381" {
+		e.Kind = sure(KindCreditNote)
+		asPrinted(&e)
 	}
 	return e
 }
@@ -377,16 +377,16 @@ func eInvoiceBase() Extraction {
 
 // eLine builds a line; the price is per base quantity in e-invoices, so it is
 // divided by it.
-func eLine(desc, qty, price, baseQty, total, rate string, sign Amount) Line {
+func eLine(desc, qty, price, baseQty, total, rate string) Line {
 	l := Line{Description: strings.TrimSpace(desc)}
 	if q := normalizeQuantity(qty); q != "" {
 		l.Quantity = sure(q)
 	}
 	if p, ok := decimalAmountPer(price, baseQty); ok {
-		l.Price = sure(sign * p)
+		l.Price = sure(p)
 	}
 	if a, ok := decimalAmount(total); ok {
-		l.Total = sure(sign * a)
+		l.Total = sure(a)
 	}
 	if r := strings.TrimSpace(rate); r != "" {
 		l.TaxRate = sure(rateString(r))
