@@ -106,6 +106,7 @@ describe('FrequentlyBoughtTogetherPage', () => {
     const recs = await screen.findByTestId('product-recommendations')
     expect(recs).toHaveTextContent('Granola 500g')
     expect(recs).toHaveTextContent('support 8')
+    expect(screen.getByRole('link', { name: 'Acai 1L' })).toHaveAttribute('href', '/products/product-1')
     expect(reportsApi.getProductRecommendations).toHaveBeenCalledWith('test-token', 'sku-a', expect.any(String), expect.any(String))
   })
 

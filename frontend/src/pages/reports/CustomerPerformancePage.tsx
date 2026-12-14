@@ -6,6 +6,7 @@ import { useSingleReport } from '../../reports/hooks/useSingleReport'
 import { ReportPageShell, ReportCard, EmptyState } from './shared'
 import { useReportPeriod } from '../../reports/hooks/useReportPeriod'
 import { Money, useMoneyFormat } from '../../format/amountVisibility'
+import { EntityLink } from '../../entities/EntityLink'
 
 const TOP_CUSTOMERS_LIMIT = 20
 
@@ -32,7 +33,11 @@ export default function CustomerPerformancePage() {
             {topCustomers.map(c => (
               <div key={c.customer_id} className="flex items-center gap-3 px-4 py-2.5">
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs text-ink truncate">{c.customer_name || t('customerPerformance.unnamed')}</p>
+                  <p className="text-xs text-ink truncate">
+                    {c.customer_id
+                      ? <EntityLink type="customer" id={c.customer_id} className="hover:underline">{c.customer_name || t('customerPerformance.unnamed')}</EntityLink>
+                      : c.customer_name || t('customerPerformance.unnamed')}
+                  </p>
                   <p className="text-2xs text-ink-4">
                     {t('customerPerformance.ordersAov', { count: c.order_count, aov: formatMoney(c.average_order_value_minor_units, currency) })}
                   </p>

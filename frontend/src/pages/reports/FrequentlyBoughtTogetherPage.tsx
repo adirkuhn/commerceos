@@ -13,6 +13,7 @@ import { ReportPageShell, ReportCard, EmptyState } from './shared'
 import { useReportPeriod } from '../../reports/hooks/useReportPeriod'
 import { useQueryString } from '../../routing/useQueryState'
 import { apiErrorText } from '../../api/apiErrorText'
+import { EntityLink } from '../../entities/EntityLink'
 
 const SEARCH_DEBOUNCE_MS = 300
 const SEARCH_MIN_LENGTH = 2
@@ -195,7 +196,7 @@ function ProductRecommendationsSearch({ token, period }: { token: string; period
           </div>
         ) : (
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-ink">{selectedProduct.name}</p>
+            <p className="text-xs font-medium text-ink"><EntityLink type="product" id={selectedProduct.id} className="hover:underline">{selectedProduct.name}</EntityLink></p>
             <button onClick={clearSelection} aria-label={t('fbt.clear')} className="p-1 -m-1 rounded text-ink-4 hover:text-ink-2 hover:bg-hover">
               <X size={14} />
             </button>
