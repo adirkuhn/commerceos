@@ -35,11 +35,13 @@ var (
 	BankRuleDeleted = defineAction("bank.rule.deleted",
 		"A matching rule was deleted; entity_id is the rule.")
 	BankPaymentBatchCreated = defineAction("bank.payment_batch.created",
-		"A supplier payment batch was made; entity_id is the batch (data: account_id, execution_date, items, total_minor_units).")
+		"A supplier payment batch was made; entity_id is the batch (data: account_id, execution_date, items, total_minor_units, method sepa_file|revolut_draft).")
 	BankPaymentBatchExported = defineAction("bank.payment_batch.exported",
 		"A payment batch's SEPA file was downloaded; entity_id is the batch (data: items, total_minor_units, first).")
 	BankPaymentBatchDeleted = defineAction("bank.payment_batch.deleted",
-		"A payment batch with nothing matched was deleted; entity_id is the batch.")
+		"A payment batch with nothing matched was deleted; entity_id is the batch (data: reason revolut_refused when Revolut refused its payment draft).")
+	BankPaymentBatchSentToRevolut = defineAction("bank.payment_batch.sent_to_revolut",
+		"Revolut made a payment draft of a batch, to approve and send in Revolut; entity_id is the batch (data: items, total_minor_units).")
 	BankConnectionCreated = defineAction("bank.connection.created",
 		"A live bank connection was started; entity_id is the connection (data: provider).")
 	BankConnectionAuthorised = defineAction("bank.connection.authorised",
@@ -55,7 +57,7 @@ var (
 	BankConnectionSigningKeyChanged = defineAction("bank.connection.signing_key_changed",
 		"A Revolut connection's requests are signed with a new key, or no longer signed; entity_id is the connection (data: change set|removed). Never the key.")
 	BankConnectionSettingsUpdated = defineAction("bank.connection_settings.updated",
-		"A shop's live bank connection settings were changed; entity_id is the tenant (data: enabled, enable_banking, change: settings, key_set or key_removed). Never the application id or the key.")
+		"A shop's live bank connection settings were changed; entity_id is the tenant (data: enabled, enable_banking, change: settings, key_set, key_removed or revolut_drafts). Never the application id or the key.")
 	BankPaymentBatchMatched = defineAction("bank.payment_batch.matched",
 		"One debit was matched with every open payment of a batch; entity_id is the batch (data: transaction_id, items, amount_minor_units).")
 )

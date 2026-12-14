@@ -10,6 +10,7 @@ vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 'tok' }) }))
 vi.mock('../api', () => ({
   getConnectionSettings: vi.fn(), saveConnectionSettings: vi.fn(), setEnableBankingKey: vi.fn(),
   removeEnableBankingKey: vi.fn(), checkEnableBanking: vi.fn(),
+  getRevolutPayOptions: vi.fn(), listAccounts: vi.fn(), setRevolutDrafts: vi.fn(),
 }))
 import * as api from '../api'
 import { BankConnectionSettingsSection } from '../BankConnectionSettingsSection'
@@ -20,7 +21,7 @@ function settings(over: Partial<BankConnectionSettings> = {}): BankConnectionSet
   return {
     enabled: false, enable_banking_app_id: '', key_set_at: null, key_fingerprint: '',
     redirect_url: 'https://app.example.com/bank/connections/callback', enable_banking_offered: true, revolut_offered: true,
-    cleanup_after_days: 30,
+    cleanup_after_days: 30, revolut_drafts: false, revolut_drafts_account_id: '', revolut_drafts_offered: false,
     ...over,
   }
 }
@@ -30,6 +31,37 @@ beforeEach(() => {
 })
 
 describe('BankConnectionSettingsSection', () => {
+  it('offers Revolut payment drafts from a chosen account', async () => {
+    vi.mocked(api.getConnectionSettings).mockResolvedValue(settings({ enabled: true, revolut_drafts_offered: true }))
+    vi.mocked(api.getRevolutPayOptions).mockResolvedValue({ offered: false, default_account_id: 'acc-rev', account_ids: ['acc-rev'] })
+    vi.mocked(api.listAccounts).mockResolvedValue([
+      { id: 'acc-main', name: 'Main' }, { id: 'acc-rev', name: 'Revolut EUR' },
+    ] as Awaited<ReturnType<typeof api.listAccounts>>)
+    vi.mocked(api.setRevolutDrafts).mockResolvedValue(settings({ enabled: true, revolut_drafts_offered: true, revolut_drafts: true, revolut_drafts_account_id: 'acc-rev' }))
+    renderAt(<BankConnectionSettingsSection />, '/settings/bank-connections')
+
+    const offer = await screen.findByRole('checkbox', { name: 'Offer Revolut payment drafts when paying suppliers' })
+    const save = screen.getByRole('button', { name: 'Save Revolut payments' })
+    expect(save).toBeDisabled()
+    await userEvent.click(offer)
+    const account = screen.getByLabelText('Pay from by default')
+    await waitFor(() => expect(within(account).getByRole('option', { name: 'Revolut EUR' })).toBeInTheDocument())
+    expect(within(account).queryByRole('option', { name: 'Main' })).not.toBeInTheDocument()
+    await userEvent.selectOptions(account, 'acc-rev')
+    await userEvent.click(save)
+
+    await waitFor(() => expect(api.setRevolutDrafts).toHaveBeenCalledWith('tok', true, 'acc-rev'))
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved.')
+    expect(screen.getByRole('checkbox', { name: 'Offer Revolut payment drafts when paying suppliers' })).toBeChecked()
+  })
+
+  it('hides Revolut payment drafts where they cannot be made', async () => {
+    vi.mocked(api.getConnectionSettings).mockResolvedValue(settings({ enabled: true }))
+    renderAt(<BankConnectionSettingsSection />, '/settings/bank-connections')
+    await screen.findByRole('checkbox', { name: 'Fetch transactions from banks' })
+    expect(screen.queryByText('Pay suppliers through Revolut')).not.toBeInTheDocument()
+  })
+
   it('turns connections on with an Enable Banking application', async () => {
     vi.mocked(api.getConnectionSettings).mockResolvedValue(settings())
     vi.mocked(api.saveConnectionSettings).mockResolvedValue(settings({ enabled: true, enable_banking_app_id: APP_ID }))

@@ -55,6 +55,9 @@ var (
 	ErrTimestamp = errors.New("revolut business: the request time was refused")
 	// ErrRateLimited reports Revolut's limit on requests.
 	ErrRateLimited = errors.New("revolut business: no more requests allowed for now")
+	// ErrRefused reports a request Revolut found wrong (400, 404, 409,
+	// 422): what was sent, not the key.
+	ErrRefused = errors.New("revolut business: the request was refused")
 )
 
 // Client calls the Business API with an API key.
@@ -391,6 +394,8 @@ func classify(status int, raw []byte) error {
 		kind = ErrKeyRejected
 	case status == http.StatusForbidden:
 		kind = ErrPermission
+	case status == http.StatusBadRequest, status == http.StatusNotFound, status == http.StatusConflict, status == http.StatusUnprocessableEntity:
+		kind = ErrRefused
 	default:
 		return fmt.Errorf("revolut business: %s", detail)
 	}

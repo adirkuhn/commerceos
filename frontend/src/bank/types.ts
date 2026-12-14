@@ -124,11 +124,31 @@ export interface Payee {
   currency: string
   due_date: string | null
   in_open_batch: boolean
+  /** The batch not paid yet that holds it; null when none does. */
+  open_batch: OpenBatchRef | null
   /** Error code why it cannot be paid in full in a batch; "" when it can. */
   problem: string
 }
 
 export type BatchStatus = 'draft' | 'exported' | 'done'
+
+/** sepa_file: a file to upload to the bank; revolut_draft: a payment draft put in Revolut Business. */
+export type BatchMethod = 'sepa_file' | 'revolut_draft'
+
+export interface OpenBatchRef {
+  batch_id: string
+  method: BatchMethod
+  execution_date: string
+  /** The file was downloaded, or Revolut has the payment draft. */
+  sent: boolean
+}
+
+/** Whether batches can be paid through Revolut payment drafts, and from which accounts. */
+export interface RevolutPayOptions {
+  offered: boolean
+  default_account_id: string
+  account_ids: string[]
+}
 
 export interface PaymentBatchItem {
   id: string
@@ -145,6 +165,7 @@ export interface PaymentBatchItem {
 export interface PaymentBatch {
   id: string
   account_id: string
+  method: BatchMethod
   execution_date: string
   status: BatchStatus
   exported_at: string | null
@@ -155,6 +176,7 @@ export interface PaymentBatch {
 }
 
 export interface PaymentBatchInput {
+  method?: BatchMethod
   account_id: string
   execution_date: string
   items: { document_id: string; amount_minor?: number }[]
@@ -340,4 +362,10 @@ export interface BankConnectionSettings {
   revolut_offered: boolean
   /** How many days a consent never given, or ended, stays before it is cleared away. */
   cleanup_after_days: number
+  /** Suppliers can be paid through Revolut payment drafts. */
+  revolut_drafts: boolean
+  /** The account a Revolut draft pays from unless another is chosen; "" for none. */
+  revolut_drafts_account_id: string
+  /** This installation can make Revolut payment drafts. */
+  revolut_drafts_offered: boolean
 }

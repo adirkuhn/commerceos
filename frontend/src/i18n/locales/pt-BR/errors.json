@@ -1055,5 +1055,14 @@
   "BANK_CONNECTION_IP_NOT_ALLOWED": "A chave só permite certos endereços IP. Adicione o endereço do servidor à chave no Revolut ou remova o limite.",
   "BANK_CONNECTION_CLOCK": "O Revolut recusou o horário da requisição: o relógio do servidor está errado. Peça a quem administra o servidor para acertá-lo.",
   "BANK_CONNECTION_KEY_UNREADABLE": "A chave guardada não pode mais ser aberta. Cole a chave de API novamente.",
-  "BANK_CONNECTION_SIGNING_KEY_REQUIRED": "Crie primeiro uma chave de assinatura."
+  "BANK_CONNECTION_SIGNING_KEY_REQUIRED": "Crie primeiro uma chave de assinatura.",
+  "BANK_BATCH_REVOLUT_OFF": "Pagar por rascunhos de pagamento do Revolut está desligado. Um dono ou admin liga em Configurações > Conexões bancárias.",
+  "BANK_BATCH_REVOLUT_ACCOUNT": "Pague de uma conta ativa em euros lida por uma chave de API do Revolut Business.",
+  "BANK_BATCH_REVOLUT_PERMISSION": "Falta uma permissão à chave de API do Revolut. No API Console do Revolut, dê a ela Payment drafts: Read e Write e Counterparties: Read e Write.",
+  "BANK_BATCH_REVOLUT_COUNTERPARTY": "O Revolut recusou um fornecedor como beneficiário. Confira o nome, IBAN e BIC do fornecedor.",
+  "BANK_BATCH_REVOLUT_REFUSED": "O Revolut recusou o rascunho de pagamento. Nada foi colocado no Revolut.",
+  "BANK_BATCH_REVOLUT_UNSURE": "O Revolut não respondeu. O lote foi mantido: envie de novo em Pagamentos a fornecedores; um rascunho que o Revolut já criou é encontrado, não criado duas vezes.",
+  "BANK_BATCH_REVOLUT_DRAFT": "Este lote é pago por um rascunho de pagamento do Revolut; não tem arquivo.",
+  "BANK_BATCH_REVOLUT_SENT": "Este lote já está no Revolut como rascunho de pagamento.",
+  "BANK_BATCH_NOT_REVOLUT": "Este lote é pago com um arquivo SEPA, não pelo Revolut."
 }

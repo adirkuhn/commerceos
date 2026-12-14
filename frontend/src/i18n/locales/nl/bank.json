@@ -321,7 +321,26 @@
     "amountFor": "Bedrag voor {{name}}",
     "total": "Totaal",
     "cancel": "Annuleren",
-    "create": "Opdracht maken"
+    "create": "Opdracht maken",
+    "method": "Hoe betalen",
+    "methods": {
+      "sepa_file": "SEPA-bestand om te uploaden",
+      "revolut_draft": "Revolut-betaalconcept"
+    },
+    "revolutHelp": "De betalingen gaan als één concept naar Revolut Business. Keur het goed en verstuur het in Revolut; een factuur telt als betaald zodra de betaling op de bank staat.",
+    "noRevolutAccount": "Er wordt geen actieve eurorekening gelezen via een Revolut Business API-sleutel.",
+    "createRevolut": "Zet in Revolut",
+    "sending": "Naar Revolut sturen…",
+    "revolutStatus": {
+      "draft": "Nog niet in Revolut",
+      "exported": "In Revolut-concept"
+    },
+    "sendAgain": "Opnieuw naar Revolut sturen",
+    "inRevolutDraft": "In een Revolut-betaalconcept voor {{date}}",
+    "notInRevolut": "In een Revolut-opdracht voor {{date}} die Revolut niet bevestigde; stuur hem opnieuw vanuit Leveranciersbetalingen.",
+    "inRevolutDraftNote": "In een Revolut-betaalconcept voor {{date}}. Keur het goed in Revolut; het is hier betaald zodra de bank het toont.",
+    "inBatchNote": "In een betaalopdracht voor {{date}}; het is hier betaald zodra de bank het toont.",
+    "openPayments": "Leveranciersbetalingen"
   },
   "connections": {
     "heading": "Bankkoppelingen",
@@ -338,7 +357,7 @@
     "loadingBanks": "Banken laden…",
     "goToBank": "Naar de bank",
     "revolutTitle": "Revolut Business",
-    "revolutText": "Koppel met een API-sleutel die je maakt in de API Console van Revolut. Geef hem Accounts: Read en Transactions: Read.",
+    "revolutText": "Koppel met een API-sleutel die je maakt in de API Console van Revolut. Geef hem Accounts: Read en Transactions: Read; om leveranciers via betaalconcepten te betalen ook Payment drafts en Counterparties: Read en Write.",
     "pasteKey": "API-sleutel plakken",
     "keyLabel": "API-sleutel",
     "keyHint": "De sleutel wordt versleuteld bewaard en nooit meer getoond.",
@@ -443,6 +462,15 @@
     "revolutText": "Revolut Business koppel je met een API-sleutel (ondertekend, als Revolut daarom vraagt), die je op de pagina Bankkoppelingen plakt zodra koppelingen aan staan.",
     "openConnections": "Bankkoppelingen openen",
     "save": "Opslaan",
-    "saved": "Opgeslagen."
+    "saved": "Opgeslagen.",
+    "draftsTitle": "Leveranciers betalen via Revolut",
+    "draftsIntro": "Geboekte inkoopfacturen kunnen als betaalconcept in Revolut Business worden gezet. Jij keurt het goed en verstuurt het in Revolut; CommerceOS verstuurt nooit geld.",
+    "draftsOffered": "Revolut-betaalconcepten aanbieden bij het betalen van leveranciers",
+    "draftsAccount": "Standaard betalen vanaf",
+    "draftsAccountNone": "De eerste Revolut-rekening",
+    "draftsNoAccount": "Koppel eerst een Revolut Business-rekening met een API-sleutel.",
+    "draftsPermissions": "Geef de API-sleutel in de API Console van Revolut Payment drafts: Read en Write en Counterparties: Read en Write, naast Accounts en Transactions: Read.",
+    "draftsSave": "Revolut-betalingen opslaan",
+    "draftsSaving": "Opslaan…"
   }
 }

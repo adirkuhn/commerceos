@@ -142,6 +142,54 @@ type KeyLink interface {
 	Feed(access KeyAccess) Feed
 }
 
+// ErrPayeeRefused reports a payee the bank would not take as a
+// counterparty (a payment's name, IBAN or BIC it refused); a PayeeError
+// says which payment.
+var ErrPayeeRefused = errors.New("the bank refused the payee")
+
+// ErrDraftRefused reports a payment draft the bank refused.
+var ErrDraftRefused = errors.New("the bank refused the payment draft")
+
+// DraftPayment is one payment of a payment draft, to a company.
+type DraftPayment struct {
+	Name, IBAN, BIC string
+	AmountMinor     int64
+	Currency        string
+	// Reference is what the payee sees with the money.
+	Reference string
+}
+
+// Draft is a set of payments put at the bank for the account holder to
+// check and send there; nothing is paid until they do.
+type Draft struct {
+	// Title names the draft. A draft still waiting at the bank with the
+	// same title is taken instead of making another, so sending the same
+	// draft twice leaves one.
+	Title string
+	// AccountID is the provider's id of the account that pays.
+	AccountID string
+	// Date is when the payments are meant to go; zero leaves it open.
+	Date     time.Time
+	Payments []DraftPayment
+}
+
+// PayeeError tells which payment's payee the bank refused.
+type PayeeError struct {
+	// Index is the payment's place in Draft.Payments.
+	Index int
+	Err   error
+}
+
+func (e *PayeeError) Error() string { return e.Err.Error() }
+func (e *PayeeError) Unwrap() error { return e.Err }
+
+// DraftLink puts payment drafts at the bank with a key.
+type DraftLink interface {
+	// CreateDraft finds or makes each payment's payee at the bank, then
+	// the draft, and returns the draft's id.
+	CreateDraft(ctx context.Context, access KeyAccess, d Draft) (string, error)
+}
+
 // ParseAmount reads a provider's decimal amount ("250.00", "-25.5",
 // "9.1", "-22.270") as signed cents. More than two decimal places are
 // accepted only when the extra ones are zero.

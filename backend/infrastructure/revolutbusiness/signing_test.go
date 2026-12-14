@@ -150,6 +150,8 @@ func TestErrorsSayWhyRevolutRefused(t *testing.T) {
 		{403, `{"code":9002,"message":"IP rejected"}`, ErrIPRejected},
 		{401, `{"message":"Request from an IP address not on the allowlist"}`, ErrIPRejected},
 		{429, `{"code":3162,"message":"Request rate limit has been reached"}`, ErrRateLimited},
+		{400, `{"code":3000,"message":"Invalid IBAN"}`, ErrRefused},
+		{422, `{"code":3000,"message":"Counterparty cannot be added"}`, ErrRefused},
 	} {
 		err := classify(tc.status, []byte(tc.body))
 		if !errors.Is(err, tc.want) {

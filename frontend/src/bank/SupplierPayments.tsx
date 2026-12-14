@@ -1,28 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import clsx from 'clsx'
-import { ArrowLeft, ChevronDown, ChevronRight, Download, Send, Trash2 } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ChevronRight, Download, RefreshCw, Send, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { useConfirm } from '../components/common/useConfirm'
 import { Money } from '../format/amountVisibility'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { downloadBlob } from '../newsletter/download'
-import { deleteBatch, exportBatch, listAccounts, listBatches, listPayables } from './api'
+import { deleteBatch, exportBatch, listAccounts, listBatches, listPayables, sendBatchToRevolut } from './api'
 import { PayDialog } from './PayDialog'
-import type { BankAccount, BatchStatus, Payee, PaymentBatch } from './types'
+import type { BankAccount, BatchMethod, BatchStatus, Payee, PaymentBatch } from './types'
 import { errorCodeText, primary, secondary } from './ui'
 
 const TH = 'px-3 py-2 font-medium text-ink-4 caps-label text-left'
 
-export function BatchStatusBadge({ status }: { status: BatchStatus }) {
+export function BatchStatusBadge({ status, method = 'sepa_file' }: { status: BatchStatus; method?: BatchMethod }) {
   const { t } = useTranslation('bank')
   return (
     <span className={clsx('inline-block rounded-full px-2 py-0.5 text-2xs font-medium',
       status === 'done' && 'bg-success/10 text-success',
       status === 'exported' && 'bg-accent/10 text-accent',
       status === 'draft' && 'bg-ink-4/10 text-ink-3')}>
-      {t(`payments.status.${status}`)}
+      {method === 'revolut_draft' && status !== 'done' ? t(`payments.revolutStatus.${status}`) : t(`payments.status.${status}`)}
     </span>
   )
 }
@@ -89,6 +89,16 @@ export function SupplierPayments({ token, pick, onBack }: { token: string; pick?
     }
   }
 
+  async function resend(b: PaymentBatch) {
+    setError('')
+    try {
+      await sendBatchToRevolut(token, b.id)
+      setReload(n => n + 1)
+    } catch (e) {
+      setError(apiErrorText(e) ?? t('payments.failed'))
+    }
+  }
+
   async function remove(b: PaymentBatch) {
     if (!(await confirm({ title: t('payments.confirmDelete'), confirmLabel: t('payments.delete'), destructive: true }))) return
     setError('')
@@ -106,7 +116,8 @@ export function SupplierPayments({ token, pick, onBack }: { token: string; pick?
       {paying && (
         <PayDialog token={token} payees={picked} accounts={accounts}
           onClose={() => setPaying(false)}
-          onMade={() => { setPaying(false); setSelected(new Set()); setReload(n => n + 1) }} />
+          onMade={() => { setPaying(false); setSelected(new Set()); setReload(n => n + 1) }}
+          onKept={() => setReload(n => n + 1)} />
       )}
       <div className="flex flex-wrap items-center gap-3 px-5 py-3 border-b border-line bg-sunken shrink-0">
         <button type="button" onClick={onBack} aria-label={t('payments.back')} className="p-1 text-ink-4 hover:text-ink"><ArrowLeft size={15} /></button>
@@ -150,7 +161,9 @@ export function SupplierPayments({ token, pick, onBack }: { token: string; pick?
                       </td>
                       <td className="px-3 py-2">
                         <Link to={`/incoming/${encodeURIComponent(p.document_id)}`} className="text-accent hover:underline">{p.reference || '—'}</Link>
-                        {p.problem && <span className="block text-2xs text-warning">{errorCodeText(p.problem)}</span>}
+                        {p.open_batch?.method === 'revolut_draft'
+                          ? <span className="block text-2xs text-warning">{t(p.open_batch.sent ? 'payments.inRevolutDraft' : 'payments.notInRevolut', { date: formatDate(p.open_batch.execution_date) })}</span>
+                          : p.problem && <span className="block text-2xs text-warning">{errorCodeText(p.problem)}</span>}
                       </td>
                       <td className="px-3 py-2">{p.supplier_name || '—'}</td>
                       <td className="px-3 py-2 font-mono">{p.iban || '—'}</td>
@@ -182,16 +195,24 @@ export function SupplierPayments({ token, pick, onBack }: { token: string; pick?
                     <span className="font-medium">{t('payments.batchOf', { date: formatDate(b.execution_date) })}</span>
                     <span className="text-ink-4">· {accountName(b.account_id)} · {t('payments.items', { count: b.items.length })}</span>
                   </button>
-                  <BatchStatusBadge status={b.status} />
+                  <BatchStatusBadge status={b.status} method={b.method} />
                   <span className="ml-auto text-xs text-right">
                     <Money minor={b.total_minor} currency="EUR" className="font-semibold tabular-nums" />
                     {b.status === 'exported' && b.open_minor !== b.total_minor && (
                       <span className="block text-2xs text-ink-4">{t('payments.stillOpen')} <Money minor={b.open_minor} currency="EUR" /></span>
                     )}
                   </span>
-                  <button type="button" onClick={() => { void download(b) }} className={secondary}>
-                    <Download size={13} /> {t('payments.download')}
-                  </button>
+                  {b.method === 'revolut_draft'
+                    ? b.status === 'draft' && (
+                      <button type="button" onClick={() => { void resend(b) }} className={secondary}>
+                        <RefreshCw size={13} /> {t('payments.sendAgain')}
+                      </button>
+                    )
+                    : (
+                      <button type="button" onClick={() => { void download(b) }} className={secondary}>
+                        <Download size={13} /> {t('payments.download')}
+                      </button>
+                    )}
                   <button type="button" disabled={paid} onClick={() => { void remove(b) }} aria-label={t('payments.delete')}
                     title={paid ? t('payments.deleteBlocked') : t('payments.delete')} className="p-1.5 text-ink-4 hover:text-danger disabled:opacity-40">
                     <Trash2 size={13} />

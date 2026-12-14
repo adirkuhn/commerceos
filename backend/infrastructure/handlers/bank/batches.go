@@ -26,13 +26,19 @@ type batchService interface {
 	DeleteBatch(ctx context.Context, id string) error
 	ExportBatch(ctx context.Context, id string) (*appbanking.File, error)
 	MatchBatch(ctx context.Context, transactionID, batchID string) (*appbanking.Matches, error)
+	SendBatchToRevolut(ctx context.Context, id string) (*banking.PaymentBatch, error)
+	RevolutPayOptions(ctx context.Context) (appbanking.RevolutPayOptions, error)
 }
 
 // maxBatchItems bounds one batch.
 const maxBatchItems = 500
 
 func toBatch(b banking.PaymentBatch) genbank.PaymentBatch {
-	out := genbank.PaymentBatch{Id: b.ID, AccountId: b.AccountID, ExecutionDate: openapi_types.Date{Time: b.ExecutionDate},
+	method := b.Method
+	if method == "" {
+		method = banking.MethodSEPA
+	}
+	out := genbank.PaymentBatch{Id: b.ID, AccountId: b.AccountID, Method: genbank.PaymentBatchMethod(method), ExecutionDate: openapi_types.Date{Time: b.ExecutionDate},
 		Status: genbank.PaymentBatchStatus(b.Status()), ExportedAt: b.ExportedAt, TotalMinor: b.Total(), OpenMinor: b.OpenMinor(),
 		CreatedAt: b.CreatedAt, Items: make([]genbank.PaymentBatchItem, len(b.Items))}
 	for i, it := range b.Items {
@@ -48,6 +54,14 @@ func batchInput(body genbank.PaymentBatchInput) (banking.BatchInput, bool) {
 		return banking.BatchInput{}, false
 	}
 	in := banking.BatchInput{AccountID: body.AccountId, ExecutionDate: body.ExecutionDate.Time, Items: make([]banking.BatchItemInput, len(body.Items))}
+	if body.Method != nil {
+		switch m := banking.BatchMethod(*body.Method); m {
+		case banking.MethodSEPA, banking.MethodRevolut:
+			in.Method = m
+		default:
+			return banking.BatchInput{}, false
+		}
+	}
 	for i, it := range body.Items {
 		in.Items[i] = banking.BatchItemInput{DocumentID: it.DocumentId}
 		if it.AmountMinor != nil {
@@ -87,9 +101,44 @@ func (h *Handler) ListBankPayables(c *gin.Context, p genbank.ListBankPayablesPar
 	out := make([]genbank.BankPayee, len(list))
 	for i, p := range list {
 		out[i] = genbank.BankPayee{DocumentId: p.DocumentID, Reference: p.Reference, SupplierName: p.SupplierName, Iban: p.IBAN, Bic: p.BIC,
-			OpenMinor: p.OpenMinor, Currency: p.Currency, DueDate: date(p.DueDate), InOpenBatch: p.InOpenBatch, Problem: code(p.Problem(p.OpenMinor))}
+			OpenMinor: p.OpenMinor, Currency: p.Currency, DueDate: date(p.DueDate), InOpenBatch: p.InOpenBatch, OpenBatch: openBatch(p.Batch), Problem: code(p.Problem(p.OpenMinor))}
 	}
 	c.JSON(http.StatusOK, genbank.BankPayeeListResponse{Data: out})
+}
+
+func openBatch(it *banking.OpenBatchItem) *genbank.OpenBatchRef {
+	if it == nil {
+		return nil
+	}
+	method := it.Method
+	if method == "" {
+		method = banking.MethodSEPA
+	}
+	return &genbank.OpenBatchRef{BatchId: it.BatchID, Method: genbank.PaymentBatchMethod(method),
+		ExecutionDate: openapi_types.Date{Time: it.ExecutionDate}, Sent: it.Exported}
+}
+
+func (h *Handler) GetRevolutPayOptions(c *gin.Context) {
+	o, err := h.batch.RevolutPayOptions(c.Request.Context())
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	ids := o.AccountIDs
+	if ids == nil {
+		ids = []string{}
+	}
+	c.JSON(http.StatusOK, genbank.RevolutPayOptionsResponse{Data: genbank.RevolutPayOptions{Offered: o.Offered,
+		DefaultAccountId: o.DefaultAccountID, AccountIds: ids}})
+}
+
+func (h *Handler) SendPaymentBatchToRevolut(c *gin.Context, id string) {
+	b, err := h.batch.SendBatchToRevolut(c.Request.Context(), id)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, genbank.PaymentBatchResponse{Data: toBatch(*b)})
 }
 
 func (h *Handler) bindBatch(c *gin.Context) (banking.BatchInput, bool) {
@@ -100,7 +149,7 @@ func (h *Handler) bindBatch(c *gin.Context) (banking.BatchInput, bool) {
 	}
 	in, ok := batchInput(body)
 	if !ok {
-		badRequest(c, "at most 500 documents in a batch")
+		badRequest(c, "at most 500 documents in a batch, paid by sepa_file or revolut_draft")
 	}
 	return in, ok
 }
