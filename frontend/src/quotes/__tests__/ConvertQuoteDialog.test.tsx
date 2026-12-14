@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { expectHoverCard } from '../../test/hoverCard'
 
 vi.mock('../quotesApi', () => ({ checkQuoteStock: vi.fn(), convertQuote: vi.fn() }))
 vi.mock('../../customers/api', () => ({ listShippingAddresses: vi.fn() }))
+vi.mock('../../pms/api', () => ({ getProduct: vi.fn().mockRejectedValue(new Error('offline')) }))
 import * as api from '../quotesApi'
 import * as customersApi from '../../customers/api'
 import type { ShippingAddress } from '../../customers/types'
@@ -22,8 +25,8 @@ beforeEach(() => {
 function renderDialog(existing: Pick<SalesOrder, 'id' | 'number' | 'external_order_id'>[] = [], customerId: string | null = null) {
   const onCreated = vi.fn()
   const onClose = vi.fn()
-  render(<ConvertQuoteDialog token="tok" quoteId="q-1" customerId={customerId} warehouses={warehouses} existingOrders={existing}
-    productName={sku => names.get(sku) ?? sku} onClose={onClose} onCreated={onCreated} />)
+  render(<MemoryRouter><ConvertQuoteDialog token="tok" quoteId="q-1" customerId={customerId} warehouses={warehouses} existingOrders={existing}
+    productName={sku => names.get(sku) ?? sku} onClose={onClose} onCreated={onCreated} /></MemoryRouter>)
   return { onCreated, onClose }
 }
 
@@ -82,6 +85,7 @@ describe('ConvertQuoteDialog', () => {
     expect(within(alert).queryByText('Feijão')).not.toBeInTheDocument()
     expect(within(alert).getAllByRole('cell').map(c => c.textContent)).toEqual(['Farofa', '10', '4', '6'])
     expect(api.convertQuote).not.toHaveBeenCalled()
+    await expectHoverCard(within(alert).getByText('Farofa'), '/products/p')
 
     fireEvent.click(screen.getByRole('button', { name: 'Back to fix the quote' }))
     expect(onClose).toHaveBeenCalled()

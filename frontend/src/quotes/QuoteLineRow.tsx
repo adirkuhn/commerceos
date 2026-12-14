@@ -14,6 +14,7 @@ import { LineVatPicker } from '../documents/lines/LineVatPicker'
 import { belowTargetText, formatQuantity } from '../pricelist/format'
 import type { PriceListRow } from '../pricelist/types'
 import type { QuoteLine } from './types'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 const INPUT = clsx(paperCell, 'tabular-nums text-right')
 
@@ -53,7 +54,7 @@ export function QuoteLineRow({ token, line, row, discountedPrice, pricesIncludeT
   return (
     <div data-testid={`quote-line-${row.sku_id}`} className={clsx(lineGrid, 'py-1.5 border-b border-line/60', economics.belowTarget && 'bg-danger/10 -mx-2 px-2 rounded')}>
       <div className="col-span-4 sm:col-span-1 min-w-0 px-2 py-1.5">
-        <p className="text-sm text-ink">{row.product_name}{row.variant_name && <span className="text-ink-3"> — {row.variant_name}</span>}</p>
+        <p className="text-sm text-ink"><EntityHoverCard type="product" id={row.product_id}>{row.product_name}</EntityHoverCard>{row.variant_name && <span className="text-ink-3"> — {row.variant_name}</span>}</p>
         <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-2xs text-ink-4">
           <span className="font-mono">{row.sku_code}</span>
           {row.earliest_expiry && <>{dot}<span>{t('sheet.expires', { date: formatDate(row.earliest_expiry) })}</span></>}

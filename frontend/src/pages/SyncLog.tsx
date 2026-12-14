@@ -13,6 +13,7 @@ import { useDateFormat } from '../format/DateFormatProvider'
 import { apiErrorText } from '../api/apiErrorText'
 import { providerLabel } from '../webhooks/providerLabel'
 import { LIST_TOOLBAR, LIST_TOOLBAR_ACTION, LIST_TOOLBAR_INLINE, LIST_TOOLBAR_LEAD, LIST_TOOLBAR_ROW, LIST_TOOLBAR_TITLE } from '../components/common/listToolbar'
+import { EntityLink } from '../entities/EntityLink'
 
 const PAGE_SIZE = 20
 
@@ -152,7 +153,7 @@ export default function SyncLog() {
               return (
                 <tr key={entry.id} className="align-top hover:bg-hover/60 transition-colors">
                   <td className="px-3 py-2.5 text-ink-3 whitespace-nowrap">{formatDateTime(entry.synced_at)}</td>
-                  <td className="px-3 py-2.5 text-ink">{entry.product_name || entry.product_id}</td>
+                  <td className="px-3 py-2.5 text-ink"><EntityLink type="product" id={entry.product_id} className="hover:underline">{entry.product_name || entry.product_id}</EntityLink></td>
                   <td className="px-3 py-2.5 text-ink-3">
                     {providerLabel(entry.provider)}
                     {entry.store_url && <span className="text-ink-4"> · {entry.store_url}</span>}

@@ -11,6 +11,7 @@ import { useConfirm } from '../components/common/useConfirm'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { apiErrorText } from '../api/apiErrorText'
 import { LIST_TOOLBAR, LIST_TOOLBAR_INLINE, LIST_TOOLBAR_LEAD, LIST_TOOLBAR_ROW } from '../components/common/listToolbar'
+import { EntityLink } from '../entities/EntityLink'
 
 const PAGE_SIZE = 20
 
@@ -116,7 +117,7 @@ export default function Reviews() {
                   {r.title && <p className="font-medium text-ink truncate">{r.title}</p>}
                   <p className={clsx('text-ink-3', r.title ? 'truncate' : 'line-clamp-2')}>{r.body}</p>
                 </td>
-                <td className="px-3 py-2.5 font-mono text-2xs text-ink-4">{r.product_id}</td>
+                <td className="px-3 py-2.5 font-mono text-2xs text-ink-4"><EntityLink type="product" id={r.product_id} className="hover:underline">{r.product_id}</EntityLink></td>
                 <td className="px-3 py-2.5 text-ink-3">{formatDate(r.created_at)}</td>
                 <td className="px-3 py-2.5">
                   <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">

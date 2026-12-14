@@ -17,6 +17,7 @@ import { SKUStockPanel } from './SKUStockPanel'
 import { formatProductStock } from './productStock'
 import { useOnStockInvalidated } from './stockInvalidation'
 import { useDateFormat } from '../format/DateFormatProvider'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 // ── Product row ───────────────────────────────────────────────────────────────
 
@@ -112,7 +113,7 @@ export function ProductStockRow({ token, productId, productName, productImageUrl
             </div>
           )}
         </td>
-        <td className="px-3 py-2.5 font-medium text-ink">{productName || detail?.product.name}</td>
+        <td className="px-3 py-2.5 font-medium text-ink"><EntityHoverCard type="product" id={productId}>{productName || detail?.product.name}</EntityHoverCard></td>
         <td className="px-3 py-2.5" onClick={e => e.stopPropagation()}>
           {singleSKU ? (
             <span className="text-xs text-ink-2"><Money minor={singleSKU.price_minor_units} currency={singleSKU.currency_code} /></span>

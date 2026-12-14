@@ -8,6 +8,7 @@ import { useShippingAddresses } from '../customers/hooks/useShippingAddresses'
 import { oneLineAddress } from '../customers/shippingAddresses/addressLine'
 import { checkQuoteStock, convertQuote } from './quotesApi'
 import type { ConvertQuoteResult, QuoteStockCheckLine } from './types'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 type Step = 'form' | 'repeat' | 'repeatAgain' | 'short' | 'busy'
 
@@ -170,7 +171,7 @@ export function ConvertQuoteDialog({ token, quoteId, customerId = null, warehous
                 <tbody>
                   {short.map(l => (
                     <tr key={l.sku_id} className="border-b border-line/60">
-                      <td className="py-1.5">{productName(l.sku_id)}</td>
+                      <td className="py-1.5"><EntityHoverCard type="product" id={l.product_id}>{productName(l.sku_id)}</EntityHoverCard></td>
                       <td className="py-1.5 text-right tabular-nums">{l.quantity}</td>
                       <td className="py-1.5 text-right tabular-nums">{l.available}</td>
                       <td className="py-1.5 text-right tabular-nums text-danger font-medium">{l.short}</td>

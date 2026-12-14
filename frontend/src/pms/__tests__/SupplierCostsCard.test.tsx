@@ -46,6 +46,7 @@ describe('SupplierCostsCard', () => {
     const last = await screen.findByTestId('last-cost')
     expect(last).toHaveTextContent(/7[.,]00/)
     expect(last).toHaveTextContent('Acme Foods')
+    expect(within(last).getByRole('link', { name: 'Acme Foods' })).toHaveAttribute('href', '/suppliers/acme')
     expect(within(last).getByRole('link', { name: 'PO' })).toHaveAttribute('href', '/procurement/po-2')
     expect(screen.getByTestId('average-cost')).toHaveTextContent(/6[.,]00/)
     expect(screen.getByTestId('inventory-cost')).toHaveTextContent(/6[.,]10/)
@@ -66,6 +67,7 @@ describe('SupplierCostsCard', () => {
     expect(rows[0]).toHaveTextContent('Receipt')
     expect(rows[1]).toHaveTextContent('Taken back')
     expect(rows[1]).toHaveTextContent('-3')
+    expect(within(rows[1]).getByRole('link', { name: 'Bolt Imports' })).toHaveAttribute('href', '/suppliers/bolt')
   })
 
   it("filters the history to one supplier and back", async () => {

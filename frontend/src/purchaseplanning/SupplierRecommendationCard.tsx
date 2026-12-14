@@ -8,6 +8,7 @@ import { useOrderQuantities } from './hooks/useOrderQuantities'
 import { OrderActions } from './OrderActions'
 import { formatPurchaseQuantity, formatStockQuantity, orderUrgency, purchaseUnitSuffix, type OrderUrgency } from './quantity'
 import { urgencyLabels } from './labels'
+import { EntityLink } from '../entities/EntityLink'
 import type { PlanOrderLine, RecommendationLine, SupplierRecommendation } from './types'
 
 const URGENCY_STYLE: Record<OrderUrgency, string> = {
@@ -41,7 +42,7 @@ export function SupplierRecommendationCard({ group, asOf, suppliers = [], onCrea
   return (
     <section className="rounded-xl border border-line bg-raised overflow-hidden">
       <header className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-4 py-3 border-b border-line bg-sunken">
-        <h2 className="text-sm font-semibold text-ink">{unsourced ? t('group.noSupplier') : group.supplier_name}</h2>
+        <h2 className="text-sm font-semibold text-ink">{group.supplier_id ? <EntityLink type="supplier" id={group.supplier_id} className="hover:underline">{group.supplier_name}</EntityLink> : t('group.noSupplier')}</h2>
         <span className="text-xs text-ink-3">
           {t('group.leadTime', { count: group.lead_time_days })}
           {group.lead_time_assumed && (
