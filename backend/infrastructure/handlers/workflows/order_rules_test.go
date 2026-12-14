@@ -31,7 +31,9 @@ type ruleStub struct {
 	gotAccounts []workflows.PaymentAccount
 }
 
-func (s *ruleStub) RuleSettings(context.Context) (workflows.RuleSettings, error) { return s.settings, s.ruleErr }
+func (s *ruleStub) RuleSettings(context.Context) (workflows.RuleSettings, error) {
+	return s.settings, s.ruleErr
+}
 func (s *ruleStub) SaveRuleSettings(_ context.Context, walkIn string, accounts []workflows.PaymentAccount) (workflows.RuleSettings, error) {
 	s.gotWalkIn, s.gotAccounts = walkIn, accounts
 	return workflows.RuleSettings{WalkInName: walkIn, PaymentAccounts: accounts}, s.ruleErr

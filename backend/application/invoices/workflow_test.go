@@ -8,8 +8,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
-	"github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/workflows"
 )
 
