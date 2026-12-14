@@ -159,14 +159,15 @@ func (r *IncomingDocumentRepo) Remember(ctx context.Context, entries []incoming.
 	return nil
 }
 
-// Memory is what a supplier's booked documents of a kind were booked with.
+// Memory is what a supplier's booked documents of a kind were booked with;
+// a credit note's are a purchase invoice's (incoming.Kind.MemoryKind).
 func (r *IncomingDocumentRepo) Memory(ctx context.Context, supplierID string, kind incoming.Kind) (incoming.SupplierMemory, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {
 		return incoming.SupplierMemory{}, err
 	}
 	var rows []supplierMemoryModel
-	if err := tx.Where("supplier_id = ? AND kind = ?", supplierID, string(kind)).Find(&rows).Error; err != nil {
+	if err := tx.Where("supplier_id = ? AND kind = ?", supplierID, string(kind.MemoryKind())).Find(&rows).Error; err != nil {
 		return incoming.SupplierMemory{}, fmt.Errorf("supplier memory: %w", err)
 	}
 	out := incoming.SupplierMemory{Lines: map[string]incoming.Remembered{}}
