@@ -2,16 +2,14 @@ import { DocumentExchangeRate, ExchangeRateMissing, isRateMissing } from '../fx/
 import { useShopCurrency } from '../fx/hooks/useShopCurrency'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Copy, FileUp, Trash2 } from 'lucide-react'
+import { ArrowLeft, Copy, FileUp, RotateCw, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { listLedgerAccounts, listVatCodes } from '../bookkeeping/api'
 import type { LedgerAccount, VatCode } from '../bookkeeping/types'
-import { formatRate } from '../bookkeeping/format'
 import { SearchSelect } from '../components/common/SearchSelect'
 import { useConfirm } from '../components/common/useConfirm'
 import { EntityHoverCard } from '../entities/EntityHoverCard'
-import { Money } from '../format/amountVisibility'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { parseMinor, parseQuantity } from '../invoices/numbers'
 import { incomingTotals, selfAssessed } from './totals'
@@ -26,7 +24,9 @@ import { IncomingReadingPanel } from './IncomingReadingPanel'
 import { ReceivedEmail } from './ReceivedEmail'
 import { applyHints, dueFromTerm, isReading, lineOriginsOf, markOf, mergeReading, readingField, FORM_FIELDS } from './reading'
 import { IncomingFilePreview } from './IncomingFilePreview'
+import { IncomingDetails } from './IncomingDetails'
 import { IncomingLines, lineDraftFrom, type LineDraft } from './IncomingLines'
+import { TotalsList } from './TotalsList'
 import { IncomingPayments } from './IncomingPayments'
 import { IncomingDelivery } from './IncomingDelivery'
 import { CustomFieldsPanel } from '../customfields/CustomFieldsPanel'
@@ -119,6 +119,9 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
   const [dups, setDups] = useState<IncomingDuplicate[]>([])
   const [shownFile, setShownFile] = useState<string | null>(null)
   const [readingBusy, setReadingBusy] = useState(false)
+  // The lines editor is open in place of the lines as they read; a draft
+  // without lines opens with it.
+  const [linesOpen, setLinesOpen] = useState<boolean | null>(null)
   // Fields filled in from the supplier's earlier documents as it was picked.
   const [hinted, setHinted] = useState<Set<'due_date' | 'line_categories'>>(new Set())
   const dirty = useRef(false)
@@ -126,6 +129,9 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
   const filePicker = useRef<HTMLInputElement>(null)
 
   const show = useCallback((d: IncomingDocument) => {
+    // A draft opened without lines starts in the lines editor and stays
+    // there while lines are added, until Done.
+    setLinesOpen(open => open ?? (d.lines.length === 0 ? true : null))
     setDoc(d)
     setForm(formOf(d, i18n.language))
     dirty.current = false
@@ -288,7 +294,12 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
   const perLine = lineOrigins.some(Boolean)
   const remarks = (f: FormField) => <FieldRemarks reading={doc.reading} field={readingField(f)} mark={f === 'due_date' ? dueMark : mark(f)} />
   const dueMark = mark('due_date') ?? (draft && hinted.has('due_date') ? 'memory' : null)
-  const input = 'w-full rounded-md border border-line bg-raised px-2 py-1.5 text-xs text-ink disabled:bg-transparent disabled:border-transparent disabled:px-0'
+  // A field reads as its value and shows it is one to change on hover and while typed in.
+  const input = 'w-full min-w-0 rounded-md border border-transparent bg-transparent px-2 py-1.5 text-xs text-ink hover:border-line focus:border-line focus:bg-raised disabled:hover:border-transparent disabled:px-0'
+  const row = 'grid grid-cols-[8.5rem_minmax(0,1fr)] items-center gap-x-3'
+  // A draft's file can be read (again) once it is not being read already.
+  const canRead = draft && files.length > 0 && doc.reading?.status !== 'pending'
+  const editing = draft && payable && (linesOpen ?? doc.lines.length === 0)
 
   return (
     <div className="flex flex-col h-full">
@@ -303,6 +314,12 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
           {save === 'saving' ? t('doc.saving') : save === 'saved' ? t('doc.saved') : typeof save === 'object' ? <span role="alert" className="text-danger">{t('doc.saveFailed', { error: save.error })}</span> : null}
         </span>
         <div className="ml-auto flex items-center gap-2">
+          {canRead && (
+            <button type="button" onClick={() => { void readAgain() }} disabled={readingBusy} data-testid="incoming-read-again"
+              className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-line bg-raised text-xs text-ink-2 hover:bg-hover disabled:opacity-50">
+              <RotateCw size={13} aria-hidden /> {t('reading.again')}
+            </button>
+          )}
           {draft && (
             <button type="button" onClick={() => { void remove() }}
               className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-line bg-raised text-xs text-danger hover:bg-hover">
@@ -331,7 +348,7 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
       )}
       {doc.reading && (
         <IncomingReadingPanel reading={doc.reading} hasSupplier={!!form.supplier_id} grossMinor={payable ? live?.gross_minor ?? null : null}
-          currency={form.currency} draft={draft} busy={readingBusy} onReadAgain={() => { void readAgain() }} onMakeSupplier={() => { void makeSupplier() }} />
+          currency={form.currency} draft={draft} busy={readingBusy} onMakeSupplier={() => { void makeSupplier() }} />
       )}
       <div className="flex-1 overflow-auto lg:grid lg:grid-cols-2 lg:overflow-hidden">
         <section aria-label={t('files.title')} className="flex flex-col border-b lg:border-b-0 lg:border-r border-line min-h-72 lg:min-h-0">
@@ -365,14 +382,14 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
         </section>
         <div className="lg:overflow-auto p-5 space-y-5">
           {!draft && <p className="text-2xs text-ink-4">{t('doc.fixed')}</p>}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="col-span-2 sm:col-span-1">
+          <div className="space-y-1" data-testid="incoming-fields">
+            <div className={row}>
               <FieldLabel htmlFor={`${fieldId}-kind`} text={t('doc.kind')}>{remarks('kind')}</FieldLabel>
               <select id={`${fieldId}-kind`} value={form.kind} disabled={!draft} onChange={e => change({ kind: e.target.value as IncomingKind })} className={input + unsureRing(mark('kind'))}>
                 {KINDS.map(k => <option key={k} value={k}>{t(`kind.${k}`)}</option>)}
               </select>
             </div>
-            <div className="col-span-2 sm:col-span-1">
+            <div className={row}>
               <FieldLabel text={t('doc.supplier')}>{remarks('supplier_id')}</FieldLabel>
               {draft
                 ? <SearchSelect value={form.supplier_id ?? ''} options={supplierOptions} onChange={v => pickSupplier(v || null)}
@@ -380,33 +397,28 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
                     invalid={form.kind === 'purchase_invoice' && !form.supplier_id} className={input + unsureRing(mark('supplier_id'))} />
                 : <EntityHoverCard type="supplier" id={doc.supplier_id}><span className="text-xs text-ink">{doc.supplier_name || '—'}</span></EntityHoverCard>}
             </div>
-            <div className="col-span-2 sm:col-span-1">
+            <div className={row}>
               <FieldLabel htmlFor={`${fieldId}-reference`} title={t('doc.referenceHint')} text={t('doc.reference')}>{remarks('reference')}</FieldLabel>
               <input id={`${fieldId}-reference`} value={form.reference} disabled={!draft} onChange={e => change({ reference: e.target.value })} className={input + unsureRing(mark('reference'))} />
             </div>
-            <div className="col-span-1">
+            <div className={row}>
               <FieldLabel htmlFor={`${fieldId}-date`} text={t('doc.date')}>{remarks('document_date')}</FieldLabel>
               <input id={`${fieldId}-date`} type="date" value={form.document_date} disabled={!draft} onChange={e => change({ document_date: e.target.value })} className={input + unsureRing(mark('document_date'))} />
             </div>
             {payable && (
-              <div className="col-span-1">
+              <div className={row}>
                 <FieldLabel htmlFor={`${fieldId}-due`} text={t('doc.due')}>{remarks('due_date')}</FieldLabel>
                 <input id={`${fieldId}-due`} type="date" value={form.due_date} disabled={!draft} onChange={e => { setHinted(s => { const n = new Set(s); n.delete('due_date'); return n }); change({ due_date: e.target.value }) }} className={input + unsureRing(dueMark)} />
               </div>
             )}
-            <div className="col-span-1">
-              <FieldLabel htmlFor={`${fieldId}-currency`} text={t('doc.currency')}>{remarks('currency')}</FieldLabel>
-              <input id={`${fieldId}-currency`} value={form.currency} maxLength={3} disabled={!draft} onChange={e => change({ currency: e.target.value.toUpperCase() })} className={input + unsureRing(mark('currency'))} />
-            </div>
-            {payable && (
-              <div className="col-span-2 flex items-center gap-2 text-xs text-ink-2">
-                <input id={`${fieldId}-vat`} type="checkbox" checked={form.prices_include_tax} disabled={!draft} onChange={e => change({ prices_include_tax: e.target.checked })} />
-                <label htmlFor={`${fieldId}-vat`}>{t('doc.includesVat')}</label>
-                <span className="inline-flex items-center gap-1">{remarks('prices_include_tax')}</span>
+            {!payable && (
+              <div className={row}>
+                <FieldLabel htmlFor={`${fieldId}-currency`} text={t('doc.currency')}>{remarks('currency')}</FieldLabel>
+                <input id={`${fieldId}-currency`} value={form.currency} maxLength={3} disabled={!draft} onChange={e => change({ currency: e.target.value.toUpperCase() })} className={input + unsureRing(mark('currency'))} />
               </div>
             )}
             {doc.purchase_order_id && (
-              <p className="col-span-2 text-xs text-ink-3">
+              <p className="pt-1 text-xs text-ink-3">
                 {t('doc.purchaseOrder')}: <EntityHoverCard type="purchase-order" id={doc.purchase_order_id}>
                   <Link to={`/procurement/${encodeURIComponent(doc.purchase_order_id)}`} className="text-accent hover:underline">{t('files.fromOrder')}</Link>
                 </EntityHoverCard>
@@ -426,23 +438,41 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
                   {categoriesMark && <FieldLabel text={t('reading.categories')}><FieldRemarks reading={doc.reading} field="line_categories" mark={categoriesMark} /></FieldLabel>}
                 </div>
               )}
-              <IncomingLines lines={form.lines} origins={lineOrigins} unsure={doc.reading?.marks.lines === 'unsure'} onChange={lines => change({ lines })} codes={codes} accounts={accounts} currency={form.currency} readOnly={!draft}
-                onMakeAsset={doc.status === 'booked' && canMakeAssets
-                  ? i => navigate(makeAssetPath(doc, form.lines[i], i, codes, form.prices_include_tax)) : undefined} />
-              {live && (
-                <dl className="ml-auto w-56 text-xs space-y-1">
-                  <div className="flex justify-between"><dt className="text-ink-3">{t('lines.net')}</dt><dd className="tabular-nums"><Money minor={live.net_minor} currency={form.currency} /></dd></div>
-                  {live.by_rate.map(r => (
-                    <div key={`${r.rate_basis_points}:${!!r.self_assessed}`} className="flex justify-between" data-testid={r.self_assessed ? 'incoming-self-assessed' : undefined}>
-                      <dt className="text-ink-3" title={r.self_assessed ? t('lines.selfAssessedHint') : undefined}>
-                        {t(r.self_assessed ? 'lines.selfAssessedVat' : 'lines.vatTotal', { rate: formatRate(r.rate_basis_points, i18n.language) })}
-                      </dt>
-                      <dd className={`tabular-nums ${r.self_assessed ? 'text-ink-3' : ''}`}><Money minor={r.vat_minor} currency={form.currency} /></dd>
+              {editing
+                ? (
+                  <section aria-label={t('lines.title')} data-testid="incoming-lines-editor" className="space-y-3 rounded-lg border border-accent/40 p-3">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-2">
+                      <div className="flex items-center gap-2">
+                        <FieldLabel htmlFor={`${fieldId}-currency`} text={t('doc.currency')}>{remarks('currency')}</FieldLabel>
+                        <input id={`${fieldId}-currency`} value={form.currency} maxLength={3} onChange={e => change({ currency: e.target.value.toUpperCase() })}
+                          className={`w-16 rounded-md border border-line bg-raised px-2 py-1 text-xs text-ink${unsureRing(mark('currency'))}`} />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <input id={`${fieldId}-vat`} type="checkbox" checked={form.prices_include_tax} onChange={e => change({ prices_include_tax: e.target.checked })} />
+                        <label htmlFor={`${fieldId}-vat`}>{t('doc.includesVat')}</label>
+                        <span className="inline-flex items-center gap-1">{remarks('prices_include_tax')}</span>
+                      </div>
+                      {form.lines.length > 0 && (
+                        <button type="button" onClick={() => setLinesOpen(false)}
+                          className="ml-auto px-3 py-1 rounded-lg bg-accent-solid text-white text-xs font-medium hover:bg-accent-solid-hover">{t('lines.done')}</button>
+                      )}
                     </div>
-                  ))}
-                  <div className="flex justify-between font-semibold border-t border-line pt-1"><dt>{t('lines.gross')}</dt><dd className="tabular-nums" data-testid="incoming-gross"><Money minor={live.gross_minor} currency={form.currency} /></dd></div>
-                </dl>
-              )}
+                    <IncomingLines lines={form.lines} origins={lineOrigins} unsure={doc.reading?.marks.lines === 'unsure'} onChange={lines => change({ lines })} codes={codes} accounts={accounts} currency={form.currency} readOnly={false} />
+                    {live && form.lines.length > 0 && <TotalsList totals={live} currency={form.currency} />}
+                  </section>
+                )
+                : (
+                  <IncomingDetails lines={form.lines} origins={lineOrigins} unsure={doc.reading?.marks.lines === 'unsure'} codes={codes} accounts={accounts}
+                    currency={form.currency} totals={live}
+                    prices={<>
+                      <span>{form.currency}</span>{remarks('currency')}
+                      <span aria-hidden>·</span>
+                      <span>{t(form.prices_include_tax ? 'doc.includesVat' : 'doc.excludesVat')}</span>{remarks('prices_include_tax')}
+                    </>}
+                    onOpen={draft ? () => setLinesOpen(true) : undefined}
+                    onMakeAsset={doc.status === 'booked' && canMakeAssets
+                      ? i => navigate(makeAssetPath(doc, form.lines[i], i, codes, form.prices_include_tax)) : undefined} />
+                )}
               <DocumentExchangeRate shopCurrency={shopCurrency} currency={doc.currency} rate={doc.exchange_rate ?? null}
                 grossInShop={doc.gross_in_shop_currency ?? null} action="booked"
                 onSave={draft ? async r => { show(await setIncomingExchangeRate(token, id, r)) } : undefined} />
@@ -454,7 +484,8 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
           )}
           <label className="block">
             <span className={label}>{t('doc.notes')}</span>
-            <textarea value={form.notes} disabled={!draft} rows={3} onChange={e => change({ notes: e.target.value })} className={input} />
+            <textarea value={form.notes} disabled={!draft} rows={3} onChange={e => change({ notes: e.target.value })}
+              className="w-full rounded-md border border-line bg-raised px-2 py-1.5 text-xs text-ink disabled:bg-transparent disabled:border-transparent disabled:px-0" />
           </label>
         </div>
       </div>

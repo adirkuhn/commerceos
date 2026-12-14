@@ -6,6 +6,9 @@ export interface SearchOption {
   // '' stands for "none chosen" when the picker offers it.
   id: string
   label: string
+  // A second, smaller line under the label (e.g. a translation); it is
+  // searched as well.
+  hint?: string
 }
 
 // A group of options shown first, before the full list (e.g. the most
@@ -57,7 +60,7 @@ export function SearchSelect({ value, options, onChange, label, searchLabel, pla
   }, [featured, options, query])
   const rest = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return (q === '' ? options : options.filter(o => o.label.toLowerCase().includes(q))).map(o => ({ key: `all-${o.id}`, option: o }))
+    return (q === '' ? options : options.filter(o => o.label.toLowerCase().includes(q) || !!o.hint?.toLowerCase().includes(q))).map(o => ({ key: `all-${o.id}`, option: o }))
   }, [options, query])
   const entries: Entry[] = useMemo(() => [...top, ...rest, ...(action ? [{ key: 'action', action }] : [])], [top, rest, action])
   const current = options.find(o => o.id === (value ?? ''))
@@ -117,7 +120,9 @@ export function SearchSelect({ value, options, onChange, label, searchLabel, pla
         onMouseDown={ev => ev.preventDefault()} onClick={() => choose(e)} onMouseEnter={() => setActive(i)}
         className={clsx('cursor-pointer px-2.5 py-1.5 text-sm', i === active && 'bg-hover', picked && 'font-medium text-accent',
           e.action && 'flex items-center gap-1.5 border-t border-line text-accent')}>
-        {e.action ? <><Plus size={13} aria-hidden />{e.action.label}</> : e.option.label}
+        {e.action
+          ? <><Plus size={13} aria-hidden />{e.action.label}</>
+          : <>{e.option.label}{e.option.hint && <span className="block text-2xs font-normal text-ink-4">{e.option.hint}</span>}</>}
       </div>
     )
   }

@@ -155,6 +155,7 @@ describe('reading a document', () => {
     expect(screen.getByRole('link', { name: 'Filled in from an earlier document of this supplier.' })).toHaveAttribute('href', '/incoming/doc-0')
     expect(screen.getByRole('img', { name: "Filled in with this supplier's default category." })).toBeInTheDocument()
 
+    await userEvent.click(screen.getByRole('button', { name: 'Change lines' }))
     await userEvent.type(screen.getByLabelText('Description 1'), 'X')
     expect(screen.getAllByRole('img', { name: byAI })).toHaveLength(1)
     expect(screen.queryByRole('link', { name: 'Filled in from an earlier document of this supplier.' })).not.toBeInTheDocument()

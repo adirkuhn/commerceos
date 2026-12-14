@@ -104,7 +104,8 @@
     "deliveryTaken": "ook op een andere factuur",
     "deliveryHint": "Kies de levering waar deze factuur bij hoort. De boekhouding vergelijkt de factuur dan met de waarde waarmee die levering binnenkwam; het verschil is een prijsverschil.",
     "deliveryNoneYet": "Nog geen afgeronde leveringen",
-    "loadFailed": "Het document kon niet worden geladen."
+    "loadFailed": "Het document kon niet worden geladen.",
+    "excludesVat": "Prijzen exclusief btw"
   },
   "lines": {
     "title": "Regels",
@@ -126,7 +127,11 @@
     "gross": "Totaal",
     "invalidNumber": "Typ een getal",
     "makeAsset": "Maak regel {{n}} een vast activum",
-    "makeAssetHint": "Maak er een vast activum van"
+    "makeAssetHint": "Maak er een vast activum van",
+    "edit": "Regels wijzigen",
+    "done": "Klaar",
+    "none": "Nog geen regels.",
+    "categories": "Categorieën"
   },
   "files": {
     "title": "Bestanden",

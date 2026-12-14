@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Loader2, RotateCw, ScanText, TriangleAlert, UserPlus } from 'lucide-react'
+import { Loader2, ScanText, TriangleAlert, UserPlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Money } from '../format/amountVisibility'
 import { sourcesOf } from './reading'
@@ -15,26 +15,19 @@ interface Props {
   currency: string
   draft: boolean
   busy: boolean
-  onReadAgain: () => void
   onMakeSupplier: () => void
 }
 
 // What reading the document's file did: still reading, what it filled in
 // and from what, what could not be read, and the sender it found when
 // none of the shop's suppliers is it.
-export function IncomingReadingPanel({ reading, hasSupplier, grossMinor, currency, draft, busy, onReadAgain, onMakeSupplier }: Props) {
+export function IncomingReadingPanel({ reading, hasSupplier, grossMinor, currency, draft, busy, onMakeSupplier }: Props) {
   const { t, i18n } = useTranslation('incoming')
   const filled = Object.keys(reading.marks).length
   const source = new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(sourcesOf(reading).map(s => t(`reading.source.${s}`)))
   const sender = reading.supplier
   const facts = [sender.vat_number, sender.kvk && `KvK ${sender.kvk}`, sender.iban, sender.city].filter(Boolean).join(' · ')
   const totalDiffers = reading.status === 'done' && reading.read_total_minor != null && grossMinor != null && grossMinor !== reading.read_total_minor
-  const again = draft && reading.status !== 'pending' && (
-    <button type="button" onClick={onReadAgain} disabled={busy} className="ml-auto flex items-center gap-1 text-accent hover:underline disabled:opacity-50">
-      <RotateCw size={12} /> {t('reading.again')}
-    </button>
-  )
-
   return (
     <section aria-label={t('reading.title')} data-testid="incoming-reading" className="px-5 py-2 border-b border-line text-xs text-ink-2 space-y-1.5">
       <div className="flex flex-wrap items-center gap-2" role="status" aria-live="polite">
@@ -57,7 +50,6 @@ export function IncomingReadingPanel({ reading, hasSupplier, grossMinor, currenc
         {(reading.status === 'failed' || reading.status === 'unreadable') && (
           <><TriangleAlert size={13} className="text-warning" aria-hidden /> <span>{t(`reading.error.${reading.error_code || 'NOTHING_READ'}`, { defaultValue: t('reading.error.NOTHING_READ') })}</span></>
         )}
-        {again}
       </div>
       {totalDiffers && (
         <p className="flex items-center gap-1 text-warning" data-testid="incoming-reading-total">

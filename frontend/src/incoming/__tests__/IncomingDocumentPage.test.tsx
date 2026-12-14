@@ -50,6 +50,7 @@ describe('IncomingDocumentPage', () => {
     const ref = await screen.findByLabelText("Supplier's number")
     await userEvent.clear(ref)
     await userEvent.type(ref, 'F-18')
+    await userEvent.click(screen.getByRole('button', { name: 'Change lines' }))
     await userEvent.clear(screen.getByLabelText('Price 1'))
     await userEvent.type(screen.getByLabelText('Price 1'), '20')
 
@@ -64,9 +65,55 @@ describe('IncomingDocumentPage', () => {
   it('offers only cost categories', async () => {
     vi.mocked(api.getIncoming).mockResolvedValue(incomingDoc())
     page()
+    await userEvent.click(await screen.findByRole('button', { name: 'Change lines' }))
     await userEvent.click(await screen.findByRole('combobox', { name: 'Category 1' }))
     expect(screen.getByRole('option', { name: '4100 Office' })).toBeInTheDocument()
     expect(screen.queryByRole('option', { name: '8000 Sales' })).not.toBeInTheDocument()
+  })
+
+  const withCategory = () => incomingDoc({ lines: incomingDoc().lines.map(l => ({ ...l, ledger_account_id: 'acc-cost' })) })
+
+  it('shows the lines as they read and opens them to change on a click', async () => {
+    vi.mocked(api.getIncoming).mockResolvedValue(withCategory())
+    page()
+    const details = await screen.findByTestId('incoming-details')
+    await waitFor(() => expect(details).toHaveTextContent('Office'))
+    expect(screen.queryByLabelText('Price 1')).not.toBeInTheDocument()
+
+    await userEvent.click(details)
+    expect(screen.getByLabelText('Price 1')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(screen.queryByLabelText('Price 1')).not.toBeInTheDocument()
+  })
+
+  it('opens a draft without lines with its lines editor', async () => {
+    vi.mocked(api.getIncoming).mockResolvedValue(incomingDoc({ lines: [] }))
+    page()
+    expect(await screen.findByTestId('incoming-lines-editor')).toBeInTheDocument()
+  })
+
+  it('reads a draft file again even when it was never read', async () => {
+    vi.mocked(api.getIncoming).mockResolvedValue(incomingDoc({ reading: null }))
+    vi.mocked(api.readIncomingAgain).mockResolvedValue({ status: 'pending', marks: {}, touched: [], supplier: {}, line_origins: [], origins: {} } as never)
+    page()
+    await userEvent.click(await screen.findByRole('button', { name: 'Read again' }))
+    expect(api.readIncomingAgain).toHaveBeenCalledWith('t', 'doc-1')
+  })
+
+  it('shows what a Dutch category means in the reader\'s language', async () => {
+    vi.mocked(bookkeeping.listLedgerAccounts).mockResolvedValue([
+      { id: 'acc-cost', code: '4100', name: 'Kantoorbenodigdheden', type: 'expenses', taxonomy: 'WBedKanKan', role: '', archived: false },
+    ])
+    vi.mocked(api.getIncoming).mockResolvedValue(withCategory())
+    page()
+    await waitFor(() => expect(screen.getByTestId('incoming-details')).toHaveTextContent('Kantoorbenodigdheden'))
+    expect(screen.getByTestId('incoming-details')).toHaveTextContent('Office supplies')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Change lines' }))
+    expect(screen.getByTestId('incoming-category-hint')).toHaveTextContent('Office supplies')
+    await userEvent.click(screen.getByRole('combobox', { name: 'Category 1' }))
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Find a category' }), 'office')
+    expect(screen.getByRole('option', { name: /4100 Kantoorbenodigdheden/ })).toHaveTextContent('Office supplies')
   })
 
   it('books, then takes a payment', async () => {
