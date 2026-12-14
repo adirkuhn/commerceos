@@ -101,7 +101,8 @@ test.describe('reading incoming documents', () => {
     await expect(reading).toContainText(/Filled in \d+ fields/, { timeout: 30_000 })
     await expect(page.getByLabel("Supplier's number")).toHaveValue('E2E-READ-17')
     await expect(page.getByLabel('Date', { exact: true })).toHaveValue('2026-05-12')
-    await expect(page.getByLabel('Description 1')).toHaveValue('Printer paper')
+    // Read lines show as a table; the editor opens on a click.
+    await expect(page.getByTestId('incoming-details')).toContainText('Printer paper')
     await expect(page.getByTestId('incoming-gross')).toContainText('121.00')
     await expect(page.locator('[data-mark="read"]').first()).toBeVisible()
     await expect(page.getByRole('img', { name: `Found by IBAN '${IBAN}'` })).toBeVisible()

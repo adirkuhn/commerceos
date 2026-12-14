@@ -104,7 +104,8 @@
     "deliveryTaken": "também em outra fatura",
     "deliveryHint": "Escolha a entrega a que esta fatura se refere. A contabilidade compara a fatura com o valor com que essa entrega entrou; a diferença é uma diferença de preço.",
     "deliveryNoneYet": "Ainda não há entregas concluídas",
-    "loadFailed": "Não foi possível carregar o documento."
+    "loadFailed": "Não foi possível carregar o documento.",
+    "excludesVat": "Preços sem IVA"
   },
   "lines": {
     "title": "Linhas",
@@ -126,7 +127,11 @@
     "gross": "Total",
     "invalidNumber": "Digite um número",
     "makeAsset": "Tornar a linha {{n}} um ativo",
-    "makeAssetHint": "Tornar ativo imobilizado"
+    "makeAssetHint": "Tornar ativo imobilizado",
+    "edit": "Alterar linhas",
+    "done": "Pronto",
+    "none": "Ainda sem linhas.",
+    "categories": "Categorias"
   },
   "files": {
     "title": "Arquivos",
