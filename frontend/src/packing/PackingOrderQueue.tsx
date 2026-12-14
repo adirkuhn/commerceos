@@ -153,7 +153,7 @@ export function PackingOrderQueue({
                 </p>
               )}
               <p className="text-2xs text-ink-4 mt-0.5"><Money minor={o.total_minor_units} currency={o.currency_code} static /></p>
-              {couriers && <CourierTag name={couriers.names.get(o.id) ?? t('deliveries:couriers.assign.none')} />}
+              {couriers && <CourierTag name={couriers.names.get(o.id) ?? t('deliveries:couriers.assign.none')} courierId={couriers.courierOf?.get(o.id)} />}
             </>
           )
           return (

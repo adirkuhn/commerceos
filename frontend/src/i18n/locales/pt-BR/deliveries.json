@@ -178,7 +178,6 @@
       "count_one": "{{count}} envio",
       "count_other": "{{count}} envios",
       "markPaid": "Marcar como pago",
-      "view": "Ver pagamento de {{date}}",
       "created": "Criado em {{date}}",
       "paidOn": "Pago em {{date}}"
     },

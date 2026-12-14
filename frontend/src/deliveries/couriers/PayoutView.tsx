@@ -59,7 +59,7 @@ export function PayoutView({ token, courierId, payoutId, canEdit }: PayoutViewPr
   return (
     <div className="flex flex-col h-full">
       <PageHeader
-        back={{ to: `/couriers/${encodeURIComponent(courierId)}`, label: p?.courier_name ?? '' }}
+        back={{ to: `/couriers/${encodeURIComponent(courierId)}`, label: p?.courier_name ?? '', entity: { type: 'courier', id: courierId } }}
         title={p ? t('couriers.payout.title', { date: formatDate(p.created_at) }) : ''}
         subtitle={p && <PayoutStatusBadge status={p.status} />}
         actions={p && <>

@@ -247,6 +247,15 @@ describe('Couriers page', () => {
     expect(api.getCourierStatement).not.toHaveBeenCalled()
   })
 
+  it('sends a short payment link on to the payment under its courier', async () => {
+    vi.mocked(api.getPayout).mockResolvedValue({ ...payout, lines: [] })
+    const { router } = renderAt(<Couriers />, '/couriers', '/couriers/payouts/p-1')
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/couriers/c-1/payouts/p-1'))
+    expect(await screen.findByTestId('payout-status')).toHaveTextContent('To pay')
+    expect(screen.getByRole('link', { name: 'Jan' })).toHaveAttribute('href', '/couriers/c-1')
+  })
+
   it('is read only for a user who may not pay', async () => {
     role = 'customer_user'
     renderAt(<Couriers />, '/couriers', '/couriers/c-1')

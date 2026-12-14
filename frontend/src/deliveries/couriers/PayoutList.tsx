@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { EntityLink } from '../../entities/EntityLink'
 import clsx from 'clsx'
 import { Money } from '../../format/amountVisibility'
 import { useDateFormat } from '../../format/DateFormatProvider'
@@ -33,10 +33,9 @@ export function PayoutList({ courierId, payouts, total, page, onPage, canEdit, o
         {payouts.map(p => (
           <li key={p.id} data-testid="payout"
             className={clsx('flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5', p.status === 'voided' && 'opacity-60')}>
-            <Link to={payoutPath(courierId, p.id)} aria-label={t('couriers.payouts.view', { date: formatDate(p.created_at) })}
-              className="text-accent font-medium tabular-nums hover:underline">
+            <EntityLink type="payout" id={p.id} to={payoutPath(courierId, p.id)} className="text-accent font-medium tabular-nums hover:underline">
               {formatDate(p.created_at)}
-            </Link>
+            </EntityLink>
             <PayoutStatusBadge status={p.status} />
             <span className="text-ink-2">{t('couriers.payouts.period', { from: formatDate(p.period_from), to: formatDate(p.period_to) })}</span>
             <span className="text-ink-3">{t('couriers.payouts.count', { count: p.deliveries })}</span>

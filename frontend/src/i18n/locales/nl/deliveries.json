@@ -178,7 +178,6 @@
       "count_one": "{{count}} zending",
       "count_other": "{{count}} zendingen",
       "markPaid": "Als betaald markeren",
-      "view": "Betaling van {{date}} bekijken",
       "created": "Aangemaakt {{date}}",
       "paidOn": "Betaald {{date}}"
     },

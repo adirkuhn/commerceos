@@ -7,7 +7,9 @@
     "quote": "Quote",
     "invoice": "Invoice",
     "purchase-order": "Purchase order",
-    "company": "Your company"
+    "company": "Your company",
+    "courier": "Courier",
+    "payout": "Courier payment"
   },
   "facts": {
     "clientNumber": "Client no.",
@@ -31,7 +33,14 @@
     "chamberOfCommerce": "CoC no.",
     "supplier": "Supplier",
     "inStock": "In stock",
-    "available": "Available"
+    "available": "Available",
+    "kind": "Type",
+    "rate": "Rate",
+    "courier": "Courier",
+    "period": "Period",
+    "shipments": "Shipments",
+    "invoice": "Invoice",
+    "paidOn": "Paid on"
   },
   "status": {
     "draft": "Draft",
@@ -55,7 +64,13 @@
     "sent": "Sent",
     "partially_received": "Partly received",
     "received": "Received",
-    "needs_review": "Needs review"
+    "needs_review": "Needs review",
+    "to_pay": "To pay",
+    "voided": "Voided"
+  },
+  "terms": {
+    "person": "Person",
+    "company": "Company"
   },
   "loading": "Loading…",
   "failed": "Could not load the details.",

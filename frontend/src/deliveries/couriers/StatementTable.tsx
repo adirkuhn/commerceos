@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
 import { EntityLink } from '../../entities/EntityLink'
 import { payoutPath } from './PayoutList'
 import clsx from 'clsx'
@@ -82,9 +81,10 @@ export function StatementTable({ courierId, lines, currency, selected, onSelect,
               <td className="px-3 py-1.5 text-right tabular-nums font-semibold">{money(l.amount_minor, currency)}</td>
               <td className="px-3 py-1.5">
                 {paid && l.payout_id
-                  ? <Link to={payoutPath(courierId, l.payout_id)} className="px-1.5 py-0.5 rounded-sm text-2xs font-semibold bg-success/10 text-success hover:underline">
+                  ? <EntityLink type="payout" id={l.payout_id} to={payoutPath(courierId, l.payout_id)}
+                    className="px-1.5 py-0.5 rounded-sm text-2xs font-semibold bg-success/10 text-success hover:underline">
                     {t('couriers.statement.onPayment')}
-                  </Link>
+                  </EntityLink>
                   : <span className={clsx('px-1.5 py-0.5 rounded-sm text-2xs font-semibold', l.needs_km ? 'bg-warning/10 text-warning' : 'bg-fill text-ink-3')}>
                     {l.needs_km ? t('couriers.statement.needsKm') : t('couriers.statement.unpaid')}
                   </span>}

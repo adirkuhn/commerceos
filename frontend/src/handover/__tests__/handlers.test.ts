@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { findHandler, handoverHandlers, startOfToday } from '../handlers'
+import { courierIdOf, courierHandler, findHandler, handoverHandlers, startOfToday } from '../handlers'
 import type { Courier } from '../../deliveries/courierTypes'
 import type { Carrier, ShippingProvider } from '../../shipping/setup/types'
 
@@ -33,5 +33,12 @@ describe('startOfToday', () => {
   it('is local midnight', () => {
     const got = new Date(startOfToday(new Date(2026, 11, 12, 15, 30)))
     expect([got.getFullYear(), got.getMonth(), got.getDate(), got.getHours(), got.getMinutes()]).toEqual([2026, 11, 12, 0, 0])
+  })
+})
+
+describe('courierIdOf', () => {
+  it('gives the courier behind a courier handler, none for a carrier', () => {
+    expect(courierIdOf(courierHandler({ id: 'k-1', name: 'Jan' }))).toBe('k-1')
+    expect(courierIdOf({ value: 'carrier:postnl', kind: 'carrier', name: 'PostNL' })).toBeNull()
   })
 })

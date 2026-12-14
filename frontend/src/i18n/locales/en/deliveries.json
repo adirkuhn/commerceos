@@ -178,7 +178,6 @@
       "count_one": "{{count}} shipment",
       "count_other": "{{count}} shipments",
       "markPaid": "Mark as paid",
-      "view": "View payment of {{date}}",
       "created": "Created {{date}}",
       "paidOn": "Paid {{date}}"
     },

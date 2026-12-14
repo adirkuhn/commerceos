@@ -1,10 +1,18 @@
 // @vitest-environment jsdom
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, it, expect, vi } from 'vitest'
 import { PayoutList } from '../PayoutList'
 import { payout } from './fixtures'
+import { forgetSummaries } from '../../../entities/summaries'
+
+vi.mock('../../courierApi')
+// The pages are only reached with the deliveries module on.
+vi.mock('../../../modules/ModulesProvider', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../modules/ModulesProvider')>(), useModules: () => ({ isOn: () => true }),
+}))
+import * as api from '../../courierApi'
 
 function renderList(props: Partial<Parameters<typeof PayoutList>[0]> = {}) {
   const onMarkPaid = vi.fn()
@@ -29,6 +37,16 @@ describe('PayoutList', () => {
     expect(rows[1]).toHaveTextContent('Invoice INV-9')
     expect(rows[2]).toHaveTextContent('Voided')
     expect(within(rows[0]).getAllByRole('link')[0]).toHaveAttribute('href', '/couriers/c-1/payouts/p-1')
+  })
+
+  it("shows a payment's card on its date", async () => {
+    forgetSummaries()
+    vi.mocked(api.getPayout).mockResolvedValue(payout({ invoice_reference: 'JK-7' }))
+    renderList()
+    act(() => within(screen.getAllByTestId('payout')[0]).getAllByRole('link')[0].focus())
+    const card = await screen.findByRole('dialog', { name: 'Courier payment' }, { timeout: 2000 })
+    expect(card).toHaveTextContent('JK-7')
+    expect(api.getPayout).toHaveBeenCalledWith('', 'p-1')
   })
 
   it('offers Mark as paid only on a payment still to pay', async () => {

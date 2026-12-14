@@ -1,17 +1,23 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { PayoutView } from '../PayoutView'
 import { payout } from './fixtures'
-import type { Payout } from '../../courierTypes'
+import type { Courier, Payout } from '../../courierTypes'
+import { forgetSummaries } from '../../../entities/summaries'
 
 vi.mock('../../courierApi')
+// The pages are only reached with the deliveries module on.
+vi.mock('../../../modules/ModulesProvider', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../modules/ModulesProvider')>(), useModules: () => ({ isOn: () => true }),
+}))
 import * as api from '../../courierApi'
 
 beforeEach(() => {
   vi.resetAllMocks()
+  forgetSummaries()
   localStorage.setItem('commerceos.amounts', 'visible')
 })
 
@@ -33,6 +39,16 @@ describe('PayoutView', () => {
     expect(within(rows[1]).queryByRole('link', { name: 'Guest' })).not.toBeInTheDocument()
     expect(rows[1]).toHaveTextContent('Guest')
     expect(screen.getByRole('link', { name: 'Jan' })).toHaveAttribute('href', '/couriers/c-1')
+  })
+
+  it("shows the courier's card on its name", async () => {
+    vi.mocked(api.getCourier).mockResolvedValue({ id: 'c-1', name: 'Jan', kind: 'company', email: '', phone: '', currency_code: 'EUR',
+      vat_rate_basis_points: 0, default_rate: { fixed_minor: 500, per_km_minor: 0 }, method_rates: [], active: true, created_at: '', updated_at: '' } as Courier)
+    renderView(payout())
+    const back = await screen.findByRole('link', { name: 'Jan' })
+    act(() => back.focus())
+    const card = await screen.findByRole('dialog', { name: 'Jan' }, { timeout: 2000 })
+    expect(card).toHaveTextContent('Company')
   })
 
   it('marks it paid from its page', async () => {

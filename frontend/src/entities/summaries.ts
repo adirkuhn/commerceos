@@ -8,6 +8,9 @@ import { getInvoice } from '../invoices/api'
 import { getPurchaseOrder } from '../procurement/api'
 import { getCompanyProfile } from '../settings/company/api'
 import { getSKUStockLevel } from '../inventory/api'
+import { getCourier, getPayout } from '../deliveries/courierApi'
+import { rateText } from '../deliveries/statement'
+import { formatMoney } from '../format/money'
 import { cached, forgetAll } from './entityCache'
 import type { EntityType } from './entityTypes'
 
@@ -16,12 +19,16 @@ import type { EntityType } from './entityTypes'
 export type FactLabel =
   | 'clientNumber' | 'email' | 'phone' | 'city' | 'country' | 'vatNumber' | 'sku' | 'price' | 'priceFrom' | 'variants'
   | 'customer' | 'subject' | 'date' | 'due' | 'validUntil' | 'expected' | 'total' | 'legalName' | 'chamberOfCommerce'
-  | 'supplier' | 'inStock' | 'available'
+  | 'supplier' | 'inStock' | 'available' | 'kind' | 'rate' | 'courier' | 'period' | 'shipments' | 'invoice' | 'paidOn'
 
 export type Fact =
   | { label: FactLabel; kind: 'text'; value: string }
   | { label: FactLabel; kind: 'money'; minor: number; currency: string }
   | { label: FactLabel; kind: 'date'; value: string }
+  // A fixed word, translated under entities:terms.
+  | { label: FactLabel; kind: 'term'; value: string }
+  // Two days, from - to.
+  | { label: FactLabel; kind: 'period'; from: string; to: string }
 
 // What a hover card shows about a record.
 export interface EntitySummary {
@@ -108,6 +115,24 @@ const loaders: Record<EntityType, Loader> = {
     return {
       title: '', status: p.status,
       facts: [...text('supplier', supplier), ...date('date', p.created_at), ...date('expected', p.expected_date), ...money('total', p.total_minor_units, p.currency_code)],
+    }
+  },
+  async courier(token, id) {
+    const c = await getCourier(token, id)
+    return {
+      title: c.name, status: c.active ? 'active' : 'inactive',
+      facts: [{ label: 'kind', kind: 'term', value: c.kind }, ...text('email', c.email), ...text('phone', c.phone),
+        ...text('rate', rateText(c.default_rate, m => formatMoney(m, c.currency_code), 'km'))],
+    }
+  },
+  async payout(token, id) {
+    const p = await getPayout(token, id)
+    return {
+      // A payment's status "open" reads as still to pay.
+      title: '', status: p.status === 'open' ? 'to_pay' : p.status,
+      facts: [...text('courier', p.courier_name), { label: 'period', kind: 'period', from: p.period_from, to: p.period_to },
+        ...text('shipments', String(p.deliveries)), ...money('total', p.totals.total_minor, p.currency_code),
+        ...text('invoice', p.invoice_reference), ...date('paidOn', p.paid_on)],
     }
   },
   async company(token) {

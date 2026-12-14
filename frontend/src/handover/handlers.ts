@@ -22,6 +22,11 @@ export const LABEL_CARRIERS: Readonly<Record<string, readonly number[]>> = {
   bpost: [2],
 }
 
+// The courier behind a courier handler; null for a carrier.
+export function courierIdOf(h: HandoverHandler): string | null {
+  return h.value.startsWith(COURIER) ? h.value.slice(COURIER.length) : null
+}
+
 export function courierHandler(c: Pick<Courier, 'id' | 'name'>): HandoverHandler {
   return { value: COURIER + c.id, kind: 'courier', name: c.name }
 }
