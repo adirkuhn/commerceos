@@ -14,6 +14,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
+	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	appnotifications "github.com/adirkuhn/commerceos/application/notifications"
 	"github.com/adirkuhn/commerceos/application/orderrules"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
@@ -97,8 +98,16 @@ type fakeInvoices struct {
 	looked     []string
 	createErr  error
 	issueErr   error
+	payErr     error
 	workflowID string
+	terms      appinvoices.OrderTerms
 	issued     []string
+	paid       []payment
+}
+
+type payment struct {
+	invoiceID string
+	in        appinvoices.PaymentInput
 }
 
 func (f *fakeInvoices) FindBySalesOrder(_ context.Context, id string) (*invoices.Invoice, error) {
@@ -108,14 +117,14 @@ func (f *fakeInvoices) FindBySalesOrder(_ context.Context, id string) (*invoices
 	}
 	return nil, invoices.ErrNotFound
 }
-func (f *fakeInvoices) FromOrderUnder(_ context.Context, id string, wf *string) (*invoices.Invoice, error) {
+func (f *fakeInvoices) FromOrderUnder(_ context.Context, id string, terms appinvoices.OrderTerms) (*invoices.Invoice, error) {
 	if f.createErr != nil {
 		return nil, f.createErr
 	}
 	if _, ok := f.byOrder[id]; ok {
 		return nil, invoices.ErrOrderAlreadyInvoiced
 	}
-	f.workflowID = *wf
+	f.workflowID, f.terms = *terms.WorkflowID, terms
 	inv := &invoices.Invoice{ID: "inv-" + id, Status: invoices.Draft, SalesOrderID: &id}
 	f.byOrder[id] = inv
 	return inv, nil
@@ -125,7 +134,35 @@ func (f *fakeInvoices) Issue(_ context.Context, id string) (*invoices.Invoice, e
 		return nil, f.issueErr
 	}
 	f.issued = append(f.issued, id)
+	day := now.Truncate(24 * time.Hour)
+	return &invoices.Invoice{ID: id, Status: invoices.Issued, IssueDate: &day}, nil
+}
+func (f *fakeInvoices) RecordPayment(_ context.Context, id string, in appinvoices.PaymentInput) (*invoices.Invoice, error) {
+	if f.payErr != nil {
+		return nil, f.payErr
+	}
+	f.paid = append(f.paid, payment{invoiceID: id, in: in})
 	return &invoices.Invoice{ID: id, Status: invoices.Issued}, nil
+}
+
+// fakeSettings are the shop's rule settings, with the ledger account of
+// each financial account.
+type fakeSettings struct {
+	s      workflows.RuleSettings
+	ledger map[string]*string
+}
+
+func (f *fakeSettings) RuleSettings(context.Context) (workflows.RuleSettings, error) { return f.s, nil }
+func (f *fakeSettings) SaveRuleSettings(_ context.Context, s workflows.RuleSettings) error {
+	f.s = s
+	return nil
+}
+func (f *fakeSettings) PaymentBookingFor(_ context.Context, method string) (*workflows.PaymentBooking, error) {
+	id, ok := f.s.AccountFor(method)
+	if !ok {
+		return nil, workflows.ErrRuleNoPaymentAccount
+	}
+	return &workflows.PaymentBooking{AccountID: id, LedgerAccountID: f.ledger[id]}, nil
 }
 
 type fakeMailer struct {
@@ -159,6 +196,7 @@ type world struct {
 	rules  rules
 	orders orders
 	from   origins
+	set    *fakeSettings
 }
 
 func newWorld() *world {
@@ -171,12 +209,28 @@ func newWorld() *world {
 			Action: workflows.RuleIssue, SendEmail: true}},
 		orders: orders{"o-1": {ID: "o-1", Number: "CO-1", Status: oms.SalesOrderStatusShipped, PaymentMethod: "ideal", CreatedAt: now}},
 		from:   origins{"o-1": integrationsDomain.OriginWooCommerce},
+		set:    &fakeSettings{ledger: map[string]*string{}},
 	}
+}
+
+// posWorld is a paid sale at the till, without a customer, under a rule
+// that issues and settles it.
+func posWorld() *world {
+	w := newWorld()
+	w.rules[0].Name, w.rules[0].Sources, w.rules[0].TriggerStatus = "POS", []oms.SalesOrderSource{oms.SalesOrderSourcePOS}, oms.SalesOrderStatusCompleted
+	w.rules[0].SendEmail, w.rules[0].Settle = false, true
+	w.orders["o-1"] = &oms.SalesOrder{ID: "o-1", Number: "POS-1", Status: oms.SalesOrderStatusCompleted, PaymentMethod: "Revolut",
+		TotalMinorUnits: 798, CreatedAt: now}
+	w.from["o-1"] = integrationsDomain.OriginPOS
+	w.set.s = workflows.RuleSettings{WalkInName: "Kassaverkoop", PaymentAccounts: []workflows.PaymentAccount{{PaymentMethod: "revolut", AccountID: "fa-revolut"}}}
+	ledger := "la-revolut"
+	w.set.ledger["fa-revolut"] = &ledger
+	return w
 }
 
 func (w *world) applier(t *testing.T) *orderrules.Applier {
 	return orderrules.NewApplier(orderrules.Deps{DB: mockDB(t), Rules: w.rules, Orders: w.orders, Origins: w.from,
-		Activities: w.acts, Invoices: w.inv, Mailer: w.mail, Notifier: w.notes, Outbox: w.outbox, Now: func() time.Time { return now }})
+		Settings: w.set, Activities: w.acts, Invoices: w.inv, Mailer: w.mail, Notifier: w.notes, Outbox: w.outbox, Now: func() time.Time { return now }})
 }
 
 func ctx() context.Context { return tenant.WithTenantID(context.Background(), "t-1") }
@@ -313,3 +367,82 @@ func TestApply_EventsCarryNoPersonalData(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotContains(t, fmt.Sprint(e.Payload), "Jan", "the rule is named by id; the order by its entity id")
 }
+
+func TestApply_AWalkInSaleIsAddressedToTheShopsName(t *testing.T) {
+	w := posWorld()
+
+	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+
+	assert.Equal(t, appinvoices.OrderTerms{WorkflowID: str("wf-shop"), WalkIn: true, WalkInName: "Kassaverkoop"}, w.inv.terms)
+	assert.Equal(t, []string{"inv-o-1"}, w.inv.issued)
+}
+
+func TestApply_SettlesAPaidOrderOnItsPaymentMethodsAccount(t *testing.T) {
+	w := posWorld()
+
+	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+
+	require.Len(t, w.inv.paid, 1)
+	p := w.inv.paid[0]
+	assert.Equal(t, "inv-o-1", p.invoiceID)
+	assert.Equal(t, int64(798), p.in.AmountMinor, "the order's total")
+	assert.Equal(t, now.Truncate(24*time.Hour), p.in.PaidOn, "on the issue date")
+	require.NotNil(t, p.in.LedgerAccountID, "booked on the account, not waiting on suspense")
+	assert.Equal(t, "la-revolut", *p.in.LedgerAccountID)
+	require.Len(t, w.acts.list, 1)
+	assert.Equal(t, oms.ActivityTypeInvoiceByRule, w.acts.list[0].ActivityType)
+	assert.Contains(t, string(w.acts.list[0].Metadata), `"paid":true`)
+	assert.Empty(t, w.notes.got)
+}
+
+func TestApply_LeavesAnUnpaidOrderOpen(t *testing.T) {
+	w := posWorld()
+	w.rules[0].TriggerStatus = oms.SalesOrderStatusOnHold
+	w.orders["o-1"].Status = oms.SalesOrderStatusOnHold
+
+	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+
+	assert.Equal(t, []string{"inv-o-1"}, w.inv.issued)
+	assert.Empty(t, w.inv.paid)
+	assert.Contains(t, string(w.acts.list[0].Metadata), `"paid":false`)
+	assert.Empty(t, w.notes.got)
+}
+
+func TestApply_ARuleThatDoesNotSettleRecordsNoPayment(t *testing.T) {
+	w := posWorld()
+	w.rules[0].Settle = false
+
+	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+
+	assert.Empty(t, w.inv.paid)
+}
+
+func TestApply_SettlingThatCannotBeBookedLeavesTheInvoiceIssuedAndTellsTheShop(t *testing.T) {
+	cases := map[string]struct {
+		edit func(*world)
+		code string
+	}{
+		"no account for the method": {func(w *world) { w.orders["o-1"].PaymentMethod = "stripe_card" }, "ORDER_RULE_NO_PAYMENT_ACCOUNT"},
+		"account not in the books":  {func(w *world) { delete(w.set.ledger, "fa-revolut") }, "ORDER_RULE_PAYMENT_ACCOUNT_NOT_BOOKED"},
+		"payment refused":           {func(w *world) { w.inv.payErr = invoices.ErrPaymentNotFound }, "INVOICE_PAYMENT_NOT_FOUND"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			w := posWorld()
+			tc.edit(w)
+
+			require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+
+			assert.Equal(t, []string{"inv-o-1"}, w.inv.issued)
+			assert.Empty(t, w.inv.paid)
+			require.Len(t, w.notes.got, 1, "one notification")
+			assert.Equal(t, "/invoices/inv-o-1", w.notes.got[0].Link)
+			require.Len(t, w.acts.list, 1)
+			assert.Equal(t, oms.ActivityTypeInvoiceRuleFailed, w.acts.list[0].ActivityType)
+			assert.Contains(t, string(w.acts.list[0].Metadata), `"step":"payment"`)
+			assert.Contains(t, string(w.acts.list[0].Metadata), tc.code)
+		})
+	}
+}
+
+func str(s string) *string { return &s }

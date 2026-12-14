@@ -129,6 +129,8 @@
     "actionDraft": "Een conceptfactuur maken",
     "actionIssue": "De factuur maken en definitief maken",
     "email": "Naar de klant mailen",
+    "settle": "De betaling vastleggen als de order betaald is",
+    "settleHelp": "Het totaal van een betaalde order wordt op de factuurdatum als betaald geboekt, op de rekening die hieronder bij de betaalmethode staat. Zonder rekening blijft de factuur open en krijg je een melding.",
     "activeFrom": "Factureert orders vanaf {{date}}.",
     "add": "Regel toevoegen",
     "saveRule": "Regel opslaan",
@@ -136,5 +138,20 @@
     "deleteConfirm": "Regel “{{name}}” verwijderen? Facturen die hij maakte blijven.",
     "loadFailed": "De regels konden niet worden geladen.",
     "saveFailed": "De regel kon niet worden opgeslagen."
+  },
+  "ruleSettings": {
+    "title": "Instellingen voor alle regels",
+    "help": "Deze gelden voor de order → factuur-regels van elke workflow.",
+    "walkIn": "Verkopen zonder klant factureren aan",
+    "walkInStandard": "Particulier",
+    "walkInHelp": "Gebruikt als een order geen klant en geen factuurnaam heeft, zoals een verkoop aan de kassa. Leeg zegt de factuur “Particulier” in de eigen taal.",
+    "accounts": "Rekening per betaalmethode",
+    "accountsHelp": "Waar een regel die de betaling vastlegt die boekt. Betaalproviders betalen in batches uit, dus een pin- of Revolut-verkoop wordt op de rekening van de provider geboekt, niet aan de bank gekoppeld.",
+    "noAccount": "Niet ingesteld",
+    "noAccounts": "Nog geen bankrekeningen: voeg er eerst een toe onder Bank.",
+    "save": "Instellingen opslaan",
+    "saved": "Opgeslagen.",
+    "loadFailed": "De instellingen konden niet worden geladen.",
+    "saveFailed": "De instellingen konden niet worden opgeslagen."
   }
 }

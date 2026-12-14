@@ -1,0 +1,127 @@
+//go:build integration
+
+package repositories_test
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
+	"github.com/adirkuhn/commerceos/application/orderrules"
+	"github.com/adirkuhn/commerceos/domain/banking"
+	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
+	"github.com/adirkuhn/commerceos/domain/invoices"
+	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
+	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
+	"github.com/adirkuhn/commerceos/domain/vat"
+	"github.com/adirkuhn/commerceos/domain/workflows"
+	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
+	"github.com/adirkuhn/commerceos/infrastructure/repositories"
+	"github.com/adirkuhn/commerceos/internal/tenant"
+)
+
+// A paid sale at the till -- no customer, lines including VAT, paid by
+// Revolut -- under a rule that issues and settles: it becomes an issued,
+// paid invoice whose total is the till's, its payment booked on the
+// Revolut account rather than waiting on suspense (issue #35).
+func TestOrderRule_Integration_APaidTillSaleIsIssuedAndSettled(t *testing.T) {
+	db := newIntegrationDB(t)
+	tid, ctx := newTestTenant()
+	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
+	rules, outbox := repositories.NewOrderRuleRepo(db), repositories.NewOutboxRepository(db)
+	orders, lines := repositories.NewSalesOrderRepo(db), repositories.NewSalesOrderLineItemRepo(db)
+	origins := repositories.NewSalesOrderOriginRepo(db)
+	now := time.Now().UTC()
+
+	var orderID, ledger string
+	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		require.NoError(t, repositories.NewTenantSettingsRepo(db).Upsert(ctx, &settingsDomain.TenantSettings{TenantID: tid,
+			DefaultCurrency: "EUR", Language: "nl", DefaultTaxCountry: "NL"}))
+		codes := vat.SeedFor("NL", "nl")
+		for i := range codes {
+			codes[i].TenantID = tid
+		}
+		require.NoError(t, repositories.NewVATCodeRepo(db).CreateAll(ctx, codes))
+		codeOf := map[string]string{}
+		for _, c := range codes {
+			codeOf[c.Key] = c.ID
+		}
+
+		wf, err := workflows.New(tid, workflows.Input{Name: "Till", PaymentTermDays: 0}, now)
+		require.NoError(t, err)
+		require.NoError(t, repositories.NewWorkflowRepo(db).Create(ctx, wf))
+		rule, err := workflows.NewOrderRule(tid, wf.ID, workflows.RuleInput{Name: "POS", Enabled: true, Sources: []string{"pos"},
+			PaymentMethods: []string{"Revolut"}, TriggerStatus: "completed", Action: "issue", Settle: true}, now)
+		require.NoError(t, err)
+		require.NoError(t, rules.CreateRule(ctx, rule))
+
+		revolut := bankAccount(t, ctx, repositories.NewBankingRepo(db), tid, banking.AccountInput{Name: "Revolut merchant",
+			Kind: banking.KindPaymentProvider, Provider: banking.ProviderRevolut, Currency: "EUR", Active: true})
+		require.NoError(t, tx(ctx).Raw(`INSERT INTO ledger_accounts (tenant_id, code, name, type) VALUES (?, '1120', 'Revolut', 'liquid_assets') RETURNING id`, tid).Scan(&ledger).Error)
+		require.NoError(t, tx(ctx).Exec(`UPDATE financial_accounts SET ledger_account_id = ? WHERE id = ?`, ledger, revolut.ID).Error)
+		settings, err := workflows.NewRuleSettings("Kassaverkoop", []workflows.PaymentAccount{{PaymentMethod: "revolut", AccountID: revolut.ID}})
+		require.NoError(t, err)
+		require.NoError(t, rules.SaveRuleSettings(ctx, settings))
+
+		order := omsDomain.SalesOrder{TenantID: tid, Number: "POS-1", WarehouseID: warehouseID, CurrencyCode: "EUR",
+			Status: omsDomain.SalesOrderStatusCompleted, PaymentMethod: "Revolut", TaxTotalMinorUnits: 59, TotalMinorUnits: 798,
+			DatePaid: &now, OccurredAt: now, CreatedAt: now, UpdatedAt: now}
+		require.NoError(t, orders.Create(ctx, &order))
+		orderID = order.ID
+		for _, li := range []omsDomain.SalesOrderLineItem{
+			{Name: "Croissant", Quantity: 1, PriceMinorUnits: 449, TotalMinorUnits: 449, TotalTaxMinorUnits: 38, VATCodeID: codeRef(codeOf, "sales_low")},
+			{Name: "Coffee", Quantity: 1, PriceMinorUnits: 249, TotalMinorUnits: 249, TotalTaxMinorUnits: 21, VATCodeID: codeRef(codeOf, "sales_low")},
+			{Name: "Open item", Quantity: 1, PriceMinorUnits: 100, TotalMinorUnits: 100, VATCodeID: codeRef(codeOf, "sales_zero")},
+		} {
+			li.TenantID, li.SalesOrderID, li.TotalIncludesTax, li.CreatedAt = tid, order.ID, true, now
+			require.NoError(t, lines.Create(ctx, &li))
+		}
+		return origins.Save(ctx, &integrationsDomain.SalesOrderOrigin{TenantID: tid, SalesOrderID: order.ID,
+			Origin: integrationsDomain.OriginPOS, ExternalOrderID: "till-1", CreatedAt: now})
+	}))
+
+	svc := invoicehandler.NewService(db, outbox)
+	applier := orderrules.NewApplier(orderrules.Deps{DB: db, Rules: rules, Settings: rules, Orders: orders,
+		Origins: appintegrations.NewSalesOrderOrigins(origins), Activities: repositories.NewSalesOrderActivityRepo(db),
+		Invoices: svc, Outbox: outbox})
+
+	require.NoError(t, applier.Apply(ctx, orderID))
+	var activity struct{ ActivityType, Summary string }
+	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		return tx(ctx).Raw(`SELECT activity_type, summary || metadata::text AS summary FROM sales_order_activities WHERE sales_order_id = ?`, orderID).Scan(&activity).Error
+	}))
+	assert.Equal(t, omsDomain.ActivityTypeInvoiceByRule, activity.ActivityType, activity.Summary)
+
+	inv, err := svc.FindBySalesOrder(ctx, orderID)
+	require.NoError(t, err)
+	inv, err = svc.Get(ctx, inv.ID)
+	require.NoError(t, err)
+	assert.Equal(t, invoices.Issued, inv.Status, "issued, not left a draft")
+	assert.NotEmpty(t, inv.Number)
+	assert.Equal(t, "Kassaverkoop", inv.BillTo.Name)
+	assert.True(t, inv.PricesIncludeTax)
+	totals := inv.Totals()
+	assert.Equal(t, int64(798), totals.Gross, "the till's total, not a cent off")
+	require.Len(t, totals.ByRate, 2)
+	assert.Equal(t, 900, totals.ByRate[0].RateBasisPoints)
+	assert.Equal(t, int64(58), totals.ByRate[0].VAT, "9% of 6.98 including VAT")
+	assert.Equal(t, int64(0), totals.ByRate[1].VAT)
+
+	require.Len(t, inv.Payments, 1)
+	p := inv.Payments[0]
+	assert.Equal(t, int64(798), p.AmountMinor)
+	require.NotNil(t, p.LedgerAccountID)
+	assert.Equal(t, ledger, *p.LedgerAccountID, "booked on the Revolut account")
+	assert.False(t, p.Waiting(), "nothing waits on suspense")
+	assert.Equal(t, int64(0), inv.Settlement(now).Balance, "paid in full")
+
+}
+
+func codeRef(codes map[string]string, key string) *string {
+	id := codes[key]
+	return &id
+}

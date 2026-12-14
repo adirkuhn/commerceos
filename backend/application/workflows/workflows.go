@@ -25,14 +25,15 @@ type numberPeeker interface {
 // standard workflow stored as its default the first time it lists or adds
 // them.
 type Service struct {
-	db      *gorm.DB
-	repo    workflows.Repository
-	outbox  eventrecord.Enqueuer
-	now     func() time.Time
-	numbers numberPeeker
-	rules   workflows.RuleRepository
-	methods paymentMethods
-	senders senderChecker
+	db           *gorm.DB
+	repo         workflows.Repository
+	outbox       eventrecord.Enqueuer
+	now          func() time.Time
+	numbers      numberPeeker
+	rules        workflows.RuleRepository
+	ruleSettings workflows.RuleSettingsRepository
+	methods      paymentMethods
+	senders      senderChecker
 }
 
 func NewService(db *gorm.DB, repo workflows.Repository, outbox eventrecord.Enqueuer) *Service {
