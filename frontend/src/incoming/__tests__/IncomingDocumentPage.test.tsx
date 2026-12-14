@@ -7,6 +7,7 @@ import { renderAt } from '../../test/renderAt'
 import { incomingDoc } from './fixtures'
 
 vi.mock('../../fx/hooks/useShopCurrency', () => ({ useShopCurrency: () => 'EUR' }))
+vi.mock('../../fx/hooks/useShopCurrencies', () => ({ useShopCurrencies: () => ['EUR', 'USD'] }))
 vi.mock('../api', () => ({
   getIncoming: vi.fn(), updateIncoming: vi.fn(), bookIncoming: vi.fn(), setIncomingExchangeRate: vi.fn(), reopenIncoming: vi.fn(), deleteIncoming: vi.fn(),
   listIncomingDuplicates: vi.fn(), addIncomingFile: vi.fn(), deleteIncomingFile: vi.fn(), fetchIncomingFile: vi.fn(),
@@ -84,6 +85,26 @@ describe('IncomingDocumentPage', () => {
     expect(screen.getByLabelText('Price 1')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Done' }))
     expect(screen.queryByLabelText('Price 1')).not.toBeInTheDocument()
+  })
+
+  it('picks the currency from the shop’s currencies', async () => {
+    vi.mocked(api.getIncoming).mockResolvedValue(incomingDoc({ lines: [] }))
+    vi.mocked(api.updateIncoming).mockImplementation(async (_t, _id, input) => incomingDoc({ lines: [], currency: input.currency }))
+    page()
+    const select = await screen.findByLabelText('Currency')
+    expect([...(select as HTMLSelectElement).options].map(o => o.value)).toEqual(['EUR', 'USD'])
+    await userEvent.selectOptions(select, 'USD')
+    await waitFor(() => expect(api.updateIncoming).toHaveBeenCalled())
+    const input = vi.mocked(api.updateIncoming).mock.calls[vi.mocked(api.updateIncoming).mock.calls.length - 1][2]
+    expect(input.currency).toBe('USD')
+  })
+
+  it('keeps a document’s currency the shop has no rate for among the choices', async () => {
+    vi.mocked(api.getIncoming).mockResolvedValue(incomingDoc({ lines: [], currency: 'GBP' }))
+    page()
+    const select = await screen.findByLabelText('Currency')
+    expect([...(select as HTMLSelectElement).options].map(o => o.value)).toEqual(['EUR', 'GBP', 'USD'])
+    expect(select).toHaveValue('GBP')
   })
 
   it('opens a draft without lines with its lines editor', async () => {

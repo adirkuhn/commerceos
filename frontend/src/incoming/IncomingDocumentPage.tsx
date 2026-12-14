@@ -1,5 +1,6 @@
 import { DocumentExchangeRate, ExchangeRateMissing, isRateMissing } from '../fx/DocumentExchangeRate'
 import { useShopCurrency } from '../fx/hooks/useShopCurrency'
+import { useShopCurrencies } from '../fx/hooks/useShopCurrencies'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Copy, FileUp, RotateCw, Trash2 } from 'lucide-react'
@@ -115,6 +116,7 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
   const [error, setError] = useState('')
   const [rateMissing, setRateMissing] = useState(false)
   const shopCurrency = useShopCurrency(token)
+  const shopCurrencies = useShopCurrencies(token)
   const [save, setSave] = useState<SaveState>('idle')
   const [codes, setCodes] = useState<VatCode[]>([])
   const [accounts, setAccounts] = useState<LedgerAccount[]>([])
@@ -283,6 +285,8 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
   const draft = doc.status === 'draft'
   const payable = form.kind !== 'general'
   const files = doc.attachments
+  // The shop's currencies, and the document's own when the shop has no rate for it.
+  const currencyChoices = [...new Set([...shopCurrencies, form.currency].filter(Boolean))].sort()
   const current = files.find(f => f.id === shownFile) ?? files[0]
   const supplierOptions = [{ id: '', label: t('doc.noSupplier') }, ...suppliers.map(s => ({ id: s.id, label: s.name }))]
   const label = 'block text-2xs font-medium text-ink-4 mb-0.5'
@@ -425,7 +429,9 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
             {!payable && (
               <div className={row}>
                 <FieldLabel htmlFor={`${fieldId}-currency`} text={t('doc.currency')}>{remarks('currency')}</FieldLabel>
-                <input id={`${fieldId}-currency`} value={form.currency} maxLength={3} disabled={!draft} onChange={e => change({ currency: e.target.value.toUpperCase() })} className={input + unsureRing(mark('currency'))} />
+                <select id={`${fieldId}-currency`} value={form.currency} disabled={!draft} onChange={e => change({ currency: e.target.value })} className={input + unsureRing(mark('currency'))}>
+                  {currencyChoices.map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
               </div>
             )}
             {doc.purchase_order_id && (
@@ -455,8 +461,10 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-2">
                       <div className="flex items-center gap-2">
                         <FieldLabel htmlFor={`${fieldId}-currency`} text={t('doc.currency')}>{remarks('currency')}</FieldLabel>
-                        <input id={`${fieldId}-currency`} value={form.currency} maxLength={3} onChange={e => change({ currency: e.target.value.toUpperCase() })}
-                          className={`w-16 rounded-md border border-line bg-raised px-2 py-1 text-xs text-ink${unsureRing(mark('currency'))}`} />
+                        <select id={`${fieldId}-currency`} value={form.currency} onChange={e => change({ currency: e.target.value })}
+                          className={`rounded-md border border-line bg-raised px-2 py-1 text-xs text-ink${unsureRing(mark('currency'))}`}>
+                          {currencyChoices.map(c => <option key={c} value={c}>{c}</option>)}
+                        </select>
                       </div>
                       <div className="flex items-center gap-2">
                         <input id={`${fieldId}-vat`} type="checkbox" checked={form.prices_include_tax} onChange={e => change({ prices_include_tax: e.target.checked })} />
