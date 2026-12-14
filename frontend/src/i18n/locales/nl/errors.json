@@ -753,6 +753,8 @@
   "BANK_ALLOCATION_NOTE_TOO_LONG": "Een notitie is hoogstens 200 tekens.",
   "BANK_LINK_NOT_FOUND": "Koppeling niet gevonden.",
   "BANK_LINK_TARGET_NOT_OPEN": "De factuur of het document kan deze betaling niet ontvangen.",
+  "BANK_PROPOSAL_NOT_FOUND": "Voorgestelde koppeling niet gevonden.",
+  "BANK_PROPOSAL_STALE": "De voorgestelde koppeling past niet meer: de transactie of het document is sindsdien gewijzigd. Het voorstel is weggehaald.",
   "BANK_LINK_CURRENCY_DIFFERS": "De factuur of het document is in een andere valuta dan de rekening.",
   "BANK_RULE_NAME_REQUIRED": "Een regel heeft een naam van hoogstens 80 tekens nodig.",
   "BANK_RULE_NAME_TAKEN": "Een andere regel heeft deze naam al.",

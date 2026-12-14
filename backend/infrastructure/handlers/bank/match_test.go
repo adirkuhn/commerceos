@@ -30,7 +30,7 @@ func (f *fakeSvc) Suggest(_ context.Context, id string) (*appbanking.Suggestions
 	due := day
 	return &appbanking.Suggestions{
 		Documents: []banking.Suggestion{{Candidate: banking.Candidate{Kind: banking.TargetInvoice, ID: "inv-1", Number: "2026-0001",
-			OpenMinor: 1700, Currency: "EUR", DueDate: &due}, Score: 70, Reasons: []banking.Reason{banking.ReasonAmount, banking.ReasonRF}}},
+			OpenMinor: 1700, Currency: "EUR", DueDate: &due}, Score: 70, Reasons: []banking.Reason{banking.ReasonAmount, banking.ReasonRF}, Best: true}},
 		Categories: []banking.CategoryUse{{LedgerAccountID: "cost-1", Times: 2}},
 	}, nil
 }
@@ -153,6 +153,7 @@ func TestSuggestions(t *testing.T) {
 			Documents []struct {
 				ID      string   `json:"id"`
 				Reasons []string `json:"reasons"`
+				Best    *bool    `json:"best"`
 			} `json:"documents"`
 			Categories []struct {
 				LedgerAccountID string `json:"ledger_account_id"`
@@ -164,6 +165,8 @@ func TestSuggestions(t *testing.T) {
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
 	require.Len(t, body.Data.Documents, 1)
 	assert.Equal(t, []string{"amount", "rf"}, body.Data.Documents[0].Reasons)
+	require.NotNil(t, body.Data.Documents[0].Best)
+	assert.True(t, *body.Data.Documents[0].Best)
 	assert.Equal(t, "cost-1", body.Data.Categories[0].LedgerAccountID)
 	assert.Nil(t, body.Data.Rule)
 	assert.NotNil(t, body.Data.Providers)

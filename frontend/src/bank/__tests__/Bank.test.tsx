@@ -9,13 +9,20 @@ vi.mock('../api', () => ({
   listAccounts: vi.fn(), getAccount: vi.fn(), createAccount: vi.fn(), updateAccount: vi.fn(), deleteAccount: vi.fn(),
   listTransactions: vi.fn(), createTransaction: vi.fn(), updateTransaction: vi.fn(), deleteTransaction: vi.fn(),
   listImports: vi.fn(), undoImport: vi.fn(), getMapping: vi.fn(), saveMapping: vi.fn(), previewStatement: vi.fn(), importStatement: vi.fn(),
+  listProposals: vi.fn(), searchProposals: vi.fn(), confirmProposal: vi.fn(), confirmProposals: vi.fn(), rejectProposal: vi.fn(),
 }))
 import * as api from '../api'
 import { BankAccounts } from '../BankAccounts'
 import { BankAccountPage } from '../BankAccountPage'
 import { mappingOf } from '../ImportDialog'
+import type { MatchProposal } from '../types'
 
-beforeEach(() => vi.clearAllMocks())
+const noProposals = { data: [], meta: { total: 0, page: 1, per_page: 50 } }
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(api.listProposals).mockResolvedValue(noProposals)
+})
 
 describe('BankAccounts', () => {
   it('lists accounts with balance, kind and IBAN, and totals per currency', async () => {
@@ -108,6 +115,72 @@ describe('BankAccountPage', () => {
     await userEvent.type(within(dialog).getByLabelText('Description'), 'milk')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(api.createTransaction).toHaveBeenCalledWith('t', 'acc-1', expect.objectContaining({ amount_minor: -1250, description: 'milk' })))
+  })
+})
+
+describe('BankAccountPage review', () => {
+  const proposal: MatchProposal = {
+    id: 'prop-1', kind: 'incoming', document_id: 'doc-1', label: '2026-985941', party_name: 'Example Software B.V.',
+    reasons: ['number', 'amount'], created_at: '2026-12-01T10:00:00Z',
+    transaction: bankTransaction({ id: 'tx-9', amount_minor: -25000, counterparty_name: 'Example Software BV', description: 'Invoice payment' }),
+  }
+  function page(...data: MatchProposal[]) { return { data, meta: { total: data.length, page: 1, per_page: 50 } } }
+
+  beforeEach(() => {
+    vi.mocked(api.getAccount).mockResolvedValue(bankAccount())
+    vi.mocked(api.listAccounts).mockResolvedValue([bankAccount()])
+    vi.mocked(api.listImports).mockResolvedValue([])
+    vi.mocked(api.listTransactions).mockResolvedValue({ data: [], meta: { total: 0, page: 1, per_page: 50 } })
+  })
+
+  it('counts what is to review and confirms or rejects a proposal', async () => {
+    vi.mocked(api.listProposals).mockResolvedValue(page(proposal, { ...proposal, id: 'prop-2', label: '2026-0002' }))
+    vi.mocked(api.confirmProposal).mockResolvedValue({ transaction: proposal.transaction, payments: [], allocations: [] })
+    vi.mocked(api.rejectProposal).mockResolvedValue()
+    renderAt(<BankAccountPage token="t" id="acc-1" onBack={vi.fn()} />, '/bank/acc-1')
+
+    const tab = within(screen.getByRole('group', { name: 'Matched' })).getByRole('button', { name: /To review/ })
+    await waitFor(() => expect(tab).toHaveTextContent('2'))
+    await userEvent.click(tab)
+
+    const row = (await screen.findByText(/2026-985941/)).closest('tr')!
+    expect(within(row).getByText('Example Software BV')).toBeInTheDocument()
+    expect(within(row).getByText('number in the text')).toBeInTheDocument()
+    expect(within(row).getByText('same amount')).toBeInTheDocument()
+    await userEvent.click(within(row).getByRole('button', { name: 'Confirm 2026-985941' }))
+    await waitFor(() => expect(api.confirmProposal).toHaveBeenCalledWith('t', 'prop-1'))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Reject 2026-0002' }))
+    await waitFor(() => expect(api.rejectProposal).toHaveBeenCalledWith('t', 'prop-2'))
+  })
+
+  it('confirms all on the page and says what was skipped', async () => {
+    vi.mocked(api.listProposals).mockResolvedValue(page(proposal, { ...proposal, id: 'prop-2', label: '2026-0002' }))
+    vi.mocked(api.confirmProposals).mockResolvedValue({ confirmed: 1, skipped: 1 })
+    renderAt(<BankAccountPage token="t" id="acc-1" onBack={vi.fn()} />, '/bank/acc-1')
+
+    await userEvent.click(await screen.findByRole('button', { name: /To review/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirm all (2)' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Confirm' }))
+
+    await waitFor(() => expect(api.confirmProposals).toHaveBeenCalledWith('t', ['prop-1', 'prop-2']))
+    expect(await screen.findByText('1 match confirmed. 1 no longer fitted and was taken away.')).toBeInTheDocument()
+  })
+
+  it('looks for matches among the open transactions', async () => {
+    vi.mocked(api.searchProposals).mockResolvedValue({ checked: 40, added: 3, dropped: 0, open: 5 })
+    renderAt(<BankAccountPage token="t" id="acc-1" onBack={vi.fn()} />, '/bank/acc-1')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Look for matches' }))
+
+    expect(await screen.findByText('Looked at 40 open transactions: 3 new proposals, 5 to review.')).toBeInTheDocument()
+    expect(api.searchProposals).toHaveBeenCalledWith('t')
+  })
+
+  it('shows an empty review list', async () => {
+    renderAt(<BankAccountPage token="t" id="acc-1" onBack={vi.fn()} />, '/bank/acc-1')
+    await userEvent.click(await screen.findByRole('button', { name: /To review/ }))
+    expect(await screen.findByText(/Nothing to review/)).toBeInTheDocument()
   })
 })
 

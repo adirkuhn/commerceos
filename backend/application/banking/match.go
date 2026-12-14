@@ -77,7 +77,8 @@ const suggestionsShown = 8
 
 // matchNew matches newly added transactions that can be matched beyond
 // doubt: a sales invoice's RF reference with its exact open balance, or
-// one of the shop's rules set to apply by itself.
+// one of the shop's rules set to apply by itself. For the rest it
+// proposes the document one clearly pays, for the shop to confirm.
 func (s *Service) matchNew(ctx context.Context, a banking.Account, added []banking.Transaction) error {
 	if s.match == nil || len(added) == 0 {
 		return nil
@@ -88,6 +89,7 @@ func (s *Service) matchNew(ctx context.Context, a banking.Account, added []banki
 	}
 	var cands []banking.Candidate
 	loaded := false
+	var rest []banking.Transaction
 	for _, t := range added {
 		if t.AmountMinor > 0 && len(banking.FindRFs(t.Description+" "+t.BankReference)) > 0 {
 			if !loaded {
@@ -110,6 +112,7 @@ func (s *Service) matchNew(ctx context.Context, a banking.Account, added []banki
 		}
 		r := banking.FirstRule(rules, t)
 		if r == nil || !r.Auto {
+			rest = append(rest, t)
 			continue
 		}
 		in := banking.AllocationInput{AmountMinor: t.AmountMinor, LedgerAccountID: r.LedgerAccountID, CounterAccountID: r.CounterAccountID}
@@ -117,7 +120,7 @@ func (s *Service) matchNew(ctx context.Context, a banking.Account, added []banki
 			return err
 		}
 	}
-	return nil
+	return s.proposeNew(ctx, a, rest)
 }
 
 func (s *Service) invoiceCandidates(ctx context.Context, currency string) ([]banking.Candidate, error) {
@@ -275,6 +278,9 @@ func (s *Service) payInvoice(ctx context.Context, t banking.Transaction, invoice
 	if err := s.invoices.AddPayment(ctx, &p); err != nil {
 		return err
 	}
+	if err := s.dropProposals(ctx, t.ID, banking.TargetInvoice, inv.ID); err != nil {
+		return err
+	}
 	if err := eventrecord.Record(ctx, s.outbox, events.InvoicePaymentRecorded, p.ID, eventrecord.Data{
 		"invoice_id": inv.ID, "amount_minor_units": p.AmountMinor, "currency": inv.Currency,
 		"paid_on": p.PaidOn.Format(time.DateOnly), "balance_minor_units": inv.Settlement(today).Balance - p.AmountMinor,
@@ -344,6 +350,9 @@ func (s *Service) payIncoming(ctx context.Context, t banking.Transaction, docume
 	if err := s.incoming.AddPayment(ctx, &p); err != nil {
 		return err
 	}
+	if err := s.dropProposals(ctx, t.ID, banking.TargetIncoming, d.ID); err != nil {
+		return err
+	}
 	if err := eventrecord.Record(ctx, s.outbox, events.IncomingPaymentRecorded, p.ID, eventrecord.Data{
 		"document_id": d.ID, "amount_minor_units": p.AmountMinor, "currency": d.Currency,
 		"paid_on": p.PaidOn.Format(time.DateOnly), "balance_minor_units": d.Settlement(today).Balance - p.AmountMinor,
@@ -365,6 +374,9 @@ func (s *Service) allocate(ctx context.Context, t banking.Transaction, in bankin
 	}
 	a.CreatedAt = s.now().UTC()
 	if err := s.match.AddAllocation(ctx, a); err != nil {
+		return err
+	}
+	if err := s.dropProposals(ctx, t.ID, "", ""); err != nil {
 		return err
 	}
 	target := "category"
@@ -587,6 +599,9 @@ func (s *Service) MatchRecorded(ctx context.Context, transactionID string, kind 
 			return banking.ErrLinkNotFound
 		}
 		ok = true
+		if err := s.dropProposals(ctx, t.ID, kind, documentID); err != nil {
+			return err
+		}
 		if err := eventrecord.Record(ctx, s.outbox, event, paymentID, data); err != nil {
 			return err
 		}

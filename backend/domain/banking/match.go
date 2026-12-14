@@ -352,6 +352,61 @@ type Suggestion struct {
 	Candidate
 	Score   int
 	Reasons []Reason
+	// Best marks the one suggestion that clearly stands out (see
+	// clearBest); the others are only other possibilities.
+	Best bool
+}
+
+func (s Suggestion) has(r Reason) bool {
+	for _, x := range s.Reasons {
+		if x == r {
+			return true
+		}
+	}
+	return false
+}
+
+// named reports whether the transaction's text names the document: its
+// RF reference or its number.
+func (s Suggestion) named() bool { return s.has(ReasonRF) || s.has(ReasonNumber) }
+
+// strength is how sure a suggestion is, beyond its points: 2 when the
+// text names the document and the amount is exactly what is open of it,
+// 1 when the counterparty's account is the party's and the amount is
+// exact, else 0. A payment batch item of just this amount counts as the
+// exact amount.
+func (s Suggestion) strength() int {
+	exact := s.has(ReasonAmount) || s.has(ReasonBatch)
+	switch {
+	case exact && s.named():
+		return 2
+	case exact && s.has(ReasonIBAN):
+		return 1
+	}
+	return 0
+}
+
+// clearBest is the index of the suggestion that clearly stands out of
+// ranked (best first, as Suggest sorts), -1 when none does: it has the
+// exact amount and is named in the text (RF or number) or comes from the
+// party's own account, and no other suggestion is as strong. A suggestion
+// by the account alone is not clear when the text names another document.
+// Equal amounts, a similar name and a near due date are too common to be
+// clear on their own.
+func clearBest(ranked []Suggestion) int {
+	if len(ranked) == 0 {
+		return -1
+	}
+	best := ranked[0].strength()
+	if best == 0 {
+		return -1
+	}
+	for _, o := range ranked[1:] {
+		if o.strength() >= best || (best == 1 && o.named()) {
+			return -1
+		}
+	}
+	return 0
 }
 
 // Points per reason, and the least a suggestion needs: an equal amount
@@ -416,7 +471,17 @@ func Suggest(t Transaction, cands []Candidate, limit int) []Suggestion {
 			out = append(out, s)
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Score > out[j].Score })
+	// A document named in the text with its exact amount goes before any
+	// that only has more of the small reasons.
+	sort.SliceStable(out, func(i, j int) bool {
+		if si, sj := out[i].strength(), out[j].strength(); si != sj {
+			return si > sj
+		}
+		return out[i].Score > out[j].Score
+	})
+	if i := clearBest(out); i >= 0 {
+		out[i].Best = true
+	}
 	if limit > 0 && len(out) > limit {
 		out = out[:limit]
 	}

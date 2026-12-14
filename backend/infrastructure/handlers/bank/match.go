@@ -99,13 +99,9 @@ func (h *Handler) SuggestBankMatches(c *gin.Context, id string) {
 	out := genbank.BankSuggestions{Documents: make([]genbank.BankSuggestion, len(s.Documents)),
 		Categories: make([]genbank.BankCategoryUse, len(s.Categories)), Providers: []genbank.BankAccount{}}
 	for i, d := range s.Documents {
-		reasons := make([]genbank.BankSuggestionReasons, len(d.Reasons))
-		for j, r := range d.Reasons {
-			reasons[j] = genbank.BankSuggestionReasons(r)
-		}
 		out.Documents[i] = genbank.BankSuggestion{Kind: genbank.BankSuggestionKind(d.Kind), Id: d.ID, Number: d.Number,
 			Reference: d.Reference, OpenMinor: d.OpenMinor, Currency: d.Currency, DueDate: date(d.DueDate),
-			PartyName: d.PartyName, Score: d.Score, Reasons: reasons, Refund: d.Refund}
+			PartyName: d.PartyName, Score: d.Score, Best: d.Best, Reasons: reasons(d.Reasons), Refund: d.Refund}
 		if d.Batch != nil {
 			out.Documents[i].BatchId = &d.Batch.BatchID
 		}
