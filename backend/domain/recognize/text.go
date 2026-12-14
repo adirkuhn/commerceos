@@ -263,11 +263,25 @@ func classify(lines []string) []lineKind {
 	return kinds
 }
 
+// maxTaxBP is more than any VAT rate there is (27% is the highest), in
+// basis points of the taxable amount.
+const maxTaxBP = 3000
+
+// couldBeTax reports whether tax could be VAT on taxable at some rate. A
+// tax that only fits another rate than the one printed beside it is kept,
+// as is one of several rates together.
+func couldBeTax(taxable, tax Amount) bool {
+	if taxable == 0 {
+		return true
+	}
+	return int64(abs(tax))*10000 <= int64(abs(taxable))*maxTaxBP
+}
+
 // isTotalLabel reports a line that is only a total's label, as a till
 // receipt prints "Totaal" above the line with the amount.
 func isTotalLabel(l string) bool {
 	l = strings.TrimSpace(strings.Trim(strings.TrimSpace(l), ":"))
-	if l == "" || len(strings.Fields(l)) > 3 || exclWords.MatchString(l) || vatWord.MatchString(l) {
+	if l == "" || len(strings.Fields(l)) > 3 || exclWords.MatchString(l) || vatWord.MatchString(l) || itemHeader.MatchString(l) {
 		return false
 	}
 	return inclStrong.MatchString(l) || inclWeak.MatchString(l)
@@ -621,8 +635,8 @@ func reconcile(e *Extraction, t totals, rows []rowSet, kind Kind, lines []string
 		if v.rate == "" {
 			continue
 		}
-		if v.hasTaxable && v.taxable != 0 && !taxFits(v.taxable, v.tax, v.rate) {
-			continue // a torn summary line: its tax is no tax of its taxable amount
+		if v.hasTaxable && !couldBeTax(v.taxable, v.tax) {
+			continue // a torn summary line: no VAT rate gives that much tax
 		}
 		e.VAT = append(e.VAT, VAT{Rate: v.rate, Taxable: v.taxable, Tax: v.tax})
 	}

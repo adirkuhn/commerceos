@@ -550,6 +550,9 @@ func topName(lines []string, buyer []bool, self Self) string {
 			break
 		}
 		segs := segments(l)
+		if len(segs) == 0 {
+			continue // only separators, such as a photo's column rule "|"
+		}
 		if j := nextNonEmpty(lines, i); j >= 0 && isPostcodeLine(lines[j]) || otherColumnSays(segs) {
 			continue // the street above a postcode, a label and its value
 		}
