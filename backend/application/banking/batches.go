@@ -91,8 +91,10 @@ func (s *Service) payees(ctx context.Context, ids []string) ([]banking.Payee, er
 	today := s.now().UTC()
 	out := make([]banking.Payee, 0, len(docs))
 	for _, d := range docs {
+		// A credit note is money to receive, never paid out in a batch.
+		payable := d.Status == incoming.Booked && d.Kind.Payable() && d.Kind.Sign() > 0
 		p := banking.Payee{DocumentID: d.ID, Reference: d.Reference, SupplierName: d.SupplierName, OpenMinor: d.Settlement(today).Balance,
-			Currency: d.Currency, DueDate: d.DueDate, Payable: d.Status == incoming.Booked && d.Kind.Payable(), InOpenBatch: inBatch[d.ID]}
+			Currency: d.Currency, DueDate: d.DueDate, Payable: payable, InOpenBatch: inBatch[d.ID]}
 		if d.SupplierID != nil {
 			b := bank[*d.SupplierID]
 			p.IBAN, p.BIC = b.IBAN, b.BIC

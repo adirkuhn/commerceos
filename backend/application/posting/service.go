@@ -510,9 +510,10 @@ func (s *Service) stockDay(ctx context.Context, acc posting.Accounts, language, 
 // receipt is how a purchase invoice for goods received on a purchase
 // order clears goods received; nil when the shop does not keep stock in
 // the books, the invoice is from before it did, or nothing was received
-// since.
+// since. A credit note clears none: it books against its lines'
+// categories.
 func (s *Service) receipt(ctx context.Context, doc *incoming.Document, acc posting.Accounts) (*posting.Receipt, error) {
-	if s.d.Stock == nil || doc.ReceivingRecordID == nil {
+	if s.d.Stock == nil || doc.ReceivingRecordID == nil || doc.Kind.Sign() < 0 {
 		return nil, nil
 	}
 	from, err := s.d.Stock.From(ctx)
@@ -681,11 +682,15 @@ func invoicePlan(inv *invoices.Invoice) posting.Invoice {
 	return out
 }
 
+// documentPlan is what a document books. Its lines count with the kind's
+// sign: a credit note's, typed in positive, are booked negative, so its
+// cost and purchase VAT are credited and the creditors debited.
 func documentPlan(doc *incoming.Document, self map[string]bool) posting.Document {
 	out := posting.Document{Reference: doc.Reference, Date: *doc.DocumentDate, Currency: doc.Currency,
 		PricesIncludeTax: doc.PricesIncludeTax, SupplierID: doc.SupplierID}
+	sign := doc.Kind.Sign()
 	for _, l := range doc.Lines {
-		out.Lines = append(out.Lines, posting.DocLine{Amount: l.Amount(), RateBasisPoints: l.VATRateBasisPoints,
+		out.Lines = append(out.Lines, posting.DocLine{Amount: sign * l.Amount(), RateBasisPoints: l.VATRateBasisPoints,
 			VATCodeID: l.VATCodeID, LedgerAccountID: l.LedgerAccountID, SelfAssessed: l.VATCodeID != nil && self[*l.VATCodeID]})
 	}
 	return out
