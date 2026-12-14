@@ -92,8 +92,11 @@ type Recognition struct {
 	// MemoryDocumentID is the earlier document the supplier's categories
 	// were taken from.
 	MemoryDocumentID *string
-	ReadAt           *time.Time
-	UpdatedAt        time.Time
+	// LineChoice is a reading's other lines, for the user to choose; nil
+	// when there is nothing to choose.
+	LineChoice *LineChoice
+	ReadAt     *time.Time
+	UpdatedAt  time.Time
 }
 
 // NewRecognition starts a pending reading of a document.
@@ -102,9 +105,10 @@ func NewRecognition(d Document, now time.Time) *Recognition {
 }
 
 // Restart asks for the file to be read again; the user's changes stay
-// theirs.
+// theirs. A choice of lines waits for the new reading.
 func (r *Recognition) Restart(now time.Time) {
 	r.Status, r.ErrorCode, r.UpdatedAt = ReadPending, "", now
+	r.LineChoice = nil
 }
 
 // Fail records that the file could not be read.
@@ -187,7 +191,8 @@ func (r Recognition) mayFill(d Document, f Field) bool {
 // Apply fills a draft with what the reader proposes, where it may (see
 // mayFill), and returns the fields it set. A general document takes no
 // lines; a due date before the date is left out. Whether prices include VAT
-// changes only along with the lines, whose amounts it is about.
+// changes only along with the lines, whose amounts it is about. Lines read
+// again that it may not fill in are kept as a choice (LineChoice).
 func (r *Recognition) Apply(d *Document, p Proposal, now time.Time) ([]Field, error) {
 	if d.Status != Draft {
 		return nil, ErrNotDraft
@@ -198,10 +203,7 @@ func (r *Recognition) Apply(d *Document, p Proposal, now time.Time) ([]Field, er
 	if r.Origins == nil {
 		r.Origins = map[Field]Origin{}
 	}
-	in := Input{
-		SupplierID: d.SupplierID, Reference: d.Reference, CorrectsReference: d.CorrectsReference, DocumentDate: d.DocumentDate, DueDate: d.DueDate,
-		Currency: d.Currency, PricesIncludeTax: d.PricesIncludeTax, Notes: d.Notes, Lines: d.Lines,
-	}
+	in := d.input()
 	kind := d.Kind
 	var filled []Field
 	may := func(f Field, set bool) bool { return set && r.mayFill(*d, f) }
@@ -243,6 +245,11 @@ func (r *Recognition) Apply(d *Document, p Proposal, now time.Time) ([]Field, er
 	fillLines := kind != General && may(FieldLines, p.Lines.Set) && len(p.Lines.V) > 0 && len(p.Lines.V) <= MaxLines
 	if fillLines && len(d.Lines) > 0 && r.IsTouched(FieldCategories) {
 		fillLines = r.keepCategories(d.Lines, &p)
+	}
+	if fillLines {
+		r.LineChoice = nil
+	} else {
+		r.offerLines(*d, kind, p)
 	}
 	if (fillLines || len(d.Lines) == 0) && may(FieldPrices, p.PricesIncludeTax.Set) {
 		in.PricesIncludeTax = p.PricesIncludeTax.V
@@ -287,18 +294,13 @@ func (r *Recognition) Apply(d *Document, p Proposal, now time.Time) ([]Field, er
 // choice, and what is known of where those came from. It reports false when
 // a line is not there anymore: its choice would be lost.
 func (r Recognition) keepCategories(now []Line, p *Proposal) bool {
+	match := matchLines(now, p.Lines.V)
+	if slices.Contains(match, -1) {
+		return false
+	}
 	out, origins := slices.Clone(p.Lines.V), slices.Clone(p.LineOrigins)
-	taken := make([]bool, len(out))
-	for n, l := range now {
-		key := DescriptionKey(l.Description)
-		i := 0
-		for i < len(out) && (taken[i] || DescriptionKey(out[i].Description) != key) {
-			i++
-		}
-		if i == len(out) {
-			return false
-		}
-		taken[i] = true
+	for n, i := range match {
+		l := now[n]
 		out[i].LedgerAccountID, out[i].VATCodeID = l.LedgerAccountID, l.VATCodeID
 		out[i].VATRateBasisPoints, out[i].SelfAssessed = l.VATRateBasisPoints, l.SelfAssessed
 		if i < len(origins) {
@@ -339,6 +341,9 @@ func (r *Recognition) NoteEdits(before, after Document) {
 	}
 	changed[FieldLines] = !sameLines
 	changed[FieldCategories] = !sameCategories
+	if !sameLines {
+		r.LineChoice = nil
+	}
 	r.LineOrigins = edited(r.LineOrigins, before.Lines, after.Lines)
 	for _, f := range []Field{FieldKind, FieldSupplier, FieldReference, FieldDocumentDate, FieldDueDate, FieldCurrency, FieldPrices, FieldLines, FieldCategories} {
 		if changed[f] {

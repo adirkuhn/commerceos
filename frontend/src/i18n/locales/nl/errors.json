@@ -1047,5 +1047,6 @@
   "HANDOVER_ALREADY_HANDED_OVER": "Dit pakket is al overgedragen.",
   "HANDOVER_ORDER_CANCELLED": "Deze bestelling is geannuleerd of terugbetaald. Niet overdragen.",
   "HANDOVER_NOT_FOUND": "Overdracht niet gevonden.",
-  "HANDOVER_AMBIGUOUS_CODE": "Meer dan één pakket past bij dit bestelnummer. Scan het label."
+  "HANDOVER_AMBIGUOUS_CODE": "Meer dan één pakket past bij dit bestelnummer. Scan het label.",
+  "INCOMING_NO_LINE_CHOICE": "Er is geen nieuwe lezing van de regels om uit te kiezen: de regels zijn gewijzigd of er is al gekozen."
 }

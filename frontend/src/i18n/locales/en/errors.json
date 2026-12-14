@@ -1047,5 +1047,6 @@
   "HANDOVER_ALREADY_HANDED_OVER": "This package was already handed over.",
   "HANDOVER_ORDER_CANCELLED": "This order was cancelled or refunded. Don't hand it over.",
   "HANDOVER_NOT_FOUND": "Handover not found.",
-  "HANDOVER_AMBIGUOUS_CODE": "More than one package matches this order number. Scan the label instead."
+  "HANDOVER_AMBIGUOUS_CODE": "More than one package matches this order number. Scan the label instead.",
+  "INCOMING_NO_LINE_CHOICE": "There is no new reading of the lines to choose: the lines were changed or the choice was made already."
 }

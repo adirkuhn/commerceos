@@ -494,3 +494,28 @@ func TestRead_KeepsWhatTheAIReadApart(t *testing.T) {
 	assert.Equal(t, "ai", rec.LineOrigins[0].Source)
 	assert.Equal(t, "text", rec.Origins[incoming.FieldDocumentDate].Source)
 }
+
+// Reading again a draft whose lines the user typed proposes the file's
+// lines as a choice instead of keeping or overwriting the user's silently.
+func TestRead_AgainOffersOtherLinesAsAChoice(t *testing.T) {
+	w := newWorld(t, pdf(), []byte("%PDF-1.4"))
+	d := w.docs.docs["doc-1"]
+	d.Lines = []incoming.Line{{Description: "Old line", QuantityMilli: 1000, UnitPriceMinor: 500}}
+	w.docs.docs["doc-1"] = d
+	before := time.Date(2026, 5, 19, 0, 0, 0, 0, time.UTC)
+	rec := incoming.NewRecognition(d, before)
+	rec.ReadAt = &before
+	rec.Touch(incoming.FieldLines)
+	w.recs.recs["doc-1"] = *rec
+
+	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+	got := w.docs.docs["doc-1"]
+	require.Len(t, got.Lines, 1)
+	assert.Equal(t, "Old line", got.Lines[0].Description)
+	c := w.recs.recs["doc-1"].LineChoice
+	require.NotNil(t, c)
+	require.Len(t, c.Lines, 1)
+	assert.Equal(t, "Printer paper", c.Lines[0].Description)
+	assert.Equal(t, int64(12100), c.Totals().Gross)
+}

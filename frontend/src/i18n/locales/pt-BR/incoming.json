@@ -252,7 +252,18 @@
     "lines": "Linhas",
     "categories": "Categorias",
     "done_one": "1 campo preenchido a partir do {{source}}.",
-    "done_other": "{{count}} campos preenchidos a partir do {{source}}."
+    "done_other": "{{count}} campos preenchidos a partir do {{source}}.",
+    "choice": {
+      "title": "A nova leitura encontrou outras linhas",
+      "hint": "Suas linhas ficam como estão até você escolher.",
+      "mine": "Suas linhas",
+      "read": "Nova leitura",
+      "quantity": "Qtd.",
+      "total": "Total",
+      "keep": "Manter minhas linhas",
+      "use": "Usar a nova leitura",
+      "notice": "Foram encontradas outras linhas além das do documento: escolha abaixo quais manter."
+    }
   },
   "email": {
     "title": "Recebido por e-mail",

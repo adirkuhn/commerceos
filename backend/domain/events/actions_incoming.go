@@ -31,6 +31,8 @@ var (
 		"A draft incoming document's file is to be read (again); entity_id is the document.")
 	IncomingDocumentRead = defineAction("incoming.document.read",
 		"An incoming document's file was read and its draft filled in where it may be; entity_id is the document (data: status, source, filled).")
+	IncomingDocumentReadLinesChosen = defineAction("incoming.document.read_lines_chosen",
+		"The user chose between a draft incoming document's lines and the other lines a new reading of its file proposed; entity_id is the document (data: use = mine or reading, lines).")
 	IncomingEmailAdded = defineAction("incoming.email.added",
 		"A mail's files were added as draft incoming documents; entity_id is the mail (data: documents). Never the sender, subject or file names.")
 	IncomingMailboxUpdated = defineAction("incoming.mailbox.updated",

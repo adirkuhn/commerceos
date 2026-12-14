@@ -17,11 +17,12 @@ import { incomingTotals, selfAssessed } from './totals'
 import { listSuppliers } from '../suppliers/api'
 import type { Supplier } from '../suppliers/types'
 import {
-  addIncomingFile, bookIncoming, setIncomingExchangeRate, deleteIncoming, deleteIncomingFile, getIncoming, listIncomingDuplicates, readIncomingAgain, reopenIncoming,
+  addIncomingFile, bookIncoming, chooseReadLines, setIncomingExchangeRate, deleteIncoming, deleteIncomingFile, getIncoming, listIncomingDuplicates, readIncomingAgain, reopenIncoming,
   supplierFromReading, supplierHints, updateIncoming,
 } from './api'
 import { FieldLabel, FieldRemarks, unsureRing } from './Remarks'
 import { IncomingReadingPanel } from './IncomingReadingPanel'
+import { IncomingLineChoice } from './IncomingLineChoice'
 import { ReceivedEmail } from './ReceivedEmail'
 import { applyHints, dueFromTerm, isReading, lineOriginsOf, markOf, mergeReading, readingField, FORM_FIELDS } from './reading'
 import { IncomingFilePreview } from './IncomingFilePreview'
@@ -226,6 +227,16 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
         listSuppliers(token).then(setSuppliers).catch(() => {})
         return d
       })
+    } finally {
+      setReadingBusy(false)
+    }
+  }
+
+  // Takes a new reading's other lines, or keeps the document's own.
+  async function chooseLines(use: 'mine' | 'reading') {
+    setReadingBusy(true)
+    try {
+      await act(() => chooseReadLines(token, id, use))
     } finally {
       setReadingBusy(false)
     }
@@ -449,6 +460,10 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
           <CustomFieldsPanel token={token} entity="incoming_document" entityId={doc.id} fixed={!draft} />
           {payable && (
             <>
+              {draft && doc.reading?.line_choice && (
+                <IncomingLineChoice mine={doc.lines} mineGross={doc.totals.gross_minor} choice={doc.reading.line_choice} currency={doc.currency}
+                  busy={readingBusy} onKeep={() => { void chooseLines('mine') }} onUse={() => { void chooseLines('reading') }} />
+              )}
               {((linesMark && !perLine) || (categoriesMark && (!perLine || hinted.has('line_categories')))) && (
                 <div className="flex gap-3 -mb-3" data-testid="incoming-lines-marks">
                   {linesMark && !perLine && <FieldLabel text={t('reading.lines')}><FieldRemarks reading={doc.reading} field="lines" mark={linesMark} /></FieldLabel>}

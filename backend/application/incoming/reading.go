@@ -136,6 +136,54 @@ func (s *Service) ReadAgain(ctx context.Context, id string) (*incoming.Recogniti
 	return out, nil
 }
 
+// ChooseReadLines settles a draft's choice of lines (incoming.LineChoice):
+// useReading takes the new reading's lines, else the draft keeps its own.
+func (s *Service) ChooseReadLines(ctx context.Context, id string, useReading bool) (*incoming.Document, error) {
+	if s.reading == nil {
+		return nil, incoming.ErrReadingOff
+	}
+	var out *incoming.Document
+	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
+		d, err := s.repo.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if d.Status != incoming.Draft {
+			return incoming.ErrNotDraft
+		}
+		rec, err := s.reading.recs.GetRecognition(ctx, id)
+		if err != nil {
+			return err
+		}
+		if rec == nil {
+			return incoming.ErrNoLineChoice
+		}
+		now, use := s.now().UTC(), "mine"
+		if useReading {
+			use = "reading"
+			if err := rec.UseLineChoice(d, now); err != nil {
+				return err
+			}
+			if err := s.repo.Update(ctx, d); err != nil {
+				return err
+			}
+		} else if err := rec.KeepOwnLines(now); err != nil {
+			return err
+		}
+		if err := s.reading.recs.SaveRecognition(ctx, rec); err != nil {
+			return err
+		}
+		if out, err = s.repo.Get(ctx, id); err != nil {
+			return err
+		}
+		return eventrecord.Record(ctx, s.outbox, events.IncomingDocumentReadLinesChosen, id, eventrecord.Data{"use": use, "lines": len(out.Lines)})
+	})
+	if err != nil {
+		return nil, fmt.Errorf("chooseReadLines: %w", err)
+	}
+	return out, nil
+}
+
 // SupplierFromReading makes a supplier of what a draft's file says about
 // its sender, and makes it the draft's supplier when it has none.
 func (s *Service) SupplierFromReading(ctx context.Context, id string) (*incoming.Document, error) {

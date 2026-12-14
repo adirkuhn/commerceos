@@ -252,7 +252,18 @@
     "lines": "Lines",
     "categories": "Categories",
     "done_one": "Filled in 1 field from the {{source}}.",
-    "done_other": "Filled in {{count}} fields from the {{source}}."
+    "done_other": "Filled in {{count}} fields from the {{source}}.",
+    "choice": {
+      "title": "The new reading found other lines",
+      "hint": "Your lines stay as they are until you choose.",
+      "mine": "Your lines",
+      "read": "New reading",
+      "quantity": "Qty",
+      "total": "Total",
+      "keep": "Keep my lines",
+      "use": "Use the new reading",
+      "notice": "It found other lines than the document has: choose below which to keep."
+    }
   },
   "email": {
     "title": "Received by email",

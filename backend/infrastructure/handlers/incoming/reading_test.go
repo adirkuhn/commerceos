@@ -26,7 +26,7 @@ func (f *fakeSvc) Recognition(_ context.Context, id string) (*incoming.Recogniti
 			incoming.FieldSupplier: {Source: "ocr", Reason: incoming.ReasonSupplierMatch, Matched: []string{"iban"}}},
 		LineOrigins: []incoming.LineOrigin{{Source: "ai", Category: incoming.FromEarlier, DocumentID: "d0"}},
 		Touched:     []incoming.Field{incoming.FieldDueDate},
-		Supplier:    incoming.ReadSupplier{Name: "Beispiel GmbH", IBAN: "NL91ABNA0417164300"}}, nil
+		Supplier:    incoming.ReadSupplier{Name: "Beispiel GmbH", IBAN: "NL91ABNA0417164300"}, LineChoice: f.choice}, nil
 }
 
 func (f *fakeSvc) ReadAgain(_ context.Context, id string) (*incoming.Recognition, error) {

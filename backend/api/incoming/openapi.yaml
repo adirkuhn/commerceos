@@ -279,6 +279,35 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /incoming-documents/{id}/read/lines:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: chooseIncomingReadLines
+      summary: Choose between a draft's lines and a new reading's
+      description: >
+        When reading a draft again proposes other lines than the ones it
+        has, which the reading may not replace, they wait in
+        reading.line_choice. use=reading replaces the lines with them (a
+        line with the same description keeps its category and VAT code);
+        use=mine keeps the lines and drops the proposal. 409
+        INCOMING_NO_LINE_CHOICE when there is none (the user changed the
+        lines, or it was chosen); 409 INCOMING_NOT_DRAFT once booked.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReadLinesChoiceInput' }
+      responses:
+        '200':
+          description: the document as chosen
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomingDocumentResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /incoming-documents/{id}/supplier-from-reading:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -713,6 +742,33 @@ components:
         read_total_minor: { type: integer, format: int64, nullable: true, description: the total incl. VAT printed on the file }
         memory_document_id: { type: string, nullable: true, description: the earlier document the categories came from }
         read_at: { type: string, format: date-time, nullable: true }
+        line_choice: { $ref: '#/components/schemas/LineChoice' }
+    LineChoice:
+      type: object
+      required: [lines, prices_include_tax, totals]
+      description: Other lines a new reading proposed, which the draft does not have; the user chooses (POST .../read/lines). Absent when there is nothing to choose.
+      properties:
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/ReadLine' }
+        prices_include_tax: { type: boolean, description: what the proposed lines' prices mean }
+        totals: { $ref: '#/components/schemas/Totals' }
+    ReadLine:
+      type: object
+      required: [description, quantity_milli, unit_price_minor, vat_rate_basis_points, amount_minor]
+      properties:
+        description: { type: string }
+        quantity_milli: { type: integer, format: int64 }
+        unit_price_minor: { type: integer, format: int64 }
+        vat_code_id: { type: string, nullable: true }
+        vat_rate_basis_points: { type: integer }
+        ledger_account_id: { type: string, nullable: true }
+        amount_minor: { type: integer, format: int64 }
+    ReadLinesChoiceInput:
+      type: object
+      required: [use]
+      properties:
+        use: { type: string, enum: [mine, reading], description: "mine keeps the draft's lines; reading takes the new reading's" }
     ReadingResponse:
       type: object
       required: [data]
