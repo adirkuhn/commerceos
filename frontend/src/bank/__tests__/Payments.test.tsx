@@ -217,9 +217,9 @@ describe('MatchPanel with batches and refunds', () => {
       ...none,
       documents: [
         { kind: 'invoice', id: 'inv-1', number: '2026-0042', reference: '', open_minor: 2500, currency: 'EUR', due_date: null,
-          party_name: 'Jan Voorbeeld', score: 55, reasons: ['number'], refund: true, batch_id: null },
+          party_name: 'Jan Voorbeeld', score: 55, best: false, reasons: ['number'], refund: true, batch_id: null },
         { kind: 'incoming', id: 'doc-2', number: '', reference: 'INV-2', open_minor: 3000, currency: 'EUR', due_date: null,
-          party_name: 'Beispiel GmbH', score: 70, reasons: ['batch', 'iban'], refund: false, batch_id: 'b-1' },
+          party_name: 'Beispiel GmbH', score: 70, best: false, reasons: ['batch', 'iban'], refund: false, batch_id: 'b-1' },
       ],
     })
     renderAt(<MatchPanel token="t" transactionId="tx-9" accounts={[bankAccount()]} onClose={vi.fn()} onChanged={vi.fn()} />, '/bank')

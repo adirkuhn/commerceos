@@ -97,11 +97,43 @@ export interface DocumentSuggestion {
   due_date: string | null
   party_name: string
   score: number
+  /** The one suggestion that clearly stands out; the rest are only other possibilities. */
+  best: boolean
   reasons: Reason[]
   /** Money going back: a refund to a customer, or a supplier's refund. */
   refund: boolean
   /** The downloaded payment batch the document is paid in. */
   batch_id: string | null
+}
+
+/** A match proposed for the shop to confirm: the one open document an unmatched transaction clearly pays. */
+export interface MatchProposal {
+  id: string
+  transaction: BankTransaction
+  kind: 'invoice' | 'incoming'
+  document_id: string
+  /** The invoice's number, the document's reference. */
+  label: string
+  party_name: string
+  reasons: Reason[]
+  created_at: string
+}
+
+export interface ProposalPage {
+  data: MatchProposal[]
+  meta: { total: number; page: number; per_page: number }
+}
+
+export interface ProposalRun {
+  checked: number
+  added: number
+  dropped: number
+  open: number
+}
+
+export interface ConfirmResult {
+  confirmed: number
+  skipped: number
 }
 
 export interface Suggestions {

@@ -426,6 +426,90 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /bank-match-proposals:
+    get:
+      operationId: listBankMatchProposals
+      summary: Proposed matches waiting for the shop, newest transaction first
+      description: >
+        A proposal is the one open sales invoice or incoming document an
+        unmatched transaction clearly pays: the amount is exactly what is
+        open of it, and the text names it (RF reference or number) or the
+        money came from the party's own account, with no other document as
+        strong. Nothing is booked until it is confirmed. Only proposals of
+        transactions still unmatched are listed.
+      parameters:
+        - { name: account_id, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankMatchProposalListResponse' }
+
+  /bank-match-proposals/search:
+    post:
+      operationId: searchBankMatchProposals
+      summary: Look at every unmatched transaction for the document it clearly pays
+      description: >
+        Proposes what was not proposed (or rejected) before, and takes away
+        proposals that no longer fit. Also runs on import and once a day
+        after the shop's live bank connections are read.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankMatchProposalRunResponse' }
+
+  /bank-match-proposals/confirm:
+    post:
+      operationId: confirmBankMatchProposals
+      summary: Confirm many proposals, each on its own
+      description: Proposals that are gone or no longer fit are skipped (and taken away).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankMatchProposalConfirmInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankMatchProposalConfirmResponse' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-match-proposals/{id}/confirm:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: confirmBankMatchProposal
+      summary: Make the proposed match, as by hand
+      description: >
+        409 BANK_PROPOSAL_STALE when the transaction or the document changed
+        since and it no longer fits; the proposal is taken away then.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankMatchesResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-match-proposals/{id}/reject:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: rejectBankMatchProposal
+      summary: Turn a proposal down; the same one is not proposed again
+      responses:
+        '204': { description: rejected }
+        '404': { $ref: '#/components/responses/Error' }
+
   /bank-payables:
     get:
       operationId: listBankPayables
@@ -1239,7 +1323,7 @@ components:
         data: { $ref: '#/components/schemas/BankMatches' }
     BankSuggestion:
       type: object
-      required: [kind, id, number, reference, open_minor, currency, due_date, party_name, score, reasons, refund, batch_id]
+      required: [kind, id, number, reference, open_minor, currency, due_date, party_name, score, best, reasons, refund, batch_id]
       properties:
         kind: { type: string, enum: [invoice, incoming] }
         refund: { type: boolean, description: 'money going back: a refund to a customer, or a supplier''s refund' }
@@ -1252,9 +1336,80 @@ components:
         due_date: { type: string, format: date, nullable: true }
         party_name: { type: string }
         score: { type: integer }
+        best:
+          type: boolean
+          description: >
+            the one suggestion that clearly stands out (exact amount, and named
+            in the text or from the party's own account, with none other as
+            strong); the rest are only other possibilities
         reasons:
           type: array
-          items: { type: string, enum: [rf, number, amount, iban, name, date, batch] }
+          items: { $ref: '#/components/schemas/BankMatchReason' }
+    BankMatchReason:
+      type: string
+      enum: [rf, number, amount, iban, name, date, batch]
+    BankMatchProposal:
+      type: object
+      required: [id, transaction, kind, document_id, label, party_name, reasons, created_at]
+      properties:
+        id: { type: string }
+        transaction: { $ref: '#/components/schemas/BankTransaction' }
+        kind: { type: string, enum: [invoice, incoming] }
+        document_id: { type: string, description: the sales invoice or incoming document }
+        label: { type: string, description: "the invoice's number, the document's reference" }
+        party_name: { type: string }
+        reasons:
+          type: array
+          description: why it was proposed, as when it was made
+          items: { $ref: '#/components/schemas/BankMatchReason' }
+        created_at: { type: string, format: date-time }
+    BankMatchProposalListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/BankMatchProposal' }
+        meta:
+          type: object
+          required: [total, page, per_page]
+          properties:
+            total: { type: integer }
+            page: { type: integer }
+            per_page: { type: integer }
+    BankMatchProposalRun:
+      type: object
+      required: [checked, added, dropped, open]
+      properties:
+        checked: { type: integer, description: unmatched transactions looked at }
+        added: { type: integer }
+        dropped: { type: integer, description: proposals taken away as they no longer fit }
+        open: { type: integer, description: proposals waiting for the shop after it }
+    BankMatchProposalRunResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/BankMatchProposalRun' }
+    BankMatchProposalConfirmInput:
+      type: object
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: { type: string }
+    BankMatchProposalConfirmResult:
+      type: object
+      required: [confirmed, skipped]
+      properties:
+        confirmed: { type: integer }
+        skipped: { type: integer, description: gone or no longer fitting }
+    BankMatchProposalConfirmResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/BankMatchProposalConfirmResult' }
     BankCategoryUse:
       type: object
       required: [ledger_account_id, times]

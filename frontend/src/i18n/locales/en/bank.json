@@ -166,7 +166,8 @@
     "filter": {
       "all": "All",
       "open": "To match",
-      "matched": "Matched"
+      "matched": "Matched",
+      "review": "To review"
     },
     "col": "Matched",
     "state": {
@@ -237,6 +238,28 @@
       "text_one": "Payment batch of {{date}} · {{count}} payment still open",
       "text_other": "Payment batch of {{date}} · {{count}} payments still open",
       "match": "Match whole batch"
+    },
+    "best": "Best match",
+    "others": "Other possibilities ({{count}})",
+    "othersHide": "Hide other possibilities",
+    "review": {
+      "search": "Look for matches",
+      "searching": "Looking…",
+      "searched_one": "Looked at {{checked}} open transactions: {{count}} new proposal, {{open}} to review.",
+      "searched_other": "Looked at {{checked}} open transactions: {{count}} new proposals, {{open}} to review.",
+      "searchHint": "Check every open transaction for the invoice or document it clearly pays",
+      "empty": "Nothing to review. “Look for matches” checks your open transactions for invoices and documents they clearly pay.",
+      "intro": "These transactions clearly pay one open invoice or document: the amount is exactly what is open and the text names it, or the money came from the party’s own account. Nothing is booked until you confirm.",
+      "proposed": "Proposed",
+      "confirm": "Confirm",
+      "reject": "Reject",
+      "confirmAll": "Confirm all ({{count}})",
+      "confirmAllTitle_one": "Confirm {{count}} proposed match?",
+      "confirmAllTitle_other": "Confirm all {{count}} proposed matches on this page?",
+      "confirmed_one": "{{count}} match confirmed.",
+      "confirmed_other": "{{count}} matches confirmed.",
+      "skipped_one": "{{count}} no longer fitted and was taken away.",
+      "skipped_other": "{{count}} no longer fitted and were taken away."
     }
   },
   "rules": {

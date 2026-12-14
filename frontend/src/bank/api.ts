@@ -3,7 +3,7 @@ import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import type {
   BankAccount, BankAccountInput, BankConnection, BankConnectionSettings, ConnectableBank, ConnectionAvailability, BankImport, BankRule, BankRuleInput, BankTransaction, BankTransactionInput, CsvMapping,
-  BatchProblem, RevolutPayOptions, ImportPreview, LinkInput, Matches, PaidLink, Payee, PaymentBatch, PaymentBatchInput, Payout, PayoutBooking, PayoutBookingInput, Suggestions,
+  BatchProblem, ConfirmResult, ProposalPage, ProposalRun, RevolutPayOptions, ImportPreview, LinkInput, Matches, PaidLink, Payee, PaymentBatch, PaymentBatchInput, Payout, PayoutBooking, PayoutBookingInput, Suggestions,
   TransactionFilter, TransactionPage,
 } from './types'
 
@@ -39,6 +39,35 @@ export async function listTransactions(token: string, filter: TransactionFilter)
   const envelope = await res.json().catch(() => null)
   if (!res.ok || envelope?.error) throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)
   return { data: envelope.data, meta: envelope.meta }
+}
+
+/** A page of proposed matches waiting for the shop, newest transaction first. */
+export async function listProposals(token: string, filter: { account_id?: string; page?: number; per_page?: number }): Promise<ProposalPage> {
+  const params = new URLSearchParams()
+  for (const [k, v] of Object.entries(filter)) if (v !== undefined && v !== '') params.set(k, String(v))
+  const res = await fetch(`${api()}/bank-match-proposals?${params}`, { headers: { Authorization: `Bearer ${token}` } })
+  const envelope = await res.json().catch(() => null)
+  if (!res.ok || envelope?.error) throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)
+  return { data: envelope.data, meta: envelope.meta }
+}
+
+/** Looks at every unmatched transaction for the document it clearly pays. */
+export function searchProposals(token: string): Promise<ProposalRun> {
+  return codedRequest<ProposalRun>('POST', `${api()}/bank-match-proposals/search`, token)
+}
+
+/** Makes the proposed match, as by hand. */
+export function confirmProposal(token: string, id: string): Promise<Matches> {
+  return codedRequest<Matches>('POST', `${api()}/bank-match-proposals/${encodeURIComponent(id)}/confirm`, token)
+}
+
+export function confirmProposals(token: string, ids: string[]): Promise<ConfirmResult> {
+  return codedRequest<ConfirmResult>('POST', `${api()}/bank-match-proposals/confirm`, token, { ids })
+}
+
+/** Turns a proposal down; it is not proposed again. */
+export function rejectProposal(token: string, id: string): Promise<void> {
+  return codedRequest<void>('POST', `${api()}/bank-match-proposals/${encodeURIComponent(id)}/reject`, token)
 }
 
 export function createTransaction(token: string, accountId: string, input: BankTransactionInput): Promise<BankTransaction> {

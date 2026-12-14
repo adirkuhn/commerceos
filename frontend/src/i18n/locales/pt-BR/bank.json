@@ -166,7 +166,8 @@
     "filter": {
       "all": "Todas",
       "open": "A conciliar",
-      "matched": "Conciliadas"
+      "matched": "Conciliadas",
+      "review": "A revisar"
     },
     "col": "Conciliada",
     "state": {
@@ -237,6 +238,28 @@
       "text_one": "Lote de pagamento de {{date}} · {{count}} pagamento em aberto",
       "text_other": "Lote de pagamento de {{date}} · {{count}} pagamentos em aberto",
       "match": "Conciliar lote inteiro"
+    },
+    "best": "Melhor correspondência",
+    "others": "Outras possibilidades ({{count}})",
+    "othersHide": "Ocultar outras possibilidades",
+    "review": {
+      "search": "Procurar conciliações",
+      "searching": "Procurando…",
+      "searched_one": "{{checked}} transações em aberto verificadas: {{count}} nova proposta, {{open}} a revisar.",
+      "searched_other": "{{checked}} transações em aberto verificadas: {{count}} novas propostas, {{open}} a revisar.",
+      "searchHint": "Verifica cada transação em aberto em busca da fatura ou do documento que ela claramente paga",
+      "empty": "Nada a revisar. “Procurar conciliações” verifica suas transações em aberto em busca de faturas e documentos que elas claramente pagam.",
+      "intro": "Estas transações claramente pagam uma fatura ou um documento em aberto: o valor é exatamente o que está em aberto e o texto o menciona, ou o dinheiro veio da própria conta da parte. Nada é lançado até você confirmar.",
+      "proposed": "Proposta",
+      "confirm": "Confirmar",
+      "reject": "Rejeitar",
+      "confirmAll": "Confirmar todas ({{count}})",
+      "confirmAllTitle_one": "Confirmar {{count}} conciliação proposta?",
+      "confirmAllTitle_other": "Confirmar todas as {{count}} conciliações propostas desta página?",
+      "confirmed_one": "{{count}} conciliação confirmada.",
+      "confirmed_other": "{{count}} conciliações confirmadas.",
+      "skipped_one": "{{count}} não correspondia mais e foi removida.",
+      "skipped_other": "{{count}} não correspondiam mais e foram removidas."
     }
   },
   "rules": {

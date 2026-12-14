@@ -753,6 +753,8 @@
   "BANK_ALLOCATION_NOTE_TOO_LONG": "A note is at most 200 characters.",
   "BANK_LINK_NOT_FOUND": "Match not found.",
   "BANK_LINK_TARGET_NOT_OPEN": "The invoice or document cannot take this payment.",
+  "BANK_PROPOSAL_NOT_FOUND": "Proposed match not found.",
+  "BANK_PROPOSAL_STALE": "The proposed match no longer fits: the transaction or the document changed since. It was taken away.",
   "BANK_LINK_CURRENCY_DIFFERS": "The invoice or document is in another currency than the account.",
   "BANK_RULE_NAME_REQUIRED": "A rule needs a name of at most 80 characters.",
   "BANK_RULE_NAME_TAKEN": "Another rule already has this name.",

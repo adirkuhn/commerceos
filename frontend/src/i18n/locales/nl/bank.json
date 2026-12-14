@@ -166,7 +166,8 @@
     "filter": {
       "all": "Alle",
       "open": "Te koppelen",
-      "matched": "Gekoppeld"
+      "matched": "Gekoppeld",
+      "review": "Te controleren"
     },
     "col": "Gekoppeld",
     "state": {
@@ -237,6 +238,28 @@
       "text_one": "Betaalopdracht van {{date}} · {{count}} betaling nog open",
       "text_other": "Betaalopdracht van {{date}} · {{count}} betalingen nog open",
       "match": "Hele opdracht koppelen"
+    },
+    "best": "Beste match",
+    "others": "Andere mogelijkheden ({{count}})",
+    "othersHide": "Andere mogelijkheden verbergen",
+    "review": {
+      "search": "Zoek koppelingen",
+      "searching": "Zoeken…",
+      "searched_one": "{{checked}} open transacties bekeken: {{count}} nieuw voorstel, {{open}} te controleren.",
+      "searched_other": "{{checked}} open transacties bekeken: {{count}} nieuwe voorstellen, {{open}} te controleren.",
+      "searchHint": "Bekijk elke open transactie op de factuur of het document dat ze duidelijk betaalt",
+      "empty": "Niets te controleren. “Zoek koppelingen” bekijkt je open transacties op facturen en documenten die ze duidelijk betalen.",
+      "intro": "Deze transacties betalen duidelijk één open factuur of document: het bedrag is precies wat openstaat en de omschrijving noemt het, of het geld kwam van de eigen rekening van de partij. Er wordt niets geboekt tot je bevestigt.",
+      "proposed": "Voorstel",
+      "confirm": "Bevestigen",
+      "reject": "Afwijzen",
+      "confirmAll": "Alles bevestigen ({{count}})",
+      "confirmAllTitle_one": "{{count}} voorgestelde koppeling bevestigen?",
+      "confirmAllTitle_other": "Alle {{count}} voorgestelde koppelingen op deze pagina bevestigen?",
+      "confirmed_one": "{{count}} koppeling bevestigd.",
+      "confirmed_other": "{{count}} koppelingen bevestigd.",
+      "skipped_one": "{{count}} paste niet meer en is weggehaald.",
+      "skipped_other": "{{count}} pasten niet meer en zijn weggehaald."
     }
   },
   "rules": {

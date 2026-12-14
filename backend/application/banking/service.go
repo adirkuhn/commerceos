@@ -62,6 +62,8 @@ type Service struct {
 	match    banking.MatchRepository
 	invoices Invoices
 	incoming Incoming
+	// Proposed matches; nil until WithProposals.
+	proposals banking.ProposalRepository
 
 	// Supplier payment batches; nil until WithBatches.
 	batches banking.BatchRepository

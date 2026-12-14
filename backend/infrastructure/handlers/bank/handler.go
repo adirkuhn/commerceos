@@ -49,10 +49,11 @@ type service interface {
 const maxForm = bankfile.MaxSize + 1<<20
 
 type Handler struct {
-	svc   service
-	match matchService
-	batch batchService
-	conn  connectionService
+	svc      service
+	match    matchService
+	proposal proposalService
+	batch    batchService
+	conn     connectionService
 }
 
 // NewHandler serves the API; svc also does the matching, the payment
@@ -60,10 +61,11 @@ type Handler struct {
 func NewHandler(svc interface {
 	service
 	matchService
+	proposalService
 	batchService
 	connectionService
 }) *Handler {
-	return &Handler{svc: svc, match: svc, batch: svc, conn: svc}
+	return &Handler{svc: svc, match: svc, proposal: svc, batch: svc, conn: svc}
 }
 
 // Register mounts the API on rg. feeds is what the installation can
@@ -76,18 +78,19 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, feeds ap
 	svc := appbanking.NewService(db, repo, outbox).
 		WithShop(repositories.NewTenantSettingsRepo(db)).
 		WithMatching(repo, repositories.NewInvoiceRepo(db), repositories.NewIncomingDocumentRepo(db)).
+		WithProposals(repo).
 		WithBatches(repo, repositories.NewCompanyProfileRepo(db)).
 		WithFeeds(feeds, conns, conns, notifier)
 	genbank.RegisterHandlers(rg, NewHandler(svc))
 }
 
 var notFound = []error{banking.ErrNotFound, banking.ErrTransactionNotFound, banking.ErrImportNotFound, banking.ErrBatchNotFound,
-	banking.ErrRuleNotFound, banking.ErrLinkNotFound, invoices.ErrNotFound, incoming.ErrNotFound}
+	banking.ErrRuleNotFound, banking.ErrLinkNotFound, banking.ErrProposalNotFound, invoices.ErrNotFound, incoming.ErrNotFound}
 
 var conflict = []error{banking.ErrIBANTaken, banking.ErrHasTransactions, banking.ErrNotManual, banking.ErrCurrencyLocked,
 	banking.ErrImportInUse, banking.ErrTransactionMatched, banking.ErrRuleNameTaken, banking.ErrBatchPaid,
 	banking.ErrPayoutAlreadyBooked, banking.ErrPayoutFeePart, banking.ErrBatchRevolutSent, banking.ErrBatchNotRevolut,
-	banking.ErrBatchRevolutDraft}
+	banking.ErrBatchRevolutDraft, banking.ErrProposalStale}
 
 func fail(c *gin.Context, err error) {
 	is := func(list []error) bool {
