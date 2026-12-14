@@ -47,7 +47,7 @@ func (r *PostingRepo) Lock(ctx context.Context, t posting.SourceType, id string)
 // those touched after their last check.
 var postable = map[posting.SourceType]struct{ from, where, date, order, touched string }{
 	posting.SalesInvoice:     {"invoices d", "d.status = 'issued'", "d.issue_date", "d.issue_date, d.created_at, d.id", "d.updated_at"},
-	posting.IncomingDocument: {"incoming_documents d", "d.status = 'booked' AND d.kind IN ('purchase_invoice', 'receipt')", "d.document_date", "d.document_date, d.created_at, d.id", "d.updated_at"},
+	posting.IncomingDocument: {"incoming_documents d", "d.status = 'booked' AND d.kind IN ('purchase_invoice', 'receipt', 'credit_note')", "d.document_date", "d.document_date, d.created_at, d.id", "d.updated_at"},
 	// A payment clears what is left of its document at the document's
 	// rate: the document's change, and its other payments, move it.
 	posting.InvoicePayment: {"invoice_payments d", "d.bank_transaction_id IS NULL", "d.paid_on", "d.paid_on, d.created_at, d.id",

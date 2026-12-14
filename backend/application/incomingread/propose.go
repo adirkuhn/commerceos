@@ -82,15 +82,15 @@ func propose(e recognize.Extraction, in proposalInput) proposal {
 		p.Origins[incoming.FieldSupplier] = supplierOrigin(e, in)
 	}
 	kind := in.kind
-	if e.Kind.Found && (e.Kind.V == recognize.KindPurchaseInvoice || e.Kind.V == recognize.KindReceipt) {
-		p.Kind = incoming.Propose(incoming.Kind(e.Kind.V), mark(e.Kind.Confidence))
+	if read, ok := kindRead(e); ok {
+		p.Kind = incoming.Propose(read, mark(e.Kind.Confidence))
 		o := incoming.Origin{Source: string(e.Source)}
 		if len(e.KindWords) > 0 {
 			o.Reason, o.Words = incoming.ReasonWords, e.KindWords
 		}
 		p.Origins[incoming.FieldKind] = o
 		if in.kind.Payable() {
-			kind = incoming.Kind(e.Kind.V)
+			kind = read
 		}
 	}
 	if e.Reference.Found {
@@ -142,6 +142,19 @@ func propose(e recognize.Extraction, in proposalInput) proposal {
 		p.LineOrigins = lineOrigins(lines, p.Lines.V, in, in.readBy(e))
 	}
 	return p
+}
+
+// kindRead is the kind of document the reading tells, if it tells one a
+// document can be: a purchase invoice, a receipt or a credit note.
+func kindRead(e recognize.Extraction) (incoming.Kind, bool) {
+	if !e.Kind.Found {
+		return "", false
+	}
+	switch e.Kind.V {
+	case recognize.KindPurchaseInvoice, recognize.KindReceipt, recognize.KindCreditNote:
+		return incoming.Kind(e.Kind.V), true
+	}
+	return "", false
 }
 
 // pricesReasons words why a reading says prices include VAT or not.

@@ -1,0 +1,65 @@
+                                                                                                                                                                                                       ATCUD: EXEMPLO-0012                                         NC EX1/0012 
+
+                                                                                                                                                                                                                                       Nota de Crédito
+
+                                                                                                                                                                                                                                      Folha Nº 1 de 1                 Duplicado
+                                                                                                                    RUA DO EXEMPLO DA INDUSTRIA LOTE 4 ARMAZEM 2      
+                                                                                                                    1000-001 Lisboa  
+                                                                                                                                                                                                                                      Natureza: Nota de Crédito
+                                                                                                                    NIF: PT123456789
+                                                                                                                    Capital Social: 5,000.00€ 
+                                                                                                                    Registada na C.R.C. LISBOA  
+                                                                                                                    E-mail: geral@exemplo.test 
+                                                                                                                    Tel. 210000000 (Chamada para a rede fixa nacional)
+                                                                                                                    Telm.:910000000 (Chamada para a rede móvel nacional)                                V.O.F. VOORBEELD WINKEL   
+                                                                                                                    EPR: PT 00000000
+                                                                                                                                                                                                        VOORBEELDWEG 7  
+                                                                                                                                                                                                        NETHERLANDS
+EXEMPLO DISTRIBUICAO, LDA - RUA DO EXEMPLO DA INDUSTRIA LOTE 4 ARMAZEM 2 1000-001 Lisboa NIF: PT123456789        
+
+
+
+
+                                                                                                                                                                                                        1000 AB AMSTERDAM
+                                                                                                                     Data Doc.:           Contribuinte               Cliente Nº
+                                                                                                                                                                                                        Contacto do Cliente: Tel: +31600000000 Tm:
+                                                                                                                     2026-11-20         NL123456782B01                 100001
+
+
+                                                                                                                    Não se aceita Trocas ou Devoluções após 15 dias da data da Factura
+                                                                                                                                                                                                          Código de Identificação:
+                                                                                                                           Lote         Validade    Referência                          Descrição                          Quant.     Uni   Preço S/IVA Desc. IVA Valor Liquido
+                                                                                                                                                    DESCOMERC JARRO DE BARRO EXEMPLO N. 3 8 LITROS COM 2                      1       UNI      42,000 €      0%                42,00 €
+                                                                                                                                                              TAMPA CORTICA
+                                                                                                                                                    DESCOMERC DOCE DE GOIABA EXEMPLO ZERO 24X230G                             24      UNI      1,650 €       0%                39,60 €
+                                                                                                                                                    DESCOMERC ARROZ BRANCO EXEMPLO 6 X 5KG                                    18      UNI      7,450 €       0%                134,10 €
+
+
+
+
+                                                                                                                                                              Peso Bruto:                              0,00 KG
+                                                                                                                     Observações: Ao abrigo do Nº 5 do artigo 78 do CIVA, agradecemos a devolução do duplicado desta Nota De Crédito,
+                                                                                                                     devidamente carimbada e assinada
+                                                                                                                     Referente aos documentos: FT EX1/0099  
+                                                                                                                      Valor Incid.            IVA                   Imposto                     Mercadoria / Serviço:                                                     215,70 EUR
+                                                                                                                                215,70        0,0 %                    0,00                     Desconto Linha:                                                             0,00 EUR
+                                                                                                                                   0,00       0,0 %                    0,00                     Desconto Global:                                                             0,00 EUR
+                                                                                                                                   0,00       0,0 %                    0,00                     Portes:                                                                      0,00 EUR
+                                                                                                                                   0,00       0,0 %                    0,00                     Total Líquido:                                                            215,70 EUR
+                                                                                                                     M16 - Isento Artigo 14.º do RITI (ou similar)                              Total Imposto:                                                              0,00 EUR
+                                                                                                                     Condições de Pagamento:             Pronto Pagamento
+                                                                                                                                                                                                 Total a Pagar:                                           Continua...
+                                                                                                                                                                                                                                                              215,70 EUR
+                                                                                                                    IBAN: PT500002 0123 1234 567890154
+                                                                                                                                            --Carga--                                       --Transporte--                                      --Descarga--
+                                                                                                                                                                                         EXEMPLO TRANS
+
+
+                                                                                                                    abc1 - Processado por programa certificado nº 0000/AT       
+                                                                                                                    Licenciado a: EXEMPLO DISTRIBUICAO, LDA /123456789       
+                                                                                                                    A responsabilidade pela gestão dos resíduos de embalagens de plástico, vidro, aço, papel/cartão e madeira foi transferida para a Entidade Gestora                
+                                                                                                                    Verde.
+
+                                                                                                                    Em caso de litígio o consumidor pode recorrer a uma Entidade de Resolução Alternativa de Litígios de consumo: Arbitragem de conflitos de consumo de
+                                                                                                                    Lisboa, contato: 210 000000.
+

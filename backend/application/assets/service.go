@@ -247,7 +247,7 @@ func (s *Service) checkLine(ctx context.Context, line assets.FromLine, self stri
 		}
 		return err
 	}
-	if doc.Status != incoming.Booked || !doc.Kind.Payable() {
+	if doc.Status != incoming.Booked || !doc.Kind.Payable() || doc.Kind.Sign() < 0 {
 		return assets.ErrLineNotUsable
 	}
 	found := false

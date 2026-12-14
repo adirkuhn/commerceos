@@ -54,15 +54,17 @@ type LineInput struct {
 
 // UpdateInput is a draft's content; Kind "" keeps its kind.
 type UpdateInput struct {
-	Kind             incoming.Kind
-	SupplierID       *string
-	Reference        string
-	DocumentDate     *time.Time
-	DueDate          *time.Time
-	Currency         string
-	PricesIncludeTax bool
-	Notes            string
-	Lines            []LineInput
+	Kind       incoming.Kind
+	SupplierID *string
+	Reference  string
+	// CorrectsReference is kept on a credit note only.
+	CorrectsReference string
+	DocumentDate      *time.Time
+	DueDate           *time.Time
+	Currency          string
+	PricesIncludeTax  bool
+	Notes             string
+	Lines             []LineInput
 }
 
 // PaymentInput is a payment as entered.
@@ -335,7 +337,7 @@ func (s *Service) Update(ctx context.Context, id string, in UpdateInput) (*incom
 		before := *d
 		before.Lines = append([]incoming.Line(nil), d.Lines...)
 		if err := d.Revise(incoming.Input{
-			SupplierID: in.SupplierID, Reference: in.Reference, DocumentDate: in.DocumentDate, DueDate: in.DueDate,
+			SupplierID: in.SupplierID, Reference: in.Reference, CorrectsReference: in.CorrectsReference, DocumentDate: in.DocumentDate, DueDate: in.DueDate,
 			Currency: strings.ToUpper(strings.TrimSpace(in.Currency)), PricesIncludeTax: in.PricesIncludeTax, Notes: in.Notes, Lines: lines,
 		}, s.now().UTC()); err != nil {
 			return err

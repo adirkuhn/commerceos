@@ -4,7 +4,9 @@ import { Money } from '../format/amountVisibility'
 import type { IncomingTotals } from './totals'
 
 // A document's totals at the right: net, VAT per rate and what it comes to.
-export function TotalsList({ totals, currency }: { totals: IncomingTotals; currency: string }) {
+// A credit note's are as printed, positive; its total is what the supplier
+// pays back, and says so.
+export function TotalsList({ totals, currency, creditNote = false }: { totals: IncomingTotals; currency: string; creditNote?: boolean }) {
   const { t, i18n } = useTranslation('incoming')
   return (
     <dl className="ml-auto w-64 max-w-full text-xs space-y-1">
@@ -17,7 +19,7 @@ export function TotalsList({ totals, currency }: { totals: IncomingTotals; curre
           <dd className={`tabular-nums whitespace-nowrap ${r.self_assessed ? 'text-ink-3' : ''}`}><Money minor={r.vat_minor} currency={currency} /></dd>
         </div>
       ))}
-      <div className="flex justify-between gap-3 font-semibold border-t border-line pt-1"><dt>{t('lines.gross')}</dt><dd className="tabular-nums whitespace-nowrap" data-testid="incoming-gross"><Money minor={totals.gross_minor} currency={currency} /></dd></div>
+      <div className="flex justify-between gap-3 font-semibold border-t border-line pt-1"><dt>{t(creditNote ? 'lines.grossCredit' : 'lines.gross')}</dt><dd className="tabular-nums whitespace-nowrap" data-testid="incoming-gross"><Money minor={totals.gross_minor} currency={currency} /></dd></div>
     </dl>
   )
 }

@@ -1,13 +1,20 @@
 // Incoming documents (api/incoming): purchase invoices and receipts to pay
-// and book, and general documents to keep. Amounts are minor units,
-// quantities thousandths (1500 is 1.5).
+// and book, credit notes the supplier pays back, and general documents to
+// keep. Amounts are minor units, quantities thousandths (1500 is 1.5).
 
-export type IncomingKind = 'purchase_invoice' | 'receipt' | 'general'
+export type IncomingKind = 'purchase_invoice' | 'receipt' | 'credit_note' | 'general'
 export type IncomingStatus = 'draft' | 'booked'
 export type IncomingPaymentState = 'open' | 'overdue' | 'partly_paid' | 'paid' | 'overpaid'
 export type DuplicateReason = 'same_file' | 'same_reference' | 'same_amount'
 
-export const KINDS: IncomingKind[] = ['purchase_invoice', 'receipt', 'general']
+export const KINDS: IncomingKind[] = ['purchase_invoice', 'receipt', 'credit_note', 'general']
+
+/** How a kind's amounts, typed in as printed, count in what is owed: a
+ * credit note's settlement and payments are negative (the supplier owes
+ * the shop), so they are shown and typed in turned around. */
+export function kindSign(kind: IncomingKind): 1 | -1 {
+  return kind === 'credit_note' ? -1 : 1
+}
 
 export interface IncomingLine {
   id: string
@@ -127,6 +134,8 @@ export interface IncomingDocument {
   supplier_id?: string | null
   supplier_name?: string
   reference: string
+  /** On a credit note, the supplier's number of the invoice it corrects; '' otherwise. */
+  corrects_reference: string
   document_date?: string | null
   due_date?: string | null
   currency: string
@@ -164,6 +173,7 @@ export interface IncomingInput {
   kind: IncomingKind | null
   supplier_id: string | null
   reference: string
+  corrects_reference: string | null
   document_date: string | null
   due_date: string | null
   currency: string
@@ -208,7 +218,8 @@ export interface BulkOutcome { id: string; ok: boolean; error_code?: string }
 /** The input that saves a document as it is. */
 export function toInput(d: IncomingDocument): IncomingInput {
   return {
-    kind: d.kind, supplier_id: d.supplier_id ?? null, reference: d.reference, document_date: d.document_date ?? null,
+    kind: d.kind, supplier_id: d.supplier_id ?? null, reference: d.reference, corrects_reference: d.corrects_reference ?? '',
+    document_date: d.document_date ?? null,
     due_date: d.due_date ?? null, currency: d.currency, prices_include_tax: d.prices_include_tax, notes: d.notes,
     lines: d.lines.map(l => ({
       description: l.description, quantity_milli: l.quantity_milli, unit_price_minor: l.unit_price_minor,

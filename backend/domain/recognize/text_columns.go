@@ -14,10 +14,11 @@ import (
 // over several pages. Its rows are found by their numbers: a quantity
 // times a unit price makes the line total.
 
-// tableHead is the heading row of a column table: where its VAT and
-// discount columns are printed (rune offsets, -1 for none).
+// tableHead is the heading row of a column table: where its VAT, discount
+// and reference (article code) columns are printed (rune offsets, -1 for
+// none).
 type tableHead struct {
-	vat, discount int
+	vat, discount, ref int
 }
 
 var (
@@ -26,6 +27,7 @@ var (
 	totalHeadings    = words("gesamtpreis", "gesamt", "gesamtbetrag", "betrag", "valor", "total", "totaal", "bedrag", "amount", "montant", "importe", "líquido", "liquido", "subtotal")
 	vatHeadings      = words("iva", "%iva", "iva%", "mwst", "mwst.", "ust", "btw", "btw%", "vat", "vat%", "tva", "tva%", "steuer")
 	discountHeadings = words("desc", "desc.", "%desc.", "desc.%", "rabatt", "korting", "discount", "remise", "dto", "dto.", "dto%")
+	refHeadings      = words("referência", "referencia", "ref.", "ref", "reference", "référence", "referentie", "código", "codigo", "cód.", "artikelnummer", "artikelnr.", "art.-nr.", "art.nr.", "artnr.", "sku")
 )
 
 func words(ws ...string) map[string]bool {
@@ -64,7 +66,7 @@ func fields(line string) []field {
 // quantity, a unit price and a line total column, in any of the languages
 // suppliers write, and prints no amounts.
 func columnHeader(line string) (tableHead, bool) {
-	h := tableHead{vat: -1, discount: -1}
+	h := tableHead{vat: -1, discount: -1, ref: -1}
 	if len(findAmounts(line)) > 0 {
 		return h, false
 	}
@@ -82,6 +84,8 @@ func columnHeader(line string) (tableHead, bool) {
 			h.vat = f.start
 		case discountHeadings[w]:
 			h.discount = f.start
+		case refHeadings[w] && h.ref < 0:
+			h.ref = f.start
 		}
 	}
 	return h, qty && price && total
@@ -216,7 +220,7 @@ type match struct {
 // returns the rune offset where the description is printed.
 func columnRow(line string, h tableHead) (Line, int, bool) {
 	cs := cells(line)
-	desc, at, after := description(cs)
+	desc, at, after := description(cs, h.ref)
 	if desc == "" || vatWord.MatchString(desc) && findRate(line) != "" {
 		return Line{}, 0, false
 	}
@@ -257,9 +261,11 @@ func columnRow(line string, h tableHead) (Line, int, bool) {
 // lot, dates), the one with the most letters, so a short lot or reference
 // code with letters ("KIT 8X") is not taken for it. A count printed right
 // after it, with decimals and a unit ("4,00 VPE"), belongs to the numbers.
-// It returns the description, where it is printed and the cells after it,
-// with that count as a cell of its own.
-func description(cs []cell) (string, int, []cell) {
+// A code printed under the reference heading (ref, -1 for none) and
+// running on into the description with a single space ("DESCOMERC ARROZ
+// …") is no part of it either. It returns the description, where it is
+// printed and the cells after it, with that count as a cell of its own.
+func description(cs []cell, ref int) (string, int, []cell) {
 	best, bestLetters := -1, 1
 	var bestFields []field
 	for i, c := range cs {
@@ -279,6 +285,9 @@ func description(cs []cell) (string, int, []cell) {
 	}
 	c := cs[best]
 	rest := cs[best+1:]
+	if ref >= 0 && len(bestFields) > 1 && absInt(c.start+bestFields[0].start-ref) <= 1 {
+		bestFields = bestFields[1:]
+	}
 	if k := trailingCount(bestFields); k < len(bestFields) {
 		tail := cell{text: strings.Join(texts(bestFields[k:]), " "), start: c.start + bestFields[k].start}
 		rest = append([]cell{tail}, rest...)

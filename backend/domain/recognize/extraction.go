@@ -25,6 +25,9 @@ const (
 	KindUnknown         Kind = ""
 	KindPurchaseInvoice Kind = "purchase_invoice"
 	KindReceipt         Kind = "receipt"
+	// KindCreditNote is a supplier's credit note; its amounts are read as
+	// printed, positive.
+	KindCreditNote Kind = "credit_note"
 )
 
 // PricesFrom is what told whether prices include VAT.

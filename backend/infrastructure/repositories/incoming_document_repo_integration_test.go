@@ -186,3 +186,44 @@ func TestIncomingDocumentRepo_DuplicateCandidatesAndReceivingLink(t *testing.T) 
 	})
 	assert.Error(t, err)
 }
+
+// A credit note keeps the number of the invoice it corrects, is found by
+// it, and learns and reads its supplier's memory as a purchase invoice.
+func TestIncomingDocumentRepo_CreditNote(t *testing.T) {
+	gdb := newIntegrationDB(t)
+	repo := repositories.NewIncomingDocumentRepo(gdb)
+	tenantID, ctx := newTestTenant()
+
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		s := seedIncoming(t, ctx, gdb)
+		date, now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), time.Now().UTC()
+		d, err := incoming.New(tenantID, incoming.CreditNote, "EUR", now)
+		require.NoError(t, err)
+		require.NoError(t, d.Revise(incoming.Input{SupplierID: &s.supplierID, Reference: "NC 2026/12", CorrectsReference: "FAC FRA1/4685",
+			DocumentDate: &date, Currency: "EUR",
+			Lines: []incoming.Line{{Description: "Rice 6 x 5kg", QuantityMilli: 18000, UnitPriceMinor: 895, VATCodeID: &s.vatID, LedgerAccountID: &s.expense}}}, now))
+		require.NoError(t, repo.Create(ctx, d))
+		require.NoError(t, d.Book(now))
+		require.NoError(t, repo.Update(ctx, d))
+
+		got, err := repo.Get(ctx, d.ID)
+		require.NoError(t, err)
+		assert.Equal(t, incoming.CreditNote, got.Kind)
+		assert.Equal(t, "FAC FRA1/4685", got.CorrectsReference)
+		assert.Equal(t, int64(16110), got.Totals().Gross)
+		assert.Equal(t, int64(-16110), got.Settlement(now).Balance)
+
+		list, err := repo.List(ctx, incoming.Filter{Kind: incoming.CreditNote, Query: "FRA1/4685"})
+		require.NoError(t, err)
+		assert.Len(t, list, 1)
+
+		require.NoError(t, repo.Remember(ctx, got.Lessons()))
+		for _, k := range []incoming.Kind{incoming.PurchaseInvoice, incoming.CreditNote} {
+			m, err := repo.Memory(ctx, s.supplierID, k)
+			require.NoError(t, err)
+			require.NotNil(t, m.Usual, k)
+			assert.Equal(t, s.expense, *m.Usual.LedgerAccountID, k)
+		}
+		return nil
+	}))
+}

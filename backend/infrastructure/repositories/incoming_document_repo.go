@@ -22,6 +22,7 @@ type incomingDocumentModel struct {
 	Status            string
 	SupplierID        *string `gorm:"type:uuid"`
 	Reference         string
+	CorrectsReference string
 	DocumentDate      *time.Time `gorm:"type:date"`
 	DueDate           *time.Time `gorm:"type:date"`
 	Currency          string
@@ -241,10 +242,10 @@ func (r *IncomingDocumentRepo) List(ctx context.Context, f incoming.Filter) ([]i
 	}
 	if s := strings.TrimSpace(f.Query); s != "" {
 		like := "%" + escapeLike(s) + "%"
-		q = q.Where(`reference ILIKE ? OR notes ILIKE ?
+		q = q.Where(`reference ILIKE ? OR corrects_reference ILIKE ? OR notes ILIKE ?
 			OR supplier_id IN (SELECT id FROM suppliers WHERE name ILIKE ?)
 			OR id IN (SELECT document_id FROM incoming_document_attachments WHERE file_name ILIKE ?)
-			OR id IN (SELECT document_id FROM incoming_document_lines WHERE description ILIKE ?)`, like, like, like, like, like)
+			OR id IN (SELECT document_id FROM incoming_document_lines WHERE description ILIKE ?)`, like, like, like, like, like, like)
 	}
 	switch {
 	case f.Limit > 0 && (f.Unlimited || f.Limit < incomingListLimit):
@@ -510,7 +511,7 @@ func (r *IncomingDocumentRepo) load(tx *gorm.DB, rows []incomingDocumentModel) (
 func incomingToModel(d *incoming.Document) incomingDocumentModel {
 	return incomingDocumentModel{
 		ID: d.ID, TenantID: d.TenantID, Kind: string(d.Kind), Status: string(d.Status), SupplierID: d.SupplierID,
-		Reference: d.Reference, DocumentDate: d.DocumentDate, DueDate: d.DueDate, Currency: d.Currency, FXRateMicros: d.FXRateMicros,
+		Reference: d.Reference, CorrectsReference: d.CorrectsReference, DocumentDate: d.DocumentDate, DueDate: d.DueDate, Currency: d.Currency, FXRateMicros: d.FXRateMicros,
 		PricesIncludeTax: d.PricesIncludeTax, Notes: d.Notes, ReceivingRecordID: d.ReceivingRecordID, BookingID: d.DeliveryID,
 		EmailID: emailIDOf(d), CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
 	}
@@ -555,7 +556,7 @@ func (r *IncomingDocumentRepo) CreateEmail(ctx context.Context, e *incoming.Emai
 func modelToIncoming(m incomingDocumentModel) incoming.Document {
 	return incoming.Document{
 		ID: m.ID, TenantID: m.TenantID, Kind: incoming.Kind(m.Kind), Status: incoming.Status(m.Status), SupplierID: m.SupplierID,
-		Reference: m.Reference, DocumentDate: utcDate(m.DocumentDate), DueDate: utcDate(m.DueDate), Currency: m.Currency, FXRateMicros: m.FXRateMicros,
+		Reference: m.Reference, CorrectsReference: m.CorrectsReference, DocumentDate: utcDate(m.DocumentDate), DueDate: utcDate(m.DueDate), Currency: m.Currency, FXRateMicros: m.FXRateMicros,
 		PricesIncludeTax: m.PricesIncludeTax, Notes: m.Notes, ReceivingRecordID: m.ReceivingRecordID, DeliveryID: m.BookingID,
 		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
 	}

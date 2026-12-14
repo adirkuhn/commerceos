@@ -15,7 +15,7 @@ import type { LineOrigin } from './types'
 // they are booked to, a short table and the totals. On a draft the whole
 // block is one target: a click anywhere on it, or its button from the
 // keyboard, opens the lines to change them.
-export function IncomingDetails({ lines, origins = [], unsure = false, codes, accounts, currency, totals, prices, onOpen, onMakeAsset }: {
+export function IncomingDetails({ lines, origins = [], unsure = false, codes, accounts, currency, totals, creditNote = false, prices, onOpen, onMakeAsset }: {
   lines: LineDraft[]
   origins?: (LineOrigin | null)[]
   unsure?: boolean
@@ -23,6 +23,8 @@ export function IncomingDetails({ lines, origins = [], unsure = false, codes, ac
   accounts: LedgerAccount[]
   currency: string
   totals: IncomingTotals | null
+  /** The lines are a credit note's: what the supplier pays back. */
+  creditNote?: boolean
   /** The currency and whether prices include VAT, with their remarks. */
   prices?: ReactNode
   /** Opens the lines editor; left out when the lines cannot change. */
@@ -128,7 +130,7 @@ export function IncomingDetails({ lines, origins = [], unsure = false, codes, ac
           })}
         </tbody>
       </table>
-      {totals && lines.length > 0 && <TotalsList totals={totals} currency={currency} />}
+      {totals && lines.length > 0 && <TotalsList totals={totals} currency={currency} creditNote={creditNote} />}
     </section>
   )
 }
