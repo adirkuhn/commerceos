@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { EntityHoverCard } from '../../entities/EntityHoverCard'
+import { entityPath } from '../../entities/entityTypes'
 import clsx from 'clsx'
 import { Building2, ChevronRight, Plus, User } from 'lucide-react'
 import { useMoneyFormat } from '../../format/amountVisibility'
@@ -45,8 +45,7 @@ function CourierRow({ courier: c }: { courier: Courier }) {
   const contact = [t(`couriers.${c.kind}`), c.email, c.phone].filter(Boolean).join(' · ')
   return (
     <li>
-      <EntityHoverCard type="courier" id={c.id} block>
-      <Link to={`/couriers/${encodeURIComponent(c.id)}`} aria-label={t('couriers.open', { name: c.name })}
+      <Link to={entityPath('courier', c.id)} aria-label={t('couriers.open', { name: c.name })}
         className={clsx('flex items-center gap-3 px-4 py-3 hover:bg-hover/60 transition-colors', !c.active && 'opacity-70')}>
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-fill text-ink-3"><Icon size={16} /></span>
         <span className="min-w-0 flex-1">
@@ -62,7 +61,6 @@ function CourierRow({ courier: c }: { courier: Courier }) {
         </span>
         <ChevronRight size={14} className="shrink-0 text-ink-4" />
       </Link>
-      </EntityHoverCard>
     </li>
   )
 }

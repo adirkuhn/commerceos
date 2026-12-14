@@ -33,6 +33,8 @@ import { useOrderCouriers } from '../deliveries/couriers/useOrderCouriers'
 import { useModules } from '../modules/ModulesProvider'
 import { AssignCourierBar } from '../deliveries/couriers/AssignCourierBar'
 import { CourierTag } from '../deliveries/couriers/CourierTag'
+import { rowOpenProps } from '../components/common/rowOpen'
+import { entityPath } from '../entities/entityTypes'
 
 const PAGE_SIZE = 20
 
@@ -494,7 +496,7 @@ export default function SalesOrders() {
             {salesOrders.map(o => (
               <tr
                 key={o.id}
-                onClick={() => navigate(`/sales-orders/${o.id}`)}
+                {...rowOpenProps(() => navigate(entityPath('order', o.id)))}
                 className="group hover:bg-hover/60 transition-colors cursor-pointer"
               >
                 <td className="px-3 py-2.5" onClick={e => e.stopPropagation()}>
@@ -508,7 +510,7 @@ export default function SalesOrders() {
                   <MiniLegs order={o} />
                 </td>
                 <td className="px-3 py-2.5 max-w-[200px]">
-                  <p className="font-semibold text-ink truncate tabular-nums"><EntityHoverCard type="order" id={o.id}>#{o.number || o.external_order_id}</EntityHoverCard></p>
+                  <p className="font-semibold text-ink truncate tabular-nums">#{o.number || o.external_order_id}</p>
                   <p className="text-2xs text-ink-4 truncate">{formatDateTime(o.occurred_at)}</p>
                   {isOwnDelivery(o) && <OwnDeliveryBadge delivery={o.local_delivery} />}
                   {orderCouriers.names.has(o.id) && <CourierTag name={orderCouriers.names.get(o.id) ?? ''} courierId={orderCouriers.courierOf.get(o.id)} />}

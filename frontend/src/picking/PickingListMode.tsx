@@ -17,7 +17,7 @@ import { lockLabel } from '../packing/lockDisplay'
 import { useQueryString } from '../routing/useQueryState'
 import { useMemberNames } from '../team/hooks/useMemberNames'
 import { ReadOnlyOrderItems } from './ReadOnlyOrderItems'
-import { OrderCustomerCard, OrderNumberCard } from '../oms/OrderCards'
+import { OrderCustomerCard } from '../oms/OrderCards'
 import { PickItemRow } from './PickItemRow'
 import { apiErrorText } from '../api/apiErrorText'
 
@@ -87,7 +87,7 @@ export function PickingListMode({ token }: { token: string }) {
                 openId === o.id ? 'bg-accent/10 border-l-2 border-l-accent' : 'hover:bg-raised',
               )}
             >
-              <span className="block text-xs font-medium text-ink"><OrderNumberCard order={o} /></span>
+              <span className="block text-xs font-medium text-ink">#{orderNumber(o)}</span>
               <span className="block text-2xs text-ink-3 truncate"><OrderCustomerCard order={o} /></span>
               {(lock || in_packing) && (
                 <span className="flex items-center gap-1 mt-1 text-2xs text-ink-4">
@@ -120,7 +120,7 @@ export function PickingListMode({ token }: { token: string }) {
         {openId && !inPacking && detail && (
           <div className="max-w-xl space-y-4">
             <div>
-              <h2 className="text-base font-semibold text-ink"><OrderNumberCard order={detail.sales_order} /></h2>
+              <h2 className="text-base font-semibold text-ink">#{orderNumber(detail.sales_order)}</h2>
               <p className="text-xs text-ink-3"><OrderCustomerCard order={detail.sales_order} /></p>
             </div>
             <ul aria-label={t('list.itemsToPick')} className="bg-raised rounded-xl border border-line divide-y divide-line">

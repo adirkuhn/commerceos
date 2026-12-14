@@ -138,7 +138,7 @@ export function InvoiceList({ token, onOpen, onNew, onRecordExternal }: { token:
                 <td className="px-3 py-2">
                   <button type="button" onClick={e => { e.stopPropagation(); onOpen(inv.id) }}
                     className={clsx('hover:underline text-left', inv.number ? 'font-mono text-ink' : 'italic text-ink-4')}>
-                    <EntityHoverCard type="invoice" id={inv.id}>{inv.number || t('list.draftNumber')}</EntityHoverCard>
+                    {inv.number || t('list.draftNumber')}
                   </button>
                   {inv.external && <span className="ml-1.5 px-1 py-0.5 rounded bg-sunken border border-line text-2xs font-semibold text-ink-3">{t('external.badge')}</span>}
                   {inv.recurring_invoice_id && <span className="ml-1.5 px-1 py-0.5 rounded bg-accent/10 text-2xs font-semibold text-accent">{t('recurring.badge')}</span>}

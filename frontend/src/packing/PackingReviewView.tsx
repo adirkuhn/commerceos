@@ -5,7 +5,8 @@ import type { SalesOrder } from '../oms/types'
 import type { PackingSessionDetail } from '../scanner/types'
 import { computeMissingPackItems } from '../scanner/packingProgress'
 import { shippingAddressLine } from '../oms/salesOrderDisplay'
-import { OrderCustomerCard, OrderNumberCard } from '../oms/OrderCards'
+import { OrderCustomerCard } from '../oms/OrderCards'
+import { orderNumber } from './orderDisplay'
 
 interface PackingReviewViewProps {
   order: SalesOrder
@@ -33,7 +34,7 @@ export function PackingReviewView({ order, session, error, completing, labelActi
       </div>
       <div className="px-6 py-3 border-b border-line shrink-0">
         <p className="text-sm font-medium text-ink">
-          <OrderNumberCard order={order} /> · <OrderCustomerCard order={order} />
+          #{orderNumber(order)} · <OrderCustomerCard order={order} />
         </p>
         {shippingAddressLine(order.shipping) && (
           <p className="text-xs text-ink-4 mt-0.5">{shippingAddressLine(order.shipping)}</p>

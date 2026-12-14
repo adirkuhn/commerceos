@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import { Check, ExternalLink, Home, Tag, TriangleAlert } from 'lucide-react'
 import type { PackedOrder } from '../../oms/types'
-import { OrderCustomerLink, OrderNumberCard } from '../../oms/OrderCards'
+import { OrderCustomerLink } from '../../oms/OrderCards'
+import { orderNumber } from '../orderDisplay'
 import { EntityLink } from '../../entities/EntityLink'
 import { useDateFormat } from '../../format/DateFormatProvider'
 import { usePackedSession } from './usePackedSession'
@@ -45,7 +46,7 @@ export function PackedOrderPanel({ token, entry, nameFor, onError, onLabelMade }
       <div className="max-w-xl space-y-5">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold text-ink tabular-nums"><OrderNumberCard order={o} /></h2>
+            <h2 className="text-base font-semibold text-ink tabular-nums">#{orderNumber(o)}</h2>
             <p className="text-xs text-ink-3"><OrderCustomerLink order={o} className="hover:underline" /></p>
             <p className="mt-1 text-2xs text-ink-4">{t('packed.packedAt', { time: dates.formatDateTime(entry.packed_at), name: nameFor(entry.packed_by) })}</p>
           </div>

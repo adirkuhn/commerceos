@@ -4,7 +4,8 @@ import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import type { QueueEntry } from '../oms/types'
 import { salesOrderSourceLabel } from '../oms/salesOrderDisplay'
-import { OrderCustomerCard, OrderNumberCard } from '../oms/OrderCards'
+import { OrderCustomerCard } from '../oms/OrderCards'
+import { orderNumber } from '../packing/orderDisplay'
 import { MiniLegs } from '../oms/FulfilmentLegs'
 import { Money } from '../format/amountVisibility'
 import { lockLabel } from '../packing/lockDisplay'
@@ -76,7 +77,7 @@ export function PickingQueueSidebar({ entries, loading, error, activeOrderId, ac
               )}
             >
               <div className="flex items-center justify-between mb-1">
-                <span className="text-xs font-semibold text-ink tabular-nums truncate"><OrderNumberCard order={o} /></span>
+                <span className="text-xs font-semibold text-ink tabular-nums truncate">#{orderNumber(o)}</span>
                 {activeOrderId === o.id && activeInProgress
                   ? <span className="text-2xs font-semibold text-accent">{t('queue.inProgress')}</span>
                   : <MiniLegs order={o} />}

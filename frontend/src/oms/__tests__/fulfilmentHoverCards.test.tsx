@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
+import { OPEN_DELAY } from '../../entities/EntityHoverCard'
 import { describe, it, expect, vi } from 'vitest'
 import { renderAt } from '../../test/renderAt'
 import { expectHoverCard } from '../../test/hoverCard'
@@ -31,22 +32,24 @@ function order(overrides: Partial<SalesOrder> = {}): SalesOrder {
 }
 
 describe('fulfilment screens show order, customer, product and courier cards', () => {
-  it('queue rows show the order and customer cards without nesting links in the row button', async () => {
+  it('queue rows show the customer card -- not one for the order the row opens -- without nesting links in the row button', async () => {
     const entries: QueueEntry[] = [{ sales_order: order(), lock: null, in_packing: false }]
     renderAt(<PickingQueueSidebar entries={entries} loading={false} error="" activeOrderId={null} activeInProgress={false}
       viewId={null} nameFor={id => id} onSelect={vi.fn()} />, '/')
 
     const row = screen.getByRole('button', { pressed: false })
     expect(within(row).queryByRole('link')).toBeNull()
-    await expectHoverCard(within(row).getByText('#501'), '/sales-orders/so-1')
     await expectHoverCard(within(row).getByText('Jane Doe'), '/customers/c-1')
+    fireEvent.pointerOver(within(row).getByText('#501'), { pointerType: 'mouse' })
+    await new Promise(r => setTimeout(r, OPEN_DELAY + 50))
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('the session header shows cards only, so a tap never leaves the session', async () => {
+  it('the session header shows the customer card only, so a tap never leaves the session', async () => {
     renderAt(<PickingSessionHeader order={order()} pausing={false} readOnly={false} onPause={vi.fn()} onStartOver={vi.fn()} onComplete={vi.fn()} />, '/')
 
     expect(screen.queryByRole('link')).toBeNull()
-    await expectHoverCard(screen.getByText('#501'), '/sales-orders/so-1')
+    await expectHoverCard(screen.getByText('Jane Doe'), '/customers/c-1')
   })
 
   it('a pick line shows the product card', async () => {
