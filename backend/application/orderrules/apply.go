@@ -14,6 +14,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
+	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	appnotifications "github.com/adirkuhn/commerceos/application/notifications"
 	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/events"
@@ -35,11 +36,13 @@ type (
 	originReader interface {
 		Of(ctx context.Context, salesOrderID string) (*integrationsDomain.SalesOrderOrigin, error)
 	}
-	// invoicer makes and issues the invoice (application/invoices).
+	// invoicer makes, issues and settles the invoice
+	// (application/invoices).
 	invoicer interface {
 		FindBySalesOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error)
-		FromOrderUnder(ctx context.Context, salesOrderID string, workflowID *string) (*invoices.Invoice, error)
+		FromOrderUnder(ctx context.Context, salesOrderID string, terms appinvoices.OrderTerms) (*invoices.Invoice, error)
 		Issue(ctx context.Context, id string) (*invoices.Invoice, error)
+		RecordPayment(ctx context.Context, invoiceID string, in appinvoices.PaymentInput) (*invoices.Invoice, error)
 	}
 	// mailer emails an issued invoice with its workflow's email
 	// (application/documents).
@@ -54,8 +57,10 @@ type (
 
 // Deps is what Applier works with.
 type Deps struct {
-	DB         *gorm.DB
-	Rules      workflows.RuleRepository
+	DB    *gorm.DB
+	Rules workflows.RuleRepository
+	// Settings are the shop's settings for every rule; nil is none set.
+	Settings   workflows.RuleSettingsRepository
 	Orders     orderReader
 	Origins    originReader
 	Activities oms.SalesOrderActivityRepository
@@ -80,6 +85,7 @@ func NewApplier(d Deps) *Applier {
 const (
 	stepCreate = "create"
 	stepIssue  = "issue"
+	stepPay    = "payment"
 	stepEmail  = "email"
 )
 
@@ -97,11 +103,12 @@ func (a *Applier) Apply(ctx context.Context, salesOrderID string) error {
 	} else if !errors.Is(err, invoices.ErrNotFound) {
 		return fmt.Errorf("applyOrderRule: %w", err)
 	}
-	rule, order, ok, err := a.match(ctx, salesOrderID)
+	rule, order, settings, ok, err := a.match(ctx, salesOrderID)
 	if err != nil || !ok {
 		return err
 	}
-	inv, err := a.d.Invoices.FromOrderUnder(ctx, salesOrderID, &rule.WorkflowID)
+	inv, err := a.d.Invoices.FromOrderUnder(ctx, salesOrderID, appinvoices.OrderTerms{
+		WorkflowID: &rule.WorkflowID, WalkIn: true, WalkInName: settings.WalkInName})
 	switch {
 	case errors.Is(err, invoices.ErrOrderAlreadyInvoiced):
 		return nil
@@ -111,10 +118,19 @@ func (a *Applier) Apply(ctx context.Context, salesOrderID string) error {
 		a.failed(ctx, rule, order, "", stepCreate, err)
 		return nil
 	}
+	paid := false
 	if rule.Action == workflows.RuleIssue {
-		if _, err := a.d.Invoices.Issue(ctx, inv.ID); err != nil {
+		issued, err := a.d.Invoices.Issue(ctx, inv.ID)
+		if err != nil {
 			a.failed(ctx, rule, order, inv.ID, stepIssue, err)
 			return nil
+		}
+		if rule.Settle && paidFor(order) {
+			if err := a.settle(ctx, order, issued); err != nil {
+				a.failed(ctx, rule, order, inv.ID, stepPay, err)
+				return nil
+			}
+			paid = true
 		}
 	}
 	emailed := false
@@ -125,15 +141,51 @@ func (a *Applier) Apply(ctx context.Context, salesOrderID string) error {
 		}
 		emailed = true
 	}
-	a.done(ctx, rule, order, inv.ID, emailed)
+	a.done(ctx, rule, order, inv.ID, paid, emailed)
 	return nil
 }
 
-// match finds the rule for the order, if any, and whether it still needs
-// an invoice.
-func (a *Applier) match(ctx context.Context, salesOrderID string) (workflows.OrderRule, *oms.SalesOrder, bool, error) {
+// paidFor reports whether the order was paid, so its invoice is settled
+// (a POS sale is paid at the till), and for an amount.
+func paidFor(order *oms.SalesOrder) bool {
+	return order.PaymentStatus() == oms.PaymentStatusPaid && order.TotalMinorUnits > 0
+}
+
+// settle records the order's payment on its issued invoice: its total, on
+// the issue date, booked on the financial account of its payment method
+// -- not waiting on suspense for a bank transaction, as card and
+// provider sales are paid out in batches that never match one sale.
+func (a *Applier) settle(ctx context.Context, order *oms.SalesOrder, inv *invoices.Invoice) error {
+	if a.d.Settings == nil {
+		return workflows.ErrRuleNoPaymentAccount
+	}
+	var booking *workflows.PaymentBooking
+	err := tenant.WithTenant(ctx, a.d.DB, func(ctx context.Context) error {
+		var err error
+		booking, err = a.d.Settings.PaymentBookingFor(ctx, order.PaymentMethod)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	if booking.LedgerAccountID == nil {
+		return workflows.ErrRulePaymentAccountNotBooked
+	}
+	paidOn := a.d.Now().UTC()
+	if inv.IssueDate != nil {
+		paidOn = *inv.IssueDate
+	}
+	_, err = a.d.Invoices.RecordPayment(ctx, inv.ID, appinvoices.PaymentInput{
+		PaidOn: paidOn, AmountMinor: order.TotalMinorUnits, LedgerAccountID: booking.LedgerAccountID})
+	return err
+}
+
+// match finds the rule for the order, if any, with the shop's rule
+// settings.
+func (a *Applier) match(ctx context.Context, salesOrderID string) (workflows.OrderRule, *oms.SalesOrder, workflows.RuleSettings, bool, error) {
 	var rule workflows.OrderRule
 	var order *oms.SalesOrder
+	var settings workflows.RuleSettings
 	found := false
 	err := tenant.WithTenant(ctx, a.d.DB, func(ctx context.Context) error {
 		rules, err := a.d.Rules.EnabledRules(ctx)
@@ -154,15 +206,19 @@ func (a *Applier) match(ctx context.Context, salesOrderID string) (workflows.Ord
 			return err
 		}
 		rule, found = workflows.FirstMatch(rules, facts)
-		return nil
+		if !found || a.d.Settings == nil {
+			return nil
+		}
+		settings, err = a.d.Settings.RuleSettings(ctx)
+		return err
 	})
 	if err != nil {
-		return rule, nil, false, fmt.Errorf("applyOrderRule: %w", err)
+		return rule, nil, settings, false, fmt.Errorf("applyOrderRule: %w", err)
 	}
 	if !found {
-		return rule, nil, false, nil
+		return rule, nil, settings, false, nil
 	}
-	return rule, order, true, nil
+	return rule, order, settings, true, nil
 }
 
 // coded reports an error the shop can act on (a domain refusal), as
@@ -172,10 +228,10 @@ func coded(err error) bool {
 	return ok
 }
 
-func (a *Applier) done(ctx context.Context, rule workflows.OrderRule, order *oms.SalesOrder, invoiceID string, emailed bool) {
+func (a *Applier) done(ctx context.Context, rule workflows.OrderRule, order *oms.SalesOrder, invoiceID string, paid, emailed bool) {
 	a.record(ctx, order.ID, oms.ActivityTypeInvoiceByRule, "Invoice made by rule "+rule.Name,
-		map[string]any{"rule_name": rule.Name, "invoice_id": invoiceID, "action": rule.Action, "emailed": emailed},
-		events.OrderRuleApplied, eventrecord.Data{"rule_id": rule.ID, "invoice_id": invoiceID, "action": string(rule.Action), "emailed": emailed})
+		map[string]any{"rule_name": rule.Name, "invoice_id": invoiceID, "action": rule.Action, "paid": paid, "emailed": emailed},
+		events.OrderRuleApplied, eventrecord.Data{"rule_id": rule.ID, "invoice_id": invoiceID, "action": string(rule.Action), "paid": paid, "emailed": emailed})
 }
 
 // failed tells the shop and the order's activity that the rule could not

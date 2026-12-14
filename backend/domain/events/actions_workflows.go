@@ -17,13 +17,15 @@ var (
 // part of these events.
 var (
 	OrderRuleCreated = defineAction("settings.order_invoice_rule.created",
-		"An order -> invoice rule was added to a workflow. data: workflow_id, name, enabled, sources, payment_method_count, trigger_status, action, send_email.")
+		"An order -> invoice rule was added to a workflow. data: workflow_id, name, enabled, sources, payment_method_count, trigger_status, action, send_email, settle.")
 	OrderRuleUpdated = defineAction("settings.order_invoice_rule.updated",
-		"An order -> invoice rule was changed, turned on or off (changes: name, enabled, sources, payment_method_count, trigger_status, action, send_email, active_from).")
+		"An order -> invoice rule was changed, turned on or off (changes: name, enabled, sources, payment_method_count, trigger_status, action, send_email, settle, active_from).")
 	OrderRuleDeleted = defineAction("settings.order_invoice_rule.deleted",
 		"An order -> invoice rule was deleted. data: name.")
 	OrderRuleApplied = defineAction("invoices.order_rule.applied",
-		"A rule made an order's invoice; entity_id is the order. data: rule_id, invoice_id, action (draft, issue), emailed.")
+		"A rule made an order's invoice; entity_id is the order. data: rule_id, invoice_id, action (draft, issue), paid (its payment was recorded), emailed.")
 	OrderRuleFailed = defineAction("invoices.order_rule.failed",
-		"A rule could not finish an order's invoice; the shop was told. entity_id is the order. data: rule_id, invoice_id (empty when none was made), step (create, issue, email), code.")
+		"A rule could not finish an order's invoice; the shop was told. entity_id is the order. data: rule_id, invoice_id (empty when none was made), step (create, issue, payment, email), code.")
+	OrderRuleSettingsUpdated = defineAction("settings.order_rule_settings.updated",
+		"The shop's settings for every order rule were saved; entity_id is the tenant (changes: walk_in_name, payment_account_count).")
 )

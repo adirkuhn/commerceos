@@ -91,7 +91,7 @@ func (s *Service) CreateRule(ctx context.Context, workflowID string, in workflow
 		return eventrecord.Record(ctx, s.outbox, events.OrderRuleCreated, r.ID, eventrecord.Data{
 			"workflow_id": r.WorkflowID, "name": r.Name, "enabled": r.Enabled, "sources": r.Sources,
 			"payment_method_count": len(r.PaymentMethods), "trigger_status": r.TriggerStatus,
-			"action": r.Action, "send_email": r.SendEmail,
+			"action": r.Action, "send_email": r.SendEmail, "settle": r.Settle,
 		})
 	})
 	if err != nil {
@@ -127,6 +127,7 @@ func (s *Service) UpdateRule(ctx context.Context, id string, in workflows.RuleIn
 			Set("trigger_status", before.TriggerStatus, r.TriggerStatus).
 			Set("action", before.Action, r.Action).
 			Set("send_email", before.SendEmail, r.SendEmail).
+			Set("settle", before.Settle, r.Settle).
 			Set("active_from", dayText(before), dayText(*r)))
 	})
 	if err != nil {

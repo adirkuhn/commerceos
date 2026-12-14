@@ -610,12 +610,24 @@ func (s *Service) salesCodes(ctx context.Context) (map[string]vat.Code, error) {
 // order's goods were stored with it (pricesIncludeTax), else excluding
 // it. An order is invoiced once.
 func (s *Service) FromOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error) {
-	return s.FromOrderUnder(ctx, salesOrderID, nil)
+	return s.FromOrderUnder(ctx, salesOrderID, OrderTerms{})
 }
 
-// FromOrderUnder is FromOrder under a workflow (nil: the customer's, then
-// the shop's default) -- an order rule's.
-func (s *Service) FromOrderUnder(ctx context.Context, salesOrderID string, workflowID *string) (*invoices.Invoice, error) {
+// OrderTerms are how an order rule invoices an order.
+type OrderTerms struct {
+	// WorkflowID is the rule's workflow; nil is the customer's, then the
+	// shop's default.
+	WorkflowID *string
+	// WalkIn addresses an order with no customer and no billing name (a
+	// sale at the till) to WalkInName -- "" is the standard name in the
+	// invoice's language -- so it can be issued. Made by hand, such an
+	// invoice is left for the shop to address.
+	WalkIn     bool
+	WalkInName string
+}
+
+// FromOrderUnder is FromOrder on an order rule's terms.
+func (s *Service) FromOrderUnder(ctx context.Context, salesOrderID string, terms OrderTerms) (*invoices.Invoice, error) {
 	var out invoices.Invoice
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
 		if _, err := s.invoiceOfOrder(ctx, salesOrderID); err == nil {
@@ -635,9 +647,11 @@ func (s *Service) FromOrderUnder(ctx context.Context, salesOrderID string, workf
 		if err != nil {
 			return err
 		}
-		in := DraftInput{CustomerID: order.CustomerID, Reference: order.Number, Currency: order.CurrencyCode, WorkflowID: workflowID}
+		in := DraftInput{CustomerID: order.CustomerID, Reference: order.Number, Currency: order.CurrencyCode, WorkflowID: terms.WorkflowID}
+		walkIn := false
 		if order.CustomerID == nil {
 			in.BillTo = billToOfOrder(*order)
+			walkIn = terms.WalkIn && in.BillTo.Name == ""
 		}
 		in.PricesIncludeTax = pricesIncludeTax(items)
 		var labelled []labelledLine
@@ -655,6 +669,9 @@ func (s *Service) FromOrderUnder(ctx context.Context, salesOrderID string, workf
 		}
 		for _, l := range labelled {
 			inv.Lines[l.index].Description = l.label.in(inv.Language)
+		}
+		if walkIn {
+			inv.BillTo.Name = firstOf(strings.TrimSpace(terms.WalkInName), walkInLabel.in(inv.Language))
 		}
 		if err := s.repo.Create(ctx, &inv); err != nil {
 			return err
@@ -681,6 +698,10 @@ func (l extraLabel) in(language string) string {
 	}
 	return l.en
 }
+
+// walkInLabel names who a sale without a customer is billed to when the
+// shop has not named it (OrderTerms.WalkIn).
+var walkInLabel = extraLabel{"Private customer", "Particulier", "Consumidor final"}
 
 // chargeLabels word a shipping or fee line that has no name of its own.
 var chargeLabels = map[oms.LineKind]extraLabel{

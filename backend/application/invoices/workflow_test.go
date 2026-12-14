@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
+	"github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/workflows"
 )
@@ -190,8 +191,54 @@ func TestFromOrderUnder_TheRulesWorkflow(t *testing.T) {
 	d := orderDeps()
 	wf := "wf-trade"
 
-	inv, err := d.service(t).WithWorkflows(shopWorkflows).FromOrderUnder(shopCtx(), "order-1", &wf)
+	inv, err := d.service(t).WithWorkflows(shopWorkflows).FromOrderUnder(shopCtx(), "order-1", appinvoices.OrderTerms{WorkflowID: &wf})
 
 	require.NoError(t, err)
 	assert.Equal(t, "wf-trade", *inv.WorkflowID)
+}
+
+// A sale at the till has no customer and no billing name: a rule's
+// invoice is addressed to the shop's name for such sales, so it can be
+// issued.
+func TestFromOrderUnder_AWalkInSaleIsAddressedToTheShopsName(t *testing.T) {
+	d := orderDeps()
+	d.orders.order.CustomerID = nil
+
+	inv, err := d.service(t).FromOrderUnder(shopCtx(), "order-1", appinvoices.OrderTerms{WalkIn: true, WalkInName: "Kassaverkoop"})
+
+	require.NoError(t, err)
+	assert.Equal(t, invoices.BillTo{Name: "Kassaverkoop"}, inv.BillTo)
+}
+
+func TestFromOrderUnder_AWalkInSaleWithoutAShopNameGetsTheStandardOneInItsLanguage(t *testing.T) {
+	d := orderDeps()
+	d.orders.order.CustomerID = nil
+
+	inv, err := d.service(t).FromOrderUnder(shopCtx(), "order-1", appinvoices.OrderTerms{WalkIn: true})
+
+	require.NoError(t, err)
+	assert.Equal(t, "nl", inv.Language, "the shop's language")
+	assert.Equal(t, "Particulier", inv.BillTo.Name)
+}
+
+func TestFromOrderUnder_AnOrderWithABillingNameKeepsIt(t *testing.T) {
+	d := orderDeps()
+	d.orders.order.CustomerID = nil
+	d.orders.order.Billing = oms.Address{FirstName: "Jan", LastName: "Voorbeeld", City: "Utrecht"}
+
+	inv, err := d.service(t).FromOrderUnder(shopCtx(), "order-1", appinvoices.OrderTerms{WalkIn: true, WalkInName: "Kassaverkoop"})
+
+	require.NoError(t, err)
+	assert.Equal(t, "Jan Voorbeeld", inv.BillTo.Name)
+	assert.Equal(t, "Utrecht", inv.BillTo.City)
+}
+
+func TestFromOrder_ByHandAWalkInSaleIsLeftForTheShopToAddress(t *testing.T) {
+	d := orderDeps()
+	d.orders.order.CustomerID = nil
+
+	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
+
+	require.NoError(t, err)
+	assert.Empty(t, inv.BillTo.Name)
 }

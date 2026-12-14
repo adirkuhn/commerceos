@@ -32,6 +32,7 @@ type orderRuleModel struct {
 	TriggerStatus  string     `gorm:"column:trigger_status"`
 	Action         string     `gorm:"column:action"`
 	SendEmail      bool       `gorm:"column:send_email"`
+	Settle         bool       `gorm:"column:settle"`
 	ActiveFrom     *time.Time `gorm:"column:active_from;type:date"`
 	CreatedAt      time.Time  `gorm:"column:created_at;autoCreateTime:false"`
 	UpdatedAt      time.Time  `gorm:"column:updated_at;autoUpdateTime:false"`
@@ -115,7 +116,7 @@ func (r *OrderRuleRepo) UpdateRule(ctx context.Context, rule *workflows.OrderRul
 	res := tx.Model(&orderRuleModel{}).Where("id = ?", rule.ID).Updates(map[string]any{
 		"name": m.Name, "enabled": m.Enabled, "sources": m.Sources, "payment_methods": m.PaymentMethods,
 		"trigger_status": m.TriggerStatus, "action": m.Action, "send_email": m.SendEmail,
-		"active_from": m.ActiveFrom, "updated_at": m.UpdatedAt,
+		"settle": m.Settle, "active_from": m.ActiveFrom, "updated_at": m.UpdatedAt,
 	})
 	if res.Error != nil {
 		return orderRuleWriteErr("UpdateRule", res.Error)
@@ -187,7 +188,7 @@ func fromOrderRule(r workflows.OrderRule) orderRuleModel {
 	}
 	return orderRuleModel{ID: r.ID, TenantID: r.TenantID, WorkflowID: r.WorkflowID, Name: r.Name, Enabled: r.Enabled,
 		Sources: sources, PaymentMethods: methods, TriggerStatus: string(r.TriggerStatus), Action: string(r.Action),
-		SendEmail: r.SendEmail, ActiveFrom: r.ActiveFrom, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+		SendEmail: r.SendEmail, Settle: r.Settle, ActiveFrom: r.ActiveFrom, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
 func toOrderRule(m orderRuleModel) workflows.OrderRule {
@@ -206,6 +207,6 @@ func toOrderRule(m orderRuleModel) workflows.OrderRule {
 	}
 	return workflows.OrderRule{ID: m.ID, TenantID: m.TenantID, WorkflowID: m.WorkflowID, Name: m.Name, Enabled: m.Enabled,
 		Sources: sources, PaymentMethods: methods, TriggerStatus: oms.SalesOrderStatus(m.TriggerStatus),
-		Action: workflows.RuleAction(m.Action), SendEmail: m.SendEmail, ActiveFrom: from,
+		Action: workflows.RuleAction(m.Action), SendEmail: m.SendEmail, Settle: m.Settle, ActiveFrom: from,
 		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt}
 }

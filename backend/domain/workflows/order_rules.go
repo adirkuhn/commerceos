@@ -12,15 +12,16 @@ import (
 )
 
 var (
-	ErrRuleNotFound        = errs.New("ORDER_RULE_NOT_FOUND", "order rule not found")
-	ErrRuleNameRequired    = errs.New("ORDER_RULE_NAME_REQUIRED", "a rule needs a name")
-	ErrRuleNameTooLong     = errs.New("ORDER_RULE_NAME_TOO_LONG", "a rule's name can be at most 80 characters")
-	ErrRuleNameTaken       = errs.New("ORDER_RULE_NAME_TAKEN", "another rule already has this name")
-	ErrRuleUnknownSource   = errs.New("ORDER_RULE_UNKNOWN_CHANNEL", "a rule names a channel that does not exist")
-	ErrRuleInvalidStatus   = errs.New("ORDER_RULE_INVALID_STATUS", "a rule starts when an order is processing, on hold, shipped or completed")
-	ErrRuleInvalidAction   = errs.New("ORDER_RULE_INVALID_ACTION", "a rule makes a draft or issues the invoice")
-	ErrRuleEmailNeedsIssue = errs.New("ORDER_RULE_EMAIL_NEEDS_ISSUE", "only an issued invoice can be emailed")
-	ErrRuleBadPayment      = errs.New("ORDER_RULE_INVALID_PAYMENT_METHOD", "a payment method is one line of at most 100 characters")
+	ErrRuleNotFound         = errs.New("ORDER_RULE_NOT_FOUND", "order rule not found")
+	ErrRuleNameRequired     = errs.New("ORDER_RULE_NAME_REQUIRED", "a rule needs a name")
+	ErrRuleNameTooLong      = errs.New("ORDER_RULE_NAME_TOO_LONG", "a rule's name can be at most 80 characters")
+	ErrRuleNameTaken        = errs.New("ORDER_RULE_NAME_TAKEN", "another rule already has this name")
+	ErrRuleUnknownSource    = errs.New("ORDER_RULE_UNKNOWN_CHANNEL", "a rule names a channel that does not exist")
+	ErrRuleInvalidStatus    = errs.New("ORDER_RULE_INVALID_STATUS", "a rule starts when an order is processing, on hold, shipped or completed")
+	ErrRuleInvalidAction    = errs.New("ORDER_RULE_INVALID_ACTION", "a rule makes a draft or issues the invoice")
+	ErrRuleEmailNeedsIssue  = errs.New("ORDER_RULE_EMAIL_NEEDS_ISSUE", "only an issued invoice can be emailed")
+	ErrRuleBadPayment       = errs.New("ORDER_RULE_INVALID_PAYMENT_METHOD", "a payment method is one line of at most 100 characters")
+	ErrRuleSettleNeedsIssue = errs.New("ORDER_RULE_SETTLE_NEEDS_ISSUE", "only an issued invoice can be paid")
 )
 
 const maxRuleName = 80
@@ -51,7 +52,8 @@ var RuleSources = []oms.SalesOrderSource{
 // OrderRule turns orders into invoices under its workflow: an order from
 // one of Sources, paid one of PaymentMethods (either empty is any), that
 // reaches TriggerStatus gets an invoice -- a draft, or issued and, when
-// SendEmail, emailed to the customer.
+// Settle, paid when the order was, and when SendEmail, emailed to the
+// customer.
 type OrderRule struct {
 	ID             string
 	TenantID       string
@@ -63,6 +65,10 @@ type OrderRule struct {
 	TriggerStatus  oms.SalesOrderStatus
 	Action         RuleAction
 	SendEmail      bool
+	// Settle records the payment of a paid order on the invoice, booked
+	// on the financial account of its payment method (RuleSettings), as
+	// at a till the sale is paid when it is made.
+	Settle bool
 	// ActiveFrom is the day the rule was last turned on; orders made
 	// before it are left alone, so turning a rule on never invoices the
 	// past.
@@ -80,6 +86,7 @@ type RuleInput struct {
 	TriggerStatus  string
 	Action         string
 	SendEmail      bool
+	Settle         bool
 }
 
 // NewOrderRule makes a rule for a workflow.
@@ -114,7 +121,7 @@ func (r *OrderRule) Revise(in RuleInput, now time.Time) error {
 	methods := []string{}
 	for _, m := range in.PaymentMethods {
 		m = strings.TrimSpace(m)
-		if m == "" || utf8.RuneCountInString(m) > 100 || strings.ContainsAny(m, "\r\n") {
+		if !validPaymentMethod(m) {
 			return ErrRuleBadPayment
 		}
 		if !slices.Contains(methods, m) {
@@ -132,12 +139,15 @@ func (r *OrderRule) Revise(in RuleInput, now time.Time) error {
 	if in.SendEmail && action != RuleIssue {
 		return ErrRuleEmailNeedsIssue
 	}
+	if in.Settle && action != RuleIssue {
+		return ErrRuleSettleNeedsIssue
+	}
 	if in.Enabled && (!r.Enabled || r.ActiveFrom == nil) {
 		day := dayOf(now)
 		r.ActiveFrom = &day
 	}
 	r.Name, r.Enabled, r.Sources, r.PaymentMethods = name, in.Enabled, sources, methods
-	r.TriggerStatus, r.Action, r.SendEmail, r.UpdatedAt = status, action, in.SendEmail, now
+	r.TriggerStatus, r.Action, r.SendEmail, r.Settle, r.UpdatedAt = status, action, in.SendEmail, in.Settle, now
 	return nil
 }
 
@@ -198,4 +208,10 @@ type RuleRepository interface {
 type PaymentMethod struct {
 	Code  string
 	Title string
+}
+
+// validPaymentMethod is a payment method as orders store it: one line of
+// at most 100 characters.
+func validPaymentMethod(m string) bool {
+	return m != "" && utf8.RuneCountInString(m) <= 100 && !strings.ContainsAny(m, "\r\n")
 }
