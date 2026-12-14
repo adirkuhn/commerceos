@@ -223,6 +223,22 @@ export function replaceKey(token: string, id: string, key: string): Promise<Bank
   return codedRequest<BankConnection>('PUT', `${connection(id)}/key`, token, { key })
 }
 
+/**
+ * Makes a key pair for signing Revolut requests. Without an id it starts a
+ * connection that waits for the API key made with its public key; with one
+ * it replaces that connection's signing key.
+ */
+export function generateSigningKey(token: string, id?: string): Promise<BankConnection> {
+  return id
+    ? codedRequest<BankConnection>('PUT', `${connection(id)}/signing-key`, token)
+    : codedRequest<BankConnection>('POST', `${api()}/bank-connections/signing-keys`, token)
+}
+
+/** Sends a Revolut connection's requests unsigned again. */
+export function removeSigningKey(token: string, id: string): Promise<BankConnection> {
+  return codedRequest<BankConnection>('DELETE', `${connection(id)}/signing-key`, token)
+}
+
 export function syncConnection(token: string, id: string): Promise<{ added: number; skipped: number }> {
   return codedRequest('POST', `${connection(id)}/sync`, token)
 }

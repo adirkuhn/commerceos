@@ -1048,5 +1048,12 @@
   "HANDOVER_ORDER_CANCELLED": "This order was cancelled or refunded. Don't hand it over.",
   "HANDOVER_NOT_FOUND": "Handover not found.",
   "HANDOVER_AMBIGUOUS_CODE": "More than one package matches this order number. Scan the label instead.",
-  "INCOMING_NO_LINE_CHOICE": "There is no new reading of the lines to choose: the lines were changed or the choice was made already."
+  "INCOMING_NO_LINE_CHOICE": "There is no new reading of the lines to choose: the lines were changed or the choice was made already.",
+  "BANK_CONNECTION_KEY_REJECTED": "Revolut does not accept this API key: it is wrong, revoked or past its expiry date. Make a new one and paste it here.",
+  "BANK_CONNECTION_PERMISSION": "The API key lacks a permission. In Revolut's API Console, give it Accounts: Read and Transactions: Read.",
+  "BANK_CONNECTION_SIGNATURE": "This key needs signed requests: add the signing key here and upload its public key to the key in Revolut's API Console.",
+  "BANK_CONNECTION_IP_NOT_ALLOWED": "The key only allows certain IP addresses. Add the server's address to the key in Revolut, or remove the limit.",
+  "BANK_CONNECTION_CLOCK": "Revolut refused the time of the request: the server's clock is off. Ask whoever runs the server to set it right.",
+  "BANK_CONNECTION_KEY_UNREADABLE": "The stored key can no longer be opened. Paste the API key again.",
+  "BANK_CONNECTION_SIGNING_KEY_REQUIRED": "Make a signing key first."
 }

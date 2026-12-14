@@ -1048,5 +1048,12 @@
   "HANDOVER_ORDER_CANCELLED": "Deze bestelling is geannuleerd of terugbetaald. Niet overdragen.",
   "HANDOVER_NOT_FOUND": "Overdracht niet gevonden.",
   "HANDOVER_AMBIGUOUS_CODE": "Meer dan één pakket past bij dit bestelnummer. Scan het label.",
-  "INCOMING_NO_LINE_CHOICE": "Er is geen nieuwe lezing van de regels om uit te kiezen: de regels zijn gewijzigd of er is al gekozen."
+  "INCOMING_NO_LINE_CHOICE": "Er is geen nieuwe lezing van de regels om uit te kiezen: de regels zijn gewijzigd of er is al gekozen.",
+  "BANK_CONNECTION_KEY_REJECTED": "Revolut accepteert deze API-sleutel niet: hij is onjuist, ingetrokken of verlopen. Maak een nieuwe en plak die hier.",
+  "BANK_CONNECTION_PERMISSION": "De API-sleutel mist een recht. Geef hem in de API Console van Revolut Accounts: Read en Transactions: Read.",
+  "BANK_CONNECTION_SIGNATURE": "Deze sleutel vraagt om ondertekende verzoeken: voeg hier de ondertekeningssleutel toe en upload de publieke sleutel bij de sleutel in de API Console van Revolut.",
+  "BANK_CONNECTION_IP_NOT_ALLOWED": "De sleutel staat alleen bepaalde IP-adressen toe. Voeg het adres van de server toe aan de sleutel in Revolut, of haal de beperking weg.",
+  "BANK_CONNECTION_CLOCK": "Revolut weigerde het tijdstip van het verzoek: de klok van de server loopt verkeerd. Vraag wie de server beheert om die gelijk te zetten.",
+  "BANK_CONNECTION_KEY_UNREADABLE": "De bewaarde sleutel kan niet meer worden geopend. Plak de API-sleutel opnieuw.",
+  "BANK_CONNECTION_SIGNING_KEY_REQUIRED": "Maak eerst een ondertekeningssleutel."
 }

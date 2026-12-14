@@ -184,3 +184,36 @@ func TestBankConnectionRepo_SettingsPerShop(t *testing.T) {
 		return nil
 	}))
 }
+
+func TestBankConnectionRepo_SigningKey(t *testing.T) {
+	gdb := newIntegrationDB(t)
+	repo := repositories.NewBankConnectionRepo()
+	tid, ctx := newTestTenant()
+	now := time.Now().UTC().Truncate(time.Second)
+
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		c, err := banking.NewSigningKeyConnection(tid, "sealed-signing", now)
+		require.NoError(t, err)
+		require.NoError(t, repo.CreateConnection(ctx, c), "a Revolut connection may wait for its API key")
+		got, err := repo.GetConnection(ctx, c.ID)
+		require.NoError(t, err)
+		assert.Equal(t, "sealed-signing", got.SigningKeyEncrypted)
+		assert.Empty(t, got.KeyEncrypted)
+		assert.Equal(t, banking.ConnectionPending, got.Status(now))
+
+		require.NoError(t, got.ReplaceKey("sealed-key", now))
+		require.NoError(t, got.SetSigningKey("sealed-signing-2", now))
+		require.NoError(t, repo.SaveConnection(ctx, got))
+		got, err = repo.GetConnection(ctx, c.ID)
+		require.NoError(t, err)
+		assert.Equal(t, "sealed-key", got.KeyEncrypted)
+		assert.Equal(t, "sealed-signing-2", got.SigningKeyEncrypted)
+
+		require.NoError(t, got.RemoveSigningKey(now))
+		require.NoError(t, repo.SaveConnection(ctx, got))
+		got, err = repo.GetConnection(ctx, c.ID)
+		require.NoError(t, err)
+		assert.Empty(t, got.SigningKeyEncrypted)
+		return nil
+	}))
+}

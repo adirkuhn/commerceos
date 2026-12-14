@@ -179,3 +179,68 @@ func TestFromFeed_SkipsZeroAmounts(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, ts)
 }
+
+func keyConnection(t *testing.T) *banking.Connection {
+	t.Helper()
+	c, err := banking.NewKeyConnection("t1", "sealed", now)
+	require.NoError(t, err)
+	c.Accounts = []banking.LinkedAccount{{AccountID: "acc-1", ExternalID: "ext-1"}}
+	return c
+}
+
+func TestFailed_ARejectedKeyIsTriedAgain(t *testing.T) {
+	for _, code := range []string{
+		banking.ErrConnectionKeyRejected.Code(), banking.ErrConnectionPermission.Code(), banking.ErrConnectionSignature.Code(),
+		banking.ErrConnectionIPNotAllowed.Code(), banking.ErrConnectionClock.Code(),
+		// Kept by connections that failed before the reasons were told apart.
+		banking.ErrConnectionExpired.Code(),
+	} {
+		c := keyConnection(t)
+		c.Failed(now, code, false)
+
+		assert.Equal(t, banking.ConnectionFailing, c.Status(now), code)
+		assert.Equal(t, code, c.LastErrorCode)
+		assert.False(t, c.Due(now.Add(30*time.Minute)), code)
+		assert.True(t, c.Due(now.Add(time.Hour)), "%s: a key has no end; it is read again", code)
+	}
+}
+
+func TestNewSigningKeyConnection_WaitsForTheAPIKey(t *testing.T) {
+	c, err := banking.NewSigningKeyConnection("t1", "sealed-signing", now)
+	require.NoError(t, err)
+
+	assert.Equal(t, banking.FeedRevolut, c.Provider)
+	assert.Equal(t, "sealed-signing", c.SigningKeyEncrypted)
+	assert.Empty(t, c.KeyEncrypted)
+	assert.Equal(t, banking.ConnectionPending, c.Status(now))
+	assert.False(t, c.Due(now))
+	assert.True(t, c.Abandoned(now.AddDate(0, 0, 30), 30*24*time.Hour), "cleared away when no key ever comes")
+
+	require.NoError(t, c.ReplaceKey("sealed-key", now))
+	assert.Equal(t, "sealed-signing", c.SigningKeyEncrypted, "the signing key stays")
+	assert.Equal(t, banking.ConnectionNoAccounts, c.Status(now))
+
+	_, err = banking.NewSigningKeyConnection("t1", "", now)
+	assert.ErrorIs(t, err, banking.ErrConnectionSigningKeyRequired)
+}
+
+func TestSigningKey_SetAndRemove(t *testing.T) {
+	c := keyConnection(t)
+	c.Failed(now, banking.ErrConnectionSignature.Code(), false)
+
+	require.NoError(t, c.SetSigningKey("sealed-signing", now.Add(time.Minute)))
+	assert.Equal(t, "sealed-signing", c.SigningKeyEncrypted)
+	assert.Nil(t, c.NextAttemptAt, "read again at the next run")
+	assert.Equal(t, now.Add(time.Minute), c.UpdatedAt)
+	assert.ErrorIs(t, c.SetSigningKey("", now), banking.ErrConnectionSigningKeyRequired)
+
+	require.NoError(t, c.RemoveSigningKey(now))
+	assert.Empty(t, c.SigningKeyEncrypted)
+
+	pending, _ := banking.NewSigningKeyConnection("t1", "sealed-signing", now)
+	assert.ErrorIs(t, pending.RemoveSigningKey(now), banking.ErrConnectionKeyRequired, "a connection without an API key keeps its signing key")
+
+	eb := authorised(t)
+	assert.ErrorIs(t, eb.SetSigningKey("s", now), banking.ErrConnectionWrongKind)
+	assert.ErrorIs(t, eb.RemoveSigningKey(now), banking.ErrConnectionWrongKind)
+}

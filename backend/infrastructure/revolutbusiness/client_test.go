@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -21,7 +22,7 @@ func fake(t *testing.T, routes map[string]http.HandlerFunc) *Client {
 			_, _ = w.Write([]byte(`{"code":9002,"message":"Unauthorized"}`))
 			return
 		}
-		h, ok := routes[r.Method+" "+r.URL.Path]
+		h, ok := routes[r.Method+" "+strings.TrimPrefix(r.URL.Path, apiPath)]
 		if !ok {
 			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
 			http.NotFound(w, r)
@@ -31,8 +32,12 @@ func fake(t *testing.T, routes map[string]http.HandlerFunc) *Client {
 		h(w, r)
 	}))
 	t.Cleanup(srv.Close)
-	return &Client{BaseURL: srv.URL, Key: key, HTTP: srv.Client()}
+	return &Client{BaseURL: srv.URL + apiPath, Key: key, HTTP: srv.Client()}
 }
+
+// apiPath is where the Business API lives on its host; requests are signed
+// from it on.
+const apiPath = "/api/1.0"
 
 func TestAccountsWithTheirIBAN(t *testing.T) {
 	c := fake(t, map[string]http.HandlerFunc{
@@ -167,18 +172,21 @@ func TestLinkSpeaksTheFeedErrors(t *testing.T) {
 	l := Link{BaseURL: c.BaseURL, HTTP: c.HTTP}
 	var _ bankfeed.KeyLink = l
 
-	accounts, err := l.Accounts(ctx, key)
+	accounts, err := l.Accounts(ctx, bankfeed.KeyAccess{Key: key})
 	if err != nil || len(accounts) != 1 || accounts[0].ExternalID != "acc" || accounts[0].Name != "Main" || accounts[0].IBAN != "" {
 		t.Errorf("Accounts() = %+v, %v", accounts, err)
 	}
-	if _, err := l.Accounts(ctx, "revoked"); !errors.Is(err, bankfeed.ErrExpired) {
-		t.Errorf("revoked key = %v, want ErrExpired", err)
+	if _, err := l.Accounts(ctx, bankfeed.KeyAccess{Key: "revoked"}); !errors.Is(err, bankfeed.ErrKeyRejected) || errors.Is(err, bankfeed.ErrExpired) {
+		t.Errorf("revoked key = %v, want ErrKeyRejected and not ErrExpired", err)
 	}
-	if _, err := l.Feed(key).Transactions(ctx, "acc", time.Now()); !errors.Is(err, bankfeed.ErrRateLimited) {
+	if _, err := l.Feed(bankfeed.KeyAccess{Key: key}).Transactions(ctx, "acc", time.Now()); !errors.Is(err, bankfeed.ErrRateLimited) {
 		t.Errorf("rate limited = %v", err)
 	}
-	if _, err := l.Accounts(ctx, " "); !errors.Is(err, bankfeed.ErrNotConfigured) {
+	if _, err := l.Accounts(ctx, bankfeed.KeyAccess{Key: " "}); !errors.Is(err, bankfeed.ErrNotConfigured) {
 		t.Errorf("no key = %v, want ErrNotConfigured", err)
+	}
+	if _, err := l.Accounts(ctx, bankfeed.KeyAccess{Key: key, SigningKey: "not a key"}); !errors.Is(err, bankfeed.ErrNotConfigured) {
+		t.Errorf("unreadable signing key = %v, want ErrNotConfigured", err)
 	}
 }
 

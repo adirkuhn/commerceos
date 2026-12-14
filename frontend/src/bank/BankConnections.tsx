@@ -6,9 +6,10 @@ import { apiErrorText } from '../api/apiErrorText'
 import { useConfirm } from '../components/common/useConfirm'
 import { useDateFormat } from '../format/DateFormatProvider'
 import {
-  chooseConnectionAccounts, connectKey, deleteConnection, listAccounts, listConnectableBanks, listConnections, replaceKey, startConsent,
-  syncConnection, unlinkConnectionAccount,
+  chooseConnectionAccounts, connectKey, deleteConnection, generateSigningKey, listAccounts, listConnectableBanks, listConnections, removeSigningKey,
+  replaceKey, startConsent, syncConnection, unlinkConnectionAccount,
 } from './api'
+import { RevolutSigningKey } from './RevolutSigningKey'
 import type { BankAccount, BankConnection, BankConnectionOffer, ConnectableBank, ConnectionAvailability, BankConnectionStatus } from './types'
 import { errorCodeText, input, label, primary, secondary } from './ui'
 
@@ -29,7 +30,8 @@ const STATUS_TONE: Record<BankConnectionStatus, string> = {
 }
 
 // Live bank connections (/bank/connections): a consent given at the bank
-// (Enable Banking, PSD2) or a Revolut Business read-only key. Transactions
+// (Enable Banking, PSD2) or a Revolut Business API key, with a signing key
+// made here when Revolut wants the requests signed. Transactions
 // come in once a day and are matched like an imported statement. An owner
 // or admin switches this on in Settings > Bank connections; while it is
 // off only that is said, with the way there.
@@ -81,6 +83,25 @@ export function BankConnections({ token, onBack, notice }: { token: string; onBa
     void act(c.id, async () => { window.location.assign(await startConsent(token, c.country, c.bank_name, c.id)) })
   }
 
+  // A Revolut key made with a signing key: the key pair is made here
+  // first, its public key goes into Revolut, then the API key comes back.
+  const startSigned = () => act('new', async () => { await generateSigningKey(token) })
+
+  async function newSigningKey(c: BankConnection) {
+    if (c.signing_public_key && !(await confirm({ title: t('connections.signing.confirmReplace'), message: t('connections.signing.confirmReplaceText'),
+      confirmLabel: t('connections.signing.replace') }))) return
+    await act(c.id, async () => { await generateSigningKey(token, c.id) })
+  }
+
+  async function dropSigningKey(c: BankConnection) {
+    if (!(await confirm({ title: t('connections.signing.confirmRemove'), message: t('connections.signing.confirmRemoveText'),
+      confirmLabel: t('connections.signing.remove'), destructive: true }))) return
+    await act(c.id, async () => { await removeSigningKey(token, c.id) })
+  }
+
+  const statusText = (c: BankConnection) =>
+    c.provider === 'revolut' && c.status === 'pending' ? t('connections.status.pending_key') : t(`connections.status.${c.status}`)
+
   async function remove(c: BankConnection) {
     if (!(await confirm({ title: t('connections.confirmDelete', { bank: c.bank_name }), message: t('connections.confirmDeleteText'),
       confirmLabel: t('connections.disconnect'), destructive: true }))) return
@@ -128,7 +149,11 @@ export function BankConnections({ token, onBack, notice }: { token: string; onBa
             <section className="rounded-lg border border-line bg-raised p-4">
               <h2 className="flex items-center gap-1.5 text-xs font-semibold text-ink"><KeyRound size={13} /> {t('connections.revolutTitle')}</h2>
               <p className="mt-1 text-xs text-ink-4">{t('connections.revolutText')}</p>
-              <button type="button" onClick={() => setKeyFor('new')} className={`${secondary} mt-3`}>{t('connections.pasteKey')}</button>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" onClick={() => setKeyFor('new')} className={secondary}>{t('connections.pasteKey')}</button>
+                <button type="button" disabled={busy === 'new'} onClick={() => { void startSigned() }} className={secondary}>{t('connections.makeSigningKey')}</button>
+              </div>
+              <p className="mt-2 text-2xs text-ink-4">{t('connections.signingHint')}</p>
             </section>
           )}
         </div>
@@ -151,7 +176,7 @@ export function BankConnections({ token, onBack, notice }: { token: string; onBa
               <div className="flex flex-wrap items-center gap-2">
                 <Landmark size={14} className="text-ink-4" />
                 <span className="font-medium text-ink">{c.bank_name}</span>
-                <span className={`rounded-full px-2 py-0.5 text-2xs font-medium ${STATUS_TONE[c.status]}`}>{t(`connections.status.${c.status}`)}</span>
+                <span className={`rounded-full px-2 py-0.5 text-2xs font-medium ${STATUS_TONE[c.status]}`}>{statusText(c)}</span>
                 <div className="ml-auto flex flex-wrap gap-2">
                   {availability?.enabled && (c.status === 'linked' || c.status === 'failing') && (
                     <button type="button" disabled={busy === c.id} onClick={() => { void sync(c) }} className={secondary}>
@@ -177,6 +202,10 @@ export function BankConnections({ token, onBack, notice }: { token: string; onBa
                   {errorCodeText(c.last_error_code)}
                   {c.next_attempt_at && <> {t('connections.nextTry', { when: formatDateTime(c.next_attempt_at) })}</>}
                 </p>
+              )}
+              {c.provider === 'revolut' && availability?.enabled && (
+                <RevolutSigningKey connection={c} busy={busy === c.id} onPasteKey={() => setKeyFor(c.id)}
+                  onReplace={() => { void newSigningKey(c) }} onRemove={() => { void dropSigningKey(c) }} />
               )}
               {c.offers.length > 0 && (
                 <ChooseAccounts offers={c.offers} busy={busy === c.id}

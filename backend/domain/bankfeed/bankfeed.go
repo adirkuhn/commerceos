@@ -23,9 +23,23 @@ var (
 	ErrOff = errors.New("bank links are switched off")
 	// ErrNotConfigured reports a provider without its credentials.
 	ErrNotConfigured = errors.New("the bank link provider is not set up")
-	// ErrExpired reports access the bank or provider no longer honours:
-	// the user has to authorise again or replace the key.
+	// ErrExpired reports a consent the bank or provider no longer
+	// honours: the user has to authorise again.
 	ErrExpired = errors.New("the bank link has expired")
+	// ErrKeyRejected reports an API key the bank does not accept: wrong,
+	// revoked or past its expiry date. It has to be replaced.
+	ErrKeyRejected = errors.New("the bank does not accept the API key")
+	// ErrPermission reports a key the bank accepts that lacks a permission
+	// the link needs.
+	ErrPermission = errors.New("the API key lacks a permission")
+	// ErrSignature reports requests the bank wants signed, or whose
+	// signature it could not verify with the public key it has.
+	ErrSignature = errors.New("the bank refused the request signature")
+	// ErrIPNotAllowed reports a key limited to IP addresses this server
+	// does not call from.
+	ErrIPNotAllowed = errors.New("the API key does not allow this server's IP address")
+	// ErrClock reports a request time the bank finds too far from its own.
+	ErrClock = errors.New("the bank refused the request time")
 	// ErrRateLimited reports the bank's or provider's limit on fetches;
 	// try again hours later.
 	ErrRateLimited = errors.New("the bank allows no more fetches for now")
@@ -112,11 +126,20 @@ type ConsentLink interface {
 	Close(ctx context.Context, sessionID string) error
 }
 
+// KeyAccess is what a key link reads with.
+type KeyAccess struct {
+	// Key is the API key the account holder made.
+	Key string
+	// SigningKey is the PEM private key (PKCS#8, Ed25519) every request is
+	// signed with; empty sends requests unsigned.
+	SigningKey string
+}
+
 // KeyLink is a provider read with the account holder's own API key.
 type KeyLink interface {
-	Accounts(ctx context.Context, key string) ([]Account, error)
+	Accounts(ctx context.Context, access KeyAccess) ([]Account, error)
 	// Feed reads with the key.
-	Feed(key string) Feed
+	Feed(access KeyAccess) Feed
 }
 
 // ParseAmount reads a provider's decimal amount ("250.00", "-25.5",

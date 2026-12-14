@@ -16,6 +16,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/bank"
 	"github.com/adirkuhn/commerceos/domain/bankfeed"
 	"github.com/adirkuhn/commerceos/domain/banking"
+	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/events"
 	notificationsDomain "github.com/adirkuhn/commerceos/domain/notifications"
 	"github.com/adirkuhn/commerceos/internal/crypto"
@@ -205,8 +206,22 @@ func (s *Service) keyLink(ctx context.Context) (bankfeed.KeyLink, error) {
 	return s.feeds.Keys, nil
 }
 
-// feedErr turns a provider's error into the API's coded one; the cause is
-// logged, never shown (it may hold what the bank said).
+// feedErrors are the provider's refusals the shop is told the reason for.
+var feedErrors = []struct {
+	from error
+	to   *errs.Coded
+}{
+	{bankfeed.ErrExpired, banking.ErrConnectionExpired},
+	{bankfeed.ErrKeyRejected, banking.ErrConnectionKeyRejected},
+	{bankfeed.ErrPermission, banking.ErrConnectionPermission},
+	{bankfeed.ErrSignature, banking.ErrConnectionSignature},
+	{bankfeed.ErrIPNotAllowed, banking.ErrConnectionIPNotAllowed},
+	{bankfeed.ErrClock, banking.ErrConnectionClock},
+	{bankfeed.ErrRateLimited, banking.ErrConnectionRateLimited},
+}
+
+// feedErr turns a provider's error into the API's coded one. The cause is
+// logged, never shown: it may hold what the bank said.
 func feedErr(err error) error {
 	switch {
 	case err == nil:
@@ -217,14 +232,15 @@ func feedErr(err error) error {
 		return banking.ErrConnectionsOff
 	case errors.Is(err, bankfeed.ErrNotConfigured):
 		return banking.ErrConnectionNotSetUp
-	case errors.Is(err, bankfeed.ErrExpired):
-		return banking.ErrConnectionExpired
-	case errors.Is(err, bankfeed.ErrRateLimited):
-		return banking.ErrConnectionRateLimited
 	case errors.Is(err, banking.ErrCurrencyMismatch):
 		return err
 	}
 	log.Printf("bank connection: %v", err)
+	for _, e := range feedErrors {
+		if errors.Is(err, e.from) {
+			return e.to
+		}
+	}
 	return banking.ErrConnectionFailed
 }
 
@@ -363,7 +379,8 @@ func (s *Service) CompleteConsent(ctx context.Context, state, code string) (*ban
 	return c, nil
 }
 
-// ConnectKey links Revolut Business with a read-only API key.
+// ConnectKey links Revolut Business with an API key that needs no signed
+// requests; one that does starts with GenerateSigningKey.
 func (s *Service) ConnectKey(ctx context.Context, key string) (*banking.Connection, error) {
 	kl, err := s.keys(ctx)
 	if err != nil {
@@ -373,7 +390,7 @@ func (s *Service) ConnectKey(ctx context.Context, key string) (*banking.Connecti
 	if key == "" {
 		return nil, banking.ErrConnectionKeyRequired
 	}
-	accounts, err := kl.Accounts(ctx, key)
+	accounts, err := kl.Accounts(ctx, bankfeed.KeyAccess{Key: key})
 	if err != nil {
 		return nil, feedErr(err)
 	}
@@ -402,7 +419,9 @@ func (s *Service) ConnectKey(ctx context.Context, key string) (*banking.Connecti
 	return c, err
 }
 
-// ReplaceKey puts a new key on a Revolut connection, for one that expired.
+// ReplaceKey puts a new key on a Revolut connection: one Revolut refuses,
+// or the first on a connection made with its signing key. Revolut is asked
+// for the accounts with it, signed with the connection's signing key.
 func (s *Service) ReplaceKey(ctx context.Context, id, key string) (*banking.Connection, error) {
 	kl, err := s.keys(ctx)
 	if err != nil {
@@ -412,7 +431,21 @@ func (s *Service) ReplaceKey(ctx context.Context, id, key string) (*banking.Conn
 	if key == "" {
 		return nil, banking.ErrConnectionKeyRequired
 	}
-	accounts, err := kl.Accounts(ctx, key)
+	var c *banking.Connection
+	if err := s.run(ctx, "replaceKey", func(ctx context.Context) error {
+		c, err = s.conns.GetConnection(ctx, id)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	if c.Provider != banking.FeedRevolut {
+		return nil, banking.ErrConnectionWrongKind
+	}
+	signing, err := s.signingKey(*c)
+	if err != nil {
+		return nil, err
+	}
+	accounts, err := kl.Accounts(ctx, bankfeed.KeyAccess{Key: key, SigningKey: signing})
 	if err != nil {
 		return nil, feedErr(err)
 	}
@@ -420,7 +453,6 @@ func (s *Service) ReplaceKey(ctx context.Context, id, key string) (*banking.Conn
 	if err != nil {
 		return nil, fmt.Errorf("replaceKey: seal: %w", err)
 	}
-	var c *banking.Connection
 	err = s.run(ctx, "replaceKey", func(ctx context.Context) error {
 		if c, err = s.conns.GetConnection(ctx, id); err != nil {
 			return err
@@ -434,6 +466,111 @@ func (s *Service) ReplaceKey(ctx context.Context, id, key string) (*banking.Conn
 		return s.offer(ctx, c, accounts)
 	})
 	return c, err
+}
+
+// GenerateSigningKey makes a key pair for signing a Revolut connection's
+// requests and keeps the private key sealed; its public key
+// (SigningPublicKey) goes into Revolut's API Console with the API key.
+// Without connectionID it starts a connection that waits for that API key
+// (ReplaceKey); with one, that connection signs with the new key from now
+// on.
+func (s *Service) GenerateSigningKey(ctx context.Context, connectionID string) (*banking.Connection, error) {
+	if _, err := s.keys(ctx); err != nil {
+		return nil, err
+	}
+	priv, err := crypto.NewSigningKey()
+	if err != nil {
+		return nil, fmt.Errorf("generateSigningKey: %w", err)
+	}
+	sealed, err := crypto.Encrypt(s.feeds.Secret, priv)
+	if err != nil {
+		return nil, fmt.Errorf("generateSigningKey: seal: %w", err)
+	}
+	now := s.now().UTC()
+	var c *banking.Connection
+	err = s.run(ctx, "generateSigningKey", func(ctx context.Context) error {
+		if connectionID == "" {
+			made, err := banking.NewSigningKeyConnection(tenant.IDFromContext(ctx), sealed, now)
+			if err != nil {
+				return err
+			}
+			if u := tenant.UserIDFromContext(ctx); u != "" {
+				made.CreatedBy = &u
+			}
+			if err := s.conns.CreateConnection(ctx, made); err != nil {
+				return err
+			}
+			c = made
+			if err := eventrecord.Record(ctx, s.outbox, events.BankConnectionCreated, c.ID, eventrecord.Data{"provider": string(c.Provider)}); err != nil {
+				return err
+			}
+		} else {
+			found, err := s.conns.GetConnection(ctx, connectionID)
+			if err != nil {
+				return err
+			}
+			if err := found.SetSigningKey(sealed, now); err != nil {
+				return err
+			}
+			if err := s.conns.SaveConnection(ctx, found); err != nil {
+				return err
+			}
+			c = found
+		}
+		return eventrecord.Record(ctx, s.outbox, events.BankConnectionSigningKeyChanged, c.ID, eventrecord.Data{"change": "set"})
+	})
+	return c, err
+}
+
+// RemoveSigningKey sends a Revolut connection's requests unsigned again.
+func (s *Service) RemoveSigningKey(ctx context.Context, id string) (*banking.Connection, error) {
+	if _, err := s.keys(ctx); err != nil {
+		return nil, err
+	}
+	var c *banking.Connection
+	err := s.run(ctx, "removeSigningKey", func(ctx context.Context) error {
+		var err error
+		if c, err = s.conns.GetConnection(ctx, id); err != nil {
+			return err
+		}
+		if err := c.RemoveSigningKey(s.now().UTC()); err != nil {
+			return err
+		}
+		if err := s.conns.SaveConnection(ctx, c); err != nil {
+			return err
+		}
+		return eventrecord.Record(ctx, s.outbox, events.BankConnectionSigningKeyChanged, c.ID, eventrecord.Data{"change": "removed"})
+	})
+	return c, err
+}
+
+// SigningPublicKey is the public key (PEM) of a connection's signing key,
+// worked out from the sealed private key; "" without one, or when it no
+// longer opens (logged).
+func (s *Service) SigningPublicKey(c banking.Connection) string {
+	priv, err := s.signingKey(c)
+	if err != nil || priv == "" {
+		return ""
+	}
+	pub, err := crypto.SigningPublicKey(priv)
+	if err != nil {
+		log.Printf("bank connection %s: the signing key cannot be read: %v", c.ID, err)
+		return ""
+	}
+	return pub
+}
+
+// signingKey opens a connection's signing key; "" without one.
+func (s *Service) signingKey(c banking.Connection) (string, error) {
+	if c.SigningKeyEncrypted == "" {
+		return "", nil
+	}
+	priv, err := crypto.Decrypt(s.feeds.Secret, c.SigningKeyEncrypted)
+	if err != nil {
+		log.Printf("bank connection %s: the signing key does not open: %v", c.ID, err)
+		return "", banking.ErrConnectionKeyUnreadable
+	}
+	return priv, nil
 }
 
 // offer keeps the accounts the bank gave access to that the connection
@@ -623,7 +760,8 @@ func (s *Service) UnlinkAccount(ctx context.Context, id, accountID string) error
 	})
 }
 
-// SyncNow reads a connection at once, whatever its schedule.
+// SyncNow reads a connection at once, whatever its schedule. A Revolut
+// key is always tried again, whatever it was refused for last time.
 func (s *Service) SyncNow(ctx context.Context, id string) (*SyncResult, error) {
 	if _, err := s.live(ctx); err != nil {
 		return nil, err
@@ -740,9 +878,14 @@ func (s *Service) feedFor(ctx context.Context, c *banking.Connection) (bankfeed.
 		}
 		key, err := crypto.Decrypt(s.feeds.Secret, c.KeyEncrypted)
 		if err != nil {
-			return nil, banking.ErrConnectionExpired
+			log.Printf("bank connection %s: the API key does not open: %v", c.ID, err)
+			return nil, banking.ErrConnectionKeyUnreadable
 		}
-		return kl.Feed(key), nil
+		signing, err := s.signingKey(*c)
+		if err != nil {
+			return nil, err
+		}
+		return kl.Feed(bankfeed.KeyAccess{Key: key, SigningKey: signing}), nil
 	}
 	l, err := s.consentLink(ctx)
 	if err != nil {

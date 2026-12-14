@@ -338,9 +338,9 @@
     "loadingBanks": "Loading banks…",
     "goToBank": "Go to the bank",
     "revolutTitle": "Revolut Business",
-    "revolutText": "Connect with a read-only API key you make in Revolut Business (Settings → API).",
+    "revolutText": "Connect with an API key you make in Revolut's API Console. Give it Accounts: Read and Transactions: Read.",
     "pasteKey": "Paste an API key",
-    "keyLabel": "Read-only API key",
+    "keyLabel": "API key",
     "keyHint": "The key is stored encrypted and never shown again.",
     "connect": "Connect",
     "cancel": "Cancel",
@@ -372,7 +372,8 @@
       "no_accounts": "No accounts",
       "linked": "Connected",
       "failing": "Not read",
-      "expired": "Access ended"
+      "expired": "Access ended",
+      "pending_key": "Waiting for the API key"
     },
     "openSettings": "Open bank connection settings",
     "ebNotSetUp": "To connect a bank through Enable Banking, set up the application in Settings first.",
@@ -384,6 +385,25 @@
       "none": "Fetch none of them",
       "done_one": "{{count}} account will be fetched.",
       "done_other": "{{count}} accounts will be fetched."
+    },
+    "makeSigningKey": "Make a signing key first",
+    "signingHint": "Does Revolut ask for a signing key when you make the API key? Make one here first.",
+    "signing": {
+      "title": "Signing key",
+      "publicKey": "Public key",
+      "copy": "Copy public key",
+      "copied": "Copied.",
+      "stepsPending": "In Revolut's API Console, make a new API key with Accounts: Read and Transactions: Read. When it asks for a signing key, paste this public key. Then paste the API key Revolut shows here.",
+      "text": "Every request with this connection's API key is signed. This public key belongs with the API key in Revolut's API Console.",
+      "pasteKey": "Paste the API key",
+      "add": "Add a signing key",
+      "addHint": "Only needed when the API key was made with a signing key.",
+      "replace": "Make a new signing key",
+      "confirmReplace": "Make a new signing key?",
+      "confirmReplaceText": "The current key stops working at once: upload the new public key to the API key in Revolut's API Console.",
+      "remove": "Stop signing",
+      "confirmRemove": "Stop signing requests?",
+      "confirmRemoveText": "Requests are sent unsigned again. Revolut refuses them if the API key was made with a signing key."
     }
   },
   "settings": {
@@ -420,7 +440,7 @@
     "check": "Test application",
     "checking": "Testing…",
     "checkOk": "Enable Banking accepted the application.",
-    "revolutText": "Revolut Business is connected with a read-only API key, pasted on the Bank connections page once connections are on.",
+    "revolutText": "Revolut Business is connected with an API key (signed, if Revolut asks for that), pasted on the Bank connections page once connections are on.",
     "openConnections": "Open Bank connections",
     "save": "Save",
     "saved": "Saved."
