@@ -605,9 +605,10 @@ func (s *Service) salesCodes(ctx context.Context) (map[string]vat.Code, error) {
 }
 
 // FromOrder makes a draft from a sales order: its customer and a line per
-// order line, shipping and fees included, each excluding VAT under its own
-// VAT code (else the nearest to the rate it was taxed at). An order is
-// invoiced once.
+// order line, shipping and fees included, each under its own VAT code
+// (else the nearest to the rate it was taxed at) -- including VAT when the
+// order's goods were stored with it (pricesIncludeTax), else excluding
+// it. An order is invoiced once.
 func (s *Service) FromOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error) {
 	return s.FromOrderUnder(ctx, salesOrderID, nil)
 }
@@ -638,12 +639,13 @@ func (s *Service) FromOrderUnder(ctx context.Context, salesOrderID string, workf
 		if order.CustomerID == nil {
 			in.BillTo = billToOfOrder(*order)
 		}
+		in.PricesIncludeTax = pricesIncludeTax(items)
 		var labelled []labelledLine
 		for _, li := range items {
 			if label, ok := chargeLabels[li.Kind]; ok && strings.TrimSpace(li.Name) == "" {
 				labelled = append(labelled, labelledLine{index: len(in.Lines), label: label})
 			}
-			in.Lines = append(in.Lines, orderLine(li, codes))
+			in.Lines = append(in.Lines, orderLine(li, codes, in.PricesIncludeTax))
 		}
 		// It goes out as the order did when the order picked its own sender.
 		inv := invoices.Invoice{TenantID: tenant.IDFromContext(ctx), Status: invoices.Draft, SalesOrderID: &order.ID,
@@ -704,23 +706,56 @@ func orderLineCode(li oms.SalesOrderLineItem, codes map[string]vat.Code, rate in
 	return nearestCode(codes, rate)
 }
 
-func orderLine(li oms.SalesOrderLineItem, codes map[string]vat.Code) LineInput {
+// pricesIncludeTax reports whether an order's invoice is priced including
+// VAT: when its goods were stored with VAT included (a till sale, a shop
+// that shows prices with VAT). Then each line's total is copied as
+// charged, so the invoice adds up to the order's total; rebuilt from net
+// amounts its VAT would round differently. An order of charges only
+// follows those.
+func pricesIncludeTax(items []oms.SalesOrderLineItem) bool {
+	var goods []oms.SalesOrderLineItem
+	for _, li := range items {
+		if !li.IsCharge() {
+			goods = append(goods, li)
+		}
+	}
+	if len(goods) == 0 {
+		goods = items
+	}
+	if len(goods) == 0 {
+		return false
+	}
+	for _, li := range goods {
+		if !li.TotalIncludesTax {
+			return false
+		}
+	}
+	return true
+}
+
+// orderLine is an order line as an invoice line: its total including VAT
+// when the invoice's prices include it, else without.
+func orderLine(li oms.SalesOrderLineItem, codes map[string]vat.Code, inclusive bool) LineInput {
 	net := li.TotalExclTax()
+	amount := net
+	if inclusive {
+		amount = li.TotalInclTax()
+	}
 	l := LineInput{Description: li.Name, SKUID: li.SKUID, VATCodeID: orderLineCode(li, codes, rateOf(li.TotalTaxMinorUnits, net)),
 		LedgerAccountID: li.LedgerAccountID}
 	if li.WeightGrams != nil {
 		l.Description = fmt.Sprintf("%s (%.3f kg)", li.Name, float64(*li.WeightGrams)/1000)
 	}
 	switch {
-	case li.Quantity > 0 && net%li.Quantity == 0 && li.WeightGrams == nil:
-		l.QuantityMilli, l.UnitPriceMinor = li.Quantity*1000, net/li.Quantity
+	case li.Quantity > 0 && amount%li.Quantity == 0 && li.WeightGrams == nil:
+		l.QuantityMilli, l.UnitPriceMinor = li.Quantity*1000, amount/li.Quantity
 	default:
 		// The total does not split into equal unit prices: one line for
 		// the lot keeps the order's amount exact.
 		if li.Quantity > 1 {
 			l.Description = fmt.Sprintf("%d × %s", li.Quantity, l.Description)
 		}
-		l.QuantityMilli, l.UnitPriceMinor = 1000, net
+		l.QuantityMilli, l.UnitPriceMinor = 1000, amount
 	}
 	return l
 }
