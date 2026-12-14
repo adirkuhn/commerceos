@@ -158,9 +158,11 @@ paths:
   /deliveries/couriers/{id}/payouts:
     get:
       operationId: listCourierPayouts
-      summary: A courier's payouts, newest first (without their lines)
+      summary: A page of a courier's payments, newest first (without their lines)
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
       responses:
         '200':
           description: ok
@@ -170,20 +172,20 @@ paths:
 
   /deliveries/payouts:
     post:
-      operationId: payCourier
-      summary: Mark a courier's chosen deliveries of a period paid (owner or admin)
+      operationId: createCourierPayout
+      summary: Create a payment to make for a courier's chosen deliveries of a period (owner or admin)
       description: >-
-        Freezes each delivery's amount. A delivery is paid once: 409 when one
-        is already on a payout that isn't voided. The courier's own invoice
-        for the period is booked through incoming documents.
+        The payment starts to pay (open) and freezes each delivery's amount.
+        A delivery is on one payment only: 409 when one is already on a
+        payment that isn't voided. Its orders are then marked Completed.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/PayCourierRequest' }
+            schema: { $ref: '#/components/schemas/CreatePayoutRequest' }
       responses:
         '201':
-          description: paid
+          description: created
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PayoutResponse' }
@@ -206,10 +208,67 @@ paths:
               schema: { $ref: '#/components/schemas/PayoutResponse' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /deliveries/payouts/{id}/paid:
+    post:
+      operationId: markPayoutPaid
+      summary: Mark a payment still to pay as paid (owner or admin)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MarkPayoutPaidRequest' }
+      responses:
+        '200':
+          description: paid
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayoutResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /deliveries/payouts/{id}/files:
+    post:
+      operationId: addPayoutFile
+      summary: Keep a proof of payment (PDF or picture, up to 10 MB) with a payment (owner or admin)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/PayoutFileForm' }
+      responses:
+        '201':
+          description: kept
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayoutFileResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /deliveries/payouts/{id}/files/{fileId}:
+    delete:
+      operationId: removePayoutFile
+      summary: Remove a proof of payment from a payment (owner or admin)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: removed }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
   /deliveries/payouts/{id}/void:
     post:
       operationId: voidPayout
-      summary: Void a payout (owner or admin); its deliveries can be paid again
+      summary: Void a payment, to pay or paid (owner or admin); its deliveries can be paid again
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -660,7 +719,8 @@ components:
         rate: { $ref: '#/components/schemas/Rate' }
         amount_minor: { type: integer, format: int64, description: Excluding VAT. }
         needs_km: { type: boolean, description: Paid per km with no km yet; amount_minor is the fixed part only. }
-        payout_id: { type: string, format: uuid, nullable: true, description: The payout that paid it; null while unpaid. }
+        payout_id: { type: string, format: uuid, nullable: true, description: The payment it is on; null while unpaid. }
+        customer_id: { type: string, format: uuid, nullable: true, description: The order's customer; null for a guest order. }
 
     CourierStatement:
       type: object
@@ -681,7 +741,7 @@ components:
       properties:
         data: { $ref: '#/components/schemas/CourierStatement' }
 
-    PayCourierRequest:
+    CreatePayoutRequest:
       type: object
       required: [courier_id, from, to, sales_order_ids]
       additionalProperties: false
@@ -694,16 +754,51 @@ components:
           minItems: 1
           maxItems: 1000
           items: { type: string, format: uuid }
-        invoice_reference: { type: string, maxLength: 100, description: The courier's invoice number for the period. }
         note: { type: string, maxLength: 1000 }
+
+    MarkPayoutPaidRequest:
+      type: object
+      required: [paid_on]
+      additionalProperties: false
+      properties:
+        paid_on: { type: string, format: date, description: The day the money went out. }
+        invoice_reference: { type: string, maxLength: 100, description: The courier's invoice number; empty for a person without one. }
+        note: { type: string, maxLength: 1000, description: Replaces the note when given. }
+
+    PayoutFileForm:
+      type: object
+      required: [file]
+      properties:
+        file: { type: string, format: binary }
+
+    PayoutFile:
+      type: object
+      required: [id, file_name, content_type, size_bytes, url, uploaded_at]
+      properties:
+        id: { type: string, format: uuid }
+        file_name: { type: string }
+        content_type: { type: string }
+        size_bytes: { type: integer, format: int64 }
+        url: { type: string }
+        uploaded_at: { type: string, format: date-time }
+
+    PayoutFileResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/PayoutFile' }
 
     PayoutLine:
       type: object
-      required: [sales_order_id, order_number, shipping_method, delivery_date, rate, amount_minor]
+      required: [sales_order_id, order_number, shipping_method, shipping_method_title, recipient_name, recipient_city, delivery_date, rate, amount_minor]
       properties:
         sales_order_id: { type: string, format: uuid }
         order_number: { type: string }
         shipping_method: { type: string }
+        shipping_method_title: { type: string }
+        recipient_name: { type: string }
+        recipient_city: { type: string }
+        customer_id: { type: string, format: uuid, nullable: true, description: The order's customer; null for a guest order. }
         delivery_date: { type: string, format: date }
         distance_km: { type: number, format: double, nullable: true }
         rate: { $ref: '#/components/schemas/Rate' }
@@ -711,7 +806,7 @@ components:
 
     Payout:
       type: object
-      required: [id, courier_id, courier_name, currency_code, period_from, period_to, vat_rate_basis_points, totals, invoice_reference, note, status, paid_at, lines]
+      required: [id, courier_id, courier_name, currency_code, period_from, period_to, vat_rate_basis_points, totals, invoice_reference, note, status, created_at, deliveries, lines, files]
       properties:
         id: { type: string, format: uuid }
         courier_id: { type: string, format: uuid }
@@ -723,13 +818,20 @@ components:
         totals: { $ref: '#/components/schemas/Totals' }
         invoice_reference: { type: string }
         note: { type: string }
-        status: { type: string, enum: [paid, voided] }
-        paid_at: { type: string, format: date-time }
+        status: { type: string, enum: [open, paid, voided], description: open is still to pay. }
+        created_at: { type: string, format: date-time }
+        paid_at: { type: string, format: date-time, nullable: true, description: When it was marked paid. }
+        paid_on: { type: string, format: date, nullable: true, description: The day the money went out. }
         voided_at: { type: string, format: date-time, nullable: true }
+        deliveries: { type: integer, description: How many deliveries it pays. }
         lines:
           type: array
-          description: Empty in a list of payouts.
+          description: Empty in a list of payments.
           items: { $ref: '#/components/schemas/PayoutLine' }
+        files:
+          type: array
+          description: Proofs of payment; empty in a list of payments.
+          items: { $ref: '#/components/schemas/PayoutFile' }
 
     PayoutResponse:
       type: object
@@ -737,13 +839,22 @@ components:
       properties:
         data: { $ref: '#/components/schemas/Payout' }
 
+    PageMeta:
+      type: object
+      required: [total, page, per_page]
+      properties:
+        total: { type: integer, format: int64 }
+        page: { type: integer }
+        per_page: { type: integer }
+
     PayoutListResponse:
       type: object
-      required: [data]
+      required: [data, meta]
       properties:
         data:
           type: array
           items: { $ref: '#/components/schemas/Payout' }
+        meta: { $ref: '#/components/schemas/PageMeta' }
 
     DeliveryRouting:
       type: object

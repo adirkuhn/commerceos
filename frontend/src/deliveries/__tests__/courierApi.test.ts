@@ -64,14 +64,51 @@ describe('courier api', () => {
     expect(call(m).url).toMatch(/\/assignments\?sales_order_id=a&sales_order_id=b$/)
   })
 
-  it('pays and voids', async () => {
+  it('creates a payment to pay, marks it paid and voids it', async () => {
     let m = mockFetch({ id: 'p-1' })
-    await api.payCourier('tok', { courier_id: 'c-1', from: '2026-12-01', to: '2026-12-31', sales_order_ids: ['so-1'], invoice_reference: 'INV', note: '' })
+    await api.createPayout('tok', { courier_id: 'c-1', from: '2026-12-01', to: '2026-12-31', sales_order_ids: ['so-1'], note: 'dec' })
     expect(call(m).url).toMatch(/\/deliveries\/payouts$/)
+    expect(JSON.parse(call(m).init.body as string)).toEqual({ courier_id: 'c-1', from: '2026-12-01', to: '2026-12-31', sales_order_ids: ['so-1'], note: 'dec' })
+
+    vi.restoreAllMocks()
+    m = mockFetch({ id: 'p-1' })
+    await api.markPayoutPaid('tok', 'p-1', { paid_on: '2026-12-20', invoice_reference: 'INV-1', note: '' })
+    expect(call(m).url).toMatch(/\/payouts\/p-1\/paid$/)
+    expect(call(m).init.method).toBe('POST')
+    expect(JSON.parse(call(m).init.body as string)).toEqual({ paid_on: '2026-12-20', invoice_reference: 'INV-1', note: '' })
+
     vi.restoreAllMocks()
     m = mockFetch({ id: 'p-1' })
     await api.voidPayout('tok', 'p-1')
     expect(call(m).url).toMatch(/\/payouts\/p-1\/void$/)
+  })
+
+  it('lists a courier\'s payments a page at a time', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true, status: 200, json: () => Promise.resolve({ data: [{ id: 'p-2' }], meta: { total: 21, page: 2, per_page: 20 }, error: null }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(api.listCourierPayouts('tok', 'c-1', 2, 20)).resolves.toEqual({ items: [{ id: 'p-2' }], total: 21 })
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/couriers\/c-1\/payouts\?page=2&per_page=20$/)
+  })
+
+  it('uploads a proof as a form, without a JSON content type, and removes it', async () => {
+    let m = mockFetch({ id: 'f-1' })
+    const file = new File(['%PDF'], 'proof.pdf', { type: 'application/pdf' })
+    await api.uploadPayoutFile('tok', 'p-1', file)
+    expect(call(m).url).toMatch(/\/payouts\/p-1\/files$/)
+    const init = call(m).init
+    expect(init.body).toBeInstanceOf(FormData)
+    expect((init.body as FormData).get('file')).toBe(file)
+    expect((init.headers as Record<string, string>)['Content-Type']).toBeUndefined()
+    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer tok')
+
+    vi.restoreAllMocks()
+    m = vi.fn().mockResolvedValue({ ok: true, status: 204, json: () => Promise.reject(new Error('no body')) })
+    vi.stubGlobal('fetch', m)
+    await api.removePayoutFile('tok', 'p-1', 'f-1')
+    expect(m.mock.calls[0][0]).toMatch(/\/payouts\/p-1\/files\/f-1$/)
+    expect(m.mock.calls[0][1].method).toBe('DELETE')
   })
 
   it('throws the coded error', async () => {

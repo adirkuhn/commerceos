@@ -9,6 +9,8 @@ export interface QueueCouriers {
   couriers: Courier[]
   // order id -> courier name
   names: Map<string, string>
+  // order id -> courier id, for the courier's hover card
+  courierOf?: Map<string, string>
   refresh: () => void
 }
 

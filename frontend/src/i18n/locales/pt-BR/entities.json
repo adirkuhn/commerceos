@@ -7,7 +7,9 @@
     "quote": "Orçamento",
     "invoice": "Fatura",
     "purchase-order": "Pedido de compra",
-    "company": "Sua empresa"
+    "company": "Sua empresa",
+    "courier": "Entregador",
+    "payout": "Pagamento de entregador"
   },
   "facts": {
     "clientNumber": "Nº do cliente",
@@ -31,7 +33,14 @@
     "chamberOfCommerce": "Nº na Câmara de Comércio",
     "supplier": "Fornecedor",
     "inStock": "Em estoque",
-    "available": "Disponível"
+    "available": "Disponível",
+    "kind": "Tipo",
+    "rate": "Tarifa",
+    "courier": "Entregador",
+    "period": "Período",
+    "shipments": "Envios",
+    "invoice": "Fatura",
+    "paidOn": "Pago em"
   },
   "status": {
     "draft": "Rascunho",
@@ -55,7 +64,13 @@
     "sent": "Enviado",
     "partially_received": "Parcialmente recebido",
     "received": "Recebido",
-    "needs_review": "A revisar"
+    "needs_review": "A revisar",
+    "to_pay": "A pagar",
+    "voided": "Anulado"
+  },
+  "terms": {
+    "person": "Pessoa",
+    "company": "Empresa"
   },
   "loading": "Carregando…",
   "failed": "Não foi possível carregar os detalhes.",

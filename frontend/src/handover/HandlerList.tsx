@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Bike, ChevronRight, Truck } from 'lucide-react'
-import type { HandoverHandler } from './handlers'
+import { courierIdOf, type HandoverHandler } from './handlers'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 interface Props {
   handlers: HandoverHandler[]
@@ -35,12 +36,14 @@ function Section({ title, handlers, icon, onOpen }: { title: string; handlers: H
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {handlers.map(h => (
           <li key={h.value}>
+            <EntityHoverCard type="courier" id={courierIdOf(h)} block>
             <button type="button" onClick={() => onOpen(h.value)} data-testid="handover-handler"
               className="w-full min-h-11 flex items-center gap-3 px-4 py-3 rounded-lg border border-line bg-surface text-left hover:bg-raised transition-colors focus-visible:ring-2 focus-visible:ring-focus/60 outline-none">
               <span className="text-accent">{icon}</span>
               <span className="flex-1 text-sm font-semibold text-ink truncate">{h.name}</span>
               <ChevronRight size={14} className="text-ink-4" aria-hidden />
             </button>
+            </EntityHoverCard>
           </li>
         ))}
       </ul>

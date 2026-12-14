@@ -2,7 +2,7 @@ import type { ModuleId } from '../modules/modules'
 import { PROCUREMENT_PATH } from '../procurement/procurementHelpers'
 
 // The kinds of record a hover card can describe.
-export type EntityType = 'customer' | 'supplier' | 'product' | 'order' | 'quote' | 'invoice' | 'purchase-order' | 'company'
+export type EntityType = 'customer' | 'supplier' | 'product' | 'order' | 'quote' | 'invoice' | 'purchase-order' | 'company' | 'courier' | 'payout'
 
 // Where a record's own page is.
 export function entityPath(type: EntityType, id: string): string {
@@ -16,6 +16,10 @@ export function entityPath(type: EntityType, id: string): string {
     case 'invoice': return `/invoices/${e}`
     case 'purchase-order': return `${PROCUREMENT_PATH}/${e}`
     case 'company': return '/settings/company'
+    case 'courier': return `/couriers/${e}`
+    // A courier payment's page sits under its courier; this short link
+    // looks the courier up and goes on there (pages/Couriers.tsx).
+    case 'payout': return `/couriers/payouts/${e}`
   }
 }
 
@@ -28,4 +32,6 @@ export const ENTITY_MODULE: Partial<Record<EntityType, ModuleId>> = {
   quote: 'sales',
   invoice: 'invoices',
   'purchase-order': 'buying',
+  courier: 'deliveries',
+  payout: 'deliveries',
 }

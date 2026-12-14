@@ -24,15 +24,17 @@ type Load = { state: 'loading' } | { state: 'ready'; summary: EntitySummary } | 
 // a product...) while the pointer rests on its name or the name has
 // keyboard focus, with a link to the record's own page. On touch screens
 // a long press opens it, and a plain tap still follows the link.
-export function EntityHoverCard({ type, id, children }: { type: EntityType; id: string | null | undefined; children: ReactNode }) {
+// block lays the anchor out as a block, for a card on a whole row.
+export function EntityHoverCard({ type, id, block, children }: { type: EntityType; id: string | null | undefined; block?: boolean; children: ReactNode }) {
   const { isOn } = useModules()
   const module = ENTITY_MODULE[type]
   if (!id || (module && !isOn(module))) return <>{children}</>
-  return <HoverCard type={type} id={id}>{children}</HoverCard>
+  return <HoverCard type={type} id={id} block={block}>{children}</HoverCard>
 }
 
-function HoverCard({ type, id, children }: { type: EntityType; id: string; children: ReactNode }) {
+function HoverCard({ type, id, block, children }: { type: EntityType; id: string; block?: boolean; children: ReactNode }) {
   const token = useSessionToken()
+  const { t } = useTranslation('entities')
   const { isOn } = useModules()
   const stock = type === 'product' && isOn('warehouse')
   const cardId = useId()
@@ -84,7 +86,7 @@ function HoverCard({ type, id, children }: { type: EntityType; id: string; child
   }, [open, load])
 
   return (
-    <span ref={anchor} className="inline"
+    <span ref={anchor} className={block ? 'block' : 'inline'}
       aria-describedby={open ? cardId : undefined}
       onPointerEnter={e => { if (e.pointerType !== 'touch') show() }}
       onPointerLeave={e => { if (e.pointerType !== 'touch') hide() }}
@@ -99,7 +101,7 @@ function HoverCard({ type, id, children }: { type: EntityType; id: string; child
       onFocus={show} onBlur={hide}>
       {children}
       {open && createPortal(
-        <div ref={card} id={cardId} role="dialog" aria-modal="false" aria-label={t_label(type, load)}
+        <div ref={card} id={cardId} role="dialog" aria-modal="false" aria-label={cardLabel(t(`types.${type}`), load)}
           onPointerEnter={stay} onPointerLeave={hide} onClick={e => e.stopPropagation()}
           style={{ position: 'fixed', top: place?.top ?? -9999, left: place?.left ?? -9999 }}
           className="z-50 w-72 max-w-[calc(100vw-16px)] rounded-xl border border-line bg-surface p-3 text-left shadow-popover">
@@ -111,16 +113,25 @@ function HoverCard({ type, id, children }: { type: EntityType; id: string; child
   )
 }
 
-// The card's accessible name: the record's title once known.
-function t_label(type: EntityType, load: Load): string {
-  return load.state === 'ready' && load.summary.title ? load.summary.title : type
+// The card's accessible name: the record's title once known, else its
+// type's name.
+function cardLabel(typeName: string, load: Load): string {
+  return load.state === 'ready' && load.summary.title ? load.summary.title : typeName
 }
 
 function CardBody({ type, id, load }: { type: EntityType; id: string; load: Load }) {
   const { t } = useTranslation('entities')
   const { formatDate } = useDateFormat()
   const typeName = t(`types.${type}`)
-  const value = (f: Fact) => f.kind === 'money' ? formatMoney(f.minor, f.currency) : f.kind === 'date' ? formatDate(f.value) : f.value
+  const value = (f: Fact) => {
+    switch (f.kind) {
+      case 'money': return formatMoney(f.minor, f.currency)
+      case 'date': return formatDate(f.value)
+      case 'term': return t(`terms.${f.value}`, { defaultValue: f.value })
+      case 'period': return `${formatDate(f.from)} – ${formatDate(f.to)}`
+      case 'text': return f.value
+    }
+  }
 
   return (
     <div className="space-y-2">

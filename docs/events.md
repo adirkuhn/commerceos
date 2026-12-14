@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-424 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+427 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -229,8 +229,11 @@ Payload (`events.EntityAction`):
 | `deliveries.courier.created` | action | A courier (a person or company paid to deliver the shop's orders) was added. entity_id is the courier id. | envelope |
 | `deliveries.courier.deleted` | action | A courier without deliveries was deleted. entity_id is the courier id. | envelope |
 | `deliveries.courier.updated` | action | A courier's details, VAT rate, rates or active flag changed. entity_id is the courier id. changes: the fields that changed. | envelope |
-| `deliveries.payout.paid` | action | A courier was paid for a set of deliveries; none of them can be paid again. entity_id is the payout id. Its invoice is booked through incoming documents like any purchase invoice. | envelope |
-| `deliveries.payout.voided` | action | A courier payout was voided; its deliveries can be paid again. entity_id is the payout id. | envelope |
+| `deliveries.payout.created` | action | A payment to a courier was created (to pay) for a set of deliveries; none of them can be put on another payment. Its orders are then marked Completed. entity_id is the payout id. changes: courier_id, sales_order_ids, currency_code, subtotal_minor, vat_minor, total_minor. | envelope |
+| `deliveries.payout.file_added` | action | A proof of payment was attached to a courier payment. entity_id is the payout id. changes: file_id, file_name. | envelope |
+| `deliveries.payout.file_removed` | action | A proof of payment was removed from a courier payment. entity_id is the payout id. changes: file_id, file_name. | envelope |
+| `deliveries.payout.paid` | action | A courier payment was marked paid. entity_id is the payout id. changes: invoice_reference, paid_on, note. The courier's invoice is booked through incoming documents like any purchase invoice. | envelope |
+| `deliveries.payout.voided` | action | A courier payment (to pay or paid) was voided; its deliveries can be paid again, its orders stay Completed. entity_id is the payout id. | envelope |
 | `deliveries.settings.updated` | action | The tenant's own-delivery settings changed. entity_id is the tenant id. changes: own_delivery_methods (legacy list, no longer read: own delivery now comes from shipping method mappings to the internal provider), cold_chain_category_ids (categories marked cold chain on the delivery list). | envelope |
 
 ### fx

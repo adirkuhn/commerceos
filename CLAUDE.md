@@ -225,6 +225,15 @@ Table `user_permissions (user_id, tenant_id, rule TEXT)`. Rule format: `{system}
 
 ---
 
+## Entities — Own URL + Events
+
+Every entity (anything the user creates, opens or acts on — e.g. a courier payout, not only "big" records like orders) is a first-class record:
+
+- **Own URL.** Each entity has its own route: a view page at a stable URL (e.g. `/couriers/:courierId/payouts/:payoutId`), plus an edit page/URL when it is editable. Lists link to it; refresh, Back and sharing the link must work. Never show an entity only inside a modal or an expandable row with no URL.
+- **Own events.** Every state change of the entity raises its own domain event (`{domain}.{entity}.{past-tense-verb}`, registered in `domain/events/actions_<domain>.go`, recorded through the outbox) — created, updated, status changes, deleted/voided, attachments added/removed.
+- **Hover card everywhere.** Every entity has a hover card (`EntityHoverCard`, a type in `entities/entityTypes.ts` + its summary): wherever an entity is shown — lists, tables, other entities' pages — hovering it shows its key facts and a link to open it.
+- **Linked, not copied.** References to other entities (order, customer, supplier, courier, payout…) render as links to that entity's URL with its hover card (`EntityLink`), so the user can open whatever they are looking at.
+
 ## Testing Requirements
 
 ### Backend (Go)
@@ -281,6 +290,8 @@ Run this before writing any code for a new feature or bug fix:
 [ ] Coverage ≥ 80% on domain/ and application/?
 [ ] Any new external package → asked user first?
 [ ] Any new third-party API (Stripe, Shopify, etc.) → asked user first?
+[ ] New entity has its own URL (view page, edit page if editable), its own hover card type, and links to related entities via EntityLink?
+[ ] Every state change of the entity raises its own event?
 [ ] Domain event defined in domain/events/?
 [ ] Use case writes outbox row inside same DB transaction (never direct NATS publish)?
 [ ] Consumer is idempotent (deduplication via EventID)?

@@ -7,7 +7,9 @@
     "quote": "Offerte",
     "invoice": "Factuur",
     "purchase-order": "Inkooporder",
-    "company": "Je bedrijf"
+    "company": "Je bedrijf",
+    "courier": "Koerier",
+    "payout": "Koeriersbetaling"
   },
   "facts": {
     "clientNumber": "Klantnr.",
@@ -31,7 +33,14 @@
     "chamberOfCommerce": "KvK-nr.",
     "supplier": "Leverancier",
     "inStock": "Op voorraad",
-    "available": "Beschikbaar"
+    "available": "Beschikbaar",
+    "kind": "Soort",
+    "rate": "Tarief",
+    "courier": "Koerier",
+    "period": "Periode",
+    "shipments": "Zendingen",
+    "invoice": "Factuur",
+    "paidOn": "Betaald op"
   },
   "status": {
     "draft": "Concept",
@@ -55,7 +64,13 @@
     "sent": "Verstuurd",
     "partially_received": "Deels ontvangen",
     "received": "Ontvangen",
-    "needs_review": "Te controleren"
+    "needs_review": "Te controleren",
+    "to_pay": "Te betalen",
+    "voided": "Ongedaan gemaakt"
+  },
+  "terms": {
+    "person": "Persoon",
+    "company": "Bedrijf"
   },
   "loading": "Laden…",
   "failed": "De gegevens konden niet worden geladen.",

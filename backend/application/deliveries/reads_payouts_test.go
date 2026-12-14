@@ -38,16 +38,34 @@ func TestAssignments_ForOrders(t *testing.T) {
 }
 
 func TestPayouts_Reads(t *testing.T) {
-	payouts := newFakePayoutRepo(nil)
-	payouts.stored["p-1"] = &deliveriesDomain.Payout{ID: "p-1"}
-	uc := deliveries.NewPayoutsUseCase(newMockGormDB(t, 3), newFakeCourierRepo(), december(), payouts, &eventrecordtest.Outbox{}, clock)
+	s := newPayouts(t, 3, nil)
+	s.payouts.stored["p-1"] = &deliveriesDomain.Payout{ID: "p-1", Lines: []deliveriesDomain.PayoutLine{{SalesOrderID: "so-1"}, {SalesOrderID: "so-2"}}}
+	s.payouts.list = []deliveriesDomain.Payout{{ID: "p-1"}}
+	s.payouts.total = 31
+	s.customers["so-1"] = "cust-1"
+	uc := s.uc()
 	ctx := ctxAs(tenant.RoleCustomerUser)
 
-	_, err := uc.List(ctx, "c-1")
+	page, err := uc.List(ctx, "c-1", 2, 10)
 	require.NoError(t, err)
+	assert.Equal(t, deliveriesDomain.PayoutPage{Limit: 10, Offset: 10}, s.payouts.listed, "page 2 of 10")
+	assert.Equal(t, int64(31), page.Total)
+	assert.Len(t, page.Items, 1)
+
 	p, err := uc.Get(ctx, "p-1")
 	require.NoError(t, err)
 	assert.Equal(t, "p-1", p.ID)
+	assert.Equal(t, "cust-1", p.Lines[0].CustomerID, "each delivery links to its order's customer")
+	assert.Empty(t, p.Lines[1].CustomerID)
 	_, err = uc.Get(ctx, "p-x")
 	assert.True(t, errors.Is(err, deliveriesDomain.ErrPayoutNotFound))
+}
+
+func TestPayouts_ListPageBounds(t *testing.T) {
+	s := newPayouts(t, 1, nil)
+
+	_, err := s.uc().List(ctxAs(tenant.RoleCustomerUser), "c-1", 0, 0)
+
+	require.NoError(t, err)
+	assert.Equal(t, deliveriesDomain.PayoutPage{Limit: deliveries.DefaultPayoutsPerPage, Offset: 0}, s.payouts.listed)
 }

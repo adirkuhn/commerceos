@@ -7,14 +7,17 @@ const on = vi.hoisted(() => ({ contacts: true }))
 vi.mock('../../modules/ModulesProvider', () => ({ useModules: () => ({ isOn: (id: string) => id !== 'contacts' || on.contacts }) }))
 vi.mock('../../customers/api', () => ({ getCustomer: vi.fn() }))
 vi.mock('../../invoices/api', () => ({ getInvoice: vi.fn() }))
+vi.mock('../../deliveries/courierApi', () => ({ getCourier: vi.fn(), getPayout: vi.fn() }))
 
 import * as customers from '../../customers/api'
 import * as invoices from '../../invoices/api'
+import * as couriers from '../../deliveries/courierApi'
 import { EntityHoverCard } from '../EntityHoverCard'
 import { EntityLink } from '../EntityLink'
 import { forgetSummaries } from '../summaries'
 import type { Customer } from '../../customers/types'
 import type { Invoice } from '../../invoices/types'
+import type { Courier, Payout } from '../../deliveries/courierTypes'
 
 const customer = { id: 'c-1', display_name: 'Example Shop B.V.', email: 'info@example.com', first_name: '', last_name: '',
   client_number: '7', billing: { city: 'Utrecht', phone: '+31 30 000 0000' } } as unknown as Customer
@@ -95,6 +98,42 @@ describe('EntityHoverCard', () => {
     expect(card).toHaveTextContent('Overdue')
     expect(card).toHaveTextContent('Beispiel GmbH')
     expect(card).toHaveTextContent('30.25')
+  })
+
+  it('shows a courier: kind, contact, rate and whether it is active', async () => {
+    vi.mocked(couriers.getCourier).mockResolvedValue({ id: 'k-1', name: 'Jan de Koerier', kind: 'person', email: 'jan@example.com', phone: '06 000',
+      currency_code: 'EUR', vat_rate_basis_points: 2100, default_rate: { fixed_minor: 300, per_km_minor: 40 }, method_rates: [], active: true,
+      created_at: '', updated_at: '' } as Courier)
+    renderAt(<EntityLink type="courier" id="k-1">Jan</EntityLink>, '/')
+
+    act(() => screen.getByRole('link').focus())
+
+    const card = await screen.findByRole('dialog', { name: 'Jan de Koerier' }, { timeout: 2000 })
+    expect(card).toHaveTextContent('Courier')
+    expect(card).toHaveTextContent('Active')
+    expect(card).toHaveTextContent('Person')
+    expect(card).toHaveTextContent('jan@example.com')
+    expect(card).toHaveTextContent('06 000')
+    expect(card).toHaveTextContent(/3[.,]00 \+ .*0[.,]40\/km/)
+    expect(screen.getByRole('link', { name: 'Open courier' })).toHaveAttribute('href', '/couriers/k-1')
+  })
+
+  it('shows a courier payment: courier, status, period, shipments, total and invoice', async () => {
+    vi.mocked(couriers.getPayout).mockResolvedValue({ id: 'p-1', courier_id: 'k-1', courier_name: 'Jan de Koerier', currency_code: 'EUR',
+      period_from: '2026-12-01', period_to: '2026-12-31', status: 'open', totals: { subtotal_minor: 1000, vat_minor: 210, total_minor: 1210 },
+      invoice_reference: 'JK-12', paid_on: null, deliveries: 2, created_at: '2026-12-14T10:00:00Z', lines: [], files: [] } as unknown as Payout)
+    renderAt(<EntityLink type="payout" id="p-1">14/12</EntityLink>, '/')
+
+    act(() => screen.getByRole('link').focus())
+
+    const card = await screen.findByRole('dialog', { name: 'Courier payment' }, { timeout: 2000 })
+    expect(card).toHaveTextContent('To pay')
+    expect(card).toHaveTextContent('Jan de Koerier')
+    expect(card).toHaveTextContent('Shipments2')
+    expect(card).toHaveTextContent(/12[.,]10/)
+    expect(card).toHaveTextContent('JK-12')
+    expect(card).toHaveTextContent(/01\/12\/2026|12\/01\/2026|2026-12-01/)
+    expect(screen.getByRole('link', { name: 'Open courier payment' })).toHaveAttribute('href', '/couriers/payouts/p-1')
   })
 
   it('is left out while the record’s module is off', async () => {

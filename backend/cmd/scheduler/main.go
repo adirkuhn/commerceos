@@ -580,6 +580,18 @@ func main() {
 		defer sub.Unsubscribe()
 	}
 
+	// A new courier payment: its delivered orders are marked Completed
+	// through the sales-order update use case (channel push and so on).
+	completePayoutOrdersUC := appdeliveries.NewCompletePayoutOrdersUseCase(db, repositories.NewDeliveryPayoutRepo(db),
+		appdeliveries.NewOrderCompleter(
+			appoms.NewGetSalesOrderUseCase(db, salesOrderRepo, repositories.NewSalesOrderLineItemRepo(db), repositories.NewSalesOrderPaymentRepo(db)),
+			updateSalesOrderUC, time.Now))
+	payoutCreatedConsumer := consumers.NewPayoutCreatedConsumer(processedEventRepo, completePayoutOrdersUC, js)
+	if sub := subscribeConsumer(js, events.DeliveryPayoutCreated.Subject, payoutCreatedConsumer.Name(),
+		consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, payoutCreatedConsumer.Handle); sub != nil {
+		defer sub.Unsubscribe()
+	}
+
 	// Message Center automation engine -- one AutomationEngineConsumer
 	// instance per known trigger subject (see
 	// domain/messagecenter.KnownTriggerSubjects), each its own JetStream

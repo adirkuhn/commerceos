@@ -1,11 +1,13 @@
 import type {
-  Courier, CourierInput, CourierStatement, DeliveryAssignment, PayCourierInput, Payout, SkippedOrder,
+  Courier, CourierInput, CourierStatement, CreatePayoutInput, DeliveryAssignment, MarkPayoutPaidInput, Payout, PayoutFile, PayoutList,
+  SkippedOrder,
 } from './courierTypes'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 
 interface Envelope<T> {
   data: T | null
+  meta?: { total: number }
   error: { code: string; message: string } | null
 }
 
@@ -13,17 +15,25 @@ function base(): string {
   return `${appEnv().VITE_API_BASE_URL}/deliveries`
 }
 
-async function request<T>(path: string, token: string, options: RequestInit = {}): Promise<T> {
+// The whole envelope; a form body goes without the JSON content type so
+// the browser sets the multipart boundary.
+async function envelope<T>(path: string, token: string, options: RequestInit = {}): Promise<Envelope<T>> {
+  const contentType: Record<string, string> = options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }
   const res = await fetch(`${base()}${path}`, {
     ...options,
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...options.headers },
+    headers: { ...contentType, Authorization: `Bearer ${token}`, ...options.headers },
   })
-  if (res.status === 204) return undefined as T
+  if (res.status === 204) return { data: null, error: null }
   const body: Envelope<T> = await res.json()
   if (!res.ok || body.error) {
     throw CodedApiError.fromEnvelope(body.error, res.status)
   }
-  return body.data as T
+  return body
+}
+
+async function request<T>(path: string, token: string, options: RequestInit = {}): Promise<T> {
+  const body = await envelope<T>(path, token, options)
+  return (body.data ?? undefined) as T
 }
 
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) })
@@ -40,10 +50,26 @@ export const deleteCourier = (token: string, courierId: string) =>
 // The courier's deliveries with a delivery day in [from, to] ("YYYY-MM-DD").
 export const getCourierStatement = (token: string, courierId: string, from: string, to: string) =>
   request<CourierStatement>(`/couriers/${id(courierId)}/statement?from=${id(from)}&to=${id(to)}`, token)
-export const listCourierPayouts = (token: string, courierId: string) => request<Payout[]>(`/couriers/${id(courierId)}/payouts`, token)
-export const payCourier = (token: string, input: PayCourierInput) => request<Payout>('/payouts', token, json('POST', input))
+// A courier's payments, newest first, a page (1-based) at a time.
+export async function listCourierPayouts(token: string, courierId: string, page: number, perPage: number): Promise<PayoutList> {
+  const body = await envelope<Payout[]>(`/couriers/${id(courierId)}/payouts?page=${page}&per_page=${perPage}`, token)
+  return { items: body.data ?? [], total: body.meta?.total ?? 0 }
+}
+// A payment still to pay for the chosen deliveries.
+export const createPayout = (token: string, input: CreatePayoutInput) => request<Payout>('/payouts', token, json('POST', input))
 export const getPayout = (token: string, payoutId: string) => request<Payout>(`/payouts/${id(payoutId)}`, token)
+export const markPayoutPaid = (token: string, payoutId: string, input: MarkPayoutPaidInput) =>
+  request<Payout>(`/payouts/${id(payoutId)}/paid`, token, json('POST', input))
 export const voidPayout = (token: string, payoutId: string) => request<Payout>(`/payouts/${id(payoutId)}/void`, token, { method: 'POST' })
+
+// A proof of payment (PDF or picture).
+export function uploadPayoutFile(token: string, payoutId: string, file: File): Promise<PayoutFile> {
+  const form = new FormData()
+  form.append('file', file)
+  return request<PayoutFile>(`/payouts/${id(payoutId)}/files`, token, { method: 'POST', body: form })
+}
+export const removePayoutFile = (token: string, payoutId: string, fileId: string) =>
+  request<void>(`/payouts/${id(payoutId)}/files/${id(fileId)}`, token, { method: 'DELETE' })
 
 export function listAssignments(token: string, salesOrderIds: string[]): Promise<DeliveryAssignment[]> {
   if (salesOrderIds.length === 0) return Promise.resolve([])

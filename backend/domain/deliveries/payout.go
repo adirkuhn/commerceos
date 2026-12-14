@@ -17,6 +17,8 @@ var (
 	ErrPayoutNeedsKm          = errs.New("DELIVERY_PAYOUT_NEEDS_KM", "a chosen delivery is paid per km and has no distance yet")
 	ErrPayoutOrderNotInPeriod = errs.New("DELIVERY_PAYOUT_ORDER_NOT_IN_PERIOD", "a chosen delivery is not the courier's in this period")
 	ErrPayoutAlreadyVoided    = errs.New("DELIVERY_PAYOUT_ALREADY_VOIDED", "the payout was already voided")
+	ErrPayoutNotOpen          = errs.New("DELIVERY_PAYOUT_NOT_OPEN", "only a payment still to pay can be marked paid")
+	ErrPayoutPaidOnRequired   = errs.New("DELIVERY_PAYOUT_PAID_ON_REQUIRED", "give the day the payment was made")
 )
 
 // Totals is an amount excluding VAT, its VAT and the sum, in minor units.
@@ -46,8 +48,11 @@ type StatementLine struct {
 	// NeedsKm: paid per km with no distance yet; AmountMinor is the fixed
 	// part only.
 	NeedsKm bool
-	// PayoutID is the payout that paid the delivery; empty while unpaid.
+	// PayoutID is the payout the delivery is on; empty while unpaid.
 	PayoutID string
+	// CustomerID is the order's customer, read from the order; empty for a
+	// guest order.
+	CustomerID string
 }
 
 // Statement is what a courier delivered in a period and what is still
@@ -86,29 +91,38 @@ func NewStatement(c *Courier, from, to time.Time, assignments []Assignment, paid
 	return s
 }
 
-// PayoutStatus: a payout is paid when made; voiding frees its deliveries
-// to be paid again.
+// PayoutStatus: a payment is open (to pay) when created, paid once marked
+// paid; voiding frees its deliveries to be paid again.
 type PayoutStatus string
 
 const (
+	PayoutOpen   PayoutStatus = "open"
 	PayoutPaid   PayoutStatus = "paid"
 	PayoutVoided PayoutStatus = "voided"
 )
 
-// PayoutLine is one paid delivery, its amount frozen at payment.
+// PayoutLine is one delivery on a payment, its amount frozen when the
+// payment was created.
 type PayoutLine struct {
-	SalesOrderID   string
-	OrderNumber    string
-	ShippingMethod string
-	DeliveryDate   time.Time
-	DistanceMeters *int
-	Rate           Rate
-	AmountMinor    int64
+	SalesOrderID        string
+	OrderNumber         string
+	ShippingMethod      string
+	ShippingMethodTitle string
+	RecipientName       string
+	RecipientCity       string
+	DeliveryDate        time.Time
+	DistanceMeters      *int
+	Rate                Rate
+	AmountMinor         int64
+	// CustomerID is the order's customer, read from the order when shown;
+	// empty for a guest order. Not stored on the payout.
+	CustomerID string
 }
 
-// Payout records that a courier was paid for a set of deliveries, so none
-// of them is paid twice. The courier's own invoice for the period is
-// referenced, and booked in bookkeeping like any purchase invoice.
+// Payout is a payment to a courier for a set of deliveries, so none of
+// them is paid twice. It is created to pay (open), then marked paid with
+// the courier's invoice and proof of payment; the invoice itself is booked
+// in bookkeeping like any purchase invoice.
 type Payout struct {
 	ID                 string
 	TenantID           string
@@ -122,14 +136,31 @@ type Payout struct {
 	InvoiceReference   string
 	Note               string
 	Status             PayoutStatus
-	PaidAt             time.Time
-	VoidedAt           *time.Time
-	Lines              []PayoutLine
+	CreatedAt          time.Time
+	// PaidAt is when it was marked paid; PaidOn the calendar day the money
+	// went out. Both nil while open.
+	PaidAt   *time.Time
+	PaidOn   *time.Time
+	VoidedAt *time.Time
+	// Deliveries counts the lines, also in a list without them.
+	Deliveries int
+	Lines      []PayoutLine
+	Files      []PayoutFile
 }
 
-// NewPayout pays the chosen orders of the statement: each must be on it,
-// unpaid and fully priced (its km known when paid per km).
-func NewPayout(s Statement, salesOrderIDs []string, invoiceReference, note string, now time.Time) (*Payout, error) {
+// SalesOrderIDs are the orders the payment is for.
+func (p *Payout) SalesOrderIDs() []string {
+	ids := make([]string, 0, len(p.Lines))
+	for _, l := range p.Lines {
+		ids = append(ids, l.SalesOrderID)
+	}
+	return ids
+}
+
+// NewPayout creates a payment to make for the chosen orders of the
+// statement: each must be on it, unpaid and fully priced (its km known
+// when paid per km).
+func NewPayout(s Statement, salesOrderIDs []string, note string, now time.Time) (*Payout, error) {
 	byOrder := make(map[string]StatementLine, len(s.Lines))
 	for _, l := range s.Lines {
 		byOrder[l.SalesOrderID] = l
@@ -153,6 +184,7 @@ func NewPayout(s Statement, salesOrderIDs []string, invoiceReference, note strin
 		}
 		lines = append(lines, PayoutLine{
 			SalesOrderID: l.SalesOrderID, OrderNumber: l.OrderNumber, ShippingMethod: l.ShippingMethod,
+			ShippingMethodTitle: l.ShippingMethodTitle, RecipientName: l.RecipientName, RecipientCity: l.RecipientCity,
 			DeliveryDate: l.DeliveryDate, DistanceMeters: l.DistanceMeters, Rate: l.Rate, AmountMinor: l.AmountMinor,
 		})
 		amounts = append(amounts, l.AmountMinor)
@@ -164,13 +196,12 @@ func NewPayout(s Statement, salesOrderIDs []string, invoiceReference, note strin
 	return &Payout{
 		TenantID: c.TenantID, CourierID: c.ID, CourierName: c.Name, CurrencyCode: c.CurrencyCode,
 		PeriodFrom: s.From, PeriodTo: s.To, VATRateBasisPoints: c.VATRateBasisPoints,
-		Totals:           TotalsFor(amounts, c.VATRateBasisPoints),
-		InvoiceReference: strings.TrimSpace(invoiceReference), Note: strings.TrimSpace(note),
-		Status: PayoutPaid, PaidAt: now, Lines: lines,
+		Totals: TotalsFor(amounts, c.VATRateBasisPoints), Note: strings.TrimSpace(note),
+		Status: PayoutOpen, CreatedAt: now, Deliveries: len(lines), Lines: lines,
 	}, nil
 }
 
-// Void undoes the payout: its deliveries can be paid again.
+// Void undoes the payment, open or paid: its deliveries can be paid again.
 func (p *Payout) Void(now time.Time) error {
 	if p.Status == PayoutVoided {
 		return ErrPayoutAlreadyVoided
@@ -180,12 +211,22 @@ func (p *Payout) Void(now time.Time) error {
 	return nil
 }
 
+// PayoutPage is one page of a courier's payments, newest first.
+type PayoutPage struct {
+	Limit  int
+	Offset int
+}
+
 // PayoutRepository persists payouts. Create returns ErrPayoutAlreadyPaid
 // when one of its orders is on another payout that isn't voided.
 type PayoutRepository interface {
 	Create(ctx context.Context, p *Payout) error
+	// Get is the payout with its lines and files.
 	Get(ctx context.Context, id string) (*Payout, error)
-	List(ctx context.Context, courierID string) ([]Payout, error)
+	// List is a page of the courier's payouts without lines, with how many
+	// there are in all.
+	List(ctx context.Context, courierID string, page PayoutPage) ([]Payout, int64, error)
+	MarkPaid(ctx context.Context, p *Payout) error
 	Void(ctx context.Context, p *Payout) error
 	// PaidBy maps each given order that is on a payout not voided to it.
 	PaidBy(ctx context.Context, salesOrderIDs []string) (map[string]string, error)

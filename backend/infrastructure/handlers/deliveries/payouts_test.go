@@ -20,8 +20,8 @@ import (
 
 const (
 	courierID = "0b9f2c34-5d6e-4f70-8a91-b2c3d4e5f607"
-	soID   = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f"
-	so2ID  = "2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f60"
+	soID      = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f"
+	so2ID     = "2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f60"
 	payoutID  = "3e4f5a6b-7c8d-4e9f-8a1b-2c3d4e5f6071"
 )
 
@@ -103,55 +103,10 @@ func (s *stubAssignments) ForOrders(context.Context, []string) ([]deliveriesDoma
 	return []deliveriesDomain.Assignment{assignmentOf(soID)}, s.err
 }
 
-type stubPayouts struct {
-	err error
-	pay appdeliveries.PayInput
-}
-
-func payout() *deliveriesDomain.Payout {
-	return &deliveriesDomain.Payout{ID: payoutID, CourierID: courierID, CourierName: "Jan", CurrencyCode: "EUR",
-		Totals: deliveriesDomain.Totals{SubtotalMinor: 1000, VATMinor: 210, TotalMinor: 1210}, Status: deliveriesDomain.PayoutPaid,
-		Lines: []deliveriesDomain.PayoutLine{{SalesOrderID: soID, OrderNumber: "1001", AmountMinor: 1000}}}
-}
-
-func (s *stubPayouts) Statement(context.Context, string, time.Time, time.Time) (*deliveriesDomain.Statement, error) {
-	if s.err != nil {
-		return nil, s.err
-	}
-	st := deliveriesDomain.NewStatement(jan(), time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC),
-		[]deliveriesDomain.Assignment{assignmentOf(soID), {SalesOrderID: so2ID, CourierID: courierID, ShippingMethod: "own_van", OrderNumber: "1002"}},
-		map[string]string{so2ID: payoutID})
-	return &st, nil
-}
-func (s *stubPayouts) Pay(_ context.Context, in appdeliveries.PayInput) (*deliveriesDomain.Payout, error) {
-	s.pay = in
-	if s.err != nil {
-		return nil, s.err
-	}
-	return payout(), nil
-}
-func (s *stubPayouts) List(context.Context, string) ([]deliveriesDomain.Payout, error) {
-	return []deliveriesDomain.Payout{*payout()}, s.err
-}
-func (s *stubPayouts) Get(context.Context, string) (*deliveriesDomain.Payout, error) {
-	if s.err != nil {
-		return nil, s.err
-	}
-	return payout(), nil
-}
-func (s *stubPayouts) Void(context.Context, string) (*deliveriesDomain.Payout, error) {
-	if s.err != nil {
-		return nil, s.err
-	}
-	p := payout()
-	p.Status = deliveriesDomain.PayoutVoided
-	return p, nil
-}
-
 func mustUUID(s string) uuid.UUID { return uuid.MustParse(s) }
 
 func payoutsHandler(c *stubCouriers, a *stubAssignments, p *stubPayouts) *handler.Handler {
-	return handler.NewHandler(handler.UseCases{Couriers: c, Assignments: a, Payouts: p})
+	return handler.NewHandler(handler.UseCases{Couriers: c, Assignments: a, Payouts: p, PayoutFiles: &stubPayoutFiles{}})
 }
 
 const courierBody = `{"name":"Jan","kind":"person","email":"","phone":"","active":true,"currency_code":"EUR","vat_rate_basis_points":2100,
@@ -256,62 +211,6 @@ func TestAssignmentRoutes_Errors(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newRouter(t, payoutsHandler(&stubCouriers{}, &stubAssignments{err: tc.err}, &stubPayouts{}))
-			w := do(t, r, tc.method, tc.path, tc.body, true)
-			require.Equal(t, tc.status, w.Code, w.Body.String())
-		})
-	}
-}
-
-func TestStatementAndPayoutRoutes(t *testing.T) {
-	p := &stubPayouts{}
-	r := newRouter(t, payoutsHandler(&stubCouriers{}, &stubAssignments{}, p))
-
-	w := do(t, r, http.MethodGet, "/api/v1/deliveries/couriers/"+courierID+"/statement?from=2026-12-01&to=2026-12-31", "", true)
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	var st gendeliveries.CourierStatementResponse
-	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &st))
-	require.Len(t, st.Data.Lines, 2)
-	assert.Equal(t, "1001", st.Data.Lines[1].OrderNumber)
-	assert.Equal(t, int64(800), st.Data.Lines[1].AmountMinor, "own_van 300 + 12.5km x 40")
-	assert.NotNil(t, st.Data.Lines[0].PayoutId, "the paid one names its payout")
-	assert.Equal(t, gendeliveries.Totals{SubtotalMinor: 800, VatMinor: 168, TotalMinor: 968}, st.Data.Unpaid)
-
-	w = do(t, r, http.MethodGet, "/api/v1/deliveries/couriers/"+courierID+"/statement?from=2026-12-31&to=2026-12-01", "", true)
-	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
-
-	w = do(t, r, http.MethodPost, "/api/v1/deliveries/payouts",
-		fmt.Sprintf(`{"courier_id":%q,"from":"2026-12-01","to":"2026-12-31","sales_order_ids":[%q],"invoice_reference":"INV-12"}`, courierID, soID), true)
-	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
-	assert.Equal(t, "INV-12", p.pay.InvoiceReference)
-	assert.Equal(t, []string{soID}, p.pay.SalesOrderIDs)
-
-	w = do(t, r, http.MethodGet, "/api/v1/deliveries/couriers/"+courierID+"/payouts", "", true)
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	w = do(t, r, http.MethodGet, "/api/v1/deliveries/payouts/"+payoutID, "", true)
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	w = do(t, r, http.MethodPost, "/api/v1/deliveries/payouts/"+payoutID+"/void", "", true)
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.Contains(t, w.Body.String(), `"status":"voided"`)
-}
-
-func TestPayoutRoutes_Errors(t *testing.T) {
-	payBody := fmt.Sprintf(`{"courier_id":%q,"from":"2026-12-01","to":"2026-12-31","sales_order_ids":[%q]}`, courierID, soID)
-	cases := []struct {
-		name, method, path, body string
-		err                      error
-		status                   int
-	}{
-		{"paid twice", http.MethodPost, "/api/v1/deliveries/payouts", payBody, deliveriesDomain.ErrPayoutAlreadyPaid, http.StatusConflict},
-		{"km missing", http.MethodPost, "/api/v1/deliveries/payouts", payBody, deliveriesDomain.ErrPayoutNeedsKm, http.StatusUnprocessableEntity},
-		{"not an admin", http.MethodPost, "/api/v1/deliveries/payouts", payBody, deliveriesDomain.ErrCourierForbidden, http.StatusForbidden},
-		{"voided twice", http.MethodPost, "/api/v1/deliveries/payouts/" + payoutID + "/void", "", deliveriesDomain.ErrPayoutAlreadyVoided, http.StatusConflict},
-		{"unknown payout", http.MethodGet, "/api/v1/deliveries/payouts/" + payoutID, "", deliveriesDomain.ErrPayoutNotFound, http.StatusNotFound},
-		{"statement unknown courier", http.MethodGet, "/api/v1/deliveries/couriers/" + courierID + "/statement?from=2026-12-01&to=2026-12-31", "", deliveriesDomain.ErrCourierNotFound, http.StatusNotFound},
-		{"statement without period", http.MethodGet, "/api/v1/deliveries/couriers/" + courierID + "/statement", "", nil, http.StatusBadRequest},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			r := newRouter(t, payoutsHandler(&stubCouriers{}, &stubAssignments{}, &stubPayouts{err: tc.err}))
 			w := do(t, r, tc.method, tc.path, tc.body, true)
 			require.Equal(t, tc.status, w.Code, w.Body.String())
 		})

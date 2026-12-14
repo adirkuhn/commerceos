@@ -76,6 +76,8 @@ export interface StatementLine {
   amount_minor: number
   needs_km: boolean
   payout_id?: string | null
+  // The order's customer; null for a guest order.
+  customer_id?: string | null
 }
 
 export interface CourierStatement {
@@ -91,11 +93,27 @@ export interface PayoutLine {
   sales_order_id: string
   order_number: string
   shipping_method: string
+  shipping_method_title: string
+  recipient_name: string
+  recipient_city: string
+  customer_id?: string | null
   delivery_date: string
   distance_km?: number | null
   rate: Rate
   amount_minor: number
 }
+
+export interface PayoutFile {
+  id: string
+  file_name: string
+  content_type: string
+  size_bytes: number
+  url: string
+  uploaded_at: string
+}
+
+// open: still to pay; paid: marked paid with the day the money went out.
+export type PayoutStatus = 'open' | 'paid' | 'voided'
 
 export interface Payout {
   id: string
@@ -108,17 +126,32 @@ export interface Payout {
   totals: Totals
   invoice_reference: string
   note: string
-  status: 'paid' | 'voided'
-  paid_at: string
+  status: PayoutStatus
+  created_at: string
+  paid_at?: string | null
+  paid_on?: string | null
   voided_at?: string | null
+  // How many deliveries it pays (lines and files are empty in a list).
+  deliveries: number
   lines: PayoutLine[]
+  files: PayoutFile[]
 }
 
-export interface PayCourierInput {
+export interface PayoutList {
+  items: Payout[]
+  total: number
+}
+
+export interface CreatePayoutInput {
   courier_id: string
   from: string
   to: string
   sales_order_ids: string[]
+  note: string
+}
+
+export interface MarkPayoutPaidInput {
+  paid_on: string
   invoice_reference: string
   note: string
 }
