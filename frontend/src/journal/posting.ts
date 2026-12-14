@@ -2,6 +2,7 @@ import { CodedApiError } from '../api/codedApiError'
 import { codedRequest } from '../settings/codedRequest'
 import { appEnv } from '../config/appEnv'
 import type { JournalSource, PostingProblem, PostingSourceType, PostingStatus } from './types'
+import { entityPath } from '../entities/entityTypes'
 
 const api = () => appEnv().VITE_API_BASE_URL
 
@@ -34,9 +35,9 @@ export async function requestPostingCatchUp(token: string, full = false): Promis
 export function sourcePath(type: PostingSourceType, id: string, parentId?: string | null): string | null {
   const enc = encodeURIComponent
   switch (type) {
-    case 'sales_invoice': return `/invoices/${enc(id)}`
+    case 'sales_invoice': return entityPath('invoice', id)
     case 'incoming_document': return `/incoming/${enc(id)}`
-    case 'invoice_payment': return parentId ? `/invoices/${enc(parentId)}` : null
+    case 'invoice_payment': return parentId ? entityPath('invoice', parentId) : null
     case 'incoming_payment': return parentId ? `/incoming/${enc(parentId)}` : null
     case 'bank_transaction': return parentId ? `/bank/${enc(parentId)}?tx=${enc(id)}` : null
     // A day's stock movements have no page of their own: the stock valuation shows them.
@@ -45,7 +46,7 @@ export function sourcePath(type: PostingSourceType, id: string, parentId?: strin
     case 'asset_disposal': return `/assets/${enc(id)}`
     case 'asset_depreciation': return parentId ? `/assets/${enc(parentId)}` : null
     // Never posted: listed only when one of its lines has no VAT code.
-    case 'sales_order': return `/sales-orders/${enc(id)}`
+    case 'sales_order': return entityPath('order', id)
   }
   return null
 }

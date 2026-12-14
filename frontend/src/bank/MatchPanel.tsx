@@ -16,6 +16,7 @@ import {
 } from './api'
 import type { BankAccount, DocumentSuggestion, LinkInput, Matches, Payout, Suggestions } from './types'
 import { amountText, input, primary, secondary } from './ui'
+import { EntityLink } from '../entities/EntityLink'
 
 const h2 = 'text-2xs font-semibold text-ink-4 caps-label mb-1.5'
 
@@ -262,10 +263,15 @@ export function MatchPanel({ token, transactionId, accounts, onClose, onNext, on
                 <ul className="divide-y divide-line/60 rounded-lg border border-line">
                   {matches.payments.map(p => (
                     <li key={p.payment_id} className="flex items-center gap-2 px-3 py-2 text-xs">
-                      <Link to={p.kind === 'invoice' ? `/invoices/${encodeURIComponent(p.target_id)}` : `/incoming/${encodeURIComponent(p.target_id)}`}
-                        className="text-accent hover:underline truncate">
-                        {t(`match.kind.${p.kind}`)} {p.label || '—'}
-                      </Link>
+                      {p.kind === 'invoice' ? (
+                        <EntityLink type="invoice" id={p.target_id} className="text-accent hover:underline truncate">
+                          {t(`match.kind.${p.kind}`)} {p.label || '—'}
+                        </EntityLink>
+                      ) : (
+                        <Link to={`/incoming/${encodeURIComponent(p.target_id)}`} className="text-accent hover:underline truncate">
+                          {t(`match.kind.${p.kind}`)} {p.label || '—'}
+                        </Link>
+                      )}
                       {p.via !== 'manual' && <span className="text-2xs text-ink-4">{t(`match.via.${p.via}`)}</span>}
                       <Money minor={p.amount_minor} currency={tx.currency} className="ml-auto tabular-nums text-ink-2" />
                       <button type="button" disabled={busy} onClick={() => { void act(() => unlinkPayment(token, transactionId, p.payment_id)) }}
@@ -317,7 +323,9 @@ export function MatchPanel({ token, transactionId, accounts, onClose, onNext, on
                             <div className="min-w-0 flex-1">
                               <p className="text-xs text-ink truncate">
                                 {s.refund && <span className="mr-1 rounded bg-warning/10 text-warning px-1.5 text-2xs">{t('match.refund')}</span>}
-                                {s.number || s.reference || '—'} <span className="text-ink-4">· {s.party_name}</span>
+                                {s.kind === 'invoice'
+                                  ? <EntityLink type="invoice" id={s.id} className="hover:underline">{s.number || s.reference || '—'}</EntityLink>
+                                  : s.number || s.reference || '—'} <span className="text-ink-4">· {s.party_name}</span>
                               </p>
                               <p className="flex flex-wrap gap-1 mt-0.5">
                                 {s.reasons.map(r => <span key={r} className="rounded bg-accent/10 text-accent px-1.5 text-2xs">{t(`match.reason.${r}`)}</span>)}
@@ -341,7 +349,7 @@ export function MatchPanel({ token, transactionId, accounts, onClose, onNext, on
                       <ul className="mt-1.5 space-y-1">
                         {found.map(f => (
                           <li key={f.id} className="flex items-center gap-2 text-xs">
-                            <span className="truncate text-ink">{f.label} <span className="text-ink-4">· {f.party}</span></span>
+                            <span className="truncate text-ink">{f.kind === 'invoice' ? <EntityLink type="invoice" id={f.id} className="hover:underline">{f.label}</EntityLink> : f.label} <span className="text-ink-4">· {f.party}</span></span>
                             <Money minor={f.open_minor} currency={tx.currency} className="ml-auto tabular-nums text-ink-2" />
                             <button type="button" disabled={busy} onClick={() => takeSuggestion(f)} className={secondary}>{t('match.take')}</button>
                           </li>
@@ -412,7 +420,7 @@ export function MatchPanel({ token, transactionId, accounts, onClose, onNext, on
                             <ul className="max-h-40 overflow-auto space-y-0.5">
                               {payout.orders.map(o => (
                                 <li key={o.order_id} className="flex gap-2">
-                                  <Link to={`/sales-orders/${encodeURIComponent(o.order_id)}`} className="text-accent hover:underline">{o.number || o.order_id.slice(0, 8)}</Link>
+                                  <EntityLink type="order" id={o.order_id} className="text-accent hover:underline">{o.number || o.order_id.slice(0, 8)}</EntityLink>
                                   <span className="text-ink-4">{formatDate(o.paid_at)}</span>
                                   <Money minor={o.total_minor} currency={o.currency} className="ml-auto tabular-nums" />
                                 </li>

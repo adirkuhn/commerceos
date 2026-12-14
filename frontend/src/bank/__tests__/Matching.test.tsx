@@ -50,6 +50,7 @@ describe('MatchPanel', () => {
 
     expect(await screen.findByText('RF reference')).toBeInTheDocument()
     expect(screen.getByText('same amount')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '2026-0001' })).toHaveAttribute('href', '/invoices/inv-1')
     await userEvent.keyboard('1')
     await waitFor(() => expect(api.linkTransaction).toHaveBeenCalledWith('t', 'tx-1', { invoice_id: 'inv-1' }))
   })
@@ -64,7 +65,9 @@ describe('MatchPanel', () => {
     const onChanged = vi.fn()
     renderAt(<MatchPanel token="t" transactionId="tx-1" accounts={[bankAccount()]} onClose={vi.fn()} onChanged={onChanged} />, '/bank')
 
-    const row = (await screen.findByRole('link', { name: 'Invoice 2026-0001' })).closest('li')!
+    const link = await screen.findByRole('link', { name: 'Invoice 2026-0001' })
+    expect(link).toHaveAttribute('href', '/invoices/inv-1')
+    const row = link.closest('li')!
     expect(within(row).getByText('automatically')).toBeInTheDocument()
     expect(screen.queryByText('Book the rest')).not.toBeInTheDocument()
     await userEvent.click(within(row).getByRole('button', { name: 'Undo this match' }))
@@ -102,7 +105,7 @@ describe('MatchPanel', () => {
     renderAt(<MatchPanel token="t" transactionId="tx-1" accounts={[bankAccount(), stripe]} onClose={vi.fn()} onChanged={vi.fn()} />, '/bank')
 
     await userEvent.click(await screen.findByRole('button', { name: 'Stripe' }))
-    expect(await screen.findByRole('link', { name: 'CO-1' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'CO-1' })).toHaveAttribute('href', '/sales-orders/o1')
     expect(screen.getAllByText('€100.00')).toHaveLength(2)
     expect(screen.getAllByText('€97.00')).toHaveLength(2)
     expect(screen.getByLabelText('Kept by the provider')).toHaveValue('3.00')
