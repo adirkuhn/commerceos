@@ -1,17 +1,22 @@
 // Package revolutbusiness reads the accounts and transactions of a Revolut
-// Business account through its Business API, with a read-only API key the
-// account holder creates in Revolut Business. It is not the Revolut
-// merchant API in infrastructure/revolut, which takes card payments.
+// Business account through its Business API, with an API key the account
+// holder creates in Revolut Business. A key made with a signing key needs
+// every request signed (Ed25519, see do). It is not the Revolut merchant
+// API in infrastructure/revolut, which takes card payments.
 package revolutbusiness
 
 import (
+	"bytes"
 	"context"
+	"crypto/ed25519"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -30,20 +35,41 @@ const (
 	maxResponse = 50 << 20
 )
 
-// Errors returned by Client.
+// Errors returned by Client: why Revolut refused a request. Revolut's own
+// message stays in the error's text, for the log only.
 var (
-	// ErrKeyRejected reports an API key Revolut does not accept: revoked,
-	// expired or without the permissions.
+	// ErrKeyRejected reports an API key Revolut does not accept (401):
+	// wrong, revoked or past its expiry date.
 	ErrKeyRejected = errors.New("revolut business: the API key was not accepted")
+	// ErrPermission reports a key without the permission the request
+	// needs (403).
+	ErrPermission = errors.New("revolut business: the API key lacks a permission")
+	// ErrSignature reports a request without the signature the key needs,
+	// or one Revolut could not verify with the public key it has.
+	ErrSignature = errors.New("revolut business: the request signature was refused")
+	// ErrIPRejected reports a key limited to IP addresses the request did
+	// not come from.
+	ErrIPRejected = errors.New("revolut business: the request's IP address is not allowed")
+	// ErrTimestamp reports a signed request whose time Revolut finds too
+	// far from its own.
+	ErrTimestamp = errors.New("revolut business: the request time was refused")
 	// ErrRateLimited reports Revolut's limit on requests.
 	ErrRateLimited = errors.New("revolut business: no more requests allowed for now")
+	// ErrRefused reports a request Revolut found wrong (400, 404, 409,
+	// 422): what was sent, not the key.
+	ErrRefused = errors.New("revolut business: the request was refused")
 )
 
 // Client calls the Business API with an API key.
 type Client struct {
 	BaseURL string
 	Key     string
-	HTTP    *http.Client
+	// SigningKey signs every request when set: a key made with a signing
+	// key in Revolut's API Console is refused without.
+	SigningKey ed25519.PrivateKey
+	// Now is the clock signatures are dated by; time.Now when nil.
+	Now  func() time.Time
+	HTTP *http.Client
 	// PageSize is the transactions asked per request; 1000, the most, when 0.
 	PageSize int
 }
@@ -244,16 +270,60 @@ func firstOf(a, b string) string {
 }
 
 func (c *Client) get(ctx context.Context, path string, out any) error {
+	return c.do(ctx, http.MethodGet, path, nil, out)
+}
+
+// signedMessage is what Revolut verifies a signature over: the timestamp,
+// the upper-case method, the path from /api on, the query string as sent
+// (without "?") and the minified JSON body, with nothing between them.
+func signedMessage(timestamp, method, path, query string, body []byte) string {
+	return timestamp + strings.ToUpper(method) + path + query + string(body)
+}
+
+// minified is body as minified JSON, sent and signed as is.
+func minified(body any) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(body); err != nil {
+		return nil, err
+	}
+	return bytes.TrimRight(buf.Bytes(), "\n"), nil
+}
+
+// do sends a request with body (nil: none) as JSON, signed when the client
+// has a signing key, and reads the answer into out (nil: ignored).
+func (c *Client) do(ctx context.Context, method, path string, body, out any) error {
 	base := c.BaseURL
 	if base == "" {
 		base = DefaultBaseURL
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(base, "/")+path, nil)
+	var payload []byte
+	if body != nil {
+		var err error
+		if payload, err = minified(body); err != nil {
+			return fmt.Errorf("revolut business: %w", err)
+		}
+	}
+	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(base, "/")+path, bytes.NewReader(payload))
 	if err != nil {
 		return err
 	}
 	req.Header.Set("Authorization", "Bearer "+c.Key)
 	req.Header.Set("Accept", "application/json")
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if c.SigningKey != nil {
+		now := time.Now
+		if c.Now != nil {
+			now = c.Now
+		}
+		ts := strconv.FormatInt(now().UnixMilli(), 10)
+		msg := signedMessage(ts, method, req.URL.EscapedPath(), req.URL.RawQuery, payload)
+		req.Header.Set("Revolut-Api-Timestamp", ts)
+		req.Header.Set("Revolut-Api-Signature", base64.StdEncoding.EncodeToString(ed25519.Sign(c.SigningKey, []byte(msg))))
+	}
 	httpClient := c.HTTP
 	if httpClient == nil {
 		httpClient = &http.Client{Timeout: 60 * time.Second}
@@ -268,23 +338,66 @@ func (c *Client) get(ctx context.Context, path string, out any) error {
 		return fmt.Errorf("revolut business: %w", err)
 	}
 	if resp.StatusCode >= 300 {
-		var p struct {
-			Message string `json:"message"`
-		}
-		_ = json.Unmarshal(raw, &p)
-		msg := firstOf(p.Message, http.StatusText(resp.StatusCode))
-		switch resp.StatusCode {
-		case http.StatusUnauthorized, http.StatusForbidden:
-			return fmt.Errorf("%w: %s", ErrKeyRejected, msg)
-		case http.StatusTooManyRequests:
-			return fmt.Errorf("%w: %s", ErrRateLimited, msg)
-		}
-		return fmt.Errorf("revolut business: %s (%d)", msg, resp.StatusCode)
+		return classify(resp.StatusCode, raw)
 	}
-	dec := json.NewDecoder(strings.NewReader(string(raw)))
+	if out == nil || len(bytes.TrimSpace(raw)) == 0 {
+		return nil
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
 	if err := dec.Decode(out); err != nil {
 		return fmt.Errorf("revolut business: read answer: %w", err)
 	}
 	return nil
+}
+
+// ipWords find a refusal for the IP address the request came from.
+var ipWords = regexp.MustCompile(`\bip\b|allowlist|whitelist`)
+
+// classify says why Revolut refused a request. Its message picks the case
+// where the status alone does not tell (a signature, the time or the IP
+// address can be refused with 400, 401 or 403); it is kept in the error's
+// text for the log, cut short, and never shown.
+func classify(status int, raw []byte) error {
+	var p struct {
+		Code    any    `json:"code"`
+		Message string `json:"message"`
+		ErrorID string `json:"error_id"`
+	}
+	_ = json.Unmarshal(raw, &p) // a body that is not JSON leaves only the status
+	msg := strings.TrimSpace(p.Message)
+	if r := []rune(msg); len(r) > 200 {
+		msg = string(r[:200])
+	}
+	detail := fmt.Sprintf("%s (%d", firstOf(msg, http.StatusText(status)), status)
+	if p.Code != nil {
+		detail += fmt.Sprintf(", code %v", p.Code)
+	}
+	if p.ErrorID != "" {
+		detail += ", error_id " + p.ErrorID
+	}
+	detail += ")"
+	lower := strings.ToLower(msg)
+	var kind error
+	switch {
+	case status == http.StatusTooManyRequests:
+		kind = ErrRateLimited
+	case status < 400 || status >= 500:
+		return fmt.Errorf("revolut business: %s", detail)
+	case strings.Contains(lower, "signature"):
+		kind = ErrSignature
+	case strings.Contains(lower, "timestamp"):
+		kind = ErrTimestamp
+	case ipWords.MatchString(lower):
+		kind = ErrIPRejected
+	case status == http.StatusUnauthorized:
+		kind = ErrKeyRejected
+	case status == http.StatusForbidden:
+		kind = ErrPermission
+	case status == http.StatusBadRequest, status == http.StatusNotFound, status == http.StatusConflict, status == http.StatusUnprocessableEntity:
+		kind = ErrRefused
+	default:
+		return fmt.Errorf("revolut business: %s", detail)
+	}
+	return fmt.Errorf("%w: %s", kind, detail)
 }

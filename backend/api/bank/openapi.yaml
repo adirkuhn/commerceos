@@ -458,6 +458,15 @@ paths:
         /payment-batches/check for the reason per document),
         BANK_BATCH_ACCOUNT, BANK_BATCH_DATE, BANK_BATCH_EMPTY,
         BANK_BATCH_DUPLICATE.
+        With method revolut_draft the batch is put in Revolut Business as one
+        payment draft at once, to approve and send in Revolut; nothing is
+        paid until the bank transaction comes in and is matched. Refused, the
+        batch is not kept: 422 BANK_BATCH_REVOLUT_OFF, BANK_BATCH_REVOLUT_ACCOUNT,
+        BANK_BATCH_REVOLUT_COUNTERPARTY (detail names the supplier),
+        BANK_BATCH_REVOLUT_REFUSED, BANK_BATCH_REVOLUT_PERMISSION or a
+        BANK_CONNECTION_* code. 502 BANK_BATCH_REVOLUT_UNSURE when Revolut did
+        not answer: the batch is kept, to send again with
+        /payment-batches/{id}/revolut-draft.
       requestBody:
         required: true
         content:
@@ -471,6 +480,39 @@ paths:
               schema: { $ref: '#/components/schemas/PaymentBatchResponse' }
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
+
+  /payment-batches/revolut-options:
+    get:
+      operationId: getRevolutPayOptions
+      summary: Whether batches can be paid through Revolut payment drafts, and from which accounts
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RevolutPayOptionsResponse' }
+
+  /payment-batches/{id}/revolut-draft:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: sendPaymentBatchToRevolut
+      summary: Put a Revolut batch in Revolut that is not there yet, as after Revolut did not answer
+      description: >
+        A draft Revolut already made for the batch is found by its title and
+        not made twice. 409 BANK_BATCH_REVOLUT_SENT, BANK_BATCH_NOT_REVOLUT;
+        other errors as when creating it, but a refused batch is kept.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentBatchResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
 
   /payment-batches/check:
     post:
@@ -519,7 +561,8 @@ paths:
       summary: The batch as a SEPA credit transfer file (pain.001.001.09) to upload to the bank
       description: >
         The first download makes the batch no longer a draft. 422
-        BANK_BATCH_NO_COMPANY_NAME when the company has no name to pay in.
+        BANK_BATCH_NO_COMPANY_NAME when the company has no name to pay in;
+        409 BANK_BATCH_REVOLUT_DRAFT for a batch paid through Revolut.
       responses:
         '200':
           description: The XML file; Content-Disposition names it.
@@ -527,6 +570,7 @@ paths:
             application/xml:
               schema: { type: string, format: binary }
         '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
   /bank-rules:
@@ -663,7 +707,13 @@ paths:
     post:
       operationId: connectBankKey
       summary: Connect Revolut Business with a read-only API key (owner/admin)
-      description: The key is stored sealed and never returned.
+      description: >
+        For a key made without a signing key; one made with a signing key
+        starts at /bank-connections/signing-keys. The key is stored sealed
+        and never returned. 422 with why Revolut refused it:
+        BANK_CONNECTION_KEY_REJECTED, BANK_CONNECTION_PERMISSION,
+        BANK_CONNECTION_SIGNATURE, BANK_CONNECTION_IP_NOT_ALLOWED,
+        BANK_CONNECTION_CLOCK, BANK_CONNECTION_RATE_LIMITED.
       requestBody:
         required: true
         content:
@@ -672,6 +722,26 @@ paths:
       responses:
         '201':
           description: connected
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankConnectionResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-connections/signing-keys:
+    post:
+      operationId: generateBankSigningKey
+      summary: Start a Revolut connection with a new signing key (owner/admin)
+      description: >
+        Makes an Ed25519 key pair and keeps the private key sealed; the
+        connection answered carries the public key (signing_public_key) to
+        upload in Revolut's API Console when making the API key. It is
+        pending until that key is put on it (PUT /bank-connections/{id}/key);
+        every request with it is signed. A connection never given its key
+        is cleared away like an unfinished consent.
+      responses:
+        '201':
+          description: started
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BankConnectionResponse' }
@@ -695,11 +765,47 @@ paths:
     put:
       operationId: replaceBankKey
       summary: Put a new API key on a Revolut connection (owner/admin)
+      description: >
+        Revolut is asked for the accounts with it, signed with the
+        connection's signing key if it has one. 422 as for
+        /bank-connections/keys.
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/BankKeyInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankConnectionResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-connections/{id}/signing-key:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: replaceBankSigningKey
+      summary: Sign a Revolut connection's requests with a new key pair (owner/admin)
+      description: >
+        The old key stops working at once: upload the new public key
+        (signing_public_key) to the API key in Revolut's API Console.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankConnectionResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: removeBankSigningKey
+      summary: Send a Revolut connection's requests unsigned again (owner/admin)
+      description: 422 BANK_CONNECTION_KEY_REQUIRED for a connection still waiting for its API key.
       responses:
         '200':
           description: ok
@@ -716,6 +822,10 @@ paths:
     post:
       operationId: syncBankConnection
       summary: Read a connection now (owner/admin); otherwise it is read once a day
+      description: >
+        A Revolut key is always asked again, whatever it was refused for
+        last time; the reason is kept in last_error_code until a reading
+        works.
       responses:
         '200':
           description: ok
@@ -794,6 +904,27 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/BankConnectionSettingsInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankConnectionSettingsResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-connection-settings/revolut-drafts:
+    put:
+      operationId: setRevolutDrafts
+      summary: Offer paying suppliers through Revolut payment drafts or not, and from which account by default (owner/admin)
+      description: >
+        account_id is an account read through a Revolut Business API key, or
+        "" for none. 422 BANK_BATCH_REVOLUT_ACCOUNT.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RevolutDraftsInput' }
       responses:
         '200':
           description: ok
@@ -1160,7 +1291,7 @@ components:
         data: { $ref: '#/components/schemas/BankSuggestions' }
     BankPayee:
       type: object
-      required: [document_id, reference, supplier_name, iban, bic, open_minor, currency, due_date, in_open_batch, problem]
+      required: [document_id, reference, supplier_name, iban, bic, open_minor, currency, due_date, in_open_batch, open_batch, problem]
       properties:
         document_id: { type: string }
         reference: { type: string }
@@ -1171,6 +1302,10 @@ components:
         currency: { type: string }
         due_date: { type: string, format: date, nullable: true }
         in_open_batch: { type: boolean, description: another batch not paid yet holds it }
+        open_batch:
+          nullable: true
+          description: that batch; null when none holds it
+          allOf: [{ $ref: '#/components/schemas/OpenBatchRef' }]
         problem: { type: string, description: 'the error code why it cannot be paid in full in a batch, "" when it can' }
     BankPayeeListResponse:
       type: object
@@ -1197,13 +1332,14 @@ components:
         creditor_reference: { type: string, description: a structured RF reference sent instead of the remittance }
     PaymentBatch:
       type: object
-      required: [id, account_id, execution_date, status, exported_at, total_minor, open_minor, items, created_at]
+      required: [id, account_id, method, execution_date, status, exported_at, total_minor, open_minor, items, created_at]
       properties:
         id: { type: string }
         account_id: { type: string }
+        method: { $ref: '#/components/schemas/PaymentBatchMethod' }
         execution_date: { type: string, format: date }
         status: { $ref: '#/components/schemas/PaymentBatchStatus' }
-        exported_at: { type: string, format: date-time, nullable: true }
+        exported_at: { type: string, format: date-time, nullable: true, description: when the file was first downloaded, or when Revolut made the payment draft }
         total_minor: { type: integer, format: int64 }
         open_minor: { type: integer, format: int64, description: not seen on the bank yet }
         items:
@@ -1222,10 +1358,15 @@ components:
         data:
           type: array
           items: { $ref: '#/components/schemas/PaymentBatch' }
+    PaymentBatchMethod:
+      type: string
+      enum: [sepa_file, revolut_draft]
+      description: sepa_file is a pain.001 file to upload to the bank; revolut_draft is a payment draft put in Revolut Business
     PaymentBatchInput:
       type: object
       required: [account_id, execution_date, items]
       properties:
+        method: { $ref: '#/components/schemas/PaymentBatchMethod' }
         account_id: { type: string }
         execution_date: { type: string, format: date }
         items:
@@ -1381,9 +1522,38 @@ components:
           type: array
           items: { $ref: '#/components/schemas/BankRule' }
 
+    OpenBatchRef:
+      type: object
+      required: [batch_id, method, execution_date, sent]
+      properties:
+        batch_id: { type: string }
+        method: { $ref: '#/components/schemas/PaymentBatchMethod' }
+        execution_date: { type: string, format: date }
+        sent: { type: boolean, description: the file was downloaded, or Revolut has the payment draft }
+    RevolutPayOptions:
+      type: object
+      required: [offered, default_account_id, account_ids]
+      properties:
+        offered: { type: boolean, description: Revolut drafts are switched on and an account is read through a Revolut API key }
+        default_account_id: { type: string, description: the account a draft pays from unless another is chosen }
+        account_ids:
+          type: array
+          items: { type: string }
+          description: the accounts read through a Revolut Business API key
+    RevolutPayOptionsResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/RevolutPayOptions' }
+    RevolutDraftsInput:
+      type: object
+      required: [offered, account_id]
+      properties:
+        offered: { type: boolean }
+        account_id: { type: string, maxLength: 64 }
     BankConnectionSettings:
       type: object
-      required: [enabled, enable_banking_app_id, key_set_at, key_fingerprint, redirect_url, enable_banking_offered, revolut_offered, cleanup_after_days]
+      required: [enabled, enable_banking_app_id, key_set_at, key_fingerprint, redirect_url, enable_banking_offered, revolut_offered, cleanup_after_days, revolut_drafts, revolut_drafts_account_id, revolut_drafts_offered]
       properties:
         enabled: { type: boolean }
         enable_banking_app_id: { type: string }
@@ -1393,6 +1563,9 @@ components:
         enable_banking_offered: { type: boolean }
         revolut_offered: { type: boolean }
         cleanup_after_days: { type: integer, description: "how many days a consent never given at the bank, or one that ended, stays before it is cleared away" }
+        revolut_drafts: { type: boolean, description: suppliers can be paid through Revolut payment drafts }
+        revolut_drafts_account_id: { type: string, description: 'the account a Revolut draft pays from unless another is chosen; "" for none' }
+        revolut_drafts_offered: { type: boolean, description: this installation can make Revolut payment drafts }
     BankConnectionSettingsResponse:
       type: object
       required: [data]
@@ -1425,7 +1598,7 @@ components:
         synced_at: { type: string, format: date-time, nullable: true }
     BankConnection:
       type: object
-      required: [id, provider, bank_name, country, status, valid_until, last_synced_at, last_error_code, next_attempt_at, accounts, offers, created_at]
+      required: [id, provider, bank_name, country, status, valid_until, last_synced_at, last_error_code, next_attempt_at, signing_public_key, accounts, offers, created_at]
       properties:
         id: { type: string }
         provider: { type: string, enum: [enablebanking, revolut] }
@@ -1434,8 +1607,17 @@ components:
         status: { type: string, enum: [pending, choose_accounts, no_accounts, linked, failing, expired] }
         valid_until: { type: string, format: date-time, nullable: true }
         last_synced_at: { type: string, format: date-time, nullable: true }
-        last_error_code: { type: string }
+        last_error_code:
+          type: string
+          description: why the last reading failed, an error code (e.g. BANK_CONNECTION_KEY_REJECTED); empty when it worked
         next_attempt_at: { type: string, format: date-time, nullable: true }
+        signing_public_key:
+          type: string
+          description: >
+            PEM public key of the Ed25519 key a Revolut connection's requests
+            are signed with, to upload in Revolut's API Console; empty when
+            they are not signed. Worked out from the private key, which is
+            never returned.
         accounts:
           type: array
           items: { $ref: '#/components/schemas/BankConnectionAccount' }

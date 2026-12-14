@@ -9,6 +9,7 @@ import { parseMinor } from '../invoices/numbers'
 import { deleteIncomingPayment, recordIncomingPayment } from './api'
 import { kindSign, type IncomingDocument } from './types'
 import { PaidViaBank, usePaidLinks } from '../bank/PaidViaBank'
+import { OpenBatchNote } from '../bank/OpenBatchNote'
 
 // What was paid for a booked purchase invoice or receipt, recorded by hand,
 // and what is left. On a credit note it is the money the supplier paid
@@ -64,6 +65,7 @@ export function IncomingPayments({ token, doc, onChange }: { token: string; doc:
       </div>
       {!booked && <p className="text-2xs text-ink-4">{t('payments.bookFirst')}</p>}
       {booked && doc.payments.length === 0 && !adding && <p className="text-2xs text-ink-4">{say('none')}</p>}
+      {booked && !credit && doc.settlement.balance_minor > 0 && <OpenBatchNote token={token} documentId={doc.id} />}
       <ul className="space-y-1 text-xs">
         {doc.payments.map(p => (
           <li key={p.id} className="flex items-center gap-2">

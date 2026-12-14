@@ -13,13 +13,16 @@ import (
 )
 
 type paymentBatchModel struct {
-	ID            string    `gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
-	TenantID      string    `gorm:"type:uuid"`
-	AccountID     string    `gorm:"type:uuid"`
+	ID            string `gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
+	TenantID      string `gorm:"type:uuid"`
+	AccountID     string `gorm:"type:uuid"`
+	Method        string
 	ExecutionDate time.Time `gorm:"type:date"`
 	ExportedAt    *time.Time
-	CreatedBy     *string `gorm:"type:uuid"`
-	CreatedAt     time.Time
+	// RevolutDraftID is Revolut's id of the batch's payment draft.
+	RevolutDraftID string
+	CreatedBy      *string `gorm:"type:uuid"`
+	CreatedAt      time.Time
 }
 
 func (paymentBatchModel) TableName() string { return "payment_batches" }
@@ -64,7 +67,12 @@ func (r *BankingRepo) CreateBatch(ctx context.Context, b *banking.PaymentBatch) 
 	if err != nil {
 		return err
 	}
-	m := paymentBatchModel{TenantID: b.TenantID, AccountID: b.AccountID, ExecutionDate: b.ExecutionDate, CreatedBy: b.CreatedBy, CreatedAt: b.CreatedAt}
+	method := b.Method
+	if method == "" {
+		method = banking.MethodSEPA
+	}
+	m := paymentBatchModel{TenantID: b.TenantID, AccountID: b.AccountID, Method: string(method), ExecutionDate: b.ExecutionDate,
+		CreatedBy: b.CreatedBy, CreatedAt: b.CreatedAt}
 	if err := tx.Create(&m).Error; err != nil {
 		return batchWriteErr("CreateBatch", err)
 	}
@@ -130,8 +138,8 @@ func (r *BankingRepo) withItems(tx *gorm.DB, ms []paymentBatchModel) ([]banking.
 	index := map[string]int{}
 	for i, m := range ms {
 		ids[i], index[m.ID] = m.ID, i
-		out[i] = banking.PaymentBatch{ID: m.ID, TenantID: m.TenantID, AccountID: m.AccountID, ExecutionDate: m.ExecutionDate.UTC(),
-			ExportedAt: m.ExportedAt, CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt}
+		out[i] = banking.PaymentBatch{ID: m.ID, TenantID: m.TenantID, AccountID: m.AccountID, Method: banking.BatchMethod(m.Method),
+			ExecutionDate: m.ExecutionDate.UTC(), ExportedAt: m.ExportedAt, RevolutDraftID: m.RevolutDraftID, CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt}
 	}
 	var rows []paymentBatchItemRow
 	if err := tx.Table("payment_batch_items").Select("payment_batch_items.*, "+itemPaidSQL+" AS paid_minor").
@@ -154,6 +162,22 @@ func (r *BankingRepo) MarkExported(ctx context.Context, id string, at time.Time)
 	}
 	if err := tx.Model(&paymentBatchModel{}).Where("id = ? AND exported_at IS NULL", id).Update("exported_at", at).Error; err != nil {
 		return fmt.Errorf("bankingRepo.MarkExported: %w", err)
+	}
+	return nil
+}
+
+func (r *BankingRepo) MarkSentToRevolut(ctx context.Context, id, draftID string, at time.Time) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	res := tx.Model(&paymentBatchModel{}).Where("id = ? AND method = ? AND exported_at IS NULL", id, banking.MethodRevolut).
+		Updates(map[string]any{"exported_at": at, "revolut_draft_id": draftID})
+	if res.Error != nil {
+		return fmt.Errorf("bankingRepo.MarkSentToRevolut: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return banking.ErrBatchRevolutSent
 	}
 	return nil
 }
@@ -189,11 +213,12 @@ func (r *BankingRepo) OpenItems(ctx context.Context, documentIDs []string) ([]ba
 		ExecutionDate time.Time
 		Exported      bool
 		CreditorIBAN  string `gorm:"column:creditor_iban"`
+		Method        string
 	}
 	q := tx.Table("payment_batch_items").Joins("JOIN payment_batches b ON b.id = payment_batch_items.batch_id").
 		Select("payment_batch_items.id AS item_id, b.id AS batch_id, payment_batch_items.document_id, " +
 			"payment_batch_items.amount_minor - " + itemPaidSQL + " AS open, b.execution_date, b.exported_at IS NOT NULL AS exported, " +
-			"payment_batch_items.creditor_iban").
+			"payment_batch_items.creditor_iban, b.method").
 		Where("payment_batch_items.amount_minor > " + itemPaidSQL)
 	if documentIDs != nil {
 		q = q.Where("payment_batch_items.document_id IN ?", documentIDs)
@@ -204,7 +229,8 @@ func (r *BankingRepo) OpenItems(ctx context.Context, documentIDs []string) ([]ba
 	out := make([]banking.OpenBatchItem, len(rows))
 	for i, row := range rows {
 		out[i] = banking.OpenBatchItem{ItemID: row.ItemID, BatchID: row.BatchID, DocumentID: row.DocumentID, Open: row.Open,
-			ExecutionDate: row.ExecutionDate.UTC(), Exported: row.Exported, CreditorIBAN: row.CreditorIBAN}
+			ExecutionDate: row.ExecutionDate.UTC(), Exported: row.Exported, CreditorIBAN: row.CreditorIBAN,
+			Method: banking.BatchMethod(row.Method)}
 	}
 	return out, nil
 }

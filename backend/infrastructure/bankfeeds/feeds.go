@@ -27,6 +27,7 @@ func New(secret, frontendBaseURL string) appbanking.Feeds {
 			return provider(app).Check(ctx)
 		},
 		Keys:        revolutbusiness.Link{},
+		Drafts:      revolutbusiness.Link{},
 		Secret:      secret,
 		RedirectURL: strings.TrimRight(frontendBaseURL, "/") + CallbackPath,
 	}

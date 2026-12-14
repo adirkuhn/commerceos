@@ -26,6 +26,8 @@ func (f *fakeSvc) Payables(_ context.Context, ids []string) ([]banking.Payee, er
 	return []banking.Payee{
 		{DocumentID: "doc-1", Reference: "INV-1", SupplierName: "Beispiel GmbH", IBAN: "NL20INGB0001234567", OpenMinor: 6050, Currency: "EUR", Payable: true},
 		{DocumentID: "doc-2", Reference: "INV-2", SupplierName: "Example Cloud Ltd", OpenMinor: 100, Currency: "EUR", Payable: true},
+		{DocumentID: "doc-3", Reference: "INV-3", SupplierName: "Beispiel GmbH", IBAN: "NL20INGB0001234567", OpenMinor: 100, Currency: "EUR", Payable: true, InOpenBatch: true,
+			Batch: &banking.OpenBatchItem{BatchID: "b-1", DocumentID: "doc-3", ExecutionDate: day, Exported: true, Method: banking.MethodRevolut}},
 	}, nil
 }
 
@@ -66,6 +68,23 @@ func (f *fakeSvc) ExportBatch(_ context.Context, id string) (*appbanking.File, e
 	return &appbanking.File{Name: "payments-2026-11-03.xml", Data: []byte("<Document/>")}, nil
 }
 
+func (f *fakeSvc) SendBatchToRevolut(_ context.Context, id string) (*banking.PaymentBatch, error) {
+	switch id {
+	case "b-sent":
+		return nil, banking.ErrBatchRevolutSent
+	case "b-unsure":
+		return nil, banking.ErrBatchRevolutUnsure
+	}
+	b := sampleBatch()
+	b.Method, b.RevolutDraftID = banking.MethodRevolut, "draft-1"
+	b.ExportedAt = &day
+	return &b, nil
+}
+
+func (f *fakeSvc) RevolutPayOptions(context.Context) (appbanking.RevolutPayOptions, error) {
+	return appbanking.RevolutPayOptions{Offered: true, DefaultAccountID: "acc-1", AccountIDs: []string{"acc-1"}}, nil
+}
+
 func (f *fakeSvc) MatchBatch(_ context.Context, txID, batchID string) (*appbanking.Matches, error) {
 	if batchID != "b-1" {
 		return nil, banking.ErrBatchAmountDiffers
@@ -83,9 +102,35 @@ func TestPayables(t *testing.T) {
 		} `json:"data"`
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
-	require.Len(t, body.Data, 2)
+	require.Len(t, body.Data, 3)
 	assert.Equal(t, "", body.Data[0].Problem)
 	assert.Equal(t, "BANK_BATCH_SUPPLIER_IBAN", body.Data[1].Problem)
+	assert.Contains(t, w.Body.String(), `"open_batch":null`)
+	assert.Contains(t, w.Body.String(), `"open_batch":{"batch_id":"b-1","execution_date":"2026-11-03","method":"revolut_draft","sent":true}`)
+}
+
+func TestPaymentBatch_RevolutDraft(t *testing.T) {
+	r := router(newFake())
+	w := do(t, r, http.MethodPost, "/api/v1/payment-batches", `{"method":"revolut_draft","account_id":"acc-1","execution_date":"2026-11-04","items":[{"document_id":"doc-1"}]}`)
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	assert.Equal(t, banking.MethodRevolut, lastBatchInput.Method)
+	assert.Contains(t, w.Body.String(), `"method":"sepa_file"`, "a batch without a method is a SEPA file")
+	assert.Equal(t, http.StatusUnprocessableEntity, do(t, r, http.MethodPost, "/api/v1/payment-batches", `{"method":"cheque","account_id":"acc-1","execution_date":"2026-11-04","items":[{"document_id":"doc-1"}]}`).Code)
+
+	w = do(t, r, http.MethodPost, "/api/v1/payment-batches/b-1/revolut-draft", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"method":"revolut_draft"`)
+	assert.Contains(t, w.Body.String(), `"status":"exported"`)
+	w = do(t, r, http.MethodPost, "/api/v1/payment-batches/b-sent/revolut-draft", "")
+	assert.Equal(t, http.StatusConflict, w.Code)
+	assert.Contains(t, w.Body.String(), "BANK_BATCH_REVOLUT_SENT")
+	w = do(t, r, http.MethodPost, "/api/v1/payment-batches/b-unsure/revolut-draft", "")
+	assert.Equal(t, http.StatusBadGateway, w.Code)
+	assert.Contains(t, w.Body.String(), "BANK_BATCH_REVOLUT_UNSURE")
+
+	w = do(t, r, http.MethodGet, "/api/v1/payment-batches/revolut-options", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.JSONEq(t, `{"data":{"offered":true,"default_account_id":"acc-1","account_ids":["acc-1"]}}`, w.Body.String())
 }
 
 func TestCreateAndCheckPaymentBatch(t *testing.T) {

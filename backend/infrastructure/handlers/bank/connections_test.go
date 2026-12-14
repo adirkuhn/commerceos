@@ -65,6 +65,15 @@ func (f *fakeSvc) SetEnableBankingKey(_ context.Context, key string) (*appbankin
 	return f.settingsView(), nil
 }
 
+func (f *fakeSvc) UpdateRevolutDrafts(_ context.Context, offered bool, accountID string) (*appbanking.SettingsView, error) {
+	if accountID == "not-revolut" {
+		return nil, banking.ErrBatchRevolutAccount
+	}
+	v := f.settingsView()
+	v.RevolutDrafts, v.RevolutDraftsAccountID, v.RevolutDraftsOffered = offered, accountID, true
+	return v, nil
+}
+
 func (f *fakeSvc) RemoveEnableBankingKey(context.Context) (*appbanking.SettingsView, error) {
 	if f.err != nil {
 		return nil, f.err
@@ -132,6 +141,37 @@ func (f *fakeSvc) ConnectKey(_ context.Context, key string) (*banking.Connection
 
 func (f *fakeSvc) ReplaceKey(ctx context.Context, _, key string) (*banking.Connection, error) {
 	return f.ConnectKey(ctx, key)
+}
+
+const fakePublicKey = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAexample\n-----END PUBLIC KEY-----\n"
+
+func (f *fakeSvc) GenerateSigningKey(_ context.Context, id string) (*banking.Connection, error) {
+	if err := f.off(); err != nil {
+		return nil, err
+	}
+	if id == "" {
+		id = "conn-3"
+	} else if id != "conn-2" {
+		return nil, banking.ErrConnectionNotFound
+	}
+	return &banking.Connection{ID: id, Provider: banking.FeedRevolut, BankName: "Revolut Business", SigningKeyEncrypted: "sealed-private"}, nil
+}
+
+func (f *fakeSvc) RemoveSigningKey(_ context.Context, id string) (*banking.Connection, error) {
+	if err := f.off(); err != nil {
+		return nil, err
+	}
+	if id != "conn-2" {
+		return nil, banking.ErrConnectionKeyRequired
+	}
+	return &banking.Connection{ID: id, Provider: banking.FeedRevolut, BankName: "Revolut Business", KeyEncrypted: "sealed"}, nil
+}
+
+func (f *fakeSvc) SigningPublicKey(c banking.Connection) string {
+	if c.SigningKeyEncrypted == "" {
+		return ""
+	}
+	return fakePublicKey
 }
 
 func (f *fakeSvc) Disconnect(_ context.Context, id string) error {
@@ -264,6 +304,54 @@ func TestConnections_ConnectFlow(t *testing.T) {
 	assert.Equal(t, "BANK_CONNECTION_NOT_OFFERED", errorCode(t, w.Body.Bytes()))
 }
 
+func TestConnections_SigningKeyFlow(t *testing.T) {
+	f := newFake()
+	f.feedsOn = true
+	r := router(f)
+
+	w := do(t, r, http.MethodPost, "/api/v1/bank-connections/signing-keys", "")
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	var out struct {
+		Data struct {
+			ID               string `json:"id"`
+			Status           string `json:"status"`
+			SigningPublicKey string `json:"signing_public_key"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &out))
+	assert.Equal(t, "conn-3", out.Data.ID)
+	assert.Equal(t, "pending", out.Data.Status, "it waits for the API key")
+	assert.Equal(t, fakePublicKey, out.Data.SigningPublicKey)
+	assert.NotContains(t, w.Body.String(), "sealed-private")
+
+	w = do(t, r, http.MethodPut, "/api/v1/bank-connections/conn-2/signing-key", "")
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), "BEGIN PUBLIC KEY")
+	assert.Equal(t, http.StatusNotFound, do(t, r, http.MethodPut, "/api/v1/bank-connections/nope/signing-key", "").Code)
+
+	w = do(t, r, http.MethodDelete, "/api/v1/bank-connections/conn-2/signing-key", "")
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), `"signing_public_key":""`)
+	w = do(t, r, http.MethodDelete, "/api/v1/bank-connections/conn-3/signing-key", "")
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Equal(t, "BANK_CONNECTION_KEY_REQUIRED", errorCode(t, w.Body.Bytes()))
+
+	f.err = banking.ErrConnectionForbidden
+	assert.Equal(t, http.StatusForbidden, do(t, r, http.MethodPost, "/api/v1/bank-connections/signing-keys", "").Code)
+}
+
+func TestConnections_SayWhyRevolutRefusedTheKey(t *testing.T) {
+	f := newFake()
+	f.feedsOn = true
+	for _, e := range []error{banking.ErrConnectionKeyRejected, banking.ErrConnectionPermission, banking.ErrConnectionSignature,
+		banking.ErrConnectionIPNotAllowed, banking.ErrConnectionClock} {
+		f.err = e
+		w := do(t, router(f), http.MethodPost, "/api/v1/bank-connections/keys", `{"key":"k"}`)
+		assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+		assert.Equal(t, e.(interface{ Code() string }).Code(), errorCode(t, w.Body.Bytes()))
+	}
+}
+
 func TestConnections_MembersAreRefused(t *testing.T) {
 	f := newFake()
 	f.feedsOn = true
@@ -282,7 +370,8 @@ func TestConnectionSettings_SetUpFromTheScreen(t *testing.T) {
 	w := do(t, r, http.MethodGet, "/api/v1/bank-connection-settings", "")
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.JSONEq(t, `{"data":{"enabled":false,"enable_banking_app_id":"","key_set_at":null,"key_fingerprint":"",
-		"redirect_url":"https://app.example.com/bank/connections/callback","enable_banking_offered":true,"revolut_offered":true,"cleanup_after_days":30}}`, w.Body.String())
+		"redirect_url":"https://app.example.com/bank/connections/callback","enable_banking_offered":true,"revolut_offered":true,"cleanup_after_days":30,
+		"revolut_drafts":false,"revolut_drafts_account_id":"","revolut_drafts_offered":false}}`, w.Body.String())
 
 	w = do(t, r, http.MethodPost, "/api/v1/bank-connection-settings/check", "")
 	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
@@ -320,4 +409,17 @@ func TestConnectionSettings_Refused(t *testing.T) {
 	f.err = banking.ErrConnectionForbidden
 	w = do(t, router(f), http.MethodGet, "/api/v1/bank-connection-settings", "")
 	assert.Equal(t, http.StatusForbidden, w.Code)
+}
+
+func TestSetRevolutDrafts(t *testing.T) {
+	r := router(newFake())
+	w := do(t, r, http.MethodPut, "/api/v1/bank-connection-settings/revolut-drafts", `{"offered":true,"account_id":"acc-1"}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"revolut_drafts":true`)
+	assert.Contains(t, w.Body.String(), `"revolut_drafts_account_id":"acc-1"`)
+	assert.Contains(t, w.Body.String(), `"revolut_drafts_offered":true`)
+
+	w = do(t, r, http.MethodPut, "/api/v1/bank-connection-settings/revolut-drafts", `{"offered":true,"account_id":"not-revolut"}`)
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Contains(t, w.Body.String(), "BANK_BATCH_REVOLUT_ACCOUNT")
 }

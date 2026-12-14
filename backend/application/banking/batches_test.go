@@ -82,6 +82,15 @@ func (m *memBatches) MarkExported(_ context.Context, id string, at time.Time) er
 	return nil
 }
 
+func (m *memBatches) MarkSentToRevolut(_ context.Context, id, draftID string, at time.Time) error {
+	b := m.byID[id]
+	if b.ExportedAt != nil {
+		return banking.ErrBatchRevolutSent
+	}
+	b.SentToRevolut(draftID, at)
+	return nil
+}
+
 func (m *memBatches) DeleteBatch(_ context.Context, id string) error {
 	delete(m.byID, id)
 	return nil
@@ -97,7 +106,7 @@ func (m *memBatches) OpenItems(_ context.Context, ids []string) ([]banking.OpenB
 		for _, it := range m.read(*b).Items {
 			if it.Open() > 0 && (ids == nil || want[it.DocumentID]) {
 				out = append(out, banking.OpenBatchItem{ItemID: it.ID, BatchID: b.ID, DocumentID: it.DocumentID, Open: it.Open(),
-					ExecutionDate: b.ExecutionDate, Exported: b.ExportedAt != nil, CreditorIBAN: it.CreditorIBAN})
+					ExecutionDate: b.ExecutionDate, Exported: b.ExportedAt != nil, CreditorIBAN: it.CreditorIBAN, Method: b.Method})
 			}
 		}
 	}

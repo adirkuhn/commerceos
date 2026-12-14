@@ -3,7 +3,7 @@ import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import type {
   BankAccount, BankAccountInput, BankConnection, BankConnectionSettings, ConnectableBank, ConnectionAvailability, BankImport, BankRule, BankRuleInput, BankTransaction, BankTransactionInput, CsvMapping,
-  BatchProblem, ImportPreview, LinkInput, Matches, PaidLink, Payee, PaymentBatch, PaymentBatchInput, Payout, PayoutBooking, PayoutBookingInput, Suggestions,
+  BatchProblem, RevolutPayOptions, ImportPreview, LinkInput, Matches, PaidLink, Payee, PaymentBatch, PaymentBatchInput, Payout, PayoutBooking, PayoutBookingInput, Suggestions,
   TransactionFilter, TransactionPage,
 } from './types'
 
@@ -172,6 +172,16 @@ export function createBatch(token: string, input: PaymentBatchInput): Promise<Pa
   return codedRequest<PaymentBatch>('POST', `${api()}/payment-batches`, token, input)
 }
 
+/** Whether batches can be paid through Revolut payment drafts, and from which accounts. */
+export function getRevolutPayOptions(token: string): Promise<RevolutPayOptions> {
+  return codedRequest<RevolutPayOptions>('GET', `${api()}/payment-batches/revolut-options`, token)
+}
+
+/** Puts a Revolut batch in Revolut that is not there yet; a draft made before is found, not made twice. */
+export function sendBatchToRevolut(token: string, id: string): Promise<PaymentBatch> {
+  return codedRequest<PaymentBatch>('POST', `${batch(id)}/revolut-draft`, token)
+}
+
 export function deleteBatch(token: string, id: string): Promise<void> {
   return codedRequest<void>('DELETE', batch(id), token)
 }
@@ -223,6 +233,22 @@ export function replaceKey(token: string, id: string, key: string): Promise<Bank
   return codedRequest<BankConnection>('PUT', `${connection(id)}/key`, token, { key })
 }
 
+/**
+ * Makes a key pair for signing Revolut requests. Without an id it starts a
+ * connection that waits for the API key made with its public key; with one
+ * it replaces that connection's signing key.
+ */
+export function generateSigningKey(token: string, id?: string): Promise<BankConnection> {
+  return id
+    ? codedRequest<BankConnection>('PUT', `${connection(id)}/signing-key`, token)
+    : codedRequest<BankConnection>('POST', `${api()}/bank-connections/signing-keys`, token)
+}
+
+/** Sends a Revolut connection's requests unsigned again. */
+export function removeSigningKey(token: string, id: string): Promise<BankConnection> {
+  return codedRequest<BankConnection>('DELETE', `${connection(id)}/signing-key`, token)
+}
+
 export function syncConnection(token: string, id: string): Promise<{ added: number; skipped: number }> {
   return codedRequest('POST', `${connection(id)}/sync`, token)
 }
@@ -254,6 +280,11 @@ export function saveConnectionSettings(token: string, input: { enabled: boolean;
 /** Sets the Enable Banking application's private key (PEM); it is never returned. */
 export function setEnableBankingKey(token: string, key: string): Promise<BankConnectionSettings> {
   return codedRequest<BankConnectionSettings>('PUT', `${settingsURL()}/key`, token, { key })
+}
+
+/** Offers paying suppliers through Revolut payment drafts or not, and from which account by default. */
+export function setRevolutDrafts(token: string, offered: boolean, accountId: string): Promise<BankConnectionSettings> {
+  return codedRequest<BankConnectionSettings>('PUT', `${settingsURL()}/revolut-drafts`, token, { offered, account_id: accountId })
 }
 
 export function removeEnableBankingKey(token: string): Promise<BankConnectionSettings> {

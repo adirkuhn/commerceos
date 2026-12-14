@@ -16,23 +16,26 @@ import (
 )
 
 type bankConnectionModel struct {
-	ID             string `gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
-	TenantID       string `gorm:"type:uuid"`
-	Provider       string
-	BankName       string
-	Country        string
-	SessionID      string
-	KeyEncrypted   string
-	StateHash      string
-	ValidUntil     *time.Time
-	LastSyncedAt   *time.Time
-	LastErrorCode  string
-	Failures       int
-	NextAttemptAt  *time.Time
-	ExpiryWarnedAt *time.Time
-	CreatedBy      *string `gorm:"type:uuid"`
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	ID           string `gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
+	TenantID     string `gorm:"type:uuid"`
+	Provider     string
+	BankName     string
+	Country      string
+	SessionID    string
+	KeyEncrypted string
+	// SigningKeyEncrypted is the sealed private key requests are signed
+	// with; its public key is derived from it.
+	SigningKeyEncrypted string
+	StateHash           string
+	ValidUntil          *time.Time
+	LastSyncedAt        *time.Time
+	LastErrorCode       string
+	Failures            int
+	NextAttemptAt       *time.Time
+	ExpiryWarnedAt      *time.Time
+	CreatedBy           *string `gorm:"type:uuid"`
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
 }
 
 func (bankConnectionModel) TableName() string { return "bank_connections" }
@@ -78,7 +81,7 @@ func (r *BankConnectionRepo) tx(ctx context.Context) (*gorm.DB, error) {
 func connectionToModel(c *banking.Connection) bankConnectionModel {
 	return bankConnectionModel{
 		ID: c.ID, TenantID: c.TenantID, Provider: string(c.Provider), BankName: c.BankName, Country: c.Country,
-		SessionID: c.SessionID, KeyEncrypted: c.KeyEncrypted, StateHash: c.StateHash, ValidUntil: utcPtr(c.ValidUntil),
+		SessionID: c.SessionID, KeyEncrypted: c.KeyEncrypted, SigningKeyEncrypted: c.SigningKeyEncrypted, StateHash: c.StateHash, ValidUntil: utcPtr(c.ValidUntil),
 		LastSyncedAt: utcPtr(c.LastSyncedAt), LastErrorCode: c.LastErrorCode, Failures: c.Failures,
 		NextAttemptAt: utcPtr(c.NextAttemptAt), ExpiryWarnedAt: utcPtr(c.ExpiryWarnedAt), CreatedBy: c.CreatedBy,
 		CreatedAt: c.CreatedAt.UTC(), UpdatedAt: c.UpdatedAt.UTC(),
@@ -88,7 +91,7 @@ func connectionToModel(c *banking.Connection) bankConnectionModel {
 func connectionFromModel(m bankConnectionModel) banking.Connection {
 	return banking.Connection{
 		ID: m.ID, TenantID: m.TenantID, Provider: banking.FeedProvider(m.Provider), BankName: m.BankName, Country: m.Country,
-		SessionID: m.SessionID, KeyEncrypted: m.KeyEncrypted, StateHash: m.StateHash, ValidUntil: utcPtr(m.ValidUntil),
+		SessionID: m.SessionID, KeyEncrypted: m.KeyEncrypted, SigningKeyEncrypted: m.SigningKeyEncrypted, StateHash: m.StateHash, ValidUntil: utcPtr(m.ValidUntil),
 		LastSyncedAt: utcPtr(m.LastSyncedAt), LastErrorCode: m.LastErrorCode, Failures: m.Failures,
 		NextAttemptAt: utcPtr(m.NextAttemptAt), ExpiryWarnedAt: utcPtr(m.ExpiryWarnedAt), CreatedBy: m.CreatedBy,
 		CreatedAt: m.CreatedAt.UTC(), UpdatedAt: m.UpdatedAt.UTC(),
@@ -230,7 +233,7 @@ func (r *BankConnectionRepo) SaveConnection(ctx context.Context, c *banking.Conn
 	m := connectionToModel(c)
 	res := tx.Model(&bankConnectionModel{}).Where("id = ?", c.ID).Updates(map[string]any{
 		"bank_name": m.BankName, "country": m.Country, "session_id": m.SessionID, "key_encrypted": m.KeyEncrypted,
-		"state_hash": m.StateHash, "valid_until": m.ValidUntil, "last_synced_at": m.LastSyncedAt,
+		"signing_key_encrypted": m.SigningKeyEncrypted, "state_hash": m.StateHash, "valid_until": m.ValidUntil, "last_synced_at": m.LastSyncedAt,
 		"last_error_code": m.LastErrorCode, "failures": m.Failures, "next_attempt_at": m.NextAttemptAt,
 		"expiry_warned_at": m.ExpiryWarnedAt, "updated_at": m.UpdatedAt,
 	})
@@ -342,6 +345,8 @@ type bankConnectionSettingsModel struct {
 	EnablebankingKeyEncrypted string     `gorm:"column:enablebanking_key_encrypted"`
 	EnablebankingKeySetAt     *time.Time `gorm:"column:enablebanking_key_set_at"`
 	CleanupAfterDays          int
+	RevolutDrafts             bool
+	RevolutDraftsAccountID    *string `gorm:"type:uuid"`
 	UpdatedAt                 time.Time
 }
 
@@ -368,7 +373,8 @@ func (r *BankConnectionRepo) GetSettings(ctx context.Context) (*banking.Connecti
 	return &banking.ConnectionSettings{
 		TenantID: m.TenantID, Enabled: m.Enabled, EnableBankingAppID: m.EnablebankingAppID,
 		EnableBankingKeyEncrypted: m.EnablebankingKeyEncrypted, EnableBankingKeySetAt: utcPtr(m.EnablebankingKeySetAt),
-		CleanupAfterDays: m.CleanupAfterDays, UpdatedAt: m.UpdatedAt.UTC(),
+		CleanupAfterDays: m.CleanupAfterDays, RevolutDrafts: m.RevolutDrafts, RevolutDraftsAccountID: deref(m.RevolutDraftsAccountID),
+		UpdatedAt: m.UpdatedAt.UTC(),
 	}, nil
 }
 
@@ -387,7 +393,10 @@ func (r *BankConnectionRepo) SaveSettings(ctx context.Context, s *banking.Connec
 	m := bankConnectionSettingsModel{
 		TenantID: s.TenantID, Enabled: s.Enabled, EnablebankingAppID: s.EnableBankingAppID,
 		EnablebankingKeyEncrypted: s.EnableBankingKeyEncrypted, EnablebankingKeySetAt: utcPtr(s.EnableBankingKeySetAt),
-		CleanupAfterDays: s.CleanupAfterDays, UpdatedAt: s.UpdatedAt.UTC(),
+		CleanupAfterDays: s.CleanupAfterDays, RevolutDrafts: s.RevolutDrafts, UpdatedAt: s.UpdatedAt.UTC(),
+	}
+	if s.RevolutDraftsAccountID != "" {
+		m.RevolutDraftsAccountID = &s.RevolutDraftsAccountID
 	}
 	if err := tx.Save(&m).Error; err != nil {
 		return fmt.Errorf("bankConnectionRepo save settings: %w", err)

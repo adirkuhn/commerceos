@@ -7,7 +7,7 @@ import { bankAccount, bankTransaction } from './fixtures'
 
 vi.mock('../api', () => ({
   listAccounts: vi.fn(), listPayables: vi.fn(), listBatches: vi.fn(), checkBatch: vi.fn(), createBatch: vi.fn(),
-  deleteBatch: vi.fn(), exportBatch: vi.fn(), matchBatch: vi.fn(),
+  deleteBatch: vi.fn(), exportBatch: vi.fn(), matchBatch: vi.fn(), getRevolutPayOptions: vi.fn(), sendBatchToRevolut: vi.fn(),
   getMatches: vi.fn(), getSuggestions: vi.fn(), linkTransaction: vi.fn(), unlinkPayment: vi.fn(), unlinkAllocation: vi.fn(),
   getPayout: vi.fn(), createTransaction: vi.fn(),
 }))
@@ -17,6 +17,7 @@ vi.mock('../../invoices/api', () => ({ listInvoices: vi.fn(() => Promise.resolve
 vi.mock('../../incoming/api', () => ({ listIncoming: vi.fn(() => Promise.resolve([])) }))
 import * as api from '../api'
 import { downloadBlob } from '../../newsletter/download'
+import { CodedApiError } from '../../api/codedApiError'
 import { SupplierPayments } from '../SupplierPayments'
 import { MatchPanel } from '../MatchPanel'
 import type { Payee, PaymentBatch, Suggestions } from '../types'
@@ -24,13 +25,13 @@ import type { Payee, PaymentBatch, Suggestions } from '../types'
 function payee(over: Partial<Payee> = {}): Payee {
   return {
     document_id: 'doc-1', reference: 'INV-1', supplier_name: 'Beispiel GmbH', iban: 'NL20INGB0001234567', bic: '', open_minor: 6050,
-    currency: 'EUR', due_date: '2026-12-10', in_open_batch: false, problem: '', ...over,
+    currency: 'EUR', due_date: '2026-12-10', in_open_batch: false, open_batch: null, problem: '', ...over,
   }
 }
 
 function batch(over: Partial<PaymentBatch> = {}): PaymentBatch {
   return {
-    id: 'b-1', account_id: 'acc-1', execution_date: '2026-12-05', status: 'exported', exported_at: '2026-12-04T09:00:00Z',
+    id: 'b-1', account_id: 'acc-1', method: 'sepa_file', execution_date: '2026-12-05', status: 'exported', exported_at: '2026-12-04T09:00:00Z',
     total_minor: 9050, open_minor: 9050, created_at: '2026-12-04T09:00:00Z',
     items: [
       { id: 'i-1', document_id: 'doc-1', amount_minor: 6050, paid_minor: 0, creditor_name: 'Beispiel GmbH', creditor_iban: 'NL20INGB0001234567', creditor_bic: '', remittance: 'INV-1', creditor_reference: '' },
@@ -44,6 +45,71 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(api.listAccounts).mockResolvedValue([bankAccount()])
   vi.mocked(api.listBatches).mockResolvedValue([])
+  vi.mocked(api.getRevolutPayOptions).mockResolvedValue({ offered: false, default_account_id: '', account_ids: [] })
+})
+
+describe('SupplierPayments through Revolut', () => {
+  const revolutAccount = bankAccount({ id: 'acc-rev', name: 'Revolut EUR', iban: '' })
+
+  it('puts picked documents in a Revolut payment draft from the default account', async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([bankAccount(), revolutAccount])
+    vi.mocked(api.getRevolutPayOptions).mockResolvedValue({ offered: true, default_account_id: 'acc-rev', account_ids: ['acc-rev'] })
+    vi.mocked(api.listPayables).mockResolvedValue([payee()])
+    vi.mocked(api.checkBatch).mockResolvedValue([])
+    vi.mocked(api.createBatch).mockResolvedValue(batch({ method: 'revolut_draft' }))
+    renderAt(<SupplierPayments token="t" pick={['doc-1']} onBack={vi.fn()} />, '/bank/payments')
+
+    const dialog = await screen.findByRole('dialog', { name: 'New payment batch' })
+    await userEvent.click(await within(dialog).findByRole('radio', { name: 'Revolut payment draft' }))
+    const account = within(dialog).getByLabelText('Pay from')
+    expect(account).toHaveValue('acc-rev')
+    expect(within(account).getAllByRole('option')).toHaveLength(1)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Put in Revolut' }))
+
+    await waitFor(() => expect(api.createBatch).toHaveBeenCalledWith('t', expect.objectContaining({ method: 'revolut_draft', account_id: 'acc-rev' })))
+    expect(api.checkBatch).toHaveBeenCalledWith('t', expect.objectContaining({ method: 'revolut_draft' }))
+  })
+
+  it('names the supplier Revolut refused, and keeps the dialog open', async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([revolutAccount])
+    vi.mocked(api.getRevolutPayOptions).mockResolvedValue({ offered: true, default_account_id: 'acc-rev', account_ids: ['acc-rev'] })
+    vi.mocked(api.listPayables).mockResolvedValue([payee()])
+    vi.mocked(api.checkBatch).mockResolvedValue([])
+    vi.mocked(api.createBatch).mockRejectedValue(new CodedApiError('BANK_BATCH_REVOLUT_COUNTERPARTY', 'refused', 'Beispiel GmbH'))
+    renderAt(<SupplierPayments token="t" pick={['doc-1']} onBack={vi.fn()} />, '/bank/payments')
+
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(await within(dialog).findByRole('radio', { name: 'Revolut payment draft' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Put in Revolut' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("Revolut refused a supplier as a counterparty. Check the supplier's name, IBAN and BIC. (Beispiel GmbH)")
+  })
+
+  it('offers no Revolut draft when the shop does not pay through Revolut', async () => {
+    vi.mocked(api.listPayables).mockResolvedValue([payee()])
+    renderAt(<SupplierPayments token="t" pick={['doc-1']} onBack={vi.fn()} />, '/bank/payments')
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(api.getRevolutPayOptions).toHaveBeenCalled())
+    expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument()
+  })
+
+  it('shows a Revolut batch as waiting in Revolut, without a file, and sends an unconfirmed one again', async () => {
+    vi.mocked(api.listPayables).mockResolvedValue([payee({ in_open_batch: true, problem: 'BANK_BATCH_IN_OTHER_BATCH',
+      open_batch: { batch_id: 'b-1', method: 'revolut_draft', execution_date: '2026-12-05', sent: true } })])
+    vi.mocked(api.listBatches).mockResolvedValue([
+      batch({ method: 'revolut_draft' }),
+      batch({ id: 'b-2', method: 'revolut_draft', status: 'draft', exported_at: null, execution_date: '2026-12-06' }),
+    ])
+    vi.mocked(api.sendBatchToRevolut).mockResolvedValue(batch({ id: 'b-2', method: 'revolut_draft' }))
+    renderAt(<SupplierPayments token="t" onBack={vi.fn()} />, '/bank/payments')
+
+    expect(await screen.findByText('In Revolut draft')).toBeInTheDocument()
+    expect(screen.getByText('Not in Revolut yet')).toBeInTheDocument()
+    expect(screen.getByText(/^In a Revolut payment draft for/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Download file' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Send to Revolut again' }))
+    await waitFor(() => expect(api.sendBatchToRevolut).toHaveBeenCalledWith('t', 'b-2'))
+  })
 })
 
 describe('SupplierPayments', () => {

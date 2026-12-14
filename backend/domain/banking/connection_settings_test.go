@@ -9,6 +9,7 @@ import (
 	"encoding/pem"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -118,5 +119,23 @@ func TestKeyFingerprint_Refused(t *testing.T) {
 	} {
 		_, err := banking.KeyFingerprint(key)
 		assert.ErrorIs(t, err, banking.ErrConnectionKeyInvalid, name)
+	}
+}
+
+func TestConnectionSettings_RevolutDrafts(t *testing.T) {
+	s := banking.DefaultConnectionSettings("t1")
+	if s.RevolutDrafts || s.RevolutDraftsAccountID != "" {
+		t.Fatalf("drafts are off by default: %+v", s)
+	}
+	later := time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
+
+	s.SetRevolutDrafts(true, " acc-1 ", later)
+
+	if !s.RevolutDrafts || s.RevolutDraftsAccountID != "acc-1" || !s.UpdatedAt.Equal(later) {
+		t.Errorf("settings = %+v", s)
+	}
+	s.SetRevolutDrafts(false, "", later)
+	if s.RevolutDrafts || s.RevolutDraftsAccountID != "" {
+		t.Errorf("settings = %+v", s)
 	}
 }

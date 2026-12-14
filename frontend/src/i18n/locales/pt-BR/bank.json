@@ -321,7 +321,26 @@
     "amountFor": "Valor para {{name}}",
     "total": "Total",
     "cancel": "Cancelar",
-    "create": "Criar lote"
+    "create": "Criar lote",
+    "method": "Como pagar",
+    "methods": {
+      "sepa_file": "Arquivo SEPA para enviar",
+      "revolut_draft": "Rascunho de pagamento no Revolut"
+    },
+    "revolutHelp": "Os pagamentos vão para o Revolut Business como um rascunho. Aprove e envie no Revolut; a fatura conta como paga quando o pagamento aparecer no banco.",
+    "noRevolutAccount": "Nenhuma conta ativa em euros é lida por uma chave de API do Revolut Business.",
+    "createRevolut": "Colocar no Revolut",
+    "sending": "Enviando ao Revolut…",
+    "revolutStatus": {
+      "draft": "Ainda não no Revolut",
+      "exported": "Em rascunho no Revolut"
+    },
+    "sendAgain": "Enviar ao Revolut de novo",
+    "inRevolutDraft": "Num rascunho de pagamento do Revolut para {{date}}",
+    "notInRevolut": "Num lote do Revolut para {{date}} que o Revolut não confirmou; envie de novo em Pagamentos a fornecedores.",
+    "inRevolutDraftNote": "Num rascunho de pagamento do Revolut para {{date}}. Aprove no Revolut; fica pago aqui quando o banco mostrar.",
+    "inBatchNote": "Num lote de pagamentos para {{date}}; fica pago aqui quando o banco mostrar.",
+    "openPayments": "Pagamentos a fornecedores"
   },
   "connections": {
     "heading": "Conexões bancárias",
@@ -338,9 +357,9 @@
     "loadingBanks": "Carregando bancos…",
     "goToBank": "Ir para o banco",
     "revolutTitle": "Revolut Business",
-    "revolutText": "Conecte com uma chave de API somente leitura criada no Revolut Business (Configurações → API).",
+    "revolutText": "Conecte com uma chave de API criada no API Console do Revolut. Dê a ela Accounts: Read e Transactions: Read; para pagar fornecedores por rascunhos de pagamento, também Payment drafts e Counterparties: Read e Write.",
     "pasteKey": "Colar uma chave de API",
-    "keyLabel": "Chave de API somente leitura",
+    "keyLabel": "Chave de API",
     "keyHint": "A chave é guardada criptografada e nunca mais é mostrada.",
     "connect": "Conectar",
     "cancel": "Cancelar",
@@ -372,7 +391,8 @@
       "no_accounts": "Nenhuma conta",
       "linked": "Conectado",
       "failing": "Não lido",
-      "expired": "Acesso encerrado"
+      "expired": "Acesso encerrado",
+      "pending_key": "Aguardando a chave de API"
     },
     "openSettings": "Abrir as configurações das conexões bancárias",
     "ebNotSetUp": "Para conectar um banco pela Enable Banking, configure primeiro o aplicativo em Configurações.",
@@ -384,6 +404,25 @@
       "none": "Não buscar nenhuma",
       "done_one": "{{count}} conta será buscada.",
       "done_other": "{{count}} contas serão buscadas."
+    },
+    "makeSigningKey": "Criar primeiro uma chave de assinatura",
+    "signingHint": "O Revolut pede uma chave de assinatura ao criar a chave de API? Crie uma aqui primeiro.",
+    "signing": {
+      "title": "Chave de assinatura",
+      "publicKey": "Chave pública",
+      "copy": "Copiar chave pública",
+      "copied": "Copiado.",
+      "stepsPending": "No API Console do Revolut, crie uma nova chave de API com Accounts: Read e Transactions: Read. Quando ele pedir uma chave de assinatura, cole esta chave pública. Depois cole aqui a chave de API que o Revolut mostrar.",
+      "text": "Toda requisição com a chave de API desta conexão é assinada. Esta chave pública acompanha a chave de API no API Console do Revolut.",
+      "pasteKey": "Colar a chave de API",
+      "add": "Adicionar chave de assinatura",
+      "addHint": "Só é necessária se a chave de API foi criada com uma chave de assinatura.",
+      "replace": "Criar nova chave de assinatura",
+      "confirmReplace": "Criar uma nova chave de assinatura?",
+      "confirmReplaceText": "A chave atual para de funcionar na hora: envie a nova chave pública para a chave de API no API Console do Revolut.",
+      "remove": "Parar de assinar",
+      "confirmRemove": "Parar de assinar as requisições?",
+      "confirmRemoveText": "As requisições voltam a ser enviadas sem assinatura. O Revolut as recusa se a chave de API foi criada com uma chave de assinatura."
     }
   },
   "settings": {
@@ -420,9 +459,18 @@
     "check": "Testar aplicativo",
     "checking": "Testando…",
     "checkOk": "A Enable Banking aceitou o aplicativo.",
-    "revolutText": "O Revolut Business é conectado com uma chave de API somente leitura, colada na página Conexões bancárias quando as conexões estiverem ligadas.",
+    "revolutText": "O Revolut Business é conectado com uma chave de API (assinada, se o Revolut pedir), colada na página Conexões bancárias quando as conexões estiverem ligadas.",
     "openConnections": "Abrir Conexões bancárias",
     "save": "Salvar",
-    "saved": "Salvo."
+    "saved": "Salvo.",
+    "draftsTitle": "Pagar fornecedores pelo Revolut",
+    "draftsIntro": "Faturas de compra lançadas podem ir para o Revolut Business como rascunho de pagamento. Você aprova e envia no Revolut; o CommerceOS nunca envia dinheiro.",
+    "draftsOffered": "Oferecer rascunhos de pagamento do Revolut ao pagar fornecedores",
+    "draftsAccount": "Pagar por padrão de",
+    "draftsAccountNone": "A primeira conta Revolut",
+    "draftsNoAccount": "Conecte primeiro uma conta Revolut Business com uma chave de API.",
+    "draftsPermissions": "No API Console do Revolut, dê à chave de API Payment drafts: Read e Write e Counterparties: Read e Write, além de Accounts e Transactions: Read.",
+    "draftsSave": "Salvar pagamentos Revolut",
+    "draftsSaving": "Salvando…"
   }
 }

@@ -29,6 +29,12 @@ type SettingsView struct {
 	RevolutOffered       bool
 	// CleanupAfterDays is how long a consent never given, or ended, stays.
 	CleanupAfterDays int
+	// RevolutDrafts: suppliers can be paid through Revolut payment drafts,
+	// from RevolutDraftsAccountID unless another is chosen.
+	RevolutDrafts          bool
+	RevolutDraftsAccountID string
+	// RevolutDraftsOffered: this installation can make Revolut drafts.
+	RevolutDraftsOffered bool
 }
 
 // What changed, for the settings event.
@@ -36,6 +42,8 @@ const (
 	settingsChanged = "settings"
 	keySet          = "key_set"
 	keyRemoved      = "key_removed"
+	// revolutDraftsChanged: paying through Revolut drafts was set.
+	revolutDraftsChanged = "revolut_drafts"
 )
 
 func (s *Service) settingsAdmin(ctx context.Context) error {
@@ -49,7 +57,8 @@ func (s *Service) view(st *banking.ConnectionSettings) *SettingsView {
 	v := &SettingsView{
 		Enabled: st.Enabled, EnableBankingAppID: st.EnableBankingAppID, KeySetAt: st.EnableBankingKeySetAt,
 		RedirectURL: s.feeds.RedirectURL, EnableBankingOffered: s.feeds.Consent != nil, RevolutOffered: s.feeds.Keys != nil,
-		CleanupAfterDays: st.CleanupAfterDays,
+		CleanupAfterDays: st.CleanupAfterDays, RevolutDrafts: st.RevolutDrafts, RevolutDraftsAccountID: st.RevolutDraftsAccountID,
+		RevolutDraftsOffered: s.feeds.Drafts != nil,
 	}
 	if st.EnableBankingKeyEncrypted != "" {
 		if key, err := crypto.Decrypt(s.feeds.Secret, st.EnableBankingKeyEncrypted); err == nil {
