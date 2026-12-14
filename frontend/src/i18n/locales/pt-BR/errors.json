@@ -753,6 +753,8 @@
   "BANK_ALLOCATION_NOTE_TOO_LONG": "Uma nota tem no máximo 200 caracteres.",
   "BANK_LINK_NOT_FOUND": "Conciliação não encontrada.",
   "BANK_LINK_TARGET_NOT_OPEN": "A fatura ou o documento não pode receber este pagamento.",
+  "BANK_PROPOSAL_NOT_FOUND": "Conciliação proposta não encontrada.",
+  "BANK_PROPOSAL_STALE": "A conciliação proposta não corresponde mais: a transação ou o documento mudou desde então. Ela foi removida.",
   "BANK_LINK_CURRENCY_DIFFERS": "A fatura ou o documento está em outra moeda que a conta.",
   "BANK_RULE_NAME_REQUIRED": "Uma regra precisa de um nome com no máximo 80 caracteres.",
   "BANK_RULE_NAME_TAKEN": "Outra regra já tem este nome.",

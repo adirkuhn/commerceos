@@ -58,6 +58,12 @@ var (
 		"A Revolut connection's requests are signed with a new key, or no longer signed; entity_id is the connection (data: change set|removed). Never the key.")
 	BankConnectionSettingsUpdated = defineAction("bank.connection_settings.updated",
 		"A shop's live bank connection settings were changed; entity_id is the tenant (data: enabled, enable_banking, change: settings, key_set, key_removed or revolut_drafts). Never the application id or the key.")
+	BankMatchProposalsUpdated = defineAction("bank.match_proposals.updated",
+		"Unmatched transactions were looked at for the document each clearly pays, and proposals for the shop to confirm were made or taken away; entity_id is the tenant (data: trigger import|search, checked, added, dropped).")
+	BankMatchProposalConfirmed = defineAction("bank.match_proposal.confirmed",
+		"The shop confirmed a proposed match: the transaction now pays the document; entity_id is the proposal (data: transaction_id, target invoice|incoming).")
+	BankMatchProposalRejected = defineAction("bank.match_proposal.rejected",
+		"The shop turned a proposed match down; it is not proposed again; entity_id is the proposal (data: transaction_id, target invoice|incoming).")
 	BankPaymentBatchMatched = defineAction("bank.payment_batch.matched",
 		"One debit was matched with every open payment of a batch; entity_id is the batch (data: transaction_id, items, amount_minor_units).")
 )

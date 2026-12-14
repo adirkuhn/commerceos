@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-427 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+430 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -90,6 +90,9 @@ Payload (`events.EntityAction`):
 | `bank.connection_settings.updated` | action | A shop's live bank connection settings were changed; entity_id is the tenant (data: enabled, enable_banking, change: settings, key_set, key_removed or revolut_drafts). Never the application id or the key. | envelope |
 | `bank.csv_mapping.updated` | action | How an account's own CSV exports read was set; entity_id is the account (data: format). | envelope |
 | `bank.import.deleted` | action | An import was undone: its transactions were removed; entity_id is the import (data: account_id, removed). | envelope |
+| `bank.match_proposal.confirmed` | action | The shop confirmed a proposed match: the transaction now pays the document; entity_id is the proposal (data: transaction_id, target invoice\|incoming). | envelope |
+| `bank.match_proposal.rejected` | action | The shop turned a proposed match down; it is not proposed again; entity_id is the proposal (data: transaction_id, target invoice\|incoming). | envelope |
+| `bank.match_proposals.updated` | action | Unmatched transactions were looked at for the document each clearly pays, and proposals for the shop to confirm were made or taken away; entity_id is the tenant (data: trigger import\|search, checked, added, dropped). | envelope |
 | `bank.payment_batch.created` | action | A supplier payment batch was made; entity_id is the batch (data: account_id, execution_date, items, total_minor_units, method sepa_file\|revolut_draft). | envelope |
 | `bank.payment_batch.deleted` | action | A payment batch with nothing matched was deleted; entity_id is the batch (data: reason revolut_refused when Revolut refused its payment draft). | envelope |
 | `bank.payment_batch.exported` | action | A payment batch's SEPA file was downloaded; entity_id is the batch (data: items, total_minor_units, first). | envelope |

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import clsx from 'clsx'
-import { ArrowLeft, Link2, Pencil, Plus, Trash2, Upload } from 'lucide-react'
+import { ArrowLeft, Link2, Pencil, Plus, Sparkles, Trash2, Upload } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { Money } from '../format/amountVisibility'
@@ -9,10 +9,11 @@ import { useDateFormat } from '../format/DateFormatProvider'
 import { SearchField } from '../pricelist/SearchField'
 import Pagination from '../components/common/Pagination'
 import { useConfirm } from '../components/common/useConfirm'
-import { deleteAccount, deleteTransaction, getAccount, listAccounts, listImports, listTransactions, undoImport } from './api'
+import { deleteAccount, deleteTransaction, getAccount, listAccounts, listImports, listProposals, listTransactions, searchProposals, undoImport } from './api'
 import { AccountForm } from './AccountForm'
 import { ImportDialog } from './ImportDialog'
 import { MatchPanel, StateBadge } from './MatchPanel'
+import { ReviewList } from './ReviewList'
 import { TransactionForm } from './TransactionForm'
 import type { BankAccount, BankImport, BankTransaction } from './types'
 import { primary, secondary } from './ui'
@@ -20,7 +21,7 @@ import { primary, secondary } from './ui'
 const PER_PAGE = 50
 const DIRECTIONS = ['all', 'in', 'out'] as const
 type Direction = typeof DIRECTIONS[number]
-const STATES = ['all', 'open', 'matched'] as const
+const STATES = ['all', 'open', 'review', 'matched'] as const
 type StateFilter = typeof STATES[number]
 const TH = 'px-3 py-2.5 font-medium text-ink-4 caps-label'
 
@@ -48,6 +49,10 @@ export function BankAccountPage({ token, id, onBack }: { token: string; id: stri
   const [importing, setImporting] = useState(false)
   const [txForm, setTxForm] = useState<BankTransaction | 'new' | null>(null)
   const [stateFilter, setStateFilter] = useState<StateFilter>('all')
+  const [toReview, setToReview] = useState(0)
+  const [searching, setSearching] = useState(false)
+  const [searched, setSearched] = useState('')
+  const reviewing = stateFilter === 'review'
   const [params, setParams] = useSearchParams()
   const matching = params.get('tx')
   const openMatch = (txId: string | null) => setParams(p => {
@@ -74,6 +79,15 @@ export function BankAccountPage({ token, id, onBack }: { token: string; id: stri
 
   useEffect(() => {
     let live = true
+    listProposals(token, { account_id: id, per_page: 1 })
+      .then(p => { if (live) setToReview(p.meta.total) })
+      .catch(e => { if (live) setError(apiErrorText(e) ?? t('account.loadFailed')) })
+    return () => { live = false }
+  }, [token, id, reload, t])
+
+  useEffect(() => {
+    if (reviewing) return
+    let live = true
     listTransactions(token, {
       account_id: id, page, per_page: PER_PAGE, q: search || undefined, from: from || undefined, to: to || undefined,
       direction: direction === 'all' ? undefined : direction, state: stateFilter === 'all' ? undefined : stateFilter,
@@ -81,9 +95,24 @@ export function BankAccountPage({ token, id, onBack }: { token: string; id: stri
       .then(p => { if (live) { setTxs(p.data); setTotal(p.meta.total) } })
       .catch(e => { if (live) setError(apiErrorText(e) ?? t('account.loadFailed')) })
     return () => { live = false }
-  }, [token, id, page, search, from, to, direction, stateFilter, reload, t])
+  }, [token, id, page, search, from, to, direction, stateFilter, reviewing, reload, t])
 
   const refresh = () => setReload(n => n + 1)
+
+  async function lookForMatches() {
+    setSearching(true)
+    setSearched('')
+    setError('')
+    try {
+      const run = await searchProposals(token)
+      setSearched(t('match.review.searched', { count: run.added, checked: run.checked, open: run.open }))
+      refresh()
+    } catch (e) {
+      setError(apiErrorText(e) ?? t('match.failed'))
+    } finally {
+      setSearching(false)
+    }
+  }
 
   // The next transaction still to match after the one open: on this page
   // if there is one, else the newest open one of the account.
@@ -175,6 +204,8 @@ export function BankAccountPage({ token, id, onBack }: { token: string; id: stri
           {account && account.transactions === 0 && (
             <button type="button" onClick={() => { void removeAccount() }} className={`${secondary} text-danger`}><Trash2 size={13} /> {t('form.delete')}</button>
           )}
+          <button type="button" onClick={() => { void lookForMatches() }} disabled={!account || searching} title={t('match.review.searchHint')}
+            className={secondary}><Sparkles size={13} /> {searching ? t('match.review.searching') : t('match.review.search')}</button>
           <button type="button" onClick={() => { openMatch(null); void nextOpen() }} disabled={!account} className={secondary}><Link2 size={13} /> {t('match.start')}</button>
           <button type="button" onClick={() => setImporting(true)} disabled={!account?.active} className={secondary}><Upload size={13} /> {t('account.import')}</button>
           <button type="button" onClick={() => setTxForm('new')} disabled={!account?.active} className={primary}><Plus size={13} /> {t('account.add')}</button>
@@ -195,6 +226,9 @@ export function BankAccountPage({ token, id, onBack }: { token: string; id: stri
             <button key={s} type="button" aria-pressed={stateFilter === s} onClick={() => setStateFilter(s)}
               className={clsx('px-2.5 py-1 text-xs rounded-md', stateFilter === s ? 'bg-accent/10 text-accent font-medium' : 'text-ink-3 hover:text-ink')}>
               {t(`match.filter.${s}`)}
+              {s === 'review' && toReview > 0 && (
+                <span className="ml-1 rounded-full bg-accent text-white px-1.5 text-2xs tabular-nums">{toReview}</span>
+              )}
             </button>
           ))}
         </div>
@@ -205,11 +239,13 @@ export function BankAccountPage({ token, id, onBack }: { token: string; id: stri
         <label className="text-2xs text-ink-4">{t('account.to')}
           <input type="date" value={to} onChange={e => setTo(e.target.value)} className="ml-1 rounded-md border border-line bg-raised px-2 py-1 text-xs text-ink" />
         </label>
-        <span className="text-xs text-ink-4">{t('account.count', { count: total })}</span>
+        {!reviewing && <span className="text-xs text-ink-4">{t('account.count', { count: total })}</span>}
       </div>
       {error && <p role="alert" className="px-5 py-2 text-xs text-danger">{error}</p>}
+      {searched && <p role="status" className="px-5 py-2 text-xs text-ink-3">{searched}</p>}
       <div className="flex-1 overflow-auto">
-        <table className="w-full text-xs">
+        {reviewing && <ReviewList token={token} accountId={id} reload={reload} onChanged={refresh} onOpen={openMatch} />}
+        {!reviewing && <table className="w-full text-xs">
           <thead className="sticky top-0 z-10 bg-sunken border-b border-line">
             <tr>
               <th className={`${TH} text-left`}>{t('account.col.date')}</th>
@@ -250,8 +286,8 @@ export function BankAccountPage({ token, id, onBack }: { token: string; id: stri
               </tr>
             ))}
           </tbody>
-        </table>
-        {total > PER_PAGE && <div className="px-5 py-3"><Pagination page={page} pageSize={PER_PAGE} totalItems={total} onPageChange={setPage} /></div>}
+        </table>}
+        {!reviewing && total > PER_PAGE && <div className="px-5 py-3"><Pagination page={page} pageSize={PER_PAGE} totalItems={total} onPageChange={setPage} /></div>}
         {imports.length > 0 && (
           <section className="px-5 py-4 border-t border-line">
             <h2 className="text-2xs font-semibold text-ink-4 caps-label mb-1.5">{t('account.imports')}</h2>

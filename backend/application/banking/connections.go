@@ -929,6 +929,7 @@ func (j *Syncer) Run(ctx context.Context) error {
 		return fmt.Errorf("syncBankConnections: %w", err)
 	}
 	shops := map[string]*banking.ConnectionSettings{}
+	synced := map[string]bool{}
 	for i := range all {
 		c := &all[i]
 		tctx := tenant.AsTenant(ctx, c.TenantID)
@@ -956,6 +957,15 @@ func (j *Syncer) Run(ctx context.Context) error {
 			if _, err := s.syncOne(tctx, c); err != nil {
 				log.Printf("bank connection %s: %v", c.ID, err)
 			}
+			synced[c.TenantID] = true
+		}
+	}
+	// Once a day, after the shop's banks were read, look at all its
+	// unmatched transactions again: documents added since may now be the
+	// clear match of an older transaction.
+	for tenantID := range synced {
+		if _, err := s.SearchProposals(tenant.AsTenant(ctx, tenantID)); err != nil {
+			log.Printf("bank proposals for tenant %s: %v", tenantID, err)
 		}
 	}
 	return nil

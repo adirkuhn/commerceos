@@ -70,6 +70,9 @@ export function MatchPanel({ token, transactionId, accounts, onClose, onNext, on
   const [payout, setPayout] = useState<Payout | null>(null)
   // The fee as typed; it starts as the estimate, and is sent only once changed.
   const [fee, setFee] = useState('')
+  // With a clear best suggestion the others fold away until asked for.
+  const [showOthers, setShowOthers] = useState(false)
+  useEffect(() => { setShowOthers(false) }, [transactionId])
 
   const load = useCallback(async () => {
     setError('')
@@ -188,6 +191,11 @@ export function MatchPanel({ token, transactionId, accounts, onClose, onNext, on
 
   // Keys work wherever the focus is, except while typing in a field.
   const keys = useRef<(e: globalThis.KeyboardEvent) => void>(() => {})
+  const docs = sugg?.documents ?? []
+  const best = docs[0]?.best ? docs[0] : null
+  const others = best ? docs.slice(1) : []
+  const shown = best && !showOthers ? [best] : docs
+
   keys.current = (e: globalThis.KeyboardEvent) => {
     const target = e.target as HTMLElement | null
     if (target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)) {
@@ -198,7 +206,7 @@ export function MatchPanel({ token, transactionId, accounts, onClose, onNext, on
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); return }
     if (e.key === 'n' && onNext) { e.preventDefault(); e.stopPropagation(); onNext(); return }
     const n = Number(e.key)
-    const docs = sugg?.documents ?? []
+    const docs = shown
     if (n >= 1 && n <= 9 && docs[n - 1] && open !== 0 && !busy) {
       e.preventDefault()
       e.stopPropagation()
@@ -313,15 +321,17 @@ export function MatchPanel({ token, transactionId, accounts, onClose, onNext, on
                 )}
                 <section aria-label={t('match.suggestions')}>
                   <h3 className={h2}>{incoming ? t('match.likelyInvoices') : t('match.likelyDocuments')}</h3>
-                  {(sugg?.documents ?? []).length === 0
+                  {docs.length === 0
                     ? <p className="text-xs text-ink-4">{t('match.noSuggestions')}</p>
                     : (
                       <ul className="space-y-1.5">
-                        {sugg!.documents.map((s, i) => (
-                          <li key={s.id} className="flex items-center gap-2 rounded-lg border border-line px-3 py-2">
+                        {shown.map((s, i) => (
+                          <li key={s.id} className={clsx('flex items-center gap-2 rounded-lg border px-3 py-2',
+                            s.best ? 'border-accent/40 bg-accent/5' : 'border-line')}>
                             <kbd className="text-2xs text-ink-4 border border-line rounded px-1">{i + 1}</kbd>
                             <div className="min-w-0 flex-1">
                               <p className="text-xs text-ink truncate">
+                                {s.best && <span className="mr-1 rounded bg-accent text-white px-1.5 text-2xs font-medium">{t('match.best')}</span>}
                                 {s.refund && <span className="mr-1 rounded bg-warning/10 text-warning px-1.5 text-2xs">{t('match.refund')}</span>}
                                 {s.kind === 'invoice'
                                   ? <EntityLink type="invoice" id={s.id} className="hover:underline">{s.number || s.reference || '—'}</EntityLink>
@@ -332,11 +342,17 @@ export function MatchPanel({ token, transactionId, accounts, onClose, onNext, on
                               </p>
                             </div>
                             <Money minor={s.open_minor} currency={s.currency} className="text-xs tabular-nums text-ink-2" />
-                            <button type="button" disabled={busy} onClick={() => takeSuggestion(s)} className={primary}>{t('match.take')}</button>
+                            <button type="button" disabled={busy} onClick={() => takeSuggestion(s)} className={s.best || !best ? primary : secondary}>{t('match.take')}</button>
                           </li>
                         ))}
                       </ul>
                     )}
+                  {others.length > 0 && (
+                    <button type="button" aria-expanded={showOthers} onClick={() => setShowOthers(v => !v)}
+                      className="mt-1.5 text-2xs text-ink-3 hover:text-ink">
+                      {showOthers ? t('match.othersHide') : t('match.others', { count: others.length })}
+                    </button>
+                  )}
                   <form className="mt-2 flex gap-2" onSubmit={e => { e.preventDefault(); void find() }}>
                     <input value={query} onChange={e => setQuery(e.target.value)} className={input}
                       aria-label={incoming ? t('match.findInvoice') : t('match.findDocument')}

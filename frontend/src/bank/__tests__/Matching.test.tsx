@@ -40,7 +40,7 @@ describe('MatchPanel', () => {
     vi.mocked(api.getSuggestions).mockResolvedValue({
       ...none,
       documents: [{ kind: 'invoice', id: 'inv-1', number: '2026-0001', reference: '', open_minor: 12100, currency: 'EUR', due_date: null,
-        party_name: 'Jan Voorbeeld', score: 90, reasons: ['rf', 'amount'], refund: false, batch_id: null }],
+        party_name: 'Jan Voorbeeld', score: 90, best: true, reasons: ['rf', 'amount'], refund: false, batch_id: null }],
     })
     vi.mocked(api.linkTransaction).mockResolvedValue(matches({
       transaction: { ...tx, linked_minor: 12100, state: 'matched' },
@@ -53,6 +53,33 @@ describe('MatchPanel', () => {
     expect(screen.getByRole('link', { name: '2026-0001' })).toHaveAttribute('href', '/invoices/inv-1')
     await userEvent.keyboard('1')
     await waitFor(() => expect(api.linkTransaction).toHaveBeenCalledWith('t', 'tx-1', { invoice_id: 'inv-1' }))
+  })
+
+  it('shows a clear best match first and folds the weaker ones away', async () => {
+    const out = bankTransaction({ id: 'tx-1', amount_minor: -25000, description: 'Invoice payment' })
+    const bill = { kind: 'incoming' as const, number: '', open_minor: 25000, currency: 'EUR', due_date: null, party_name: 'Example Software B.V.',
+      refund: false, batch_id: null }
+    vi.mocked(api.getMatches).mockResolvedValue({ transaction: out, payments: [], allocations: [] })
+    vi.mocked(api.getSuggestions).mockResolvedValue({
+      ...none,
+      documents: [
+        { ...bill, id: 'named', reference: '2026-985941', score: 90, best: true, reasons: ['number', 'amount', 'name', 'date'] },
+        { ...bill, id: 'other', reference: '2026-985940', score: 50, best: false, reasons: ['amount', 'name', 'date'] },
+      ],
+    })
+    vi.mocked(api.linkTransaction).mockResolvedValue({ transaction: out, payments: [], allocations: [] })
+    renderAt(<MatchPanel token="t" transactionId="tx-1" accounts={[bankAccount()]} onClose={vi.fn()} onChanged={vi.fn()} />, '/bank')
+
+    expect(await screen.findByText('Best match')).toBeInTheDocument()
+    expect(screen.getByText(/2026-985941/)).toBeInTheDocument()
+    expect(screen.queryByText(/2026-985940/)).not.toBeInTheDocument()
+    await userEvent.keyboard('2')
+    expect(api.linkTransaction).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Other possibilities (1)' }))
+    expect(screen.getByText(/2026-985940/)).toBeInTheDocument()
+    await userEvent.keyboard('2')
+    await waitFor(() => expect(api.linkTransaction).toHaveBeenCalledWith('t', 'tx-1', { incoming_document_id: 'other' }))
   })
 
   it('shows matches with how they were made, and undoes one', async () => {
