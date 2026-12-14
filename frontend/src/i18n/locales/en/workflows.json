@@ -129,6 +129,8 @@
     "actionDraft": "Make a draft invoice",
     "actionIssue": "Make and issue the invoice",
     "email": "Email it to the customer",
+    "settle": "Record the payment when the order is paid",
+    "settleHelp": "A paid order's total is booked as paid on the issue date, on the account set for its payment method below. Without one, the invoice stays open and you get a notification.",
     "activeFrom": "Invoices orders made from {{date}}.",
     "add": "Add a rule",
     "saveRule": "Save rule",
@@ -136,5 +138,20 @@
     "deleteConfirm": "Delete rule “{{name}}”? Invoices it made stay.",
     "loadFailed": "The rules could not be loaded.",
     "saveFailed": "The rule could not be saved."
+  },
+  "ruleSettings": {
+    "title": "Settings for every rule",
+    "help": "These apply to the order → invoice rules of every workflow.",
+    "walkIn": "Bill sales without a customer to",
+    "walkInStandard": "Private customer",
+    "walkInHelp": "Used when an order has no customer and no billing name, such as a sale at the till. Left empty, invoices say “Private customer” in their own language.",
+    "accounts": "Account per payment method",
+    "accountsHelp": "Where a rule that records the payment books it. Payment providers pay out in batches, so a card or Revolut sale is booked on the provider’s account, not matched with the bank.",
+    "noAccount": "Not set",
+    "noAccounts": "No bank accounts yet: add one under Bank first.",
+    "save": "Save settings",
+    "saved": "Saved.",
+    "loadFailed": "The settings could not be loaded.",
+    "saveFailed": "The settings could not be saved."
   }
 }

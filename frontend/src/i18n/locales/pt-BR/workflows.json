@@ -129,6 +129,8 @@
     "actionDraft": "Criar um rascunho de fatura",
     "actionIssue": "Criar e emitir a fatura",
     "email": "Enviar por e-mail ao cliente",
+    "settle": "Registrar o pagamento quando o pedido estiver pago",
+    "settleHelp": "O total de um pedido pago é lançado como pago na data de emissão, na conta definida abaixo para a forma de pagamento. Sem conta, a fatura fica em aberto e você recebe uma notificação.",
     "activeFrom": "Fatura pedidos feitos a partir de {{date}}.",
     "add": "Adicionar regra",
     "saveRule": "Salvar regra",
@@ -136,5 +138,20 @@
     "deleteConfirm": "Excluir a regra “{{name}}”? As faturas que ela criou ficam.",
     "loadFailed": "Não foi possível carregar as regras.",
     "saveFailed": "Não foi possível salvar a regra."
+  },
+  "ruleSettings": {
+    "title": "Configurações de todas as regras",
+    "help": "Valem para as regras pedido → fatura de todos os fluxos.",
+    "walkIn": "Faturar vendas sem cliente para",
+    "walkInStandard": "Consumidor final",
+    "walkInHelp": "Usado quando um pedido não tem cliente nem nome de faturamento, como uma venda no caixa. Vazio, a fatura diz “Consumidor final” no próprio idioma.",
+    "accounts": "Conta por forma de pagamento",
+    "accountsHelp": "Onde uma regra que registra o pagamento o lança. Provedores de pagamento repassam em lotes, então uma venda no cartão ou Revolut é lançada na conta do provedor, não conciliada com o banco.",
+    "noAccount": "Não definida",
+    "noAccounts": "Nenhuma conta bancária ainda: adicione uma em Banco primeiro.",
+    "save": "Salvar configurações",
+    "saved": "Salvo.",
+    "loadFailed": "Não foi possível carregar as configurações.",
+    "saveFailed": "Não foi possível salvar as configurações."
   }
 }
