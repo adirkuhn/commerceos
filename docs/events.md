@@ -261,8 +261,8 @@ Payload (`events.EntityAction`):
 |---|---|---|---|
 | `incoming.attachment.added` | action | A file was attached to an incoming document; entity_id is the attachment (data: document_id, content_type, size_bytes). | envelope |
 | `incoming.attachment.deleted` | action | A file was removed from a draft incoming document; entity_id is the attachment (data: document_id). | envelope |
-| `incoming.document.booked` | action | An incoming document was booked and is fixed; entity_id is the document (data: kind, gross_minor_units, currency). | envelope |
-| `incoming.document.created` | action | A purchase invoice, receipt or general document was added as a draft; entity_id is the document (data: kind, files, purchase_order_id and delivery_preselected when made from a purchase order's receiving). | envelope |
+| `incoming.document.booked` | action | An incoming document was booked and is fixed; entity_id is the document (data: kind, gross_minor_units as printed -- positive on a credit note, which the supplier owes back --, currency). | envelope |
+| `incoming.document.created` | action | A purchase invoice, receipt, credit note or general document was added as a draft; entity_id is the document (data: kind, files, purchase_order_id and delivery_preselected when made from a purchase order's receiving). | envelope |
 | `incoming.document.deleted` | action | A draft incoming document was deleted with its files; entity_id is the document (data: kind). | envelope |
 | `incoming.document.delivery_set` | action | A draft purchase order invoice was linked to one of the order's deliveries, or unlinked; entity_id is the document (data: delivery_id, empty when unlinked; repost_document_ids, the order's booked invoices without a delivery, which post again). | envelope |
 | `incoming.document.exchange_rate_set` | action | An exchange rate was typed in on a draft incoming document in another currency than the shop's, or cleared to take the rate of its date; entity_id is the document (data: currency, typed_in). | envelope |

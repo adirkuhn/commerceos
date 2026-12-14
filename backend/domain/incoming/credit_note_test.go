@@ -107,3 +107,13 @@ func TestLessons_CreditNoteTeachesAsAPurchaseInvoice(t *testing.T) {
 	}
 	assert.NotEmpty(t, d.Lessons())
 }
+
+// Reading a credit note again keeps the invoice it corrects.
+func TestApply_KeepsTheInvoiceACreditNoteCorrects(t *testing.T) {
+	d := draft(t, incoming.CreditNote)
+	require.NoError(t, d.Revise(incoming.Input{SupplierID: d.SupplierID, Reference: d.Reference, Currency: "EUR", CorrectsReference: "FAC 1"}, day))
+	var r incoming.Recognition
+	_, err := r.Apply(d, incoming.Proposal{Reference: incoming.Propose("NC-2", incoming.MarkRead)}, day)
+	require.NoError(t, err)
+	assert.Equal(t, "FAC 1", d.CorrectsReference)
+}

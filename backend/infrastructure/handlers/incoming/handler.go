@@ -228,7 +228,7 @@ func (h *Handler) UpdateIncomingDocument(c *gin.Context, id string) {
 		return
 	}
 	in := appincoming.UpdateInput{
-		SupplierID: req.SupplierId, Reference: deref(req.Reference), Currency: req.Currency,
+		SupplierID: req.SupplierId, Reference: deref(req.Reference), CorrectsReference: deref(req.CorrectsReference), Currency: req.Currency,
 		PricesIncludeTax: req.PricesIncludeTax != nil && *req.PricesIncludeTax, Notes: deref(req.Notes),
 		DocumentDate: dateIn(req.DocumentDate), DueDate: dateIn(req.DueDate),
 	}
@@ -385,7 +385,7 @@ func (h *Handler) toGen(d incoming.Document) genincoming.IncomingDocument {
 	s := d.Settlement(h.now().UTC())
 	out := genincoming.IncomingDocument{
 		Id: d.ID, Kind: genincoming.Kind(d.Kind), Status: genincoming.Status(d.Status), SupplierId: d.SupplierID,
-		Reference: d.Reference, DocumentDate: dateOut(d.DocumentDate), DueDate: dateOut(d.DueDate), Currency: d.Currency,
+		Reference: d.Reference, CorrectsReference: d.CorrectsReference, DocumentDate: dateOut(d.DocumentDate), DueDate: dateOut(d.DueDate), Currency: d.Currency,
 		ExchangeRate: fxhttp.Rate(d.FXRateMicros), GrossInShopCurrency: fxhttp.InShopCurrency(tot.Gross, d.FXRateMicros),
 		PricesIncludeTax: d.PricesIncludeTax, Notes: d.Notes, PurchaseOrderId: d.PurchaseOrderID, DeliveryId: d.DeliveryID,
 		Lines: make([]genincoming.Line, 0, len(d.Lines)), Payments: make([]genincoming.Payment, 0, len(d.Payments)),

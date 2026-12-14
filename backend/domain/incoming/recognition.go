@@ -199,7 +199,7 @@ func (r *Recognition) Apply(d *Document, p Proposal, now time.Time) ([]Field, er
 		r.Origins = map[Field]Origin{}
 	}
 	in := Input{
-		SupplierID: d.SupplierID, Reference: d.Reference, DocumentDate: d.DocumentDate, DueDate: d.DueDate,
+		SupplierID: d.SupplierID, Reference: d.Reference, CorrectsReference: d.CorrectsReference, DocumentDate: d.DocumentDate, DueDate: d.DueDate,
 		Currency: d.Currency, PricesIncludeTax: d.PricesIncludeTax, Notes: d.Notes, Lines: d.Lines,
 	}
 	kind := d.Kind
