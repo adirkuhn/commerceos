@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
+import { EntityLink } from '../../entities/EntityLink'
+import { payoutPath } from './PayoutList'
 import clsx from 'clsx'
 import { useMoneyFormat } from '../../format/amountVisibility'
 import { useDateFormat } from '../../format/DateFormatProvider'
@@ -11,6 +13,7 @@ import type { StatementLine } from '../courierTypes'
 const TH = 'px-3 py-2 text-left text-2xs font-semibold text-ink-4 caps-label-widest'
 
 interface StatementTableProps {
+  courierId: string
   lines: StatementLine[]
   currency: string
   selected: ReadonlySet<string>
@@ -20,8 +23,9 @@ interface StatementTableProps {
 }
 
 // The courier's deliveries in the period: tick the unpaid ones to pay,
-// type the km where the rate pays per km.
-export function StatementTable({ lines, currency, selected, onSelect, onKm }: StatementTableProps) {
+// type the km where the rate pays per km. A delivery on a payment links to
+// it; orders and customers open their hover cards.
+export function StatementTable({ courierId, lines, currency, selected, onSelect, onKm }: StatementTableProps) {
   const { t } = useTranslation('deliveries')
   const money = useMoneyFormat()
   const { formatDate } = useDateFormat()
@@ -63,8 +67,13 @@ export function StatementTable({ lines, currency, selected, onSelect, onKm }: St
                   checked={selected.has(l.sales_order_id)} disabled={paid || l.needs_km} onChange={() => toggle(l.sales_order_id)} />
               </td>
               <td className="px-3 py-1.5 tabular-nums">{formatDate(l.delivery_date)}</td>
-              <td className="px-3 py-1.5"><Link to={`/sales-orders/${encodeURIComponent(l.sales_order_id)}`} className="text-accent tabular-nums">#{l.order_number}</Link></td>
-              <td className="px-3 py-1.5 text-ink-2">{[l.recipient_name, l.recipient_city].filter(Boolean).join(', ')}</td>
+              <td className="px-3 py-1.5"><EntityLink type="order" id={l.sales_order_id} className="text-accent tabular-nums">#{l.order_number}</EntityLink></td>
+              <td className="px-3 py-1.5 text-ink-2">
+                {l.customer_id
+                  ? <EntityLink type="customer" id={l.customer_id} className="text-accent">{l.recipient_name || l.customer_id}</EntityLink>
+                  : l.recipient_name}
+                {l.recipient_city && <span className="text-ink-4">{l.recipient_name ? ', ' : ''}{l.recipient_city}</span>}
+              </td>
               <td className="px-3 py-1.5 text-ink-3">{l.shipping_method_title || l.shipping_method}</td>
               <td className="px-3 py-1.5 text-right">
                 <KmInput line={l} disabled={paid} onKm={onKm} />
@@ -72,10 +81,13 @@ export function StatementTable({ lines, currency, selected, onSelect, onKm }: St
               <td className="px-3 py-1.5 text-ink-3 tabular-nums">{rateText(l.rate, m => money(m, currency), 'km')}</td>
               <td className="px-3 py-1.5 text-right tabular-nums font-semibold">{money(l.amount_minor, currency)}</td>
               <td className="px-3 py-1.5">
-                <span className={clsx('px-1.5 py-0.5 rounded-sm text-2xs font-semibold',
-                  paid ? 'bg-success/10 text-success' : l.needs_km ? 'bg-warning/10 text-warning' : 'bg-fill text-ink-3')}>
-                  {paid ? t('couriers.statement.paid') : l.needs_km ? t('couriers.statement.needsKm') : t('couriers.statement.unpaid')}
-                </span>
+                {paid && l.payout_id
+                  ? <Link to={payoutPath(courierId, l.payout_id)} className="px-1.5 py-0.5 rounded-sm text-2xs font-semibold bg-success/10 text-success hover:underline">
+                    {t('couriers.statement.onPayment')}
+                  </Link>
+                  : <span className={clsx('px-1.5 py-0.5 rounded-sm text-2xs font-semibold', l.needs_km ? 'bg-warning/10 text-warning' : 'bg-fill text-ink-3')}>
+                    {l.needs_km ? t('couriers.statement.needsKm') : t('couriers.statement.unpaid')}
+                  </span>}
               </td>
             </tr>
           )

@@ -5,17 +5,22 @@ import { subPathSegments } from '../routes'
 import { CourierList } from '../deliveries/couriers/CourierList'
 import { CourierForm } from '../deliveries/couriers/CourierForm'
 import { CourierStatementView } from '../deliveries/couriers/CourierStatementView'
+import { PayoutView } from '../deliveries/couriers/PayoutView'
 import { useCourier, useCouriers } from '../deliveries/couriers/useCouriers'
 
 // The people and companies who deliver the shop's orders, and what they
 // are owed: /couriers (list), /couriers/new, /couriers/:id (deliveries and
-// pay for a period), /couriers/:id/edit.
+// pay for a period), /couriers/:id/edit, /couriers/:id/payouts/:payoutId
+// (one payment).
 export default function Couriers() {
   const { token, user } = useAuth()
   const canEdit = isTenantAdmin(user?.role)
-  const [first, second] = subPathSegments(useLocation().pathname, '/couriers')
+  const [first, second, third] = subPathSegments(useLocation().pathname, '/couriers')
 
   if (first === 'new') return <CourierForm token={token ?? ''} courier={null} canEdit={canEdit} />
+  if (first && second === 'payouts' && third) {
+    return <PayoutView key={third} token={token ?? ''} courierId={first} payoutId={third} canEdit={canEdit} />
+  }
   if (first && second === 'edit') return <EditCourier token={token ?? ''} courierId={first} canEdit={canEdit} />
   if (first) return <CourierStatementView key={first} token={token ?? ''} courierId={first} canEdit={canEdit} />
   return <CourierListPage token={token ?? ''} canEdit={canEdit} />

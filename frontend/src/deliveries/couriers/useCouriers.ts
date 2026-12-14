@@ -1,7 +1,8 @@
 import i18next from 'i18next'
 import { useCallback, useEffect, useState } from 'react'
 import * as api from '../courierApi'
-import type { Courier, CourierStatement, Payout } from '../courierTypes'
+import type { Courier, CourierStatement, Payout, PayoutList } from '../courierTypes'
+import { PAYOUTS_PER_PAGE } from '../payout'
 import { apiErrorText } from '../../api/apiErrorText'
 
 interface Loaded<T> {
@@ -48,7 +49,13 @@ export function useCourierStatement(token: string, courierId: string, from: stri
     i18next.t('deliveries:couriers.statement.loadFailed'), [token, courierId, from, to])
 }
 
-export function useCourierPayouts(token: string, courierId: string): Loaded<Payout[]> {
-  return useLoad<Payout[]>([], token ? () => api.listCourierPayouts(token, courierId) : null,
-    i18next.t('deliveries:couriers.loadFailed'), [token, courierId])
+// One page (1-based) of the courier's payments, newest first.
+export function useCourierPayouts(token: string, courierId: string, page: number): Loaded<PayoutList> {
+  return useLoad<PayoutList>({ items: [], total: 0 }, token ? () => api.listCourierPayouts(token, courierId, page, PAYOUTS_PER_PAGE) : null,
+    i18next.t('deliveries:couriers.payouts.loadFailed'), [token, courierId, page])
+}
+
+export function usePayout(token: string, payoutId: string): Loaded<Payout | null> {
+  return useLoad<Payout | null>(null, token && payoutId ? () => api.getPayout(token, payoutId) : null,
+    i18next.t('deliveries:couriers.payout.loadFailed'), [token, payoutId])
 }
