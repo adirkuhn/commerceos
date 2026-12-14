@@ -51,6 +51,11 @@ export function IncomingReadingPanel({ reading, hasSupplier, grossMinor, currenc
           <><TriangleAlert size={13} className="text-warning" aria-hidden /> <span>{t(`reading.error.${reading.error_code || 'NOTHING_READ'}`, { defaultValue: t('reading.error.NOTHING_READ') })}</span></>
         )}
       </div>
+      {draft && reading.line_choice && (
+        <p className="flex items-center gap-1 text-warning" data-testid="incoming-reading-choice">
+          <TriangleAlert size={12} aria-hidden /> {t('reading.choice.notice')}
+        </p>
+      )}
       {totalDiffers && (
         <p className="flex items-center gap-1 text-warning" data-testid="incoming-reading-total">
           <TriangleAlert size={12} aria-hidden />

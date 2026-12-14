@@ -26,14 +26,35 @@ type incomingRecognitionModel struct {
 	Supplier         []byte    `gorm:"type:jsonb"`
 	ReadTotalMinor   *int64
 	MemoryDocumentID *string `gorm:"type:uuid"`
-	ReadAt           *time.Time
-	UpdatedAt        time.Time
+	// LineChoice is NULL when there is nothing to choose.
+	LineChoice []byte `gorm:"type:jsonb"`
+	ReadAt     *time.Time
+	UpdatedAt  time.Time
 }
 
 // recognitionOrigins is the origins column.
 type recognitionOrigins struct {
 	Fields map[incoming.Field]incoming.Origin `json:"fields,omitempty"`
 	Lines  []incoming.LineOrigin              `json:"lines,omitempty"`
+}
+
+// recognitionLineChoice is the line_choice column. A line's self-assessed
+// VAT is not kept: it is read from its VAT code.
+type recognitionLineChoice struct {
+	Lines            []choiceLine                       `json:"lines"`
+	LineOrigins      []incoming.LineOrigin              `json:"line_origins,omitempty"`
+	PricesIncludeTax bool                               `json:"prices_include_tax"`
+	Marks            map[incoming.Field]incoming.Mark   `json:"marks,omitempty"`
+	Origins          map[incoming.Field]incoming.Origin `json:"origins,omitempty"`
+}
+
+type choiceLine struct {
+	Description        string  `json:"description"`
+	QuantityMilli      int64   `json:"quantity_milli"`
+	UnitPriceMinor     int64   `json:"unit_price_minor"`
+	VATCodeID          *string `json:"vat_code_id,omitempty"`
+	VATRateBasisPoints int     `json:"vat_rate_basis_points"`
+	LedgerAccountID    *string `json:"ledger_account_id,omitempty"`
 }
 
 func (incomingRecognitionModel) TableName() string { return "incoming_recognitions" }
@@ -88,7 +109,63 @@ func (r *IncomingDocumentRepo) GetRecognition(ctx context.Context, documentID st
 			return nil, fmt.Errorf("recognition supplier: %w", err)
 		}
 	}
+	if len(m.LineChoice) > 0 {
+		if rec.LineChoice, err = lineChoiceOf(tx, m.LineChoice); err != nil {
+			return nil, err
+		}
+	}
 	return rec, nil
+}
+
+// lineChoiceOf reads the line_choice column, and whether each line's VAT
+// code is self-assessed.
+func lineChoiceOf(tx *gorm.DB, raw []byte) (*incoming.LineChoice, error) {
+	var c recognitionLineChoice
+	if err := json.Unmarshal(raw, &c); err != nil {
+		return nil, fmt.Errorf("recognition line choice: %w", err)
+	}
+	var codes []string
+	for _, l := range c.Lines {
+		if l.VATCodeID != nil {
+			codes = append(codes, *l.VATCodeID)
+		}
+	}
+	self := map[string]bool{}
+	if len(codes) > 0 {
+		var rows []struct {
+			ID           string
+			SelfAssessed bool
+		}
+		if err := tx.Table("vat_codes AS vc").Select("vc.id, "+selfAssessedSQL()).Where("vc.id IN ?", codes).Scan(&rows).Error; err != nil {
+			return nil, fmt.Errorf("recognition line choice vat codes: %w", err)
+		}
+		for _, r := range rows {
+			self[r.ID] = r.SelfAssessed
+		}
+	}
+	out := &incoming.LineChoice{LineOrigins: c.LineOrigins, PricesIncludeTax: c.PricesIncludeTax, Marks: c.Marks, Origins: c.Origins}
+	for _, l := range c.Lines {
+		line := incoming.Line{Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor,
+			VATCodeID: l.VATCodeID, VATRateBasisPoints: l.VATRateBasisPoints, LedgerAccountID: l.LedgerAccountID}
+		if l.VATCodeID != nil {
+			line.SelfAssessed = self[*l.VATCodeID]
+		}
+		out.Lines = append(out.Lines, line)
+	}
+	return out, nil
+}
+
+// lineChoiceJSON is the line_choice column of a choice; nil for none.
+func lineChoiceJSON(c *incoming.LineChoice) ([]byte, error) {
+	if c == nil {
+		return nil, nil
+	}
+	out := recognitionLineChoice{Lines: []choiceLine{}, LineOrigins: c.LineOrigins, PricesIncludeTax: c.PricesIncludeTax, Marks: c.Marks, Origins: c.Origins}
+	for _, l := range c.Lines {
+		out.Lines = append(out.Lines, choiceLine{Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor,
+			VATCodeID: l.VATCodeID, VATRateBasisPoints: l.VATRateBasisPoints, LedgerAccountID: l.LedgerAccountID})
+	}
+	return json.Marshal(out)
 }
 
 // SaveRecognition inserts or replaces a document's recognition.
@@ -113,6 +190,10 @@ func (r *IncomingDocumentRepo) SaveRecognition(ctx context.Context, rec *incomin
 	if err != nil {
 		return err
 	}
+	cj, err := lineChoiceJSON(rec.LineChoice)
+	if err != nil {
+		return err
+	}
 	touched := textArray{}
 	for _, f := range rec.Touched {
 		touched = append(touched, string(f))
@@ -120,7 +201,7 @@ func (r *IncomingDocumentRepo) SaveRecognition(ctx context.Context, rec *incomin
 	m := incomingRecognitionModel{
 		DocumentID: rec.DocumentID, TenantID: rec.TenantID, Status: string(rec.Status), Source: rec.Source, ErrorCode: rec.ErrorCode,
 		Marks: mj, Origins: oj, Touched: touched, Supplier: sj, ReadTotalMinor: rec.ReadTotalMinor, MemoryDocumentID: rec.MemoryDocumentID,
-		ReadAt: rec.ReadAt, UpdatedAt: rec.UpdatedAt,
+		LineChoice: cj, ReadAt: rec.ReadAt, UpdatedAt: rec.UpdatedAt,
 	}
 	if err := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "document_id"}}, UpdateAll: true}).Create(&m).Error; err != nil {
 		return fmt.Errorf("save recognition: %w", err)

@@ -57,6 +57,11 @@ export function readIncomingAgain(token: string, id: string): Promise<IncomingRe
   return codedRequest<IncomingReading>('POST', `${one(id)}/read`, token)
 }
 
+/** Settles a new reading's other lines: take them, or keep the document's own. */
+export function chooseReadLines(token: string, id: string, use: 'mine' | 'reading'): Promise<IncomingDocument> {
+  return codedRequest<IncomingDocument>('POST', `${one(id)}/read/lines`, token, { use })
+}
+
 /** Makes a supplier of what the file says about its sender. */
 export function supplierFromReading(token: string, id: string): Promise<IncomingDocument> {
   return codedRequest<IncomingDocument>('POST', `${one(id)}/supplier-from-reading`, token)

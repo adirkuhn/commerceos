@@ -252,7 +252,18 @@
     "lines": "Regels",
     "categories": "Categorieën",
     "done_one": "1 veld ingevuld uit de {{source}}.",
-    "done_other": "{{count}} velden ingevuld uit de {{source}}."
+    "done_other": "{{count}} velden ingevuld uit de {{source}}.",
+    "choice": {
+      "title": "De nieuwe lezing vond andere regels",
+      "hint": "Je regels blijven zoals ze zijn tot je kiest.",
+      "mine": "Jouw regels",
+      "read": "Nieuwe lezing",
+      "quantity": "Aantal",
+      "total": "Totaal",
+      "keep": "Mijn regels houden",
+      "use": "Nieuwe lezing gebruiken",
+      "notice": "Er zijn andere regels gevonden dan het document heeft: kies hieronder welke je houdt."
+    }
   },
   "email": {
     "title": "Per e-mail ontvangen",

@@ -104,6 +104,26 @@ export interface IncomingReading {
   read_total_minor?: number | null
   memory_document_id?: string | null
   read_at?: string | null
+  /** Other lines a new reading proposed; absent when there is nothing to choose. */
+  line_choice?: LineChoice | null
+}
+
+/** A line a reading proposes, not (yet) the document's. */
+export interface ReadLine {
+  description: string
+  quantity_milli: number
+  unit_price_minor: number
+  vat_code_id?: string | null
+  vat_rate_basis_points: number
+  ledger_account_id?: string | null
+  amount_minor: number
+}
+
+/** A new reading's lines, waiting for the user to choose them or keep their own. */
+export interface LineChoice {
+  lines: ReadLine[]
+  prices_include_tax: boolean
+  totals: IncomingDocument['totals']
 }
 
 export interface Remembered {

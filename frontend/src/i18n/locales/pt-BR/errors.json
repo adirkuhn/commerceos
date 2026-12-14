@@ -1047,5 +1047,6 @@
   "HANDOVER_ALREADY_HANDED_OVER": "Este pacote já foi entregue.",
   "HANDOVER_ORDER_CANCELLED": "Este pedido foi cancelado ou reembolsado. Não o entregue.",
   "HANDOVER_NOT_FOUND": "Entrega não encontrada.",
-  "HANDOVER_AMBIGUOUS_CODE": "Mais de um pacote corresponde a este número de pedido. Escaneie a etiqueta."
+  "HANDOVER_AMBIGUOUS_CODE": "Mais de um pacote corresponde a este número de pedido. Escaneie a etiqueta.",
+  "INCOMING_NO_LINE_CHOICE": "Não há nova leitura das linhas para escolher: as linhas foram alteradas ou a escolha já foi feita."
 }
