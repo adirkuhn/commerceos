@@ -54,6 +54,9 @@ type Feeds struct {
 	Check func(ctx context.Context, app EnableBankingApp) error
 	// Keys reads Revolut Business with a key; nil leaves it out.
 	Keys bankfeed.KeyLink
+	// Drafts puts supplier payments in Revolut Business as payment
+	// drafts; nil leaves paying through Revolut out.
+	Drafts bankfeed.DraftLink
 	// Secret seals keys at rest (internal/crypto).
 	Secret string
 	// RedirectURL is where the bank sends the user back to.

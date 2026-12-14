@@ -86,7 +86,8 @@ var notFound = []error{banking.ErrNotFound, banking.ErrTransactionNotFound, bank
 
 var conflict = []error{banking.ErrIBANTaken, banking.ErrHasTransactions, banking.ErrNotManual, banking.ErrCurrencyLocked,
 	banking.ErrImportInUse, banking.ErrTransactionMatched, banking.ErrRuleNameTaken, banking.ErrBatchPaid,
-	banking.ErrPayoutAlreadyBooked, banking.ErrPayoutFeePart}
+	banking.ErrPayoutAlreadyBooked, banking.ErrPayoutFeePart, banking.ErrBatchRevolutSent, banking.ErrBatchNotRevolut,
+	banking.ErrBatchRevolutDraft}
 
 func fail(c *gin.Context, err error) {
 	is := func(list []error) bool {
@@ -103,6 +104,8 @@ func fail(c *gin.Context, err error) {
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
 	case is(conflict):
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
+	case errors.Is(err, banking.ErrBatchRevolutUnsure):
+		middleware.FailErr(c, http.StatusBadGateway, "BANK_UNAVAILABLE", err)
 	case errors.Is(err, banking.ErrFileTooLarge):
 		middleware.FailErr(c, http.StatusRequestEntityTooLarge, "VALIDATION_ERROR", err)
 	case errors.As(err, &coded):

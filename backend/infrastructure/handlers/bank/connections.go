@@ -35,6 +35,7 @@ type connectionService interface {
 	UpdateConnectionSettings(ctx context.Context, enabled bool, appID string, cleanupDays int) (*appbanking.SettingsView, error)
 	SetEnableBankingKey(ctx context.Context, keyPEM string) (*appbanking.SettingsView, error)
 	RemoveEnableBankingKey(ctx context.Context) (*appbanking.SettingsView, error)
+	UpdateRevolutDrafts(ctx context.Context, offered bool, accountID string) (*appbanking.SettingsView, error)
 	CheckEnableBanking(ctx context.Context) error
 }
 
@@ -212,7 +213,8 @@ func (h *Handler) settings(c *gin.Context, v *appbanking.SettingsView, err error
 	c.JSON(http.StatusOK, genbank.BankConnectionSettingsResponse{Data: genbank.BankConnectionSettings{
 		Enabled: v.Enabled, EnableBankingAppId: v.EnableBankingAppID, KeySetAt: v.KeySetAt, KeyFingerprint: v.KeyFingerprint,
 		RedirectUrl: v.RedirectURL, EnableBankingOffered: v.EnableBankingOffered, RevolutOffered: v.RevolutOffered,
-		CleanupAfterDays: v.CleanupAfterDays,
+		CleanupAfterDays: v.CleanupAfterDays, RevolutDrafts: v.RevolutDrafts, RevolutDraftsAccountId: v.RevolutDraftsAccountID,
+		RevolutDraftsOffered: v.RevolutDraftsOffered,
 	}})
 }
 
@@ -236,6 +238,15 @@ func (h *Handler) SetEnableBankingKey(c *gin.Context) {
 		return
 	}
 	v, err := h.conn.SetEnableBankingKey(c.Request.Context(), body.Key)
+	h.settings(c, v, err)
+}
+
+func (h *Handler) SetRevolutDrafts(c *gin.Context) {
+	var body genbank.RevolutDraftsInput
+	if !bind(c, &body) {
+		return
+	}
+	v, err := h.conn.UpdateRevolutDrafts(c.Request.Context(), body.Offered, body.AccountId)
 	h.settings(c, v, err)
 }
 

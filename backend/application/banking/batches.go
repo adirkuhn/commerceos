@@ -84,9 +84,11 @@ func (s *Service) payees(ctx context.Context, ids []string) ([]banking.Payee, er
 	if err != nil {
 		return nil, err
 	}
-	inBatch := map[string]bool{}
-	for _, it := range open {
-		inBatch[it.DocumentID] = true
+	inBatch := map[string]*banking.OpenBatchItem{}
+	for i, it := range open {
+		if inBatch[it.DocumentID] == nil {
+			inBatch[it.DocumentID] = &open[i]
+		}
 	}
 	today := s.now().UTC()
 	out := make([]banking.Payee, 0, len(docs))
@@ -94,7 +96,7 @@ func (s *Service) payees(ctx context.Context, ids []string) ([]banking.Payee, er
 		// A credit note is money to receive, never paid out in a batch.
 		payable := d.Status == incoming.Booked && d.Kind.Payable() && d.Kind.Sign() > 0
 		p := banking.Payee{DocumentID: d.ID, Reference: d.Reference, SupplierName: d.SupplierName, OpenMinor: d.Settlement(today).Balance,
-			Currency: d.Currency, DueDate: d.DueDate, Payable: payable, InOpenBatch: inBatch[d.ID]}
+			Currency: d.Currency, DueDate: d.DueDate, Payable: payable, InOpenBatch: inBatch[d.ID] != nil, Batch: inBatch[d.ID]}
 		if d.SupplierID != nil {
 			b := bank[*d.SupplierID]
 			p.IBAN, p.BIC = b.IBAN, b.BIC
@@ -130,6 +132,11 @@ func (s *Service) newBatch(ctx context.Context, in banking.BatchInput) (*banking
 // CheckBatch tells, without saving anything, which documents could not
 // be paid in the batch asked for.
 func (s *Service) CheckBatch(ctx context.Context, in banking.BatchInput) ([]banking.ItemProblem, error) {
+	if in.Method == banking.MethodRevolut {
+		if _, err := s.revolutPayer(ctx, in.AccountID); err != nil {
+			return nil, err
+		}
+	}
 	var out []banking.ItemProblem
 	err := s.run(ctx, "checkBankPaymentBatch", func(ctx context.Context) error {
 		_, problems, err := s.newBatch(ctx, in)
@@ -142,9 +149,18 @@ func (s *Service) CheckBatch(ctx context.Context, in banking.BatchInput) ([]bank
 	return out, err
 }
 
-// CreateBatch makes a draft payment batch. When a document cannot be paid
-// it is refused with ErrBatchItemsInvalid and the problems per document.
+// CreateBatch makes a draft payment batch; one paid through Revolut is put
+// in Revolut as a payment draft at once (sendToRevolut). When a document
+// cannot be paid it is refused with ErrBatchItemsInvalid and the problems
+// per document.
 func (s *Service) CreateBatch(ctx context.Context, in banking.BatchInput) (*banking.PaymentBatch, []banking.ItemProblem, error) {
+	if in.Method == banking.MethodRevolut {
+		return s.sendToRevolut(ctx, in)
+	}
+	return s.createBatch(ctx, in)
+}
+
+func (s *Service) createBatch(ctx context.Context, in banking.BatchInput) (*banking.PaymentBatch, []banking.ItemProblem, error) {
 	var out *banking.PaymentBatch
 	var problems []banking.ItemProblem
 	err := s.run(ctx, "createBankPaymentBatch", func(ctx context.Context) error {
@@ -163,7 +179,7 @@ func (s *Service) CreateBatch(ctx context.Context, in banking.BatchInput) (*bank
 		out = b
 		return eventrecord.Record(ctx, s.outbox, events.BankPaymentBatchCreated, b.ID, eventrecord.Data{
 			"account_id": b.AccountID, "execution_date": b.ExecutionDate.Format(time.DateOnly),
-			"items": len(b.Items), "total_minor_units": b.Total(),
+			"items": len(b.Items), "total_minor_units": b.Total(), "method": string(b.Method),
 		})
 	})
 	return out, problems, err
@@ -214,6 +230,9 @@ func (s *Service) ExportBatch(ctx context.Context, id string) (*File, error) {
 	err := s.run(ctx, "exportBankPaymentBatch", func(ctx context.Context) error {
 		b, err := s.batches.GetBatch(ctx, id)
 		if err != nil {
+			return err
+		}
+		if err := b.CanExport(); err != nil {
 			return err
 		}
 		a, err := s.repo.GetAccount(ctx, b.AccountID)

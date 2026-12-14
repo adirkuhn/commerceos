@@ -2,9 +2,12 @@ package banking_test
 
 import (
 	"errors"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/adirkuhn/commerceos/domain/bankfeed"
 	"github.com/adirkuhn/commerceos/domain/banking"
 	"github.com/adirkuhn/commerceos/domain/sepa"
 )
@@ -192,5 +195,87 @@ func TestSuggestBatches(t *testing.T) {
 	}
 	if n := banking.SuggestBatches(banking.Transaction{AmountMinor: -149}, []banking.PaymentBatch{exported}); len(n) != 0 {
 		t.Errorf("other amount got %+v", n)
+	}
+}
+
+func revolutInput(items ...banking.BatchItemInput) banking.BatchInput {
+	in := batchInput(items...)
+	in.Method = banking.MethodRevolut
+	return in
+}
+
+func TestNewBatch_RevolutDraftNeedsNoIBANOnTheAccount(t *testing.T) {
+	a := payingAccount()
+	a.IBAN = ""
+	_, _, err := banking.NewBatch("t-1", a, batchInput(banking.BatchItemInput{DocumentID: "d1"}), map[string]banking.Payee{"d1": payee("d1", 100)}, batchToday)
+	if !errors.Is(err, banking.ErrBatchAccount) {
+		t.Fatalf("a SEPA file needs the account's IBAN: %v", err)
+	}
+
+	b, _, err := banking.NewBatch("t-1", a, revolutInput(banking.BatchItemInput{DocumentID: "d1"}), map[string]banking.Payee{"d1": payee("d1", 100)}, batchToday)
+	if err != nil || b.Method != banking.MethodRevolut {
+		t.Fatalf("NewBatch() = %+v, %v", b, err)
+	}
+	a.Currency = "USD"
+	if _, _, err := banking.NewBatch("t-1", a, revolutInput(banking.BatchItemInput{DocumentID: "d1"}), map[string]banking.Payee{"d1": payee("d1", 100)}, batchToday); !errors.Is(err, banking.ErrBatchRevolutAccount) {
+		t.Errorf("a dollar account = %v", err)
+	}
+}
+
+func TestPaymentBatch_RevolutDraft(t *testing.T) {
+	rf, long := payee("d2", 2500), payee("d3", 99)
+	rf.Reference = "RF18 5390 0754 7034"
+	long.Reference = strings.Repeat("x", 200)
+	b, _, err := banking.NewBatch("t-1", payingAccount(), revolutInput(
+		banking.BatchItemInput{DocumentID: "d1", AmountMinor: 1000}, banking.BatchItemInput{DocumentID: "d2"}, banking.BatchItemInput{DocumentID: "d3"}),
+		map[string]banking.Payee{"d1": payee("d1", 12100), "d2": rf, "d3": long}, batchToday)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.ID = "0b1f6c1e-2f0a-4c55-9a7e-3d1c2b4a5e6f"
+
+	d := b.RevolutDraft("rev-acc-1")
+
+	if d.Title != "CommerceOS CO0b1f6c1e2f0a4c559a7e3d1c2b4a5e6f" || d.AccountID != "rev-acc-1" || !d.Date.Equal(batchToday.AddDate(0, 0, 1)) {
+		t.Errorf("draft = %+v", d)
+	}
+	want := []bankfeed.DraftPayment{
+		{Name: "Beispiel GmbH", IBAN: "NL20INGB0001234567", AmountMinor: 1000, Currency: "EUR", Reference: "INV-d1"},
+		{Name: "Beispiel GmbH", IBAN: "NL20INGB0001234567", AmountMinor: 2500, Currency: "EUR", Reference: "RF18539007547034"},
+		{Name: "Beispiel GmbH", IBAN: "NL20INGB0001234567", AmountMinor: 99, Currency: "EUR", Reference: strings.Repeat("x", 140)},
+	}
+	if !reflect.DeepEqual(d.Payments, want) {
+		t.Errorf("payments = %+v", d.Payments)
+	}
+}
+
+func TestPaymentBatch_SentToRevolut(t *testing.T) {
+	b, _, _ := banking.NewBatch("t-1", payingAccount(), revolutInput(banking.BatchItemInput{DocumentID: "d1"}), map[string]banking.Payee{"d1": payee("d1", 100)}, batchToday)
+	if err := b.CanExport(); !errors.Is(err, banking.ErrBatchRevolutDraft) {
+		t.Errorf("CanExport() = %v, a draft has no file", err)
+	}
+	if err := b.CanSendToRevolut(); err != nil {
+		t.Errorf("CanSendToRevolut() = %v", err)
+	}
+	if b.Status() != banking.BatchDraft {
+		t.Errorf("status = %s before Revolut has it", b.Status())
+	}
+
+	at := batchToday.Add(time.Hour)
+	b.SentToRevolut("draft-1", at)
+
+	if b.RevolutDraftID != "draft-1" || b.ExportedAt == nil || !b.ExportedAt.Equal(at) || b.Status() != banking.BatchExported {
+		t.Errorf("batch = %+v", b)
+	}
+	if err := b.CanSendToRevolut(); !errors.Is(err, banking.ErrBatchRevolutSent) {
+		t.Errorf("sent twice = %v", err)
+	}
+
+	sepaBatch, _, _ := banking.NewBatch("t-1", payingAccount(), batchInput(banking.BatchItemInput{DocumentID: "d1"}), map[string]banking.Payee{"d1": payee("d1", 100)}, batchToday)
+	if sepaBatch.Method != banking.MethodSEPA || sepaBatch.CanExport() != nil {
+		t.Errorf("a SEPA batch = %+v", sepaBatch)
+	}
+	if err := sepaBatch.CanSendToRevolut(); !errors.Is(err, banking.ErrBatchNotRevolut) {
+		t.Errorf("SEPA to Revolut = %v", err)
 	}
 }

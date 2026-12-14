@@ -1055,5 +1055,14 @@
   "BANK_CONNECTION_IP_NOT_ALLOWED": "De sleutel staat alleen bepaalde IP-adressen toe. Voeg het adres van de server toe aan de sleutel in Revolut, of haal de beperking weg.",
   "BANK_CONNECTION_CLOCK": "Revolut weigerde het tijdstip van het verzoek: de klok van de server loopt verkeerd. Vraag wie de server beheert om die gelijk te zetten.",
   "BANK_CONNECTION_KEY_UNREADABLE": "De bewaarde sleutel kan niet meer worden geopend. Plak de API-sleutel opnieuw.",
-  "BANK_CONNECTION_SIGNING_KEY_REQUIRED": "Maak eerst een ondertekeningssleutel."
+  "BANK_CONNECTION_SIGNING_KEY_REQUIRED": "Maak eerst een ondertekeningssleutel.",
+  "BANK_BATCH_REVOLUT_OFF": "Betalen via Revolut-betaalconcepten staat uit. Een eigenaar of beheerder zet het aan in Instellingen > Bankkoppelingen.",
+  "BANK_BATCH_REVOLUT_ACCOUNT": "Betaal vanaf een actieve eurorekening die via een Revolut Business API-sleutel wordt gelezen.",
+  "BANK_BATCH_REVOLUT_PERMISSION": "De Revolut API-sleutel mist een recht. Geef hem in de API Console van Revolut Payment drafts: Read en Write en Counterparties: Read en Write.",
+  "BANK_BATCH_REVOLUT_COUNTERPARTY": "Revolut weigerde een leverancier als begunstigde. Controleer de naam, IBAN en BIC van de leverancier.",
+  "BANK_BATCH_REVOLUT_REFUSED": "Revolut weigerde het betaalconcept. Er is niets in Revolut gezet.",
+  "BANK_BATCH_REVOLUT_UNSURE": "Revolut antwoordde niet. De opdracht blijft bewaard: stuur hem opnieuw vanuit Leveranciersbetalingen; een concept dat Revolut al maakte wordt gevonden, niet twee keer gemaakt.",
+  "BANK_BATCH_REVOLUT_DRAFT": "Deze opdracht wordt betaald via een Revolut-betaalconcept; er is geen bestand.",
+  "BANK_BATCH_REVOLUT_SENT": "Deze opdracht staat al als betaalconcept in Revolut.",
+  "BANK_BATCH_NOT_REVOLUT": "Deze opdracht wordt betaald met een SEPA-bestand, niet via Revolut."
 }

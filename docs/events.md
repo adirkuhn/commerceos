@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-423 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+424 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -87,13 +87,14 @@ Payload (`events.EntityAction`):
 | `bank.connection.deleted` | action | A live bank connection was removed; entity_id is the connection (data: provider; reason abandoned when the hourly job cleared a consent never given or ended). | envelope |
 | `bank.connection.signing_key_changed` | action | A Revolut connection's requests are signed with a new key, or no longer signed; entity_id is the connection (data: change set\|removed). Never the key. | envelope |
 | `bank.connection.synced` | action | A live bank connection was read; entity_id is the connection (data: provider, ok, added, skipped, error_code). | envelope |
-| `bank.connection_settings.updated` | action | A shop's live bank connection settings were changed; entity_id is the tenant (data: enabled, enable_banking, change: settings, key_set or key_removed). Never the application id or the key. | envelope |
+| `bank.connection_settings.updated` | action | A shop's live bank connection settings were changed; entity_id is the tenant (data: enabled, enable_banking, change: settings, key_set, key_removed or revolut_drafts). Never the application id or the key. | envelope |
 | `bank.csv_mapping.updated` | action | How an account's own CSV exports read was set; entity_id is the account (data: format). | envelope |
 | `bank.import.deleted` | action | An import was undone: its transactions were removed; entity_id is the import (data: account_id, removed). | envelope |
-| `bank.payment_batch.created` | action | A supplier payment batch was made; entity_id is the batch (data: account_id, execution_date, items, total_minor_units). | envelope |
-| `bank.payment_batch.deleted` | action | A payment batch with nothing matched was deleted; entity_id is the batch. | envelope |
+| `bank.payment_batch.created` | action | A supplier payment batch was made; entity_id is the batch (data: account_id, execution_date, items, total_minor_units, method sepa_file\|revolut_draft). | envelope |
+| `bank.payment_batch.deleted` | action | A payment batch with nothing matched was deleted; entity_id is the batch (data: reason revolut_refused when Revolut refused its payment draft). | envelope |
 | `bank.payment_batch.exported` | action | A payment batch's SEPA file was downloaded; entity_id is the batch (data: items, total_minor_units, first). | envelope |
 | `bank.payment_batch.matched` | action | One debit was matched with every open payment of a batch; entity_id is the batch (data: transaction_id, items, amount_minor_units). | envelope |
+| `bank.payment_batch.sent_to_revolut` | action | Revolut made a payment draft of a batch, to approve and send in Revolut; entity_id is the batch (data: items, total_minor_units). | envelope |
 | `bank.payout.booked` | action | A bank transaction was booked as a payout from a payment provider, split into gross, fee and net; entity_id is the transaction (data: provider_account_id, gross_minor_units, fee_minor_units, net_minor_units, fee_detail estimated\|typed\|unknown, orders). | envelope |
 | `bank.rule.created` | action | A matching rule was added; entity_id is the rule (data: auto). | envelope |
 | `bank.rule.deleted` | action | A matching rule was deleted; entity_id is the rule. | envelope |

@@ -345,6 +345,8 @@ type bankConnectionSettingsModel struct {
 	EnablebankingKeyEncrypted string     `gorm:"column:enablebanking_key_encrypted"`
 	EnablebankingKeySetAt     *time.Time `gorm:"column:enablebanking_key_set_at"`
 	CleanupAfterDays          int
+	RevolutDrafts             bool
+	RevolutDraftsAccountID    *string `gorm:"type:uuid"`
 	UpdatedAt                 time.Time
 }
 
@@ -371,7 +373,8 @@ func (r *BankConnectionRepo) GetSettings(ctx context.Context) (*banking.Connecti
 	return &banking.ConnectionSettings{
 		TenantID: m.TenantID, Enabled: m.Enabled, EnableBankingAppID: m.EnablebankingAppID,
 		EnableBankingKeyEncrypted: m.EnablebankingKeyEncrypted, EnableBankingKeySetAt: utcPtr(m.EnablebankingKeySetAt),
-		CleanupAfterDays: m.CleanupAfterDays, UpdatedAt: m.UpdatedAt.UTC(),
+		CleanupAfterDays: m.CleanupAfterDays, RevolutDrafts: m.RevolutDrafts, RevolutDraftsAccountID: deref(m.RevolutDraftsAccountID),
+		UpdatedAt: m.UpdatedAt.UTC(),
 	}, nil
 }
 
@@ -390,7 +393,10 @@ func (r *BankConnectionRepo) SaveSettings(ctx context.Context, s *banking.Connec
 	m := bankConnectionSettingsModel{
 		TenantID: s.TenantID, Enabled: s.Enabled, EnablebankingAppID: s.EnableBankingAppID,
 		EnablebankingKeyEncrypted: s.EnableBankingKeyEncrypted, EnablebankingKeySetAt: utcPtr(s.EnableBankingKeySetAt),
-		CleanupAfterDays: s.CleanupAfterDays, UpdatedAt: s.UpdatedAt.UTC(),
+		CleanupAfterDays: s.CleanupAfterDays, RevolutDrafts: s.RevolutDrafts, UpdatedAt: s.UpdatedAt.UTC(),
+	}
+	if s.RevolutDraftsAccountID != "" {
+		m.RevolutDraftsAccountID = &s.RevolutDraftsAccountID
 	}
 	if err := tx.Save(&m).Error; err != nil {
 		return fmt.Errorf("bankConnectionRepo save settings: %w", err)

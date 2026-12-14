@@ -65,6 +65,15 @@ func (f *fakeSvc) SetEnableBankingKey(_ context.Context, key string) (*appbankin
 	return f.settingsView(), nil
 }
 
+func (f *fakeSvc) UpdateRevolutDrafts(_ context.Context, offered bool, accountID string) (*appbanking.SettingsView, error) {
+	if accountID == "not-revolut" {
+		return nil, banking.ErrBatchRevolutAccount
+	}
+	v := f.settingsView()
+	v.RevolutDrafts, v.RevolutDraftsAccountID, v.RevolutDraftsOffered = offered, accountID, true
+	return v, nil
+}
+
 func (f *fakeSvc) RemoveEnableBankingKey(context.Context) (*appbanking.SettingsView, error) {
 	if f.err != nil {
 		return nil, f.err
@@ -361,7 +370,8 @@ func TestConnectionSettings_SetUpFromTheScreen(t *testing.T) {
 	w := do(t, r, http.MethodGet, "/api/v1/bank-connection-settings", "")
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.JSONEq(t, `{"data":{"enabled":false,"enable_banking_app_id":"","key_set_at":null,"key_fingerprint":"",
-		"redirect_url":"https://app.example.com/bank/connections/callback","enable_banking_offered":true,"revolut_offered":true,"cleanup_after_days":30}}`, w.Body.String())
+		"redirect_url":"https://app.example.com/bank/connections/callback","enable_banking_offered":true,"revolut_offered":true,"cleanup_after_days":30,
+		"revolut_drafts":false,"revolut_drafts_account_id":"","revolut_drafts_offered":false}}`, w.Body.String())
 
 	w = do(t, r, http.MethodPost, "/api/v1/bank-connection-settings/check", "")
 	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
@@ -399,4 +409,17 @@ func TestConnectionSettings_Refused(t *testing.T) {
 	f.err = banking.ErrConnectionForbidden
 	w = do(t, router(f), http.MethodGet, "/api/v1/bank-connection-settings", "")
 	assert.Equal(t, http.StatusForbidden, w.Code)
+}
+
+func TestSetRevolutDrafts(t *testing.T) {
+	r := router(newFake())
+	w := do(t, r, http.MethodPut, "/api/v1/bank-connection-settings/revolut-drafts", `{"offered":true,"account_id":"acc-1"}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"revolut_drafts":true`)
+	assert.Contains(t, w.Body.String(), `"revolut_drafts_account_id":"acc-1"`)
+	assert.Contains(t, w.Body.String(), `"revolut_drafts_offered":true`)
+
+	w = do(t, r, http.MethodPut, "/api/v1/bank-connection-settings/revolut-drafts", `{"offered":true,"account_id":"not-revolut"}`)
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Contains(t, w.Body.String(), "BANK_BATCH_REVOLUT_ACCOUNT")
 }

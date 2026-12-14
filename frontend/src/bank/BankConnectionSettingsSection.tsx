@@ -7,6 +7,7 @@ import { apiErrorText } from '../api/apiErrorText'
 import { useConfirm } from '../components/common/useConfirm'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { checkEnableBanking, getConnectionSettings, removeEnableBankingKey, saveConnectionSettings, setEnableBankingKey } from './api'
+import { RevolutDraftsSettings } from './RevolutDraftsSettings'
 import type { BankConnectionSettings } from './types'
 
 // The biggest key file read; an RSA key of 4096 bits is about 3.3 KB.
@@ -221,6 +222,8 @@ export function BankConnectionSettingsSection() {
             </p>
           </section>
         )}
+
+        {saved.revolut_drafts_offered && <RevolutDraftsSettings token={token ?? ''} saved={saved} busy={busy !== ''} onSaved={s => { show(s); setMessage({ ok: true, text: t('settings.saved') }) }} />}
 
         {message && <p role={message.ok ? 'status' : 'alert'} className={message.ok ? 'text-xs text-success' : 'text-xs text-danger'}>{message.text}</p>}
         <div className="flex items-center gap-2">

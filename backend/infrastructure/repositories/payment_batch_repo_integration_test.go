@@ -108,3 +108,61 @@ func TestPaymentBatches_DeleteUnpaid(t *testing.T) {
 		return nil
 	}))
 }
+
+func TestPaymentBatches_RevolutDraft(t *testing.T) {
+	gdb := newIntegrationDB(t)
+	repo := repositories.NewBankingRepo(gdb)
+	conns := repositories.NewBankConnectionRepo()
+	tid, ctx := newTestTenant()
+	day := time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)
+
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		raw := func(q string, out any, args ...any) { require.NoError(t, tx(ctx).Raw(q, args...).Scan(out).Error) }
+		var supplierID, doc string
+		raw(`INSERT INTO suppliers (tenant_id, name, iban) VALUES (?, 'Beispiel GmbH', 'NL20INGB0001234567') RETURNING id`, &supplierID, tid)
+		raw(`INSERT INTO incoming_documents (tenant_id, kind, status, supplier_id, reference, document_date, currency)
+			VALUES (?, 'purchase_invoice', 'booked', ?, 'INV-1', ?, 'EUR') RETURNING id`, &doc, tid, supplierID, day)
+		rev := bankAccount(t, ctx, repo, tid, banking.AccountInput{Name: "Revolut EUR", Kind: banking.KindBank, Currency: "EUR", Active: true})
+
+		b := &banking.PaymentBatch{TenantID: tid, AccountID: rev.ID, Method: banking.MethodRevolut, ExecutionDate: day, CreatedAt: day, Items: []banking.BatchItem{
+			{DocumentID: doc, AmountMinor: 12100, CreditorName: "Beispiel GmbH", CreditorIBAN: "NL20INGB0001234567", Remittance: "INV-1"},
+		}}
+		require.NoError(t, repo.CreateBatch(ctx, b))
+		got, err := repo.GetBatch(ctx, b.ID)
+		require.NoError(t, err)
+		assert.Equal(t, banking.MethodRevolut, got.Method)
+		assert.Equal(t, banking.BatchDraft, got.Status())
+		open, err := repo.OpenItems(ctx, []string{doc})
+		require.NoError(t, err)
+		require.Len(t, open, 1)
+		assert.Equal(t, banking.MethodRevolut, open[0].Method, "the document says it waits in a Revolut draft")
+
+		require.NoError(t, repo.MarkSentToRevolut(ctx, b.ID, "draft-1", day.Add(time.Hour)))
+		assert.ErrorIs(t, repo.MarkSentToRevolut(ctx, b.ID, "draft-2", day), banking.ErrBatchRevolutSent, "once")
+		got, err = repo.GetBatch(ctx, b.ID)
+		require.NoError(t, err)
+		assert.Equal(t, "draft-1", got.RevolutDraftID)
+		assert.Equal(t, banking.BatchExported, got.Status())
+
+		list, err := repo.ListBatches(ctx)
+		require.NoError(t, err)
+		require.Len(t, list, 1)
+		assert.Equal(t, banking.MethodRevolut, list[0].Method)
+
+		// The shop's choice of paying account.
+		st, err := conns.GetSettings(ctx)
+		require.NoError(t, err)
+		st.SetRevolutDrafts(true, rev.ID, day)
+		require.NoError(t, conns.SaveSettings(ctx, st))
+		st, err = conns.GetSettings(ctx)
+		require.NoError(t, err)
+		assert.True(t, st.RevolutDrafts)
+		assert.Equal(t, rev.ID, st.RevolutDraftsAccountID)
+		st.SetRevolutDrafts(true, "", day)
+		require.NoError(t, conns.SaveSettings(ctx, st))
+		st, err = conns.GetSettings(ctx)
+		require.NoError(t, err)
+		assert.Empty(t, st.RevolutDraftsAccountID)
+		return nil
+	}))
+}

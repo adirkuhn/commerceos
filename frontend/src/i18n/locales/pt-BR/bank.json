@@ -321,7 +321,26 @@
     "amountFor": "Valor para {{name}}",
     "total": "Total",
     "cancel": "Cancelar",
-    "create": "Criar lote"
+    "create": "Criar lote",
+    "method": "Como pagar",
+    "methods": {
+      "sepa_file": "Arquivo SEPA para enviar",
+      "revolut_draft": "Rascunho de pagamento no Revolut"
+    },
+    "revolutHelp": "Os pagamentos vão para o Revolut Business como um rascunho. Aprove e envie no Revolut; a fatura conta como paga quando o pagamento aparecer no banco.",
+    "noRevolutAccount": "Nenhuma conta ativa em euros é lida por uma chave de API do Revolut Business.",
+    "createRevolut": "Colocar no Revolut",
+    "sending": "Enviando ao Revolut…",
+    "revolutStatus": {
+      "draft": "Ainda não no Revolut",
+      "exported": "Em rascunho no Revolut"
+    },
+    "sendAgain": "Enviar ao Revolut de novo",
+    "inRevolutDraft": "Num rascunho de pagamento do Revolut para {{date}}",
+    "notInRevolut": "Num lote do Revolut para {{date}} que o Revolut não confirmou; envie de novo em Pagamentos a fornecedores.",
+    "inRevolutDraftNote": "Num rascunho de pagamento do Revolut para {{date}}. Aprove no Revolut; fica pago aqui quando o banco mostrar.",
+    "inBatchNote": "Num lote de pagamentos para {{date}}; fica pago aqui quando o banco mostrar.",
+    "openPayments": "Pagamentos a fornecedores"
   },
   "connections": {
     "heading": "Conexões bancárias",
@@ -338,7 +357,7 @@
     "loadingBanks": "Carregando bancos…",
     "goToBank": "Ir para o banco",
     "revolutTitle": "Revolut Business",
-    "revolutText": "Conecte com uma chave de API criada no API Console do Revolut. Dê a ela Accounts: Read e Transactions: Read.",
+    "revolutText": "Conecte com uma chave de API criada no API Console do Revolut. Dê a ela Accounts: Read e Transactions: Read; para pagar fornecedores por rascunhos de pagamento, também Payment drafts e Counterparties: Read e Write.",
     "pasteKey": "Colar uma chave de API",
     "keyLabel": "Chave de API",
     "keyHint": "A chave é guardada criptografada e nunca mais é mostrada.",
@@ -443,6 +462,15 @@
     "revolutText": "O Revolut Business é conectado com uma chave de API (assinada, se o Revolut pedir), colada na página Conexões bancárias quando as conexões estiverem ligadas.",
     "openConnections": "Abrir Conexões bancárias",
     "save": "Salvar",
-    "saved": "Salvo."
+    "saved": "Salvo.",
+    "draftsTitle": "Pagar fornecedores pelo Revolut",
+    "draftsIntro": "Faturas de compra lançadas podem ir para o Revolut Business como rascunho de pagamento. Você aprova e envia no Revolut; o CommerceOS nunca envia dinheiro.",
+    "draftsOffered": "Oferecer rascunhos de pagamento do Revolut ao pagar fornecedores",
+    "draftsAccount": "Pagar por padrão de",
+    "draftsAccountNone": "A primeira conta Revolut",
+    "draftsNoAccount": "Conecte primeiro uma conta Revolut Business com uma chave de API.",
+    "draftsPermissions": "No API Console do Revolut, dê à chave de API Payment drafts: Read e Write e Counterparties: Read e Write, além de Accounts e Transactions: Read.",
+    "draftsSave": "Salvar pagamentos Revolut",
+    "draftsSaving": "Salvando…"
   }
 }

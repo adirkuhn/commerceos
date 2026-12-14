@@ -42,7 +42,14 @@ type ConnectionSettings struct {
 	// CleanupAfterDays is how long a consent never finished, or ended,
 	// stays before it is cleared away.
 	CleanupAfterDays int
-	UpdatedAt        time.Time
+	// RevolutDrafts offers paying suppliers through a Revolut payment
+	// draft, approved and sent in Revolut itself.
+	RevolutDrafts bool
+	// RevolutDraftsAccountID is the financial account (read through a
+	// Revolut connection) a draft pays from unless another is chosen; ""
+	// for none.
+	RevolutDraftsAccountID string
+	UpdatedAt              time.Time
 }
 
 // DefaultCleanupDays is how long abandoned connections stay by default.
@@ -70,6 +77,13 @@ func (s *ConnectionSettings) Update(enabled bool, appID string, cleanupDays int,
 	}
 	s.Enabled, s.EnableBankingAppID, s.CleanupAfterDays, s.UpdatedAt = enabled, strings.ToLower(appID), cleanupDays, now
 	return nil
+}
+
+// SetRevolutDrafts offers Revolut payment drafts or not, paid from the
+// account unless another is chosen ("" for none). Whether the account is
+// read through Revolut is the caller's check.
+func (s *ConnectionSettings) SetRevolutDrafts(offered bool, accountID string, now time.Time) {
+	s.RevolutDrafts, s.RevolutDraftsAccountID, s.UpdatedAt = offered, strings.TrimSpace(accountID), now
 }
 
 // SetEnableBankingKey keeps the application's sealed private key.

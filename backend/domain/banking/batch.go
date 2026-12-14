@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/adirkuhn/commerceos/domain/bank"
+	"github.com/adirkuhn/commerceos/domain/bankfeed"
 	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/sepa"
@@ -28,7 +29,33 @@ var (
 	ErrBatchNotExported   = errs.New("BANK_BATCH_NOT_EXPORTED", "download the batch's file before matching it")
 	ErrBatchAmountDiffers = errs.New("BANK_BATCH_AMOUNT_DIFFERS", "the transaction's open amount is not what is still open of the batch")
 	ErrBatchNoCompanyName = errs.New("BANK_BATCH_NO_COMPANY_NAME", "fill in the company's name or the bank account holder in the company settings first")
+
+	// Paying through a Revolut payment draft.
+	ErrBatchRevolutOff          = errs.New("BANK_BATCH_REVOLUT_OFF", "paying through Revolut payment drafts is switched off; an owner or admin switches it on in Settings > Bank connections")
+	ErrBatchRevolutAccount      = errs.New("BANK_BATCH_REVOLUT_ACCOUNT", "pay from a euro account read through a Revolut Business connection")
+	ErrBatchRevolutPermission   = errs.New("BANK_BATCH_REVOLUT_PERMISSION", "the Revolut API key lacks a permission: give it Payment drafts and Counterparties, read and write")
+	ErrBatchRevolutCounterparty = errs.NewWithCause("BANK_BATCH_REVOLUT_COUNTERPARTY", "Revolut refused a supplier as a counterparty; check its name, IBAN and BIC")
+	ErrBatchRevolutRefused      = errs.New("BANK_BATCH_REVOLUT_REFUSED", "Revolut refused the payment draft")
+	ErrBatchRevolutUnsure       = errs.New("BANK_BATCH_REVOLUT_UNSURE", "Revolut did not answer; the batch is kept: send it again, a draft Revolut already made is found and not made twice")
+	ErrBatchRevolutDraft        = errs.New("BANK_BATCH_REVOLUT_DRAFT", "this batch is paid through a Revolut payment draft; it has no file")
+	ErrBatchRevolutSent         = errs.New("BANK_BATCH_REVOLUT_SENT", "the batch is already in Revolut as a payment draft")
+	ErrBatchNotRevolut          = errs.New("BANK_BATCH_NOT_REVOLUT", "this batch is paid with a SEPA file, not through Revolut")
 )
+
+// BatchMethod is how a batch reaches the bank.
+type BatchMethod string
+
+const (
+	// MethodSEPA is a pain.001 file the shop uploads to its bank.
+	MethodSEPA BatchMethod = "sepa_file"
+	// MethodRevolut is a payment draft put in Revolut Business, approved
+	// and sent there by the shop; CommerceOS never sends money itself.
+	MethodRevolut BatchMethod = "revolut_draft"
+)
+
+// maxDraftReference is the longest payment reference sent: what a SEPA
+// transfer carries.
+const maxDraftReference = 140
 
 // BatchStatus is how far a payment batch is: made, its file downloaded,
 // or every payment in it seen on the bank.
@@ -40,18 +67,22 @@ const (
 	BatchDone     BatchStatus = "done"
 )
 
-// PaymentBatch is a set of supplier payments sent to the bank as one SEPA
-// file from one account.
+// PaymentBatch is a set of supplier payments from one account, sent to
+// the bank as one SEPA file or put in Revolut as one payment draft.
 type PaymentBatch struct {
 	ID            string
 	TenantID      string
 	AccountID     string
+	Method        BatchMethod
 	ExecutionDate time.Time
-	// ExportedAt is when its file was first downloaded; nil for a draft.
+	// ExportedAt is when its file was first downloaded, or when Revolut
+	// made its payment draft; nil for a draft batch.
 	ExportedAt *time.Time
-	CreatedBy  *string
-	CreatedAt  time.Time
-	Items      []BatchItem
+	// RevolutDraftID is Revolut's id of the payment draft; "" until made.
+	RevolutDraftID string
+	CreatedBy      *string
+	CreatedAt      time.Time
+	Items          []BatchItem
 }
 
 // BatchItem is one payment of a batch. The supplier's name, IBAN and BIC
@@ -127,6 +158,52 @@ func (b PaymentBatch) Status() BatchStatus {
 	}
 }
 
+// CanExport refuses a file for a batch paid through Revolut.
+func (b PaymentBatch) CanExport() error {
+	if b.Method == MethodRevolut {
+		return ErrBatchRevolutDraft
+	}
+	return nil
+}
+
+// CanSendToRevolut refuses a SEPA batch and one Revolut has already.
+func (b PaymentBatch) CanSendToRevolut() error {
+	switch {
+	case b.Method != MethodRevolut:
+		return ErrBatchNotRevolut
+	case b.ExportedAt != nil:
+		return ErrBatchRevolutSent
+	}
+	return nil
+}
+
+// SentToRevolut records the payment draft Revolut made of the batch.
+func (b *PaymentBatch) SentToRevolut(draftID string, at time.Time) {
+	b.RevolutDraftID, b.ExportedAt = draftID, &at
+}
+
+// RevolutTitle names the batch's payment draft in Revolut; a draft with
+// this title is the batch's, so sending again never makes a second.
+func (b PaymentBatch) RevolutTitle() string { return "CommerceOS " + b.MessageID() }
+
+// RevolutDraft is the batch as a payment draft from the Revolut account
+// accountID: one payment per document, with its reference.
+func (b PaymentBatch) RevolutDraft(accountID string) bankfeed.Draft {
+	d := bankfeed.Draft{Title: b.RevolutTitle(), AccountID: accountID, Date: b.ExecutionDate}
+	for _, it := range b.Items {
+		ref := it.CreditorReference
+		if ref == "" {
+			ref = it.Remittance
+		}
+		if r := []rune(ref); len(r) > maxDraftReference {
+			ref = string(r[:maxDraftReference])
+		}
+		d.Payments = append(d.Payments, bankfeed.DraftPayment{Name: it.CreditorName, IBAN: it.CreditorIBAN, BIC: it.CreditorBIC,
+			AmountMinor: it.AmountMinor, Currency: "EUR", Reference: ref})
+	}
+	return d
+}
+
 // CanDelete refuses a batch that has payments matched to it.
 func (b PaymentBatch) CanDelete() error {
 	for _, it := range b.Items {
@@ -152,6 +229,8 @@ type Payee struct {
 	Payable bool
 	// InOpenBatch is set when another batch, not paid yet, holds it.
 	InOpenBatch bool
+	// Batch is that batch's item; nil when none holds it.
+	Batch *OpenBatchItem
 }
 
 // Problem is why a payee cannot be paid in a batch, or nil.
@@ -181,6 +260,8 @@ type BatchItemInput struct {
 
 // BatchInput is a batch as asked for.
 type BatchInput struct {
+	// Method is how it reaches the bank; "" is a SEPA file.
+	Method        BatchMethod
 	AccountID     string
 	ExecutionDate time.Time
 	Items         []BatchItemInput
@@ -192,10 +273,24 @@ type ItemProblem struct {
 	Err        error
 }
 
-// CheckBatchAccount checks the account suppliers are paid from.
+// CheckBatchAccount checks the account suppliers are paid from in a SEPA
+// file.
 func CheckBatchAccount(a Account) error {
 	if a.Kind != KindBank || !a.Active || a.IBAN == "" || a.Currency != "EUR" {
 		return ErrBatchAccount
+	}
+	return nil
+}
+
+// checkAccountFor checks the paying account for the method. A Revolut
+// draft needs no IBAN of it: Revolut knows its own account; that it is
+// read through Revolut is the caller's check.
+func checkAccountFor(m BatchMethod, a Account) error {
+	if m != MethodRevolut {
+		return CheckBatchAccount(a)
+	}
+	if a.Kind != KindBank || !a.Active || a.Currency != "EUR" {
+		return ErrBatchRevolutAccount
 	}
 	return nil
 }
@@ -205,7 +300,14 @@ func CheckBatchAccount(a Account) error {
 // cannot be paid. Problems lists each document that cannot be paid, with
 // ErrBatchItemsInvalid.
 func NewBatch(tenantID string, a Account, in BatchInput, payees map[string]Payee, today time.Time) (*PaymentBatch, []ItemProblem, error) {
-	if err := CheckBatchAccount(a); err != nil {
+	method := in.Method
+	if method == "" {
+		method = MethodSEPA
+	}
+	if method != MethodSEPA && method != MethodRevolut {
+		return nil, nil, ErrBatchNotRevolut
+	}
+	if err := checkAccountFor(method, a); err != nil {
 		return nil, nil, err
 	}
 	date := dateOnly(in.ExecutionDate)
@@ -216,7 +318,7 @@ func NewBatch(tenantID string, a Account, in BatchInput, payees map[string]Payee
 		return nil, nil, ErrBatchEmpty
 	}
 	seen := map[string]bool{}
-	b := &PaymentBatch{TenantID: tenantID, AccountID: a.ID, ExecutionDate: date}
+	b := &PaymentBatch{TenantID: tenantID, AccountID: a.ID, Method: method, ExecutionDate: date}
 	var problems []ItemProblem
 	for _, item := range in.Items {
 		if seen[item.DocumentID] {
@@ -299,6 +401,7 @@ type OpenBatchItem struct {
 	ExecutionDate time.Time
 	Exported      bool
 	CreditorIBAN  string
+	Method        BatchMethod
 }
 
 // BatchRepository keeps payment batches. Every call runs in the caller's
@@ -309,6 +412,8 @@ type BatchRepository interface {
 	GetBatch(ctx context.Context, id string) (*PaymentBatch, error)
 	ListBatches(ctx context.Context) ([]PaymentBatch, error)
 	MarkExported(ctx context.Context, id string, at time.Time) error
+	// MarkSentToRevolut records the payment draft Revolut made of a batch.
+	MarkSentToRevolut(ctx context.Context, id, draftID string, at time.Time) error
 	DeleteBatch(ctx context.Context, id string) error
 	// OpenItems are the not yet paid items of batches holding any of the
 	// documents (all documents when ids is nil).
