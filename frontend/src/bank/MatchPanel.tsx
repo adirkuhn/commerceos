@@ -14,7 +14,7 @@ import { parseMinor } from '../invoices/numbers'
 import {
   bookPayout, getMatches, getPayout, getSuggestions, linkTransaction, matchBatch, unlinkAllocation, unlinkPayment,
 } from './api'
-import type { BankAccount, DocumentSuggestion, LinkInput, Matches, Payout, Suggestions } from './types'
+import { MATCH_KIND, type BankAccount, type DocumentSuggestion, type LinkInput, type MatchKind, type Matches, type Payout, type Suggestions } from './types'
 import { amountText, input, primary, secondary } from './ui'
 import { EntityLink } from '../entities/EntityLink'
 
@@ -37,7 +37,7 @@ export function StateBadge({ state }: { state: Matches['transaction']['state'] }
   )
 }
 
-interface Found { kind: 'invoice' | 'incoming'; id: string; label: string; party: string; open_minor: number }
+interface Found { kind: MatchKind; id: string; label: string; party: string; open_minor: number }
 
 // MatchPanel matches one transaction: what it is matched with (each match
 // can be undone), what it likely pays and why, and booking the rest on a
@@ -138,7 +138,7 @@ export function MatchPanel({ token, transactionId, accounts, onClose, onNext, on
   }
 
   function takeSuggestion(s: DocumentSuggestion | Found) {
-    void link(s.kind === 'invoice' ? { invoice_id: s.id } : { incoming_document_id: s.id })
+    void link(s.kind === MATCH_KIND.invoice ? { invoice_id: s.id } : { incoming_document_id: s.id })
   }
 
   async function find() {
@@ -148,7 +148,7 @@ export function MatchPanel({ token, transactionId, accounts, onClose, onNext, on
       if (incoming) {
         const list = await listInvoices(token, { status: 'issued', q })
         setFound(list.filter(i => i.settlement && i.settlement.balance_minor > 0).slice(0, 8).map(i => ({
-          kind: 'invoice' as const, id: i.id, label: i.number, party: i.bill_to?.name ?? '', open_minor: i.settlement!.balance_minor,
+          kind: MATCH_KIND.invoice, id: i.id, label: i.number, party: i.bill_to?.name ?? '', open_minor: i.settlement!.balance_minor,
         })))
       } else {
         const list = await listIncoming(token, { status: 'booked', q })
@@ -271,7 +271,7 @@ export function MatchPanel({ token, transactionId, accounts, onClose, onNext, on
                 <ul className="divide-y divide-line/60 rounded-lg border border-line">
                   {matches.payments.map(p => (
                     <li key={p.payment_id} className="flex items-center gap-2 px-3 py-2 text-xs">
-                      {p.kind === 'invoice' ? (
+                      {p.kind === MATCH_KIND.invoice ? (
                         <EntityLink type="invoice" id={p.target_id} className="text-accent hover:underline truncate">
                           {t(`match.kind.${p.kind}`)} {p.label || '—'}
                         </EntityLink>
@@ -333,7 +333,7 @@ export function MatchPanel({ token, transactionId, accounts, onClose, onNext, on
                               <p className="text-xs text-ink truncate">
                                 {s.best && <span className="mr-1 rounded bg-accent text-white px-1.5 text-2xs font-medium">{t('match.best')}</span>}
                                 {s.refund && <span className="mr-1 rounded bg-warning/10 text-warning px-1.5 text-2xs">{t('match.refund')}</span>}
-                                {s.kind === 'invoice'
+                                {s.kind === MATCH_KIND.invoice
                                   ? <EntityLink type="invoice" id={s.id} className="hover:underline">{s.number || s.reference || '—'}</EntityLink>
                                   : s.number || s.reference || '—'} <span className="text-ink-4">· {s.party_name}</span>
                               </p>
@@ -365,7 +365,7 @@ export function MatchPanel({ token, transactionId, accounts, onClose, onNext, on
                       <ul className="mt-1.5 space-y-1">
                         {found.map(f => (
                           <li key={f.id} className="flex items-center gap-2 text-xs">
-                            <span className="truncate text-ink">{f.kind === 'invoice' ? <EntityLink type="invoice" id={f.id} className="hover:underline">{f.label}</EntityLink> : f.label} <span className="text-ink-4">· {f.party}</span></span>
+                            <span className="truncate text-ink">{f.kind === MATCH_KIND.invoice ? <EntityLink type="invoice" id={f.id} className="hover:underline">{f.label}</EntityLink> : f.label} <span className="text-ink-4">· {f.party}</span></span>
                             <Money minor={f.open_minor} currency={tx.currency} className="ml-auto tabular-nums text-ink-2" />
                             <button type="button" disabled={busy} onClick={() => takeSuggestion(f)} className={secondary}>{t('match.take')}</button>
                           </li>
