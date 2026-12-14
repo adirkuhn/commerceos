@@ -223,6 +223,10 @@ func classify(lines []string) []lineKind {
 			totalAbove = isTotalLabel(l)
 			continue
 		}
+		if isItemCountLine(l) {
+			kinds[i], totalAbove = lineIncl, false
+			continue
+		}
 		if totalAbove {
 			totalAbove = false
 			if !vatWord.MatchString(l) && !exclWords.MatchString(l) {
@@ -261,6 +265,17 @@ func classify(lines []string) []lineKind {
 		}
 	}
 	return kinds
+}
+
+// itemCount is a till receipt's count of items before its total: "4
+// Artikelen 89,77", "Aantal artikelen: 4 12,00".
+var itemCount = regexp.MustCompile(`(?i)^\W*(?:\d{1,4}\s+(?:artikel(?:en)?|items?|stuks|articles?|artigos?|art[ií]culos?)|aantal artikelen\s*:?\s*\d{1,4})\b`)
+
+// isItemCountLine reports a line with a till receipt's item count and one
+// amount, the total; OCR reads it cleanly where it mangles the "Totaal"
+// above it.
+func isItemCountLine(l string) bool {
+	return itemCount.MatchString(strings.TrimSpace(l)) && len(findAmounts(l)) == 1
 }
 
 // maxTaxBP is more than any VAT rate there is (27% is the highest), in
