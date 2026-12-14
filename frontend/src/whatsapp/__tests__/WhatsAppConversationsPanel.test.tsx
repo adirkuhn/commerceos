@@ -76,6 +76,7 @@ describe('WhatsAppConversationsPanel', () => {
     expect(whatsappApi.listWhatsAppConversationMessages).toHaveBeenCalledWith('test-token', '31612345678')
     expect(await screen.findByText('STOCK ABC123')).toBeInTheDocument()
     expect(screen.getByText('Widget - in stock: 7')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Jane Doe' })).toHaveAttribute('href', '/customers/cust-1')
   })
 
   describe('delete chat', () => {
