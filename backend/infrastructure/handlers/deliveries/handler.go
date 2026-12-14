@@ -53,10 +53,16 @@ type assignmentsUC interface {
 
 type payoutsUC interface {
 	Statement(ctx context.Context, courierID string, from, to time.Time) (*deliveriesDomain.Statement, error)
-	Pay(ctx context.Context, in appdeliveries.PayInput) (*deliveriesDomain.Payout, error)
-	List(ctx context.Context, courierID string) ([]deliveriesDomain.Payout, error)
+	Create(ctx context.Context, in appdeliveries.CreatePayoutInput) (*deliveriesDomain.Payout, error)
+	MarkPaid(ctx context.Context, id string, in deliveriesDomain.MarkPaidInput) (*deliveriesDomain.Payout, error)
+	List(ctx context.Context, courierID string, page, perPage int) (*appdeliveries.PayoutList, error)
 	Get(ctx context.Context, id string) (*deliveriesDomain.Payout, error)
 	Void(ctx context.Context, id string) (*deliveriesDomain.Payout, error)
+}
+
+type payoutFilesUC interface {
+	AddFile(ctx context.Context, payoutID string, up appdeliveries.FileUpload) (*deliveriesDomain.PayoutFile, error)
+	RemoveFile(ctx context.Context, payoutID, fileID string) error
 }
 
 // UseCases is every use case the handler calls.
@@ -67,6 +73,7 @@ type UseCases struct {
 	Couriers       couriersUC
 	Assignments    assignmentsUC
 	Payouts        payoutsUC
+	PayoutFiles    payoutFilesUC
 	Routing        routingUC
 	Routes         routesUC
 }
@@ -79,8 +86,9 @@ var _ gendeliveries.ServerInterface = (*Handler)(nil)
 
 // Register wires the use cases on the real adapters.
 // encryptionSecret decrypts the route planner key connected on the
-// Integrations page (INTEGRATIONS_ENCRYPTION_SECRET).
-func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository, encryptionSecret string) {
+// Integrations page (INTEGRATIONS_ENCRYPTION_SECRET); files keeps proofs of
+// payment.
+func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository, encryptionSecret string, files deliveriesDomain.FileStorage) {
 	settings := repositories.NewDeliverySettingsRepo(db)
 	// Own-delivery methods come from the Shipping module's method mappings
 	// (a method mapped to the internal provider), not the stored list.
@@ -103,9 +111,13 @@ func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository, encrypt
 		GetSettings:    getSettings,
 		UpdateSettings: appdeliveries.NewUpdateSettingsUseCase(db, settings, outboxRepo),
 		ListDay:        listDay,
-		Couriers:    appdeliveries.NewCouriersUseCase(db, couriers, assignments, outboxRepo, time.Now),
-		Assignments: appdeliveries.NewAssignmentsUseCase(db, getOrder, couriers, assignments, payouts, outboxRepo, time.Now),
-		Payouts:     appdeliveries.NewPayoutsUseCase(db, couriers, assignments, payouts, outboxRepo, time.Now),
+		Couriers:       appdeliveries.NewCouriersUseCase(db, couriers, assignments, outboxRepo, time.Now),
+		Assignments:    appdeliveries.NewAssignmentsUseCase(db, getOrder, couriers, assignments, payouts, outboxRepo, time.Now),
+		Payouts: appdeliveries.NewPayoutsUseCase(appdeliveries.PayoutsDeps{
+			DB: db, Couriers: couriers, Assignments: assignments, Payouts: payouts,
+			Customers: repositories.NewOrderCustomerReader(db), Outbox: outboxRepo, Now: time.Now,
+		}),
+		PayoutFiles: appdeliveries.NewPayoutFilesUseCase(db, payouts, payouts, files, outboxRepo, time.Now),
 		Routing:     appdeliveries.NewRoutingUseCase(db, routingKeys, shop),
 		Routes: appdeliveries.NewRoutesUseCase(db, listDay, assignments, payouts, routingKeys, shop,
 			repositories.NewDeliveryPlacesRepo(db), pdok.NewClient(pdok.Config{}), openrouteservice.NewClient(openrouteservice.Config{}),
@@ -128,17 +140,21 @@ func mapError(c *gin.Context, err error) error {
 		log.Printf("deliveries: route planner: %v", err)
 		middleware.FailErr(c, http.StatusBadGateway, "BAD_GATEWAY", err)
 	case errors.Is(err, deliveriesDomain.ErrCourierNotFound), errors.Is(err, deliveriesDomain.ErrAssignmentNotFound),
-		errors.Is(err, deliveriesDomain.ErrPayoutNotFound):
+		errors.Is(err, deliveriesDomain.ErrPayoutNotFound), errors.Is(err, deliveriesDomain.ErrPayoutFileNotFound):
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
 	case errors.Is(err, deliveriesDomain.ErrCourierInUse), errors.Is(err, deliveriesDomain.ErrAssignmentPaid),
-		errors.Is(err, deliveriesDomain.ErrPayoutAlreadyPaid), errors.Is(err, deliveriesDomain.ErrPayoutAlreadyVoided):
+		errors.Is(err, deliveriesDomain.ErrPayoutAlreadyPaid), errors.Is(err, deliveriesDomain.ErrPayoutAlreadyVoided),
+		errors.Is(err, deliveriesDomain.ErrPayoutNotOpen):
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
 	case errors.Is(err, deliveriesDomain.ErrCourierNameRequired), errors.Is(err, deliveriesDomain.ErrCourierInvalidKind),
 		errors.Is(err, deliveriesDomain.ErrCourierInvalidVAT), errors.Is(err, deliveriesDomain.ErrCourierInvalidCurrency),
 		errors.Is(err, deliveriesDomain.ErrCourierInvalidRate), errors.Is(err, deliveriesDomain.ErrAssignmentInvalidDistance),
 		errors.Is(err, deliveriesDomain.ErrAssignmentCourierArchived), errors.Is(err, deliveriesDomain.ErrPayoutEmpty),
-		errors.Is(err, deliveriesDomain.ErrPayoutNeedsKm), errors.Is(err, deliveriesDomain.ErrPayoutOrderNotInPeriod):
+		errors.Is(err, deliveriesDomain.ErrPayoutNeedsKm), errors.Is(err, deliveriesDomain.ErrPayoutOrderNotInPeriod),
+		errors.Is(err, deliveriesDomain.ErrPayoutPaidOnRequired), errors.Is(err, deliveriesDomain.ErrPayoutFileType):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+	case errors.Is(err, deliveriesDomain.ErrPayoutFileTooBig):
+		middleware.FailErr(c, http.StatusRequestEntityTooLarge, "VALIDATION_ERROR", err)
 	default:
 		log.Printf("deliveries: unhandled error: %v", err)
 		middleware.Fail(c, http.StatusInternalServerError, "INTERNAL", "internal server error")

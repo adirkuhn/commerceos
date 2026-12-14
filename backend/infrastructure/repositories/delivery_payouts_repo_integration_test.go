@@ -11,10 +11,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	deliveriesDomain "github.com/adirkuhn/commerceos/domain/deliveries"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 	"github.com/adirkuhn/commerceos/internal/tenant"
+	"github.com/adirkuhn/commerceos/internal/txctx"
 )
 
 // TestDeliveryPayoutRepos_Integration covers couriers with their rates,
@@ -121,13 +123,13 @@ func TestDeliveryPayoutRepos_Integration(t *testing.T) {
 	err = in(ctx, func(ctx context.Context) error { _, err := assignments.Get(ctx, so3); return err })
 	assert.True(t, errors.Is(err, deliveriesDomain.ErrAssignmentNotFound))
 
-	// Payouts: never twice for the same order, until voided.
+	// Payouts: created to pay, never twice for the same order until voided.
 	s := deliveriesDomain.NewStatement(list0(t, in, ctx, couriers, c.ID), day("2026-12-01"), day("2026-12-31"), inDec, nil)
-	p, err := deliveriesDomain.NewPayout(s, []string{so1, so2}, "INV-12", "", time.Now().UTC())
+	p, err := deliveriesDomain.NewPayout(s, []string{so1, so2}, "december", time.Now().UTC())
 	require.NoError(t, err)
 	require.NoError(t, in(ctx, func(ctx context.Context) error { return payouts.Create(ctx, p) }))
 
-	again, err := deliveriesDomain.NewPayout(s, []string{so2}, "", "", time.Now().UTC())
+	again, err := deliveriesDomain.NewPayout(s, []string{so2}, "", time.Now().UTC())
 	require.NoError(t, err)
 	err = in(ctx, func(ctx context.Context) error { return payouts.Create(ctx, again) })
 	assert.True(t, errors.Is(err, deliveriesDomain.ErrPayoutAlreadyPaid), "the database refuses paying an order twice: %v", err)
@@ -137,15 +139,46 @@ func TestDeliveryPayoutRepos_Integration(t *testing.T) {
 		paidBy, err = payouts.PaidBy(ctx, []string{so1, so2, so3})
 		return err
 	}))
-	assert.Equal(t, map[string]string{so1: p.ID, so2: p.ID}, paidBy)
+	assert.Equal(t, map[string]string{so1: p.ID, so2: p.ID}, paidBy, "a payment still to pay holds its deliveries too")
 
 	var read *deliveriesDomain.Payout
 	require.NoError(t, in(ctx, func(ctx context.Context) error { read, err = payouts.Get(ctx, p.ID); return err }))
 	assert.Equal(t, p.Totals, read.Totals)
-	assert.Equal(t, "INV-12", read.InvoiceReference)
+	assert.Equal(t, deliveriesDomain.PayoutOpen, read.Status)
+	assert.Nil(t, read.PaidAt)
+	assert.Nil(t, read.PaidOn)
+	assert.Equal(t, 2, read.Deliveries)
 	require.Len(t, read.Lines, 2)
 	assert.Equal(t, day("2026-12-06"), read.Lines[0].DeliveryDate)
+	assert.Equal(t, "Jane", read.Lines[0].RecipientName)
+	assert.Equal(t, "Utrecht", read.Lines[0].RecipientCity)
 	assert.Equal(t, day("2026-12-01"), read.PeriodFrom)
+
+	// Marked paid.
+	require.NoError(t, read.MarkPaid(deliveriesDomain.MarkPaidInput{InvoiceReference: "INV-12", PaidOn: day("2026-12-20")}, time.Now().UTC()))
+	require.NoError(t, in(ctx, func(ctx context.Context) error { return payouts.MarkPaid(ctx, read) }))
+	require.NoError(t, in(ctx, func(ctx context.Context) error { read, err = payouts.Get(ctx, p.ID); return err }))
+	assert.Equal(t, deliveriesDomain.PayoutPaid, read.Status)
+	assert.Equal(t, "INV-12", read.InvoiceReference)
+	assert.Equal(t, day("2026-12-20"), *read.PaidOn)
+	require.NotNil(t, read.PaidAt)
+
+	// Proofs of payment.
+	f, err := deliveriesDomain.NewPayoutFile(read, "transfer.pdf", "application/pdf", 9, "https://files/transfer.pdf", time.Now().UTC())
+	require.NoError(t, err)
+	require.NoError(t, in(ctx, func(ctx context.Context) error { return payouts.AddFile(ctx, f) }))
+	require.NotEmpty(t, f.ID)
+	require.NoError(t, in(ctx, func(ctx context.Context) error { read, err = payouts.Get(ctx, p.ID); return err }))
+	require.Len(t, read.Files, 1)
+	assert.Equal(t, "transfer.pdf", read.Files[0].FileName)
+	var gotFile *deliveriesDomain.PayoutFile
+	require.NoError(t, in(ctx, func(ctx context.Context) error { gotFile, err = payouts.GetFile(ctx, p.ID, f.ID); return err }))
+	assert.Equal(t, "https://files/transfer.pdf", gotFile.URL)
+	err = in(otherCtx, func(ctx context.Context) error { _, err := payouts.GetFile(ctx, p.ID, f.ID); return err })
+	assert.True(t, errors.Is(err, deliveriesDomain.ErrPayoutFileNotFound), "another tenant can't see the file")
+	require.NoError(t, in(ctx, func(ctx context.Context) error { return payouts.RemoveFile(ctx, p.ID, f.ID) }))
+	err = in(ctx, func(ctx context.Context) error { return payouts.RemoveFile(ctx, p.ID, f.ID) })
+	assert.True(t, errors.Is(err, deliveriesDomain.ErrPayoutFileNotFound))
 
 	require.NoError(t, read.Void(time.Now().UTC()))
 	require.NoError(t, in(ctx, func(ctx context.Context) error { return payouts.Void(ctx, read) }))
@@ -154,10 +187,50 @@ func TestDeliveryPayoutRepos_Integration(t *testing.T) {
 	require.NoError(t, in(ctx, func(ctx context.Context) error { return payouts.Create(ctx, again) }), "and they can be paid again")
 
 	var history []deliveriesDomain.Payout
-	require.NoError(t, in(ctx, func(ctx context.Context) error { history, err = payouts.List(ctx, c.ID); return err }))
-	assert.Len(t, history, 2)
-	require.NoError(t, in(otherCtx, func(ctx context.Context) error { history, err = payouts.List(ctx, c.ID); return err }))
+	var total int64
+	require.NoError(t, in(ctx, func(ctx context.Context) error {
+		history, total, err = payouts.List(ctx, c.ID, deliveriesDomain.PayoutPage{Limit: 1})
+		return err
+	}))
+	assert.Equal(t, int64(2), total)
+	require.Len(t, history, 1, "one page")
+	assert.Equal(t, again.ID, history[0].ID, "newest first")
+	assert.Equal(t, 1, history[0].Deliveries)
+	require.NoError(t, in(ctx, func(ctx context.Context) error {
+		history, _, err = payouts.List(ctx, c.ID, deliveriesDomain.PayoutPage{Limit: 1, Offset: 1})
+		return err
+	}))
+	require.Len(t, history, 1)
+	assert.Equal(t, p.ID, history[0].ID)
+	assert.Equal(t, 2, history[0].Deliveries)
+	require.NoError(t, in(otherCtx, func(ctx context.Context) error {
+		history, total, err = payouts.List(ctx, c.ID, deliveriesDomain.PayoutPage{Limit: 10})
+		return err
+	}))
 	assert.Empty(t, history, "another tenant sees no payouts")
+	assert.Zero(t, total)
+
+	// Each order's customer, for links; none for a guest order.
+	now := time.Now()
+	cust := &customersDomain.Customer{TenantID: tenantID, FirstName: "Ana", DateCreated: now, DateModified: now}
+	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		if err := repositories.NewCustomerRepo(db).Create(ctx, cust); err != nil {
+			return err
+		}
+		tx, _ := txctx.FromContext(ctx)
+		return tx.Exec("UPDATE sales_orders SET customer_id = ? WHERE id = ?", cust.ID, so1).Error
+	}))
+	var customers map[string]string
+	require.NoError(t, in(ctx, func(ctx context.Context) error {
+		customers, err = repositories.NewOrderCustomerReader(appDB).CustomerIDs(ctx, []string{so1, so2})
+		return err
+	}))
+	assert.Equal(t, map[string]string{so1: cust.ID}, customers)
+	require.NoError(t, in(otherCtx, func(ctx context.Context) error {
+		customers, err = repositories.NewOrderCustomerReader(appDB).CustomerIDs(ctx, []string{so1})
+		return err
+	}))
+	assert.Empty(t, customers, "another tenant's orders are not read")
 }
 
 func list0(t *testing.T, in func(context.Context, func(context.Context) error) error, ctx context.Context, repo *repositories.CourierRepo, id string) *deliveriesDomain.Courier {

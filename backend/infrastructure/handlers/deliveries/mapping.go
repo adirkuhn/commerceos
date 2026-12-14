@@ -107,6 +107,7 @@ func toGenStatement(s *deliveriesDomain.Statement) gendeliveries.CourierStatemen
 			id := toUUID(l.PayoutID)
 			line.PayoutId = &id
 		}
+		line.CustomerId = optUUID(l.CustomerID)
 		lines = append(lines, line)
 	}
 	return gendeliveries.CourierStatement{
@@ -120,15 +121,43 @@ func toGenPayout(p *deliveriesDomain.Payout) gendeliveries.Payout {
 	for _, l := range p.Lines {
 		lines = append(lines, gendeliveries.PayoutLine{
 			SalesOrderId: toUUID(l.SalesOrderID), OrderNumber: l.OrderNumber, ShippingMethod: l.ShippingMethod,
+			ShippingMethodTitle: l.ShippingMethodTitle, RecipientName: l.RecipientName, RecipientCity: l.RecipientCity,
+			CustomerId:   optUUID(l.CustomerID),
 			DeliveryDate: toDate(l.DeliveryDate), DistanceKm: kmOf(l.DistanceMeters), Rate: toGenRate(l.Rate), AmountMinor: l.AmountMinor,
 		})
 	}
-	return gendeliveries.Payout{
+	files := make([]gendeliveries.PayoutFile, 0, len(p.Files))
+	for _, f := range p.Files {
+		files = append(files, toGenPayoutFile(f))
+	}
+	out := gendeliveries.Payout{
 		Id: toUUID(p.ID), CourierId: toUUID(p.CourierID), CourierName: p.CourierName, CurrencyCode: p.CurrencyCode,
 		PeriodFrom: toDate(p.PeriodFrom), PeriodTo: toDate(p.PeriodTo), VatRateBasisPoints: p.VATRateBasisPoints,
 		Totals: toGenTotals(p.Totals), InvoiceReference: p.InvoiceReference, Note: p.Note,
-		Status: gendeliveries.PayoutStatus(p.Status), PaidAt: p.PaidAt, VoidedAt: p.VoidedAt, Lines: lines,
+		Status: gendeliveries.PayoutStatus(p.Status), CreatedAt: p.CreatedAt, PaidAt: p.PaidAt, VoidedAt: p.VoidedAt,
+		Deliveries: p.Deliveries, Lines: lines, Files: files,
 	}
+	if p.PaidOn != nil {
+		d := toDate(*p.PaidOn)
+		out.PaidOn = &d
+	}
+	return out
+}
+
+func toGenPayoutFile(f deliveriesDomain.PayoutFile) gendeliveries.PayoutFile {
+	return gendeliveries.PayoutFile{
+		Id: toUUID(f.ID), FileName: f.FileName, ContentType: f.ContentType, SizeBytes: f.SizeBytes,
+		Url: f.URL, UploadedAt: f.UploadedAt,
+	}
+}
+
+// optUUID is nil for an empty id.
+func optUUID(id string) *openapi_types.UUID {
+	if id == "" {
+		return nil
+	}
+	u := toUUID(id)
+	return &u
 }
 
 func toGenSkipped(skipped []appSkipped) []gendeliveries.SkippedOrder {
