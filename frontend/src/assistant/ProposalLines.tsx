@@ -19,7 +19,6 @@ function ProductName({ line }: { line: { product_id: string; product_name: strin
 }
 
 function ProductCell({ line }: { line: { product_id: string; product_name: string; variant_name: string; sku_code: string } }) {
-  const { t } = useTranslation('assistant')
   const sub = variantLabel(line)
   return (
     <td className={TD}>
