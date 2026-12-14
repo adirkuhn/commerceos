@@ -75,18 +75,22 @@ func TestNewPayout(t *testing.T) {
 		assignment("so-4", "1004", "flat_rate", "2026-12-14", nil),
 	}, map[string]string{"so-4": "p-1"})
 
-	t.Run("pays the chosen deliveries and freezes their amounts", func(t *testing.T) {
-		p, err := NewPayout(s, []string{"so-1", "so-2"}, " INV-2026-12 ", " december ", now)
+	t.Run("creates a payment to pay for the chosen deliveries and freezes their amounts", func(t *testing.T) {
+		p, err := NewPayout(s, []string{"so-1", "so-2"}, " december ", now)
 
 		require.NoError(t, err)
-		assert.Equal(t, PayoutPaid, p.Status)
-		assert.Equal(t, "INV-2026-12", p.InvoiceReference)
+		assert.Equal(t, PayoutOpen, p.Status)
+		assert.Empty(t, p.InvoiceReference)
 		assert.Equal(t, "december", p.Note)
 		assert.Equal(t, "c-1", p.CourierID)
 		assert.Equal(t, "Jan", p.CourierName)
 		assert.Equal(t, "EUR", p.CurrencyCode)
 		assert.Equal(t, 2100, p.VATRateBasisPoints)
-		assert.Equal(t, now, p.PaidAt)
+		assert.Equal(t, now, p.CreatedAt)
+		assert.Nil(t, p.PaidAt)
+		assert.Nil(t, p.PaidOn)
+		assert.Equal(t, 2, p.Deliveries)
+		assert.Equal(t, []string{"so-1", "so-2"}, p.SalesOrderIDs())
 		require.Len(t, p.Lines, 2)
 		assert.Equal(t, Rate{FixedMinor: 300, PerKmMinor: 40}, p.Lines[1].Rate)
 		assert.Equal(t, Totals{SubtotalMinor: 1200, VATMinor: 252, TotalMinor: 1452}, p.Totals)
@@ -104,7 +108,7 @@ func TestNewPayout(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			p, err := NewPayout(s, tc.orders, "", "", now)
+			p, err := NewPayout(s, tc.orders, "", now)
 			if tc.want == nil {
 				require.NoError(t, err)
 				assert.Len(t, p.Lines, 1)
@@ -117,12 +121,14 @@ func TestNewPayout(t *testing.T) {
 
 func TestPayout_Void(t *testing.T) {
 	now := time.Date(2027, 1, 2, 9, 0, 0, 0, time.UTC)
-	p := &Payout{Status: PayoutPaid}
+	for _, from := range []PayoutStatus{PayoutOpen, PayoutPaid} {
+		p := &Payout{Status: from}
 
-	require.NoError(t, p.Void(now))
-	assert.Equal(t, PayoutVoided, p.Status)
-	assert.Equal(t, &now, p.VoidedAt)
-	assert.True(t, errors.Is(p.Void(now), ErrPayoutAlreadyVoided))
+		require.NoError(t, p.Void(now), from)
+		assert.Equal(t, PayoutVoided, p.Status)
+		assert.Equal(t, &now, p.VoidedAt)
+		assert.True(t, errors.Is(p.Void(now), ErrPayoutAlreadyVoided))
+	}
 }
 
 func TestAssignment_SetDistance(t *testing.T) {

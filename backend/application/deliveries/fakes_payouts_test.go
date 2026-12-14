@@ -2,8 +2,13 @@ package deliveries_test
 
 import (
 	"context"
+	"testing"
 	"time"
 
+	"gorm.io/gorm"
+
+	"github.com/adirkuhn/commerceos/application/deliveries"
+	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	appoms "github.com/adirkuhn/commerceos/application/oms"
 	deliveriesDomain "github.com/adirkuhn/commerceos/domain/deliveries"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
@@ -136,10 +141,14 @@ func (f *fakeAssignmentRepo) CountForCourier(_ context.Context, courierID string
 }
 
 type fakePayoutRepo struct {
-	paidBy  map[string]string
-	created *deliveriesDomain.Payout
-	stored  map[string]*deliveriesDomain.Payout
-	voided  *deliveriesDomain.Payout
+	paidBy   map[string]string
+	created  *deliveriesDomain.Payout
+	stored   map[string]*deliveriesDomain.Payout
+	voided   *deliveriesDomain.Payout
+	markPaid *deliveriesDomain.Payout
+	listed   deliveriesDomain.PayoutPage
+	list     []deliveriesDomain.Payout
+	total    int64
 }
 
 func newFakePayoutRepo(paidBy map[string]string) *fakePayoutRepo {
@@ -163,8 +172,14 @@ func (f *fakePayoutRepo) Get(_ context.Context, id string) (*deliveriesDomain.Pa
 	return p, nil
 }
 
-func (f *fakePayoutRepo) List(context.Context, string) ([]deliveriesDomain.Payout, error) {
-	return nil, nil
+func (f *fakePayoutRepo) List(_ context.Context, _ string, page deliveriesDomain.PayoutPage) ([]deliveriesDomain.Payout, int64, error) {
+	f.listed = page
+	return f.list, f.total, nil
+}
+
+func (f *fakePayoutRepo) MarkPaid(_ context.Context, p *deliveriesDomain.Payout) error {
+	f.markPaid = p
+	return nil
 }
 
 func (f *fakePayoutRepo) Void(_ context.Context, p *deliveriesDomain.Payout) error {
@@ -198,5 +213,43 @@ func courierJan(active bool) *deliveriesDomain.Courier {
 		ID: "c-1", TenantID: "tenant-1", Name: "Jan", Kind: deliveriesDomain.CourierPerson, CurrencyCode: "EUR",
 		VATRateBasisPoints: 2100, DefaultRate: deliveriesDomain.Rate{FixedMinor: 500},
 		MethodRates: map[string]deliveriesDomain.Rate{"own_van": {FixedMinor: 300, PerKmMinor: 40}}, Active: active,
+	}
+}
+
+// fakeCustomers is the order -> customer read model.
+type fakeCustomers map[string]string
+
+func (f fakeCustomers) CustomerIDs(_ context.Context, ids []string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, id := range ids {
+		if c, ok := f[id]; ok {
+			out[id] = c
+		}
+	}
+	return out, nil
+}
+
+type payoutsSetup struct {
+	db          *gorm.DB
+	couriers    *fakeCourierRepo
+	assignments *fakeAssignmentRepo
+	payouts     *fakePayoutRepo
+	customers   fakeCustomers
+	outbox      *eventrecordtest.Outbox
+}
+
+func (s payoutsSetup) uc() *deliveries.PayoutsUseCase {
+	return deliveries.NewPayoutsUseCase(deliveries.PayoutsDeps{
+		DB: s.db, Couriers: s.couriers, Assignments: s.assignments, Payouts: s.payouts,
+		Customers: s.customers, Outbox: s.outbox, Now: clock,
+	})
+}
+
+// newPayouts is the payouts use case over december() with courier Jan,
+// expecting txs transactions.
+func newPayouts(t *testing.T, txs int, paid map[string]string) payoutsSetup {
+	return payoutsSetup{
+		db: newMockGormDB(t, txs), couriers: newFakeCourierRepo(courierJan(true)), assignments: december(),
+		payouts: newFakePayoutRepo(paid), customers: fakeCustomers{}, outbox: &eventrecordtest.Outbox{},
 	}
 }
