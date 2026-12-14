@@ -210,6 +210,9 @@ var (
 func classify(lines []string) []lineKind {
 	kinds := make([]lineKind, len(lines))
 	vatTableUntil := -1
+	// totalAbove: the line before is a total's label on its own
+	// ("Totaal"), so this line's amount is that total ("4 Artikelen 89,77").
+	totalAbove := false
 	for i, l := range lines {
 		amounts := findAmounts(l)
 		left, right := besideColumn(l)
@@ -217,7 +220,15 @@ func classify(lines []string) []lineKind {
 			vatTableUntil = i + 4
 		}
 		if len(amounts) == 0 {
+			totalAbove = isTotalLabel(l)
 			continue
+		}
+		if totalAbove {
+			totalAbove = false
+			if !vatWord.MatchString(l) && !exclWords.MatchString(l) {
+				kinds[i] = lineIncl
+				continue
+			}
 		}
 		if right != "" {
 			l = right // the amounts belong to the label beside the other column
@@ -250,6 +261,16 @@ func classify(lines []string) []lineKind {
 		}
 	}
 	return kinds
+}
+
+// isTotalLabel reports a line that is only a total's label, as a till
+// receipt prints "Totaal" above the line with the amount.
+func isTotalLabel(l string) bool {
+	l = strings.TrimSpace(strings.Trim(strings.TrimSpace(l), ":"))
+	if l == "" || len(strings.Fields(l)) > 3 || exclWords.MatchString(l) || vatWord.MatchString(l) {
+		return false
+	}
+	return inclStrong.MatchString(l) || inclWeak.MatchString(l)
 }
 
 // wideGap is how many spaces set two columns of text apart on a line.
@@ -599,6 +620,9 @@ func reconcile(e *Extraction, t totals, rows []rowSet, kind Kind, lines []string
 		}
 		if v.rate == "" {
 			continue
+		}
+		if v.hasTaxable && v.taxable != 0 && !taxFits(v.taxable, v.tax, v.rate) {
+			continue // a torn summary line: its tax is no tax of its taxable amount
 		}
 		e.VAT = append(e.VAT, VAT{Rate: v.rate, Taxable: v.taxable, Tax: v.tax})
 	}
