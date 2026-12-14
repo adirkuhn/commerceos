@@ -23,6 +23,8 @@ type ruleService interface {
 	UpdateRule(ctx context.Context, id string, in workflows.RuleInput) (*workflows.OrderRule, error)
 	DeleteRule(ctx context.Context, id string) error
 	Options(ctx context.Context) (appworkflows.RuleOptions, error)
+	RuleSettings(ctx context.Context) (workflows.RuleSettings, error)
+	SaveRuleSettings(ctx context.Context, walkInName string, accounts []workflows.PaymentAccount) (workflows.RuleSettings, error)
 }
 
 func (h *Handler) ListOrderRules(c *gin.Context, id string) {
@@ -84,6 +86,37 @@ func (h *Handler) GetOrderRuleOptions(c *gin.Context) {
 	c.JSON(http.StatusOK, genworkflows.OrderRuleOptionsResponse{Data: &out})
 }
 
+func (h *Handler) GetOrderRuleSettings(c *gin.Context) {
+	s, err := h.rules.RuleSettings(c.Request.Context())
+	h.answerRuleSettings(c, s, err)
+}
+
+func (h *Handler) UpdateOrderRuleSettings(c *gin.Context) {
+	var req genworkflows.OrderRuleSettings
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	accounts := make([]workflows.PaymentAccount, len(req.PaymentAccounts))
+	for i, a := range req.PaymentAccounts {
+		accounts[i] = workflows.PaymentAccount{PaymentMethod: a.PaymentMethod, AccountID: a.AccountId}
+	}
+	s, err := h.rules.SaveRuleSettings(c.Request.Context(), req.WalkInName, accounts)
+	h.answerRuleSettings(c, s, err)
+}
+
+func (h *Handler) answerRuleSettings(c *gin.Context, s workflows.RuleSettings, err error) {
+	if err != nil {
+		failRule(c, err)
+		return
+	}
+	data := genworkflows.OrderRuleSettings{WalkInName: s.WalkInName, PaymentAccounts: make([]genworkflows.OrderRulePaymentAccount, len(s.PaymentAccounts))}
+	for i, a := range s.PaymentAccounts {
+		data.PaymentAccounts[i] = genworkflows.OrderRulePaymentAccount{PaymentMethod: a.PaymentMethod, AccountId: a.AccountID}
+	}
+	c.JSON(http.StatusOK, genworkflows.OrderRuleSettingsResponse{Data: &data})
+}
+
 func bindRule(c *gin.Context) (workflows.RuleInput, bool) {
 	var req genworkflows.OrderRuleInput
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -95,7 +128,7 @@ func bindRule(c *gin.Context) (workflows.RuleInput, bool) {
 		sources[i] = string(s)
 	}
 	return workflows.RuleInput{Name: req.Name, Enabled: req.Enabled, Sources: sources, PaymentMethods: req.PaymentMethods,
-		TriggerStatus: string(req.TriggerStatus), Action: string(req.Action), SendEmail: req.SendEmail}, true
+		TriggerStatus: string(req.TriggerStatus), Action: string(req.Action), SendEmail: req.SendEmail, Settle: req.Settle}, true
 }
 
 func (h *Handler) answerRule(c *gin.Context, status int, r *workflows.OrderRule, err error) {
@@ -122,7 +155,7 @@ func toGenRule(r workflows.OrderRule) genworkflows.OrderRule {
 	}
 	return genworkflows.OrderRule{Id: r.ID, WorkflowId: r.WorkflowID, Name: r.Name, Enabled: r.Enabled, Sources: sources,
 		PaymentMethods: methods, TriggerStatus: genworkflows.OrderRuleStatus(r.TriggerStatus), Action: genworkflows.OrderRuleAction(r.Action),
-		SendEmail: r.SendEmail, ActiveFrom: from, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+		SendEmail: r.SendEmail, Settle: r.Settle, ActiveFrom: from, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
 func failRule(c *gin.Context, err error) {
@@ -133,7 +166,9 @@ func failRule(c *gin.Context, err error) {
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
 	case errors.Is(err, workflows.ErrRuleNameRequired), errors.Is(err, workflows.ErrRuleNameTooLong), errors.Is(err, workflows.ErrRuleUnknownSource),
 		errors.Is(err, workflows.ErrRuleInvalidStatus), errors.Is(err, workflows.ErrRuleInvalidAction), errors.Is(err, workflows.ErrRuleEmailNeedsIssue),
-		errors.Is(err, workflows.ErrRuleBadPayment):
+		errors.Is(err, workflows.ErrRuleBadPayment), errors.Is(err, workflows.ErrRuleSettleNeedsIssue),
+		errors.Is(err, workflows.ErrRuleWalkInNameInvalid), errors.Is(err, workflows.ErrRulePaymentAccountRequired),
+		errors.Is(err, workflows.ErrRulePaymentMethodTwice), errors.Is(err, workflows.ErrRulePaymentAccountNotFound):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	default:
 		fail(c, err)

@@ -59,7 +59,7 @@ var _ genworkflows.ServerInterface = (*Handler)(nil)
 func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, sample sampler) {
 	rules := repositories.NewOrderRuleRepo(db)
 	svc := appworkflows.NewService(db, repositories.NewWorkflowRepo(db), outbox).WithNumbers(repositories.NewInvoiceRepo(db)).
-		WithRules(rules).WithPaymentMethods(rules).WithSenders(appsenders.NewChecker(repositories.NewSenderIdentityRepo(db)))
+		WithRules(rules).WithRuleSettings(rules).WithPaymentMethods(rules).WithSenders(appsenders.NewChecker(repositories.NewSenderIdentityRepo(db)))
 	genworkflows.RegisterHandlers(rg, NewHandler(svc, sample).WithRules(svc))
 }
 
