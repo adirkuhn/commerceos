@@ -35,6 +35,9 @@ type fakeSvc struct {
 	file        *appincoming.File
 	dups        []incoming.Duplicate
 	deliveries  []incoming.Delivery
+	// choice is the reading's line choice; choseReading what was chosen.
+	choice       *incoming.LineChoice
+	choseReading *bool
 }
 
 func (f *fakeSvc) doc(id string) (*incoming.Document, error) {

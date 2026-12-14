@@ -73,7 +73,7 @@ func (d Document) Lessons() []MemoryEntry {
 		return nil
 	}
 	entry := func(key string, l Line) MemoryEntry {
-		return MemoryEntry{SupplierID: *d.SupplierID, Kind: d.Kind, DescriptionKey: key,
+		return MemoryEntry{SupplierID: *d.SupplierID, Kind: d.Kind.MemoryKind(), DescriptionKey: key,
 			Remembered: Remembered{LedgerAccountID: l.LedgerAccountID, VATCodeID: l.VATCodeID, DocumentID: d.ID}}
 	}
 	var out []MemoryEntry

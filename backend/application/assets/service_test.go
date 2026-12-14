@@ -222,6 +222,11 @@ func TestCreate_FromABookedPurchaseLineOnce(t *testing.T) {
 	_, err := f.svc.Create(shopCtx(), in)
 	assert.ErrorIs(t, err, assets.ErrLineNotUsable)
 
+	f.docs["credit"] = &incoming.Document{ID: "credit", Kind: incoming.CreditNote, Status: incoming.Booked, Lines: []incoming.Line{{Position: 0}}}
+	in.From = &assets.FromLine{DocumentID: "credit"}
+	_, err = f.svc.Create(shopCtx(), in)
+	assert.ErrorIs(t, err, assets.ErrLineNotUsable, "a credit note's line is no purchase")
+
 	in.From = &assets.FromLine{DocumentID: "booked", Position: 3}
 	_, err = f.svc.Create(shopCtx(), in)
 	assert.ErrorIs(t, err, assets.ErrLineNotUsable, "no such line")

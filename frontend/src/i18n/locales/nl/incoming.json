@@ -3,11 +3,13 @@
   "kind": {
     "purchase_invoice": "Inkoopfactuur",
     "receipt": "Bon",
+    "credit_note": "Creditnota",
     "general": "Algemeen document"
   },
   "kindShort": {
     "purchase_invoice": "Factuur",
     "receipt": "Bon",
+    "credit_note": "Credit",
     "general": "Algemeen"
   },
   "status": {
@@ -21,6 +23,16 @@
     "paid": "Betaald",
     "overpaid": "Te veel betaald"
   },
+  "stateCredit": {
+    "open": "Te ontvangen",
+    "overdue": "Te laat",
+    "partly_paid": "Deels ontvangen",
+    "paid": "Ontvangen",
+    "overpaid": "Te veel ontvangen"
+  },
+  "creditNote": {
+    "hint": "Een creditnota van een leverancier: geld dat de leverancier je terug moet betalen. Neem de bedragen over zoals ze erop staan; de boekhouding haalt ze van je kosten en van de btw die je terugvraagt af."
+  },
   "list": {
     "filter": {
       "label": "Toon",
@@ -29,6 +41,7 @@
       "open": "Te betalen",
       "overdue": "Te laat",
       "paid": "Betaald",
+      "credit_note": "Creditnota's",
       "general": "Algemeen"
     },
     "search": "Zoek op referentie, leverancier, regel of bestand",
@@ -82,6 +95,9 @@
     "noMatches": "Niets gevonden",
     "reference": "Nummer van leverancier",
     "referenceHint": "Het factuurnummer dat de leverancier gaf",
+    "correctsReference": "Corrigeert factuur",
+    "correctsReferenceHint": "Het nummer van de leverancier van de factuur die deze creditnota corrigeert",
+    "correctsReferencePlaceholder": "Factuurnummer",
     "date": "Datum",
     "due": "Vervaldatum",
     "currency": "Valuta",
@@ -125,6 +141,7 @@
     "selfAssessedVat": "Btw {{rate}} verlegd",
     "selfAssessedHint": "Verlegde btw: de leverancier rekende geen btw. Je geeft die zelf aan en trekt hem af in je btw-aangifte; hij hoort niet bij het te betalen bedrag.",
     "gross": "Totaal",
+    "grossCredit": "Totaal terug te krijgen",
     "invalidNumber": "Typ een getal",
     "makeAsset": "Maak regel {{n}} een vast activum",
     "makeAssetHint": "Maak er een vast activum van",
@@ -155,7 +172,13 @@
     "remove": "Betaling van {{amount}} verwijderen",
     "balance": "Nog te betalen",
     "paid": "Betaald",
-    "bookFirst": "Boek het document om betalingen vast te leggen."
+    "bookFirst": "Boek het document om betalingen vast te leggen.",
+    "credit": {
+      "record": "Ontvangen bedrag vastleggen",
+      "none": "Nog niets ontvangen.",
+      "date": "Ontvangen op",
+      "balance": "Nog te ontvangen"
+    }
   },
   "duplicate": {
     "title": "Dit is misschien een document dat je al hebt",
@@ -229,7 +252,18 @@
     "lines": "Regels",
     "categories": "Categorieën",
     "done_one": "1 veld ingevuld uit de {{source}}.",
-    "done_other": "{{count}} velden ingevuld uit de {{source}}."
+    "done_other": "{{count}} velden ingevuld uit de {{source}}.",
+    "choice": {
+      "title": "De nieuwe lezing vond andere regels",
+      "hint": "Je regels blijven zoals ze zijn tot je kiest.",
+      "mine": "Jouw regels",
+      "read": "Nieuwe lezing",
+      "quantity": "Aantal",
+      "total": "Totaal",
+      "keep": "Mijn regels houden",
+      "use": "Nieuwe lezing gebruiken",
+      "notice": "Er zijn andere regels gevonden dan het document heeft: kies hieronder welke je houdt."
+    }
   },
   "email": {
     "title": "Per e-mail ontvangen",

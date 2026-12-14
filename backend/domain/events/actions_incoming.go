@@ -4,7 +4,7 @@ package events
 // supplier, the reference or a file: ids, kinds and amounts only.
 var (
 	IncomingDocumentCreated = defineAction("incoming.document.created",
-		"A purchase invoice, receipt or general document was added as a draft; entity_id is the document (data: kind, files, purchase_order_id and delivery_preselected when made from a purchase order's receiving).")
+		"A purchase invoice, receipt, credit note or general document was added as a draft; entity_id is the document (data: kind, files, purchase_order_id and delivery_preselected when made from a purchase order's receiving).")
 	IncomingDocumentUpdated = defineAction("incoming.document.updated",
 		"A draft incoming document's details were changed; entity_id is the document (data: kind, lines).")
 	IncomingDocumentRecategorised = defineAction("incoming.document.recategorised",
@@ -14,7 +14,7 @@ var (
 	IncomingDocumentDeliverySet = defineAction("incoming.document.delivery_set",
 		"A draft purchase order invoice was linked to one of the order's deliveries, or unlinked; entity_id is the document (data: delivery_id, empty when unlinked; repost_document_ids, the order's booked invoices without a delivery, which post again).")
 	IncomingDocumentBooked = defineAction("incoming.document.booked",
-		"An incoming document was booked and is fixed; entity_id is the document (data: kind, gross_minor_units, currency).")
+		"An incoming document was booked and is fixed; entity_id is the document (data: kind, gross_minor_units as printed -- positive on a credit note, which the supplier owes back --, currency).")
 	IncomingDocumentExchangeRateSet = defineAction("incoming.document.exchange_rate_set",
 		"An exchange rate was typed in on a draft incoming document in another currency than the shop's, or cleared to take the rate of its date; entity_id is the document (data: currency, typed_in).")
 	IncomingDocumentReopened = defineAction("incoming.document.reopened",
@@ -31,6 +31,8 @@ var (
 		"A draft incoming document's file is to be read (again); entity_id is the document.")
 	IncomingDocumentRead = defineAction("incoming.document.read",
 		"An incoming document's file was read and its draft filled in where it may be; entity_id is the document (data: status, source, filled).")
+	IncomingDocumentReadLinesChosen = defineAction("incoming.document.read_lines_chosen",
+		"The user chose between a draft incoming document's lines and the other lines a new reading of its file proposed; entity_id is the document (data: use = mine or reading, lines).")
 	IncomingEmailAdded = defineAction("incoming.email.added",
 		"A mail's files were added as draft incoming documents; entity_id is the mail (data: documents). Never the sender, subject or file names.")
 	IncomingMailboxUpdated = defineAction("incoming.mailbox.updated",

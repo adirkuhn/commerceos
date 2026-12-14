@@ -2,6 +2,7 @@ package incoming
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"sort"
 
@@ -10,6 +11,7 @@ import (
 	genincoming "github.com/adirkuhn/commerceos/api/incoming"
 	appincoming "github.com/adirkuhn/commerceos/application/incoming"
 	"github.com/adirkuhn/commerceos/domain/incoming"
+	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 )
 
 // readingService is the service's reading half; a handler without it
@@ -18,6 +20,7 @@ type readingService interface {
 	Recognition(ctx context.Context, id string) (*incoming.Recognition, error)
 	ReadAgain(ctx context.Context, id string) (*incoming.Recognition, error)
 	SupplierFromReading(ctx context.Context, id string) (*incoming.Document, error)
+	ChooseReadLines(ctx context.Context, id string, useReading bool) (*incoming.Document, error)
 	Hints(ctx context.Context, supplierID string, kind incoming.Kind) (*appincoming.SupplierHints, error)
 }
 
@@ -28,6 +31,20 @@ func (h *Handler) ReadIncomingDocumentAgain(c *gin.Context, id string) {
 		return
 	}
 	c.JSON(http.StatusOK, genincoming.ReadingResponse{Data: readingOut(*rec)})
+}
+
+func (h *Handler) ChooseIncomingReadLines(c *gin.Context, id string) {
+	var req genincoming.ReadLinesChoiceInput
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	if !req.Use.Valid() {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", errors.New("use is mine or reading"))
+		return
+	}
+	d, err := h.svc.ChooseReadLines(c.Request.Context(), id, req.Use == genincoming.ReadLinesChoiceInputUseReading)
+	h.answer(c, http.StatusOK, d, err)
 }
 
 func (h *Handler) CreateSupplierFromReading(c *gin.Context, id string) {
@@ -96,10 +113,23 @@ func readingOut(r incoming.Recognition) genincoming.Reading {
 	for _, f := range r.Touched {
 		out.Touched = append(out.Touched, string(f))
 	}
+	if c := r.LineChoice; c != nil {
+		lc := lineChoiceOut(*c)
+		out.LineChoice = &lc
+	}
 	s := r.Supplier
 	out.Supplier = genincoming.ReadSupplier{
 		Name: opt(s.Name), VatNumber: opt(s.VATNumber), Kvk: opt(s.KVK), Iban: opt(s.IBAN), Email: opt(s.Email), Website: opt(s.Website),
 		Address1: opt(s.Address1), Zipcode: opt(s.Zipcode), City: opt(s.City), Country: opt(s.Country), Phone: opt(s.Phone),
+	}
+	return out
+}
+
+func lineChoiceOut(c incoming.LineChoice) genincoming.LineChoice {
+	out := genincoming.LineChoice{Lines: make([]genincoming.ReadLine, 0, len(c.Lines)), PricesIncludeTax: c.PricesIncludeTax, Totals: totalsOut(c.Totals())}
+	for _, l := range c.Lines {
+		out.Lines = append(out.Lines, genincoming.ReadLine{Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor,
+			VatCodeId: l.VATCodeID, VatRateBasisPoints: l.VATRateBasisPoints, LedgerAccountId: l.LedgerAccountID, AmountMinor: l.Amount()})
 	}
 	return out
 }

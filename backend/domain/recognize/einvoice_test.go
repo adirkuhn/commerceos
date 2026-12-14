@@ -55,7 +55,7 @@ func TestParseEInvoice(t *testing.T) {
 		}},
 		{"ubl_creditnote.xml", Extraction{
 			Source: SourceEInvoice,
-			Kind:   sure(KindPurchaseInvoice),
+			Kind:   sure(KindCreditNote),
 			Supplier: Supplier{Name: "Example Shop B.V.", VATNumber: "NL123456782B01", KVK: "12345678",
 				IBAN: "NL91ABNA0417164300", Address1: "Voorbeeldstraat 1", Zipcode: "1234AB", City: "Amsterdam", Country: "NL"},
 			SupplierFound: Certain,
@@ -64,10 +64,10 @@ func TestParseEInvoice(t *testing.T) {
 			DueDate:       sure(day("2026-11-27")),
 			Currency:      sure("EUR"),
 			PricesInclTax: sure(false),
-			TotalInclTax:  sure(cents("-24.95")),
-			TotalExclTax:  sure(cents("-20.62")),
-			VAT:           []VAT{{Rate: "21", Taxable: cents("-20.62"), Tax: cents("-4.33")}},
-			Lines:         []Line{wantLine("Retour draadloze muis", "1", "-20.62", "-20.62", "21")},
+			TotalInclTax:  sure(cents("24.95")),
+			TotalExclTax:  sure(cents("20.62")),
+			VAT:           []VAT{{Rate: "21", Taxable: cents("20.62"), Tax: cents("4.33")}},
+			Lines:         []Line{wantLine("Retour draadloze muis", "1", "20.62", "20.62", "21")},
 		}},
 		{"cii_invoice.xml", Extraction{
 			Source: SourceEInvoice,
@@ -127,7 +127,26 @@ func TestParseEInvoiceInvoiceTypeCreditNote(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.TotalInclTax.V != cents("-12.10") || got.TotalExclTax.V != cents("-10") {
-		t.Errorf("totals = %v, %v", got.TotalInclTax.V, got.TotalExclTax.V)
+	if got.Kind.V != KindCreditNote || got.TotalInclTax.V != cents("12.10") || got.TotalExclTax.V != cents("10") {
+		t.Errorf("kind %q, totals = %v, %v; want a credit note as printed", got.Kind.V, got.TotalInclTax.V, got.TotalExclTax.V)
+	}
+}
+
+// A credit note printed with negative amounts is read as one typed in:
+// positive.
+func TestParseEInvoiceNegativeCreditNoteIsPositive(t *testing.T) {
+	xml := `<CreditNote xmlns="urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2" xmlns:cbc="c" xmlns:cac="a">
+<cbc:ID>X2</cbc:ID><cbc:IssueDate>2026-11-13</cbc:IssueDate><cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>
+<cac:LegalMonetaryTotal><cbc:TaxExclusiveAmount currencyID="EUR">-10</cbc:TaxExclusiveAmount>
+<cbc:TaxInclusiveAmount currencyID="EUR">-12.10</cbc:TaxInclusiveAmount></cac:LegalMonetaryTotal>
+<cac:CreditNoteLine><cbc:CreditedQuantity>1</cbc:CreditedQuantity><cbc:LineExtensionAmount currencyID="EUR">-10</cbc:LineExtensionAmount>
+<cac:Item><cbc:Name>Return</cbc:Name></cac:Item><cac:Price><cbc:PriceAmount currencyID="EUR">-10</cbc:PriceAmount></cac:Price></cac:CreditNoteLine>
+</CreditNote>`
+	got, err := ParseEInvoice([]byte(xml))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Kind.V != KindCreditNote || got.TotalInclTax.V != cents("12.10") || len(got.Lines) != 1 || got.Lines[0].Total.V != cents("10") {
+		t.Errorf("got kind %q, total %v, lines %+v", got.Kind.V, got.TotalInclTax.V, got.Lines)
 	}
 }

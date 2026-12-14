@@ -3,11 +3,13 @@
   "kind": {
     "purchase_invoice": "Purchase invoice",
     "receipt": "Receipt",
+    "credit_note": "Credit note",
     "general": "General document"
   },
   "kindShort": {
     "purchase_invoice": "Invoice",
     "receipt": "Receipt",
+    "credit_note": "Credit",
     "general": "General"
   },
   "status": {
@@ -21,6 +23,16 @@
     "paid": "Paid",
     "overpaid": "Overpaid"
   },
+  "stateCredit": {
+    "open": "To receive",
+    "overdue": "Overdue",
+    "partly_paid": "Partly received",
+    "paid": "Received",
+    "overpaid": "Received too much"
+  },
+  "creditNote": {
+    "hint": "A supplier's credit note: money the supplier owes you back. Type its amounts in as printed; the books take them off your costs and the VAT you reclaim."
+  },
   "list": {
     "filter": {
       "label": "Show",
@@ -29,6 +41,7 @@
       "open": "To pay",
       "overdue": "Overdue",
       "paid": "Paid",
+      "credit_note": "Credit notes",
       "general": "General"
     },
     "search": "Search reference, supplier, line or file",
@@ -82,6 +95,9 @@
     "noMatches": "Nothing matches",
     "reference": "Supplier's number",
     "referenceHint": "The invoice number the supplier gave it",
+    "correctsReference": "Corrects invoice",
+    "correctsReferenceHint": "The supplier's number of the invoice this credit note corrects",
+    "correctsReferencePlaceholder": "Invoice number",
     "date": "Date",
     "due": "Due date",
     "currency": "Currency",
@@ -125,6 +141,7 @@
     "selfAssessedVat": "VAT {{rate}} you report",
     "selfAssessedHint": "Reverse charge: the supplier charged no VAT. You report it on your VAT return and reclaim it there; it is not part of the amount to pay.",
     "gross": "Total",
+    "grossCredit": "Total to get back",
     "invalidNumber": "Type a number",
     "makeAsset": "Make line {{n}} a fixed asset",
     "makeAssetHint": "Make a fixed asset",
@@ -155,7 +172,13 @@
     "remove": "Delete payment of {{amount}}",
     "balance": "Left to pay",
     "paid": "Paid",
-    "bookFirst": "Book the document to record payments."
+    "bookFirst": "Book the document to record payments.",
+    "credit": {
+      "record": "Record money received",
+      "none": "Nothing received yet.",
+      "date": "Received on",
+      "balance": "Left to receive"
+    }
   },
   "duplicate": {
     "title": "This may be a document you already have",
@@ -229,7 +252,18 @@
     "lines": "Lines",
     "categories": "Categories",
     "done_one": "Filled in 1 field from the {{source}}.",
-    "done_other": "Filled in {{count}} fields from the {{source}}."
+    "done_other": "Filled in {{count}} fields from the {{source}}.",
+    "choice": {
+      "title": "The new reading found other lines",
+      "hint": "Your lines stay as they are until you choose.",
+      "mine": "Your lines",
+      "read": "New reading",
+      "quantity": "Qty",
+      "total": "Total",
+      "keep": "Keep my lines",
+      "use": "Use the new reading",
+      "notice": "It found other lines than the document has: choose below which to keep."
+    }
   },
   "email": {
     "title": "Received by email",

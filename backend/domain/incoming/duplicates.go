@@ -55,7 +55,7 @@ func reasons(d, c Document) []Reason {
 		out = append(out, SameReference)
 	}
 	if d.Kind.Payable() && c.Kind.Payable() && len(d.Lines) > 0 && len(c.Lines) > 0 &&
-		d.Currency == c.Currency && d.Totals().Gross == c.Totals().Gross && datedClose(d.DocumentDate, c.DocumentDate) {
+		d.Currency == c.Currency && d.Owed() == c.Owed() && datedClose(d.DocumentDate, c.DocumentDate) {
 		out = append(out, SameAmount)
 	}
 	return out

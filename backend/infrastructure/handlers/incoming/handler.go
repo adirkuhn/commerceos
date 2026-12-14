@@ -228,7 +228,7 @@ func (h *Handler) UpdateIncomingDocument(c *gin.Context, id string) {
 		return
 	}
 	in := appincoming.UpdateInput{
-		SupplierID: req.SupplierId, Reference: deref(req.Reference), Currency: req.Currency,
+		SupplierID: req.SupplierId, Reference: deref(req.Reference), CorrectsReference: deref(req.CorrectsReference), Currency: req.Currency,
 		PricesIncludeTax: req.PricesIncludeTax != nil && *req.PricesIncludeTax, Notes: deref(req.Notes),
 		DocumentDate: dateIn(req.DocumentDate), DueDate: dateIn(req.DueDate),
 	}
@@ -385,12 +385,12 @@ func (h *Handler) toGen(d incoming.Document) genincoming.IncomingDocument {
 	s := d.Settlement(h.now().UTC())
 	out := genincoming.IncomingDocument{
 		Id: d.ID, Kind: genincoming.Kind(d.Kind), Status: genincoming.Status(d.Status), SupplierId: d.SupplierID,
-		Reference: d.Reference, DocumentDate: dateOut(d.DocumentDate), DueDate: dateOut(d.DueDate), Currency: d.Currency,
+		Reference: d.Reference, CorrectsReference: d.CorrectsReference, DocumentDate: dateOut(d.DocumentDate), DueDate: dateOut(d.DueDate), Currency: d.Currency,
 		ExchangeRate: fxhttp.Rate(d.FXRateMicros), GrossInShopCurrency: fxhttp.InShopCurrency(tot.Gross, d.FXRateMicros),
 		PricesIncludeTax: d.PricesIncludeTax, Notes: d.Notes, PurchaseOrderId: d.PurchaseOrderID, DeliveryId: d.DeliveryID,
 		Lines: make([]genincoming.Line, 0, len(d.Lines)), Payments: make([]genincoming.Payment, 0, len(d.Payments)),
 		Attachments: make([]genincoming.Attachment, 0, len(d.Attachments)),
-		Totals:      genincoming.Totals{NetMinor: tot.Net, VatMinor: tot.VAT, SelfAssessedVatMinor: tot.SelfAssessedVAT, GrossMinor: tot.Gross, ByRate: make([]genincoming.RateTotal, 0, len(tot.ByRate))},
+		Totals:      totalsOut(tot),
 		Settlement:  genincoming.Settlement{PaidMinor: s.Paid, BalanceMinor: s.Balance},
 		CreatedAt:   d.CreatedAt, UpdatedAt: d.UpdatedAt,
 	}
@@ -404,14 +404,6 @@ func (h *Handler) toGen(d incoming.Document) genincoming.IncomingDocument {
 	if s.State != incoming.StateNone {
 		st := genincoming.PaymentState(s.State)
 		out.Settlement.State = &st
-	}
-	for _, r := range tot.ByRate {
-		rt := genincoming.RateTotal{RateBasisPoints: r.RateBasisPoints, NetMinor: r.Net, VatMinor: r.VAT}
-		if r.SelfAssessed {
-			self := true
-			rt.SelfAssessed = &self
-		}
-		out.Totals.ByRate = append(out.Totals.ByRate, rt)
 	}
 	for _, l := range d.Lines {
 		out.Lines = append(out.Lines, genincoming.Line{
@@ -428,6 +420,19 @@ func (h *Handler) toGen(d incoming.Document) genincoming.IncomingDocument {
 			Id: a.ID, FileName: a.FileName, ContentType: incoming.BaseType(a.ContentType), SizeBytes: a.SizeBytes,
 			FromPurchaseOrder: a.FromReceiving, CreatedAt: a.CreatedAt,
 		})
+	}
+	return out
+}
+
+func totalsOut(tot incoming.Totals) genincoming.Totals {
+	out := genincoming.Totals{NetMinor: tot.Net, VatMinor: tot.VAT, SelfAssessedVatMinor: tot.SelfAssessedVAT, GrossMinor: tot.Gross, ByRate: make([]genincoming.RateTotal, 0, len(tot.ByRate))}
+	for _, r := range tot.ByRate {
+		rt := genincoming.RateTotal{RateBasisPoints: r.RateBasisPoints, NetMinor: r.Net, VatMinor: r.VAT}
+		if r.SelfAssessed {
+			self := true
+			rt.SelfAssessed = &self
+		}
+		out.ByRate = append(out.ByRate, rt)
 	}
 	return out
 }

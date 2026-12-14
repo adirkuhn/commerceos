@@ -3,11 +3,13 @@
   "kind": {
     "purchase_invoice": "Fatura de compra",
     "receipt": "Recibo",
+    "credit_note": "Nota de crédito",
     "general": "Documento geral"
   },
   "kindShort": {
     "purchase_invoice": "Fatura",
     "receipt": "Recibo",
+    "credit_note": "Crédito",
     "general": "Geral"
   },
   "status": {
@@ -21,6 +23,16 @@
     "paid": "Paga",
     "overpaid": "Paga a mais"
   },
+  "stateCredit": {
+    "open": "A receber",
+    "overdue": "Vencida",
+    "partly_paid": "Parcialmente recebida",
+    "paid": "Recebida",
+    "overpaid": "Recebido a mais"
+  },
+  "creditNote": {
+    "hint": "Uma nota de crédito de um fornecedor: dinheiro que o fornecedor deve devolver a você. Digite os valores como estão impressos; a contabilidade os desconta dos seus custos e do IVA que você recupera."
+  },
   "list": {
     "filter": {
       "label": "Mostrar",
@@ -29,6 +41,7 @@
       "open": "A pagar",
       "overdue": "Vencidos",
       "paid": "Pagos",
+      "credit_note": "Notas de crédito",
       "general": "Gerais"
     },
     "search": "Buscar referência, fornecedor, linha ou arquivo",
@@ -82,6 +95,9 @@
     "noMatches": "Nada encontrado",
     "reference": "Número do fornecedor",
     "referenceHint": "O número da fatura dado pelo fornecedor",
+    "correctsReference": "Corrige a fatura",
+    "correctsReferenceHint": "O número, dado pelo fornecedor, da fatura que esta nota de crédito corrige",
+    "correctsReferencePlaceholder": "Número da fatura",
     "date": "Data",
     "due": "Vencimento",
     "currency": "Moeda",
@@ -125,6 +141,7 @@
     "selfAssessedVat": "IVA {{rate}} autoliquidado",
     "selfAssessedHint": "Autoliquidação: o fornecedor não cobrou IVA. Você declara e recupera o IVA na sua declaração; ele não faz parte do valor a pagar.",
     "gross": "Total",
+    "grossCredit": "Total a receber de volta",
     "invalidNumber": "Digite um número",
     "makeAsset": "Tornar a linha {{n}} um ativo",
     "makeAssetHint": "Tornar ativo imobilizado",
@@ -155,7 +172,13 @@
     "remove": "Excluir pagamento de {{amount}}",
     "balance": "Falta pagar",
     "paid": "Pago",
-    "bookFirst": "Lance o documento para registrar pagamentos."
+    "bookFirst": "Lance o documento para registrar pagamentos.",
+    "credit": {
+      "record": "Registrar valor recebido",
+      "none": "Nada recebido ainda.",
+      "date": "Recebido em",
+      "balance": "Falta receber"
+    }
   },
   "duplicate": {
     "title": "Talvez você já tenha este documento",
@@ -229,7 +252,18 @@
     "lines": "Linhas",
     "categories": "Categorias",
     "done_one": "1 campo preenchido a partir do {{source}}.",
-    "done_other": "{{count}} campos preenchidos a partir do {{source}}."
+    "done_other": "{{count}} campos preenchidos a partir do {{source}}.",
+    "choice": {
+      "title": "A nova leitura encontrou outras linhas",
+      "hint": "Suas linhas ficam como estão até você escolher.",
+      "mine": "Suas linhas",
+      "read": "Nova leitura",
+      "quantity": "Qtd.",
+      "total": "Total",
+      "keep": "Manter minhas linhas",
+      "use": "Usar a nova leitura",
+      "notice": "Foram encontradas outras linhas além das do documento: escolha abaixo quais manter."
+    }
   },
   "email": {
     "title": "Recebido por e-mail",

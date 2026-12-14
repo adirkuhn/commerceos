@@ -47,6 +47,17 @@ func TestCompute_credit_note_lowers_the_box(t *testing.T) {
 	assert.Equal(t, int64(7500), r[vatreturn.Box1b].Turnover)
 }
 
+// A supplier's credit note is booked with its purchase VAT credited: it
+// takes the VAT to reclaim down, below zero when it stands alone.
+func TestCompute_supplier_credit_note_lowers_the_vat_to_reclaim(t *testing.T) {
+	r := vatreturn.Compute([]vatreturn.Row{
+		{Boxes: []string{"5b"}, Kind: vat.Purchase, Side: vatreturn.Base, AmountMinor: -50000},
+		{Boxes: []string{"5b"}, Kind: vat.Purchase, Side: vatreturn.Input, AmountMinor: -10500},
+	})
+	assert.Equal(t, vatreturn.Amounts{VAT: -10500}, r[vatreturn.Box5b])
+	assert.Equal(t, int64(105), r.Round().Payable(), "less to reclaim is more to pay")
+}
+
 func TestRound_in_the_shops_favour(t *testing.T) {
 	w := vatreturn.Return{
 		vatreturn.Box1a: {Turnover: 1234599, VAT: 259266},

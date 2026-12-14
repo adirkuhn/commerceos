@@ -291,6 +291,21 @@ func TestAgeing_creditorsOpenOnTheDate(t *testing.T) {
 	assert.Equal(t, "incoming_document", a.Parties[0].Items[0].DocumentType)
 }
 
+// A supplier's credit note is money the supplier owes the shop: it takes
+// the creditors down.
+func TestAgeing_creditNoteLowersTheCreditors(t *testing.T) {
+	bill := incoming.Document{ID: "d1", Kind: incoming.PurchaseInvoice, Status: incoming.Booked, SupplierID: ptr("s1"), SupplierName: "Beispiel GmbH",
+		Reference: "F-1", DocumentDate: ptr(day(6, 1)), Currency: "EUR", Lines: []incoming.Line{{QuantityMilli: 1000, UnitPriceMinor: 5000}}}
+	credit := bill
+	credit.ID, credit.Kind, credit.Reference = "d2", incoming.CreditNote, "NC-1"
+	credit.Lines = []incoming.Line{{QuantityMilli: 1000, UnitPriceMinor: 1500}}
+	svc, _ := newService(t, appstatements.Deps{Incoming: docs{bill, credit}})
+
+	a, err := svc.Ageing(shopCtx(), appstatements.Creditors, day(6, 30))
+	require.NoError(t, err)
+	assert.Equal(t, int64(3500), a.Total)
+}
+
 func TestAuditFile_writesTheYearAndRecordsTheDownload(t *testing.T) {
 	y := periods.Year{ID: "y26", Start: day(1, 1), End: day(12, 31)}
 	issued := day(3, 1)

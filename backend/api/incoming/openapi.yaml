@@ -279,6 +279,35 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /incoming-documents/{id}/read/lines:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: chooseIncomingReadLines
+      summary: Choose between a draft's lines and a new reading's
+      description: >
+        When reading a draft again proposes other lines than the ones it
+        has, which the reading may not replace, they wait in
+        reading.line_choice. use=reading replaces the lines with them (a
+        line with the same description keeps its category and VAT code);
+        use=mine keeps the lines and drops the proposal. 409
+        INCOMING_NO_LINE_CHOICE when there is none (the user changed the
+        lines, or it was chosen); 409 INCOMING_NOT_DRAFT once booked.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReadLinesChoiceInput' }
+      responses:
+        '200':
+          description: the document as chosen
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomingDocumentResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /incoming-documents/{id}/supplier-from-reading:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -378,7 +407,11 @@ components:
   schemas:
     Kind:
       type: string
-      enum: [purchase_invoice, receipt, general]
+      description: >-
+        credit_note is a supplier's credit note: its amounts are typed in as printed, positive, and booked the other way
+        round (cost and purchase VAT credited, creditors debited). Its settlement counts as the books do: balance and
+        payments are negative, a payment on it being money received from the supplier.
+      enum: [purchase_invoice, receipt, credit_note, general]
     Status:
       type: string
       enum: [draft, booked]
@@ -417,11 +450,12 @@ components:
 
     IncomingDocumentInput:
       type: object
-      required: [currency, lines, kind, supplier_id, reference, document_date, due_date, prices_include_tax, notes]
+      required: [currency, lines, kind, supplier_id, reference, corrects_reference, document_date, due_date, prices_include_tax, notes]
       properties:
         kind: { allOf: [{ $ref: '#/components/schemas/Kind' }], nullable: true }
         supplier_id: { type: string, nullable: true }
         reference: { type: string, maxLength: 100, nullable: true }
+        corrects_reference: { type: string, maxLength: 100, nullable: true, description: "on a credit note, the supplier's number of the invoice it corrects; ignored on other kinds" }
         document_date: { type: string, format: date, nullable: true }
         due_date: { type: string, format: date, nullable: true }
         currency: { type: string }
@@ -437,7 +471,7 @@ components:
       required: [paid_on, amount_minor]
       properties:
         paid_on: { type: string, format: date }
-        amount_minor: { type: integer, format: int64 }
+        amount_minor: { type: integer, format: int64, description: "positive is money paid to the supplier; negative is money back from it: a refund, or what it pays on a credit note" }
         note: { type: string, maxLength: 500 }
 
     BulkInput:
@@ -497,6 +531,7 @@ components:
           items: { $ref: '#/components/schemas/RateTotal' }
     Settlement:
       type: object
+      description: what is paid and left to pay, as the books count it; negative on a credit note (the supplier owes the shop)
       required: [paid_minor, balance_minor]
       properties:
         paid_minor: { type: integer, format: int64 }
@@ -508,7 +543,7 @@ components:
       properties:
         id: { type: string }
         paid_on: { type: string, format: date }
-        amount_minor: { type: integer, format: int64 }
+        amount_minor: { type: integer, format: int64, description: "positive is money paid to the supplier; negative is money back from it: a refund, or what it pays on a credit note" }
         note: { type: string }
         bank_transaction_id: { type: string, nullable: true, description: the bank transaction it was matched from; null when typed in }
         bank_link: { type: string, enum: ['', manual, rule], description: how it was matched from the bank }
@@ -525,7 +560,7 @@ components:
 
     IncomingDocument:
       type: object
-      required: [id, kind, status, reference, currency, exchange_rate, gross_in_shop_currency, prices_include_tax, notes, lines, totals, settlement, payments, attachments, possible_duplicate, created_at, updated_at]
+      required: [id, kind, status, reference, corrects_reference, currency, exchange_rate, gross_in_shop_currency, prices_include_tax, notes, lines, totals, settlement, payments, attachments, possible_duplicate, created_at, updated_at]
       properties:
         id: { type: string }
         kind: { $ref: '#/components/schemas/Kind' }
@@ -533,6 +568,7 @@ components:
         supplier_id: { type: string, nullable: true }
         supplier_name: { type: string }
         reference: { type: string }
+        corrects_reference: { type: string, description: "on a credit note, the supplier's number of the invoice it corrects; '' otherwise" }
         document_date: { type: string, format: date, nullable: true }
         due_date: { type: string, format: date, nullable: true }
         currency: { type: string }
@@ -706,6 +742,33 @@ components:
         read_total_minor: { type: integer, format: int64, nullable: true, description: the total incl. VAT printed on the file }
         memory_document_id: { type: string, nullable: true, description: the earlier document the categories came from }
         read_at: { type: string, format: date-time, nullable: true }
+        line_choice: { $ref: '#/components/schemas/LineChoice' }
+    LineChoice:
+      type: object
+      required: [lines, prices_include_tax, totals]
+      description: Other lines a new reading proposed, which the draft does not have; the user chooses (POST .../read/lines). Absent when there is nothing to choose.
+      properties:
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/ReadLine' }
+        prices_include_tax: { type: boolean, description: what the proposed lines' prices mean }
+        totals: { $ref: '#/components/schemas/Totals' }
+    ReadLine:
+      type: object
+      required: [description, quantity_milli, unit_price_minor, vat_rate_basis_points, amount_minor]
+      properties:
+        description: { type: string }
+        quantity_milli: { type: integer, format: int64 }
+        unit_price_minor: { type: integer, format: int64 }
+        vat_code_id: { type: string, nullable: true }
+        vat_rate_basis_points: { type: integer }
+        ledger_account_id: { type: string, nullable: true }
+        amount_minor: { type: integer, format: int64 }
+    ReadLinesChoiceInput:
+      type: object
+      required: [use]
+      properties:
+        use: { type: string, enum: [mine, reading], description: "mine keeps the draft's lines; reading takes the new reading's" }
     ReadingResponse:
       type: object
       required: [data]

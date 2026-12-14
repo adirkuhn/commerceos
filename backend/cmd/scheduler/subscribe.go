@@ -38,9 +38,11 @@ type jetStreamSubscriber interface {
 // it.
 //
 // The handler is wrapped with consumers.OnlyRetriesFor(durable, ...) so a
-// dead letter retried for another consumer on this subject is skipped.
+// dead letter retried for another consumer on this subject is skipped, and
+// with consumers.KeepAlive so a handler working longer than the first
+// BackOff entry (JetStream's ack wait here) is not delivered again meanwhile.
 func subscribeConsumer(js jetStreamSubscriber, subject, durable string, maxDeliver int, backoff []time.Duration, handler nats.MsgHandler) *nats.Subscription {
-	sub, err := js.Subscribe(subject, consumers.OnlyRetriesFor(durable, handler),
+	sub, err := js.Subscribe(subject, consumers.OnlyRetriesFor(durable, consumers.KeepAlive(handler)),
 		nats.Durable(durable), nats.ManualAck(),
 		nats.MaxDeliver(maxDeliver), nats.BackOff(backoff))
 	if err != nil {

@@ -279,8 +279,8 @@ func (s *Service) openInvoices(ctx context.Context, cur string, date time.Time) 
 	return out, nil
 }
 
-// openPurchases are the booked purchase invoices and receipts with money
-// open on date.
+// openPurchases are the booked purchase invoices, receipts and credit
+// notes with money open on date; a credit note's is negative.
 func (s *Service) openPurchases(ctx context.Context, cur string, date time.Time) ([]statements.OpenItem, error) {
 	list, err := s.d.Incoming.List(ctx, incoming.Filter{Status: incoming.Booked, Unlimited: true})
 	if err != nil {
@@ -291,7 +291,7 @@ func (s *Service) openPurchases(ctx context.Context, cur string, date time.Time)
 		if !d.Kind.Payable() || d.DocumentDate == nil || !onOrBefore(*d.DocumentDate, date) || (cur != "" && d.Currency != cur) {
 			continue
 		}
-		open := d.Totals().Gross
+		open := d.Owed()
 		for _, p := range d.Payments {
 			if onOrBefore(p.PaidOn, date) {
 				open -= p.AmountMinor

@@ -661,10 +661,10 @@
   "INCOMING_NOT_DRAFT": "Este documento foi lançado e não pode mais ser alterado. Reabra-o primeiro.",
   "INCOMING_NO_PURCHASE_ORDER": "Só a fatura de um pedido de compra pode ser vinculada a uma das suas entregas.",
   "INCOMING_UNKNOWN_DELIVERY": "Escolha uma entrega concluída deste pedido de compra.",
-  "INCOMING_NOT_BOOKED": "Lance a fatura de compra ou o recibo antes de registrar um pagamento.",
-  "INCOMING_INVALID_KIND": "Escolha fatura de compra, recibo ou documento geral.",
-  "INCOMING_SUPPLIER_MISSING": "Uma fatura de compra precisa do fornecedor.",
-  "INCOMING_REFERENCE_MISSING": "Preencha o número da fatura do fornecedor.",
+  "INCOMING_NOT_BOOKED": "Lance a fatura de compra, o recibo ou a nota de crédito antes de registrar um pagamento.",
+  "INCOMING_INVALID_KIND": "Escolha fatura de compra, recibo, nota de crédito ou documento geral.",
+  "INCOMING_SUPPLIER_MISSING": "Uma fatura de compra ou nota de crédito precisa do fornecedor.",
+  "INCOMING_REFERENCE_MISSING": "Preencha o número do fornecedor para a fatura ou nota de crédito.",
   "INCOMING_REFERENCE_TOO_LONG": "A referência pode ter no máximo 100 caracteres.",
   "INCOMING_DATE_MISSING": "Preencha a data do documento.",
   "INCOMING_DUE_BEFORE_DATE": "O vencimento não pode ser antes da data do documento.",
@@ -1052,5 +1052,6 @@
   "HANDOVER_ALREADY_HANDED_OVER": "Este pacote já foi entregue.",
   "HANDOVER_ORDER_CANCELLED": "Este pedido foi cancelado ou reembolsado. Não o entregue.",
   "HANDOVER_NOT_FOUND": "Entrega não encontrada.",
-  "HANDOVER_AMBIGUOUS_CODE": "Mais de um pacote corresponde a este número de pedido. Escaneie a etiqueta."
+  "HANDOVER_AMBIGUOUS_CODE": "Mais de um pacote corresponde a este número de pedido. Escaneie a etiqueta.",
+  "INCOMING_NO_LINE_CHOICE": "Não há nova leitura das linhas para escolher: as linhas foram alteradas ou a escolha já foi feita."
 }

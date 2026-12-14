@@ -1,5 +1,6 @@
 // Package incoming holds what a shop receives: purchase invoices and
-// receipts to pay and book, and general documents to keep. A document is a
+// receipts to pay and book, credit notes its suppliers pay back, and
+// general documents to keep. A document is a
 // draft while its details are filled in and booked once they are complete;
 // a booked document is fixed. Totals are worked out from the lines, never
 // stored.
@@ -21,9 +22,9 @@ var (
 	ErrNotFound         = errs.New("INCOMING_NOT_FOUND", "incoming document not found")
 	ErrNotDraft         = errs.New("INCOMING_NOT_DRAFT", "only a draft document can be changed")
 	ErrNotBooked        = errs.New("INCOMING_NOT_BOOKED", "only a booked purchase invoice or receipt takes payments")
-	ErrInvalidKind      = errs.New("INCOMING_INVALID_KIND", "a document is a purchase invoice, a receipt or a general document")
-	ErrSupplierMissing  = errs.New("INCOMING_SUPPLIER_MISSING", "a purchase invoice needs its supplier")
-	ErrReferenceMissing = errs.New("INCOMING_REFERENCE_MISSING", "a purchase invoice needs the supplier's invoice number")
+	ErrInvalidKind      = errs.New("INCOMING_INVALID_KIND", "a document is a purchase invoice, a receipt, a credit note or a general document")
+	ErrSupplierMissing  = errs.New("INCOMING_SUPPLIER_MISSING", "a purchase invoice or credit note needs its supplier")
+	ErrReferenceMissing = errs.New("INCOMING_REFERENCE_MISSING", "a purchase invoice or credit note needs the supplier's number for it")
 	ErrReferenceTooLong = errs.New("INCOMING_REFERENCE_TOO_LONG", "a reference can be at most 100 characters")
 	ErrDateMissing      = errs.New("INCOMING_DATE_MISSING", "a document needs its date")
 	ErrDueBeforeDate    = errs.New("INCOMING_DUE_BEFORE_DATE", "the due date cannot be before the document date")
@@ -71,14 +72,43 @@ type Kind string
 const (
 	PurchaseInvoice Kind = "purchase_invoice"
 	Receipt         Kind = "receipt"
-	General         Kind = "general"
+	// CreditNote is a supplier's correction of an invoice: money the
+	// supplier owes the shop back. Its amounts are typed in as printed,
+	// positive; Sign turns them around wherever they are booked or owed.
+	CreditNote Kind = "credit_note"
+	General    Kind = "general"
 )
 
 // Valid reports one of the kinds.
-func (k Kind) Valid() bool { return k == PurchaseInvoice || k == Receipt || k == General }
+func (k Kind) Valid() bool { return k == PurchaseInvoice || k == Receipt || k == CreditNote || k == General }
 
-// Payable reports a kind that is paid: a purchase invoice or a receipt.
-func (k Kind) Payable() bool { return k == PurchaseInvoice || k == Receipt }
+// Payable reports a kind that is settled with money and booked: a
+// purchase invoice, a receipt or a credit note.
+func (k Kind) Payable() bool { return k == PurchaseInvoice || k == Receipt || k == CreditNote }
+
+// Sign is how a kind's amounts, as printed, count in the books and in
+// what is owed: +1 for what the shop owes its supplier, -1 for a credit
+// note, which the supplier owes the shop. It is the one place the sign of
+// a credit note is decided.
+func (k Kind) Sign() int64 {
+	if k == CreditNote {
+		return -1
+	}
+	return 1
+}
+
+// MemoryKind is the kind whose supplier memory a kind learns from and
+// fills from: a credit note's lines are a purchase invoice's.
+func (k Kind) MemoryKind() Kind {
+	if k == CreditNote {
+		return PurchaseInvoice
+	}
+	return k
+}
+
+// needsSupplier reports a kind that names its supplier and the supplier's
+// number for it.
+func (k Kind) needsSupplier() bool { return k == PurchaseInvoice || k == CreditNote }
 
 // Status is where a document is in its life.
 type Status string
@@ -113,7 +143,8 @@ type Line struct {
 // Amount is quantity x unit price, rounded half away from zero.
 func (l Line) Amount() int64 { return roundDiv(l.QuantityMilli*l.UnitPriceMinor, 1000) }
 
-// Payment is money paid for a document; negative when paid back.
+// Payment is money paid for a document; negative when paid back, as
+// money a supplier pays on a credit note is.
 type Payment struct {
 	ID          string
 	DocumentID  string
@@ -192,7 +223,11 @@ type Document struct {
 	// SupplierName is read with the document, for display.
 	SupplierName string
 	// Reference is the supplier's own number for it.
-	Reference    string
+	Reference string
+	// CorrectsReference is, on a credit note, the supplier's number of
+	// the invoice it corrects, as printed; "" when not known or on another
+	// kind.
+	CorrectsReference string
 	DocumentDate *time.Time
 	DueDate      *time.Time
 	Currency     string
@@ -223,6 +258,8 @@ type Document struct {
 type Input struct {
 	SupplierID       *string
 	Reference        string
+	// CorrectsReference is kept on a credit note only.
+	CorrectsReference string
 	DocumentDate     *time.Time
 	DueDate          *time.Time
 	Currency         string
@@ -254,6 +291,9 @@ func (d *Document) SetKind(k Kind) error {
 	if k == General {
 		d.Lines = nil
 	}
+	if k != CreditNote {
+		d.CorrectsReference = ""
+	}
 	return nil
 }
 
@@ -264,9 +304,13 @@ func (d *Document) Revise(in Input, now time.Time) error {
 		return ErrNotDraft
 	}
 	ref := strings.TrimSpace(in.Reference)
+	corrects := ""
+	if d.Kind == CreditNote {
+		corrects = strings.TrimSpace(in.CorrectsReference)
+	}
 	notes := strings.TrimSpace(in.Notes)
 	switch {
-	case utf8.RuneCountInString(ref) > maxReferenceRunes:
+	case utf8.RuneCountInString(ref) > maxReferenceRunes, utf8.RuneCountInString(corrects) > maxReferenceRunes:
 		return ErrReferenceTooLong
 	case utf8.RuneCountInString(notes) > maxNotesRunes:
 		return ErrNotesTooLong
@@ -296,7 +340,7 @@ func (d *Document) Revise(in Input, now time.Time) error {
 		lines[i] = l
 	}
 	d.SupplierID = nonEmpty(in.SupplierID)
-	d.Reference, d.Notes, d.Currency, d.PricesIncludeTax = ref, notes, in.Currency, in.PricesIncludeTax
+	d.Reference, d.CorrectsReference, d.Notes, d.Currency, d.PricesIncludeTax = ref, corrects, notes, in.Currency, in.PricesIncludeTax
 	d.DocumentDate, d.DueDate, d.Lines = date, due, lines
 	d.UpdatedAt = now
 	return nil
@@ -304,7 +348,7 @@ func (d *Document) Revise(in Input, now time.Time) error {
 
 // Complete checks a draft has what booking needs.
 func (d Document) Complete() error {
-	if d.Kind == PurchaseInvoice {
+	if d.Kind.needsSupplier() {
 		switch {
 		case d.SupplierID == nil:
 			return ErrSupplierMissing
@@ -460,6 +504,10 @@ func (d Document) Totals() Totals {
 	return t
 }
 
+// Owed is what the document comes to in the books: its gross as printed,
+// negative for a credit note (the supplier owes it the shop).
+func (d Document) Owed() int64 { return d.Kind.Sign() * d.Totals().Gross }
+
 // PaymentState is how far a booked document is paid.
 type PaymentState string
 
@@ -481,9 +529,11 @@ type Settlement struct {
 	State   PaymentState
 }
 
-// Settlement works out what is left to pay on the day.
+// Settlement works out what is left to pay on the day. It counts as the
+// books do (see Owed): on a credit note Gross and Balance are negative and
+// money received from the supplier is a negative payment.
 func (d Document) Settlement(today time.Time) Settlement {
-	s := Settlement{Gross: d.Totals().Gross}
+	s := Settlement{Gross: d.Owed()}
 	for _, p := range d.Payments {
 		s.Paid += p.AmountMinor
 	}

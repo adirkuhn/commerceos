@@ -1,5 +1,6 @@
 import { DocumentExchangeRate, ExchangeRateMissing, isRateMissing } from '../fx/DocumentExchangeRate'
 import { useShopCurrency } from '../fx/hooks/useShopCurrency'
+import { useShopCurrencies } from '../fx/hooks/useShopCurrencies'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Copy, FileUp, RotateCw, Trash2 } from 'lucide-react'
@@ -16,11 +17,12 @@ import { incomingTotals, selfAssessed } from './totals'
 import { listSuppliers } from '../suppliers/api'
 import type { Supplier } from '../suppliers/types'
 import {
-  addIncomingFile, bookIncoming, setIncomingExchangeRate, deleteIncoming, deleteIncomingFile, getIncoming, listIncomingDuplicates, readIncomingAgain, reopenIncoming,
+  addIncomingFile, bookIncoming, chooseReadLines, setIncomingExchangeRate, deleteIncoming, deleteIncomingFile, getIncoming, listIncomingDuplicates, readIncomingAgain, reopenIncoming,
   supplierFromReading, supplierHints, updateIncoming,
 } from './api'
 import { FieldLabel, FieldRemarks, unsureRing } from './Remarks'
 import { IncomingReadingPanel } from './IncomingReadingPanel'
+import { IncomingLineChoice } from './IncomingLineChoice'
 import { ReceivedEmail } from './ReceivedEmail'
 import { applyHints, dueFromTerm, isReading, lineOriginsOf, markOf, mergeReading, readingField, FORM_FIELDS } from './reading'
 import { IncomingFilePreview } from './IncomingFilePreview'
@@ -31,7 +33,7 @@ import { IncomingPayments } from './IncomingPayments'
 import { IncomingDelivery } from './IncomingDelivery'
 import { CustomFieldsPanel } from '../customfields/CustomFieldsPanel'
 import { BookedAs } from '../journal/BookedAs'
-import { IncomingStateBadge } from './IncomingStateBadge'
+import { CreditNoteBadge, IncomingStateBadge } from './IncomingStateBadge'
 import { KINDS, type IncomingDocument, type IncomingDuplicate, type IncomingInput, type IncomingKind, type ReadingMark } from './types'
 
 const COST_TYPES = new Set(['expenses', 'cost_of_sales', 'fixed_assets'])
@@ -40,6 +42,7 @@ interface Form {
   kind: IncomingKind
   supplier_id: string | null
   reference: string
+  corrects_reference: string
   document_date: string
   due_date: string
   currency: string
@@ -50,7 +53,8 @@ interface Form {
 
 function formOf(d: IncomingDocument, language: string): Form {
   return {
-    kind: d.kind, supplier_id: d.supplier_id ?? null, reference: d.reference, document_date: d.document_date ?? '', due_date: d.due_date ?? '',
+    kind: d.kind, supplier_id: d.supplier_id ?? null, reference: d.reference, corrects_reference: d.corrects_reference ?? '',
+    document_date: d.document_date ?? '', due_date: d.due_date ?? '',
     currency: d.currency, prices_include_tax: d.prices_include_tax, notes: d.notes, lines: d.lines.map(l => lineDraftFrom(l, language)),
   }
 }
@@ -65,7 +69,8 @@ function inputOf(f: Form): IncomingInput | null {
     lines.push({ description: l.description, quantity_milli: q, unit_price_minor: p, vat_code_id: l.vat_code_id, ledger_account_id: l.ledger_account_id })
   }
   return {
-    kind: f.kind, supplier_id: f.supplier_id, reference: f.reference, document_date: f.document_date || null, due_date: f.due_date || null,
+    kind: f.kind, supplier_id: f.supplier_id, reference: f.reference, corrects_reference: f.kind === 'credit_note' ? f.corrects_reference : '',
+    document_date: f.document_date || null, due_date: f.due_date || null,
     currency: f.currency, prices_include_tax: f.prices_include_tax, notes: f.notes, lines: f.kind === 'general' ? [] : lines,
   }
 }
@@ -112,6 +117,7 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
   const [error, setError] = useState('')
   const [rateMissing, setRateMissing] = useState(false)
   const shopCurrency = useShopCurrency(token)
+  const shopCurrencies = useShopCurrencies(token)
   const [save, setSave] = useState<SaveState>('idle')
   const [codes, setCodes] = useState<VatCode[]>([])
   const [accounts, setAccounts] = useState<LedgerAccount[]>([])
@@ -226,6 +232,16 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
     }
   }
 
+  // Takes a new reading's other lines, or keeps the document's own.
+  async function chooseLines(use: 'mine' | 'reading') {
+    setReadingBusy(true)
+    try {
+      await act(() => chooseReadLines(token, id, use))
+    } finally {
+      setReadingBusy(false)
+    }
+  }
+
   const live = useMemo(() => {
     if (!form) return null
     const lines = form.lines.flatMap(l => {
@@ -280,6 +296,8 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
   const draft = doc.status === 'draft'
   const payable = form.kind !== 'general'
   const files = doc.attachments
+  // The shop's currencies, and the document's own when the shop has no rate for it.
+  const currencyChoices = [...new Set([...shopCurrencies, form.currency].filter(Boolean))].sort()
   const current = files.find(f => f.id === shownFile) ?? files[0]
   const supplierOptions = [{ id: '', label: t('doc.noSupplier') }, ...suppliers.map(s => ({ id: s.id, label: s.name }))]
   const label = 'block text-2xs font-medium text-ink-4 mb-0.5'
@@ -309,6 +327,7 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
           <ArrowLeft size={13} /> {t('doc.back')}
         </button>
         <h1 className="text-sm font-semibold text-ink">{doc.reference || t(`kind.${doc.kind}`)}</h1>
+        {doc.kind === 'credit_note' && <CreditNoteBadge />}
         <IncomingStateBadge doc={doc} />
         <span className="text-2xs text-ink-4" aria-live="polite">
           {save === 'saving' ? t('doc.saving') : save === 'saved' ? t('doc.saved') : typeof save === 'object' ? <span role="alert" className="text-danger">{t('doc.saveFailed', { error: save.error })}</span> : null}
@@ -394,13 +413,20 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
               {draft
                 ? <SearchSelect value={form.supplier_id ?? ''} options={supplierOptions} onChange={v => pickSupplier(v || null)}
                     label={t('doc.supplier')} searchLabel={t('doc.findSupplier')} noMatches={t('doc.noMatches')}
-                    invalid={form.kind === 'purchase_invoice' && !form.supplier_id} className={input + unsureRing(mark('supplier_id'))} />
+                    invalid={(form.kind === 'purchase_invoice' || form.kind === 'credit_note') && !form.supplier_id} className={input + unsureRing(mark('supplier_id'))} />
                 : <EntityHoverCard type="supplier" id={doc.supplier_id}><span className="text-xs text-ink">{doc.supplier_name || '—'}</span></EntityHoverCard>}
             </div>
             <div className={row}>
               <FieldLabel htmlFor={`${fieldId}-reference`} title={t('doc.referenceHint')} text={t('doc.reference')}>{remarks('reference')}</FieldLabel>
               <input id={`${fieldId}-reference`} value={form.reference} disabled={!draft} onChange={e => change({ reference: e.target.value })} className={input + unsureRing(mark('reference'))} />
             </div>
+            {form.kind === 'credit_note' && (
+              <div className={row}>
+                <FieldLabel htmlFor={`${fieldId}-corrects`} title={t('doc.correctsReferenceHint')} text={t('doc.correctsReference')} />
+                <input id={`${fieldId}-corrects`} value={form.corrects_reference} maxLength={100} disabled={!draft} placeholder={draft ? t('doc.correctsReferencePlaceholder') : undefined}
+                  onChange={e => change({ corrects_reference: e.target.value })} className={input} />
+              </div>
+            )}
             <div className={row}>
               <FieldLabel htmlFor={`${fieldId}-date`} text={t('doc.date')}>{remarks('document_date')}</FieldLabel>
               <input id={`${fieldId}-date`} type="date" value={form.document_date} disabled={!draft} onChange={e => change({ document_date: e.target.value })} className={input + unsureRing(mark('document_date'))} />
@@ -414,7 +440,9 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
             {!payable && (
               <div className={row}>
                 <FieldLabel htmlFor={`${fieldId}-currency`} text={t('doc.currency')}>{remarks('currency')}</FieldLabel>
-                <input id={`${fieldId}-currency`} value={form.currency} maxLength={3} disabled={!draft} onChange={e => change({ currency: e.target.value.toUpperCase() })} className={input + unsureRing(mark('currency'))} />
+                <select id={`${fieldId}-currency`} value={form.currency} disabled={!draft} onChange={e => change({ currency: e.target.value })} className={input + unsureRing(mark('currency'))}>
+                  {currencyChoices.map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
               </div>
             )}
             {doc.purchase_order_id && (
@@ -432,6 +460,10 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
           <CustomFieldsPanel token={token} entity="incoming_document" entityId={doc.id} fixed={!draft} />
           {payable && (
             <>
+              {draft && doc.reading?.line_choice && (
+                <IncomingLineChoice mine={doc.lines} mineGross={doc.totals.gross_minor} choice={doc.reading.line_choice} currency={doc.currency}
+                  busy={readingBusy} onKeep={() => { void chooseLines('mine') }} onUse={() => { void chooseLines('reading') }} />
+              )}
               {((linesMark && !perLine) || (categoriesMark && (!perLine || hinted.has('line_categories')))) && (
                 <div className="flex gap-3 -mb-3" data-testid="incoming-lines-marks">
                   {linesMark && !perLine && <FieldLabel text={t('reading.lines')}><FieldRemarks reading={doc.reading} field="lines" mark={linesMark} /></FieldLabel>}
@@ -444,8 +476,10 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-2">
                       <div className="flex items-center gap-2">
                         <FieldLabel htmlFor={`${fieldId}-currency`} text={t('doc.currency')}>{remarks('currency')}</FieldLabel>
-                        <input id={`${fieldId}-currency`} value={form.currency} maxLength={3} onChange={e => change({ currency: e.target.value.toUpperCase() })}
-                          className={`w-16 rounded-md border border-line bg-raised px-2 py-1 text-xs text-ink${unsureRing(mark('currency'))}`} />
+                        <select id={`${fieldId}-currency`} value={form.currency} onChange={e => change({ currency: e.target.value })}
+                          className={`rounded-md border border-line bg-raised px-2 py-1 text-xs text-ink${unsureRing(mark('currency'))}`}>
+                          {currencyChoices.map(c => <option key={c} value={c}>{c}</option>)}
+                        </select>
                       </div>
                       <div className="flex items-center gap-2">
                         <input id={`${fieldId}-vat`} type="checkbox" checked={form.prices_include_tax} onChange={e => change({ prices_include_tax: e.target.checked })} />
@@ -458,19 +492,19 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
                       )}
                     </div>
                     <IncomingLines lines={form.lines} origins={lineOrigins} unsure={doc.reading?.marks.lines === 'unsure'} onChange={lines => change({ lines })} codes={codes} accounts={accounts} currency={form.currency} readOnly={false} />
-                    {live && form.lines.length > 0 && <TotalsList totals={live} currency={form.currency} />}
+                    {live && form.lines.length > 0 && <TotalsList totals={live} currency={form.currency} creditNote={form.kind === 'credit_note'} />}
                   </section>
                 )
                 : (
                   <IncomingDetails lines={form.lines} origins={lineOrigins} unsure={doc.reading?.marks.lines === 'unsure'} codes={codes} accounts={accounts}
-                    currency={form.currency} totals={live}
+                    currency={form.currency} totals={live} creditNote={form.kind === 'credit_note'}
                     prices={<>
                       <span>{form.currency}</span>{remarks('currency')}
                       <span aria-hidden>·</span>
                       <span>{t(form.prices_include_tax ? 'doc.includesVat' : 'doc.excludesVat')}</span>{remarks('prices_include_tax')}
                     </>}
                     onOpen={draft ? () => setLinesOpen(true) : undefined}
-                    onMakeAsset={doc.status === 'booked' && canMakeAssets
+                    onMakeAsset={doc.status === 'booked' && doc.kind !== 'credit_note' && canMakeAssets
                       ? i => navigate(makeAssetPath(doc, form.lines[i], i, codes, form.prices_include_tax)) : undefined} />
                 )}
               <DocumentExchangeRate shopCurrency={shopCurrency} currency={doc.currency} rate={doc.exchange_rate ?? null}
