@@ -210,6 +210,9 @@ var (
 func classify(lines []string) []lineKind {
 	kinds := make([]lineKind, len(lines))
 	vatTableUntil := -1
+	// totalAbove: the line before is a total's label on its own
+	// ("Totaal"), so this line's amount is that total ("4 Artikelen 89,77").
+	totalAbove := false
 	for i, l := range lines {
 		amounts := findAmounts(l)
 		left, right := besideColumn(l)
@@ -217,7 +220,15 @@ func classify(lines []string) []lineKind {
 			vatTableUntil = i + 4
 		}
 		if len(amounts) == 0 {
+			totalAbove = isTotalLabel(l)
 			continue
+		}
+		if totalAbove {
+			totalAbove = false
+			if !vatWord.MatchString(l) && !exclWords.MatchString(l) {
+				kinds[i] = lineIncl
+				continue
+			}
 		}
 		if right != "" {
 			l = right // the amounts belong to the label beside the other column
@@ -250,6 +261,30 @@ func classify(lines []string) []lineKind {
 		}
 	}
 	return kinds
+}
+
+// maxTaxBP is more than any VAT rate there is (27% is the highest), in
+// basis points of the taxable amount.
+const maxTaxBP = 3000
+
+// couldBeTax reports whether tax could be VAT on taxable at some rate. A
+// tax that only fits another rate than the one printed beside it is kept,
+// as is one of several rates together.
+func couldBeTax(taxable, tax Amount) bool {
+	if taxable == 0 {
+		return true
+	}
+	return int64(abs(tax))*10000 <= int64(abs(taxable))*maxTaxBP
+}
+
+// isTotalLabel reports a line that is only a total's label, as a till
+// receipt prints "Totaal" above the line with the amount.
+func isTotalLabel(l string) bool {
+	l = strings.TrimSpace(strings.Trim(strings.TrimSpace(l), ":"))
+	if l == "" || len(strings.Fields(l)) > 3 || exclWords.MatchString(l) || vatWord.MatchString(l) || itemHeader.MatchString(l) {
+		return false
+	}
+	return inclStrong.MatchString(l) || inclWeak.MatchString(l)
 }
 
 // wideGap is how many spaces set two columns of text apart on a line.
@@ -599,6 +634,9 @@ func reconcile(e *Extraction, t totals, rows []rowSet, kind Kind, lines []string
 		}
 		if v.rate == "" {
 			continue
+		}
+		if v.hasTaxable && !couldBeTax(v.taxable, v.tax) {
+			continue // a torn summary line: no VAT rate gives that much tax
 		}
 		e.VAT = append(e.VAT, VAT{Rate: v.rate, Taxable: v.taxable, Tax: v.tax})
 	}
