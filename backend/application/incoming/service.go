@@ -107,6 +107,8 @@ type Service struct {
 	// rates is nil when documents in another currency are booked only
 	// with a rate typed in (see WithRates).
 	rates rateFinder
+	// thumbs is nil when documents have no thumbnails (see WithThumbnails).
+	thumbs *thumbnails
 }
 
 // requiredFields checks, in the caller's transaction, that a record has
@@ -461,14 +463,21 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 		if d.Status != incoming.Draft {
 			return incoming.ErrNotDraft
 		}
+		var own []incoming.Attachment
 		for _, a := range d.Attachments {
 			if !a.FromReceiving {
 				urls = append(urls, a.URL)
+				own = append(own, a)
 			}
 		}
 		if err := s.repo.Delete(ctx, id); err != nil {
 			return err
 		}
+		thumbs, err := s.forgetThumbnails(ctx, own)
+		if err != nil {
+			return err
+		}
+		urls = append(urls, thumbs...)
 		return eventrecord.Record(ctx, s.outbox, events.IncomingDocumentDeleted, id, eventrecord.Data{"kind": string(d.Kind)})
 	})
 	if err != nil {
@@ -720,7 +729,7 @@ func (s *Service) draftExists(ctx context.Context, id string) error {
 // DeleteAttachment removes one of a draft's own files.
 func (s *Service) DeleteAttachment(ctx context.Context, id, attachmentID string) (*incoming.Document, error) {
 	var out *incoming.Document
-	var url string
+	var urls []string
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
 		d, err := s.repo.Get(ctx, id)
 		if err != nil {
@@ -736,10 +745,15 @@ func (s *Service) DeleteAttachment(ctx context.Context, id, attachmentID string)
 		if a.FromReceiving {
 			return incoming.ErrAttachmentFromOrder
 		}
-		url = a.URL
+		urls = []string{a.URL}
 		if err := s.repo.DeleteAttachment(ctx, id, attachmentID); err != nil {
 			return err
 		}
+		thumbs, err := s.forgetThumbnails(ctx, []incoming.Attachment{a})
+		if err != nil {
+			return err
+		}
+		urls = append(urls, thumbs...)
 		if out, err = s.repo.Get(ctx, id); err != nil {
 			return err
 		}
@@ -748,7 +762,9 @@ func (s *Service) DeleteAttachment(ctx context.Context, id, attachmentID string)
 	if err != nil {
 		return nil, fmt.Errorf("deleteIncomingAttachment: %w", err)
 	}
-	s.deleteFile(ctx, url)
+	for _, u := range urls {
+		s.deleteFile(ctx, u)
+	}
 	return out, nil
 }
 

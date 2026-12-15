@@ -9,6 +9,7 @@ import { getPurchaseOrder } from '../procurement/api'
 import { getCompanyProfile } from '../settings/company/api'
 import { getSKUStockLevel } from '../inventory/api'
 import { getCourier, getPayout } from '../deliveries/courierApi'
+import { fetchIncomingThumbnail, getIncoming } from '../incoming/api'
 import { rateText } from '../deliveries/statement'
 import { formatMoney } from '../format/money'
 import { cached, forgetAll } from './entityCache'
@@ -135,6 +136,18 @@ const loaders: Record<EntityType, Loader> = {
         ...text('invoice', p.invoice_reference), ...date('paidOn', p.paid_on)],
     }
   },
+  async incoming(token, id) {
+    const d = await getIncoming(token, id)
+    const state = d.settlement?.state
+    // A credit note is paid back by the supplier: partly paid reads as
+    // partly received.
+    const status = d.status === 'draft' ? 'draft' : d.kind === 'credit_note' && state === 'partly_paid' ? 'partially_received' : state
+    return {
+      title: d.reference ?? '', status,
+      facts: [...text('supplier', d.supplier_name), { label: 'kind', kind: 'term', value: d.kind }, ...date('date', d.document_date),
+        ...date('due', d.due_date), ...money('total', d.totals?.gross_minor, d.currency)],
+    }
+  },
   async company(token) {
     const c = await getCompanyProfile(token)
     return {
@@ -150,6 +163,25 @@ const loaders: Record<EntityType, Loader> = {
 export function loadSummary(token: string, type: EntityType, id: string, opts: SummaryOptions = {}): Promise<EntitySummary> {
   const key = `${type}:${id}${opts.stock ? '|stock' : ''}`
   return cached(key, () => loaders[type](token, id, opts))
+}
+
+// A small picture of a record, for the records that have one; null when
+// this one has none.
+const previews: Partial<Record<EntityType, (token: string, id: string) => Promise<Blob | null>>> = {
+  incoming: (token, id) => fetchIncomingThumbnail(token, id),
+}
+
+// hasPreview tells whether a type's card may show a picture.
+export function hasPreview(type: EntityType): boolean {
+  return type in previews
+}
+
+// loadPreview loads a record's picture once while fresh, cached like its
+// summary (and forgotten with it); null when there is none.
+export function loadPreview(token: string, type: EntityType, id: string): Promise<Blob | null> {
+  const load = previews[type]
+  if (!load) return Promise.resolve(null)
+  return cached(`${type}:${id}|preview`, () => load(token, id))
 }
 
 // forgetSummaries empties the cache (tests).

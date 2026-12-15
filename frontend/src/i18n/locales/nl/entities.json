@@ -9,7 +9,8 @@
     "purchase-order": "Inkooporder",
     "company": "Je bedrijf",
     "courier": "Koerier",
-    "payout": "Koeriersbetaling"
+    "payout": "Koeriersbetaling",
+    "incoming": "Inkomend document"
   },
   "facts": {
     "clientNumber": "Klantnr.",
@@ -66,13 +67,20 @@
     "received": "Ontvangen",
     "needs_review": "Te controleren",
     "to_pay": "Te betalen",
-    "voided": "Ongedaan gemaakt"
+    "voided": "Ongedaan gemaakt",
+    "partly_paid": "Deels betaald",
+    "overpaid": "Te veel betaald"
   },
   "terms": {
     "person": "Persoon",
-    "company": "Bedrijf"
+    "company": "Bedrijf",
+    "purchase_invoice": "Inkoopfactuur",
+    "receipt": "Bon",
+    "credit_note": "Creditnota",
+    "general": "Algemeen document"
   },
   "loading": "Laden…",
   "failed": "De gegevens konden niet worden geladen.",
-  "open": "{{type}} openen"
+  "open": "{{type}} openen",
+  "preview": "Afbeelding van het document"
 }

@@ -94,6 +94,7 @@ import (
 	fxhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/fx"
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/iam"
 	incominghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/incoming"
+	ocrclient "github.com/adirkuhn/commerceos/infrastructure/ocr"
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/integrations"
 	inventoryhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/inventory"
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
@@ -574,7 +575,7 @@ func main() {
 		SilenceServersWarning: true,
 	}))
 	incomingGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
-	incominghandler.Register(incomingGroup, db, outboxRepo, fileStorage)
+	incominghandler.Register(incomingGroup, db, outboxRepo, fileStorage, ocrclient.New(cfg.OCRURL))
 
 	// Financial accounts and their transactions come with Financial.
 	bankSpec, err := genbank.GetSpec()

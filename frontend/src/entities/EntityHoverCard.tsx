@@ -7,7 +7,7 @@ import { useModules } from '../modules/ModulesProvider'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { formatMoney } from '../format/money'
 import { ENTITY_MODULE, entityPath, type EntityType } from './entityTypes'
-import { loadSummary, type EntitySummary, type Fact } from './summaries'
+import { hasPreview, loadPreview, loadSummary, type EntitySummary, type Fact } from './summaries'
 
 // How long the pointer rests on a name before its card opens, how long it
 // may be away before the card closes, and how long a finger holds for it.
@@ -19,6 +19,9 @@ const GAP = 6
 const EDGE = 8
 
 type Load = { state: 'loading' } | { state: 'ready'; summary: EntitySummary } | { state: 'failed' }
+// A record's picture: loading, shown from an object URL, or none (there is
+// none, or it failed: the card then goes without).
+type Pic = { state: 'loading' } | { state: 'ready'; url: string } | { state: 'none' }
 
 // EntityHoverCard shows a short card about a record (a customer, an order,
 // a product...) while the pointer rests on its name or the name has
@@ -45,6 +48,8 @@ function HoverCard({ type, id, block, children }: { type: EntityType; id: string
   const [open, setOpen] = useState(false)
   const [load, setLoad] = useState<Load>({ state: 'loading' })
   const [place, setPlace] = useState<{ top: number; left: number } | null>(null)
+  const withPreview = hasPreview(type)
+  const [pic, setPic] = useState<Pic>({ state: 'loading' })
 
   const later = useCallback((fn: () => void, ms: number) => {
     clearTimeout(timer.current)
@@ -65,6 +70,28 @@ function HoverCard({ type, id, block, children }: { type: EntityType; id: string
     return () => { live = false }
   }, [open, token, type, id, stock])
 
+  // The picture loads next to the facts, never holding them up; its
+  // object URL is freed when the card closes.
+  useEffect(() => {
+    if (!open || !withPreview) return
+    let live = true
+    let made: string | null = null
+    setPic({ state: 'loading' })
+    loadPreview(token ?? '', type, id).then(
+      blob => {
+        if (!live) return
+        if (!blob) { setPic({ state: 'none' }); return }
+        made = URL.createObjectURL(blob)
+        setPic({ state: 'ready', url: made })
+      },
+      () => { if (live) setPic({ state: 'none' }) },
+    )
+    return () => {
+      live = false
+      if (made) URL.revokeObjectURL(made)
+    }
+  }, [open, withPreview, token, type, id])
+
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { stay(); setOpen(false) } }
@@ -83,7 +110,7 @@ function HoverCard({ type, id, block, children }: { type: EntityType; id: string
     const top = below + h > window.innerHeight - EDGE && a.top - GAP - h >= EDGE ? a.top - GAP - h : below
     const left = Math.max(EDGE, Math.min(a.left, window.innerWidth - w - EDGE))
     setPlace({ top, left })
-  }, [open, load])
+  }, [open, load, pic.state])
 
   return (
     <span ref={anchor} className={block ? 'block' : 'inline'}
@@ -105,7 +132,7 @@ function HoverCard({ type, id, block, children }: { type: EntityType; id: string
           onPointerEnter={stay} onPointerLeave={hide} onClick={e => e.stopPropagation()}
           style={{ position: 'fixed', top: place?.top ?? -9999, left: place?.left ?? -9999 }}
           className="z-50 w-72 max-w-[calc(100vw-16px)] rounded-xl border border-line bg-surface p-3 text-left shadow-popover">
-          <CardBody type={type} id={id} load={load} />
+          <CardBody type={type} id={id} load={load} pic={withPreview ? pic : undefined} />
         </div>,
         document.body,
       )}
@@ -119,7 +146,7 @@ function cardLabel(typeName: string, load: Load): string {
   return load.state === 'ready' && load.summary.title ? load.summary.title : typeName
 }
 
-function CardBody({ type, id, load }: { type: EntityType; id: string; load: Load }) {
+function CardBody({ type, id, load, pic }: { type: EntityType; id: string; load: Load; pic?: Pic }) {
   const { t } = useTranslation('entities')
   const { formatDate } = useDateFormat()
   const typeName = t(`types.${type}`)
@@ -148,6 +175,14 @@ function CardBody({ type, id, load }: { type: EntityType; id: string; load: Load
           </span>
         )}
       </div>
+      {pic && pic.state !== 'none' && (
+        // A fixed size, so the card does not jump when the picture comes;
+        // the top of the page shows, where the sender's name usually is.
+        <div data-testid="entity-preview" aria-busy={pic.state === 'loading'}
+          className="h-40 overflow-hidden rounded-lg border border-line bg-raised">
+          {pic.state === 'ready' && <img src={pic.url} alt={t('preview')} className="h-full w-full object-cover object-top" />}
+        </div>
+      )}
       {load.state === 'loading' && <p className="text-xs text-ink-4">{t('loading')}</p>}
       {load.state === 'failed' && <p className="text-xs text-danger">{t('failed')}</p>}
       {load.state === 'ready' && load.summary.facts.length > 0 && (

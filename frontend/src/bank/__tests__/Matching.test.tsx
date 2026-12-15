@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderAt } from '../../test/renderAt'
@@ -18,7 +18,13 @@ vi.mock('../../bookkeeping/api', () => ({
   ])),
 }))
 vi.mock('../../invoices/api', () => ({ listInvoices: vi.fn(() => Promise.resolve([])) }))
-vi.mock('../../incoming/api', () => ({ listIncoming: vi.fn(() => Promise.resolve([])) }))
+vi.mock('../../incoming/api', () => ({
+  listIncoming: vi.fn(() => Promise.resolve([])),
+  getIncoming: vi.fn(() => Promise.resolve({ id: 'bill-1', kind: 'purchase_invoice', status: 'booked', reference: 'INV-2026-0042', currency: 'EUR',
+    supplier_name: 'Example Supplies B.V.', totals: { gross_minor: 25000 }, settlement: { state: 'open' } })),
+  fetchIncomingThumbnail: vi.fn(() => Promise.resolve(null)),
+}))
+vi.mock('../../modules/ModulesProvider', () => ({ useModules: () => ({ isOn: () => true }) }))
 import * as api from '../api'
 import { MatchPanel } from '../MatchPanel'
 import { BankRules } from '../BankRules'
@@ -33,6 +39,21 @@ function matches(over: Partial<Matches> = {}): Matches {
 }
 
 beforeEach(() => vi.clearAllMocks())
+
+// expectCardOnHover is test/hoverCard's expectHoverCard, closed by moving
+// the pointer away: in the panel Escape closes the panel itself.
+async function expectCardOnHover(anchor: HTMLElement, href: string) {
+  fireEvent.pointerOver(anchor, { pointerType: 'mouse' })
+  const card = await waitFor(() => {
+    const id = anchor.closest('[aria-describedby]')?.getAttribute('aria-describedby')
+    const el = id ? document.getElementById(id) : null
+    if (!el) throw new Error('no hover card opened')
+    return el
+  })
+  expect(within(card).getByRole('link')).toHaveAttribute('href', href)
+  fireEvent.pointerOut(anchor, { pointerType: 'mouse' })
+  await waitFor(() => expect(card).not.toBeInTheDocument())
+}
 
 describe('MatchPanel', () => {
   it('suggests invoices with why, and matches one by key', async () => {
@@ -80,6 +101,27 @@ describe('MatchPanel', () => {
     expect(screen.getByText(/2026-985940/)).toBeInTheDocument()
     await userEvent.keyboard('2')
     await waitFor(() => expect(api.linkTransaction).toHaveBeenCalledWith('t', 'tx-1', { incoming_document_id: 'other' }))
+  })
+
+  it('links suggested and matched incoming documents with their hover card', async () => {
+    const out = bankTransaction({ id: 'tx-1', amount_minor: -25000, description: 'INV-2026-0042' })
+    vi.mocked(api.getMatches).mockResolvedValue({
+      transaction: { ...out, linked_minor: -10000, state: 'partly' }, allocations: [],
+      payments: [{ kind: 'incoming', payment_id: 'p1', target_id: 'bill-0', label: 'INV-2026-0041', amount_minor: -10000, via: 'manual' }],
+    })
+    vi.mocked(api.getSuggestions).mockResolvedValue({
+      ...none,
+      documents: [{ kind: 'incoming', id: 'bill-1', number: '', reference: 'INV-2026-0042', open_minor: 25000, currency: 'EUR', due_date: null,
+        party_name: 'Example Supplies B.V.', score: 90, best: true, reasons: ['number'], refund: false, batch_id: null }],
+    })
+    renderAt(<MatchPanel token="t" transactionId="tx-1" accounts={[bankAccount()]} onClose={vi.fn()} onChanged={vi.fn()} />, '/bank')
+
+    const suggested = await screen.findByRole('link', { name: 'INV-2026-0042' })
+    expect(suggested).toHaveAttribute('href', '/incoming/bill-1')
+    await expectCardOnHover(suggested, '/incoming/bill-1')
+    const matched = screen.getByRole('link', { name: /INV-2026-0041/ })
+    expect(matched).toHaveAttribute('href', '/incoming/bill-0')
+    await expectCardOnHover(matched, '/incoming/bill-0')
   })
 
   it('shows matches with how they were made, and undoes one', async () => {

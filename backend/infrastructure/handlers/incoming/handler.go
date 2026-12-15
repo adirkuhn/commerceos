@@ -22,9 +22,11 @@ import (
 	appincoming "github.com/adirkuhn/commerceos/application/incoming"
 	appsuppliers "github.com/adirkuhn/commerceos/application/suppliers"
 	"github.com/adirkuhn/commerceos/domain/incoming"
+	"github.com/adirkuhn/commerceos/domain/ocr"
 	"github.com/adirkuhn/commerceos/domain/pms"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
+	"github.com/adirkuhn/commerceos/infrastructure/thumbnail"
 )
 
 type service interface {
@@ -42,6 +44,7 @@ type service interface {
 	AddAttachment(ctx context.Context, id string, u appincoming.Upload) (*incoming.Document, error)
 	DeleteAttachment(ctx context.Context, id, attachmentID string) (*incoming.Document, error)
 	Attachment(ctx context.Context, id, attachmentID string) (*appincoming.File, error)
+	Thumbnail(ctx context.Context, id string) (*appincoming.File, error)
 	Deliveries(ctx context.Context, id string) ([]incoming.Delivery, error)
 	SetDelivery(ctx context.Context, id string, in appincoming.DeliveryInput) (*incoming.Document, error)
 	readingService
@@ -67,14 +70,16 @@ func (h *Handler) WithClock(now func() time.Time) *Handler {
 }
 
 // Register mounts the API on rg.
-func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, files pms.FileStorage) {
+// ocrSvc renders PDF pages for thumbnails.
+func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, files pms.FileStorage, ocrSvc ocr.Service) {
 	repo, supplierRepo := repositories.NewIncomingDocumentRepo(db), repositories.NewSupplierRepo(db)
 	svc := appincoming.NewService(db, repo, repositories.NewVATCodeRepo(db),
 		repositories.NewTenantSettingsRepo(db), files, outbox).
 		WithReading(repo, repo, supplierRepo, appsuppliers.NewCreateSupplierUseCase(db, supplierRepo, outbox)).
 		WithDeliveries(repositories.NewIncomingDeliveryRepo(db)).
 		WithCustomFields(appcustomfields.NewRequired(repositories.NewCustomFieldRepo(db))).
-		WithRates(repositories.NewExchangeRateRepo(db))
+		WithRates(repositories.NewExchangeRateRepo(db)).
+		WithThumbnails(repo, thumbnail.New(ocrSvc))
 	genincoming.RegisterHandlers(rg, NewHandler(svc))
 }
 
@@ -365,6 +370,23 @@ func (h *Handler) GetIncomingAttachment(c *gin.Context, id, attachmentID string)
 	c.Header("Content-Security-Policy", "sandbox")
 	c.Header("Content-Disposition", mime.FormatMediaType(disposition, map[string]string{"filename": f.Name}))
 	c.Data(http.StatusOK, kind, f.Data)
+}
+
+// thumbnailMaxAge is how long a browser may reuse a thumbnail: a minute,
+// as long as a hover card keeps it (entities/entityCache), since a draft's
+// first file can be removed or another added.
+const thumbnailMaxAge = "private, max-age=60"
+
+// GetIncomingThumbnail sends the small picture of a document's file.
+func (h *Handler) GetIncomingThumbnail(c *gin.Context, id string) {
+	f, err := h.svc.Thumbnail(c.Request.Context(), id)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.Header("X-Content-Type-Options", "nosniff")
+	c.Header("Cache-Control", thumbnailMaxAge)
+	c.Data(http.StatusOK, f.ContentType, f.Data)
 }
 
 func (h *Handler) answer(c *gin.Context, status int, d *incoming.Document, err error) {

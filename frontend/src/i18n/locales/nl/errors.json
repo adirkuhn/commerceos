@@ -690,6 +690,8 @@
   "INCOMING_READING_OFF": "Documenten worden op deze installatie niet automatisch gelezen.",
   "INCOMING_NOTHING_TO_READ": "Dit document heeft geen bestand om te lezen.",
   "INCOMING_NO_SUPPLIER_READ": "Er is geen afzender uit het bestand gelezen, dus er valt geen leverancier van te maken.",
+  "INCOMING_NO_THUMBNAIL": "Dit document heeft geen pdf of afbeelding om een kleine afbeelding van te tonen.",
+  "INCOMING_THUMBNAIL_UNAVAILABLE": "De afbeelding van dit document kan nu niet gemaakt worden. Probeer het later opnieuw.",
   "SUPPLIER_INVALID_PAYMENT_TERM": "Een betaaltermijn is 0 tot 365 dagen.",
   "SUPPLIER_CATEGORY_NOT_COST": "De standaardcategorie van een leverancier moet een kosten-, uitgaven- of activarekening zijn.",
   "EMAIL_IN_NOT_FOUND": "Er is nog geen mailbox voor inkomende documenten ingesteld.",

@@ -39,6 +39,11 @@ export type Source = 'file' | 'manual' | 'api'
 export const MATCH_KIND = { invoice: 'invoice', incoming: 'incoming' } as const
 export type MatchKind = typeof MATCH_KIND[keyof typeof MATCH_KIND]
 
+// The hover card type of a matched document (entities/EntityLink).
+export function matchEntity(kind: MatchKind): 'invoice' | 'incoming' {
+  return kind === MATCH_KIND.invoice ? 'invoice' : 'incoming'
+}
+
 export interface BankTransaction {
   id: string
   account_id: string

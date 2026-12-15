@@ -9,7 +9,8 @@
     "purchase-order": "Pedido de compra",
     "company": "Sua empresa",
     "courier": "Entregador",
-    "payout": "Pagamento de entregador"
+    "payout": "Pagamento de entregador",
+    "incoming": "Documento recebido"
   },
   "facts": {
     "clientNumber": "Nº do cliente",
@@ -66,13 +67,20 @@
     "received": "Recebido",
     "needs_review": "A revisar",
     "to_pay": "A pagar",
-    "voided": "Anulado"
+    "voided": "Anulado",
+    "partly_paid": "Paga em parte",
+    "overpaid": "Paga a mais"
   },
   "terms": {
     "person": "Pessoa",
-    "company": "Empresa"
+    "company": "Empresa",
+    "purchase_invoice": "Fatura de compra",
+    "receipt": "Recibo",
+    "credit_note": "Nota de crédito",
+    "general": "Documento geral"
   },
   "loading": "Carregando…",
   "failed": "Não foi possível carregar os detalhes.",
-  "open": "Abrir {{type}}"
+  "open": "Abrir {{type}}",
+  "preview": "Imagem do documento"
 }

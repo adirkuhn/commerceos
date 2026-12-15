@@ -9,7 +9,7 @@ import Pagination from '../components/common/Pagination'
 import { useConfirm } from '../components/common/useConfirm'
 import { confirmProposal, confirmProposals, listProposals, rejectProposal } from './api'
 import { EntityLink } from '../entities/EntityLink'
-import { MATCH_KIND, type MatchProposal } from './types'
+import { matchEntity, type MatchProposal } from './types'
 import { primary, secondary } from './ui'
 
 const PER_PAGE = 50
@@ -114,9 +114,7 @@ export function ReviewList({ token, accountId, reload, onChanged, onOpen }: {
                 <td className="px-3 py-2">
                   <p className="text-ink">
                     {t(`match.kind.${p.kind}`)}{' '}
-                    {p.kind === MATCH_KIND.invoice && p.label
-                      ? <EntityLink type="invoice" id={p.document_id} className="hover:underline">{p.label}</EntityLink>
-                      : p.label || '—'}{' '}
+                    <EntityLink type={matchEntity(p.kind)} id={p.document_id} className="hover:underline">{p.label || '—'}</EntityLink>{' '}
                     {p.party_name && <span className="text-ink-4">· {p.party_name}</span>}
                   </p>
                   <p className="flex flex-wrap gap-1 mt-0.5">

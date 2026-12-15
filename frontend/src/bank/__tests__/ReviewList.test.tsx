@@ -9,6 +9,11 @@ import { MATCH_KIND, type BankTransaction, type MatchProposal } from '../types'
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 'tok' }) }))
 vi.mock('../../modules/ModulesProvider', () => ({ useModules: () => ({ isOn: () => true }) }))
 vi.mock('../../invoices/api', () => ({ getInvoice: vi.fn().mockRejectedValue(new Error('offline')) }))
+vi.mock('../../incoming/api', () => ({
+  getIncoming: vi.fn().mockResolvedValue({ id: 'doc-INV-77', kind: 'purchase_invoice', status: 'booked', reference: 'INV-77', currency: 'EUR',
+    supplier_name: 'Example Supplies B.V.', totals: { gross_minor: 4200 }, settlement: { state: 'open' } }),
+  fetchIncomingThumbnail: vi.fn().mockResolvedValue(null),
+}))
 vi.mock('../api', () => ({
   listProposals: vi.fn(),
   confirmProposal: vi.fn(),
@@ -41,10 +46,11 @@ describe('ReviewList', () => {
     await expectHoverCard(link, '/invoices/doc-2026-0001')
   })
 
-  it('a proposed incoming document stays plain text', async () => {
+  it('a proposed incoming document links to the document with its hover card', async () => {
     show([proposal(MATCH_KIND.incoming, 'INV-77')])
 
-    expect(await screen.findByText(/INV-77/)).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'INV-77' })).toBeNull()
+    const link = await screen.findByRole('link', { name: 'INV-77' })
+    expect(link).toHaveAttribute('href', '/incoming/doc-INV-77')
+    await expectHoverCard(link, '/incoming/doc-INV-77')
   })
 })
