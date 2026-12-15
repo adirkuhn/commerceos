@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
-import { render, screen, within } from '@testing-library/react'
-import { describe, it, expect } from 'vitest'
+import { render as rtlRender, screen, within } from '@testing-library/react'
+import type { ReactElement } from 'react'
+import { MemoryRouter } from 'react-router-dom'
+import { describe, it, expect, vi } from 'vitest'
+import { expectHoverCard } from '../../../test/hoverCard'
 import { SalesOrderLinesTable } from '../SalesOrderLinesTable'
 import type { SalesOrderLineItem } from '../../types'
 import { change } from '../../lineChanges/__tests__/fixtures'
@@ -11,7 +14,20 @@ const woo: SalesOrderLineItem = {
   total_excl_tax_minor_units: 1373, total_incl_tax_minor_units: 1497,
 }
 
+vi.mock('../../../pms/api', () => ({ getSKUSummary: vi.fn().mockRejectedValue(new Error('offline')) }))
+
+// Lines link to their SKUs, so they render under a router.
+const render = (ui: ReactElement) => rtlRender(<MemoryRouter>{ui}</MemoryRouter>)
+
 describe('SalesOrderLinesTable', () => {
+  it('links a line to its SKU with the SKU’s card; an unlinked line is plain text', async () => {
+    render(<SalesOrderLinesTable lines={[woo, { ...woo, id: 'li-loose', sku_id: null, name: 'Loose item' }]} changesByLine={new Map()} currency="EUR" />)
+
+    expect(screen.getByRole('link', { name: 'Caldo de Cana' })).toHaveAttribute('href', '/skus/sku-1')
+    await expectHoverCard(screen.getByText('Caldo de Cana'), '/skus/sku-1')
+    expect(screen.queryByRole('link', { name: 'Loose item' })).toBeNull()
+  })
+
   it('shows each line as on paper: quantity, unit price, VAT rate and amount without VAT', () => {
     render(<SalesOrderLinesTable lines={[woo]} changesByLine={new Map()} currency="EUR" />)
 

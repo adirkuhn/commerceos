@@ -1,10 +1,25 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
-import { describe, it, expect } from 'vitest'
+import { render as rtlRender, screen } from '@testing-library/react'
+import type { ReactElement } from 'react'
+import { MemoryRouter } from 'react-router-dom'
+import { describe, it, expect, vi } from 'vitest'
+import { expectHoverCard } from '../../../test/hoverCard'
 import { LineChangeNotes, NotAddedExtras } from '../LineChangeNotes'
 import { change } from './fixtures'
 
+vi.mock('../../../pms/api', () => ({ getSKUSummary: vi.fn().mockRejectedValue(new Error('offline')) }))
+
+// A substitute's SKU is a link, so notes render under a router.
+const render = (ui: ReactElement) => rtlRender(<MemoryRouter>{ui}</MemoryRouter>)
+
 describe('LineChangeNotes', () => {
+  it('links the substitute’s SKU code with its card', async () => {
+    render(<LineChangeNotes currency="EUR" changes={[change({ sku_id: 'sku-9', sku_code: 'FEP-1' })]} />)
+
+    expect(screen.getByRole('link', { name: 'FEP-1' })).toHaveAttribute('href', '/skus/sku-9')
+    await expectHoverCard(screen.getByText('FEP-1'), '/skus/sku-9')
+  })
+
   it('shows which product replaced the line, how much it covers and why', () => {
     render(<LineChangeNotes currency="EUR" changes={[
       change({ product_name: 'Feijão Preto 1kg', variant_name: 'Feijão Preto 1kg', sku_code: 'FEP-1', quantity: 4,
