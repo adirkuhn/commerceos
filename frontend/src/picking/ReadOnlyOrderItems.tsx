@@ -7,6 +7,7 @@ import { lockLabel } from '../packing/lockDisplay'
 import { OrderCustomerCard } from '../oms/OrderCards'
 import { orderNumber } from '../packing/orderDisplay'
 import { PickItemRow } from './PickItemRow'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 interface ReadOnlyOrderItemsProps {
   token: string
@@ -27,7 +28,9 @@ export function ReadOnlyOrderItems({ token, orderId, lock, nameFor }: ReadOnlyOr
     <div className="max-w-xl space-y-4">
       <p role="status" className="flex items-center gap-2 rounded-lg bg-warning/10 px-3 py-2 text-xs text-ink-2">
         <Lock size={12} className="shrink-0" />
-        {lock ? t('readOnly.lock', { lock: lockLabel(lock, nameFor(lock.user_id)) }) : t('readOnly.inPacking')}
+        {lock
+          ? <EntityHoverCard type="user" id={lock.user_id}>{t('readOnly.lock', { lock: lockLabel(lock, nameFor(lock.user_id)) })}</EntityHoverCard>
+          : t('readOnly.inPacking')}
       </p>
       {loading && !detail && <p className="text-sm text-ink-4">{t('common:status.loading')}</p>}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}

@@ -241,8 +241,8 @@ export function ExpiryDiscardPage({
                     <tr key={b.batch_id} className="hover:bg-hover/60 transition-colors">
                       <td className="px-4 py-2.5 font-mono text-ink-2">{b.sku_code}</td>
                       <td className="px-4 py-2.5 text-ink"><EntityLink type="sku" id={b.sku_id} className="hover:underline">{b.product_name}</EntityLink></td>
-                      <td className="px-4 py-2.5 text-ink-3">{b.warehouse_name}</td>
-                      <td className="px-4 py-2.5 text-ink-3">{b.lot_number || '—'}</td>
+                      <td className="px-4 py-2.5 text-ink-3"><EntityLink type="warehouse" id={b.warehouse_id} className="hover:underline">{b.warehouse_name}</EntityLink></td>
+                      <td className="px-4 py-2.5 text-ink-3">{b.lot_number ? <EntityLink type="lot" id={b.batch_id} className="hover:underline">{b.lot_number}</EntityLink> : '—'}</td>
                       <td className="px-4 py-2.5 text-danger">{formatDate(b.expiry_date)}</td>
                       <td className="px-4 py-2.5 tabular-nums text-ink-2">{b.quantity}</td>
                       <td className="px-4 py-2.5">
@@ -346,8 +346,8 @@ export function ExpiryDiscardPage({
                           {d.type === 'damaged' ? t('writeOff.damaged') : d.type === 'lost' ? t('writeOff.lost') : d.type}
                         </span>
                       </td>
-                      <td className="px-4 py-2.5 text-ink-3">{d.warehouse_name}</td>
-                      <td className="px-4 py-2.5 text-ink-3">{d.lot_number || '—'}</td>
+                      <td className="px-4 py-2.5 text-ink-3"><EntityLink type="warehouse" id={d.warehouse_id} className="hover:underline">{d.warehouse_name}</EntityLink></td>
+                      <td className="px-4 py-2.5 text-ink-3">{d.lot_number ? <EntityLink type="lot" id={d.batch_id} className="hover:underline">{d.lot_number}</EntityLink> : '—'}</td>
                       <td className="px-4 py-2.5 tabular-nums text-ink-2">{d.quantity}</td>
                       <td className="px-4 py-2.5 text-ink-3">{d.reason || '—'}</td>
                       <td className="px-4 py-2.5 text-ink-3">{d.discarded_by || '—'}</td>

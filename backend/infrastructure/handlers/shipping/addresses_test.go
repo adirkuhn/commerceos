@@ -39,7 +39,7 @@ func (s *stubUpdateAddresses) Execute(_ context.Context, in appshipping.UpdateSh
 
 func addressesRouter(get *stubGetAddresses, update *stubUpdateAddresses) http.Handler {
 	h := shippinghandler.NewHandler(&stubConnect{}, &stubRegisterWebhook{}, &stubGetSettings{}, &stubUpdateSettings{}, &stubUpsertOverride{}, &stubCreateShipment{}, &stubGetLabel{}, &stubListShipments{}, &stubExportMyParcelOrder{}, &stubListTrackingEvents{}, &stubRefreshTracking{}, &stubLookupAddress{}, &stubCancelShipment{}, &stubGetDeliveryEstimate{},
-		shippinghandler.NewPreferencesHandler(&stubListShippingConnections{}, &stubSetDefaultShipping{}, get, update), nil)
+		shippinghandler.NewPreferencesHandler(&stubListShippingConnections{}, &stubSetDefaultShipping{}, get, update), nil, &stubGetShipment{})
 	return newTestRouter(h)
 }
 

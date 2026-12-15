@@ -151,6 +151,11 @@ export function createOwnDeliveryLabel(token: string, salesOrderId: string, labe
   return request(`${base()}/sales-orders/${encodeURIComponent(salesOrderId)}/own-delivery-label`, init, token)
 }
 
+// One shipment with its best tracking link.
+export function getShipment(token: string, shipmentId: string): Promise<Shipment> {
+  return request(`${base()}/shipments/${encodeURIComponent(shipmentId)}`, { method: 'GET' }, token)
+}
+
 export function listShipmentsForOrder(token: string, salesOrderId: string): Promise<Shipment[]> {
   return request(`${base()}/sales-orders/${salesOrderId}/shipments`, { method: 'GET' }, token)
 }

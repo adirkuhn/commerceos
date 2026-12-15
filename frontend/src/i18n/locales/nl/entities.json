@@ -17,7 +17,12 @@
     "recurring-invoice": "Terugkerende factuur",
     "fixed-asset": "Vast activum",
     "journal-entry": "Journaalpost",
-    "bank-transaction": "Banktransactie"
+    "bank-transaction": "Banktransactie",
+    "warehouse": "Magazijn",
+    "lot": "Partij",
+    "shipment": "Zending",
+    "bank-account": "Bankrekening",
+    "user": "Teamlid"
   },
   "facts": {
     "clientNumber": "Klantnr.",
@@ -64,7 +69,23 @@
     "bookValue": "Boekwaarde",
     "disposedOn": "Afgestoten",
     "amount": "Bedrag",
-    "account": "Rekening"
+    "account": "Rekening",
+    "address": "Adres",
+    "product": "Product",
+    "warehouse": "Magazijn",
+    "expires": "Vervalt",
+    "onHand": "Op voorraad",
+    "carrier": "Vervoerder",
+    "tracking": "Track & trace",
+    "order": "Bestelling",
+    "provider": "Provider",
+    "iban": "IBAN",
+    "currency": "Valuta",
+    "toMatch": "Te koppelen",
+    "role": "Rol",
+    "lastLogin": "Laatst ingelogd",
+    "balance": "Saldo",
+    "statementBalance": "Volgens bankafschrift"
   },
   "status": {
     "draft": "Concept",
@@ -118,7 +139,17 @@
     "opening": "Beginbalans",
     "auto": "Automatisch",
     "reversal": "Tegenboeking",
-    "closing": "Jaarafsluiting"
+    "closing": "Jaarafsluiting",
+    "bank": "Bankrekening",
+    "cash": "Kas",
+    "card": "Kaart",
+    "payment_provider": "Betaalprovider",
+    "stripe": "Stripe",
+    "revolut": "Revolut",
+    "woo": "WooCommerce",
+    "other": "Anders",
+    "customer_owner": "Eigenaar",
+    "customer_user": "Gebruiker"
   },
   "loading": "Laden…",
   "failed": "De gegevens konden niet worden geladen.",

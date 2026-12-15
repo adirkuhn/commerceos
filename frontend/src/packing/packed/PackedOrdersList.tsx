@@ -6,6 +6,7 @@ import { OrderCustomerCard } from '../../oms/OrderCards'
 import { orderNumber } from '../orderDisplay'
 import { useDateFormat } from '../../format/DateFormatProvider'
 import { packedLabelText } from './packedLabel'
+import { EntityHoverCard } from '../../entities/EntityHoverCard'
 
 interface Props {
   packed: PackedOrders | null
@@ -43,10 +44,12 @@ export function PackedOrdersList({ packed, loading, error, isOwnDelivery, select
                   <span className="text-xs font-semibold text-ink tabular-nums truncate">#{orderNumber(o)}</span>
                   <span className="text-2xs text-ink-4 tabular-nums">{severalDays ? dates.formatDateTime(entry.packed_at) : dates.formatTime(entry.packed_at)}</span>
                 </span>
-                <span className="block text-2xs text-ink-3 truncate"><OrderCustomerCard order={o} /> · {t('packed.by', { name: nameFor(entry.packed_by) })}</span>
+                <span className="block text-2xs text-ink-3 truncate"><OrderCustomerCard order={o} /> · <EntityHoverCard type="user" id={entry.packed_by}>{t('packed.by', { name: nameFor(entry.packed_by) })}</EntityHoverCard></span>
                 <span className={clsx('mt-1 flex items-center gap-1 text-2xs', entry.label ? 'text-success' : own ? 'text-ink-3' : 'text-warning')}>
                   {entry.label ? <Tag size={10} aria-hidden /> : own ? <Home size={10} aria-hidden /> : <TriangleAlert size={10} aria-hidden />}
-                  <span className="truncate">{entry.label ? packedLabelText(entry.label) : own ? t('packed.ownDelivery') : t('packed.noLabel')}</span>
+                  <span className="truncate">{entry.label
+                    ? <EntityHoverCard type="shipment" id={entry.label.shipment_id}>{packedLabelText(entry.label)}</EntityHoverCard>
+                    : own ? t('packed.ownDelivery') : t('packed.noLabel')}</span>
                 </span>
               </button>
             </li>

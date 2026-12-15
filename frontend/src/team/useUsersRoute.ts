@@ -4,7 +4,9 @@ import { subPathSegments } from '../routes'
 import { useStackNavigation } from '../routing/useStackNavigation'
 import { NEW_RECORD } from '../routing/useRoutedEditor'
 
-export const USERS_PATH = '/users'
+import { USERS_PATH } from './usersPaths'
+
+export { USERS_PATH }
 const INVITE_SEGMENT = 'invite'
 const GROUPS_SEGMENT = 'groups'
 const GROUPS_PATH = `${USERS_PATH}/${GROUPS_SEGMENT}`

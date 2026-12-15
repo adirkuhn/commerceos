@@ -57,7 +57,7 @@ func twoShippingConnections() *appshipping.ShippingConnections {
 
 func preferencesRouter(list *stubListShippingConnections, set *stubSetDefaultShipping) http.Handler {
 	h := shippinghandler.NewHandler(&stubConnect{}, &stubRegisterWebhook{}, &stubGetSettings{}, &stubUpdateSettings{}, &stubUpsertOverride{}, &stubCreateShipment{}, &stubGetLabel{}, &stubListShipments{}, &stubExportMyParcelOrder{}, &stubListTrackingEvents{}, &stubRefreshTracking{}, &stubLookupAddress{}, &stubCancelShipment{}, &stubGetDeliveryEstimate{},
-		shippinghandler.NewPreferencesHandler(list, set, &stubGetAddresses{}, &stubUpdateAddresses{}), nil)
+		shippinghandler.NewPreferencesHandler(list, set, &stubGetAddresses{}, &stubUpdateAddresses{}), nil, &stubGetShipment{})
 	return newTestRouter(h)
 }
 

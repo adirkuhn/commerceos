@@ -5,6 +5,7 @@ import { Plus, Search, Warehouse as WarehouseIcon, Trash2, Edit3, ArrowLeft } fr
 import { useAuth } from '../auth/AuthContext'
 import Pagination from '../components/common/Pagination'
 import { useRoutedEditor, NEW_RECORD } from '../routing/useRoutedEditor'
+import { WAREHOUSES_PATH } from '../inventory/warehousePaths'
 import { useQueryPage, useQueryString } from '../routing/useQueryState'
 import { RecordLoading, RecordNotFound } from '../components/common/RecordStatus'
 import { useWarehouses } from '../inventory/hooks/useWarehouses'
@@ -26,7 +27,7 @@ export default function Warehouses() {
   const [searchParam, setSearch] = useQueryString('q', { resets: ['page'] })
   const search = searchParam ?? ''
   const [page, setPage] = useQueryPage()
-  const { editingId, openNew, openEdit, close } = useRoutedEditor('/warehouses')
+  const { editingId, openNew, openEdit, close } = useRoutedEditor(WAREHOUSES_PATH)
   const [deleteError, setDeleteError] = useState('')
 
   function handleSearchChange(value: string) {

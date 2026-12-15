@@ -7,6 +7,7 @@ import { OrderCustomerCard } from '../oms/OrderCards'
 import { orderNumber } from '../packing/orderDisplay'
 import { Money } from '../format/amountVisibility'
 import { formatLockAge } from '../packing/lockDisplay'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 interface PickingSessionHeaderProps {
   order: SalesOrder
@@ -61,6 +62,8 @@ export function PickingSessionHeader({ order, pausing, readOnly, onPause, onStar
 }
 
 interface PickingLockBannerProps {
+  // Who holds the lock: their user id, for their card, and their name.
+  holderId: string
   holderName: string
   lockedSince?: string | null
   canTakeOver: boolean
@@ -69,13 +72,15 @@ interface PickingLockBannerProps {
 
 // Someone else holds this session's lock: view only, with take-over for
 // roles allowed to.
-export function PickingLockBanner({ holderName, lockedSince, canTakeOver, onTakeOver }: PickingLockBannerProps) {
+export function PickingLockBanner({ holderId, holderName, lockedSince, canTakeOver, onTakeOver }: PickingLockBannerProps) {
   const { t } = useTranslation('picking')
   return (
     <div role="status" className="flex items-center gap-2 px-6 py-2 border-b border-line bg-warning/10 text-xs text-ink-2">
       <Lock size={12} className="shrink-0" />
       <span className="flex-1">
-        {t('lock.message', { name: holderName, since: lockedSince ? ` · ${formatLockAge(lockedSince)}` : '' })}
+        <EntityHoverCard type="user" id={holderId}>
+          {t('lock.message', { name: holderName, since: lockedSince ? ` · ${formatLockAge(lockedSince)}` : '' })}
+        </EntityHoverCard>
       </span>
       {canTakeOver && (
         <button type="button" onClick={onTakeOver} className="px-2 py-0.5 rounded-md border border-line bg-raised font-medium hover:bg-hover">

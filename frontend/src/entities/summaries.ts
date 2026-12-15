@@ -7,7 +7,7 @@ import { getQuote } from '../quotes/quotesApi'
 import { getInvoice } from '../invoices/api'
 import { getPurchaseOrder } from '../procurement/api'
 import { getCompanyProfile } from '../settings/company/api'
-import { getSKUStockLevel } from '../inventory/api'
+import { getBatch, getSKUStockLevel, getWarehouse } from '../inventory/api'
 import { getCourier, getPayout } from '../deliveries/courierApi'
 import { fetchIncomingThumbnail, getIncoming } from '../incoming/api'
 import { getPromotion } from '../promotions/api'
@@ -18,8 +18,15 @@ import { getAsset } from '../fixedassets/api'
 import { getTenantSettings } from '../settings/api'
 import { FALLBACK_CURRENCY } from '../journal/useBooks'
 import { getEntry } from '../journal/api'
-import { getAccount, getTransaction } from '../bank/api'
+import { getAccount, getTransaction, listTransactions } from '../bank/api'
 import { rateText } from '../deliveries/statement'
+import { listMembers } from '../team/api'
+import type { CompanyMember } from '../team/types'
+import { shortUserId } from '../packing/lockDisplay'
+import i18next from 'i18next'
+import { getShipment } from '../shipping/api'
+import { shipmentCarrierCapabilities, shipmentCarrierLabel } from '../shipping/carrierLabel'
+import { myParcelStatusText } from '../shipping/myParcelStatusText'
 import { formatMoney } from '../format/money'
 import { cached, forgetAll } from './entityCache'
 import type { EntityType } from './entityTypes'
@@ -31,7 +38,9 @@ export type FactLabel =
   | 'customer' | 'subject' | 'date' | 'due' | 'validUntil' | 'expected' | 'total' | 'legalName' | 'chamberOfCommerce'
   | 'supplier' | 'inStock' | 'available' | 'kind' | 'rate' | 'courier' | 'period' | 'shipments' | 'invoice' | 'paidOn'
   | 'starts' | 'ends' | 'skus' | 'slug' | 'products' | 'conditions' | 'every' | 'next'
-  | 'purchased' | 'cost' | 'bookValue' | 'disposedOn' | 'amount' | 'account'
+  | 'purchased' | 'cost' | 'bookValue' | 'disposedOn' | 'amount' | 'account' | 'address'
+  | 'product' | 'warehouse' | 'expires' | 'onHand' | 'carrier' | 'tracking' | 'order' | 'balance' | 'statementBalance'
+  | 'provider' | 'iban' | 'currency' | 'toMatch' | 'role' | 'lastLogin'
 
 export type Fact =
   | { label: FactLabel; kind: 'text'; value: string }
@@ -73,6 +82,12 @@ const joined = (...parts: (string | null | undefined)[]) => parts.map(p => p?.tr
 // currency of their own (an asset, an entry) are in it.
 const shopCurrency = (token: string): Promise<string> =>
   cached('shop:currency', () => getTenantSettings(token).then(s => s.default_currency || FALLBACK_CURRENCY, () => FALLBACK_CURRENCY))
+
+// The team's members, loaded once for every user card while fresh (the
+// list comes from lm2, like the names useMemberNames shows). Kept under the
+// user type, so forgetting user cards forgets it too.
+const MEMBERS_KEY = 'user:|members'
+const members = (token: string): Promise<CompanyMember[]> => cached(MEMBERS_KEY, () => listMembers(token))
 
 const loaders: Record<EntityType, Loader> = {
   async customer(token, id) {
@@ -227,6 +242,68 @@ const loaders: Record<EntityType, Loader> = {
       title: x.counterparty_name, status: x.state,
       facts: [...date('date', x.booking_date), ...money('amount', x.amount_minor, x.currency), ...text('account', account),
         ...text('subject', x.description)],
+    }
+  },
+  async warehouse(token, id) {
+    const w = await getWarehouse(token, id)
+    const street = [w.address1, w.address2].map(p => p.trim()).filter(Boolean).join(', ')
+    return {
+      title: w.name, status: w.active ? 'active' : 'inactive',
+      facts: [...text('address', street), ...text('city', joined(w.zip, w.city)), ...text('country', w.country), ...text('phone', w.phone)],
+    }
+  },
+  async lot(token, id) {
+    const b = await getBatch(token, id)
+    // The product and warehouse names are niceties: the card goes without.
+    const [sku, warehouse] = await Promise.all([
+      getSKUSummary(token, b.sku_id).then(s => s, () => null),
+      getWarehouse(token, b.warehouse_id).then(w => w.name, () => ''),
+    ])
+    return {
+      title: b.lot_number,
+      facts: [...text('product', sku?.product_name), ...text('sku', sku?.sku_code), ...text('warehouse', warehouse),
+        ...date('expires', b.expiry_date), ...text('onHand', String(b.quantity))],
+    }
+  },
+  async shipment(token, id) {
+    const s = await getShipment(token, id)
+    // The order's number is a nicety: the card goes without.
+    const order = await getSalesOrder(token, s.sales_order_id).then(o => `#${o.sales_order.number}`, () => '')
+    // Only an outside carrier tracks a shipment; the shop's own label has
+    // no tracking status.
+    const tracked = shipmentCarrierCapabilities(s.carrier).tracking
+    const tracking = tracked && s.status ? myParcelStatusText(i18next.getFixedT(null, 'shipping'), s.status, s.status_main) : ''
+    return {
+      title: s.barcode, status: s.cancelled_at ? 'cancelled' : undefined,
+      facts: [...text('carrier', shipmentCarrierLabel(s.carrier)), ...text('tracking', tracking), ...text('order', order),
+        ...date('date', s.created_at)],
+    }
+  },
+  async 'bank-account'(token, id) {
+    // The name, kind, IBAN and currency; the balance as the books have it
+    // (the Accounts page's), the bank statement's only when it differs;
+    // and how many of its transactions are not fully matched -- a count of
+    // one row, a nicety the card goes without.
+    const [a, open] = await Promise.all([
+      getAccount(token, id),
+      listTransactions(token, { account_id: id, state: 'open', per_page: 1 }).then(p => String(p.meta.total), () => ''),
+    ])
+    const provider: Fact[] = a.provider ? [{ label: 'provider', kind: 'term', value: a.provider }] : []
+    const statement = a.statement_balance_minor !== a.balance_minor ? money('statementBalance', a.statement_balance_minor, a.currency) : []
+    return {
+      title: a.name, status: a.active ? 'active' : 'inactive',
+      facts: [{ label: 'kind', kind: 'term', value: a.kind }, ...provider, ...text('iban', a.iban), ...text('currency', a.currency),
+        ...money('balance', a.balance_minor, a.currency), ...statement, ...text('toMatch', open)],
+    }
+  },
+  async user(token, id) {
+    // Best effort, as useMemberNames: lm2 may refuse the list (a scanner or
+    // a token that is not an owner's); the card then shows the short id.
+    const m = await members(token).then(list => list.find(x => x.user_id === id), () => undefined)
+    if (!m) return { title: shortUserId(id), facts: [] }
+    return {
+      title: joined(m.first_name, m.last_name) || m.email, status: m.status,
+      facts: [...text('email', m.email), { label: 'role', kind: 'term', value: m.role }, ...date('lastLogin', m.last_login_at)],
     }
   },
   async company(token) {

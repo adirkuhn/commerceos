@@ -200,7 +200,7 @@ export default function Procurement() {
                     </button>
                   )}
                 </td>
-                <td className="px-3 py-2.5 text-ink-3">{warehouseName(po.warehouse_id) ?? '—'}</td>
+                <td className="px-3 py-2.5 text-ink-3"><EntityHoverCard type="warehouse" id={po.warehouse_id}>{warehouseName(po.warehouse_id) ?? '—'}</EntityHoverCard></td>
                 <td className="px-3 py-2.5">
                   <span className={clsx('px-2 py-0.5 rounded-sm text-2xs font-semibold capitalize', STATUS_STYLE[po.status])}>
                     {poStatusLabel(po.status)}

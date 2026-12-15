@@ -39,7 +39,7 @@ func postOwnLabel(t *testing.T, uc *stubOwnDeliveryLabel) *httptest.ResponseReco
 
 func postOwnLabelBody(t *testing.T, uc *stubOwnDeliveryLabel, body string) *httptest.ResponseRecorder {
 	t.Helper()
-	h := shippinghandler.NewHandler(&stubConnect{}, &stubRegisterWebhook{}, &stubGetSettings{}, &stubUpdateSettings{}, &stubUpsertOverride{}, &stubCreateShipment{}, &stubGetLabel{}, &stubListShipments{}, &stubExportMyParcelOrder{}, &stubListTrackingEvents{}, &stubRefreshTracking{}, &stubLookupAddress{}, &stubCancelShipment{}, &stubGetDeliveryEstimate{}, nil, nil)
+	h := shippinghandler.NewHandler(&stubConnect{}, &stubRegisterWebhook{}, &stubGetSettings{}, &stubUpdateSettings{}, &stubUpsertOverride{}, &stubCreateShipment{}, &stubGetLabel{}, &stubListShipments{}, &stubExportMyParcelOrder{}, &stubListTrackingEvents{}, &stubRefreshTracking{}, &stubLookupAddress{}, &stubCancelShipment{}, &stubGetDeliveryEstimate{}, nil, nil, &stubGetShipment{})
 	if uc != nil {
 		h.WithOwnDeliveryLabel(uc)
 	}

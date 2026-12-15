@@ -17,7 +17,12 @@
     "recurring-invoice": "Recurring invoice",
     "fixed-asset": "Fixed asset",
     "journal-entry": "Journal entry",
-    "bank-transaction": "Bank transaction"
+    "bank-transaction": "Bank transaction",
+    "warehouse": "Warehouse",
+    "lot": "Lot",
+    "shipment": "Shipment",
+    "bank-account": "Bank account",
+    "user": "Team member"
   },
   "facts": {
     "clientNumber": "Client no.",
@@ -64,7 +69,23 @@
     "bookValue": "Book value",
     "disposedOn": "Disposed of",
     "amount": "Amount",
-    "account": "Account"
+    "account": "Account",
+    "address": "Address",
+    "product": "Product",
+    "warehouse": "Warehouse",
+    "expires": "Expires",
+    "onHand": "On hand",
+    "carrier": "Carrier",
+    "tracking": "Tracking",
+    "order": "Order",
+    "provider": "Provider",
+    "iban": "IBAN",
+    "currency": "Currency",
+    "toMatch": "To match",
+    "role": "Role",
+    "lastLogin": "Last login",
+    "balance": "Balance",
+    "statementBalance": "Per bank statement"
   },
   "status": {
     "draft": "Draft",
@@ -118,7 +139,17 @@
     "opening": "Opening balance",
     "auto": "Automatic",
     "reversal": "Reversal",
-    "closing": "Year-end closing"
+    "closing": "Year-end closing",
+    "bank": "Bank account",
+    "cash": "Cash",
+    "card": "Card",
+    "payment_provider": "Payment provider",
+    "stripe": "Stripe",
+    "revolut": "Revolut",
+    "woo": "WooCommerce",
+    "other": "Other",
+    "customer_owner": "Owner",
+    "customer_user": "User"
   },
   "loading": "Loading…",
   "failed": "Could not load the details.",
