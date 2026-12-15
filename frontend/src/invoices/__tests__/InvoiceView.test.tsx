@@ -5,7 +5,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { acceptConfirm } from '../../test/confirm'
 import { renderAt } from '../../test/renderAt'
 import { creditNote, issued } from './fixtures'
+import { expectHoverCard } from '../../test/hoverCard'
 
+// Every module on for the tests that open a card; else as a shop that never chose.
+const modules = vi.hoisted(() => ({ allOn: false }))
+vi.mock('../../modules/ModulesProvider', async importOriginal => {
+  const real = await importOriginal<typeof import('../../modules/ModulesProvider')>()
+  return { ...real, useModules: () => (modules.allOn ? { ...real.useModules(), isOn: () => true } : real.useModules()) }
+})
+vi.mock('../recurring/api', () => ({ getRecurring: vi.fn() }))
 vi.mock('../../fx/hooks/useShopCurrency', () => ({ useShopCurrency: () => 'EUR' }))
 vi.mock('../../settings/company/api', () => ({ getCompanyProfile: vi.fn(async () => ({ legal_name: 'Example Shop B.V.', trading_name: '', address: { street: 'Hoofdstraat', house_number: '1', postal_code: '1234 AB', city: 'Utrecht', country: 'NL' }, chamber_of_commerce: '12345678', vat_number: 'NL123456782B01', iban: 'NL91ABNA0417164300' })) }))
 vi.mock('../../customers/api', async importOriginal => ({ ...await importOriginal<object>(), getCustomer: vi.fn(async () => ({ id: 'cust-1', billing: {} })) }))
@@ -16,6 +24,7 @@ vi.mock('../../layouts/api', () => ({ listLayouts: vi.fn(async () => []) }))
 vi.mock('../../senders/api', () => ({ listSenderIdentities: vi.fn(async () => []), setInvoiceSender: vi.fn(), setQuoteSender: vi.fn(), setSalesOrderSender: vi.fn(), setWorkflowSender: vi.fn() }))
 vi.mock('../../journal/api', () => ({ listEntries: vi.fn(async () => ({ data: [], meta: { total: 0, page: 1, per_page: 20 } })) }))
 import * as api from '../api'
+import * as recurringApi from '../recurring/api'
 import { CodedApiError } from '../../api/codedApiError'
 import { InvoiceView } from '../InvoiceView'
 import type { Invoice } from '../types'
@@ -24,6 +33,7 @@ const props = () => ({ token: 't', onChange: vi.fn(), onOpen: vi.fn(), onClose: 
 
 beforeEach(() => {
   vi.clearAllMocks()
+  modules.allOn = false
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-11-26T10:00:00Z'))
 })
@@ -76,6 +86,19 @@ describe('InvoiceView', () => {
     expect(screen.getByText('1 EUR = 1.1 USD')).toBeInTheDocument()
     expect(screen.getByText('Total in EUR')).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Exchange rate' })).not.toBeInTheDocument()
+  })
+
+  it('shows the card of the recurring invoice that made it', async () => {
+    modules.allOn = true
+    vi.mocked(recurringApi.getRecurring).mockResolvedValue({ id: 'rec-1', reference: 'Coffee', customer_name: 'Example Café', every: 2, unit: 'month',
+      next_date: '2026-12-01', end_date: null, active: true, ended: false } as never)
+    renderAt(<InvoiceView {...props()} invoice={{ ...issued(), recurring_invoice_id: 'rec-1' }} />, '/invoices/inv-1')
+    const link = screen.getByRole('link', { name: 'Made by a recurring invoice' })
+
+    await userEvent.hover(link)
+    expect(await screen.findByText('Every 2 months')).toBeInTheDocument()
+    await userEvent.unhover(link)
+    await expectHoverCard(link, '/invoices/recurring/rec-1')
   })
 
   it('shows the invoice on its sheet and its payments beside it', () => {

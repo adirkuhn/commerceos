@@ -12,6 +12,8 @@ import { getCourier, getPayout } from '../deliveries/courierApi'
 import { fetchIncomingThumbnail, getIncoming } from '../incoming/api'
 import { getPromotion } from '../promotions/api'
 import { getCollection } from '../collections/api'
+import { getRecurring } from '../invoices/recurring/api'
+import type { RecurringUnit } from '../invoices/recurring/types'
 import { rateText } from '../deliveries/statement'
 import { formatMoney } from '../format/money'
 import { cached, forgetAll } from './entityCache'
@@ -23,7 +25,7 @@ export type FactLabel =
   | 'clientNumber' | 'email' | 'phone' | 'city' | 'country' | 'vatNumber' | 'sku' | 'variant' | 'price' | 'salePrice' | 'priceFrom' | 'variants'
   | 'customer' | 'subject' | 'date' | 'due' | 'validUntil' | 'expected' | 'total' | 'legalName' | 'chamberOfCommerce'
   | 'supplier' | 'inStock' | 'available' | 'kind' | 'rate' | 'courier' | 'period' | 'shipments' | 'invoice' | 'paidOn'
-  | 'starts' | 'ends' | 'skus' | 'slug' | 'products' | 'conditions'
+  | 'starts' | 'ends' | 'skus' | 'slug' | 'products' | 'conditions' | 'every' | 'next'
 
 export type Fact =
   | { label: FactLabel; kind: 'text'; value: string }
@@ -33,6 +35,8 @@ export type Fact =
   | { label: FactLabel; kind: 'term'; value: string }
   // Two days, from - to.
   | { label: FactLabel; kind: 'period'; from: string; to: string }
+  // How often something repeats: every count units (week, month...).
+  | { label: FactLabel; kind: 'every'; count: number; unit: RecurringUnit }
 
 // What a hover card shows about a record.
 export interface EntitySummary {
@@ -179,6 +183,14 @@ const loaders: Record<EntityType, Loader> = {
     return {
       title: c.name, status: c.published ? 'visible' : 'hidden',
       facts: [{ label: 'kind', kind: 'term', value: c.type }, ...text('slug', c.slug), ...count],
+    }
+  },
+  async 'recurring-invoice'(token, id) {
+    const r = await getRecurring(token, id)
+    return {
+      title: r.reference, status: r.ended ? 'ended' : r.active ? 'active' : 'paused',
+      facts: [...text('customer', r.customer_name), { label: 'every', kind: 'every', count: r.every, unit: r.unit },
+        ...(r.ended ? [] : date('next', r.next_date)), ...date('ends', r.end_date)],
     }
   },
   async company(token) {

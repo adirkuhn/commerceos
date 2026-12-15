@@ -13,7 +13,8 @@
     "incoming": "Documento recebido",
     "sku": "SKU",
     "promotion": "Promoção",
-    "collection": "Coleção"
+    "collection": "Coleção",
+    "recurring-invoice": "Fatura recorrente"
   },
   "facts": {
     "clientNumber": "Nº do cliente",
@@ -52,7 +53,9 @@
     "skus": "SKUs",
     "slug": "Endereço web",
     "products": "Produtos",
-    "conditions": "Condições"
+    "conditions": "Condições",
+    "every": "Repete",
+    "next": "Próxima"
   },
   "status": {
     "draft": "Rascunho",
@@ -83,7 +86,8 @@
     "overpaid": "Paga a mais",
     "ended": "Encerrada",
     "visible": "Visível",
-    "hidden": "Oculta"
+    "hidden": "Oculta",
+    "paused": "Pausada"
   },
   "terms": {
     "person": "Pessoa",
@@ -101,5 +105,17 @@
   "loading": "Carregando…",
   "failed": "Não foi possível carregar os detalhes.",
   "open": "Abrir {{type}}",
-  "preview": "Imagem do documento"
+  "preview": "Imagem do documento",
+  "every_one": "A cada {{unit}}",
+  "every_other": "A cada {{count}} {{unit}}",
+  "units": {
+    "week_one": "semana",
+    "week_other": "semanas",
+    "month_one": "mês",
+    "month_other": "meses",
+    "quarter_one": "trimestre",
+    "quarter_other": "trimestres",
+    "year_one": "ano",
+    "year_other": "anos"
+  }
 }

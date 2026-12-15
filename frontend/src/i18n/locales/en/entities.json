@@ -13,7 +13,8 @@
     "incoming": "Incoming document",
     "sku": "SKU",
     "promotion": "Promotion",
-    "collection": "Collection"
+    "collection": "Collection",
+    "recurring-invoice": "Recurring invoice"
   },
   "facts": {
     "clientNumber": "Client no.",
@@ -52,7 +53,9 @@
     "skus": "SKUs",
     "slug": "Web address",
     "products": "Products",
-    "conditions": "Conditions"
+    "conditions": "Conditions",
+    "every": "Repeats",
+    "next": "Next"
   },
   "status": {
     "draft": "Draft",
@@ -83,7 +86,8 @@
     "overpaid": "Overpaid",
     "ended": "Ended",
     "visible": "Visible",
-    "hidden": "Hidden"
+    "hidden": "Hidden",
+    "paused": "Paused"
   },
   "terms": {
     "person": "Person",
@@ -101,5 +105,17 @@
   "loading": "Loading…",
   "failed": "Could not load the details.",
   "open": "Open {{type}}",
-  "preview": "Picture of the document"
+  "preview": "Picture of the document",
+  "every_one": "Every {{unit}}",
+  "every_other": "Every {{count}} {{unit}}",
+  "units": {
+    "week_one": "week",
+    "week_other": "weeks",
+    "month_one": "month",
+    "month_other": "months",
+    "quarter_one": "quarter",
+    "quarter_other": "quarters",
+    "year_one": "year",
+    "year_other": "years"
+  }
 }

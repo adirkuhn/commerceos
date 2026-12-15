@@ -25,3 +25,10 @@ describe('collection', () => {
     expect(ENTITY_MODULE.collection).toBe('catalog')
   })
 })
+
+describe('recurring invoice', () => {
+  it('opens on its own page under the invoices, while invoices are on', () => {
+    expect(entityPath('recurring-invoice', 'r 1')).toBe('/invoices/recurring/r%201')
+    expect(ENTITY_MODULE['recurring-invoice']).toBe('invoices')
+  })
+})

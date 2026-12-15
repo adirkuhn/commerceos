@@ -13,7 +13,8 @@
     "incoming": "Inkomend document",
     "sku": "SKU",
     "promotion": "Actie",
-    "collection": "Collectie"
+    "collection": "Collectie",
+    "recurring-invoice": "Terugkerende factuur"
   },
   "facts": {
     "clientNumber": "Klantnr.",
@@ -52,7 +53,9 @@
     "skus": "SKU’s",
     "slug": "Webadres",
     "products": "Producten",
-    "conditions": "Voorwaarden"
+    "conditions": "Voorwaarden",
+    "every": "Herhaalt",
+    "next": "Volgende"
   },
   "status": {
     "draft": "Concept",
@@ -83,7 +86,8 @@
     "overpaid": "Te veel betaald",
     "ended": "Afgelopen",
     "visible": "Zichtbaar",
-    "hidden": "Verborgen"
+    "hidden": "Verborgen",
+    "paused": "Gepauzeerd"
   },
   "terms": {
     "person": "Persoon",
@@ -101,5 +105,17 @@
   "loading": "Laden…",
   "failed": "De gegevens konden niet worden geladen.",
   "open": "{{type}} openen",
-  "preview": "Afbeelding van het document"
+  "preview": "Afbeelding van het document",
+  "every_one": "Elke {{unit}}",
+  "every_other": "Elke {{count}} {{unit}}",
+  "units": {
+    "week_one": "week",
+    "week_other": "weken",
+    "month_one": "maand",
+    "month_other": "maanden",
+    "quarter_one": "kwartaal",
+    "quarter_other": "kwartalen",
+    "year_one": "jaar",
+    "year_other": "jaar"
+  }
 }
