@@ -3,11 +3,14 @@ import { screen, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import ProductPerformanceMatrixPage from '../ProductPerformanceMatrixPage'
 import { renderAt } from '../../../test/renderAt'
+import { expectHoverCard } from '../../../test/hoverCard'
 import type { ProductPerformanceMatrix } from '../../../reports/types'
 
 vi.mock('../../../auth/AuthContext', () => ({
   useAuth: () => ({ token: 'test-token', user: null, login: vi.fn(), logout: vi.fn(), isAuthenticated: true }),
 }))
+
+vi.mock('../../../pms/api', () => ({ getSKUSummary: vi.fn().mockRejectedValue(new Error('offline')) }))
 
 vi.mock('../../../reports/api', () => ({
   getProductPerformanceMatrix: vi.fn(),
@@ -38,6 +41,14 @@ beforeEach(() => {
 })
 
 describe('ProductPerformanceMatrixPage', () => {
+  it('links each product to its SKU with the SKU’s card', async () => {
+    renderAt(<ProductPerformanceMatrixPage />, '/reports')
+
+    const link = await screen.findByRole('link', { name: 'Acai 1L' })
+    expect(link).toHaveAttribute('href', '/skus/sku-1')
+    await expectHoverCard(link, '/skus/sku-1')
+  })
+
   it('places each SKU in its quadrant', async () => {
     renderAt(<ProductPerformanceMatrixPage />, '/reports')
 

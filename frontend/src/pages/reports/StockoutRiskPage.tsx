@@ -5,6 +5,7 @@ import * as reportsApi from '../../reports/api'
 import { useSingleReport } from '../../reports/hooks/useSingleReport'
 import { ReportPageShell, ReportCard, EmptyState } from './shared'
 import { useReportPeriod } from '../../reports/hooks/useReportPeriod'
+import { EntityLink } from '../../entities/EntityLink'
 
 export default function StockoutRiskPage() {
   const { token } = useAuth()
@@ -39,7 +40,7 @@ export default function StockoutRiskPage() {
               <tbody className="divide-y divide-line/50">
                 {atRisk.map(row => (
                   <tr key={row.sku_id} data-testid="stockout-risk-row" className="hover:bg-hover/30">
-                    <td className="px-4 py-2 text-ink">{row.product_name || row.sku_code}</td>
+                    <td className="px-4 py-2 text-ink"><EntityLink type="sku" id={row.sku_id} className="hover:underline">{row.product_name || row.sku_code}</EntityLink></td>
                     <td className="px-4 py-2 text-right text-ink-3">{row.stock_on_hand}</td>
                     <td className="px-4 py-2 text-right text-danger font-medium">{row.days_of_stock_remaining?.toFixed(1) ?? '—'}</td>
                     <td className="px-4 py-2 text-right text-ink-3">{row.suggested_reorder_quantity}</td>

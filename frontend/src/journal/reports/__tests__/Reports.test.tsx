@@ -13,6 +13,7 @@ vi.mock('../api', () => ({
 }))
 vi.mock('../../api', () => ({ getPeriods: vi.fn() }))
 vi.mock('../../../customers/api', () => ({ getCustomer: vi.fn().mockRejectedValue(new Error('offline')) }))
+vi.mock('../../../pms/api', () => ({ getSKUSummary: vi.fn().mockRejectedValue(new Error('offline')) }))
 import * as api from '../api'
 import * as journalApi from '../../api'
 import { ReportsView } from '../ReportsView'
@@ -292,6 +293,17 @@ describe('debtors and creditors', () => {
   it('heads the page with the report shown', async () => {
     show('creditors')
     expect(await screen.findByRole('heading', { level: 1, name: 'Creditors' })).toBeInTheDocument()
+  })
+})
+
+describe('stock valuation', () => {
+  it('links each SKU code to its SKU with the SKU’s card', async () => {
+    vi.mocked(api.getStockValuation).mockResolvedValue({ date: '2026-12-31', total: 900, unvalued: 0,
+      rows: [{ sku_id: 'sku-1', sku_code: 'FAR-500', name: 'Farofa', quantity: 2, unit_cost: 450, value: 900 }] })
+    show('stock')
+    const link = await screen.findByRole('link', { name: 'FAR-500' })
+    expect(link).toHaveAttribute('href', '/skus/sku-1')
+    await expectHoverCard(link, '/skus/sku-1')
   })
 })
 

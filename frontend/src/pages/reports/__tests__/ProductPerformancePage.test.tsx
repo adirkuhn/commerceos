@@ -3,11 +3,14 @@ import { screen, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import ProductPerformancePage from '../ProductPerformancePage'
 import { renderAt } from '../../../test/renderAt'
+import { expectHoverCard } from '../../../test/hoverCard'
 import type { ProductPerformanceReport } from '../../../reports/types'
 
 vi.mock('../../../auth/AuthContext', () => ({
   useAuth: () => ({ token: 'test-token', user: null, login: vi.fn(), logout: vi.fn(), isAuthenticated: true }),
 }))
+
+vi.mock('../../../pms/api', () => ({ getSKUSummary: vi.fn().mockRejectedValue(new Error('offline')) }))
 
 vi.mock('../../../reports/api', () => ({
   getProductPerformanceReport: vi.fn(),
@@ -33,6 +36,14 @@ beforeEach(() => {
 })
 
 describe('ProductPerformancePage', () => {
+  it('links each product to its SKU with the SKU’s card', async () => {
+    renderAt(<ProductPerformancePage />, '/reports')
+
+    const link = await screen.findByRole('link', { name: 'Acai 1L' })
+    expect(link).toHaveAttribute('href', '/skus/sku-1')
+    await expectHoverCard(link, '/skus/sku-1')
+  })
+
   it('shows top products by revenue with margin', async () => {
     renderAt(<ProductPerformancePage />, '/reports')
 

@@ -7,6 +7,7 @@ import { useSingleReport } from '../../reports/hooks/useSingleReport'
 import type { ProductLifecycleStage } from '../../reports/types'
 import { ReportPageShell, ReportCard, EmptyState } from './shared'
 import { useReportPeriod } from '../../reports/hooks/useReportPeriod'
+import { EntityLink } from '../../entities/EntityLink'
 
 function lifecycleStages(): { id: ProductLifecycleStage; label: string; hint: string }[] {
   return [
@@ -48,7 +49,7 @@ export default function ProductLifecyclePage() {
                     <div className="space-y-1">
                       {rows.slice(0, 8).map(r => (
                         <div key={r.sku_id ?? r.sku_code} className="flex items-center justify-between gap-2 text-2xs">
-                          <span className="text-ink-2 truncate">{r.product_name || r.sku_code}</span>
+                          <span className="text-ink-2 truncate"><EntityLink type="sku" id={r.sku_id} className="hover:underline">{r.product_name || r.sku_code}</EntityLink></span>
                           <span className="text-ink-4 shrink-0">{t('lifecycle.sold', { count: r.current_quantity_sold })}</span>
                         </div>
                       ))}
