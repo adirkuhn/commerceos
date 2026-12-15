@@ -1068,6 +1068,16 @@ func (r *run) purchase(kind, path string) importOne {
 			}
 			in.Files = appendNew(in.Files, files)
 		}
+		if total, err := mbimport.Minor(doc.Total); err == nil && doc.Total != "" {
+			in.TotalMinor = &total
+		}
+		existing, err := r.s.d.Targets.ExistingPurchase(ctx, r.admin(), doc.ID, in)
+		if err != nil {
+			return "", err
+		}
+		if existing != "" {
+			return existing, r.linkPurchase(ctx, doc, in, existing)
+		}
 		id, err := r.s.d.Targets.RecordPurchase(ctx, in)
 		if err != nil {
 			return "", err
@@ -1079,31 +1089,64 @@ func (r *run) purchase(kind, path string) importOne {
 			}
 			return id, r.note(ctx, r.job.Current().Kind, doc.ID, msg)
 		}
-		for _, p := range doc.Payments {
-			if p.Price.IsZero() {
-				continue
+		return id, r.purchasePayments(ctx, doc, in.Currency, id)
+	}
+}
+
+// linkPurchase takes a purchase in onto the document already stored that
+// it is (the same file uploaded or mailed, or the same supplier, number
+// and total), rather than storing it twice; its payments come in unless
+// the document has payments already.
+func (r *run) linkPurchase(ctx context.Context, doc mbimport.PurchaseDocument, in Purchase, id string) error {
+	step := r.job.Current().Kind
+	linked, err := r.s.d.Targets.LinkPurchase(ctx, id, in)
+	if err != nil {
+		return err
+	}
+	msg := "the same document was here already (the same file, or the same supplier, number and total); linked to it, not stored again"
+	switch {
+	case !hasPayment(doc.Payments):
+	case linked.Payments:
+		msg += "; it has payments here already, so the payments of this one did not come in"
+	case !linked.Booked:
+		msg += "; it is not booked here, so its payments did not come in"
+	}
+	if err := r.note(ctx, step, doc.ID, msg); err != nil {
+		return err
+	}
+	if linked.Payments || !linked.Booked {
+		return nil
+	}
+	return r.purchasePayments(ctx, doc, in.Currency, id)
+}
+
+// purchasePayments records the purchase's payments on the document id; a
+// payment the shop refuses is a problem, the rest still come in.
+func (r *run) purchasePayments(ctx context.Context, doc mbimport.PurchaseDocument, currency, id string) error {
+	for _, p := range doc.Payments {
+		if p.Price.IsZero() {
+			continue
+		}
+		pay, err := payment(p)
+		if err == nil {
+			pay.LedgerAccountID, err = r.paidFrom(ctx, p)
+		}
+		if err == nil {
+			err = r.keepPaymentRate(ctx, currency, p, pay.Date)
+		}
+		if err == nil {
+			err = r.s.d.Targets.RecordPurchasePayment(ctx, id, pay)
+		}
+		if err != nil {
+			if !recordError(err) {
+				return err
 			}
-			pay, err := payment(p)
-			if err == nil {
-				pay.LedgerAccountID, err = r.paidFrom(ctx, p)
-			}
-			if err == nil {
-				err = r.keepPaymentRate(ctx, in.Currency, p, pay.Date)
-			}
-			if err == nil {
-				err = r.s.d.Targets.RecordPurchasePayment(ctx, id, pay)
-			}
-			if err != nil {
-				if !recordError(err) {
-					return "", err
-				}
-				if err := r.problem(ctx, r.job.Current().Kind, doc.ID, "a payment did not come in: "+err.Error()); err != nil {
-					return "", err
-				}
+			if err := r.problem(ctx, r.job.Current().Kind, doc.ID, "a payment did not come in: "+err.Error()); err != nil {
+				return err
 			}
 		}
-		return id, nil
 	}
+	return nil
 }
 
 // purchaseStep marks the purchases taken in, and puts right those an

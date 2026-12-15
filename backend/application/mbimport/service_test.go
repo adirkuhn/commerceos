@@ -403,6 +403,30 @@ type targets struct {
 	// OrdersByKeys call asked for.
 	orders       map[string]appmb.OrderMatch
 	orderQueries [][]string
+	// stored are documents already here, by reference, with what linking
+	// one finds; lookups what ExistingPurchase was asked (admin/id/total),
+	// linked the documents a purchase was linked to.
+	stored  map[string]storedDoc
+	lookups []string
+	linked  []string
+}
+
+type storedDoc struct {
+	id     string
+	linked appmb.LinkedPurchase
+}
+
+func (t *targets) ExistingPurchase(_ context.Context, admin string, sourceID mbimport.ID, in appmb.Purchase) (string, error) {
+	total := "?"
+	if in.TotalMinor != nil {
+		total = fmt.Sprint(*in.TotalMinor)
+	}
+	t.lookups = append(t.lookups, fmt.Sprintf("%s/%s/%s", admin, sourceID, total))
+	return t.stored[in.Reference].id, nil
+}
+func (t *targets) LinkPurchase(_ context.Context, id string, in appmb.Purchase) (appmb.LinkedPurchase, error) {
+	t.linked = append(t.linked, id)
+	return t.stored[in.Reference].linked, nil
 }
 
 func (t *targets) OrdersByKeys(_ context.Context, keys []string) (map[string]appmb.OrderMatch, error) {

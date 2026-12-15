@@ -233,6 +233,29 @@ export interface IncomingDuplicate {
   reasons: DuplicateReason[]
 }
 
+/** Where a document came in from. */
+export type IncomingSource = 'upload' | 'email' | 'purchase_order' | 'bookkeeping_import'
+
+/** A document as the list of possible duplicates shows it. */
+export interface IncomingDuplicateSummary {
+  id: string
+  kind: IncomingKind
+  status: IncomingStatus
+  supplier_id?: string | null
+  supplier_name: string
+  reference: string
+  document_date?: string | null
+  currency: string
+  /** As the books count it: negative on a credit note; 0 without lines. */
+  gross_minor: number
+  paid_minor: number
+  payments: number
+  files: string[]
+  has_preview: boolean
+  sources: IncomingSource[]
+  created_at: string
+}
+
 export interface BulkOutcome { id: string; ok: boolean; error_code?: string }
 
 /** The input that saves a document as it is. */

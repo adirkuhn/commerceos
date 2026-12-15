@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import clsx from 'clsx'
 import { ArrowLeftRight, Copy, Merge } from 'lucide-react'
@@ -16,13 +16,16 @@ const button = 'flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-l
 // Merge that keeps one and folds the other into it, after the shop
 // confirms. Nothing shows while there are none. Read-only until the shop
 // clicks Merge; the pair can be turned round to keep the other one.
-export function DuplicatesStrip<T extends { id: string }>({ load, merge, fields, nameOf, linkTo, reasonLabel, reload, onMerged }: {
+export function DuplicatesStrip<T extends { id: string }>({ load, merge, fields, nameOf, linkTo, reasonLabel, preview, reload, onMerged }: {
   load: () => Promise<DuplicatePair<T>[]>
   merge: (keepId: string, dropId: string) => Promise<unknown>
   fields: PairField<T>[]
   nameOf: (record: T) => string
   linkTo: (id: string) => string
   reasonLabel: (reason: string) => string
+  // preview, when given, draws a small picture of each record above its
+  // column (a document's first page, say).
+  preview?: (record: T) => ReactNode
   // reload: bump to read the pairs again (after the list changed).
   reload?: number
   onMerged: () => void
@@ -97,7 +100,7 @@ export function DuplicatesStrip<T extends { id: string }>({ load, merge, fields,
                   ))}
                   {!original.strong && <span className="text-2xs text-ink-4">{t('weak')}</span>}
                 </div>
-                <PairTable pair={p} fields={fields} nameOf={nameOf} linkTo={linkTo} />
+                <PairTable pair={p} fields={fields} nameOf={nameOf} linkTo={linkTo} preview={preview} />
                 <div className="mt-1.5 flex justify-end gap-2">
                   <button type="button" className={button} disabled={busy}
                     onClick={() => setTurned(s => ({ ...s, [k]: !s[k] }))}>
@@ -116,11 +119,12 @@ export function DuplicatesStrip<T extends { id: string }>({ load, merge, fields,
   )
 }
 
-function PairTable<T extends { id: string }>({ pair, fields, nameOf, linkTo }: {
+function PairTable<T extends { id: string }>({ pair, fields, nameOf, linkTo, preview }: {
   pair: DuplicatePair<T>
   fields: PairField<T>[]
   nameOf: (record: T) => string
   linkTo: (id: string) => string
+  preview?: (record: T) => ReactNode
 }) {
   const { t } = useTranslation('dedupe')
   return (
@@ -137,6 +141,13 @@ function PairTable<T extends { id: string }>({ pair, fields, nameOf, linkTo }: {
         </tr>
       </thead>
       <tbody>
+        {preview && (
+          <tr>
+            <td />
+            <td className="px-2 py-1">{preview(pair.keep)}</td>
+            <td className="px-2 py-1">{preview(pair.drop)}</td>
+          </tr>
+        )}
         {fields.map(f => {
           const state = compareField(f, pair.keep, pair.drop)
           if (state === 'empty') return null

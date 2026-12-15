@@ -98,6 +98,7 @@ func syncReposted(e events.EntityAction) postingWork {
 // syncMergedParty posts again the documents whose entries named a
 // customer or supplier merged away (data.repost, each type:id), so they
 // name the one kept; every document when there were too many to list.
+// An incoming document's merge lists its documents the same way.
 func syncMergedParty(e events.EntityAction) postingWork {
 	if all, _ := e.Data["repost_all"].(bool); all {
 		return postingWork{all: true}
@@ -160,6 +161,9 @@ var JournalPostingRoutes = map[string]postingRoute{
 	// A merged party's entries are posted again naming the one kept.
 	events.CustomerMerged.Subject: syncMergedParty,
 	events.SupplierMerged.Subject: syncMergedParty,
+	// A merged document's entry is reversed, the kept one's and those of
+	// the payments moved onto it (and their bank transactions) posted again.
+	events.IncomingDocumentMerged.Subject: syncMergedParty,
 	// A stock movement carries no day, so the days moved since their entry
 	// post again; cost frozen on a sale later is caught by the daily run.
 	events.InventoryStockChanged{}.EventName(): sweepStockDays,

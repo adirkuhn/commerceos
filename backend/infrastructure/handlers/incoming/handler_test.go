@@ -41,6 +41,13 @@ type fakeSvc struct {
 	// thumb is the thumbnail answered; thumbErr fails it.
 	thumb    *appincoming.File
 	thumbErr error
+	// stored answers an upload with that document, stored already.
+	stored string
+	// pairs are the suspected duplicates; merged the last merge (keep,
+	// drop), mergeErr refuses it.
+	pairs    []incoming.Pair
+	merged   [2]string
+	mergeErr error
 }
 
 func (f *fakeSvc) doc(id string) (*incoming.Document, error) {
@@ -54,12 +61,26 @@ func (f *fakeSvc) doc(id string) (*incoming.Document, error) {
 	return &d, nil
 }
 
-func (f *fakeSvc) Create(_ context.Context, kind incoming.Kind, _ string, u []appincoming.Upload) (*incoming.Document, error) {
+func (f *fakeSvc) Upload(_ context.Context, kind incoming.Kind, _ string, u []appincoming.Upload) (*incoming.Document, bool, error) {
 	f.createdKind, f.created = kind, u
 	if !kind.Valid() {
-		return nil, incoming.ErrInvalidKind
+		return nil, false, incoming.ErrInvalidKind
 	}
-	return &incoming.Document{ID: "new", Kind: kind, Status: incoming.Draft, Currency: "EUR"}, nil
+	if f.stored != "" {
+		d, err := f.doc(f.stored)
+		return d, true, err
+	}
+	return &incoming.Document{ID: "new", Kind: kind, Status: incoming.Draft, Currency: "EUR"}, false, nil
+}
+func (f *fakeSvc) SuspectedDuplicates(context.Context) ([]incoming.Pair, error) {
+	return f.pairs, f.err
+}
+func (f *fakeSvc) Merge(_ context.Context, keepID, dropID string) (*incoming.Document, error) {
+	if f.mergeErr != nil {
+		return nil, f.mergeErr
+	}
+	f.merged = [2]string{keepID, dropID}
+	return f.doc(keepID)
 }
 func (f *fakeSvc) Update(_ context.Context, id string, in appincoming.UpdateInput) (*incoming.Document, error) {
 	f.updated = in

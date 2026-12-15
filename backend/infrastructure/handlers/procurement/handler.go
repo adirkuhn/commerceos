@@ -7,6 +7,7 @@ import (
 	"gorm.io/gorm"
 
 	genprocurement "github.com/adirkuhn/commerceos/api/procurement"
+	appincoming "github.com/adirkuhn/commerceos/application/incoming"
 	invapp "github.com/adirkuhn/commerceos/application/inventory"
 	pmsapp "github.com/adirkuhn/commerceos/application/pms"
 	appprocurement "github.com/adirkuhn/commerceos/application/procurement"
@@ -272,6 +273,7 @@ func Register(rg gin.IRouter, db *gorm.DB, fileStorage pmsDomain.FileStorage) {
 	skuRepo := repositories.NewSKURepo(db)
 	supplierRepo := repositories.NewSupplierRepo(db)
 	receivingRecordRepo := repositories.NewReceivingRecordRepo(db)
+	incomingRepo := repositories.NewIncomingDocumentRepo(db)
 	receivingJobRepo := repositories.NewReceivingParsingJobRepo(db)
 	discrepancyRepo := repositories.NewReceivingDiscrepancyRepo(db)
 	bookingRepo := repositories.NewBookingRepo(db)
@@ -318,8 +320,9 @@ func Register(rg gin.IRouter, db *gorm.DB, fileStorage pmsDomain.FileStorage) {
 			db, supplierRepo, suppliersapp.NewCreateSupplierUseCase(db, supplierRepo, outboxRepo), poRepo, lineItemRepo, aliasRepo, outboxRepo,
 		),
 		appprocurement.NewUploadInvoiceUseCase(db, poRepo, receivingRecordRepo, receivingJobRepo, fileStorage, outboxRepo).
-			WithIncoming(repositories.NewIncomingDocumentRepo(db)).
-			WithDeliveries(repositories.NewIncomingDeliveryRepo(db)),
+			WithIncoming(incomingRepo).
+			WithDeliveries(repositories.NewIncomingDeliveryRepo(db)).
+			WithDedupe(appincoming.Finder{Store: incomingRepo}, incomingRepo),
 		appprocurement.NewListReceivingRecordsUseCase(db, receivingRecordRepo),
 		appprocurement.NewGetReceivingRecordUseCase(db, receivingRecordRepo, discrepancyRepo),
 		appprocurement.NewCompleteReceivingUseCase(db, receivingRecordRepo, outboxRepo),

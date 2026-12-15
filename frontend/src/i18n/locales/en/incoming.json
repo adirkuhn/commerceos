@@ -70,7 +70,8 @@
     "as": "Add as",
     "uploading_one": "Adding {{count}} file…",
     "uploading_other": "Adding {{count}} files…",
-    "failed": "{{name}} was not added: {{error}}"
+    "failed": "{{name}} was not added: {{error}}",
+    "alreadyStored": "{{name}} is stored already (the same file): not added again."
   },
   "bulk": {
     "selectAll": "Select all documents",
@@ -270,5 +271,25 @@
     "from": "From",
     "subject": "Subject",
     "received": "Received"
+  },
+  "dedupe": {
+    "kind": "Kind",
+    "supplier": "Supplier",
+    "reference": "Number",
+    "date": "Date",
+    "amount": "Amount",
+    "paid": "Paid",
+    "payments_one": "{{count}} payment, {{amount}}",
+    "payments_other": "{{count}} payments, {{amount}}",
+    "files": "Files",
+    "sources": "Came in by",
+    "added": "Added",
+    "preview": "The document's file",
+    "source": {
+      "upload": "Upload",
+      "email": "Email",
+      "purchase_order": "Purchase order",
+      "bookkeeping_import": "Bookkeeping import"
+    }
   }
 }

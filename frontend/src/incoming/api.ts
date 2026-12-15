@@ -1,7 +1,8 @@
 import { codedRequest } from '../settings/codedRequest'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
-import type { BulkOutcome, IncomingDelivery, IncomingDocument, IncomingDuplicate, IncomingFilter, IncomingInput, IncomingKind, IncomingReading, SupplierHints } from './types'
+import type { DuplicatePair } from '../dedupe/types'
+import type { BulkOutcome, IncomingDelivery, IncomingDocument, IncomingDuplicate, IncomingDuplicateSummary, IncomingFilter, IncomingInput, IncomingKind, IncomingReading, SupplierHints } from './types'
 
 const base = () => `${appEnv().VITE_API_BASE_URL}/incoming-documents`
 const one = (id: string) => `${base()}/${encodeURIComponent(id)}`
@@ -30,6 +31,19 @@ export function createIncoming(token: string, kind: IncomingKind, files: File[])
   form.set('kind', kind)
   for (const f of files) form.append('file', f)
   return formRequest(base(), token, form)
+}
+
+/** Adds a file as a draft of a kind; when a document already holds the
+ * very same file (uploaded or mailed before) nothing is stored again and
+ * that document comes back, alreadyStored. */
+export async function uploadIncoming(token: string, kind: IncomingKind, file: File): Promise<{ doc: IncomingDocument; alreadyStored: boolean }> {
+  const form = new FormData()
+  form.set('kind', kind)
+  form.append('file', file)
+  const res = await fetch(base(), { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form })
+  const envelope = await res.json().catch(() => null)
+  if (!res.ok || envelope?.error) throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)
+  return { doc: envelope.data as IncomingDocument, alreadyStored: envelope.already_stored === true }
 }
 
 export function addIncomingFile(token: string, id: string, file: File): Promise<IncomingDocument> {
@@ -116,6 +130,16 @@ export function deleteIncomingPayment(token: string, id: string, paymentId: stri
 
 export function listIncomingDuplicates(token: string, id: string): Promise<IncomingDuplicate[]> {
   return codedRequest<IncomingDuplicate[]>('GET', `${one(id)}/duplicates`, token)
+}
+
+/** Every pair of documents that look stored twice, the surest first. */
+export function listIncomingDocumentDuplicates(token: string): Promise<DuplicatePair<IncomingDuplicateSummary>[]> {
+  return codedRequest<DuplicatePair<IncomingDuplicateSummary>[]>('GET', `${base()}/duplicates`, token)
+}
+
+/** Folds the duplicate into the document kept (keepId), then deletes it. */
+export function mergeIncomingDocuments(token: string, keepId: string, duplicateId: string): Promise<IncomingDocument> {
+  return codedRequest<IncomingDocument>('POST', `${one(keepId)}/merge`, token, { duplicate_id: duplicateId })
 }
 
 /** The finished deliveries of the purchase order a document is the invoice of. */

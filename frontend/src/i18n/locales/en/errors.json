@@ -1080,5 +1080,14 @@
   "PARTY_UNKNOWN_KIND": "Kind is customer or supplier.",
   "PARTY_MERGE_SAME": "A customer or supplier cannot be merged with itself.",
   "PARTY_MERGE_LOCKED": "The one to merge away has bookings in a closed year, a filed VAT period or before the books start. Keep that one and merge the other into it.",
-  "PARTY_MERGE_MANUAL_BOOKINGS": "The one to merge away is named on journal entries typed in by hand. Keep that one and merge the other into it."
+  "PARTY_MERGE_MANUAL_BOOKINGS": "The one to merge away is named on journal entries typed in by hand. Keep that one and merge the other into it.",
+  "INCOMING_MERGE_SAME": "A document cannot be merged with itself.",
+  "INCOMING_MERGE_LOCKED": "The document to merge away, or one of its payments, is booked in a closed year, a filed VAT period or before the books start. Keep that one and merge the other into it.",
+  "INCOMING_MERGE_PAYMENTS_ON_DRAFT": "The document to merge away has payments, and the one to keep is not a booked invoice, receipt or credit note. Keep the other one.",
+  "INCOMING_MERGE_KINDS_DIFFER": "The document to merge away has payments. They cannot move between a credit note and an invoice or receipt.",
+  "INCOMING_MERGE_CURRENCIES_DIFFER": "The document to merge away has payments in another currency than the one to keep.",
+  "INCOMING_MERGE_OVERPAID": "Together, the payments of both documents pay more than the document. Delete the payment recorded twice (or unmatch its bank transaction) first.",
+  "INCOMING_MERGE_TWO_ORDERS": "Both documents are the invoice of a purchase order's receiving, so they cannot be merged.",
+  "INCOMING_MERGE_SAME_BATCH": "Both documents are in the same supplier payment batch. Take one out of the batch first.",
+  "INCOMING_MERGE_HAS_ASSETS": "Fixed assets were made from the lines of the document to merge away. Keep that one and merge the other into it."
 }

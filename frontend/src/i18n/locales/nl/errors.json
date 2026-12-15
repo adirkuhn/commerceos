@@ -1080,5 +1080,14 @@
   "PARTY_UNKNOWN_KIND": "Soort is klant of leverancier.",
   "PARTY_MERGE_SAME": "Een klant of leverancier kan niet met zichzelf worden samengevoegd.",
   "PARTY_MERGE_LOCKED": "Degene die verdwijnt heeft boekingen in een afgesloten jaar, een aangegeven btw-periode of vóór de start van de boeken. Behoud die en voeg de ander erin samen.",
-  "PARTY_MERGE_MANUAL_BOOKINGS": "Degene die verdwijnt staat op handmatig ingevoerde memoriaalboekingen. Behoud die en voeg de ander erin samen."
+  "PARTY_MERGE_MANUAL_BOOKINGS": "Degene die verdwijnt staat op handmatig ingevoerde memoriaalboekingen. Behoud die en voeg de ander erin samen.",
+  "INCOMING_MERGE_SAME": "Een document kan niet met zichzelf worden samengevoegd.",
+  "INCOMING_MERGE_LOCKED": "Het document dat verdwijnt, of een betaling ervan, is geboekt in een afgesloten jaar, een aangegeven btw-periode of vóór de start van de boeken. Behoud dat document en voeg het andere erin samen.",
+  "INCOMING_MERGE_PAYMENTS_ON_DRAFT": "Het document dat verdwijnt heeft betalingen, en het document dat blijft is geen geboekte factuur, bon of creditnota. Behoud het andere.",
+  "INCOMING_MERGE_KINDS_DIFFER": "Het document dat verdwijnt heeft betalingen. Die kunnen niet van een creditnota naar een factuur of bon, of andersom.",
+  "INCOMING_MERGE_CURRENCIES_DIFFER": "Het document dat verdwijnt heeft betalingen in een andere valuta dan het document dat blijft.",
+  "INCOMING_MERGE_OVERPAID": "Samen betalen de betalingen van beide documenten meer dan het document. Verwijder eerst de dubbel geboekte betaling (of ontkoppel de banktransactie).",
+  "INCOMING_MERGE_TWO_ORDERS": "Beide documenten zijn de factuur van een ontvangst van een inkooporder; ze kunnen niet worden samengevoegd.",
+  "INCOMING_MERGE_SAME_BATCH": "Beide documenten staan in dezelfde betaalopdracht aan leveranciers. Haal er eerst één uit.",
+  "INCOMING_MERGE_HAS_ASSETS": "Van de regels van het document dat verdwijnt zijn vaste activa gemaakt. Behoud dat document en voeg het andere erin samen."
 }

@@ -483,7 +483,11 @@ func main() {
 	incomingByMail := incomingapp.NewService(db, incomingRepo, repositories.NewVATCodeRepo(db), repositories.NewTenantSettingsRepo(db), fileStorage, outboxRepo).
 		WithReading(incomingRepo, incomingRepo, incomingSupplierRepo, suppliersapp.NewCreateSupplierUseCase(db, incomingSupplierRepo, outboxRepo)).
 		WithSupplierMatching(partiesapp.Finder{Kind: parties.Supplier, Store: repositories.NewPartyRepo(db)}).
-		WithEmails(incomingRepo)
+		WithEmails(incomingRepo).
+		// A file mailed again, or mailed after it was uploaded or imported,
+		// links to the document holding it rather than being stored twice.
+		WithDedupe(incomingapp.Dedupe{Store: incomingRepo, Refs: repositories.NewPartyRepo(db), Merger: incomingRepo,
+			Bookings: incomingRepo, Locks: repositories.NewPeriodsRepo(db)})
 	jobRunners[schedulerDomain.JobIncomingEmail] = emailinapp.NewPoller(emailinapp.PollDeps{
 		DB: db, Mailboxes: repositories.NewIncomingMailboxRepo(db), Dialer: emailininfra.IMAP{}, Secret: cfg.IntegrationsEncryptionSecret,
 		Parse: emailininfra.Parse, BodyPDF: emailininfra.BodyPDF, Documents: incomingByMail, Notifier: notifyUC, Outbox: outboxRepo,

@@ -5,7 +5,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderAt } from '../../test/renderAt'
 import { incomingDoc } from './fixtures'
 
-vi.mock('../api', () => ({ listIncoming: vi.fn(), createIncoming: vi.fn(), bulkIncoming: vi.fn() }))
+vi.mock('../api', () => ({
+  listIncoming: vi.fn(), createIncoming: vi.fn(), uploadIncoming: vi.fn(), bulkIncoming: vi.fn(),
+  listIncomingDocumentDuplicates: vi.fn(async () => []), mergeIncomingDocuments: vi.fn(), fetchIncomingThumbnail: vi.fn(async () => null),
+}))
 import * as api from '../api'
 import { IncomingList } from '../IncomingList'
 
@@ -47,7 +50,7 @@ describe('IncomingList', () => {
 
   it('makes a draft of the chosen kind for every dropped file', async () => {
     vi.mocked(api.listIncoming).mockResolvedValue([])
-    vi.mocked(api.createIncoming).mockResolvedValueOnce(incomingDoc()).mockRejectedValueOnce(new Error('too big'))
+    vi.mocked(api.uploadIncoming).mockResolvedValueOnce({ doc: incomingDoc(), alreadyStored: false }).mockRejectedValueOnce(new Error('too big'))
     renderAt(<IncomingList token="t" onOpen={vi.fn()} />, '/incoming')
     await screen.findByText(/Nothing has come in yet/)
     await userEvent.selectOptions(screen.getByLabelText('Add as'), 'receipt')
@@ -56,9 +59,21 @@ describe('IncomingList', () => {
     const b = new File(['%PDF'], 'b.pdf', { type: 'application/pdf' })
     fireEvent.drop(screen.getByTestId('incoming-drop'), { dataTransfer: { files: [a, b], types: ['Files'] } })
 
-    await waitFor(() => expect(api.createIncoming).toHaveBeenCalledTimes(2))
-    expect(api.createIncoming).toHaveBeenCalledWith('t', 'receipt', [a])
+    await waitFor(() => expect(api.uploadIncoming).toHaveBeenCalledTimes(2))
+    expect(api.uploadIncoming).toHaveBeenCalledWith('t', 'receipt', a)
     expect(await screen.findByText('b.pdf was not added: too big')).toBeInTheDocument()
+  })
+
+  it('says so when a dropped file is stored already', async () => {
+    vi.mocked(api.listIncoming).mockResolvedValue([])
+    vi.mocked(api.uploadIncoming).mockResolvedValueOnce({ doc: incomingDoc(), alreadyStored: true })
+    renderAt(<IncomingList token="t" onOpen={vi.fn()} />, '/incoming')
+    await screen.findByText(/Nothing has come in yet/)
+
+    const a = new File(['%PDF'], 'a.pdf', { type: 'application/pdf' })
+    fireEvent.drop(screen.getByTestId('incoming-drop'), { dataTransfer: { files: [a], types: ['Files'] } })
+
+    expect(await screen.findByText('a.pdf is stored already (the same file): not added again.')).toBeInTheDocument()
   })
 
   it('books or deletes the picked drafts together', async () => {
