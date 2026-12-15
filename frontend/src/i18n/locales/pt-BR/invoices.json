@@ -347,5 +347,41 @@
       "pdf_one": "{{count}} PDF baixado",
       "pdf_other": "{{count}} PDFs baixados"
     }
+  },
+  "dedupe": {
+    "number": "Número",
+    "status": "Status",
+    "billTo": "Faturado para",
+    "reference": "Referência",
+    "date": "Data",
+    "amount": "Total",
+    "paid": "Pago",
+    "payments_one": "{{count}} pagamento, {{amount}}",
+    "payments_other": "{{count}} pagamentos, {{amount}}",
+    "sent_one": "Enviada uma vez",
+    "sent_other": "Enviada {{count}} vezes",
+    "sentLabel": "Enviada",
+    "original": "Original",
+    "order": "Pedido",
+    "linked": "Vinculado",
+    "sources": "Origem",
+    "added": "Adicionada",
+    "draft": "Rascunho",
+    "issued": "Emitida aqui",
+    "external": "Registrada de fora",
+    "creditNote": "Nota de crédito",
+    "weak": "Só o cliente, o total e a data coincidem: confira antes de mesclar.",
+    "reason": {
+      "same_number": "Mesmo número",
+      "same_order": "Mesmo pedido",
+      "same_amount": "Mesmo cliente, total e semana"
+    },
+    "source": {
+      "manual": "Feita aqui",
+      "order": "De um pedido",
+      "recurring": "Fatura recorrente",
+      "external": "Digitada",
+      "bookkeeping_import": "Importação contábil"
+    }
   }
 }

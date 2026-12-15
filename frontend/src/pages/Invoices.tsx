@@ -13,6 +13,7 @@ import { InvoiceEditor } from '../invoices/InvoiceEditor'
 import { ExternalInvoiceEditor } from '../invoices/ExternalInvoiceEditor'
 import { InvoiceList } from '../invoices/InvoiceList'
 import { InvoiceView } from '../invoices/InvoiceView'
+import { InvoiceDuplicates } from '../invoices/InvoiceDuplicates'
 import type { Invoice, SendMethod } from '../invoices/types'
 import { entityPath } from '../entities/entityTypes'
 
@@ -67,8 +68,12 @@ function InvoiceRoute({ token, id, onSaved, onIssued, onOpen, onClose }: {
   onClose: () => void
 }) {
   const { t } = useTranslation('invoices')
+  const navigate = useNavigate()
   const [invoice, setInvoice] = useState<Invoice | null>(null)
   const [error, setError] = useState('')
+  // mergedIn counts merges into this invoice: a draft's editor starts
+  // again from what the merge filled in.
+  const [mergedIn, setMergedIn] = useState(0)
 
   useEffect(() => {
     if (id === null || invoice?.id === id) return
@@ -82,12 +87,30 @@ function InvoiceRoute({ token, id, onSaved, onIssued, onOpen, onClose }: {
 
   if (error) return <p role="alert" className="p-6 text-sm text-danger">{error}</p>
   if (id !== null && invoice === null) return <p className="p-6 text-sm text-ink-4">{t('list.title')}…</p>
-  if (invoice?.status === 'issued') return <InvoiceView token={token} invoice={invoice} onChange={setInvoice} onOpen={onOpen} onClose={onClose} />
+  // Merged away: the invoice kept is shown instead; kept: shown again.
+  const merged = (keepId: string, dropId: string) => {
+    if (dropId === id) {
+      navigate(`/invoices/${encodeURIComponent(keepId)}`, { replace: true })
+      return
+    }
+    getInvoice(token, keepId)
+      .then(inv => { setInvoice(inv); setMergedIn(n => n + 1) })
+      .catch(e => setError(apiErrorText(e) ?? t('editor.loadFailed')))
+  }
   return (
-    <InvoiceEditor token={token} invoice={invoice}
-      onSaved={inv => { setInvoice(inv); onSaved(inv) }}
-      onIssued={(inv, send) => { setInvoice(inv); onIssued(inv, send) }}
-      onDeleted={onClose} onClose={onClose} />
+    <div className="flex flex-col h-full">
+      {id !== null && <InvoiceDuplicates token={token} only={id} onMerged={merged} />}
+      <div className="flex-1 min-h-0">
+        {invoice?.status === 'issued'
+          ? <InvoiceView token={token} invoice={invoice} onChange={setInvoice} onOpen={onOpen} onClose={onClose} />
+          : (
+            <InvoiceEditor key={mergedIn} token={token} invoice={invoice}
+              onSaved={inv => { setInvoice(inv); onSaved(inv) }}
+              onIssued={(inv, send) => { setInvoice(inv); onIssued(inv, send) }}
+              onDeleted={onClose} onClose={onClose} />
+          )}
+      </div>
+    </div>
   )
 }
 

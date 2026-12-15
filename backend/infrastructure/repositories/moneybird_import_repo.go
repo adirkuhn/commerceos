@@ -62,7 +62,11 @@ type moneybirdImportLinkModel struct {
 	Merged           bool
 }
 
-func (moneybirdImportLinkModel) TableName() string { return "moneybird_import_links" }
+// ImportLinksTable keeps the bookkeeping import's links: what each of its
+// records became here.
+const ImportLinksTable = "moneybird_import_links"
+
+func (moneybirdImportLinkModel) TableName() string { return ImportLinksTable }
 
 type moneybirdImportProblemModel struct {
 	TenantID string `gorm:"type:uuid"`

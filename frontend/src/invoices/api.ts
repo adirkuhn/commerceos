@@ -2,7 +2,8 @@ import { codedRequest } from '../settings/codedRequest'
 import { fetchPdf } from '../documents/pdf'
 import { appEnv } from '../config/appEnv'
 import { CodedApiError } from '../api/codedApiError'
-import type { BulkAction, BulkInput, BulkOutcome, DraftInput, ExternalInput, Invoice, InvoiceEmail, InvoiceListFilter, InvoicePage, InvoicePayment, InvoiceSend, PaymentInput, Reminder, SendRequest } from './types'
+import type { BulkAction, BulkInput, BulkOutcome, DraftInput, ExternalInput, Invoice, InvoiceDuplicateSummary, InvoiceEmail, InvoiceListFilter, InvoicePage, InvoicePayment, InvoiceSend, PaymentInput, Reminder, SendRequest } from './types'
+import type { DuplicatePair } from '../dedupe/types'
 import { saved } from '../entities/entityCache'
 import { newSendKey, sentOrThrow } from '../documents/sendOnce'
 
@@ -185,4 +186,14 @@ export async function bulkInvoicePdfs(token: string, ids: string[]): Promise<{ z
   const name = /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'invoices.zip'
   const leftOut = (res.headers.get('X-Invoices-Left-Out') ?? '').split(',').filter(Boolean)
   return { zip: await res.blob(), name, leftOut }
+}
+
+/** Every pair of invoices that look stored twice, the surest first. */
+export function listInvoiceDuplicates(token: string): Promise<DuplicatePair<InvoiceDuplicateSummary>[]> {
+  return codedRequest<DuplicatePair<InvoiceDuplicateSummary>[]>('GET', `${base()}/duplicates`, token)
+}
+
+/** Folds the duplicate into the invoice kept (keepId), then deletes it; both invoices' cards load afresh. */
+export function mergeInvoices(token: string, keepId: string, duplicateId: string): Promise<Invoice> {
+  return saved('invoice')(codedRequest<Invoice>('POST', `${base()}/${encodeURIComponent(keepId)}/merge`, token, { duplicate_id: duplicateId }))
 }

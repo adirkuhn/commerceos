@@ -77,14 +77,21 @@ type documentsUC interface {
 }
 
 type Handler struct {
-	svc  service
-	docs documentsUC
-	bulk *invoicebulk.Service
-	now  func() time.Time
+	svc service
+	// dedupe lists and merges invoices stored twice; nil when svc does
+	// not (the list is then empty).
+	dedupe dedupeService
+	docs   documentsUC
+	bulk   *invoicebulk.Service
+	now    func() time.Time
 }
 
 func NewHandler(svc service, docs documentsUC) *Handler {
-	return &Handler{svc: svc, docs: docs, bulk: invoicebulk.New(svc, docs), now: time.Now}
+	h := &Handler{svc: svc, docs: docs, bulk: invoicebulk.New(svc, docs), now: time.Now}
+	if d, ok := svc.(dedupeService); ok {
+		h.dedupe = d
+	}
+	return h
 }
 
 // WithClock sets what "today" is for overdue, for tests.
@@ -120,7 +127,8 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appinvoices.Service {
 		WithOSS(vatreturnhandler.NewService(db, outbox)).
 		WithSenders(appsenders.NewChecker(repositories.NewSenderIdentityRepo(db))).
 		WithRates(repositories.NewExchangeRateRepo(db)).
-		WithOrderLinks(repo)
+		WithOrderLinks(repo).
+		WithDedupe(Dedupe(db))
 }
 
 // Register mounts the invoice routes on rg; files keeps external
