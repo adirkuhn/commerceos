@@ -28,6 +28,12 @@ export function entityPath(type: EntityType, id: string): string {
   }
 }
 
+// A record with no page of its own opens another record's page: a SKU
+// opens its product. The card's open link names that record.
+export const OPENS_AS: Partial<Record<EntityType, EntityType>> = {
+  sku: 'product',
+}
+
 // The module a record belongs to; while it is off there is no card.
 export const ENTITY_MODULE: Partial<Record<EntityType, ModuleId>> = {
   customer: 'contacts',

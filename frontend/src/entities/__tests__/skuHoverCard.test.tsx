@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderAt } from '../../test/renderAt'
 import { expectHoverCard } from '../../test/hoverCard'
@@ -32,6 +32,13 @@ describe('SKU card', () => {
     expect(screen.getByRole('link', { name: 'FAR-500' })).toHaveAttribute('href', '/skus/sku-1')
     await expectHoverCard(screen.getByText('FAR-500'), '/skus/sku-1')
     expect(inventory.getSKUStockLevel).toHaveBeenCalledWith('', 'sku-1')
+  })
+
+  it('says it opens the product, since a SKU has no page of its own', async () => {
+    renderAt(<EntityLink type="sku" id="sku-1">FAR-500</EntityLink>, '/')
+
+    fireEvent.pointerOver(screen.getByText('FAR-500'), { pointerType: 'mouse' })
+    expect(await screen.findByRole('link', { name: 'Open product' })).toHaveAttribute('href', '/skus/sku-1')
   })
 
   it('leaves stock out while the warehouse is off', async () => {
