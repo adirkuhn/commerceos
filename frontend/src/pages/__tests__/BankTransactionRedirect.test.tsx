@@ -33,7 +33,7 @@ describe('bank transaction short link', () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/bank/acc-1'))
     expect(router.state.location.search).toBe('?tx=tx-1')
-    expect(screen.getByText('account page')).toBeInTheDocument()
+    expect(await screen.findByText('account page')).toBeInTheDocument()
     expect(bank.getTransaction).toHaveBeenCalledWith('tok', 'tx-1')
     expect(router.state.historyAction).toBe('REPLACE')
   })
