@@ -3,6 +3,7 @@ import { PROCUREMENT_PATH } from '../procurement/procurementHelpers'
 import { BANK_PATH, bankAccountPath } from '../bank/bankPaths'
 import { WAREHOUSES_PATH } from '../inventory/warehousePaths'
 import { USERS_PATH } from '../team/usersPaths'
+import { isTenantOwner } from '../auth/roles'
 
 // The kinds of record a hover card can describe.
 export type EntityType = 'customer' | 'supplier' | 'product' | 'order' | 'quote' | 'invoice' | 'purchase-order' | 'company' | 'courier' | 'payout' | 'incoming' | 'sku'
@@ -63,6 +64,13 @@ export function entityPath(type: EntityType, id: string): string {
 export const OPENS_AS: Partial<Record<EntityType, EntityType>> = {
   sku: 'product',
   shipment: 'order',
+}
+
+// The roles that may open a record's page, for pages kept to some roles;
+// anyone else gets no card. Team members are the owner's (the users page,
+// and lm2's member list behind the card).
+export const ENTITY_ROLE: Partial<Record<EntityType, (role: string | undefined) => boolean>> = {
+  user: isTenantOwner,
 }
 
 // The module a record belongs to; while it is off there is no card.

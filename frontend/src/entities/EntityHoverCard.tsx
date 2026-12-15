@@ -3,10 +3,11 @@ import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useSessionToken } from '../auth/useSessionToken'
+import { useSessionRole } from '../auth/useSessionRole'
 import { useModules } from '../modules/ModulesProvider'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { formatMoney } from '../format/money'
-import { ENTITY_MODULE, OPENS_AS, STOCKED_TYPES, entityPath, type EntityType } from './entityTypes'
+import { ENTITY_MODULE, ENTITY_ROLE, OPENS_AS, STOCKED_TYPES, entityPath, type EntityType } from './entityTypes'
 import { hasPreview, loadPreview, loadSummary, type EntitySummary, type Fact } from './summaries'
 
 // How long the pointer rests on a name before its card opens, how long it
@@ -30,8 +31,10 @@ type Pic = { state: 'loading' } | { state: 'ready'; url: string } | { state: 'no
 // block lays the anchor out as a block, for a card on a whole row.
 export function EntityHoverCard({ type, id, block, children }: { type: EntityType; id: string | null | undefined; block?: boolean; children: ReactNode }) {
   const { isOn } = useModules()
+  const role = useSessionRole()
   const module = ENTITY_MODULE[type]
-  if (!id || (module && !isOn(module))) return <>{children}</>
+  const allowed = ENTITY_ROLE[type]
+  if (!id || (module && !isOn(module)) || (allowed && !allowed(role))) return <>{children}</>
   return <HoverCard type={type} id={id} block={block}>{children}</HoverCard>
 }
 
