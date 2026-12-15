@@ -49,7 +49,7 @@ export function DeliveryStopCard({ stop, index, courier, courierId }: { stop: De
         {stop.lines.map((l, i) => (
           <li key={`${l.sku_code}-${i}`} className="flex gap-2">
             <span className="tabular-nums font-semibold w-8 text-right shrink-0">{l.quantity}×</span>
-            <span className="text-ink flex-1">{l.name}</span>
+            <span className="text-ink flex-1"><EntityLink type="sku" id={l.sku_id} className="hover:underline">{l.name}</EntityLink></span>
             {l.cold_chain && <span className="inline-flex items-center gap-1 text-accent font-semibold"><Snowflake size={11} aria-hidden /> {t('day.coldChain')}</span>}
           </li>
         ))}

@@ -16,6 +16,7 @@ import { CourierFilter } from '../deliveries/route/CourierFilter'
 import { DeliveryRoutes } from '../deliveries/route/DeliveryRoutes'
 import { useRouting } from '../deliveries/route/useRouting'
 import { isTenantAdmin } from '../auth/roles'
+import { EntityLink } from '../entities/EntityLink'
 
 const BUTTON = 'flex items-center gap-1.5 h-8 px-3 rounded-md border border-line bg-raised text-xs font-semibold text-ink-2 hover:bg-hover hover:text-ink transition-colors'
 
@@ -76,7 +77,7 @@ export default function Deliveries() {
               {totals.map(l => (
                 <li key={`${l.sku_code}-${l.name}`} className="flex gap-2">
                   <span className="tabular-nums font-semibold w-10 text-right shrink-0">{l.quantity}×</span>
-                  <span className="text-ink flex-1">{l.name}</span>
+                  <span className="text-ink flex-1"><EntityLink type="sku" id={l.sku_id} className="hover:underline">{l.name}</EntityLink></span>
                   {l.sku_code && <span className="text-ink-4 font-mono">{l.sku_code}</span>}
                   {l.cold_chain && <span className="inline-flex items-center gap-1 text-accent font-semibold"><Snowflake size={11} aria-hidden /> {t('day.coldChain')}</span>}
                 </li>
