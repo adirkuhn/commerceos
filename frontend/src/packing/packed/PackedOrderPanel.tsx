@@ -59,7 +59,7 @@ export function PackedOrderPanel({ token, entry, nameFor, onError, onLabelMade }
           {entry.label && (
             <div className="flex flex-wrap items-center gap-3">
               <Tag size={14} className="text-success" aria-hidden />
-              <span className="flex-1 text-sm font-medium text-ink">{packedLabelText(entry.label)}</span>
+              <span className="flex-1 text-sm font-medium text-ink"><EntityLink type="shipment" id={entry.label.shipment_id} className="hover:underline">{packedLabelText(entry.label)}</EntityLink></span>
               {entry.label.tracking_url && <a href={entry.label.tracking_url} target="_blank" rel="noreferrer" className="text-xs text-accent hover:underline">{t('packed.track')}</a>}
               <button type="button" onClick={() => label.openLabel(entry.label!.shipment_id)} className={`${BUTTON} bg-fill text-ink-2 hover:bg-hover`}>{t('packed.printLabel')}</button>
               <DeleteLabelButton busy={deleteLabel.deleting} className={`${BUTTON} bg-fill text-danger hover:bg-hover`}
