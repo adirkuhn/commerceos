@@ -26,7 +26,7 @@ const pair: DuplicatePair<InvoiceDuplicateSummary> = {
   strong: true,
 }
 const weak: DuplicatePair<InvoiceDuplicateSummary> = {
-  keep: summary({ id: 'x' }), drop: summary({ id: 'y', number: '', status: 'draft', sources: ['manual'] }), reasons: ['same_amount'], strong: false,
+  keep: summary({ id: 'x' }), drop: summary({ id: 'y', status: 'draft', sources: ['manual'] }), reasons: ['same_number'], strong: false,
 }
 
 beforeEach(() => vi.clearAllMocks())
@@ -47,7 +47,7 @@ describe('InvoiceDuplicates', () => {
     expect(within(row).getByText('Paid').closest('tr')).toHaveTextContent('1 payment, €12.10')
     expect(within(row).getByText('Came from').closest('tr')).toHaveTextContent('Bookkeeping import')
     expect(within(row).getByText('Original').closest('tr')).toHaveTextContent('orig.pdf')
-    expect(within(weakRow).getByText('Only the customer, total and date match: check before merging.')).toBeInTheDocument()
+    expect(within(weakRow).getByText('The number or order matches but the totals differ: check before merging.')).toBeInTheDocument()
 
     await userEvent.click(within(row).getByRole('button', { name: 'Merge' }))
     expect(api.mergeInvoices).not.toHaveBeenCalled()

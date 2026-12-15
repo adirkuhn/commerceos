@@ -749,9 +749,8 @@ paths:
       summary: Invoices that look stored twice, in pairs, with why (read-only)
       description: >-
         Pairs of the shop's invoices that may be one stored twice: the same number (letters and digits, case aside);
-        an invoice without an order whose reference names an order another invoice invoices; or the same customer,
-        currency and total dated within a week (a customer and amount shared by more than 3 invoices that week pairs
-        none). Never an invoice and a credit note, two orders' invoices, or two of one recurring invoice. keep is the
+        or an invoice without an order whose reference names an order another invoice invoices. A total and a date
+        alone never pair two invoices. Never an invoice and a credit note, two orders' invoices, or two of one recurring invoice. keep is the
         one a merge keeps by default: one issued here (it is never removed), else an issued one, else the one with
         payments, then sends, else the one stored first. strong pairs (the same number or order with the same total
         in the same currency) come first. Nothing is merged without POST .../merge.
@@ -813,7 +812,7 @@ components:
         duplicate_id: { type: string, description: the invoice to fold into this one and delete }
     InvoiceDuplicateReason:
       type: string
-      enum: [same_number, same_order, same_amount]
+      enum: [same_number, same_order]
     InvoiceDuplicateSource:
       type: string
       enum: [manual, order, recurring, external, bookkeeping_import]
