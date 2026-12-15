@@ -44,9 +44,9 @@ func (h *Handler) ListInvoiceDuplicates(c *gin.Context) {
 	}
 	out := make([]geninvoices.InvoiceDuplicatePair, len(pairs))
 	for i, p := range pairs {
-		reasons := make([]geninvoices.DuplicateReason, len(p.Reasons))
+		reasons := make([]geninvoices.InvoiceDuplicateReason, len(p.Reasons))
 		for j, r := range p.Reasons {
-			reasons[j] = geninvoices.DuplicateReason(r)
+			reasons[j] = geninvoices.InvoiceDuplicateReason(r)
 		}
 		out[i] = geninvoices.InvoiceDuplicatePair{Keep: summary(p.Keep), Drop: summary(p.Drop), Reasons: reasons, Strong: p.Strong}
 	}
@@ -54,12 +54,12 @@ func (h *Handler) ListInvoiceDuplicates(c *gin.Context) {
 }
 
 func summary(s invoices.Stored) geninvoices.InvoiceDuplicateSummary {
-	sources := []geninvoices.DuplicateSource{}
+	sources := []geninvoices.InvoiceDuplicateSource{}
 	seen := map[string]bool{}
 	for _, o := range s.Sources {
 		if !seen[o.Source] {
 			seen[o.Source] = true
-			sources = append(sources, geninvoices.DuplicateSource(o.Source))
+			sources = append(sources, geninvoices.InvoiceDuplicateSource(o.Source))
 		}
 	}
 	original := ""

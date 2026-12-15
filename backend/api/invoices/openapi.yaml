@@ -811,10 +811,10 @@ components:
       required: [duplicate_id]
       properties:
         duplicate_id: { type: string, description: the invoice to fold into this one and delete }
-    DuplicateReason:
+    InvoiceDuplicateReason:
       type: string
       enum: [same_number, same_order, same_amount]
-    DuplicateSource:
+    InvoiceDuplicateSource:
       type: string
       enum: [manual, order, recurring, external, bookkeeping_import]
     InvoiceDuplicateSummary:
@@ -839,7 +839,7 @@ components:
         original_name: { type: string, description: 'the name of its original ("" for none)' }
         sources:
           type: array
-          items: { $ref: '#/components/schemas/DuplicateSource' }
+          items: { $ref: '#/components/schemas/InvoiceDuplicateSource' }
         created_at: { type: string, format: date-time }
     InvoiceDuplicatePair:
       type: object
@@ -849,7 +849,7 @@ components:
         drop: { $ref: '#/components/schemas/InvoiceDuplicateSummary' }
         reasons:
           type: array
-          items: { $ref: '#/components/schemas/DuplicateReason' }
+          items: { $ref: '#/components/schemas/InvoiceDuplicateReason' }
         strong: { type: boolean }
     InvoiceDuplicatePairListResponse:
       type: object

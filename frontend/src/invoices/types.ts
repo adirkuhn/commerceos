@@ -264,8 +264,11 @@ export interface BulkOutcome {
   error_code?: string
 }
 
+/** Why two invoices look like one stored twice. */
+export type InvoiceDuplicateReason = 'same_number' | 'same_order' | 'same_amount'
+
 /** Where an invoice came from, as the duplicates list names it. */
-export type InvoiceSource = 'manual' | 'order' | 'recurring' | 'external' | 'bookkeeping_import'
+export type InvoiceDuplicateSource = 'manual' | 'order' | 'recurring' | 'external' | 'bookkeeping_import'
 
 /** An invoice as the duplicates list shows it (GET /invoices/duplicates). */
 export interface InvoiceDuplicateSummary {
@@ -289,6 +292,6 @@ export interface InvoiceDuplicateSummary {
   sales_order_id?: string | null
   /** The name of its original ("" for none). */
   original_name: string
-  sources: InvoiceSource[]
+  sources: InvoiceDuplicateSource[]
   created_at: string
 }

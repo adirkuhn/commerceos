@@ -47,12 +47,12 @@ func TestListInvoiceDuplicates(t *testing.T) {
 	require.Len(t, body.Data, 1)
 	p := body.Data[0]
 	assert.True(t, p.Strong)
-	assert.Equal(t, []geninvoices.DuplicateReason{"same_number"}, p.Reasons)
+	assert.Equal(t, []geninvoices.InvoiceDuplicateReason{"same_number"}, p.Reasons)
 	assert.Equal(t, "inv-1", p.Keep.Id)
 	assert.Equal(t, int64(2725), p.Keep.GrossMinor)
 	assert.Equal(t, 1, p.Keep.Sends)
-	assert.Equal(t, []geninvoices.DuplicateSource{"order"}, p.Keep.Sources)
-	assert.Equal(t, []geninvoices.DuplicateSource{"bookkeeping_import"}, p.Drop.Sources, "a source once")
+	assert.Equal(t, []geninvoices.InvoiceDuplicateSource{"order"}, p.Keep.Sources)
+	assert.Equal(t, []geninvoices.InvoiceDuplicateSource{"bookkeeping_import"}, p.Drop.Sources, "a source once")
 	assert.Equal(t, "2026-0001.pdf", p.Drop.OriginalName)
 	assert.True(t, p.Drop.External)
 }
