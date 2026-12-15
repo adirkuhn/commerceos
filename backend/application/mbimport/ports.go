@@ -104,6 +104,10 @@ type ExistingSale struct {
 type OrderMatch struct {
 	OrderID   string
 	InvoiceID string
+	// InvoiceCurrency and InvoiceGrossMinor are InvoiceID's currency and
+	// total incl. VAT.
+	InvoiceCurrency   string
+	InvoiceGrossMinor int64
 	// Several is true when more than one order has that number.
 	Several bool
 }

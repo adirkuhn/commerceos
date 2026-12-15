@@ -143,3 +143,34 @@ func TestRunDue_adopts_a_bank_row_on_the_account_already(t *testing.T) {
 	assert.Equal(t, []string{"bank-row-1"}, f.shop.adopted)
 	assert.Len(t, f.shop.txs, 1)
 }
+
+// A sales invoice numbered as one of the shop's orders, without an order
+// reference, is the invoice the shop's order rules made for that order
+// (under the shop's own number) when its total is the same: it is linked
+// to it, not booked again. With another total it is another sale.
+func TestRunDue_links_a_sale_numbered_as_an_invoiced_order(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		gross  int64
+		linked bool
+	}{{"same total", 3025, true}, {"another total", 4000, false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := setUp(t)
+			f.reader.records["sales_invoices"][0] = strings.Replace(f.reader.records["sales_invoices"][0],
+				`"currency": "EUR"`, `"currency": "EUR", "total_price_incl_tax": "30.25"`, 1)
+			f.shop.orders = map[string]appmb.OrderMatch{"2026-0001": {OrderID: "order-1", InvoiceID: "rule-inv-1",
+				InvoiceCurrency: "EUR", InvoiceGrossMinor: tc.gross}}
+			_, err := f.svc.Start(ownerCtx(), "good", "100")
+			require.NoError(t, err)
+			require.NoError(t, f.svc.RunDue(context.Background()))
+
+			if tc.linked {
+				assert.Nil(t, invoiceNumbered(f, "2026-0001"), "not stored twice")
+				assert.Equal(t, "rule-inv-1", f.store.links["100/sales_invoice/10"])
+				assert.Contains(t, notes(t, f)["10"], "numbered as order")
+			} else {
+				assert.NotNil(t, invoiceNumbered(f, "2026-0001"))
+			}
+		})
+	}
+}

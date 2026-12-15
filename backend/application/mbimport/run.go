@@ -321,11 +321,18 @@ func (r *run) withOrders(s stepOne) stepOne {
 		for _, raw := range raws {
 			var d struct {
 				Reference *string `json:"reference"`
+				Number    *string `json:"invoice_id"`
 			}
 			if err := json.Unmarshal(raw, &d); err != nil {
 				continue
 			}
-			if k, ok := invoices.OrderKeyOf(mbimport.Text(d.Reference)); ok {
+			// Its reference names the order, else its number may be the
+			// order's (numberedAsOrder).
+			k, ok := invoices.OrderKeyOf(mbimport.Text(d.Reference))
+			if !ok {
+				k, ok = invoices.OrderKeyOf(mbimport.Text(d.Number))
+			}
+			if ok {
 				if _, known := r.orders[k]; !known && !slices.Contains(keys, k) {
 					keys = append(keys, k)
 				}
@@ -369,6 +376,29 @@ func (r *run) orderOf(ctx context.Context, step string, source mbimport.ID, refe
 		return nil, m.InvoiceID, r.note(ctx, step, source, fmt.Sprintf("order %q is invoiced here already; linked to that invoice, not booked again", key))
 	}
 	return &m.OrderID, "", nil
+}
+
+// numberedAsOrder is the invoice here of the order an invoice without an
+// order reference is numbered as -- a sale the shop's order rules
+// invoiced under its own number -- when it is the same sale: the same
+// currency and total. "" for none; then it is noted.
+func (r *run) numberedAsOrder(ctx context.Context, step string, source mbimport.ID, reference, number, currency string, total mbimport.Decimal) (string, error) {
+	if _, named := invoices.OrderKeyOf(reference); named {
+		return "", nil
+	}
+	key, ok := invoices.OrderKeyOf(number)
+	if !ok {
+		return "", nil
+	}
+	m, ok := r.orders[key]
+	if !ok || m.Several || m.InvoiceID == "" || total == "" {
+		return "", nil
+	}
+	gross, err := mbimport.Minor(total)
+	if err != nil || gross != m.InvoiceGrossMinor || !strings.EqualFold(currency, m.InvoiceCurrency) {
+		return "", nil
+	}
+	return m.InvoiceID, r.note(ctx, step, source, fmt.Sprintf("numbered as order %q, which is invoiced here already with the same total; linked to that invoice, not booked again", key))
 }
 
 // invoiced marks an order invoiced by an invoice just taken in, so a second
@@ -872,6 +902,11 @@ func (r *run) salesInvoice(ctx context.Context, raw json.RawMessage) (string, er
 	order, existing, err := r.orderOf(ctx, mbimport.StepSalesInvoices, inv.ID, in.Reference)
 	if err != nil {
 		return "", err
+	}
+	if existing == "" && order == nil {
+		if existing, err = r.numberedAsOrder(ctx, mbimport.StepSalesInvoices, inv.ID, in.Reference, in.Number, in.Currency, inv.Total); err != nil {
+			return "", err
+		}
 	}
 	if existing != "" {
 		// Its PDF stays out too: the invoice here is the shop's own.

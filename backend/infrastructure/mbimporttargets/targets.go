@@ -423,7 +423,17 @@ func (t *Targets) OrdersByKeys(ctx context.Context, keys []string) (map[string]a
 	}
 	out := make(map[string]appmb.OrderMatch, len(found))
 	for k, m := range found {
-		out[k] = appmb.OrderMatch{OrderID: m.OrderID, InvoiceID: m.InvoiceID, Several: m.Several}
+		om := appmb.OrderMatch{OrderID: m.OrderID, InvoiceID: m.InvoiceID, Several: m.Several}
+		if m.InvoiceID != "" {
+			// Only an invoiced order is read: an invoice numbered as the
+			// order is the same sale only with the same total.
+			inv, err := t.invoices.Get(ctx, m.InvoiceID)
+			if err != nil {
+				return nil, err
+			}
+			om.InvoiceCurrency, om.InvoiceGrossMinor = inv.Currency, inv.Totals().Gross
+		}
+		out[k] = om
 	}
 	return out, nil
 }
