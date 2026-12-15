@@ -60,3 +60,10 @@ describe('warehouse', () => {
     expect(ENTITY_MODULE.warehouse).toBe('warehouse')
   })
 })
+
+describe('lot', () => {
+  it('opens through its short link, which goes on to the lot’s history, while the warehouse module is on', () => {
+    expect(entityPath('lot', 'b 1')).toBe('/lots/b%201')
+    expect(ENTITY_MODULE.lot).toBe('warehouse')
+  })
+})

@@ -18,7 +18,8 @@
     "fixed-asset": "Vast activum",
     "journal-entry": "Journaalpost",
     "bank-transaction": "Banktransactie",
-    "warehouse": "Magazijn"
+    "warehouse": "Magazijn",
+    "lot": "Partij"
   },
   "facts": {
     "clientNumber": "Klantnr.",
@@ -66,7 +67,11 @@
     "disposedOn": "Afgestoten",
     "amount": "Bedrag",
     "account": "Rekening",
-    "address": "Adres"
+    "address": "Adres",
+    "product": "Product",
+    "warehouse": "Magazijn",
+    "expires": "Vervalt",
+    "onHand": "Op voorraad"
   },
   "status": {
     "draft": "Concept",

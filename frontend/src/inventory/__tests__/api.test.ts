@@ -51,6 +51,19 @@ describe('getWarehouse', () => {
   })
 })
 
+describe('getBatch', () => {
+  it('reads one batch with what is left in it', async () => {
+    const batch = { id: 'b-1', sku_id: 'sku-1', warehouse_id: 'wh-1', lot_number: 'L-1', quantity: 7 } as Batch
+    mockFetch(batch)
+    const result = await api.getBatch(TOKEN, 'b 1')
+    expect(result).toEqual(batch)
+    expect(vi.mocked(fetch)).toHaveBeenCalledWith(
+      'https://api.commerceos.dev.localhost/api/v1/inventory/batches/b%201',
+      expect.objectContaining({ method: 'GET' }),
+    )
+  })
+})
+
 describe('listWarehouses', () => {
   it('returns array of warehouses', async () => {
     mockFetch([sampleWarehouse])

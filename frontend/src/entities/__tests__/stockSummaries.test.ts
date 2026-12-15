@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../../inventory/api', () => ({ getWarehouse: vi.fn() }))
+vi.mock('../../inventory/api', () => ({ getWarehouse: vi.fn(), getBatch: vi.fn() }))
+vi.mock('../../pms/api', () => ({ getSKUSummary: vi.fn() }))
 
 import * as inventory from '../../inventory/api'
-import type { Warehouse } from '../../inventory/types'
+import * as pms from '../../pms/api'
+import type { Batch, Warehouse } from '../../inventory/types'
 import { forgetSummaries, loadSummary } from '../summaries'
 
 beforeEach(() => {
@@ -41,5 +43,45 @@ describe('warehouse summary', () => {
 
     expect(s.status).toBe('inactive')
     expect(s.facts.map(f => f.label)).toEqual(['country'])
+  })
+})
+
+const batch: Batch = {
+  id: 'b-1', tenant_id: 't-1', sku_id: 'sku-1', warehouse_id: 'w-1', lot_number: 'L-42', expiry_date: '2027-03-01',
+  received_at: '2026-12-01T09:00:00Z', created_at: '', updated_at: '', quantity: 7, is_general_ledger: false,
+}
+
+describe('lot summary', () => {
+  it('names the lot with its product, SKU, warehouse, expiry and what is left', async () => {
+    vi.mocked(inventory.getBatch).mockResolvedValue(batch)
+    vi.mocked(pms.getSKUSummary).mockResolvedValue({
+      id: 'sku-1', sku_code: 'FAR-500', product_id: 'p-1', product_name: 'Farofa', variant_id: 'v-1', variant_name: '500 g',
+      unit_type: 'unit', price_minor_units: 450, currency_code: 'EUR',
+    })
+    vi.mocked(inventory.getWarehouse).mockResolvedValue(warehouse)
+
+    const s = await loadSummary('t', 'lot', 'b-1')
+
+    expect(inventory.getBatch).toHaveBeenCalledWith('t', 'b-1')
+    expect(s).toEqual({
+      title: 'L-42',
+      facts: [
+        { label: 'product', kind: 'text', value: 'Farofa' },
+        { label: 'sku', kind: 'text', value: 'FAR-500' },
+        { label: 'warehouse', kind: 'text', value: 'Main store' },
+        { label: 'expires', kind: 'date', value: '2027-03-01' },
+        { label: 'onHand', kind: 'text', value: '7' },
+      ],
+    })
+  })
+
+  it('goes without the product and warehouse when they cannot be read, and with no expiry when the lot has none', async () => {
+    vi.mocked(inventory.getBatch).mockResolvedValue({ ...batch, expiry_date: null, lot_number: '' })
+    vi.mocked(pms.getSKUSummary).mockRejectedValue(new Error('catalog off'))
+    vi.mocked(inventory.getWarehouse).mockRejectedValue(new Error('gone'))
+
+    const s = await loadSummary('t', 'lot', 'b-1')
+
+    expect(s).toEqual({ title: '', facts: [{ label: 'onHand', kind: 'text', value: '7' }] })
   })
 })

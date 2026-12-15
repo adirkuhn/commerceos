@@ -7,7 +7,7 @@ import { getQuote } from '../quotes/quotesApi'
 import { getInvoice } from '../invoices/api'
 import { getPurchaseOrder } from '../procurement/api'
 import { getCompanyProfile } from '../settings/company/api'
-import { getSKUStockLevel, getWarehouse } from '../inventory/api'
+import { getBatch, getSKUStockLevel, getWarehouse } from '../inventory/api'
 import { getCourier, getPayout } from '../deliveries/courierApi'
 import { fetchIncomingThumbnail, getIncoming } from '../incoming/api'
 import { getPromotion } from '../promotions/api'
@@ -32,6 +32,7 @@ export type FactLabel =
   | 'supplier' | 'inStock' | 'available' | 'kind' | 'rate' | 'courier' | 'period' | 'shipments' | 'invoice' | 'paidOn'
   | 'starts' | 'ends' | 'skus' | 'slug' | 'products' | 'conditions' | 'every' | 'next'
   | 'purchased' | 'cost' | 'bookValue' | 'disposedOn' | 'amount' | 'account' | 'address'
+  | 'product' | 'warehouse' | 'expires' | 'onHand'
 
 export type Fact =
   | { label: FactLabel; kind: 'text'; value: string }
@@ -235,6 +236,19 @@ const loaders: Record<EntityType, Loader> = {
     return {
       title: w.name, status: w.active ? 'active' : 'inactive',
       facts: [...text('address', street), ...text('city', joined(w.zip, w.city)), ...text('country', w.country), ...text('phone', w.phone)],
+    }
+  },
+  async lot(token, id) {
+    const b = await getBatch(token, id)
+    // The product and warehouse names are niceties: the card goes without.
+    const [sku, warehouse] = await Promise.all([
+      getSKUSummary(token, b.sku_id).then(s => s, () => null),
+      getWarehouse(token, b.warehouse_id).then(w => w.name, () => ''),
+    ])
+    return {
+      title: b.lot_number,
+      facts: [...text('product', sku?.product_name), ...text('sku', sku?.sku_code), ...text('warehouse', warehouse),
+        ...date('expires', b.expiry_date), ...text('onHand', String(b.quantity))],
     }
   },
   async company(token) {

@@ -18,7 +18,8 @@
     "fixed-asset": "Ativo imobilizado",
     "journal-entry": "Lançamento contábil",
     "bank-transaction": "Transação bancária",
-    "warehouse": "Armazém"
+    "warehouse": "Armazém",
+    "lot": "Lote"
   },
   "facts": {
     "clientNumber": "Nº do cliente",
@@ -66,7 +67,11 @@
     "disposedOn": "Baixado em",
     "amount": "Valor",
     "account": "Conta",
-    "address": "Endereço"
+    "address": "Endereço",
+    "product": "Produto",
+    "warehouse": "Armazém",
+    "expires": "Vence em",
+    "onHand": "Em estoque"
   },
   "status": {
     "draft": "Rascunho",

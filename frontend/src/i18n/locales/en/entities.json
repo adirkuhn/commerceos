@@ -18,7 +18,8 @@
     "fixed-asset": "Fixed asset",
     "journal-entry": "Journal entry",
     "bank-transaction": "Bank transaction",
-    "warehouse": "Warehouse"
+    "warehouse": "Warehouse",
+    "lot": "Lot"
   },
   "facts": {
     "clientNumber": "Client no.",
@@ -66,7 +67,11 @@
     "disposedOn": "Disposed of",
     "amount": "Amount",
     "account": "Account",
-    "address": "Address"
+    "address": "Address",
+    "product": "Product",
+    "warehouse": "Warehouse",
+    "expires": "Expires",
+    "onHand": "On hand"
   },
   "status": {
     "draft": "Draft",
