@@ -19,7 +19,8 @@
     "journal-entry": "Journaalpost",
     "bank-transaction": "Banktransactie",
     "warehouse": "Magazijn",
-    "lot": "Partij"
+    "lot": "Partij",
+    "shipment": "Zending"
   },
   "facts": {
     "clientNumber": "Klantnr.",
@@ -71,7 +72,10 @@
     "product": "Product",
     "warehouse": "Magazijn",
     "expires": "Vervalt",
-    "onHand": "Op voorraad"
+    "onHand": "Op voorraad",
+    "carrier": "Vervoerder",
+    "tracking": "Track & trace",
+    "order": "Bestelling"
   },
   "status": {
     "draft": "Concept",

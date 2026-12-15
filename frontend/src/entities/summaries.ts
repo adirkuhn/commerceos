@@ -20,6 +20,10 @@ import { FALLBACK_CURRENCY } from '../journal/useBooks'
 import { getEntry } from '../journal/api'
 import { getAccount, getTransaction } from '../bank/api'
 import { rateText } from '../deliveries/statement'
+import i18next from 'i18next'
+import { getShipment } from '../shipping/api'
+import { shipmentCarrierCapabilities, shipmentCarrierLabel } from '../shipping/carrierLabel'
+import { myParcelStatusText } from '../shipping/myParcelStatusText'
 import { formatMoney } from '../format/money'
 import { cached, forgetAll } from './entityCache'
 import type { EntityType } from './entityTypes'
@@ -32,7 +36,7 @@ export type FactLabel =
   | 'supplier' | 'inStock' | 'available' | 'kind' | 'rate' | 'courier' | 'period' | 'shipments' | 'invoice' | 'paidOn'
   | 'starts' | 'ends' | 'skus' | 'slug' | 'products' | 'conditions' | 'every' | 'next'
   | 'purchased' | 'cost' | 'bookValue' | 'disposedOn' | 'amount' | 'account' | 'address'
-  | 'product' | 'warehouse' | 'expires' | 'onHand'
+  | 'product' | 'warehouse' | 'expires' | 'onHand' | 'carrier' | 'tracking' | 'order'
 
 export type Fact =
   | { label: FactLabel; kind: 'text'; value: string }
@@ -249,6 +253,20 @@ const loaders: Record<EntityType, Loader> = {
       title: b.lot_number,
       facts: [...text('product', sku?.product_name), ...text('sku', sku?.sku_code), ...text('warehouse', warehouse),
         ...date('expires', b.expiry_date), ...text('onHand', String(b.quantity))],
+    }
+  },
+  async shipment(token, id) {
+    const s = await getShipment(token, id)
+    // The order's number is a nicety: the card goes without.
+    const order = await getSalesOrder(token, s.sales_order_id).then(o => `#${o.sales_order.number}`, () => '')
+    // Only an outside carrier tracks a shipment; the shop's own label has
+    // no tracking status.
+    const tracked = shipmentCarrierCapabilities(s.carrier).tracking
+    const tracking = tracked && s.status ? myParcelStatusText(i18next.getFixedT(null, 'shipping'), s.status, s.status_main) : ''
+    return {
+      title: s.barcode, status: s.cancelled_at ? 'cancelled' : undefined,
+      facts: [...text('carrier', shipmentCarrierLabel(s.carrier)), ...text('tracking', tracking), ...text('order', order),
+        ...date('date', s.created_at)],
     }
   },
   async company(token) {

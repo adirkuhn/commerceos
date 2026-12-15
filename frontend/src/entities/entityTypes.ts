@@ -5,7 +5,7 @@ import { WAREHOUSES_PATH } from '../inventory/warehousePaths'
 
 // The kinds of record a hover card can describe.
 export type EntityType = 'customer' | 'supplier' | 'product' | 'order' | 'quote' | 'invoice' | 'purchase-order' | 'company' | 'courier' | 'payout' | 'incoming' | 'sku'
-  | 'promotion' | 'collection' | 'recurring-invoice' | 'fixed-asset' | 'journal-entry' | 'bank-transaction' | 'warehouse' | 'lot'
+  | 'promotion' | 'collection' | 'recurring-invoice' | 'fixed-asset' | 'journal-entry' | 'bank-transaction' | 'warehouse' | 'lot' | 'shipment'
 
 // A SKU's short link (see pages/SkuRedirect.tsx).
 export const SKU_PATH = '/skus'
@@ -13,6 +13,8 @@ export const SKU_PATH = '/skus'
 export const BANK_TRANSACTION_PATH = `${BANK_PATH}/transactions`
 // A lot's (stock batch's) short link (see pages/LotRedirect.tsx).
 export const LOT_PATH = '/lots'
+// A shipment's short link (see pages/ShipmentRedirect.tsx).
+export const SHIPMENT_PATH = '/shipments'
 
 // Where a record's own page is.
 export function entityPath(type: EntityType, id: string): string {
@@ -46,6 +48,9 @@ export function entityPath(type: EntityType, id: string): string {
     // A lot's movement history sits under its product and SKU; its short
     // link looks them up and goes on there.
     case 'lot': return `${LOT_PATH}/${e}`
+    // A shipment is shown on its order's page; its short link looks the
+    // order up and goes on there.
+    case 'shipment': return `${SHIPMENT_PATH}/${e}`
   }
 }
 
@@ -53,6 +58,7 @@ export function entityPath(type: EntityType, id: string): string {
 // opens its product. The card's open link names that record.
 export const OPENS_AS: Partial<Record<EntityType, EntityType>> = {
   sku: 'product',
+  shipment: 'order',
 }
 
 // The module a record belongs to; while it is off there is no card.
@@ -76,6 +82,7 @@ export const ENTITY_MODULE: Partial<Record<EntityType, ModuleId>> = {
   'bank-transaction': 'financial',
   warehouse: 'warehouse',
   lot: 'warehouse',
+  shipment: 'sales',
 }
 
 // The records whose cards add stock levels while the warehouse is on.

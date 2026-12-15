@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ENTITY_MODULE, entityPath } from '../entityTypes'
+import { ENTITY_MODULE, OPENS_AS, entityPath } from '../entityTypes'
 
 describe('entityPath', () => {
   it('sends a SKU to its short link, which goes on to its product', () => {
@@ -65,5 +65,13 @@ describe('lot', () => {
   it('opens through its short link, which goes on to the lot’s history, while the warehouse module is on', () => {
     expect(entityPath('lot', 'b 1')).toBe('/lots/b%201')
     expect(ENTITY_MODULE.lot).toBe('warehouse')
+  })
+})
+
+describe('shipment', () => {
+  it('opens through its short link, which goes on to its order, while sales are on', () => {
+    expect(entityPath('shipment', 's 1')).toBe('/shipments/s%201')
+    expect(OPENS_AS.shipment).toBe('order')
+    expect(ENTITY_MODULE.shipment).toBe('sales')
   })
 })

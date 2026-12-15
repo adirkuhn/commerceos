@@ -19,7 +19,8 @@
     "journal-entry": "Lançamento contábil",
     "bank-transaction": "Transação bancária",
     "warehouse": "Armazém",
-    "lot": "Lote"
+    "lot": "Lote",
+    "shipment": "Envio"
   },
   "facts": {
     "clientNumber": "Nº do cliente",
@@ -71,7 +72,10 @@
     "product": "Produto",
     "warehouse": "Armazém",
     "expires": "Vence em",
-    "onHand": "Em estoque"
+    "onHand": "Em estoque",
+    "carrier": "Transportadora",
+    "tracking": "Rastreio",
+    "order": "Pedido"
   },
   "status": {
     "draft": "Rascunho",

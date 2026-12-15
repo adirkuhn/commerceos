@@ -70,6 +70,18 @@ describe('getShipmentLabel', () => {
   })
 })
 
+describe('getShipment', () => {
+  it('reads one shipment by its id', async () => {
+    mockFetch(sampleShipment)
+    const result = await api.getShipment(TOKEN, 's 1')
+    expect(result).toEqual(sampleShipment)
+    expect(vi.mocked(fetch)).toHaveBeenCalledWith(
+      'https://api.commerceos.dev.localhost/api/v1/shipping/shipments/s%201',
+      expect.objectContaining({ method: 'GET' }),
+    )
+  })
+})
+
 describe('listShipmentsForOrder', () => {
   it('returns the shipments for an order', async () => {
     mockFetch([sampleShipment])

@@ -19,7 +19,8 @@
     "journal-entry": "Journal entry",
     "bank-transaction": "Bank transaction",
     "warehouse": "Warehouse",
-    "lot": "Lot"
+    "lot": "Lot",
+    "shipment": "Shipment"
   },
   "facts": {
     "clientNumber": "Client no.",
@@ -71,7 +72,10 @@
     "product": "Product",
     "warehouse": "Warehouse",
     "expires": "Expires",
-    "onHand": "On hand"
+    "onHand": "On hand",
+    "carrier": "Carrier",
+    "tracking": "Tracking",
+    "order": "Order"
   },
   "status": {
     "draft": "Draft",
