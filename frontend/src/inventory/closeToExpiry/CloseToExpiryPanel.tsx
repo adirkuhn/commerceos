@@ -8,6 +8,8 @@ import { useDateFormat } from '../../format/DateFormatProvider'
 import { Money } from '../../format/amountVisibility'
 import { DaysLeftStamp } from './DaysLeftStamp'
 import { EntityLink } from '../../entities/EntityLink'
+import { EntityHoverCard } from '../../entities/EntityHoverCard'
+import { entityPath } from '../../entities/entityTypes'
 import { ClearancePromotionDialog, type ClearanceCreated } from './ClearancePromotionDialog'
 import { nextWindowOf } from './clearance'
 import { useSkuTaxContext } from '../../pms/hooks/useSkuTaxContext'
@@ -90,9 +92,9 @@ export function CloseToExpiryPanel({ token, state, onDiscard }: {
 
       {started && (
         <div role="status" className="rounded-lg border border-success/40 bg-success/10 px-3 py-2 text-xs text-ink-2">
-          <Link to={`/promotions/${encodeURIComponent(started.promotionId)}`} className="font-medium underline-offset-2 hover:underline">
+          <EntityLink type="promotion" id={started.promotionId} className="font-medium underline-offset-2 hover:underline">
             {t('closeToExpiry.saleStarted', { name: started.name })}
-          </Link>
+          </EntityLink>
           {started.warnings.map(w => <p key={w} className="mt-1 text-warning">{w}</p>)}
         </div>
       )}
@@ -192,12 +194,14 @@ function BatchRow({ batch: b, data, seen, acting, onMark, onUndo, onSale, onDisc
           </button>
         )}
         {onSale && (b.clearance_promotion ? (
-          <Link to={`/promotions/${encodeURIComponent(b.clearance_promotion.id)}`}
-            aria-label={t('closeToExpiry.onSale', { name: b.clearance_promotion.name })}
-            title={t('closeToExpiry.onSale', { name: b.clearance_promotion.name })}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-success bg-success/10 hover:bg-success/15">
-            <Tag size={12} aria-hidden /> {t('closeToExpiry.onSaleShort')}
-          </Link>
+          <EntityHoverCard type="promotion" id={b.clearance_promotion.id}>
+            <Link to={entityPath('promotion', b.clearance_promotion.id)}
+              aria-label={t('closeToExpiry.onSale', { name: b.clearance_promotion.name })}
+              title={t('closeToExpiry.onSale', { name: b.clearance_promotion.name })}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-success bg-success/10 hover:bg-success/15">
+              <Tag size={12} aria-hidden /> {t('closeToExpiry.onSaleShort')}
+            </Link>
+          </EntityHoverCard>
         ) : (
           <button type="button" onClick={onSale}
             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-accent text-accent hover:bg-accent/10">

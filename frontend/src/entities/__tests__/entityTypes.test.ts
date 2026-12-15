@@ -11,3 +11,10 @@ describe('entityPath', () => {
     expect(ENTITY_MODULE.sku).toBe('catalog')
   })
 })
+
+describe('promotion', () => {
+  it('opens on the promotion’s own page, while marketing is on', () => {
+    expect(entityPath('promotion', 'p 1')).toBe('/promotions/p%201')
+    expect(ENTITY_MODULE.promotion).toBe('marketing')
+  })
+})

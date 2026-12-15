@@ -10,6 +10,7 @@ import { getCompanyProfile } from '../settings/company/api'
 import { getSKUStockLevel } from '../inventory/api'
 import { getCourier, getPayout } from '../deliveries/courierApi'
 import { fetchIncomingThumbnail, getIncoming } from '../incoming/api'
+import { getPromotion } from '../promotions/api'
 import { rateText } from '../deliveries/statement'
 import { formatMoney } from '../format/money'
 import { cached, forgetAll } from './entityCache'
@@ -21,6 +22,7 @@ export type FactLabel =
   | 'clientNumber' | 'email' | 'phone' | 'city' | 'country' | 'vatNumber' | 'sku' | 'variant' | 'price' | 'salePrice' | 'priceFrom' | 'variants'
   | 'customer' | 'subject' | 'date' | 'due' | 'validUntil' | 'expected' | 'total' | 'legalName' | 'chamberOfCommerce'
   | 'supplier' | 'inStock' | 'available' | 'kind' | 'rate' | 'courier' | 'period' | 'shipments' | 'invoice' | 'paidOn'
+  | 'starts' | 'ends' | 'skus'
 
 export type Fact =
   | { label: FactLabel; kind: 'text'; value: string }
@@ -157,6 +159,15 @@ const loaders: Record<EntityType, Loader> = {
       title: d.reference ?? '', status,
       facts: [...text('supplier', d.supplier_name), { label: 'kind', kind: 'term', value: d.kind }, ...date('date', d.document_date),
         ...date('due', d.due_date), ...money('total', d.totals?.gross_minor, d.currency)],
+    }
+  },
+  async promotion(token, id) {
+    const p = await getPromotion(token, id)
+    const skus = p.lines?.length ?? 0
+    return {
+      title: p.name, status: p.status,
+      facts: [{ label: 'kind', kind: 'term', value: p.type }, ...date('starts', p.starts_at), ...date('ends', p.ends_at),
+        ...text('skus', skus ? String(skus) : '')],
     }
   },
   async company(token) {

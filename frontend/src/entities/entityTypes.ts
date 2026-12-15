@@ -3,6 +3,7 @@ import { PROCUREMENT_PATH } from '../procurement/procurementHelpers'
 
 // The kinds of record a hover card can describe.
 export type EntityType = 'customer' | 'supplier' | 'product' | 'order' | 'quote' | 'invoice' | 'purchase-order' | 'company' | 'courier' | 'payout' | 'incoming' | 'sku'
+  | 'promotion'
 
 // A SKU's short link (see pages/SkuRedirect.tsx).
 export const SKU_PATH = '/skus'
@@ -27,6 +28,7 @@ export function entityPath(type: EntityType, id: string): string {
     case 'incoming': return `/incoming/${e}`
     // A SKU has no page of its own; its short link goes on to its product.
     case 'sku': return `${SKU_PATH}/${e}`
+    case 'promotion': return `/promotions/${e}`
   }
 }
 
@@ -49,6 +51,7 @@ export const ENTITY_MODULE: Partial<Record<EntityType, ModuleId>> = {
   payout: 'deliveries',
   incoming: 'financial',
   sku: 'catalog',
+  promotion: 'marketing',
 }
 
 // The records whose cards add stock levels while the warehouse is on.

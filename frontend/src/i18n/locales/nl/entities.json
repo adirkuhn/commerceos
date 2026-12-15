@@ -11,7 +11,8 @@
     "courier": "Koerier",
     "payout": "Koeriersbetaling",
     "incoming": "Inkomend document",
-    "sku": "SKU"
+    "sku": "SKU",
+    "promotion": "Actie"
   },
   "facts": {
     "clientNumber": "Klantnr.",
@@ -44,7 +45,10 @@
     "period": "Periode",
     "shipments": "Zendingen",
     "invoice": "Factuur",
-    "paidOn": "Betaald op"
+    "paidOn": "Betaald op",
+    "starts": "Begint",
+    "ends": "Eindigt",
+    "skus": "SKU’s"
   },
   "status": {
     "draft": "Concept",
@@ -72,7 +76,8 @@
     "to_pay": "Te betalen",
     "voided": "Ongedaan gemaakt",
     "partly_paid": "Deels betaald",
-    "overpaid": "Te veel betaald"
+    "overpaid": "Te veel betaald",
+    "ended": "Afgelopen"
   },
   "terms": {
     "person": "Persoon",
@@ -80,7 +85,10 @@
     "purchase_invoice": "Inkoopfactuur",
     "receipt": "Bon",
     "credit_note": "Creditnota",
-    "general": "Algemeen document"
+    "general": "Algemeen document",
+    "percentage": "Percentage korting",
+    "fixed_amount": "Bedrag korting",
+    "fixed_price": "Vaste prijs"
   },
   "loading": "Laden…",
   "failed": "De gegevens konden niet worden geladen.",

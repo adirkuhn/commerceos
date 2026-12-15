@@ -11,7 +11,8 @@
     "courier": "Entregador",
     "payout": "Pagamento de entregador",
     "incoming": "Documento recebido",
-    "sku": "SKU"
+    "sku": "SKU",
+    "promotion": "Promoção"
   },
   "facts": {
     "clientNumber": "Nº do cliente",
@@ -44,7 +45,10 @@
     "period": "Período",
     "shipments": "Envios",
     "invoice": "Fatura",
-    "paidOn": "Pago em"
+    "paidOn": "Pago em",
+    "starts": "Início",
+    "ends": "Fim",
+    "skus": "SKUs"
   },
   "status": {
     "draft": "Rascunho",
@@ -72,7 +76,8 @@
     "to_pay": "A pagar",
     "voided": "Anulado",
     "partly_paid": "Paga em parte",
-    "overpaid": "Paga a mais"
+    "overpaid": "Paga a mais",
+    "ended": "Encerrada"
   },
   "terms": {
     "person": "Pessoa",
@@ -80,7 +85,10 @@
     "purchase_invoice": "Fatura de compra",
     "receipt": "Recibo",
     "credit_note": "Nota de crédito",
-    "general": "Documento geral"
+    "general": "Documento geral",
+    "percentage": "Desconto percentual",
+    "fixed_amount": "Valor de desconto",
+    "fixed_price": "Preço fixo"
   },
   "loading": "Carregando…",
   "failed": "Não foi possível carregar os detalhes.",

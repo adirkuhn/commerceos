@@ -3,6 +3,7 @@ import { render, screen, fireEvent, within, waitFor } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom'
 import { describe, it, expect, vi } from 'vitest'
 import { CloseToExpiryPanel } from '../CloseToExpiryPanel'
+import { expectHoverCard } from '../../../test/hoverCard'
 import type { CloseToExpiryState } from '../useCloseToExpiry'
 import type { CloseToExpiryBatch, CloseToExpiryList, CloseToExpiryWindow } from '../types'
 
@@ -91,6 +92,11 @@ describe('CloseToExpiryPanel', () => {
     renderPanel(state({}, { items: [{ ...batch, clearance_promotion: { id: 'promo-1', name: 'Clearance PQ' } }] }))
     expect(screen.getByRole('link', { name: /on sale: clearance pq/i })).toHaveAttribute('href', '/promotions/promo-1')
     expect(screen.queryByRole('button', { name: /put on sale/i })).not.toBeInTheDocument()
+  })
+
+  it('shows the running clearance’s card', async () => {
+    renderPanel(state({}, { items: [{ ...batch, clearance_promotion: { id: 'promo-1', name: 'Clearance PQ' } }] }))
+    await expectHoverCard(screen.getByRole('link', { name: /on sale: clearance pq/i }), '/promotions/promo-1')
   })
 
   it('opens the sale dialog and discard', () => {

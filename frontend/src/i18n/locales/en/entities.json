@@ -11,7 +11,8 @@
     "courier": "Courier",
     "payout": "Courier payment",
     "incoming": "Incoming document",
-    "sku": "SKU"
+    "sku": "SKU",
+    "promotion": "Promotion"
   },
   "facts": {
     "clientNumber": "Client no.",
@@ -44,7 +45,10 @@
     "period": "Period",
     "shipments": "Shipments",
     "invoice": "Invoice",
-    "paidOn": "Paid on"
+    "paidOn": "Paid on",
+    "starts": "Starts",
+    "ends": "Ends",
+    "skus": "SKUs"
   },
   "status": {
     "draft": "Draft",
@@ -72,7 +76,8 @@
     "to_pay": "To pay",
     "voided": "Voided",
     "partly_paid": "Partly paid",
-    "overpaid": "Overpaid"
+    "overpaid": "Overpaid",
+    "ended": "Ended"
   },
   "terms": {
     "person": "Person",
@@ -80,7 +85,10 @@
     "purchase_invoice": "Purchase invoice",
     "receipt": "Receipt",
     "credit_note": "Credit note",
-    "general": "General document"
+    "general": "General document",
+    "percentage": "Percentage off",
+    "fixed_amount": "Amount off",
+    "fixed_price": "Fixed price"
   },
   "loading": "Loading…",
   "failed": "Could not load the details.",
