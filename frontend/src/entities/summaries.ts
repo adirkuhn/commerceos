@@ -20,6 +20,9 @@ import { FALLBACK_CURRENCY } from '../journal/useBooks'
 import { getEntry } from '../journal/api'
 import { getAccount, getTransaction, listTransactions } from '../bank/api'
 import { rateText } from '../deliveries/statement'
+import { listMembers } from '../team/api'
+import type { CompanyMember } from '../team/types'
+import { shortUserId } from '../packing/lockDisplay'
 import i18next from 'i18next'
 import { getShipment } from '../shipping/api'
 import { shipmentCarrierCapabilities, shipmentCarrierLabel } from '../shipping/carrierLabel'
@@ -37,7 +40,7 @@ export type FactLabel =
   | 'starts' | 'ends' | 'skus' | 'slug' | 'products' | 'conditions' | 'every' | 'next'
   | 'purchased' | 'cost' | 'bookValue' | 'disposedOn' | 'amount' | 'account' | 'address'
   | 'product' | 'warehouse' | 'expires' | 'onHand' | 'carrier' | 'tracking' | 'order'
-  | 'provider' | 'iban' | 'currency' | 'toMatch'
+  | 'provider' | 'iban' | 'currency' | 'toMatch' | 'role' | 'lastLogin'
 
 export type Fact =
   | { label: FactLabel; kind: 'text'; value: string }
@@ -79,6 +82,12 @@ const joined = (...parts: (string | null | undefined)[]) => parts.map(p => p?.tr
 // currency of their own (an asset, an entry) are in it.
 const shopCurrency = (token: string): Promise<string> =>
   cached('shop:currency', () => getTenantSettings(token).then(s => s.default_currency || FALLBACK_CURRENCY, () => FALLBACK_CURRENCY))
+
+// The team's members, loaded once for every user card while fresh (the
+// list comes from lm2, like the names useMemberNames shows). Kept under the
+// user type, so forgetting user cards forgets it too.
+const MEMBERS_KEY = 'user:|members'
+const members = (token: string): Promise<CompanyMember[]> => cached(MEMBERS_KEY, () => listMembers(token))
 
 const loaders: Record<EntityType, Loader> = {
   async customer(token, id) {
@@ -283,6 +292,16 @@ const loaders: Record<EntityType, Loader> = {
       title: a.name, status: a.active ? 'active' : 'inactive',
       facts: [{ label: 'kind', kind: 'term', value: a.kind }, ...provider, ...text('iban', a.iban), ...text('currency', a.currency),
         ...text('toMatch', open)],
+    }
+  },
+  async user(token, id) {
+    // Best effort, as useMemberNames: lm2 may refuse the list (a scanner or
+    // a token that is not an owner's); the card then shows the short id.
+    const m = await members(token).then(list => list.find(x => x.user_id === id), () => undefined)
+    if (!m) return { title: shortUserId(id), facts: [] }
+    return {
+      title: joined(m.first_name, m.last_name) || m.email, status: m.status,
+      facts: [...text('email', m.email), { label: 'role', kind: 'term', value: m.role }, ...date('lastLogin', m.last_login_at)],
     }
   },
   async company(token) {

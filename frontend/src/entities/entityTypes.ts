@@ -2,10 +2,11 @@ import type { ModuleId } from '../modules/modules'
 import { PROCUREMENT_PATH } from '../procurement/procurementHelpers'
 import { BANK_PATH, bankAccountPath } from '../bank/bankPaths'
 import { WAREHOUSES_PATH } from '../inventory/warehousePaths'
+import { USERS_PATH } from '../team/usersPaths'
 
 // The kinds of record a hover card can describe.
 export type EntityType = 'customer' | 'supplier' | 'product' | 'order' | 'quote' | 'invoice' | 'purchase-order' | 'company' | 'courier' | 'payout' | 'incoming' | 'sku'
-  | 'promotion' | 'collection' | 'recurring-invoice' | 'fixed-asset' | 'journal-entry' | 'bank-transaction' | 'warehouse' | 'lot' | 'shipment' | 'bank-account'
+  | 'promotion' | 'collection' | 'recurring-invoice' | 'fixed-asset' | 'journal-entry' | 'bank-transaction' | 'warehouse' | 'lot' | 'shipment' | 'bank-account' | 'user'
 
 // A SKU's short link (see pages/SkuRedirect.tsx).
 export const SKU_PATH = '/skus'
@@ -52,6 +53,8 @@ export function entityPath(type: EntityType, id: string): string {
     // order up and goes on there.
     case 'shipment': return `${SHIPMENT_PATH}/${e}`
     case 'bank-account': return bankAccountPath(id)
+    // A team member, open on the users page.
+    case 'user': return `${USERS_PATH}/${e}`
   }
 }
 
