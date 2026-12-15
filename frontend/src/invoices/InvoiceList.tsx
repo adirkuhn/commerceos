@@ -13,6 +13,7 @@ import { StatusBadge } from './StatusBadge'
 import type { Invoice, InvoiceListFilter } from './types'
 import { EntityHoverCard } from '../entities/EntityHoverCard'
 import { InvoiceBulkBar } from './InvoiceBulkBar'
+import { InvoiceDuplicates } from './InvoiceDuplicates'
 
 const FILTERS = ['all', 'draft', 'open', 'overdue', 'paid', 'external'] as const
 type ListFilter = typeof FILTERS[number]
@@ -100,6 +101,7 @@ export function InvoiceList({ token, onOpen, onNew, onRecordExternal }: { token:
           <Plus size={13} /> {t('list.new')}
         </button>
       </div>
+      <InvoiceDuplicates token={token} reload={reload} onMerged={() => setReload(n => n + 1)} />
       {(picked.length > 0 || holding) && (
         <InvoiceBulkBar token={token} selected={picked} onOpen={onOpen}
           onClear={() => { setSelected(new Set()); setHolding(false) }}

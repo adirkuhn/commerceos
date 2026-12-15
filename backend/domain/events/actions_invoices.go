@@ -10,7 +10,7 @@ var (
 	InvoiceIssued = defineAction("invoices.invoice.issued",
 		"A draft was issued: numbered, dated and fixed. data: number, gross_minor_units, currency.")
 	InvoiceDeleted = defineAction("invoices.invoice.deleted",
-		"A draft sales invoice was deleted.")
+		"A draft sales invoice was deleted, or merged into another (invoices.invoice.merged; data: merged_into).")
 	InvoicePaymentRecorded = defineAction("invoices.payment.recorded",
 		"A payment (negative for a refund) was recorded on an issued invoice; entity_id is the payment. data: invoice_id, amount_minor_units, currency, paid_on, balance_minor_units (left to pay after it).")
 	InvoicePaymentDeleted = defineAction("invoices.payment.deleted",
@@ -57,7 +57,16 @@ var (
 	InvoiceExternalUpdated = defineAction("invoices.external_invoice.updated",
 		"An external invoice was changed before any payment (changes: number, issue_date, due_date, currency, line_count, has_file).")
 	InvoiceExternalDeleted = defineAction("invoices.external_invoice.deleted",
-		"An external invoice was deleted before any payment, with its original.")
+		"An external invoice was deleted before any payment, with its original, or merged into another (invoices.invoice.merged; data: merged_into).")
 	InvoiceExternalOrderLinked = defineAction("invoices.external_invoice.order_linked",
 		"An external invoice was found to be an order's invoice (its reference names the order) and linked to it, so the order is not invoiced twice. data: sales_order_id.")
+)
+
+// Invoices stored twice (application/invoices/dedupe.go): from two
+// sources, or made twice.
+var (
+	InvoiceMerged = defineAction("invoices.invoice.merged",
+		"Two invoices that were one stored twice were merged by the shop: the other one (a draft, or an invoice recorded from elsewhere; one issued here is never removed) had its payments, bank match proposals, order and recurring invoice links, import links, source ids, custom field values and original moved onto this one, a draft kept filled its empty fields from it, and it was deleted (invoices.invoice.deleted or invoices.external_invoice.deleted); the entries of both, of the payments moved and of their bank transactions are posted again. entity_id is the invoice kept (data: merged_id, payments, repost: the documents posted again as type:id).")
+	InvoiceSourceLinked = defineAction("invoices.invoice.source_linked",
+		"A source delivered an invoice already stored (the same number with the same total from an import); it was linked to the stored one instead of being stored twice. entity_id is the invoice (data: source).")
 )

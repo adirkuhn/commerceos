@@ -69,6 +69,7 @@ type Service struct {
 	senders   senderChecker
 	fields    requiredFields
 	rates     rateFinder
+	dedupe    *Dedupe
 }
 
 // ossPolicy says, in the caller's transaction, the shop's own country and

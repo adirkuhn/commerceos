@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-437 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+439 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -337,18 +337,20 @@ Payload (`events.EntityAction`):
 
 | Subject | Kind | Description | Payload |
 |---|---|---|---|
-| `invoices.external_invoice.deleted` | action | An external invoice was deleted before any payment, with its original. | envelope |
+| `invoices.external_invoice.deleted` | action | An external invoice was deleted before any payment, with its original, or merged into another (invoices.invoice.merged; data: merged_into). | envelope |
 | `invoices.external_invoice.order_linked` | action | An external invoice was found to be an order's invoice (its reference names the order) and linked to it, so the order is not invoiced twice. data: sales_order_id. | envelope |
 | `invoices.external_invoice.recorded` | action | An invoice made elsewhere was recorded (issued at once). data: number, gross_minor_units, currency, has_file. | envelope |
 | `invoices.external_invoice.updated` | action | An external invoice was changed before any payment (changes: number, issue_date, due_date, currency, line_count, has_file). | envelope |
 | `invoices.invoice.created` | action | A draft sales invoice or credit note was made. data: sales_order_id (empty when not from an order), customer_id, credits_invoice_id (empty unless a credit note), line_count. | envelope |
-| `invoices.invoice.deleted` | action | A draft sales invoice was deleted. | envelope |
+| `invoices.invoice.deleted` | action | A draft sales invoice was deleted, or merged into another (invoices.invoice.merged; data: merged_into). | envelope |
 | `invoices.invoice.exchange_rate_set` | action | An exchange rate was typed in on a draft invoice in another currency than the shop's, or cleared to take the rate of its issue date. data: currency, typed_in. | envelope |
 | `invoices.invoice.issued` | action | A draft was issued: numbered, dated and fixed. data: number, gross_minor_units, currency. | envelope |
 | `invoices.invoice.layout_changed` | action | The layout an invoice or credit note prints in was changed (changes: layout_id). | envelope |
+| `invoices.invoice.merged` | action | Two invoices that were one stored twice were merged by the shop: the other one (a draft, or an invoice recorded from elsewhere; one issued here is never removed) had its payments, bank match proposals, order and recurring invoice links, import links, source ids, custom field values and original moved onto this one, a draft kept filled its empty fields from it, and it was deleted (invoices.invoice.deleted or invoices.external_invoice.deleted); the entries of both, of the payments moved and of their bank transactions are posted again. entity_id is the invoice kept (data: merged_id, payments, repost: the documents posted again as type:id). | envelope |
 | `invoices.invoice.send_cancelled` | action | A planned email of an invoice was cancelled before it went out. data: number. | envelope |
 | `invoices.invoice.send_scheduled` | action | An invoice's email was planned for later (to whom is not recorded). data: number, attach_ubl. | envelope |
 | `invoices.invoice.sent` | action | An issued invoice or credit note was sent: emailed with its PDF (to whom is not recorded), or marked as sent by the shop. data: number, method (email, manual), attach_ubl, planned (it waited for its time). | envelope |
+| `invoices.invoice.source_linked` | action | A source delivered an invoice already stored (the same number with the same total from an import); it was linked to the stored one instead of being stored twice. entity_id is the invoice (data: source). | envelope |
 | `invoices.invoice.updated` | action | A draft sales invoice was saved (changes: customer_id, reference, currency, prices_include_tax, language, layout_id, payment_term_days, line_count, sender_identity_id). | envelope |
 | `invoices.order_rule.applied` | action | A rule made an order's invoice; entity_id is the order. data: rule_id, invoice_id, action (draft, issue), paid (its payment was recorded), emailed. | envelope |
 | `invoices.order_rule.failed` | action | A rule could not finish an order's invoice; the shop was told. entity_id is the order. data: rule_id, invoice_id (empty when none was made), step (create, issue, payment, email), code. | envelope |

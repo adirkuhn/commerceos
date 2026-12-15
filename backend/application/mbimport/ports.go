@@ -81,6 +81,24 @@ type SalesInvoice struct {
 	SalesOrderID *string
 }
 
+// SaleCandidate is a sales invoice of a batch about to come in, as it is
+// matched against the invoices stored already: its id in the
+// administration, its number, currency and total incl. VAT (nil when not
+// known).
+type SaleCandidate struct {
+	SourceID   mbimport.ID
+	Number     string
+	Currency   string
+	TotalMinor *int64
+}
+
+// ExistingSale is the invoice already stored, from any source, that a
+// sales invoice coming in is; Paid says it has payments.
+type ExistingSale struct {
+	InvoiceID string
+	Paid      bool
+}
+
 // OrderMatch is the shop's order an invoice's reference names, with the
 // invoice that order has ("" for none).
 type OrderMatch struct {
@@ -210,6 +228,14 @@ type Targets interface {
 	// OrdersByKeys finds the shop's orders by number or by their id where
 	// they came from, for a batch of keys at once.
 	OrdersByKeys(ctx context.Context, keys []string) (map[string]OrderMatch, error)
+	// ExistingSales are the invoices already stored, from any source, that
+	// a batch of sales invoices of the administration admin are, by the
+	// sale's id: the one invoice with the same number and the same total
+	// (domain/invoices MatchExisting); one read for the batch.
+	ExistingSales(ctx context.Context, admin string, in []SaleCandidate) (map[mbimport.ID]ExistingSale, error)
+	// LinkSale records that a sales invoice came in as the invoice
+	// already stored, rather than being stored twice.
+	LinkSale(ctx context.Context, invoiceID string) error
 	RecordSalesInvoice(ctx context.Context, in SalesInvoice) (string, error)
 	RecordInvoicePayment(ctx context.Context, invoiceID string, p Payment) error
 	// AttachInvoiceOriginal adds the PDF to an invoice taken in before;

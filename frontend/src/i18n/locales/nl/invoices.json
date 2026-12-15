@@ -347,5 +347,41 @@
       "pdf_one": "{{count}} pdf gedownload",
       "pdf_other": "{{count}} pdf's gedownload"
     }
+  },
+  "dedupe": {
+    "number": "Nummer",
+    "status": "Status",
+    "billTo": "Gefactureerd aan",
+    "reference": "Referentie",
+    "date": "Datum",
+    "amount": "Totaal",
+    "paid": "Betaald",
+    "payments_one": "{{count}} betaling, {{amount}}",
+    "payments_other": "{{count}} betalingen, {{amount}}",
+    "sent_one": "Eén keer verstuurd",
+    "sent_other": "{{count}} keer verstuurd",
+    "sentLabel": "Verstuurd",
+    "original": "Origineel",
+    "order": "Order",
+    "linked": "Gekoppeld",
+    "sources": "Afkomstig van",
+    "added": "Toegevoegd",
+    "draft": "Concept",
+    "issued": "Hier uitgegeven",
+    "external": "Van elders vastgelegd",
+    "creditNote": "Creditfactuur",
+    "weak": "Alleen klant, totaal en datum komen overeen: controleer voor het samenvoegen.",
+    "reason": {
+      "same_number": "Zelfde nummer",
+      "same_order": "Zelfde order",
+      "same_amount": "Zelfde klant, totaal en week"
+    },
+    "source": {
+      "manual": "Hier gemaakt",
+      "order": "Uit een order",
+      "recurring": "Periodieke factuur",
+      "external": "Ingevoerd",
+      "bookkeeping_import": "Boekhoudimport"
+    }
   }
 }

@@ -743,6 +743,60 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
 
+  /invoices/duplicates:
+    get:
+      operationId: listInvoiceDuplicates
+      summary: Invoices that look stored twice, in pairs, with why (read-only)
+      description: >-
+        Pairs of the shop's invoices that may be one stored twice: the same number (letters and digits, case aside);
+        an invoice without an order whose reference names an order another invoice invoices; or the same customer,
+        currency and total dated within a week (a customer and amount shared by more than 3 invoices that week pairs
+        none). Never an invoice and a credit note, two orders' invoices, or two of one recurring invoice. keep is the
+        one a merge keeps by default: one issued here (it is never removed), else an issued one, else the one with
+        payments, then sends, else the one stored first. strong pairs (the same number or order with the same total
+        in the same currency) come first. Nothing is merged without POST .../merge.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceDuplicatePairListResponse' }
+
+  /invoices/{id}/merge:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string }, description: the invoice to keep }
+    post:
+      operationId: mergeInvoices
+      summary: Merge an invoice stored twice into this one
+      description: >-
+        Folds duplicate_id into this invoice and deletes it. An issued invoice is never edited, and one issued here
+        (numbered in the shop's series) is never deleted: duplicate_id must be a draft or an invoice recorded from
+        elsewhere (INVOICE_MERGE_ISSUED otherwise: keep that one, or credit the one issued twice when both were issued
+        here), and an issued one goes only into an issued one (INVOICE_MERGE_KEEP_DRAFT). This invoice, when a draft,
+        fills its empty customer, reference and notes from the other. The other's payments (with their bank matches),
+        bank match proposals, order and recurring invoice links (when this one has none), import links, source ids,
+        custom field values (onto a draft) and original (onto an invoice recorded from elsewhere without one) move onto
+        this one. The journal is never edited: the other's entry is reversed and this one's, the payments' and their
+        bank transactions' are posted again. Refused (409) for an invoice and a credit note
+        (INVOICE_MERGE_KINDS_DIFFER), two customers (INVOICE_MERGE_CUSTOMERS_DIFFER), two orders
+        (INVOICE_MERGE_TWO_ORDERS), payments that do not fit this one (INVOICE_MERGE_CURRENCIES_DIFFER,
+        INVOICE_MERGE_OVERPAID), or when the other or what moves off it is booked in a locked period
+        (INVOICE_MERGE_LOCKED).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MergeInput' }
+      responses:
+        '200':
+          description: the invoice kept, merged
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
 components:
   responses:
     Error:
@@ -752,6 +806,58 @@ components:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
 
   schemas:
+    MergeInput:
+      type: object
+      required: [duplicate_id]
+      properties:
+        duplicate_id: { type: string, description: the invoice to fold into this one and delete }
+    InvoiceDuplicateReason:
+      type: string
+      enum: [same_number, same_order, same_amount]
+    InvoiceDuplicateSource:
+      type: string
+      enum: [manual, order, recurring, external, bookkeeping_import]
+    InvoiceDuplicateSummary:
+      type: object
+      required: [id, number, status, external, credit_note, bill_to_name, reference, currency, gross_minor, paid_minor, payments, sends, original_name, sources, created_at]
+      properties:
+        id: { type: string }
+        number: { type: string, description: '"" for a draft' }
+        status: { $ref: '#/components/schemas/InvoiceStatus' }
+        external: { type: boolean, description: recorded from elsewhere }
+        credit_note: { type: boolean }
+        customer_id: { type: string, nullable: true }
+        bill_to_name: { type: string }
+        reference: { type: string }
+        issue_date: { type: string, format: date, nullable: true }
+        currency: { type: string }
+        gross_minor: { type: integer, format: int64 }
+        paid_minor: { type: integer, format: int64 }
+        payments: { type: integer }
+        sends: { type: integer, description: times it was sent }
+        sales_order_id: { type: string, nullable: true }
+        original_name: { type: string, description: 'the name of its original ("" for none)' }
+        sources:
+          type: array
+          items: { $ref: '#/components/schemas/InvoiceDuplicateSource' }
+        created_at: { type: string, format: date-time }
+    InvoiceDuplicatePair:
+      type: object
+      required: [keep, drop, reasons, strong]
+      properties:
+        keep: { $ref: '#/components/schemas/InvoiceDuplicateSummary' }
+        drop: { $ref: '#/components/schemas/InvoiceDuplicateSummary' }
+        reasons:
+          type: array
+          items: { $ref: '#/components/schemas/InvoiceDuplicateReason' }
+        strong: { type: boolean }
+    InvoiceDuplicatePairListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/InvoiceDuplicatePair' }
     InvoiceBulkInput:
       type: object
       required: [ids]

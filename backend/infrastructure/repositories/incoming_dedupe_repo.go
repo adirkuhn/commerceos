@@ -338,6 +338,16 @@ func (r *IncomingDocumentRepo) keepMailRef(ctx context.Context, tx *gorm.DB, kee
 // BookedOn reads the dates of the entries, not reversed, the sources
 // (type:id) posted.
 func (r *IncomingDocumentRepo) BookedOn(ctx context.Context, sources []string) ([]time.Time, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return bookedOn(tx, "incomingDocumentRepo.BookedOn", sources)
+}
+
+// bookedOn reads the dates of the entries, not reversed, the sources
+// (type:id, as posting names them) posted.
+func bookedOn(tx *gorm.DB, op string, sources []string) ([]time.Time, error) {
 	byType := map[string][]string{}
 	for _, s := range sources {
 		t, id, ok := strings.Cut(s, ":")
@@ -347,10 +357,6 @@ func (r *IncomingDocumentRepo) BookedOn(ctx context.Context, sources []string) (
 	}
 	if len(byType) == 0 {
 		return nil, nil
-	}
-	tx, err := r.tx(ctx)
-	if err != nil {
-		return nil, err
 	}
 	types := make([]string, 0, len(byType))
 	for t := range byType {
@@ -367,7 +373,7 @@ func (r *IncomingDocumentRepo) BookedOn(ctx context.Context, sources []string) (
 	var dates []time.Time
 	if err := tx.Raw(`SELECT e.entry_date FROM journal_entries e WHERE (`+strings.Join(conds, " OR ")+`) AND e.kind <> ?
 		AND NOT EXISTS (SELECT 1 FROM journal_entries r WHERE r.reverses_entry_id = e.id)`, args...).Scan(&dates).Error; err != nil {
-		return nil, fmt.Errorf("incomingDocumentRepo.BookedOn: %w", err)
+		return nil, fmt.Errorf("%s: %w", op, err)
 	}
 	for i := range dates {
 		dates[i] = dates[i].UTC()

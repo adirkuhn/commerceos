@@ -72,6 +72,9 @@ type run struct {
 	// orders are the shop's orders invoices' references name, by key
 	// (invoices.OrderKeyOf), read a batch at a time.
 	orders map[string]OrderMatch
+	// existingSales are the invoices stored already that the sales
+	// invoices of the batch are, by their id (withExistingSales).
+	existingSales map[mbimport.ID]ExistingSale
 	// ledger are Moneybird's ledger accounts, read once when an asset
 	// needs them.
 	ledger []mbimport.LedgerAccount
@@ -187,10 +190,11 @@ func (r *run) step(ctx context.Context) error {
 	case mbimport.StepTaxRates:
 		return r.listed(ctx, "tax_rates", linkTaxRate, stepOne{one: r.taxRate})
 	case mbimport.StepSalesInvoices:
-		return r.synced(ctx, "sales_invoices", linkSalesInvoice, r.withOrders(r.withContacts(linkCustomer, r.salesInvoice)))
+		return r.synced(ctx, "sales_invoices", linkSalesInvoice,
+			r.withExistingSales(saleCandidate, r.withOrders(r.withContacts(linkCustomer, r.salesInvoice))))
 	case mbimport.StepExternalSalesInvoices:
 		// Its default list leaves out some sales of earlier years.
-		s := r.withOrders(r.withContacts(linkCustomer, r.externalSale))
+		s := r.withExistingSales(externalSaleCandidate, r.withOrders(r.withContacts(linkCustomer, r.externalSale)))
 		s.allYears = true
 		return r.synced(ctx, "external_sales_invoices", linkExternalSale, s)
 	case mbimport.StepPurchaseInvoices:
@@ -868,6 +872,9 @@ func (r *run) salesInvoice(ctx context.Context, raw json.RawMessage) (string, er
 		// Its PDF stays out too: the invoice here is the shop's own.
 		return existing, r.link(ctx, linkOriginal, inv.ID, existing)
 	}
+	if e, ok := r.existingSales[inv.ID]; ok {
+		return e.InvoiceID, r.linkSale(ctx, mbimport.StepSalesInvoices, inv.ID, in.Number, e, in.Currency, inv.Payments)
+	}
 	in.SalesOrderID = order
 	if in.FXRateMicros, err = r.bookedRate(ctx, in.Currency, inv.Total, inv.TotalBase); err != nil {
 		return "", err
@@ -938,6 +945,9 @@ func (r *run) externalSale(ctx context.Context, raw json.RawMessage) (string, er
 	order, existing, err := r.orderOf(ctx, step, e.ID, ref)
 	if err != nil || existing != "" {
 		return existing, err
+	}
+	if found, ok := r.existingSales[e.ID]; ok {
+		return found.InvoiceID, r.linkSale(ctx, step, e.ID, ref, found, currency(e.Currency), e.Payments)
 	}
 	customer, err := r.party(ctx, mbimport.Ref(e.ContactID), linkCustomer)
 	if err != nil {

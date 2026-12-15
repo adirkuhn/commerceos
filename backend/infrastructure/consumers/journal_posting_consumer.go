@@ -164,6 +164,8 @@ var JournalPostingRoutes = map[string]postingRoute{
 	// A merged document's entry is reversed, the kept one's and those of
 	// the payments moved onto it (and their bank transactions) posted again.
 	events.IncomingDocumentMerged.Subject: syncMergedParty,
+	// So is a merged sales invoice's: its payments moved onto the kept one.
+	events.InvoiceMerged.Subject: syncMergedParty,
 	// A stock movement carries no day, so the days moved since their entry
 	// post again; cost frozen on a sale later is caught by the daily run.
 	events.InventoryStockChanged{}.EventName(): sweepStockDays,
