@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderAt } from '../../test/renderAt'
+import { expectHoverCard } from '../../test/hoverCard'
 import { bankAccount, bankTransaction } from './fixtures'
 
 vi.mock('../api', () => ({
@@ -245,5 +246,10 @@ describe('PaidViaBank', () => {
     const a = screen.getByRole('link')
     expect(a).toHaveAttribute('href', '/bank/acc-1?tx=tx-9')
     expect(a.textContent).toMatch(/Paid via bank: Main/)
+  })
+
+  it('shows the transaction’s card', async () => {
+    renderAt(<PaidViaBank link={{ payment_id: 'p1', transaction_id: 'tx-9', account_id: 'acc-1', account_name: 'Main', booking_date: '2026-11-03' }} />, '/x')
+    await expectHoverCard(screen.getByRole('link'), '/bank/transactions/tx-9')
   })
 })

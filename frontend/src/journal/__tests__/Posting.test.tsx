@@ -8,6 +8,7 @@ import { entry, ledger } from './fixtures'
 
 vi.mock('../../fixedassets/api', () => ({ getAsset: vi.fn(async () => ({ id: 'a-1', name: 'Delivery van', purchase_date: '2026-03-15', cost_minor: 1000000, book_value_minor: 775000 })) }))
 vi.mock('../../settings/api', () => ({ getTenantSettings: vi.fn(async () => ({ default_currency: 'EUR' })) }))
+vi.mock('../../bank/api', () => ({ getTransaction: vi.fn(() => new Promise(() => {})), getAccount: vi.fn(() => new Promise(() => {})) }))
 vi.mock('../../modules/ModulesProvider', () => ({ useModules: () => ({ isOn: () => true }) }))
 vi.mock('../api', () => ({ listEntries: vi.fn(), getPeriodLock: vi.fn(async () => ({})) }))
 vi.mock('../posting', async importOriginal => ({
@@ -39,6 +40,12 @@ describe('PostingPanel', () => {
     const { container } = renderAt(<PostingPanel token="t" canPost />, '/bookkeeping')
     await waitFor(() => expect(posting.listPostingProblems).toHaveBeenCalled())
     expect(container).toBeEmptyDOMElement()
+  })
+
+  it('shows the card of the bank transaction a problem is about', async () => {
+    vi.mocked(posting.listPostingProblems).mockResolvedValue([problem()])
+    renderAt(<PostingPanel token="t" canPost />, '/bookkeeping')
+    await expectHoverCard(await screen.findByRole('link', { name: 'Jan Voorbeeld' }), '/bank/transactions/tx1')
   })
 
   it('shows the card of the asset a problem is about', async () => {

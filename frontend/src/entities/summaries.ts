@@ -18,6 +18,7 @@ import { getAsset } from '../fixedassets/api'
 import { getTenantSettings } from '../settings/api'
 import { FALLBACK_CURRENCY } from '../journal/useBooks'
 import { getEntry } from '../journal/api'
+import { getAccount, getTransaction } from '../bank/api'
 import { rateText } from '../deliveries/statement'
 import { formatMoney } from '../format/money'
 import { cached, forgetAll } from './entityCache'
@@ -30,7 +31,7 @@ export type FactLabel =
   | 'customer' | 'subject' | 'date' | 'due' | 'validUntil' | 'expected' | 'total' | 'legalName' | 'chamberOfCommerce'
   | 'supplier' | 'inStock' | 'available' | 'kind' | 'rate' | 'courier' | 'period' | 'shipments' | 'invoice' | 'paidOn'
   | 'starts' | 'ends' | 'skus' | 'slug' | 'products' | 'conditions' | 'every' | 'next'
-  | 'purchased' | 'cost' | 'bookValue' | 'disposedOn'
+  | 'purchased' | 'cost' | 'bookValue' | 'disposedOn' | 'amount' | 'account'
 
 export type Fact =
   | { label: FactLabel; kind: 'text'; value: string }
@@ -216,6 +217,16 @@ const loaders: Record<EntityType, Loader> = {
     return {
       title: e.description, status: e.reversed_by_entry_id ? 'reversed' : undefined,
       facts: [{ label: 'kind', kind: 'term', value: e.kind }, ...date('date', e.entry_date), ...money('total', e.total_minor, currency)],
+    }
+  },
+  async 'bank-transaction'(token, id) {
+    const x = await getTransaction(token, id)
+    // The account's name is a nicety: the card goes without it.
+    const account = await getAccount(token, x.account_id).then(a => a.name, () => '')
+    return {
+      title: x.counterparty_name, status: x.state,
+      facts: [...date('date', x.booking_date), ...money('amount', x.amount_minor, x.currency), ...text('account', account),
+        ...text('subject', x.description)],
     }
   },
   async company(token) {

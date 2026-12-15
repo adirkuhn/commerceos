@@ -5,6 +5,7 @@ vi.mock('../../collections/api', () => ({ getCollection: vi.fn() }))
 vi.mock('../../invoices/recurring/api', () => ({ getRecurring: vi.fn() }))
 vi.mock('../../fixedassets/api', () => ({ getAsset: vi.fn() }))
 vi.mock('../../journal/api', () => ({ getEntry: vi.fn() }))
+vi.mock('../../bank/api', () => ({ getTransaction: vi.fn(), getAccount: vi.fn() }))
 vi.mock('../../settings/api', () => ({ getTenantSettings: vi.fn() }))
 
 import * as promotions from '../../promotions/api'
@@ -13,6 +14,8 @@ import * as recurring from '../../invoices/recurring/api'
 import * as assets from '../../fixedassets/api'
 import * as settings from '../../settings/api'
 import * as journal from '../../journal/api'
+import * as bank from '../../bank/api'
+import { bankAccount, bankTransaction } from '../../bank/__tests__/fixtures'
 import { forgetSummaries, loadSummary } from '../summaries'
 import { FALLBACK_CURRENCY } from '../../journal/useBooks'
 
@@ -176,5 +179,36 @@ describe('journal entry summary', () => {
     vi.mocked(settings.getTenantSettings).mockResolvedValue({ default_currency: 'EUR' } as never)
 
     expect((await loadSummary('t', 'journal-entry', 'e-1')).status).toBe('reversed')
+  })
+})
+
+describe('bank transaction summary', () => {
+  it('names the counterparty with how far it is matched, the date, amount, account and description', async () => {
+    vi.mocked(bank.getTransaction).mockResolvedValue(bankTransaction({ state: 'partly' }))
+    vi.mocked(bank.getAccount).mockResolvedValue(bankAccount())
+
+    const s = await loadSummary('t', 'bank-transaction', 'tx-1')
+
+    expect(bank.getTransaction).toHaveBeenCalledWith('t', 'tx-1')
+    expect(bank.getAccount).toHaveBeenCalledWith('t', 'acc-1')
+    expect(s).toEqual({
+      title: 'Example Client B.V.', status: 'partly',
+      facts: [
+        { label: 'date', kind: 'date', value: '2026-11-03' },
+        { label: 'amount', kind: 'money', minor: 2500, currency: 'EUR' },
+        { label: 'account', kind: 'text', value: 'Main account' },
+        { label: 'subject', kind: 'text', value: 'Invoice 2026-0001' },
+      ],
+    })
+  })
+
+  it('still shows the transaction when its account cannot be read', async () => {
+    vi.mocked(bank.getTransaction).mockResolvedValue(bankTransaction())
+    vi.mocked(bank.getAccount).mockRejectedValue(new Error('gone'))
+
+    const s = await loadSummary('t', 'bank-transaction', 'tx-1')
+
+    expect(s.status).toBe('unmatched')
+    expect(s.facts.map(f => f.label)).toEqual(['date', 'amount', 'subject'])
   })
 })

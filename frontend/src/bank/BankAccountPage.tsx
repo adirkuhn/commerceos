@@ -17,6 +17,7 @@ import { ReviewList } from './ReviewList'
 import { TransactionForm } from './TransactionForm'
 import type { BankAccount, BankImport, BankTransaction } from './types'
 import { primary, secondary } from './ui'
+import { MATCH_PARAM } from './bankPaths'
 
 const PER_PAGE = 50
 const DIRECTIONS = ['all', 'in', 'out'] as const
@@ -54,11 +55,11 @@ export function BankAccountPage({ token, id, onBack }: { token: string; id: stri
   const [searched, setSearched] = useState('')
   const reviewing = stateFilter === 'review'
   const [params, setParams] = useSearchParams()
-  const matching = params.get('tx')
+  const matching = params.get(MATCH_PARAM)
   const openMatch = (txId: string | null) => setParams(p => {
     const next = new URLSearchParams(p)
-    if (txId) next.set('tx', txId)
-    else next.delete('tx')
+    if (txId) next.set(MATCH_PARAM, txId)
+    else next.delete(MATCH_PARAM)
     return next
   }, { replace: true })
 

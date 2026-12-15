@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { listPaidLinks } from './api'
 import type { PaidLink } from './types'
+import { EntityLink } from '../entities/EntityLink'
+import { transactionOnAccountPath } from './bankPaths'
 
 /** Which bank transaction made each of the payments; ones typed in by hand are left out. */
 export function usePaidLinks(token: string, payments: { id: string; bank_transaction_id?: string | null }[]): Record<string, PaidLink> {
@@ -27,9 +28,9 @@ export function PaidViaBank({ link }: { link?: PaidLink }) {
   const { formatDate } = useDateFormat()
   if (!link) return null
   return (
-    <Link to={`/bank/${encodeURIComponent(link.account_id)}?tx=${encodeURIComponent(link.transaction_id)}`}
+    <EntityLink type="bank-transaction" id={link.transaction_id} to={transactionOnAccountPath(link.account_id, link.transaction_id)}
       className="text-2xs text-accent hover:underline whitespace-nowrap">
       {t('paidVia', { account: link.account_name, date: formatDate(link.booking_date) })}
-    </Link>
+    </EntityLink>
   )
 }

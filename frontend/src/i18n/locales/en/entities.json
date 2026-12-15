@@ -16,7 +16,8 @@
     "collection": "Collection",
     "recurring-invoice": "Recurring invoice",
     "fixed-asset": "Fixed asset",
-    "journal-entry": "Journal entry"
+    "journal-entry": "Journal entry",
+    "bank-transaction": "Bank transaction"
   },
   "facts": {
     "clientNumber": "Client no.",
@@ -61,7 +62,9 @@
     "purchased": "Bought",
     "cost": "Cost",
     "bookValue": "Book value",
-    "disposedOn": "Disposed of"
+    "disposedOn": "Disposed of",
+    "amount": "Amount",
+    "account": "Account"
   },
   "status": {
     "draft": "Draft",
@@ -95,7 +98,10 @@
     "hidden": "Hidden",
     "paused": "Paused",
     "disposed": "Disposed",
-    "reversed": "Reversed"
+    "reversed": "Reversed",
+    "unmatched": "To match",
+    "partly": "Partly matched",
+    "matched": "Matched"
   },
   "terms": {
     "person": "Person",

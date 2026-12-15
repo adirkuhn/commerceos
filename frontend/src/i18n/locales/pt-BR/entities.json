@@ -16,7 +16,8 @@
     "collection": "Coleção",
     "recurring-invoice": "Fatura recorrente",
     "fixed-asset": "Ativo imobilizado",
-    "journal-entry": "Lançamento contábil"
+    "journal-entry": "Lançamento contábil",
+    "bank-transaction": "Transação bancária"
   },
   "facts": {
     "clientNumber": "Nº do cliente",
@@ -61,7 +62,9 @@
     "purchased": "Comprado em",
     "cost": "Custo",
     "bookValue": "Valor contábil",
-    "disposedOn": "Baixado em"
+    "disposedOn": "Baixado em",
+    "amount": "Valor",
+    "account": "Conta"
   },
   "status": {
     "draft": "Rascunho",
@@ -95,7 +98,10 @@
     "hidden": "Oculta",
     "paused": "Pausada",
     "disposed": "Baixado",
-    "reversed": "Estornado"
+    "reversed": "Estornado",
+    "unmatched": "A conciliar",
+    "partly": "Parcialmente conciliada",
+    "matched": "Conciliada"
   },
   "terms": {
     "person": "Pessoa",

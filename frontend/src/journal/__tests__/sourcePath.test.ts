@@ -20,4 +20,10 @@ describe('sourcePath', () => {
     expect(sourceEntity('incoming_payment', 'pay-1', 'd-1')).toEqual({ type: 'incoming', id: 'd-1' })
     expect(sourceEntity('stock_day', '2026-01-01')).toBeNull()
   })
+
+  it('opens a bank transaction on its account, and names it for its card', () => {
+    expect(sourcePath('bank_transaction', 'tx 1', 'acc 1')).toBe('/bank/acc%201?tx=tx%201')
+    expect(sourcePath('bank_transaction', 'tx-1')).toBe('/bank/transactions/tx-1')
+    expect(sourceEntity('bank_transaction', 'tx-1', 'acc-1')).toEqual({ type: 'bank-transaction', id: 'tx-1' })
+  })
 })

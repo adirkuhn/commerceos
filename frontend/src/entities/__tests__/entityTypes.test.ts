@@ -46,3 +46,10 @@ describe('journal entry', () => {
     expect(ENTITY_MODULE['journal-entry']).toBe('financial')
   })
 })
+
+describe('bank transaction', () => {
+  it('opens through its short link, which goes on to its account, while financial is on', () => {
+    expect(entityPath('bank-transaction', 't 1')).toBe('/bank/transactions/t%201')
+    expect(ENTITY_MODULE['bank-transaction']).toBe('financial')
+  })
+})

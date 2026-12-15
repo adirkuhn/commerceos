@@ -10,6 +10,7 @@ vi.mock('../../suppliers/api', () => ({ listSuppliers: vi.fn(() => Promise.resol
 vi.mock('../../search/api', () => ({ globalSearch: vi.fn() }))
 vi.mock('../../fixedassets/api', () => ({ getAsset: vi.fn(async () => ({ id: 'a-1', name: 'Delivery van', purchase_date: '2026-03-15', cost_minor: 1000000, book_value_minor: 775000 })) }))
 vi.mock('../../settings/api', () => ({ getTenantSettings: vi.fn(async () => ({ default_currency: 'EUR' })) }))
+vi.mock('../../bank/api', () => ({ getTransaction: vi.fn(() => new Promise(() => {})), getAccount: vi.fn(() => new Promise(() => {})) }))
 vi.mock('../../modules/ModulesProvider', () => ({ useModules: () => ({ isOn: () => true }) }))
 vi.mock('../api', () => ({
   listEntries: vi.fn(), getEntry: vi.fn(), createEntry: vi.fn(), reverseEntry: vi.fn(),
@@ -128,6 +129,7 @@ describe('EntryPage', () => {
   it('finds a bank transaction through its account', async () => {
     show(entry({ kind: 'auto', source: { type: 'bank_transaction', id: 'tx', version: 1, parent_id: 'acc' } }))
     expect(await screen.findByRole('link', { name: 'Open the document' })).toHaveAttribute('href', '/bank/acc?tx=tx')
+    await expectHoverCard(screen.getByRole('link', { name: 'Open the document' }), '/bank/transactions/tx')
   })
 
   it('has no Reverse for read-only users', async () => {

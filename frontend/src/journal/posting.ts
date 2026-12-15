@@ -3,6 +3,7 @@ import { codedRequest } from '../settings/codedRequest'
 import { appEnv } from '../config/appEnv'
 import type { JournalSource, PostingProblem, PostingSourceType, PostingStatus } from './types'
 import { entityPath, type EntityType } from '../entities/entityTypes'
+import { transactionOnAccountPath } from '../bank/bankPaths'
 
 const api = () => appEnv().VITE_API_BASE_URL
 
@@ -39,8 +40,7 @@ export function sourceEntity(type: PostingSourceType, id: string, parentId?: str
     case 'incoming_document': return of('incoming', id)
     case 'invoice_payment': return of('invoice', parentId)
     case 'incoming_payment': return of('incoming', parentId)
-    // A bank transaction is shown on its account's page.
-    case 'bank_transaction': return null
+    case 'bank_transaction': return of('bank-transaction', id)
     // A day's stock movements have no page of their own: the stock valuation shows them.
     case 'stock_day': return null
     case 'fixed_asset': return of('fixed-asset', id)
@@ -54,7 +54,8 @@ export function sourceEntity(type: PostingSourceType, id: string, parentId?: str
 
 /** Where a document an entry was posted from is shown, or null when that cannot be told. */
 export function sourcePath(type: PostingSourceType, id: string, parentId?: string | null): string | null {
-  if (type === 'bank_transaction') return parentId ? `/bank/${encodeURIComponent(parentId)}?tx=${encodeURIComponent(id)}` : null
+  // A bank transaction's parent is its account: open it there straight away.
+  if (type === 'bank_transaction' && parentId) return transactionOnAccountPath(parentId, id)
   const record = sourceEntity(type, id, parentId)
   return record ? entityPath(record.type, record.id) : null
 }
